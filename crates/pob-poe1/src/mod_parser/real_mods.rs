@@ -204,6 +204,9 @@ pub(super) static REAL_NAMES: &[N] = &[
         &["LifeRecoveryRate", "EnergyShieldRecoveryRate"],
     ),
     N::new("flask recovery rate", &["FlaskRecoveryRate"]),
+    N::new("maximum fortification", &["MaximumFortification"]),
+    N::new("cooldown use", &["AdditionalCooldownUses"]),
+    N::new("cooldown uses", &["AdditionalCooldownUses"]),
 ];
 
 /// Whole-line templates (`specialModList`) for real `PoE 1` builds.

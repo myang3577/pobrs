@@ -15,6 +15,7 @@ mod calc {
         pub(in crate::calc) mod buffs;
         mod items_pools;
         mod skills;
+        mod wave10;
     }
     mod wave4_defence_cluster_fixes;
     mod wave4_dot_ailment_fixes;

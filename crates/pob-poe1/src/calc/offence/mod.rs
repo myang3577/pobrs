@@ -18,7 +18,7 @@ mod skill_misc;
 mod timing;
 mod weapon_types;
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
 use self::dot::DOT_DPS_CAP;
@@ -149,10 +149,10 @@ fn hit(
 fn hit_pass(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
-    db: &dyn ModStore,
+    db: &mut ModDB<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
-) {
+) -> timing::Timing {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
     let timing = timing::calculate(env, skill, db, cfg, out);
     let (skill_speed, time, cast_rate) = speed(
@@ -182,8 +182,17 @@ fn hit_pass(
                 0.0
             },
     );
-    costs::per_second(db, cfg, timing.repeats, timing.cooldown, out);
     let accuracy_chance = hit(db, skill, env, cfg, out);
+    if skill.is_attack() {
+        let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);
+        let life = env.db.state.stats.get("Life").copied().unwrap_or(0.0);
+        let cond = if skill.is_off_hand() {
+            "OffHandAccRatingHigherThanMaxLife"
+        } else {
+            "MainHandAccRatingHigherThanMaxLife"
+        };
+        db.state.set_condition(cond, acc > life);
+    }
     let (crit_chance, crit_mult) = crit(db, skill, env, cfg).unwrap_or((0.0, 0.0));
     if !skill.is_attack() {
         out.set("PreBifurcateCritChance", crit_chance);
@@ -197,6 +206,7 @@ fn hit_pass(
     out.set("AverageHit", average_hit);
     out.set("AverageDamage", average);
     out.set("TotalDPS", average * skill_speed);
+    timing
 }
 
 /// Combines the off hand pass into the main hand stats (`combineStat` in `CalcOffence`): hit and
@@ -241,17 +251,18 @@ fn calculate_skill(
     if !skill.enabled {
         return (0.0, AilmentSummary::default());
     }
-    let db = skill.mod_db(env);
+    let mut db = skill.mod_db(env);
     let cfg = skill.config();
-    hit_pass(env, skill, &db, &cfg, out);
+    let timing = hit_pass(env, skill, &mut db, &cfg, out);
     if let Some(off_skill) = skill.off_hand_pass(env) {
         let mut off = Poe1CalcOutput::default();
         off.set("ActionSpeedMod", out.stat("ActionSpeedMod"));
-        let off_db = off_skill.mod_db(env);
-        hit_pass(env, &off_skill, &off_db, &off_skill.config(), &mut off);
+        let mut off_db = off_skill.mod_db(env);
+        hit_pass(env, &off_skill, &mut off_db, &off_skill.config(), &mut off);
         let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
         combine_hands(out, &off, double_hits);
     }
+    costs::per_second(&db, &cfg, timing.repeats, timing.cooldown, out);
     let total_dps = out.stat("TotalDPS");
     hit_misc::calculate(env, skill, &db, &cfg, out);
     leech::calculate(env, skill, &db, &cfg, out);

@@ -2,11 +2,15 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{Mod, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+
+use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::setup::Env;
 
 pub(super) mod auras;
 pub(super) mod flasks;
 pub(super) mod gems;
+mod named;
 pub(super) mod reservation;
 pub(super) mod skill_types;
 pub(super) mod stat_map;
@@ -38,4 +42,71 @@ pub(super) fn merge_mods(table: &mut BTreeMap<String, Vec<Mod>>, key: String, mo
         }
         dest.push(m);
     }
+}
+
+fn decode_aura_entry(val: &ModValue) -> Option<(Mod, bool, bool)> {
+    let ModValue::ListEntry(map) = val else {
+        return None;
+    };
+    let only_allies = matches!(map.get("only_allies"), Some(ModValue::Bool(true)));
+    let not_buff = matches!(map.get("not_buff"), Some(ModValue::Bool(true)));
+    let ModValue::Text(json_str) = map.get("mod")? else {
+        return None;
+    };
+    let mut inner: Mod = serde_json::from_str(json_str).ok()?;
+    if let Some(scaled) = map.get("value")
+        && matches!(inner.value, ModValue::Number(_))
+    {
+        inner.value = scaled.clone();
+    }
+    Some((inner, only_allies, not_buff))
+}
+
+/// Applies `ExtraAura` modifiers granted to the player and increments `BuffOnSelf`.
+pub(super) fn apply_extra_auras(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    let inc = env.db.sum(
+        ModType::Inc,
+        &["BuffEffectOnSelf", "AuraEffectOnSelf"],
+        &cfg,
+    );
+    let more = env.db.more(&["BuffEffectOnSelf", "AuraEffectOnSelf"], &cfg);
+    let scale = ((1.0 + inc / 100.0) * more).max(0.0);
+    let mut added = Vec::new();
+    let mut buff_count = 0.0;
+    for val in env.db.list(&["ExtraAura"], &cfg) {
+        let Some((mut inner, only_allies, not_buff)) = decode_aura_entry(&val) else {
+            continue;
+        };
+        if only_allies {
+            continue;
+        }
+        scale_mod_in_place(&mut inner, scale);
+        added.push(inner);
+        if !not_buff {
+            buff_count += 1.0;
+        }
+    }
+    for m in added {
+        env.db.add_mod(m);
+    }
+    if buff_count > 0.0 {
+        let prev = env
+            .db
+            .state
+            .multipliers
+            .get("BuffOnSelf")
+            .copied()
+            .unwrap_or(0.0);
+        env.db.state.set_multiplier("BuffOnSelf", prev + buff_count);
+    }
+}
+
+/// Collects `ExtraAuraEffect` modifiers that apply to an active aura matching `cfg`.
+pub(super) fn extra_aura_effect_mods(env: &Env<'_>, cfg: &EvalConfig) -> Vec<Mod> {
+    env.db
+        .list(&["ExtraAuraEffect"], cfg)
+        .iter()
+        .filter_map(|val| decode_aura_entry(val).map(|(m, _, _)| m))
+        .collect()
 }

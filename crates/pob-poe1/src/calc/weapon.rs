@@ -72,6 +72,7 @@ pub(super) fn is_local(m: &Mod) -> bool {
     match (m.name.as_str(), m.mod_type) {
         ("LocalElementalDamage", _)
         | (COUNTS_AS_ALL_1H, ModType::Flag)
+        | ("AlternateQualityWeapon", ModType::Base)
         | (
             "AlternateQualityLocalAttackSpeedPer8Quality"
             | "AlternateQualityLocalCritChancePer4Quality",
@@ -111,7 +112,18 @@ pub(super) fn build(item_type: &str, base: &WeaponStats, quality: f64, mods: &[M
         let scale = match *kind {
             "Physical" => {
                 let inc = local(mods, "PhysicalDamage", ModType::Inc, ModFlags::NONE);
-                (1.0 + inc / 100.0) * (1.0 + quality / 100.0)
+                let phys_quality = if local(
+                    mods,
+                    "AlternateQualityWeapon",
+                    ModType::Base,
+                    ModFlags::NONE,
+                ) > 0.0
+                {
+                    0.0
+                } else {
+                    quality
+                };
+                (1.0 + inc / 100.0) * (1.0 + phys_quality / 100.0)
             }
             "Chaos" => 1.0,
             _ => {

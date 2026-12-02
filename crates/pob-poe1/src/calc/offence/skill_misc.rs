@@ -201,6 +201,19 @@ fn calc_aura_and_reservation(
     }
 }
 
+fn weapon_range_for(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    match skill.weapon.as_ref().and_then(|w| w.range) {
+        Some(r) => {
+            r + db.sum(ModType::Base, &["MeleeWeaponRange"], cfg)
+                + 10.0 * db.sum(ModType::Base, &["MeleeWeaponRangeMetre"], cfg)
+        }
+        None => {
+            6.0 + db.sum(ModType::Base, &["UnarmedRange"], cfg)
+                + 10.0 * db.sum(ModType::Base, &["UnarmedRangeMetre"], cfg)
+        }
+    }
+}
+
 /// Sets burst, warcry, projectile/range, aura/reservation, duration, and limit stats.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -246,16 +259,11 @@ pub(super) fn calculate(
         calc_projectile(env, skill, db, cfg, out);
     }
     if skill.is_melee() && skill.has_type("MeleeSingleTarget") {
-        let range = match skill.weapon.as_ref().and_then(|w| w.range) {
-            Some(r) => {
-                r + db.sum(ModType::Base, &["MeleeWeaponRange"], cfg)
-                    + 10.0 * db.sum(ModType::Base, &["MeleeWeaponRangeMetre"], cfg)
-            }
-            None => {
-                6.0 + db.sum(ModType::Base, &["UnarmedRange"], cfg)
-                    + 10.0 * db.sum(ModType::Base, &["UnarmedRangeMetre"], cfg)
-            }
-        };
+        let mut range = 100.0_f64.min(weapon_range_for(skill, db, cfg));
+        if let Some(off_skill) = skill.off_hand_pass(env) {
+            let off_cfg = off_skill.config();
+            range = range.min(weapon_range_for(&off_skill, db, &off_cfg));
+        }
         let weapon_range = range + 2.0;
         out.set("WeaponRange", weapon_range);
         out.set("WeaponRangeMetre", weapon_range / 10.0);

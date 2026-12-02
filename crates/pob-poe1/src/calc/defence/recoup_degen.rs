@@ -71,10 +71,11 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let has_fortify =
         env.db.flag(&["Fortified"], &c) || env.db.get_multiplier("Fortification", &c) > 0.0;
     let min_fort = env.db.sum(ModType::Base, &["MinimumFortification"], &c);
-    if min_fort > 0.0 {
+    let forced = min_fort > 0.0;
+    if forced {
         env.db.state.set_condition("Fortified", true);
     }
-    if !has_fortify && !env.db.flag(&["Condition:Fortified"], &c) {
+    if !has_fortify && !forced && !env.db.get_condition("Fortified", &c) {
         return;
     }
     let max_stacks = env
@@ -108,7 +109,7 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("FortificationStacks", stacks);
     out.set(
         "FortificationStacksOver20",
-        (stacks - 20.0).max(0.0).min((max_stacks - 20.0).max(0.0)),
+        (stacks - 20.0).max(0.0).min(max_stacks - 20.0),
     );
     out.set("FortifyDuration", dur_base * (1.0 + dur_inc / 100.0));
     if env.db.flag(&["Condition:NoFortificationMitigation"], &c) {
@@ -123,6 +124,14 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         env.db
             .add_mod(Mod::flag("Condition:HaveMaximumFortification"));
     }
+    let prev_buffs = env
+        .db
+        .state
+        .multipliers
+        .get("BuffOnSelf")
+        .copied()
+        .unwrap_or(0.0);
+    env.db.state.set_multiplier("BuffOnSelf", prev_buffs + 1.0);
 }
 
 /// Applies Fortification and Rage once before offence and EHP calculations.
@@ -175,9 +184,11 @@ fn apply_pseudo_recoup_transfer(
             && !flag(env, &format!("No{other}Regen"))
             && !flag(env, &format!("CannotGain{other}"));
         if can_transfer {
-            let ratio = out.stat(&format!("{other}RecoveryRateMod"))
-                / out.stat(&format!("{from}RecoveryRateMod"));
-            extra_pseudo[k] = Some((raw_pseudo * ratio, dur));
+            let from_rate = out.stat(&format!("{from}RecoveryRateMod"));
+            if from_rate > 0.0 {
+                let ratio = out.stat(&format!("{other}RecoveryRateMod")) / from_rate;
+                extra_pseudo[k] = Some((raw_pseudo * ratio, dur));
+            }
         }
     }
 }

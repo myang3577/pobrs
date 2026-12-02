@@ -298,3 +298,13 @@ pub(super) fn get(skill_id: &str) -> Option<SkillBaseData> {
         .ok()
         .map(|i| DATA[i].1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::DATA;
+
+    #[test]
+    fn skill_data_is_strictly_sorted() {
+        assert!(DATA.windows(2).all(|w| w[0].0 < w[1].0));
+    }
+}

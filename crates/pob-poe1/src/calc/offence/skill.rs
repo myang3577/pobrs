@@ -314,6 +314,11 @@ impl<'a> MainSkill<'a> {
         self.has_type("Attack")
     }
 
+    /// True for the off-hand pass of a dual-wielded attack.
+    pub(super) const fn is_off_hand(&self) -> bool {
+        self.off_hand
+    }
+
     fn apply_weapon_flags(&self, flags: &mut ModFlags, keywords: &mut KeywordFlags) {
         if !self.is_attack() {
             return;
