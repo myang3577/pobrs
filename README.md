@@ -1,6 +1,12 @@
 # pobrs
 
-Rust project.
+Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 and Path of Exile 2.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Parity Verification](docs/parity.md)
+- [Upstream Pins](docs/upstream-pins.toml)
 
 ## Prerequisites
 

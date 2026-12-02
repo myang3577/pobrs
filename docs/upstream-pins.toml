@@ -1,0 +1,16 @@
+# Pinned upstream commits used for data compilation and parity verification.
+# Update these intentionally when syncing game patches or refreshing golden snapshots.
+
+[poe1]
+repo = "PathOfBuildingCommunity/PathOfBuilding"
+commit = "c93b63b494cb6751ce61648eacb2d8f1b4fcce0b"
+target_tree = "3_30"
+
+[poe2]
+repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
+commit = "7d3ed1c5d3b794c347b83d597a1e675179677e2c"
+target_tree = "0_5"
+
+[parity]
+repo = "myang3577/pobrs-parity"
+commit = "4e9e7c4d32187e08c15a34354d5e37d3af2f5675"
