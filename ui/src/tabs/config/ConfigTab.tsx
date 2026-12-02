@@ -14,6 +14,7 @@ import {
 } from "./config-controls";
 import type { BuildView, ConfigView } from "../../backend/types";
 import type { BuildEdits } from "../../state/use-build-edits";
+import { CharacterChoices } from "./CharacterChoices";
 import { CombatToggles } from "./CombatToggles";
 import { ConfigValueEditor } from "./ConfigValueEditor";
 import { CustomModifiers } from "./CustomModifiers";
@@ -43,6 +44,9 @@ function ConfigTab({ build, edits }: ConfigTabProps): JSX.Element {
         disabled={disabled}
         onChange={edits.handleSetConfig}
       />
+      {build?.game === "poe1" && (
+        <CharacterChoices build={build} onChange={edits.handleSetCharacterChoices} />
+      )}
       <CombatToggles config={config} disabled={disabled} onChange={edits.handleSetConfig} />
       <CustomModifiers
         key={customMods}

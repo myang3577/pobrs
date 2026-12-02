@@ -6,6 +6,9 @@ use pob_poe1::Poe1Engine;
 use pob_poe2::Poe2Engine;
 use serde::{Deserialize, Serialize};
 
+mod character_choices;
+#[cfg(test)]
+mod character_choices_tests;
 mod edit;
 mod header;
 mod history;

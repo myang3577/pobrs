@@ -10,9 +10,12 @@ import type {
   ExportedBuild,
   GemView,
   SetBuildHeaderInput,
+  SetCharacterChoicesInput,
   SkillGroupView,
   UpdateGemInput,
 } from "./types";
+import { POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
+import type { ChoiceOption } from "../header/game-metadata";
 import { upsertBy } from "./mock-items";
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
@@ -52,6 +55,33 @@ function setHeader(build: BuildView, input: SetBuildHeaderInput): BuildView {
     bandit: normalizeBandit(build.game, input.bandit),
     class_name: trimmedClass,
     level: clampedLevel,
+  };
+}
+
+function normalizeGod(
+  label: string,
+  god: string | null,
+  options: readonly ChoiceOption[],
+): string | null {
+  const trimmed = (god ?? "").trim();
+  if (trimmed === "" || trimmed === "None") {
+    return null;
+  }
+  if (options.some((option) => option.value === trimmed)) {
+    return trimmed;
+  }
+  throw new Error(`unknown ${label} '${trimmed}'`);
+}
+
+function setCharacterChoices(build: BuildView, input: SetCharacterChoicesInput): BuildView {
+  if (build.game !== "poe1") {
+    throw new Error("bandit and pantheon choices are only for PoE 1 builds");
+  }
+  return {
+    ...build,
+    bandit: normalizeBandit(build.game, input.bandit),
+    pantheon_major: normalizeGod("major god", input.pantheonMajor, POE1_MAJOR_GODS),
+    pantheon_minor: normalizeGod("minor god", input.pantheonMinor, POE1_MINOR_GODS),
   };
 }
 
@@ -226,6 +256,7 @@ export {
   exportOf,
   removeGem,
   removeSkillGroup,
+  setCharacterChoices,
   setConfig,
   setHeader,
   setMainSocketGroup,

@@ -28,6 +28,41 @@ const POE2_CLASSES: readonly ClassMetadata[] = [
 
 const POE1_BANDITS = ["None", "Alira", "Kraityn", "Oak"] as const;
 
+interface ChoiceOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** Bandit rewards, with the labels of the PoB config tab. */
+const POE1_BANDIT_CHOICES: readonly ChoiceOption[] = [
+  { label: "Kill all", value: "None" },
+  { label: "Help Oak", value: "Oak" },
+  { label: "Help Kraityn", value: "Kraityn" },
+  { label: "Help Alira", value: "Alira" },
+];
+
+/** Major gods, with the IDs and labels of the PoB config tab. */
+const POE1_MAJOR_GODS: readonly ChoiceOption[] = [
+  { label: "Nothing", value: "None" },
+  { label: "Soul of the Brine King", value: "TheBrineKing" },
+  { label: "Soul of Lunaris", value: "Lunaris" },
+  { label: "Soul of Solaris", value: "Solaris" },
+  { label: "Soul of Arakaali", value: "Arakaali" },
+];
+
+/** Minor gods, with the IDs and labels of the PoB config tab. */
+const POE1_MINOR_GODS: readonly ChoiceOption[] = [
+  { label: "Nothing", value: "None" },
+  { label: "Soul of Gruthkul", value: "Gruthkul" },
+  { label: "Soul of Yugul", value: "Yugul" },
+  { label: "Soul of Abberath", value: "Abberath" },
+  { label: "Soul of Tukohama", value: "Tukohama" },
+  { label: "Soul of Garukhan", value: "Garukhan" },
+  { label: "Soul of Ralakesh", value: "Ralakesh" },
+  { label: "Soul of Ryslatha", value: "Ryslatha" },
+  { label: "Soul of Shakari", value: "Shakari" },
+];
+
 const CORE_SLOTS: readonly string[] = [
   "Weapon 1",
   "Weapon 2",
@@ -97,4 +132,14 @@ function isFlaskSlot(slot: string): boolean {
   return FLASK_SLOTS.has(slot);
 }
 
-export { ascendanciesForClass, classesForGame, isFlaskSlot, POE1_BANDITS, slotsForGame };
+export {
+  ascendanciesForClass,
+  classesForGame,
+  isFlaskSlot,
+  POE1_BANDIT_CHOICES,
+  POE1_BANDITS,
+  POE1_MAJOR_GODS,
+  POE1_MINOR_GODS,
+  slotsForGame,
+};
+export type { ChoiceOption };

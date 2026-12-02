@@ -11,6 +11,7 @@ import type {
   Game,
   IpcClient,
   SetBuildHeaderInput,
+  SetCharacterChoicesInput,
   UpdateGemInput,
 } from "./types";
 import {
@@ -55,6 +56,7 @@ type EditCommands = Pick<
   | "removeSkillGroup"
   | "saveBuild"
   | "setBuildHeader"
+  | "setCharacterChoices"
   | "setConfigInput"
   | "setMainSocketGroup"
   | "setMasteryEffect"
@@ -108,6 +110,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
     saveBuild: async (name: string) => savedNames("save_build", { name }),
     setBuildHeader: async (input: SetBuildHeaderInput) => edit("set_build_header", { ...input }),
+    setCharacterChoices: async (input: SetCharacterChoicesInput) =>
+      edit("set_character_choices", { ...input }),
     setConfigInput: async (name: string, value: ConfigValue) =>
       edit("set_config_input", { name, value }),
     setMainSocketGroup: async (mainSocketGroup: number) =>

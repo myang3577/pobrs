@@ -20,12 +20,20 @@ interface SortState {
   readonly descending: boolean;
 }
 
+/** Groups digits and keeps up to four decimals. A missing value shows as a dash. */
+function formatNumber(value: number | null): string {
+  if (value === null) {
+    return "—";
+  }
+  return value.toLocaleString("en-US", { maximumFractionDigits: 4 });
+}
+
 function numberRow(name: string, value: number | null): CalcRow {
   return {
     name,
     sortValue: value ?? Number.NEGATIVE_INFINITY,
     type: "number",
-    value: String(value ?? "—"),
+    value: formatNumber(value),
   };
 }
 

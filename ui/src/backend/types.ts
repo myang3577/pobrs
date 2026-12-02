@@ -86,6 +86,10 @@ interface BuildView {
   readonly ascend_class_name: string | null;
   readonly level: number;
   readonly bandit: string | null;
+  /** Major pantheon god ID. `null` or `"None"` when none is chosen. `PoE` 1 only. */
+  readonly pantheon_major: string | null;
+  /** Minor pantheon god ID. `null` or `"None"` when none is chosen. `PoE` 1 only. */
+  readonly pantheon_minor: string | null;
   readonly main_socket_group: number;
   readonly evaluated: boolean;
   readonly warnings: readonly string[];
@@ -164,6 +168,13 @@ interface SetBuildHeaderInput {
   readonly bandit: string | null;
 }
 
+/** Parameters for `setCharacterChoices`. `null` clears a choice. */
+interface SetCharacterChoicesInput {
+  readonly bandit: string | null;
+  readonly pantheonMajor: string | null;
+  readonly pantheonMinor: string | null;
+}
+
 /** Parameters for `addGem`. */
 interface AddGemInput {
   readonly groupIndex: number;
@@ -200,6 +211,8 @@ interface IpcClient {
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
+  /** Sets the `PoE` 1 bandit and pantheon gods in one undoable edit. */
+  setCharacterChoices: (input: SetCharacterChoicesInput) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
@@ -249,6 +262,7 @@ export type {
   MasteryEffectView,
   NodeDiffPreview,
   SetBuildHeaderInput,
+  SetCharacterChoicesInput,
   SkillGroupView,
   StatDelta,
   StatMap,

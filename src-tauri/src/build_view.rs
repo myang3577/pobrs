@@ -86,6 +86,10 @@ pub struct BuildView {
     pub level: u32,
     /// Bandit choice (`PoE` 1 only).
     pub bandit: Option<String>,
+    /// Major pantheon god ID (`PoE` 1 only).
+    pub pantheon_major: Option<String>,
+    /// Minor pantheon god ID (`PoE` 1 only).
+    pub pantheon_minor: Option<String>,
     /// 1-based main skill group index.
     pub main_socket_group: u32,
     /// Whether the build was calculated. `false` when no game data is loaded.
@@ -245,10 +249,10 @@ fn mastery_effects(doc: &BuildDocument) -> BTreeMap<u32, u32> {
     active_tree_spec(doc).map_or_default(|spec| spec.mastery_effects.iter().copied().collect())
 }
 
-fn active_config_bandit(doc: &BuildDocument) -> Option<String> {
+fn active_config_text(doc: &BuildDocument, input_name: &str) -> Option<String> {
     active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id).and_then(|set| {
         set.inputs.iter().find_map(|input| match input {
-            ConfigInput::Text { name, value } if name == "bandit" => Some(value.clone()),
+            ConfigInput::Text { name, value } if name == input_name => Some(value.clone()),
             _ => None,
         })
     })
@@ -288,7 +292,17 @@ pub(crate) fn build_view(
             .meta
             .bandit
             .clone()
-            .or_else(|| active_config_bandit(doc)),
+            .or_else(|| active_config_text(doc, "bandit")),
+        pantheon_major: doc
+            .meta
+            .pantheon_major_god
+            .clone()
+            .or_else(|| active_config_text(doc, "pantheonMajorGod")),
+        pantheon_minor: doc
+            .meta
+            .pantheon_minor_god
+            .clone()
+            .or_else(|| active_config_text(doc, "pantheonMinorGod")),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
         warnings,
