@@ -47,6 +47,7 @@ fn read_group(node: Node<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
         enabled: flag(node, "enabled", false) || flag(node, "active", false),
         label: text(node, "label"),
         source: text(node, "source"),
+        imbued_support: text(node, "imbuedSupport").filter(|s| !s.is_empty()),
         main_active_skill: parse_or(node, "mainActiveSkill", 1)?,
         include_in_full_dps: flag(node, "includeInFullDPS", false),
         gems: elements(node)
@@ -104,6 +105,22 @@ mod tests {
         assert_eq!(gems[0].corrupt_level, 1);
         assert_eq!(gems[1].corrupt_level, -1);
         assert_eq!(gems[2].corrupt_level, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn parses_skill_imbued_support_attribute() -> Result<(), Box<dyn std::error::Error>> {
+        let xml = r#"<PathOfBuilding><Build level="1" className="Witch"/>
+            <Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true" imbuedSupport="Arrogance"/>
+                <Skill enabled="true" imbuedSupport=""/>
+                <Skill enabled="true"/>
+            </SkillSet></Skills></PathOfBuilding>"#;
+        let doc = BuildDocument::parse(xml)?;
+        let groups = &doc.skill_sets[0].groups;
+        assert_eq!(groups[0].imbued_support.as_deref(), Some("Arrogance"));
+        assert_eq!(groups[1].imbued_support, None);
+        assert_eq!(groups[2].imbued_support, None);
         Ok(())
     }
 }

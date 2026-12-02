@@ -354,6 +354,7 @@ fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
         enabled: true,
         label: None,
         source: None,
+        imbued_support: None,
         main_active_skill: 1,
         include_in_full_dps: false,
         gems: vec![gem_entry(skill_id, quality)],
