@@ -1,72 +1,73 @@
-import type { AppStatus, Game, GameInfo } from "./api";
-import { createDefaultStatus, selectGame } from "./api";
-import { useCallback, useState } from "react";
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { BuildView, Game, IpcClient } from "./backend/types";
+import { TABS, Workspace } from "./Workspace";
+import { useMemo, useState } from "react";
+import { Header } from "./Header";
 import type { JSX } from "react";
+import { Sidebar } from "./Sidebar";
+import type { Tab } from "./Workspace";
+import { createIpcClient } from "./backend/ipc";
+import { useWorkbench } from "./use-workbench";
 
 interface AppProps {
-  readonly initialStatus?: AppStatus;
+  /** Backend client. Defaults to the Tauri backend, or the in-memory mock outside Tauri. */
+  readonly client?: IpcClient;
 }
 
-function formatGameLabel(game: Game): string {
-  if (game === "poe1") {
-    return "Path of Exile 1";
+/** The build of the active game. `undefined` when the imported build is of the other game. */
+function buildOfGame(build: BuildView | undefined, game: Game): BuildView | undefined {
+  if (build?.game === game) {
+    return build;
   }
-  return "Path of Exile 2";
+  return undefined;
 }
 
-function activeGameInfo(status: AppStatus): GameInfo {
-  if (status.active_game === "poe1") {
-    return status.poe1;
-  }
-  return status.poe2;
-}
-
-/** Root desktop shell providing unified PoE 1 and PoE 2 game switching. */
-function App({ initialStatus }: AppProps): JSX.Element {
-  const [status, setStatus] = useState<AppStatus>(() => initialStatus ?? createDefaultStatus());
-
-  const handleSelectPoe1 = useCallback((): void => {
-    setStatus((prev: AppStatus) => selectGame(prev, "poe1"));
-  }, []);
-
-  const handleSelectPoe2 = useCallback((): void => {
-    setStatus((prev: AppStatus) => selectGame(prev, "poe2"));
-  }, []);
-
-  const activeInfo = activeGameInfo(status);
-  const activeLabel = formatGameLabel(status.active_game);
+/** Root desktop workbench for PoE 1 and PoE 2. */
+function App({ client }: AppProps): JSX.Element {
+  const backend = useMemo(() => client ?? createIpcClient(), [client]);
+  const workbench = useWorkbench(backend);
+  const [tab, setTab] = useState<Tab>("Import");
+  const game = workbench.status?.active_game ?? "poe1";
+  const build = buildOfGame(workbench.build, game);
 
   return (
-    <main className="app-shell">
-      <header className="app-header">
-        <h1>pobrs</h1>
-        <nav aria-label="Game switcher" className="game-switcher">
-          <button
-            type="button"
-            aria-pressed={status.active_game === "poe1"}
-            onClick={handleSelectPoe1}
-          >
-            Path of Exile 1
-          </button>
-          <button
-            type="button"
-            aria-pressed={status.active_game === "poe2"}
-            onClick={handleSelectPoe2}
-          >
-            Path of Exile 2
-          </button>
-        </nav>
-      </header>
-      <section aria-label="Active workspace" className="workspace-panel">
-        <h2>{activeLabel}</h2>
-        <dl className="metadata-list">
-          <dt>Target passive tree</dt>
-          <dd>{activeInfo.target_tree_version}</dd>
-          <dt>Upstream reference</dt>
-          <dd>{activeInfo.upstream_repo}</dd>
-        </dl>
-      </section>
-    </main>
+    <div className="app-shell">
+      <Header
+        status={workbench.status}
+        onSwitchGame={(next) => {
+          void workbench.handleSwitchGame(next);
+        }}
+        onOpenImport={() => {
+          setTab("Import");
+        }}
+      />
+      <div className="app-body">
+        <Sidebar game={game} build={build} />
+        <main className="workspace">
+          <div role="tablist" aria-label="Workspace tabs" className="tabs">
+            {TABS.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                aria-selected={tab === name}
+                onClick={() => {
+                  setTab(name);
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <Workspace tab={tab} build={build} workbench={workbench} />
+        </main>
+      </div>
+    </div>
   );
 }
 

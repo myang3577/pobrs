@@ -1,0 +1,129 @@
+/** Supported Path of Exile game variants. */
+type Game = "poe1" | "poe2";
+
+/** Static metadata for a game engine target. */
+interface GameInfo {
+  readonly game: Game;
+  readonly target_tree_version: string;
+  readonly upstream_repo: string;
+}
+
+/** Identifying metadata of an imported build. */
+interface BuildSummary {
+  readonly game: Game;
+  readonly class_name: string | null;
+  readonly ascend_class_name: string | null;
+  readonly level: number;
+  readonly target_version: string | null;
+}
+
+/** Snapshot of unified application state. */
+interface AppStatus {
+  readonly active_game: Game;
+  readonly poe1: GameInfo;
+  readonly poe2: GameInfo;
+  readonly loaded_games: readonly Game[];
+  readonly active_build: BuildSummary | null;
+}
+
+/** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
+type StatMap = Readonly<Record<string, number | null>>;
+
+interface GemView {
+  readonly name_spec: string;
+  readonly level: number | null;
+  readonly quality: number | null;
+  readonly enabled: boolean;
+  readonly count: number;
+}
+
+interface SkillGroupView {
+  readonly enabled: boolean;
+  readonly slot: string | null;
+  readonly label: string | null;
+  readonly gems: readonly GemView[];
+}
+
+interface ItemView {
+  readonly slot: string;
+  readonly title: string;
+  readonly raw: string;
+}
+
+interface ConfigView {
+  readonly name: string;
+  readonly value: string;
+}
+
+/** Everything the UI shows about the active build. */
+interface BuildView {
+  readonly game: Game;
+  readonly class_name: string | null;
+  readonly ascend_class_name: string | null;
+  readonly level: number;
+  readonly evaluated: boolean;
+  readonly warnings: readonly string[];
+  readonly stats: StatMap;
+  readonly flags: Readonly<Record<string, boolean>>;
+  readonly strings: Readonly<Record<string, string>>;
+  readonly skills: readonly SkillGroupView[];
+  readonly items: readonly ItemView[];
+  readonly config: readonly ConfigView[];
+  readonly notes: string;
+  readonly allocated_nodes: readonly number[];
+}
+
+/** Result of `import_build`. */
+interface BuildImportSummary {
+  readonly game: Game;
+  readonly class_name: string | null;
+  readonly ascend_class_name: string | null;
+  readonly level: number;
+  readonly evaluated: boolean;
+  readonly stats: StatMap;
+  readonly warnings: readonly string[];
+}
+
+type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
+
+interface TreeNodeView {
+  readonly id: number;
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly kind: TreeNodeKind;
+  readonly stats: readonly string[];
+}
+
+/** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
+interface TreeGraphView {
+  readonly version: string;
+  readonly nodes: readonly TreeNodeView[];
+  readonly edges: readonly (readonly [number, number])[];
+}
+
+/** Typed client for the Tauri commands. */
+interface IpcClient {
+  getAppStatus: () => Promise<AppStatus>;
+  switchGame: (game: Game) => Promise<AppStatus>;
+  importBuild: (input: string) => Promise<BuildImportSummary>;
+  loadGameData: (game: Game, dir: string) => Promise<AppStatus>;
+  getBuildView: () => Promise<BuildView | undefined>;
+  getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
+}
+
+export type {
+  AppStatus,
+  BuildImportSummary,
+  BuildSummary,
+  BuildView,
+  Game,
+  GemView,
+  IpcClient,
+  ItemView,
+  SkillGroupView,
+  StatMap,
+  TreeGraphView,
+  TreeNodeKind,
+  TreeNodeView,
+};

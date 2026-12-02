@@ -1,0 +1,44 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { Size, ViewTransform } from "./tree-geometry";
+import { useEffect, useMemo } from "react";
+import type { RefObject } from "react";
+import type { TreeGraphView } from "../backend/types";
+import { drawTree } from "./tree-draw";
+
+interface TreeDrawing {
+  readonly tree: TreeGraphView;
+  readonly allocated: readonly number[];
+  readonly matches: ReadonlySet<number>;
+  readonly hoverId: number | undefined;
+  readonly view: ViewTransform;
+  readonly size: Size;
+}
+
+/** Redraws the canvas when the tree, view, hover, or search result changes. */
+function useTreeDrawing(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  drawing: TreeDrawing,
+): void {
+  const { tree, allocated, matches, hoverId, view, size } = drawing;
+  const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
+  const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (canvas === null || ctx === null || ctx === undefined) {
+      return;
+    }
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = size.width * ratio;
+    canvas.height = size.height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawTree(ctx, { allocated: allocatedSet, graph: tree, hoverId, matches, nodeById, size, view });
+  }, [canvasRef, tree, nodeById, allocatedSet, matches, hoverId, view, size]);
+}
+
+export { useTreeDrawing };

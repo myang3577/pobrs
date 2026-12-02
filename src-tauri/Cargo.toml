@@ -14,8 +14,12 @@ tauri-build.workspace = true
 [dependencies]
 pob-app.workspace = true
 pob-core.workspace = true
+pob-data-gen.workspace = true
 serde.workspace = true
 tauri.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

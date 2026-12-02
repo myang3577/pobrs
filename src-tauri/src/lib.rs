@@ -1,13 +1,19 @@
 //! Tauri v2 desktop backend for `pobrs`.
 
+mod build_view;
+mod tree_view;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
-use pob_app::{AppState, AppStatus, BuildImport, GameBundle};
+use pob_app::{AppState, AppStatus, BuildImport, GameBundle, evaluate_build};
 use pob_core::Game;
 use serde::Serialize;
 use tauri::State;
+
+pub use build_view::BuildView;
+pub use tree_view::TreeGraphView;
 
 /// Stats shown in the build summary after an import.
 const HEADLINE_STATS: [&str; 11] = [
@@ -100,6 +106,26 @@ impl DesktopState {
         Ok(import.into())
     }
 
+    fn build_view(&self) -> Result<Option<BuildView>, String> {
+        let state = self.lock()?;
+        let Some(doc) = state.active_build() else {
+            return Ok(None);
+        };
+        let output = state
+            .bundle(doc.game)
+            .map(|bundle| evaluate_build(doc, bundle))
+            .transpose()
+            .map_err(|err| err.to_string())?;
+        Ok(Some(build_view::build_view(doc, output)))
+    }
+
+    fn tree_viewport_data(&self, game: Game) -> Result<Option<TreeGraphView>, String> {
+        let state = self.lock()?;
+        Ok(state
+            .bundle(game)
+            .map(|bundle| tree_view::tree_graph_view(&bundle.tree)))
+    }
+
     fn load_game_data(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {
         // Load before locking: reading the data files is slow.
         let bundle = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
@@ -152,6 +178,27 @@ fn load_game_data(
     state.load_game_data(game, Path::new(&dir))
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri command handlers receive State<'_, T> by value."
+)]
+#[tauri::command]
+fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildView>, String> {
+    state.build_view()
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri command handlers receive State<'_, T> by value."
+)]
+#[tauri::command]
+fn get_tree_viewport_data(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<Option<TreeGraphView>, String> {
+    state.tree_viewport_data(game)
+}
+
 /// Starts the Tauri desktop runtime.
 ///
 /// # Errors
@@ -164,14 +211,64 @@ pub fn run() -> Result<(), tauri::Error> {
             get_app_status,
             switch_game,
             import_build,
-            load_game_data
+            load_game_data,
+            get_build_view,
+            get_tree_viewport_data
         ])
         .run(tauri::generate_context!())
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
+        mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+        <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" \
+        slot=\"Weapon 1\" label=\"Main\"><Gem nameSpec=\"Cleave\" level=\"20\" \
+        quality=\"5\" enabled=\"true\" count=\"1\"/></Skill></SkillSet></Skills>\
+        <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nDoom Bite\nSteel Ring\n\
+        +10 to Strength</Item><ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/>\
+        <Slot name=\"Ring 2\" itemId=\"0\"/></ItemSet></Items>\
+        <Config><Input name=\"enemyIsBoss\" string=\"Pinnacle\"/>\
+        <Input name=\"usePowerCharges\" boolean=\"true\"/></Config>\
+        <Notes>Leveling notes</Notes></PathOfBuilding>";
+
+    fn test_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
+        let tree = serde_json::from_value(json!({
+            "game": game, "tree_version": "test", "upstream_commit": "test",
+            "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
+                         "base_int": 10, "start_node": 1, "ascendancies": []}],
+            "groups": [{"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1, 2]}],
+            "nodes": [
+                {"id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+                 "class_start_index": null, "group_id": 7, "orbit": 0, "orbit_index": 0,
+                 "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
+                {"id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
+                 "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 0,
+                 "out_edges": [3], "in_edges": [1], "stats": ["+10 to Strength"],
+                 "grant_passive_points": 0},
+                {"id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
+                 "class_start_index": null, "group_id": null, "orbit": null,
+                 "orbit_index": null, "out_edges": [], "in_edges": [2], "stats": [],
+                 "grant_passive_points": 0}
+            ]
+        }))?;
+        let data = serde_json::from_value(json!({
+            "bases": [], "gems": [], "skills": [], "upstream_commit": "test", "game": game
+        }))?;
+        Ok(GameBundle {
+            constants: None,
+            data,
+            game,
+            tree,
+        })
+    }
 
     const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorceress\" \
         ascendClassName=\"Stormweaver\" mainSocketGroup=\"1\"/>\
@@ -220,5 +317,86 @@ mod tests {
         let state = DesktopState::new();
         let err = state.load_game_data(Game::Poe1, Path::new("/nonexistent/pobrs"));
         assert!(err.is_err());
+    }
+
+    #[test]
+    fn build_view_is_none_without_build() {
+        assert_eq!(DesktopState::new().build_view(), Ok(None));
+    }
+
+    #[test]
+    fn build_view_reports_sections_without_game_data() -> TestResult {
+        let state = DesktopState::new();
+        state.import_build(POE1_XML)?;
+        let view = state.build_view()?.ok_or("missing build view")?;
+
+        assert_eq!(view.game, Game::Poe1);
+        assert_eq!(view.class_name.as_deref(), Some("Marauder"));
+        assert_eq!(view.level, 30);
+        assert!(!view.evaluated);
+        assert!(view.stats.is_empty());
+        assert_eq!(view.allocated_nodes, vec![1, 2]);
+        assert_eq!(view.notes, "Leveling notes");
+        assert_eq!(view.skills.len(), 1);
+        assert_eq!(view.skills[0].slot.as_deref(), Some("Weapon 1"));
+        assert_eq!(view.skills[0].gems[0].name_spec, "Cleave");
+        assert_eq!(view.skills[0].gems[0].quality, Some(5));
+        assert_eq!(view.items.len(), 1);
+        assert_eq!(view.items[0].slot, "Ring 1");
+        assert_eq!(view.items[0].title, "Doom Bite — Steel Ring");
+        assert!(view.items[0].raw.contains("+10 to Strength"));
+        let config: Vec<_> = view
+            .config
+            .iter()
+            .map(|c| (c.name.as_str(), c.value.as_str()))
+            .collect();
+        assert_eq!(
+            config,
+            vec![("enemyIsBoss", "Pinnacle"), ("usePowerCharges", "true")]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
+        let state = DesktopState::new();
+        state.import_build(POE1_XML)?;
+        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        let view = state.build_view()?.ok_or("missing build view")?;
+
+        assert!(view.evaluated);
+        assert!(view.stats.contains_key("Life"));
+        Ok(())
+    }
+
+    #[test]
+    fn tree_viewport_data_requires_loaded_bundle() -> TestResult {
+        let state = DesktopState::new();
+        assert_eq!(state.tree_viewport_data(Game::Poe1), Ok(None));
+
+        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        assert_eq!(state.tree_viewport_data(Game::Poe2), Ok(None));
+        assert!(state.tree_viewport_data(Game::Poe1)?.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn tree_viewport_data_positions_nodes_and_skips_proxy_nodes() -> TestResult {
+        let state = DesktopState::new();
+        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        let graph = state
+            .tree_viewport_data(Game::Poe1)?
+            .ok_or("missing tree graph")?;
+
+        assert_eq!(graph.version, "test");
+        let ids: Vec<u32> = graph.nodes.iter().map(|n| n.id).collect();
+        assert_eq!(ids, vec![1, 2]);
+        assert_eq!(graph.edges, vec![[1, 2]]);
+        // Orbit 0 sits on the group centre. Orbit 1 index 0 is straight up (smaller y).
+        assert_eq!((graph.nodes[0].x, graph.nodes[0].y), (100.0, 200.0));
+        assert!((graph.nodes[1].x - 100.0).abs() < 1e-9);
+        assert!((graph.nodes[1].y - 118.0).abs() < 1e-9);
+        assert_eq!(graph.nodes[1].stats, vec!["+10 to Strength".to_owned()]);
+        Ok(())
     }
 }
