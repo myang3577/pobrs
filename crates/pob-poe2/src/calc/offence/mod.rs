@@ -8,9 +8,12 @@ mod burst;
 mod costs;
 mod dot;
 mod full_dps;
+mod hit_stats;
 mod mechanics;
 mod non_damaging;
+mod outputs;
 mod skill_cfg;
+mod skill_stats;
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
@@ -25,7 +28,7 @@ use self::mechanics::{
     crossbow_reload, eval_crit, is_self_cast, round_to, speed, unarmed_weapon,
 };
 use self::skill_cfg::{is_ranged_weapon, skill_cfg};
-use super::damage::{self, Damage, Enemy, HitPass, TYPES};
+use super::damage::{self, Damage, Enemy, HitPass};
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -48,6 +51,8 @@ struct HandResult {
     pub cooldown: Option<f64>,
     pub crit_chance: f64,
     pub crit_multiplier: f64,
+    pub pre_effective_crit: f64,
+    pub pre_bifurcate_crit: f64,
     pub average_hit: f64,
     pub average_damage: f64,
     pub dps_multiplier: f64,
@@ -81,18 +86,6 @@ struct CombinedHandStats {
     average_damage: f64,
     total_dps: f64,
     dps_multiplier: f64,
-}
-
-fn record_base_damage(out: &mut CalcOutput, base: &Damage, summed: &Damage) {
-    TYPES
-        .iter()
-        .zip(base.iter().zip(summed.iter()))
-        .for_each(|(kind, (raw, conv))| {
-            out.set(&format!("{kind}MinBase"), raw.0);
-            out.set(&format!("{kind}MaxBase"), raw.1);
-            out.set(&format!("{kind}SummedMinBase"), conv.0);
-            out.set(&format!("{kind}SummedMaxBase"), conv.1);
-        });
 }
 
 fn eval_hand_speed(
@@ -178,8 +171,8 @@ fn eval_hand_pass(
     } else {
         ctx.level_def.and_then(|l| l.crit_chance).unwrap_or(0.0)
     };
-    let (crit_chance, crit_multiplier) =
-        eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
+    let crit = eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
+    let (crit_chance, crit_multiplier) = (crit.chance, crit.multiplier);
     let acc_hit_chance = hit_res.acc_hit;
     let hit_chance = hit_res.hit_chance;
 
@@ -220,6 +213,8 @@ fn eval_hand_pass(
         cooldown,
         crit_chance,
         crit_multiplier,
+        pre_effective_crit: crit.pre_effective,
+        pre_bifurcate_crit: crit.pre_bifurcate,
         average_hit,
         average_damage,
         dps_multiplier,
@@ -272,60 +267,6 @@ fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) -> CombinedHa
     }
 }
 
-fn record_hand_outputs(
-    o: &mut CalcOutput,
-    db: &ModDB<'_>,
-    passes: &[HandResult],
-    comb: &CombinedHandStats,
-    is_attack: bool,
-) {
-    o.set("HitChance", comb.hit_chance);
-    o.set("AccuracyHitChance", comb.acc_hit_chance);
-    if let Some(uncapped) = passes[0].uncapped_acc_hit {
-        o.set("AccuracyHitChanceUncapped", uncapped);
-    }
-    o.set("Speed", comb.speed);
-    o.set(
-        "Time",
-        if comb.speed > 0.0 {
-            1.0 / comb.speed
-        } else {
-            0.0
-        },
-    );
-    if let Some(cd) = passes[0].cooldown {
-        o.set("Cooldown", cd);
-    }
-    o.set(
-        "Accuracy",
-        db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
-    );
-    if !is_attack {
-        o.set("CastRate", comb.cast_rate);
-    }
-    o.set("CritChance", comb.crit_chance);
-    o.set("CritMultiplier", comb.crit_multiplier);
-    o.set(
-        "CritEffect",
-        1.0 + comb.crit_chance / 100.0 * (comb.crit_multiplier - 1.0),
-    );
-    if let Some(r) = passes[0].reload {
-        o.set("FiringRate", r.firing_rate);
-        o.set("BoltCount", r.bolt_count);
-        o.set("EffectiveBoltCount", r.effective_bolt_count);
-        o.set("TotalFiringTime", r.total_firing_time);
-        o.set("ReloadRate", r.reload_rate);
-        o.set("ReloadTime", r.reload_time);
-        o.set("EffectiveReloadTime", r.effective_reload_time);
-        o.set("ChanceToNotConsumeAmmo", r.chance_no_consume);
-        o.set("ChanceToReloadInstantly", r.chance_instant);
-    }
-    record_base_damage(o, &passes[0].base_dmg, &passes[0].summed_dmg);
-    o.set("AverageHit", comb.average_hit);
-    o.set("AverageDamage", comb.average_damage);
-    o.set("TotalDPS", comb.total_dps);
-}
-
 fn prepare_skill_setup<'a>(
     env: &'a Env,
     main: &MainSkill<'_>,
@@ -364,33 +305,20 @@ fn prepare_skill_setup<'a>(
     (base_db, setup, level)
 }
 
-/// Sets the repeat, burst, and cost outputs of the main skill.
-fn record_burst_and_costs(
-    o: &mut CalcOutput,
-    db: &ModDB<'_>,
-    setup: &SkillSetup,
-    level_def: Option<&SkillLevelDef>,
-    passes: &[HandResult],
-    comb: &CombinedHandStats,
-) {
-    burst::record(
-        &burst::BurstInput {
-            db,
-            cfg: &passes[0].cfg,
-            types: &setup.types,
-            data: &setup.data,
-            average_damage: comb.average_damage,
-        },
-        o,
-    );
-    let cost_input = costs::CostInput {
-        db,
-        cfg: &passes[0].cfg,
-        gem_cost: level_def.map(|l| &l.cost),
-        speed: comb.speed,
-        cooldown: passes[0].cooldown,
-    };
-    costs::calculate(&cost_input, o);
+fn is_trap_or_mine(setup: &SkillSetup) -> bool {
+    setup.skill_flags.contains("trap")
+        || setup.skill_flags.contains("mine")
+        || setup.types.contains("Trap")
+        || setup.types.contains("Mine")
+}
+
+/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill.
+fn average_flags(setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
+    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
+    (
+        flag("combinesHitsWhenDualWielding"),
+        flag("showAverage") && first.reload.is_none() && first.cooldown.is_none(),
+    )
 }
 
 fn evaluate_skill(
@@ -407,10 +335,7 @@ fn evaluate_skill(
     let (base_db, setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
     let level_def = main.skill.levels.iter().find(|l| l.level == level);
-    let is_trap_or_mine = setup.skill_flags.contains("trap")
-        || setup.skill_flags.contains("mine")
-        || setup.types.contains("Trap")
-        || setup.types.contains("Mine");
+    let is_trap_or_mine = is_trap_or_mine(&setup);
     let enemy = build_enemy(env, constants);
 
     let mh_cfg = skill_cfg(
@@ -453,16 +378,10 @@ fn evaluate_skill(
         ));
     }
 
-    let combines_hits = setup
-        .data
-        .get("combinesHitsWhenDualWielding")
-        .is_some_and(|v| *v != 0.0);
-    let show_average = setup.data.get("showAverage").is_some_and(|v| *v != 0.0)
-        && passes[0].reload.is_none()
-        && passes[0].cooldown.is_none();
+    let (combines_hits, show_average) = average_flags(&setup, &passes[0]);
     let comb = combine_hand_passes(&passes, combines_hits);
     let hit_rate = comb.hit_chance / 100.0 * comb.speed * comb.dps_multiplier;
-    let cull_mult = cull_multiplier(
+    let (cull_percent, cull_mult) = cull_multiplier(
         env,
         &base_db,
         &passes[0].cfg,
@@ -472,8 +391,22 @@ fn evaluate_skill(
     );
 
     if let Some(o) = out.as_deref_mut() {
-        record_hand_outputs(o, &base_db, &passes, &comb, is_attack);
-        record_burst_and_costs(o, &base_db, &setup, level_def, &passes, &comb);
+        outputs::record(
+            &outputs::SkillOutputs {
+                env,
+                db: &base_db,
+                main,
+                setup: &setup,
+                level_def,
+                level,
+                passes: &passes,
+                comb: &comb,
+                is_attack,
+                combines_hits,
+                show_average,
+            },
+            o,
+        );
     }
 
     let dot_inputs = DotPassInputs {
@@ -489,6 +422,7 @@ fn evaluate_skill(
         average_damage: comb.average_damage,
         total_dps: comb.total_dps,
         cull_mult,
+        cull_percent,
     };
     calculate_ailments_and_dots(&dot_inputs, out)
 }

@@ -1,6 +1,8 @@
 //! Regression tests for the `PoE` 2 P1 formula fixes: movement and action speed, weapon damage,
 //! energy shield recharge, unarmed attacks, and high-precision modifiers.
 
+mod common;
+
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
@@ -279,4 +281,175 @@ fn high_precision_mods_come_from_the_constants() -> Result<(), String> {
     let bad = run_with(&[], &robe(), &entry("CritChance", "NOPE"))?;
     assert!(bad.warnings.iter().any(|w| w.contains("unknown mod type")));
     Ok(())
+}
+
+/// Leech, gain on hit and kill, per-type hit stats, skill stats, and effects on self.
+mod leech_and_hit_stats {
+    use super::common::{eval_simple, fire_spell, gem_slot};
+    use pob_poe2::calc::CalcOutput;
+    use pob_poe2::mod_parser::parse_mod;
+    use serde_json::json;
+
+    fn out_num(out: &CalcOutput, name: &str) -> Result<f64, String> {
+        out.number(name).ok_or_else(|| format!("missing {name}"))
+    }
+
+    fn close(actual: f64, expected: f64, what: &str) {
+        let tolerance = 1e-6 * expected.abs().max(1.0);
+        assert!(
+            (actual - expected).abs() < tolerance,
+            "{what}: want {expected}, got {actual}"
+        );
+    }
+
+    fn bolt_lines(lines: &[&str]) -> Result<CalcOutput, String> {
+        let enemy = r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyFireResist" number="0"/>"#;
+        let config = format!(
+            r#"{enemy}<Input name="customMods" string="{}"/>"#,
+            lines.join("&#10;")
+        );
+        let skills = json!([fire_spell("FireBolt", 100.0, 100.0)]);
+        eval_simple(&skills, &gem_slot("FireBolt", false), &config)
+    }
+
+    #[test]
+    fn leech_line_is_parsed() {
+        let result = parse_mod("Leeches 5% of Fire Damage as Life");
+        assert!(result.is_complete());
+        assert_eq!(result.mods[0].name, "FireDamageLifeLeech");
+        let attack = parse_mod("Leeches 2% of Physical Attack Damage as Mana");
+        assert!(attack.is_complete());
+        assert_eq!(attack.mods[0].name, "PhysicalDamageManaLeech");
+        assert!(!attack.mods[0].flags.is_empty());
+    }
+
+    #[test]
+    fn leech_rates_follow_hit_damage_and_caps() -> Result<(), String> {
+        let out = bolt_lines(&["Leeches 5% of Fire Damage as Life"])?;
+        let life = out_num(&out, "Life")?;
+        // 5% of a 100 damage hit is 5. It is under the instance cap of 10% of life.
+        let speed = out_num(&out, "Speed")?;
+        let duration = 5.0 / life / 0.02;
+        close(out_num(&out, "LifeLeechDuration")?, duration, "duration");
+        close(
+            out_num(&out, "LifeLeechInstances")?,
+            duration * speed,
+            "instances",
+        );
+        let instance_rate = life * 0.02;
+        close(
+            out_num(&out, "LifeLeechInstanceRate")?,
+            instance_rate,
+            "instance rate",
+        );
+        let rate = (duration * speed * instance_rate).min(out_num(&out, "MaxLifeLeechRate")?);
+        close(out_num(&out, "LifeLeechRate")?, rate, "rate");
+        close(out_num(&out, "LifeLeechGainRate")?, rate, "gain rate");
+        close(out_num(&out, "ManaLeechRate")?, 0.0, "no mana leech");
+        Ok(())
+    }
+
+    #[test]
+    fn instant_leech_skips_the_leech_duration() -> Result<(), String> {
+        let out = bolt_lines(&["Leeches 5% of Fire Damage as Life", "Leech is instant"])?;
+        close(
+            out_num(&out, "LifeLeechInstantProportion")?,
+            1.0,
+            "proportion",
+        );
+        close(out_num(&out, "LifeLeechInstant")?, 5.0, "instant amount");
+        close(out_num(&out, "LifeLeechInstances")?, 0.0, "instances");
+        let speed = out_num(&out, "Speed")?;
+        close(
+            out_num(&out, "LifeLeechInstantRate")?,
+            5.0 * speed,
+            "instant rate",
+        );
+        close(out_num(&out, "LifeLeechRate")?, 5.0 * speed, "rate");
+        Ok(())
+    }
+
+    #[test]
+    fn hit_stats_report_per_type_averages_and_totals() -> Result<(), String> {
+        let out = bolt_lines(&[])?;
+        close(out_num(&out, "FireHitAverage")?, 100.0, "fire hit");
+        close(out_num(&out, "PhysicalHitAverage")?, 0.0, "physical hit");
+        close(out_num(&out, "FireStoredHitAvg")?, 100.0, "stored hit");
+        close(out_num(&out, "TotalMin")?, 100.0, "total min");
+        close(out_num(&out, "TotalMax")?, 100.0, "total max");
+        let crit = out_num(&out, "CritChance")? / 100.0;
+        let crit_avg = out_num(&out, "FireCritAverage")?;
+        close(
+            out_num(&out, "FireStoredCombinedAvg")?,
+            crit_avg * crit + 100.0 * (1.0 - crit),
+            "stored combined",
+        );
+        close(
+            out_num(&out, "PreEffectiveCritChance")?,
+            out_num(&out, "CritChance")?,
+            "pre crit",
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn skill_stats_have_neutral_values_without_modifiers() -> Result<(), String> {
+        let out = bolt_lines(&[])?;
+        close(out_num(&out, "DurationMod")?, 1.0, "duration mod");
+        close(out_num(&out, "TotemDuration")?, 0.0, "totem duration");
+        close(out_num(&out, "CullMultiplier")?, 1.0, "cull");
+        close(
+            out_num(&out, "ReservationDpsMultiplier")?,
+            1.0,
+            "reservation",
+        );
+        close(
+            out_num(&out, "WithBleedDPS")?,
+            out_num(&out, "TotalDPS")?,
+            "with bleed",
+        );
+        let more = bolt_lines(&["50% increased Skill Effect Duration"])?;
+        close(out_num(&more, "DurationMod")?, 1.5, "increased duration");
+        Ok(())
+    }
+
+    #[test]
+    fn gain_on_hit_and_kill_scale_with_the_hit_rate() -> Result<(), String> {
+        let out = bolt_lines(&["Gain 7 Life per Enemy Hit", "Gain 3 Life per Enemy Killed"])?;
+        let speed = out_num(&out, "Speed")?;
+        let hit_rate = out_num(&out, "HitChance")? / 100.0 * speed;
+        close(out_num(&out, "LifeOnHit")?, 7.0, "on hit");
+        close(
+            out_num(&out, "LifeOnHitRate")?,
+            7.0 * hit_rate,
+            "on hit rate",
+        );
+        close(out_num(&out, "LifeOnKill")?, 3.0, "on kill");
+        close(out_num(&out, "ManaOnHit")?, 0.0, "mana on hit");
+        Ok(())
+    }
+
+    #[test]
+    fn effects_on_self_and_debuff_expiry() -> Result<(), String> {
+        let out = bolt_lines(&["25% increased Curse Effect on you"])?;
+        close(out_num(&out, "ExposureEffectOnSelf")?, 100.0, "exposure");
+        close(
+            out_num(&out, "DebuffExpirationModifier")?,
+            100.0,
+            "expiry modifier",
+        );
+        close(out_num(&out, "SelfBleedEffect")?, 100.0, "bleed effect");
+        close(out_num(&out, "LightRadiusMod")?, 1.0, "light radius");
+        close(out_num(&out, "StunDuration")?, 0.528, "stun duration");
+        close(out_num(&out, "PresenceRadiusMetres")?, 4.0, "presence");
+        Ok(())
+    }
+
+    #[test]
+    fn projectile_level_lines_raise_the_gem_level() {
+        let result = parse_mod("+2 to Level of all Projectile Skills");
+        assert!(result.is_complete());
+        assert_eq!(result.mods[0].name, "GemLevel");
+        assert_ne!(result.mods[0].tags, [] as [pob_core::mod_db::ModTag; 0]);
+    }
 }

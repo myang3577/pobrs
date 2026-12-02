@@ -375,6 +375,13 @@ pub(super) fn parse_gem_level_line(lower: &str) -> Option<ParseResult> {
             });
         }
         _ if words.is_empty() => {}
+        _ if matches!(group, "projectile" | "melee" | "area") => {
+            let kind = format!("{}{}", group[..1].to_uppercase(), &group[1..]);
+            gem_level = gem_level.with_tag(ModTag::SkillType {
+                skill_type: skill_type_id(&kind),
+                neg: false,
+            });
+        }
         _ => {
             gem_level = gem_level.with_tag(ModTag::SkillName(SkillNameTag {
                 skill_names: vec![group.to_owned()],

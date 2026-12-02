@@ -1,4 +1,6 @@
-//! Skill and calculation fixtures shared by the wave 4 and wave 5 test files.
+//! Skill and calculation fixtures shared by the wave 4, wave 5, and P1 test files.
+
+#![allow(dead_code, reason = "Each test crate uses a subset of the helpers.")]
 
 use serde_json::{Map, Value, json};
 

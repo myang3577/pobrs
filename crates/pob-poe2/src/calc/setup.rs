@@ -192,6 +192,27 @@ fn per_level(name: &str, value: f64, offset: f64) -> Mod {
     }))
 }
 
+/// Presence and surrounded radii and the trap and mine limits of a new character.
+fn radius_and_limit_mods(env: &Env, constants: Option<&GameConstantsBundle>) -> Vec<Mod> {
+    let char_const = |key: &str, default: f64| {
+        constants
+            .and_then(|c| c.character_const(key))
+            .unwrap_or(default)
+    };
+    vec![
+        base("PresenceRadius", char_const("base_presence_radius", 40.0)),
+        base("SurroundedRadius", env.misc("SurroundedRadiusBase", 30.0)),
+        base(
+            "ActiveTrapLimit",
+            char_const("base_number_of_traps_allowed", 15.0),
+        ),
+        base(
+            "ActiveMineLimit",
+            char_const("base_number_of_remote_mines_allowed", 15.0),
+        ),
+    ]
+}
+
 /// Seeds the database with the constants of a new character (`calcs.initModDB` and
 /// `calcs.buildOutput` upstream).
 fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameConstantsBundle>) {
@@ -285,6 +306,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
             }))
             .with_tag(ModTag::not_condition("NoInherentManaRegen")),
     ];
+    mods.extend(radius_and_limit_mods(env, constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));
     }

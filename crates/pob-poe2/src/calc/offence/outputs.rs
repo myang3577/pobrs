@@ -1,0 +1,145 @@
+//! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
+
+use pob_core::mod_db::{ModDB, ModStore};
+
+use super::{CombinedHandStats, HandResult, burst, costs, hit_stats, skill_stats};
+use crate::calc::damage::{Damage, TYPES};
+use crate::calc::output::CalcOutput;
+use crate::calc::setup::Env;
+use crate::calc::skill::{MainSkill, SkillSetup};
+use pob_data_gen::game_data::SkillLevelDef;
+
+fn record_base_damage(out: &mut CalcOutput, base: &Damage, summed: &Damage) {
+    TYPES
+        .iter()
+        .zip(base.iter().zip(summed.iter()))
+        .for_each(|(kind, (raw, conv))| {
+            out.set(&format!("{kind}MinBase"), raw.0);
+            out.set(&format!("{kind}MaxBase"), raw.1);
+            out.set(&format!("{kind}SummedMinBase"), conv.0);
+            out.set(&format!("{kind}SummedMaxBase"), conv.1);
+        });
+}
+
+fn record_hand_outputs(
+    o: &mut CalcOutput,
+    db: &ModDB<'_>,
+    passes: &[HandResult],
+    comb: &CombinedHandStats,
+    is_attack: bool,
+) {
+    o.set("HitChance", comb.hit_chance);
+    o.set("AccuracyHitChance", comb.acc_hit_chance);
+    if let Some(uncapped) = passes[0].uncapped_acc_hit {
+        o.set("AccuracyHitChanceUncapped", uncapped);
+    }
+    o.set("Speed", comb.speed);
+    o.set(
+        "Time",
+        if comb.speed > 0.0 {
+            1.0 / comb.speed
+        } else {
+            0.0
+        },
+    );
+    if let Some(cd) = passes[0].cooldown {
+        o.set("Cooldown", cd);
+    }
+    o.set(
+        "Accuracy",
+        db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
+    );
+    if !is_attack {
+        o.set("CastRate", comb.cast_rate);
+    }
+    o.set("CritChance", comb.crit_chance);
+    o.set("CritMultiplier", comb.crit_multiplier);
+    o.set(
+        "CritEffect",
+        1.0 + comb.crit_chance / 100.0 * (comb.crit_multiplier - 1.0),
+    );
+    if let Some(r) = passes[0].reload {
+        o.set("FiringRate", r.firing_rate);
+        o.set("BoltCount", r.bolt_count);
+        o.set("EffectiveBoltCount", r.effective_bolt_count);
+        o.set("TotalFiringTime", r.total_firing_time);
+        o.set("ReloadRate", r.reload_rate);
+        o.set("ReloadTime", r.reload_time);
+        o.set("EffectiveReloadTime", r.effective_reload_time);
+        o.set("ChanceToNotConsumeAmmo", r.chance_no_consume);
+        o.set("ChanceToReloadInstantly", r.chance_instant);
+    }
+    record_base_damage(o, &passes[0].base_dmg, &passes[0].summed_dmg);
+    o.set("AverageHit", comb.average_hit);
+    o.set("AverageDamage", comb.average_damage);
+    o.set("TotalDPS", comb.total_dps);
+}
+
+/// Sets the repeat, burst, and cost outputs of the main skill.
+fn record_burst_and_costs(
+    o: &mut CalcOutput,
+    db: &ModDB<'_>,
+    setup: &SkillSetup,
+    level_def: Option<&SkillLevelDef>,
+    passes: &[HandResult],
+    comb: &CombinedHandStats,
+) {
+    burst::record(
+        &burst::BurstInput {
+            db,
+            cfg: &passes[0].cfg,
+            types: &setup.types,
+            data: &setup.data,
+            average_damage: comb.average_damage,
+        },
+        o,
+    );
+    let cost_input = costs::CostInput {
+        db,
+        cfg: &passes[0].cfg,
+        gem_cost: level_def.map(|l| &l.cost),
+        speed: comb.speed,
+        cooldown: passes[0].cooldown,
+    };
+    costs::calculate(&cost_input, o);
+}
+
+/// Inputs of the outputs of the main skill.
+pub(super) struct SkillOutputs<'a> {
+    pub env: &'a Env,
+    pub db: &'a ModDB<'a>,
+    pub main: &'a MainSkill<'a>,
+    pub setup: &'a SkillSetup,
+    pub level_def: Option<&'a SkillLevelDef>,
+    pub level: u32,
+    pub passes: &'a [HandResult],
+    pub comb: &'a CombinedHandStats,
+    pub is_attack: bool,
+    pub combines_hits: bool,
+    pub show_average: bool,
+}
+
+/// Writes every output of the main skill that comes before the ailment and `DoT` stats.
+pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    record_hand_outputs(o, inp.db, inp.passes, inp.comb, inp.is_attack);
+    record_burst_and_costs(o, inp.db, inp.setup, inp.level_def, inp.passes, inp.comb);
+    hit_stats::record(
+        &hit_stats::HitStatsInput {
+            env: inp.env,
+            db: inp.db,
+            setup: inp.setup,
+            passes: inp.passes,
+            comb: inp.comb,
+            is_attack: inp.is_attack,
+            combines_hits: inp.combines_hits,
+            show_average: inp.show_average,
+        },
+        o,
+    );
+    skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, o);
+    // Upstream reports the level of buff skills as 1 when they are not the active skill.
+    if inp.main.gem.is_some() && !inp.setup.types.contains("Buff") {
+        o.set_flag("GemHasLevel", true);
+        o.set("GemLevel", f64::from(inp.level));
+    }
+}

@@ -10,6 +10,8 @@ use super::{TYPE_NAMES, cfg, is_ele, number};
 const AVOID_CHANCE_CAP: f64 = 75.0;
 /// Default `data.misc.DamageReductionCap`.
 const DAMAGE_REDUCTION_CAP: f64 = 90.0;
+/// Default `data.misc.ServerTickRate`.
+const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
 
 fn sum(env: &Env, names: &[&str]) -> f64 {
     env.db.sum(ModType::Base, names, &cfg())
@@ -151,6 +153,129 @@ pub(in crate::calc) fn emit_misc_defence(env: &Env, out: &mut CalcOutput) {
         env.db.combine(&["AilmentThreshold"], &cfg()),
     );
     stun_threshold(env, out);
+    effects_on_self(env, out);
+    limits_and_radii(env, out);
+    lowest_values(env, out);
+}
+
+/// Rounded evasion variants, lowest attribute, and lowest of two pools.
+fn lowest_values(env: &Env, out: &mut CalcOutput) {
+    let attributes = ["Str", "Dex", "Int"].map(|name| number(out, name));
+    out.set(
+        "LowestAttribute",
+        attributes.into_iter().fold(f64::INFINITY, f64::min),
+    );
+    let evasion = number(out, "Evasion");
+    for name in [
+        "MeleeEvasion",
+        "ProjectileEvasion",
+        "SpellEvasion",
+        "SpellProjectileEvasion",
+    ] {
+        out.set(name, (evasion * calc_mod(env, &[name])).round().max(0.0));
+    }
+    out.set(
+        "LowestOfArmourAndEvasion",
+        number(out, "Armour").min(evasion),
+    );
+    out.set(
+        "LowestOfMaximumLifeAndMaximumMana",
+        number(out, "Life").min(number(out, "Mana")),
+    );
+    let swap = sum(env, &["WeaponSwapSpeed"]);
+    let swap_mod = calc_mod(env, &["WeaponSwapSpeed"]);
+    out.set("WeaponSwapSpeedMod", swap_mod);
+    out.set("WeaponSwapSpeed", swap / swap_mod);
+}
+
+/// `(1 + inc / 100) * more` of `calcLib.mod`.
+fn calc_mod(env: &Env, names: &[&str]) -> f64 {
+    (1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0) * env.db.more(names, &cfg())
+}
+
+/// `more * (100 + inc)`: effect of a hostile effect on the character, in percent.
+fn effect_percent(env: &Env, name: &str) -> f64 {
+    env.db.more(&[name], &cfg()) * (100.0 + env.db.sum(ModType::Inc, &[name], &cfg()))
+}
+
+/// Ailment duration on self and ailment effect on self (`CalcDefence.lua:2011-2049`).
+fn effects_on_self(env: &Env, out: &mut CalcOutput) {
+    out.set("LightRadiusMod", calc_mod(env, &["LightRadius"]));
+    out.set(
+        "CurseEffectOnSelf",
+        effect_percent(env, "CurseEffectOnSelf").max(0.0),
+    );
+    out.set(
+        "ExposureEffectOnSelf",
+        effect_percent(env, "ExposureEffectOnSelf"),
+    );
+    out.set(
+        "WitherEffectOnSelf",
+        effect_percent(env, "WitherEffectOnSelf"),
+    );
+    let rate = sum(env, &["SelfDebuffExpirationRate"]);
+    let modifier = 10000.0 / (100.0 + rate);
+    out.set("DebuffExpirationRate", rate);
+    out.set("DebuffExpirationModifier", modifier);
+    out.set_flag(
+        "showDebuffExpirationModifier",
+        (modifier - 100.0).abs() > 0.0,
+    );
+    out.set(
+        "SelfBlindDuration",
+        effect_percent(env, "SelfBlindDuration") * modifier / 100.0,
+    );
+    let ignite_to_all = flag(env, "IgniteDurationAppliesToElementalAilments");
+    for ailment in ["Bleed", "Poison", "Ignite", "Chill", "Freeze", "Shock"] {
+        let elemental = !matches!(ailment, "Bleed" | "Poison");
+        let own = format!("Self{ailment}Duration");
+        let mut names = vec![own.as_str(), "SelfAilmentDuration"];
+        if elemental {
+            names.push("SelfElementalAilmentDuration");
+        }
+        let spread = elemental && ignite_to_all && ailment != "Ignite";
+        let mut more = env.db.more(&names, &cfg());
+        let mut inc = 100.0 + env.db.sum(ModType::Inc, &names, &cfg());
+        if spread {
+            more *= env.db.more(&["SelfIgniteDuration"], &cfg());
+            inc += env.db.sum(ModType::Inc, &["SelfIgniteDuration"], &cfg());
+        }
+        let own_rate = sum(env, &[&format!("Self{ailment}DebuffExpirationRate")]);
+        out.set(&own, inc * 100.0 * more / (100.0 + rate + own_rate));
+        let magnitude = [
+            &format!("Enemy{ailment}Magnitude") as &str,
+            "AilmentMagnitude",
+        ];
+        let store = if flag(env, &format!("Condition:{ailment}edSelf")) {
+            &env.db
+        } else {
+            &env.enemy_db
+        };
+        let applied = (1.0 + store.sum(ModType::Inc, &magnitude, &cfg()) / 100.0)
+            * store.more(&magnitude, &cfg());
+        out.set(
+            &format!("Self{ailment}Effect"),
+            100.0 * calc_mod(env, &[&format!("Self{ailment}Effect")]) * applied,
+        );
+    }
+}
+
+/// Curse and mark limits, presence and surrounded radii (`CalcPerform.lua`).
+fn limits_and_radii(env: &Env, out: &mut CalcOutput) {
+    let curse_limit = if flag(env, "CurseLimitIsMaximumPowerCharges") {
+        number(out, "PowerChargesMax")
+    } else {
+        sum(env, &["EnemyCurseLimit"])
+    };
+    out.set("EnemyCurseLimit", curse_limit);
+    out.set("EnemyMarkLimit", sum(env, &["EnemyMarkLimit"]));
+    out.set("ActiveTrapLimit", sum(env, &["ActiveTrapLimit"]));
+    out.set("ActiveMineLimit", sum(env, &["ActiveMineLimit"]));
+    for name in ["PresenceRadius", "SurroundedRadius"] {
+        let radius = env.db.combine(&[name], &cfg());
+        out.set(name, radius);
+        out.set(&format!("{name}Metres"), radius / 10.0);
+    }
 }
 
 /// Writes `StunAvoidChance`: energy shield above the total hit taken halves the stun chance.
@@ -164,4 +289,24 @@ pub(super) fn stun_avoid_chance(env: &Env, out: &mut CalcOutput, total_taken_hit
         not_avoided *= 0.5;
     }
     out.set("StunAvoidChance", 100.0 - not_avoided);
+    stun_durations(env, out, 100.0 - not_avoided >= 100.0);
+}
+
+/// `StunDuration` and `BlockDuration` (`CalcDefence.lua:2800-2815`).
+fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
+    let (stun, block) = if immune {
+        (0.0, 0.0)
+    } else {
+        let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
+        let base = env.misc("StunBaseDuration", 0.5);
+        let inc = |names: &[&str]| 1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0;
+        let duration = inc(&["StunDuration"]);
+        let ticks = |recovery: f64| (base * duration / recovery * tick).ceil() / tick;
+        (
+            ticks(inc(&["StunRecovery"])),
+            ticks(inc(&["StunRecovery", "BlockRecovery"])),
+        )
+    };
+    out.set("StunDuration", stun);
+    out.set("BlockDuration", block);
 }
