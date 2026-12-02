@@ -7,14 +7,19 @@
 
 import {
   POE1_XML,
+  currentBuild,
   importBuild,
   inspectorStatNames,
   loadData,
   openTab,
   renderApp,
 } from "../test-support";
+import { calcRows, changedRows } from "../../tabs/calcs/calc-rows";
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { createMockClient } from "../../backend/mock-backend";
+import { snapshotStats } from "../../state/use-baseline-comparison";
+import { statDelta } from "../../stats/stat-delta";
 
 async function openLoadedBuild(): Promise<void> {
   await renderApp();
@@ -135,5 +140,27 @@ describe("baseline comparison", () => {
 
     await screen.findByRole("button", { name: "Pin Baseline" });
     expect(screen.queryByText(/Comparing vs/u)).toBeNull();
+  });
+
+  it("preserves non-finite baseline values and lists removed stats in Changed only", async () => {
+    const client = createMockClient();
+    await client.importBuild(POE1_XML);
+    const build = await currentBuild(client);
+    const pinned = snapshotStats({
+      ...build,
+      // Non-finite stats arrive as null over IPC.
+      // oxlint-disable-next-line unicorn/no-null
+      stats: { Life: 100, RemovedDps: 2500, TotalEHP: null },
+    });
+
+    expect(pinned["TotalEHP"]).toBe("non-finite");
+    expect(statDelta({ TotalEHP: 50_000 }, pinned, "TotalEHP")).toBeUndefined();
+
+    const after = { ...build, stats: { Life: 100, TotalEHP: 50_000 } };
+    const changed = changedRows(calcRows(after, pinned));
+    const [removed] = changed;
+    expect(changed.map((row) => row.name)).toStrictEqual(["RemovedDps"]);
+    expect(removed?.value).toBe("—");
+    expect(removed?.delta).toStrictEqual({ direction: "negative", text: "-2,500 (-100%)" });
   });
 });

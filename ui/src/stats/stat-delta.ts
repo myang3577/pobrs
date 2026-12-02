@@ -3,8 +3,11 @@
 
 import type { StatMap } from "../backend/types";
 
+/** A finite baseline stat, or a marker when the pinned stat was non-finite (e.g. infinite). */
+type BaselineValue = number | "non-finite";
+
 /** Stat values of a pinned baseline. */
-type BaselineStats = Readonly<Record<string, number>>;
+type BaselineStats = Readonly<Record<string, BaselineValue>>;
 
 type DeltaDirection = "negative" | "neutral" | "positive";
 
@@ -70,7 +73,8 @@ function formatStatDelta(current: number, baseline: number): StatDelta {
 
 /**
  * The change of a stat against the baseline, or `undefined` when there is nothing to show. A stat
- * that the baseline lacks counts as zero there.
+ * that the baseline lacks counts as zero there; a non-finite baseline stat suppresses the badge so
+ * dropping from infinity does not show as a positive gain.
  */
 function statDelta(
   stats: StatMap,
@@ -81,7 +85,11 @@ function statDelta(
   if (baseline === undefined || typeof current !== "number" || !Number.isFinite(current)) {
     return undefined;
   }
-  const delta = formatStatDelta(current, baseline[key] ?? 0);
+  const previous = baseline[key];
+  if (previous === "non-finite") {
+    return undefined;
+  }
+  const delta = formatStatDelta(current, previous ?? 0);
   if (delta.direction === "neutral") {
     return undefined;
   }
@@ -89,4 +97,4 @@ function statDelta(
 }
 
 export { formatStatDelta, statDelta };
-export type { BaselineStats, StatDelta };
+export type { BaselineStats, BaselineValue, StatDelta };

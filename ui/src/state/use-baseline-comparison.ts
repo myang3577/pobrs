@@ -1,7 +1,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
+import type { BaselineStats, BaselineValue } from "../stats/stat-delta";
 import type { BuildView, Game } from "../backend/types";
-import type { BaselineStats } from "../stats/stat-delta";
 import { useState } from "react";
 
 /** A pinned snapshot of the calculated stats of a build. */
@@ -24,12 +24,17 @@ function baselineLabel(build: BuildView): string {
   return `${name || "Unknown class"} · Lv ${build.level}`;
 }
 
-function finiteStats(build: BuildView): BaselineStats {
-  const stats: Record<string, number> = {};
+function toBaselineValue(value: number | null): BaselineValue {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  return "non-finite";
+}
+
+function snapshotStats(build: BuildView): BaselineStats {
+  const stats: Record<string, BaselineValue> = {};
   for (const [key, value] of Object.entries(build.stats)) {
-    if (typeof value === "number" && Number.isFinite(value)) {
-      stats[key] = value;
-    }
+    stats[key] = toBaselineValue(value);
   }
   return stats;
 }
@@ -47,10 +52,10 @@ function useBaselineComparison(game: Game): BaselineComparison {
       setPinned(undefined);
     },
     pin: (build) => {
-      setPinned({ game: build.game, label: baselineLabel(build), stats: finiteStats(build) });
+      setPinned({ game: build.game, label: baselineLabel(build), stats: snapshotStats(build) });
     },
   };
 }
 
-export { useBaselineComparison };
+export { snapshotStats, useBaselineComparison };
 export type { BaselineComparison };
