@@ -34,6 +34,12 @@ tasks:
     cmds:
       - pnpm --dir ui dev
 
+  run:desktop:
+    desc: Build the UI bundle and launch the native Tauri desktop app
+    cmds:
+      - task: build:ui
+      - cargo run -p pobrs-desktop --release --locked
+
   build:ui:
     desc: Build the React/Vite frontend bundle
     cmds:
