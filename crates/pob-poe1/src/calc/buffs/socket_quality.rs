@@ -2,6 +2,7 @@
 //! `CalcSetup.lua:19-31`).
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 
 /// `data.misc.MatchingSocketQualityBonus`.
@@ -53,6 +54,7 @@ fn socket_offset(doc: &BuildDocument, group: &SkillGroup) -> usize {
 pub(in crate::calc) fn bonus(
     doc: &BuildDocument,
     data: &GameDataBundle,
+    db: &dyn ModStore,
     group: &SkillGroup,
     gem_index: usize,
 ) -> u32 {
@@ -62,10 +64,17 @@ pub(in crate::calc) fn bonus(
     let Some(spec) = group.gems.get(gem_index) else {
         return 0;
     };
+    let sockets = item_sockets(doc, slot);
+    let cfg = EvalConfig {
+        slot_name: Some(slot.to_owned()),
+        ..EvalConfig::default()
+    };
+    if !sockets.is_empty() && db.flag(&["SocketAlwaysMatches"], &cfg) {
+        return MATCHING_SOCKET_QUALITY;
+    }
     let Some(color) = gem_for(data, spec).and_then(gem_color) else {
         return 0;
     };
-    let sockets = item_sockets(doc, slot);
     let socket = sockets.get(socket_offset(doc, group) + gem_index);
     if socket == Some(&color) {
         MATCHING_SOCKET_QUALITY

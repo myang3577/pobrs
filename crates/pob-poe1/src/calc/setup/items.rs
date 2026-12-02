@@ -108,11 +108,13 @@ fn bump_item_influences(src: &ParsedItem, bump: &mut impl FnMut(&str)) {
 }
 
 /// Item types that do not count as gear in item multipliers (`CalcSetup.lua:1311`).
-fn is_gear_type(item_type: &str) -> bool {
+/// The slot name also excludes jewels and flasks whose base type is unknown (empty `item_type`).
+fn is_gear(item: &SlotItem) -> bool {
     !matches!(
-        item_type,
+        item.item_type.as_str(),
         "Jewel" | "Flask" | "Tincture" | "Graft" | "Viscera"
-    )
+    ) && !item.slot.starts_with("Jewel ")
+        && !item.slot.starts_with("Flask ")
 }
 
 /// Weapon types drop the handedness prefix: "Two Handed Sword" gives "Sword".
@@ -160,7 +162,7 @@ pub(super) fn record_item_metadata(
     }
     let mut counts: HashMap<String, f64> = HashMap::new();
     for (slot_item, parsed, _) in entries {
-        if !is_gear_type(&slot_item.item_type) {
+        if !is_gear(slot_item) {
             continue;
         }
         let other = match slot_item.slot.as_str() {
@@ -367,5 +369,31 @@ pub(super) fn apply_split_personality(
         let mut scaled = ModList::with_parent(db);
         scaled.scale_add_list(&orig, scale);
         *mods = scaled.mods().to_vec();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn slot_item(slot: &str, item_type: &str) -> SlotItem {
+        SlotItem {
+            slot: slot.to_owned(),
+            item_type: item_type.to_owned(),
+            defences: None,
+            weapon: None,
+            abyssal_sockets: 0,
+            req: [0.0; 3],
+        }
+    }
+
+    #[test]
+    fn jewels_and_flasks_with_an_unknown_base_are_not_gear() {
+        assert!(is_gear(&slot_item("Body Armour", "Body Armour")));
+        assert!(is_gear(&slot_item("Ring 1", "Ring")));
+        assert!(!is_gear(&slot_item("Jewel 12345", "")));
+        assert!(!is_gear(&slot_item("Flask 1", "")));
+        assert!(!is_gear(&slot_item("Jewel 12345", "Jewel")));
+        assert!(!is_gear(&slot_item("Flask 2", "Flask")));
     }
 }

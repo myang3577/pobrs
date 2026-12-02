@@ -390,6 +390,13 @@ fn fill_socketed_in(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
                     mult.var = format!("QualityOn{slot}");
                 }
             }
+            // Local to the item: `getMatchingSocketQuality` reads it for the gems of this slot.
+            if m.name == "SocketAlwaysMatches" {
+                m.tags.push(ModTag::SlotName {
+                    slot_name: slot.to_owned(),
+                    neg: false,
+                });
+            }
             m
         })
         .collect()

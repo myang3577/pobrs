@@ -93,6 +93,8 @@ fn scale_buff_mod(mut m: Mod, scale: f64) -> Mod {
 
 struct BuffPass {
     merged: BTreeMap<String, Vec<Mod>>,
+    /// Keys of `merged` whose skill has `thisIsNotABuff`; they do not count for `BuffOnSelf`.
+    not_buff: BTreeSet<String>,
     global_db: Vec<Mod>,
     conditions: Vec<String>,
     auras_self: BTreeSet<String>,
@@ -110,6 +112,7 @@ impl BuffPass {
     fn new() -> Self {
         Self {
             merged: BTreeMap::new(),
+            not_buff: BTreeSet::new(),
             global_db: Vec::new(),
             conditions: Vec::new(),
             auras_self: BTreeSet::new(),
@@ -133,6 +136,19 @@ impl BuffPass {
                 self.conditions
                     .push(format!("AffectedBy{}", rest.replace(' ', "")));
             }
+        }
+    }
+
+    /// Remembers buffs of skills that are not buffs (`thisIsNotABuff`, `CalcPerform.lua:2425`).
+    fn record_not_buff(
+        &mut self,
+        key: &str,
+        meta: &GlobalEffectMeta,
+        skill_db: &ModDB<'_>,
+        cfg: &EvalConfig,
+    ) {
+        if meta.effect_type == "Buff" && skill_data_flag(skill_db, cfg, "thisIsNotABuff") {
+            self.not_buff.insert(key.to_owned());
         }
     }
 
@@ -190,6 +206,7 @@ impl BuffPass {
         }
         self.record_affected_by(&meta.effect_type, buff_name);
         let key = format!("{}:{buff_name}", meta.effect_type);
+        self.record_not_buff(&key, meta, skill_db, cfg);
         merge_mods(&mut self.merged, key, vec![scaled]);
     }
 }
@@ -416,30 +433,34 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
             f64::from(u32::try_from(pass.auras_self.len()).unwrap_or(u32::MAX)),
         );
     }
-    for m in pass
-        .global_db
-        .into_iter()
-        .chain(pass.ailment_sources.player)
-    {
+    for m in pass.global_db {
         env.db.add_mod(m);
     }
-    for m in pass.ailment_sources.enemy {
-        env.enemy_db.add_mod(m);
-    }
+    pass.ailment_sources.commit(env);
     curses::apply(env, pass.curses, out);
     pass.debuffs.apply(env);
-    // Each merged self buff counts once (`CalcPerform.lua:3446`).
-    if !pass.merged.is_empty() {
+    // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
+    // (`CalcPerform.lua:3445`).
+    let buff_count = pass
+        .merged
+        .keys()
+        .filter(|k| !pass.not_buff.contains(*k))
+        .count();
+    if buff_count > 0 {
         let prev = env.db.state.multipliers.get("BuffOnSelf").copied();
         env.db.state.set_multiplier(
             "BuffOnSelf",
-            prev.unwrap_or(0.0) + f64::from(u32::try_from(pass.merged.len()).unwrap_or(u32::MAX)),
+            prev.unwrap_or(0.0) + f64::from(u32::try_from(buff_count).unwrap_or(u32::MAX)),
         );
     }
     for mods in pass.merged.into_values() {
         for m in mods {
             env.db.add_mod(m);
         }
+    }
+    // After the buffs, so that chilling areas benefit from them (`CalcPerform.lua:3477`).
+    for m in pass.ailment_sources.chill_overrides(&env.db) {
+        env.db.add_mod(m);
     }
 }
 

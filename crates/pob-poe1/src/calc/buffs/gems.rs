@@ -197,7 +197,7 @@ fn collect_group<'a>(
         ..GemGroup::default()
     };
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
-        let socket_quality = socket_quality::bonus(doc, data, group, index);
+        let socket_quality = socket_quality::bonus(doc, data, db, group, index);
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
             if !skill.is_support && has_global_effect(skill) && !global_enabled {
                 continue;

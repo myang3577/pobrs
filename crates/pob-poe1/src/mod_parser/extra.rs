@@ -179,6 +179,10 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
             Mod::flag("BlindImmune"),
         ]
     }),
+    (
+        "gems socketed always have the quality bonus from socket colour",
+        |_| vec![Mod::flag("SocketAlwaysMatches")],
+    ),
     ("cannot be knocked back", |_| {
         vec![Mod::flag("KnockbackImmune")]
     }),
