@@ -20,6 +20,7 @@ mod calc {
         mod wave10;
         mod wave11;
         mod wave12;
+        mod wave13;
     }
     mod wave4_defence_cluster_fixes;
     mod wave4_dot_ailment_fixes;

@@ -7,6 +7,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
+use super::debuffs::DebuffPass;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
@@ -80,6 +81,11 @@ fn insert_skill_entries(
     }
 }
 
+/// True without a condition, or when the skill sets `Condition:<name>`.
+fn condition_holds(skill_db: &ModDB<'_>, cfg: &EvalConfig, cond: Option<&str>) -> bool {
+    cond.is_none_or(|name| skill_db.flag(&[&format!("Condition:{name}")], cfg))
+}
+
 fn scale_buff_mod(mut m: Mod, scale: f64) -> Mod {
     scale_mod_in_place(&mut m, scale);
     m
@@ -97,6 +103,7 @@ struct BuffPass {
     has_bonechill: bool,
     ailment_sources: AilmentSources,
     curses: CursePass,
+    debuffs: DebuffPass,
 }
 
 impl BuffPass {
@@ -113,6 +120,7 @@ impl BuffPass {
             has_bonechill: false,
             ailment_sources: AilmentSources::default(),
             curses: CursePass::default(),
+            debuffs: DebuffPass::default(),
         }
     }
 
@@ -139,9 +147,7 @@ impl BuffPass {
         if meta.apply_not_player && meta.effect_type != "Curse" {
             return;
         }
-        if let Some(cond) = &meta.mod_cond
-            && !skill_db.flag(&[&format!("Condition:{cond}")], cfg)
-        {
+        if !condition_holds(skill_db, cfg, meta.mod_cond.as_deref()) {
             return;
         }
         if meta.effect_type == "GlobalDB" {
@@ -150,18 +156,20 @@ impl BuffPass {
         }
         if !matches!(
             meta.effect_type.as_str(),
-            "Aura" | "Buff" | "Guard" | "Curse"
+            "Aura" | "Buff" | "Guard" | "Curse" | "Debuff" | "AuraDebuff"
         ) {
             return;
         }
-        if let Some(cond) = &meta.effect_cond
-            && !skill_db.flag(&[&format!("Condition:{cond}")], cfg)
-        {
+        if !condition_holds(skill_db, cfg, meta.effect_cond.as_deref()) {
             return;
         }
         let buff_name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
         if meta.effect_type == "Curse" {
             self.curses.add(buff_name, m);
+            return;
+        }
+        if matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff") {
+            self.debuffs.add(buff_name, m, meta, skill_db, cfg);
             return;
         }
         let scale = if meta.unscalable {
@@ -231,6 +239,9 @@ fn apply_global_skill_effects(
             mod_cond: None,
             unscalable: false,
             apply_not_player: false,
+            stack_var: None,
+            stack_limit: None,
+            stack_limit_var: None,
         };
         for m in extra_effects {
             pass.push_entry(active, skill_db, cfg, m, &extra_meta);
@@ -416,6 +427,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
         env.enemy_db.add_mod(m);
     }
     curses::apply(env, pass.curses, out);
+    pass.debuffs.apply(env);
     // Each merged self buff counts once (`CalcPerform.lua:3446`).
     if !pass.merged.is_empty() {
         let prev = env.db.state.multipliers.get("BuffOnSelf").copied();
