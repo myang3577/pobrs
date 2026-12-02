@@ -12,6 +12,9 @@ const MELEE: u64 = ModFlags::MELEE.bits();
 const AREA: u64 = ModFlags::AREA.bits();
 const PROJECTILE: u64 = ModFlags::PROJECTILE.bits();
 const BLEED: u64 = KeywordFlags::BLEED.bits();
+const IGNITE: u64 = KeywordFlags::IGNITE.bits();
+const POISON: u64 = KeywordFlags::POISON.bits();
+const FIRE_DOT: u64 = KeywordFlags::FIRE_DOT.bits();
 const TRAP: u64 = KeywordFlags::TRAP.bits();
 const MINE: u64 = KeywordFlags::MINE.bits();
 const TOTEM: u64 = KeywordFlags::TOTEM.bits();
@@ -180,6 +183,31 @@ pub(super) static DEFENCE_NAMES: &[N] = &[
         "to amount of suppressed spell damage prevented",
         &["SpellSuppressionEffect"],
     ),
+    N::new("damage taken", &["DamageTaken"]),
+    N::new("physical damage taken", &["PhysicalDamageTaken"]),
+    N::new("fire damage taken", &["FireDamageTaken"]),
+    N::new("cold damage taken", &["ColdDamageTaken"]),
+    N::new("lightning damage taken", &["LightningDamageTaken"]),
+    N::new("chaos damage taken", &["ChaosDamageTaken"]),
+    N::new("elemental damage taken", &["ElementalDamageTaken"]),
+    N::new("damage taken from hits", &["DamageTakenWhenHit"]),
+    N::new(
+        "physical damage taken from hits",
+        &["PhysicalDamageTakenWhenHit"],
+    ),
+    N::new("fire damage taken from hits", &["FireDamageTakenWhenHit"]),
+    N::new("cold damage taken from hits", &["ColdDamageTakenWhenHit"]),
+    N::new(
+        "lightning damage taken from hits",
+        &["LightningDamageTakenWhenHit"],
+    ),
+    N::new("chaos damage taken from hits", &["ChaosDamageTakenWhenHit"]),
+    N::new(
+        "elemental damage taken from hits",
+        &["ElementalDamageTakenWhenHit"],
+    ),
+    N::new("damage taken from attacks", &["AttackDamageTaken"]),
+    N::new("damage taken from spells", &["SpellDamageTaken"]),
 ];
 
 /// Names for auras, charges, speed, and area.
@@ -226,6 +254,34 @@ pub(super) static UTILITY_NAMES: &[N] = &[
     N::new("armour and energy shield", &["ArmourAndEnergyShield"]),
     N::new("critical strike multiplier", &["CritMultiplier"]),
     N::new("spell critical strike chance", &["CritChance"]).flags(SPELL),
+    N::new("chance to deal double damage", &["DoubleDamageChance"]),
+    N::new("chance to deal triple damage", &["TripleDamageChance"]),
+    N::new("to impale enemies on hit", &["ImpaleChance"]),
+    N::new("to impale on attack hit", &["ImpaleChance"]).flags(ATTACK),
+    N::new("to impale on spell hit", &["ImpaleChance"]).flags(SPELL),
+    N::new("impale effect", &["ImpaleEffect"]),
+    N::new("effect of impales you inflict", &["ImpaleEffect"]),
+    N::new("effect of impales inflicted", &["ImpaleEffect"]),
+    N::new("to ignite", &["EnemyIgniteChance"]),
+    N::new("ignite chance", &["EnemyIgniteChance"]),
+    N::new(
+        "to freeze, shock and ignite",
+        &["EnemyFreezeChance", "EnemyShockChance", "EnemyIgniteChance"],
+    ),
+    N::new("ignite duration", &["EnemyIgniteDuration"]),
+    N::new("duration of ignites you inflict", &["EnemyIgniteDuration"]),
+    N::new("to poison", &["PoisonChance"]),
+    N::new("to cause poison", &["PoisonChance"]),
+    N::new("to poison on hit", &["PoisonChance"]),
+    N::new("poison duration", &["EnemyPoisonDuration"]),
+    N::new("duration of poisons you inflict", &["EnemyPoisonDuration"]),
+    N::new("to bleed", &["BleedChance"]),
+    N::new("to cause bleeding", &["BleedChance"]),
+    N::new("to cause bleeding on hit", &["BleedChance"]),
+    N::new("to inflict bleeding", &["BleedChance"]),
+    N::new("to inflict bleeding on hit", &["BleedChance"]),
+    N::new("bleed duration", &["EnemyBleedDuration"]),
+    N::new("bleeding duration", &["EnemyBleedDuration"]),
 ];
 
 /// Names for damage.
@@ -255,6 +311,11 @@ pub(super) static DAMAGE_NAMES: &[N] = &[
     N::new("totem damage", &["Damage"]).keywords(TOTEM),
     N::new("brand damage", &["Damage"]).keywords(BRAND),
     N::new("damage with bleeding", &["Damage"]).keywords(BLEED),
+    N::new("burning damage", &["FireDamage"]).keywords(FIRE_DOT),
+    N::new("damage with ignite", &["Damage"]).keywords(IGNITE),
+    N::new("damage with ignites", &["Damage"]).keywords(IGNITE),
+    N::new("damage with ignites inflicted", &["Damage"]).keywords(IGNITE),
+    N::new("damage with poison", &["Damage"]).keywords(POISON),
     N::new("damage over time multiplier", &["DotMultiplier"]),
     N::new(
         "physical damage over time multiplier",

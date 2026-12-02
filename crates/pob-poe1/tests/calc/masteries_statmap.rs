@@ -340,7 +340,7 @@ fn p1_mom_total_pool_applies_to_life_before_adding_energy_shield() -> TestResult
         ],
     );
     let config = [
-        r#"<Input name="enemyChaosDamage" number="100"/>"#,
+        r#"<Input name="enemyFireDamage" number="100"/>"#,
         r#"<Input name="enemyCritChance" number="0"/>"#,
     ];
     let out = run_with_constants(
@@ -351,13 +351,20 @@ fn p1_mom_total_pool_applies_to_life_before_adding_energy_shield() -> TestResult
         },
         &[START_NODE, node],
     )?;
-    // MoM applies only to 100 Life (100 / 0.6), then 1010 ES (1000 * 1.01 from Int) is added.
-    // With -60% ChaosResist, taken per hit is 160.
+    // MoM applies only to 100 Life (100 + floor(66.6667) = 166), then 1010 ES is added.
+    // With -60% FireResist, taken per hit is 160 (Fire damages ES before Life + MoM).
     assert_eq!(out.stat("Life"), 100.0);
     assert_eq!(out.stat("EnergyShield"), 1010.0);
-    let expected_pool = 100.0 / 0.6 + 1010.0;
-    let expected_ehp = (expected_pool / 160.0) * 100.0;
-    assert!((out.stat("TotalEHP") - expected_ehp).abs() < 1e-6);
+    let expected_pool = 100.0 + (100.0_f64 / 0.6 - 100.0).floor() + 1010.0;
+    let hit_chance = 1.0 - out.stat("ConfiguredNotHitChance") / 100.0;
+    let expected_ehp = (expected_pool / 160.0) / hit_chance * 100.0;
+    let got = out.stat("TotalEHP");
+    assert!(
+        (got - expected_ehp).abs() < 1e-6,
+        "TotalEHP got={got} expected={expected_ehp} FireMaxHit={} LifeRec={}",
+        out.stat("FireMaximumHitTaken"),
+        out.stat("LifeRecoverable"),
+    );
     Ok(())
 }
 

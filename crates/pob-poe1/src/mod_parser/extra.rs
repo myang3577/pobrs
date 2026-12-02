@@ -97,6 +97,41 @@ fn weapon_es_lightning(caps: &Captures) -> Vec<Mod> {
     ]
 }
 
+fn taken_as(caps: &Captures) -> Vec<Mod> {
+    let (Some(from), Some(to)) = (caps.texts.first(), caps.texts.get(1)) else {
+        return Vec::new();
+    };
+    vec![Mod::number(
+        &format!("{}DamageTakenAs{}", title(from), title(to)),
+        ModType::Base,
+        num(caps),
+    )]
+}
+
+fn non_chaos_es_bypass(value: f64) -> Vec<Mod> {
+    [
+        "PhysicalEnergyShieldBypass",
+        "LightningEnergyShieldBypass",
+        "ColdEnergyShieldBypass",
+        "FireEnergyShieldBypass",
+    ]
+    .into_iter()
+    .map(|name| Mod::number(name, ModType::Base, value))
+    .collect()
+}
+
+fn transcendence(instead_of_phys: bool) -> Vec<Mod> {
+    let mut mods = vec![
+        Mod::number("ArmourAppliesToFireDamageTaken", ModType::Base, 100.0),
+        Mod::number("ArmourAppliesToColdDamageTaken", ModType::Base, 100.0),
+        Mod::number("ArmourAppliesToLightningDamageTaken", ModType::Base, 100.0),
+    ];
+    if instead_of_phys {
+        mods.push(Mod::flag("ArmourDoesNotApplyToPhysicalDamageTaken"));
+    }
+    mods
+}
+
 /// Template and builder pairs. A template must match the whole normalized line.
 pub(super) static EXTRA: &[(&str, Build)] = &[
     ("hits can't be evaded", |_| {
@@ -221,5 +256,119 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
     }),
     ("flasks applied to you have #% increased effect", |c| {
         vec![Mod::number("FlaskEffect", ModType::Inc, num(c))]
+    }),
+    ("#% of @ damage from hits taken as @ damage", taken_as),
+    (
+        "#% of @ damage from hits taken as @ damage from hits",
+        taken_as,
+    ),
+    ("#% of @ damage taken as @ damage", taken_as),
+    ("#% of @ damage taken as @", taken_as),
+    (
+        "armour applies to fire, cold and lightning damage taken from hits instead of physical damage",
+        |_| transcendence(true),
+    ),
+    (
+        "armour applies to fire, cold and lightning damage from hits instead of physical damage",
+        |_| transcendence(true),
+    ),
+    (
+        "armour applies to fire, cold and lightning damage taken from hits",
+        |_| transcendence(false),
+    ),
+    (
+        "armour applies to fire, cold and lightning damage from hits",
+        |_| transcendence(false),
+    ),
+    (
+        "#% of armour also applies to chaos damage taken from hits",
+        |c| {
+            vec![Mod::number(
+                "ArmourAppliesToChaosDamageTaken",
+                ModType::Base,
+                num(c),
+            )]
+        },
+    ),
+    (
+        "armour also applies to chaos damage taken from hits",
+        |_| {
+            vec![Mod::number(
+                "ArmourAppliesToChaosDamageTaken",
+                ModType::Base,
+                100.0,
+            )]
+        },
+    ),
+    ("chaos damage does not bypass energy shield", |_| {
+        vec![Mod::flag("ChaosNotBypassEnergyShield")]
+    }),
+    ("chaos damage taken does not bypass energy shield", |_| {
+        vec![Mod::flag("ChaosNotBypassEnergyShield")]
+    }),
+    (
+        "#% of chaos damage taken does not bypass energy shield",
+        |c| {
+            vec![Mod::number(
+                "ChaosEnergyShieldBypass",
+                ModType::Base,
+                -num(c),
+            )]
+        },
+    ),
+    ("#% of chaos damage does not bypass energy shield", |c| {
+        vec![Mod::number(
+            "ChaosEnergyShieldBypass",
+            ModType::Base,
+            -num(c),
+        )]
+    }),
+    ("#% of non-chaos damage taken bypasses energy shield", |c| {
+        non_chaos_es_bypass(num(c))
+    }),
+    ("physical damage taken bypasses energy shield", |_| {
+        vec![Mod::number(
+            "PhysicalEnergyShieldBypass",
+            ModType::Base,
+            100.0,
+        )]
+    }),
+    ("all damage taken bypasses energy shield", |_| {
+        [
+            "PhysicalEnergyShieldBypass",
+            "LightningEnergyShieldBypass",
+            "ColdEnergyShieldBypass",
+            "FireEnergyShieldBypass",
+            "ChaosEnergyShieldBypass",
+        ]
+        .into_iter()
+        .map(|name| Mod::number(name, ModType::Override, 100.0))
+        .collect()
+    }),
+    ("#% of damage taken bypasses ward", |c| {
+        vec![Mod::number("WardBypass", ModType::Base, num(c))]
+    }),
+    ("ward has a #% chance to not break", |c| {
+        vec![Mod::number("WardAvoidBreakChance", ModType::Base, num(c))]
+    }),
+    ("your hits always ignite", |_| {
+        vec![Mod::number("EnemyIgniteChance", ModType::Base, 100.0)]
+    }),
+    ("hits always ignite", |_| {
+        vec![Mod::number("EnemyIgniteChance", ModType::Base, 100.0)]
+    }),
+    ("ignited enemies burn #% faster", |c| {
+        vec![Mod::number("IgniteBurnFaster", ModType::Inc, num(c))]
+    }),
+    ("ignites you inflict deal damage #% faster", |c| {
+        vec![Mod::number("IgniteBurnFaster", ModType::Inc, num(c))]
+    }),
+    ("damaging ailments deal damage #% faster", |c| {
+        let v = num(c);
+        vec![
+            Mod::number("IgniteBurnFaster", ModType::Inc, v),
+            Mod::number("BleedFaster", ModType::Inc, v),
+            Mod::number("PoisonFaster", ModType::Inc, v),
+        ]
     }),
 ];

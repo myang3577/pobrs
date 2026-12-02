@@ -11,7 +11,7 @@ use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
 
 /// Type flags of `dmgTypeFlags` in the order of [`DAMAGE_TYPES`].
-const TYPE_FLAGS: [u8; 5] = [0x01, 0x02, 0x04, 0x08, 0x10];
+pub(super) const TYPE_FLAGS: [u8; 5] = [0x01, 0x02, 0x04, 0x08, 0x10];
 const ELEMENTAL_FLAGS: u8 = 0x0E;
 
 /// Spell base damage from the skill stats (`spell_minimum_base_*_damage`).
@@ -25,7 +25,7 @@ fn spell_base(skill: &MainSkill<'_>, env: &Env<'_>, kind: &str) -> (f64, f64) {
 }
 
 /// Base damage of the skill source and the added damage, for one type (`<Type>MinBase`).
-fn base_range(
+pub(super) fn base_range(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
@@ -58,11 +58,11 @@ fn base_range(
 }
 
 /// Everything that `calcDamage` reads.
-struct DamageCalc<'a> {
-    db: &'a dyn ModStore,
-    cfg: &'a EvalConfig,
-    table: &'a ConversionTable,
-    base: [(f64, f64); 5],
+pub(super) struct DamageCalc<'a> {
+    pub(super) db: &'a dyn ModStore,
+    pub(super) cfg: &'a EvalConfig,
+    pub(super) table: &'a ConversionTable,
+    pub(super) base: [(f64, f64); 5],
 }
 
 impl DamageCalc<'_> {
@@ -82,7 +82,7 @@ impl DamageCalc<'_> {
 
     /// Damage of one type, including damage converted from earlier types. Paths that are still
     /// converting stay fractional.
-    fn damage(&self, kind: usize, path: u8, converting: bool) -> (f64, f64) {
+    pub(super) fn damage(&self, kind: usize, path: u8, converting: bool) -> (f64, f64) {
         let path = path | TYPE_FLAGS[kind];
         let (mut add_min, mut add_max) = (0.0, 0.0);
         for source in 0..kind {
@@ -125,22 +125,74 @@ impl DamageCalc<'_> {
     }
 }
 
-/// Average damage of one hit type after conversion, enemy mitigation, and critical strikes.
-#[derive(Debug, Clone, Copy, Default)]
-struct Averages {
-    hit: f64,
-    crit: f64,
+fn double_triple_mult(db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> f64 {
+    let dd_base = db.sum(ModType::Base, &["DoubleDamageChance"], cfg)
+        + db.sum(ModType::Base, &["DoubleDamageChanceOnCrit"], cfg) * crit_chance / 100.0;
+    let td = db
+        .sum(ModType::Base, &["TripleDamageChance"], cfg)
+        .clamp(0.0, 100.0);
+    let mut dd = dd_base.clamp(0.0, 100.0);
+    dd = (dd - td * dd / 100.0).max(0.0);
+    1.0 + dd / 100.0 + 2.0 * td / 100.0
 }
 
-fn type_average(calc: &DamageCalc<'_>, env: &Env<'_>, index: usize, crit_mult: Option<f64>) -> f64 {
+fn type_average(
+    calc: &DamageCalc<'_>,
+    env: &Env<'_>,
+    index: usize,
+    crit_mult: Option<f64>,
+    hit_scale: f64,
+) -> (f64, f64) {
     let kind = DAMAGE_TYPES[index];
     let (min, max) = calc.damage(index, 0, false);
-    let scale = calc.table.kept[index] * crit_mult.unwrap_or(1.0);
-    let average = f64::midpoint(min * scale, max * scale);
-    if average == 0.0 {
-        return 0.0;
+    let scale = calc.table.kept[index] * crit_mult.unwrap_or(1.0) * hit_scale;
+    let raw_avg = f64::midpoint(min * scale, max * scale);
+    if raw_avg == 0.0 {
+        return (0.0, 0.0);
     }
-    average * mitigation::multiplier(env, calc.db, calc.cfg, kind, average)
+    let mitigated = raw_avg * mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg);
+    (mitigated, raw_avg)
+}
+
+fn eval_hit_pass(
+    env: &Env<'_>,
+    base_calc: &DamageCalc<'_>,
+    crit_mult: Option<f64>,
+    hit_scale: f64,
+    out: &mut Poe1CalcOutput,
+) -> (f64, f64) {
+    let mut pass_cfg = base_calc.cfg.clone();
+    pass_cfg
+        .conditions
+        .insert("CriticalStrike".to_owned(), crit_mult.is_some());
+    let calc = DamageCalc {
+        db: base_calc.db,
+        cfg: &pass_cfg,
+        table: base_calc.table,
+        base: base_calc.base,
+    };
+    let key = if crit_mult.is_some() {
+        "CritAverage"
+    } else {
+        "HitAverage"
+    };
+    let mut total = 0.0;
+    let mut phys_raw = 0.0;
+    for (index, kind) in DAMAGE_TYPES.iter().enumerate() {
+        if base_calc
+            .db
+            .flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &pass_cfg)
+        {
+            continue;
+        }
+        let (average, raw_avg) = type_average(&calc, env, index, crit_mult, hit_scale);
+        out.set(&format!("{kind}{key}"), average);
+        if *kind == "Physical" {
+            phys_raw = raw_avg;
+        }
+        total += average;
+    }
+    (total, phys_raw)
 }
 
 /// Sets the per-type averages and returns the average hit, including critical strikes.
@@ -157,30 +209,20 @@ pub(super) fn average_hit(
     for (index, slot) in base.iter_mut().enumerate() {
         *slot = base_range(env, skill, db, cfg, index);
     }
-    let mut totals = Averages::default();
-    for pass in [true, false] {
-        let mut cfg = cfg.clone();
-        cfg.conditions.insert("CriticalStrike".to_owned(), pass);
-        let calc = DamageCalc {
-            db,
-            cfg: &cfg,
-            table: &table,
-            base,
-        };
-        for (index, kind) in DAMAGE_TYPES.iter().enumerate() {
-            if db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &cfg) {
-                continue;
-            }
-            let average = type_average(&calc, env, index, pass.then_some(crit_mult));
-            let key = if pass { "CritAverage" } else { "HitAverage" };
-            out.set(&format!("{kind}{key}"), average);
-            if pass {
-                totals.crit += average;
-            } else {
-                totals.hit += average;
-            }
-        }
-    }
+    let hit_scale = double_triple_mult(db, cfg, crit);
+    let base_calc = DamageCalc {
+        db,
+        cfg,
+        table: &table,
+        base,
+    };
+    let (crit_total, phys_raw_crit) =
+        eval_hit_pass(env, &base_calc, Some(crit_mult), hit_scale, out);
+    let (hit_total, phys_raw_hit) = eval_hit_pass(env, &base_calc, None, hit_scale, out);
     let chance = crit / 100.0;
-    totals.hit * (1.0 - chance) + totals.crit * chance
+    out.set(
+        "impaleStoredHitAvg",
+        phys_raw_crit * chance + phys_raw_hit * (1.0 - chance),
+    );
+    hit_total * (1.0 - chance) + crit_total * chance
 }

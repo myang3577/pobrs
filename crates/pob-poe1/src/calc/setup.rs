@@ -2,12 +2,13 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::buffs::flasks;
+use super::cluster;
 use super::config::Config;
 use super::constants;
 use super::enemy;
@@ -20,6 +21,7 @@ use crate::mod_parser::{ModParser, parse_keystone};
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
     pub(super) db: ModDB<'static>,
+    pub(super) config: Config,
     pub(super) enemy_level: u32,
     pub(super) enemy: enemy::Enemy,
     pub(super) class_id: u32,
@@ -254,6 +256,7 @@ pub(super) fn build_env<'a>(
         .filter_map(|m| m.value.as_number())
         .sum();
     gear::apply_jewel_scaling(&mut item_entries, adorned_inc);
+    cluster::apply(&mut db, &mut parser, tree, spec, &item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {
@@ -266,10 +269,20 @@ pub(super) fn build_env<'a>(
     add_custom_mods(&mut db, &mut parser, &config);
     apply_config(&mut db, &config);
     let enemy_level = enemy::level(&config, level, constants);
+    if constants
+        .and_then(|c| c.misc_const("pinnacleBossDPSMult"))
+        .is_some()
+        && config.text("enemyIsBoss").unwrap_or("Pinnacle") != "None"
+    {
+        db.add_mod(Mod::number("WarcryPower", ModType::Base, 20.0).with_source("Boss"));
+        db.state.set_multiplier("EnemyPower", 20.0);
+    }
+    let enemy = enemy::Enemy::from_config_with_constants(&config, enemy_level, constants);
     Ok(Env {
         db,
+        config,
         enemy_level,
-        enemy: enemy::Enemy::from_config(&config),
+        enemy,
         class_id: class.id,
         gear: items,
         doc,

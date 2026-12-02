@@ -1,7 +1,11 @@
 //! Attributes, life, mana, and the primary defences (`CalcPerform` and `CalcDefence`).
 
 mod hit;
+mod max_hit;
+mod pool_drain;
+mod pools;
 mod primary;
+mod resistances;
 mod secondary;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
@@ -123,7 +127,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     life_and_mana(env, out);
     let groups = gems::enabled_groups(env.doc, env.data, &env.db);
     let reserved = auras::apply(env, &groups, env.constants, out);
-    secondary::resistances(env, out);
+    resistances::resistances(env, out);
     life_and_mana(env, out);
     auras::output_reservation(env, reserved, out);
     primary::calculate(env, out);

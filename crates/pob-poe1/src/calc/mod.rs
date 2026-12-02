@@ -7,6 +7,7 @@
 //! shield, and mind over matter are modelled).
 
 mod buffs;
+mod cluster;
 mod config;
 mod constants;
 mod defence;

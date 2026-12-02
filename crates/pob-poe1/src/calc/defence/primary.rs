@@ -227,11 +227,28 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let es =
         overridden(env, "EnergyShield").unwrap_or_else(|| round(totals.energy_shield).max(0.0));
     let armour = overridden(env, "Armour").unwrap_or_else(|| round(totals.armour).max(0.0));
+    let evasion = round(totals.evasion).max(0.0);
+    let cap_armour = flag(env, "ArmourESRecoveryCap");
+    let cap_evasion = flag(env, "EvasionESRecoveryCap");
+    let mut es_cap = match (cap_armour, cap_evasion) {
+        (true, true) => armour.min(evasion),
+        (true, false) => armour,
+        (false, true) => evasion,
+        (false, false) => es,
+    };
+    if env.config.flag("conditionLowEnergyShield") {
+        let low = env
+            .constants
+            .and_then(|c| c.misc_const("LowPoolThreshold"))
+            .unwrap_or(0.5);
+        es_cap = es_cap.min(es * low);
+    }
     out.set("EnergyShield", es);
+    out.set("EnergyShieldRecoveryCap", es_cap);
     out.set("Armour", armour);
-    out.set("Evasion", round(totals.evasion).max(0.0));
+    out.set("Evasion", evasion);
     out.set("Ward", totals.ward.floor().max(0.0));
     env.db.state.set_stat("EnergyShield", es);
     env.db.state.set_stat("Armour", armour);
-    env.db.state.set_stat("Evasion", out.stat("Evasion"));
+    env.db.state.set_stat("Evasion", evasion);
 }

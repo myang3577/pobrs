@@ -2,8 +2,10 @@
 
 mod calc {
     mod buffs;
+    mod clusters_ailments;
     mod defences;
     mod masteries_statmap;
+    mod maxhit_ehp;
     mod offence;
     mod offence_pipeline;
     mod p1_fixes;
