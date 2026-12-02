@@ -7,6 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::setup::Env;
 
+mod ailment_sources;
 pub(super) mod auras;
 pub(super) mod enemy_ailments;
 pub(super) mod flasks;

@@ -14,7 +14,7 @@ use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
     apply_range,
 };
-use crate::mod_parser::{ModParser, parse_tagged_lines};
+use crate::mod_parser::{JoinMode, ModParser, parse_tagged_lines};
 
 /// Defences granted by one armour piece after local modifiers.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -127,7 +127,7 @@ pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &
         .into_iter()
         .filter(|(text, _)| !(is_cluster && cluster::is_descriptor_line(text)))
         .collect();
-    parse_tagged_lines(parser, &entries, source)
+    parse_tagged_lines(parser, &entries, source, JoinMode::Item)
 }
 
 /// Names of modifiers that only change the defences of an armour piece.

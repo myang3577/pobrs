@@ -165,7 +165,7 @@ fn collect_repeat_final(
     let mut more_total = 0.0_f64;
     let only_final = db.flag(&["OnlyFinalRepeat"], cfg);
     for tab in db.tabulate(Some(ModType::More), &["RepeatFinalDamage"], cfg) {
-        if let Some(v) = tab.value.as_number() {
+        if let Some(v) = tab.source_mod.value.as_number() {
             final_more_total *= 1.0 + v / 100.0;
             more_total += v;
             let scaled = if mode == "AVERAGE" && !only_final {
@@ -189,7 +189,7 @@ fn collect_repeat_per_repeat(
     added: &mut Vec<Mod>,
 ) {
     for tab in db.tabulate(Some(ModType::More), &["RepeatPerRepeatDamage"], cfg) {
-        let Some(v) = tab.value.as_number() else {
+        let Some(v) = tab.source_mod.value.as_number() else {
             continue;
         };
         let scaled = if mode != "AVERAGE" {
@@ -225,7 +225,7 @@ fn collect_repeat_indexed(
             break;
         }
         for tab in db.tabulate(Some(ModType::More), &[name], cfg) {
-            let Some(v) = tab.value.as_number() else {
+            let Some(v) = tab.source_mod.value.as_number() else {
                 continue;
             };
             if mode == "AVERAGE" {

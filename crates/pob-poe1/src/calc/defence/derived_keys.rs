@@ -11,15 +11,6 @@ use super::cfg;
 
 /// Default enemy attack or cast time in milliseconds (`enemySpeed`).
 const DEFAULT_ENEMY_SPEED: f64 = 700.0;
-/// Ailments with the number of decimals of their current effect (`ailmentData`).
-const AILMENTS: [(&str, i32); 5] = [
-    ("Chill", 0),
-    ("Shock", 0),
-    ("Scorch", 0),
-    ("Brittle", 2),
-    ("Sap", 0),
-];
-
 fn player_cfg() -> EvalConfig {
     EvalConfig {
         actor: Some("player".to_owned()),
@@ -74,7 +65,6 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
             sum(env, ModType::Inc, mods, &tree),
         );
     }
-    current_ailments(env, out);
 }
 
 /// Loot modifiers that only apply when the specific bonus is present (`CalcPerform.lua:1549`).
@@ -135,19 +125,6 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         "FlaskChargeOnCritChance",
         base("FlaskChargeOnCritChance").min(100.0),
     );
-}
-
-/// `Current<Ailment>`: the effect of the ailment on the enemy (`CalcPerform.lua:3718`).
-fn current_ailments(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    for (name, precision) in AILMENTS {
-        let value = env
-            .enemy_db
-            .sum(ModType::Base, &[&format!("{name}Val")], &cfg())
-            .max(0.0)
-            .min(out.stat(&format!("Maximum{name}")));
-        let scale = 10_f64.powi(precision);
-        out.set(&format!("Current{name}"), (value * scale).floor() / scale);
-    }
 }
 
 /// `enemySkillTime` and `EHPSurvivalTime` (`CalcDefence.lua:2993`). Needs `TotalNumberOfHits`.

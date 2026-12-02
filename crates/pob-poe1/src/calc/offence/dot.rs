@@ -53,21 +53,22 @@ pub(super) const DOT_DPS_CAP: f64 = 35_791_394.0;
 const RESIST_FLOOR: f64 = -200.0;
 const PDR_CAP: f64 = 75.0;
 
-pub(super) fn dot_effective_mult(env: &Env<'_>, kind: &str) -> f64 {
+pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+    let taken = mitigation::dot_damage_taken(env, cfg, kind);
     if kind == "Physical" {
         let cap = env
             .constants
             .and_then(|c| c.misc_const("EnemyPhysicalDamageReductionCap"))
             .unwrap_or(PDR_CAP);
         let pdr = env.enemy.physical_reduction.clamp(0.0, cap);
-        return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult;
+        return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult * taken;
     }
     let floor = env
         .constants
         .and_then(|c| c.misc_const("ResistFloor"))
         .unwrap_or(RESIST_FLOOR);
     let resist = env.enemy.resist(kind, floor);
-    (1.0 - resist / 100.0) * env.enemy.damage_taken_mult
+    (1.0 - resist / 100.0) * env.enemy.damage_taken_mult * taken
 }
 
 pub(super) fn dot_multiplier(
@@ -232,7 +233,7 @@ pub(super) fn calc_skill_dot(
         let inc = 1.0 + db.sum(ModType::Inc, dmg_names, &dot_cfg) / 100.0;
         let more = db.more(dmg_names, &dot_cfg);
         let dot_multi = dot_multiplier(db, &dot_cfg, multi_name, true);
-        total += base_dps * inc * more * dot_multi * dot_effective_mult(env, kind);
+        total += base_dps * inc * more * dot_multi * dot_effective_mult(env, &dot_cfg, kind);
     }
     total.min(DOT_DPS_CAP)
 }
@@ -369,7 +370,7 @@ pub(super) fn calc_ignite(
     }
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
-    let eff_mult = dot_effective_mult(env, eff_kind);
+    let eff_mult = dot_effective_mult(env, &crit_dot_cfg, eff_kind);
     let dps =
         (base_dps * effect_mod * rate_mod * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);
     out.set("IgniteDPS", dps);
