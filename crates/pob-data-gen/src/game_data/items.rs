@@ -1,0 +1,129 @@
+//! Base item types of a game data bundle.
+
+use serde::{Deserialize, Serialize};
+
+/// Weapon base statistics. Absent damage types are `0`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeaponStats {
+    /// Minimum physical damage.
+    pub phys_min: f64,
+    /// Maximum physical damage.
+    pub phys_max: f64,
+    /// Minimum fire damage (`PoE 2`).
+    pub fire_min: f64,
+    /// Maximum fire damage (`PoE 2`).
+    pub fire_max: f64,
+    /// Minimum cold damage (`PoE 2`).
+    pub cold_min: f64,
+    /// Maximum cold damage (`PoE 2`).
+    pub cold_max: f64,
+    /// Minimum lightning damage (`PoE 2`).
+    pub lightning_min: f64,
+    /// Maximum lightning damage (`PoE 2`).
+    pub lightning_max: f64,
+    /// Minimum chaos damage (`PoE 2`).
+    pub chaos_min: f64,
+    /// Maximum chaos damage (`PoE 2`).
+    pub chaos_max: f64,
+    /// Base critical strike chance in percent.
+    pub crit_chance_base: f64,
+    /// Base attacks per second.
+    pub attack_rate_base: f64,
+    /// Weapon range.
+    pub range: f64,
+    /// Base reload time in seconds (`PoE 2` crossbows).
+    pub reload_time_base: Option<f64>,
+}
+
+/// Armour base statistics.
+///
+/// `PoE 1` bases roll between a minimum and maximum. `PoE 2` bases have one fixed value, which the
+/// exporter writes to both the minimum and the maximum.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ArmourStats {
+    /// Minimum base armour.
+    pub armour_min: f64,
+    /// Maximum base armour.
+    pub armour_max: f64,
+    /// Minimum base evasion.
+    pub evasion_min: f64,
+    /// Maximum base evasion.
+    pub evasion_max: f64,
+    /// Minimum base energy shield.
+    pub energy_shield_min: f64,
+    /// Maximum base energy shield.
+    pub energy_shield_max: f64,
+    /// Minimum base ward.
+    pub ward_min: f64,
+    /// Maximum base ward.
+    pub ward_max: f64,
+    /// Base block chance in percent.
+    pub block_chance: f64,
+    /// Movement speed penalty in percent.
+    pub movement_penalty: f64,
+}
+
+/// Flask and charm base statistics.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FlaskStats {
+    /// Life recovered.
+    pub life: f64,
+    /// Mana recovered.
+    pub mana: f64,
+    /// Effect duration in seconds.
+    pub duration: f64,
+    /// Charges used per activation.
+    pub charges_used: f64,
+    /// Maximum charges.
+    pub charges_max: f64,
+    /// Buff lines the flask or charm grants.
+    pub buff: Vec<String>,
+}
+
+/// Tincture base statistics (`PoE 1`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TinctureStats {
+    /// Mana burn rate.
+    pub mana_burn: f64,
+    /// Cooldown in seconds.
+    pub cooldown: f64,
+}
+
+/// A base item type, for example `Rusted Sword`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BaseItemDef {
+    /// Base name. Unique in a bundle.
+    pub name: String,
+    /// Upstream metadata path (`PoE 1` only).
+    pub base_id: Option<String>,
+    /// Item class, for example `One Handed Sword`.
+    pub item_type: String,
+    /// Item sub type, for example `Armour`.
+    pub sub_type: Option<String>,
+    /// Maximum number of sockets.
+    pub socket_limit: Option<u32>,
+    /// Sorted item tags.
+    pub tags: Vec<String>,
+    /// Implicit modifier text. Lines are separated by `\n`.
+    pub implicit: Option<String>,
+    /// Required character level.
+    pub req_level: u32,
+    /// Required strength.
+    pub req_str: u32,
+    /// Required dexterity.
+    pub req_dex: u32,
+    /// Required intelligence.
+    pub req_int: u32,
+    /// True when upstream hides the base from item selection.
+    pub hidden: bool,
+    /// Weapon statistics.
+    pub weapon: Option<WeaponStats>,
+    /// Armour statistics.
+    pub armour: Option<ArmourStats>,
+    /// Flask statistics.
+    pub flask: Option<FlaskStats>,
+    /// Charm statistics (`PoE 2`).
+    pub charm: Option<FlaskStats>,
+    /// Tincture statistics (`PoE 1`).
+    pub tincture: Option<TinctureStats>,
+}
