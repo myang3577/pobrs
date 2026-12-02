@@ -7,8 +7,11 @@ import type { AppStatus, BuildSummary, BuildView, Game } from "../backend/types"
 import { GAMES, GAME_LABELS } from "../game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./BuildHeaderControls";
+import { BuildsModal } from "./BuildsModal";
 import { ExportModal } from "./ExportModal";
+import { HistoryButtons } from "./HistoryButtons";
 import type { JSX } from "react";
+import type { SavedBuilds } from "../state/use-workbench";
 import { statusBadge } from "../status-badge";
 import { useState } from "react";
 
@@ -16,6 +19,7 @@ interface HeaderProps {
   readonly status: AppStatus | undefined;
   readonly build: BuildView | undefined;
   readonly edits: BuildEdits;
+  readonly savedBuilds: SavedBuilds;
   readonly onSwitchGame: (game: Game) => void;
   readonly onOpenImport: () => void;
   /** Starts a clean build of the active game. */
@@ -41,6 +45,7 @@ function Header({
   status,
   build,
   edits,
+  savedBuilds,
   onSwitchGame,
   onOpenImport,
   onNewBuild,
@@ -49,6 +54,7 @@ function Header({
   const data = statusBadge(status?.loaded_games.includes(game) ?? false, "Loaded", "Not Loaded");
   const badge = buildBadge(build, status?.active_build, game);
   const [exportOpen, setExportOpen] = useState(false);
+  const [buildsOpen, setBuildsOpen] = useState(false);
   const { exported } = edits;
   async function openExport(): Promise<void> {
     setExportOpen(await edits.handleExport());
@@ -77,6 +83,15 @@ function Header({
           <button type="button" onClick={onNewBuild}>
             New Build
           </button>
+          <HistoryButtons build={build} edits={edits} />
+          <button
+            type="button"
+            onClick={() => {
+              setBuildsOpen(true);
+            }}
+          >
+            Builds
+          </button>
           <button type="button" onClick={onOpenImport}>
             Import Build
           </button>
@@ -100,6 +115,15 @@ function Header({
           exported={exported}
           onClose={() => {
             setExportOpen(false);
+          }}
+        />
+      )}
+      {buildsOpen && (
+        <BuildsModal
+          savedBuilds={savedBuilds}
+          canSave={build !== undefined}
+          onClose={() => {
+            setBuildsOpen(false);
           }}
         />
       )}

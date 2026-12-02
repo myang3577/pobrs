@@ -20,6 +20,7 @@ import {
   parseNodeDiffPreview,
   parseOptionalBuildView,
   parseOptionalTreeGraphView,
+  parseSavedBuildNames,
 } from "./validators";
 import { createMockClient } from "./mock-backend";
 
@@ -40,12 +41,17 @@ type EditCommands = Pick<
   | "addGem"
   | "addSkillGroup"
   | "allocatePassiveNodes"
+  | "deleteSavedBuild"
   | "equipCustomItem"
   | "exportBuild"
+  | "listSavedBuilds"
+  | "loadSavedBuild"
   | "newBuild"
   | "previewNodesAllocation"
   | "previewNodeToggle"
+  | "redoBuild"
   | "removeSkillGroup"
+  | "saveBuild"
   | "setBuildHeader"
   | "setConfigInput"
   | "setMainSocketGroup"
@@ -53,6 +59,7 @@ type EditCommands = Pick<
   | "toggleGem"
   | "togglePassiveNode"
   | "toggleSkillGroup"
+  | "undoBuild"
   | "unequipSlot"
   | "updateNotes"
 >;
@@ -62,15 +69,25 @@ function createEditCommands(invoke: Invoke): EditCommands {
   async function edit(command: string, args: Record<string, unknown>): Promise<BuildView> {
     return parseBuildView(await invoke(command, args), command);
   }
+  async function savedNames(
+    command: string,
+    args: Record<string, unknown>,
+  ): Promise<readonly string[]> {
+    return parseSavedBuildNames(await invoke(command, args), command);
+  }
   return {
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
     allocatePassiveNodes: async (nodeIds: readonly number[]) =>
       edit("allocate_passive_nodes", { nodeIds }),
+    deleteSavedBuild: async (name: string) => savedNames("delete_saved_build", { name }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
+    listSavedBuilds: async () =>
+      parseSavedBuildNames(await invoke("list_saved_builds"), "list_saved_builds"),
+    loadSavedBuild: async (name: string) => edit("load_saved_build", { name }),
     newBuild: async (game: Game) => edit("new_build", { game }),
     previewNodeToggle: async (nodeId: number) =>
       parseNodeDiffPreview(await invoke("preview_node_toggle", { nodeId }), "preview_node_toggle"),
@@ -79,7 +96,9 @@ function createEditCommands(invoke: Invoke): EditCommands {
         await invoke("preview_nodes_allocation", { nodeIds }),
         "preview_nodes_allocation",
       ),
+    redoBuild: async () => edit("redo_build", {}),
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
+    saveBuild: async (name: string) => savedNames("save_build", { name }),
     setBuildHeader: async (input: SetBuildHeaderInput) => edit("set_build_header", { ...input }),
     setConfigInput: async (name: string, value: ConfigValue) =>
       edit("set_config_input", { name, value }),
@@ -91,6 +110,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("toggle_gem", { gemIndex, groupIndex }),
     togglePassiveNode: async (nodeId: number) => edit("toggle_passive_node", { nodeId }),
     toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),
+    undoBuild: async () => edit("undo_build", {}),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateNotes: async (notes: string) => edit("update_notes", { notes }),
   };

@@ -32,6 +32,8 @@ pub enum AppError {
     NotFound(String),
     /// A value that the caller supplied cannot be used.
     InvalidInput(String),
+    /// The saved builds directory cannot be read or written.
+    Storage(String),
 }
 
 impl fmt::Display for AppError {
@@ -51,6 +53,7 @@ impl fmt::Display for AppError {
             Self::NoActiveBuild => write!(f, "no build is imported"),
             Self::NotFound(what) => write!(f, "{what} not found in the active build"),
             Self::InvalidInput(message) => write!(f, "invalid input: {message}"),
+            Self::Storage(message) => f.write_str(message),
         }
     }
 }

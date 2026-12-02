@@ -1,0 +1,109 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { TreeGraphView, TreeNodeView } from "../../backend/types";
+import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { COLORS } from "../../tree/tree-draw";
+import type { FakeCanvas } from "../fake-canvas";
+import { TreeTab } from "../../tree/TreeTab";
+import { countAllocation } from "../../tree/toolbar/allocation-counts";
+import { createElement } from "react";
+import { installFakeCanvas } from "../fake-canvas";
+
+function node(id: number, at: { x: number; y: number }, kind: TreeNodeView["kind"]): TreeNodeView {
+  return { ascendancy: false, id, kind, name: `Node ${id}`, stats: [], ...at };
+}
+
+function noop(): void {
+  // The tests do not click nodes.
+}
+
+const TREE: TreeGraphView = {
+  edges: [],
+  nodes: [
+    node(1, { x: -1000, y: 0 }, "normal"),
+    node(2, { x: 1000, y: 0 }, "notable"),
+    node(3, { x: 0, y: 500 }, "normal"),
+    node(4, { x: 0, y: -500 }, "start"),
+    // Ascendancy nodes: one start node and two others.
+    { ...node(5, { x: 200, y: 200 }, "start"), ascendancy: true },
+    { ...node(6, { x: 300, y: 200 }, "notable"), ascendancy: true },
+    { ...node(7, { x: 400, y: 200 }, "normal"), ascendancy: true },
+    node(8, { x: -300, y: -300 }, "normal"),
+    // On the horizontal center line, and inside the canvas after a zoom in.
+    node(9, { x: 500, y: 0 }, "normal"),
+  ],
+  version: "test",
+};
+
+function renderTree(allocated: readonly number[]): FakeCanvas {
+  const canvas = installFakeCanvas();
+  render(
+    createElement(TreeTab, {
+      allocated,
+      buildRevision: 0,
+      hasBuild: true,
+      onPreviewNode: undefined,
+      onToggleNode: noop,
+      tree: TREE,
+    }),
+  );
+  return canvas;
+}
+
+/** The newest search match ring. */
+function matchRing(canvas: FakeCanvas): { x: number; y: number; radius: number } {
+  const ring = canvas.rings.findLast((entry) => entry.color === COLORS.match);
+  if (ring === undefined) {
+    throw new Error("no match ring");
+  }
+  return ring;
+}
+
+describe("tree toolbar allocated points", () => {
+  it("counts passive and ascendancy points, without start nodes", () => {
+    renderTree([1, 2, 3, 4, 5, 6, 7]);
+    expect(screen.getByText("Points: 3")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Ascendancy: 2")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("shows zero points for an empty allocation", () => {
+    renderTree([]);
+    expect(screen.getByText("Points: 0")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Ascendancy: 0")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("counts only allocated nodes that the tree has", () => {
+    expect(countAllocation(TREE.nodes, [1, 6, 99])).toStrictEqual({ ascendancy: 1, points: 1 });
+  });
+});
+
+describe("tree toolbar zoom", () => {
+  it("zooms in and out about the center, and Reset view fits the tree again", () => {
+    const canvas = renderTree([]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Node 9" } });
+    const fit = matchRing(canvas);
+    // The default canvas is 800x600. Node 9 is on the horizontal center line.
+    expect(fit.y).toBe(300);
+    const offset = fit.x - 400;
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const zoomedIn = matchRing(canvas);
+    expect(zoomedIn.x - 400).toBeCloseTo(offset * 1.25);
+    expect(zoomedIn.y).toBeCloseTo(300);
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(matchRing(canvas).x - 400).toBeCloseTo(offset * 0.8);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    expect(matchRing(canvas).x).toBeCloseTo(fit.x);
+  });
+});

@@ -2,17 +2,16 @@
 /* oxlint-disable eslint/max-statements */
 
 import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
-import { centerOn, fitTransform } from "./tree-geometry";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useNodePath, usePathPreview } from "./path/use-tree-path";
 import type { JSX } from "react";
-import { TreeToolbar } from "./TreeToolbar";
+import { TreeToolbar } from "./toolbar/TreeToolbar";
 import { TreeTooltip } from "./TreeTooltip";
-import type { ViewTransform } from "./tree-geometry";
 import { useCanvasSize } from "./use-canvas-size";
 import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreePointer } from "./use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
+import { useTreeView } from "./toolbar/use-tree-view";
 
 const DEFAULT_BUILD_REVISION = 0;
 
@@ -47,9 +46,7 @@ function TreeCanvas({
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useCanvasSize(stageRef);
-  const fit = useMemo(() => fitTransform(tree.nodes, size), [tree, size]);
-  const [custom, setCustom] = useState<ViewTransform>();
-  const view = custom ?? fit;
+  const { fit, view, setView, ...controls } = useTreeView(tree.nodes, size);
   const search = useTreeSearch(tree.nodes);
   const { handleNodeClick, pathTo } = useNodePath({
     allocated,
@@ -62,7 +59,7 @@ function TreeCanvas({
     fit,
     nodes: tree.nodes,
     onNodeClick: handleNodeClick,
-    setView: setCustom,
+    setView,
     view,
   });
   const hoverId = pointer.hover?.node.id;
@@ -86,26 +83,26 @@ function TreeCanvas({
     view,
   });
   const { handleNext } = search;
+  const { handleCenterOn } = controls;
   const handleCenterNext = useCallback(() => {
     const target = handleNext();
     if (target !== undefined) {
-      setCustom(centerOn(view, target, size));
+      handleCenterOn(target);
     }
-  }, [handleNext, view, size]);
-  const handleReset = useCallback(() => {
-    setCustom(undefined);
-  }, []);
+  }, [handleNext, handleCenterOn]);
   return (
     <div className="tree-tab">
       <TreeToolbar
         query={search.query}
-        nodeCount={tree.nodes.length}
-        allocatedCount={allocated.length}
+        nodes={tree.nodes}
+        allocated={allocated}
         matchCount={search.matches.size}
         onQuery={search.handleQuery}
         onClear={search.handleClear}
         onNext={handleCenterNext}
-        onReset={handleReset}
+        onReset={controls.handleReset}
+        onZoomIn={controls.handleZoomIn}
+        onZoomOut={controls.handleZoomOut}
       />
       <div ref={stageRef} className="tree-stage">
         <canvas

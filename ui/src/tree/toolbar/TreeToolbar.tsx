@@ -8,21 +8,28 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX } from "react";
+import type { TreeNodeView } from "../../backend/types";
+import { countAllocation } from "./allocation-counts";
+import { useMemo } from "react";
 
 interface TreeToolbarProps {
   readonly query: string;
-  readonly nodeCount: number;
-  readonly allocatedCount: number;
+  readonly nodes: readonly TreeNodeView[];
+  readonly allocated: readonly number[];
   readonly matchCount: number;
   readonly onQuery: (query: string) => void;
   readonly onClear: () => void;
   readonly onNext: () => void;
   readonly onReset: () => void;
+  readonly onZoomIn: () => void;
+  readonly onZoomOut: () => void;
 }
 
-/** Node search with next and clear, view reset, and tree counts. */
+/** Node search with next and clear, zoom and view reset, allocated points, and tree counts. */
 function TreeToolbar(props: TreeToolbarProps): JSX.Element {
-  const { query, nodeCount, allocatedCount, matchCount, onQuery, onClear, onNext, onReset } = props;
+  const { query, nodes, allocated, matchCount } = props;
+  const counts = useMemo(() => countAllocation(nodes, allocated), [nodes, allocated]);
+  const { onQuery, onClear, onNext, onReset, onZoomIn, onZoomOut } = props;
   return (
     <div className="tree-toolbar">
       <label>
@@ -42,11 +49,19 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
       <button type="button" disabled={query === ""} onClick={onClear}>
         Clear
       </button>
+      <button type="button" aria-label="Zoom in" onClick={onZoomIn}>
+        +
+      </button>
+      <button type="button" aria-label="Zoom out" onClick={onZoomOut}>
+        -
+      </button>
       <button type="button" onClick={onReset}>
         Reset view
       </button>
+      <span className="tree-points">Points: {counts.points}</span>
+      <span className="tree-points">Ascendancy: {counts.ascendancy}</span>
       <span className="muted">
-        {nodeCount} nodes · {allocatedCount} allocated
+        {nodes.length} nodes · {allocated.length} allocated
         {query.trim() !== "" && ` · ${matchCount} matches`}
       </span>
     </div>

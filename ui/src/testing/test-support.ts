@@ -53,6 +53,12 @@ async function currentBuild(client: IpcClient): Promise<BuildView> {
   return build;
 }
 
+/** The notes of the active build. */
+async function currentNotes(client: IpcClient): Promise<string> {
+  const build = await currentBuild(client);
+  return build.notes;
+}
+
 /** Label and value text of each stat row in the container. */
 function statValues(scope: HTMLElement): Record<string, string> {
   const rows = [...scope.querySelectorAll(".stat-row")];
@@ -105,6 +111,7 @@ export {
   POE2_XML,
   capState,
   currentBuild,
+  currentNotes,
   evaluatedBuild,
   importBuild,
   loadData,
