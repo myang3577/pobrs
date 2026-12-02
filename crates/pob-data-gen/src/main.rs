@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
@@ -31,6 +32,34 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(&summary, out)
 }
 
+fn inspect_constants(path: &Path, out: &mut impl Write) -> Result<(), String> {
+    let data = GameConstantsBundle::from_path(path)?;
+    let mods: usize = data.skill_stat_map.values().map(|m| m.mods.len()).sum();
+    let group_mods: usize = data
+        .skill_stat_map
+        .values()
+        .flat_map(|m| &m.groups)
+        .map(|g| g.mods.len())
+        .sum();
+    let tables: serde_json::Map<String, serde_json::Value> = data
+        .monster_tables
+        .iter()
+        .map(|(name, values)| (name.clone(), json!(values.len())))
+        .collect();
+    let summary = json!({
+        "game": data.game,
+        "upstream_commit": data.upstream_commit,
+        "character_constant_count": data.character_constants.len(),
+        "game_constant_count": data.game_constants.len(),
+        "monster_constant_count": data.monster_constants.len(),
+        "monster_table_count": data.monster_tables.len(),
+        "monster_table_lengths": tables,
+        "skill_stat_count": data.skill_stat_map.len(),
+        "skill_stat_mod_count": mods + group_mods,
+    });
+    write_json(&summary, out)
+}
+
 fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     let tree = PassiveTreeData::from_path(path)?;
     let summary = json!({
@@ -50,8 +79,10 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
+        [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
         _ => Err(
-            "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data <game-data.json>"
+            "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
+                  <game-data.json> | inspect-constants <constants.json>"
                 .to_owned(),
         ),
     }
