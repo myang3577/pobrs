@@ -6,7 +6,7 @@ use pob_app::{AppError, AppState};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::{BuildView, DesktopState, view_of};
+use crate::{BuildView, DesktopState, run_blocking, view_of};
 
 /// A config value sent by the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -87,73 +87,55 @@ impl DesktopState {
     }
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-pub(crate) fn toggle_passive_node(
+pub(crate) async fn toggle_passive_node(
     node_id: u32,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    state.toggle_passive_node(node_id)
+    run_blocking(state, move |desktop| desktop.toggle_passive_node(node_id)).await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-pub(crate) fn toggle_skill_group(
+pub(crate) async fn toggle_skill_group(
     group_index: usize,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    state.toggle_skill_group(group_index)
+    run_blocking(state, move |desktop| {
+        desktop.toggle_skill_group(group_index)
+    })
+    .await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-pub(crate) fn toggle_gem(
+pub(crate) async fn toggle_gem(
     group_index: usize,
     gem_index: usize,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    state.toggle_gem(group_index, gem_index)
+    run_blocking(state, move |desktop| {
+        desktop.toggle_gem(group_index, gem_index)
+    })
+    .await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-pub(crate) fn set_config_input(
+pub(crate) async fn set_config_input(
     name: String,
     value: ConfigValuePayload,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    state.set_config_input(name, value)
+    run_blocking(state, move |desktop| desktop.set_config_input(name, value)).await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-pub(crate) fn update_notes(
+pub(crate) async fn update_notes(
     notes: String,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    state.update_notes(notes)
+    run_blocking(state, move |desktop| desktop.update_notes(notes)).await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-pub(crate) fn export_build(state: State<'_, DesktopState>) -> Result<ExportedBuild, String> {
-    state.export_build()
+pub(crate) async fn export_build(state: State<'_, DesktopState>) -> Result<ExportedBuild, String> {
+    run_blocking(state, DesktopState::export_build).await
 }

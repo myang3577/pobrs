@@ -294,5 +294,20 @@ fn cli_rejects_bad_arguments() {
         ]))
         .is_err()
     );
+    for invalid in ["-1", "101", "NaN", "inf", "abc"] {
+        assert!(
+            cli::run(&args(&[
+                "verify",
+                "--corpus",
+                "a",
+                "--data",
+                "b",
+                "--fail-under",
+                invalid,
+            ]))
+            .is_err(),
+            "expected --fail-under {invalid} to be rejected"
+        );
+    }
     assert!(cli::run(&args(&["nope"])).is_err());
 }

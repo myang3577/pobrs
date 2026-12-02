@@ -41,6 +41,15 @@ fn writes_parseable_builds_for_both_games() -> TestResult {
         for (name, xml) in &files {
             let doc = BuildDocument::parse(xml).map_err(|err| format!("{game} {name}: {err}"))?;
             assert_eq!(doc.game, game, "{name}");
+            let expected_target = match game {
+                Game::Poe1 => "3_0",
+                Game::Poe2 => "0_1",
+            };
+            assert_eq!(
+                doc.meta.target_version.as_deref(),
+                Some(expected_target),
+                "{name}"
+            );
             assert!(doc.meta.class_name.is_some(), "{name}");
             assert_eq!(doc.skill_sets.len(), 1, "{name}");
             assert_eq!(doc.config_sets.len(), 1, "{name}");
@@ -93,6 +102,17 @@ fn custom_mods_survive_the_round_trip() -> TestResult {
     };
     assert_eq!(value.lines().count(), 3);
     assert!(value.contains("+60% chance to Suppress Spell Damage"));
+    assert!(xml.contains("<CustomModifierBlock title=\"Default\" enabled=\"true\">"));
+
+    let poe2_files = read_all(&temp.0, Game::Poe2)?;
+    let (_, warrior_xml) = poe2_files
+        .iter()
+        .find(|(name, _)| name == "bare_warrior.xml")
+        .ok_or("missing bare_warrior")?;
+    assert_eq!(
+        BuildDocument::parse(warrior_xml)?.specs[0].class_id,
+        Some(6)
+    );
     Ok(())
 }
 

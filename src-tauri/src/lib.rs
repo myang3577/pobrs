@@ -6,7 +6,7 @@ mod tree_view;
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use pob_app::{AppState, AppStatus, BuildImport, GameBundle, evaluate_build};
 use pob_core::Game;
@@ -74,9 +74,20 @@ impl From<BuildImport> for BuildImportSummary {
 }
 
 /// Shared desktop application state managed by Tauri.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct DesktopState {
-    session: Mutex<AppState>,
+    session: Arc<Mutex<AppState>>,
+}
+
+/// Offloads blocking desktop state work onto Tauri's blocking thread pool.
+pub(crate) async fn run_blocking<T: Send + 'static>(
+    state: State<'_, DesktopState>,
+    work: impl FnOnce(&DesktopState) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let desktop = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || work(&desktop))
+        .await
+        .map_err(|err| format!("background task failed: {err}"))?
 }
 
 /// Calculates the active build, if the game data is loaded, and builds its UI view.
@@ -127,9 +138,17 @@ impl DesktopState {
 
     fn tree_viewport_data(&self, game: Game) -> Result<Option<TreeGraphView>, String> {
         let state = self.lock()?;
+        let spec_version = state
+            .active_build()
+            .filter(|doc| doc.game == game)
+            .and_then(|doc| {
+                let index = usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0);
+                doc.specs.get(index).or_else(|| doc.specs.first())
+            })
+            .and_then(|spec| spec.tree_version.as_deref());
         Ok(state
             .bundle(game)
-            .map(|bundle| tree_view::tree_graph_view(&bundle.tree)))
+            .map(|bundle| tree_view::tree_graph_view(bundle.tree_for_version(spec_version))))
     }
 
     fn load_game_data(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {
@@ -141,68 +160,47 @@ impl DesktopState {
     }
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-fn get_app_status(state: State<'_, DesktopState>) -> Result<AppStatus, String> {
-    state.status()
+async fn get_app_status(state: State<'_, DesktopState>) -> Result<AppStatus, String> {
+    run_blocking(state, DesktopState::status).await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-fn switch_game(game: Game, state: State<'_, DesktopState>) -> Result<AppStatus, String> {
-    state.switch_game(game)
+async fn switch_game(game: Game, state: State<'_, DesktopState>) -> Result<AppStatus, String> {
+    run_blocking(state, move |desktop| desktop.switch_game(game)).await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-fn import_build(
+async fn import_build(
     input: String,
     state: State<'_, DesktopState>,
 ) -> Result<BuildImportSummary, String> {
-    state.import_build(&input)
+    run_blocking(state, move |desktop| desktop.import_build(&input)).await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-fn load_game_data(
+async fn load_game_data(
     game: Game,
     dir: String,
     state: State<'_, DesktopState>,
 ) -> Result<AppStatus, String> {
-    state.load_game_data(game, Path::new(&dir))
+    run_blocking(state, move |desktop| {
+        desktop.load_game_data(game, Path::new(&dir))
+    })
+    .await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildView>, String> {
-    state.build_view()
+async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildView>, String> {
+    run_blocking(state, DesktopState::build_view).await
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri command handlers receive State<'_, T> by value."
-)]
 #[tauri::command]
-fn get_tree_viewport_data(
+async fn get_tree_viewport_data(
     game: Game,
     state: State<'_, DesktopState>,
 ) -> Result<Option<TreeGraphView>, String> {
-    state.tree_viewport_data(game)
+    run_blocking(state, move |desktop| desktop.tree_viewport_data(game)).await
 }
 
 /// Starts the Tauri desktop runtime.
@@ -253,7 +251,7 @@ mod tests {
         <Notes>Leveling notes</Notes></PathOfBuilding>";
 
     fn test_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
-        let tree = serde_json::from_value(json!({
+        let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
             "game": game, "tree_version": "test", "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
                          "base_int": 10, "start_node": 1, "ascendancies": []}],
@@ -279,6 +277,7 @@ mod tests {
             constants: None,
             data,
             game,
+            trees: BTreeMap::from([("test".to_owned(), tree.clone())]),
             tree,
         })
     }

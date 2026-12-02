@@ -5,6 +5,7 @@ use pob_core::codec::encode_share_code;
 
 use super::AppState;
 use crate::AppError;
+use crate::evaluate::active_spec;
 use crate::export::build_to_xml;
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
@@ -69,9 +70,14 @@ impl AppState {
     /// Returns an error if no build is imported, the build has no passive spec, or loaded game
     /// data has no node with this ID.
     pub fn toggle_passive_node(&mut self, node_id: u32) -> Result<bool, AppError> {
-        let game = self.active_build_ref()?.game;
+        let doc = self.active_build_ref()?;
+        let game = doc.game;
+        let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
         if let Some(bundle) = self.bundle(game)
-            && bundle.tree.node(node_id).is_none()
+            && bundle
+                .tree_for_version(spec_version)
+                .node(node_id)
+                .is_none()
         {
             return Err(not_found(format_args!("passive node {node_id}")));
         }

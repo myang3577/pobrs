@@ -3,7 +3,7 @@
 mod markdown;
 mod report;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -154,6 +154,8 @@ fn compare_output(
 ) -> BuildTally {
     let actual = actual_values(output);
     let report = compare_snapshot(golden, &actual, tolerance);
+    let mismatched_keys: BTreeSet<&str> =
+        report.mismatches.iter().map(|m| m.key.as_str()).collect();
     let mut keys = BTreeMap::new();
     let mut exact = 0;
     for (key, expected) in &golden.output {
@@ -162,7 +164,7 @@ fn compare_output(
             continue;
         };
         tally.emitted = true;
-        let mismatched = report.mismatches.iter().any(|m| &m.key == key);
+        let mismatched = mismatched_keys.contains(key.as_str());
         tally.matched = !mismatched;
         exact += usize::from(!mismatched && is_exact(expected, value));
     }
