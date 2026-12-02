@@ -126,11 +126,25 @@ pub struct KeyMismatchCount {
     pub builds: usize,
 }
 
-/// Verification result of one game.
+/// Part of the parity corpus that a report covers.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CorpusKind {
+    /// Real builds, in `<corpus>/<game>`.
+    #[default]
+    Real,
+    /// Generated builds, in `<corpus>/synthetic/<game>`.
+    Synthetic,
+}
+
+/// Verification result of one game and one part of the corpus.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameVerifyReport {
     /// Game.
     pub game: Game,
+    /// Part of the corpus.
+    #[serde(default)]
+    pub corpus: CorpusKind,
     /// Builds found in the corpus.
     pub build_count: usize,
     /// Builds that were calculated and compared.
@@ -170,9 +184,10 @@ pub struct GameVerifyReport {
 }
 
 impl GameVerifyReport {
-    pub(super) fn new(game: Game) -> Self {
+    pub(super) fn new(game: Game, corpus: CorpusKind) -> Self {
         Self {
             game,
+            corpus,
             build_count: 0,
             evaluated_builds: 0,
             golden_failures: 0,
@@ -273,6 +288,15 @@ impl GameVerifyReport {
         self.top_mismatches = top;
     }
 
+    /// Section name: the game, with `-synthetic` for generated builds.
+    #[must_use]
+    pub fn label(&self) -> String {
+        match self.corpus {
+            CorpusKind::Real => self.game.to_string(),
+            CorpusKind::Synthetic => format!("{}-synthetic", self.game),
+        }
+    }
+
     /// Returns `true` when every build parsed, calculated, and had a golden snapshot.
     #[must_use]
     pub const fn is_clean(&self) -> bool {
@@ -285,7 +309,7 @@ impl GameVerifyReport {
 pub struct VerifyReport {
     /// Tolerance used for the comparison.
     pub tolerance: ParityTolerance,
-    /// One report per game.
+    /// One report per game and corpus part: real builds first, then synthetic builds.
     pub games: Vec<GameVerifyReport>,
 }
 

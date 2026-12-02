@@ -46,11 +46,25 @@ pub struct ItemView {
     pub raw: String,
 }
 
+/// Value type of a config input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConfigKind {
+    /// A boolean option.
+    Bool,
+    /// A number option.
+    Number,
+    /// A text option.
+    Text,
+}
+
 /// A saved config input of the active config set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ConfigView {
     /// Option name.
     pub name: String,
+    /// Value type.
+    pub kind: ConfigKind,
     /// Value as text.
     pub value: String,
 }
@@ -147,6 +161,14 @@ fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
         .collect()
 }
 
+fn config_kind(input: &ConfigInput) -> ConfigKind {
+    match input {
+        ConfigInput::Bool { .. } => ConfigKind::Bool,
+        ConfigInput::Number { .. } => ConfigKind::Number,
+        ConfigInput::Text { .. } => ConfigKind::Text,
+    }
+}
+
 fn config_value(input: &ConfigInput) -> String {
     match input {
         ConfigInput::Bool { value, .. } => value.to_string(),
@@ -161,6 +183,7 @@ fn config_view(doc: &BuildDocument) -> Vec<ConfigView> {
             .iter()
             .map(|input| ConfigView {
                 name: input.name().to_owned(),
+                kind: config_kind(input),
                 value: config_value(input),
             })
             .collect()

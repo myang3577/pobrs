@@ -1,0 +1,172 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Test helpers branch on the DOM state that they wait for.
+
+import {
+  POE1_XML,
+  currentBuild,
+  importBuild,
+  loadData,
+  nodePoint,
+  openTab,
+  renderApp,
+} from "./test-support";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+
+async function openLoadedBuild(): Promise<Awaited<ReturnType<typeof renderApp>>> {
+  const client = await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+  return client;
+}
+
+async function expectChecked(label: string, checked: boolean): Promise<void> {
+  await vi.waitFor(() => {
+    expect(screen.getByLabelText<HTMLInputElement>(label).checked).toBe(checked);
+  });
+}
+
+function lifeText(): string | null | undefined {
+  return screen.getByText("Life").parentElement?.textContent;
+}
+
+describe("interactive editing", () => {
+  it("allocates and unallocates a node with a click and recalculates stats", async () => {
+    await openLoadedBuild();
+    expect(lifeText()).toContain("4,210");
+    openTab("Tree");
+    const canvas = await screen.findByLabelText("Passive tree");
+    expect(screen.getByText(/9 nodes · 4 allocated/u)).toBeInstanceOf(HTMLElement);
+
+    // The demo build allocates nodes 1 to 4. The keystone, node 6, is not allocated.
+    const point = await nodePoint("keystone");
+    fireEvent.mouseDown(canvas, point);
+    fireEvent.mouseUp(canvas, point);
+    await screen.findByText(/9 nodes · 5 allocated/u);
+    expect(lifeText()).toContain("4,220");
+
+    fireEvent.mouseDown(canvas, point);
+    fireEvent.mouseUp(canvas, point);
+    await screen.findByText(/9 nodes · 4 allocated/u);
+    expect(lifeText()).toContain("4,210");
+  });
+
+  it("does not toggle a node when the pointer drags", async () => {
+    const client = await openLoadedBuild();
+    openTab("Tree");
+    const canvas = await screen.findByLabelText("Passive tree");
+    const point = await nodePoint("keystone");
+
+    fireEvent.mouseDown(canvas, point);
+    fireEvent.mouseMove(canvas, { clientX: point.clientX + 40, clientY: point.clientY });
+    fireEvent.mouseUp(canvas, { clientX: point.clientX + 40, clientY: point.clientY });
+    const build = await currentBuild(client);
+    expect(build.allocated_nodes).toStrictEqual([1, 2, 3, 4]);
+  });
+
+  it("shows the error of a failed edit on every tab", async () => {
+    await renderApp();
+    await loadData("PoE 1");
+    openTab("Tree");
+    const canvas = await screen.findByLabelText("Passive tree");
+    const point = await nodePoint("keystone");
+    fireEvent.mouseDown(canvas, point);
+    fireEvent.mouseUp(canvas, point);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("no build is imported");
+  });
+
+  it("enables and disables skill groups and gems", async () => {
+    const client = await openLoadedBuild();
+    openTab("Skills");
+
+    const group = screen.getByLabelText<HTMLInputElement>("Enable skill group Main");
+    expect(group.checked).toBe(true);
+    fireEvent.click(group);
+    await expectChecked("Enable skill group Main", false);
+    expect(screen.getByText("Disabled")).toBeInstanceOf(HTMLElement);
+
+    const gem = screen.getByLabelText<HTMLInputElement>("Enable gem Melee Physical Damage");
+    expect(gem.checked).toBe(false);
+    fireEvent.click(gem);
+    await expectChecked("Enable gem Melee Physical Damage", true);
+    const { skills } = await currentBuild(client);
+    expect(skills[0]?.enabled).toBe(false);
+    expect(skills[0]?.gems.map((entry) => entry.enabled)).toStrictEqual([true, true]);
+  });
+
+  it("edits boolean and number config inputs", async () => {
+    const client = await openLoadedBuild();
+    openTab("Config");
+
+    const power = screen.getByLabelText<HTMLInputElement>("usePowerCharges");
+    expect(power.checked).toBe(true);
+    fireEvent.click(power);
+    await expectChecked("usePowerCharges", false);
+
+    fireEvent.click(screen.getByLabelText("useFrenzyCharges"));
+    await expectChecked("useFrenzyCharges", true);
+
+    const level = screen.getByLabelText<HTMLInputElement>("enemyLevel");
+    expect(level.value).toBe("84");
+    fireEvent.change(level, { target: { value: "90" } });
+    fireEvent.blur(level);
+    await within(await screen.findByRole("table")).findByDisplayValue("90");
+
+    const { config } = await currentBuild(client);
+    expect(config.find((input) => input.name === "enemyLevel")).toStrictEqual({
+      kind: "number",
+      name: "enemyLevel",
+      value: "90",
+    });
+    expect(config.find((input) => input.name === "useFrenzyCharges")?.value).toBe("true");
+    expect(screen.getByText("Pinnacle")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("saves edited notes", async () => {
+    const client = await openLoadedBuild();
+    openTab("Notes");
+
+    const notes = screen.getByLabelText<HTMLTextAreaElement>("Build notes");
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save notes" });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(notes, { target: { value: "Edited notes" } });
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.notes).toBe("Edited notes");
+    });
+    await vi.waitFor(() => {
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save notes" }).disabled).toBe(
+        true,
+      );
+    });
+  });
+
+  it("exports the active build as a share code and XML", async () => {
+    await renderApp();
+    openTab("Import");
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Generate Share Code" }).disabled,
+    ).toBe(true);
+
+    await importBuild(POE1_XML);
+    fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
+    const code = await screen.findByLabelText<HTMLTextAreaElement>("Share code");
+    const xml = atob(code.value.replaceAll("-", "+").replaceAll("_", "/"));
+    expect(xml).toContain("<PathOfBuilding>");
+    expect(xml).toContain('nodes="1,2,3,4"');
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Build XML").value).toBe(xml);
+
+    // A later import makes the export stale.
+    await importBuild(POE1_XML);
+    expect(screen.queryByLabelText("Share code")).toBeNull();
+  });
+});

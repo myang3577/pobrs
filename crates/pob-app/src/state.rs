@@ -6,6 +6,8 @@ use pob_poe1::Poe1Engine;
 use pob_poe2::Poe2Engine;
 use serde::{Deserialize, Serialize};
 
+mod edit;
+
 use crate::{
     AppError, BuildSummary, GameBundle, UnifiedCalcOutput, evaluate_build, import_build_input,
 };

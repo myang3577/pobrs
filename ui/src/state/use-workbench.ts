@@ -1,10 +1,12 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AppStatus, BuildView, Game, IpcClient, TreeGraphView } from "./backend/types";
+import type { AppStatus, BuildView, Game, IpcClient, TreeGraphView } from "../backend/types";
 import { useCallback, useEffect, useState } from "react";
-import { GAME_LABELS } from "./game-labels";
-import { errorMessage } from "./backend/ipc";
+import type { BuildEdits } from "./use-build-edits";
+import { GAME_LABELS } from "../game-labels";
+import { errorMessage } from "../backend/ipc";
+import { useBuildEdits } from "./use-build-edits";
 
 type Action = () => Promise<string>;
 
@@ -16,6 +18,7 @@ interface Workbench {
   readonly error: string;
   /** Message of the last successful action. Empty when none succeeded. */
   readonly notice: string;
+  readonly edits: BuildEdits;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (input: string) => Promise<void>;
   readonly handleLoadData: (game: Game, dir: string) => Promise<void>;
@@ -30,19 +33,30 @@ interface TreeEntry {
 function useSnapshot(client: IpcClient): {
   status: AppStatus | undefined;
   build: BuildView | undefined;
+  setBuild: (build: BuildView) => void;
   refresh: () => Promise<void>;
 } {
   const [status, setStatus] = useState<AppStatus>();
   const [build, setBuild] = useState<BuildView>();
   const refresh = useCallback(async (): Promise<void> => {
-    const [nextStatus, nextBuild] = await Promise.all([
+    const [statusResult, buildResult] = await Promise.allSettled([
       client.getAppStatus(),
       client.getBuildView(),
     ]);
-    setStatus(nextStatus);
-    setBuild(nextBuild);
+    if (statusResult.status === "fulfilled") {
+      setStatus(statusResult.value);
+    }
+    if (buildResult.status === "fulfilled") {
+      setBuild(buildResult.value);
+    }
+    if (statusResult.status === "rejected") {
+      throw new Error(errorMessage(statusResult.reason));
+    }
+    if (buildResult.status === "rejected") {
+      throw new Error(errorMessage(buildResult.reason));
+    }
   }, [client]);
-  return { build, refresh, status };
+  return { build, refresh, setBuild, status };
 }
 
 /** Banner messages, and `run`, which runs an action, then refreshes. A failure sets the error. */
@@ -50,6 +64,7 @@ function useBanners(refresh: () => Promise<void>): {
   error: string;
   notice: string;
   setError: (message: string) => void;
+  setNotice: (message: string) => void;
   run: (action: Action) => Promise<void>;
 } {
   const [error, setError] = useState("");
@@ -77,7 +92,7 @@ function useBanners(refresh: () => Promise<void>): {
     }
     void load();
   }, [refresh]);
-  return { error, notice, run, setError };
+  return { error, notice, run, setError, setNotice };
 }
 
 interface TreeRequest {
@@ -171,13 +186,14 @@ function useActions(
 
 /** Holds the backend state of the workbench and the actions that change it. */
 function useWorkbench(client: IpcClient): Workbench {
-  const { build, refresh, status } = useSnapshot(client);
-  const { error, notice, run, setError } = useBanners(refresh);
+  const { build, refresh, setBuild, status } = useSnapshot(client);
+  const { error, notice, run, setError, setNotice } = useBanners(refresh);
   const game = status?.active_game;
   const loaded = game !== undefined && (status?.loaded_games.includes(game) ?? false);
   const tree = useTree({ client, game, loaded }, setError);
   const actions = useActions(client, run);
-  return { ...actions, build, error, notice, status, tree };
+  const edits = useBuildEdits({ build, client, setBuild, setError, setNotice });
+  return { ...actions, build, edits, error, notice, status, tree };
 }
 
 export { useWorkbench };

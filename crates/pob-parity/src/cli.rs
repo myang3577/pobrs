@@ -12,8 +12,8 @@ use crate::{GoldenSnapshot, ParityTolerance, build_scorecard, compare_snapshot, 
 
 const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synthetic --out <dir> \
     | verify --corpus <dir> \
-    --data <dir> [--game poe1|poe2|all] [--json <file>] [--markdown <file>] \
-    [--fail-under <percent>]]";
+    --data <dir> [--game poe1|poe2|all] [--include-synthetic] [--json <file>] \
+    [--markdown <file>] [--fail-under <percent>]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,13 +91,23 @@ fn parse_games(value: &str) -> Result<Vec<Game>, String> {
         .map_err(|err| err.to_string())
 }
 
+fn parse_fail_under(text: &str) -> Result<f64, String> {
+    text.parse()
+        .map_err(|_| format!("invalid --fail-under value '{text}'"))
+}
+
 fn parse_verify_args(args: &[OsString]) -> Result<VerifyArgs, String> {
     let mut corpus = None;
     let mut data = None;
     let mut games = vec![Game::Poe1, Game::Poe2];
+    let mut include_synthetic = false;
     let (mut json, mut markdown, mut fail_under) = (None, None, None);
     let mut iter = args.iter();
     while let Some(flag) = iter.next() {
+        if flag == "--include-synthetic" {
+            include_synthetic = true;
+            continue;
+        }
         let value = iter
             .next()
             .ok_or_else(|| format!("missing value for {}\n{USAGE}", flag.to_string_lossy()))?;
@@ -107,13 +117,7 @@ fn parse_verify_args(args: &[OsString]) -> Result<VerifyArgs, String> {
             Some("--json") => json = Some(PathBuf::from(value)),
             Some("--markdown") => markdown = Some(PathBuf::from(value)),
             Some("--game") => games = parse_games(&value.to_string_lossy())?,
-            Some("--fail-under") => {
-                let text = value.to_string_lossy();
-                fail_under = Some(
-                    text.parse::<f64>()
-                        .map_err(|_| format!("invalid --fail-under value '{text}'"))?,
-                );
-            }
+            Some("--fail-under") => fail_under = Some(parse_fail_under(&value.to_string_lossy())?),
             _ => {
                 return Err(format!(
                     "unknown argument {}\n{USAGE}",
@@ -126,6 +130,7 @@ fn parse_verify_args(args: &[OsString]) -> Result<VerifyArgs, String> {
         corpus: corpus.ok_or_else(|| format!("missing --corpus\n{USAGE}"))?,
         data: data.ok_or_else(|| format!("missing --data\n{USAGE}"))?,
         games,
+        include_synthetic,
         tolerance: ParityTolerance::default(),
     };
     Ok(VerifyArgs {

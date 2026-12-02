@@ -8,6 +8,8 @@ import type {
   AppStatus,
   BuildImportSummary,
   BuildView,
+  ConfigValue,
+  ExportedBuild,
   Game,
   IpcClient,
   TreeGraphView,
@@ -24,6 +26,33 @@ interface TauriGlobal {
 function tauriInvoke(): Invoke | undefined {
   const internals = (globalThis as TauriGlobal).__TAURI_INTERNALS__;
   return internals?.invoke;
+}
+
+/** The edit and export commands. Each edit returns the updated build view. */
+function createEditCommands(
+  invoke: Invoke,
+): Pick<
+  IpcClient,
+  | "exportBuild"
+  | "setConfigInput"
+  | "toggleGem"
+  | "togglePassiveNode"
+  | "toggleSkillGroup"
+  | "updateNotes"
+> {
+  async function edit(command: string, args: Record<string, unknown>): Promise<BuildView> {
+    return (await invoke(command, args)) as BuildView;
+  }
+  return {
+    exportBuild: async () => (await invoke("export_build")) as ExportedBuild,
+    setConfigInput: async (name: string, value: ConfigValue) =>
+      edit("set_config_input", { name, value }),
+    toggleGem: async (groupIndex: number, gemIndex: number) =>
+      edit("toggle_gem", { gemIndex, groupIndex }),
+    togglePassiveNode: async (nodeId: number) => edit("toggle_passive_node", { nodeId }),
+    toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),
+    updateNotes: async (notes: string) => edit("update_notes", { notes }),
+  };
 }
 
 /** Wraps `invoke`. A command that returns `None` resolves to `null`. The client maps it. */
@@ -43,6 +72,7 @@ function createTauriClient(invoke: Invoke): IpcClient {
     loadGameData: async (game: Game, dir: string) =>
       (await invoke("load_game_data", { dir, game })) as AppStatus,
     switchGame: async (game: Game) => (await invoke("switch_game", { game })) as AppStatus,
+    ...createEditCommands(invoke),
   };
 }
 

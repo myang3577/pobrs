@@ -1,16 +1,16 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-array-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
 
 import type { BuildView } from "./backend/types";
 import { CalcsTab } from "./tabs/CalcsTab";
-import { ConfigTab } from "./tabs/ConfigTab";
+import { ConfigTab } from "./tabs/config/ConfigTab";
 import { ImportTab } from "./tabs/ImportTab";
 import { ItemsTab } from "./tabs/ItemsTab";
 import type { JSX } from "react";
-import { NotesTab } from "./tabs/NotesTab";
+import { NotesTab } from "./tabs/notes/NotesTab";
 import { SkillsTab } from "./tabs/SkillsTab";
 import { TreeTab } from "./tree/TreeTab";
-import type { Workbench } from "./use-workbench";
+import type { Workbench } from "./state/use-workbench";
 
 const TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
 type Tab = (typeof TABS)[number];
@@ -24,22 +24,30 @@ interface WorkspaceProps {
 
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Calcs: ({ build }) => <CalcsTab build={build} />,
-  Config: ({ build }) => <ConfigTab build={build} />,
+  Config: ({ build, workbench }) => <ConfigTab build={build} edits={workbench.edits} />,
   Import: ({ build, workbench }) => (
     <ImportTab
       status={workbench.status}
       build={build}
       error={workbench.error}
       notice={workbench.notice}
+      exported={workbench.edits.exported}
+      onExport={workbench.edits.handleExport}
       onImport={workbench.handleImport}
       onLoadData={workbench.handleLoadData}
     />
   ),
   Items: ({ build }) => <ItemsTab build={build} />,
-  Notes: ({ build }) => <NotesTab build={build} />,
-  Skills: ({ build }) => <SkillsTab build={build} />,
+  Notes: ({ build, workbench }) => <NotesTab build={build} edits={workbench.edits} />,
+  Skills: ({ build, workbench }) => <SkillsTab build={build} edits={workbench.edits} />,
   Tree: ({ build, workbench }) => (
-    <TreeTab tree={workbench.tree} allocated={build?.allocated_nodes ?? []} />
+    <TreeTab
+      tree={workbench.tree}
+      allocated={build?.allocated_nodes ?? []}
+      onToggleNode={(nodeId) => {
+        void workbench.edits.handleToggleNode(nodeId);
+      }}
+    />
   ),
 };
 

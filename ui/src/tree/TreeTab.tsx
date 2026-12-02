@@ -5,10 +5,11 @@ import type { TreeGraphView } from "../backend/types";
 interface TreeTabProps {
   readonly tree: TreeGraphView | undefined;
   readonly allocated: readonly number[];
+  readonly onToggleNode: (nodeId: number) => void;
 }
 
-/** Interactive passive tree viewer. */
-function TreeTab({ tree, allocated }: TreeTabProps): JSX.Element {
+/** Interactive passive tree. A click on a node allocates or unallocates it. */
+function TreeTab({ tree, allocated, onToggleNode }: TreeTabProps): JSX.Element {
   return (
     <section aria-label="Tree" className="tab-panel">
       {tree === undefined && (
@@ -21,6 +22,7 @@ function TreeTab({ tree, allocated }: TreeTabProps): JSX.Element {
           key={`${tree.version}:${tree.nodes.length}`}
           tree={tree}
           allocated={allocated}
+          onToggleNode={onToggleNode}
         />
       )}
     </section>

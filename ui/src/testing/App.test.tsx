@@ -8,59 +8,26 @@
 /* oxlint-disable unicorn/no-null */
 
 // Test helpers branch on the DOM state that they wait for.
-/* oxlint-disable vitest/no-conditional-in-test */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { App } from "./App";
-import type { IpcClient } from "./backend/types";
-import { createMockClient } from "./backend/mock-backend";
-import { fitTransform } from "./tree/tree-geometry";
+import {
+  POE1_XML,
+  currentBuild,
+  importBuild,
+  loadData,
+  nodePoint,
+  openTab,
+  renderApp,
+  submitImport,
+} from "./test-support";
+import { calcRows, visibleCalcRows } from "../tabs/calc-rows";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { App } from "../App";
+import { createElement } from "react";
+import { createMockClient } from "../backend/mock-backend";
 
-const POE1_XML = '<PathOfBuilding><Build level="90"/></PathOfBuilding>';
 const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
 const TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"];
-
-beforeEach(() => {
-  // Jsdom has no canvas. The tree view skips drawing without a context.
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-});
-
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-});
-
-async function renderApp(): Promise<IpcClient> {
-  const client = createMockClient();
-  render(<App client={client} />);
-  await screen.findByText("Game data: Not Loaded");
-  return client;
-}
-
-function openTab(name: string): void {
-  fireEvent.click(screen.getByRole("tab", { name }));
-}
-
-function submitImport(input: string): void {
-  openTab("Import");
-  fireEvent.change(screen.getByLabelText("Build share code or XML"), { target: { value: input } });
-  fireEvent.click(screen.getByRole("button", { name: "Import" }));
-}
-
-async function importBuild(xml: string): Promise<void> {
-  submitImport(xml);
-  await screen.findByRole("status");
-}
-
-async function loadData(label: string): Promise<void> {
-  openTab("Import");
-  fireEvent.change(screen.getByLabelText(`${label} data directory`), {
-    target: { value: "/data" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: `Load ${label} data` }));
-  await screen.findByText(`Loaded ${label} game data.`);
-}
 
 function pressed(name: string): string | null {
   return screen.getByRole("button", { name }).getAttribute("aria-pressed");
@@ -203,18 +170,7 @@ describe("workbench", () => {
     const canvas = await screen.findByLabelText("Passive tree");
     expect(screen.getByText(/9 nodes · 4 allocated/u)).toBeInstanceOf(HTMLElement);
 
-    // Without layout the canvas has the default 800x600 size.
-    const mock = createMockClient();
-    await mock.loadGameData("poe1", "/data");
-    const graph = await mock.getTreeViewportData("poe1");
-    const nodes = graph?.nodes ?? [];
-    const view = fitTransform(nodes, { height: 600, width: 800 });
-    const target = nodes.find((node) => node.kind === "notable");
-    expect(target?.kind).toBe("notable");
-    fireEvent.mouseMove(canvas, {
-      clientX: (target?.x ?? 0) * view.scale + view.offsetX,
-      clientY: (target?.y ?? 0) * view.scale + view.offsetY,
-    });
+    fireEvent.mouseMove(canvas, await nodePoint("notable"));
     const tooltip = await screen.findByRole("tooltip");
     expect(tooltip.textContent).toContain("notable 4");
 
@@ -229,5 +185,27 @@ describe("workbench", () => {
     const search = await screen.findByLabelText("Search nodes");
     fireEvent.change(search, { target: { value: "keystone" } });
     expect(screen.getByText(/1 matches/u)).toBeInstanceOf(HTMLElement);
+  });
+
+  it("sorts null calc values deterministically", async () => {
+    const client = createMockClient();
+    await client.importBuild(POE1_XML);
+    const build = await currentBuild(client);
+    const withNulls = { ...build, stats: { Alpha: null, Beta: 10, Gamma: null } };
+    const asc = visibleCalcRows(calcRows(withNulls), "", { descending: false, key: "value" });
+    expect(asc.map((row) => row.name)).toStrictEqual(["Alpha", "Gamma", "Beta"]);
+  });
+
+  it("updates app status even when getBuildView fails", async () => {
+    const base = createMockClient();
+    await base.loadGameData("poe1", "/data");
+    const client = {
+      ...base,
+      getBuildView: vi.fn<() => Promise<undefined>>().mockRejectedValue(new Error("calc failed")),
+    };
+    render(createElement(App, { client }));
+    await screen.findByText("Game data: Loaded");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("calc failed");
   });
 });

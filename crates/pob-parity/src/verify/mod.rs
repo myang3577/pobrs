@@ -16,8 +16,8 @@ use crate::snapshot::{GoldenSnapshot, StatValue};
 
 pub use markdown::render_markdown;
 pub use report::{
-    BuildFailure, BuildVerify, FailureStage, GameVerifyReport, KeyAccuracy, KeyMismatchCount,
-    VerifyReport,
+    BuildFailure, BuildVerify, CorpusKind, FailureStage, GameVerifyReport, KeyAccuracy,
+    KeyMismatchCount, VerifyReport,
 };
 
 use report::{BuildTally, KeyTally};
@@ -31,11 +31,14 @@ pub struct VerifyOptions {
     pub data: PathBuf,
     /// Games to verify, in report order.
     pub games: Vec<Game>,
+    /// Also verify the builds in `<corpus>/synthetic/<game>`. They get their own report sections.
+    pub include_synthetic: bool,
     /// Numeric comparison tolerance.
     pub tolerance: ParityTolerance,
 }
 
-/// Verifies every corpus build of the selected games.
+/// Verifies every corpus build of the selected games. With `include_synthetic`, it verifies
+/// the synthetic builds of these games after the real builds.
 ///
 /// Builds that fail to parse, calculate, or load their golden file are recorded in the report.
 ///
@@ -43,17 +46,34 @@ pub struct VerifyOptions {
 ///
 /// Returns a message if a game bundle or a corpus directory cannot be read.
 pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
+    let bundles = options
+        .games
+        .iter()
+        .map(|&game| GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut kinds = vec![CorpusKind::Real];
+    if options.include_synthetic {
+        kinds.push(CorpusKind::Synthetic);
+    }
     let mut games = Vec::new();
-    for &game in &options.games {
-        let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
-        games.push(verify_game(&bundle, options)?);
+    for kind in kinds {
+        for bundle in &bundles {
+            games.push(verify_game(bundle, kind, options)?);
+        }
     }
     Ok(VerifyReport::new(options.tolerance, games))
 }
 
-fn verify_game(bundle: &GameBundle, options: &VerifyOptions) -> Result<GameVerifyReport, String> {
-    let game_dir = options.corpus.join(bundle.game.as_str());
-    let mut report = GameVerifyReport::new(bundle.game);
+fn verify_game(
+    bundle: &GameBundle,
+    kind: CorpusKind,
+    options: &VerifyOptions,
+) -> Result<GameVerifyReport, String> {
+    let game_dir = match kind {
+        CorpusKind::Real => options.corpus.join(bundle.game.as_str()),
+        CorpusKind::Synthetic => options.corpus.join("synthetic").join(bundle.game.as_str()),
+    };
+    let mut report = GameVerifyReport::new(bundle.game, kind);
     for path in list_builds(&game_dir.join("builds"))? {
         let build_id = path
             .file_stem()

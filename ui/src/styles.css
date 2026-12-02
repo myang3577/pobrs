@@ -66,6 +66,21 @@ textarea {
   font-family: ui-monospace, monospace;
 }
 
+label.check {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text);
+}
+
+.quick-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
 .muted {
   color: var(--muted);
 }

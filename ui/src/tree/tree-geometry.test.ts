@@ -48,4 +48,11 @@ describe("tree geometry", () => {
     expect(findNodeAt(NODES, view, { x: 1000, y: 500 })?.id).toBe(2);
     expect(findNodeAt(NODES, view, { x: 0, y: 0 })).toBeUndefined();
   });
+
+  it("picks the nearest node when multiple nodes are within reach", () => {
+    const view = { offsetX: 0, offsetY: 0, scale: 1 };
+    const closeNodes = [node(1, 0, 0), node(2, 10, 0)];
+    expect(findNodeAt(closeNodes, view, { x: 7, y: 0 })?.id).toBe(2);
+    expect(findNodeAt(closeNodes, view, { x: 3, y: 0 })?.id).toBe(1);
+  });
 });

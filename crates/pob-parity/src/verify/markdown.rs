@@ -21,14 +21,14 @@ fn percent(value: f64) -> String {
 
 fn summary_table(report: &VerifyReport) -> String {
     let mut out = String::from(
-        "\n| Game | Builds | Parse fail | Calc fail | Golden fail | Mean coverage |\n\
+        "\n| Section | Builds | Parse fail | Calc fail | Golden fail | Mean coverage |\n\
          |---|---:|---:|---:|---:|---:|\n",
     );
     for g in &report.games {
         let _ = writeln!(
             out,
             "| {} | {} | {} | {} | {} | {} |",
-            g.game,
+            g.label(),
             g.build_count,
             g.parse_failures,
             g.calc_failures,
@@ -44,7 +44,7 @@ fn game_section(g: &GameVerifyReport) -> String {
         "\n## {}\n\n\
          Golden keys: {}. Exact: {}. Within tolerance: {}. Mismatched: {}. \
          Unimplemented: {}. Extra emitted: {}.\n",
-        g.game,
+        g.label(),
         g.golden_keys,
         g.exact_keys,
         g.within_tolerance_keys,

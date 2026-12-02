@@ -23,12 +23,15 @@ interface TreePointer {
     readonly onMouseDown: (event: CanvasMouseEvent) => void;
     readonly onMouseLeave: () => void;
     readonly onMouseMove: (event: CanvasMouseEvent) => void;
-    readonly onMouseUp: () => void;
+    readonly onMouseUp: (event: CanvasMouseEvent) => void;
     readonly onWheel: (event: ReactWheelEvent<HTMLCanvasElement>) => void;
   };
 }
 
 const ZOOM_STEP = 1.15;
+
+/** A press that moves farther than this many pixels is a drag, not a click. */
+const CLICK_SLOP = 4;
 
 function localPoint(event: CanvasMouseEvent): Point {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -42,13 +45,25 @@ function zoomFactor(deltaY: number): number {
   return 1 / ZOOM_STEP;
 }
 
-/** Pan with a drag, zoom with the wheel, and track the node under the pointer. */
-function useTreePointer(
-  nodes: readonly TreeNodeView[],
-  view: ViewTransform,
-  setView: (view: ViewTransform) => void,
-): TreePointer {
+function isClick(from: Point, to: Point): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) <= CLICK_SLOP;
+}
+
+interface TreePointerOptions {
+  readonly nodes: readonly TreeNodeView[];
+  readonly view: ViewTransform;
+  readonly setView: (view: ViewTransform) => void;
+  /** Called with the id of a node that the user clicks. */
+  readonly onNodeClick: (nodeId: number) => void;
+}
+
+/**
+ * Pan with a drag, zoom with the wheel, track the node under the pointer, and report a click on
+ * a node. A drag does not click.
+ */
+function useTreePointer({ nodes, view, setView, onNodeClick }: TreePointerOptions): TreePointer {
   const dragFrom = useRef<Point | undefined>(undefined);
+  const pressedAt = useRef<Point | undefined>(undefined);
   const [hover, setHover] = useState<Hover>();
 
   function onMouseMove(event: CanvasMouseEvent): void {
@@ -67,17 +82,33 @@ function useTreePointer(
     dragFrom.current = undefined;
   }
 
+  function onMouseUp(event: CanvasMouseEvent): void {
+    endDrag();
+    const from = pressedAt.current;
+    pressedAt.current = undefined;
+    const point = localPoint(event);
+    if (from === undefined || !isClick(from, point)) {
+      return;
+    }
+    const node = findNodeAt(nodes, view, point);
+    if (node !== undefined) {
+      onNodeClick(node.id);
+    }
+  }
+
   return {
     handlers: {
       onMouseDown: (event) => {
-        dragFrom.current = localPoint(event);
+        pressedAt.current = localPoint(event);
+        dragFrom.current = pressedAt.current;
       },
       onMouseLeave: () => {
         endDrag();
+        pressedAt.current = undefined;
         setHover(undefined);
       },
       onMouseMove,
-      onMouseUp: endDrag,
+      onMouseUp,
       onWheel: (event) => {
         setView(zoomAt(view, zoomFactor(event.deltaY), localPoint(event)));
       },

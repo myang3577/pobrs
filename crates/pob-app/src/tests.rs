@@ -8,7 +8,7 @@ use super::*;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
+pub(crate) fn bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
     let (class, version) = match game {
         Game::Poe1 => ("Marauder", "3_30"),
         Game::Poe2 => ("Sorceress", "0_5"),

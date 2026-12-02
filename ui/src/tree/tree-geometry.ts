@@ -2,7 +2,6 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { TreeNodeKind, TreeNodeView } from "../backend/types";
 
@@ -100,20 +99,37 @@ function reachOf(node: TreeNodeView, scale: number): number {
   return Math.max(NODE_RADIUS[node.kind], MIN_GRAB_PX / scale);
 }
 
+function nearestNode(
+  nodes: readonly TreeNodeView[],
+  world: Point,
+  scale: number,
+): TreeNodeView | undefined {
+  let bestDistance = Number.POSITIVE_INFINITY;
+  let bestIndex = -1;
+  for (const [index, node] of nodes.entries()) {
+    const distance = Math.hypot(node.x - world.x, node.y - world.y);
+    if (distance <= reachOf(node, scale) && distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = index;
+    }
+  }
+  if (bestIndex < 0) {
+    return undefined;
+  }
+  return nodes[bestIndex];
+}
+
 /** Returns the node nearest to the screen point, if the point is on or near it. */
 function findNodeAt(
   nodes: readonly TreeNodeView[],
   view: ViewTransform,
   point: Point,
 ): TreeNodeView | undefined {
-  const world = {
-    x: (point.x - view.offsetX) / view.scale,
-    y: (point.y - view.offsetY) / view.scale,
-  };
-  return nodes
-    .map((node) => ({ distance: Math.hypot(node.x - world.x, node.y - world.y), node }))
-    .filter(({ distance, node }) => distance <= reachOf(node, view.scale))
-    .toSorted((left, right) => left.distance - right.distance)[0]?.node;
+  return nearestNode(
+    nodes,
+    { x: (point.x - view.offsetX) / view.scale, y: (point.y - view.offsetY) / view.scale },
+    view.scale,
+  );
 }
 
 export { findNodeAt, fitTransform, NODE_RADIUS, panBy, project, zoomAt };
