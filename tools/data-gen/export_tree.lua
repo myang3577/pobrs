@@ -129,11 +129,45 @@ local function node_kind(node)
 	return "normal"
 end
 
+-- PoE 1 mastery nodes list the selectable effects as `{ effect = <id>, stats = { ... } }`.
+local function mastery_effect_ids(node)
+	local ids = {}
+	for _, fx in ipairs(node.masteryEffects or {}) do
+		ids[#ids + 1] = fx.effect
+	end
+	return ids
+end
+
+-- Effect ids are global. Upstream `PassiveTree.lua` keeps the first stats it sees for an id, so
+-- every node must list the same stats for the same id.
+local function collect_mastery_effects(nodes)
+	local effects = {}
+	for _, id in ipairs(sorted_ids(nodes)) do
+		for _, fx in ipairs(nodes[id].masteryEffects or {}) do
+			local known = effects[fx.effect]
+			assert(
+				known == nil or table.concat(known, "\n") == table.concat(fx.stats, "\n"),
+				"mastery effect " .. fx.effect .. " has different stats on node " .. id
+			)
+			effects[fx.effect] = known or fx.stats
+		end
+	end
+	return effects
+end
+
+local function encode_mastery_effects(effects)
+	local parts = {}
+	for _, id in ipairs(sorted_ids(effects)) do
+		parts[#parts + 1] = string.format('"%d":%s', id, array(effects[id], str))
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
 local function encode_node(id, node, out_ids, in_ids)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -145,7 +179,8 @@ local function encode_node(id, node, out_ids, in_ids)
 		array(sorted_set(out_ids), num),
 		array(sorted_set(in_ids), num),
 		array(node.stats or {}, str),
-		num(node.grantedPassivePoints or 0)
+		num(node.grantedPassivePoints or 0),
+		array(mastery_effect_ids(node), num)
 	)
 end
 
@@ -222,6 +257,7 @@ for id, node in pairs(data.nodes) do
 		graph_nodes[id] = node
 	end
 end
+local mastery_effects = collect_mastery_effects(graph_nodes)
 local out_edges, in_edges = build_edges(graph_nodes)
 local start_by_index, start_by_name = class_start_nodes(graph_nodes)
 
@@ -253,5 +289,11 @@ file:write(",\n")
 write_section(file, "nodes", sorted_ids(graph_nodes), graph_nodes, function(id, node)
 	return encode_node(id, node, out_edges[id], in_edges[id])
 end)
-file:write("\n}\n")
+file:write(',\n"mastery_effects":', encode_mastery_effects(mastery_effects), "\n}\n")
 file:close()
+
+local effect_count = 0
+for _ in pairs(mastery_effects) do
+	effect_count = effect_count + 1
+end
+io.stderr:write(string.format("mastery_effects=%d\n", effect_count))

@@ -21,106 +21,12 @@ function copyTable(tbl)
 end
 dofile(src .. "/Data/Global.lua")
 
--- Exported skill types use names, so values stay stable if upstream renumbers them.
-local skill_type_names = {}
+local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
+local codec = dofile(script_dir .. "/stat_map_codec.lua")
+local str, num, sorted_string_keys, is_array = codec.str, codec.num, codec.sorted_string_keys, codec.is_array
+codec.skill_type_names = {}
 for name, value in pairs(SkillType) do
-	skill_type_names[value] = name
-end
-
-local ESCAPES = {
-	["\\"] = "\\\\",
-	['"'] = '\\"',
-	["\b"] = "\\b",
-	["\f"] = "\\f",
-	["\n"] = "\\n",
-	["\r"] = "\\r",
-	["\t"] = "\\t",
-}
-
-local function str(val)
-	assert(type(val) == "string", "expected string, got " .. type(val))
-	local escaped = val:gsub('[%c\\"]', function(ch)
-		return ESCAPES[ch] or string.format("\\u%04x", ch:byte())
-	end)
-	return '"' .. escaped .. '"'
-end
-
-local function num(val)
-	assert(type(val) == "number" and val == val and val ~= math.huge and val ~= -math.huge, "bad number")
-	return string.format("%.17g", val)
-end
-
-local function sorted_string_keys(tbl)
-	local keys = {}
-	for key in pairs(tbl) do
-		assert(type(key) == "string", "expected string key, got " .. type(key))
-		keys[#keys + 1] = key
-	end
-	table.sort(keys)
-	return keys
-end
-
-local function is_array(tbl)
-	local count = 0
-	for _ in pairs(tbl) do
-		count = count + 1
-	end
-	return count == #tbl
-end
-
--- Encodes any plain Lua value as JSON. Tables with only 1..n keys become arrays, others objects.
--- Nested mods (in `LIST` values) encode like top-level mod templates.
--- `skillType` and `skillTypeList` fields hold numeric `SkillType` values and export as names.
-local encode
-local encode_mod
-
-local function is_mod(value)
-	return type(value.name) == "string" and type(value.type) == "string" and value.keywordFlags ~= nil
-end
-
-local function encode_skill_type(value)
-	return str(assert(skill_type_names[value], "unknown skill type " .. tostring(value)))
-end
-
-local function encode_field(key, value)
-	if key == "skillType" then
-		return encode_skill_type(value)
-	elseif key == "skillTypeList" then
-		local parts = {}
-		for i, item in ipairs(value) do
-			parts[i] = encode_skill_type(item)
-		end
-		return "[" .. table.concat(parts, ",") .. "]"
-	end
-	return encode(value)
-end
-
-function encode(value)
-	local kind = type(value)
-	if value == nil then
-		return "null"
-	elseif kind == "boolean" then
-		return tostring(value)
-	elseif kind == "number" then
-		return num(value)
-	elseif kind == "string" then
-		return str(value)
-	end
-	assert(kind == "table", "cannot encode " .. kind)
-	if is_mod(value) then
-		return encode_mod(value)
-	end
-	local parts = {}
-	if is_array(value) then
-		for i, item in ipairs(value) do
-			parts[i] = encode(item)
-		end
-		return "[" .. table.concat(parts, ",") .. "]"
-	end
-	for _, key in ipairs(sorted_string_keys(value)) do
-		parts[#parts + 1] = str(key) .. ":" .. encode_field(key, value[key])
-	end
-	return "{" .. table.concat(parts, ",") .. "}"
+	codec.skill_type_names[value] = name
 end
 
 -- Boolean constants, such as `enable_weapon_sets`, export as 1 or 0.
@@ -162,119 +68,6 @@ local function monster_tables(misc)
 		parts[#parts + 1] = str(key) .. ":" .. tables[key]
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
-end
-
--- Same shape as `makeSkillMod`, `makeFlagMod`, and `makeSkillDataMod` in upstream Data.lua. Some
--- upstream mods pass a tag where `flags` or `keywordFlags` belong. Treat those as leading tags.
-local normalized_count = 0
-local dropped_count = 0
-
-local function make_mod(name, mod_type, value, flags, keyword_flags, ...)
-	local tags = {}
-	for _, tag in ipairs({ ... }) do
-		-- Upstream calls `skill("Damage", nil, ModFlag.Spell, 0, tag)` where it means `mod`. The
-		-- numbers there are not tags.
-		if type(tag) == "table" then
-			tags[#tags + 1] = tag
-		else
-			dropped_count = dropped_count + 1
-		end
-	end
-	for _, misplaced in ipairs({ keyword_flags, flags }) do
-		if type(misplaced) == "table" then
-			table.insert(tags, 1, misplaced)
-		end
-	end
-	if type(flags) == "table" or type(keyword_flags) == "table" then
-		normalized_count = normalized_count + 1
-	end
-	local mod = {
-		name = name,
-		type = mod_type,
-		value = value,
-		flags = type(flags) == "number" and flags or 0,
-		keywordFlags = type(keyword_flags) == "number" and keyword_flags or 0,
-	}
-	for i, tag in ipairs(tags) do
-		mod[i] = tag
-	end
-	return mod
-end
-local function make_flag(name, ...)
-	return make_mod(name, "FLAG", true, 0, 0, ...)
-end
-local function make_skill_data(key, value, ...)
-	return make_mod("SkillData", "LIST", { key = key, value = value }, 0, 0, ...)
-end
-
-local SCALAR_FIELDS = { div = true, mult = true, value = true, base = true }
-
-function encode_mod(mod)
-	local tags = {}
-	for i, tag in ipairs(mod) do
-		assert(type(tag) == "table" and type(tag.type) == "string", "bad tag on " .. mod.name)
-		tags[i] = encode(tag)
-	end
-	assert(#tags == #mod, "sparse tags on " .. mod.name)
-	return "{" .. table.concat({
-		'"name":' .. str(mod.name),
-		'"mod_type":' .. str(mod.type),
-		'"value":' .. encode(mod.value),
-		'"flags":' .. num(mod.flags),
-		'"keyword_flags":' .. num(mod.keywordFlags),
-		'"tags":[' .. table.concat(tags, ",") .. "]",
-	}, ",") .. "}"
-end
-
-local function encode_scalars(owner, parts)
-	for _, field in ipairs({ "div", "mult", "value", "base" }) do
-		parts[#parts + 1] = str(field) .. ":" .. (owner[field] == nil and "null" or num(owner[field]))
-	end
-end
-
--- A group is an unnamed list of mods with its own scalars. Upstream scales its mods separately.
-local function encode_group(stat, group)
-	for key in pairs(group) do
-		assert(type(key) == "number" or SCALAR_FIELDS[key], "unknown group field on " .. stat)
-	end
-	local mods = {}
-	for i, mod in ipairs(group) do
-		assert(mod.name, "nested group on " .. stat)
-		mods[i] = encode_mod(mod)
-	end
-	local parts = { '"mods":[' .. table.concat(mods, ",") .. "]" }
-	encode_scalars(group, parts)
-	return "{" .. table.concat(parts, ",") .. "}"
-end
-
-local function encode_entry(stat, entry)
-	for key in pairs(entry) do
-		local known = type(key) == "number" or SCALAR_FIELDS[key] or key == "skillFlag"
-		assert(known, "unknown field " .. tostring(key) .. " on " .. stat)
-	end
-	local mods, groups = {}, {}
-	for i, item in ipairs(entry) do
-		if item.name then
-			mods[#mods + 1] = encode_mod(item)
-		else
-			groups[#groups + 1] = encode_group(stat, item)
-		end
-	end
-	assert(#mods + #groups == #entry, "sparse entry " .. stat)
-	local parts = { '"mods":[' .. table.concat(mods, ",") .. "]" }
-	parts[#parts + 1] = '"groups":[' .. table.concat(groups, ",") .. "]"
-	encode_scalars(entry, parts)
-	local flag = entry.skillFlag
-	parts[#parts + 1] = '"skill_flag":' .. (flag == nil and "null" or str(flag))
-	return "{" .. table.concat(parts, ",") .. "}"
-end
-
-local function skill_stat_map(map)
-	local parts = {}
-	for _, stat in ipairs(sorted_string_keys(map)) do
-		parts[#parts + 1] = str(stat) .. ":" .. encode_entry(stat, map[stat])
-	end
-	return "{" .. table.concat(parts, ",") .. "}", #parts
 end
 
 -- `data.misc` and `data.highPrecisionMods` are table literals in Modules/Data.lua. That module
@@ -325,7 +118,8 @@ local misc_constants = misc_numbers(data_literal(data_source, "data.misc", { dat
 local precision_json, precision_count =
 	high_precision_mods(data_literal(data_source, "data.highPrecisionMods", {}))
 local stat_map_source = loadfile(src .. "/Data/SkillStatMap.lua")
-local stat_map_json, stat_count = skill_stat_map(stat_map_source()(make_mod, make_flag, make_skill_data))
+local stat_map_json, stat_count =
+	codec.encode_stat_map(stat_map_source()(codec.make_mod, codec.make_flag, codec.make_skill_data))
 
 local out = assert(io.open(out_path, "w"))
 out:write("{", table.concat({
@@ -346,6 +140,6 @@ io.stderr:write(string.format(
 	stat_count,
 	count_keys(misc_constants),
 	precision_count,
-	normalized_count,
-	dropped_count
+	codec.normalized_count,
+	codec.dropped_count
 ))

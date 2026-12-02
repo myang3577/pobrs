@@ -60,6 +60,22 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
             .iter()
             .filter(|g| !g.additional_granted_effect_ids.is_empty())
             .count(),
+        "skills_with_stat_map": data
+            .skills
+            .iter()
+            .filter(|s| s.stat_sets.iter().any(|set| !set.stat_map.is_empty()))
+            .count(),
+        "stat_map_entries": data
+            .skills
+            .iter()
+            .flat_map(|s| &s.stat_sets)
+            .map(|set| set.stat_map.len())
+            .sum::<usize>(),
+        "skills_with_quality_stats": data
+            .skills
+            .iter()
+            .filter(|s| !s.quality_stats.is_empty())
+            .count(),
         "bases_with_spirit": data.bases.iter().filter(|b| b.spirit.is_some()).count(),
         "bases_with_charm_limit": data.bases.iter().filter(|b| b.charm_limit.is_some()).count(),
         "bases_with_quality": data.bases.iter().filter(|b| b.quality.is_some()).count(),
@@ -111,6 +127,8 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "keystone_count": tree.count_kind(NodeKind::Keystone),
         "notable_count": tree.count_kind(NodeKind::Notable),
         "jewel_socket_count": tree.count_kind(NodeKind::JewelSocket),
+        "mastery_node_count": tree.count_kind(NodeKind::Mastery),
+        "mastery_effect_count": tree.mastery_effects.len(),
     });
     write_json(&summary, out)
 }

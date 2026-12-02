@@ -21,42 +21,16 @@ function copyTable(tbl)
 end
 dofile(src .. "/Data/Global.lua")
 
--- Exported skill type lists use names, so values stay stable if upstream renumbers them.
-local skill_type_names = {}
+local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
+local codec = dofile(script_dir .. "/stat_map_codec.lua")
+local str, num = codec.str, codec.num
+codec.skill_type_names = {}
 for name, value in pairs(SkillType) do
-	skill_type_names[value] = name
+	codec.skill_type_names[value] = name
 end
 
 local function skill_type_name(value)
-	return assert(skill_type_names[value], "unknown skill type " .. tostring(value))
-end
-
--- Mod builders only matter for calculations. This exporter does not need their results.
-local function no_mod()
-	return {}
-end
-
-local ESCAPES = {
-	["\\"] = "\\\\",
-	['"'] = '\\"',
-	["\b"] = "\\b",
-	["\f"] = "\\f",
-	["\n"] = "\\n",
-	["\r"] = "\\r",
-	["\t"] = "\\t",
-}
-
-local function str(val)
-	assert(type(val) == "string", "expected string, got " .. type(val))
-	local escaped = val:gsub('[%c\\"]', function(ch)
-		return ESCAPES[ch] or string.format("\\u%04x", ch:byte())
-	end)
-	return '"' .. escaped .. '"'
-end
-
-local function num(val)
-	assert(type(val) == "number" and val == val and val ~= math.huge and val ~= -math.huge, "bad number")
-	return string.format("%.17g", val)
+	return assert(codec.skill_type_names[value], "unknown skill type " .. tostring(value))
 end
 
 local function opt(val, fmt)
@@ -306,11 +280,26 @@ local function encode_skill_level(level, row)
 	})
 end
 
-local function encode_stat_level(level, row)
+-- Upstream `calcLib.buildSkillInstanceStats` reads `level[index] or 1` for each stat key. Read
+-- every index up to the key count, so a gap in the row cannot truncate later values.
+local padded_rows, truncated_rows = 0, 0
+
+local function stat_level_values(row, stat_count)
 	local values = {}
-	for i, value in ipairs(row) do
-		values[i] = value
+	for i = 1, stat_count do
+		values[i] = row[i] or 1
 	end
+	local extra = 0
+	for _ in ipairs(row) do
+		extra = extra + 1
+	end
+	padded_rows = padded_rows + (extra < stat_count and 1 or 0)
+	truncated_rows = truncated_rows + (extra > stat_count and 1 or 0)
+	return values
+end
+
+local function encode_stat_level(level, row, stat_count)
+	local values = stat_level_values(row, stat_count)
 	return obj({
 		{ "level", num(level) },
 		{ "actor_level", opt(row.actorLevel, num) },
@@ -319,16 +308,26 @@ local function encode_stat_level(level, row)
 	})
 end
 
-local function encode_levels(levels, encode_row)
+local function encode_levels(levels, encode_row, ...)
 	local parts = {}
 	for i, level in ipairs(level_numbers(levels)) do
-		parts[i] = encode_row(level, levels[level])
+		parts[i] = encode_row(level, levels[level], ...)
 	end
 	return "[" .. table.concat(parts, ",") .. "]"
 end
 
 local function encode_constant_stat(entry)
 	return obj({ { "key", str(entry[1]) }, { "value", num(entry[2]) } })
+end
+
+-- Skill-local `statMap` entries extend or override the global `SkillStatMap.lua`.
+local stat_map_skills, stat_map_stats = 0, 0
+
+local function stat_map_json(map)
+	local json, count = codec.encode_stat_map(map or {})
+	stat_map_skills = stat_map_skills + (count > 0 and 1 or 0)
+	stat_map_stats = stat_map_stats + count
+	return json
 end
 
 -- `holder` is a PoE 2 stat set or, for PoE 1, the granted effect itself.
@@ -342,7 +341,8 @@ local function encode_stat_set(holder, skill)
 		},
 		{ "stat_keys", array(holder.stats or {}, str) },
 		{ "constant_stats", array(holder.constantStats or {}, encode_constant_stat) },
-		{ "levels", encode_levels(holder.levels or {}, encode_stat_level) },
+		{ "levels", encode_levels(holder.levels or {}, encode_stat_level, #(holder.stats or {})) },
+		{ "stat_map", stat_map_json(holder.statMap) },
 	})
 end
 
@@ -382,6 +382,15 @@ local function skill_type_list(list)
 	return array(names, str)
 end
 
+-- Both games list `{ stat, value_per_quality [, stat_set_indexes] }` on the granted effect.
+local function encode_quality_stat(entry)
+	return obj({
+		{ "stat", str(entry[1]) },
+		{ "per_quality", num(entry[2]) },
+		{ "stat_set_indexes", array(entry[3] or {}, num) },
+	})
+end
+
 local function encode_skill(id, skill)
 	local first_level = (skill.levels or {})[level_numbers(skill.levels or {})[1]] or {}
 	return obj({
@@ -403,6 +412,7 @@ local function encode_skill(id, skill)
 		{ "add_skill_types", skill_type_list(skill.addSkillTypes) },
 		{ "exclude_skill_types", skill_type_list(skill.excludeSkillTypes) },
 		{ "levels", encode_levels(skill.levels or {}, encode_skill_level) },
+		{ "quality_stats", array(skill.qualityStats or {}, encode_quality_stat) },
 		{ "stat_sets", encode_stat_sets(skill) },
 	})
 end
@@ -413,7 +423,7 @@ local function load_skills()
 	for _, file in ipairs(list_dir(dir)) do
 		-- PoE 2 keeps non-skill asset tables next to the skill files.
 		if file ~= "SkillAssets" then
-			dofile(dir .. "/" .. file .. ".lua")(skills, no_mod, no_mod, no_mod)
+			dofile(dir .. "/" .. file .. ".lua")(skills, codec.make_mod, codec.make_flag, codec.make_skill_data)
 		end
 	end
 	return skills
@@ -445,4 +455,15 @@ local skill_count = write_section(file, "skills", skills, encode_skill)
 file:write("\n}\n")
 file:close()
 
-io.stderr:write(string.format("bases=%d gems=%d skills=%d\n", base_count, gem_count, skill_count))
+io.stderr:write(string.format(
+	"bases=%d gems=%d skills=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
+		.. "level_rows_padded=%d level_rows_truncated=%d typeless_mods_skipped=%d\n",
+	base_count,
+	gem_count,
+	skill_count,
+	stat_map_skills,
+	stat_map_stats,
+	padded_rows,
+	truncated_rows,
+	codec.invalid_count
+))
