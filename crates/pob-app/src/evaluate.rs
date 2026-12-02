@@ -1,9 +1,10 @@
 //! Game-neutral calculation output and dispatch to the game engines.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppError, GameBundle};
@@ -135,6 +136,49 @@ pub(crate) fn diff_outputs(
         allocated,
         deltas,
     }
+}
+
+/// Minimum node ID of synthetic cluster jewel passive nodes (`0x10000`).
+const CLUSTER_NODE_ID_MIN: u32 = 65_536;
+
+/// Allocated passive and ascendancy point counts of a build's active spec.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AllocationCounts {
+    /// Allocated passive points (including synthetic cluster jewel nodes, excluding start nodes).
+    pub points: usize,
+    /// Allocated ascendancy points (excluding ascendancy start nodes).
+    pub ascendancy: usize,
+    /// Total allocated nodes (including start nodes and cluster jewel nodes).
+    pub total: usize,
+}
+
+/// Computes passive points, ascendancy points, and total allocated nodes for `doc`'s active spec.
+#[must_use]
+pub fn allocation_counts(doc: &BuildDocument, tree: Option<&PassiveTreeData>) -> AllocationCounts {
+    let Some(spec) = active_spec(doc) else {
+        return AllocationCounts::default();
+    };
+    let mut seen = HashSet::with_capacity(spec.nodes.len());
+    let mut counts = AllocationCounts::default();
+    for &id in &spec.nodes {
+        if !seen.insert(id) {
+            continue;
+        }
+        counts.total += 1;
+        if let Some(node) = tree.and_then(|t| t.node(id)) {
+            if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
+                continue;
+            }
+            if node.ascendancy_name.is_some() {
+                counts.ascendancy += 1;
+            } else {
+                counts.points += 1;
+            }
+        } else if id >= CLUSTER_NODE_ID_MIN {
+            counts.points += 1;
+        }
+    }
+    counts
 }
 
 /// Returns the active tree spec, matching the engine's 1-based `activeSpec` fallback.

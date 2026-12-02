@@ -7,8 +7,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { AllocationCounts, TreeNodeView } from "../../backend/types";
 import type { JSX } from "react";
-import type { TreeNodeView } from "../../backend/types";
 import { countAllocation } from "./allocation-counts";
 import { useMemo } from "react";
 
@@ -16,6 +16,7 @@ interface TreeToolbarProps {
   readonly query: string;
   readonly nodes: readonly TreeNodeView[];
   readonly allocated: readonly number[];
+  readonly allocationCounts?: AllocationCounts | undefined;
   readonly matchCount: number;
   readonly onQuery: (query: string) => void;
   readonly onClear: () => void;
@@ -27,8 +28,9 @@ interface TreeToolbarProps {
 
 /** Node search with next and clear, zoom and view reset, allocated points, and tree counts. */
 function TreeToolbar(props: TreeToolbarProps): JSX.Element {
-  const { query, nodes, allocated, matchCount } = props;
-  const counts = useMemo(() => countAllocation(nodes, allocated), [nodes, allocated]);
+  const { query, nodes, allocated, allocationCounts, matchCount } = props;
+  const fallback = useMemo(() => countAllocation(nodes, allocated), [nodes, allocated]);
+  const counts = allocationCounts ?? { ...fallback, total: allocated.length };
   const { onQuery, onClear, onNext, onReset, onZoomIn, onZoomOut } = props;
   return (
     <div className="tree-toolbar">
@@ -61,7 +63,7 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
       <span className="tree-points">Points: {counts.points}</span>
       <span className="tree-points">Ascendancy: {counts.ascendancy}</span>
       <span className="muted">
-        {nodes.length} nodes · {allocated.length} allocated
+        {nodes.length} nodes · {counts.total} allocated
         {query.trim() !== "" && ` · ${matchCount} matches`}
       </span>
     </div>

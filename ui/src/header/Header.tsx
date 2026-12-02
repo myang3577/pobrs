@@ -9,7 +9,7 @@ import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./BuildHeaderControls";
 import { BuildsModal } from "./BuildsModal";
 import { ExportModal } from "./ExportModal";
-import { HistoryButtons } from "./HistoryButtons";
+import { HeaderActions } from "./HeaderActions";
 import type { JSX } from "react";
 import type { SavedBuilds } from "../state/use-workbench";
 import { statusBadge } from "../status-badge";
@@ -81,35 +81,19 @@ function Header({
         </div>
         {badge !== "" && <span className="badge build-badge">{badge}</span>}
         <span className={`badge data-status ${data.className}`}>Game data: {data.label}</span>
-        <div className="header-actions">
-          <button type="button" onClick={onNewBuild}>
-            New Build
-          </button>
-          <HistoryButtons build={build} edits={edits} />
-          <button
-            type="button"
-            onClick={() => {
-              setBuildsOpen(true);
-            }}
-          >
-            Builds
-          </button>
-          <button type="button" onClick={onOpenImport}>
-            Import Build
-          </button>
-          <button
-            type="button"
-            disabled={build === undefined}
-            onClick={() => {
-              void openExport();
-            }}
-          >
-            Export
-          </button>
-          <button type="button" onClick={onOpenImport}>
-            Load Data
-          </button>
-        </div>
+        <HeaderActions
+          game={game}
+          build={build}
+          edits={edits}
+          onNewBuild={onNewBuild}
+          onOpenBuilds={() => {
+            setBuildsOpen(true);
+          }}
+          onOpenImport={onOpenImport}
+          onOpenExport={() => {
+            void openExport();
+          }}
+        />
       </div>
       {build !== undefined && <BuildHeaderControls build={build} edits={edits} />}
       {modalExport !== undefined && (

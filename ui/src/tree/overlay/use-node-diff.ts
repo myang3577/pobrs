@@ -1,7 +1,7 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 
 import { useEffect, useState } from "react";
-import type { NodeDiffPreview } from "../backend/types";
+import type { NodeDiffPreview } from "../../backend/types";
 
 const PREVIEW_DEBOUNCE_MS = 80;
 

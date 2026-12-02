@@ -67,16 +67,20 @@ describe("saved builds modal", () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "My build");
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm new?" }));
     await vi.waitFor(async () => {
       await expect(currentNotes(client)).resolves.toBe("");
     });
 
+    const getBuildSpy = vi.spyOn(client, "getBuildView");
     const dialog = await openBuilds();
     fireEvent.click(await within(dialog).findByRole("button", { name: "Load My build" }));
 
     await vi.waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
+    expect(getBuildSpy).not.toHaveBeenCalled();
+    getBuildSpy.mockRestore();
     openTab("Import");
     await screen.findByText('Loaded saved build "My build".');
     await expect(currentNotes(client)).resolves.toBe("Saved notes");

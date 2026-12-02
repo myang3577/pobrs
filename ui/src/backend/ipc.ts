@@ -56,6 +56,7 @@ type EditCommands = Pick<
   | "setBuildHeader"
   | "setConfigInput"
   | "setMainSocketGroup"
+  | "setMasteryEffect"
   | "setSkillGroupFullDps"
   | "toggleGem"
   | "togglePassiveNode"
@@ -106,6 +107,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_config_input", { name, value }),
     setMainSocketGroup: async (mainSocketGroup: number) =>
       edit("set_main_socket_group", { mainSocketGroup }),
+    setMasteryEffect: async (nodeId: number, effectId: number | null) =>
+      edit("set_mastery_effect", { effectId, nodeId }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>

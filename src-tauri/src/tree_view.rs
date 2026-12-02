@@ -59,6 +59,15 @@ impl From<NodeKind> for TreeNodeKind {
     }
 }
 
+/// An effect offered by a mastery passive node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MasteryEffectView {
+    /// Mastery effect id.
+    pub id: u32,
+    /// Stat lines granted when this effect is active.
+    pub stats: Vec<String>,
+}
+
 /// A positioned passive node.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TreeNodeView {
@@ -76,6 +85,8 @@ pub struct TreeNodeView {
     pub ascendancy: bool,
     /// Stat lines.
     pub stats: Vec<String>,
+    /// Mastery effects offered by this node. Empty for non-mastery nodes and `PoE` 2.
+    pub mastery_effects: Vec<MasteryEffectView>,
 }
 
 /// Passive tree graph.
@@ -126,6 +137,17 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         .filter_map(|node| {
             let group = groups.get(&node.group_id?)?;
             let (x, y) = node_position(tree.game, group, node);
+            let mastery_effects = node
+                .mastery_effect_ids
+                .iter()
+                .filter_map(|&effect_id| {
+                    tree.mastery_effect_stats(effect_id)
+                        .map(|stats| MasteryEffectView {
+                            id: effect_id,
+                            stats: stats.to_vec(),
+                        })
+                })
+                .collect();
             Some(TreeNodeView {
                 id: node.id,
                 name: node.name.clone(),
@@ -134,6 +156,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 kind: node.kind.into(),
                 ascendancy: node.ascendancy_name.is_some(),
                 stats: node.stats.clone(),
+                mastery_effects,
             })
         })
         .collect();

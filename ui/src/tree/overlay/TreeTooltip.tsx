@@ -5,12 +5,12 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { NodeDiffPreview, StatDelta } from "../backend/types";
+import type { NodeDiffPreview, StatDelta } from "../../backend/types";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Hover } from "./use-tree-pointer";
+import type { Hover } from "../use-tree-pointer";
 import type { JSX } from "react";
-import type { Size } from "./tree-geometry";
-import { clampTooltipPosition } from "./tree-geometry";
+import type { Size } from "../tree-geometry";
+import { clampTooltipPosition } from "../tree-geometry";
 
 const FALLBACK_TIP_SIZE: Size = { height: 120, width: 280 };
 
@@ -20,6 +20,7 @@ interface TreeTooltipProps {
   /** Points of the path to the node. 0 for an allocated node. */
   readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
+  readonly masteryEffectStats?: readonly string[] | undefined;
 }
 
 function formatNumber(value: number): string {
@@ -62,7 +63,13 @@ function actionLabel(allocated: boolean): string {
 }
 
 /** Name, stat lines, path length, and debounced allocation stat diff of the hovered node. */
-function TreeTooltip({ hover, containerSize, pathLength, preview }: TreeTooltipProps): JSX.Element {
+function TreeTooltip({
+  hover,
+  containerSize,
+  pathLength,
+  preview,
+  masteryEffectStats,
+}: TreeTooltipProps): JSX.Element {
   const tipRef = useRef<HTMLDivElement>(null);
   const [tipSize, setTipSize] = useState<Size>(FALLBACK_TIP_SIZE);
 
@@ -88,6 +95,14 @@ function TreeTooltip({ hover, containerSize, pathLength, preview }: TreeTooltipP
       {hover.node.stats.map((line) => (
         <div key={line}>{line}</div>
       ))}
+      {masteryEffectStats !== undefined && masteryEffectStats.length > 0 && (
+        <div className="tree-diff">
+          <div className="muted">Active mastery:</div>
+          {masteryEffectStats.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      )}
       {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
       {preview !== undefined && preview.deltas.length > 0 && (
         <div className="tree-diff">

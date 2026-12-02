@@ -60,6 +60,8 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     <TreeTab
       tree={workbench.tree}
       allocated={build?.allocated_nodes ?? []}
+      allocationCounts={build?.allocation_counts}
+      masteryEffects={build?.mastery_effects}
       hasBuild={build !== undefined}
       buildRevision={workbench.buildRevision}
       onToggleNode={(nodeId) => {
@@ -67,6 +69,9 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       }}
       onAllocatePath={(nodeIds) => {
         void workbench.edits.handleAllocateNodes(nodeIds);
+      }}
+      onSetMasteryEffect={(nodeId, effectId) => {
+        void workbench.edits.handleSetMasteryEffect(nodeId, effectId);
       }}
       onPreviewNode={workbench.edits.handlePreviewNode}
       onPreviewPath={workbench.edits.handlePreviewNodes}

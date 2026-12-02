@@ -1,5 +1,7 @@
 import type { TreeNodeView } from "../../backend/types";
 
+const CLUSTER_NODE_ID_MIN = 65_536;
+
 interface AllocationCounts {
   /** Allocated passive points. Class and ascendancy start nodes cost none. */
   readonly points: number;
@@ -15,7 +17,9 @@ function countAllocation(
   const ids = new Set(allocated);
   const paid = nodes.filter((node) => ids.has(node.id) && node.kind !== "start");
   const ascendancy = paid.filter((node) => node.ascendancy).length;
-  return { ascendancy, points: paid.length - ascendancy };
+  const knownIds = new Set(nodes.map((node) => node.id));
+  const cluster = [...ids].filter((id) => !knownIds.has(id) && id >= CLUSTER_NODE_ID_MIN).length;
+  return { ascendancy, points: paid.length - ascendancy + cluster };
 }
 
 export { countAllocation };

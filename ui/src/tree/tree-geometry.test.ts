@@ -6,7 +6,16 @@ import { describe, expect, it } from "vitest";
 import type { TreeNodeView } from "../backend/types";
 
 function node(id: number, x: number, y: number): TreeNodeView {
-  return { ascendancy: false, id, kind: "normal", name: `n${id}`, stats: [], x, y };
+  return {
+    ascendancy: false,
+    id,
+    kind: "normal",
+    mastery_effects: [],
+    name: `n${id}`,
+    stats: [],
+    x,
+    y,
+  };
 }
 
 const NODES = [node(1, -1000, -500), node(2, 1000, 500)];

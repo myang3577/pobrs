@@ -11,7 +11,10 @@ mod state;
 
 pub use bundle::GameBundle;
 pub use error::AppError;
-pub use evaluate::{NodeDiffPreview, StatDelta, UnifiedCalcOutput, evaluate_build};
+pub use evaluate::{
+    AllocationCounts, NodeDiffPreview, StatDelta, UnifiedCalcOutput, allocation_counts,
+    evaluate_build,
+};
 pub use import::{BuildSummary, import_build_input};
 pub use saved_builds::SavedBuildsStore;
 pub use state::{AppState, AppStatus, BuildImport};

@@ -2,7 +2,7 @@
 
 use tauri::State;
 
-use crate::{BuildView, DesktopState, run_blocking, view_of};
+use crate::{BuildView, DesktopState, run_blocking, view_with_output};
 
 impl DesktopState {
     pub(crate) fn list_saved_builds(&self) -> Result<Vec<String>, String> {
@@ -25,8 +25,9 @@ impl DesktopState {
     pub(crate) fn load_saved_build(&self, name: &str) -> Result<BuildView, String> {
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let mut state = self.lock()?;
-        state.import_build(&xml).map_err(|err| err.to_string())?;
-        view_of(&state)?.ok_or_else(|| pob_app::AppError::NoActiveBuild.to_string())
+        let import = state.import_build(&xml).map_err(|err| err.to_string())?;
+        view_with_output(&state, import.output)
+            .ok_or_else(|| pob_app::AppError::NoActiveBuild.to_string())
     }
 
     /// Deletes a saved build. Returns the names of the remaining saved builds.

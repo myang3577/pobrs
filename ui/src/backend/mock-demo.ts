@@ -7,7 +7,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, Game, StatMap, TreeGraphView, TreeNodeKind } from "./types";
+import type {
+  BuildView,
+  Game,
+  MasteryEffectView,
+  StatMap,
+  TreeGraphView,
+  TreeNodeKind,
+} from "./types";
 import { recalculate } from "./mock-stats";
 
 const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
@@ -80,6 +87,11 @@ const CLASS_START_NODE = 1;
 
 const BLANK_CLASSES: Readonly<Record<Game, string>> = { poe1: "Marauder", poe2: "Warrior" };
 
+const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
+  { id: 901, stats: ["+50 to maximum Life"] },
+  { id: 902, stats: ["+30 to Strength"] },
+];
+
 /** A small ring of nodes. The real tree has thousands. */
 function demoTree(game: Game): TreeGraphView {
   const nodes = TREE_KINDS.map((kind, index) => {
@@ -89,6 +101,7 @@ function demoTree(game: Game): TreeGraphView {
       ascendancy: index === TREE_KINDS.length - 1,
       id: index + 1,
       kind,
+      mastery_effects: game === "poe1" && kind === "mastery" ? DEMO_MASTERY_EFFECTS : [],
       name: `${kind} ${index + 1}`,
       stats: [`${kind} stat line`],
       x: Math.round(Math.cos(angle) * 400),
@@ -107,6 +120,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
   const stats = { ...BASE_STATS, ...GAME_STATS[game] };
   return {
     allocated_nodes: [1, 2, 3, 4],
+    allocation_counts: { ascendancy: 0, points: 3, total: 4 },
     ascend_class_name: ascendClassName,
     bandit: null,
     can_redo: false,
@@ -129,6 +143,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     ],
     level: 90,
     main_socket_group: 1,
+    mastery_effects: {},
     notes: "Demo build notes.\nPassive points: 120",
     skills: [
       {
@@ -154,11 +169,13 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
   const blank: BuildView = {
     ...demoBuild(game, evaluated),
     allocated_nodes: [CLASS_START_NODE],
+    allocation_counts: { ascendancy: 0, points: 0, total: 1 },
     ascend_class_name: null,
     class_name: BLANK_CLASSES[game],
     config: [],
     items: [],
     level: 1,
+    mastery_effects: {},
     notes: "",
     skills: [],
   };

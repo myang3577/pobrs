@@ -1,4 +1,5 @@
 // Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
@@ -6,11 +7,16 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { POE1_XML, currentBuild, importBuild, openTab, renderApp } from "./test-support";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { CopyButton } from "../header/CopyButton";
+import { createElement } from "react";
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
   Reflect.deleteProperty(navigator, "clipboard");
+  Reflect.deleteProperty(document, "execCommand");
 });
 
 function stubClipboard(): ReturnType<typeof vi.fn<(text: string) => Promise<void>>> {
@@ -27,17 +33,35 @@ async function openExportModal(): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: "Export build" });
 }
 
+async function flushTimers(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
 describe("header new build", () => {
-  it("starts a clean build of the active game", async () => {
+  it("supports cancelling New Build when a build is active", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    const newBuildSpy = vi.spyOn(client, "newBuild");
+
+    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    expect(newBuildSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(newBuildSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "New Build" })).toBeInstanceOf(HTMLElement);
+  });
+
+  it("starts a clean build after confirming New Build", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm new?" }));
     await screen.findByText("Started a new PoE 1 build.");
 
     const build = await currentBuild(client);
     expect(build.level).toBe(1);
     expect(build.class_name).toBe("Marauder");
-    // Only the class start node.
     expect(build.allocated_nodes).toStrictEqual([1]);
     expect(build.skills).toStrictEqual([]);
     expect(build.items).toStrictEqual([]);
@@ -100,6 +124,78 @@ describe("header export modal", () => {
     await screen.findByRole("dialog", { name: "Export build" });
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("traps Tab focus inside the modal and restores focus on close", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    const trigger = screen.getByRole<HTMLButtonElement>("button", { name: "Export" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole("dialog", { name: "Export build" });
+    const closeBtn = within(dialog).getByRole("button", { name: "Close" });
+    const buildXmlArea = within(dialog).getByLabelText("Build XML");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    closeBtn.focus();
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(buildXmlArea);
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(closeBtn);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(trigger);
+  });
+});
+
+describe("copyButton fallback and reset timer", () => {
+  it("falls back to execCommand when navigator.clipboard is unavailable", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    const execCommand = vi.fn<(command: string) => boolean>().mockReturnValue(true);
+    Object.defineProperty(document, "execCommand", { configurable: true, value: execCommand });
+
+    render(createElement(CopyButton, { label: "share code", text: "SHARE_CODE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy share code" }));
+
+    await expect(screen.findByText("Copied!")).resolves.toBeInstanceOf(HTMLElement);
+    expect(execCommand).toHaveBeenCalledWith("copy");
+  });
+
+  it("does not schedule a timer while idle", () => {
+    vi.useFakeTimers();
+    stubClipboard();
+
+    render(createElement(CopyButton, { label: "share code", text: "SHARE_CODE" }));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("resets the 2s timer on repeated clicks while copied", async () => {
+    vi.useFakeTimers();
+    stubClipboard();
+
+    render(createElement(CopyButton, { label: "share code", text: "SHARE_CODE" }));
+    const button = screen.getByRole("button", { name: "Copy share code" });
+    await act(async () => {
+      fireEvent.click(button);
+      await Promise.resolve();
+    });
+    expect(button.textContent).toBe("Copied!");
+    expect(vi.getTimerCount()).toBe(1);
+
+    await flushTimers(1500);
+    await act(async () => {
+      fireEvent.click(button);
+      await Promise.resolve();
+    });
+    expect(vi.getTimerCount()).toBe(1);
+
+    await flushTimers(1000);
+    expect(button.textContent).toBe("Copied!");
+
+    await flushTimers(1000);
+    expect(button.textContent).toBe("Copy");
   });
 });
 

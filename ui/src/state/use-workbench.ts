@@ -67,13 +67,33 @@ function applyFulfilled<TValue>(
   }
 }
 
+interface SnapshotResults {
+  readonly statusResult: PromiseSettledResult<AppStatus>;
+  readonly buildResult: PromiseSettledResult<BuildView | undefined>;
+}
+
+async function fetchSnapshot(
+  client: IpcClient,
+  knownBuild: BuildView | undefined,
+): Promise<SnapshotResults> {
+  if (knownBuild !== undefined) {
+    const [statusResult] = await Promise.allSettled([client.getAppStatus()]);
+    return { buildResult: { status: "fulfilled", value: knownBuild }, statusResult };
+  }
+  const [statusResult, buildResult] = await Promise.allSettled([
+    client.getAppStatus(),
+    client.getBuildView(),
+  ]);
+  return { buildResult, statusResult };
+}
+
 /** Backend status and active build. `refresh` reloads both. */
 function useSnapshot(client: IpcClient): {
   status: AppStatus | undefined;
   build: BuildView | undefined;
   buildRevision: number;
   setBuild: (build: BuildView) => void;
-  refresh: () => Promise<AppStatus>;
+  refresh: (knownBuild?: BuildView) => Promise<AppStatus>;
 } {
   const [status, setStatus] = useState<AppStatus>();
   const [build, setBuild] = useState<BuildView>();
@@ -84,21 +104,21 @@ function useSnapshot(client: IpcClient): {
   }, []);
   // A refresh that finishes after a newer one started has stale data and must not apply it.
   const sequenceRef = useRef(0);
-  const refresh = useCallback(async (): Promise<AppStatus> => {
-    sequenceRef.current += 1;
-    const sequence = sequenceRef.current;
-    const [statusResult, buildResult] = await Promise.allSettled([
-      client.getAppStatus(),
-      client.getBuildView(),
-    ]);
-    if (sequence === sequenceRef.current) {
-      applyFulfilled(statusResult, setStatus);
-      applyFulfilled(buildResult, updateBuild);
-    }
-    const nextStatus = requireFulfilled(statusResult);
-    requireFulfilled(buildResult);
-    return nextStatus;
-  }, [client, updateBuild]);
+  const refresh = useCallback(
+    async (knownBuild?: BuildView): Promise<AppStatus> => {
+      sequenceRef.current += 1;
+      const sequence = sequenceRef.current;
+      const { statusResult, buildResult } = await fetchSnapshot(client, knownBuild);
+      if (sequence === sequenceRef.current) {
+        applyFulfilled(statusResult, setStatus);
+        applyFulfilled(buildResult, updateBuild);
+      }
+      const nextStatus = requireFulfilled(statusResult);
+      requireFulfilled(buildResult);
+      return nextStatus;
+    },
+    [client, updateBuild],
+  );
   return { build, buildRevision, refresh, setBuild: updateBuild, status };
 }
 
@@ -168,6 +188,7 @@ function useSavedBuilds(
         runOrThrow(async () => {
           const view = await client.loadSavedBuild(name);
           return {
+            build: view,
             notice: `Loaded saved build "${name}".`,
             replacesBuild: true,
             treeGame: view.game,
@@ -225,8 +246,9 @@ function useActions(
   const handleNewBuild = useCallback(
     async (game: Game) => {
       await run(async () => {
-        await client.newBuild(game);
+        const view = await client.newBuild(game);
         return {
+          build: view,
           notice: `Started a new ${GAME_LABELS[game]} build.`,
           replacesBuild: true,
           treeGame: game,

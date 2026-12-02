@@ -1,12 +1,15 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable eslint/max-statements */
 
-import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { AllocationCounts, NodeDiffPreview, TreeGraphView } from "../backend/types";
+import type { JSX, RefObject } from "react";
 import { useCallback, useMemo, useRef } from "react";
-import { useNodePath, usePathPreview } from "./path/use-tree-path";
-import type { JSX } from "react";
+import { useMasterySelection, useNodePath, usePathPreview } from "./path/use-tree-path";
+import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
-import { TreeTooltip } from "./TreeTooltip";
 import { useCanvasSize } from "./use-canvas-size";
 import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreePointer } from "./use-tree-pointer";
@@ -14,37 +17,46 @@ import { useTreeSearch } from "./use-tree-search";
 import { useTreeView } from "./toolbar/use-tree-view";
 
 const DEFAULT_BUILD_REVISION = 0;
+const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
 
 interface TreeCanvasProps {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
+  readonly allocationCounts?: AllocationCounts | undefined;
+  readonly masteryEffects?: Readonly<Record<string, number>> | undefined;
   readonly hasBuild: boolean;
   readonly buildRevision?: number | undefined;
   /** Called with the id of a node that the user clicks. */
   readonly onToggleNode: (nodeId: number) => void;
   /** Called with the unallocated nodes of the path to an unallocated node, when it has several. */
   readonly onAllocatePath?: ((nodeIds: readonly number[]) => void) | undefined;
+  readonly onSetMasteryEffect?: ((nodeId: number, effectId: number | null) => void) | undefined;
   readonly onPreviewNode?: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
   readonly onPreviewPath?: ((nodeIds: readonly number[]) => Promise<NodeDiffPreview>) | undefined;
 }
 
-/**
- * Canvas with pan, zoom, search highlight, and hover diff tooltip. A hover on an unallocated node
- * shows the shortest path to the allocated nodes. A click allocates the path, or unallocates an
- * allocated node.
- */
-function TreeCanvas({
-  tree,
-  allocated,
-  hasBuild,
-  buildRevision = DEFAULT_BUILD_REVISION,
-  onToggleNode,
-  onAllocatePath,
-  onPreviewNode,
-  onPreviewPath,
-}: TreeCanvasProps): JSX.Element {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+interface TreeInteraction {
+  readonly controls: {
+    readonly handleCenterOn: (node: { readonly x: number; readonly y: number }) => void;
+    readonly handleReset: () => void;
+    readonly handleZoomIn: () => void;
+    readonly handleZoomOut: () => void;
+  };
+  readonly mastery: ReturnType<typeof useMasterySelection>;
+  readonly path: readonly number[];
+  readonly pointer: ReturnType<typeof useTreePointer>;
+  readonly preview: NodeDiffPreview | undefined;
+  readonly search: ReturnType<typeof useTreeSearch>;
+  readonly size: { readonly width: number; readonly height: number };
+}
+
+function useTreeInteraction(
+  props: TreeCanvasProps,
+  stageRef: RefObject<HTMLDivElement | null>,
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+): TreeInteraction {
+  const { tree, allocated, hasBuild, buildRevision = DEFAULT_BUILD_REVISION } = props;
+  const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
   const size = useCanvasSize(stageRef);
   const { fit, view, setView, ...controls } = useTreeView(tree.nodes, size);
   const search = useTreeSearch(tree.nodes);
@@ -54,11 +66,18 @@ function TreeCanvas({
     onToggleNode,
     tree,
   });
+  const mastery = useMasterySelection({
+    allocated,
+    onPathNodeClick: handleNodeClick,
+    onToggleNode,
+    pathTo,
+    tree,
+  });
   const pointer = useTreePointer({
     canvasRef,
     fit,
     nodes: tree.nodes,
-    onNodeClick: handleNodeClick,
+    onNodeClick: mastery.handleCanvasNodeClick,
     setView,
     view,
   });
@@ -82,6 +101,23 @@ function TreeCanvas({
     tree,
     view,
   });
+  return { controls, mastery, path, pointer, preview, search, size };
+}
+
+/**
+ * Canvas with pan, zoom, search highlight, hover diff tooltip, and mastery effect selector. A
+ * click allocates the path to a node, opens an allocated mastery's effect selector, or unallocates
+ * an allocated node.
+ */
+function TreeCanvas(props: TreeCanvasProps): JSX.Element {
+  const { tree, allocated, allocationCounts, masteryEffects = EMPTY_MASTERY_EFFECTS } = props;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { controls, mastery, path, pointer, preview, search, size } = useTreeInteraction(
+    props,
+    stageRef,
+    canvasRef,
+  );
   const { handleNext } = search;
   const { handleCenterOn } = controls;
   const handleCenterNext = useCallback(() => {
@@ -96,6 +132,7 @@ function TreeCanvas({
         query={search.query}
         nodes={tree.nodes}
         allocated={allocated}
+        allocationCounts={allocationCounts}
         matchCount={search.matches.size}
         onQuery={search.handleQuery}
         onClear={search.handleClear}
@@ -111,14 +148,17 @@ function TreeCanvas({
           className="tree-canvas"
           {...pointer.handlers}
         />
-        {pointer.hover !== undefined && (
-          <TreeTooltip
-            hover={pointer.hover}
-            containerSize={size}
-            pathLength={path.length}
-            preview={preview}
-          />
-        )}
+        <TreeOverlay
+          hover={pointer.hover}
+          containerSize={size}
+          pathLength={path.length}
+          preview={preview}
+          masteryEffects={masteryEffects}
+          selectedMastery={mastery.selectedMastery}
+          onSetMasteryEffect={props.onSetMasteryEffect}
+          onUnallocateMastery={mastery.handleUnallocateMastery}
+          onCloseMastery={mastery.handleCloseMastery}
+        />
       </div>
     </div>
   );

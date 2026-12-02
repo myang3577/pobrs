@@ -5,7 +5,7 @@
 import type { NodeDiffPreview, TreeGraphView } from "../../backend/types";
 import { useCallback, useMemo } from "react";
 import { shortestPathToAllocated } from "./tree-path";
-import { useNodeDiff } from "../use-node-diff";
+import { useNodeDiff } from "../overlay/use-node-diff";
 
 /** A path of this length or more needs `allocate_passive_nodes`. A shorter one is a toggle. */
 const MIN_MULTI_NODE_PATH = 2;
@@ -97,3 +97,4 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
 }
 
 export { useNodePath, usePathPreview };
+export { useMasterySelection } from "../overlay/use-mastery-selection";

@@ -6,7 +6,16 @@ import { describe, expect, it } from "vitest";
 import { shortestPathToAllocated } from "./tree-path";
 
 function node(id: number, kind: TreeNodeKind = "normal"): TreeNodeView {
-  return { ascendancy: false, id, kind, name: `n${id}`, stats: [], x: id, y: 0 };
+  return {
+    ascendancy: false,
+    id,
+    kind,
+    mastery_effects: [],
+    name: `n${id}`,
+    stats: [],
+    x: id,
+    y: 0,
+  };
 }
 
 const NODES = [

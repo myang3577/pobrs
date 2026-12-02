@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use super::*;
-use crate::edit_tests::{doc, state_with};
+use crate::edit_tests::{doc, state_with, tree_bundle};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -157,5 +157,98 @@ fn an_edit_that_changes_nothing_is_not_recorded() -> TestResult {
     assert!(state.can_redo());
     state.allocate_passive_nodes(&[1])?;
     assert!(state.can_redo(), "a no-op edit keeps the redo stack");
+    Ok(())
+}
+
+fn mastery_and_cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let tree = serde_json::json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "t", "groups": [],
+        "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10, "base_int": 10,
+                     "start_node": 1, "ascendancies": [{"id": "Juggernaut", "name": "Juggernaut"}]}],
+        "mastery_effects": {
+            "101": ["+50 to maximum Life"],
+            "102": ["+30 to Strength"]
+        },
+        "nodes": [
+            {"id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+             "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0},
+            {"id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
+             "out_edges": [4], "in_edges": [1], "stats": [], "grant_passive_points": 0},
+            {"id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
+             "out_edges": [5], "in_edges": [1], "stats": [], "grant_passive_points": 0},
+            {"id": 4, "name": "Life Mastery", "kind": "mastery", "ascendancy_name": null,
+             "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
+             "mastery_effect_ids": [101, 102]},
+            {"id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
+             "out_edges": [], "in_edges": [3], "stats": [], "grant_passive_points": 0}
+        ]
+    });
+    tree_bundle(tree)
+}
+
+#[test]
+fn sets_mastery_effect_with_undo_redo_and_validates_target() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,4"/></Tree></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.load_bundle(mastery_and_cluster_bundle()?);
+
+    state.set_mastery_effect(4, Some(101))?;
+    assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(4, 101)]);
+    assert!(state.can_undo());
+
+    // Setting the exact same effect does not push a duplicate undo entry.
+    state.set_mastery_effect(4, Some(101))?;
+    state.set_mastery_effect(4, Some(102))?;
+    assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(4, 102)]);
+
+    state.undo()?;
+    assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(4, 101)]);
+    state.undo()?;
+    assert_eq!(
+        doc(&state)?.specs[0].mastery_effects,
+        Vec::<(u32, u32)>::new()
+    );
+    state.redo()?;
+    assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(4, 101)]);
+
+    state.set_mastery_effect(4, None)?;
+    assert_eq!(
+        doc(&state)?.specs[0].mastery_effects,
+        Vec::<(u32, u32)>::new()
+    );
+
+    assert!(matches!(
+        state.set_mastery_effect(2, Some(101)),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.set_mastery_effect(4, Some(999)),
+        Err(AppError::InvalidInput(_))
+    ));
+    state.toggle_passive_node(4)?;
+    assert!(matches!(
+        state.set_mastery_effect(4, Some(101)),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,5,65536,65537,65536"/></Tree>
+</PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.load_bundle(mastery_and_cluster_bundle()?);
+
+    assert_eq!(
+        state.allocation_counts(),
+        AllocationCounts {
+            points: 4,
+            ascendancy: 1,
+            total: 7,
+        }
+    );
     Ok(())
 }

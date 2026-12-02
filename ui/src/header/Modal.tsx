@@ -1,10 +1,11 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX, ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 interface ModalProps {
   readonly title: string;
@@ -12,23 +13,105 @@ interface ModalProps {
   readonly onClose: () => void;
 }
 
-/** Dialog with a title and a Close button. Escape closes it. */
+const FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "[href]",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
+function focusablesIn(container: HTMLElement): readonly HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+}
+
+function focusEdge(event: KeyboardEvent, target: HTMLElement | undefined): void {
+  event.preventDefault();
+  target?.focus();
+}
+
+function wrapTabBoundary(
+  event: KeyboardEvent,
+  dialog: HTMLElement,
+  items: readonly HTMLElement[],
+): void {
+  const [first] = items;
+  const last = items.at(-1);
+  const active = document.activeElement;
+  const inside = active instanceof Node && dialog.contains(active);
+  if (event.shiftKey && (!inside || active === first || active === dialog)) {
+    focusEdge(event, last);
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    focusEdge(event, first);
+  }
+}
+
+function trapTab(event: KeyboardEvent, dialog: HTMLElement): void {
+  const items = focusablesIn(dialog);
+  if (items.length === 0) {
+    event.preventDefault();
+    dialog.focus();
+    return;
+  }
+  wrapTabBoundary(event, dialog, items);
+}
+
+function focusInitialTarget(dialog: HTMLElement | null): void {
+  if (dialog === null) {
+    return;
+  }
+  const [first] = focusablesIn(dialog);
+  (first ?? dialog).focus();
+}
+
+function activeHtmlElement(): HTMLElement | undefined {
+  if (document.activeElement instanceof HTMLElement) {
+    return document.activeElement;
+  }
+  return undefined;
+}
+
+/** Dialog with a title and a Close button. Traps Tab focus and restores focus on close. */
 function Modal({ title, children, onClose }: ModalProps): JSX.Element {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousFocus = activeHtmlElement();
+    focusInitialTarget(dialogRef.current);
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current !== null) {
+        trapTab(event, dialogRef.current);
       }
     }
     document.addEventListener("keydown", onKeyDown);
     return (): void => {
       document.removeEventListener("keydown", onKeyDown);
+      if (previousFocus !== undefined && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="modal-backdrop">
-      <div role="dialog" aria-modal="true" aria-label={title} className="modal">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        className="modal"
+      >
         <div className="modal-head">
           <h2>{title}</h2>
           <button type="button" onClick={onClose}>

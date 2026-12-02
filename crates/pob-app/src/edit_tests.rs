@@ -107,6 +107,15 @@ fn rejects_unknown_passive_node_when_data_is_loaded() -> TestResult {
 
 /// Tree `1 - 2 - 3 - 4` with the branch `2 - 5` and the mastery `6` at node 3. Node 1 is the
 /// class start.
+pub(super) fn tree_bundle(
+    tree: serde_json::Value,
+) -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let mut bundle = tests::bundle(Game::Poe1)?;
+    bundle.tree = serde_json::from_value(tree)?;
+    bundle.trees.insert("3_30".to_owned(), bundle.tree.clone());
+    Ok(bundle)
+}
+
 fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let node = |id: u32, kind: &str, edges: &[u32]| {
         serde_json::json!({
@@ -123,10 +132,7 @@ fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             node(4, "normal", &[]), node(5, "normal", &[]), node(6, "mastery", &[]),
         ]
     });
-    let mut bundle = tests::bundle(Game::Poe1)?;
-    bundle.tree = serde_json::from_value(tree)?;
-    bundle.trees.insert("3_30".to_owned(), bundle.tree.clone());
-    Ok(bundle)
+    tree_bundle(tree)
 }
 
 const CHAIN_BUILD: &str = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
