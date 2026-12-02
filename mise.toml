@@ -1,0 +1,4 @@
+[tools]
+"github:myang3577/repoctl" = "0.0.15"
+rust = { version = "1.100.1", components = "clippy,rustfmt" }
+task = "3.54.0"

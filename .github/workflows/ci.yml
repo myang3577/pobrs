@@ -1,0 +1,76 @@
+---
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repoctl:
+    name: Repoctl
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check private tool access
+        env:
+          IS_FORK: >-
+            ${{ github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name != github.repository }}
+          GITHUB_TOKEN: ${{ secrets.REPOCTL_GITHUB_TOKEN }}
+        run: |
+          if [ "$IS_FORK" = "true" ]; then
+            echo "::error::Repoctl cannot run for fork PRs with private release access." >&2
+            exit 1
+          fi
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "::error::Configure REPOCTL_GITHUB_TOKEN with repoctl read access." >&2
+            exit 1
+          fi
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # gitleaks scans the commits that are not on the default branch.
+      - name: Set the default branch of origin
+        run: git remote set-head origin --auto
+      - name: Install project tools and repoctl
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.REPOCTL_GITHUB_TOKEN }}
+          MISE_GITHUB_TOKEN: ${{ secrets.REPOCTL_GITHUB_TOKEN }}
+        with:
+          install_args: rust task github:myang3577/repoctl
+      - name: Install project dependencies
+        run: task install:deps -- --locked
+      - name: Check repository with repoctl
+        run: repoctl check
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and Task
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: rust task
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Run tests
+        run: task test
+      - name: Build release binary
+        run: task build

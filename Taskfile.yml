@@ -1,0 +1,71 @@
+---
+version: "3"
+
+dotenv:
+  - ".env"
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  install:
+    desc: Fetch Cargo dependencies, then install the repoctl pre-commit hook
+    cmds:
+      - task: install:deps
+        vars:
+          CLI_ARGS: "{{.CLI_ARGS}}"
+      - task: hooks:install
+
+  install:deps:
+    desc: Fetch Cargo dependencies without changing Git hooks (supports extra args after --)
+    cmds:
+      - cargo fetch {{.CLI_ARGS}}
+
+  run:
+    desc: Run the pobrs binary (supports extra args after --)
+    cmds:
+      - cargo run -- {{.CLI_ARGS}}
+
+  build:
+    desc: Build the release binary
+    cmds:
+      - cargo build --release --locked
+
+  clean:
+    desc: Remove Cargo build artifacts
+    cmds:
+      - cargo clean
+
+  lint:
+    desc: Run repoctl checks
+    cmds:
+      - repoctl check
+
+  test:
+    desc: Run Rust tests (supports extra args after --)
+    cmds:
+      - cargo test --locked {{.CLI_ARGS}}
+
+  format:
+    desc: Apply repoctl fixes
+    cmds:
+      - repoctl fix
+
+  update:
+    desc: Update Cargo dependencies within Cargo.toml version requirements
+    cmds:
+      - cargo update
+
+  pr:
+    desc: Push branch and open PR
+    cmds:
+      - git push -u origin HEAD
+      - gh pr create --fill-first -w
+
+  hooks:install:
+    desc: Install repoctl staged checks as the pre-commit hook
+    internal: true
+    cmds:
+      - repoctl hook install
