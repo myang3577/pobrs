@@ -65,6 +65,18 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
             .iter()
             .filter(|s| s.stat_sets.iter().any(|set| !set.stat_map.is_empty()))
             .count(),
+        "stat_sets_with_damage_incremental_effectiveness": data
+            .skills
+            .iter()
+            .flat_map(|s| &s.stat_sets)
+            .filter(|set| set.damage_incremental_effectiveness.is_some())
+            .count(),
+        "stat_sets_with_base_flags": data
+            .skills
+            .iter()
+            .flat_map(|s| &s.stat_sets)
+            .filter(|set| !set.base_flags.is_empty())
+            .count(),
         "stat_map_entries": data
             .skills
             .iter()

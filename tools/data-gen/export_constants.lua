@@ -29,7 +29,6 @@ for name, value in pairs(SkillType) do
 	codec.skill_type_names[value] = name
 end
 
--- Boolean constants, such as `enable_weapon_sets`, export as 1 or 0.
 local function count_keys(tbl)
 	local count = 0
 	for _ in pairs(tbl) do
@@ -38,6 +37,7 @@ local function count_keys(tbl)
 	return count
 end
 
+-- Boolean constants, such as `enable_weapon_sets`, export as 1 or 0.
 local function number_map(tbl)
 	local parts = {}
 	for _, key in ipairs(sorted_string_keys(tbl)) do

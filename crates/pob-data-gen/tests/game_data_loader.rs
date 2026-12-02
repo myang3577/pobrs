@@ -233,6 +233,8 @@ const EXPORTER_FIELDS_FIXTURE: &str = r#"{
                  "base_multiplier": null, "attack_speed_multiplier": null, "cooldown": null,
                  "stored_uses": null, "cost": {}, "reservation": {}}],
      "stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+                    "damage_incremental_effectiveness": 0.0096,
+                    "base_flags": ["hit", "spell"],
                     "stat_keys": ["a", "b"], "constant_stats": [],
                     "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1, 3],
                                 "values": [1, 2]}]}]},
@@ -257,7 +259,16 @@ fn loads_exported_level_row_fields() {
         level.map(|l| l.stat_interpolation.as_slice()),
         Some(&[1, 3][..])
     );
-    let stat_level = skill.and_then(|s| s.stat_sets.first()?.levels.first());
+    let stat_set = skill.and_then(|s| s.stat_sets.first());
+    assert_eq!(
+        stat_set.and_then(|s| s.damage_incremental_effectiveness),
+        Some(0.0096)
+    );
+    assert_eq!(
+        stat_set.map(|s| s.base_flags.as_slice()),
+        Some(&["hit".to_owned(), "spell".to_owned()][..])
+    );
+    let stat_level = stat_set.and_then(|s| s.levels.first());
     assert_eq!(
         stat_level.map(|l| l.stat_interpolation.as_slice()),
         Some(&[1, 3][..])
@@ -292,9 +303,16 @@ fn older_bundles_default_the_new_fields() {
     };
     let gem = data.gem_by_name("Fireball");
     assert_eq!(gem.map(|g| g.additional_granted_effect_ids.len()), Some(0));
-    let level = data.skill_by_id("Fireball").and_then(|s| s.levels.first());
+    let skill = data.skill_by_id("Fireball");
+    let level = skill.and_then(|s| s.levels.first());
     assert_eq!(level.map(|l| l.stat_interpolation.len()), Some(0));
     assert_eq!(level.and_then(|l| l.mana_multiplier), None);
+    let stat_set = skill.and_then(|s| s.stat_sets.first());
+    assert_eq!(
+        stat_set.and_then(|s| s.damage_incremental_effectiveness),
+        None
+    );
+    assert_eq!(stat_set.map(|s| s.base_flags.len()), Some(0));
     let base = data.base_by_name("Rusted Sword");
     assert_eq!(base.map(|b| b.implicit_mod_types.len()), Some(0));
     assert_eq!(base.and_then(|b| b.spirit.or(b.quality)), None);

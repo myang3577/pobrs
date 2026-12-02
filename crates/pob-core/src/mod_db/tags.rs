@@ -244,7 +244,7 @@ pub enum ModTag {
         limit: Option<f64>,
         /// Multiplier that gives the limit. `limit` takes precedence.
         limit_var: Option<String>,
-        /// Floor the value at `-limit` instead of capping it at `limit` (`PoE` 2 `neg`).
+        /// `PoE` 2-specific: floor the value at `-limit` instead of capping it at `limit`.
         neg: bool,
     },
     /// Requires an item condition.

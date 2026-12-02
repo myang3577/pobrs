@@ -1,5 +1,7 @@
 //! Reader for `<Skills>` socket groups and gems.
 
+use std::collections::BTreeMap;
+
 use roxmltree::Node;
 
 use super::BuildXmlError;
@@ -67,5 +69,19 @@ fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         count: parse_or(node, "count", 1)?,
         enable_global1: flag(node, "enableGlobal1", true),
         enable_global2: flag(node, "enableGlobal2", false),
+        stat_set_indexes: read_stat_set_indexes(node)?,
     })
+}
+
+fn read_stat_set_indexes(node: Node<'_, '_>) -> Result<BTreeMap<String, u32>, BuildXmlError> {
+    let mut indexes = BTreeMap::new();
+    for child in elements(node).filter(|n| n.has_tag_name("StatSetIndex")) {
+        let Some(granted_effect) = text(child, "grantedEffect").filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        if let Some(index) = parse::<u32>(child, "index")? {
+            indexes.insert(granted_effect, index);
+        }
+    }
+    Ok(indexes)
 }
