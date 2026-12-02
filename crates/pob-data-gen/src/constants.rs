@@ -8,6 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use pob_core::Game;
+use pob_core::mod_db::{ModType, StoreState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -107,6 +108,17 @@ fn scale(
     })
 }
 
+/// Entry of upstream `data.highPrecisionMods`: a modifier that keeps extra decimal places.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HighPrecisionModEntry {
+    /// Modifier name, such as `CritChance`.
+    pub name: String,
+    /// Modifier type name, such as `BASE`.
+    pub mod_type: String,
+    /// Number of decimal places kept.
+    pub precision: u32,
+}
+
 /// Character, monster, and skill stat constants for one game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameConstantsBundle {
@@ -124,6 +136,12 @@ pub struct GameConstantsBundle {
     pub monster_tables: BTreeMap<String, Vec<f64>>,
     /// Skill stat id to modifier mapping.
     pub skill_stat_map: BTreeMap<String, SkillStatMapping>,
+    /// Numeric entries of upstream `data.misc`, such as `ResistFloor` or `MaxEnemyLevel`.
+    #[serde(default)]
+    pub misc_constants: BTreeMap<String, f64>,
+    /// Entries of upstream `data.highPrecisionMods`, sorted by name and type.
+    #[serde(default)]
+    pub high_precision_mods: Vec<HighPrecisionModEntry>,
 }
 
 impl GameConstantsBundle {
@@ -148,6 +166,28 @@ impl GameConstantsBundle {
     #[must_use]
     pub fn character_const(&self, stat: &str) -> Option<f64> {
         self.character_constants.get(stat).copied()
+    }
+
+    /// Returns the numeric `data.misc` constant with the given name.
+    #[must_use]
+    pub fn misc_const(&self, name: &str) -> Option<f64> {
+        self.misc_constants.get(name).copied()
+    }
+
+    /// Registers every `data.highPrecisionMods` entry in `state`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if an entry has an unknown modifier type or a precision that is too large.
+    pub fn register_high_precision_mods(&self, state: &mut StoreState<'_>) -> Result<(), String> {
+        for entry in &self.high_precision_mods {
+            let mod_type = ModType::from_pob_name(&entry.mod_type)
+                .ok_or_else(|| format!("unknown mod type {} on {}", entry.mod_type, entry.name))?;
+            let places = i32::try_from(entry.precision)
+                .map_err(|_| format!("precision of {} is too large", entry.name))?;
+            state.set_high_precision_mod(&entry.name, mod_type, places);
+        }
+        Ok(())
     }
 
     /// Returns the value of a per-level table at a character or monster level.

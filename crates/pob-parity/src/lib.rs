@@ -3,6 +3,7 @@
 pub mod cli;
 pub mod diff;
 pub mod snapshot;
+pub mod synthetic;
 pub mod verify;
 
 use pob_app::AppState;

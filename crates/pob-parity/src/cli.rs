@@ -6,10 +6,12 @@ use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 
+use crate::synthetic;
 use crate::verify::{VerifyOptions, render_markdown, verify_corpus};
 use crate::{GoldenSnapshot, ParityTolerance, build_scorecard, compare_snapshot, supports_game};
 
-const USAGE: &str = "usage: pob-parity [self-check <golden.json> | verify --corpus <dir> \
+const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synthetic --out <dir> \
+    | verify --corpus <dir> \
     --data <dir> [--game poe1|poe2|all] [--json <file>] [--markdown <file>] \
     [--fail-under <percent>]]";
 
@@ -47,8 +49,20 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
         }
         [cmd, path] if cmd == "self-check" => run_self_check(Path::new(path)).map(CliOutcome::ok),
         [cmd, rest @ ..] if cmd == "verify" => run_verify(rest),
+        [cmd, flag, dir] if cmd == "generate-synthetic" && flag == "--out" => {
+            run_generate_synthetic(Path::new(dir)).map(CliOutcome::ok)
+        }
         _ => Err(USAGE.to_owned()),
     }
+}
+
+fn run_generate_synthetic(out: &Path) -> Result<String, String> {
+    let written = synthetic::write_all(out)?;
+    Ok(format!(
+        "wrote {} synthetic builds to {}",
+        written.len(),
+        out.display()
+    ))
 }
 
 fn run_self_check(path: &Path) -> Result<String, String> {

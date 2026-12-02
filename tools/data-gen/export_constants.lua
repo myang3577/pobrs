@@ -124,6 +124,14 @@ function encode(value)
 end
 
 -- Boolean constants, such as `enable_weapon_sets`, export as 1 or 0.
+local function count_keys(tbl)
+	local count = 0
+	for _ in pairs(tbl) do
+		count = count + 1
+	end
+	return count
+end
+
 local function number_map(tbl)
 	local parts = {}
 	for _, key in ipairs(sorted_string_keys(tbl)) do
@@ -269,7 +277,53 @@ local function skill_stat_map(map)
 	return "{" .. table.concat(parts, ",") .. "}", #parts
 end
 
+-- `data.misc` and `data.highPrecisionMods` are table literals in Modules/Data.lua. That module
+-- needs the whole PoB runtime, so evaluate only the literal text. `data.misc` reads constants from
+-- `Data/Misc.lua`, so those are the `data` of the chunk.
+local function data_literal(source, name, env)
+	local start = source:find("\n" .. name .. " = {", 1, true)
+	assert(start, "missing " .. name .. " in Modules/Data.lua")
+	local body_start = source:find("{", start, true)
+	local body_end = source:find("\n}\n", body_start, true)
+	assert(body_end, "unterminated " .. name)
+	local chunk = assert(load("return " .. source:sub(body_start, body_end + 2), "=" .. name, "t", env))
+	return chunk()
+end
+
+-- Numeric entries only. Upstream also keeps booleans or tables here, which calcs do not read.
+local function misc_numbers(tbl)
+	local numbers = {}
+	for key, value in pairs(tbl) do
+		if type(value) == "number" then
+			numbers[key] = value
+		end
+	end
+	return numbers
+end
+
+-- `{ [name] = { [mod_type] = precision } }` becomes a sorted flat list.
+local function high_precision_mods(tbl)
+	local parts = {}
+	for _, name in ipairs(sorted_string_keys(tbl)) do
+		for _, mod_type in ipairs(sorted_string_keys(tbl[name])) do
+			parts[#parts + 1] = string.format(
+				'{"name":%s,"mod_type":%s,"precision":%s}',
+				str(name),
+				str(mod_type),
+				num(tbl[name][mod_type])
+			)
+		end
+	end
+	return "[" .. table.concat(parts, ",") .. "]", #parts
+end
+
 local misc = dofile(src .. "/Data/Misc.lua")
+local data_file = assert(io.open(src .. "/Modules/Data.lua", "rb"))
+local data_source = data_file:read("*a")
+data_file:close()
+local misc_constants = misc_numbers(data_literal(data_source, "data.misc", { data = misc }))
+local precision_json, precision_count =
+	high_precision_mods(data_literal(data_source, "data.highPrecisionMods", {}))
 local stat_map_source = loadfile(src .. "/Data/SkillStatMap.lua")
 local stat_map_json, stat_count = skill_stat_map(stat_map_source()(make_mod, make_flag, make_skill_data))
 
@@ -282,11 +336,16 @@ out:write("{", table.concat({
 	'"monster_constants":' .. number_map(misc.monsterConstants),
 	'"monster_tables":' .. monster_tables(misc),
 	'"skill_stat_map":' .. stat_map_json,
+	'"misc_constants":' .. number_map(misc_constants),
+	'"high_precision_mods":' .. precision_json,
 }, ","), "}\n")
 out:close()
 io.stderr:write(string.format(
-	"exported %d skill stats (%d misplaced tags moved, %d non-tag values dropped)\n",
+	"exported %d skill stats, %d misc constants, %d high precision mods (%d misplaced tags moved, "
+		.. "%d non-tag values dropped)\n",
 	stat_count,
+	count_keys(misc_constants),
+	precision_count,
 	normalized_count,
 	dropped_count
 ))

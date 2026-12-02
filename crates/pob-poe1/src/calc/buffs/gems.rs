@@ -180,23 +180,10 @@ pub(in crate::calc) fn level_stats(
     stats
 }
 
-fn mod_type(name: &str) -> Option<ModType> {
-    Some(match name {
-        "BASE" => ModType::Base,
-        "INC" => ModType::Inc,
-        "MORE" => ModType::More,
-        "OVERRIDE" => ModType::Override,
-        "FLAG" => ModType::Flag,
-        "MAX" => ModType::Max,
-        "MIN" => ModType::Min,
-        _ => return None,
-    })
-}
-
 /// Converts a `SkillStatMap` template. Templates with tags that the engine cannot evaluate yet
 /// are dropped.
 fn template_mod(template: &StatModTemplate, value: f64) -> Option<Mod> {
-    let kind = mod_type(&template.mod_type)?;
+    let kind = ModType::from_pob_name(&template.mod_type).filter(|&k| k != ModType::List)?;
     let value = match (&template.value, kind) {
         (_, ModType::Flag) => ModValue::Bool(true),
         (serde_json::Value::Null, _) => ModValue::Number(value),

@@ -29,6 +29,24 @@ pub enum ModType {
     Min,
 }
 
+impl ModType {
+    /// Parses a `PoB` upper-case modifier type name (`BASE`, `INC`, `MORE`, etc.).
+    #[must_use]
+    pub fn from_pob_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "BASE" => Self::Base,
+            "INC" => Self::Inc,
+            "MORE" => Self::More,
+            "OVERRIDE" => Self::Override,
+            "FLAG" => Self::Flag,
+            "LIST" => Self::List,
+            "MAX" => Self::Max,
+            "MIN" => Self::Min,
+            _ => return None,
+        })
+    }
+}
+
 /// Value held by a modifier.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ModValue {
