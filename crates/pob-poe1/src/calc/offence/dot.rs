@@ -242,9 +242,10 @@ fn ignite_source_sum(
     dot_cfg: &EvalConfig,
     cfg: &EvalConfig,
     state: &HitState<'_>,
-) -> (f64, f64) {
+) -> (f64, f64, Option<(f64, f64)>) {
     let mut total_min = 0.0;
     let mut total_max = 0.0;
+    let mut fire_range = None;
     for (idx, can_flag, cannot_flag, extra) in [
         (3usize, None, Some("FireCannotIgnite"), 0u8),
         (0usize, Some("PhysicalCanIgnite"), None, TYPE_FLAGS[3]),
@@ -263,28 +264,33 @@ fn ignite_source_sum(
             )
         {
             let (min, max) = source_range(db, dot_cfg, state, idx, extra);
+            if idx == 3 {
+                fire_range = Some((min, max));
+            }
             total_min += min;
             total_max += max;
         }
     }
-    (total_min, total_max)
+    (total_min, total_max, fire_range)
 }
 
-fn ignite_side_avg(
+fn ignite_side(
     db: &dyn ModStore,
     dot_cfg: &EvalConfig,
     cfg: &EvalConfig,
     state: &HitState<'_>,
     roll_avg: f64,
     force_non_crit: bool,
-) -> f64 {
-    let (min, max) = ignite_source_sum(db, dot_cfg, cfg, state);
-    (min + (max - min) * roll_avg / 100.0)
-        * dot_multiplier(db, dot_cfg, "FireDotMultiplier", force_non_crit)
+) -> (f64, f64, f64, f64, Option<(f64, f64)>) {
+    let (min, max, fire) = ignite_source_sum(db, dot_cfg, cfg, state);
+    let multi = dot_multiplier(db, dot_cfg, "FireDotMultiplier", force_non_crit);
+    let avg = (min + (max - min) * roll_avg / 100.0) * multi;
+    (avg, multi, min, max, fire)
 }
 
 pub(super) fn calc_ignite(
     env: &Env<'_>,
+    is_attack: bool,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     chances: Chances,
@@ -331,10 +337,23 @@ pub(super) fn calc_ignite(
     let stacks =
         state.hit_chance / 100.0 * (chance_per_hit / 100.0) * duration * state.speed.max(0.0);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
+    out.set("IgniteStackPotential", potential);
+    out.set("IgniteRollAverage", roll_avg);
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
 
-    let hit_avg = ignite_side_avg(db, &hit_dot_cfg, cfg, state, roll_avg, true);
-    let crit_avg = ignite_side_avg(db, &crit_dot_cfg, cfg, state, roll_avg, never_crit);
+    let (hit_avg, hit_multi, _, _, _) = ignite_side(db, &hit_dot_cfg, cfg, state, roll_avg, true);
+    let (crit_avg, crit_multi, total_min, total_max, fire_range) =
+        ignite_side(db, &crit_dot_cfg, cfg, state, roll_avg, never_crit);
+    if !is_attack {
+        out.set("IgniteDotMulti", hit_multi);
+        out.set("CritIgniteDotMulti", crit_multi);
+        out.set("IgniteTotalMin", total_min);
+        out.set("IgniteTotalMax", total_max);
+        if let Some((f_min, f_max)) = fire_range {
+            out.set("IgniteFireMin", f_min);
+            out.set("IgniteFireMax", f_max);
+        }
+    }
     let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(potential.max(1.0)));
     let (chance_out, base_avg) = weight_ailment(
         ailment_crit,
@@ -356,4 +375,79 @@ pub(super) fn calc_ignite(
     out.set("IgniteDPS", dps);
     out.set("IgniteDamage", dps * duration);
     dps
+}
+
+/// Sets `WithBleedDPS`, `WithIgniteDPS`, `WithPoisonDPS`, `TotalDot*`, `CombinedAvg`,
+/// `CullingDPS`, and `CombinedDPS`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "final offence aggregation passes the computed ailment DPS scalars cleanly"
+)]
+pub(super) fn finalize_combined_dps(
+    skill_id: &str,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    total_dps: f64,
+    bleed_dps: f64,
+    total_poison_dps: f64,
+    ignite_dps: f64,
+    impale_dps: f64,
+    total_dot: f64,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    let total_dot_dps = (total_dot + total_poison_dps + ignite_dps + bleed_dps).min(DOT_DPS_CAP);
+    let cull = super::cull::multiplier(db, cfg, out);
+    let plain_dps = total_dps + impale_dps + total_dot_dps;
+    let show_avg = skill_data_flag(db, cfg, "showAverage")
+        || super::skill_data::get(skill_id).is_some_and(|d| d.show_average);
+    let base_dps = if show_avg {
+        out.stat("AverageDamage")
+    } else {
+        total_dps
+    };
+    let poison_avg = out.stat("PoisonDamage") * out.stat("PoisonStacks").max(1.0);
+    let mut combined_avg = base_dps;
+    if show_avg {
+        combined_avg +=
+            poison_avg + out.stat("IgniteDamage") + out.stat("BleedDamage") + impale_dps;
+    }
+
+    out.set(
+        "WithBleedDPS",
+        base_dps
+            + if show_avg {
+                out.stat("BleedDamage")
+            } else {
+                bleed_dps
+            },
+    );
+    out.set(
+        "WithIgniteDPS",
+        base_dps
+            + if show_avg {
+                out.stat("IgniteDamage")
+            } else {
+                ignite_dps
+            },
+    );
+    out.set(
+        "WithPoisonDPS",
+        base_dps
+            + if show_avg {
+                poison_avg
+            } else {
+                total_poison_dps
+            },
+    );
+    out.set("TotalDot", total_dot);
+    if total_dot > 0.0 {
+        out.set("WithDotDPS", base_dps + total_dot);
+    }
+    out.set("TotalDotDPS", total_dot_dps);
+    out.set("CombinedAvg", combined_avg);
+    out.set("TotalDotInstance", total_dot);
+    out.set("TotalDotCalcSection", total_dot);
+    out.set("CullingDPS", plain_dps * (cull - 1.0));
+    out.set("CombinedDPS", plain_dps * cull);
+    cull
 }

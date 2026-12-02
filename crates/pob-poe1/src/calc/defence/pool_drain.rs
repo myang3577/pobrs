@@ -6,6 +6,15 @@ use super::pools::{DAMAGE_TYPES, PoolSpec, calc_life_hit_pool, is_elemental};
 const MAX_EHP_DAMAGE: f64 = 100_000_000.0;
 const MAX_EHP_ITERATIONS: u32 = 50;
 const EHP_SPEED_UP: f64 = 8.0;
+const EHP_LIMITED_SPEED_UP: f64 = 4.0;
+
+/// Tracking options and outputs for EHP pool drain simulation.
+pub(super) struct DrainResult {
+    pub(super) num_hits: f64,
+    pub(super) recoupable: [f64; 5],
+    pub(super) life_loss_over_time: f64,
+    pub(super) life_below_half_loss_over_time: f64,
+}
 
 #[derive(Clone)]
 struct PoolState {
@@ -21,6 +30,9 @@ struct PoolState {
     life: f64,
     overkill: f64,
     hit_pool_remaining: f64,
+    recoupable: [f64; 5],
+    life_loss_over_time: f64,
+    life_below_half_loss_over_time: f64,
 }
 
 impl PoolState {
@@ -38,6 +50,9 @@ impl PoolState {
             life: spec.life_recoverable,
             overkill: 0.0,
             hit_pool_remaining: 0.0,
+            recoupable: [0.0; 5],
+            life_loss_over_time: 0.0,
+            life_below_half_loss_over_time: 0.0,
         }
     }
 
@@ -192,14 +207,22 @@ fn drain_life_pool(mut rem: f64, spec: &PoolSpec, state: &mut PoolState) {
             rem = can_take;
         }
         if spec.prevented_below_half == 0.0 {
-            rem -= rem * prev;
+            let loss = rem * prev;
+            state.life_loss_over_time += loss;
+            rem -= loss;
         } else {
             let split = rem.min(pool_above);
-            state.life -= split * (1.0 - prev);
+            let lost = split * (1.0 - prev);
+            state.life_loss_over_time += split * prev;
+            state.life -= lost;
             rem -= split;
             if state.life <= half {
-                rem -= rem * prev;
-                rem -= rem * prev_below;
+                let unspec = rem * prev;
+                state.life_loss_over_time += unspec;
+                rem -= unspec;
+                let spec_below = rem * prev_below;
+                state.life_below_half_loss_over_time += spec_below;
+                rem -= spec_below;
             }
         }
     }
@@ -316,6 +339,7 @@ fn reduce_pools_by_damage(
     let mut ctx = init_mom_es_remaining(spec, &state, damages);
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         if let Some(rem) = ctx.damages[i] {
+            state.recoupable[i] += rem;
             drain_type_damage(i, kind, rem, spec, &mut state, &mut ctx);
         }
     }
@@ -333,26 +357,43 @@ fn scaled_step_damage(damage_in: [f64; 5], mult: f64) -> ([f64; 5], f64) {
     (dmg, damage_total)
 }
 
-fn speedup_mult(
+struct SpeedupCtx<'a> {
     damage_in: [f64; 5],
-    spec: &PoolSpec,
-    spec_run: &PoolSpec,
-    pool: &PoolState,
+    spec: &'a PoolSpec,
+    spec_run: &'a PoolSpec,
     cycles: f64,
+    limit_speedup: bool,
+}
+
+fn speedup_mult(
+    ctx: &SpeedupCtx<'_>,
+    pool: &PoolState,
     cycles_ran: &mut bool,
     iterations: &mut u32,
 ) -> Option<f64> {
-    let ward_active = spec_run.ward_avoid_break < 1.0 && pool.ward_active_chance > 0.01;
+    let ward_active = ctx.spec_run.ward_avoid_break < 1.0 && pool.ward_active_chance > 0.01;
     if *cycles_ran || ward_active || pool.life <= 0.0 || *iterations >= MAX_EHP_ITERATIONS {
         return Some(1.0);
     }
-    let scaled = damage_in.map(|d| d * EHP_SPEED_UP);
-    let sub = hits_to_die_inner(scaled, spec, cycles * EHP_SPEED_UP, iterations);
+    let factor = if ctx.limit_speedup {
+        EHP_LIMITED_SPEED_UP
+    } else {
+        EHP_SPEED_UP
+    };
+    let scaled = ctx.damage_in.map(|d| d * factor);
+    let sub = hits_to_die_inner(
+        scaled,
+        ctx.spec,
+        ctx.cycles * factor,
+        ctx.limit_speedup,
+        iterations,
+    )
+    .num_hits;
     if sub.is_infinite() {
         return None;
     }
     *cycles_ran = true;
-    Some(((sub - 1.0) * EHP_SPEED_UP - 1.0).max(1.0))
+    Some(((sub - 1.0) * factor - 1.0).max(1.0))
 }
 
 fn finish_hits_to_die(
@@ -380,13 +421,20 @@ fn hits_to_die_inner(
     damage_in: [f64; 5],
     spec: &PoolSpec,
     cycles: f64,
+    limit_speedup: bool,
     iterations: &mut u32,
-) -> f64 {
+) -> DrainResult {
+    let inf = || DrainResult {
+        num_hits: f64::INFINITY,
+        recoupable: [0.0; 5],
+        life_loss_over_time: 0.0,
+        life_below_half_loss_over_time: 0.0,
+    };
     let sum_in: f64 = damage_in.iter().sum();
     let ward_immortal =
         (spec.ward_avoid_break - 1.0).abs() < f64::EPSILON && spec.ward > 0.0 && sum_in < spec.ward;
     if sum_in == 0.0 || ward_immortal {
-        return f64::INFINITY;
+        return inf();
     }
     let mut spec_run = spec.clone();
     if spec.ward_avoid_break < 1.0 && cycles > 1.0 {
@@ -403,29 +451,37 @@ fn hits_to_die_inner(
         damage_total = total;
         pool = reduce_pools_by_damage(Some(pool), dmg, &spec_run);
         if pool.life > 0.0 && damage_total >= MAX_EHP_DAMAGE {
-            return f64::INFINITY;
+            return inf();
         }
-        let Some(next_mult) = speedup_mult(
+        let speedup = SpeedupCtx {
             damage_in,
             spec,
-            &spec_run,
-            &pool,
+            spec_run: &spec_run,
             cycles,
-            &mut cycles_ran,
-            iterations,
-        ) else {
-            return f64::INFINITY;
+            limit_speedup,
+        };
+        let Some(next_mult) = speedup_mult(&speedup, &pool, &mut cycles_ran, iterations) else {
+            return inf();
         };
         mult = next_mult;
         num_hits += mult;
     }
-    finish_hits_to_die(damage_in, &pool, cycles, damage_total, num_hits)
+    DrainResult {
+        num_hits: finish_hits_to_die(damage_in, &pool, cycles, damage_total, num_hits),
+        recoupable: pool.recoupable,
+        life_loss_over_time: pool.life_loss_over_time,
+        life_below_half_loss_over_time: pool.life_below_half_loss_over_time,
+    }
 }
 
 /// Iterative pool simulation (`numberOfHitsToDie` in `CalcDefence.lua`).
-pub(super) fn number_of_hits_to_die(damage_in: [f64; 5], spec: &PoolSpec) -> f64 {
+pub(super) fn number_of_hits_to_die(
+    damage_in: [f64; 5],
+    spec: &PoolSpec,
+    limit_speedup: bool,
+) -> DrainResult {
     let mut iterations = 0;
-    hits_to_die_inner(damage_in, spec, 1.0, &mut iterations)
+    hits_to_die_inner(damage_in, spec, 1.0, limit_speedup, &mut iterations)
 }
 
 /// Returns `(overkill - hit_pool_remaining)` for max-hit conversion smoothing.

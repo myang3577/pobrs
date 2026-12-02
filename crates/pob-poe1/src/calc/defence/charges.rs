@@ -303,7 +303,7 @@ const MULTIPLIERS: [(&str, &str); 19] = [
 ];
 
 /// Sets the charge outputs, multipliers, and stats.
-pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, commit_overrides: bool) {
     let mut additions = Vec::new();
     {
         let mut c = Charges { env, out };
@@ -351,8 +351,10 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         c.set("TotalCharges", total);
         c.set("RemovableTotalCharges", removable);
     }
-    for m in additions {
-        env.db.add_mod(m.with_source("Charges"));
+    if commit_overrides {
+        for m in additions {
+            env.db.add_mod(m.with_source("Charges"));
+        }
     }
     publish(env, out);
 }

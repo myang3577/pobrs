@@ -158,25 +158,63 @@ fn type_average(
     index: usize,
     crit_mult: Option<f64>,
     hit_scale: f64,
-) -> (f64, f64) {
+) -> (f64, f64, f64, f64, bool) {
     let kind = DAMAGE_TYPES[index];
     let (min, max) = calc.damage(index, 0, false);
-    let scale = calc.table.kept[index] * crit_mult.unwrap_or(1.0) * hit_scale;
-    let raw_avg = f64::midpoint(min * scale, max * scale);
+    let kept = calc.table.kept[index];
+    let scale = kept * crit_mult.unwrap_or(1.0) * hit_scale;
+    let (raw_min, raw_max) = (min * scale, max * scale);
+    let raw_avg = f64::midpoint(raw_min, raw_max);
     if raw_avg == 0.0 {
-        return (0.0, 0.0);
+        return (0.0, 0.0, 0.0, 0.0, min != 0.0 || max != 0.0);
     }
-    let mitigated = raw_avg * mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg);
-    (mitigated, raw_avg)
+    let mit = mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg);
+    (raw_avg * mit, raw_avg, raw_min * mit, raw_max * mit, true)
+}
+
+fn damage_rolls(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, is_crit: bool) -> f64 {
+    let type_flag = match kind {
+        "Lightning" => "LightningLuckHits",
+        "Chaos" => "ChaosLuckyHits",
+        "Fire" => "FireLuckyHits",
+        "Cold" => "ColdLuckyHits",
+        _ => "",
+    };
+    let ele_lucky = is_elemental_kind(kind) && db.flag(&["ElementalLuckHits"], cfg);
+    let mut chance = if db.flag(&["LuckyHits"], cfg)
+        || (!is_crit && kind == "Lightning" && db.flag(&["LightningNoCritLucky"], cfg))
+        || (is_crit && db.flag(&["CritLucky"], cfg))
+        || (!type_flag.is_empty() && db.flag(&[type_flag], cfg))
+        || ele_lucky
+    {
+        1.0
+    } else {
+        db.sum(ModType::Base, &["LuckyHitsChance"], cfg).min(100.0) / 100.0
+    };
+    if db.flag(&["UnluckyHits"], cfg) {
+        chance -= 1.0;
+    }
+    if db.flag(&["ExtremeLuck"], cfg) {
+        chance *= 2.0;
+    }
+    if db.flag(&["Unexciting"], cfg) {
+        chance = 0.0;
+    }
+    chance
+}
+
+fn is_elemental_kind(kind: &str) -> bool {
+    matches!(kind, "Fire" | "Cold" | "Lightning")
 }
 
 fn eval_hit_pass(
     env: &Env<'_>,
+    skill: &MainSkill<'_>,
     base_calc: &DamageCalc<'_>,
     crit_mult: Option<f64>,
     hit_scale: f64,
     out: &mut Poe1CalcOutput,
-) -> (f64, f64) {
+) -> (f64, f64, f64, f64) {
     let can_hit = base_calc.cfg.flags.contains(ModFlags::HIT);
     let mut pass_cfg = base_calc.cfg.clone();
     pass_cfg
@@ -195,23 +233,35 @@ fn eval_hit_pass(
     };
     let mut total = 0.0;
     let mut phys_raw = 0.0;
+    let mut total_min = 0.0;
+    let mut total_max = 0.0;
     for (index, kind) in DAMAGE_TYPES.iter().enumerate() {
         let blocked = !can_hit
             || base_calc
                 .db
                 .flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &pass_cfg);
-        let (average, raw_avg) = if blocked {
-            (0.0, 0.0)
+        let (average, raw_avg, min, max, can_deal) = if blocked {
+            (0.0, 0.0, 0.0, 0.0, false)
         } else {
             type_average(&calc, env, index, crit_mult, hit_scale)
         };
+        if !skill.is_attack() && can_hit && can_deal {
+            let rolls = damage_rolls(base_calc.db, &pass_cfg, kind, crit_mult.is_some());
+            out.set("allMult", base_calc.table.kept[index] * hit_scale);
+            out.set("DamageRolls", rolls);
+            if crit_mult.is_some() {
+                out.set("CritDamageRolls", rolls);
+            }
+        }
         out.set(&format!("{kind}{key}"), average);
         if *kind == "Physical" {
             phys_raw = raw_avg;
         }
         total += average;
+        total_min += min;
+        total_max += max;
     }
-    (total, phys_raw)
+    (total, phys_raw, total_min, total_max)
 }
 
 /// Sets the per-type averages and returns the average hit, including critical strikes.
@@ -229,6 +279,10 @@ pub(super) fn average_hit(
             out.set(&format!("{kind}HitAverage"), 0.0);
         }
         out.set("impaleStoredHitAvg", 0.0);
+        if !skill.is_attack() {
+            out.set("TotalMin", 0.0);
+            out.set("TotalMax", 0.0);
+        }
         return 0.0;
     }
     let table = ConversionTable::build(db, cfg);
@@ -243,9 +297,14 @@ pub(super) fn average_hit(
         table: &table,
         base,
     };
-    let (crit_total, phys_raw_crit) =
-        eval_hit_pass(env, &base_calc, Some(crit_mult), hit_scale, out);
-    let (hit_total, phys_raw_hit) = eval_hit_pass(env, &base_calc, None, hit_scale, out);
+    let (crit_total, phys_raw_crit, _, _) =
+        eval_hit_pass(env, skill, &base_calc, Some(crit_mult), hit_scale, out);
+    let (hit_total, phys_raw_hit, hit_min, hit_max) =
+        eval_hit_pass(env, skill, &base_calc, None, hit_scale, out);
+    if !skill.is_attack() {
+        out.set("TotalMin", hit_min);
+        out.set("TotalMax", hit_max);
+    }
     let chance = crit / 100.0;
     out.set(
         "impaleStoredHitAvg",

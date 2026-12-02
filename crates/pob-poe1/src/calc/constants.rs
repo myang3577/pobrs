@@ -193,6 +193,13 @@ fn seed_charges(db: &mut ModDB<'_>) {
     for charge in ["Inspiration", "Blood"] {
         add(db, &format!("{charge}ChargesMax"), ModType::Base, 5.0, None);
     }
+    add(db, "MaximumRage", ModType::Base, 30.0, None);
+    add(db, "MaximumFortification", ModType::Base, 20.0, None);
+    db.add_mod(
+        Mod::flag("Fortified")
+            .with_source(SOURCE)
+            .with_tag(ModTag::condition("Fortified")),
+    );
     add(
         db,
         "CritChance",

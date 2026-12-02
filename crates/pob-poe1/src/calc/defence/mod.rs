@@ -10,6 +10,7 @@ mod player_misc;
 mod pool_drain;
 mod pools;
 mod primary;
+mod recoup_degen;
 mod recovery;
 mod resistances;
 mod secondary;
@@ -151,7 +152,7 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 /// Runs the attribute, pool, defence, and regeneration stages.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     charges::add_config_mods(env);
-    charges::calculate(env, out);
+    charges::calculate(env, out, false);
     primary::armour_es_to_life(env);
     attributes(env, out);
     life_and_mana(env, out);
@@ -160,7 +161,8 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     resistances::resistances(env, out);
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.
-    charges::calculate(env, out);
+    charges::calculate(env, out, true);
+    recoup_degen::fortify_and_rage(env, out);
     reservation::output_reservation(env, reserved, out);
     primary::calculate(env, out);
     secondary::blocking(env, out);
@@ -172,4 +174,5 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     player_misc::calculate(env, out);
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
+    recoup_degen::calculate(env, out);
 }

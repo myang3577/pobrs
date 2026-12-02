@@ -9,6 +9,7 @@ const DEFAULT_RESISTANCE_PENALTY: f64 = -60.0;
 
 /// Title-cases `enemyIsBoss` and maps the legacy tiers to current ones (`ConfigTab.lua:855`).
 fn normalize_boss_tier(value: &str) -> String {
+    let value = value.trim();
     let mut title = String::with_capacity(value.len());
     let mut word_start = true;
     for c in value.chars() {
@@ -165,6 +166,7 @@ mod tests {
     #[test]
     fn legacy_boss_names_map_to_current_tiers() {
         assert_eq!(normalize_boss_tier("Shaper"), "Pinnacle");
+        assert_eq!(normalize_boss_tier("  shaper "), "Pinnacle");
         assert_eq!(normalize_boss_tier("sirus"), "Pinnacle");
         assert_eq!(normalize_boss_tier("Uber Atziri"), "Boss");
         assert_eq!(normalize_boss_tier("uber atziri"), "Boss");

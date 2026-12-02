@@ -137,7 +137,7 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     );
 }
 
-/// `Current<Ailment>`: the effect of the ailment on the player (`CalcPerform.lua:3718`).
+/// `Current<Ailment>`: the effect of the ailment on the enemy (`CalcPerform.lua:3718`).
 fn current_ailments(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     for (name, precision) in AILMENTS {
         let value = env
@@ -159,9 +159,17 @@ pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         .unwrap_or(DEFAULT_ENEMY_SPEED);
     let speed_inc = env.enemy_db.sum(ModType::Inc, &["Speed"], &cfg);
     let action_speed = action_speed_mod(env);
-    let time = speed / (1.0 + speed_inc / 100.0) / 1000.0 / action_speed;
+    let speed_scale = 1.0 + speed_inc / 100.0;
+    let time = if speed_scale > 0.0 && action_speed > 0.0 {
+        speed / speed_scale / 1000.0 / action_speed
+    } else {
+        0.0
+    };
     out.set("enemySkillTime", time);
-    out.set("EHPSurvivalTime", out.stat("TotalNumberOfHits") * time);
+    let survival = out.stat("TotalNumberOfHits") * time;
+    if survival.is_finite() {
+        out.set("EHPSurvivalTime", survival);
+    }
 }
 
 /// `calcs.actionSpeedMod` of the enemy.
@@ -182,3 +190,48 @@ fn action_speed_mod(env: &Env<'_>) -> f64 {
 
 /// `data.misc.TemporalChainsEffectCap`.
 const TEMPORAL_CHAINS_CAP: f64 = 75.0;
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::BuildDocument;
+    use pob_core::mod_db::{Mod, ModType};
+    use pob_data_gen::game_data::GameDataBundle;
+    use pob_data_gen::tree::PassiveTreeData;
+
+    use super::*;
+    use crate::calc::setup;
+
+    #[test]
+    fn survival_time_stays_finite_when_enemy_speed_or_action_speed_reaches_zero()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            "<PathOfBuilding><Build className=\"Marauder\"/><Tree><Spec nodes=\"1\"/></Tree></PathOfBuilding>",
+        )?;
+        let tree: PassiveTreeData = serde_json::from_str(
+            r#"{
+                "game":"poe1",
+                "tree_version":"3_30",
+                "upstream_commit":"",
+                "classes":[{"id":0,"name":"Marauder","base_str":32,"base_dex":14,"base_int":14,"start_node":1,"ascendancies":[]}],
+                "groups":[],
+                "nodes":[{"id":1,"name":"Marauder","kind":"class_start","out_edges":[],"in_edges":[],"stats":[],"grant_passive_points":0}]
+            }"#,
+        )?;
+        let data: GameDataBundle = serde_json::from_str(
+            r#"{"game":"poe1","upstream_commit":"","bases":[],"gems":[],"skills":[]}"#,
+        )?;
+        let mut env = setup::build_env(&doc, &tree, &data, None)?;
+        env.enemy_db
+            .add_mod(Mod::number("Speed", ModType::Inc, -100.0));
+        env.enemy_db
+            .add_mod(Mod::number("ActionSpeed", ModType::Inc, -100.0));
+        let mut out = Poe1CalcOutput::default();
+        out.set("TotalNumberOfHits", 5.0);
+        survival_time(&env, &mut out);
+        assert!(out.stat("enemySkillTime").is_finite());
+        assert!(out.stat("EHPSurvivalTime").is_finite());
+        assert_eq!(out.stat("enemySkillTime"), 0.0);
+        assert_eq!(out.stat("EHPSurvivalTime"), 0.0);
+        Ok(())
+    }
+}

@@ -274,6 +274,14 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
         |_| vec![Mod::flag("ElementalResistMaxIsHighestResistMax")],
     ),
     (
+        "your maximum frenzy charges is equal to your maximum power charges",
+        |_| vec![Mod::flag("MaximumFrenzyChargesIsMaximumPowerCharges")],
+    ),
+    (
+        "your maximum endurance charges is equal to your maximum frenzy charges",
+        |_| vec![Mod::flag("MaximumEnduranceChargesIsMaximumFrenzyCharges")],
+    ),
+    (
         "modifiers to maximum @ resistance also apply to maximum @ and @ resistances",
         |c| res_convert(c, "MaxResConvertTo", 100.0),
     ),
@@ -457,4 +465,30 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
             Mod::number("PoisonFaster", ModType::Inc, v),
         ]
     }),
+    ("ignore attribute requirements", |_| {
+        vec![Mod::flag("IgnoreAttributeRequirements")]
+    }),
+    ("has no attribute requirements", |_| {
+        vec![Mod::flag("NoAttributeRequirements")]
+    }),
+    (
+        "items and gems have #% reduced attribute requirements",
+        |c| {
+            vec![Mod::number(
+                "GlobalAttributeRequirements",
+                ModType::Inc,
+                -num(c),
+            )]
+        },
+    ),
+    (
+        "items and gems have #% increased attribute requirements",
+        |c| {
+            vec![Mod::number(
+                "GlobalAttributeRequirements",
+                ModType::Inc,
+                num(c),
+            )]
+        },
+    ),
 ];

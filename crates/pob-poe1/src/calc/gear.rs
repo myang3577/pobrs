@@ -34,6 +34,7 @@ pub(super) struct SlotItem {
     pub(super) defences: Option<ItemDefences>,
     pub(super) weapon: Option<WeaponData>,
     pub(super) abyssal_sockets: u32,
+    pub(super) req: [f64; 3],
 }
 
 /// Builds the base item table used by the item parser.
@@ -160,6 +161,38 @@ fn is_local_defence(m: &Mod, is_shield: bool) -> bool {
         && kind
         && (LOCAL_DEFENCE_NAMES.contains(&m.name.as_str())
             || (is_shield && m.name == "BlockChance"))
+}
+
+fn is_local_req(m: &Mod) -> bool {
+    let plain = m.tags.is_empty() && m.keyword_flags.is_empty() && m.flags.is_empty();
+    plain
+        && matches!(
+            m.name.as_str(),
+            "StrRequirement" | "DexRequirement" | "IntRequirement" | "NoAttributeRequirements"
+        )
+}
+
+fn item_requirements(item: &ParsedItem, mods: &[Mod]) -> [f64; 3] {
+    if mods
+        .iter()
+        .any(|m| m.name == "NoAttributeRequirements" && m.mod_type == ModType::Flag)
+    {
+        return [0.0; 3];
+    }
+    let no_int = matches!(
+        item.name.as_str(),
+        "Tabula Rasa" | "Skin of the Loyal" | "Skin of the Lords" | "The Apostate"
+    );
+    let calc = |base: u32, name: &str| {
+        let base_val = f64::from(base) + sum(mods, &[name], ModType::Base);
+        let inc = sum(mods, &[name], ModType::Inc);
+        (base_val * (1.0 + inc / 100.0)).floor().max(0.0)
+    };
+    [
+        calc(item.str_req, "StrRequirement"),
+        calc(item.dex_req, "DexRequirement"),
+        calc(if no_int { 0 } else { item.int_req }, "IntRequirement"),
+    ]
 }
 
 fn sum(mods: &[Mod], names: &[&str], mod_type: ModType) -> f64 {
@@ -385,6 +418,8 @@ pub(super) fn process(
         .and_then(|name| data.base_by_name(name));
     let source = format!("Item:{}:{}", raw.id, parsed.name);
     let mods = fill_socketed_in(slot, item_mods_for(&parsed, parser, &source));
+    let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
+    let req = item_requirements(&parsed, &local_req);
     let mod_abyssal = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
     let item_abyssal = parsed
         .sockets
@@ -401,6 +436,7 @@ pub(super) fn process(
         defences: None,
         weapon: None,
         abyssal_sockets,
+        req,
     };
     let global = if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
         let (local, mut global): (Vec<_>, Vec<_>) = mods

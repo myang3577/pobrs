@@ -7,7 +7,7 @@ use super::conversion::ConversionTable;
 use super::damage::{DamageCalc, TYPE_FLAGS, base_range};
 use super::dot::{
     DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_skill_dot, dot_effective_mult,
-    dot_multiplier,
+    dot_multiplier, finalize_combined_dps,
 };
 use super::skill::MainSkill;
 use crate::calc::modlib::modifier;
@@ -156,6 +156,9 @@ fn read_chances(
     out.set("IgniteChanceOnHit", ignite_hit);
     out.set("IgniteChanceOnCrit", ignite_crit);
     let cc = crit_chance / 100.0;
+    if skill.is_attack() {
+        out.set("BleedChance", bleed_hit * (1.0 - cc) + bleed_crit * cc);
+    }
     out.set("ImpaleChance", impale_hit * (1.0 - cc) + impale_crit * cc);
     out.set("ImpaleChanceOnCrit", impale_crit);
     Chances {
@@ -452,7 +455,7 @@ pub(super) fn calculate(
     let chances = read_chances(skill, db, cfg, crit_chance, out);
     let bleed_dps = calc_bleed(env, db, cfg, chances, &state, out);
     let total_poison_dps = calc_poison(env, db, cfg, chances, &state, out);
-    let ignite_dps = calc_ignite(env, db, cfg, chances, &state, out);
+    let ignite_dps = calc_ignite(env, skill.is_attack(), db, cfg, chances, &state, out);
     let impale_dps = calc_impale(
         env,
         db,
@@ -468,24 +471,18 @@ pub(super) fn calculate(
         out,
     );
     let total_dot = calc_skill_dot(env, skill, db, cfg);
-    let total_dot_dps = (total_dot + total_poison_dps + ignite_dps + bleed_dps).min(DOT_DPS_CAP);
-    let cull = super::cull::multiplier(db, cfg, out);
-    let plain_dps = total_dps + impale_dps + total_dot_dps;
-
-    out.set("WithBleedDPS", total_dps + bleed_dps);
-    out.set("WithIgniteDPS", total_dps + ignite_dps);
-    out.set("WithPoisonDPS", total_dps + total_poison_dps);
-    out.set("TotalDot", total_dot);
-    if total_dot > 0.0 {
-        out.set("WithDotDPS", total_dps + total_dot);
-    }
-    out.set("TotalDotDPS", total_dot_dps);
-    // Upstream uses the average damage instead of `TotalDPS` only when a skill shows averages.
-    out.set("CombinedAvg", total_dps);
-    out.set("TotalDotInstance", total_dot);
-    out.set("TotalDotCalcSection", total_dot);
-    out.set("CullingDPS", plain_dps * (cull - 1.0));
-    out.set("CombinedDPS", plain_dps * cull);
+    let cull = finalize_combined_dps(
+        &skill.skill.id,
+        db,
+        cfg,
+        total_dps,
+        bleed_dps,
+        total_poison_dps,
+        ignite_dps,
+        impale_dps,
+        total_dot,
+        out,
+    );
 
     AilmentSummary {
         bleed_dps,

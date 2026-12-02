@@ -1,14 +1,214 @@
-//! Skill outputs without a hit calculation: burst, warcry, impale and totem durations, and the
-//! trap and mine limits.
+//! Skill outputs without a hit calculation: burst, warcry, impale and totem durations,
+//! projectile/chain/pierce/fork/split counts, melee range, aura/reservation mods, and limits.
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::SERVER_TICK_RATE;
-use crate::calc::modlib::modifier;
+use super::skill::MainSkill;
+use crate::calc::modlib::{modifier, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
 
-/// Sets burst, warcry, duration, and limit stats that do not depend on the hit damage.
-pub(super) fn calculate(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+fn proj_delta(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    if db.flag(&["SingleProjectile"], cfg) {
+        0.0
+    } else {
+        ((db.sum(ModType::Base, &["ProjectileCount"], cfg) - 1.0)
+            * db.more(&["ProjectileCount"], cfg))
+        .floor()
+    }
+}
+
+fn calc_chaining(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    if db.flag(&["CannotChain", "NoAdditionalChains"], cfg) {
+        out.text
+            .insert("ChainMaxString".to_owned(), "Cannot chain".to_owned());
+        return;
+    }
+    let names: &[&str] = if skill.is_projectile() {
+        &["ChainCountMax"]
+    } else {
+        &["ChainCountMax", "BeamChainCountMax"]
+    };
+    let mut chain_max = db.sum(ModType::Base, names, cfg);
+    if db.flag(&["AdditionalProjectilesAddChainsInstead"], cfg) {
+        chain_max += proj_delta(db, cfg);
+    }
+    chain_max *= db.more(&["ChainCountMax"], cfg);
+    out.set("ChainMax", chain_max);
+    out.set("ChainMaxString", chain_max);
+    let chain = chain_max.min(db.sum(ModType::Base, &["ChainCount"], cfg));
+    out.set("Chain", chain);
+    out.set("ChainRemaining", (chain_max - chain).max(0.0));
+}
+
+fn calc_split(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    if db.flag(&["CannotSplit"], cfg) || skill.has_type("ProjectileNumber") {
+        return;
+    }
+    let split = [
+        db.sum(ModType::Base, &["SplitCount"], cfg),
+        env.enemy_db.sum(ModType::Base, &["SelfSplitCount"], cfg),
+        if db.flag(&["AdditionalProjectilesAddSplitsInstead"], cfg) {
+            proj_delta(db, cfg)
+        } else {
+            0.0
+        },
+        if db.flag(&["AdditionalChainsAddSplitsInstead"], cfg) {
+            db.sum(ModType::Base, &["ChainCountMax"], cfg)
+        } else {
+            0.0
+        },
+    ]
+    .into_iter()
+    .sum::<f64>();
+    out.set("SplitCount", split);
+    out.set("SplitCountString", split);
+}
+
+fn calc_fork(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    if db.flag(&["CannotFork"], cfg) {
+        out.text
+            .insert("ForkCountString".to_owned(), "Cannot fork".to_owned());
+    } else if db.flag(&["ForkOnce"], cfg) {
+        let cap = if db.flag(&["ForkTwice"], cfg) {
+            2.0
+        } else {
+            1.0
+        };
+        let fork_max = db.sum(ModType::Base, &["ForkCountMax"], cfg).min(cap);
+        let forked = fork_max.min(db.sum(ModType::Base, &["ForkedCount"], cfg));
+        out.set("ForkCountMax", fork_max);
+        out.set("ForkedCount", forked);
+        out.set("ForkCountString", fork_max);
+        out.set("ForkRemaining", (fork_max - forked).max(0.0));
+    } else {
+        out.text
+            .insert("ForkCountString".to_owned(), "0".to_owned());
+    }
+}
+
+fn calc_pierce(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    if db.flag(&["CannotPierce"], cfg) {
+        out.set("PierceCount", 0.0);
+        out.text
+            .insert("PierceCountString".to_owned(), "Cannot pierce".to_owned());
+        return;
+    }
+    if db.flag(&["PierceAllTargets"], cfg)
+        || env
+            .enemy_db
+            .flag(&["AlwaysPierceSelf"], &EvalConfig::default())
+    {
+        out.set("PierceCount", 100.0);
+        out.text
+            .insert("PierceCountString".to_owned(), "All targets".to_owned());
+    } else {
+        let pierce = db.sum(ModType::Base, &["PierceCount"], cfg);
+        out.set("PierceCount", pierce);
+        out.set("PierceCountString", pierce);
+    }
+    let pierced = out
+        .stat("PierceCount")
+        .min(db.sum(ModType::Base, &["PiercedCount"], cfg));
+    out.set("PiercedCount", pierced);
+}
+
+fn calc_projectile(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let proj_count = if db.flag(&["NoAdditionalProjectiles", "SingleProjectile"], cfg) {
+        1.0
+    } else {
+        let proj_min = db.sum(ModType::Base, &["ProjectileCountMinimum"], cfg);
+        let proj_max = db
+            .override_val(&["ProjectileCountMaximum"], cfg)
+            .and_then(|v| v.as_number())
+            .unwrap_or(f64::INFINITY);
+        let proj = (db.sum(ModType::Base, &["ProjectileCount"], cfg)
+            * db.more(&["ProjectileCount"], cfg))
+        .floor();
+        proj.min(proj_max).max(proj_min)
+    };
+    out.set("ProjectileCount", proj_count);
+    calc_split(env, skill, db, cfg, out);
+    calc_fork(db, cfg, out);
+    calc_pierce(env, db, cfg, out);
+    out.set(
+        "ProjectileSpeedMod",
+        modifier(db, cfg, &["ProjectileSpeed"]),
+    );
+}
+
+fn reservation_mod_for(db: &dyn ModStore, cfg: &EvalConfig, pool: &str, support_mult: f64) -> f64 {
+    let res_mod = modifier(db, cfg, &[&format!("{pool}Reserved"), "Reserved"]);
+    if support_mult <= 0.0 || res_mod <= 0.0 {
+        return 0.0;
+    }
+    let eff = modifier(
+        db,
+        cfg,
+        &[
+            &format!("{pool}ReservationEfficiency"),
+            "ReservationEfficiency",
+        ],
+    )
+    .max(0.0);
+    if eff > 0.0 {
+        res_mod * support_mult / eff
+    } else {
+        0.0
+    }
+}
+
+fn calc_aura_and_reservation(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    if skill.has_type("Aura") {
+        let on_self = !(skill_data_flag(db, cfg, "auraCannotAffectSelf")
+            || skill.has_type("AuraAffectsEnemies"));
+        let names: &[&str] = if on_self {
+            &["AuraEffect", "SkillAuraEffectOnSelf"]
+        } else {
+            &["AuraEffect"]
+        };
+        out.set("AuraEffectMod", modifier(db, cfg, names));
+    }
+    if skill.has_type("HasReservation") && !skill.has_type("ReservationBecomesCost") {
+        let support_mult = skill.support_mana_multiplier(db, cfg);
+        for pool in ["Life", "Mana"] {
+            let val = reservation_mod_for(db, cfg, pool, support_mult);
+            out.set(&format!("{pool}ReservedMod"), val);
+        }
+    }
+}
+
+/// Sets burst, warcry, projectile/range, aura/reservation, duration, and limit stats.
+pub(super) fn calculate(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
     let average = out.stat("AverageDamage");
     out.set("AverageBurstHits", 1.0);
     out.set("AverageBurstDamage", average);
@@ -32,6 +232,39 @@ pub(super) fn calculate(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcO
     ] {
         out.set(name, 0.0);
     }
+    for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
+        if let Some(&val) = env.db.state.multipliers.get(key)
+            && val > 0.0
+        {
+            out.set(key, val);
+        }
+    }
+    if skill.has_type("Chains") || skill.is_projectile() {
+        calc_chaining(skill, db, cfg, out);
+    }
+    if skill.is_projectile() {
+        calc_projectile(env, skill, db, cfg, out);
+    }
+    if skill.is_melee() && skill.has_type("MeleeSingleTarget") {
+        let range = match skill.weapon.as_ref().and_then(|w| w.range) {
+            Some(r) => {
+                r + db.sum(ModType::Base, &["MeleeWeaponRange"], cfg)
+                    + 10.0 * db.sum(ModType::Base, &["MeleeWeaponRangeMetre"], cfg)
+            }
+            None => {
+                6.0 + db.sum(ModType::Base, &["UnarmedRange"], cfg)
+                    + 10.0 * db.sum(ModType::Base, &["UnarmedRangeMetre"], cfg)
+            }
+        };
+        let weapon_range = range + 2.0;
+        out.set("WeaponRange", weapon_range);
+        out.set("WeaponRangeMetre", weapon_range / 10.0);
+        out.set(
+            "StrikeTargets",
+            1.0 + db.sum(ModType::Base, &["AdditionalStrikeTarget"], cfg),
+        );
+    }
+    calc_aura_and_reservation(skill, db, cfg, out);
     let impale_mod = modifier(db, cfg, &["ImpaleDuration"]).max(0.0);
     out.set("ImpaleDurationMod", impale_mod);
     out.set(

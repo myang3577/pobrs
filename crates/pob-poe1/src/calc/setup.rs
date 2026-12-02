@@ -141,14 +141,30 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
             enemy_db.state.set_condition(enemy_cond, value);
         }
     }
-    if config.flag("buffOnslaught") {
-        db.state.set_condition("Onslaught", true);
+    for (flag_name, cond_name) in [
+        ("buffOnslaught", "Onslaught"),
+        ("buffArcaneSurge", "AffectedByArcaneSurge"),
+        ("buffFortification", "Fortified"),
+        ("buffTailwind", "Tailwind"),
+        ("buffPhasing", "Phasing"),
+        ("buffAdrenaline", "Adrenaline"),
+        ("buffUnholyMight", "UnholyMight"),
+        ("buffChaoticMight", "ChaoticMight"),
+    ] {
+        if config.flag(flag_name) {
+            db.state.set_condition(cond_name, true);
+        }
     }
-    if config.flag("buffArcaneSurge") {
-        db.state.set_condition("AffectedByArcaneSurge", true);
+    if let Some(fort) = config.input_number("overrideFortification")
+        && fort > 0.0
+    {
+        db.add_mod(
+            Mod::number("FortificationStacks", ModType::Override, fort).with_source("Config"),
+        );
     }
     for (name, value) in config.multipliers() {
-        db.state.set_multiplier(name, value);
+        let key = if name == "Rage" { "RageStack" } else { name };
+        db.state.set_multiplier(key, value);
     }
 }
 
