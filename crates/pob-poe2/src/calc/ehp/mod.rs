@@ -6,6 +6,7 @@ mod extra;
 mod hitpool;
 mod misc;
 mod pools;
+mod recoup;
 mod recovery;
 mod taken;
 
@@ -17,7 +18,9 @@ use self::damage_chance::configured_damage_chance;
 pub(in crate::calc) use self::extra::emit_pre_defence_gear;
 pub(super) use self::hitpool::reservations as calculate_reservations;
 pub(super) use self::misc::emit_misc_defence;
-use self::pools::{PoolInfo, max_hit_for_type, number_of_hits_to_die, pools_info};
+use self::pools::{
+    PoolInfo, max_hit_for_type, number_of_hits_to_die, number_of_hits_to_die_tracked, pools_info,
+};
 pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -436,7 +439,13 @@ fn record_ehp(
     out.set("ConfiguredDamageChance", dmg_info.configured_damage_chance);
     let mitigated_taken: [f64; TYPE_COUNT] =
         std::array::from_fn(|i| taken_hits[i] * dmg_info.per_type_mult[i]);
-    let mitigated_hits = number_of_hits_to_die(env, out, pools, &mitigated_taken);
+    let track_recoup = number(out, "anyRecoup") > 0.0;
+    let mut recoupable = [0.0; TYPE_COUNT];
+    let mitigated_hits = if track_recoup {
+        number_of_hits_to_die_tracked(env, out, pools, &mitigated_taken, &mut recoupable)
+    } else {
+        number_of_hits_to_die(env, out, pools, &mitigated_taken)
+    };
     let enemy_skill_time = enemy_skill_time(env);
     out.set("enemySkillTime", enemy_skill_time);
     if mitigated_hits.is_finite() && configured_not_hit < 100.0 {
@@ -447,6 +456,9 @@ fn record_ehp(
             out.set("TotalNumberOfHits", total_hits);
             out.set("TotalEHP", ehp);
             out.set("EHPSurvivalTime", total_hits * enemy_skill_time);
+            if track_recoup {
+                recoup::record_recoup(env, out, &recoupable);
+            }
         }
     }
 }
