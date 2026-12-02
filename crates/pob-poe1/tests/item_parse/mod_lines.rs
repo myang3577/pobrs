@@ -1,0 +1,266 @@
+//! Mod line tags, flags, variants, and ranges.
+
+use pob_poe1::item::{ParseOptions, ParsedItem};
+
+use crate::{parse, raw};
+
+#[test]
+fn tags_prefix() {
+    let item = parse("{tags:life,physical_damage}+8 to Strength");
+    assert_eq!(item.explicit_mods[0].tags.tags, ["life", "physical_damage"]);
+    assert_eq!(item.explicit_mods[0].text, "+8 to Strength");
+}
+
+#[test]
+fn variant_prefix() {
+    let item = parse(
+        "Variant: a\nVariant: b\nVariant: c\nSelected Variant: 2\n\
+         {variant:1}+8 to Strength\n{variant:2,3}+10 to Strength",
+    );
+    assert_eq!(item.selected_variant, Some(2));
+    assert_eq!(item.explicit_mods[0].tags.variant, Some(vec![1]));
+    assert_eq!(item.explicit_mods[1].tags.variant, Some(vec![2, 3]));
+    assert!(!item.mod_line_active(&item.explicit_mods[0].tags));
+    assert!(item.mod_line_active(&item.explicit_mods[1].tags));
+}
+
+#[test]
+fn alt_variant_activates_lines() {
+    let item = parse(
+        "Variant: a\nVariant: b\nVariant: c\nHas Alt Variant: true\nSelected Variant: 1\n\
+         Selected Alt Variant: 3\n{variant:3}+8 to Strength\n{variant:2}+9 to Strength",
+    );
+    assert!(item.mod_line_active(&item.explicit_mods[0].tags));
+    assert!(!item.mod_line_active(&item.explicit_mods[1].tags));
+}
+
+#[test]
+fn duplicate_variants_count_twice() {
+    let item = parse(
+        "Variant: a\nVariant: b\nHas Alt Variant: true\nAllow Duplicate Variants: true\n\
+         Selected Variant: 2\nSelected Alt Variant: 2\n{variant:2}+8 to Strength",
+    );
+    assert_eq!(item.mod_line_variant_count(&item.explicit_mods[0].tags), 2);
+}
+
+#[test]
+fn range_prefix() {
+    let item = parse("{range:0.8}+(8-12) to Strength");
+    let line = &item.explicit_mods[0];
+    assert_eq!(line.tags.range, Some(0.8));
+    assert_eq!(line.text, "+(8-12) to Strength");
+    assert!(item.advanced_copy);
+}
+
+#[test]
+fn default_range_is_half() {
+    assert_eq!(
+        parse("+8 to Strength").explicit_mods[0].tags.range,
+        Some(0.5)
+    );
+}
+
+#[test]
+fn line_flags_by_prefix_and_suffix() {
+    type Flag = fn(&pob_poe1::item::ItemModTags) -> bool;
+    let cases: [(&str, Flag); 7] = [
+        ("crafted", |t| t.crafted),
+        ("fractured", |t| t.fractured),
+        ("custom", |t| t.custom),
+        ("eater", |t| t.eater),
+        ("exarch", |t| t.exarch),
+        ("synthesis", |t| t.synthesis),
+        ("unscalable", |t| t.unscalable),
+    ];
+    for (name, flag) in cases {
+        let item = parse(&format!("{{{name}}}+8 to Strength"));
+        assert!(flag(&item.explicit_mods[0].tags), "{{{name}}}");
+    }
+    for (name, flag) in cases.iter().take(2) {
+        let item = parse(&format!("+8 to Strength ({name})"));
+        assert!(flag(&item.explicit_mods[0].tags), "({name})");
+        assert_eq!(item.explicit_mods[0].text, "+8 to Strength");
+    }
+    let item = parse("+8 to Strength - Unscalable Value");
+    assert!(item.explicit_mods[0].tags.unscalable);
+    assert_eq!(item.explicit_mods[0].text, "+8 to Strength");
+}
+
+#[test]
+fn section_flags_choose_the_list() {
+    let item = parse("{crucible}+8 to Strength");
+    assert!(item.crucible_mods[0].tags.crucible);
+    let item = parse("+8 to Strength (crucible)");
+    assert_eq!(item.crucible_mods.len(), 1);
+    let item = parse("{scourge}+8 to Strength");
+    assert!(item.scourge_mods[0].tags.scourge);
+    let item = parse("+8 to Strength (scourge)");
+    assert_eq!(item.scourge_mods.len(), 1);
+    let item = parse("+8 to Strength (implicit)");
+    assert!(item.implicit_mods[0].tags.implicit);
+    let item = parse("+8 to Strength (enchant)");
+    assert_eq!(item.enchants.len(), 1);
+    assert!(item.enchants[0].tags.crafted && item.enchants[0].tags.implicit);
+}
+
+#[test]
+fn disabled_and_mutated_lines() {
+    assert!(
+        parse("{disabled}+100 to maximum Life").explicit_mods[0]
+            .tags
+            .disabled
+    );
+    let item =
+        ParsedItem::parse("Rarity: Unique\nMageblood\nHeavy Belt\n{mutated}+8 to Strength\n");
+    assert!(item.foulborn);
+    assert_eq!(item.title.as_deref(), Some("Foulborn Mageblood"));
+    assert_eq!(item.name, "Foulborn Mageblood, Heavy Belt");
+}
+
+#[test]
+fn reminder_text_is_not_a_modifier() {
+    let item = parse("+8 to Strength\n(This is reminder\ntext that spans lines)\n+9 to Dexterity");
+    assert_eq!(item.explicit_mods.len(), 2);
+}
+
+#[test]
+fn rolls_in_advanced_copy_ranges() {
+    let item = ParsedItem::parse(&raw("+30(20-40)% to Fire Resistance", "Plate Vest"));
+    let line = &item.explicit_mods[0];
+    assert_eq!(line.text, "+(20-40)% to Fire Resistance");
+    assert_eq!(line.tags.range, Some(0.5));
+    assert!(line.tags.range_from_value);
+    let item = parse("+36(20-40)% to Fire Resistance");
+    assert_eq!(item.explicit_mods[0].tags.range, Some(0.8));
+}
+
+#[test]
+fn independent_rolls_keep_values() {
+    let item = parse("Adds 5(1-10) to 90(80-100) Fire Damage");
+    assert_eq!(item.explicit_mods[0].text, "Adds 5 to 90 Fire Damage");
+}
+
+#[test]
+fn fixed_base_values_and_enum_ranges() {
+    let item = parse("+10(10)% to Cold Resistance");
+    assert_eq!(item.explicit_mods[0].text, "+10% to Cold Resistance");
+    let item = parse("Has a (Cold-Fire) Aura");
+    assert_eq!(item.explicit_mods[0].text, "Has a Aura");
+}
+
+#[test]
+fn catalyst_scalar_applies_to_matching_tags() {
+    let item = parse(
+        "Catalyst: Prismatic\nCatalystQuality: 20\n{tags:resistance}+10% to Fire Resistance\n\
+         {tags:life}+8 to maximum Life",
+    );
+    assert_eq!(item.explicit_mods[0].tags.value_scalar, Some(1.2));
+    assert_eq!(item.explicit_mods[1].tags.value_scalar, Some(1.0));
+    let item = parse("Quality (Life and Mana Modifiers): +10% (augmented)");
+    assert_eq!(item.catalyst, Some(4));
+    assert_eq!(item.catalyst_quality, Some(10));
+}
+
+#[test]
+fn advanced_copy_headers_add_flags_and_tags() {
+    let text = "Rarity: Rare\nName\nPlate Vest\n--------\nItem Level: 80\n--------\n\
+        { Prefix Modifier \"Hale\" (Tier: 1) - Life }\n+50(40-60) to maximum Life\n\
+        { Fractured Suffix Modifier \"of Fire\" (Tier: 2) - Elemental, Fire, Resistance }\n\
+        +30% to Fire Resistance\n\
+        { Master Crafted Prefix Modifier \"Upgraded\" - Mana }\n+20 to maximum Mana\n";
+    let item = ParsedItem::parse(text);
+    assert!(item.advanced_copy);
+    assert_eq!(item.explicit_mods.len(), 3);
+    // Fractured lines sort first and crafted lines last.
+    assert!(item.explicit_mods[0].tags.fractured && item.explicit_mods[0].tags.suffix);
+    assert_eq!(
+        item.explicit_mods[0].tags.tags,
+        ["elemental", "fire", "resistance"]
+    );
+    assert!(item.explicit_mods[2].tags.crafted);
+    assert_eq!(item.explicit_mods[1].tags.range, Some(0.5));
+}
+
+#[test]
+fn in_game_sections_split_implicit_and_explicit() {
+    let text = "Item Class: Body Armours\nRarity: Rare\nDoom Shell\nPlate Vest\n--------\n\
+        Item Level: 80\n--------\n+10 to Strength (implicit)\n--------\n+50 to maximum Life\n\
+        +20% to Fire Resistance\n--------\nCorrupted\n";
+    let item = ParsedItem::parse(text);
+    assert_eq!(item.item_class.as_deref(), Some("Body Armours"));
+    assert_eq!(item.implicit_mods.len(), 1);
+    assert_eq!(item.explicit_mods.len(), 2);
+    assert!(item.corrupted);
+}
+
+#[test]
+fn mod_ranges_apply_in_list_order() {
+    use pob_core::build_xml::{ModRange, RawItem};
+    let raw_item = RawItem {
+        id: 1,
+        variant: None,
+        variant_alt: None,
+        variant_alt2: None,
+        variant_alt3: None,
+        variant_alt4: None,
+        variant_alt5: None,
+        text: raw(
+            "Implicit\u{73}: 1\n+(1-10) to Strength\n+(5-9) to Dexterity\n+(2-4) to Intelligence",
+            "Plate Vest",
+        ),
+        mod_ranges: vec![
+            ModRange { id: 1, range: 0.1 },
+            ModRange { id: 2, range: 0.2 },
+            ModRange { id: 3, range: 0.3 },
+        ],
+    };
+    let item = ParsedItem::from_raw_item(&raw_item, &ParseOptions::default());
+    assert_eq!(item.implicit_mods[0].tags.range, Some(0.1));
+    assert_eq!(item.explicit_mods[0].tags.range, Some(0.2));
+    assert_eq!(item.explicit_mods[1].tags.range, Some(0.3));
+    // More ranges than lines means the ids are stale. Keep text ranges.
+    let mut stale = raw_item.clone();
+    stale.mod_ranges.push(ModRange { id: 4, range: 0.9 });
+    let item = ParsedItem::from_raw_item(&stale, &ParseOptions::default());
+    assert_eq!(item.explicit_mods[0].tags.range, Some(0.5));
+}
+
+#[test]
+fn raw_item_attributes_seed_variants() {
+    use pob_core::build_xml::RawItem;
+    let raw_item = RawItem {
+        id: 1,
+        variant: Some(2),
+        variant_alt: Some(1),
+        variant_alt2: None,
+        variant_alt3: None,
+        variant_alt4: None,
+        variant_alt5: None,
+        text: raw(
+            "Variant: a\nVariant: b\n{variant:2}+8 to Strength",
+            "Plate Vest",
+        ),
+        mod_ranges: Vec::new(),
+    };
+    let item = ParsedItem::from_raw_item(&raw_item, &ParseOptions::default());
+    assert_eq!(item.selected_variant, Some(2));
+    assert_eq!(item.selected_variant_alt[0], Some(1));
+    assert!(item.mod_line_active(&item.explicit_mods[0].tags));
+}
+
+#[test]
+fn variant_groups_select_distinct_variants() {
+    let item = parse(
+        "Version: Old\nVersion: New\nVariant: A\nVariant: B\nSelected Version: 2\n\
+         {variant:1}{group:1}+1 to Strength\n{variant:2}{group:1}+2 to Strength\n\
+         {variant:1}{group:2}+3 to Strength\n{variant:2}{group:2}+4 to Strength",
+    );
+    let selection = &item.variant_selection;
+    assert!(selection.uses_variant_groups);
+    assert_eq!(selection.selected_version, Some(2));
+    assert_eq!(selection.group_selections.get(&1), Some(&1));
+    assert_eq!(selection.group_selections.get(&2), Some(&2));
+    assert_eq!(item.variant_group_options(1, true), [1]);
+    assert!(item.mod_line_active(&item.explicit_mods[0].tags));
+    assert!(!item.mod_line_active(&item.explicit_mods[1].tags));
+}
