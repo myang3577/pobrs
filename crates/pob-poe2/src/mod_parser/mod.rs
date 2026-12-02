@@ -1,0 +1,222 @@
+//! `PoE` 2 core modifier text parser (`ModParser.lua` upstream).
+//!
+//! The parser covers core stats, resistances, damage, regeneration, thresholds, and keystones.
+//! Special lines, skill names, per-stat tags, and most conditions are not ported yet. A line the
+//! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
+
+mod forms;
+mod scan;
+mod tables;
+
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType};
+
+use forms::{Form, Parsed, parse_form};
+use scan::{scan, squash};
+use tables::{CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry};
+
+/// Result of parsing one modifier line.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ParseResult {
+    /// Mods the line produced.
+    pub mods: Vec<Mod>,
+    /// Text the parser could not read. `None` when the whole line was read.
+    pub unparsed_remainder: Option<String>,
+}
+
+impl ParseResult {
+    /// Returns `true` when the parser read the whole line and made at least one mod.
+    #[must_use]
+    pub fn is_complete(&self) -> bool {
+        !self.mods.is_empty() && self.unparsed_remainder.is_none()
+    }
+
+    fn unparsed(line: &str) -> Self {
+        Self {
+            mods: Vec::new(),
+            unparsed_remainder: Some(squash(line)),
+        }
+    }
+}
+
+/// Parses one modifier line, such as `+10% to Fire Resistance`.
+#[must_use]
+pub fn parse_mod(line: &str) -> ParseResult {
+    let lower = squash(&line.to_lowercase());
+    if let Some(name) = KEYSTONES.iter().find(|name| name.to_lowercase() == lower) {
+        return ParseResult {
+            mods: keystone_mods(name),
+            unparsed_remainder: None,
+        };
+    }
+    if let Some(result) = parse_special(&lower) {
+        return result;
+    }
+    let Some(parsed) = parse_form(&lower) else {
+        return ParseResult::unparsed(&lower);
+    };
+    build_mods(parsed)
+}
+
+/// Parses lines with fixed wording: charm slots.
+fn parse_special(lower: &str) -> Option<ParseResult> {
+    if lower == "cannot use charms" {
+        return Some(ParseResult {
+            mods: vec![Mod::number("CharmLimit", ModType::Override, 0.0)],
+            unparsed_remainder: None,
+        });
+    }
+    let count = lower.strip_prefix("has ").unwrap_or(lower);
+    let count = count.strip_prefix('+').unwrap_or(count);
+    let (count, tail) = count.split_once(' ')?;
+    matches!(tail, "charm slot" | "charm slots").then_some(())?;
+    Some(ParseResult {
+        mods: vec![Mod::number(
+            "CharmLimit",
+            ModType::Base,
+            count.parse().ok()?,
+        )],
+        unparsed_remainder: None,
+    })
+}
+
+/// Returns the mods of an allocated keystone: the `Keystone` list entry and its condition.
+#[must_use]
+pub fn keystone_mods(name: &str) -> Vec<Mod> {
+    let condition: String = name
+        .split(' ')
+        .map(|word| {
+            let mut chars = word.chars();
+            chars
+                .next()
+                .map_or_default(|first| first.to_uppercase().chain(chars).collect::<String>())
+        })
+        .collect();
+    vec![
+        Mod::new("Keystone", ModType::List, name.into()),
+        Mod::flag(&format!("Condition:Have{condition}")),
+    ]
+}
+
+/// Parses a line and tags every mod with `source`, for example `Item:Foo`.
+#[must_use]
+pub fn parse_mod_with_source(line: &str, source: &str) -> ParseResult {
+    let mut result = parse_mod(line);
+    for m in &mut result.mods {
+        m.source = Some(source.to_owned());
+    }
+    result
+}
+
+/// Mod type and value of a form, or `None` for forms that carry their own names.
+fn typed_value(form: &Form) -> Option<(ModType, f64)> {
+    match *form {
+        Form::Inc(v) => Some((ModType::Inc, v)),
+        Form::More(v) => Some((ModType::More, v)),
+        Form::Base(v) => Some((ModType::Base, v)),
+        Form::Damage(_) | Form::Regen(_) => None,
+    }
+}
+
+/// Name entry for forms with their own names.
+fn own_names(form: &Form) -> Option<(Vec<Mod>, KeywordFlags)> {
+    match form {
+        Form::Damage(d) => Some((
+            vec![
+                Mod::number(&format!("{}Min", d.kind), ModType::Base, d.min),
+                Mod::number(&format!("{}Max", d.kind), ModType::Base, d.max),
+            ],
+            d.keyword_flags,
+        )),
+        Form::Regen(r) => {
+            let suffix = if r.percent { "RegenPercent" } else { "Regen" };
+            Some((
+                vec![Mod::number(
+                    &format!("{}{suffix}", r.resource),
+                    ModType::Base,
+                    r.amount,
+                )],
+                KeywordFlags::NONE,
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// Reads condition and keyword phrases after the stat name and applies them to `mods`.
+fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFlags) -> String {
+    let mut keywords = keyword_flags;
+    if let Some((flags, rest)) = scan(&line, KEYWORDS) {
+        keywords |= *flags;
+        line = rest;
+    }
+    let mut tags = Vec::new();
+    while let Some(((_, var, neg), rest)) = scan_condition(&line) {
+        tags.push(ModTag::Condition {
+            var: (*var).to_owned(),
+            neg: *neg,
+        });
+        line = rest;
+    }
+    for m in mods {
+        m.keyword_flags |= keywords;
+        m.tags.extend(tags.iter().cloned());
+    }
+    line
+}
+
+/// Scans for one condition phrase.
+fn scan_condition(line: &str) -> Option<(&'static (&'static str, &'static str, bool), String)> {
+    CONDITIONS
+        .iter()
+        .filter_map(|entry| Some((line.find(entry.0)?, entry)))
+        .min_by_key(|(start, entry)| (*start, usize::MAX - entry.0.len()))
+        .map(|(start, entry)| {
+            let end = start + entry.0.len();
+            let rest = format!(
+                "{} {}",
+                line.get(..start).unwrap_or_default(),
+                line.get(end..).unwrap_or_default()
+            );
+            (entry, rest)
+        })
+}
+
+/// Builds the mods of a parsed form.
+fn build_mods(parsed: Parsed) -> ParseResult {
+    let Parsed { form, rest } = parsed;
+    if let Some((mut mods, keywords)) = own_names(&form) {
+        let rest = apply_modifiers(&mut mods, rest, keywords);
+        return finish(mods, &rest);
+    }
+    let Some((mod_type, value)) = typed_value(&form) else {
+        return ParseResult::unparsed(&rest);
+    };
+    let Some((entry, rest)) = scan(&rest, NAMES) else {
+        return ParseResult::unparsed(&rest);
+    };
+    let mut mods = named_mods(entry, mod_type, value);
+    let rest = apply_modifiers(&mut mods, rest, KeywordFlags::NONE);
+    finish(mods, &rest)
+}
+
+/// Creates one mod per stat name of `entry`.
+fn named_mods(entry: &NameEntry, mod_type: ModType, value: f64) -> Vec<Mod> {
+    entry
+        .names
+        .iter()
+        .map(|name| {
+            Mod::number(name, mod_type, value)
+                .with_flags(entry.flags)
+                .with_keyword_flags(entry.keyword_flags)
+        })
+        .collect()
+}
+
+/// Wraps mods with the unread rest of the line.
+fn finish(mods: Vec<Mod>, rest: &str) -> ParseResult {
+    let rest = squash(rest);
+    ParseResult {
+        mods,
+        unparsed_remainder: (!rest.is_empty()).then_some(rest),
+    }
+}

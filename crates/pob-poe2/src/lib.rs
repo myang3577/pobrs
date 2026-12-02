@@ -1,5 +1,8 @@
 //! Path of Exile 2 calculation engine and game rules.
 
+pub mod item;
+pub mod mod_parser;
+
 use pob_core::{Game, GameInfo};
 
 /// Target passive skill tree version for `PoE` 2 bring-up.

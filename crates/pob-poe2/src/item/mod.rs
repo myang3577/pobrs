@@ -1,0 +1,206 @@
+//! `PoE` 2 item text parser (`Item.lua` `ParseRaw` upstream).
+//!
+//! The parser reads both the in-game copy format and the `PoB` export format. It does not read
+//! game data, so it cannot resolve magic item bases or rebuild rune lines, and it does not port
+//! advanced copy (`{ Prefix Modifier ... }`) headers, version tags, or variant groups.
+
+mod line;
+mod parse;
+mod range;
+mod spec;
+
+use std::collections::BTreeSet;
+
+pub use line::{LineFlag, ModLine, parse_id_list, parse_mod_line};
+pub use parse::parse_item;
+pub use range::apply_range;
+pub use spec::{parse_spec, spec_damage_pairs, spec_number};
+
+/// Item rarity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Rarity {
+    /// White item.
+    Normal,
+    /// Blue item.
+    Magic,
+    /// Yellow item.
+    Rare,
+    /// Orange item. This is the default of the upstream parser.
+    #[default]
+    Unique,
+    /// Foil unique item.
+    Relic,
+}
+
+impl Rarity {
+    /// Parses a rarity name, ignoring case.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name.to_ascii_uppercase().as_str() {
+            "NORMAL" => Self::Normal,
+            "MAGIC" => Self::Magic,
+            "RARE" => Self::Rare,
+            "UNIQUE" => Self::Unique,
+            "RELIC" => Self::Relic,
+            _ => return None,
+        })
+    }
+}
+
+/// Level and attribute requirements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Requirements {
+    /// Required character level.
+    pub level: u32,
+    /// Required strength.
+    pub strength: u32,
+    /// Required dexterity.
+    pub dexterity: u32,
+    /// Required intelligence.
+    pub intelligence: u32,
+}
+
+/// Defence values from the item header.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Defences {
+    /// Armour.
+    pub armour: Option<f64>,
+    /// Evasion rating.
+    pub evasion: Option<f64>,
+    /// Energy shield.
+    pub energy_shield: Option<f64>,
+    /// Runic ward.
+    pub ward: Option<f64>,
+}
+
+/// Weapon values from the item header.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct WeaponStats {
+    /// Physical damage `(min, max)`.
+    pub physical: Option<(f64, f64)>,
+    /// Elemental damage `(min, max)` ranges.
+    pub elemental: Vec<(f64, f64)>,
+    /// Critical hit chance in percent.
+    pub crit_chance: Option<f64>,
+    /// Attacks per second.
+    pub attacks_per_second: Option<f64>,
+}
+
+/// An affix roll from a `Prefix:` or `Suffix:` line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Affix {
+    /// Mod id, or `None` for an empty slot.
+    pub mod_id: String,
+    /// Roll position from `{range:...}`.
+    pub range: Option<f64>,
+    /// The affix is fractured.
+    pub fractured: bool,
+}
+
+/// State markers of an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ItemState {
+    /// `Corrupted` or `Twice Corrupted`.
+    Corrupted,
+    /// `Twice Corrupted`.
+    DoubleCorrupted,
+    /// `Mirrored`.
+    Mirrored,
+    /// `Sanctified`.
+    Sanctified,
+    /// Has a desecrated modifier.
+    Desecrated,
+    /// Has a fractured modifier.
+    Fractured,
+    /// Has a mutated modifier.
+    Mutated,
+    /// Has the `Crafted: true` spec.
+    Crafted,
+}
+
+/// A parsed `PoE` 2 item.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Item {
+    /// Rarity.
+    pub rarity: Rarity,
+    /// Title of a rare or unique item. For a normal or magic item, the only name line.
+    pub name: String,
+    /// Base type name. `None` for a magic item, whose base needs game data.
+    pub base_name: Option<String>,
+    /// Text after `Item Class:`.
+    pub item_class: Option<String>,
+    /// Quality in percent.
+    pub quality: Option<f64>,
+    /// Item level.
+    pub item_level: Option<u32>,
+    /// Level and attribute requirements.
+    pub requirements: Requirements,
+    /// Class restriction from `Requires Class`.
+    pub class_restriction: Option<String>,
+    /// Number of rune sockets.
+    pub sockets: u32,
+    /// Socketed rune and soul core names. An empty socket is `None`.
+    pub runes: Vec<String>,
+    /// Spirit value.
+    pub spirit: Option<f64>,
+    /// Charm slot count.
+    pub charm_slots: Option<u32>,
+    /// Defence values.
+    pub defences: Defences,
+    /// Block chance in percent.
+    pub block_chance: Option<f64>,
+    /// Weapon values.
+    pub weapon: WeaponStats,
+    /// State markers.
+    pub states: BTreeSet<ItemState>,
+    /// League name.
+    pub league: Option<String>,
+    /// Unique id of the item.
+    pub unique_id: Option<String>,
+    /// Prefix affix rolls.
+    pub prefixes: Vec<Affix>,
+    /// Suffix affix rolls.
+    pub suffixes: Vec<Affix>,
+    /// Variant names, in order. Variant ids start at 1.
+    pub variants: Vec<String>,
+    /// Selected variant id. It is the last variant when the item gives no selection.
+    pub selected_variant: Option<u32>,
+    /// Enchantment lines.
+    pub enchant_lines: Vec<ModLine>,
+    /// Rune and soul core lines.
+    pub rune_lines: Vec<ModLine>,
+    /// Implicit lines.
+    pub implicit_lines: Vec<ModLine>,
+    /// Explicit lines.
+    pub explicit_lines: Vec<ModLine>,
+}
+
+impl Item {
+    /// Returns `true` when the item has `state`.
+    #[must_use]
+    pub fn is(&self, state: ItemState) -> bool {
+        self.states.contains(&state)
+    }
+
+    /// Returns `true` when the selected variant shows `line`.
+    #[must_use]
+    pub fn is_line_active(&self, line: &ModLine) -> bool {
+        match (&line.variants, self.selected_variant) {
+            (Some(variants), Some(selected)) => variants.contains(&selected),
+            _ => true,
+        }
+    }
+
+    /// Returns the lines that the selected variant shows. The order is enchant, rune,
+    /// implicit, explicit.
+    #[must_use]
+    pub fn active_lines(&self) -> Vec<&ModLine> {
+        self.enchant_lines
+            .iter()
+            .chain(&self.rune_lines)
+            .chain(&self.implicit_lines)
+            .chain(&self.explicit_lines)
+            .filter(|line| self.is_line_active(line))
+            .collect()
+    }
+}
