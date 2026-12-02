@@ -51,6 +51,7 @@ type EditCommands = Pick<
   | "previewNodesAllocation"
   | "previewNodeToggle"
   | "redoBuild"
+  | "removeGem"
   | "removeSkillGroup"
   | "saveBuild"
   | "setBuildHeader"
@@ -58,6 +59,7 @@ type EditCommands = Pick<
   | "setMainSocketGroup"
   | "setMasteryEffect"
   | "setSkillGroupFullDps"
+  | "toggleFlask"
   | "toggleGem"
   | "togglePassiveNode"
   | "toggleSkillGroup"
@@ -101,6 +103,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
         "preview_nodes_allocation",
       ),
     redoBuild: async () => edit("redo_build", {}),
+    removeGem: async (groupIndex: number, gemIndex: number) =>
+      edit("remove_gem", { gemIndex, groupIndex }),
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
     saveBuild: async (name: string) => savedNames("save_build", { name }),
     setBuildHeader: async (input: SetBuildHeaderInput) => edit("set_build_header", { ...input }),
@@ -112,6 +116,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_mastery_effect", { effectId, nodeId }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
+    toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>
       edit("toggle_gem", { gemIndex, groupIndex }),
     togglePassiveNode: async (nodeId: number) => edit("toggle_passive_node", { nodeId }),

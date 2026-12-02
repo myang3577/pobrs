@@ -46,9 +46,10 @@ interface SkillGroupView {
 }
 
 interface ItemView {
+  readonly active: boolean;
+  readonly raw: string;
   readonly slot: string;
   readonly title: string;
-  readonly raw: string;
 }
 
 type ConfigKind = "bool" | "number" | "text";
@@ -206,10 +207,12 @@ interface IpcClient {
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
+  removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
   setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
   toggleSkillGroup: (groupIndex: number) => Promise<BuildView>;
   toggleGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
+  toggleFlask: (slot: string) => Promise<BuildView>;
   setConfigInput: (name: string, value: ConfigValue) => Promise<BuildView>;
   updateNotes: (notes: string) => Promise<BuildView>;
   exportBuild: () => Promise<ExportedBuild>;

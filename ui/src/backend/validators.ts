@@ -111,6 +111,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
 function parseItemView(value: unknown, command: string, index: number): ItemView {
   const obj = expectRecord(value, command, `items[${index}]`);
   return {
+    active: expectBoolean(obj, "active", command),
     raw: expectString(obj, "raw", command),
     slot: expectString(obj, "slot", command),
     title: expectString(obj, "title", command),

@@ -376,3 +376,90 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
     assert_eq!(redone.mastery_effects.get(&4), Some(&101));
     Ok(())
 }
+
+#[test]
+fn desktop_toggle_flask_recalculates_stats_and_undoes() -> TestResult {
+    let state = loaded_state()?;
+    let base_fire = state
+        .build_view()?
+        .ok_or("missing view")?
+        .stats
+        .get("FireResist")
+        .copied()
+        .ok_or("missing FireResist")?;
+
+    let equipped = state.equip_custom_item(
+        "Flask 1",
+        "Rarity: MAGIC\nAmple Granite Flask of the Salamander\nGranite Flask\n+25% to Fire Resistance",
+    )?;
+    let flask = equipped
+        .items
+        .iter()
+        .find(|item| item.slot == "Flask 1")
+        .ok_or("missing Flask 1")?;
+    assert!(flask.active);
+    let active_fire = equipped
+        .stats
+        .get("FireResist")
+        .copied()
+        .ok_or("missing FireResist")?;
+    assert!((active_fire - base_fire - 25.0).abs() < 1e-6);
+
+    let toggled_off = state.toggle_flask("Flask 1")?;
+    assert!(
+        !toggled_off
+            .items
+            .iter()
+            .find(|item| item.slot == "Flask 1")
+            .ok_or("missing Flask 1")?
+            .active
+    );
+    let off_fire = toggled_off
+        .stats
+        .get("FireResist")
+        .copied()
+        .ok_or("missing FireResist")?;
+    assert!((off_fire - base_fire).abs() < 1e-6);
+
+    let undone = state.undo_build()?;
+    assert!(
+        undone
+            .items
+            .iter()
+            .find(|item| item.slot == "Flask 1")
+            .ok_or("missing Flask 1")?
+            .active
+    );
+    let redone = state.redo_build()?;
+    assert!(
+        !redone
+            .items
+            .iter()
+            .find(|item| item.slot == "Flask 1")
+            .ok_or("missing Flask 1")?
+            .active
+    );
+
+    assert!(state.toggle_flask("Ring 1").is_err());
+    assert!(state.toggle_flask("Flask 2").is_err());
+    Ok(())
+}
+
+#[test]
+fn desktop_remove_gem_updates_view_and_undoes() -> TestResult {
+    let state = loaded_state()?;
+    let with_two = state.add_gem(0, "Melee Physical Damage", 20, 20)?;
+    assert_eq!(with_two.skills[0].gems.len(), 2);
+
+    let removed = state.remove_gem(0, 0)?;
+    assert_eq!(removed.skills[0].gems.len(), 1);
+    assert_eq!(removed.skills[0].gems[0].name_spec, "Melee Physical Damage");
+
+    let undone = state.undo_build()?;
+    assert_eq!(undone.skills[0].gems.len(), 2);
+    assert_eq!(undone.skills[0].gems[0].name_spec, "Cleave");
+
+    assert!(state.remove_gem(0, 9).is_err());
+    assert!(state.remove_gem(9, 0).is_err());
+    Ok(())
+}

@@ -80,4 +80,21 @@ function slotsForGame(game: Game): readonly string[] {
   return POE1_SLOTS;
 }
 
-export { ascendanciesForClass, classesForGame, POE1_BANDITS, slotsForGame };
+const FLASK_SLOTS: ReadonlySet<string> = new Set([
+  "Flask 1",
+  "Flask 2",
+  "Flask 3",
+  "Flask 4",
+  "Flask 5",
+  "Tincture 1",
+  "Tincture 2",
+  "Tincture 3",
+  "Tincture 4",
+  "Tincture 5",
+]);
+
+function isFlaskSlot(slot: string): boolean {
+  return FLASK_SLOTS.has(slot);
+}
+
+export { ascendanciesForClass, classesForGame, isFlaskSlot, POE1_BANDITS, slotsForGame };

@@ -22,8 +22,8 @@ import type { Direction, MockHistory } from "./mock-saved";
 import {
   addGem,
   addSkillGroup,
-  equipCustomItem,
   exportOf,
+  removeGem,
   removeSkillGroup,
   setConfig,
   setHeader,
@@ -31,9 +31,7 @@ import {
   setSkillGroupFullDps,
   toggleGem,
   toggleGroup,
-  unequipSlot,
   updateGem,
-  updateItemText,
 } from "./mock-edits";
 import {
   allocateNodes,
@@ -54,6 +52,7 @@ import {
   stepHistory,
   withFlags,
 } from "./mock-saved";
+import { equipCustomItem, toggleFlask, unequipSlot, updateItemText } from "./mock-items";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
   poe1: "PathOfBuildingCommunity/PathOfBuilding",
@@ -187,6 +186,8 @@ function createMockClient(): IpcClient {
         tree: demoTree(build.game),
       });
     },
+    removeGem: async (groupIndex, gemIndex) =>
+      applyEdit(state, (build) => removeGem(build, groupIndex, gemIndex)),
     removeSkillGroup: async (groupIndex) =>
       applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
     setBuildHeader: async (input) => applyEdit(state, (build) => setHeader(build, input)),
@@ -200,6 +201,7 @@ function createMockClient(): IpcClient {
       ),
     setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
       applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
+    toggleFlask: async (slot) => applyEdit(state, (build) => toggleFlask(build, slot)),
     toggleGem: async (groupIndex, gemIndex) =>
       applyEdit(state, (build) => toggleGem(build, groupIndex, gemIndex)),
     togglePassiveNode: async (nodeId) =>

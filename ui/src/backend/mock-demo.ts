@@ -139,6 +139,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         slot: "Ring 1",
         title: "Doom Bite — Steel Ring",
         raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
+        active: true,
       },
     ],
     level: 90,

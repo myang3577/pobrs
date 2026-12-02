@@ -167,6 +167,7 @@ describe("ipc client", () => {
     await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
     await client.updateItemText("Ring 2", "Rarity: RARE\nUpdated Ring");
     await client.unequipSlot("Ring 2");
+    await client.toggleFlask("Flask 1");
     await client.addSkillGroup("Aura", "Helmet");
     await client.removeSkillGroup(1);
     await client.addGem({ groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 });
@@ -175,6 +176,7 @@ describe("ipc client", () => {
     await client.setSkillGroupFullDps(0, true);
     await client.toggleSkillGroup(1);
     await client.toggleGem(1, 2);
+    await client.removeGem(1, 2);
     await client.setConfigInput("enemyLevel", { type: "number", value: 84 });
     await client.setConfigInput("usePowerCharges", { type: "bool", value: true });
     await client.updateNotes("notes");
@@ -201,6 +203,7 @@ describe("ipc client", () => {
       ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
       ["update_item_text", { rawText: "Rarity: RARE\nUpdated Ring", slot: "Ring 2" }],
       ["unequip_slot", { slot: "Ring 2" }],
+      ["toggle_flask", { slot: "Flask 1" }],
       ["add_skill_group", { label: "Aura", slot: "Helmet" }],
       ["remove_skill_group", { groupIndex: 1 }],
       ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
@@ -209,6 +212,7 @@ describe("ipc client", () => {
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
       ["toggle_skill_group", { groupIndex: 1 }],
       ["toggle_gem", { gemIndex: 2, groupIndex: 1 }],
+      ["remove_gem", { gemIndex: 2, groupIndex: 1 }],
       ["set_config_input", { name: "enemyLevel", value: { type: "number", value: 84 } }],
       ["set_config_input", { name: "usePowerCharges", value: { type: "bool", value: true } }],
       ["update_notes", { notes: "notes" }],

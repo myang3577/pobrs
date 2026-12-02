@@ -46,6 +46,8 @@ pub struct ItemView {
     pub title: String,
     /// Raw item text.
     pub raw: String,
+    /// Whether the slot is marked active (for example, a flask slot).
+    pub active: bool,
 }
 
 /// Value type of a config input.
@@ -169,6 +171,7 @@ fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
                 slot: slot.name.clone(),
                 title: item_title(&item.text),
                 raw: item.text.clone(),
+                active: slot.active,
             })
         })
         .collect()

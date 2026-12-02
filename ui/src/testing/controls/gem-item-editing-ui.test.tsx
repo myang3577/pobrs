@@ -22,10 +22,11 @@ import {
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { updateGem, updateItemText } from "../../backend/mock-edits";
 import { EnemyPreset } from "../../tabs/config/EnemyPreset";
 import { GemRow } from "../../tabs/skills/GemRow";
 import { normalizeBossTier } from "../../tabs/config/config-controls";
+import { updateGem } from "../../backend/mock-edits";
+import { updateItemText } from "../../backend/mock-items";
 
 const TIERS = ["None", "Boss", "Pinnacle", "Uber"];
 const UNSET_LEVEL_GEM: GemView = {
@@ -160,6 +161,7 @@ describe("gem and item editing", () => {
     const base = await currentBuild(client);
     const onUpdateGem = vi.fn<(input: UpdateGemInput) => Promise<boolean>>(async () => true);
     const onToggleGem = vi.fn<() => Promise<boolean>>(async () => true);
+    const onRemoveGem = vi.fn<() => Promise<boolean>>(async () => true);
     render(
       <ul>
         <GemRow
@@ -168,6 +170,7 @@ describe("gem and item editing", () => {
           gemIndex={0}
           onToggleGem={onToggleGem}
           onUpdateGem={onUpdateGem}
+          onRemoveGem={onRemoveGem}
         />
       </ul>,
     );
