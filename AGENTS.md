@@ -11,10 +11,6 @@ Tooling snapshot:
 - Pinned local toolchain: `mise.toml` (`rust` 1.100.1 with `clippy` and `rustfmt`, `task` 3.54.0)
 - Repository checks: `mise.toml` pins the published `github:myang3577/repoctl` release. After a
   repoctl release, change the pin, then run `repoctl fix` and commit the generated configurations.
-  Installation needs private repoctl Contents and Attestations read access. CI sets `GITHUB_TOKEN` and
-  `MISE_GITHUB_TOKEN` only for installation, from `REPOCTL_GITHUB_TOKEN`.
-- Git hooks: `task install` installs repoctl's `pre-commit` hook (`repoctl check --staged`). It does
-  not format or stage files.
 - Lint/format: `repoctl check` / `repoctl fix` select and run shared tools (rustfmt, clippy,
   cargo-machete, cargo-deny, and others). Commit generated configurations; fix writes them and check
   detects drift. Keep reason-bearing project exceptions in `repoctl.toml`.
@@ -25,7 +21,6 @@ Run from repo root:
 
 - `mise install`
 - `task install`
-- `task install:deps` (dependencies only, without changing hooks)
 - `task run -- <args>`
 - `task build`
 - `task test`

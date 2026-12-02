@@ -5,8 +5,6 @@ Rust project.
 ## Prerequisites
 
 - `mise` (installs the tool versions in `mise.toml`, including the pinned repoctl release)
-- `GITHUB_TOKEN` with contents and attestations read access to the private repoctl repository; keep
-  credentials outside source
 
 ## Quick start
 
@@ -21,7 +19,7 @@ task run
 From repo root:
 
 ```bash
-task install    # fetch Cargo dependencies and install the staged pre-commit hook
+task install    # fetch Cargo dependencies
 task run        # run the binary (pass args after --)
 task build      # build the release binary
 task test       # run Rust tests
@@ -34,10 +32,7 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Repoctl` runs `repoctl check`.
   - `Rust` runs `task test` and `task build`.
-  - `REPOCTL_GITHUB_TOKEN` supplies private release installation access; no token is committed.
-    Repoctl fails before checkout for fork PRs or a missing token.
 
 ## Repository checks
 
