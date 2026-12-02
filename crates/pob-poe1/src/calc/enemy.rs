@@ -71,6 +71,8 @@ pub(super) struct Enemy {
     pub(super) crit_chance: f64,
     /// Enemy critical strike bonus multiplier in percent (`enemyCritDamage`).
     pub(super) crit_damage: f64,
+    /// Enemy physical damage reduction in percent (`enemyPhysicalReduction`).
+    pub(super) physical_reduction: f64,
     /// Enemy physical damage reduction overwhelm in percent (`enemyPhysicalOverwhelm`).
     pub(super) physical_overwhelm: f64,
     /// Enemy damage category (`Average`, `Melee`, `Projectile`, `Spell`, `SpellProjectile`, ...).
@@ -214,6 +216,7 @@ impl Enemy {
             damage: Self::damage_from(config, defaults.as_ref(), enemy_level, constants),
             crit_chance,
             crit_damage,
+            physical_reduction: config.number("enemyPhysicalReduction").unwrap_or(0.0),
             physical_overwhelm: config.number("enemyPhysicalOverwhelm").unwrap_or(0.0),
             damage_type: config
                 .text("enemyDamageType")
@@ -252,10 +255,12 @@ impl Enemy {
     ) -> Option<[f64; 5]> {
         let mut damage = [0.0; 5];
         let mut any_configured = false;
-        for (slot, kind) in damage.iter_mut().zip(DAMAGE_TYPES) {
+        for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
             if let Some(value) = config.number(&format!("enemy{kind}Damage")) {
-                *slot = value;
+                damage[i] = value;
                 any_configured = true;
+            } else if let Some(def) = defaults {
+                damage[i] = def.damage[i];
             }
         }
         if any_configured {

@@ -13,7 +13,7 @@ mod names;
 mod normalize;
 mod pipeline;
 mod scan;
-mod spec;
+pub(crate) mod spec;
 mod special;
 mod tables;
 mod tags;

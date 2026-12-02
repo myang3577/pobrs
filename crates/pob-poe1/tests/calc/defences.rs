@@ -1,6 +1,9 @@
 //! Item defences, resistances, and defensive keystones.
 
-use crate::{Gear, Node, START, Spec, TestResult, item, run};
+use serde_json::json;
+
+use super::wave4_defence_cluster_fixes::{add_flag_aura, eval_main};
+use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run};
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
 const FIRE: Node = Node(2, "Fire Ward", "normal", &["+90% to Fire Resistance"]);
@@ -148,5 +151,92 @@ fn blood_magic_removes_mana() -> TestResult {
         &[START_NODE, BLOOD],
     )?;
     assert_eq!(out.stat("Mana"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn p1_3_18_spell_projectile_block_and_spell_block_is_block() -> TestResult {
+    let mut bundle = data()?;
+    let mut consts = constants()?;
+    add_flag_aura(
+        &mut bundle,
+        &mut consts,
+        "ProjSpellBlockAura",
+        "proj_spell_block",
+        "ProjectileSpellBlockChance",
+        "BASE",
+        json!(10.0),
+    )?;
+    add_flag_aura(
+        &mut bundle,
+        &mut consts,
+        "SpellBlockIncAura",
+        "spell_block_inc",
+        "SpellBlockChance",
+        "INC",
+        json!(50.0),
+    )?;
+    add_flag_aura(
+        &mut bundle,
+        &mut consts,
+        "SpellBlockIsBlockAura",
+        "spell_block_is_block",
+        "SpellBlockChanceIsBlockChance",
+        "FLAG",
+        json!(true),
+    )?;
+    let node = Node(
+        2,
+        "BlockNode",
+        "notable",
+        &[
+            "+20% Chance to Block Spell Damage",
+            "+10% Chance to Block Attack Damage",
+        ],
+    );
+    let group1 = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                  <Gem nameSpec=\"ProjSpellBlockAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                  <Gem nameSpec=\"SpellBlockIncAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                  </Skill>";
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            groups: group1,
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert_eq!(out.stat("SpellProjectileBlockChance"), 35.0);
+
+    let gear = [Gear {
+        slot: "Weapon 2",
+        text: item("Buckler", &["Quality: 0"]),
+    }];
+    let group2 = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                  <Gem nameSpec=\"SpellBlockIsBlockAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                  </Skill>";
+    let mirror_out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &gear,
+            nodes: &[2],
+            groups: group2,
+            ..Spec::default()
+        },
+        &[
+            START_NODE,
+            Node(
+                2,
+                "BlockNode",
+                "notable",
+                &["+10% Chance to Block Attack Damage"],
+            ),
+        ],
+    )?;
+    assert_eq!(mirror_out.stat("BlockChance"), 30.0);
+    assert_eq!(mirror_out.stat("SpellProjectileBlockChance"), 30.0);
     Ok(())
 }

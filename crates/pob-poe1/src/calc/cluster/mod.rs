@@ -3,19 +3,20 @@
 //! Matches `Modules/CalcSetup.lua`, `Classes/PassiveSpec.lua:BuildSubgraph`, and
 //! `Modules/ItemTools.lua:getClusterJewelNotableIndices`.
 
+mod anoints;
 mod data;
 mod sockets;
 
 use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::TreeSpec;
-use pob_core::mod_db::{Mod, ModDB, ModStore, ModValue};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+use pob_core::mod_db::{Mod, ModDB};
+use pob_data_gen::tree::PassiveTreeData;
 
+use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
 use super::gear::{SlotItem, active_item_lines};
-use super::modlib::scale_value;
 use crate::item::ParsedItem;
 use crate::mod_parser::ModParser;
 
@@ -188,22 +189,12 @@ fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec) -> bool {
     false
 }
 
-fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+pub(super) fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     if text.len() >= prefix.len() && text[..prefix.len()].eq_ignore_ascii_case(prefix) {
         Some(text[prefix.len()..].trim())
     } else {
         None
     }
-}
-
-fn index_tree_nodes(tree: &PassiveTreeData) -> HashMap<String, &TreeNode> {
-    let mut map = HashMap::new();
-    for node in &tree.nodes {
-        if matches!(node.kind, NodeKind::Notable | NodeKind::Keystone) {
-            map.entry(node.name.to_ascii_lowercase()).or_insert(node);
-        }
-    }
-    map
 }
 
 fn remap_medium_notable(idx: u32, socket_count: u32, node_count: u32, notable_count: usize) -> u32 {
@@ -286,29 +277,10 @@ fn small_indices(
     out
 }
 
-fn add_node_stats(
-    db: &mut ModDB<'static>,
-    parser: &mut ModParser,
-    source: &str,
-    stats: &[String],
-    scale: f64,
-) {
-    for stat in stats {
-        for mut m in parser.parse(stat).with_source(source).mods {
-            if (scale - 1.0).abs() > f64::EPSILON
-                && let ModValue::Number(val) = m.value
-            {
-                m.value = ModValue::Number(scale_value(val, scale));
-            }
-            db.add_mod(m);
-        }
-    }
-}
-
 struct SubgraphCtx<'a> {
     alloc_nodes: &'a HashSet<u32>,
     clusters: &'a HashMap<u32, ClusterSpec>,
-    named_nodes: &'a HashMap<String, &'a TreeNode>,
+    nodes: &'a NodeIndex<'a>,
 }
 
 fn collect_cluster_sockets(
@@ -343,7 +315,7 @@ fn apply_cluster_notables(
     for (name, node_idx) in notables.iter().zip(n_indices) {
         let node_id = subgraph_id | *node_idx;
         if ctx.alloc_nodes.contains(&node_id)
-            && let Some(node) = ctx.named_nodes.get(&name.to_ascii_lowercase())
+            && let Some(node) = ctx.nodes.regular.get(&name.to_ascii_lowercase())
         {
             add_node_stats(
                 db,
@@ -376,7 +348,7 @@ fn apply_subgraph(
     let subgraph_id = id_with_exp | (cluster.layout.size_index << 4);
     if let Some(keystone) = &cluster.keystone {
         if ctx.alloc_nodes.contains(&subgraph_id)
-            && let Some(node) = ctx.named_nodes.get(&keystone.to_ascii_lowercase())
+            && let Some(node) = ctx.nodes.regular.get(&keystone.to_ascii_lowercase())
         {
             add_node_stats(
                 db,
@@ -438,7 +410,7 @@ pub(super) fn apply(
     entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
 ) {
     let alloc_nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
-    let named_nodes = index_tree_nodes(tree);
+    let nodes = index_tree_nodes(tree);
 
     let mut clusters = HashMap::new();
     for (slot, parsed, _) in entries {
@@ -453,7 +425,7 @@ pub(super) fn apply(
         let ctx = SubgraphCtx {
             alloc_nodes: &alloc_nodes,
             clusters: &clusters,
-            named_nodes: &named_nodes,
+            nodes: &nodes,
         };
         for &socket_id in clusters.keys() {
             if let Some(exp) = expansion_socket(socket_id)
@@ -465,49 +437,5 @@ pub(super) fn apply(
         }
     }
 
-    apply_anoints(db, parser, &alloc_nodes, &named_nodes, entries);
-}
-
-fn apply_anoints(
-    db: &mut ModDB<'static>,
-    parser: &mut ModParser,
-    alloc_nodes: &HashSet<u32>,
-    named_nodes: &HashMap<String, &TreeNode>,
-    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
-) {
-    let mut applied: HashSet<String> = HashSet::new();
-    let mut flesh: HashSet<String> = HashSet::new();
-    let mut flame: HashSet<String> = HashSet::new();
-    for (slot, parsed, _) in entries {
-        let source = format!("Anoint:{}", slot.slot);
-        for line in active_item_lines(parsed) {
-            let Some(rest) = strip_prefix_ci(line.trim(), "Allocates ") else {
-                continue;
-            };
-            let rest_lower = rest.to_ascii_lowercase();
-            if let Some(name) =
-                rest_lower.strip_suffix(" if you have the matching modifier on forbidden flesh")
-            {
-                flesh.insert(name.trim().to_owned());
-            } else if let Some(name) =
-                rest_lower.strip_suffix(" if you have the matching modifier on forbidden flame")
-            {
-                flame.insert(name.trim().to_owned());
-            } else if !rest_lower.contains(" if you have ")
-                && applied.insert(rest_lower.clone())
-                && let Some(node) = named_nodes.get(&rest_lower)
-                && !alloc_nodes.contains(&node.id)
-            {
-                add_node_stats(db, parser, &source, &node.stats, 1.0);
-            }
-        }
-    }
-    for name in flesh.intersection(&flame) {
-        if applied.insert(name.clone())
-            && let Some(node) = named_nodes.get(name)
-            && !alloc_nodes.contains(&node.id)
-        {
-            add_node_stats(db, parser, "ForbiddenFleshFlame", &node.stats, 1.0);
-        }
-    }
+    apply_anoints(db, parser, &alloc_nodes, &nodes, entries);
 }

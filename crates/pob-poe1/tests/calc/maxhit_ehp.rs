@@ -2,8 +2,10 @@
 //! `*MaximumHitTaken`, `SecondMinimalMaximumHitTaken`, and `TotalEHP`.
 
 use pob_poe1::calc::Poe1CalcOutput;
+use serde_json::json;
 
-use crate::{Gear, Node, START, Spec, TestResult, item, run_with_constants};
+use super::wave4_defence_cluster_fixes::{add_flag_aura, eval_main};
+use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run_with_constants};
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
 
@@ -125,6 +127,7 @@ fn total_ehp_combines_pool_block_and_evade_chance() -> TestResult {
             nodes: &[6],
             gear: &gear,
             config: &[
+                r#"<Input name="enemyIsBoss" string="None"/>"#,
                 r#"<Input name="enemyPhysicalDamage" number="20"/>"#,
                 r#"<Input name="enemyDamageType" string="Melee"/>"#,
                 r#"<Input name="enemyCritChance" number="0"/>"#,
@@ -139,5 +142,143 @@ fn total_ehp_combines_pool_block_and_evade_chance() -> TestResult {
     assert_eq!(out.stat("NumberOfMitigatedDamagingHits"), 10.0);
     assert_eq!(out.stat("TotalNumberOfHits"), 10.0);
     assert_eq!(out.stat("TotalEHP"), 200.0);
+    Ok(())
+}
+
+#[test]
+fn p1_3_13_partial_enemy_damage_preserves_boss_defaults() -> TestResult {
+    let mut consts = constants()?;
+    let mut val = serde_json::to_value(&consts)?;
+    val["misc_constants"]["pinnacleBossDPSMult"] = json!(1.0);
+    consts = serde_json::from_value(val)?;
+    let bundle = data()?;
+    let boss_out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            config: &[
+                r#"<Input name="enemyPhysicalDamage" number="50"/>"#,
+                r#"<Input name="enemyCritChance" number="0"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(boss_out.stat("PhysicalEnemyDamage"), 50.0);
+    assert_eq!(boss_out.stat("FireEnemyDamage"), 150.0);
+    assert_eq!(boss_out.stat("ChaosEnemyDamage"), 60.0);
+
+    let none_out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            config: &[
+                r#"<Input name="enemyIsBoss" string="None"/>"#,
+                r#"<Input name="enemyPhysicalDamage" number="50"/>"#,
+                r#"<Input name="enemyCritChance" number="0"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(none_out.stat("PhysicalEnemyDamage"), 50.0);
+    assert_eq!(none_out.stat("FireEnemyDamage"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn p1_3_14_and_3_15_not_hit_100_and_prevented_life_loss_no_nan() -> TestResult {
+    let mut bundle = data()?;
+    let mut consts = constants()?;
+    let mut val = serde_json::to_value(&consts)?;
+    val["misc_constants"]["DodgeChanceCap"] = json!(100.0);
+    consts = serde_json::from_value(val)?;
+    add_flag_aura(
+        &mut bundle,
+        &mut consts,
+        "FullDodgeAura",
+        "attack_dodge",
+        "AttackDodgeChance",
+        "BASE",
+        json!(100.0),
+    )?;
+    add_flag_aura(
+        &mut bundle,
+        &mut consts,
+        "FullPrevAura",
+        "life_loss_prevented",
+        "LifeLossPrevented",
+        "BASE",
+        json!(100.0),
+    )?;
+    add_flag_aura(
+        &mut bundle,
+        &mut consts,
+        "PartialPrevAura",
+        "life_loss_prevented_partial",
+        "LifeLossPrevented",
+        "BASE",
+        json!(30.0),
+    )?;
+
+    let dodge_group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                       <Gem nameSpec=\"FullDodgeAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                       </Skill>";
+    let dodge_out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            groups: dodge_group,
+            config: &[
+                r#"<Input name="enemyPhysicalDamage" number="20"/>"#,
+                r#"<Input name="enemyDamageType" string="Melee"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(dodge_out.stat("ConfiguredNotHitChance"), 100.0);
+    assert!(!dodge_out.stats.contains_key("TotalEHP"));
+    assert!(!dodge_out.stats.contains_key("TotalNumberOfHits"));
+
+    let prev_group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                      <Gem nameSpec=\"FullPrevAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                      </Skill>";
+    let prev_out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            groups: prev_group,
+            config: &[
+                r#"<Input name="enemyPhysicalDamage" number="500"/>"#,
+                r#"<Input name="enemyFireDamage" number="500"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert!(!prev_out.stat("TotalEHP").is_nan());
+    assert!(!prev_out.stat("PhysicalMaximumHitTaken").is_nan());
+
+    // 3.14: 100 Life with 30% LifeLossPrevented -> ceil(overkill) and floor(hitPoolRemaining).
+    let partial_group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                         <Gem nameSpec=\"PartialPrevAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                         </Skill>";
+    let node = Node(2, "LifeNode", "notable", &["+34 to maximum Life"]);
+    let partial_out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            groups: partial_group,
+            config: &[
+                r#"<Input name="enemyPhysicalDamage" number="100"/>"#,
+                r#"<Input name="enemyCritChance" number="0"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert!((partial_out.stat("NumberOfDamagingHits") - 1.42).abs() < 0.1);
     Ok(())
 }

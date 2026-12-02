@@ -2,13 +2,14 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::build_xml::GemSpec;
+use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore};
 use pob_data_gen::game_data::{GemDef, SkillDef, SkillLevelDef};
 
 use super::super::buffs::gems::{self, GemEffect};
 use super::super::setup::Env;
 use super::super::weapon::{self, WeaponData};
+use crate::mod_parser::spec::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
 
 /// Unarmed weapon data by class id (`data.unarmedWeaponData`): maximum physical damage.
 const UNARMED_MAX: [f64; 7] = [6.0, 8.0, 5.0, 5.0, 6.0, 6.0, 5.0];
@@ -37,6 +38,70 @@ fn gem_for<'a>(env: &Env<'a>, spec: &GemSpec) -> Option<&'a GemDef> {
         .or_else(|| env.data.gem_by_name(&spec.name_spec))
 }
 
+fn group_parts<'a>(
+    env: &Env<'a>,
+    group: &'a SkillGroup,
+) -> (Vec<(&'a GemSpec, &'a GemDef)>, Vec<GemEffect<'a>>) {
+    let slot = group.slot.as_deref();
+    let actives = group
+        .gems
+        .iter()
+        .filter(|spec| spec.enabled)
+        .filter_map(|spec| Some((spec, gem_for(env, spec)?)))
+        .filter(|(_, gem)| !gem.is_support)
+        .collect();
+    let mut candidates: Vec<GemEffect<'a>> = group
+        .gems
+        .iter()
+        .filter(|spec| spec.enabled)
+        .filter_map(|spec| {
+            let support = env.data.skill_for_gem(gem_for(env, spec)?)?;
+            support.is_support.then(|| GemEffect {
+                skill: support,
+                level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
+                quality: spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, support, slot),
+                enable_global: spec.enable_global1,
+            })
+        })
+        .collect();
+    candidates.extend(gems::extra_supports(&env.db, env.data, slot));
+    (actives, candidates)
+}
+
+fn build_active_skill<'a>(
+    env: &Env<'a>,
+    group: &SkillGroup,
+    spec: &GemSpec,
+    gem: &GemDef,
+    candidates: &[GemEffect<'a>],
+) -> Option<MainSkill<'a>> {
+    let skill = env.data.skill_for_gem(gem)?;
+    let slot = group.slot.as_deref();
+    let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
+    let gem_quality = spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot);
+    let (supports, skill_types) = gems::link_supports(candidates, skill);
+    let mut main = MainSkill {
+        skill,
+        level: None,
+        weapon: main_hand(env),
+        skill_types,
+        slot: slot.map(str::to_owned),
+        effect: GemEffect {
+            skill,
+            level: gem_level,
+            quality: gem_quality,
+            enable_global: spec.enable_global1,
+        },
+        supports,
+    };
+    let cfg = main.config();
+    let (support_lvl, support_qual) = support_gem_bonuses(env, &main.supports, &cfg);
+    main.effect.level += support_lvl;
+    main.effect.quality += support_qual;
+    main.level = main.effect.level_def();
+    Some(main)
+}
+
 impl<'a> MainSkill<'a> {
     /// Finds the active skill of the main socket group.
     pub(in super::super) fn resolve(env: &Env<'a>) -> Option<Self> {
@@ -46,73 +111,39 @@ impl<'a> MainSkill<'a> {
             .iter()
             .find(|set| set.id == doc.active_skill_set)
             .or_else(|| doc.skill_sets.first())?;
-        let index = usize::try_from(doc.meta.main_socket_group)
-            .ok()?
-            .checked_sub(1)?;
-        let group = set.groups.get(index)?;
-        Self::resolve_group(env, group)
-    }
-
-    /// Resolves the active skill of any enabled socket group.
-    pub(super) fn resolve_group(
-        env: &Env<'a>,
-        group: &pob_core::build_xml::SkillGroup,
-    ) -> Option<Self> {
-        if !group.enabled {
+        if set.groups.is_empty() {
             return None;
         }
-        let actives: Vec<(&GemSpec, &GemDef)> = group
-            .gems
-            .iter()
-            .filter(|spec| spec.enabled)
-            .filter_map(|spec| Some((spec, gem_for(env, spec)?)))
-            .filter(|(_, gem)| !gem.is_support)
-            .collect();
+        let index = usize::try_from(doc.meta.main_socket_group)
+            .unwrap_or(1)
+            .clamp(1, set.groups.len())
+            - 1;
+        let group = &set.groups[index];
+        let (actives, candidates) = group_parts(env, group);
+        if actives.is_empty() {
+            return None;
+        }
         let pick = usize::try_from(group.main_active_skill)
-            .ok()?
-            .saturating_sub(1);
-        let (spec, gem) = actives.get(pick).or_else(|| actives.first())?;
-        let skill = env.data.skill_for_gem(gem)?;
-        let slot = group.slot.as_deref();
-        let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
-        let gem_quality = spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot);
-        let mut candidates: Vec<GemEffect<'a>> = group
-            .gems
-            .iter()
-            .filter(|spec| spec.enabled)
-            .filter_map(|spec| {
-                let support = env.data.skill_for_gem(gem_for(env, spec)?)?;
-                support.is_support.then(|| GemEffect {
-                    skill: support,
-                    level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
-                    quality: spec.quality.unwrap_or(0)
-                        + gems::quality_bonus(&env.db, support, slot),
-                    enable_global: spec.enable_global1,
-                })
+            .unwrap_or(1)
+            .clamp(1, actives.len())
+            - 1;
+        let (spec, gem) = actives[pick];
+        build_active_skill(env, group, spec, gem, &candidates)
+    }
+
+    /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
+    pub(super) fn resolve_group_all(env: &Env<'a>, group: &'a SkillGroup) -> Vec<(Self, u32)> {
+        if !group.enabled {
+            return Vec::new();
+        }
+        let (actives, candidates) = group_parts(env, group);
+        actives
+            .into_iter()
+            .filter_map(|(spec, gem)| {
+                let skill = build_active_skill(env, group, spec, gem, &candidates)?;
+                Some((skill, spec.count.max(1)))
             })
-            .collect();
-        candidates.extend(gems::extra_supports(&env.db, env.data, slot));
-        let (supports, skill_types) = gems::link_supports(&candidates, skill);
-        let mut main = Self {
-            skill,
-            level: None,
-            weapon: main_hand(env),
-            skill_types,
-            slot: slot.map(str::to_owned),
-            effect: GemEffect {
-                skill,
-                level: gem_level,
-                quality: gem_quality,
-                enable_global: spec.enable_global1,
-            },
-            supports,
-        };
-        let cfg = main.config();
-        let (support_lvl, support_qual) = support_gem_bonuses(env, &main.supports, &cfg);
-        main.effect.level += support_lvl;
-        main.effect.quality += support_qual;
-        main.level = main.effect.level_def();
-        Some(main)
+            .collect()
     }
 
     /// Stat values of the active gem at its level and quality.
@@ -124,6 +155,7 @@ impl<'a> MainSkill<'a> {
     /// linked supports (`skillModList`).
     pub(super) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
         let mut db = ModDB::with_parent(&env.db);
+        db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
         for gem in std::iter::once(&self.effect).chain(&self.supports) {
             let stats = gems::level_stats(gem, env.constants);
             let source = format!("Skill:{}", gem.skill.name);
@@ -144,18 +176,23 @@ impl<'a> MainSkill<'a> {
     }
 
     fn apply_weapon_flags(&self, flags: &mut ModFlags, keywords: &mut KeywordFlags) {
-        let Some((flag, _, _)) = self
-            .weapon
-            .as_ref()
-            .and_then(|w| weapon::type_info(&w.item_type))
-        else {
+        if !self.is_attack() {
+            return;
+        }
+        let Some(weapon) = self.weapon.as_ref() else {
             return;
         };
-        *flags |= flag;
-        if self.is_attack() && !flag.contains(ModFlags::UNARMED) {
-            *flags |= ModFlags::WEAPON;
+        if weapon.item_type == "None" {
+            *flags |= ModFlags::UNARMED;
+            return;
         }
-        if self.is_attack() && flag.contains(ModFlags::BOW) {
+        let Some((flag, one_hand, melee)) = weapon::type_info(&weapon.item_type) else {
+            return;
+        };
+        let class_bits = if one_hand { WEAPON_1H } else { WEAPON_2H }
+            | if melee { WEAPON_MELEE } else { WEAPON_RANGED };
+        *flags |= flag | ModFlags::WEAPON | ModFlags::from_bits(class_bits);
+        if flag.contains(ModFlags::BOW) {
             *keywords |= KeywordFlags::BOW;
             if self.has_type("Projectile") {
                 *keywords |= KeywordFlags::ARROW;

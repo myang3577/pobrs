@@ -12,6 +12,7 @@ mod skill;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
+use self::dot::DOT_DPS_CAP;
 use self::skill::MainSkill;
 use super::modlib::{hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;
@@ -160,22 +161,24 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
         if !group.enabled || !group.include_in_full_dps {
             continue;
         }
-        let Some(skill) = MainSkill::resolve_group(env, group) else {
-            continue;
-        };
-        any = true;
-        let mut scratch = Poe1CalcOutput::default();
-        scratch.set("ActionSpeedMod", action_speed);
-        let (total_dps, summary) = calculate_skill(env, &skill, &mut scratch);
-        hit_sum += total_dps;
-        poison_sum += summary.total_poison_dps;
-        impale_sum += summary.impale_dps;
-        dot_sum += summary.total_dot;
-        max_bleed = max_bleed.max(summary.bleed_dps);
-        max_ignite = max_ignite.max(summary.ignite_dps);
+        for (skill, count) in MainSkill::resolve_group_all(env, group) {
+            any = true;
+            let count = f64::from(count.max(1));
+            let mut scratch = Poe1CalcOutput::default();
+            scratch.set("ActionSpeedMod", action_speed);
+            let (total_dps, summary) = calculate_skill(env, &skill, &mut scratch);
+            hit_sum += total_dps * count;
+            poison_sum += summary.total_poison_dps * count;
+            impale_sum += summary.impale_dps * count;
+            dot_sum += summary.total_dot;
+            max_bleed = max_bleed.max(summary.bleed_dps);
+            max_ignite = max_ignite.max(summary.ignite_dps);
+        }
     }
     if any {
-        hit_sum + poison_sum + impale_sum + dot_sum + max_bleed + max_ignite
+        let total_dot =
+            (dot_sum + poison_sum.min(DOT_DPS_CAP) + max_bleed + max_ignite).min(DOT_DPS_CAP);
+        hit_sum + impale_sum + total_dot
     } else {
         0.0
     }
@@ -184,10 +187,9 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let Some(skill) = MainSkill::resolve(env) else {
-        return;
-    };
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
-    calculate_skill(env, &skill, out);
+    if let Some(skill) = MainSkill::resolve(env) {
+        calculate_skill(env, &skill, out);
+    }
     out.set("FullDPS", full_dps(env, action_speed));
 }

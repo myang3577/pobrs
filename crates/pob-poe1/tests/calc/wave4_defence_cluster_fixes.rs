@@ -314,3 +314,167 @@ fn p0_3_11_no_crit_multiplier_and_crit_multiplier_override() -> TestResult {
     assert_eq!(overridden.stat("CritMultiplier"), 3.0);
     Ok(())
 }
+
+#[test]
+fn p1_3_12_cluster_and_adorned_use_scale_add_list_precision() -> TestResult {
+    let mut bundle = data()?;
+    for base in ["Small Cluster Jewel", "Crimson Jewel"] {
+        bundle.bases.push(serde_json::from_value(base_json(
+            base,
+            "Jewel",
+            &Value::Null,
+            &Value::Null,
+        ))?);
+    }
+    let mut consts = constants()?;
+    let mut val = serde_json::to_value(&consts)?;
+    val["high_precision_mods"]
+        .as_array_mut()
+        .ok_or("missing high_precision_mods")?
+        .push(json!({"name": "LifeRegen", "mod_type": "BASE", "precision": 1}));
+    consts = serde_json::from_value(val)?;
+    let adorned = "Rarity: UNIQUE\nThe Adorned\nCrimson Jewel\n\
+                   50% increased Effect of Jewel Socket Passive Skills containing Corrupted Magic Jewels";
+    let magic = "Rarity: MAGIC\nRegen Jewel\nCrimson Jewel\n\
+                 Regenerate 1.5 Life per second\nRegenerate 1.5 Life per second\nCorrupted";
+    let cluster = "Rarity: MAGIC\nSmall Cluster\nSmall Cluster Jewel\nAdds 2 Passive Skills\n\
+                   Added Small Passive Skills grant: Regenerate 2 Life per second\n\
+                   Added Small Passive Skills have 35% increased Effect";
+    let gear = [
+        Gear {
+            slot: "Jewel 20",
+            text: adorned.to_owned(),
+        },
+        Gear {
+            slot: "Jewel 21",
+            text: magic.to_owned(),
+        },
+        Gear {
+            slot: "Jewel 7960",
+            text: cluster.to_owned(),
+        },
+    ];
+    let tree_nodes = [
+        Node(START, "Marauder", "class_start", &[]),
+        Node(20, "Adorned Socket", "jewel_socket", &[]),
+        Node(21, "Magic Socket", "jewel_socket", &[]),
+        Node(7960, "Outer Socket", "jewel_socket", &[]),
+    ];
+    // Outer 7960 -> Small (size 0): subgraph 0x10000 = 65536; small node 0 = 65536.
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &gear,
+            nodes: &[20, 21, 7960, 65536],
+            tree_xml: r#"<Sockets><Socket nodeId="20" itemId="1"/><Socket nodeId="21" itemId="2"/><Socket nodeId="7960" itemId="3"/></Sockets>"#,
+            ..Spec::default()
+        },
+        &tree_nodes,
+    )?;
+    // Magic jewel merges 1.5 + 1.5 = 3.0 -> 3.0 * 1.5 = 4.5; Cluster small 2.0 * 1.35 = 2.7 -> 7.2.
+    assert!(
+        (out.stat("LifeRegen") - 7.2).abs() < 1e-6,
+        "LifeRegen got {}",
+        out.stat("LifeRegen")
+    );
+    Ok(())
+}
+
+#[test]
+fn p1_3_17_cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
+    let mut bundle = data()?;
+    bundle.bases.push(serde_json::from_value(base_json(
+        "Large Cluster Jewel",
+        "Jewel",
+        &Value::Null,
+        &Value::Null,
+    ))?);
+    bundle.bases.push(serde_json::from_value(base_json(
+        "Gold Amulet",
+        "Amulet",
+        &Value::Null,
+        &Value::Null,
+    ))?);
+    bundle.bases.push(serde_json::from_value(base_json(
+        "Crimson Jewel",
+        "Jewel",
+        &Value::Null,
+        &Value::Null,
+    ))?);
+    let tree_val = json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
+        "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
+                     "start_node": START, "ascendancies": []}],
+        "groups": [],
+        "nodes": [
+            {"id": START, "name": "Marauder", "kind": "class_start", "ascendancy_name": null,
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+            {"id": 7960, "name": "Outer Socket", "kind": "jewel_socket", "ascendancy_name": null,
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+            {"id": 20, "name": "Flesh Socket", "kind": "jewel_socket", "ascendancy_name": null,
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+            {"id": 21, "name": "Flame Socket", "kind": "jewel_socket", "ascendancy_name": null,
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+            {"id": 3000, "name": "Sanctuary", "kind": "notable", "ascendancy_name": "Inquisitor",
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [], "stats": ["+50 to Intelligence"], "grant_passive_points": 0},
+            {"id": 3001, "name": "Sanctuary", "kind": "notable", "ascendancy_name": null,
+             "class_start_index": null, "group_id": 1, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [], "stats": ["+20 to Strength"], "grant_passive_points": 0},
+            {"id": 3002, "name": "Lone Messenger", "kind": "keystone", "ascendancy_name": null,
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [],
+             "stats": ["+10 to\nDexterity\n+15 to Armour"], "grant_passive_points": 0}
+        ]
+    });
+    let tree_data: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(tree_val)?;
+    let gear = [
+        Gear {
+            slot: "Jewel 7960",
+            text: item("Large Cluster Jewel", &["Adds Lone Messenger"]),
+        },
+        Gear {
+            slot: "Amulet",
+            text: item("Gold Amulet", &["Allocates Sanctuary"]),
+        },
+        Gear {
+            slot: "Jewel 20",
+            text: item(
+                "Crimson Jewel",
+                &["Allocates Sanctuary if you have the matching modifier on Forbidden Flesh"],
+            ),
+        },
+        Gear {
+            slot: "Jewel 21",
+            text: item(
+                "Crimson Jewel",
+                &["Allocates Sanctuary if you have the matching modifier on Forbidden Flame"],
+            ),
+        },
+    ];
+    let spec = Spec {
+        gear: &gear,
+        nodes: &[7960, 65568, 20, 21],
+        tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/><Socket nodeId="20" itemId="3"/><Socket nodeId="21" itemId="4"/></Sockets>"#,
+        ..Spec::default()
+    };
+    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let out = calculate_build_with_constants(
+        &build_xml(&spec)?,
+        &tree_data,
+        &bundle,
+        Some(&constants()?),
+    )?;
+    // Cluster keystone splits + wraps: +10 Dex, +15 Armour; Anoint gets regular Sanctuary;
+    // Forbidden Flesh+Flame gets ascendancy Sanctuary (+50 Int).
+    assert_eq!(out.stat("Str"), 52.0);
+    assert_eq!(out.stat("Dex"), 24.0);
+    assert_eq!(out.stat("Int"), 64.0);
+    assert_eq!(out.stat("Armour"), 15.0);
+    Ok(())
+}

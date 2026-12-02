@@ -367,7 +367,7 @@ fn calc_poison(
     let duration = POISON_DURATION_BASE * dur_mod / rate_mod;
     out.set("PoisonDuration", duration);
 
-    let chaos_has_dmg = out.stat("ChaosHitAverage") > 0.0 || chances.chaos_poison > 0.0;
+    let chaos_has_dmg = out.stat("ChaosHitAverage") > 0.0;
     let extra_c = if chaos_has_dmg {
         chances.chaos_poison
     } else {
@@ -387,12 +387,12 @@ fn calc_poison(
         state.hit_chance / 100.0 * poison_prob * additional * duration * state.speed.max(0.0);
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
 
-    let hit_mult = if chances.chaos_poison > 0.0 && on_hit > 0.0 {
+    let hit_mult = if chaos_has_dmg && chances.chaos_poison > 0.0 && on_hit > 0.0 {
         chances.poison_hit / on_hit
     } else {
         1.0
     };
-    let crit_mult = if chances.chaos_poison > 0.0 && on_crit > 0.0 {
+    let crit_mult = if chaos_has_dmg && chances.chaos_poison > 0.0 && on_crit > 0.0 {
         chances.poison_crit / on_crit
     } else {
         1.0
@@ -464,7 +464,7 @@ pub(super) fn calculate(
         out,
     );
     let total_dot = calc_skill_dot(env, skill, db, cfg);
-    let total_dot_dps = total_dot + total_poison_dps + ignite_dps + bleed_dps;
+    let total_dot_dps = (total_dot + total_poison_dps + ignite_dps + bleed_dps).min(DOT_DPS_CAP);
     let combined_dps = total_dps + impale_dps + total_dot_dps;
 
     out.set("WithBleedDPS", total_dps + bleed_dps);

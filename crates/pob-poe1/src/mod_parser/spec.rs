@@ -5,13 +5,13 @@ use pob_core::mod_db::{ModTag, PerStatTag, StatThresholdTag};
 use super::scan::Phrase;
 
 /// `PoE 1` weapon class bits that `pob_core::mod_db::ModFlags` leaves to the game crate.
-pub(super) const WEAPON_MELEE: u64 = 0x0400_0000;
+pub(crate) const WEAPON_MELEE: u64 = 0x0400_0000;
 /// Ranged weapon class bit.
-pub(super) const WEAPON_RANGED: u64 = 0x0800_0000;
+pub(crate) const WEAPON_RANGED: u64 = 0x0800_0000;
 /// One-handed weapon class bit.
-pub(super) const WEAPON_1H: u64 = 0x1000_0000;
+pub(crate) const WEAPON_1H: u64 = 0x1000_0000;
 /// Two-handed weapon class bit.
-pub(super) const WEAPON_2H: u64 = 0x2000_0000;
+pub(crate) const WEAPON_2H: u64 = 0x2000_0000;
 
 /// `PoE 1` skill type ids from `Data/Global.lua`.
 pub(super) mod skill_type {

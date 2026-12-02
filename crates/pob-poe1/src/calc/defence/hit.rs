@@ -464,7 +464,11 @@ fn compute_ehp(
     } else {
         num_damaging
     };
-    let total_hits = num_mitigated / (1.0 - cfg_not_hit / 100.0).max(f64::EPSILON);
+    let total_hits = if cfg_not_hit >= 100.0 {
+        f64::INFINITY
+    } else {
+        num_mitigated / (1.0 - cfg_not_hit / 100.0)
+    };
     out.set("ConfiguredDamageChance", dmg_chance);
     if num_damaging.is_finite() {
         out.set("NumberOfDamagingHits", num_damaging);
@@ -473,8 +477,11 @@ fn compute_ehp(
         out.set("NumberOfMitigatedDamagingHits", num_mitigated);
     }
     if total_hits.is_finite() {
+        let ehp = total_hits * total_enemy_in;
         out.set("TotalNumberOfHits", total_hits);
-        out.set("TotalEHP", total_hits * total_enemy_in);
+        if ehp.is_finite() {
+            out.set("TotalEHP", ehp);
+        }
     }
 }
 

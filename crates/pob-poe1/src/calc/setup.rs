@@ -21,6 +21,7 @@ use crate::mod_parser::{ModParser, parse_keystone};
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
     pub(super) db: ModDB<'static>,
+    pub(super) enemy_db: ModDB<'static>,
     pub(super) config: Config,
     pub(super) enemy_level: u32,
     pub(super) enemy: enemy::Enemy,
@@ -133,9 +134,12 @@ fn add_custom_mods(db: &mut ModDB<'_>, parser: &mut ModParser, config: &Config) 
     }
 }
 
-fn apply_config(db: &mut ModDB<'_>, config: &Config) {
+fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
         db.state.set_condition(name, value);
+        if let Some(enemy_cond) = name.strip_prefix("Enemy") {
+            enemy_db.state.set_condition(enemy_cond, value);
+        }
     }
     if config.flag("buffOnslaught") {
         db.state.set_condition("Onslaught", true);
@@ -219,6 +223,7 @@ pub(super) fn build_env<'a>(
     let level = doc.meta.level.clamp(1, 100);
     let config = Config::from_document(doc);
     let mut db = ModDB::new();
+    let mut enemy_db = ModDB::new();
     if let Some(bundle) = constants {
         // Unknown mod types in the bundle only lose precision, so a failure is not fatal.
         let _ = bundle.register_high_precision_mods(&mut db.state);
@@ -255,7 +260,7 @@ pub(super) fn build_env<'a>(
         .filter(|m| m.name == "CorruptedMagicJewelEffect" && m.mod_type == ModType::Inc)
         .filter_map(|m| m.value.as_number())
         .sum();
-    gear::apply_jewel_scaling(&mut item_entries, adorned_inc);
+    gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     cluster::apply(&mut db, &mut parser, tree, spec, &item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
@@ -266,7 +271,7 @@ pub(super) fn build_env<'a>(
     }
     weapon_conditions(&mut db, &items);
     add_custom_mods(&mut db, &mut parser, &config);
-    apply_config(&mut db, &config);
+    apply_config(&mut db, &mut enemy_db, &config);
     let enemy_level = enemy::level(&config, level, constants);
     if constants
         .and_then(|c| c.misc_const("pinnacleBossDPSMult"))
@@ -280,6 +285,7 @@ pub(super) fn build_env<'a>(
     let enemy = enemy::Enemy::from_config_with_constants(&config, enemy_level, constants);
     Ok(Env {
         db,
+        enemy_db,
         config,
         enemy_level,
         enemy,

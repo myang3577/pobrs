@@ -160,15 +160,6 @@ fn config_custom_mods_parses_with_escapes_and_skips_comments() -> TestResult {
 #[test]
 fn p1_fixes_overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestResult {
     // 1. EnemyPhysicalOverwhelm reduces PhysicalDamageReduction, and negative evasion does not NaN.
-    let node_overwhelm = Node(
-        2,
-        "Overwhelm",
-        "normal",
-        &[
-            "Hits have 5% Enemy Physical Damage Reduction Overwhelm",
-            "500% reduced Evasion Rating",
-        ],
-    );
     let gear = [Gear {
         slot: "Body Armour",
         text: item("Plate Vest", &[]),
@@ -195,13 +186,13 @@ fn p1_fixes_overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestRes
     let overwhelm_pdr = run_with_constants(
         &Spec {
             gear: &gear,
-            config: &[r#"<Input name="customMods" string="Enemies Overwhelm 5% Physical Damage Reduction"/>"#],
+            config: &[r#"<Input name="enemyPhysicalOverwhelm" number="5"/>"#],
             ..Spec::default()
         },
-        &[START_NODE, node_overwhelm],
+        &[START_NODE],
     )?
     .stat("PhysicalDamageReduction");
-    assert!(overwhelm_pdr <= plain_pdr);
+    assert!(overwhelm_pdr < plain_pdr);
 
     // 2. SkillAuraEffectOnSelf scales aura and duplicate active auras deduplicate.
     let skill_aura = Node(

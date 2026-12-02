@@ -312,14 +312,19 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     } else {
         (block.chance + round(proj_extra * (1.0 + proj_inc / 100.0) * proj_more)).min(max)
     };
-    let spell_proj_extra = env
-        .db
-        .sum(ModType::Base, &["SpellProjectileBlockChance"], &cfg);
     let spell_proj_block = if flag(env, "CannotBlockSpells") {
         0.0
+    } else if flag(env, "MaxSpellBlockIfNotBlockedRecently") {
+        spell_max
+    } else if flag(env, "SpellBlockChanceIsBlockChance") {
+        proj_block
     } else {
-        (spell.chance + round(spell_proj_extra * (1.0 + proj_inc / 100.0) * proj_more))
+        let spell_proj_extra = env
+            .db
+            .sum(ModType::Base, &["ProjectileSpellBlockChance"], &cfg);
+        (spell.chance + spell_proj_extra * modifier(&env.db, &cfg, &["SpellBlockChance"]))
             .min(spell_max)
+            .max(0.0)
     };
     out.set("BlockChanceMax", max);
     out.set("SpellBlockChanceMax", spell_max);

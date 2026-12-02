@@ -59,7 +59,7 @@ pub(super) fn dot_effective_mult(env: &Env<'_>, kind: &str) -> f64 {
             .constants
             .and_then(|c| c.misc_const("EnemyPhysicalDamageReductionCap"))
             .unwrap_or(PDR_CAP);
-        let pdr = 0.0_f64.clamp(0.0, cap);
+        let pdr = env.enemy.physical_reduction.clamp(0.0, cap);
         return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult;
     }
     let floor = env
@@ -132,7 +132,9 @@ pub(super) fn calc_impale(
     } else {
         let armour_dr =
             mitigation::armour_reduction(env.enemy.armour.max(0.0), hit_mod * input.stored_hit_avg);
-        (db.sum(ModType::Base, &["EnemyImpalePhysicalDamageReduction"], cfg) + armour_dr)
+        (env.enemy.physical_reduction
+            + db.sum(ModType::Base, &["EnemyImpalePhysicalDamageReduction"], cfg)
+            + armour_dr)
             .clamp(0.0, cap)
     };
     let impale_mult =
