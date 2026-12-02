@@ -1,0 +1,167 @@
+//! End-to-end verification of the calculation engines against the parity corpus.
+
+mod markdown;
+mod report;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use pob_app::{GameBundle, UnifiedCalcOutput, evaluate_build};
+use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
+
+use crate::diff::{MismatchKind, ParityTolerance, compare_snapshot};
+use crate::snapshot::{GoldenSnapshot, StatValue};
+
+pub use markdown::render_markdown;
+pub use report::{
+    BuildFailure, BuildVerify, FailureStage, GameVerifyReport, KeyAccuracy, KeyMismatchCount,
+    VerifyReport,
+};
+
+use report::{BuildTally, KeyTally};
+
+/// Inputs of [`verify_corpus`].
+#[derive(Debug, Clone)]
+pub struct VerifyOptions {
+    /// Root of the `pobrs-parity` checkout.
+    pub corpus: PathBuf,
+    /// Directory with the exported game data files.
+    pub data: PathBuf,
+    /// Games to verify, in report order.
+    pub games: Vec<Game>,
+    /// Numeric comparison tolerance.
+    pub tolerance: ParityTolerance,
+}
+
+/// Verifies every corpus build of the selected games.
+///
+/// Builds that fail to parse, calculate, or load their golden file are recorded in the report.
+///
+/// # Errors
+///
+/// Returns a message if a game bundle or a corpus directory cannot be read.
+pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
+    let mut games = Vec::new();
+    for &game in &options.games {
+        let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
+        games.push(verify_game(&bundle, options)?);
+    }
+    Ok(VerifyReport::new(options.tolerance, games))
+}
+
+fn verify_game(bundle: &GameBundle, options: &VerifyOptions) -> Result<GameVerifyReport, String> {
+    let game_dir = options.corpus.join(bundle.game.as_str());
+    let mut report = GameVerifyReport::new(bundle.game);
+    for path in list_builds(&game_dir.join("builds"))? {
+        let build_id = path
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let golden_path = game_dir.join("golden").join(format!("{build_id}.json"));
+        match verify_build(&path, &golden_path, bundle, options.tolerance) {
+            Ok(tally) => report.add_build(build_id, &tally),
+            Err(failure) => report.add_failure(build_id, failure),
+        }
+    }
+    report.finish();
+    Ok(report)
+}
+
+/// Lists the `.xml` files of a directory in name order.
+fn list_builds(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let entries =
+        fs::read_dir(dir).map_err(|err| format!("failed to read {}: {err}", dir.display()))?;
+    let mut paths: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "xml"))
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
+/// Stage and message of a build that could not be compared.
+type Failure = (FailureStage, String);
+
+fn verify_build(
+    build_path: &Path,
+    golden_path: &Path,
+    bundle: &GameBundle,
+    tolerance: ParityTolerance,
+) -> Result<BuildTally, Failure> {
+    let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
+    let xml = fs::read_to_string(build_path).map_err(|e| {
+        (
+            FailureStage::Parse,
+            format!("{}: {e}", build_path.display()),
+        )
+    })?;
+    let doc = BuildDocument::parse(&xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    let output = evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))?;
+    Ok(compare_output(&golden, &output, tolerance))
+}
+
+/// Converts calculated stats to golden stat values. It keeps non-finite numbers.
+fn actual_values(output: &UnifiedCalcOutput) -> BTreeMap<String, StatValue> {
+    let numbers = output
+        .stats
+        .iter()
+        .map(|(k, v)| (k.clone(), StatValue::Number(*v)));
+    let flags = output
+        .flags
+        .iter()
+        .map(|(k, v)| (k.clone(), StatValue::Bool(*v)));
+    let strings = output
+        .strings
+        .iter()
+        .map(|(k, v)| (k.clone(), StatValue::Text(v.clone())));
+    numbers.chain(flags).chain(strings).collect()
+}
+
+/// Returns `true` when both values are identical, not only within tolerance.
+fn is_exact(expected: &StatValue, actual: &StatValue) -> bool {
+    match (expected, actual) {
+        (StatValue::Number(e), StatValue::Number(a)) => (e - a).abs() <= 0.0,
+        _ => expected == actual,
+    }
+}
+
+fn compare_output(
+    golden: &GoldenSnapshot,
+    output: &UnifiedCalcOutput,
+    tolerance: ParityTolerance,
+) -> BuildTally {
+    let actual = actual_values(output);
+    let report = compare_snapshot(golden, &actual, tolerance);
+    let mut keys = BTreeMap::new();
+    let mut exact = 0;
+    for (key, expected) in &golden.output {
+        let tally = keys.entry(key.clone()).or_insert_with(KeyTally::default);
+        let Some(value) = actual.get(key) else {
+            continue;
+        };
+        tally.emitted = true;
+        let mismatched = report.mismatches.iter().any(|m| &m.key == key);
+        tally.matched = !mismatched;
+        exact += usize::from(!mismatched && is_exact(expected, value));
+    }
+    let unimplemented = report
+        .mismatches
+        .iter()
+        .filter(|m| m.kind == MismatchKind::Missing)
+        .count();
+    BuildTally {
+        golden_keys: report.total_keys,
+        exact,
+        within_tolerance: report.matched_keys - exact,
+        mismatched: report.covered_keys - report.matched_keys,
+        unimplemented,
+        extra: actual
+            .keys()
+            .filter(|k| !golden.output.contains_key(*k))
+            .count(),
+        warnings: output.warnings.len(),
+        keys,
+    }
+}

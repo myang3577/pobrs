@@ -1,0 +1,90 @@
+//! Game-neutral calculation output and dispatch to the game engines.
+
+use std::collections::BTreeMap;
+
+use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
+use serde::{Deserialize, Serialize};
+
+use crate::{AppError, GameBundle};
+
+/// Calculated `mainOutput` stats of one build, for either game.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UnifiedCalcOutput {
+    /// Game the build belongs to.
+    pub game: Game,
+    /// Numeric stats, for example `Life`.
+    pub stats: BTreeMap<String, f64>,
+    /// Boolean stats, for example `ChaosInoculation`.
+    pub flags: BTreeMap<String, bool>,
+    /// Text stats.
+    pub strings: BTreeMap<String, String>,
+    /// Messages about input that the calculation could not use.
+    pub warnings: Vec<String>,
+}
+
+impl UnifiedCalcOutput {
+    /// Returns a numeric stat.
+    #[must_use]
+    pub fn stat(&self, name: &str) -> Option<f64> {
+        self.stats.get(name).copied()
+    }
+
+    /// Returns all stats as JSON values keyed like a golden `mainOutput`.
+    ///
+    /// Non-finite numbers have no JSON form. The result omits them.
+    #[must_use]
+    pub fn to_parity_output(&self) -> BTreeMap<String, serde_json::Value> {
+        let numbers = self
+            .stats
+            .iter()
+            .filter_map(|(k, v)| Some((k.clone(), serde_json::Number::from_f64(*v)?.into())));
+        let flags = self.flags.iter().map(|(k, v)| (k.clone(), (*v).into()));
+        let strings = self
+            .strings
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone().into()));
+        numbers.chain(flags).chain(strings).collect()
+    }
+}
+
+/// Calculates a build with the engine of its game.
+///
+/// # Errors
+///
+/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`, and
+/// [`AppError::Calc`] when the engine rejects the build.
+pub fn evaluate_build(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+) -> Result<UnifiedCalcOutput, AppError> {
+    if doc.game != bundle.game {
+        return Err(AppError::GameMismatch {
+            build: doc.game,
+            bundle: bundle.game,
+        });
+    }
+    match doc.game {
+        Game::Poe1 => {
+            let out = pob_poe1::calc::calculate_build(doc, &bundle.tree, &bundle.data)
+                .map_err(|err| AppError::Calc(err.to_string()))?;
+            Ok(UnifiedCalcOutput {
+                game: Game::Poe1,
+                stats: out.stats,
+                flags: out.flags,
+                strings: out.text,
+                warnings: Vec::new(),
+            })
+        }
+        Game::Poe2 => {
+            let result = pob_poe2::calc::calculate_build(doc, &bundle.tree, &bundle.data);
+            Ok(UnifiedCalcOutput {
+                game: Game::Poe2,
+                stats: result.output.numbers,
+                flags: result.output.flags,
+                strings: result.output.strings,
+                warnings: result.warnings,
+            })
+        }
+    }
+}
