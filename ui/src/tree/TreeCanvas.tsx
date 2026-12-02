@@ -2,12 +2,12 @@
 /* oxlint-disable eslint/max-statements */
 
 import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
+import { centerOn, fitTransform } from "./tree-geometry";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import { TreeToolbar } from "./TreeToolbar";
 import { TreeTooltip } from "./TreeTooltip";
 import type { ViewTransform } from "./tree-geometry";
-import { fitTransform } from "./tree-geometry";
 import { useCanvasSize } from "./use-canvas-size";
 import { useNodeDiff } from "./use-node-diff";
 import { useTreeDrawing } from "./use-tree-drawing";
@@ -60,12 +60,20 @@ function TreeCanvas({
   });
   useTreeDrawing(canvasRef, {
     allocated,
+    currentMatchId: search.currentId,
     hoverId: pointer.hover?.node.id,
     matches: search.matches,
     size,
     tree,
     view,
   });
+  const { handleNext } = search;
+  const handleCenterNext = useCallback(() => {
+    const target = handleNext();
+    if (target !== undefined) {
+      setCustom(centerOn(view, target, size));
+    }
+  }, [handleNext, view, size]);
   const handleReset = useCallback(() => {
     setCustom(undefined);
   }, []);
@@ -77,6 +85,8 @@ function TreeCanvas({
         allocatedCount={allocated.length}
         matchCount={search.matches.size}
         onQuery={search.handleQuery}
+        onClear={search.handleClear}
+        onNext={handleCenterNext}
         onReset={handleReset}
       />
       <div ref={stageRef} className="tree-stage">

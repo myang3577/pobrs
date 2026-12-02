@@ -6,7 +6,6 @@ use pob_app::{AppError, AppState, NodeDiffPreview};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::config_text::set_config_text;
 use crate::{BuildView, DesktopState, run_blocking, view_of};
 
 /// A config value sent by the UI.
@@ -141,7 +140,7 @@ impl DesktopState {
         self.edit(|state| match value {
             ConfigValuePayload::Bool { value } => state.set_config_bool(name, value),
             ConfigValuePayload::Number { value } => state.set_config_number(name, value),
-            ConfigValuePayload::Text { value } => set_config_text(state, &name, &value),
+            ConfigValuePayload::Text { value } => state.set_config_text(&name, &value),
         })
     }
 

@@ -17,7 +17,8 @@ const COLORS = {
   background: "#101216",
   edge: "#3a3f4b",
   hover: "#ffffff",
-  match: "#4ad8e8",
+  match: "#ffb000",
+  matchCurrent: "#ff5a36",
 } as const;
 
 const KIND_COLORS: Readonly<Record<TreeNodeKind, string>> = {
@@ -31,12 +32,17 @@ const KIND_COLORS: Readonly<Record<TreeNodeKind, string>> = {
 
 const MIN_DRAW_RADIUS = 1.5;
 const ALLOCATED_GROWTH = 1.2;
+/** Smallest radius of a search ring, so matches stay visible when the tree is zoomed out. */
+const MIN_MATCH_RING_RADIUS = 7;
+const MATCH_RING_GAP = 4;
+const MATCH_GLOW = 10;
 
 interface DrawState {
   readonly graph: TreeGraphView;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
   readonly matches: ReadonlySet<number>;
+  readonly currentMatchId?: number | undefined;
   readonly hoverId: number | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
@@ -121,12 +127,39 @@ function paintNode(
   } else {
     fillNode(ctx, center, radius, KIND_COLORS[node.kind]);
   }
-  if (state.matches.has(node.id)) {
-    ring(ctx, center, radius + 4, COLORS.match);
-  }
   if (state.hoverId === node.id) {
     ring(ctx, center, radius + 3, COLORS.hover);
   }
+}
+
+/** The ring of a search match, at a minimum size and with a glow. */
+function drawMatchRing(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNodeView): void {
+  const center = project(state.view, node);
+  const radius = Math.max(
+    MIN_MATCH_RING_RADIUS,
+    NODE_RADIUS[node.kind] * state.view.scale + MATCH_RING_GAP,
+  );
+  if (isOffscreen(center, radius, state.size)) {
+    return;
+  }
+  ctx.shadowColor = COLORS.match;
+  ring(ctx, center, radius, COLORS.match);
+  if (node.id === state.currentMatchId) {
+    ring(ctx, center, radius + MATCH_RING_GAP, COLORS.matchCurrent);
+  }
+}
+
+/** Rings of the search matches. They draw above all nodes. */
+function drawMatches(ctx: CanvasRenderingContext2D, state: DrawState): void {
+  ctx.save();
+  ctx.shadowBlur = MATCH_GLOW;
+  for (const id of state.matches) {
+    const node = state.nodeById.get(id);
+    if (node !== undefined) {
+      drawMatchRing(ctx, state, node);
+    }
+  }
+  ctx.restore();
 }
 
 function drawNode(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNodeView): void {
@@ -148,6 +181,7 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
   }
+  drawMatches(ctx, state);
 }
 
-export { drawTree };
+export { COLORS, drawTree };

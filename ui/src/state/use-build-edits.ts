@@ -70,18 +70,22 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client, build, setBuild, setError, setNotice } = context;
   const [entry, setEntry] = useState<ExportEntry>();
   const requestIdRef = useRef(0);
+  // Messages of the failed requests since the last request started.
+  const failuresRef = useRef<string[]>([]);
 
-  const runLatest = useCallback(
-    async (requestId: number, action: () => Promise<void>): Promise<boolean> => {
+  // Every failure shows, also when a newer request started. Only the result of the newest edit
+  // Replaces the build.
+  const run = useCallback(
+    async (action: () => Promise<void>): Promise<boolean> => {
+      failuresRef.current = [];
       setError("");
       try {
         await action();
         return true;
       } catch (error) {
-        if (requestId === requestIdRef.current) {
-          setNotice("");
-          setError(errorMessage(error));
-        }
+        failuresRef.current.push(errorMessage(error));
+        setNotice("");
+        setError(failuresRef.current.join("\n"));
         return false;
       }
     },
@@ -92,7 +96,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
     async function edit(action: () => Promise<BuildView>): Promise<boolean> {
       const requestId = requestIdRef.current + 1;
       requestIdRef.current = requestId;
-      return runLatest(requestId, async () => {
+      return run(async () => {
         const next = await action();
         if (requestId === requestIdRef.current) {
           setBuild(next);
@@ -108,7 +112,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleEquipCustomItem: async (slot, rawText) =>
         edit(async () => client.equipCustomItem(slot, rawText)),
       handleExport: async () =>
-        runLatest(requestIdRef.current, async () => {
+        run(async () => {
           setEntry({ build, exported: await client.exportBuild() });
           setNotice("Exported the active build.");
         }),
@@ -129,7 +133,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleToggleNode: async (nodeId) => edit(async () => client.togglePassiveNode(nodeId)),
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
     };
-  }, [build, client, entry, runLatest, setBuild, setNotice]);
+  }, [build, client, entry, run, setBuild, setNotice]);
 }
 
 export { useBuildEdits };

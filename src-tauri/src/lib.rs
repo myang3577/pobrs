@@ -1,7 +1,6 @@
 //! Tauri v2 desktop backend for `pobrs`.
 
 mod build_view;
-mod config_text;
 mod edit;
 mod tree_view;
 

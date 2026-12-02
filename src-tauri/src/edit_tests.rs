@@ -131,6 +131,33 @@ fn desktop_set_config_input_sets_text_inputs() -> TestResult {
 }
 
 #[test]
+fn custom_mods_edit_overrides_imported_custom_modifier_block() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(
+        r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
+<Config activeConfigSet="1"><ConfigSet id="1">
+<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>
+</ConfigSet></Config></PathOfBuilding>"#,
+    )?;
+    let exported = state.export_build()?;
+    assert!(exported.xml.contains("+10 to Strength"));
+    let mods = "+100 to maximum Life";
+    let view = state.set_config_input(
+        "customMods".to_owned(),
+        ConfigValuePayload::Text {
+            value: mods.to_owned(),
+        },
+    )?;
+    let shown = view.config.iter().find(|input| input.name == "customMods");
+    assert_eq!(shown.map(|input| input.value.as_str()), Some(mods));
+    let xml = state.export_build()?.xml;
+    assert!(xml.contains("+100 to maximum Life"));
+    assert!(!xml.contains("+10 to Strength"));
+    Ok(())
+}
+
+#[test]
 fn text_config_payload_deserializes_from_ui_json() -> TestResult {
     let text: ConfigValuePayload =
         serde_json::from_value(json!({"type": "text", "value": "Uber"}))?;

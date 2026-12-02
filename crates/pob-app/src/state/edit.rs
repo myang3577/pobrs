@@ -12,6 +12,9 @@ use crate::evaluate::{active_spec, diff_outputs};
 use crate::export::build_to_xml;
 use crate::{AppError, BuildSummary, NodeDiffPreview, evaluate_build};
 
+/// The config input that holds the custom modifier lines.
+const CUSTOM_MODS_INPUT: &str = "customMods";
+
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
 fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> {
     let index = usize::try_from(doc.active_spec.saturating_sub(1))
@@ -576,6 +579,28 @@ impl AppState {
             )));
         }
         self.set_config_input(ConfigInput::Number { name, value })
+    }
+
+    /// Sets a text config input of the active config set. It adds the input when it is new.
+    ///
+    /// Calculations read `customMods` through [`ConfigSet::effective_custom_mods`]. Enabled
+    /// custom modifier blocks take priority over the input. So an edit of `customMods` replaces
+    /// them: the edited text is the full custom modifier text. Disabled blocks stay.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or the name is empty.
+    pub fn set_config_text(&mut self, name: &str, value: &str) -> Result<(), AppError> {
+        self.set_config_input(ConfigInput::Text {
+            name: name.to_owned(),
+            value: value.to_owned(),
+        })?;
+        if name == CUSTOM_MODS_INPUT {
+            active_config_set_mut(self.active_build_mut()?)
+                .custom_modifier_blocks
+                .retain(|block| !block.enabled);
+        }
+        Ok(())
     }
 
     fn set_config_input(&mut self, input: ConfigInput) -> Result<(), AppError> {
