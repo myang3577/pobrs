@@ -1,5 +1,4 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
-// The IPC contract uses null for a cleared choice.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
@@ -38,8 +37,6 @@ async function expectConfig(client: IpcClient, name: string, value: string): Pro
     await expect(configValue(client, name)).resolves.toBe(value);
   });
 }
-
-const NO_CHOICES = { bandit: null, pantheonMajor: null, pantheonMinor: null };
 
 function choice(label: string): HTMLSelectElement {
   return screen.getByLabelText<HTMLSelectElement>(label);
@@ -169,18 +166,36 @@ describe("config tab", () => {
     });
   });
 
+  it("keeps rapid back-to-back Bandit and Major God changes without clobbering", async () => {
+    const client = await openConfig();
+    const choicesSpy = vi.spyOn(client, "setCharacterChoices");
+
+    fireEvent.change(choice("Bandit quest"), { target: { value: "Oak" } });
+    fireEvent.change(choice("Major God"), { target: { value: "Lunaris" } });
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build).toMatchObject({ bandit: "Oak", pantheon_major: "Lunaris" });
+    });
+    expect(choicesSpy).toHaveBeenNthCalledWith(1, { bandit: "Oak" });
+    expect(choicesSpy).toHaveBeenNthCalledWith(2, { pantheonMajor: "Lunaris" });
+  });
+
   it("rejects unknown bandit and god values", async () => {
     const client = await openConfig();
 
-    await expect(client.setCharacterChoices({ ...NO_CHOICES, bandit: "Bob" })).rejects.toThrow(
+    await expect(client.setCharacterChoices({})).rejects.toThrow(
+      "character choices update requires at least one field",
+    );
+    await expect(client.setCharacterChoices({ bandit: "Bob" })).rejects.toThrow(
       "unknown bandit 'Bob'",
     );
-    await expect(
-      client.setCharacterChoices({ ...NO_CHOICES, pantheonMajor: "Yugul" }),
-    ).rejects.toThrow("unknown major god 'Yugul'");
-    await expect(
-      client.setCharacterChoices({ ...NO_CHOICES, pantheonMinor: "Lunaris" }),
-    ).rejects.toThrow("unknown minor god 'Lunaris'");
+    await expect(client.setCharacterChoices({ pantheonMajor: "Yugul" })).rejects.toThrow(
+      "unknown major god 'Yugul'",
+    );
+    await expect(client.setCharacterChoices({ pantheonMinor: "Lunaris" })).rejects.toThrow(
+      "unknown minor god 'Lunaris'",
+    );
   });
 
   it("hides bandit and pantheon choices for PoE 2", async () => {

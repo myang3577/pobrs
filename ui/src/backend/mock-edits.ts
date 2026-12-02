@@ -14,7 +14,7 @@ import type {
   SkillGroupView,
   UpdateGemInput,
 } from "./types";
-import { POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
+import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
 import type { ChoiceOption } from "../header/game-metadata";
 import { upsertBy } from "./mock-items";
 
@@ -58,12 +58,12 @@ function setHeader(build: BuildView, input: SetBuildHeaderInput): BuildView {
   };
 }
 
-function normalizeGod(
+function normalizeChoice(
   label: string,
-  god: string | null,
+  value: string,
   options: readonly ChoiceOption[],
 ): string | null {
-  const trimmed = (god ?? "").trim();
+  const trimmed = value.trim();
   if (trimmed === "" || trimmed === "None") {
     return null;
   }
@@ -73,15 +73,36 @@ function normalizeGod(
   throw new Error(`unknown ${label} '${trimmed}'`);
 }
 
+function resolveChoice(
+  current: string | null,
+  next: string | undefined,
+  parse: (value: string) => string | null,
+): string | null {
+  if (next === undefined) {
+    return current;
+  }
+  return parse(next);
+}
+
 function setCharacterChoices(build: BuildView, input: SetCharacterChoicesInput): BuildView {
   if (build.game !== "poe1") {
     throw new Error("bandit and pantheon choices are only for PoE 1 builds");
   }
+  const { bandit, pantheonMajor, pantheonMinor } = input;
+  if (bandit === undefined && pantheonMajor === undefined && pantheonMinor === undefined) {
+    throw new Error("character choices update requires at least one field");
+  }
   return {
     ...build,
-    bandit: normalizeBandit(build.game, input.bandit),
-    pantheon_major: normalizeGod("major god", input.pantheonMajor, POE1_MAJOR_GODS),
-    pantheon_minor: normalizeGod("minor god", input.pantheonMinor, POE1_MINOR_GODS),
+    bandit: resolveChoice(build.bandit, bandit, (value) =>
+      normalizeChoice("bandit", value, POE1_BANDIT_CHOICES),
+    ),
+    pantheon_major: resolveChoice(build.pantheon_major, pantheonMajor, (value) =>
+      normalizeChoice("major god", value, POE1_MAJOR_GODS),
+    ),
+    pantheon_minor: resolveChoice(build.pantheon_minor, pantheonMinor, (value) =>
+      normalizeChoice("minor god", value, POE1_MINOR_GODS),
+    ),
   };
 }
 

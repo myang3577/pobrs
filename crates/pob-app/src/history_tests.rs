@@ -332,17 +332,21 @@ Prismatic Tincture</Item>
 
     assert!(!state.toggle_flask("Flask 1")?);
     assert!(!doc(&state)?.item_sets[0].slots[0].active);
-    assert!(state.toggle_flask("Tincture 1")?);
-    assert!(doc(&state)?.item_sets[0].slots[3].active);
 
-    state.undo()?;
-    assert!(!doc(&state)?.item_sets[0].slots[3].active);
     state.undo()?;
     assert!(doc(&state)?.item_sets[0].slots[0].active);
     state.redo()?;
     assert!(!doc(&state)?.item_sets[0].slots[0].active);
 
-    for invalid in ["", "   ", "Ring 1", "Belt", "Flask 9"] {
+    for invalid in [
+        "",
+        "   ",
+        "Ring 1",
+        "Belt",
+        "Flask 9",
+        "Tincture 1",
+        "Charm 1",
+    ] {
         assert!(matches!(
             state.toggle_flask(invalid),
             Err(AppError::InvalidInput(_))

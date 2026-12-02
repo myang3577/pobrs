@@ -10,7 +10,7 @@ use super::AppState;
 use super::passive_path::toggled_spec;
 use crate::evaluate::{active_spec, diff_outputs};
 use crate::export::build_to_xml;
-use crate::{AppError, NodeDiffPreview, evaluate_build};
+use crate::{AppError, GameBundle, NodeDiffPreview, evaluate_build};
 
 /// The config input that holds the custom modifier lines.
 const CUSTOM_MODS_INPUT: &str = "customMods";
@@ -25,6 +25,16 @@ pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> 
 }
 
 /// The active skill set. An unknown ID selects the first set.
+fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
+    let index = doc
+        .skill_sets
+        .iter()
+        .position(|set| set.id == doc.active_skill_set)
+        .unwrap_or(0);
+    doc.skill_sets.get(index)
+}
+
+/// The active skill set. An unknown ID selects the first set.
 fn active_skill_set_mut(doc: &mut BuildDocument) -> Option<&mut SkillSet> {
     let index = doc
         .skill_sets
@@ -32,6 +42,65 @@ fn active_skill_set_mut(doc: &mut BuildDocument) -> Option<&mut SkillSet> {
         .position(|set| set.id == doc.active_skill_set)
         .unwrap_or(0);
     doc.skill_sets.get_mut(index)
+}
+
+fn is_enabled_active_gem(bundle: Option<&GameBundle>, gem: &GemSpec) -> Option<bool> {
+    if !gem.enabled {
+        return Some(false);
+    }
+    let data = &bundle?.data;
+    let gem_def = gem
+        .gem_id
+        .as_deref()
+        .and_then(|id| data.gem_by_id(id))
+        .or_else(|| data.gem_by_name(&gem.name_spec));
+    if let Some(skill) = gem
+        .skill_id
+        .as_deref()
+        .and_then(|id| data.skill_by_id(id))
+        .or_else(|| gem_def.and_then(|def| data.skill_for_gem(def)))
+    {
+        return Some(!skill.is_support);
+    }
+    gem_def.map(|def| !def.is_support)
+}
+
+fn next_main_active_skill_after_remove(
+    bundle: Option<&GameBundle>,
+    group: &SkillGroup,
+    gem_index: usize,
+) -> u32 {
+    let flags: Vec<Option<bool>> = group
+        .gems
+        .iter()
+        .map(|gem| is_enabled_active_gem(bundle, gem))
+        .collect();
+    let mut main = group.main_active_skill;
+    if flags[gem_index] == Some(true) {
+        let active_pos = flags[..=gem_index]
+            .iter()
+            .filter(|&&flag| flag == Some(true))
+            .count();
+        let active_pos = u32::try_from(active_pos).unwrap_or(u32::MAX);
+        if active_pos <= main {
+            main = main.saturating_sub(1);
+        }
+    }
+    let remaining = flags
+        .iter()
+        .enumerate()
+        .filter(|&(index, _)| index != gem_index)
+        .map(|(_, flag)| *flag);
+    let all_known = remaining.clone().all(|flag| flag.is_some());
+    let active_after =
+        u32::try_from(remaining.filter(|&flag| flag == Some(true)).count()).unwrap_or(u32::MAX);
+    let remaining_gems = u32::try_from(group.gems.len().saturating_sub(1)).unwrap_or(u32::MAX);
+    let max_index = if all_known {
+        active_after
+    } else {
+        remaining_gems
+    };
+    main.min(max_index).max(1)
 }
 
 /// A skill group of the active skill set.
@@ -282,13 +351,20 @@ impl AppState {
     /// Returns an error if no build is imported or the skill group or gem does not exist.
     pub fn remove_gem(&mut self, group_index: usize, gem_index: usize) -> Result<(), AppError> {
         self.recorded(|state| {
-            let group = skill_group_mut(state.active_build_mut()?, group_index)?;
+            let doc = state.active_build_ref()?;
+            let group = active_skill_set_ref(doc)
+                .and_then(|set| set.groups.get(group_index))
+                .ok_or_else(|| not_found(format_args!("skill group {group_index}")))?;
             if gem_index >= group.gems.len() {
                 return Err(not_found(format_args!(
                     "gem {gem_index} of skill group {group_index}"
                 )));
             }
+            let next_main =
+                next_main_active_skill_after_remove(state.bundle(doc.game), group, gem_index);
+            let group = skill_group_mut(state.active_build_mut()?, group_index)?;
             group.gems.remove(gem_index);
+            group.main_active_skill = next_main;
             Ok(())
         })
     }

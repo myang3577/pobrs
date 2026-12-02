@@ -36,6 +36,7 @@ function ItemsTab({ build, game, edits }: ItemsTabProps): JSX.Element {
       {items.length === 0 && <p className="muted">No items equipped.</p>}
       <div className="items-panel">
         <ItemList
+          game={build?.game ?? game}
           items={items}
           selected={selected}
           onSelect={setSlot}

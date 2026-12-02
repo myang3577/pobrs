@@ -1,8 +1,7 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// The backend uses null for a cleared choice.
-/* oxlint-disable unicorn/no-null */
+// BuildView exposes null when no choice is selected.
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
@@ -25,26 +24,11 @@ function knownValue(saved: string | null, options: readonly ChoiceOption[]): str
   return "None";
 }
 
-function nullableChoice(value: string): string | null {
-  if (value === "None") {
-    return null;
-  }
-  return value;
-}
-
 /** Bandit quest reward and pantheon gods of a PoE 1 build. */
 function CharacterChoices({ build, onChange }: CharacterChoicesProps): JSX.Element {
   const bandit = knownValue(build.bandit, POE1_BANDIT_CHOICES);
   const major = knownValue(build.pantheon_major, POE1_MAJOR_GODS);
   const minor = knownValue(build.pantheon_minor, POE1_MINOR_GODS);
-  function update(change: Partial<Record<"bandit" | "major" | "minor", string>>): void {
-    const next = { bandit, major, minor, ...change };
-    void onChange({
-      bandit: nullableChoice(next.bandit),
-      pantheonMajor: nullableChoice(next.major),
-      pantheonMinor: nullableChoice(next.minor),
-    });
-  }
   return (
     <fieldset className="config-group">
       <legend>Bandit &amp; Pantheon</legend>
@@ -53,7 +37,7 @@ function CharacterChoices({ build, onChange }: CharacterChoicesProps): JSX.Eleme
         options={POE1_BANDIT_CHOICES}
         value={bandit}
         onChange={(next) => {
-          update({ bandit: next });
+          void onChange({ bandit: next });
         }}
       />
       <ChoiceSelect
@@ -61,7 +45,7 @@ function CharacterChoices({ build, onChange }: CharacterChoicesProps): JSX.Eleme
         options={POE1_MAJOR_GODS}
         value={major}
         onChange={(next) => {
-          update({ major: next });
+          void onChange({ pantheonMajor: next });
         }}
       />
       <ChoiceSelect
@@ -69,7 +53,7 @@ function CharacterChoices({ build, onChange }: CharacterChoicesProps): JSX.Eleme
         options={POE1_MINOR_GODS}
         value={minor}
         onChange={(next) => {
-          update({ minor: next });
+          void onChange({ pantheonMinor: next });
         }}
       />
     </fieldset>

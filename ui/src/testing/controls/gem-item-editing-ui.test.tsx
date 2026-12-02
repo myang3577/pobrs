@@ -219,6 +219,7 @@ describe("gem and item editing", () => {
     fireEvent.change(editor, { target: { value: nextText } });
     fireEvent.click(save);
     fireEvent.click(save);
+    fireEvent.submit(screen.getByRole("form", { name: "Edit item" }));
 
     await vi.waitFor(() => {
       expect(updateItemSpy).toHaveBeenCalledExactlyOnceWith("Ring 1", nextText);
@@ -232,6 +233,35 @@ describe("gem and item editing", () => {
     await vi.waitFor(() => {
       expect(screen.getByLabelText("Item text").textContent).toContain("+7 to Dexterity");
     });
+  });
+
+  it("preserves inactive flag when editing an inactive flask's text", async () => {
+    const client = await openLoaded("Items");
+    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Flask 1" } });
+    fireEvent.change(screen.getByLabelText("Custom item text"), {
+      target: { value: "Rarity: MAGIC\nGranite Flask\n+1500 to Armour" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+    const activeBox = await screen.findByLabelText<HTMLInputElement>("Active Flask 1");
+    fireEvent.click(activeBox);
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
+    const editor = screen.getByLabelText<HTMLTextAreaElement>("Edit item text");
+    fireEvent.change(editor, {
+      target: { value: "Rarity: MAGIC\nGranite Flask\n+2000 to Armour" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save item" }));
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      const flask = build.items.find((item) => item.slot === "Flask 1");
+      expect(flask?.raw).toContain("+2000 to Armour");
+      expect(flask?.active).toBe(false);
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(false);
   });
 
   it("re-enables ItemEditor controls after a failed save", async () => {

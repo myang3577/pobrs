@@ -81,7 +81,8 @@ fn desktop_set_build_header_rejects_unknown_class_without_bricking_build() -> Te
 fn desktop_character_choices_update_view_stats_and_history() -> TestResult {
     let state = loaded_state()?;
     let stat = |view: &crate::build_view::BuildView, name: &str| view.stats.get(name).copied();
-    let base = state.set_character_choices(None, None, None)?;
+    let base = state.set_character_choices(Some("None"), Some("None"), Some("None"))?;
+    assert!(state.set_character_choices(None, None, None).is_err());
 
     let oak = state.set_character_choices(Some("Oak"), Some("Lunaris"), Some("Gruthkul"))?;
     assert_eq!(oak.bandit.as_deref(), Some("Oak"));
@@ -91,15 +92,20 @@ fn desktop_character_choices_update_view_stats_and_history() -> TestResult {
 
     let kraityn = state.set_character_choices(Some("Kraityn"), None, None)?;
     assert!(stat(&kraityn, "MovementSpeedMod") > stat(&base, "MovementSpeedMod"));
-    assert_eq!(kraityn.pantheon_major, None);
+    assert_eq!(kraityn.pantheon_major.as_deref(), Some("Lunaris"));
+    assert_eq!(kraityn.pantheon_minor.as_deref(), Some("Gruthkul"));
 
-    let alira = state.set_character_choices(Some("Alira"), None, None)?;
+    let alira = state.set_character_choices(Some("Alira"), Some("None"), None)?;
     assert!(stat(&alira, "FireResist") > stat(&base, "FireResist"));
+    assert_eq!(alira.pantheon_major, None);
+    assert_eq!(alira.pantheon_minor.as_deref(), Some("Gruthkul"));
 
     let undone = state.undo_build()?;
     assert_eq!(undone.bandit.as_deref(), Some("Kraityn"));
+    assert_eq!(undone.pantheon_major.as_deref(), Some("Lunaris"));
     let redone = state.redo_build()?;
     assert_eq!(redone.bandit.as_deref(), Some("Alira"));
+    assert_eq!(redone.pantheon_major, None);
     Ok(())
 }
 
