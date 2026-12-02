@@ -186,6 +186,17 @@ fn action_speed_applies_to_effective_movement_speed() -> Result<(), String> {
 }
 
 #[test]
+fn action_speed_applies_to_self_used_attacks() -> Result<(), String> {
+    // 1.65 unarmed attack rate * 0.7 action speed = 1.155.
+    let out = run(&[2], "")?;
+    assert!((num(&out, "Speed") - 1.65 * 0.7).abs() < 1e-9);
+    // Slow immunity restores full attack speed.
+    let out = run(&[2, 3], "")?;
+    assert!((num(&out, "Speed") - 1.65).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
 fn unarmed_default_attack_uses_the_unarmed_weapon_data() -> Result<(), String> {
     let out = run(&[], "")?;
     assert!((num(&out, "Speed") - 1.65).abs() < 1e-9);

@@ -107,22 +107,30 @@ fn support(require: &[&str], stats: &[(&str, f64)]) -> Value {
     })
 }
 
-/// Runs the build with the spell and the support in socket group 1, and the config inputs.
-fn run(spell_stats: &[SpellStat], support_def: &Value, config: &str) -> Result<CalcOutput, String> {
+fn run_gems(
+    gems_xml: &str,
+    config: &str,
+    data: &GameDataBundle,
+    constants: &GameConstantsBundle,
+) -> Result<CalcOutput, String> {
     let xml = format!(
         r#"<PathOfBuilding2>
   <Build level="1" className="Sorceress" mainSocketGroup="1"/>
   <Tree activeSpec="1"><Spec classId="7" nodes=""/></Tree>
-  <Skills><Skill mainActiveSkill="1" enabled="true">
-    <Gem nameSpec="Test Bolt" skillId="TestBoltPlayer" level="1" enabled="true"/>
-    <Gem nameSpec="Test Support" skillId="TestSupportPlayer" level="1" enabled="true"/>
-  </Skill></Skills>
+  <Skills><Skill mainActiveSkill="1" enabled="true">{gems_xml}</Skill></Skills>
   <Config activeConfigSet="1"><ConfigSet id="1">{config}</ConfigSet></Config>
 </PathOfBuilding2>"#
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    Ok(calculate_build_with_constants(&doc, &tree()?, data, constants).output)
+}
+
+/// Runs the build with the spell and the support in socket group 1, and the config inputs.
+fn run(spell_stats: &[SpellStat], support_def: &Value, config: &str) -> Result<CalcOutput, String> {
+    let gems = r#"<Gem nameSpec="Test Bolt" skillId="TestBoltPlayer" level="1" enabled="true"/>
+    <Gem nameSpec="Test Support" skillId="TestSupportPlayer" level="1" enabled="true"/>"#;
     let data = game_data(spell_stats, support_def)?;
-    Ok(calculate_build_with_constants(&doc, &tree()?, &data, &constants()?).output)
+    run_gems(gems, config, &data, &constants()?)
 }
 
 /// Config that gives the enemy no resistance and no armour.
@@ -208,5 +216,101 @@ fn skill_reserves_spirit() -> Result<(), String> {
     let spirit = out.number("Spirit").ok_or("no Spirit")?;
     assert_eq!(out.number("SpiritReserved"), Some(30.0));
     assert_eq!(out.number("SpiritUnreserved"), Some(spirit - 30.0));
+    Ok(())
+}
+
+#[test]
+fn support_implicit_or_require_and_postfix_exclude_expressions() -> Result<(), String> {
+    // Implicit OR: ["Spell", "Attack"] matches Spell even though Attack (last entry) is absent.
+    let implicit_or = support(&["Spell", "Attack"], &[("test_more_damage", 50.0)]);
+    let out = run(&FIRE, &implicit_or, BARE_ENEMY)?;
+    assert!((average_hit(&out)? - 225.0).abs() < 1e-9);
+
+    // Postfix exclude: ["Fire", "Attack", "AND"] does not exclude a Fire Spell.
+    let mut exclude_and_miss = support(&["Spell"], &[("test_more_damage", 50.0)]);
+    exclude_and_miss["exclude_skill_types"] = json!(["Fire", "Attack", "AND"]);
+    let out = run(&FIRE, &exclude_and_miss, BARE_ENEMY)?;
+    assert!((average_hit(&out)? - 225.0).abs() < 1e-9);
+
+    // Postfix exclude: ["Fire", "Spell", "AND"] excludes a Fire Spell.
+    let mut exclude_and_hit = support(&["Spell"], &[("test_more_damage", 50.0)]);
+    exclude_and_hit["exclude_skill_types"] = json!(["Fire", "Spell", "AND"]);
+    let out = run(&FIRE, &exclude_and_hit, BARE_ENEMY)?;
+    assert!((average_hit(&out)? - 150.0).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn spirit_reservation_caps_at_total_and_guards_zero_efficiency() -> Result<(), String> {
+    // -100% SpiritReservationEfficiency must not produce Inf/NaN.
+    let zero_eff =
+        r#"<Input name="customMods" string="100% reduced Spirit Reservation Efficiency"/>"#;
+    let out = run(&FIRE, &support(&["Spell"], &[]), zero_eff)?;
+    assert_eq!(out.number("SpiritReserved"), Some(0.0));
+    assert_eq!(out.number("SpiritUnreserved"), out.number("Spirit"));
+
+    // Over-reservation caps SpiritReserved at total Spirit (100 from default quests).
+    let bolt = r#"<Gem nameSpec="Test Bolt" skillId="TestBoltPlayer" level="1" enabled="true"/>"#;
+    let out = run_gems(
+        &bolt.repeat(4),
+        "",
+        &game_data(&FIRE, &support(&["Spell"], &[]))?,
+        &constants()?,
+    )?;
+    assert_eq!(out.number("SpiritReserved"), Some(100.0));
+    assert_eq!(out.number("SpiritReservedPercent"), Some(100.0));
+    assert_eq!(out.number("SpiritUnreserved"), Some(-20.0));
+    Ok(())
+}
+
+#[test]
+fn ehp_reads_flat_physical_and_elemental_damage_reduction() -> Result<(), String> {
+    let mut constants_val = serde_json::to_value(constants()?).map_err(|e| e.to_string())?;
+    constants_val["skill_stat_map"]["test_flat_pdr"] = json!({
+        "mods": [{ "name": "PhysicalDamageReduction", "mod_type": "BASE", "value": null, "flags": 0, "keyword_flags": 0, "tags": [{ "type": "GlobalEffect", "effectType": "Buff" }] }],
+        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+    });
+    constants_val["skill_stat_map"]["test_flat_edr"] = json!({
+        "mods": [{ "name": "ElementalDamageReduction", "mod_type": "BASE", "value": null, "flags": 0, "keyword_flags": 0, "tags": [{ "type": "GlobalEffect", "effectType": "Buff" }] }],
+        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+    });
+    let constants: GameConstantsBundle =
+        serde_json::from_value(constants_val).map_err(|e| e.to_string())?;
+    let buff = json!({
+        "id": "TestDrBuffPlayer", "name": "Test DR Buff", "is_support": false, "cast_time": null,
+        "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
+        "skill_types": ["Buff", "Persistent"], "require_skill_types": [],
+        "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [{ "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} }],
+        "stat_sets": [{
+            "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+            "stat_keys": [],
+            "constant_stats": [
+                { "key": "test_flat_pdr", "value": 10.0 },
+                { "key": "test_flat_edr", "value": 15.0 }
+            ],
+            "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
+        }]
+    });
+    let mut data_val = serde_json::to_value(game_data(&FIRE, &support(&["Spell"], &[]))?)
+        .map_err(|e| e.to_string())?;
+    data_val["skills"]
+        .as_array_mut()
+        .ok_or("missing skills array")?
+        .push(buff);
+    let data: GameDataBundle = serde_json::from_value(data_val).map_err(|e| e.to_string())?;
+    let gem =
+        r#"<Gem nameSpec="Test DR Buff" skillId="TestDrBuffPlayer" level="1" enabled="true"/>"#;
+    let out = run_gems(
+        gem,
+        r#"<Input name="enemyArmour" number="0"/>"#,
+        &data,
+        &constants,
+    )?;
+    assert_eq!(out.number("PhysicalDamageReduction"), Some(10.0));
+    assert_eq!(out.number("FireDamageReduction"), Some(15.0));
+    assert_eq!(out.number("ColdDamageReduction"), Some(15.0));
+    assert_eq!(out.number("LightningDamageReduction"), Some(15.0));
+    assert_eq!(out.number("ChaosDamageReduction"), Some(0.0));
     Ok(())
 }

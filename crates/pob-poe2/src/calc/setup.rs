@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
-use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, MultiplierTag};
+use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
@@ -114,7 +114,7 @@ pub(super) fn build_env(
         env.warnings
             .push("class not found in the passive tree".to_owned());
     }
-    seed_base(&mut env, class);
+    seed_base(&mut env, class, constants);
     tree::apply_tree(&mut env, doc, tree_data);
     items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
@@ -171,7 +171,7 @@ fn per_level(name: &str, value: f64, offset: f64) -> Mod {
 
 /// Seeds the database with the constants of a new character (`calcs.initModDB` and
 /// `calcs.buildOutput` upstream).
-fn seed_base(env: &mut Env, class: Option<&TreeClass>) {
+fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameConstantsBundle>) {
     let level = f64::from(env.level);
     env.db.state.set_multiplier("Level", level);
     let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
@@ -179,6 +179,19 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>) {
         .config
         .number("resistancePenalty")
         .unwrap_or(DEFAULT_RESIST_PENALTY);
+    let char_const = |key: &str, default: f64| {
+        constants
+            .and_then(|c| c.character_const(key))
+            .unwrap_or(default)
+    };
+    let max_rage = constants
+        .and_then(|c| c.game_constants.get("BaseMaximumRage").copied())
+        .unwrap_or(30.0);
+    let tailwind_tag = ModTag::Multiplier(MultiplierTag {
+        var: "Tailwind".to_owned(),
+        limit: Some(10.0),
+        ..MultiplierTag::default()
+    });
     let mut mods = vec![
         base("Str", f64::from(str_)),
         base("Dex", f64::from(dex)),
@@ -193,6 +206,36 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>) {
         base("ChaosResist", 0.0),
         base("BaseBlockChanceMax", BASE_MAX_BLOCK),
         base("CharmLimit", 0.0),
+        base("PowerChargesMax", char_const("max_power_charges", 3.0)),
+        base("FrenzyChargesMax", char_const("max_frenzy_charges", 3.0)),
+        base(
+            "EnduranceChargesMax",
+            char_const("max_endurance_charges", 3.0),
+        ),
+        base("MaximumRage", max_rage),
+        Mod::flag("Onslaught")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Onslaught")),
+        Mod::flag("UnholyMight")
+            .with_source("Base")
+            .with_tag(ModTag::condition("UnholyMight")),
+        Mod::number("Speed", ModType::Inc, 2.0)
+            .with_source("Base")
+            .with_flags(ModFlags::ATTACK)
+            .with_tag(tailwind_tag.clone()),
+        Mod::number("Speed", ModType::Inc, 2.0)
+            .with_source("Base")
+            .with_flags(ModFlags::CAST)
+            .with_tag(tailwind_tag.clone()),
+        Mod::number("MovementSpeed", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_tag(tailwind_tag.clone()),
+        Mod::number("DeflectEffect", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_tag(tailwind_tag.clone()),
+        Mod::number("Evasion", ModType::Inc, 10.0)
+            .with_source("Base")
+            .with_tag(tailwind_tag),
         base("ManaRegen", MANA_REGEN_BASE)
             .with_tag(ModTag::PerStat(pob_core::mod_db::PerStatTag {
                 stat: "Mana".to_owned(),

@@ -1,19 +1,17 @@
 //! Active skill and support gems (`CalcActiveSkill.lua` and `CalcTools.lua` upstream): stat
-//! interpolation, `SkillStatMap` templates, and support gem linking.
+//! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{
-    EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
-};
-use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping, StatModTemplate, StatTag};
-use pob_data_gen::game_data::{GameDataBundle, SkillDef, StatSetDef};
+use pob_core::mod_db::Mod;
+use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, StatLevelDef, StatSetDef};
 use serde_json::Value;
 
-use super::output::CalcOutput;
-use super::setup::Env;
-use super::skill_map;
+use super::items;
+use super::setup::active_item_set;
+use super::stat_map::{self, Sink};
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -36,26 +34,62 @@ pub(super) fn default_attack(data: &GameDataBundle) -> Option<MainSkill<'_>> {
     })
 }
 
-/// Modifiers and data that the main skill and its supports add.
+/// Modifiers and data that an active skill and its supports add.
 #[derive(Debug, Default)]
 pub(super) struct SkillSetup {
-    /// Modifiers for the skill modifier list.
+    /// Modifiers for the skill modifier list (excluding `GlobalEffect` mods).
     pub mods: Vec<Mod>,
+    /// `GlobalEffect` modifiers collected from the skill and its supports.
+    pub global_mods: Vec<GlobalMod>,
     /// `SkillData` entries, for example `FireMin`.
     pub data: BTreeMap<String, f64>,
     /// Skill types of the active skill, including the types that supports add.
     pub types: BTreeSet<String>,
+    /// Skill flags set by `stat_map` entries (`skillFlag`).
+    pub skill_flags: BTreeSet<String>,
+    /// Extra gem levels granted by linked supports (`SupportedGemProperty`).
+    pub support_level_bonus: f64,
+    /// Extra gem quality granted by linked supports (`SupportedGemProperty`).
+    pub support_quality_bonus: u32,
     /// Names of the linked support gems.
     pub supports: Vec<String>,
+}
+
+/// One converted modifier tagged with a `GlobalEffect`.
+#[derive(Debug, Clone)]
+pub(super) struct GlobalMod {
+    /// Effect type, for example `"Buff"`, `"Aura"`, `"Debuff"`, or `"Curse"`.
+    pub effect_type: String,
+    /// Effect name, or the owning skill name when omitted.
+    pub effect_name: String,
+    /// Optional condition required on the player for this buff to apply (`effectCond`).
+    pub effect_cond: Option<String>,
+    /// Converted modifier (including `ModTag::Unscalable` when `unscalable` is true).
+    pub modifier: Mod,
+}
+
+/// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.
+pub(super) fn skill_type_id(name: &str) -> u32 {
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in name.as_bytes() {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
+/// Resolves the gem definition of a gem instance, if available.
+pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
+    gem.gem_id
+        .as_deref()
+        .and_then(|id| data.gem_by_id(id))
+        .or_else(|| data.gem_by_name(&gem.name_spec))
 }
 
 /// Resolves the skill of a gem instance.
 pub(super) fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a SkillDef> {
     let by_id = gem.skill_id.as_deref().and_then(|id| data.skill_by_id(id));
-    by_id.or_else(|| {
-        let gem_def = data.gem_by_name(&gem.name_spec)?;
-        data.skill_for_gem(gem_def)
-    })
+    by_id.or_else(|| data.skill_for_gem(gem_def(data, gem)?))
 }
 
 /// Finds the main skill: the main active gem of the main socket group of the active skill set.
@@ -63,11 +97,7 @@ pub(super) fn find_main_skill<'a>(
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
 ) -> Option<MainSkill<'a>> {
-    let set = doc
-        .skill_sets
-        .iter()
-        .find(|set| set.id == doc.active_skill_set)
-        .or_else(|| doc.skill_sets.first())?;
+    let set = active_skill_set(doc)?;
     let group: &SkillGroup = set.groups.get(
         usize::try_from(doc.meta.main_socket_group)
             .ok()?
@@ -89,6 +119,14 @@ pub(super) fn find_main_skill<'a>(
             })
         })
         .nth(index)
+}
+
+/// Returns the active skill set, falling back to the first skill set.
+pub(super) fn active_skill_set(doc: &BuildDocument) -> Option<&pob_core::build_xml::SkillSet> {
+    doc.skill_sets
+        .iter()
+        .find(|set| set.id == doc.active_skill_set)
+        .or_else(|| doc.skill_sets.first())
 }
 
 /// Returns the level definition that applies at `level`: the exact level, else the highest below.
@@ -129,35 +167,77 @@ fn linear_value(skill: &SkillDef, set: &StatSetDef, index: usize, level: u32, ac
     (prev + (last - prev) * (actor - prev_req) / (next_req - prev_req)).round()
 }
 
-/// Stat values of a skill instance at `level` (`calcLib.buildSkillInstanceStats`).
+fn add_quality_stats(
+    skill: &SkillDef,
+    set_index: u32,
+    quality: u32,
+    stats: &mut BTreeMap<String, f64>,
+) {
+    if quality == 0 {
+        return;
+    }
+    for q in &skill.quality_stats {
+        if q.stat_set_indexes.is_empty() || q.stat_set_indexes.contains(&set_index) {
+            let added = (q.per_quality * f64::from(quality)).trunc();
+            if added != 0.0 {
+                *stats.entry(q.stat.clone()).or_insert(0.0) += added;
+            }
+        }
+    }
+}
+
+fn interpolated_stat_value(
+    skill: &SkillDef,
+    set: &StatSetDef,
+    level_def: Option<&StatLevelDef>,
+    index: usize,
+    level: u32,
+    own_actor: f64,
+    effectiveness_base: f64,
+) -> f64 {
+    let raw = level_def
+        .and_then(|l| l.values.get(index).copied())
+        .unwrap_or(1.0);
+    let kind = level_def.and_then(|l| l.stat_interpolation.get(index).copied());
+    let actor = if set.levels.len() < 5 {
+        own_actor
+    } else {
+        level_def.and_then(|l| l.actor_level).unwrap_or(own_actor)
+    };
+    match kind {
+        Some(3) => effectiveness_value(set, actor, raw, effectiveness_base),
+        Some(2) => linear_value(skill, set, index, level, actor),
+        _ => raw,
+    }
+}
+
+/// Stat values of a skill instance at `level` and `quality` (`calcLib.buildSkillInstanceStats`).
 pub(super) fn instance_stats(
     skill: &SkillDef,
     set: &StatSetDef,
+    set_index: u32,
     level: u32,
+    quality: u32,
     effectiveness_base: f64,
 ) -> BTreeMap<String, f64> {
+    let mut stats = BTreeMap::new();
+    add_quality_stats(skill, set_index, quality, &mut stats);
     let level_def = set
         .levels
         .iter()
         .find(|l| l.level == level)
         .or_else(|| set.levels.first());
     let own_actor = level_requirement(skill, level);
-    let mut stats = BTreeMap::new();
     for (index, key) in set.stat_keys.iter().enumerate() {
-        let raw = level_def
-            .and_then(|l| l.values.get(index).copied())
-            .unwrap_or(1.0);
-        let kind = level_def.and_then(|l| l.stat_interpolation.get(index).copied());
-        let actor = if set.levels.len() < 5 {
-            own_actor
-        } else {
-            level_def.and_then(|l| l.actor_level).unwrap_or(own_actor)
-        };
-        let value = match kind {
-            Some(3) => effectiveness_value(set, actor, raw, effectiveness_base),
-            Some(2) => linear_value(skill, set, index, level, actor),
-            _ => raw,
-        };
+        let value = interpolated_stat_value(
+            skill,
+            set,
+            level_def,
+            index,
+            level,
+            own_actor,
+            effectiveness_base,
+        );
         *stats.entry(key.clone()).or_insert(0.0) += value;
     }
     for constant in &set.constant_stats {
@@ -166,225 +246,172 @@ pub(super) fn instance_stats(
     stats
 }
 
-/// Result of the conversion of one template tag.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "The value lives for one call, so boxing only adds an allocation."
-)]
-enum TagOut {
-    Keep(ModTag),
-    Drop,
-    Reject,
-}
-
-fn text<'a>(tag: &'a StatTag, key: &str) -> Option<&'a str> {
-    tag.fields.get(key).and_then(Value::as_str)
-}
-
-fn names(tag: &StatTag, key: &str) -> Vec<String> {
-    tag.fields
-        .get(key)
-        .and_then(Value::as_array)
-        .map_or_default(|list| {
-            list.iter()
-                .filter_map(|v| v.as_str().map(str::to_owned))
-                .collect()
-        })
-}
-
-fn number(tag: &StatTag, key: &str) -> Option<f64> {
-    tag.fields.get(key).and_then(Value::as_f64)
-}
-
-/// Converts a template tag. Skill type tags resolve at once against the skill types.
-fn convert_tag(tag: &StatTag, types: &BTreeSet<String>) -> TagOut {
-    let neg = tag.fields.get("neg").and_then(Value::as_bool) == Some(true);
-    match tag.tag_type.as_str() {
-        "Condition" => match (text(tag, "var"), names(tag, "varList")) {
-            (Some(var), _) => TagOut::Keep(ModTag::Condition {
-                var: var.to_owned(),
-                neg,
-            }),
-            (None, list) if !list.is_empty() => TagOut::Keep(ModTag::ConditionList {
-                var_list: list,
-                neg,
-            }),
-            _ => TagOut::Reject,
-        },
-        "Multiplier"
-            if tag
-                .fields
-                .keys()
-                .all(|k| matches!(k.as_str(), "type" | "var")) =>
-        {
-            text(tag, "var").map_or(TagOut::Reject, |var| {
-                TagOut::Keep(ModTag::Multiplier(MultiplierTag {
-                    var: var.to_owned(),
-                    ..MultiplierTag::default()
-                }))
-            })
-        }
-        "SkillType" => {
-            let mut wanted = names(tag, "skillTypeList");
-            wanted.extend(text(tag, "skillType").map(str::to_owned));
-            let present = wanted.iter().any(|t| types.contains(t));
-            if present == neg {
-                TagOut::Reject
-            } else {
-                TagOut::Drop
-            }
-        }
-        "ActorCondition" => match (text(tag, "actor"), text(tag, "var")) {
-            (Some(actor), Some(var)) => TagOut::Keep(ModTag::ActorCondition {
-                actor: Some(actor.to_owned()),
-                var: Some(var.to_owned()),
-                neg,
-            }),
-            _ => TagOut::Reject,
-        },
-        "PerStat" => match (text(tag, "stat"), number(tag, "div")) {
-            (Some(stat), div) => TagOut::Keep(ModTag::PerStat(pob_core::mod_db::PerStatTag {
-                stat: stat.to_owned(),
-                div: Some(div.unwrap_or(1.0)),
-                ..pob_core::mod_db::PerStatTag::default()
-            })),
-            _ => TagOut::Reject,
-        },
-        "GlobalEffect" | "GemTag" => TagOut::Drop,
-        _ => TagOut::Reject,
-    }
-}
-
-fn mod_type(name: &str) -> Option<ModType> {
-    Some(match name {
-        "BASE" => ModType::Base,
-        "INC" => ModType::Inc,
-        "MORE" => ModType::More,
-        "FLAG" => ModType::Flag,
-        "OVERRIDE" => ModType::Override,
-        "MAX" => ModType::Max,
-        _ => return None,
-    })
-}
-
-/// Where the templates of one stat go.
-struct Sink<'a> {
-    source: &'a str,
-    types: &'a BTreeSet<String>,
-    setup: &'a mut SkillSetup,
-}
-
-impl Sink<'_> {
-    /// Adds the modifier of one template with the scaled stat `value`.
-    fn add_template(&mut self, template: &StatModTemplate, value: f64) {
-        if template.name == "SkillData" && template.mod_type == "LIST" {
-            if let Some(key) = template.value.get("key").and_then(Value::as_str) {
-                let fixed = template.value.get("value").and_then(Value::as_f64);
-                self.setup
-                    .data
-                    .insert(key.to_owned(), fixed.unwrap_or(value));
-            }
-            return;
-        }
-        let Some(kind) = mod_type(&template.mod_type) else {
-            return;
-        };
-        let mut tags = Vec::new();
-        for tag in &template.tags {
-            match convert_tag(tag, self.types) {
-                TagOut::Keep(t) => tags.push(t),
-                TagOut::Drop => {}
-                TagOut::Reject => return,
-            }
-        }
-        let value = match &template.value {
-            Value::Null => ModValue::Number(value),
-            Value::Number(n) => ModValue::Number(n.as_f64().unwrap_or(0.0)),
-            Value::Bool(b) => ModValue::Bool(*b),
-            _ => return,
-        };
-        let mut m = Mod::new(&template.name, kind, value).with_source(self.source);
-        m.flags = ModFlags::from_bits(u64::from(template.flags));
-        m.keyword_flags = KeywordFlags::from_bits(u64::from(template.keyword_flags));
-        m.tags = tags;
-        self.setup.mods.push(m);
-    }
-
-    /// Adds the modifiers that a stat value maps to.
-    fn add_stat(&mut self, mapping: &SkillStatMapping, stat_value: f64) {
-        let value = mapping.scaled_value(stat_value);
-        for template in &mapping.mods {
-            self.add_template(template, value);
-        }
-        for group in &mapping.groups {
-            let value = group.scaled_value(stat_value);
-            for template in &group.mods {
-                self.add_template(template, value);
-            }
-        }
-    }
-}
-
-/// Skill flags that a mapping can require (`skillFlag`).
-fn skill_flags(types: &BTreeSet<String>) -> BTreeSet<String> {
-    let mut flags: BTreeSet<String> = types.iter().map(|t| t.to_lowercase()).collect();
-    if ["Attack", "Damage", "Projectile"]
-        .iter()
-        .any(|t| types.contains(*t))
-    {
-        flags.insert("hit".to_owned());
-    }
-    flags
-}
-
-/// Adds the mapped modifiers of `stats`. A table entry of the skill goes before the shared map.
-fn merge_stats(
-    skill: &SkillDef,
-    stats: &BTreeMap<String, f64>,
-    constants: &GameConstantsBundle,
-    sink: &mut Sink<'_>,
-) {
-    let flags = skill_flags(sink.types);
-    let allowed = |m: &SkillStatMapping| m.skill_flag.as_ref().is_none_or(|f| flags.contains(f));
-    for (stat, value) in stats {
-        let own = skill_map::entries(&skill.id, stat);
-        if own.is_empty() {
-            let mapping = constants.skill_stat(stat);
-            if let Some(mapping) = mapping.filter(|m| allowed(m)) {
-                sink.add_stat(mapping, *value);
-            }
-        }
-        for entry in own {
-            sink.setup.mods.push(entry.to_mod(*value, sink.source));
-        }
-    }
-}
-
-/// Returns whether `support` can support a skill with `types`
-/// (`canGrantedEffectSupportActiveSkill`).
-fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool {
-    if support
-        .exclude_skill_types
-        .iter()
-        .any(|t| types.contains(t))
-    {
-        return false;
-    }
+/// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
+fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) -> bool {
     let mut stack: Vec<bool> = Vec::new();
-    for token in &support.require_skill_types {
+    for token in check_types {
         match token.as_str() {
-            "AND" | "OR" => {
-                let (b, a) = (stack.pop().unwrap_or(false), stack.pop().unwrap_or(false));
-                stack.push(if token == "AND" { a && b } else { a || b });
+            "OR" => {
+                let b = stack.pop().unwrap_or(false);
+                if let Some(a) = stack.last_mut() {
+                    *a |= b;
+                }
+            }
+            "AND" => {
+                let b = stack.pop().unwrap_or(false);
+                if let Some(a) = stack.last_mut() {
+                    *a &= b;
+                }
             }
             "NOT" => {
-                let a = stack.pop().unwrap_or(false);
-                stack.push(!a);
+                if let Some(a) = stack.last_mut() {
+                    *a = !*a;
+                }
             }
             name => stack.push(types.contains(name)),
         }
     }
-    stack.last().copied().unwrap_or(true)
+    stack.into_iter().any(|b| b)
+}
+
+/// Returns whether `support` can support a skill with `types`
+/// (`canGrantedEffectSupportActiveSkill`).
+pub(super) fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool {
+    if !support.exclude_skill_types.is_empty()
+        && does_type_expression_match(&support.exclude_skill_types, types)
+    {
+        return false;
+    }
+    support.require_skill_types.is_empty()
+        || does_type_expression_match(&support.require_skill_types, types)
+}
+
+/// Links compatible supports from `group_gems` in a fixpoint loop and updates `types`.
+pub(super) fn link_supports<'a>(
+    group_gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+    types: &mut BTreeSet<String>,
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    let candidates: Vec<_> = group_gems
+        .iter()
+        .filter(|g| g.enabled)
+        .filter_map(|g| Some((gem_skill(data, g).filter(|s| s.is_support)?, g)))
+        .collect();
+    let mut added = vec![false; candidates.len()];
+    loop {
+        let mut progress = false;
+        for (i, (support, _)) in candidates.iter().enumerate() {
+            if !added[i] && can_support(support, types) {
+                added[i] = true;
+                types.extend(support.add_skill_types.iter().cloned());
+                progress = true;
+            }
+        }
+        if !progress {
+            break;
+        }
+    }
+    candidates
+        .into_iter()
+        .zip(added)
+        .filter_map(|(pair, ok)| ok.then_some(pair))
+        .collect()
+}
+
+fn gem_matches_tag(tag_name: &str, active_gem: Option<&GemDef>, active_skill: &SkillDef) -> bool {
+    let lower = tag_name.to_ascii_lowercase();
+    active_gem.is_some_and(|g| g.tags.iter().any(|t| t.eq_ignore_ascii_case(&lower)))
+        || active_skill
+            .skill_types
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(tag_name))
+}
+
+fn gem_matches_template(
+    tpl: &StatModTemplate,
+    active_gem: Option<&GemDef>,
+    active_skill: &SkillDef,
+) -> bool {
+    if tpl.name != "SupportedGemProperty" || tpl.mod_type != "LIST" {
+        return false;
+    }
+    if tpl.value.get("keyword").and_then(Value::as_str) != Some("grants_active_skill") {
+        return false;
+    }
+    tpl.tags.iter().all(|t| {
+        if t.tag_type != "GemTag" {
+            return false;
+        }
+        let mut list = stat_map::names(t, "gemTagList");
+        list.extend(stat_map::text(t, "gemTag").map(str::to_owned));
+        list.iter()
+            .any(|tag| gem_matches_tag(tag, active_gem, active_skill))
+    })
+}
+
+fn collect_support_bonuses(
+    support: &SkillDef,
+    spec: &GemSpec,
+    active_gem: Option<&GemDef>,
+    active_skill: &SkillDef,
+    constants: Option<&GameConstantsBundle>,
+    base_eff: f64,
+) -> (f64, f64) {
+    let Some(set) = support.stat_sets.first() else {
+        return (0.0, 0.0);
+    };
+    let level = gem_level(support, Some(spec), 0.0);
+    let quality = spec.quality.unwrap_or(0);
+    let stats = instance_stats(support, set, 0, level, quality, base_eff);
+    let mut level_bonus = 0.0;
+    let mut quality_bonus = 0.0;
+    for (stat, val) in stats {
+        let Some(mapping) = set
+            .stat_map
+            .get(&stat)
+            .or_else(|| constants.and_then(|c| c.skill_stat(&stat)))
+        else {
+            continue;
+        };
+        let scaled = mapping.scaled_value(val);
+        for tpl in &mapping.mods {
+            if !gem_matches_template(tpl, active_gem, active_skill) {
+                continue;
+            }
+            match tpl.value.get("key").and_then(Value::as_str) {
+                Some("level") => level_bonus += scaled,
+                Some("quality") => quality_bonus += scaled,
+                _ => {}
+            }
+        }
+    }
+    (level_bonus, quality_bonus)
+}
+
+/// Computes `(level_bonus, quality_bonus)` granted to the active gem by linked supports.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Gem quality bonuses are small non-negative integers."
+)]
+pub(super) fn support_gem_bonuses(
+    linked: &[(&SkillDef, &GemSpec)],
+    active_skill: &SkillDef,
+    active_spec: Option<&GemSpec>,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    base_eff: f64,
+) -> (f64, u32) {
+    let active_gem = active_spec.and_then(|g| gem_def(data, g));
+    let mut level_bonus = 0.0;
+    let mut quality_bonus = 0.0;
+    for (support, spec) in linked {
+        let (dl, dq) =
+            collect_support_bonuses(support, spec, active_gem, active_skill, constants, base_eff);
+        level_bonus += dl;
+        quality_bonus += dq;
+    }
+    (level_bonus, quality_bonus.max(0.0).trunc() as u32)
 }
 
 /// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
@@ -400,106 +427,104 @@ pub(super) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus: f64) -> 
     wanted.min(highest).max(1)
 }
 
-/// Builds the modifiers of the main skill and the supports of its socket group.
-pub(super) fn build(
-    main: &MainSkill<'_>,
+/// Builds the modifiers of an active skill and its linked supports.
+pub(super) fn build_skill(
+    skill: &SkillDef,
+    gem: Option<&GemSpec>,
+    group_gems: &[GemSpec],
     data: &GameDataBundle,
-    constants: &GameConstantsBundle,
-    level_bonus: f64,
+    constants: Option<&GameConstantsBundle>,
+    env_level_bonus: f64,
+    collect_globals: bool,
 ) -> SkillSetup {
     let mut setup = SkillSetup {
-        types: main.skill.skill_types.iter().cloned().collect(),
+        types: skill.skill_types.iter().cloned().collect(),
         ..SkillSetup::default()
     };
     let base = constants
-        .game_constants
-        .get("SkillDamageBaseEffectiveness")
-        .copied()
+        .and_then(|c| {
+            c.game_constants
+                .get("SkillDamageBaseEffectiveness")
+                .copied()
+        })
         .unwrap_or(1.0);
-    let mut linked = Vec::new();
-    for gem in main.group_gems.iter().filter(|g| g.enabled) {
-        let Some(support) = gem_skill(data, gem).filter(|s| s.is_support) else {
-            continue;
-        };
-        if can_support(support, &setup.types) {
-            setup.types.extend(support.add_skill_types.iter().cloned());
-            setup.supports.push(support.name.clone());
-            linked.push((support, gem));
-        }
+    let linked = link_supports(group_gems, data, &mut setup.types);
+    for (support, _) in &linked {
+        setup.supports.push(support.name.clone());
     }
+    let (supp_lvl, supp_qual) = support_gem_bonuses(&linked, skill, gem, data, constants, base);
+    setup.support_level_bonus = supp_lvl;
+    setup.support_quality_bonus = supp_qual;
     let types = setup.types.clone();
-    let level = gem_level(main.skill, main.gem, level_bonus);
-    let mut all = vec![(main.skill, level)];
-    all.extend(linked.iter().map(|(s, g)| (*s, gem_level(s, Some(g), 0.0))));
-    for (skill, level) in all {
-        let source = format!("Skill:{}", skill.id);
+    let level = gem_level(skill, gem, env_level_bonus + supp_lvl);
+    let quality = gem.and_then(|g| g.quality).unwrap_or(0) + supp_qual;
+    let mut all = vec![(skill, level, quality)];
+    all.extend(
+        linked
+            .iter()
+            .map(|(s, g)| (*s, gem_level(s, Some(g), 0.0), g.quality.unwrap_or(0))),
+    );
+    for (entry_skill, entry_level, entry_quality) in all {
+        let source = format!("Skill:{}", entry_skill.id);
         let mut sink = Sink {
+            owner_name: &entry_skill.name,
             source: &source,
             types: &types,
+            collect_globals,
+            only_globals: false,
             setup: &mut setup,
         };
-        if let Some(set) = skill.stat_sets.first() {
-            let stats = instance_stats(skill, set, level, base);
-            merge_stats(skill, &stats, constants, &mut sink);
+        for (idx, set) in entry_skill.stat_sets.iter().enumerate() {
+            if idx > 0 && !collect_globals {
+                break;
+            }
+            let set_index = u32::try_from(idx).unwrap_or(u32::MAX);
+            let stats = instance_stats(
+                entry_skill,
+                set,
+                set_index,
+                entry_level,
+                entry_quality,
+                base,
+            );
+            sink.only_globals = idx > 0;
+            stat_map::merge_stats(set, &stats, constants, &mut sink);
         }
     }
     setup
 }
 
-/// Spirit that the enabled persistent skills reserve (`SpiritReserved` upstream), rounded up for
-/// each skill after the reservation efficiency.
-pub(super) fn reserve_spirit(
-    env: &Env,
-    doc: &BuildDocument,
+/// Builds the modifiers of the main skill and the supports of its socket group.
+pub(super) fn build(
+    main: &MainSkill<'_>,
     data: &GameDataBundle,
-    out: &mut CalcOutput,
-) {
-    let Some(set) = doc
-        .skill_sets
-        .iter()
-        .find(|set| set.id == doc.active_skill_set)
-        .or_else(|| doc.skill_sets.first())
-    else {
-        return;
+    constants: Option<&GameConstantsBundle>,
+    level_bonus: f64,
+) -> SkillSetup {
+    build_skill(
+        main.skill,
+        main.gem,
+        main.group_gems,
+        data,
+        constants,
+        level_bonus,
+        false,
+    )
+}
+
+/// Enabled skill groups in the active skill set whose equipment slot is currently active.
+pub(super) fn active_groups(doc: &BuildDocument) -> Vec<&SkillGroup> {
+    let Some(set) = active_skill_set(doc) else {
+        return Vec::new();
     };
-    let mut reserved = 0.0;
-    for gem in set
-        .groups
+    let second_set = active_item_set(doc).is_some_and(|s| s.use_second_weapon_set);
+    set.groups
         .iter()
-        .filter(|g| g.enabled)
-        .flat_map(|g| &g.gems)
-    {
-        let Some(skill) = gem_skill(data, gem).filter(|s| !s.is_support && gem.enabled) else {
-            continue;
-        };
-        let level = gem_level(skill, Some(gem), 0.0);
-        let base = skill
-            .levels
-            .iter()
-            .find(|l| l.level == level)
-            .and_then(|l| l.reservation.get("spiritReservationFlat"))
-            .copied()
-            .unwrap_or(0.0);
-        if base > 0.0 {
-            let cfg = EvalConfig {
-                skill_name: Some(skill.name.clone()),
-                skill_id: Some(skill.id.clone()),
-                ..EvalConfig::default()
-            };
-            let efficiency = env
-                .db
-                .sum(ModType::Inc, &["SpiritReservationEfficiency"], &cfg);
-            reserved += (base / (1.0 + efficiency / 100.0)).ceil();
-        }
-    }
-    let total = out.number("Spirit").unwrap_or(0.0);
-    out.set("SpiritReserved", reserved);
-    out.set("SpiritUnreserved", total - reserved);
-    if total > 0.0 {
-        out.set("SpiritReservedPercent", reserved / total * 100.0);
-        out.set(
-            "SpiritUnreservedPercent",
-            (total - reserved) / total * 100.0,
-        );
-    }
+        .filter(|g| {
+            g.enabled
+                && g.slot
+                    .as_deref()
+                    .is_none_or(|slot| items::slot_in_use(slot, second_set))
+        })
+        .collect()
 }

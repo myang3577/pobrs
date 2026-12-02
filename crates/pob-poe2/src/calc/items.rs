@@ -94,7 +94,7 @@ fn round_to(value: f64, places: i32) -> f64 {
 }
 
 /// Returns whether a slot counts for the active weapon set.
-fn slot_in_use(name: &str, second_set: bool) -> bool {
+pub(super) fn slot_in_use(name: &str, second_set: bool) -> bool {
     if name.contains("Jewel Socket") || name.starts_with("Flask") || name.starts_with("Charm") {
         return false;
     }

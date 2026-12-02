@@ -349,3 +349,15 @@ Implicits: 2
     assert_eq!(num(&out, "Dex"), 14.0);
     Ok(())
 }
+
+#[test]
+fn ehp_guards_chaos_immunity_without_nan_or_inf() -> Result<(), String> {
+    let config = format!(
+        "{NO_QUESTS}<Input name=\"customMods\" string=\"Maximum Life becomes 1, Immune to Chaos Damage\"/>"
+    );
+    let out = run_with_constants(&build(1, "1", "", "", &config)?)?;
+    assert_eq!(out.flag("ChaosInoculation"), Some(true));
+    assert_eq!(out.number("ChaosMaximumHitTaken"), None);
+    assert!(num(&out, "TotalEHP").is_finite());
+    Ok(())
+}
