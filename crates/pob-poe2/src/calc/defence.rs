@@ -71,7 +71,6 @@ pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     movement(env, out);
     regeneration(env, out);
     recharge(env, out);
-    out.set("Accuracy", round(val(env, &["Accuracy"])));
 }
 
 fn attributes(env: &mut Env, out: &mut CalcOutput) {
@@ -296,9 +295,48 @@ fn block(env: &Env, out: &mut CalcOutput) {
     let base = shield + env.db.sum(ModType::Base, &["BlockChance"], &c);
     let inc = env.db.sum(ModType::Inc, &["BlockChance"], &c);
     let total = round(base * (1.0 + inc / 100.0) * env.db.more(&["BlockChance"], &c));
+    let block = total.min(max);
     out.set("BlockChanceMax", max);
-    out.set("BlockChance", total.min(max));
+    out.set("BlockChance", block);
     out.set("BlockChanceOverCap", (total - max).max(0.0));
+    let proj_block = (block
+        + env.db.sum(ModType::Base, &["ProjectileBlockChance"], &c)
+            * modifier(env, &["BlockChance"]))
+    .min(max);
+    let spell_base = env.db.sum(ModType::Base, &["SpellBlockChance"], &c);
+    let spell_total = round(spell_base * (1.0 + inc / 100.0) * env.db.more(&["BlockChance"], &c));
+    let spell_max = match env.db.override_val(&["BlockChanceMax"], &c) {
+        Some(ModValue::Number(n)) => n.min(cap),
+        _ => (env.db.sum(ModType::Base, &["BaseSpellBlockChanceMax"], &c)
+            + env.db.sum(ModType::Base, &["SpellBlockChanceMax"], &c))
+        .min(cap)
+        .max(max),
+    };
+    let spell_block = spell_total.min(spell_max);
+    let spell_proj_block = (spell_block
+        + env
+            .db
+            .sum(ModType::Base, &["ProjectileSpellBlockChance"], &c)
+            * modifier(env, &["SpellBlockChance"]))
+    .min(spell_max)
+    .max(proj_block)
+    .max(0.0);
+    let (eff_block, eff_proj, eff_spell, eff_spell_proj) =
+        if env.db.flag(&["CannotBlockAttacks"], &c) {
+            (0.0, 0.0, spell_block, spell_proj_block)
+        } else if env.db.flag(&["CannotBlockSpells"], &c) {
+            (block, proj_block, 0.0, 0.0)
+        } else {
+            (block, proj_block, spell_block, spell_proj_block)
+        };
+    out.set("EffectiveBlockChance", eff_block);
+    out.set("EffectiveProjectileBlockChance", eff_proj);
+    out.set("EffectiveSpellBlockChance", eff_spell);
+    out.set("EffectiveSpellProjectileBlockChance", eff_spell_proj);
+    out.set(
+        "EffectiveAverageBlockChance",
+        (eff_block + eff_proj + eff_spell + eff_spell_proj) / 4.0,
+    );
 }
 
 /// Action speed modifier (`calcs.actionSpeedMod`).
@@ -393,11 +431,14 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
     if to_life {
         let pool = out.number("Life").unwrap_or(0.0);
         out.set("LifeRecharge", round_to(pool * per_second * life_rate, 1));
+        out.set("EnergyShieldRecharge", 0.0);
     } else if to_energy_shield {
         let pool = out.number("EnergyShield").unwrap_or(0.0);
         out.set(
             "EnergyShieldRecharge",
             round_to(pool * per_second * energy_shield_rate, 1),
         );
+    } else {
+        out.set("EnergyShieldRecharge", 0.0);
     }
 }

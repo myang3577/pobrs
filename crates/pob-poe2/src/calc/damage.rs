@@ -1,7 +1,9 @@
 //! Hit damage of a skill (`CalcOffence.lua` upstream): damage conversion, gain as extra, damage
 //! modifiers, and enemy mitigation.
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType, ModValue};
+
+use super::config::ConfigView;
 
 /// Damage types in conversion order.
 pub(super) const TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
@@ -17,7 +19,8 @@ const ARMOUR_BONUS_CAP: f64 = 90.0;
 /// Minimum and maximum damage by type, in [`TYPES`] order.
 pub(super) type Damage = [(f64, f64); 5];
 
-fn is_elemental(index: usize) -> bool {
+/// Index of each elemental type in [`TYPES`].
+pub(super) fn is_elemental(index: usize) -> bool {
     (1..=3).contains(&index)
 }
 
@@ -223,15 +226,69 @@ pub(super) fn summed(base: &Damage, tables: &Tables) -> Damage {
 
 /// The enemy that the skill hits.
 #[derive(Debug, Clone)]
-pub(super) struct Enemy {
-    /// Resistance by type in [`TYPES`] order. The physical entry is not used.
-    pub resist: [f64; 5],
-    /// Highest resistance of the enemy.
-    pub max_resist: f64,
-    /// Armour.
+pub(super) struct Enemy<'a> {
+    /// Enemy modifier store (`enemyDB` upstream).
+    pub db: &'a ModDB<'static>,
+    /// Active build configuration (for configured resist max cap checks).
+    pub config: &'a ConfigView,
+    /// Effective enemy armour.
     pub armour: f64,
     /// Highest physical damage reduction.
     pub physical_cap: f64,
+    /// Default maximum resistance in percent (`EnemyMaxResist`, 75).
+    pub max_resist_base: f64,
+}
+
+impl Enemy<'_> {
+    /// Calculates enemy resistance for `index` (`calcResistForType` upstream).
+    pub(super) fn calc_resist(&self, cfg: &EvalConfig, index: usize) -> f64 {
+        let kind = TYPES[index];
+        let max_resist = if self.db.flag(&["DoNotChangeMaxResFromConfig"], cfg) {
+            self.max_resist_base
+        } else {
+            self.config
+                .number(&format!("enemy{kind}Resist"))
+                .unwrap_or(self.max_resist_base)
+                .max(self.max_resist_base)
+                .min(90.0)
+        };
+        let raw = if let Some(ModValue::Number(n)) =
+            self.db.override_val(&[&format!("{kind}Resist")], cfg)
+        {
+            n
+        } else {
+            let mut names = vec![format!("{kind}Resist")];
+            if is_elemental(index) {
+                names.push("ElementalResist".to_owned());
+            }
+            let strs = as_strs(&names);
+            let base = self.db.sum(ModType::Base, &strs, cfg);
+            let scale = ((1.0 + self.db.sum(ModType::Inc, &strs, cfg) / 100.0)
+                * self.db.more(&strs, cfg))
+            .max(0.0);
+            base * scale
+        };
+        raw.clamp(RESIST_FLOOR, max_resist)
+    }
+}
+
+/// Pre-mitigation stored hit/crit ranges and mitigated hit averages by damage type.
+#[derive(Debug, Clone, Default)]
+pub(super) struct HitPass {
+    /// Pre-mitigation non-crit min/max/avg per type.
+    pub stored_hit_min: [f64; 5],
+    pub stored_hit_max: [f64; 5],
+    pub stored_hit_avg: [f64; 5],
+    /// Pre-mitigation crit min/max/avg per type.
+    pub stored_crit_min: [f64; 5],
+    pub stored_crit_max: [f64; 5],
+    pub stored_crit_avg: [f64; 5],
+    /// Total mitigated average damage of a non-crit hit.
+    pub normal_mitigated: f64,
+    /// Total mitigated average damage of a crit hit.
+    pub crit_mitigated: f64,
+    /// Whether the skill is allowed to deal each damage type (`not DealNo<Type>`).
+    pub can_deal: [bool; 5],
 }
 
 /// Modifier names of a damage type: `Damage`, `<Type>Damage`, and `ElementalDamage`.
@@ -250,10 +307,13 @@ pub(super) fn modified(db: &dyn ModStore, cfg: &EvalConfig, summed: &Damage) -> 
         if *low == 0.0 && *high == 0.0 {
             continue;
         }
+        let kind = TYPES[index];
+        if db.flag(&[&format!("DealNo{kind}")], cfg) {
+            continue;
+        }
         let names = damage_names(index);
         let list: Vec<&str> = names.iter().map(String::as_str).collect();
         let scale = (1.0 + db.sum(ModType::Inc, &list, cfg) / 100.0) * db.more(&list, cfg);
-        let kind = TYPES[index];
         let min_more = db.more(&[&format!("Min{kind}Damage")], cfg);
         let max_more = db.more(&[&format!("Max{kind}Damage")], cfg);
         result[index] = (
@@ -273,65 +333,201 @@ fn after_penetration(resist: f64, minimum: f64, pen: f64) -> f64 {
     }
 }
 
-/// Multiplier of the damage of one type from the enemy (resistance, penetration, armour).
+/// Effective resistance index and value considering lowest/highest elemental resist overrides.
+fn resolve_resist_type(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    enemy: &Enemy<'_>,
+    index: usize,
+    can_deal: [bool; 5],
+) -> (usize, f64) {
+    let mut resist = enemy.calc_resist(cfg, index);
+    let mut used = index;
+    let ele_lowest = is_elemental(index) && db.flag(&["ElementalDamageUsesLowestResistance"], cfg);
+    let chaos_lowest = index == CHAOS && db.flag(&["ChaosDamageUsesLowestResistance"], cfg);
+    let chaos_highest = index == CHAOS && db.flag(&["ChaosDamageUsesHighestResistance"], cfg);
+    if !ele_lowest && !chaos_lowest && !chaos_highest {
+        return (used, resist);
+    }
+    for (ele, allowed) in can_deal.iter().enumerate().take(4).skip(1) {
+        if !*allowed || ele == index {
+            continue;
+        }
+        let cand = enemy.calc_resist(cfg, ele);
+        let better = if chaos_highest {
+            cand > resist
+        } else {
+            cand < resist
+        };
+        if better {
+            resist = cand;
+            used = ele;
+        }
+    }
+    (used, resist)
+}
+
+fn eval_taken_mult(
+    cfg: &EvalConfig,
+    enemy: &Enemy<'_>,
+    index: usize,
+    is_trap_or_mine: bool,
+) -> f64 {
+    let kind = TYPES[index];
+    let mut taken_names = vec!["DamageTaken".to_owned(), format!("{kind}DamageTaken")];
+    if is_elemental(index) {
+        taken_names.push("ElementalDamageTaken".to_owned());
+    }
+    let taken_strs = as_strs(&taken_names);
+    let mut taken_inc = enemy.db.sum(ModType::Inc, &taken_strs, cfg);
+    if cfg.flags.contains(ModFlags::PROJECTILE) {
+        taken_inc += enemy.db.sum(ModType::Inc, &["ProjectileDamageTaken"], cfg);
+        if cfg.flags.contains(ModFlags::ATTACK) {
+            taken_inc += enemy
+                .db
+                .sum(ModType::Inc, &["ProjectileAttackDamageTaken"], cfg);
+        }
+    }
+    if is_trap_or_mine {
+        taken_inc += enemy.db.sum(ModType::Inc, &["TrapMineDamageTaken"], cfg);
+    }
+    let taken_more = enemy.db.more(&taken_strs, cfg);
+    ((1.0 + taken_inc / 100.0) * taken_more).max(0.0)
+}
+
+fn physical_mitigation(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    enemy: &Enemy<'_>,
+    average: f64,
+) -> f64 {
+    if db.flag(&["IgnoreEnemyPhysicalDamageReduction"], cfg) {
+        return 1.0;
+    }
+    let enemy_armour = if db.flag(&["IgnoreEnemyArmour"], cfg) {
+        0.0
+    } else {
+        let ignored = enemy.db.combine(&["IgnoreArmour"], cfg);
+        (enemy.armour - ignored).max(0.0)
+    };
+    let reduction = if enemy_armour == 0.0 && average == 0.0 {
+        0.0
+    } else {
+        enemy_armour / (enemy_armour + average * ARMOUR_RATIO) * 100.0
+    };
+    let flat = enemy
+        .db
+        .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
+        + db.sum(ModType::Base, &["EnemyPhysicalDamageReduction"], cfg);
+    let resist = (flat + reduction)
+        .max(-ARMOUR_BONUS_CAP)
+        .min(enemy.physical_cap);
+    1.0 - resist / 100.0
+}
+
+/// Enemy damage multiplier of one type (resistance/armour and `DamageTaken` INC/MORE).
 fn mitigation(
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    enemy: &Enemy,
+    enemy: &Enemy<'_>,
     index: usize,
     average: f64,
+    can_deal: [bool; 5],
+    is_trap_or_mine: bool,
 ) -> f64 {
-    let kind = TYPES[index];
+    let eff_taken = eval_taken_mult(cfg, enemy, index, is_trap_or_mine);
     if index == 0 {
-        if db.flag(&["IgnoreEnemyPhysicalDamageReduction"], cfg) {
-            return 1.0;
-        }
-        let ignored = db.sum(ModType::Base, &["IgnoreArmour"], cfg);
-        let armour = (enemy.armour - ignored).max(0.0);
-        let reduction = if armour == 0.0 && average == 0.0 {
-            0.0
-        } else {
-            armour / (armour + average * ARMOUR_RATIO) * 100.0
-        };
-        let flat = db.sum(ModType::Base, &["EnemyPhysicalDamageReduction"], cfg);
-        let resist = (flat + reduction)
-            .max(-ARMOUR_BONUS_CAP)
-            .min(enemy.physical_cap);
-        return 1.0 - resist / 100.0;
+        return physical_mitigation(db, cfg, enemy, average) * eff_taken;
     }
-    let elemental = is_elemental(index);
-    let mut names = vec![format!("{kind}Penetration")];
-    let mut minimum_names = vec![format!("{kind}PenetrationMinimum")];
-    if elemental {
-        names.push("ElementalPenetration".to_owned());
-        minimum_names.push("ElementalPenetrationMinimum".to_owned());
+    let (used_idx, resist) = resolve_resist_type(db, cfg, enemy, index, can_deal);
+    let used_kind = TYPES[used_idx];
+    let mut pen_names = vec![format!("{used_kind}Penetration")];
+    let mut min_names = vec![format!("{used_kind}PenetrationMinimum")];
+    if is_elemental(used_idx) {
+        pen_names.push("ElementalPenetration".to_owned());
+        min_names.push("ElementalPenetrationMinimum".to_owned());
     }
-    let pen = db.sum(ModType::Base, &as_strs(&names), cfg);
-    let minimum = db.sum(ModType::Base, &as_strs(&minimum_names), cfg);
-    let resist = enemy.resist[index].clamp(RESIST_FLOOR, enemy.max_resist);
+    let pen = db.sum(ModType::Base, &as_strs(&pen_names), cfg);
+    let minimum = db.sum(ModType::Base, &as_strs(&min_names), cfg);
     let effective = after_penetration(resist, minimum, pen);
-    1.0 - effective / 100.0
+    (1.0 - effective / 100.0) * eff_taken
 }
 
-/// Average damage of one hit: `scale` multiplies the damage before enemy mitigation. The
-/// physical part of a hit that uses `Hits ignore` flags is handled in [`mitigation`].
-pub(super) fn average_hit(
+fn lucky_chance(db: &dyn ModStore, cfg: &EvalConfig, index: usize, is_crit: bool) -> f64 {
+    let kind = TYPES[index];
+    if db.flag(&["LuckyHits"], cfg)
+        || (is_crit && db.flag(&["CritLucky"], cfg))
+        || (!is_crit && index == 1 && db.flag(&["LightningNoCritLucky"], cfg))
+        || (is_elemental(index) && db.flag(&["ElementalLuckHits"], cfg))
+    {
+        return 1.0;
+    }
+    (db.sum(
+        ModType::Base,
+        &[&format!("{kind}LuckyHitsChance"), "LuckyHitsChance"],
+        cfg,
+    ) / 100.0)
+        .clamp(0.0, 1.0)
+}
+
+fn avg_roll(min: f64, max: f64, lucky: f64) -> f64 {
+    let normal = f64::midpoint(min, max);
+    let luck = min / 3.0 + 2.0 * max / 3.0;
+    normal * (1.0 - lucky) + luck * lucky
+}
+
+/// Evaluates pre-mitigation ranges and mitigated normal/crit hit totals (`calcDamage` + `effMult`).
+pub(super) fn evaluate_hits(
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    enemy: &Enemy,
+    enemy: &Enemy<'_>,
     damage: &Damage,
-    scale: f64,
-) -> f64 {
-    damage
-        .iter()
-        .enumerate()
-        .map(|(index, (low, high))| {
-            let average = (low + high) / 2.0 * scale;
-            if average == 0.0 {
-                0.0
-            } else {
-                average * mitigation(db, cfg, enemy, index, average)
-            }
-        })
-        .sum()
+    crit_multiplier: f64,
+    is_trap_or_mine: bool,
+) -> HitPass {
+    let mut pass = HitPass::default();
+    for (index, kind) in TYPES.iter().enumerate() {
+        pass.can_deal[index] = !db.flag(&[&format!("DealNo{kind}")], cfg);
+    }
+    for (index, (low, high)) in damage.iter().enumerate() {
+        if !pass.can_deal[index] || (*low == 0.0 && *high == 0.0) {
+            continue;
+        }
+        let hit_min = *low;
+        let hit_max = *high;
+        let hit_avg = avg_roll(hit_min, hit_max, lucky_chance(db, cfg, index, false));
+        pass.stored_hit_min[index] = hit_min;
+        pass.stored_hit_max[index] = hit_max;
+        pass.stored_hit_avg[index] = hit_avg;
+        pass.normal_mitigated += hit_avg
+            * mitigation(
+                db,
+                cfg,
+                enemy,
+                index,
+                hit_avg,
+                pass.can_deal,
+                is_trap_or_mine,
+            );
+
+        let crit_min = hit_min * crit_multiplier;
+        let crit_max = hit_max * crit_multiplier;
+        let crit_avg = avg_roll(crit_min, crit_max, lucky_chance(db, cfg, index, true));
+        pass.stored_crit_min[index] = crit_min;
+        pass.stored_crit_max[index] = crit_max;
+        pass.stored_crit_avg[index] = crit_avg;
+        if crit_multiplier > 0.0 {
+            pass.crit_mitigated += crit_avg
+                * mitigation(
+                    db,
+                    cfg,
+                    enemy,
+                    index,
+                    crit_avg,
+                    pass.can_deal,
+                    is_trap_or_mine,
+                );
+        }
+    }
+    pass
 }

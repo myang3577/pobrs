@@ -1,17 +1,20 @@
 //! Active skill and support gems (`CalcActiveSkill.lua` and `CalcTools.lua` upstream): stat
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
+mod supports;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::Mod;
-use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, StatLevelDef, StatSetDef};
-use serde_json::Value;
 
 use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
+use supports::support_gem_bonuses;
+pub(super) use supports::{gem_level, link_supports};
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -45,8 +48,10 @@ pub(super) struct SkillSetup {
     pub data: BTreeMap<String, f64>,
     /// Skill types of the active skill, including the types that supports add.
     pub types: BTreeSet<String>,
-    /// Skill flags set by `stat_map` entries (`skillFlag`).
+    /// Skill flags set by `stat_set.base_flags` and `stat_map` entries (`skillFlag`).
     pub skill_flags: BTreeSet<String>,
+    /// Active `stat_sets` index selected for the main skill (`gem.stat_set_indexes`).
+    pub stat_set_index: usize,
     /// Extra gem levels granted by linked supports (`SupportedGemProperty`).
     pub support_level_bonus: f64,
     /// Extra gem quality granted by linked supports (`SupportedGemProperty`).
@@ -141,8 +146,11 @@ fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
 /// Value of a stat with effectiveness interpolation (type 3).
 fn effectiveness_value(set: &StatSetDef, actor_level: f64, raw: f64, base: f64) -> f64 {
     let incremental = set.incremental_effectiveness.unwrap_or(0.0);
-    let available =
-        base * set.base_effectiveness.unwrap_or(1.0) * (1.0 + incremental * (actor_level - 1.0));
+    let dmg_incremental = set.damage_incremental_effectiveness.unwrap_or(0.0);
+    let available = base
+        * set.base_effectiveness.unwrap_or(1.0)
+        * (1.0 + incremental * (actor_level - 1.0))
+        * (1.0 + dmg_incremental).powf(actor_level - 1.0);
     (available * raw).round()
 }
 
@@ -246,185 +254,66 @@ pub(super) fn instance_stats(
     stats
 }
 
-/// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
-fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) -> bool {
-    let mut stack: Vec<bool> = Vec::new();
-    for token in check_types {
-        match token.as_str() {
-            "OR" => {
-                let b = stack.pop().unwrap_or(false);
-                if let Some(a) = stack.last_mut() {
-                    *a |= b;
-                }
-            }
-            "AND" => {
-                let b = stack.pop().unwrap_or(false);
-                if let Some(a) = stack.last_mut() {
-                    *a &= b;
-                }
-            }
-            "NOT" => {
-                if let Some(a) = stack.last_mut() {
-                    *a = !*a;
-                }
-            }
-            name => stack.push(types.contains(name)),
-        }
-    }
-    stack.into_iter().any(|b| b)
+/// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
+pub(super) fn selected_stat_set_index(skill: &SkillDef, gem: Option<&GemSpec>) -> usize {
+    let raw = gem
+        .and_then(|g| g.stat_set_indexes.get(&skill.id))
+        .copied()
+        .and_then(|idx| idx.checked_sub(1))
+        .map_or(0, |idx| idx as usize);
+    if raw < skill.stat_sets.len() { raw } else { 0 }
 }
 
-/// Returns whether `support` can support a skill with `types`
-/// (`canGrantedEffectSupportActiveSkill`).
-pub(super) fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool {
-    if !support.exclude_skill_types.is_empty()
-        && does_type_expression_match(&support.exclude_skill_types, types)
-    {
-        return false;
-    }
-    support.require_skill_types.is_empty()
-        || does_type_expression_match(&support.require_skill_types, types)
+struct EntryMergeCtx<'a> {
+    base: f64,
+    types: &'a BTreeSet<String>,
+    constants: Option<&'a GameConstantsBundle>,
+    collect_globals: bool,
 }
 
-/// Links compatible supports from `group_gems` in a fixpoint loop and updates `types`.
-pub(super) fn link_supports<'a>(
-    group_gems: &'a [GemSpec],
-    data: &'a GameDataBundle,
-    types: &mut BTreeSet<String>,
-) -> Vec<(&'a SkillDef, &'a GemSpec)> {
-    let candidates: Vec<_> = group_gems
-        .iter()
-        .filter(|g| g.enabled)
-        .filter_map(|g| Some((gem_skill(data, g).filter(|s| s.is_support)?, g)))
-        .collect();
-    let mut added = vec![false; candidates.len()];
-    loop {
-        let mut progress = false;
-        for (i, (support, _)) in candidates.iter().enumerate() {
-            if !added[i] && can_support(support, types) {
-                added[i] = true;
-                types.extend(support.add_skill_types.iter().cloned());
-                progress = true;
-            }
-        }
-        if !progress {
-            break;
-        }
-    }
-    candidates
-        .into_iter()
-        .zip(added)
-        .filter_map(|(pair, ok)| ok.then_some(pair))
-        .collect()
-}
-
-fn gem_matches_tag(tag_name: &str, active_gem: Option<&GemDef>, active_skill: &SkillDef) -> bool {
-    let lower = tag_name.to_ascii_lowercase();
-    active_gem.is_some_and(|g| g.tags.iter().any(|t| t.eq_ignore_ascii_case(&lower)))
-        || active_skill
-            .skill_types
-            .iter()
-            .any(|t| t.eq_ignore_ascii_case(tag_name))
-}
-
-fn gem_matches_template(
-    tpl: &StatModTemplate,
-    active_gem: Option<&GemDef>,
-    active_skill: &SkillDef,
-) -> bool {
-    if tpl.name != "SupportedGemProperty" || tpl.mod_type != "LIST" {
-        return false;
-    }
-    if tpl.value.get("keyword").and_then(Value::as_str) != Some("grants_active_skill") {
-        return false;
-    }
-    tpl.tags.iter().all(|t| {
-        if t.tag_type != "GemTag" {
-            return false;
-        }
-        let mut list = stat_map::names(t, "gemTagList");
-        list.extend(stat_map::text(t, "gemTag").map(str::to_owned));
-        list.iter()
-            .any(|tag| gem_matches_tag(tag, active_gem, active_skill))
-    })
-}
-
-fn collect_support_bonuses(
-    support: &SkillDef,
-    spec: &GemSpec,
-    active_gem: Option<&GemDef>,
-    active_skill: &SkillDef,
-    constants: Option<&GameConstantsBundle>,
-    base_eff: f64,
-) -> (f64, f64) {
-    let Some(set) = support.stat_sets.first() else {
-        return (0.0, 0.0);
+fn merge_entry_stat_sets(
+    entry_skill: &SkillDef,
+    entry_gem: Option<&GemSpec>,
+    entry_level: u32,
+    entry_quality: u32,
+    ctx: &EntryMergeCtx<'_>,
+    setup: &mut SkillSetup,
+) {
+    let primary_idx = selected_stat_set_index(entry_skill, entry_gem);
+    let source = format!("Skill:{}", entry_skill.id);
+    let mut sink = Sink {
+        owner_name: &entry_skill.name,
+        source: &source,
+        types: ctx.types,
+        collect_globals: ctx.collect_globals,
+        only_globals: false,
+        selected_globals: BTreeSet::new(),
+        setup,
     };
-    let level = gem_level(support, Some(spec), 0.0);
-    let quality = spec.quality.unwrap_or(0);
-    let stats = instance_stats(support, set, 0, level, quality, base_eff);
-    let mut level_bonus = 0.0;
-    let mut quality_bonus = 0.0;
-    for (stat, val) in stats {
-        let Some(mapping) = set
-            .stat_map
-            .get(&stat)
-            .or_else(|| constants.and_then(|c| c.skill_stat(&stat)))
-        else {
-            continue;
-        };
-        let scaled = mapping.scaled_value(val);
-        for tpl in &mapping.mods {
-            if !gem_matches_template(tpl, active_gem, active_skill) {
-                continue;
-            }
-            match tpl.value.get("key").and_then(Value::as_str) {
-                Some("level") => level_bonus += scaled,
-                Some("quality") => quality_bonus += scaled,
-                _ => {}
-            }
+    let mut merge_set = |idx: usize, set: &StatSetDef, only_globals: bool| {
+        sink.only_globals = only_globals;
+        let set_index = u32::try_from(idx).unwrap_or(u32::MAX);
+        let stats = instance_stats(
+            entry_skill,
+            set,
+            set_index,
+            entry_level,
+            entry_quality,
+            ctx.base,
+        );
+        stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
+    };
+    if let Some(set) = entry_skill.stat_sets.get(primary_idx) {
+        merge_set(primary_idx, set, false);
+    }
+    if !ctx.collect_globals {
+        return;
+    }
+    for (idx, set) in entry_skill.stat_sets.iter().enumerate() {
+        if idx != primary_idx {
+            merge_set(idx, set, true);
         }
     }
-    (level_bonus, quality_bonus)
-}
-
-/// Computes `(level_bonus, quality_bonus)` granted to the active gem by linked supports.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "Gem quality bonuses are small non-negative integers."
-)]
-pub(super) fn support_gem_bonuses(
-    linked: &[(&SkillDef, &GemSpec)],
-    active_skill: &SkillDef,
-    active_spec: Option<&GemSpec>,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-    base_eff: f64,
-) -> (f64, u32) {
-    let active_gem = active_spec.and_then(|g| gem_def(data, g));
-    let mut level_bonus = 0.0;
-    let mut quality_bonus = 0.0;
-    for (support, spec) in linked {
-        let (dl, dq) =
-            collect_support_bonuses(support, spec, active_gem, active_skill, constants, base_eff);
-        level_bonus += dl;
-        quality_bonus += dq;
-    }
-    (level_bonus, quality_bonus.max(0.0).trunc() as u32)
-}
-
-/// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
-pub(super) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus: f64) -> u32 {
-    let wanted = f64::from(gem.and_then(|g| g.level).unwrap_or(1)) + bonus;
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "The value is clamped to 1..=40."
-    )]
-    let wanted = wanted.clamp(1.0, 40.0).round() as u32;
-    let highest = skill.levels.iter().map(|l| l.level).max().unwrap_or(1);
-    wanted.min(highest).max(1)
 }
 
 /// Builds the modifiers of an active skill and its linked supports.
@@ -437,10 +326,17 @@ pub(super) fn build_skill(
     env_level_bonus: f64,
     collect_globals: bool,
 ) -> SkillSetup {
+    let active_set_idx = selected_stat_set_index(skill, gem);
     let mut setup = SkillSetup {
         types: skill.skill_types.iter().cloned().collect(),
+        stat_set_index: active_set_idx,
         ..SkillSetup::default()
     };
+    if let Some(active_set) = skill.stat_sets.get(active_set_idx) {
+        setup
+            .skill_flags
+            .extend(active_set.base_flags.iter().cloned());
+    }
     let base = constants
         .and_then(|c| {
             c.game_constants
@@ -458,38 +354,30 @@ pub(super) fn build_skill(
     let types = setup.types.clone();
     let level = gem_level(skill, gem, env_level_bonus + supp_lvl);
     let quality = gem.and_then(|g| g.quality).unwrap_or(0) + supp_qual;
-    let mut all = vec![(skill, level, quality)];
-    all.extend(
-        linked
-            .iter()
-            .map(|(s, g)| (*s, gem_level(s, Some(g), 0.0), g.quality.unwrap_or(0))),
-    );
-    for (entry_skill, entry_level, entry_quality) in all {
-        let source = format!("Skill:{}", entry_skill.id);
-        let mut sink = Sink {
-            owner_name: &entry_skill.name,
-            source: &source,
-            types: &types,
-            collect_globals,
-            only_globals: false,
-            setup: &mut setup,
-        };
-        for (idx, set) in entry_skill.stat_sets.iter().enumerate() {
-            if idx > 0 && !collect_globals {
-                break;
-            }
-            let set_index = u32::try_from(idx).unwrap_or(u32::MAX);
-            let stats = instance_stats(
-                entry_skill,
-                set,
-                set_index,
-                entry_level,
-                entry_quality,
-                base,
-            );
-            sink.only_globals = idx > 0;
-            stat_map::merge_stats(set, &stats, constants, &mut sink);
-        }
+    let mut all = vec![(skill, gem, level, quality)];
+    all.extend(linked.iter().map(|(s, g)| {
+        (
+            *s,
+            Some(*g),
+            gem_level(s, Some(g), 0.0),
+            g.quality.unwrap_or(0),
+        )
+    }));
+    let ctx = EntryMergeCtx {
+        base,
+        types: &types,
+        constants,
+        collect_globals,
+    };
+    for (entry_skill, entry_gem, entry_level, entry_quality) in all {
+        merge_entry_stat_sets(
+            entry_skill,
+            entry_gem,
+            entry_level,
+            entry_quality,
+            &ctx,
+            &mut setup,
+        );
     }
     setup
 }

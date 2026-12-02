@@ -19,6 +19,8 @@ struct BuffCollector {
     heralds: BTreeSet<String>,
     auras: BTreeSet<String>,
     affected: BTreeSet<String>,
+    curses: BTreeMap<String, Vec<Mod>>,
+    debuffs: BTreeMap<String, Vec<Mod>>,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -98,23 +100,58 @@ fn collect_skill(
         collector.heralds.insert(effect.name.clone());
     }
     for gm in setup.global_mods {
-        if !matches!(gm.effect_type.as_str(), "Buff" | "Aura") {
+        let cond_ok = gm.effect_cond.as_deref().is_none_or(|cond| {
+            config::has_condition(env, cond, &cfg)
+                || env.enemy_db.state.conditions.get(cond) == Some(&true)
+                || env.enemy_db.flag(&[&format!("Condition:{cond}")], &cfg)
+        });
+        if !cond_ok {
             continue;
         }
-        if let Some(cond) = &gm.effect_cond
-            && !config::has_condition(env, cond, &cfg)
-        {
-            continue;
-        }
-        let mult = buff_multiplier(&skill_db, &cfg, &gm);
-        let scaled = scale_one(env, gm.modifier, mult);
-        let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
-        merge_mod(entry, scaled);
-        collector.affected.insert(gm.effect_name.replace(' ', ""));
-        if gm.effect_type == "Aura" && !setup.types.contains("AuraAffectsEnemies") {
-            collector.auras.insert(gm.effect_name);
+        match gm.effect_type.as_str() {
+            "Buff" | "Aura" => {
+                let mult = buff_multiplier(&skill_db, &cfg, &gm);
+                let scaled = scale_one(env, gm.modifier, mult);
+                let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
+                merge_mod(entry, scaled);
+                collector.affected.insert(gm.effect_name.replace(' ', ""));
+                if gm.effect_type == "Aura" && !setup.types.contains("AuraAffectsEnemies") {
+                    collector.auras.insert(gm.effect_name);
+                }
+            }
+            "Curse" => {
+                let mult = curse_multiplier(env, &skill_db, &cfg, setup.types.contains("Mark"));
+                let scaled = scale_one(env, gm.modifier, mult);
+                let entry = collector.curses.entry(gm.effect_name).or_default();
+                merge_mod(entry, scaled);
+            }
+            "Debuff" => {
+                let mult = (1.0 + skill_db.sum(ModType::Inc, &["DebuffEffect"], &cfg) / 100.0)
+                    * skill_db.more(&["DebuffEffect"], &cfg);
+                let scaled = scale_one(env, gm.modifier, mult.max(0.0));
+                let entry = collector.debuffs.entry(gm.effect_name).or_default();
+                merge_mod(entry, scaled);
+            }
+            _ => {}
         }
     }
+}
+
+fn curse_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, is_mark: bool) -> f64 {
+    let player_inc = skill_db.sum(ModType::Inc, &["CurseEffect", "CurseEffectiveness"], cfg);
+    let player_more = skill_db.more(&["CurseEffect", "CurseEffectiveness"], cfg);
+    let player_mult = ((1.0 + player_inc / 100.0) * player_more).max(0.0);
+    if is_mark {
+        let mark_inc = skill_db.sum(ModType::Inc, &["MarkEffect"], cfg);
+        let mark_more = skill_db.more(&["MarkEffect"], cfg);
+        return (player_mult * (1.0 + mark_inc / 100.0) * mark_more).max(0.0);
+    }
+    let enemy_cfg = EvalConfig::default();
+    let enemy_inc = env
+        .enemy_db
+        .sum(ModType::Inc, &["CurseEffectOnSelf"], &enemy_cfg);
+    let enemy_more = env.enemy_db.more(&["CurseEffectOnSelf"], &enemy_cfg);
+    (player_mult * (1.0 + enemy_inc / 100.0) * enemy_more).max(0.0)
 }
 
 fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {
@@ -213,6 +250,28 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
         let count = collector.auras.len() as f64;
         env.db.state.set_condition("AffectedByAura", true);
         env.db.state.set_multiplier("AuraAffectingSelf", count);
+    }
+    for mods in collector.debuffs.into_values() {
+        env.enemy_db.add_list(&mods);
+    }
+    let cfg = EvalConfig::default();
+    if env.enemy_db.flag(&["Hexproof"], &cfg) && !env.db.flag(&["CursesIgnoreHexproof"], &cfg) {
+        return;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Curse limit is small."
+    )]
+    let limit = (env.db.sum(ModType::Base, &["EnemyCurseLimit"], &cfg)
+        + env.db.sum(ModType::Base, &["EnemyMarkLimit"], &cfg))
+    .max(0.0) as usize;
+    let applied: Vec<_> = collector.curses.into_values().take(limit).collect();
+    if !applied.is_empty() {
+        env.enemy_db.state.set_condition("Cursed", true);
+        for mods in applied {
+            env.enemy_db.add_list(&mods);
+        }
     }
 }
 

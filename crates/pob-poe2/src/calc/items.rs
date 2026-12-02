@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_core::mod_db::{Mod, ModFlags, ModStore, ModTag, ModType};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::lines::parse_per_socket;
@@ -36,6 +36,8 @@ pub(super) struct Gear {
     pub block_chance: f64,
     /// Main hand weapon.
     pub weapon: Option<Weapon>,
+    /// Off-hand weapon, when dual wielding.
+    pub offhand: Option<Weapon>,
 }
 
 /// Defences of one armour piece.
@@ -62,8 +64,8 @@ pub(super) struct Weapon {
     pub crit_chance: f64,
     /// Attacks per second.
     pub attack_rate: f64,
-    /// Local accuracy rating.
-    pub accuracy: f64,
+    /// Base reload time in seconds, if this weapon is a crossbow.
+    pub reload_time: Option<f64>,
 }
 
 /// Modifiers that apply to one item only.
@@ -189,25 +191,49 @@ fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseItemDe
         .max_by_key(|base| base.name.len())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SpiritSource {
+    None,
+    Header,
+    Base,
+}
+
 /// Facts about one item that decide where its modifier lines go.
 struct ItemContext {
     source: String,
     sockets: u32,
     is_armour: bool,
     is_weapon: bool,
-    has_spirit: bool,
+    spirit_source: SpiritSource,
+    hand_condition: Option<&'static str>,
+}
+
+fn hand_condition_for_slot(slot: &str) -> Option<&'static str> {
+    match slot {
+        "Weapon 1" | "Weapon 1 Swap" => Some("MainHandAttack"),
+        "Weapon 2" | "Weapon 2 Swap" => Some("OffHandAttack"),
+        _ => None,
+    }
 }
 
 fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
     let item = read_item(raw);
     let base = find_base(data, &item);
     let filled = item.runes.iter().filter(|r| !r.is_empty() && *r != "None");
+    let spirit_source = if item.spirit.is_some() {
+        SpiritSource::Header
+    } else if base.and_then(|b| b.spirit).is_some() {
+        SpiritSource::Base
+    } else {
+        SpiritSource::None
+    };
     let ctx = ItemContext {
         source: format!("Item:{}", item.name),
         sockets: u32::try_from(filled.count()).unwrap_or(0),
         is_armour: base.is_some_and(|b| b.armour.is_some()),
         is_weapon: base.is_some_and(|b| b.weapon.is_some()),
-        has_spirit: item.spirit.is_some(),
+        spirit_source,
+        hand_condition: hand_condition_for_slot(slot),
     };
     let mut locals = Locals::default();
     let socketed = socketed_effect(&item);
@@ -218,7 +244,14 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
     {
         apply_line(env, &ctx, &line_text(line, socketed), &mut locals);
     }
-    if let Some(spirit) = item.spirit {
+    let spirit_value = item.spirit.or_else(|| {
+        base.and_then(|b| b.spirit).map(|bs| {
+            let base_spirit = bs + locals.get("Spirit", ModType::Base);
+            let inc = locals.get("Spirit", ModType::Inc);
+            (base_spirit * (1.0 + inc / 100.0)).round()
+        })
+    });
+    if let Some(spirit) = spirit_value {
         env.db
             .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));
     }
@@ -241,16 +274,70 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
             &locals,
             quality,
         );
-    } else if let Some(weapon) = base.and_then(|b| b.weapon.as_ref())
-        && matches!(slot, "Weapon 1" | "Weapon 1 Swap")
-    {
-        env.gear.weapon = Some(weapon_data(
-            weapon,
-            base.map_or("", |b| &b.item_type),
-            &locals,
-            quality,
-        ));
+    } else if let Some(weapon) = base.and_then(|b| b.weapon.as_ref()) {
+        let built = weapon_data(weapon, base.map_or("", |b| &b.item_type), &locals, quality);
+        match ctx.hand_condition {
+            Some("MainHandAttack") => env.gear.weapon = Some(built),
+            Some("OffHandAttack") => env.gear.offhand = Some(built),
+            _ => {}
+        }
     }
+}
+
+fn needs_hand_condition(m: &Mod) -> bool {
+    let valid_kw = m.keyword_flags.is_empty() || m.keyword_flags == KeywordFlags::ATTACK;
+    if !valid_kw {
+        return false;
+    }
+    let single_crit = m.tags.len() == 1
+        && matches!(&m.tags[0], ModTag::Condition { var, neg: false } if var == "CriticalStrike");
+    if matches!(m.name.as_str(), "PoisonChance" | "BleedChance")
+        && !m.flags.contains(ModFlags::SPELL)
+        && (m.tags.is_empty() || single_crit)
+    {
+        return true;
+    }
+    if !m.tags.is_empty() {
+        return false;
+    }
+    (matches!(m.name.as_str(), "Accuracy" | "CritMultiplier") && m.flags.is_empty())
+        || (m.name == "ImpaleChance" && !m.flags.contains(ModFlags::SPELL))
+        || (matches!(
+            m.name.as_str(),
+            "LifeOnHit" | "ManaOnHit" | "PhysicalDamageLifeLeech" | "PhysicalDamageManaLeech"
+        ) && m.flags == ModFlags::ATTACK)
+}
+
+fn route_weapon_or_global(
+    env: &mut Env,
+    ctx: &ItemContext,
+    mut m: Mod,
+    locals: &mut Locals,
+    lower: &str,
+) {
+    if is_local_spirit(&m) {
+        match ctx.spirit_source {
+            SpiritSource::Header => return,
+            SpiritSource::Base => {
+                locals.add(&m);
+                return;
+            }
+            SpiritSource::None => {}
+        }
+    }
+    let local = (ctx.is_armour && is_local_defence(&m, lower))
+        || (ctx.is_weapon && is_local_weapon(&m, lower));
+    if local {
+        locals.add(&m);
+        return;
+    }
+    if ctx.is_weapon
+        && let Some(cond) = ctx.hand_condition
+        && needs_hand_condition(&m)
+    {
+        m.tags.push(ModTag::condition(cond));
+    }
+    env.db.add_mod(m);
 }
 
 /// Reads one line of an item. Local mods go to `locals`, the rest to the global database.
@@ -267,16 +354,7 @@ fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals)
     }
     let lower = text.to_lowercase();
     for m in result.mods {
-        if ctx.has_spirit && is_local_spirit(&m) {
-            continue;
-        }
-        let local = (ctx.is_armour && is_local_defence(&m, &lower))
-            || (ctx.is_weapon && is_local_weapon(&m, &lower));
-        if local {
-            locals.add(&m);
-        } else {
-            env.db.add_mod(m);
-        }
+        route_weapon_or_global(env, ctx, m, locals, &lower);
     }
 }
 
@@ -411,6 +489,6 @@ fn weapon_data(
             base.attack_rate_base * (1.0 + l.get("Speed", ModType::Inc) / 100.0),
             2,
         ),
-        accuracy: l.get("Accuracy", ModType::Base),
+        reload_time: base.reload_time_base,
     }
 }

@@ -325,13 +325,43 @@ pub(super) struct Sink<'a> {
     pub types: &'a BTreeSet<String>,
     pub collect_globals: bool,
     pub only_globals: bool,
+    pub selected_globals: BTreeSet<String>,
     pub setup: &'a mut SkillSetup,
 }
 
 impl Sink<'_> {
-    fn add_template(&mut self, template: &StatModTemplate, value: f64) {
+    fn allow_global(&mut self, stat_key: Option<&str>, is_global: bool) -> bool {
+        if self.only_globals && !is_global {
+            return false;
+        }
+        if is_global && !self.collect_globals {
+            return false;
+        }
+        if let Some(key) = stat_key
+            && is_global
+        {
+            if !self.only_globals {
+                self.selected_globals.insert(key.to_owned());
+            } else if self.selected_globals.contains(key) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn convert_mod_val(kind: ModType, tpl_val: &Value, value: f64) -> Option<ModValue> {
+        match tpl_val {
+            Value::Null if kind == ModType::Flag => Some(ModValue::Bool(value != 0.0)),
+            Value::Null => Some(ModValue::Number(value)),
+            Value::Number(n) => Some(ModValue::Number(n.as_f64().unwrap_or(0.0))),
+            Value::Bool(b) => Some(ModValue::Bool(*b)),
+            _ => None,
+        }
+    }
+
+    fn add_template(&mut self, stat_key: Option<&str>, template: &StatModTemplate, value: f64) {
         let global = extract_global_effect(template, self.owner_name);
-        if self.only_globals && global.is_none() {
+        if !self.allow_global(stat_key, global.is_some()) {
             return;
         }
         if template.name == "SkillData" && template.mod_type == "LIST" {
@@ -341,9 +371,6 @@ impl Sink<'_> {
         if template.name == "SupportedGemProperty" && template.mod_type == "LIST" {
             return;
         }
-        if global.is_some() && !self.collect_globals {
-            return;
-        }
         let Some(kind) = ModType::from_pob_name(&template.mod_type).filter(|&k| k != ModType::List)
         else {
             return;
@@ -351,12 +378,8 @@ impl Sink<'_> {
         let Some(mut tags) = self.build_tags(template, global.is_some()) else {
             return;
         };
-        let mod_val = match &template.value {
-            Value::Null if kind == ModType::Flag => ModValue::Bool(value != 0.0),
-            Value::Null => ModValue::Number(value),
-            Value::Number(n) => ModValue::Number(n.as_f64().unwrap_or(0.0)),
-            Value::Bool(b) => ModValue::Bool(*b),
-            _ => return,
+        let Some(mod_val) = Self::convert_mod_val(kind, &template.value, value) else {
+            return;
         };
         if let Some(info) = global {
             if info.unscalable {
@@ -396,27 +419,32 @@ impl Sink<'_> {
             return;
         }
         if let Some(key) = template.value.get("key").and_then(Value::as_str) {
-            let fixed = template.value.get("value").and_then(Value::as_f64);
+            let fixed = match template.value.get("value") {
+                Some(Value::Bool(b)) => Some(if *b { 1.0 } else { 0.0 }),
+                Some(v) => v.as_f64(),
+                None => None,
+            };
             self.setup
                 .data
                 .insert(key.to_owned(), fixed.unwrap_or(value));
         }
     }
 
-    fn add_stat(&mut self, mapping: &SkillStatMapping, stat_value: f64) {
+    fn add_stat(&mut self, stat_key: &str, mapping: &SkillStatMapping, stat_value: f64) {
         if stat_value != 0.0
+            && !self.only_globals
             && let Some(flag) = &mapping.skill_flag
         {
             self.setup.skill_flags.insert(flag.clone());
         }
         let value = mapping.scaled_value(stat_value);
         for template in &mapping.mods {
-            self.add_template(template, value);
+            self.add_template(Some(stat_key), template, value);
         }
         for group in &mapping.groups {
             let value = group.scaled_value(stat_value);
             for template in &group.mods {
-                self.add_template(template, value);
+                self.add_template(Some(stat_key), template, value);
             }
         }
     }
@@ -435,7 +463,7 @@ pub(super) fn merge_stats(
             .get(stat)
             .or_else(|| constants.and_then(|c| c.skill_stat(stat)));
         if let Some(mapping) = mapping {
-            sink.add_stat(mapping, *value);
+            sink.add_stat(stat, mapping, *value);
         }
     }
 }

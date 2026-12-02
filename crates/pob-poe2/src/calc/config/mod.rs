@@ -1,10 +1,13 @@
 //! Config set inputs (`ConfigOptions.lua` upstream): quest rewards, custom mods, conditions,
-//! charges, and common `PoE` 2 buff effects.
+//! charges, enemy defaults, and common `PoE` 2 buff effects.
+
+mod enemy;
 
 use std::collections::HashMap;
 
 use pob_core::build_xml::{ConfigInput, ConfigSet};
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
+use pob_data_gen::constants::GameConstantsBundle;
 
 use super::setup::Env;
 
@@ -77,24 +80,30 @@ impl ConfigView {
     pub(super) fn flag(&self, name: &str) -> Option<bool> {
         self.bools.get(name).copied()
     }
+
+    /// Returns a text input.
+    pub(super) fn text(&self, name: &str) -> Option<&str> {
+        self.strings.get(name).map(String::as_str)
+    }
 }
 
-/// Applies the config inputs (quests, custom mods, conditions, and charges) to `env.db`.
-pub(super) fn apply_config(env: &mut Env) {
+/// Applies the config inputs (quests, custom mods, conditions, enemy defaults, and charges).
+pub(super) fn apply_config(env: &mut Env, constants: Option<&GameConstantsBundle>) {
     apply_quests(env);
     apply_custom_mods(env);
     apply_conditions(env);
+    enemy::apply_enemy_config(env, constants);
     apply_charges(env);
 }
 
-/// Applies buff effects (`Onslaught`, `Arcane Surge`, `Consecrated Ground`, `Unholy Might`, `Rage`)
-/// after passive, item, custom, and persistent skill modifiers are present in `env.db`.
+/// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
 pub(super) fn apply_buff_effects(env: &mut Env) {
     apply_onslaught(env);
     apply_arcane_surge(env);
     apply_consecrated_ground(env);
     apply_unholy_might(env);
     apply_rage(env);
+    enemy::apply_enemy_debuffs(env);
 }
 
 fn apply_quests(env: &mut Env) {
@@ -162,6 +171,33 @@ fn apply_conditions(env: &mut Env) {
         .collect();
     for (name, value) in multipliers {
         env.db.state.set_multiplier(&name, value);
+    }
+    let enemy_conditions: Vec<(String, bool)> = env
+        .config
+        .bools
+        .iter()
+        .filter_map(|(name, value)| Some((name.strip_prefix("conditionEnemy")?.to_owned(), *value)))
+        .collect();
+    for (name, value) in enemy_conditions {
+        env.enemy_db.state.set_condition(&name, value);
+        if name == "Shocked" && value {
+            env.enemy_db.state.set_condition("ShockedConfig", true);
+        } else if name == "Electrocuted" && value {
+            env.enemy_db.state.set_condition("Immobilised", true);
+        } else if name == "OnShockedGround" && value {
+            env.enemy_db.state.set_condition("Shocked", true);
+        }
+    }
+    let enemy_mults: Vec<(String, f64)> = env
+        .config
+        .numbers
+        .iter()
+        .filter_map(|(name, value)| {
+            Some((name.strip_prefix("multiplierEnemy")?.to_owned(), *value))
+        })
+        .collect();
+    for (name, value) in enemy_mults {
+        env.enemy_db.state.set_multiplier(&name, value);
     }
     apply_named_buff_flags(env);
 }
