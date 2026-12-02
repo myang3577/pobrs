@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use super::ehp_keys::{self, HitRecord, taken_flat_for, taken_mult_for};
 use super::max_hit::max_hit_for_type;
 use super::pool_drain::number_of_hits_to_die;
 use super::pools::{
@@ -15,10 +16,6 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 const EVADE_CHANCE_CAP: f64 = 95.0;
-
-fn is_elemental(kind: &str) -> bool {
-    matches!(kind, "Lightning" | "Cold" | "Fire")
-}
 
 fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let Some(accuracy) = enemy::table_value(env.constants, "monsterAccuracyTable", env.enemy_level)
@@ -129,88 +126,6 @@ fn not_hit_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (f64, f64) {
     (cfg_not_hit, cfg_evade)
 }
 
-fn taken_mult_for(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f64, f64, f64) {
-    let mut base_names = vec!["DamageTaken".to_owned(), format!("{kind}DamageTaken")];
-    if is_elemental(kind) {
-        base_names.push("ElementalDamageTaken".to_owned());
-    }
-    let mut hit_names = base_names.clone();
-    hit_names.push("DamageTakenWhenHit".to_owned());
-    hit_names.push(format!("{kind}DamageTakenWhenHit"));
-    if is_elemental(kind) {
-        hit_names.push("ElementalDamageTakenWhenHit".to_owned());
-    }
-    let hit_refs: Vec<&str> = hit_names.iter().map(String::as_str).collect();
-    let taken_inc = env.db.sum(ModType::Inc, &hit_refs, cfg);
-    let taken_more = env.db.more(&hit_refs, cfg);
-    let mult = |extra: &str| {
-        let inc = taken_inc + env.db.sum(ModType::Inc, &[extra], cfg);
-        let more = taken_more * env.db.more(&[extra], cfg);
-        ((1.0 + inc / 100.0) * more).max(0.0)
-    };
-    let hit_mult = ((1.0 + taken_inc / 100.0) * taken_more).max(0.0);
-    (
-        hit_mult,
-        mult("AttackDamageTaken"),
-        mult("SpellDamageTaken"),
-    )
-}
-
-fn taken_flat_for(env: &Env<'_>, cfg: &EvalConfig, kind: &str, cat: &str) -> f64 {
-    let base = env.db.sum(
-        ModType::Base,
-        &[
-            "DamageTaken",
-            &format!("{kind}DamageTaken"),
-            "DamageTakenWhenHit",
-            &format!("{kind}DamageTakenWhenHit"),
-        ],
-        cfg,
-    );
-    let atk = format!("{kind}DamageTakenFromAttacks");
-    let spell = format!("{kind}DamageTakenFromSpells");
-    let extra = match cat {
-        "Melee" | "Projectile" => env.db.sum(
-            ModType::Base,
-            &[
-                "DamageTakenFromAttacks",
-                &atk,
-                &format!("{kind}DamageTakenFrom{cat}Attacks"),
-            ],
-            cfg,
-        ),
-        "Spell" | "SpellProjectile" => env.db.sum(
-            ModType::Base,
-            &[
-                "DamageTakenFromSpells",
-                &spell,
-                "DamageTakenFromSpellProjectiles",
-            ],
-            cfg,
-        ),
-        "Average" => {
-            env.db
-                .sum(ModType::Base, &["DamageTakenFromAttacks", &atk], cfg)
-                / 2.0
-                + env.db.sum(
-                    ModType::Base,
-                    &[&format!("{kind}DamageTakenFromProjectileAttacks")],
-                    cfg,
-                ) / 4.0
-                + env
-                    .db
-                    .sum(ModType::Base, &["DamageTakenFromSpells", &spell], cfg)
-                    / 2.0
-                + env
-                    .db
-                    .sum(ModType::Base, &["DamageTakenFromSpellProjectiles"], cfg)
-                    / 4.0
-        }
-        _ => 0.0,
-    };
-    base + extra
-}
-
 fn record_enemy_damage(
     env: &Env<'_>,
     out: &mut Poe1CalcOutput,
@@ -234,6 +149,7 @@ fn record_enemy_damage(
         out.set(&format!("{kind}EnemyDamage"), scaled);
     }
     out.set("totalEnemyDamageIn", total_enemy_in);
+    out.set("totalEnemyDamage", enemy_dmg.iter().sum());
     (total_enemy_in, enemy_dmg)
 }
 
@@ -291,16 +207,11 @@ fn incoming_hit_for_type(
     } else {
         out.stat(&format!("Base{kind}DamageReductionWhenHit"))
     };
-    let overwhelm =
-        if flag(ctx.env, &format!("SelfIgnore{kind}DamageReduction")) || kind != "Physical" {
-            0.0
-        } else {
-            ctx.env.enemy.physical_overwhelm
-                + ctx
-                    .env
-                    .db
-                    .sum(ModType::Base, &["EnemyPhysicalOverwhelm"], ctx.cfg)
-        };
+    let overwhelm = if flag(ctx.env, &format!("SelfIgnore{kind}DamageReduction")) {
+        0.0
+    } else {
+        ehp_keys::enemy_overwhelm(ctx.env, ctx.cfg, kind)
+    };
     let armour_pct = if flag(ctx.env, &format!("ArmourDoesNotApplyTo{kind}DamageTaken")) {
         0.0
     } else {
@@ -339,6 +250,15 @@ fn incoming_hit_for_type(
         total_hit_pool: 0.0,
         enemy_damage_mult: ctx.enemy_dmg_mult,
     };
+    let record = HitRecord {
+        kind,
+        cfg: ctx.cfg,
+        taken_damage: taken_dmg,
+        taken_hit,
+        reduct_mult,
+        info: &info,
+    };
+    ehp_keys::record_hit(ctx.env, &record, out);
     (taken_hit, info)
 }
 
@@ -380,6 +300,7 @@ fn compute_incoming_hits(
         info[i] = hit_info;
     }
     out.set("totalTakenHit", total_taken_hit);
+    out.set("totalTakenDamage", taken_dmg.iter().sum());
     (total_enemy_in, taken_hits, info)
 }
 
@@ -487,6 +408,7 @@ fn compute_ehp(
 
 /// Sets evade chances, `PhysicalDamageReduction`, EHP, and the `*MaximumHitTaken` stats.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    ehp_keys::record_taken_multipliers(env, out);
     evade_chances(env, out);
     if env.constants.is_none() {
         return;
@@ -495,6 +417,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let shift_table = build_shift_table(env);
     let (total_enemy_in, taken_hits, mut info) =
         compute_incoming_hits(env, out, &shift_table, cfg_evade);
+    ehp_keys::record_stun(env, out);
     let (spec, total_pools) = build_pools(env, out);
     for (i, pool) in total_pools.into_iter().enumerate() {
         info[i].total_hit_pool = pool;

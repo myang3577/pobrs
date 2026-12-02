@@ -1,4 +1,4 @@
-//! Blocking, suppression, dodge, avoidance, movement, and regeneration (`CalcDefence`).
+//! Blocking, suppression, dodge, avoidance, movement, and base damage reduction (`CalcDefence`).
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
@@ -10,7 +10,6 @@ use crate::calc::setup::Env;
 const DAMAGE_REDUCTION_CAP: f64 = 90.0;
 const TEMPORAL_CHAINS_CAP: f64 = 75.0;
 const BLOCK_CHANCE_CAP: f64 = 90.0;
-const ES_RECHARGE_BASE: f64 = 2000.0 / 60.0 / 100.0;
 
 /// Block cap (`data.misc.BlockChanceCap`).
 fn block_cap(env: &Env<'_>) -> f64 {
@@ -398,49 +397,4 @@ pub(super) fn misc(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         out.set(&format!("Base{kind}DamageReduction"), base_dr);
         out.set(&format!("Base{kind}DamageReductionWhenHit"), when_hit);
     }
-}
-
-/// `<Resource>RecoveryRateMod`.
-fn recovery_rate(env: &Env<'_>, resource: &str) -> f64 {
-    if resource == "Life" && flag(env, "CannotRecoverLifeOutsideLeech") {
-        return 1.0;
-    }
-    modifier(&env.db, &cfg(), &[&format!("{resource}RecoveryRate")])
-}
-
-/// Sets life, mana, and energy shield regeneration and energy shield recharge.
-pub(super) fn regeneration(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    let cfg = cfg();
-    for (resource, key) in [
-        ("Mana", "ManaRegen"),
-        ("Life", "LifeRegen"),
-        ("EnergyShield", "EnergyShieldRegen"),
-    ] {
-        let pool = out.stat(resource);
-        let regen = if flag(env, &format!("No{key}")) || flag(env, &format!("CannotGain{resource}"))
-        {
-            0.0
-        } else {
-            let base = env.db.sum(ModType::Base, &[key], &cfg)
-                + pool * env.db.sum(ModType::Base, &[&format!("{key}Percent")], &cfg) / 100.0;
-            let inc = env.db.sum(ModType::Inc, &[key], &cfg);
-            let regen = base * (1.0 + inc / 100.0) * env.db.more(&[key], &cfg);
-            round(regen * recovery_rate(env, resource) * 10.0) / 10.0
-        };
-        out.set(key, regen);
-    }
-    let recharge = if flag(env, "NoEnergyShieldRecharge") || flag(env, "CannotGainEnergyShield") {
-        0.0
-    } else {
-        let inc = env.db.sum(ModType::Inc, &["EnergyShieldRecharge"], &cfg);
-        let more = env.db.more(&["EnergyShieldRecharge"], &cfg);
-        let base = env
-            .db
-            .override_val(&["EnergyShieldRecharge"], &cfg)
-            .and_then(|v| v.as_number())
-            .unwrap_or(ES_RECHARGE_BASE);
-        let recharge = out.stat("EnergyShield") * base * (1.0 + inc / 100.0) * more;
-        round(recharge * recovery_rate(env, "EnergyShield"))
-    };
-    out.set("EnergyShieldRecharge", recharge);
 }

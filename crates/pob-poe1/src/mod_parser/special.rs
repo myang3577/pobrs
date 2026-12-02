@@ -215,6 +215,21 @@ static SPECIALS: &[(&str, Build)] = &[
     ("cannot recover life other than from leech", |_| {
         flags(&["CannotRecoverLifeOutsideLeech", "NoLifeRegen"])
     }),
+    ("you cannot regenerate or recoup life", |_| {
+        flags(&["NoLifeRegen", "CannotRecoupLife"])
+    }),
+    ("recoup effects instead occur over 3 seconds", |_| {
+        flags(&["3SecondRecoup"])
+    }),
+    ("life recoup effects instead occur over 3 seconds", |_| {
+        flags(&["3SecondLifeRecoup"])
+    }),
+    ("recoup energy shield instead of life", |_| {
+        flags(&["EnergyShieldRecoupInsteadOfLife"])
+    }),
+    ("life recoup also recovers mana", |_| {
+        flags(&["AddLifeRecoupToManaRecoup"])
+    }),
     ("cannot evade enemy attacks", |_| flags(&["CannotEvade"])),
     ("cannot be stunned", |_| flags(&["StunImmune"])),
     ("cannot recover energy shield to above armour", |_| {
