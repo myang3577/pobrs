@@ -6,7 +6,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::json;
 
-use super::wave3_buffs::mapping_entry;
+use super::wave3::buffs::mapping_entry;
 use super::wave4_defence_cluster_fixes::{add_flag_aura, eval_main};
 use crate::{
     Gear, Node, START, Spec, TestResult, aura_gem, constants, data, item, run_with_constants,

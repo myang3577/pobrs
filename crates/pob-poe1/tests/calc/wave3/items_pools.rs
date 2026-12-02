@@ -4,7 +4,7 @@
 use pob_poe1::calc::calculate_build_with_constants;
 use serde_json::json;
 
-use super::wave3_buffs::{SkillSpec, add_skill, eval_bundle};
+use super::buffs::{SkillSpec, add_skill, eval_bundle};
 use crate::{Gear, Node, START, Spec, TestResult, build_xml, data, item, run, tree};
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);

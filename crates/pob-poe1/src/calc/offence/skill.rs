@@ -99,12 +99,22 @@ fn build_active_skill<'a>(
     main.effect.level += support_lvl;
     main.effect.quality += support_qual;
     main.level = main.effect.level_def();
-    Some(main)
+    (!main.is_attack() || main.weapons_usable(env)).then_some(main)
 }
 
 impl<'a> MainSkill<'a> {
-    /// Finds the active skill of the main socket group.
+    /// Finds the active skill of the main socket group, or the default attack when the build has
+    /// none. A skill that its weapons cannot use is disabled and gives `None`.
     pub(in super::super) fn resolve(env: &Env<'a>) -> Option<Self> {
+        let Some((group, spec, gem, candidates)) = Self::select(env) else {
+            return Self::default_attack(env);
+        };
+        build_active_skill(env, group, spec, gem, &candidates)
+    }
+
+    fn select(
+        env: &Env<'a>,
+    ) -> Option<(&'a SkillGroup, &'a GemSpec, &'a GemDef, Vec<GemEffect<'a>>)> {
         let doc = env.doc;
         let set = doc
             .skill_sets
@@ -120,15 +130,34 @@ impl<'a> MainSkill<'a> {
             - 1;
         let group = &set.groups[index];
         let (actives, candidates) = group_parts(env, group);
-        if actives.is_empty() {
-            return None;
-        }
         let pick = usize::try_from(group.main_active_skill)
             .unwrap_or(1)
-            .clamp(1, actives.len())
+            .clamp(1, actives.len().max(1))
             - 1;
-        let (spec, gem) = actives[pick];
-        build_active_skill(env, group, spec, gem, &candidates)
+        let (spec, gem) = *actives.get(pick)?;
+        Some((group, spec, gem, candidates))
+    }
+
+    /// The `Melee` default attack at level 1 that upstream uses without a main skill.
+    fn default_attack(env: &Env<'a>) -> Option<Self> {
+        let skill = env.data.skill_by_id("Melee")?;
+        let (supports, skill_types) = gems::link_supports(&[], skill);
+        let mut main = MainSkill {
+            skill,
+            level: None,
+            weapon: main_hand(env),
+            skill_types,
+            slot: None,
+            effect: GemEffect {
+                skill,
+                level: 1,
+                quality: 0,
+                enable_global: true,
+            },
+            supports,
+        };
+        main.level = main.effect.level_def();
+        main.weapons_usable(env).then_some(main)
     }
 
     /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
@@ -166,7 +195,36 @@ impl<'a> MainSkill<'a> {
         db
     }
 
-    fn has_type(&self, name: &str) -> bool {
+    /// False when a wielded weapon cannot use the skill, which disables it upstream.
+    fn weapons_usable(&self, env: &Env<'_>) -> bool {
+        let Some(allowed) = super::weapon_types::required(&self.skill.id) else {
+            return true;
+        };
+        let accepts = |item_type: &str| allowed.contains(&item_type);
+        let main_hand = self
+            .weapon
+            .as_ref()
+            .is_none_or(|weapon| accepts(&weapon.item_type));
+        let off_hand = env
+            .item("Weapon 2")
+            .and_then(|item| item.weapon.as_ref())
+            .is_none_or(|weapon| {
+                weapon::type_info(&weapon.item_type).is_none() || accepts(&weapon.item_type)
+            });
+        main_hand && off_hand
+    }
+
+    /// Product of the support gem cost multipliers, floored at four digits.
+    pub(super) fn support_mana_multiplier(&self, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+        let supports = self
+            .supports
+            .iter()
+            .filter_map(|s| s.level_def()?.mana_multiplier)
+            .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
+        (supports * db.more(&["SupportManaMultiplier"], cfg) * 10_000.0).floor() / 10_000.0
+    }
+
+    pub(super) fn has_type(&self, name: &str) -> bool {
         self.skill_types.contains(name)
     }
 

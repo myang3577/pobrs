@@ -7,7 +7,7 @@ use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
 use pob_poe1::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
-use super::wave3_buffs::{SkillSpec, add_skill, mapping_entry};
+use super::wave3::buffs::{SkillSpec, add_skill, mapping_entry};
 use crate::{
     Gear, Node, START, Spec, TestResult, base_json, build_xml, constants, data, item,
     run_with_constants, tree,

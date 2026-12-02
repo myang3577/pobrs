@@ -5,6 +5,7 @@ mod charges;
 mod ehp_keys;
 mod hit;
 mod max_hit;
+mod player_misc;
 mod pool_drain;
 mod pools;
 mod primary;
@@ -142,4 +143,5 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     avoidance::calculate(env, out);
     recovery::calculate(env, out);
     hit::calculate(env, out);
+    player_misc::calculate(env, out);
 }

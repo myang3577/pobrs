@@ -4,10 +4,16 @@
 
 mod ailments;
 mod conversion;
+mod costs;
 mod damage;
 mod dot;
+mod hit_misc;
+mod leech;
 mod mitigation;
 mod skill;
+mod skill_misc;
+mod timing;
+mod weapon_types;
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
@@ -27,17 +33,17 @@ fn speed(
     env: &Env<'_>,
     cfg: &EvalConfig,
     action: f64,
-) -> f64 {
+) -> (f64, f64) {
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg) * skill.speed_more();
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
     let base_time = skill.base_time(env);
     if base_time <= 0.0 {
-        return 0.0;
+        return (0.0, 0.0);
     }
     let total =
         base_time / rate + db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg);
-    (action / total).min(SERVER_TICK_RATE)
+    ((action / total).min(SERVER_TICK_RATE), total)
 }
 
 /// Critical strike chance before the hit chance applies, and the critical strike multiplier.
@@ -124,10 +130,27 @@ fn calculate_skill(
     let db = skill.mod_db(env);
     let cfg = skill.config();
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
-    let skill_speed = speed(&db, skill, env, &cfg, action_speed);
+    let (skill_speed, time) = speed(&db, skill, env, &cfg, action_speed);
     out.set("Speed", skill_speed);
+    out.set("Time", time);
+    let timing = timing::calculate(skill, &db, &cfg, out);
+    costs::calculate(skill, &db, &cfg, out);
+    let shield_protects = env
+        .db
+        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
+    out.set(
+        "ManaCostPayablePool",
+        out.stat("ManaUnreserved")
+            + if shield_protects {
+                out.stat("EnergyShield")
+            } else {
+                0.0
+            },
+    );
+    costs::per_second(&db, &cfg, timing.repeats, timing.cooldown, out);
     let accuracy_chance = hit(&db, skill, env, &cfg, out);
     let (crit_chance, crit_mult) = crit(&db, skill, env, &cfg).unwrap_or((0.0, 0.0));
+    out.set("PreEffectiveCritChance", crit_chance);
     let crit_chance = crit_chance * accuracy_chance / 100.0;
     out.set("CritChance", crit_chance);
     out.set("CritMultiplier", crit_mult);
@@ -137,6 +160,9 @@ fn calculate_skill(
     out.set("AverageHit", average_hit);
     out.set("AverageDamage", average);
     out.set("TotalDPS", total_dps);
+    hit_misc::calculate(env, skill, &db, &cfg, out);
+    leech::calculate(&db, &cfg, out);
+    skill_misc::calculate(&db, &cfg, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     (total_dps, summary)
 }
@@ -196,6 +222,9 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
+    // Upstream initialises these to zero, so a missing or disabled main skill keeps them.
+    out.set("CombinedDPS", 0.0);
+    out.set("FullDotDPS", 0.0);
     if let Some(skill) = MainSkill::resolve(env) {
         calculate_skill(env, &skill, out);
     }

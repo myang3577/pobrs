@@ -9,7 +9,7 @@ use crate::{Node, START, Spec, TestResult, build_xml, constants, data, run, tree
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
 
-pub(super) fn mapping_entry(
+pub(in crate::calc) fn mapping_entry(
     name: &str,
     mod_type: &str,
     value: &Value,
@@ -34,24 +34,24 @@ pub(super) fn mapping_entry(
     }))
 }
 
-pub(super) struct SkillSpec<'a> {
-    pub(super) id: &'a str,
-    pub(super) is_support: bool,
-    pub(super) types: &'a [&'a str],
-    pub(super) req: &'a [&'a str],
-    pub(super) add: &'a [&'a str],
-    pub(super) excl: &'a [&'a str],
-    pub(super) stat_key: &'a str,
-    pub(super) vals: [f64; 2],
-    pub(super) mod_name: &'a str,
-    pub(super) mod_type: &'a str,
-    pub(super) mod_val: Value,
-    pub(super) kw_flags: u32,
-    pub(super) tags: Value,
+pub(in crate::calc) struct SkillSpec<'a> {
+    pub(in crate::calc) id: &'a str,
+    pub(in crate::calc) is_support: bool,
+    pub(in crate::calc) types: &'a [&'a str],
+    pub(in crate::calc) req: &'a [&'a str],
+    pub(in crate::calc) add: &'a [&'a str],
+    pub(in crate::calc) excl: &'a [&'a str],
+    pub(in crate::calc) stat_key: &'a str,
+    pub(in crate::calc) vals: [f64; 2],
+    pub(in crate::calc) mod_name: &'a str,
+    pub(in crate::calc) mod_type: &'a str,
+    pub(in crate::calc) mod_val: Value,
+    pub(in crate::calc) kw_flags: u32,
+    pub(in crate::calc) tags: Value,
 }
 
 impl<'a> SkillSpec<'a> {
-    pub(super) fn support(
+    pub(in crate::calc) fn support(
         id: &'a str,
         req: &'a [&'a str],
         stat_key: &'a str,
@@ -76,7 +76,12 @@ impl<'a> SkillSpec<'a> {
         }
     }
 
-    pub(super) fn spell(id: &'a str, stat_key: &'a str, vals: [f64; 2], mod_name: &'a str) -> Self {
+    pub(in crate::calc) fn spell(
+        id: &'a str,
+        stat_key: &'a str,
+        vals: [f64; 2],
+        mod_name: &'a str,
+    ) -> Self {
         Self {
             id,
             is_support: false,
@@ -95,7 +100,7 @@ impl<'a> SkillSpec<'a> {
     }
 }
 
-pub(super) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'_>) -> TestResult {
+pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'_>) -> TestResult {
     let mapping = mapping_entry(
         spec.mod_name,
         spec.mod_type,
@@ -128,7 +133,7 @@ pub(super) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'_>) -> Te
     Ok(())
 }
 
-pub(super) fn eval_groups(
+pub(in crate::calc) fn eval_groups(
     groups: &str,
     bundle: &GameDataBundle,
     with_consts: bool,
@@ -140,7 +145,7 @@ pub(super) fn eval_groups(
     eval_bundle(&spec, &[START_NODE], bundle, with_consts)
 }
 
-pub(super) fn eval_bundle(
+pub(in crate::calc) fn eval_bundle(
     spec: &Spec<'_>,
     nodes: &[Node],
     bundle: &GameDataBundle,
@@ -160,7 +165,7 @@ pub(super) fn eval_bundle(
     )?)
 }
 
-pub(super) fn enable_determination_stat_map(bundle: &mut GameDataBundle) -> TestResult {
+pub(in crate::calc) fn enable_determination_stat_map(bundle: &mut GameDataBundle) -> TestResult {
     let det = bundle
         .skills
         .iter_mut()

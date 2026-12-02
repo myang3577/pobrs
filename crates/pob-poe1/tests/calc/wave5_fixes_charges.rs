@@ -5,7 +5,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
-use super::wave3_buffs::mapping_entry;
+use super::wave3::buffs::mapping_entry;
 use super::wave4_defence_cluster_fixes::eval_main;
 use super::wave4_dot_ailment_fixes::add_dot_spell;
 use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run, run_with_constants};

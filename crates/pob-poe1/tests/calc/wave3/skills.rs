@@ -3,9 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::wave3_buffs::{
-    SkillSpec, add_skill, enable_determination_stat_map, eval_bundle, eval_groups,
-};
+use super::buffs::{SkillSpec, add_skill, enable_determination_stat_map, eval_bundle, eval_groups};
 use crate::{Node, START, Spec, TestResult, data};
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
