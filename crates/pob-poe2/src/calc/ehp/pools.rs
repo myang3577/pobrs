@@ -137,7 +137,7 @@ fn smoothing_step(
         .iter()
         .enumerate()
         .filter(|(_, s)| **s > 0.0)
-        .map(|(dst, _)| number(ctx.out, &format!("{}TotalHitPool", TYPE_NAMES[dst])))
+        .filter_map(|(dst, _)| ctx.out.number(&format!("{}TotalHitPool", TYPE_NAMES[dst])))
         .filter(|&part_pool| part_pool > 0.0)
         .map(|part_pool| (pass_overkill + part_pool) / part_pool)
         .fold(0.0_f64, f64::max);
@@ -208,7 +208,12 @@ pub(super) fn max_hit_for_type(
     let mut use_smoothing = false;
     for (dst, &share) in shares.iter().enumerate() {
         if share > 0.0 {
-            let total_hit_pool = number(out, &format!("{}TotalHitPool", TYPE_NAMES[dst]));
+            // An omitted TotalHitPool indicates an infinite hit pool (e.g. 100% LifeLossPrevented).
+            let Some(total_hit_pool) = out.number(&format!("{}TotalHitPool", TYPE_NAMES[dst]))
+            else {
+                use_smoothing |= (share - 1.0).abs() >= 1e-9;
+                continue;
+            };
             let (hit, smooth) =
                 solve_part_max_hit(mits[dst], total_hit_pool, share, mits[src].max_reduction);
             part_min = part_min.min(hit);

@@ -170,11 +170,11 @@ static SPECIALS: &[(&str, Special)] = &[
     ),
     (
         "hits against you have #% reduced critical damage bonus",
-        Special::Base(&["ReduceCritExtraDamage"]),
+        Special::Reduced(&["EnemyHitCritMultiplier"]),
     ),
     (
         "hits against you have #% increased critical damage bonus",
-        Special::NegBase(&["ReduceCritExtraDamage"]),
+        Special::Increased(&["EnemyHitCritMultiplier"]),
     ),
     (
         "hits against you have no critical damage bonus",
@@ -219,6 +219,10 @@ static SPECIALS: &[(&str, Special)] = &[
     (
         "gain deflection rating equal to #% of armour",
         Special::Base(&["ArmourGainAsDeflection"]),
+    ),
+    (
+        "gain #% of maximum life as extra maximum runic ward",
+        Special::Base(&["LifeGainAsWard"]),
     ),
     (
         "chance to deflect is lucky",

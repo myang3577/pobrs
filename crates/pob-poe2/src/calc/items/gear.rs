@@ -5,6 +5,9 @@ use std::collections::HashMap;
 use pob_core::mod_db::{Mod, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
 
+use crate::item::{Item, LineFlag};
+use crate::mod_parser::parse_mod;
+
 use super::super::setup::Env;
 
 /// Damage types of a weapon, with the upstream stat name prefix.
@@ -26,6 +29,10 @@ pub(in crate::calc) struct Gear {
     pub offhand: Option<Weapon>,
     /// Unscaled local attribute requirements of equipped items (`requirementsTableItems`).
     pub item_reqs: Vec<ItemRequirement>,
+    /// Highest `lifeTotal` across equipped life flasks (`LifeFlaskRecovery` upstream).
+    pub life_flask_recovery: Option<f64>,
+    /// Maximum charges of equipped flasks keyed by `<SubType><Slot>MaxCharges`.
+    pub flask_max_charges: Vec<(String, f64)>,
 }
 
 /// Unscaled attribute requirements of one equipped item slot (`Item.lua:2876-2894`).
@@ -188,14 +195,21 @@ pub(super) fn add_armour(
     let base = |name: &str| l.get(name, ModType::Base);
     let inc = |name: &str| l.get(name, ModType::Inc);
     let defences = inc("Defences");
-    let scale = 1.0 + quality / 100.0;
+    let scale = if base("AlternateQualityArmour") > 0.0 {
+        1.0
+    } else {
+        1.0 + quality / 100.0
+    };
     let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str| {
         let total_base = flat + base(own) + base(pair_a) + base(pair_b);
         let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
         (total_base * (1.0 + total_inc / 100.0) * scale).round()
     };
-    // `Has +N to <defence> per player level` adds after rounding (`GetArmourDataValue` upstream).
-    let per_level = |name: &str| (base(name) * f64::from(env.level)).round();
+    // `Has +N to <defence> per player level` scales locally before rounding (`Item.lua`).
+    let per_level = |name: &str, own: &str, pair_a: &str, pair_b: &str| {
+        let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
+        (base(name) * (1.0 + total_inc / 100.0) * scale * f64::from(env.level)).round()
+    };
     let defence = SlotDefence {
         slot: slot.to_owned(),
         armour: value(
@@ -209,14 +223,24 @@ pub(super) fn add_armour(
             "Evasion",
             "ArmourAndEvasion",
             "EvasionAndEnergyShield",
-        ) + per_level("EvasionPerLevel"),
+        ) + per_level(
+            "EvasionPerLevel",
+            "Evasion",
+            "ArmourAndEvasion",
+            "EvasionAndEnergyShield",
+        ),
         energy_shield: value(
             energy_shield,
             "EnergyShield",
             "ArmourAndEnergyShield",
             "EvasionAndEnergyShield",
-        ) + per_level("EnergyShieldPerLevel"),
-        ward: ((ward + base("Ward")) * (1.0 + (inc("Ward") + defences) / 100.0) * scale).round(),
+        ) + per_level(
+            "EnergyShieldPerLevel",
+            "EnergyShield",
+            "ArmourAndEnergyShield",
+            "EvasionAndEnergyShield",
+        ),
+        ward: value(ward, "Ward", "", "") + per_level("WardPerLevel", "Ward", "", ""),
     };
     env.gear.slots.push(defence);
 }
@@ -317,4 +341,47 @@ pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f
         reload_time,
         accuracy: l.weapon_accuracy,
     }
+}
+
+/// Records flask recovery and max-charge stats/multipliers (`CalcSetup.lua:1430-1436`).
+pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseItemDef) {
+    let Some(flask) = base.flask.as_ref() else {
+        return;
+    };
+    let mut recovery_inc = 0.0;
+    let mut charges_base = 0.0;
+    let mut charges_inc = 0.0;
+    for line in item
+        .active_lines()
+        .into_iter()
+        .filter(|l| !l.has(LineFlag::Disabled))
+    {
+        for m in parse_mod(&line.text()).mods {
+            let Some(val) = m.value.as_number() else {
+                continue;
+            };
+            match (m.name.as_str(), m.mod_type) {
+                ("FlaskRecovery", ModType::Inc) => recovery_inc += val,
+                ("FlaskCharges", ModType::Base) => charges_base += val,
+                ("FlaskCharges", ModType::Inc) => charges_inc += val,
+                _ => {}
+            }
+        }
+    }
+    let quality = 1.0 + item.quality.unwrap_or(0.0) / 100.0;
+    let life_total = flask.life * quality * (1.0 + recovery_inc / 100.0);
+    let charges_max = (flask.charges_max + charges_base) * (1.0 + charges_inc / 100.0);
+    if base.sub_type.as_deref() == Some("Life")
+        && life_total > env.gear.life_flask_recovery.unwrap_or(0.0)
+    {
+        env.gear.life_flask_recovery = Some(life_total);
+        env.db.state.set_multiplier("LifeFlaskRecovery", life_total);
+    }
+    let key = format!(
+        "{}{}MaxCharges",
+        base.sub_type.as_deref().unwrap_or(""),
+        slot.replace(' ', "")
+    );
+    env.db.state.set_multiplier(&key, charges_max);
+    env.gear.flask_max_charges.push((key, charges_max));
 }

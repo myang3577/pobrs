@@ -322,7 +322,15 @@ Test Bow
         (enemy_crit - 0.140_625).abs() < 1e-6,
         "enemy_crit={enemy_crit}"
     );
-    assert_eq!(out.number("CritExtraDamageReduction"), Some(40.0));
+    assert_eq!(out.number("CritExtraDamageReduction"), Some(0.0));
+    // Default enemy crit chance 5% * 30% base bonus * (1 - 40% INC crit damage bonus) = 1.009
+    let crit_effect = out
+        .number("EnemyCritEffect")
+        .ok_or("missing EnemyCritEffect")?;
+    assert!(
+        crit_effect > 1.0 && crit_effect < 1.015,
+        "crit_effect={crit_effect}"
+    );
     assert_eq!(out.number("PhysicalMinBase"), Some(200.0));
     Ok(())
 }

@@ -101,6 +101,12 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     out.set("CharmEffect", inc(env, "CharmEffect"));
     out.set("CharmLimit", charm_limit);
     out.set("EmptyCharms", empty_charms);
+    if let Some(recovery) = env.gear.life_flask_recovery {
+        out.set("LifeFlaskRecovery", recovery);
+    }
+    for (key, value) in &env.gear.flask_max_charges {
+        out.set(key, *value);
+    }
 
     let norm_qty = inc(env, "LootQuantityNormalEnemies");
     out.set(
@@ -138,7 +144,18 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     out.set("MaximumChill", max_chill);
     out.set("MaximumShock", max_shock);
     let chill_val = env.enemy_db.sum(ModType::Base, &["ChillVal"], &c);
-    out.set("CurrentChill", chill_val.min(max_chill).max(0.0).floor());
+    let chill_cfg = EvalConfig {
+        source: Some("Chill".to_owned()),
+        ..EvalConfig::default()
+    };
+    let chill_slow = -env.enemy_db.sum(ModType::Inc, &["ActionSpeed"], &chill_cfg);
+    let chilled = env.enemy_db.state.conditions.get("Chilled") == Some(&true);
+    let cur_chill = if chilled || chill_val > 0.0 || chill_slow > 0.0 {
+        chill_val.max(chill_slow).min(max_chill).max(0.0).floor()
+    } else {
+        0.0
+    };
+    out.set("CurrentChill", cur_chill);
     let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], &c);
     let shock_cfg = EvalConfig {
         source: Some("Shock".to_owned()),

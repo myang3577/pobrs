@@ -3,7 +3,7 @@
 mod gear;
 
 pub(super) use gear::{Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
-use gear::{Locals, record_base_equipment};
+use gear::{Locals, record_base_equipment, record_flask};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
@@ -24,6 +24,7 @@ const LOCAL_DEFENCES: &[&str] = &[
     "Defences",
     "EvasionPerLevel",
     "EnergyShieldPerLevel",
+    "WardPerLevel",
 ];
 
 /// Returns whether a slot counts for the active weapon set.
@@ -60,15 +61,22 @@ pub(super) fn apply_items(
     env.gear.charms_equipped = u32::try_from(
         set.slots
             .iter()
-            .filter(|s| s.item_id != 0 && s.name.starts_with("Charm"))
+            .filter(|s| s.item_id != 0 && s.name.starts_with("Charm") && s.active)
             .count(),
     )
     .unwrap_or(0);
-    for slot in set
-        .slots
-        .iter()
-        .filter(|s| s.item_id != 0 && slot_in_use(&s.name, set.use_second_weapon_set))
-    {
+    for slot in set.slots.iter().filter(|s| s.item_id != 0) {
+        if slot.name.starts_with("Flask")
+            && let Some(raw) = doc.items.iter().find(|i| i.id == slot.item_id)
+        {
+            let item = read_item(raw);
+            if let Some(base) = find_base(data, &item) {
+                record_flask(env, &slot.name, &item, base);
+            }
+        }
+        if !slot_in_use(&slot.name, set.use_second_weapon_set) {
+            continue;
+        }
         let Some(raw) = doc.items.iter().find(|i| i.id == slot.item_id) else {
             env.warnings.push(format!(
                 "slot {} uses missing item {}",

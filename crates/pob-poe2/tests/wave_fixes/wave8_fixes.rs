@@ -172,7 +172,7 @@ fn w8_p2_10_charms_and_warcry_power_shared() -> Result<(), String> {
         <Item id="1">Rarity: MAGIC
 Test Charm
 Charm</Item>
-        <ItemSet id="1"><Slot name="Charm 1" itemId="1"/></ItemSet>
+        <ItemSet id="1"><Slot name="Charm 1" itemId="1" active="true"/></ItemSet>
     </Items>"#;
     let out = buff_fixture(
         "charm_warcry",

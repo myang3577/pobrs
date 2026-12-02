@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use super::setup::Env;
 
 /// Number of resources in the conversion list.
-const COUNT: usize = 5;
+const COUNT: usize = 6;
 
 /// Static description of one resource of the conversion list.
 struct Spec {
@@ -47,6 +47,12 @@ const SPECS: [Spec; COUNT] = [
         total_mods: &["ManaTotal"],
         defence: false,
     },
+    Spec {
+        name: "Ward",
+        mods: &["Ward", "Defences"],
+        total_mods: &["WardTotal"],
+        defence: true,
+    },
 ];
 
 /// Bases of one resource after conversion.
@@ -80,6 +86,17 @@ fn slot_base(env: &Env, spec: &Spec, slot: usize) -> f64 {
         "Armour" => s.armour,
         "Evasion" => s.evasion,
         "EnergyShield" => s.energy_shield,
+        "Ward" => {
+            if s.slot == "Body Armour"
+                && env
+                    .db
+                    .flag(&["DoubleBodyArmourDefence"], &EvalConfig::default())
+            {
+                s.ward * 2.0
+            } else {
+                s.ward
+            }
+        }
         _ => 0.0,
     })
 }

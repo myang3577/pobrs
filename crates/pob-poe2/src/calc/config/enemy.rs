@@ -263,6 +263,7 @@ pub(super) fn apply_enemy_debuffs(env: &mut Env) {
     let cfg = EvalConfig::default();
     apply_withered(env, &cfg);
     apply_armour_break(env, &cfg);
+    apply_chill_debuff(env, &cfg);
     apply_shock_debuff(env, &cfg);
     apply_exposure_debuffs(env, &cfg);
 }
@@ -306,31 +307,89 @@ fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
     );
 }
 
-fn shock_magnitude_mult(env: &Env, cfg: &EvalConfig) -> f64 {
-    let player_inc = env.db.sum(
-        ModType::Inc,
-        &["EnemyShockMagnitude", "AilmentMagnitude"],
-        cfg,
-    );
-    let player_more = env
+fn ailment_magnitude_mult(env: &Env, cfg: &EvalConfig, enemy_stat: &str, self_stat: &str) -> f64 {
+    let player_inc = env
         .db
-        .more(&["EnemyShockMagnitude", "AilmentMagnitude"], cfg);
-    let enemy_inc = env.enemy_db.sum(
-        ModType::Inc,
-        &["SelfShockMagnitude", "AilmentMagnitude"],
-        cfg,
-    );
-    let enemy_more = env
+        .sum(ModType::Inc, &[enemy_stat, "AilmentMagnitude"], cfg);
+    let player_more = env.db.more(&[enemy_stat, "AilmentMagnitude"], cfg);
+    let enemy_inc = env
         .enemy_db
-        .more(&["SelfShockMagnitude", "AilmentMagnitude"], cfg);
+        .sum(ModType::Inc, &[self_stat, "AilmentMagnitude"], cfg);
+    let enemy_more = env.enemy_db.more(&[self_stat, "AilmentMagnitude"], cfg);
     ((1.0 + player_inc / 100.0) * player_more * (1.0 + enemy_inc / 100.0) * enemy_more).max(0.0)
 }
 
-fn shock_max_limit(env: &Env, cfg: &EvalConfig) -> f64 {
-    match env.db.override_val(&["ShockMax"], cfg) {
+fn ailment_max_limit(env: &Env, cfg: &EvalConfig, max_stat: &str, default_max: f64) -> f64 {
+    match env.db.override_val(&[max_stat], cfg) {
         Some(ModValue::Number(n)) => n,
-        _ => 100.0 + env.db.sum(ModType::Base, &["ShockMax"], cfg),
+        _ => default_max + env.db.sum(ModType::Base, &[max_stat], cfg),
     }
+}
+
+struct AilmentSpec<'a> {
+    condition: &'a str,
+    val_stat: &'a str,
+    prefix: &'a str,
+    default_mag: f64,
+    mag_mult: f64,
+    max_limit: f64,
+}
+
+fn compute_ailment_mag(env: &mut Env, cfg: &EvalConfig, spec: &AilmentSpec<'_>) -> Option<f64> {
+    let active = env.enemy_db.state.conditions.get(spec.condition) == Some(&true);
+    let val = env.enemy_db.sum(ModType::Base, &[spec.val_stat], cfg);
+    let base_key = format!("{}Base", spec.prefix);
+    let over_key = format!("{}Override", spec.prefix);
+    let min_key = format!("{}Minimum", spec.prefix);
+    let keys = [base_key.as_str(), over_key.as_str(), min_key.as_str()];
+    let has_mod = env.db.sum(ModType::Base, &keys, cfg) > 0.0;
+    if !active && val <= 0.0 && !has_mod {
+        return None;
+    }
+    let mut best = if active {
+        spec.default_mag * spec.mag_mult
+    } else {
+        0.0
+    };
+    let mut minimum = 0.0_f64;
+    for entry in env.db.tabulate(Some(ModType::Base), &keys, cfg) {
+        let ModValue::Number(n) = entry.value else {
+            continue;
+        };
+        let is_override = entry.source_mod.name == over_key;
+        let scaled = if is_override { n } else { n * spec.mag_mult };
+        if is_override {
+            env.enemy_db.state.set_condition(spec.condition, true);
+        }
+        if entry.source_mod.name == min_key {
+            minimum += scaled;
+        }
+        best = best.max(scaled).max(minimum);
+    }
+    Some(best.max(val).min(spec.max_limit).max(0.0).floor())
+}
+
+fn apply_chill_debuff(env: &mut Env, cfg: &EvalConfig) {
+    let mag_mult = ailment_magnitude_mult(env, cfg, "EnemyChillMagnitude", "SelfChillMagnitude");
+    let max_limit = ailment_max_limit(env, cfg, "ChillMax", env.game_const("ChillMaxEffect", 50.0));
+    let spec = AilmentSpec {
+        condition: "Chilled",
+        val_stat: "ChillVal",
+        prefix: "Chill",
+        default_mag: 30.0,
+        mag_mult,
+        max_limit,
+    };
+    let Some(mag) = compute_ailment_mag(env, cfg, &spec) else {
+        return;
+    };
+    env.enemy_db.add_mod(
+        Mod::number("ActionSpeed", ModType::Inc, -mag)
+            .with_source("Chill")
+            .with_tag(ModTag::condition("Chilled")),
+    );
+    env.enemy_db
+        .add_mod(Mod::number("Multiplier:ChillEffect", ModType::Base, mag));
 }
 
 fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
@@ -351,49 +410,31 @@ fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
 }
 
 fn apply_shock_debuff(env: &mut Env, cfg: &EvalConfig) {
-    let shocked = env.enemy_db.state.conditions.get("Shocked") == Some(&true);
-    let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], cfg);
-    let has_shock_mod = env.db.sum(
-        ModType::Base,
-        &["ShockBase", "ShockOverride", "ShockMinimum"],
-        cfg,
-    ) > 0.0;
-    if !shocked && shock_val <= 0.0 && !has_shock_mod {
-        return;
-    }
-    let mag_mult = shock_magnitude_mult(env, cfg);
+    let mag_mult = ailment_magnitude_mult(env, cfg, "EnemyShockMagnitude", "SelfShockMagnitude");
+    let max_limit = ailment_max_limit(env, cfg, "ShockMax", 100.0);
     let base_shock = env.game_const("BaseShockMagnitude", 20.0);
-    let mut best = if shocked { base_shock * mag_mult } else { 0.0 };
-    let mut minimum = 0.0_f64;
-    for entry in env.db.tabulate(
-        Some(ModType::Base),
-        &["ShockBase", "ShockOverride", "ShockMinimum"],
-        cfg,
-    ) {
-        let ModValue::Number(val) = entry.value else {
-            continue;
-        };
-        let is_override = entry.source_mod.name == "ShockOverride";
-        let scaled = if is_override { val } else { val * mag_mult };
-        if is_override {
-            env.enemy_db.state.set_condition("Shocked", true);
-        }
-        if entry.source_mod.name == "ShockMinimum" {
-            minimum += scaled;
-        }
-        best = best.max(scaled).max(minimum);
-    }
-    let mag = best
-        .max(shock_val)
-        .min(shock_max_limit(env, cfg))
-        .max(0.0)
-        .floor();
+    let spec = AilmentSpec {
+        condition: "Shocked",
+        val_stat: "ShockVal",
+        prefix: "Shock",
+        default_mag: base_shock,
+        mag_mult,
+        max_limit,
+    };
+    let Some(mag) = compute_ailment_mag(env, cfg, &spec) else {
+        return;
+    };
     let stacks = shock_stack_count(env, cfg);
     env.enemy_db.add_mod(
         Mod::number("DamageTaken", ModType::Inc, mag * stacks)
             .with_source("Shock")
             .with_tag(ModTag::condition("Shocked")),
     );
+    env.enemy_db.add_mod(Mod::number(
+        "Multiplier:ShockEffect",
+        ModType::Base,
+        mag * stacks,
+    ));
 }
 
 fn apply_exposure_debuffs(env: &mut Env, cfg: &EvalConfig) {

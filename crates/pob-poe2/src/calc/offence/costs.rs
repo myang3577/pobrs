@@ -215,15 +215,19 @@ fn efficiency_of(input: &CostInput, kind: &str) -> f64 {
 
 /// Cost of a resource that generic cost modifiers do not change (soul).
 fn unscaled_cost(input: &CostInput, kind: &str, cost: &Cost, efficiency: f64) -> f64 {
-    if efficiency <= 0.0 {
-        return 0.0;
-    }
     let more_type = input.db.more(&[&format!("{kind}Cost")], input.cfg);
     let inc = input
         .db
         .sum(ModType::Inc, &[&format!("{kind}Cost")], input.cfg);
     let value = ((1.0 + inc / 100.0) * (cost.base + cost.no_mult).floor()).max(0.0);
-    ((more_type * value).max(0.0) / efficiency).max(0.0)
+    let scaled = (more_type * value).max(0.0);
+    if efficiency > 0.0 {
+        (scaled / efficiency).max(0.0)
+    } else if scaled > 0.0 {
+        f64::INFINITY
+    } else {
+        0.0
+    }
 }
 
 /// Cost and raw cost of a resource with the increased, more, and cost efficiency modifiers.
@@ -236,6 +240,8 @@ fn scaled_cost(input: &CostInput, kind: &str, cost: &Cost, efficiency: f64) -> (
     let div = |v: f64| {
         if efficiency > 0.0 {
             (v / efficiency).max(0.0)
+        } else if v > 0.0 {
+            f64::INFINITY
         } else {
             0.0
         }
@@ -282,8 +288,15 @@ fn final_cost(
     (value, raw)
 }
 
-/// Second pass: sets the `<Resource>Cost` outputs.
-fn emit_costs(input: &CostInput, conv: &Conversions, costs: &[Cost], out: &mut CalcOutput) {
+/// Second pass: sets the `<Resource>Cost` outputs and returns upfront `(name, has_cost, value)`
+/// entries (preserving non-finite infinite costs before `CalcOutput::set` omits them).
+fn emit_costs(
+    input: &CostInput,
+    conv: &Conversions,
+    costs: &[Cost],
+    out: &mut CalcOutput,
+) -> Vec<(&'static str, bool, f64)> {
+    let mut upfront = Vec::new();
     for (entry, cost) in ORDER.iter().zip(costs) {
         let name = output_name(entry);
         let has_cost =
@@ -294,7 +307,11 @@ fn emit_costs(input: &CostInput, conv: &Conversions, costs: &[Cost], out: &mut C
         if let Some(raw) = raw {
             out.set(&format!("{name}CostRaw"), raw.max(0.0));
         }
+        if entry.upfront {
+            upfront.push((entry.name, has_cost, value));
+        }
     }
+    upfront
 }
 
 /// Casts or uses per second that upfront costs convert to costs per second.
@@ -314,14 +331,15 @@ fn use_speed(input: &CostInput, out: &CalcOutput, repeats: f64) -> f64 {
 }
 
 /// Converts upfront costs to costs per second of the skill (`CalcOffence.lua:6183`).
-fn per_second_costs(input: &CostInput, out: &mut CalcOutput) {
+fn per_second_costs(
+    input: &CostInput,
+    upfront_costs: &[(&'static str, bool, f64)],
+    out: &mut CalcOutput,
+) {
     let protects = input.db.flag(&["EnergyShieldProtectsMana"], input.cfg);
     let runs = input.speed > 0.0 || input.cooldown.is_some();
     let speed = use_speed(input, out, out.number("Repeats").unwrap_or(1.0));
-    for entry in ORDER.iter().filter(|k| k.upfront) {
-        let name = entry.name;
-        let cost = out.number(&format!("{name}Cost")).unwrap_or(0.0);
-        let has_cost = out.flag(&format!("{name}HasCost")).unwrap_or(false);
+    for &(name, has_cost, cost) in upfront_costs {
         let per_second_has = out
             .flag(&format!("{name}PerSecondHasCost"))
             .unwrap_or(false);
@@ -342,12 +360,14 @@ fn per_second_costs(input: &CostInput, out: &mut CalcOutput) {
 
 /// Sets the cost outputs of the main skill.
 pub(super) fn calculate(input: &CostInput, out: &mut CalcOutput) {
-    if !input.db.flag(&["HasNoCost"], input.cfg) {
+    let upfront_costs = if input.db.flag(&["HasNoCost"], input.cfg) {
+        Vec::new()
+    } else {
         let conv = conversions(input);
         let costs = base_costs(input, &conv);
-        emit_costs(input, &conv, &costs, out);
-    }
-    per_second_costs(input, out);
+        emit_costs(input, &conv, &costs, out)
+    };
+    per_second_costs(input, &upfront_costs, out);
     let protects = input.db.flag(&["EnergyShieldProtectsMana"], input.cfg);
     let unreserved = out
         .number("ManaUnreserved")

@@ -187,7 +187,11 @@ fn lowest_values(env: &Env, out: &mut CalcOutput) {
     out.set("WeaponSwapSpeedMod", swap_mod);
     out.set(
         "WeaponSwapSpeed",
-        if swap_mod > 0.0 { swap / swap_mod } else { 0.0 },
+        if swap_mod > 0.0 {
+            swap / swap_mod
+        } else {
+            f64::INFINITY
+        },
     );
 }
 
@@ -218,7 +222,11 @@ fn effects_on_self(env: &Env, out: &mut CalcOutput) {
     );
     let rate = sum(env, &["SelfDebuffExpirationRate"]);
     let denom = 100.0 + rate;
-    let modifier = if denom > 0.0 { 10000.0 / denom } else { 0.0 };
+    let modifier = if denom > 0.0 {
+        10000.0 / denom
+    } else {
+        f64::INFINITY
+    };
     out.set("DebuffExpirationRate", rate);
     out.set("DebuffExpirationModifier", modifier);
     out.set_flag(
@@ -249,7 +257,7 @@ fn effects_on_self(env: &Env, out: &mut CalcOutput) {
         let duration = if ailment_denom > 0.0 {
             inc * 100.0 * more / ailment_denom
         } else {
-            0.0
+            f64::INFINITY
         };
         out.set(&own, duration);
         let magnitude = [
@@ -368,7 +376,7 @@ fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
             if recovery > 0.0 {
                 (base * duration / recovery * tick).ceil() / tick
             } else {
-                0.0
+                f64::INFINITY
             }
         };
         (
