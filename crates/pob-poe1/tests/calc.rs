@@ -14,6 +14,7 @@ mod calc {
     mod wave3 {
         pub(in crate::calc) mod buffs;
         mod curses;
+        mod imbued_supports;
         mod items_pools;
         mod radius_effects;
         mod radius_jewels;

@@ -87,7 +87,7 @@ fn group_parts<'a>(
                 })
         })
         .collect();
-    candidates.extend(gems::extra_supports(&env.db, env.data, slot));
+    candidates.extend(gems::extra_supports(&env.db, env.data, group));
     (actives, candidates)
 }
 

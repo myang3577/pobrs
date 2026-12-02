@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::build_xml::GemSpec;
+use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
@@ -144,19 +144,21 @@ pub(in crate::calc) fn resolve_gem_skills<'a>(
     clippy::cast_sign_loss,
     reason = "extra support gem levels are small non-negative integers"
 )]
-/// Extra support gems granted to a socket group by `ExtraSupport` modifiers (e.g. item mods).
+/// Extra support gems granted to a socket group by `ExtraSupport` modifiers (e.g. item mods) and
+/// by its imbued support.
 pub(in crate::calc) fn extra_supports<'a>(
     db: &dyn ModStore,
     data: &'a GameDataBundle,
-    slot: Option<&str>,
+    group: &SkillGroup,
 ) -> Vec<GemEffect<'a>> {
-    let Some(slot) = slot else {
+    let Some(slot) = group.slot.as_deref() else {
         return Vec::new();
     };
     let cfg = EvalConfig {
         slot_name: Some(slot.to_owned()),
         ..EvalConfig::default()
     };
+    let imbued = imbued_supports(data, group.imbued_support.as_deref());
     db.list(&["ExtraSupport"], &cfg)
         .iter()
         .filter_map(|v| match v {
@@ -181,12 +183,44 @@ pub(in crate::calc) fn extra_supports<'a>(
                 enable_global: true,
             })
         })
+        .chain(imbued)
+        .collect()
+}
+
+/// Support effects of a socket group imbued support at level 1 and quality 0.
+///
+/// Upstream matches the gem name with or without the " Support" suffix, and also adds a support
+/// `secondaryGrantedEffect`. An unknown name or a non-support gem has no effect.
+fn imbued_supports<'a>(data: &'a GameDataBundle, name: Option<&str>) -> Vec<GemEffect<'a>> {
+    let Some(name) = name else {
+        return Vec::new();
+    };
+    let gem = data
+        .gem_by_name(&format!("{name} Support"))
+        .or_else(|| data.gem_by_name(name))
+        .filter(|gem| gem.is_support);
+    gem.into_iter()
+        .flat_map(|gem| {
+            [
+                Some(gem.granted_effect_id.as_str()),
+                gem.secondary_granted_effect_id.as_deref(),
+            ]
+        })
+        .flatten()
+        .filter_map(|id| data.skill_by_id(id))
+        .filter(|skill| skill.is_support)
+        .map(|skill| GemEffect {
+            skill,
+            level: 1,
+            quality: 0,
+            enable_global: true,
+        })
         .collect()
 }
 
 fn collect_group<'a>(
     doc: &pob_core::build_xml::BuildDocument,
-    group: &pob_core::build_xml::SkillGroup,
+    group: &SkillGroup,
     data: &'a GameDataBundle,
     db: &dyn ModStore,
 ) -> GemGroup<'a> {
@@ -219,7 +253,7 @@ fn collect_group<'a>(
             }
         }
     }
-    out.supports.extend(extra_supports(db, data, slot));
+    out.supports.extend(extra_supports(db, data, group));
     out
 }
 
