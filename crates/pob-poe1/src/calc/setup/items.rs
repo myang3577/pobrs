@@ -6,7 +6,7 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
-use super::gear::SlotItem;
+use crate::calc::gear::SlotItem;
 use crate::item::{ItemInfluence, ItemRarity, ParsedItem};
 
 fn rarity_name(rarity: ItemRarity) -> String {

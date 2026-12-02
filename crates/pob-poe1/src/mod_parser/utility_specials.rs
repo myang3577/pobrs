@@ -1,6 +1,6 @@
 //! Whole-line specials for recovery, suppression, and skill cost lines of real `PoE 1` builds.
 
-use pob_core::mod_db::{Mod, ModTag, ModType, MultiplierThresholdTag, PercentStatTag};
+use pob_core::mod_db::{Mod, ModTag, ModType, MultiplierThresholdTag, PerStatTag, PercentStatTag};
 
 use super::pipeline::wrap_aura_mod;
 use super::scan::Captures;
@@ -91,6 +91,69 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     }),
     ("you have # fortification", |c| {
         vec![Mod::number("MinimumFortification", ModType::Base, num(c))]
+    }),
+    (
+        "if you've attacked recently, you and nearby allies have $% chance to block attack damage",
+        |c| {
+            with_tags(
+                extra_aura(Mod::number("BlockChance", ModType::Base, num(c)), false),
+                [ModTag::condition("AttackedRecently")],
+            )
+        },
+    ),
+    (
+        "if you've cast a spell recently, you and nearby allies have $% chance to block spell damage",
+        |c| {
+            with_tags(
+                extra_aura(
+                    Mod::number("SpellBlockChance", ModType::Base, num(c)),
+                    false,
+                ),
+                [ModTag::condition("CastSpellRecently")],
+            )
+        },
+    ),
+    (
+        "gain #% chance to block from equipped shield instead of the shield's value",
+        |c| {
+            with_tags(
+                Mod::number("ReplaceShieldBlock", ModType::Override, num(c)),
+                [ModTag::condition("UsingShield")],
+            )
+        },
+    ),
+    (
+        "$% chance to block spell damage for each #% overcapped chance to block attack damage",
+        |c| {
+            let tag = PerStatTag {
+                stat: "BlockChanceOverCap".to_owned(),
+                div: c.nums.get(1).copied(),
+                ..PerStatTag::default()
+            };
+            with_tags(
+                Mod::number("SpellBlockChance", ModType::Base, num(c)),
+                [ModTag::PerStat(tag)],
+            )
+        },
+    ),
+    (
+        "dual wielding does not inherently grant chance to block attack damage",
+        |_| vec![Mod::flag("Condition:NoInherentBlock")],
+    ),
+    (
+        "inherent attack speed bonus from dual wielding is doubled while wielding two claws",
+        |_| {
+            with_tags(
+                Mod::flag("Condition:DoubledInherentDualWieldingSpeed"),
+                [ModTag::condition("DualWieldingClaws")],
+            )
+        },
+    ),
+    ("inherent bonuses from dual wielding are doubled", |_| {
+        vec![
+            Mod::flag("Condition:DoubledInherentDualWieldingSpeed"),
+            Mod::flag("Condition:DoubledInherentDualWieldingBlock"),
+        ]
     }),
     ("you and nearby allies have tailwind", |_| {
         vec![extra_aura(Mod::flag("Condition:Tailwind"), false)]

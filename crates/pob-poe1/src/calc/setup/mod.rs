@@ -1,5 +1,11 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
+mod items;
+mod radius;
+mod radius_funcs;
+mod radius_geometry;
+mod radius_tables;
+
 use std::collections::HashSet;
 
 use pob_core::Game;
@@ -16,10 +22,11 @@ use super::constants;
 use super::enemy;
 use super::error::CalcError;
 use super::gear::{self, SlotItem};
-use super::setup_items;
 use super::weapon;
 use crate::item::ParseOptions;
 use crate::mod_parser::{ModParser, parse_keystone, parse_stats_strings};
+use items as setup_items;
+use radius::RadiusJewels;
 
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
@@ -69,30 +76,51 @@ fn add_lines(db: &mut ModDB<'_>, parser: &mut ModParser, stats: &[String], sourc
     }
 }
 
-fn add_node(
-    db: &mut ModDB<'_>,
-    parser: &mut ModParser,
-    node: &TreeNode,
-    replaced: Option<&NodeOverride>,
-) {
+/// Parses the modifiers of one passive node (`node.modList`).
+fn node_mods(parser: &mut ModParser, node: &TreeNode, replaced: Option<&NodeOverride>) -> Vec<Mod> {
     let source = format!("Tree:{}", node.name);
     if let Some(over) = replaced {
         // Tattoos replace the node text.
-        add_lines(db, parser, &over.lines, &source);
-        return;
+        return parse_stats_strings(parser, &over.lines, &source);
     }
     if node.kind == NodeKind::Keystone
         && let Some(result) = parse_keystone(&node.name)
     {
-        for m in result.with_source(&source).mods {
-            db.add_mod(m);
-        }
-        return;
+        return result.with_source(&source).mods;
     }
     if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
-        return;
+        return Vec::new();
     }
-    add_lines(db, parser, &node.stats, &source);
+    parse_stats_strings(parser, &node.stats, &source)
+}
+
+/// Adds the modifiers of the allocated nodes, changed by the jewels with a radius.
+fn add_nodes(
+    db: &mut ModDB<'_>,
+    parser: &mut ModParser,
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+    mut radius: RadiusJewels,
+) {
+    for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
+        let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+        let mods = node_mods(parser, node, replaced);
+        for m in radius.apply_node(node, mods, true, replaced.is_some()) {
+            db.add_mod(m);
+        }
+    }
+    // Unallocated nodes in range only count towards the jewels.
+    for node in radius
+        .extra_nodes(|id| spec.nodes.contains(&id))
+        .into_iter()
+        .filter_map(|id| tree.node(id))
+    {
+        let mods = node_mods(parser, node, None);
+        radius.apply_node(node, mods, false, false);
+    }
+    for m in radius.finish() {
+        db.add_mod(m);
+    }
 }
 
 /// Adds the stats of the selected mastery effects of allocated mastery nodes.
@@ -301,16 +329,14 @@ pub(super) fn build_env<'a>(
         doc.meta.pantheon_major_god.as_deref(),
         doc.meta.pantheon_minor_god.as_deref(),
     );
-    for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
-        let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-        add_node(&mut db, &mut parser, node, replaced);
-    }
-    add_masteries(&mut db, &mut parser, tree, spec);
-    add_tree_multipliers(&mut db, tree, spec);
     let options = ParseOptions {
         bases: gear::item_bases(data),
         ..ParseOptions::default()
     };
+    let radius = RadiusJewels::collect(doc, spec, tree, &options);
+    add_nodes(&mut db, &mut parser, tree, spec, radius);
+    add_masteries(&mut db, &mut parser, tree, spec);
+    add_tree_multipliers(&mut db, tree, spec);
     let allow_ring3 = db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
     let mut item_entries: Vec<_> = gear::equipped(doc, spec)
         .into_iter()

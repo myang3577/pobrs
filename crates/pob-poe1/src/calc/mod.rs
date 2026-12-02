@@ -1,7 +1,8 @@
 //! `PoE` 1 headless calculation pipeline.
 //!
 //! Follows `CalcSetup`, `CalcPerform`, `CalcDefence`, and `CalcOffence` in `PathOfBuilding`.
-//! Known gaps: minions, jewel radius effects, cluster jewels, damage over time, ailments,
+//! Known gaps: minions, threshold and timeless radius jewels, cluster jewels, damage over time,
+//! ailments,
 //! dual-wielding weapon alternation, enemy modifier lists (curses, exposure),
 //! and the iterative `TotalEHP` pools (only life, energy
 //! shield, and mind over matter are modelled).
@@ -18,7 +19,6 @@ mod modlib;
 mod offence;
 mod output;
 mod setup;
-mod setup_items;
 mod weapon;
 
 pub use error::{CalcError, CalcResult};

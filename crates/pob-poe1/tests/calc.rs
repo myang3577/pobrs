@@ -14,6 +14,7 @@ mod calc {
     mod wave3 {
         pub(in crate::calc) mod buffs;
         mod items_pools;
+        mod radius_jewels;
         mod skills;
         mod wave10;
     }
