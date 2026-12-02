@@ -7,6 +7,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore};
 use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 
 use super::super::buffs::gems::{self, GemEffect};
+use super::super::buffs::socket_quality;
 use super::super::setup::Env;
 use super::super::weapon::{self, WeaponData};
 use crate::mod_parser::spec::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
@@ -75,13 +76,16 @@ fn group_parts<'a>(
     let mut candidates: Vec<GemEffect<'a>> = group
         .gems
         .iter()
-        .filter(|spec| spec.enabled)
-        .filter_map(|spec| {
+        .enumerate()
+        .filter(|(_, spec)| spec.enabled)
+        .filter_map(|(index, spec)| {
             let support = skill_for(env, spec)?;
             support.is_support.then(|| GemEffect {
                 skill: support,
                 level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
-                quality: spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, support, slot),
+                quality: spec.quality.unwrap_or(0)
+                    + gems::quality_bonus(&env.db, support, slot)
+                    + socket_quality::bonus(env.doc, env.data, group, index),
                 enable_global: spec.enable_global1,
             })
         })
@@ -99,7 +103,15 @@ fn build_active_skill<'a>(
 ) -> MainSkill<'a> {
     let slot = group.slot.as_deref();
     let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
-    let gem_quality = spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot);
+    let socket_quality = group
+        .gems
+        .iter()
+        .position(|gem| std::ptr::eq(gem, spec))
+        .map_or(0, |index| {
+            socket_quality::bonus(env.doc, env.data, group, index)
+        });
+    let gem_quality =
+        spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot) + socket_quality;
     let (supports, skill_types) = gems::link_supports(candidates, skill);
     let mut main = MainSkill {
         skill,

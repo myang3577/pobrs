@@ -105,7 +105,7 @@ pub(in crate::calc) fn compute_skill_reservation(
     linked: &[GemEffect<'_>],
     cfg: &EvalConfig,
     stats: &BTreeMap<String, f64>,
-    max_mana: f64,
+    max_pools: [f64; 2],
 ) -> [Reserved; 2] {
     let has_stat = |k: &str| stats.get(k).copied().unwrap_or(0.0) != 0.0;
     let no_res_stat =
@@ -115,14 +115,22 @@ pub(in crate::calc) fn compute_skill_reservation(
     } else {
         [Reserved::default(); 2]
     };
-    let mana_res_pct = skill_reserved[0].percent
-        + if max_mana > 0.0 {
-            skill_reserved[0].flat / max_mana * 100.0
+    // `ModStore:GetStat`: floored, capped at 100, and 0 for an empty pool.
+    for (idx, stat) in ["ManaReservedPercent", "LifeReservedPercent"]
+        .into_iter()
+        .enumerate()
+    {
+        let pool = max_pools[idx];
+        let pct = if pool > 0.0 {
+            (skill_reserved[idx].percent + skill_reserved[idx].flat / pool * 100.0)
+                .floor()
+                .min(100.0)
         } else {
             0.0
         };
-    if mana_res_pct > 0.0 {
-        skill_db.state.set_stat("ManaReservedPercent", mana_res_pct);
+        if pct > 0.0 {
+            skill_db.state.set_stat(stat, pct);
+        }
     }
     skill_reserved
 }

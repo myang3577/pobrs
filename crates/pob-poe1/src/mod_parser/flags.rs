@@ -89,7 +89,7 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("with spells").keywords(KW_SPELL),
     F::flag("with spell skills").keywords(KW_SPELL),
     F::flag("with triggered spells")
-        .flags(SPELL)
+        .keywords(KW_SPELL)
         .tags(TRIGGERED_SKILL),
     F::flag("for attacks").flags(ATTACK),
     F::flag("for attack damage").flags(ATTACK),

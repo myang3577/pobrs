@@ -153,7 +153,8 @@ fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeS
         match node.kind {
             NodeKind::Notable => notables += 1,
             NodeKind::Keystone => keystones += 1,
-            NodeKind::Mastery => {
+            // Upstream de-allocates masteries without a selected effect.
+            NodeKind::Mastery if spec.mastery_effects.iter().any(|(n, _)| *n == node.id) => {
                 masteries += 1;
                 mastery_types.insert(node.name.as_str());
                 if node.name == "Life Mastery" {

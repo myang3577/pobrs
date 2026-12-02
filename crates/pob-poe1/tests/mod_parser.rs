@@ -18,3 +18,5 @@ mod recovery;
 mod stats;
 #[path = "mod_parser/support.rs"]
 mod support;
+#[path = "mod_parser/wave11_fixes.rs"]
+mod wave11_fixes;

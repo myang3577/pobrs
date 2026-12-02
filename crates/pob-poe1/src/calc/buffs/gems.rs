@@ -8,6 +8,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use super::skill_types::skill_type_id;
+use super::socket_quality;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 use crate::calc::modlib::round;
 
@@ -180,6 +181,7 @@ pub(in crate::calc) fn extra_supports<'a>(
 }
 
 fn collect_group<'a>(
+    doc: &pob_core::build_xml::BuildDocument,
     group: &pob_core::build_xml::SkillGroup,
     data: &'a GameDataBundle,
     db: &dyn ModStore,
@@ -189,7 +191,8 @@ fn collect_group<'a>(
         slot: group.slot.clone(),
         ..GemGroup::default()
     };
-    for spec in group.gems.iter().filter(|spec| spec.enabled) {
+    for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
+        let socket_quality = socket_quality::bonus(doc, data, group, index);
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
             if !skill.is_support && has_global_effect(skill) && !global_enabled {
                 continue;
@@ -197,7 +200,9 @@ fn collect_group<'a>(
             let effect = GemEffect {
                 skill,
                 level: spec.level.unwrap_or(1) + level_bonus(db, skill, slot),
-                quality: spec.quality.unwrap_or(0) + quality_bonus(db, skill, slot),
+                quality: spec.quality.unwrap_or(0)
+                    + quality_bonus(db, skill, slot)
+                    + socket_quality,
                 enable_global: global_enabled,
             };
             if skill.is_support {
@@ -250,7 +255,7 @@ pub(in crate::calc) fn enabled_groups<'a>(
     set.iter()
         .flat_map(|set| &set.groups)
         .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
-        .map(|group| collect_group(group, data, db))
+        .map(|group| collect_group(doc, group, data, db))
         .collect()
 }
 

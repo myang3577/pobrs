@@ -87,7 +87,6 @@ struct BuffPass {
     merged: BTreeMap<String, Vec<Mod>>,
     global_db: Vec<Mod>,
     conditions: Vec<String>,
-    heralds: BTreeSet<String>,
     auras_self: BTreeSet<String>,
     guards: BTreeMap<String, Vec<Mod>>,
     guard_order: Vec<String>,
@@ -102,7 +101,6 @@ impl BuffPass {
             merged: BTreeMap::new(),
             global_db: Vec::new(),
             conditions: Vec::new(),
-            heralds: BTreeSet::new(),
             auras_self: BTreeSet::new(),
             guards: BTreeMap::new(),
             guard_order: Vec::new(),
@@ -181,9 +179,11 @@ fn record_skill_category(
     cannot_affect_self: bool,
     pass: &mut BuffPass,
 ) {
-    if types.contains("Herald") {
-        pass.heralds.insert(skill_name.to_owned());
-    } else if types.contains("Aura") && !types.contains("AuraAffectsEnemies") && !cannot_affect_self
+    // Heralds are counted once in `apply`. A herald never counts as an aura.
+    if !types.contains("Herald")
+        && types.contains("Aura")
+        && !types.contains("AuraAffectsEnemies")
+        && !cannot_affect_self
     {
         pass.auras_self.insert(skill_name.to_owned());
     }
@@ -269,7 +269,7 @@ fn skill_effects(
     let mut active_globals = Vec::new();
     insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
     let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
-    let max_mana = env.db.state.stats.get("Mana").copied().unwrap_or(0.0);
+    let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
     let skill_reserved = compute_skill_reservation(
         &mut skill_db,
         &active,
@@ -277,7 +277,7 @@ fn skill_effects(
         &linked,
         &cfg,
         &stats,
-        max_mana,
+        max_pools,
     );
     record_active_skill_meta(&env.db, &effective_types, &skill_db, &cfg, pass);
     record_skill_category(
@@ -326,9 +326,9 @@ pub(in crate::calc) fn apply(
     let mut pass = BuffPass::new();
     let active_heralds: BTreeSet<&str> = groups
         .iter()
-        .flat_map(|g| &g.actives)
-        .filter(|a| a.skill.skill_types.iter().any(|t| t == "Herald"))
-        .map(|a| a.skill.name.as_str())
+        .flat_map(|g| g.actives.iter().map(|a| (a, &g.supports)))
+        .filter(|(a, supports)| gems::link_supports(supports, a.skill).1.contains("Herald"))
+        .map(|(a, _)| a.skill.name.as_str())
         .collect();
     if !active_heralds.is_empty() {
         env.db.state.set_condition("AffectedByHerald", true);
@@ -374,13 +374,6 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     }
     if pass.has_bonechill {
         out.set_flag("HasBonechill", true);
-    }
-    if !pass.heralds.is_empty() {
-        env.db.state.set_condition("AffectedByHerald", true);
-        env.db.state.set_multiplier(
-            "Herald",
-            f64::from(u32::try_from(pass.heralds.len()).unwrap_or(u32::MAX)),
-        );
     }
     if !pass.auras_self.is_empty() {
         env.db.state.set_multiplier(
