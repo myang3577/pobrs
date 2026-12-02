@@ -15,6 +15,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  repoctl:
+    name: Repoctl
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # gitleaks scans the commits that are not on the default branch.
+      - name: Set the default branch of origin
+        run: git remote set-head origin --auto
+      - name: Install project tools and repoctl
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: rust task github:myang3577/repoctl
+      - name: Install project dependencies
+        run: task install:deps -- --locked
+      - name: Check repository with repoctl
+        run: repoctl check
+
   rust:
     name: Rust
     runs-on: ubuntu-latest
