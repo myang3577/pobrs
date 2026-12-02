@@ -8,6 +8,7 @@ use super::setup::Env;
 
 mod armour_items;
 mod block;
+pub(super) mod reservation;
 
 /// Lowest resistance (`data.misc.ResistFloor`).
 const RESIST_FLOOR: f64 = -200.0;

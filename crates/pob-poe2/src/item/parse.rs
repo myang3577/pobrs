@@ -311,10 +311,11 @@ impl<'a> Parser<'a> {
     }
 
     fn add_mod_line(&mut self, raw: &str) {
-        let line = parse_mod_line(raw);
+        let mut line = parse_mod_line(raw);
         if line.line.is_empty() || (line.flags.is_empty() && !self.can_be_mod_line()) {
             return;
         }
+        self.join_wrapped(&mut line);
         if !self.stage_keeps(&line) {
             return;
         }
@@ -334,6 +335,24 @@ impl<'a> Parser<'a> {
             return;
         }
         self.list_for(&line).push(line);
+    }
+
+    /// Joins a line that does not parse alone with the next line when the pair parses fully
+    /// (`Item.lua:1241`). Only the single next line is tried.
+    fn join_wrapped(&mut self, line: &mut ModLine) {
+        if parse_mod(&line.text()).is_complete() {
+            return;
+        }
+        let Some(next) = self.peek().filter(|next| *next != SEPARATOR) else {
+            return;
+        };
+        let next = parse_mod_line(next);
+        let mut joined = line.clone();
+        joined.line = format!("{} {}", line.line, next.line);
+        if parse_mod(&joined.text()).is_complete() {
+            *line = joined;
+            self.pos += 1;
+        }
     }
 
     /// Picks the list for a line. The implicit count includes enchant and rune lines.

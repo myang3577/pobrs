@@ -23,9 +23,7 @@ fn max_of(env: &Env, name: &str) -> f64 {
     env.db.max_val(&[name], &cfg()).unwrap_or(0.0)
 }
 
-/// Life, mana, and spirit reservation outputs from extra reservations (`ExtraLifeReserved`).
-///
-/// Spirit reservation of skills is set separately with `SpiritReserved`.
+/// Low and full life thresholds. Pool reservation is in `calc::reservation`.
 pub(in crate::calc) fn reservations(env: &Env, out: &mut CalcOutput) {
     let low_life = sum(env, "LowLifePercentage");
     out.set(
@@ -42,36 +40,6 @@ pub(in crate::calc) fn reservations(env: &Env, out: &mut CalcOutput) {
         "FullLifePercentage",
         100.0 * if full_life > 0.0 { full_life } else { 1.0 },
     );
-    for pool in ["Life", "Mana", "Spirit"] {
-        let max = number(out, pool);
-        let extra = sum(env, &format!("Extra{pool}Reserved"));
-        out.set_flag(
-            &format!("{pool}HasOverride"),
-            env.db.override_val(&[pool], &cfg()).is_some(),
-        );
-        out.set(&format!("{pool}UncancellableReservation"), extra.min(0.0));
-        out.set(&format!("{pool}CancellableReservation"), 100.0 - extra);
-        if pool == "Spirit" {
-            continue;
-        }
-        let reserved = if pool == "Life" {
-            (max * extra / 100.0).ceil()
-        } else {
-            0.0
-        };
-        out.set(&format!("{pool}Reserved"), reserved.min(max));
-        out.set(&format!("{pool}Unreserved"), max - reserved);
-        if max > 0.0 {
-            out.set(
-                &format!("{pool}ReservedPercent"),
-                (reserved / max * 100.0).min(100.0),
-            );
-            out.set(
-                &format!("{pool}UnreservedPercent"),
-                (max - reserved) / max * 100.0,
-            );
-        }
-    }
 }
 
 /// `calcLifeHitPoolWithLossPrevention`, returning infinity when prevention reaches 100%.

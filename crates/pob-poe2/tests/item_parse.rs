@@ -240,3 +240,27 @@ fn skips_reminder_text_and_advanced_headers() {
     );
     assert_eq!(item.explicit_lines.len(), 1);
 }
+
+#[test]
+fn joins_a_wrapped_mod_line_with_the_next_line() {
+    let item = rare("+20 to maximum\nLife\n+10% to Fire Resistance\n+5% to Cold Resistance");
+    let texts: Vec<&str> = item
+        .explicit_lines
+        .iter()
+        .map(|l| l.line.as_str())
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "+20 to maximum Life",
+            "+10% to Fire Resistance",
+            "+5% to Cold Resistance"
+        ]
+    );
+}
+
+#[test]
+fn does_not_join_a_line_that_parses_alone() {
+    let item = rare("+10% to Fire Resistance\n+5% to Cold Resistance");
+    assert_eq!(item.explicit_lines.len(), 2);
+}

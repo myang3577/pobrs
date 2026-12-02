@@ -34,7 +34,8 @@ fn constants() -> Result<GameConstantsBundle, String> {
             "test_more_damage": mapping("Damage", "MORE", &Value::Null),
             "test_convert_to_fire": mapping("SkillPhysicalDamageConvertToFire", "BASE", &Value::Null),
             "test_gain_as_cold": mapping("DamageGainAsCold", "BASE", &Value::Null),
-            "test_fire_pen": mapping("FirePenetration", "BASE", &Value::Null)
+            "test_fire_pen": mapping("FirePenetration", "BASE", &Value::Null),
+            "test_life_per_spirit": mapping("LifeReservePercentPerSpirit", "BASE", &Value::Null)
         }
     });
     serde_json::from_value(bundle).map_err(|e| e.to_string())
@@ -220,6 +221,20 @@ fn skill_reserves_spirit() -> Result<(), String> {
 }
 
 #[test]
+fn life_reserve_percent_per_spirit_moves_spirit_to_life() -> Result<(), String> {
+    // 30 Spirit at 0.5% Life per Spirit reserves 15% of Life instead (`CalcDefence.lua:250`).
+    let linked = support(&["Spell"], &[("test_life_per_spirit", 0.5)]);
+    let out = run(&FIRE, &linked, BARE_ENEMY)?;
+    let life = out.number("Life").ok_or("no Life")?;
+    let reserved = (life * 15.0 / 100.0).ceil();
+    assert_eq!(out.number("SpiritReserved"), Some(0.0));
+    assert_eq!(out.number("LifeReserved"), Some(reserved));
+    assert_eq!(out.number("LifeUnreserved"), Some(life - reserved));
+    assert_eq!(out.number("ManaReserved"), Some(0.0));
+    Ok(())
+}
+
+#[test]
 fn support_implicit_or_require_and_postfix_exclude_expressions() -> Result<(), String> {
     // Implicit OR: ["Spell", "Attack"] matches Spell even though Attack (last entry) is absent.
     let implicit_or = support(&["Spell", "Attack"], &[("test_more_damage", 50.0)]);
@@ -312,5 +327,42 @@ fn ehp_reads_flat_physical_and_elemental_damage_reduction() -> Result<(), String
     assert_eq!(out.number("ColdDamageReduction"), Some(15.0));
     assert_eq!(out.number("LightningDamageReduction"), Some(15.0));
     assert_eq!(out.number("ChaosDamageReduction"), Some(0.0));
+    Ok(())
+}
+
+#[test]
+fn chill_stacks_and_chill_effect_damage_taken() -> Result<(), String> {
+    let chilled = r#"<Input name="conditionEnemyChilled" boolean="true"/>"#;
+    let plain = run(
+        &FIRE,
+        &support(&["Spell"], &[]),
+        &format!("{BARE_ENEMY}{chilled}"),
+    )?;
+    assert_eq!(plain.number("CurrentChill"), Some(30.0));
+
+    // Two stacks of chill count twice (`CalcPerform.lua:3282`).
+    let stacking = r#"<Input name="customMods" string="Targets can be affected by two of your Chills at the same time"/>
+<Input name="ChillStacks" number="2"/>"#;
+    let out = run(
+        &FIRE,
+        &support(&["Spell"], &[]),
+        &format!("{BARE_ENEMY}{chilled}{stacking}"),
+    )?;
+    assert_eq!(out.number("CurrentChill"), Some(60.0));
+
+    // Asphyxia's Wrath: chill magnitude also raises the damage the enemy takes.
+    let wrath = r#"<Input name="customMods" string="Enemies Chilled by your Hits have Damage taken increased by Chill Effect"/>"#;
+    let base = run(
+        &FIRE,
+        &support(&["Spell"], &[]),
+        &format!("{BARE_ENEMY}{chilled}"),
+    )?;
+    let boosted = run(
+        &FIRE,
+        &support(&["Spell"], &[]),
+        &format!("{BARE_ENEMY}{chilled}{wrath}"),
+    )?;
+    let hit = |out: &CalcOutput| average_hit(out);
+    assert!((hit(&boosted)? / hit(&base)? - 1.3).abs() < 1e-9);
     Ok(())
 }

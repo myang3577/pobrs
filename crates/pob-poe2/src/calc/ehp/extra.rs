@@ -129,6 +129,49 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     out.set("EffectiveLootRarityMod", modifier(env, &["LootRarity"]));
 }
 
+/// Chill stacks on the enemy, up to `ChillStacksMax` (`CalcPerform.lua:3282`).
+fn chill_stacks(env: &Env, cfg: &EvalConfig) -> f64 {
+    let max_stacks = match env.db.override_val(&["ChillStacksMax"], cfg) {
+        Some(ModValue::Number(n)) => n,
+        _ => sum(env, "ChillStacksMax"),
+    };
+    let stacks = env
+        .enemy_db
+        .state
+        .multipliers
+        .get("ChillStacks")
+        .copied()
+        .unwrap_or(0.0);
+    stacks.min(max_stacks)
+}
+
+/// Current chill magnitude on the enemy (`CalcPerform.lua:3279`).
+fn current_chill(env: &Env, max_chill: f64) -> f64 {
+    let c = cfg();
+    let chill_val = env.enemy_db.sum(ModType::Base, &["ChillVal"], &c);
+    let chill_cfg = EvalConfig {
+        source: Some("Chill".to_owned()),
+        ..EvalConfig::default()
+    };
+    let can_stack = flag(env, "ChillCanStack");
+    let chill_slow = if can_stack {
+        env.enemy_db
+            .sum(ModType::Base, &["Multiplier:ChillEffect"], &c)
+    } else {
+        -env.enemy_db.sum(ModType::Inc, &["ActionSpeed"], &chill_cfg)
+    };
+    let chilled = env.enemy_db.state.conditions.get("Chilled") == Some(&true);
+    if !(chilled || chill_val > 0.0 || chill_slow > 0.0) {
+        return 0.0;
+    }
+    let current = chill_val.max(chill_slow).min(max_chill).max(0.0).floor();
+    if can_stack {
+        current * chill_stacks(env, &c)
+    } else {
+        current
+    }
+}
+
 fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
     out.set("WarcryPower", super::super::defence::warcry_power(env));
@@ -143,19 +186,7 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     };
     out.set("MaximumChill", max_chill);
     out.set("MaximumShock", max_shock);
-    let chill_val = env.enemy_db.sum(ModType::Base, &["ChillVal"], &c);
-    let chill_cfg = EvalConfig {
-        source: Some("Chill".to_owned()),
-        ..EvalConfig::default()
-    };
-    let chill_slow = -env.enemy_db.sum(ModType::Inc, &["ActionSpeed"], &chill_cfg);
-    let chilled = env.enemy_db.state.conditions.get("Chilled") == Some(&true);
-    let cur_chill = if chilled || chill_val > 0.0 || chill_slow > 0.0 {
-        chill_val.max(chill_slow).min(max_chill).max(0.0).floor()
-    } else {
-        0.0
-    };
-    out.set("CurrentChill", cur_chill);
+    out.set("CurrentChill", current_chill(env, max_chill));
     let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], &c);
     let shock_cfg = EvalConfig {
         source: Some("Shock".to_owned()),
