@@ -1,13 +1,14 @@
-# Build output
-/target
+# Cargo build output
+/target/
+/src-tauri/gen/
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
-*.sw?
+# Frontend dependencies and build artifacts
+/ui/node_modules/
+/ui/dist/
 
-# Local environment and tool state
+# Local environment overrides
 .env
-*.local
+.env.local
+
+# OS metadata
+.DS_Store

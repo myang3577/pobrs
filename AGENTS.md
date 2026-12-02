@@ -8,9 +8,11 @@ details, and `docs/upstream-pins.toml` for pinned upstream PoB 1 and PoE 2 commi
 
 Tooling snapshot:
 
-- Rust codebase: edition 2024, managed via Cargo and strict `[lints]` tables.
+- Rust workspace: edition 2024 (`crates/*` and `src-tauri`), strict `[workspace.lints]` tables.
+- Frontend: React + TypeScript + Vite in `ui/` managed with `pnpm`.
 - Canonical task runner: root `Taskfile.yml`.
-- Pinned local toolchain: `mise.toml` (`rust` 1.100.1 with `clippy` and `rustfmt`, `task` 3.54.0).
+- Pinned local toolchain: `mise.toml` (`rust` 1.100.1 with `clippy` and `rustfmt`, `node` 26.14.0,
+  `pnpm` 12.23.0, `task` 3.54.0, `repoctl` 0.0.47).
 - Repository checks: `mise.toml` pins the published `github:myang3577/repoctl` release. After a
   repoctl release, change the pin, then run `repoctl fix` and commit the generated configurations.
 - Git hooks: `task install` installs repoctl's `pre-commit` hook (`repoctl check --staged`). It
@@ -58,5 +60,7 @@ Rules:
 - `repoctl check` requires the `[lints.rust]` and `[lints.clippy]` tables (or workspace lints). Do
   not weaken them. Lints deny `print_stdout`, `unwrap_used`, `expect_used`, `panic`, and
   `missing_docs`, and forbid `unsafe_code`.
+- `repoctl check` enforces `structlint` limits (500 code lines/file, 100 code lines/function,
+  cognitive complexity 15, 15 entries/directory, comment width 100).
 - Follow the worktree and linear `gh stack` workflow: develop in isolated worktrees, keep commits
   clean and passing `task lint` and `task test`, and maintain one linear PR stack.

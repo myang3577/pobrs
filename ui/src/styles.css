@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: #111318;
+  color: #e6e8ee;
+}
+
+body {
+  margin: 0;
+}
+
+.app-shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #2a2f3a;
+  padding-bottom: 1rem;
+}
+
+.game-switcher {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.game-switcher button {
+  padding: 0.5rem 1rem;
+  border: 1px solid #3a4150;
+  border-radius: 6px;
+  background-color: #1b1f27;
+  color: inherit;
+  cursor: pointer;
+}
+
+.game-switcher button[aria-pressed="true"] {
+  border-color: #c89b3c;
+  background-color: #2a2417;
+}
+
+.workspace-panel {
+  margin-top: 1.5rem;
+}
+
+.metadata-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+}
+
+.metadata-list dt {
+  color: #9aa3b2;
+}
+
+.metadata-list dd {
+  margin: 0;
+}
