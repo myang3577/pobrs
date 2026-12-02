@@ -12,6 +12,7 @@ mod form;
 mod names;
 mod normalize;
 mod pipeline;
+mod real_mods;
 mod recovery_names;
 mod scan;
 pub(crate) mod spec;
@@ -103,4 +104,79 @@ impl ModParser {
     pub fn cached_lines(&self) -> usize {
         self.cache.len()
     }
+}
+
+fn join_complete_lines(
+    parser: &mut ModParser,
+    entries: &[(String, bool)],
+    start: usize,
+) -> Option<(ParseResult, usize)> {
+    let (ref first, unscalable) = entries[start];
+    let mut combined = first.clone();
+    for (end, (tail, tail_unscalable)) in entries.iter().enumerate().skip(start + 1) {
+        if *tail_unscalable != unscalable {
+            break;
+        }
+        combined.push(' ');
+        combined.push_str(tail);
+        let attempt = parser.parse(&combined);
+        if attempt.is_complete() && !attempt.mods.is_empty() {
+            return Some((attempt, end + 1));
+        }
+    }
+    None
+}
+
+/// Parses tagged stat entries `(text, unscalable)`, joining multi-line modifiers with matching
+/// scalability and skipping incomplete parses.
+pub(crate) fn parse_tagged_lines(
+    parser: &mut ModParser,
+    entries: &[(String, bool)],
+    source: &str,
+) -> Vec<Mod> {
+    let mut mods = Vec::new();
+    let mut i = 0;
+    while i < entries.len() {
+        let (ref first, unscalable) = entries[i];
+        let mut parsed = parser.parse(first);
+        let mut next = i + 1;
+        if (!parsed.is_complete() || parsed.mods.is_empty())
+            && let Some((attempt, end)) = join_complete_lines(parser, entries, i)
+        {
+            parsed = attempt;
+            next = end;
+        }
+        if parsed.is_complete() {
+            for mut m in parsed.with_source(source).mods {
+                if unscalable {
+                    m = m.with_tag(pob_core::mod_db::ModTag::Unscalable);
+                }
+                mods.push(m);
+            }
+        }
+        i = next;
+    }
+    mods
+}
+
+/// Parses stat `lines`, joining multi-line modifiers and skipping incomplete parses.
+pub(crate) fn parse_stat_lines(parser: &mut ModParser, lines: &[&str], source: &str) -> Vec<Mod> {
+    let entries: Vec<(String, bool)> = lines.iter().map(|l| ((*l).to_owned(), false)).collect();
+    parse_tagged_lines(parser, &entries, source)
+}
+
+/// Splits multi-line stat strings into trimmed non-empty lines and parses them with
+/// `parse_stat_lines`.
+pub(crate) fn parse_stats_strings(
+    parser: &mut ModParser,
+    stats: &[String],
+    source: &str,
+) -> Vec<Mod> {
+    let lines: Vec<&str> = stats
+        .iter()
+        .flat_map(|s| s.lines())
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    parse_stat_lines(parser, &lines, source)
 }

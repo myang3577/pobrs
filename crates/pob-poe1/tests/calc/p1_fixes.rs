@@ -123,3 +123,127 @@ fn enabled_custom_modifier_blocks_feed_the_calculation() -> TestResult {
     assert_eq!(strength(&[off])?, base);
     Ok(())
 }
+
+pub(super) fn test_attack_skill(
+    id: &str,
+    types: &[&str],
+    stat_keys: &[&str],
+    vals: &[f64],
+) -> serde_json::Value {
+    serde_json::json!({
+        "id": id,
+        "name": id,
+        "is_support": false,
+        "cast_time": null,
+        "base_effectiveness": null,
+        "incremental_effectiveness": null,
+        "damage_effectiveness": null,
+        "skill_types": types,
+        "require_skill_types": [],
+        "add_skill_types": [],
+        "exclude_skill_types": [],
+        "levels": [{
+            "level": 1, "level_requirement": 1, "crit_chance": null,
+            "damage_effectiveness": 1.0, "base_multiplier": null,
+            "attack_speed_multiplier": 0.0, "cooldown": null,
+            "stored_uses": null, "cost": {}, "reservation": {}
+        }],
+        "stat_sets": [{
+            "label": null,
+            "base_effectiveness": null,
+            "incremental_effectiveness": null,
+            "stat_keys": stat_keys,
+            "constant_stats": [],
+            "levels": [{
+                "level": 1,
+                "actor_level": null,
+                "stat_interpolation": vec![1; vals.len()],
+                "values": vals
+            }],
+            "stat_map": {}
+        }]
+    })
+}
+
+#[test]
+fn dual_wield_only_requires_real_main_hand_weapon() -> TestResult {
+    let mut bundle = crate::data()?;
+    bundle.gems.push(serde_json::from_value(crate::aura_gem(
+        "Dual Strike",
+        false,
+    ))?);
+    bundle.skills.push(serde_json::from_value(test_attack_skill(
+        "Dual Strike",
+        &["Attack", "Melee", "DualWieldOnly"],
+        &[],
+        &[],
+    ))?);
+    let consts = crate::constants()?;
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                 <Gem nameSpec=\"Dual Strike\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                 </Skill>";
+    let off_only = [Gear {
+        slot: "Weapon 2",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 10"]),
+    }];
+    let unarmed_dw = super::wave4_defence_cluster_fixes::eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &off_only,
+            groups: group,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(unarmed_dw.stat("TotalDPS"), 0.0);
+
+    let both = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 10"]),
+        },
+        Gear {
+            slot: "Weapon 2",
+            text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 10"]),
+        },
+    ];
+    let dual_wielding = super::wave4_defence_cluster_fixes::eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &both,
+            groups: group,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert!(dual_wielding.stat("TotalDPS") > 0.0);
+    Ok(())
+}
+
+#[test]
+fn per_stat_unreserved_mana_and_uncapped_fire_res_apply() -> TestResult {
+    let node = Node(
+        2,
+        "Stacker",
+        "notable",
+        &[
+            "+1000 to maximum Mana",
+            "+1 to Armour per 10 Unreserved Maximum Mana",
+            "+200% to Fire Resistance",
+            "Regenerate 1 Life per second for each 1% Uncapped Fire Resistance",
+        ],
+    );
+    let base_out = run(&Spec::default(), &[START_NODE])?;
+    let stacked = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert!(stacked.stat("Armour") >= base_out.stat("Armour") + 100.0);
+    assert!(stacked.stat("LifeRegen") >= base_out.stat("LifeRegen") + 100.0);
+    Ok(())
+}

@@ -1,6 +1,6 @@
 //! Condition and multiplier tag tables, following `modTagList` in `ModParser.lua`.
 
-use pob_core::mod_db::{ModTag, MultiplierTag, PerStatTag};
+use pob_core::mod_db::{ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag};
 
 use super::scan::{Captures, cut, find_template, scan};
 use super::spec::{FlagEntry as F, TagSpec as T};
@@ -16,7 +16,51 @@ pub(super) struct TagMatch {
 /// Phrases with fixed tags.
 pub(super) static TAGS: &[F] = &[
     F::flag("on enemies"),
+    F::flag("global").tags(&[T::Global]),
     F::flag("while active"),
+    F::flag("with offhand").tags(&[T::Cond("OffHandAttack")]),
+    F::flag("during effect").tags(&[T::Cond("UsingFlask")]),
+    F::flag("during flask effect").tags(&[T::Cond("UsingFlask")]),
+    F::flag("during any flask effect").tags(&[T::Cond("UsingFlask")]),
+    F::flag("if you've used a life flask in the past 10 seconds")
+        .tags(&[T::Cond("UsingLifeFlask")]),
+    F::flag("if you've used a mana flask in the past 10 seconds")
+        .tags(&[T::Cond("UsingManaFlask")]),
+    F::flag("while focused").tags(&[T::Cond("Focused")]),
+    F::flag("while leeching").tags(&[T::Cond("Leeching")]),
+    F::flag("while on full energy shield").tags(&[T::Cond("FullEnergyShield")]),
+    F::flag("during onslaught").tags(&[T::Cond("Onslaught")]),
+    F::flag("if you haven't taken damage recently").tags(&[T::NotCond("BeenHitRecently")]),
+    F::flag("if you've blocked recently").tags(&[T::Cond("BlockedRecently")]),
+    F::flag("if you have blocked recently").tags(&[T::Cond("BlockedRecently")]),
+    F::flag("if you've detonated a mine recently").tags(&[T::Cond("DetonatedMinesRecently")]),
+    F::flag("if you have detonated a mine recently").tags(&[T::Cond("DetonatedMinesRecently")]),
+    F::flag("while dual wielding or holding a shield")
+        .tags(&[T::CondList(&["DualWielding", "UsingShield"])]),
+    F::flag("from equipped helmet").tags(&[T::SlotName("Helmet")]),
+    F::flag("from equipped body armour").tags(&[T::SlotName("Body Armour")]),
+    F::flag("from your equipped body armour").tags(&[T::SlotName("Body Armour")]),
+    F::flag("from equipped shield").tags(&[T::SlotName("Weapon 2")]),
+    F::flag("if there are no life modifiers on equipped body armour").tags(&[T::ItemSearch(
+        "Body Armour",
+        "life",
+        true,
+    )]),
+    F::flag("if equipped helmet, body armour, gloves, and boots all have evasion rating").tags(&[
+        T::StatAtLeast("EvasionOnHelmet", 1.0),
+        T::StatAtLeast("EvasionOnBody Armour", 1.0),
+        T::StatAtLeast("EvasionOnGloves", 1.0),
+        T::StatAtLeast("EvasionOnBoots", 1.0),
+    ]),
+    F::flag("for each of your aura or herald skills affecting you")
+        .tags(&[T::MultList(&["Herald", "AuraAffectingSelf"])]),
+    F::flag("for each different type of mastery you have allocated")
+        .tags(&[T::Mult("AllocatedMasteryType")]),
+    F::flag("per summoned totem").tags(&[T::PerStat("TotemsSummoned")]),
+    F::flag("for each summoned totem").tags(&[T::PerStat("TotemsSummoned")]),
+    F::flag("against unique enemies").tags(&[T::EnemyCond("RareOrUnique")]),
+    F::flag("against rare monsters").tags(&[T::EnemyCond("RareOrUnique")]),
+    F::flag("with hits against rare monsters").tags(&[T::EnemyCond("RareOrUnique")]),
     F::flag(" on critical strike").tags(&[T::Cond("CriticalStrike")]),
     F::flag("from critical strikes").tags(&[T::Cond("CriticalStrike")]),
     F::flag("with critical strikes").tags(&[T::Cond("CriticalStrike")]),
@@ -131,6 +175,33 @@ fn affected_by(caps: &Captures) -> Vec<ModTag> {
     vec![ModTag::condition(&format!("AffectedBy{name}"))]
 }
 
+fn per_stat_div_limit(stat: &str, caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::PerStat(PerStatTag {
+        stat: stat.to_owned(),
+        div: caps.nums.first().copied(),
+        limit: caps.nums.get(1).copied(),
+        limit_total: caps.nums.get(1).is_some(),
+        ..PerStatTag::default()
+    })]
+}
+
+fn mult_at_least(var: &str, caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::MultiplierThreshold(MultiplierThresholdTag {
+        var: var.to_owned(),
+        threshold: Some(caps.nums.first().copied().unwrap_or_default()),
+        ..MultiplierThresholdTag::default()
+    })]
+}
+
+fn influenced_items_at_least(caps: &Captures) -> Vec<ModTag> {
+    let influence = caps.texts.first().map_or("", String::as_str);
+    vec![ModTag::MultiplierThreshold(MultiplierThresholdTag {
+        var: format!("{}Item", first_upper(influence)),
+        threshold: Some(caps.nums.first().copied().unwrap_or_default()),
+        ..MultiplierThresholdTag::default()
+    })]
+}
+
 static DYNAMIC: &[(&str, Builder)] = &[
     ("per #% @ effect on enemy", enemy_effect),
     ("per # strength", |c| per_stat_div("Str", c)),
@@ -139,7 +210,46 @@ static DYNAMIC: &[(&str, Builder)] = &[
     ("per # of your lowest attribute", |c| {
         per_stat_div("LowestAttribute", c)
     }),
+    ("per # unreserved maximum mana, up to #%", |c| {
+        per_stat_div_limit("ManaUnreserved", c)
+    }),
+    ("per # unreserved maximum mana", |c| {
+        per_stat_div("ManaUnreserved", c)
+    }),
+    ("per # maximum mana, up to #%", |c| {
+        per_stat_div_limit("Mana", c)
+    }),
+    ("per # maximum mana", |c| per_stat_div("Mana", c)),
+    ("per # evasion rating, up to #%", |c| {
+        per_stat_div_limit("Evasion", c)
+    }),
+    ("per # devotion", |c| per_stat_div("Devotion", c)),
+    ("per #% chance to block attack damage", |c| {
+        per_stat_div("BlockChance", c)
+    }),
+    ("per #% chance to block spell damage", |c| {
+        per_stat_div("SpellBlockChance", c)
+    }),
+    ("per # maximum energy shield on equipped helmet", |c| {
+        per_stat_div("EnergyShieldOnHelmet", c)
+    }),
+    ("per # energy shield on equipped helmet", |c| {
+        per_stat_div("EnergyShieldOnHelmet", c)
+    }),
+    ("per # evasion rating on equipped body armour", |c| {
+        per_stat_div("EvasionOnBody Armour", c)
+    }),
+    ("per # evasion rating on body armour", |c| {
+        per_stat_div("EvasionOnBody Armour", c)
+    }),
+    ("per # armour on equipped body armour", |c| {
+        per_stat_div("ArmourOnBody Armour", c)
+    }),
     ("per # player levels", per_level_div),
+    ("if you have at least # life masteries allocated", |c| {
+        mult_at_least("AllocatedLifeMastery", c)
+    }),
+    ("if # @ items are equipped", influenced_items_at_least),
     ("while holding a @ or @", holding),
     ("while holding a @", holding),
     ("while affected by *", affected_by),

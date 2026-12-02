@@ -1,8 +1,8 @@
 //! Reservation of life and mana by skills (`CalcPerform.lua:2090-2180`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::gems::GemEffect;
 use crate::calc::modlib::round;
@@ -98,8 +98,37 @@ pub(super) fn reservation(
     [calc(mana, "Mana"), calc(life, "Life")]
 }
 
+pub(in crate::calc) fn compute_skill_reservation(
+    skill_db: &mut ModDB<'_>,
+    active: &GemEffect<'_>,
+    effective_types: &BTreeSet<String>,
+    linked: &[GemEffect<'_>],
+    cfg: &EvalConfig,
+    stats: &BTreeMap<String, f64>,
+    max_mana: f64,
+) -> [Reserved; 2] {
+    let has_stat = |k: &str| stats.get(k).copied().unwrap_or(0.0) != 0.0;
+    let no_res_stat =
+        has_stat("base_skill_no_reservation") || has_stat("aura_skill_no_reservation");
+    let skill_reserved = if effective_types.contains("HasReservation") && !no_res_stat {
+        reservation(active, effective_types, linked, skill_db, cfg)
+    } else {
+        [Reserved::default(); 2]
+    };
+    let mana_res_pct = skill_reserved[0].percent
+        + if max_mana > 0.0 {
+            skill_reserved[0].flat / max_mana * 100.0
+        } else {
+            0.0
+        };
+    if mana_res_pct > 0.0 {
+        skill_db.state.set_stat("ManaReservedPercent", mana_res_pct);
+    }
+    skill_reserved
+}
+
 pub(in crate::calc) fn output_reservation(
-    env: &Env<'_>,
+    env: &mut Env<'_>,
     totals: [Reserved; 2],
     out: &mut Poe1CalcOutput,
 ) {
@@ -132,10 +161,14 @@ pub(in crate::calc) fn output_reservation(
             &format!("{pool}ReservedPercent"),
             (reserved / max * 100.0).min(100.0),
         );
-        out.set(&format!("{pool}Unreserved"), max - reserved);
+        let unreserved = max - reserved;
+        out.set(&format!("{pool}Unreserved"), unreserved);
+        env.db
+            .state
+            .set_stat(&format!("{pool}Unreserved"), unreserved);
         out.set(
             &format!("{pool}UnreservedPercent"),
-            (max - reserved) / max * 100.0,
+            unreserved / max * 100.0,
         );
     }
 }

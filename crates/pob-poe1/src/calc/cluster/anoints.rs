@@ -8,7 +8,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use super::super::gear::{SlotItem, active_item_lines};
 use super::strip_prefix_ci;
 use crate::item::ParsedItem;
-use crate::mod_parser::ModParser;
+use crate::mod_parser::{ModParser, parse_stats_strings};
 
 pub(super) struct NodeIndex<'a> {
     pub(super) regular: HashMap<String, &'a TreeNode>,
@@ -35,31 +35,6 @@ pub(super) fn index_tree_nodes(tree: &PassiveTreeData) -> NodeIndex<'_> {
     }
 }
 
-fn parse_stat_lines(parser: &mut ModParser, lines: &[&str], source: &str) -> Vec<Mod> {
-    let mut mods = Vec::new();
-    let mut i = 0;
-    while i < lines.len() {
-        let mut parsed = parser.parse(lines[i]);
-        let mut next = i + 1;
-        if !parsed.is_complete() || parsed.mods.is_empty() {
-            let mut comb = lines[i].to_owned();
-            for (end, tail) in lines.iter().enumerate().skip(i + 1) {
-                comb.push(' ');
-                comb.push_str(tail);
-                let attempt = parser.parse(&comb);
-                if attempt.is_complete() && !attempt.mods.is_empty() {
-                    parsed = attempt;
-                    next = end + 1;
-                    break;
-                }
-            }
-        }
-        mods.extend(parsed.with_source(source).mods);
-        i = next;
-    }
-    mods
-}
-
 pub(super) fn add_node_stats(
     db: &mut ModDB<'static>,
     parser: &mut ModParser,
@@ -67,13 +42,7 @@ pub(super) fn add_node_stats(
     stats: &[String],
     scale: f64,
 ) {
-    let lines: Vec<&str> = stats
-        .iter()
-        .flat_map(|s| s.lines())
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .collect();
-    let mods = parse_stat_lines(parser, &lines, source);
+    let mods = parse_stats_strings(parser, stats, source);
     db.scale_add_list(&mods, scale);
 }
 

@@ -1,0 +1,240 @@
+//! Item metadata, Kalandra's Touch reflection, and Split Personality distance scaling.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+
+use pob_core::build_xml::TreeSpec;
+use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
+
+use super::gear::SlotItem;
+use crate::item::{ItemInfluence, ItemRarity, ParsedItem};
+
+fn rarity_name(rarity: ItemRarity) -> String {
+    match rarity {
+        ItemRarity::Normal => "NORMAL",
+        ItemRarity::Magic => "MAGIC",
+        ItemRarity::Rare => "RARE",
+        ItemRarity::Unique => "UNIQUE",
+        ItemRarity::Relic => "RELIC",
+    }
+    .to_owned()
+}
+
+fn to_item_info(slot_item: &SlotItem, parsed: &ParsedItem) -> ItemInfo {
+    let explicit_lines = parsed
+        .explicit_mods
+        .iter()
+        .filter(|l| !l.tags.disabled && parsed.mod_line_active(&l.tags))
+        .map(|l| l.text.clone())
+        .collect();
+    let other_lines = [
+        &parsed.enchants,
+        &parsed.scourge_mods,
+        &parsed.implicit_mods,
+        &parsed.crucible_mods,
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|l| !l.tags.disabled && parsed.mod_line_active(&l.tags))
+    .map(|l| l.text.clone())
+    .collect();
+    ItemInfo {
+        name: parsed.name.clone(),
+        item_type: slot_item.item_type.clone(),
+        rarity: rarity_name(parsed.rarity),
+        corrupted: parsed.corrupted,
+        shaper: parsed.influences.contains(&ItemInfluence::Shaper),
+        elder: parsed.influences.contains(&ItemInfluence::Elder),
+        explicit_lines,
+        other_lines,
+    }
+}
+
+pub(super) fn mirror_kalandras_touch(entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)]) {
+    for idx in 0..entries.len() {
+        if !entries[idx].1.name.contains("Kalandra's Touch") {
+            continue;
+        }
+        let target = match entries[idx].0.slot.as_str() {
+            "Ring 1" => "Ring 2",
+            "Ring 2" => "Ring 1",
+            _ => continue,
+        };
+        let source = format!("Item:Kalandra:{}", entries[idx].0.slot);
+        let mirrored: Vec<Mod> = entries
+            .iter()
+            .position(|(s, p, _)| s.slot == target && !p.name.contains("Kalandra's Touch"))
+            .map_or_default(|other| {
+                entries[other]
+                    .2
+                    .iter()
+                    .filter(|m| {
+                        !m.name.starts_with("Multiplier:QualityOn")
+                            && !m.tags.iter().any(|t| matches!(t, ModTag::SocketedIn(_)))
+                    })
+                    .cloned()
+                    .map(|m| m.with_source(&source))
+                    .collect()
+            });
+        entries[idx]
+            .2
+            .retain(|m| m.name == "ExtraSkill" || m.name.starts_with("Multiplier:QualityOn"));
+        entries[idx].2.extend(mirrored);
+    }
+}
+
+fn bump_item_influences(src: &ParsedItem, bump: &mut impl FnMut(&str)) {
+    bump(if src.corrupted {
+        "CorruptedItem"
+    } else {
+        "NonCorruptedItem"
+    });
+    if src.influences.contains(&ItemInfluence::Shaper)
+        || src.influences.contains(&ItemInfluence::Elder)
+    {
+        bump("ShaperOrElderItem");
+    }
+    for (inf, mult) in [
+        (ItemInfluence::Shaper, "ShaperItem"),
+        (ItemInfluence::Elder, "ElderItem"),
+        (ItemInfluence::Warlord, "WarlordItem"),
+        (ItemInfluence::Hunter, "HunterItem"),
+        (ItemInfluence::Crusader, "CrusaderItem"),
+        (ItemInfluence::Redeemer, "RedeemerItem"),
+    ] {
+        if src.influences.contains(&inf) {
+            bump(mult);
+        } else {
+            bump(&format!("Non{mult}"));
+        }
+    }
+}
+
+pub(super) fn record_item_metadata(
+    db: &mut ModDB<'_>,
+    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) {
+    for (slot_item, parsed, _) in entries {
+        db.state
+            .items
+            .insert(slot_item.slot.clone(), to_item_info(slot_item, parsed));
+    }
+    let mut bump = |name: &str| {
+        let prev = db.state.multipliers.get(name).copied().unwrap_or(0.0);
+        db.state.set_multiplier(name, prev + 1.0);
+    };
+    for (slot_item, parsed, _) in entries {
+        if slot_item.slot.starts_with("Jewel ") {
+            continue;
+        }
+        let other = match slot_item.slot.as_str() {
+            "Ring 1" => Some("Ring 2"),
+            "Ring 2" => Some("Ring 1"),
+            _ => None,
+        };
+        let src = other
+            .filter(|_| parsed.name.contains("Kalandra's Touch"))
+            .and_then(|o| {
+                entries
+                    .iter()
+                    .find(|(s, p, _)| s.slot == o && !p.name.contains("Kalandra's Touch"))
+            })
+            .map_or(parsed, |(_, p, _)| p);
+        bump_item_influences(src, &mut bump);
+    }
+}
+
+fn distance_to_class_start(
+    tree: &PassiveTreeData,
+    alloc: &HashSet<u32>,
+    class: &TreeClass,
+    root_id: u32,
+) -> Option<u32> {
+    if !alloc.contains(&root_id) {
+        return None;
+    }
+    let start_id = class.start_node.or_else(|| {
+        tree.nodes
+            .iter()
+            .find(|n| n.class_start_index == Some(class.id))
+            .map(|n| n.id)
+    })?;
+    let mut dist = HashMap::from([(root_id, 0_u32)]);
+    let mut queue = VecDeque::from([root_id]);
+    while let Some(id) = queue.pop_front() {
+        let Some(node) = tree.node(id) else {
+            continue;
+        };
+        let next_dist = dist[&id] + 1;
+        for &neighbor in node.out_edges.iter().chain(&node.in_edges) {
+            if neighbor == start_id {
+                return Some(next_dist.saturating_sub(1));
+            }
+            let Some(other) = tree.node(neighbor) else {
+                continue;
+            };
+            if alloc.contains(&neighbor)
+                && node.kind != NodeKind::Mastery
+                && !matches!(other.kind, NodeKind::ClassStart | NodeKind::AscendancyStart)
+                && !dist.contains_key(&neighbor)
+            {
+                dist.insert(neighbor, next_dist);
+                queue.push_back(neighbor);
+            }
+        }
+    }
+    None
+}
+
+fn jewel_class_start_inc(mods: &[Mod]) -> Option<f64> {
+    mods.iter().find_map(|m| {
+        if m.name != "JewelData" || m.mod_type != ModType::List {
+            return None;
+        }
+        let ModValue::ListEntry(map) = &m.value else {
+            return None;
+        };
+        let is_split = matches!(
+            map.get("key"),
+            Some(ModValue::Text(k)) if k == "jewelIncEffectFromClassStart"
+        );
+        if is_split {
+            map.get("value").and_then(ModValue::as_number)
+        } else {
+            None
+        }
+    })
+}
+
+pub(super) fn apply_split_personality(
+    db: &ModDB<'_>,
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+    class: &TreeClass,
+    entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
+) {
+    let alloc: HashSet<u32> = spec.nodes.iter().copied().collect();
+    for (slot_item, _, mods) in entries {
+        let Some(node_id) = slot_item
+            .slot
+            .strip_prefix("Jewel ")
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let Some(inc_per_node) = jewel_class_start_inc(mods) else {
+            continue;
+        };
+        let Some(dist) = distance_to_class_start(tree, &alloc, class, node_id) else {
+            continue;
+        };
+        if dist == 0 {
+            continue;
+        }
+        let scale = 1.0 + f64::from(dist) * inc_per_node / 100.0;
+        let orig = std::mem::take(mods);
+        let mut scaled = ModList::with_parent(db);
+        scaled.scale_add_list(&orig, scale);
+        *mods = scaled.mods().to_vec();
+    }
+}

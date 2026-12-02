@@ -233,6 +233,9 @@ pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         resist_over_time(env, element, total, max, out);
         totem_resist(env, element, out);
         out.set(&format!("{element}ResistTotal"), total);
+        env.db
+            .state
+            .set_stat(&format!("{element}ResistTotal"), total);
         out.set(&format!("{element}ResistOverCap"), (total - max).max(0.0));
         env.db
             .state

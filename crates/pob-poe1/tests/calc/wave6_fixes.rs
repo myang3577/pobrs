@@ -341,3 +341,135 @@ fn review8_frenzy_equal_to_power_charges_uses_pass2_power_max() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn review9_converted_inc_scales_limit_total_cap() -> TestResult {
+    let capped = Node(
+        2,
+        "CappedRegen",
+        "notable",
+        &[
+            "+1000 to maximum Energy Shield",
+            "+500 to maximum Mana",
+            "2% increased Mana Regeneration Rate per 10 Maximum Mana, up to 20%",
+            "Increases and Reductions to Mana Regeneration Rate also apply to Energy Shield Recharge Rate at 50% of their value",
+        ],
+    );
+    let plain_es = Node(3, "PlainES", "notable", &["+1000 to maximum Energy Shield"]);
+    let plain = run(
+        &Spec {
+            nodes: &[3],
+            ..Spec::default()
+        },
+        &[START_NODE, plain_es],
+    )?;
+    let conv = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, capped],
+    )?;
+    // Without limit scaling this would be 1.2x; with 20 * 0.5 = 10% cap it is 1.1x.
+    assert_ratio(
+        conv.stat("EnergyShieldRecharge"),
+        plain.stat("EnergyShieldRecharge"),
+        1.1,
+    );
+    Ok(())
+}
+
+#[test]
+fn review9_double_damage_on_crit_capped_and_enemy_self_double_applies() -> TestResult {
+    let base_out = run_with_mods(
+        data()?,
+        &[("DoubleDamageChanceOnCrit", "BASE", json!(200.0))],
+        &Spec {
+            gear: &[crate::Gear {
+                slot: "Weapon 1",
+                text: crate::item("Rusted Sword", &["Quality: 0", "Physical Damage: 100"]),
+            }],
+            skill: true,
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[
+            START_NODE,
+            Node(
+                2,
+                "CritHit",
+                "notable",
+                &["Hits can't be Evaded", "+45% to Critical Strike Chance"],
+            ),
+        ],
+    )?;
+    // 200% DoubleDamageChanceOnCrit clamps to 100% -> 100% * 50% crit = 50% double damage.
+    assert_close(base_out.stat("DoubleDamageChance"), 50.0);
+    Ok(())
+}
+
+#[test]
+fn review9_leech_rate_keeps_caller_critical_strike_condition() -> TestResult {
+    let gear = [crate::Gear {
+        slot: "Weapon 1",
+        text: crate::item(
+            "Rusted Sword",
+            &[
+                "Quality: 0",
+                "Physical Damage: 100",
+                "10% of Physical Attack Damage Leeched as Life",
+            ],
+        ),
+    }];
+    let mut bundle = data()?;
+    let mut consts = constants()?;
+    bundle.gems.push(serde_json::from_value(crate::aura_gem(
+        "CritStrikeAtk",
+        false,
+    ))?);
+    bundle
+        .skills
+        .push(serde_json::from_value(super::p1_fixes::test_attack_skill(
+            "CritStrikeAtk",
+            &["Attack", "Melee"],
+            &["crit_rate_stat"],
+            &[1.0],
+        ))?);
+    consts.skill_stat_map.insert(
+        "crit_rate_stat".to_owned(),
+        mapping_entry(
+            "LifeLeechRate",
+            "INC",
+            &json!(100.0),
+            0,
+            &json!([{"type": "Condition", "var": "CriticalStrike"}]),
+        )?,
+    );
+
+    let nodes = [START_NODE];
+    let eval_with_crit = |crit: bool| {
+        let mut cfg = Vec::new();
+        if crit {
+            cfg.push(r#"<Input name="conditionCriticalStrike" boolean="true"/>"#);
+        }
+        eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                gear: &gear,
+                groups: "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                         <Gem nameSpec=\"CritStrikeAtk\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>",
+                config: &cfg,
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let no_crit = eval_with_crit(false)?;
+    let with_crit = eval_with_crit(true)?;
+    assert_close(
+        with_crit.stat("LifeLeechInstanceRate") / no_crit.stat("LifeLeechInstanceRate"),
+        2.0,
+    );
+    Ok(())
+}

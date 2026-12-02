@@ -2,7 +2,9 @@
 
 use pob_core::mod_db::{KeywordFlags, ModFlags};
 
-use super::spec::{FlagEntry as F, TagSpec, WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
+use super::spec::{
+    FlagEntry as F, TagSpec, WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED, skill_type,
+};
 
 const HIT: u64 = ModFlags::HIT.bits();
 const ATTACK: u64 = ModFlags::ATTACK.bits();
@@ -24,6 +26,19 @@ const KW_ATTACK: u64 = KeywordFlags::ATTACK.bits();
 const KW_SPELL: u64 = KeywordFlags::SPELL.bits();
 const KW_HIT: u64 = KeywordFlags::HIT.bits();
 const KW_AILMENT: u64 = KeywordFlags::AILMENT.bits();
+const KW_FIRE: u64 = KeywordFlags::FIRE.bits();
+const KW_COLD: u64 = KeywordFlags::COLD.bits();
+const KW_LIGHTNING: u64 = KeywordFlags::LIGHTNING.bits();
+const KW_PHYSICAL: u64 = KeywordFlags::PHYSICAL.bits();
+const KW_CHAOS: u64 = KeywordFlags::CHAOS.bits();
+const KW_MINE: u64 = KeywordFlags::MINE.bits();
+const KW_BRAND: u64 = KeywordFlags::BRAND.bits();
+const KW_TOTEM: u64 = KeywordFlags::TOTEM.bits();
+const KW_TRAP: u64 = KeywordFlags::TRAP.bits();
+
+const AURA_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::AURA)];
+const HERALD_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::HERALD)];
+const TRIGGERED_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::TRIGGERED)];
 
 /// Phrases that restrict a modifier to a damage mode or weapon (`modFlagList`).
 pub(super) static MOD_FLAGS: &[F] = &[
@@ -65,10 +80,31 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("with two handed melee weapons").flags(WEAPON_2H | WEAPON_MELEE | HIT),
     F::flag("with ranged weapons").flags(WEAPON_RANGED | HIT),
     F::flag("spell").flags(SPELL),
+    F::flag("for spells").flags(SPELL),
+    F::flag("for spell damage").flags(SPELL),
+    F::flag("with spell damage").flags(SPELL),
     F::flag("with spells").keywords(KW_SPELL),
     F::flag("with spell skills").keywords(KW_SPELL),
+    F::flag("with triggered spells")
+        .flags(SPELL)
+        .tags(TRIGGERED_SKILL),
+    F::flag("for attacks").flags(ATTACK),
+    F::flag("for attack damage").flags(ATTACK),
     F::flag("with attacks").keywords(KW_ATTACK),
     F::flag("with attack skills").keywords(KW_ATTACK),
+    F::flag("of aura skills").tags(AURA_SKILL),
+    F::flag("of herald skills").tags(HERALD_SKILL),
+    F::flag("with herald skills").tags(HERALD_SKILL),
+    F::flag("with mines").keywords(KW_MINE),
+    F::flag("with traps").keywords(KW_TRAP),
+    F::flag("with totems").keywords(KW_TOTEM),
+    F::flag("brand").keywords(KW_BRAND),
+    F::flag("with elemental skills").keywords(KW_FIRE | KW_COLD | KW_LIGHTNING),
+    F::flag("with cold skills").keywords(KW_COLD),
+    F::flag("with fire skills").keywords(KW_FIRE),
+    F::flag("with lightning skills").keywords(KW_LIGHTNING),
+    F::flag("with physical skills").keywords(KW_PHYSICAL),
+    F::flag("with chaos skills").keywords(KW_CHAOS),
     F::flag("melee").flags(MELEE),
     F::flag("with melee attacks").flags(MELEE),
     F::flag("with hits").keywords(KW_HIT),

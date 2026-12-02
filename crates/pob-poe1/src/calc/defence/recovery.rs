@@ -51,6 +51,18 @@ const REGEN_CONVERSIONS: [(&str, &str, &str); 2] = [
     ),
 ];
 
+fn scale_limit_tag(tag: &mut ModTag, multiplier: f64) {
+    let (limit, limit_total) = match tag {
+        ModTag::Multiplier(t) => (&mut t.limit, t.limit_total),
+        ModTag::PerStat(t) => (&mut t.limit, t.limit_total),
+        ModTag::PercentStat(t) => (&mut t.limit, t.limit_total),
+        _ => return,
+    };
+    if limit_total && let Some(cap) = limit {
+        *cap *= multiplier;
+    }
+}
+
 /// Adds the increased modifiers of `sources` to `target`, scaled by `multiplier`.
 fn add_converted_inc(env: &mut Env<'_>, sources: &[&str], target: &str, multiplier: f64) {
     let converted: Vec<Mod> = env
@@ -64,6 +76,9 @@ fn add_converted_inc(env: &mut Env<'_>, sources: &[&str], target: &str, multipli
             let mut m = entry.source_mod;
             target.clone_into(&mut m.name);
             m.value = ModValue::Number((value * multiplier).floor());
+            for tag in &mut m.tags {
+                scale_limit_tag(tag, multiplier);
+            }
             Some(m)
         })
         .collect();

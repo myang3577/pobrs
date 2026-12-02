@@ -1,8 +1,10 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
+use std::collections::HashSet;
+
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -14,9 +16,10 @@ use super::constants;
 use super::enemy;
 use super::error::CalcError;
 use super::gear::{self, SlotItem};
+use super::setup_items;
 use super::weapon;
 use crate::item::ParseOptions;
-use crate::mod_parser::{ModParser, parse_keystone};
+use crate::mod_parser::{ModParser, parse_keystone, parse_stats_strings};
 
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
@@ -60,11 +63,9 @@ fn find_class<'a>(
         .ok_or_else(|| CalcError::UnknownClass(name.unwrap_or_default().to_owned()))
 }
 
-fn add_lines(db: &mut ModDB<'_>, parser: &mut ModParser, lines: &str, source: &str) {
-    for line in lines.lines().filter(|line| !line.trim().is_empty()) {
-        for m in parser.parse(line).with_source(source).mods {
-            db.add_mod(m);
-        }
+fn add_lines(db: &mut ModDB<'_>, parser: &mut ModParser, stats: &[String], source: &str) {
+    for m in parse_stats_strings(parser, stats, source) {
+        db.add_mod(m);
     }
 }
 
@@ -77,9 +78,7 @@ fn add_node(
     let source = format!("Tree:{}", node.name);
     if let Some(over) = replaced {
         // Tattoos replace the node text.
-        for line in &over.lines {
-            add_lines(db, parser, line, &source);
-        }
+        add_lines(db, parser, &over.lines, &source);
         return;
     }
     if node.kind == NodeKind::Keystone
@@ -93,9 +92,7 @@ fn add_node(
     if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
         return;
     }
-    for stat in &node.stats {
-        add_lines(db, parser, stat, &source);
-    }
+    add_lines(db, parser, &node.stats, &source);
 }
 
 /// Adds the stats of the selected mastery effects of allocated mastery nodes.
@@ -115,9 +112,49 @@ fn add_masteries(
             continue;
         };
         let source = format!("Tree:{}", node.name);
-        for stat in tree.mastery_effect_stats(*effect_id).unwrap_or_default() {
-            add_lines(db, parser, stat, &source);
+        if let Some(stats) = tree.mastery_effect_stats(*effect_id) {
+            add_lines(db, parser, stats, &source);
         }
+    }
+}
+
+fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
+    let (mut notables, mut keystones, mut masteries, mut life_masteries) = (0u32, 0u32, 0u32, 0u32);
+    let mut mastery_types: HashSet<&str> = HashSet::new();
+    for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
+        match node.kind {
+            NodeKind::Notable => notables += 1,
+            NodeKind::Keystone => keystones += 1,
+            NodeKind::Mastery => {
+                masteries += 1;
+                mastery_types.insert(node.name.as_str());
+                if node.name == "Life Mastery" {
+                    life_masteries += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    for (name, count) in [
+        ("AllocatedNotable", notables),
+        ("AllocatedKeystone", keystones),
+        ("AllocatedMastery", masteries),
+        ("AllocatedLifeMastery", life_masteries),
+    ] {
+        if count > 0 {
+            db.add_mod(Mod::number(
+                &format!("Multiplier:{name}"),
+                ModType::Base,
+                f64::from(count),
+            ));
+        }
+    }
+    if !mastery_types.is_empty() {
+        db.add_mod(Mod::number(
+            "Multiplier:AllocatedMasteryType",
+            ModType::Base,
+            f64::from(u32::try_from(mastery_types.len()).unwrap_or(u32::MAX)),
+        ));
     }
 }
 
@@ -246,12 +283,15 @@ pub(super) fn build_env<'a>(
         add_node(&mut db, &mut parser, node, replaced);
     }
     add_masteries(&mut db, &mut parser, tree, spec);
+    add_tree_multipliers(&mut db, tree, spec);
     let options = ParseOptions {
         bases: gear::item_bases(data),
         ..ParseOptions::default()
     };
+    let allow_ring3 = db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
     let mut item_entries: Vec<_> = gear::equipped(doc, spec)
         .into_iter()
+        .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
         .map(|(slot, raw)| gear::process(&slot, raw, data, &options, &mut parser))
         .collect();
     item_entries = gear::filter_abyssal(item_entries);
@@ -262,7 +302,10 @@ pub(super) fn build_env<'a>(
         .filter_map(|m| m.value.as_number())
         .sum();
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
+    setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
+    setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, &mut parser, tree, spec, &item_entries);
+    setup_items::record_item_metadata(&mut db, &item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {
