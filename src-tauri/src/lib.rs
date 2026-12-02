@@ -167,6 +167,7 @@ pub fn run() -> Result<(), tauri::Error> {
             get_build_view,
             tree_view::get_tree_viewport_data,
             base_items::list_base_items,
+            base_items::list_uniques,
             gems::list_gems,
             edit::toggle_passive_node,
             edit::preview_node_toggle,

@@ -1,6 +1,6 @@
-//! Tauri command that lists base items for the item creator.
+//! Tauri commands that list base items and unique items for the item creator.
 
-use pob_app::BaseItemOption;
+use pob_app::{BaseItemOption, UniqueItemOption};
 use pob_core::Game;
 use tauri::State;
 
@@ -11,6 +11,11 @@ impl DesktopState {
     pub(crate) fn list_base_items(&self, game: Game) -> Result<Vec<BaseItemOption>, String> {
         Ok(self.lock()?.list_base_items(game))
     }
+
+    /// Lists the unique items of a game. The list is empty when no data is loaded.
+    pub(crate) fn list_uniques(&self, game: Game) -> Result<Vec<UniqueItemOption>, String> {
+        Ok(self.lock()?.list_uniques(game))
+    }
 }
 
 #[tauri::command]
@@ -19,4 +24,12 @@ pub(crate) async fn list_base_items(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<BaseItemOption>, String> {
     run_blocking(state, move |desktop| desktop.list_base_items(game)).await
+}
+
+#[tauri::command]
+pub(crate) async fn list_uniques(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<UniqueItemOption>, String> {
+    run_blocking(state, move |desktop| desktop.list_uniques(game)).await
 }

@@ -27,7 +27,7 @@ mod sets;
 #[cfg(test)]
 mod sets_tests;
 
-pub use base_items::BaseItemOption;
+pub use base_items::{BaseItemOption, UniqueItemOption};
 pub use gems::GemOption;
 use history::History;
 

@@ -6,7 +6,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BaseItemOption, BuildView, Game } from "../backend/types";
+import type { BaseItemOption, BuildView, Game, UniqueItemOption } from "../backend/types";
 import type { BuildEdits } from "../state/use-build-edits";
 import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
 import { ItemEditor } from "./items/ItemEditor";
@@ -23,10 +23,18 @@ interface ItemsTabProps {
   readonly loaded: boolean;
   readonly edits: BuildEdits;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
+  readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
 }
 
 /** Equipped items of the active item set with raw text preview, paste-equip, and unequip. */
-function ItemsTab({ build, game, loaded, edits, listBaseItems }: ItemsTabProps): JSX.Element {
+function ItemsTab({
+  build,
+  game,
+  loaded,
+  edits,
+  listBaseItems,
+  listUniques,
+}: ItemsTabProps): JSX.Element {
   const items = build?.items ?? [];
   const [slot, setSlot] = useState("");
   const selected = items.find((item) => item.slot === slot) ?? items[0];
@@ -51,6 +59,7 @@ function ItemsTab({ build, game, loaded, edits, listBaseItems }: ItemsTabProps):
         game={game}
         loaded={loaded}
         listBaseItems={listBaseItems}
+        listUniques={listUniques}
         canEdit={build !== undefined}
         onEquip={edits.handleEquipCustomItem}
         onEquipped={setSlot}

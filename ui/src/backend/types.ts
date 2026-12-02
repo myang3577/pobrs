@@ -57,6 +57,15 @@ interface BaseItemOption {
   readonly default_slot: string | null;
 }
 
+/** A unique item that the unique browser offers. `raw` is the item text, ready to equip. */
+interface UniqueItemOption {
+  readonly name: string;
+  readonly base_name: string;
+  readonly item_type: string;
+  readonly default_slot: string | null;
+  readonly raw: string;
+}
+
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
 
@@ -265,6 +274,8 @@ interface IpcClient {
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
   /** The visible base items of the game, sorted by type, required level, and name. */
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
+  /** The unique items of the game, sorted by name. Empty when its data is not loaded. */
+  listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
@@ -352,5 +363,6 @@ export type {
   TreeJewelSocketView,
   TreeNodeKind,
   TreeNodeView,
+  UniqueItemOption,
   UpdateGemInput,
 };

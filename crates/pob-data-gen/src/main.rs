@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes};
+use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes, parse_uniques_dir};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
 
@@ -93,6 +93,7 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "bases_with_charm_limit": data.bases.iter().filter(|b| b.charm_limit.is_some()).count(),
         "bases_with_quality": data.bases.iter().filter(|b| b.quality.is_some()).count(),
         "rune_count": data.runes.len(),
+        "unique_count": data.uniques.len(),
         "bases_with_implicit_mod_types": data
             .bases
             .iter()
@@ -147,11 +148,8 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(&summary, out)
 }
 
-/// Replaces the `runes` table of a game data file with the runes of `ModRunes.lua`.
-fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
-    let lua = fs::read_to_string(runes_path)
-        .map_err(|err| format!("failed to read {}: {err}", runes_path.display()))?;
-    let runes = parse_mod_runes(&lua)?;
+/// Replaces one top-level table of a game data file, then validates the file.
+fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> Result<(), String> {
     let bytes = fs::read(data_path)
         .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
     let mut data: serde_json::Value = serde_json::from_slice(&bytes)
@@ -160,14 +158,29 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
         .as_object_mut()
         .ok_or_else(|| "game data is not a JSON object".to_owned())?;
     object.insert(
-        "runes".to_owned(),
-        serde_json::to_value(&runes).map_err(|err| format!("failed to encode runes: {err}"))?,
+        key.to_owned(),
+        serde_json::to_value(table).map_err(|err| format!("failed to encode {key}: {err}"))?,
     );
     let text = serde_json::to_string(&data)
         .map_err(|err| format!("failed to serialize game data: {err}"))?;
     fs::write(data_path, text)
         .map_err(|err| format!("failed to write {}: {err}", data_path.display()))?;
     GameDataBundle::from_path(data_path).map(|_| ())
+}
+
+/// Replaces the `runes` table of a game data file with the runes of `ModRunes.lua`.
+fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
+    let lua = fs::read_to_string(runes_path)
+        .map_err(|err| format!("failed to read {}: {err}", runes_path.display()))?;
+    replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
+}
+
+/// Replaces the `uniques` table of a game data file with the uniques of a `Data/Uniques` directory.
+fn merge_uniques(data_path: &Path, uniques_dir: &Path) -> Result<usize, String> {
+    let bases = GameDataBundle::from_path(data_path)?.bases;
+    let uniques = parse_uniques_dir(uniques_dir, &bases)?;
+    replace_table(data_path, "uniques", &uniques)?;
+    Ok(uniques.len())
 }
 
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
@@ -178,10 +191,14 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, data, runes] if cmd == "merge-runes" => {
             merge_runes(Path::new(data), Path::new(runes))
         }
+        [cmd, data, dir] if cmd == "merge-uniques" => {
+            let count = merge_uniques(Path::new(data), Path::new(dir))?;
+            write_json(&json!({ "unique_count": count }), out)
+        }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | merge-runes \
-                  <game-data.json> <ModRunes.lua>"
+                  <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> <uniques-dir>"
                 .to_owned(),
         ),
     }

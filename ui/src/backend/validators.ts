@@ -18,6 +18,7 @@ import type {
   ItemView,
   NamedSetSummary,
   SkillGroupView,
+  UniqueItemOption,
 } from "./types";
 import {
   expectArray,
@@ -223,30 +224,42 @@ function parseSavedBuildNames(value: unknown, command: string): readonly string[
   return value;
 }
 
-function parseBaseItemOptions(value: unknown, command: string): readonly BaseItemOption[] {
+/** The entries of an array payload as records. `noun` is the singular name of an entry. */
+function expectRecords(
+  value: unknown,
+  command: string,
+  noun: string,
+): readonly Readonly<Record<string, unknown>>[] {
   if (!Array.isArray(value)) {
-    throw invalidResponse(command, "expected an array of base items");
+    throw invalidResponse(command, `expected an array of ${noun}s`);
   }
-  return value.map((entry: unknown) => {
-    const obj = expectRecord(entry, command, "base item");
-    return {
-      default_slot: expectNullableString(obj, "default_slot", command),
-      item_type: expectString(obj, "item_type", command),
-      name: expectString(obj, "name", command),
-      req_level: expectNumber(obj, "req_level", command),
-      sub_type: expectNullableString(obj, "sub_type", command),
-    };
-  });
+  return value.map((entry: unknown) => expectRecord(entry, command, noun));
+}
+
+function parseBaseItemOptions(value: unknown, command: string): readonly BaseItemOption[] {
+  return expectRecords(value, command, "base item").map((obj) => ({
+    default_slot: expectNullableString(obj, "default_slot", command),
+    item_type: expectString(obj, "item_type", command),
+    name: expectString(obj, "name", command),
+    req_level: expectNumber(obj, "req_level", command),
+    sub_type: expectNullableString(obj, "sub_type", command),
+  }));
+}
+
+function parseUniqueItemOptions(value: unknown, command: string): readonly UniqueItemOption[] {
+  return expectRecords(value, command, "unique item").map((obj) => ({
+    base_name: expectString(obj, "base_name", command),
+    default_slot: expectNullableString(obj, "default_slot", command),
+    item_type: expectString(obj, "item_type", command),
+    name: expectString(obj, "name", command),
+    raw: expectString(obj, "raw", command),
+  }));
 }
 
 const GEM_COLORS: readonly GemColor[] = ["dex", "int", "none", "str"];
 
 function parseGemOptions(value: unknown, command: string): readonly GemOption[] {
-  if (!Array.isArray(value)) {
-    throw invalidResponse(command, "expected an array of gems");
-  }
-  return value.map((entry: unknown) => {
-    const obj = expectRecord(entry, command, "gem");
+  return expectRecords(value, command, "gem").map((obj) => {
     const color = GEM_COLORS.find((candidate) => candidate === obj["color"]);
     if (color === undefined) {
       throw invalidResponse(command, "expected 'color' to be str, dex, int, or none");
@@ -279,5 +292,6 @@ export {
   parseGemOptions,
   parseOptionalBuildView,
   parseSavedBuildNames,
+  parseUniqueItemOptions,
 };
 export { parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree-validators";

@@ -98,6 +98,15 @@ const VALID_TREE = {
 const VALID_BASES = [
   { default_slot: "Ring 1", item_type: "Ring", name: "Steel Ring", req_level: 1, sub_type: null },
 ];
+const VALID_UNIQUES = [
+  {
+    base_name: "Leather Belt",
+    default_slot: "Belt",
+    item_type: "Belt",
+    name: "Headhunter",
+    raw: "Rarity: UNIQUE\nHeadhunter\nLeather Belt",
+  },
+];
 const VALID_GEMS = [
   {
     color: "int",
@@ -130,6 +139,9 @@ function responseFor(command: string): unknown {
     }
     case "list_base_items": {
       return VALID_BASES;
+    }
+    case "list_uniques": {
+      return VALID_UNIQUES;
     }
     case "list_gems": {
       return VALID_GEMS;
@@ -172,6 +184,7 @@ describe("ipc client", () => {
     await client.getBuildView();
     await client.getTreeViewportData("poe2");
     await expect(client.listBaseItems("poe1")).resolves.toStrictEqual(VALID_BASES);
+    await expect(client.listUniques("poe1")).resolves.toStrictEqual(VALID_UNIQUES);
     await expect(client.listGems("poe2")).resolves.toStrictEqual(VALID_GEMS);
 
     expect(invoke.mock.calls).toStrictEqual([
@@ -182,6 +195,7 @@ describe("ipc client", () => {
       ["get_build_view"],
       ["get_tree_viewport_data", { game: "poe2" }],
       ["list_base_items", { game: "poe1" }],
+      ["list_uniques", { game: "poe1" }],
       ["list_gems", { game: "poe2" }],
     ]);
   });
@@ -330,6 +344,21 @@ describe("ipc client", () => {
     invoke.mockResolvedValueOnce([{ ...VALID_BASES[0], req_level: "1" }]);
     await expect(client.listBaseItems("poe1")).rejects.toThrow(
       "Invalid IPC response for list_base_items: expected 'req_level' to be a finite number",
+    );
+  });
+
+  it("rejects malformed unique item payloads", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+
+    invoke.mockResolvedValueOnce([{ ...VALID_UNIQUES[0], raw: 1 }]);
+    await expect(client.listUniques("poe1")).rejects.toThrow(
+      "Invalid IPC response for list_uniques: expected 'raw' to be a string",
+    );
+    invoke.mockResolvedValueOnce({});
+    await expect(client.listUniques("poe1")).rejects.toThrow(
+      "Invalid IPC response for list_uniques: expected an array of unique items",
     );
   });
 

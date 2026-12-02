@@ -1,7 +1,7 @@
 // Demo fixtures mirror the JSON that the Rust commands return, including null and field order.
 /* oxlint-disable eslint/no-magic-numbers, eslint/sort-keys, unicorn/no-null */
 
-import type { BaseItemOption, Game } from "../types";
+import type { BaseItemOption, Game, UniqueItemOption } from "../types";
 
 /** Equipment slot of each item type. It mirrors the Rust mapping for the sample types. */
 const SLOT_OF_TYPE: Readonly<Record<string, string>> = {
@@ -79,4 +79,97 @@ function mockBaseItems(game: Game): readonly BaseItemOption[] {
   );
 }
 
-export { mockBaseItems };
+interface UniqueSpec {
+  readonly name: string;
+  readonly base: string;
+  readonly type: string;
+}
+
+function unique(spec: UniqueSpec, lines: readonly string[]): UniqueItemOption {
+  return {
+    name: spec.name,
+    base_name: spec.base,
+    item_type: spec.type,
+    default_slot: SLOT_OF_TYPE[spec.type] ?? null,
+    raw: ["Rarity: UNIQUE", spec.name, spec.base, ...lines].join("\n"),
+  };
+}
+
+const POE1_UNIQUES: readonly UniqueItemOption[] = [
+  unique({ name: "Mageblood", base: "Heavy Belt", type: "Belt" }, [
+    "Implicits: 1",
+    "(20-30)% increased Stun Duration on Enemies",
+    "Magic Utility Flasks applied to you have (40-60)% increased Effect",
+    "Magic Utility Flasks cannot be used",
+  ]),
+  unique({ name: "Headhunter", base: "Leather Belt", type: "Belt" }, [
+    "Implicits: 1",
+    "+(25-40) to maximum Life",
+    "+(40-55) to Strength",
+    "+(40-55) to Dexterity",
+    "When you Kill a Rare monster, you gain its Modifiers for 20 seconds",
+  ]),
+  unique({ name: "Astramentis", base: "Stellar Amulet", type: "Amulet" }, [
+    "Implicits: 1",
+    "+(80-100) to all Attributes",
+    "(8-12)% increased Mana Regeneration Rate",
+    "-4 to Strength",
+  ]),
+  unique({ name: "Kalandra's Touch", base: "Ring", type: "Ring" }, [
+    "Implicits: 0",
+    "Reflects your other Ring",
+  ]),
+  unique({ name: "Tabula Rasa", base: "Simple Robe", type: "Body Armour" }, [
+    "Implicits: 0",
+    "Has 6 White Sockets",
+  ]),
+  unique({ name: "Brutal Restraint", base: "Timeless Jewel", type: "Jewel" }, [
+    "Limited to: 1",
+    "Commanded leadership over (10000-18000) warriors under Asenath",
+  ]),
+];
+
+const POE2_UNIQUES: readonly UniqueItemOption[] = [
+  unique({ name: "Ingenuity", base: "Heavy Belt", type: "Belt" }, [
+    "Implicits: 1",
+    "(20-30)% increased Stun Threshold",
+    "+(20-30) to Intelligence",
+    "(20-30)% increased Rarity of Items found",
+  ]),
+  unique({ name: "Mageblood", base: "Utility Belt", type: "Belt" }, [
+    "Implicits: 1",
+    "Charms applied to you have (40-60)% increased Effect",
+  ]),
+  unique({ name: "Headhunter", base: "Heavy Belt", type: "Belt" }, [
+    "Implicits: 0",
+    "+(20-30) to Strength",
+    "+(20-30) to Dexterity",
+    "When you Kill a Rare monster, you gain its Modifiers for 20 seconds",
+  ]),
+  unique({ name: "Astramentis", base: "Stellar Amulet", type: "Amulet" }, [
+    "Implicits: 1",
+    "+(10-16) to all Attributes",
+  ]),
+  unique({ name: "Kalandra's Touch", base: "Ring", type: "Ring" }, [
+    "Implicits: 0",
+    "Reflects your other Ring",
+  ]),
+  unique({ name: "Atziri's Foible", base: "Mana Flask", type: "Flask" }, [
+    "Implicits: 0",
+    "Recover (50-60)% of maximum Mana",
+  ]),
+];
+
+/** Sample uniques, sorted like the Rust command: name, then base name. */
+function mockUniques(game: Game): readonly UniqueItemOption[] {
+  let uniques = POE1_UNIQUES;
+  if (game === "poe2") {
+    uniques = POE2_UNIQUES;
+  }
+  return uniques.toSorted(
+    (left, right) =>
+      left.name.localeCompare(right.name) || left.base_name.localeCompare(right.base_name),
+  );
+}
+
+export { mockBaseItems, mockUniques };

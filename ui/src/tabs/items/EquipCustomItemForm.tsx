@@ -7,9 +7,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BaseItemOption, Game } from "../../backend/types";
+import type { BaseItemOption, Game, UniqueItemOption } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
 import { BaseItemPicker } from "./BaseItemPicker";
+import { UniqueBrowser } from "./UniqueBrowser";
 import { slotsForGame } from "../../header/game-metadata";
 import { useGameList } from "../use-game-list";
 import { useState } from "react";
@@ -18,6 +19,7 @@ interface EquipCustomItemFormProps {
   readonly game: Game;
   readonly loaded: boolean;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
+  readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   readonly canEdit: boolean;
   readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
   readonly onEquipped: (slot: string) => void;
@@ -35,6 +37,7 @@ function EquipCustomItemForm({
   game,
   loaded,
   listBaseItems,
+  listUniques,
   canEdit,
   onEquip,
   onEquipped,
@@ -106,6 +109,13 @@ function EquipCustomItemForm({
         Create from Base
       </button>
       {creating && <BaseItemPicker bases={bases} onPick={handlePick} />}
+      <UniqueBrowser
+        game={game}
+        loaded={loaded}
+        listUniques={listUniques}
+        disabled={!canEdit}
+        onPick={handlePick}
+      />
       <label>
         Paste item text
         <textarea
