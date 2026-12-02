@@ -5,6 +5,7 @@
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
 mod forms;
+mod gem_level;
 mod scan;
 mod special;
 mod special_extra;
@@ -13,8 +14,9 @@ mod tables;
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
 
 use forms::{Form, Parsed, parse_form};
+use gem_level::parse_gem_level_line;
 use scan::{scan, squash};
-use special::{parse_gem_level_line, parse_special_line};
+use special::parse_special_line;
 use tables::{
     CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS, WEAPON_MOD_FLAGS,
 };
@@ -47,11 +49,8 @@ impl ParseResult {
 #[must_use]
 pub fn parse_mod(line: &str) -> ParseResult {
     let lower = squash(&line.to_lowercase());
-    if let Some(name) = KEYSTONES.iter().find(|name| name.to_lowercase() == lower) {
-        return ParseResult {
-            mods: keystone_mods(name),
-            unparsed_remainder: None,
-        };
+    if let Some(result) = parse_keystone_line(&lower) {
+        return result;
     }
     if let Some(result) = parse_special(&lower) {
         return result;
@@ -69,6 +68,29 @@ pub fn parse_mod(line: &str) -> ParseResult {
         return ParseResult::unparsed(&lower);
     };
     build_mods(parsed)
+}
+
+fn parse_keystone_line(lower: &str) -> Option<ParseResult> {
+    let (body, using_flask) = if let Some(stem) = lower
+        .strip_suffix(" during flask effect")
+        .or_else(|| lower.strip_suffix(" during effect"))
+    {
+        (stem, true)
+    } else {
+        (lower, false)
+    };
+    let stem = body.strip_prefix("grants ").unwrap_or(body);
+    let name = KEYSTONES.iter().find(|name| name.to_lowercase() == stem)?;
+    let mut mods = keystone_mods(name);
+    if using_flask {
+        for m in &mut mods {
+            m.tags.push(ModTag::condition("UsingFlask"));
+        }
+    }
+    Some(ParseResult {
+        mods,
+        unparsed_remainder: None,
+    })
 }
 
 /// Parses lines with fixed wording: charm slots.

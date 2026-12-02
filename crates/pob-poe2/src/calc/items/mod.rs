@@ -1,31 +1,23 @@
 //! Equipped items (`CalcSetup.lua` item loop and `Item.lua` `BuildModList` upstream).
 
+mod consumables;
 mod gear;
+mod local_mods;
 
+pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
+use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
-use gear::{Locals, record_base_equipment, record_flask};
+use gear::{Locals, record_base_equipment};
+use local_mods::{is_local_item_mod, needs_hand_condition};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use std::collections::BTreeMap;
 
 use super::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
 use crate::item::{Item, LineFlag, ModLine, apply_range};
 use crate::mod_parser::parse_mod_with_source;
-
-/// Stat names that change the defences of an armour piece when they are local to it.
-const LOCAL_DEFENCES: &[&str] = &[
-    "Armour",
-    "Evasion",
-    "EnergyShield",
-    "ArmourAndEvasion",
-    "ArmourAndEnergyShield",
-    "EvasionAndEnergyShield",
-    "Defences",
-    "EvasionPerLevel",
-    "EnergyShieldPerLevel",
-    "WardPerLevel",
-];
 
 /// Returns whether a slot counts for the active weapon set.
 pub(super) fn slot_in_use(name: &str, second_set: bool) -> bool {
@@ -47,6 +39,34 @@ pub(super) struct DeferredBondedItem {
     bonded_lines: Vec<(String, String)>,
 }
 
+fn record_consumable_slot(
+    env: &mut Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    slot_name: &str,
+    item_id: u32,
+    active: bool,
+) {
+    let is_flask = slot_name.starts_with("Flask");
+    let is_charm = slot_name.starts_with("Charm");
+    if !is_flask && !is_charm {
+        return;
+    }
+    let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
+        return;
+    };
+    let item = read_item(raw);
+    let Some(base) = find_base(data, &item) else {
+        return;
+    };
+    if is_flask {
+        record_flask(env, slot_name, &item, base);
+    }
+    if active {
+        record_active_consumable(env, slot_name, &item, base, is_charm);
+    }
+}
+
 /// Adds the mods of every equipped item, returning items with `Bonded:` lines to finalize
 /// after tree allocations and all item slots have been processed.
 pub(super) fn apply_items(
@@ -66,14 +86,7 @@ pub(super) fn apply_items(
     )
     .unwrap_or(0);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
-        if slot.name.starts_with("Flask")
-            && let Some(raw) = doc.items.iter().find(|i| i.id == slot.item_id)
-        {
-            let item = read_item(raw);
-            if let Some(base) = find_base(data, &item) {
-                record_flask(env, &slot.name, &item, base);
-            }
-        }
+        record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
         if !slot_in_use(&slot.name, set.use_second_weapon_set) {
             continue;
         }
@@ -100,7 +113,11 @@ pub(super) fn finalize_bonded_items(
     if deferred.is_empty() {
         return;
     }
-    let can_use_bonded = env.db.flag(&["CanUseBonded"], &EvalConfig::default());
+    let tree_cfg = EvalConfig {
+        source: Some("Tree".to_owned()),
+        ..EvalConfig::default()
+    };
+    let can_use_bonded = env.db.flag(&["CanUseBonded"], &tree_cfg);
     for mut item in deferred {
         if can_use_bonded {
             for (raw_line, body) in &item.bonded_lines {
@@ -120,8 +137,26 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
     let item = read_item(raw);
     let source = format!("Item:{}", item.name);
     if item.name.contains("Grand Spectrum") {
+        let spectrum_mod =
+            Mod::number("Multiplier:GrandSpectrum", ModType::Base, 1.0).with_source(&source);
+        env.db.add_mod(spectrum_mod);
+        let mod_entry = BTreeMap::from([
+            (
+                "name".to_owned(),
+                ModValue::Text("Multiplier:GrandSpectrum".to_owned()),
+            ),
+            ("type".to_owned(), ModValue::Text("BASE".to_owned())),
+            ("value".to_owned(), ModValue::Number(1.0)),
+            ("source".to_owned(), ModValue::Text(source.clone())),
+        ]);
+        let list_entry = BTreeMap::from([("mod".to_owned(), ModValue::ListEntry(mod_entry))]);
         env.db.add_mod(
-            Mod::number("Multiplier:GrandSpectrum", ModType::Base, 1.0).with_source(&source),
+            Mod::new(
+                "MinionModifier",
+                ModType::List,
+                ModValue::ListEntry(list_entry),
+            )
+            .with_source(&source),
         );
     }
     let socketed = socketed_effect(&item);
@@ -157,8 +192,11 @@ fn socketed_effect(item: &Item) -> f64 {
                 "reduced" => -1.0,
                 _ => return None,
             };
-            rest.ends_with("effect of Socketed Items")
-                .then(|| number.trim().parse::<f64>().ok().map(|n| n * sign))?
+            (rest.ends_with("effect of Socketed Items")
+                || rest.ends_with("effect of Socketed Augment Items")
+                || rest.ends_with("effect of Socketed Runes")
+                || rest.ends_with("effect of Socketed Soul Cores"))
+            .then(|| number.trim().parse::<f64>().ok().map(|n| n * sign))?
         })
         .sum();
     1.0 + percent / 100.0
@@ -234,16 +272,17 @@ fn apply_item(
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
     let item = read_item(raw);
-    let source_item = if item.name.contains("Kalandra's Touch") {
+    let is_kalandra = item.name.contains("Kalandra's Touch");
+    let source_item = if is_kalandra {
         opposite_ring(slot, set, doc)
             .map(read_item)
             .filter(|other| !other.name.contains("Kalandra's Touch"))
     } else {
         None
     };
-    let mod_item = source_item.as_ref().unwrap_or(&item);
     let base = find_base(data, &item);
-    let filled = mod_item
+    let filled_source = source_item.as_ref().unwrap_or(&item);
+    let filled = filled_source
         .runes
         .iter()
         .filter(|r| !r.is_empty() && *r != "None");
@@ -267,21 +306,13 @@ fn apply_item(
     };
     let mut locals = Locals::default();
     let mut bonded_lines = Vec::new();
-    let socketed = socketed_effect(mod_item);
-    for line in mod_item
-        .active_lines()
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-    {
-        let text = line_text(line, socketed);
-        if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
-            continue;
+    if is_kalandra {
+        if let Some(other) = &source_item {
+            apply_item_lines(env, &ctx, other, &mut locals, &mut bonded_lines);
         }
-        if let Some(body) = strip_bonded(&text) {
-            bonded_lines.push((text.clone(), body.to_owned()));
-        } else {
-            apply_line(env, &ctx, &text, &mut locals);
-        }
+        apply_extra_skill_only(env, &ctx, &item);
+    } else {
+        apply_item_lines(env, &ctx, &item, &mut locals, &mut bonded_lines);
     }
     if !bonded_lines.is_empty() {
         return Some(DeferredBondedItem {
@@ -294,6 +325,50 @@ fn apply_item(
     }
     finalize_item(env, slot, &item, base, &ctx, &locals);
     None
+}
+
+fn apply_item_lines(
+    env: &mut Env,
+    ctx: &ItemContext,
+    source_item: &Item,
+    locals: &mut Locals,
+    bonded_lines: &mut Vec<(String, String)>,
+) {
+    let socketed = socketed_effect(source_item);
+    for line in source_item
+        .active_lines()
+        .into_iter()
+        .filter(|l| !l.has(LineFlag::Disabled))
+    {
+        let text = line_text(line, socketed);
+        if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
+            continue;
+        }
+        if let Some(body) = strip_bonded(&text) {
+            bonded_lines.push((text.clone(), body.to_owned()));
+        } else {
+            apply_line(env, ctx, &text, locals);
+        }
+    }
+}
+
+fn apply_extra_skill_only(env: &mut Env, ctx: &ItemContext, item: &Item) {
+    let socketed = socketed_effect(item);
+    for line in item
+        .active_lines()
+        .into_iter()
+        .filter(|l| !l.has(LineFlag::Disabled))
+    {
+        let text = line_text(line, socketed);
+        let parsed = parse_mod_with_source(&text, &ctx.source);
+        if parsed.is_complete() {
+            for m in parsed.mods {
+                if m.name == "ExtraSkill" {
+                    env.db.add_mod(m);
+                }
+            }
+        }
+    }
 }
 
 fn finalize_item(
@@ -326,70 +401,6 @@ fn finalize_item(
             ctx.hand_condition,
         );
     }
-}
-
-fn needs_hand_condition(m: &Mod) -> bool {
-    let valid_kw = m.keyword_flags.is_empty() || m.keyword_flags == KeywordFlags::ATTACK;
-    if !valid_kw {
-        return false;
-    }
-    let single_crit = m.tags.len() == 1
-        && matches!(&m.tags[0], ModTag::Condition { var, neg: false } if var == "CriticalStrike");
-    if matches!(m.name.as_str(), "PoisonChance" | "BleedChance")
-        && !m.flags.contains(ModFlags::SPELL)
-        && (m.tags.is_empty() || single_crit)
-    {
-        return true;
-    }
-    if !m.tags.is_empty() {
-        return false;
-    }
-    (matches!(m.name.as_str(), "Accuracy" | "CritMultiplier") && m.flags.is_empty())
-        || (m.name == "ImpaleChance" && !m.flags.contains(ModFlags::SPELL))
-        || (matches!(
-            m.name.as_str(),
-            "LifeOnHit" | "ManaOnHit" | "PhysicalDamageLifeLeech" | "PhysicalDamageManaLeech"
-        ) && m.flags == ModFlags::ATTACK)
-}
-
-fn is_local_item_mod(ctx: &ItemContext, m: &Mod, locals: &mut Locals, lower: &str) -> bool {
-    if is_local_spirit(m) {
-        match ctx.spirit_source {
-            SpiritSource::Header => return true,
-            SpiritSource::Base => {
-                locals.add(m);
-                return true;
-            }
-            SpiritSource::None => {}
-        }
-    }
-    if m.name == "NoAttributeRequirements" && m.mod_type == ModType::Flag {
-        locals.no_attr_reqs = true;
-        return true;
-    }
-    if m.name == "AttributeRequirementsConverted" && m.mod_type == ModType::Flag {
-        locals.attr_reqs_converted = true;
-        return true;
-    }
-    if is_local_req(m) {
-        locals.add(m);
-        return true;
-    }
-    let local_block = m.name == "BlockChance"
-        && matches!(m.mod_type, ModType::Base | ModType::Inc)
-        && m.flags.is_empty()
-        && m.keyword_flags.is_empty()
-        && m.tags.is_empty()
-        && !lower.contains("global")
-        && !lower.contains("equipped");
-    if (ctx.is_armour && is_local_defence(m, lower))
-        || (ctx.is_shield && local_block)
-        || (ctx.is_weapon && is_local_weapon(m, lower))
-    {
-        locals.add(m);
-        return true;
-    }
-    false
 }
 
 fn route_weapon_or_global(
@@ -454,57 +465,4 @@ fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals)
         return;
     }
     apply_mod_body(env, ctx, text, text, locals);
-}
-
-fn is_local_req(m: &Mod) -> bool {
-    matches!(
-        m.name.as_str(),
-        "StrRequirement"
-            | "DexRequirement"
-            | "IntRequirement"
-            | "AttributeRequirementsConvertedToStrength"
-            | "AttributeRequirementsConvertedToDexterity"
-            | "AttributeRequirementsConvertedToIntelligence"
-    ) && matches!(m.mod_type, ModType::Base | ModType::Inc)
-        && m.tags.is_empty()
-}
-
-/// Spirit mods on an item with a spirit value are part of that value (`spiritValue` upstream).
-fn is_local_spirit(m: &Mod) -> bool {
-    m.name == "Spirit"
-        && matches!(m.mod_type, ModType::Base | ModType::Inc)
-        && m.flags.is_empty()
-        && m.tags.is_empty()
-}
-
-fn is_local_defence(m: &Mod, lower_text: &str) -> bool {
-    LOCAL_DEFENCES.contains(&m.name.as_str())
-        && matches!(m.mod_type, ModType::Base | ModType::Inc)
-        && m.flags.is_empty()
-        && m.keyword_flags.is_empty()
-        && m.tags.is_empty()
-        && !lower_text.contains("global")
-        && !lower_text.contains("equipped")
-}
-
-fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
-    if !m.tags.is_empty() || lower_text.contains("global") {
-        return false;
-    }
-    let is_damage_add = m.mod_type == ModType::Base
-        && WEAPON_DAMAGE
-            .iter()
-            .any(|kind| m.name == format!("{kind}Min") || m.name == format!("{kind}Max"));
-    let is_phys_inc =
-        m.mod_type == ModType::Inc && m.name == "PhysicalDamage" && m.flags.is_empty();
-    let is_speed = m.mod_type == ModType::Inc && m.name == "Speed" && m.flags == ModFlags::ATTACK;
-    let is_reload_speed =
-        m.mod_type == ModType::Inc && m.name == "ReloadSpeed" && m.flags == ModFlags::ATTACK;
-    let is_crit = m.name == "CritChance" && m.flags.is_empty() && lower_text.contains("critical");
-    let is_local_inc = m.mod_type == ModType::Inc
-        && (m.name == "LocalElementalDamage"
-            || WEAPON_DAMAGE
-                .iter()
-                .any(|kind| m.name == format!("Local{kind}Damage")));
-    is_damage_add || is_phys_inc || is_speed || is_reload_speed || is_crit || is_local_inc
 }

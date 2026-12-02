@@ -67,6 +67,8 @@ pub(super) struct Env {
     pub gear: Gear,
     /// Names of notables or keystones that items allocate (`Allocates <name>`).
     pub allocates: Vec<String>,
+    /// Passive node IDs already allocated by the tree or granted by `Allocates`.
+    pub allocated_nodes: BTreeSet<u32>,
     /// Keystones whose tree node stats have already been merged.
     pub applied_keystones: BTreeSet<String>,
     /// Attribute requirements of enabled non-support gems (`requirementsTableGems`).
@@ -138,6 +140,7 @@ pub(super) fn build_env(
         config: view,
         gear: Gear::default(),
         allocates: Vec::new(),
+        allocated_nodes: BTreeSet::new(),
         applied_keystones: BTreeSet::new(),
         gem_reqs: Vec::new(),
         support_gem_reqs: [0.0; 3],

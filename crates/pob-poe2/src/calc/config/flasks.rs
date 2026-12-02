@@ -1,0 +1,318 @@
+//! Active flask and charm buff application (`CalcPerform.lua:1580-1865`).
+
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+
+use super::super::buffs::merge_mod;
+use super::super::defence::charm_limits;
+use super::super::items::{ActiveConsumable, ConsumableKind, ConsumableRarity};
+use super::super::setup::Env;
+
+fn slot_order(slot: &str) -> u32 {
+    slot.split_whitespace()
+        .last()
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0)
+}
+
+fn scale_mods(env: &Env, mods: &[Mod], effect_mod: f64) -> Vec<Mod> {
+    if (effect_mod - 1.0).abs() < 1e-12 {
+        return mods.to_vec();
+    }
+    let mut temp = ModDB::with_parent(&env.db);
+    temp.scale_add_list(mods, effect_mod);
+    let mut out = Vec::with_capacity(mods.len());
+    for m in mods {
+        let mut found = None;
+        temp.visit_mods(&m.name, &mut |scaled| {
+            if scaled.mod_type == m.mod_type
+                && scaled.flags == m.flags
+                && scaled.keyword_flags == m.keyword_flags
+                && scaled.tags == m.tags
+            {
+                found = Some(scaled.clone());
+            }
+        });
+        out.push(found.unwrap_or_else(|| m.clone()));
+    }
+    out
+}
+
+fn push_scaled_buff(
+    env: &Env,
+    mods: &[Mod],
+    effect_mod: f64,
+    dest: &mut BTreeMap<String, Vec<Mod>>,
+    key: String,
+) {
+    if mods.is_empty() {
+        return;
+    }
+    let bucket = dest.entry(key).or_default();
+    for m in scale_mods(env, mods, effect_mod) {
+        merge_mod(bucket, m);
+    }
+}
+
+fn mod_list_key(mods: &[Mod]) -> String {
+    mods.iter()
+        .map(|m| format!("{}:{:?}:{:?}", m.name, m.mod_type, m.value))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+fn recovery_kind_name(flask: &ActiveConsumable) -> Option<&'static str> {
+    match flask.kind {
+        ConsumableKind::Life => Some("Life"),
+        ConsumableKind::Mana => Some("Mana"),
+        ConsumableKind::Utility => None,
+    }
+}
+
+fn flask_effect_persists(env: &Env, flask: &ActiveConsumable, cfg: &EvalConfig) -> bool {
+    match flask.kind {
+        ConsumableKind::Life => {
+            flask.life_effect_not_removed || env.db.flag(&["LifeFlaskEffectNotRemoved"], cfg)
+        }
+        ConsumableKind::Mana => {
+            flask.mana_effect_not_removed || env.db.flag(&["ManaFlaskEffectNotRemoved"], cfg)
+        }
+        ConsumableKind::Utility => false,
+    }
+}
+
+fn flask_recovery_per_sec(
+    env: &Env,
+    flask: &ActiveConsumable,
+    kind: &str,
+    effect_inc: f64,
+    cfg: &EvalConfig,
+) -> f64 {
+    let flask_dur_inc = env.db.sum(ModType::Inc, &["FlaskDuration"], cfg);
+    let flask_total_rate_inc = env.db.sum(ModType::Inc, &["FlaskRecoveryRate"], cfg);
+    let rec_stat = format!("Flask{kind}Recovery");
+    let rate_stat = format!("Flask{kind}RecoveryRate");
+    let flask_rec_inc = env.db.sum(ModType::Inc, &[&rec_stat], cfg);
+    let flask_rec_more = env.db.more(&[&rec_stat], cfg);
+    let flask_rate_inc = env.db.sum(ModType::Inc, &[&rate_stat], cfg);
+    let base =
+        flask.base_recovery * (1.0 + flask.quality / 100.0) * (1.0 + flask.recovery_inc / 100.0);
+    let dur_local = (flask.duration * (1.0 + flask.duration_inc / 100.0)
+        / (1.0 + flask.rate_inc / 100.0).max(1e-6)
+        * flask.duration_more)
+        .max(0.1);
+    let mut total = base
+        * (1.0 - flask.instant_perc / 100.0)
+        * (1.0 + flask_rec_inc / 100.0)
+        * flask_rec_more
+        * (1.0 + flask_dur_inc / 100.0);
+    let dur = (dur_local * (1.0 + flask_dur_inc / 100.0)
+        / (1.0 + flask_total_rate_inc / 100.0).max(1e-6)
+        / (1.0 + flask_rate_inc / 100.0).max(1e-6))
+    .max(1e-6);
+    if flask.kind == ConsumableKind::Life {
+        let low_life_more = env.db.more(&["FlaskLifeRecoveryLowLife"], cfg);
+        if low_life_more > 1.0 {
+            total *= (low_life_more - 1.0) / (1.0 + effect_inc / 100.0).max(1e-6) + 1.0;
+        }
+    }
+    total / dur
+}
+
+fn flask_recovery_mods(env: &Env, flask: &ActiveConsumable, effect_inc: f64) -> Vec<Mod> {
+    let cfg = EvalConfig::default();
+    let Some(kind) = recovery_kind_name(flask) else {
+        return Vec::new();
+    };
+    if !flask_effect_persists(env, flask, &cfg)
+        || flask.base_recovery <= 0.0
+        || flask.duration <= 0.0
+    {
+        return Vec::new();
+    }
+    let per_sec = flask_recovery_per_sec(env, flask, kind, effect_inc, &cfg);
+    let source = format!("Item:{}", flask.title);
+    let mut out = Vec::new();
+    if !env.db.flag(&[&format!("{kind}FlaskDoesNotApply")], &cfg) {
+        out.push(
+            Mod::number(&format!("{kind}Recovery"), ModType::Base, per_sec).with_source(&source),
+        );
+    }
+    if env
+        .db
+        .flag(&[&format!("{kind}FlaskAppliesToEnergyShield")], &cfg)
+    {
+        out.push(Mod::number("EnergyShieldRecovery", ModType::Base, per_sec).with_source(&source));
+    }
+    if env.db.flag(&[&format!("{kind}FlaskAppliesToLife")], &cfg) {
+        out.push(Mod::number("LifeRecovery", ModType::Base, per_sec).with_source(&source));
+    }
+    if flask.kind == ConsumableKind::Life {
+        let ward_pct = env
+            .db
+            .sum(ModType::Base, &["LifeFlaskRecoveryAppliesToWard"], &cfg);
+        if ward_pct > 0.0 {
+            out.push(
+                Mod::number("WardRecovery", ModType::Base, per_sec * ward_pct / 100.0)
+                    .with_source(&source),
+            );
+        }
+    }
+    out
+}
+
+fn consumable_item_key(entry: &ActiveConsumable) -> String {
+    if entry.rarity == ConsumableRarity::UniqueOrRelic {
+        entry.title.clone()
+    } else {
+        mod_list_key(&entry.item_mods)
+    }
+}
+
+fn collect_flask_buffs(
+    env: &Env,
+    flask: &ActiveConsumable,
+    effect_inc: f64,
+    effect_inc_magic: f64,
+    cannot_life: bool,
+    conditions: &mut Vec<String>,
+    buffs: &mut BTreeMap<String, Vec<Mod>>,
+) {
+    conditions.push("UsingFlask".to_owned());
+    conditions.push(format!("Using{}", flask.base_name.replace(' ', "")));
+    if flask.kind == ConsumableKind::Life && !cannot_life {
+        conditions.push("UsingLifeFlask".to_owned());
+    }
+    if flask.kind == ConsumableKind::Mana {
+        conditions.push("UsingManaFlask".to_owned());
+    }
+    let mut flask_effect_inc = effect_inc + flask.local_effect_inc;
+    if flask.rarity == ConsumableRarity::Magic && flask.kind == ConsumableKind::Utility {
+        flask_effect_inc += effect_inc_magic;
+    }
+    let effect_mod = (1.0 + flask_effect_inc / 100.0).max(0.0);
+    push_scaled_buff(
+        env,
+        &flask.buff_mods,
+        effect_mod,
+        buffs,
+        flask.base_name.clone(),
+    );
+    push_scaled_buff(
+        env,
+        &flask.item_mods,
+        effect_mod,
+        buffs,
+        consumable_item_key(flask),
+    );
+    let rec_mods = flask_recovery_mods(env, flask, effect_inc);
+    if !rec_mods.is_empty() {
+        let rec_key = if flask.kind == ConsumableKind::Life {
+            "LifeFlask".to_owned()
+        } else {
+            "ManaFlask".to_owned()
+        };
+        push_scaled_buff(env, &rec_mods, effect_mod, buffs, rec_key);
+    }
+}
+
+/// Applies active flasks (`CalcPerform.lua:1703-1756, 1861`).
+pub(super) fn apply_active_flasks(env: &mut Env) {
+    if env.gear.active_flasks.is_empty() {
+        return;
+    }
+    let cfg = EvalConfig::default();
+    if env.db.flag(&["FlasksDoNotApplyToPlayer"], &cfg) {
+        return;
+    }
+    let player_cfg = EvalConfig {
+        actor: Some("player".to_owned()),
+        ..EvalConfig::default()
+    };
+    let effect_inc = env.db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg);
+    let effect_inc_magic = env
+        .db
+        .sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg);
+    let cannot_life = env.db.flag(&["CannotRecoverLifeOutsideLeech"], &cfg);
+
+    let mut flasks = env.gear.active_flasks.clone();
+    flasks.sort_by_key(|f| slot_order(&f.slot));
+
+    let mut conditions = Vec::new();
+    let mut buffs: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
+    for flask in &flasks {
+        collect_flask_buffs(
+            env,
+            flask,
+            effect_inc,
+            effect_inc_magic,
+            cannot_life,
+            &mut conditions,
+            &mut buffs,
+        );
+    }
+    for cond in conditions {
+        env.db.state.set_condition(&cond, true);
+    }
+    for mods in buffs.into_values() {
+        env.db.add_list(&mods);
+    }
+}
+
+/// Applies active charms up to `CharmLimit` (`CalcPerform.lua:1779-1862`).
+pub(super) fn apply_active_charms(env: &mut Env) {
+    if env.gear.active_charms.is_empty() {
+        return;
+    }
+    let player_cfg = EvalConfig {
+        actor: Some("player".to_owned()),
+        ..EvalConfig::default()
+    };
+    let effect_inc = env.db.sum(ModType::Inc, &["CharmEffect"], &player_cfg);
+    let effect_inc_magic = env.db.sum(ModType::Inc, &["MagicCharmEffect"], &player_cfg);
+    let (charm_limit, _) = charm_limits(env);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Charm limit is clamped to 0..=3."
+    )]
+    let limit = (charm_limit.max(0.0).floor() as usize).min(3);
+    if limit == 0 {
+        return;
+    }
+    let mut charms = env.gear.active_charms.clone();
+    charms.sort_by_key(|c| slot_order(&c.slot));
+
+    let mut conditions = Vec::new();
+    let mut buffs: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
+    for charm in charms.into_iter().take(limit) {
+        conditions.push("UsingCharm".to_owned());
+        conditions.push(format!("Using{}", charm.base_name.replace(' ', "")));
+        let mut charm_effect_inc = effect_inc + charm.local_effect_inc;
+        if charm.rarity == ConsumableRarity::Magic {
+            charm_effect_inc += effect_inc_magic;
+        }
+        let effect_mod = (1.0 + charm_effect_inc / 100.0).max(0.0);
+        push_scaled_buff(
+            env,
+            &charm.buff_mods,
+            effect_mod,
+            &mut buffs,
+            charm.base_name.clone(),
+        );
+        push_scaled_buff(
+            env,
+            &charm.item_mods,
+            effect_mod,
+            &mut buffs,
+            consumable_item_key(&charm),
+        );
+    }
+    for cond in conditions {
+        env.db.state.set_condition(&cond, true);
+    }
+    for mods in buffs.into_values() {
+        env.db.add_list(&mods);
+    }
+}

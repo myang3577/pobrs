@@ -140,7 +140,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         },
         o,
     );
-    skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, o);
+    skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);
     extra::record(
         &extra::ExtraOffenceInput {
             env: inp.env,
@@ -188,7 +188,7 @@ fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutpu
     if let Some(cd) = inp.passes[0].cooldown {
         let no_cd = inp
             .db
-            .sum(ModType::Base, &["NoCooldownRecoveryChance"], cfg)
+            .sum(ModType::Base, &["CooldownChanceNotConsume"], cfg)
             .clamp(0.0, 1.0);
         let eff = if inp.env.config.text("cooldownMode") == Some("AVERAGE") && no_cd > 0.0 {
             cd * (1.0 - no_cd)

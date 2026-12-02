@@ -65,6 +65,7 @@ fn calculate(
     let mut env = setup::build_env(doc, tree, data, constants);
     buffs::apply_buffs(&mut env, doc, data, constants);
     config::apply_buff_effects(&mut env);
+    tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
     config::calculate_charges(&mut env, &mut out, false);
     defence::calculate(&mut env, &mut out);
@@ -79,5 +80,53 @@ fn calculate(
     CalcResult {
         output: out,
         warnings: env.warnings,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::setup;
+    use pob_core::build_xml::BuildDocument;
+    use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+    use pob_data_gen::game_data::GameDataBundle;
+    use pob_data_gen::tree::PassiveTreeData;
+
+    #[test]
+    fn grand_spectrum_adds_minion_modifier_copy() -> Result<(), String> {
+        let tree: PassiveTreeData = serde_json::from_str(
+            r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+        )
+        .map_err(|e| e.to_string())?;
+        let data: GameDataBundle = serde_json::from_str(
+            r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#,
+        )
+        .map_err(|e| e.to_string())?;
+        let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"10\"><Sockets><Socket nodeId=\"10\" itemId=\"1\"/></Sockets></Spec></Tree>\
+            <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: UNIQUE\nGrand Spectrum\nRuby</Item><ItemSet id=\"1\"/></Items>\
+            <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
+        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        let env = setup::build_env(&doc, &tree, &data, None);
+        let cfg = EvalConfig::default();
+        assert_eq!(
+            env.db
+                .sum(ModType::Base, &["Multiplier:GrandSpectrum"], &cfg),
+            1.0
+        );
+        let minion_mods = env
+            .db
+            .tabulate(Some(ModType::List), &["MinionModifier"], &cfg);
+        assert_eq!(minion_mods.len(), 1);
+        let ModValue::ListEntry(outer) = &minion_mods[0].value else {
+            return Err("expected ListEntry".to_owned());
+        };
+        let Some(ModValue::ListEntry(inner)) = outer.get("mod") else {
+            return Err("expected inner mod entry".to_owned());
+        };
+        assert_eq!(
+            inner.get("name"),
+            Some(&ModValue::Text("Multiplier:GrandSpectrum".to_owned()))
+        );
+        Ok(())
     }
 }

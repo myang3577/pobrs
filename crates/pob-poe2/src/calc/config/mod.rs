@@ -3,6 +3,7 @@
 
 mod charges;
 mod enemy;
+mod flasks;
 mod mageblood;
 
 use std::collections::HashMap;
@@ -120,6 +121,8 @@ pub(super) fn apply_buff_effects(env: &mut Env) {
     apply_unholy_might(env);
     apply_rage(env);
     mageblood::apply_mageblood(env);
+    flasks::apply_active_flasks(env);
+    flasks::apply_active_charms(env);
     enemy::apply_enemy_debuffs(env);
 }
 

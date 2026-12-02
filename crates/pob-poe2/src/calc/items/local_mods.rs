@@ -1,0 +1,148 @@
+//! Local-item modifier classification and hand-scoping rules (`Item.lua` upstream).
+
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
+
+use super::gear::{Locals, WEAPON_DAMAGE};
+use super::{ItemContext, SpiritSource};
+
+/// Stat names that change the defences of an armour piece when they are local to it.
+const LOCAL_DEFENCES: &[&str] = &[
+    "Armour",
+    "Evasion",
+    "EnergyShield",
+    "ArmourAndEvasion",
+    "ArmourAndEnergyShield",
+    "EvasionAndEnergyShield",
+    "Defences",
+    "EvasionPerLevel",
+    "EnergyShieldPerLevel",
+    "WardPerLevel",
+];
+
+pub(super) fn needs_hand_condition(m: &Mod) -> bool {
+    let valid_kw = m.keyword_flags.is_empty() || m.keyword_flags == KeywordFlags::ATTACK;
+    if !valid_kw {
+        return false;
+    }
+    let single_crit = m.tags.len() == 1
+        && matches!(&m.tags[0], ModTag::Condition { var, neg: false } if var == "CriticalStrike");
+    if matches!(m.name.as_str(), "PoisonChance" | "BleedChance")
+        && !m.flags.contains(ModFlags::SPELL)
+        && (m.tags.is_empty() || single_crit)
+    {
+        return true;
+    }
+    if !m.tags.is_empty() {
+        return false;
+    }
+    (matches!(m.name.as_str(), "Accuracy" | "CritMultiplier") && m.flags.is_empty())
+        || (m.name == "ImpaleChance" && !m.flags.contains(ModFlags::SPELL))
+        || (matches!(
+            m.name.as_str(),
+            "LifeOnHit" | "ManaOnHit" | "PhysicalDamageLifeLeech" | "PhysicalDamageManaLeech"
+        ) && m.flags == ModFlags::ATTACK)
+}
+
+fn is_local_block(m: &Mod, lower: &str) -> bool {
+    m.name == "BlockChance"
+        && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.flags.is_empty()
+        && m.keyword_flags.is_empty()
+        && m.tags.is_empty()
+        && !lower.contains("global")
+        && !lower.contains("equipped")
+}
+
+pub(super) fn is_local_item_mod(
+    ctx: &ItemContext,
+    m: &Mod,
+    locals: &mut Locals,
+    lower: &str,
+) -> bool {
+    if is_local_spirit(m) {
+        match ctx.spirit_source {
+            SpiritSource::Header => return true,
+            SpiritSource::Base => {
+                locals.add(m);
+                return true;
+            }
+            SpiritSource::None => {}
+        }
+    }
+    if m.name == "NoAttributeRequirements" && m.mod_type == ModType::Flag {
+        locals.no_attr_reqs = true;
+        return true;
+    }
+    if m.name == "AttributeRequirementsConverted" && m.mod_type == ModType::Flag {
+        locals.attr_reqs_converted = true;
+        return true;
+    }
+    if matches!(
+        m.name.as_str(),
+        "SocketedAugmentItemEffect" | "SocketedRuneEffect" | "SocketedSoulCoreEffect"
+    ) {
+        return true;
+    }
+    if is_local_req(m)
+        || (ctx.is_armour && is_local_defence(m, lower))
+        || (ctx.is_shield && is_local_block(m, lower))
+        || (ctx.is_weapon && is_local_weapon(m, lower))
+    {
+        locals.add(m);
+        return true;
+    }
+    false
+}
+
+fn is_local_req(m: &Mod) -> bool {
+    matches!(
+        m.name.as_str(),
+        "StrRequirement"
+            | "DexRequirement"
+            | "IntRequirement"
+            | "AttributeRequirementsConvertedToStrength"
+            | "AttributeRequirementsConvertedToDexterity"
+            | "AttributeRequirementsConvertedToIntelligence"
+    ) && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.tags.is_empty()
+}
+
+/// Spirit mods on an item with a spirit value are part of that value (`spiritValue` upstream).
+fn is_local_spirit(m: &Mod) -> bool {
+    m.name == "Spirit"
+        && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.flags.is_empty()
+        && m.tags.is_empty()
+}
+
+fn is_local_defence(m: &Mod, lower_text: &str) -> bool {
+    LOCAL_DEFENCES.contains(&m.name.as_str())
+        && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.flags.is_empty()
+        && m.keyword_flags.is_empty()
+        && m.tags.is_empty()
+        && !lower_text.contains("global")
+        && !lower_text.contains("equipped")
+}
+
+fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
+    if !m.tags.is_empty() || lower_text.contains("global") {
+        return false;
+    }
+    let is_damage_add = m.mod_type == ModType::Base
+        && WEAPON_DAMAGE
+            .iter()
+            .any(|kind| m.name == format!("{kind}Min") || m.name == format!("{kind}Max"));
+    let is_phys_inc =
+        m.mod_type == ModType::Inc && m.name == "PhysicalDamage" && m.flags.is_empty();
+    let is_speed = m.mod_type == ModType::Inc && m.name == "Speed" && m.flags == ModFlags::ATTACK;
+    let is_reload_speed =
+        m.mod_type == ModType::Inc && m.name == "ReloadSpeed" && m.flags == ModFlags::ATTACK;
+    let is_crit = m.name == "CritChance" && m.flags.is_empty() && lower_text.contains("critical");
+    let is_local_inc = m.mod_type == ModType::Inc
+        && (m.name == "LocalElementalDamage"
+            || WEAPON_DAMAGE
+                .iter()
+                .any(|kind| m.name == format!("Local{kind}Damage")));
+    is_damage_add || is_phys_inc || is_speed || is_reload_speed || is_crit || is_local_inc
+}

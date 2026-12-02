@@ -285,7 +285,7 @@ fn scale_one(env: &Env, modifier: Mod, mult: f64) -> Mod {
     out.unwrap_or_else(|| Mod::number(&name, ModType::Base, 0.0))
 }
 
-fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
+pub(in crate::calc) fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
     if candidate.mod_type != ModType::List
         && let Some(existing) = dest.iter_mut().find(|m| {
             m.name == candidate.name
