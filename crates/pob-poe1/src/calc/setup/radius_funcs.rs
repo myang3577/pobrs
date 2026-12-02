@@ -4,6 +4,7 @@
 use pob_core::mod_db::{Mod, ModFlags, ModType};
 use pob_data_gen::tree::NodeKind;
 
+use super::radius_resist;
 use super::radius_tables::{PER_STAT_ALLOCATED, PER_STAT_UNALLOCATED, PerStatRow};
 
 /// When a radius function runs (`type` of the `JewelFunc` entry).
@@ -33,6 +34,8 @@ pub(super) enum Func {
     PerStat(PerStat),
     /// Grants the modifiers of the unallocated nodes of one kind in radius.
     UnallocatedBonuses(NodeKind),
+    /// Adds `PassiveSkillEffect` INC to the non-keystone nodes in radius, or only to tattoos.
+    PassiveEffect { inc: f64, tattoos_only: bool },
 }
 
 /// Arguments of `getSimpleConv`.
@@ -41,6 +44,8 @@ pub(super) struct Convert {
     pub(super) sources: &'static [&'static str],
     pub(super) dest: &'static str,
     pub(super) mod_type: ModType,
+    /// Type of the modifiers that are read, besides `mod_type` (`srcType`).
+    pub(super) source_type: ModType,
     pub(super) remove: bool,
     pub(super) factor: Option<f64>,
 }
@@ -62,7 +67,10 @@ impl Func {
         match self {
             Self::PerStat(per) if !per.unallocated => Kind::SelfAllocated,
             Self::PerStat(_) | Self::UnallocatedBonuses(_) => Kind::SelfUnallocated,
-            Self::Grant { .. } | Self::Convert(_) | Self::GrantNothing { .. } => Kind::Other,
+            Self::Grant { .. }
+            | Self::Convert(_)
+            | Self::GrantNothing { .. }
+            | Self::PassiveEffect { .. } => Kind::Other,
         }
     }
 }
@@ -164,6 +172,7 @@ fn parse_attribute_conversion(line: &str) -> Option<Func> {
         sources: ATTRIBUTES.iter().find(|s| s[0] == source)?,
         dest,
         mod_type: ModType::Base,
+        source_type: ModType::Base,
         remove: true,
         factor: None,
     }))
@@ -180,6 +189,7 @@ fn inc_conversion(
         sources,
         dest,
         mod_type: ModType::Inc,
+        source_type: ModType::Inc,
         remove: true,
         factor,
     })
@@ -257,6 +267,17 @@ fn parse_grant_nothing(line: &str) -> Option<Func> {
     })
 }
 
+/// "N% increased effect of non-Keystone Passive Skills in Radius" and the tattoo variant.
+fn parse_passive_effect(line: &str) -> Option<Func> {
+    let (inc, text) = leading_number(line)?;
+    let tattoos_only = match text {
+        "% increased effect of non-keystone passive skills in radius" => false,
+        "% increased effect of tattoos in radius" => true,
+        _ => return None,
+    };
+    Some(Func::PassiveEffect { inc, tattoos_only })
+}
+
 fn parse_per_stat(line: &str) -> Option<Func> {
     let find = |rows: &[PerStatRow], unallocated| {
         rows.iter()
@@ -297,5 +318,7 @@ pub(super) fn parse(line: &str) -> Option<Func> {
     parse_attribute_conversion(line)
         .or_else(|| parse_inc_conversion(line))
         .or_else(|| parse_grant_nothing(line))
+        .or_else(|| parse_passive_effect(line))
+        .or_else(|| radius_resist::parse(line))
         .or_else(|| parse_per_stat(line))
 }

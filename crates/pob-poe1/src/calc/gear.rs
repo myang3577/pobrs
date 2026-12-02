@@ -6,6 +6,7 @@ use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
 use pob_core::mod_db::{Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue, SocketedInTag};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
+use super::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::round;
@@ -53,20 +54,64 @@ fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
 }
 
 /// Items that count towards the calculation: the active item set, plus jewels in allocated tree
-/// sockets.
-pub(super) fn equipped<'a>(doc: &'a BuildDocument, spec: &TreeSpec) -> Vec<(String, &'a RawItem)> {
-    let slots = active_slots(doc);
+/// sockets. Weapons of the inactive weapon set are skipped, and the swap weapons take the main
+/// slot names when the second set is active (`CalcSetup.lua:854-859`). Jewels over their
+/// `Limited to` count are skipped (`CalcSetup.lua:873-889`) unless `ignore_jewel_limits`.
+pub(super) fn equipped<'a>(
+    doc: &'a BuildDocument,
+    spec: &TreeSpec,
+    options: &ParseOptions,
+    ignore_jewel_limits: bool,
+) -> Vec<(String, &'a RawItem)> {
+    let use_second = use_second_weapon_set(doc);
     let find = |id: u32| doc.items.iter().find(|item| item.id == id);
-    let worn = slots
+    let worn = active_slots(doc)
         .iter()
-        .filter(|slot| counts_slot(&slot.name))
-        .filter_map(|slot| Some((slot.name.clone(), find(slot.item_id)?)));
+        .filter(|slot| counts_slot(&slot.name) && slot_in_active_set(Some(&slot.name), use_second))
+        .filter_map(|slot| {
+            let name = if use_second {
+                slot.name.replace(" Swap", "")
+            } else {
+                slot.name.clone()
+            };
+            Some((name, find(slot.item_id)?))
+        });
+    let mut limits: HashMap<String, u32> = HashMap::new();
     let jewels = spec
         .sockets
         .iter()
         .filter(|(node, _)| spec.nodes.contains(node))
-        .filter_map(|(node, id)| Some((format!("Jewel {node}"), find(*id)?)));
+        .filter_map(|(node, id)| Some((format!("Jewel {node}"), find(*id)?)))
+        .filter(|(_, raw)| ignore_jewel_limits || within_jewel_limit(raw, options, &mut limits));
     worn.chain(jewels).collect()
+}
+
+/// Counts a jewel towards its `Limited to` key. Returns `false` when the limit is already used.
+fn within_jewel_limit(
+    raw: &RawItem,
+    options: &ParseOptions,
+    limits: &mut HashMap<String, u32>,
+) -> bool {
+    let parsed = ParsedItem::from_raw_item(raw, options);
+    let Some(limit) = parsed.limit else {
+        return true;
+    };
+    let timeless = parsed
+        .base_name
+        .as_deref()
+        .and_then(|base| options.bases.get(base))
+        .is_some_and(|base| base.sub_type.as_deref() == Some("Timeless"));
+    let key = if timeless {
+        "Historic".to_owned()
+    } else {
+        parsed.title.clone().unwrap_or_else(|| parsed.name.clone())
+    };
+    let used = limits.entry(key).or_insert(0);
+    if *used >= limit {
+        return false;
+    }
+    *used += 1;
+    true
 }
 
 /// Flasks in the active item set. The flag tells whether the flask is switched on.
@@ -81,9 +126,9 @@ pub(super) fn flasks(doc: &BuildDocument) -> Vec<(&RawItem, bool)> {
         .collect()
 }
 
-/// Flasks, swap weapons, and tree jewel slots are handled elsewhere.
+/// Flasks and tree jewel slots are handled elsewhere.
 fn counts_slot(name: &str) -> bool {
-    !(name.starts_with("Flask") || name.ends_with("Swap") || name.starts_with("Jewel "))
+    !(name.starts_with("Flask") || name.starts_with("Jewel "))
 }
 
 fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {

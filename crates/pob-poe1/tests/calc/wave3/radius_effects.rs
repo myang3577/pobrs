@@ -1,0 +1,211 @@
+//! Radius jewel effect scaling, "grant nothing", unallocated bonuses, limits, and conversions.
+
+use super::radius_jewels::Scenario;
+use crate::TestResult;
+
+const MEEK: &str = "50% increased Effect of non-Keystone Passive Skills in Radius\n\
+                    Notable Passive Skills in Radius grant nothing";
+const UNNATURAL: &str = "Allocated Small Passive Skills in Radius grant nothing\n\
+                         Grants all bonuses of Unallocated Small Passive Skills in Radius";
+
+fn attributes(scenario: &Scenario<'_>) -> Result<(f64, f64), Box<dyn std::error::Error>> {
+    let out = scenario.run()?;
+    Ok((out.stat("Str"), out.stat("Dex")))
+}
+
+fn delta(with: &Scenario<'_>, nodes: &[u32]) -> Result<(f64, f64), Box<dyn std::error::Error>> {
+    let without = Scenario {
+        nodes,
+        ..Scenario::default()
+    };
+    let (base_str, base_dex) = attributes(&without)?;
+    let (str_with, dex_with) = attributes(with)?;
+    Ok((str_with - base_str, dex_with - base_dex))
+}
+
+#[test]
+fn might_of_the_meek_scales_small_passives_and_removes_notables() -> TestResult {
+    let nodes = [1, 10, 11, 12, 13, 14, 15];
+    let meek = Scenario {
+        lines: MEEK,
+        nodes: &nodes,
+        ..Scenario::default()
+    };
+    // Nodes 11 (+10), 12 (+20) and 15 (+7 notable) are in the large radius. Small passives grow
+    // to 15 and 30 Strength, and the notable grants nothing: 45 - 37.
+    let (strength, dexterity) = delta(&meek, &nodes)?;
+    assert_eq!((strength, dexterity), (8.0, 5.0));
+    Ok(())
+}
+
+#[test]
+fn effect_line_scales_notables_when_they_still_grant() -> TestResult {
+    let nodes = [1, 10, 11, 12, 13, 14, 15];
+    let scaled = Scenario {
+        lines: "100% increased Effect of non-Keystone Passive Skills in Radius",
+        nodes: &nodes,
+        ..Scenario::default()
+    };
+    let (strength, dexterity) = delta(&scaled, &nodes)?;
+    assert_eq!((strength, dexterity), (37.0, 10.0));
+    Ok(())
+}
+
+#[test]
+fn grant_nothing_removes_the_listed_node_kind() -> TestResult {
+    let nodes = [1, 10, 11, 12, 13, 14, 15];
+    let notables = Scenario {
+        lines: "Notable Passive Skills in Radius grant nothing",
+        nodes: &nodes,
+        ..Scenario::default()
+    };
+    assert_eq!(delta(&notables, &nodes)?, (-7.0, 0.0));
+    let small = Scenario {
+        radius: "Small",
+        lines: "Allocated Small Passive Skills in Radius grant nothing",
+        nodes: &nodes,
+        ..Scenario::default()
+    };
+    assert_eq!(delta(&small, &nodes)?, (-10.0, -10.0));
+    Ok(())
+}
+
+#[test]
+fn unnatural_instinct_grants_unallocated_small_passives() -> TestResult {
+    let nodes = [1, 10, 11, 13];
+    let jewel = Scenario {
+        radius: "Small",
+        lines: UNNATURAL,
+        nodes: &nodes,
+        ..Scenario::default()
+    };
+    // Nodes 11 and 13 grant nothing. Unallocated node 16 gives +4 Dexterity.
+    assert_eq!(delta(&jewel, &nodes)?, (-10.0, -6.0));
+    Ok(())
+}
+
+#[test]
+fn unnatural_instinct_uses_the_tattoo_of_an_unallocated_node() -> TestResult {
+    let nodes = [1, 10, 11, 13];
+    let jewel = Scenario {
+        radius: "Small",
+        lines: UNNATURAL,
+        nodes: &nodes,
+        spec_xml: r#"<Overrides><Override nodeId="16" dn="Tattoo">+30 to Strength</Override></Overrides>"#,
+        ..Scenario::default()
+    };
+    assert_eq!(delta(&jewel, &nodes)?, (20.0, -10.0));
+    Ok(())
+}
+
+#[test]
+fn limited_radius_jewel_applies_once() -> TestResult {
+    let line = "Passive Skills in Radius also grant +2 to all Attributes";
+    let nodes = [1, 10, 11, 12, 13, 14, 20];
+    let one = Scenario {
+        lines: line,
+        header: "Limited to: 1",
+        nodes: &nodes,
+        ..Scenario::default()
+    };
+    let two = Scenario {
+        copies: &[20],
+        ..one_copy(line, &nodes)
+    };
+    let (single, _) = delta(&one, &nodes)?;
+    assert_eq!(single, 6.0);
+    assert_eq!(delta(&two, &nodes)?.0, 6.0);
+    let unlimited = Scenario {
+        header: "",
+        ..one_copy(line, &nodes)
+    };
+    let unlimited = Scenario {
+        copies: &[20],
+        ..unlimited
+    };
+    assert_eq!(delta(&unlimited, &nodes)?.0, 12.0);
+    let ignored = Scenario {
+        copies: &[20],
+        config: &[r#"<Input name="ignoreJewelLimits" boolean="true"/>"#],
+        ..one_copy(line, &nodes)
+    };
+    assert_eq!(delta(&ignored, &nodes)?.0, 12.0);
+    Ok(())
+}
+
+fn one_copy<'a>(line: &'a str, nodes: &'a [u32]) -> Scenario<'a> {
+    Scenario {
+        lines: line,
+        header: "Limited to: 1",
+        nodes,
+        ..Scenario::default()
+    }
+}
+
+#[test]
+fn increase_conversion_floors_the_scaled_value() -> TestResult {
+    let nodes = [1, 10, 17];
+    let line = "Increases and Reductions to Life in Radius are Transformed to apply to Mana at 50% of their value";
+    let plain = Scenario {
+        nodes: &nodes,
+        ..Scenario::default()
+    }
+    .run()?;
+    let converted = Scenario {
+        lines: line,
+        nodes: &nodes,
+        ..Scenario::default()
+    }
+    .run()?;
+    // The 15% increased maximum Life moves to Mana as floor(15 * 0.5) = 7%.
+    let mana_ratio = converted.stat("Mana") / plain.stat("Mana");
+    let life_ratio = converted.stat("Life") / plain.stat("Life");
+    assert!((mana_ratio - 1.07).abs() < 0.01, "{mana_ratio}");
+    assert!((life_ratio - 1.0 / 1.15).abs() < 0.01, "{life_ratio}");
+    Ok(())
+}
+
+#[test]
+fn unarmed_speed_jewel_grants_to_sockets() -> TestResult {
+    let line =
+        "Passive Skills in Radius also grant: 10% increased Unarmed Attack Speed with Melee Skills";
+    let nodes = [1, 10, 19];
+    // Only socket 19 is in range and allocated, so the grant needs `sockets: true`.
+    let with = Scenario {
+        lines: line,
+        nodes: &nodes,
+        skill: true,
+        ..Scenario::default()
+    }
+    .run()?;
+    let without = Scenario {
+        nodes: &nodes,
+        skill: true,
+        ..Scenario::default()
+    }
+    .run()?;
+    assert!((with.stat("Speed") / without.stat("Speed") - 1.1).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn foulborn_resistance_line_grants_life_from_a_wrapped_line() -> TestResult {
+    let nodes = [1, 10, 18];
+    let plain = Scenario {
+        nodes: &nodes,
+        ..Scenario::default()
+    }
+    .run()?;
+    let jewel = Scenario {
+        lines: "Passives granting Fire Resistance or all Elemental Resistances in Radius\n\
+                also grant increased Maximum Life at 50% of its value",
+        nodes: &nodes,
+        ..Scenario::default()
+    }
+    .run()?;
+    // 20% Fire Resistance becomes 10% increased maximum Life and the resistance stays.
+    let ratio = jewel.stat("Life") / plain.stat("Life");
+    assert!((ratio - 1.1).abs() < 0.01, "{ratio}");
+    assert_eq!(jewel.stat("FireResist"), plain.stat("FireResist"));
+    Ok(())
+}
