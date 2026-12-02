@@ -167,6 +167,83 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ),
     ("movement speed", n(&["MovementSpeed"])),
     ("rarity of items found", n(&["LootRarity"])),
+    (
+        "start of energy shield recharge",
+        n(&["EnergyShieldRechargeFaster"]),
+    ),
+    (
+        "maximum life, mana and energy shield",
+        n(&["Life", "Mana", "EnergyShield"]),
+    ),
+    ("global armour, evasion and energy shield", n(&["Defences"])),
+    (
+        "armour also applies to elemental damage",
+        n(&[
+            "ArmourAppliesToFireDamageTaken",
+            "ArmourAppliesToColdDamageTaken",
+            "ArmourAppliesToLightningDamageTaken",
+        ]),
+    ),
+    (
+        "damage is taken from mana before life",
+        n(&["DamageTakenFromManaBeforeLife"]),
+    ),
+    (
+        "damage taken bypasses energy shield",
+        n(&[
+            "PhysicalEnergyShieldBypass",
+            "LightningEnergyShieldBypass",
+            "ColdEnergyShieldBypass",
+            "FireEnergyShieldBypass",
+        ]),
+    ),
+    ("deflection rating", n(&["DeflectionRating"])),
+    ("maximum rage", n(&["MaximumRage"])),
+    (
+        "spell critical hit chance",
+        nf(&["CritChance"], ModFlags::SPELL),
+    ),
+    (
+        "critical spell damage bonus",
+        nf(&["CritMultiplier"], ModFlags::SPELL),
+    ),
+    ("life regeneration per second", n(&["LifeRegen"])),
+    ("maximum block chance", n(&["BlockChanceMax"])),
+    (
+        "second to base energy shield recharge delay",
+        n(&["EnergyShieldRechargeFaster"]),
+    ),
+    ("mana cost efficiency", n(&["ManaCostEfficiency"])),
+    ("projectile speed", n(&["ProjectileSpeed"])),
+    ("skill effect duration", n(&["Duration"])),
+    ("cooldown recovery rate", n(&["CooldownRecovery"])),
+    ("light radius", n(&["LightRadius"])),
+    ("stun buildup", n(&["StunBuildup"])),
+    ("freeze buildup", n(&["FreezeBuildup"])),
+];
+
+/// Item slots of `from equipped <slot>` phrases.
+pub(super) static SLOTS: &[(&str, &str)] = &[
+    ("from equipped body armour", "Body Armour"),
+    ("from equipped helmet", "Helmet"),
+    ("from equipped gloves", "Gloves"),
+    ("from equipped boots", "Boots"),
+    ("from equipped shield", "Weapon 2"),
+    ("from equipped focus", "Weapon 2"),
+    ("from equipped buckler", "Weapon 2"),
+];
+
+/// Stats of `per <stat>` phrases, after an optional number and `maximum`.
+pub(super) static PER_STAT: &[(&str, &str)] = &[
+    ("energy shield", "EnergyShield"),
+    ("mana", "Mana"),
+    ("life", "Life"),
+    ("spirit", "Spirit"),
+    ("strength", "Str"),
+    ("dexterity", "Dex"),
+    ("intelligence", "Int"),
+    ("evasion rating", "Evasion"),
+    ("armour", "Armour"),
 ];
 
 /// Phrases that restrict a mod to a skill keyword (`modFlagList` upstream).
@@ -195,6 +272,40 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("while dual wielding", "DualWielding", false),
     ("while using a flask", "UsingFlask", false),
     ("while affected by a charm", "UsingCharm", false),
+    ("if you haven't been hit recently", "BeenHitRecently", true),
+    ("if you haven't been hit", "BeenHitRecently", true),
+    ("while moving", "Moving", false),
+    ("while shapeshifted", "Shapeshifted", false),
+    ("while holding a shield", "UsingShield", false),
+    ("while holding a focus", "UsingFocus", false),
+    (
+        "if you've dealt a critical hit recently",
+        "CritRecently",
+        false,
+    ),
+    ("if you've dealt a critical hit", "CritRecently", false),
+    ("if you've blocked recently", "BlockedRecently", false),
+    (
+        "if you've summoned a totem recently",
+        "SummonedTotemRecently",
+        false,
+    ),
+    (
+        "if you've stunned an enemy recently",
+        "StunnedEnemyRecently",
+        false,
+    ),
+    (
+        "if you have stunned an enemy recently",
+        "StunnedEnemyRecently",
+        false,
+    ),
+    ("while you have a totem", "HaveTotem", false),
+    ("while on low mana", "LowMana", false),
+    ("while not on low mana", "LowMana", true),
+    ("while not on full life", "FullLife", true),
+    ("while at maximum rage", "HaveMaximumRage", false),
+    ("while you have a minion", "HaveMinion", false),
 ];
 
 /// Passive keystones (`data.keystones` upstream).

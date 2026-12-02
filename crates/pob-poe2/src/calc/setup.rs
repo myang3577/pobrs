@@ -7,9 +7,8 @@ use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 use super::config::ConfigView;
 use super::items::{self, Gear};
-use super::lines::parse_line;
 use super::{MAX_LEVEL, config, tree};
-use crate::mod_parser::ParseResult;
+use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
 /// Life per character level (`life_per_level`).
 const LIFE_PER_LEVEL: f64 = 12.0;
@@ -54,7 +53,7 @@ pub(super) struct Env {
 impl Env {
     /// Adds the mods of one modifier line. Lines that are not fully read are reported.
     pub(super) fn add_line(&mut self, line: &str, source: &str) {
-        let result = parse_line(line, source);
+        let result = parse_mod_with_source(line, source);
         self.add_parsed(&result, line);
     }
 

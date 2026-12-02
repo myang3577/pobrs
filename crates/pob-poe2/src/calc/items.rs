@@ -6,9 +6,10 @@ use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::mod_db::{Mod, ModFlags, ModStore, ModType};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
-use super::lines::{SlotInc, parse_line, parse_per_socket, parse_slot_inc};
+use super::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
 use crate::item::{Item, LineFlag, parse_item};
+use crate::mod_parser::parse_mod_with_source;
 
 /// Stat names that change the defences of an armour piece when they are local to it.
 const LOCAL_DEFENCES: &[&str] = &[
@@ -19,6 +20,8 @@ const LOCAL_DEFENCES: &[&str] = &[
     "ArmourAndEnergyShield",
     "EvasionAndEnergyShield",
     "Defences",
+    "EvasionPerLevel",
+    "EnergyShieldPerLevel",
 ];
 
 /// Damage types of a weapon, with the upstream stat name prefix.
@@ -29,8 +32,6 @@ const WEAPON_DAMAGE: &[&str] = &["Physical", "Fire", "Cold", "Lightning", "Chaos
 pub(super) struct Gear {
     /// Defences of each armour piece, with local modifiers.
     pub slots: Vec<SlotDefence>,
-    /// Increases that apply to one slot only.
-    pub slot_incs: Vec<SlotInc>,
     /// Sum of the block chance of all shields, in percent.
     pub block_chance: f64,
     /// Main hand weapon.
@@ -48,17 +49,6 @@ pub(super) struct SlotDefence {
     pub evasion: f64,
     /// Energy shield.
     pub energy_shield: f64,
-}
-
-impl Gear {
-    /// Returns the increase in percent that `stats` get in `slot` only.
-    pub(super) fn slot_inc(&self, slot: &str, name: &str) -> f64 {
-        self.slot_incs
-            .iter()
-            .filter(|inc| inc.slot == slot && inc.stats.contains(&name))
-            .map(|inc| inc.value)
-            .sum()
-    }
 }
 
 /// Local values of a weapon after its own modifiers.
@@ -226,12 +216,8 @@ fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals)
         env.allocates.push(name.trim().to_owned());
         return;
     }
-    if let Some(inc) = parse_slot_inc(text) {
-        env.gear.slot_incs.push(inc);
-        return;
-    }
     let result = parse_per_socket(text, &ctx.source, ctx.sockets)
-        .unwrap_or_else(|| parse_line(text, &ctx.source));
+        .unwrap_or_else(|| parse_mod_with_source(text, &ctx.source));
     if !result.is_complete() {
         env.add_parsed(&result, text);
         return;
@@ -303,6 +289,8 @@ fn add_armour(
         let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
         (total_base * (1.0 + total_inc / 100.0) * scale).round()
     };
+    // `Has +N to <defence> per player level` adds after rounding (`GetArmourDataValue` upstream).
+    let per_level = |name: &str| (base(name) * f64::from(env.level)).round();
     let defence = SlotDefence {
         slot: slot.to_owned(),
         armour: value(
@@ -316,13 +304,13 @@ fn add_armour(
             "Evasion",
             "ArmourAndEvasion",
             "EvasionAndEnergyShield",
-        ),
+        ) + per_level("EvasionPerLevel"),
         energy_shield: value(
             energy_shield,
             "EnergyShield",
             "ArmourAndEnergyShield",
             "EvasionAndEnergyShield",
-        ),
+        ) + per_level("EnergyShieldPerLevel"),
     };
     env.gear.slots.push(defence);
 }

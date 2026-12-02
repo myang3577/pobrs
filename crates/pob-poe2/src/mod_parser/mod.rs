@@ -6,13 +6,15 @@
 
 mod forms;
 mod scan;
+mod special;
 mod tables;
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType};
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, PerStatTag};
 
 use forms::{Form, Parsed, parse_form};
 use scan::{scan, squash};
-use tables::{CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry};
+use special::parse_special_line;
+use tables::{CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS};
 
 /// Result of parsing one modifier line.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -59,6 +61,9 @@ pub fn parse_mod(line: &str) -> ParseResult {
 
 /// Parses lines with fixed wording: charm slots.
 fn parse_special(lower: &str) -> Option<ParseResult> {
+    if let Some(result) = parse_special_line(lower) {
+        return Some(result);
+    }
     if lower == "cannot use charms" {
         return Some(ParseResult {
             mods: vec![Mod::number("CharmLimit", ModType::Override, 0.0)],
@@ -150,6 +155,17 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         line = rest;
     }
     let mut tags = Vec::new();
+    if let Some((slot, rest)) = scan(&line, SLOTS) {
+        tags.push(ModTag::SlotName {
+            slot_name: (*slot).to_owned(),
+            neg: false,
+        });
+        line = rest;
+    }
+    if let Some((tag, rest)) = take_per_stat(&line) {
+        tags.push(ModTag::PerStat(tag));
+        line = rest;
+    }
     while let Some(((_, var, neg), rest)) = scan_condition(&line) {
         tags.push(ModTag::Condition {
             var: (*var).to_owned(),
@@ -162,6 +178,26 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         m.tags.extend(tags.iter().cloned());
     }
     line
+}
+
+/// Reads `per [N] [maximum] <stat>` and returns the tag and the line without the phrase.
+fn take_per_stat(line: &str) -> Option<(PerStatTag, String)> {
+    let start = line.find(" per ")?;
+    let after = line.get(start + 5..)?;
+    let (div, after) = match after.split_once(' ') {
+        Some((word, rest)) if word.parse::<f64>().is_ok() => (word.parse().ok(), rest),
+        _ => (None, after),
+    };
+    let after = after.strip_prefix("maximum ").unwrap_or(after);
+    let (name, tail) = PER_STAT
+        .iter()
+        .find_map(|(text, stat)| Some((*stat, after.strip_prefix(text)?)))?;
+    let tag = PerStatTag {
+        stat: name.to_owned(),
+        div,
+        ..PerStatTag::default()
+    };
+    Some((tag, format!("{} {tail}", line.get(..start)?)))
 }
 
 /// Scans for one condition phrase.
