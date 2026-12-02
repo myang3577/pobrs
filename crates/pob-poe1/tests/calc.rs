@@ -1,0 +1,173 @@
+//! Integration tests for the `PoE` 1 calculation pipeline on small deterministic builds.
+
+mod calc {
+    mod defences;
+    mod offence;
+    mod setup;
+}
+
+use std::fmt::Write;
+
+use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::PassiveTreeData;
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
+use serde_json::{Value, json};
+
+/// Result type of the tests.
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// A passive node definition for [`tree`].
+struct Node(u32, &'static str, &'static str, &'static [&'static str]);
+
+/// Starting node of the Marauder (class 1) in the test tree.
+const START: u32 = 1;
+
+fn node_json(node: &Node) -> Value {
+    json!({
+        "id": node.0, "name": node.1, "kind": node.2, "ascendancy_name": null,
+        "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+        "out_edges": [], "in_edges": [], "stats": node.3, "grant_passive_points": 0
+    })
+}
+
+/// Builds a tree with a Marauder and a Witch class and the given nodes.
+fn tree(nodes: &[Node]) -> Result<PassiveTreeData, serde_json::Error> {
+    let class = |id: u32, name: &str, s: u32, d: u32, i: u32| {
+        json!({"id": id, "name": name, "base_str": s, "base_dex": d, "base_int": i,
+               "start_node": START, "ascendancies": []})
+    };
+    let value = json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
+        "classes": [class(1, "Marauder", 32, 14, 14), class(3, "Witch", 14, 14, 32)],
+        "groups": [],
+        "nodes": nodes.iter().map(node_json).collect::<Vec<_>>(),
+    });
+    serde_json::from_value(value)
+}
+
+fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Value {
+    json!({
+        "name": name, "base_id": null, "item_type": item_type, "sub_type": null,
+        "socket_limit": null, "tags": [], "implicit": null, "req_level": 1, "req_str": 0,
+        "req_dex": 0, "req_int": 0, "hidden": false, "weapon": weapon, "armour": armour,
+        "flask": null, "charm": null, "tincture": null
+    })
+}
+
+/// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the Cleave gem.
+fn data() -> Result<GameDataBundle, serde_json::Error> {
+    let armour = |a: f64, e: f64, es: f64, block: f64| {
+        json!({"armour_min": a, "armour_max": a, "evasion_min": e, "evasion_max": e,
+               "energy_shield_min": es, "energy_shield_max": es, "ward_min": 0, "ward_max": 0,
+               "block_chance": block, "movement_penalty": 0})
+    };
+    let sword = json!({
+        "phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0,
+        "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0,
+        "crit_chance_base": 5.0, "attack_rate_base": 1.5, "range": 11, "reload_time_base": null
+    });
+    let level = json!({
+        "level": 1, "level_requirement": 1, "crit_chance": null, "damage_effectiveness": null,
+        "base_multiplier": 1.0, "attack_speed_multiplier": null, "cooldown": null,
+        "stored_uses": null, "cost": {}, "reservation": {}
+    });
+    let value = json!({
+        "game": "poe1", "upstream_commit": "test",
+        "bases": [
+            base_json("Plate Vest", "Body Armour", &armour(100.0, 0.0, 0.0, 0.0), &Value::Null),
+            base_json("Shagreen Vest", "Body Armour", &armour(0.0, 100.0, 0.0, 0.0), &Value::Null),
+            base_json("Buckler", "Shield", &armour(0.0, 50.0, 0.0, 20.0), &Value::Null),
+            base_json("Rusted Sword", "One Handed Sword", &Value::Null, &sword),
+        ],
+        "gems": [{"id": "Metadata/Items/Gems/SkillGemCleave", "name": "Cleave",
+                  "granted_effect_id": "Cleave", "secondary_granted_effect_id": null,
+                  "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+                  "natural_max_level": 20, "is_support": false}],
+        "skills": [{"id": "Cleave", "name": "Cleave", "is_support": false, "cast_time": 1,
+                    "base_effectiveness": null, "incremental_effectiveness": null,
+                    "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
+                    "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+                    "levels": [level],
+                    "stat_sets": [{"label": null, "base_effectiveness": null,
+                                   "incremental_effectiveness": null, "stat_keys": [],
+                                   "constant_stats": [], "levels": []}]}],
+    });
+    serde_json::from_value(value)
+}
+
+/// One equipped item for [`build_xml`].
+struct Gear {
+    slot: &'static str,
+    text: String,
+}
+
+/// Builds a rare item text. `lines` are the property and mod lines after the base name.
+fn item(base: &str, lines: &[&str]) -> String {
+    let mut text = format!("Rarity: RARE\nTest Item\n{base}\nItem Level: 80\nImplicits: 0\n");
+    text.push_str(&lines.join("\n"));
+    text
+}
+
+/// Build options for [`build_xml`].
+struct Spec<'a> {
+    class: &'a str,
+    level: u32,
+    nodes: &'a [u32],
+    gear: &'a [Gear],
+    config: &'a [&'a str],
+    skill: bool,
+}
+
+impl Default for Spec<'_> {
+    fn default() -> Self {
+        Self {
+            class: "Marauder",
+            level: 1,
+            nodes: &[],
+            gear: &[],
+            config: &[],
+            skill: false,
+        }
+    }
+}
+
+fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error>> {
+    let nodes = spec
+        .nodes
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    let mut items = String::new();
+    let mut slots = String::new();
+    for (i, gear) in spec.gear.iter().enumerate() {
+        let id = i + 1;
+        write!(items, "<Item id=\"{id}\">{}</Item>", gear.text)?;
+        write!(slots, "<Slot name=\"{}\" itemId=\"{id}\"/>", gear.slot)?;
+    }
+    let inputs = spec.config.join("");
+    let skills = if spec.skill {
+        "<Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" mainActiveSkill=\"1\" \
+         slot=\"Weapon 1\"><Gem nameSpec=\"Cleave\" level=\"1\" quality=\"0\" enabled=\"true\" \
+         count=\"1\"/></Skill></SkillSet></Skills>"
+    } else {
+        ""
+    };
+    let xml = format!(
+        "<PathOfBuilding><Build level=\"{}\" className=\"{}\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"{}\" nodes=\"{nodes}\"/></Tree>{skills}\
+         <Items activeItemSet=\"1\">{items}<ItemSet id=\"1\">{slots}</ItemSet></Items>\
+         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{inputs}</ConfigSet></Config>\
+         </PathOfBuilding>",
+        spec.level,
+        spec.class,
+        if spec.class == "Witch" { 3 } else { 1 },
+    );
+    Ok(BuildDocument::parse(&xml)?)
+}
+
+/// Calculates a build against the test tree and game data.
+fn run(spec: &Spec<'_>, nodes: &[Node]) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    Ok(calculate_build(&build_xml(spec)?, &tree(nodes)?, &data()?)?)
+}

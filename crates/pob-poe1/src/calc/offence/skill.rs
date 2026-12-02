@@ -1,0 +1,161 @@
+//! Main skill resolution.
+
+use pob_core::build_xml::GemSpec;
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
+use pob_data_gen::game_data::{GemDef, SkillDef, SkillLevelDef};
+
+use super::super::setup::Env;
+use super::super::weapon::{self, WeaponData};
+
+/// Unarmed weapon data by class id (`data.unarmedWeaponData`): maximum physical damage.
+const UNARMED_MAX: [f64; 7] = [6.0, 8.0, 5.0, 5.0, 6.0, 6.0, 5.0];
+const UNARMED_MIN: f64 = 2.0;
+const UNARMED_RATE: f64 = 1.2;
+
+/// The skill that the build calculates.
+pub(in super::super) struct MainSkill<'a> {
+    pub(super) skill: &'a SkillDef,
+    pub(super) level: Option<&'a SkillLevelDef>,
+    pub(super) gem_level: u32,
+    pub(super) weapon: Option<WeaponData>,
+}
+
+fn gem_for<'a>(env: &Env<'a>, spec: &GemSpec) -> Option<&'a GemDef> {
+    spec.gem_id
+        .as_deref()
+        .and_then(|id| env.data.gem_by_id(id))
+        .or_else(|| env.data.gem_by_name(&spec.name_spec))
+}
+
+impl<'a> MainSkill<'a> {
+    /// Finds the active skill of the main socket group.
+    pub(in super::super) fn resolve(env: &Env<'a>) -> Option<Self> {
+        let doc = env.doc;
+        let set = doc
+            .skill_sets
+            .iter()
+            .find(|set| set.id == doc.active_skill_set)
+            .or_else(|| doc.skill_sets.first())?;
+        let index = usize::try_from(doc.meta.main_socket_group)
+            .ok()?
+            .checked_sub(1)?;
+        let group = set.groups.get(index).filter(|group| group.enabled)?;
+        let actives: Vec<(&GemSpec, &GemDef)> = group
+            .gems
+            .iter()
+            .filter(|spec| spec.enabled)
+            .filter_map(|spec| Some((spec, gem_for(env, spec)?)))
+            .filter(|(_, gem)| !gem.is_support)
+            .collect();
+        let pick = usize::try_from(group.main_active_skill)
+            .ok()?
+            .saturating_sub(1);
+        let (spec, gem) = actives.get(pick).or_else(|| actives.first())?;
+        let skill = env.data.skill_for_gem(gem)?;
+        let gem_level = spec.level.unwrap_or(1);
+        Some(Self {
+            skill,
+            level: skill.levels.iter().find(|l| l.level == gem_level),
+            gem_level,
+            weapon: main_hand(env),
+        })
+    }
+
+    fn has_type(&self, name: &str) -> bool {
+        self.skill.skill_types.iter().any(|t| t == name)
+    }
+
+    /// True for attack skills.
+    pub(in super::super) fn is_attack(&self) -> bool {
+        self.has_type("Attack")
+    }
+
+    /// Query context for the skill (`skillCfg`).
+    pub(in super::super) fn config(&self) -> EvalConfig {
+        let (mut flags, mut keywords) = if self.is_attack() {
+            (
+                ModFlags::ATTACK | ModFlags::HIT,
+                KeywordFlags::ATTACK | KeywordFlags::HIT,
+            )
+        } else {
+            (ModFlags::SPELL, KeywordFlags::SPELL)
+        };
+        for (name, flag) in [
+            ("Melee", ModFlags::MELEE),
+            ("Projectile", ModFlags::PROJECTILE),
+            ("Area", ModFlags::AREA),
+        ] {
+            if self.has_type(name) {
+                flags |= flag;
+            }
+        }
+        if !self.is_attack() && self.has_type("Damage") {
+            flags |= ModFlags::HIT;
+            keywords |= KeywordFlags::HIT;
+        }
+        if let Some((flag, _, _)) = self
+            .weapon
+            .as_ref()
+            .and_then(|w| weapon::type_info(&w.item_type))
+        {
+            flags |= flag;
+        }
+        EvalConfig {
+            flags,
+            keyword_flags: keywords,
+            skill_name: Some(self.skill.name.clone()),
+            skill_id: Some(self.skill.id.clone()),
+            ..EvalConfig::default()
+        }
+    }
+
+    /// Extra attack speed from the gem level, as a `MORE` multiplier.
+    pub(super) fn speed_more(&self) -> f64 {
+        let percent = self
+            .level
+            .and_then(|l| l.attack_speed_multiplier)
+            .unwrap_or(0.0);
+        if self.is_attack() {
+            1.0 + percent / 100.0
+        } else {
+            1.0
+        }
+    }
+
+    /// Time of one use at the base rate, in seconds.
+    pub(super) fn base_time(&self, _env: &Env<'_>) -> f64 {
+        if self.is_attack() {
+            self.weapon.as_ref().map_or(0.0, |w| 1.0 / w.attack_rate)
+        } else {
+            self.skill.cast_time.unwrap_or(0.0)
+        }
+    }
+
+    /// Base critical strike chance in percent.
+    pub(super) fn base_crit(&self, _env: &Env<'_>) -> f64 {
+        if self.is_attack() {
+            self.weapon.as_ref().map_or(0.0, |w| w.crit_chance)
+        } else {
+            self.level.and_then(|l| l.crit_chance).unwrap_or(0.0)
+        }
+    }
+}
+
+/// Main hand weapon, or the class unarmed attack.
+fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
+    if let Some(weapon) = env.item("Weapon 1").and_then(|item| item.weapon.clone()) {
+        return Some(weapon);
+    }
+    let max = usize::try_from(env.class_id)
+        .ok()
+        .and_then(|i| UNARMED_MAX.get(i))
+        .copied()?;
+    let mut damage = [(0.0, 0.0); 5];
+    damage[0] = (UNARMED_MIN, max);
+    Some(WeaponData {
+        item_type: "None".to_owned(),
+        damage,
+        attack_rate: UNARMED_RATE,
+        crit_chance: 0.0,
+    })
+}

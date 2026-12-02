@@ -2329,7 +2329,9 @@ name = "pob-poe1"
 version = "0.1.0"
 dependencies = [
  "pob-core",
+ "pob-data-gen",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

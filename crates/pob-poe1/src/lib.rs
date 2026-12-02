@@ -1,5 +1,6 @@
 //! Path of Exile 1 calculation engine and game rules.
 
+pub mod calc;
 pub mod item;
 pub mod mod_parser;
 

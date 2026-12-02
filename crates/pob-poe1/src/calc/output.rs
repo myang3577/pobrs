@@ -1,0 +1,32 @@
+//! Calculation output.
+
+use std::collections::BTreeMap;
+
+/// Output of one calculation, keyed like upstream `mainOutput`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Poe1CalcOutput {
+    /// Numeric stats such as `Life` and `FireResist`.
+    pub stats: BTreeMap<String, f64>,
+    /// Boolean stats such as `ChaosInoculation`.
+    pub flags: BTreeMap<String, bool>,
+    /// Text stats.
+    pub text: BTreeMap<String, String>,
+}
+
+impl Poe1CalcOutput {
+    /// Returns a numeric stat, or `0.0` when it is not set.
+    #[must_use]
+    pub fn stat(&self, name: &str) -> f64 {
+        self.stats.get(name).copied().unwrap_or(0.0)
+    }
+
+    /// Sets a numeric stat.
+    pub fn set(&mut self, name: &str, value: f64) {
+        self.stats.insert(name.to_owned(), value);
+    }
+
+    /// Sets a boolean stat.
+    pub fn set_flag(&mut self, name: &str, value: bool) {
+        self.flags.insert(name.to_owned(), value);
+    }
+}
