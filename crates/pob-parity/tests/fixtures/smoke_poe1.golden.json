@@ -1,0 +1,18 @@
+{
+  "build_id": "smoke_poe1",
+  "game": "poe1",
+  "upstream_commit": "c93b63b494cb6751ce61648eacb2d8f1b4fcce0b",
+  "tree_version": "3_30",
+  "class_name": "Marauder",
+  "ascendancy_name": "Chieftain",
+  "level": 100,
+  "output": {
+    "Armour": 25000.0,
+    "CritChance": 35.5,
+    "FireResist": 90.0,
+    "Life": 5400.0,
+    "LowLife": false,
+    "MainSkillName": "Righteous Fire",
+    "TotalDPS": 1250000.5
+  }
+}

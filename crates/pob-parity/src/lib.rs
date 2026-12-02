@@ -1,25 +1,16 @@
 //! Differential parity verification against golden Lua `PoB` 1 and `PoB` 2 snapshots.
 
+pub mod diff;
+pub mod snapshot;
+
 use pob_app::AppSession;
 use pob_core::Game;
 
-/// Default numeric tolerances matching upstream `PoB` 4-decimal test precision.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ParityTolerance {
-    /// Absolute difference allowed for numeric comparisons.
-    pub abs_tol: f64,
-    /// Relative difference allowed for numeric comparisons.
-    pub rel_tol: f64,
-}
-
-impl Default for ParityTolerance {
-    fn default() -> Self {
-        Self {
-            abs_tol: 1e-4,
-            rel_tol: 1e-4,
-        }
-    }
-}
+pub use diff::{
+    BuildParityReport, MismatchKind, ParityScorecard, ParityTolerance, StatMismatch,
+    build_scorecard, compare_snapshot, numbers_match,
+};
+pub use snapshot::{GoldenSnapshot, StatValue};
 
 /// Checks whether the application session can target the requested game.
 #[must_use]
@@ -36,8 +27,5 @@ mod tests {
     fn supports_both_games() {
         assert!(supports_game(Game::Poe1));
         assert!(supports_game(Game::Poe2));
-        let tol = ParityTolerance::default();
-        assert!(tol.abs_tol > 0.0);
-        assert!(tol.rel_tol > 0.0);
     }
 }

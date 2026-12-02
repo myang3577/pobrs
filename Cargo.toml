@@ -21,6 +21,7 @@ pob-core = { version = "0.1.0", path = "crates/pob-core" }
 pob-poe1 = { version = "0.1.0", path = "crates/pob-poe1" }
 pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }
 serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
 tauri = "2"
 tauri-build = "2"
 
