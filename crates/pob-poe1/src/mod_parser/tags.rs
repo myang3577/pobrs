@@ -72,6 +72,10 @@ pub(super) static TAGS: &[F] = &[
     F::flag("from critical strikes").tags(&[T::Cond("CriticalStrike")]),
     F::flag("with critical strikes").tags(&[T::Cond("CriticalStrike")]),
     F::flag("per power charge").tags(&[T::Mult("PowerCharge")]),
+    F::flag("per abyss jewel affecting you").tags(&[T::Mult("AbyssJewel")]),
+    F::flag("per abyssal jewel affecting you").tags(&[T::Mult("AbyssJewel")]),
+    F::flag("for each type of abyss jewel affecting you").tags(&[T::Mult("AbyssJewelType")]),
+    F::flag("for each type of abyssal jewel affecting you").tags(&[T::Mult("AbyssJewelType")]),
     F::flag("per frenzy charge").tags(&[T::Mult("FrenzyCharge")]),
     F::flag("per endurance charge").tags(&[T::Mult("EnduranceCharge")]),
     F::flag("per rage").tags(&[T::Mult("Rage")]),
@@ -185,6 +189,17 @@ fn affected_by(caps: &Captures) -> Vec<ModTag> {
     let raw = caps.texts.first().map_or("", String::as_str).trim();
     if raw == "auras you cast" || raw.is_empty() {
         return vec![ModTag::condition("AffectedByAura")];
+    }
+    if let Some(rarity) = raw
+        .strip_prefix("a ")
+        .and_then(|rest| rest.strip_suffix(" abyss jewel"))
+        .filter(|rarity| matches!(*rarity, "normal" | "magic" | "rare" | "unique"))
+    {
+        return vec![ModTag::MultiplierThreshold(MultiplierThresholdTag {
+            var: format!("{}AbyssJewels", first_upper(rarity)),
+            threshold: Some(1.0),
+            ..MultiplierThresholdTag::default()
+        })];
     }
     let name: String = raw.split_whitespace().map(first_upper).collect();
     vec![ModTag::condition(&format!("AffectedBy{name}"))]

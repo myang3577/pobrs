@@ -180,6 +180,7 @@ pub(super) fn record_item_metadata(
             *counts.entry(name.to_owned()).or_insert(0.0) += 1.0;
         });
     }
+    record_abyss_jewels(db, entries, &mut counts);
     for (name, count) in counts {
         let prev = db.state.multipliers.get(&name).copied().unwrap_or(0.0);
         db.state.set_multiplier(&name, prev + count);
@@ -189,6 +190,39 @@ pub(super) fn record_item_metadata(
             db.state
                 .set_condition(&format!("Using{}", slot_item.slot), true);
         }
+    }
+}
+
+/// Abyss jewel conditions and multipliers (`CalcSetup.lua:1113-1129`).
+fn record_abyss_jewels(
+    db: &mut ModDB<'_>,
+    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+    counts: &mut HashMap<String, f64>,
+) {
+    let mut bump = |name: &str| *counts.entry(name.to_owned()).or_insert(0.0) += 1.0;
+    for (slot_item, parsed, _) in entries {
+        let base = parsed.base_name.as_deref().unwrap_or_default();
+        if slot_item.item_type != "Jewel" || !base.ends_with(" Eye Jewel") {
+            continue;
+        }
+        let base_key = base.replace(' ', "");
+        if !db.state.conditions.contains_key(&format!("Have{base_key}")) {
+            db.state.set_condition(&format!("Have{base_key}"), true);
+            bump("AbyssJewelType");
+        }
+        if let Some((parent, _)) = super::super::gear::abyssal_parent(&slot_item.slot) {
+            db.state
+                .set_condition(&format!("Have{base_key}In{parent}"), true);
+            bump(&format!("{base_key}In{parent}"));
+        }
+        bump("AbyssJewel");
+        bump(match parsed.rarity {
+            ItemRarity::Normal => "NormalAbyssJewels",
+            ItemRarity::Magic => "MagicAbyssJewels",
+            ItemRarity::Rare => "RareAbyssJewels",
+            ItemRarity::Unique | ItemRarity::Relic => "UniqueAbyssJewels",
+        });
+        bump(&base_key);
     }
 }
 

@@ -4,6 +4,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::{GemDef, SkillDef};
 
+use super::super::buffs::curses;
 use super::super::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use super::super::modlib::modifier;
 use super::super::output::Poe1CalcOutput;
@@ -165,7 +166,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     );
     out.set("LowestOfMaximumLifeAndMaximumMana", life.min(mana));
     out.set("MaximumLifeManaDifference", (life - mana).abs());
-    out.set("EnemyCurseLimit", 1.0 + sum("EnemyCurseLimit"));
+    out.set("EnemyCurseLimit", curses::curse_limit(db, out));
     out.set("Devotion", sum("Devotion"));
     out.set("ExtraPoints", sum("ExtraPoints"));
     out.set("TinctureLimit", 1.0 + sum("TinctureLimit"));

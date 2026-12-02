@@ -297,12 +297,8 @@ impl Enemy {
         RESIST_TYPES.iter().position(|k| *k == kind).unwrap_or(3)
     }
 
-    /// Resistance to a damage type, within the floor and the maximum (`calcResistForType`).
-    pub(super) fn resist(&self, kind: &str, floor: f64) -> f64 {
-        self.resist_with(kind, floor, 0.0)
-    }
-
-    /// Like [`Self::resist`], with extra resistance from enemy modifiers such as Scorch.
+    /// Resistance to a damage type, within the floor and the maximum (`calcResistForType`), with
+    /// extra resistance from enemy modifiers such as Scorch and curses.
     pub(super) fn resist_with(&self, kind: &str, floor: f64, extra: f64) -> f64 {
         let i = Self::index(kind);
         (self.resist[i] + extra).min(self.max_resist[i]).max(floor)

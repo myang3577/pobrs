@@ -106,6 +106,17 @@ pub(super) fn dot_damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f
     (1.0 + inc / 100.0) * more
 }
 
+/// Enemy resistance from modifiers, such as Scorch (`ElementalResist`) and curses.
+pub(super) fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+    let own = format!("{kind}Resist");
+    if ELEMENTAL.contains(&kind) {
+        env.enemy_db
+            .sum(ModType::Base, &[&own, "ElementalResist"], cfg)
+    } else {
+        env.enemy_db.sum(ModType::Base, &[&own], cfg)
+    }
+}
+
 /// Damage multiplier of the enemy defences for a hit of `average` damage of one type.
 pub(super) fn multiplier(
     env: &Env<'_>,
@@ -123,16 +134,7 @@ pub(super) fn multiplier(
         .constants
         .and_then(|bundle| bundle.misc_const("ResistFloor"))
         .unwrap_or(RESIST_FLOOR);
-    // Scorch lowers the resistance of every element (`ElementalResist`).
-    let extra = if ELEMENTAL.contains(&kind) {
-        env.enemy_db.sum(
-            ModType::Base,
-            &[&format!("{kind}Resist"), "ElementalResist"],
-            cfg,
-        )
-    } else {
-        0.0
-    };
+    let extra = enemy_resist_modifiers(env, cfg, kind);
     let resist = env.enemy.resist_with(kind, floor, extra);
     let invert_chance = if ELEMENTAL.contains(&kind) {
         db.sum(

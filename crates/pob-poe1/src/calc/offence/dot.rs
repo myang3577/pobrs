@@ -67,7 +67,11 @@ pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) ->
         .constants
         .and_then(|c| c.misc_const("ResistFloor"))
         .unwrap_or(RESIST_FLOOR);
-    let resist = env.enemy.resist(kind, floor);
+    let resist = env.enemy.resist_with(
+        kind,
+        floor,
+        mitigation::enemy_resist_modifiers(env, cfg, kind),
+    );
     (1.0 - resist / 100.0) * env.enemy.damage_taken_mult * taken
 }
 

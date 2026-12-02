@@ -6,6 +6,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use super::ailment_sources::{self, AilmentSources};
+use super::curses::{self, CursePass, CurseSource};
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
@@ -95,6 +96,7 @@ struct BuffPass {
     active_golem_limit: Option<f64>,
     has_bonechill: bool,
     ailment_sources: AilmentSources,
+    curses: CursePass,
 }
 
 impl BuffPass {
@@ -110,6 +112,7 @@ impl BuffPass {
             active_golem_limit: None,
             has_bonechill: false,
             ailment_sources: AilmentSources::default(),
+            curses: CursePass::default(),
         }
     }
 
@@ -133,7 +136,7 @@ impl BuffPass {
         m: Mod,
         meta: &GlobalEffectMeta,
     ) {
-        if meta.apply_not_player {
+        if meta.apply_not_player && meta.effect_type != "Curse" {
             return;
         }
         if let Some(cond) = &meta.mod_cond
@@ -145,7 +148,10 @@ impl BuffPass {
             self.global_db.push(m);
             return;
         }
-        if !matches!(meta.effect_type.as_str(), "Aura" | "Buff" | "Guard") {
+        if !matches!(
+            meta.effect_type.as_str(),
+            "Aura" | "Buff" | "Guard" | "Curse"
+        ) {
             return;
         }
         if let Some(cond) = &meta.effect_cond
@@ -154,6 +160,10 @@ impl BuffPass {
             return;
         }
         let buff_name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
+        if meta.effect_type == "Curse" {
+            self.curses.add(buff_name, m);
+            return;
+        }
         let scale = if meta.unscalable {
             1.0
         } else if meta.effect_type == "Aura" {
@@ -248,11 +258,12 @@ fn apply_global_skill_effects(
 fn skill_effects(
     env: &Env<'_>,
     active: &GemEffect<'_>,
-    supports: &[GemEffect<'_>],
-    slot: Option<&str>,
+    group: &GemGroup<'_>,
+    socket: u32,
     constants: Option<&GameConstantsBundle>,
     pass: &mut BuffPass,
 ) -> [Reserved; 2] {
+    let (supports, slot) = (&group.supports, group.slot.as_deref());
     let (linked, effective_types) = gems::link_supports(supports, active.skill);
     let mut active = active.clone();
     let cfg = skill_cfg(&active, &effective_types, slot);
@@ -322,6 +333,15 @@ fn skill_effects(
             pass.push_entry(&active, &skill_db, &cfg, m, &meta);
         }
     }
+    let source = CurseSource {
+        types: &effective_types,
+        skill_db: &skill_db,
+        cfg: &cfg,
+        slot,
+        socket,
+        from_source: group.from_source,
+    };
+    pass.curses.finish_skill(env, &source);
     skill_reserved
 }
 
@@ -348,15 +368,9 @@ pub(in crate::calc) fn apply(
         );
     }
     for group in groups {
-        for active in &group.actives {
-            let reserved = skill_effects(
-                env,
-                active,
-                &group.supports,
-                group.slot.as_deref(),
-                constants,
-                &mut pass,
-            );
+        for (index, active) in group.actives.iter().enumerate() {
+            let socket = group.active_sockets.get(index).copied().unwrap_or(1);
+            let reserved = skill_effects(env, active, group, socket, constants, &mut pass);
             for (total, add) in totals.iter_mut().zip(reserved) {
                 total.flat += add.flat;
                 total.percent += add.percent;
@@ -401,6 +415,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     for m in pass.ailment_sources.enemy {
         env.enemy_db.add_mod(m);
     }
+    curses::apply(env, pass.curses, out);
     // Each merged self buff counts once (`CalcPerform.lua:3446`).
     if !pass.merged.is_empty() {
         let prev = env.db.state.multipliers.get("BuffOnSelf").copied();
