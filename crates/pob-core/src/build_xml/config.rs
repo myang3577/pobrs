@@ -3,8 +3,8 @@
 use roxmltree::Node;
 
 use super::BuildXmlError;
-use super::attrs::{elements, finite, parse_or, required, text};
-use super::{ConfigInput, ConfigSet};
+use super::attrs::{elements, finite, own_text, parse_or, required, text};
+use super::{ConfigInput, ConfigSet, CustomModifierBlock};
 
 /// Reads a `<Config>` element.
 ///
@@ -16,7 +16,11 @@ pub(super) fn read_config(config: Node<'_, '_>) -> Result<(u32, Vec<ConfigSet>),
         .map(|set| read_set(set, parse_or(set, "id", 1)?))
         .collect::<Result<Vec<_>, BuildXmlError>>()?;
     let legacy = read_set(config, 1)?;
-    if sets.is_empty() && !(legacy.inputs.is_empty() && legacy.placeholders.is_empty()) {
+    if sets.is_empty()
+        && !(legacy.inputs.is_empty()
+            && legacy.placeholders.is_empty()
+            && legacy.custom_modifier_blocks.is_empty())
+    {
         sets.push(legacy);
     }
     Ok((active, sets))
@@ -28,11 +32,17 @@ fn read_set(node: Node<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
         title: text(node, "title"),
         inputs: Vec::new(),
         placeholders: Vec::new(),
+        custom_modifier_blocks: Vec::new(),
     };
     for entry in elements(node) {
         match entry.tag_name().name() {
             "Input" => set.inputs.extend(read_input(entry, true)?),
             "Placeholder" => set.placeholders.extend(read_input(entry, false)?),
+            "CustomModifierBlock" => set.custom_modifier_blocks.push(CustomModifierBlock {
+                title: entry.attribute("title").unwrap_or("Default").to_owned(),
+                enabled: entry.attribute("enabled").is_none_or(|v| v == "true"),
+                text: own_text(entry),
+            }),
             _ => {}
         }
     }

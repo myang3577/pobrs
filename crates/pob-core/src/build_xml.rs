@@ -330,6 +330,42 @@ pub struct ConfigSet {
     pub inputs: Vec<ConfigInput>,
     /// Saved `<Placeholder>` values.
     pub placeholders: Vec<ConfigInput>,
+    /// Saved `<CustomModifierBlock>` groups in file order.
+    pub custom_modifier_blocks: Vec<CustomModifierBlock>,
+}
+
+impl ConfigSet {
+    /// Custom modifier text that calculations use (`ConfigTab` custom modifier groups).
+    ///
+    /// When an enabled block has text, this is the text of all enabled blocks joined with a
+    /// newline. Otherwise it is the legacy `customMods` input, if there is one.
+    #[must_use]
+    pub fn effective_custom_mods(&self) -> Option<String> {
+        let enabled = || self.custom_modifier_blocks.iter().filter(|b| b.enabled);
+        if enabled().any(|block| !block.text.is_empty()) {
+            return Some(
+                enabled()
+                    .map(|block| block.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+        }
+        self.inputs.iter().find_map(|input| match input {
+            ConfigInput::Text { name, value } if name == "customMods" => Some(value.clone()),
+            _ => None,
+        })
+    }
+}
+
+/// A `<CustomModifierBlock>` group of custom modifier lines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomModifierBlock {
+    /// Group title. Upstream defaults it to `Default`.
+    pub title: String,
+    /// Whether calculations use the group. Upstream defaults it to true.
+    pub enabled: bool,
+    /// Modifier lines, separated by newlines.
+    pub text: String,
 }
 
 /// A typed config value from an `<Input>` or `<Placeholder>`.
