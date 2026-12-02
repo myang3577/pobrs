@@ -26,10 +26,18 @@ const MONSTER_EVASION: [f64; 100] = [
 ];
 /// Highest enemy level (`data.misc.MaxEnemyLevel`).
 const MAX_ENEMY_LEVEL: u32 = 85;
-/// Highest critical hit chance in percent.
-const CRIT_CHANCE_CAP: f64 = 100.0;
-/// Attack rate of an unarmed character.
-const UNARMED_ATTACK_RATE: f64 = 1.2;
+/// Attack rate of an unarmed character (`data.unarmedWeaponData`).
+const UNARMED_ATTACK_RATE: f64 = 1.65;
+/// Critical hit chance of an unarmed character in percent, when the constants lack it.
+const UNARMED_CRIT_CHANCE: f64 = 5.0;
+/// Highest unarmed physical damage by class id. Other classes have 5.
+const UNARMED_MAX_DAMAGE: [(u32, f64); 4] = [(0, 6.0), (6, 8.0), (9, 6.0), (11, 6.0)];
+/// Lowest unarmed physical damage.
+const UNARMED_MIN_DAMAGE: f64 = 2.0;
+/// Highest server tick rate in actions per second (`data.misc.ServerTickRate`).
+const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
+/// Number of damage types of a weapon.
+const WEAPON_DAMAGE_COUNT: usize = 5;
 /// Index of each damage type of [`TYPES`] in the damage list of a weapon.
 const WEAPON_INDEX: [usize; 5] = [0, 3, 2, 1, 4];
 /// Armour of a pinnacle boss in percent of the monster armour at its level.
@@ -146,10 +154,12 @@ pub(super) fn calculate(
     out: &mut CalcOutput,
 ) {
     skill::reserve_spirit(env, doc, data, out);
-    let Some(main) = skill::find_main_skill(doc, data) else {
+    let Some(main) = skill::find_main_skill(doc, data).or_else(|| skill::default_attack(data))
+    else {
         return;
     };
-    let weapon = env.gear.weapon.as_ref();
+    let unarmed = unarmed_weapon(env, constants);
+    let weapon = Some(env.gear.weapon.as_ref().unwrap_or(&unarmed));
     let base_setup = SkillSetup {
         types: main.skill.skill_types.iter().cloned().collect(),
         ..SkillSetup::default()
@@ -167,11 +177,16 @@ pub(super) fn calculate(
     let level = skill::gem_level(main.skill, main.gem, level_bonus);
     let level_def = main.skill.levels.iter().find(|l| l.level == level);
     let speed = speed(
-        env,
+        &SpeedInput {
+            skill: main.skill,
+            weapon,
+            attack_multiplier: level_def.and_then(|l| l.attack_speed_multiplier),
+            action_speed: out.number("ActionSpeedMod").unwrap_or(1.0),
+            tick_rate: env.misc("ServerTickRate", SERVER_TICK_RATE),
+            channelled: setup.types.contains("Channel"),
+        },
         &db,
-        main.skill,
         &cfg,
-        level_def.and_then(|l| l.attack_speed_multiplier),
     );
     let hit_chance = if is_attack {
         attack_hit_chance(env, &db, &cfg)
@@ -332,31 +347,78 @@ fn enemy(env: &Env, constants: Option<&GameConstantsBundle>) -> Enemy {
     }
 }
 
-/// Attack or cast speed in uses per second.
-fn speed(
-    env: &Env,
-    db: &dyn ModStore,
-    skill: &SkillDef,
-    cfg: &EvalConfig,
+/// Inputs of [`speed`] that do not come from the modifier lists.
+struct SpeedInput<'a> {
+    skill: &'a SkillDef,
+    /// Weapon of an attack.
+    weapon: Option<&'a Weapon>,
+    /// `attackSpeedMultiplier` of the skill level.
     attack_multiplier: Option<f64>,
-) -> f64 {
-    let inc = db.sum(ModType::Inc, &["Speed"], cfg);
-    let more = db.more(&["Speed"], cfg);
-    let factor = round_to((1.0 + inc / 100.0) * more, 2);
-    let base_rate = if cfg.flags.contains(ModFlags::ATTACK) {
-        let weapon_rate = env
-            .gear
-            .weapon
-            .as_ref()
-            .map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate);
-        weapon_rate * (1.0 + attack_multiplier.unwrap_or(0.0) / 100.0)
+    /// Action speed modifier of the player.
+    action_speed: f64,
+    /// Highest uses per second (`data.misc.ServerTickRate`).
+    tick_rate: f64,
+    /// Whether the skill is a channelled skill, which the tick rate does not cap.
+    channelled: bool,
+}
+
+/// Attack or cast speed in uses per second (`CalcOffence.lua` speed section).
+fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let is_attack = cfg.flags.contains(ModFlags::ATTACK);
+    let extra_time = db.sum(ModType::Base, &["Speed"], cfg);
+    let base_time = if is_attack {
+        let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate)
+            * (1.0 + input.attack_multiplier.unwrap_or(0.0) / 100.0);
+        1.0 / rate + extra_time
     } else {
-        match skill.cast_time {
-            Some(time) if time > 0.0 => 1.0 / time,
+        match input.skill.cast_time {
+            Some(time) if time > 0.0 => time + extra_time,
             _ => return 0.0,
         }
     };
-    base_rate * factor
+    let inc = db.sum(ModType::Inc, &["Speed"], cfg);
+    let factor = round_to((1.0 + inc / 100.0) * db.more(&["Speed"], cfg), 2);
+    let fixed_time = db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg);
+    if factor <= 0.0 {
+        return 0.0;
+    }
+    let mut speed = 1.0 / (base_time / factor + fixed_time);
+    if !is_attack {
+        speed *= input.action_speed;
+    }
+    if input.channelled {
+        speed
+    } else {
+        speed.min(input.tick_rate)
+    }
+}
+
+/// Weapon data of an unarmed character (`data.unarmedWeaponData`).
+fn unarmed_weapon(env: &Env, constants: Option<&GameConstantsBundle>) -> Weapon {
+    let max = UNARMED_MAX_DAMAGE
+        .iter()
+        .find(|(class, _)| Some(*class) == env.class_id)
+        .map_or(5.0, |(_, max)| *max);
+    let crit = constants
+        .and_then(|c| c.character_const("unarmed_base_critical_strike_chance"))
+        .map_or(UNARMED_CRIT_CHANCE, |value| value / 100.0);
+    let mut damage = vec![(0.0, 0.0); WEAPON_DAMAGE_COUNT];
+    damage[0] = (UNARMED_MIN_DAMAGE, max);
+    Weapon {
+        kind: "None".to_owned(),
+        damage,
+        crit_chance: crit,
+        attack_rate: UNARMED_ATTACK_RATE,
+        accuracy: 0.0,
+    }
+}
+
+/// Highest critical hit chance (`CritChanceCap` upstream).
+fn crit_cap(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    match db.override_val(&["CritChanceCap"], cfg) {
+        Some(ModValue::Number(n)) => n,
+        _ => db.sum(ModType::Base, &["CritChanceCap"], cfg),
+    }
 }
 
 fn crit_chance(db: &dyn ModStore, cfg: &EvalConfig, base_crit: f64) -> f64 {
@@ -364,13 +426,13 @@ fn crit_chance(db: &dyn ModStore, cfg: &EvalConfig, base_crit: f64) -> f64 {
         return 0.0;
     }
     if let Some(ModValue::Number(n)) = db.override_val(&["CritChance"], cfg) {
-        return n.min(CRIT_CHANCE_CAP);
+        return n.min(crit_cap(db, cfg));
     }
     let base = db.sum(ModType::Base, &["CritChance"], cfg);
     let inc = db.sum(ModType::Inc, &["CritChance"], cfg);
     let more = db.more(&["CritChance"], cfg);
     let value = round_to((base_crit + base) * (1.0 + inc / 100.0) * more, 2);
-    let capped = value.min(CRIT_CHANCE_CAP);
+    let capped = value.min(crit_cap(db, cfg));
     if base_crit + base > 0.0 {
         capped.max(0.0)
     } else {

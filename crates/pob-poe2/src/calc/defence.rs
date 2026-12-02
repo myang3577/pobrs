@@ -18,8 +18,12 @@ const ACCURACY_PER_DEX: f64 = 6.0;
 const LIFE_PER_STR: f64 = 2.0;
 /// Mana per intelligence.
 const MANA_PER_INT: f64 = 2.0;
-/// Energy shield recharge per second, as a fraction of the maximum (750% per minute).
-const ES_RECHARGE_BASE: f64 = 750.0 / 60.0 / 100.0;
+/// Energy shield recharge per second, as a fraction of the maximum
+/// (`data.misc.EnergyShieldRechargeBase`).
+const ES_RECHARGE_BASE: f64 = 0.125;
+/// Highest reduction of action speed by Temporal Chains in percent
+/// (`data.misc.TemporalChainsEffectCap`).
+const TEMPORAL_CHAINS_CAP: f64 = 75.0;
 /// Resistance types in upstream order, with a flag for the elemental ones.
 const RESISTS: &[(&str, bool)] = &[
     ("Fire", true),
@@ -35,6 +39,12 @@ fn cfg() -> EvalConfig {
 /// Rounds half away from zero, as `PoB` `round` does.
 fn round(value: f64) -> f64 {
     value.round()
+}
+
+/// Rounds half away from zero to `places` decimals, as `PoB` `round(value, places)` does.
+fn round_to(value: f64, places: i32) -> f64 {
+    let scale = 10f64.powi(places);
+    (value * scale).round() / scale
 }
 
 /// `base * (1 + inc / 100) * more` for the named stats, with `Override` (`calcLib.val`).
@@ -60,6 +70,7 @@ pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     block(env, out);
     movement(env, out);
     regeneration(env, out);
+    recharge(env, out);
     out.set("Accuracy", round(val(env, &["Accuracy"])));
 }
 
@@ -262,18 +273,62 @@ fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: 
 
 fn block(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
+    let cap = env.misc("BlockChanceCap", BLOCK_CHANCE_CAP);
+    // The cap also limits an override.
     let max = match env.db.override_val(&["BlockChanceMax"], &c) {
         Some(ModValue::Number(n)) => n,
-        _ => (env.db.sum(ModType::Base, &["BaseBlockChanceMax"], &c)
-            + env.db.sum(ModType::Base, &["BlockChanceMax"], &c))
-        .min(BLOCK_CHANCE_CAP),
+        _ => {
+            env.db.sum(ModType::Base, &["BaseBlockChanceMax"], &c)
+                + env.db.sum(ModType::Base, &["BlockChanceMax"], &c)
+        }
+    }
+    .min(cap);
+    let shield = match env.db.override_val(&["ReplaceShieldBlock"], &c) {
+        Some(ModValue::Number(n)) => n,
+        _ => env.gear.block_chance,
     };
-    let base = env.gear.block_chance + env.db.sum(ModType::Base, &["BlockChance"], &c);
+    if env.db.flag(&["MaxBlockIfNotBlockedRecently"], &c) {
+        out.set("BlockChanceMax", max);
+        out.set("BlockChance", max);
+        out.set("BlockChanceOverCap", 0.0);
+        return;
+    }
+    let base = shield + env.db.sum(ModType::Base, &["BlockChance"], &c);
     let inc = env.db.sum(ModType::Inc, &["BlockChance"], &c);
     let total = round(base * (1.0 + inc / 100.0) * env.db.more(&["BlockChance"], &c));
     out.set("BlockChanceMax", max);
     out.set("BlockChance", total.min(max));
     out.set("BlockChanceOverCap", (total - max).max(0.0));
+}
+
+/// Action speed modifier (`calcs.actionSpeedMod`).
+fn action_speed_mod(env: &Env) -> f64 {
+    let c = cfg();
+    let unaffected_by_slows = env.db.flag(&["UnaffectedBySlows"], &c);
+    let increased = |name: &str| {
+        if unaffected_by_slows {
+            env.db
+                .tabulate(Some(ModType::Inc), &[name], &c)
+                .iter()
+                .filter_map(|entry| entry.value.as_number())
+                .filter(|value| *value > 0.0)
+                .sum()
+        } else {
+            env.db.sum(ModType::Inc, &[name], &c)
+        }
+    };
+    let chains_cap = env.misc("TemporalChainsEffectCap", TEMPORAL_CHAINS_CAP);
+    let chains = increased("TemporalChainsActionSpeed").max(-chains_cap);
+    let mut value = 1.0 + (chains + increased("ActionSpeed")) / 100.0;
+    let minimum = env
+        .db
+        .max_val(&["MinimumActionSpeed"], &c)
+        .unwrap_or_default();
+    value = value.max(minimum / 100.0);
+    if let Some(reduction) = env.db.max_val(&["MaximumActionSpeedReduction"], &c) {
+        value = value.min((100.0 - reduction) / 100.0);
+    }
+    value
 }
 
 fn movement(env: &Env, out: &mut CalcOutput) {
@@ -282,16 +337,20 @@ fn movement(env: &Env, out: &mut CalcOutput) {
         n
     } else {
         let base = 1.0 + env.db.sum(ModType::Base, &["MovementSpeed"], &c);
-        let value = round(base * modifier(env, &["MovementSpeed"]) * 100.0) / 100.0;
+        let value = round_to(base * modifier(env, &["MovementSpeed"]), 3);
         if env.db.flag(&["MovementSpeedCannotBeBelowBase"], &c) {
             value.max(1.0)
         } else {
             value
         }
     };
+    let action_speed = action_speed_mod(env);
     out.set("MovementSpeedMod", speed);
-    out.set("ActionSpeedMod", 1.0);
-    out.set("EffectiveMovementSpeedMod", round(speed * 1000.0) / 1000.0);
+    out.set("ActionSpeedMod", action_speed);
+    out.set(
+        "EffectiveMovementSpeedMod",
+        round_to(speed * action_speed, 3),
+    );
 }
 
 /// Life, mana, and energy shield regeneration and recharge.
@@ -314,7 +373,31 @@ fn regeneration(env: &Env, out: &mut CalcOutput) {
         };
         out.set(&regen_name, (regen * 10.0).round() / 10.0);
     }
-    let energy_shield = out.number("EnergyShield").unwrap_or(0.0);
-    let recharge = energy_shield * ES_RECHARGE_BASE * modifier(env, &["EnergyShieldRecharge"]);
-    out.set("EnergyShieldRecharge", round(recharge));
+}
+
+/// Energy shield recharge, or life recharge when life takes its place (`CalcDefence.lua`).
+fn recharge(env: &Env, out: &mut CalcOutput) {
+    let c = cfg();
+    let to_life = env.db.flag(&["EnergyShieldRechargeAppliesToLife"], &c)
+        && !env.db.flag(&["CannotRecoverLifeOutsideLeech"], &c);
+    let to_energy_shield = !(to_life
+        || env
+            .db
+            .flag(&["NoEnergyShieldRecharge", "CannotGainEnergyShield"], &c));
+    let energy_shield_rate = modifier(env, &["EnergyShieldRecoveryRate"]);
+    let life_rate = modifier(env, &["LifeRecoveryRate"]);
+    out.set("EnergyShieldRecoveryRateMod", energy_shield_rate);
+    out.set("LifeRecoveryRateMod", life_rate);
+    let per_second = env.misc("EnergyShieldRechargeBase", ES_RECHARGE_BASE)
+        * modifier(env, &["EnergyShieldRecharge"]);
+    if to_life {
+        let pool = out.number("Life").unwrap_or(0.0);
+        out.set("LifeRecharge", round_to(pool * per_second * life_rate, 1));
+    } else if to_energy_shield {
+        let pool = out.number("EnergyShield").unwrap_or(0.0);
+        out.set(
+            "EnergyShieldRecharge",
+            round_to(pool * per_second * energy_shield_rate, 1),
+        );
+    }
 }

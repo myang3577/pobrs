@@ -64,6 +64,13 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("maximum energy shield", n(&["EnergyShield"])),
     ("energy shield", n(&["EnergyShield"])),
     ("energy shield recharge rate", n(&["EnergyShieldRecharge"])),
+    ("life recovery rate", n(&["LifeRecoveryRate"])),
+    ("mana recovery rate", n(&["ManaRecoveryRate"])),
+    (
+        "energy shield recovery rate",
+        n(&["EnergyShieldRecoveryRate"]),
+    ),
+    ("action speed", n(&["ActionSpeed"])),
     ("armour", n(&["Armour"])),
     ("evasion", n(&["Evasion"])),
     ("evasion rating", n(&["Evasion"])),
