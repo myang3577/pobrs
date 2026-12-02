@@ -61,10 +61,20 @@ fn crit(
     } else {
         chance
     };
-    let mut extra = db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0;
-    extra *= (1.0 + db.sum(ModType::Inc, &["CritMultiplier"], cfg) / 100.0)
-        * db.more(&["CritMultiplier"], cfg);
-    Some((chance, 1.0 + extra.max(0.0)))
+    let crit_mult = if db.flag(&["NoCritMultiplier"], cfg) {
+        1.0
+    } else if let Some(multi_override) = db
+        .override_val(&["CritMultiplier"], cfg)
+        .and_then(|v| v.as_number())
+    {
+        1.0 + ((multi_override - 100.0) / 100.0).max(0.0)
+    } else {
+        let mut extra = db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0;
+        extra *= (1.0 + db.sum(ModType::Inc, &["CritMultiplier"], cfg) / 100.0)
+            * db.more(&["CritMultiplier"], cfg);
+        1.0 + extra.max(0.0)
+    };
+    Some((chance, crit_mult))
 }
 
 /// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.

@@ -62,6 +62,37 @@ struct ClusterSpec {
     added_mods: Vec<String>,
 }
 
+impl ClusterSpec {
+    fn new(layout: &'static ClusterLayout) -> Self {
+        Self {
+            layout,
+            node_count: None,
+            socket_count: 0,
+            socket_override: None,
+            nothingness_count: 0,
+            inc_effect: 0.0,
+            keystone: None,
+            notables: Vec::new(),
+            small_stats: Vec::new(),
+            added_mods: Vec::new(),
+        }
+    }
+}
+
+/// Returns `true` when `item` is a Small, Medium, or Large Cluster Jewel.
+pub(in crate::calc) fn is_cluster_jewel(item: &ParsedItem) -> bool {
+    layout_for_item(item).is_some()
+}
+
+/// Returns `true` when `raw` is a cluster jewel structural/subgraph descriptor line rather than a
+/// direct character modifier.
+pub(in crate::calc) fn is_descriptor_line(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let mut dummy = ClusterSpec::new(&SMALL_LAYOUT);
+    parse_cluster_line(trimmed, &lower, &mut dummy)
+}
+
 fn layout_for_item(item: &ParsedItem) -> Option<&'static ClusterLayout> {
     match item.base_name.as_deref()? {
         "Small Cluster Jewel" => Some(&SMALL_LAYOUT),
@@ -84,19 +115,7 @@ fn parse_prefix_u32(lower: &str, prefix: &str, suffixes: &[&str]) -> Option<u32>
 }
 
 fn parse_cluster_spec(item: &ParsedItem) -> Option<ClusterSpec> {
-    let layout = layout_for_item(item)?;
-    let mut spec = ClusterSpec {
-        layout,
-        node_count: None,
-        socket_count: 0,
-        socket_override: None,
-        nothingness_count: 0,
-        inc_effect: 0.0,
-        keystone: None,
-        notables: Vec::new(),
-        small_stats: Vec::new(),
-        added_mods: Vec::new(),
-    };
+    let mut spec = ClusterSpec::new(layout_for_item(item)?);
     for line in active_item_lines(item) {
         let lower = line.trim().to_ascii_lowercase();
         parse_cluster_line(line.trim(), &lower, &mut spec);
@@ -120,6 +139,8 @@ fn parse_cluster_counts(lower: &str, spec: &mut ClusterSpec) -> bool {
         "adds ",
         &[
             " small passive skills which grant nothing",
+            " small passive skill which grant nothing",
+            " small passive skills which grants nothing",
             " small passive skill which grants nothing",
         ],
     ) {
@@ -135,25 +156,36 @@ fn parse_cluster_counts(lower: &str, spec: &mut ClusterSpec) -> bool {
     true
 }
 
-fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec) {
+fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec) -> bool {
     if parse_cluster_counts(lower, spec) {
-        return;
+        return true;
+    }
+    if lower == "added small passive skills grant nothing" {
+        return true;
     }
     if let Some(stat) = strip_prefix_ci(raw, "Added Small Passive Skills grant: ") {
         if !stat.eq_ignore_ascii_case("nothing") {
             spec.small_stats.push(stat.to_owned());
         }
-    } else if let Some(stat) = strip_prefix_ci(raw, "Added Small Passive Skills also grant: ") {
+        return true;
+    }
+    if let Some(stat) = strip_prefix_ci(raw, "Added Small Passive Skills also grant: ") {
         spec.added_mods.push(stat.to_owned());
-    } else if let Some(name) = strip_prefix_ci(raw, "1 Added Passive Skill is ") {
+        return true;
+    }
+    if let Some(name) = strip_prefix_ci(raw, "1 Added Passive Skill is ") {
         if !name.eq_ignore_ascii_case("a Jewel Socket") {
             spec.notables.push(name.to_owned());
         }
-    } else if let Some(ks) = strip_prefix_ci(raw, "Adds ")
+        return true;
+    }
+    if let Some(ks) = strip_prefix_ci(raw, "Adds ")
         && CLUSTER_KEYSTONES.contains(&ks.to_ascii_lowercase().as_str())
     {
         spec.keystone = Some(ks.to_owned());
+        return true;
     }
+    false
 }
 
 fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {

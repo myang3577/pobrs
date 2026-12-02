@@ -2,14 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{
-    EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType, ModValue,
-};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use crate::calc::modlib::{round, scale_mod_in_place, scale_value};
+use crate::calc::modlib::{round, scale_mod_in_place, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -157,16 +155,6 @@ fn insert_skill_entries(
             skill_db.add_mod(m);
         }
     }
-}
-
-fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool {
-    skill_db.list(&["SkillData"], cfg).iter().any(|v| match v {
-        ModValue::ListEntry(entry) => {
-            matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key)
-                && entry.get("value").is_some_and(ModValue::is_truthy)
-        }
-        _ => false,
-    })
 }
 
 fn scale_buff_mod(mut m: Mod, scale: f64) -> Mod {

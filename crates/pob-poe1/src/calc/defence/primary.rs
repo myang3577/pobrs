@@ -228,14 +228,13 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         overridden(env, "EnergyShield").unwrap_or_else(|| round(totals.energy_shield).max(0.0));
     let armour = overridden(env, "Armour").unwrap_or_else(|| round(totals.armour).max(0.0));
     let evasion = round(totals.evasion).max(0.0);
-    let cap_armour = flag(env, "ArmourESRecoveryCap");
-    let cap_evasion = flag(env, "EvasionESRecoveryCap");
-    let mut es_cap = match (cap_armour, cap_evasion) {
-        (true, true) => armour.min(evasion),
-        (true, false) => armour,
-        (false, true) => evasion,
-        (false, false) => es,
-    };
+    let mut es_cap = es;
+    if flag(env, "ArmourESRecoveryCap") {
+        es_cap = es_cap.min(armour);
+    }
+    if flag(env, "EvasionESRecoveryCap") {
+        es_cap = es_cap.min(evasion);
+    }
     if env.config.flag("conditionLowEnergyShield") {
         let low = env
             .constants

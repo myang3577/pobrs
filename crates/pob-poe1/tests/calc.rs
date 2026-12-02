@@ -13,6 +13,8 @@ mod calc {
     mod wave3_buffs;
     mod wave3_items_pools;
     mod wave3_skills;
+    mod wave4_defence_cluster_fixes;
+    mod wave4_dot_ailment_fixes;
 }
 
 use std::fmt::Write;

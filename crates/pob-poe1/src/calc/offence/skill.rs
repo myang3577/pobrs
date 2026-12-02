@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::GemSpec;
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore};
 use pob_data_gen::game_data::{GemDef, SkillDef, SkillLevelDef};
 
 use super::super::buffs::gems::{self, GemEffect};
@@ -120,8 +120,8 @@ impl<'a> MainSkill<'a> {
         gems::level_stats(&self.effect, env.constants)
     }
 
-    /// Modifier store of the skill: the player modifiers, the stats of the active gem and the
-    /// linked supports, and the enemy penetration of the config (`skillModList`).
+    /// Modifier store of the skill: the player modifiers and the stats of the active gem and the
+    /// linked supports (`skillModList`).
     pub(super) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
         let mut db = ModDB::with_parent(&env.db);
         for gem in std::iter::once(&self.effect).chain(&self.supports) {
@@ -129,17 +129,6 @@ impl<'a> MainSkill<'a> {
             let source = format!("Skill:{}", gem.skill.name);
             for m in gems::stat_map_mods(gem.skill, &stats, env.constants, &source) {
                 db.add_mod(m);
-            }
-        }
-        for kind in ["Fire", "Cold", "Lightning"] {
-            let pen = env.enemy.penetration(kind);
-            if pen != 0.0 {
-                let m = pob_core::mod_db::Mod::number(
-                    &format!("{kind}Penetration"),
-                    ModType::Base,
-                    pen,
-                );
-                db.add_mod(m.with_source("Config"));
             }
         }
         db

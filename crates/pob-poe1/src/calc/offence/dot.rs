@@ -6,7 +6,45 @@ use super::ailments::{
     Chances, HitState, ailment_roll_avg, dot_cfg_for, source_range, weight_ailment,
 };
 use super::{damage::TYPE_FLAGS, mitigation, skill::MainSkill};
-use crate::calc::{modlib::modifier, output::Poe1CalcOutput, setup::Env, weapon::DAMAGE_TYPES};
+use crate::calc::{
+    modlib::{modifier, skill_data_flag},
+    output::Poe1CalcOutput,
+    setup::Env,
+    weapon::DAMAGE_TYPES,
+};
+
+const DOT_IS_AREA_SKILLS: &[&str] = &[
+    "AzmeriZombieCausticGroundWhenHit",
+    "CausticArrow",
+    "ColdSnap",
+    "CreepingFrost",
+    "CreepingFrostAltX",
+    "DeathAura",
+    "Desecrate",
+    "FireTrap",
+    "FlameDash",
+    "FlameDashAltY",
+    "FlameWall",
+    "FrostBladesAltX",
+    "GuardianSentinelFireAura",
+    "InfernalLegion",
+    "ReplicaSiegebreakerBurningGround",
+    "RighteousFire",
+    "RighteousFireAltX",
+    "SandstormChaosElementalSummoned",
+    "SandstormChaosElementalSummonedEmpowered",
+    "SiegebreakerCausticGround",
+    "ToxicRain",
+    "ToxicRainAltY",
+    "VaalCausticArrow",
+    "VaalColdSnap",
+    "VaalFirestorm",
+    "VaalReap",
+    "VaalRighteousFire",
+    "VolatileAnomaly",
+    "Vortex",
+    "VortexAltX",
+];
 
 const IGNITE_DURATION_BASE: f64 = 4.0;
 const IGNITE_PERCENT_BASE: f64 = 0.9;
@@ -109,6 +147,29 @@ pub(super) fn calc_impale(
     dps
 }
 
+fn skill_dot_flags(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> ModFlags {
+    let mut bits = (cfg.flags | ModFlags::DOT).bits();
+    let dot_is_hit = skill_data_flag(db, cfg, "dotIsHit");
+    let dot_is_area = skill_data_flag(db, cfg, "dotIsArea")
+        || DOT_IS_AREA_SKILLS.contains(&skill.skill.id.as_str());
+    for (flag, allowed) in [
+        (ModFlags::AREA, dot_is_area),
+        (
+            ModFlags::PROJECTILE,
+            skill_data_flag(db, cfg, "dotIsProjectile"),
+        ),
+        (ModFlags::SPELL, skill_data_flag(db, cfg, "dotIsSpell")),
+        (ModFlags::ATTACK, skill_data_flag(db, cfg, "dotIsAttack")),
+        (ModFlags::HIT, dot_is_hit),
+        (ModFlags::MELEE_HIT, dot_is_hit),
+    ] {
+        if !allowed {
+            bits &= !flag.bits();
+        }
+    }
+    ModFlags::from_bits(bits)
+}
+
 pub(super) fn calc_skill_dot(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -116,8 +177,9 @@ pub(super) fn calc_skill_dot(
     cfg: &EvalConfig,
 ) -> f64 {
     let stats = skill.stats(env);
+    let base_kw = KeywordFlags::from_bits(cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());
     let mut dot_cfg = cfg.clone();
-    dot_cfg.flags = ModFlags::DOT;
+    dot_cfg.flags = skill_dot_flags(skill, db, cfg);
     let mut total = 0.0;
     for (kind, stat_key, kw_dot, multi_name) in [
         (
@@ -145,14 +207,22 @@ pub(super) fn calc_skill_dot(
             "ChaosDotMultiplier",
         ),
     ] {
+        if db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg) {
+            continue;
+        }
         let base_dps = stats.get(stat_key).copied().unwrap_or(0.0) / 60.0;
         if base_dps <= 0.0 {
             continue;
         }
-        dot_cfg.keyword_flags = cfg.keyword_flags | kw_dot;
+        dot_cfg.keyword_flags = base_kw | kw_dot;
         let kind_name = format!("{kind}Damage");
-        let inc = 1.0 + db.sum(ModType::Inc, &["Damage", &kind_name], &dot_cfg) / 100.0;
-        let more = db.more(&["Damage", &kind_name], &dot_cfg);
+        let dmg_names: &[&str] = if matches!(kind, "Fire" | "Cold") {
+            &["Damage", &kind_name, "ElementalDamage"]
+        } else {
+            &["Damage", &kind_name]
+        };
+        let inc = 1.0 + db.sum(ModType::Inc, dmg_names, &dot_cfg) / 100.0;
+        let more = db.more(dmg_names, &dot_cfg);
         let dot_multi = dot_multiplier(db, &dot_cfg, multi_name, true);
         total += base_dps * inc * more * dot_multi * dot_effective_mult(env, kind);
     }
@@ -213,7 +283,10 @@ pub(super) fn calc_ignite(
     state: &HitState<'_>,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
-    if (chances.ignite_hit + chances.ignite_crit) <= 0.0 {
+    let ignite_to_chaos = db.flag(&["IgniteToChaos"], cfg);
+    let blocked = db.flag(&["DealNoFire", "DealNoDamage"], cfg)
+        || (ignite_to_chaos && db.flag(&["DealNoChaos"], cfg));
+    if (chances.ignite_hit + chances.ignite_crit) <= 0.0 || blocked {
         return 0.0;
     }
     let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::IGNITE | KeywordFlags::FIRE_DOT, false);
@@ -268,14 +341,10 @@ pub(super) fn calc_ignite(
         return 0.0;
     }
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
-    let eff_kind = if db.flag(&["IgniteToChaos"], cfg) {
-        "Chaos"
-    } else {
-        "Fire"
-    };
+    let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
     let eff_mult = dot_effective_mult(env, eff_kind);
-    let dps = (base_dps * effect_mod * rate_mod * max_stacks.min(stacks.max(1.0)) * eff_mult)
-        .min(DOT_DPS_CAP);
+    let dps =
+        (base_dps * effect_mod * rate_mod * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);
     out.set("IgniteDPS", dps);
     out.set("IgniteDamage", dps * duration);
     dps

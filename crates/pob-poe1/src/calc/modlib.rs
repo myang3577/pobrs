@@ -55,3 +55,14 @@ pub(super) fn hit_chance(evasion: f64, accuracy: f64) -> f64 {
         round(raw).clamp(5.0, 100.0)
     }
 }
+
+/// Returns `true` when `SkillData` carries a truthy `key` entry in `skill_db`.
+pub(super) fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool {
+    skill_db.list(&["SkillData"], cfg).iter().any(|v| match v {
+        ModValue::ListEntry(entry) => {
+            matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key)
+                && entry.get("value").is_some_and(ModValue::is_truthy)
+        }
+        _ => false,
+    })
+}

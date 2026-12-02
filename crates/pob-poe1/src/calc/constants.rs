@@ -48,6 +48,13 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
     add(db, "Evasion", ModType::Base, 15.0, None);
     add(db, "Accuracy", ModType::Base, 2.0, Some(per_level(-2.0)));
     add(db, "CritMultiplier", ModType::Base, 50.0, None);
+    add(
+        db,
+        "DotMultiplier",
+        ModType::Base,
+        50.0,
+        Some(ModTag::condition("CriticalStrike")),
+    );
     add(db, "CritChanceCap", ModType::Base, 100.0, None);
     add(db, "ProjectileCount", ModType::Base, 1.0, None);
     add(db, "ActiveTotemLimit", ModType::Base, 1.0, None);
@@ -71,6 +78,7 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
     }
     add(db, "BlockChanceMax", ModType::Base, MAX_RESIST, None);
     add(db, "SpellBlockChanceMax", ModType::Base, MAX_RESIST, None);
+    add(db, "SpellDodgeChanceMax", ModType::Base, MAX_RESIST, None);
     add(db, "ChargeDuration", ModType::Base, 10.0, None);
     seed_charges(db);
     add(
