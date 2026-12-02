@@ -1,6 +1,9 @@
 //! Attributes, pools, resistances, and defences (`CalcPerform.lua` and `CalcDefence.lua`).
 
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::game_data::GameDataBundle;
 
 use super::conversion::{self, Resource};
 use super::output::CalcOutput;
@@ -89,7 +92,13 @@ pub(super) fn warcry_power(env: &Env) -> f64 {
 }
 
 /// Runs the setup stage of the player: attributes, pools, resistances, and defences.
-pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
+pub(super) fn calculate(
+    env: &mut Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    out: &mut CalcOutput,
+) {
     attributes(env, out);
     armour_items::item_armour_stats(env, out);
     super::ehp::emit_pre_defence_gear(env, out);
@@ -101,6 +110,8 @@ pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     pools(env, out);
     let converted = conversion::convert(env);
     pools(env, out);
+    // Upstream reserves right after the pools, so that `Low<Pool>` applies to later stages.
+    reservation::calculate(env, doc, data, constants, out);
     resistances(env, out);
     energy_shield_armour_evasion(env, out, &converted);
     block::block(env, out);

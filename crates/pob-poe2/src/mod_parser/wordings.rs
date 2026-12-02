@@ -118,27 +118,29 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_flask_charges(lower))
 }
 
-/// Reads `if you've consumed a <charge> charge recently` and returns its tag and the rest of
+/// Reads `if you've consumed a(n) <charge> charge recently` and returns its tag and the rest of
 /// the line (`ModParser.lua:1462`).
 pub(super) fn take_consumed_charge(line: &str) -> Option<(ModTag, String)> {
     ["Power", "Frenzy", "Endurance"]
         .into_iter()
         .find_map(|kind| {
-            let phrase = format!(
-                "if you've consumed a {} charge recently",
-                kind.to_lowercase()
-            );
-            let start = line.find(&phrase)?;
-            let tag = ModTag::Multiplier(MultiplierTag {
-                var: format!("Removable{kind}Charge"),
-                limit: Some(1.0),
-                ..MultiplierTag::default()
-            });
-            let rest = format!(
-                "{} {}",
-                line.get(..start)?,
-                line.get(start + phrase.len()..)?
-            );
-            Some((tag, rest))
+            ["a", "an"].into_iter().find_map(|article| {
+                let phrase = format!(
+                    "if you've consumed {article} {} charge recently",
+                    kind.to_lowercase()
+                );
+                let start = line.find(&phrase)?;
+                let tag = ModTag::Multiplier(MultiplierTag {
+                    var: format!("Removable{kind}Charge"),
+                    limit: Some(1.0),
+                    ..MultiplierTag::default()
+                });
+                let rest = format!(
+                    "{} {}",
+                    line.get(..start)?,
+                    line.get(start + phrase.len()..)?
+                );
+                Some((tag, rest))
+            })
         })
 }

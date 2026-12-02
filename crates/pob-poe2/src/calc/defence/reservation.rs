@@ -58,11 +58,13 @@ fn pool_bases(setup: &SkillSetup, level: Option<&SkillLevelDef>) -> [PoolBase; 3
     POOLS.map(|pool| {
         let lower = pool.to_lowercase();
         let key = |kind: &str| format!("{lower}Reservation{kind}");
+        // Forced keys use the capitalised pool name (`ModParser.lua:5765`).
+        let forced = |kind: &str| setup.data.get(&format!("{pool}Reservation{kind}Forced"));
         PoolBase {
             flat: data_value(setup, level, &key("Flat")),
             percent: data_value(setup, level, &key("Percent")),
-            forced_flat: setup.data.get(&key("FlatForced")).copied(),
-            forced_percent: setup.data.get(&key("PercentForced")).copied(),
+            forced_flat: forced("Flat").copied(),
+            forced_percent: forced("Percent").copied(),
         }
     })
 }
@@ -189,9 +191,10 @@ fn group_reserved(
     total
 }
 
-/// Sets `Life`, `Mana`, and `Spirit` reserved and unreserved outputs.
+/// Sets `Life`, `Mana`, and `Spirit` reserved and unreserved outputs, and the `Low<Pool>`
+/// conditions (`doActorLifeManaSpiritReservation`, `CalcDefence.lua:347-350`).
 pub(in crate::calc) fn calculate(
-    env: &Env,
+    env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
@@ -202,6 +205,7 @@ pub(in crate::calc) fn calculate(
         total.add(&group_reserved(env, group, data, constants));
     }
     let cfg = EvalConfig::default();
+    let threshold = env.misc("LowPoolThreshold", 0.35);
     for (i, pool) in POOLS.iter().enumerate() {
         let max = out.number(pool).unwrap_or(0.0);
         let extra = env
@@ -234,6 +238,12 @@ pub(in crate::calc) fn calculate(
                 &format!("{pool}UnreservedPercent"),
                 (max - reserved) / max * 100.0,
             );
+            let low = env
+                .db
+                .sum(ModType::Base, &[&format!("Low{pool}Percentage")], &cfg);
+            if (max - reserved) / max <= if low > 0.0 { low } else { threshold } {
+                env.db.state.set_condition(&format!("Low{pool}"), true);
+            }
         }
     }
 }

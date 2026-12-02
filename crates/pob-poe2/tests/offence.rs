@@ -235,6 +235,35 @@ fn life_reserve_percent_per_spirit_moves_spirit_to_life() -> Result<(), String> 
 }
 
 #[test]
+fn reserving_most_life_sets_low_life_before_resistances() -> Result<(), String> {
+    let low_life_mod =
+        r#"<Input name="customMods" string="+20% to Fire Resistance while on Low Life"/>"#;
+    let config = format!("{BARE_ENEMY}{low_life_mod}");
+    // 30 Spirit at 2.5% Life per Spirit reserves 75% of Life: 25% unreserved is below 35%.
+    let heavy = run(
+        &FIRE,
+        &support(&["Spell"], &[("test_life_per_spirit", 2.5)]),
+        &config,
+    )?;
+    let light = run(
+        &FIRE,
+        &support(&["Spell"], &[("test_life_per_spirit", 0.5)]),
+        &config,
+    )?;
+    let base = run(
+        &FIRE,
+        &support(&["Spell"], &[("test_life_per_spirit", 0.5)]),
+        BARE_ENEMY,
+    )?;
+    assert_eq!(
+        heavy.number("FireResist"),
+        Some(base.number("FireResist").ok_or("no resist")? + 20.0)
+    );
+    assert_eq!(light.number("FireResist"), base.number("FireResist"));
+    Ok(())
+}
+
+#[test]
 fn support_implicit_or_require_and_postfix_exclude_expressions() -> Result<(), String> {
     // Implicit OR: ["Spell", "Attack"] matches Spell even though Attack (last entry) is absent.
     let implicit_or = support(&["Spell", "Attack"], &[("test_more_damage", 50.0)]);
