@@ -9,6 +9,7 @@ mod wave_fixes {
         mod p53_fixes;
         mod p56_fixes;
         mod p59_fixes;
+        mod skill_base_mods;
     }
     mod wave10_fixes;
     mod wave12_fixes;

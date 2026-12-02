@@ -7,7 +7,7 @@ pub(super) mod totems;
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{KeywordFlags, Mod, ModType, ModValue};
+use pob_core::mod_db::{KeywordFlags, Mod, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{
     GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
@@ -384,6 +384,7 @@ fn merge_entry_stat_sets(
         sink.only_globals = only_globals;
         let stats = instance_stats(entry_skill, set, entry_level, entry_quality, ctx.base);
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
+        stat_map::merge_base_mods(set, &mut sink);
     };
     if !is_active_skill {
         for set in &entry_skill.stat_sets {
@@ -461,17 +462,6 @@ pub(super) fn build_skill(
     // Totem supports add the `totem` flag together with the `UsedByTotem` type (`addFlags`).
     if setup.types.contains("UsedByTotem") {
         setup.skill_flags.insert("totem".to_owned());
-    }
-    // The export lacks `baseMods` of the support (`act_str.lua:18295`).
-    if linked
-        .iter()
-        .any(|(support, _)| support.id == "SupportMetaTotemSpellTotemPlayer")
-    {
-        setup.mods.push(Mod::new(
-            "ActiveTotemLimit",
-            ModType::Override,
-            ModValue::Number(2.0),
-        ));
     }
     let (supp_lvl, supp_qual) = support_gem_bonuses(&linked, skill, gem, data, constants, base);
     setup.support_level_bonus = supp_lvl;
