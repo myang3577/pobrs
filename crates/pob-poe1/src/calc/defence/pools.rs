@@ -94,6 +94,7 @@ pub(super) fn calc_life_hit_pool(
     prevented: f64,
     prevented_below_half: f64,
 ) -> f64 {
+    let life = life.max(0.0);
     let half = max_life * 0.5;
     let above = (life - half).max(0.0);
     let below = life.min(half);
@@ -111,6 +112,7 @@ fn calc_mom_eb_pool(
     es_cap: f64,
     eb_protects_mana: bool,
 ) -> f64 {
+    let life_pool = life_pool.max(0.0);
     let mana = mana_unreserved.max(0.0);
     let max_mom = if mom_effect < 1.0 {
         life_pool / (1.0 - mom_effect) - life_pool

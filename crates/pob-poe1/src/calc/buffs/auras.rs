@@ -9,7 +9,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use crate::calc::modlib::{round, scale_value};
+use crate::calc::modlib::{round, scale_mod_in_place, scale_value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -24,24 +24,29 @@ const AURA_EFFECT: [&str; 6] = [
 
 const BUFF_EFFECT: [&str; 3] = ["BuffEffect", "BuffEffectOnSelf", "BuffEffectOnPlayer"];
 
-fn is_synthetic_buff(gem: &GemEffect<'_>) -> bool {
+fn is_synthetic_buff(gem: &GemEffect<'_>, types: &BTreeSet<String>) -> bool {
     let id = &gem.skill.id;
     !id.starts_with("Vaal")
         && !id.starts_with("Azmeri")
-        && (gem.has_type("Aura") || gem.has_type("Herald") || gem.skill.name == "Tempest Shield")
+        && (types.contains("Aura")
+            || types.contains("Herald")
+            || gem.skill.name == "Tempest Shield")
 }
 
-fn skill_cfg(gem: &GemEffect<'_>) -> EvalConfig {
-    let aura = if gem.has_type("Aura") {
-        KeywordFlags::AURA
+fn skill_cfg(gem: &GemEffect<'_>, types: &BTreeSet<String>, slot: Option<&str>) -> EvalConfig {
+    let base_kw = if types.contains("Attack") {
+        KeywordFlags::ATTACK | KeywordFlags::HIT
+    } else if types.contains("Spell") {
+        KeywordFlags::SPELL
     } else {
         KeywordFlags::NONE
     };
     EvalConfig {
-        keyword_flags: aura,
+        keyword_flags: gems::skill_keywords(types, base_kw),
         skill_name: Some(gem.skill.name.clone()),
         skill_id: Some(gem.skill.id.clone()),
-        skill_types: gem.type_ids(),
+        skill_types: gems::type_ids_of(types),
+        slot_name: slot.map(str::to_owned),
         ..EvalConfig::default()
     }
 }
@@ -93,34 +98,31 @@ fn reserve_one(
     let mut value = start + (start * inc / 100.0).trunc();
     value += (value * (resource_more - 1.0)).trunc();
     value += (value * (generic_more - 1.0)).trunc();
+    if value <= 0.0 || efficiency <= -100.0 || efficiency_more <= 0.0 {
+        return 0.0;
+    }
     round(value / (1.0 + efficiency / 100.0) / efficiency_more).max(0.0)
 }
 
 fn reservation(
     gem: &GemEffect<'_>,
-    supports: &[&GemEffect<'_>],
+    types: &BTreeSet<String>,
+    supports: &[GemEffect<'_>],
     skill_db: &dyn ModStore,
     cfg: &EvalConfig,
 ) -> [Reserved; 2] {
     let Some(level) = gem.level_def() else {
         return [Reserved::default(); 2];
     };
-    let no_reservation = gem.has_type("ReservationBecomesCost")
-        || gem.has_type("ZeroReservation")
-        || supports.iter().any(|s| {
-            s.skill
-                .add_skill_types
-                .iter()
-                .any(|t| t == "ReservationBecomesCost" || t == "ZeroReservation")
-        });
-    if no_reservation {
+    if types.contains("ReservationBecomesCost") || types.contains("ZeroReservation") {
         return [Reserved::default(); 2];
     }
-    let multiplier = supports
+    let support_mult = supports
         .iter()
         .filter_map(|s| s.level_def()?.mana_multiplier)
         .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
-    let multiplier = (multiplier * 10_000.0).floor() / 10_000.0;
+    let db_mult = skill_db.more(&["SupportManaMultiplier"], cfg);
+    let multiplier = (support_mult * db_mult * 10_000.0).floor() / 10_000.0;
     let get = |key: &str| level.reservation.get(key).copied().unwrap_or(0.0);
     let blood_magic = skill_db.flag(&["BloodMagicReserved"], cfg);
     let mut mana = Reserved {
@@ -143,22 +145,18 @@ fn reservation(
     [calc(mana, "Mana"), calc(life, "Life")]
 }
 
-/// Support modifiers of the stat map that change the active skill (aura effect, reservation, gem
-/// level/quality).
-fn support_db<'a>(
-    env: &'a Env<'_>,
-    linked: &[&GemEffect<'_>],
-    constants: Option<&GameConstantsBundle>,
-) -> ModDB<'a> {
-    let mut skill_db = ModDB::with_parent(&env.db);
-    for support in linked {
-        let stats = gems::level_stats(support, constants);
-        let source = format!("Support:{}", support.skill.name);
-        for m in gems::stat_map_mods(support.skill, &stats, constants, &source) {
+fn insert_skill_entries(
+    skill_db: &mut ModDB<'_>,
+    entries: Vec<(Mod, Option<GlobalEffectMeta>)>,
+    globals: &mut Vec<(Mod, GlobalEffectMeta)>,
+) {
+    for (m, meta) in entries {
+        if let Some(meta) = meta {
+            globals.push((m, meta));
+        } else {
             skill_db.add_mod(m);
         }
     }
-    skill_db
 }
 
 fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool {
@@ -172,9 +170,7 @@ fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool
 }
 
 fn scale_buff_mod(mut m: Mod, scale: f64) -> Mod {
-    if let ModValue::Number(value) = m.value {
-        m.value = ModValue::Number(scale_value(value, scale));
-    }
+    scale_mod_in_place(&mut m, scale);
     m
 }
 
@@ -251,40 +247,48 @@ impl BuffPass {
     }
 }
 
-fn record_skill_category(active: &GemEffect<'_>, cannot_affect_self: bool, pass: &mut BuffPass) {
-    if active.has_type("Herald") {
-        pass.heralds.insert(active.skill.name.clone());
-    } else if active.has_type("Aura")
-        && !active.has_type("AuraAffectsEnemies")
-        && !cannot_affect_self
+fn record_skill_category(
+    types: &BTreeSet<String>,
+    skill_name: &str,
+    cannot_affect_self: bool,
+    pass: &mut BuffPass,
+) {
+    if types.contains("Herald") {
+        pass.heralds.insert(skill_name.to_owned());
+    } else if types.contains("Aura") && !types.contains("AuraAffectsEnemies") && !cannot_affect_self
     {
-        pass.auras_self.insert(active.skill.name.clone());
+        pass.auras_self.insert(skill_name.to_owned());
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "passes precomputed skill DB, stats, and globals without re-evaluating stat_map"
+)]
 fn apply_global_skill_effects(
     active: &GemEffect<'_>,
+    types: &BTreeSet<String>,
     skill_db: &ModDB<'_>,
     cfg: &EvalConfig,
     stats: &BTreeMap<String, f64>,
-    constants: Option<&GameConstantsBundle>,
+    cannot_affect_self: bool,
+    active_globals: Vec<(Mod, GlobalEffectMeta)>,
     pass: &mut BuffPass,
 ) {
-    let source = format!("Skill:{}", active.skill.name);
-    let entries = gems::stat_map_entries(active.skill, stats, constants, &source);
-    let mut any_global = false;
-    for (m, meta) in entries {
-        if let Some(meta) = meta {
-            any_global = true;
+    let any_global = !active_globals.is_empty();
+    for (m, meta) in active_globals {
+        if !(meta.effect_type == "Aura" && cannot_affect_self) {
             pass.push_entry(active, skill_db, cfg, m, &meta);
         }
     }
     // Fallback for minimal synthetic unit tests whose skills omit `stat_map`.
     if !any_global
-        && is_synthetic_buff(active)
+        && !cannot_affect_self
+        && is_synthetic_buff(active, types)
         && let Some(&armour) = stats.get("base_physical_damage_reduction_rating")
         && armour != 0.0
     {
+        let source = format!("Skill:{}", active.skill.name);
         let scaled = scale_value(armour, aura_scale(skill_db, cfg));
         pass.record_affected_by("Aura", &active.skill.name);
         merge_mods(
@@ -300,29 +304,57 @@ fn skill_effects(
     env: &Env<'_>,
     active: &GemEffect<'_>,
     supports: &[GemEffect<'_>],
+    slot: Option<&str>,
     constants: Option<&GameConstantsBundle>,
     pass: &mut BuffPass,
 ) -> [Reserved; 2] {
-    let linked: Vec<&GemEffect<'_>> = supports
-        .iter()
-        .filter(|s| gems::supports(s.skill, active.skill))
-        .collect();
-    let skill_db = support_db(env, &linked, constants);
+    let (linked, effective_types) = gems::link_supports(supports, active.skill);
     let mut active = active.clone();
-    let cfg = skill_cfg(&active);
+    let cfg = skill_cfg(&active, &effective_types, slot);
+    let mut skill_db = ModDB::with_parent(&env.db);
+    let mut support_globals = Vec::new();
+    for support in &linked {
+        let stats = gems::level_stats(support, constants);
+        let source = format!("Support:{}", support.skill.name);
+        let entries = gems::stat_map_entries(support.skill, &stats, constants, &source);
+        insert_skill_entries(&mut skill_db, entries, &mut support_globals);
+    }
     active.level += gems::support_gem_bonus(&skill_db, &cfg, "level");
     active.quality += gems::support_gem_bonus(&skill_db, &cfg, "quality");
-    let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
-    record_skill_category(&active, cannot_affect_self, pass);
     let stats = gems::level_stats(&active, constants);
+    let active_source = format!("Skill:{}", active.skill.name);
+    let active_entries = gems::stat_map_entries(active.skill, &stats, constants, &active_source);
+    let mut active_globals = Vec::new();
+    insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
+    let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
+    record_skill_category(
+        &effective_types,
+        &active.skill.name,
+        cannot_affect_self,
+        pass,
+    );
+    if active.enable_global {
+        apply_global_skill_effects(
+            &active,
+            &effective_types,
+            &skill_db,
+            &cfg,
+            &stats,
+            cannot_affect_self,
+            active_globals,
+            pass,
+        );
+    }
+    for (m, meta) in support_globals {
+        if !(meta.effect_type == "Aura" && cannot_affect_self) {
+            pass.push_entry(&active, &skill_db, &cfg, m, &meta);
+        }
+    }
     let has_stat = |k: &str| stats.get(k).copied().unwrap_or(0.0) != 0.0;
     let no_res_stat =
         has_stat("base_skill_no_reservation") || has_stat("aura_skill_no_reservation");
-    if active.enable_global && !cannot_affect_self {
-        apply_global_skill_effects(&active, &skill_db, &cfg, &stats, constants, pass);
-    }
-    if active.has_type("HasReservation") && !no_res_stat {
-        reservation(&active, &linked, &skill_db, &cfg)
+    if effective_types.contains("HasReservation") && !no_res_stat {
+        reservation(&active, &effective_types, &linked, &skill_db, &cfg)
     } else {
         [Reserved::default(); 2]
     }
@@ -339,7 +371,14 @@ pub(in crate::calc) fn apply(
     let mut pass = BuffPass::new();
     for group in groups {
         for active in &group.actives {
-            let reserved = skill_effects(env, active, &group.supports, constants, &mut pass);
+            let reserved = skill_effects(
+                env,
+                active,
+                &group.supports,
+                group.slot.as_deref(),
+                constants,
+                &mut pass,
+            );
             for (total, add) in totals.iter_mut().zip(reserved) {
                 total.flat += add.flat;
                 total.percent += add.percent;
@@ -384,7 +423,8 @@ fn has_condition(env: &Env<'_>, name: &str) -> bool {
 
 fn apply_named_buffs(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
-    if has_condition(env, "Onslaught") {
+    if env.db.flag(&["Onslaught"], &cfg) || has_condition(env, "Onslaught") {
+        env.db.state.set_condition("Onslaught", true);
         let flask_inc = env
             .db
             .state
@@ -409,7 +449,7 @@ fn apply_named_buffs(env: &mut Env<'_>) {
         env.db
             .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
     }
-    if has_condition(env, "AffectedByArcaneSurge") {
+    if has_condition(env, "AffectedByArcaneSurge") || has_condition(env, "ArcaneSurge") {
         env.db.state.set_condition("AffectedByArcaneSurge", true);
         let inc = env.db.sum(
             ModType::Inc,
@@ -447,6 +487,14 @@ fn apply_named_buffs(env: &mut Env<'_>) {
         if env.db.flag(&["ArcaneSurgeCastSpeedToMovementSpeed"], &cfg) {
             env.db.add_mod(
                 Mod::number("MovementSpeed", ModType::Inc, cast_speed).with_source("Arcane Surge"),
+            );
+        }
+        let spell_dmg = env.db.max_val(&["ArcaneSurgeDamage"], &cfg).unwrap_or(0.0);
+        if spell_dmg != 0.0 {
+            env.db.add_mod(
+                Mod::number("Damage", ModType::More, spell_dmg * effect)
+                    .with_flags(ModFlags::SPELL)
+                    .with_source("Arcane Surge"),
             );
         }
     }

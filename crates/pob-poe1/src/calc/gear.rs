@@ -6,7 +6,8 @@ use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
 use pob_core::mod_db::{Mod, ModTag, ModType, ModValue, SocketedInTag};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
-use super::modlib::{round, scale_value};
+use super::buffs::same_mod_params;
+use super::modlib::{round, scale_mod_in_place};
 use super::weapon::{self, WeaponData};
 use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
@@ -83,8 +84,7 @@ fn counts_slot(name: &str) -> bool {
     !(name.starts_with("Flask") || name.ends_with("Swap") || name.starts_with("Jewel "))
 }
 
-/// Resolves the active text lines of an item (with range/quality scaling applied).
-pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
+fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {
     let lists = [
         &item.enchants,
         &item.scourge_mods,
@@ -99,21 +99,35 @@ pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
         }
         let range = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
         let scalar = line.tags.value_scalar.unwrap_or(1.0);
-        out.push(apply_range(
+        let text = apply_range(
             &line.text,
             RangeInput::One(range),
             scalar,
             line.tags.corrupted_range,
-        ));
+        );
+        out.push((text, line.tags.unscalable));
     }
     out
+}
+
+/// Resolves the active text lines of an item (with range/quality scaling applied).
+pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
+    active_item_entries(item)
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect()
 }
 
 /// Resolves the active modifier lines of an item into parsed modifiers.
 pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
     let mut mods = Vec::new();
-    for text in active_item_lines(item) {
-        mods.extend(parser.parse(&text).with_source(source).mods);
+    for (text, unscalable) in active_item_entries(item) {
+        for mut m in parser.parse(&text).with_source(source).mods {
+            if unscalable {
+                m = m.with_tag(ModTag::Unscalable);
+            }
+            mods.push(m);
+        }
     }
     mods
 }
@@ -301,6 +315,22 @@ pub(super) fn abyssal_parent(slot: &str) -> Option<(&str, u32)> {
     Some((parent, num.parse().ok()?))
 }
 
+fn merge_jewel_mods(mods: Vec<Mod>) -> Vec<Mod> {
+    let mut merged: Vec<Mod> = Vec::new();
+    for m in mods {
+        if matches!(m.mod_type, ModType::Base | ModType::Inc | ModType::More)
+            && let ModValue::Number(v) = m.value
+            && let Some(existing) = merged.iter_mut().find(|d| same_mod_params(d, &m))
+            && let ModValue::Number(prev) = &mut existing.value
+        {
+            *prev += v;
+            continue;
+        }
+        merged.push(m);
+    }
+    merged
+}
+
 /// Scales tree-socketed corrupted magic jewel mods by `CorruptedMagicJewelEffect` (`The Adorned`).
 pub(super) fn apply_jewel_scaling(
     entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
@@ -313,11 +343,11 @@ pub(super) fn apply_jewel_scaling(
     for (slot_item, parsed, mods) in entries {
         let is_tree_jewel = slot_item.slot.starts_with("Jewel ");
         if is_tree_jewel && parsed.rarity == ItemRarity::Magic && parsed.corrupted {
-            for m in mods {
-                if let ModValue::Number(v) = m.value {
-                    m.value = ModValue::Number(scale_value(v, scale));
-                }
+            let mut merged = merge_jewel_mods(std::mem::take(mods));
+            for m in &mut merged {
+                scale_mod_in_place(m, scale);
             }
+            *mods = merged;
         }
     }
 }

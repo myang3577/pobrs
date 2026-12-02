@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::GemSpec;
-use pob_core::mod_db::{EvalConfig, ModStore, ModValue};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
@@ -26,23 +26,9 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) enable_global: bool,
 }
 
-impl GemEffect<'_> {
-    /// Returns true when the skill has the skill type.
-    pub(in crate::calc) fn has_type(&self, name: &str) -> bool {
-        self.skill.skill_types.iter().any(|t| t == name)
-    }
-
-    /// Skill type ids of the skill for all known `SkillType` names.
-    pub(in crate::calc) fn type_ids(&self) -> BTreeSet<u32> {
-        self.skill
-            .skill_types
-            .iter()
-            .filter_map(|t| skill_type_id(t))
-            .collect()
-    }
-
+impl<'a> GemEffect<'a> {
     /// Level data of the gem level, or of the highest level below it.
-    pub(in crate::calc) fn level_def(&self) -> Option<&SkillLevelDef> {
+    pub(in crate::calc) fn level_def(&self) -> Option<&'a SkillLevelDef> {
         let levels = &self.skill.levels;
         levels
             .iter()
@@ -52,9 +38,48 @@ impl GemEffect<'_> {
     }
 }
 
+/// Skill type ids for all known `SkillType` names in `types`.
+pub(in crate::calc) fn type_ids_of(types: &BTreeSet<String>) -> BTreeSet<u32> {
+    types.iter().filter_map(|t| skill_type_id(t)).collect()
+}
+
+/// Maps active skill types onto `KeywordFlags`, preserving `initial` bits.
+pub(in crate::calc) fn skill_keywords(
+    types: &BTreeSet<String>,
+    mut keywords: KeywordFlags,
+) -> KeywordFlags {
+    const TYPE_KEYWORDS: [(&str, KeywordFlags); 17] = [
+        ("Physical", KeywordFlags::PHYSICAL),
+        ("Fire", KeywordFlags::FIRE),
+        ("Cold", KeywordFlags::COLD),
+        ("Lightning", KeywordFlags::LIGHTNING),
+        ("Chaos", KeywordFlags::CHAOS),
+        ("Aura", KeywordFlags::AURA),
+        ("AppliesCurse", KeywordFlags::CURSE),
+        ("Warcry", KeywordFlags::WARCRY),
+        ("Movement", KeywordFlags::MOVEMENT),
+        ("Vaal", KeywordFlags::VAAL),
+        ("Minion", KeywordFlags::MINION),
+        ("Brand", KeywordFlags::BRAND),
+        ("Totem", KeywordFlags::TOTEM),
+        ("SummonsTotem", KeywordFlags::TOTEM),
+        ("Trap", KeywordFlags::TRAP),
+        ("Mine", KeywordFlags::MINE),
+        ("Damage", KeywordFlags::HIT),
+    ];
+    let is_attack = types.contains("Attack");
+    for (name, kw) in TYPE_KEYWORDS {
+        if (name != "Damage" || !is_attack) && types.contains(name) {
+            keywords |= kw;
+        }
+    }
+    keywords
+}
+
 /// An enabled socket group: active skills and the supports linked to them.
 #[derive(Debug, Clone, Default)]
 pub(in crate::calc) struct GemGroup<'a> {
+    pub(in crate::calc) slot: Option<String>,
     pub(in crate::calc) actives: Vec<GemEffect<'a>>,
     pub(in crate::calc) supports: Vec<GemEffect<'a>>,
 }
@@ -157,7 +182,10 @@ fn collect_group<'a>(
     db: &dyn ModStore,
 ) -> GemGroup<'a> {
     let slot = group.slot.as_deref();
-    let mut out = GemGroup::default();
+    let mut out = GemGroup {
+        slot: group.slot.clone(),
+        ..GemGroup::default()
+    };
     for spec in group.gems.iter().filter(|spec| spec.enabled) {
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
             if !skill.is_support && has_global_effect(skill) && !global_enabled {
@@ -180,12 +208,32 @@ fn collect_group<'a>(
     out
 }
 
+fn slot_in_active_set(slot: Option<&str>, use_second_weapon_set: bool) -> bool {
+    let Some(slot) = slot else {
+        return true;
+    };
+    let is_swap = if slot.starts_with("Weapon 1 Swap") || slot.starts_with("Weapon 2 Swap") {
+        Some(true)
+    } else if slot.starts_with("Weapon 1") || slot.starts_with("Weapon 2") {
+        Some(false)
+    } else {
+        None
+    };
+    is_swap.is_none_or(|swap| swap == use_second_weapon_set)
+}
+
 /// Collects the enabled groups of the active skill set, including gem level and quality bonuses.
 pub(in crate::calc) fn enabled_groups<'a>(
     doc: &pob_core::build_xml::BuildDocument,
     data: &'a GameDataBundle,
     db: &dyn ModStore,
 ) -> Vec<GemGroup<'a>> {
+    let use_second = doc
+        .item_sets
+        .iter()
+        .find(|set| set.id == doc.active_item_set)
+        .or_else(|| doc.item_sets.first())
+        .is_some_and(|set| set.use_second_weapon_set);
     let set = doc
         .skill_sets
         .iter()
@@ -193,18 +241,66 @@ pub(in crate::calc) fn enabled_groups<'a>(
         .or_else(|| doc.skill_sets.first());
     set.iter()
         .flat_map(|set| &set.groups)
-        .filter(|g| g.enabled)
+        .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
         .map(|group| collect_group(group, data, db))
         .collect()
 }
 
-/// Returns true when the support can link to the active skill (`canGrantedEffectSupportActiveSkill`
-/// without the nested type expressions).
-pub(in crate::calc) fn supports(support: &SkillDef, active: &SkillDef) -> bool {
-    let has = |name: &String| active.skill_types.contains(name);
-    let required =
-        support.require_skill_types.is_empty() || support.require_skill_types.iter().any(has);
-    required && !support.exclude_skill_types.iter().any(has)
+fn eval_type_expr(expr: &[String], active_types: &BTreeSet<String>) -> bool {
+    let mut stack: Vec<bool> = Vec::with_capacity(expr.len());
+    for token in expr {
+        match token.as_str() {
+            "NOT" => {
+                if let Some(top) = stack.last_mut() {
+                    *top = !*top;
+                }
+            }
+            "AND" | "OR" => {
+                let (Some(rhs), Some(lhs)) = (stack.pop(), stack.pop()) else {
+                    continue;
+                };
+                stack.push(if token == "AND" {
+                    lhs && rhs
+                } else {
+                    lhs || rhs
+                });
+            }
+            skill_type => stack.push(active_types.contains(skill_type)),
+        }
+    }
+    stack.into_iter().any(std::convert::identity)
+}
+
+fn can_support_types(support: &SkillDef, types: &BTreeSet<String>) -> bool {
+    let excluded = !support.exclude_skill_types.is_empty()
+        && eval_type_expr(&support.exclude_skill_types, types);
+    let required = support.require_skill_types.is_empty()
+        || eval_type_expr(&support.require_skill_types, types);
+    !excluded && required
+}
+
+/// Links compatible supports in a fixpoint loop (`CalcActiveSkill.lua`) and returns the linked
+/// supports together with the active skill's effective `SkillType` set.
+pub(in crate::calc) fn link_supports<'a>(
+    candidates: &[GemEffect<'a>],
+    active: &SkillDef,
+) -> (Vec<GemEffect<'a>>, BTreeSet<String>) {
+    let mut types: BTreeSet<String> = active.skill_types.iter().cloned().collect();
+    let mut seen = vec![false; candidates.len()];
+    while candidates.iter().enumerate().any(|(i, s)| {
+        if seen[i] || !can_support_types(s.skill, &types) {
+            return false;
+        }
+        seen[i] = true;
+        types.extend(s.skill.add_skill_types.iter().cloned());
+        true
+    }) {}
+    let linked = candidates
+        .iter()
+        .filter(|s| can_support_types(s.skill, &types))
+        .cloned()
+        .collect();
+    (linked, types)
 }
 
 fn effectiveness(

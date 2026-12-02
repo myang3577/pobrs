@@ -12,7 +12,7 @@ pub(super) mod stat_map;
 
 /// Returns true when two modifiers target the same stat, type, flags, and tags
 /// (`compareModParams`).
-pub(super) fn same_mod_params(a: &Mod, b: &Mod) -> bool {
+pub(in crate::calc) fn same_mod_params(a: &Mod, b: &Mod) -> bool {
     a.name == b.name
         && a.mod_type == b.mod_type
         && a.flags == b.flags
