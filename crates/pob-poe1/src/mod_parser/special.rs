@@ -1,6 +1,6 @@
 //! Whole-line special modifiers, including keystone stat lines (`specialModList`).
 
-use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
 
 use super::extra::EXTRA;
 use super::scan::{Captures, match_template};
@@ -83,6 +83,28 @@ fn flask_bonus(name: &str, mod_type: ModType, value: f64, condition: &str) -> Ve
         })
         .with_tag(ModTag::condition(condition));
     vec![m]
+}
+
+/// `Add<Type>RecoupToEnergyShieldRecoup` for the recoup type in the first text capture.
+fn recoup_also_energy_shield(caps: &Captures) -> Vec<Mod> {
+    let Some(kind) = caps.texts.first() else {
+        return Vec::new();
+    };
+    let mut chars = kind.chars();
+    let name = chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    });
+    vec![Mod::flag(&format!("Add{name}RecoupToEnergyShieldRecoup"))]
+}
+
+/// Life that the player leeches from the damage of their totems or mines.
+fn leech_to_player(caps: &Captures, kind: KeywordFlags) -> Vec<Mod> {
+    vec![Mod::number("DamageLifeLeechToPlayer", ModType::Base, num(caps)).with_keyword_flags(kind)]
+}
+
+/// Maximum-value modifier that makes a stat also apply to another stat.
+fn applies_to(name: &str, caps: &Captures) -> Vec<Mod> {
+    vec![Mod::number(name, ModType::Max, num(caps))]
 }
 
 /// Template and builder pairs. A template must match the whole normalized line.
@@ -196,6 +218,64 @@ static SPECIALS: &[(&str, Build)] = &[
     ("skills reserve life instead of mana", |_| {
         flags(&["BloodMagicReserved"])
     }),
+    ("energy shield protects mana instead of life", |_| {
+        flags(&["EnergyShieldProtectsMana"])
+    }),
+    ("energy shield recharge instead applies to life", |_| {
+        flags(&["EnergyShieldRechargeAppliesToLife"])
+    }),
+    (
+        "maximum total energy shield recovery per second from leech is doubled",
+        |_| {
+            vec![Mod::number(
+                "MaxEnergyShieldLeechRate",
+                ModType::More,
+                100.0,
+            )]
+        },
+    ),
+    (
+        "#% of damage dealt by totems is leeched to you as life",
+        |c| leech_to_player(c, KeywordFlags::TOTEM),
+    ),
+    (
+        "#% of damage dealt by your totems is leeched to you as life",
+        |c| leech_to_player(c, KeywordFlags::TOTEM),
+    ),
+    (
+        "#% of damage dealt by mines is leeched to you as life",
+        |c| leech_to_player(c, KeywordFlags::MINE),
+    ),
+    (
+        "#% of damage dealt by your mines is leeched to you as life",
+        |c| leech_to_player(c, KeywordFlags::MINE),
+    ),
+    ("counts as all one handed melee weapon types", |_| {
+        flags(&["CountAsAllOneHandedMeleeWeapons"])
+    }),
+    (
+        "damage taken recouped as @ is also recouped as energy shield",
+        recoup_also_energy_shield,
+    ),
+    (
+        "increases and reductions to light radius also apply to life regeneration rate at #% \
+         value",
+        |c| applies_to("LightRadiusAppliesToLifeRegen", c),
+    ),
+    (
+        "increases and reductions to mana regeneration rate also apply to energy shield \
+         recharge rate at #% of their value",
+        |c| applies_to("ManaRegenAppliesToEnergyShieldRecharge", c),
+    ),
+    (
+        "increases and reductions to armour also apply to energy shield recharge rate at #% of \
+         their value",
+        |c| {
+            let mut mods = flags(&["ArmourAppliesToEnergyShieldRecharge"]);
+            mods.extend(applies_to("ImprovedArmourAppliesToEnergyShieldRecharge", c));
+            mods
+        },
+    ),
     (
         "life regeneration is applied to energy shield instead",
         |_| flags(&["ZealotsOath"]),
@@ -297,6 +377,7 @@ pub static KEYSTONE_STATS: &[(&str, &[&str])] = &[
         "Eldritch Battery",
         &[
             "Spend Energy Shield before Mana for Skill Mana Costs",
+            "Energy Shield protects Mana instead of Life",
             "50% less Energy Shield Recharge Rate",
         ],
     ),
@@ -354,7 +435,16 @@ pub static KEYSTONE_STATS: &[(&str, &[&str])] = &[
         "Ghost Reaver",
         &[
             "Leech Energy Shield instead of Life",
+            "Maximum total Energy Shield Recovery per second from Leech is doubled",
             "Cannot Recharge Energy Shield",
+        ],
+    ),
+    (
+        "Eternal Youth",
+        &[
+            "50% less Life Regeneration Rate",
+            "50% less maximum Total Life Recovery per Second from Leech",
+            "Energy Shield Recharge instead applies to Life",
         ],
     ),
     (

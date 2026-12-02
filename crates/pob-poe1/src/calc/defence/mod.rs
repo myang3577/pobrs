@@ -97,9 +97,30 @@ fn attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     }
 }
 
+/// Sets `LowLifePercentage` and `FullLifePercentage` from their `Base` modifiers
+/// (`doActorLifeMana`).
+fn life_percentages(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    let cfg = cfg();
+    let low = env.db.sum(ModType::Base, &["LowLifePercentage"], &cfg);
+    let low_default = env
+        .constants
+        .and_then(|c| c.misc_const("LowPoolThreshold"))
+        .unwrap_or(0.5);
+    out.set(
+        "LowLifePercentage",
+        100.0 * if low > 0.0 { low } else { low_default },
+    );
+    let full = env.db.sum(ModType::Base, &["FullLifePercentage"], &cfg);
+    out.set(
+        "FullLifePercentage",
+        100.0 * if full > 0.0 { full } else { 1.0 },
+    );
+}
+
 /// Calculates maximum life and mana (`doActorLifeMana`).
 fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
+    life_percentages(env, out);
     let ci = flag(env, "ChaosInoculation");
     out.set_flag("ChaosInoculation", ci);
     let life = if ci {
@@ -143,9 +164,10 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     reservation::output_reservation(env, reserved, out);
     primary::calculate(env, out);
     secondary::blocking(env, out);
+    // The `CanGain` conditions and recovery stats must exist before the later stages read them.
+    recovery::calculate(env, out);
     secondary::misc(env, out);
     avoidance::calculate(env, out);
-    recovery::calculate(env, out);
     hit::calculate(env, out);
     player_misc::calculate(env, out);
     derived_keys::calculate(env, out);

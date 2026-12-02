@@ -24,6 +24,8 @@ pub(super) struct WeaponData {
     pub(super) attack_rate: f64,
     /// Critical strike chance in percent.
     pub(super) crit_chance: f64,
+    /// Whether the weapon counts as every one handed melee weapon type (`countsAsAll1H`).
+    pub(super) counts_as_all_1h: bool,
 }
 
 /// Weapon type flag, two-handedness, and melee use of a base item type (`weaponTypeInfo`).
@@ -52,6 +54,9 @@ fn local(mods: &[Mod], name: &str, mod_type: ModType, flags: ModFlags) -> f64 {
         .sum()
 }
 
+/// Flag that a weapon sets for itself, as `WeaponData` `countsAsAll1H` upstream.
+pub(super) const COUNTS_AS_ALL_1H: &str = "CountAsAllOneHandedMeleeWeapons";
+
 /// Returns true for modifiers that only change the weapon itself.
 pub(super) fn is_local(m: &Mod) -> bool {
     if !m.tags.is_empty() || !m.keyword_flags.is_empty() {
@@ -63,7 +68,7 @@ pub(super) fn is_local(m: &Mod) -> bool {
             || m.name == format!("Local{t}Damage")
     });
     match (m.name.as_str(), m.mod_type) {
-        ("LocalElementalDamage", _) => true,
+        ("LocalElementalDamage", _) | (COUNTS_AS_ALL_1H, ModType::Flag) => true,
         ("PhysicalDamage", ModType::Inc) | ("CritChance", ModType::Inc | ModType::Base) => {
             m.flags == ModFlags::NONE
         }
@@ -121,5 +126,8 @@ pub(super) fn build(item_type: &str, base: &WeaponStats, quality: f64, mods: &[M
         damage,
         attack_rate,
         crit_chance,
+        counts_as_all_1h: mods
+            .iter()
+            .any(|m| m.name == COUNTS_AS_ALL_1H && m.mod_type == ModType::Flag),
     }
 }

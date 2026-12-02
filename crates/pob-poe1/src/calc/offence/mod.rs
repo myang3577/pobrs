@@ -169,7 +169,7 @@ fn calculate_skill(
     out.set("AverageDamage", average);
     out.set("TotalDPS", total_dps);
     hit_misc::calculate(env, skill, &db, &cfg, out);
-    leech::calculate(&db, &cfg, out);
+    leech::calculate(env, skill, &db, &cfg, out);
     skill_misc::calculate(&db, &cfg, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     (total_dps, summary)

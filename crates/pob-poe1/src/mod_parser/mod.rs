@@ -12,6 +12,7 @@ mod form;
 mod names;
 mod normalize;
 mod pipeline;
+mod recovery_names;
 mod scan;
 pub(crate) mod spec;
 mod special;

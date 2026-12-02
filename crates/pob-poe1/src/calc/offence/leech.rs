@@ -2,136 +2,325 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use crate::calc::modlib::modifier;
-use crate::calc::output::Poe1CalcOutput;
-use crate::calc::weapon::{DAMAGE_TYPES, is_elemental};
+use super::skill::MainSkill;
+use crate::calc::{
+    modlib::modifier,
+    output::Poe1CalcOutput,
+    setup::Env,
+    weapon::{DAMAGE_TYPES, is_elemental},
+};
 
 /// `data.misc.LeechRateBase`.
 const LEECH_RATE_BASE: f64 = 0.02;
 
-/// A leeched resource: output prefix, mod names for the leech, and the `Cannot*` resource name.
+/// A leeched resource: output prefix and the mod name of the leech.
 struct Resource {
     name: &'static str,
     leech_mod: &'static str,
-    cannot: &'static str,
 }
 
 const RESOURCES: [Resource; 3] = [
     Resource {
         name: "Life",
         leech_mod: "DamageLifeLeech",
-        cannot: "Life",
     },
     Resource {
         name: "EnergyShield",
         leech_mod: "DamageEnergyShieldLeech",
-        cannot: "EnergyShield",
     },
     Resource {
         name: "Mana",
         leech_mod: "DamageManaLeech",
-        cannot: "Mana",
     },
 ];
+const LIFE: usize = 0;
+const ENERGY_SHIELD: usize = 1;
 
-fn flag(db: &dyn ModStore, cfg: &EvalConfig, name: &str) -> bool {
-    db.flag(&[name], cfg)
+/// Skill-wide inputs of the leech calculation.
+struct Leech<'a> {
+    env: &'a Env<'a>,
+    db: &'a dyn ModStore,
+    /// Skill query context of a non-critical hit (`cfg.skillCond.CriticalStrike` is `false`
+    /// after the last pass upstream).
+    cfg: EvalConfig,
+    /// Ghost Reaver leeches energy shield instead of life.
+    ghost_reaver: bool,
+    /// Traps, mines, and totems only leech life to the player through
+    /// `DamageLifeLeechToPlayer`.
+    ground: bool,
 }
 
-/// Leech of one resource for one hit pass, capped per instance.
-fn pass_total(
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    r: &Resource,
-    average: impl Fn(&str) -> f64,
-    instance_cap: f64,
-) -> f64 {
-    if flag(db, cfg, &format!("CannotLeech{}", r.cannot))
-        || flag(db, cfg, &format!("CannotGain{}", r.cannot))
-    {
-        return 0.0;
+/// Leech per use and the per-second numbers of one resource.
+#[derive(Clone, Copy, Default)]
+struct Rates {
+    instant: f64,
+    duration: f64,
+    instances: f64,
+    instance_rate: f64,
+}
+
+impl Leech<'_> {
+    fn flag(&self, cfg: &EvalConfig, name: &str) -> bool {
+        self.db.flag(&[name], cfg)
     }
-    let mut total = 0.0;
-    for kind in DAMAGE_TYPES {
-        let typed = format!("{kind}{}", r.leech_mod);
-        let elemental = format!("Elemental{}", r.leech_mod);
-        let mut names = vec![r.leech_mod, typed.as_str()];
-        if is_elemental(kind) {
-            names.push(elemental.as_str());
+
+    /// Query context of the hit pass with or without a critical strike.
+    fn pass_cfg(&self, crit: bool) -> EvalConfig {
+        let mut cfg = self.cfg.clone();
+        cfg.conditions.insert("CriticalStrike".to_owned(), crit);
+        cfg
+    }
+
+    /// Flag that does not depend on the skill (`skillModList:Flag(nil, name)`).
+    fn global_flag(&self, name: &str) -> bool {
+        self.db.flag(&[name], &EvalConfig::default())
+    }
+
+    fn blocked(&self, cfg: &EvalConfig, r: &Resource) -> bool {
+        let enemy = format!("CannotLeech{}FromSelf", r.name);
+        self.flag(cfg, &format!("CannotLeech{}", r.name))
+            || self.env.enemy_db.flag(&[&enemy], &EvalConfig::default())
+            || self.flag(cfg, &format!("CannotGain{}", r.name))
+    }
+
+    /// Percent of the damage of `kind` that the resource leeches.
+    fn percent(&self, cfg: &EvalConfig, r: &Resource, kind: &str) -> f64 {
+        if self.ground {
+            let to_player = r.name == "Life";
+            return if to_player {
+                self.db
+                    .sum(ModType::Base, &["DamageLifeLeechToPlayer"], cfg)
+            } else {
+                0.0
+            };
+        }
+        let chaos_only = r.name == "Life" && self.global_flag("LifeLeechBasedOnChaosDamage");
+        if chaos_only && kind != "Chaos" {
+            return 0.0;
+        }
+        let kinds = if chaos_only {
+            DAMAGE_TYPES.to_vec()
+        } else {
+            vec![kind]
+        };
+        let mut names = vec![r.leech_mod.to_owned()];
+        names.extend(kinds.iter().map(|k| format!("{k}{}", r.leech_mod)));
+        if chaos_only || is_elemental(kind) {
+            names.push(format!("Elemental{}", r.leech_mod));
         }
         if r.name != "EnergyShield" {
-            names.push("DamageLeech");
+            names.push("DamageLeech".to_owned());
         }
-        let percent = db.sum(ModType::Base, &names, cfg);
-        if percent > 0.0 {
-            total += average(kind) * percent / 100.0;
-        }
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let enemy =
+            self.env
+                .enemy_db
+                .sum(ModType::Base, &[&format!("SelfDamage{}Leech", r.name)], cfg);
+        self.db.sum(ModType::Base, &names, cfg) + enemy / 100.0
     }
-    total.min(instance_cap)
+
+    /// Leech of every resource for one hit pass, capped per instance.
+    fn pass_totals(&self, crit: bool, out: &Poe1CalcOutput) -> [f64; 3] {
+        let cfg = self.pass_cfg(crit);
+        let key = if crit { "CritAverage" } else { "HitAverage" };
+        let mut totals = [0.0; 3];
+        for (i, r) in RESOURCES.iter().enumerate() {
+            if self.blocked(&cfg, r) {
+                continue;
+            }
+            for kind in DAMAGE_TYPES {
+                let percent = self.percent(&cfg, r, kind);
+                if percent > 0.0 {
+                    totals[i] += out.stat(&format!("{kind}{key}")) * percent / 100.0;
+                }
+            }
+        }
+        let cap = |name: &str| out.stat(&format!("Max{name}LeechInstance"));
+        let life_cap = if self.ghost_reaver {
+            cap("EnergyShield")
+        } else {
+            cap("Life")
+        };
+        totals[LIFE] = totals[LIFE].min(life_cap);
+        totals[ENERGY_SHIELD] = totals[ENERGY_SHIELD].min(cap("EnergyShield"));
+        totals[2] = totals[2].min(cap("Mana"));
+        if self.ghost_reaver && self.blocked(&cfg, &RESOURCES[ENERGY_SHIELD]) {
+            totals[LIFE] = 0.0;
+        }
+        totals
+    }
+
+    /// Leech per use, weighted by the critical strike chance. Ghost Reaver life leech is
+    /// returned separately so that it can become energy shield leech.
+    fn leech_per_use(&self, out: &Poe1CalcOutput) -> ([f64; 3], f64) {
+        let crit = out.stat("CritChance") / 100.0;
+        let mut leech = [0.0; 3];
+        let mut ghost_life = 0.0;
+        for (is_crit, portion) in [(true, crit), (false, 1.0 - crit)] {
+            let totals = self.pass_totals(is_crit, out);
+            for (sum, total) in leech.iter_mut().zip(totals) {
+                *sum += total * portion;
+            }
+            if self.ghost_reaver {
+                ghost_life += leech[LIFE];
+                leech[LIFE] = 0.0;
+            }
+        }
+        (leech, ghost_life)
+    }
+
+    fn instant_proportion(&self, r: &Resource) -> f64 {
+        self.db
+            .sum(
+                ModType::Base,
+                &[&format!("Instant{}Leech", r.name)],
+                &self.cfg,
+            )
+            .clamp(0.0, 100.0)
+            / 100.0
+    }
 }
 
-/// Sets the leech, on-hit, and on-kill stats. Needs the hit stats of the main skill in `out`.
-pub(super) fn calculate(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let crit = out.stat("CritChance") / 100.0;
-    let hit_rate = out.stat("HitChance") / 100.0 * out.stat("Speed");
-    let mut rates = [0.0; 3];
-    for (i, r) in RESOURCES.iter().enumerate() {
-        let cap = out.stat(&format!("Max{}LeechInstance", r.name));
-        let crit_total = pass_total(db, cfg, r, |k| out.stat(&format!("{k}CritAverage")), cap);
-        let hit_total = pass_total(db, cfg, r, |k| out.stat(&format!("{k}HitAverage")), cap);
-        let mut leech = crit_total * crit + hit_total * (1.0 - crit);
-        let proportion = db
-            .sum(ModType::Base, &[&format!("Instant{}Leech", r.name)], cfg)
-            .clamp(0.0, 100.0)
-            / 100.0;
-        let mut instant = 0.0;
-        if proportion > 0.0 {
-            instant = leech * proportion;
-            leech *= 1.0 - proportion;
-        }
-        let pool = out.stat(r.name);
-        let duration = if pool == 0.0 {
-            0.0
-        } else {
-            leech / pool / LEECH_RATE_BASE
-        };
-        let instances = duration * hit_rate;
-        let instance_rate =
-            pool * LEECH_RATE_BASE * modifier(db, cfg, &[&format!("{}LeechRate", r.name)]);
-        let max_rate = out.stat(&format!("Max{}LeechRate", r.name));
-        let recovery = out.stat(&format!("{}RecoveryRateMod", r.name));
-        let instant_rate = instant * hit_rate;
-        let rate = instant_rate + (instances * instance_rate).min(max_rate) * recovery;
-        let per_hit = instant + instance_rate.min(max_rate) * duration * recovery;
-        let n = r.name;
-        out.set(&format!("{n}Leech"), leech);
-        out.set(&format!("{n}LeechInstantProportion"), proportion);
-        out.set(&format!("{n}LeechInstant"), instant);
-        out.set(&format!("{n}LeechDuration"), duration);
-        out.set(&format!("{n}LeechInstances"), instances);
-        out.set(&format!("{n}LeechInstantRate"), instant_rate);
-        out.set(&format!("{n}LeechInstanceRate"), instance_rate);
-        out.set(&format!("{n}LeechRate"), rate);
-        out.set(&format!("{n}LeechPerHit"), per_hit);
-        rates[i] = rate;
+/// Splits the leech of `r` into instant and gradual recovery and sets the per-use stats.
+fn split_instant(
+    leech: &Leech<'_>,
+    r: &Resource,
+    amount: &mut f64,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    let proportion = leech.instant_proportion(r);
+    let mut instant = 0.0;
+    if proportion > 0.0 {
+        instant = *amount * proportion;
+        *amount *= 1.0 - proportion;
     }
+    out.set(&format!("{}LeechInstantProportion", r.name), proportion);
+    out.set(&format!("{}LeechInstant", r.name), instant);
+    out.set(&format!("{}Leech", r.name), *amount);
+    instant
+}
+
+/// Sets the on-hit and on-kill stats and the gain rate of each resource.
+fn gains(leech: &Leech<'_>, hit_rate: f64, rates: [f64; 3], out: &mut Poe1CalcOutput) {
     for (r, rate) in RESOURCES.iter().zip(rates) {
         let n = r.name;
-        let cannot = flag(db, cfg, &format!("CannotGain{}", r.cannot))
-            || (n == "Life" && flag(db, cfg, "CannotRecoverLifeOutsideLeech"));
-        let on_hit = if cannot {
-            0.0
+        let cannot = leech.flag(&leech.cfg, &format!("CannotGain{n}"))
+            || (n == "Life" && leech.flag(&leech.cfg, "CannotRecoverLifeOutsideLeech"));
+        let (on_hit, on_kill) = if cannot || leech.ground {
+            (0.0, 0.0)
         } else {
-            db.sum(ModType::Base, &[&format!("{n}OnHit")], cfg)
-        };
-        let on_kill = if cannot {
-            0.0
-        } else {
-            db.sum(ModType::Base, &[&format!("{n}OnKill")], cfg).floor()
+            let own = leech
+                .db
+                .sum(ModType::Base, &[&format!("{n}OnHit")], &leech.cfg);
+            let enemy =
+                leech
+                    .env
+                    .enemy_db
+                    .sum(ModType::Base, &[&format!("Self{n}OnHit")], &leech.cfg);
+            let kill = leech
+                .db
+                .sum(ModType::Base, &[&format!("{n}OnKill")], &leech.cfg);
+            (own + enemy, kill.floor())
         };
         out.set(&format!("{n}OnHit"), on_hit);
         out.set(&format!("{n}OnHitRate"), on_hit * hit_rate);
         out.set(&format!("{n}OnKill"), on_kill);
         out.set(&format!("{n}LeechGainRate"), rate + on_hit * hit_rate);
     }
+}
+
+/// Gradual leech rate and leech recovered per hit before the leech caps.
+fn gradual(rates: &[Rates; 3]) -> ([f64; 3], [f64; 3]) {
+    let mut rate = [0.0; 3];
+    let mut per_hit = [0.0; 3];
+    for (i, r) in rates.iter().enumerate() {
+        rate[i] = r.instances * r.instance_rate;
+        per_hit[i] = r.instance_rate;
+    }
+    (rate, per_hit)
+}
+
+/// Sets the leech, on-hit, and on-kill stats. Needs the hit stats of the main skill in `out`.
+pub(super) fn calculate(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let leech = Leech {
+        env,
+        db,
+        cfg: {
+            let mut cfg = cfg.clone();
+            cfg.conditions.insert("CriticalStrike".to_owned(), false);
+            cfg
+        },
+        ghost_reaver: db.flag(&["GhostReaver"], &EvalConfig::default()),
+        ground: skill.is_ground_skill(),
+    };
+    let hit_rate = out.stat("HitChance") / 100.0 * out.stat("Speed");
+    let (mut amounts, ghost_life) = leech.leech_per_use(out);
+    let mut instant = [0.0; 3];
+    instant[LIFE] = split_instant(&leech, &RESOURCES[LIFE], &mut amounts[LIFE], out);
+    if leech.ghost_reaver && ghost_life > 0.0 {
+        amounts[ENERGY_SHIELD] += ghost_life;
+        amounts[LIFE] = 0.0;
+        instant[LIFE] = 0.0;
+        out.set("LifeLeech", 0.0);
+        out.set("LifeLeechInstant", 0.0);
+    }
+    for i in [ENERGY_SHIELD, 2] {
+        instant[i] = split_instant(&leech, &RESOURCES[i], &mut amounts[i], out);
+    }
+    let mut rates = [Rates::default(); 3];
+    for (i, r) in RESOURCES.iter().enumerate() {
+        let pool = out.stat(r.name);
+        let duration = if pool == 0.0 {
+            0.0
+        } else {
+            amounts[i] / pool / LEECH_RATE_BASE
+        };
+        rates[i] = Rates {
+            instant: instant[i],
+            duration,
+            instances: duration * hit_rate,
+            instance_rate: pool
+                * LEECH_RATE_BASE
+                * modifier(db, &leech.cfg, &[&format!("{}LeechRate", r.name)]),
+        };
+    }
+    finish(&leech, &mut rates, hit_rate, out);
+}
+
+/// Applies Immortal Ambition and the instant-only life leech, then sets the final leech rates.
+fn finish(leech: &Leech<'_>, rates: &mut [Rates; 3], hit_rate: f64, out: &mut Poe1CalcOutput) {
+    let (mut rate, mut per_hit) = gradual(rates);
+    if leech.global_flag("ImmortalAmbition") {
+        rate[ENERGY_SHIELD] += rate[LIFE];
+        per_hit[ENERGY_SHIELD] += per_hit[LIFE];
+        rate[LIFE] = 0.0;
+        per_hit[LIFE] = 0.0;
+    }
+    if leech.global_flag("UnaffectedByNonInstantLifeLeech") {
+        rate[LIFE] = 0.0;
+        per_hit[LIFE] = 0.0;
+        rates[LIFE].instances = 0.0;
+    }
+    let mut finals = [0.0; 3];
+    for (i, r) in RESOURCES.iter().enumerate() {
+        let n = r.name;
+        let max_rate = out.stat(&format!("Max{n}LeechRate"));
+        let recovery = out.stat(&format!("{n}RecoveryRateMod"));
+        let instant_rate = rates[i].instant * hit_rate;
+        finals[i] = instant_rate + rate[i].min(max_rate) * recovery;
+        let gain = rates[i].instant + per_hit[i].min(max_rate) * rates[i].duration * recovery;
+        out.set(&format!("{n}LeechDuration"), rates[i].duration);
+        out.set(&format!("{n}LeechInstances"), rates[i].instances);
+        out.set(&format!("{n}LeechInstantRate"), instant_rate);
+        out.set(&format!("{n}LeechInstanceRate"), rates[i].instance_rate);
+        out.set(&format!("{n}LeechRate"), finals[i]);
+        out.set(&format!("{n}LeechPerHit"), gain);
+    }
+    gains(leech, hit_rate, finals, out);
 }

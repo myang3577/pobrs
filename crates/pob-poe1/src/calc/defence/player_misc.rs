@@ -3,7 +3,6 @@
 
 use pob_core::mod_db::{ModStore, ModType};
 
-use super::super::modlib::modifier;
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
@@ -33,14 +32,6 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     );
     out.set("LowestOfMaximumLifeAndMaximumMana", life.min(mana));
     out.set("MaximumLifeManaDifference", (life - mana).abs());
-    out.set(
-        "FullLifePercentage",
-        100.0 * modifier(db, &cfg, &["FullLifePercentage"]),
-    );
-    out.set(
-        "LowLifePercentage",
-        50.0 * modifier(db, &cfg, &["LowLifePercentage"]),
-    );
     out.set("EnemyCurseLimit", 1.0 + sum("EnemyCurseLimit"));
     out.set("Devotion", sum("Devotion"));
     out.set("ExtraPoints", sum("ExtraPoints"));

@@ -182,13 +182,20 @@ impl Ctx<'_> {
             self.cfg,
             &[&format!("{}CostEfficiency", r.kind), "CostEfficiency"],
         );
+        if efficiency <= 0.0 {
+            // No efficiency makes the cost unbounded. The output drops the infinite stat.
+            return (f64::INFINITY, f64::INFINITY);
+        }
         let inc = self.db.sum(ModType::Inc, &[&kind_cost], self.cfg);
         let more_type = self.db.more(&[&kind_cost], self.cfg);
         let whole = |v: f64| if r.upfront && !r.percent { round(v) } else { v };
         if r.kind == "Soul" {
             let flat = (c.base + c.no_mult).floor();
             let cost = (1.0 + inc / 100.0) * flat.max(0.0) * more_type;
-            return (whole(cost.max(0.0) / efficiency).max(0.0) + c.total, 0.0);
+            return (
+                (whole(cost.max(0.0) / efficiency).max(0.0) + c.total).max(0.0),
+                0.0,
+            );
         }
         let inc_all = self
             .db
@@ -211,7 +218,8 @@ impl Ctx<'_> {
     }
 }
 
-/// Sets the `*Cost`, `*HasCost`, and `ManaCostRaw` stats, and `ManaCostPayablePool`.
+/// Sets the `*Cost`, `*HasCost`, and `ManaCostRaw` stats. `ManaCostPayablePool` is set by the
+/// caller.
 pub(super) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
@@ -246,6 +254,9 @@ fn flag_of(out: &Poe1CalcOutput, name: &str) -> bool {
 
 /// Uses per second of the skill, per repeat.
 fn use_speed(speed: f64, cooldown: Option<f64>, repeats: f64) -> f64 {
+    if repeats <= 0.0 {
+        return 0.0;
+    }
     let rate = match cooldown {
         Some(c) if c > 0.0 && speed <= 0.0 => 1.0 / c,
         _ => speed,
@@ -274,12 +285,13 @@ pub(super) fn per_second(
         return;
     }
     let shield_protects = db.flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
-    let es_cost = db.sum(ModType::Base, &["ManaCostAsEnergyShieldCost"], cfg);
     let use_speed = use_speed(speed, cooldown, repeats);
     for r in ORDER.iter().filter(|r| r.upfront) {
         let cost = out.stat(&format!("{}Cost", r.key));
         let has_per_second = flag_of(out, &format!("{}PerSecondHasCost", r.key));
-        let blocked = has_per_second && !(shield_protects && es_cost != 0.0);
+        // Lua treats the zero sum of `ManaCostAsEnergyShieldCost` as true, so only
+        // `EnergyShieldProtectsMana` lifts the block.
+        let blocked = has_per_second && !shield_protects;
         if !flag_of(out, &format!("{}HasCost", r.key)) || cost <= 0.0 || blocked {
             continue;
         }

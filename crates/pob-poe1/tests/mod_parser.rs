@@ -8,6 +8,8 @@ mod engine;
 mod keystones;
 #[path = "mod_parser/qualifiers.rs"]
 mod qualifiers;
+#[path = "mod_parser/recovery.rs"]
+mod recovery;
 #[path = "mod_parser/stats.rs"]
 mod stats;
 #[path = "mod_parser/support.rs"]

@@ -222,12 +222,6 @@ fn read_es_bypass(env: &Env<'_>, cfg: &EvalConfig) -> ([f64; 5], f64) {
     (bypass, min_bypass)
 }
 
-fn low_threshold(env: &Env<'_>) -> f64 {
-    env.constants
-        .and_then(|c| c.misc_const("LowPoolThreshold"))
-        .unwrap_or(0.5)
-}
-
 struct MomPoolInput {
     life_hit_pool: f64,
     es_bypass: [f64; 5],
@@ -285,13 +279,16 @@ fn compute_mom_pools(
 }
 
 pub(super) fn apply_bypass_buffer(pool: f64, buffer: f64, bypass_pct: f64) -> f64 {
-    if bypass_pct > 0.0 {
-        let bypass = bypass_pct / 100.0;
-        let protected = buffer / (1.0 - bypass) * bypass;
-        (pool - protected).max(0.0) + pool.min(protected) / bypass
-    } else {
-        pool + buffer
+    if bypass_pct <= 0.0 {
+        return pool + buffer;
     }
+    // Damage that bypasses the buffer completely gains nothing from it.
+    if bypass_pct >= 100.0 {
+        return pool;
+    }
+    let bypass = bypass_pct / 100.0;
+    let protected = buffer / (1.0 - bypass) * bypass;
+    (pool - protected).max(0.0) + pool.min(protected) / bypass
 }
 
 fn apply_guard_pool(pool: f64, i: usize, spec: &PoolSpec) -> f64 {
@@ -331,20 +328,26 @@ fn total_pool_for_type(i: usize, kind: &str, mom_pool: f64, spec: &PoolSpec) -> 
     apply_guard_pool(pool, i, spec)
 }
 
-/// Builds pool state and `<Type>TotalHitPool` (`CalcDefence.lua` lines 2289-2640, 3196-3236).
-pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec, [f64; 5]) {
-    let cfg = cfg();
+/// Life that damage can take before the player dies (`LifeRecoverable`).
+fn life_recoverable(env: &Env<'_>, out: &Poe1CalcOutput) -> f64 {
     let life = out.stat("Life");
     let life_unreserved = out.stats.get("LifeUnreserved").copied().unwrap_or(life);
-    let mut life_rec = if env.config.flag("conditionLowLife") {
-        (life * low_threshold(env)).min(life_unreserved)
+    let mut recoverable = if env.config.flag("conditionLowLife") {
+        (life * out.stat("LowLifePercentage") / 100.0).min(life_unreserved)
     } else {
         life_unreserved
     };
     if flag(env, "DamageInsteadReservesLife") {
-        life_rec = life;
+        recoverable = out.stat("LifeCancellableReservation") / 100.0 * life;
     }
-    life_rec = life_rec.max(1.0);
+    recoverable.max(1.0)
+}
+
+/// Builds pool state and `<Type>TotalHitPool` (`CalcDefence.lua` lines 2289-2640, 3196-3236).
+pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec, [f64; 5]) {
+    let cfg = cfg();
+    let life = out.stat("Life");
+    let life_rec = life_recoverable(env, out);
     let prevented = env
         .db
         .sum(ModType::Base, &["LifeLossPrevented"], &cfg)
@@ -361,7 +364,9 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
     let prevented_total = prevented + (1.0 - prevented / 100.0) * below_half * portion;
     let life_hit_pool = calc_life_hit_pool(life_rec, life, prevented, below_half);
     out.set("LifeRecoverable", life_rec);
-    out.set("LifeHitPool", life_hit_pool);
+    if life_hit_pool.is_finite() {
+        out.set("LifeHitPool", life_hit_pool);
+    }
 
     let (es_bypass, min_bypass) = read_es_bypass(env, &cfg);
     let mana_unreserved = out.stat("ManaUnreserved").max(0.0);
@@ -386,7 +391,10 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         },
     );
     let ward = out.stat("Ward").max(0.0);
-    let ward_bypass = env.db.sum(ModType::Base, &["WardBypass"], &cfg);
+    let ward_bypass = env
+        .db
+        .sum(ModType::Base, &["WardBypass"], &cfg)
+        .clamp(0.0, 100.0);
     let ward_avoid_break = if flag(env, "Condition:WardNotBreak") {
         1.0
     } else {
@@ -421,7 +429,9 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let pool = total_pool_for_type(i, kind, mom_hit_pools[i], &spec);
         total_hit_pools[i] = pool;
-        out.set(&format!("{kind}TotalHitPool"), pool);
+        if pool.is_finite() {
+            out.set(&format!("{kind}TotalHitPool"), pool);
+        }
     }
     let mom = MomPools {
         effective_life,
