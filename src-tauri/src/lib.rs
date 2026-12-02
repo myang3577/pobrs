@@ -1,5 +1,6 @@
 //! Tauri v2 desktop backend for `pobrs`.
 
+mod base_items;
 mod build_view;
 mod edit;
 mod import_summary;
@@ -100,21 +101,6 @@ impl DesktopState {
         view_of(&*self.lock()?)
     }
 
-    fn tree_viewport_data(&self, game: Game) -> Result<Option<TreeGraphView>, String> {
-        let state = self.lock()?;
-        let spec_version = state
-            .active_build()
-            .filter(|doc| doc.game == game)
-            .and_then(|doc| {
-                let index = usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0);
-                doc.specs.get(index).or_else(|| doc.specs.first())
-            })
-            .and_then(|spec| spec.tree_version.as_deref());
-        Ok(state
-            .bundle(game)
-            .map(|bundle| tree_view::tree_graph_view(bundle.tree_for_version(spec_version))))
-    }
-
     fn load_game_data(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {
         // Load before locking: reading the data files is slow.
         let bundle = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
@@ -159,14 +145,6 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
     run_blocking(state, DesktopState::build_view).await
 }
 
-#[tauri::command]
-async fn get_tree_viewport_data(
-    game: Game,
-    state: State<'_, DesktopState>,
-) -> Result<Option<TreeGraphView>, String> {
-    run_blocking(state, move |desktop| desktop.tree_viewport_data(game)).await
-}
-
 /// Starts the Tauri desktop runtime.
 ///
 /// # Errors
@@ -185,7 +163,8 @@ pub fn run() -> Result<(), tauri::Error> {
             import_build,
             load_game_data,
             get_build_view,
-            get_tree_viewport_data,
+            tree_view::get_tree_viewport_data,
+            base_items::list_base_items,
             edit::toggle_passive_node,
             edit::preview_node_toggle,
             edit::allocate_passive_nodes,
@@ -225,6 +204,8 @@ pub fn run() -> Result<(), tauri::Error> {
         .run(tauri::generate_context!())
 }
 
+#[cfg(test)]
+mod base_items_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]

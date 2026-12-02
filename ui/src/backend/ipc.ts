@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import {
   parseAppStatus,
+  parseBaseItemOptions,
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
@@ -158,6 +159,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       ),
     importBuild: async (input: string) =>
       parseBuildImportSummary(await invoke("import_build", { input }), "import_build"),
+    listBaseItems: async (game: Game) =>
+      parseBaseItemOptions(await invoke("list_base_items", { game }), "list_base_items"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
     switchGame: async (game: Game) =>

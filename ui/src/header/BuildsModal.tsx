@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { Modal } from "./Modal";
-import type { SavedBuilds } from "../state/use-workbench";
+import type { SavedBuilds } from "../state/use-saved-builds";
 import { errorMessage } from "../backend/ipc";
 
 interface BuildsModalProps {

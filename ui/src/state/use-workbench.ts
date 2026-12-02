@@ -4,27 +4,25 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Action, Banners } from "./use-banners";
-import type { AppStatus, BuildView, Game, IpcClient, TreeGraphView } from "../backend/types";
+import type {
+  AppStatus,
+  BaseItemOption,
+  BuildView,
+  Game,
+  IpcClient,
+  TreeGraphView,
+} from "../backend/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Banners } from "./use-banners";
 import type { BuildEdits } from "./use-build-edits";
 import { GAME_LABELS } from "../game-labels";
 import type { MutationQueue } from "./mutation-queue";
+import type { SavedBuilds } from "./use-saved-builds";
 import { createMutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
 import { useBanners } from "./use-banners";
 import { useBuildEdits } from "./use-build-edits";
-
-/** The builds saved on this computer. */
-interface SavedBuilds {
-  readonly list: () => Promise<readonly string[]>;
-  /** Saves the active build. Resolves to the names of all saved builds. */
-  readonly save: (name: string) => Promise<readonly string[]>;
-  /** Resolves to the names of the remaining saved builds. */
-  readonly remove: (name: string) => Promise<readonly string[]>;
-  /** Makes a saved build the active build. Rejects with the error when it fails. */
-  readonly load: (name: string) => Promise<void>;
-}
+import { useSavedBuilds } from "./use-saved-builds";
 
 interface Workbench {
   readonly status: AppStatus | undefined;
@@ -39,6 +37,8 @@ interface Workbench {
   readonly notice: string;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
+  /** The visible base items of a game. Empty when its data is not loaded. */
+  readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (input: string) => Promise<void>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
@@ -176,38 +176,18 @@ function evaluationText(evaluated: boolean): string {
   return "not calculated: load game data";
 }
 
-function useSavedBuilds(
-  client: IpcClient,
-  queue: MutationQueue,
-  runOrThrow: (action: Action) => Promise<void>,
-): SavedBuilds {
-  return useMemo(
-    () => ({
-      list: async () => client.listSavedBuilds(),
-      load: async (name) =>
-        runOrThrow(async () => {
-          const view = await client.loadSavedBuild(name);
-          return {
-            build: view,
-            notice: `Loaded saved build "${name}".`,
-            replacesBuild: true,
-            treeGame: view.game,
-          };
-        }),
-      remove: async (name) => queue.enqueue(async () => client.deleteSavedBuild(name)),
-      save: async (name) => queue.enqueue(async () => client.saveBuild(name)),
-    }),
-    [client, queue, runOrThrow],
-  );
-}
-
 function useActions(
   client: IpcClient,
   queue: MutationQueue,
   banners: Pick<Banners, "run" | "runOrThrow">,
 ): Pick<
   Workbench,
-  "handleImport" | "handleLoadData" | "handleNewBuild" | "handleSwitchGame" | "savedBuilds"
+  | "handleImport"
+  | "handleLoadData"
+  | "handleNewBuild"
+  | "handleSwitchGame"
+  | "listBaseItems"
+  | "savedBuilds"
 > {
   const { run, runOrThrow } = banners;
   const handleSwitchGame = useCallback(
@@ -257,8 +237,16 @@ function useActions(
     },
     [client, run],
   );
+  const listBaseItems = useCallback(async (target: Game) => client.listBaseItems(target), [client]);
   const savedBuilds = useSavedBuilds(client, queue, runOrThrow);
-  return { handleImport, handleLoadData, handleNewBuild, handleSwitchGame, savedBuilds };
+  return {
+    handleImport,
+    handleLoadData,
+    handleNewBuild,
+    handleSwitchGame,
+    listBaseItems,
+    savedBuilds,
+  };
 }
 
 /** Holds the backend state of the workbench and the actions that change it. */
@@ -272,8 +260,18 @@ function useWorkbench(client: IpcClient): Workbench {
   const tree = useTree({ client, game, loaded, revision: treeRevision }, setError);
   const actions = useActions(client, queue, banners);
   const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
-  return { ...actions, build, buildGeneration, buildRevision, edits, error, notice, status, tree };
+  return {
+    ...actions,
+    build,
+    buildGeneration,
+    buildRevision,
+    edits,
+    error,
+    notice,
+    status,
+    tree,
+  };
 }
 
 export { useWorkbench };
-export type { SavedBuilds, Workbench };
+export type { Workbench };

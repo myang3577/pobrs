@@ -174,4 +174,47 @@ describe("passive tree mastery effect selector", () => {
     expect(screen.getAllByText("Repeated line")).toHaveLength(2);
     expect(errorSpy).not.toHaveBeenCalled();
   });
+
+  it("ignores Escape that a dialog handles but closes on Escape elsewhere", () => {
+    const onClose = vi.fn<() => void>();
+    render(
+      createElement(MasterySelector, {
+        activeEffectId: undefined,
+        node: {
+          ascendancy: false,
+          id: 9,
+          kind: "mastery",
+          mastery_effects: [],
+          name: "Mastery",
+          stats: [],
+          x: 0,
+          y: 0,
+        },
+        onClose,
+        onSelectEffect: vi.fn<() => void>(),
+        onUnallocate: vi.fn<() => void>(),
+      }),
+    );
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const inside = document.createElement("button");
+    dialog.append(inside);
+    document.body.append(dialog);
+
+    fireEvent.keyDown(inside, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    const prevented = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "Escape",
+    });
+    prevented.preventDefault();
+    document.body.dispatchEvent(prevented);
+    expect(onClose).not.toHaveBeenCalled();
+
+    dialog.remove();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledWith();
+  });
 });

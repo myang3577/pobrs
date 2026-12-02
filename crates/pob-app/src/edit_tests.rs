@@ -253,7 +253,10 @@ fn sets_text_config_inputs_by_updating_or_appending() -> TestResult {
         set.effective_custom_mods().as_deref(),
         Some("+1 \"a\" & <b>\n+2")
     );
-    let reparsed = BuildDocument::parse(&state.export_build_xml()?)?;
+    let xml = state.export_build_xml()?;
+    assert!(xml.contains("string=\"+1 &quot;a&quot; &amp; &lt;b&gt;\n+2\""));
+    assert!(!xml.contains("&#10;"));
+    let reparsed = BuildDocument::parse(&xml)?;
     assert_eq!(reparsed, *doc(&state)?);
     assert!(matches!(
         state.set_config_text(" ", "x"),

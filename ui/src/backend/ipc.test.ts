@@ -93,6 +93,9 @@ const VALID_TREE = {
   version: "3_30",
 };
 
+const VALID_BASES = [
+  { default_slot: "Ring 1", item_type: "Ring", name: "Steel Ring", req_level: 1, sub_type: null },
+];
 const VALID_EXPORT = { share_code: "abc", xml: "<PathOfBuilding/>" };
 const VALID_PREVIEW = {
   allocated: true,
@@ -112,6 +115,9 @@ function responseFor(command: string): unknown {
     }
     case "get_tree_viewport_data": {
       return VALID_TREE;
+    }
+    case "list_base_items": {
+      return VALID_BASES;
     }
     case "list_saved_builds":
     case "save_build":
@@ -150,6 +156,7 @@ describe("ipc client", () => {
     await client.loadGameData("poe1", "/data");
     await client.getBuildView();
     await client.getTreeViewportData("poe2");
+    await expect(client.listBaseItems("poe1")).resolves.toStrictEqual(VALID_BASES);
 
     expect(invoke.mock.calls).toStrictEqual([
       ["get_app_status"],
@@ -158,6 +165,7 @@ describe("ipc client", () => {
       ["load_game_data", { dir: "/data", game: "poe1" }],
       ["get_build_view"],
       ["get_tree_viewport_data", { game: "poe2" }],
+      ["list_base_items", { game: "poe1" }],
     ]);
   });
 
@@ -290,6 +298,17 @@ describe("ipc client", () => {
     invoke.mockResolvedValueOnce({ allocated: true, deltas: [], node_id: "bad" });
     await expect(client.previewNodeToggle(1)).rejects.toThrow(
       "Invalid IPC response for preview_node_toggle: expected 'node_id' to be a finite number",
+    );
+  });
+
+  it("rejects malformed base item payloads", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+
+    invoke.mockResolvedValueOnce([{ ...VALID_BASES[0], req_level: "1" }]);
+    await expect(client.listBaseItems("poe1")).rejects.toThrow(
+      "Invalid IPC response for list_base_items: expected 'req_level' to be a finite number",
     );
   });
 

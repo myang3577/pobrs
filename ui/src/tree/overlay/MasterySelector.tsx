@@ -58,6 +58,21 @@ function renderMasteryOptions(
   );
 }
 
+/** True when an open dialog already handles this Escape key press. */
+function isHandledByDialog(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented) {
+    return true;
+  }
+  let origin = document.activeElement;
+  if (event.target instanceof Element) {
+    origin = event.target;
+  }
+  if (origin === null) {
+    return false;
+  }
+  return origin.closest('[role="dialog"]') !== null;
+}
+
 /** Effect picker for a selected allocated mastery passive node. */
 function MasterySelector({
   node,
@@ -74,7 +89,7 @@ function MasterySelector({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isHandledByDialog(event)) {
         onCloseRef.current();
       }
     }

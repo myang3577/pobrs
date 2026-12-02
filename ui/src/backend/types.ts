@@ -1,3 +1,6 @@
+// The types of the IPC contract stay in one file, so that the client and its mock share them.
+/* oxlint-disable eslint/max-lines */
+
 /** Supported Path of Exile game variants. */
 type Game = "poe1" | "poe2";
 
@@ -43,6 +46,15 @@ interface SkillGroupView {
   readonly slot: string | null;
   readonly label: string | null;
   readonly gems: readonly GemView[];
+}
+
+/** A base item that the item creator offers. `default_slot` is null for items without a slot. */
+interface BaseItemOption {
+  readonly name: string;
+  readonly item_type: string;
+  readonly sub_type: string | null;
+  readonly req_level: number;
+  readonly default_slot: string | null;
 }
 
 interface ItemView {
@@ -217,6 +229,8 @@ interface IpcClient {
   loadGameData: (game: Game, dir: string) => Promise<AppStatus>;
   getBuildView: () => Promise<BuildView | undefined>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
+  /** The visible base items of the game, sorted by type, required level, and name. */
+  listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
   togglePassiveNode: (nodeId: number) => Promise<BuildView>;
   previewNodeToggle: (nodeId: number) => Promise<NodeDiffPreview>;
@@ -272,6 +286,7 @@ export type {
   AddGemInput,
   AllocationCounts,
   AppStatus,
+  BaseItemOption,
   BuildImportSummary,
   BuildSummary,
   BuildView,

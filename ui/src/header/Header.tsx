@@ -11,7 +11,7 @@ import { BuildsModal } from "./BuildsModal";
 import { ExportModal } from "./ExportModal";
 import { HeaderActions } from "./HeaderActions";
 import type { JSX } from "react";
-import type { SavedBuilds } from "../state/use-workbench";
+import type { SavedBuilds } from "../state/use-saved-builds";
 import { statusBadge } from "../status-badge";
 import { useState } from "react";
 
