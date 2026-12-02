@@ -61,6 +61,7 @@ fn modifier(env: &Env, names: &[&str]) -> f64 {
 /// Runs the setup stage of the player: attributes, pools, resistances, and defences.
 pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     attributes(env, out);
+    item_energy_shield_stats(env);
     // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
     pools(env, out);
     let converted = conversion::convert(env);
@@ -72,6 +73,19 @@ pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     super::config::apply_arcane_surge(env);
     regeneration(env, out);
     recharge(env, out);
+}
+
+/// `EnergyShieldOn<slot>` of armour items, for `per Item Energy Shield on Equipped Body Armour`.
+fn item_energy_shield_stats(env: &mut Env) {
+    let double_body = env.db.flag(&["DoubleBodyArmourDefence"], &cfg());
+    for slot in &env.gear.slots {
+        let is_body = slot.slot == "Body Armour";
+        let value = slot.energy_shield * if is_body && double_body { 2.0 } else { 1.0 };
+        if value > 0.0 {
+            let stat = format!("EnergyShieldOn{}", slot.slot);
+            env.db.state.set_stat(&stat, value);
+        }
+    }
 }
 
 fn attributes(env: &mut Env, out: &mut CalcOutput) {
@@ -278,10 +292,9 @@ fn effective_block_chance(env: &Env, base_chance: f64, block_type: &str) -> f64 
     let mut eff = (base_chance - reduced).max(0.0);
     let is_lucky = env.db.flag(&[&format!("{block_type}IsLucky")], &c);
     let is_unlucky = env.db.flag(&[&format!("{block_type}IsUnlucky")], &c);
-    let worst_of = env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0);
-    let mut luck = (if is_lucky { 2.0 } else { 1.0 })
-        / (if is_unlucky { 2.0 } else { 1.0 })
-        / worst_of.max(1.0);
+    let worst_of = super::ehp::unlucky_worst_of(env);
+    let mut luck =
+        (if is_lucky { 2.0 } else { 1.0 }) / (if is_unlucky { 2.0 } else { 1.0 }) / worst_of;
     while (luck - 1.0).abs() > 1e-9 {
         if luck > 1.0 {
             luck /= 2.0;

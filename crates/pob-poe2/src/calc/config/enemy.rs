@@ -365,6 +365,9 @@ fn apply_shock_debuff(env: &mut Env, cfg: &EvalConfig) {
         };
         let is_override = entry.source_mod.name == "ShockOverride";
         let scaled = if is_override { val } else { val * mag_mult };
+        if is_override {
+            env.enemy_db.state.set_condition("Shocked", true);
+        }
         if entry.source_mod.name == "ShockMinimum" {
             minimum += scaled;
         }
@@ -376,11 +379,11 @@ fn apply_shock_debuff(env: &mut Env, cfg: &EvalConfig) {
         .max(0.0)
         .floor();
     let stacks = shock_stack_count(env, cfg);
-    if mag > 0.0 {
-        env.enemy_db.state.set_condition("Shocked", true);
-    }
-    env.enemy_db
-        .add_mod(Mod::number("DamageTaken", ModType::Inc, mag * stacks).with_source("Shock"));
+    env.enemy_db.add_mod(
+        Mod::number("DamageTaken", ModType::Inc, mag * stacks)
+            .with_source("Shock")
+            .with_tag(ModTag::condition("Shocked")),
+    );
 }
 
 fn apply_exposure_debuffs(env: &mut Env, cfg: &EvalConfig) {
