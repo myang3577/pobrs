@@ -15,8 +15,8 @@ interface ModalProps {
 
 const FOCUSABLE_SELECTOR = [
   "button:not([disabled])",
-  "[href]",
-  "input:not([disabled])",
+  'a[href]:not([tabindex="-1"])',
+  'input:not([disabled]):not([type="hidden"])',
   "select:not([disabled])",
   "textarea:not([disabled])",
   '[tabindex]:not([tabindex="-1"])',

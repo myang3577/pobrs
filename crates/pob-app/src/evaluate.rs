@@ -178,6 +178,9 @@ pub fn allocation_counts(doc: &BuildDocument, tree: Option<&PassiveTreeData>) ->
             counts.points += 1;
         }
     }
+    if tree.is_none() {
+        counts.points = counts.total;
+    }
     counts
 }
 

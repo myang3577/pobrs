@@ -171,20 +171,24 @@ fn mastery_and_cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>
                      "start_node": 1, "ascendancies": [{"id": "Juggernaut", "name": "Juggernaut"}]}],
         "mastery_effects": {
             "101": ["+50 to maximum Life"],
-            "102": ["+30 to Strength"]
+            "102": ["+30 to Strength"],
+            "103": ["+20 to Dexterity"]
         },
         "nodes": [
             {"id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
              "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0},
             {"id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
-             "out_edges": [4], "in_edges": [1], "stats": [], "grant_passive_points": 0},
+             "out_edges": [4, 6], "in_edges": [1], "stats": [], "grant_passive_points": 0},
             {"id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
              "out_edges": [5], "in_edges": [1], "stats": [], "grant_passive_points": 0},
             {"id": 4, "name": "Life Mastery", "kind": "mastery", "ascendancy_name": null,
              "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
              "mastery_effect_ids": [101, 102]},
             {"id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
-             "out_edges": [], "in_edges": [3], "stats": [], "grant_passive_points": 0}
+             "out_edges": [], "in_edges": [3], "stats": [], "grant_passive_points": 0},
+            {"id": 6, "name": "Life Mastery 2", "kind": "mastery", "ascendancy_name": null,
+             "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
+             "mastery_effect_ids": [101, 102, 103]}
         ]
     });
     tree_bundle(tree)
@@ -252,6 +256,50 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
             points: 4,
             ascendancy: 1,
             total: 7,
+        }
+    );
+    Ok(())
+}
+
+#[test]
+fn deduplicates_mastery_entries_and_rejects_duplicate_effect_across_nodes() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,4,6" masteryEffects="{4,101},{4,102}"/></Tree></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.load_bundle(mastery_and_cluster_bundle()?);
+
+    state.set_mastery_effect(4, Some(102))?;
+    assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(4, 102)]);
+
+    assert!(matches!(
+        state.set_mastery_effect(6, Some(102)),
+        Err(AppError::InvalidInput(_))
+    ));
+    state.set_mastery_effect(6, Some(103))?;
+    assert_eq!(
+        doc(&state)?.specs[0].mastery_effects,
+        vec![(4, 102), (6, 103)]
+    );
+
+    // Unallocating node 4 allows node 6 to pick effect 102.
+    state.toggle_passive_node(4)?;
+    state.set_mastery_effect(6, Some(102))?;
+    assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(6, 102)]);
+    Ok(())
+}
+
+#[test]
+fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,65536"/></Tree>
+</PathOfBuilding>"#;
+    let state = state_with(xml)?;
+    assert_eq!(
+        state.allocation_counts(),
+        AllocationCounts {
+            points: 5,
+            ascendancy: 0,
+            total: 5,
         }
     );
     Ok(())

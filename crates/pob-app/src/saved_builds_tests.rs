@@ -1,5 +1,7 @@
 //! Tests for the saved builds store.
 
+use std::sync::atomic::AtomicU64;
+
 use super::*;
 use crate::tests::TempDir;
 
@@ -118,9 +120,43 @@ fn symlinks_are_not_listed_loaded_or_followed_by_save() -> TestResult {
 
     assert_eq!(store.list()?, vec!["real"]);
     assert!(matches!(store.load("link"), Err(AppError::Storage(_))));
+    assert!(matches!(store.delete("link"), Err(AppError::Storage(_))));
+    assert!(store_dir.join("link.xml").symlink_metadata().is_ok());
     store.save("link", "<B/>")?;
     assert_eq!(std::fs::read_to_string(&outside)?, "secret");
     assert_eq!(store.load("link")?, "<B/>");
+    Ok(())
+}
+
+#[test]
+fn retries_already_exists_without_deleting_preexisting_temp_files() -> TestResult {
+    let dir = TempDir::new("saved_builds_tmp_collision")?;
+    let store = SavedBuildsStore::new(&dir.0);
+    let pid = std::process::id();
+    let stale = dir.0.join(format!(".tmp-{pid}-0.xml"));
+    std::fs::write(&stale, "keep-me")?;
+
+    let counter = AtomicU64::new(0);
+    store.write_atomically_with_counter(&dir.0.join("mine.xml"), "<A/>", &counter)?;
+    assert_eq!(store.load("mine")?, "<A/>");
+    assert_eq!(std::fs::read_to_string(&stale)?, "keep-me");
+
+    let exhausted_counter = AtomicU64::new(100);
+    for idx in 100..116 {
+        std::fs::write(dir.0.join(format!(".tmp-{pid}-{idx}.xml")), "existing")?;
+    }
+    let Err(err) =
+        store.write_atomically_with_counter(&dir.0.join("other.xml"), "<B/>", &exhausted_counter)
+    else {
+        return Err("exhausted attempts should fail".into());
+    };
+    assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
+    for idx in 100..116 {
+        assert_eq!(
+            std::fs::read_to_string(dir.0.join(format!(".tmp-{pid}-{idx}.xml")))?,
+            "existing"
+        );
+    }
     Ok(())
 }
 

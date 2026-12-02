@@ -15,6 +15,8 @@ const MAX_FILE_NAME_BYTES: usize = 255;
 const WINDOWS_RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
 /// Counter that makes the temporary file names of one process unique.
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+/// Maximum attempts to open a fresh temporary file when stale `.tmp-*` files exist.
+const MAX_TEMP_ATTEMPTS: usize = 16;
 /// Characters that file systems of the supported platforms reject.
 const FORBIDDEN_CHARS: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
 
@@ -64,6 +66,33 @@ fn is_windows_reserved(name: &str) -> bool {
 /// Returns true if `path` is a regular file and not a symlink.
 fn is_regular_file(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| !meta.file_type().is_symlink() && meta.is_file())
+}
+
+fn require_regular_file(path: &Path, name: &str) -> Result<(), AppError> {
+    if !is_regular_file(path) {
+        return Err(AppError::Storage(format!(
+            "saved build '{name}' not found or is not a regular file"
+        )));
+    }
+    Ok(())
+}
+
+fn open_unique_temp_from(dir: &Path, counter: &AtomicU64) -> std::io::Result<(PathBuf, fs::File)> {
+    let pid = std::process::id();
+    for attempt in 0..MAX_TEMP_ATTEMPTS {
+        let unique = counter.fetch_add(1, Ordering::Relaxed);
+        let temp = dir.join(format!(".tmp-{pid}-{unique}.{EXTENSION}"));
+        match OpenOptions::new().write(true).create_new(true).open(&temp) {
+            Ok(file) => return Ok((temp, file)),
+            Err(err)
+                if err.kind() == ErrorKind::AlreadyExists && attempt + 1 < MAX_TEMP_ATTEMPTS => {}
+            Err(err) => return Err(err),
+        }
+    }
+    Err(std::io::Error::new(
+        ErrorKind::AlreadyExists,
+        "exhausted temporary file attempts",
+    ))
 }
 
 fn storage_error(action: &str, name: &str, err: &std::io::Error) -> AppError {
@@ -134,22 +163,24 @@ impl SavedBuildsStore {
     /// Writes to a temporary file and renames it. A failure never truncates `path`, and the
     /// rename replaces a symlink at `path` instead of following it.
     fn write_atomically(&self, path: &Path, xml: &str) -> std::io::Result<()> {
-        let unique = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let temp = self
-            .dir
-            .join(format!(".tmp-{}-{unique}.{EXTENSION}", std::process::id()));
+        self.write_atomically_with_counter(path, xml, &TEMP_COUNTER)
+    }
+
+    pub(crate) fn write_atomically_with_counter(
+        &self,
+        path: &Path,
+        xml: &str,
+        counter: &AtomicU64,
+    ) -> std::io::Result<()> {
+        let (temp, mut file) = open_unique_temp_from(&self.dir, counter)?;
         let result = (|| {
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&temp)?;
             file.write_all(xml.as_bytes())?;
             file.sync_all()?;
             drop(file);
             fs::rename(&temp, path)
         })();
         if result.is_err() {
-            // Best effort: the original error is the one to report.
+            // Best effort: only runs after `open_unique_temp_from` created `temp`.
             let _ = fs::remove_file(&temp);
         }
         result
@@ -162,11 +193,7 @@ impl SavedBuildsStore {
     /// Returns an error if the name is invalid, no build has this name, or the file cannot be read.
     pub fn load(&self, name: &str) -> Result<String, AppError> {
         let (path, name) = self.path_of(name)?;
-        if !is_regular_file(&path) {
-            return Err(AppError::Storage(format!(
-                "saved build '{name}' not found or is not a regular file"
-            )));
-        }
+        require_regular_file(&path, name)?;
         fs::read_to_string(path).map_err(|err| storage_error("load", name, &err))
     }
 
@@ -178,6 +205,7 @@ impl SavedBuildsStore {
     /// deleted.
     pub fn delete(&self, name: &str) -> Result<(), AppError> {
         let (path, name) = self.path_of(name)?;
+        require_regular_file(&path, name)?;
         fs::remove_file(path).map_err(|err| storage_error("delete", name, &err))
     }
 }

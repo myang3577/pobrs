@@ -25,11 +25,12 @@ interface TreeCanvasProps {
   readonly allocationCounts?: AllocationCounts | undefined;
   readonly masteryEffects?: Readonly<Record<string, number>> | undefined;
   readonly hasBuild: boolean;
+  readonly buildGeneration?: number | undefined;
   readonly buildRevision?: number | undefined;
   /** Called with the id of a node that the user clicks. */
-  readonly onToggleNode: (nodeId: number) => void;
+  readonly onToggleNode: (nodeId: number) => unknown;
   /** Called with the unallocated nodes of the path to an unallocated node, when it has several. */
-  readonly onAllocatePath?: ((nodeIds: readonly number[]) => void) | undefined;
+  readonly onAllocatePath?: ((nodeIds: readonly number[]) => unknown) | undefined;
   readonly onSetMasteryEffect?: ((nodeId: number, effectId: number | null) => void) | undefined;
   readonly onPreviewNode?: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
   readonly onPreviewPath?: ((nodeIds: readonly number[]) => Promise<NodeDiffPreview>) | undefined;
@@ -55,7 +56,13 @@ function useTreeInteraction(
   stageRef: RefObject<HTMLDivElement | null>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
 ): TreeInteraction {
-  const { tree, allocated, hasBuild, buildRevision = DEFAULT_BUILD_REVISION } = props;
+  const {
+    allocated,
+    buildGeneration,
+    buildRevision = DEFAULT_BUILD_REVISION,
+    hasBuild,
+    tree,
+  } = props;
   const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
   const size = useCanvasSize(stageRef);
   const { fit, view, setView, ...controls } = useTreeView(tree.nodes, size);
@@ -68,6 +75,8 @@ function useTreeInteraction(
   });
   const mastery = useMasterySelection({
     allocated,
+    buildGeneration,
+    hasBuild,
     onPathNodeClick: handleNodeClick,
     onToggleNode,
     pathTo,
@@ -86,6 +95,7 @@ function useTreeInteraction(
   const { path, preview } = usePathPreview({
     hasBuild,
     hoverId,
+    hoverKind: pointer.hover?.node.kind,
     onPreviewNode,
     onPreviewPath,
     pathTo,

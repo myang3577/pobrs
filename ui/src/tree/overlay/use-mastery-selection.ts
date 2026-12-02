@@ -2,25 +2,61 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { TreeGraphView, TreeNodeView } from "../../backend/types";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+const DEFAULT_BUILD_GENERATION = 0;
 
 interface MasterySelectionOptions {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
+  readonly hasBuild: boolean;
+  readonly buildGeneration?: number | undefined;
   readonly pathTo: (nodeId: number) => readonly number[] | undefined;
-  readonly onPathNodeClick: (nodeId: number) => void;
-  readonly onToggleNode: (nodeId: number) => void;
+  readonly onPathNodeClick: (nodeId: number) => unknown;
+  readonly onToggleNode: (nodeId: number) => unknown;
+}
+
+interface SelectionState {
+  readonly id: number;
+  readonly generation: number;
 }
 
 function findSelectedMastery(
-  selectedId: number | undefined,
-  allocatedSet: ReadonlySet<number>,
-  nodeById: ReadonlyMap<number, TreeNodeView>,
+  selection: SelectionState | undefined,
+  buildGeneration: number,
+  nodes: {
+    readonly allocatedSet: ReadonlySet<number>;
+    readonly nodeById: ReadonlyMap<number, TreeNodeView>;
+  },
 ): TreeNodeView | undefined {
-  if (selectedId === undefined || !allocatedSet.has(selectedId)) {
+  if (
+    selection === undefined ||
+    selection.generation !== buildGeneration ||
+    !nodes.allocatedSet.has(selection.id)
+  ) {
     return undefined;
   }
-  return nodeById.get(selectedId);
+  return nodes.nodeById.get(selection.id);
+}
+
+function useTreeNodeMaps(
+  tree: TreeGraphView,
+  allocated: readonly number[],
+): {
+  readonly allocatedSet: ReadonlySet<number>;
+  readonly nodeById: ReadonlyMap<number, TreeNodeView>;
+} {
+  const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree.nodes]);
+  const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  return { allocatedSet, nodeById };
+}
+
+async function allocationSucceeded(outcome: unknown): Promise<boolean> {
+  if (outcome instanceof Promise) {
+    const resolved: unknown = await outcome;
+    return resolved !== false;
+  }
+  return true;
 }
 
 /** Tracks the currently selected allocated mastery node and handles mastery node clicks. */
@@ -30,10 +66,42 @@ function useMasterySelection(options: MasterySelectionOptions): {
   handleUnallocateMastery: (nodeId: number) => void;
   handleCloseMastery: () => void;
 } {
-  const { tree, allocated, pathTo, onPathNodeClick, onToggleNode } = options;
-  const [selectedId, setSelectedId] = useState<number>();
-  const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree.nodes]);
-  const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  const {
+    allocated,
+    buildGeneration = DEFAULT_BUILD_GENERATION,
+    hasBuild,
+    onPathNodeClick,
+    onToggleNode,
+    pathTo,
+    tree,
+  } = options;
+  const [selection, setSelection] = useState<SelectionState>();
+  const generationRef = useRef(buildGeneration);
+  const { allocatedSet, nodeById } = useTreeNodeMaps(tree, allocated);
+
+  useEffect(() => {
+    generationRef.current = buildGeneration;
+  }, [buildGeneration]);
+
+  if (
+    selection !== undefined &&
+    (selection.generation !== buildGeneration || !hasBuild || !allocatedSet.has(selection.id))
+  ) {
+    setSelection(undefined);
+  }
+
+  const selectAfterAllocation = useCallback(
+    async (nodeId: number, activeGeneration: number) => {
+      if (
+        (await allocationSucceeded(onPathNodeClick(nodeId))) &&
+        generationRef.current === activeGeneration
+      ) {
+        setSelection({ generation: activeGeneration, id: nodeId });
+      }
+    },
+    [onPathNodeClick],
+  );
+
   const handleCanvasNodeClick = useCallback(
     (nodeId: number) => {
       if (nodeById.get(nodeId)?.kind !== "mastery") {
@@ -41,27 +109,35 @@ function useMasterySelection(options: MasterySelectionOptions): {
         return;
       }
       if (allocatedSet.has(nodeId)) {
-        setSelectedId(nodeId);
+        setSelection({ generation: buildGeneration, id: nodeId });
         return;
       }
-      if (pathTo(nodeId) !== undefined) {
-        onPathNodeClick(nodeId);
-        setSelectedId(nodeId);
+      if (!hasBuild || pathTo(nodeId) === undefined) {
+        return;
       }
+      void selectAfterAllocation(nodeId, buildGeneration);
     },
-    [allocatedSet, nodeById, onPathNodeClick, pathTo],
+    [
+      allocatedSet,
+      buildGeneration,
+      hasBuild,
+      nodeById,
+      onPathNodeClick,
+      pathTo,
+      selectAfterAllocation,
+    ],
   );
-  const selectedMastery = findSelectedMastery(selectedId, allocatedSet, nodeById);
+
   return {
     handleCanvasNodeClick,
     handleCloseMastery: () => {
-      setSelectedId(undefined);
+      setSelection(undefined);
     },
     handleUnallocateMastery: (nodeId) => {
-      setSelectedId(undefined);
+      setSelection(undefined);
       onToggleNode(nodeId);
     },
-    selectedMastery,
+    selectedMastery: findSelectedMastery(selection, buildGeneration, { allocatedSet, nodeById }),
   };
 }
 

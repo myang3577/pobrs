@@ -126,21 +126,18 @@ fn validate_mastery_target(
 }
 
 fn apply_mastery_effect(spec: &mut TreeSpec, node_id: u32, effect_id: Option<u32>) {
-    match effect_id {
-        Some(eid) => {
-            if let Some(entry) = spec
-                .mastery_effects
-                .iter_mut()
-                .find(|(id, _)| *id == node_id)
-            {
-                entry.1 = eid;
-            } else {
-                spec.mastery_effects.push((node_id, eid));
-            }
-        }
-        None => {
-            spec.mastery_effects.retain(|&(id, _)| id != node_id);
-        }
+    if let Some(eid) = effect_id
+        && spec
+            .mastery_effects
+            .iter()
+            .filter(|&&(id, _)| id == node_id)
+            .eq([(node_id, eid)].iter())
+    {
+        return;
+    }
+    spec.mastery_effects.retain(|&(id, _)| id != node_id);
+    if let Some(eid) = effect_id {
+        spec.mastery_effects.push((node_id, eid));
     }
 }
 
@@ -199,8 +196,8 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error if no build is imported, the build has no passive spec, the node is
-    /// missing or not a mastery node, the node is not allocated when setting an effect, or the
-    /// effect ID is not offered by that mastery node.
+    /// missing or not a mastery node, the node is not allocated when setting an effect, the effect
+    /// ID is not offered by that mastery node, or another allocated mastery already uses it.
     pub fn set_mastery_effect(
         &mut self,
         node_id: u32,
@@ -211,10 +208,21 @@ impl AppState {
             validate_mastery_target(state, doc, node_id, effect_id)?;
             let spec = active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))?;
-            if effect_id.is_some() && !spec.nodes.contains(&node_id) {
-                return Err(AppError::InvalidInput(format!(
-                    "mastery node {node_id} is not allocated"
-                )));
+            if let Some(eid) = effect_id {
+                if !spec.nodes.contains(&node_id) {
+                    return Err(AppError::InvalidInput(format!(
+                        "mastery node {node_id} is not allocated"
+                    )));
+                }
+                if spec
+                    .mastery_effects
+                    .iter()
+                    .any(|&(id, active)| id != node_id && active == eid && spec.nodes.contains(&id))
+                {
+                    return Err(AppError::InvalidInput(format!(
+                        "mastery effect {eid} is already assigned to another mastery node"
+                    )));
+                }
             }
             apply_mastery_effect(spec, node_id, effect_id);
             Ok(())
