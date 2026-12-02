@@ -13,7 +13,7 @@ use crate::{
     stat_set,
 };
 
-fn add_dot_spell(
+pub(super) fn add_dot_spell(
     bundle: &mut GameDataBundle,
     consts: &mut GameConstantsBundle,
     id: &str,

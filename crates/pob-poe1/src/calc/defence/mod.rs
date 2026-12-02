@@ -1,5 +1,7 @@
 //! Attributes, life, mana, and the primary defences (`CalcPerform` and `CalcDefence`).
 
+mod avoidance;
+mod charges;
 mod hit;
 mod max_hit;
 mod pool_drain;
@@ -123,6 +125,8 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// Runs the attribute, pool, defence, and regeneration stages.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    charges::calculate(env, out);
+    primary::armour_es_to_life(env);
     attributes(env, out);
     life_and_mana(env, out);
     let groups = gems::enabled_groups(env.doc, env.data, &env.db);
@@ -133,6 +137,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     primary::calculate(env, out);
     secondary::blocking(env, out);
     secondary::misc(env, out);
+    avoidance::calculate(env, out);
     secondary::regeneration(env, out);
     hit::calculate(env, out);
 }

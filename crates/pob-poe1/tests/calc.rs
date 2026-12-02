@@ -15,6 +15,7 @@ mod calc {
     mod wave3_skills;
     mod wave4_defence_cluster_fixes;
     mod wave4_dot_ailment_fixes;
+    mod wave5_fixes_charges;
 }
 
 use std::fmt::Write;

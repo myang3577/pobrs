@@ -162,6 +162,14 @@ static SPECIALS: &[(&str, Build)] = &[
          movement, dealing less damage to targets as the projectile travels farther",
         |_| flags(&["PointBlank"]),
     ),
+    (
+        "gain maximum life instead of maximum energy shield from equipped armour items",
+        |_| flags(&["ConvertArmourESToLife"]),
+    ),
+    (
+        "kill enemies that have #% or lower life when hit by your skills",
+        |c| vec![Mod::number("CullPercent", ModType::Max, num(c))],
+    ),
     ("you can't deal damage with skills yourself", |_| {
         deal_no_damage()
     }),

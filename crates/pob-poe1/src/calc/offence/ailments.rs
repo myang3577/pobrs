@@ -27,6 +27,10 @@ pub(super) struct AilmentSummary {
     pub(super) total_poison_dps: f64,
     pub(super) impale_dps: f64,
     pub(super) total_dot: f64,
+    /// Whether the `DoT` of several gems stacks (`skillFlags.DotCanStack`).
+    pub(super) dot_can_stack: bool,
+    /// `CullMultiplier` of the skill.
+    pub(super) cull_multiplier: f64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -483,5 +487,23 @@ pub(super) fn calculate(
         total_poison_dps,
         impale_dps,
         total_dot,
+        dot_can_stack: db.flag(&["DotCanStack"], &EvalConfig::default()),
+        cull_multiplier: cull_multiplier(db, cfg, out),
     }
+}
+
+/// Sets `CullPercent` and returns `CullMultiplier` (`CalcOffence.lua:3344`).
+fn cull_multiplier(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) -> f64 {
+    let hit_rate = out.stat("HitChance") / 100.0 * out.stat("Speed");
+    let mut critical = db.max_val(&["CriticalCullPercent"], cfg).unwrap_or(0.0);
+    if critical > 0.0 {
+        let crit_chance = out.stat("CritChance") / 100.0;
+        critical = critical.min(critical * (1.0 - (1.0 - crit_chance).powf(hit_rate)));
+    }
+    let regular = db.max_val(&["CullPercent"], cfg).unwrap_or(0.0);
+    let percent = critical.max(regular);
+    let multiplier = 100.0 / (100.0 - percent);
+    out.set("CullPercent", percent);
+    out.set("CullMultiplier", multiplier);
+    multiplier
 }

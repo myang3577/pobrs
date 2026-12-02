@@ -505,7 +505,18 @@ pub(in crate::calc) fn output_reservation(
             0.0
         };
         let reserved = total.flat + (max * (total.percent + extra) / 100.0).ceil();
+        let uncancellable = env
+            .db
+            .sum(ModType::Base, &[&format!("Extra{pool}Reserved")], &cfg);
         out.set(&format!("{pool}Reserved"), reserved.min(max));
+        out.set(
+            &format!("{pool}UncancellableReservation"),
+            uncancellable.min(0.0),
+        );
+        out.set(
+            &format!("{pool}CancellableReservation"),
+            100.0 - uncancellable,
+        );
         out.set(
             &format!("{pool}ReservedPercent"),
             (reserved / max * 100.0).min(100.0),

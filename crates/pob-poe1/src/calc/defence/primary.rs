@@ -1,6 +1,6 @@
 //! Energy shield, armour, evasion, and ward (`CalcDefence` primary defences).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::super::gear::ItemDefences;
 use super::super::modlib::{modifier, round};
@@ -211,6 +211,25 @@ fn overridden(env: &Env<'_>, name: &str) -> Option<f64> {
     env.db
         .override_val(&[name], &cfg())
         .and_then(|v| v.as_number())
+}
+
+/// Adds the energy shield of equipped armour as life (`CalcPerform.lua:1564`).
+pub(super) fn armour_es_to_life(env: &mut Env<'_>) {
+    if !flag(env, "ConvertArmourESToLife") {
+        return;
+    }
+    let mods: Vec<_> = ARMOUR_SLOTS
+        .iter()
+        .filter_map(|slot| {
+            let base = env.item(slot)?.defences?.energy_shield;
+            (base > 0.0).then(|| {
+                Mod::number("Life", ModType::Base, base).with_source(&format!("{slot} ES to Life"))
+            })
+        })
+        .collect();
+    for m in mods {
+        env.db.add_mod(m);
+    }
 }
 
 /// Sets `EnergyShield`, `Armour`, `Evasion`, and `Ward`.

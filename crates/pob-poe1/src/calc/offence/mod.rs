@@ -14,6 +14,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use self::ailments::AilmentSummary;
 use self::dot::DOT_DPS_CAP;
 use self::skill::MainSkill;
+use super::buffs::gems;
 use super::modlib::{hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
@@ -156,9 +157,14 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
     let mut dot_sum = 0.0;
     let mut max_bleed = 0.0_f64;
     let mut max_ignite = 0.0_f64;
+    let mut max_cull = 1.0_f64;
     let mut any = false;
+    let use_second = gems::use_second_weapon_set(env.doc);
     for group in &set.groups {
-        if !group.enabled || !group.include_in_full_dps {
+        if !group.enabled
+            || !group.include_in_full_dps
+            || !gems::slot_in_active_set(group.slot.as_deref(), use_second)
+        {
             continue;
         }
         for (skill, count) in MainSkill::resolve_group_all(env, group) {
@@ -170,7 +176,9 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
             hit_sum += total_dps * count;
             poison_sum += summary.total_poison_dps * count;
             impale_sum += summary.impale_dps * count;
-            dot_sum += summary.total_dot;
+            let dot_count = if summary.dot_can_stack { count } else { 1.0 };
+            dot_sum += summary.total_dot * dot_count;
+            max_cull = max_cull.max(summary.cull_multiplier);
             max_bleed = max_bleed.max(summary.bleed_dps);
             max_ignite = max_ignite.max(summary.ignite_dps);
         }
@@ -178,7 +186,7 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
     if any {
         let total_dot =
             (dot_sum + poison_sum.min(DOT_DPS_CAP) + max_bleed + max_ignite).min(DOT_DPS_CAP);
-        hit_sum + impale_sum + total_dot
+        (hit_sum + impale_sum + total_dot) * max_cull
     } else {
         0.0
     }

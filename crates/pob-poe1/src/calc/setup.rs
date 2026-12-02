@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -149,21 +149,6 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     }
     for (name, value) in config.multipliers() {
         db.state.set_multiplier(name, value);
-    }
-    for charge in ["Power", "Frenzy", "Endurance"] {
-        let max = db.sum(
-            ModType::Base,
-            &[&format!("{charge}ChargesMax")],
-            &EvalConfig::default(),
-        );
-        let count = config
-            .number(&format!("override{charge}Charges"))
-            .or_else(|| config.flag(&format!("use{charge}Charges")).then_some(max))
-            .unwrap_or(0.0);
-        db.state
-            .set_multiplier(&format!("{charge}Charge"), count.min(max));
-        db.state
-            .set_condition(&format!("Have{charge}Charge"), count > 0.0);
     }
 }
 

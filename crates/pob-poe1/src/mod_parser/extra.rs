@@ -134,6 +134,92 @@ fn transcendence(instead_of_phys: bool) -> Vec<Mod> {
 
 /// Template and builder pairs. A template must match the whole normalized line.
 pub(super) static EXTRA: &[(&str, Build)] = &[
+    ("debuffs on you expire #% faster", |c| {
+        vec![Mod::number(
+            "SelfDebuffExpirationRate",
+            ModType::Base,
+            num(c),
+        )]
+    }),
+    ("debuffs on you expire #% slower", |c| {
+        vec![Mod::number(
+            "SelfDebuffExpirationRate",
+            ModType::Base,
+            -num(c),
+        )]
+    }),
+    ("poisons on you expire #% slower", |c| {
+        vec![Mod::number(
+            "SelfPoisonDebuffExpirationRate",
+            ModType::Base,
+            -num(c),
+        )]
+    }),
+    ("unaffected by bleeding", |_| {
+        vec![Mod::number("SelfBleedEffect", ModType::More, -100.0)]
+    }),
+    ("unaffected by poison", |_| {
+        vec![Mod::number("SelfPoisonEffect", ModType::More, -100.0)]
+    }),
+    ("recover # life when you block", |c| {
+        vec![Mod::number("LifeOnBlock", ModType::Base, num(c))]
+    }),
+    ("corrupted blood cannot be inflicted on you", |_| {
+        vec![Mod::flag("CorruptedBloodImmune")]
+    }),
+    ("you cannot be hindered", |_| {
+        vec![Mod::flag("HinderImmune")]
+    }),
+    ("immune to hinder", |_| vec![Mod::flag("HinderImmune")]),
+    ("you cannot be maimed", |_| vec![Mod::flag("MaimImmune")]),
+    ("you cannot be impaled", |_| vec![Mod::flag("ImpaleImmune")]),
+    ("cannot be blinded", |_| {
+        vec![
+            Mod::flag("Condition:CannotBeBlinded"),
+            Mod::flag("BlindImmune"),
+        ]
+    }),
+    ("cannot be knocked back", |_| {
+        vec![Mod::flag("KnockbackImmune")]
+    }),
+    ("cannot be shocked", |_| vec![Mod::flag("ShockImmune")]),
+    ("immune to shock", |_| vec![Mod::flag("ShockImmune")]),
+    ("immunity to shock", |_| vec![Mod::flag("ShockImmune")]),
+    ("cannot be frozen", |_| vec![Mod::flag("FreezeImmune")]),
+    ("immune to freeze", |_| vec![Mod::flag("FreezeImmune")]),
+    ("immunity to freeze", |_| vec![Mod::flag("FreezeImmune")]),
+    ("cannot be chilled", |_| vec![Mod::flag("ChillImmune")]),
+    ("immune to chill", |_| vec![Mod::flag("ChillImmune")]),
+    ("immunity to chill", |_| vec![Mod::flag("ChillImmune")]),
+    ("cannot be ignited", |_| vec![Mod::flag("IgniteImmune")]),
+    ("immune to ignite", |_| vec![Mod::flag("IgniteImmune")]),
+    ("immunity to ignite", |_| vec![Mod::flag("IgniteImmune")]),
+    ("immune to ignite and shock", |_| {
+        vec![Mod::flag("IgniteImmune"), Mod::flag("ShockImmune")]
+    }),
+    ("cannot be inflicted with bleeding", |_| {
+        vec![Mod::flag("BleedImmune")]
+    }),
+    ("bleeding cannot be inflicted on you", |_| {
+        vec![Mod::flag("BleedImmune")]
+    }),
+    ("you are immune to bleeding", |_| {
+        vec![Mod::flag("BleedImmune")]
+    }),
+    ("immune to poison", |_| vec![Mod::flag("PoisonImmune")]),
+    ("immunity to poison", |_| vec![Mod::flag("PoisonImmune")]),
+    ("cannot be poisoned", |_| vec![Mod::flag("PoisonImmune")]),
+    ("you are immune to curses", |_| {
+        vec![Mod::flag("CurseImmune")]
+    }),
+    (
+        "chance to avoid being shocked applies to all elemental ailments",
+        |_| vec![Mod::flag("ShockAvoidAppliesToElementalAilments")],
+    ),
+    (
+        "modifiers to chance to avoid being shocked apply to all elemental ailments",
+        |_| vec![Mod::flag("ShockAvoidAppliesToElementalAilments")],
+    ),
     ("hits can't be evaded", |_| {
         vec![Mod::flag("CannotBeEvaded")]
     }),

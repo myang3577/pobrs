@@ -10,7 +10,7 @@ use crate::calc::{
     modlib::{modifier, skill_data_flag},
     output::Poe1CalcOutput,
     setup::Env,
-    weapon::DAMAGE_TYPES,
+    weapon::{DAMAGE_TYPES, is_elemental},
 };
 
 const DOT_IS_AREA_SKILLS: &[&str] = &[
@@ -191,6 +191,12 @@ pub(super) fn calc_skill_dot(
             "PhysicalDotMultiplier",
         ),
         (
+            "Lightning",
+            "base_lightning_damage_to_deal_per_minute",
+            KeywordFlags::LIGHTNING_DOT,
+            "LightningDotMultiplier",
+        ),
+        (
             "Cold",
             "base_cold_damage_to_deal_per_minute",
             KeywordFlags::COLD_DOT,
@@ -218,7 +224,7 @@ pub(super) fn calc_skill_dot(
         }
         dot_cfg.keyword_flags = base_kw | kw_dot;
         let kind_name = format!("{kind}Damage");
-        let dmg_names: &[&str] = if matches!(kind, "Fire" | "Cold") {
+        let dmg_names: &[&str] = if is_elemental(kind) {
             &["Damage", &kind_name, "ElementalDamage"]
         } else {
             &["Damage", &kind_name]

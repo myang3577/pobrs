@@ -215,9 +215,6 @@ pub(super) fn average_hit(
         out.set("impaleStoredHitAvg", 0.0);
         return 0.0;
     }
-    if !cfg.flags.contains(ModFlags::HIT) {
-        return 0.0;
-    }
     let table = ConversionTable::build(db, cfg);
     let mut base = [(0.0, 0.0); 5];
     for (index, slot) in base.iter_mut().enumerate() {

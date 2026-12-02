@@ -313,3 +313,37 @@ fn parses_aura_effect_with_skill_type_tags() {
     let m = single("20% increased Mana Reservation Efficiency");
     assert_eq!(m.name, "ManaReservationEfficiency");
 }
+
+#[test]
+fn attribute_requirements_do_not_collide_with_attributes() {
+    let cases: &[(&str, &[&str])] = &[
+        ("+10 Strength Requirement", &["StrRequirement"]),
+        ("-20 Dexterity Requirement", &["DexRequirement"]),
+        ("+5 Intelligence Requirement", &["IntRequirement"]),
+        (
+            "+5 Strength and Intelligence Requirement",
+            &["StrRequirement", "IntRequirement"],
+        ),
+        (
+            "20% reduced Attribute Requirements",
+            &["StrRequirement", "DexRequirement", "IntRequirement"],
+        ),
+    ];
+    for (line, expected) in cases {
+        assert_eq!(&names(line), expected, "line: {line}");
+    }
+}
+
+#[test]
+fn parses_convert_armour_es_to_life_and_cull() {
+    assert_eq!(
+        names("Gain maximum Life instead of maximum Energy Shield from equipped Armour Items"),
+        ["ConvertArmourESToLife"]
+    );
+    assert_mod(
+        "Kill Enemies that have 30% or lower Life when Hit by your Skills",
+        "CullPercent",
+        ModType::Max,
+        30.0,
+    );
+}
