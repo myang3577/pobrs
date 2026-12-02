@@ -1,0 +1,439 @@
+//! Typed model and parser for `PoB` 1 and `PoB` 2 build XML.
+//!
+//! The model follows `Build:LoadDB` and `Build:SaveDB` in upstream `PoB`. Both games use the same
+//! layout. The root tag selects the game: `<PathOfBuilding>` is `PoE` 1 and
+//! `<PathOfBuilding2>` is `PoE` 2. The `targetVersion` attribute is kept as data. `PoB` uses
+//! `3_0` for `PoE` 1 and `0_x` for `PoE` 2, but the root tag is the authority.
+
+mod attrs;
+mod config;
+mod items;
+mod skills;
+mod tree;
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use roxmltree::Node;
+use serde::{Deserialize, Serialize};
+
+use self::attrs::{child, elements, flag, parse, parse_or, required, text};
+use crate::Game;
+
+/// Error returned when build XML cannot be parsed.
+#[derive(Debug)]
+pub enum BuildXmlError {
+    /// The text is not well-formed XML.
+    Xml(roxmltree::Error),
+    /// The root element is not `PathOfBuilding` or `PathOfBuilding2`.
+    UnexpectedRoot(String),
+    /// A required child element is missing.
+    MissingElement(&'static str),
+    /// A required attribute is missing.
+    MissingAttribute {
+        /// Element name.
+        element: String,
+        /// Attribute name.
+        attribute: &'static str,
+    },
+    /// An attribute value has the wrong format.
+    InvalidValue {
+        /// Element name.
+        element: String,
+        /// Attribute name.
+        attribute: &'static str,
+        /// The rejected value.
+        value: String,
+    },
+}
+
+impl fmt::Display for BuildXmlError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Xml(e) => write!(f, "invalid build XML: {e}"),
+            Self::UnexpectedRoot(tag) => write!(
+                f,
+                "unexpected root element '{tag}': expected 'PathOfBuilding' or 'PathOfBuilding2'"
+            ),
+            Self::MissingElement(name) => write!(f, "missing required element '{name}'"),
+            Self::MissingAttribute { element, attribute } => {
+                write!(f, "element '{element}' is missing attribute '{attribute}'")
+            }
+            Self::InvalidValue {
+                element,
+                attribute,
+                value,
+            } => write!(
+                f,
+                "element '{element}' has invalid '{attribute}' value '{value}'"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for BuildXmlError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Xml(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+/// A parsed `PoB` 1 or `PoB` 2 build file.
+///
+/// Active-set IDs default to 1 when the attribute is absent, as upstream does.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BuildDocument {
+    /// Game selected by the root tag.
+    pub game: Game,
+    /// Attributes of the `<Build>` element.
+    pub meta: BuildMeta,
+    /// ID of the active passive tree spec (`activeSpec`). IDs are 1-based positions.
+    pub active_spec: u32,
+    /// Passive tree specs in file order.
+    pub specs: Vec<TreeSpec>,
+    /// ID of the active skill set (`activeSkillSet`).
+    pub active_skill_set: u32,
+    /// Skill sets in file order.
+    pub skill_sets: Vec<SkillSet>,
+    /// ID of the active item set (`activeItemSet`).
+    pub active_item_set: u32,
+    /// Raw items, shared by all item sets.
+    pub items: Vec<RawItem>,
+    /// Item sets in file order.
+    pub item_sets: Vec<ItemSet>,
+    /// ID of the active config set (`activeConfigSet`).
+    pub active_config_set: u32,
+    /// Config sets in file order.
+    pub config_sets: Vec<ConfigSet>,
+    /// Text of `<Notes>`. `None` when absent or blank.
+    pub notes: Option<String>,
+}
+
+/// Attributes and stats of the `<Build>` element.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildMeta {
+    /// Character level (`level`). Defaults to 1.
+    pub level: u32,
+    /// Upstream target version (`targetVersion`), for example `3_0`.
+    pub target_version: Option<String>,
+    /// Class name (`className`).
+    pub class_name: Option<String>,
+    /// Ascendancy name (`ascendClassName`).
+    pub ascend_class_name: Option<String>,
+    /// 1-based main skill group index (`mainSocketGroup`, or legacy `mainSkillIndex`).
+    pub main_socket_group: u32,
+    /// Bandit choice (`bandit`). `PoE` 1 only.
+    pub bandit: Option<String>,
+    /// Major pantheon god (`pantheonMajorGod`). `PoE` 1 only.
+    pub pantheon_major_god: Option<String>,
+    /// Minor pantheon god (`pantheonMinorGod`). `PoE` 1 only.
+    pub pantheon_minor_god: Option<String>,
+    /// Whether the level follows the allocated points (`characterLevelAutoMode`).
+    pub character_level_auto_mode: bool,
+    /// Last UI view (`viewMode`).
+    pub view_mode: Option<String>,
+    /// Saved `<PlayerStat stat value>` pairs.
+    pub player_stats: BTreeMap<String, String>,
+}
+
+/// One passive tree `<Spec>`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeSpec {
+    /// Spec title.
+    pub title: Option<String>,
+    /// Tree version, for example `3_28` (`treeVersion`).
+    pub tree_version: Option<String>,
+    /// Class ID (`classId`). Absent when only a legacy `<URL>` is present.
+    pub class_id: Option<u32>,
+    /// Ascendancy ID (`ascendClassId`).
+    pub ascend_class_id: Option<u32>,
+    /// Secondary ascendancy ID (`secondaryAscendClassId`). Defaults to 0.
+    pub secondary_ascend_class_id: u32,
+    /// Stable class ID (`classInternalId`). `PoE` 2 only.
+    pub class_internal_id: Option<u32>,
+    /// Stable ascendancy ID (`ascendancyInternalId`). `PoE` 2 only.
+    pub ascendancy_internal_id: Option<String>,
+    /// Allocated node hashes.
+    pub nodes: Vec<u32>,
+    /// Mastery selections as `(mastery node, effect)` pairs.
+    pub mastery_effects: Vec<(u32, u32)>,
+    /// Socketed jewels: passive socket node ID to item ID.
+    pub sockets: BTreeMap<u32, u32>,
+    /// Node overrides such as tattoos and runegrafts.
+    pub overrides: Vec<NodeOverride>,
+    /// Attribute node overrides. `PoE` 2 only.
+    pub attribute_overrides: Vec<AttributeOverride>,
+    /// Weapon set node lists keyed by set number (`<WeaponSet1>`). `PoE` 2 only.
+    pub weapon_sets: BTreeMap<u32, Vec<u32>>,
+    /// Legacy passive tree URL from `<URL>`.
+    pub url: Option<String>,
+}
+
+/// An `<Override>` that replaces a passive node, for example a tattoo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeOverride {
+    /// Replaced node hash (`nodeId`).
+    pub node_id: u32,
+    /// Display name (`dn`).
+    pub name: Option<String>,
+    /// Icon path (`icon`).
+    pub icon: Option<String>,
+    /// Background effect image path (`activeEffectImage`).
+    pub active_effect_image: Option<String>,
+    /// Modifier lines from the element text.
+    pub lines: Vec<String>,
+}
+
+/// An `<AttributeOverride>` that sets the attribute of small attribute nodes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttributeOverride {
+    /// Nodes switched to Strength.
+    pub str_nodes: Vec<u32>,
+    /// Nodes switched to Dexterity.
+    pub dex_nodes: Vec<u32>,
+    /// Nodes switched to Intelligence.
+    pub int_nodes: Vec<u32>,
+}
+
+/// A `<SkillSet>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillSet {
+    /// Skill set ID.
+    pub id: u32,
+    /// Skill set title.
+    pub title: Option<String>,
+    /// Skill groups in file order.
+    pub groups: Vec<SkillGroup>,
+}
+
+/// A `<Skill>` socket group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillGroup {
+    /// Item slot name, for example `Body Armour`.
+    pub slot: Option<String>,
+    /// Whether the group is enabled.
+    pub enabled: bool,
+    /// User label.
+    pub label: Option<String>,
+    /// Source of a generated group, for example `Item:10:Name`.
+    pub source: Option<String>,
+    /// 1-based index of the main active skill in the group. Defaults to 1.
+    pub main_active_skill: u32,
+    /// Whether the group counts toward Full DPS.
+    pub include_in_full_dps: bool,
+    /// Gems in file order.
+    pub gems: Vec<GemSpec>,
+}
+
+/// A `<Gem>` in a skill group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GemSpec {
+    /// Display name (`nameSpec`).
+    pub name_spec: String,
+    /// Granted effect ID (`skillId`).
+    pub skill_id: Option<String>,
+    /// Gem metadata path (`gemId`).
+    pub gem_id: Option<String>,
+    /// Gem variant ID (`variantId`).
+    pub variant_id: Option<String>,
+    /// Gem level.
+    pub level: Option<u32>,
+    /// Gem quality.
+    pub quality: Option<u32>,
+    /// Quality variant (`qualityId`).
+    pub quality_id: Option<String>,
+    /// Whether the gem is enabled. Defaults to true.
+    pub enabled: bool,
+    /// Gem count. Defaults to 1.
+    pub count: u32,
+    /// First global-effect toggle (`enableGlobal1`). Defaults to true.
+    pub enable_global1: bool,
+    /// Second global-effect toggle (`enableGlobal2`). Defaults to false.
+    pub enable_global2: bool,
+}
+
+/// An `<Item>` with its raw item text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RawItem {
+    /// Item ID, referenced by slot assignments and sockets.
+    pub id: u32,
+    /// Selected variant (`variant`).
+    pub variant: Option<u32>,
+    /// Selected alternate variant (`variantAlt`).
+    pub variant_alt: Option<u32>,
+    /// Selected alternate variant 2 (`variantAlt2`).
+    pub variant_alt2: Option<u32>,
+    /// Selected alternate variant 3 (`variantAlt3`).
+    pub variant_alt3: Option<u32>,
+    /// Selected alternate variant 4 (`variantAlt4`).
+    pub variant_alt4: Option<u32>,
+    /// Selected alternate variant 5 (`variantAlt5`).
+    pub variant_alt5: Option<u32>,
+    /// Raw item text with surrounding whitespace removed.
+    pub text: String,
+    /// Legacy `<ModRange>` values.
+    pub mod_ranges: Vec<ModRange>,
+}
+
+/// A `<ModRange>` roll value for a modifier line.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ModRange {
+    /// Modifier line ID.
+    pub id: u32,
+    /// Roll position from 0 to 1.
+    pub range: f64,
+}
+
+/// An `<ItemSet>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemSet {
+    /// Item set ID.
+    pub id: u32,
+    /// Item set title.
+    pub title: Option<String>,
+    /// Whether the second weapon set is selected.
+    pub use_second_weapon_set: bool,
+    /// Slot assignments in file order.
+    pub slots: Vec<SlotAssignment>,
+}
+
+/// A `<Slot>` assignment in an item set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlotAssignment {
+    /// Slot name, for example `Weapon 1`.
+    pub name: String,
+    /// Assigned item ID. 0 means empty.
+    pub item_id: u32,
+    /// Whether the slot is active (for example, a swap slot).
+    pub active: bool,
+}
+
+/// A `<ConfigSet>`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConfigSet {
+    /// Config set ID.
+    pub id: u32,
+    /// Config set title.
+    pub title: Option<String>,
+    /// Saved `<Input>` values.
+    pub inputs: Vec<ConfigInput>,
+    /// Saved `<Placeholder>` values.
+    pub placeholders: Vec<ConfigInput>,
+}
+
+/// A typed config value from an `<Input>` or `<Placeholder>`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ConfigInput {
+    /// A `boolean` value.
+    Bool {
+        /// Option name.
+        name: String,
+        /// Option value.
+        value: bool,
+    },
+    /// A `number` value.
+    Number {
+        /// Option name.
+        name: String,
+        /// Option value.
+        value: f64,
+    },
+    /// A `string` value.
+    Text {
+        /// Option name.
+        name: String,
+        /// Option value.
+        value: String,
+    },
+}
+
+impl ConfigInput {
+    /// Returns the option name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Bool { name, .. } | Self::Number { name, .. } | Self::Text { name, .. } => name,
+        }
+    }
+}
+
+impl BuildDocument {
+    /// Parses `PoB` 1 or `PoB` 2 build XML.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BuildXmlError`] if the XML is malformed, the root element is unknown, the
+    /// `<Build>` element is missing, or a required attribute is missing or invalid.
+    pub fn parse(xml: &str) -> Result<Self, BuildXmlError> {
+        let doc = roxmltree::Document::parse(xml).map_err(BuildXmlError::Xml)?;
+        let root = doc.root_element();
+        let game = match root.tag_name().name() {
+            "PathOfBuilding" => Game::Poe1,
+            "PathOfBuilding2" => Game::Poe2,
+            other => return Err(BuildXmlError::UnexpectedRoot(other.to_owned())),
+        };
+        let build = child(root, "Build").ok_or(BuildXmlError::MissingElement("Build"))?;
+        let (active_spec, specs) = match child(root, "Tree") {
+            Some(tree) => (parse_or(tree, "activeSpec", 1)?, tree::read_specs(tree)?),
+            None => (1, Vec::new()),
+        };
+        let (active_skill_set, skill_sets) = match child(root, "Skills") {
+            Some(skills) => skills::read_skills(skills)?,
+            None => (1, Vec::new()),
+        };
+        let (active_item_set, items, item_sets) = match child(root, "Items") {
+            Some(node) => items::read_items(node)?,
+            None => (1, Vec::new(), Vec::new()),
+        };
+        let (active_config_set, config_sets) = match child(root, "Config") {
+            Some(node) => config::read_config(node)?,
+            None => (1, Vec::new()),
+        };
+        Ok(Self {
+            game,
+            meta: read_meta(build)?,
+            active_spec,
+            specs,
+            active_skill_set,
+            skill_sets,
+            active_item_set,
+            items,
+            item_sets,
+            active_config_set,
+            config_sets,
+            notes: read_notes(root),
+        })
+    }
+}
+
+fn read_meta(build: Node<'_, '_>) -> Result<BuildMeta, BuildXmlError> {
+    let main_socket_group = match parse(build, "mainSkillIndex")? {
+        Some(index) => index,
+        None => parse_or(build, "mainSocketGroup", 1)?,
+    };
+    let mut player_stats = BTreeMap::new();
+    for stat in elements(build).filter(|n| n.has_tag_name("PlayerStat")) {
+        player_stats.insert(required(stat, "stat")?, required(stat, "value")?);
+    }
+    Ok(BuildMeta {
+        level: parse_or(build, "level", 1)?,
+        target_version: text(build, "targetVersion"),
+        class_name: text(build, "className"),
+        ascend_class_name: text(build, "ascendClassName"),
+        main_socket_group,
+        bandit: text(build, "bandit"),
+        pantheon_major_god: text(build, "pantheonMajorGod"),
+        pantheon_minor_god: text(build, "pantheonMinorGod"),
+        character_level_auto_mode: flag(build, "characterLevelAutoMode", false),
+        view_mode: text(build, "viewMode"),
+        player_stats,
+    })
+}
+
+fn read_notes(root: Node<'_, '_>) -> Option<String> {
+    let notes = attrs::own_text(child(root, "Notes")?);
+    (!notes.trim().is_empty()).then_some(notes)
+}

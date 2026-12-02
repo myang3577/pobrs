@@ -1,5 +1,8 @@
 //! Shared domain-neutral primitives for Path of Exile 1 and Path of Exile 2.
 
+pub mod build_xml;
+pub mod codec;
+
 use std::fmt;
 use std::str::FromStr;
 
