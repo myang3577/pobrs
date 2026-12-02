@@ -68,6 +68,8 @@ fn calculate(
     let mut out = CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     config::emit_charges(&env, &mut out);
+    ehp::calculate_recovery(&env, &mut out);
+    ehp::calculate_reservations(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);
     if let Some(constants) = constants {
         ehp::calculate(&env, constants, &mut out);

@@ -248,6 +248,12 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
             char_const("max_endurance_charges", 3.0),
         ),
         base("MaximumRage", max_rage),
+        base("MaxLifeLeechRate", 20.0),
+        base("MaxManaLeechRate", 20.0),
+        base("MaxEnergyShieldLeechRate", 10.0),
+        base("MaxLifeLeechInstance", 10.0),
+        base("MaxManaLeechInstance", 10.0),
+        base("MaxEnergyShieldLeechInstance", 10.0),
         Mod::flag("Onslaught")
             .with_source("Base")
             .with_tag(ModTag::condition("Onslaught")),
