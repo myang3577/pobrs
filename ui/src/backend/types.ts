@@ -167,6 +167,8 @@ interface BuildView {
   readonly active_config_set: number;
   readonly can_undo: boolean;
   readonly can_redo: boolean;
+  /** Passive tree version of the active spec. A change means the tree graph must reload. */
+  readonly tree_version: string | null;
 }
 
 /** Result of `import_build`. */

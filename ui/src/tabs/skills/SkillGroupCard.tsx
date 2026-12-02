@@ -9,6 +9,7 @@
 
 import type { AddGemInput, GemOption, SkillGroupView, UpdateGemInput } from "../../backend/types";
 import { AddGemForm } from "./AddGemForm";
+import type { GameList } from "../use-game-list";
 import { GemRow } from "./GemRow";
 import type { JSX } from "react";
 import { statusBadge } from "../../status-badge";
@@ -21,7 +22,7 @@ function groupTitle(group: SkillGroupView): string {
 interface SkillGroupCardProps {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
-  readonly gems: readonly GemOption[];
+  readonly gems: GameList<GemOption>;
   readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;

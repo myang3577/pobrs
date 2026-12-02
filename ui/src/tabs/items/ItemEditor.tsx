@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { useRef, useState } from "react";
+import { ItemEditorTools } from "./ItemEditorTools";
 import type { ItemView } from "../../backend/types";
 import type { JSX } from "react";
 
@@ -58,6 +59,7 @@ function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
         void save(draft);
       }}
     >
+      <ItemEditorTools text={draft} disabled={saving} onChange={setDraft} />
       <textarea
         aria-label="Edit item text"
         rows={12}

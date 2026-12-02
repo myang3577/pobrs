@@ -1,6 +1,7 @@
 //! Switching of the active tree spec, item set, skill set, and config set, and weapon swap.
 
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::tree::PassiveTreeData;
 
 use super::AppState;
 use super::edit::not_found;
@@ -30,6 +31,24 @@ fn active_item_set_mut(doc: &mut BuildDocument) -> Option<&mut pob_core::build_x
     doc.item_sets.get_mut(index)
 }
 
+/// The class name and ascendancy name of a spec. `None` when the spec has no class ID or the tree
+/// does not know it. The ascendancy ID is the 1-based position in the class, 0 for none.
+fn spec_class_names(tree: &PassiveTreeData, spec: &TreeSpec) -> Option<(String, Option<String>)> {
+    let class = tree
+        .classes
+        .iter()
+        .find(|class| Some(class.id) == spec.class_id)?;
+    let ascendancy = spec
+        .ascend_class_id
+        .and_then(|id| {
+            class
+                .ascendancies
+                .get(usize::try_from(id).ok()?.checked_sub(1)?)
+        })
+        .map(|ascendancy| ascendancy.name.clone());
+    Some((class.name.clone(), ascendancy))
+}
+
 impl AppState {
     /// Runs an undoable edit of the active build and refreshes its summary.
     fn edit_document(
@@ -44,19 +63,29 @@ impl AppState {
         })
     }
 
-    /// Selects the active passive tree spec by its 1-based position.
+    /// Selects the active passive tree spec by its 1-based position. The class and ascendancy of
+    /// the build follow the spec when the game data is loaded.
     ///
     /// # Errors
     ///
     /// Returns an error if no build is imported or the position is out of range.
     pub fn set_active_spec(&mut self, spec_index: u32) -> Result<(), AppError> {
-        self.edit_document(|doc| {
-            let in_range = usize::try_from(spec_index)
-                .is_ok_and(|index| (1..=doc.specs.len()).contains(&index));
-            if !in_range {
-                return Err(not_found(format!("tree spec {spec_index}")));
-            }
+        self.recorded(|state| {
+            let doc = &state.build.as_ref().ok_or(AppError::NoActiveBuild)?.0;
+            let spec = usize::try_from(spec_index)
+                .ok()
+                .and_then(|index| doc.specs.get(index.checked_sub(1)?))
+                .ok_or_else(|| not_found(format!("tree spec {spec_index}")))?;
+            let names = state.bundle(doc.game).and_then(|bundle| {
+                spec_class_names(bundle.tree_for_version(spec.tree_version.as_deref()), spec)
+            });
+            let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
             doc.active_spec = spec_index;
+            if let Some((class_name, ascend_class_name)) = names {
+                doc.meta.class_name = Some(class_name);
+                doc.meta.ascend_class_name = ascend_class_name;
+            }
+            *summary = BuildSummary::from_document(doc);
             Ok(())
         })
     }

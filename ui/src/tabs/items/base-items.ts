@@ -1,8 +1,9 @@
 import type { BaseItemOption } from "../../backend/types";
 
-type Rarity = "Magic" | "Normal" | "Rare" | "Unique";
+// Upstream crafting offers no Unique: a blank unique has no mods.
+type Rarity = "Magic" | "Normal" | "Rare";
 
-const RARITIES: readonly Rarity[] = ["Rare", "Magic", "Normal", "Unique"];
+const RARITIES: readonly Rarity[] = ["Rare", "Magic", "Normal"];
 
 /** All item types of the bases, sorted and without duplicates. */
 function itemTypesOf(bases: readonly BaseItemOption[]): readonly string[] {
@@ -31,7 +32,7 @@ function filterBases(
  */
 function itemTemplate(base: BaseItemOption, rarity: Rarity): string {
   const lines = [`Rarity: ${rarity.toUpperCase()}`];
-  if (rarity === "Rare" || rarity === "Unique") {
+  if (rarity === "Rare") {
     lines.push("New Item");
   }
   lines.push(base.name);

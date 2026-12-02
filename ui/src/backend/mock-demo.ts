@@ -142,6 +142,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     can_redo: false,
     can_undo: false,
     class_name: className,
+    tree_version: TREE_VERSIONS[game],
     config: [
       { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },
       { kind: "bool", name: "usePowerCharges", value: "true" },

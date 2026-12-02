@@ -199,6 +199,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     stats: parseStatMap(obj, "stats", command),
     strings: parseStringMap(obj, "strings", command),
     tree_specs: parseSetSummaries(obj, "tree_specs", command),
+    tree_version: expectNullableString(obj, "tree_version", command),
     use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
     warnings: parseStringArray(obj, "warnings", command),
   };

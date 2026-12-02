@@ -130,6 +130,8 @@ interface TreeRequest {
   readonly game: Game | undefined;
   readonly loaded: boolean;
   readonly revision: number;
+  /** The tree version of the active spec. A change reloads the graph. */
+  readonly treeVersion: string | undefined;
 }
 
 async function fetchTree(request: TreeRequest): Promise<TreeEntry | undefined> {
@@ -146,12 +148,12 @@ function useTree(
   onError: (message: string) => void,
 ): TreeGraphView | undefined {
   const [entry, setEntry] = useState<TreeEntry>();
-  const { client, game, loaded, revision } = request;
+  const { client, game, loaded, revision, treeVersion } = request;
   useEffect(() => {
     let current = true;
     async function load(): Promise<void> {
       try {
-        const next = await fetchTree({ client, game, loaded, revision });
+        const next = await fetchTree({ client, game, loaded, revision, treeVersion });
         if (current && next !== undefined) {
           setEntry(next);
         }
@@ -165,7 +167,7 @@ function useTree(
     return (): void => {
       current = false;
     };
-  }, [client, game, loaded, onError, revision]);
+  }, [client, game, loaded, onError, revision, treeVersion]);
   if (!loaded || entry === undefined || entry.game !== game) {
     return undefined;
   }
@@ -263,7 +265,10 @@ function useWorkbench(client: IpcClient): Workbench {
   const { buildGeneration, error, notice, setError, setNotice, treeRevision } = banners;
   const game = status?.active_game;
   const loaded = game !== undefined && (status?.loaded_games.includes(game) ?? false);
-  const tree = useTree({ client, game, loaded, revision: treeRevision }, setError);
+  const tree = useTree(
+    { client, game, loaded, revision: treeRevision, treeVersion: build?.tree_version ?? undefined },
+    setError,
+  );
   const actions = useActions(client, queue, banners);
   const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
   return {

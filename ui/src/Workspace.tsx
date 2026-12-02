@@ -29,6 +29,10 @@ interface WorkspaceProps {
   readonly workbench: Workbench;
 }
 
+function isGameLoaded({ status }: Workbench): boolean {
+  return status !== undefined && status.loaded_games.includes(status.active_game);
+}
+
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Calcs: ({ build, baseline }) => <CalcsTab build={build} baseline={baseline} />,
   Config: ({ build, workbench }) => (
@@ -50,6 +54,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     <ItemsTab
       build={build}
       game={workbench.status?.active_game ?? "poe1"}
+      loaded={isGameLoaded(workbench)}
       edits={workbench.edits}
       listBaseItems={workbench.listBaseItems}
     />
@@ -61,6 +66,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     <SkillsTab
       build={build}
       game={workbench.status?.active_game ?? "poe1"}
+      loaded={isGameLoaded(workbench)}
       edits={workbench.edits}
       listGems={workbench.listGems}
     />

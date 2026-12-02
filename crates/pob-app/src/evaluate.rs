@@ -187,7 +187,8 @@ pub fn allocation_counts(doc: &BuildDocument, tree: Option<&PassiveTreeData>) ->
 }
 
 /// Returns the active tree spec, matching the engine's 1-based `activeSpec` fallback.
-pub(crate) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
+#[must_use]
+pub fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
     let index = usize::try_from(doc.active_spec)
         .ok()
         .and_then(|pos| pos.checked_sub(1));
