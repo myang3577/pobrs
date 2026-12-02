@@ -5,7 +5,7 @@ use pob_core::mod_db::{KeywordFlags, ModFlags, ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
-use super::wave7_helpers::num;
+use super::super::wave7_helpers::num;
 use crate::common::eval_build;
 
 /// Parses a line that must be read completely into one mod. Returns its name, type, and value.

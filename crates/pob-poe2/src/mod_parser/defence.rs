@@ -4,14 +4,23 @@ use pob_core::mod_db::{Mod, ModTag, ModType};
 
 use super::ParseResult;
 
-/// Defence and resource names of `gain #% of <source> as extra <target>` lines.
-const RESOURCES: &[(&str, &str)] = &[
+/// Source names of `gain #% of <source> as extra <target>` lines.
+const SOURCES: &[(&str, &str)] = &[
     ("armour", "Armour"),
     ("evasion rating", "Evasion"),
     ("energy shield", "EnergyShield"),
     ("maximum energy shield", "EnergyShield"),
     ("maximum life", "Life"),
     ("maximum mana", "Mana"),
+];
+
+/// Target suffixes of the same lines (`ModParser.lua:6424-6429`).
+const TARGETS: &[(&str, &str)] = &[
+    ("as extra armour", "Armour"),
+    ("as armour", "Armour"),
+    ("as extra maximum energy shield", "EnergyShield"),
+    ("added as energy shield", "EnergyShield"),
+    ("as extra maximum runic ward", "Ward"),
 ];
 
 /// Parses `defend with #% of armour [while not on low energy shield | while you have energy
@@ -43,9 +52,11 @@ pub(super) fn parse_defend_with_armour(lower: &str) -> Option<ParseResult> {
 /// are read elsewhere.
 pub(super) fn parse_defence_gain_as(lower: &str) -> Option<ParseResult> {
     let (percent, rest) = lower.strip_prefix("gain ")?.split_once("% of ")?;
-    let (source, target) = rest.split_once(" as extra ")?;
-    let lookup = |text: &str| RESOURCES.iter().find(|(n, _)| *n == text).map(|(_, s)| *s);
-    let (source, target) = (lookup(source)?, lookup(target)?);
+    let (source, target) = TARGETS.iter().find_map(|(suffix, target)| {
+        let source = rest.strip_suffix(suffix)?.trim_end();
+        let source = SOURCES.iter().find(|(n, _)| *n == source)?.1;
+        Some((source, *target))
+    })?;
     let value = percent.parse::<f64>().ok()?;
     Some(ParseResult {
         mods: vec![Mod::number(

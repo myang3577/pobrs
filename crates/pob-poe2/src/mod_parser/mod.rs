@@ -16,6 +16,7 @@ mod special_extra;
 mod tables;
 mod wordings;
 
+use crate::calc::skill_type_id;
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
 
 use ailment_names::AILMENT_NAMES;
@@ -63,7 +64,10 @@ fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("non-channelling skills have ")?;
     let mut result = build_mods(parse_form(rest)?);
     for m in &mut result.mods {
-        m.tags.push(ModTag::not_condition("Channelling"));
+        m.tags.push(ModTag::SkillType {
+            skill_type: skill_type_id("Channel"),
+            neg: true,
+        });
     }
     Some(result)
 }
