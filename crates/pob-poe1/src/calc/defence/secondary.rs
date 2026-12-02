@@ -11,6 +11,7 @@ const MAX_RESIST_CAP: f64 = 90.0;
 const RESIST_FLOOR: f64 = -200.0;
 const DAMAGE_REDUCTION_CAP: f64 = 90.0;
 const TEMPORAL_CHAINS_CAP: f64 = 75.0;
+const BLOCK_CHANCE_CAP: f64 = 90.0;
 const ES_RECHARGE_BASE: f64 = 2000.0 / 60.0 / 100.0;
 
 /// Sets `<Element>Resist`, `ResistTotal`, `ResistOverCap`, `ResistOver75`, and the maximum.
@@ -68,43 +69,115 @@ pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     }
 }
 
+/// Block cap (`data.misc.BlockChanceCap`).
+fn block_cap(env: &Env<'_>) -> f64 {
+    env.constants
+        .and_then(|bundle| bundle.misc_const("BlockChanceCap"))
+        .unwrap_or(BLOCK_CHANCE_CAP)
+}
+
+/// Block chance of attacks and spells with the amount over the cap.
+struct Block {
+    chance: f64,
+    over_cap: f64,
+}
+
+fn attack_block(env: &Env<'_>, max: f64, shield: f64) -> Block {
+    let cfg = cfg();
+    if flag(env, "CannotBlockAttacks") {
+        return Block {
+            chance: 0.0,
+            over_cap: 0.0,
+        };
+    }
+    if flag(env, "MaxBlockIfNotBlockedRecently") {
+        return Block {
+            chance: max,
+            over_cap: 0.0,
+        };
+    }
+    let base = env
+        .db
+        .override_val(&["ReplaceShieldBlock"], &cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or(shield);
+    let inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
+    let more = env.db.more(&["BlockChance"], &cfg);
+    let total = round(
+        (base + env.db.sum(ModType::Base, &["BlockChance"], &cfg)) * (1.0 + inc / 100.0) * more,
+    );
+    Block {
+        chance: total.min(max),
+        over_cap: (total - max).max(0.0),
+    }
+}
+
+fn spell_block(env: &Env<'_>, max: f64, attack: &Block) -> Block {
+    let cfg = cfg();
+    if flag(env, "CannotBlockSpells") {
+        return Block {
+            chance: 0.0,
+            over_cap: 0.0,
+        };
+    }
+    if flag(env, "MaxSpellBlockIfNotBlockedRecently") {
+        return Block {
+            chance: max,
+            over_cap: 0.0,
+        };
+    }
+    if flag(env, "SpellBlockChanceIsBlockChance") {
+        return Block {
+            chance: attack.chance,
+            over_cap: attack.over_cap,
+        };
+    }
+    let inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
+    let more = env.db.more(&["BlockChance"], &cfg);
+    let total =
+        round(env.db.sum(ModType::Base, &["SpellBlockChance"], &cfg) * (1.0 + inc / 100.0) * more);
+    Block {
+        chance: total.min(max),
+        over_cap: (total - max).max(0.0),
+    }
+}
+
 /// Sets block, spell block, and spell suppression chances.
 pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
-    let sum = |names: &[&str]| env.db.sum(ModType::Base, names, &cfg);
-    let max = sum(&["BlockChanceMax"]);
+    let cap = block_cap(env);
+    let max = env
+        .db
+        .sum(ModType::Base, &["BlockChanceMax"], &cfg)
+        .min(cap);
     let spell_max = if flag(env, "SpellBlockChanceMaxIsBlockChanceMax") {
         max
     } else {
-        sum(&["SpellBlockChanceMax"])
+        env.db
+            .sum(ModType::Base, &["SpellBlockChanceMax"], &cfg)
+            .min(cap)
     };
-    let inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
-    let more = env.db.more(&["BlockChance"], &cfg);
-    let shield = env
-        .item("Weapon 2")
-        .and_then(|item| item.defences)
-        .map_or(0.0, |d| d.block);
-    let block = if flag(env, "MaxBlockIfNotBlockedRecently") {
-        max
-    } else {
-        round((shield + sum(&["BlockChance"])) * (1.0 + inc / 100.0) * more).min(max)
-    };
-    let spell = if flag(env, "SpellBlockChanceIsBlockChance") {
-        block.min(spell_max)
-    } else {
-        round(sum(&["SpellBlockChance"]) * (1.0 + inc / 100.0) * more).min(spell_max)
-    };
+    let shield: f64 = ["Weapon 2", "Weapon 3"]
+        .into_iter()
+        .filter_map(|slot| env.item(slot)?.defences)
+        .map(|d| d.block)
+        .sum();
+    let block = attack_block(env, max, shield);
+    let spell = spell_block(env, spell_max, &block);
     out.set("BlockChanceMax", max);
     out.set("SpellBlockChanceMax", spell_max);
     out.set("ShieldBlockChance", shield);
-    out.set("BlockChance", block);
-    out.set("SpellBlockChance", spell);
-    out.set("BlockChanceOverCap", 0.0);
+    out.set("BlockChance", block.chance);
+    out.set("SpellBlockChance", spell.chance);
+    out.set("BlockChanceOverCap", block.over_cap);
+    out.set("SpellBlockChanceOverCap", spell.over_cap);
+    env.db.state.set_stat("BlockChance", block.chance);
+    env.db.state.set_stat("SpellBlockChance", spell.chance);
     let suppression = env
         .db
         .override_val(&["SpellSuppressionChance"], &cfg)
         .and_then(|v| v.as_number())
-        .unwrap_or_else(|| sum(&["SpellSuppressionChance"]));
+        .unwrap_or_else(|| env.db.sum(ModType::Base, &["SpellSuppressionChance"], &cfg));
     out.set("SpellSuppressionChance", suppression.min(100.0));
 }
 
@@ -142,6 +215,14 @@ pub(super) fn misc(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("BaseChaosDamageReduction", chaos);
 }
 
+/// `<Resource>RecoveryRateMod`.
+fn recovery_rate(env: &Env<'_>, resource: &str) -> f64 {
+    if resource == "Life" && flag(env, "CannotRecoverLifeOutsideLeech") {
+        return 1.0;
+    }
+    modifier(&env.db, &cfg(), &[&format!("{resource}RecoveryRate")])
+}
+
 /// Sets life, mana, and energy shield regeneration and energy shield recharge.
 pub(super) fn regeneration(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
@@ -158,7 +239,8 @@ pub(super) fn regeneration(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             let base = env.db.sum(ModType::Base, &[key], &cfg)
                 + pool * env.db.sum(ModType::Base, &[&format!("{key}Percent")], &cfg) / 100.0;
             let inc = env.db.sum(ModType::Inc, &[key], &cfg);
-            round(base * (1.0 + inc / 100.0) * env.db.more(&[key], &cfg) * 10.0) / 10.0
+            let regen = base * (1.0 + inc / 100.0) * env.db.more(&[key], &cfg);
+            round(regen * recovery_rate(env, resource) * 10.0) / 10.0
         };
         out.set(key, regen);
     }
@@ -167,7 +249,13 @@ pub(super) fn regeneration(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     } else {
         let inc = env.db.sum(ModType::Inc, &["EnergyShieldRecharge"], &cfg);
         let more = env.db.more(&["EnergyShieldRecharge"], &cfg);
-        round(out.stat("EnergyShield") * ES_RECHARGE_BASE * (1.0 + inc / 100.0) * more)
+        let base = env
+            .db
+            .override_val(&["EnergyShieldRecharge"], &cfg)
+            .and_then(|v| v.as_number())
+            .unwrap_or(ES_RECHARGE_BASE);
+        let recharge = out.stat("EnergyShield") * base * (1.0 + inc / 100.0) * more;
+        round(recharge * recovery_rate(env, "EnergyShield"))
     };
     out.set("EnergyShieldRecharge", recharge);
 }

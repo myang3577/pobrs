@@ -4,6 +4,8 @@ mod calc {
     mod buffs;
     mod defences;
     mod offence;
+    mod offence_pipeline;
+    mod p1_fixes;
     mod setup;
 }
 
@@ -106,6 +108,18 @@ fn support_skill() -> Value {
            "stat_sets": stat_set("aura_effect_+%", [50.0, 50.0])})
 }
 
+fn stat_map(name: &str, mod_type: &str, value: &Value) -> Value {
+    let entry = json!({
+        "tags": [],
+        "flags": 0,
+        "keyword_flags": 0,
+        "name": name,
+        "mod_type": mod_type,
+        "value": value,
+    });
+    json!({"skill_flag": null, "base": null, "value": null, "mult": null, "div": null, "groups": [], "mods": [entry]})
+}
+
 /// Game constants with the aura effect stat map and flat monster tables.
 fn constants() -> Result<GameConstantsBundle, serde_json::Error> {
     let table = |value: f64| vec![value; 100];
@@ -113,12 +127,36 @@ fn constants() -> Result<GameConstantsBundle, serde_json::Error> {
         "game": "poe1", "upstream_commit": "test", "character_constants": {},
         "game_constants": {}, "monster_constants": {},
         "monster_tables": {"monsterDamageTable": table(100.0), "monsterAccuracyTable": table(10.0)},
-        "skill_stat_map": {"aura_effect_+%": {
+        "misc_constants": {"MaxEnemyLevel": 85, "BlockChanceCap": 90, "ResistFloor": -200},
+        "high_precision_mods": [{"name": "CritChance", "mod_type": "MORE", "precision": 2}],
+        "skill_stat_map": {
+            "support_more_damage": stat_map("Damage", "MORE", &json!(null)),
+            "attack_minimum_added_fire_damage": stat_map("FireMin", "BASE", &json!(null)),
+            "attack_maximum_added_fire_damage": stat_map("FireMax", "BASE", &json!(null)),
+            "aura_effect_+%": {
             "mods": [{"name": "AuraEffect", "mod_type": "INC", "value": null, "flags": 0,
                       "keyword_flags": 0, "tags": []}],
             "groups": [], "div": null, "mult": null, "value": null, "base": null,
             "skill_flag": null}},
     }))
+}
+
+/// A support gem for attack skills with one stat.
+fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
+    let mut stats = stat_set(stat, *values);
+    if stat.contains("minimum") {
+        let other = stat.replace("minimum", "maximum");
+        stats[0]["stat_keys"] = json!([stat, other]);
+        for level in stats[0]["levels"].as_array_mut().into_iter().flatten() {
+            level["stat_interpolation"] = json!([1, 1]);
+            level["values"] = json!([values[0], values[0] * 2.0]);
+        }
+    }
+    json!({"id": name, "name": name, "is_support": true, "cast_time": null,
+           "base_effectiveness": null, "incremental_effectiveness": null,
+           "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Attack"],
+           "add_skill_types": [], "exclude_skill_types": [],
+           "levels": skill_levels(&json!({})), "stat_sets": stats})
 }
 
 /// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the Cleave gem.
@@ -146,6 +184,9 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         "bases": [
             flask,
             base_json("Plate Vest", "Body Armour", &armour(100.0, 0.0, 0.0, 0.0), &Value::Null),
+            base_json("Heavy Plate", "Body Armour", &json!({"armour_min": 100, "armour_max": 100,
+                "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0,
+                "ward_min": 0, "ward_max": 0, "block_chance": 0, "movement_penalty": 5}), &Value::Null),
             base_json("Shagreen Vest", "Body Armour", &armour(0.0, 100.0, 0.0, 0.0), &Value::Null),
             base_json("Buckler", "Shield", &armour(0.0, 50.0, 0.0, 20.0), &Value::Null),
             base_json("Rusted Sword", "One Handed Sword", &Value::Null, &sword),
@@ -153,11 +194,15 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         "gems": [
             aura_gem("Determination", false),
             aura_gem("Generosity", true),
+            aura_gem("Brutality", true),
+            aura_gem("Added Fire", true),
             {"id": "Metadata/Items/Gems/SkillGemCleave", "name": "Cleave",
                   "granted_effect_id": "Cleave", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],
-        "skills": [aura_skill(), support_skill(), {"id": "Cleave", "name": "Cleave", "is_support": false, "cast_time": 1,
+        "skills": [aura_skill(), support_skill(),
+            attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
+            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"id": "Cleave", "name": "Cleave", "is_support": false, "cast_time": 1,
                     "base_effectiveness": null, "incremental_effectiveness": null,
                     "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
                     "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -190,6 +235,8 @@ struct Spec<'a> {
     gear: &'a [Gear],
     config: &'a [&'a str],
     skill: bool,
+    /// Extra gems in the main skill group.
+    gems: &'a str,
     /// Extra `<Skill>` groups.
     groups: &'a str,
     /// Extra elements inside `<Spec>`.
@@ -205,6 +252,7 @@ impl Default for Spec<'_> {
             gear: &[],
             config: &[],
             skill: false,
+            gems: "",
             groups: "",
             tree_xml: "",
         }
@@ -237,9 +285,10 @@ fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error
     let inputs = spec.config.join("");
     let cleave = if spec.skill {
         "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"Weapon 1\"><Gem nameSpec=\"Cleave\" \
-         level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>"
+         level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>{GEMS}</Skill>"
+            .replace("{GEMS}", spec.gems)
     } else {
-        ""
+        String::new()
     };
     let skills = format!(
         "<Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{cleave}{}</SkillSet></Skills>",

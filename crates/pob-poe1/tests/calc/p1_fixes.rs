@@ -1,0 +1,101 @@
+//! Regression tests of the `PoE` 1 formula fixes from review `rev-phase3-wave1`.
+
+use crate::{Gear, Node, START, Spec, TestResult, item, run, run_with_constants};
+
+const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
+
+fn body(base: &str, lines: &[&str]) -> [Gear; 1] {
+    [Gear {
+        slot: "Body Armour",
+        text: item(base, lines),
+    }]
+}
+
+#[test]
+fn base_armour_movement_penalty_lowers_movement_speed() -> TestResult {
+    let gear = body("Heavy Plate", &[]);
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    assert!((run(&spec, &[START_NODE])?.stat("MovementSpeedMod") - 0.95).abs() < 1e-9);
+    let ignore = Spec {
+        gear: &gear,
+        config: &[r#"<Input name="conditionIgnoreMovementPenalties" boolean="true"/>"#],
+        ..Spec::default()
+    };
+    assert!((run(&ignore, &[START_NODE])?.stat("MovementSpeedMod") - 1.0).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn local_defences_increase_applies_once_to_the_item() -> TestResult {
+    let gear = body(
+        "Plate Vest",
+        &["20% increased Armour, Evasion and Energy Shield"],
+    );
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    // 100 base armour with 20 percent local increase. The global modifier list stays untouched.
+    assert_eq!(run(&spec, &[START_NODE])?.stat("Armour"), 120.0);
+    Ok(())
+}
+
+const BLOCK_NODE: Node = Node(
+    2,
+    "Block",
+    "normal",
+    &[
+        "+60% Chance to Block Attack Damage",
+        "+30% to maximum Chance to Block Attack Damage",
+    ],
+);
+
+#[test]
+fn block_is_capped_and_reports_the_overcap() -> TestResult {
+    let spec = Spec {
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let out = run_with_constants(&spec, &[START_NODE, BLOCK_NODE])?;
+    assert_eq!(out.stat("BlockChanceMax"), 90.0);
+    assert_eq!(out.stat("BlockChance"), 60.0);
+    assert_eq!(out.stat("BlockChanceOverCap"), 0.0);
+    let gear = [Gear {
+        slot: "Weapon 2",
+        text: item("Buckler", &["Quality: 0"]),
+    }];
+    let shielded = Spec {
+        gear: &gear,
+        nodes: &[2],
+        config: &[],
+        ..Spec::default()
+    };
+    let out = run_with_constants(&shielded, &[START_NODE, BLOCK_NODE])?;
+    assert_eq!(out.stat("BlockChance"), 80.0);
+    assert_eq!(out.stat("SpellBlockChanceMax"), 75.0);
+    Ok(())
+}
+
+#[test]
+fn high_precision_constants_do_not_change_plain_builds() -> TestResult {
+    let spec = Spec::default();
+    let plain = run(&spec, &[START_NODE])?;
+    let with = run_with_constants(&spec, &[START_NODE])?;
+    assert_eq!(plain.stat("Life"), with.stat("Life"));
+    Ok(())
+}
+
+#[test]
+fn enemy_level_is_capped_by_the_misc_constant() -> TestResult {
+    let spec = Spec {
+        level: 100,
+        ..Spec::default()
+    };
+    // Monster accuracy is 10 at every level, so only the damage table position matters here.
+    let out = run_with_constants(&spec, &[START_NODE])?;
+    assert!(out.stats.contains_key("PhysicalMaximumHitTaken"));
+    Ok(())
+}

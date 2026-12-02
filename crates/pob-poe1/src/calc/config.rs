@@ -5,8 +5,6 @@ use std::collections::HashMap;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 
 /// Resistance penalty at the end of the campaign (`resistancePenalty` default).
-/// Highest enemy level accepted from the config.
-const MAX_ENEMY_LEVEL: u32 = 100;
 const DEFAULT_RESISTANCE_PENALTY: f64 = -60.0;
 
 /// Values of the active config set.
@@ -15,6 +13,8 @@ pub(super) struct Config {
     numbers: HashMap<String, f64>,
     bools: HashMap<String, bool>,
     texts: HashMap<String, String>,
+    /// Numeric placeholders, used when a variable has no input (`ConfigTab` `apply`).
+    placeholders: HashMap<String, f64>,
 }
 
 impl Config {
@@ -39,11 +39,23 @@ impl Config {
                 }
             }
         }
+        for input in set.map_or(&[][..], |set| set.placeholders.as_slice()) {
+            if let ConfigInput::Number { name, value } = input {
+                config.placeholders.insert(name.clone(), *value);
+            }
+        }
         config
     }
 
-    /// Returns a number. A numeric text value is accepted.
+    /// Returns a number from the input, or else its placeholder. A numeric text value is
+    /// accepted.
     pub(super) fn number(&self, name: &str) -> Option<f64> {
+        self.input_number(name)
+            .or_else(|| self.placeholders.get(name).copied())
+    }
+
+    /// Returns a number that the user entered, ignoring placeholders.
+    pub(super) fn input_number(&self, name: &str) -> Option<f64> {
         self.numbers
             .get(name)
             .copied()
@@ -66,14 +78,10 @@ impl Config {
             .unwrap_or(DEFAULT_RESISTANCE_PENALTY)
     }
 
-    /// Enemy level override (`enemyLevel`).
+    /// Enemy level override (`enemyLevel`). The caller caps it at the maximum enemy level.
     pub(super) fn enemy_level(&self) -> Option<u32> {
         let level = self.number("enemyLevel").filter(|level| *level >= 1.0)?;
-        Some(
-            (1..=MAX_ENEMY_LEVEL)
-                .find(|n| f64::from(*n) >= level)
-                .unwrap_or(MAX_ENEMY_LEVEL),
-        )
+        Some(super::enemy::whole_level(level))
     }
 
     /// Condition names and values from `condition*` inputs.

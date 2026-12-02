@@ -8,7 +8,14 @@ use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::{cfg, flag};
 
-const ARMOUR_SLOTS: [&str; 5] = ["Helmet", "Gloves", "Boots", "Body Armour", "Weapon 2"];
+const ARMOUR_SLOTS: [&str; 6] = [
+    "Helmet",
+    "Gloves",
+    "Boots",
+    "Body Armour",
+    "Weapon 2",
+    "Weapon 3",
+];
 
 /// Totals of the four primary defences before rounding.
 #[derive(Default)]
@@ -17,6 +24,16 @@ struct Totals {
     armour: f64,
     evasion: f64,
     ward: f64,
+    /// Evasion from gear before modifiers (`gearEvasion`).
+    gear_evasion: f64,
+}
+
+/// Global switches that change how defences combine.
+#[derive(Clone, Copy)]
+struct Rules {
+    iron_reflexes: bool,
+    es_to_ward: bool,
+    armour_es_to_life: bool,
 }
 
 fn slot_cfg(slot: &str) -> EvalConfig {
@@ -26,66 +43,195 @@ fn slot_cfg(slot: &str) -> EvalConfig {
     }
 }
 
-fn gear_defences(env: &Env<'_>, iron_reflexes: bool, totals: &mut Totals) {
+/// Defence values of a slot after the `GainNo<Defence>From<Slot>` flags and the body armour
+/// conversion to ward.
+fn slot_bases(env: &Env<'_>, slot: &str, d: &ItemDefences, rules: Rules) -> ItemDefences {
+    let gain = |kind: &str, value: f64| {
+        if flag(env, &format!("GainNo{kind}From{slot}")) {
+            0.0
+        } else {
+            value
+        }
+    };
+    let no_armour = flag(env, &format!("GainNoArmourFrom{slot}"));
+    let evasion = if rules.iron_reflexes && no_armour {
+        0.0
+    } else {
+        gain("Evasion", d.evasion)
+    };
+    let mut bases = ItemDefences {
+        armour: gain("Armour", d.armour),
+        evasion,
+        energy_shield: gain("EnergyShield", d.energy_shield),
+        ward: gain("Ward", d.ward),
+        block: d.block,
+    };
+    if slot == "Body Armour" && flag(env, "ConvertBodyArmourArmourEvasionToWard") {
+        let share = (env.db.sum(
+            ModType::Base,
+            &["BodyArmourArmourEvasionToWardPercent"],
+            &cfg(),
+        ) / 100.0)
+            .min(1.0);
+        let (armour, evasion) = (bases.armour * share, bases.evasion * share);
+        bases.armour -= armour;
+        bases.evasion -= evasion;
+        bases.ward += armour + evasion;
+    }
+    bases
+}
+
+fn gear_defences(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
     for slot in ARMOUR_SLOTS {
         let Some(d) = env.item(slot).and_then(|item| item.defences) else {
             continue;
         };
+        let d = slot_bases(env, slot, &d, rules);
         let cfg = slot_cfg(slot);
         let esa = format!("{slot}ESAndArmour");
         let m = |names: &[&str]| modifier(&env.db, &cfg, names);
-        totals.ward += d.ward * m(&["Ward", "Defences"]);
-        totals.energy_shield += d.energy_shield * m(&["EnergyShield", "Defences", &esa]);
-        totals.armour += d.armour * m(&["Armour", "ArmourAndEvasion", "Defences", &esa]);
-        add_evasion(env, &d, &cfg, iron_reflexes, totals);
+        if d.ward > 0.0 {
+            totals.ward += d.ward * ward_modifier(env, &cfg, rules);
+        }
+        if d.energy_shield > 0.0 {
+            if rules.es_to_ward {
+                totals.energy_shield +=
+                    d.energy_shield * env.db.more(&["EnergyShield", "Defences"], &cfg);
+            } else if !rules.armour_es_to_life {
+                totals.energy_shield += d.energy_shield * m(&["EnergyShield", "Defences", &esa]);
+            }
+        }
+        if d.armour > 0.0 {
+            totals.armour += d.armour * m(&["Armour", "ArmourAndEvasion", "Defences", &esa]);
+        }
+        if d.evasion > 0.0 {
+            totals.gear_evasion += d.evasion;
+            add_evasion(env, d.evasion, &cfg, rules.iron_reflexes, totals);
+        }
+    }
+}
+
+/// Ward modifier. `EnergyShieldToWard` makes increased energy shield apply to ward.
+fn ward_modifier(env: &Env<'_>, cfg: &EvalConfig, rules: Rules) -> f64 {
+    if rules.es_to_ward {
+        let inc = env
+            .db
+            .sum(ModType::Inc, &["Ward", "Defences", "EnergyShield"], cfg);
+        (1.0 + inc / 100.0) * env.db.more(&["Ward", "Defences"], cfg)
+    } else {
+        modifier(&env.db, cfg, &["Ward", "Defences"])
     }
 }
 
 fn add_evasion(
     env: &Env<'_>,
-    d: &ItemDefences,
+    base: f64,
     cfg: &EvalConfig,
     iron_reflexes: bool,
     totals: &mut Totals,
 ) {
-    let names = ["Evasion", "ArmourAndEvasion", "Defences"];
     if iron_reflexes {
-        let armour_names = ["Armour", "Evasion", "ArmourAndEvasion", "Defences"];
-        totals.armour += d.evasion * modifier(&env.db, cfg, &armour_names);
+        let names = ["Armour", "Evasion", "ArmourAndEvasion", "Defences"];
+        totals.armour += base * modifier(&env.db, cfg, &names);
     } else {
-        totals.evasion += d.evasion * modifier(&env.db, cfg, &names);
+        let names = ["Evasion", "ArmourAndEvasion", "Defences"];
+        totals.evasion += base * modifier(&env.db, cfg, &names);
     }
 }
 
-fn global_defences(env: &Env<'_>, iron_reflexes: bool, totals: &mut Totals) {
+fn global_defences(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
     let cfg = cfg();
     let base = |names: &[&str]| env.db.sum(ModType::Base, names, &cfg);
     let m = |names: &[&str]| modifier(&env.db, &cfg, names);
-    totals.ward += base(&["Ward"]).max(0.0) * m(&["Ward", "Defences"]);
-    totals.energy_shield += base(&["EnergyShield"]).max(0.0) * m(&["EnergyShield", "Defences"]);
-    totals.armour += base(&["Armour", "ArmourAndEvasion"]).max(0.0)
-        * m(&["Armour", "ArmourAndEvasion", "Defences"]);
-    let evasion = base(&["Evasion", "ArmourAndEvasion"]).max(0.0);
-    if iron_reflexes {
-        totals.armour += evasion * m(&["Armour", "Evasion", "ArmourAndEvasion", "Defences"]);
-    } else {
-        totals.evasion += evasion * m(&["Evasion", "ArmourAndEvasion", "Defences"]);
+    let ward = base(&["Ward"]);
+    if ward > 0.0 {
+        totals.ward += ward * ward_modifier(env, &cfg, rules);
     }
+    let es = base(&["EnergyShield"]);
+    if es > 0.0 {
+        totals.energy_shield += es
+            * if rules.es_to_ward {
+                env.db.more(&["EnergyShield", "Defences"], &cfg)
+            } else {
+                m(&["EnergyShield", "Defences"])
+            };
+    }
+    let armour = base(&["Armour", "ArmourAndEvasion"]);
+    if armour > 0.0 {
+        totals.armour += armour * m(&["Armour", "ArmourAndEvasion", "Defences"]);
+    }
+    let evasion = base(&["Evasion", "ArmourAndEvasion"]);
+    if evasion > 0.0 {
+        add_evasion(env, evasion, &cfg, rules.iron_reflexes, totals);
+    }
+}
+
+/// Armour, energy shield, and evasion converted from life, mana, and evasion.
+fn conversions(env: &Env<'_>, totals: &mut Totals) {
+    let cfg = cfg();
+    let base = |names: &[&str]| env.db.sum(ModType::Base, names, &cfg);
+    let m = |names: &[&str]| modifier(&env.db, &cfg, names);
+    let chaos_inoculation = flag(env, "ChaosInoculation");
+    let mana_to_armour = base(&["ManaConvertToArmour"]);
+    if mana_to_armour > 0.0 {
+        let armour = 2.0 * base(&["Mana"]) * mana_to_armour / 100.0;
+        totals.armour += armour * m(&["Mana", "Armour", "ArmourAndEvasion", "Defences"]);
+    }
+    let mana_to_es = base(&["ManaGainAsEnergyShield"]);
+    if mana_to_es > 0.0 {
+        let es = base(&["Mana"]) * mana_to_es / 100.0;
+        totals.energy_shield += es * m(&["Mana", "EnergyShield", "Defences"]);
+    }
+    let life_to_armour = base(&["LifeGainAsArmour"]);
+    if life_to_armour > 0.0 {
+        totals.armour += if chaos_inoculation {
+            1.0
+        } else {
+            base(&["Life"]) * life_to_armour / 100.0
+                * m(&["Life", "Armour", "ArmourAndEvasion", "Defences"])
+        };
+    }
+    let life_to_es = base(&["LifeConvertToEnergyShield", "LifeGainAsEnergyShield"]);
+    if life_to_es > 0.0 {
+        totals.energy_shield += if chaos_inoculation {
+            1.0
+        } else {
+            base(&["Life"]) * life_to_es / 100.0 * m(&["Life", "EnergyShield", "Defences"])
+        };
+    }
+    let evasion_to_armour = base(&["EvasionGainAsArmour"]);
+    if evasion_to_armour > 0.0 {
+        let evasion = base(&["Evasion", "ArmourAndEvasion"]) + totals.gear_evasion;
+        totals.armour += evasion * evasion_to_armour / 100.0
+            * m(&["Evasion", "Armour", "ArmourAndEvasion", "Defences"]);
+    }
+}
+
+fn overridden(env: &Env<'_>, name: &str) -> Option<f64> {
+    env.db
+        .override_val(&[name], &cfg())
+        .and_then(|v| v.as_number())
 }
 
 /// Sets `EnergyShield`, `Armour`, `Evasion`, and `Ward`.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    let iron_reflexes = flag(env, "IronReflexes");
+    let rules = Rules {
+        iron_reflexes: flag(env, "IronReflexes"),
+        es_to_ward: flag(env, "EnergyShieldToWard"),
+        armour_es_to_life: flag(env, "ConvertArmourESToLife"),
+    };
     let mut totals = Totals::default();
-    gear_defences(env, iron_reflexes, &mut totals);
-    global_defences(env, iron_reflexes, &mut totals);
-    out.set("EnergyShield", round(totals.energy_shield).max(0.0));
-    out.set("Armour", round(totals.armour).max(0.0));
+    gear_defences(env, rules, &mut totals);
+    global_defences(env, rules, &mut totals);
+    conversions(env, &mut totals);
+    let es =
+        overridden(env, "EnergyShield").unwrap_or_else(|| round(totals.energy_shield).max(0.0));
+    let armour = overridden(env, "Armour").unwrap_or_else(|| round(totals.armour).max(0.0));
+    out.set("EnergyShield", es);
+    out.set("Armour", armour);
     out.set("Evasion", round(totals.evasion).max(0.0));
     out.set("Ward", totals.ward.floor().max(0.0));
-    env.db
-        .state
-        .set_stat("EnergyShield", out.stat("EnergyShield"));
-    env.db.state.set_stat("Armour", out.stat("Armour"));
+    env.db.state.set_stat("EnergyShield", es);
+    env.db.state.set_stat("Armour", armour);
     env.db.state.set_stat("Evasion", out.stat("Evasion"));
 }

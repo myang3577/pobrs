@@ -1,7 +1,7 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
-use pob_core::mod_db::{Mod, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 use super::modlib::round;
@@ -107,7 +107,8 @@ pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &
 }
 
 /// Names of modifiers that only change the defences of an armour piece.
-const LOCAL_DEFENCE_NAMES: [&str; 7] = [
+const LOCAL_DEFENCE_NAMES: [&str; 8] = [
+    "Defences",
     "Armour",
     "Evasion",
     "EnergyShield",
@@ -145,7 +146,8 @@ struct DefenceSpec<'a> {
 
 fn defence_value(spec: &DefenceSpec<'_>, mods: &[Mod], quality: f64) -> f64 {
     let flat = sum(mods, spec.base_names, ModType::Base);
-    let inc = sum(mods, spec.inc_names, ModType::Inc);
+    // Local `Defences` raises every defence of the piece (`calcLocal(modList, "Defences", "INC")`).
+    let inc = sum(mods, spec.inc_names, ModType::Inc) + sum(mods, &["Defences"], ModType::Inc);
     let scale = (1.0 + inc / 100.0) * (1.0 + quality / 100.0);
     let variance = spec.max - spec.min;
     let percentile = spec.percentile.unwrap_or_else(|| match spec.displayed {
@@ -235,6 +237,24 @@ fn armour_defences(
     }
 }
 
+/// Weapon accuracy only applies to attacks with that hand (`MainHandAttack`, `OffHandAttack`).
+fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
+    let condition = match slot {
+        "Weapon 1" => "MainHandAttack",
+        "Weapon 2" => "OffHandAttack",
+        _ => return mods,
+    };
+    mods.into_iter()
+        .map(|m| {
+            if m.name == "Accuracy" && m.flags.is_empty() && m.keyword_flags.is_empty() {
+                m.with_tag(ModTag::condition(condition))
+            } else {
+                m
+            }
+        })
+        .collect()
+}
+
 /// Processes one item. Returns the slot data and the modifiers that apply globally.
 pub(super) fn process(
     slot: &str,
@@ -263,12 +283,20 @@ pub(super) fn process(
             .into_iter()
             .partition(|m| is_local_defence(m, is_shield));
         slot_item.defences = Some(armour_defences(&parsed, stats, &local, is_shield));
+        let mut global = global;
+        if stats.movement_penalty > 0.0 {
+            global.push(
+                Mod::number("MovementSpeed", ModType::Inc, -stats.movement_penalty)
+                    .with_source(&source)
+                    .with_tag(ModTag::not_condition("IgnoreMovementPenalties")),
+            );
+        }
         (slot_item, global)
     } else if let Some(stats) = base_def.and_then(|d| d.weapon.as_ref()) {
         let (local, global): (Vec<_>, Vec<_>) = mods.into_iter().partition(weapon::is_local);
         let quality = f64::from(parsed.quality.unwrap_or(0));
         slot_item.weapon = Some(weapon::build(&item_type, stats, quality, &local));
-        (slot_item, global)
+        (slot_item, hand_conditions(slot, global))
     } else {
         (slot_item, mods)
     }

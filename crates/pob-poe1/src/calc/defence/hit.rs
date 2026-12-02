@@ -118,6 +118,53 @@ fn max_hit(env: &Env<'_>, out: &Poe1CalcOutput, kind: &str, pool: f64) -> f64 {
     round(hit)
 }
 
+/// Damage that the life, energy shield, and mana pools absorb before death, when a share of the
+/// damage hits mana first.
+fn total_pool(env: &Env<'_>, out: &Poe1CalcOutput, life_pool: f64) -> f64 {
+    let share = (env
+        .db
+        .sum(ModType::Base, &["DamageTakenFromManaBeforeLife"], &cfg())
+        / 100.0)
+        .clamp(0.0, 1.0);
+    let mana = out.stat("ManaUnreserved");
+    if share <= 0.0 || mana <= 0.0 {
+        return life_pool;
+    }
+    let mana_damage = mana / share;
+    let life_used = (1.0 - share) * mana_damage;
+    if life_pool <= life_used {
+        life_pool / (1.0 - share).max(f64::EPSILON)
+    } else {
+        mana_damage + life_pool - life_used
+    }
+}
+
+/// Sets `TotalNumberOfHits` and `TotalEHP` from the configured enemy hit damage.
+fn total_ehp(env: &Env<'_>, out: &mut Poe1CalcOutput, pool: f64) {
+    let mut incoming = 0.0;
+    let mut taken = 0.0;
+    for kind in DAMAGE_TYPES {
+        let raw = env.enemy.damage(kind).unwrap_or(0.0);
+        let damage = raw * env.enemy.crit_effect;
+        let resist = 1.0 - out.stat(&format!("{kind}Resist")).min(100.0) / 100.0;
+        let reduction = if kind == "Physical" {
+            physical_reduction(env, out, damage)
+        } else {
+            out.stat(&format!("Base{kind}DamageReduction"))
+        };
+        incoming += raw;
+        taken += damage * resist * (1.0 - reduction / 100.0) * damage_taken(env, kind);
+    }
+    if taken <= 0.0 {
+        return;
+    }
+    let hits = total_pool(env, out, pool) / taken;
+    out.set("totalEnemyDamageIn", incoming);
+    out.set("totalTakenHit", taken);
+    out.set("TotalNumberOfHits", hits);
+    out.set("TotalEHP", hits * incoming);
+}
+
 /// Sets evade chances, `PhysicalDamageReduction`, and the `MaximumHitTaken` stats.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     evade_chances(env, out);
@@ -137,6 +184,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
             .unwrap_or_else(|| out.stat("Life"))
     };
     let pool = life + out.stat("EnergyShield");
+    total_ehp(env, out, pool);
     for kind in DAMAGE_TYPES {
         let hit = max_hit(env, out, kind, pool);
         out.set(&format!("{kind}MaximumHitTaken"), hit);
