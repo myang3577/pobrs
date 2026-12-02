@@ -11,6 +11,8 @@ tasks:
       - task --list
 
   install:
+    aliases:
+      - i
     desc: Fetch Cargo and frontend dependencies, then install the repoctl pre-commit hook
     cmds:
       - task: install:deps
@@ -29,12 +31,12 @@ tasks:
     cmds:
       - cargo run -p pob-parity -- {{.CLI_ARGS}}
 
-  run:ui:
+  dev:ui:
     desc: Start the React/Vite UI development server
     cmds:
       - pnpm --dir ui dev
 
-  run:desktop:
+  dev:desktop:
     desc: Build the UI bundle and launch the native Tauri desktop app
     cmds:
       - task: build:ui
