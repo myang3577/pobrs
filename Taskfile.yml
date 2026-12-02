@@ -11,7 +11,15 @@ tasks:
       - task --list
 
   install:
-    desc: Fetch Cargo dependencies (supports extra args after --)
+    desc: Fetch Cargo dependencies, then install the repoctl pre-commit hook
+    cmds:
+      - task: install:deps
+        vars:
+          CLI_ARGS: "{{.CLI_ARGS}}"
+      - task: hooks:install
+
+  install:deps:
+    desc: Fetch Cargo dependencies without changing Git hooks (supports extra args after --)
     cmds:
       - cargo fetch {{.CLI_ARGS}}
 
@@ -55,3 +63,9 @@ tasks:
     cmds:
       - git push -u origin HEAD
       - gh pr create --fill-first -w
+
+  hooks:install:
+    desc: Install repoctl staged checks as the pre-commit hook
+    internal: true
+    cmds:
+      - repoctl hook install

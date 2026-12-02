@@ -19,7 +19,7 @@ task run
 From repo root:
 
 ```bash
-task install    # fetch Cargo dependencies
+task install    # fetch Cargo dependencies and install the staged pre-commit hook
 task run        # run the binary (pass args after --)
 task build      # build the release binary
 task test       # run Rust tests
@@ -32,6 +32,7 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
+  - `Repoctl` runs `repoctl check`.
   - `Rust` runs `task test` and `task build`.
 
 ## Repository checks
