@@ -211,6 +211,11 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         ]),
     ),
     ("deflection rating", n(&["DeflectionRating"])),
+    (
+        "amount of damage prevented by deflection",
+        n(&["DeflectEffect"]),
+    ),
+    ("reload speed", nf(&["ReloadSpeed"], ModFlags::ATTACK)),
     ("maximum rage", n(&["MaximumRage"])),
     ("effect of arcane surge on you", n(&["ArcaneSurgeEffect"])),
     ("effect of onslaught on you", n(&["OnslaughtEffect"])),

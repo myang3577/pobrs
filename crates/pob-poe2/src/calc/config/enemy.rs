@@ -84,6 +84,9 @@ fn seed_enemy_base(
         Mod::number("Evasion", ModType::More, -20.0)
             .with_source("Base")
             .with_tag(ModTag::condition("Blinded")),
+        Mod::number("Accuracy", ModType::More, -20.0)
+            .with_source("Base")
+            .with_tag(ModTag::condition("Blinded")),
     ]);
     seed_boss_presets(env, boss);
     let default_ele = match boss {

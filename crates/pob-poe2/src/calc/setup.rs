@@ -226,6 +226,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         base("CritChanceCap", CRIT_CHANCE_CAP),
         base("ChaosResist", 0.0),
         base("BaseBlockChanceMax", BASE_MAX_BLOCK),
+        base("BaseSpellBlockChanceMax", BASE_MAX_BLOCK),
         base("EnemyCurseLimit", 1.0),
         base("EnemyMarkLimit", 1.0),
         base("ShockStacksMax", 1.0),

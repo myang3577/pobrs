@@ -181,6 +181,22 @@ static SPECIALS: &[(&str, Special)] = &[
         "chance to hit with attacks can exceed 100%",
         Special::FlagSkillType("Condition:HitChanceCanExceed100", "Attack"),
     ),
+    (
+        "gain deflection rating equal to #% of evasion rating",
+        Special::Base(&["EvasionGainAsDeflection"]),
+    ),
+    (
+        "gain deflection rating equal to #% of armour",
+        Special::Base(&["ArmourGainAsDeflection"]),
+    ),
+    (
+        "chance to deflect is lucky",
+        Special::Flags(&["DeflectIsLucky"]),
+    ),
+    (
+        "prevent #% of damage from deflected hits",
+        Special::Base(&["DeflectEffect"]),
+    ),
 ];
 
 /// Reads the number of `line` for a `template` with one `#`. A template without `#` gives 0.
