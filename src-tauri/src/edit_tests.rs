@@ -2,6 +2,8 @@
 
 use serde_json::json;
 
+use pob_core::Game;
+
 use crate::ConfigValuePayload;
 use crate::build_view::ConfigKind;
 use crate::tests::loaded_state;
@@ -167,5 +169,46 @@ fn text_config_payload_deserializes_from_ui_json() -> TestResult {
             value: "Uber".to_owned()
         }
     );
+    Ok(())
+}
+
+#[test]
+fn desktop_allocates_and_previews_node_paths() -> TestResult {
+    let state = loaded_state()?;
+    state.toggle_passive_node(2)?;
+    let preview = state.preview_nodes_allocation(&[2, 3])?;
+    assert!(preview.allocated);
+    assert_eq!(preview.node_id, 3);
+    assert!(preview.deltas.iter().any(|delta| delta.stat == "Str"));
+    assert_eq!(
+        state.build_view()?.ok_or("missing view")?.allocated_nodes,
+        vec![1]
+    );
+
+    let view = state.allocate_passive_nodes(&[2, 3])?;
+    assert_eq!(view.allocated_nodes, vec![1, 2, 3]);
+    assert!(state.allocate_passive_nodes(&[2, 99]).is_err());
+    assert!(state.preview_nodes_allocation(&[]).is_err());
+    let after = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(after.allocated_nodes, vec![1, 2, 3]);
+    Ok(())
+}
+
+#[test]
+fn desktop_new_build_starts_clean_build_for_each_game() -> TestResult {
+    let state = loaded_state()?;
+    let poe1 = state.new_build(Game::Poe1)?;
+    assert_eq!(poe1.class_name.as_deref(), Some("Marauder"));
+    assert_eq!(poe1.level, 1);
+    assert_eq!(poe1.allocated_nodes, [] as [u32; 0]);
+    assert!(poe1.skills.is_empty() && poe1.items.is_empty());
+    assert!(poe1.evaluated);
+
+    let poe2 = state.new_build(Game::Poe2)?;
+    assert_eq!(poe2.class_name.as_deref(), Some("Warrior"));
+    assert!(!poe2.evaluated);
+    assert_eq!(state.status()?.active_game, Game::Poe2);
+    let exported = state.export_build()?;
+    assert!(exported.xml.starts_with("<PathOfBuilding2"));
     Ok(())
 }

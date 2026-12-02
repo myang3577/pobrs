@@ -1,0 +1,77 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import type { TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { describe, expect, it } from "vitest";
+import { shortestPathToAllocated } from "./tree-path";
+
+function node(id: number, kind: TreeNodeKind = "normal"): TreeNodeView {
+  return { id, kind, name: `n${id}`, stats: [], x: id, y: 0 };
+}
+
+const NODES = [
+  node(1),
+  node(2),
+  node(3),
+  node(4, "notable"),
+  node(5, "mastery"),
+  node(6, "start"),
+  node(7),
+  node(9),
+];
+
+// The chain 1-2-3-4 is the long route. The mastery 5 and the class start 6 are short cuts.
+const EDGES: readonly (readonly [number, number])[] = [
+  [1, 2],
+  [2, 3],
+  [3, 4],
+  [1, 5],
+  [5, 4],
+  [1, 6],
+  [6, 7],
+  [7, 4],
+];
+
+function pathTo(target: number, allocated: readonly number[]): readonly number[] {
+  return shortestPathToAllocated(target, new Set(allocated), NODES, EDGES);
+}
+
+describe(shortestPathToAllocated, () => {
+  it("returns only the target next to an allocated node", () => {
+    expect(pathTo(4, [3])).toStrictEqual([4]);
+    expect(pathTo(2, [1])).toStrictEqual([2]);
+  });
+
+  it("returns the nodes from the allocated side to the target", () => {
+    expect(pathTo(4, [1])).toStrictEqual([2, 3, 4]);
+    expect(pathTo(3, [1])).toStrictEqual([2, 3]);
+  });
+
+  it("starts from the nearest allocated node", () => {
+    expect(pathTo(4, [1, 2])).toStrictEqual([3, 4]);
+  });
+
+  it("returns only the target when no node is allocated", () => {
+    expect(pathTo(4, [])).toStrictEqual([4]);
+  });
+
+  it("returns only the target when no path exists", () => {
+    expect(pathTo(9, [1])).toStrictEqual([9]);
+    expect(pathTo(4, [9])).toStrictEqual([4]);
+  });
+
+  it("does not cross masteries or class starts", () => {
+    // Through 5 the path is [5, 4], through 6 and 7 it is [6, 7, 4]. Both are shorter than 3.
+    expect(pathTo(4, [1])).toStrictEqual([2, 3, 4]);
+    expect(pathTo(7, [1])).toStrictEqual([2, 3, 4, 7]);
+  });
+
+  it("returns only the target for a mastery or a class start", () => {
+    expect(pathTo(5, [4])).toStrictEqual([5]);
+    expect(pathTo(6, [1])).toStrictEqual([6]);
+  });
+
+  it("returns no node for an allocated target", () => {
+    expect(pathTo(1, [1])).toStrictEqual([]);
+  });
+});

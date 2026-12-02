@@ -7,8 +7,10 @@ import type { AppStatus, BuildSummary, BuildView, Game } from "../backend/types"
 import { GAMES, GAME_LABELS } from "../game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./BuildHeaderControls";
+import { ExportModal } from "./ExportModal";
 import type { JSX } from "react";
 import { statusBadge } from "../status-badge";
+import { useState } from "react";
 
 interface HeaderProps {
   readonly status: AppStatus | undefined;
@@ -16,6 +18,8 @@ interface HeaderProps {
   readonly edits: BuildEdits;
   readonly onSwitchGame: (game: Game) => void;
   readonly onOpenImport: () => void;
+  /** Starts a clean build of the active game. */
+  readonly onNewBuild: () => void;
 }
 
 /** Build badge text, or an empty string when the build is of another game. */
@@ -32,11 +36,23 @@ function buildBadge(
   return `${name || "Unknown class"} · Lv ${source.level}`;
 }
 
-/** Title, game switcher, build badge, inline character editors, data status, and quick actions. */
-function Header({ status, build, edits, onSwitchGame, onOpenImport }: HeaderProps): JSX.Element {
+/** Title, game switcher, build badge, inline character editors, data status, and actions. */
+function Header({
+  status,
+  build,
+  edits,
+  onSwitchGame,
+  onOpenImport,
+  onNewBuild,
+}: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
   const data = statusBadge(status?.loaded_games.includes(game) ?? false, "Loaded", "Not Loaded");
   const badge = buildBadge(build, status?.active_build, game);
+  const [exportOpen, setExportOpen] = useState(false);
+  const { exported } = edits;
+  async function openExport(): Promise<void> {
+    setExportOpen(await edits.handleExport());
+  }
   return (
     <header className="app-header">
       <div className="header-row">
@@ -58,8 +74,20 @@ function Header({ status, build, edits, onSwitchGame, onOpenImport }: HeaderProp
         {badge !== "" && <span className="badge build-badge">{badge}</span>}
         <span className={`badge data-status ${data.className}`}>Game data: {data.label}</span>
         <div className="header-actions">
+          <button type="button" onClick={onNewBuild}>
+            New Build
+          </button>
           <button type="button" onClick={onOpenImport}>
             Import Build
+          </button>
+          <button
+            type="button"
+            disabled={build === undefined}
+            onClick={() => {
+              void openExport();
+            }}
+          >
+            Export
           </button>
           <button type="button" onClick={onOpenImport}>
             Load Data
@@ -67,6 +95,14 @@ function Header({ status, build, edits, onSwitchGame, onOpenImport }: HeaderProp
         </div>
       </div>
       {build !== undefined && <BuildHeaderControls build={build} edits={edits} />}
+      {exportOpen && exported !== undefined && (
+        <ExportModal
+          exported={exported}
+          onClose={() => {
+            setExportOpen(false);
+          }}
+        />
+      )}
     </header>
   );
 }

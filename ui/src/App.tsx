@@ -47,6 +47,9 @@ function App({ client }: AppProps): JSX.Element {
         onOpenImport={() => {
           setTab("Import");
         }}
+        onNewBuild={() => {
+          void workbench.handleNewBuild(game);
+        }}
       />
       <div className="app-body">
         <Sidebar game={game} build={build} />

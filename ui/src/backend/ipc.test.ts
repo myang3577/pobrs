@@ -87,7 +87,8 @@ function responseFor(command: string): unknown {
     case "export_build": {
       return VALID_EXPORT;
     }
-    case "preview_node_toggle": {
+    case "preview_node_toggle":
+    case "preview_nodes_allocation": {
       return VALID_PREVIEW;
     }
     default: {
@@ -132,6 +133,9 @@ describe("ipc client", () => {
 
     await client.togglePassiveNode(42);
     await client.previewNodeToggle(42);
+    await client.allocatePassiveNodes([7, 8, 42]);
+    await client.previewNodesAllocation([7, 8, 42]);
+    await client.newBuild("poe2");
     await client.setBuildHeader({
       ascendancyName: "Occultist",
       bandit: "Alira",
@@ -155,6 +159,9 @@ describe("ipc client", () => {
     expect(invoke.mock.calls).toStrictEqual([
       ["toggle_passive_node", { nodeId: 42 }],
       ["preview_node_toggle", { nodeId: 42 }],
+      ["allocate_passive_nodes", { nodeIds: [7, 8, 42] }],
+      ["preview_nodes_allocation", { nodeIds: [7, 8, 42] }],
+      ["new_build", { game: "poe2" }],
       [
         "set_build_header",
         { ascendancyName: "Occultist", bandit: "Alira", className: "Witch", level: 95 },

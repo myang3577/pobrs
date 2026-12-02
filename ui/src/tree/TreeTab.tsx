@@ -7,14 +7,16 @@ interface TreeTabProps extends Omit<TreeCanvasProps, "tree"> {
   readonly tree: TreeGraphView | undefined;
 }
 
-/** Interactive passive tree. A click on a node allocates or unallocates it. */
+/** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
 function TreeTab({
   tree,
   allocated,
   hasBuild,
   buildRevision,
   onToggleNode,
+  onAllocatePath,
   onPreviewNode,
+  onPreviewPath,
 }: TreeTabProps): JSX.Element {
   return (
     <section aria-label="Tree" className="tab-panel">
@@ -31,7 +33,9 @@ function TreeTab({
           hasBuild={hasBuild}
           buildRevision={buildRevision}
           onToggleNode={onToggleNode}
+          onAllocatePath={onAllocatePath}
           onPreviewNode={onPreviewNode}
+          onPreviewPath={onPreviewPath}
         />
       )}
     </section>

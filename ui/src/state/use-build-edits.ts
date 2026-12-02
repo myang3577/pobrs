@@ -18,6 +18,8 @@ import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
 interface BuildEdits {
+  readonly handleAllocateNodes: (nodeIds: readonly number[]) => Promise<boolean>;
+  readonly handlePreviewNodes: (nodeIds: readonly number[]) => Promise<NodeDiffPreview>;
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
@@ -109,6 +111,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
       handleAddSkillGroup: async (label, slot) =>
         edit(async () => client.addSkillGroup(label, slot)),
+      handleAllocateNodes: async (nodeIds) =>
+        edit(async () => client.allocatePassiveNodes(nodeIds)),
       handleEquipCustomItem: async (slot, rawText) =>
         edit(async () => client.equipCustomItem(slot, rawText)),
       handleExport: async () =>
@@ -117,6 +121,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
           setNotice("Exported the active build.");
         }),
       handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
+      handlePreviewNodes: async (nodeIds) => client.previewNodesAllocation(nodeIds),
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
       handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),

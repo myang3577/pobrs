@@ -17,6 +17,8 @@ const FALLBACK_TIP_SIZE: Size = { height: 120, width: 280 };
 interface TreeTooltipProps {
   readonly hover: Hover;
   readonly containerSize: Size;
+  /** Points of the path to the node. 0 for an allocated node. */
+  readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
 }
 
@@ -45,6 +47,13 @@ function deltaClass(entry: StatDelta): string {
   return "diff-neg";
 }
 
+function pathLabel(length: number): string {
+  if (length === 1) {
+    return "Path: 1 point";
+  }
+  return `Path: ${length} points`;
+}
+
 function actionLabel(allocated: boolean): string {
   if (allocated) {
     return "Allocate";
@@ -52,8 +61,8 @@ function actionLabel(allocated: boolean): string {
   return "Unallocate";
 }
 
-/** Name, stat lines, and debounced allocation stat diff of the hovered node. */
-function TreeTooltip({ hover, containerSize, preview }: TreeTooltipProps): JSX.Element {
+/** Name, stat lines, path length, and debounced allocation stat diff of the hovered node. */
+function TreeTooltip({ hover, containerSize, pathLength, preview }: TreeTooltipProps): JSX.Element {
   const tipRef = useRef<HTMLDivElement>(null);
   const [tipSize, setTipSize] = useState<Size>(FALLBACK_TIP_SIZE);
 
@@ -68,7 +77,7 @@ function TreeTooltip({ hover, containerSize, preview }: TreeTooltipProps): JSX.E
         return next;
       });
     }
-  }, [hover.node.id, preview]);
+  }, [hover.node.id, pathLength, preview]);
 
   const pos = clampTooltipPosition(hover.point, tipSize, containerSize);
 
@@ -79,6 +88,7 @@ function TreeTooltip({ hover, containerSize, preview }: TreeTooltipProps): JSX.E
       {hover.node.stats.map((line) => (
         <div key={line}>{line}</div>
       ))}
+      {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
       {preview !== undefined && preview.deltas.length > 0 && (
         <div className="tree-diff">
           <div className="muted">{actionLabel(preview.allocated)}:</div>

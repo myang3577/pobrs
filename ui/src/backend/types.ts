@@ -162,6 +162,12 @@ interface IpcClient {
   /** The edit commands return the updated build view, calculated again. */
   togglePassiveNode: (nodeId: number) => Promise<BuildView>;
   previewNodeToggle: (nodeId: number) => Promise<NodeDiffPreview>;
+  /** Allocates all nodes in the active spec. Allocated nodes stay. */
+  allocatePassiveNodes: (nodeIds: readonly number[]) => Promise<BuildView>;
+  /** The combined stat change of allocating all nodes. The last ID is the target. */
+  previewNodesAllocation: (nodeIds: readonly number[]) => Promise<NodeDiffPreview>;
+  /** Replaces the active build with a clean level 1 build of the game. */
+  newBuild: (game: Game) => Promise<BuildView>;
   setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;

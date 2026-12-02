@@ -7,6 +7,8 @@ use pob_poe2::Poe2Engine;
 use serde::{Deserialize, Serialize};
 
 mod edit;
+mod new_build;
+mod passive_path;
 
 use crate::{
     AppError, BuildSummary, GameBundle, UnifiedCalcOutput, evaluate_build, import_build_input,

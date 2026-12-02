@@ -16,7 +16,7 @@ use crate::{AppError, BuildSummary, NodeDiffPreview, evaluate_build};
 const CUSTOM_MODS_INPUT: &str = "customMods";
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
-fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> {
+pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> {
     let index = usize::try_from(doc.active_spec.saturating_sub(1))
         .ok()
         .filter(|&index| index < doc.specs.len())
@@ -98,7 +98,7 @@ fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
     &mut doc.config_sets[index]
 }
 
-fn not_found(what: impl std::fmt::Display) -> AppError {
+pub(super) fn not_found(what: impl std::fmt::Display) -> AppError {
     AppError::NotFound(what.to_string())
 }
 
@@ -226,18 +226,22 @@ fn sync_bandit_config(doc: &mut BuildDocument, bandit: Option<&str>) {
 }
 
 impl AppState {
-    fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
+    pub(super) fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
         self.build
             .as_mut()
             .map(|(doc, _)| doc)
             .ok_or(AppError::NoActiveBuild)
     }
 
-    fn active_build_ref(&self) -> Result<&BuildDocument, AppError> {
+    pub(super) fn active_build_ref(&self) -> Result<&BuildDocument, AppError> {
         self.active_build().ok_or(AppError::NoActiveBuild)
     }
 
-    fn validate_node_exists(&self, doc: &BuildDocument, node_id: u32) -> Result<(), AppError> {
+    pub(super) fn validate_node_exists(
+        &self,
+        doc: &BuildDocument,
+        node_id: u32,
+    ) -> Result<(), AppError> {
         let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
         if let Some(bundle) = self.bundle(doc.game)
             && bundle

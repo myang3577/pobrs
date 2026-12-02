@@ -30,6 +30,7 @@ interface Workbench {
   readonly edits: BuildEdits;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (input: string) => Promise<void>;
+  readonly handleNewBuild: (game: Game) => Promise<void>;
   readonly handleLoadData: (game: Game, dir: string) => Promise<void>;
 }
 
@@ -178,7 +179,7 @@ function evaluationText(evaluated: boolean): string {
 function useActions(
   client: IpcClient,
   run: (action: Action) => Promise<void>,
-): Pick<Workbench, "handleImport" | "handleLoadData" | "handleSwitchGame"> {
+): Pick<Workbench, "handleImport" | "handleLoadData" | "handleNewBuild" | "handleSwitchGame"> {
   const handleSwitchGame = useCallback(
     async (game: Game) => {
       await run(async () => {
@@ -211,7 +212,16 @@ function useActions(
     },
     [client, run],
   );
-  return { handleImport, handleLoadData, handleSwitchGame };
+  const handleNewBuild = useCallback(
+    async (game: Game) => {
+      await run(async () => {
+        await client.newBuild(game);
+        return { notice: `Started a new ${GAME_LABELS[game]} build.`, treeGame: game };
+      });
+    },
+    [client, run],
+  );
+  return { handleImport, handleLoadData, handleNewBuild, handleSwitchGame };
 }
 
 /** Holds the backend state of the workbench and the actions that change it. */

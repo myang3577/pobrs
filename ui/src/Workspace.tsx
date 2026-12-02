@@ -61,7 +61,11 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       onToggleNode={(nodeId) => {
         void workbench.edits.handleToggleNode(nodeId);
       }}
+      onAllocatePath={(nodeIds) => {
+        void workbench.edits.handleAllocateNodes(nodeIds);
+      }}
       onPreviewNode={workbench.edits.handlePreviewNode}
+      onPreviewPath={workbench.edits.handlePreviewNodes}
     />
   ),
 };

@@ -1,7 +1,7 @@
 //! Tests for header, item, skill group, gem edits, and node hover diff preview.
 
 use pob_core::Game;
-use pob_core::build_xml::ConfigInput;
+use pob_core::build_xml::{BuildDocument, ConfigInput};
 
 use super::*;
 use crate::edit_tests::{doc, state_with};
@@ -333,4 +333,103 @@ fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
             .iter()
             .any(|d| d.stat == "TotalEHP" && (d.delta - 10_000.0).abs() < 1e-6)
     );
+}
+
+#[test]
+fn allocates_passive_nodes_idempotently_and_rejects_unknown_ids_before_mutating() -> TestResult {
+    let mut state = state_with(POE1_BUILD)?;
+    state.load_bundle(tests::bundle(Game::Poe1)?);
+
+    state.allocate_passive_nodes(&[1, 2, 2])?;
+    assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2]);
+    state.allocate_passive_nodes(&[2])?;
+    assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2]);
+
+    state.toggle_passive_node(2)?;
+    assert!(matches!(
+        state.allocate_passive_nodes(&[2, 999]),
+        Err(AppError::NotFound(_))
+    ));
+    assert_eq!(
+        doc(&state)?.specs[0].nodes,
+        vec![1],
+        "no partial allocation"
+    );
+    Ok(())
+}
+
+#[test]
+fn previews_nodes_allocation_without_mutating_build() -> TestResult {
+    let mut state = state_with(POE1_BUILD)?;
+    assert!(matches!(
+        state.preview_nodes_allocation(&[1, 2]),
+        Err(AppError::BundleNotLoaded(Game::Poe1))
+    ));
+    state.load_bundle(tests::bundle(Game::Poe1)?);
+
+    let preview = state.preview_nodes_allocation(&[1, 2])?;
+    assert!(preview.allocated);
+    assert_eq!(preview.node_id, 2);
+    assert!(
+        preview
+            .deltas
+            .iter()
+            .any(|d| d.stat == "Str" && (d.delta - 10.0).abs() < 1e-6)
+    );
+    assert_eq!(doc(&state)?.specs[0].nodes, vec![1]);
+
+    assert!(matches!(
+        state.preview_nodes_allocation(&[]),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.preview_nodes_allocation(&[2, 999]),
+        Err(AppError::NotFound(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn new_build_creates_clean_level_one_build_for_each_game() -> TestResult {
+    let mut state = state_with(POE1_BUILD)?;
+    state.new_build(Game::Poe2)?;
+    assert_eq!(state.active_game(), Game::Poe2);
+    let fresh = doc(&state)?;
+    assert_eq!(fresh.game, Game::Poe2);
+    assert_eq!(fresh.meta.level, 1);
+    assert_eq!(fresh.meta.class_name.as_deref(), Some("Warrior"));
+    assert_eq!(fresh.specs[0].tree_version.as_deref(), Some("0_5"));
+    assert_eq!(fresh.specs[0].nodes, Vec::<u32>::new());
+    assert_eq!(fresh.skill_sets[0].groups, Vec::new());
+    assert!(fresh.items.is_empty() && fresh.item_sets[0].slots.is_empty());
+    assert_eq!(fresh.config_sets[0].inputs, Vec::new());
+    assert_eq!(
+        state.status().active_build.map(|build| build.level),
+        Some(1)
+    );
+
+    state.new_build(Game::Poe1)?;
+    assert_eq!(state.active_game(), Game::Poe1);
+    let fresh = doc(&state)?;
+    assert_eq!(fresh.game, Game::Poe1);
+    assert_eq!(fresh.meta.class_name.as_deref(), Some("Marauder"));
+    assert_eq!(fresh.specs[0].tree_version.as_deref(), Some("3_30"));
+    assert_eq!(fresh.specs[0].class_id, Some(1));
+
+    let exported = state.export_build_xml()?;
+    assert_eq!(&BuildDocument::parse(&exported)?, doc(&state)?);
+    Ok(())
+}
+
+#[test]
+fn new_build_uses_loaded_tree_version_and_class_id() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(tests::bundle(Game::Poe1)?);
+    state.new_build(Game::Poe1)?;
+    let spec = &doc(&state)?.specs[0];
+    assert_eq!(spec.tree_version.as_deref(), Some("3_30"));
+    assert_eq!(spec.class_id, Some(1));
+    let preview = state.preview_nodes_allocation(&[2])?;
+    assert!(preview.deltas.iter().any(|d| d.stat == "Str"));
+    Ok(())
 }
