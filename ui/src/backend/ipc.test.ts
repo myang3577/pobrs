@@ -1,10 +1,14 @@
 // Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
+/* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIpcClient, errorMessage } from "./ipc";
@@ -17,10 +21,85 @@ afterEach(() => {
 type InvokeFn = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 type MockInvoke = Mock<InvokeFn>;
 
-/** Installs a Tauri `invoke` that resolves to an empty object. */
+const VALID_STATUS = {
+  active_build: null,
+  active_game: "poe1",
+  loaded_games: [],
+  poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },
+  poe2: { game: "poe2", target_tree_version: "0_5", upstream_repo: "pob2" },
+};
+
+const VALID_IMPORT = {
+  ascend_class_name: null,
+  class_name: "Marauder",
+  evaluated: false,
+  game: "poe1",
+  level: 90,
+  stats: {},
+  warnings: [],
+};
+
+const VALID_BUILD_VIEW = {
+  allocated_nodes: [1],
+  ascend_class_name: null,
+  bandit: null,
+  class_name: "Marauder",
+  config: [],
+  evaluated: true,
+  flags: {},
+  game: "poe1",
+  items: [],
+  level: 90,
+  main_socket_group: 1,
+  notes: "",
+  skills: [],
+  stats: { Life: 100 },
+  strings: {},
+  warnings: [],
+};
+
+const VALID_TREE = {
+  edges: [[1, 2]],
+  nodes: [{ id: 1, kind: "start", name: "Start", stats: [], x: 0, y: 0 }],
+  version: "3_30",
+};
+
+const VALID_EXPORT = { share_code: "abc", xml: "<PathOfBuilding/>" };
+const VALID_PREVIEW = {
+  allocated: true,
+  deltas: [{ after: 110, before: 100, delta: 10, stat: "Life" }],
+  node_id: 2,
+};
+
+function responseFor(command: string): unknown {
+  switch (command) {
+    case "get_app_status":
+    case "switch_game":
+    case "load_game_data": {
+      return VALID_STATUS;
+    }
+    case "import_build": {
+      return VALID_IMPORT;
+    }
+    case "get_tree_viewport_data": {
+      return VALID_TREE;
+    }
+    case "export_build": {
+      return VALID_EXPORT;
+    }
+    case "preview_node_toggle": {
+      return VALID_PREVIEW;
+    }
+    default: {
+      return VALID_BUILD_VIEW;
+    }
+  }
+}
+
+/** Installs a Tauri `invoke` that resolves to valid shaped payloads for each command. */
 function installInvoke(): MockInvoke {
   const invoke: MockInvoke = vi.fn<InvokeFn>();
-  invoke.mockResolvedValue({});
+  invoke.mockImplementation(async (command) => responseFor(command));
   Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
   return invoke;
 }
@@ -47,11 +126,25 @@ describe("ipc client", () => {
     ]);
   });
 
-  it("calls the edit and export commands with camelCase arguments", async () => {
+  it("calls the edit, preview, and export commands with camelCase arguments", async () => {
     const invoke = installInvoke();
     const client = createIpcClient();
 
     await client.togglePassiveNode(42);
+    await client.previewNodeToggle(42);
+    await client.setBuildHeader({
+      ascendancyName: "Occultist",
+      bandit: "Alira",
+      className: "Witch",
+      level: 95,
+    });
+    await client.setMainSocketGroup(2);
+    await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
+    await client.unequipSlot("Ring 2");
+    await client.addSkillGroup("Aura", "Helmet");
+    await client.removeSkillGroup(1);
+    await client.addGem({ groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 });
+    await client.setSkillGroupFullDps(0, true);
     await client.toggleSkillGroup(1);
     await client.toggleGem(1, 2);
     await client.setConfigInput("enemyLevel", { type: "number", value: 84 });
@@ -61,6 +154,18 @@ describe("ipc client", () => {
 
     expect(invoke.mock.calls).toStrictEqual([
       ["toggle_passive_node", { nodeId: 42 }],
+      ["preview_node_toggle", { nodeId: 42 }],
+      [
+        "set_build_header",
+        { ascendancyName: "Occultist", bandit: "Alira", className: "Witch", level: 95 },
+      ],
+      ["set_main_socket_group", { mainSocketGroup: 2 }],
+      ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
+      ["unequip_slot", { slot: "Ring 2" }],
+      ["add_skill_group", { label: "Aura", slot: "Helmet" }],
+      ["remove_skill_group", { groupIndex: 1 }],
+      ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
+      ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
       ["toggle_skill_group", { groupIndex: 1 }],
       ["toggle_gem", { gemIndex: 2, groupIndex: 1 }],
       ["set_config_input", { name: "enemyLevel", value: { type: "number", value: 84 } }],
@@ -76,6 +181,37 @@ describe("ipc client", () => {
     invoke.mockResolvedValue(JSON.parse("null"));
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     await expect(createIpcClient().getBuildView()).resolves.toBeUndefined();
+  });
+
+  it("rejects malformed Tauri IPC payloads with descriptive errors", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+
+    invoke.mockResolvedValueOnce({ ...VALID_STATUS, active_game: "poe3" });
+    await expect(client.getAppStatus()).rejects.toThrow(
+      "Invalid IPC response for get_app_status: expected 'active_game' to be 'poe1' or 'poe2'",
+    );
+
+    invoke.mockResolvedValueOnce("not an object");
+    await expect(client.getBuildView()).rejects.toThrow(
+      "Invalid IPC response for get_build_view: expected response to be an object",
+    );
+
+    invoke.mockResolvedValueOnce({ edges: [], nodes: "bad", version: "3_30" });
+    await expect(client.getTreeViewportData("poe1")).rejects.toThrow(
+      "Invalid IPC response for get_tree_viewport_data: expected 'nodes' to be an array",
+    );
+
+    invoke.mockResolvedValueOnce({ share_code: 123, xml: "<PathOfBuilding/>" });
+    await expect(client.exportBuild()).rejects.toThrow(
+      "Invalid IPC response for export_build: expected 'share_code' to be a string",
+    );
+
+    invoke.mockResolvedValueOnce({ allocated: true, deltas: [], node_id: "bad" });
+    await expect(client.previewNodeToggle(1)).rejects.toThrow(
+      "Invalid IPC response for preview_node_toggle: expected 'node_id' to be a finite number",
+    );
   });
 
   it("falls back to the mock outside Tauri", async () => {

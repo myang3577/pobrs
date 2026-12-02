@@ -64,13 +64,13 @@ Line 2 &lt;b&gt; &amp; more</Notes>
 const MINIMAL_XML: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
 
-fn state_with(xml: &str) -> Result<AppState, AppError> {
+pub(super) fn state_with(xml: &str) -> Result<AppState, AppError> {
     let mut state = AppState::new();
     state.import_build(xml)?;
     Ok(state)
 }
 
-fn doc(state: &AppState) -> Result<&BuildDocument, AppError> {
+pub(super) fn doc(state: &AppState) -> Result<&BuildDocument, AppError> {
     state.active_build().ok_or(AppError::NoActiveBuild)
 }
 

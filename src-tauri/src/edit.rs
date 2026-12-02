@@ -1,8 +1,8 @@
-//! Tauri commands that edit the active build and export it.
+//! Tauri commands that edit the active build, preview passive nodes, and export.
 //!
 //! Each edit returns the updated [`BuildView`], so one round trip refreshes the whole UI.
 
-use pob_app::{AppError, AppState};
+use pob_app::{AppError, AppState, NodeDiffPreview};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -50,6 +50,71 @@ impl DesktopState {
         self.edit(|state| state.toggle_passive_node(node_id))
     }
 
+    pub(crate) fn preview_node_toggle(&self, node_id: u32) -> Result<NodeDiffPreview, String> {
+        self.lock()?
+            .preview_node_toggle(node_id)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn set_build_header(
+        &self,
+        level: u32,
+        class_name: &str,
+        ascendancy_name: Option<String>,
+        bandit: Option<String>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_build_header(level, class_name, ascendancy_name, bandit))
+    }
+
+    pub(crate) fn set_main_socket_group(
+        &self,
+        main_socket_group: u32,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_main_socket_group(main_socket_group))
+    }
+
+    pub(crate) fn equip_custom_item(
+        &self,
+        slot: &str,
+        raw_text: &str,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.equip_custom_item(slot, raw_text))
+    }
+
+    pub(crate) fn unequip_slot(&self, slot: &str) -> Result<BuildView, String> {
+        self.edit(|state| state.unequip_slot(slot))
+    }
+
+    pub(crate) fn add_skill_group(
+        &self,
+        label: Option<String>,
+        slot: Option<String>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.add_skill_group(label, slot))
+    }
+
+    pub(crate) fn remove_skill_group(&self, group_index: usize) -> Result<BuildView, String> {
+        self.edit(|state| state.remove_skill_group(group_index))
+    }
+
+    pub(crate) fn add_gem(
+        &self,
+        group_index: usize,
+        name_spec: &str,
+        level: u32,
+        quality: u32,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.add_gem(group_index, name_spec, level, quality))
+    }
+
+    pub(crate) fn set_skill_group_full_dps(
+        &self,
+        group_index: usize,
+        include_in_full_dps: bool,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_skill_group_full_dps(group_index, include_in_full_dps))
+    }
+
     pub(crate) fn toggle_skill_group(&self, group_index: usize) -> Result<BuildView, String> {
         self.edit(|state| state.toggle_skill_group(group_index))
     }
@@ -93,6 +158,105 @@ pub(crate) async fn toggle_passive_node(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.toggle_passive_node(node_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn preview_node_toggle(
+    node_id: u32,
+    state: State<'_, DesktopState>,
+) -> Result<NodeDiffPreview, String> {
+    run_blocking(state, move |desktop| desktop.preview_node_toggle(node_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn set_build_header(
+    level: u32,
+    class_name: String,
+    ascendancy_name: Option<String>,
+    bandit: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_build_header(level, &class_name, ascendancy_name, bandit)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_main_socket_group(
+    main_socket_group: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_main_socket_group(main_socket_group)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn equip_custom_item(
+    slot: String,
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.equip_custom_item(&slot, &raw_text)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn unequip_slot(
+    slot: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.unequip_slot(&slot)).await
+}
+
+#[tauri::command]
+pub(crate) async fn add_skill_group(
+    label: Option<String>,
+    slot: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.add_skill_group(label, slot)).await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_skill_group(
+    group_index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.remove_skill_group(group_index)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn add_gem(
+    group_index: usize,
+    name_spec: String,
+    level: u32,
+    quality: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.add_gem(group_index, &name_spec, level, quality)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_skill_group_full_dps(
+    group_index: usize,
+    include_in_full_dps: bool,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_skill_group_full_dps(group_index, include_in_full_dps)
+    })
+    .await
 }
 
 #[tauri::command]

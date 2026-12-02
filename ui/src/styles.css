@@ -32,6 +32,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -93,11 +94,37 @@ label.check {
 
 .app-header {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.5rem;
   padding: 0.5rem 1rem;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
+}
+
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-editors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-field {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.header-level {
+  width: 4.5rem;
 }
 
 .app-header h1 {
@@ -275,10 +302,21 @@ th button {
 }
 
 .skill-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
   padding: 0.5rem 0.75rem;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 4px;
+}
+
+.skill-group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .skill-group h3 {
@@ -287,30 +325,76 @@ th button {
   margin: 0;
 }
 
+.skill-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.add-gem-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.inline-num {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.inline-num input {
+  width: 4.5rem;
+}
+
 .skill-group.warn,
 .skill-group li.warn {
   opacity: 0.6;
 }
 
+.equip-custom-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
 .items-panel {
-  flex-direction: row;
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  min-height: 0;
 }
 
 .item-list {
-  width: 260px;
+  width: 320px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.item-list button {
   display: flex;
   flex-direction: column;
-  width: 100%;
+  gap: 0.35rem;
+}
+
+.item-row {
+  display: flex;
+  gap: 0.35rem;
+  align-items: stretch;
+}
+
+.item-select {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   text-align: left;
 }
 
-.item-list button[aria-pressed="true"] {
+.item-select[aria-pressed="true"] {
   border-color: var(--accent);
 }
 
@@ -373,4 +457,19 @@ td {
   border: 1px solid var(--accent);
   border-radius: 4px;
   pointer-events: none;
+}
+
+.tree-diff {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.diff-pos {
+  color: var(--ok);
+}
+
+.diff-neg {
+  color: var(--danger);
 }

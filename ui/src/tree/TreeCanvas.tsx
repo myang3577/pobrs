@@ -1,11 +1,15 @@
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable eslint/max-statements */
+
+import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
-import type { TreeGraphView } from "../backend/types";
 import { TreeToolbar } from "./TreeToolbar";
 import { TreeTooltip } from "./TreeTooltip";
 import type { ViewTransform } from "./tree-geometry";
 import { fitTransform } from "./tree-geometry";
 import { useCanvasSize } from "./use-canvas-size";
+import { useNodeDiff } from "./use-node-diff";
 import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreePointer } from "./use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
@@ -13,24 +17,36 @@ import { useTreeSearch } from "./use-tree-search";
 interface TreeCanvasProps {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
+  readonly hasBuild: boolean;
   /** Called with the id of a node that the user clicks. */
   readonly onToggleNode: (nodeId: number) => void;
+  readonly onPreviewNode?: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
 }
 
-/** Canvas with pan, zoom, search highlight, hover tooltip, and click to toggle a node. */
-function TreeCanvas({ tree, allocated, onToggleNode }: TreeCanvasProps): JSX.Element {
+/** Canvas with pan, zoom, search highlight, hover diff tooltip, and click to toggle a node. */
+function TreeCanvas({
+  tree,
+  allocated,
+  hasBuild,
+  onToggleNode,
+  onPreviewNode,
+}: TreeCanvasProps): JSX.Element {
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const size = useCanvasSize(canvasRef);
+  const size = useCanvasSize(stageRef);
   const fit = useMemo(() => fitTransform(tree.nodes, size), [tree, size]);
   const [custom, setCustom] = useState<ViewTransform>();
   const view = custom ?? fit;
   const search = useTreeSearch(tree.nodes);
   const pointer = useTreePointer({
+    canvasRef,
+    fit,
     nodes: tree.nodes,
     onNodeClick: onToggleNode,
     setView: setCustom,
     view,
   });
+  const preview = useNodeDiff(pointer.hover?.node.id, hasBuild, onPreviewNode);
   useTreeDrawing(canvasRef, {
     allocated,
     hoverId: pointer.hover?.node.id,
@@ -52,14 +68,16 @@ function TreeCanvas({ tree, allocated, onToggleNode }: TreeCanvasProps): JSX.Ele
         onQuery={search.handleQuery}
         onReset={handleReset}
       />
-      <div className="tree-stage">
+      <div ref={stageRef} className="tree-stage">
         <canvas
           ref={canvasRef}
           aria-label="Passive tree"
           className="tree-canvas"
           {...pointer.handlers}
         />
-        {pointer.hover !== undefined && <TreeTooltip hover={pointer.hover} />}
+        {pointer.hover !== undefined && (
+          <TreeTooltip hover={pointer.hover} containerSize={size} preview={preview} />
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,15 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, ConfigValue, ExportedBuild, IpcClient } from "../backend/types";
+import type {
+  AddGemInput,
+  BuildView,
+  ConfigValue,
+  ExportedBuild,
+  IpcClient,
+  NodeDiffPreview,
+  SetBuildHeaderInput,
+} from "../backend/types";
 import { useCallback, useMemo, useState } from "react";
 import { errorMessage } from "../backend/ipc";
 
@@ -9,9 +17,21 @@ import { errorMessage } from "../backend/ipc";
 interface BuildEdits {
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
+  readonly handleAddGem: (input: AddGemInput) => Promise<void>;
+  readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<void>;
+  readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<void>;
+  readonly handlePreviewNode: (nodeId: number) => Promise<NodeDiffPreview>;
+  readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<void>;
+  readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<void>;
+  readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<void>;
+  readonly handleSetSkillGroupFullDps: (
+    groupIndex: number,
+    includeInFullDps: boolean,
+  ) => Promise<void>;
   readonly handleToggleNode: (nodeId: number) => Promise<void>;
   readonly handleToggleGroup: (groupIndex: number) => Promise<void>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<void>;
+  readonly handleUnequipSlot: (slot: string) => Promise<void>;
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<void>;
   readonly handleSaveNotes: (notes: string) => Promise<void>;
   readonly handleExport: () => Promise<void>;
@@ -69,17 +89,39 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
     }
     return {
       exported: currentExport(entry, build),
+      handleAddGem: async (input) => {
+        await edit(async () => client.addGem(input));
+      },
+      handleAddSkillGroup: async (label, slot) => {
+        await edit(async () => client.addSkillGroup(label, slot));
+      },
+      handleEquipCustomItem: async (slot, rawText) => {
+        await edit(async () => client.equipCustomItem(slot, rawText));
+      },
       handleExport: async () => {
         await run(async () => {
           setEntry({ build, exported: await client.exportBuild() });
           setNotice("Exported the active build.");
         });
       },
+      handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
+      handleRemoveSkillGroup: async (groupIndex) => {
+        await edit(async () => client.removeSkillGroup(groupIndex));
+      },
       handleSaveNotes: async (notes) => {
         await edit(async () => client.updateNotes(notes));
       },
+      handleSetBuildHeader: async (input) => {
+        await edit(async () => client.setBuildHeader(input));
+      },
       handleSetConfig: async (name, value) => {
         await edit(async () => client.setConfigInput(name, value));
+      },
+      handleSetMainSocketGroup: async (mainSocketGroup) => {
+        await edit(async () => client.setMainSocketGroup(mainSocketGroup));
+      },
+      handleSetSkillGroupFullDps: async (groupIndex, includeInFullDps) => {
+        await edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps));
       },
       handleToggleGem: async (groupIndex, gemIndex) => {
         await edit(async () => client.toggleGem(groupIndex, gemIndex));
@@ -89,6 +131,9 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       },
       handleToggleNode: async (nodeId) => {
         await edit(async () => client.togglePassiveNode(nodeId));
+      },
+      handleUnequipSlot: async (slot) => {
+        await edit(async () => client.unequipSlot(slot));
       },
     };
   }, [build, client, entry, run, setBuild, setNotice]);

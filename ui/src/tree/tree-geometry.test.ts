@@ -1,8 +1,8 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+import { clampTooltipPosition, findNodeAt, fitTransform, panBy, zoomAt } from "./tree-geometry";
 import { describe, expect, it } from "vitest";
-import { findNodeAt, fitTransform, panBy, zoomAt } from "./tree-geometry";
 import type { TreeNodeView } from "../backend/types";
 
 function node(id: number, x: number, y: number): TreeNodeView {
@@ -54,5 +54,23 @@ describe("tree geometry", () => {
     const closeNodes = [node(1, 0, 0), node(2, 10, 0)];
     expect(findNodeAt(closeNodes, view, { x: 7, y: 0 })?.id).toBe(2);
     expect(findNodeAt(closeNodes, view, { x: 3, y: 0 })?.id).toBe(1);
+  });
+
+  it("clamps tooltip coordinates inside the container bounding box", () => {
+    const pos = clampTooltipPosition(
+      { x: 780, y: 580 },
+      { height: 120, width: 280 },
+      { height: 600, width: 800 },
+    );
+    expect(pos.left).toBe(512);
+    expect(pos.top).toBe(472);
+
+    const smallContainer = clampTooltipPosition(
+      { x: 100, y: 100 },
+      { height: 200, width: 300 },
+      { height: 150, width: 200 },
+    );
+    expect(smallContainer.left).toBe(8);
+    expect(smallContainer.top).toBe(8);
   });
 });

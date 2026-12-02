@@ -132,5 +132,22 @@ function findNodeAt(
   );
 }
 
-export { findNodeAt, fitTransform, NODE_RADIUS, panBy, project, zoomAt };
+const TOOLTIP_OFFSET = 14;
+const TOOLTIP_PADDING = 8;
+
+/** Clamps tooltip coordinates within the container bounding box so it never clips off-edge. */
+function clampTooltipPosition(
+  point: Point,
+  tipSize: Size,
+  containerSize: Size,
+): { readonly left: number; readonly top: number } {
+  const maxLeft = Math.max(TOOLTIP_PADDING, containerSize.width - tipSize.width - TOOLTIP_PADDING);
+  const maxTop = Math.max(TOOLTIP_PADDING, containerSize.height - tipSize.height - TOOLTIP_PADDING);
+  return {
+    left: Math.min(maxLeft, Math.max(TOOLTIP_PADDING, point.x + TOOLTIP_OFFSET)),
+    top: Math.min(maxTop, Math.max(TOOLTIP_PADDING, point.y + TOOLTIP_OFFSET)),
+  };
+}
+
+export { clampTooltipPosition, findNodeAt, fitTransform, NODE_RADIUS, panBy, project, zoomAt };
 export type { Point, Size, ViewTransform };

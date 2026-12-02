@@ -20,7 +20,21 @@ import type {
   TreeGraphView,
   TreeNodeKind,
 } from "./types";
-import { exportOf, recalculate, setConfig, toggleGem, toggleGroup, toggleNode } from "./mock-edits";
+import {
+  addGem,
+  addSkillGroup,
+  equipCustomItem,
+  exportOf,
+  removeSkillGroup,
+  setConfig,
+  setHeader,
+  setMainSocketGroup,
+  setSkillGroupFullDps,
+  toggleGem,
+  toggleGroup,
+  unequipSlot,
+} from "./mock-edits";
+import { previewNodeDiff, recalculate, toggleNode } from "./mock-stats";
 
 const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
 
@@ -113,6 +127,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
   return {
     allocated_nodes: [1, 2, 3, 4],
     ascend_class_name: ascendClassName,
+    bandit: null,
     class_name: className,
     config: [
       { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },
@@ -130,10 +145,12 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
       },
     ],
     level: 90,
+    main_socket_group: 1,
     notes: "Demo build notes.\nPassive points: 120",
     skills: [
       {
         enabled: true,
+        include_in_full_dps: false,
         slot: "Weapon 1",
         label: "Main",
         gems: [
@@ -157,7 +174,9 @@ function requireBuild(state: MockState): BuildView {
 
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
 function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): BuildView {
-  const next = recalculate(edit(requireBuild(state)), BASE_STATS["Life"] ?? 0);
+  const current = requireBuild(state);
+  const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
+  const next = recalculate(edit(current), baseStats);
   state.build = next;
   return next;
 }
@@ -214,18 +233,38 @@ function loadInto(state: MockState, game: Game, dir: string): AppStatus {
 function createMockClient(): IpcClient {
   const state: MockState = { activeGame: "poe1", build: undefined, loaded: new Set() };
   return {
+    addGem: async (input) => applyEdit(state, (build) => addGem(build, input)),
+    addSkillGroup: async (label, slot) =>
+      applyEdit(state, (build) => addSkillGroup(build, label, slot)),
+    equipCustomItem: async (slot, rawText) =>
+      applyEdit(state, (build) => equipCustomItem(build, slot, rawText)),
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
     exportBuild: async () => exportOf(requireBuild(state)),
+    previewNodeToggle: async (nodeId) => {
+      const build = requireBuild(state);
+      if (!state.loaded.has(build.game)) {
+        throw new Error(`no game data loaded for ${build.game}`);
+      }
+      return previewNodeDiff(build, nodeId, { ...BASE_STATS, ...GAME_STATS[build.game] });
+    },
+    removeSkillGroup: async (groupIndex) =>
+      applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
+    setBuildHeader: async (input) => applyEdit(state, (build) => setHeader(build, input)),
     setConfigInput: async (name, value) =>
       applyEdit(state, (build) => setConfig(build, name, value)),
+    setMainSocketGroup: async (mainSocketGroup) =>
+      applyEdit(state, (build) => setMainSocketGroup(build, mainSocketGroup)),
+    setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
+      applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleGem: async (groupIndex, gemIndex) =>
       applyEdit(state, (build) => toggleGem(build, groupIndex, gemIndex)),
     togglePassiveNode: async (nodeId) => applyEdit(state, (build) => toggleNode(build, nodeId)),
     toggleSkillGroup: async (groupIndex) =>
       applyEdit(state, (build) => toggleGroup(build, groupIndex)),
+    unequipSlot: async (slot) => applyEdit(state, (build) => unequipSlot(build, slot)),
     updateNotes: async (notes) => applyEdit(state, (build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     switchGame: async (game) => {

@@ -1,3 +1,6 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -99,6 +102,7 @@ interface TreeRequest {
   readonly client: IpcClient;
   readonly game: Game | undefined;
   readonly loaded: boolean;
+  readonly revision: number;
 }
 
 async function fetchTree(request: TreeRequest): Promise<TreeEntry | undefined> {
@@ -115,12 +119,12 @@ function useTree(
   onError: (message: string) => void,
 ): TreeGraphView | undefined {
   const [entry, setEntry] = useState<TreeEntry>();
-  const { client, game, loaded } = request;
+  const { client, game, loaded, revision } = request;
   useEffect(() => {
     let current = true;
     async function load(): Promise<void> {
       try {
-        const next = await fetchTree({ client, game, loaded });
+        const next = await fetchTree({ client, game, loaded, revision });
         if (current && next !== undefined) {
           setEntry(next);
         }
@@ -134,7 +138,7 @@ function useTree(
     return (): void => {
       current = false;
     };
-  }, [client, game, loaded, onError]);
+  }, [client, game, loaded, onError, revision]);
   if (!loaded || entry === undefined || entry.game !== game) {
     return undefined;
   }
@@ -151,6 +155,7 @@ function evaluationText(evaluated: boolean): string {
 function useActions(
   client: IpcClient,
   run: (action: Action) => Promise<void>,
+  bumpTreeRevision: () => void,
 ): Pick<Workbench, "handleImport" | "handleLoadData" | "handleSwitchGame"> {
   const handleSwitchGame = useCallback(
     async (game: Game) => {
@@ -165,21 +170,23 @@ function useActions(
     async (input: string) => {
       await run(async () => {
         const summary = await client.importBuild(input);
+        bumpTreeRevision();
         const name = summary.ascend_class_name ?? summary.class_name ?? "build";
         const state = evaluationText(summary.evaluated);
         return `Imported ${GAME_LABELS[summary.game]} ${name}, level ${summary.level} (${state}).`;
       });
     },
-    [client, run],
+    [bumpTreeRevision, client, run],
   );
   const handleLoadData = useCallback(
     async (game: Game, dir: string) => {
       await run(async () => {
         await client.loadGameData(game, dir);
+        bumpTreeRevision();
         return `Loaded ${GAME_LABELS[game]} game data.`;
       });
     },
-    [client, run],
+    [bumpTreeRevision, client, run],
   );
   return { handleImport, handleLoadData, handleSwitchGame };
 }
@@ -188,10 +195,14 @@ function useActions(
 function useWorkbench(client: IpcClient): Workbench {
   const { build, refresh, setBuild, status } = useSnapshot(client);
   const { error, notice, run, setError, setNotice } = useBanners(refresh);
+  const [treeRevision, setTreeRevision] = useState(0);
+  const bumpTreeRevision = useCallback(() => {
+    setTreeRevision((prev) => prev + 1);
+  }, []);
   const game = status?.active_game;
   const loaded = game !== undefined && (status?.loaded_games.includes(game) ?? false);
-  const tree = useTree({ client, game, loaded }, setError);
-  const actions = useActions(client, run);
+  const tree = useTree({ client, game, loaded, revision: treeRevision }, setError);
+  const actions = useActions(client, run, bumpTreeRevision);
   const edits = useBuildEdits({ build, client, setBuild, setError, setNotice });
   return { ...actions, build, edits, error, notice, status, tree };
 }

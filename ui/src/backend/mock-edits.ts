@@ -1,29 +1,108 @@
 // The demo edits mirror the Rust commands, including their error text.
-/* oxlint-disable eslint/no-ternary */
-
-// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BuildView, ConfigValue, ExportedBuild, SkillGroupView } from "./types";
+import type {
+  AddGemInput,
+  BuildView,
+  ConfigValue,
+  ExportedBuild,
+  SetBuildHeaderInput,
+  SkillGroupView,
+} from "./types";
 
-const DEMO_ALLOCATED_COUNT = 4;
-const LIFE_PER_NODE = 10;
-
-/** Recalculates the demo stats. Each node beyond the demo allocation adds life. */
-function recalculate(build: BuildView, baseLife: number): BuildView {
-  if (!build.evaluated) {
-    return build;
-  }
-  const extraNodes = build.allocated_nodes.length - DEMO_ALLOCATED_COUNT;
-  return { ...build, stats: { ...build.stats, Life: baseLife + extraNodes * LIFE_PER_NODE } };
+function itemTitleFromRaw(raw: string): string {
+  const lines = raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("Rarity:"));
+  return lines.slice(0, 2).join(" — ") || "Custom Item";
 }
 
-function toggleNode(build: BuildView, nodeId: number): BuildView {
-  const allocated = build.allocated_nodes.includes(nodeId)
-    ? build.allocated_nodes.filter((id) => id !== nodeId)
-    : [...build.allocated_nodes, nodeId];
-  return { ...build, allocated_nodes: allocated };
+function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
+  if (game !== "poe1" || bandit === null) {
+    return null;
+  }
+  const trimmed = bandit.trim();
+  if (trimmed === "" || trimmed === "None" || trimmed === "Eramir") {
+    return null;
+  }
+  if (trimmed === "Alira" || trimmed === "Kraityn" || trimmed === "Oak") {
+    return trimmed;
+  }
+  throw new Error(`unknown bandit '${trimmed}'`);
+}
+
+function normalizeOptional(value: string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed === "None") {
+    return null;
+  }
+  return trimmed;
+}
+
+function setHeader(build: BuildView, input: SetBuildHeaderInput): BuildView {
+  const trimmedClass = input.className.trim();
+  if (trimmedClass === "") {
+    throw new Error("class name is empty");
+  }
+  const clampedLevel = Math.min(100, Math.max(1, Math.round(input.level)));
+  return {
+    ...build,
+    ascend_class_name: normalizeOptional(input.ascendancyName),
+    bandit: normalizeBandit(build.game, input.bandit),
+    class_name: trimmedClass,
+    level: clampedLevel,
+  };
+}
+
+function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildView {
+  if (mainSocketGroup < 1 || build.skills[mainSocketGroup - 1] === undefined) {
+    throw new Error(`skill group ${mainSocketGroup - 1} not found in the active build`);
+  }
+  return { ...build, main_socket_group: mainSocketGroup };
+}
+
+function replaceSlotItem(
+  items: BuildView["items"],
+  slot: string,
+  nextItem: BuildView["items"][number],
+): BuildView["items"] {
+  if (items.some((item) => item.slot === slot)) {
+    return items.map((item) => {
+      if (item.slot === slot) {
+        return nextItem;
+      }
+      return item;
+    });
+  }
+  return [...items, nextItem];
+}
+
+function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
+  const trimmedSlot = slot.trim();
+  const trimmedText = rawText.trim();
+  if (trimmedSlot === "" || trimmedText === "") {
+    throw new Error("item slot or text is empty");
+  }
+  const nextItem = {
+    raw: trimmedText,
+    slot: trimmedSlot,
+    title: itemTitleFromRaw(trimmedText),
+  };
+  return { ...build, items: replaceSlotItem(build.items, trimmedSlot, nextItem) };
+}
+
+function unequipSlot(build: BuildView, slot: string): BuildView {
+  const trimmedSlot = slot.trim();
+  if (!build.items.some((item) => item.slot === trimmedSlot)) {
+    throw new Error(`item slot ${trimmedSlot} not found in the active build`);
+  }
+  return { ...build, items: build.items.filter((item) => item.slot !== trimmedSlot) };
 }
 
 function updateGroup(
@@ -34,8 +113,70 @@ function updateGroup(
   if (build.skills[groupIndex] === undefined) {
     throw new Error(`skill group ${groupIndex} not found in the active build`);
   }
-  const skills = build.skills.map((group, index) => (index === groupIndex ? update(group) : group));
+  const skills = build.skills.map((group, index) => {
+    if (index === groupIndex) {
+      return update(group);
+    }
+    return group;
+  });
   return { ...build, skills };
+}
+
+function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
+  const nextGroup: SkillGroupView = {
+    enabled: true,
+    gems: [],
+    include_in_full_dps: false,
+    label: normalizeOptional(label),
+    slot: normalizeOptional(slot),
+  };
+  return { ...build, skills: [...build.skills, nextGroup] };
+}
+
+function removeSkillGroup(build: BuildView, groupIndex: number): BuildView {
+  if (build.skills[groupIndex] === undefined) {
+    throw new Error(`skill group ${groupIndex} not found in the active build`);
+  }
+  const skills = build.skills.filter((_group, index) => index !== groupIndex);
+  const currentIdx = build.main_socket_group - 1;
+  let nextMain = build.main_socket_group;
+  if (skills.length === 0 || groupIndex === currentIdx) {
+    nextMain = 1;
+  } else if (groupIndex < currentIdx) {
+    nextMain = Math.max(1, build.main_socket_group - 1);
+  }
+  return { ...build, main_socket_group: nextMain, skills };
+}
+
+function addGem(build: BuildView, input: AddGemInput): BuildView {
+  const trimmed = input.nameSpec.trim();
+  if (trimmed === "") {
+    throw new Error("gem name is empty");
+  }
+  return updateGroup(build, input.groupIndex, (group) => ({
+    ...group,
+    gems: [
+      ...group.gems,
+      {
+        count: 1,
+        enabled: true,
+        level: Math.min(40, Math.max(1, Math.round(input.level))),
+        name_spec: trimmed,
+        quality: Math.min(100, Math.max(0, Math.round(input.quality))),
+      },
+    ],
+  }));
+}
+
+function setSkillGroupFullDps(
+  build: BuildView,
+  groupIndex: number,
+  includeInFullDps: boolean,
+): BuildView {
+  return updateGroup(build, groupIndex, (group) => ({
+    ...group,
+    include_in_full_dps: includeInFullDps,
+  }));
 }
 
 function toggleGroup(build: BuildView, groupIndex: number): BuildView {
@@ -47,11 +188,29 @@ function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
     if (group.gems[gemIndex] === undefined) {
       throw new Error(`gem ${gemIndex} not found in the skill group`);
     }
-    const gems = group.gems.map((gem, index) =>
-      index === gemIndex ? { ...gem, enabled: !gem.enabled } : gem,
-    );
+    const gems = group.gems.map((gem, index) => {
+      if (index === gemIndex) {
+        return { ...gem, enabled: !gem.enabled };
+      }
+      return gem;
+    });
     return { ...group, gems };
   });
+}
+
+function upsertConfig(
+  config: BuildView["config"],
+  entry: BuildView["config"][number],
+): BuildView["config"] {
+  if (config.some((input) => input.name === entry.name)) {
+    return config.map((input) => {
+      if (input.name === entry.name) {
+        return entry;
+      }
+      return input;
+    });
+  }
+  return [...config, entry];
 }
 
 function setConfig(build: BuildView, name: string, value: ConfigValue): BuildView {
@@ -59,11 +218,7 @@ function setConfig(build: BuildView, name: string, value: ConfigValue): BuildVie
     throw new Error(`config value '${name}' must be a finite number`);
   }
   const entry = { kind: value.type, name, value: String(value.value) };
-  const known = build.config.some((input) => input.name === name);
-  const config = known
-    ? build.config.map((input) => (input.name === name ? entry : input))
-    : [...build.config, entry];
-  return { ...build, config };
+  return { ...build, config: upsertConfig(build.config, entry) };
 }
 
 function escapeXml(text: string): string {
@@ -72,7 +227,10 @@ function escapeXml(text: string): string {
 
 /** A small stand-in for the XML and share code that the backend writes. */
 function exportOf(build: BuildView): ExportedBuild {
-  const root = build.game === "poe2" ? "PathOfBuilding2" : "PathOfBuilding";
+  let root = "PathOfBuilding";
+  if (build.game === "poe2") {
+    root = "PathOfBuilding2";
+  }
   const nodes = build.allocated_nodes.join(",");
   const xml =
     `<${root}><Build level="${build.level}"/>` +
@@ -82,4 +240,17 @@ function exportOf(build: BuildView): ExportedBuild {
   return { share_code, xml };
 }
 
-export { exportOf, recalculate, setConfig, toggleGem, toggleGroup, toggleNode };
+export {
+  addGem,
+  addSkillGroup,
+  equipCustomItem,
+  exportOf,
+  removeSkillGroup,
+  setConfig,
+  setHeader,
+  setMainSocketGroup,
+  setSkillGroupFullDps,
+  toggleGem,
+  toggleGroup,
+  unequipSlot,
+};

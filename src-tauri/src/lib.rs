@@ -219,6 +219,15 @@ pub fn run() -> Result<(), tauri::Error> {
             get_build_view,
             get_tree_viewport_data,
             edit::toggle_passive_node,
+            edit::preview_node_toggle,
+            edit::set_build_header,
+            edit::set_main_socket_group,
+            edit::equip_custom_item,
+            edit::unequip_slot,
+            edit::add_skill_group,
+            edit::remove_skill_group,
+            edit::add_gem,
+            edit::set_skill_group_full_dps,
             edit::toggle_skill_group,
             edit::toggle_gem,
             edit::set_config_input,
@@ -227,6 +236,9 @@ pub fn run() -> Result<(), tauri::Error> {
         ])
         .run(tauri::generate_context!())
 }
+
+#[cfg(test)]
+mod edit_tests;
 
 #[cfg(test)]
 mod tests {
@@ -412,7 +424,7 @@ mod tests {
         Ok(())
     }
 
-    fn loaded_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
+    pub(super) fn loaded_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
         let state = DesktopState::new();
         state.import_build(POE1_XML)?;
         state.lock()?.load_bundle(test_bundle(Game::Poe1)?);

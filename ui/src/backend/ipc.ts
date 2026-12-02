@@ -1,19 +1,26 @@
-// The Rust serde types define the payloads. Tauri names its global with underscores.
-/* oxlint-disable typescript/no-unsafe-type-assertion, eslint/no-underscore-dangle */
+// Tauri names its global with underscores.
+/* oxlint-disable eslint/no-underscore-dangle, typescript/no-unsafe-type-assertion */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
-  AppStatus,
-  BuildImportSummary,
+  AddGemInput,
   BuildView,
   ConfigValue,
-  ExportedBuild,
   Game,
   IpcClient,
-  TreeGraphView,
+  SetBuildHeaderInput,
 } from "./types";
+import {
+  parseAppStatus,
+  parseBuildImportSummary,
+  parseBuildView,
+  parseExportedBuild,
+  parseNodeDiffPreview,
+  parseOptionalBuildView,
+  parseOptionalTreeGraphView,
+} from "./validators";
 import { createMockClient } from "./mock-backend";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -28,50 +35,73 @@ function tauriInvoke(): Invoke | undefined {
   return internals?.invoke;
 }
 
-/** The edit and export commands. Each edit returns the updated build view. */
-function createEditCommands(
-  invoke: Invoke,
-): Pick<
+type EditCommands = Pick<
   IpcClient,
+  | "addGem"
+  | "addSkillGroup"
+  | "equipCustomItem"
   | "exportBuild"
+  | "previewNodeToggle"
+  | "removeSkillGroup"
+  | "setBuildHeader"
   | "setConfigInput"
+  | "setMainSocketGroup"
+  | "setSkillGroupFullDps"
   | "toggleGem"
   | "togglePassiveNode"
   | "toggleSkillGroup"
+  | "unequipSlot"
   | "updateNotes"
-> {
+>;
+
+/** The edit, preview, and export commands. Each edit returns the updated build view. */
+function createEditCommands(invoke: Invoke): EditCommands {
   async function edit(command: string, args: Record<string, unknown>): Promise<BuildView> {
-    return (await invoke(command, args)) as BuildView;
+    return parseBuildView(await invoke(command, args), command);
   }
   return {
-    exportBuild: async () => (await invoke("export_build")) as ExportedBuild,
+    addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
+    addSkillGroup: async (label: string | null, slot: string | null) =>
+      edit("add_skill_group", { label, slot }),
+    equipCustomItem: async (slot: string, rawText: string) =>
+      edit("equip_custom_item", { rawText, slot }),
+    exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
+    previewNodeToggle: async (nodeId: number) =>
+      parseNodeDiffPreview(await invoke("preview_node_toggle", { nodeId }), "preview_node_toggle"),
+    removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
+    setBuildHeader: async (input: SetBuildHeaderInput) => edit("set_build_header", { ...input }),
     setConfigInput: async (name: string, value: ConfigValue) =>
       edit("set_config_input", { name, value }),
+    setMainSocketGroup: async (mainSocketGroup: number) =>
+      edit("set_main_socket_group", { mainSocketGroup }),
+    setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
+      edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>
       edit("toggle_gem", { gemIndex, groupIndex }),
     togglePassiveNode: async (nodeId: number) => edit("toggle_passive_node", { nodeId }),
     toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),
+    unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateNotes: async (notes: string) => edit("update_notes", { notes }),
   };
 }
 
-/** Wraps `invoke`. A command that returns `None` resolves to `null`. The client maps it. */
+/** Wraps `invoke` and validates all returned payloads at runtime. */
 function createTauriClient(invoke: Invoke): IpcClient {
   return {
-    getAppStatus: async () => (await invoke("get_app_status")) as AppStatus,
-    getBuildView: async () => {
-      const view = (await invoke("get_build_view")) as BuildView | null;
-      return view ?? undefined;
-    },
-    getTreeViewportData: async (game: Game) => {
-      const graph = (await invoke("get_tree_viewport_data", { game })) as TreeGraphView | null;
-      return graph ?? undefined;
-    },
+    getAppStatus: async () => parseAppStatus(await invoke("get_app_status"), "get_app_status"),
+    getBuildView: async () =>
+      parseOptionalBuildView(await invoke("get_build_view"), "get_build_view"),
+    getTreeViewportData: async (game: Game) =>
+      parseOptionalTreeGraphView(
+        await invoke("get_tree_viewport_data", { game }),
+        "get_tree_viewport_data",
+      ),
     importBuild: async (input: string) =>
-      (await invoke("import_build", { input })) as BuildImportSummary,
+      parseBuildImportSummary(await invoke("import_build", { input }), "import_build"),
     loadGameData: async (game: Game, dir: string) =>
-      (await invoke("load_game_data", { dir, game })) as AppStatus,
-    switchGame: async (game: Game) => (await invoke("switch_game", { game })) as AppStatus,
+      parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
+    switchGame: async (game: Game) =>
+      parseAppStatus(await invoke("switch_game", { game }), "switch_game"),
     ...createEditCommands(invoke),
   };
 }

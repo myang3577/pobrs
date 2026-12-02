@@ -4,22 +4,29 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BuildView, Game } from "../backend/types";
+import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/use-build-edits";
-import type { BuildView } from "../backend/types";
 import type { JSX } from "react";
-import { SkillGroupCard } from "./SkillGroupCard";
+import { SkillGroupCard } from "./skills/SkillGroupCard";
 import { withKeys } from "./with-keys";
 
 interface SkillsTabProps {
   readonly build: BuildView | undefined;
+  readonly game: Game;
   readonly edits: BuildEdits;
 }
 
-/** Skill groups of the active skill set. Checkboxes enable or disable groups and gems. */
-function SkillsTab({ build, edits }: SkillsTabProps): JSX.Element {
+/** Skill groups of the active skill set with add/delete group, Full DPS, and add gem controls. */
+function SkillsTab({ build, game, edits }: SkillsTabProps): JSX.Element {
   const groups = build?.skills ?? [];
   return (
     <section aria-label="Skills" className="tab-panel">
+      <AddSkillGroupForm
+        game={game}
+        canEdit={build !== undefined}
+        onAddGroup={edits.handleAddSkillGroup}
+      />
       {groups.length === 0 && <p className="muted">No skills.</p>}
       {withKeys(groups, (group) => group.slot ?? "none").map(({ key, item }, groupIndex) => (
         <SkillGroupCard
@@ -28,6 +35,9 @@ function SkillsTab({ build, edits }: SkillsTabProps): JSX.Element {
           groupIndex={groupIndex}
           onToggleGroup={edits.handleToggleGroup}
           onToggleGem={edits.handleToggleGem}
+          onSetFullDps={edits.handleSetSkillGroupFullDps}
+          onRemoveGroup={edits.handleRemoveSkillGroup}
+          onAddGem={edits.handleAddGem}
         />
       ))}
     </section>
