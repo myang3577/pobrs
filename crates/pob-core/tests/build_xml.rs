@@ -493,11 +493,24 @@ fn effective_custom_mods_ignores_legacy_input_when_blocks_exist() -> TestResult 
     let legacy = r#"<Input name="customMods" string="legacy"/>"#;
     for blocks in [
         r#"<CustomModifierBlock enabled="false">+2 to B</CustomModifierBlock>"#,
-        r#"<CustomModifierBlock enabled="true"></CustomModifierBlock>"#,
+        r#"<CustomModifierBlock enabled="false"></CustomModifierBlock>"#,
+        r#"<CustomModifierBlock enabled="true"></CustomModifierBlock><CustomModifierBlock enabled="true"></CustomModifierBlock>"#,
     ] {
         let set = custom_mods_set(&format!("{legacy}{blocks}"))?;
         assert_eq!(set.effective_custom_mods().as_deref(), Some(""));
     }
+    Ok(())
+}
+
+#[test]
+fn effective_custom_mods_falls_back_to_legacy_for_single_empty_enabled_block() -> TestResult {
+    let legacy = r#"<Input name="customMods" string="legacy"/>"#;
+    let empty_enabled = r#"<CustomModifierBlock enabled="true"></CustomModifierBlock>"#;
+    let set = custom_mods_set(&format!("{legacy}{empty_enabled}"))?;
+    assert_eq!(set.effective_custom_mods().as_deref(), Some("legacy"));
+
+    let without_legacy = custom_mods_set(empty_enabled)?;
+    assert_eq!(without_legacy.effective_custom_mods().as_deref(), Some(""));
     Ok(())
 }
 

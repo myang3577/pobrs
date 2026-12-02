@@ -33,6 +33,7 @@ import {
   toggleGroup,
   unequipSlot,
   updateGem,
+  updateItemText,
 } from "./mock-edits";
 import {
   allocateNodes,
@@ -206,6 +207,8 @@ function createMockClient(): IpcClient {
     toggleSkillGroup: async (groupIndex) =>
       applyEdit(state, (build) => toggleGroup(build, groupIndex)),
     updateGem: async (input) => applyEdit(state, (build) => updateGem(build, input)),
+    updateItemText: async (slot, rawText) =>
+      applyEdit(state, (build) => updateItemText(build, slot, rawText)),
     unequipSlot: async (slot) => applyEdit(state, (build) => unequipSlot(build, slot)),
     updateNotes: async (notes) => applyEdit(state, (build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),

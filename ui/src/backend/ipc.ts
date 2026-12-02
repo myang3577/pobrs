@@ -64,6 +64,7 @@ type EditCommands = Pick<
   | "undoBuild"
   | "unequipSlot"
   | "updateGem"
+  | "updateItemText"
   | "updateNotes"
 >;
 
@@ -118,6 +119,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
     undoBuild: async () => edit("undo_build", {}),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateGem: async (input: UpdateGemInput) => edit("update_gem", { ...input }),
+    updateItemText: async (slot: string, rawText: string) =>
+      edit("update_item_text", { rawText, slot }),
     updateNotes: async (notes: string) => edit("update_notes", { notes }),
   };
 }

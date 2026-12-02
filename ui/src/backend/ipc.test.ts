@@ -165,11 +165,13 @@ describe("ipc client", () => {
     });
     await client.setMainSocketGroup(2);
     await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
+    await client.updateItemText("Ring 2", "Rarity: RARE\nUpdated Ring");
     await client.unequipSlot("Ring 2");
     await client.addSkillGroup("Aura", "Helmet");
     await client.removeSkillGroup(1);
     await client.addGem({ groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 });
-    await client.updateGem({ gemIndex: 1, groupIndex: 0, level: 21, quality: 10 });
+    await client.updateGem({ gemIndex: 1, groupIndex: 0, level: 21 });
+    await client.updateGem({ gemIndex: 1, groupIndex: 0, quality: 10 });
     await client.setSkillGroupFullDps(0, true);
     await client.toggleSkillGroup(1);
     await client.toggleGem(1, 2);
@@ -197,11 +199,13 @@ describe("ipc client", () => {
       ],
       ["set_main_socket_group", { mainSocketGroup: 2 }],
       ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
+      ["update_item_text", { rawText: "Rarity: RARE\nUpdated Ring", slot: "Ring 2" }],
       ["unequip_slot", { slot: "Ring 2" }],
       ["add_skill_group", { label: "Aura", slot: "Helmet" }],
       ["remove_skill_group", { groupIndex: 1 }],
       ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
-      ["update_gem", { gemIndex: 1, groupIndex: 0, level: 21, quality: 10 }],
+      ["update_gem", { gemIndex: 1, groupIndex: 0, level: 21 }],
+      ["update_gem", { gemIndex: 1, groupIndex: 0, quality: 10 }],
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
       ["toggle_skill_group", { groupIndex: 1 }],
       ["toggle_gem", { gemIndex: 2, groupIndex: 1 }],

@@ -195,6 +195,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::set_build_header,
             edit::set_main_socket_group,
             edit::equip_custom_item,
+            edit::update_item_text,
             edit::unequip_slot,
             edit::add_skill_group,
             edit::remove_skill_group,

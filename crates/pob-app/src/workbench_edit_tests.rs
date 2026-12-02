@@ -124,32 +124,90 @@ fn equips_and_unequips_items_and_recalculates() -> TestResult {
 }
 
 #[test]
+fn update_item_text_preserves_variant_and_mod_ranges_and_undoes() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Items activeItemSet="1">
+<Item id="7" variant="2" variantAlt="3">Rarity: UNIQUE
+Test Ring
+Iron Ring
++10 to Strength<ModRange id="1" range="0.5"/></Item>
+<ItemSet id="1"><Slot name="Ring 1" itemId="7" active="true"/></ItemSet>
+</Items></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.update_item_text(
+        "Ring 1",
+        "Rarity: UNIQUE\nTest Ring\nIron Ring\n+25 to Strength",
+    )?;
+    let item = &doc(&state)?.items[0];
+    assert_eq!(item.id, 7);
+    assert_eq!(item.variant, Some(2));
+    assert_eq!(item.variant_alt, Some(3));
+    assert_eq!(item.mod_ranges.len(), 1);
+    assert_eq!(item.mod_ranges[0].id, 1);
+    assert!((item.mod_ranges[0].range - 0.5).abs() < f64::EPSILON);
+    assert!(item.text.contains("+25 to Strength"));
+
+    assert!(matches!(
+        state.update_item_text(" ", "text"),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.update_item_text("Ring 1", " "),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.update_item_text("Belt", "Rarity: RARE\nBelt"),
+        Err(AppError::NotFound(_))
+    ));
+
+    state.undo()?;
+    assert!(doc(&state)?.items[0].text.contains("+10 to Strength"));
+    Ok(())
+}
+
+#[test]
 fn update_gem_sets_level_and_quality_validates_and_undoes() -> TestResult {
-    let mut state = state_with(POE1_BUILD)?;
-    state.add_skill_group(Some("Aura".to_owned()), None)?;
-    state.add_gem(1, "Determination", 20, 0)?;
-    state.update_gem(1, 0, 21, 15)?;
-    let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];
+    let xml = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
+<Gem nameSpec="Cleave" enabled="true"/>
+</Skill></SkillSet></Skills></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    // Editing only quality on a gem with omitted level preserves `level: None`.
+    state.update_gem(0, 0, None, Some(20))?;
+    let gem = &doc(&state)?.skill_sets[0].groups[0].gems[0];
+    assert_eq!((gem.level, gem.quality), (None, Some(20)));
+
+    // Back-to-back level then quality edits preserve both values.
+    state.update_gem(0, 0, Some(21), None)?;
+    state.update_gem(0, 0, None, Some(15))?;
+    let gem = &doc(&state)?.skill_sets[0].groups[0].gems[0];
     assert_eq!((gem.level, gem.quality), (Some(21), Some(15)));
 
-    for (group, gem, level, quality) in [(1, 0, 0, 0), (1, 0, 41, 0), (1, 0, 20, 101)] {
+    for (group, gem, level, quality) in [
+        (0, 0, None, None),
+        (0, 0, Some(0), None),
+        (0, 0, Some(41), None),
+        (0, 0, None, Some(101)),
+    ] {
         assert!(matches!(
             state.update_gem(group, gem, level, quality),
             Err(AppError::InvalidInput(_))
         ));
     }
     assert!(matches!(
-        state.update_gem(1, 3, 20, 0),
+        state.update_gem(0, 3, Some(20), None),
         Err(AppError::NotFound(_))
     ));
     assert!(matches!(
-        state.update_gem(9, 0, 20, 0),
+        state.update_gem(9, 0, Some(20), None),
         Err(AppError::NotFound(_))
     ));
 
     state.undo()?;
-    let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];
-    assert_eq!((gem.level, gem.quality), (Some(20), Some(0)));
+    let gem = &doc(&state)?.skill_sets[0].groups[0].gems[0];
+    assert_eq!((gem.level, gem.quality), (Some(21), Some(20)));
     Ok(())
 }
 

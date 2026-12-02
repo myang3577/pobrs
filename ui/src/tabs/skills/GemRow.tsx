@@ -51,7 +51,7 @@ function GemRow({ gem, groupIndex, gemIndex, onToggleGem, onUpdateGem }: GemRowP
           min={GEM_LEVEL_MIN}
           max={GEM_LEVEL_MAX}
           integer
-          onCommit={async (next) => onUpdateGem({ ...base, level: next, quality })}
+          onCommit={async (next) => onUpdateGem({ ...base, level: next })}
         />
         <ConfigNumberInput
           key={`quality:${quality}`}
@@ -61,7 +61,7 @@ function GemRow({ gem, groupIndex, gemIndex, onToggleGem, onUpdateGem }: GemRowP
           min={GEM_QUALITY_MIN}
           max={GEM_QUALITY_MAX}
           integer
-          onCommit={async (next) => onUpdateGem({ ...base, level, quality: next })}
+          onCommit={async (next) => onUpdateGem({ ...base, quality: next })}
         />
       </span>
       {gem.count > 1 && <span className="muted"> ×{gem.count}</span>}
