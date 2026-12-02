@@ -9,6 +9,7 @@
 import type { BuildView, Game } from "../backend/types";
 import type { BuildEdits } from "../state/use-build-edits";
 import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
+import { ItemEditor } from "./items/ItemEditor";
 import { ItemList } from "./items/ItemList";
 import type { JSX } from "react";
 import { useState } from "react";
@@ -40,7 +41,13 @@ function ItemsTab({ build, game, edits }: ItemsTabProps): JSX.Element {
           onSelect={setSlot}
           onUnequip={edits.handleUnequipSlot}
         />
-        {selected !== undefined && <pre aria-label="Item text">{selected.raw}</pre>}
+        {selected !== undefined && (
+          <ItemEditor
+            key={`${selected.slot}:${selected.raw}`}
+            item={selected}
+            onSave={edits.handleEquipCustomItem}
+          />
+        )}
       </div>
     </section>
   );

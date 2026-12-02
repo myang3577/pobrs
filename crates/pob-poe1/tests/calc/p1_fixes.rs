@@ -118,8 +118,8 @@ fn enabled_custom_modifier_blocks_feed_the_calculation() -> TestResult {
     assert_eq!(strength(&[legacy])?, base + 100.0);
     // Enabled block text replaces the legacy input and joins with a newline.
     assert_eq!(strength(&[legacy, on, off, on2])?, base + 23.0);
-    // Only disabled blocks fall back to the legacy input.
-    assert_eq!(strength(&[legacy, off])?, base + 100.0);
+    // Any CustomModifierBlock suppresses the legacy input, even if all blocks are disabled.
+    assert_eq!(strength(&[legacy, off])?, base);
     assert_eq!(strength(&[off])?, base);
     Ok(())
 }

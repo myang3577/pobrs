@@ -6,11 +6,11 @@
 
 import {
   BOSS_INPUT,
-  BOSS_TIERS,
-  DEFAULT_BOSS_TIER,
   ENEMY_LEVEL_INPUT,
   ENEMY_LEVEL_MAX,
   ENEMY_LEVEL_MIN,
+  bossTierOptions,
+  normalizeBossTier,
 } from "./config-controls";
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import type { ConfigValue } from "../../backend/types";
@@ -27,20 +27,21 @@ interface EnemyPresetProps {
 /** Boss tier and level of the enemy. */
 function EnemyPreset({ boss, level, disabled, onChange }: EnemyPresetProps): JSX.Element {
   const savedLevel = level ?? "";
+  const tier = normalizeBossTier(boss);
   return (
     <fieldset className="config-group enemy-preset" disabled={disabled}>
       <legend>Enemy preset</legend>
       <label>
         Enemy boss tier
         <select
-          value={boss ?? DEFAULT_BOSS_TIER}
+          value={tier}
           onChange={(event) => {
             void onChange(BOSS_INPUT, { type: "text", value: event.target.value });
           }}
         >
-          {BOSS_TIERS.map((tier) => (
-            <option key={tier} value={tier}>
-              {tier}
+          {bossTierOptions(tier).map((option) => (
+            <option key={option} value={option}>
+              {option}
             </option>
           ))}
         </select>

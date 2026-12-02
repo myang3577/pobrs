@@ -189,6 +189,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::add_skill_group,
             edit::remove_skill_group,
             edit::add_gem,
+            edit::update_gem,
             edit::set_skill_group_full_dps,
             edit::toggle_skill_group,
             edit::toggle_gem,

@@ -7,19 +7,12 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AddGemInput, GemView, SkillGroupView } from "../../backend/types";
+import type { AddGemInput, SkillGroupView, UpdateGemInput } from "../../backend/types";
 import { AddGemForm } from "./AddGemForm";
+import { GemRow } from "./GemRow";
 import type { JSX } from "react";
 import { statusBadge } from "../../status-badge";
 import { withKeys } from "../with-keys";
-
-function gemText(gem: GemView): string {
-  const parts = [`Lv ${gem.level ?? "?"}`, `Q${gem.quality ?? 0}`];
-  if (gem.count > 1) {
-    parts.push(`×${gem.count}`);
-  }
-  return parts.join(" · ");
-}
 
 function groupTitle(group: SkillGroupView): string {
   return group.label ?? group.gems[0]?.name_spec ?? "Skill group";
@@ -33,6 +26,7 @@ interface SkillGroupCardProps {
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
+  readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
 }
 
 /** One skill group with its gems, Full DPS toggle, Delete Group, and inline Add Gem form. */
@@ -44,6 +38,7 @@ function SkillGroupCard({
   onSetFullDps,
   onRemoveGroup,
   onAddGem,
+  onUpdateGem,
 }: SkillGroupCardProps): JSX.Element {
   const badge = statusBadge(group.enabled, "Enabled", "Disabled");
   const title = groupTitle(group);
@@ -90,21 +85,14 @@ function SkillGroupCard({
       <p className="muted">Slot: {group.slot ?? "None"}</p>
       <ul>
         {withKeys(group.gems, (gem) => gem.name_spec).map(({ key, item: gem }, gemIndex) => (
-          <li key={key} className={statusBadge(gem.enabled, "", "").className}>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={gem.enabled}
-                aria-label={`Enable gem ${gem.name_spec}`}
-                onChange={() => {
-                  void onToggleGem(groupIndex, gemIndex);
-                }}
-              />{" "}
-              <span>{gem.name_spec}</span>
-            </label>{" "}
-            <span className="muted">{gemText(gem)}</span>
-            {!gem.enabled && <span className="muted"> (disabled)</span>}
-          </li>
+          <GemRow
+            key={key}
+            gem={gem}
+            groupIndex={groupIndex}
+            gemIndex={gemIndex}
+            onToggleGem={onToggleGem}
+            onUpdateGem={onUpdateGem}
+          />
         ))}
       </ul>
       <AddGemForm groupIndex={groupIndex} groupTitle={title} onAddGem={onAddGem} />

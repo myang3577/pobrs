@@ -4,9 +4,9 @@ use serde_json::json;
 
 use pob_core::Game;
 
-use crate::ConfigValuePayload;
 use crate::build_view::ConfigKind;
 use crate::tests::loaded_state;
+use crate::{ConfigValuePayload, DesktopState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -132,15 +132,20 @@ fn desktop_set_config_input_sets_text_inputs() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn custom_mods_edit_overrides_imported_custom_modifier_block() -> TestResult {
+fn loaded_state_with_config(config_set: &str) -> Result<DesktopState, Box<dyn std::error::Error>> {
     let state = loaded_state()?;
-    state.import_build(
+    state.import_build(&format!(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
-<Config activeConfigSet="1"><ConfigSet id="1">
-<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>
-</ConfigSet></Config></PathOfBuilding>"#,
+<Config activeConfigSet="1"><ConfigSet id="1">{config_set}</ConfigSet></Config></PathOfBuilding>"#
+    ))?;
+    Ok(state)
+}
+
+#[test]
+fn custom_mods_edit_overrides_imported_custom_modifier_block() -> TestResult {
+    let state = loaded_state_with_config(
+        r#"<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>"#,
     )?;
     let exported = state.export_build()?;
     assert!(exported.xml.contains("+10 to Strength"));
@@ -156,6 +161,54 @@ fn custom_mods_edit_overrides_imported_custom_modifier_block() -> TestResult {
     let xml = state.export_build()?.xml;
     assert!(xml.contains("+100 to maximum Life"));
     assert!(!xml.contains("+10 to Strength"));
+    Ok(())
+}
+
+fn custom_mods_text(view: &crate::build_view::BuildView) -> Option<&str> {
+    view.config
+        .iter()
+        .find(|input| input.name == "customMods")
+        .map(|input| input.value.as_str())
+}
+
+#[test]
+fn build_view_config_exposes_imported_custom_modifier_blocks_before_any_edit() -> TestResult {
+    let state = loaded_state_with_config(
+        r#"<Input name="customMods" string="legacy"/>
+<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>
+<CustomModifierBlock title="B" enabled="true">+5 to Dexterity</CustomModifierBlock>
+<CustomModifierBlock title="Off" enabled="false">+99 to Intelligence</CustomModifierBlock>"#,
+    )?;
+    let view = state.build_view()?.ok_or("missing view")?;
+    let shown = "+10 to Strength\n+5 to Dexterity";
+    assert_eq!(custom_mods_text(&view), Some(shown));
+    let count = view
+        .config
+        .iter()
+        .filter(|c| c.name == "customMods")
+        .count();
+    assert_eq!(count, 1, "the legacy input is replaced, not duplicated");
+
+    // Applying the shown text back keeps it. The disabled block stays in the export.
+    let text = ConfigValuePayload::Text {
+        value: shown.to_owned(),
+    };
+    let edited = state.set_config_input("customMods".to_owned(), text)?;
+    assert_eq!(custom_mods_text(&edited), Some(shown));
+    let xml = state.export_build()?.xml;
+    assert!(xml.contains("+10 to Strength") && xml.contains("+5 to Dexterity"));
+    assert!(xml.contains("+99 to Intelligence"));
+    Ok(())
+}
+
+#[test]
+fn desktop_update_gem_edits_level_and_quality() -> TestResult {
+    let state = loaded_state()?;
+    let view = state.update_gem(0, 0, 21, 15)?;
+    assert_eq!(view.skills[0].gems[0].level, Some(21));
+    assert_eq!(view.skills[0].gems[0].quality, Some(15));
+    assert!(state.update_gem(0, 0, 0, 0).is_err());
+    assert!(state.update_gem(0, 5, 20, 0).is_err());
     Ok(())
 }
 

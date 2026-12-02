@@ -155,6 +155,14 @@ interface AddGemInput {
   readonly quality: number;
 }
 
+/** Parameters for `updateGem`. */
+interface UpdateGemInput {
+  readonly groupIndex: number;
+  readonly gemIndex: number;
+  readonly level: number;
+  readonly quality: number;
+}
+
 /** Typed client for the Tauri commands. */
 interface IpcClient {
   getAppStatus: () => Promise<AppStatus>;
@@ -179,6 +187,7 @@ interface IpcClient {
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
+  updateGem: (input: UpdateGemInput) => Promise<BuildView>;
   setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
   toggleSkillGroup: (groupIndex: number) => Promise<BuildView>;
   toggleGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
@@ -222,4 +231,5 @@ export type {
   TreeGraphView,
   TreeNodeKind,
   TreeNodeView,
+  UpdateGemInput,
 };

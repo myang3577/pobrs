@@ -130,6 +130,16 @@ impl DesktopState {
         self.edit(|state| state.add_gem(group_index, name_spec, level, quality))
     }
 
+    pub(crate) fn update_gem(
+        &self,
+        group_index: usize,
+        gem_index: usize,
+        level: u32,
+        quality: u32,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.update_gem(group_index, gem_index, level, quality))
+    }
+
     pub(crate) fn set_skill_group_full_dps(
         &self,
         group_index: usize,
@@ -305,6 +315,20 @@ pub(crate) async fn add_gem(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.add_gem(group_index, &name_spec, level, quality)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn update_gem(
+    group_index: usize,
+    gem_index: usize,
+    level: u32,
+    quality: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.update_gem(group_index, gem_index, level, quality)
     })
     .await
 }
