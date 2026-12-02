@@ -2310,6 +2310,8 @@ name = "pob-data-gen"
 version = "0.1.0"
 dependencies = [
  "pob-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

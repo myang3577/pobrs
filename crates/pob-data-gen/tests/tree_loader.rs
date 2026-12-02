@@ -1,0 +1,115 @@
+//! Integration tests for the passive tree loader and graph helpers.
+
+use std::fs;
+use std::path::PathBuf;
+
+use pob_core::Game;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+
+/// Class start 1 links to 2, and 3 links to 2. Nodes 10 and 11 form a disconnected island.
+const FIXTURE: &str = r#"{
+  "game": "poe1",
+  "tree_version": "3_30",
+  "upstream_commit": "abc123",
+  "classes": [
+    {"id": 0, "name": "Scion", "base_str": 20, "base_dex": 20, "base_int": 20,
+     "start_node": 1, "ascendancies": [{"id": "Ascendant", "name": "Ascendant"}]}
+  ],
+  "groups": [
+    {"id": 1, "x": 0.0, "y": 0.0, "orbits": [0], "nodes": [1, 2, 3]},
+    {"id": 2, "x": 100.5, "y": -40.25, "orbits": [0, 2], "nodes": [10, 11]}
+  ],
+  "nodes": [
+    {"id": 1, "name": "SCION", "kind": "class_start", "ascendancy_name": null,
+     "class_start_index": 0, "group_id": 1, "orbit": 0, "orbit_index": 0,
+     "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
+    {"id": 2, "name": "Small", "kind": "normal", "ascendancy_name": null,
+     "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
+     "out_edges": [], "in_edges": [1, 3], "stats": ["+10 to Strength"], "grant_passive_points": 0},
+    {"id": 3, "name": "Big", "kind": "keystone", "ascendancy_name": null,
+     "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
+     "out_edges": [2], "in_edges": [], "stats": ["Does a thing"], "grant_passive_points": 0},
+    {"id": 10, "name": "Island", "kind": "notable", "ascendancy_name": null,
+     "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 1,
+     "out_edges": [11], "in_edges": [], "stats": [], "grant_passive_points": 1},
+    {"id": 11, "name": "Socket", "kind": "jewel_socket", "ascendancy_name": null,
+     "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 3,
+     "out_edges": [], "in_edges": [10], "stats": [], "grant_passive_points": 0}
+  ]
+}"#;
+
+fn load(json: &str) -> Result<PassiveTreeData, String> {
+    serde_json::from_str(json).map_err(|err| err.to_string())
+}
+
+#[test]
+fn loads_fixture_and_looks_up_nodes() {
+    let tree = load(FIXTURE);
+    assert!(tree.is_ok());
+    let Ok(tree) = tree else {
+        return;
+    };
+    assert_eq!(tree.game, Game::Poe1);
+    assert_eq!(tree.tree_version, "3_30");
+    assert_eq!(tree.classes.len(), 1);
+    assert_eq!(tree.groups.len(), 2);
+    assert_eq!(tree.nodes.len(), 5);
+    assert_eq!(tree.count_kind(NodeKind::Keystone), 1);
+    assert_eq!(tree.count_kind(NodeKind::JewelSocket), 1);
+
+    let node = tree.node(2);
+    assert_eq!(node.map(|n| n.name.as_str()), Some("Small"));
+    assert_eq!(
+        node.map(|n| n.stats.clone()),
+        Some(vec!["+10 to Strength".to_owned()])
+    );
+    assert!(tree.node(999).is_none());
+}
+
+#[test]
+fn neighbors_are_undirected_and_deduplicated() {
+    let Ok(tree) = load(FIXTURE) else {
+        return;
+    };
+    assert_eq!(tree.neighbors(1), vec![2]);
+    assert_eq!(tree.neighbors(2), vec![1, 3]);
+    assert_eq!(tree.neighbors(3), vec![2]);
+    assert_eq!(tree.neighbors(11), vec![10]);
+    assert_eq!(tree.neighbors(999), [] as [u32; 0]);
+}
+
+#[test]
+fn validate_allocated_separates_connected_and_island_nodes() {
+    let Ok(tree) = load(FIXTURE) else {
+        return;
+    };
+    assert_eq!(tree.validate_allocated(1, &[3, 2, 10, 11]), vec![2, 3]);
+    assert_eq!(tree.validate_allocated(1, &[3, 10]), [] as [u32; 0]);
+    assert_eq!(tree.validate_allocated(1, &[1, 2]), vec![1, 2]);
+    assert_eq!(tree.validate_allocated(1, &[10, 11]), [] as [u32; 0]);
+    assert_eq!(tree.validate_allocated(999, &[2]), [] as [u32; 0]);
+}
+
+#[test]
+fn rejects_duplicate_ids_and_unknown_edges() {
+    let duplicate = FIXTURE.replace("\"id\": 11,", "\"id\": 10,");
+    let err = load(&duplicate).err().unwrap_or_default();
+    assert!(err.contains("duplicate node id 10"), "{err}");
+
+    let dangling = FIXTURE.replace("\"out_edges\": [11]", "\"out_edges\": [77]");
+    let err = load(&dangling).err().unwrap_or_default();
+    assert!(err.contains("unknown node 77"), "{err}");
+}
+
+#[test]
+fn from_path_reports_read_and_parse_errors() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let good = dir.join("tree-loader-good.json");
+    assert!(fs::write(&good, FIXTURE).is_ok());
+    assert!(PassiveTreeData::from_path(&good).is_ok());
+
+    let bad = dir.join("tree-loader-bad.json");
+    assert!(fs::write(&bad, "{").is_ok());
+    assert!(PassiveTreeData::from_path(&bad).is_err());
+    assert!(PassiveTreeData::from_path(&dir.join("missing.json")).is_err());
+}

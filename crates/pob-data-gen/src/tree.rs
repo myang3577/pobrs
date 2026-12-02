@@ -1,0 +1,241 @@
+//! Internal versioned passive skill tree schema, loader, and graph query helpers.
+//!
+//! The JSON bundle is produced by `tools/data-gen/export_tree.sh` from pinned upstream `PoB` data.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::fs;
+use std::path::Path;
+
+use pob_core::Game;
+use serde::{Deserialize, Serialize};
+
+/// Classification of a passive tree node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeKind {
+    /// Ordinary small passive.
+    Normal,
+    /// Notable passive.
+    Notable,
+    /// Keystone passive.
+    Keystone,
+    /// Mastery passive.
+    Mastery,
+    /// Jewel socket.
+    JewelSocket,
+    /// Starting node of a base class.
+    ClassStart,
+    /// Starting node of an ascendancy.
+    AscendancyStart,
+}
+
+/// An ascendancy that belongs to a [`TreeClass`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeAscendancy {
+    /// Upstream ascendancy identifier.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+}
+
+/// A base character class.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeClass {
+    /// Class id. `PoE 1`: 0-based `classStartIndex`. `PoE 2`: upstream class table key.
+    pub id: u32,
+    /// Display name.
+    pub name: String,
+    /// Base strength.
+    pub base_str: u32,
+    /// Base dexterity.
+    pub base_dex: u32,
+    /// Base intelligence.
+    pub base_int: u32,
+    /// Class start node id. `PoE 2` classes can share one start node.
+    pub start_node: Option<u32>,
+    /// Ascendancies of this class.
+    pub ascendancies: Vec<TreeAscendancy>,
+}
+
+/// A positioned group of nodes that share orbits.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TreeGroup {
+    /// Group id.
+    pub id: u32,
+    /// X coordinate on the tree canvas.
+    pub x: f64,
+    /// Y coordinate on the tree canvas.
+    pub y: f64,
+    /// Orbit indexes used by the group.
+    pub orbits: Vec<u32>,
+    /// Ids of the nodes in the group.
+    pub nodes: Vec<u32>,
+}
+
+/// A passive tree node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeNode {
+    /// Node id.
+    pub id: u32,
+    /// Display name.
+    pub name: String,
+    /// Node classification.
+    pub kind: NodeKind,
+    /// Ascendancy that owns the node, if any.
+    pub ascendancy_name: Option<String>,
+    /// `PoE 1` class start index. Always `None` for `PoE 2`; use [`TreeClass::start_node`].
+    pub class_start_index: Option<u32>,
+    /// Group that contains the node. Absent for proxy nodes.
+    pub group_id: Option<u32>,
+    /// Orbit number inside the group.
+    pub orbit: Option<u32>,
+    /// Position on the orbit.
+    pub orbit_index: Option<u32>,
+    /// Ids of nodes this node connects to.
+    pub out_edges: Vec<u32>,
+    /// Ids of nodes that connect to this node.
+    pub in_edges: Vec<u32>,
+    /// Stat lines granted by the node.
+    pub stats: Vec<String>,
+    /// Passive points granted by allocating the node.
+    pub grant_passive_points: u32,
+}
+
+/// Wire format. Converted to [`PassiveTreeData`], which adds a lookup index.
+#[derive(Deserialize)]
+struct RawPassiveTreeData {
+    game: Game,
+    tree_version: String,
+    upstream_commit: String,
+    classes: Vec<TreeClass>,
+    groups: Vec<TreeGroup>,
+    nodes: Vec<TreeNode>,
+}
+
+/// Normalized passive tree bundle for one game and tree version.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RawPassiveTreeData")]
+pub struct PassiveTreeData {
+    /// Game the tree belongs to.
+    pub game: Game,
+    /// Upstream tree version, for example `3_30`.
+    pub tree_version: String,
+    /// Upstream commit the bundle was exported from.
+    pub upstream_commit: String,
+    /// Base classes.
+    pub classes: Vec<TreeClass>,
+    /// Node groups.
+    pub groups: Vec<TreeGroup>,
+    /// All nodes.
+    pub nodes: Vec<TreeNode>,
+    #[serde(skip)]
+    index: HashMap<u32, usize>,
+}
+
+impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
+    type Error = String;
+
+    fn try_from(raw: RawPassiveTreeData) -> Result<Self, Self::Error> {
+        let mut index = HashMap::with_capacity(raw.nodes.len());
+        for (position, node) in raw.nodes.iter().enumerate() {
+            if index.insert(node.id, position).is_some() {
+                return Err(format!("duplicate node id {}", node.id));
+            }
+        }
+        for node in &raw.nodes {
+            let dangling = node
+                .out_edges
+                .iter()
+                .chain(&node.in_edges)
+                .find(|id| !index.contains_key(id));
+            if let Some(id) = dangling {
+                return Err(format!("node {} has an edge to unknown node {id}", node.id));
+            }
+        }
+        Ok(Self {
+            game: raw.game,
+            tree_version: raw.tree_version,
+            upstream_commit: raw.upstream_commit,
+            classes: raw.classes,
+            groups: raw.groups,
+            nodes: raw.nodes,
+            index,
+        })
+    }
+}
+
+impl PassiveTreeData {
+    /// Loads and validates a tree bundle from a JSON file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
+    /// node ids, or has edges to unknown nodes.
+    pub fn from_path(path: &Path) -> Result<Self, String> {
+        let text = fs::read_to_string(path)
+            .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+        serde_json::from_str(&text)
+            .map_err(|err| format!("failed to parse {}: {err}", path.display()))
+    }
+
+    /// Returns the node with the given id.
+    #[must_use]
+    pub fn node(&self, id: u32) -> Option<&TreeNode> {
+        self.index
+            .get(&id)
+            .and_then(|&position| self.nodes.get(position))
+    }
+
+    /// Returns the sorted, unique ids of nodes linked to `id` in either direction.
+    ///
+    /// Returns an empty list for an unknown id.
+    #[must_use]
+    pub fn neighbors(&self, id: u32) -> Vec<u32> {
+        let Some(node) = self.node(id) else {
+            return Vec::new();
+        };
+        let mut ids: Vec<u32> = node
+            .out_edges
+            .iter()
+            .chain(&node.in_edges)
+            .copied()
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// Returns the sorted ids of allocated nodes connected to `class_start`.
+    ///
+    /// A node is connected if a path of allocated nodes links it to `class_start`. The start
+    /// node is the implicit root: it appears in the result only if it is also in `allocated`.
+    /// Returns an empty list for an unknown start node.
+    #[must_use]
+    pub fn validate_allocated(&self, class_start: u32, allocated: &[u32]) -> Vec<u32> {
+        if self.node(class_start).is_none() {
+            return Vec::new();
+        }
+        let allocated: HashSet<u32> = allocated.iter().copied().collect();
+        let mut visited = HashSet::from([class_start]);
+        let mut queue = VecDeque::from([class_start]);
+        while let Some(current) = queue.pop_front() {
+            for next in self.neighbors(current) {
+                if allocated.contains(&next) && visited.insert(next) {
+                    queue.push_back(next);
+                }
+            }
+        }
+        let mut connected: Vec<u32> = visited
+            .into_iter()
+            .filter(|id| allocated.contains(id))
+            .collect();
+        connected.sort_unstable();
+        connected
+    }
+
+    /// Counts nodes of the given kind.
+    #[must_use]
+    pub fn count_kind(&self, kind: NodeKind) -> usize {
+        self.nodes.iter().filter(|node| node.kind == kind).count()
+    }
+}
