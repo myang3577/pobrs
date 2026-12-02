@@ -31,9 +31,10 @@ function useTreeView(nodes: readonly TreeNodeView[], size: Size): TreeView {
   const view = custom ?? fit;
   const zoomBy = useCallback(
     (factor: number) => {
-      setCustom(zoomAt(view, factor, { x: size.width / 2, y: size.height / 2 }));
+      // The updater reads the latest view, also when two clicks happen before a render.
+      setCustom((prev) => zoomAt(prev ?? fit, factor, { x: size.width / 2, y: size.height / 2 }));
     },
-    [view, size],
+    [fit, size],
   );
   const handleZoomIn = useCallback(() => {
     zoomBy(ZOOM_STEP);
@@ -46,9 +47,9 @@ function useTreeView(nodes: readonly TreeNodeView[], size: Size): TreeView {
   }, []);
   const handleCenterOn = useCallback(
     (target: Point) => {
-      setCustom(centerOn(view, target, size));
+      setCustom((prev) => centerOn(prev ?? fit, target, size));
     },
-    [view, size],
+    [fit, size],
   );
   return {
     fit,

@@ -1,0 +1,93 @@
+// Indexes, zero, one, and initial sequence numbers read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import type { AppStatus, Game } from "../backend/types";
+import { useCallback, useEffect, useState } from "react";
+import type { MutationQueue } from "./mutation-queue";
+import { errorMessage } from "../backend/ipc";
+
+interface ActionOutput {
+  readonly notice: string;
+  readonly treeGame?: Game;
+  /** The action replaced the active build, so unsaved drafts of the old build are void. */
+  readonly replacesBuild?: boolean;
+}
+
+type Action = () => Promise<ActionOutput>;
+
+interface Banners {
+  error: string;
+  notice: string;
+  /** Grows when the passive tree of the active game must load again. */
+  treeRevision: number;
+  /** Grows each time a new, imported, or loaded build replaces the active build. */
+  buildGeneration: number;
+  setError: (message: string) => void;
+  setNotice: (message: string) => void;
+  /** Runs an action, then refreshes. A failure sets the error. */
+  run: (action: Action) => Promise<void>;
+  /** Like `run`, but a failure rejects and does not set the error banner. */
+  runOrThrow: (action: Action) => Promise<void>;
+}
+
+/** A number that only grows, and the function that grows it. */
+function useCounter(): readonly [number, () => void] {
+  const [count, setCount] = useState(0);
+  const bump = useCallback(() => {
+    setCount((prev) => prev + 1);
+  }, []);
+  return [count, bump];
+}
+
+/**
+ * Banner messages, and `run`, which queues an action and refreshes. Actions run one at a time,
+ * in call order, with the edits of the build.
+ */
+function useBanners(queue: MutationQueue, refresh: () => Promise<AppStatus>): Banners {
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [treeRevision, bumpTreeRevision] = useCounter();
+  const [buildGeneration, bumpBuildGeneration] = useCounter();
+  const runOrThrow = useCallback(
+    async (action: Action): Promise<void> => {
+      const { output, nextStatus } = await queue.enqueue(async () => {
+        const result = await action();
+        return { nextStatus: await refresh(), output: result };
+      });
+      setNotice(output.notice);
+      if (output.replacesBuild === true) {
+        bumpBuildGeneration();
+      }
+      if (output.treeGame !== undefined && nextStatus.active_game === output.treeGame) {
+        bumpTreeRevision();
+      }
+    },
+    [bumpBuildGeneration, bumpTreeRevision, queue, refresh],
+  );
+  const run = useCallback(
+    async (action: Action): Promise<void> => {
+      setError("");
+      try {
+        await runOrThrow(action);
+      } catch (error_) {
+        setNotice("");
+        setError(errorMessage(error_));
+      }
+    },
+    [runOrThrow],
+  );
+  useEffect(() => {
+    async function load(): Promise<void> {
+      try {
+        await queue.enqueue(refresh);
+      } catch (error_) {
+        setError(errorMessage(error_));
+      }
+    }
+    void load();
+  }, [queue, refresh]);
+  return { buildGeneration, error, notice, run, runOrThrow, setError, setNotice, treeRevision };
+}
+
+export { useBanners };
+export type { Action, Banners };

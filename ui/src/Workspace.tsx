@@ -24,7 +24,9 @@ interface WorkspaceProps {
 
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Calcs: ({ build }) => <CalcsTab build={build} />,
-  Config: ({ build, workbench }) => <ConfigTab build={build} edits={workbench.edits} />,
+  Config: ({ build, workbench }) => (
+    <ConfigTab key={workbench.buildGeneration} build={build} edits={workbench.edits} />
+  ),
   Import: ({ build, workbench }) => (
     <ImportTab
       status={workbench.status}
@@ -44,7 +46,9 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       edits={workbench.edits}
     />
   ),
-  Notes: ({ build, workbench }) => <NotesTab build={build} edits={workbench.edits} />,
+  Notes: ({ build, workbench }) => (
+    <NotesTab key={workbench.buildGeneration} build={build} edits={workbench.edits} />
+  ),
   Skills: ({ build, workbench }) => (
     <SkillsTab
       build={build}

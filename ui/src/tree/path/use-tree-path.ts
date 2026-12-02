@@ -11,7 +11,8 @@ import { useNodeDiff } from "../use-node-diff";
 const MIN_MULTI_NODE_PATH = 2;
 const NO_PATH: readonly number[] = [];
 
-type PathTo = (nodeId: number) => readonly number[];
+/** The path to a node. `undefined` when no valid path exists. */
+type PathTo = (nodeId: number) => readonly number[] | undefined;
 
 interface NodePathOptions {
   readonly tree: TreeGraphView;
@@ -22,7 +23,7 @@ interface NodePathOptions {
 
 interface NodePath {
   readonly pathTo: PathTo;
-  /** Allocates the path to a node, or toggles the node. */
+  /** Allocates the path to a node, or unallocates the node. An unreachable node stays as it is. */
   readonly handleNodeClick: (nodeId: number) => void;
 }
 
@@ -36,6 +37,9 @@ function useNodePath(options: NodePathOptions): NodePath {
   );
   function handleNodeClick(nodeId: number): void {
     const clicked = pathTo(nodeId);
+    if (clicked === undefined) {
+      return;
+    }
     if (clicked.length >= MIN_MULTI_NODE_PATH && onAllocatePath !== undefined) {
       onAllocatePath(clicked);
     } else {
@@ -68,10 +72,11 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
     if (hoverId === undefined) {
       return NO_PATH;
     }
-    return pathTo(hoverId);
+    return pathTo(hoverId) ?? NO_PATH;
   }, [hoverId, pathTo]);
   const load = useMemo((): (() => Promise<NodeDiffPreview>) | undefined => {
-    if (hoverId === undefined) {
+    // No preview for a node that a click would not change.
+    if (hoverId === undefined || pathTo(hoverId) === undefined) {
       return undefined;
     }
     if (path.length >= MIN_MULTI_NODE_PATH && onPreviewPath !== undefined) {
@@ -81,7 +86,7 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
       return undefined;
     }
     return async () => onPreviewNode(hoverId);
-  }, [hoverId, onPreviewNode, onPreviewPath, path]);
+  }, [hoverId, onPreviewNode, onPreviewPath, path, pathTo]);
   const preview = useNodeDiff({
     canPreview: options.hasBuild,
     hoveredNodeId: hoverId,

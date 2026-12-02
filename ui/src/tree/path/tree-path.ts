@@ -61,6 +61,11 @@ function kindsOf(nodes: readonly TreeNodeView[]): ReadonlyMap<number, TreeNodeKi
   return kinds;
 }
 
+/** An allocated node that a path can start from. A mastery is a leaf and anchors nothing. */
+function isAnchor(graph: Graph, allocated: ReadonlySet<number>, id: number): boolean {
+  return allocated.has(id) && graph.kinds.get(id) !== "mastery";
+}
+
 function isCrossable(graph: Graph, id: number): boolean {
   const kind = graph.kinds.get(id);
   return kind !== undefined && !BLOCKED_KINDS.has(kind);
@@ -101,7 +106,7 @@ function searchPath(
   const search: Search = { parents: new Map(), queue: [targetId], seen: new Set([targetId]) };
   for (const current of search.queue) {
     const neighbors = graph.adjacency.get(current) ?? [];
-    if (neighbors.some((id) => allocated.has(id))) {
+    if (neighbors.some((id) => isAnchor(graph, allocated, id))) {
       return chainToTarget(search.parents, current);
     }
     enqueueNeighbors(graph, search, current, neighbors);
@@ -109,29 +114,46 @@ function searchPath(
   return undefined;
 }
 
+/** A mastery is a leaf: it can only be allocated next to an allocated node. */
+function masteryPath(
+  graph: Graph,
+  allocated: ReadonlySet<number>,
+  targetId: number,
+): readonly number[] | undefined {
+  const next = graph.adjacency.get(targetId) ?? [];
+  if (next.some((id) => isAnchor(graph, allocated, id))) {
+    return [targetId];
+  }
+  return undefined;
+}
+
 /**
  * The unallocated nodes of the shortest path from an allocated node to the target. The path
  * starts next to the allocated node and ends with the target. It does not cross masteries or
- * class starts.
+ * class starts, and a mastery is not a starting point.
  *
- * The path is `[targetId]` when the target is next to an allocated node, when no node is
- * allocated, when no path exists, or when the target is a mastery or a class start. The path is
- * empty when the target is allocated.
+ * The path is `[targetId]` when the target is next to an allocated node. The path is empty when
+ * the target is allocated. The result is `undefined` when no valid path exists: no node is
+ * allocated, the target is a class start, or no route reaches an allocated node.
  */
 function shortestPathToAllocated(
   targetId: number,
   allocated: ReadonlySet<number>,
   nodes: readonly TreeNodeView[],
   edges: Edges,
-): readonly number[] {
+): readonly number[] | undefined {
   if (allocated.has(targetId)) {
     return [];
   }
   const graph: Graph = { adjacency: adjacencyOf(edges), kinds: kindsOf(nodes) };
-  if (allocated.size === 0 || !isCrossable(graph, targetId)) {
-    return [targetId];
+  const kind = graph.kinds.get(targetId);
+  if (allocated.size === 0 || kind === undefined || kind === "start") {
+    return undefined;
   }
-  return searchPath(graph, allocated, targetId) ?? [targetId];
+  if (kind === "mastery") {
+    return masteryPath(graph, allocated, targetId);
+  }
+  return searchPath(graph, allocated, targetId);
 }
 
 export { shortestPathToAllocated };

@@ -1,12 +1,16 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
   POE1_XML,
   POE2_XML,
+  createDeferred,
   currentBuild,
   currentNotes,
   importBuild,
@@ -142,5 +146,60 @@ describe("saved builds modal", () => {
     fireEvent.change(within(dialog).getByLabelText("Build name"), { target: { value: "x" } });
 
     expect(save.disabled).toBe(false);
+  });
+});
+
+describe("saved builds modal failures and races", () => {
+  it("keeps the dialog open and shows the error of a failed load", async () => {
+    const client = await renderApp();
+    await saveBuildWithNotes(client, "My build");
+    vi.spyOn(client, "loadSavedBuild").mockRejectedValue(new Error("corrupt build file"));
+    const dialog = await openBuilds();
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Load My build" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("corrupt build file");
+    expect(screen.getByRole("dialog", { name: "Saved builds" })).toBe(dialog);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("disables the actions while a request runs", async () => {
+    const client = await renderApp();
+    await saveBuildWithNotes(client, "My build");
+    const gate = createDeferred<string>();
+    const remove = client.deleteSavedBuild.bind(client);
+    vi.spyOn(client, "deleteSavedBuild").mockImplementation(async (name) => {
+      await gate.promise;
+      return remove(name);
+    });
+    const dialog = await openBuilds();
+    const load = await within(dialog).findByRole<HTMLButtonElement>("button", {
+      name: "Load My build",
+    });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete My build" }));
+
+    await vi.waitFor(() => {
+      expect(load.disabled).toBe(true);
+    });
+    gate.resolve("go");
+    await within(dialog).findByText("No saved builds.");
+  });
+
+  it("ignores a list answer that is older than a save", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    const list = createDeferred<readonly string[]>();
+    vi.spyOn(client, "listSavedBuilds").mockImplementation(async () => list.promise);
+    const dialog = await openBuilds();
+
+    await saveAs(dialog, "Fresh");
+    list.resolve([]);
+
+    await vi.waitFor(() => {
+      expect(within(dialog).getByText("Fresh")).toBeInstanceOf(HTMLElement);
+    });
+    expect(within(dialog).queryByText("No saved builds.")).toBeNull();
   });
 });

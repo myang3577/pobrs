@@ -81,10 +81,9 @@ impl AppState {
         self.active_game
     }
 
-    /// Switches the active game.
+    /// Switches the active game. The build and its undo history stay as they are.
     pub fn switch_game(&mut self, game: Game) -> AppStatus {
         self.active_game = game;
-        self.history.clear();
         self.status()
     }
 

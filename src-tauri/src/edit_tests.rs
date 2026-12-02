@@ -253,7 +253,7 @@ fn desktop_new_build_starts_clean_build_for_each_game() -> TestResult {
     let poe1 = state.new_build(Game::Poe1)?;
     assert_eq!(poe1.class_name.as_deref(), Some("Marauder"));
     assert_eq!(poe1.level, 1);
-    assert_eq!(poe1.allocated_nodes, [] as [u32; 0]);
+    assert_eq!(poe1.allocated_nodes, vec![1], "only the class start node");
     assert!(poe1.skills.is_empty() && poe1.items.is_empty());
     assert!(poe1.evaluated);
 

@@ -77,6 +77,10 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
   const current = requireBuild(state);
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
   const next = recalculate(edit(current), baseStats);
+  if (JSON.stringify(withFlags(state.history, next)) === JSON.stringify(current)) {
+    // An edit that changes nothing is not an undo step.
+    return current;
+  }
   recordEdit(state.history, current);
   state.build = withFlags(state.history, next);
   return state.build;
@@ -176,7 +180,10 @@ function createMockClient(): IpcClient {
       if (!state.loaded.has(build.game)) {
         throw new Error(`no game data loaded for ${build.game}`);
       }
-      return previewNodeDiff(build, nodeId, { ...BASE_STATS, ...GAME_STATS[build.game] });
+      return previewNodeDiff(build, nodeId, {
+        baseStats: { ...BASE_STATS, ...GAME_STATS[build.game] },
+        tree: demoTree(build.game),
+      });
     },
     removeSkillGroup: async (groupIndex) =>
       applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
@@ -189,7 +196,8 @@ function createMockClient(): IpcClient {
       applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleGem: async (groupIndex, gemIndex) =>
       applyEdit(state, (build) => toggleGem(build, groupIndex, gemIndex)),
-    togglePassiveNode: async (nodeId) => applyEdit(state, (build) => toggleNode(build, nodeId)),
+    togglePassiveNode: async (nodeId) =>
+      applyEdit(state, (build) => toggleNode(build, nodeId, demoTree(build.game))),
     toggleSkillGroup: async (groupIndex) =>
       applyEdit(state, (build) => toggleGroup(build, groupIndex)),
     updateGem: async (input) => applyEdit(state, (build) => updateGem(build, input)),
@@ -203,7 +211,7 @@ function createMockClient(): IpcClient {
     saveBuild: async (name) => saveBuild(state.history, requireBuild(state), name),
     undoBuild: async () => stepBuild(state, "undo"),
     switchGame: async (game) => {
-      clearHistory(state.history);
+      // The build and its history stay as they are.
       state.activeGame = game;
       return statusOf(state);
     },

@@ -5,7 +5,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { POE1_XML, currentBuild, importBuild, renderApp } from "./test-support";
+import { POE1_XML, currentBuild, importBuild, openTab, renderApp } from "./test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
@@ -37,7 +37,8 @@ describe("header new build", () => {
     const build = await currentBuild(client);
     expect(build.level).toBe(1);
     expect(build.class_name).toBe("Marauder");
-    expect(build.allocated_nodes).toStrictEqual([]);
+    // Only the class start node.
+    expect(build.allocated_nodes).toStrictEqual([1]);
     expect(build.skills).toStrictEqual([]);
     expect(build.items).toStrictEqual([]);
   });
@@ -98,6 +99,26 @@ describe("header export modal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await screen.findByRole("dialog", { name: "Export build" });
     fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("header export modal and edits", () => {
+  it("stays open when the build changes, and does not open again from the Import tab", async () => {
+    const dialog = within(await openExportModal());
+    openTab("Skills");
+    fireEvent.click(screen.getByLabelText("Enable skill group Main"));
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Enable skill group Main").checked).toBe(
+        false,
+      );
+    });
+    expect(screen.getByRole("dialog", { name: "Export build" })).toBeInstanceOf(HTMLElement);
+
+    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+    openTab("Import");
+    fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
+    await screen.findByText("Exported the active build.");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

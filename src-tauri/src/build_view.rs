@@ -242,6 +242,13 @@ fn active_config_bandit(doc: &BuildDocument) -> Option<String> {
     })
 }
 
+/// Drops `NaN` and infinite stats. JSON has no form for them: `serde_json` writes `null`, which
+/// the UI cannot tell from a missing number.
+pub(crate) fn finite_stats(mut stats: BTreeMap<String, f64>) -> BTreeMap<String, f64> {
+    stats.retain(|_, value| value.is_finite());
+    stats
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated.
 #[must_use]
 pub(crate) fn build_view(
@@ -252,7 +259,12 @@ pub(crate) fn build_view(
 ) -> BuildView {
     let evaluated = output.is_some();
     let (stats, flags, strings, warnings) = output.map_or_else(Default::default, |out| {
-        (out.stats, out.flags, out.strings, out.warnings)
+        (
+            finite_stats(out.stats),
+            out.flags,
+            out.strings,
+            out.warnings,
+        )
     });
     BuildView {
         game: doc.game,
@@ -277,5 +289,39 @@ pub(crate) fn build_view(
         allocated_nodes: allocated_nodes(doc),
         can_undo,
         can_redo,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_drops_non_finite_stats_so_ipc_never_sends_null()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
+        )?;
+        let output = UnifiedCalcOutput {
+            game: Game::Poe1,
+            stats: BTreeMap::from([
+                ("Life".to_owned(), 100.0),
+                ("ChaosDotEHP".to_owned(), f64::INFINITY),
+                ("Down".to_owned(), f64::NEG_INFINITY),
+                ("SelfStunChance".to_owned(), f64::NAN),
+            ]),
+            flags: BTreeMap::new(),
+            strings: BTreeMap::new(),
+            warnings: Vec::new(),
+        };
+        let view = build_view(&doc, Some(output), false, false);
+        assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
+        let json = serde_json::to_value(&view)?;
+        assert!(
+            json["stats"]
+                .as_object()
+                .is_some_and(|stats| { stats.values().all(serde_json::Value::is_number) })
+        );
+        Ok(())
     }
 }

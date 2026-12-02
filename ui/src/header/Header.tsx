@@ -3,7 +3,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { AppStatus, BuildSummary, BuildView, Game } from "../backend/types";
+import type { AppStatus, BuildSummary, BuildView, ExportedBuild, Game } from "../backend/types";
 import { GAMES, GAME_LABELS } from "../game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./BuildHeaderControls";
@@ -53,11 +53,11 @@ function Header({
   const game = status?.active_game ?? "poe1";
   const data = statusBadge(status?.loaded_games.includes(game) ?? false, "Loaded", "Not Loaded");
   const badge = buildBadge(build, status?.active_build, game);
-  const [exportOpen, setExportOpen] = useState(false);
+  // The modal keeps its own export, so a later edit cannot unmount it or open it again.
+  const [modalExport, setModalExport] = useState<ExportedBuild>();
   const [buildsOpen, setBuildsOpen] = useState(false);
-  const { exported } = edits;
   async function openExport(): Promise<void> {
-    setExportOpen(await edits.handleExport());
+    setModalExport(await edits.exportBuild());
   }
   return (
     <header className="app-header">
@@ -70,7 +70,9 @@ function Header({
               type="button"
               aria-pressed={game === candidate}
               onClick={() => {
-                onSwitchGame(candidate);
+                if (candidate !== game) {
+                  onSwitchGame(candidate);
+                }
               }}
             >
               {GAME_LABELS[candidate]}
@@ -110,11 +112,11 @@ function Header({
         </div>
       </div>
       {build !== undefined && <BuildHeaderControls build={build} edits={edits} />}
-      {exportOpen && exported !== undefined && (
+      {modalExport !== undefined && (
         <ExportModal
-          exported={exported}
+          exported={modalExport}
           onClose={() => {
-            setExportOpen(false);
+            setModalExport(undefined);
           }}
         />
       )}

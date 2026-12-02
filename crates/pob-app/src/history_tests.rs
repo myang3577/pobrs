@@ -62,7 +62,7 @@ fn a_new_edit_clears_redo() -> TestResult {
 fn a_failed_edit_keeps_build_and_history() -> TestResult {
     let mut state = state_with(BUILD)?;
     state.load_bundle(tests::bundle(Game::Poe2)?);
-    state.toggle_passive_node(1)?;
+    state.toggle_passive_node(2)?;
     state.undo()?;
     assert!(state.can_redo());
 
@@ -98,13 +98,14 @@ fn every_edit_kind_is_undoable() -> TestResult {
         state.undo()?;
         steps += 1;
     }
-    assert_eq!(steps, 12);
+    // Selecting the main group that is already selected changes nothing and is not recorded.
+    assert_eq!(steps, 11);
     assert_eq!(doc(&state)?, &original);
     Ok(())
 }
 
 #[test]
-fn history_is_bounded_and_cleared_by_new_build_import_and_switch() -> TestResult {
+fn history_is_bounded_and_cleared_by_new_build_and_import() -> TestResult {
     let mut state = state_with(BUILD)?;
     for id in 100..160 {
         state.toggle_passive_node(id)?;
@@ -125,12 +126,36 @@ fn history_is_bounded_and_cleared_by_new_build_import_and_switch() -> TestResult
     state.import_build(BUILD)?;
     assert!(!state.can_undo());
 
-    state.toggle_passive_node(7)?;
-    state.switch_game(Game::Poe1);
-    assert!(!state.can_undo());
     assert!(matches!(
         AppState::new().undo(),
         Err(AppError::NoActiveBuild)
     ));
+    Ok(())
+}
+
+#[test]
+fn switching_game_keeps_the_history() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    state.toggle_passive_node(7)?;
+    state.switch_game(Game::Poe1);
+    assert!(state.can_undo());
+    state.undo()?;
+    assert_eq!(nodes(&state)?, vec![1]);
+    Ok(())
+}
+
+#[test]
+fn an_edit_that_changes_nothing_is_not_recorded() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    state.allocate_passive_nodes(&[1])?;
+    state.allocate_passive_nodes(&[])?;
+    state.set_build_header(10, "Sorceress", None, None)?;
+    assert!(!state.can_undo());
+
+    state.toggle_passive_node(2)?;
+    state.undo()?;
+    assert!(state.can_redo());
+    state.allocate_passive_nodes(&[1])?;
+    assert!(state.can_redo(), "a no-op edit keeps the redo stack");
     Ok(())
 }

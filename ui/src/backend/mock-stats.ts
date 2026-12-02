@@ -4,7 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, NodeDiffPreview, StatDelta, StatMap } from "./types";
+import type { BuildView, NodeDiffPreview, StatDelta, StatMap, TreeGraphView } from "./types";
+import { unallocateNode } from "./mock-prune";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -117,15 +118,19 @@ function recalculate(build: BuildView, baseStats: StatMap): BuildView {
   };
 }
 
-function nextAllocatedNodes(current: readonly number[], nodeId: number): readonly number[] {
+function nextAllocatedNodes(
+  current: readonly number[],
+  nodeId: number,
+  tree: TreeGraphView,
+): readonly number[] {
   if (current.includes(nodeId)) {
-    return current.filter((id) => id !== nodeId);
+    return unallocateNode(current, nodeId, tree);
   }
   return [...current, nodeId];
 }
 
-function toggleNode(build: BuildView, nodeId: number): BuildView {
-  return { ...build, allocated_nodes: nextAllocatedNodes(build.allocated_nodes, nodeId) };
+function toggleNode(build: BuildView, nodeId: number, tree: TreeGraphView): BuildView {
+  return { ...build, allocated_nodes: nextAllocatedNodes(build.allocated_nodes, nodeId, tree) };
 }
 
 function statDelta(
@@ -167,10 +172,20 @@ function diffBetween(
   return { allocated: change.allocated, deltas, node_id: change.nodeId };
 }
 
-function previewNodeDiff(build: BuildView, nodeId: number, baseStats: StatMap): NodeDiffPreview {
-  const toggled = toggleNode(build, nodeId);
+/** What a preview needs besides the build: the base stats and the tree of the game. */
+interface PreviewContext {
+  readonly baseStats: StatMap;
+  readonly tree: TreeGraphView;
+}
+
+function previewNodeDiff(
+  build: BuildView,
+  nodeId: number,
+  context: PreviewContext,
+): NodeDiffPreview {
+  const toggled = toggleNode(build, nodeId, context.tree);
   const allocated = toggled.allocated_nodes.includes(nodeId);
-  return diffBetween(build, recalculate(toggled, baseStats), { allocated, nodeId });
+  return diffBetween(build, recalculate(toggled, context.baseStats), { allocated, nodeId });
 }
 
 function previewNodesAllocation(

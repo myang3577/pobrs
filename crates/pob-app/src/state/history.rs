@@ -38,7 +38,8 @@ fn push_bounded(stack: &mut Vec<BuildDocument>, doc: BuildDocument) {
 }
 
 impl AppState {
-    /// Runs an edit of the active build and records an undo entry when it succeeds.
+    /// Runs an edit of the active build and records an undo entry when it succeeds and changes
+    /// the build.
     ///
     /// The build stays unchanged when the edit fails, and so does the history.
     pub(super) fn recorded<T>(
@@ -48,7 +49,8 @@ impl AppState {
         let before = self.build.clone();
         match edit(self) {
             Ok(value) => {
-                if let Some((doc, _)) = before {
+                let changed = before.as_ref().map(|(doc, _)| doc) != self.active_build();
+                if let Some((doc, _)) = before.filter(|_| changed) {
                     push_bounded(&mut self.history.undo, doc);
                     self.history.redo.clear();
                 }

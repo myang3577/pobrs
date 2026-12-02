@@ -70,7 +70,9 @@ describe("wave 4 UI P1 and P2 fixes", () => {
     fireEvent.change(updatedLevel, { target: { value: "60" } });
     fireEvent.keyDown(updatedLevel, { key: "Enter" });
     fireEvent.blur(updatedLevel);
-    expect(setHeaderSpy).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => {
+      expect(setHeaderSpy).toHaveBeenCalledTimes(2);
+    });
     pending.resolve(await currentBuild(client));
 
     setHeaderSpy.mockRejectedValueOnce(new Error("rejected header"));
@@ -226,7 +228,7 @@ describe("wave 4 UI P1 and P2 fixes", () => {
     expect(screen.getByRole("tooltip").textContent).toContain("+4% MovementSpeedMod");
   });
 
-  it("ignores out-of-order edit responses and skips redundant tree fetches on inactive load", async () => {
+  it("runs edits in order and skips redundant tree fetches on inactive load", async () => {
     const client = createMockClient();
     const getTreeSpy = vi.spyOn(client, "getTreeViewportData");
     render(createElement(App, { client }));
@@ -240,7 +242,7 @@ describe("wave 4 UI P1 and P2 fixes", () => {
     await loadData("PoE 2");
     expect(getTreeSpy).toHaveBeenCalledTimes(callCountBeforeInactiveLoad);
 
-    // Out-of-order edits: slower first edit must not overwrite newer second edit.
+    // Edits run in call order: the slower first edit finishes before the second one starts.
     const base = await currentBuild(client);
     const firstEdit = createDeferred<BuildView>();
     const toggleSpy = vi.spyOn(client, "toggleSkillGroup");
@@ -253,15 +255,18 @@ describe("wave 4 UI P1 and P2 fixes", () => {
     fireEvent.click(checkbox);
     fireEvent.click(checkbox);
     await vi.waitFor(() => {
+      expect(toggleSpy).toHaveBeenCalledExactlyOnceWith(0);
+    });
+    expect(toggleSpy).toHaveBeenCalledExactlyOnceWith(0);
+    firstEdit.resolve({ ...base, notes: "first-edit" });
+    await vi.waitFor(() => {
       expect(toggleSpy).toHaveBeenCalledTimes(2);
     });
-    firstEdit.resolve({ ...base, notes: "stale-first-edit" });
-    await vi.waitFor(async () => {
-      expect(screen.getByLabelText("Enable skill group Main")).toBeInstanceOf(HTMLElement);
+    // The newer edit result is the last one, so it stays.
+    await vi.waitFor(() => {
+      openTab("Notes");
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toBe("newer-edit");
     });
-    // Ensure stale notes did not overwrite newer-edit in Notes tab.
-    openTab("Notes");
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toBe("newer-edit");
   });
 
   it("updates PoE 2 slots and resets incompatible slot selection when switching games", async () => {
