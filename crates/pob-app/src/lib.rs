@@ -17,7 +17,7 @@ pub use evaluate::{
 };
 pub use import::{BuildSummary, import_build_input};
 pub use saved_builds::SavedBuildsStore;
-pub use state::{AppState, AppStatus, BaseItemOption, BuildImport};
+pub use state::{AppState, AppStatus, BaseItemOption, BuildImport, GemOption};
 
 #[cfg(test)]
 mod edit_tests;

@@ -11,6 +11,7 @@ mod character_choices;
 #[cfg(test)]
 mod character_choices_tests;
 mod edit;
+mod gems;
 mod header;
 mod history;
 mod items;
@@ -23,6 +24,7 @@ mod sets;
 mod sets_tests;
 
 pub use base_items::BaseItemOption;
+pub use gems::GemOption;
 use history::History;
 
 use crate::evaluate::active_spec;

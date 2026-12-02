@@ -11,7 +11,7 @@ import type { BaseItemOption, Game } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
 import { BaseItemPicker } from "./BaseItemPicker";
 import { slotsForGame } from "../../header/game-metadata";
-import { useBaseItems } from "./use-base-items";
+import { useGameList } from "../use-game-list";
 import { useState } from "react";
 
 interface EquipCustomItemFormProps {
@@ -42,7 +42,7 @@ function EquipCustomItemForm({
   const [rawText, setRawText] = useState("");
   const effectiveSlot = resolveSlot(slots, slot);
   const [creating, setCreating] = useState(false);
-  const bases = useBaseItems(listBaseItems, game, creating);
+  const bases = useGameList(listBaseItems, game, creating);
 
   function handlePick(text: string, defaultSlot: string | null): void {
     setRawText(text);

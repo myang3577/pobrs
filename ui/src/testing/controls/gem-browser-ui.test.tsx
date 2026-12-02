@@ -1,0 +1,124 @@
+// Test bodies read as one sequence of user steps.
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+
+import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "../test-support";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import type { IpcClient } from "../../backend/types";
+import { mockGems } from "../../backend/mock-build/gems";
+
+function gemList(): HTMLElement {
+  return screen.getByRole("list", { name: "Gems for Main" });
+}
+
+function gemNames(): string[] {
+  return within(gemList())
+    .queryAllByRole("button")
+    .map((button) => button.textContent ?? "");
+}
+
+async function openBrowser(): Promise<IpcClient> {
+  const client = await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+  openTab("Skills");
+  fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
+  await within(await screen.findByRole("list", { name: "Gems for Main" })).findByText(/Fireball/u);
+  return client;
+}
+
+function choose(label: string, value: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+describe("gem browser", () => {
+  it("opens with all gems of the game, with kind and color", async () => {
+    await openBrowser();
+    expect(gemNames()).toHaveLength(mockGems("poe1").length);
+    const fireball = within(gemList()).getByRole("button", { name: /^Fireball/u });
+    expect(fireball.textContent).toContain("Active");
+    expect(fireball.textContent).toContain("Int");
+    const support = within(gemList()).getByRole("button", { name: /^Added Fire Damage/u });
+    expect(support.textContent).toContain("Support");
+  });
+
+  it("shows a hint when the game data is not loaded", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Skills");
+    fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
+    const hint = await screen.findByText("Load game data to list gems.");
+    expect(hint.tagName).toBe("P");
+  });
+
+  it("searches by name", async () => {
+    await openBrowser();
+    fireEvent.change(screen.getByLabelText("Search gems for Main"), { target: { value: "arc" } });
+    expect(gemNames()).toHaveLength(1);
+  });
+
+  it("searches by tag", async () => {
+    await openBrowser();
+    fireEvent.change(screen.getByLabelText("Search gems for Main"), {
+      target: { value: "projectile" },
+    });
+    expect(gemNames().map((text) => text.slice(0, 6))).toStrictEqual(["Fireba", "Spectr"]);
+  });
+
+  it("shows a hint when a search has no match", async () => {
+    await openBrowser();
+    fireEvent.change(screen.getByLabelText("Search gems for Main"), { target: { value: "zzz" } });
+    expect(screen.getByText("No matching gems.").tagName).toBe("P");
+  });
+
+  it("filters by kind", async () => {
+    await openBrowser();
+    choose("Gem kind for Main", "support");
+    expect(gemNames()).toHaveLength(3);
+    expect(gemNames().every((text) => text.includes("Support"))).toBe(true);
+  });
+
+  it("filters by color and kind together", async () => {
+    await openBrowser();
+    choose("Gem kind for Main", "support");
+    choose("Gem color for Main", "dex");
+    expect(gemNames()).toHaveLength(1);
+    expect(gemNames()[0]).toContain("Faster Attacks");
+
+    choose("Gem kind for Main", "active");
+    expect(gemNames()[0]).toContain("Spectral Throw");
+  });
+
+  it("lists all colors again after a reset", async () => {
+    await openBrowser();
+    choose("Gem color for Main", "str");
+    expect(gemNames()).toHaveLength(2);
+    choose("Gem color for Main", "all");
+    expect(gemNames()).toHaveLength(mockGems("poe1").length);
+  });
+
+  it("fills the add gem form from a gem", async () => {
+    await openBrowser();
+    fireEvent.click(within(gemList()).getByRole("button", { name: /^Added Fire Damage/u }));
+    expect(screen.getByLabelText<HTMLInputElement>("Gem name for Main").value).toBe(
+      "Added Fire Damage Support",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Gem level for Main").value).toBe("5");
+  });
+
+  it("adds a picked gem to the skill group", async () => {
+    const client = await openBrowser();
+    fireEvent.click(within(gemList()).getByRole("button", { name: /^Arc/u }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Gem" }));
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      const gem = build.skills[0]?.gems.find((entry) => entry.name_spec === "Arc");
+      expect(gem?.level).toBe(20);
+    });
+  });
+});

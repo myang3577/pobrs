@@ -9,6 +9,7 @@ import type {
   BaseItemOption,
   BuildView,
   Game,
+  GemOption,
   IpcClient,
   TreeGraphView,
 } from "../backend/types";
@@ -39,6 +40,8 @@ interface Workbench {
   readonly savedBuilds: SavedBuilds;
   /** The visible base items of a game. Empty when its data is not loaded. */
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
+  /** The gems of a game. Empty when its data is not loaded. */
+  readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (input: string) => Promise<void>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
@@ -187,6 +190,7 @@ function useActions(
   | "handleNewBuild"
   | "handleSwitchGame"
   | "listBaseItems"
+  | "listGems"
   | "savedBuilds"
 > {
   const { run, runOrThrow } = banners;
@@ -238,6 +242,7 @@ function useActions(
     [client, run],
   );
   const listBaseItems = useCallback(async (target: Game) => client.listBaseItems(target), [client]);
+  const listGems = useCallback(async (target: Game) => client.listGems(target), [client]);
   const savedBuilds = useSavedBuilds(client, queue, runOrThrow);
   return {
     handleImport,
@@ -245,6 +250,7 @@ function useActions(
     handleNewBuild,
     handleSwitchGame,
     listBaseItems,
+    listGems,
     savedBuilds,
   };
 }

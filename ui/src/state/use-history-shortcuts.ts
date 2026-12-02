@@ -31,13 +31,14 @@ function isTextEditing(target: EventTarget | null): boolean {
     (target instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(target.type)) ||
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement ||
-    target.isContentEditable
+    target.isContentEditable ||
+    target.closest('[contenteditable="true"], [contenteditable=""]') !== null
   );
 }
 
 /** Whether a dialog is open. The build behind it must not change. */
 function isModalOpen(): boolean {
-  return document.querySelector('[aria-modal="true"]') !== null;
+  return document.querySelector('[role="dialog"], [aria-modal="true"]') !== null;
 }
 
 type HistoryKey = "undo" | "redo" | undefined;
