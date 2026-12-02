@@ -422,12 +422,17 @@ fn eval_crit_roll(
     }
 }
 
-fn eval_crit_multiplier(env: &Env, db: &dyn ModStore, cfg: &EvalConfig, roll: &CritRoll) -> f64 {
+fn eval_crit_multiplier(
+    env: &Env,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    roll: &CritRoll,
+) -> (f64, Option<f64>) {
     if db.flag(&["NeverCrit"], cfg) {
-        return 0.0;
+        return (0.0, None);
     }
     if db.flag(&["NoCritMultiplier"], cfg) {
-        return 1.0;
+        return (1.0, None);
     }
     let base = db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0;
     let inc = 1.0 + db.sum(ModType::Inc, &["CritMultiplier"], cfg) / 100.0;
@@ -436,6 +441,7 @@ fn eval_crit_multiplier(env: &Env, db: &dyn ModStore, cfg: &EvalConfig, roll: &C
         Some(ModValue::Number(n)) => n / 100.0,
         _ => base * inc * more,
     };
+    let pre_effective = 1.0 + extra;
     if roll.bifurcate && !roll.inevitable && roll.chance > 0.0 {
         let cond_bif = (roll.pre_bifurcate * roll.pre_bifurcate / 100.0) / roll.chance;
         extra *= 1.0 + cond_bif;
@@ -451,7 +457,7 @@ fn eval_crit_multiplier(env: &Env, db: &dyn ModStore, cfg: &EvalConfig, roll: &C
             .sum(ModType::Inc, &["SelfCritMultiplier"], &enemy_cfg)
             / 100.0;
     extra = round_to(extra * enemy_inc, 2);
-    1.0 + extra.max(0.0)
+    (1.0 + extra.max(0.0), Some(pre_effective))
 }
 
 /// Critical strike stats of one hand pass.
@@ -461,6 +467,8 @@ pub(super) struct CritStats {
     pub multiplier: f64,
     /// Crit chance before the accuracy check (`PreEffectiveCritChance`).
     pub pre_effective: f64,
+    /// Crit multiplier before `BifurcateCrit` and enemy `SelfCritMultiplier`.
+    pub pre_effective_multiplier: Option<f64>,
     /// Crit chance before bifurcation (`PreBifurcateCritChance`).
     pub pre_bifurcate: f64,
 }
@@ -474,10 +482,12 @@ pub(super) fn eval_crit(
     acc_hit_chance: f64,
 ) -> CritStats {
     let roll = eval_crit_roll(env, db, cfg, base_crit, acc_hit_chance);
+    let (multiplier, pre_effective_multiplier) = eval_crit_multiplier(env, db, cfg, &roll);
     CritStats {
         chance: roll.chance,
-        multiplier: eval_crit_multiplier(env, db, cfg, &roll),
+        multiplier,
         pre_effective: roll.pre_effective,
+        pre_effective_multiplier,
         pre_bifurcate: roll.pre_bifurcate,
     }
 }

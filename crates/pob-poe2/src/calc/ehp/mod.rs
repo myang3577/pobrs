@@ -16,7 +16,7 @@ use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
 pub(super) use self::hitpool::reservations as calculate_reservations;
 pub(super) use self::misc::emit_misc_defence;
-use self::pools::{PoolInfo, effective_pool, max_hit_for_type, number_of_hits_to_die, pools_info};
+use self::pools::{PoolInfo, max_hit_for_type, number_of_hits_to_die, pools_info};
 pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -132,10 +132,6 @@ pub(super) struct Mitigation {
 }
 
 impl Mitigation {
-    pub(super) fn base_mult(self) -> f64 {
-        self.resist_mult * (1.0 - self.total_dr / 100.0) * self.taken
-    }
-
     pub(super) fn mult_for_raw(self, raw_damage: f64) -> f64 {
         let total_reduct = (armour_reduction(self.applied_armour, raw_damage)
             + self.flat_reduction)
@@ -177,24 +173,30 @@ fn enemy_damages(env: &Env, constants: &GameConstantsBundle) -> ([f64; TYPE_COUN
     (damages, default_pen)
 }
 
+fn taken_as_share(env: &Env, c: &EvalConfig, s_name: &str, d_name: &str, ele: bool) -> f64 {
+    let mut names = vec![
+        format!("{s_name}DamageTakenAs{d_name}"),
+        format!("{s_name}DamageFromHitsTakenAs{d_name}"),
+    ];
+    if ele {
+        names.push(format!("ElementalDamageTakenAs{d_name}"));
+        names.push(format!("ElementalDamageFromHitsTakenAs{d_name}"));
+    }
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    env.db.sum(ModType::Base, &refs, c).max(0.0)
+}
+
 fn taken_as_matrix(env: &Env) -> [[f64; TYPE_COUNT]; TYPE_COUNT] {
     let c = cfg();
     let mut matrix = [[0.0; TYPE_COUNT]; TYPE_COUNT];
     for (src, s_name) in TYPE_NAMES.iter().enumerate() {
         let mut total = 0.0;
+        let ele = is_ele(src);
         for (dst, d_name) in TYPE_NAMES.iter().enumerate() {
             if src == dst {
                 continue;
             }
-            let val = env.db.sum(
-                ModType::Base,
-                &[
-                    &format!("{s_name}DamageTakenAs{d_name}"),
-                    &format!("{s_name}DamageFromHitsTakenAs{d_name}"),
-                ],
-                &c,
-            );
-            let share = val.max(0.0);
+            let share = taken_as_share(env, &c, s_name, d_name, ele);
             matrix[src][dst] = share;
             total += share;
         }
@@ -357,7 +359,6 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         total_dr: 0.0,
         overwhelm: 0.0,
     }; TYPE_COUNT];
-    let mut taken_dmg = [0.0; TYPE_COUNT];
     for dst in 0..TYPE_COUNT {
         let m = mitigation_of(
             env,
@@ -369,24 +370,25 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
             deflect_multi,
         );
         out.set(&format!("{}DamageReduction", TYPE_NAMES[dst]), m.total_dr);
-        taken_dmg[dst] = converted[dst] * m.base_mult();
         mits[dst] = m;
     }
 
     taken::taken_multipliers(env, out);
     taken::taken_hits(env, out, &converted);
     hitpool::calculate(env, out);
-    misc::stun_avoid_chance(env, out, taken_dmg.iter().sum());
+    misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);
     let pools = pools_info(env, out);
     record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult);
 
-    let total_damage: f64 = damages.iter().sum();
+    let taken_hits: [f64; TYPE_COUNT] =
+        std::array::from_fn(|idx| number(out, &format!("{}TakenHit", TYPE_NAMES[idx])));
+    let total_damage = number(out, "totalEnemyDamageIn");
     record_ehp(
         env,
         out,
         pools,
-        &taken_dmg,
+        &taken_hits,
         (configured_not_hit, effective_deflect_multi, total_damage),
     );
 }
@@ -414,7 +416,7 @@ fn convert_damage(
     converted
 }
 
-/// Writes the total hit pool and the maximum hit taken of each type, and the second lowest hit.
+/// Writes the maximum hit taken of each type, and the second lowest hit.
 fn record_maximum_hits(
     env: &Env,
     out: &mut CalcOutput,
@@ -427,12 +429,15 @@ fn record_maximum_hits(
     let mut second_min_hit = f64::INFINITY;
     for src in 0..TYPE_COUNT {
         let name = TYPE_NAMES[src];
-        out.set(
-            &format!("{name}TotalHitPool"),
-            effective_pool(env, pools, src),
-        );
-        if let Some(mh) = max_hit_for_type(env, pools, mits, &matrix[src], src, enemy_dmg_mult[src])
-        {
+        if let Some(mh) = max_hit_for_type(
+            env,
+            out,
+            pools,
+            mits,
+            &matrix[src],
+            src,
+            enemy_dmg_mult[src],
+        ) {
             out.set(&format!("{name}MaximumHitTaken"), mh);
             if mh < min_hit {
                 second_min_hit = min_hit;
@@ -453,11 +458,11 @@ fn record_ehp(
     env: &Env,
     out: &mut CalcOutput,
     pools: PoolInfo,
-    taken_dmg: &[f64; TYPE_COUNT],
+    taken_hits: &[f64; TYPE_COUNT],
     chances: (f64, f64, f64),
 ) {
     let (configured_not_hit, effective_deflect_multi, total_damage) = chances;
-    let dmg_hits = number_of_hits_to_die(env, pools, taken_dmg);
+    let dmg_hits = number_of_hits_to_die(env, out, pools, taken_hits);
     if dmg_hits.is_finite() {
         out.set("NumberOfDamagingHits", dmg_hits);
     }
@@ -467,8 +472,8 @@ fn record_ehp(
     let block_effect =
         ((100.0 - env.db.sum(ModType::Base, &["BlockEffect"], &cfg())) / 100.0).clamp(0.0, 1.0);
     let avg_block_fail = 1.0 - avg_block * block_effect;
-    let mitigated_taken = taken_dmg.map(|d| d * avg_block_fail * effective_deflect_multi);
-    let mitigated_hits = number_of_hits_to_die(env, pools, &mitigated_taken);
+    let mitigated_taken = taken_hits.map(|d| d * avg_block_fail * effective_deflect_multi);
+    let mitigated_hits = number_of_hits_to_die(env, out, pools, &mitigated_taken);
     let enemy_skill_time = enemy_skill_time(env);
     out.set("enemySkillTime", enemy_skill_time);
     if mitigated_hits.is_finite() && configured_not_hit < 100.0 {

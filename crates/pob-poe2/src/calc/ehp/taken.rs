@@ -99,9 +99,6 @@ fn enemy_mult(env: &Env, types: &[usize]) -> f64 {
 /// Penetration of the resistances of one type by the enemy.
 fn enemy_pen(env: &Env, input: &EnemyInput, idx: usize) -> f64 {
     let fallback = if is_ele(idx) { input.default_pen } else { 0.0 };
-    if idx != 0 && !is_ele(idx) {
-        return 0.0;
-    }
     env.config
         .number(&format!("enemy{}Pen", TYPE_NAMES[idx]))
         .unwrap_or(fallback)
@@ -127,6 +124,7 @@ pub(super) fn enemy_damage(
         out.set(&format!("{name}EnemyDamageMult"), input.damage_mult[idx]);
         out.set(&format!("{name}EnemyOverwhelm"), overwhelm);
         if over_time {
+            out.set(&format!("{name}EnemyDamage"), 0.0);
             continue;
         }
         let kept = if idx == 0 {

@@ -32,9 +32,11 @@ impl CalcOutput {
         self.strings.get(name).map(String::as_str)
     }
 
-    /// Sets a numeric stat.
+    /// Sets a numeric stat, ignoring non-finite values.
     pub fn set(&mut self, name: &str, value: f64) {
-        self.numbers.insert(name.to_owned(), value);
+        if value.is_finite() {
+            self.numbers.insert(name.to_owned(), value);
+        }
     }
 
     /// Sets a boolean stat.

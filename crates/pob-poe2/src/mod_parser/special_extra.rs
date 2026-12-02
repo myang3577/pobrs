@@ -173,16 +173,23 @@ fn parse_recoup(lower: &str) -> Option<ParseResult> {
     Some(parsed(mods))
 }
 
-/// Parses `leech[es] #% of <type> [attack] damage as <resource>` (`ModParser.lua:2718`).
+/// Parses `leech[es] #% of [<type>] [attack] damage as <resource>` (`ModParser.lua:2718`).
 fn parse_leech(lower: &str) -> Option<ParseResult> {
     let rest = lower
         .strip_prefix("leeches ")
         .or_else(|| lower.strip_prefix("leech "))?;
     let (num, rest) = rest.split_once("% of ")?;
-    let (source, resource) = rest.split_once(" damage as ")?;
-    let (kind, attack) = match source.strip_suffix(" attack") {
-        Some(kind) => (kind, true),
-        None => (source, false),
+    let (source, resource) = if let Some(tail) = rest.strip_prefix("damage as ") {
+        ("", tail)
+    } else {
+        rest.split_once(" damage as ")?
+    };
+    let (kind, attack) = if source == "attack" {
+        ("", true)
+    } else if let Some(kind) = source.strip_suffix(" attack") {
+        (kind, true)
+    } else {
+        (source, false)
     };
     let name = match resource {
         "life" => "Life",
@@ -190,10 +197,15 @@ fn parse_leech(lower: &str) -> Option<ParseResult> {
         "energy shield" => "EnergyShield",
         _ => return None,
     };
+    let prefix = match kind {
+        "" => "",
+        "elemental" => "Elemental",
+        other => damage_type_name(other)?,
+    };
     let mut leech = Mod::number(
-        &format!("{}Damage{name}Leech", damage_type_name(kind)?),
+        &format!("{prefix}Damage{name}Leech"),
         ModType::Base,
-        num.parse::<f64>().ok().filter(|n| n.is_finite())?,
+        number(num)?,
     );
     if attack {
         leech.flags = ModFlags::ATTACK;
@@ -201,16 +213,22 @@ fn parse_leech(lower: &str) -> Option<ParseResult> {
     Some(parsed(vec![leech]))
 }
 
-/// Parses `leech is instant`: all leech of the skill applies at once.
+/// Parses `[<resource>] leech is instant` (`ModParser.lua:589-595, 2715-2716`).
 fn parse_instant_leech(lower: &str) -> Option<ParseResult> {
-    (lower == "leech is instant").then(|| {
-        parsed(
-            ["EnergyShield", "Mana", "Life"]
-                .iter()
-                .map(|name| Mod::number(&format!("Instant{name}Leech"), ModType::Base, 100.0))
-                .collect(),
-        )
-    })
+    let names: &[&str] = match lower {
+        "leech is instant" => &["EnergyShield", "Mana", "Life"],
+        "life leech is instant" => &["Life"],
+        "mana leech is instant" => &["Mana"],
+        "energy shield leech is instant" => &["EnergyShield"],
+        "life and mana leech is instant" => &["Mana", "Life"],
+        _ => return None,
+    };
+    Some(parsed(
+        names
+            .iter()
+            .map(|name| Mod::number(&format!("Instant{name}Leech"), ModType::Base, 100.0))
+            .collect(),
+    ))
 }
 
 /// Parses `gain # <resource> per enemy killed` and `per enemy hit` (`ModParser.lua:2540`).
@@ -229,11 +247,11 @@ fn parse_gain_on_event(lower: &str) -> Option<ParseResult> {
         "hit" => "OnHit",
         _ => return None,
     };
-    Some(parsed(vec![Mod::number(
-        &format!("{name}{suffix}"),
-        ModType::Base,
-        number(num)?,
-    )]))
+    let mut gain = Mod::number(&format!("{name}{suffix}"), ModType::Base, number(num)?);
+    if event == "hit" {
+        gain.flags = ModFlags::HIT;
+    }
+    Some(parsed(vec![gain]))
 }
 
 /// Parses the lines of the real-build parser gaps. Returns `None` for other lines.

@@ -53,6 +53,7 @@ struct HandResult {
     pub crit_chance: f64,
     pub crit_multiplier: f64,
     pub pre_effective_crit: f64,
+    pub pre_effective_crit_multiplier: Option<f64>,
     pub pre_bifurcate_crit: f64,
     pub average_hit: f64,
     pub average_damage: f64,
@@ -215,6 +216,7 @@ fn eval_hand_pass(
         crit_chance,
         crit_multiplier,
         pre_effective_crit: crit.pre_effective,
+        pre_effective_crit_multiplier: crit.pre_effective_multiplier,
         pre_bifurcate_crit: crit.pre_bifurcate,
         average_hit,
         average_damage,
@@ -345,7 +347,7 @@ fn evaluate_skill(
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (base_db, setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
-    let level_def = main.skill.levels.iter().find(|l| l.level == level);
+    let level_def = skill::level_def(main.skill, level);
     let is_trap_or_mine = is_trap_or_mine(&setup);
     let enemy = build_enemy(env, constants);
 

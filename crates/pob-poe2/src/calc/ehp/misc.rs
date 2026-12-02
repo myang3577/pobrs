@@ -185,7 +185,10 @@ fn lowest_values(env: &Env, out: &mut CalcOutput) {
     let swap = sum(env, &["WeaponSwapSpeed"]);
     let swap_mod = calc_mod(env, &["WeaponSwapSpeed"]);
     out.set("WeaponSwapSpeedMod", swap_mod);
-    out.set("WeaponSwapSpeed", swap / swap_mod);
+    out.set(
+        "WeaponSwapSpeed",
+        if swap_mod > 0.0 { swap / swap_mod } else { 0.0 },
+    );
 }
 
 /// `(1 + inc / 100) * more` of `calcLib.mod`.
@@ -214,7 +217,8 @@ fn effects_on_self(env: &Env, out: &mut CalcOutput) {
         effect_percent(env, "WitherEffectOnSelf"),
     );
     let rate = sum(env, &["SelfDebuffExpirationRate"]);
-    let modifier = 10000.0 / (100.0 + rate);
+    let denom = 100.0 + rate;
+    let modifier = if denom > 0.0 { 10000.0 / denom } else { 0.0 };
     out.set("DebuffExpirationRate", rate);
     out.set("DebuffExpirationModifier", modifier);
     out.set_flag(
@@ -241,7 +245,13 @@ fn effects_on_self(env: &Env, out: &mut CalcOutput) {
             inc += env.db.sum(ModType::Inc, &["SelfIgniteDuration"], &cfg());
         }
         let own_rate = sum(env, &[&format!("Self{ailment}DebuffExpirationRate")]);
-        out.set(&own, inc * 100.0 * more / (100.0 + rate + own_rate));
+        let ailment_denom = 100.0 + rate + own_rate;
+        let duration = if ailment_denom > 0.0 {
+            inc * 100.0 * more / ailment_denom
+        } else {
+            0.0
+        };
+        out.set(&own, duration);
         let magnitude = [
             &format!("Enemy{ailment}Magnitude") as &str,
             "AilmentMagnitude",
@@ -260,6 +270,30 @@ fn effects_on_self(env: &Env, out: &mut CalcOutput) {
     }
 }
 
+/// Computes buff radius, metres, and modifier (`calcBuffRadius` in `CalcPerform.lua:203-221`).
+fn calc_buff_radius(env: &Env, out: &mut CalcOutput, key: &str) {
+    let radius_key = format!("{key}Radius");
+    let area_key = format!("{key}Area");
+    let mod_key = format!("{key}Mod");
+    let c = cfg();
+    let base_radius = env.db.sum(ModType::Base, &[&radius_key], &c);
+    let scaled_radius = match env.db.override_val(&[&radius_key], &c) {
+        Some(pob_core::mod_db::ModValue::Number(n)) => n,
+        _ => base_radius * calc_mod(env, &[&radius_key]),
+    };
+    let base_area = std::f64::consts::PI * scaled_radius * scaled_radius;
+    let scaled_area = match env.db.override_val(&[&area_key], &c) {
+        Some(pob_core::mod_db::ModValue::Number(n)) => n,
+        _ => base_area * calc_mod(env, &[&area_key]),
+    };
+    let final_radius = (scaled_area / std::f64::consts::PI).max(0.0).sqrt().floor();
+    out.set(&radius_key, final_radius);
+    out.set(&format!("{radius_key}Metres"), final_radius / 10.0);
+    if base_radius != 0.0 && (scaled_radius / base_radius - 1.0).abs() > f64::EPSILON {
+        out.set(&mod_key, scaled_radius / base_radius);
+    }
+}
+
 /// Curse and mark limits, presence and surrounded radii (`CalcPerform.lua`).
 fn limits_and_radii(env: &Env, out: &mut CalcOutput) {
     let curse_limit = if flag(env, "CurseLimitIsMaximumPowerCharges") {
@@ -271,10 +305,8 @@ fn limits_and_radii(env: &Env, out: &mut CalcOutput) {
     out.set("EnemyMarkLimit", sum(env, &["EnemyMarkLimit"]));
     out.set("ActiveTrapLimit", sum(env, &["ActiveTrapLimit"]));
     out.set("ActiveMineLimit", sum(env, &["ActiveMineLimit"]));
-    for name in ["PresenceRadius", "SurroundedRadius"] {
-        let radius = env.db.combine(&[name], &cfg());
-        out.set(name, radius);
-        out.set(&format!("{name}Metres"), radius / 10.0);
+    for key in ["Presence", "Surrounded"] {
+        calc_buff_radius(env, out, key);
     }
 }
 
@@ -332,7 +364,13 @@ fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
         let base = env.misc("StunBaseDuration", 0.5);
         let inc = |names: &[&str]| 1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0;
         let duration = inc(&["StunDuration"]);
-        let ticks = |recovery: f64| (base * duration / recovery * tick).ceil() / tick;
+        let ticks = |recovery: f64| {
+            if recovery > 0.0 {
+                (base * duration / recovery * tick).ceil() / tick
+            } else {
+                0.0
+            }
+        };
         (
             ticks(inc(&["StunRecovery"])),
             ticks(inc(&["StunRecovery", "BlockRecovery"])),

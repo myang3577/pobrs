@@ -241,7 +241,8 @@ pub(super) fn cull_multiplier(
         _ => 0.0,
     };
     let crit_cull = if raw_crit_cull > 0.0 {
-        let scaled = raw_crit_cull * (1.0 - (1.0 - crit_chance / 100.0).powf(hit_rate));
+        let scaled =
+            raw_crit_cull * (1.0 - (1.0 - crit_chance / 100.0).clamp(0.0, 1.0).powf(hit_rate));
         raw_crit_cull.min(scaled)
     } else {
         0.0
@@ -331,18 +332,6 @@ fn collect_pass_ailments(
         if let Some(res) = calc_damaging_ailment(ctx, pass, spec, dmg_idx, oh, oc) {
             record_ailment_result(acc, spec.name, res, pass_div);
         }
-    }
-}
-
-fn enemy_life_reservation_mult(inputs: &DotPassInputs<'_>) -> f64 {
-    let res_pct = inputs
-        .env
-        .enemy_db
-        .sum(ModType::Base, &["LifeReservationPercent"], inputs.cfg);
-    if res_pct >= 100.0 {
-        1.0
-    } else {
-        100.0 / (100.0 - res_pct)
     }
 }
 
@@ -456,7 +445,16 @@ fn record_combined_outputs(
     } else {
         total_dot_dps
     };
-    let reservation_mult = enemy_life_reservation_mult(inputs);
+    let res_pct = inputs.env.enemy_db.sum(
+        ModType::Base,
+        &["LifeReservationPercent"],
+        &EvalConfig::default(),
+    );
+    let reservation_mult = if res_pct >= 100.0 {
+        1.0
+    } else {
+        100.0 / (100.0 - res_pct)
+    };
     let plain_dps = base_dps + dot_portion;
     let combined_dps = plain_dps * inputs.cull_mult * reservation_mult;
 

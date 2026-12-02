@@ -25,8 +25,9 @@ pub(in crate::calc) fn calculate(env: &Env, out: &mut CalcOutput) {
     recovery_cap(env, out);
     recovery_rates(env, out);
     leech_caps(env, out);
+    let mut zealot_es_overflow = 0.0;
     for resource in RESOURCES {
-        regeneration(env, out, resource);
+        regeneration(env, out, resource, &mut zealot_es_overflow);
     }
     recharge(env, out);
     recoup(env, out);
@@ -113,7 +114,7 @@ fn leech_caps(env: &Env, out: &mut CalcOutput) {
 }
 
 /// Regeneration, degeneration, and total recovery per second of one resource.
-fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str) {
+fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, zealot_es_overflow: &mut f64) {
     let c = cfg();
     let pool = if resource == "Ward" && out.number("Ward").is_none() {
         0.0
@@ -166,11 +167,18 @@ fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str) {
         .sum(ModType::Base, &[&format!("{resource}Recovery")], &c)
         * rate_mod;
     out.set(&format!("{resource}Recovery"), recovery);
-    let overflow = env
+    let mut overflow = env
         .db
         .sum(ModType::Base, &[&format!("Overflow{resource}Recovery")], &c);
+    if resource == "EnergyShield" {
+        overflow += *zealot_es_overflow;
+    }
     let unaffected = env.db.flag(&[&format!("UnaffectedBy{resource}Regen")], &c);
-    let total = if unaffected { 0.0 } else { regen_rate } - degen + recovery + overflow;
+    let mut total = if unaffected { 0.0 } else { regen_rate } - degen + recovery + overflow;
+    if resource == "Life" && env.db.flag(&["ZealotsOath"], &c) && total > 0.0 {
+        *zealot_es_overflow = total - recovery;
+        total = 0.0;
+    }
     out.set(&format!("{resource}RegenRecovery"), total);
     let percent = if pool > 0.0 {
         round_to(total / pool * 100.0, 1)
@@ -226,30 +234,40 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
     let faster_inc = env
         .db
         .sum(ModType::Inc, &["EnergyShieldRechargeFaster"], &c);
-    out.set(
-        "EnergyShieldRechargeDelay",
-        base / (1.0 + faster_inc / 100.0),
-    );
+    let denom = 1.0 + faster_inc / 100.0;
+    if denom > 0.0 {
+        out.set("EnergyShieldRechargeDelay", base / denom);
+    }
 }
 
 /// Recoup of every resource, in total and per damage type.
 fn recoup(env: &Env, out: &mut CalcOutput) {
     let c: EvalConfig = cfg();
     let mut any = 0.0;
-    let mut add = |out: &mut CalcOutput, kind: &str, damage: &str| {
-        let base = env
+    let mut apply_recoup = |kind: &str, damage: &str, add_to_es: &mut f64| {
+        let mut base = env
             .db
             .sum(ModType::Base, &[&format!("{damage}{kind}Recoup")], &c);
+        if kind == "EnergyShield" {
+            base += *add_to_es;
+        } else if env
+            .db
+            .flag(&[&format!("Add{kind}RecoupToEnergyShieldRecoup")], &c)
+        {
+            *add_to_es = base;
+        }
         let value = base * number(out, &format!("{kind}RecoveryRateMod"));
         out.set(&format!("{damage}{kind}Recoup"), value);
         any += value;
     };
+    let mut base_es_extra = 0.0;
     for kind in RECOUP_TYPES {
-        add(out, kind, "");
+        apply_recoup(kind, "", &mut base_es_extra);
     }
-    for kind in RECOUP_TYPES {
-        for damage in TYPE_NAMES {
-            add(out, kind, damage);
+    for damage in TYPE_NAMES {
+        let mut dmg_es_extra = 0.0;
+        for kind in RECOUP_TYPES {
+            apply_recoup(kind, damage, &mut dmg_es_extra);
         }
     }
     out.set("anyRecoup", any);

@@ -74,11 +74,21 @@ pub(in crate::calc) fn reservations(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-/// `calcLifeHitPoolWithLossPrevention`.
+/// `calcLifeHitPoolWithLossPrevention`, staying finite when prevention reaches 100%.
 fn life_hit_pool(life: f64, max_life: f64, prevented: f64, below_half_prevented: f64) -> f64 {
+    let denom = 1.0 - prevented / 100.0;
+    if denom <= 0.0 {
+        return life;
+    }
     let half = max_life * 0.5;
-    (life - half).max(0.0) / (1.0 - prevented / 100.0)
-        + life.min(half) / (1.0 - below_half_prevented / 100.0) / (1.0 - prevented / 100.0)
+    let below_denom = 1.0 - below_half_prevented / 100.0;
+    let below = life.min(half);
+    let below_pool = if below_denom > 0.0 {
+        below / below_denom / denom
+    } else {
+        below / denom
+    };
+    (life - half).max(0.0) / denom + below_pool
 }
 
 /// Recoverable life and the life hit pool with life loss prevention.
@@ -310,6 +320,55 @@ fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
     out.set("VaalArcticArmourMitigation", (-more / 100.0).min(1.0));
 }
 
+/// Adds ward, aegis, and guard hit mitigation to `{name}TotalHitPool`.
+fn add_hit_pool_buffers(
+    out: &CalcOutput,
+    name: &str,
+    idx: usize,
+    ward: f64,
+    mut hit_pool: f64,
+) -> f64 {
+    hit_pool += ward;
+    let ele_aegis = if super::is_ele(idx) {
+        number(out, &format!("{name}AegisDisplay"))
+    } else {
+        0.0
+    };
+    hit_pool += number(out, &format!("{name}Aegis"))
+        .max(number(out, "sharedAegis"))
+        .max(ele_aegis);
+    let guard_rate =
+        number(out, "sharedGuardAbsorbRate") + number(out, &format!("{name}GuardAbsorbRate"));
+    if guard_rate > 0.0 {
+        let guard_absorb =
+            number(out, "sharedGuardAbsorb") + number(out, &format!("{name}GuardAbsorb"));
+        if guard_rate >= PERCENT_CAP {
+            hit_pool += guard_absorb;
+        } else {
+            let frac = guard_rate / 100.0;
+            let protected = guard_absorb / frac * (1.0 - frac);
+            hit_pool = (hit_pool - protected).max(0.0) + hit_pool.min(protected) / (1.0 - frac);
+        }
+    }
+    hit_pool
+}
+
+/// Adds energy shield contribution to a life/MoM pool according to bypass and `EternalLife`.
+fn pool_with_es(cap: f64, bypass: f64, divisor: f64, eternal_life: bool, base: f64) -> f64 {
+    if bypass >= 1.0 {
+        return base;
+    }
+    if eternal_life {
+        return base + cap / (1.0 - bypass) / divisor;
+    }
+    if bypass > 0.0 {
+        let protected = cap / (1.0 - bypass) * bypass / divisor;
+        (base - protected).max(0.0) + base.min(protected) / bypass
+    } else {
+        base + cap / divisor
+    }
+}
+
 /// Total pools against each type, and the effective pool against damage over time.
 fn total_pools(env: &Env, out: &mut CalcOutput) {
     let ward = if sum(env, "WardBypass") == 0.0 {
@@ -318,28 +377,30 @@ fn total_pools(env: &Env, out: &mut CalcOutput) {
         0.0
     };
     let cap = number(out, "EnergyShieldRecoveryCap");
-    for name in TYPE_NAMES {
+    let eternal_life = flag(env, "EternalLife");
+    for (idx, name) in TYPE_NAMES.iter().enumerate() {
         let bypass = number(out, &format!("{name}EnergyShieldBypass")) / 100.0;
-        let divisor = if name == "Chaos" && !flag(env, "ChaosNotDoubleESDamage") {
+        let divisor = if *name == "Chaos" && !flag(env, "ChaosNotDoubleESDamage") {
             2.0
         } else {
             1.0
         };
-        let mut pool = number(out, &format!("{name}ManaEffectiveLife"));
-        if flag(env, "EternalLife") {
-            pool += cap / (1.0 - bypass) / divisor;
-        } else if bypass < 1.0 {
-            if bypass > 0.0 {
-                let protected = cap / (1.0 - bypass) * bypass / divisor;
-                pool = (pool - protected).max(0.0) + pool.min(protected) / bypass;
-            } else {
-                pool += cap / divisor;
-            }
-        }
-        pool += ward;
+        let base_pool = number(out, &format!("{name}ManaEffectiveLife"));
+        let base_hit = number(out, &format!("{name}MoMHitPool"));
+        let pool = pool_with_es(cap, bypass, divisor, eternal_life, base_pool) + ward;
+        let hit_pool = add_hit_pool_buffers(
+            out,
+            name,
+            idx,
+            ward,
+            pool_with_es(cap, bypass, divisor, eternal_life, base_hit),
+        );
         out.set(&format!("{name}TotalPool"), pool);
+        out.set(&format!("{name}TotalHitPool"), hit_pool);
         let dot_mult = number(out, &format!("{name}TakenDotMult"));
-        out.set(&format!("{name}DotEHP"), pool / dot_mult);
+        if dot_mult > 0.0 {
+            out.set(&format!("{name}DotEHP"), pool / dot_mult);
+        }
     }
 }
 
