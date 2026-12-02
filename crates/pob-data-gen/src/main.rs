@@ -16,8 +16,27 @@ fn write_json(summary: &serde_json::Value, out: &mut impl Write) -> Result<(), S
     writeln!(out, "{text}").map_err(|err| format!("failed to write output: {err}"))
 }
 
+/// Counts the level rows that have interpolation types: skill levels and stat set levels.
+fn count_stat_interpolation_rows(data: &GameDataBundle) -> (usize, usize) {
+    let skill_rows = data.skills.iter().flat_map(|s| &s.levels);
+    let stat_rows = data
+        .skills
+        .iter()
+        .flat_map(|s| &s.stat_sets)
+        .flat_map(|set| &set.levels);
+    (
+        skill_rows
+            .filter(|row| !row.stat_interpolation.is_empty())
+            .count(),
+        stat_rows
+            .filter(|row| !row.stat_interpolation.is_empty())
+            .count(),
+    )
+}
+
 fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
     let data = GameDataBundle::from_path(path)?;
+    let (skill_interpolation_rows, stat_interpolation_rows) = count_stat_interpolation_rows(&data);
     let summary = json!({
         "game": data.game,
         "upstream_commit": data.upstream_commit,
@@ -28,6 +47,27 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "support_gem_count": data.gems.iter().filter(|g| g.is_support).count(),
         "skill_count": data.skills.len(),
         "support_skill_count": data.skills.iter().filter(|s| s.is_support).count(),
+        "skill_level_stat_interpolation_rows": skill_interpolation_rows,
+        "stat_level_stat_interpolation_rows": stat_interpolation_rows,
+        "mana_multiplier_rows": data
+            .skills
+            .iter()
+            .flat_map(|s| &s.levels)
+            .filter(|row| row.mana_multiplier.is_some())
+            .count(),
+        "gems_with_additional_granted_effects": data
+            .gems
+            .iter()
+            .filter(|g| !g.additional_granted_effect_ids.is_empty())
+            .count(),
+        "bases_with_spirit": data.bases.iter().filter(|b| b.spirit.is_some()).count(),
+        "bases_with_charm_limit": data.bases.iter().filter(|b| b.charm_limit.is_some()).count(),
+        "bases_with_quality": data.bases.iter().filter(|b| b.quality.is_some()).count(),
+        "bases_with_implicit_mod_types": data
+            .bases
+            .iter()
+            .filter(|b| !b.implicit_mod_types.is_empty())
+            .count(),
     });
     write_json(&summary, out)
 }

@@ -2,7 +2,7 @@
 
 use super::bases::ItemBase;
 use super::parse::Parser;
-use super::types::{ItemInfluence, ItemModTags, ItemRarity};
+use super::types::{ItemInfluence, ItemModLine, ItemModTags, ItemRarity};
 
 /// Mod tags that a catalyst scales. Index plus one is the catalyst id.
 const CATALYST_TAGS: [&[&str]; 12] = [
@@ -143,6 +143,18 @@ impl Parser<'_> {
             item.title = Some(item.name.clone());
         }
         (item.str_req, item.dex_req, item.int_req) = (base.req_str, base.req_dex, base.req_int);
+        if item.buff_mods.is_empty() {
+            item.buff_mods = base
+                .buff_lines
+                .iter()
+                .map(|line| ItemModLine {
+                    raw: line.clone(),
+                    text: line.clone(),
+                    tags: ItemModTags::default(),
+                })
+                .collect();
+            self.pending_buff_lines.clone_from(&base.buff_lines);
+        }
         self.base = Some(base);
     }
 

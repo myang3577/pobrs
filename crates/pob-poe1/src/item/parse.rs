@@ -1,8 +1,8 @@
 //! Item text parser. Port of `ItemClass:ParseRaw` from `Item.lua`.
 //!
-//! Not ported because they need generated data or the mod parser: affix tables for advanced copy
-//! headers, `modLib.parseMod` (multi-line combining), modifier magnitude scaling, foulborn
-//! mutation tables, flask and tincture buff lines, talisman base enchants, and cluster jewel data.
+//! Not ported because they need generated data: affix tables for advanced copy headers,
+//! multi-line mod combining, modifier magnitude scaling, foulborn mutation tables, tincture buff
+//! lines, talisman base enchants, and cluster jewel data.
 
 use pob_core::build_xml::RawItem;
 
@@ -14,7 +14,7 @@ use super::modline::{
 use super::scan::has_range_pair;
 use super::text::{non_blank_lines, sanitise_text};
 use super::tools::DEFAULT_ITEM_AFFIX_QUALITY;
-use super::types::{ItemInfluence, ItemModLine, ItemModTags, ItemRarity, ParsedItem};
+use super::types::{ItemInfluence, ItemModTags, ItemRarity, ParsedItem};
 
 /// Options for [`ParsedItem::parse_with`].
 #[derive(Debug, Clone, Default)]
@@ -59,6 +59,8 @@ pub(super) struct Parser<'a> {
     pub(super) imported_level_req: Option<u32>,
     pub(super) base: Option<ItemBase>,
     pub(super) heuristic_base_done: bool,
+    /// Flask buff lines of the base. The item text repeats each one once, and it is skipped.
+    pub(super) pending_buff_lines: Vec<String>,
 }
 
 impl ParsedItem {
@@ -102,10 +104,12 @@ impl ParsedItem {
         item
     }
 
-    /// Applies legacy `<ModRange>` values. IDs count mod lines in enchant, scourge, implicit,
-    /// explicit, crucible order.
+    /// Applies legacy `<ModRange>` values. IDs count mod lines in buff, enchant, scourge, implicit,
+    /// explicit, crucible order (`ItemsTab:Load`). Upstream also counts enchant lines added from
+    /// the base as zero, but the parser does not generate those lines.
     pub fn apply_mod_ranges(&mut self, ranges: &[pob_core::build_xml::ModRange]) {
         let total: usize = [
+            &self.buff_mods,
             &self.enchants,
             &self.scourge_mods,
             &self.implicit_mods,
@@ -123,6 +127,7 @@ impl ParsedItem {
             self.mod_ranges.insert(range.id, range.range);
             let mut id = usize::try_from(range.id).unwrap_or(0);
             let lists = [
+                &mut self.buff_mods,
                 &mut self.enchants,
                 &mut self.scourge_mods,
                 &mut self.implicit_mods,
@@ -164,6 +169,7 @@ impl<'a> Parser<'a> {
             imported_level_req: None,
             base: None,
             heuristic_base_done: false,
+            pending_buff_lines: Vec::new(),
         }
     }
 
@@ -229,6 +235,10 @@ impl<'a> Parser<'a> {
         let line = self.lines[self.pos].clone();
         if line == "Veiled Prefix" || line == "Veiled Suffix" {
             self.item.veiled = true;
+        }
+        if let Some(i) = self.pending_buff_lines.iter().position(|b| *b == line) {
+            self.pending_buff_lines.remove(i);
+            return;
         }
         if self.handle_keyword_line(&line) {
             return;
@@ -376,66 +386,6 @@ impl<'a> Parser<'a> {
         tags.range = tags.range.or(Some(DEFAULT_ITEM_AFFIX_QUALITY));
         self.store_mod_line(line, text, tags);
     }
-
-    fn store_mod_line(&mut self, raw: &str, text: String, tags: ItemModTags) {
-        let target = self.target_list(&tags, &text);
-        let modline = ItemModLine {
-            raw: raw.to_owned(),
-            text,
-            tags,
-        };
-        match target {
-            Target::Enchant => self.item.enchants.push(modline),
-            Target::Scourge => self.item.scourge_mods.push(modline),
-            Target::Class => self.item.class_requirement_mods.push(modline),
-            Target::Implicit => self.item.implicit_mods.push(modline),
-            Target::Crucible => self.item.crucible_mods.push(modline),
-            Target::Explicit => self.item.explicit_mods.push(modline),
-        }
-        if !self.game_mode {
-            self.found_explicit = true;
-            return;
-        }
-        match self.stage {
-            Stage::FindImplicit => self.stage = Stage::Implicit,
-            Stage::FindExplicit => {
-                self.found_explicit = true;
-                self.stage = Stage::Explicit;
-            }
-            Stage::Explicit => self.found_explicit = true,
-            Stage::Implicit | Stage::Done => {}
-        }
-    }
-
-    fn target_list(&self, tags: &ItemModTags, text: &str) -> Target {
-        let item = &self.item;
-        let placed = item.enchants.len() + item.implicit_mods.len();
-        if tags.enchant || (tags.crafted && placed < self.implicit_lines) {
-            Target::Enchant
-        } else if tags.scourge {
-            Target::Scourge
-        } else if text.contains("Requires Class") {
-            Target::Class
-        } else if tags.implicit
-            || (!tags.crafted && placed + item.scourge_mods.len() < self.implicit_lines)
-        {
-            Target::Implicit
-        } else if tags.crucible {
-            Target::Crucible
-        } else {
-            Target::Explicit
-        }
-    }
-}
-
-/// The list a mod line goes to.
-enum Target {
-    Enchant,
-    Scourge,
-    Class,
-    Implicit,
-    Crucible,
-    Explicit,
 }
 
 /// Returns the foil type from `Foil Unique (Verdant)`. Defaults to `Rainbow`.

@@ -106,6 +106,18 @@ pub struct BaseItemDef {
     pub tags: Vec<String>,
     /// Implicit modifier text. Lines are separated by `\n`.
     pub implicit: Option<String>,
+    /// Mod tags of each implicit line, used by catalyst scaling. One list per implicit line.
+    #[serde(default)]
+    pub implicit_mod_types: Vec<Vec<String>>,
+    /// Spirit the base grants (`PoE 2` sceptres).
+    #[serde(default)]
+    pub spirit: Option<f64>,
+    /// Charm slots the base grants (`PoE 2` belts).
+    #[serde(default)]
+    pub charm_limit: Option<u32>,
+    /// Base quality in percent (`PoE 2`).
+    #[serde(default)]
+    pub quality: Option<f64>,
     /// Required character level.
     pub req_level: u32,
     /// Required strength.

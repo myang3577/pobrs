@@ -200,6 +200,12 @@ local function encode_tincture(t)
 	})
 end
 
+local function nested_string_array(val)
+	return array(val or {}, function(inner)
+		return array(inner, str)
+	end)
+end
+
 local function encode_base(name, base)
 	local req = base.req or {}
 	return obj({
@@ -210,6 +216,10 @@ local function encode_base(name, base)
 		{ "socket_limit", opt(base.socketLimit, num) },
 		{ "tags", array(true_keys(base.tags), str) },
 		{ "implicit", opt(base.implicit, str) },
+		{ "implicit_mod_types", nested_string_array(base.implicitModTypes) },
+		{ "spirit", opt(base.spirit, num) },
+		{ "charm_limit", opt(base.charmLimit, num) },
+		{ "quality", opt(base.quality, num) },
 		{ "req_level", num(req.level or 0) },
 		{ "req_str", num(req.str or 0) },
 		{ "req_dex", num(req.dex or 0) },
@@ -234,12 +244,27 @@ end
 
 -- Gems -------------------------------------------------------------------------------------
 
+-- Mirrors `Data.lua`: `additionalGrantedEffectId1..n` until the first gap. Upstream adds the Barbs
+-- trigger effect at load time, so the raw gem table lacks it.
+local function additional_granted_effect_ids(gem)
+	local ids = {}
+	while gem["additionalGrantedEffectId" .. (#ids + 1)] do
+		ids[#ids + 1] = gem["additionalGrantedEffectId" .. (#ids + 1)]
+	end
+	if gem.name:sub(1, 7) == "Barbs I" then
+		local suffix = ({ ["Barbs II"] = "Two", ["Barbs III"] = "Three" })[gem.name] or ""
+		ids[#ids + 1] = "TriggeredBarbsPlayer" .. suffix
+	end
+	return ids
+end
+
 local function encode_gem(id, gem)
 	return obj({
 		{ "id", str(id) },
 		{ "name", str(gem.name) },
 		{ "granted_effect_id", str(gem.grantedEffectId) },
 		{ "secondary_granted_effect_id", opt(gem.secondaryGrantedEffectId, str) },
+		{ "additional_granted_effect_ids", array(additional_granted_effect_ids(gem), str) },
 		{ "tags", array(true_keys(gem.tags), str) },
 		{ "req_str", num(gem.reqStr or 0) },
 		{ "req_dex", num(gem.reqDex or 0) },
@@ -265,6 +290,8 @@ local function encode_skill_level(level, row)
 		{ "attack_speed_multiplier", opt(row.attackSpeedMultiplier, num) },
 		{ "cooldown", opt(row.cooldown, num) },
 		{ "stored_uses", opt(row.storedUses, num) },
+		{ "mana_multiplier", opt(row.manaMultiplier, num) },
+		{ "stat_interpolation", array(row.statInterpolation or {}, num) },
 		{ "cost", number_map(row.cost) },
 		{
 			"reservation",
@@ -287,6 +314,7 @@ local function encode_stat_level(level, row)
 	return obj({
 		{ "level", num(level) },
 		{ "actor_level", opt(row.actorLevel, num) },
+		{ "stat_interpolation", array(row.statInterpolation or {}, num) },
 		{ "values", array(values, num) },
 	})
 end

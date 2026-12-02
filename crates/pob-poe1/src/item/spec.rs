@@ -1,5 +1,7 @@
 //! `Name: value` property lines of an item text.
 
+use pob_core::item_variant::parse_group_selection;
+
 use super::parse::{Parser, Stage};
 use super::text::{spec_to_number, spec_to_u32};
 use super::types::{ItemAffix, ItemSocketGroup, SocketColor};
@@ -305,12 +307,6 @@ fn variant_name(value: &str) -> String {
                 && ver.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         })
         .map_or_else(|| value.to_owned(), |(_, name)| name.to_owned())
-}
-
-/// `1=2` to `(1, 2)`.
-fn parse_group_selection(value: &str) -> Option<(u32, u32)> {
-    let (group, variant) = value.split_once('=')?;
-    Some((group.trim().parse().ok()?, variant.trim().parse().ok()?))
 }
 
 /// `Prefix: {fractured}{range:0.1}ModId`.

@@ -15,6 +15,10 @@ pub struct GemDef {
     pub granted_effect_id: String,
     /// Id of the second [`SkillDef`] the gem grants, for example for Vaal gems.
     pub secondary_granted_effect_id: Option<String>,
+    /// Ids of further [`SkillDef`]s the gem grants (`PoE 2` `additionalGrantedEffectId1..n`), in
+    /// upstream order.
+    #[serde(default)]
+    pub additional_granted_effect_ids: Vec<String>,
     /// Sorted gem tags.
     pub tags: Vec<String>,
     /// Strength requirement weight.
@@ -30,7 +34,7 @@ pub struct GemDef {
 }
 
 /// Per-level skill data that does not depend on the stat set.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SkillLevelDef {
     /// Gem level, starting at 1.
     pub level: u32,
@@ -48,6 +52,14 @@ pub struct SkillLevelDef {
     pub cooldown: Option<f64>,
     /// Number of uses the skill stores while on cooldown.
     pub stored_uses: Option<u32>,
+    /// Support gem cost multiplier in percent over 100. Upstream turns it into
+    /// `SupportManaMultiplier`.
+    #[serde(default)]
+    pub mana_multiplier: Option<f64>,
+    /// Interpolation type of each stat value (`PoE 1`: the level row holds the stat values).
+    /// Upstream `CalcTools` interpolates types `2` and `3` between levels.
+    #[serde(default)]
+    pub stat_interpolation: Vec<u8>,
     /// Costs by upstream resource name, for example `Mana`.
     pub cost: BTreeMap<String, f64>,
     /// Reservations by upstream key, for example `spiritReservationFlat`.
@@ -64,12 +76,15 @@ pub struct ConstantStat {
 }
 
 /// Values of a stat set at one level.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StatLevelDef {
     /// Gem level, starting at 1.
     pub level: u32,
     /// Monster level used to scale the damage (`PoE 2`).
     pub actor_level: Option<f64>,
+    /// Interpolation type of each value, in the same order as [`StatLevelDef::values`].
+    #[serde(default)]
+    pub stat_interpolation: Vec<u8>,
     /// Values for [`StatSetDef::stat_keys`], in the same order.
     pub values: Vec<f64>,
 }

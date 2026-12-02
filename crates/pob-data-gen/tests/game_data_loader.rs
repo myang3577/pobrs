@@ -199,3 +199,103 @@ fn from_path_reports_read_and_parse_errors() {
     assert!(GameDataBundle::from_path(&bad).is_err());
     assert!(GameDataBundle::from_path(&dir.join("missing.json")).is_err());
 }
+
+const EXPORTER_FIELDS_FIXTURE: &str = r#"{
+  "game": "poe2",
+  "upstream_commit": "def456",
+  "bases": [
+    {"name": "Shrine Sceptre", "base_id": null, "item_type": "Sceptre", "sub_type": null,
+     "socket_limit": null, "tags": ["sceptre"], "implicit": "Grants Skill: Purity",
+     "implicit_mod_types": [["aura"], ["drop"]], "spirit": 100, "charm_limit": null,
+     "quality": 20, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+     "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null},
+    {"name": "Heavy Belt", "base_id": null, "item_type": "Belt", "sub_type": null,
+     "socket_limit": null, "tags": ["belt"], "implicit": null,
+     "implicit_mod_types": [], "spirit": null, "charm_limit": 2, "quality": null,
+     "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+     "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null}
+  ],
+  "gems": [
+    {"id": "Metadata/Items/Gems/SkillGemFlame", "name": "Flame", "granted_effect_id": "Flame",
+     "secondary_granted_effect_id": null,
+     "additional_granted_effect_ids": ["FlameTotem", "FlameBlast"], "tags": [],
+     "req_str": 0, "req_dex": 0, "req_int": 100, "natural_max_level": 20, "is_support": false},
+    {"id": "Metadata/Items/Gems/SkillGemFlameTotem", "name": "Flame Totem",
+     "granted_effect_id": "FlameTotem", "secondary_granted_effect_id": null, "tags": [],
+     "req_str": 0, "req_dex": 0, "req_int": 0, "natural_max_level": 1, "is_support": false}
+  ],
+  "skills": [
+    {"id": "Flame", "name": "Flame", "is_support": true, "cast_time": null,
+     "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
+     "skill_types": [], "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+     "levels": [{"level": 1, "level_requirement": 1, "mana_multiplier": 40,
+                 "stat_interpolation": [1, 3], "crit_chance": null, "damage_effectiveness": null,
+                 "base_multiplier": null, "attack_speed_multiplier": null, "cooldown": null,
+                 "stored_uses": null, "cost": {}, "reservation": {}}],
+     "stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+                    "stat_keys": ["a", "b"], "constant_stats": [],
+                    "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1, 3],
+                                "values": [1, 2]}]}]},
+    {"stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": [], "label": null,
+                    "base_effectiveness": null, "incremental_effectiveness": null}],
+     "id": "FlameTotem", "name": "Flame Totem", "is_support": false, "cast_time": null,
+     "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
+     "skill_types": [], "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+     "levels": []}
+  ]
+}"#;
+
+#[test]
+fn loads_exported_level_row_fields() {
+    let Ok(data) = load(EXPORTER_FIELDS_FIXTURE) else {
+        return;
+    };
+    let skill = data.skill_by_id("Flame");
+    let level = skill.and_then(|s| s.levels.first());
+    assert_eq!(level.and_then(|l| l.mana_multiplier), Some(40.0));
+    assert_eq!(
+        level.map(|l| l.stat_interpolation.as_slice()),
+        Some(&[1, 3][..])
+    );
+    let stat_level = skill.and_then(|s| s.stat_sets.first()?.levels.first());
+    assert_eq!(
+        stat_level.map(|l| l.stat_interpolation.as_slice()),
+        Some(&[1, 3][..])
+    );
+}
+
+#[test]
+fn loads_additional_granted_effects_and_base_fields() {
+    let Ok(data) = load(EXPORTER_FIELDS_FIXTURE) else {
+        return;
+    };
+    let gem = data.gem_by_name("Flame");
+    assert_eq!(
+        gem.map(|g| g.additional_granted_effect_ids.as_slice()),
+        Some(&["FlameTotem".to_owned(), "FlameBlast".to_owned()][..])
+    );
+    let sceptre = data.base_by_name("Shrine Sceptre");
+    assert_eq!(sceptre.and_then(|b| b.spirit), Some(100.0));
+    assert_eq!(sceptre.and_then(|b| b.quality), Some(20.0));
+    assert_eq!(
+        sceptre.map(|b| b.implicit_mod_types.clone()),
+        Some(vec![vec!["aura".to_owned()], vec!["drop".to_owned()]])
+    );
+    let belt = data.base_by_name("Heavy Belt");
+    assert_eq!(belt.and_then(|b| b.charm_limit), Some(2));
+}
+
+#[test]
+fn older_bundles_default_the_new_fields() {
+    let Ok(data) = load(FIXTURE) else {
+        return;
+    };
+    let gem = data.gem_by_name("Fireball");
+    assert_eq!(gem.map(|g| g.additional_granted_effect_ids.len()), Some(0));
+    let level = data.skill_by_id("Fireball").and_then(|s| s.levels.first());
+    assert_eq!(level.map(|l| l.stat_interpolation.len()), Some(0));
+    assert_eq!(level.and_then(|l| l.mana_multiplier), None);
+    let base = data.base_by_name("Rusted Sword");
+    assert_eq!(base.map(|b| b.implicit_mod_types.len()), Some(0));
+    assert_eq!(base.and_then(|b| b.spirit.or(b.quality)), None);
+}

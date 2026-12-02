@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::variant::VariantSelection;
+use pob_core::item_variant::VariantSelection;
 
 /// Item rarity. `Relic` is a foil unique.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -286,6 +286,9 @@ pub struct ParsedItem {
     pub scourge_mods: Vec<ItemModLine>,
     /// Crucible mod lines.
     pub crucible_mods: Vec<ItemModLine>,
+    /// Buff lines the base flask grants. They come from the base, not from the item text, and
+    /// `ModRange` ids count them first.
+    pub buff_mods: Vec<ItemModLine>,
     /// `Requires Class` lines (all variants).
     pub class_requirement_mods: Vec<ItemModLine>,
     /// Prefix entries from `Prefix:` lines.

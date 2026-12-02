@@ -1,7 +1,12 @@
 //! Line-by-line item parser.
 
+use pob_core::item_variant::parse_group_selection;
+
+use crate::mod_parser::parse_mod;
+
 use super::line::parse_mod_line;
 use super::spec::{parse_spec, spec_damage_pairs, spec_number};
+use super::stage::StageTracker;
 use super::{Affix, Item, ItemState, LineFlag, ModLine, Rarity, Requirements};
 
 /// Line between item sections in the in-game copy format.
@@ -11,16 +16,14 @@ const SEPARATOR: &str = "--------";
 /// the whole word.
 const IMPLICIT_COUNT_SPEC: &str = concat!("Implicit", "s");
 
+/// Name suffixes of the five alternate variant specs.
+const ALT_VARIANT_SUFFIXES: [&str; 5] = ["", " Two", " Three", " Four", " Five"];
+
 /// Default affix roll position when a `Prefix:` or `Suffix:` line has none.
 const DEFAULT_AFFIX_RANGE: f64 = 0.5;
 
 /// Spec names that carry no data the parser keeps.
 const IGNORED_SPECS: &[&str] = &[
-    "Version",
-    "Base Variant",
-    "Selected Version",
-    "Selected Base Variant",
-    "Selected Variant Group",
     "Limited to",
     "Radius",
     "Source",
@@ -28,8 +31,6 @@ const IGNORED_SPECS: &[&str] = &[
     "Upgrade",
     "Unreleased",
     "Implicit",
-    "Has Alt Variant",
-    "Selected Alt Variant",
     "Chaos Damage",
     "Fire Damage",
     "Cold Damage",
@@ -42,6 +43,11 @@ const IGNORED_SPECS: &[&str] = &[
 /// Parses `PoE` 2 item text, in the in-game copy format or the `PoB` export format.
 #[must_use]
 pub fn parse_item(raw: &str) -> Item {
+    parse_item_seeded(raw, Item::default())
+}
+
+/// Parses item text into `seed`, which holds selections from outside the text.
+pub(super) fn parse_item_seeded(raw: &str, seed: Item) -> Item {
     let lines: Vec<&str> = raw
         .lines()
         .map(str::trim)
@@ -51,7 +57,8 @@ pub fn parse_item(raw: &str) -> Item {
         sections: lines.contains(&SEPARATOR),
         lines: &lines,
         pos: 0,
-        item: Item::default(),
+        item: seed,
+        stage: StageTracker::new(),
         item_level_seen: false,
         implicit_count: None,
         skipped_runes: 0,
@@ -66,6 +73,7 @@ struct Parser<'a> {
     lines: &'a [&'a str],
     pos: usize,
     item: Item,
+    stage: StageTracker,
     /// The text uses `--------` separators (in-game copy format).
     sections: bool,
     item_level_seen: bool,
@@ -139,10 +147,16 @@ impl<'a> Parser<'a> {
             self.skip_reminder_text(line);
             return;
         }
-        if let Some((name, value)) = parse_spec(line)
-            && self.apply_spec(name, value)
-        {
-            return;
+        self.stage.on_content_line(line, self.item_level_seen);
+        if line == "Prefixes:" {
+            self.stage.on_explicit_marker();
+        }
+        if let Some((name, value)) = parse_spec(line) {
+            if self.apply_spec(name, value) {
+                return;
+            }
+            // Upstream treats any other `Name: value` line as an explicit modifier.
+            self.stage.on_explicit_marker();
         }
         self.add_mod_line(line);
     }
@@ -169,7 +183,11 @@ impl<'a> Parser<'a> {
             "Desecrated Prefix" | "Desecrated Suffix" => {
                 self.item.states.insert(ItemState::Desecrated)
             }
-            SEPARATOR | "Requirements:" => true,
+            SEPARATOR => {
+                self.stage.on_separator();
+                true
+            }
+            "Requirements:" => true,
             _ => return false,
         };
         true
@@ -214,6 +232,7 @@ impl<'a> Parser<'a> {
                 item.states.insert(ItemState::Crafted);
             }
             IMPLICIT_COUNT_SPEC => {
+                self.stage.on_explicit_marker();
                 self.implicit_count = Some(spec_number(value).map_or(0, to_usize));
             }
             "Prefix" => item.prefixes.push(parse_affix(value)),
@@ -243,14 +262,45 @@ impl<'a> Parser<'a> {
     }
 
     fn apply_variant_spec(&mut self, name: &str, value: &str) -> bool {
+        let item = &mut self.item;
         match name {
             "Variant" => {
                 // Old items write `{id}name`. Keep the name.
                 let name = value.rsplit_once('}').map_or(value, |(_, name)| name);
-                self.item.variants.push(name.to_owned());
+                item.variants.push(name.to_owned());
             }
-            "Selected Variant" => self.item.selected_variant = spec_number(value).map(to_u32),
-            _ => return false,
+            "Version" => item.versions.push(value.to_owned()),
+            "Base Variant" => {
+                item.base_variants.push(value.to_owned());
+                item.selected_base.get_or_insert(1);
+            }
+            "Selected Variant" => item.selected_variant = spec_number(value).map(to_u32),
+            "Selected Version" => item.variant_selection.selected_version = spec_to_id(value),
+            "Selected Base Variant" => item.selected_base = spec_to_id(value),
+            "Selected Variant Group" => {
+                if let Some((group, variant)) = parse_group_selection(value) {
+                    item.variant_selection
+                        .group_selections
+                        .insert(group, variant);
+                }
+            }
+            _ => return Self::apply_alt_variant_spec(item, name, value),
+        }
+        true
+    }
+
+    /// `Has Alt Variant` and `Selected Alt Variant`, with the `Two` to `Five` forms.
+    fn apply_alt_variant_spec(item: &mut Item, name: &str, value: &str) -> bool {
+        let alt_index = |prefix: &str| {
+            let suffix = name.strip_prefix(prefix)?;
+            ALT_VARIANT_SUFFIXES.iter().position(|s| *s == suffix)
+        };
+        if let Some(i) = alt_index("Has Alt Variant") {
+            item.has_alt_variant[i] = true;
+        } else if let Some(i) = alt_index("Selected Alt Variant") {
+            item.selected_variant_alt[i] = spec_number(value).map(to_u32);
+        } else {
+            return false;
         }
         true
     }
@@ -263,6 +313,9 @@ impl<'a> Parser<'a> {
     fn add_mod_line(&mut self, raw: &str) {
         let line = parse_mod_line(raw);
         if line.line.is_empty() || (line.flags.is_empty() && !self.can_be_mod_line()) {
+            return;
+        }
+        if !self.stage_keeps(&line) {
             return;
         }
         for (flag, state) in [
@@ -301,10 +354,27 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Updates the section stage and returns `false` for flavour or usage text after the last
+    /// section. Only in-game text has sections.
+    fn stage_keeps(&mut self, line: &ModLine) -> bool {
+        if [LineFlag::Implicit, LineFlag::Enchant, LineFlag::Rune]
+            .into_iter()
+            .any(|flag| line.has(flag))
+        {
+            self.stage.on_implicit_line();
+        }
+        if !parse_mod(&line.text()).mods.is_empty() {
+            self.stage.on_parsed_line();
+            return true;
+        }
+        !self.sections || self.stage.keeps_unparsed()
+    }
+
     fn finish(mut self) -> Item {
         if self.item.selected_variant.is_none() && !self.item.variants.is_empty() {
             self.item.selected_variant = u32::try_from(self.item.variants.len()).ok();
         }
+        self.item.resolve_variant_selection();
         self.item
     }
 }
@@ -321,6 +391,10 @@ fn to_u32(value: f64) -> u32 {
 
 fn to_usize(value: f64) -> usize {
     to_u32(value) as usize
+}
+
+fn spec_to_id(value: &str) -> Option<u32> {
+    spec_number(value).map(to_u32)
 }
 
 fn to_u32_or_zero(value: &str) -> u32 {
