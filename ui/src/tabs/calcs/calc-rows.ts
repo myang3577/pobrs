@@ -4,7 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BaselineStats, StatDelta } from "../../stats/stat-delta";
 import type { BuildView } from "../../backend/types";
+import { statDelta } from "../../stats/stat-delta";
 
 type SortKey = "name" | "type" | "value";
 
@@ -13,6 +15,8 @@ interface CalcRow {
   readonly type: "flag" | "number" | "text";
   readonly value: string;
   readonly sortValue: number | string;
+  /** The change against the pinned baseline. Only a changed number has one. */
+  readonly delta?: StatDelta;
 }
 
 interface SortState {
@@ -28,8 +32,9 @@ function formatNumber(value: number | null): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
 
-function numberRow(name: string, value: number | null): CalcRow {
+function numberRow(name: string, value: number | null, delta?: StatDelta): CalcRow {
   return {
+    ...(delta !== undefined && { delta }),
     name,
     sortValue: value ?? Number.NEGATIVE_INFINITY,
     type: "number",
@@ -46,12 +51,14 @@ function textRow(name: string, value: string): CalcRow {
 }
 
 /** Rows for every emitted stat, flag, and string. */
-function calcRows(build: BuildView | undefined): CalcRow[] {
+function calcRows(build: BuildView | undefined, baseline?: BaselineStats): CalcRow[] {
   if (build === undefined) {
     return [];
   }
   return [
-    ...Object.entries(build.stats).map(([name, value]) => numberRow(name, value)),
+    ...Object.entries(build.stats).map(([name, value]) =>
+      numberRow(name, value, statDelta(build.stats, baseline, name)),
+    ),
     ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),
     ...Object.entries(build.strings).map(([name, value]) => textRow(name, value)),
   ];
@@ -89,6 +96,11 @@ function sortSign(sort: SortState): number {
   return 1;
 }
 
+/** The rows that differ from the baseline. */
+function changedRows(rows: readonly CalcRow[]): CalcRow[] {
+  return rows.filter((row) => row.delta !== undefined);
+}
+
 /** Rows that match the query, in the sort order. */
 function visibleCalcRows(rows: readonly CalcRow[], query: string, sort: SortState): CalcRow[] {
   const direction = sortSign(sort);
@@ -97,5 +109,5 @@ function visibleCalcRows(rows: readonly CalcRow[], query: string, sort: SortStat
     .toSorted((left, right) => compareRows(left, right, sort.key) * direction);
 }
 
-export { calcRows, visibleCalcRows };
+export { calcRows, changedRows, visibleCalcRows };
 export type { SortKey, SortState };

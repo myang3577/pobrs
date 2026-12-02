@@ -1,4 +1,4 @@
-import { POE1_XML, POE2_XML, evaluatedBuild, statValues } from "./test-support";
+import { POE1_XML, POE2_XML, evaluatedBuild, inspectorStatNames, statValues } from "./test-support";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { CalcsTab } from "../tabs/CalcsTab";
@@ -10,13 +10,6 @@ async function renderCalcs(xml: string): Promise<void> {
 
 function cardValues(name: string): Record<string, string> {
   return statValues(screen.getByRole("region", { name: `${name} card` }));
-}
-
-function statNames(): string[] {
-  const region = screen.getByRole("region", { name: "All Calculated Stats" });
-  return [...region.querySelectorAll("tbody tr td:first-child")].map(
-    (cell) => cell.textContent ?? "",
-  );
 }
 
 describe("calcs tab", () => {
@@ -74,12 +67,12 @@ describe("calcs tab", () => {
     const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
     const search = inspector.getByLabelText("Search stats");
 
-    expect(statNames()).toStrictEqual(
-      statNames().toSorted((left, right) => left.localeCompare(right)),
+    expect(inspectorStatNames()).toStrictEqual(
+      inspectorStatNames().toSorted((left, right) => left.localeCompare(right)),
     );
     fireEvent.change(search, { target: { value: "TOTALehp" } });
     expect(inspector.getByText("TotalEHP").closest("tr")?.textContent).toContain("31,250");
-    expect(statNames()).toStrictEqual(["TotalEHP"]);
+    expect(inspectorStatNames()).toStrictEqual(["TotalEHP"]);
 
     fireEvent.change(search, { target: { value: "no-such-stat" } });
     expect(inspector.getByText("0 rows")).toBeInstanceOf(HTMLElement);

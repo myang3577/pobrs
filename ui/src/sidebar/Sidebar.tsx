@@ -8,6 +8,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, Game } from "../backend/types";
+import type { BaselineStats } from "../stats/stat-delta";
 import { GAME_LABELS } from "../game-labels";
 import type { JSX } from "react";
 import { SIDEBAR_SECTIONS } from "./sidebar-sections";
@@ -19,6 +20,8 @@ interface SidebarProps {
   readonly game: Game;
   /** The build to show. `undefined` when no build of the active game is imported. */
   readonly build: BuildView | undefined;
+  /** Stats of the pinned comparison baseline. Rows that differ show the change. */
+  readonly baseline?: BaselineStats | undefined;
   readonly onToggleFlask?: (slot: string) => Promise<boolean>;
 }
 
@@ -37,7 +40,7 @@ function consumablesLabel(game: Game): string {
 }
 
 /** PoB-style stat sidebar with optional active flask and charm toggles when equipped. */
-function Sidebar({ game, build, onToggleFlask }: SidebarProps): JSX.Element {
+function Sidebar({ game, build, baseline, onToggleFlask }: SidebarProps): JSX.Element {
   const stats = build?.stats ?? {};
   const activeGame = build?.game ?? game;
   const consumables = (build?.items ?? []).filter((item) =>
@@ -80,7 +83,7 @@ function Sidebar({ game, build, onToggleFlask }: SidebarProps): JSX.Element {
       {groups.map(({ group, rows }) => (
         <section key={group.title} aria-label={group.title} className="stat-group">
           <h3>{group.title}</h3>
-          <StatRows rows={rows} stats={stats} />
+          <StatRows rows={rows} stats={stats} baseline={baseline} />
         </section>
       ))}
     </aside>

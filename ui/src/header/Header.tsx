@@ -10,6 +10,7 @@ import { BuildHeaderControls } from "./BuildHeaderControls";
 import { BuildsModal } from "./BuildsModal";
 import { ExportModal } from "./ExportModal";
 import { HeaderActions } from "./HeaderActions";
+import type { HeaderActionsProps } from "./HeaderActions";
 import type { JSX } from "react";
 import type { SavedBuilds } from "../state/use-saved-builds";
 import { statusBadge } from "../status-badge";
@@ -20,6 +21,7 @@ interface HeaderProps {
   readonly build: BuildView | undefined;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
+  readonly comparison: HeaderActionsProps["comparison"];
   readonly onSwitchGame: (game: Game) => void;
   readonly onOpenImport: () => void;
   /** Starts a clean build of the active game. */
@@ -46,6 +48,7 @@ function Header({
   build,
   edits,
   savedBuilds,
+  comparison,
   onSwitchGame,
   onOpenImport,
   onNewBuild,
@@ -85,6 +88,7 @@ function Header({
           game={game}
           build={build}
           edits={edits}
+          comparison={comparison}
           onNewBuild={onNewBuild}
           onOpenBuilds={() => {
             setBuildsOpen(true);

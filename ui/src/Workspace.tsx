@@ -7,6 +7,7 @@
 
 import type { BuildView } from "./backend/types";
 import { CalcsTab } from "./tabs/CalcsTab";
+import type { CalcsTabProps } from "./tabs/CalcsTab";
 import { ConfigTab } from "./tabs/config/ConfigTab";
 import { ImportTab } from "./tabs/ImportTab";
 import { ItemsTab } from "./tabs/ItemsTab";
@@ -23,11 +24,13 @@ interface WorkspaceProps {
   readonly tab: Tab;
   /** The build of the active game. */
   readonly build: BuildView | undefined;
+  /** Stats of the pinned comparison baseline. */
+  readonly baseline?: CalcsTabProps["baseline"];
   readonly workbench: Workbench;
 }
 
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
-  Calcs: ({ build }) => <CalcsTab build={build} />,
+  Calcs: ({ build, baseline }) => <CalcsTab build={build} baseline={baseline} />,
   Config: ({ build, workbench }) => (
     <ConfigTab key={workbench.buildGeneration} build={build} edits={workbench.edits} />
   ),

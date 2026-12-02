@@ -12,6 +12,7 @@ import type { JSX } from "react";
 import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
 import { createIpcClient } from "./backend/ipc";
+import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useWorkbench } from "./state/use-workbench";
 
 interface AppProps {
@@ -34,6 +35,7 @@ function App({ client }: AppProps): JSX.Element {
   const [tab, setTab] = useState<Tab>("Import");
   const game = workbench.status?.active_game ?? "poe1";
   const build = buildOfGame(workbench.build, game);
+  const comparison = useBaselineComparison(game);
 
   return (
     <div className="app-shell">
@@ -42,6 +44,7 @@ function App({ client }: AppProps): JSX.Element {
         build={build}
         edits={workbench.edits}
         savedBuilds={workbench.savedBuilds}
+        comparison={comparison}
         onSwitchGame={(next) => {
           void workbench.handleSwitchGame(next);
         }}
@@ -53,7 +56,12 @@ function App({ client }: AppProps): JSX.Element {
         }}
       />
       <div className="app-body">
-        <Sidebar game={game} build={build} onToggleFlask={workbench.edits.handleToggleFlask} />
+        <Sidebar
+          game={game}
+          build={build}
+          baseline={comparison.baseline?.stats}
+          onToggleFlask={workbench.edits.handleToggleFlask}
+        />
         <main className="workspace">
           <div role="tablist" aria-label="Workspace tabs" className="tabs">
             {TABS.map((name) => (
@@ -75,7 +83,12 @@ function App({ client }: AppProps): JSX.Element {
               {workbench.error}
             </p>
           )}
-          <Workspace tab={tab} build={build} workbench={workbench} />
+          <Workspace
+            tab={tab}
+            build={build}
+            baseline={comparison.baseline?.stats}
+            workbench={workbench}
+          />
         </main>
       </div>
     </div>

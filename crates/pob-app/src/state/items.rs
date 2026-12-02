@@ -72,12 +72,20 @@ fn is_variant_line(line: &str) -> bool {
 }
 
 fn is_structural_line(line: &str) -> bool {
-    line == "--------" || line.starts_with("Implicits:") || is_variant_line(line)
+    line == "--------" || line.starts_with("Implicits:")
+}
+
+/// The lines that can hold mod line indexes. Variant header lines are not mod lines, so changing
+/// them moves no mod range ID.
+fn non_variant_lines(text: &str) -> Vec<&str> {
+    let mut lines = trimmed_lines(text);
+    lines.retain(|line| !is_variant_line(line));
+    lines
 }
 
 fn mod_line_structure_preserved(old_text: &str, new_text: &str) -> bool {
-    let old_lines = trimmed_lines(old_text);
-    let new_lines = trimmed_lines(new_text);
+    let old_lines = non_variant_lines(old_text);
+    let new_lines = non_variant_lines(new_text);
     if old_lines.len() != new_lines.len() {
         return false;
     }

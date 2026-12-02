@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Game, StatMap } from "../../backend/types";
+import type { BaselineStats } from "../../stats/stat-delta";
 import type { CalcCard } from "./calc-cards";
 import type { JSX } from "react";
 import { StatRows } from "../../stats/StatRows";
@@ -14,10 +15,11 @@ interface CalcCardViewProps {
   readonly card: CalcCard;
   readonly game: Game;
   readonly stats: StatMap;
+  readonly baseline?: BaselineStats | undefined;
 }
 
 /** One card. A section that has no values for the build stays hidden. */
-function CalcCardView({ card, game, stats }: CalcCardViewProps): JSX.Element {
+function CalcCardView({ card, game, stats, baseline }: CalcCardViewProps): JSX.Element {
   const sections = card.sections
     .map((section) => ({ ...section, rows: visibleRows(section.rows, game, stats) }))
     .filter(({ rows }) => rows.length > 0);
@@ -28,7 +30,7 @@ function CalcCardView({ card, game, stats }: CalcCardViewProps): JSX.Element {
       {sections.map(({ rows, title }) => (
         <section key={title} aria-label={`${card.title}: ${title}`}>
           <h4>{title}</h4>
-          <StatRows rows={rows} stats={stats} />
+          <StatRows rows={rows} stats={stats} baseline={baseline} />
         </section>
       ))}
     </section>

@@ -44,9 +44,12 @@ fn active_skill_set_mut(doc: &mut BuildDocument) -> Option<&mut SkillSet> {
     doc.skill_sets.get_mut(index)
 }
 
-fn is_enabled_active_gem(bundle: Option<&GameBundle>, gem: &GemSpec) -> Option<bool> {
+/// The number of `displaySkillList` entries the gem gives. `None` when it is unknown: the game
+/// data is not loaded, the gem is not found, or the gem grants more than one effect (Vaal gems,
+/// `additionalGrantedEffects`).
+fn active_skill_count(bundle: Option<&GameBundle>, gem: &GemSpec) -> Option<u32> {
     if !gem.enabled {
-        return Some(false);
+        return Some(0);
     }
     let data = &bundle?.data;
     let gem_def = gem
@@ -54,53 +57,46 @@ fn is_enabled_active_gem(bundle: Option<&GameBundle>, gem: &GemSpec) -> Option<b
         .as_deref()
         .and_then(|id| data.gem_by_id(id))
         .or_else(|| data.gem_by_name(&gem.name_spec));
-    if let Some(skill) = gem
+    if gem_def.is_some_and(|def| {
+        def.secondary_granted_effect_id.is_some() || !def.additional_granted_effect_ids.is_empty()
+    }) {
+        return None;
+    }
+    let is_support = if let Some(skill) = gem
         .skill_id
         .as_deref()
         .and_then(|id| data.skill_by_id(id))
         .or_else(|| gem_def.and_then(|def| data.skill_for_gem(def)))
     {
-        return Some(!skill.is_support);
-    }
-    gem_def.map(|def| !def.is_support)
+        skill.is_support
+    } else {
+        gem_def?.is_support
+    };
+    Some(u32::from(!is_support))
 }
 
+/// The main active skill index after the gem is removed. The index is kept when the count of
+/// active skills of any gem is unknown. The calculation limits the index.
 fn next_main_active_skill_after_remove(
     bundle: Option<&GameBundle>,
     group: &SkillGroup,
     gem_index: usize,
 ) -> u32 {
-    let flags: Vec<Option<bool>> = group
+    let counts: Option<Vec<u32>> = group
         .gems
         .iter()
-        .map(|gem| is_enabled_active_gem(bundle, gem))
+        .map(|gem| active_skill_count(bundle, gem))
         .collect();
-    let mut main = group.main_active_skill;
-    if flags[gem_index] == Some(true) {
-        let active_pos = flags[..=gem_index]
-            .iter()
-            .filter(|&&flag| flag == Some(true))
-            .count();
-        let active_pos = u32::try_from(active_pos).unwrap_or(u32::MAX);
-        if active_pos <= main {
-            main = main.saturating_sub(1);
-        }
-    }
-    let remaining = flags
-        .iter()
-        .enumerate()
-        .filter(|&(index, _)| index != gem_index)
-        .map(|(_, flag)| *flag);
-    let all_known = remaining.clone().all(|flag| flag.is_some());
-    let active_after =
-        u32::try_from(remaining.filter(|&flag| flag == Some(true)).count()).unwrap_or(u32::MAX);
-    let remaining_gems = u32::try_from(group.gems.len().saturating_sub(1)).unwrap_or(u32::MAX);
-    let max_index = if all_known {
-        active_after
-    } else {
-        remaining_gems
+    let Some(counts) = counts else {
+        return group.main_active_skill;
     };
-    main.min(max_index).max(1)
+    let mut main = group.main_active_skill;
+    let active_up_to_gem: u32 = counts[..=gem_index].iter().sum();
+    if counts[gem_index] > 0 && active_up_to_gem <= main {
+        main = main.saturating_sub(counts[gem_index]);
+    }
+    let active_after: u32 = counts.iter().sum::<u32>() - counts[gem_index];
+    main.min(active_after).max(1)
 }
 
 /// A skill group of the active skill set.
