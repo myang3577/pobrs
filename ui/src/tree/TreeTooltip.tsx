@@ -20,15 +20,22 @@ interface TreeTooltipProps {
   readonly preview: NodeDiffPreview | undefined;
 }
 
-function formatDelta(delta: number): string {
+function formatNumber(value: number): string {
   let sign = "";
-  if (delta > 0) {
+  if (value > 0) {
     sign = "+";
   }
-  if (Number.isInteger(delta)) {
-    return `${sign}${delta.toLocaleString("en-US")}`;
+  if (Number.isInteger(value)) {
+    return `${sign}${value.toLocaleString("en-US")}`;
   }
-  return `${sign}${delta.toLocaleString("en-US", { maximumFractionDigits: 1 })}`;
+  return `${sign}${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}`;
+}
+
+function formatDelta(entry: StatDelta): string {
+  if (entry.stat === "MovementSpeedMod") {
+    return `${formatNumber(entry.delta * 100)}%`;
+  }
+  return formatNumber(entry.delta);
 }
 
 function deltaClass(entry: StatDelta): string {
@@ -77,7 +84,7 @@ function TreeTooltip({ hover, containerSize, preview }: TreeTooltipProps): JSX.E
           <div className="muted">{actionLabel(preview.allocated)}:</div>
           {preview.deltas.map((entry) => (
             <div key={entry.stat} className={deltaClass(entry)}>
-              {formatDelta(entry.delta)} {entry.stat}
+              {formatDelta(entry)} {entry.stat}
             </div>
           ))}
         </div>

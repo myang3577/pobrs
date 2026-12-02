@@ -10,7 +10,7 @@ interface ItemListProps {
   readonly items: readonly ItemView[];
   readonly selected: ItemView | undefined;
   readonly onSelect: (slot: string) => void;
-  readonly onUnequip: (slot: string) => Promise<void>;
+  readonly onUnequip: (slot: string) => Promise<boolean>;
 }
 
 /** Equipped slots. Each row selects an item or unequips it. */

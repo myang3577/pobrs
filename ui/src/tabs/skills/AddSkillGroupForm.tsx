@@ -15,7 +15,7 @@ import { useState } from "react";
 interface AddSkillGroupFormProps {
   readonly game: Game;
   readonly canEdit: boolean;
-  readonly onAddGroup: (label: string | null, slot: string | null) => Promise<void>;
+  readonly onAddGroup: (label: string | null, slot: string | null) => Promise<boolean>;
 }
 
 function optionalField(value: string): string | null {
@@ -26,19 +26,29 @@ function optionalField(value: string): string | null {
   return trimmed;
 }
 
+function resolveOptionalSlot(slots: readonly string[], current: string): string {
+  if (current === "" || slots.includes(current)) {
+    return current;
+  }
+  return "";
+}
+
 /** Inline form to append a new skill group to the active skill set. */
 function AddSkillGroupForm({ game, canEdit, onAddGroup }: AddSkillGroupFormProps): JSX.Element {
   const [label, setLabel] = useState("");
   const [slot, setSlot] = useState("");
   const slots = slotsForGame(game);
+  const effectiveSlot = resolveOptionalSlot(slots, slot);
 
   async function handleSubmit(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
     if (!canEdit) {
       return;
     }
-    await onAddGroup(optionalField(label), optionalField(slot));
-    setLabel("");
+    const ok = await onAddGroup(optionalField(label), optionalField(effectiveSlot));
+    if (ok) {
+      setLabel("");
+    }
   }
 
   return (
@@ -65,7 +75,7 @@ function AddSkillGroupForm({ game, canEdit, onAddGroup }: AddSkillGroupFormProps
         Socket slot
         <select
           aria-label="New group slot"
-          value={slot}
+          value={effectiveSlot}
           disabled={!canEdit}
           onChange={(event) => {
             setSlot(event.target.value);

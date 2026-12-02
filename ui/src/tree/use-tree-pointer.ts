@@ -76,6 +76,38 @@ interface TreePointerOptions {
   readonly onNodeClick: (nodeId: number) => void;
 }
 
+interface WheelZoomOptions {
+  readonly canvas: HTMLCanvasElement | null;
+  readonly fitRef: RefObject<ViewTransform>;
+  readonly setView: Dispatch<SetStateAction<ViewTransform | undefined>>;
+  readonly onZoom: () => void;
+}
+
+function attachWheelZoom({
+  canvas,
+  fitRef,
+  setView,
+  onZoom,
+}: WheelZoomOptions): (() => void) | undefined {
+  if (canvas === null) {
+    return undefined;
+  }
+  function handleWheel(event: WheelEvent): void {
+    event.preventDefault();
+    if (event.deltaY === 0 || canvas === null) {
+      return;
+    }
+    const point = localPointFrom(canvas, event.clientX, event.clientY);
+    const factor = proportionalZoomFactor(event);
+    onZoom();
+    setView((prev) => zoomAt(prev ?? fitRef.current, factor, point));
+  }
+  canvas.addEventListener("wheel", handleWheel, { passive: false });
+  return (): void => {
+    canvas.removeEventListener("wheel", handleWheel);
+  };
+}
+
 /**
  * Pan with a drag, zoom smoothly with a non-passive wheel listener, track the node under the
  * pointer, and report a click on a node. A drag does not click.
@@ -97,30 +129,25 @@ function useTreePointer({
     fitRef.current = fit;
   }, [fit]);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    function handleWheel(event: WheelEvent): void {
-      event.preventDefault();
-      if (event.deltaY === 0 || canvas === null) {
-        return;
-      }
-      const point = localPointFrom(canvas, event.clientX, event.clientY);
-      const factor = proportionalZoomFactor(event);
-      setView((prev) => zoomAt(prev ?? fitRef.current, factor, point));
-    }
-    if (canvas !== null) {
-      canvas.addEventListener("wheel", handleWheel, { passive: false });
-    }
-    return (): void => {
-      canvas?.removeEventListener("wheel", handleWheel);
-    };
-  }, [canvasRef, setView]);
+  useEffect(
+    () =>
+      attachWheelZoom({
+        canvas: canvasRef.current,
+        fitRef,
+        onZoom: () => {
+          setHover(undefined);
+        },
+        setView,
+      }),
+    [canvasRef, setView],
+  );
 
   function onMouseMove(event: CanvasMouseEvent): void {
     const point = localPoint(event);
     if (dragFrom.current !== undefined) {
-      setView(panBy(view, dragFrom.current, point));
+      const from = dragFrom.current;
       dragFrom.current = point;
+      setView((prev) => panBy(prev ?? fitRef.current, from, point));
       setHover(undefined);
       return;
     }
@@ -149,6 +176,9 @@ function useTreePointer({
   return {
     handlers: {
       onMouseDown: (event) => {
+        if (event.button !== 0) {
+          return;
+        }
         pressedAt.current = localPoint(event);
         dragFrom.current = pressedAt.current;
       },

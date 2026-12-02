@@ -14,15 +14,19 @@ import { useState } from "react";
 interface AddGemFormProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
-  readonly onAddGem: (input: AddGemInput) => Promise<void>;
+  readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
 }
 
-function finiteOr(raw: string, fallback: number): number {
-  const parsed = Number(raw);
-  if (Number.isFinite(parsed)) {
-    return parsed;
+function parseBoundedInt(raw: string, fallback: number, bounds: readonly [number, number]): number {
+  if (raw.trim() === "") {
+    return fallback;
   }
-  return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  const [min, max] = bounds;
+  return Math.min(max, Math.max(min, Math.round(parsed)));
 }
 
 /** Inline form to add a gem with level and quality to a skill group. */
@@ -37,13 +41,15 @@ function AddGemForm({ groupIndex, groupTitle, onAddGem }: AddGemFormProps): JSX.
     if (trimmed === "") {
       return;
     }
-    await onAddGem({
+    const ok = await onAddGem({
       groupIndex,
-      level: finiteOr(level, 20),
+      level: parseBoundedInt(level, 20, [1, 40]),
       nameSpec: trimmed,
-      quality: finiteOr(quality, 0),
+      quality: parseBoundedInt(quality, 0, [0, 100]),
     });
-    setName("");
+    if (ok) {
+      setName("");
+    }
   }
 
   return (

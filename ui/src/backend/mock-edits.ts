@@ -13,11 +13,20 @@ import type {
 } from "./types";
 
 function itemTitleFromRaw(raw: string): string {
-  const lines = raw
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "" && !line.startsWith("Rarity:"));
-  return lines.slice(0, 2).join(" — ") || "Custom Item";
+  const lines: string[] = [];
+  for (const rawLine of raw.split("\n")) {
+    const line = rawLine.trim();
+    if (line === "--------") {
+      break;
+    }
+    if (line !== "" && !line.startsWith("Item Class:") && !line.startsWith("Rarity:")) {
+      lines.push(line);
+      if (lines.length === 2) {
+        break;
+      }
+    }
+  }
+  return lines.join(" — ") || "Custom Item";
 }
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {

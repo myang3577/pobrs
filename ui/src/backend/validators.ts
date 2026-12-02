@@ -207,8 +207,13 @@ function parseEdge(value: unknown, command: string, index: number): readonly [nu
   }
   const from: unknown = value[EDGE_FROM_INDEX];
   const to: unknown = value[EDGE_TO_INDEX];
-  if (typeof from !== "number" || typeof to !== "number") {
-    throw invalidResponse(command, `expected 'edges[${index}]' elements to be numbers`);
+  if (
+    typeof from !== "number" ||
+    !Number.isFinite(from) ||
+    typeof to !== "number" ||
+    !Number.isFinite(to)
+  ) {
+    throw invalidResponse(command, `expected 'edges[${index}]' elements to be finite numbers`);
   }
   return [from, to];
 }

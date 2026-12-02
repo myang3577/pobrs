@@ -9,7 +9,7 @@ import { useState } from "react";
 
 interface NotesEditorProps {
   readonly saved: string;
-  readonly onSave: (notes: string) => Promise<void>;
+  readonly onSave: (notes: string) => Promise<boolean>;
 }
 
 /** Text area with a Save button. The parent sets a new `key` when the saved notes change. */

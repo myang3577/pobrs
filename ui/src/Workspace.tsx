@@ -57,6 +57,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       tree={workbench.tree}
       allocated={build?.allocated_nodes ?? []}
       hasBuild={build !== undefined}
+      buildRevision={workbench.buildRevision}
       onToggleNode={(nodeId) => {
         void workbench.edits.handleToggleNode(nodeId);
       }}

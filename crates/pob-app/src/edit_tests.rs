@@ -268,3 +268,29 @@ fn share_code_decodes_to_the_exported_xml_and_imports_back() -> TestResult {
     assert_eq!(doc(&other)?, doc(&state)?);
     Ok(())
 }
+
+#[test]
+fn exported_xml_round_trips_stat_set_indexes() -> TestResult {
+    let poe2_xml = r#"<PathOfBuilding2>
+  <Build level="80" className="Huntress"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1">
+      <Skill enabled="true">
+        <Gem nameSpec="Blood Hunt" skillId="BloodHuntPlayer" level="18" quality="10" enabled="true" count="1">
+          <StatSetIndex grantedEffect="BloodHuntPlayer" index="2"/>
+          <StatSetIndex grantedEffect="BloodHuntSecondary" index="3"/>
+        </Gem>
+      </Skill>
+    </SkillSet>
+  </Skills>
+</PathOfBuilding2>"#;
+    let state = state_with(poe2_xml)?;
+    let exported = state.export_build_xml()?;
+    assert!(
+        exported.contains("<StatSetIndex grantedEffect=\"BloodHuntPlayer\" index=\"2\"/>"),
+        "{exported}"
+    );
+    assert_eq!(BuildDocument::parse(&exported)?, *doc(&state)?);
+    Ok(())
+}

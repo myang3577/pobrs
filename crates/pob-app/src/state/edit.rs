@@ -134,6 +134,93 @@ fn toggle_spec_node(spec: &mut TreeSpec, node_id: u32) -> bool {
     true
 }
 
+struct ResolvedHeaderClass {
+    class_name: String,
+    ascendancy_name: Option<String>,
+    class_id: u32,
+    ascend_class_id: u32,
+}
+
+fn resolve_header_class(
+    bundle: &crate::GameBundle,
+    spec_version: Option<&str>,
+    class_name: &str,
+    ascendancy: Option<&str>,
+) -> Result<ResolvedHeaderClass, AppError> {
+    let tree = bundle.tree_for_version(spec_version);
+    let cls = tree
+        .classes
+        .iter()
+        .find(|c| c.name.eq_ignore_ascii_case(class_name))
+        .ok_or_else(|| AppError::InvalidInput(format!("unknown class '{class_name}'")))?;
+    let (ascendancy_name, ascend_class_id) = match ascendancy {
+        Some(name) => {
+            let (pos, asc) = cls
+                .ascendancies
+                .iter()
+                .enumerate()
+                .find(|(_, a)| a.name.eq_ignore_ascii_case(name))
+                .ok_or_else(|| {
+                    AppError::InvalidInput(format!(
+                        "unknown ascendancy '{name}' for class '{}'",
+                        cls.name
+                    ))
+                })?;
+            let id = u32::try_from(pos + 1).unwrap_or(0);
+            (Some(asc.name.clone()), id)
+        }
+        None => (None, 0),
+    };
+    Ok(ResolvedHeaderClass {
+        class_name: cls.name.clone(),
+        ascendancy_name,
+        class_id: cls.id,
+        ascend_class_id,
+    })
+}
+
+fn apply_header_spec_ids(
+    spec: &mut TreeSpec,
+    game: Game,
+    resolved: Option<&ResolvedHeaderClass>,
+    class_changed: bool,
+    asc_changed: bool,
+) {
+    if let Some(info) = resolved {
+        spec.class_id = Some(info.class_id);
+        spec.ascend_class_id = Some(info.ascend_class_id);
+        if game == Game::Poe2 {
+            spec.class_internal_id = Some(info.class_id);
+            if info.ascendancy_name.is_none() || class_changed || asc_changed {
+                spec.ascendancy_internal_id = None;
+            }
+        }
+    } else if class_changed {
+        spec.class_id = None;
+        spec.ascend_class_id = None;
+        spec.class_internal_id = None;
+        spec.ascendancy_internal_id = None;
+    } else if asc_changed {
+        spec.ascend_class_id = None;
+        spec.ascendancy_internal_id = None;
+    }
+}
+
+fn sync_bandit_config(doc: &mut BuildDocument, bandit: Option<&str>) {
+    let set_idx = doc
+        .config_sets
+        .iter()
+        .position(|set| set.id == doc.active_config_set)
+        .unwrap_or(0);
+    if let Some(ConfigInput::Text { value, .. }) = doc
+        .config_sets
+        .get_mut(set_idx)
+        .and_then(|set| set.inputs.iter_mut().find(|i| i.name() == "bandit"))
+    {
+        bandit.unwrap_or("None").clone_into(value);
+    }
+}
+
 impl AppState {
     fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
         self.build
@@ -200,7 +287,8 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, `class_name` is empty, or `bandit` is invalid.
+    /// Returns an error if no build is imported, `class_name` is empty or unknown in the loaded
+    /// tree, `ascendancy_name` is unknown for the class, or `bandit` is invalid.
     pub fn set_build_header(
         &mut self,
         level: u32,
@@ -217,46 +305,32 @@ impl AppState {
         let ascendancy = normalize_ascendancy(ascendancy_name);
         let bandit_val = normalize_bandit(game, bandit)?;
         let spec_version = active_spec(doc_ref).and_then(|s| s.tree_version.as_deref());
-        let resolved_ids = self.bundle(game).and_then(|bundle| {
-            let tree = bundle.tree_for_version(spec_version);
-            let cls = tree
-                .classes
-                .iter()
-                .find(|c| c.name.eq_ignore_ascii_case(trimmed_class))?;
-            let asc_id = ascendancy
-                .as_deref()
-                .and_then(|name| {
-                    cls.ascendancies
-                        .iter()
-                        .position(|a| a.name.eq_ignore_ascii_case(name))
-                })
-                .and_then(|pos| u32::try_from(pos + 1).ok())
-                .unwrap_or(0);
-            Some((cls.id, asc_id))
-        });
+        let resolved = self
+            .bundle(game)
+            .map(|bundle| {
+                resolve_header_class(bundle, spec_version, trimmed_class, ascendancy.as_deref())
+            })
+            .transpose()?;
 
         let (doc, summary) = self.build.as_mut().ok_or(AppError::NoActiveBuild)?;
+        let canon_class = resolved
+            .as_ref()
+            .map_or_else(|| trimmed_class.to_owned(), |r| r.class_name.clone());
+        let canon_asc = resolved
+            .as_ref()
+            .map_or(ascendancy, |r| r.ascendancy_name.clone());
+        let class_changed = doc.meta.class_name.as_deref() != Some(canon_class.as_str());
+        let asc_changed = doc.meta.ascend_class_name != canon_asc;
+
         doc.meta.level = level.clamp(1, 100);
-        doc.meta.class_name = Some(trimmed_class.to_owned());
-        doc.meta.ascend_class_name = ascendancy;
+        doc.meta.class_name = Some(canon_class);
+        doc.meta.ascend_class_name = canon_asc;
         doc.meta.bandit.clone_from(&bandit_val);
         if let Some(spec) = active_spec_mut(doc) {
-            if let Some((class_id, asc_id)) = resolved_ids {
-                spec.class_id = Some(class_id);
-                spec.ascend_class_id = Some(asc_id);
-            } else {
-                spec.class_id = None;
-                spec.ascend_class_id = None;
-            }
+            apply_header_spec_ids(spec, game, resolved.as_ref(), class_changed, asc_changed);
         }
-        if game == Game::Poe1
-            && let Some(ConfigInput::Text { value, .. }) = doc
-                .config_sets
-                .iter_mut()
-                .find(|set| set.id == doc.active_config_set)
-                .and_then(|set| set.inputs.iter_mut().find(|i| i.name() == "bandit"))
-        {
-            *value = bandit_val.unwrap_or_else(|| "None".to_owned());
+        if game == Game::Poe1 {
+            sync_bandit_config(doc, bandit_val.as_deref());
         }
         *summary = BuildSummary::from_document(doc);
         Ok(())

@@ -58,3 +58,42 @@ fn desktop_item_and_node_preview_commands_work() -> TestResult {
     assert!(!unequipped.items.iter().any(|item| item.slot == "Belt"));
     Ok(())
 }
+
+#[test]
+fn desktop_set_build_header_rejects_unknown_class_without_bricking_build() -> TestResult {
+    let state = loaded_state()?;
+    let err = state.set_build_header(90, "NotAClass", None, None);
+    assert!(err.is_err());
+
+    let view = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(view.class_name.as_deref(), Some("Marauder"));
+    assert!(view.evaluated);
+    Ok(())
+}
+
+#[test]
+fn desktop_item_title_strips_item_class_and_separators() -> TestResult {
+    let state = loaded_state()?;
+    let rare = state.equip_custom_item(
+        "Ring 2",
+        "Item Class: Rings\nRarity: Rare\nDoom Bite\nSteel Ring\n--------\n+20 to Strength",
+    )?;
+    let ring = rare
+        .items
+        .iter()
+        .find(|item| item.slot == "Ring 2")
+        .ok_or("missing Ring 2")?;
+    assert_eq!(ring.title, "Doom Bite — Steel Ring");
+
+    let normal = state.equip_custom_item(
+        "Belt",
+        "Item Class: Belts\nRarity: Normal\nLeather Belt\n--------\nItem Level: 80",
+    )?;
+    let belt = normal
+        .items
+        .iter()
+        .find(|item| item.slot == "Belt")
+        .ok_or("missing Belt")?;
+    assert_eq!(belt.title, "Leather Belt");
+    Ok(())
+}

@@ -103,8 +103,8 @@ function parseStatMap(obj: JsonObject, key: string, command: string): StatMap {
   const record = expectRecord(obj[key], command, `'${key}'`);
   const result: Record<string, number | null> = {};
   for (const [stat, val] of Object.entries(record)) {
-    if (val !== null && typeof val !== "number") {
-      throw invalidResponse(command, `expected '${key}.${stat}' to be a number or null`);
+    if (val !== null && (typeof val !== "number" || !Number.isFinite(val))) {
+      throw invalidResponse(command, `expected '${key}.${stat}' to be a finite number or null`);
     }
     result[stat] = val;
   }

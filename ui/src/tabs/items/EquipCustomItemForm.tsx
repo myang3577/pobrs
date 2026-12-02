@@ -15,7 +15,7 @@ import { useState } from "react";
 interface EquipCustomItemFormProps {
   readonly game: Game;
   readonly canEdit: boolean;
-  readonly onEquip: (slot: string, rawText: string) => Promise<void>;
+  readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
   readonly onEquipped: (slot: string) => void;
 }
 
@@ -43,9 +43,11 @@ function EquipCustomItemForm({
     if (!canEdit || rawText.trim() === "") {
       return;
     }
-    await onEquip(effectiveSlot, rawText);
-    onEquipped(effectiveSlot);
-    setRawText("");
+    const ok = await onEquip(effectiveSlot, rawText);
+    if (ok) {
+      onEquipped(effectiveSlot);
+      setRawText("");
+    }
   }
 
   return (

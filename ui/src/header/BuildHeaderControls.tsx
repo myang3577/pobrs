@@ -91,6 +91,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
       withCurrentOption(ascendanciesForClass(build.game, currentClass), build.ascend_class_name),
     ),
   ];
+  const normalizedBandit = nullableBandit(normalizedBanditValue(build.bandit));
 
   return (
     <div className="header-editors" role="group" aria-label="Build header controls">
@@ -102,11 +103,12 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
           className="header-level"
           min={1}
           max={100}
+          integer
           value={String(build.level)}
           onCommit={async (nextLevel) =>
             edits.handleSetBuildHeader({
               ascendancyName: build.ascend_class_name,
-              bandit: build.bandit,
+              bandit: normalizedBandit,
               className: currentClass,
               level: nextLevel,
             })
@@ -121,7 +123,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
         onChange={(nextClass) => {
           void edits.handleSetBuildHeader({
             ascendancyName: null,
-            bandit: build.bandit,
+            bandit: normalizedBandit,
             className: nextClass,
             level: build.level,
           });
@@ -135,7 +137,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
         onChange={(nextAsc) => {
           void edits.handleSetBuildHeader({
             ascendancyName: nullableValue(nextAsc),
-            bandit: build.bandit,
+            bandit: normalizedBandit,
             className: currentClass,
             level: build.level,
           });

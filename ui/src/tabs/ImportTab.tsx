@@ -18,7 +18,7 @@ interface ImportTabProps {
   readonly error: string;
   readonly notice: string;
   readonly exported: ExportedBuild | undefined;
-  readonly onExport: () => Promise<void>;
+  readonly onExport: () => Promise<boolean>;
   readonly onImport: (input: string) => Promise<void>;
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
 }

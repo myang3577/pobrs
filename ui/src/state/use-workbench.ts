@@ -11,11 +11,17 @@ import { GAME_LABELS } from "../game-labels";
 import { errorMessage } from "../backend/ipc";
 import { useBuildEdits } from "./use-build-edits";
 
-type Action = () => Promise<string>;
+interface ActionOutput {
+  readonly notice: string;
+  readonly treeGame?: Game;
+}
+
+type Action = () => Promise<ActionOutput>;
 
 interface Workbench {
   readonly status: AppStatus | undefined;
   readonly build: BuildView | undefined;
+  readonly buildRevision: number;
   readonly tree: TreeGraphView | undefined;
   /** Message of the last failed action. Empty when none failed. */
   readonly error: string;
@@ -32,16 +38,29 @@ interface TreeEntry {
   readonly graph: TreeGraphView | undefined;
 }
 
+function requireFulfilled<TValue>(result: PromiseSettledResult<TValue>): TValue {
+  if (result.status === "rejected") {
+    throw new Error(errorMessage(result.reason));
+  }
+  return result.value;
+}
+
 /** Backend status and active build. `refresh` reloads both. */
 function useSnapshot(client: IpcClient): {
   status: AppStatus | undefined;
   build: BuildView | undefined;
+  buildRevision: number;
   setBuild: (build: BuildView) => void;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<AppStatus>;
 } {
   const [status, setStatus] = useState<AppStatus>();
   const [build, setBuild] = useState<BuildView>();
-  const refresh = useCallback(async (): Promise<void> => {
+  const [buildRevision, setBuildRevision] = useState(0);
+  const updateBuild = useCallback((next: BuildView | undefined) => {
+    setBuild(next);
+    setBuildRevision((prev) => prev + 1);
+  }, []);
+  const refresh = useCallback(async (): Promise<AppStatus> => {
     const [statusResult, buildResult] = await Promise.allSettled([
       client.getAppStatus(),
       client.getBuildView(),
@@ -50,20 +69,20 @@ function useSnapshot(client: IpcClient): {
       setStatus(statusResult.value);
     }
     if (buildResult.status === "fulfilled") {
-      setBuild(buildResult.value);
+      updateBuild(buildResult.value);
     }
-    if (statusResult.status === "rejected") {
-      throw new Error(errorMessage(statusResult.reason));
-    }
-    if (buildResult.status === "rejected") {
-      throw new Error(errorMessage(buildResult.reason));
-    }
-  }, [client]);
-  return { build, refresh, setBuild, status };
+    const nextStatus = requireFulfilled(statusResult);
+    requireFulfilled(buildResult);
+    return nextStatus;
+  }, [client, updateBuild]);
+  return { build, buildRevision, refresh, setBuild: updateBuild, status };
 }
 
 /** Banner messages, and `run`, which runs an action, then refreshes. A failure sets the error. */
-function useBanners(refresh: () => Promise<void>): {
+function useBanners(
+  refresh: () => Promise<AppStatus>,
+  bumpTreeRevision: () => void,
+): {
   error: string;
   notice: string;
   setError: (message: string) => void;
@@ -76,14 +95,18 @@ function useBanners(refresh: () => Promise<void>): {
     async (action: Action): Promise<void> => {
       setError("");
       try {
-        setNotice(await action());
-        await refresh();
+        const output = await action();
+        setNotice(output.notice);
+        const nextStatus = await refresh();
+        if (output.treeGame !== undefined && nextStatus.active_game === output.treeGame) {
+          bumpTreeRevision();
+        }
       } catch (error_) {
         setNotice("");
         setError(errorMessage(error_));
       }
     },
-    [refresh],
+    [bumpTreeRevision, refresh],
   );
   useEffect(() => {
     async function load(): Promise<void> {
@@ -155,13 +178,12 @@ function evaluationText(evaluated: boolean): string {
 function useActions(
   client: IpcClient,
   run: (action: Action) => Promise<void>,
-  bumpTreeRevision: () => void,
 ): Pick<Workbench, "handleImport" | "handleLoadData" | "handleSwitchGame"> {
   const handleSwitchGame = useCallback(
     async (game: Game) => {
       await run(async () => {
         await client.switchGame(game);
-        return "";
+        return { notice: "" };
       });
     },
     [client, run],
@@ -170,41 +192,42 @@ function useActions(
     async (input: string) => {
       await run(async () => {
         const summary = await client.importBuild(input);
-        bumpTreeRevision();
         const name = summary.ascend_class_name ?? summary.class_name ?? "build";
         const state = evaluationText(summary.evaluated);
-        return `Imported ${GAME_LABELS[summary.game]} ${name}, level ${summary.level} (${state}).`;
+        return {
+          notice: `Imported ${GAME_LABELS[summary.game]} ${name}, level ${summary.level} (${state}).`,
+          treeGame: summary.game,
+        };
       });
     },
-    [bumpTreeRevision, client, run],
+    [client, run],
   );
   const handleLoadData = useCallback(
     async (game: Game, dir: string) => {
       await run(async () => {
         await client.loadGameData(game, dir);
-        bumpTreeRevision();
-        return `Loaded ${GAME_LABELS[game]} game data.`;
+        return { notice: `Loaded ${GAME_LABELS[game]} game data.`, treeGame: game };
       });
     },
-    [bumpTreeRevision, client, run],
+    [client, run],
   );
   return { handleImport, handleLoadData, handleSwitchGame };
 }
 
 /** Holds the backend state of the workbench and the actions that change it. */
 function useWorkbench(client: IpcClient): Workbench {
-  const { build, refresh, setBuild, status } = useSnapshot(client);
-  const { error, notice, run, setError, setNotice } = useBanners(refresh);
+  const { build, buildRevision, refresh, setBuild, status } = useSnapshot(client);
   const [treeRevision, setTreeRevision] = useState(0);
   const bumpTreeRevision = useCallback(() => {
     setTreeRevision((prev) => prev + 1);
   }, []);
+  const { error, notice, run, setError, setNotice } = useBanners(refresh, bumpTreeRevision);
   const game = status?.active_game;
   const loaded = game !== undefined && (status?.loaded_games.includes(game) ?? false);
   const tree = useTree({ client, game, loaded, revision: treeRevision }, setError);
-  const actions = useActions(client, run, bumpTreeRevision);
+  const actions = useActions(client, run);
   const edits = useBuildEdits({ build, client, setBuild, setError, setNotice });
-  return { ...actions, build, edits, error, notice, status, tree };
+  return { ...actions, build, buildRevision, edits, error, notice, status, tree };
 }
 
 export { useWorkbench };

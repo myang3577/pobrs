@@ -10,7 +10,7 @@ import type { JSX } from "react";
 
 interface ConfigValueEditorProps {
   readonly input: ConfigView;
-  readonly onChange: (name: string, value: ConfigValue) => Promise<void>;
+  readonly onChange: (name: string, value: ConfigValue) => Promise<boolean>;
 }
 
 /** The editor of one config value. Text values are read-only. */

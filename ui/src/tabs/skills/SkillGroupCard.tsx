@@ -28,11 +28,11 @@ function groupTitle(group: SkillGroupView): string {
 interface SkillGroupCardProps {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
-  readonly onToggleGroup: (groupIndex: number) => Promise<void>;
-  readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<void>;
-  readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<void>;
-  readonly onRemoveGroup: (groupIndex: number) => Promise<void>;
-  readonly onAddGem: (input: AddGemInput) => Promise<void>;
+  readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
+  readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
+  readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
+  readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
+  readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
 }
 
 /** One skill group with its gems, Full DPS toggle, Delete Group, and inline Add Gem form. */
