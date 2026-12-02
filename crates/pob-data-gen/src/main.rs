@@ -1,12 +1,13 @@
 //! Command-line entry point for `pob-data-gen`.
 
 use std::env;
+use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
 
@@ -91,6 +92,7 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "bases_with_spirit": data.bases.iter().filter(|b| b.spirit.is_some()).count(),
         "bases_with_charm_limit": data.bases.iter().filter(|b| b.charm_limit.is_some()).count(),
         "bases_with_quality": data.bases.iter().filter(|b| b.quality.is_some()).count(),
+        "rune_count": data.runes.len(),
         "bases_with_implicit_mod_types": data
             .bases
             .iter()
@@ -145,14 +147,41 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(&summary, out)
 }
 
+/// Replaces the `runes` table of a game data file with the runes of `ModRunes.lua`.
+fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
+    let lua = fs::read_to_string(runes_path)
+        .map_err(|err| format!("failed to read {}: {err}", runes_path.display()))?;
+    let runes = parse_mod_runes(&lua)?;
+    let bytes = fs::read(data_path)
+        .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
+    let mut data: serde_json::Value = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("invalid JSON in {}: {err}", data_path.display()))?;
+    let object = data
+        .as_object_mut()
+        .ok_or_else(|| "game data is not a JSON object".to_owned())?;
+    object.insert(
+        "runes".to_owned(),
+        serde_json::to_value(&runes).map_err(|err| format!("failed to encode runes: {err}"))?,
+    );
+    let text = serde_json::to_string(&data)
+        .map_err(|err| format!("failed to serialize game data: {err}"))?;
+    fs::write(data_path, text)
+        .map_err(|err| format!("failed to write {}: {err}", data_path.display()))?;
+    GameDataBundle::from_path(data_path).map(|_| ())
+}
+
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
+        [cmd, data, runes] if cmd == "merge-runes" => {
+            merge_runes(Path::new(data), Path::new(runes))
+        }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
-                  <game-data.json> | inspect-constants <constants.json>"
+                  <game-data.json> | inspect-constants <constants.json> | merge-runes \
+                  <game-data.json> <ModRunes.lua>"
                 .to_owned(),
         ),
     }

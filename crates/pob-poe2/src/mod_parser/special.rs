@@ -89,6 +89,7 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Override("Mana", 0.0, &["CostLifeInsteadOfMana"]),
     ),
     ("maximum life is 1", Special::Flags(&["ChaosInoculation"])),
+    ("onslaught", Special::Flags(&["Condition:Onslaught"])),
     (
         "gain the benefits of bonded modifiers on runes and idols",
         Special::Flags(&["CanUseBonded"]),

@@ -1,0 +1,134 @@
+//! Rune and soul core modifier tables of a game data bundle (`Data/ModRunes.lua` upstream).
+
+use serde::{Deserialize, Serialize};
+
+/// The modifier lines that one rune grants in one kind of item.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RuneSlotMods {
+    /// Item type the lines apply to, for example `weapon`, `armour`, `caster`, or `boots`.
+    pub slot: String,
+    /// Augment type: `Rune` or `SoulCore`.
+    pub kind: String,
+    /// Modifier lines, for example `+14% to Fire Resistance`.
+    pub lines: Vec<String>,
+    /// Modifier lines that apply when bonded modifiers are active.
+    #[serde(default)]
+    pub bonded: Vec<String>,
+}
+
+/// A rune or soul core and its modifier lines per item type.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RuneDef {
+    /// Rune name, for example `Desert Rune`.
+    pub name: String,
+    /// Modifier lines per item type.
+    pub slots: Vec<RuneSlotMods>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    Top,
+    Rune,
+    Slot,
+    Bonded,
+}
+
+/// Returns the text of a line that holds only a quoted string, for example `"+20 to Life",`.
+fn quoted_line(line: &str) -> Option<&str> {
+    let inner = line.strip_prefix('"')?;
+    let end = inner.rfind('"')?;
+    // Lua escapes are not used in `ModRunes.lua`. Other keys such as `statOrder` start unquoted.
+    (!inner[..end].contains('\\')).then(|| &inner[..end])
+}
+
+/// Returns the key of a table opener such as `["Desert Rune"] = {`.
+fn table_key(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("[\"")?;
+    let (key, tail) = rest.split_once("\"]")?;
+    tail.trim().starts_with("= {").then_some(key)
+}
+
+/// The slot that the parser reads now.
+fn current_slot(runes: &mut [RuneDef]) -> Result<&mut RuneSlotMods, String> {
+    runes
+        .last_mut()
+        .and_then(|r| r.slots.last_mut())
+        .ok_or_else(|| "line without a rune slot".to_owned())
+}
+
+fn top_line(runes: &mut Vec<RuneDef>, line: &str) -> Scope {
+    let Some(name) = table_key(line) else {
+        return Scope::Top;
+    };
+    runes.push(RuneDef {
+        name: name.to_owned(),
+        slots: Vec::new(),
+    });
+    Scope::Rune
+}
+
+fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
+    if let Some(slot) = table_key(line) {
+        let rune = runes.last_mut().ok_or("slot without rune")?;
+        rune.slots.push(RuneSlotMods {
+            slot: slot.to_owned(),
+            kind: String::new(),
+            lines: Vec::new(),
+            bonded: Vec::new(),
+        });
+        return Ok(Scope::Slot);
+    }
+    Ok(if line.starts_with('}') {
+        Scope::Top
+    } else {
+        Scope::Rune
+    })
+}
+
+fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
+    let slot = current_slot(runes)?;
+    if let Some(kind) = line.strip_prefix("type = \"") {
+        kind.trim_end_matches([',', '"']).clone_into(&mut slot.kind);
+    } else if let Some(mod_line) = quoted_line(line) {
+        slot.lines.push(mod_line.to_owned());
+    } else if line.starts_with("bonded = {") {
+        return Ok(Scope::Bonded);
+    } else if line.starts_with('}') {
+        return Ok(Scope::Rune);
+    }
+    Ok(Scope::Slot)
+}
+
+fn bonded_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
+    let slot = current_slot(runes)?;
+    if let Some(mod_line) = quoted_line(line) {
+        slot.bonded.push(mod_line.to_owned());
+    } else if line.starts_with('}') {
+        return Ok(Scope::Slot);
+    }
+    Ok(Scope::Bonded)
+}
+
+/// Parses the text of `Data/ModRunes.lua`.
+///
+/// # Errors
+///
+/// Returns a message with the line number when the text does not have the generated layout.
+pub fn parse_mod_runes(text: &str) -> Result<Vec<RuneDef>, String> {
+    let mut runes: Vec<RuneDef> = Vec::new();
+    let mut scope = Scope::Top;
+    for (number, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        scope = match scope {
+            Scope::Top => Ok(top_line(&mut runes, line)),
+            Scope::Rune => rune_line(&mut runes, line),
+            Scope::Slot => slot_line(&mut runes, line),
+            Scope::Bonded => bonded_line(&mut runes, line),
+        }
+        .map_err(|err| format!("ModRunes.lua line {}: {err}", number + 1))?;
+    }
+    if scope != Scope::Top {
+        return Err("ModRunes.lua ends inside a table".to_owned());
+    }
+    Ok(runes)
+}

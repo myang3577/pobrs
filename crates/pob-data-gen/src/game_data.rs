@@ -4,6 +4,7 @@
 //! data.
 
 mod items;
+mod runes;
 mod skills;
 
 use std::collections::{HashMap, HashSet};
@@ -14,6 +15,7 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
+pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
@@ -26,6 +28,8 @@ struct RawGameDataBundle {
     bases: Vec<BaseItemDef>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
+    #[serde(default)]
+    runes: Vec<RuneDef>,
 }
 
 /// Normalized base item, gem, and skill data for one game.
@@ -42,6 +46,9 @@ pub struct GameDataBundle {
     pub gems: Vec<GemDef>,
     /// All granted effects.
     pub skills: Vec<SkillDef>,
+    /// Runes and soul cores with their modifier lines. Empty when the bundle has no rune data.
+    #[serde(default)]
+    pub runes: Vec<RuneDef>,
     #[serde(skip)]
     base_index: HashMap<String, usize>,
     #[serde(skip)]
@@ -117,6 +124,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             bases: raw.bases,
             gems: raw.gems,
             skills: raw.skills,
+            runes: raw.runes,
             base_index,
             gem_name_index,
             gem_id_index,

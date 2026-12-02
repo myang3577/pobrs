@@ -1,0 +1,153 @@
+//! Regression tests for wave 12 `PoE` 2 review findings (`rev-phase4-wave12`) and rune scaling.
+
+use super::wave7_helpers::num;
+use crate::common::{eval_build, gem_slot, skill_def, wave4_constants};
+use pob_core::build_xml::BuildDocument;
+use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use serde_json::{Value, json};
+
+const TREE: &str = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
+
+fn life_flask() -> Value {
+    json!({
+        "name": "Ultimate Life Flask", "item_type": "Flask", "sub_type": "Life", "tags": [],
+        "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "flask": { "life": 920.0, "mana": 0.0, "duration": 3.0, "charges_used": 10.0,
+                   "charges_max": 75.0, "buff": [] }
+    })
+}
+
+fn silver_charm() -> Value {
+    json!({
+        "name": "Silver Charm", "item_type": "Charm", "tags": [], "req_level": 12,
+        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "charm": { "life": 0.0, "mana": 0.0, "duration": 4.0, "charges_used": 20.0,
+                   "charges_max": 20.0, "buff": [] }
+    })
+}
+
+fn belt() -> Value {
+    json!({ "name": "Plate Belt", "item_type": "Belt", "tags": [], "req_level": 1,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false })
+}
+
+fn charm_items(charm_active: bool, with_onslaught: bool) -> String {
+    let grant = if with_onslaught { "\nOnslaught" } else { "" };
+    format!(
+        "<Items activeItemSet=\"1\">\
+         <Item id=\"1\">Rarity: NORMAL\nPlate Belt\nHas 2 Charm Slots</Item>\
+         <Item id=\"2\">Rarity: UNIQUE\nThe Fall of the Axe\nSilver Charm{grant}</Item>\
+         <Item id=\"3\">Rarity: NORMAL\nUltimate Life Flask</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Belt\" itemId=\"1\"/>\
+         <Slot name=\"Charm 1\" itemId=\"2\" active=\"{charm_active}\"/>\
+         <Slot name=\"Flask 1\" itemId=\"3\" active=\"true\"/></ItemSet></Items>"
+    )
+}
+
+#[test]
+fn w12_p1_2_charm_buffs_are_merged_before_onslaught() -> Result<(), String> {
+    let bases = json!([belt(), silver_charm(), life_flask()]);
+    let speed = |active, onslaught| -> Result<f64, String> {
+        let items = charm_items(active, onslaught);
+        num(
+            &eval_build(&json!([]), &bases, &items, "", "")?,
+            "MovementSpeedMod",
+        )
+    };
+    // Onslaught gives 10% increased movement speed. A charm that grants it has to be merged
+    // before `apply_onslaught` reads the flag.
+    assert!((speed(true, true)? - 1.1).abs() < 1e-9);
+    assert!((speed(false, true)? - 1.0).abs() < 1e-9);
+    assert!((speed(true, false)? - 1.0).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn w12_p2_6_summon_skill_still_needs_a_shield() -> Result<(), String> {
+    let skill = skill_def(
+        "SummonShield",
+        Some(1.0),
+        &["Attack", "Melee", "RequiresShield", "SummonsMinion"],
+        &["attack", "melee"],
+        &json!([{ "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }]),
+    );
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot("SummonShield", false),
+        "",
+    )?;
+    assert_eq!(num(&out, "CombinedDPS")?, 0.0);
+    Ok(())
+}
+
+fn rune_data(bases: &Value) -> Value {
+    json!({
+        "game": "poe2", "upstream_commit": "t", "gems": [], "skills": [], "bases": bases,
+        "runes": [{
+            "name": "Perfect Mind Rune",
+            "slots": [{ "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
+                        "bonded": ["5% increased maximum Mana"] }]
+        }]
+    })
+}
+
+fn eval_wand(item_text: &str) -> Result<CalcOutput, String> {
+    let bases = json!([{ "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false }]);
+    let data = serde_json::from_value(rune_data(&bases)).map_err(|e| e.to_string())?;
+    let tree = serde_json::from_str(TREE).map_err(|e| e.to_string())?;
+    let xml = format!(
+        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"1\">{item_text}</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>\
+         <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config>\
+         </PathOfBuilding2>"
+    );
+    let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    Ok(calculate_build_with_constants(&doc, &tree, &data, &wave4_constants()?).output)
+}
+
+fn wand_text(runes: &str, rune_lines: &str) -> String {
+    format!(
+        "Rarity: UNIQUE\nRune Wand\nWithered Wand\nSockets: S S S\n{runes}LevelReq: 1\n{}: 2\n{rune_lines}100% increased effect of Socketed Runes",
+        concat!("Implicit", "s")
+    )
+}
+
+fn fire(out: &CalcOutput) -> Result<f64, String> {
+    num(out, "FireResistTotal")
+}
+
+#[test]
+fn w12_rune_lines_are_rebuilt_from_listed_runes() -> Result<(), String> {
+    let empty = fire(&eval_wand(&wand_text("", ""))?)?;
+    // The game already scaled "+60%" (3 x 10 x 2). Upstream rebuilds it from the runes: once.
+    let runes = "Rune: Perfect Mind Rune\n".repeat(3);
+    let listed = eval_wand(&wand_text(
+        &runes,
+        "{enchant}{rune}+60% to Fire Resistance\n",
+    ))?;
+    assert_eq!(fire(&listed)?, empty + 60.0);
+    Ok(())
+}
+
+#[test]
+fn w12_scaled_rune_lines_are_not_scaled_twice() -> Result<(), String> {
+    let empty = fire(&eval_wand(&wand_text("", ""))?)?;
+    // No `Rune:` fields. 20 is one rune with the 100% effect already applied.
+    let inferred = eval_wand(&wand_text("", "{enchant}{rune}+20% to Fire Resistance\n"))?;
+    assert_eq!(fire(&inferred)?, empty + 20.0);
+    Ok(())
+}
+
+#[test]
+fn w12_unknown_rune_lines_still_scale() -> Result<(), String> {
+    let empty = fire(&eval_wand(&wand_text("", ""))?)?;
+    // No rune produces this line, so the 100% effect applies to it.
+    let unknown = eval_wand(&wand_text("", "{enchant}{rune}+7% to Fire Resistance\n"))?;
+    assert_eq!(fire(&unknown)?, empty + 14.0);
+    Ok(())
+}

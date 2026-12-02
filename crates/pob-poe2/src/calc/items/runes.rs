@@ -1,0 +1,171 @@
+//! Effect of socketed items on rune lines (`Item.lua:1385-1620`, `:2140-2212`, and `:2205-2240`).
+//!
+//! Upstream rebuilds the rune lines of an item from the names of its socketed runes. When an item
+//! lists no runes, it infers them from lines that were copied from the game. The effect of
+//! socketed items then applies once, to the rebuilt lines.
+
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+
+use super::rune_infer::{
+    BONDED_PREFIX, SocketedEffects, add_values, augment_types, group_runes, infer_runes, line_parts,
+};
+use crate::item::{Item, LineFlag, ModLine, apply_range};
+
+/// Tolerance for comparing the effect factor with one.
+const EPSILON: f64 = 1e-9;
+
+/// Rune lines of one item and the factor that scales them.
+pub(super) struct RuneScaling {
+    factor: f64,
+    /// Rune lines rebuilt from the rune tables. `None` keeps the lines of the item.
+    rebuilt: Option<Vec<ModLine>>,
+}
+
+/// The type that `This item gains bonuses from Socketed Items as though it was a <type>` names.
+fn type_override(item: &Item) -> Option<String> {
+    const PREFIX: &str = "this item gains bonuses from socketed items as though it was ";
+    item.active_lines().into_iter().find_map(|line| {
+        let lower = line.text().to_lowercase();
+        let rest = lower.strip_prefix(PREFIX)?;
+        let rest = rest.strip_prefix('a').unwrap_or(rest);
+        Some(rest.strip_prefix(' ').unwrap_or(rest).to_owned())
+    })
+}
+
+/// Formats a sum of rune values like Lua does.
+fn format_number(value: f64) -> String {
+    if (value - value.round()).abs() < EPSILON {
+        format!("{value:.0}")
+    } else {
+        value.to_string()
+    }
+}
+
+/// Puts `values` into the number positions of `line`.
+fn replace_numbers(line: &str, values: &[f64]) -> String {
+    let mut out = String::new();
+    let mut index = 0;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if !c.is_ascii_digit() {
+            out.push(c);
+            continue;
+        }
+        if chars.peek() == Some(&'.') {
+            chars.next();
+        }
+        while chars.next_if(char::is_ascii_digit).is_some() {}
+        out.push_str(&format_number(values.get(index).copied().unwrap_or(0.0)));
+        index += 1;
+    }
+    out
+}
+
+/// One rebuilt line. Lines of the same stat add up (`UpdateRunes`).
+struct Rebuilt {
+    key: (String, String),
+    template: String,
+    values: Vec<f64>,
+}
+
+fn rebuild_lines(
+    names: &[String],
+    item: &Item,
+    base: &BaseItemDef,
+    data: &GameDataBundle,
+) -> Vec<ModLine> {
+    let (broad, specific) = augment_types(base, type_override(item).as_deref());
+    let mut rebuilt: Vec<Rebuilt> = Vec::new();
+    let sockets = usize::try_from(item.sockets).unwrap_or(0);
+    for name in names.iter().take(sockets).filter(|n| *n != "None") {
+        let Some(rune) = data.runes.iter().find(|r| &r.name == name) else {
+            continue;
+        };
+        let slots = rune
+            .slots
+            .iter()
+            .filter(|s| broad == Some(s.slot.as_str()) || s.slot == specific);
+        for slot in slots {
+            let bonded = slot.bonded.iter().map(|l| format!("{BONDED_PREFIX}{l}"));
+            for line in slot.lines.iter().cloned().chain(bonded) {
+                let (stripped, values) = line_parts(&line);
+                let key = (slot.kind.clone(), stripped);
+                if let Some(existing) = rebuilt.iter_mut().find(|r| r.key == key) {
+                    existing.values = add_values(&existing.values, &values);
+                } else {
+                    rebuilt.push(Rebuilt {
+                        key,
+                        template: line,
+                        values,
+                    });
+                }
+            }
+        }
+    }
+    rebuilt
+        .into_iter()
+        .map(|r| ModLine {
+            line: replace_numbers(&r.template, &r.values),
+            flags: [LineFlag::Rune].into(),
+            ..ModLine::default()
+        })
+        .collect()
+}
+
+impl RuneScaling {
+    /// Reads the effect of socketed items and rebuilds the rune lines.
+    ///
+    /// Without a `base` and game data, the lines of the item stay as they are.
+    pub(super) fn new(item: &Item, matching: Option<(&BaseItemDef, &GameDataBundle)>) -> Self {
+        let effects = SocketedEffects::of_item(item);
+        let factor = 1.0 + (effects.augment + effects.rune + effects.soul_core) / 100.0;
+        let rebuilt = matching
+            .filter(|(_, data)| !data.runes.is_empty())
+            .and_then(|(base, data)| {
+                let names = if item.runes.is_empty() {
+                    let over = type_override(item);
+                    infer_runes(item, &group_runes(data, base, &effects, over.as_deref()))
+                } else if item
+                    .runes
+                    .iter()
+                    .all(|n| n == "None" || data.runes.iter().any(|r| &r.name == n))
+                {
+                    item.runes.clone()
+                } else {
+                    return None;
+                };
+                (!names.is_empty()).then(|| rebuild_lines(&names, item, base, data))
+            });
+        Self { factor, rebuilt }
+    }
+
+    /// Returns the lines to apply: the active lines, with rebuilt rune lines in place of the
+    /// rune lines of the item.
+    pub(super) fn lines<'a>(&'a self, item: &'a Item) -> Vec<&'a ModLine> {
+        let active = item.active_lines();
+        let Some(rebuilt) = &self.rebuilt else {
+            return active;
+        };
+        let is_enchant = |l: &ModLine| item.enchant_lines.iter().any(|e| std::ptr::eq(e, l));
+        let leading = active.iter().take_while(|l| is_enchant(l)).count();
+        let mut lines: Vec<&ModLine> = active
+            .into_iter()
+            .filter(|l| !l.has(LineFlag::Rune))
+            .collect();
+        let at = leading.min(lines.len());
+        lines.splice(at..at, rebuilt.iter());
+        lines
+    }
+
+    /// Text of one line. Rune lines scale with the effect of socketed items.
+    pub(super) fn line_text(&self, line: &ModLine) -> String {
+        if line.has(LineFlag::Rune)
+            && !line.has(LineFlag::Unscalable)
+            && (self.factor - 1.0).abs() > EPSILON
+        {
+            apply_range(&line.line, line.range.unwrap_or(0.5), self.factor)
+        } else {
+            line.text()
+        }
+    }
+}
