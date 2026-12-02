@@ -1,0 +1,165 @@
+//! Condition and multiplier tag tables, following `modTagList` in `ModParser.lua`.
+
+use pob_core::mod_db::{ModTag, MultiplierTag, PerStatTag};
+
+use super::scan::{Captures, cut, find_template, scan};
+use super::spec::{FlagEntry as F, TagSpec as T};
+
+/// A tag phrase found in the line.
+pub(super) struct TagMatch {
+    /// Tags to add to the modifier.
+    pub tags: Vec<ModTag>,
+    /// Line without the matched phrase.
+    pub rest: String,
+}
+
+/// Phrases with fixed tags.
+pub(super) static TAGS: &[F] = &[
+    F::flag("on enemies"),
+    F::flag("while active"),
+    F::flag(" on critical strike").tags(&[T::Cond("CriticalStrike")]),
+    F::flag("from critical strikes").tags(&[T::Cond("CriticalStrike")]),
+    F::flag("with critical strikes").tags(&[T::Cond("CriticalStrike")]),
+    F::flag("per power charge").tags(&[T::Mult("PowerCharge")]),
+    F::flag("per frenzy charge").tags(&[T::Mult("FrenzyCharge")]),
+    F::flag("per endurance charge").tags(&[T::Mult("EnduranceCharge")]),
+    F::flag("per rage").tags(&[T::Mult("Rage")]),
+    F::flag("per level").tags(&[T::Mult("Level")]),
+    F::flag("per dexterity").tags(&[T::PerStat("Dex")]),
+    F::flag("per strength").tags(&[T::PerStat("Str")]),
+    F::flag("per intelligence").tags(&[T::PerStat("Int")]),
+    F::flag("per maximum number of summoned totems").tags(&[T::PerStat("ActiveTotemLimit")]),
+    F::flag("while holding a fishing rod").tags(&[T::Cond("UsingFishing")]),
+    F::flag("while dual wielding").tags(&[T::Cond("DualWielding")]),
+    F::flag("while wielding an axe").tags(&[T::Cond("UsingAxe")]),
+    F::flag("while wielding a bow").tags(&[T::Cond("UsingBow")]),
+    F::flag("while wielding a claw").tags(&[T::Cond("UsingClaw")]),
+    F::flag("while wielding a dagger").tags(&[T::Cond("UsingDagger")]),
+    F::flag("while wielding a mace").tags(&[T::Cond("UsingMace")]),
+    F::flag("while wielding a staff").tags(&[T::Cond("UsingStaff")]),
+    F::flag("while wielding a sword").tags(&[T::Cond("UsingSword")]),
+    F::flag("while wielding a wand").tags(&[T::Cond("UsingWand")]),
+    F::flag("while wielding a melee weapon").tags(&[T::Cond("UsingMeleeWeapon")]),
+    F::flag("while wielding a one handed weapon").tags(&[T::Cond("UsingOneHandedWeapon")]),
+    F::flag("while wielding a two handed weapon").tags(&[T::Cond("UsingTwoHandedWeapon")]),
+    F::flag("while using a flask").tags(&[T::Cond("UsingFlask")]),
+    F::flag("while stationary").tags(&[T::Cond("Stationary")]),
+    F::flag("while on low life").tags(&[T::Cond("LowLife")]),
+    F::flag("when on low life").tags(&[T::Cond("LowLife")]),
+    F::flag("while on full life").tags(&[T::Cond("FullLife")]),
+    F::flag("when on full life").tags(&[T::Cond("FullLife")]),
+    F::flag("while not on low life").tags(&[T::NotCond("LowLife")]),
+    F::flag("while not on full life").tags(&[T::NotCond("FullLife")]),
+    F::flag("while you have no power charges").tags(&[T::StatAtMost("PowerCharges", 0.0)]),
+    F::flag("while you have no frenzy charges").tags(&[T::StatAtMost("FrenzyCharges", 0.0)]),
+    F::flag("while you have no endurance charges").tags(&[T::StatAtMost("EnduranceCharges", 0.0)]),
+    F::flag("while you have a power charge").tags(&[T::StatAtLeast("PowerCharges", 1.0)]),
+    F::flag("while you have a frenzy charge").tags(&[T::StatAtLeast("FrenzyCharges", 1.0)]),
+    F::flag("while you have an endurance charge").tags(&[T::StatAtLeast("EnduranceCharges", 1.0)]),
+    F::flag("if you've hit recently").tags(&[T::Cond("HitRecently")]),
+    F::flag("if you have hit recently").tags(&[T::Cond("HitRecently")]),
+    F::flag("if you've crit recently").tags(&[T::Cond("CritRecently")]),
+    F::flag("if you have crit recently").tags(&[T::Cond("CritRecently")]),
+    F::flag("if you've dealt a critical strike recently").tags(&[T::Cond("CritRecently")]),
+    F::flag("if you have dealt a critical strike recently").tags(&[T::Cond("CritRecently")]),
+    F::flag("if you haven't crit recently").tags(&[T::NotCond("CritRecently")]),
+    F::flag("if you haven't dealt a critical strike recently").tags(&[T::NotCond("CritRecently")]),
+    F::flag("if you've killed recently").tags(&[T::Cond("KilledRecently")]),
+    F::flag("if you have killed recently").tags(&[T::Cond("KilledRecently")]),
+    F::flag("if you haven't killed recently").tags(&[T::NotCond("KilledRecently")]),
+    F::flag("if you've been hit recently").tags(&[T::Cond("BeenHitRecently")]),
+    F::flag("if you have been hit recently").tags(&[T::Cond("BeenHitRecently")]),
+    F::flag("against chilled enemies").tags(&[T::EnemyCond("Chilled")]),
+    F::flag("against ignited enemies").tags(&[T::EnemyCond("Ignited")]),
+    F::flag("against shocked enemies").tags(&[T::EnemyCond("Shocked")]),
+    F::flag("against frozen enemies").tags(&[T::EnemyCond("Frozen")]),
+    F::flag("against bleeding enemies").tags(&[T::EnemyCond("Bleeding")]),
+    F::flag("against poisoned enemies").tags(&[T::EnemyCond("Poisoned")]),
+    F::flag("against enemies on full life").tags(&[T::EnemyCond("FullLife")]),
+    F::flag("against enemies on low life").tags(&[T::EnemyCond("LowLife")]),
+];
+
+/// Builds the tags of a fixed phrase.
+fn spec_tags(entry: &F) -> Vec<ModTag> {
+    entry.tags.iter().map(|t| t.to_tag()).collect()
+}
+
+/// Dynamic phrases: template, and how captures turn into tags.
+type Builder = fn(&Captures) -> Vec<ModTag>;
+
+fn per_stat_div(stat: &str, caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::PerStat(PerStatTag {
+        stat: stat.to_owned(),
+        div: caps.nums.first().copied(),
+        ..PerStatTag::default()
+    })]
+}
+
+fn per_level_div(caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::Multiplier(MultiplierTag {
+        var: "Level".to_owned(),
+        div: caps.nums.first().copied(),
+        ..MultiplierTag::default()
+    })]
+}
+
+fn holding(caps: &Captures) -> Vec<ModTag> {
+    let vars = caps
+        .texts
+        .iter()
+        .map(|t| format!("Using{}", first_upper(t)))
+        .collect();
+    vec![ModTag::ConditionList {
+        var_list: vars,
+        neg: false,
+    }]
+}
+
+fn first_upper(word: &str) -> String {
+    let mut chars = word.chars();
+    chars
+        .next()
+        .map_or_default(|c| c.to_uppercase().chain(chars).collect())
+}
+
+static DYNAMIC: &[(&str, Builder)] = &[
+    ("per #% @ effect on enemy", enemy_effect),
+    ("per # strength", |c| per_stat_div("Str", c)),
+    ("per # dexterity", |c| per_stat_div("Dex", c)),
+    ("per # intelligence", |c| per_stat_div("Int", c)),
+    ("per # of your lowest attribute", |c| {
+        per_stat_div("LowestAttribute", c)
+    }),
+    ("per # player levels", per_level_div),
+    ("while holding a @ or @", holding),
+    ("while holding a @", holding),
+];
+
+fn enemy_effect(caps: &Captures) -> Vec<ModTag> {
+    let effect = caps.texts.first().map_or_default(|t| first_upper(t));
+    vec![ModTag::Multiplier(MultiplierTag {
+        var: format!("{effect}Effect"),
+        actor: Some("enemy".to_owned()),
+        div: caps.nums.first().copied(),
+        ..MultiplierTag::default()
+    })]
+}
+
+/// Finds the best tag phrase, using the same ordering as [`scan`].
+pub(super) fn scan_tag(line: &str) -> Option<TagMatch> {
+    let fixed = scan(line, TAGS, false).map(|s| (s.start, s.end, spec_tags(s.entry)));
+    let dynamic = DYNAMIC.iter().find_map(|(template, build)| {
+        find_template(line, template, false).map(|(caps, start, end)| (start, end, build(&caps)))
+    });
+    let (start, end, tags) = [fixed, dynamic].into_iter().flatten().reduce(|a, b| {
+        if b.0 < a.0 || (b.0 == a.0 && b.1 > a.1) {
+            b
+        } else {
+            a
+        }
+    })?;
+    Some(TagMatch {
+        tags,
+        rest: cut(line, start, end),
+    })
+}

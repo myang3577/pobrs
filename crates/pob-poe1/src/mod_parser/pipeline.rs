@@ -1,0 +1,220 @@
+//! The parse pipeline: normalize, then scan form, tags, name, flags, and suffix.
+
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
+
+use super::ParseResult;
+use super::flags::{MOD_FLAGS, PRE_FLAGS, pre_flag_subject};
+use super::form::{DamageScope, FormKind, FormMatch, scan_form};
+use super::names::{DAMAGE_NAMES, DEFENCE_NAMES, RESOURCE_NAMES, UTILITY_NAMES};
+use super::normalize::normalize;
+use super::scan::{Scanned, scan};
+use super::spec::{FlagEntry, NameEntry, TagSpec};
+use super::special;
+use super::tables::{PENETRATION, SUFFIXES, damage_type, resources};
+use super::tags::scan_tag;
+
+/// Everything collected from a line before the mods are built.
+#[derive(Default)]
+struct Parts {
+    names: Vec<String>,
+    values: Vec<f64>,
+    mod_type: Option<ModType>,
+    flags: u64,
+    keywords: u64,
+    pre_tags: Vec<ModTag>,
+    name_tags: Vec<ModTag>,
+    flag_tags: Vec<ModTag>,
+    scan_tags: Vec<ModTag>,
+    suffix: &'static str,
+}
+
+fn tags_of(specs: &[TagSpec]) -> Vec<ModTag> {
+    specs.iter().map(|t| t.to_tag()).collect()
+}
+
+/// Scans every name table and returns the best match across them.
+fn scan_name(line: &str) -> Option<Scanned<'static, NameEntry>> {
+    [RESOURCE_NAMES, DEFENCE_NAMES, UTILITY_NAMES, DAMAGE_NAMES]
+        .into_iter()
+        .filter_map(|table| scan(line, table, false))
+        .reduce(|a, b| {
+            let wins = b.start < a.start
+                || (b.start == a.start
+                    && (b.end > a.end
+                        || (b.end == a.end && b.entry.phrase.len() > a.entry.phrase.len())));
+            if wins { b } else { a }
+        })
+}
+
+fn finish(mods: Vec<Mod>, line: &str) -> ParseResult {
+    let rest = line.trim();
+    ParseResult {
+        mods,
+        unparsed_remainder: (!rest.is_empty()).then(|| rest.to_owned()),
+    }
+}
+
+/// Parses one line without a cache.
+pub(super) fn parse_uncached(line: &str) -> ParseResult {
+    let line = normalize(line);
+    if let Some(mods) = special::lookup(&line) {
+        return ParseResult {
+            mods,
+            unparsed_remainder: None,
+        };
+    }
+    parse_generic(line)
+}
+
+fn parse_generic(mut line: String) -> ParseResult {
+    let mut parts = Parts::default();
+    if let Some((flags, keywords, used)) = pre_flag_subject(&line) {
+        parts.flags |= flags;
+        parts.keywords |= keywords;
+        line = line[used..].to_owned();
+    } else if let Some(s) = scan(&line, PRE_FLAGS, true) {
+        apply_flag(&mut parts, s.entry, true);
+        line = s.rest;
+    }
+    let Some(form) = scan_form(&line) else {
+        return finish(Vec::new(), &line);
+    };
+    line.clone_from(&form.rest);
+    for _ in 0..2 {
+        let Some(tag) = scan_tag(&line) else { break };
+        parts.scan_tags.extend(tag.tags);
+        line = tag.rest;
+    }
+    if resolve(&form, &mut parts, &mut line).is_none() {
+        return finish(Vec::new(), &line);
+    }
+    let flag = scan(&line, MOD_FLAGS, false);
+    let flagged = flag.is_some();
+    if let Some(s) = flag {
+        apply_flag(&mut parts, s.entry, false);
+        line = s.rest;
+    }
+    if let FormKind::Damage(scope) = form.kind
+        && !flagged
+    {
+        parts.keywords |= damage_keywords(scope);
+    }
+    if matches!(form.kind, FormKind::Base | FormKind::Gain | FormKind::Lose)
+        && let Some(s) = scan(&line, SUFFIXES, false)
+    {
+        parts.suffix = s.entry.1[0];
+        line = s.rest;
+    }
+    finish(build(&parts), &line)
+}
+
+fn damage_keywords(scope: DamageScope) -> u64 {
+    match scope {
+        DamageScope::Plain => 0,
+        DamageScope::Attacks => KeywordFlags::ATTACK.bits(),
+        DamageScope::Spells => KeywordFlags::SPELL.bits(),
+        DamageScope::Both => (KeywordFlags::ATTACK | KeywordFlags::SPELL).bits(),
+    }
+}
+
+fn apply_flag(parts: &mut Parts, entry: &FlagEntry, pre: bool) {
+    parts.flags |= entry.flags;
+    parts.keywords |= entry.keywords;
+    let tags = tags_of(entry.tags);
+    if pre {
+        parts.pre_tags.extend(tags);
+    } else {
+        parts.flag_tags.extend(tags);
+    }
+}
+
+/// Finds the stat names and values for the form. Returns `None` when the line is unsupported.
+fn resolve(form: &FormMatch, parts: &mut Parts, line: &mut String) -> Option<()> {
+    let first = form.caps.nums.first().copied().unwrap_or_default();
+    match form.kind {
+        FormKind::Inc | FormKind::Red => simple(parts, line, ModType::Inc, first, form.kind),
+        FormKind::More | FormKind::Less => simple(parts, line, ModType::More, first, form.kind),
+        FormKind::Base | FormKind::Chance | FormKind::Gain | FormKind::Lose => {
+            simple(parts, line, ModType::Base, first, form.kind)
+        }
+        FormKind::Pen => {
+            let s = scan(line, PENETRATION, false)?;
+            parts.names = vec![s.entry.1[0].to_owned()];
+            parts.mod_type = Some(ModType::Base);
+            parts.values = vec![first];
+            *line = s.rest;
+            if let Some(extra) = scan_name(line) {
+                *line = extra.rest;
+            }
+            Some(())
+        }
+        FormKind::RegenFlat | FormKind::RegenPercent => {
+            let found = resources(form.caps.texts.first()?)?;
+            let percent = form.kind == FormKind::RegenPercent;
+            parts.names = found.iter().map(|r| format!("{r}Regen")).collect();
+            parts.suffix = if percent { "Percent" } else { "" };
+            parts.mod_type = Some(ModType::Base);
+            parts.values = vec![first; found.len()];
+            Some(())
+        }
+        FormKind::Damage(_) => {
+            let prefix = damage_type(form.caps.texts.first()?)?;
+            parts.names = vec![format!("{prefix}Min"), format!("{prefix}Max")];
+            parts.mod_type = Some(ModType::Base);
+            parts.values.clone_from(&form.caps.nums);
+            Some(())
+        }
+    }
+}
+
+/// Handles the forms that only carry a value and a name.
+fn simple(
+    parts: &mut Parts,
+    line: &mut String,
+    mod_type: ModType,
+    value: f64,
+    kind: FormKind,
+) -> Option<()> {
+    let negative = matches!(kind, FormKind::Red | FormKind::Less | FormKind::Lose);
+    parts.mod_type = Some(mod_type);
+    parts.values = vec![if negative { -value } else { value }];
+    apply_name(parts, line)
+}
+
+fn apply_name(parts: &mut Parts, line: &mut String) -> Option<()> {
+    let s = scan_name(line)?;
+    parts.names = s.entry.names.iter().map(|n| (*n).to_owned()).collect();
+    parts.flags |= s.entry.flags;
+    parts.keywords |= s.entry.keywords;
+    parts.name_tags = tags_of(s.entry.tags);
+    *line = s.rest;
+    Some(())
+}
+
+fn build(parts: &Parts) -> Vec<Mod> {
+    let mod_type = parts.mod_type.unwrap_or(ModType::Base);
+    parts
+        .names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let value = parts
+                .values
+                .get(i)
+                .or(parts.values.first())
+                .copied()
+                .unwrap_or_default();
+            let mut m = Mod::number(&format!("{name}{}", parts.suffix), mod_type, value)
+                .with_flags(ModFlags::from_bits(parts.flags))
+                .with_keyword_flags(KeywordFlags::from_bits(parts.keywords));
+            let tags = [
+                &parts.name_tags,
+                &parts.pre_tags,
+                &parts.flag_tags,
+                &parts.scan_tags,
+            ];
+            m.tags = tags.into_iter().flatten().cloned().collect();
+            m
+        })
+        .collect()
+}

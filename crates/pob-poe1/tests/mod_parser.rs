@@ -1,0 +1,12 @@
+//! Behavior tests for the `PoE 1` modifier parser, mirroring `PoB` `ModParser.lua`.
+
+#[path = "mod_parser/engine.rs"]
+mod engine;
+#[path = "mod_parser/keystones.rs"]
+mod keystones;
+#[path = "mod_parser/qualifiers.rs"]
+mod qualifiers;
+#[path = "mod_parser/stats.rs"]
+mod stats;
+#[path = "mod_parser/support.rs"]
+mod support;
