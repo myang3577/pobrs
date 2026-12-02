@@ -18,7 +18,7 @@ fn run_self_check(path: &Path) -> Result<String, String> {
         .map_err(|err| format!("failed to serialize scorecard: {err}"))
 }
 
-fn run_cli(args: &[String]) -> Result<String, String> {
+fn run_cli(args: &[std::ffi::OsString]) -> Result<String, String> {
     match args {
         [] => {
             let poe1 = supports_game(Game::Poe1);
@@ -31,7 +31,7 @@ fn run_cli(args: &[String]) -> Result<String, String> {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let args: Vec<std::ffi::OsString> = env::args_os().skip(1).collect();
     match run_cli(&args) {
         Ok(output) => {
             if writeln!(std::io::stdout().lock(), "{output}").is_err() {

@@ -21,6 +21,7 @@ pub enum StatValue {
 
 /// Metadata and calculated scalar outputs captured from Lua `PoB` 1 or `PoB` 2.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GoldenSnapshot {
     /// Unique build identifier (matches the `.xml` filename stem).
     pub build_id: String,

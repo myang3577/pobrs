@@ -19,7 +19,7 @@ impl Default for ParityTolerance {
     fn default() -> Self {
         Self {
             abs_tol: 1e-4,
-            rel_tol: 1e-4,
+            rel_tol: 1e-6,
         }
     }
 }

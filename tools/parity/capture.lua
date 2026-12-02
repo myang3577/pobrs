@@ -12,15 +12,18 @@ dofile("HeadlessWrapper.lua")
 local lfs = require("lfs")
 
 local function json_escape(str)
-	return (str:gsub('[\\"\b\f\n\r\t]', {
-		["\\"] = "\\\\",
-		['"'] = '\\"',
-		["\b"] = "\\b",
-		["\f"] = "\\f",
-		["\n"] = "\\n",
-		["\r"] = "\\r",
-		["\t"] = "\\t",
-	}))
+	return (str:gsub('[\\"%z\001-\031]', function(ch)
+		local named = {
+			["\\"] = "\\\\",
+			['"'] = '\\"',
+			["\b"] = "\\b",
+			["\f"] = "\\f",
+			["\n"] = "\\n",
+			["\r"] = "\\r",
+			["\t"] = "\\t",
+		}
+		return named[ch] or string.format("\\u%04x", string.byte(ch))
+	end))
 end
 
 local function is_finite(num)
@@ -33,16 +36,16 @@ local function encode_value(val)
 		return val and "true" or "false"
 	elseif t == "number" then
 		if not is_finite(val) then
-			return nil
+			return nil, "non_finite"
 		end
 		if val == math.floor(val) and math.abs(val) < 1e15 then
 			return string.format("%.1f", val)
 		end
-		return string.format("%.15g", val)
+		return string.format("%.17g", val)
 	elseif t == "string" then
 		return '"' .. json_escape(val) .. '"'
 	end
-	return nil
+	return nil, t
 end
 
 local function encode_optional_str(val)
@@ -90,10 +93,13 @@ local function capture_build(xml_path, build_id)
 	}
 
 	local entries = {}
+	local non_finite_count = 0
 	for _, key in ipairs(sorted_keys(main_output)) do
-		local encoded = encode_value(main_output[key])
+		local encoded, skip_reason = encode_value(main_output[key])
 		if encoded then
 			entries[#entries + 1] = '    "' .. json_escape(key) .. '": ' .. encoded
+		elseif skip_reason == "non_finite" then
+			non_finite_count = non_finite_count + 1
 		end
 	end
 
@@ -108,7 +114,15 @@ local function capture_build(xml_path, build_id)
 	local out_f = assert(io.open(out_path, "w"))
 	out_f:write(table.concat(out_lines, "\n") .. "\n")
 	out_f:close()
-	io.stderr:write(string.format("[capture:%s] %s -> %d scalar stats\n", game, build_id, #entries))
+	io.stderr:write(
+		string.format(
+			"[capture:%s] %s -> %d scalar stats (%d non-finite skipped)\n",
+			game,
+			build_id,
+			#entries,
+			non_finite_count
+		)
+	)
 end
 
 local xml_files = {}
@@ -119,7 +133,16 @@ for entry in lfs.dir(in_dir) do
 end
 table.sort(xml_files)
 
+local failures = 0
 for _, fname in ipairs(xml_files) do
 	local build_id = fname:gsub("%.xml$", "")
-	capture_build(in_dir .. "/" .. fname, build_id)
+	local ok, err = pcall(capture_build, in_dir .. "/" .. fname, build_id)
+	if not ok then
+		failures = failures + 1
+		io.stderr:write(string.format("[capture:%s] ERROR %s: %s\n", game, build_id, tostring(err)))
+	end
+end
+
+if failures > 0 then
+	error(string.format("capture failed for %d/%d builds", failures, #xml_files))
 end
