@@ -1,0 +1,342 @@
+//! `SkillStatMap` template and tag conversion (`StatModTemplate` -> `pob_core::mod_db::Mod`).
+
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{
+    KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, MultiplierThresholdTag,
+    PerStatTag, PercentStatTag, SkillNameTag, StatThresholdTag,
+};
+use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate, StatTag};
+use pob_data_gen::game_data::SkillDef;
+
+use super::skill_types::skill_type_id;
+
+/// Metadata of a `GlobalEffect` tag used by `auras.rs` to route and scale buffs.
+#[derive(Debug, Clone)]
+pub(in crate::calc) struct GlobalEffectMeta {
+    pub(in crate::calc) effect_type: String,
+    pub(in crate::calc) effect_name: Option<String>,
+    pub(in crate::calc) effect_cond: Option<String>,
+    pub(in crate::calc) mod_cond: Option<String>,
+    pub(in crate::calc) apply_not_player: bool,
+    pub(in crate::calc) unscalable: bool,
+}
+
+impl GlobalEffectMeta {
+    fn from_tag(tag: &StatTag) -> Option<Self> {
+        if tag.tag_type != "GlobalEffect" {
+            return None;
+        }
+        Some(Self {
+            effect_type: str_field(tag, "effectType")?,
+            effect_name: str_field(tag, "effectName"),
+            effect_cond: str_field(tag, "effectCond"),
+            mod_cond: str_field(tag, "modCond"),
+            apply_not_player: bool_field(tag, "applyNotPlayer"),
+            unscalable: bool_field(tag, "unscalable"),
+        })
+    }
+}
+
+fn str_field(tag: &StatTag, key: &str) -> Option<String> {
+    tag.fields
+        .get(key)
+        .and_then(|v| v.as_str())
+        .map(str::to_owned)
+}
+
+fn f64_field(tag: &StatTag, key: &str) -> Option<f64> {
+    tag.fields.get(key).and_then(serde_json::Value::as_f64)
+}
+
+fn bool_field(tag: &StatTag, key: &str) -> bool {
+    tag.fields
+        .get(key)
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false)
+}
+
+fn str_list(tag: &StatTag, key: &str) -> Vec<String> {
+    tag.fields
+        .get(key)
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str().map(str::to_owned))
+        .collect()
+}
+
+fn stat_or_list(tag: &StatTag, single_key: &str, list_key: &str) -> Option<(String, Vec<String>)> {
+    let single = str_field(tag, single_key).unwrap_or_default();
+    let list = str_list(tag, list_key);
+    (!single.is_empty() || !list.is_empty()).then_some((single, list))
+}
+
+fn convert_multiplier(tag: &StatTag) -> Option<ModTag> {
+    let (var, var_list) = stat_or_list(tag, "var", "varList")?;
+    Some(ModTag::Multiplier(MultiplierTag {
+        var,
+        var_list,
+        actor: str_field(tag, "actor"),
+        base: f64_field(tag, "base").unwrap_or(0.0),
+        div: f64_field(tag, "div"),
+        div_var: str_field(tag, "divVar"),
+        no_floor: bool_field(tag, "noFloor"),
+        invert: bool_field(tag, "invert"),
+        limit: f64_field(tag, "limit"),
+        limit_var: str_field(tag, "limitVar"),
+        limit_stat: str_field(tag, "limitStat"),
+        limit_actor: str_field(tag, "limitActor"),
+        limit_total: bool_field(tag, "limitTotal"),
+        limit_neg_total: bool_field(tag, "limitNegTotal"),
+    }))
+}
+
+fn convert_per_stat(tag: &StatTag) -> Option<ModTag> {
+    let (stat, stat_list) = stat_or_list(tag, "stat", "statList")?;
+    Some(ModTag::PerStat(PerStatTag {
+        stat,
+        stat_list,
+        actor: str_field(tag, "actor"),
+        base: f64_field(tag, "base").unwrap_or(0.0),
+        div: f64_field(tag, "div"),
+        div_var: str_field(tag, "divVar"),
+        limit: f64_field(tag, "limit"),
+        limit_var: str_field(tag, "limitVar"),
+        limit_total: bool_field(tag, "limitTotal"),
+    }))
+}
+
+fn convert_percent_stat(tag: &StatTag) -> Option<ModTag> {
+    let (stat, stat_list) = stat_or_list(tag, "stat", "statList")?;
+    Some(ModTag::PercentStat(PercentStatTag {
+        stat,
+        stat_list,
+        actor: str_field(tag, "actor"),
+        percent: f64_field(tag, "percent"),
+        percent_var: str_field(tag, "percentVar"),
+        floor: bool_field(tag, "floor"),
+        base: f64_field(tag, "base").unwrap_or(0.0),
+        limit: f64_field(tag, "limit"),
+        limit_var: str_field(tag, "limitVar"),
+        limit_total: bool_field(tag, "limitTotal"),
+    }))
+}
+
+fn convert_threshold(tag: &StatTag) -> Option<ModTag> {
+    match tag.tag_type.as_str() {
+        "StatThreshold" => Some(ModTag::StatThreshold(StatThresholdTag {
+            stat: str_field(tag, "stat")?,
+            threshold: f64_field(tag, "threshold").unwrap_or(0.0),
+            upper: bool_field(tag, "upper"),
+        })),
+        "MultiplierThreshold" => {
+            let (var, var_list) = stat_or_list(tag, "var", "varList")?;
+            Some(ModTag::MultiplierThreshold(MultiplierThresholdTag {
+                var,
+                var_list,
+                actor: str_field(tag, "actor"),
+                threshold: f64_field(tag, "threshold"),
+                threshold_var: str_field(tag, "thresholdVar"),
+                threshold_actor: str_field(tag, "thresholdActor"),
+                upper: bool_field(tag, "upper"),
+                equals: bool_field(tag, "equals"),
+            }))
+        }
+        _ => None,
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "skill part indices are small non-negative integers"
+)]
+fn convert_skill_tag(tag: &StatTag) -> Option<ModTag> {
+    match tag.tag_type.as_str() {
+        "SkillType" => {
+            let name = str_field(tag, "skillType")?;
+            Some(ModTag::SkillType {
+                skill_type: skill_type_id(&name)?,
+                neg: bool_field(tag, "neg"),
+            })
+        }
+        "SkillName" => {
+            let mut skill_names = str_list(tag, "skillNameList");
+            if let Some(single) = str_field(tag, "skillName") {
+                skill_names.push(single);
+            }
+            if skill_names.is_empty() {
+                return None;
+            }
+            Some(ModTag::SkillName(SkillNameTag {
+                skill_names,
+                neg: bool_field(tag, "neg"),
+                summon_skill: bool_field(tag, "summonSkill"),
+                include_transfigured: bool_field(tag, "includeTransfigured"),
+            }))
+        }
+        "SkillPart" => {
+            let mut skill_parts: Vec<u32> = tag
+                .fields
+                .get("skillPartList")
+                .and_then(|v| v.as_array())
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_u64().map(|n| n as u32))
+                .collect();
+            if let Some(single) = tag
+                .fields
+                .get("skillPart")
+                .and_then(serde_json::Value::as_u64)
+            {
+                skill_parts.push(single as u32);
+            }
+            if skill_parts.is_empty() {
+                return None;
+            }
+            Some(ModTag::SkillPart {
+                skill_parts,
+                neg: bool_field(tag, "neg"),
+            })
+        }
+        _ => None,
+    }
+}
+
+fn convert_tag(tag: &StatTag) -> Option<ModTag> {
+    match tag.tag_type.as_str() {
+        "Condition" => {
+            let neg = bool_field(tag, "neg");
+            if let Some(var) = str_field(tag, "var") {
+                Some(ModTag::Condition { var, neg })
+            } else {
+                let var_list = str_list(tag, "varList");
+                (!var_list.is_empty()).then_some(ModTag::ConditionList { var_list, neg })
+            }
+        }
+        "ActorCondition" => Some(ModTag::ActorCondition {
+            actor: str_field(tag, "actor"),
+            var: str_field(tag, "var"),
+            neg: bool_field(tag, "neg"),
+        }),
+        "ModFlagOr" => Some(ModTag::ModFlagOr {
+            mod_flags: ModFlags::from_bits(tag.fields.get("modFlags")?.as_u64()?),
+        }),
+        "Limit" => Some(ModTag::Limit {
+            limit: f64_field(tag, "limit"),
+            limit_var: str_field(tag, "limitVar"),
+            neg: bool_field(tag, "neg"),
+        }),
+        "GlobalEffect" => Some(ModTag::GlobalEffect {
+            effect_type: str_field(tag, "effectType")?,
+            effect_name: str_field(tag, "effectName").unwrap_or_default(),
+        }),
+        "Multiplier" => convert_multiplier(tag),
+        "PerStat" => convert_per_stat(tag),
+        "PercentStat" => convert_percent_stat(tag),
+        "StatThreshold" | "MultiplierThreshold" => convert_threshold(tag),
+        "SkillType" | "SkillName" | "SkillPart" => convert_skill_tag(tag),
+        _ => None,
+    }
+}
+
+fn list_entry_value(
+    obj: &serde_json::Map<String, serde_json::Value>,
+    value: f64,
+) -> Option<ModValue> {
+    if obj.contains_key("mod") {
+        return None;
+    }
+    let mut entry = BTreeMap::new();
+    for (k, v) in obj {
+        let converted = match v {
+            serde_json::Value::Null => ModValue::Number(value),
+            serde_json::Value::Number(n) => ModValue::Number(n.as_f64()?),
+            serde_json::Value::Bool(b) => ModValue::Bool(*b),
+            serde_json::Value::String(s) => ModValue::Text(s.clone()),
+            _ => return None,
+        };
+        entry.insert(k.clone(), converted);
+    }
+    entry
+        .entry("value".to_owned())
+        .or_insert(ModValue::Number(value));
+    Some(ModValue::ListEntry(entry))
+}
+
+fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<GlobalEffectMeta>)> {
+    let kind = ModType::from_pob_name(&template.mod_type)?;
+    let mod_value = match (&template.value, kind) {
+        (_, ModType::Flag) => ModValue::Bool(true),
+        (serde_json::Value::Object(obj), ModType::List) => list_entry_value(obj, value)?,
+        (_, ModType::List) => return None,
+        (serde_json::Value::Null, _) => ModValue::Number(value),
+        (serde_json::Value::Number(n), _) => ModValue::Number(n.as_f64()?),
+        (serde_json::Value::Bool(b), _) => ModValue::Bool(*b),
+        _ => return None,
+    };
+    let mut converted = Mod::new(&template.name, kind, mod_value)
+        .with_flags(ModFlags::from_bits(u64::from(template.flags)))
+        .with_keyword_flags(KeywordFlags::from_bits(u64::from(template.keyword_flags)));
+    let mut global = None;
+    for tag in &template.tags {
+        if let Some(meta) = GlobalEffectMeta::from_tag(tag) {
+            global = Some(meta);
+        }
+        converted = converted.with_tag(convert_tag(tag)?);
+    }
+    Some((converted, global))
+}
+
+/// Resolves skill stats through the skill's own `stat_map` first, falling back to global
+/// `constants.skill_stat`, returning each converted mod alongside optional `GlobalEffect` metadata.
+pub(in crate::calc) fn stat_map_entries(
+    skill: &SkillDef,
+    stats: &BTreeMap<String, f64>,
+    constants: Option<&GameConstantsBundle>,
+    source: &str,
+) -> Vec<(Mod, Option<GlobalEffectMeta>)> {
+    let mut out = Vec::new();
+    let local_map = skill.stat_sets.first().map(|ss| &ss.stat_map);
+    for (stat, value) in stats.iter().filter(|(_, value)| **value != 0.0) {
+        let Some(mapping) = local_map
+            .and_then(|m| m.get(stat))
+            .or_else(|| constants.and_then(|c| c.skill_stat(stat)))
+        else {
+            continue;
+        };
+        let scaled = mapping.scaled_value(*value);
+        out.extend(
+            mapping
+                .mods
+                .iter()
+                .filter_map(|t| template_mod(t, scaled))
+                .map(|(m, g)| (m.with_source(source), g)),
+        );
+        for group in &mapping.groups {
+            let scaled = group.scaled_value(*value);
+            out.extend(
+                group
+                    .mods
+                    .iter()
+                    .filter_map(|t| template_mod(t, scaled))
+                    .map(|(m, g)| (m.with_source(source), g)),
+            );
+        }
+    }
+    out
+}
+
+/// Applies the per-skill and global `SkillStatMap` to a skill's stats, excluding `GlobalEffect`
+/// modifiers (which are applied globally by `auras.rs`).
+pub(in crate::calc) fn stat_map_mods(
+    skill: &SkillDef,
+    stats: &BTreeMap<String, f64>,
+    constants: Option<&GameConstantsBundle>,
+    source: &str,
+) -> Vec<Mod> {
+    stat_map_entries(skill, stats, constants, source)
+        .into_iter()
+        .filter_map(|(m, global)| global.is_none().then_some(m))
+        .collect()
+}

@@ -2,9 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{Mod, ModTag, ModType, ModValue, PerStatTag};
+use pob_core::mod_db::{
+    Mod, ModFlags, ModTag, ModType, ModValue, PerStatTag, PercentStatTag, SocketedInTag,
+};
 
 use super::scan::Captures;
+use super::spec::skill_type;
 
 type Build = fn(&Captures) -> Vec<Mod>;
 
@@ -12,24 +15,86 @@ fn num(caps: &Captures) -> f64 {
     caps.nums.first().copied().unwrap_or_default()
 }
 
-/// Armour scales with the overcapped resistance (`PerStat` of `<Element>ResistOverCap`).
-fn armour_per_overcap(stat: &str) -> Vec<Mod> {
+fn title(word: &str) -> String {
+    let mut chars = word.chars();
+    chars
+        .next()
+        .map_or_default(|c| c.to_uppercase().chain(chars).collect())
+}
+
+/// Stat scales with the overcapped resistance (`PerStat` of `<Element>ResistOverCap`).
+fn overcap_per_stat(target: &str, mod_type: ModType, value: f64, element: &str) -> Vec<Mod> {
     let tag = PerStatTag {
-        stat: stat.to_owned(),
+        stat: format!("{}ResistOverCap", title(element)),
         base: 0.0,
         ..PerStatTag::default()
     };
-    vec![Mod::number("Armour", ModType::Inc, 1.0).with_tag(ModTag::PerStat(tag))]
+    vec![Mod::number(target, mod_type, value).with_tag(ModTag::PerStat(tag))]
 }
 
-/// `GemProperty` list entry that raises the level of matching gems.
-fn gem_level(keyword: &str, value: f64) -> Mod {
+/// `GemProperty` list entry that raises the level or quality of matching gems.
+fn gem_property(keyword: &str, key: &str, value: f64) -> Mod {
     let entry = BTreeMap::from([
         ("keyword".to_owned(), ModValue::Text(keyword.to_owned())),
-        ("key".to_owned(), ModValue::Text("level".to_owned())),
+        ("key".to_owned(), ModValue::Text(key.to_owned())),
         ("value".to_owned(), ModValue::Number(value)),
     ]);
     Mod::new("GemProperty", ModType::List, ModValue::ListEntry(entry))
+}
+
+fn socketed_gem_property(keyword: &str, key: &str, value: f64) -> Vec<Mod> {
+    vec![gem_property(keyword, key, value).with_tag(ModTag::SocketedIn(SocketedInTag::default()))]
+}
+
+fn extra_support(caps: &Captures) -> Vec<Mod> {
+    let level = num(caps);
+    let name = caps.texts.first().map_or("", String::as_str).trim();
+    if name.is_empty() {
+        return Vec::new();
+    }
+    let entry = BTreeMap::from([
+        ("name".to_owned(), ModValue::Text(name.to_owned())),
+        ("level".to_owned(), ModValue::Number(level)),
+    ]);
+    vec![
+        Mod::new("ExtraSupport", ModType::List, ModValue::ListEntry(entry))
+            .with_tag(ModTag::SocketedIn(SocketedInTag::default())),
+    ]
+}
+
+fn res_convert(caps: &Captures, suffix: &str, value: f64) -> Vec<Mod> {
+    let (Some(from), Some(to1), Some(to2)) =
+        (caps.texts.first(), caps.texts.get(1), caps.texts.get(2))
+    else {
+        return Vec::new();
+    };
+    let from = title(from);
+    [to1, to2]
+        .into_iter()
+        .map(|to| {
+            Mod::number(
+                &format!("{from}{suffix}{}", title(to)),
+                ModType::Base,
+                value,
+            )
+        })
+        .collect()
+}
+
+fn weapon_es_lightning(caps: &Captures) -> Vec<Mod> {
+    let tag = PercentStatTag {
+        stat: "EnergyShield".to_owned(),
+        percent: Some(num(caps)),
+        ..PercentStatTag::default()
+    };
+    vec![
+        Mod::number("LightningMax", ModType::Base, 1.0)
+            .with_tag(ModTag::PercentStat(tag))
+            .with_tag(ModTag::SkillType {
+                skill_type: skill_type::ATTACK,
+                neg: false,
+            }),
+    ]
 }
 
 /// Template and builder pairs. A template must match the whole normalized line.
@@ -38,30 +103,122 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
         vec![Mod::flag("CannotBeEvaded")]
     }),
     ("armour is increased by overcapped fire resistance", |_| {
-        armour_per_overcap("FireResistOverCap")
+        overcap_per_stat("Armour", ModType::Inc, 1.0, "fire")
     }),
     ("armour is increased by overcapped cold resistance", |_| {
-        armour_per_overcap("ColdResistOverCap")
+        overcap_per_stat("Armour", ModType::Inc, 1.0, "cold")
     }),
     (
         "armour is increased by overcapped lightning resistance",
-        |_| armour_per_overcap("LightningResistOverCap"),
+        |_| overcap_per_stat("Armour", ModType::Inc, 1.0, "lightning"),
+    ),
+    (
+        "evasion rating is increased by overcapped @ resistance",
+        |c| {
+            let el = c.texts.first().map_or("", String::as_str);
+            overcap_per_stat("Evasion", ModType::Inc, 1.0, el)
+        },
+    ),
+    ("mana is increased by #% of overcapped @ resistance", |c| {
+        let el = c.texts.first().map_or("", String::as_str);
+        overcap_per_stat("Mana", ModType::Inc, num(c) / 100.0, el)
+    }),
+    ("#% increased attack damage per # armour", |c| {
+        let div = c.nums.get(1).copied().unwrap_or(1.0);
+        let tag = PerStatTag {
+            stat: "Armour".to_owned(),
+            div: Some(div),
+            ..PerStatTag::default()
+        };
+        vec![
+            Mod::number("Damage", ModType::Inc, num(c))
+                .with_flags(ModFlags::ATTACK)
+                .with_tag(ModTag::PerStat(tag)),
+        ]
+    }),
+    (
+        "attacks with this weapon have added maximum lightning damage equal to #% of player's maximum energy shield",
+        weapon_es_lightning,
+    ),
+    (
+        "attacks with this weapon have added maximum lightning damage equal to #% of your maximum energy shield",
+        weapon_es_lightning,
+    ),
+    (
+        "attacks with this weapon have added maximum lightning damage equal to #% of your energy shield",
+        weapon_es_lightning,
+    ),
+    (
+        "elemental resistances have maximum equal to highest maximum elemental resistance",
+        |_| vec![Mod::flag("ElementalResistMaxIsHighestResistMax")],
+    ),
+    (
+        "modifiers to maximum @ resistance also apply to maximum @ and @ resistances",
+        |c| res_convert(c, "MaxResConvertTo", 100.0),
+    ),
+    (
+        "modifiers to @ resistance also apply to @ and @ resistances at #% of their value",
+        |c| res_convert(c, "ResConvertTo", num(c)),
     ),
     ("$ to level of all skill gems", |c| {
-        vec![gem_level("all", num(c))]
+        vec![gem_property("all", "level", num(c))]
     }),
     ("$ to level of all @ skill gems", |c| {
         let keyword = c.texts.first().map_or("all", String::as_str);
-        vec![gem_level(keyword, num(c))]
+        vec![gem_property(keyword, "level", num(c))]
     }),
     ("$ to level of all @ skills", |c| {
         let keyword = c.texts.first().map_or("all", String::as_str);
-        vec![gem_level(keyword, num(c))]
+        vec![gem_property(keyword, "level", num(c))]
+    }),
+    ("$ to level of socketed gems", |c| {
+        socketed_gem_property("all", "level", num(c))
+    }),
+    ("$ to level of socketed @ gems", |c| {
+        let keyword = c.texts.first().map_or("all", String::as_str);
+        socketed_gem_property(keyword, "level", num(c))
+    }),
+    ("$% to quality of socketed gems", |c| {
+        socketed_gem_property("all", "quality", num(c))
+    }),
+    ("$% to quality of socketed @ gems", |c| {
+        let keyword = c.texts.first().map_or("all", String::as_str);
+        socketed_gem_property(keyword, "quality", num(c))
+    }),
+    ("socketed gems are supported by level # *", extra_support),
+    ("has # abyssal socket", |c| {
+        vec![Mod::number("AbyssalSocketCount", ModType::Base, num(c))]
+    }),
+    ("has # abyssal sockets", |c| {
+        vec![Mod::number("AbyssalSocketCount", ModType::Base, num(c))]
+    }),
+    ("* has #% increased aura effect", |c| {
+        let skill = c.texts.first().map_or("", String::as_str).trim();
+        if skill.is_empty() {
+            return Vec::new();
+        }
+        vec![Mod::number("AuraEffect", ModType::Inc, num(c)).with_tag(ModTag::skill_name(&[skill]))]
     }),
     (
-        "auras from your skills have #% increased effect on you",
-        |c| vec![Mod::number("AuraEffectOnSelf", ModType::Inc, num(c))],
+        "#% increased effect of jewel socket passive skills containing corrupted magic jewels",
+        |c| {
+            vec![Mod::number(
+                "CorruptedMagicJewelEffect",
+                ModType::Inc,
+                num(c),
+            )]
+        },
     ),
+    (
+        "auras from your skills have #% increased effect on you",
+        |c| vec![Mod::number("SkillAuraEffectOnSelf", ModType::Inc, num(c))],
+    ),
+    ("#% increased effect", |c| {
+        vec![Mod::number("LocalEffect", ModType::Inc, num(c))]
+    }),
+    ("#% reduced effect", |c| {
+        vec![Mod::number("LocalEffect", ModType::Inc, -num(c))]
+    }),
     ("flasks applied to you have #% increased effect", |c| {
         vec![Mod::number("FlaskEffect", ModType::Inc, num(c))]
     }),

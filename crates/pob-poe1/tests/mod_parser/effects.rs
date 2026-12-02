@@ -44,8 +44,42 @@ fn gem_level_lines_become_gem_properties() {
 #[test]
 fn aura_and_flask_effect_lines() {
     let aura = parse_mod("Auras from your Skills have 8% increased Effect on you");
-    assert_eq!(aura.mods[0].name, "AuraEffectOnSelf");
+    assert_eq!(aura.mods[0].name, "SkillAuraEffectOnSelf");
     let flask = parse_mod("Flasks applied to you have 5% increased Effect");
     assert_eq!(flask.mods[0].name, "FlaskEffect");
     assert_eq!(flask.mods[0].value.as_number(), Some(5.0));
+}
+
+#[test]
+fn oracle_diagnosed_item_and_ascendancy_lines() {
+    let overcap_mana = parse_mod("Mana is increased by 50% of Overcapped Lightning Resistance");
+    assert!(overcap_mana.is_complete());
+    assert_eq!(overcap_mana.mods[0].name, "Mana");
+    assert_eq!(overcap_mana.mods[0].value.as_number(), Some(0.5));
+
+    let skill_aura = parse_mod("Determination has 19% increased Aura Effect");
+    assert!(skill_aura.is_complete());
+    assert_eq!(skill_aura.mods[0].name, "AuraEffect");
+
+    let local_flask = parse_mod("70% increased effect");
+    assert!(local_flask.is_complete());
+    assert_eq!(local_flask.mods[0].name, "LocalEffect");
+
+    let curses = parse_mod("65% reduced Effect of Curses on you during Effect");
+    assert!(curses.mods.iter().all(|m| m.name != "LocalEffect"));
+
+    let chieftain = parse_mod(
+        "Modifiers to Fire Resistance also apply to Cold and Lightning Resistances at 50% of their Value",
+    );
+    assert!(chieftain.is_complete());
+    assert_eq!(chieftain.mods.len(), 2);
+
+    let watcher =
+        parse_mod("30% increased Energy Shield Recovery Rate while affected by Discipline");
+    assert!(watcher.is_complete());
+    assert_eq!(watcher.mods[0].name, "EnergyShieldRecoveryRate");
+
+    let rt = parse_mod("Resolute Technique");
+    assert!(rt.is_complete());
+    assert!(rt.mods.iter().any(|m| m.name == "CannotBeEvaded"));
 }

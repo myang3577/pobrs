@@ -121,11 +121,11 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     attributes(env, out);
     life_and_mana(env, out);
-    let groups = gems::enabled_groups(env.doc, env.data, &|skill| {
-        gems::level_bonus(&env.db, skill)
-    });
-    auras::apply(env, &groups, env.constants, out);
+    let groups = gems::enabled_groups(env.doc, env.data, &env.db);
+    let reserved = auras::apply(env, &groups, env.constants, out);
     secondary::resistances(env, out);
+    life_and_mana(env, out);
+    auras::output_reservation(env, reserved, out);
     primary::calculate(env, out);
     secondary::blocking(env, out);
     secondary::misc(env, out);

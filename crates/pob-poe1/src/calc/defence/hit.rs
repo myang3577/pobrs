@@ -29,7 +29,7 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     } else {
         let flat = env.db.sum(ModType::Base, &["EvadeChance"], &cfg);
         let chance = |stat: &str, extra: &str| {
-            let evasion = round(out.stat("Evasion") * modifier(&env.db, &cfg, &[stat]));
+            let evasion = round(out.stat("Evasion") * modifier(&env.db, &cfg, &[stat])).max(0.0);
             let base = 100.0 - (hit_chance(evasion, round(accuracy)) - flat);
             (base * modifier(&env.db, &cfg, &["EvadeChance", extra])).clamp(0.0, EVADE_CHANCE_CAP)
         };
@@ -91,7 +91,7 @@ fn physical_reduction(env: &Env<'_>, out: &Poe1CalcOutput, damage: f64) -> f64 {
     } else {
         0.0
     };
-    let overwhelm = env.db.sum(ModType::Base, &["PhysicalEnemyOverwhelm"], &cfg);
+    let overwhelm = env.db.sum(ModType::Base, &["EnemyPhysicalOverwhelm"], &cfg);
     let total = (armour + out.stat("BasePhysicalDamageReduction")).min(max);
     (total - overwhelm).clamp(0.0, max)
 }
@@ -118,8 +118,8 @@ fn max_hit(env: &Env<'_>, out: &Poe1CalcOutput, kind: &str, pool: f64) -> f64 {
     round(hit)
 }
 
-/// Damage that the life, energy shield, and mana pools absorb before death, when a share of the
-/// damage hits mana first.
+/// Damage that the life and mana pools absorb before death when a share of the damage hits mana
+/// first.
 fn total_pool(env: &Env<'_>, out: &Poe1CalcOutput, life_pool: f64) -> f64 {
     let share = (env
         .db
@@ -158,7 +158,7 @@ fn total_ehp(env: &Env<'_>, out: &mut Poe1CalcOutput, pool: f64) {
     if taken <= 0.0 {
         return;
     }
-    let hits = total_pool(env, out, pool) / taken;
+    let hits = pool / taken;
     out.set("totalEnemyDamageIn", incoming);
     out.set("totalTakenHit", taken);
     out.set("TotalNumberOfHits", hits);
@@ -183,7 +183,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
             .copied()
             .unwrap_or_else(|| out.stat("Life"))
     };
-    let pool = life + out.stat("EnergyShield");
+    let pool = total_pool(env, out, life) + out.stat("EnergyShield");
     total_ehp(env, out, pool);
     for kind in DAMAGE_TYPES {
         let hit = max_hit(env, out, kind, pool);

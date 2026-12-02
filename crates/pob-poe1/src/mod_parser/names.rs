@@ -73,9 +73,12 @@ pub(super) static RESOURCE_NAMES: &[N] = &[
         "life reservation efficiency of skills",
         &["LifeReservationEfficiency"],
     ),
+    N::new("life recovery rate", &["LifeRecoveryRate"]),
+    N::new("mana recovery rate", &["ManaRecoveryRate"]),
     N::new("energy shield", &["EnergyShield"]),
     N::new("maximum energy shield", &["EnergyShield"]),
     N::new("energy shield recharge rate", &["EnergyShieldRecharge"]),
+    N::new("energy shield recovery rate", &["EnergyShieldRecoveryRate"]),
     N::new("maximum number of summoned totems", &["ActiveTotemLimit"]),
     N::new("maximum number of summoned totems.", &["ActiveTotemLimit"]),
     N::new("duration of ailments on you", &["SelfAilmentDuration"]),
@@ -181,6 +184,8 @@ pub(super) static DEFENCE_NAMES: &[N] = &[
 
 /// Names for auras, charges, speed, and area.
 pub(super) static UTILITY_NAMES: &[N] = &[
+    N::new("onslaught effect", &["OnslaughtEffect"]),
+    N::new("arcane surge effect", &["ArcaneSurgeEffect"]),
     N::new("effect of non-curse auras you cast", &["AuraEffect"]).tags(AURA_NON_CURSE),
     N::new(
         "effect of non-curse auras from your skills",

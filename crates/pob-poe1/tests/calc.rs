@@ -3,6 +3,7 @@
 mod calc {
     mod buffs;
     mod defences;
+    mod masteries_statmap;
     mod offence;
     mod offence_pipeline;
     mod p1_fixes;

@@ -1,13 +1,16 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
+use std::collections::HashMap;
+
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
-use pob_core::mod_db::{Mod, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType, ModValue, SocketedInTag};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
-use super::modlib::round;
+use super::modlib::{round, scale_value};
 use super::weapon::{self, WeaponData};
 use crate::item::{
-    DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ParseOptions, ParsedItem, RangeInput, apply_range,
+    DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
+    apply_range,
 };
 use crate::mod_parser::ModParser;
 
@@ -28,6 +31,7 @@ pub(super) struct SlotItem {
     pub(super) item_type: String,
     pub(super) defences: Option<ItemDefences>,
     pub(super) weapon: Option<WeaponData>,
+    pub(super) abyssal_sockets: u32,
 }
 
 /// Builds the base item table used by the item parser.
@@ -237,7 +241,8 @@ fn armour_defences(
     }
 }
 
-/// Weapon accuracy only applies to attacks with that hand (`MainHandAttack`, `OffHandAttack`).
+/// Weapon accuracy and weapon-local attack scaling only apply to that hand (`MainHandAttack`,
+/// `OffHandAttack`).
 fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
     let condition = match slot {
         "Weapon 1" => "MainHandAttack",
@@ -246,7 +251,19 @@ fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
     };
     mods.into_iter()
         .map(|m| {
-            if m.name == "Accuracy" && m.flags.is_empty() && m.keyword_flags.is_empty() {
+            let is_hand_accuracy =
+                m.name == "Accuracy" && m.flags.is_empty() && m.keyword_flags.is_empty();
+            let is_hand_attack_percent = m.tags.iter().any(|t| matches!(t, ModTag::PercentStat(_)))
+                && m.tags.iter().any(|t| {
+                    matches!(
+                        t,
+                        ModTag::SkillType {
+                            skill_type: 1,
+                            neg: false
+                        }
+                    )
+                });
+            if is_hand_accuracy || is_hand_attack_percent {
                 m.with_tag(ModTag::condition(condition))
             } else {
                 m
@@ -255,21 +272,69 @@ fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
         .collect()
 }
 
-/// Processes one item. Returns the slot data and the modifiers that apply globally.
+fn fill_socketed_in(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
+    mods.into_iter()
+        .map(|mut m| {
+            for tag in &mut m.tags {
+                if let ModTag::SocketedIn(SocketedInTag { slot_name, .. }) = tag
+                    && slot_name.is_none()
+                {
+                    *slot_name = Some(slot.to_owned());
+                }
+            }
+            m
+        })
+        .collect()
+}
+
+/// Parses `<Parent> Abyssal Socket <N>` into `(parent, 1-based index)`.
+pub(super) fn abyssal_parent(slot: &str) -> Option<(&str, u32)> {
+    let (parent, num) = slot.split_once(" Abyssal Socket ")?;
+    Some((parent, num.parse().ok()?))
+}
+
+/// Scales tree-socketed corrupted magic jewel mods by `CorruptedMagicJewelEffect` (`The Adorned`).
+pub(super) fn apply_jewel_scaling(
+    entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
+    adorned_inc: f64,
+) {
+    if adorned_inc == 0.0 {
+        return;
+    }
+    let scale = (1.0 + adorned_inc / 100.0).max(0.0);
+    for (slot_item, parsed, mods) in entries {
+        let is_tree_jewel = slot_item.slot.starts_with("Jewel ");
+        if is_tree_jewel && parsed.rarity == ItemRarity::Magic && parsed.corrupted {
+            for m in mods {
+                if let ModValue::Number(v) = m.value {
+                    m.value = ModValue::Number(scale_value(v, scale));
+                }
+            }
+        }
+    }
+}
+
+/// Processes one item. Returns the slot data, parsed item, and the modifiers that apply globally.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "abyssal socket counts are small non-negative integers"
+)]
 pub(super) fn process(
     slot: &str,
     raw: &RawItem,
     data: &GameDataBundle,
     options: &ParseOptions,
     parser: &mut ModParser,
-) -> (SlotItem, Vec<Mod>) {
+) -> (SlotItem, ParsedItem, Vec<Mod>) {
     let parsed = ParsedItem::from_raw_item(raw, options);
     let base_def: Option<&BaseItemDef> = parsed
         .base_name
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let source = format!("Item:{}:{}", raw.id, parsed.name);
-    let mods = item_mods_for(&parsed, parser, &source);
+    let mods = fill_socketed_in(slot, item_mods_for(&parsed, parser, &source));
+    let abyssal_sockets = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
     let item_type = base_def.map_or_else(String::new, |def| def.item_type.clone());
     let is_shield = item_type == "Shield";
     let mut slot_item = SlotItem {
@@ -277,13 +342,13 @@ pub(super) fn process(
         item_type: item_type.clone(),
         defences: None,
         weapon: None,
+        abyssal_sockets,
     };
-    if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
-        let (local, global): (Vec<_>, Vec<_>) = mods
+    let global = if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
+        let (local, mut global): (Vec<_>, Vec<_>) = mods
             .into_iter()
             .partition(|m| is_local_defence(m, is_shield));
         slot_item.defences = Some(armour_defences(&parsed, stats, &local, is_shield));
-        let mut global = global;
         if stats.movement_penalty > 0.0 {
             global.push(
                 Mod::number("MovementSpeed", ModType::Inc, -stats.movement_penalty)
@@ -291,13 +356,32 @@ pub(super) fn process(
                     .with_tag(ModTag::not_condition("IgnoreMovementPenalties")),
             );
         }
-        (slot_item, global)
+        global
     } else if let Some(stats) = base_def.and_then(|d| d.weapon.as_ref()) {
         let (local, global): (Vec<_>, Vec<_>) = mods.into_iter().partition(weapon::is_local);
         let quality = f64::from(parsed.quality.unwrap_or(0));
         slot_item.weapon = Some(weapon::build(&item_type, stats, quality, &local));
-        (slot_item, hand_conditions(slot, global))
+        hand_conditions(slot, global)
     } else {
-        (slot_item, mods)
-    }
+        mods
+    };
+    (slot_item, parsed, global)
+}
+
+/// Filters equipped items: drops abyssal socket items whose parent lacks enough abyssal sockets.
+pub(super) fn filter_abyssal(
+    entries: Vec<(SlotItem, ParsedItem, Vec<Mod>)>,
+) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
+    let counts: HashMap<String, u32> = entries
+        .iter()
+        .filter(|(s, _, _)| abyssal_parent(&s.slot).is_none())
+        .map(|(s, _, _)| (s.slot.clone(), s.abyssal_sockets))
+        .collect();
+    entries
+        .into_iter()
+        .filter(|(s, _, _)| match abyssal_parent(&s.slot) {
+            Some((parent, idx)) => counts.get(parent).copied().unwrap_or(0) >= idx,
+            None => true,
+        })
+        .collect()
 }
