@@ -246,6 +246,9 @@ pub struct GemSpec {
     pub variant_id: Option<String>,
     /// Gem level.
     pub level: Option<u32>,
+    /// Vaal-orb corruption level delta (`corruptLevel`, `PoE` 2).
+    #[serde(default)]
+    pub corrupt_level: i32,
     /// Gem quality.
     pub quality: Option<u32>,
     /// Quality variant (`qualityId`).

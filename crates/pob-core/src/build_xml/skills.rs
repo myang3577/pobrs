@@ -63,6 +63,7 @@ fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         gem_id: text(node, "gemId"),
         variant_id: text(node, "variantId"),
         level: parse(node, "level")?,
+        corrupt_level: parse_or(node, "corruptLevel", 0)?,
         quality: parse(node, "quality")?,
         quality_id: text(node, "qualityId"),
         enabled: flag(node, "enabled", true),
@@ -84,4 +85,25 @@ fn read_stat_set_indexes(node: Node<'_, '_>) -> Result<BTreeMap<String, u32>, Bu
         }
     }
     Ok(indexes)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::build_xml::BuildDocument;
+
+    #[test]
+    fn parses_gem_corrupt_level_attribute() -> Result<(), Box<dyn std::error::Error>> {
+        let xml = r#"<PathOfBuilding2><Build level="1" className="Witch"/>
+            <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
+                <Gem nameSpec="Spark" level="20" corruptLevel="1" quality="20" enabled="true"/>
+                <Gem nameSpec="Arc" level="19" corruptLevel="-1" quality="0" enabled="true"/>
+                <Gem nameSpec="Comet" level="18" quality="0" enabled="true"/>
+            </Skill></SkillSet></Skills></PathOfBuilding2>"#;
+        let doc = BuildDocument::parse(xml)?;
+        let gems = &doc.skill_sets[0].groups[0].gems;
+        assert_eq!(gems[0].corrupt_level, 1);
+        assert_eq!(gems[1].corrupt_level, -1);
+        assert_eq!(gems[2].corrupt_level, 0);
+        Ok(())
+    }
 }
