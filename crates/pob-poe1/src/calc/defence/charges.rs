@@ -37,7 +37,8 @@ const OVERRIDE_OPTIONS: [(&str, &str, bool); 13] = [
     ("overrideCrabBarriers", "CrabBarriers", true),
 ];
 
-fn add_config_mods(env: &mut Env<'_>) {
+/// Adds the config charge flags and overrides. Call once: `calculate` runs more than once.
+pub(super) fn add_config_mods(env: &mut Env<'_>) {
     let mut mods = Vec::new();
     for (option, name) in USE_OPTIONS {
         if env.config.flag(option) {
@@ -303,7 +304,6 @@ const MULTIPLIERS: [(&str, &str); 19] = [
 
 /// Sets the charge outputs, multipliers, and stats.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    add_config_mods(env);
     let mut additions = Vec::new();
     {
         let mut c = Charges { env, out };
@@ -320,6 +320,9 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             "Challenger",
             "Blitz",
             "Inspiration",
+            "Brutal",
+            "Absorption",
+            "Affliction",
             "Blood",
             "Spirit",
         ] {

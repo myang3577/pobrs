@@ -38,9 +38,12 @@ pub(super) fn calculate(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcO
         "ImpaleDuration",
         (8.0 * impale_mod * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE,
     );
+    let totem_mod = modifier(db, cfg, &["TotemDuration"]).max(0.0);
+    out.set("TotemDurationMod", totem_mod);
     out.set(
-        "TotemDurationMod",
-        modifier(db, cfg, &["TotemDuration"]).max(0.0),
+        "TotemDuration",
+        (db.sum(ModType::Base, &["TotemDuration"], cfg) * totem_mod * SERVER_TICK_RATE).ceil()
+            / SERVER_TICK_RATE,
     );
     for (name, base) in [("ActiveTrapLimit", 15.0), ("ActiveMineLimit", 15.0)] {
         out.set(name, base + db.sum(ModType::Base, &[name], cfg));

@@ -190,10 +190,20 @@ fn effects_on_self(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     }
 }
 
+/// `10000 / (100 + rate)`. A rate of -100% or less would give an infinite or negative
+/// duration, so it gives 0 instead.
+fn expiration_scale(rate: f64) -> f64 {
+    if 100.0 + rate <= 0.0 {
+        0.0
+    } else {
+        10_000.0 / (100.0 + rate)
+    }
+}
+
 /// Ailment duration on self (`Self<Ailment>Duration`) and the debuff expiration rate.
 fn durations(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let rate = sum(env, &["SelfDebuffExpirationRate"]);
-    let modifier_pct = 10000.0 / (100.0 + rate);
+    let modifier_pct = expiration_scale(rate);
     out.set("DebuffExpirationRate", rate);
     out.set("DebuffExpirationModifier", modifier_pct);
     out.set_flag(
@@ -226,7 +236,7 @@ fn durations(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         let expiration = rate + sum(env, &[&format!("Self{ailment}DebuffExpirationRate")]);
         out.set(
             &own,
-            (100.0 + inc_v) * 100.0 * more_v / (100.0 + expiration),
+            (100.0 + inc_v) * more_v * expiration_scale(expiration) / 100.0,
         );
     }
     ailment_effects(env, out);

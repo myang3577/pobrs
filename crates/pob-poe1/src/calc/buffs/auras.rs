@@ -7,7 +7,8 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use crate::calc::modlib::{round, scale_mod_in_place, scale_value, skill_data_flag};
+use super::reservation::{Reserved, output_reservation, reservation};
+use crate::calc::modlib::{scale_mod_in_place, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -61,86 +62,6 @@ fn buff_scale(skill_db: &dyn ModStore, buff_name: &str, cfg: &EvalConfig) -> f64
     let names = [BUFF_EFFECT[0], BUFF_EFFECT[1], BUFF_EFFECT[2], &specific];
     let inc = skill_db.sum(ModType::Inc, &names, cfg);
     ((1.0 + inc / 100.0) * skill_db.more(&BUFF_EFFECT, cfg)).max(0.0)
-}
-
-/// Reservation of one pool in percent and flat units, before it is applied to the pool.
-#[derive(Debug, Clone, Copy, Default)]
-pub(in crate::calc) struct Reserved {
-    flat: f64,
-    percent: f64,
-}
-
-fn reserve_one(
-    base: f64,
-    scale: f64,
-    skill_db: &dyn ModStore,
-    cfg: &EvalConfig,
-    pool: &str,
-) -> f64 {
-    let names = [format!("{pool}Reserved"), "Reserved".to_owned()];
-    let reserved = [names[0].as_str(), names[1].as_str()];
-    let eff_names = [
-        format!("{pool}ReservationEfficiency"),
-        "ReservationEfficiency".to_owned(),
-    ];
-    let eff = [eff_names[0].as_str(), eff_names[1].as_str()];
-    let resource_more = skill_db.more(&reserved[..1], cfg);
-    let generic_more = skill_db.more(&reserved[1..], cfg);
-    let inc = skill_db.sum(ModType::Inc, &reserved, cfg);
-    let efficiency = skill_db.sum(ModType::Inc, &eff, cfg).max(-100.0);
-    let efficiency_more = skill_db.more(&eff, cfg);
-    let start = (base * scale).trunc();
-    if start == 0.0 {
-        return 0.0;
-    }
-    let mut value = start + (start * inc / 100.0).trunc();
-    value += (value * (resource_more - 1.0)).trunc();
-    value += (value * (generic_more - 1.0)).trunc();
-    if value <= 0.0 || efficiency <= -100.0 || efficiency_more <= 0.0 {
-        return 0.0;
-    }
-    round(value / (1.0 + efficiency / 100.0) / efficiency_more).max(0.0)
-}
-
-fn reservation(
-    gem: &GemEffect<'_>,
-    types: &BTreeSet<String>,
-    supports: &[GemEffect<'_>],
-    skill_db: &dyn ModStore,
-    cfg: &EvalConfig,
-) -> [Reserved; 2] {
-    let Some(level) = gem.level_def() else {
-        return [Reserved::default(); 2];
-    };
-    if types.contains("ReservationBecomesCost") || types.contains("ZeroReservation") {
-        return [Reserved::default(); 2];
-    }
-    let support_mult = supports
-        .iter()
-        .filter_map(|s| s.level_def()?.mana_multiplier)
-        .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
-    let db_mult = skill_db.more(&["SupportManaMultiplier"], cfg);
-    let multiplier = (support_mult * db_mult * 10_000.0).floor() / 10_000.0;
-    let get = |key: &str| level.reservation.get(key).copied().unwrap_or(0.0);
-    let blood_magic = skill_db.flag(&["BloodMagicReserved"], cfg);
-    let mut mana = Reserved {
-        flat: get("manaReservationFlat"),
-        percent: get("manaReservationPercent"),
-    };
-    let mut life = Reserved {
-        flat: get("lifeReservationFlat"),
-        percent: get("lifeReservationPercent"),
-    };
-    if blood_magic {
-        life.flat += mana.flat;
-        life.percent += mana.percent;
-        mana = Reserved::default();
-    }
-    let calc = |r: Reserved, pool: &str| Reserved {
-        flat: reserve_one(r.flat, multiplier, skill_db, cfg, pool),
-        percent: reserve_one(r.percent * 100.0, multiplier, skill_db, cfg, pool) / 100.0,
-    };
-    [calc(mana, "Mana"), calc(life, "Life")]
 }
 
 fn insert_skill_entries(
@@ -370,6 +291,7 @@ pub(in crate::calc) fn apply(
             for (total, add) in totals.iter_mut().zip(reserved) {
                 total.flat += add.flat;
                 total.percent += add.percent;
+                total.uncancellable_percent += add.uncancellable_percent;
             }
         }
     }
@@ -485,46 +407,5 @@ fn apply_named_buffs(env: &mut Env<'_>) {
                     .with_source("Arcane Surge"),
             );
         }
-    }
-}
-
-pub(in crate::calc) fn output_reservation(
-    env: &Env<'_>,
-    totals: [Reserved; 2],
-    out: &mut Poe1CalcOutput,
-) {
-    let cfg = EvalConfig::default();
-    for (pool, total) in ["Mana", "Life"].into_iter().zip(totals) {
-        let max = out.stat(pool);
-        if max <= 0.0 {
-            continue;
-        }
-        let extra = if pool == "Life" {
-            env.db.sum(ModType::Base, &["ExtraLifeReserved"], &cfg)
-        } else {
-            0.0
-        };
-        let reserved = total.flat + (max * (total.percent + extra) / 100.0).ceil();
-        let uncancellable = env
-            .db
-            .sum(ModType::Base, &[&format!("Extra{pool}Reserved")], &cfg);
-        out.set(&format!("{pool}Reserved"), reserved.min(max));
-        out.set(
-            &format!("{pool}UncancellableReservation"),
-            uncancellable.min(0.0),
-        );
-        out.set(
-            &format!("{pool}CancellableReservation"),
-            100.0 - uncancellable,
-        );
-        out.set(
-            &format!("{pool}ReservedPercent"),
-            (reserved / max * 100.0).min(100.0),
-        );
-        out.set(&format!("{pool}Unreserved"), max - reserved);
-        out.set(
-            &format!("{pool}UnreservedPercent"),
-            (max - reserved) / max * 100.0,
-        );
     }
 }

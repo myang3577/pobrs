@@ -25,6 +25,8 @@ pub(in super::super) struct MainSkill<'a> {
     skill_types: BTreeSet<String>,
     /// Socket group slot name.
     slot: Option<String>,
+    /// Whether the skill is the `Melee` default attack, not a gem of the build.
+    pub(super) is_default_attack: bool,
     /// The active gem at its effective level.
     effect: GemEffect<'a>,
     /// Support gems of the socket group that can link to the skill.
@@ -86,6 +88,7 @@ fn build_active_skill<'a>(
         weapon: main_hand(env),
         skill_types,
         slot: slot.map(str::to_owned),
+        is_default_attack: false,
         effect: GemEffect {
             skill,
             level: gem_level,
@@ -148,6 +151,7 @@ impl<'a> MainSkill<'a> {
             weapon: main_hand(env),
             skill_types,
             slot: None,
+            is_default_attack: true,
             effect: GemEffect {
                 skill,
                 level: 1,
@@ -173,6 +177,11 @@ impl<'a> MainSkill<'a> {
                 Some((skill, spec.count.max(1)))
             })
             .collect()
+    }
+
+    /// Level and quality of the active gem including bonuses (`GemLevel`, `GemQuality`).
+    pub(super) fn gem_level_and_quality(&self) -> (u32, u32) {
+        (self.effect.level, self.effect.quality)
     }
 
     /// Stat values of the active gem at its level and quality.

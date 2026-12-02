@@ -5,6 +5,7 @@
 mod ailments;
 mod conversion;
 mod costs;
+mod cull;
 mod damage;
 mod dot;
 mod hit_misc;
@@ -133,6 +134,13 @@ fn calculate_skill(
     let (skill_speed, time) = speed(&db, skill, env, &cfg, action_speed);
     out.set("Speed", skill_speed);
     out.set("Time", time);
+    if !skill.is_default_attack {
+        let (level, quality) = skill.gem_level_and_quality();
+        out.set_flag("GemHasLevel", true);
+        out.set("GemLevel", f64::from(level));
+        out.set_flag("GemHasQuality", true);
+        out.set("GemQuality", f64::from(quality));
+    }
     let timing = timing::calculate(skill, &db, &cfg, out);
     costs::calculate(skill, &db, &cfg, out);
     let shield_protects = env

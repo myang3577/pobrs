@@ -48,14 +48,9 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     };
     out.set("MeleeEvadeChance", melee);
     out.set("ProjectileEvadeChance", projectile);
-    out.set(
-        "EvadeChance",
-        if (melee - projectile).abs() < f64::EPSILON {
-            melee
-        } else {
-            evade
-        },
-    );
+    let split = (melee - projectile).abs() >= f64::EPSILON;
+    out.set_flag("noSplitEvade", !split);
+    out.set("EvadeChance", if split { evade } else { melee });
     out.set("AverageEvadeChance", (melee + projectile) / 4.0);
 }
 

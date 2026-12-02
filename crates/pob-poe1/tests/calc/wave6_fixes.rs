@@ -1,0 +1,179 @@
+//! Regression tests for `rev-phase4-wave6` `PoE` 1 findings (`#2`, `#3`, `#5`, `#6`, `#7`) and the
+//! legacy `enemyIsBoss` names.
+
+use serde_json::json;
+
+use super::wave3::buffs::mapping_entry;
+use super::wave4_defence_cluster_fixes::eval_main;
+use super::wave5_fixes_charges::{ZERO_RESIST, dot_bundle, dot_group};
+use crate::{Node, START, Spec, TestResult, constants, data, run};
+
+const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
+/// Calculates the 100 DPS test dot skill with one notable.
+fn dot_with(
+    lines: &'static [&'static str],
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let (bundle, consts) = dot_bundle()?;
+    let group = dot_group("", 1);
+    eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            groups: &group,
+            config: &ZERO_RESIST,
+            ..Spec::default()
+        },
+        &[START_NODE, Node(2, "Cull", "notable", lines)],
+    )
+}
+
+fn assert_close(actual: f64, expected: f64) {
+    assert!(
+        (actual - expected).abs() < 1e-6,
+        "expected {expected}, got {actual}"
+    );
+}
+
+#[test]
+fn review_2_combined_dps_applies_ten_percent_cull() -> TestResult {
+    let out = dot_with(&["Kill Enemies that have 10% or lower Life when Hit by your Skills"])?;
+    assert_close(out.stat("CullMultiplier"), 100.0 / 90.0);
+    assert_close(out.stat("CombinedDPS"), 100.0 * 100.0 / 90.0);
+    assert_close(out.stat("CullingDPS"), 100.0 * (100.0 / 90.0 - 1.0));
+    Ok(())
+}
+
+#[test]
+fn review_2_combined_dps_applies_slayer_twenty_percent_cull() -> TestResult {
+    let out = dot_with(&["Kill Enemies that have 20% or lower Life when Hit by your Skills"])?;
+    assert_close(out.stat("CombinedDPS"), 125.0);
+    assert_close(out.stat("CullingDPS"), 25.0);
+    Ok(())
+}
+
+#[test]
+fn review_2_full_cull_keeps_dps_finite() -> TestResult {
+    let out = dot_with(&["Kill Enemies that have 100% or lower Life when Hit by your Skills"])?;
+    assert!(out.stat("CullMultiplier").is_finite());
+    assert!(out.stat("CombinedDPS").is_finite());
+    assert!(out.stat("CullingDPS").is_finite());
+    assert!(out.stat("CombinedDPS") >= 100.0);
+    Ok(())
+}
+
+#[test]
+fn review_2_no_cull_keeps_plain_dps() -> TestResult {
+    let out = dot_with(&["+1 to Maximum Power Charges"])?;
+    assert_close(out.stat("CullMultiplier"), 1.0);
+    assert_close(out.stat("CombinedDPS"), 100.0);
+    assert_close(out.stat("CullingDPS"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn review_3_brutal_absorption_affliction_charges_start_at_zero() -> TestResult {
+    let out = run(&Spec::default(), &[START_NODE])?;
+    for name in ["BrutalCharges", "AbsorptionCharges", "AfflictionCharges"] {
+        assert!(out.stats.contains_key(name), "{name} is missing");
+        assert_eq!(out.stat(name), 0.0);
+    }
+    Ok(())
+}
+
+#[test]
+fn review_5_charge_limits_use_attributes_from_the_later_pass() -> TestResult {
+    let node = Node(
+        2,
+        "StrCharges",
+        "notable",
+        &["+1 to Maximum Power Charges per 20 Strength"],
+    );
+    let plain = run(&Spec::default(), &[START_NODE])?;
+    let scaled = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    let expected = plain.stat("PowerChargesMax") + (scaled.stat("Str") / 20.0).floor();
+    assert!(expected > plain.stat("PowerChargesMax"));
+    assert_eq!(scaled.stat("PowerChargesMax"), expected);
+    Ok(())
+}
+
+#[test]
+fn review_6_negative_debuff_expiration_keeps_durations_finite() -> TestResult {
+    let node = Node(
+        2,
+        "Frozen",
+        "notable",
+        &["Debuffs on you expire 100% slower"],
+    );
+    let out = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    for (name, value) in &out.stats {
+        assert!(value.is_finite(), "{name} is not finite");
+    }
+    Ok(())
+}
+
+#[test]
+fn review_6_debuff_expiration_scales_durations() -> TestResult {
+    let node = Node(2, "Slow", "notable", &["Debuffs on you expire 50% faster"]);
+    let out = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert_close(out.stat("DebuffExpirationRate"), 50.0);
+    assert_close(out.stat("DebuffExpirationModifier"), 10_000.0 / 150.0);
+    Ok(())
+}
+
+/// `ManaCancellableReservation` of a 50% mana reservation aura.
+fn determination_cancellable(flagged: bool) -> Result<f64, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    let det = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "Determination")
+        .ok_or("missing Determination")?;
+    if flagged {
+        det.stat_sets[0].stat_map.insert(
+            "base_physical_damage_reduction_rating".to_owned(),
+            mapping_entry(
+                "HasUncancellableReservation",
+                "FLAG",
+                &json!(true),
+                0,
+                &json!([]),
+            )?,
+        );
+    }
+    let out = eval_main(
+        &bundle,
+        &constants()?,
+        &Spec {
+            groups: r#"<Skill enabled="true" slot=""><Gem nameSpec="Determination" skillId="Determination" level="1" quality="0" enabled="true" count="1"/></Skill>"#,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    Ok(out.stat("ManaCancellableReservation"))
+}
+
+#[test]
+fn review_7_uncancellable_skill_reservation_is_tracked() -> TestResult {
+    assert_close(determination_cancellable(false)?, 100.0);
+    assert_close(determination_cancellable(true)?, 50.0);
+    Ok(())
+}

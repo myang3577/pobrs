@@ -26,6 +26,10 @@ struct Totals {
     ward: f64,
     /// Evasion from gear before modifiers (`gearEvasion`).
     gear_evasion: f64,
+    /// Armour, energy shield, and ward from gear before modifiers (`Gear:` outputs).
+    gear_armour: f64,
+    gear_energy_shield: f64,
+    gear_ward: f64,
 }
 
 /// Global switches that change how defences combine.
@@ -91,17 +95,21 @@ fn gear_defences(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
         let esa = format!("{slot}ESAndArmour");
         let m = |names: &[&str]| modifier(&env.db, &cfg, names);
         if d.ward > 0.0 {
+            totals.gear_ward += d.ward;
             totals.ward += d.ward * ward_modifier(env, &cfg, rules);
         }
         if d.energy_shield > 0.0 {
             if rules.es_to_ward {
+                totals.gear_energy_shield += d.energy_shield;
                 totals.energy_shield +=
                     d.energy_shield * env.db.more(&["EnergyShield", "Defences"], &cfg);
             } else if !rules.armour_es_to_life {
+                totals.gear_energy_shield += d.energy_shield;
                 totals.energy_shield += d.energy_shield * m(&["EnergyShield", "Defences", &esa]);
             }
         }
         if d.armour > 0.0 {
+            totals.gear_armour += d.armour;
             totals.armour += d.armour * m(&["Armour", "ArmourAndEvasion", "Defences", &esa]);
         }
         if d.evasion > 0.0 {
@@ -232,6 +240,25 @@ pub(super) fn armour_es_to_life(env: &mut Env<'_>) {
     }
 }
 
+/// Sets `<Defence>On<Slot>` for the base defences of the armour slots (`CalcDefence.lua:484`).
+fn slot_outputs(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    for slot in ARMOUR_SLOTS {
+        let Some(d) = env.item(slot).and_then(|item| item.defences) else {
+            continue;
+        };
+        for (name, base) in [
+            ("Ward", d.ward),
+            ("EnergyShield", d.energy_shield),
+            ("Armour", d.armour),
+            ("Evasion", d.evasion),
+        ] {
+            if base > 0.0 && !flag(env, &format!("GainNo{name}From{slot}")) {
+                out.set(&format!("{name}On{slot}"), base);
+            }
+        }
+    }
+}
+
 /// Sets `EnergyShield`, `Armour`, `Evasion`, and `Ward`.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let rules = Rules {
@@ -239,6 +266,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         es_to_ward: flag(env, "EnergyShieldToWard"),
         armour_es_to_life: flag(env, "ConvertArmourESToLife"),
     };
+    slot_outputs(env, out);
     let mut totals = Totals::default();
     gear_defences(env, rules, &mut totals);
     global_defences(env, rules, &mut totals);
@@ -265,6 +293,17 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("EnergyShieldRecoveryCap", es_cap);
     out.set("Armour", armour);
     out.set("Evasion", evasion);
+    for (name, mod_name) in [
+        ("MeleeEvasion", "MeleeEvasion"),
+        ("ProjectileEvasion", "ProjectileEvasion"),
+    ] {
+        let scaled = totals.evasion * modifier(&env.db, &cfg(), &[mod_name]);
+        out.set(name, round(scaled).max(0.0));
+    }
+    out.set("Gear:Ward", totals.gear_ward);
+    out.set("Gear:EnergyShield", totals.gear_energy_shield);
+    out.set("Gear:Armour", totals.gear_armour);
+    out.set("Gear:Evasion", totals.gear_evasion);
     out.set("Ward", totals.ward.floor().max(0.0));
     env.db.state.set_stat("EnergyShield", es);
     env.db.state.set_stat("Armour", armour);

@@ -7,6 +7,7 @@ use pob_core::mod_db::{Mod, ModType, ModValue};
 pub(super) mod auras;
 pub(super) mod flasks;
 pub(super) mod gems;
+pub(super) mod reservation;
 pub(super) mod skill_types;
 pub(super) mod stat_map;
 
