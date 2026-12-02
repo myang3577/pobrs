@@ -1,9 +1,11 @@
 //! `PoE` 1 headless calculation pipeline.
 //!
 //! Follows `CalcSetup`, `CalcPerform`, `CalcDefence`, and `CalcOffence` in `PathOfBuilding`.
-//! Known gaps: support gem effects, buffs and auras, minions, flasks, jewel radius effects,
-//! cluster jewels, conversion, damage over time, and enemy mitigation.
+//! Known gaps: passive masteries (the tree bundle has no mastery effects), gem quality stats,
+//! per-skill stat maps beyond the aura table, minions, jewel radius effects, cluster jewels,
+//! conversion, damage over time, enemy mitigation, and `TotalEHP`.
 
+mod buffs;
 mod config;
 mod constants;
 mod defence;
@@ -20,6 +22,7 @@ pub use error::{CalcError, CalcResult};
 pub use output::Poe1CalcOutput;
 
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -34,7 +37,22 @@ pub fn calculate_build(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
 ) -> CalcResult {
-    let mut env = setup::build_env(doc, tree, data)?;
+    calculate_build_with_constants(doc, tree, data, None)
+}
+
+/// Like [`calculate_build`], with game constants for skill stat mapping and monster tables.
+///
+/// # Errors
+///
+/// Returns an error when the document is not a `PoE` 1 build or its class cannot be found in the
+/// passive tree.
+pub fn calculate_build_with_constants(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> CalcResult {
+    let mut env = setup::build_env(doc, tree, data, constants)?;
     let mut out = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     offence::calculate(&env, &mut out);

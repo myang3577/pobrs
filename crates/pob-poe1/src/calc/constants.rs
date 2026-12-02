@@ -71,6 +71,13 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
     add(db, "SpellBlockChanceMax", ModType::Base, MAX_RESIST, None);
     add(db, "ChargeDuration", ModType::Base, 10.0, None);
     seed_charges(db);
+    add(
+        db,
+        "ArmourAppliesToPhysicalDamageTaken",
+        ModType::Base,
+        100.0,
+        None,
+    );
 }
 
 fn per_stat(stat: &str) -> ModTag {

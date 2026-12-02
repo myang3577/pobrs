@@ -1,0 +1,179 @@
+//! Auras, reservation, support gem stat maps, flasks, tattoos, and hit stages.
+
+use crate::{Gear, Node, START, Spec, TestResult, item, run, run_with_constants};
+
+const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
+const AURA_EFFECT: Node = Node(
+    2,
+    "Aura Effect",
+    "normal",
+    &["25% increased effect of non-curse auras you cast"],
+);
+const EFFICIENCY: Node = Node(
+    3,
+    "Efficiency",
+    "normal",
+    &["10% increased Reservation Efficiency of Skills"],
+);
+const FLASK_EFFECT: Node = Node(
+    4,
+    "Flask Effect",
+    "normal",
+    &["Flasks applied to you have 20% increased Effect"],
+);
+const STRONG: Node = Node(5, "Strong", "normal", &["+100 to Strength"]);
+const GEM_LEVEL: Node = Node(
+    6,
+    "Gem Level",
+    "normal",
+    &["+1 to Level of all Spell Skill Gems"],
+);
+
+const DETERMINATION: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
+    skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+const LINKED: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
+    skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+    <Gem nameSpec=\"Generosity\" skillId=\"Generosity\" level=\"1\" quality=\"0\" \
+    enabled=\"true\" count=\"1\"/></Skill>";
+const DISABLED: &str = "<Skill enabled=\"false\" slot=\"\"><Gem nameSpec=\"Determination\" \
+    skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+
+fn aura_spec(groups: &'static str, nodes: &'static [u32]) -> Spec<'static> {
+    Spec {
+        nodes,
+        groups,
+        ..Spec::default()
+    }
+}
+
+#[test]
+fn aura_grants_armour_and_reserves_mana() -> TestResult {
+    let out = run(&aura_spec(DETERMINATION, &[]), &[START_NODE])?;
+    assert_eq!(out.stat("Armour"), 100.0);
+    // Level 1 Marauder has 47 mana. 50 percent reserved rounds up to 24.
+    assert_eq!(out.stat("ManaReserved"), 24.0);
+    assert_eq!(out.stat("ManaUnreserved"), 23.0);
+    assert_eq!(out.stat("LifeReserved"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn disabled_group_has_no_effect() -> TestResult {
+    let out = run(&aura_spec(DISABLED, &[]), &[START_NODE])?;
+    assert_eq!(out.stat("Armour"), 0.0);
+    assert_eq!(out.stat("ManaUnreserved"), 47.0);
+    Ok(())
+}
+
+#[test]
+fn aura_effect_scales_buff() -> TestResult {
+    let out = run(&aura_spec(DETERMINATION, &[2]), &[START_NODE, AURA_EFFECT])?;
+    assert_eq!(out.stat("Armour"), 125.0);
+    Ok(())
+}
+
+#[test]
+fn reservation_efficiency_lowers_reservation() -> TestResult {
+    let out = run(&aura_spec(DETERMINATION, &[3]), &[START_NODE, EFFICIENCY])?;
+    // 50 percent / 1.10 rounds to 45.45 percent, which is 22 of 47 mana.
+    assert_eq!(out.stat("ManaReserved"), 22.0);
+    Ok(())
+}
+
+#[test]
+fn support_mana_multiplier_applies_without_constants() -> TestResult {
+    let out = run(&aura_spec(LINKED, &[]), &[START_NODE])?;
+    // 65 percent of 47 mana rounds up to 31. Without constants the stat map is not applied.
+    assert_eq!(out.stat("ManaReserved"), 31.0);
+    assert_eq!(out.stat("Armour"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn support_gem_stat_map_scales_aura() -> TestResult {
+    let out = run_with_constants(&aura_spec(LINKED, &[]), &[START_NODE])?;
+    assert_eq!(out.stat("Armour"), 150.0);
+    assert_eq!(out.stat("ManaReserved"), 31.0);
+    Ok(())
+}
+
+#[test]
+fn gem_level_bonus_raises_aura_level() -> TestResult {
+    let out = run(&aura_spec(DETERMINATION, &[6]), &[START_NODE, GEM_LEVEL])?;
+    assert_eq!(out.stat("Armour"), 120.0);
+    Ok(())
+}
+
+fn flask_spec(nodes: &'static [u32]) -> Spec<'static> {
+    Spec {
+        gear: Vec::leak(vec![Gear {
+            slot: "Flask 1",
+            text: item("Granite Flask", &[]),
+        }]),
+        nodes,
+        ..Spec::default()
+    }
+}
+
+#[test]
+fn active_utility_flask_adds_its_buff() -> TestResult {
+    let out = run(&flask_spec(&[]), &[START_NODE])?;
+    assert_eq!(out.stat("Armour"), 1500.0);
+    Ok(())
+}
+
+#[test]
+fn flask_effect_scales_flask_buff() -> TestResult {
+    let out = run(&flask_spec(&[4]), &[START_NODE, FLASK_EFFECT])?;
+    assert_eq!(out.stat("Armour"), 1800.0);
+    Ok(())
+}
+
+#[test]
+fn tattoo_override_replaces_node_text() -> TestResult {
+    let spec = Spec {
+        nodes: &[5],
+        tree_xml: "<Overrides><Override dn=\"Tattoo\" nodeId=\"5\">+50 to Strength</Override>\
+                   </Overrides>",
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE, STRONG])?;
+    assert_eq!(out.stat("Str"), 82.0);
+    Ok(())
+}
+
+fn vest(base: &'static str) -> Spec<'static> {
+    Spec {
+        gear: Vec::leak(vec![Gear {
+            slot: "Body Armour",
+            text: item(base, &[]),
+        }]),
+        ..Spec::default()
+    }
+}
+
+#[test]
+fn armour_gives_physical_damage_reduction_against_default_enemy() -> TestResult {
+    let out = run_with_constants(&vest("Plate Vest"), &[START_NODE])?;
+    // Enemy hit: round(100 * 1.5 * 8 / 4.4) = 273. Armour 100 gives round(100 / 1465 * 100) = 7.
+    assert_eq!(out.stat("PhysicalDamageReduction"), 7.0);
+    Ok(())
+}
+
+#[test]
+fn maximum_hit_taken_uses_life_pool_and_resistance() -> TestResult {
+    let out = run_with_constants(&Spec::default(), &[START_NODE])?;
+    // 66 life, resistance penalty of -60 percent: 66 / 1.6 rounds to 41.
+    assert_eq!(out.stat("FireMaximumHitTaken"), 41.0);
+    assert_eq!(out.stat("ChaosMaximumHitTaken"), 41.0);
+    Ok(())
+}
+
+#[test]
+fn evade_chance_uses_enemy_accuracy() -> TestResult {
+    let out = run_with_constants(&vest("Shagreen Vest"), &[START_NODE])?;
+    // 117 evasion (100 base + 15, +2 percent) against 10 accuracy: hit chance 46.
+    assert_eq!(out.stat("MeleeEvadeChance"), 54.0);
+    assert_eq!(out.stat("ProjectileEvadeChance"), 54.0);
+    Ok(())
+}

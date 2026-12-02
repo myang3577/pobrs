@@ -1,10 +1,12 @@
 //! Attributes, life, mana, and the primary defences (`CalcPerform` and `CalcDefence`).
 
+mod hit;
 mod primary;
 mod secondary;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
+use super::buffs::{auras, gems};
 use super::modlib::{self, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
@@ -119,9 +121,14 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     attributes(env, out);
     life_and_mana(env, out);
-    primary::calculate(env, out);
+    let groups = gems::enabled_groups(env.doc, env.data, &|skill| {
+        gems::level_bonus(&env.db, skill)
+    });
+    auras::apply(env, &groups, env.constants, out);
     secondary::resistances(env, out);
+    primary::calculate(env, out);
     secondary::blocking(env, out);
     secondary::misc(env, out);
     secondary::regeneration(env, out);
+    hit::calculate(env, out);
 }

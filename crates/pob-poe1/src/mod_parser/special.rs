@@ -2,11 +2,12 @@
 
 use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType};
 
+use super::extra::EXTRA;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
 use super::tables::{DAMAGE_TYPES, damage_type};
 
-type Build = fn(&Captures) -> Vec<Mod>;
+pub(super) type Build = fn(&Captures) -> Vec<Mod>;
 
 fn flags(names: &[&str]) -> Vec<Mod> {
     names.iter().map(|n| Mod::flag(n)).collect()
@@ -249,7 +250,7 @@ static SPECIALS: &[(&str, Build)] = &[
 
 /// Parses `line` as a special modifier when a template matches the whole line.
 pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
-    SPECIALS.iter().find_map(|(template, build)| {
+    SPECIALS.iter().chain(EXTRA).find_map(|(template, build)| {
         let (caps, used) = match_template(line, template)?;
         (used == line.len()).then(|| build(&caps))
     })

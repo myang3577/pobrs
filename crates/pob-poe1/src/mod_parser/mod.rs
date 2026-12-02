@@ -6,6 +6,7 @@
 //! Known gaps against upstream: skill-name scans, jewel radius functions, cluster jewels,
 //! `nearby` rewrites, tags that need a threshold stat, and most `specialModList` entries.
 
+mod extra;
 mod flags;
 mod form;
 mod names;

@@ -1,11 +1,13 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType};
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use super::buffs::flasks;
 use super::config::Config;
 use super::constants;
 use super::enemy;
@@ -23,6 +25,7 @@ pub(super) struct Env<'a> {
     pub(super) gear: Vec<SlotItem>,
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
+    pub(super) constants: Option<&'a GameConstantsBundle>,
 }
 
 impl Env<'_> {
@@ -61,8 +64,20 @@ fn add_lines(db: &mut ModDB<'_>, parser: &mut ModParser, lines: &str, source: &s
     }
 }
 
-fn add_node(db: &mut ModDB<'_>, parser: &mut ModParser, node: &TreeNode) {
+fn add_node(
+    db: &mut ModDB<'_>,
+    parser: &mut ModParser,
+    node: &TreeNode,
+    replaced: Option<&NodeOverride>,
+) {
     let source = format!("Tree:{}", node.name);
+    if let Some(over) = replaced {
+        // Tattoos replace the node text.
+        for line in &over.lines {
+            add_lines(db, parser, line, &source);
+        }
+        return;
+    }
     if node.kind == NodeKind::Keystone
         && let Some(result) = parse_keystone(&node.name)
     {
@@ -149,6 +164,7 @@ pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
     tree: &PassiveTreeData,
     data: &'a GameDataBundle,
+    constants: Option<&'a GameConstantsBundle>,
 ) -> Result<Env<'a>, CalcError> {
     if doc.game != Game::Poe1 {
         return Err(CalcError::WrongGame);
@@ -171,7 +187,8 @@ pub(super) fn build_env<'a>(
     constants::add_bandit(&mut db, bandit);
     let mut parser = ModParser::new();
     for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
-        add_node(&mut db, &mut parser, node);
+        let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+        add_node(&mut db, &mut parser, node, replaced);
     }
     let options = ParseOptions {
         bases: gear::item_bases(data),
@@ -185,6 +202,7 @@ pub(super) fn build_env<'a>(
         }
         items.push(slot_item);
     }
+    flasks::apply(&mut db, doc, data, &options, &mut parser);
     weapon_conditions(&mut db, &items);
     apply_config(&mut db, &config);
     let enemy_level = config
@@ -197,5 +215,6 @@ pub(super) fn build_env<'a>(
         gear: items,
         doc,
         data,
+        constants,
     })
 }

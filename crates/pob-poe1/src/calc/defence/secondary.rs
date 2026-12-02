@@ -49,6 +49,9 @@ pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         );
         out.set(&format!("{element}ResistTotal"), total);
         out.set(&format!("{element}ResistOverCap"), (total - max).max(0.0));
+        env.db
+            .state
+            .set_stat(&format!("{element}ResistOverCap"), (total - max).max(0.0));
         out.set(
             &format!("{element}ResistOver75"),
             (total.min(max) - 75.0).max(0.0),
