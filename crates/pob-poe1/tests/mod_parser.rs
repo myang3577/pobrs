@@ -24,3 +24,5 @@ mod stats;
 mod support;
 #[path = "mod_parser/wave11_fixes.rs"]
 mod wave11_fixes;
+#[path = "mod_parser/wave14_fixes.rs"]
+mod wave14_fixes;

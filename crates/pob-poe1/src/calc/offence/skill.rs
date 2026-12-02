@@ -48,19 +48,6 @@ pub(in super::super) struct MainSkill<'a> {
     supports: Vec<GemEffect<'a>>,
 }
 
-fn skill_for<'a>(env: &Env<'a>, spec: &GemSpec) -> Option<&'a SkillDef> {
-    spec.skill_id
-        .as_deref()
-        .and_then(|id| env.data.skill_by_id(id))
-        .or_else(|| {
-            spec.gem_id
-                .as_deref()
-                .and_then(|id| env.data.gem_by_id(id))
-                .or_else(|| env.data.gem_by_name(&spec.name_spec))
-                .and_then(|gem| env.data.skill_for_gem(gem))
-        })
-}
-
 fn group_parts<'a>(
     env: &Env<'a>,
     group: &'a SkillGroup,
@@ -85,16 +72,19 @@ fn group_parts<'a>(
         .iter()
         .enumerate()
         .filter(|(_, spec)| spec.enabled)
-        .filter_map(|(index, spec)| {
-            let support = skill_for(env, spec)?;
-            support.is_support.then(|| GemEffect {
-                skill: support,
-                level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
-                quality: spec.quality.unwrap_or(0)
-                    + gems::quality_bonus(&env.db, support, slot)
-                    + socket_quality::bonus(env.doc, env.data, group, index),
-                enable_global: spec.enable_global1,
-            })
+        .flat_map(|(index, spec)| {
+            // Meta gems such as Automation also grant a support effect (`secondaryGrantedEffect`).
+            gems::resolve_gem_skills(env.data, spec)
+                .into_iter()
+                .filter(|(skill, _)| skill.is_support)
+                .map(move |(support, _)| GemEffect {
+                    skill: support,
+                    level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
+                    quality: spec.quality.unwrap_or(0)
+                        + gems::quality_bonus(&env.db, support, slot)
+                        + socket_quality::bonus(env.doc, env.data, group, index),
+                    enable_global: spec.enable_global1,
+                })
         })
         .collect();
     candidates.extend(gems::extra_supports(&env.db, env.data, slot));
@@ -315,6 +305,13 @@ impl<'a> MainSkill<'a> {
             .filter_map(|s| s.level_def()?.mana_multiplier)
             .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
         (supports * db.more(&["SupportManaMultiplier"], cfg) * 10_000.0).floor() / 10_000.0
+    }
+
+    /// The linked support gem that triggers the skill (`triggeredBy`).
+    pub(super) fn trigger_support(&self) -> Option<&GemEffect<'a>> {
+        self.supports
+            .iter()
+            .find(|s| s.skill.add_skill_types.iter().any(|t| t == "Triggered"))
     }
 
     pub(super) fn has_type(&self, name: &str) -> bool {
