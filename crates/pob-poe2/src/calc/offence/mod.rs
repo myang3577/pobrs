@@ -2,6 +2,7 @@
 //! skill flags, speed, cooldowns, crossbow reload, hit chance, critical strikes, dual-wield
 //! combining, ailments, `DoT`, and `FullDPS`.
 
+mod accuracy;
 mod ailments;
 mod dot;
 mod full_dps;
@@ -13,12 +14,12 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillLevelDef};
 
+use self::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
 use self::full_dps::compute_full_dps;
 use self::mechanics::{
-    HitChanceResult, ReloadStats, SpeedInput, apply_crossbow_ammo_mods, attack_hit_chance,
-    base_damage, build_enemy, compute_cooldown, crossbow_reload, eval_crit, is_self_cast, round_to,
-    speed, unarmed_weapon,
+    ReloadStats, SpeedInput, apply_crossbow_ammo_mods, base_damage, build_enemy, compute_cooldown,
+    crossbow_reload, eval_crit, is_self_cast, round_to, speed, unarmed_weapon,
 };
 use self::skill_cfg::{is_ranged_weapon, skill_cfg};
 use super::damage::{self, Damage, Enemy, HitPass, TYPES};
@@ -152,9 +153,10 @@ fn eval_hand_pass(
     let hit_res = if is_attack {
         attack_hit_chance(ctx.env, ctx.db, &cfg)
     } else {
+        let enemy_block = enemy_block_chance(ctx.env, ctx.db, &cfg, false);
         HitChanceResult {
             acc_hit: 100.0,
-            hit_chance: 100.0,
+            hit_chance: 100.0 * (1.0 - enemy_block / 100.0),
             uncapped_acc_hit: None,
         }
     };
@@ -291,10 +293,12 @@ fn record_hand_outputs(
     if let Some(cd) = passes[0].cooldown {
         o.set("Cooldown", cd);
     }
+    o.set(
+        "Accuracy",
+        db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
+    );
     if !is_attack {
         o.set("CastRate", comb.cast_rate);
-        let acc_cfg = EvalConfig::default();
-        o.set("Accuracy", db.combine(&["Accuracy"], &acc_cfg));
     }
     o.set("CritChance", comb.crit_chance);
     o.set("CritMultiplier", comb.crit_multiplier);

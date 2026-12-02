@@ -60,6 +60,7 @@ pub(super) struct DamagingAilmentOut {
     pub duration: f64,
     pub stacks_max: f64,
     pub stack_potential: f64,
+    pub roll_average: f64,
     pub dps: f64,
     pub damage: f64,
     pub eff_mult: f64,
@@ -394,6 +395,11 @@ pub(super) fn calc_damaging_ailment(
         stacks = cfg_stacks;
     }
     let stack_potential = stacks / max_stacks;
+    let roll_avg = if stack_potential > 1.0 {
+        (stacks - (max_stacks - 1.0) / 2.0) / (stacks + 1.0)
+    } else {
+        0.5
+    };
     let ailment_crit = 100.0 * (1.0 - (1.0 - crit_frac).powf(stack_potential.max(1.0)));
     let (hit_min, hit_max, crit_min, crit_max) =
         ailment_source_damage(ctx.db, cfg, &pass.hits, ailment, spec.scales_from);
@@ -404,10 +410,9 @@ pub(super) fn calc_damaging_ailment(
         return None;
     }
     let source_mult = ctx.db.more(&[&format!("{ailment}AsThoughDealing")], cfg);
-    let base_dmg = (f64::midpoint(hit_min, hit_max) * c_hit
-        + f64::midpoint(crit_min, crit_max) * c_crit)
-        / denom
-        * source_mult;
+    let hit_avg = hit_min + (hit_max - hit_min) * roll_avg;
+    let crit_avg = crit_min + (crit_max - crit_min) * roll_avg;
+    let base_dmg = (hit_avg * c_hit + crit_avg * c_crit) / denom * source_mult;
     let mag_eff = mod_mult(ctx.db, &dot_cfg, &["AilmentMagnitude"]);
     let base_val = base_dmg * ctx.env.misc(spec.percent_key, spec.default_percent) * mag_eff;
     if base_val <= 0.0 {
@@ -436,6 +441,7 @@ pub(super) fn calc_damaging_ailment(
         duration,
         stacks_max: max_stacks,
         stack_potential,
+        roll_average: roll_avg * 100.0,
         dps,
         damage: dps * duration,
         eff_mult,

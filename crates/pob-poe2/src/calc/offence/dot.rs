@@ -57,6 +57,7 @@ fn eval_dot_type(
     idx: usize,
     kind: &str,
     dot_cfg: &EvalConfig,
+    dot_taken_cfg: &EvalConfig,
     inputs: &DotPassInputs<'_>,
 ) -> Option<f64> {
     if inputs.db.flag(&[&format!("DealNo{kind}")], inputs.cfg) {
@@ -73,7 +74,7 @@ fn eval_dot_type(
     }
     let mut type_cfg = dot_cfg.clone();
     type_cfg.keyword_flags |= dmg_dot_keyword(idx);
-    let eff_mult = enemy_dot_eff_mult(inputs.enemy, dot_cfg, idx);
+    let eff_mult = enemy_dot_eff_mult(inputs.enemy, dot_taken_cfg, idx);
     let mut dmg_keys = vec!["Damage".to_owned(), format!("{kind}Damage")];
     if is_elemental(idx) {
         dmg_keys.push("ElementalDamage".to_owned());
@@ -96,19 +97,41 @@ fn eval_dot_type(
     Some(base_val * scale * (1.0 + dot_mult / 100.0) * aura * eff_mult)
 }
 
-fn generic_skill_dot(inputs: &DotPassInputs<'_>, out: &mut Option<&mut CalcOutput>) -> f64 {
+fn build_dot_configs(inputs: &DotPassInputs<'_>) -> (EvalConfig, EvalConfig) {
+    let mut dot_cfg = inputs.cfg.clone();
+    let mut strip = ModFlags::NONE;
+    for (flag, key) in [
+        (ModFlags::AREA, "dotIsArea"),
+        (ModFlags::PROJECTILE, "dotIsProjectile"),
+        (ModFlags::SPELL, "dotIsSpell"),
+        (ModFlags::ATTACK, "dotIsAttack"),
+        (ModFlags::HIT, "dotIsHit"),
+    ] {
+        if inputs.setup.data.get(key).copied().unwrap_or(0.0) == 0.0 {
+            strip |= flag;
+        }
+    }
+    dot_cfg.flags = ModFlags::from_bits(dot_cfg.flags.bits() & !strip.bits()) | ModFlags::DOT;
+    dot_cfg.keyword_flags =
+        KeywordFlags::from_bits(dot_cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());
+    let mut dot_taken_cfg = dot_cfg.clone();
+    dot_taken_cfg.flags = ModFlags::from_bits(dot_taken_cfg.flags.bits() & !ModFlags::SPELL.bits());
+    (dot_cfg, dot_taken_cfg)
+}
+
+fn generic_skill_dot(
+    inputs: &DotPassInputs<'_>,
+    debuff_dur_mult: f64,
+    out: &mut Option<&mut CalcOutput>,
+) -> f64 {
     let dot_cap = inputs
         .constants
         .and_then(|c| c.misc_constants.get("DotDpsCap").copied())
         .unwrap_or(DOT_DPS_CAP);
-    let mut dot_cfg = inputs.cfg.clone();
-    dot_cfg.flags =
-        ModFlags::from_bits(dot_cfg.flags.bits() & !ModFlags::HIT.bits()) | ModFlags::DOT;
-    dot_cfg.keyword_flags =
-        KeywordFlags::from_bits(dot_cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());
+    let (dot_cfg, dot_taken_cfg) = build_dot_configs(inputs);
     let mut total_instance = 0.0;
     for (idx, kind) in TYPES.iter().enumerate() {
-        let Some(total) = eval_dot_type(idx, kind, &dot_cfg, inputs) else {
+        let Some(total) = eval_dot_type(idx, kind, &dot_cfg, &dot_taken_cfg, inputs) else {
             continue;
         };
         total_instance = (total_instance + total).min(dot_cap);
@@ -119,15 +142,25 @@ fn generic_skill_dot(inputs: &DotPassInputs<'_>, out: &mut Option<&mut CalcOutpu
     let can_stack = inputs.db.flag(&["DotCanStack"], inputs.cfg);
     let speed = inputs.passes.first().map_or(0.0, |p| p.speed);
     let dps_mult = inputs.passes.first().map_or(1.0, |p| p.dps_multiplier);
-    let duration = inputs.setup.data.get("duration").copied().unwrap_or(0.0)
+    let base_dur = inputs.setup.data.get("duration").copied().unwrap_or(0.0)
         + inputs
             .db
-            .sum(ModType::Base, &["Duration", "PrimaryDuration"], inputs.cfg)
-            * mod_mult(
-                inputs.db,
-                inputs.cfg,
-                &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
-            );
+            .sum(ModType::Base, &["Duration", "PrimaryDuration"], inputs.cfg);
+    let dur_mod = mod_mult(
+        inputs.db,
+        inputs.cfg,
+        &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
+    );
+    let tick_rate = inputs.env.misc("ServerTickRate", super::SERVER_TICK_RATE);
+    let duration = if base_dur > 0.0 {
+        let mut dur = base_dur * dur_mod;
+        if inputs.setup.data.get("debuff").copied().unwrap_or(0.0) != 0.0 {
+            dur *= debuff_dur_mult;
+        }
+        (dur * tick_rate).ceil() / tick_rate
+    } else {
+        0.0
+    };
     let total_dot = if can_stack {
         (total_instance * speed * duration * dps_mult).min(dot_cap)
     } else {
@@ -153,6 +186,7 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut)
         &format!("{name}StackPotentialPercent"),
         d.stack_potential * 100.0,
     );
+    o.set(&format!("{name}RollAverage"), d.roll_average);
     o.set(&format!("{name}MagnitudeEffect"), d.magnitude_effect);
     o.set(&format!("{name}EffMult"), d.eff_mult);
     o.set(&format!("{name}DPS"), d.dps);
@@ -390,7 +424,10 @@ pub(super) fn calculate_ailments_and_dots(
     mut out: Option<&mut CalcOutput>,
 ) -> SkillSummary {
     let dot_cap = inputs.env.misc("DotDpsCap", DOT_DPS_CAP);
-    let total_dot = generic_skill_dot(inputs, &mut out);
+    let debuff_dur_mult = 1.0
+        / mod_mult(&inputs.env.enemy_db, inputs.cfg, &["BuffExpireFaster"])
+            .max(inputs.env.misc("BuffExpirationSlowCap", 0.25));
+    let total_dot = generic_skill_dot(inputs, debuff_dur_mult, &mut out);
 
     let threshold_base = inputs
         .constants
@@ -400,9 +437,6 @@ pub(super) fn calculate_ailments_and_dots(
         .unwrap_or(0.0);
     let enemy_threshold =
         threshold_base * mod_mult(&inputs.env.enemy_db, inputs.cfg, &["EnemyAilmentThreshold"]);
-    let debuff_dur_mult = 1.0
-        / mod_mult(&inputs.env.enemy_db, inputs.cfg, &["BuffExpireFaster"])
-            .max(inputs.env.misc("BuffExpirationSlowCap", 0.25));
     if let Some(o) = out.as_deref_mut()
         && enemy_threshold > 0.0
     {

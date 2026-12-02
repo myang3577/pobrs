@@ -1,0 +1,105 @@
+//! Attack accuracy, hit chance, and enemy block mitigation (`CalcOffence.lua`).
+
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+
+use super::super::setup::Env;
+
+/// Hit chance evaluation outputs for one weapon/spell pass.
+pub(super) struct HitChanceResult {
+    pub acc_hit: f64,
+    pub hit_chance: f64,
+    pub uncapped_acc_hit: Option<f64>,
+}
+
+fn raw_hit_chance(acc: f64, evasion: f64, capped: bool) -> f64 {
+    if acc < 0.0 {
+        return 5.0;
+    }
+    let denom = acc + evasion * 0.3;
+    if denom <= 0.0 {
+        return if evasion == 0.0 { 100.0 } else { 5.0 };
+    }
+    let raw = (acc * 1.25 / denom * 100.0).round();
+    if capped {
+        raw.clamp(5.0, 100.0)
+    } else {
+        raw.max(5.0)
+    }
+}
+
+/// Enemy block chance for an attack or spell pass (`CalcOffence.lua:2819-2823`).
+pub(super) fn enemy_block_chance(
+    env: &Env,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    is_attack: bool,
+) -> f64 {
+    let enemy_cfg = EvalConfig::default();
+    if is_attack && env.enemy_db.flag(&["CannotBlockAttacks"], &enemy_cfg) {
+        return 0.0;
+    }
+    (env.enemy_db
+        .sum(ModType::Base, &["BlockChance"], cfg)
+        .min(100.0)
+        - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg))
+    .max(0.0)
+}
+
+/// Attack accuracy hit chance, uncapped excess hit chance, and post-block hit chance.
+pub(super) fn attack_hit_chance(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> HitChanceResult {
+    let base_vs = db.sum(ModType::Base, &["Accuracy", "AccuracyVsEnemy"], cfg);
+    let inc_vs = db.sum(ModType::Inc, &["Accuracy", "AccuracyVsEnemy"], cfg);
+    let more_vs = db.more(&["Accuracy", "AccuracyVsEnemy"], cfg);
+    let acc_base = (base_vs * (1.0 + inc_vs / 100.0) * more_vs)
+        .floor()
+        .max(0.0);
+    let acc_vs = if db.flag(&["NoAccuracyDistancePenalty"], cfg) {
+        acc_base
+    } else {
+        let dist = env
+            .db
+            .state
+            .multipliers
+            .get("enemyDistance")
+            .copied()
+            .unwrap_or(20.0);
+        let start = env.misc("AccuracyFalloffStart", 20.0);
+        let end = env.misc("AccuracyFalloffEnd", 90.0);
+        let dist_clamped = dist.clamp(start, end);
+        let max_pen = (env.misc("MaxAccuracyRangePenalty", 90.0)
+            * ((1.0 + db.sum(ModType::Inc, &["AccuracyPenalty"], cfg) / 100.0)
+                * db.more(&["AccuracyPenalty"], cfg)))
+        .floor();
+        let denom = (end - start).max(1.0);
+        let penalty = 1.0 - ((dist_clamped - start) / denom) * max_pen / 100.0;
+        (acc_base * penalty).floor()
+    };
+    let enemy_cfg = EvalConfig::default();
+    let enemy_evasion = match env.enemy_db.override_val(&["Evasion"], &enemy_cfg) {
+        Some(ModValue::Number(n)) => n,
+        _ => env
+            .enemy_db
+            .combine(&["Evasion"], &enemy_cfg)
+            .round()
+            .max(0.0),
+    }
+    .max(0.0);
+    let cannot_be_evaded =
+        db.flag(&["CannotBeEvaded"], cfg) || env.enemy_db.flag(&["CannotEvade"], &enemy_cfg);
+    let hit_mod =
+        (1.0 + db.sum(ModType::Inc, &["HitChance"], cfg) / 100.0) * db.more(&["HitChance"], cfg);
+    let acc_hit = if cannot_be_evaded {
+        100.0
+    } else {
+        (raw_hit_chance(acc_vs, enemy_evasion, true) * hit_mod).min(100.0)
+    };
+    let uncapped_acc_hit = db
+        .flag(&["Condition:HitChanceCanExceed100"], cfg)
+        .then(|| (raw_hit_chance(acc_vs, enemy_evasion, false) * hit_mod).max(acc_hit));
+    let enemy_block = enemy_block_chance(env, db, cfg, true);
+    HitChanceResult {
+        acc_hit,
+        hit_chance: acc_hit * (1.0 - enemy_block / 100.0),
+        uncapped_acc_hit,
+    }
+}

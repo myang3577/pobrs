@@ -185,10 +185,10 @@ impl Mitigation {
     }
 
     pub(super) fn mult_for_raw(self, raw_damage: f64) -> f64 {
-        let dr = (armour_reduction(self.applied_armour, raw_damage).min(self.max_reduction)
-            + self.flat_reduction
-            - self.overwhelm)
-            .clamp(0.0, self.max_reduction);
+        let total_reduct = (armour_reduction(self.applied_armour, raw_damage)
+            + self.flat_reduction)
+            .min(self.max_reduction);
+        let dr = (total_reduct - self.overwhelm).clamp(0.0, self.max_reduction);
         self.resist_mult * (1.0 - dr / 100.0) * self.taken
     }
 }
@@ -374,7 +374,7 @@ fn mitigation_of(
     let total_dr = if ignore_dr {
         0.0
     } else {
-        (armour_dr + flat_reduction - ovw).clamp(0.0, max_reduction)
+        ((armour_dr + flat_reduction).min(max_reduction) - ovw).clamp(0.0, max_reduction)
     };
     let (resist_mult, taken) = resist_and_taken_mult(env, out, index, default_pen);
     Mitigation {
@@ -386,6 +386,18 @@ fn mitigation_of(
         total_dr,
         overwhelm: ovw,
     }
+}
+
+fn enemy_damage_mult(env: &Env, idx: usize) -> f64 {
+    let c = cfg();
+    let name = TYPE_NAMES[idx];
+    let mut names = vec!["Damage".to_owned(), format!("{name}Damage")];
+    if is_ele(idx) {
+        names.push("ElementalDamage".to_owned());
+    }
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    ((1.0 + env.enemy_db.sum(ModType::Inc, &refs, &c) / 100.0) * env.enemy_db.more(&refs, &c))
+        .max(0.0)
 }
 
 /// Sets damage reduction, maximum hit, and effective hit pool.
@@ -408,11 +420,12 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
     let crit_effect = enemy_crit(env, configured_evade, out);
 
     let (damages, default_pen) = enemy_damages(env, constants);
+    let enemy_dmg_mult: [f64; TYPE_COUNT] = std::array::from_fn(|idx| enemy_damage_mult(env, idx));
     let overwhelm = env.config.number("enemyPhysicalOverwhelm").unwrap_or(0.0);
     let matrix = taken_as_matrix(env);
     let mut converted = [0.0; TYPE_COUNT];
     for src in 0..TYPE_COUNT {
-        let inc = damages[src] * crit_effect;
+        let inc = damages[src] * enemy_dmg_mult[src] * crit_effect;
         for dst in 0..TYPE_COUNT {
             converted[dst] += inc * matrix[src][dst];
         }
@@ -441,7 +454,9 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
             &format!("{name}TotalHitPool"),
             effective_pool(env, pools, src),
         );
-        if let Some(mh) = max_hit_for_type(env, pools, &mits, &matrix[src], src) {
+        if let Some(mh) =
+            max_hit_for_type(env, pools, &mits, &matrix[src], src, enemy_dmg_mult[src])
+        {
             out.set(&format!("{name}MaximumHitTaken"), mh);
         }
     }
