@@ -42,7 +42,7 @@ local function opt_str(val)
 end
 
 local function coord(val)
-	return string.format("%.4f", val)
+	return string.format("%.17g", val)
 end
 
 local function array(items, fmt)
@@ -149,27 +149,34 @@ local function encode_node(id, node, out_ids, in_ids)
 	)
 end
 
--- PoE 1 class ids are the 0-based `classStartIndex` (Lua key - 1). PoE 2 uses the Lua key.
-local function class_id(key)
+-- PoE 1 class ids are the 0-based `classStartIndex` (Lua key - 1).
+-- PoE 2 re-keys classes by `class.integerId` (PassiveTree.lua:104).
+local function class_id(key, class)
+	if game == "poe2" and class.integerId ~= nil then
+		return class.integerId
+	end
 	return game == "poe1" and key - 1 or key
 end
 
 -- Maps class names to the start node that lists them (PoE 2 shares one start node per class pair).
 local function class_start_nodes(nodes)
 	local by_index, by_name = {}, {}
-	for id, node in pairs(nodes) do
+	for _, id in ipairs(sorted_ids(nodes)) do
+		local node = nodes[id]
 		if node.classStartIndex ~= nil then
 			by_index[node.classStartIndex] = id
 		end
 		for _, name in ipairs(node.classesStart or {}) do
-			by_name[name] = id
+			if by_name[name] == nil then
+				by_name[name] = id
+			end
 		end
 	end
 	return by_index, by_name
 end
 
 local function encode_class(key, class, start_by_index, start_by_name)
-	local id = class_id(key)
+	local id = class_id(key, class)
 	local start = start_by_index[id] or start_by_name[class.name]
 	local ascendancies = {}
 	for i, asc in ipairs(class.ascendancies or {}) do
@@ -189,9 +196,10 @@ end
 
 local function encode_group(id, group, graph_nodes)
 	local members = {}
-	for _, node_id in ipairs(group.nodes or {}) do
-		if graph_nodes[node_id] then
-			members[#members + 1] = node_id
+	for _, raw_id in ipairs(group.nodes or {}) do
+		local nid = tonumber(raw_id)
+		if nid and graph_nodes[nid] then
+			members[#members + 1] = nid
 		end
 	end
 	local orbits = {}

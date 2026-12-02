@@ -41,7 +41,7 @@ pub struct TreeAscendancy {
 /// A base character class.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TreeClass {
-    /// Class id. `PoE 1`: 0-based `classStartIndex`. `PoE 2`: upstream class table key.
+    /// Class id. `PoE 1`: 0-based `classStartIndex`. `PoE 2`: upstream `class.integerId`.
     pub id: u32,
     /// Display name.
     pub name: String,
@@ -207,27 +207,49 @@ impl PassiveTreeData {
 
     /// Returns the sorted ids of allocated nodes connected to `class_start`.
     ///
-    /// A node is connected if a path of allocated nodes links it to `class_start`. The start
-    /// node is the implicit root: it appears in the result only if it is also in `allocated`.
-    /// Returns an empty list for an unknown start node.
+    /// Delegates to [`Self::validate_allocated_from_roots`] with a single root.
     #[must_use]
     pub fn validate_allocated(&self, class_start: u32, allocated: &[u32]) -> Vec<u32> {
-        if self.node(class_start).is_none() {
+        self.validate_allocated_from_roots(&[class_start], allocated)
+    }
+
+    /// Returns the sorted ids of allocated nodes connected to any root in `roots`.
+    ///
+    /// Matches `PoB` connectivity rules: callers pass the base class start node plus any active
+    /// ascendancy start node. Traversal never expands out of [`NodeKind::Mastery`] nodes and does
+    /// not walk through non-root [`NodeKind::ClassStart`] nodes.
+    #[must_use]
+    pub fn validate_allocated_from_roots(&self, roots: &[u32], allocated: &[u32]) -> Vec<u32> {
+        let allocated_set: HashSet<u32> = allocated.iter().copied().collect();
+        let root_set: HashSet<u32> = roots
+            .iter()
+            .copied()
+            .filter(|id| self.node(*id).is_some())
+            .collect();
+        if root_set.is_empty() {
             return Vec::new();
         }
-        let allocated: HashSet<u32> = allocated.iter().copied().collect();
-        let mut visited = HashSet::from([class_start]);
-        let mut queue = VecDeque::from([class_start]);
+        let mut visited: HashSet<u32> = root_set.clone();
+        let mut queue: VecDeque<u32> = root_set.iter().copied().collect();
         while let Some(current) = queue.pop_front() {
+            let Some(current_node) = self.node(current) else {
+                continue;
+            };
+            if current_node.kind == NodeKind::Mastery {
+                continue;
+            }
+            if current_node.kind == NodeKind::ClassStart && !root_set.contains(&current) {
+                continue;
+            }
             for next in self.neighbors(current) {
-                if allocated.contains(&next) && visited.insert(next) {
+                if allocated_set.contains(&next) && visited.insert(next) {
                     queue.push_back(next);
                 }
             }
         }
         let mut connected: Vec<u32> = visited
             .into_iter()
-            .filter(|id| allocated.contains(id))
+            .filter(|id| allocated_set.contains(id))
             .collect();
         connected.sort_unstable();
         connected
