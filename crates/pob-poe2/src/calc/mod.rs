@@ -26,6 +26,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use output::{CalcOutput, CalcResult};
+pub(crate) use skill::skill_type_id;
 
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;

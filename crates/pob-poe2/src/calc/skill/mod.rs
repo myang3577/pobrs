@@ -6,9 +6,11 @@ mod supports;
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::Mod;
+use pob_core::mod_db::{KeywordFlags, Mod, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, StatLevelDef, StatSetDef};
+use pob_data_gen::game_data::{
+    GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
+};
 
 use super::items;
 use super::setup::active_item_set;
@@ -21,18 +23,100 @@ pub(super) struct MainSkill<'a> {
     pub skill: &'a SkillDef,
     /// Gem instance of the skill. `None` for the default attack.
     pub gem: Option<&'a GemSpec>,
+    /// Granted skill level when `gem` is `None` (default weapon/unarmed attack).
+    pub default_level: u32,
     /// Gems of the socket group, which can link supports. Empty for the default attack.
     pub group_gems: &'a [GemSpec],
+}
+
+/// Skill types that map directly to [`KeywordFlags`].
+const SKILL_KEYWORDS: [(&str, KeywordFlags); 13] = [
+    ("Physical", KeywordFlags::PHYSICAL),
+    ("Lightning", KeywordFlags::LIGHTNING),
+    ("Cold", KeywordFlags::COLD),
+    ("Fire", KeywordFlags::FIRE),
+    ("Chaos", KeywordFlags::CHAOS),
+    ("Attack", KeywordFlags::ATTACK),
+    ("Spell", KeywordFlags::SPELL),
+    ("Minion", KeywordFlags::MINION),
+    ("Aura", KeywordFlags::AURA),
+    ("AppliesCurse", KeywordFlags::CURSE),
+    ("Warcry", KeywordFlags::WARCRY),
+    ("Movement", KeywordFlags::MOVEMENT),
+    ("Vaal", KeywordFlags::VAAL),
+];
+
+/// Derives keyword flags from a skill's resolved `skill_types` set.
+pub(super) fn keyword_flags_for_types(types: &BTreeSet<String>) -> KeywordFlags {
+    let mut keywords = KeywordFlags::NONE;
+    for (name, kw) in SKILL_KEYWORDS {
+        if types.contains(name) {
+            keywords |= kw;
+        }
+    }
+    keywords
 }
 
 /// Skill that a build without an active skill uses (`MeleeUnarmedPlayer` upstream).
 const DEFAULT_ATTACK: &str = "MeleeUnarmedPlayer";
 
-/// Returns the default attack, which upstream `CalcSetup` adds when no main skill exists.
-pub(super) fn default_attack(data: &GameDataBundle) -> Option<MainSkill<'_>> {
+fn default_attack_id(weapon_kind: Option<&str>, offhand_kind: Option<&str>) -> &'static str {
+    let mace_offhand = matches!(offhand_kind, Some("One Hand Mace" | "Two Hand Mace"));
+    match weapon_kind {
+        Some("Bow") => "MeleeBowPlayer",
+        Some("Crossbow") => "MeleeCrossbowPlayer",
+        Some("Staff") => "MeleeQuarterstaffPlayer",
+        Some("Spear") => match offhand_kind {
+            Some(k) if k.contains("Buckler") => "MeleeSpearOffHandPlayer",
+            _ => "MeleeSpearPlayer",
+        },
+        Some("One Hand Mace") => {
+            if mace_offhand {
+                "MeleeMaceMacePlayer"
+            } else {
+                "Melee1HMacePlayer"
+            }
+        }
+        Some("Two Hand Mace") => {
+            if mace_offhand {
+                "MeleeMaceMacePlayer"
+            } else {
+                "Melee2HMacePlayer"
+            }
+        }
+        _ => DEFAULT_ATTACK,
+    }
+}
+
+fn granted_skill_level(skill: &SkillDef, char_level: u32) -> u32 {
+    skill
+        .levels
+        .iter()
+        .filter(|l| l.level <= 20 && l.level_requirement <= char_level)
+        .map(|l| l.level)
+        .max()
+        .or_else(|| skill.levels.iter().map(|l| l.level).min())
+        .unwrap_or(1)
+}
+
+/// Returns the default attack for the equipped weapon pair (`CharacterMeleeSkills` upstream).
+pub(super) fn default_attack<'a>(
+    data: &'a GameDataBundle,
+    weapon_kind: Option<&str>,
+    offhand_kind: Option<&str>,
+    char_level: u32,
+) -> Option<MainSkill<'a>> {
+    let id = default_attack_id(weapon_kind, offhand_kind);
+    let (skill, default_level) =
+        if let Some(s) = data.skill_by_id(id).filter(|_| id != DEFAULT_ATTACK) {
+            (s, granted_skill_level(s, char_level))
+        } else {
+            (data.skill_by_id(DEFAULT_ATTACK)?, 1)
+        };
     Some(MainSkill {
-        skill: data.skill_by_id(DEFAULT_ATTACK)?,
+        skill,
         gem: None,
+        default_level,
         group_gems: &[],
     })
 }
@@ -69,12 +153,16 @@ pub(super) struct GlobalMod {
     pub effect_name: String,
     /// Optional condition required on the player for this buff to apply (`effectCond`).
     pub effect_cond: Option<String>,
+    /// True when `GlobalEffect` sets `applyNotPlayer = true` (`CalcActiveSkill.lua:1094`).
+    pub apply_not_player: bool,
+    /// True when the modifier came from the active skill rather than a linked support.
+    pub from_active_skill: bool,
     /// Converted modifier (including `ModTag::Unscalable` when `unscalable` is true).
     pub modifier: Mod,
 }
 
 /// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.
-pub(super) fn skill_type_id(name: &str) -> u32 {
+pub(crate) fn skill_type_id(name: &str) -> u32 {
     let mut hash: u32 = 0x811c_9dc5;
     for byte in name.as_bytes() {
         hash ^= u32::from(*byte);
@@ -120,6 +208,7 @@ pub(super) fn find_main_skill<'a>(
             (!skill.is_support).then_some(MainSkill {
                 skill,
                 gem: Some(gem),
+                default_level: 1,
                 group_gems: &group.gems,
             })
         })
@@ -134,13 +223,19 @@ pub(super) fn active_skill_set(doc: &BuildDocument) -> Option<&pob_core::build_x
         .or_else(|| doc.skill_sets.first())
 }
 
-/// Returns the level definition that applies at `level`: the exact level, else the highest below.
-fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
-    let exact = skill.levels.iter().find(|l| l.level == level);
-    exact
+/// Returns the level definition of `skill` at `level`: exact match, else highest below, else first.
+pub(super) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> {
+    skill
+        .levels
+        .iter()
+        .find(|l| l.level == level)
         .or_else(|| skill.levels.iter().rfind(|l| l.level <= level))
         .or_else(|| skill.levels.first())
-        .map_or(1.0, |l| f64::from(l.level_requirement))
+}
+
+/// Returns the level definition that applies at `level`: the exact level, else the highest below.
+fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
+    level_def(skill, level).map_or(1.0, |l| f64::from(l.level_requirement))
 }
 
 /// Value of a stat with effectiveness interpolation (type 3).
@@ -175,21 +270,14 @@ fn linear_value(skill: &SkillDef, set: &StatSetDef, index: usize, level: u32, ac
     (prev + (last - prev) * (actor - prev_req) / (next_req - prev_req)).round()
 }
 
-fn add_quality_stats(
-    skill: &SkillDef,
-    set_index: u32,
-    quality: u32,
-    stats: &mut BTreeMap<String, f64>,
-) {
+fn add_quality_stats(skill: &SkillDef, quality: u32, stats: &mut BTreeMap<String, f64>) {
     if quality == 0 {
         return;
     }
     for q in &skill.quality_stats {
-        if q.stat_set_indexes.is_empty() || q.stat_set_indexes.contains(&set_index) {
-            let added = (q.per_quality * f64::from(quality)).trunc();
-            if added != 0.0 {
-                *stats.entry(q.stat.clone()).or_insert(0.0) += added;
-            }
+        let added = (q.per_quality * f64::from(quality)).trunc();
+        if added != 0.0 {
+            *stats.entry(q.stat.clone()).or_insert(0.0) += added;
         }
     }
 }
@@ -223,13 +311,12 @@ fn interpolated_stat_value(
 pub(super) fn instance_stats(
     skill: &SkillDef,
     set: &StatSetDef,
-    set_index: u32,
     level: u32,
     quality: u32,
     effectiveness_base: f64,
 ) -> BTreeMap<String, f64> {
     let mut stats = BTreeMap::new();
-    add_quality_stats(skill, set_index, quality, &mut stats);
+    add_quality_stats(skill, quality, &mut stats);
     let level_def = set
         .levels
         .iter()
@@ -265,6 +352,7 @@ pub(super) fn selected_stat_set_index(skill: &SkillDef, gem: Option<&GemSpec>) -
 }
 
 struct EntryMergeCtx<'a> {
+    owner_name: &'a str,
     base: f64,
     types: &'a BTreeSet<String>,
     constants: Option<&'a GameConstantsBundle>,
@@ -276,43 +364,54 @@ fn merge_entry_stat_sets(
     entry_gem: Option<&GemSpec>,
     entry_level: u32,
     entry_quality: u32,
+    is_active_skill: bool,
     ctx: &EntryMergeCtx<'_>,
     setup: &mut SkillSetup,
 ) {
     let primary_idx = selected_stat_set_index(entry_skill, entry_gem);
     let source = format!("Skill:{}", entry_skill.id);
     let mut sink = Sink {
-        owner_name: &entry_skill.name,
+        owner_name: ctx.owner_name,
         source: &source,
         types: ctx.types,
         collect_globals: ctx.collect_globals,
         only_globals: false,
+        is_active_skill,
         selected_globals: BTreeSet::new(),
         setup,
     };
-    let mut merge_set = |idx: usize, set: &StatSetDef, only_globals: bool| {
+    let mut merge_set = |set: &StatSetDef, only_globals: bool| {
         sink.only_globals = only_globals;
-        let set_index = u32::try_from(idx).unwrap_or(u32::MAX);
-        let stats = instance_stats(
-            entry_skill,
-            set,
-            set_index,
-            entry_level,
-            entry_quality,
-            ctx.base,
-        );
+        let stats = instance_stats(entry_skill, set, entry_level, entry_quality, ctx.base);
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
     };
     if let Some(set) = entry_skill.stat_sets.get(primary_idx) {
-        merge_set(primary_idx, set, false);
+        merge_set(set, false);
     }
     if !ctx.collect_globals {
         return;
     }
     for (idx, set) in entry_skill.stat_sets.iter().enumerate() {
         if idx != primary_idx {
-            merge_set(idx, set, true);
+            merge_set(set, true);
         }
+    }
+}
+
+fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillSetup) {
+    let Some(lvl) = level_def(support, sup_level) else {
+        return;
+    };
+    let source = format!("Skill:{}", support.id);
+    if let Some(res_mult) = lvl.reservation.get("reservationMultiplier").copied() {
+        setup.mods.push(
+            Mod::number("ReservationMultiplier", ModType::More, res_mult).with_source(&source),
+        );
+    }
+    if let Some(extra_spirit) = lvl.reservation.get("spiritReservationFlat").copied() {
+        setup
+            .mods
+            .push(Mod::number("ExtraSpirit", ModType::Base, extra_spirit).with_source(&source));
     }
 }
 
@@ -354,27 +453,32 @@ pub(super) fn build_skill(
     let types = setup.types.clone();
     let level = gem_level(skill, gem, env_level_bonus + supp_lvl);
     let quality = gem.and_then(|g| g.quality).unwrap_or(0) + supp_qual;
-    let mut all = vec![(skill, gem, level, quality)];
-    all.extend(linked.iter().map(|(s, g)| {
-        (
-            *s,
-            Some(*g),
-            gem_level(s, Some(g), 0.0),
-            g.quality.unwrap_or(0),
-        )
-    }));
+    let mut all = vec![(skill, gem, level, quality, true)];
+    for (support, support_gem) in &linked {
+        let sup_level = gem_level(support, Some(support_gem), 0.0);
+        add_support_level_mods(support, sup_level, &mut setup);
+        all.push((
+            *support,
+            Some(*support_gem),
+            sup_level,
+            support_gem.quality.unwrap_or(0),
+            false,
+        ));
+    }
     let ctx = EntryMergeCtx {
+        owner_name: &skill.name,
         base,
         types: &types,
         constants,
         collect_globals,
     };
-    for (entry_skill, entry_gem, entry_level, entry_quality) in all {
+    for (entry_skill, entry_gem, entry_level, entry_quality, is_active) in all {
         merge_entry_stat_sets(
             entry_skill,
             entry_gem,
             entry_level,
             entry_quality,
+            is_active,
             &ctx,
             &mut setup,
         );

@@ -68,7 +68,7 @@ fn game_data(spell_stats: &[SpellStat], support: &Value) -> Result<GameDataBundl
     let spell = json!({
         "id": "TestBoltPlayer", "name": "Test Bolt", "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
-        "damage_effectiveness": null, "skill_types": ["Spell", "Damage", "Fire"],
+        "damage_effectiveness": null, "skill_types": ["Spell", "Damage", "Fire", "HasReservation"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
         "levels": [{
             "level": 1, "level_requirement": 1, "cost": {},

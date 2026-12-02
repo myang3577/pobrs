@@ -165,6 +165,10 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         "attack critical damage bonus",
         nf(&["CritMultiplier"], ModFlags::ATTACK),
     ),
+    (
+        "critical damage bonus for attack damage",
+        nf(&["CritMultiplier"], ModFlags::ATTACK),
+    ),
     ("accuracy", n(&["Accuracy"])),
     ("accuracy rating", n(&["Accuracy"])),
     ("attack speed", nf(&["Speed"], ModFlags::ATTACK)),
@@ -266,6 +270,58 @@ pub(super) static KEYWORDS: &[(&str, KeywordFlags)] = &[
     ("for spells", KeywordFlags::SPELL),
     ("with hits", KeywordFlags::HIT),
     ("minions", KeywordFlags::MINION),
+];
+
+/// Weapon and hit modifier flag phrases (`modFlagList` upstream).
+pub(super) static WEAPON_MOD_FLAGS: &[(&str, ModFlags)] = &[
+    (
+        "with bows",
+        ModFlags::from_bits(ModFlags::BOW.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with crossbows",
+        ModFlags::from_bits(ModFlags::CROSSBOW.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with quarterstaves",
+        ModFlags::from_bits(ModFlags::STAFF.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with staves",
+        ModFlags::from_bits(ModFlags::STAFF.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with spears",
+        ModFlags::from_bits(ModFlags::SPEAR.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with maces",
+        ModFlags::from_bits(ModFlags::MACE.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with swords",
+        ModFlags::from_bits(ModFlags::SWORD.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with axes",
+        ModFlags::from_bits(ModFlags::AXE.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with claws",
+        ModFlags::from_bits(ModFlags::CLAW.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with daggers",
+        ModFlags::from_bits(ModFlags::DAGGER.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with flails",
+        ModFlags::from_bits(ModFlags::FLAIL.bits() | ModFlags::HIT.bits()),
+    ),
+    (
+        "with wands",
+        ModFlags::from_bits(ModFlags::WAND.bits() | ModFlags::HIT.bits()),
+    ),
 ];
 
 /// Phrases that make a mod conditional: `(phrase, condition, negated)` (`modTagList` upstream).

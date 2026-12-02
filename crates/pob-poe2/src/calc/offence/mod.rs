@@ -4,19 +4,21 @@
 
 mod ailments;
 mod dot;
+mod full_dps;
 mod mechanics;
 mod skill_cfg;
 
-use pob_core::build_xml::{BuildDocument, GemSpec};
-use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType};
+use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
+use pob_data_gen::game_data::{GameDataBundle, SkillLevelDef};
 
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
+use self::full_dps::compute_full_dps;
 use self::mechanics::{
-    ReloadStats, SpeedInput, apply_crossbow_ammo_mods, attack_hit_chance, base_damage, build_enemy,
-    compute_cooldown, crit_chance, crit_multiplier, crossbow_reload, is_self_cast, speed,
-    unarmed_weapon,
+    HitChanceResult, ReloadStats, SpeedInput, apply_crossbow_ammo_mods, attack_hit_chance,
+    base_damage, build_enemy, compute_cooldown, crossbow_reload, eval_crit, is_self_cast, round_to,
+    speed, unarmed_weapon,
 };
 use self::skill_cfg::{is_ranged_weapon, skill_cfg};
 use super::damage::{self, Damage, Enemy, HitPass, TYPES};
@@ -35,6 +37,7 @@ struct HandResult {
     pub hits: HitPass,
     pub acc_hit_chance: f64,
     pub hit_chance: f64,
+    pub uncapped_acc_hit: Option<f64>,
     pub speed: f64,
     pub cast_rate: f64,
     pub hit_time: f64,
@@ -146,18 +149,34 @@ fn eval_hand_pass(
     let cast_rate = spd;
     let time = if spd > 0.0 { 1.0 / spd } else { 0.0 };
 
-    let (acc_hit_chance, hit_chance) = if is_attack {
+    let hit_res = if is_attack {
         attack_hit_chance(ctx.env, ctx.db, &cfg)
     } else {
-        (100.0, 100.0)
+        HitChanceResult {
+            acc_hit: 100.0,
+            hit_chance: 100.0,
+            uncapped_acc_hit: None,
+        }
     };
+    let mut hand_db = ModDB::with_parent(ctx.db);
+    if let Some(uncapped) = hit_res.uncapped_acc_hit
+        && uncapped > 100.0
+    {
+        hand_db.add_mod(Mod::number(
+            "Multiplier:ExcessHitChance",
+            ModType::Base,
+            round_to(uncapped - 100.0, 2),
+        ));
+    }
     let base_crit = if is_attack {
         weapon.map_or(0.0, |w| w.crit_chance)
     } else {
         ctx.level_def.and_then(|l| l.crit_chance).unwrap_or(0.0)
     };
-    let crit_chance = crit_chance(ctx.env, ctx.db, &cfg, base_crit) * acc_hit_chance / 100.0;
-    let crit_multiplier = crit_multiplier(ctx.env, ctx.db, &cfg);
+    let (crit_chance, crit_multiplier) =
+        eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
+    let acc_hit_chance = hit_res.acc_hit;
+    let hit_chance = hit_res.hit_chance;
 
     let skill_base = base_damage(
         ctx.db,
@@ -189,6 +208,7 @@ fn eval_hand_pass(
         hits,
         acc_hit_chance,
         hit_chance,
+        uncapped_acc_hit: hit_res.uncapped_acc_hit,
         speed: spd,
         cast_rate,
         hit_time: time,
@@ -256,6 +276,9 @@ fn record_hand_outputs(
 ) {
     o.set("HitChance", comb.hit_chance);
     o.set("AccuracyHitChance", comb.acc_hit_chance);
+    if let Some(uncapped) = passes[0].uncapped_acc_hit {
+        o.set("AccuracyHitChanceUncapped", uncapped);
+    }
     o.set("Speed", comb.speed);
     o.set(
         "Time",
@@ -316,7 +339,12 @@ fn prepare_skill_setup<'a>(
         None,
         group_slot.map(str::to_owned),
     );
-    let level_bonus = base_db.sum(ModType::Base, &["GemLevel"], &base_cfg);
+    let default_offset = if main.gem.is_none() {
+        f64::from(main.default_level.saturating_sub(1))
+    } else {
+        0.0
+    };
+    let level_bonus = base_db.sum(ModType::Base, &["GemLevel"], &base_cfg) + default_offset;
     let setup = skill::build(main, data, constants, level_bonus);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
@@ -438,7 +466,14 @@ pub(super) fn calculate(
 ) {
     super::buffs::reserve_spirit(env, doc, data, constants, out);
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
-    if let Some(main) = skill::find_main_skill(doc, data).or_else(|| skill::default_attack(data)) {
+    if let Some(main) = skill::find_main_skill(doc, data).or_else(|| {
+        skill::default_attack(
+            data,
+            env.gear.weapon.as_ref().map(|w| w.kind.as_str()),
+            env.gear.offhand.as_ref().map(|w| w.kind.as_str()),
+            env.level,
+        )
+    }) {
         let slot = skill::active_groups(doc)
             .into_iter()
             .find(|g| {
@@ -452,65 +487,4 @@ pub(super) fn calculate(
     let (full_dps, full_dot_dps) = compute_full_dps(env, doc, data, constants, action_speed);
     out.set("FullDPS", full_dps);
     out.set("FullDotDPS", full_dot_dps);
-}
-
-fn compute_full_dps(
-    env: &Env,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-    action_speed: f64,
-) -> (f64, f64) {
-    let mut sum_hit_dps = 0.0;
-    let mut max_bleed: f64 = 0.0;
-    let mut max_ignite: f64 = 0.0;
-    let mut max_burning: f64 = 0.0;
-    let mut max_poison: f64 = 0.0;
-    let mut max_caustic: f64 = 0.0;
-    let mut sum_dot = 0.0;
-    let mut best_cull: f64 = 1.0;
-
-    for group in skill::active_groups(doc) {
-        if !group.include_in_full_dps {
-            continue;
-        }
-        let active_gems: Vec<(&SkillDef, &GemSpec)> = group
-            .gems
-            .iter()
-            .filter(|g| g.enabled)
-            .filter_map(|g| Some((skill::gem_skill(data, g).filter(|s| !s.is_support)?, g)))
-            .collect();
-        for (skill_def, gem) in active_gems {
-            let count = f64::from(gem.count.max(1));
-            let skill_entry = MainSkill {
-                skill: skill_def,
-                gem: Some(gem),
-                group_gems: &group.gems,
-            };
-            let summary = evaluate_skill(
-                env,
-                &skill_entry,
-                group.slot.as_deref(),
-                data,
-                constants,
-                action_speed,
-                None,
-            );
-            sum_hit_dps += summary.total_dps * count;
-            max_bleed = max_bleed.max(summary.bleed_dps);
-            max_ignite = max_ignite.max(summary.ignite_dps);
-            max_burning = max_burning.max(summary.burning_ground_dps);
-            max_poison = max_poison.max(summary.poison_dps);
-            max_caustic = max_caustic.max(summary.caustic_ground_dps);
-            if summary.dot_can_stack {
-                sum_dot += summary.total_dot * count;
-            } else {
-                sum_dot += summary.total_dot;
-            }
-            best_cull = best_cull.max(summary.cull_multiplier);
-        }
-    }
-    let full_dot = sum_dot + max_bleed + max_ignite + max_burning + max_poison + max_caustic;
-    let full_dps = (sum_hit_dps + full_dot) * best_cull;
-    (full_dps, full_dot)
 }

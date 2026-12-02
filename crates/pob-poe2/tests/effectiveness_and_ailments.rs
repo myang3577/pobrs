@@ -268,3 +268,61 @@ fn ailments_ignite_bleed_poison_combined_and_full_dps() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn parity_enemy_crit_excess_hit_bifurcate_and_default_bow() -> Result<(), String> {
+    let bases = json!([{
+        "name": "Test Bow", "item_type": "Bow", "tags": [],
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "weapon": {
+            "phys_min": 100, "phys_max": 100, "fire_min": 0, "fire_max": 0,
+            "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0,
+            "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 10.0,
+            "attack_rate_base": 1.5, "range": 11
+        }
+    }]);
+    let skills = json!([{
+        "id": "MeleeBowPlayer", "name": "Bow Shot", "is_support": false, "cast_time": null,
+        "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
+        "skill_types": ["Attack", "Projectile", "Bow"], "require_skill_types": [],
+        "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [
+            { "level": 1, "level_requirement": 0, "cost": {}, "reservation": {}, "base_multiplier": null },
+            { "level": 10, "level_requirement": 36, "cost": {}, "reservation": {}, "base_multiplier": 2.0 }
+        ],
+        "stat_sets": [{
+            "label": null, "base_flags": ["attack", "projectile"], "stat_keys": [], "constant_stats": [],
+            "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
+        }]
+    }]);
+    let items = r#"<Items activeItemSet="1">
+      <Item id="1">
+Rarity: Rare
+Test Quiver
+Test Bow
++5000 to Accuracy Rating
+      </Item>
+      <ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet>
+    </Items>"#;
+    let cfg = r#"<Input name="enemyEvasion" number="1000"/><Input name="enemyArmour" number="0"/><Input name="enemyDamageType" string="Untyped"/>
+      <Input name="customMods" string="Chance to Hit with Attacks can exceed 100%&#10;Gain additional Critical Hit Chance equal to 25% of excess chance to Hit with Attacks&#10;Your Critical Damage Bonus is 250%&#10;Bifurcates Critical Hits&#10;Hits have 25% reduced Critical Hit Chance against you&#10;Enemy Critical Hit Chance against you is Unlucky&#10;Hits against you have 40% reduced Critical Damage Bonus"/>"#;
+    let out = run_case(40, &bases, &skills, items, "", cfg)?;
+    let uncapped = out
+        .number("AccuracyHitChanceUncapped")
+        .ok_or("missing AccuracyHitChanceUncapped")?;
+    assert!(uncapped > 100.0, "uncapped={uncapped}");
+    let crit_mult = out
+        .number("CritMultiplier")
+        .ok_or("missing CritMultiplier")?;
+    assert!(crit_mult > 3.5, "crit_mult={crit_mult}");
+    let enemy_crit = out
+        .number("EnemyCritChance")
+        .ok_or("missing EnemyCritChance")?;
+    assert!(
+        (enemy_crit - 0.140_625).abs() < 1e-6,
+        "enemy_crit={enemy_crit}"
+    );
+    assert_eq!(out.number("CritExtraDamageReduction"), Some(40.0));
+    assert_eq!(out.number("PhysicalMinBase"), Some(200.0));
+    Ok(())
+}

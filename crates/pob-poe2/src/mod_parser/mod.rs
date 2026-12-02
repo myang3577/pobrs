@@ -9,12 +9,14 @@ mod scan;
 mod special;
 mod tables;
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, PerStatTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
 
 use forms::{Form, Parsed, parse_form};
 use scan::{scan, squash};
 use special::{parse_gem_level_line, parse_special_line};
-use tables::{CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS};
+use tables::{
+    CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS, WEAPON_MOD_FLAGS,
+};
 
 /// Result of parsing one modifier line.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -51,6 +53,15 @@ pub fn parse_mod(line: &str) -> ParseResult {
         };
     }
     if let Some(result) = parse_special(&lower) {
+        return result;
+    }
+    if let Some(rest) = lower.strip_prefix("attacks have ")
+        && let Some(parsed) = parse_form(rest)
+    {
+        let mut result = build_mods(parsed);
+        for m in &mut result.mods {
+            m.flags |= ModFlags::ATTACK;
+        }
         return result;
     }
     let Some(parsed) = parse_form(&lower) else {
@@ -157,6 +168,11 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         keywords |= *flags;
         line = rest;
     }
+    let mut mod_flags = ModFlags::NONE;
+    if let Some((flags, rest)) = scan(&line, WEAPON_MOD_FLAGS) {
+        mod_flags |= *flags;
+        line = rest;
+    }
     let mut tags = Vec::new();
     if let Some((slot, rest)) = scan(&line, SLOTS) {
         tags.push(ModTag::SlotName {
@@ -176,11 +192,50 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         });
         line = rest;
     }
+    if let Some((var, rest)) = take_affected_by(&line) {
+        tags.push(ModTag::Condition { var, neg: false });
+        line = rest;
+    }
     for m in mods {
+        m.flags |= mod_flags;
         m.keyword_flags |= keywords;
         m.tags.extend(tags.iter().cloned());
     }
     line
+}
+
+/// Reads trailing `while affected by <Skill Name>` conditions into `AffectedBy<Name>` tags.
+fn take_affected_by(line: &str) -> Option<(String, String)> {
+    const PREFIX: &str = " while affected by ";
+    let start = line.find(PREFIX)?;
+    let after = line.get(start + PREFIX.len()..)?.trim();
+    if after.is_empty()
+        || after.starts_with("a ")
+        || after.starts_with("an ")
+        || after.starts_with("any ")
+    {
+        return None;
+    }
+    let name: String = after
+        .split_whitespace()
+        .enumerate()
+        .map(|(idx, word)| {
+            if idx > 0
+                && matches!(
+                    word,
+                    "of" | "the" | "and" | "in" | "on" | "to" | "for" | "with"
+                )
+            {
+                word.to_owned()
+            } else {
+                let mut chars = word.chars();
+                chars
+                    .next()
+                    .map_or_default(|c| c.to_uppercase().chain(chars).collect())
+            }
+        })
+        .collect();
+    Some((format!("AffectedBy{name}"), line.get(..start)?.to_owned()))
 }
 
 /// Reads `per [N] [maximum] <stat>` and returns the tag and the line without the phrase.

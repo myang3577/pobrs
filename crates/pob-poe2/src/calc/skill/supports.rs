@@ -126,7 +126,7 @@ fn collect_support_bonuses(
     };
     let level = gem_level(support, Some(spec), 0.0);
     let quality = spec.quality.unwrap_or(0);
-    let stats = instance_stats(support, set, 0, level, quality, base_eff);
+    let stats = instance_stats(support, set, level, quality, base_eff);
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (stat, val) in stats {

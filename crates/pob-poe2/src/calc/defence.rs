@@ -69,6 +69,7 @@ pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     energy_shield_armour_evasion(env, out, &converted);
     block(env, out);
     movement(env, out);
+    super::config::apply_arcane_surge(env);
     regeneration(env, out);
     recharge(env, out);
 }

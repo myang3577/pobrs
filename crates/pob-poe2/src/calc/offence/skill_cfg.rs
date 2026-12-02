@@ -9,23 +9,6 @@ use pob_data_gen::game_data::SkillDef;
 use super::super::items::Weapon;
 use super::super::skill::{self, SkillSetup};
 
-/// Skill types that are keywords of a skill, with the keyword flag.
-const SKILL_KEYWORDS: [(&str, KeywordFlags); 13] = [
-    ("Physical", KeywordFlags::PHYSICAL),
-    ("Lightning", KeywordFlags::LIGHTNING),
-    ("Cold", KeywordFlags::COLD),
-    ("Fire", KeywordFlags::FIRE),
-    ("Chaos", KeywordFlags::CHAOS),
-    ("Attack", KeywordFlags::ATTACK),
-    ("Spell", KeywordFlags::SPELL),
-    ("Minion", KeywordFlags::MINION),
-    ("Aura", KeywordFlags::AURA),
-    ("AppliesCurse", KeywordFlags::CURSE),
-    ("Warcry", KeywordFlags::WARCRY),
-    ("Movement", KeywordFlags::MOVEMENT),
-    ("Vaal", KeywordFlags::VAAL),
-];
-
 pub(super) fn is_ranged_weapon(kind: &str) -> bool {
     matches!(kind, "Bow" | "Crossbow" | "Wand")
 }
@@ -35,7 +18,7 @@ fn weapon_flags(kind: &str) -> ModFlags {
     const RANGED: u64 = 0x2_0000_0000;
     const ONE_HAND: u64 = 0x4_0000_0000;
     const TWO_HAND: u64 = 0x8_0000_0000;
-    let kinds: [(&str, u64); 12] = [
+    let kinds: [(&str, u64); 13] = [
         ("Sword", 0x40_0000),
         ("Axe", 0x1_0000),
         ("Mace", 0x10_0000),
@@ -45,7 +28,8 @@ fn weapon_flags(kind: &str) -> ModFlags {
         ("Crossbow", 0x400_0000),
         ("Flail", 0x800_0000),
         ("Spear", 0x1000_0000),
-        ("Quarterstaff", 0x2000_0000),
+        ("Staff", 0x20_0000),
+        ("Quarterstaff", 0x20_0000),
         ("Talisman", 0x4000_0000),
         ("Wand", 0x80_0000),
     ];
@@ -159,14 +143,9 @@ fn keyword_flags_from_skill(
     flags: ModFlags,
     weapon: Option<&Weapon>,
 ) -> KeywordFlags {
-    let mut keywords = KeywordFlags::NONE;
+    let mut keywords = skill::keyword_flags_for_types(&setup.types);
     if skill_flags.contains("hit") {
         keywords |= KeywordFlags::HIT;
-    }
-    for (name, kw) in SKILL_KEYWORDS {
-        if setup.types.contains(name) {
-            keywords |= kw;
-        }
     }
     if weapon.is_some_and(|w| w.kind.contains("Bow")) && flags.contains(ModFlags::ATTACK) {
         keywords |= KeywordFlags::BOW;

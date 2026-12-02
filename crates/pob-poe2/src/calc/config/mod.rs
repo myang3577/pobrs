@@ -99,7 +99,6 @@ pub(super) fn apply_config(env: &mut Env, constants: Option<&GameConstantsBundle
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
 pub(super) fn apply_buff_effects(env: &mut Env) {
     apply_onslaught(env);
-    apply_arcane_surge(env);
     apply_consecrated_ground(env);
     apply_unholy_might(env);
     apply_rage(env);
@@ -326,7 +325,7 @@ fn apply_onslaught(env: &mut Env) {
     ]);
 }
 
-fn apply_arcane_surge(env: &mut Env) {
+pub(super) fn apply_arcane_surge(env: &mut Env) {
     let cfg = EvalConfig::default();
     if !(has_condition(env, "ArcaneSurge", &cfg)
         || has_condition(env, "AffectedByArcaneSurge", &cfg))
