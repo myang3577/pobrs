@@ -4,6 +4,45 @@ use std::collections::{BTreeSet, HashMap};
 
 use super::flags::{KeywordFlags, ModFlags};
 
+/// Facts about an equipped item that `ItemCondition` tags read (`PoB` `Item`).
+///
+/// The caller removes disabled modifier lines and lines of other variants before it fills the
+/// line lists.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemInfo {
+    /// Item name.
+    pub name: String,
+    /// Item type, for example `"Ring"` or `"Jewel"`.
+    pub item_type: String,
+    /// Rarity, for example `"RARE"`.
+    pub rarity: String,
+    /// Whether the item is corrupted.
+    pub corrupted: bool,
+    /// Whether the item is a Shaper item.
+    pub shaper: bool,
+    /// Whether the item is an Elder item.
+    pub elder: bool,
+    /// Explicit modifier lines.
+    pub explicit_lines: Vec<String>,
+    /// Enchant, scourge, implicit, and crucible modifier lines.
+    pub other_lines: Vec<String>,
+}
+
+/// Socket facts for `SocketedIn` tags.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SocketInfo {
+    /// Color of the socket: `R`, `G`, or `B`.
+    pub color: Option<String>,
+    /// Number of the socket in the item.
+    pub number: Option<u32>,
+    /// Number of Strength gems in the item (`strengthGems`).
+    pub strength_gems: u32,
+    /// Number of Dexterity gems in the item (`dexterityGems`).
+    pub dexterity_gems: u32,
+    /// Number of Intelligence gems in the item (`intelligenceGems`).
+    pub intelligence_gems: u32,
+}
+
 /// Context for one modifier query. `EvalConfig::default()` equals a `nil` `PoB` `cfg`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EvalConfig {
@@ -23,6 +62,19 @@ pub struct EvalConfig {
     pub slot_name: Option<String>,
     /// Item slot number of the skill being evaluated.
     pub slot_number: Option<u32>,
+    /// Name of the skill that a minion summons (`summonSkillName`).
+    pub summon_skill_name: Option<String>,
+    /// Skill part (`skillPart`).
+    pub skill_part: Option<u32>,
+    /// Base flags of the skill, for example `"spell"` (`baseFlags`).
+    pub base_flags: BTreeSet<String>,
+    /// Lowercase keywords for which the socketed gem matches (`calcLib.gemIsType`). It holds the
+    /// gem name, its tags, and derived keywords such as `elemental`.
+    pub gem_keywords: BTreeSet<String>,
+    /// Socket facts.
+    pub socket: SocketInfo,
+    /// Item of the query (`cfg.item`), used when the slot of an `ItemCondition` has no item.
+    pub item: Option<ItemInfo>,
     /// Name of the actor the query is for.
     pub actor: Option<String>,
     /// Skill-local conditions (`PoB` `skillCond`), checked after store conditions.

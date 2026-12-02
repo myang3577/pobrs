@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use super::config::EvalConfig;
 use super::eval_gate as gate;
+use super::eval_item as item;
 use super::eval_scale as scale;
 use super::store::ModStore;
 use super::tags::ModTag;
@@ -38,8 +39,26 @@ fn apply_tag(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig, value: &mut Mod
     match tag {
         ModTag::Multiplier(t) => scale::multiplier(ctx, t, cfg, value),
         ModTag::PerStat(t) => scale::per_stat(ctx, t, cfg, value),
+        ModTag::PercentStat(t) => scale::percent_stat(ctx, t, cfg, value),
         ModTag::DistanceRamp { ramp } => scale::distance_ramp(ramp, cfg, value),
+        ModTag::MeleeProximity { max_factor } => scale::melee_proximity(*max_factor, cfg, value),
+        ModTag::Limit { limit, limit_var } => {
+            scale::limit(ctx, (*limit, limit_var.as_deref()), cfg, value);
+            true
+        }
+        ModTag::GlobalEffect { .. }
+        | ModTag::GlobalLimit { .. }
+        | ModTag::Unscalable
+        | ModTag::SlotNumber { .. } => true,
+        _ => accepts(ctx, tag, cfg),
+    }
+}
+
+/// Returns `false` when a gating `tag` rejects the modifier. Other tags always accept.
+fn accepts(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig) -> bool {
+    match tag {
         ModTag::StatThreshold(t) => gate::stat_threshold(ctx, t, cfg),
+        ModTag::MultiplierThreshold(t) => gate::multiplier_threshold(ctx, t, cfg),
         ModTag::Condition { var, neg } => {
             gate::condition(ctx, std::slice::from_ref(var), *neg, cfg)
         }
@@ -47,14 +66,24 @@ fn apply_tag(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig, value: &mut Mod
         ModTag::ActorCondition { actor, var, neg } => {
             gate::actor_condition(ctx, actor.as_deref(), var.as_deref(), *neg, cfg)
         }
+        ModTag::ItemCondition(t) => item::item_condition(ctx, t, cfg),
+        ModTag::SocketedIn(t) => item::socketed_in(t, cfg),
+        _ => accepts_skill(ctx, tag, cfg),
+    }
+}
+
+/// Returns `false` when a flag, skill, or slot `tag` rejects the modifier.
+fn accepts_skill(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig) -> bool {
+    match tag {
         ModTag::ModFlagOr { mod_flags } => cfg.flags.intersects(*mod_flags),
-        ModTag::KeywordFlagOr { keyword_flags } => cfg.keyword_flags.intersects(*keyword_flags),
-        ModTag::SkillName { skill_names, neg } => gate::skill_name(skill_names, *neg, cfg),
+        ModTag::KeywordFlagAnd { keyword_flags } => cfg.keyword_flags.contains(*keyword_flags),
+        ModTag::SkillName(t) => gate::skill_name(ctx, t, cfg),
         ModTag::SkillId { skill_id } => cfg.skill_id.as_ref() == Some(skill_id),
         ModTag::SkillType { skill_type, neg } => cfg.skill_types.contains(skill_type) != *neg,
-        ModTag::SlotNumber { num } => cfg.slot_number == Some(*num),
+        ModTag::SkillPart { skill_parts, neg } => gate::skill_part(skill_parts, *neg, cfg),
+        ModTag::BaseFlag { base_flag, neg } => gate::base_flag(base_flag, *neg, cfg),
         ModTag::SlotName { slot_name, neg } => (cfg.slot_name.as_ref() == Some(slot_name)) != *neg,
-        ModTag::GlobalEffect { .. } | ModTag::GlobalLimit { .. } | ModTag::Unscalable => true,
+        _ => true,
     }
 }
 

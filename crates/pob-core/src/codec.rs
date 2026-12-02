@@ -83,15 +83,18 @@ pub fn decode_share_code(code: &str) -> Result<String, CodecError> {
         .decode(normalized)
         .map_err(CodecError::Base64)?;
 
-    let mut xml = String::new();
-    let read = ZlibDecoder::new(compressed.as_slice())
+    // Read bytes, not a string: the size cap can cut a UTF-8 character, and that must not look
+    // like a decompression error.
+    let mut bytes = Vec::new();
+    ZlibDecoder::new(compressed.as_slice())
         .take(MAX_DECODED_XML_BYTES + 1)
-        .read_to_string(&mut xml)
+        .read_to_end(&mut bytes)
         .map_err(CodecError::Decompress)?;
-    if read as u64 > MAX_DECODED_XML_BYTES {
+    if bytes.len() as u64 > MAX_DECODED_XML_BYTES {
         return Err(CodecError::TooLarge);
     }
-    Ok(xml)
+    String::from_utf8(bytes)
+        .map_err(|e| CodecError::Decompress(io::Error::new(io::ErrorKind::InvalidData, e)))
 }
 
 /// Encodes build XML as a `PoB` share code.
@@ -159,6 +162,36 @@ mod tests {
         let not_zlib = URL_SAFE.encode(b"plain text");
         assert!(matches!(
             decode_share_code(&not_zlib),
+            Err(CodecError::Decompress(_))
+        ));
+    }
+
+    #[test]
+    fn rejects_decompression_bomb() {
+        let size = usize::try_from(MAX_DECODED_XML_BYTES).unwrap_or(0) + 1024 * 1024;
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+        let chunk = vec![b'a'; 64 * 1024];
+        let mut written = 0;
+        while written < size {
+            assert!(encoder.write_all(&chunk).is_ok());
+            written += chunk.len();
+        }
+        let compressed = encoder.finish().unwrap_or_default();
+        assert!(compressed.len() < 1024 * 1024);
+        let code = URL_SAFE.encode(compressed);
+        assert!(matches!(
+            decode_share_code(&code),
+            Err(CodecError::TooLarge)
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_utf8_as_decompress_error() {
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+        assert!(encoder.write_all(&[0xff, 0xfe]).is_ok());
+        let code = URL_SAFE.encode(encoder.finish().unwrap_or_default());
+        assert!(matches!(
+            decode_share_code(&code),
             Err(CodecError::Decompress(_))
         ));
     }

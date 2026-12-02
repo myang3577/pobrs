@@ -227,8 +227,95 @@ fn reports_structural_errors() {
     ));
     assert!(matches!(
         BuildDocument::parse(
-            r#"<PathOfBuilding><Build/><Config><Input name="a"/></Config></PathOfBuilding>"#
+            r#"<PathOfBuilding><Build/><Config><Input number="1"/></Config></PathOfBuilding>"#
         ),
         Err(BuildXmlError::MissingAttribute { .. })
     ));
+}
+
+#[test]
+fn rejects_non_finite_floats() {
+    for value in ["NaN", "inf", "-inf", "infinity"] {
+        let config = format!(
+            r#"<PathOfBuilding><Build/><Config><Input name="a" number="{value}"/></Config></PathOfBuilding>"#
+        );
+        assert!(matches!(
+            BuildDocument::parse(&config),
+            Err(BuildXmlError::InvalidValue {
+                attribute: "number",
+                ..
+            })
+        ));
+        let range = format!(
+            r#"<PathOfBuilding><Build/><Items><Item id="1">x<ModRange id="1" range="{value}"/></Item></Items></PathOfBuilding>"#
+        );
+        assert!(matches!(
+            BuildDocument::parse(&range),
+            Err(BuildXmlError::InvalidValue {
+                attribute: "range",
+                ..
+            })
+        ));
+    }
+}
+
+#[test]
+fn clamps_poe2_level_only() -> TestResult {
+    let level = |root: &str, level: &str| -> Result<u32, BuildXmlError> {
+        let xml = format!(r#"<{root}><Build level="{level}"/></{root}>"#);
+        Ok(parse(&xml)?.meta.level)
+    };
+    assert_eq!(level("PathOfBuilding2", "250")?, 100);
+    assert_eq!(level("PathOfBuilding2", "0")?, 1);
+    assert_eq!(level("PathOfBuilding2", "42")?, 42);
+    assert_eq!(level("PathOfBuilding", "250")?, 250);
+    Ok(())
+}
+
+#[test]
+fn ignores_inputs_without_a_value() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build/><Config>
+        <Input name="a"/><Placeholder name="b"/><Input name="c" boolean="true"/>
+    </Config></PathOfBuilding>"#;
+    let doc = parse(xml)?;
+    let set = &doc.config_sets[0];
+    assert_eq!(set.inputs.len(), 1);
+    assert_eq!(set.inputs[0].name(), "c");
+    assert_eq!(set.placeholders, [] as [ConfigInput; 0]);
+    Ok(())
+}
+
+#[test]
+fn rejects_xml_node_bombs() {
+    let xml = format!(
+        "<PathOfBuilding><Build/><Notes>{}</Notes></PathOfBuilding>",
+        "<a/>".repeat(1_100_000)
+    );
+    assert!(matches!(
+        BuildDocument::parse(&xml),
+        Err(BuildXmlError::Xml(_))
+    ));
+}
+
+#[test]
+fn treats_lua_nil_optional_attributes_as_absent() -> TestResult {
+    let xml = r#"<PathOfBuilding2>
+        <Build level="90"/>
+        <Tree activeSpec="1">
+            <Spec classId="1" ascendClassId="0" secondaryAscendClassId="nil"/>
+        </Tree>
+        <Skills activeSkillSet="1">
+            <SkillSet id="1">
+                <Skill enabled="true" mainActiveSkill="nil" mainActiveSkillCalcs="nil">
+                    <Gem nameSpec="Spark" level="20" quality="0" count="nil"/>
+                </Skill>
+            </SkillSet>
+        </Skills>
+    </PathOfBuilding2>"#;
+    let doc = parse(xml)?;
+    assert_eq!(doc.specs[0].secondary_ascend_class_id, 0);
+    let group = &doc.skill_sets[0].groups[0];
+    assert_eq!(group.main_active_skill, 1);
+    assert_eq!(group.gems[0].count, 1);
+    Ok(())
 }

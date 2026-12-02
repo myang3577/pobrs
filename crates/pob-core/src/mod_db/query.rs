@@ -8,7 +8,7 @@ use std::iter;
 use super::config::EvalConfig;
 use super::eval::{GlobalLimits, eval_mod};
 use super::flags::KeywordFlags;
-use super::scale::round_places;
+use super::scale::{floor_places, round_places};
 use super::store::ModStore;
 use super::types::{Mod, ModType, ModValue};
 
@@ -108,20 +108,38 @@ pub(crate) fn more(level: &dyn ModStore, names: &[&str], cfg: &EvalConfig) -> f6
 fn more_level(ctx: &dyn ModStore, level: &dyn ModStore, names: &[&str], cfg: &EvalConfig) -> f64 {
     let mut limits = new_limits(level);
     let mut result = 1.0;
+    // As upstream, the precision carries over to the names after the first high-precision one.
+    let mut precision: Option<i32> = None;
     for name in names {
         let mut name_result = 1.0;
         visit(level, name, Some(ModType::More), cfg, &mut |m| {
             let value = value_of(ctx, m, cfg, limits.as_mut());
             let percent = value.and_then(|v| v.as_number()).unwrap_or(0.0);
             name_result *= 1.0 + percent / 100.0;
+            precision = precision.max(high_precision(ctx, &m.name, m.mod_type));
         });
-        result *= round_places(name_result, 2);
+        result = match precision {
+            Some(places) => floor_places(result * name_result, places),
+            None => result * round_places(name_result, 2),
+        };
     }
     result
         * level
             .state()
             .parent
             .map_or(1.0, |p| more_level(ctx, p, names, cfg))
+}
+
+/// Returns the high-precision places for a modifier from the first store in the chain of `ctx`
+/// that has an entry (`data.highPrecisionMods`).
+pub(crate) fn high_precision(ctx: &dyn ModStore, name: &str, mod_type: ModType) -> Option<i32> {
+    iter::successors(Some(ctx), |s| s.state().parent).find_map(|s| {
+        s.state()
+            .high_precision
+            .get(name)
+            .and_then(|by_type| by_type.get(&mod_type))
+            .copied()
+    })
 }
 
 /// Returns `true` when any `Flag` modifier is set (`PoB` `FlagInternal`).
@@ -297,6 +315,17 @@ pub(crate) fn find_actor<'a>(store: &'a dyn ModStore, name: &str) -> Option<&'a 
         .find_map(|s| s.state().actors.get(name).copied())
 }
 
+/// Looks up an actor store. `None` names `store` itself.
+pub(crate) fn resolve_actor<'a>(
+    store: &'a dyn ModStore,
+    actor: Option<&str>,
+) -> Option<&'a dyn ModStore> {
+    match actor {
+        None => Some(store),
+        Some(name) => find_actor(store, name),
+    }
+}
+
 /// Reads a condition (`PoB` `GetCondition`). `no_mod` skips `Condition:` flag modifiers.
 pub(crate) fn get_condition(
     store: &dyn ModStore,
@@ -336,6 +365,22 @@ pub(crate) fn get_multiplier(
     }
     let extra = cfg.multipliers.get(var).copied().unwrap_or(0.0);
     own + parent + extra + sum(store, ModType::Base, &[&mod_name], cfg)
+}
+
+/// Sums the multipliers in `var_list`, or reads `var` when the list is empty.
+pub(crate) fn multiplier_sum(
+    store: &dyn ModStore,
+    var: &str,
+    var_list: &[String],
+    cfg: &EvalConfig,
+) -> f64 {
+    if var_list.is_empty() {
+        return get_multiplier(store, var, cfg, false);
+    }
+    var_list
+        .iter()
+        .map(|var| get_multiplier(store, var, cfg, false))
+        .sum()
 }
 
 /// Reads a stat from the store chain, then `cfg.stats`, else 0 (`PoB` `GetStat`).

@@ -2,7 +2,11 @@
 # The generated ruff config of a Python repository ignores the ruff rule CPY001, and typos
 # reads its prefix CPY as a misspelling.
 [default.extend-words]
+implicits = "implicits"
+explicits = "explicits"
 CPY = "CPY"
 
 [default.extend-identifiers]
+implicits = "implicits"
+explicits = "explicits"
 CPY001 = "CPY001"

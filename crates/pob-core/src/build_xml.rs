@@ -20,6 +20,12 @@ use serde::{Deserialize, Serialize};
 use self::attrs::{child, elements, flag, parse, parse_or, required, text};
 use crate::Game;
 
+/// Maximum number of XML nodes. It protects against node bombs. Real builds use well under 100,000.
+const MAX_XML_NODES: u32 = 1_000_000;
+
+/// Highest `PoE` 2 character level that upstream `Build.lua` accepts.
+const MAX_POE2_LEVEL: u32 = 100;
+
 /// Error returned when build XML cannot be parsed.
 #[derive(Debug)]
 pub enum BuildXmlError {
@@ -114,7 +120,7 @@ pub struct BuildDocument {
 /// Attributes and stats of the `<Build>` element.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BuildMeta {
-    /// Character level (`level`). Defaults to 1.
+    /// Character level (`level`). Defaults to 1. `PoE` 2 files clamp it to 1 to 100.
     pub level: u32,
     /// Upstream target version (`targetVersion`), for example `3_0`.
     pub target_version: Option<String>,
@@ -368,7 +374,12 @@ impl BuildDocument {
     /// Returns [`BuildXmlError`] if the XML is malformed, the root element is unknown, the
     /// `<Build>` element is missing, or a required attribute is missing or invalid.
     pub fn parse(xml: &str) -> Result<Self, BuildXmlError> {
-        let doc = roxmltree::Document::parse(xml).map_err(BuildXmlError::Xml)?;
+        let options = roxmltree::ParsingOptions {
+            nodes_limit: MAX_XML_NODES,
+            ..roxmltree::ParsingOptions::default()
+        };
+        let doc =
+            roxmltree::Document::parse_with_options(xml, options).map_err(BuildXmlError::Xml)?;
         let root = doc.root_element();
         let game = match root.tag_name().name() {
             "PathOfBuilding" => Game::Poe1,
@@ -394,7 +405,7 @@ impl BuildDocument {
         };
         Ok(Self {
             game,
-            meta: read_meta(build)?,
+            meta: read_meta(build, game)?,
             active_spec,
             specs,
             active_skill_set,
@@ -409,7 +420,7 @@ impl BuildDocument {
     }
 }
 
-fn read_meta(build: Node<'_, '_>) -> Result<BuildMeta, BuildXmlError> {
+fn read_meta(build: Node<'_, '_>, game: Game) -> Result<BuildMeta, BuildXmlError> {
     let main_socket_group = match parse(build, "mainSkillIndex")? {
         Some(index) => index,
         None => parse_or(build, "mainSocketGroup", 1)?,
@@ -418,8 +429,14 @@ fn read_meta(build: Node<'_, '_>) -> Result<BuildMeta, BuildXmlError> {
     for stat in elements(build).filter(|n| n.has_tag_name("PlayerStat")) {
         player_stats.insert(required(stat, "stat")?, required(stat, "value")?);
     }
+    let level = parse_or(build, "level", 1)?;
     Ok(BuildMeta {
-        level: parse_or(build, "level", 1)?,
+        // Only upstream `PoB` 2 clamps the level while loading (`Build.lua`).
+        level: if game == Game::Poe2 {
+            level.clamp(1, MAX_POE2_LEVEL)
+        } else {
+            level
+        },
         target_version: text(build, "targetVersion"),
         class_name: text(build, "className"),
         ascend_class_name: text(build, "ascendClassName"),

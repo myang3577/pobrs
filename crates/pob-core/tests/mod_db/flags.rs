@@ -57,20 +57,25 @@ fn keyword_flags_match_all_with_match_all_bit() {
 }
 
 #[test]
-fn keyword_flag_or_tag() {
-    let tag = ModTag::KeywordFlagOr {
+fn keyword_flag_and_tag_requires_all_bits() {
+    let tag = ModTag::KeywordFlagAnd {
         keyword_flags: KeywordFlags::AURA | KeywordFlags::CURSE,
     };
     let db = db_with(&[base("Effect", 4.0).with_tag(tag)]);
-    let with = EvalConfig {
-        keyword_flags: KeywordFlags::CURSE,
-        ..EvalConfig::default()
+    let sum = |kw| {
+        let cfg = EvalConfig {
+            keyword_flags: kw,
+            ..EvalConfig::default()
+        };
+        db.sum(ModType::Base, &["Effect"], &cfg)
     };
-    assert!(close(db.sum(ModType::Base, &["Effect"], &with), 4.0));
+    assert!(close(sum(KeywordFlags::AURA | KeywordFlags::CURSE), 4.0));
     assert!(close(
-        db.sum(ModType::Base, &["Effect"], &EvalConfig::default()),
-        0.0
+        sum(KeywordFlags::AURA | KeywordFlags::CURSE | KeywordFlags::FIRE),
+        4.0
     ));
+    assert!(close(sum(KeywordFlags::CURSE), 0.0));
+    assert!(close(sum(KeywordFlags::NONE), 0.0));
 }
 
 #[test]
@@ -83,6 +88,35 @@ fn flag_bit_helpers() {
     assert_eq!((flags & ModFlags::HIT).bits(), 0x4);
     assert_eq!(ModFlags::from_bits(0x600), ModFlags::SOURCE_MASK);
     assert_eq!(ModFlags::POE2_WEAPON_MASK.bits(), 0xF_5FFF_0000);
+}
+
+#[test]
+fn poe2_weapon_flags_fill_the_weapon_mask() {
+    let types = ModFlags::AXE
+        | ModFlags::BOW
+        | ModFlags::CLAW
+        | ModFlags::DAGGER
+        | ModFlags::MACE
+        | ModFlags::STAFF
+        | ModFlags::SWORD
+        | ModFlags::WAND
+        | ModFlags::UNARMED
+        | ModFlags::FISHING
+        | ModFlags::CROSSBOW
+        | ModFlags::FLAIL
+        | ModFlags::SPEAR
+        | ModFlags::TALISMAN;
+    let classes = ModFlags::POE2_WEAPON_MELEE
+        | ModFlags::POE2_WEAPON_RANGED
+        | ModFlags::POE2_WEAPON_1H
+        | ModFlags::POE2_WEAPON_2H;
+    assert_eq!(ModFlags::CROSSBOW.bits(), 0x0400_0000);
+    assert_eq!(ModFlags::TALISMAN.bits(), 0x4000_0000);
+    assert_eq!(ModFlags::POE2_WEAPON_2H.bits(), 0x8_0000_0000);
+    // Upstream `WeaponMask` has no Warstaff bit.
+    assert!(ModFlags::POE2_WEAPON_MASK.contains(types));
+    assert!(!ModFlags::POE2_WEAPON_MASK.intersects(ModFlags::WARSTAFF));
+    assert!(ModFlags::POE2_WEAPON_MASK.contains(classes));
 }
 
 #[test]

@@ -3,7 +3,7 @@
 use roxmltree::Node;
 
 use super::BuildXmlError;
-use super::attrs::{elements, flag, own_text, parse, parse_or, required, text};
+use super::attrs::{elements, flag, own_text, parse, parse_or, required, required_finite, text};
 use super::{ItemSet, ModRange, RawItem, SlotAssignment};
 
 /// Items section values: active item set ID, items, and item sets.
@@ -69,7 +69,7 @@ fn read_item(node: Node<'_, '_>) -> Result<RawItem, BuildXmlError> {
             .map(|range| {
                 Ok(ModRange {
                     id: required(range, "id")?,
-                    range: required(range, "range")?,
+                    range: required_finite(range, "range")?,
                 })
             })
             .collect::<Result<_, BuildXmlError>>()?,

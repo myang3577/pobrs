@@ -1,9 +1,11 @@
 //! Gating tags that accept or reject a modifier without changing its value.
 
+use std::iter;
+
 use super::config::EvalConfig;
 use super::query;
 use super::store::ModStore;
-use super::tags::StatThresholdTag;
+use super::tags::{MultiplierThresholdTag, SkillNameTag, StatThresholdTag};
 
 /// Checks `Condition` and `ConditionList`: any listed condition holds, inverted by `neg`.
 pub(crate) fn condition(ctx: &dyn ModStore, vars: &[String], neg: bool, cfg: &EvalConfig) -> bool {
@@ -42,9 +44,70 @@ pub(crate) fn stat_threshold(ctx: &dyn ModStore, tag: &StatThresholdTag, cfg: &E
     }
 }
 
+/// Checks `MultiplierThreshold`. Upstream rejects on `equals` when the values differ, and on
+/// the plain lower bound as well.
+pub(crate) fn multiplier_threshold(
+    ctx: &dyn ModStore,
+    tag: &MultiplierThresholdTag,
+    cfg: &EvalConfig,
+) -> bool {
+    let Some(target) = query::resolve_actor(ctx, tag.actor.as_deref()) else {
+        return false;
+    };
+    let threshold_target = match tag.threshold_actor.as_deref() {
+        None => target,
+        Some(name) => match query::find_actor(ctx, name) {
+            Some(actor) => actor,
+            None => return false,
+        },
+    };
+    let mult = query::multiplier_sum(target, &tag.var, &tag.var_list, cfg);
+    let threshold = tag.threshold.unwrap_or_else(|| {
+        tag.threshold_var.as_deref().map_or(0.0, |var| {
+            query::get_multiplier(threshold_target, var, cfg, false)
+        })
+    });
+    !((tag.upper && mult > threshold)
+        || (tag.equals && (mult - threshold).abs() > f64::EPSILON)
+        || (!tag.upper && mult < threshold))
+}
+
+/// Looks up the game ID of a gem name (`calcLib.getGameIdFromGemName(name, true)`).
+fn game_id<'a>(ctx: &'a dyn ModStore, name: &str) -> Option<&'a str> {
+    let lower = name.to_lowercase();
+    iter::successors(Some(ctx), |s| s.state().parent)
+        .find_map(|s| s.state().gem_game_ids.get(&lower))
+        .map(String::as_str)
+}
+
 /// Checks `SkillName` ignoring case.
-pub(crate) fn skill_name(names: &[String], neg: bool, cfg: &EvalConfig) -> bool {
-    let current = cfg.skill_name.as_deref().unwrap_or("").to_lowercase();
-    let matched = names.iter().any(|name| name.to_lowercase() == current);
-    matched != neg
+pub(crate) fn skill_name(ctx: &dyn ModStore, tag: &SkillNameTag, cfg: &EvalConfig) -> bool {
+    let current = if tag.summon_skill {
+        cfg.summon_skill_name.as_deref()
+    } else {
+        cfg.skill_name.as_deref()
+    }
+    .unwrap_or("");
+    let matched = if tag.include_transfigured {
+        let wanted = game_id(ctx, current).unwrap_or("");
+        tag.skill_names
+            .iter()
+            .any(|name| game_id(ctx, name) == Some(wanted))
+    } else {
+        let current = current.to_lowercase();
+        tag.skill_names
+            .iter()
+            .any(|name| name.to_lowercase() == current)
+    };
+    matched != tag.neg
+}
+
+/// Checks `SkillPart`.
+pub(crate) fn skill_part(parts: &[u32], neg: bool, cfg: &EvalConfig) -> bool {
+    cfg.skill_part.is_some_and(|part| parts.contains(&part)) != neg
+}
+
+/// Checks `BaseFlag`.
+pub(crate) fn base_flag(flag: &str, neg: bool, cfg: &EvalConfig) -> bool {
+    cfg.base_flags.contains(flag) != neg
 }
