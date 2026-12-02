@@ -125,6 +125,7 @@ fn make_skill(
         }],
         quality_stats,
         stat_sets,
+        base_mods: Vec::new(),
     }
 }
 
@@ -187,6 +188,7 @@ fn override_spell_skill() -> SkillDef {
                 values: vec![100.0, 100.0],
             }],
             stat_map,
+            base_mods: Vec::new(),
         }],
     )
 }
@@ -230,6 +232,7 @@ fn spirit_aura_skill() -> SkillDef {
                 ..StatLevelDef::default()
             }],
             stat_map,
+            base_mods: Vec::new(),
         }],
     );
     skill.cast_time = None;
@@ -258,6 +261,7 @@ fn plain_stat_set(
             ..StatLevelDef::default()
         }],
         stat_map,
+        base_mods: Vec::new(),
     }
 }
 

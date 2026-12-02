@@ -1,4 +1,4 @@
--- Shared JSON encoding for upstream `statMap` tables, used by export_constants.lua and
+-- Shared JSON encoding for upstream `statMap` and `baseMods` tables, used by export_constants.lua and
 -- export_game_data.lua. Load it with `dofile` from the directory of the running script.
 --
 -- Callers set `codec.skill_type_names` (numeric `SkillType` value -> name) before encoding.
@@ -224,6 +224,25 @@ function codec.encode_stat_map(map)
 		parts[#parts + 1] = str(stat) .. ":" .. encode_entry(stat, map[stat])
 	end
 	return "{" .. table.concat(parts, ",") .. "}", #parts
+end
+
+-- Returns the JSON array of a `baseMods` list and its mod count. Both are `nil` for an empty list
+-- so callers can omit the field. A mod without a usable type is skipped and counted, as in a
+-- `statMap` entry.
+function codec.encode_mod_list(list)
+	local mods = {}
+	for _, mod in ipairs(list or {}) do
+		assert(mod.name, "baseMods entry without a name")
+		if type(mod.type) ~= "string" then
+			codec.invalid_count = codec.invalid_count + 1
+		else
+			mods[#mods + 1] = encode_mod(mod)
+		end
+	end
+	if #mods == 0 then
+		return nil, 0
+	end
+	return "[" .. table.concat(mods, ",") .. "]", #mods
 end
 
 return codec
