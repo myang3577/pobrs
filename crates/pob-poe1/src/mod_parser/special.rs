@@ -7,6 +7,7 @@ use super::real_mods::REAL_SPECIALS;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
 use super::tables::{DAMAGE_TYPES, damage_type};
+use super::utility_specials::UTILITY_SPECIALS;
 
 pub(super) type Build = fn(&Captures) -> Vec<Mod>;
 
@@ -358,6 +359,7 @@ pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
         .iter()
         .chain(EXTRA)
         .chain(REAL_SPECIALS)
+        .chain(UTILITY_SPECIALS)
         .find_map(|(template, build)| {
             let (caps, used) = match_template(line, template)?;
             (used == line.len()).then(|| build(&caps))

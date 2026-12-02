@@ -111,6 +111,13 @@ pub(super) static TAGS: &[F] = &[
     F::flag("if you've killed recently").tags(&[T::Cond("KilledRecently")]),
     F::flag("if you have killed recently").tags(&[T::Cond("KilledRecently")]),
     F::flag("if you haven't killed recently").tags(&[T::NotCond("KilledRecently")]),
+    F::flag("if you haven't been hit recently").tags(&[T::NotCond("BeenHitRecently")]),
+    F::flag("if you've stopped taking damage over time recently")
+        .tags(&[T::Cond("StoppedTakingDamageOverTimeRecently")]),
+    F::flag("while moving").tags(&[T::Cond("Moving")]),
+    F::flag("while on caustic ground").tags(&[T::Cond("OnCausticGround")]),
+    F::flag("on burning ground").tags(&[T::Cond("OnBurningGround")]),
+    F::flag("while on burning ground").tags(&[T::Cond("OnBurningGround")]),
     F::flag("if you've been hit recently").tags(&[T::Cond("BeenHitRecently")]),
     F::flag("if you have been hit recently").tags(&[T::Cond("BeenHitRecently")]),
     F::flag("against chilled enemies").tags(&[T::EnemyCond("Chilled")]),

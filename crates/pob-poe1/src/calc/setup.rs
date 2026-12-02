@@ -278,6 +278,13 @@ pub(super) fn build_env<'a>(
         .unwrap_or("None");
     constants::add_bandit(&mut db, bandit);
     let mut parser = ModParser::new();
+    constants::add_pantheons(
+        &mut db,
+        &mut parser,
+        &config,
+        doc.meta.pantheon_major_god.as_deref(),
+        doc.meta.pantheon_minor_god.as_deref(),
+    );
     for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
         let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
         add_node(&mut db, &mut parser, node, replaced);

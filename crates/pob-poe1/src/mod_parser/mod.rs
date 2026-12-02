@@ -19,6 +19,7 @@ pub(crate) mod spec;
 mod special;
 mod tables;
 mod tags;
+mod utility_specials;
 
 use std::collections::HashMap;
 
