@@ -1,0 +1,104 @@
+//! Area of effect radius and melee weapon range outputs.
+
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+
+use super::{ExtraOffenceInput, mod_mult_full};
+use crate::calc::output::CalcOutput;
+
+fn calc_area_mod(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
+    let inc = 1.0 + db.sum(ModType::Inc, &["AreaOfEffect", "AreaOfEffectPrimary"], cfg) / 100.0;
+    let more = db
+        .more(&["AreaOfEffect", "AreaOfEffectPrimary"], cfg)
+        .max(0.0);
+    let base_pct = (inc * 100.0).round();
+    let final_pct = (more * 100.0).round();
+    let prod = base_pct * final_pct / 100.0;
+    let pct = if prod >= 0.0 {
+        prod.floor()
+    } else {
+        prod.ceil()
+    };
+    pct.max(0.0) / 100.0
+}
+
+fn calc_radius(base_radius: f64, area_mod: f64, radius_mod: f64) -> f64 {
+    let pct = ((100.0 * area_mod.sqrt()).floor() * radius_mod).floor();
+    (base_radius * pct / 100.0).floor()
+}
+
+fn melee_hand_range(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, offhand: bool) -> f64 {
+    let weapon = if offhand {
+        inp.env.gear.offhand.as_ref()
+    } else {
+        inp.env.gear.weapon.as_ref()
+    };
+    if let Some(w) = weapon {
+        w.range
+            + inp.db.sum(ModType::Base, &["MeleeWeaponRange"], cfg)
+            + 10.0 * inp.db.sum(ModType::Base, &["MeleeWeaponRangeMetre"], cfg)
+    } else {
+        6.0 + inp.db.sum(ModType::Base, &["UnarmedRange"], cfg)
+            + 10.0 * inp.db.sum(ModType::Base, &["UnarmedRangeMetre"], cfg)
+    }
+}
+
+fn melee_weapon_range(inp: &ExtraOffenceInput<'_>) -> f64 {
+    let mut range = 100.0_f64;
+    if !inp.passes.is_empty() {
+        range = range.min(melee_hand_range(inp, &inp.passes[0].cfg, false));
+    }
+    if inp.passes.len() == 2 {
+        range = range.min(melee_hand_range(inp, &inp.passes[1].cfg, true));
+    }
+    range
+}
+
+pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+    let cfg = &inp.passes[0].cfg;
+    let is_melee = inp.setup.skill_flags.contains("melee");
+    if is_melee && inp.setup.types.contains("MeleeSingleTarget") {
+        let range = melee_weapon_range(inp) + 2.0;
+        out.set("WeaponRange", range);
+        out.set("WeaponRangeMetre", range / 10.0);
+        out.set(
+            "StrikeTargets",
+            1.0 + inp.db.sum(ModType::Base, &["AdditionalStrikeTarget"], cfg),
+        );
+    }
+
+    let use_weapon_range = inp
+        .setup
+        .data
+        .get("radiusIsWeaponRange")
+        .is_some_and(|v| *v != 0.0);
+    let base_radius = if use_weapon_range {
+        let mut r = 0.0_f64;
+        if inp.env.gear.weapon.is_some() || inp.is_attack {
+            r = r.max(melee_hand_range(inp, cfg, false));
+        }
+        if inp.passes.len() == 2 {
+            r = r.max(melee_hand_range(inp, &inp.passes[1].cfg, true));
+        }
+        Some(r + 2.0)
+    } else {
+        inp.setup.data.get("radius").copied()
+    };
+
+    let has_area = inp.setup.skill_flags.contains("area")
+        || base_radius.is_some()
+        || (inp.setup.skill_flags.contains("mine") && inp.setup.types.contains("Aura"));
+    if !has_area {
+        return;
+    }
+
+    let area_mod = calc_area_mod(inp.db, cfg);
+    out.set("AreaOfEffectMod", area_mod);
+    if let Some(radius) = base_radius {
+        let extra = inp.setup.data.get("radiusExtra").copied().unwrap_or(0.0);
+        let full_base = radius + extra + inp.db.sum(ModType::Base, &["AreaOfEffect"], cfg);
+        let radius_mod = mod_mult_full(inp.db, cfg, &["AreaOfEffectRadius"]);
+        let final_radius = calc_radius(full_base, area_mod, radius_mod);
+        out.set("AreaOfEffectRadius", final_radius);
+        out.set("AreaOfEffectRadiusMetres", final_radius / 10.0);
+    }
+}

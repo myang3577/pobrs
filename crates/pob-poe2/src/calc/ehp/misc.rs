@@ -289,7 +289,38 @@ pub(super) fn stun_avoid_chance(env: &Env, out: &mut CalcOutput, total_taken_hit
         not_avoided *= 0.5;
     }
     out.set("StunAvoidChance", 100.0 - not_avoided);
+    out.set(
+        "InterruptStunAvoidChance",
+        sum(env, &["AvoidInterruptStun"]).min(100.0),
+    );
+    self_stun_chance(env, out, not_avoided);
     stun_durations(env, out, 100.0 - not_avoided >= 100.0);
+}
+
+fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
+    let thresh = number(out, "StunThreshold");
+    if thresh <= 0.0 {
+        out.set("SelfStunChance", 0.0);
+        return;
+    }
+    let cat = env.config.text("enemyDamageType").unwrap_or("Average");
+    let mut eff_dmg = number(out, "totalTakenHit") + number(out, "PhysicalTakenHit") * 0.25;
+    let phys_mult = env.misc("PhysicalStunMult", 1.0);
+    let melee_mult = env.misc("MeleeStunMult", 0.33);
+    if cat == "Average" {
+        eff_dmg *= phys_mult;
+    } else {
+        eff_dmg *= phys_mult * (1.0 + melee_mult * 3.0) / 4.0;
+    }
+    let base_mult = env.misc("StunBaseMult", 200.0);
+    let min_needed = env.misc("MinStunChanceNeeded", 20.0);
+    let base_chance = (base_mult * eff_dmg / thresh).min(100.0);
+    let self_stun = if base_chance > min_needed {
+        base_chance * not_avoided / 100.0
+    } else {
+        0.0
+    };
+    out.set("SelfStunChance", self_stun);
 }
 
 /// `StunDuration` and `BlockDuration` (`CalcDefence.lua:2800-2815`).

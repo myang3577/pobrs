@@ -192,13 +192,16 @@ fn per_level(name: &str, value: f64, offset: f64) -> Mod {
     }))
 }
 
+/// Character constant `key`, or `default` when the constants lack it.
+fn character_const(constants: Option<&GameConstantsBundle>, key: &str, default: f64) -> f64 {
+    constants
+        .and_then(|c| c.character_const(key))
+        .unwrap_or(default)
+}
+
 /// Presence and surrounded radii and the trap and mine limits of a new character.
 fn radius_and_limit_mods(env: &Env, constants: Option<&GameConstantsBundle>) -> Vec<Mod> {
-    let char_const = |key: &str, default: f64| {
-        constants
-            .and_then(|c| c.character_const(key))
-            .unwrap_or(default)
-    };
+    let char_const = |key: &str, default: f64| character_const(constants, key, default);
     vec![
         base("PresenceRadius", char_const("base_presence_radius", 40.0)),
         base("SurroundedRadius", env.misc("SurroundedRadiusBase", 30.0)),
@@ -213,6 +216,62 @@ fn radius_and_limit_mods(env: &Env, constants: Option<&GameConstantsBundle>) -> 
     ]
 }
 
+/// Constants of totems, dodge, and stun buildup of a new character.
+fn combat_constant_mods(constants: Option<&GameConstantsBundle>) -> Vec<Mod> {
+    let char_const = |key: &str, default: f64| character_const(constants, key, default);
+    vec![
+        base("TotemFireResist", 40.0),
+        base("TotemColdResist", 40.0),
+        base("TotemLightningResist", 40.0),
+        base("TotemChaosResist", 20.0),
+        base("SpellDodgeChanceMax", 75.0),
+        base("Devotion", 0.0),
+        base("Tribute", 0.0),
+        base("ProjectileCount", 1.0),
+        Mod::number(
+            "PhysicalHeavyStunBuildup",
+            ModType::More,
+            char_const("physical_hit_damage_stun_multiplier_+%_final_from_ot", 50.0),
+        )
+        .with_source("Physical Damage"),
+        Mod::number(
+            "EnemyHeavyStunBuildup",
+            ModType::More,
+            char_const("melee_hit_damage_stun_multiplier_+%_final_from_ot", 50.0),
+        )
+        .with_source("Melee Damage")
+        .with_flags(ModFlags::MELEE),
+    ]
+}
+
+/// Mods that scale with the `Tailwind` multiplier, which is limited to 10.
+fn tailwind_mods() -> Vec<Mod> {
+    let tag = ModTag::Multiplier(MultiplierTag {
+        var: "Tailwind".to_owned(),
+        limit: Some(10.0),
+        ..MultiplierTag::default()
+    });
+    vec![
+        Mod::number("Speed", ModType::Inc, 2.0)
+            .with_source("Base")
+            .with_flags(ModFlags::ATTACK)
+            .with_tag(tag.clone()),
+        Mod::number("Speed", ModType::Inc, 2.0)
+            .with_source("Base")
+            .with_flags(ModFlags::CAST)
+            .with_tag(tag.clone()),
+        Mod::number("MovementSpeed", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_tag(tag.clone()),
+        Mod::number("DeflectEffect", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_tag(tag.clone()),
+        Mod::number("Evasion", ModType::Inc, 10.0)
+            .with_source("Base")
+            .with_tag(tag),
+    ]
+}
+
 /// Seeds the database with the constants of a new character (`calcs.initModDB` and
 /// `calcs.buildOutput` upstream).
 fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameConstantsBundle>) {
@@ -223,19 +282,10 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         .config
         .number("resistancePenalty")
         .unwrap_or(DEFAULT_RESIST_PENALTY);
-    let char_const = |key: &str, default: f64| {
-        constants
-            .and_then(|c| c.character_const(key))
-            .unwrap_or(default)
-    };
+    let char_const = |key: &str, default: f64| character_const(constants, key, default);
     let max_rage = constants
         .and_then(|c| c.game_constants.get("BaseMaximumRage").copied())
         .unwrap_or(30.0);
-    let tailwind_tag = ModTag::Multiplier(MultiplierTag {
-        var: "Tailwind".to_owned(),
-        limit: Some(10.0),
-        ..MultiplierTag::default()
-    });
     let mut mods = vec![
         base("Str", f64::from(str_)),
         base("Dex", f64::from(dex)),
@@ -275,29 +325,13 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         base("MaxLifeLeechInstance", 10.0),
         base("MaxManaLeechInstance", 10.0),
         base("MaxEnergyShieldLeechInstance", 10.0),
+        Mod::flag("ColdCannotHeavyStun").with_source("Base"),
         Mod::flag("Onslaught")
             .with_source("Base")
             .with_tag(ModTag::condition("Onslaught")),
         Mod::flag("UnholyMight")
             .with_source("Base")
             .with_tag(ModTag::condition("UnholyMight")),
-        Mod::number("Speed", ModType::Inc, 2.0)
-            .with_source("Base")
-            .with_flags(ModFlags::ATTACK)
-            .with_tag(tailwind_tag.clone()),
-        Mod::number("Speed", ModType::Inc, 2.0)
-            .with_source("Base")
-            .with_flags(ModFlags::CAST)
-            .with_tag(tailwind_tag.clone()),
-        Mod::number("MovementSpeed", ModType::Inc, 1.0)
-            .with_source("Base")
-            .with_tag(tailwind_tag.clone()),
-        Mod::number("DeflectEffect", ModType::Inc, 1.0)
-            .with_source("Base")
-            .with_tag(tailwind_tag.clone()),
-        Mod::number("Evasion", ModType::Inc, 10.0)
-            .with_source("Base")
-            .with_tag(tailwind_tag),
         base("ManaRegen", MANA_REGEN_BASE)
             .with_tag(ModTag::PerStat(pob_core::mod_db::PerStatTag {
                 stat: "Mana".to_owned(),
@@ -307,11 +341,14 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
             .with_tag(ModTag::not_condition("NoInherentManaRegen")),
     ];
     mods.extend(radius_and_limit_mods(env, constants));
+    mods.extend(tailwind_mods());
+    mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));
     }
     for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
         mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
+        mods.push(base(&format!("Totem{kind}ResistMax"), BASE_MAX_RESIST));
     }
     env.db.add_list(&mods);
 }

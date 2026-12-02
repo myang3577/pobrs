@@ -1,0 +1,127 @@
+//! Poise-based buildups: freeze, electrocute, heavy stun, and pin (`CalcOffence.lua:5569`).
+
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
+
+use super::super::HandResult;
+use super::ExtraOffenceInput;
+use crate::calc::damage::TYPES;
+use crate::calc::offence::ailments::{
+    buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
+};
+use crate::calc::output::CalcOutput;
+
+const POISE_SCALES: [(&str, [bool; 5], f64); 4] = [
+    ("Freeze", [false, false, true, false, false], 2.1),
+    ("Electrocute", [false; 5], 1.7),
+    ("HeavyStun", [true; 5], 0.58),
+    ("Pin", [false; 5], 4.2),
+];
+
+fn poise_source_damage(
+    inp: &ExtraOffenceInput<'_>,
+    pass: &HandResult,
+    ailment: &str,
+    scales_from: [bool; 5],
+    emit_min_max: bool,
+    out: &mut CalcOutput,
+) -> f64 {
+    let cfg = &pass.cfg;
+    let no_crit = inp.db.flag(&["AilmentsAreNeverFromCrit"], cfg);
+    let (mut hit_avg, mut crit_avg) = (0.0, 0.0);
+    for (idx, kind) in TYPES.iter().enumerate() {
+        if !can_do_ailment(inp.db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
+            continue;
+        }
+        let (more, ov_hit) = buildup_more_and_hit_override(inp.db, cfg, ailment, kind);
+        let ailment_hit_min = ov_hit.unwrap_or(pass.hits.stored_hit_min[idx]);
+        let ailment_avg =
+            ov_hit.unwrap_or(pass.hits.stored_hit_avg[idx] * pass.hits.normal_mult[idx]);
+        hit_avg += ailment_avg * more;
+        if emit_min_max {
+            out.set(&format!("{ailment}{kind}Min"), ailment_hit_min * more);
+            // Matches upstream `CalcOffence.lua:5087` where `Max` is assigned the average.
+            out.set(&format!("{ailment}{kind}Max"), ailment_avg * more);
+        }
+        if !no_crit {
+            let ov_crit = number_override(inp.db, &format!("{ailment}{kind}CritDamage"), cfg);
+            let ailment_crit_avg =
+                ov_crit.unwrap_or(pass.hits.stored_crit_avg[idx] * pass.hits.crit_mult[idx]);
+            crit_avg += ailment_crit_avg * more;
+        }
+    }
+    if no_crit {
+        hit_avg
+    } else {
+        let crit = pass.crit_chance / 100.0;
+        hit_avg * (1.0 - crit) + crit_avg * crit
+    }
+}
+
+/// Enemy poise threshold of an ailment from the monster table and enemy modifiers.
+fn enemy_poise_threshold(inp: &ExtraOffenceInput<'_>, ailment: &str, table_base: f64) -> f64 {
+    let mut names = vec!["PoiseThreshold".to_owned(), format!("{ailment}Threshold")];
+    if ailment == "HeavyStun" {
+        names.push("EnemyStunThreshold".to_owned());
+    }
+    if matches!(ailment, "Freeze" | "Electrocute") {
+        names.push("EnemyAilmentThreshold".to_owned());
+    }
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mult = mod_mult(&inp.env.enemy_db, &EvalConfig::default(), &refs);
+    (table_base * mult).floor().max(1.0)
+}
+
+/// Increased and more buildup modifiers of the player and the enemy.
+fn buildup_modifiers(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, ailment: &str) -> (f64, f64) {
+    let ailment_name = format!("Enemy{ailment}Buildup");
+    let player_names = [ailment_name.as_str(), "EnemyImmobilisationBuildup"];
+    let pin_instead = inp
+        .db
+        .flag(&[&format!("PinBuildupInsteadOf{ailment}Buildup")], cfg);
+    let inc_names = if pin_instead {
+        &player_names[1..]
+    } else {
+        &player_names[..]
+    };
+    let inc = inp.db.sum(ModType::Inc, inc_names, cfg);
+
+    let mut enemy_names = vec![
+        format!("{ailment}Buildup"),
+        "ImmobilisationBuildup".to_owned(),
+    ];
+    if ailment == "HeavyStun" {
+        enemy_names.push("StunBuildup".to_owned());
+    }
+    let enemy_refs: Vec<&str> = enemy_names.iter().map(String::as_str).collect();
+    let more = inp.db.more(&player_names, cfg)
+        * mod_mult(&inp.env.enemy_db, &EvalConfig::default(), &enemy_refs);
+    (inc, more)
+}
+
+pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+    let table_base = inp
+        .constants
+        .and_then(|c| c.monster_stat_at_level("monsterPoiseThresholdTable", inp.env.enemy_level))
+        .unwrap_or(100.0);
+
+    for (pass_idx, pass) in inp.passes.iter().enumerate() {
+        let cfg = &pass.cfg;
+        let is_hit = cfg.flags.contains(ModFlags::HIT);
+        let emit_min_max = !inp.is_attack && pass_idx == 0;
+
+        for (ailment, scales_from, default_scale) in POISE_SCALES {
+            let poise_avg = poise_source_damage(inp, pass, ailment, scales_from, emit_min_max, out);
+            let enemy_poise = enemy_poise_threshold(inp, ailment, table_base);
+            let (inc, more) = buildup_modifiers(inp, cfg, ailment);
+            let scale = inp
+                .env
+                .game_const(&format!("{ailment}DamageScale"), default_scale);
+            let avg_buildup = if is_hit && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg) {
+                poise_avg * (scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0)
+            } else {
+                0.0
+            };
+            out.set(&format!("{ailment}BuildupAvg"), avg_buildup);
+        }
+    }
+}

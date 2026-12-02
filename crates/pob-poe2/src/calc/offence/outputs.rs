@@ -2,11 +2,12 @@
 
 use pob_core::mod_db::{ModDB, ModStore};
 
-use super::{CombinedHandStats, HandResult, burst, costs, hit_stats, skill_stats};
-use crate::calc::damage::{Damage, TYPES};
+use super::{CombinedHandStats, HandResult, burst, costs, extra, hit_stats, skill_stats};
+use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{MainSkill, SkillSetup};
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::SkillLevelDef;
 
 fn record_base_damage(out: &mut CalcOutput, base: &Damage, summed: &Damage) {
@@ -110,6 +111,8 @@ pub(super) struct SkillOutputs<'a> {
     pub db: &'a ModDB<'a>,
     pub main: &'a MainSkill<'a>,
     pub setup: &'a SkillSetup,
+    pub enemy: &'a Enemy<'a>,
+    pub constants: Option<&'a GameConstantsBundle>,
     pub level_def: Option<&'a SkillLevelDef>,
     pub level: u32,
     pub passes: &'a [HandResult],
@@ -137,9 +140,31 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o,
     );
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, o);
+    extra::record(
+        &extra::ExtraOffenceInput {
+            env: inp.env,
+            db: inp.db,
+            setup: inp.setup,
+            enemy: inp.enemy,
+            constants: inp.constants,
+            passes: inp.passes,
+            comb: inp.comb,
+            is_attack: inp.is_attack,
+        },
+        o,
+    );
     // Upstream reports the level of buff skills as 1 when they are not the active skill.
-    if inp.main.gem.is_some() && !inp.setup.types.contains("Buff") {
+    if let Some(gem) = inp.main.gem
+        && !inp.setup.types.contains("Buff")
+    {
         o.set_flag("GemHasLevel", true);
         o.set("GemLevel", f64::from(inp.level));
+        let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
+        let bonus_q = inp.db.sum(
+            pob_core::mod_db::ModType::Base,
+            &["GemQuality", "GemGlobalQuality", "GemSupportQuality"],
+            &inp.passes[0].cfg,
+        );
+        o.set("GemQuality", base_q + bonus_q);
     }
 }

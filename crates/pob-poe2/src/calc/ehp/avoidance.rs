@@ -20,7 +20,7 @@ fn monster_hit_chance(evasion: f64, accuracy: f64) -> f64 {
         .clamp(5.0, 100.0)
 }
 
-fn apply_unlucky_worst_of(mut chance: f64, worst_of: f64) -> f64 {
+pub(super) fn apply_unlucky_worst_of(mut chance: f64, worst_of: f64) -> f64 {
     if worst_of > 1.0 {
         chance = chance / 100.0 * chance;
         if (worst_of - 4.0).abs() < f64::EPSILON {
@@ -30,78 +30,223 @@ fn apply_unlucky_worst_of(mut chance: f64, worst_of: f64) -> f64 {
     chance
 }
 
+/// Evade chance against melee, projectile, spell, and spell projectile hits.
+fn evade_chances(env: &Env, accuracy: f64, max_evade: f64, out: &CalcOutput) -> [f64; 4] {
+    let c = cfg();
+    if env.db.flag(&["CannotEvade"], &c) || env.enemy_db.flag(&["CannotBeEvaded"], &c) {
+        return [0.0; 4];
+    }
+    if env.db.flag(&["AlwaysEvade"], &c) {
+        return [100.0; 4];
+    }
+    let flat = env.db.sum(ModType::Base, &["EvadeChance"], &c);
+    // `calcLib.mod`: (1 + INC / 100) * MORE.
+    let enemy_hit_mod = (1.0 + env.enemy_db.sum(ModType::Inc, &["HitChance"], &c) / 100.0)
+        * env.enemy_db.more(&["HitChance"], &c);
+    let max = env.db.max_val(&["EvadeChanceMax"], &c).unwrap_or(max_evade);
+    let base = number(out, "Evasion");
+    let chance = |evasion_name: &str, extra: &[&str]| {
+        let evasion = (base * modifier(env, &[evasion_name])).round();
+        let mut names = vec!["EvadeChance"];
+        names.extend_from_slice(extra);
+        let value = ((100.0 - (monster_hit_chance(evasion, accuracy) - flat) * enemy_hit_mod)
+            * modifier(env, &names))
+        .clamp(0.0, max);
+        if env.db.flag(&["UnluckyEvade"], &c) {
+            value * value / 100.0
+        } else {
+            value
+        }
+    };
+    [
+        chance("MeleeEvasion", &["MeleeEvadeChance"]),
+        chance("ProjectileEvasion", &["ProjectileEvadeChance"]),
+        chance("SpellEvasion", &["SpellEvadeChance"]),
+        chance(
+            "SpellProjectileEvasion",
+            &["ProjectileEvadeChance", "SpellProjectileEvadeChance"],
+        ),
+    ]
+}
+
+/// Value of the configured enemy damage type from the values of each type.
+fn configured_value(category: &str, by_type: [f64; 4], untyped: f64, average: f64) -> f64 {
+    match category {
+        "Melee" => by_type[0],
+        "Projectile" => by_type[1],
+        "Spell" => by_type[2],
+        "SpellProjectile" => by_type[3],
+        "Untyped" => untyped,
+        _ => average,
+    }
+}
+
 pub(super) fn evasion(
     env: &Env,
     accuracy: f64,
     max_evade: f64,
     out: &mut CalcOutput,
 ) -> (f64, f64) {
-    let c = cfg();
-    let (melee, projectile, spell, spell_projectile) =
-        if env.db.flag(&["CannotEvade"], &c) || env.enemy_db.flag(&["CannotBeEvaded"], &c) {
-            (0.0, 0.0, 0.0, 0.0)
-        } else if env.db.flag(&["AlwaysEvade"], &c) {
-            (100.0, 100.0, 100.0, 100.0)
-        } else {
-            let flat = env.db.sum(ModType::Base, &["EvadeChance"], &c);
-            // `calcLib.mod`: (1 + INC / 100) * MORE.
-            let enemy_hit_mod = (1.0 + env.enemy_db.sum(ModType::Inc, &["HitChance"], &c) / 100.0)
-                * env.enemy_db.more(&["HitChance"], &c);
-            let max = env.db.max_val(&["EvadeChanceMax"], &c).unwrap_or(max_evade);
-            let base = number(out, "Evasion");
-            let chance = |evasion: f64, extra: &[&str]| {
-                let mut names = vec!["EvadeChance"];
-                names.extend_from_slice(extra);
-                ((100.0 - (monster_hit_chance(evasion, accuracy) - flat) * enemy_hit_mod)
-                    * modifier(env, &names))
-                .clamp(0.0, max)
-            };
-            let scaled = |name: &str| (base * modifier(env, &[name])).round();
-            let sq = |v: f64| {
-                if env.db.flag(&["UnluckyEvade"], &c) {
-                    v * v / 100.0
-                } else {
-                    v
-                }
-            };
-            (
-                sq(chance(scaled("MeleeEvasion"), &["MeleeEvadeChance"])),
-                sq(chance(
-                    scaled("ProjectileEvasion"),
-                    &["ProjectileEvadeChance"],
-                )),
-                sq(chance(scaled("SpellEvasion"), &["SpellEvadeChance"])),
-                sq(chance(
-                    scaled("SpellProjectileEvasion"),
-                    &["ProjectileEvadeChance", "SpellProjectileEvadeChance"],
-                )),
-            )
-        };
-    let avg = (melee + projectile + spell + spell_projectile) / 4.0;
-    let worst_of = super::unlucky_worst_of(env);
-    let configured_base = match env.config.text("enemyDamageType").unwrap_or("Average") {
-        "Melee" => melee,
-        "Projectile" => projectile,
-        "Spell" => spell,
-        "SpellProjectile" => spell_projectile,
-        "Untyped" => 0.0,
-        _ => avg,
+    let [melee, projectile, spell, spell_projectile] = evade_chances(env, accuracy, max_evade, out);
+    let split = (melee - projectile).abs() > f64::EPSILON
+        && (melee - spell).abs() > f64::EPSILON
+        && (melee - spell_projectile).abs() > f64::EPSILON;
+    if split {
+        out.set_flag("splitEvade", true);
+        out.set("EvadeChance", melee);
+    } else {
+        out.set("EvadeChance", melee);
+        out.set_flag("noSplitEvade", true);
+    }
+
+    let (eff_atk_dodge, eff_spell_dodge, eff_supp) = dodge_and_suppression(env, out);
+    let avoid_all = number(out, "AvoidAllDamageFromHitsChance");
+    let avoid_proj = if out.flag("specificTypeAvoidance") == Some(true) {
+        0.0
+    } else {
+        number(out, "AvoidProjectilesChance")
     };
-    let configured_evade = apply_unlucky_worst_of(configured_base, worst_of);
-    let configured_not_hit = apply_unlucky_worst_of(configured_base, worst_of);
+    let not_hit = |evade: f64, dodge: f64, proj: f64| {
+        100.0
+            - (1.0 - evade / 100.0)
+                * (1.0 - dodge / 100.0)
+                * (1.0 - avoid_all / 100.0)
+                * (1.0 - proj / 100.0)
+                * 100.0
+    };
+    let melee_nh = not_hit(melee, eff_atk_dodge, 0.0);
+    let proj_nh = not_hit(projectile, eff_atk_dodge, avoid_proj);
+    let spell_nh = not_hit(spell, eff_spell_dodge, 0.0);
+    let spell_proj_nh = not_hit(spell_projectile, eff_spell_dodge, avoid_proj);
+    let untyped_nh = 100.0 - (1.0 - avoid_all / 100.0) * 100.0;
+    let avg_nh = (melee_nh + proj_nh + spell_nh + spell_proj_nh) / 4.0;
+    let avg_evade = (melee + projectile + spell_nh + spell_proj_nh) / 4.0;
+
+    let worst_of = super::unlucky_worst_of(env);
+    let cat = env.config.text("enemyDamageType").unwrap_or("Average");
+    let configured_evade_base = configured_value(
+        cat,
+        [melee, projectile, spell, spell_projectile],
+        0.0,
+        avg_evade,
+    );
+    let configured_nh_base = configured_value(
+        cat,
+        [melee_nh, proj_nh, spell_nh, spell_proj_nh],
+        untyped_nh,
+        avg_nh,
+    );
+    let configured_evade = apply_unlucky_worst_of(configured_evade_base, worst_of);
+    let configured_not_hit = apply_unlucky_worst_of(configured_nh_base, worst_of);
+    let _ = eff_supp;
     for (name, value) in [
         ("MeleeEvadeChance", melee),
         ("ProjectileEvadeChance", projectile),
         ("SpellEvadeChance", spell),
         ("SpellProjectileEvadeChance", spell_projectile),
-        ("EvadeChance", melee),
-        ("AverageEvadeChance", avg),
-        ("AverageNotHitChance", avg),
+        ("MeleeNotHitChance", melee_nh),
+        ("ProjectileNotHitChance", proj_nh),
+        ("SpellNotHitChance", spell_nh),
+        ("SpellProjectileNotHitChance", spell_proj_nh),
+        ("UntypedNotHitChance", untyped_nh),
+        ("AverageEvadeChance", avg_evade),
+        ("AverageNotHitChance", avg_nh),
+        ("ConfiguredEvadeChance", configured_evade),
         ("ConfiguredNotHitChance", configured_not_hit),
     ] {
         out.set(name, value);
     }
     (configured_evade, configured_not_hit)
+}
+
+fn lucky_unlucky(env: &Env, mut chance: f64, prefix: &str) -> f64 {
+    let c = cfg();
+    let mut luck = (if env.db.flag(&[&format!("{prefix}IsLucky")], &c) {
+        2.0
+    } else {
+        1.0
+    }) / (if env.db.flag(&[&format!("{prefix}IsUnlucky")], &c) {
+        2.0
+    } else {
+        1.0
+    }) / super::unlucky_worst_of(env);
+    while (luck - 1.0).abs() > 1e-9 {
+        if luck > 1.0 {
+            luck /= 2.0;
+            chance = (1.0 - (1.0 - chance / 100.0).powi(2)) * 100.0;
+        } else {
+            luck *= 2.0;
+            chance = chance / 100.0 * chance;
+        }
+    }
+    chance
+}
+
+fn dodge_and_suppression(env: &Env, out: &mut CalcOutput) -> (f64, f64, f64) {
+    let c = cfg();
+    let supp_base = env.db.sum(ModType::Base, &["SpellSuppressionChance"], &c);
+    let supp_total = match env.db.override_val(&["SpellSuppressionChance"], &c) {
+        Some(pob_core::mod_db::ModValue::Number(n)) => n,
+        _ => supp_base,
+    };
+    let supp_cap = env.misc("SuppressionChanceCap", 100.0);
+    let supp = supp_total.min(supp_cap);
+    let supp_eff = (env.misc("SuppressionEffect", 50.0)
+        + env.db.sum(ModType::Base, &["SpellSuppressionEffect"], &c))
+    .max(0.0);
+    let eff_supp = if env.enemy_db.flag(&["CannotBeSuppressed"], &c) {
+        0.0
+    } else {
+        lucky_unlucky(env, supp, "SpellSuppressionChance")
+    };
+    out.set("SpellSuppressionChance", supp);
+    out.set("SpellSuppressionEffect", supp_eff);
+    out.set("EffectiveSpellSuppressionChance", eff_supp);
+    out.set(
+        "SpellSuppressionChanceOverCap",
+        (supp_total - supp_cap).max(0.0),
+    );
+
+    let atk_total = env.db.sum(ModType::Base, &["AttackDodgeChance"], &c);
+    let spell_extra = if env.db.flag(&["ConvertSpellSuppressionToSpellDodge"], &c) {
+        supp_base / 2.0
+    } else {
+        0.0
+    };
+    let spell_total = env.db.sum(ModType::Base, &["SpellDodgeChance"], &c) + spell_extra;
+    let atk_max = env.misc("DodgeChanceCap", 75.0);
+    let spell_max = match env.db.override_val(&["SpellDodgeChanceMax"], &c) {
+        Some(pob_core::mod_db::ModValue::Number(n)) => n,
+        _ => env.db.sum(ModType::Base, &["SpellDodgeChanceMax"], &c),
+    };
+    let enemy_red = env.enemy_db.sum(ModType::Base, &["reduceEnemyDodge"], &c);
+    let no_dodge = env.enemy_db.flag(&["CannotBeDodged"], &c);
+    let atk_dodge = atk_total.min(atk_max);
+    let spell_dodge = spell_total.min(spell_max);
+    let mut eff_atk = if no_dodge {
+        0.0
+    } else {
+        (atk_total - enemy_red).clamp(0.0, atk_max)
+    };
+    let mut eff_spell = if no_dodge {
+        0.0
+    } else {
+        (spell_total - enemy_red).clamp(0.0, spell_max)
+    };
+    if env.db.flag(&["DodgeChanceIsUnlucky"], &c) {
+        eff_atk = eff_atk / 100.0 * eff_atk;
+        eff_spell = eff_spell / 100.0 * eff_spell;
+    }
+    out.set("AttackDodgeChance", atk_dodge);
+    out.set("EffectiveAttackDodgeChance", eff_atk);
+    out.set("AttackDodgeChanceOverCap", (atk_total - atk_max).max(0.0));
+    out.set("SpellDodgeChance", spell_dodge);
+    out.set("EffectiveSpellDodgeChance", eff_spell);
+    out.set(
+        "SpellDodgeChanceOverCap",
+        (spell_total - spell_max).max(0.0),
+    );
+    (eff_atk, eff_spell, eff_supp)
 }
 
 fn deflect_chance(deflection: f64, accuracy: f64, cap: f64) -> f64 {

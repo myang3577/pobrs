@@ -10,8 +10,19 @@ use pob_core::build_xml::{ConfigInput, ConfigSet};
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
-pub(super) use self::charges::emit_charges;
+pub(super) use self::charges::calculate as calculate_charges;
 use super::setup::Env;
+
+/// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).
+fn normalize_boss_tier(raw: &str) -> &str {
+    match raw.to_ascii_lowercase().as_str() {
+        "none" => "None",
+        "boss" | "uber atziri" => "Boss",
+        "pinnacle" | "shaper" | "sirus" => "Pinnacle",
+        "uber" => "Uber",
+        _ => raw,
+    }
+}
 
 /// Quest rewards that are on by default: config key and the reward line.
 const DEFAULT_QUESTS: &[(&str, &str)] = &[
@@ -38,13 +49,6 @@ const DEFAULT_QUESTS: &[(&str, &str)] = &[
     ("questInterlude 3Kriar VillageLythara", "+40 to Spirit"),
 ];
 
-/// Charge types with a `use<Name>Charges` input: input name part, multiplier name.
-const CHARGES: &[(&str, &str)] = &[
-    ("Power", "PowerCharge"),
-    ("Frenzy", "FrenzyCharge"),
-    ("Endurance", "EnduranceCharge"),
-];
-
 /// Typed lookup of the inputs of one config set.
 #[derive(Debug, Default)]
 pub(super) struct ConfigView {
@@ -66,7 +70,12 @@ impl ConfigView {
                     view.bools.insert(name.clone(), *value);
                 }
                 ConfigInput::Text { name, value } => {
-                    view.strings.insert(name.clone(), value.clone());
+                    let normalized = if name == "enemyIsBoss" {
+                        normalize_boss_tier(value).to_owned()
+                    } else {
+                        value.clone()
+                    };
+                    view.strings.insert(name.clone(), normalized);
                 }
             }
         }
@@ -98,7 +107,8 @@ pub(super) fn apply_config(env: &mut Env, constants: Option<&GameConstantsBundle
     apply_custom_mods(env);
     apply_conditions(env);
     enemy::apply_enemy_config(env, constants);
-    apply_charges(env);
+    charges::add_config_mods(env);
+    charges::calculate_early(env);
 }
 
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
@@ -309,46 +319,6 @@ fn apply_named_buff_flags(env: &mut Env) {
             .state
             .set_multiplier("DifferentElementalSkillUsedRecently", rising_tempest as f64);
     }
-}
-
-/// Sets charge multipliers and stats: the maximum, or the `override<Name>Charges` input.
-fn apply_charges(env: &mut Env) {
-    let cfg = EvalConfig::default();
-    let mut total = 0.0;
-    for (kind, multiplier) in CHARGES {
-        let max_name = format!("{kind}ChargesMax");
-        let max = match env.db.override_val(&[&max_name], &cfg) {
-            Some(ModValue::Number(n)) => n,
-            _ => env.db.sum(ModType::Base, &[&max_name], &cfg),
-        }
-        .max(0.0);
-        let min = env
-            .db
-            .sum(ModType::Base, &[&format!("{kind}ChargesMin")], &cfg)
-            .max(0.0)
-            .min(max);
-        let used = env.config.flag(&format!("use{kind}Charges")) == Some(true);
-        let forced = env.config.number(&format!("override{kind}Charges"));
-        let count = forced
-            .map_or(if used { max } else { 0.0 }, |n| n.min(max))
-            .max(min);
-        total += count;
-        env.db.state.set_multiplier(multiplier, count);
-        env.db
-            .state
-            .set_multiplier(&format!("{multiplier}Max"), max);
-        env.db.state.set_stat(&format!("{kind}Charges"), count);
-        env.db.state.set_stat(&max_name, max);
-        env.db
-            .state
-            .set_condition(&format!("Have{kind}Charge"), count > 0.0);
-        if count > 0.0 {
-            env.db
-                .add_mod(Mod::flag(&format!("Condition:Have{kind}Charge")));
-        }
-    }
-    env.db.state.set_multiplier("TotalCharges", total);
-    env.db.state.set_stat("TotalCharges", total);
 }
 
 pub(super) fn has_condition(env: &Env, name: &str, cfg: &EvalConfig) -> bool {

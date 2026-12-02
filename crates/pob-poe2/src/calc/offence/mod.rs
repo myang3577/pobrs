@@ -7,6 +7,7 @@ mod ailments;
 mod burst;
 mod costs;
 mod dot;
+mod extra;
 mod full_dps;
 mod hit_stats;
 mod mechanics;
@@ -321,6 +322,16 @@ fn average_flags(setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
     )
 }
 
+/// Whether an attack hits with both hands.
+fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack: bool) -> bool {
+    is_attack
+        && env.gear.weapon.is_some()
+        && env.gear.offhand.is_some()
+        && !setup.types.contains("MainHandOnly")
+        && !setup.skill_flags.contains("forceMainHand")
+        && !is_ranged_weapon(&main_weapon.kind)
+}
+
 fn evaluate_skill(
     env: &Env,
     main: &MainSkill<'_>,
@@ -346,12 +357,7 @@ fn evaluate_skill(
         group_slot.map(str::to_owned),
     );
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
-    let dual_wield = is_attack
-        && env.gear.weapon.is_some()
-        && env.gear.offhand.is_some()
-        && !setup.types.contains("MainHandOnly")
-        && !setup.skill_flags.contains("forceMainHand")
-        && !is_ranged_weapon(&main_weapon.kind);
+    let dual_wield = is_dual_wield(env, &setup, main_weapon, is_attack);
 
     let pass_ctx = PassContext {
         env,
@@ -397,6 +403,8 @@ fn evaluate_skill(
                 db: &base_db,
                 main,
                 setup: &setup,
+                enemy: &enemy,
+                constants,
                 level_def,
                 level,
                 passes: &passes,

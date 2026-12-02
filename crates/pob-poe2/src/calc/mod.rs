@@ -66,8 +66,9 @@ fn calculate(
     buffs::apply_buffs(&mut env, doc, data, constants);
     config::apply_buff_effects(&mut env);
     let mut out = CalcOutput::default();
+    config::calculate_charges(&mut env, &mut out, false);
     defence::calculate(&mut env, &mut out);
-    config::emit_charges(&env, &mut out);
+    config::calculate_charges(&mut env, &mut out, true);
     ehp::calculate_recovery(&env, &mut out);
     ehp::calculate_reservations(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);

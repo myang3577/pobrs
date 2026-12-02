@@ -1,8 +1,6 @@
 //! Regression tests for the `PoE` 2 P1 formula fixes: movement and action speed, weapon damage,
 //! energy shield recharge, unarmed attacks, and high-precision modifiers.
 
-mod common;
-
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
@@ -285,7 +283,7 @@ fn high_precision_mods_come_from_the_constants() -> Result<(), String> {
 
 /// Leech, gain on hit and kill, per-type hit stats, skill stats, and effects on self.
 mod leech_and_hit_stats {
-    use super::common::{eval_simple, fire_spell, gem_slot};
+    use crate::common::{eval_simple, fire_spell, gem_slot};
     use pob_poe2::calc::CalcOutput;
     use pob_poe2::mod_parser::parse_mod;
     use serde_json::json;

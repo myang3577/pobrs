@@ -49,7 +49,8 @@ fn no_leech(inp: &HitStatsInput<'_>, cfg: &EvalConfig, resource: &str) -> bool {
         || inp.db.flag(&[&format!("CannotGain{resource}")], cfg)
 }
 
-/// `getBaseLeech`: leech percent of a damage type, without the conversion of leech bases.
+/// `getBaseLeech`: leech percent of a damage type, including converted physical leech
+/// (`CalcOffence.lua:481-512`).
 fn base_leech(inp: &HitStatsInput<'_>, cfg: &EvalConfig, resource: &str, index: usize) -> f64 {
     let kind = TYPES[index];
     let blocked = inp.db.flag(
@@ -69,7 +70,27 @@ fn base_leech(inp: &HitStatsInput<'_>, cfg: &EvalConfig, resource: &str, index: 
     if is_elemental(index) {
         names.push(elemental.as_str());
     }
+    let convert_elem = is_elemental(index)
+        && inp
+            .db
+            .flag(&[&format!("{resource}LeechBasedOnElementalDamage")], cfg);
+    let convert_typed = index != 0
+        && inp
+            .db
+            .flag(&[&format!("{resource}LeechBasedOn{kind}Damage")], cfg);
+    let converted = if convert_elem || convert_typed {
+        // Force `No{resource}LeechFromPhysicalDamage` to false when reading base physical leech.
+        let mut temp_cfg = cfg.clone();
+        temp_cfg
+            .override_conditions
+            .insert(format!("No{resource}LeechFromPhysicalDamage"), false);
+        let phys_leech = format!("PhysicalDamage{resource}Leech");
+        inp.db.sum(ModType::Base, &[&phys_leech], &temp_cfg)
+    } else {
+        0.0
+    };
     inp.db.sum(ModType::Base, &names, cfg)
+        + converted
         + inp
             .env
             .enemy_db

@@ -1,9 +1,7 @@
 //! Regression tests for the `rev-phase4-wave5` `PoE` 2 findings, the real-build parser rules, the
 //! charge and defence output blocks, recovery and recoup, taken-hit outputs, and skill costs.
 
-mod common;
-
-use common::{eval_simple, fire_spell, gem_slot, global_mod_skill};
+use crate::common::{eval_simple, fire_spell, gem_slot, global_mod_skill};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModTag, ModValue};
 use pob_data_gen::{

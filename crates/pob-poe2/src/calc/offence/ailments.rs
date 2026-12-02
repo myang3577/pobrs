@@ -159,6 +159,27 @@ pub(super) fn flat_ailment_chances(
     (eval(false), eval(true))
 }
 
+/// Numeric override of the stat `name`, if any.
+pub(super) fn number_override(db: &dyn ModStore, name: &str, cfg: &EvalConfig) -> Option<f64> {
+    match db.override_val(&[name], cfg) {
+        Some(ModValue::Number(n)) => Some(n),
+        _ => None,
+    }
+}
+
+/// More multiplier of the buildup of `ailment` from `kind` damage, and the hit damage override.
+pub(super) fn buildup_more_and_hit_override(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    ailment: &str,
+    kind: &str,
+) -> (f64, Option<f64>) {
+    (
+        db.more(&[&format!("{kind}{ailment}Buildup")], cfg),
+        number_override(db, &format!("{ailment}{kind}HitDamage"), cfg),
+    )
+}
+
 pub(super) fn ailment_source_damage(
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -172,18 +193,11 @@ pub(super) fn ailment_source_damage(
         if !can_do_ailment(db, cfg, hits.can_deal, ailment, idx, scales_from) {
             continue;
         }
-        let more = db.more(&[&format!("{kind}{ailment}Buildup")], cfg);
-        let ov_hit = match db.override_val(&[&format!("{ailment}{kind}HitDamage")], cfg) {
-            Some(ModValue::Number(n)) => Some(n),
-            _ => None,
-        };
+        let (more, ov_hit) = buildup_more_and_hit_override(db, cfg, ailment, kind);
         hit_min += ov_hit.unwrap_or(hits.stored_hit_min[idx]) * more;
         hit_max += ov_hit.unwrap_or(hits.stored_hit_max[idx]) * more;
         if !no_crit {
-            let ov_crit = match db.override_val(&[&format!("{ailment}{kind}CritDamage")], cfg) {
-                Some(ModValue::Number(n)) => Some(n),
-                _ => None,
-            };
+            let ov_crit = number_override(db, &format!("{ailment}{kind}CritDamage"), cfg);
             crit_min += ov_crit.unwrap_or(hits.stored_crit_min[idx]) * more;
             crit_max += ov_crit.unwrap_or(hits.stored_crit_max[idx]) * more;
         }
