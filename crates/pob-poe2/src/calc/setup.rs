@@ -346,6 +346,7 @@ fn radius_and_limit_mods(env: &Env, constants: Option<&GameConstantsBundle>) -> 
 fn combat_constant_mods(constants: Option<&GameConstantsBundle>) -> Vec<Mod> {
     let char_const = |key: &str, default: f64| character_const(constants, key, default);
     vec![
+        base("TotemPlacementTime", 0.6),
         base("TotemFireResist", 40.0),
         base("TotemColdResist", 40.0),
         base("TotemLightningResist", 40.0),

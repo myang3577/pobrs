@@ -19,6 +19,7 @@ pub(super) struct NonDamagingAilments {
     chill_dur_active: bool,
     chill_eff_sum: f64,
     chill_eff_active: bool,
+    chill_chance_sum: f64,
 }
 
 impl NonDamagingAilments {
@@ -29,6 +30,7 @@ impl NonDamagingAilments {
         self.shock_active |= other.shock_active;
         self.chill_dur_sum += other.chill_dur_sum;
         self.chill_dur_active |= other.chill_dur_active;
+        self.chill_chance_sum += other.chill_chance_sum;
         self.chill_eff_sum += other.chill_eff_sum;
         self.chill_eff_active |= other.chill_eff_active;
     }
@@ -42,6 +44,7 @@ impl NonDamagingAilments {
         }
         if self.chill_dur_active {
             out.set("ChillDuration", self.chill_dur_sum / div);
+            out.set("ChillChance", self.chill_chance_sum / div);
         }
         if self.chill_eff_active {
             out.set("ChillEffectMod", self.chill_eff_sum / div);
@@ -179,6 +182,8 @@ fn eval_chill_pass(
     let eff_mod = non_damaging_effect_mod(ctx, cfg, "Chill");
     res.chill_dur_active = true;
     res.chill_dur_sum += dur;
+    // `ChillChanceOnHit` and `ChillChanceOnCrit` are both 100 once the hit exceeds the threshold.
+    res.chill_chance_sum += 100.0;
     res.chill_eff_active = true;
     res.chill_eff_sum += eff_mod;
 }

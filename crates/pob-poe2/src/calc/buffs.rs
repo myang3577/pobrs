@@ -7,6 +7,8 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
+use crate::mod_parser::with_requirement_types;
+
 use super::config;
 use super::setup::Env;
 use super::skill::{self, GlobalMod};
@@ -85,7 +87,8 @@ pub(super) fn build_skill_for_group(
     let mut base_types: BTreeSet<String> = effect.skill_types.iter().cloned().collect();
     let _ = skill::link_supports(group_gems, data, &mut base_types);
     let base_cfg = skill_cfg(effect, &base_types);
-    let level_bonus = env.db.sum(ModType::Base, &["GemLevel"], &base_cfg);
+    let level_cfg = with_requirement_types(base_cfg, skill::gem_def(data, gem));
+    let level_bonus = env.db.sum(ModType::Base, &["GemLevel"], &level_cfg);
     let setup = skill::build_skill(
         effect,
         Some(gem),

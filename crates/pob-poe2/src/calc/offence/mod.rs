@@ -22,6 +22,8 @@ use pob_core::mod_db::{ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
+use crate::mod_parser::with_requirement_types;
+
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
@@ -60,7 +62,11 @@ fn prepare_skill_setup<'a>(
     } else {
         0.0
     };
-    let level_bonus = base_db.sum(ModType::Base, &["GemLevel"], &base_cfg) + default_offset;
+    let level_cfg = with_requirement_types(
+        base_cfg.clone(),
+        main.gem.and_then(|gem| skill::gem_def(data, gem)),
+    );
+    let level_bonus = base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset;
     let setup = skill::build(main, data, constants, level_bonus);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
@@ -134,7 +140,7 @@ fn evaluate_skill(
 ) -> SkillSummary {
     let unarmed = unarmed_weapon(env, constants);
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    let (base_db, setup, level) =
+    let (mut base_db, setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
     let level_def = skill::level_def(main.skill, level);
     let is_trap_or_mine = is_trap_or_mine(&setup);
@@ -147,6 +153,7 @@ fn evaluate_skill(
         Some("MainHandAttack"),
         group_slot.map(str::to_owned),
     );
+    let is_totem = skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
     let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
@@ -204,6 +211,10 @@ fn evaluate_skill(
             },
             o,
         );
+    }
+
+    if let Some(o) = out.as_deref_mut().filter(|_| is_totem) {
+        skill::totems::record(env, &base_db, &passes[0].cfg, o);
     }
 
     let dot_inputs = DotPassInputs {

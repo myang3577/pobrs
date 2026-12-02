@@ -1,9 +1,39 @@
 //! Parser for `+/-N to Level of all [<group>] Skills` modifier lines.
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, SkillNameTag};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModTag, ModType, SkillNameTag};
+use pob_data_gen::game_data::GemDef;
 
 use super::ParseResult;
 use crate::calc::skill_type_id;
+
+/// Pseudo skill type of a gem that requires an attribute, for `with a <Attribute> requirement`.
+fn requirement_type(attribute: &str) -> Option<&'static str> {
+    Some(match attribute {
+        "strength" => "GemRequiresStrength",
+        "dexterity" => "GemRequiresDexterity",
+        "intelligence" => "GemRequiresIntelligence",
+        _ => return None,
+    })
+}
+
+/// Adds the pseudo skill types of the attributes the gem requires. Upstream matches a gem
+/// when its requirement weight is above 1.
+pub(crate) fn with_requirement_types(mut cfg: EvalConfig, gem: Option<&GemDef>) -> EvalConfig {
+    let Some(gem) = gem else {
+        return cfg;
+    };
+    let weights = [
+        (gem.req_str, "strength"),
+        (gem.req_dex, "dexterity"),
+        (gem.req_int, "intelligence"),
+    ];
+    for (weight, attribute) in weights {
+        if let Some(name) = requirement_type(attribute).filter(|_| weight > 1) {
+            cfg.skill_types.insert(skill_type_id(name));
+        }
+    }
+    cfg
+}
 
 /// Keyword of a skill group word in a gem level line.
 fn level_keyword(word: &str) -> Option<KeywordFlags> {
@@ -64,6 +94,23 @@ fn apply_gem_level_group(gem_level: &mut Mod, group: &str) {
     }
 }
 
+/// Splits a trailing `with a[n] <Attribute> requirement` from the group text.
+fn split_requirement(rest: &str) -> (&str, Option<&'static str>) {
+    let Some(body) = rest.strip_suffix(" requirement") else {
+        return (rest, None);
+    };
+    let Some((head, attribute)) = body.rsplit_once(' ') else {
+        return (rest, None);
+    };
+    let head = head
+        .strip_suffix(" with an")
+        .or_else(|| head.strip_suffix(" with a"));
+    match (head, requirement_type(attribute)) {
+        (Some(head), Some(name)) => (head, Some(name)),
+        _ => (rest, None),
+    }
+}
+
 /// Parses `+/-N to Level of all [<group>] Skills` into a `GemLevel` mod.
 pub(super) fn parse_gem_level_line(lower: &str) -> Option<ParseResult> {
     let sign = if lower.starts_with('-') { -1.0 } else { 1.0 };
@@ -71,6 +118,7 @@ pub(super) fn parse_gem_level_line(lower: &str) -> Option<ParseResult> {
         .strip_prefix('+')
         .or_else(|| lower.strip_prefix('-'))?;
     let (number, rest) = rest.split_once(" to level of all ")?;
+    let (rest, requirement) = split_requirement(rest);
     let group = if matches!(rest, "skills" | "skill") {
         ""
     } else {
@@ -80,6 +128,12 @@ pub(super) fn parse_gem_level_line(lower: &str) -> Option<ParseResult> {
     let number: f64 = number.parse::<f64>().ok().filter(|n| n.is_finite())? * sign;
     let mut gem_level = Mod::number("GemLevel", ModType::Base, number);
     apply_gem_level_group(&mut gem_level, group);
+    if let Some(name) = requirement {
+        gem_level.tags.push(ModTag::SkillType {
+            skill_type: skill_type_id(name),
+            neg: false,
+        });
+    }
     Some(ParseResult {
         mods: vec![gem_level],
         unparsed_remainder: None,
