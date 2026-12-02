@@ -45,6 +45,7 @@ fn view_with_output(state: &AppState, output: Option<UnifiedCalcOutput>) -> Opti
     let doc = state.active_build()?;
     Some(build_view::build_view(
         doc,
+        state.active_tree(),
         output,
         state.allocation_counts(),
         state.can_undo(),
@@ -171,6 +172,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::preview_node_toggle,
             edit::allocate_passive_nodes,
             edit::set_mastery_effect,
+            edit::jewels::set_tree_jewel,
             edit::preview_nodes_allocation,
             edit::new_build,
             edit::set_build_header,
@@ -262,6 +264,10 @@ mod tests {
                  "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 0,
                  "out_edges": [3], "in_edges": [1], "stats": ["+10 to Strength"],
                  "grant_passive_points": 0},
+                {"id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
+                 "ascendancy_name": null, "class_start_index": null, "group_id": null,
+                 "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
+                 "stats": [], "grant_passive_points": 0},
                 {"id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
                  "class_start_index": null, "group_id": null, "orbit": null,
                  "orbit_index": null, "out_edges": [], "in_edges": [2], "stats": [],

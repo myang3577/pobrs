@@ -76,6 +76,11 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       allocated={build?.allocated_nodes ?? []}
       allocationCounts={build?.allocation_counts}
       masteryEffects={build?.mastery_effects}
+      jewelSockets={build?.jewel_sockets}
+      jewelItems={build?.jewel_items}
+      onSetTreeJewel={(nodeId, itemId) => {
+        void workbench.edits.handleSetTreeJewel(nodeId, itemId);
+      }}
       hasBuild={build !== undefined}
       buildGeneration={workbench.buildGeneration}
       buildRevision={workbench.buildRevision}

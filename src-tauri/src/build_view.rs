@@ -5,10 +5,13 @@ use std::collections::BTreeMap;
 use pob_app::{AllocationCounts, UnifiedCalcOutput};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup, TreeSpec};
+use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
+use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 use self::set_views::{SetViews, set_views};
 
+pub(crate) mod jewel_views;
 pub(crate) mod set_views;
 
 /// A gem in a skill group.
@@ -120,6 +123,10 @@ pub struct BuildView {
     pub allocation_counts: AllocationCounts,
     /// Selected mastery effect id per allocated mastery node id.
     pub mastery_effects: BTreeMap<u32, u32>,
+    /// Allocated jewel sockets of the active tree spec and their jewels.
+    pub jewel_sockets: Vec<TreeJewelSocketView>,
+    /// Jewel items of the build, for the jewel socket choices.
+    pub jewel_items: Vec<JewelItemView>,
     /// Tree specs, item sets, skill sets, config sets, and their active IDs.
     #[serde(flatten)]
     pub sets: SetViews,
@@ -272,10 +279,12 @@ pub(crate) fn finite_stats(mut stats: BTreeMap<String, f64>) -> BTreeMap<String,
     stats
 }
 
-/// Builds the UI view of a build. `output` is `None` when the build was not calculated.
+/// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` is
+/// `None` when the game data is not loaded.
 #[must_use]
 pub(crate) fn build_view(
     doc: &BuildDocument,
+    tree: Option<&PassiveTreeData>,
     output: Option<UnifiedCalcOutput>,
     allocation_counts: AllocationCounts,
     can_undo: bool,
@@ -323,6 +332,8 @@ pub(crate) fn build_view(
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,
         mastery_effects: mastery_effects(doc),
+        jewel_sockets: jewel_sockets(doc, tree),
+        jewel_items: jewel_items(doc),
         sets: set_views(doc),
         can_undo,
         can_redo,
@@ -353,6 +364,7 @@ mod tests {
         };
         let view = build_view(
             &doc,
+            None,
             Some(output),
             AllocationCounts::default(),
             false,

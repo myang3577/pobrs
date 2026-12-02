@@ -1,12 +1,20 @@
+import type { JewelItemView, TreeGraphView, TreeJewelSocketView } from "../backend/types";
 import type { JSX } from "react";
+import { JewelSockets } from "./JewelSockets";
 import { SetSelector } from "../tabs/SetSelector";
 import type { SetSelectorProps } from "../tabs/SetSelector";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
-import type { TreeGraphView } from "../backend/types";
+
+const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
+const NO_JEWELS: readonly JewelItemView[] = [];
 
 interface TreeTabProps extends Omit<TreeCanvasProps, "tree"> {
   readonly tree: TreeGraphView | undefined;
+  /** Allocated jewel sockets of the active spec. */
+  readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
+  readonly jewelItems?: readonly JewelItemView[] | undefined;
+  readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
   /** Tree spec selector above the tree. Hidden when omitted. */
   readonly specs?: Omit<SetSelectorProps, "label" | "onSelect"> & {
     readonly handleSelect: SetSelectorProps["onSelect"];
@@ -17,6 +25,9 @@ interface TreeTabProps extends Omit<TreeCanvasProps, "tree"> {
 function TreeTab({
   tree,
   specs,
+  jewelSockets = NO_SOCKETS,
+  jewelItems = NO_JEWELS,
+  onSetTreeJewel,
   allocated,
   allocationCounts,
   masteryEffects,
@@ -38,6 +49,9 @@ function TreeTab({
           active={specs.active}
           onSelect={specs.handleSelect}
         />
+      )}
+      {hasBuild && onSetTreeJewel !== undefined && (
+        <JewelSockets sockets={jewelSockets} items={jewelItems} onSetJewel={onSetTreeJewel} />
       )}
       {tree === undefined && (
         <p className="muted">

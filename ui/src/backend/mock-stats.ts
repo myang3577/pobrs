@@ -15,6 +15,7 @@ import type {
 } from "./types";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { extraModBonuses } from "./mock-build/items";
+import { syncJewelSockets } from "./mock-build/jewels";
 import { unallocateNode } from "./mock-prune";
 
 const DEMO_ALLOCATED_COUNT = 4;
@@ -91,7 +92,8 @@ function computeCounts(
 }
 
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
-function recalculate(build: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
+function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
+  const build = syncJewelSockets(source, tree);
   const counts = computeCounts(build.allocated_nodes, build.allocation_counts, tree);
   if (!build.evaluated) {
     return { ...build, allocation_counts: counts };

@@ -111,6 +111,21 @@ interface NamedSetSummary {
   readonly title: string;
 }
 
+/** A jewel socket of the active tree spec and the jewel in it. */
+interface TreeJewelSocketView {
+  readonly node_id: number;
+  readonly node_name: string;
+  readonly item_id: number | null;
+  readonly item_title: string | null;
+}
+
+/** A jewel item of the build. */
+interface JewelItemView {
+  readonly id: number;
+  readonly title: string;
+  readonly raw: string;
+}
+
 /** Everything the UI shows about the active build. */
 interface BuildView {
   readonly game: Game;
@@ -135,6 +150,10 @@ interface BuildView {
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;
+  /** Allocated jewel sockets of the active tree spec, sorted by node ID. */
+  readonly jewel_sockets: readonly TreeJewelSocketView[];
+  /** Jewel items of the build. */
+  readonly jewel_items: readonly JewelItemView[];
   readonly tree_specs: readonly NamedSetSummary[];
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;
@@ -253,6 +272,8 @@ interface IpcClient {
   allocatePassiveNodes: (nodeIds: readonly number[]) => Promise<BuildView>;
   /** Sets or clears the active mastery effect of an allocated mastery node. */
   setMasteryEffect: (nodeId: number, effectId: number | null) => Promise<BuildView>;
+  /** Sockets a jewel item into an allocated jewel socket, or empties the socket with `null`. */
+  setTreeJewel: (nodeId: number, itemId: number | null) => Promise<BuildView>;
   /** The combined stat change of allocating all nodes. The last ID is the target. */
   previewNodesAllocation: (nodeIds: readonly number[]) => Promise<NodeDiffPreview>;
   /** Replaces the active build with a clean level 1 build of the game. */
@@ -316,6 +337,7 @@ export type {
   GemView,
   IpcClient,
   ItemView,
+  JewelItemView,
   MasteryEffectView,
   NamedSetSummary,
   NodeDiffPreview,
@@ -325,6 +347,7 @@ export type {
   StatDelta,
   StatMap,
   TreeGraphView,
+  TreeJewelSocketView,
   TreeNodeKind,
   TreeNodeView,
   UpdateGemInput,

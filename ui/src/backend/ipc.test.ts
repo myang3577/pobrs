@@ -61,6 +61,8 @@ const VALID_BUILD_VIEW = {
   game: "poe1",
   item_sets: [{ id: 1, title: "Default" }],
   items: [],
+  jewel_items: [{ id: 3, raw: "Rarity: RARE\nBrood Eye\nCobalt Jewel", title: "Brood Eye" }],
+  jewel_sockets: [{ item_id: null, item_title: null, node_id: 7, node_name: "Jewel Socket" }],
   level: 90,
   main_socket_group: 1,
   mastery_effects: {},
@@ -192,6 +194,8 @@ describe("ipc client", () => {
     await client.previewNodeToggle(42);
     await client.allocatePassiveNodes([7, 8, 42]);
     await client.setMasteryEffect(10, 101);
+    await client.setTreeJewel(7, 3);
+    await client.setTreeJewel(7, null);
     await client.previewNodesAllocation([7, 8, 42]);
     await client.newBuild("poe2");
     await client.setBuildHeader({
@@ -237,6 +241,8 @@ describe("ipc client", () => {
       ["preview_node_toggle", { nodeId: 42 }],
       ["allocate_passive_nodes", { nodeIds: [7, 8, 42] }],
       ["set_mastery_effect", { effectId: 101, nodeId: 10 }],
+      ["set_tree_jewel", { itemId: 3, nodeId: 7 }],
+      ["set_tree_jewel", { itemId: null, nodeId: 7 }],
       ["preview_nodes_allocation", { nodeIds: [7, 8, 42] }],
       ["new_build", { game: "poe2" }],
       [

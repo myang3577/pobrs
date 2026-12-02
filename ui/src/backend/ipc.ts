@@ -68,6 +68,7 @@ type EditCommands = Pick<
   | "setMasteryEffect"
   | "setWeaponSwap"
   | "setSkillGroupFullDps"
+  | "setTreeJewel"
   | "toggleFlask"
   | "toggleGem"
   | "togglePassiveNode"
@@ -131,6 +132,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_mastery_effect", { effectId, nodeId }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
+    setTreeJewel: async (nodeId: number, itemId: number | null) =>
+      edit("set_tree_jewel", { itemId, nodeId }),
     setWeaponSwap: async (useSecondWeaponSet: boolean) =>
       edit("set_weapon_swap", { useSecondWeaponSet }),
     toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
