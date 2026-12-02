@@ -1,0 +1,138 @@
+//! Passive tree allocation (`PassiveSpec.lua` upstream).
+
+use std::collections::BTreeSet;
+
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::mod_db::ModStore;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+
+use super::items::apply_jewel;
+use super::setup::{Env, active_item_set};
+use crate::mod_parser::keystone_mods;
+
+/// Stat line of a small attribute node before an `AttributeOverride` picks the attribute.
+const ANY_ATTRIBUTE: &str = "to any Attribute";
+
+/// Returns the active spec of `doc`.
+pub(super) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
+    let index = usize::try_from(doc.active_spec).ok()?.checked_sub(1)?;
+    doc.specs.get(index).or_else(|| doc.specs.first())
+}
+
+/// Adds the mods of the allocated nodes and the jewels in allocated sockets.
+pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeData) {
+    let Some(spec) = active_spec(doc) else {
+        env.warnings
+            .push("build has no passive tree spec".to_owned());
+        return;
+    };
+    let skipped = inactive_weapon_set_nodes(doc, spec);
+    for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
+        let Some(node) = tree.node(*id) else {
+            env.warnings
+                .push(format!("allocated node {id} is not in the tree"));
+            continue;
+        };
+        apply_node(env, spec, node);
+    }
+    let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
+    for (socket, item_id) in &spec.sockets {
+        if allocated.contains(socket) && !skipped.contains(socket) {
+            apply_jewel(env, doc, *item_id);
+        }
+    }
+}
+
+/// Nodes that belong only to the weapon set that the item set does not use.
+fn inactive_weapon_set_nodes(doc: &BuildDocument, spec: &TreeSpec) -> BTreeSet<u32> {
+    let second = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
+    let (active, other) = if second { (2, 1) } else { (1, 2) };
+    let in_active: BTreeSet<u32> = spec
+        .weapon_sets
+        .get(&active)
+        .into_iter()
+        .flatten()
+        .copied()
+        .collect();
+    spec.weapon_sets
+        .get(&other)
+        .into_iter()
+        .flatten()
+        .copied()
+        .filter(|id| !in_active.contains(id))
+        .collect()
+}
+
+fn apply_node(env: &mut Env, spec: &TreeSpec, node: &TreeNode) {
+    let source = format!("Tree:{}", node.name);
+    if node.kind == NodeKind::Keystone {
+        env.db.add_list(
+            &keystone_mods(&node.name)
+                .into_iter()
+                .map(|m| m.with_source(&source))
+                .collect::<Vec<_>>(),
+        );
+    }
+    let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
+    let lines = replaced.map_or(&node.stats, |o| &o.lines);
+    for line in lines {
+        match attribute_line(spec, node.id, line) {
+            AttributeLine::Set(text) => env.add_line(&text, &source),
+            AttributeLine::Unset => {}
+            AttributeLine::Other => env.add_line(line, &source),
+        }
+    }
+}
+
+/// Result of reading a node line as a `+N to any Attribute` line.
+enum AttributeLine {
+    /// The line has another wording.
+    Other,
+    /// No override picks an attribute, so the line has no effect.
+    Unset,
+    /// The line, with the attribute that the override picked.
+    Set(String),
+}
+
+fn attribute_line(spec: &TreeSpec, node: u32, line: &str) -> AttributeLine {
+    let amount = line
+        .trim_start_matches('+')
+        .split_once(' ')
+        .map(|(amount, _)| amount);
+    let Some(amount) = amount.filter(|_| line.contains(ANY_ATTRIBUTE)) else {
+        return AttributeLine::Other;
+    };
+    let name = spec.attribute_overrides.iter().find_map(|o| {
+        if o.str_nodes.contains(&node) {
+            Some("Strength")
+        } else if o.dex_nodes.contains(&node) {
+            Some("Dexterity")
+        } else if o.int_nodes.contains(&node) {
+            Some("Intelligence")
+        } else {
+            None
+        }
+    });
+    name.map_or(AttributeLine::Unset, |name| {
+        AttributeLine::Set(format!("+{amount} to {name}"))
+    })
+}
+
+/// Adds the notables that items allocate by name. A name that the tree lacks is reported.
+pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
+    for name in std::mem::take(&mut env.allocates) {
+        let node = tree
+            .nodes
+            .iter()
+            .find(|n| n.kind == NodeKind::Notable && n.ascendancy_name.is_none() && n.name == name);
+        let Some(node) = node else {
+            env.warnings
+                .push(format!("allocated notable {name} is not in the tree"));
+            continue;
+        };
+        let source = format!("Tree:{name}");
+        for line in &node.stats {
+            env.add_line(line, &source);
+        }
+    }
+}
