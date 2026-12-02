@@ -466,6 +466,9 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         Mod::flag("Onslaught")
             .with_source("Base")
             .with_tag(ModTag::condition("Onslaught")),
+        Mod::number("MovementSpeed", ModType::Inc, 50.0)
+            .with_source("Base")
+            .with_tag(ModTag::condition("Sprinting")),
         Mod::flag("UnholyMight")
             .with_source("Base")
             .with_tag(ModTag::condition("UnholyMight")),
