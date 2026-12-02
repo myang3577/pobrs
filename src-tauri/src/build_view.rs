@@ -7,6 +7,10 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup, TreeSpec};
 use serde::Serialize;
 
+use self::set_views::{SetViews, set_views};
+
+pub(crate) mod set_views;
+
 /// A gem in a skill group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GemView {
@@ -116,6 +120,9 @@ pub struct BuildView {
     pub allocation_counts: AllocationCounts,
     /// Selected mastery effect id per allocated mastery node id.
     pub mastery_effects: BTreeMap<u32, u32>,
+    /// Tree specs, item sets, skill sets, config sets, and their active IDs.
+    #[serde(flatten)]
+    pub sets: SetViews,
     /// Whether an edit can be undone.
     pub can_undo: bool,
     /// Whether an undone edit can be redone.
@@ -316,6 +323,7 @@ pub(crate) fn build_view(
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,
         mastery_effects: mastery_effects(doc),
+        sets: set_views(doc),
         can_undo,
         can_redo,
     }

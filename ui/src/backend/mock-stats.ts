@@ -14,7 +14,7 @@ import type {
   TreeNodeView,
 } from "./types";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
-import { extraModBonuses } from "./mock-items";
+import { extraModBonuses } from "./mock-build/items";
 import { unallocateNode } from "./mock-prune";
 
 const DEMO_ALLOCATED_COUNT = 4;

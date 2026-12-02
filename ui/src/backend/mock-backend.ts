@@ -53,7 +53,14 @@ import {
   stepHistory,
   withFlags,
 } from "./mock-saved";
-import { equipCustomItem, toggleFlask, unequipSlot, updateItemText } from "./mock-items";
+import { equipCustomItem, toggleFlask, unequipSlot, updateItemText } from "./mock-build/items";
+import {
+  setActiveConfigSet,
+  setActiveItemSet,
+  setActiveSkillSet,
+  setActiveSpec,
+  setWeaponSwap,
+} from "./mock-build/sets";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
   poe1: "PathOfBuildingCommunity/PathOfBuilding",
@@ -191,6 +198,15 @@ function createMockClient(): IpcClient {
       applyEdit(state, (build) => removeGem(build, groupIndex, gemIndex)),
     removeSkillGroup: async (groupIndex) =>
       applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
+    setActiveConfigSet: async (setId) =>
+      applyEdit(state, (build) => setActiveConfigSet(build, setId)),
+    setActiveItemSet: async (setId) => applyEdit(state, (build) => setActiveItemSet(build, setId)),
+    setActiveSkillSet: async (setId) =>
+      applyEdit(state, (build) => setActiveSkillSet(build, setId)),
+    setActiveSpec: async (specIndex) =>
+      applyEdit(state, (build) => setActiveSpec(build, specIndex)),
+    setWeaponSwap: async (useSecond) =>
+      applyEdit(state, (build) => setWeaponSwap(build, useSecond)),
     setBuildHeader: async (input) => applyEdit(state, (build) => setHeader(build, input)),
     setCharacterChoices: async (input) =>
       applyEdit(state, (build) => setCharacterChoices(build, input)),

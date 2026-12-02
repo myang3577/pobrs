@@ -1,5 +1,9 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import type { BuildView } from "./backend/types";
 import { CalcsTab } from "./tabs/CalcsTab";
@@ -59,6 +63,11 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Tree: ({ build, workbench }) => (
     <TreeTab
       tree={workbench.tree}
+      specs={{
+        active: build?.active_spec ?? 1,
+        handleSelect: workbench.edits.handleSetActiveSpec,
+        sets: build?.tree_specs ?? [],
+      }}
       allocated={build?.allocated_nodes ?? []}
       allocationCounts={build?.allocation_counts}
       masteryEffects={build?.mastery_effects}

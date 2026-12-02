@@ -26,7 +26,7 @@ import { EnemyPreset } from "../../tabs/config/EnemyPreset";
 import { GemRow } from "../../tabs/skills/GemRow";
 import { normalizeBossTier } from "../../tabs/config/config-controls";
 import { updateGem } from "../../backend/mock-edits";
-import { updateItemText } from "../../backend/mock-items";
+import { updateItemText } from "../../backend/mock-build/items";
 
 const TIERS = ["None", "Boss", "Pinnacle", "Uber"];
 const UNSET_LEVEL_GEM: GemView = {

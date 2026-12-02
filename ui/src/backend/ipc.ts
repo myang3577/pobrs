@@ -55,11 +55,16 @@ type EditCommands = Pick<
   | "removeGem"
   | "removeSkillGroup"
   | "saveBuild"
+  | "setActiveConfigSet"
+  | "setActiveItemSet"
+  | "setActiveSkillSet"
+  | "setActiveSpec"
   | "setBuildHeader"
   | "setCharacterChoices"
   | "setConfigInput"
   | "setMainSocketGroup"
   | "setMasteryEffect"
+  | "setWeaponSwap"
   | "setSkillGroupFullDps"
   | "toggleFlask"
   | "toggleGem"
@@ -109,6 +114,10 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("remove_gem", { gemIndex, groupIndex }),
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
     saveBuild: async (name: string) => savedNames("save_build", { name }),
+    setActiveConfigSet: async (setId: number) => edit("set_active_config_set", { setId }),
+    setActiveItemSet: async (setId: number) => edit("set_active_item_set", { setId }),
+    setActiveSkillSet: async (setId: number) => edit("set_active_skill_set", { setId }),
+    setActiveSpec: async (specIndex: number) => edit("set_active_spec", { specIndex }),
     setBuildHeader: async (input: SetBuildHeaderInput) => edit("set_build_header", { ...input }),
     setCharacterChoices: async (input: SetCharacterChoicesInput) =>
       edit("set_character_choices", { ...input }),
@@ -120,6 +129,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_mastery_effect", { effectId, nodeId }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
+    setWeaponSwap: async (useSecondWeaponSet: boolean) =>
+      edit("set_weapon_swap", { useSecondWeaponSet }),
     toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>
       edit("toggle_gem", { gemIndex, groupIndex }),

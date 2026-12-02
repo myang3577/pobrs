@@ -17,6 +17,9 @@ mod items;
 mod items_tests;
 mod new_build;
 mod passive_path;
+mod sets;
+#[cfg(test)]
+mod sets_tests;
 
 use history::History;
 
