@@ -59,10 +59,11 @@ interface ConfigView {
   readonly value: string;
 }
 
-/** A config value sent to `set_config_input`. Text inputs are read-only. */
+/** A config value sent to `set_config_input`. */
 type ConfigValue =
   | { readonly type: "bool"; readonly value: boolean }
-  | { readonly type: "number"; readonly value: number };
+  | { readonly type: "number"; readonly value: number }
+  | { readonly type: "text"; readonly value: string };
 
 /** The active build as PoB XML and as a share code. */
 interface ExportedBuild {

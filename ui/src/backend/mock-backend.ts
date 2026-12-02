@@ -44,29 +44,40 @@ const UPSTREAM: Readonly<Record<Game, string>> = {
 };
 
 const BASE_STATS: StatMap = {
+  AccuracyHitChance: 95,
   Armour: 15_200,
+  AverageHit: 20_905.1,
   AverageDamage: 20_905.1,
   BlockChance: 45,
+  ChaosMaximumHitTaken: 8500,
   ChaosResist: -30,
+  ColdMaximumHitTaken: 14_000,
   ColdResist: 75,
   CritChance: 48.25,
   CritMultiplier: 2.5,
   Dex: 90,
   EnergyShield: 120,
   EnergyShieldRecharge: 40,
+  EffectiveMovementSpeedMod: 1.3,
   Evasion: 1200,
+  FireMaximumHitTaken: 14_000,
   FireResist: 75,
+  FullDPS: 125_430.5,
   FireResistOverCap: 12,
   HitChance: 100,
   Int: 60,
   Life: 4210,
+  LifeUnreserved: 3800,
   LifeRegen: 85.4,
+  LightningMaximumHitTaken: 14_000,
   LightningResist: 75,
   Mana: 780,
+  ManaUnreserved: 480,
   ManaRegen: 12.3,
   MeleeEvadeChance: 12,
   MovementSpeedMod: 1.3,
   PhysicalDamageReduction: 38,
+  PhysicalMaximumHitTaken: 9800,
   Speed: 6,
   Str: 220,
   TotalDPS: 125_430.5,
@@ -74,8 +85,8 @@ const BASE_STATS: StatMap = {
 };
 
 const GAME_STATS: Readonly<Record<Game, StatMap>> = {
-  poe1: { SpellBlockChance: 20 },
-  poe2: { SpellSuppressionChance: 0, Spirit: 100 },
+  poe1: { BleedDPS: 0, IgniteDPS: 3200, SpellBlockChance: 20 },
+  poe2: { DeflectChance: 12, SpellSuppressionChance: 0, Spirit: 100, SpiritUnreserved: 40 },
 };
 
 const TREE_KINDS: readonly TreeNodeKind[] = [

@@ -1,0 +1,24 @@
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+
+import type { Game, StatMap } from "../../backend/types";
+import { CALC_CARDS } from "./calc-cards";
+import { CalcCardView } from "./CalcCardView";
+import type { JSX } from "react";
+
+interface CalcCardsProps {
+  readonly game: Game;
+  readonly stats: StatMap;
+}
+
+/** Structured breakdown cards of the offence, defence, and survivability stats. */
+function CalcCards({ game, stats }: CalcCardsProps): JSX.Element {
+  return (
+    <div className="calc-cards">
+      {CALC_CARDS.map((card) => (
+        <CalcCardView key={card.title} card={card} game={game} stats={stats} />
+      ))}
+    </div>
+  );
+}
+
+export { CalcCards };
