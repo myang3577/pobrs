@@ -13,6 +13,8 @@ pub(super) struct PoolInfo {
     pub mana: f64,
     pub shield: f64,
     pub chaos_double: f64,
+    /// `EternalLife`: the bypassed part of damage that Energy Shield absorbs is prevented.
+    pub eternal_life: bool,
 }
 
 pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
@@ -44,6 +46,7 @@ pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
         mana,
         shield,
         chaos_double,
+        eternal_life: env.db.flag(&["EternalLife"], &c),
     }
 }
 
@@ -243,21 +246,38 @@ struct HitOutcome {
     hit_pool_remaining: f64,
 }
 
+/// Energy Shield multiplier and bypass share applying to one damage type.
+#[derive(Clone, Copy)]
+struct EsRule {
+    mult: f64,
+    bypass: f64,
+    eternal_life: bool,
+}
+
 fn absorb_one_type(
     state: &mut HitState,
     mut rem: f64,
-    es_mult: f64,
-    bp: f64,
+    es_rule: EsRule,
     mom_eff: f64,
     es_rem: &mut Option<f64>,
     mom_rem: &mut Option<f64>,
 ) -> f64 {
+    let EsRule {
+        mult: es_mult,
+        bypass: bp,
+        eternal_life,
+    } = es_rule;
     let mom_pool = if mom_eff < 1.0 {
         (state.life / (1.0 - mom_eff) - state.life).min(state.mana)
     } else {
         state.mana
     };
-    if state.es > 0.0 && bp < 1.0 {
+    if state.es > 0.0 && eternal_life {
+        let take = rem.min(state.es / (1.0 - bp) / es_mult);
+        state.es -= take * (1.0 - bp) * es_mult;
+        *es_rem = Some(es_rem.map_or(state.es, |v| v.min(state.es)));
+        rem -= take;
+    } else if state.es > 0.0 && bp < 1.0 {
         let mom_eb = if bp > 0.0 {
             ((mom_pool + state.life) / bp * es_mult - (mom_pool + state.life)).min(state.es)
         } else {
@@ -306,8 +326,11 @@ fn reduce_pools_one_hit(
         overkill += absorb_one_type(
             state,
             rem,
-            es_mult,
-            bypass[idx],
+            EsRule {
+                mult: es_mult,
+                bypass: bypass[idx],
+                eternal_life: pools.eternal_life,
+            },
             mom[idx],
             &mut es_rem,
             &mut mom_rem,
