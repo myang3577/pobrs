@@ -14,6 +14,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
+pub(in crate::calc) use self::extra::emit_pre_defence_gear;
 pub(super) use self::hitpool::reservations as calculate_reservations;
 pub(super) use self::misc::emit_misc_defence;
 use self::pools::{PoolInfo, max_hit_for_type, number_of_hits_to_die, pools_info};
@@ -466,13 +467,10 @@ fn record_ehp(
     if dmg_hits.is_finite() {
         out.set("NumberOfDamagingHits", dmg_hits);
     }
-    let configured_dmg_chance = configured_damage_chance(env, out, effective_deflect_multi);
-    out.set("ConfiguredDamageChance", configured_dmg_chance);
-    let avg_block = number(out, "EffectiveAverageBlockChance") / 100.0;
-    let block_effect =
-        ((100.0 - env.db.sum(ModType::Base, &["BlockEffect"], &cfg())) / 100.0).clamp(0.0, 1.0);
-    let avg_block_fail = 1.0 - avg_block * block_effect;
-    let mitigated_taken = taken_hits.map(|d| d * avg_block_fail * effective_deflect_multi);
+    let dmg_info = configured_damage_chance(env, out, effective_deflect_multi);
+    out.set("ConfiguredDamageChance", dmg_info.configured_damage_chance);
+    let mitigated_taken: [f64; TYPE_COUNT] =
+        std::array::from_fn(|i| taken_hits[i] * dmg_info.per_type_mult[i]);
     let mitigated_hits = number_of_hits_to_die(env, out, pools, &mitigated_taken);
     let enemy_skill_time = enemy_skill_time(env);
     out.set("enemySkillTime", enemy_skill_time);

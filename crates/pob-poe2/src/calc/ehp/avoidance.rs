@@ -30,14 +30,14 @@ pub(super) fn apply_unlucky_worst_of(mut chance: f64, worst_of: f64) -> f64 {
     chance
 }
 
-/// Evade chance against melee, projectile, spell, and spell projectile hits.
-fn evade_chances(env: &Env, accuracy: f64, max_evade: f64, out: &CalcOutput) -> [f64; 4] {
+/// Evade chance against unspecialized, melee, projectile, spell, and spell projectile hits.
+fn evade_chances(env: &Env, accuracy: f64, max_evade: f64, out: &CalcOutput) -> (f64, [f64; 4]) {
     let c = cfg();
     if env.db.flag(&["CannotEvade"], &c) || env.enemy_db.flag(&["CannotBeEvaded"], &c) {
-        return [0.0; 4];
+        return (0.0, [0.0; 4]);
     }
     if env.db.flag(&["AlwaysEvade"], &c) {
-        return [100.0; 4];
+        return (100.0, [100.0; 4]);
     }
     let flat = env.db.sum(ModType::Base, &["EvadeChance"], &c);
     // `calcLib.mod`: (1 + INC / 100) * MORE.
@@ -45,6 +45,12 @@ fn evade_chances(env: &Env, accuracy: f64, max_evade: f64, out: &CalcOutput) -> 
         * env.enemy_db.more(&["HitChance"], &c);
     let max = env.db.max_val(&["EvadeChanceMax"], &c).unwrap_or(max_evade);
     let base = number(out, "Evasion");
+    let unlucky = env.db.flag(&["UnluckyEvade"], &c);
+    let mut base_evade =
+        (100.0 - (monster_hit_chance(base, accuracy) - flat) * enemy_hit_mod).min(max);
+    if unlucky {
+        base_evade = base_evade * base_evade / 100.0;
+    }
     let chance = |evasion_name: &str, extra: &[&str]| {
         let evasion = (base * modifier(env, &[evasion_name])).round();
         let mut names = vec!["EvadeChance"];
@@ -52,21 +58,24 @@ fn evade_chances(env: &Env, accuracy: f64, max_evade: f64, out: &CalcOutput) -> 
         let value = ((100.0 - (monster_hit_chance(evasion, accuracy) - flat) * enemy_hit_mod)
             * modifier(env, &names))
         .clamp(0.0, max);
-        if env.db.flag(&["UnluckyEvade"], &c) {
+        if unlucky {
             value * value / 100.0
         } else {
             value
         }
     };
-    [
-        chance("MeleeEvasion", &["MeleeEvadeChance"]),
-        chance("ProjectileEvasion", &["ProjectileEvadeChance"]),
-        chance("SpellEvasion", &["SpellEvadeChance"]),
-        chance(
-            "SpellProjectileEvasion",
-            &["ProjectileEvadeChance", "SpellProjectileEvadeChance"],
-        ),
-    ]
+    (
+        base_evade,
+        [
+            chance("MeleeEvasion", &["MeleeEvadeChance"]),
+            chance("ProjectileEvasion", &["ProjectileEvadeChance"]),
+            chance("SpellEvasion", &["SpellEvadeChance"]),
+            chance(
+                "SpellProjectileEvasion",
+                &["ProjectileEvadeChance", "SpellProjectileEvadeChance"],
+            ),
+        ],
+    )
 }
 
 /// Value of the configured enemy damage type from the values of each type.
@@ -87,13 +96,14 @@ pub(super) fn evasion(
     max_evade: f64,
     out: &mut CalcOutput,
 ) -> (f64, f64) {
-    let [melee, projectile, spell, spell_projectile] = evade_chances(env, accuracy, max_evade, out);
+    let (base_evade, [melee, projectile, spell, spell_projectile]) =
+        evade_chances(env, accuracy, max_evade, out);
     let split = (melee - projectile).abs() > f64::EPSILON
         && (melee - spell).abs() > f64::EPSILON
         && (melee - spell_projectile).abs() > f64::EPSILON;
     if split {
         out.set_flag("splitEvade", true);
-        out.set("EvadeChance", melee);
+        out.set("EvadeChance", base_evade);
     } else {
         out.set("EvadeChance", melee);
         out.set_flag("noSplitEvade", true);

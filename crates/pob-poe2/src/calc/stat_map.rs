@@ -375,9 +375,15 @@ impl Sink<'_> {
         if template.name == "SupportedGemProperty" && template.mod_type == "LIST" {
             return;
         }
-        let Some(kind) = ModType::from_pob_name(&template.mod_type).filter(|&k| k != ModType::List)
-        else {
-            return;
+        let kind = if template.mod_type == "CHANCE" {
+            ModType::Base
+        } else {
+            let Some(kind) =
+                ModType::from_pob_name(&template.mod_type).filter(|&k| k != ModType::List)
+            else {
+                return;
+            };
+            kind
         };
         let Some(mut tags) = self.build_tags(template, global.is_some()) else {
             return;

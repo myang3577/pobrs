@@ -182,7 +182,12 @@ fn record_stun(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut CalcOut
         .env
         .enemy_db
         .sum(ModType::Inc, &["StunRecovery"], &EvalConfig::default());
-    let mut stun_dur = base_stun * more_dur / (1.0 + inc_recov / 100.0);
+    let denom = 1.0 + inc_recov / 100.0;
+    let mut stun_dur = if denom > 0.0 {
+        base_stun * more_dur / denom
+    } else {
+        0.0
+    };
     if inc_dur_crit != 0.0 && pass.crit_chance != 0.0 {
         stun_dur *= 1.0 + (inc_dur + inc_dur_crit * pass.crit_chance / 100.0) / 100.0;
     } else {

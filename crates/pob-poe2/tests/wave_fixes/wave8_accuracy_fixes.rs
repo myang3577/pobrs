@@ -1,0 +1,226 @@
+//! Regression tests for Part B `PoE` 2 accuracy and parity fixes (`wave8`).
+
+use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::PassiveTreeData;
+use pob_poe2::calc::calculate_build_with_constants;
+use pob_poe2::item::parse_item;
+use pob_poe2::mod_parser::parse_mod;
+use serde_json::json;
+
+use super::super::common::{gem_slot, wave4_constants};
+use super::wave7_helpers::{eval_fixture, mod_json, num, tree_and_constants};
+
+fn simple_tree() -> Result<PassiveTreeData, String> {
+    let (tree, _) = tree_and_constants(&[])?;
+    Ok(tree)
+}
+
+fn empty_data() -> Result<GameDataBundle, String> {
+    serde_json::from_value(json!({
+        "game": "poe2", "upstream_commit": "t",
+        "gems": [],
+        "bases": [
+            {
+                "name": "Iron Greaves", "item_type": "Boots", "tags": [],
+                "req_level": 1, "req_str": 50, "req_dex": 0, "req_int": 0, "hidden": false,
+                "armour": { "armour_min": 100, "armour_max": 100, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0, "movement_penalty": 0.0, "block_chance": 0.0 }
+            },
+            {
+                "name": "Shortbow", "item_type": "Bow", "tags": [],
+                "req_level": 1, "req_str": 0, "req_dex": 30, "req_int": 0, "hidden": false,
+                "weapon": { "phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 120.0 }
+            }
+        ],
+        "skills": [{
+            "id": "TestSpell", "name": "Test Spell", "is_support": false, "cast_time": 1.0,
+            "skill_types": ["Spell", "Damage", "Hit", "Fire"],
+            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+            "levels": [{"level": 1, "level_requirement": 1, "cost": {"Mana": 20.0}, "reservation": {}}],
+            "stat_sets": [{
+                "base_flags": ["spell", "hit"],
+                "stat_keys": [],
+                "constant_stats": [],
+                "levels": [],
+                "stat_map": {}
+            }]
+        }]
+    }))
+    .map_err(|e| e.to_string())
+}
+
+#[test]
+fn w8_acc_mageblood_and_kalandra_ring() -> Result<(), String> {
+    let constants = wave4_constants()?;
+    let tree = simple_tree()?;
+    let data = empty_data()?;
+    let xml = "<PathOfBuilding2><Build level=\"90\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+        <Items activeItemSet=\"1\">\
+            <Item id=\"1\">Rarity: UNIQUE\nMageblood\nHeavy Belt\nLegacy of Amethyst\nLegacy of Amethyst\nAll Mage's Legacies have 50% increased effect per duplicate Mage's Legacy you have</Item>\
+            <Item id=\"4\">Rarity: RARE\nTest Ring\nRuby Ring\n+30 to maximum Life\n+25% to Fire Resistance</Item>\
+            <Item id=\"5\">Rarity: UNIQUE\nKalandra's Touch\nRing\nReflects opposite Ring</Item>\
+            <ItemSet id=\"1\">\
+                <Slot name=\"Belt\" itemId=\"1\"/>\
+                <Slot name=\"Ring 1\" itemId=\"4\"/><Slot name=\"Ring 2\" itemId=\"5\"/>\
+            </ItemSet>\
+        </Items>\
+        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/></ConfigSet></Config></PathOfBuilding2>";
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+
+    let xml_base = "<PathOfBuilding2><Build level=\"90\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+        <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
+        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/></ConfigSet></Config></PathOfBuilding2>";
+    let base_out = calculate_build_with_constants(
+        &BuildDocument::parse(xml_base).map_err(|e| e.to_string())?,
+        &tree,
+        &data,
+        &constants,
+    )
+    .output;
+    assert!(
+        (num(&out, "ChaosResist")? - num(&base_out, "ChaosResist")? - 67.0).abs() < 1e-6,
+        "Mageblood ChaosResist delta expected 67"
+    );
+    // Kalandra's Touch mirrors +30 Life and +25% Fire Resist -> total +60 Life, +50% FireResist.
+    assert!((num(&out, "Life")? - num(&base_out, "Life")? - 60.0).abs() < 1e-6);
+    assert!((num(&out, "FireResist")? - num(&base_out, "FireResist")? - 50.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn w8_acc_quest_multiline_rune_bonded_and_blood_magic() -> Result<(), String> {
+    let raw = "Rarity: RARE\nBonded Boots\nIron Greaves\n{rune}Bonded: +40 to maximum Life";
+    let parsed_item = parse_item(raw);
+    assert_eq!(parsed_item.bonded_lines.len(), 1);
+    assert_eq!(
+        parsed_item.bonded_lines[0].line,
+        "Bonded: +40 to maximum Life"
+    );
+
+    let tree_json = json!({
+        "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
+        "nodes": [
+            {"id": 1, "name": "Start", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
+            {"id": 2, "name": "Blood Magic", "kind": "keystone", "stats": ["Removes all Mana", "Skill Mana Costs Converted to Life Costs"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
+        ],
+        "classes": [{"id": 1, "name": "Warrior", "start_node": 1, "ascendancies": [], "base_str": 15, "base_dex": 7, "base_int": 7}]
+    });
+    let tree: PassiveTreeData = serde_json::from_value(tree_json).map_err(|e| e.to_string())?;
+    let constants = wave4_constants()?;
+    let data = empty_data()?;
+    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+        <Items activeItemSet=\"1\">\
+            <Item id=\"1\">Rarity: UNIQUE\nFlesh Crucible\nDiamond\nAllocates Blood Magic</Item>\
+            <ItemSet id=\"1\"/>\
+        </Items>\
+        <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\"><Gem skillId=\"TestSpell\" level=\"1\" enabled=\"true\"/></Skill></SkillSet></Skills>\
+        <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">\
+            <Input name=\"questAct 2Valley of the TitansMedallion\" string=\"30% increased Charm Charges Gained  +1 Charm Slot\"/>\
+        </ConfigSet></Config></PathOfBuilding2>";
+    let mut doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    doc.specs[0].sockets.insert(1, 1);
+    doc.specs[0].nodes.push(1);
+    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    assert_eq!(num(&out, "Mana")?, 0.0);
+    assert_eq!(num(&out, "ManaCostRaw")?, 0.0);
+    assert!(num(&out, "CharmLimit")? >= 1.0);
+    Ok(())
+}
+
+#[test]
+fn w8_acc_weapon_stats_and_requirements() -> Result<(), String> {
+    let constants = wave4_constants()?;
+    let tree = simple_tree()?;
+    let data = empty_data()?;
+    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+        <Items activeItemSet=\"1\">\
+            <Item id=\"1\">Rarity: RARE\nReq Boots\nIron Greaves</Item>\
+            <Item id=\"2\">Rarity: RARE\nAcc Bow\nShortbow\n+125 to Accuracy Rating</Item>\
+            <ItemSet id=\"1\"><Slot name=\"Boots\" itemId=\"1\"/><Slot name=\"Weapon 1\" itemId=\"2\"/></ItemSet>\
+        </Items>\
+        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    assert_eq!(num(&out, "PhysicalMinOnWeapon 1")?, 10.0);
+    assert_eq!(num(&out, "PhysicalMaxOnWeapon 1")?, 20.0);
+    assert_eq!(num(&out, "AccuracyOnWeapon 1")?, 125.0);
+    assert_eq!(num(&out, "StrRequirementsOnBoots")?, 50.0);
+    assert_eq!(num(&out, "ReqStr")?, 50.0);
+    assert_eq!(out.text("ReqStrString"), Some("^xDD002250"));
+    Ok(())
+}
+
+#[test]
+fn w8_acc_rakiata_invert_res_and_parser_mods() -> Result<(), String> {
+    let gs = parse_mod("+5% to all Elemental Resistances per socketed Grand Spectrum");
+    assert!(gs.is_complete(), "Grand Spectrum line failed: {gs:?}");
+    let mb = parse_mod("Legacy of Topaz");
+    assert!(mb.is_complete());
+
+    let empty = json!([]);
+    let (tree, mut constants) = tree_and_constants(&[
+        (
+            "fire_min",
+            json!([mod_json("FireMin", "BASE", &json!(100.0), &json!([]))]),
+        ),
+        (
+            "fire_max",
+            json!([mod_json("FireMax", "BASE", &json!(100.0), &json!([]))]),
+        ),
+        (
+            "invert_res",
+            json!([mod_json(
+                "HitsInvertEleResChance",
+                "CHANCE",
+                &json!(1.0),
+                &json!([])
+            )]),
+        ),
+    ])?;
+    if let Some(m) = constants.skill_stat_map.get_mut("invert_res") {
+        m.div = Some(100.0);
+    }
+    let skill_normal = json!({
+        "id": "FireSpell", "name": "Fire Spell", "is_support": false, "cast_time": 1.0,
+        "skill_types": ["Spell", "Damage", "Hit", "Fire"],
+        "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [{"level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
+        "stat_sets": [{
+            "base_flags": ["spell", "hit"],
+            "stat_keys": [],
+            "constant_stats": [],
+            "levels": [],
+            "stat_map": {}
+        }]
+    });
+    let mut skill_inv = skill_normal.clone();
+    skill_inv["stat_sets"][0]["constant_stats"] = json!([{"key": "fire_min", "value": 100.0}, {"key": "fire_max", "value": 100.0}, {"key": "invert_res", "value": 100.0}]);
+    let mut skill_plain = skill_normal;
+    skill_plain["stat_sets"][0]["constant_stats"] =
+        json!([{"key": "fire_min", "value": 100.0}, {"key": "fire_max", "value": 100.0}]);
+    let cfg = "<Input name=\"enemyFireResist\" number=\"50\"/>";
+    let plain = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([skill_plain])),
+        "",
+        &gem_slot("FireSpell", true),
+        cfg,
+    )?;
+    let inverted = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([skill_inv])),
+        "",
+        &gem_slot("FireSpell", true),
+        cfg,
+    )?;
+    assert!((num(&plain, "AverageHit")? - 50.0).abs() < 1e-6);
+    assert!((num(&inverted, "AverageHit")? - 150.0).abs() < 1e-6);
+    Ok(())
+}

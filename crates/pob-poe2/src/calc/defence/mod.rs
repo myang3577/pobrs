@@ -58,30 +58,44 @@ fn modifier(env: &Env, names: &[&str]) -> f64 {
     (1.0 + inc / 100.0) * env.db.more(names, &cfg())
 }
 
+/// Computes `(charm_limit, empty_charms)` from `CharmLimit` and equipped charms.
+pub(super) fn charm_limits(env: &Env) -> (f64, f64) {
+    let c = cfg();
+    let charm_limit = match env.db.override_val(&["CharmLimit"], &c) {
+        Some(ModValue::Number(n)) => n,
+        _ => env.db.sum(ModType::Base, &["CharmLimit"], &c),
+    }
+    .min(3.0);
+    let empty_charms = (charm_limit - f64::from(env.gear.charms_equipped)).max(0.0);
+    (charm_limit, empty_charms)
+}
+
+/// Computes `WarcryPower` accounting for Cry Wolf minimum and infinite power flags.
+pub(super) fn warcry_power(env: &Env) -> f64 {
+    let c = cfg();
+    if env.db.flag(&["CryWolfMinimumPower"], &c)
+        && env.db.sum(ModType::Base, &["WarcryPower"], &c) < 10.0
+    {
+        10.0
+    } else if env.db.flag(&["WarcriesInfinitePower"], &c) {
+        999_999.0
+    } else {
+        match env.db.override_val(&["WarcryPower"], &c) {
+            Some(ModValue::Number(n)) => n,
+            _ => env.db.sum(ModType::Base, &["WarcryPower"], &c),
+        }
+    }
+}
+
 /// Runs the setup stage of the player: attributes, pools, resistances, and defences.
 pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     attributes(env, out);
     armour_items::item_armour_stats(env, out);
-    let charm_limit = match env.db.override_val(&["CharmLimit"], &cfg()) {
-        Some(ModValue::Number(n)) => n,
-        _ => env.db.sum(ModType::Base, &["CharmLimit"], &cfg()),
-    }
-    .min(3.0);
-    let empty_charms = (charm_limit - f64::from(env.gear.charms_equipped)).max(0.0);
+    super::ehp::emit_pre_defence_gear(env, out);
+    let (_, empty_charms) = charm_limits(env);
     env.db.state.set_stat("EmptyCharms", empty_charms);
-    let warcry_power = if env.db.flag(&["CryWolfMinimumPower"], &cfg())
-        && env.db.sum(ModType::Base, &["WarcryPower"], &cfg()) < 10.0
-    {
-        10.0
-    } else if env.db.flag(&["WarcriesInfinitePower"], &cfg()) {
-        999_999.0
-    } else {
-        match env.db.override_val(&["WarcryPower"], &cfg()) {
-            Some(ModValue::Number(n)) => n,
-            _ => env.db.sum(ModType::Base, &["WarcryPower"], &cfg()),
-        }
-    };
-    env.db.state.set_multiplier("WarcryPower", warcry_power);
+    let warcry = warcry_power(env);
+    env.db.state.set_multiplier("WarcryPower", warcry);
     // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
     pools(env, out);
     let converted = conversion::convert(env);

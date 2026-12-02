@@ -31,6 +31,8 @@ enum Special {
     FlagSkillType(&'static str, &'static str),
     /// Fixed `More` mods and flags.
     MoreAndFlags(&'static [(&'static str, f64)], &'static [&'static str]),
+    /// One `More` mod per name, valued with the number of the line.
+    More(&'static [&'static str]),
 }
 
 /// Fixed wordings, in lower case.
@@ -57,11 +59,40 @@ static SPECIALS: &[(&str, Special)] = &[
     ),
     ("removes all mana", Special::Override("Mana", 0.0, &[])),
     ("you have no mana", Special::Override("Mana", 0.0, &[])),
+    ("you have no spirit", Special::Override("Spirit", 0.0, &[])),
+    (
+        "no inherent mana regeneration",
+        Special::Flags(&["Condition:NoInherentManaRegen"]),
+    ),
+    (
+        "your life cannot change while you have energy shield",
+        Special::Flags(&["EternalLife"]),
+    ),
+    (
+        "maximum block chance is #%",
+        Special::OverrideValue("BlockChanceMax"),
+    ),
+    (
+        "you take #% of damage from blocked hits",
+        Special::Base(&["BlockEffect"]),
+    ),
+    (
+        "skill mana costs converted to life costs",
+        Special::Fixed(&[("HybridManaAndLifeCost_Life", 100.0)]),
+    ),
+    (
+        "all mage's legacies have #% increased effect per duplicate mage's legacy you have",
+        Special::Increased(&["MagesLegacyEffect"]),
+    ),
     (
         "removes all mana. spend life instead of mana for skills",
         Special::Override("Mana", 0.0, &["CostLifeInsteadOfMana"]),
     ),
     ("maximum life is 1", Special::Flags(&["ChaosInoculation"])),
+    (
+        "gain the benefits of bonded modifiers on runes and idols",
+        Special::Flags(&["CanUseBonded"]),
+    ),
     (
         "maximum life becomes 1, immune to chaos damage",
         Special::MoreAndFlags(&[("ChaosDamageTaken", -100.0)], &["ChaosInoculation"]),
@@ -197,6 +228,42 @@ static SPECIALS: &[(&str, Special)] = &[
         "prevent #% of damage from deflected hits",
         Special::Base(&["DeflectEffect"]),
     ),
+    (
+        "has no attribute requirements",
+        Special::Flags(&["NoAttributeRequirements"]),
+    ),
+    (
+        "ignore attribute requirements",
+        Special::Flags(&["IgnoreAttributeRequirements"]),
+    ),
+    (
+        "attribute requirements of gems can be satisfied by your highest attribute",
+        Special::Flags(&["GemAttributeRequirementsSatisfiedByHighestAttribute"]),
+    ),
+    (
+        "equipment and skill gems have #% reduced attribute requirements",
+        Special::Reduced(&["GlobalAttributeRequirements"]),
+    ),
+    (
+        "equipment and skill gems have #% increased attribute requirements",
+        Special::Increased(&["GlobalAttributeRequirements"]),
+    ),
+    (
+        "skill gems have #% more attribute requirements",
+        Special::More(&["GlobalGemAttributeRequirements"]),
+    ),
+    (
+        "skill gems have no attribute requirements",
+        Special::MoreAndFlags(&[("GlobalGemAttributeRequirements", -100.0)], &[]),
+    ),
+    (
+        "triple attribute requirements of martial weapons",
+        Special::MoreAndFlags(&[("GlobalWeaponAttributeRequirements", 200.0)], &[]),
+    ),
+    (
+        "strength can satisfy other attribute requirements of melee weapons and melee skills",
+        Special::Flags(&["StrengthSatisfiesMeleeWeaponsAndSkills"]),
+    ),
 ];
 
 /// Reads the number of `line` for a `template` with one `#`. A template without `#` gives 0.
@@ -223,6 +290,22 @@ pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
                         skill_type: skill_type_id("Attack"),
                         neg: false,
                     }),
+            ],
+            unparsed_remainder: None,
+        });
+    }
+    if let Some(flask) = lower.strip_prefix("legacy of ")
+        && !flask.is_empty()
+        && flask.chars().all(|c| c.is_ascii_alphabetic())
+    {
+        let mut chars = flask.chars();
+        let name = chars
+            .next()
+            .map_or_default(|c| c.to_uppercase().chain(chars).collect::<String>());
+        return Some(ParseResult {
+            mods: vec![
+                Mod::number(&format!("LegacyOf{name}"), ModType::Base, 1.0),
+                Mod::flag("MagebloodEquipped"),
             ],
             unparsed_remainder: None,
         });
@@ -335,6 +418,10 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
             mods.extend(flags.iter().map(|flag| Mod::flag(flag)));
             mods
         }
+        Special::More(names) => names
+            .iter()
+            .map(|name| Mod::number(name, ModType::More, number))
+            .collect(),
     };
     Some(ParseResult {
         mods,

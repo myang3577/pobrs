@@ -460,7 +460,19 @@ fn mitigation(
     }
     let pen = db.sum(ModType::Base, &as_strs(&pen_names), cfg);
     let minimum = db.sum(ModType::Base, &as_strs(&min_names), cfg);
-    let effective = after_penetration(resist, minimum, pen);
+    let normal = after_penetration(resist, minimum, pen);
+    let invert = if is_elemental(index) {
+        db.sum(ModType::Base, &["HitsInvertEleResChance"], cfg)
+            .clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let effective = if invert > 0.0 {
+        let inverted = after_penetration(-resist, minimum, pen);
+        normal * (1.0 - invert) + inverted * invert
+    } else {
+        normal
+    };
     (1.0 - effective / 100.0) * eff_taken
 }
 
