@@ -3,30 +3,50 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_data_gen::game_data::GameDataBundle;
 
-/// Finds the plain group whose first gem is the skill that `granted` provides at the same level.
+/// Level of the granted skill after it is limited to the levels that the skill defines
+/// (`getNormalizedSkillLevel`, `CalcSetup.lua:667-676`).
+fn normalized_level(data: &GameDataBundle, skill_id: &str, level: u32) -> u32 {
+    data.skill_by_id(skill_id)
+        .and_then(|skill| skill.levels.iter().map(|l| l.level).max())
+        .map_or(level, |highest| level.clamp(1, highest.max(1)))
+}
+
+/// Finds the plain group whose first gem is the skill that `granted` provides at the same level,
+/// or at the normalized level when the exact level does not match.
 fn find_legacy_group(
     groups: &[SkillGroup],
     granted: &SkillGroup,
     adopted: &BTreeSet<usize>,
+    data: &GameDataBundle,
 ) -> Option<usize> {
     let gem = granted.gems.first()?;
     let skill_id = gem.skill_id.as_ref()?;
+    let normalized = gem
+        .level
+        .map(|level| normalized_level(data, skill_id, level));
     groups.iter().enumerate().position(|(index, group)| {
         group.source.is_none()
             && !adopted.contains(&index)
             && group.gems.first().is_some_and(|first| {
-                first.skill_id.as_ref() == Some(skill_id) && first.level == gem.level
+                first.skill_id.as_ref() == Some(skill_id)
+                    && (first.level == gem.level || first.level == normalized)
             })
     })
 }
 
 /// Lets a plain group that holds the same skill and level as an item-granted group take over the
 /// item slot of that group, as upstream does when it generates the granted groups. The
-/// duplicate granted group is disabled, and its extra gems move to the adopted group.
+/// duplicate granted group is disabled, its extra gems move to the adopted group, and the adopted
+/// group becomes the main group when the granted group was the main group
+/// (`CalcSetup.lua:1904-1909`).
 ///
 /// Returns `None` when no group changes.
-pub(in crate::calc) fn with_adopted_legacy_groups(doc: &BuildDocument) -> Option<BuildDocument> {
+pub(in crate::calc) fn with_adopted_legacy_groups(
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+) -> Option<BuildDocument> {
     let mut adopted_doc: Option<BuildDocument> = None;
     let set_index = doc
         .skill_sets
@@ -38,8 +58,7 @@ pub(in crate::calc) fn with_adopted_legacy_groups(doc: &BuildDocument) -> Option
         let current = adopted_doc.as_ref().unwrap_or(doc);
         let groups = &current.skill_sets[set_index].groups;
         let granted = &groups[granted_index];
-        let is_item_group = granted.enabled
-            && granted.slot.is_some()
+        let is_item_group = granted.slot.is_some()
             && granted
                 .source
                 .as_deref()
@@ -47,12 +66,15 @@ pub(in crate::calc) fn with_adopted_legacy_groups(doc: &BuildDocument) -> Option
         if !is_item_group {
             continue;
         }
-        let Some(legacy_index) = find_legacy_group(groups, granted, &adopted) else {
+        let Some(legacy_index) = find_legacy_group(groups, granted, &adopted, data) else {
             continue;
         };
         adopted.insert(legacy_index);
         let granted = granted.clone();
         let target = adopted_doc.get_or_insert_with(|| doc.clone());
+        if usize::try_from(target.meta.main_socket_group).ok() == Some(granted_index + 1) {
+            target.meta.main_socket_group = u32::try_from(legacy_index + 1).unwrap_or(1);
+        }
         let groups = &mut target.skill_sets[set_index].groups;
         groups[granted_index].enabled = false;
         let legacy = &mut groups[legacy_index];
@@ -80,10 +102,11 @@ pub(in crate::calc) fn with_adopted_legacy_groups(doc: &BuildDocument) -> Option
 #[cfg(test)]
 mod tests {
     use pob_core::build_xml::BuildDocument;
+    use pob_data_gen::game_data::GameDataBundle;
 
     use super::with_adopted_legacy_groups;
 
-    const BUILD: &str = r#"<PathOfBuilding2><Build level="80"/><Skills activeSkillSet="1">
+    const BUILD: &str = r#"<PathOfBuilding2><Build level="80" mainSocketGroup="2"/><Skills activeSkillSet="1">
         <SkillSet id="1">
           <Skill enabled="true"><Gem skillId="SigilOfPowerPlayer" nameSpec="Sigil" level="14" quality="7"/>
             <Gem skillId="SupportA" nameSpec="Support A" level="1"/></Skill>
@@ -92,10 +115,37 @@ mod tests {
           <Skill enabled="true"><Gem skillId="Other" nameSpec="Other" level="14"/></Skill>
         </SkillSet></Skills></PathOfBuilding2>"#;
 
+    /// Game data with one skill that defines levels 1 to `highest`.
+    fn data(highest: u32) -> Result<GameDataBundle, String> {
+        let levels: Vec<_> = (1..=highest)
+            .map(|level| {
+                serde_json::json!({ "level": level, "level_requirement": 1,
+                    "cost": {}, "reservation": {} })
+            })
+            .collect();
+        serde_json::from_value(serde_json::json!({
+            "game": "poe2", "upstream_commit": "t", "gems": [], "bases": [],
+            "skills": [{
+                "id": "SigilOfPowerPlayer", "name": "Sigil", "is_support": false,
+                "cast_time": null, "base_effectiveness": null,
+                "incremental_effectiveness": null, "damage_effectiveness": null,
+                "skill_types": [], "require_skill_types": [], "add_skill_types": [],
+                "exclude_skill_types": [], "levels": levels,
+                "stat_sets": [{
+                    "levels": [{ "level": 1, "actor_level": 1.0, "values": [],
+                        "stat_interpolation": [] }],
+                    "stat_map": {}, "constant_stats": [], "stat_keys": [], "base_flags": [],
+                    "label": null
+                }]
+            }]
+        }))
+        .map_err(|e| e.to_string())
+    }
+
     #[test]
     fn plain_group_with_the_granted_skill_takes_the_item_slot() -> Result<(), String> {
         let doc = BuildDocument::parse(BUILD).map_err(|e| e.to_string())?;
-        let adopted = with_adopted_legacy_groups(&doc).ok_or("no group adopted")?;
+        let adopted = with_adopted_legacy_groups(&doc, &data(20)?).ok_or("no group adopted")?;
         let groups = &adopted.skill_sets[0].groups;
         assert_eq!(groups[0].slot.as_deref(), Some("Weapon 1 Swap"));
         assert_eq!(groups[0].source.as_deref(), Some("Item:10:Skull Call"));
@@ -107,6 +157,39 @@ mod tests {
     }
 
     #[test]
+    fn adopted_group_replaces_the_merged_granted_group_as_main_group() -> Result<(), String> {
+        let doc = BuildDocument::parse(BUILD).map_err(|e| e.to_string())?;
+        assert_eq!(doc.meta.main_socket_group, 2);
+        let adopted = with_adopted_legacy_groups(&doc, &data(20)?).ok_or("no group adopted")?;
+        assert_eq!(adopted.meta.main_socket_group, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn disabled_granted_group_still_adopts() -> Result<(), String> {
+        let xml = BUILD.replacen(
+            "<Skill enabled=\"true\" slot",
+            "<Skill enabled=\"false\" slot",
+            1,
+        );
+        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        let adopted = with_adopted_legacy_groups(&doc, &data(20)?).ok_or("no group adopted")?;
+        assert_eq!(
+            adopted.skill_sets[0].groups[0].slot.as_deref(),
+            Some("Weapon 1 Swap")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn granted_level_above_the_skill_levels_matches_the_normalized_level() -> Result<(), String> {
+        let xml = BUILD.replace("level=\"14\" quality=\"0\"", "level=\"21\" quality=\"0\"");
+        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        assert!(with_adopted_legacy_groups(&doc, &data(14)?).is_some());
+        Ok(())
+    }
+
+    #[test]
     fn groups_with_another_level_are_not_adopted() -> Result<(), String> {
         let xml = BUILD.replacen(
             "level=\"14\" quality=\"7\"",
@@ -114,7 +197,7 @@ mod tests {
             1,
         );
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        assert!(with_adopted_legacy_groups(&doc).is_none());
+        assert!(with_adopted_legacy_groups(&doc, &data(20)?).is_none());
         Ok(())
     }
 }

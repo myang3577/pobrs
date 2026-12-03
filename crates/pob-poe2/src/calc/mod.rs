@@ -65,7 +65,7 @@ fn calculate(
 ) -> CalcResult {
     let mut env = setup::build_env(doc, tree, data, constants);
     // Adoption resets the gem quality, so the global quality bonus must come after it.
-    let adopted = skill::with_adopted_legacy_groups(doc);
+    let adopted = skill::with_adopted_legacy_groups(doc, data);
     let doc = adopted.as_ref().unwrap_or(doc);
     let quality = env
         .db

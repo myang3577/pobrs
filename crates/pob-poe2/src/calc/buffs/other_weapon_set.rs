@@ -11,9 +11,10 @@ use crate::calc::items;
 use crate::calc::setup::{self, Env};
 use crate::calc::skill;
 
-/// Collects the buffs of the groups that belong to the weapon set that is not in use. Upstream
-/// builds them in the environment of that set (`CalcSetup.lua:2482-2505`), so they do not gain
-/// the modifiers of the equipment of the active set.
+/// Collects the buffs of the groups that belong to the weapon set that is not in use. Only the
+/// gem level bonus comes from the environment of that set; upstream also builds the whole skill
+/// there (`CalcSetup.lua:2482-2505`), so its buff effect and weapon-dependent skill modifiers
+/// come from that set too. Here they still come from the active set.
 pub(super) fn collect(
     env: &Env,
     doc: &BuildDocument,
