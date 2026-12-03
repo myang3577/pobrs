@@ -203,6 +203,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     life_and_mana(env, out);
     let groups = gems::enabled_groups(env.doc, env.data, &env.db);
     let reserved = auras::apply(env, &groups, env.constants, out);
+    super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
     resistances::resistances(env, out);
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.

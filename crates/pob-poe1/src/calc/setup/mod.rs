@@ -50,6 +50,8 @@ pub(super) struct Env<'a> {
     pub(super) constants: Option<&'a GameConstantsBundle>,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
+    /// Active life and mana flasks applied after buffs and auras (`CalcPerform.lua:3219`).
+    pub(super) flask_recoveries: Vec<flasks::ActiveFlaskRecovery>,
 }
 
 impl Env<'_> {
@@ -496,7 +498,7 @@ pub(super) fn build_env<'a>(
     apply_config(&mut db, &mut enemy_db, &config);
     let enemy_level = enemy::level(&config, level, constants);
     add_pinnacle_boss(&mut db, constants, &config);
-    flasks::apply(&mut db, doc, data, &options);
+    let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
     let enemy = enemy::Enemy::from_config_with_constants(&config, enemy_level, constants);
     Ok(Env {
         db,
@@ -510,5 +512,6 @@ pub(super) fn build_env<'a>(
         data,
         constants,
         skill_ailments: SkillAilments::default(),
+        flask_recoveries,
     })
 }
