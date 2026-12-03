@@ -161,9 +161,6 @@ impl BuffPass {
         meta: &GlobalEffectMeta,
     ) {
         let source = format!("Skill:{}", active.skill.name);
-        if meta.apply_not_player && meta.effect_type != "Curse" {
-            return;
-        }
         if !condition_holds(skill_db, cfg, meta.mod_cond.as_deref()) {
             return;
         }
@@ -189,7 +186,11 @@ impl BuffPass {
             self.debuffs.add(buff_name, m, meta, skill_db, cfg);
             return;
         }
-        if meta.skips_player(&m, &source, skill_db, cfg) {
+        // Upstream checks `applyNotPlayer`/`buffNotPlayer` only for Buff and Guard
+        // (`CalcPerform.lua:2417,2449`); the Aura branch ignores them.
+        if matches!(meta.effect_type.as_str(), "Buff" | "Guard")
+            && meta.skips_player(&m, &source, skill_db, cfg)
+        {
             return;
         }
         let scale = if meta.unscalable {

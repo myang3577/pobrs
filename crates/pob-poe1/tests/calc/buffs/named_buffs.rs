@@ -181,31 +181,53 @@ fn buff_not_player_skill_does_not_buff_the_player() -> TestResult {
     Ok(())
 }
 
+/// Armour from a `buffNotPlayer` buff skill when `node_stats` sit on an allocated notable.
+fn armour_with_buff_not_player_skill(
+    id: &str,
+    node_stats: &'static [&'static str],
+) -> Result<f64, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    add_buff_skill(&mut bundle, id, id, true)?;
+    let groups = format!(
+        r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+            <Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="true" count="1"/>
+        </Skill>"#
+    );
+    let nodes: &[u32] = if node_stats.is_empty() { &[] } else { &[2] };
+    let spec = Spec {
+        nodes,
+        groups: &groups,
+        ..Spec::default()
+    };
+    let notable = Node(2, "Mistress of Sacrifice", "notable", node_stats);
+    let out = eval_bundle(&spec, &[START_NODE, notable], &bundle, true)?;
+    Ok(out.stat("Armour"))
+}
+
 #[test]
 fn offering_skills_also_affect_you_overrides_buff_not_player() -> TestResult {
-    let eval_bone_offering =
-        |node_stats: &'static [&'static str]| -> Result<f64, Box<dyn std::error::Error>> {
-            let mut bundle = data()?;
-            add_buff_skill(&mut bundle, "BoneOffering", "Bone Offering", true)?;
-            let groups = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
-            <Gem nameSpec="Bone Offering" skillId="BoneOffering" level="1" quality="0" enabled="true" count="1"/>
-        </Skill>"#;
-            let nodes: &[u32] = if node_stats.is_empty() { &[] } else { &[2] };
-            let spec = Spec {
-                nodes,
-                groups,
-                ..Spec::default()
-            };
-            let notable = Node(2, "Mistress of Sacrifice", "notable", node_stats);
-            let out = eval_bundle(&spec, &[START_NODE, notable], &bundle, true)?;
-            Ok(out.stat("Armour"))
-        };
-    let without = eval_bone_offering(&[])?;
-    let with_mistress = eval_bone_offering(&["Your Offering Skills also affect you"])?;
-    let with_triggered =
-        eval_bone_offering(&["Offering Skills Triggered this way also affect you"])?;
+    let without = armour_with_buff_not_player_skill("Bone Offering", &[])?;
+    let with_mistress = armour_with_buff_not_player_skill(
+        "Bone Offering",
+        &["Your Offering Skills also affect you"],
+    )?;
+    let with_triggered = armour_with_buff_not_player_skill(
+        "Bone Offering",
+        &["Offering Skills Triggered this way also affect you"],
+    )?;
     assert_eq!(with_mistress - without, 100.0);
     assert_eq!(with_triggered - without, 100.0);
+    Ok(())
+}
+
+#[test]
+fn offering_override_does_not_apply_to_other_buff_not_player_skills() -> TestResult {
+    let without = armour_with_buff_not_player_skill("Convocation", &[])?;
+    let with_mistress = armour_with_buff_not_player_skill(
+        "Convocation",
+        &["Your Offering Skills also affect you"],
+    )?;
+    assert_eq!(with_mistress, without);
     Ok(())
 }
 

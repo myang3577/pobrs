@@ -434,6 +434,45 @@ fn socketed_gem_damage_wraps_into_an_extra_skill_mod() {
 }
 
 #[test]
+fn offerings_also_affect_you_lines_clear_buff_not_player() {
+    for (line, skills) in [
+        (
+            "Your Offering Skills also affect you",
+            &[
+                "Bone Offering",
+                "Flesh Offering",
+                "Spirit Offering",
+                "Blood Offering",
+            ][..],
+        ),
+        (
+            "Offering Skills Triggered this way also affect you",
+            &["Bone Offering", "Flesh Offering", "Spirit Offering"][..],
+        ),
+    ] {
+        let m = single(line);
+        assert_eq!(m.name, "ExtraSkillMod", "{line}");
+        assert_eq!(m.mod_type, ModType::List, "{line}");
+        assert!(
+            m.tags.iter().any(|t| matches!(
+                t,
+                pob_core::mod_db::ModTag::SkillName(tag) if tag.skill_names == skills
+            )),
+            "{line}"
+        );
+        assert!(
+            matches!(
+                &m.value,
+                ModValue::ListEntry(entry)
+                    if matches!(entry.get("mod"), Some(ModValue::Text(inner))
+                        if inner.contains("buffNotPlayer") && inner.contains("false"))
+            ),
+            "{line}"
+        );
+    }
+}
+
+#[test]
 fn shrine_buff_lines_set_the_shrine_condition() {
     for (line, name) in [
         (
