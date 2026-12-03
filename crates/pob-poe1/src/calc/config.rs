@@ -7,6 +7,26 @@ use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet};
 /// Resistance penalty at the end of the campaign (`resistancePenalty` default).
 const DEFAULT_RESISTANCE_PENALTY: f64 = -60.0;
 
+/// Title-cases `enemyIsBoss` and maps the legacy tiers to current ones (`ConfigTab.lua:855`).
+fn normalize_boss_tier(value: &str) -> String {
+    let mut title = String::with_capacity(value.len());
+    let mut word_start = true;
+    for c in value.chars() {
+        if word_start && c.is_alphanumeric() {
+            title.extend(c.to_uppercase());
+        } else if c.is_alphanumeric() {
+            title.extend(c.to_lowercase());
+        } else {
+            title.push(c);
+        }
+        word_start = !c.is_alphanumeric();
+    }
+    title
+        .replace("Uber Atziri", "Boss")
+        .replace("Shaper", "Pinnacle")
+        .replace("Sirus", "Pinnacle")
+}
+
 /// Values of the active config set.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Config {
@@ -35,7 +55,12 @@ impl Config {
                     config.numbers.insert(name.clone(), *value);
                 }
                 ConfigInput::Text { name, value } => {
-                    config.texts.insert(name.clone(), value.clone());
+                    let value = if name == "enemyIsBoss" {
+                        normalize_boss_tier(value)
+                    } else {
+                        value.clone()
+                    };
+                    config.texts.insert(name.clone(), value);
                 }
             }
         }
@@ -131,4 +156,19 @@ fn strip_escapes(line: &str) -> String {
     }
     out.push_str(rest);
     out.trim().to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_boss_tier;
+
+    #[test]
+    fn legacy_boss_names_map_to_current_tiers() {
+        assert_eq!(normalize_boss_tier("Shaper"), "Pinnacle");
+        assert_eq!(normalize_boss_tier("sirus"), "Pinnacle");
+        assert_eq!(normalize_boss_tier("Uber Atziri"), "Boss");
+        assert_eq!(normalize_boss_tier("uber atziri"), "Boss");
+        assert_eq!(normalize_boss_tier("Pinnacle"), "Pinnacle");
+        assert_eq!(normalize_boss_tier("None"), "None");
+    }
 }

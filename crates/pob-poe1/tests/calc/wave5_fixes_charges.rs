@@ -11,12 +11,12 @@ use super::wave4_dot_ailment_fixes::add_dot_spell;
 use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run, run_with_constants};
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
-const ZERO_RESIST: [&str; 2] = [
+pub(super) const ZERO_RESIST: [&str; 2] = [
     r#"<Input name="enemyLightningResist" number="0"/>"#,
     r#"<Input name="enemyChaosResist" number="0"/>"#,
 ];
 
-fn dot_group(slot: &str, count: u32) -> String {
+pub(super) fn dot_group(slot: &str, count: u32) -> String {
     format!(
         "<Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" slot=\"{slot}\">\
          <Gem nameSpec=\"LightningDot\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"{count}\"/>\
@@ -24,7 +24,8 @@ fn dot_group(slot: &str, count: u32) -> String {
     )
 }
 
-fn dot_bundle() -> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>> {
+pub(super) fn dot_bundle()
+-> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     let mut consts = constants()?;
     consts.skill_stat_map.insert(

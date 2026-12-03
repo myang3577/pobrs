@@ -469,7 +469,8 @@ pub(super) fn calculate(
     );
     let total_dot = calc_skill_dot(env, skill, db, cfg);
     let total_dot_dps = (total_dot + total_poison_dps + ignite_dps + bleed_dps).min(DOT_DPS_CAP);
-    let combined_dps = total_dps + impale_dps + total_dot_dps;
+    let cull = super::cull::multiplier(db, cfg, out);
+    let plain_dps = total_dps + impale_dps + total_dot_dps;
 
     out.set("WithBleedDPS", total_dps + bleed_dps);
     out.set("WithIgniteDPS", total_dps + ignite_dps);
@@ -479,7 +480,12 @@ pub(super) fn calculate(
         out.set("WithDotDPS", total_dps + total_dot);
     }
     out.set("TotalDotDPS", total_dot_dps);
-    out.set("CombinedDPS", combined_dps);
+    // Upstream uses the average damage instead of `TotalDPS` only when a skill shows averages.
+    out.set("CombinedAvg", total_dps);
+    out.set("TotalDotInstance", total_dot);
+    out.set("TotalDotCalcSection", total_dot);
+    out.set("CullingDPS", plain_dps * (cull - 1.0));
+    out.set("CombinedDPS", plain_dps * cull);
 
     AilmentSummary {
         bleed_dps,
@@ -488,22 +494,6 @@ pub(super) fn calculate(
         impale_dps,
         total_dot,
         dot_can_stack: db.flag(&["DotCanStack"], &EvalConfig::default()),
-        cull_multiplier: cull_multiplier(db, cfg, out),
+        cull_multiplier: cull,
     }
-}
-
-/// Sets `CullPercent` and returns `CullMultiplier` (`CalcOffence.lua:3344`).
-fn cull_multiplier(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) -> f64 {
-    let hit_rate = out.stat("HitChance") / 100.0 * out.stat("Speed");
-    let mut critical = db.max_val(&["CriticalCullPercent"], cfg).unwrap_or(0.0);
-    if critical > 0.0 {
-        let crit_chance = out.stat("CritChance") / 100.0;
-        critical = critical.min(critical * (1.0 - (1.0 - crit_chance).powf(hit_rate)));
-    }
-    let regular = db.max_val(&["CullPercent"], cfg).unwrap_or(0.0);
-    let percent = critical.max(regular);
-    let multiplier = 100.0 / (100.0 - percent);
-    out.set("CullPercent", percent);
-    out.set("CullMultiplier", multiplier);
-    multiplier
 }

@@ -19,6 +19,7 @@ mod calc {
     mod wave4_defence_cluster_fixes;
     mod wave4_dot_ailment_fixes;
     mod wave5_fixes_charges;
+    mod wave6_fixes;
 }
 
 use std::fmt::Write;

@@ -197,6 +197,7 @@ fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutp
     }
     let mut any_guard = false;
     let mut any_aegis = spec.shared_aegis > 0.0 || spec.shared_ele_aegis > 0.0;
+    let mut typed_aegis = false;
     out.set("sharedAegis", spec.shared_aegis);
     out.set("sharedElementalAegis", spec.shared_ele_aegis);
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
@@ -213,6 +214,7 @@ fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutp
             .unwrap_or(0.0);
         let aegis = if aegis > 0.0 { aegis } else { 0.0 };
         any_aegis |= aegis > 0.0;
+        typed_aegis |= aegis > 0.0;
         out.set(&format!("{kind}Aegis"), aegis);
         if is_elemental(kind) {
             out.set(
@@ -223,6 +225,11 @@ fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutp
     }
     out.set_flag("AnyGuard", any_guard);
     out.set_flag("AnyAegis", any_aegis);
+    let mom_specific = out.flags.get("AnySpecificMindOverMatter") == Some(&true);
+    out.set_flag(
+        "ehpSectionAnySpecificTypes",
+        mom_specific || any_guard || typed_aegis || spec.shared_ele_aegis > 0.0,
+    );
 }
 
 /// Allies and effects that take damage before the player.

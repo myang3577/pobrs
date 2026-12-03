@@ -2,6 +2,7 @@
 
 mod avoidance;
 mod charges;
+mod derived_keys;
 mod ehp_keys;
 mod hit;
 mod max_hit;
@@ -15,7 +16,7 @@ mod secondary;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
-use super::buffs::{auras, gems};
+use super::buffs::{auras, gems, reservation};
 use super::modlib::{self, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
@@ -128,6 +129,7 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// Runs the attribute, pool, defence, and regeneration stages.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    charges::add_config_mods(env);
     charges::calculate(env, out);
     primary::armour_es_to_life(env);
     attributes(env, out);
@@ -136,7 +138,9 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let reserved = auras::apply(env, &groups, env.constants, out);
     resistances::resistances(env, out);
     life_and_mana(env, out);
-    auras::output_reservation(env, reserved, out);
+    // Auras and the final life and mana can change charge limits and conditions.
+    charges::calculate(env, out);
+    reservation::output_reservation(env, reserved, out);
     primary::calculate(env, out);
     secondary::blocking(env, out);
     secondary::misc(env, out);
@@ -144,4 +148,6 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     recovery::calculate(env, out);
     hit::calculate(env, out);
     player_misc::calculate(env, out);
+    derived_keys::calculate(env, out);
+    derived_keys::survival_time(env, out);
 }

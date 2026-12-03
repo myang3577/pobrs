@@ -183,10 +183,12 @@ fn set_effective_blocks(env: &Env<'_>, cfg: &EvalConfig, raw: [f64; 4], out: &mu
         sum += eff;
     }
     out.set("EffectiveAverageBlockChance", sum / 4.0);
-    out.set(
-        "BlockEffect",
-        100.0 - env.db.sum(ModType::Base, &["BlockEffect"], cfg),
-    );
+    let block_effect = 100.0 - env.db.sum(ModType::Base, &["BlockEffect"], cfg);
+    out.set("BlockEffect", block_effect);
+    if block_effect != 0.0 {
+        out.set_flag("ShowBlockEffect", true);
+        out.set("DamageTakenOnBlock", 100.0 - block_effect);
+    }
 }
 
 fn spell_suppression(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) -> f64 {
@@ -254,13 +256,16 @@ fn dodge_and_avoidance(
         .constants
         .and_then(|c| c.misc_const("AvoidChanceCap"))
         .unwrap_or(75.0);
+    let mut specific_type_avoidance = false;
     for kind in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
         let val = env
             .db
             .sum(ModType::Base, &[&format!("Avoid{kind}DamageChance")], cfg)
             .clamp(0.0, avoid_cap);
+        specific_type_avoidance |= val > 0.0;
         out.set(&format!("Avoid{kind}DamageChance"), val);
     }
+    out.set_flag("specificTypeAvoidance", specific_type_avoidance);
     out.set(
         "AvoidProjectilesChance",
         env.db
