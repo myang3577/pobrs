@@ -6,6 +6,8 @@ mod radius_funcs;
 mod radius_geometry;
 mod radius_resist;
 mod radius_tables;
+#[cfg(test)]
+pub(super) mod test_env;
 
 use std::collections::HashSet;
 
@@ -16,6 +18,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use super::buffs::enemy_ailments::SkillAilments;
 use super::buffs::flasks;
 use super::cluster;
 use super::config::Config;
@@ -41,6 +44,8 @@ pub(super) struct Env<'a> {
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
     pub(super) constants: Option<&'a GameConstantsBundle>,
+    /// Facts about the active skills that the enemy ailments read.
+    pub(super) skill_ailments: SkillAilments,
 }
 
 impl Env<'_> {
@@ -392,5 +397,6 @@ pub(super) fn build_env<'a>(
         doc,
         data,
         constants,
+        skill_ailments: SkillAilments::default(),
     })
 }

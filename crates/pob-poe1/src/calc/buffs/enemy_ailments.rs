@@ -1,6 +1,8 @@
 //! Non-damaging ailments on the enemy (`CalcPerform.lua:3597-3735`): `Maximum<Ailment>`,
 //! `Current<Ailment>`, and the enemy debuffs that offence and defence read.
 
+use std::collections::BTreeMap;
+
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue, MultiplierTag};
 
 use crate::calc::modlib::modifier;
@@ -60,13 +62,46 @@ fn cfg() -> EvalConfig {
     EvalConfig::default()
 }
 
-/// Maximum effect of the ailment: the `<Ailment>Max` override, else the base plus modifiers.
+/// Facts about the active skills that the enemy ailments read.
+#[derive(Default)]
+pub(in crate::calc) struct SkillAilments {
+    /// `hasGuaranteedBonechill`: a skill chills the enemy and has the Bonechill support.
+    pub(in crate::calc) has_guaranteed_bonechill: bool,
+    /// `<Ailment>Max` base sums of each active skill (`baseSkillModList`).
+    pub(in crate::calc) max_sums: Vec<BTreeMap<String, f64>>,
+}
+
+/// `<Ailment>Max` base sums of the modifier store of one active skill.
+pub(super) fn skill_max_sums(skill_db: &dyn ModStore) -> BTreeMap<String, f64> {
+    AILMENTS
+        .iter()
+        .map(|ailment| {
+            let name = format!("{}Max", ailment.name);
+            let sum = skill_db.sum(ModType::Base, &[&name], &cfg());
+            (name, sum)
+        })
+        .collect()
+}
+
+/// Maximum effect of the ailment (`CalcPerform.lua:3705-3712`): the `<Ailment>Max` override, else
+/// the highest base plus skill modifiers of the active skills. Without active skills, upstream
+/// adds a default Melee skill (`CalcSetup.lua:2023`) that has only the global modifiers.
 fn maximum(env: &Env<'_>, ailment: &Ailment) -> f64 {
     let name = format!("{}Max", ailment.name);
-    env.db
+    if let Some(over) = env
+        .db
         .override_val(&[&name], &cfg())
         .and_then(|v| v.as_number())
-        .unwrap_or_else(|| ailment.max + env.db.sum(ModType::Base, &[&name], &cfg()))
+    {
+        return over;
+    }
+    let sums = &env.skill_ailments.max_sums;
+    if sums.is_empty() {
+        return ailment.max + env.db.sum(ModType::Base, &[&name], &cfg());
+    }
+    sums.iter()
+        .map(|sums| ailment.max + sums.get(&name).copied().unwrap_or(0.0))
+        .fold(f64::MIN, f64::max)
 }
 
 /// Enemy-side config of the ailment (`ConfigOptions.lua`): the `<Condition>Config` condition and
@@ -171,7 +206,10 @@ fn chill_mods(env: &Env<'_>, num: f64, out: &Poe1CalcOutput) -> Vec<Mod> {
             .with_source(source)
             .with_tag(chilled())
     };
-    let bonechill = out.flags.get("HasBonechill").copied().unwrap_or(false);
+    let has_bonechill = out.flags.get("HasBonechill").copied().unwrap_or(false);
+    let bonechill = has_bonechill
+        && (env.skill_ailments.has_guaranteed_bonechill
+            || env.enemy_db.sum(ModType::Base, &["ChillVal"], &cfg()) > 0.0);
     if flag("ChillEffectIncDamageTaken") {
         mods.push(damage_taken("DamageTaken", "Ahuana's Bite"));
     } else if flag("ChillEffectIncColdDamageTaken") {
@@ -255,15 +293,15 @@ fn ailment_mods(
 
 fn apply_ailment(env: &mut Env<'_>, ailment: &Ailment, out: &mut Poe1CalcOutput) {
     let name = ailment.name;
-    out.set(&format!("Maximum{name}"), maximum(env, ailment));
     if is_blocked(env, ailment) {
         return;
     }
+    let max = maximum(env, ailment);
+    out.set(&format!("Maximum{name}"), max);
     let strongest = strongest_effect(env, ailment);
     let enemy_val = env
         .enemy_db
         .sum(ModType::Base, &[&format!("{name}Val")], &cfg());
-    let max = maximum(env, ailment);
     let scale = 10_f64.powi(ailment.precision);
     let current = (strongest.max(enemy_val).min(max) * scale).floor() / scale;
     out.set(&format!("Current{name}"), current);
@@ -305,5 +343,92 @@ pub(in crate::calc) fn apply(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             env.enemy_db
                 .add_mod(Mod::number(&key, ModType::Base, current - existing));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::calc::setup::test_env;
+
+    /// Applies the ailments to an empty environment that `prepare` changes first.
+    fn run(
+        bonechill: bool,
+        prepare: impl FnOnce(&mut Env<'_>),
+    ) -> Result<(f64, Poe1CalcOutput), Box<dyn std::error::Error>> {
+        let (doc, tree, data) = test_env::empty_inputs()?;
+        let mut env = test_env::empty_env(&doc, &tree, &data)?;
+        env.db
+            .add_mod(Mod::number("ChillOverride", ModType::Base, 10.0));
+        env.enemy_db.add_mod(Mod::flag("Condition:Chilled"));
+        env.skill_ailments.max_sums = vec![BTreeMap::new()];
+        prepare(&mut env);
+        let mut out = Poe1CalcOutput::default();
+        out.set_flag("HasBonechill", bonechill);
+        apply(&mut env, &mut out);
+        let taken = env.enemy_db.sum(ModType::Inc, &["ColdDamageTaken"], &cfg());
+        Ok((taken, out))
+    }
+
+    #[test]
+    fn bonechill_needs_a_guaranteed_source_or_chill_value() -> Result<(), Box<dyn std::error::Error>>
+    {
+        assert_eq!(run(true, |_| {})?.0, 0.0);
+        assert_eq!(
+            run(true, |env| env.skill_ailments.has_guaranteed_bonechill =
+                true)?
+            .0,
+            10.0
+        );
+        let chill_val = |env: &mut Env<'_>| {
+            env.enemy_db
+                .add_mod(Mod::number("ChillVal", ModType::Base, 5.0));
+        };
+        assert_eq!(run(true, chill_val)?.0, 10.0);
+        assert_eq!(
+            run(false, |env| env.skill_ailments.has_guaranteed_bonechill =
+                true)?
+            .0,
+            0.0
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn maximum_is_the_highest_value_of_the_active_skills() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let skill = |max: f64| BTreeMap::from([("ShockMax".to_owned(), max)]);
+        // The default skill of a build without skills has the global modifiers only.
+        let (_, none) = run(false, |env| {
+            env.skill_ailments.max_sums.clear();
+            env.db.add_mod(Mod::number("ShockMax", ModType::Base, 5.0));
+        })?;
+        assert_eq!(none.stat("MaximumShock"), 55.0);
+        let (_, out) = run(false, |env| {
+            env.skill_ailments.max_sums = vec![skill(0.0), skill(20.0)];
+        })?;
+        assert_eq!(out.stat("MaximumShock"), 70.0);
+        assert_eq!(out.stat("MaximumChill"), 30.0);
+        Ok(())
+    }
+
+    #[test]
+    fn maximum_override_applies_without_active_skills() -> Result<(), Box<dyn std::error::Error>> {
+        let (_, out) = run(false, |env| {
+            env.db
+                .add_mod(Mod::number("ShockMax", ModType::Override, 40.0));
+        })?;
+        assert_eq!(out.stat("MaximumShock"), 40.0);
+        Ok(())
+    }
+
+    #[test]
+    fn blocked_ailments_have_no_maximum() -> Result<(), Box<dyn std::error::Error>> {
+        let (_, out) = run(false, |env| {
+            env.enemy_db.add_mod(Mod::flag("ShockImmune"));
+        })?;
+        assert!(!out.stats.contains_key("MaximumShock"));
+        assert_eq!(out.stat("MaximumChill"), 30.0);
+        Ok(())
     }
 }

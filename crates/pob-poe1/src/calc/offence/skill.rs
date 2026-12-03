@@ -82,7 +82,7 @@ fn group_parts<'a>(
                     level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
                     quality: spec.quality.unwrap_or(0)
                         + gems::quality_bonus(&env.db, support, slot)
-                        + socket_quality::bonus(env.doc, env.data, group, index),
+                        + socket_quality::bonus(env.doc, env.data, &env.db, group, index),
                     enable_global: spec.enable_global1,
                 })
         })
@@ -105,7 +105,7 @@ fn build_active_skill<'a>(
         .iter()
         .position(|gem| std::ptr::eq(gem, spec))
         .map_or(0, |index| {
-            socket_quality::bonus(env.doc, env.data, group, index)
+            socket_quality::bonus(env.doc, env.data, &env.db, group, index)
         });
     let gem_quality =
         spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot) + socket_quality;

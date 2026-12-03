@@ -170,34 +170,16 @@ const TEMPORAL_CHAINS_CAP: f64 = 75.0;
 
 #[cfg(test)]
 mod tests {
-    use pob_core::build_xml::BuildDocument;
     use pob_core::mod_db::{Mod, ModType};
-    use pob_data_gen::game_data::GameDataBundle;
-    use pob_data_gen::tree::PassiveTreeData;
 
     use super::*;
-    use crate::calc::setup;
+    use crate::calc::setup::test_env;
 
     #[test]
     fn survival_time_stays_finite_when_enemy_speed_or_action_speed_reaches_zero()
     -> Result<(), Box<dyn std::error::Error>> {
-        let doc = BuildDocument::parse(
-            "<PathOfBuilding><Build className=\"Marauder\"/><Tree><Spec nodes=\"1\"/></Tree></PathOfBuilding>",
-        )?;
-        let tree: PassiveTreeData = serde_json::from_str(
-            r#"{
-                "game":"poe1",
-                "tree_version":"3_30",
-                "upstream_commit":"",
-                "classes":[{"id":0,"name":"Marauder","base_str":32,"base_dex":14,"base_int":14,"start_node":1,"ascendancies":[]}],
-                "groups":[],
-                "nodes":[{"id":1,"name":"Marauder","kind":"class_start","out_edges":[],"in_edges":[],"stats":[],"grant_passive_points":0}]
-            }"#,
-        )?;
-        let data: GameDataBundle = serde_json::from_str(
-            r#"{"game":"poe1","upstream_commit":"","bases":[],"gems":[],"skills":[]}"#,
-        )?;
-        let mut env = setup::build_env(&doc, &tree, &data, None)?;
+        let (doc, tree, data) = test_env::empty_inputs()?;
+        let mut env = test_env::empty_env(&doc, &tree, &data)?;
         env.enemy_db
             .add_mod(Mod::number("Speed", ModType::Inc, -100.0));
         env.enemy_db

@@ -1,23 +1,39 @@
 //! Guaranteed Chill and Shock sources of active skills (`CalcPerform.lua:1430-1472`, `:3478`):
 //! Summon Skitterbots, Shocked Ground, and chilling skills.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
+use super::enemy_ailments::{self, SkillAilments};
 use super::gems::GemEffect;
 use crate::calc::modlib::modifier;
+use crate::calc::setup::Env;
 
 /// `data.nonDamagingAilment` default effects.
 const CHILL_DEFAULT: f64 = 10.0;
 const SHOCK_DEFAULT: f64 = 15.0;
 const SCORCH_DEFAULT: f64 = 10.0;
 
+/// A chilling skill whose effect depends on the buffs that apply after the skill pass.
+pub(super) struct ChillSkill {
+    name: String,
+    /// The skill's own `EnemyChillEffect` modifiers. The player database supplies the rest.
+    mods: Vec<Mod>,
+    cfg: EvalConfig,
+}
+
 /// Modifiers that skills add to the player and to the enemy.
 #[derive(Default)]
 pub(super) struct AilmentSources {
     pub(super) player: Vec<Mod>,
     pub(super) enemy: Vec<Mod>,
+    /// `guaranteedChillSkills`: their effect is calculated after the buffs.
+    pub(super) chill_skills: Vec<ChillSkill>,
+    /// `hasGuaranteedBonechill`.
+    pub(super) has_guaranteed_bonechill: bool,
+    /// `<Ailment>Max` base sums of each active skill.
+    max_sums: Vec<BTreeMap<String, f64>>,
 }
 
 /// Collects the guaranteed non-damaging ailment sources of one active skill.
@@ -29,6 +45,9 @@ pub(super) fn collect(
     cfg: &EvalConfig,
 ) {
     let name = active.skill.name.as_str();
+    sources
+        .max_sums
+        .push(enemy_ailments::skill_max_sums(skill_db));
     if matches!(name, "Vaal Lightning Trap" | "Shock Ground") {
         shocked_ground(sources, skill_db, cfg);
     }
@@ -46,8 +65,19 @@ pub(super) fn collect(
         || types.contains("ChillingArea")
         || (types.contains("NonHitChill") && can_chill)
     {
-        let effect = CHILL_DEFAULT * modifier(skill_db, cfg, &["EnemyChillEffect"]);
-        sources.guaranteed(name, "Chill", "Chilled", effect);
+        let mut mods = Vec::new();
+        skill_db.visit_mods("EnemyChillEffect", &mut |m| mods.push(m.clone()));
+        sources.chill_skills.push(ChillSkill {
+            name: name.to_owned(),
+            mods,
+            cfg: cfg.clone(),
+        });
+        sources
+            .enemy
+            .push(Mod::flag("Condition:Chilled").with_source(name));
+        if skill_data_bonechill(skill_db, cfg) {
+            sources.has_guaranteed_bonechill = true;
+        }
     }
 }
 
@@ -89,6 +119,7 @@ fn skitterbots(sources: &mut AilmentSources, name: &str, db: &ModDB<'_>, cfg: &E
         let effect = default * (1.0 + (own + bot_inc) / 100.0);
         sources.skitterbot(name, ailment, condition, effect, affect_player);
         if ailment == "Chill" && skill_data_bonechill(db, cfg) {
+            sources.has_guaranteed_bonechill = true;
             sources
                 .player
                 .push(Mod::flag("SkitterbotBonechill").with_source(name));
@@ -106,6 +137,37 @@ fn skill_data_bonechill(db: &ModDB<'_>, cfg: &EvalConfig) -> bool {
 }
 
 impl AilmentSources {
+    /// Adds the modifiers of the sources and the skill facts to the environment. Guaranteed
+    /// chill is not included: see [`Self::chill_overrides`].
+    pub(super) fn commit(&mut self, env: &mut Env<'_>) {
+        for m in std::mem::take(&mut self.player) {
+            env.db.add_mod(m);
+        }
+        for m in std::mem::take(&mut self.enemy) {
+            env.enemy_db.add_mod(m);
+        }
+        env.skill_ailments = SkillAilments {
+            has_guaranteed_bonechill: self.has_guaranteed_bonechill,
+            max_sums: std::mem::take(&mut self.max_sums),
+        };
+    }
+
+    /// Chill override of each guaranteed chill skill, scaled by the effect modifiers of
+    /// `player_db` (`CalcPerform.lua:3477-3481`). Call after the buffs are in `player_db`.
+    pub(super) fn chill_overrides(&mut self, player_db: &ModDB<'_>) -> Vec<Mod> {
+        std::mem::take(&mut self.chill_skills)
+            .into_iter()
+            .map(|skill| {
+                let mut skill_db = ModDB::with_parent(player_db);
+                for m in skill.mods {
+                    skill_db.add_mod(m);
+                }
+                let effect = CHILL_DEFAULT * modifier(&skill_db, &skill.cfg, &["EnemyChillEffect"]);
+                Mod::number("ChillOverride", ModType::Base, effect).with_source(&skill.name)
+            })
+            .collect()
+    }
+
     /// A guaranteed source that applies after buffs (`guaranteedChillSkills`).
     fn guaranteed(&mut self, name: &str, ailment: &str, condition: &str, effect: f64) {
         self.player.push(

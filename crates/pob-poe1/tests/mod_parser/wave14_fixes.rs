@@ -2,9 +2,9 @@
 //! Silhouette, and the Brand Recall cooldown passives.
 
 use pob_core::mod_db::ModTag;
-use pob_core::mod_db::ModType::{Base, Inc};
+use pob_core::mod_db::ModType::{self, Base, Inc};
 
-use crate::support::{assert_mod, parse_complete};
+use crate::support::{assert_mod, parse_complete, single};
 
 #[test]
 fn spells_cost_a_percentage_of_life() {
@@ -58,4 +58,11 @@ fn brand_recall_cooldown_recovery_is_limited_to_the_skill() {
         t,
         ModTag::SkillName(tag) if tag.skill_names == ["Brand Recall"]
     )));
+}
+
+#[test]
+fn socket_colour_quality_line_sets_the_always_matches_flag() {
+    let m = single("Gems Socketed always have the Quality bonus from Socket Colour");
+    assert_eq!(m.name, "SocketAlwaysMatches");
+    assert_eq!(m.mod_type, ModType::Flag);
 }
