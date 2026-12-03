@@ -156,6 +156,8 @@ pub(super) enum AuraWrap {
     ExtraAuraEffect,
     /// `applyToEnemy`: the modifier applies to the enemy (`EnemyModifier`).
     EnemyModifier,
+    /// `addToSkill`: the modifier applies to the skills socketed in the item (`ExtraSkillMod`).
+    SocketedSkill,
 }
 
 /// Entry of the modifier name table (`modNameList`).

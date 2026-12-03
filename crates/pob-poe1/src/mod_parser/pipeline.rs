@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, SocketedInTag};
 
 use super::ParseResult;
 use super::flags::{MOD_FLAGS, PRE_FLAGS, pre_flag_subject};
@@ -332,6 +332,11 @@ fn build(parts: &Parts) -> Vec<Mod> {
                 AuraWrap::EnemyModifier => {
                     m.tags = [parts.name_tags.clone(), outer_tags].concat();
                     mods.push(wrap_aura_mod(m, "EnemyModifier", false, Vec::new()));
+                }
+                AuraWrap::SocketedSkill => {
+                    m.tags = [parts.name_tags.clone(), outer_tags].concat();
+                    let socketed = vec![ModTag::SocketedIn(SocketedInTag::default())];
+                    mods.push(wrap_aura_mod(m, "ExtraSkillMod", false, socketed));
                 }
                 AuraWrap::ExtraAuraEffect => {
                     m.tags = [parts.name_tags.clone(), outer_tags].concat();

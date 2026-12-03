@@ -375,3 +375,60 @@ fn parses_recoup_lines() {
         25.0,
     );
 }
+
+#[test]
+fn parses_stun_threshold_and_duration_stats() {
+    let cases: &[(&str, &str, ModType, f64)] = &[
+        ("20% increased Stun Threshold", "StunThreshold", INC, 20.0),
+        (
+            "10% reduced Enemy Stun Threshold",
+            "EnemyStunThreshold",
+            INC,
+            -10.0,
+        ),
+        (
+            "20% increased Stun Duration on Enemies",
+            "EnemyStunDuration",
+            INC,
+            20.0,
+        ),
+        (
+            "20% reduced Stun Duration on you",
+            "StunDuration",
+            INC,
+            -20.0,
+        ),
+        ("20% increased Block Recovery", "BlockRecovery", INC, 20.0),
+    ];
+    for (line, name, kind, value) in cases {
+        assert_mod(line, name, *kind, *value);
+    }
+}
+
+#[test]
+fn parses_multi_word_gem_level_keywords() {
+    let m = single("+1 to Level of all Lightning Spell Skill Gems");
+    assert_eq!(m.name, "GemProperty");
+    let single_word = single("+1 to Level of all Spell Skill Gems");
+    assert_eq!(single_word.name, "GemProperty");
+    assert_ne!(m.value, single_word.value);
+}
+
+#[test]
+fn socketed_gem_damage_wraps_into_an_extra_skill_mod() {
+    let m = single("Socketed Gems deal 30% more Elemental Damage");
+    assert_eq!(m.name, "ExtraSkillMod");
+    assert!(
+        m.tags
+            .iter()
+            .any(|t| matches!(t, pob_core::mod_db::ModTag::SocketedIn(_)))
+    );
+    assert_eq!(
+        single("+3 to Level of all Ethereal Knives Gems").name,
+        "GemProperty"
+    );
+    assert_eq!(
+        single("Socketed Skills deal 40% more Attack Damage").name,
+        "ExtraSkillMod"
+    );
+}
