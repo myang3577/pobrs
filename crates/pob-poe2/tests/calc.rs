@@ -157,10 +157,11 @@ fn resistances_cap_and_overcap() -> Result<(), String> {
 }
 
 #[test]
-fn chaos_inoculation_sets_life_to_one() -> Result<(), String> {
+fn maximum_life_is_one_overrides_life() -> Result<(), String> {
+    // `ModCache.lua:8574` parses the line as a Life override, not as `ChaosInoculation`.
     let out = run(&build(50, "1,2,7", "", "", NO_QUESTS)?)?;
     assert_eq!(num(&out, "Life"), 1.0);
-    assert_eq!(out.flag("ChaosInoculation"), Some(true));
+    assert_eq!(out.flag("LifeHasOverride"), Some(true));
     Ok(())
 }
 

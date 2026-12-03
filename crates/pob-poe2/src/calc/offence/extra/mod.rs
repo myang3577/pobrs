@@ -36,7 +36,8 @@ fn mod_mult_full(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
     (1.0 + db.sum(ModType::Inc, names, cfg) / 100.0) * db.more(names, cfg)
 }
 
-/// Writes `SpiritReservedMod` of reservation skills (`CalcOffence.lua:1551-1555`).
+/// Writes `SpiritReservedMod` of reservation skills (`CalcOffence.lua:1551-1555`). A reservation
+/// efficiency of 0 gives infinity, as upstream.
 fn record_spirit_reserved_mod(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let types = &inp.setup.types;
     if !types.contains("HasReservation") || types.contains("ReservationBecomesCost") {
@@ -51,7 +52,7 @@ fn record_spirit_reserved_mod(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
         &["SpiritReservationEfficiency", "ReservationEfficiency"],
     )
     .max(0.0);
-    let value = if multiplier > 0.0 && reserved > 0.0 && efficiency > 0.0 {
+    let value = if multiplier > 0.0 && reserved > 0.0 {
         reserved * (multiplier * 10_000.0).floor() / 10_000.0 / efficiency
     } else {
         0.0

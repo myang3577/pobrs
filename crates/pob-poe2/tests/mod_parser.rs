@@ -399,7 +399,7 @@ fn scaling_and_condition_suffixes() {
         tag,
         ModTag::Condition { var, neg: true } if var == "BeenHitRecently"
     )));
-    assert_eq!(single("Maximum Life is 1").name, "ChaosInoculation");
+    assert_eq!(single("Maximum Life is 1").name, "Life");
     let ci = parse_mod("Maximum Life becomes 1, Immune to Chaos Damage");
     assert!(ci.is_complete());
     assert!(ci.mods.iter().any(|m| m.name == "ChaosInoculation"));

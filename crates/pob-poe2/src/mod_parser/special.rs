@@ -92,7 +92,16 @@ static SPECIALS: &[(&str, Special)] = &[
         "removes all mana. spend life instead of mana for skills",
         Special::Override("Mana", 0.0, &["CostLifeInsteadOfMana"]),
     ),
-    ("maximum life is 1", Special::Flags(&["ChaosInoculation"])),
+    // `ModCache.lua:8574` overrides Life. The keystone's other line sets `ChaosInoculation`.
+    ("maximum life is 1", Special::Override("Life", 1.0, &[])),
+    (
+        "gain no inherent bonus from strength",
+        Special::Flags(&["NoStrBonusToLife"]),
+    ),
+    (
+        "gain no inherent bonus from intelligence",
+        Special::Flags(&["NoIntBonusToMana"]),
+    ),
     ("onslaught", Special::Flags(&["Condition:Onslaught"])),
     (
         "gain the benefits of bonded modifiers on runes and idols",
@@ -158,6 +167,14 @@ static SPECIALS: &[(&str, Special)] = &[
     ("you cannot be hindered", Special::Flags(&["HinderImmune"])),
     ("immune to maim", Special::Flags(&["MaimImmune"])),
     ("you cannot be maimed", Special::Flags(&["MaimImmune"])),
+    (
+        "cannot be knocked back",
+        Special::Flags(&["KnockbackImmune"]),
+    ),
+    (
+        "corrupted blood cannot be inflicted on you",
+        Special::Flags(&["CorruptedBloodImmune"]),
+    ),
     ("immune to exposure", Special::Flags(&["ExposureImmune"])),
     ("immune to freeze", Special::Flags(&["FreezeImmune"])),
     ("immune to chill", Special::Flags(&["ChillImmune"])),
