@@ -19,6 +19,7 @@ pub(super) mod reservation;
 pub(super) mod skill_types;
 pub(super) mod socket_quality;
 pub(super) mod stat_map;
+mod supports;
 
 /// Returns true when two modifiers target the same stat, type, flags, and tags
 /// (`compareModParams`).

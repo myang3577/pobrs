@@ -231,12 +231,22 @@ end
 -- `statMap` entry.
 function codec.encode_mod_list(list)
 	local mods = {}
-	for _, mod in ipairs(list or {}) do
+	local function add(mod)
 		assert(mod.name, "baseMods entry without a name")
 		if type(mod.type) ~= "string" then
 			codec.invalid_count = codec.invalid_count + 1
 		else
 			mods[#mods + 1] = encode_mod(mod)
+		end
+	end
+	for _, entry in ipairs(list or {}) do
+		if entry.name then
+			add(entry)
+		else
+			-- One nested level of mods, as in upstream `Data.lua` `processMod` handling.
+			for _, mod in ipairs(entry) do
+				add(mod)
+			end
 		end
 	end
 	if #mods == 0 then

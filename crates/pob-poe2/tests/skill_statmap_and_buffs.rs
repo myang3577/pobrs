@@ -126,6 +126,7 @@ fn make_skill(
         quality_stats,
         stat_sets,
         base_mods: Vec::new(),
+        plus_version_of: None,
     }
 }
 

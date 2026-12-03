@@ -10,6 +10,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 use super::skill_types::skill_type_id;
 use super::socket_quality;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
+pub(in crate::calc) use super::supports::group_supports;
 use crate::calc::modlib::round;
 
 /// Fallbacks of `SkillDamageBaseEffectiveness` and `SkillDamageIncrementalEffectiveness`.
@@ -136,83 +137,16 @@ pub(in crate::calc) fn resolve_gem_skills<'a>(
         .collect()
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "extra support gem levels are small non-negative integers"
-)]
-/// Extra support gems granted to a socket group by `ExtraSupport` modifiers (e.g. item mods) and
-/// by its imbued support.
-pub(in crate::calc) fn extra_supports<'a>(
-    db: &dyn ModStore,
-    data: &'a GameDataBundle,
-    group: &SkillGroup,
-) -> Vec<GemEffect<'a>> {
-    let Some(slot) = group.slot.as_deref() else {
-        return Vec::new();
-    };
-    let cfg = EvalConfig {
-        slot_name: Some(effective_slot(slot)),
-        ..EvalConfig::default()
-    };
-    let imbued = imbued_supports(data, group.imbued_support.as_deref());
-    db.list(&["ExtraSupport"], &cfg)
+/// The active skill set of the build, or the first one.
+pub(in crate::calc) fn active_skill_set(
+    doc: &pob_core::build_xml::BuildDocument,
+) -> Option<&pob_core::build_xml::SkillSet> {
+    let first = doc.skill_sets.first();
+    let active = doc
+        .skill_sets
         .iter()
-        .filter_map(|v| match v {
-            ModValue::ListEntry(entry) => Some(entry),
-            _ => None,
-        })
-        .filter_map(|entry| {
-            let Some(ModValue::Text(name)) = entry.get("name") else {
-                return None;
-            };
-            let level = entry.get("level")?.as_number()?.max(1.0).round() as u32;
-            let gem = data.gem_by_name(name).or_else(|| {
-                data.gems
-                    .iter()
-                    .find(|g| g.is_support && g.name.eq_ignore_ascii_case(name))
-            })?;
-            let skill = data.skill_for_gem(gem)?;
-            skill.is_support.then_some(GemEffect {
-                skill,
-                level,
-                quality: 0,
-                enable_global: true,
-            })
-        })
-        .chain(imbued)
-        .collect()
-}
-
-/// Support effects of a socket group imbued support at level 1 and quality 0.
-///
-/// Upstream matches the gem name with or without the " Support" suffix, and also adds a support
-/// `secondaryGrantedEffect`. An unknown name or a non-support gem has no effect.
-fn imbued_supports<'a>(data: &'a GameDataBundle, name: Option<&str>) -> Vec<GemEffect<'a>> {
-    let Some(name) = name else {
-        return Vec::new();
-    };
-    let gem = data
-        .gem_by_name(&format!("{name} Support"))
-        .or_else(|| data.gem_by_name(name))
-        .filter(|gem| gem.is_support);
-    gem.into_iter()
-        .flat_map(|gem| {
-            [
-                Some(gem.granted_effect_id.as_str()),
-                gem.secondary_granted_effect_id.as_deref(),
-            ]
-        })
-        .flatten()
-        .filter_map(|id| data.skill_by_id(id))
-        .filter(|skill| skill.is_support)
-        .map(|skill| GemEffect {
-            skill,
-            level: 1,
-            quality: 0,
-            enable_global: true,
-        })
-        .collect()
+        .find(|set| set.id == doc.active_skill_set);
+    active.or(first)
 }
 
 /// Name of the gem of a socket (`gemData.name`), or the name of the gem spec.
@@ -245,25 +179,20 @@ fn collect_group<'a>(
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
         let socket_quality = socket_quality::bonus(doc, data, db, group, index);
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
-            if !skill.is_support && has_global_effect(skill) && !global_enabled {
+            if skill.is_support || (has_global_effect(skill) && !global_enabled) {
                 continue;
             }
-            let effect = GemEffect {
+            out.actives.push(GemEffect {
                 skill,
                 level: spec.level.unwrap_or(1) + level_bonus(db, skill, slot),
                 quality: spec.quality.unwrap_or(0)
                     + quality_bonus(db, skill, slot)
                     + socket_quality,
                 enable_global: global_enabled,
-            };
-            if skill.is_support {
-                out.supports.push(effect);
-            } else {
-                out.actives.push(effect);
-            }
+            });
         }
     }
-    out.supports.extend(extra_supports(db, data, group));
+    out.supports = group_supports(doc, data, db, group);
     out
 }
 
@@ -304,12 +233,8 @@ pub(in crate::calc) fn enabled_groups<'a>(
     db: &dyn ModStore,
 ) -> Vec<GemGroup<'a>> {
     let use_second = use_second_weapon_set(doc);
-    let set = doc
-        .skill_sets
+    active_skill_set(doc)
         .iter()
-        .find(|set| set.id == doc.active_skill_set)
-        .or_else(|| doc.skill_sets.first());
-    set.iter()
         .flat_map(|set| &set.groups)
         .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
         .map(|group| collect_group(doc, group, data, db))

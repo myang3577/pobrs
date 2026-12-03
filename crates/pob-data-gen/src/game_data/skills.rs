@@ -174,4 +174,8 @@ pub struct SkillDef {
     /// `PoE 2`, which keeps them on [`StatSetDef::base_mods`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub base_mods: Vec<StatModTemplate>,
+    /// Upstream `plusVersionOf` (`PoE 1` supports): id of the base support that this support
+    /// (for example an Awakened support) replaces when both apply to a group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plus_version_of: Option<String>,
 }

@@ -108,13 +108,15 @@ fn bump_item_influences(src: &ParsedItem, bump: &mut impl FnMut(&str)) {
 }
 
 /// Item types that do not count as gear in item multipliers (`CalcSetup.lua:1311`).
-/// The slot name also excludes jewels and flasks whose base type is unknown (empty `item_type`).
+/// The slot name also excludes jewels, abyss jewels, and flasks whose base type is unknown (empty
+/// `item_type`).
 fn is_gear(item: &SlotItem) -> bool {
     !matches!(
         item.item_type.as_str(),
         "Jewel" | "Flask" | "Tincture" | "Graft" | "Viscera"
     ) && !item.slot.starts_with("Jewel ")
         && !item.slot.starts_with("Flask ")
+        && !item.slot.contains("Abyssal Socket")
 }
 
 /// Weapon types drop the handedness prefix: "Two Handed Sword" gives "Sword".
@@ -395,5 +397,7 @@ mod tests {
         assert!(!is_gear(&slot_item("Flask 1", "")));
         assert!(!is_gear(&slot_item("Jewel 12345", "Jewel")));
         assert!(!is_gear(&slot_item("Flask 2", "Flask")));
+        assert!(!is_gear(&slot_item("Body Armour Abyssal Socket 1", "")));
+        assert!(!is_gear(&slot_item("Weapon 1 Swap Abyssal Socket 2", "")));
     }
 }
