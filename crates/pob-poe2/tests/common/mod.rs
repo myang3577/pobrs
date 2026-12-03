@@ -22,6 +22,20 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::GameConsta
     let entries = [
         ("min_fire", "SkillData", "LIST", Some("FireMin"), 0),
         ("max_fire", "SkillData", "LIST", Some("FireMax"), 0),
+        (
+            "min_lightning",
+            "SkillData",
+            "LIST",
+            Some("LightningMin"),
+            0,
+        ),
+        (
+            "max_lightning",
+            "SkillData",
+            "LIST",
+            Some("LightningMax"),
+            0,
+        ),
         ("min_phys", "SkillData", "LIST", Some("PhysicalMin"), 0),
         ("max_phys", "SkillData", "LIST", Some("PhysicalMax"), 0),
         ("fire_dot", "SkillData", "LIST", Some("FireDot"), 0),

@@ -2,7 +2,9 @@
 
 use serde_json::{Value, json};
 
-use crate::common::builders::{eval_fixture, mod_json, num, tree_and_constants, weapon_base};
+use crate::common::builders::{
+    DUAL_MACE_ITEMS, eval_fixture, mod_json, num, tree_and_constants, weapon_base,
+};
 use crate::common::skill_with_stat_map;
 
 const MACE_ITEMS: &str = r#"<Items activeItemSet="1">
@@ -49,7 +51,6 @@ fn evaluate(
     cry: &Value,
     cry_enabled: bool,
 ) -> Result<pob_poe2::calc::CalcOutput, String> {
-    let (tree, constants) = tree_and_constants(&[])?;
     let bases = json!([weapon_base(
         "Test Mace",
         "One Hand Mace",
@@ -58,6 +59,16 @@ fn evaluate(
         1.0,
         None
     )]);
+    evaluate_with(skill, cry, cry_enabled, (&bases, MACE_ITEMS))
+}
+
+fn evaluate_with(
+    skill: &Value,
+    cry: &Value,
+    cry_enabled: bool,
+    (bases, items): (&Value, &str),
+) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let (tree, constants) = tree_and_constants(&[])?;
     let cry_id = cry["id"].as_str().unwrap_or_default();
     let skills_xml = format!(
         r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Hit" skillId="Hit" level="1" enabled="true"/></Skill>
@@ -67,8 +78,8 @@ fn evaluate(
     eval_fixture(
         &tree,
         &constants,
-        (&empty, &bases, &json!([skill, cry])),
-        MACE_ITEMS,
+        (&empty, bases, &json!([skill, cry])),
+        items,
         &skills_xml,
         r#"<Input name="enemyIsBoss" string="Boss"/>"#,
     )
@@ -141,5 +152,68 @@ fn ancestral_cry_outputs_apply_to_single_target_melee_attacks_only() -> Result<(
     assert!(num(&single, "AncestralCryCastTime")? > 0.0);
     let area = hit(&["Attack", "Melee"])?;
     assert!(num(&area, "AncestralCryCastTime").is_err());
+    Ok(())
+}
+
+#[test]
+fn uptime_uses_the_combined_dual_wield_attack_rate() -> Result<(), String> {
+    let mut cry = infernal_cry();
+    cry["levels"][0]["cooldown"] = json!(20.0);
+    let bases = json!([
+        weapon_base("Slow Mace", "One Hand Mace", 50.0, 50.0, 1.0, None),
+        weapon_base("Fast Mace", "One Hand Mace", 50.0, 50.0, 3.0, None)
+    ]);
+    let skill = hit_skill(&["Attack", "Melee"], &["attack", "hit", "melee"]);
+    let out = evaluate_with(&skill, &cry, true, (&bases, DUAL_MACE_ITEMS))?;
+    // The combined rate is the harmonic mean of the hands, not the rate of either hand.
+    let speed = num(&out, "Speed")?;
+    assert!((speed - 1.5).abs() < 1e-6, "speed {speed}");
+    let cycle = num(&out, "InfernalCryCooldown")? + num(&out, "InfernalCryCastTime")?;
+    let expected = num(&out, "InfernalEmpoweredCount")? / speed / cycle * 100.0;
+    let uptime = num(&out, "InfernalCryUptimeRatio")?;
+    assert!(uptime < 100.0, "uptime {uptime}");
+    assert!((uptime - expected).abs() < 1e-6, "{uptime} vs {expected}");
+    Ok(())
+}
+
+#[test]
+fn empowered_uptime_override_applies_without_a_warcry() -> Result<(), String> {
+    for flag in ["MaxEmpoweredUptimeRatio", "MaxBoostedUptimeRatio"] {
+        let mut skill = hit_skill(&["Attack", "Melee"], &["attack", "hit", "melee"]);
+        skill["stat_sets"][0]["constant_stats"] = json!([{ "key": "always_exert", "value": 1.0 }]);
+        skill["stat_sets"][0]["stat_map"] = json!({
+            "always_exert": {
+                "mods": [mod_json(flag, "FLAG", &Value::Null, &json!([]))],
+                "groups": [], "div": null, "mult": null, "value": null, "base": null,
+                "skill_flag": null
+            }
+        });
+        let out = evaluate(&skill, &infernal_cry(), false)?;
+        assert_eq!(num(&out, "ExertedAttackUptimeRatio")?, 100.0, "{flag}");
+        assert!(num(&out, "InfernalCryUptimeRatio").is_err(), "{flag}");
+    }
+    Ok(())
+}
+
+#[test]
+fn skills_that_no_warcry_exerts_gain_no_fire_damage() -> Result<(), String> {
+    let exerted = hit_skill(&["Attack", "Melee"], &["attack", "hit", "melee"]);
+    let exerted_hit = num(&evaluate(&exerted, &infernal_cry(), true)?, "AverageHit")?;
+    for kind in [
+        "NeverExertable",
+        "Triggered",
+        "OtherThingUsesSkill",
+        "Retaliation",
+    ] {
+        let skill = hit_skill(&["Attack", "Melee", kind], &["attack", "hit", "melee"]);
+        let out = evaluate(&skill, &infernal_cry(), true)?;
+        assert!(num(&out, "InfernalCryUptimeRatio").is_err(), "{kind}");
+        assert_eq!(
+            num(&out, "AverageHit")?,
+            average_hit(&skill, false)?,
+            "{kind}"
+        );
+        assert!(num(&out, "AverageHit")? < exerted_hit, "{kind}");
+    }
     Ok(())
 }
