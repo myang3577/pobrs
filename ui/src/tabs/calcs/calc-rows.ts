@@ -5,8 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BaselineStats, StatDelta } from "../../stats/stat-delta";
+import { formatStatDelta, statDelta } from "../../stats/stat-delta";
 import type { BuildView } from "../../backend/types";
-import { statDelta } from "../../stats/stat-delta";
 
 type SortKey = "name" | "type" | "value";
 
@@ -50,7 +50,25 @@ function textRow(name: string, value: string): CalcRow {
   return { name, sortValue: value, type: "text", value };
 }
 
-/** Rows for every emitted stat, flag, and string. */
+function removedBaselineRows(build: BuildView, baseline?: BaselineStats): CalcRow[] {
+  if (baseline === undefined) {
+    return [];
+  }
+  const rows: CalcRow[] = [];
+  for (const [name, previous] of Object.entries(baseline)) {
+    if (!Object.hasOwn(build.stats, name) && typeof previous === "number") {
+      const delta = formatStatDelta(0, previous);
+      if (delta.direction !== "neutral") {
+        // Removed stat has no current value; formatNumber renders null as "—".
+        // oxlint-disable-next-line unicorn/no-null
+        rows.push(numberRow(name, null, delta));
+      }
+    }
+  }
+  return rows;
+}
+
+/** Rows for every emitted stat, flag, and string, plus stats removed since the baseline. */
 function calcRows(build: BuildView | undefined, baseline?: BaselineStats): CalcRow[] {
   if (build === undefined) {
     return [];
@@ -59,6 +77,7 @@ function calcRows(build: BuildView | undefined, baseline?: BaselineStats): CalcR
     ...Object.entries(build.stats).map(([name, value]) =>
       numberRow(name, value, statDelta(build.stats, baseline, name)),
     ),
+    ...removedBaselineRows(build, baseline),
     ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),
     ...Object.entries(build.strings).map(([name, value]) => textRow(name, value)),
   ];

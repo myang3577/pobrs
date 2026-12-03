@@ -58,5 +58,6 @@ describe(statDelta, () => {
     expect(statDelta(stats, { Life: 100, Mana: 50 }, "Mana")).toBeUndefined();
     expect(statDelta(stats, { Missing: 1 }, "Missing")).toBeUndefined();
     expect(statDelta(stats, { Life: 100 }, "Unknown")).toBeUndefined();
+    expect(statDelta({ TotalEHP: 50_000 }, { TotalEHP: "non-finite" }, "TotalEHP")).toBeUndefined();
   });
 });
