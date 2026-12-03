@@ -324,15 +324,39 @@ fn parse_life_to_mana_regen(lower: &str) -> Option<ParseResult> {
 }
 
 /// Parses `#% of life loss from hits is prevented, then that much life is lost over 4 seconds
-/// instead`.
+/// instead` and `when taking damage from hits, #% of life loss is prevented, then #% of life
+/// loss prevented this way is lost over 4 seconds`.
 fn parse_life_loss_prevented(lower: &str) -> Option<ParseResult> {
-    let num = lower.strip_suffix(
+    if let Some(num) = lower.strip_suffix(
         "% of life loss from hits is prevented, then that much life is lost over 4 seconds instead",
-    )?;
+    ) {
+        return Some(parsed(vec![Mod::number(
+            "LifeLossPrevented",
+            ModType::Base,
+            number(num)?,
+        )]));
+    }
+    let rest = lower.strip_prefix("when taking damage from hits, ")?;
+    let (prevented, rest) = rest.split_once("% of life loss is prevented, then ")?;
+    let lost = rest.strip_suffix("% of life loss prevented this way is lost over 4 seconds")?;
+    Some(parsed(vec![
+        Mod::number("LifeLossPrevented", ModType::Base, number(prevented)?),
+        Mod::number("LifeLossLost", ModType::Base, number(lost)?),
+    ]))
+}
+
+/// Parses the wordings that change the number of curses that enemies can have
+/// (`ModParser.lua:4352-4357`).
+fn parse_curse_limit(lower: &str) -> Option<ParseResult> {
+    let value = match lower {
+        "enemies can have 1 additional curse" | "you can apply an additional curse" => 1.0,
+        "you can apply one fewer curse" => -1.0,
+        _ => return None,
+    };
     Some(parsed(vec![Mod::number(
-        "LifeLossPrevented",
+        "EnemyCurseLimit",
         ModType::Base,
-        number(num)?,
+        value,
     )]))
 }
 
@@ -483,4 +507,8 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| super::projectiles::parse_projectile_line(lower))
         .or_else(|| super::defence::parse_defend_with_armour(lower))
         .or_else(|| super::defence::parse_defence_gain_as(lower))
+        .or_else(|| super::defence::parse_armour_break(lower))
+        .or_else(|| super::defence::parse_extra_ailment_threshold(lower))
+        .or_else(|| parse_curse_limit(lower))
+        .or_else(|| super::defence::parse_ignore_non_negative_resistance(lower))
 }

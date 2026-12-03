@@ -20,6 +20,16 @@ fn ailment_duration_lines_name_the_enemy_or_self_duration() {
         "SelfShockDuration",
         10.0,
     );
+    assert_inc(
+        "30% reduced Ignite Duration on you",
+        "SelfIgniteDuration",
+        -30.0,
+    );
+    assert_inc(
+        "25% increased Duration of Ignite on you",
+        "SelfIgniteDuration",
+        25.0,
+    );
 }
 
 #[test]

@@ -68,6 +68,13 @@ fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
         }
         return Some(result);
     }
+    if let Some(rest) = lower.strip_prefix("attack skills deal ") {
+        let mut result = build_mods(parse_form(rest)?);
+        for m in &mut result.mods {
+            m.keyword_flags |= KeywordFlags::ATTACK;
+        }
+        return Some(result);
+    }
     if let Some(rest) = lower.strip_prefix("every rage also grants ") {
         let mut result = build_mods(parse_form(rest)?);
         for m in &mut result.mods {

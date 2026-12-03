@@ -71,6 +71,9 @@ pub(super) struct Env {
     pub allocated_nodes: BTreeSet<u32>,
     /// Keystones whose tree node stats have already been merged.
     pub applied_keystones: BTreeSet<String>,
+    /// Skill-specific exposure effect (`<Element>ExposureEffect` increased) by exposure mod
+    /// source and exposure stat (`CalcPerform.lua:3457`).
+    pub skill_exposure_effect: BTreeMap<(String, String), f64>,
     /// Attribute requirements of enabled non-support gems (`requirementsTableGems`).
     pub gem_reqs: Vec<GemRequirement>,
     /// Aggregate support gem attribute requirements (`[str, dex, int]`).
@@ -145,6 +148,7 @@ pub(super) fn build_env(
         allocates: Vec::new(),
         allocated_nodes: BTreeSet::new(),
         applied_keystones: BTreeSet::new(),
+        skill_exposure_effect: BTreeMap::new(),
         gem_reqs: Vec::new(),
         support_gem_reqs: [0.0; 3],
         warnings: Vec::new(),

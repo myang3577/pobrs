@@ -377,3 +377,43 @@ pub(super) fn build_hand_passes(
     }
     passes
 }
+
+/// Hits per second for ailment stack potential (`CalcOffence.lua:5257-5261`). A cooldown caps the
+/// rate by `HitTime` (or `Time`); otherwise `HitSpeed` (or `Speed`) applies.
+pub(super) fn ailment_hit_rate(hand: &HandResult) -> f64 {
+    hit_rate(
+        hand.cooldown,
+        (hand.speed, hand.hit_speed),
+        (hand.hit_time, hand.hit_time_override),
+    )
+}
+
+fn hit_rate(cooldown: Option<f64>, speed: (f64, Option<f64>), time: (f64, Option<f64>)) -> f64 {
+    cooldown.map_or(speed.1.unwrap_or(speed.0), |cd| {
+        1.0 / cd.max(time.1.unwrap_or(time.0))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hit_rate;
+
+    #[test]
+    fn hit_rate_prefers_hit_speed_over_speed() {
+        assert_eq!(hit_rate(None, (2.0, Some(4.0)), (0.5, Some(0.25))), 4.0);
+        assert_eq!(hit_rate(None, (2.0, None), (0.5, None)), 2.0);
+    }
+
+    #[test]
+    fn hit_rate_with_cooldown_uses_hit_time_over_time() {
+        assert_eq!(
+            hit_rate(Some(0.1), (2.0, Some(4.0)), (0.5, Some(0.25))),
+            4.0
+        );
+        assert_eq!(hit_rate(Some(0.1), (2.0, None), (0.5, None)), 2.0);
+        assert_eq!(
+            hit_rate(Some(1.0), (2.0, Some(4.0)), (0.5, Some(0.25))),
+            1.0
+        );
+    }
+}

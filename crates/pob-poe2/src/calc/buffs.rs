@@ -26,6 +26,7 @@ struct BuffCollector {
     marks: BTreeMap<String, Vec<Mod>>,
     debuffs: BTreeMap<String, Vec<Mod>>,
     minions: presence::MinionLimits,
+    exposure_effect: BTreeMap<(String, String), f64>,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -196,6 +197,7 @@ pub(super) fn build_skill_for_group(
         level_bonus,
         collect_globals,
     );
+    setup.apply_scalars(&env.db);
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).
     let cfg = skill_cfg(effect, &setup.types);
     for value in env.db.list(&["SkillData"], &cfg) {
@@ -242,8 +244,36 @@ fn collect_skill(
             .is_some_and(|v| *v != 0.0),
     };
     for gm in setup.global_mods {
+        record_exposure_effect(&setup.mods, &gm.modifier, &mut collector.exposure_effect);
         apply_global_mod(env, &skill_db, &cfg, &setup.types, gm, &skip, collector);
     }
+}
+
+/// Records the increased `<Element>ExposureEffect` of the skill that creates an exposure mod.
+fn record_exposure_effect(
+    skill_mods: &[Mod],
+    exposure: &Mod,
+    out: &mut BTreeMap<(String, String), f64>,
+) {
+    let (Some(source), true) = (
+        exposure.source.as_ref(),
+        matches!(
+            exposure.name.as_str(),
+            "FireExposure" | "ColdExposure" | "LightningExposure"
+        ),
+    ) else {
+        return;
+    };
+    let effect_name = format!("{}Effect", exposure.name);
+    let inc: f64 = skill_mods
+        .iter()
+        .filter(|m| m.name == effect_name && m.mod_type == ModType::Inc)
+        .filter_map(|m| m.value.as_number())
+        .sum();
+    let entry = out
+        .entry((source.clone(), exposure.name.clone()))
+        .or_insert(inc);
+    *entry = entry.max(inc);
 }
 
 fn apply_curse_global(
@@ -259,8 +289,8 @@ fn apply_curse_global(
     if is_aura && env.db.flag(&["SelfAurasOnlyAffectYou"], cfg) {
         return;
     }
-    let mult = curse_multiplier(env, skill_db, cfg, is_mark, is_aura);
-    let scaled = scale_one(env, gm.modifier, mult);
+    let mult = config::curses::curse_multiplier(env, skill_db, cfg, is_mark, is_aura);
+    let scaled = config::curses::scale_curse_mod(env, gm.modifier, mult);
     let map = if is_mark {
         &mut collector.marks
     } else {
@@ -315,33 +345,6 @@ fn apply_global_mod(
     }
 }
 
-fn curse_multiplier(
-    env: &Env,
-    skill_db: &ModDB<'_>,
-    cfg: &EvalConfig,
-    is_mark: bool,
-    is_aura: bool,
-) -> f64 {
-    let enemy_cfg = EvalConfig::default();
-    let mut inc = skill_db.sum(ModType::Inc, &["CurseEffect", "CurseEffectiveness"], cfg)
-        + env
-            .enemy_db
-            .sum(ModType::Inc, &["CurseEffectOnSelf"], &enemy_cfg);
-    if is_aura {
-        inc += skill_db.sum(ModType::Inc, &["AuraEffect"], cfg);
-    }
-    let mut more = skill_db.more(&["CurseEffect", "CurseEffectiveness"], cfg)
-        * (1.0 + skill_db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0)
-        * skill_db.more(&["Magnitude"], cfg);
-    if is_mark {
-        inc += skill_db.sum(ModType::Inc, &["MarkEffect"], cfg);
-        more *= skill_db.more(&["MarkEffect"], cfg);
-    } else {
-        more *= env.enemy_db.more(&["CurseEffectOnSelf"], &enemy_cfg);
-    }
-    ((1.0 + inc / 100.0) * more).max(0.0)
-}
-
 pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {
     EvalConfig {
         keyword_flags: skill::keyword_flags_for_types(types),
@@ -385,7 +388,7 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
     ((1.0 + inc / 100.0) * more * mag).max(0.0)
 }
 
-fn scale_one(env: &Env, modifier: Mod, mult: f64) -> Mod {
+pub(in crate::calc) fn scale_one(env: &Env, modifier: Mod, mult: f64) -> Mod {
     if (mult - 1.0).abs() < 1e-12 {
         return modifier;
     }
@@ -420,6 +423,7 @@ pub(in crate::calc) fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
 }
 
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
+    env.skill_exposure_effect = collector.exposure_effect;
     presence::apply_minion_limits(env, collector.minions);
     for mods in collector.by_name.into_values() {
         env.db.add_list(&mods);
@@ -484,5 +488,24 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
             presence::resolve_player_multipliers(env, &mut mods);
             env.enemy_db.add_list(&mods);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exposure_effect_keeps_the_largest_skill_increase_per_source() {
+        let exposure = Mod::number("ColdExposure", ModType::Base, 20.0).with_source("Skill:A");
+        let mods = [
+            Mod::number("ColdExposureEffect", ModType::Inc, 20.0),
+            Mod::number("FireExposureEffect", ModType::Inc, 99.0),
+        ];
+        let mut out = BTreeMap::new();
+        record_exposure_effect(&mods, &exposure, &mut out);
+        record_exposure_effect(&[], &exposure, &mut out);
+        let key = ("Skill:A".to_owned(), "ColdExposure".to_owned());
+        assert_eq!(out.get(&key), Some(&20.0));
     }
 }

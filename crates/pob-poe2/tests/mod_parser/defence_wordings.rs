@@ -1,0 +1,56 @@
+//! Parser tests for life loss prevention and armour break wordings.
+
+use pob_core::mod_db::{ModType, ModValue};
+use pob_poe2::mod_parser::parse_mod;
+
+use crate::{assert_base, assert_inc};
+
+#[test]
+fn life_loss_prevented_then_lost_over_time_sets_prevented_and_lost_shares() {
+    let line = "When taking damage from Hits, 20% of Life Loss is prevented, then 150% of Life Loss prevented this way is Lost over 4 seconds";
+    let result = parse_mod(line);
+    assert_eq!(result.unparsed_remainder, None);
+    let shares: Vec<_> = result
+        .mods
+        .iter()
+        .map(|m| (m.name.as_str(), m.mod_type, m.value.clone()))
+        .collect();
+    assert_eq!(
+        shares,
+        [
+            ("LifeLossPrevented", ModType::Base, ModValue::Number(20.0)),
+            ("LifeLossLost", ModType::Base, ModValue::Number(150.0)),
+        ]
+    );
+}
+
+#[test]
+fn armour_break_wordings_name_the_break_and_fully_broken_effect() {
+    assert_inc("Break 10% increased Armour", "ArmourBreakPerHit", 10.0);
+    assert_inc(
+        "15% increased effect of Fully Broken Armour",
+        "FullyBrokenArmourEffect",
+        15.0,
+    );
+}
+
+#[test]
+fn critical_hits_ignore_non_negative_resistances_only_on_critical_strikes() {
+    let result = parse_mod("Critical Hits ignore non-negative Enemy Monster Elemental Resistances");
+    assert_eq!(result.unparsed_remainder, None);
+    assert_eq!(result.mods.len(), 1);
+    assert_eq!(result.mods[0].name, "IgnoreNonNegativeEleRes");
+    assert_eq!(result.mods[0].value, ModValue::Bool(true));
+    assert_eq!(result.mods[0].tags.len(), 1);
+}
+
+#[test]
+fn curse_limit_and_ailment_threshold_wordings() {
+    assert_base("You can apply an additional Curse", "EnemyCurseLimit", 1.0);
+    assert_base("You can apply one fewer Curse", "EnemyCurseLimit", -1.0);
+    let result = parse_mod("Gain 100% of Evasion Rating as extra Ailment Threshold");
+    assert_eq!(result.unparsed_remainder, None);
+    assert_eq!(result.mods.len(), 1);
+    assert_eq!(result.mods[0].name, "AilmentThreshold");
+    assert_eq!(result.mods[0].tags.len(), 1);
+}

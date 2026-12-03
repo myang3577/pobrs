@@ -1,6 +1,6 @@
 //! Additional projectile, arrow, pierce, and chain wordings (`ModParser.lua:4727`, `4927`, `5016`).
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, MultiplierThresholdTag};
 
 use super::ParseResult;
 use crate::calc::skill_type_id;
@@ -214,6 +214,34 @@ fn parse_distance_ramp(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses `projectiles deal #% increased damage with hits against enemies within #m` and
+/// `projectiles have #% increased critical damage bonus against enemies within #m`
+/// (`ModParser.lua:2168`). Upstream measures the distance in tenths of a metre.
+fn parse_nearby_enemy_projectiles(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("projectiles ")?;
+    let (stat, keywords, rest) = if let Some(rest) = rest.strip_prefix("deal ") {
+        let (num, tail) = rest.split_once("% increased damage with hits against ")?;
+        (("Damage", num), KeywordFlags::HIT, tail)
+    } else {
+        let rest = rest.strip_prefix("have ")?;
+        let (num, tail) = rest.split_once("% increased critical damage bonus against ")?;
+        (("CritMultiplier", num), KeywordFlags::NONE, tail)
+    };
+    let metres = rest.strip_prefix("enemies within ")?.strip_suffix('m')?;
+    let tag = ModTag::MultiplierThreshold(MultiplierThresholdTag {
+        var: "enemyDistance".to_owned(),
+        threshold: Some(metres.parse::<f64>().ok()? * 10.0),
+        upper: true,
+        ..MultiplierThresholdTag::default()
+    });
+    Some(parsed(vec![
+        Mod::number(stat.0, ModType::Inc, stat.1.parse().ok()?)
+            .with_flags(ModFlags::PROJECTILE)
+            .with_keyword_flags(keywords)
+            .with_tag(tag),
+    ]))
+}
+
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_projectile_line(lower: &str) -> Option<ParseResult> {
     if let Some(parsed) = parse_grenade(lower) {
@@ -223,6 +251,7 @@ pub(super) fn parse_projectile_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_surpassing(lower))
         .or_else(|| parse_chance(lower))
         .or_else(|| parse_distance_ramp(lower))
+        .or_else(|| parse_nearby_enemy_projectiles(lower))
 }
 
 #[cfg(test)]
@@ -275,5 +304,39 @@ mod tests {
             );
         }
         assert!(first("12% increased damage").is_none());
+    }
+
+    #[test]
+    fn nearby_enemy_projectile_wordings_use_the_enemy_distance_threshold() {
+        for (line, name, value) in [
+            (
+                "projectiles deal 25% increased damage with hits against enemies within 2m",
+                "Damage",
+                25.0,
+            ),
+            (
+                "projectiles have 40% increased critical damage bonus against enemies within 2m",
+                "CritMultiplier",
+                40.0,
+            ),
+        ] {
+            let parsed = first(line);
+            assert!(
+                parsed.as_ref().is_some_and(|m| {
+                    m.name == name
+                        && m.mod_type == ModType::Inc
+                        && m.value == ModValue::Number(value)
+                        && m.flags == ModFlags::PROJECTILE
+                        && matches!(
+                            m.tags.as_slice(),
+                            [ModTag::MultiplierThreshold(t)]
+                                if t.var == "enemyDistance"
+                                    && t.threshold == Some(20.0)
+                                    && t.upper
+                        )
+                }),
+                "{line}"
+            );
+        }
     }
 }

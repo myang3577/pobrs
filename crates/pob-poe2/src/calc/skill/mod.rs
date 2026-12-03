@@ -3,6 +3,7 @@
 
 mod forms;
 pub(super) mod presence;
+mod scalar;
 mod supports;
 pub(super) mod totems;
 
@@ -150,6 +151,8 @@ pub(super) struct SkillSetup {
     pub supports: Vec<String>,
     /// True when the gem is corrupted. It sets the skill condition `GemCorrupted`.
     pub gem_corrupted: bool,
+    /// Indexes into `mods` and the `scalar` stat map name that scales each value.
+    pub scaled_mods: Vec<(usize, String)>,
 }
 
 /// One converted modifier tagged with a `GlobalEffect`.
@@ -167,6 +170,8 @@ pub(super) struct GlobalMod {
     pub from_active_skill: bool,
     /// Converted modifier (including `ModTag::Unscalable` when `unscalable` is true).
     pub modifier: Mod,
+    /// Name of the `scalar` multiplier that scales the modifier value, if any.
+    pub scalar: Option<String>,
 }
 
 /// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.

@@ -74,7 +74,7 @@ fn convert_multiplier_tag(tag: &StatTag) -> TagOut {
                 | "limitActor"
                 | "limitTotal"
                 | "limitNegTotal"
-                // Upstream stat maps set `scalar`, but `ModStore:EvalMod` never reads it.
+                // `SkillSetup::apply_scalars` applies `scalar` to the value.
                 | "scalar"
         )
     });
@@ -114,6 +114,7 @@ fn convert_multiplier_threshold(tag: &StatTag) -> TagOut {
                 | "thresholdActor"
                 | "upper"
                 | "equals"
+                | "scalar"
         )
     });
     let var_list = names(tag, "varList");
@@ -387,6 +388,11 @@ impl Sink<'_> {
             };
             kind
         };
+        let scalar = template
+            .tags
+            .iter()
+            .find_map(|tag| text(tag, "scalar"))
+            .map(str::to_owned);
         let Some(mut tags) = self.build_tags(template, global.is_some()) else {
             return;
         };
@@ -409,10 +415,14 @@ impl Sink<'_> {
                 apply_not_player: info.apply_not_player,
                 from_active_skill: self.is_active_skill,
                 modifier,
+                scalar,
             });
             return;
         }
         let m = make_mod(&template.name, kind, mod_val, self.source, template, tags);
+        if let Some(name) = scalar {
+            self.setup.scaled_mods.push((self.setup.mods.len(), name));
+        }
         self.setup.mods.push(m);
     }
 
