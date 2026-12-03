@@ -350,6 +350,10 @@ pub(super) static UTILITY_NAMES: &[N] = &[
     N::new("life gained when you block", &["LifeOnBlock"]),
     N::new("mana gained when you block", &["ManaOnBlock"]),
     N::new("energy shield when you block", &["EnergyShieldOnBlock"]),
+    N::new(
+        "effect of consecrated ground you create",
+        &["ConsecratedGroundEffect"],
+    ),
     N::new("effect of curses on you", &["CurseEffectOnSelf"]),
     N::new("effect of curses on them", &["CurseEffectOnSelf"]),
     N::new("effect of exposure on you", &["ExposureEffectOnSelf"]),

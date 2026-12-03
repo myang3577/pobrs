@@ -69,9 +69,31 @@ pub(super) fn scale_mod_with(m: &mut Mod, scale: f64, state: &StoreState) {
         .copied();
     match &mut m.value {
         ModValue::Number(value) => *value = scale_number(*value, scale, places),
-        ModValue::ListEntry(entry) => scale_wrapped(entry, scale, state),
+        ModValue::ListEntry(entry) => {
+            if !scale_keyed_value(entry, scale) {
+                scale_wrapped(entry, scale, state);
+            }
+        }
         _ => {}
     }
+}
+
+/// Scales the entry value that `keyOfScaledMod` names, rounded to two places (`ModStore.lua:67`).
+/// Returns `false` when the entry has no such key.
+fn scale_keyed_value(entry: &mut BTreeMap<String, ModValue>, scale: f64) -> bool {
+    if entry.contains_key("mod") {
+        return false;
+    }
+    let Some(ModValue::Text(key)) = entry.get("keyOfScaledMod") else {
+        return false;
+    };
+    let key = key.clone();
+    if (scale - 1.0).abs() >= f64::EPSILON
+        && let Some(ModValue::Number(value)) = entry.get_mut(&key)
+    {
+        *value = round(*value * scale * 100.0) / 100.0;
+    }
+    true
 }
 
 /// Scales the modifier inside a `MinionModifier`, `EnemyModifier`, or `ExtraAura` entry.
@@ -236,6 +258,25 @@ mod tests {
         };
         assert!(json.contains("16.0") || json.contains("16"), "{json}");
         assert!(!json.contains("11"), "{json}");
+    }
+
+    #[test]
+    fn key_of_scaled_mod_entry_value_rounds_to_two_places() {
+        let entry = BTreeMap::from([
+            ("key".to_owned(), ModValue::Text("level".to_owned())),
+            ("value".to_owned(), ModValue::Number(3.0)),
+            (
+                "keyOfScaledMod".to_owned(),
+                ModValue::Text("value".to_owned()),
+            ),
+        ]);
+        let m = Mod::new("GemProperty", ModType::List, ModValue::ListEntry(entry));
+        let ModValue::ListEntry(out) = scaled(m, 1.256, &StoreState::default()).value else {
+            return;
+        };
+        // round(3 * 1.256, 2) keeps the fraction, unlike a whole-value mod.
+        assert_eq!(out.get("value"), Some(&ModValue::Number(3.77)));
+        assert_eq!(out.get("key"), Some(&ModValue::Text("level".to_owned())));
     }
 
     #[test]

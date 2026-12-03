@@ -1,7 +1,7 @@
 //! Radius jewel effect scaling, "grant nothing", unallocated bonuses, limits, and conversions.
 
 use super::radius_jewels::Scenario;
-use crate::TestResult;
+use crate::{TestResult, constants};
 
 const MEEK: &str = "50% increased Effect of non-Keystone Passive Skills in Radius\n\
                     Notable Passive Skills in Radius grant nothing";
@@ -207,5 +207,28 @@ fn foulborn_resistance_line_grants_life_from_a_wrapped_line() -> TestResult {
     let ratio = jewel.stat("Life") / plain.stat("Life");
     assert!((ratio - 1.1).abs() < 0.01, "{ratio}");
     assert_eq!(jewel.stat("FireResist"), plain.stat("FireResist"));
+    Ok(())
+}
+
+#[test]
+fn high_precision_base_mods_keep_two_places_when_a_jewel_scales_them() -> TestResult {
+    let constants = constants()?;
+    let cold = |lines, constants| -> Result<f64, Box<dyn std::error::Error>> {
+        let scenario = Scenario {
+            radius: "Small",
+            lines,
+            nodes: &[1, 10, 24],
+            constants,
+            ..Scenario::default()
+        };
+        Ok(scenario.run()?.stat("ColdResist"))
+    };
+    let scaling = "50% increased Effect of non-Keystone Passive Skills in Radius";
+    // The enemy resistance penalty of -60 and the node of +1 give -59. A scaled `ColdResist` BASE
+    // of 1.5 (two places, `ModStore.lua:77`) gives -58.5, which the output rounds to -58.
+    assert_eq!(cold("", None)?, -59.0);
+    assert_eq!(cold(scaling, Some(&constants))?, -58.0);
+    // Without the table, a whole value stays whole.
+    assert_eq!(cold(scaling, None)?, -59.0);
     Ok(())
 }

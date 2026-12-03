@@ -73,6 +73,32 @@ fn aura_effect_scales_buff() -> TestResult {
 }
 
 #[test]
+fn skill_data_reservation_overrides_the_gem_level_even_with_zero() -> TestResult {
+    let mut bundle = crate::data()?;
+    let support = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "TestAuraSupport")
+        .ok_or("missing support")?;
+    support
+        .base_mods
+        .push(serde_json::from_value(serde_json::json!({
+            "flags": 0, "keyword_flags": 0, "mod_type": "LIST", "name": "SkillData", "tags": [],
+            "value": {"key": "manaReservationPercent", "value": 0}
+        }))?);
+    let out = crate::calc::wave3::buffs::eval_bundle(
+        &aura_spec(LINKED, &[]),
+        &[START_NODE],
+        &bundle,
+        false,
+    )?;
+    // Eternal Blessing works like this: the support removes the reservation of the aura.
+    assert_eq!(out.stat("ManaReserved"), 0.0);
+    assert_eq!(out.stat("Armour"), 100.0);
+    Ok(())
+}
+
+#[test]
 fn reservation_efficiency_lowers_reservation() -> TestResult {
     let out = run(&aura_spec(DETERMINATION, &[3]), &[START_NODE, EFFICIENCY])?;
     // 50 percent / 1.10 rounds to 45.45 percent, which is 22 of 47 mana.
