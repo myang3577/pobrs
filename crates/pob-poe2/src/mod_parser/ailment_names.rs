@@ -44,6 +44,8 @@ pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
         "duration of ignites you inflict",
         names(&["EnemyIgniteDuration"]),
     ),
+    ("ignite duration on you", names(&["SelfIgniteDuration"])),
+    ("duration of ignite on you", names(&["SelfIgniteDuration"])),
     ("chill duration on enemies", names(&["EnemyChillDuration"])),
     (
         "freeze duration on enemies",
