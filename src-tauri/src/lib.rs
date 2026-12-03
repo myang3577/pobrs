@@ -1,6 +1,7 @@
 //! Tauri v2 desktop backend for `pobrs`.
 
 mod build_view;
+mod edit;
 mod tree_view;
 
 use std::collections::BTreeMap;
@@ -13,6 +14,7 @@ use serde::Serialize;
 use tauri::State;
 
 pub use build_view::BuildView;
+pub use edit::{ConfigValuePayload, ExportedBuild};
 pub use tree_view::TreeGraphView;
 
 /// Stats shown in the build summary after an import.
@@ -77,6 +79,19 @@ pub struct DesktopState {
     session: Mutex<AppState>,
 }
 
+/// Calculates the active build, if the game data is loaded, and builds its UI view.
+fn view_of(state: &AppState) -> Result<Option<BuildView>, String> {
+    let Some(doc) = state.active_build() else {
+        return Ok(None);
+    };
+    let output = state
+        .bundle(doc.game)
+        .map(|bundle| evaluate_build(doc, bundle))
+        .transpose()
+        .map_err(|err| err.to_string())?;
+    Ok(Some(build_view::build_view(doc, output)))
+}
+
 impl DesktopState {
     /// Creates a new desktop state initialized to Path of Exile 1.
     #[must_use]
@@ -107,16 +122,7 @@ impl DesktopState {
     }
 
     fn build_view(&self) -> Result<Option<BuildView>, String> {
-        let state = self.lock()?;
-        let Some(doc) = state.active_build() else {
-            return Ok(None);
-        };
-        let output = state
-            .bundle(doc.game)
-            .map(|bundle| evaluate_build(doc, bundle))
-            .transpose()
-            .map_err(|err| err.to_string())?;
-        Ok(Some(build_view::build_view(doc, output)))
+        view_of(&*self.lock()?)
     }
 
     fn tree_viewport_data(&self, game: Game) -> Result<Option<TreeGraphView>, String> {
@@ -213,7 +219,13 @@ pub fn run() -> Result<(), tauri::Error> {
             import_build,
             load_game_data,
             get_build_view,
-            get_tree_viewport_data
+            get_tree_viewport_data,
+            edit::toggle_passive_node,
+            edit::toggle_skill_group,
+            edit::toggle_gem,
+            edit::set_config_input,
+            edit::update_notes,
+            edit::export_build
         ])
         .run(tauri::generate_context!())
 }
@@ -223,6 +235,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::build_view::ConfigKind;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -397,6 +410,138 @@ mod tests {
         assert!((graph.nodes[1].x - 100.0).abs() < 1e-9);
         assert!((graph.nodes[1].y - 118.0).abs() < 1e-9);
         assert_eq!(graph.nodes[1].stats, vec!["+10 to Strength".to_owned()]);
+        Ok(())
+    }
+
+    fn loaded_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
+        let state = DesktopState::new();
+        state.import_build(POE1_XML)?;
+        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        Ok(state)
+    }
+
+    #[test]
+    fn toggle_passive_node_updates_allocation_and_stats() -> TestResult {
+        let state = loaded_state()?;
+        let before = state.build_view()?.ok_or("missing build view")?;
+        assert_eq!(before.allocated_nodes, vec![1, 2]);
+
+        let added = state.toggle_passive_node(3)?;
+        assert_eq!(added.allocated_nodes, vec![1, 2, 3]);
+        assert!(added.evaluated);
+
+        let removed = state.toggle_passive_node(2)?;
+        assert_eq!(removed.allocated_nodes, vec![1, 3]);
+        assert!(
+            state
+                .toggle_passive_node(99)
+                .is_err_and(|e| e.contains("99"))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn toggle_skill_group_and_gem_return_the_updated_view() -> TestResult {
+        let state = loaded_state()?;
+        let group = state.toggle_skill_group(0)?;
+        assert!(!group.skills[0].enabled);
+        let gem = state.toggle_gem(0, 0)?;
+        assert!(!gem.skills[0].gems[0].enabled);
+        assert!(state.toggle_gem(0, 5).is_err());
+        assert!(state.toggle_skill_group(5).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn set_config_input_updates_and_appends_inputs() -> TestResult {
+        let state = loaded_state()?;
+        let view = state.set_config_input(
+            "usePowerCharges".to_owned(),
+            ConfigValuePayload::Bool { value: false },
+        )?;
+        let view = state
+            .set_config_input(
+                "enemyLevel".to_owned(),
+                ConfigValuePayload::Number { value: 84.0 },
+            )
+            .map(|new| (view, new))?;
+        let config = |view: &BuildView| -> Vec<(String, ConfigKind, String)> {
+            view.config
+                .iter()
+                .map(|c| (c.name.clone(), c.kind, c.value.clone()))
+                .collect()
+        };
+        assert_eq!(
+            config(&view.0)[1],
+            (
+                "usePowerCharges".to_owned(),
+                ConfigKind::Bool,
+                "false".to_owned()
+            )
+        );
+        assert_eq!(
+            config(&view.1)[2],
+            ("enemyLevel".to_owned(), ConfigKind::Number, "84".to_owned())
+        );
+        assert!(
+            state
+                .set_config_input(
+                    "x".to_owned(),
+                    ConfigValuePayload::Number { value: f64::NAN }
+                )
+                .is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn config_payload_deserializes_from_ui_json() -> TestResult {
+        let bool_value: ConfigValuePayload =
+            serde_json::from_value(json!({"type": "bool", "value": true}))?;
+        let number: ConfigValuePayload =
+            serde_json::from_value(json!({"type": "number", "value": 2.5}))?;
+        assert_eq!(bool_value, ConfigValuePayload::Bool { value: true });
+        assert_eq!(number, ConfigValuePayload::Number { value: 2.5 });
+        Ok(())
+    }
+
+    #[test]
+    fn update_notes_returns_the_updated_view() -> TestResult {
+        let state = loaded_state()?;
+        assert_eq!(
+            state.update_notes("New notes".to_owned())?.notes,
+            "New notes"
+        );
+        assert_eq!(state.update_notes(String::new())?.notes, "");
+        Ok(())
+    }
+
+    #[test]
+    fn edits_need_an_active_build() {
+        let state = DesktopState::new();
+        assert!(
+            state
+                .toggle_passive_node(1)
+                .is_err_and(|e| e.contains("no build"))
+        );
+        assert!(state.update_notes(String::new()).is_err());
+        assert!(state.export_build().is_err());
+    }
+
+    #[test]
+    fn export_build_returns_xml_and_a_share_code_that_imports_back() -> TestResult {
+        let state = loaded_state()?;
+        state.toggle_passive_node(3)?;
+        let exported = state.export_build()?;
+        assert!(exported.xml.starts_with("<PathOfBuilding>"));
+        assert!(exported.xml.contains("nodes=\"1,2,3\""));
+
+        let other = DesktopState::new();
+        other.import_build(&exported.share_code)?;
+        let view = other.build_view()?.ok_or("missing build view")?;
+        assert_eq!(view.allocated_nodes, vec![1, 2, 3]);
+        assert_eq!(view.notes, "Leveling notes");
+        assert_eq!(view.skills[0].gems[0].name_spec, "Cleave");
         Ok(())
     }
 }

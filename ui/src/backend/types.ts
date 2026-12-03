@@ -50,9 +50,23 @@ interface ItemView {
   readonly raw: string;
 }
 
+type ConfigKind = "bool" | "number" | "text";
+
 interface ConfigView {
   readonly name: string;
+  readonly kind: ConfigKind;
   readonly value: string;
+}
+
+/** A config value sent to `set_config_input`. Text inputs are read-only. */
+type ConfigValue =
+  | { readonly type: "bool"; readonly value: boolean }
+  | { readonly type: "number"; readonly value: number };
+
+/** The active build as PoB XML and as a share code. */
+interface ExportedBuild {
+  readonly xml: string;
+  readonly share_code: string;
 }
 
 /** Everything the UI shows about the active build. */
@@ -110,6 +124,13 @@ interface IpcClient {
   loadGameData: (game: Game, dir: string) => Promise<AppStatus>;
   getBuildView: () => Promise<BuildView | undefined>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
+  /** The edit commands return the updated build view, calculated again. */
+  togglePassiveNode: (nodeId: number) => Promise<BuildView>;
+  toggleSkillGroup: (groupIndex: number) => Promise<BuildView>;
+  toggleGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
+  setConfigInput: (name: string, value: ConfigValue) => Promise<BuildView>;
+  updateNotes: (notes: string) => Promise<BuildView>;
+  exportBuild: () => Promise<ExportedBuild>;
 }
 
 export type {
@@ -117,6 +138,9 @@ export type {
   BuildImportSummary,
   BuildSummary,
   BuildView,
+  ConfigValue,
+  ConfigView,
+  ExportedBuild,
   Game,
   GemView,
   IpcClient,

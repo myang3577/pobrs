@@ -4,8 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AppStatus, BuildView, Game } from "../backend/types";
+import type { AppStatus, BuildView, ExportedBuild, Game } from "../backend/types";
 import { DataDirForm } from "./DataDirForm";
+import { ExportSection } from "./ExportSection";
 import { GAMES } from "../game-labels";
 import type { JSX } from "react";
 import { WarningList } from "./WarningList";
@@ -16,6 +17,8 @@ interface ImportTabProps {
   readonly build: BuildView | undefined;
   readonly error: string;
   readonly notice: string;
+  readonly exported: ExportedBuild | undefined;
+  readonly onExport: () => Promise<void>;
   readonly onImport: (input: string) => Promise<void>;
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
 }
@@ -26,6 +29,8 @@ function ImportTab({
   build,
   error,
   notice,
+  exported,
+  onExport,
   onImport,
   onLoadData,
 }: ImportTabProps): JSX.Element {
@@ -65,6 +70,7 @@ function ImportTab({
           Import
         </button>
       </form>
+      <ExportSection hasBuild={build !== undefined} exported={exported} onExport={onExport} />
       <h2>Game data</h2>
       {GAMES.map((game) => (
         <DataDirForm

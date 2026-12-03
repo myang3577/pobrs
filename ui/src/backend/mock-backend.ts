@@ -20,6 +20,7 @@ import type {
   TreeGraphView,
   TreeNodeKind,
 } from "./types";
+import { exportOf, recalculate, setConfig, toggleGem, toggleGroup, toggleNode } from "./mock-edits";
 
 const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
 
@@ -113,7 +114,11 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     allocated_nodes: [1, 2, 3, 4],
     ascend_class_name: ascendClassName,
     class_name: className,
-    config: [{ name: "enemyIsBoss", value: "Pinnacle" }],
+    config: [
+      { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },
+      { kind: "bool", name: "usePowerCharges", value: "true" },
+      { kind: "number", name: "enemyLevel", value: "84" },
+    ],
     evaluated,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
     game,
@@ -141,6 +146,20 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     strings: evaluated ? { MainSkillName: "Cleave" } : {},
     warnings: [],
   };
+}
+
+function requireBuild(state: MockState): BuildView {
+  if (state.build === undefined) {
+    throw new Error("no build is imported");
+  }
+  return state.build;
+}
+
+/** Applies an edit to the active build, recalculates it, and returns the new view. */
+function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): BuildView {
+  const next = recalculate(edit(requireBuild(state)), BASE_STATS["Life"] ?? 0);
+  state.build = next;
+  return next;
 }
 
 function statusOf(state: MockState): AppStatus {
@@ -199,6 +218,15 @@ function createMockClient(): IpcClient {
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
+    exportBuild: async () => exportOf(requireBuild(state)),
+    setConfigInput: async (name, value) =>
+      applyEdit(state, (build) => setConfig(build, name, value)),
+    toggleGem: async (groupIndex, gemIndex) =>
+      applyEdit(state, (build) => toggleGem(build, groupIndex, gemIndex)),
+    togglePassiveNode: async (nodeId) => applyEdit(state, (build) => toggleNode(build, nodeId)),
+    toggleSkillGroup: async (groupIndex) =>
+      applyEdit(state, (build) => toggleGroup(build, groupIndex)),
+    updateNotes: async (notes) => applyEdit(state, (build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     switchGame: async (game) => {
       state.activeGame = game;

@@ -12,7 +12,7 @@ import type { JSX } from "react";
 import { Sidebar } from "./Sidebar";
 import type { Tab } from "./Workspace";
 import { createIpcClient } from "./backend/ipc";
-import { useWorkbench } from "./use-workbench";
+import { useWorkbench } from "./state/use-workbench";
 
 interface AppProps {
   /** Backend client. Defaults to the Tauri backend, or the in-memory mock outside Tauri. */
@@ -64,6 +64,11 @@ function App({ client }: AppProps): JSX.Element {
               </button>
             ))}
           </div>
+          {tab !== "Import" && workbench.error !== "" && (
+            <p role="alert" className="banner error">
+              {workbench.error}
+            </p>
+          )}
           <Workspace tab={tab} build={build} workbench={workbench} />
         </main>
       </div>

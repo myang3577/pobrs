@@ -1,0 +1,270 @@
+//! Tests for build edits and export.
+
+use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, ConfigInput};
+use pob_core::codec::decode_share_code;
+
+use super::*;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// Covers every section of the model, including text that needs escaping.
+const RICH_XML: &str = r#"<PathOfBuilding>
+  <Build level="90" targetVersion="3_0" className="Marauder" ascendClassName="Juggernaut"
+         mainSocketGroup="2" bandit="Alira" pantheonMajorGod="Soul of Lunaris"
+         characterLevelAutoMode="true" viewMode="TREE">
+    <PlayerStat stat="Life" value="4000"/>
+  </Build>
+  <Tree activeSpec="2">
+    <Spec title="Leveling" classId="1" nodes="1,2"/>
+    <Spec title="End &amp; game" treeVersion="3_30" classId="1" ascendClassId="2"
+          nodes="1,2,3" masteryEffects="{3,100},{4,200}">
+      <URL>https://example.com/tree</URL>
+      <Sockets><Socket nodeId="9" itemId="1"/></Sockets>
+      <Overrides>
+        <Override nodeId="2" dn="Tattoo" icon="a.png">+1 to Strength
++2 to Dexterity</Override>
+        <AttributeOverride strNodes="5" dexNodes="" intNodes="6,7"/>
+      </Overrides>
+      <WeaponSet1 nodes="8,9"/>
+    </Spec>
+  </Tree>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1" title="Main">
+      <Skill slot="Weapon 1" enabled="true" label="Cleave &lt;main&gt;" mainActiveSkill="2"
+             includeInFullDPS="true">
+        <Gem nameSpec="Cleave" skillId="Cleave" level="20" quality="5" enabled="true" count="2"/>
+        <Gem nameSpec="Added Fire" level="1" enabled="false" enableGlobal1="false"
+             enableGlobal2="true"/>
+      </Skill>
+      <Skill slot="Helmet" enabled="false"><Gem nameSpec="Vitality"/></Skill>
+    </SkillSet>
+  </Skills>
+  <Items activeItemSet="1">
+    <Item id="1" variant="2">Rarity: RARE
+Doom "Bite" &amp; Co
+Steel Ring
++10 to Strength<ModRange id="1" range="0.5"/></Item>
+    <ItemSet id="1" title="Default" useSecondWeaponSet="true">
+      <Slot name="Ring 1" itemId="1" active="true"/><Slot name="Ring 2" itemId="0"/>
+    </ItemSet>
+  </Items>
+  <Config activeConfigSet="1">
+    <ConfigSet id="1" title="Default">
+      <Input name="enemyIsBoss" string="Pinnacle"/>
+      <Input name="usePowerCharges" boolean="true"/>
+      <Input name="enemyLevel" number="84.5"/>
+      <Placeholder name="enemyLevel" number="83"/>
+    </ConfigSet>
+  </Config>
+  <Notes>Line 1
+Line 2 &lt;b&gt; &amp; more</Notes>
+</PathOfBuilding>"#;
+
+const MINIMAL_XML: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
+
+fn state_with(xml: &str) -> Result<AppState, AppError> {
+    let mut state = AppState::new();
+    state.import_build(xml)?;
+    Ok(state)
+}
+
+fn doc(state: &AppState) -> Result<&BuildDocument, AppError> {
+    state.active_build().ok_or(AppError::NoActiveBuild)
+}
+
+#[test]
+fn toggles_passive_node_in_active_spec_only() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    assert!(state.toggle_passive_node(20)?);
+    assert_eq!(doc(&state)?.specs[1].nodes, vec![1, 2, 3, 20]);
+    assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2]);
+
+    assert!(!state.toggle_passive_node(3)?);
+    assert_eq!(doc(&state)?.specs[1].nodes, vec![1, 2, 20]);
+    assert_eq!(
+        doc(&state)?.specs[1].mastery_effects,
+        vec![(4, 200)],
+        "unallocating a mastery drops its effect"
+    );
+    Ok(())
+}
+
+#[test]
+fn rejects_unknown_passive_node_when_data_is_loaded() -> TestResult {
+    let mut state = state_with(MINIMAL_XML)?;
+    // The test bundle only has node 1.
+    state.load_bundle(tests::bundle(Game::Poe2)?);
+    assert!(matches!(
+        state.toggle_passive_node(99),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(!state.toggle_passive_node(1)?);
+    assert!(state.toggle_passive_node(1)?);
+    Ok(())
+}
+
+#[test]
+fn toggles_skill_group_and_gem() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    assert!(!state.toggle_skill_group(0)?);
+    assert!(state.toggle_skill_group(1)?);
+    let groups = &doc(&state)?.skill_sets[0].groups;
+    assert!(!groups[0].enabled && groups[1].enabled);
+
+    assert!(state.toggle_gem(0, 1)?);
+    assert!(!state.toggle_gem(0, 0)?);
+    let gems = &doc(&state)?.skill_sets[0].groups[0].gems;
+    assert!(!gems[0].enabled && gems[1].enabled);
+    Ok(())
+}
+
+#[test]
+fn rejects_out_of_range_indexes() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    assert!(matches!(
+        state.toggle_skill_group(2),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(state.toggle_gem(0, 2), Err(AppError::NotFound(_))));
+    assert!(matches!(state.toggle_gem(5, 0), Err(AppError::NotFound(_))));
+    Ok(())
+}
+
+#[test]
+fn sets_config_inputs_by_updating_or_appending() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    state.set_config_bool("usePowerCharges".to_owned(), false)?;
+    state.set_config_number("enemyLevel".to_owned(), 90.0)?;
+    state.set_config_bool("conditionUsingFlask".to_owned(), true)?;
+
+    let set = &doc(&state)?.config_sets[0];
+    assert_eq!(set.inputs.len(), 4);
+    assert_eq!(
+        set.inputs[1],
+        ConfigInput::Bool {
+            name: "usePowerCharges".to_owned(),
+            value: false
+        }
+    );
+    assert_eq!(
+        set.inputs[2],
+        ConfigInput::Number {
+            name: "enemyLevel".to_owned(),
+            value: 90.0
+        }
+    );
+    assert_eq!(set.inputs[3].name(), "conditionUsingFlask");
+    assert_eq!(set.placeholders.len(), 1, "placeholders stay unchanged");
+    Ok(())
+}
+
+#[test]
+fn creates_config_set_when_build_has_none() -> TestResult {
+    let mut state = state_with(MINIMAL_XML)?;
+    state.set_config_bool("usePowerCharges".to_owned(), true)?;
+    assert_eq!(doc(&state)?.config_sets.len(), 1);
+    assert_eq!(doc(&state)?.config_sets[0].id, 1);
+    Ok(())
+}
+
+#[test]
+fn rejects_invalid_config_values() -> TestResult {
+    let mut state = state_with(MINIMAL_XML)?;
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(matches!(
+            state.set_config_number("enemyLevel".to_owned(), value),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    assert!(matches!(
+        state.set_config_bool(" ".to_owned(), true),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert_eq!(
+        doc(&state)?.config_sets,
+        [] as [pob_core::build_xml::ConfigSet; 0]
+    );
+    Ok(())
+}
+
+#[test]
+fn updates_and_clears_notes() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    state.update_notes("New <notes>".to_owned())?;
+    assert_eq!(doc(&state)?.notes.as_deref(), Some("New <notes>"));
+    state.update_notes("  \n".to_owned())?;
+    assert_eq!(doc(&state)?.notes, None);
+    Ok(())
+}
+
+#[test]
+fn edits_and_exports_need_an_active_build() {
+    let mut state = AppState::new();
+    assert!(matches!(
+        state.toggle_passive_node(1),
+        Err(AppError::NoActiveBuild)
+    ));
+    assert!(matches!(
+        state.toggle_skill_group(0),
+        Err(AppError::NoActiveBuild)
+    ));
+    assert!(matches!(
+        state.set_config_bool("a".to_owned(), true),
+        Err(AppError::NoActiveBuild)
+    ));
+    assert!(matches!(
+        state.update_notes(String::new()),
+        Err(AppError::NoActiveBuild)
+    ));
+    assert!(matches!(
+        state.export_build_xml(),
+        Err(AppError::NoActiveBuild)
+    ));
+    assert!(matches!(
+        state.export_build_share_code(),
+        Err(AppError::NoActiveBuild)
+    ));
+}
+
+#[test]
+fn exported_xml_round_trips_through_parse() -> TestResult {
+    for xml in [RICH_XML, MINIMAL_XML] {
+        let state = state_with(xml)?;
+        let exported = state.export_build_xml()?;
+        assert_eq!(
+            BuildDocument::parse(&exported)?,
+            *doc(&state)?,
+            "{exported}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn exported_xml_keeps_edits() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    state.toggle_passive_node(20)?;
+    state.toggle_gem(0, 1)?;
+    state.set_config_number("enemyLevel".to_owned(), 90.0)?;
+    state.update_notes("Edited".to_owned())?;
+
+    let reparsed = BuildDocument::parse(&state.export_build_xml()?)?;
+    assert_eq!(reparsed, *doc(&state)?);
+    assert!(reparsed.specs[1].nodes.contains(&20));
+    assert_eq!(reparsed.notes.as_deref(), Some("Edited"));
+    Ok(())
+}
+
+#[test]
+fn share_code_decodes_to_the_exported_xml_and_imports_back() -> TestResult {
+    let state = state_with(RICH_XML)?;
+    let code = state.export_build_share_code()?;
+    assert_eq!(decode_share_code(&code)?, state.export_build_xml()?);
+
+    let mut other = AppState::new();
+    other.import_build(&code)?;
+    assert_eq!(doc(&other)?, doc(&state)?);
+    Ok(())
+}

@@ -13,17 +13,24 @@ import { useTreeSearch } from "./use-tree-search";
 interface TreeCanvasProps {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
+  /** Called with the id of a node that the user clicks. */
+  readonly onToggleNode: (nodeId: number) => void;
 }
 
-/** Canvas with pan, zoom, search highlight, and hover tooltip. */
-function TreeCanvas({ tree, allocated }: TreeCanvasProps): JSX.Element {
+/** Canvas with pan, zoom, search highlight, hover tooltip, and click to toggle a node. */
+function TreeCanvas({ tree, allocated, onToggleNode }: TreeCanvasProps): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useCanvasSize(canvasRef);
   const fit = useMemo(() => fitTransform(tree.nodes, size), [tree, size]);
   const [custom, setCustom] = useState<ViewTransform>();
   const view = custom ?? fit;
   const search = useTreeSearch(tree.nodes);
-  const pointer = useTreePointer(tree.nodes, view, setCustom);
+  const pointer = useTreePointer({
+    nodes: tree.nodes,
+    onNodeClick: onToggleNode,
+    setView: setCustom,
+    view,
+  });
   useTreeDrawing(canvasRef, {
     allocated,
     hoverId: pointer.hover?.node.id,

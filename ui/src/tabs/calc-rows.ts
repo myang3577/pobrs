@@ -49,12 +49,22 @@ function calcRows(build: BuildView | undefined): CalcRow[] {
   ];
 }
 
+function compareNumbers(left: number, right: number): number {
+  if (left < right) {
+    return -1;
+  }
+  if (left > right) {
+    return 1;
+  }
+  return 0;
+}
+
 function compareRows(left: CalcRow, right: CalcRow, key: SortKey): number {
   if (key !== "value") {
     return left[key].localeCompare(right[key]);
   }
   if (typeof left.sortValue === "number" && typeof right.sortValue === "number") {
-    return left.sortValue - right.sortValue;
+    return compareNumbers(left.sortValue, right.sortValue);
   }
   return String(left.sortValue).localeCompare(String(right.sortValue));
 }

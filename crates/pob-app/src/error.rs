@@ -26,6 +26,12 @@ pub enum AppError {
     },
     /// The calculation engine rejected the build.
     Calc(String),
+    /// The operation needs an active build, and none is imported.
+    NoActiveBuild,
+    /// An index or ID does not exist in the active build.
+    NotFound(String),
+    /// A value that the caller supplied cannot be used.
+    InvalidInput(String),
 }
 
 impl fmt::Display for AppError {
@@ -42,6 +48,9 @@ impl fmt::Display for AppError {
                 )
             }
             Self::Calc(message) => write!(f, "calculation failed: {message}"),
+            Self::NoActiveBuild => write!(f, "no build is imported"),
+            Self::NotFound(what) => write!(f, "{what} not found in the active build"),
+            Self::InvalidInput(message) => write!(f, "invalid input: {message}"),
         }
     }
 }
