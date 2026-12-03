@@ -247,9 +247,12 @@ pub(super) fn record_socketed_gems(
     };
     for (slot_item, parsed, _) in entries {
         let slot = slot_item.slot.as_str();
-        if !crate::calc::buffs::gems::slot_in_active_set(Some(slot), use_second) {
-            continue;
-        }
+        // The swap weapons took the main slot names, but their groups keep the swap slot.
+        let group_slot = if use_second && slot.starts_with("Weapon ") {
+            format!("{slot} Swap")
+        } else {
+            slot.to_owned()
+        };
         let sockets = parsed
             .sockets
             .iter()
@@ -259,7 +262,9 @@ pub(super) fn record_socketed_gems(
         let gems: usize = set
             .groups
             .iter()
-            .filter(|g| g.enabled && g.source.is_none() && g.slot.as_deref() == Some(slot))
+            .filter(|g| {
+                g.enabled && g.source.is_none() && g.slot.as_deref() == Some(group_slot.as_str())
+            })
             .flat_map(|g| &g.gems)
             .filter(|g| g.enabled && !resolve_gem_skills(data, g).is_empty())
             .count();

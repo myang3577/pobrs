@@ -64,3 +64,35 @@ fn second_granted_effect_is_the_second_active_skill() -> TestResult {
     assert!((ratio - 3.0).abs() < 1e-6, "ratio {ratio}");
     Ok(())
 }
+
+#[test]
+fn self_triggered_skill_reports_trigger_rate_from_its_cooldown() -> TestResult {
+    let mut bundle = crate::data()?;
+    let spec = SkillSpec::spell("Automation", "spell_min_fire", [100.0, 100.0], "FireMin");
+    add_skill(&mut bundle, &spec)?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "Automation")
+        .ok_or("missing skill")?;
+    for level in &mut skill.levels {
+        level.cooldown = Some(1.0);
+    }
+    let out = eval_groups(&spell_group("Automation", 1), &bundle, true)?;
+    // A cooldown of 1 second rounds up to 31 server ticks of 0.033 seconds.
+    let cooldown = 31.0 * 0.033;
+    for (key, value) in [
+        ("Cooldown", cooldown),
+        ("TriggerTime", cooldown),
+        ("TriggerRateCap", 1.0 / cooldown),
+        ("SkillTriggerRate", 1.0 / cooldown),
+        ("Speed", 1.0 / cooldown),
+    ] {
+        assert!(
+            (out.stat(key) - value).abs() < 1e-9,
+            "{key}: {}",
+            out.stat(key)
+        );
+    }
+    Ok(())
+}

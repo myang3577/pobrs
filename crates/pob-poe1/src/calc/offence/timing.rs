@@ -145,6 +145,31 @@ fn calc_cooldown(
     Some(value)
 }
 
+/// Skills that trigger themselves and have no other trigger source (`calcs.triggers` handlers
+/// for "automation" and "tempest shield", `globalTrigger`).
+const SELF_TRIGGERED: [&str; 2] = ["Automation", "Tempest Shield"];
+
+/// Trigger keys of a self-triggered skill (`defaultTriggerHandler`). The source is the skill
+/// itself, so the trigger rate is its cast rate, limited by the cooldown that was rounded to
+/// the server tick. Triggers from other skills and support gems are not calculated.
+pub(super) fn trigger_rate(
+    skill: &MainSkill<'_>,
+    cooldown: Option<f64>,
+    cast_rate: f64,
+    out: &mut Poe1CalcOutput,
+) {
+    let Some(cooldown) = cooldown.filter(|c| c.is_finite() && *c > 0.0) else {
+        return;
+    };
+    if !SELF_TRIGGERED.contains(&skill.skill.name.as_str()) {
+        return;
+    }
+    let cap = 1.0 / cooldown;
+    out.set("TriggerTime", cooldown);
+    out.set("TriggerRateCap", cap);
+    out.set("SkillTriggerRate", cast_rate.min(cap));
+}
+
 fn repeat_damage_mod(src: &Mod, name: &str, value: f64) -> Mod {
     let mut m = Mod::number(name, ModType::More, value)
         .with_flags(src.flags)

@@ -4,6 +4,7 @@ mod items;
 mod radius;
 mod radius_funcs;
 mod radius_geometry;
+mod radius_resist;
 mod radius_tables;
 
 use std::collections::HashSet;
@@ -115,8 +116,9 @@ fn add_nodes(
         .into_iter()
         .filter_map(|id| tree.node(id))
     {
-        let mods = node_mods(parser, node, None);
-        radius.apply_node(node, mods, false, false);
+        let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+        let mods = node_mods(parser, node, replaced);
+        radius.apply_node(node, mods, false, replaced.is_some());
     }
     for m in radius.finish() {
         db.add_mod(m);
@@ -334,12 +336,13 @@ pub(super) fn build_env<'a>(
         bases: gear::item_bases(data),
         ..ParseOptions::default()
     };
-    let radius = RadiusJewels::collect(doc, spec, tree, &options);
+    let ignore_jewel_limits = config.flag("ignoreJewelLimits");
+    let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits);
     add_nodes(&mut db, &mut parser, tree, spec, radius);
     add_masteries(&mut db, &mut parser, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
     let allow_ring3 = db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
-    let mut item_entries: Vec<_> = gear::equipped(doc, spec)
+    let mut item_entries: Vec<_> = gear::equipped(doc, spec, &options, ignore_jewel_limits)
         .into_iter()
         .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
         .map(|(slot, raw)| gear::process(&slot, raw, data, &options, &mut parser))

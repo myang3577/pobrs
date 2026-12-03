@@ -8,6 +8,7 @@ use pob_core::mod_db::{Mod, ModType, ModValue};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::super::gear;
+use super::super::modlib::scale_mod_in_place;
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
 use super::radius_geometry::TreeGeometry;
 use crate::item::{ParseOptions, ParsedItem};
@@ -36,18 +37,16 @@ impl RadiusJewels {
         spec: &TreeSpec,
         tree: &PassiveTreeData,
         options: &ParseOptions,
+        ignore_jewel_limits: bool,
     ) -> Self {
         let mut geometry = None;
         let mut entries = Vec::new();
-        for (slot, raw) in gear::equipped(doc, spec) {
+        for (slot, raw) in gear::equipped(doc, spec, options, ignore_jewel_limits) {
             let Some(socket) = slot.strip_prefix("Jewel ").and_then(|id| id.parse().ok()) else {
                 continue;
             };
             let parsed = ParsedItem::from_raw_item(raw, options);
-            let funcs: Vec<Func> = gear::active_item_lines(&parsed)
-                .iter()
-                .filter_map(|line| parse(line))
-                .collect();
+            let funcs = parse_lines(&gear::active_item_lines(&parsed));
             let Some(label) = parsed
                 .jewel_radius_label
                 .as_deref()
@@ -95,27 +94,7 @@ impl RadiusJewels {
         if self.entries.is_empty() || node.kind == NodeKind::Mastery {
             return base;
         }
-        let mut out = base.clone();
-        let (mut no_effect, mut alloc_no_effect) = (false, false);
-        for entry in self.entries.iter().filter(|e| e.nodes.contains(&node.id)) {
-            match &entry.func {
-                Func::Grant { mods, sockets } if grants_to(node.kind, *sockets) => {
-                    out.extend(mods.iter().map(|m| m.clone().with_source(&entry.source)));
-                }
-                Func::Convert(conv) => convert(conv, &base, is_tattoo, &mut out),
-                Func::GrantNothing {
-                    kind,
-                    only_allocated,
-                } if *kind == node.kind => {
-                    no_effect |= !only_allocated;
-                    alloc_no_effect |= *only_allocated;
-                }
-                _ => {}
-            }
-        }
-        if no_effect || (allocated && alloc_no_effect) {
-            out.clear();
-        }
+        let out = self.first_pass(node, &base, allocated, is_tattoo);
         for entry in self
             .entries
             .iter_mut()
@@ -128,6 +107,53 @@ impl RadiusJewels {
             };
             if counts {
                 entry.count_node(node.kind, &out);
+            }
+        }
+        out
+    }
+
+    /// Runs the functions that change the node: grants, conversions, "grant nothing", and the
+    /// passive skill effect scaling.
+    fn first_pass(
+        &self,
+        node: &TreeNode,
+        base: &[Mod],
+        allocated: bool,
+        is_tattoo: bool,
+    ) -> Vec<Mod> {
+        let mut out = base.to_vec();
+        let (mut no_effect, mut alloc_no_effect) = (false, false);
+        let mut effect_inc = 0.0;
+        for entry in self.entries.iter().filter(|e| e.nodes.contains(&node.id)) {
+            match &entry.func {
+                Func::Grant { mods, sockets } if grants_to(node.kind, *sockets) => {
+                    out.extend(mods.iter().map(|m| m.clone().with_source(&entry.source)));
+                }
+                Func::Convert(conv) => convert(conv, base, is_tattoo, &mut out),
+                Func::GrantNothing {
+                    kind,
+                    only_allocated,
+                } if *kind == node.kind => {
+                    no_effect |= !only_allocated;
+                    alloc_no_effect |= *only_allocated;
+                }
+                Func::PassiveEffect { inc, tattoos_only }
+                    if !matches!(node.kind, NodeKind::Keystone | NodeKind::ClassStart)
+                        && (is_tattoo || !tattoos_only) =>
+                {
+                    effect_inc += inc;
+                }
+                _ => {}
+            }
+        }
+        if no_effect || (allocated && alloc_no_effect) {
+            out.clear();
+        }
+        // Scaling runs before the per-stat jewels count the node, as upstream does.
+        if effect_inc != 0.0 {
+            let scale = (1.0 + effect_inc / 100.0).max(0.0);
+            for m in &mut out {
+                scale_mod_in_place(m, scale);
             }
         }
         out
@@ -164,6 +190,24 @@ impl Entry {
     }
 }
 
+/// Parses the radius functions of the item lines. Some lines wrap onto the next line.
+fn parse_lines(lines: &[String]) -> Vec<Func> {
+    let mut funcs = Vec::new();
+    let mut index = 0;
+    while let Some(line) = lines.get(index) {
+        index += 1;
+        if let Some(func) = parse(line) {
+            funcs.push(func);
+        } else if let Some(next) = lines.get(index)
+            && let Some(func) = parse(&format!("{line} {next}"))
+        {
+            funcs.push(func);
+            index += 1;
+        }
+    }
+    funcs
+}
+
 /// Returns `true` when "also grant" modifiers apply to a node kind.
 const fn grants_to(kind: NodeKind, sockets: bool) -> bool {
     match kind {
@@ -195,10 +239,9 @@ fn convert(conv: &Convert, base: &[Mod], is_tattoo: bool, out: &mut Vec<Mod>) {
         if is_tattoo && attribute {
             continue;
         }
-        for m in base
-            .iter()
-            .filter(|m| m.name == *source && m.mod_type == conv.mod_type)
-        {
+        for m in base.iter().filter(|m| {
+            m.name == *source && (m.mod_type == conv.mod_type || m.mod_type == conv.source_type)
+        }) {
             let Some(value) = m.value.as_number() else {
                 continue;
             };
@@ -209,6 +252,7 @@ fn convert(conv: &Convert, base: &[Mod], is_tattoo: bool, out: &mut Vec<Mod>) {
             }
             let mut moved = m.clone();
             conv.dest.clone_into(&mut moved.name);
+            moved.mod_type = conv.mod_type;
             moved.value = ModValue::Number(conv.factor.map_or(value, |f| (value * f).floor()));
             out.push(moved);
         }

@@ -15,12 +15,14 @@ mod calc {
         pub(in crate::calc) mod buffs;
         mod curses;
         mod items_pools;
+        mod radius_effects;
         mod radius_jewels;
         mod skills;
         mod wave10;
         mod wave11;
         mod wave12;
         mod wave13;
+        mod weapon_swap;
     }
     mod wave4_defence_cluster_fixes;
     mod wave4_dot_ailment_fixes;
@@ -209,6 +211,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             base_json("Shagreen Vest", "Body Armour", &armour(0.0, 100.0, 0.0, 0.0), &Value::Null),
             base_json("Buckler", "Shield", &armour(0.0, 50.0, 0.0, 20.0), &Value::Null),
             base_json("Rusted Sword", "One Handed Sword", &Value::Null, &sword),
+            base_json("Test Wand", "Wand", &Value::Null, &sword),
         ],
         "gems": [
             aura_gem("Determination", false),
@@ -260,6 +263,8 @@ struct Spec<'a> {
     groups: &'a str,
     /// Extra elements inside `<Spec>`.
     tree_xml: &'a str,
+    /// The active item set uses the second weapon set.
+    second_weapon_set: bool,
 }
 
 impl Default for Spec<'_> {
@@ -274,6 +279,7 @@ impl Default for Spec<'_> {
             gems: "",
             groups: "",
             tree_xml: "",
+            second_weapon_set: false,
         }
     }
 }
@@ -316,13 +322,14 @@ fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error
     let xml = format!(
         "<PathOfBuilding><Build level=\"{}\" className=\"{}\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"{}\" nodes=\"{nodes}\">{}</Spec></Tree>{skills}\
-         <Items activeItemSet=\"1\">{items}<ItemSet id=\"1\">{slots}</ItemSet></Items>\
+         <Items activeItemSet=\"1\">{items}<ItemSet id=\"1\" useSecondWeaponSet=\"{}\">{slots}</ItemSet></Items>\
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{inputs}</ConfigSet></Config>\
          </PathOfBuilding>",
         spec.level,
         spec.class,
         if spec.class == "Witch" { 3 } else { 1 },
         spec.tree_xml,
+        spec.second_weapon_set,
     );
     Ok(BuildDocument::parse(&xml)?)
 }

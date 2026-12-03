@@ -1,7 +1,9 @@
 //! Radius jewel effects on passive nodes (`CalcSetup.lua` `buildModListForNode`).
 
+use std::fmt::Write;
+
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::calculate_build_with_constants;
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
 use serde_json::{Value, json};
 
 use crate::{Gear, Spec, TestResult, build_xml, data};
@@ -10,13 +12,25 @@ use crate::{Gear, Spec, TestResult, build_xml, data};
 type NodeDef = (u32, &'static str, (f64, f64), &'static [&'static str]);
 
 /// Socket 10 sits at the origin of the radius. 960 is the small and 1800 the large radius.
-const NODES: [NodeDef; 6] = [
+/// Sockets 19 and 20 are extra sockets. Nodes 15 to 18 are not allocated unless a test asks.
+const NODES: [NodeDef; 12] = [
     (1, "class_start", (-9000.0, 0.0), &[]),
     (10, "jewel_socket", (0.0, 0.0), &[]),
     (11, "normal", (500.0, 0.0), &["+10 to Strength"]),
     (12, "normal", (1500.0, 0.0), &["+20 to Strength"]),
     (13, "normal", (0.0, 800.0), &["+10 to Dexterity"]),
     (14, "normal", (0.0, 3000.0), &["+40 to Strength"]),
+    (15, "notable", (0.0, -500.0), &["+7 to Strength"]),
+    (16, "normal", (-500.0, 0.0), &["+4 to Dexterity"]),
+    (
+        17,
+        "normal",
+        (500.0, 500.0),
+        &["15% increased maximum Life"],
+    ),
+    (18, "normal", (500.0, -500.0), &["+20% to Fire Resistance"]),
+    (19, "jewel_socket", (300.0, 0.0), &[]),
+    (20, "jewel_socket", (0.0, 0.0), &[]),
 ];
 
 fn tree() -> Result<PassiveTreeData, serde_json::Error> {
@@ -37,22 +51,106 @@ fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     }))
 }
 
+/// One test scenario: jewel lines in socket 10, plus extra sockets, nodes, and XML.
+pub(super) struct Scenario<'a> {
+    pub(super) radius: &'a str,
+    pub(super) lines: &'a str,
+    /// Extra jewel header line, for example `Limited to: 1`.
+    pub(super) header: &'a str,
+    /// Sockets that hold a copy of the jewel, in addition to socket 10.
+    pub(super) copies: &'a [u32],
+    pub(super) nodes: &'a [u32],
+    /// Extra elements inside `<Spec>`.
+    pub(super) spec_xml: &'a str,
+    pub(super) config: &'a [&'a str],
+    /// Adds the attack skill group.
+    pub(super) skill: bool,
+}
+
+fn slot_name(socket: u32) -> &'static str {
+    match socket {
+        19 => "Jewel 19",
+        20 => "Jewel 20",
+        _ => "Jewel 10",
+    }
+}
+
+impl Default for Scenario<'_> {
+    fn default() -> Self {
+        Self {
+            radius: "Large",
+            lines: "",
+            header: "",
+            copies: &[],
+            nodes: &[1, 10, 11, 12, 13, 14],
+            spec_xml: "",
+            config: &[],
+            skill: false,
+        }
+    }
+}
+
+impl Scenario<'_> {
+    /// Calculates the build and returns it.
+    pub(super) fn run(&self) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+        let text = format!(
+            "Rarity: RARE\nTest Jewel\nCobalt Jewel\nRadius: {}\n{}\nImplicits: 0\n{}",
+            self.radius, self.header, self.lines
+        );
+        let sockets: Vec<u32> = std::iter::once(10)
+            .chain(self.copies.iter().copied())
+            .collect();
+        let gear: Vec<Gear> = if self.lines.is_empty() {
+            Vec::new()
+        } else {
+            sockets
+                .iter()
+                .map(|socket| Gear {
+                    slot: slot_name(*socket),
+                    text: text.clone(),
+                })
+                .collect()
+        };
+        let mut socket_xml = String::new();
+        for (i, node) in sockets.iter().enumerate() {
+            write!(
+                socket_xml,
+                "<Socket nodeId=\"{node}\" itemId=\"{}\"/>",
+                i + 1
+            )?;
+        }
+        let tree_xml = format!("<Sockets>{socket_xml}</Sockets>{}", self.spec_xml);
+        let spec = Spec {
+            nodes: self.nodes,
+            gear: gear.as_slice(),
+            tree_xml: &tree_xml,
+            config: self.config,
+            skill: self.skill,
+            ..Spec::default()
+        };
+        Ok(calculate_build_with_constants(
+            &build_xml(&spec)?,
+            &tree()?,
+            &data()?,
+            None,
+        )?)
+    }
+
+    /// Returns `(Str, Dex)`.
+    fn attributes(&self) -> Result<(f64, f64), Box<dyn std::error::Error>> {
+        let out = self.run()?;
+        Ok((out.stat("Str"), out.stat("Dex")))
+    }
+}
+
 /// Returns `(Str, Dex)` with an optional jewel line and radius in the socket.
 fn attributes(radius: &str, line: Option<&str>) -> Result<(f64, f64), Box<dyn std::error::Error>> {
-    let gear = line.map(|line| Gear {
-        slot: "Jewel 10",
-        text: format!(
-            "Rarity: RARE\nTest Jewel\nCobalt Jewel\nRadius: {radius}\nImplicits: 0\n{line}"
-        ),
-    });
-    let spec = Spec {
-        nodes: &[1, 10, 11, 12, 13, 14],
-        gear: gear.as_slice(),
-        tree_xml: "<Sockets><Socket nodeId=\"10\" itemId=\"1\"/></Sockets>",
-        ..Spec::default()
-    };
-    let out = calculate_build_with_constants(&build_xml(&spec)?, &tree()?, &data()?, None)?;
-    Ok((out.stat("Str"), out.stat("Dex")))
+    Scenario {
+        radius,
+        lines: line.unwrap_or_default(),
+        ..Scenario::default()
+    }
+    .attributes()
 }
 
 #[test]
