@@ -6,6 +6,9 @@ mod area;
 mod buildup;
 mod projectiles;
 mod spell_hit;
+mod weapon;
+
+pub(super) use weapon::weapon_disabled;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
@@ -21,6 +24,7 @@ pub(super) struct ExtraOffenceInput<'a> {
     pub env: &'a Env,
     pub db: &'a ModDB<'a>,
     pub setup: &'a SkillSetup,
+    pub skill_id: &'a str,
     pub enemy: &'a Enemy<'a>,
     pub constants: Option<&'a GameConstantsBundle>,
     pub passes: &'a [HandResult],
@@ -34,9 +38,8 @@ fn mod_mult_full(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
 
 /// Emits secondary offence outputs (`AoE`, range, projectiles, buildups, and spell hit extras).
 pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
-    // Buff attacks like Herald of Thunder cannot hit with the weapon, so upstream stops before
-    // these outputs (`skillFlags.disable`). Other buff skills still emit them with zero values.
-    if inp.setup.types.contains("Buff") && inp.setup.types.contains("Attack") {
+    // Skills the equipped weapon cannot use (`skillFlags.disable`) stop before these outputs.
+    if weapon_disabled(inp.skill_id, &inp.setup.types, inp.env) {
         return;
     }
     let _ = inp.comb.dps_multiplier;

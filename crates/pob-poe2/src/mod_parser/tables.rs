@@ -294,6 +294,8 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("effect of arcane surge on you", n(&["ArcaneSurgeEffect"])),
     ("effect of onslaught on you", n(&["OnslaughtEffect"])),
     ("effect of tailwind on you", n(&["TailwindEffectOnSelf"])),
+    ("effect of curses on you", n(&["CurseEffectOnSelf"])),
+    ("stun recovery", n(&["StunRecovery"])),
     (
         "spell critical hit chance",
         nf(&["CritChance"], ModFlags::SPELL),

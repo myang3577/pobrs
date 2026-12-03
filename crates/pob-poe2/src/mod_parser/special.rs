@@ -1,6 +1,8 @@
 //! Lines with fixed wording that name their own mods (`specialModList` upstream).
 
-use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType};
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue};
 
 use super::ParseResult;
 use crate::calc::skill_type_id;
@@ -25,6 +27,8 @@ enum Special {
     OverrideValue(&'static str),
     /// An `Override` mod valued with the number and gated on a `SkillType`.
     OverrideSkillType(&'static str, &'static str),
+    /// A `SkillData` `List` entry (key) valued with the number and gated on a `SkillType`.
+    SkillDataSkillType(&'static str, &'static str),
     /// Flags only.
     Flags(&'static [&'static str]),
     /// A flag gated on a `SkillType`.
@@ -231,6 +235,14 @@ static SPECIALS: &[(&str, Special)] = &[
     (
         "base critical hit chance for spells is #%",
         Special::OverrideSkillType("CritChanceBase", "Spell"),
+    ),
+    (
+        "mana reservation of herald skills is always #%",
+        Special::SkillDataSkillType("ManaReservationPercentForced", "Herald"),
+    ),
+    (
+        "#% increased bonuses gained from equipped quiver",
+        Special::Increased(&["EffectOfBonusesFromQuiver"]),
     ),
     (
         "bifurcates critical hits",
@@ -441,6 +453,20 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
                 neg: false,
             }),
         ],
+        Special::SkillDataSkillType(key, st) => {
+            let entry = BTreeMap::from([
+                ("key".to_owned(), ModValue::Text((*key).to_owned())),
+                ("value".to_owned(), ModValue::Number(number)),
+            ]);
+            vec![
+                Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry)).with_tag(
+                    ModTag::SkillType {
+                        skill_type: skill_type_id(st),
+                        neg: false,
+                    },
+                ),
+            ]
+        }
         Special::Flags(flags) => flags.iter().map(|flag| Mod::flag(flag)).collect(),
         Special::FlagSkillType(flag, st) => vec![Mod::flag(flag).with_tag(ModTag::SkillType {
             skill_type: skill_type_id(st),

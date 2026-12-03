@@ -146,6 +146,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             env: inp.env,
             db: inp.db,
             setup: inp.setup,
+            skill_id: &inp.main.skill.id,
             enemy: inp.enemy,
             constants: inp.constants,
             passes: inp.passes,
@@ -155,17 +156,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o,
     );
     if let Some(gem) = inp.main.gem {
-        // Weapon-attack heralds (e.g. Herald of Thunder with a sceptre) require a martial
-        // weapon; upstream marks them disabled before seeding `GemLevel` / `GemQuality`.
-        let weapon_disabled = inp.setup.types.contains("Herald")
-            && inp.setup.types.contains("Attack")
-            && !inp.setup.types.contains("NonWeaponAttack")
-            && inp.env.gear.weapon.as_ref().is_none_or(|w| {
-                matches!(
-                    w.kind.as_str(),
-                    "Wand" | "Warstaff" | "Sceptre" | "Fishing Rod"
-                )
-            });
+        let weapon_disabled = extra::weapon_disabled(&inp.main.skill.id, &inp.setup.types, inp.env);
         o.set_flag("GemHasLevel", true);
         if weapon_disabled {
             o.set("GemLevel", 1.0);

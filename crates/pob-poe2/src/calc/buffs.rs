@@ -89,7 +89,7 @@ pub(super) fn build_skill_for_group(
     let base_cfg = skill_cfg(effect, &base_types);
     let level_cfg = with_requirement_types(base_cfg, skill::gem_def(data, gem));
     let level_bonus = env.db.sum(ModType::Base, &["GemLevel"], &level_cfg);
-    let setup = skill::build_skill(
+    let mut setup = skill::build_skill(
         effect,
         Some(gem),
         group_gems,
@@ -98,6 +98,16 @@ pub(super) fn build_skill_for_group(
         level_bonus,
         collect_globals,
     );
+    // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).
+    let cfg = skill_cfg(effect, &setup.types);
+    for value in env.db.list(&["SkillData"], &cfg) {
+        if let ModValue::ListEntry(entry) = value
+            && let Some(ModValue::Text(key)) = entry.get("key")
+            && let Some(num) = entry.get("value").and_then(ModValue::as_number)
+        {
+            setup.data.insert(key.clone(), num);
+        }
+    }
     (setup, level_bonus)
 }
 

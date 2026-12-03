@@ -27,6 +27,8 @@ pub(in crate::calc) struct Gear {
     pub weapon: Option<Weapon>,
     /// Off-hand weapon, when dual wielding.
     pub offhand: Option<Weapon>,
+    /// Modifiers of the equipped quiver, for `EffectOfBonusesFromQuiver` (`CalcSetup.lua:1803`).
+    pub quiver_mods: Vec<Mod>,
     /// Unscaled local attribute requirements of equipped items (`requirementsTableItems`).
     pub item_reqs: Vec<ItemRequirement>,
     /// Highest `lifeTotal` across equipped life flasks (`LifeFlaskRecovery` upstream).
