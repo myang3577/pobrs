@@ -1,6 +1,8 @@
 //! Chill, penetration, and totem speed wordings (`ModParser.lua:1281`, `3410`, `4112`).
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag};
+use pob_core::mod_db::{
+    KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, PerStatTag,
+};
 
 use super::ParseResult;
 
@@ -58,12 +60,41 @@ fn parse_totem_speed(lower: &str) -> Option<ParseResult> {
                 "% increased cast speed",
             )
         };
+    let (rest, per_totem) = rest
+        .strip_suffix(" per summoned totem")
+        .map_or((rest, false), |stem| (stem, true));
     let num: f64 = rest.strip_suffix(suffix)?.parse().ok()?;
-    Some(parsed(vec![
-        Mod::number("Speed", ModType::Inc, num)
-            .with_flags(flags)
-            .with_keyword_flags(KeywordFlags::TOTEM),
-    ]))
+    let mut speed = Mod::number("Speed", ModType::Inc, num)
+        .with_flags(flags)
+        .with_keyword_flags(KeywordFlags::TOTEM);
+    if per_totem {
+        speed = speed.with_tag(ModTag::PerStat(PerStatTag {
+            stat: "TotemsSummoned".to_owned(),
+            ..PerStatTag::default()
+        }));
+    }
+    Some(parsed(vec![speed]))
+}
+
+/// Parses `totems gain +#% to [all] [maximum] [<element>] resistance(s)` (`ModParser.lua:4741`).
+fn parse_totem_resistance(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("totems gain +")?;
+    let (num, rest) = rest.split_once("% to ")?;
+    let name = match rest {
+        "all elemental resistances" => "TotemElementalResist".to_owned(),
+        "all maximum elemental resistances" => "TotemElementalResistMax".to_owned(),
+        other => {
+            let element = other.strip_suffix(" resistance")?;
+            let mut chars = element.chars();
+            let first = chars.next()?.to_uppercase();
+            format!("Totem{first}{}Resist", chars.as_str())
+        }
+    };
+    Some(parsed(vec![Mod::number(
+        &name,
+        ModType::Base,
+        num.parse().ok()?,
+    )]))
 }
 
 /// Parses `flasks gain # charges per second` (`ModParser.lua:964`).
@@ -83,6 +114,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
         .or_else(|| parse_penetration(lower))
         .or_else(|| parse_totem_speed(lower))
+        .or_else(|| parse_totem_resistance(lower))
         .or_else(|| parse_flask_charges(lower))
 }
 

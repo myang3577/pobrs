@@ -8,7 +8,7 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde_json::Value;
 
 use super::super::stat_map;
-use super::{gem_skill, instance_stats};
+use super::{gem_def, gem_skill, instance_stats};
 
 /// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
 fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) -> bool {
@@ -50,6 +50,24 @@ pub(super) fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool 
         || does_type_expression_match(&support.require_skill_types, types)
 }
 
+/// Support effects of a gem. Meta gems also grant their additional support effects to the
+/// other skills of the group.
+fn support_effects<'a>(
+    data: &'a GameDataBundle,
+    gem: &'a GemSpec,
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    let granted = gem_def(data, gem)
+        .into_iter()
+        .flat_map(|def| def.additional_granted_effect_ids.iter())
+        .filter_map(|id| data.skill_by_id(id));
+    gem_skill(data, gem)
+        .into_iter()
+        .chain(granted)
+        .filter(|s| s.is_support)
+        .map(|s| (s, gem))
+        .collect()
+}
+
 /// Links compatible supports from `group_gems` in a fixpoint loop and updates `types`.
 pub(in crate::calc) fn link_supports<'a>(
     group_gems: &'a [GemSpec],
@@ -59,7 +77,7 @@ pub(in crate::calc) fn link_supports<'a>(
     let candidates: Vec<_> = group_gems
         .iter()
         .filter(|g| g.enabled)
-        .filter_map(|g| Some((gem_skill(data, g).filter(|s| s.is_support)?, g)))
+        .flat_map(|g| support_effects(data, g))
         .collect();
     let mut added = vec![false; candidates.len()];
     loop {
@@ -166,7 +184,7 @@ pub(super) fn support_gem_bonuses(
     constants: Option<&GameConstantsBundle>,
     base_eff: f64,
 ) -> (f64, u32) {
-    let active_gem = active_spec.and_then(|g| super::gem_def(data, g));
+    let active_gem = active_spec.and_then(|g| gem_def(data, g));
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (support, spec) in linked {

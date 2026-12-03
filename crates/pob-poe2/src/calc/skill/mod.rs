@@ -2,11 +2,12 @@
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
 mod supports;
+pub(super) mod totems;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{KeywordFlags, Mod, ModType};
+use pob_core::mod_db::{KeywordFlags, Mod, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{
     GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
@@ -451,6 +452,21 @@ pub(super) fn build_skill(
     let linked = link_supports(group_gems, data, &mut setup.types);
     for (support, _) in &linked {
         setup.supports.push(support.name.clone());
+    }
+    // Totem supports add the `totem` flag together with the `UsedByTotem` type (`addFlags`).
+    if setup.types.contains("UsedByTotem") {
+        setup.skill_flags.insert("totem".to_owned());
+    }
+    // The export lacks `baseMods` of the support (`act_str.lua:18295`).
+    if linked
+        .iter()
+        .any(|(support, _)| support.id == "SupportMetaTotemSpellTotemPlayer")
+    {
+        setup.mods.push(Mod::new(
+            "ActiveTotemLimit",
+            ModType::Override,
+            ModValue::Number(2.0),
+        ));
     }
     let (supp_lvl, supp_qual) = support_gem_bonuses(&linked, skill, gem, data, constants, base);
     setup.support_level_bonus = supp_lvl;
