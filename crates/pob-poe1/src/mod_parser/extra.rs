@@ -299,11 +299,12 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
         |c| res_convert(c, "ResConvertTo", num(c)),
     ),
     ("$ to level of all skill gems", |c| {
-        vec![gem_property("all", "level", num(c))]
+        vec![gem_property("skill", "level", num(c))]
     }),
+    // Upstream keeps `skill` in the keyword list, which excludes support gems.
     ("$ to level of all * skill gems", |c| {
-        let keyword = c.texts.first().map_or("all", String::as_str);
-        vec![gem_property(keyword, "level", num(c))]
+        let words = c.texts.first().map_or("", String::as_str);
+        vec![gem_property(&format!("{words} skill"), "level", num(c))]
     }),
     ("$ to level of all * gems", |c| {
         let keyword = c.texts.first().map_or("all", String::as_str);

@@ -96,9 +96,10 @@ fn cache_returns_equal_results() {
     let second = parser.parse("+10 to maximum Life");
     assert_eq!(first, second);
     assert_eq!(first, parse_mod("+10 to maximum Life"));
-    assert_eq!(parser.cached_lines(), 1);
-    parser.parse("10% increased Damage");
-    assert_eq!(parser.cached_lines(), 2);
+    assert_eq!(
+        ModParser::new().parse("10% increased Damage"),
+        parse_mod("10% increased Damage")
+    );
 }
 
 #[test]

@@ -80,28 +80,36 @@ enum Token<'t> {
     Text,
 }
 
-fn tokenize(template: &str) -> Vec<Token<'_>> {
-    let mut tokens = Vec::new();
-    let mut lit_start = 0;
-    for (i, c) in template.char_indices() {
-        let token = match c {
+/// Splits a template into tokens one at a time, so a mismatch at the first token costs no
+/// allocation.
+struct Tokens<'t> {
+    rest: &'t str,
+}
+
+impl<'t> Iterator for Tokens<'t> {
+    type Item = Token<'t>;
+
+    fn next(&mut self) -> Option<Token<'t>> {
+        let first = self.rest.chars().next()?;
+        let token = match first {
             '#' => Token::Unsigned,
             '$' => Token::Signed,
             '~' => Token::AnySign,
             '@' => Token::Word,
             '*' => Token::Text,
-            _ => continue,
+            _ => {
+                let end = self
+                    .rest
+                    .find(['#', '$', '~', '@', '*'])
+                    .unwrap_or(self.rest.len());
+                let (lit, rest) = self.rest.split_at(end);
+                self.rest = rest;
+                return Some(Token::Lit(lit));
+            }
         };
-        if lit_start < i {
-            tokens.push(Token::Lit(&template[lit_start..i]));
-        }
-        tokens.push(token);
-        lit_start = i + c.len_utf8();
+        self.rest = &self.rest[first.len_utf8()..];
+        Some(token)
     }
-    if lit_start < template.len() {
-        tokens.push(Token::Lit(&template[lit_start..]));
-    }
-    tokens
 }
 
 /// Reads a number at the start of `s`. Returns the value and the byte length used.
@@ -132,10 +140,10 @@ pub(super) fn take_number(s: &str, sign: Option<bool>) -> Option<(f64, usize)> {
 /// Template syntax: `#` unsigned number, `$` signed number, `~` optionally signed number,
 /// `@` word, `*` lazy text, anything else is literal.
 pub(super) fn match_template(s: &str, template: &str) -> Option<(Captures, usize)> {
-    let tokens = tokenize(template);
+    let mut tokens = Tokens { rest: template }.peekable();
     let mut caps = Captures::default();
     let mut pos = 0;
-    for (i, token) in tokens.iter().enumerate() {
+    while let Some(token) = tokens.next() {
         let rest = &s[pos..];
         match token {
             Token::Lit(lit) => {
@@ -161,7 +169,7 @@ pub(super) fn match_template(s: &str, template: &str) -> Option<(Captures, usize
                 pos += used;
             }
             Token::Text => {
-                let used = match tokens.get(i + 1) {
+                let used = match tokens.peek() {
                     Some(Token::Lit(lit)) => rest.find(lit)?,
                     _ => rest.len(),
                 };

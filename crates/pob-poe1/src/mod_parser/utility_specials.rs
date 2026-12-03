@@ -351,6 +351,9 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
             )
         },
     ),
+    ("cannot block attack damage", |_| {
+        vec![Mod::flag("CannotBlockAttacks")]
+    }),
     (
         "cannot be stunned if you have an equipped helmet with no socketed gems",
         |_| with_tags(Mod::flag("StunImmune"), no_socketed_gems("Helmet")),

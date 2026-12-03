@@ -230,6 +230,31 @@ fn spell_block_scales_with_attack_block_chance() -> TestResult {
 }
 
 #[test]
+fn spell_block_per_attack_block_survives_cannot_block_attacks() -> TestResult {
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Block",
+            "notable",
+            &[
+                "+30% Chance to Block Attack Damage",
+                "Cannot Block Attack Damage",
+                "+1% Chance to Block Spell Damage per 5% Chance to Block Attack Damage",
+            ],
+        ),
+    ];
+    let spec = Spec {
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let out = crate::calc::defences::run_with_mods(data()?, &[], &spec, &nodes)?;
+    assert_eq!(out.stat("BlockChance"), 0.0);
+    assert_eq!(out.stat("SpellBlockChance"), 6.0);
+    Ok(())
+}
+
+#[test]
 fn gem_level_keywords_match_every_word_or_the_gem_name() -> TestResult {
     let level = |lines: &'static [&'static str]| -> Result<f64, Box<dyn std::error::Error>> {
         let nodes = [START_NODE, Node(2, "Levels", "notable", lines)];

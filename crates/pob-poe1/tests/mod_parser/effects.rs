@@ -24,9 +24,9 @@ fn armour_is_increased_by_overcapped_resistance() {
 #[test]
 fn gem_level_lines_become_gem_properties() {
     for (line, keyword, value) in [
-        ("+1 to Level of all Spell Skill Gems", "spell", 1.0),
-        ("+2 to Level of all Minion Skill Gems", "minion", 2.0),
-        ("+1 to Level of all Skill Gems", "all", 1.0),
+        ("+1 to Level of all Spell Skill Gems", "spell skill", 1.0),
+        ("+2 to Level of all Minion Skill Gems", "minion skill", 2.0),
+        ("+1 to Level of all Skill Gems", "skill", 1.0),
     ] {
         let result = parse_mod(line);
         assert!(result.is_complete(), "{line}");

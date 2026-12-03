@@ -1,6 +1,6 @@
 //! Stores parsed mod lines in the item mod lists (end of the `ParseRaw` line loop).
 
-use crate::mod_parser::parse_mod;
+use crate::mod_parser::parse_cached;
 
 use super::parse::{Parser, Stage};
 use super::types::{ItemModLine, ItemModTags};
@@ -8,7 +8,7 @@ use super::types::{ItemModLine, ItemModTags};
 impl Parser<'_> {
     /// True when the mod parser understood at least part of the line (`modList` is not `nil`).
     fn is_parsed(text: &str) -> bool {
-        let result = parse_mod(text);
+        let result = parse_cached(text);
         !result.mods.is_empty() || result.is_complete()
     }
 
