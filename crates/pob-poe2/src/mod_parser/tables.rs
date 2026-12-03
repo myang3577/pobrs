@@ -1,0 +1,237 @@
+//! Phrase tables for `PoE` 2 modifier names, flags, and conditions (`modNameList`,
+//! `modFlagList`, and `modTagList` upstream).
+
+use pob_core::mod_db::{KeywordFlags, ModFlags};
+
+/// Stat names and flags that a name phrase maps to.
+pub(super) struct NameEntry {
+    /// Stat names. One mod per name.
+    pub(super) names: &'static [&'static str],
+    /// Mod flags the mod requires.
+    pub(super) flags: ModFlags,
+    /// Keyword flags the mod requires.
+    pub(super) keyword_flags: KeywordFlags,
+}
+
+const fn n(names: &'static [&'static str]) -> NameEntry {
+    NameEntry {
+        names,
+        flags: ModFlags::NONE,
+        keyword_flags: KeywordFlags::NONE,
+    }
+}
+
+const fn nf(names: &'static [&'static str], flags: ModFlags) -> NameEntry {
+    NameEntry {
+        names,
+        flags,
+        keyword_flags: KeywordFlags::NONE,
+    }
+}
+
+/// Modifier name phrases.
+pub(super) static NAMES: &[(&str, NameEntry)] = &[
+    ("strength", n(&["Str"])),
+    ("dexterity", n(&["Dex"])),
+    ("intelligence", n(&["Int"])),
+    ("strength and dexterity", n(&["Str", "Dex", "StrDex"])),
+    ("strength and intelligence", n(&["Str", "Int", "StrInt"])),
+    ("dexterity and intelligence", n(&["Dex", "Int", "DexInt"])),
+    ("attributes", n(&["Str", "Dex", "Int", "All"])),
+    ("all attributes", n(&["Str", "Dex", "Int", "All"])),
+    ("spirit", n(&["Spirit"])),
+    ("maximum spirit", n(&["Spirit"])),
+    ("life", n(&["Life"])),
+    ("maximum life", n(&["Life"])),
+    ("life regeneration", n(&["LifeRegen"])),
+    ("life regeneration rate", n(&["LifeRegen"])),
+    (
+        "life and mana regeneration rate",
+        n(&["LifeRegen", "ManaRegen"]),
+    ),
+    ("mana", n(&["Mana"])),
+    ("maximum mana", n(&["Mana"])),
+    ("mana regeneration", n(&["ManaRegen"])),
+    ("mana regeneration rate", n(&["ManaRegen"])),
+    (
+        "spirit reservation efficiency",
+        n(&["SpiritReservationEfficiency"]),
+    ),
+    (
+        "spirit reservation efficiency of skills",
+        n(&["SpiritReservationEfficiency"]),
+    ),
+    ("maximum energy shield", n(&["EnergyShield"])),
+    ("energy shield", n(&["EnergyShield"])),
+    ("energy shield recharge rate", n(&["EnergyShieldRecharge"])),
+    ("armour", n(&["Armour"])),
+    ("evasion", n(&["Evasion"])),
+    ("evasion rating", n(&["Evasion"])),
+    ("armour and evasion", n(&["ArmourAndEvasion"])),
+    ("armour and evasion rating", n(&["ArmourAndEvasion"])),
+    ("armour and energy shield", n(&["ArmourAndEnergyShield"])),
+    (
+        "evasion rating and energy shield",
+        n(&["EvasionAndEnergyShield"]),
+    ),
+    ("evasion and energy shield", n(&["EvasionAndEnergyShield"])),
+    (
+        "armour, evasion and energy shield",
+        n(&["Armour", "Evasion", "EnergyShield"]),
+    ),
+    ("defences", n(&["Defences"])),
+    ("fire resistance", n(&["FireResist"])),
+    ("maximum fire resistance", n(&["FireResistMax"])),
+    ("cold resistance", n(&["ColdResist"])),
+    ("maximum cold resistance", n(&["ColdResistMax"])),
+    ("lightning resistance", n(&["LightningResist"])),
+    ("maximum lightning resistance", n(&["LightningResistMax"])),
+    ("chaos resistance", n(&["ChaosResist"])),
+    ("maximum chaos resistance", n(&["ChaosResistMax"])),
+    (
+        "fire and cold resistances",
+        n(&["FireResist", "ColdResist"]),
+    ),
+    (
+        "fire and lightning resistances",
+        n(&["FireResist", "LightningResist"]),
+    ),
+    (
+        "cold and lightning resistances",
+        n(&["ColdResist", "LightningResist"]),
+    ),
+    ("elemental resistance", n(&["ElementalResist"])),
+    ("elemental resistances", n(&["ElementalResist"])),
+    ("all elemental resistances", n(&["ElementalResist"])),
+    ("all resistances", n(&["ElementalResist", "ChaosResist"])),
+    (
+        "all maximum elemental resistances",
+        n(&["ElementalResistMax"]),
+    ),
+    (
+        "fire and chaos resistances",
+        n(&["FireResist", "ChaosResist"]),
+    ),
+    (
+        "cold and chaos resistances",
+        n(&["ColdResist", "ChaosResist"]),
+    ),
+    (
+        "lightning and chaos resistances",
+        n(&["LightningResist", "ChaosResist"]),
+    ),
+    ("damage taken", n(&["DamageTaken"])),
+    ("block chance", n(&["BlockChance"])),
+    ("chance to block", n(&["BlockChance"])),
+    ("to block", n(&["BlockChance"])),
+    ("ailment threshold", n(&["AilmentThreshold"])),
+    ("elemental ailment threshold", n(&["AilmentThreshold"])),
+    ("stun threshold", n(&["StunThreshold"])),
+    (
+        "ailment and stun threshold",
+        n(&["StunThreshold", "AilmentThreshold"]),
+    ),
+    ("presence area of effect", n(&["PresenceArea"])),
+    ("area of effect", n(&["AreaOfEffect"])),
+    ("damage", n(&["Damage"])),
+    ("physical damage", n(&["PhysicalDamage"])),
+    ("lightning damage", n(&["LightningDamage"])),
+    ("cold damage", n(&["ColdDamage"])),
+    ("fire damage", n(&["FireDamage"])),
+    ("chaos damage", n(&["ChaosDamage"])),
+    ("non-chaos damage", n(&["NonChaosDamage"])),
+    ("elemental damage", n(&["ElementalDamage"])),
+    ("attack damage", nf(&["Damage"], ModFlags::ATTACK)),
+    ("spell damage", nf(&["Damage"], ModFlags::SPELL)),
+    ("melee damage", nf(&["Damage"], ModFlags::MELEE)),
+    ("projectile damage", nf(&["Damage"], ModFlags::PROJECTILE)),
+    ("damage over time", nf(&["Damage"], ModFlags::DOT)),
+    ("critical hit chance", n(&["CritChance"])),
+    (
+        "attack critical hit chance",
+        nf(&["CritChance"], ModFlags::ATTACK),
+    ),
+    ("critical damage bonus", n(&["CritMultiplier"])),
+    (
+        "attack critical damage bonus",
+        nf(&["CritMultiplier"], ModFlags::ATTACK),
+    ),
+    ("accuracy", n(&["Accuracy"])),
+    ("accuracy rating", n(&["Accuracy"])),
+    ("attack speed", nf(&["Speed"], ModFlags::ATTACK)),
+    ("cast speed", nf(&["Speed"], ModFlags::CAST)),
+    ("attack and cast speed", n(&["Speed"])),
+    (
+        "skill speed",
+        n(&["Speed", "WarcrySpeed", "TotemPlacementSpeed"]),
+    ),
+    ("movement speed", n(&["MovementSpeed"])),
+    ("rarity of items found", n(&["LootRarity"])),
+];
+
+/// Phrases that restrict a mod to a skill keyword (`modFlagList` upstream).
+pub(super) static KEYWORDS: &[(&str, KeywordFlags)] = &[
+    ("with attacks", KeywordFlags::ATTACK),
+    ("for attacks", KeywordFlags::ATTACK),
+    ("with spells", KeywordFlags::SPELL),
+    ("for spells", KeywordFlags::SPELL),
+    ("with hits", KeywordFlags::HIT),
+    ("minions", KeywordFlags::MINION),
+];
+
+/// Phrases that make a mod conditional: `(phrase, condition, negated)` (`modTagList` upstream).
+pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
+    ("while on low life", "LowLife", false),
+    ("when on low life", "LowLife", false),
+    ("while on full life", "FullLife", false),
+    ("when on full life", "FullLife", false),
+    ("while not on low life", "LowLife", true),
+    ("if you've been hit recently", "BeenHitRecently", false),
+    ("if you've hit recently", "HitRecently", false),
+    ("if you've killed recently", "KilledRecently", false),
+    ("while stationary", "Stationary", false),
+    ("while you have energy shield", "HaveEnergyShield", false),
+    ("while you have no energy shield", "HaveEnergyShield", true),
+    ("while dual wielding", "DualWielding", false),
+    ("while using a flask", "UsingFlask", false),
+    ("while affected by a charm", "UsingCharm", false),
+];
+
+/// Passive keystones (`data.keystones` upstream).
+pub(super) static KEYSTONES: &[&str] = &[
+    "Acrobatics",
+    "Ancestral Bond",
+    "Avatar of Fire",
+    "Blackflame Covenant",
+    "Blood Magic",
+    "Bulwark",
+    "Chaos Inoculation",
+    "Conduit",
+    "Crimson Assault",
+    "Dance with Death",
+    "Eldritch Battery",
+    "Elemental Equilibrium",
+    "Eternal Youth",
+    "Giant's Blood",
+    "Glancing Blows",
+    "Heartstopper",
+    "Hollow Palm Technique",
+    "Iron Reflexes",
+    "Lord of the Wilds",
+    "Mind Over Matter",
+    "Necromantic Talisman",
+    "Oasis",
+    "Pain Attunement",
+    "Primal Hunger",
+    "Resolute Technique",
+    "Resonance",
+    "Ritual Cadence",
+    "Scarred Faith",
+    "Trusted Kinship",
+    "Unwavering Stance",
+    "Vaal Pact",
+    "Walker of the Wilds",
+    "Whispers of Doom",
+    "Wildsurge Incantation",
+    "Zealot's Oath",
+];
