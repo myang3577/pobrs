@@ -64,3 +64,25 @@ Every `pob-parity verify` run emits:
 - Build pass rate (`passed_builds / total_builds`) per game (`poe1`, `poe2`).
 - Stat match rate (`matched_keys / total_golden_keys`) and key coverage rate.
 - Top mismatching stat keys across the corpus to guide the next engineering task.
+
+## Current Status
+
+Scores of the 71-build corpus in `pobrs-parity` (stat match rate, mean over the builds of a set):
+
+| Corpus               | Match rate                                                          |
+| -------------------- | ------------------------------------------------------------------- |
+| `poe1-synthetic`     | 100.0%                                                              |
+| `poe2-synthetic`     | 100.0%                                                              |
+| `poe2` (real builds) | 90.5%                                                               |
+| `poe1` (real builds) | 79.1% (83.5% over the builds that have a non-empty golden snapshot) |
+
+One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
+not a calculation gap. The 83.5% value excludes that build.
+
+## Known Gaps
+
+- **Generated uniques**: `pob-data-gen` reads `Data/Uniques/*.lua` and
+  `Data/Uniques/Special/race.lua`. It does not read `Special/Generated.lua` or `Special/New.lua`.
+  Upstream builds the uniques of these files in code, for example Watcher's Eye, Forbidden Flame and
+  Forbidden Flesh, and Impossible Escape. The unique browser does not list them. A unique whose base
+  item is not in the data bundle is skipped, like upstream `Main.lua` does.

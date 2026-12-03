@@ -9,7 +9,7 @@ import type { BuildView } from "./backend/types";
 import { CalcsTab } from "./tabs/CalcsTab";
 import type { CalcsTabProps } from "./tabs/CalcsTab";
 import { ConfigTab } from "./tabs/config/ConfigTab";
-import { ImportTab } from "./tabs/ImportTab";
+import { ImportTab } from "./tabs/import/ImportTab";
 import { ItemsTab } from "./tabs/ItemsTab";
 import type { JSX } from "react";
 import { NotesTab } from "./tabs/notes/NotesTab";

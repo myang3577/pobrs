@@ -38,17 +38,22 @@ async function settle<TItem>(list: ListFn<TItem>, game: Game): Promise<Settled<T
   }
 }
 
-/**
- * The list of a game, for example base items or gems. It loads when `enabled` is true and the
- * data of the game is `loaded`, and again when either the game or `loaded` changes.
- */
-function useGameList<TItem>(
+/** The last loaded list. It resets when the data of the game unloads. */
+function useSettled<TItem>(
   list: ListFn<TItem>,
   game: Game,
   { enabled, loaded }: GameListOptions,
-): GameList<TItem> {
-  const [settled, setSettled] = useState<Settled<TItem>>();
+): Settled<TItem> | undefined {
   const active = enabled && loaded;
+  const [settled, setSettled] = useState<Settled<TItem>>();
+  const [wasLoaded, setWasLoaded] = useState(loaded);
+  // Unloaded data drops the list, so a reload never shows the list of the old data.
+  if (wasLoaded !== loaded) {
+    setWasLoaded(loaded);
+    if (!loaded) {
+      setSettled(undefined);
+    }
+  }
   useEffect(() => {
     let current = true;
     async function load(): Promise<void> {
@@ -64,6 +69,19 @@ function useGameList<TItem>(
       current = false;
     };
   }, [active, game, list]);
+  return settled;
+}
+
+/**
+ * The list of a game, for example base items or gems. It loads when `enabled` is true and the
+ * data of the game is `loaded`, and again when either the game or `loaded` changes.
+ */
+function useGameList<TItem>(
+  list: ListFn<TItem>,
+  game: Game,
+  { enabled, loaded }: GameListOptions,
+): GameList<TItem> {
+  const settled = useSettled(list, game, { enabled, loaded });
   if (!loaded) {
     return { error: undefined, items: [], status: "unloaded" };
   }

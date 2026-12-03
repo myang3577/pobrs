@@ -252,5 +252,10 @@ function parseItemDisplay(raw: string): ItemDisplay {
   };
 }
 
-export { parseItemDisplay };
+/** The rarity of raw item text. Text without a rarity line is Normal. */
+function itemRarity(raw: string): ItemRarity {
+  return parseHeader(raw).rarity;
+}
+
+export { itemRarity, parseItemDisplay };
 export type { ItemMod };

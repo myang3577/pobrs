@@ -31,4 +31,15 @@ describe("item card", () => {
     expect(live.className).toContain("item-card-magic");
     expect(within(live).getByText("+10 to Strength").className).toContain("item-mod-crafted");
   });
+
+  it("shows the equipped item in the equipment grid with a hover card", async () => {
+    await equipHeadhunter();
+    const slot = screen.getByRole("button", { name: /^Belt: Headhunter/u });
+    expect(slot.className).toContain("item-card-unique");
+    fireEvent.mouseEnter(slot);
+    const tooltip = screen.getByRole("tooltip");
+    expect(within(tooltip).getByLabelText("Item tooltip").className).toContain("item-card-unique");
+    fireEvent.mouseLeave(slot);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
 });

@@ -21,45 +21,6 @@ pub struct UniqueItemDef {
     pub raw: String,
 }
 
-/// Returns the item class that an upstream file name stands for, for example `helmet` for `Helmet`.
-///
-/// Used only when the base item of a unique is not in the bundle.
-fn file_item_type(stem: &str) -> Option<&'static str> {
-    let item_type = match stem {
-        "amulet" => "Amulet",
-        "axe" => "One Handed Axe",
-        "belt" => "Belt",
-        "body" => "Body Armour",
-        "boots" => "Boots",
-        "bow" => "Bow",
-        "claw" => "Claw",
-        "crossbow" => "Crossbow",
-        "dagger" => "Dagger",
-        "fishing" => "Fishing Rod",
-        "flail" => "Flail",
-        "flask" => "Flask",
-        "focus" => "Focus",
-        "gloves" => "Gloves",
-        "graft" => "Graft",
-        "helmet" => "Helmet",
-        "jewel" => "Jewel",
-        "mace" => "One Handed Mace",
-        "quiver" => "Quiver",
-        "ring" => "Ring",
-        "sceptre" => "Sceptre",
-        "shield" => "Shield",
-        "spear" => "Spear",
-        "staff" => "Staff",
-        "sword" => "One Handed Sword",
-        "talisman" => "Talisman",
-        "tincture" => "Tincture",
-        "traptool" => "TrapTool",
-        "wand" => "Wand",
-        _ => return None,
-    };
-    Some(item_type)
-}
-
 /// Returns the texts of all `[[...]]` long strings of a Lua file.
 fn long_strings(lua: &str) -> Vec<&str> {
     let mut blocks = Vec::new();
@@ -73,12 +34,9 @@ fn long_strings(lua: &str) -> Vec<&str> {
     blocks
 }
 
-/// Builds a unique from one block. Returns `None` for a block without a name and a base line.
-fn unique_from_block(
-    block: &str,
-    fallback_type: Option<&str>,
-    base_types: &HashMap<&str, &str>,
-) -> Option<UniqueItemDef> {
+/// Builds a unique from one block. Returns `None` for a block without a name and a base line, and
+/// for a block whose base is not in `base_types`. Upstream drops such uniques (`Main.lua`).
+fn unique_from_block(block: &str, base_types: &HashMap<&str, &str>) -> Option<UniqueItemDef> {
     let lines: Vec<&str> = block
         .lines()
         .map(str::trim_end)
@@ -86,7 +44,7 @@ fn unique_from_block(
         .collect();
     let name = lines.first()?.trim();
     let base_name = lines.get(1)?.trim();
-    let item_type = base_types.get(base_name).copied().or(fallback_type)?;
+    let item_type = base_types.get(base_name).copied()?;
     let mut raw = String::from("Rarity: UNIQUE");
     for line in &lines {
         raw.push('\n');
@@ -100,26 +58,23 @@ fn unique_from_block(
     })
 }
 
-/// Parses the unique item texts of one Lua file.
-///
-/// `stem` is the file name without extension. Blocks whose base is neither in `bases` nor implied
-/// by `stem` are skipped.
+/// Parses the unique item texts of one Lua file. Blocks whose base is not in `bases` are skipped.
 #[must_use]
-pub fn parse_uniques_lua(lua: &str, stem: &str, bases: &[BaseItemDef]) -> Vec<UniqueItemDef> {
+pub fn parse_uniques_lua(lua: &str, bases: &[BaseItemDef]) -> Vec<UniqueItemDef> {
     let base_types: HashMap<&str, &str> = bases
         .iter()
         .map(|base| (base.name.as_str(), base.item_type.as_str()))
         .collect();
-    let fallback = file_item_type(stem);
     long_strings(lua)
         .into_iter()
-        .filter_map(|block| unique_from_block(block, fallback, &base_types))
+        .filter_map(|block| unique_from_block(block, &base_types))
         .collect()
 }
 
-/// Parses all `*.lua` files of an upstream `Data/Uniques` directory, in file name order.
+/// Parses all `*.lua` files of an upstream `Data/Uniques` directory, in file name order, and then
+/// `Special/race.lua` when present.
 ///
-/// Subdirectories such as `Special` are not read. They hold generated or code-built uniques.
+/// Other files of `Special` are not read. `Generated.lua` and `New.lua` build uniques in code.
 ///
 /// # Errors
 ///
@@ -137,11 +92,13 @@ pub fn parse_uniques_dir(dir: &Path, bases: &[BaseItemDef]) -> Result<Vec<Unique
     for path in files {
         let lua = fs::read_to_string(&path)
             .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
-        let stem = path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or_default();
-        uniques.extend(parse_uniques_lua(&lua, stem, bases));
+        uniques.extend(parse_uniques_lua(&lua, bases));
+    }
+    let race = dir.join("Special").join("race.lua");
+    if race.is_file() {
+        let lua = fs::read_to_string(&race)
+            .map_err(|err| format!("failed to read {}: {err}", race.display()))?;
+        uniques.extend(parse_uniques_lua(&lua, bases));
     }
     Ok(uniques)
 }

@@ -6,7 +6,7 @@
 
 import { useRef, useState } from "react";
 import { CardLayout } from "./card/CardLayout";
-import { ItemEditorTools } from "./ItemEditorTools";
+import { ItemEditorTools } from "./editor-tools/ItemEditorTools";
 import type { ItemView } from "../../backend/types";
 import type { JSX } from "react";
 

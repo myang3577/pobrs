@@ -29,17 +29,22 @@ Implicits: 0
 ";
 
 fn bases() -> Result<Vec<BaseItemDef>, serde_json::Error> {
-    serde_json::from_value(json!([{
-        "name": "Ezomyte Burgonet", "item_type": "Helmet", "tags": [], "req_level": 1,
-        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
-    }]))
+    serde_json::from_value(json!([
+        {
+            "name": "Ezomyte Burgonet", "item_type": "Helmet", "tags": [], "req_level": 1,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        },
+        {
+            "name": "Gold Ring", "item_type": "Ring", "tags": [], "req_level": 1,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        },
+    ]))
 }
 
 #[test]
-fn parses_multi_line_blocks_with_base_or_file_item_type() -> Result<(), Box<dyn std::error::Error>>
-{
-    let uniques = parse_uniques_lua(HELMET_LUA, "helmet", &bases()?);
-    assert_eq!(uniques.len(), 2);
+fn parses_multi_line_blocks_and_skips_unknown_bases() -> Result<(), Box<dyn std::error::Error>> {
+    let uniques = parse_uniques_lua(HELMET_LUA, &bases()?);
+    assert_eq!(uniques.len(), 1);
     assert_eq!(uniques[0].name, "Abyssus");
     assert_eq!(uniques[0].base_name, "Ezomyte Burgonet");
     assert_eq!(uniques[0].item_type, "Helmet");
@@ -49,22 +54,20 @@ fn parses_multi_line_blocks_with_base_or_file_item_type() -> Result<(), Box<dyn 
             .starts_with("Rarity: UNIQUE\nAbyssus\nEzomyte Burgonet\nVariant: Pre")
     );
     assert!(uniques[0].raw.ends_with("(100-120)% increased Armour"));
-    // Falls back to the file name when the base is not in the bundle.
-    assert_eq!(uniques[1].item_type, "Helmet");
-    assert!(uniques[1].raw.contains("League: Heist"));
     Ok(())
 }
 
 #[test]
-fn skips_blocks_with_unknown_base_and_file() {
+fn skips_all_blocks_when_no_base_is_known() {
     assert_eq!(
-        parse_uniques_lua(HELMET_LUA, "mystery", &[]),
+        parse_uniques_lua(HELMET_LUA, &[]),
         [] as [pob_data_gen::game_data::UniqueItemDef; 0]
     );
 }
 
 #[test]
-fn parses_lua_files_of_a_directory_in_name_order() -> Result<(), Box<dyn std::error::Error>> {
+fn parses_lua_files_of_a_directory_and_special_race_file() -> Result<(), Box<dyn std::error::Error>>
+{
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("uniques_loader");
     fs::create_dir_all(dir.join("Special"))?;
     fs::write(dir.join("helmet.lua"), HELMET_LUA)?;
@@ -73,11 +76,15 @@ fn parses_lua_files_of_a_directory_in_name_order() -> Result<(), Box<dyn std::er
         "return {\n[[\nAndvarius\nGold Ring\n+1 to Life\n]],\n}\n",
     )?;
     fs::write(dir.join("notes.txt"), "[[\nIgnored\nBase\n]]")?;
-    fs::write(dir.join("Special").join("race.lua"), HELMET_LUA)?;
+    fs::write(
+        dir.join("Special").join("race.lua"),
+        "return {\n[[\nAshes of the Sun\nGold Ring\nLeague: Race Events\n]],\n}\n",
+    )?;
+    fs::write(dir.join("Special").join("Generated.lua"), HELMET_LUA)?;
     let uniques = parse_uniques_dir(&dir, &bases()?)?;
     let names: Vec<_> = uniques.iter().map(|u| u.name.as_str()).collect();
-    assert_eq!(names, ["Abyssus", "Replica Abyssus", "Andvarius"]);
-    assert_eq!(uniques[2].item_type, "Ring");
+    assert_eq!(names, ["Abyssus", "Andvarius", "Ashes of the Sun"]);
+    assert_eq!(uniques[1].item_type, "Ring");
     assert!(parse_uniques_dir(&dir.join("missing"), &[]).is_err());
     Ok(())
 }

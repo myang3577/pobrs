@@ -12,6 +12,7 @@ import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
 import { ItemEditor } from "./items/ItemEditor";
 import { ItemList } from "./items/ItemList";
 import type { JSX } from "react";
+import { PaperDoll } from "./items/doll/PaperDoll";
 import { SetSelector } from "./SetSelector";
 import { WeaponSwapToggle } from "./items/WeaponSwapToggle";
 import { useState } from "react";
@@ -66,14 +67,22 @@ function ItemsTab({
       />
       {items.length === 0 && <p className="muted">No items equipped.</p>}
       <div className="items-panel">
-        <ItemList
-          game={build?.game ?? game}
-          items={items}
-          selected={selected}
-          onSelect={setSlot}
-          onToggleFlask={edits.handleToggleFlask}
-          onUnequip={edits.handleUnequipSlot}
-        />
+        <div className="items-side">
+          <PaperDoll
+            items={items}
+            selected={selected}
+            useSecondWeaponSet={build?.use_second_weapon_set ?? false}
+            onSelect={setSlot}
+          />
+          <ItemList
+            game={build?.game ?? game}
+            items={items}
+            selected={selected}
+            onSelect={setSlot}
+            onToggleFlask={edits.handleToggleFlask}
+            onUnequip={edits.handleUnequipSlot}
+          />
+        </div>
         {selected !== undefined && (
           <ItemEditor
             key={`${selected.slot}:${selected.raw}`}

@@ -83,6 +83,8 @@ const POE1_SLOTS: readonly string[] = [
   "Flask 3",
   "Flask 4",
   "Flask 5",
+  "Graft 1",
+  "Graft 2",
 ];
 
 const POE2_SLOTS: readonly string[] = [

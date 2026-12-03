@@ -10,6 +10,7 @@
 import type { BaseItemOption, Game, UniqueItemOption } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
 import { BaseItemPicker } from "./BaseItemPicker";
+import { SlotSelect } from "./SlotSelect";
 import { UniqueBrowser } from "./UniqueBrowser";
 import { slotsForGame } from "../../header/game-metadata";
 import { useGameList } from "../use-game-list";
@@ -47,12 +48,16 @@ function EquipCustomItemForm({
   const [rawText, setRawText] = useState("");
   const effectiveSlot = resolveSlot(slots, slot);
   const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState<string>();
   const bases = useGameList(listBaseItems, game, { enabled: creating, loaded });
 
   function handlePick(text: string, defaultSlot: string | null): void {
     setRawText(text);
     if (defaultSlot !== null && slots.includes(defaultSlot)) {
       setSlot(defaultSlot);
+      setNotice(undefined);
+    } else {
+      setNotice("This item has no default slot. Choose a slot before you equip it.");
     }
   }
 
@@ -65,6 +70,7 @@ function EquipCustomItemForm({
     if (ok) {
       onEquipped(effectiveSlot);
       setRawText("");
+      setNotice(undefined);
     }
   }
 
@@ -77,27 +83,16 @@ function EquipCustomItemForm({
     >
       <h2>Paste / Equip Custom Item</h2>
       <div className="form-row">
-        <label>
-          Slot
-          <select
-            aria-label="Item slot"
-            value={effectiveSlot}
-            disabled={!canEdit}
-            onChange={(event) => {
-              setSlot(event.target.value);
-            }}
-          >
-            {slots.map((entry) => (
-              <option key={entry} value={entry}>
-                {entry}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SlotSelect slots={slots} value={effectiveSlot} disabled={!canEdit} onChange={setSlot} />
         <button type="submit" disabled={!canEdit || rawText.trim() === ""}>
           Equip
         </button>
       </div>
+      {notice !== undefined && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
       <button
         type="button"
         aria-expanded={creating}

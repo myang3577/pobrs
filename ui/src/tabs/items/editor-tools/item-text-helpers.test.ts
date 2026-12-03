@@ -88,6 +88,17 @@ describe(toggleItemCorrupted, () => {
     expect(toggleItemCorrupted(corrupted)).toBe(RARE);
   });
 
+  it("removes the separator that precedes a removed Corrupted line", () => {
+    const text = `${RARE}\n--------\nCorrupted`;
+    expect(toggleItemCorrupted(text)).toBe(RARE);
+    expect(toggleItemCorrupted(toggleItemCorrupted(text))).toBe(`${RARE}\nCorrupted`);
+  });
+
+  it("keeps a separator that still separates sections", () => {
+    const text = `${RARE}\n--------\n+10 to Strength\n--------\nCorrupted`;
+    expect(toggleItemCorrupted(text)).toBe(`${RARE}\n--------\n+10 to Strength`);
+  });
+
   it("does not add blank lines before Corrupted", () => {
     expect(toggleItemCorrupted(`${RARE}\n\n`)).toBe(`${RARE}\nCorrupted`);
   });

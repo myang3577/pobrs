@@ -2,6 +2,19 @@
 
 Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 and Path of Exile 2.
 
+## Capabilities
+
+`pobrs` is one Tauri desktop app for both games. It switches between PoE 1 and PoE 2 in place.
+
+- Import and export of builds (share codes and XML), with undo and redo, saved builds, and
+  baseline comparison against a second build.
+- Passive tree view with orbital arcs, PoE 2 weapon-set paths, jewel radius rings, and masteries.
+- Items tab with an equipment grid colored by rarity, PoB style item cards, and a base item
+  creator. Browsers list base items, unique items, and gems.
+- Legion timeless jewel lookup table (LUT) loader for PoE 1.
+- Calculation engines for PoE 1 and PoE 2, checked against upstream PoB output. See
+  [Parity Verification](docs/parity.md) for the current numbers and known gaps.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)
@@ -18,6 +31,14 @@ Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 a
 mise install
 task install
 task run
+```
+
+## Desktop app and UI
+
+```bash
+task dev:desktop   # build the UI bundle and launch the native Tauri app
+task dev:ui        # start the Vite dev server with the mock backend in a browser
+task i             # alias of task install
 ```
 
 ## Common commands
