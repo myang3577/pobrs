@@ -110,7 +110,7 @@ struct BuffPass {
 }
 
 impl BuffPass {
-    fn new() -> Self {
+    fn new(auras_affect_enemies: bool) -> Self {
         Self {
             merged: BTreeMap::new(),
             not_buff: BTreeSet::new(),
@@ -124,7 +124,7 @@ impl BuffPass {
             has_bonechill: false,
             ailment_sources: AilmentSources::default(),
             curses: CursePass::default(),
-            debuffs: DebuffPass::default(),
+            debuffs: DebuffPass::new(auras_affect_enemies),
         }
     }
 
@@ -201,6 +201,9 @@ impl BuffPass {
         } else {
             buff_scale(skill_db, buff_name, cfg)
         };
+        if meta.effect_type == "Aura" {
+            self.debuffs.add_aura_copy(buff_name, &m, skill_db, cfg);
+        }
         let scaled = scale_buff_mod(m, scale);
         if meta.effect_type == "Guard" {
             let name = buff_name.to_owned();
@@ -388,7 +391,7 @@ pub(in crate::calc) fn apply(
     out: &mut Poe1CalcOutput,
 ) -> [Reserved; 2] {
     let mut totals = [Reserved::default(); 2];
-    let mut pass = BuffPass::new();
+    let mut pass = BuffPass::new(env.db.flag(&["AurasAffectEnemies"], &EvalConfig::default()));
     let active_heralds: BTreeSet<&str> = groups
         .iter()
         .flat_map(|g| g.actives.iter().map(|a| (a, &g.supports)))

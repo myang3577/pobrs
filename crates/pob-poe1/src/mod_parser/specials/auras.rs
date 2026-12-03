@@ -24,6 +24,13 @@ fn golem_buff_effect(c: &Captures) -> Vec<Mod> {
 /// Non-curse auras on enemies scale `DebuffEffect`. Only Death Aura reads `AuraEffect`
 /// (`ModParser.lua:4177`).
 pub(in crate::mod_parser) const AURA_SPECIALS: &[(&str, Build)] = &[
+    ("auras from your skills can only affect you", |_| {
+        vec![Mod::flag("SelfAurasOnlyAffectYou")]
+    }),
+    (
+        "auras from your skills which affect allies also affect enemies",
+        |_| vec![Mod::flag("AurasAffectEnemies")],
+    ),
     (
         "#% increased effect of the buff granted by your @ golems",
         golem_buff_effect,
