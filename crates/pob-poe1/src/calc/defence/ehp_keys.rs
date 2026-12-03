@@ -1,6 +1,6 @@
 //! Per-damage-type taken multipliers, pool internals, and stun stats (`CalcDefence`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::pools::{DAMAGE_TYPES, HitTypeInfo, PoolSpec, apply_bypass_buffer, is_elemental};
 use super::{cfg, flag};
@@ -429,11 +429,14 @@ pub(super) fn taken_mult_for(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f6
         hit_names.push("ElementalDamageTakenWhenHit".to_owned());
     }
     let hit_refs: Vec<&str> = hit_names.iter().map(String::as_str).collect();
-    let taken_inc = env.db.sum(ModType::Inc, &hit_refs, cfg);
-    let taken_more = env.db.more(&hit_refs, cfg);
+    // Taken modifiers can depend on the state of the enemy, such as `Blinded`.
+    let mut db = ModDB::with_parent(&env.db);
+    db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
+    let taken_inc = db.sum(ModType::Inc, &hit_refs, cfg);
+    let taken_more = db.more(&hit_refs, cfg);
     let mult = |extra: &str| {
-        let inc = taken_inc + env.db.sum(ModType::Inc, &[extra], cfg);
-        let more = taken_more * env.db.more(&[extra], cfg);
+        let inc = taken_inc + db.sum(ModType::Inc, &[extra], cfg);
+        let more = taken_more * db.more(&[extra], cfg);
         ((1.0 + inc / 100.0) * more).max(0.0)
     };
     let hit_mult = ((1.0 + taken_inc / 100.0) * taken_more).max(0.0);

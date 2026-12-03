@@ -318,3 +318,99 @@ fn wielding_two_different_weapon_types_uses_its_own_condition() {
     let line = "60% increased Main Hand Attack Damage while wielding two different Weapon Types";
     assert!(tags(line).contains(&cond("WieldingDifferentWeaponTypes")));
 }
+
+#[test]
+fn long_hand_phrases_win_over_the_bare_hand_tags() {
+    let empty = tags("10% increased Damage while your off hand is empty");
+    assert!(empty.contains(&cond("OffHandIsEmpty")));
+    assert!(!empty.contains(&cond("OffHandAttack")));
+    let recent = tags("10% increased Damage if you've hit with your main hand weapon recently");
+    assert!(recent.contains(&cond("HitRecentlyWithWeapon")));
+    assert!(!recent.contains(&cond("MainHandAttack")));
+    assert!(
+        tags("10% increased Damage when in main hand").contains(&ModTag::SlotNumber { num: 1 })
+    );
+    assert!(tags("10% increased Damage when in off hand").contains(&ModTag::SlotNumber { num: 2 }));
+}
+
+#[test]
+fn per_brand_scales_with_active_brands_up_to_the_global_limit() {
+    use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
+    let result =
+        crate::support::parse_complete("4% increased Damage per Brand, up to a maximum of 40%");
+    let damage = |brands: f64| {
+        let mut db = ModDB::new();
+        db.add_list(&result.mods);
+        db.state.set_multiplier("ActiveBrand", brands);
+        db.sum(Inc, &["Damage"], &EvalConfig::default())
+    };
+    assert_eq!(damage(5.0), 20.0);
+    assert_eq!(damage(12.0), 40.0);
+    assert!(
+        single("10% increased Damage per Brand")
+            .tags
+            .contains(&ModTag::multiplier("ActiveBrand"))
+    );
+}
+
+#[test]
+fn culling_strike_lines_set_the_cull_percent() {
+    let plain = assert_mod("Culling Strike", "CullPercent", ModType::Max, 10.0);
+    assert!(
+        plain
+            .tags
+            .iter()
+            .any(|t| matches!(t, ModTag::GlobalEffect { .. }))
+    );
+    let spells = assert_mod(
+        "Your Spells have Culling Strike",
+        "CullPercent",
+        ModType::Max,
+        10.0,
+    );
+    assert_eq!(spells.flags, ModFlags::SPELL);
+    assert_mod(
+        "Critical Strikes have Culling Strike",
+        "CriticalCullPercent",
+        ModType::Max,
+        10.0,
+    );
+}
+
+#[test]
+fn blind_lines_modify_the_enemy_and_its_damage_taken() {
+    for line in [
+        "Nearby Enemies are Blinded",
+        "Enemies within 3.5 metres are Blinded",
+        "Blind Enemies on Hit",
+        "15% increased Blind Effect",
+    ] {
+        assert_eq!(single(line).name, "EnemyModifier", "{line}");
+    }
+    let taken = assert_mod(
+        "15% reduced Damage taken from Blinded Enemies",
+        "DamageTaken",
+        Inc,
+        -15.0,
+    );
+    assert!(taken.tags.iter().any(|t| matches!(
+        t,
+        ModTag::ActorCondition { var: Some(var), .. } if var == "Blinded"
+    )));
+}
+
+#[test]
+fn suppression_lines_set_recovery_and_luck() {
+    assert_mod(
+        "Recover 50 Energy Shield when you Suppress Spell Damage",
+        "EnergyShieldOnSuppress",
+        ModType::Base,
+        50.0,
+    );
+    for line in [
+        "Chance to Suppress Spell Damage is Lucky",
+        "Your Chance to Suppress Spell Damage is Lucky",
+    ] {
+        assert_eq!(single(line).name, "SpellSuppressionChanceIsLucky", "{line}");
+    }
+}

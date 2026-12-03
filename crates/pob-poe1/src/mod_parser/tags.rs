@@ -28,6 +28,11 @@ pub(super) static TAGS: &[F] = &[
     F::flag("while at minimum endurance charges")
         .tags(&[T::MultAtMost("RemovableEnduranceCharge", 0.0)]),
     F::flag("while at maximum endurance charges").tags(&[T::Cond("HaveMaximumEnduranceCharges")]),
+    F::flag("when in main hand").tags(&[T::SlotNumber(1)]),
+    F::flag("when in off hand").tags(&[T::SlotNumber(2)]),
+    F::flag("while your off hand is empty").tags(&[T::Cond("OffHandIsEmpty")]),
+    F::flag("if you've hit with your main hand weapon recently")
+        .tags(&[T::Cond("HitRecentlyWithWeapon")]),
     F::flag("with main hand").tags(MAIN_HAND_ATTACK),
     F::flag("main hand").tags(MAIN_HAND_ATTACK),
     F::flag("with off hand").tags(OFF_HAND_ATTACK),
@@ -100,6 +105,7 @@ pub(super) static TAGS: &[F] = &[
     F::flag("per frenzy charge").tags(&[T::Mult("FrenzyCharge")]),
     F::flag("per endurance charge").tags(&[T::Mult("EnduranceCharge")]),
     F::flag("per rage").tags(&[T::Mult("Rage")]),
+    F::flag("per brand").tags(&[T::Mult("ActiveBrand")]),
     F::flag("per intensity").tags(&[T::Mult("Intensity")]),
     F::flag("per buff on you").tags(&[T::Mult("BuffOnSelf")]),
     F::flag("per level").tags(&[T::Mult("Level")]),
@@ -163,6 +169,8 @@ pub(super) static TAGS: &[F] = &[
     F::flag("against ignited enemies").tags(&[T::EnemyCond("Ignited")]),
     F::flag("against shocked enemies").tags(&[T::EnemyCond("Shocked")]),
     F::flag("against frozen enemies").tags(&[T::EnemyCond("Frozen")]),
+    F::flag("against blinded enemies").tags(&[T::EnemyCond("Blinded")]),
+    F::flag("from blinded enemies").tags(&[T::EnemyCond("Blinded")]),
     F::flag("against bleeding enemies").tags(&[T::EnemyCond("Bleeding")]),
     F::flag("against poisoned enemies").tags(&[T::EnemyCond("Poisoned")]),
     F::flag("against enemies on full life").tags(&[T::EnemyCond("FullLife")]),
@@ -360,6 +368,15 @@ static DYNAMIC: &[(&str, Builder)] = &[
         "per second you've been stationary, up to a maximum of #%",
         |c| mult_limit("StationarySeconds", c),
     ),
+    ("per brand, up to a maximum of #%", |c| {
+        vec![
+            ModTag::multiplier("ActiveBrand"),
+            ModTag::GlobalLimit {
+                limit: c.nums.first().copied().unwrap_or_default(),
+                key: "ChipAway".to_owned(),
+            },
+        ]
+    }),
     ("per # player levels", per_level_div),
     ("if you have at least # life masteries allocated", |c| {
         mult_at_least("AllocatedLifeMastery", c)

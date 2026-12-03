@@ -84,6 +84,8 @@ pub(super) enum TagSpec {
     NotSkill(u32),
     /// `SlotName` tag restricting to a specific equipment slot.
     SlotName(&'static str),
+    /// `SlotNumber` tag restricting to a weapon slot number.
+    SlotNumber(u32),
     /// `ItemCondition` checking for a modifier substring in a slot.
     ItemSearch(&'static str, &'static str, bool),
 }
@@ -145,6 +147,7 @@ impl TagSpec {
                 slot_name: slot_name.to_owned(),
                 neg: false,
             },
+            Self::SlotNumber(num) => ModTag::SlotNumber { num },
             Self::ItemSearch(slot, needle, neg) => ModTag::ItemCondition(ItemConditionTag {
                 item_slot: slot.to_owned(),
                 search_cond: Some(needle.to_owned()),

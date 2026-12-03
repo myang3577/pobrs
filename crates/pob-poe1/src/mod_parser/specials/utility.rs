@@ -193,6 +193,10 @@ pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
         )]
     }),
     (
+        "recover # energy shield when you suppress spell damage",
+        |c| vec![Mod::number("EnergyShieldOnSuppress", ModType::Base, num(c))],
+    ),
+    (
         "dexterity provides no inherent bonus to evasion rating",
         |_| vec![Mod::flag("NoDexBonusToEvasion")],
     ),
@@ -313,6 +317,12 @@ pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
             Mod::number("CullPercent", ModType::Max, 10.0),
             true,
         )]
+    }),
+    ("your chance to suppress spell damage is lucky", |_| {
+        vec![Mod::flag("SpellSuppressionChanceIsLucky")]
+    }),
+    ("chance to suppress spell damage is lucky", |_| {
+        vec![Mod::flag("SpellSuppressionChanceIsLucky")]
     }),
     ("your critical strike chance is lucky", |_| {
         vec![Mod::flag("CritChanceLucky")]

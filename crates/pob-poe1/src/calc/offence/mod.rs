@@ -24,6 +24,7 @@ use self::ailments::AilmentSummary;
 use self::crit::{Crit, crit};
 use self::dot::DOT_DPS_CAP;
 use self::skill::MainSkill;
+pub(in crate::calc) use self::skill_misc::active_brands;
 use super::buffs::gems;
 use super::modlib::{self, hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;

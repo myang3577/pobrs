@@ -5,9 +5,31 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
+use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+
+/// The `ActiveBrand` multiplier: the configured number of active Brands, capped by the largest
+/// Brand limit of the Brand skills (`CalcPerform.lua:1397`). `None` without a Brand skill.
+pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
+    let configured = env.config.input_number("ActiveBrands").unwrap_or(0.0);
+    let set = gems::active_skill_set(env.doc)?;
+    let use_second = gems::use_second_weapon_set(env.doc);
+    set.groups
+        .iter()
+        .filter(|group| gems::slot_in_active_set(group.slot.as_deref(), use_second))
+        .flat_map(|group| MainSkill::resolve_group_all(env, group))
+        .filter(|(skill, _)| skill.has_type("Brand"))
+        .map(|(skill, _)| {
+            let limit =
+                skill
+                    .mod_db(env)
+                    .sum(ModType::Base, &["ActiveBrandLimit"], &skill.config());
+            configured.min(limit)
+        })
+        .reduce(f64::max)
+}
 
 /// Conditions that the main skill implies while in combat (`CalcPerform.lua:359-398`).
 pub(super) fn recent_conditions(skill: &MainSkill<'_>) -> Vec<&'static str> {
