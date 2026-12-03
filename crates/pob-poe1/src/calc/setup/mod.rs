@@ -219,6 +219,17 @@ fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
+/// Debilitated and Malignant Madness enemies deal 10% less damage (`CalcSetup.lua:84,86`).
+fn add_enemy_debuff_damage(enemy_db: &mut ModDB<'_>) {
+    for condition in ["Debilitated", "MalignantMadness"] {
+        enemy_db.add_mod(
+            Mod::number("Damage", ModType::More, -10.0)
+                .with_source("Base")
+                .with_tag(ModTag::condition(condition)),
+        );
+    }
+}
+
 fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     for (flag_name, cond_name) in [
         ("buffOnslaught", "Onslaught"),
@@ -420,6 +431,7 @@ pub(super) fn build_env<'a>(
     let config = Config::from_document(doc);
     let mut db = ModDB::new();
     let mut enemy_db = ModDB::new();
+    add_enemy_debuff_damage(&mut enemy_db);
     if let Some(bundle) = constants {
         // Unknown mod types in the bundle only lose precision, so a failure is not fatal.
         let _ = bundle.register_high_precision_mods(&mut db.state);

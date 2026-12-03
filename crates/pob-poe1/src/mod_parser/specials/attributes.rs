@@ -1,7 +1,8 @@
-//! Whole-line specials for attribute bonuses, Intensity limits, and support effects.
+//! Whole-line specials for attribute bonuses, Intensity limits, support effects, and Malediction.
 
-use pob_core::mod_db::{Mod, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType};
 
+use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
 use super::super::special::num;
 
@@ -21,6 +22,15 @@ fn nightblade_elusive_effect(c: &Captures) -> Vec<Mod> {
         ModType::Inc,
         num(c),
     )]
+}
+
+/// Gives enemies Malediction when `condition` holds on them (`EnemyModifier` of `HasMalediction`).
+fn malediction(condition: Option<&str>) -> Vec<Mod> {
+    let mut inner = Mod::flag("HasMalediction");
+    if let Some(var) = condition {
+        inner = inner.with_tag(ModTag::condition(var));
+    }
+    vec![wrap_aura_mod(inner, "EnemyModifier", false, Vec::new())]
 }
 
 pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
@@ -43,6 +53,18 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
     (
         "skills supported by nightblade have #% increased effect of elusive",
         nightblade_elusive_effect,
+    ),
+    ("nearby enemies have malediction", |_| malediction(None)),
+    ("enemies blinded by you have malediction", |_| {
+        malediction(Some("Blinded"))
+    }),
+    (
+        "enemies ignited by you during effect have malediction",
+        |_| malediction(Some("Ignited")),
+    ),
+    (
+        "profane ground you create inflicts malediction on enemies",
+        |_| malediction(Some("OnProfaneGround")),
     ),
     (
         "spells which can gain intensity have +# to maximum intensity",
