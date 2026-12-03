@@ -5,9 +5,7 @@ use pob_data_gen::game_data::QualityStatDef;
 use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::{Value, json};
 
-use super::buffs::{
-    SkillSpec, add_skill, enable_determination_stat_map, eval_bundle, mapping_entry,
-};
+use super::buffs::{SkillSpec, add_skill, enable_determination_stat_map, eval_bundle};
 use crate::{Gear, Node, START, Spec, TestResult, base_json, data};
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
@@ -56,25 +54,22 @@ fn aura_spec<'a>(id: &'a str, stat: &'a str, value: f64, mod_name: &'a str) -> S
     }
 }
 
-/// A support that gives its spell `SkillData` `key`.
-fn skill_data_support(
-    id: &'static str,
-    key: &str,
-) -> Result<SkillSpec<'static>, serde_json::Error> {
-    let value = json!({"key": key, "value": true});
-    // The tag list of the mapping stays empty: the data belongs to the linked skill itself.
-    mapping_entry("SkillData", "LIST", &value, 0, &json!([]))?;
-    Ok(SkillSpec {
-        mod_val: value,
-        ..SkillSpec::support(
-            id,
-            &["Spell"],
-            "skill_data_stat",
-            [1.0, 1.0],
-            "SkillData",
-            "LIST",
-        )
-    })
+/// Gives the skill `id` the `SkillData` `key` through its `base_mods` (upstream `baseMods`).
+fn set_skill_data(bundle: &mut GameDataBundle, id: &str, key: &str, value: &Value) -> TestResult {
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == id)
+        .ok_or("missing skill")?;
+    skill.base_mods = serde_json::from_value(json!([{
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {"key": key, "value": value},
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [],
+    }]))?;
+    Ok(())
 }
 
 fn chilling_area() -> SkillSpec<'static> {
@@ -136,8 +131,21 @@ fn bonechill_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         "ColdMin",
     );
     let mut bundle = with_skills(&[skitterbots, cold])?;
-    let support = skill_data_support("BonechillSupport", "supportBonechill")?;
+    let support = SkillSpec::support(
+        "BonechillSupport",
+        &["Spell"],
+        "dummy_stat",
+        [1.0, 1.0],
+        "Armour",
+        "BASE",
+    );
     add_skill(&mut bundle, &support)?;
+    set_skill_data(
+        &mut bundle,
+        "BonechillSupport",
+        "supportBonechill",
+        &json!(true),
+    )?;
     Ok(bundle)
 }
 
@@ -175,24 +183,7 @@ fn buff_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         ..SkillSpec::spell(id, "buff_stat", [5.0, 5.0], "Evasion")
     };
     let mut bundle = with_skills(&[buff("RegularBuff"), buff("BloodRageLike")])?;
-    let mut value = serde_json::to_value(&bundle)?;
-    let skills = value["skills"].as_array_mut().ok_or("missing skills")?;
-    let skill = skills
-        .iter_mut()
-        .find(|skill| skill["id"] == "BloodRageLike")
-        .ok_or("missing buff")?;
-    let set = &mut skill["stat_sets"][0];
-    set["stat_keys"] = json!(["buff_stat", "not_a_buff_stat"]);
-    set["levels"][0]["stat_interpolation"] = json!([1, 1]);
-    set["levels"][0]["values"] = json!([5.0, 1.0]);
-    set["stat_map"]["not_a_buff_stat"] = serde_json::to_value(mapping_entry(
-        "SkillData",
-        "LIST",
-        &json!({"key": "thisIsNotABuff", "value": true}),
-        0,
-        &json!([]),
-    )?)?;
-    bundle = serde_json::from_value(value)?;
+    set_skill_data(&mut bundle, "BloodRageLike", "thisIsNotABuff", &json!(true))?;
     Ok(bundle)
 }
 
@@ -267,5 +258,15 @@ fn p2_4_socket_colour_quality_always_applies_with_the_item_flag() -> TestResult 
     // 10% matching socket quality x 2.5% aura effect per quality.
     let flagged = "Gems Socketed always have the Quality bonus from Socket Colour";
     assert_eq!(determination_armour(flagged)?, 125.0);
+    Ok(())
+}
+
+#[test]
+fn base_mod_radius_gives_the_area_of_effect_radius() -> TestResult {
+    let spell = SkillSpec::spell("RadiusSpell", "dummy_stat", [1.0, 1.0], "Armour");
+    let mut bundle = with_skills(&[spell])?;
+    set_skill_data(&mut bundle, "RadiusSpell", "radius", &json!(40))?;
+    let out = eval(&bundle, &group(&["RadiusSpell"]), &[START_NODE], &[])?;
+    assert_eq!(out.stat("AreaOfEffectRadius"), 40.0);
     Ok(())
 }

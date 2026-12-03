@@ -5,7 +5,6 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
-use super::skill_data;
 use crate::calc::buffs::gems::GemEffect;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -53,22 +52,19 @@ fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> boo
 fn calc_duration(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
-    base_meta: Option<&skill_data::SkillBaseData>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
     let duration_mod = modifier(db, cfg, &["Duration", "PrimaryDuration"]).max(0.0);
     out.set("DurationMod", duration_mod);
-    let duration_base = skill_data_num(db, cfg, "duration")
-        .or_else(|| base_meta.and_then(|d| d.duration))
-        .unwrap_or(0.0)
+    let duration_base = skill_data_num(db, cfg, "duration").unwrap_or(0.0)
         + db.sum(ModType::Base, &["Duration", "PrimaryDuration"], cfg);
     if duration_base <= 0.0 {
         return;
     }
     let _ = skill;
-    let debuff = skill_data_flag(db, cfg, "debuff") || base_meta.is_some_and(|d| d.debuff);
+    let debuff = skill_data_flag(db, cfg, "debuff");
     let debuff_mult = if debuff {
         1.0 / modifier(&env.enemy_db, cfg, &["BuffExpireFaster"]).max(BUFF_EXPIRATION_SLOW_CAP)
     } else {
@@ -81,15 +77,8 @@ fn calc_duration(
     );
 }
 
-fn calc_area(
-    skill: &MainSkill<'_>,
-    base_meta: Option<&skill_data::SkillBaseData>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) {
-    let radius_base =
-        skill_data_num(db, cfg, "radius").or_else(|| base_meta.and_then(|d| d.radius));
+fn calc_area(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let radius_base = skill_data_num(db, cfg, "radius");
     if !(skill.has_type("Area") || radius_base.is_some()) {
         return;
     }
@@ -373,9 +362,8 @@ pub(super) fn calculate(
         out.set("RepeatCount", repeats);
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
-    let base_meta = skill_data::get(&skill.skill.id);
-    calc_duration(env, skill, base_meta.as_ref(), db, cfg, out);
-    calc_area(skill, base_meta.as_ref(), db, cfg, out);
+    calc_duration(env, skill, db, cfg, out);
+    calc_area(skill, db, cfg, out);
     let cooldown = calc_cooldown(skill, db, cfg, out);
     if let Some(base_uses) = skill.level.and_then(|l| l.stored_uses) {
         let additional = db.sum(
