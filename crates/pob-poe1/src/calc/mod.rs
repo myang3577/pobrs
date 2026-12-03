@@ -2,8 +2,10 @@
 //!
 //! Follows `CalcSetup`, `CalcPerform`, `CalcDefence`, and `CalcOffence` in `PathOfBuilding`.
 //! Known gaps: passive masteries (the tree bundle has no mastery effects), gem quality stats,
-//! per-skill stat maps beyond the aura table, minions, jewel radius effects, cluster jewels,
-//! conversion, damage over time, enemy mitigation, and `TotalEHP`.
+//! per-skill stat maps beyond the global `SkillStatMap` and the aura table, minions, jewel radius
+//! effects, cluster jewels, damage over time, ailments, dual wielding, enemy modifier lists
+//! (curses, exposure), `ConvertArmourESToLife` life gain, and the iterative `TotalEHP` pools
+//! (only life, energy shield, and mind over matter are modelled).
 
 mod buffs;
 mod config;

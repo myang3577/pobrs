@@ -21,6 +21,7 @@ use crate::mod_parser::{ModParser, parse_keystone};
 pub(super) struct Env<'a> {
     pub(super) db: ModDB<'static>,
     pub(super) enemy_level: u32,
+    pub(super) enemy: enemy::Enemy,
     pub(super) class_id: u32,
     pub(super) gear: Vec<SlotItem>,
     pub(super) doc: &'a BuildDocument,
@@ -174,6 +175,10 @@ pub(super) fn build_env<'a>(
     let level = doc.meta.level.clamp(1, 100);
     let config = Config::from_document(doc);
     let mut db = ModDB::new();
+    if let Some(bundle) = constants {
+        // Unknown mod types in the bundle only lose precision, so a failure is not fatal.
+        let _ = bundle.register_high_precision_mods(&mut db.state);
+    }
     constants::seed(
         &mut db,
         [class.base_str, class.base_dex, class.base_int],
@@ -205,12 +210,11 @@ pub(super) fn build_env<'a>(
     flasks::apply(&mut db, doc, data, &options, &mut parser);
     weapon_conditions(&mut db, &items);
     apply_config(&mut db, &config);
-    let enemy_level = config
-        .enemy_level()
-        .unwrap_or_else(|| level.min(enemy::MAX_ENEMY_LEVEL));
+    let enemy_level = enemy::level(&config, level, constants);
     Ok(Env {
         db,
         enemy_level,
+        enemy: enemy::Enemy::from_config(&config),
         class_id: class.id,
         gear: items,
         doc,

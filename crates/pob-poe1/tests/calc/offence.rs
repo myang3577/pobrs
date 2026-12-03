@@ -20,7 +20,8 @@ fn attack_skill_speed_crit_and_damage() -> TestResult {
     assert_eq!(out.stat("CritChance"), 5.0);
     assert_eq!(out.stat("CritMultiplier"), 1.5);
     // 6 percent increased melee physical damage from 32 Strength.
-    let hit = 15.0 * 1.06 * (1.0 + 0.05 * 0.5);
+    // The physical hit rounds to whole numbers: 15 * 1.06 = 15.9.
+    let hit = 16.0 * (1.0 + 0.05 * 0.5);
     let chance = out.stat("AccuracyHitChance");
     assert!((5.0..=100.0).contains(&chance));
     assert!((out.stat("AverageDamage") - hit * chance / 100.0).abs() < 1e-9);

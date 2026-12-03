@@ -1,9 +1,10 @@
 //! Main skill resolution.
 
 use pob_core::build_xml::GemSpec;
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::game_data::{GemDef, SkillDef, SkillLevelDef};
 
+use super::super::buffs::gems::{self, GemEffect};
 use super::super::setup::Env;
 use super::super::weapon::{self, WeaponData};
 
@@ -16,8 +17,11 @@ const UNARMED_RATE: f64 = 1.2;
 pub(in super::super) struct MainSkill<'a> {
     pub(super) skill: &'a SkillDef,
     pub(super) level: Option<&'a SkillLevelDef>,
-    pub(super) gem_level: u32,
     pub(super) weapon: Option<WeaponData>,
+    /// The active gem at its effective level.
+    effect: GemEffect<'a>,
+    /// Support gems of the socket group that can link to the skill.
+    supports: Vec<GemEffect<'a>>,
 }
 
 fn gem_for<'a>(env: &Env<'a>, spec: &GemSpec) -> Option<&'a GemDef> {
@@ -52,13 +56,62 @@ impl<'a> MainSkill<'a> {
             .saturating_sub(1);
         let (spec, gem) = actives.get(pick).or_else(|| actives.first())?;
         let skill = env.data.skill_for_gem(gem)?;
-        let gem_level = spec.level.unwrap_or(1);
+        let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill);
+        let effect = GemEffect {
+            skill,
+            level: gem_level,
+        };
+        let supports = group
+            .gems
+            .iter()
+            .filter(|spec| spec.enabled)
+            .filter_map(|spec| {
+                let support = env.data.skill_for_gem(gem_for(env, spec)?)?;
+                (support.is_support && gems::supports(support, skill)).then(|| GemEffect {
+                    skill: support,
+                    level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support),
+                })
+            })
+            .collect();
         Some(Self {
             skill,
             level: skill.levels.iter().find(|l| l.level == gem_level),
-            gem_level,
             weapon: main_hand(env),
+            effect,
+            supports,
         })
+    }
+
+    /// Stat values of the active gem at its level.
+    pub(super) fn stats(&self, env: &Env<'_>) -> std::collections::BTreeMap<String, f64> {
+        gems::level_stats(&self.effect, env.constants)
+    }
+
+    /// Modifier store of the skill: the player modifiers, the stats of the active gem and the
+    /// linked supports, and the enemy penetration of the config (`skillModList`).
+    pub(super) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
+        let mut db = ModDB::with_parent(&env.db);
+        if let Some(constants) = env.constants {
+            for gem in std::iter::once(&self.effect).chain(&self.supports) {
+                let stats = gems::level_stats(gem, Some(constants));
+                let source = format!("Skill:{}", gem.skill.name);
+                for m in gems::stat_map_mods(&stats, constants, &source) {
+                    db.add_mod(m);
+                }
+            }
+        }
+        for kind in ["Fire", "Cold", "Lightning"] {
+            let pen = env.enemy.penetration(kind);
+            if pen != 0.0 {
+                let m = pob_core::mod_db::Mod::number(
+                    &format!("{kind}Penetration"),
+                    ModType::Base,
+                    pen,
+                );
+                db.add_mod(m.with_source("Config"));
+            }
+        }
+        db
     }
 
     fn has_type(&self, name: &str) -> bool {
@@ -100,9 +153,15 @@ impl<'a> MainSkill<'a> {
         {
             flags |= flag;
         }
+        let mut conditions = std::collections::HashMap::new();
+        if self.is_attack() {
+            conditions.insert("MainHandAttack".to_owned(), true);
+        }
         EvalConfig {
             flags,
             keyword_flags: keywords,
+            skill_types: self.effect.type_ids(),
+            conditions,
             skill_name: Some(self.skill.name.clone()),
             skill_id: Some(self.skill.id.clone()),
             ..EvalConfig::default()

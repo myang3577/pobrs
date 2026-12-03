@@ -1,0 +1,92 @@
+//! Enemy mitigation of hits: resistances, penetration, and physical damage reduction.
+
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+
+use crate::calc::setup::Env;
+
+const ELEMENTAL: [&str; 3] = ["Lightning", "Cold", "Fire"];
+const RESIST_FLOOR: f64 = -200.0;
+const PHYSICAL_REDUCTION_CAP: f64 = 75.0;
+
+fn base_sum(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
+    db.sum(ModType::Base, names, cfg)
+}
+
+/// Armour reduction of a hit in percent (`calcs.armourReductionF`).
+pub(in crate::calc) fn armour_reduction(armour: f64, raw: f64) -> f64 {
+    if armour == 0.0 && raw == 0.0 {
+        return 0.0;
+    }
+    armour / (armour + raw * 5.0) * 100.0
+}
+
+fn physical_resist(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, average: f64) -> f64 {
+    if db.flag(&["IgnoreEnemyPhysicalDamageReduction"], cfg) {
+        return 0.0;
+    }
+    let ignore = base_sum(db, cfg, &["ChanceToIgnoreEnemyPhysicalDamageReduction"]).min(100.0);
+    if ignore >= 100.0 {
+        return 0.0;
+    }
+    let armour = env.enemy.armour.max(0.0);
+    let raw = average * db.more(&["CalcArmourAsThoughDealing"], cfg);
+    let cap = env
+        .constants
+        .and_then(|bundle| bundle.misc_const("EnemyPhysicalDamageReductionCap"))
+        .unwrap_or(PHYSICAL_REDUCTION_CAP);
+    let reduction =
+        base_sum(db, cfg, &["EnemyPhysicalDamageReduction"]) + armour_reduction(armour, raw);
+    let resist = reduction.max(0.0).min(cap);
+    if resist > 0.0 {
+        let partial = base_sum(db, cfg, &["PartialIgnoreEnemyPhysicalDamageReduction"]);
+        resist * (1.0 - (partial + ignore) / 100.0)
+    } else {
+        resist
+    }
+}
+
+/// Share of the resistance that applies, after "ignore resistance" modifiers.
+fn resist_use(db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
+    let elemental = ELEMENTAL.contains(&kind);
+    let mut flags = vec![format!("Ignore{kind}Resistance")];
+    let mut chance = vec![format!("ChanceToIgnore{kind}Resistance")];
+    if elemental {
+        flags.push("IgnoreElementalResistances".to_owned());
+        chance.push("ChanceToIgnoreElementalResistances".to_owned());
+    }
+    let flags: Vec<&str> = flags.iter().map(String::as_str).collect();
+    let chance: Vec<&str> = chance.iter().map(String::as_str).collect();
+    if db.flag(&flags, cfg) {
+        return 0.0;
+    }
+    1.0 - base_sum(db, cfg, &chance).clamp(0.0, 100.0) / 100.0
+}
+
+fn penetration(db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
+    let own = format!("{kind}Penetration");
+    if ELEMENTAL.contains(&kind) {
+        base_sum(db, cfg, &[&own, "ElementalPenetration"])
+    } else {
+        base_sum(db, cfg, &[&own])
+    }
+}
+
+/// Damage multiplier of the enemy defences for a hit of `average` damage of one type.
+pub(super) fn multiplier(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    kind: &str,
+    average: f64,
+) -> f64 {
+    if kind == "Physical" {
+        return 1.0 - physical_resist(env, db, cfg, average) / 100.0;
+    }
+    let floor = env
+        .constants
+        .and_then(|bundle| bundle.misc_const("ResistFloor"))
+        .unwrap_or(RESIST_FLOOR);
+    let resist = env.enemy.resist(kind, floor);
+    let effective = (resist - penetration(db, cfg, kind)) * resist_use(db, cfg, kind);
+    1.0 - effective / 100.0
+}
