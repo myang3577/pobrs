@@ -251,3 +251,41 @@ Gain 20 Life per Enemy Hit</CustomModifierBlock>"#,
     assert!((num(&out2, "CombinedDPS")? - num(&out2, "TotalDot")?).abs() < 1e-6);
     Ok(())
 }
+
+/// Evaluates a spell whose skill level row has `crit_chance` 5 and whose stat set level row has
+/// `stat_set_crit`.
+fn spell_crit_chance(stat_set_crit: Option<f64>) -> Result<f64, String> {
+    let empty = json!([]);
+    let (tree, constants) = tree_and_constants(&[])?;
+    let mut spell = mapped_skill(
+        "StatSetCrit",
+        Some(1.0),
+        &["Spell", "Damage", "Physical"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_phys", "value": 100.0 },
+            { "key": "max_phys", "value": 100.0 }
+        ]),
+        &json!({}),
+    );
+    spell["levels"][0]["crit_chance"] = json!(5.0);
+    if let Some(crit) = stat_set_crit {
+        spell["stat_sets"][0]["levels"][0]["crit_chance"] = json!(crit);
+    }
+    let out = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([spell])),
+        "",
+        &gem_slot("StatSetCrit", false),
+        "",
+    )?;
+    num(&out, "CritChance")
+}
+
+#[test]
+fn stat_set_level_crit_chance_replaces_skill_level_crit_chance() -> Result<(), String> {
+    assert!((spell_crit_chance(Some(11.0))? - 11.0).abs() < 1e-6);
+    assert!((spell_crit_chance(None)? - 5.0).abs() < 1e-6);
+    Ok(())
+}
