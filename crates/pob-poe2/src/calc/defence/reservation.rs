@@ -1,5 +1,7 @@
 //! Life, mana, and spirit reservation of persistent skills (`CalcDefence.lua:175-360`).
 
+use std::collections::BTreeSet;
+
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
@@ -123,8 +125,10 @@ fn reserve_pool(
     (flat, percent)
 }
 
-/// Blasphemy reserves per curse that it supports (`CalcDefence.lua:232-238`). It supports the
-/// other curse skills of its socket group.
+/// Blasphemy reserves per skill that its support effect supports (`CalcDefence.lua:232-238`).
+/// The support effect needs `AppliesCurse` and excludes types such as `Trapped` and
+/// `SummonsTotem` (`SupportBlasphemyPlayer`), so a group skill counts when `link_supports`
+/// links the Blasphemy support to it.
 fn add_blasphemy_reservation(
     bases: &mut [PoolBase; 3],
     setup: &SkillSetup,
@@ -137,7 +141,15 @@ fn add_blasphemy_reservation(
         .filter(|gem| gem.enabled)
         .filter_map(|gem| skill::gem_skill(data, gem))
         .filter(|other| other.id != effect.id && !other.is_support)
-        .filter(|other| other.skill_types.iter().any(|t| t == "AppliesCurse"))
+        .filter(|other| {
+            let mut types: BTreeSet<String> = other.skill_types.iter().cloned().collect();
+            skill::link_supports(group_gems, data, &mut types)
+                .iter()
+                .any(|(support, gem)| {
+                    support.id != effect.id
+                        && skill::gem_skill(data, gem).is_some_and(|main| main.id == effect.id)
+                })
+        })
         .count();
     let curses = u32::try_from(curses).map_or(f64::MAX, f64::from);
     for (base, pool) in bases.iter_mut().zip(POOLS) {

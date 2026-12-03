@@ -96,26 +96,43 @@ fn herald_forced_mana_reservation_replaces_the_gem_value() -> Result<(), String>
     Ok(())
 }
 
-#[test]
-fn quiver_bonus_effect_scales_quiver_modifiers() -> Result<(), String> {
+/// Cold resistance bonus of a quiver in `slot` when "50% increased bonuses gained from Equipped
+/// Quiver" applies.
+fn quiver_bonus(slot: &str, item_set_attrs: &str) -> Result<f64, String> {
     let mut quiver = base("Test Quiver", "Quiver");
     quiver["weapon"] = Value::Null;
-    let items = r#"<Items activeItemSet="1"><Item id="1">Rarity: RARE
+    let items = format!(
+        r#"<Items activeItemSet="1"><Item id="1">Rarity: RARE
 Dart
 Test Quiver
-+20% to Cold Resistance</Item><ItemSet id="1"><Slot name="Weapon 2" itemId="1"/></ItemSet></Items>"#;
++20% to Cold Resistance</Item><ItemSet id="1" {item_set_attrs}><Slot name="{slot}" itemId="1"/></ItemSet></Items>"#
+    );
     let skill = skill_def("Idle", None, &["OngoingSkill"], &[], &json!([]));
     let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Idle" skillId="Idle" level="1" enabled="true"/></Skill>"#;
-    let life = |config: &str| -> Result<f64, String> {
+    let cold = |config: &str| -> Result<f64, String> {
         let cfg = format!(r#"<Input name="customMods" string="{config}"/>"#);
         num(
-            &eval_build(&json!([skill]), &json!([quiver]), items, block, &cfg)?,
+            &eval_build(&json!([skill]), &json!([quiver]), &items, block, &cfg)?,
             "ColdResist",
         )
     };
-    let plain = life("+0 to Strength")?;
-    let boosted = life("50% increased bonuses gained from Equipped Quiver")?;
-    assert_eq!(boosted - plain, 10.0);
+    let plain = cold("+0 to Strength")?;
+    let boosted = cold("50% increased bonuses gained from Equipped Quiver")?;
+    Ok(boosted - plain)
+}
+
+#[test]
+fn quiver_bonus_effect_scales_quiver_modifiers() -> Result<(), String> {
+    assert_eq!(quiver_bonus("Weapon 2", "")?, 10.0);
+    Ok(())
+}
+
+#[test]
+fn quiver_bonus_effect_scales_weapon_set_two_quiver() -> Result<(), String> {
+    assert_eq!(
+        quiver_bonus("Weapon 2 Swap", r#"useSecondWeaponSet="true""#)?,
+        10.0
+    );
     Ok(())
 }
 
@@ -133,5 +150,47 @@ fn curse_effect_and_stun_recovery_lines_parse() {
         assert!(result.is_complete(), "{line}");
         assert_eq!(result.mods[0].name, name, "{line}");
         assert_eq!(result.mods[0].value.as_number(), Some(value), "{line}");
+    }
+}
+
+#[test]
+fn shapeshifted_and_close_range_lines_carry_conditions() {
+    for (line, name, condition) in [
+        (
+            "Gain 8% of Damage as Extra Fire Damage while Shapeshifted",
+            "DamageGainAsFire",
+            "Shapeshifted",
+        ),
+        (
+            "Damage Penetrates 15% of Enemy Elemental Resistances while Shapeshifted",
+            "ElementalPenetration",
+            "Shapeshifted",
+        ),
+        (
+            "40% increased Melee Damage with Hits at Close Range",
+            "Damage",
+            "AtCloseRange",
+        ),
+    ] {
+        let result = pob_poe2::mod_parser::parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        assert_eq!(result.mods[0].name, name, "{line}");
+        assert!(
+            format!("{:?}", result.mods[0].tags).contains(condition),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn sealed_skills_lines_stay_unparsed_like_upstream() {
+    for line in [
+        "Sealed Skills have 10% increased Seal gain frequency",
+        "Sealed Skills have +1 to maximum Seals",
+    ] {
+        assert!(
+            !pob_poe2::mod_parser::parse_mod(line).is_complete(),
+            "{line}"
+        );
     }
 }

@@ -336,6 +336,20 @@ fn any_active_skill_is_totem(
     })
 }
 
+/// Applies the shapeshift form of the main skill, before rage and other buffs read its
+/// `Shapeshifted` condition (`CalcPerform.lua:397-415`).
+pub(super) fn apply_main_skill_form(
+    env: &mut Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) {
+    if let Some(main) = resolve_main_skill(env, doc, data) {
+        let setup = skill::build(&main, data, constants, 0.0);
+        skill::apply_form(env, &setup.types);
+    }
+}
+
 /// Sets the `HitRecently` and `HitSpellRecently` conditions when the main skill hits and is not a
 /// trap, mine, or totem (`CalcPerform.lua:418`). Publishes the totem count when any active skill is
 /// a totem skill.

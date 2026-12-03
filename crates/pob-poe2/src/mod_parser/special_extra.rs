@@ -24,9 +24,13 @@ fn number(text: &str) -> Option<f64> {
         .filter(|n| n.is_finite())
 }
 
-/// Parses `gain #% of [<type>] damage as extra <type> damage` (`ModParser.lua:2900`, `3257`).
+/// Parses `gain #% of [<type>] damage as extra <type> damage [while shapeshifted]`
+/// (`ModParser.lua:2900`, `3257`).
 fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("gain ")?;
+    let (rest, shapeshifted) = rest
+        .strip_suffix(" while shapeshifted")
+        .map_or((rest, false), |stem| (stem, true));
     let (num, rest) = rest.split_once("% of ")?;
     let (source, dest) = rest.split_once(" as extra ")?;
     let dest = damage_type_name(dest.strip_suffix(" damage")?)?;
@@ -36,11 +40,15 @@ fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
         "non-chaos damage" => "NonChaos".to_owned(),
         other => damage_type_name(other.strip_suffix(" damage")?)?.to_owned(),
     };
-    Some(parsed(vec![Mod::number(
+    let mut gain = Mod::number(
         &format!("{source}DamageGainAs{dest}"),
         ModType::Base,
         number(num)?,
-    )]))
+    );
+    if shapeshifted {
+        gain = gain.with_tag(ModTag::condition("Shapeshifted"));
+    }
+    Some(parsed(vec![gain]))
 }
 
 /// Parses `gain additional <ailment|stun> threshold equal to #% of maximum energy shield`.
