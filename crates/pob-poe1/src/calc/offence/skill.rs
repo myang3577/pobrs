@@ -191,6 +191,11 @@ impl<'a> MainSkill<'a> {
         main.weapons_usable(env).then_some(main)
     }
 
+    /// Whether a linked support gem has the skill id `support_id`.
+    pub(super) fn is_supported_by(&self, support_id: &str) -> bool {
+        self.supports.iter().any(|s| s.skill.id == support_id)
+    }
+
     /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
     pub(super) fn resolve_group_all(env: &Env<'a>, group: &'a SkillGroup) -> Vec<(Self, u32)> {
         if !group.enabled {
@@ -455,7 +460,7 @@ fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConf
     let mut db = ModDB::with_parent(&env.db);
     for support in supports {
         let stats = gems::level_stats(support, env.constants);
-        let source = format!("Support:{}", support.skill.name);
+        let source = format!("Skill:{}", support.skill.name);
         for m in gems::stat_map_mods(support.skill, &stats, env.constants, &source) {
             db.add_mod(m);
         }

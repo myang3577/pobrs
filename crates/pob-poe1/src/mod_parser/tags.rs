@@ -39,6 +39,7 @@ pub(super) static TAGS: &[F] = &[
         .tags(&[T::Cond("UsingLifeFlask")]),
     F::flag("if you've used a mana flask in the past 10 seconds")
         .tags(&[T::Cond("UsingManaFlask")]),
+    F::flag("while elusive").tags(&[T::Cond("Elusive")]),
     F::flag("while focused").tags(&[T::Cond("Focused")]),
     F::flag("while leeching").tags(&[T::Cond("Leeching")]),
     F::flag("while on full energy shield").tags(&[T::Cond("FullEnergyShield")]),

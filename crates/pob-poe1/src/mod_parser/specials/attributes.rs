@@ -1,4 +1,4 @@
-//! Whole-line specials for attribute bonuses and Intensity limits.
+//! Whole-line specials for attribute bonuses, Intensity limits, and support effects.
 
 use pob_core::mod_db::{Mod, ModType};
 
@@ -11,6 +11,14 @@ fn intensity_limit(c: &Captures) -> Vec<Mod> {
     vec![Mod::number(
         "Multiplier:IntensityLimit",
         ModType::Base,
+        num(c),
+    )]
+}
+
+fn nightblade_elusive_effect(c: &Captures) -> Vec<Mod> {
+    vec![Mod::number(
+        "NightbladeSupportedElusiveEffect",
+        ModType::Inc,
         num(c),
     )]
 }
@@ -31,6 +39,10 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
     (
         "skills supported by intensify have +# to maximum intensity",
         intensity_limit,
+    ),
+    (
+        "skills supported by nightblade have #% increased effect of elusive",
+        nightblade_elusive_effect,
     ),
     (
         "spells which can gain intensity have +# to maximum intensity",

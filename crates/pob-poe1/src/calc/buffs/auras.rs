@@ -304,7 +304,7 @@ fn skill_effects(
     let mut support_globals = Vec::new();
     for support in &linked {
         let stats = gems::level_stats(support, constants);
-        let source = format!("Support:{}", support.skill.name);
+        let source = format!("Skill:{}", support.skill.name);
         let entries = gems::stat_map_entries(support.skill, &stats, constants, &source);
         insert_skill_entries(&mut skill_db, entries, &mut support_globals);
     }

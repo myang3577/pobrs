@@ -282,3 +282,119 @@ fn elusive_needs_a_source_and_scales_with_its_effect() -> TestResult {
     assert_eq!(boosted.stat("AvoidAllDamageFromHitsChance"), 15.0);
     Ok(())
 }
+
+#[test]
+fn elusive_config_override_is_capped_by_the_peak_effect() -> TestResult {
+    let run_with = |config: &'static [&'static str]| {
+        let node = Node(
+            2,
+            "Elusive",
+            "notable",
+            &["10% chance to gain Elusive on Critical Strike"],
+        );
+        let spec = Spec {
+            nodes: &[2],
+            config,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE, node])
+    };
+    let low = run_with(&[
+        r#"<Input name="buffElusive" boolean="true"/>"#,
+        r#"<Input name="overrideBuffElusive" number="30"/>"#,
+    ])?;
+    assert_eq!(low.stat("ElusiveEffectMod"), 30.0);
+    assert_eq!(low.stat("AvoidAllDamageFromHitsChance"), 4.0);
+    let high = run_with(&[
+        r#"<Input name="buffElusive" boolean="true"/>"#,
+        r#"<Input name="overrideBuffElusive" number="400"/>"#,
+    ])?;
+    assert_eq!(high.stat("ElusiveEffectMod"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn nightblade_and_skill_effects_add_to_elusive_effect() -> TestResult {
+    let mut bundle = data()?;
+    let mut nightblade = SkillSpec::support(
+        "SupportNightblade",
+        &["Spell"],
+        "elusive_effect_+%",
+        [40.0, 40.0],
+        "ElusiveEffect",
+        "MAX",
+    );
+    nightblade.tags =
+        json!([{"type": "GlobalEffect", "effectType": "Buff", "effectName": "Nightblade"}]);
+    add_skill(&mut bundle, &nightblade)?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "PlainSpell",
+            "spell_minimum_base_fire_damage",
+            [1.0, 1.0],
+            "FireMin",
+        ),
+    )?;
+    let run_with = |groups: &str| {
+        let spec = Spec {
+            nodes: &[2],
+            groups,
+            config: &[r#"<Input name="buffElusive" boolean="true"/>"#],
+            ..Spec::default()
+        };
+        let node = Node(
+            2,
+            "Elusive",
+            "notable",
+            &[
+                "10% chance to gain Elusive on Critical Strike",
+                "Skills Supported by Nightblade have 100% increased Effect of Elusive",
+            ],
+        );
+        eval_bundle(&spec, &[START_NODE, node], &bundle, false)
+    };
+    let gem = |id: &str| {
+        format!(
+            r#"<Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="true" count="1"/>"#
+        )
+    };
+    let plain = run_with(&format!(
+        r#"<Skill enabled="true" mainActiveSkill="1" slot="">{}</Skill>"#,
+        gem("PlainSpell")
+    ))?;
+    assert_eq!(plain.stat("ElusiveEffectMod"), 50.0);
+    // 100 + 100 (supported skill) + 40 (maximum skill effect) increased, halved by the decay.
+    let supported = run_with(&format!(
+        r#"<Skill enabled="true" mainActiveSkill="1" slot="">{}{}</Skill>"#,
+        gem("PlainSpell"),
+        gem("SupportNightblade")
+    ))?;
+    assert_eq!(supported.stat("ElusiveEffectMod"), 120.0);
+    Ok(())
+}
+
+#[test]
+fn while_elusive_modifiers_apply_from_the_config_box_at_setup() -> TestResult {
+    let life = |config: &'static [&'static str]| {
+        let node = Node(
+            2,
+            "Elusive",
+            "notable",
+            &[
+                "10% chance to gain Elusive on Critical Strike",
+                "+100 to Armour while Elusive",
+            ],
+        );
+        let spec = Spec {
+            nodes: &[2],
+            config,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE, node]).map(|out| out.stat("Armour"))
+    };
+    let off = life(&[])?;
+    let on = life(&[r#"<Input name="buffElusive" boolean="true"/>"#])?;
+    assert!(on > off, "{on} vs {off}");
+    Ok(())
+}

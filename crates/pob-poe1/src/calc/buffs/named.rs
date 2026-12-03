@@ -14,15 +14,27 @@ fn has_condition(env: &Env<'_>, name: &str) -> bool {
 }
 
 /// The Elusive buff: the average effect while it decays, and its avoid and movement bonuses
-/// (`CalcPerform.lua:828-858`). The config box needs a source that makes the player able to be
-/// Elusive.
+/// (`CalcPerform.lua:829-852`). The config box adds the `Elusive` flag at setup.
 fn elusive(env: &mut Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let from_config = env.config.flag("buffElusive") && has_condition(env, "CanBeElusive");
-    if !from_config && !env.db.flag(&["Elusive"], cfg) {
+    if !env.db.flag(&["Elusive"], cfg) {
         return;
     }
     let names = ["ElusiveEffect", "BuffEffectOnSelf"];
-    let inc = env.db.sum(ModType::Inc, &names, cfg);
+    let skill_cfg = EvalConfig {
+        source: Some("Skill".to_owned()),
+        ..cfg.clone()
+    };
+    let max_skill_inc = env
+        .db
+        .max_val(&["ElusiveEffect"], &skill_cfg)
+        .unwrap_or(0.0);
+    let mut inc = env.db.sum(ModType::Inc, &names, cfg);
+    if super::super::offence::main_skill_supported_by(env, "SupportNightblade") {
+        inc += env
+            .db
+            .sum(ModType::Inc, &["NightbladeSupportedElusiveEffect"], cfg);
+    }
+    inc += max_skill_inc;
     let base = (1.0 + inc / 100.0) * env.db.more(&names, cfg) * 100.0;
     let min_threshold = env
         .db
@@ -32,16 +44,23 @@ fn elusive(env: &mut Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
     let rise = env
         .db
         .sum(ModType::Base, &["ElusiveEffectIncreaseDuration"], cfg);
-    let average = if rise > 0.0 {
+    let mut peak = base;
+    let mut average = f64::midpoint(base, min_threshold);
+    if rise > 0.0 {
         let loss_slower = env.db.sum(ModType::Inc, &["ElusiveEffectLossSlower"], cfg);
         let rate = 20.0 / (1.0 + loss_slower / 100.0);
-        let peak = base + rate * rise;
+        peak = base + rate * rise;
         let fall = (peak - min_threshold) / rate;
-        (f64::midpoint(base, peak) * rise + f64::midpoint(peak, min_threshold) * fall)
-            / (rise + fall)
-    } else {
-        f64::midpoint(base, min_threshold)
-    };
+        average = (f64::midpoint(base, peak) * rise + f64::midpoint(peak, min_threshold) * fall)
+            / (rise + fall);
+    }
+    if let Some(value) = env
+        .db
+        .override_val(&["ElusiveEffect"], cfg)
+        .and_then(|v| v.as_number())
+    {
+        average = value.min(peak);
+    }
     out.set("ElusiveEffectMod", average);
     let effect = average / 100.0;
     env.db.state.set_condition("Elusive", true);
