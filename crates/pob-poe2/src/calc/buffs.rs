@@ -28,7 +28,7 @@ struct BuffCollector {
     debuffs: BTreeMap<String, Vec<Mod>>,
     minions: presence::MinionLimits,
     exposure_effect: BTreeMap<(String, String), f64>,
-    totem_auras: Vec<Mod>,
+    totem_auras: BTreeMap<String, Vec<Mod>>,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -64,7 +64,9 @@ pub(super) fn apply_buffs(
             &EvalConfig::default(),
         )
     {
-        env.db.add_list(&collector.totem_auras);
+        for mods in collector.totem_auras.values() {
+            env.db.add_list(mods);
+        }
     }
     commit_buffs(env, collector);
 }
@@ -317,6 +319,14 @@ fn apply_global_mod(
     }
     match gm.effect_type.as_str() {
         "Buff" | "Aura" => {
+            // The totem copy does not depend on `auraCannotAffectSelf` (`CalcPerform.lua:2349`).
+            if gm.effect_type == "Aura" && !gm.apply_not_player {
+                let dest = collector
+                    .totem_auras
+                    .entry(gm.effect_name.clone())
+                    .or_default();
+                totems::merge_totem_aura(&env.db, skill_db, cfg, &gm.modifier, dest);
+            }
             let skip_player = gm.apply_not_player
                 || (gm.effect_type == "Buff" && gm.from_active_skill && skip.buff_not_player)
                 || (gm.effect_type == "Aura" && skip.aura_cannot_affect_self);
@@ -325,11 +335,6 @@ fn apply_global_mod(
             }
             let mult = buff_multiplier(skill_db, cfg, &gm);
             let scaled = scale_one(env, gm.modifier, mult);
-            if gm.effect_type == "Aura" {
-                collector
-                    .totem_auras
-                    .extend(totems::totem_aura_copy(&scaled));
-            }
             let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
             merge_mod(entry, scaled);
             collector.affected.insert(gm.effect_name.replace(' ', ""));
@@ -393,11 +398,16 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
 }
 
 pub(in crate::calc) fn scale_one(env: &Env, modifier: Mod, mult: f64) -> Mod {
+    scale_in(&env.db, modifier, mult)
+}
+
+/// Scales one modifier as `scale_add_list` of a database below `parent` does.
+pub(in crate::calc) fn scale_in(parent: &ModDB<'_>, modifier: Mod, mult: f64) -> Mod {
     if (mult - 1.0).abs() < 1e-12 {
         return modifier;
     }
     let name = modifier.name.clone();
-    let mut temp = ModDB::with_parent(&env.db);
+    let mut temp = ModDB::with_parent(parent);
     temp.scale_add_list(&[modifier], mult);
     let mut out = None;
     temp.visit_mods(&name, &mut |m| {
