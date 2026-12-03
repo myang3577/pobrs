@@ -337,6 +337,7 @@ fn gem_entry(skill_id: &str, quality: u32) -> GemSpec {
         gem_id: None,
         variant_id: None,
         level: Some(1),
+        corrupt_level: 0,
         quality: Some(quality),
         quality_id: None,
         enabled: true,
