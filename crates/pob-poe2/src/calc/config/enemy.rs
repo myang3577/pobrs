@@ -426,7 +426,8 @@ fn apply_chill_debuff(
         .add_mod(Mod::number("Multiplier:ChillEffect", ModType::Base, mag));
 }
 
-fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
+/// Stacks of Shock on the enemy, limited by `ShockStacksMax` (`CalcPerform.lua:3304`).
+pub(in crate::calc) fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
     if !env.db.flag(&["ShockCanStack"], cfg) {
         return 1.0;
     }
