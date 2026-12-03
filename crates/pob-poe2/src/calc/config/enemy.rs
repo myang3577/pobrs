@@ -35,6 +35,12 @@ pub(super) fn apply_enemy_config(env: &mut Env, constants: Option<&GameConstants
     };
     env.enemy_level = enemy_level;
     seed_enemy_base(env, constants, &boss, enemy_level);
+    // `CalcSetup.lua:103` adds it to every actor database; only the enemy one is read.
+    env.enemy_db.add_mod(
+        Mod::number("HeavyStunBuildup", ModType::More, 50.0)
+            .with_source("Base")
+            .with_tag(ModTag::condition("Dazed")),
+    );
     apply_enemy_inputs(env);
 }
 

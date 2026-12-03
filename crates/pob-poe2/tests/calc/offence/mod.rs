@@ -9,5 +9,6 @@ pub(crate) mod leech_and_crit;
 pub(crate) mod projectile_distance_ramp;
 pub(crate) mod shield_attack_time;
 pub(crate) mod speed_weapon_and_recharge;
+pub(crate) mod stun_buildup;
 pub(crate) mod totem_and_projectile_speed;
 pub(crate) mod totems;
