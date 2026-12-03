@@ -83,12 +83,14 @@ fn small_passive_effect(
         .iter()
         .filter(|id| !skipped.contains(id))
         .filter_map(|id| tree.node(*id))
-        .flat_map(|node| switched_node(doc, node).into_owned().stats)
-        .flat_map(|line| parse_mod_with_source(&line, "").mods)
-        .filter(|m| m.name == "SmallPassiveSkillEffect" && m.mod_type == ModType::Inc)
-        .filter_map(|m| match m.value {
-            ModValue::Number(value) => Some(value),
-            _ => None,
+        .map(|node| {
+            switched_node(doc, node)
+                .stats
+                .iter()
+                .flat_map(|line| parse_mod_with_source(line, "").mods)
+                .filter(|m| m.name == "SmallPassiveSkillEffect" && m.mod_type == ModType::Inc)
+                .filter_map(|m| m.value.as_number())
+                .sum::<f64>()
         })
         .sum()
 }

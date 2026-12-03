@@ -60,7 +60,8 @@ fn switchable_node() -> serde_json::Value {
         "grant_passive_points": 0,
         "options": {
             "Sorceress": { "name": "Spirit Pact", "stats": ["+30 to Spirit"] },
-            "Druid": { "name": "Natural Essence", "stats": ["+99 to Spirit"] }
+            "Druid": { "name": "Natural Essence", "stats": ["+99 to Spirit"] },
+            "Chronomancer": { "name": "Time Pact", "stats": ["+45 to Spirit"] }
         }
     })
 }
