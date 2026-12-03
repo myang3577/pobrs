@@ -216,15 +216,30 @@ enum SpiritSource {
     Base,
 }
 
+/// What an item is held as, for weapon-local mods and the quiver bonus.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    Weapon,
+    /// A quiver in the `Weapon 2` slot (`EffectOfBonusesFromQuiver`).
+    Quiver,
+    Other,
+}
+
 /// Facts about one item that decide where its modifier lines go.
 struct ItemContext {
     source: String,
     sockets: u32,
     is_armour: bool,
     is_shield: bool,
-    is_weapon: bool,
+    held: Held,
     spirit_source: SpiritSource,
     hand_condition: Option<&'static str>,
+}
+
+impl ItemContext {
+    fn is_weapon(&self) -> bool {
+        self.held == Held::Weapon
+    }
 }
 
 fn hand_condition_for_slot(slot: &str) -> Option<&'static str> {
@@ -285,7 +300,13 @@ fn apply_item(
         is_shield: base
             .and_then(|b| b.armour.as_ref())
             .is_some_and(|a| a.block_chance > 0.0),
-        is_weapon: base.is_some_and(|b| b.weapon.is_some()),
+        held: if base.is_some_and(|b| b.weapon.is_some()) {
+            Held::Weapon
+        } else if slot == "Weapon 2" && base.is_some_and(|b| b.item_type == "Quiver") {
+            Held::Quiver
+        } else {
+            Held::Other
+        },
         spirit_source,
         hand_condition: hand_condition_for_slot(slot),
     };
@@ -406,7 +427,7 @@ fn route_weapon_or_global(
     if is_local_item_mod(ctx, &m, locals, lower) {
         return;
     }
-    if ctx.is_weapon
+    if ctx.is_weapon()
         && m.name == "Accuracy"
         && m.mod_type == ModType::Base
         && m.flags.is_empty()
@@ -416,13 +437,29 @@ fn route_weapon_or_global(
     {
         locals.weapon_accuracy += val;
     }
-    if ctx.is_weapon
+    if ctx.is_weapon()
         && let Some(cond) = ctx.hand_condition
         && needs_hand_condition(&m)
     {
         m.tags.push(ModTag::condition(cond));
     }
+    if ctx.held == Held::Quiver {
+        env.gear.quiver_mods.push(m.clone());
+    }
     env.db.add_mod(m);
+}
+
+/// Adds the quiver modifiers again, scaled by `EffectOfBonusesFromQuiver`.
+pub(super) fn apply_quiver_bonus(env: &mut Env) {
+    let effect = env.db.sum(
+        ModType::Inc,
+        &["EffectOfBonusesFromQuiver"],
+        &EvalConfig::default(),
+    );
+    if effect != 0.0 {
+        let mods = std::mem::take(&mut env.gear.quiver_mods);
+        env.db.scale_add_list(&mods, effect / 100.0);
+    }
 }
 
 fn strip_bonded(text: &str) -> Option<&str> {

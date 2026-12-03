@@ -86,7 +86,7 @@ pub(super) fn is_local_item_mod(
     if is_local_req(m)
         || (ctx.is_armour && is_local_defence(m, lower))
         || (ctx.is_shield && is_local_block(m, lower))
-        || (ctx.is_weapon && is_local_weapon(m, lower))
+        || (ctx.is_weapon() && is_local_weapon(m, lower))
     {
         locals.add(m);
         return true;

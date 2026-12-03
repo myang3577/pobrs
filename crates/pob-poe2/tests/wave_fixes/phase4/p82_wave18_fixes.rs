@@ -1,0 +1,137 @@
+//! Regression tests for the p4-82 `PoE` 2 wave 18 review fixes and the quiver bonus.
+
+use serde_json::{Value, json};
+
+use super::super::wave7_helpers::num;
+use crate::common::{eval_build, map_entry, skill_def, skill_with_stat_map};
+
+const WEAPON: &str = r#""weapon": { "phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 120.0 }"#;
+
+fn base(name: &str, item_type: &str) -> Value {
+    let text = format!(
+        r#"{{ "name": "{name}", "item_type": "{item_type}", "tags": [], "req_level": 1,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, {WEAPON} }}"#
+    );
+    serde_json::from_str(&text).unwrap_or(Value::Null)
+}
+
+fn herald() -> Value {
+    skill_with_stat_map(
+        "HeraldOfThunderPlayer",
+        None,
+        &["Buff", "Attack", "Herald", "Area", "Lightning"],
+        &["attack", "area"],
+        &json!([{ "key": "radius_stat", "value": 20.0 }]),
+        &json!({ "radius_stat": map_entry("SkillData", "LIST", Some("radius"), 0) }),
+    )
+}
+
+fn herald_radius(weapon_base: &str, item_type: &str) -> Result<Option<f64>, String> {
+    let items = format!(
+        r#"<Items activeItemSet="1"><Item id="1">Rarity: NORMAL
+{weapon_base}
+{weapon_base}</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>"#
+    );
+    let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="HeraldOfThunderPlayer" skillId="HeraldOfThunderPlayer" level="1" enabled="true"/></Skill>"#;
+    let out = eval_build(
+        &json!([herald()]),
+        &json!([base(weapon_base, item_type)]),
+        &items,
+        block,
+        "",
+    )?;
+    Ok(out.number("AreaOfEffectRadius"))
+}
+
+#[test]
+fn herald_of_thunder_needs_a_compatible_weapon() -> Result<(), String> {
+    assert!(herald_radius("Test Bow", "Bow")?.is_some());
+    assert_eq!(herald_radius("Test Sceptre", "Sceptre")?, None);
+    Ok(())
+}
+
+#[test]
+fn support_mana_multiplier_floors_with_the_upstream_epsilon() -> Result<(), String> {
+    let stat_map = json!({
+        "mult_a": map_entry("SupportManaMultiplier", "MORE", None, 0),
+        "mult_b": map_entry("SupportManaMultiplier", "MORE", None, 0),
+    });
+    let mut skill = skill_with_stat_map(
+        "Costly",
+        None,
+        &["Spell"],
+        &["spell"],
+        &json!([{ "key": "mult_a", "value": 15.0 }, { "key": "mult_b", "value": 20.0 }]),
+        &stat_map,
+    );
+    skill["levels"][0]["cost"] = json!({ "Mana": 100.0 });
+    let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Costly" skillId="Costly" level="1" enabled="true"/></Skill>"#;
+    let out = eval_build(&json!([skill]), &json!([]), "", block, "")?;
+    // 1.15 * 1.20 is 1.3799999999999999 in floating point; upstream adds 0.0001 before the floor.
+    assert_eq!(num(&out, "ManaCost")?, 138.0);
+    Ok(())
+}
+
+#[test]
+fn herald_forced_mana_reservation_replaces_the_gem_value() -> Result<(), String> {
+    let mut skill = skill_def(
+        "HeraldReserve",
+        None,
+        &["HasReservation", "Herald"],
+        &[],
+        &json!([]),
+    );
+    skill["levels"][0]["reservation"] = json!({ "manaReservationPercent": 50.0 });
+    let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="HeraldReserve" skillId="HeraldReserve" level="1" enabled="true"/></Skill>"#;
+    let reserved = |config: &str| -> Result<f64, String> {
+        let cfg = format!(r#"<Input name="customMods" string="{config}"/>"#);
+        num(
+            &eval_build(&json!([skill]), &json!([]), "", block, &cfg)?,
+            "ManaReservedPercent",
+        )
+    };
+    let forced = reserved("Mana Reservation of Herald Skills is always 20%")?;
+    assert!((reserved("+0 to Strength")? - 50.0).abs() < 1.0);
+    assert!((forced - 20.0).abs() < 1.0, "{forced}");
+    Ok(())
+}
+
+#[test]
+fn quiver_bonus_effect_scales_quiver_modifiers() -> Result<(), String> {
+    let mut quiver = base("Test Quiver", "Quiver");
+    quiver["weapon"] = Value::Null;
+    let items = r#"<Items activeItemSet="1"><Item id="1">Rarity: RARE
+Dart
+Test Quiver
++20% to Cold Resistance</Item><ItemSet id="1"><Slot name="Weapon 2" itemId="1"/></ItemSet></Items>"#;
+    let skill = skill_def("Idle", None, &["OngoingSkill"], &[], &json!([]));
+    let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Idle" skillId="Idle" level="1" enabled="true"/></Skill>"#;
+    let life = |config: &str| -> Result<f64, String> {
+        let cfg = format!(r#"<Input name="customMods" string="{config}"/>"#);
+        num(
+            &eval_build(&json!([skill]), &json!([quiver]), items, block, &cfg)?,
+            "ColdResist",
+        )
+    };
+    let plain = life("+0 to Strength")?;
+    let boosted = life("50% increased bonuses gained from Equipped Quiver")?;
+    assert_eq!(boosted - plain, 10.0);
+    Ok(())
+}
+
+#[test]
+fn curse_effect_and_stun_recovery_lines_parse() {
+    for (line, name, value) in [
+        (
+            "30% reduced effect of Curses on you",
+            "CurseEffectOnSelf",
+            -30.0,
+        ),
+        ("20% increased Stun Recovery", "StunRecovery", 20.0),
+    ] {
+        let result = pob_poe2::mod_parser::parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        assert_eq!(result.mods[0].name, name, "{line}");
+        assert_eq!(result.mods[0].value.as_number(), Some(value), "{line}");
+    }
+}

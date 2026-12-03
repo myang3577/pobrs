@@ -167,6 +167,7 @@ pub(super) fn build_env(
     config::apply_config(&mut env, constants);
     tree::apply_pending_keystones(&mut env, tree_data);
     apply_gem_info(&mut env, doc, data);
+    items::apply_quiver_bonus(&mut env);
     env
 }
 
