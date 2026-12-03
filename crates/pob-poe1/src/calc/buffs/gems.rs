@@ -90,9 +90,10 @@ pub(in crate::calc) struct GemGroup<'a> {
     pub(in crate::calc) supports: Vec<GemEffect<'a>>,
 }
 
-/// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map` or is a Vaal buff.
+/// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map`
+/// (`hasGlobalEffect`, `Data.lua:74-79`). Skill types do not count.
 pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
-    let in_stat_map = skill.stat_sets.iter().any(|ss| {
+    skill.stat_sets.iter().any(|ss| {
         ss.stat_map.values().any(|mapping| {
             mapping
                 .mods
@@ -100,12 +101,7 @@ pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
                 .chain(mapping.groups.iter().flat_map(|g| &g.mods))
                 .any(|t| t.tags.iter().any(|tag| tag.tag_type == "GlobalEffect"))
         })
-    });
-    in_stat_map
-        || skill
-            .skill_types
-            .iter()
-            .any(|t| matches!(t.as_str(), "Aura" | "Buff" | "Herald" | "Banner" | "Vaal"))
+    })
 }
 
 pub(in crate::calc) fn resolve_gem_skills<'a>(

@@ -7,13 +7,14 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 
 use crate::synthetic;
-use crate::verify::{VerifyOptions, render_markdown, verify_corpus};
+use crate::verify::{DiffOptions, VerifyOptions, diff_build, render_markdown, verify_corpus};
 use crate::{GoldenSnapshot, ParityTolerance, build_scorecard, compare_snapshot, supports_game};
 
 const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synthetic --out <dir> \
     | verify --corpus <dir> \
     --data <dir> [--game poe1|poe2|all] [--include-synthetic] [--json <file>] \
-    [--markdown <file>] [--fail-under <percent>]]";
+    [--markdown <file>] [--fail-under <percent>] \
+    | diff --corpus <dir> --data <dir> --build <build_id> [--filter <substring>]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +50,7 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
         }
         [cmd, path] if cmd == "self-check" => run_self_check(Path::new(path)).map(CliOutcome::ok),
         [cmd, rest @ ..] if cmd == "verify" => run_verify(rest),
+        [cmd, rest @ ..] if cmd == "diff" => run_diff(rest),
         [cmd, flag, dir] if cmd == "generate-synthetic" && flag == "--out" => {
             run_generate_synthetic(Path::new(dir)).map(CliOutcome::ok)
         }
@@ -79,6 +81,30 @@ struct VerifyArgs {
     json: Option<PathBuf>,
     markdown: Option<PathBuf>,
     fail_under: Option<f64>,
+}
+
+/// Returns the value that follows `flag`.
+fn next_value<'a>(
+    iter: &mut std::slice::Iter<'a, OsString>,
+    flag: &OsString,
+) -> Result<&'a OsString, String> {
+    iter.next()
+        .ok_or_else(|| format!("missing value for {}\n{USAGE}", flag.to_string_lossy()))
+}
+
+/// Stores the value of `--corpus` or `--data`. Returns `false` for any other flag.
+fn set_path_flag(
+    flag: &OsString,
+    value: &OsString,
+    corpus: &mut Option<PathBuf>,
+    data: &mut Option<PathBuf>,
+) -> bool {
+    match flag.to_str() {
+        Some("--corpus") => *corpus = Some(PathBuf::from(value)),
+        Some("--data") => *data = Some(PathBuf::from(value)),
+        _ => return false,
+    }
+    true
 }
 
 fn parse_games(value: &str) -> Result<Vec<Game>, String> {
@@ -115,12 +141,11 @@ fn parse_verify_args(args: &[OsString]) -> Result<VerifyArgs, String> {
             include_synthetic = true;
             continue;
         }
-        let value = iter
-            .next()
-            .ok_or_else(|| format!("missing value for {}\n{USAGE}", flag.to_string_lossy()))?;
+        let value = next_value(&mut iter, flag)?;
+        if set_path_flag(flag, value, &mut corpus, &mut data) {
+            continue;
+        }
         match flag.to_str() {
-            Some("--corpus") => corpus = Some(PathBuf::from(value)),
-            Some("--data") => data = Some(PathBuf::from(value)),
             Some("--json") => json = Some(PathBuf::from(value)),
             Some("--markdown") => markdown = Some(PathBuf::from(value)),
             Some("--game") => games = parse_games(&value.to_string_lossy())?,
@@ -170,4 +195,35 @@ fn run_verify(args: &[OsString]) -> Result<CliOutcome, String> {
         text: markdown,
         success: report.is_clean() && meets_threshold,
     })
+}
+
+fn parse_diff_args(args: &[OsString]) -> Result<DiffOptions, String> {
+    let (mut corpus, mut data, mut build_id, mut filter) = (None, None, None, None);
+    let mut iter = args.iter();
+    while let Some(flag) = iter.next() {
+        let value = next_value(&mut iter, flag)?;
+        if set_path_flag(flag, value, &mut corpus, &mut data) {
+            continue;
+        }
+        match flag.to_str() {
+            Some("--build") => build_id = Some(value.to_string_lossy().into_owned()),
+            Some("--filter") => filter = Some(value.to_string_lossy().into_owned()),
+            _ => {
+                return Err(format!(
+                    "unknown argument {}\n{USAGE}",
+                    flag.to_string_lossy()
+                ));
+            }
+        }
+    }
+    Ok(DiffOptions {
+        corpus: corpus.ok_or_else(|| format!("missing --corpus\n{USAGE}"))?,
+        data: data.ok_or_else(|| format!("missing --data\n{USAGE}"))?,
+        build_id: build_id.ok_or_else(|| format!("missing --build\n{USAGE}"))?,
+        filter,
+    })
+}
+
+fn run_diff(args: &[OsString]) -> Result<CliOutcome, String> {
+    diff_build(&parse_diff_args(args)?).map(CliOutcome::ok)
 }

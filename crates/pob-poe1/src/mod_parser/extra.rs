@@ -398,6 +398,20 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
             )]
         },
     ),
+    (
+        "armour also applies to lightning damage taken from hits",
+        |_| {
+            vec![Mod::number(
+                "ArmourAppliesToLightningDamageTaken",
+                ModType::Base,
+                100.0,
+            )]
+        },
+    ),
+    (
+        "lightning resistance does not affect lightning damage taken",
+        |_| vec![Mod::flag("SelfIgnoreLightningResistance")],
+    ),
     ("chaos damage does not bypass energy shield", |_| {
         vec![Mod::flag("ChaosNotBypassEnergyShield")]
     }),

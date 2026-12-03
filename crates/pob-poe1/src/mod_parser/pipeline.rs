@@ -329,6 +329,10 @@ fn build(parts: &Parts) -> Vec<Mod> {
                     m.tags.clone_from(&parts.name_tags);
                     mods.push(wrap_aura_mod(m, "ExtraAura", true, outer_tags));
                 }
+                AuraWrap::EnemyModifier => {
+                    m.tags = [parts.name_tags.clone(), outer_tags].concat();
+                    mods.push(wrap_aura_mod(m, "EnemyModifier", false, Vec::new()));
+                }
                 AuraWrap::ExtraAuraEffect => {
                     m.tags = [parts.name_tags.clone(), outer_tags].concat();
                     mods.push(wrap_aura_mod(m, "ExtraAuraEffect", false, Vec::new()));

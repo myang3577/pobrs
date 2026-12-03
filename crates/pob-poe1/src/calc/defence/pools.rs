@@ -470,7 +470,15 @@ pub(super) fn taken_hit_from_damage(
     (sum, damages)
 }
 
-/// Helper for `EnemyDamageMult` in `CalcDefence.lua` line 3298.
-pub(super) fn enemy_damage_mult(enemy: &Enemy) -> f64 {
-    enemy.damage_mult
+/// `EnemyDamageMult` of a damage type: `calcLib.mod(enemyDB, nil, "Damage", ...)`
+/// (`CalcDefence.lua:1770`).
+pub(super) fn enemy_damage_mult(enemy: &Enemy, enemy_db: &dyn ModStore, kind: &str) -> f64 {
+    let cfg = EvalConfig::default();
+    let type_damage = format!("{kind}Damage");
+    let mut names = vec!["Damage", type_damage.as_str()];
+    if matches!(kind, "Fire" | "Cold" | "Lightning") {
+        names.push("ElementalDamage");
+    }
+    let inc = enemy_db.sum(ModType::Inc, &names, &cfg);
+    enemy.damage_mult * (1.0 + inc / 100.0) * enemy_db.more(&names, &cfg)
 }

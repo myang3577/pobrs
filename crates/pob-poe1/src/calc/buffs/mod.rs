@@ -67,6 +67,20 @@ fn decode_aura_entry(val: &ModValue) -> Option<(Mod, bool, bool)> {
     Some((inner, only_allies, not_buff))
 }
 
+/// Adds the `EnemyModifier` modifiers of the player to the enemy (`CalcPerform.lua`).
+pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    let mods: Vec<Mod> = env
+        .db
+        .list(&["EnemyModifier"], &cfg)
+        .iter()
+        .filter_map(|val| decode_aura_entry(val).map(|(m, _, _)| m))
+        .collect();
+    for m in mods {
+        env.enemy_db.add_mod(m);
+    }
+}
+
 /// Applies `ExtraAura` modifiers granted to the player and increments `BuffOnSelf`.
 pub(super) fn apply_extra_auras(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();

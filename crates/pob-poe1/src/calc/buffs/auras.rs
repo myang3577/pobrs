@@ -394,6 +394,8 @@ pub(in crate::calc) fn apply(
             f64::from(u32::try_from(active_heralds.len()).unwrap_or(u32::MAX)),
         );
     }
+    // Curse effect on the enemy must be known before the curses are scaled.
+    super::apply_enemy_modifiers(env);
     for group in groups {
         for active in &group.actives {
             let reserved = skill_effects(env, active, group, constants, &mut pass);
