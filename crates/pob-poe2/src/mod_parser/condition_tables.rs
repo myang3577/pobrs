@@ -34,6 +34,7 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("if you haven't been hit", "BeenHitRecently", true),
     ("while moving", "Moving", false),
     ("while shapeshifted", "Shapeshifted", false),
+    ("while channelling", "Channelling", false),
     (
         "if you have shapeshifted to human form recently",
         "ShapeshiftToHuman",

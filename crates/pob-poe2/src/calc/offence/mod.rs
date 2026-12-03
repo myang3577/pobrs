@@ -405,6 +405,9 @@ pub(super) fn apply_main_skill_hit_conditions(
         } else if has("spell") {
             env.db.state.set_condition("CastSpellRecently", true);
         }
+        if setup.types.contains("Channel") {
+            env.db.state.set_condition("Channelling", true);
+        }
     }
     if has("hit") && !has("trap") && !has("mine") && !has("totem") {
         env.db.state.set_condition("HitRecently", true);

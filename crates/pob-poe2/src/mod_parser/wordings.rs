@@ -84,6 +84,27 @@ fn parse_presence_exposure(lower: &str) -> Option<ParseResult> {
     ))
 }
 
+/// Parses `#% of [spell] mana cost[s] converted to life cost[s]` (`ModParser.lua:221-222`).
+fn parse_mana_cost_converted_to_life(lower: &str) -> Option<ParseResult> {
+    let (num, rest) = lower.split_once("% of ")?;
+    let mut hybrid = Mod::number(
+        "HybridManaAndLifeCost_Life",
+        ModType::Base,
+        num.parse().ok()?,
+    );
+    match rest {
+        "spell mana cost converted to life cost" => {
+            hybrid = hybrid.with_tag(ModTag::SkillType {
+                skill_type: skill_type_id("Spell"),
+                neg: false,
+            });
+        }
+        "skill mana costs converted to life costs" => {}
+        _ => return None,
+    }
+    Some(parsed(vec![hybrid]))
+}
+
 /// Parses the Unleash seal wordings (`ModParser.lua:6097-6098`).
 fn parse_seals(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("skills supported by unleash have ")?;
@@ -398,6 +419,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_close_range_accuracy(lower))
         .or_else(|| parse_blind_effect(lower))
         .or_else(|| parse_presence_exposure(lower))
+        .or_else(|| parse_mana_cost_converted_to_life(lower))
         .or_else(|| parse_seals(lower))
         .or_else(|| parse_debuff_expiration(lower))
         .or_else(|| parse_extra_passive_points(lower))
