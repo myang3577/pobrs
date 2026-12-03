@@ -51,6 +51,39 @@ fn parse_blind_effect(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses `enemies in your presence have [fire|cold|lightning] exposure` (`ModParser.lua:3448`,
+/// `4376`). The exposure is 20 and counts the enemy as in the presence of the player.
+fn parse_presence_exposure(lower: &str) -> Option<ParseResult> {
+    let kind = lower
+        .strip_prefix("enemies in your presence have ")?
+        .strip_suffix("exposure")?
+        .trim();
+    let elements: &[&str] = match kind {
+        "" => &["Fire", "Cold", "Lightning"],
+        "fire" => &["Fire"],
+        "cold" => &["Cold"],
+        "lightning" => &["Lightning"],
+        _ => return None,
+    };
+    Some(parsed(
+        elements
+            .iter()
+            .map(|element| {
+                let inner = BTreeMap::from([
+                    (
+                        "name".to_owned(),
+                        ModValue::Text(format!("{element}Exposure")),
+                    ),
+                    ("type".to_owned(), ModValue::Text("BASE".to_owned())),
+                    ("value".to_owned(), ModValue::Number(20.0)),
+                ]);
+                let entry = BTreeMap::from([("mod".to_owned(), ModValue::ListEntry(inner))]);
+                Mod::new("EnemyModifier", ModType::List, ModValue::ListEntry(entry))
+            })
+            .collect(),
+    ))
+}
+
 /// Parses the Unleash seal wordings (`ModParser.lua:6097-6098`).
 fn parse_seals(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("skills supported by unleash have ")?;
@@ -364,6 +397,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
         .or_else(|| parse_close_range_accuracy(lower))
         .or_else(|| parse_blind_effect(lower))
+        .or_else(|| parse_presence_exposure(lower))
         .or_else(|| parse_seals(lower))
         .or_else(|| parse_debuff_expiration(lower))
         .or_else(|| parse_extra_passive_points(lower))

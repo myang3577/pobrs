@@ -20,7 +20,9 @@ mod tables;
 mod wordings;
 
 use crate::calc::skill_type_id;
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
+use pob_core::mod_db::{
+    KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag, StatThresholdTag,
+};
 
 use ailment_names::AILMENT_NAMES;
 pub use cache::parse_shared;
@@ -224,6 +226,12 @@ fn own_names(form: &Form) -> Option<(Vec<Mod>, KeywordFlags)> {
     }
 }
 
+/// Suffixes that need a skill with a life cost (`ModParser.lua:1708-1709`).
+const LIFE_COST_SUFFIXES: [(&str, KeywordFlags); 2] = [
+    (" with skills that cost life", KeywordFlags::NONE),
+    (" with spells that cost life", KeywordFlags::SPELL),
+];
+
 /// Reads condition and keyword phrases after the stat name and applies them to `mods`.
 fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFlags) -> String {
     let mut keywords = keyword_flags;
@@ -235,6 +243,18 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         });
         let rest_len = rest.len();
         line.truncate(rest_len);
+    }
+    for (suffix, flags) in LIFE_COST_SUFFIXES {
+        if let Some(rest) = line.strip_suffix(suffix) {
+            keywords |= flags;
+            tags.push(ModTag::StatThreshold(StatThresholdTag {
+                stat: "LifeCost".to_owned(),
+                threshold: 1.0,
+                upper: false,
+            }));
+            let rest_len = rest.len();
+            line.truncate(rest_len);
+        }
     }
     if let Some((flags, rest)) = scan(&line, KEYWORDS) {
         keywords |= *flags;

@@ -1,0 +1,101 @@
+//! Minions in the presence of the player, and the effects that count them (`CalcPerform.lua:1351`).
+
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
+
+use crate::calc::setup::Env;
+
+/// Highest limit of each minion type that an enabled skill summons.
+pub(in crate::calc) type MinionLimits = BTreeMap<&'static str, f64>;
+
+/// Minion limit stats of `Minions.lua` (`minionData.limit`).
+const MINION_LIMITS: [&str; 10] = [
+    "ActiveLivingLightningLimit",
+    "ActiveRagingSpiritLimit",
+    "ActiveSkeletonLimit",
+    "ActiveUnearthBoneConstructLimit",
+    "ActiveZombieLimit",
+    "AzmerianSwarmLimit",
+    "BeetleLimit",
+    "HyenaLimit",
+    "WardboundLimit",
+    "WolfLimit",
+];
+
+/// Records the minion limit of a skill that summons minions (`CalcPerform.lua:1351-1353`).
+pub(in crate::calc) fn collect_minion_limits(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    limits: &mut MinionLimits,
+) {
+    for name in MINION_LIMITS {
+        let base = skill_db.sum(ModType::Base, &[name], cfg);
+        if base == 0.0 {
+            continue;
+        }
+        let limit = if let Some(ModValue::Number(value)) = env.db.override_val(&[name], cfg) {
+            value
+        } else {
+            let scaled = base
+                * (1.0 + skill_db.sum(ModType::Inc, &[name], cfg) / 100.0)
+                * skill_db.more(&[name], cfg);
+            scaled * skill_db.more(&["ActiveMinionLimit"], cfg)
+        };
+        let entry = limits.entry(name).or_insert(0.0);
+        *entry = entry.max(limit.floor());
+    }
+}
+
+/// Counts each minion type once for the minions in the presence of the player.
+pub(in crate::calc) fn apply_minion_limits(env: &mut Env, limits: MinionLimits) {
+    for limit in limits.into_values() {
+        env.db.add_list(&[
+            Mod::number("Multiplier:SummonedMinion", ModType::Base, limit),
+            Mod::number("Multiplier:MinionPresenceCount", ModType::Base, limit),
+        ]);
+    }
+}
+
+/// Replaces `Multiplier` tags that read the player (`actor = "player"`) with their value. The
+/// enemy store has no player actor, so the tag cannot resolve later. `limitVar` reads from the
+/// modifiers of the same effect, as upstream reads it from the enemy store.
+pub(in crate::calc) fn resolve_player_multipliers(env: &Env, mods: &mut [Mod]) {
+    let cfg = EvalConfig::default();
+    let limits: BTreeMap<String, f64> = mods
+        .iter()
+        .filter_map(|m| {
+            let name = m.name.strip_prefix("Multiplier:")?;
+            Some((name.to_owned(), m.value.as_number()?))
+        })
+        .collect();
+    for m in mods.iter_mut() {
+        let Some(pos) = m.tags.iter().position(|tag| {
+            matches!(tag, ModTag::Multiplier(t) if t.actor.as_deref() == Some("player")
+                && t.var_list.is_empty() && t.div.is_none() && t.div_var.is_none()
+                && !t.invert && t.base == 0.0)
+        }) else {
+            continue;
+        };
+        let (ModTag::Multiplier(tag), ModValue::Number(value)) =
+            (m.tags.remove(pos), m.value.clone())
+        else {
+            continue;
+        };
+        let count = env.db.get_multiplier(&tag.var, &cfg).floor();
+        let mut scaled = value * count;
+        let limit = tag.limit.or_else(|| {
+            let var = tag.limit_var.as_deref()?;
+            limits.get(var).copied()
+        });
+        if let Some(limit) = limit {
+            scaled = if tag.limit_total {
+                scaled.min(limit)
+            } else {
+                value * count.min(limit)
+            };
+        }
+        m.value = ModValue::Number(scaled);
+    }
+}

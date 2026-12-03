@@ -18,15 +18,19 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
         let Some(ModValue::ListEntry(inner)) = outer.get("mod") else {
             continue;
         };
-        // The parser only emits increased modifiers here.
         let (Some(ModValue::Text(name)), Some(ModValue::Number(value))) =
             (inner.get("name"), inner.get("value"))
         else {
             continue;
         };
+        // The parser emits increased modifiers, and base ones for exposure.
+        let mod_type = match inner.get("type") {
+            Some(ModValue::Text(kind)) if kind == "BASE" => ModType::Base,
+            _ => ModType::Inc,
+        };
         let source = entry.source_mod.source.clone().unwrap_or_default();
         env.enemy_db
-            .add_mod(Mod::number(name, ModType::Inc, *value).with_source(&source));
+            .add_mod(Mod::number(name, mod_type, *value).with_source(&source));
     }
     // `CalcSetup.lua:87`: the Blind flag follows the Blinded condition, set by config or modifiers.
     env.enemy_db.add_mod(
