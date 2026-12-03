@@ -133,6 +133,7 @@ pub(super) static PRE_FLAG_SUBJECTS: &[(&str, u64)] = &[
     ("mace or sceptre attacks ", MACE),
     ("attacks with melee weapons ", WEAPON_MELEE),
     ("attacks with ranged weapons ", WEAPON_RANGED),
+    ("spells ", SPELL),
 ];
 
 /// Prefix phrases that need no verb (`preFlagList`).
@@ -170,7 +171,15 @@ pub(super) fn pre_flag_subject(line: &str) -> Option<(u64, u64, usize)> {
         ["have ", "deal "]
             .into_iter()
             .find(|v| rest.starts_with(v))
-            .map(str::len)
+            .map(|verb| {
+                // `have a 10% chance` skips the article (`[hd][ae][va][el] a? ?`).
+                verb.len()
+                    + if rest[verb.len()..].starts_with("a ") {
+                        2
+                    } else {
+                        0
+                    }
+            })
     };
     let flags = PRE_FLAG_SUBJECTS.iter().find_map(|(subject, flags)| {
         let used = subject.len() + verb_len(line.strip_prefix(subject)?)?;
