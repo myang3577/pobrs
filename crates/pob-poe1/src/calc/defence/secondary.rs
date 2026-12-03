@@ -26,12 +26,6 @@ struct Block {
 
 fn attack_block(env: &Env<'_>, max: f64, shield: f64) -> Block {
     let cfg = cfg();
-    if flag(env, "CannotBlockAttacks") {
-        return Block {
-            chance: 0.0,
-            over_cap: 0.0,
-        };
-    }
     if flag(env, "MaxBlockIfNotBlockedRecently") {
         return Block {
             chance: max,
@@ -314,11 +308,8 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let proj_inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
     let proj_more = env.db.more(&["BlockChance"], &cfg);
     let proj_extra = env.db.sum(ModType::Base, &["ProjectileBlockChance"], &cfg);
-    let proj_block = if flag(env, "CannotBlockAttacks") {
-        0.0
-    } else {
-        (block.chance + round(proj_extra * (1.0 + proj_inc / 100.0) * proj_more)).min(max)
-    };
+    let proj_block =
+        (block.chance + round(proj_extra * (1.0 + proj_inc / 100.0) * proj_more)).min(max);
     let spell_proj_block = if flag(env, "CannotBlockSpells") {
         0.0
     } else if flag(env, "MaxSpellBlockIfNotBlockedRecently") {
@@ -333,10 +324,18 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             .min(spell_max)
             .max(0.0)
     };
+    // Upstream zeroes the attack block only after spell block used it.
+    let cannot_block_attacks = flag(env, "CannotBlockAttacks");
+    let (block_chance, proj_block) = if cannot_block_attacks {
+        env.db.state.set_stat("BlockChance", 0.0);
+        (0.0, 0.0)
+    } else {
+        (block.chance, proj_block)
+    };
     out.set("BlockChanceMax", max);
     out.set("SpellBlockChanceMax", spell_max);
     out.set("ShieldBlockChance", shield);
-    out.set("BlockChance", block.chance);
+    out.set("BlockChance", block_chance);
     out.set("ProjectileBlockChance", proj_block);
     out.set("SpellBlockChance", spell.chance);
     out.set("SpellProjectileBlockChance", spell_proj_block);
@@ -347,7 +346,7 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     set_effective_blocks(
         env,
         &cfg,
-        [block.chance, proj_block, spell.chance, spell_proj_block],
+        [block_chance, proj_block, spell.chance, spell_proj_block],
         out,
     );
     let base_suppress = spell_suppression(env, &cfg, out);

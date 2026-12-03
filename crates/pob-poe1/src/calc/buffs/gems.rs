@@ -401,11 +401,29 @@ fn gem_property(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>, key: &s
         _ => has_type(word),
     };
     let name = skill.name.to_lowercase();
-    // A multi-word keyword such as "lightning spell" needs every word to match. Transfigured
-    // skills match the name of their base gem.
+    let plain_name = name.strip_prefix("vaal ").unwrap_or(&name);
+    // Transfigured gems have the id of their base gem plus an `Alt<letter>` suffix.
+    let base_id = skill
+        .id
+        .strip_suffix(|c: char| c.is_ascii_uppercase())
+        .and_then(|id| id.strip_suffix("Alt"))
+        .map(str::to_ascii_lowercase);
+    let is_base_name = |keyword: &str| {
+        base_id.as_deref().is_some_and(|id| {
+            let squashed: String = keyword
+                .chars()
+                .filter(char::is_ascii_alphanumeric)
+                .collect();
+            squashed == id
+        })
+    };
+    // A multi-word keyword such as "lightning spell" needs every word to match. The name tests
+    // match `calcLib.gemIsType`: the gem name, the name without "vaal ", or the base gem.
     let matches = |keyword: &str| {
         keyword == "all"
-            || name.starts_with(keyword)
+            || keyword == name
+            || keyword == plain_name
+            || is_base_name(keyword)
             || keyword.split_whitespace().all(word_matches)
     };
     let cfg = EvalConfig {
@@ -465,6 +483,7 @@ pub(in crate::calc) fn support_gem_bonus(db: &dyn ModStore, cfg: &EvalConfig, ke
 
 #[cfg(test)]
 mod tests {
+    use pob_core::mod_db::ModDB;
     use serde_json::json;
 
     use super::*;
@@ -492,5 +511,49 @@ mod tests {
         )]))));
         assert!(!has_global_effect(&skill(&json!([base_mod("Condition")]))));
         assert!(!has_global_effect(&skill(&json!([]))));
+    }
+
+    fn named(id: &str, name: &str, is_support: bool, types: &[&str]) -> SkillDef {
+        let mut def = skill(&json!([]));
+        def.id = id.into();
+        def.name = name.into();
+        def.is_support = is_support;
+        def.skill_types = types.iter().map(|t| (*t).to_owned()).collect();
+        def
+    }
+
+    fn level_bonus_of(line: &str, def: &SkillDef) -> u32 {
+        let mut db = ModDB::new();
+        db.add_list(&crate::mod_parser::parse_mod(line).mods);
+        level_bonus(&db, def, None)
+    }
+
+    #[test]
+    fn gem_level_keywords_exclude_supports_and_name_prefixes() {
+        let fire_support = named("SupportFirePen", "Fire Penetration", true, &["Fire"]);
+        let echo = named("SupportSpellEcho", "Spell Echo", true, &[]);
+        let fireball = named("Fireball", "Fireball", false, &["Fire", "Spell"]);
+        for line in [
+            "+1 to Level of all Fire Skill Gems",
+            "+1 to Level of all Skill Gems",
+        ] {
+            assert_eq!(level_bonus_of(line, &fire_support), 0, "{line}");
+            assert_eq!(level_bonus_of(line, &echo), 0, "{line}");
+            assert_eq!(level_bonus_of(line, &fireball), 1, "{line}");
+        }
+    }
+
+    #[test]
+    fn gem_level_name_keyword_matches_exact_vaal_and_transfigured_names() {
+        let line = "+1 to Level of all Arc Gems";
+        assert_eq!(level_bonus_of(line, &named("Arc", "Arc", false, &[])), 1);
+        assert_eq!(
+            level_bonus_of(line, &named("VaalArc", "Vaal Arc", false, &[])),
+            1
+        );
+        let alt = named("ArcAltX", "Arc of Surging", false, &[]);
+        assert_eq!(level_bonus_of(line, &alt), 1);
+        let other = named("Arctic", "Arctic Armour", false, &[]);
+        assert_eq!(level_bonus_of(line, &other), 0);
     }
 }

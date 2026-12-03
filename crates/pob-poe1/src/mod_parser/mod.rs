@@ -22,6 +22,7 @@ mod tags;
 mod utility_specials;
 
 use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use pob_core::mod_db::Mod;
 
@@ -79,31 +80,41 @@ pub fn parse_keystone(name: &str) -> Option<ParseResult> {
     Some(result)
 }
 
-/// Parser with a line cache (`PoB` `parseModCache`).
-#[derive(Debug, Default)]
-pub struct ModParser {
-    cache: HashMap<String, ParseResult>,
+/// Parse results by line, shared by all parsers (`PoB` `parseModCache`). A result depends only on
+/// the line, so one recalculation reuses what an earlier one parsed.
+static PARSE_CACHE: LazyLock<RwLock<HashMap<String, Arc<ParseResult>>>> =
+    LazyLock::new(RwLock::default);
+
+/// Parses `line`, reusing the cached result for a line seen before.
+#[must_use]
+pub fn parse_cached(line: &str) -> Arc<ParseResult> {
+    let read = PARSE_CACHE.read().unwrap_or_else(PoisonError::into_inner);
+    if let Some(hit) = read.get(line) {
+        return Arc::clone(hit);
+    }
+    drop(read);
+    let result = Arc::new(parse_mod(line));
+    PARSE_CACHE
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(line.to_owned(), Arc::clone(&result));
+    result
 }
 
+/// Parser that reuses the parse results of lines seen before.
+#[derive(Debug, Default)]
+pub struct ModParser;
+
 impl ModParser {
-    /// Creates a parser with an empty cache.
+    /// Creates a parser.
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        Self
     }
 
     /// Parses `line`, reusing the cached result for a line seen before.
     pub fn parse(&mut self, line: &str) -> ParseResult {
-        self.cache
-            .entry(line.to_owned())
-            .or_insert_with(|| parse_mod(line))
-            .clone()
-    }
-
-    /// Returns the number of cached lines.
-    #[must_use]
-    pub fn cached_lines(&self) -> usize {
-        self.cache.len()
+        ParseResult::clone(&parse_cached(line))
     }
 }
 
