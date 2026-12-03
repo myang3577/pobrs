@@ -1,0 +1,83 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { BuildView } from "../backend/types";
+
+type SortKey = "name" | "type" | "value";
+
+interface CalcRow {
+  readonly name: string;
+  readonly type: "flag" | "number" | "text";
+  readonly value: string;
+  readonly sortValue: number | string;
+}
+
+interface SortState {
+  readonly key: SortKey;
+  readonly descending: boolean;
+}
+
+function numberRow(name: string, value: number | null): CalcRow {
+  return {
+    name,
+    sortValue: value ?? Number.NEGATIVE_INFINITY,
+    type: "number",
+    value: String(value ?? "—"),
+  };
+}
+
+function flagRow(name: string, value: boolean): CalcRow {
+  return { name, sortValue: String(value), type: "flag", value: String(value) };
+}
+
+function textRow(name: string, value: string): CalcRow {
+  return { name, sortValue: value, type: "text", value };
+}
+
+/** Rows for every emitted stat, flag, and string. */
+function calcRows(build: BuildView | undefined): CalcRow[] {
+  if (build === undefined) {
+    return [];
+  }
+  return [
+    ...Object.entries(build.stats).map(([name, value]) => numberRow(name, value)),
+    ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),
+    ...Object.entries(build.strings).map(([name, value]) => textRow(name, value)),
+  ];
+}
+
+function compareRows(left: CalcRow, right: CalcRow, key: SortKey): number {
+  if (key !== "value") {
+    return left[key].localeCompare(right[key]);
+  }
+  if (typeof left.sortValue === "number" && typeof right.sortValue === "number") {
+    return left.sortValue - right.sortValue;
+  }
+  return String(left.sortValue).localeCompare(String(right.sortValue));
+}
+
+function matchesQuery(row: CalcRow, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  return needle === "" || `${row.name} ${row.value}`.toLowerCase().includes(needle);
+}
+
+function sortSign(sort: SortState): number {
+  if (sort.descending) {
+    return -1;
+  }
+  return 1;
+}
+
+/** Rows that match the query, in the sort order. */
+function visibleCalcRows(rows: readonly CalcRow[], query: string, sort: SortState): CalcRow[] {
+  const direction = sortSign(sort);
+  return rows
+    .filter((row) => matchesQuery(row, query))
+    .toSorted((left, right) => compareRows(left, right, sort.key) * direction);
+}
+
+export { calcRows, visibleCalcRows };
+export type { SortKey, SortState };

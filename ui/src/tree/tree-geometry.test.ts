@@ -1,0 +1,51 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import { describe, expect, it } from "vitest";
+import { findNodeAt, fitTransform, panBy, zoomAt } from "./tree-geometry";
+import type { TreeNodeView } from "../backend/types";
+
+function node(id: number, x: number, y: number): TreeNodeView {
+  return { id, kind: "normal", name: `n${id}`, stats: [], x, y };
+}
+
+const NODES = [node(1, -1000, -500), node(2, 1000, 500)];
+const SIZE = { height: 400, width: 400 };
+
+describe("tree geometry", () => {
+  it("fits all nodes inside the canvas", () => {
+    const view = fitTransform(NODES, SIZE);
+    for (const item of NODES) {
+      const sx = item.x * view.scale + view.offsetX;
+      const sy = item.y * view.scale + view.offsetY;
+      expect(sx).toBeGreaterThanOrEqual(0);
+      expect(sx).toBeLessThanOrEqual(SIZE.width);
+      expect(sy).toBeGreaterThanOrEqual(0);
+      expect(sy).toBeLessThanOrEqual(SIZE.height);
+    }
+  });
+
+  it("keeps the point under the cursor fixed while zooming", () => {
+    const view = fitTransform(NODES, SIZE);
+    const zoomed = zoomAt(view, 1.5, { x: 120, y: 80 });
+    expect((120 - zoomed.offsetX) / zoomed.scale).toBeCloseTo((120 - view.offsetX) / view.scale);
+    expect((80 - zoomed.offsetY) / zoomed.scale).toBeCloseTo((80 - view.offsetY) / view.scale);
+  });
+
+  it("limits the zoom range", () => {
+    const view = fitTransform(NODES, SIZE);
+    expect(zoomAt(view, 1e9, { x: 0, y: 0 }).scale).toBe(2);
+    expect(zoomAt(view, 1e-9, { x: 0, y: 0 }).scale).toBe(0.01);
+  });
+
+  it("pans by the pointer movement", () => {
+    const view = panBy({ offsetX: 5, offsetY: 6, scale: 1 }, { x: 10, y: 10 }, { x: 20, y: 8 });
+    expect([view.offsetX, view.offsetY]).toStrictEqual([15, 4]);
+  });
+
+  it("finds the node under a point and nothing elsewhere", () => {
+    const view = { offsetX: 0, offsetY: 0, scale: 1 };
+    expect(findNodeAt(NODES, view, { x: 1000, y: 500 })?.id).toBe(2);
+    expect(findNodeAt(NODES, view, { x: 0, y: 0 })).toBeUndefined();
+  });
+});

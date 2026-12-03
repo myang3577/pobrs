@@ -66,8 +66,13 @@ pub fn evaluate_build(
     }
     match doc.game {
         Game::Poe1 => {
-            let out = pob_poe1::calc::calculate_build(doc, &bundle.tree, &bundle.data)
-                .map_err(|err| AppError::Calc(err.to_string()))?;
+            let out = pob_poe1::calc::calculate_build_with_constants(
+                doc,
+                &bundle.tree,
+                &bundle.data,
+                bundle.constants.as_ref(),
+            )
+            .map_err(|err| AppError::Calc(err.to_string()))?;
             Ok(UnifiedCalcOutput {
                 game: Game::Poe1,
                 stats: out.stats,
@@ -77,7 +82,15 @@ pub fn evaluate_build(
             })
         }
         Game::Poe2 => {
-            let result = pob_poe2::calc::calculate_build(doc, &bundle.tree, &bundle.data);
+            let result = match bundle.constants.as_ref() {
+                Some(constants) => pob_poe2::calc::calculate_build_with_constants(
+                    doc,
+                    &bundle.tree,
+                    &bundle.data,
+                    constants,
+                ),
+                None => pob_poe2::calc::calculate_build(doc, &bundle.tree, &bundle.data),
+            };
             Ok(UnifiedCalcOutput {
                 game: Game::Poe2,
                 stats: result.output.numbers,

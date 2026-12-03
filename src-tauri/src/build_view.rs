@@ -1,0 +1,207 @@
+//! Read-only view of the active build for the desktop UI.
+
+use std::collections::BTreeMap;
+
+use pob_app::UnifiedCalcOutput;
+use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup};
+use serde::Serialize;
+
+/// A gem in a skill group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GemView {
+    /// Display name.
+    pub name_spec: String,
+    /// Gem level.
+    pub level: Option<u32>,
+    /// Gem quality.
+    pub quality: Option<u32>,
+    /// Whether the gem is enabled.
+    pub enabled: bool,
+    /// Gem count.
+    pub count: u32,
+}
+
+/// A skill group of the active skill set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SkillGroupView {
+    /// Whether the group is enabled.
+    pub enabled: bool,
+    /// Item slot name.
+    pub slot: Option<String>,
+    /// User label.
+    pub label: Option<String>,
+    /// Gems in file order.
+    pub gems: Vec<GemView>,
+}
+
+/// An item assigned to a slot of the active item set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ItemView {
+    /// Slot name, for example `Weapon 1`.
+    pub slot: String,
+    /// Name and base lines of the item, without the `Rarity:` line.
+    pub title: String,
+    /// Raw item text.
+    pub raw: String,
+}
+
+/// A saved config input of the active config set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ConfigView {
+    /// Option name.
+    pub name: String,
+    /// Value as text.
+    pub value: String,
+}
+
+/// Everything the UI shows about the active build.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BuildView {
+    /// Game of the build.
+    pub game: Game,
+    /// Class name.
+    pub class_name: Option<String>,
+    /// Ascendancy name.
+    pub ascend_class_name: Option<String>,
+    /// Character level.
+    pub level: u32,
+    /// Whether the build was calculated. `false` when no game data is loaded.
+    pub evaluated: bool,
+    /// Messages about input that the calculation could not use.
+    pub warnings: Vec<String>,
+    /// Numeric stats.
+    pub stats: BTreeMap<String, f64>,
+    /// Boolean stats.
+    pub flags: BTreeMap<String, bool>,
+    /// Text stats.
+    pub strings: BTreeMap<String, String>,
+    /// Skill groups.
+    pub skills: Vec<SkillGroupView>,
+    /// Equipped items.
+    pub items: Vec<ItemView>,
+    /// Config inputs.
+    pub config: Vec<ConfigView>,
+    /// Build notes.
+    pub notes: String,
+    /// Allocated passive node ids of the active tree spec.
+    pub allocated_nodes: Vec<u32>,
+}
+
+/// Picks the entry with the active id. Falls back to the first entry, as upstream does.
+fn active_by_id<T>(entries: &[T], active: u32, id: impl Fn(&T) -> u32) -> Option<&T> {
+    entries
+        .iter()
+        .find(|entry| id(entry) == active)
+        .or_else(|| entries.first())
+}
+
+fn gem_view(gem: &GemSpec) -> GemView {
+    GemView {
+        name_spec: gem.name_spec.clone(),
+        level: gem.level,
+        quality: gem.quality,
+        enabled: gem.enabled,
+        count: gem.count,
+    }
+}
+
+fn skill_group_view(group: &SkillGroup) -> SkillGroupView {
+    SkillGroupView {
+        enabled: group.enabled,
+        slot: group.slot.clone(),
+        label: group.label.clone(),
+        gems: group.gems.iter().map(gem_view).collect(),
+    }
+}
+
+/// Returns the item name lines. Item text starts with `Rarity:`, then name and base lines.
+fn item_title(raw: &str) -> String {
+    let lines: Vec<&str> = raw
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("Rarity:"))
+        .collect();
+    lines
+        .iter()
+        .take(2)
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" — ")
+}
+
+fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
+    let Some(set) = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id) else {
+        return Vec::new();
+    };
+    set.slots
+        .iter()
+        .filter_map(|slot| {
+            let item = doc.items.iter().find(|item| item.id == slot.item_id)?;
+            Some(ItemView {
+                slot: slot.name.clone(),
+                title: item_title(&item.text),
+                raw: item.text.clone(),
+            })
+        })
+        .collect()
+}
+
+fn config_value(input: &ConfigInput) -> String {
+    match input {
+        ConfigInput::Bool { value, .. } => value.to_string(),
+        ConfigInput::Number { value, .. } => value.to_string(),
+        ConfigInput::Text { value, .. } => value.clone(),
+    }
+}
+
+fn config_view(doc: &BuildDocument) -> Vec<ConfigView> {
+    active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id).map_or_default(|set| {
+        set.inputs
+            .iter()
+            .map(|input| ConfigView {
+                name: input.name().to_owned(),
+                value: config_value(input),
+            })
+            .collect()
+    })
+}
+
+fn skills_view(doc: &BuildDocument) -> Vec<SkillGroupView> {
+    active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id)
+        .map_or_default(|set| set.groups.iter().map(skill_group_view).collect())
+}
+
+fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
+    // Spec ids are 1-based positions.
+    let index = usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0);
+    doc.specs
+        .get(index)
+        .or_else(|| doc.specs.first())
+        .map_or_default(|spec| spec.nodes.clone())
+}
+
+/// Builds the UI view of a build. `output` is `None` when the build was not calculated.
+#[must_use]
+pub(crate) fn build_view(doc: &BuildDocument, output: Option<UnifiedCalcOutput>) -> BuildView {
+    let evaluated = output.is_some();
+    let (stats, flags, strings, warnings) = output.map_or_else(Default::default, |out| {
+        (out.stats, out.flags, out.strings, out.warnings)
+    });
+    BuildView {
+        game: doc.game,
+        class_name: doc.meta.class_name.clone(),
+        ascend_class_name: doc.meta.ascend_class_name.clone(),
+        level: doc.meta.level,
+        evaluated,
+        warnings,
+        stats,
+        flags,
+        strings,
+        skills: skills_view(doc),
+        items: items_view(doc),
+        config: config_view(doc),
+        notes: doc.notes.clone().unwrap_or_default(),
+        allocated_nodes: allocated_nodes(doc),
+    }
+}
