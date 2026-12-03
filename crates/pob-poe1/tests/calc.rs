@@ -44,6 +44,7 @@ mod calc {
         mod gem_levels;
         mod imbued_supports;
         mod main_skill;
+        mod skill_parts;
         mod skill_types;
         mod triggers;
         mod weapon_swap;

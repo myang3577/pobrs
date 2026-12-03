@@ -2,13 +2,12 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ModDB, ModStore};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::super::gear::{active_item_lines, equipped};
+use super::super::gear::active_item_lines;
 use super::strip_prefix_ci;
-use crate::item::{ParseOptions, ParsedItem};
+use crate::item::ParsedItem;
 use crate::mod_parser::parse_stats_strings;
 
 pub(super) struct NodeIndex<'a> {
@@ -44,19 +43,15 @@ pub(super) fn add_node_stats(db: &mut ModDB<'static>, source: &str, stats: &[Str
 /// Nodes that item lines allocate: anoints (`Allocates <Notable>`) and the ascendancy notable of a
 /// Forbidden Flame/Flesh pair. The pair only counts when both jewels require the character class
 /// (`CalcSetup.lua:1442-1454`).
-pub(in crate::calc) fn granted_nodes<'a>(
-    doc: &BuildDocument,
-    spec: &TreeSpec,
+///
+/// `items` are the items that the build can use: a disallowed `Ring 3` or an abyssal jewel
+/// without a socket must already be removed, as for any other item mod.
+pub(in crate::calc) fn granted_nodes<'a, 'i>(
     tree: &'a PassiveTreeData,
     class_name: &str,
-    options: &ParseOptions,
-    ignore_jewel_limits: bool,
+    items: impl IntoIterator<Item = &'i ParsedItem>,
 ) -> Vec<&'a TreeNode> {
-    let items: Vec<ParsedItem> = equipped(doc, spec, options, ignore_jewel_limits)
-        .into_iter()
-        .map(|(_, raw)| ParsedItem::from_raw_item(raw, options))
-        .collect();
-    granted_from_items(&index_tree_nodes(tree), class_name, &items)
+    granted_from_items(&index_tree_nodes(tree), class_name, items)
 }
 
 /// One `Allocates <Notable>` line of an item.
@@ -94,10 +89,10 @@ struct ForbiddenSide<'a> {
     class: Option<&'a str>,
 }
 
-fn granted_from_items<'a>(
+fn granted_from_items<'a, 'i>(
     nodes: &NodeIndex<'a>,
     class_name: &str,
-    items: &[ParsedItem],
+    items: impl IntoIterator<Item = &'i ParsedItem>,
 ) -> Vec<&'a TreeNode> {
     let (mut flesh, mut flame) = (ForbiddenSide::default(), ForbiddenSide::default());
     let mut granted = Vec::new();

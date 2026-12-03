@@ -132,6 +132,7 @@ fn tree_granted_groups(
                 count: 1,
                 enable_global1: true,
                 enable_global2: true,
+                skill_part: None,
                 stat_set_indexes: BTreeMap::new(),
             };
             let mut group = existing.cloned().unwrap_or_else(|| SkillGroup {

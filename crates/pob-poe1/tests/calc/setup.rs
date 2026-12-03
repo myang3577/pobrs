@@ -157,3 +157,31 @@ fn anointed_notables_count_as_tree_modifiers() -> TestResult {
     assert_eq!(out.stat("Spec:LifeInc"), 12.0);
     Ok(())
 }
+
+#[test]
+fn ring_three_anoint_needs_the_extra_ring_slot() -> TestResult {
+    let gear = [Gear {
+        slot: "Ring 3",
+        text: item("Gold Ring", &["Allocates Vitality Notable"]),
+    }];
+    let notable = Node(
+        4,
+        "Vitality Notable",
+        "notable",
+        &["12% increased maximum Life"],
+    );
+    let extra_ring = Node(5, "Unseen Hand", "notable", &["+1 Ring Slot"]);
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    let nodes = [START_NODE, notable, extra_ring];
+    // The item in `Ring 3` is ignored, so it cannot grant the notable.
+    assert_eq!(run(&spec, &nodes)?.stat("Spec:LifeInc"), 0.0);
+    let spec = Spec {
+        nodes: &[5],
+        ..spec
+    };
+    assert_eq!(run(&spec, &nodes)?.stat("Spec:LifeInc"), 12.0);
+    Ok(())
+}

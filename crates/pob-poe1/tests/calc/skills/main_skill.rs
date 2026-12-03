@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, item, tree};
 
-use crate::calc::fixtures::{START_NODE, make_gem_def, make_spell_skill};
+use crate::calc::fixtures::{START_NODE, make_gem_def, make_spell_skill, make_spell_support};
 
 fn keyword_test_bundle_and_constants()
 -> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>> {
@@ -38,23 +38,12 @@ fn keyword_test_bundle_and_constants()
     bundle
         .gems
         .push(serde_json::from_value(make_gem_def("FireKwSupport", true))?);
-    bundle.skills.push(serde_json::from_value(json!({
-        "id": "FireKwSupport", "name": "FireKwSupport", "is_support": true, "cast_time": null,
-        "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
-        "skill_types": [], "require_skill_types": ["Spell"], "add_skill_types": [],
-        "exclude_skill_types": [],
-        "levels": [
-            {"level": 1, "level_requirement": 1, "crit_chance": null, "damage_effectiveness": null,
-             "base_multiplier": null, "attack_speed_multiplier": null, "cooldown": null,
-             "stored_uses": null, "cost": {}, "reservation": {}}
-        ],
-        "stat_sets": [{
-            "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
-            "stat_keys": ["support_fire_keyword_more"], "constant_stats": [],
-            "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1],
-                        "values": [100.0]}]
-        }]
-    }))?);
+    bundle
+        .skills
+        .push(serde_json::from_value(make_spell_support(
+            "FireKwSupport",
+            "support_fire_keyword_more",
+        ))?);
     // Round-trip through JSON so `GameDataBundle`'s internal lookup indices include added entries.
     let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
     Ok((bundle, consts))

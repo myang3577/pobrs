@@ -43,6 +43,8 @@ pub(in super::super) struct MainSkill<'a> {
     pub(super) enabled: bool,
     /// True for the off hand pass of a dual wielded attack (`OffHandAttack`).
     off_hand: bool,
+    /// Selected part of a multi-part skill (`skillPart`). `None` for single-part skills.
+    skill_part: Option<u32>,
     /// The active gem at its effective level.
     effect: GemEffect<'a>,
     /// Support gems of the socket group that can link to the skill.
@@ -69,6 +71,12 @@ fn group_parts<'a>(
         .collect();
     let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
     (actives, candidates)
+}
+
+/// The selected part of a multi-part skill, clamped to the part count (`CalcActiveSkill.lua:282`).
+/// Upstream leaves `skillPart` unset for skills with fewer than two parts.
+fn selected_part(skill: &SkillDef, spec: &GemSpec) -> Option<u32> {
+    (skill.part_count > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count))
 }
 
 fn build_active_skill<'a>(
@@ -100,6 +108,7 @@ fn build_active_skill<'a>(
         is_default_attack: false,
         enabled: true,
         off_hand: false,
+        skill_part: selected_part(skill, spec),
         effect: GemEffect {
             skill,
             level: gem_level,
@@ -167,6 +176,7 @@ impl<'a> MainSkill<'a> {
             is_default_attack: true,
             enabled: true,
             off_hand: false,
+            skill_part: None,
             effect: GemEffect {
                 skill,
                 level: 1,
@@ -385,8 +395,7 @@ impl<'a> MainSkill<'a> {
             skill_name: Some(self.skill.name.clone()),
             skill_id: Some(self.skill.id.clone()),
             slot_name: self.slot.clone(),
-            // The build model does not keep `skillPart`; upstream defaults to the first part.
-            skill_part: Some(1),
+            skill_part: self.skill_part,
             ..EvalConfig::default()
         }
     }

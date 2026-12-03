@@ -318,6 +318,7 @@ mod tests {
             count: 1,
             enable_global1: true,
             enable_global2: true,
+            skill_part: None,
             stat_set_indexes: BTreeMap::new(),
         }
     }

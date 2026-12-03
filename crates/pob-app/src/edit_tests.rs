@@ -412,6 +412,17 @@ fn exported_xml_round_trips_through_parse() -> TestResult {
     Ok(())
 }
 
+/// Imports the build, exports it, and returns the gems of the first group of the exported XML.
+fn exported_gems(
+    xml: &str,
+) -> Result<(Vec<pob_core::build_xml::GemSpec>, String), Box<dyn std::error::Error>> {
+    let exported = state_with(xml)?.export_build_xml()?;
+    let gems = BuildDocument::parse(&exported)?.skill_sets[0].groups[0]
+        .gems
+        .clone();
+    Ok((gems, exported))
+}
+
 #[test]
 fn exported_xml_round_trips_gem_corruption() -> TestResult {
     let xml = r#"<PathOfBuilding2><Build level="1" className="Witch"/>
@@ -421,9 +432,7 @@ fn exported_xml_round_trips_gem_corruption() -> TestResult {
             <Gem nameSpec="Comet" level="18" corrupted="true"/>
             <Gem nameSpec="Frost" level="17"/>
         </Skill></SkillSet></Skills></PathOfBuilding2>"#;
-    let state = state_with(xml)?;
-    let exported = state.export_build_xml()?;
-    let gems = &BuildDocument::parse(&exported)?.skill_sets[0].groups[0].gems;
+    let (gems, exported) = exported_gems(xml)?;
     let read: Vec<_> = gems
         .iter()
         .map(|g| (g.corrupted, g.corrupt_level))
@@ -433,6 +442,20 @@ fn exported_xml_round_trips_gem_corruption() -> TestResult {
         [(true, 1), (true, -1), (true, 0), (false, 0)],
         "{exported}"
     );
+    Ok(())
+}
+
+#[test]
+fn exported_xml_round_trips_gem_skill_part() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="1" className="Marauder"/>
+        <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
+            <Gem nameSpec="Tornado" skillId="TornadoAlt" level="20" skillPart="3"/>
+            <Gem nameSpec="Frost" level="17"/>
+        </Skill></SkillSet></Skills></PathOfBuilding>"#;
+    let (gems, exported) = exported_gems(xml)?;
+    let read: Vec<_> = gems.iter().map(|g| g.skill_part).collect();
+    assert_eq!(read, [Some(3), None], "{exported}");
+    assert_eq!(exported.matches("skillPart").count(), 1, "{exported}");
     Ok(())
 }
 

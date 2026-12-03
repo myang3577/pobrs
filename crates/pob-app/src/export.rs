@@ -162,6 +162,7 @@ fn gem_element(gem: &GemSpec) -> Element {
         .attr("count", gem.count)
         .attr("enableGlobal1", gem.enable_global1)
         .attr("enableGlobal2", gem.enable_global2)
+        .attr_opt("skillPart", gem.skill_part.as_ref())
         .children(gem.stat_set_indexes.iter().map(|(ge, idx)| {
             Element::new("StatSetIndex")
                 .attr("grantedEffect", ge)
