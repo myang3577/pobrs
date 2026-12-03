@@ -1,8 +1,10 @@
 //! Config inputs and constants: custom modifiers, enemy level, precision, and per-stat bonuses.
 
-use crate::{Node, Spec, TestResult, run, run_with_constants};
+use serde_json::json;
 
-use crate::calc::fixtures::START_NODE;
+use crate::{Gear, Node, Spec, TestResult, item, run, run_with_constants};
+
+use crate::calc::fixtures::{START_NODE, SkillSpec, assert_close, eval_bundle, gem, with_skills};
 
 #[test]
 fn high_precision_constants_do_not_change_plain_builds() -> TestResult {
@@ -72,5 +74,66 @@ fn per_stat_unreserved_mana_and_uncapped_fire_res_apply() -> TestResult {
     )?;
     assert!(stacked.stat("Armour") >= base_out.stat("Armour") + 100.0);
     assert!(stacked.stat("LifeRegen") >= base_out.stat("LifeRegen") + 100.0);
+    Ok(())
+}
+
+/// Strength from a node that grants 10 Strength per stack of `multiplier`, for a config input.
+fn strength_per(
+    multiplier: &'static [&'static str],
+    input: &str,
+) -> Result<f64, Box<dyn std::error::Error>> {
+    let node = Node(2, "PerStack", "notable", multiplier);
+    let spec = Spec {
+        nodes: &[2],
+        config: &[input],
+        ..Spec::default()
+    };
+    Ok(run(&spec, &[START_NODE, node])?.stat("Str"))
+}
+
+#[test]
+fn intensity_config_input_sets_the_intensity_multiplier() -> TestResult {
+    let per = &["+10 to Strength per Intensity"];
+    let none = strength_per(per, "")?;
+    let five = strength_per(per, r#"<Input name="intensifyIntensity" number="5"/>"#)?;
+    let twenty = strength_per(per, r#"<Input name="intensifyIntensity" number="20"/>"#)?;
+    assert_eq!(five - none, 50.0);
+    // The configured count has no cap of its own.
+    assert_eq!(twenty - none, 200.0);
+    Ok(())
+}
+
+#[test]
+fn overloaded_intensity_config_input_is_capped_at_three() -> TestResult {
+    let mut support = SkillSpec::support(
+        "OverloadedSupport",
+        &[],
+        "overloaded_support_crit",
+        [10.0, 10.0],
+        "CritChance",
+        "BASE",
+    );
+    support.tags = json!([{"type": "Multiplier", "var": "OverloadedIntensity"}]);
+    let bundle = with_skills(&[support])?;
+    let crit = |input: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+        }];
+        let gems = gem("OverloadedSupport");
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            gems: &gems,
+            config: &[input],
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle, false)?.stat("CritChance"))
+    };
+    let none = crit("")?;
+    let input = |count: u32| format!(r#"<Input name="OverloadedIntensity" number="{count}"/>"#);
+    // Each stack adds 10 base critical strike chance.
+    assert_close(crit(&input(2))? - none, 20.0);
+    assert_close(crit(&input(10))? - none, 30.0);
     Ok(())
 }

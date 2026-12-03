@@ -87,6 +87,7 @@ fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         enable_global1: flag(node, "enableGlobal1", true),
         enable_global2: flag(node, "enableGlobal2", false),
         skill_part: parse(node, "skillPart")?,
+        skill_minion_item_set: parse(node, "skillMinionItemSet")?,
         stat_set_indexes: read_stat_set_indexes(node)?,
     })
 }
@@ -120,6 +121,27 @@ mod tests {
         let gems = &doc.skill_sets[0].groups[0].gems;
         assert_eq!(gems[0].skill_part, Some(3));
         assert_eq!(gems[1].skill_part, None);
+        Ok(())
+    }
+
+    #[test]
+    fn parses_and_serializes_gem_minion_item_set() -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build level="1"/><Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true">
+                  <Gem nameSpec="Animate Guardian" skillMinionItemSet="3"/>
+                  <Gem nameSpec="Frost"/>
+                </Skill></SkillSet></Skills></PathOfBuilding>"#,
+        )?;
+        let gems = &doc.skill_sets[0].groups[0].gems;
+        assert_eq!(gems[0].skill_minion_item_set, Some(3));
+        assert_eq!(gems[1].skill_minion_item_set, None);
+        let json = serde_json::to_string(&gems[0])?;
+        assert_eq!(
+            serde_json::from_str::<crate::build_xml::GemSpec>(&json)?,
+            gems[0]
+        );
+        assert!(!serde_json::to_string(&gems[1])?.contains("skill_minion_item_set"));
         Ok(())
     }
 

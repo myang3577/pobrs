@@ -319,6 +319,7 @@ mod tests {
             enable_global1: true,
             enable_global2: true,
             skill_part: None,
+            skill_minion_item_set: None,
             stat_set_indexes: BTreeMap::new(),
         }
     }

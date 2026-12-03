@@ -163,6 +163,7 @@ fn gem_element(gem: &GemSpec) -> Element {
         .attr("enableGlobal1", gem.enable_global1)
         .attr("enableGlobal2", gem.enable_global2)
         .attr_opt("skillPart", gem.skill_part.as_ref())
+        .attr_opt("skillMinionItemSet", gem.skill_minion_item_set.as_ref())
         .children(gem.stat_set_indexes.iter().map(|(ge, idx)| {
             Element::new("StatSetIndex")
                 .attr("grantedEffect", ge)

@@ -274,6 +274,9 @@ pub struct GemSpec {
     /// Selected part of a multi-part skill (`skillPart`, `PoE` 1).
     #[serde(default)]
     pub skill_part: Option<u32>,
+    /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`, `PoE` 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_minion_item_set: Option<u32>,
     /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
     #[serde(default)]
     pub stat_set_indexes: BTreeMap<String, u32>,

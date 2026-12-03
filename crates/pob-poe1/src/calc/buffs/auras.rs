@@ -8,6 +8,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
 use super::debuffs::DebuffPass;
+use super::gems::guardian::Guardian;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
@@ -403,6 +404,10 @@ pub(in crate::calc) fn apply(
     }
     // Curse effect on the enemy must be known before the curses are scaled.
     super::apply_enemy_modifiers(env);
+    let guardian = Guardian::find(env);
+    if let Some(guardian) = &guardian {
+        guardian.apply_enemy_modifiers(env);
+    }
     for group in groups {
         for active in &group.actives {
             let reserved = skill_effects(env, active, group, constants, &mut pass);
@@ -415,6 +420,9 @@ pub(in crate::calc) fn apply(
     }
     commit_buff_pass(env, pass, out);
     super::apply_extra_auras(env);
+    if let Some(guardian) = &guardian {
+        guardian.apply_extra_auras(env);
+    }
     super::named::apply_named_buffs(env, out);
     output_reservation(env, totals, out);
     totals
@@ -506,21 +514,7 @@ fn record_active_skill_meta(
 
 /// Applies active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).
 fn apply_guards(pass: &mut BuffPass) {
-    let mut selected: Vec<String> = Vec::new();
-    let mut non_vaal = false;
-    for name in &pass.guard_order {
-        if name == "Vaal Molten Shell" {
-            selected = vec![name.clone()];
-            non_vaal = false;
-            break;
-        }
-        if name.starts_with("Vaal") {
-            selected.push(name.clone());
-        } else if !non_vaal {
-            selected.push(name.clone());
-            non_vaal = true;
-        }
-    }
+    let (selected, non_vaal) = super::select_guard_skills(&pass.guard_order);
     if non_vaal {
         pass.conditions
             .push("AffectedByNonVaalGuardSkill".to_owned());

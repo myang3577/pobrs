@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 
 use crate::{Gear, Node, Spec, TestResult, aura_gem, constants, data, item};
 
-use crate::calc::fixtures::{START_NODE, assert_close, eval_main, run_with_mods};
+use crate::calc::fixtures::{
+    START_NODE, assert_close, bundle_with_types, eval_main, run_with_mods,
+};
 
 fn sword() -> [Gear; 1] {
     [Gear {
@@ -228,16 +230,6 @@ fn bundle_with_costs(costs: &[(&str, f64)]) -> Result<GameDataBundle, Box<dyn st
                 level.cost.insert((*name).to_owned(), *cost);
             }
         }
-    }
-    Ok(bundle)
-}
-
-fn bundle_with_types(types: &[&str]) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
-    let mut bundle = data()?;
-    for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
-        skill
-            .skill_types
-            .extend(types.iter().map(|t| (*t).to_owned()));
     }
     Ok(bundle)
 }
