@@ -149,6 +149,7 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["LightningResist", "ChaosResist"]),
     ),
     ("damage taken", n(&["DamageTaken"])),
+    ("elemental damage taken", n(&["ElementalDamageTaken"])),
     ("block chance", n(&["BlockChance"])),
     ("chance to block", n(&["BlockChance"])),
     ("chance to block spell damage", n(&["SpellBlockChance"])),
