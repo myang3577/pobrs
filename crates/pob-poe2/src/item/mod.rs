@@ -2,14 +2,19 @@
 //!
 //! The parser reads both the in-game copy format and the `PoB` export format. It does not read
 //! game data, so it cannot resolve magic item bases or rebuild rune lines, and it does not port
-//! advanced copy (`{ Prefix Modifier ... }`) headers, version tags, or variant groups.
+//! advanced copy (`{ Prefix Modifier ... }`) headers.
 
 mod line;
 mod parse;
 mod range;
+mod raw;
 mod spec;
+mod stage;
+mod variant;
 
 use std::collections::BTreeSet;
+
+use pob_core::item_variant::VariantSelection;
 
 pub use line::{LineFlag, ModLine, parse_id_list, parse_mod_line};
 pub use parse::parse_item;
@@ -165,6 +170,18 @@ pub struct Item {
     pub variants: Vec<String>,
     /// Selected variant id. It is the last variant when the item gives no selection.
     pub selected_variant: Option<u32>,
+    /// Alternate variant ids, from `Selected Alt Variant` to `Selected Alt Variant Five`.
+    pub selected_variant_alt: [Option<u32>; 5],
+    /// Which alternate variants are enabled (`Has Alt Variant` to `Has Alt Variant Five`).
+    pub has_alt_variant: [bool; 5],
+    /// Version names, in order. Version ids start at 1.
+    pub versions: Vec<String>,
+    /// Base variant names, in order. Base variant ids start at 1.
+    pub base_variants: Vec<String>,
+    /// Selected base variant id.
+    pub selected_base: Option<u32>,
+    /// Selected version and variant groups.
+    pub variant_selection: VariantSelection,
     /// Enchantment lines.
     pub enchant_lines: Vec<ModLine>,
     /// Rune and soul core lines.
@@ -180,15 +197,6 @@ impl Item {
     #[must_use]
     pub fn is(&self, state: ItemState) -> bool {
         self.states.contains(&state)
-    }
-
-    /// Returns `true` when the selected variant shows `line`.
-    #[must_use]
-    pub fn is_line_active(&self, line: &ModLine) -> bool {
-        match (&line.variants, self.selected_variant) {
-            (Some(variants), Some(selected)) => variants.contains(&selected),
-            _ => true,
-        }
     }
 
     /// Returns the lines that the selected variant shows. The order is enchant, rune,

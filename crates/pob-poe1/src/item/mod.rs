@@ -10,6 +10,7 @@ mod modline;
 mod parse;
 mod scan;
 mod spec;
+mod store;
 mod text;
 mod tools;
 mod types;
@@ -17,6 +18,7 @@ mod variant;
 
 pub use bases::{ItemBase, ItemBases};
 pub use parse::ParseOptions;
+pub use pob_core::item_variant::VariantSelection;
 pub use tools::{
     DEFAULT_ITEM_AFFIX_QUALITY, RangeInput, apply_range, apply_value_scalar, is_mod_line_scalable,
     is_zero_value_line,
@@ -25,4 +27,3 @@ pub use types::{
     ItemAffix, ItemInfluence, ItemModLine, ItemModTags, ItemRarity, ItemSocketGroup, ParsedItem,
     SocketColor,
 };
-pub use variant::VariantSelection;

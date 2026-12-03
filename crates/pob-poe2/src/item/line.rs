@@ -73,6 +73,12 @@ pub struct ModLine {
     pub tags: Vec<String>,
     /// Variants that show this line, from `{variant:1,2}`. `None` means every variant.
     pub variants: Option<BTreeSet<u32>>,
+    /// Versions that show this line, from `{version:1,2}`. `None` means every version.
+    pub versions: Option<BTreeSet<u32>>,
+    /// Variant groups of this line, from `{group:1,2}`.
+    pub groups: Option<BTreeSet<u32>>,
+    /// Base variants that show this line, from `{base:1,2}`. `None` means every base variant.
+    pub bases: Option<BTreeSet<u32>>,
 }
 
 impl ModLine {
@@ -103,6 +109,9 @@ pub fn parse_id_list(spec: &str) -> BTreeSet<u32> {
 fn apply_annotation(line: &mut ModLine, name: &str, value: &str) {
     match name {
         "variant" => line.variants = Some(parse_id_list(value)),
+        "version" => line.versions = Some(parse_id_list(value)),
+        "group" => line.groups = Some(parse_id_list(value)),
+        "base" => line.bases = Some(parse_id_list(value)),
         "tags" => line.tags.extend(
             value
                 .split(|c: char| !(c.is_ascii_alphabetic() || c == '_'))

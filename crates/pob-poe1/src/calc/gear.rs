@@ -7,8 +7,7 @@ use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 use super::modlib::round;
 use super::weapon::{self, WeaponData};
 use crate::item::{
-    DEFAULT_ITEM_AFFIX_QUALITY, ItemBase, ItemBases, ParseOptions, ParsedItem, RangeInput,
-    apply_range,
+    DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ParseOptions, ParsedItem, RangeInput, apply_range,
 };
 use crate::mod_parser::ModParser;
 
@@ -33,24 +32,7 @@ pub(super) struct SlotItem {
 
 /// Builds the base item table used by the item parser.
 pub(super) fn item_bases(data: &GameDataBundle) -> ItemBases {
-    let mut bases = ItemBases::new();
-    for def in &data.bases {
-        bases.insert(ItemBase {
-            name: def.name.clone(),
-            item_type: def.item_type.clone(),
-            sub_type: def.sub_type.clone(),
-            req_str: def.req_str,
-            req_dex: def.req_dex,
-            req_int: def.req_int,
-            req_level: def.req_level,
-            socket_limit: def.socket_limit,
-            has_quality: def.armour.is_some()
-                || def.weapon.is_some()
-                || def.flask.is_some()
-                || def.tincture.is_some(),
-        });
-    }
-    bases
+    ItemBases::from_bundle(data)
 }
 
 /// Items that count towards the calculation: the active item set, plus jewels in allocated tree

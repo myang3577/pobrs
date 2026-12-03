@@ -2,6 +2,7 @@
 
 pub mod build_xml;
 pub mod codec;
+pub mod item_variant;
 pub mod mod_db;
 
 use std::fmt;

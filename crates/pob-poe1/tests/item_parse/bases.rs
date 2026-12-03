@@ -1,0 +1,140 @@
+//! Bases built from exported `BaseItemDef` values, and `ModRange` ids across base buff lines.
+
+use pob_core::build_xml::{ModRange, RawItem};
+use pob_data_gen::game_data::{ArmourStats, BaseItemDef, FlaskStats};
+use pob_poe1::item::{ItemBase, ItemBases, ParseOptions, ParsedItem};
+
+fn def(name: &str, item_type: &str) -> BaseItemDef {
+    BaseItemDef {
+        name: name.to_owned(),
+        base_id: None,
+        item_type: item_type.to_owned(),
+        sub_type: None,
+        socket_limit: Some(6),
+        tags: Vec::new(),
+        implicit: None,
+        implicit_mod_types: Vec::new(),
+        spirit: None,
+        charm_limit: None,
+        quality: None,
+        req_level: 0,
+        req_str: 0,
+        req_dex: 0,
+        req_int: 0,
+        hidden: false,
+        weapon: None,
+        armour: None,
+        flask: None,
+        charm: None,
+        tincture: None,
+    }
+}
+
+fn options(defs: &[BaseItemDef]) -> ParseOptions {
+    let mut bases = ItemBases::new();
+    for base in defs {
+        bases.insert(ItemBase::from_base_def(base));
+    }
+    ParseOptions {
+        bases,
+        ..ParseOptions::default()
+    }
+}
+
+fn plate_vest() -> BaseItemDef {
+    BaseItemDef {
+        req_str: 12,
+        armour: Some(ArmourStats {
+            armour_min: 19.0,
+            armour_max: 27.0,
+            evasion_min: 0.0,
+            evasion_max: 0.0,
+            energy_shield_min: 0.0,
+            energy_shield_max: 0.0,
+            ward_min: 0.0,
+            ward_max: 0.0,
+            block_chance: 0.0,
+            movement_penalty: 3.0,
+        }),
+        ..def("Plate Vest", "Body Armour")
+    }
+}
+
+#[test]
+fn base_def_converts_requirements_and_stats() {
+    let base = ItemBase::from_base_def(&plate_vest());
+    assert_eq!((base.req_str, base.socket_limit), (12, Some(6)));
+    assert!(base.has_quality);
+    assert_eq!(base.armour.map(|a| a.armour_max), Some(27.0));
+    assert!(!ItemBase::from_base_def(&def("Cobalt Jewel", "Jewel")).has_quality);
+}
+
+#[test]
+fn magic_item_matches_base_from_def() {
+    let item = ParsedItem::parse_with(
+        "Rarity: Magic\nSturdy Plate Vest of the Whale\n--------\nItem Level: 50\n--------\n\
+         +30 to maximum Life\n",
+        &options(&[plate_vest()]),
+    );
+    assert_eq!(item.base_name.as_deref(), Some("Plate Vest"));
+    assert_eq!(item.name_prefix, "Sturdy ");
+    assert_eq!(item.name_suffix, " of the Whale");
+    assert_eq!(item.str_req, 12);
+}
+
+#[test]
+fn rare_item_matches_base_from_def() {
+    let item = ParsedItem::parse_with(
+        "Rarity: Rare\nDoom Shell\nPlate Vest\n--------\nItem Level: 50\n--------\n\
+         +30 to maximum Life\n",
+        &options(&[plate_vest()]),
+    );
+    assert_eq!(item.base_name.as_deref(), Some("Plate Vest"));
+    assert_eq!(item.str_req, 12);
+    assert_eq!(item.explicit_mods.len(), 1);
+}
+
+fn flask_item(ranges: Vec<ModRange>) -> ParsedItem {
+    let flask = BaseItemDef {
+        flask: Some(FlaskStats {
+            life: 60.0,
+            mana: 0.0,
+            duration: 6.0,
+            charges_used: 10.0,
+            charges_max: 25.0,
+            buff: vec!["Grants Immunity to Bleeding".to_owned()],
+        }),
+        ..def("Divine Life Flask", "Flask")
+    };
+    let raw = RawItem {
+        id: 1,
+        variant: None,
+        variant_alt: None,
+        variant_alt2: None,
+        variant_alt3: None,
+        variant_alt4: None,
+        variant_alt5: None,
+        text: "Rarity: Rare\nName\nDivine Life Flask\nImplicits: 0\n\
+               Grants Immunity to Bleeding\n+20 to Strength\n+30 to maximum Life"
+            .to_owned(),
+        mod_ranges: ranges,
+    };
+    ParsedItem::from_raw_item(&raw, &options(&[flask]))
+}
+
+#[test]
+fn flask_buff_lines_come_from_the_base() {
+    let item = flask_item(Vec::new());
+    assert_eq!(item.buff_mods.len(), 1);
+    assert_eq!(item.explicit_mods.len(), 2);
+}
+
+#[test]
+fn mod_range_ids_count_buff_lines_first() {
+    let item = flask_item(vec![
+        ModRange { id: 2, range: 0.25 },
+        ModRange { id: 3, range: 0.75 },
+    ]);
+    assert_eq!(item.explicit_mods[0].tags.range, Some(0.25));
+    assert_eq!(item.explicit_mods[1].tags.range, Some(0.75));
+}

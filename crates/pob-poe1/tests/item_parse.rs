@@ -2,9 +2,11 @@
 //! `TestItemTools_spec.lua`.
 
 mod item_parse {
+    mod bases;
     mod mod_lines;
     mod properties;
     mod real_items;
+    mod stages;
     mod tools;
 }
 
