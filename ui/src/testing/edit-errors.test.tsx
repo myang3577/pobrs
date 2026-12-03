@@ -2,11 +2,23 @@
 /* oxlint-disable eslint/max-statements */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
 
-import { POE1_XML, currentBuild, importBuild, loadData, openTab } from "./test-support";
+// Test mocks require async signatures without await.
+
+import {
+  POE1_XML,
+  createDeferred,
+  currentBuild,
+  importBuild,
+  loadData,
+  openTab,
+  renderLoadedPoe1,
+} from "./test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../App";
+import type { BuildView } from "../backend/types";
 import { createElement } from "react";
 import { createMockClient } from "../backend/mock-backend";
 
@@ -36,5 +48,81 @@ describe("edit errors", () => {
       openTab("Notes");
       expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toBe("newer-edit");
     });
+  });
+});
+
+describe("edit ordering", () => {
+  it("runs edits in order and skips redundant tree fetches on inactive load", async () => {
+    const client = createMockClient();
+    const getTreeSpy = vi.spyOn(client, "getTreeViewportData");
+    render(createElement(App, { client }));
+    await screen.findByText("Game data: Not Loaded");
+
+    await loadData("PoE 1");
+    await importBuild(POE1_XML);
+    const callCountBeforeInactiveLoad = getTreeSpy.mock.calls.length;
+
+    // Loading inactive PoE 2 data while PoE 1 is active must not refetch PoE 1 tree.
+    await loadData("PoE 2");
+    expect(getTreeSpy).toHaveBeenCalledTimes(callCountBeforeInactiveLoad);
+
+    // Edits run in call order: the slower first edit finishes before the second one starts.
+    const base = await currentBuild(client);
+    const firstEdit = createDeferred<BuildView>();
+    const toggleSpy = vi.spyOn(client, "toggleSkillGroup");
+    toggleSpy
+      .mockImplementationOnce(async () => firstEdit.promise)
+      .mockResolvedValueOnce({ ...base, notes: "newer-edit" });
+
+    openTab("Skills");
+    const checkbox = screen.getByLabelText("Enable skill group Main");
+    fireEvent.click(checkbox);
+    fireEvent.click(checkbox);
+    await vi.waitFor(() => {
+      expect(toggleSpy).toHaveBeenCalledExactlyOnceWith(0);
+    });
+    expect(toggleSpy).toHaveBeenCalledExactlyOnceWith(0);
+    firstEdit.resolve({ ...base, notes: "first-edit" });
+    await vi.waitFor(() => {
+      expect(toggleSpy).toHaveBeenCalledTimes(2);
+    });
+    // The newer edit result is the last one, so it stays.
+    await vi.waitFor(() => {
+      openTab("Notes");
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toBe("newer-edit");
+    });
+  });
+});
+
+describe("failed form submits", () => {
+  it("preserves form inputs when equipCustomItem, addGem, or addSkillGroup fails", async () => {
+    const client = await renderLoadedPoe1();
+    vi.spyOn(client, "equipCustomItem").mockRejectedValueOnce(new Error("equip failed"));
+    vi.spyOn(client, "addSkillGroup").mockRejectedValueOnce(new Error("group failed"));
+    vi.spyOn(client, "addGem").mockRejectedValueOnce(new Error("gem failed"));
+
+    openTab("Items");
+    const itemBox = screen.getByLabelText<HTMLTextAreaElement>("Custom item text");
+    fireEvent.change(itemBox, {
+      target: {
+        value: "Item Class: Belts\nRarity: RARE\nTest Belt\nLeather Belt\n--------\n+10 Life",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+    await screen.findByRole("alert");
+    expect(itemBox.value).toContain("Test Belt");
+
+    openTab("Skills");
+    const groupInput = screen.getByLabelText<HTMLInputElement>("New group label");
+    fireEvent.change(groupInput, { target: { value: "Aura Setup" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
+    await screen.findByRole("alert");
+    expect(groupInput.value).toBe("Aura Setup");
+
+    const gemInput = screen.getByLabelText<HTMLInputElement>("Gem name for Main");
+    fireEvent.change(gemInput, { target: { value: "Determination" } });
+    fireEvent.submit(gemInput);
+    await screen.findByRole("alert");
+    expect(gemInput.value).toBe("Determination");
   });
 });

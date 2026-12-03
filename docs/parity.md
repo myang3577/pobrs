@@ -67,7 +67,7 @@ Every `pob-parity verify` run emits:
 
 ## Current Status
 
-Scores of the 71-build corpus in `pobrs-parity` at the tip of PR #134 (`85d6b35`). The match rate is
+Scores of the 71-build corpus in `pobrs-parity` at the tip of PR #140 (`3cfe6d9`). The match rate is
 the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity> --data <dir>
 --game all --include-synthetic` to reproduce them.
 
@@ -75,12 +75,12 @@ the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity
 | -------------------- | -----: | ------------------------------------------------------------- |
 | `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched)         |
 | `poe2-synthetic`     |     16 | 100.0% (10,581 exact, 350 in tolerance, 0 mismatched)         |
-| `poe2` (real builds) |     20 | 93.0% (14,122 exact, 264 in tolerance, 998 mismatched)        |
-| `poe1` (real builds) |     19 | 80.4% (84.9% over the 18 builds that have a non-empty golden) |
+| `poe2` (real builds) |     20 | 93.1% (14,127 exact, 265 in tolerance, 992 mismatched)        |
+| `poe1` (real builds) |     19 | 80.7% (85.2% over the 18 builds that have a non-empty golden) |
 
 One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
-not a calculation gap. The 84.9% value excludes that build. PoE 1 has 10,952 exact keys, 119 keys
-in tolerance, and 1,883 mismatched keys. 15 of the 20 real PoE 2 builds reach 90% or more.
+not a calculation gap. The 85.2% value excludes that build. PoE 1 has 10,990 exact keys, 121 keys
+in tolerance, and 1,843 mismatched keys. 15 of the 20 real PoE 2 builds reach 90% or more.
 
 ## Benchmark
 
@@ -105,55 +105,59 @@ Method:
   `pobrs` it is the load of the whole data bundle.
 - `pobrs` `evaluate_build` rebuilds everything from the parsed build, so the closest LuaJIT row is
   `loadBuildFromXML`, which also parses the XML. The warm `calcs.buildOutput` rows reuse caches of
-  the loaded build, as the upstream UI does.
+  the loaded build, as the upstream UI does. The single-build rows below compare these calls.
+- The batch throughput rows are not like for like. Upstream LuaJIT loads each build from XML
+  (`loadBuildFromXML`) in every pass. `pobrs` evaluates builds that it already parsed. Read the
+  ratio as the speed of recalculating loaded builds, not as the speed of opening build files.
 - The node sweep of LuaJIT is the hover preview of `PassiveTreeView.lua`: the misc calculator with
   `addNodes`. The sweep of `pobrs` is a full calculation with one more allocated node. Both sweep
   the first nodes that are not allocated on the build with the most allocated nodes. The node order
   can differ.
 
-Initial results (Apple M5 Pro, 5 iterations, 50 sweep nodes, upstream pins `c93b63b494cb` and
-`7d3ed1c5d3b7`, `pobrs` at the tip of PR #134). A speedup above 1x means `pobrs` is better.
+Results (Apple M5 Pro, 5 iterations, 50 sweep nodes, upstream pins `c93b63b494cb` and
+`7d3ed1c5d3b7`, `pobrs` at the tip of PR #140, `3cfe6d9`). A speedup above 1x means `pobrs` is
+better. The batch throughput rows compare LuaJIT with XML loading against `pobrs` without it.
 
 | Metric (PoE 1, 18 builds)     | Upstream LuaJIT | `pobrs` release | `pobrs` speedup |
 | ----------------------------- | --------------: | --------------: | --------------: |
-| Cold startup / data load (ms) |         1447.12 |           32.43 |           44.6x |
-| Batch throughput (builds/s)   |             3.1 |             8.4 |           2.73x |
-| Passive node sweep (ms/node)  |            2.30 |          293.43 |         0.0078x |
-| Peak RSS (MiB)                |          1545.0 |           171.8 |           8.99x |
+| Cold startup / data load (ms) |         1539.13 |           34.86 |           44.2x |
+| Batch throughput (builds/s)   |             3.3 |           227.9 |           68.8x |
+| Passive node sweep (ms/node)  |            2.52 |            9.36 |          0.269x |
+| Peak RSS (MiB)                |          1544.0 |           173.9 |           8.88x |
 
 | Metric (PoE 2, 20 builds)     | Upstream LuaJIT | `pobrs` release | `pobrs` speedup |
 | ----------------------------- | --------------: | --------------: | --------------: |
-| Cold startup / data load (ms) |         1570.64 |           27.56 |           57.0x |
-| Batch throughput (builds/s)   |             3.8 |            68.8 |           17.9x |
-| Passive node sweep (ms/node)  |            8.61 |           16.31 |           0.53x |
-| Peak RSS (MiB)                |          1652.8 |            59.6 |           27.7x |
+| Cold startup / data load (ms) |         1196.87 |           25.68 |           46.6x |
+| Batch throughput (builds/s)   |             4.6 |           857.3 |            185x |
+| Passive node sweep (ms/node)  |            6.67 |            1.38 |           4.84x |
+| Peak RSS (MiB)                |          1642.2 |            60.0 |           27.4x |
 
 Single-build recalculation, in milliseconds:
 
 | Game  | Engine and call                                     | Samples |    Min |    p50 |   Mean |    p95 |     Max |
 | ----- | --------------------------------------------------- | ------: | -----: | -----: | -----: | -----: | ------: |
-| PoE 1 | LuaJIT `loadBuildFromXML` (full, from XML)          |      90 | 164.25 | 253.59 | 325.27 | 796.35 | 1087.31 |
-| PoE 1 | LuaJIT `calcs.buildOutput` MAIN (warm)              |      90 |   2.67 |   9.02 |  10.78 |  20.10 |   58.32 |
-| PoE 1 | LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm) |      90 |   6.71 |  23.62 |  25.45 |  47.51 |   86.22 |
-| PoE 1 | `pobrs` `evaluate_build` (full, from parsed build)  |      90 |   4.24 | 111.35 | 118.74 | 267.82 |  273.31 |
-| PoE 2 | LuaJIT `loadBuildFromXML` (full, from XML)          |     100 |  68.20 | 191.95 | 260.49 | 592.60 | 1367.88 |
-| PoE 2 | LuaJIT `calcs.buildOutput` MAIN (warm)              |     100 |   2.85 |   9.60 |  13.62 |  33.17 |   62.13 |
-| PoE 2 | LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm) |     100 |   7.04 |  21.62 |  36.83 | 113.07 |  207.16 |
-| PoE 2 | `pobrs` `evaluate_build` (full, from parsed build)  |     100 |   4.39 |  15.28 |  14.52 |  18.37 |   19.29 |
+| PoE 1 | LuaJIT `loadBuildFromXML` (full, from XML)          |      90 | 145.73 | 237.05 | 301.71 | 700.65 | 1158.49 |
+| PoE 1 | LuaJIT `calcs.buildOutput` MAIN (warm)              |      90 |   2.48 |   8.00 |   9.84 |  20.07 |   55.46 |
+| PoE 1 | LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm) |      90 |   7.30 |  21.18 |  25.65 |  66.46 |  130.81 |
+| PoE 1 | `pobrs` `evaluate_build` (full, from parsed build)  |      90 |   0.82 |   3.15 |   4.39 |  14.25 |   15.59 |
+| PoE 2 | LuaJIT `loadBuildFromXML` (full, from XML)          |     100 |  55.39 | 172.73 | 215.50 | 551.44 |  776.48 |
+| PoE 2 | LuaJIT `calcs.buildOutput` MAIN (warm)              |     100 |   2.51 |   7.94 |  10.81 |  23.78 |   49.63 |
+| PoE 2 | LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm) |     100 |   5.96 |  19.09 |  28.44 |  75.92 |  156.42 |
+| PoE 2 | `pobrs` `evaluate_build` (full, from parsed build)  |     100 |   0.39 |   1.21 |   1.17 |   1.51 |    1.60 |
 
 Release binary sizes: `pobrs-desktop` 16.9 MiB, `pob-parity` 5.5 MiB.
 
 Findings:
 
-- `pobrs` starts 45 to 57 times faster and uses 9 to 28 times less peak memory.
-- PoE 2 is faster than LuaJIT for a full calculation from the build (p50 15.28 ms against
-  191.95 ms) and for batch throughput.
-- PoE 1 is the gap. A full calculation (p50 111.35 ms) is 2.3 times faster than `loadBuildFromXML`,
-  but it is 12 times slower than a warm LuaJIT recalculation. The passive node sweep takes 293 ms
-  per node against 2.30 ms per node in the upstream preview. This is the target of the PoE 1
-  performance work (`p4-97`).
-
-Re-run the PoE 1 numbers when the PoE 1 performance work lands, and update this section.
+- `pobrs` starts 44 to 47 times faster and uses 9 to 27 times less peak memory.
+- A full `pobrs` calculation from the parsed build is faster than the warm LuaJIT
+  `calcs.buildOutput` call in both games: p50 3.15 ms against 8.00 ms (PoE 1, 2.5 times) and
+  1.21 ms against 7.94 ms (PoE 2, 6.6 times). It is 75 and 143 times faster than the full
+  `loadBuildFromXML` (p50 237.05 ms and 172.73 ms).
+- The PoE 2 passive node sweep is 4.84 times faster than the upstream preview.
+- The PoE 1 passive node sweep is the remaining gap: 9.36 ms per node against 2.52 ms per node
+  in the upstream preview (0.269x). The sweep of `pobrs` runs a full calculation for each node,
+  and the upstream preview uses the misc calculator.
 
 ## Known Gaps
 

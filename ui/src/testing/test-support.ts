@@ -67,6 +67,14 @@ async function loadData(label: string): Promise<void> {
   await screen.findByText(`Loaded ${label} game data.`);
 }
 
+/** A mock client with an App that has PoE 1 data and a build loaded. */
+async function renderLoadedPoe1(): Promise<IpcClient> {
+  const client = await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+  return client;
+}
+
 /** The active build of the client. */
 async function currentBuild(client: IpcClient): Promise<BuildView> {
   const build = await client.getBuildView();
@@ -151,6 +159,7 @@ export {
   nodePoint,
   openTab,
   renderApp,
+  renderLoadedPoe1,
   statValues,
   submitImport,
 };

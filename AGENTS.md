@@ -62,5 +62,11 @@ Rules:
   `missing_docs`, and forbid `unsafe_code`.
 - `repoctl check` enforces `structlint` limits (500 code lines/file, 100 code lines/function,
   cognitive complexity 15, 15 entries/directory, comment width 100).
+- Make code, modules, file names, tests, and comments describe the end-state architecture and
+  game domains. Never use orchestration history: batches, wave numbers, phases, task IDs, or PR
+  numbers (`wave*`, `phase*`, `pNN_*`, `PR #N`).
+- Put regression tests in domain-named modules (`offence/`, `defence/`, `skills/`, `jewels/`,
+  `mod_parser/`) or in colocated UI component tests. Reuse the shared test helpers. Update or
+  prune superseded tests instead of adding redundant copies.
 - Follow the worktree and linear `gh stack` workflow: develop in isolated worktrees, keep commits
   clean and passing `task lint` and `task test`, and maintain one linear PR stack.

@@ -15,6 +15,21 @@ Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 a
 - Calculation engines for PoE 1 and PoE 2, checked against upstream PoB output. See
   [Parity Verification](docs/parity.md) for the current numbers and known gaps.
 
+## Performance vs. Upstream PoB (LuaJIT)
+
+Release `pobrs` against upstream Path of Building under headless LuaJIT, on the same real builds
+(Apple M5 Pro). A speedup above 1x means `pobrs` is better. Batch throughput compares LuaJIT
+loading each build from XML with `pobrs` evaluating already parsed builds. See
+[Parity Verification](docs/parity.md#benchmark) for the method, all numbers, and caveats.
+
+| Metric                                       | PoE 1 speedup | PoE 2 speedup |
+| -------------------------------------------- | ------------: | ------------: |
+| Cold startup / data load                     |         44.2x |         46.6x |
+| Batch throughput (XML load vs parsed builds) |         68.8x |          185x |
+| Full calculation p50 (vs warm `buildOutput`) |         2.54x |         6.56x |
+| Passive node sweep (ms/node)                 |        0.269x |         4.84x |
+| Peak memory                                  |         8.88x |         27.4x |
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

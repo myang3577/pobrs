@@ -4,11 +4,25 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
+// Test mocks require async signatures without await.
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { POE1_XML, currentBuild, importBuild, openTab, renderApp } from "./test-support";
+import {
+  POE1_XML,
+  createDeferred,
+  currentBuild,
+  importBuild,
+  openTab,
+  renderApp,
+  renderLoadedPoe1,
+} from "./test-support";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BuildView } from "../backend/types";
 import { CopyButton } from "../header/CopyButton";
 import { createElement } from "react";
 
@@ -216,5 +230,61 @@ describe("header export modal and edits", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
     await screen.findByText("Exported the active build.");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("build header edits", () => {
+  it("rounds the level, reverts invalid or failed drafts, and sends Enter plus blur once", async () => {
+    const client = await renderLoadedPoe1();
+    const setHeaderSpy = vi.spyOn(client, "setBuildHeader");
+
+    const level = screen.getByLabelText<HTMLInputElement>("Character level");
+    fireEvent.change(level, { target: { value: "50.5" } });
+    fireEvent.blur(level);
+    await screen.findByText("Marauder / Juggernaut · Lv 51");
+    expect(setHeaderSpy.mock.calls[0]?.[0].level).toBe(51);
+
+    // Invalid empty input reverts draft to current saved level without calling backend.
+    const updatedLevel = screen.getByLabelText<HTMLInputElement>("Character level");
+    fireEvent.change(updatedLevel, { target: { value: "" } });
+    fireEvent.blur(updatedLevel);
+    expect(updatedLevel.value).toBe("51");
+    expect(setHeaderSpy.mock.calls).toStrictEqual([[expect.objectContaining({ level: 51 })]]);
+
+    // Failed commit reverts draft and Enter + blur fires only once while pending.
+    const pending = createDeferred<BuildView>();
+    setHeaderSpy.mockImplementationOnce(async () => pending.promise);
+    fireEvent.change(updatedLevel, { target: { value: "60" } });
+    fireEvent.keyDown(updatedLevel, { key: "Enter" });
+    fireEvent.blur(updatedLevel);
+    await vi.waitFor(() => {
+      expect(setHeaderSpy).toHaveBeenCalledTimes(2);
+    });
+    pending.resolve(await currentBuild(client));
+
+    setHeaderSpy.mockRejectedValueOnce(new Error("rejected header"));
+    fireEvent.change(updatedLevel, { target: { value: "70" } });
+    fireEvent.blur(updatedLevel);
+    await screen.findByRole("alert");
+    expect(updatedLevel.value).toBe("51");
+  });
+
+  it("sends no bandit when the build has a non-standard one", async () => {
+    const client = await renderLoadedPoe1();
+    const current = await currentBuild(client);
+    const getBuildSpy = vi.spyOn(client, "getBuildView");
+    getBuildSpy.mockResolvedValue({ ...current, bandit: "Kill All" });
+    const setHeaderSpy = vi.spyOn(client, "setBuildHeader");
+
+    // Re-import triggers refresh with non-standard bandit.
+    await importBuild(POE1_XML);
+    const level = screen.getByLabelText<HTMLInputElement>("Character level");
+    fireEvent.change(level, { target: { value: "88" } });
+    fireEvent.blur(level);
+    await vi.waitFor(() => {
+      expect(setHeaderSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ bandit: null, level: 88 }),
+      );
+    });
   });
 });

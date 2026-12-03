@@ -14,16 +14,10 @@ import {
   nodePoint,
   openTab,
   renderApp,
+  renderLoadedPoe1,
 } from "./test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
-
-async function openLoadedBuild(): Promise<Awaited<ReturnType<typeof renderApp>>> {
-  const client = await renderApp();
-  await loadData("PoE 1");
-  await importBuild(POE1_XML);
-  return client;
-}
 
 async function expectChecked(label: string, checked: boolean): Promise<void> {
   await vi.waitFor(() => {
@@ -37,7 +31,7 @@ function lifeText(): string | null | undefined {
 
 describe("interactive editing", () => {
   it("allocates and unallocates a node with a click and recalculates stats", async () => {
-    await openLoadedBuild();
+    await renderLoadedPoe1();
     expect(lifeText()).toContain("4,210");
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
@@ -58,7 +52,7 @@ describe("interactive editing", () => {
   });
 
   it("does not toggle a node when the pointer drags", async () => {
-    const client = await openLoadedBuild();
+    const client = await renderLoadedPoe1();
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
     const point = await nodePoint("keystone");
@@ -85,7 +79,7 @@ describe("interactive editing", () => {
   });
 
   it("enables and disables skill groups and gems", async () => {
-    const client = await openLoadedBuild();
+    const client = await renderLoadedPoe1();
     openTab("Skills");
 
     const group = screen.getByLabelText<HTMLInputElement>("Enable skill group Main");
@@ -104,7 +98,7 @@ describe("interactive editing", () => {
   });
 
   it("edits boolean and number config inputs", async () => {
-    const client = await openLoadedBuild();
+    const client = await renderLoadedPoe1();
     openTab("Config");
 
     const power = screen.getByLabelText<HTMLInputElement>("Use power charges");
@@ -135,7 +129,7 @@ describe("interactive editing", () => {
   });
 
   it("saves edited notes", async () => {
-    const client = await openLoadedBuild();
+    const client = await renderLoadedPoe1();
     openTab("Notes");
 
     const notes = screen.getByLabelText<HTMLTextAreaElement>("Build notes");
