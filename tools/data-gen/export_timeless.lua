@@ -1,5 +1,5 @@
 -- Encodes the Legion (timeless jewel) passive tables of PoB 1 as JSON fragments for the game data
--- bundle. Returns a function `(src, codec, obj, array) -> legion_json, index_json`.
+-- bundle. Returns a function `(src, codec, array) -> legion_json, index_json`.
 
 local function encode_stat(key, stat, codec)
 	return string.format(

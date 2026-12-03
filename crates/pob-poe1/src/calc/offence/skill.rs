@@ -216,6 +216,7 @@ impl<'a> MainSkill<'a> {
                 db.add_mod(m);
             }
         }
+        modlib::add_extra_skill_mods(&mut db, &self.config());
         db
     }
 

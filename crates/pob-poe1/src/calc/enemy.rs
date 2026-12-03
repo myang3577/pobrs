@@ -79,8 +79,6 @@ pub(super) struct Enemy {
     pub(super) damage_type: String,
     /// Multiplier to damage taken by the enemy (e.g. `0.3` for Uber Pinnacle Boss).
     pub(super) damage_taken_mult: f64,
-    /// Multiplier to damage dealt by the enemy (e.g. from Delirious config).
-    pub(super) damage_mult: f64,
     resist: [f64; 4],
     max_resist: [f64; 4],
     /// Enemy penetration of player resistances (`enemy<Type>Pen`).
@@ -197,14 +195,6 @@ impl Enemy {
                 })
                 .map_or(30.0, |m| m - 100.0)
         });
-        let delirious_taken = match config.text("deliriousPercentage") {
-            Some("20Percent") => (0.84, 1.06),
-            Some("40Percent") => (0.68, 1.12),
-            Some("60Percent") => (0.52, 1.18),
-            Some("80Percent") => (0.36, 1.24),
-            Some("100Percent") => (0.20, 1.30),
-            _ => (1.0, 1.0),
-        };
         let mut enemy = Self {
             armour: config
                 .number("enemyArmour")
@@ -223,8 +213,7 @@ impl Enemy {
                 .unwrap_or("Average")
                 .to_owned(),
             damage_taken_mult: defaults.as_ref().map_or(1.0, |d| d.damage_taken_mult)
-                * delirious_taken.0,
-            damage_mult: delirious_taken.1,
+                * config.delirious().0,
             ..Self::default()
         };
         for (i, kind) in RESIST_TYPES.iter().enumerate() {

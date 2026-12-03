@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue, StoreState};
+use pob_core::mod_db::{
+    EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, SkillNameTag, StoreState,
+};
 
 /// `calcLib.mod`: `(1 + INC / 100) * MORE`.
 pub(super) fn modifier(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
@@ -108,30 +110,74 @@ pub(super) fn hit_chance(evasion: f64, accuracy: f64) -> f64 {
     }
 }
 
-/// Returns `true` when `SkillData` carries a truthy `key` entry in `skill_db`.
-pub(super) fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool {
-    skill_db.list(&["SkillData"], cfg).iter().any(|v| match v {
-        ModValue::ListEntry(entry) => {
-            matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key)
-                && entry.get("value").is_some_and(ModValue::is_truthy)
-        }
-        _ => false,
-    })
+/// Adds the `ExtraSkillMod` entries that match the skill to its own modifier store
+/// (`CalcActiveSkill.lua` "Add extra modifiers from other sources").
+pub(super) fn add_extra_skill_mods(skill_db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    let extra: Vec<Mod> = skill_db
+        .list(&["ExtraSkillMod"], cfg)
+        .iter()
+        .filter_map(|value| match value {
+            ModValue::ListEntry(entry) => match entry.get("mod")? {
+                ModValue::Text(json) => serde_json::from_str(json).ok(),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    for m in extra {
+        skill_db.add_mod(m);
+    }
 }
 
-/// Returns the last numeric `SkillData` entry matching `key` in `skill_db`.
-pub(super) fn skill_data_num(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Option<f64> {
+/// `ExtraSkillMod` that gives `Aspect of the Spider` its web stacks (`ConfigOptions.lua`).
+pub(super) fn spider_web_stacks_mod(stacks: f64) -> Option<Mod> {
+    let inner = Mod::number("Multiplier:SpiderWebApplyStack", ModType::Base, stacks);
+    let entry = BTreeMap::from([
+        (
+            "mod".to_owned(),
+            ModValue::Text(serde_json::to_string(&inner).ok()?),
+        ),
+        ("value".to_owned(), inner.value),
+    ]);
+    Some(
+        Mod::new("ExtraSkillMod", ModType::List, ModValue::ListEntry(entry))
+            .with_tag(ModTag::SkillName(SkillNameTag {
+                skill_names: vec!["Aspect of the Spider".to_owned()],
+                neg: false,
+                summon_skill: false,
+                include_transfigured: false,
+            }))
+            .with_source("Config"),
+    )
+}
+
+/// Values of the `SkillData` entries for `key` in `skill_db`, in order.
+fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Vec<ModValue> {
     skill_db
         .list(&["SkillData"], cfg)
         .iter()
         .filter_map(|v| match v {
             ModValue::ListEntry(entry) => {
                 matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key)
-                    .then(|| entry.get("value").and_then(ModValue::as_number))
-                    .flatten()
+                    .then(|| entry.get("value").cloned().unwrap_or(ModValue::Bool(false)))
             }
             _ => None,
         })
+        .collect()
+}
+
+/// Returns `true` when the last `SkillData` entry for `key` in `skill_db` is truthy.
+pub(super) fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool {
+    skill_data_values(skill_db, cfg, key)
+        .last()
+        .is_some_and(ModValue::is_truthy)
+}
+
+/// Returns the last numeric `SkillData` entry matching `key` in `skill_db`.
+pub(super) fn skill_data_num(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Option<f64> {
+    skill_data_values(skill_db, cfg, key)
+        .iter()
+        .filter_map(ModValue::as_number)
         .next_back()
 }
 
@@ -198,5 +244,25 @@ mod tests {
         assert_eq!(support_cost_multiplier(1.15 * 1.2), 1.38);
         assert_eq!(support_cost_multiplier(1.15 * 1.3), 1.495);
         assert_eq!(support_cost_multiplier(1.0), 1.0);
+    }
+
+    fn skill_data_mod(key: &str, value: bool) -> Mod {
+        let entry = BTreeMap::from([
+            ("key".to_owned(), ModValue::Text(key.to_owned())),
+            ("value".to_owned(), ModValue::Bool(value)),
+        ]);
+        Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
+    }
+
+    #[test]
+    fn skill_data_flag_takes_the_last_entry() {
+        let cfg = EvalConfig::default();
+        let mut db = ModDB::new();
+        db.add_mod(skill_data_mod("showAverage", true));
+        assert!(skill_data_flag(&db, &cfg, "showAverage"));
+        // A later `skill("showAverage", false)` base mod overrides the stat-map `true`.
+        db.add_mod(skill_data_mod("showAverage", false));
+        assert!(!skill_data_flag(&db, &cfg, "showAverage"));
+        assert!(!skill_data_flag(&db, &cfg, "other"));
     }
 }

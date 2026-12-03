@@ -8,6 +8,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use flate2::read::ZlibDecoder;
 
@@ -46,28 +47,49 @@ impl PartialEq for TimelessLuts {
     }
 }
 
-/// Reads a table: `<name>.bin` as is, else the zlib compressed `<name>.zip` or its `.zip.partN`
-/// pieces.
+/// Reads a table. The raw `<name>.bin` wins only when it is newer than the zlib compressed
+/// `<name>.zip` or `.zip.partN` pieces (`DataJewelFileLoader.lua`). Else the compressed data is
+/// inflated.
 fn read_table(dir: &Path, name: &str) -> Option<Vec<u8>> {
-    if let Ok(raw) = fs::read(dir.join(format!("{name}.bin"))) {
+    let raw_path = dir.join(format!("{name}.bin"));
+    let raw_time = fs::metadata(&raw_path).and_then(|m| m.modified()).ok();
+    let (compressed, compressed_time) = read_compressed(dir, name);
+    let raw_is_fresh = match (raw_time, compressed_time) {
+        (Some(raw), Some(compressed)) => raw > compressed,
+        (Some(_), None) => true,
+        _ => false,
+    };
+    if raw_is_fresh && let Ok(raw) = fs::read(&raw_path) {
         return Some(raw);
-    }
-    let mut compressed = fs::read(dir.join(format!("{name}.zip"))).ok();
-    if compressed.is_none() {
-        let mut joined = Vec::new();
-        for part in 0.. {
-            let Ok(bytes) = fs::read(dir.join(format!("{name}.zip.part{part}"))) else {
-                break;
-            };
-            joined.extend(bytes);
-        }
-        compressed = (!joined.is_empty()).then_some(joined);
     }
     let mut out = Vec::new();
     ZlibDecoder::new(compressed?.as_slice())
         .read_to_end(&mut out)
         .ok()?;
     Some(out)
+}
+
+/// Reads `<name>.zip`, else the joined `<name>.zip.partN` pieces, with the newest modification
+/// time of the files read.
+fn read_compressed(dir: &Path, name: &str) -> (Option<Vec<u8>>, Option<SystemTime>) {
+    let mut newest: Option<SystemTime> = None;
+    let mut read = |path: PathBuf| {
+        let bytes = fs::read(&path).ok()?;
+        let time = fs::metadata(&path).and_then(|m| m.modified()).ok();
+        newest = newest.max(time);
+        Some(bytes)
+    };
+    if let Some(bytes) = read(dir.join(format!("{name}.zip"))) {
+        return (Some(bytes), newest);
+    }
+    let mut joined = Vec::new();
+    for part in 0.. {
+        let Some(bytes) = read(dir.join(format!("{name}.zip.part{part}"))) else {
+            break;
+        };
+        joined.extend(bytes);
+    }
+    ((!joined.is_empty()).then_some(joined), newest)
 }
 
 impl TimelessLuts {
@@ -161,4 +183,68 @@ fn vanity_entry(
     table
         .get(start..start + length)
         .map_or_else(Vec::new, <[u8]>::to_vec)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::{self, File};
+    use std::io::Write;
+    use std::time::Duration;
+
+    use flate2::Compression;
+    use flate2::write::ZlibEncoder;
+
+    use super::*;
+
+    fn zlib(bytes: &[u8]) -> Vec<u8> {
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+        encoder
+            .write_all(bytes)
+            .and_then(|()| encoder.finish())
+            .unwrap_or_default()
+    }
+
+    fn set_age(path: &Path, seconds_ago: u64) -> std::io::Result<()> {
+        let time = SystemTime::now() - Duration::from_secs(seconds_ago);
+        File::options().write(true).open(path)?.set_modified(time)
+    }
+
+    fn temp_dir(name: &str) -> std::io::Result<PathBuf> {
+        let dir = std::env::temp_dir().join(format!("pobrs-lut-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir)?;
+        Ok(dir)
+    }
+
+    #[test]
+    fn stale_bin_loses_to_a_newer_zip() -> std::io::Result<()> {
+        let dir = temp_dir("stale")?;
+        fs::write(dir.join("T.bin"), [1])?;
+        fs::write(dir.join("T.zip"), zlib(&[2]))?;
+        set_age(&dir.join("T.bin"), 100)?;
+        set_age(&dir.join("T.zip"), 10)?;
+        assert_eq!(read_table(&dir, "T"), Some(vec![2]));
+        Ok(())
+    }
+
+    #[test]
+    fn fresh_bin_wins_over_an_older_zip_and_zip_parts() -> std::io::Result<()> {
+        let dir = temp_dir("fresh")?;
+        fs::write(dir.join("T.bin"), [1])?;
+        fs::write(dir.join("T.zip"), zlib(&[2]))?;
+        set_age(&dir.join("T.bin"), 10)?;
+        set_age(&dir.join("T.zip"), 100)?;
+        assert_eq!(read_table(&dir, "T"), Some(vec![1]));
+        fs::remove_file(dir.join("T.zip"))?;
+        let packed = zlib(&[3, 3]);
+        let (first, second) = packed.split_at(1);
+        fs::write(dir.join("T.zip.part0"), first)?;
+        fs::write(dir.join("T.zip.part1"), second)?;
+        set_age(&dir.join("T.zip.part0"), 100)?;
+        set_age(&dir.join("T.zip.part1"), 100)?;
+        assert_eq!(read_table(&dir, "T"), Some(vec![1]));
+        fs::remove_file(dir.join("T.bin"))?;
+        assert_eq!(read_table(&dir, "T"), Some(vec![3, 3]));
+        Ok(())
+    }
 }

@@ -127,6 +127,19 @@ impl Config {
             .filter_map(|(name, value)| Some((name.strip_prefix("multiplier")?, *value)))
     }
 
+    /// Enemy `DamageTaken` multiplier and `Damage` increase of `deliriousPercentage`
+    /// (`ConfigOptions.lua:2253-2270`).
+    pub(super) fn delirious(&self) -> (f64, f64) {
+        match self.text("deliriousPercentage") {
+            Some("20Percent") => (0.84, 6.0),
+            Some("40Percent") => (0.68, 12.0),
+            Some("60Percent") => (0.52, 18.0),
+            Some("80Percent") => (0.36, 24.0),
+            Some("100Percent") => (0.20, 30.0),
+            _ => (1.0, 0.0),
+        }
+    }
+
     /// Custom modifier lines from `customMods`, with colour escapes stripped and comments removed.
     pub(super) fn custom_mods(&self) -> Vec<String> {
         self.text("customMods")

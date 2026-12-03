@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use super::skill_types::skill_type_id;
@@ -91,18 +91,20 @@ pub(in crate::calc) struct GemGroup<'a> {
     pub(in crate::calc) supports: Vec<GemEffect<'a>>,
 }
 
-/// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map`
-/// (`hasGlobalEffect`, `Data.lua:74-79`). Skill types do not count.
+/// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map` or `base_mods`
+/// (`hasGlobalEffect`, `Data.lua:1048-1062`). Skill types do not count.
 pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
-    skill.stat_sets.iter().any(|ss| {
-        ss.stat_map.values().any(|mapping| {
-            mapping
-                .mods
-                .iter()
-                .chain(mapping.groups.iter().flat_map(|g| &g.mods))
-                .any(|t| t.tags.iter().any(|tag| tag.tag_type == "GlobalEffect"))
+    let is_global = |t: &StatModTemplate| t.tags.iter().any(|tag| tag.tag_type == "GlobalEffect");
+    skill.base_mods.iter().any(is_global)
+        || skill.stat_sets.iter().any(|ss| {
+            ss.stat_map.values().any(|mapping| {
+                mapping
+                    .mods
+                    .iter()
+                    .chain(mapping.groups.iter().flat_map(|g| &g.mods))
+                    .any(is_global)
+            })
         })
-    })
 }
 
 pub(in crate::calc) fn resolve_gem_skills<'a>(
@@ -445,4 +447,36 @@ pub(in crate::calc) fn support_gem_bonus(db: &dyn ModStore, cfg: &EvalConfig, ke
         .filter_map(|e| e.get("value")?.as_number())
         .sum();
     total.max(0.0).round() as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn skill(base_mods: &serde_json::Value) -> SkillDef {
+        serde_json::from_value(json!({
+            "id": "Test", "name": "Test", "is_support": false, "cast_time": null,
+            "base_effectiveness": null, "incremental_effectiveness": null,
+            "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
+            "add_skill_types": [], "exclude_skill_types": [], "levels": [], "stat_sets": [],
+            "base_mods": base_mods,
+        }))
+        .unwrap_or_else(|e| unreachable!("{e}"))
+    }
+
+    fn base_mod(tag_type: &str) -> serde_json::Value {
+        json!({"name": "Speed", "mod_type": "MORE", "value": 10, "flags": 0,
+            "keyword_flags": 0, "tags": [{"type": tag_type}]})
+    }
+
+    #[test]
+    fn global_effect_tag_in_base_mods_counts() {
+        assert!(has_global_effect(&skill(&json!([base_mod(
+            "GlobalEffect"
+        )]))));
+        assert!(!has_global_effect(&skill(&json!([base_mod("Condition")]))));
+        assert!(!has_global_effect(&skill(&json!([]))));
+    }
 }

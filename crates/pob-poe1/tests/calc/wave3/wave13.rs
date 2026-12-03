@@ -225,21 +225,32 @@ fn stack_count_mod() -> Value {
     )])
 }
 
-#[test]
-fn p1_1_skill_data_stack_count_scales_the_debuff() -> TestResult {
-    let spec = debuff_spec(debuff_tag(&json!({})), &["Duration"]);
-    let config = [
-        r#"<Input name="multiplierSpiderWebApplyStack" number="3"/>"#,
-        r#"<Input name="multiplierSpiderWebApplyStackMax" number="5"/>"#,
-    ];
-    let ratio = debuff_ratio(
+/// `Aspect of the Spider`: the skill name makes the `aspectOfTheSpiderWebStacks` input apply.
+fn spider_spec() -> SkillSpec<'static> {
+    SkillSpec {
+        id: "Aspect of the Spider",
+        ..debuff_spec(debuff_tag(&json!({})), &["Duration"])
+    }
+}
+
+/// Debuff ratio with `stacks` web stacks configured and a maximum of 5.
+fn spider_ratio(stacks: u32) -> Result<f64, Box<dyn std::error::Error>> {
+    let web = format!(r#"<Input name="aspectOfTheSpiderWebStacks" number="{stacks}"/>"#);
+    let max = r#"<Input name="multiplierSpiderWebApplyStackMax" number="5"/>"#;
+    debuff_ratio(
         &mut data()?,
-        &spec,
+        &spider_spec(),
         Some(stack_count_mod()),
         &[START_NODE],
-        &config,
-    )?;
-    assert_ratio(ratio, 1.3);
+        &[web.as_str(), max],
+    )
+}
+
+#[test]
+fn p1_1_skill_data_stack_count_scales_the_debuff() -> TestResult {
+    assert_ratio(spider_ratio(3)?, 1.3);
+    // The maximum limits the configured stacks.
+    assert_ratio(spider_ratio(9)?, 1.5);
     Ok(())
 }
 

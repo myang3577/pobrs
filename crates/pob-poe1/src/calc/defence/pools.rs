@@ -4,10 +4,11 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::ehp_keys::{self, MomPools};
 use super::{cfg, flag};
-use crate::calc::enemy::Enemy;
-use crate::calc::modlib::{modifier, round};
-use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::Env;
+use crate::calc::{
+    modlib::{modifier, round},
+    output::Poe1CalcOutput,
+    setup::Env,
+};
 
 pub(super) const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 
@@ -472,7 +473,7 @@ pub(super) fn taken_hit_from_damage(
 
 /// `EnemyDamageMult` of a damage type: `calcLib.mod(enemyDB, nil, "Damage", ...)`
 /// (`CalcDefence.lua:1770`).
-pub(super) fn enemy_damage_mult(enemy: &Enemy, enemy_db: &dyn ModStore, kind: &str) -> f64 {
+pub(super) fn enemy_damage_mult(enemy_db: &dyn ModStore, kind: &str) -> f64 {
     let cfg = EvalConfig::default();
     let type_damage = format!("{kind}Damage");
     let mut names = vec!["Damage", type_damage.as_str()];
@@ -480,5 +481,20 @@ pub(super) fn enemy_damage_mult(enemy: &Enemy, enemy_db: &dyn ModStore, kind: &s
         names.push("ElementalDamage");
     }
     let inc = enemy_db.sum(ModType::Inc, &names, &cfg);
-    enemy.damage_mult * (1.0 + inc / 100.0) * enemy_db.more(&names, &cfg)
+    (1.0 + inc / 100.0) * enemy_db.more(&names, &cfg)
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{Mod, ModDB};
+
+    use super::*;
+
+    #[test]
+    fn delirium_adds_to_the_increased_enemy_damage_instead_of_multiplying() {
+        let mut enemy_db = ModDB::new();
+        enemy_db.add_mod(Mod::number("Damage", ModType::Inc, 30.0));
+        enemy_db.add_mod(Mod::number("Damage", ModType::Inc, -10.0));
+        assert!((enemy_damage_mult(&enemy_db, "Physical") - 1.2).abs() < 1e-9);
+    }
 }
