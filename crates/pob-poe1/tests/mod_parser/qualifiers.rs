@@ -332,3 +332,23 @@ fn long_hand_phrases_win_over_the_bare_hand_tags() {
     );
     assert!(tags("10% increased Damage when in off hand").contains(&ModTag::SlotNumber { num: 2 }));
 }
+
+#[test]
+fn per_brand_scales_with_active_brands_up_to_the_global_limit() {
+    use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
+    let result =
+        crate::support::parse_complete("4% increased Damage per Brand, up to a maximum of 40%");
+    let damage = |brands: f64| {
+        let mut db = ModDB::new();
+        db.add_list(&result.mods);
+        db.state.set_multiplier("ActiveBrand", brands);
+        db.sum(Inc, &["Damage"], &EvalConfig::default())
+    };
+    assert_eq!(damage(5.0), 20.0);
+    assert_eq!(damage(12.0), 40.0);
+    assert!(
+        single("10% increased Damage per Brand")
+            .tags
+            .contains(&ModTag::multiplier("ActiveBrand"))
+    );
+}

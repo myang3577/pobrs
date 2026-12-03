@@ -181,6 +181,9 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     for condition in super::offence::main_skill_conditions(env) {
         env.db.state.set_condition(condition, true);
     }
+    if let Some(brands) = super::offence::active_brands(env) {
+        env.db.state.set_multiplier("ActiveBrand", brands);
+    }
     super::shrines::apply(env);
     charges::calculate(env, out, false);
     primary::armour_es_to_life(env);

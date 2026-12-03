@@ -105,6 +105,7 @@ pub(super) static TAGS: &[F] = &[
     F::flag("per frenzy charge").tags(&[T::Mult("FrenzyCharge")]),
     F::flag("per endurance charge").tags(&[T::Mult("EnduranceCharge")]),
     F::flag("per rage").tags(&[T::Mult("Rage")]),
+    F::flag("per brand").tags(&[T::Mult("ActiveBrand")]),
     F::flag("per intensity").tags(&[T::Mult("Intensity")]),
     F::flag("per buff on you").tags(&[T::Mult("BuffOnSelf")]),
     F::flag("per level").tags(&[T::Mult("Level")]),
@@ -365,6 +366,15 @@ static DYNAMIC: &[(&str, Builder)] = &[
         "per second you've been stationary, up to a maximum of #%",
         |c| mult_limit("StationarySeconds", c),
     ),
+    ("per brand, up to a maximum of #%", |c| {
+        vec![
+            ModTag::multiplier("ActiveBrand"),
+            ModTag::GlobalLimit {
+                limit: c.nums.first().copied().unwrap_or_default(),
+                key: "ChipAway".to_owned(),
+            },
+        ]
+    }),
     ("per # player levels", per_level_div),
     ("if you have at least # life masteries allocated", |c| {
         mult_at_least("AllocatedLifeMastery", c)
