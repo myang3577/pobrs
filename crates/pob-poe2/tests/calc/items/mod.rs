@@ -6,4 +6,5 @@ pub(crate) mod flask_charge_generation;
 pub(crate) mod flasks_and_socketables;
 pub(crate) mod gem_levels_and_jewels;
 pub(crate) mod radius_jewels;
+pub(crate) mod socketed_jewels;
 pub(crate) mod unique_items_and_weapons;
