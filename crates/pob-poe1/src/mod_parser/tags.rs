@@ -322,6 +322,10 @@ static DYNAMIC: &[(&str, Builder)] = &[
     ("for each nearby enemy, up to a maximum of #%", |c| {
         mult_limit("NearbyEnemies", c)
     }),
+    (
+        "per second you've been stationary, up to a maximum of #%",
+        |c| mult_limit("StationarySeconds", c),
+    ),
     ("per # player levels", per_level_div),
     ("if you have at least # life masteries allocated", |c| {
         mult_at_least("AllocatedLifeMastery", c)

@@ -1,6 +1,6 @@
 //! Pantheon soul lines, anoint lines, and utility specials of real builds.
 
-use pob_core::mod_db::{ModFlags, ModTag, ModType};
+use pob_core::mod_db::{ModFlags, ModTag, ModType, MultiplierTag};
 
 use crate::support::{assert_mod, parse_complete, single, tags};
 
@@ -77,4 +77,17 @@ fn utility_specials_parse() {
     assert!(matches!(life.tags.as_slice(), [ModTag::PercentStat(_)]));
     parse_complete("Dexterity provides no inherent bonus to Evasion Rating");
     parse_complete("Ignore all Movement Penalties from Armour");
+}
+
+#[test]
+fn stationary_seconds_line_scales_with_the_seconds_stationary() {
+    let line = "3% additional Physical Damage Reduction per second you've been stationary, up to a maximum of 9%";
+    assert_mod(line, "PhysicalDamageReduction", ModType::Base, 3.0);
+    let expected = ModTag::Multiplier(MultiplierTag {
+        var: "StationarySeconds".to_owned(),
+        limit: Some(9.0),
+        limit_total: true,
+        ..MultiplierTag::default()
+    });
+    assert_eq!(tags(line), [expected]);
 }
