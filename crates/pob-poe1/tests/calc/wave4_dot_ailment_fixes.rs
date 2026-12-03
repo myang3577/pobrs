@@ -283,3 +283,159 @@ fn p0_3_10_pure_dot_skill_does_not_deal_hit_damage_from_added_flat() -> TestResu
     assert!((out.stat("TotalDot") - 100.0).abs() < 1e-6);
     Ok(())
 }
+
+#[test]
+fn p1_3_20_and_3_25_bleed_moving_and_enemy_physical_reduction() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 90 to 80 Physical Damage"],
+        ),
+    }];
+    let mk_nodes = || {
+        [
+            Node(START, "Marauder", "class_start", &[]),
+            Node(
+                2,
+                "Bleed",
+                "notable",
+                &[
+                    "Hits can't be Evaded",
+                    "Never deal Critical Strikes",
+                    "100% chance to cause Bleeding on Hit",
+                    "100% chance to Impale Enemies on Hit",
+                ],
+            ),
+        ]
+    };
+    let moving_out = run_with_constants(
+        &Spec {
+            gear: &gear,
+            skill: true,
+            nodes: &[2],
+            config: &[
+                r#"<Input name="conditionEnemyMoving" boolean="true"/>"#,
+                r#"<Input name="enemyArmour" number="0"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &mk_nodes(),
+    )?;
+    // 70.0 * 3.0 (moving +200% MORE) = 210.0.
+    assert!((moving_out.stat("BleedDPS") - 210.0).abs() < 1e-6);
+
+    let pdr_out = run_with_constants(
+        &Spec {
+            gear: &gear,
+            skill: true,
+            nodes: &[2],
+            config: &[
+                r#"<Input name="conditionEnemyMoving" boolean="true"/>"#,
+                r#"<Input name="enemyPhysicalReduction" number="20"/>"#,
+                r#"<Input name="enemyArmour" number="0"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &mk_nodes(),
+    )?;
+    // 20% enemy PDR reduces Hit, Bleed, and Impale by 20%.
+    assert!((pdr_out.stat("PhysicalHitAverage") - 106.0 * 0.8).abs() < 1e-6);
+    assert!((pdr_out.stat("BleedDPS") - 210.0 * 0.8).abs() < 1e-6);
+    assert!((pdr_out.stat("ImpaleDPS") - (106.0 * 0.5 * 1.5 * 0.8)).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn p1_3_21_and_3_22_chaos_poison_chance_zero_chaos_and_dot_cap() -> TestResult {
+    let mut bundle = data()?;
+    let mut consts = constants()?;
+    add_flag_aura(
+        &mut bundle,
+        &mut consts,
+        "ChaosPoisonAura",
+        "chaos_poison",
+        "ChaosPoisonChance",
+        "BASE",
+        json!(50.0),
+    )?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 90 to 80 Physical Damage"],
+        ),
+    }];
+    let node = Node(
+        2,
+        "PoisonNode",
+        "notable",
+        &[
+            "Hits can't be Evaded",
+            "Never deal Critical Strikes",
+            "50% chance to Poison on Hit",
+        ],
+    );
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                 <Gem nameSpec=\"ChaosPoisonAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                 </Skill>";
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &gear,
+            skill: true,
+            nodes: &[2],
+            groups: group,
+            config: &[r#"<Input name="enemyChaosResist" number="0"/>"#],
+            ..Spec::default()
+        },
+        &[Node(START, "Marauder", "class_start", &[]), node],
+    )?;
+    // 0 Chaos hit damage => ChaosPoisonChance does not inflate PoisonChance or dilute PoisonDPS.
+    assert_eq!(out.stat("PoisonChance"), 50.0);
+    assert!((out.stat("PoisonDPS") - 30.0).abs() < 1e-6);
+
+    // 3.22: TotalDotDPS and FullDPS DoT totals cap at 35_791_394.0.
+    let big_gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &[
+                "Quality: 0",
+                "Adds 20000000 to 20000000 Physical Damage",
+                "Adds 20000000 to 20000000 Fire Damage",
+            ],
+        ),
+    }];
+    let big_node = Node(
+        3,
+        "BigDots",
+        "notable",
+        &[
+            "Hits can't be Evaded",
+            "Never deal Critical Strikes",
+            "Your Hits always Ignite",
+            "100% chance to cause Bleeding on Hit",
+            "100% chance to Poison on Hit",
+        ],
+    );
+    let capped = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &big_gear,
+            skill: true,
+            nodes: &[3],
+            config: &[
+                r#"<Input name="enemyFireResist" number="0"/>"#,
+                r#"<Input name="enemyChaosResist" number="0"/>"#,
+                r#"<Input name="enemyArmour" number="0"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[Node(START, "Marauder", "class_start", &[]), big_node],
+    )?;
+    assert_eq!(capped.stat("TotalDotDPS"), 35_791_394.0);
+    Ok(())
+}

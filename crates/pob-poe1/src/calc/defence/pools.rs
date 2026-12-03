@@ -98,10 +98,21 @@ pub(super) fn calc_life_hit_pool(
     let half = max_life * 0.5;
     let above = (life - half).max(0.0);
     let below = life.min(half);
-    above / (1.0 - prevented / 100.0).max(f64::EPSILON)
-        + below
-            / (1.0 - prevented_below_half / 100.0).max(f64::EPSILON)
-            / (1.0 - prevented / 100.0).max(f64::EPSILON)
+    let above_pool = if above == 0.0 {
+        0.0
+    } else if prevented >= 100.0 {
+        f64::INFINITY
+    } else {
+        above / (1.0 - prevented / 100.0)
+    };
+    let below_pool = if below == 0.0 {
+        0.0
+    } else if prevented >= 100.0 || prevented_below_half >= 100.0 {
+        f64::INFINITY
+    } else {
+        below / (1.0 - prevented_below_half / 100.0) / (1.0 - prevented / 100.0)
+    };
+    above_pool + below_pool
 }
 
 fn calc_mom_eb_pool(
@@ -114,19 +125,21 @@ fn calc_mom_eb_pool(
 ) -> f64 {
     let life_pool = life_pool.max(0.0);
     let mana = mana_unreserved.max(0.0);
-    let max_mom = if mom_effect < 1.0 {
+    let max_mom = if mom_effect < 1.0 && life_pool.is_finite() {
         life_pool / (1.0 - mom_effect) - life_pool
     } else {
         f64::INFINITY
     };
     let max_mana = mana.min(max_mom).floor();
     let max_es = if eb_protects_mana && es_bypass < 1.0 {
+        let eb_limit = if life_pool.is_finite() {
+            (life_pool + max_mana) / (1.0 - (1.0 - es_bypass) * mom_effect) - (life_pool + max_mana)
+        } else {
+            f64::INFINITY
+        };
         es_cap
             .min(max_mom * (1.0 - es_bypass))
-            .min(
-                (life_pool + max_mana) / (1.0 - (1.0 - es_bypass) * mom_effect)
-                    - (life_pool + max_mana),
-            )
+            .min(eb_limit)
             .floor()
     } else {
         0.0

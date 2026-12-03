@@ -56,6 +56,42 @@ struct DrainContext {
     damages: [Option<f64>; 5],
 }
 
+fn mom_es_for_type(
+    spec: &PoolSpec,
+    state: &PoolState,
+    life_pool: f64,
+    mom_eff: f64,
+    bypass: f64,
+) -> (f64, f64) {
+    let max_mom = if mom_eff < 1.0 && life_pool.is_finite() {
+        life_pool / (1.0 - mom_eff) - life_pool
+    } else {
+        f64::INFINITY
+    };
+    let mom_pool = max_mom.min(state.mana);
+    let life_plus_mom = life_pool + mom_pool;
+    if spec.eb_protects_mana && bypass < 1.0 {
+        let eb_limit = if life_plus_mom.is_finite() {
+            life_plus_mom / (1.0 - (1.0 - bypass) * mom_eff) - life_plus_mom
+        } else {
+            f64::INFINITY
+        };
+        let es = (max_mom * (1.0 - bypass))
+            .min(state.es)
+            .min(eb_limit)
+            .floor();
+        let mom = (max_mom - es).min(mom_pool).floor();
+        (mom, es)
+    } else {
+        let es = if bypass > 0.0 && life_plus_mom.is_finite() {
+            (life_plus_mom / bypass - life_plus_mom).min(state.es)
+        } else {
+            state.es
+        };
+        (mom_pool.floor(), es.floor())
+    }
+}
+
 fn init_mom_es_remaining(
     spec: &PoolSpec,
     state: &PoolState,
@@ -74,29 +110,8 @@ fn init_mom_es_remaining(
             continue;
         }
         let mom_eff = (spec.shared_mom + spec.typed_mom[i]).min(100.0) / 100.0;
-        let max_mom = if mom_eff < 1.0 {
-            life_pool / (1.0 - mom_eff) - life_pool
-        } else {
-            f64::INFINITY
-        };
-        let mom_pool = max_mom.min(state.mana);
-        let life_plus_mom = life_pool + mom_pool;
         let bypass = spec.es_bypass[i] / 100.0;
-        let es_pool = if bypass > 0.0 {
-            (life_plus_mom / bypass - life_plus_mom).min(state.es)
-        } else {
-            state.es
-        };
-        if spec.eb_protects_mana && bypass < 1.0 {
-            es_rem[i] = (max_mom * (1.0 - bypass))
-                .min(state.es)
-                .min(life_plus_mom / (1.0 - (1.0 - bypass) * mom_eff) - life_plus_mom)
-                .floor();
-            mom_rem[i] = (max_mom - es_rem[i]).min(mom_pool).floor();
-        } else {
-            es_rem[i] = es_pool.floor();
-            mom_rem[i] = mom_pool.floor();
-        }
+        (mom_rem[i], es_rem[i]) = mom_es_for_type(spec, state, life_pool, mom_eff, bypass);
     }
     DrainContext {
         mom_rem,
@@ -146,15 +161,32 @@ fn drain_buffers(
     rem
 }
 
+fn prevented_life_can_take(life: f64, half: f64, prev: f64, prev_below: f64) -> (f64, f64) {
+    let over_half = (life - half).max(0.0);
+    let under_half = life.min(half).max(0.0);
+    let pool_above = if over_half == 0.0 {
+        0.0
+    } else if prev >= 1.0 {
+        f64::INFINITY
+    } else {
+        over_half / (1.0 - prev)
+    };
+    let pool_below = if under_half == 0.0 {
+        0.0
+    } else if prev >= 1.0 || prev_below >= 1.0 {
+        f64::INFINITY
+    } else {
+        under_half / (1.0 - prev_below) / (1.0 - prev)
+    };
+    (pool_above, pool_above + pool_below)
+}
+
 fn drain_life_pool(mut rem: f64, spec: &PoolSpec, state: &mut PoolState) {
     if spec.prevented_total > 0.0 {
         let half = spec.life * 0.5;
-        let over_half = (state.life - half).max(0.0);
-        let prev = spec.prevented_life_loss / 100.0;
-        let pool_above = over_half / (1.0 - prev).max(f64::EPSILON);
-        let prev_below = spec.prevented_below_half / 100.0;
-        let can_take =
-            pool_above + state.life.min(half).max(0.0) / (1.0 - prev_below) / (1.0 - prev);
+        let prev = (spec.prevented_life_loss / 100.0).min(1.0);
+        let prev_below = (spec.prevented_below_half / 100.0).min(1.0);
+        let (pool_above, can_take) = prevented_life_can_take(state.life, half, prev, prev_below);
         if can_take < rem {
             state.overkill += rem - can_take;
             rem = can_take;
@@ -247,9 +279,10 @@ fn finalize_pool_state(
     } else {
         0.0
     };
-    state.hit_pool_remaining = life_rem
+    state.hit_pool_remaining = (life_rem
         + if min_mom.is_finite() { min_mom } else { 0.0 }
-        + if min_es.is_finite() { min_es } else { 0.0 };
+        + if min_es.is_finite() { min_es } else { 0.0 })
+    .floor();
     if state.ward < ward_before {
         state.ward_active_chance *= spec.ward_avoid_break;
         state.ward = if spec.ward_avoid_break > 0.0 {
@@ -262,6 +295,7 @@ fn finalize_pool_state(
     state.es = state.es.floor();
     state.mana = state.mana.floor();
     state.life = state.life.floor();
+    state.overkill = state.overkill.ceil();
 }
 
 /// Reduces pools by one incoming hit (`calcs.reducePoolsByDamage`).

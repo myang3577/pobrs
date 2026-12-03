@@ -3,12 +3,12 @@
 use std::collections::HashMap;
 
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
-use pob_core::mod_db::{Mod, ModTag, ModType, ModValue, SocketedInTag};
+use pob_core::mod_db::{Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue, SocketedInTag};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 use super::buffs::same_mod_params;
 use super::cluster;
-use super::modlib::{round, scale_mod_in_place};
+use super::modlib::round;
 use super::weapon::{self, WeaponData};
 use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
@@ -342,6 +342,7 @@ fn merge_jewel_mods(mods: Vec<Mod>) -> Vec<Mod> {
 
 /// Scales tree-socketed corrupted magic jewel mods by `CorruptedMagicJewelEffect` (`The Adorned`).
 pub(super) fn apply_jewel_scaling(
+    db: &ModDB<'_>,
     entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
     adorned_inc: f64,
 ) {
@@ -356,11 +357,10 @@ pub(super) fn apply_jewel_scaling(
             && parsed.rarity == ItemRarity::Magic
             && parsed.corrupted
         {
-            let mut merged = merge_jewel_mods(std::mem::take(mods));
-            for m in &mut merged {
-                scale_mod_in_place(m, scale);
-            }
-            *mods = merged;
+            let merged = merge_jewel_mods(std::mem::take(mods));
+            let mut scaled = ModList::with_parent(db);
+            scaled.scale_add_list(&merged, scale);
+            *mods = scaled.mods().to_vec();
         }
     }
 }

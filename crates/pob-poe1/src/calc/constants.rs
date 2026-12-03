@@ -1,7 +1,7 @@
 //! Base character modifiers from `CalcSetup.initModDB` and `Data/Misc.lua`.
 
 use pob_core::mod_db::{
-    Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
+    KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
 };
 
 use super::config::Config;
@@ -89,6 +89,17 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
         None,
     );
     seed_dual_wield(db);
+    db.add_mod(
+        Mod::number("Damage", ModType::More, 200.0)
+            .with_source(SOURCE)
+            .with_keyword_flags(KeywordFlags::BLEED)
+            .with_tag(ModTag::ActorCondition {
+                actor: Some("enemy".to_owned()),
+                var: Some("Moving".to_owned()),
+                neg: false,
+            })
+            .with_tag(ModTag::not_condition("NoExtraBleedDamageToMovingEnemy")),
+    );
     db.add_mod(
         Mod::flag("Condition:BloodStance")
             .with_source(SOURCE)

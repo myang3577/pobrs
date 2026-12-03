@@ -104,7 +104,7 @@ fn socketed_jewel_and_cluster_jewel_subgraph_apply_only_allocated_nodes() -> Tes
     Ok(())
 }
 
-fn make_spell_skill(id: &str, elem_type: &str) -> serde_json::Value {
+pub(super) fn make_spell_skill(id: &str, elem_type: &str) -> serde_json::Value {
     json!({
         "id": id,
         "name": id,
@@ -305,5 +305,73 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
         + out.stat("BleedDPS")
         + out.stat("TotalPoisonDPS");
     assert!((out.stat("CombinedDPS") - expected_combined).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn p1_3_24_and_3_26_main_skill_resolve_and_full_dps_multi_skill_count() -> TestResult {
+    let (bundle, consts) = keyword_test_bundle_and_constants()?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 90 to 80 Physical Damage"],
+        ),
+    }];
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "RT",
+            "keystone",
+            &["Hits can't be Evaded", "Never deal Critical Strikes"],
+        ),
+    ];
+    // Disabled main group (group 1) still resolves; group 2 contributes to FullDPS.
+    let disabled_main = "<Skill enabled=\"false\" mainActiveSkill=\"1\" includeInFullDPS=\"false\" slot=\"Weapon 1\">\
+                         <Gem nameSpec=\"Cleave\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                         </Skill>\
+                         <Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" slot=\"\">\
+                         <Gem nameSpec=\"FireBolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"3\"/>\
+                         <Gem nameSpec=\"ColdBolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"2\"/>\
+                         </Skill>";
+    let out = calculate_build_with_constants(
+        &build_xml(&Spec {
+            gear: &gear,
+            nodes: &[2],
+            groups: disabled_main,
+            config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
+            ..Spec::default()
+        })?,
+        &tree(&nodes)?,
+        &bundle,
+        Some(&consts),
+    )?;
+    // Cleave (106 * 1.5 = 159) resolves even when group 1 is disabled.
+    assert_eq!(out.stat("TotalDPS"), 159.0);
+    // FullDPS evaluates BOTH FireBolt (10 * 3 = 30) and ColdBolt (10 * 2 = 20) = 50.
+    assert_eq!(out.stat("FullDPS"), 50.0);
+
+    // Main group with no gems still computes FullDPS from group 2, and OOB mainSocketGroup
+    // clamps.
+    let empty_main = "<Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"false\" slot=\"\"/>\
+                      <Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" slot=\"\">\
+                      <Gem nameSpec=\"FireBolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"4\"/>\
+                      </Skill>";
+    let empty_doc = build_xml(&Spec {
+        groups: empty_main,
+        config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
+        ..Spec::default()
+    })?;
+    let empty_out =
+        calculate_build_with_constants(&empty_doc, &tree(&nodes)?, &bundle, Some(&consts))?;
+    assert_eq!(empty_out.stat("TotalDPS"), 0.0);
+    assert_eq!(empty_out.stat("FullDPS"), 40.0);
+
+    let mut oob_doc = empty_doc;
+    oob_doc.meta.main_socket_group = 99;
+    let oob_out = calculate_build_with_constants(&oob_doc, &tree(&nodes)?, &bundle, Some(&consts))?;
+    assert_eq!(oob_out.stat("TotalDPS"), 10.0);
+    assert_eq!(oob_out.stat("FullDPS"), 40.0);
     Ok(())
 }
