@@ -1,0 +1,20 @@
+[package]
+name = "pobrs-desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pobrs_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+pob-app.workspace = true
+pob-core.workspace = true
+tauri.workspace = true
+
+[lints]
+workspace = true

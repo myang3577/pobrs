@@ -11,7 +11,7 @@ tasks:
       - task --list
 
   install:
-    desc: Fetch Cargo dependencies, then install the repoctl pre-commit hook
+    desc: Fetch Cargo and frontend dependencies, then install the repoctl pre-commit hook
     cmds:
       - task: install:deps
         vars:
@@ -19,38 +19,55 @@ tasks:
       - task: hooks:install
 
   install:deps:
-    desc: Fetch Cargo dependencies without changing Git hooks (supports extra args after --)
+    desc: Fetch Cargo and UI deps without changing Git hooks (extra Cargo args after --)
     cmds:
       - cargo fetch {{.CLI_ARGS}}
+      - pnpm --dir ui install --frozen-lockfile
 
   run:
-    desc: Run the pobrs binary (supports extra args after --)
+    desc: Run the pob-parity CLI (pass args after --)
     cmds:
-      - cargo run -- {{.CLI_ARGS}}
+      - cargo run -p pob-parity -- {{.CLI_ARGS}}
+
+  run:ui:
+    desc: Start the React/Vite UI development server
+    cmds:
+      - pnpm --dir ui dev
+
+  build:ui:
+    desc: Build the React/Vite frontend bundle
+    cmds:
+      - pnpm --dir ui build
 
   build:
-    desc: Build the release binary
+    desc: Build the React frontend and Rust workspace in release mode
     cmds:
-      - cargo build --release --locked
+      - task: build:ui
+      - cargo build --workspace --release --locked
 
   clean:
-    desc: Remove Cargo build artifacts
+    desc: Remove Cargo and frontend build artifacts
     cmds:
       - cargo clean
+      - rm -rf ui/dist
 
   lint:
-    desc: Run repoctl checks
+    desc: Build UI dist for Tauri codegen and run repoctl checks
     cmds:
+      - task: build:ui
       - repoctl check
 
   test:
-    desc: Run Rust tests (supports extra args after --)
+    desc: Run frontend and Rust workspace tests (extra Cargo args after --)
     cmds:
-      - cargo test --locked {{.CLI_ARGS}}
+      - task: build:ui
+      - pnpm --dir ui test
+      - cargo test --workspace --locked {{.CLI_ARGS}}
 
   format:
-    desc: Apply repoctl fixes
+    desc: Build UI dist for Tauri codegen and apply repoctl fixes
     cmds:
+      - task: build:ui
       - repoctl fix
 
   update:

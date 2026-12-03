@@ -1,0 +1,11 @@
+[package]
+name = "pob-poe1"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pob-core.workspace = true
+
+[lints]
+workspace = true

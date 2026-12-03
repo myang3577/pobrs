@@ -3,12 +3,13 @@
 yanked = "deny"
 
 [licenses]
-allow = ["Apache-2.0", "MIT", "Unlicense", "Zlib"]
+allow = ["Apache-2.0", "MIT", "Unlicense", "Zlib", "Apache-2.0 WITH LLVM-exception", "BSD-3-Clause", "MPL-2.0", "Unicode-3.0"]
 
 [licenses.private]
 ignore = true
 
 [bans]
+skip = [{ crate = "base64@0.21.7", reason = "Transitive older major version via swift-rs in Tauri v2." }, { crate = "getrandom@0.3.4", reason = "Transitive older major version via tauri in Tauri v2." }, { crate = "miniz_oxide@0.8.9", reason = "Transitive older major version via png/flate2 in Tauri v2." }, { crate = "r-efi@5.3.0", reason = "Transitive older major version via getrandom 0.3 in Tauri v2." }, { crate = "syn@2.0.119", reason = "Transitive older major version via Tauri v2 proc-macros." }, { crate = "system-deps@7.0.8", reason = "Transitive older major version via GTK/WebKit bindings in Tauri v2." }, { crate = "thiserror@1.0.69", reason = "Transitive older major version via Tauri v2 dependencies." }, { crate = "thiserror-impl@1.0.69", reason = "Transitive older major version via thiserror 1.0 in Tauri v2." }, { crate = "windows-link@0.2.1", reason = "Transitive older major version via Windows bindings in Tauri v2." }, { crate = "windows-sys@0.45.0", reason = "Transitive older major version via Windows bindings in Tauri v2." }, { crate = "windows-sys@0.61.2", reason = "Transitive older major version via Windows bindings in Tauri v2." }]
 multiple-versions = "deny"
 wildcards = "deny"
 
