@@ -10,9 +10,10 @@ use super::super::skill::SkillSetup;
 use super::HandResult;
 use super::ailments::{
     AilmentEnv, BLEED_SPEC, DOT_DPS_CAP, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC,
-    calc_damaging_ailment, dmg_dot_keyword, enemy_dot_eff_mult, eval_shock_and_chill,
-    flat_ailment_chances, mod_mult, resolve_dmg_type, threshold_ailment_chances,
+    calc_damaging_ailment, dmg_dot_keyword, enemy_dot_eff_mult, flat_ailment_chances, mod_mult,
+    resolve_dmg_type, threshold_ailment_chances,
 };
+use super::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
 
 /// Aggregated offence output of one skill (used for both main skill output and `FullDPS`).
 #[derive(Debug, Clone, Default)]
@@ -228,16 +229,20 @@ pub(super) fn cull_multiplier(
     let thresh = constants
         .and_then(|c| c.game_constants.get(&key).copied())
         .unwrap_or(match rarity {
-            "Unique" => 10.0,
-            "Rare" => 20.0,
-            _ => 30.0,
+            "Unique" => 5.0,
+            "Rare" => 10.0,
+            _ => 35.0,
         });
-    let crit_cull = match db.override_val(&["CriticalCullPercent"], cfg) {
+    let raw_crit_cull = match db.override_val(&["CriticalCullPercent"], cfg) {
         Some(ModValue::Number(n)) => n,
-        _ if db.flag(&["CritCanCull"], cfg) => {
-            thresh * (1.0 - (1.0 - crit_chance / 100.0).powf(hit_rate))
-        }
+        _ if db.flag(&["CritCanCull"], cfg) => thresh,
         _ => 0.0,
+    };
+    let crit_cull = if raw_crit_cull > 0.0 {
+        let scaled = raw_crit_cull * (1.0 - (1.0 - crit_chance / 100.0).powf(hit_rate));
+        raw_crit_cull.min(scaled)
+    } else {
+        0.0
     };
     let reg_cull = match db.override_val(&["CullPercent"], cfg) {
         Some(ModValue::Number(n)) => n,
@@ -258,13 +263,35 @@ struct CollectedAilments {
     best_bleed: Option<DamagingAilmentOut>,
     best_poison: Option<DamagingAilmentOut>,
     best_ignite: Option<DamagingAilmentOut>,
+    sum_bleed_dps: f64,
     sum_poison_dps: f64,
+    sum_ignite_dps: f64,
 }
 
 fn keep_stronger(slot: &mut Option<DamagingAilmentOut>, candidate: DamagingAilmentOut) {
     if slot.as_ref().is_none_or(|b| candidate.dps > b.dps) {
         *slot = Some(candidate);
     }
+}
+
+fn record_ailment_result(
+    acc: &mut CollectedAilments,
+    name: &str,
+    res: DamagingAilmentOut,
+    pass_div: f64,
+) {
+    let add_dps = if res.can_stack {
+        res.dps / pass_div
+    } else {
+        0.0
+    };
+    let (sum_slot, best_slot) = match name {
+        "Bleed" => (&mut acc.sum_bleed_dps, &mut acc.best_bleed),
+        "Poison" => (&mut acc.sum_poison_dps, &mut acc.best_poison),
+        _ => (&mut acc.sum_ignite_dps, &mut acc.best_ignite),
+    };
+    *sum_slot += add_dps;
+    keep_stronger(best_slot, res);
 }
 
 fn collect_pass_ailments(
@@ -299,18 +326,8 @@ fn collect_pass_ailments(
         let Some(dmg_idx) = resolve_dmg_type(ctx.db, pcfg, pass.hits.can_deal, spec) else {
             continue;
         };
-        let Some(res) = calc_damaging_ailment(ctx, pass, spec, dmg_idx, oh, oc) else {
-            continue;
-        };
-        match spec.name {
-            "Bleed" => keep_stronger(&mut acc.best_bleed, res),
-            "Poison" => {
-                if res.can_stack {
-                    acc.sum_poison_dps += res.dps / pass_div;
-                }
-                keep_stronger(&mut acc.best_poison, res);
-            }
-            _ => keep_stronger(&mut acc.best_ignite, res),
+        if let Some(res) = calc_damaging_ailment(ctx, pass, spec, dmg_idx, oh, oc) {
+            record_ailment_result(acc, spec.name, res, pass_div);
         }
     }
 }
@@ -330,27 +347,38 @@ fn enemy_life_reservation_mult(inputs: &DotPassInputs<'_>) -> f64 {
 fn emit_combined_outputs(
     o: &mut CalcOutput,
     acc: &CollectedAilments,
-    poison_dps: f64,
+    stacked_dps: [f64; 3],
     total_dot_dps: f64,
     combined_avg: f64,
     combined_dps: f64,
 ) {
-    for (name, res) in [
+    for ((name, res), stacked) in [
         ("Bleed", acc.best_bleed.as_ref()),
         ("Poison", acc.best_poison.as_ref()),
         ("Ignite", acc.best_ignite.as_ref()),
-    ] {
+    ]
+    .into_iter()
+    .zip(stacked_dps)
+    {
         if let Some(d) = res {
             emit_damaging_ailment(o, name, d);
+            if stacked > 0.0 && d.can_stack {
+                o.set(&format!("Total{name}DPS"), stacked);
+                o.set(&format!("{name}DPS"), stacked);
+            }
         }
-    }
-    if poison_dps > 0.0 && acc.best_poison.as_ref().is_some_and(|p| p.can_stack) {
-        o.set("TotalPoisonDPS", poison_dps);
-        o.set("PoisonDPS", poison_dps);
     }
     o.set("TotalDotDPS", total_dot_dps);
     o.set("CombinedAvg", combined_avg);
     o.set("CombinedDPS", combined_dps);
+}
+
+fn resolve_ailment_dps(best: Option<&DamagingAilmentOut>, sum_dps: f64, dot_cap: f64) -> f64 {
+    if sum_dps > 0.0 && best.is_some_and(|d| d.can_stack) {
+        sum_dps.min(dot_cap)
+    } else {
+        best.map_or(0.0, |d| d.dps)
+    }
 }
 
 fn record_combined_outputs(
@@ -360,13 +388,9 @@ fn record_combined_outputs(
     dot_cap: f64,
     out: Option<&mut CalcOutput>,
 ) -> SkillSummary {
-    let bleed_dps = acc.best_bleed.as_ref().map_or(0.0, |d| d.dps);
-    let poison_dps = if acc.sum_poison_dps > 0.0 {
-        acc.sum_poison_dps.min(dot_cap)
-    } else {
-        acc.best_poison.as_ref().map_or(0.0, |d| d.dps)
-    };
-    let ignite_dps = acc.best_ignite.as_ref().map_or(0.0, |d| d.dps);
+    let bleed_dps = resolve_ailment_dps(acc.best_bleed.as_ref(), acc.sum_bleed_dps, dot_cap);
+    let poison_dps = resolve_ailment_dps(acc.best_poison.as_ref(), acc.sum_poison_dps, dot_cap);
+    let ignite_dps = resolve_ailment_dps(acc.best_ignite.as_ref(), acc.sum_ignite_dps, dot_cap);
     let burning_ground_dps = acc.best_ignite.as_ref().map_or(0.0, |d| d.ground_dps);
     let caustic_ground_dps = acc.best_poison.as_ref().map_or(0.0, |d| d.ground_dps);
     let total_dot_dps =
@@ -398,7 +422,7 @@ fn record_combined_outputs(
         emit_combined_outputs(
             o,
             acc,
-            poison_dps,
+            [bleed_dps, poison_dps, ignite_dps],
             total_dot_dps,
             combined_avg,
             combined_dps,
@@ -453,8 +477,10 @@ pub(super) fn calculate_ailments_and_dots(
         ailment_mode_crit: inputs.env.config.text("ailmentMode") == Some("CRIT"),
     };
     let mut acc = CollectedAilments::default();
+    let mut non_dmg = NonDamagingAilments::default();
     for pass in inputs.passes {
-        eval_shock_and_chill(&ailment_env, pass, &mut out);
+        let pass_and = eval_shock_and_chill(&ailment_env, inputs.setup, pass);
+        non_dmg.add(&pass_and);
         collect_pass_ailments(
             &ailment_env,
             pass,
@@ -462,6 +488,9 @@ pub(super) fn calculate_ailments_and_dots(
             inputs.combines_hits,
             &mut acc,
         );
+    }
+    if let Some(o) = out.as_deref_mut() {
+        non_dmg.emit(o, inputs.passes.len());
     }
     record_combined_outputs(inputs, &acc, total_dot, dot_cap, out)
 }

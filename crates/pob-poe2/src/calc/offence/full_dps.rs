@@ -66,7 +66,9 @@ pub(super) fn compute_full_dps(
             best_cull = best_cull.max(summary.cull_multiplier);
         }
     }
-    let full_dot = sum_dot + max_bleed + max_ignite + max_burning + max_poison + max_caustic;
+    let dot_cap = env.misc("DotDpsCap", super::ailments::DOT_DPS_CAP);
+    let full_dot =
+        (sum_dot + max_bleed + max_ignite + max_burning + max_poison + max_caustic).min(dot_cap);
     let full_dps = (sum_hit_dps + full_dot) * best_cull;
     (full_dps, full_dot)
 }

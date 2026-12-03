@@ -18,7 +18,7 @@ fn weapon_flags(kind: &str) -> ModFlags {
     const RANGED: u64 = 0x2_0000_0000;
     const ONE_HAND: u64 = 0x4_0000_0000;
     const TWO_HAND: u64 = 0x8_0000_0000;
-    let kinds: [(&str, u64); 13] = [
+    let kinds: [(&str, u64); 14] = [
         ("Sword", 0x40_0000),
         ("Axe", 0x1_0000),
         ("Mace", 0x10_0000),
@@ -28,6 +28,7 @@ fn weapon_flags(kind: &str) -> ModFlags {
         ("Crossbow", 0x400_0000),
         ("Flail", 0x800_0000),
         ("Spear", 0x1000_0000),
+        ("Warstaff", 0x2000_0000),
         ("Staff", 0x20_0000),
         ("Quarterstaff", 0x20_0000),
         ("Talisman", 0x4000_0000),
@@ -40,7 +41,7 @@ fn weapon_flags(kind: &str) -> ModFlags {
     let two = kind.starts_with("Two Hand")
         || matches!(
             kind,
-            "Bow" | "Crossbow" | "Quarterstaff" | "Talisman" | "Staff"
+            "Bow" | "Crossbow" | "Quarterstaff" | "Talisman" | "Staff" | "Warstaff"
         );
     bits |= if two { TWO_HAND } else { ONE_HAND };
     bits |= if is_ranged_weapon(kind) {
@@ -97,12 +98,18 @@ fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -> BTreeSet<
 fn attack_or_cast_flags(skill_flags: &BTreeSet<String>, weapon: Option<&Weapon>) -> ModFlags {
     let has = |f: &str| skill_flags.contains(f);
     if has("attack") || has("nonWeaponAttack") {
-        let mut flags = ModFlags::ATTACK | ModFlags::WEAPON;
+        let mut flags = ModFlags::ATTACK;
+        if has("nonWeaponAttack") {
+            return flags;
+        }
+        if has("unarmed") {
+            return flags | ModFlags::UNARMED;
+        }
         if let Some(w) = weapon {
             flags |= if w.kind == "None" {
                 ModFlags::UNARMED
             } else {
-                weapon_flags(&w.kind)
+                ModFlags::WEAPON | weapon_flags(&w.kind)
             };
         }
         return flags;

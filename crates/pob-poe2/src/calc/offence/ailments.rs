@@ -3,7 +3,6 @@
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, ModValue};
 
 use super::super::damage::{Enemy, HitPass, TYPES, is_elemental};
-use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::HandResult;
 
@@ -104,7 +103,7 @@ pub(super) fn dmg_dot_keyword(index: usize) -> KeywordFlags {
     }
 }
 
-fn can_do_ailment(
+pub(super) fn can_do_ailment(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     can_deal: [bool; 5],
@@ -160,7 +159,7 @@ pub(super) fn flat_ailment_chances(
     (eval(false), eval(true))
 }
 
-fn ailment_source_damage(
+pub(super) fn ailment_source_damage(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     hits: &HitPass,
@@ -389,7 +388,7 @@ pub(super) fn calc_damaging_ailment(
     let cfg_stacks = ctx.env.enemy_db.sum(
         ModType::Base,
         &[&format!("Multiplier:{ailment}Stacks")],
-        cfg,
+        &EvalConfig::default(),
     );
     if cfg_stacks > 0.0 {
         stacks = cfg_stacks;
@@ -461,61 +460,4 @@ pub(super) fn resolve_dmg_type(
         return Some(spec.default_dmg_type);
     }
     (0..5).find(|&idx| db.flag(&[&format!("{}Can{}", TYPES[idx], spec.name)], cfg))
-}
-
-pub(super) fn eval_shock_and_chill(
-    ctx: &AilmentEnv<'_>,
-    pass: &HandResult,
-    out: &mut Option<&mut CalcOutput>,
-) {
-    let cfg = &pass.cfg;
-    let shock_mult = ctx.env.game_const("ShockChanceMultiplier", 25.0);
-    let (s_hit, s_crit) = threshold_ailment_chances(
-        ctx,
-        cfg,
-        &pass.hits,
-        "Shock",
-        [false, true, false, false, false],
-        shock_mult,
-    );
-    if (s_hit + s_crit) <= 0.0 {
-        return;
-    }
-    let (hm, hx, cm, cx) = ailment_source_damage(
-        ctx.db,
-        cfg,
-        &pass.hits,
-        "Shock",
-        [false, true, false, false, false],
-    );
-    let crit_frac = pass.crit_chance / 100.0;
-    let ch_hit = s_hit * (1.0 - crit_frac);
-    let ch_crit = s_crit * crit_frac;
-    let chance = ch_hit + ch_crit;
-    let src = f64::midpoint(hm, hx) * ch_hit + f64::midpoint(cm, cx) * ch_crit;
-    if chance <= 0.0 || src <= 0.0 {
-        return;
-    }
-    let dur = ctx.env.game_const("BaseShockDuration", 8.0)
-        * mod_mult(
-            ctx.db,
-            cfg,
-            &[
-                "EnemyShockDuration",
-                "EnemyElementalAilmentDuration",
-                "EnemyAilmentDuration",
-            ],
-        )
-        * ctx.debuff_dur_mult;
-    let eff_mod = mod_mult(ctx.db, cfg, &["EnemyShockMagnitude", "AilmentMagnitude"])
-        * mod_mult(
-            &ctx.env.enemy_db,
-            cfg,
-            &["SelfShockMagnitude", "AilmentMagnitude"],
-        );
-    if let Some(o) = out.as_deref_mut() {
-        o.set("ShockChance", chance);
-        o.set("ShockDuration", dur);
-        o.set("ShockEffectMod", eff_mod);
-    }
 }

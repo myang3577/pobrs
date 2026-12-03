@@ -147,6 +147,73 @@ fn add_lines(env: &mut Env, text: &str, source: &str) {
     }
 }
 
+fn apply_enemy_conditions(env: &mut Env) {
+    let enemy_conditions: Vec<(String, bool)> = env
+        .config
+        .bools
+        .iter()
+        .filter_map(|(name, value)| Some((name.strip_prefix("conditionEnemy")?.to_owned(), *value)))
+        .collect();
+    for (name, value) in enemy_conditions {
+        env.enemy_db.state.set_condition(&name, value);
+        if !value {
+            continue;
+        }
+        let implied = match name.as_str() {
+            "Shocked" => Some("ShockedConfig"),
+            "Electrocuted" => Some("Immobilised"),
+            "OnShockedGround" => Some("Shocked"),
+            "Ignited" => Some("Burning"),
+            _ => None,
+        };
+        if let Some(cond) = implied {
+            env.enemy_db.state.set_condition(cond, true);
+        }
+    }
+    let enemy_mults: Vec<(String, f64)> = env
+        .config
+        .numbers
+        .iter()
+        .filter_map(|(name, value)| {
+            Some((name.strip_prefix("multiplierEnemy")?.to_owned(), *value))
+        })
+        .collect();
+    for (name, value) in enemy_mults {
+        env.enemy_db.state.set_multiplier(&name, value);
+    }
+}
+
+fn apply_enemy_ailment_stacks(env: &mut Env) {
+    for (input, mult_name, cond_names) in [
+        (
+            "multiplierBleedsOnEnemy",
+            "Multiplier:BleedStacks",
+            &["Bleeding"][..],
+        ),
+        (
+            "multiplierPoisonOnEnemy",
+            "Multiplier:PoisonStacks",
+            &["Poisoned"][..],
+        ),
+        (
+            "multiplierIgniteOnEnemy",
+            "Multiplier:IgniteStacks",
+            &["Ignited", "Burning"][..],
+        ),
+    ] {
+        let Some(value) = env.config.number(input) else {
+            continue;
+        };
+        env.enemy_db
+            .add_mod(Mod::number(mult_name, ModType::Base, value).with_source("Config"));
+        if value > 0.0 {
+            for cond in cond_names {
+                env.enemy_db.state.set_condition(cond, true);
+            }
+        }
+    }
+}
+
 /// Applies `condition<Name>`, `multiplier<Name>`, and common `PoE` 2 buff toggles.
 fn apply_conditions(env: &mut Env) {
     let conditions: Vec<(String, bool)> = env
@@ -165,39 +232,20 @@ fn apply_conditions(env: &mut Env) {
         .iter()
         .filter_map(|(name, value)| Some((name.strip_prefix("multiplier")?.to_owned(), *value)))
         .filter(|(rest, _)| {
-            !rest.starts_with("Nearby") && !rest.starts_with("Enemy") && rest != "Rage"
+            !rest.starts_with("Nearby")
+                && !rest.starts_with("Enemy")
+                && rest != "Rage"
+                && !matches!(
+                    rest.as_str(),
+                    "BleedsOnEnemy" | "PoisonOnEnemy" | "IgniteOnEnemy"
+                )
         })
         .collect();
     for (name, value) in multipliers {
         env.db.state.set_multiplier(&name, value);
     }
-    let enemy_conditions: Vec<(String, bool)> = env
-        .config
-        .bools
-        .iter()
-        .filter_map(|(name, value)| Some((name.strip_prefix("conditionEnemy")?.to_owned(), *value)))
-        .collect();
-    for (name, value) in enemy_conditions {
-        env.enemy_db.state.set_condition(&name, value);
-        if name == "Shocked" && value {
-            env.enemy_db.state.set_condition("ShockedConfig", true);
-        } else if name == "Electrocuted" && value {
-            env.enemy_db.state.set_condition("Immobilised", true);
-        } else if name == "OnShockedGround" && value {
-            env.enemy_db.state.set_condition("Shocked", true);
-        }
-    }
-    let enemy_mults: Vec<(String, f64)> = env
-        .config
-        .numbers
-        .iter()
-        .filter_map(|(name, value)| {
-            Some((name.strip_prefix("multiplierEnemy")?.to_owned(), *value))
-        })
-        .collect();
-    for (name, value) in enemy_mults {
-        env.enemy_db.state.set_multiplier(&name, value);
-    }
+    apply_enemy_conditions(env);
+    apply_enemy_ailment_stacks(env);
     apply_named_buff_flags(env);
 }
 

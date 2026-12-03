@@ -260,6 +260,9 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
     let base_time = if is_attack {
         let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate)
             * (1.0 + input.attack_multiplier.unwrap_or(0.0) / 100.0);
+        if rate <= 0.0 {
+            return 0.0;
+        }
         1.0 / rate + extra_time
     } else {
         match input.skill.cast_time {
@@ -273,9 +276,16 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
     if factor <= 0.0 {
         return 0.0;
     }
-    let mut spd = 1.0 / (base_time / factor + fixed_time);
+    let total_time = base_time / factor + fixed_time;
+    if total_time <= 0.0 {
+        return 0.0;
+    }
+    let mut spd = 1.0 / total_time;
     if input.self_cast {
         spd *= input.action_speed;
+    }
+    if spd <= 0.0 {
+        return 0.0;
     }
     if input.channelled {
         spd
@@ -319,18 +329,28 @@ fn pre_effective_crit(
     if db.flag(&["NeverCrit"], cfg) {
         return (0.0, false);
     }
+    let crit_override = match db.override_val(&["CritChance"], cfg) {
+        Some(ModValue::Number(n)) => Some(n),
+        _ => None,
+    };
+    if crit_override.is_some_and(|n| (n - 100.0).abs() < f64::EPSILON) {
+        return (100.0, false);
+    }
     let base_crit = match db.override_val(&["CritChanceBase"], cfg) {
         Some(ModValue::Number(n)) => n,
-        _ => base_crit,
+        _ => crit_override.unwrap_or(base_crit),
     };
-    if let Some(ModValue::Number(n)) = db.override_val(&["CritChance"], cfg) {
-        return (n.min(crit_cap(db, cfg)), false);
-    }
-    let base = db.sum(ModType::Base, &["CritChance"], cfg)
-        + env.enemy_db.sum(ModType::Base, &["SelfCritChance"], cfg);
-    let inc = db.sum(ModType::Inc, &["CritChance"], cfg)
-        + env.enemy_db.sum(ModType::Inc, &["SelfCritChance"], cfg);
-    let more = db.more(&["CritChance"], cfg) * env.enemy_db.more(&["SelfCritChance"], cfg);
+    let (base, inc, more) = if crit_override.is_some() {
+        (0.0, 0.0, 1.0)
+    } else {
+        (
+            db.sum(ModType::Base, &["CritChance"], cfg)
+                + env.enemy_db.sum(ModType::Base, &["SelfCritChance"], cfg),
+            db.sum(ModType::Inc, &["CritChance"], cfg)
+                + env.enemy_db.sum(ModType::Inc, &["SelfCritChance"], cfg),
+            db.more(&["CritChance"], cfg) * env.enemy_db.more(&["SelfCritChance"], cfg),
+        )
+    };
     let value = round_to((base_crit + base) * (1.0 + inc / 100.0) * more, 2);
     let capped = value.min(crit_cap(db, cfg));
     let chance = if base_crit + base > 0.0 {

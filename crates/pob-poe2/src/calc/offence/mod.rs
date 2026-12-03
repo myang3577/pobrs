@@ -7,6 +7,7 @@ mod ailments;
 mod dot;
 mod full_dps;
 mod mechanics;
+mod non_damaging;
 mod skill_cfg;
 
 use pob_core::build_xml::BuildDocument;

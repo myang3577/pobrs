@@ -1,13 +1,15 @@
 //! Evasion, damage reduction, maximum hit, and effective hit pool (`CalcDefence.lua`).
 
+mod avoidance;
 mod pools;
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
+use self::avoidance::{deflection, evasion};
+use self::pools::{effective_pool, max_hit_for_type, number_of_hits_to_die, pools_info};
 use super::output::CalcOutput;
 use super::setup::Env;
-use pools::{effective_pool, max_hit_for_type, number_of_hits_to_die, pools_info};
 
 /// Default enemy damage of the config placeholders when `monsterDamageTable` is absent.
 const FALLBACK_ENEMY_DAMAGE: f64 = 965.0;
@@ -41,80 +43,11 @@ pub(super) fn number(out: &CalcOutput, name: &str) -> f64 {
     out.number(name).unwrap_or(0.0)
 }
 
-fn monster_hit_chance(evasion: f64, accuracy: f64) -> f64 {
-    if accuracy < 0.0 {
-        return 5.0;
-    }
-    let denom = evasion + 4.0 * accuracy;
-    if denom <= 0.0 {
-        return 100.0;
-    }
-    ((1.0 - 0.95 * evasion / denom) * 100.0)
-        .round()
-        .clamp(5.0, 100.0)
-}
-
 fn armour_reduction(armour: f64, raw: f64) -> f64 {
     if armour <= 0.0 || raw <= 0.0 {
         return 0.0;
     }
     (armour / (armour + raw * ARMOUR_RATIO) * 100.0).round()
-}
-
-fn apply_unlucky_worst_of(mut chance: f64, worst_of: f64) -> f64 {
-    if worst_of > 1.0 {
-        chance = chance / 100.0 * chance;
-        if (worst_of - 4.0).abs() < f64::EPSILON {
-            chance = chance / 100.0 * chance;
-        }
-    }
-    chance
-}
-
-fn evasion(env: &Env, accuracy: f64, max_evade: f64, out: &mut CalcOutput) -> (f64, f64) {
-    let c = cfg();
-    let flat = env.db.sum(ModType::Base, &["EvadeChance"], &c);
-    let max = env.db.max_val(&["EvadeChanceMax"], &c).unwrap_or(max_evade);
-    let base = number(out, "Evasion");
-    let chance = |evasion: f64, extra: &[&str]| {
-        let mut names = vec!["EvadeChance"];
-        names.extend_from_slice(extra);
-        ((100.0 - (monster_hit_chance(evasion, accuracy) - flat)) * modifier(env, &names))
-            .clamp(0.0, max)
-    };
-    let scaled = |name: &str| (base * modifier(env, &[name])).round();
-    let melee = chance(scaled("MeleeEvasion"), &["MeleeEvadeChance"]);
-    let projectile = chance(scaled("ProjectileEvasion"), &["ProjectileEvadeChance"]);
-    let spell = chance(scaled("SpellEvasion"), &["SpellEvadeChance"]);
-    let spell_projectile = chance(
-        scaled("SpellProjectileEvasion"),
-        &["ProjectileEvadeChance", "SpellProjectileEvadeChance"],
-    );
-    let avg = (melee + projectile + spell + spell_projectile) / 4.0;
-    let worst_of = env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0);
-    let configured_base = match env.config.text("enemyDamageType").unwrap_or("Average") {
-        "Melee" => melee,
-        "Projectile" => projectile,
-        "Spell" => spell,
-        "SpellProjectile" => spell_projectile,
-        "Untyped" => 0.0,
-        _ => avg,
-    };
-    let configured_evade = apply_unlucky_worst_of(configured_base, worst_of);
-    let configured_not_hit = apply_unlucky_worst_of(configured_base, worst_of);
-    for (name, value) in [
-        ("MeleeEvadeChance", melee),
-        ("ProjectileEvadeChance", projectile),
-        ("SpellEvadeChance", spell),
-        ("SpellProjectileEvadeChance", spell_projectile),
-        ("EvadeChance", melee),
-        ("AverageEvadeChance", avg),
-        ("AverageNotHitChance", avg),
-        ("ConfiguredNotHitChance", configured_not_hit),
-    ] {
-        out.set(name, value);
-    }
-    (configured_evade, configured_not_hit)
 }
 
 fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
@@ -342,6 +275,7 @@ fn mitigation_of(
     incoming: f64,
     default_pen: f64,
     overwhelm: f64,
+    deflect_multi: f64,
 ) -> Mitigation {
     let c = cfg();
     let name = TYPE_NAMES[index];
@@ -381,7 +315,7 @@ fn mitigation_of(
         applied_armour,
         flat_reduction,
         resist_mult,
-        taken,
+        taken: taken * deflect_multi,
         max_reduction,
         total_dr,
         overwhelm: ovw,
@@ -417,6 +351,7 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         .copied()
         .unwrap_or(95.0);
     let (configured_evade, configured_not_hit) = evasion(env, enemy_acc, max_evade, out);
+    let (deflect_multi, effective_deflect_multi) = deflection(env, enemy_acc, constants, out);
     let crit_effect = enemy_crit(env, configured_evade, out);
 
     let (damages, default_pen) = enemy_damages(env, constants);
@@ -441,7 +376,15 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
     }; TYPE_COUNT];
     let mut taken_dmg = [0.0; TYPE_COUNT];
     for dst in 0..TYPE_COUNT {
-        let m = mitigation_of(env, out, dst, converted[dst], default_pen, overwhelm);
+        let m = mitigation_of(
+            env,
+            out,
+            dst,
+            converted[dst],
+            default_pen,
+            overwhelm,
+            deflect_multi,
+        );
         out.set(&format!("{}DamageReduction", TYPE_NAMES[dst]), m.total_dr);
         taken_dmg[dst] = converted[dst] * m.base_mult();
         mits[dst] = m;
@@ -466,13 +409,11 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
     if dmg_hits.is_finite() {
         out.set("NumberOfDamagingHits", dmg_hits);
     }
-    let worst_of = env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0);
-    let avg_block =
-        apply_unlucky_worst_of(number(out, "EffectiveAverageBlockChance"), worst_of) / 100.0;
+    let avg_block = number(out, "EffectiveAverageBlockChance") / 100.0;
     let block_effect =
         ((100.0 - env.db.sum(ModType::Base, &["BlockEffect"], &c)) / 100.0).clamp(0.0, 1.0);
     let avg_block_fail = 1.0 - avg_block * block_effect;
-    let mitigated_taken = taken_dmg.map(|d| d * avg_block_fail);
+    let mitigated_taken = taken_dmg.map(|d| d * avg_block_fail * effective_deflect_multi);
     let mitigated_hits = number_of_hits_to_die(env, pools, &mitigated_taken);
     if mitigated_hits.is_finite() && configured_not_hit < 100.0 {
         let total_hits = mitigated_hits / (1.0 - configured_not_hit / 100.0);

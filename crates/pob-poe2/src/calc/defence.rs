@@ -167,6 +167,7 @@ fn pools(env: &mut Env, out: &mut CalcOutput) {
     out.set_flag("ChaosInoculation", chaos_inoculation);
     if chaos_inoculation {
         out.set("Life", 1.0);
+        env.db.state.set_condition("FullLife", true);
     }
     // Spirit is read again from the final database in `CalcPerform`, without the minimum of 1.
     out.set("Spirit", val(env, &["Spirit"]).floor());
@@ -271,6 +272,28 @@ fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: 
     env.db.state.set_stat("EnergyShield", energy_shield);
 }
 
+fn effective_block_chance(env: &Env, base_chance: f64, block_type: &str) -> f64 {
+    let c = cfg();
+    let reduced = env.enemy_db.sum(ModType::Base, &["reduceEnemyBlock"], &c);
+    let mut eff = (base_chance - reduced).max(0.0);
+    let is_lucky = env.db.flag(&[&format!("{block_type}IsLucky")], &c);
+    let is_unlucky = env.db.flag(&[&format!("{block_type}IsUnlucky")], &c);
+    let worst_of = env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0);
+    let mut luck = (if is_lucky { 2.0 } else { 1.0 })
+        / (if is_unlucky { 2.0 } else { 1.0 })
+        / worst_of.max(1.0);
+    while (luck - 1.0).abs() > 1e-9 {
+        if luck > 1.0 {
+            luck /= 2.0;
+            eff = (1.0 - (1.0 - eff / 100.0).powi(2)) * 100.0;
+        } else {
+            luck *= 2.0;
+            eff = eff / 100.0 * eff;
+        }
+    }
+    eff
+}
+
 fn block(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
     let cap = env.misc("BlockChanceCap", BLOCK_CHANCE_CAP);
@@ -287,49 +310,77 @@ fn block(env: &Env, out: &mut CalcOutput) {
         Some(ModValue::Number(n)) => n,
         _ => env.gear.block_chance,
     };
-    if env.db.flag(&["MaxBlockIfNotBlockedRecently"], &c) {
-        out.set("BlockChanceMax", max);
-        out.set("BlockChance", max);
-        out.set("BlockChanceOverCap", 0.0);
-        return;
-    }
-    let base = shield + env.db.sum(ModType::Base, &["BlockChance"], &c);
     let inc = env.db.sum(ModType::Inc, &["BlockChance"], &c);
-    let total = round(base * (1.0 + inc / 100.0) * env.db.more(&["BlockChance"], &c));
-    let block = total.min(max);
-    out.set("BlockChanceMax", max);
-    out.set("BlockChance", block);
-    out.set("BlockChanceOverCap", (total - max).max(0.0));
-    let proj_block = (block
+    let more = env.db.more(&["BlockChance"], &c);
+    let (mut block, over_cap) = if env.db.flag(&["MaxBlockIfNotBlockedRecently"], &c) {
+        (max, 0.0)
+    } else {
+        let base = shield + env.db.sum(ModType::Base, &["BlockChance"], &c);
+        let total = round(base * (1.0 + inc / 100.0) * more);
+        (total.min(max), (total - max).max(0.0))
+    };
+    let mut proj_block = (block
         + env.db.sum(ModType::Base, &["ProjectileBlockChance"], &c)
             * modifier(env, &["BlockChance"]))
     .min(max);
-    let spell_base = env.db.sum(ModType::Base, &["SpellBlockChance"], &c);
-    let spell_total = round(spell_base * (1.0 + inc / 100.0) * env.db.more(&["BlockChance"], &c));
-    let spell_max = match env.db.override_val(&["BlockChanceMax"], &c) {
-        Some(ModValue::Number(n)) => n.min(cap),
-        _ => (env.db.sum(ModType::Base, &["BaseSpellBlockChanceMax"], &c)
-            + env.db.sum(ModType::Base, &["SpellBlockChanceMax"], &c))
+
+    let spell_max = if env.db.flag(&["SpellBlockChanceMaxIsBlockChanceMax"], &c) {
+        max
+    } else {
+        match env.db.override_val(&["BlockChanceMax"], &c) {
+            Some(ModValue::Number(n)) => n,
+            _ => {
+                env.db.sum(ModType::Base, &["BaseSpellBlockChanceMax"], &c)
+                    + env.db.sum(ModType::Base, &["SpellBlockChanceMax"], &c)
+            }
+        }
         .min(cap)
-        .max(max),
     };
-    let spell_block = spell_total.min(spell_max);
-    let spell_proj_block = (spell_block
-        + env
-            .db
-            .sum(ModType::Base, &["ProjectileSpellBlockChance"], &c)
-            * modifier(env, &["SpellBlockChance"]))
-    .min(spell_max)
-    .max(proj_block)
-    .max(0.0);
-    let (eff_block, eff_proj, eff_spell, eff_spell_proj) =
-        if env.db.flag(&["CannotBlockAttacks"], &c) {
-            (0.0, 0.0, spell_block, spell_proj_block)
-        } else if env.db.flag(&["CannotBlockSpells"], &c) {
-            (block, proj_block, 0.0, 0.0)
+    let (mut spell_block, mut spell_proj_block, spell_over_cap) =
+        if env.db.flag(&["MaxSpellBlockIfNotBlockedRecently"], &c) {
+            (spell_max, spell_max, 0.0)
+        } else if env.db.flag(&["SpellBlockChanceIsBlockChance"], &c) {
+            (block, proj_block, over_cap)
         } else {
-            (block, proj_block, spell_block, spell_proj_block)
+            let spell_base = env.db.sum(ModType::Base, &["SpellBlockChance"], &c);
+            let spell_total = round(spell_base * (1.0 + inc / 100.0) * more);
+            let sb = spell_total.min(spell_max);
+            let so = (spell_total - spell_max).max(0.0);
+            let spb = (sb
+                + env
+                    .db
+                    .sum(ModType::Base, &["ProjectileSpellBlockChance"], &c)
+                    * modifier(env, &["SpellBlockChance"]))
+            .min(spell_max)
+            .max(proj_block)
+            .max(0.0);
+            (sb, spb, so)
         };
+
+    let cannot_be_blocked = env.enemy_db.flag(&["CannotBeBlocked"], &c);
+    if env.db.flag(&["CannotBlockAttacks"], &c) || cannot_be_blocked {
+        block = 0.0;
+        proj_block = 0.0;
+    }
+    if env.db.flag(&["CannotBlockSpells"], &c) || cannot_be_blocked {
+        spell_block = 0.0;
+        spell_proj_block = 0.0;
+    }
+
+    out.set("BlockChanceMax", max);
+    out.set("BlockChance", block);
+    out.set("BlockChanceOverCap", over_cap);
+    out.set("ProjectileBlockChance", proj_block);
+    out.set("SpellBlockChanceMax", spell_max);
+    out.set("SpellBlockChance", spell_block);
+    out.set("SpellBlockChanceOverCap", spell_over_cap);
+    out.set("SpellProjectileBlockChance", spell_proj_block);
+
+    let eff_block = effective_block_chance(env, block, "BlockChance");
+    let eff_proj = effective_block_chance(env, proj_block, "ProjectileBlockChance");
+    let eff_spell = effective_block_chance(env, spell_block, "SpellBlockChance");
+    let eff_spell_proj =
+        effective_block_chance(env, spell_proj_block, "SpellProjectileBlockChance");
     out.set("EffectiveBlockChance", eff_block);
     out.set("EffectiveProjectileBlockChance", eff_proj);
     out.set("EffectiveSpellBlockChance", eff_spell);
@@ -432,7 +483,6 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
     if to_life {
         let pool = out.number("Life").unwrap_or(0.0);
         out.set("LifeRecharge", round_to(pool * per_second * life_rate, 1));
-        out.set("EnergyShieldRecharge", 0.0);
     } else if to_energy_shield {
         let pool = out.number("EnergyShield").unwrap_or(0.0);
         out.set(

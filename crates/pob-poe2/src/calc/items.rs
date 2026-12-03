@@ -387,13 +387,15 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
     let is_phys_inc =
         m.mod_type == ModType::Inc && m.name == "PhysicalDamage" && m.flags.is_empty();
     let is_speed = m.mod_type == ModType::Inc && m.name == "Speed" && m.flags == ModFlags::ATTACK;
+    let is_reload_speed =
+        m.mod_type == ModType::Inc && m.name == "ReloadSpeed" && m.flags == ModFlags::ATTACK;
     let is_crit = m.name == "CritChance" && m.flags.is_empty() && lower_text.contains("critical");
     let is_local_inc = m.mod_type == ModType::Inc
         && (m.name == "LocalElementalDamage"
             || WEAPON_DAMAGE
                 .iter()
                 .any(|kind| m.name == format!("Local{kind}Damage")));
-    is_damage_add || is_phys_inc || is_speed || is_crit || is_local_inc
+    is_damage_add || is_phys_inc || is_speed || is_reload_speed || is_crit || is_local_inc
 }
 
 /// Adds the defences of one armour piece (`Item.lua` `armourData`).
@@ -481,14 +483,16 @@ fn weapon_data(
         .collect();
     let crit_base = base.crit_chance_base + l.get("CritChance", ModType::Base);
     let crit_inc = l.get("CritChance", ModType::Inc);
+    let speed_inc = l.get("Speed", ModType::Inc);
+    let reload_inc = l.get("ReloadSpeed", ModType::Inc) + speed_inc;
+    let reload_time = base
+        .reload_time_base
+        .map(|base_reload| round_to(base_reload / (1.0 + reload_inc / 100.0).max(1e-6), 2));
     Weapon {
         kind: kind.to_owned(),
         damage,
         crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
-        attack_rate: round_to(
-            base.attack_rate_base * (1.0 + l.get("Speed", ModType::Inc) / 100.0),
-            2,
-        ),
-        reload_time: base.reload_time_base,
+        attack_rate: round_to(base.attack_rate_base * (1.0 + speed_inc / 100.0), 2),
+        reload_time,
     }
 }
