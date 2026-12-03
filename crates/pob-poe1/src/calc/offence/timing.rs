@@ -139,6 +139,10 @@ fn calc_cooldown(
 /// for "automation" and "tempest shield", `globalTrigger`).
 const SELF_TRIGGERED: [&str; 2] = ["Automation", "Tempest Shield"];
 
+/// The Automation skill itself skips the effective source rate, so it is never triggered
+/// (`CalcTriggers.lua:1260-1262,887-893`).
+const NEVER_TRIGGERED: &str = "Automation";
+
 /// Rounds a duration up to the next server tick.
 fn tick_round(seconds: f64) -> f64 {
     (seconds * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
@@ -148,14 +152,13 @@ fn tick_round(seconds: f64) -> f64 {
 /// `source` as the skill itself). Self-triggered skills and the Automation support are handled.
 /// Triggers that need the rate of another skill are not calculated.
 ///
-/// Returns the trigger rate when it replaces the speed of the skill.
+/// Returns the trigger rate when it replaces the speed of the skill (`CalcTriggers.lua:895-898`).
 pub(super) fn trigger_rate(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     cooldown: Option<f64>,
-    cast_rate: f64,
     out: &mut Poe1CalcOutput,
 ) -> Option<f64> {
     if let Some(support) = skill.trigger_support() {
@@ -170,8 +173,15 @@ pub(super) fn trigger_rate(
     let cap = 1.0 / cooldown;
     out.set("TriggerTime", cooldown);
     out.set("TriggerRateCap", cap);
-    out.set("SkillTriggerRate", cast_rate.min(cap));
-    None
+    // Without a source skill, the effective source rate is the cap (`CalcTriggers.lua:716-722`).
+    let rate = if skill.skill.name == NEVER_TRIGGERED {
+        0.0
+    } else {
+        cap
+    };
+    out.set("SkillTriggerRate", rate);
+    out.set("Speed", rate);
+    Some(rate)
 }
 
 /// The Automation support triggers the skill every cooldown of the trigger or of the skill,

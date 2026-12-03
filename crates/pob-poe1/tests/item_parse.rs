@@ -3,6 +3,7 @@
 
 mod item_parse {
     mod bases;
+    mod magnitudes;
     mod mod_lines;
     mod properties;
     mod real_items;

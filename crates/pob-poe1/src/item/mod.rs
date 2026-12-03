@@ -6,6 +6,7 @@
 mod base;
 mod bases;
 mod finish;
+mod magnitude;
 mod modline;
 mod parse;
 mod scan;

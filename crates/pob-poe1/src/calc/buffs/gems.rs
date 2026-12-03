@@ -152,7 +152,7 @@ pub(in crate::calc) fn extra_supports<'a>(
         return Vec::new();
     };
     let cfg = EvalConfig {
-        slot_name: Some(slot.to_owned()),
+        slot_name: Some(effective_slot(slot)),
         ..EvalConfig::default()
     };
     let imbued = imbued_supports(data, group.imbued_support.as_deref());
@@ -230,9 +230,10 @@ fn collect_group<'a>(
     data: &'a GameDataBundle,
     db: &dyn ModStore,
 ) -> GemGroup<'a> {
-    let slot = group.slot.as_deref();
+    let effective = group.slot.as_deref().map(effective_slot);
+    let slot = effective.as_deref();
     let mut out = GemGroup {
-        slot: group.slot.clone(),
+        slot: effective.clone(),
         from_source: group.source.is_some(),
         ..GemGroup::default()
     };
@@ -264,6 +265,12 @@ fn collect_group<'a>(
     }
     out.supports.extend(extra_supports(db, data, group));
     out
+}
+
+/// Slot name used to match item modifiers. Swap weapons use the names of the main slots
+/// (`CalcSetup.lua:1688`).
+pub(in crate::calc) fn effective_slot(slot: &str) -> String {
+    slot.replace(" Swap", "")
 }
 
 /// Returns `true` when the socket group slot belongs to the active weapon set.

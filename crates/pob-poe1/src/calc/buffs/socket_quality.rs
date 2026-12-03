@@ -66,7 +66,7 @@ pub(in crate::calc) fn bonus(
     };
     let sockets = item_sockets(doc, slot);
     let cfg = EvalConfig {
-        slot_name: Some(slot.to_owned()),
+        slot_name: Some(super::gems::effective_slot(slot)),
         ..EvalConfig::default()
     };
     if !sockets.is_empty() && db.flag(&["SocketAlwaysMatches"], &cfg) {
