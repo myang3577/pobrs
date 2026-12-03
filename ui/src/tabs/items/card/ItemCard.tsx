@@ -13,14 +13,16 @@ import { withKeys } from "../../with-keys";
 interface ItemCardProps {
   /** Raw item text. */
   readonly raw: string;
+  /** Accessible name of the card. */
+  readonly label?: string;
 }
 
 /** A PoB style item card: rarity colored header, stats, requirements, and mods by kind. */
-function ItemCard({ raw }: ItemCardProps): JSX.Element {
+function ItemCard({ raw, label = "Item card" }: ItemCardProps): JSX.Element {
   const item = useMemo(() => parseItemDisplay(raw), [raw]);
   const hasStats = item.properties.length > 0 || item.requirements.length > 0;
   return (
-    <article className={`item-card item-card-${item.rarity.toLowerCase()}`} aria-label="Item card">
+    <article className={`item-card item-card-${item.rarity.toLowerCase()}`} aria-label={label}>
       <header className="item-card-header">
         <div className="item-card-name">{item.name}</div>
         {item.baseType !== null && <div className="item-card-base">{item.baseType}</div>}

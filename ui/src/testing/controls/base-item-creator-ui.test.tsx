@@ -63,6 +63,25 @@ describe("base item creator", () => {
     expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Ring 1");
   });
 
+  it("keeps the slot and shows a notice for a base without a default slot", async () => {
+    await openCreator();
+    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Belt" } });
+    fireEvent.click(within(bases()).getByRole("button", { name: /Cobalt Jewel/u }));
+
+    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Belt");
+    expect(screen.getByRole("status").textContent).toContain("no default slot");
+    fireEvent.click(within(bases()).getByRole("button", { name: /Steel Ring/u }));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("offers the graft slots of PoE 1", async () => {
+    await openCreator();
+    const options = within(screen.getByLabelText("Item slot")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toStrictEqual(
+      expect.arrayContaining(["Graft 1", "Graft 2"]),
+    );
+  });
+
   it("equips the created item into the default slot", async () => {
     const client = await openCreator();
     fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "Astral" } });

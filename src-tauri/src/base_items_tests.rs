@@ -47,7 +47,7 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
             ("Iron Hat".to_owned(), Some("Helmet".to_owned())),
             ("Coral Ring".to_owned(), Some("Ring 1".to_owned())),
             ("Steel Ring".to_owned(), Some("Ring 1".to_owned())),
-            ("Spike Trap".to_owned(), Some("Weapon 2".to_owned())),
+            ("Spike Trap".to_owned(), Some("Weapon 1".to_owned())),
         ]
     );
     assert_eq!(

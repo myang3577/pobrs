@@ -125,13 +125,22 @@ function isItemCorrupted(raw: string): boolean {
   return splitLines(raw).lines.some((line) => isCorruptedLine(line));
 }
 
+/** Drops the blank lines and separator lines at the end, which a removed section leaves. */
+function withoutTrailingSeparators(lines: readonly string[]): readonly string[] {
+  let end = lines.length;
+  while (end > 0 && (lines[end - 1]?.trim() === "" || lines[end - 1]?.trim() === SEPARATOR)) {
+    end -= 1;
+  }
+  return lines.slice(0, end);
+}
+
 /** Adds a closing `Corrupted` line, or removes every `Corrupted` line. */
 function toggleItemCorrupted(raw: string): string {
   const parsed = splitLines(raw);
   if (parsed.lines.some((line) => isCorruptedLine(line))) {
     return withLines(
       parsed,
-      withoutTrailingBlankLines(parsed.lines.filter((line) => !isCorruptedLine(line))),
+      withoutTrailingSeparators(parsed.lines.filter((line) => !isCorruptedLine(line))),
     );
   }
   return withLines(parsed, [...withoutTrailingBlankLines(parsed.lines), CORRUPTED]);
