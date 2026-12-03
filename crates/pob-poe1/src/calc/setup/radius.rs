@@ -11,7 +11,7 @@ use super::super::gear;
 use super::super::modlib::scale_mod_with;
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
 use super::radius_geometry::TreeGeometry;
-use crate::item::ParseOptions;
+use crate::item::{ParseOptions, ParsedItem};
 
 /// One radius function of a jewel socketed in the tree.
 struct Entry {
@@ -41,24 +41,38 @@ impl RadiusJewels {
     ) -> Self {
         let mut geometry = None;
         let mut entries = Vec::new();
-        for (socket, parsed) in gear::socketed_jewels(doc, spec, options, ignore_jewel_limits) {
-            let funcs = parse_lines(&gear::active_item_lines(&parsed));
-            let Some(label) = parsed
+        let jewels = gear::socketed_jewels(doc, spec, options, ignore_jewel_limits);
+        let granted = granted_lines(tree, &jewels);
+        for (socket, parsed) in &jewels {
+            let funcs = parse_lines(&gear::active_item_lines(parsed));
+            if let Some(label) = parsed
                 .jewel_radius_label
                 .as_deref()
                 .filter(|_| !funcs.is_empty())
-            else {
+            {
+                let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+                let nodes = geometry.nodes_in_radius(tree, *socket, label);
+                entries.extend(funcs.into_iter().map(|func| Entry {
+                    func,
+                    source: format!("Tree:{socket}"),
+                    nodes: nodes.clone(),
+                    total: 0.0,
+                    bonuses: Vec::new(),
+                }));
+            }
+            if parsed.rarity.is_unique() {
                 continue;
-            };
-            let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
-            let nodes = geometry.nodes_in_radius(tree, socket, label);
-            entries.extend(funcs.into_iter().map(|func| Entry {
-                func,
-                source: format!("Tree:{socket}"),
-                nodes: nodes.clone(),
-                total: 0.0,
-                bonuses: Vec::new(),
-            }));
+            }
+            for (label, func) in &granted {
+                let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+                entries.push(Entry {
+                    func: func.clone(),
+                    source: format!("Tree:{socket}"),
+                    nodes: geometry.nodes_in_radius(tree, *socket, label),
+                    total: 0.0,
+                    bonuses: Vec::new(),
+                });
+            }
         }
         Self { entries }
     }
@@ -186,6 +200,59 @@ impl Entry {
             _ => {}
         }
     }
+}
+
+/// Radius functions that a passive node grants to every non-unique jewel (`ExtraJewelFunc`), as
+/// pairs of radius label and function. Only Ngamahu, Flame's Advance, which Forbidden Flesh and
+/// Forbidden Flame allocate together, has such lines.
+fn granted_lines(tree: &PassiveTreeData, jewels: &[(u32, ParsedItem)]) -> Vec<(String, Func)> {
+    const FLESH: &str = " if you have the matching modifier on forbidden flesh";
+    const FLAME: &str = " if you have the matching modifier on forbidden flame";
+    let names = |suffix: &str| -> HashSet<String> {
+        jewels
+            .iter()
+            .flat_map(|(_, parsed)| gear::active_item_lines(parsed))
+            .filter_map(|line| {
+                let lower = line.trim().to_lowercase();
+                Some(
+                    lower
+                        .strip_prefix("allocates ")?
+                        .strip_suffix(suffix)?
+                        .to_owned(),
+                )
+            })
+            .collect()
+    };
+    let (flesh, flame) = (names(FLESH), names(FLAME));
+    let mut funcs = Vec::new();
+    for node in tree.nodes.iter().filter(|n| {
+        n.ascendancy_name.is_some()
+            && flesh.contains(&n.name.to_lowercase())
+            && flame.contains(&n.name.to_lowercase())
+    }) {
+        for stat in &node.stats {
+            let line = stat.replace('\n', " ").to_lowercase();
+            if let Some(granted) = parse_granted(&line) {
+                funcs.push(granted);
+            }
+        }
+    }
+    funcs
+}
+
+/// Rewrites "Non-Unique Jewels cause ... in a Large Radius to ..." as the equivalent jewel line.
+fn parse_granted(line: &str) -> Option<(String, Func)> {
+    let rest = line.strip_prefix("non-unique jewels cause ")?;
+    let (effect, tail) = rest.split_once(" in a ")?;
+    let (label, tail) = tail.split_once(" radius ")?;
+    let label = format!("{}{}", label[..1].to_uppercase(), &label[1..]);
+    let jewel_line = if effect == "small and notable passive skills" {
+        format!("passive skills in radius {}", tail.strip_prefix("to ")?)
+    } else {
+        let converted = tail.strip_prefix("to be transformed")?;
+        format!("{effect} in radius are transformed{converted}")
+    };
+    Some((label, parse(&jewel_line)?))
 }
 
 /// Parses the radius functions of the item lines. Some lines wrap onto the next line.

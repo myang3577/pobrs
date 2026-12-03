@@ -1,8 +1,8 @@
 //! Whole-line specials for recovery, suppression, and skill cost lines of real `PoE 1` builds.
 
 use pob_core::mod_db::{
-    Mod, ModTag, ModType, MultiplierThresholdTag, PerStatTag, PercentStatTag, SkillNameTag,
-    StatThresholdTag,
+    Mod, ModFlags, ModTag, ModType, MultiplierThresholdTag, PerStatTag, PercentStatTag,
+    SkillNameTag, StatThresholdTag,
 };
 
 use super::pipeline::wrap_aura_mod;
@@ -305,6 +305,12 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
             Mod::number("CullPercent", ModType::Max, 10.0),
             true,
         )]
+    }),
+    ("your critical strike chance is lucky", |_| {
+        vec![Mod::flag("CritChanceLucky")]
+    }),
+    ("spell critical strike chance bifurcates", |_| {
+        vec![Mod::flag("BifurcateCrit").with_flags(ModFlags::SPELL)]
     }),
     ("nearby allies' damage with hits is lucky", |_| {
         vec![extra_aura(Mod::flag("LuckyHits"), true)]
