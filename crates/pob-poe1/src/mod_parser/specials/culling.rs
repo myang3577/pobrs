@@ -62,6 +62,9 @@ pub(in crate::mod_parser) static CULLING_SPECIALS: &[(&str, Build)] = &[
         against("Frozen")
     }),
     ("culling strike against marked enemy", |_| against("Marked")),
+    ("hits that stun enemies have culling strike", |_| {
+        vec![Mod::flag("Condition:maceMasteryStunCullSpecced")]
+    }),
     ("critical strikes have culling strike", |_| {
         vec![Mod::number("CriticalCullPercent", ModType::Max, 10.0)]
     }),

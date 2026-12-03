@@ -509,3 +509,16 @@ fn evasion_on_block_recovers_energy_shield_from_evasion_rating() {
         [ModTag::PercentStat(t)] if t.stat == "Evasion" && t.percent == Some(3.0)
     ));
 }
+
+#[test]
+fn damage_type_phrases_and_hand_conditions_add_tags() {
+    let line = |text: &str| assert_mod(text, "Damage", Inc, 10.0);
+    let cold = line("10% increased Damage with Cold Damage");
+    assert!(cold.tags.contains(&cond("ColdHasDamage")));
+    let hit = line("10% increased Damage if you have hit with your main hand weapon recently");
+    assert!(hit.tags.contains(&cond("HitRecentlyWithWeapon")));
+    let off_hand = line("10% increased Damage while in off hand");
+    assert!(off_hand.tags.contains(&ModTag::SlotNumber { num: 2 }));
+    let cull = single("Hits that stun Enemies have Culling Strike");
+    assert_eq!(cull.name, "Condition:maceMasteryStunCullSpecced");
+}

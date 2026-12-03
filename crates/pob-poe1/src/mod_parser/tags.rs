@@ -31,8 +31,11 @@ pub(super) static TAGS: &[F] = &[
     F::flag("while at maximum endurance charges").tags(&[T::Cond("HaveMaximumEnduranceCharges")]),
     F::flag("when in main hand").tags(&[T::SlotNumber(1)]),
     F::flag("when in off hand").tags(&[T::SlotNumber(2)]),
+    F::flag("while in off hand").tags(&[T::SlotNumber(2)]),
     F::flag("while your off hand is empty").tags(&[T::Cond("OffHandIsEmpty")]),
     F::flag("if you've hit with your main hand weapon recently")
+        .tags(&[T::Cond("HitRecentlyWithWeapon")]),
+    F::flag("if you have hit with your main hand weapon recently")
         .tags(&[T::Cond("HitRecentlyWithWeapon")]),
     F::flag("with main hand").tags(MAIN_HAND_ATTACK),
     F::flag("main hand").tags(MAIN_HAND_ATTACK),

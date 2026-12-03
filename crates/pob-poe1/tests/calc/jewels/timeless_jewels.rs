@@ -353,3 +353,9 @@ fn truncated_lookup_tables_leave_the_node_unchanged() -> TestResult {
     assert_eq!(out.stat("Str"), str_base);
     Ok(())
 }
+
+#[test]
+fn jewel_sockets_in_the_radius_are_not_conquered() -> TestResult {
+    // Socket 19 lies inside the radius of socket 10.
+    assert_unconquered(&[1, 10, 19])
+}
