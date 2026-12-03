@@ -254,7 +254,7 @@ fn recoup(env: &Env, out: &mut CalcOutput) {
             .db
             .flag(&[&format!("Add{kind}RecoupToEnergyShieldRecoup")], &c)
         {
-            *add_to_es = base;
+            *add_to_es += base;
         }
         let value = base * number(out, &format!("{kind}RecoveryRateMod"));
         out.set(&format!("{damage}{kind}Recoup"), value);

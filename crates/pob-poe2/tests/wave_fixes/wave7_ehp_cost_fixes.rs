@@ -32,6 +32,13 @@ fn w7_p0_calc_output_filters_non_finite_and_ci_omits_chaos_dot_ehp() -> Result<(
     assert_eq!(out.number("InfVal"), None);
     assert_eq!(out.number("NegInfVal"), None);
 
+    // Overwriting a previously finite stat with non-finite removes the stale entry (P2 #15).
+    out.set("Finite", f64::INFINITY);
+    assert_eq!(out.number("Finite"), None);
+    out.set("Finite", 12.0);
+    out.set("Finite", f64::NAN);
+    assert_eq!(out.number("Finite"), None);
+
     // CI sets ChaosTakenDotMult = 0 -> ChaosDotEHP must be omitted, all outputs finite.
     let ci = eval_with_mods(&["Maximum Life becomes 1, Immune to Chaos Damage"], "")?;
     assert_eq!(num(&ci, "ChaosTakenDotMult")?, 0.0);
@@ -43,21 +50,30 @@ fn w7_p0_calc_output_filters_non_finite_and_ci_omits_chaos_dot_ehp() -> Result<(
 #[test]
 fn w7_p0_unguarded_divisors_and_cull_stay_finite() -> Result<(), String> {
     let empty = json!([]);
-    let mods = json!([
-        mod_json("WeaponSwapSpeed", "INC", &json!(-100.0), &empty),
-        mod_json("SelfDebuffExpirationRate", "BASE", &json!(-100.0), &empty),
-        mod_json("StunRecovery", "INC", &json!(-100.0), &empty),
-        mod_json("EnergyShieldRechargeFaster", "INC", &json!(-100.0), &empty),
-        mod_json("LifeLossPrevented", "BASE", &json!(100.0), &empty),
-        mod_json("LifeLossBelowHalfPrevented", "BASE", &json!(100.0), &empty),
-        mod_json("EternalLife", "FLAG", &json!(true), &empty),
-        mod_json("UnblockedDamageDoesBypassES", "FLAG", &json!(true), &empty),
+    let tag = buff_tag("ZeroDivBuff");
+    let def_mods = json!([
+        mod_json("WeaponSwapSpeed", "INC", &json!(-100.0), &tag),
+        mod_json("SelfDebuffExpirationRate", "BASE", &json!(-100.0), &tag),
+        mod_json("StunRecovery", "INC", &json!(-100.0), &tag),
+        mod_json("EnergyShieldRechargeFaster", "INC", &json!(-100.0), &tag),
+        mod_json("LifeLossPrevented", "BASE", &json!(100.0), &tag),
+        mod_json("LifeLossBelowHalfPrevented", "BASE", &json!(100.0), &tag),
+        mod_json("EternalLife", "FLAG", &json!(true), &tag),
+        mod_json("UnblockedDamageDoesBypassES", "FLAG", &json!(true), &tag)
+    ]);
+    let skill_mods = json!([
         mod_json("CostEfficiency", "INC", &json!(-100.0), &empty),
         mod_json("RepeatCount", "BASE", &json!(-1.0), &empty),
         mod_json("CritChance", "OVERRIDE", &json!(150.0), &empty),
         mod_json("CritCanCull", "FLAG", &json!(true), &empty)
     ]);
-    let (tree, constants) = tree_and_constants(&[("zero_div_mods", mods)])?;
+    let (tree, constants) =
+        tree_and_constants(&[("zero_div_def", def_mods), ("zero_div_mods", skill_mods)])?;
+    let buff = stat_buff_skill(
+        "ZeroDivBuff",
+        "zero_div_def",
+        &constants.skill_stat_map["zero_div_def"],
+    );
     let mut skill = skill_def(
         "EdgeSkill",
         Some(0.7),
@@ -73,17 +89,62 @@ fn w7_p0_unguarded_divisors_and_cull_stay_finite() -> Result<(), String> {
     let out = eval_fixture(
         &tree,
         &constants,
-        (&empty, &empty, &json!([skill])),
+        (&empty, &empty, &json!([skill, buff])),
         "",
-        &gem_slot("EdgeSkill", false),
+        &format!(
+            "{}{}",
+            gem_slot("EdgeSkill", false),
+            gem_slot("ZeroDivBuff", true)
+        ),
         "",
     )?;
     assert!(out.numbers.values().all(|v| v.is_finite()));
-    assert_eq!(num(&out, "WeaponSwapSpeed")?, 0.0);
-    assert_eq!(num(&out, "ManaCost")?, 0.0);
+    assert_eq!(out.number("WeaponSwapSpeed"), None);
+    assert_eq!(out.number("DebuffExpirationModifier"), None);
+    assert_eq!(out.number("SelfBlindDuration"), None);
+    assert_eq!(out.number("SelfBleedDuration"), None);
+    assert_eq!(out.number("SelfIgniteDuration"), None);
+    assert_eq!(out.number("StunDuration"), None);
+    assert_eq!(out.number("BlockDuration"), None);
+    assert_eq!(out.number("EnergyShieldRechargeDelay"), None);
+    assert_eq!(out.number("ManaCost"), None);
+    assert_eq!(out.number("ManaCostRaw"), None);
+    // RepeatCount = -1 sets Speed = 0 so upfront cost does not add per-second cost.
     assert_eq!(num(&out, "ManaPerSecondCost")?, 0.0);
-    assert!(num(&out, "LifeHitPool")?.is_finite());
-    assert!(num(&out, "PhysicalTotalHitPool")?.is_finite());
+    assert_eq!(out.flag("ManaHasCost"), Some(true));
+    assert_eq!(num(&out, "LifeCost")?, 0.0);
+    assert_eq!(out.number("LifeHitPool"), None);
+    assert_eq!(out.number("sharedMoMHitPool"), None);
+    assert_eq!(out.number("PhysicalTotalHitPool"), None);
+    assert_eq!(out.number("PhysicalMaximumHitTaken"), None);
+
+    // With positive cast speed and -100% CostEfficiency, both ManaCost and ManaPerSecondCost omit.
+    let zero_eff_mods = json!([mod_json("CostEfficiency", "INC", &json!(-100.0), &empty)]);
+    let (t2, c2) = tree_and_constants(&[("zero_eff", zero_eff_mods)])?;
+    let mut s2 = skill_def(
+        "FastCostSkill",
+        Some(0.5),
+        &["Spell", "Damage", "Fire"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_fire", "value": 100.0 },
+            { "key": "max_fire", "value": 100.0 },
+            { "key": "zero_eff", "value": 1.0 }
+        ]),
+    );
+    s2["levels"][0]["cost"] = json!({ "Mana": 20.0 });
+    let out2 = eval_fixture(
+        &t2,
+        &c2,
+        (&empty, &empty, &json!([s2])),
+        "",
+        &gem_slot("FastCostSkill", false),
+        "",
+    )?;
+    assert_eq!(out2.number("ManaCost"), None);
+    assert_eq!(out2.number("ManaPerSecondCost"), None);
+    assert_eq!(out2.flag("ManaPerSecondHasCost"), Some(true));
+    assert_eq!(num(&out2, "LifeCost")?, 0.0);
     Ok(())
 }
 
@@ -269,5 +330,82 @@ fn w7_p1_12_and_p2_20_radii_ele_taken_as_pen_dot_zealot_and_recoup() -> Result<(
     for name in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
         assert_eq!(num(&dot_out, &format!("{name}EnemyDamage"))?, 0.0);
     }
+    Ok(())
+}
+
+#[test]
+fn w9_p1_6_life_and_mana_recoup_both_accumulate_into_es_recoup() -> Result<(), String> {
+    let empty = json!([]);
+    let tag = buff_tag("RecoupBothBuff");
+    let mods = json!([
+        mod_json("LifeRecoup", "BASE", &json!(20.0), &tag),
+        mod_json("ManaRecoup", "BASE", &json!(10.0), &tag),
+        mod_json("FireLifeRecoup", "BASE", &json!(8.0), &tag),
+        mod_json("FireManaRecoup", "BASE", &json!(4.0), &tag),
+        mod_json("EnergyShieldRecoup", "BASE", &json!(5.0), &tag),
+        mod_json("EnergyShieldRecoveryRate", "INC", &json!(50.0), &tag),
+        mod_json(
+            "AddLifeRecoupToEnergyShieldRecoup",
+            "FLAG",
+            &json!(true),
+            &tag
+        ),
+        mod_json(
+            "AddManaRecoupToEnergyShieldRecoup",
+            "FLAG",
+            &json!(true),
+            &tag
+        )
+    ]);
+    let (tree, constants) = tree_and_constants(&[("recoup_both", mods)])?;
+    let buff = stat_buff_skill(
+        "RecoupBothBuff",
+        "recoup_both",
+        &constants.skill_stat_map["recoup_both"],
+    );
+    let out = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([buff])),
+        "",
+        &gem_slot("RecoupBothBuff", true),
+        "",
+    )?;
+    // (5 + 20 + 10) * 1.5 = 52.5; Fire: (8 + 4) * 1.5 = 18.0
+    assert!((num(&out, "EnergyShieldRecoup")? - 52.5).abs() < 1e-6);
+    assert!((num(&out, "FireEnergyShieldRecoup")? - 18.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn w9_p2_16_max_hit_honors_non_ele_pen_and_dot_zero_pen() -> Result<(), String> {
+    let base_mods = "+100 to maximum Life\n+50% to Chaos Resistance";
+    let with_pen = eval_with_mods(
+        &[base_mods],
+        r#"<Input name="enemyChaosPen" number="20"/>
+           <Input name="enemyDamageType" string="Average"/>"#,
+    )?;
+    let no_pen = eval_with_mods(
+        &[base_mods],
+        r#"<Input name="enemyChaosPen" number="0"/>
+           <Input name="enemyDamageType" string="Average"/>"#,
+    )?;
+    let dot_with_pen = eval_with_mods(
+        &[base_mods],
+        r#"<Input name="enemyChaosPen" number="20"/>
+           <Input name="enemyDamageType" string="DamageOverTime"/>"#,
+    )?;
+    assert_eq!(num(&with_pen, "ChaosEnemyPen")?, 20.0);
+    assert_eq!(num(&dot_with_pen, "ChaosEnemyPen")?, 0.0);
+    // 50% resist with 20% pen -> 30% effective resist (0.70 mult) < no-pen (0.50 mult).
+    assert!(
+        num(&with_pen, "ChaosMaximumHitTaken")? < num(&no_pen, "ChaosMaximumHitTaken")?,
+        "ChaosMaximumHitTaken must decrease when enemyChaosPen is configured"
+    );
+    // DamageOverTime zeroes enemyChaosPen so ChaosMaximumHitTaken matches no-pen.
+    assert_eq!(
+        num(&dot_with_pen, "ChaosMaximumHitTaken")?,
+        num(&no_pen, "ChaosMaximumHitTaken")?
+    );
     Ok(())
 }

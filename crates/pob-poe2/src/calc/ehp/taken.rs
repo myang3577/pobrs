@@ -318,7 +318,7 @@ fn impale_chance(env: &Env, out: &CalcOutput, cat: &str) -> f64 {
 }
 
 /// Resistance multiplier of one hit: resistance, penetration, and the ignore flags.
-fn resist_multiplier(env: &Env, out: &CalcOutput, name: &str) -> f64 {
+pub(super) fn resist_multiplier(env: &Env, out: &CalcOutput, name: &str) -> f64 {
     let c = cfg();
     let ignore = env.db.flag(&[&format!("SelfIgnore{name}Resistance")], &c);
     let resist = if ignore {

@@ -109,9 +109,10 @@ fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
         .unwrap_or(ENEMY_CRIT_DAMAGE)
         + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
     let crit_dmg_inc = 1.0
-        + env
+        + (env
             .enemy_db
             .sum(ModType::Inc, &["CritMultiplier"], &hit_cfg)
+            + env.db.sum(ModType::Inc, &["EnemyHitCritMultiplier"], &c))
             / 100.0;
     let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
     let crit_effect =
@@ -216,37 +217,10 @@ fn taken_as_matrix(env: &Env) -> [[f64; TYPE_COUNT]; TYPE_COUNT] {
     matrix
 }
 
-fn resist_and_taken_mult(
-    env: &Env,
-    out: &CalcOutput,
-    index: usize,
-    default_pen: f64,
-) -> (f64, f64) {
-    let c = cfg();
+fn resist_and_taken_mult(env: &Env, out: &CalcOutput, index: usize) -> (f64, f64) {
     let name = TYPE_NAMES[index];
     let elemental = is_ele(index);
-    let resist = if env.db.flag(&[&format!("SelfIgnore{name}Resistance")], &c) {
-        0.0
-    } else {
-        number(out, &format!("{name}Resist"))
-    };
-    let pen = if elemental
-        && !env
-            .db
-            .flag(&[&format!("EnemyCannotPen{name}Resistance")], &c)
-    {
-        env.config
-            .number(&format!("enemy{name}Pen"))
-            .unwrap_or(default_pen)
-    } else {
-        0.0
-    };
-    let resist_mult = 1.0
-        - if resist > 0.0 {
-            (resist - pen).max(0.0)
-        } else {
-            resist
-        } / 100.0;
+    let resist_mult = taken::resist_multiplier(env, out, name);
     let mut names = vec![
         "DamageTaken".to_owned(),
         format!("{name}DamageTaken"),
@@ -266,7 +240,6 @@ fn mitigation_of(
     out: &CalcOutput,
     index: usize,
     incoming: f64,
-    default_pen: f64,
     overwhelm: f64,
     deflect_multi: f64,
 ) -> Mitigation {
@@ -303,7 +276,7 @@ fn mitigation_of(
     } else {
         ((armour_dr + flat_reduction).min(max_reduction) - ovw).clamp(0.0, max_reduction)
     };
-    let (resist_mult, taken) = resist_and_taken_mult(env, out, index, default_pen);
+    let (resist_mult, taken) = resist_and_taken_mult(env, out, index);
     Mitigation {
         applied_armour,
         flat_reduction,
@@ -361,15 +334,7 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         overwhelm: 0.0,
     }; TYPE_COUNT];
     for dst in 0..TYPE_COUNT {
-        let m = mitigation_of(
-            env,
-            out,
-            dst,
-            converted[dst],
-            default_pen,
-            overwhelm,
-            deflect_multi,
-        );
+        let m = mitigation_of(env, out, dst, converted[dst], overwhelm, deflect_multi);
         out.set(&format!("{}DamageReduction", TYPE_NAMES[dst]), m.total_dr);
         mits[dst] = m;
     }

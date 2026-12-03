@@ -105,21 +105,35 @@ pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     block::block(env, out);
     movement(env, out);
     super::config::apply_arcane_surge(env);
-    ward(env, out);
+    ward(env, out, &converted);
 }
 
-/// Runic ward: the global base value with its increases (`Ward`, `Gear:Ward`).
-fn ward(env: &Env, out: &mut CalcOutput) {
+/// Runic ward: converted/global/per-slot value with its increases (`Ward`, `Gear:Ward`).
+fn ward(env: &Env, out: &mut CalcOutput, converted: &[Resource]) {
     let c = cfg();
-    let mut names = vec!["Ward", "Defences"];
+    let mut inc_names = vec!["Ward", "Defences"];
     if env.db.flag(&["EnergyShieldToWard"], &c) {
-        names.push("EnergyShield");
+        inc_names.push("EnergyShield");
     }
-    let base = env.db.sum(ModType::Base, &["Ward"], &c);
-    let inc = env.db.sum(ModType::Inc, &names, &c);
-    let more = env.db.more(&["Ward", "Defences"], &c);
-    out.set("Ward", round(base * (1.0 + inc / 100.0) * more).max(0.0));
-    out.set("Gear:Ward", 0.0);
+    let more_names = ["Ward", "Defences"];
+    let raw = conversion::find(converted, "Ward").map_or(0.0, |res| {
+        scaled_converted_defence(env, res, &inc_names, &more_names, &c)
+    });
+    let double_body = env.db.flag(&["DoubleBodyArmourDefence"], &c);
+    let gear_ward: f64 = env
+        .gear
+        .slots
+        .iter()
+        .map(|slot| {
+            if slot.slot == "Body Armour" && double_body {
+                slot.ward * 2.0
+            } else {
+                slot.ward
+            }
+        })
+        .sum();
+    out.set("Ward", round(raw).max(0.0));
+    out.set("Gear:Ward", gear_ward);
 }
 
 fn attributes(env: &mut Env, out: &mut CalcOutput) {
@@ -325,18 +339,7 @@ fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: 
         let Some(res) = conversion::find(converted, name) else {
             continue;
         };
-        let inc = env.db.sum(ModType::Inc, mod_names, &c);
-        let more = env.db.more(mod_names, &c);
-        let mut raw = res.global * (1.0 + inc / 100.0) * more + res.total;
-        for (slot, base) in env.gear.slots.iter().zip(&res.per_slot) {
-            let slot_cfg = EvalConfig {
-                slot_name: Some(slot.slot.clone()),
-                ..EvalConfig::default()
-            };
-            let slot_inc = env.db.sum(ModType::Inc, mod_names, &slot_cfg);
-            let slot_more = env.db.more(mod_names, &slot_cfg);
-            raw += base * (1.0 + slot_inc / 100.0) * slot_more;
-        }
+        let raw = scaled_converted_defence(env, res, mod_names, mod_names, &c);
         let gear: f64 = env
             .gear
             .slots
@@ -417,4 +420,26 @@ fn movement(env: &Env, out: &mut CalcOutput) {
         "EffectiveMovementSpeedMod",
         round_to(speed * action_speed, 3),
     );
+}
+
+fn scaled_converted_defence(
+    env: &Env,
+    res: &Resource,
+    inc_names: &[&str],
+    more_names: &[&str],
+    c: &EvalConfig,
+) -> f64 {
+    let inc = env.db.sum(ModType::Inc, inc_names, c);
+    let more = env.db.more(more_names, c);
+    let mut total = res.global * (1.0 + inc / 100.0) * more + res.total;
+    for (slot, base) in env.gear.slots.iter().zip(&res.per_slot) {
+        let slot_cfg = EvalConfig {
+            slot_name: Some(slot.slot.clone()),
+            ..EvalConfig::default()
+        };
+        let slot_inc = env.db.sum(ModType::Inc, inc_names, &slot_cfg);
+        let slot_more = env.db.more(more_names, &slot_cfg);
+        total += base * (1.0 + slot_inc / 100.0) * slot_more;
+    }
+    total
 }

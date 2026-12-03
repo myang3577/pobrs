@@ -448,6 +448,17 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         base("MaxLifeLeechInstance", 10.0),
         base("MaxManaLeechInstance", 10.0),
         base("MaxEnergyShieldLeechInstance", 10.0),
+        base(
+            "WardRegenPercent",
+            constants
+                .and_then(|c| {
+                    c.game_constants
+                        .get("BaseWardRegenerationPercentPerMinute")
+                        .copied()
+                })
+                .unwrap_or(300.0)
+                / 60.0,
+        ),
         Mod::flag("ColdCannotHeavyStun").with_source("Base"),
         Mod::flag("Onslaught")
             .with_source("Base")

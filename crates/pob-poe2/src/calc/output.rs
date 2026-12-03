@@ -32,10 +32,12 @@ impl CalcOutput {
         self.strings.get(name).map(String::as_str)
     }
 
-    /// Sets a numeric stat, ignoring non-finite values.
+    /// Sets a numeric stat, removing any previous entry if `value` is not finite.
     pub fn set(&mut self, name: &str, value: f64) {
         if value.is_finite() {
             self.numbers.insert(name.to_owned(), value);
+        } else {
+            self.numbers.remove(name);
         }
     }
 

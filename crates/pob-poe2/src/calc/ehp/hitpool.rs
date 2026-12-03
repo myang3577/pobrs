@@ -74,25 +74,27 @@ pub(in crate::calc) fn reservations(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-/// `calcLifeHitPoolWithLossPrevention`, staying finite when prevention reaches 100%.
+/// `calcLifeHitPoolWithLossPrevention`, returning infinity when prevention reaches 100%.
 fn life_hit_pool(life: f64, max_life: f64, prevented: f64, below_half_prevented: f64) -> f64 {
     let denom = 1.0 - prevented / 100.0;
     if denom <= 0.0 {
-        return life;
+        return f64::INFINITY;
     }
     let half = max_life * 0.5;
     let below_denom = 1.0 - below_half_prevented / 100.0;
     let below = life.min(half);
     let below_pool = if below_denom > 0.0 {
         below / below_denom / denom
+    } else if below > 0.0 {
+        return f64::INFINITY;
     } else {
-        below / denom
+        0.0
     };
     (life - half).max(0.0) / denom + below_pool
 }
 
-/// Recoverable life and the life hit pool with life loss prevention.
-fn life_pools(env: &Env, out: &mut CalcOutput) {
+/// Recoverable life and the life hit pool with life loss prevention (possibly infinite).
+fn life_pools(env: &Env, out: &mut CalcOutput) -> f64 {
     let low = env.config.flag("conditionLowLife") == Some(true);
     let unreserved = number(out, "LifeUnreserved");
     let life = number(out, "Life");
@@ -119,10 +121,9 @@ fn life_pools(env: &Env, out: &mut CalcOutput) {
         "preventedLifeLossTotal",
         prevented + prevented_below_half * portion,
     );
-    out.set(
-        "LifeHitPool",
-        life_hit_pool(recoverable, life, prevented, below_half),
-    );
+    let hit_pool = life_hit_pool(recoverable, life, prevented, below_half);
+    out.set("LifeHitPool", hit_pool);
+    hit_pool
 }
 
 /// Energy shield bypass of each type, and the minimum over all types.
@@ -149,22 +150,33 @@ fn bypass(env: &Env, out: &mut CalcOutput) {
 }
 
 /// Effective life and hit pool when `share` percent of the damage is taken from mana first.
-fn mana_protected(out: &CalcOutput, source: f64, hit_source: f64, share: f64) -> (f64, f64) {
+fn mana_protected(
+    out: &CalcOutput,
+    life_hit: f64,
+    source: f64,
+    hit_source: f64,
+    share: f64,
+) -> (f64, f64) {
     let recoverable = number(out, "LifeRecoverable");
-    let hit_pool = number(out, "LifeHitPool");
     let fraction = share / 100.0;
     if share >= 100.0 {
-        return (recoverable + source, hit_pool + hit_source);
+        return (recoverable + source, life_hit + hit_source);
     }
     let protect = |pool: f64, source: f64| {
         let protected = source / fraction * (1.0 - fraction);
         (pool - protected).max(0.0) + pool.min(protected) / (1.0 - fraction)
     };
-    (protect(recoverable, source), protect(hit_pool, hit_source))
+    (protect(recoverable, source), protect(life_hit, hit_source))
 }
 
 /// Mana, and the energy shield that protects it, as a source pool against a bypass fraction.
-fn source_pools(env: &Env, out: &CalcOutput, bypass: f64, shared: bool) -> (f64, f64) {
+fn source_pools(
+    env: &Env,
+    out: &CalcOutput,
+    life_hit: f64,
+    bypass: f64,
+    shared: bool,
+) -> (f64, f64) {
     let mut pool = number(out, "ManaUnreserved").max(0.0);
     let mut hit = pool;
     if !(flag(env, "EnergyShieldProtectsMana") && bypass < 1.0) {
@@ -181,7 +193,6 @@ fn source_pools(env: &Env, out: &CalcOutput, bypass: f64, shared: bool) -> (f64,
         cap / (1.0 - bypass) * bypass
     };
     let life = number(out, "LifeRecoverable");
-    let life_hit = number(out, "LifeHitPool");
     let (base, base_hit) = (pool, hit);
     pool = (base - protected).max(-life) + (base + life).min(protected) / bypass;
     hit = (base_hit - protected).max(-life_hit) + (base_hit + life_hit).min(protected) / bypass;
@@ -189,22 +200,30 @@ fn source_pools(env: &Env, out: &CalcOutput, bypass: f64, shared: bool) -> (f64,
 }
 
 /// Mind over matter: shared and per type effective life and hit pools.
-fn mind_over_matter(env: &Env, out: &mut CalcOutput) -> bool {
+fn mind_over_matter(env: &Env, out: &mut CalcOutput, life_hit: f64) -> (bool, [f64; 5]) {
     let shared = sum(env, "DamageTakenFromManaBeforeLife").min(PERCENT_CAP);
     out.set("sharedMindOverMatter", shared);
     let mut only_shared = shared > 0.0;
     let mut any_specific = false;
-    if shared > 0.0 {
-        let (source, hit_source) =
-            source_pools(env, out, number(out, "MinimumBypass") / 100.0, true);
-        let (life, hit) = mana_protected(out, source, hit_source, shared);
+    let shared_hit = if shared > 0.0 {
+        let (source, hit_source) = source_pools(
+            env,
+            out,
+            life_hit,
+            number(out, "MinimumBypass") / 100.0,
+            true,
+        );
+        let (life, hit) = mana_protected(out, life_hit, source, hit_source, shared);
         out.set("sharedManaEffectiveLife", life);
         out.set("sharedMoMHitPool", hit);
+        hit
     } else {
         out.set("sharedManaEffectiveLife", number(out, "LifeRecoverable"));
-        out.set("sharedMoMHitPool", number(out, "LifeHitPool"));
-    }
-    for name in TYPE_NAMES {
+        out.set("sharedMoMHitPool", life_hit);
+        life_hit
+    };
+    let mut mom_hits = [shared_hit; 5];
+    for (idx, name) in TYPE_NAMES.iter().enumerate() {
         let mom =
             sum(env, &format!("{name}DamageTakenFromManaBeforeLife")).min(PERCENT_CAP - shared);
         out.set(&format!("{name}MindOverMatter"), mom);
@@ -212,20 +231,18 @@ fn mind_over_matter(env: &Env, out: &mut CalcOutput) -> bool {
         let (life, hit) = if mom > 0.0 || (bypass > number(out, "MinimumBypass") && shared > 0.0) {
             any_specific = true;
             only_shared = false;
-            let (source, hit_source) = source_pools(env, out, bypass / 100.0, false);
-            mana_protected(out, source, hit_source, mom + shared)
+            let (source, hit_source) = source_pools(env, out, life_hit, bypass / 100.0, false);
+            mana_protected(out, life_hit, source, hit_source, mom + shared)
         } else {
-            (
-                number(out, "sharedManaEffectiveLife"),
-                number(out, "sharedMoMHitPool"),
-            )
+            (number(out, "sharedManaEffectiveLife"), shared_hit)
         };
         out.set(&format!("{name}ManaEffectiveLife"), life);
         out.set(&format!("{name}MoMHitPool"), hit);
+        mom_hits[idx] = hit;
     }
     out.set_flag("OnlySharedMindOverMatter", only_shared);
     out.set_flag("AnySpecificMindOverMatter", any_specific);
-    any_specific
+    (any_specific, mom_hits)
 }
 
 /// Guard absorb rates and aegis values; returns whether a specific type has one.
@@ -370,7 +387,7 @@ fn pool_with_es(cap: f64, bypass: f64, divisor: f64, eternal_life: bool, base: f
 }
 
 /// Total pools against each type, and the effective pool against damage over time.
-fn total_pools(env: &Env, out: &mut CalcOutput) {
+fn total_pools(env: &Env, out: &mut CalcOutput, mom_hits: &[f64; 5]) {
     let ward = if sum(env, "WardBypass") == 0.0 {
         number(out, "Ward")
     } else {
@@ -386,7 +403,7 @@ fn total_pools(env: &Env, out: &mut CalcOutput) {
             1.0
         };
         let base_pool = number(out, &format!("{name}ManaEffectiveLife"));
-        let base_hit = number(out, &format!("{name}MoMHitPool"));
+        let base_hit = mom_hits[idx];
         let pool = pool_with_es(cap, bypass, divisor, eternal_life, base_pool) + ward;
         let hit_pool = add_hit_pool_buffers(
             out,
@@ -406,11 +423,11 @@ fn total_pools(env: &Env, out: &mut CalcOutput) {
 
 /// Sets the pool outputs. Runs after the damage taken multipliers.
 pub(in crate::calc) fn calculate(env: &Env, out: &mut CalcOutput) {
-    life_pools(env, out);
+    let life_hit = life_pools(env, out);
     bypass(env, out);
-    let mom_specific = mind_over_matter(env, out);
+    let (mom_specific, mom_hits) = mind_over_matter(env, out, life_hit);
     let specific = guard_and_aegis(env, out) || mom_specific;
     out.set_flag("ehpSectionAnySpecificTypes", specific);
     mitigation_sources(env, out);
-    total_pools(env, out);
+    total_pools(env, out, &mom_hits);
 }
