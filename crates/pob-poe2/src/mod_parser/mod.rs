@@ -9,6 +9,7 @@ mod condition_tables;
 mod defence;
 mod forms;
 mod gem_level;
+mod on_kill;
 mod projectiles;
 mod scan;
 mod special;

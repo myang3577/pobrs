@@ -151,10 +151,11 @@ fn w12_scaled_rune_lines_are_not_scaled_twice() -> Result<(), String> {
 }
 
 #[test]
-fn w12_unknown_rune_lines_still_scale() -> Result<(), String> {
+fn w12_unknown_rune_lines_ignore_typed_effect() -> Result<(), String> {
     let empty = fire(&eval_wand(&wand_text("", ""))?)?;
-    // No rune produces this line, so the 100% effect applies to it.
+    // No rune produces this line, so it has no augment type. Upstream then applies only the
+    // general effect of socketed items, not the 100% effect of socketed runes.
     let unknown = eval_wand(&wand_text("", "{enchant}{rune}+7% to Fire Resistance\n"))?;
-    assert_eq!(fire(&unknown)?, empty + 14.0);
+    assert_eq!(fire(&unknown)?, empty + 7.0);
     Ok(())
 }

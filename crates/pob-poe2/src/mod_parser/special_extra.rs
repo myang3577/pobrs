@@ -441,6 +441,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_leech(lower))
         .or_else(|| parse_instant_leech(lower))
         .or_else(|| parse_gain_on_event(lower))
+        .or_else(|| super::on_kill::parse_percent_on_kill(lower))
         .or_else(|| parse_crimson_power(lower))
         .or_else(|| parse_life_to_mana_regen(lower))
         .or_else(|| parse_life_loss_prevented(lower))

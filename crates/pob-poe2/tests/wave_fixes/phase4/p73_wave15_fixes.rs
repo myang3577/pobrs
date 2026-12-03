@@ -153,3 +153,44 @@ fn p73_ailment_names_do_not_always_beat_main_names() {
         Some("AilmentThreshold")
     );
 }
+
+#[test]
+fn p73_percent_of_resource_on_kill_lines_parse() -> Result<(), String> {
+    use pob_core::mod_db::ModTag;
+    for (line, name, value) in [
+        ("Recover 3% of maximum Mana on Kill", "ManaOnKill", 3.0),
+        ("Recover 2% of Life on Kill", "LifeOnKill", 2.0),
+        (
+            "Recover 4% of maximum Energy Shield on Kill",
+            "EnergyShieldOnKill",
+            4.0,
+        ),
+        ("Lose 5% of Mana on Kill", "ManaOnKill", 5.0),
+    ] {
+        let result = parse_mod(line);
+        assert_eq!(result.unparsed_remainder, None, "line: {line}");
+        let m = result
+            .mods
+            .first()
+            .ok_or_else(|| format!("no mod for {line}"))?;
+        assert_eq!(m.name, name, "line: {line}");
+        let sign = if line.starts_with("Lose") { -1.0 } else { 1.0 };
+        assert_eq!(m.value.as_number(), Some(sign));
+        assert!(
+            m.tags
+                .iter()
+                .any(|t| matches!(t, ModTag::PercentStat(p) if p.percent == Some(value))),
+            "line: {line}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn p73_cannot_recover_life_outside_leech_line_parses() {
+    let result = parse_mod("Cannot recover Life other than from Leech");
+    assert_eq!(result.unparsed_remainder, None);
+    for flag in ["CannotRecoverLifeOutsideLeech", "NoLifeRegen"] {
+        assert!(result.mods.iter().any(|m| m.name == flag), "missing {flag}");
+    }
+}
