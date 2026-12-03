@@ -316,6 +316,7 @@ pub(super) static DEFENCE_NAMES: &[N] = &[
 /// Names for auras, charges, speed, and area.
 pub(super) static UTILITY_NAMES: &[N] = &[
     N::new("onslaught effect", &["OnslaughtEffect"]),
+    N::new("effect of shrine buffs on you", &["ShrineBuffEffect"]),
     N::new("arcane surge effect", &["ArcaneSurgeEffect"]),
     N::new("effect of flasks", &["FlaskEffect"]),
     N::new("effect of non-curse auras you cast", &["AuraEffect"]).tags(AURA_NON_CURSE),

@@ -13,7 +13,7 @@ type NodeDef = (u32, &'static str, (f64, f64), &'static [&'static str]);
 
 /// Socket 10 sits at the origin of the radius. 960 is the small and 1800 the large radius.
 /// Sockets 19 and 20 are extra sockets. Nodes 15 to 18 are not allocated unless a test asks.
-const NODES: [NodeDef; 17] = [
+const NODES: [NodeDef; 18] = [
     (1, "class_start", (-9000.0, 0.0), &[]),
     (10, "jewel_socket", (0.0, 0.0), &[]),
     (11, "normal", (500.0, 0.0), &["+10 to Strength"]),
@@ -31,6 +31,8 @@ const NODES: [NodeDef; 17] = [
     (18, "normal", (500.0, -500.0), &["+20% to Fire Resistance"]),
     (19, "jewel_socket", (300.0, 0.0), &[]),
     (20, "jewel_socket", (0.0, 0.0), &[]),
+    // A medium expansion socket of a large cluster jewel socket (upstream builds no radius).
+    (6910, "jewel_socket", (0.0, 0.0), &[]),
     (21, "keystone", (0.0, 600.0), &["+1 to Strength"]),
     (22, "normal", (0.0, -1400.0), &["+10 to Strength"]),
     (23, "normal", (-1400.0, 0.0), &["+100 to Ward"]),
@@ -94,6 +96,7 @@ fn slot_name(socket: u32) -> &'static str {
     match socket {
         19 => "Jewel 19",
         20 => "Jewel 20",
+        6910 => "Jewel 6910",
         _ => "Jewel 10",
     }
 }

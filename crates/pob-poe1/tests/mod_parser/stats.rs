@@ -1,6 +1,6 @@
 //! Stat families: names, types, and values.
 
-use pob_core::mod_db::{KeywordFlags, ModFlags, ModType};
+use pob_core::mod_db::{KeywordFlags, ModFlags, ModType, ModValue};
 
 use crate::support::{assert_mod, names, single};
 
@@ -431,4 +431,55 @@ fn socketed_gem_damage_wraps_into_an_extra_skill_mod() {
         single("Socketed Skills deal 40% more Attack Damage").name,
         "ExtraSkillMod"
     );
+}
+
+#[test]
+fn shrine_buff_lines_set_the_shrine_condition() {
+    for (line, name) in [
+        (
+            "You have Lesser Massive Shrine Buff",
+            "Condition:LesserMassiveShrine",
+        ),
+        (
+            "You have Acceleration Shrine Buff",
+            "Condition:AccelerationShrine",
+        ),
+    ] {
+        let m = single(line);
+        assert_eq!(m.name, name);
+        assert_eq!(m.value, ModValue::Bool(true));
+    }
+    assert_mod(
+        "58% increased Effect of Shrine Buffs on you",
+        "ShrineBuffEffect",
+        INC,
+        58.0,
+    );
+}
+
+#[test]
+fn pierce_and_eaten_soul_lines_add_their_counts() {
+    assert_mod(
+        "Projectiles Pierce 2 additional Targets",
+        "PierceCount",
+        BASE,
+        2.0,
+    );
+    assert_mod(
+        "+5 to maximum number of eaten souls",
+        "SoulEaterMax",
+        BASE,
+        5.0,
+    );
+}
+
+#[test]
+fn spells_have_a_chance_to_deal_double_damage_with_the_spell_flag() {
+    let m = assert_mod(
+        "Spells have a 10% chance to deal Double Damage",
+        "DoubleDamageChance",
+        BASE,
+        10.0,
+    );
+    assert_eq!(m.flags, ModFlags::SPELL);
 }

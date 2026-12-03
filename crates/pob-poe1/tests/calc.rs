@@ -15,6 +15,7 @@ mod calc {
         mod debuffs;
         mod named_buffs;
         mod self_buffs;
+        mod shrines;
     }
     mod defence {
         mod block;
@@ -46,6 +47,7 @@ mod calc {
         mod main_skill;
         mod skill_parts;
         mod skill_types;
+        mod soul_eater;
         mod triggers;
         mod weapon_swap;
     }

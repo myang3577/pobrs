@@ -19,6 +19,7 @@ mod modlib;
 mod offence;
 mod output;
 mod setup;
+mod shrines;
 mod weapon;
 
 pub use error::{CalcError, CalcResult};

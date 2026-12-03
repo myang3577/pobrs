@@ -109,8 +109,31 @@ fn applies_to(name: &str, caps: &Captures) -> Vec<Mod> {
     vec![Mod::number(name, ModType::Max, num(caps))]
 }
 
+/// Condition of a shrine buff: `lesser massive` becomes `Condition:LesserMassiveShrine`.
+fn shrine_condition(name: &str) -> String {
+    let words = name.split_whitespace().map(|word| {
+        let mut chars = word.chars();
+        chars.next().map_or_else(String::new, |first| {
+            first.to_uppercase().chain(chars).collect::<String>()
+        })
+    });
+    format!("Condition:{}Shrine", words.collect::<String>())
+}
+
 /// Template and builder pairs. A template must match the whole normalized line.
 static SPECIALS: &[(&str, Build)] = &[
+    ("projectiles pierce # additional target*", |c| {
+        vec![Mod::number("PierceCount", ModType::Base, num(c))]
+    }),
+    ("$ to maximum number of eaten souls", |c| {
+        vec![Mod::number("SoulEaterMax", ModType::Base, num(c))]
+    }),
+    ("maximum # eaten souls", |c| {
+        vec![Mod::number("SoulEaterMax", ModType::Override, num(c))]
+    }),
+    ("you have * shrine buff", |c| {
+        vec![Mod::flag(&shrine_condition(&c.texts[0]))]
+    }),
     (
         "if diamond flask charges are consumed, #% increased critical strike chance",
         |c| flask_bonus("CritChance", ModType::Inc, num(c), "HaveDiamondFlask"),

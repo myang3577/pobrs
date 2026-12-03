@@ -219,3 +219,36 @@ fn disable_weapons_buff_switches_attacks_to_the_unarmed_base() -> TestResult {
     assert_eq!(unarmed.stat("Speed"), 1.2);
     Ok(())
 }
+
+#[test]
+fn disable_weapons_buff_sets_unarmed_and_unencumbered_conditions() -> TestResult {
+    let bundle = weapon_disabler_bundle()?;
+    let consts = constants()?;
+    let disabler = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"WeaponDisabler\" \
+                    level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+    let damage = |lines: &'static [&'static str]| {
+        let node = crate::Node(2, "Bare", "notable", lines);
+        crate::calc::fixtures::eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                skill: true,
+                groups: disabler,
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, node],
+        )
+        .map(|out| out.stat("AverageDamage"))
+    };
+    let plain = damage(&[])?;
+    assert_eq!(
+        damage(&["100% increased Damage while Unarmed"])?,
+        plain * 2.0
+    );
+    assert_eq!(
+        damage(&["100% increased Damage while Unencumbered"])?,
+        plain * 2.0
+    );
+    Ok(())
+}

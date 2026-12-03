@@ -1,7 +1,7 @@
 //! Named global buffs applied after skills and flasks (`Onslaught`, `Arcane Surge`, and
 //! `Consecrated Ground`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
 use crate::calc::setup::Env;
 
@@ -12,8 +12,38 @@ fn has_condition(env: &Env<'_>, name: &str) -> bool {
             .flag(&[&format!("Condition:{name}")], &EvalConfig::default())
 }
 
+/// Soul Eater stacks grant attack and cast speed (`CalcPerform.lua:984-988`).
+fn soul_eater(env: &mut Env<'_>, cfg: &EvalConfig) {
+    // Base maximum of eaten souls (`soul_eater_maximum_stacks`).
+    const BASE_MAX_SOULS: f64 = 45.0;
+    let max = env.db.override_val(&["SoulEaterMax"], cfg).map_or_else(
+        || BASE_MAX_SOULS + env.db.sum(ModType::Base, &["SoulEaterMax"], cfg),
+        |v| v.as_number().unwrap_or(BASE_MAX_SOULS),
+    );
+    for flags in [ModFlags::ATTACK, ModFlags::CAST] {
+        env.db.add_mod(
+            Mod::number("Speed", ModType::Inc, 5.0)
+                .with_flags(flags)
+                .with_tag(ModTag::Multiplier(MultiplierTag {
+                    var: "SoulEaterStack".to_owned(),
+                    limit: Some(max),
+                    ..MultiplierTag::default()
+                }))
+                .with_source("Base"),
+        );
+    }
+}
+
 pub(super) fn apply_named_buffs(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
+    // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
+    // (`CalcPerform.lua:3585-3591`).
+    if env.db.flag(&["DisableWeapons"], &cfg) {
+        env.db.state.set_condition("Unarmed", true);
+        if env.item("Gloves").is_none() {
+            env.db.state.set_condition("Unencumbered", true);
+        }
+    }
     if env.db.flag(&["Onslaught"], &cfg) || has_condition(env, "Onslaught") {
         env.db.state.set_condition("Onslaught", true);
         let flask_inc = env
@@ -39,6 +69,9 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>) {
         );
         env.db
             .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
+    }
+    if has_condition(env, "CanHaveSoulEater") {
+        soul_eater(env, &cfg);
     }
     if has_condition(env, "AffectedByArcaneSurge") || has_condition(env, "ArcaneSurge") {
         env.db.state.set_condition("AffectedByArcaneSurge", true);

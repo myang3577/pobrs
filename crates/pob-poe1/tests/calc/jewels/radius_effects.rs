@@ -281,3 +281,23 @@ fn ngamahu_allocated_on_the_tree_grants_strength_without_forbidden_jewels() -> T
     assert_eq!((strength, dexterity), (12.0, 0.0));
     Ok(())
 }
+
+#[test]
+fn jewels_in_cluster_expansion_sockets_have_no_radius() -> TestResult {
+    // Socket 19 is a basic socket, so it adds a second set of +4 Strength grants. Socket 6910 is
+    // an expansion socket inside a cluster jewel and adds none.
+    let nodes = [1, 10, 11, 12, 13, 14, 19, 25, 6910];
+    let strength = |copies: &[u32]| -> Result<f64, Box<dyn std::error::Error>> {
+        let scenario = Scenario {
+            lines: "+5 to maximum Life",
+            copies,
+            nodes: &nodes,
+            ..Scenario::default()
+        };
+        Ok(attributes(&scenario)?.0)
+    };
+    let single = strength(&[])?;
+    assert_eq!(strength(&[19])? - single, 12.0);
+    assert_eq!(strength(&[6910])?, single);
+    Ok(())
+}

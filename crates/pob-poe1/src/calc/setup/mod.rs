@@ -229,6 +229,20 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
         ("buffAdrenaline", "Adrenaline"),
         ("buffUnholyMight", "UnholyMight"),
         ("buffChaoticMight", "ChaoticMight"),
+        ("buffAccelerationShrine", "AccelerationShrine"),
+        ("buffBrutalShrine", "BrutalShrine"),
+        ("buffDiamondShrine", "DiamondShrine"),
+        ("buffDivineShrine", "DivineShrine"),
+        ("buffEchoingShrine", "EchoingShrine"),
+        ("buffGloomShrine", "GloomShrine"),
+        ("buffGreaterFreezingShrine", "GreaterFreezingShrine"),
+        ("buffGreaterShockingShrine", "GreaterShockingShrine"),
+        ("buffGreaterSkeletalShrine", "GreaterSkeletalShrine"),
+        ("buffImpenetrableShrine", "ImpenetrableShrine"),
+        ("buffMassiveShrine", "MassiveShrine"),
+        ("buffReplenishingShrine", "ReplenishingShrine"),
+        ("buffResistanceShrine", "ResistanceShrine"),
+        ("buffResonatingShrine", "ResonatingShrine"),
     ] {
         if config.flag(flag_name) {
             db.state.set_condition(cond_name, true);
@@ -277,7 +291,11 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     }
     apply_config_buff_flags(db, config);
     for (name, value) in config.multipliers() {
-        let key = if name == "Rage" { "RageStack" } else { name };
+        let key = match name {
+            "Rage" => "RageStack",
+            "SoulEater" => "SoulEaterStack",
+            other => other,
+        };
         if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {
             db.add_mod(
                 Mod::number("Multiplier:NearbyEnemies", ModType::Base, value).with_source("Config"),
