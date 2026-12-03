@@ -152,6 +152,7 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 /// Runs the attribute, pool, defence, and regeneration stages.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     charges::add_config_mods(env);
+    super::shrines::apply(env);
     charges::calculate(env, out, false);
     primary::armour_es_to_life(env);
     attributes(env, out);

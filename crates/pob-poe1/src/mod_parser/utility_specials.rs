@@ -12,6 +12,17 @@ use super::special::num;
 
 type Build = fn(&Captures) -> Vec<Mod>;
 
+/// Condition of a shrine buff: `lesser massive` becomes `Condition:LesserMassiveShrine`.
+fn shrine_condition(name: &str) -> String {
+    let words = name.split_whitespace().map(|word| {
+        let mut chars = word.chars();
+        chars.next().map_or_else(String::new, |first| {
+            first.to_uppercase().chain(chars).collect::<String>()
+        })
+    });
+    format!("Condition:{}Shrine", words.collect::<String>())
+}
+
 fn skill_tag(skill_type: u32, neg: bool) -> ModTag {
     ModTag::SkillType { skill_type, neg }
 }
@@ -205,6 +216,15 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
             neg: true,
         };
         vec![Mod::number("ManaCost", ModType::Base, num(c)).with_tag(tag)]
+    }),
+    ("$ to maximum number of eaten souls", |c| {
+        vec![Mod::number("SoulEaterMax", ModType::Base, num(c))]
+    }),
+    ("maximum # eaten souls", |c| {
+        vec![Mod::number("SoulEaterMax", ModType::Override, num(c))]
+    }),
+    ("you have * shrine buff", |c| {
+        vec![Mod::flag(&shrine_condition(&c.texts[0]))]
     }),
     ("you have # fortification", |c| {
         vec![Mod::number("MinimumFortification", ModType::Base, num(c))]

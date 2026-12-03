@@ -1,7 +1,7 @@
 //! Named global buffs applied after skills and flasks (`Onslaught`, `Arcane Surge`, and
 //! `Consecrated Ground`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
 use crate::calc::setup::Env;
 
@@ -39,6 +39,26 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>) {
         );
         env.db
             .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
+    }
+    if has_condition(env, "CanHaveSoulEater") {
+        // Base maximum of eaten souls (`soul_eater_maximum_stacks`).
+        const BASE_MAX_SOULS: f64 = 45.0;
+        let max = env.db.override_val(&["SoulEaterMax"], &cfg).map_or_else(
+            || BASE_MAX_SOULS + env.db.sum(ModType::Base, &["SoulEaterMax"], &cfg),
+            |v| v.as_number().unwrap_or(BASE_MAX_SOULS),
+        );
+        for flags in [ModFlags::ATTACK, ModFlags::CAST] {
+            env.db.add_mod(
+                Mod::number("Speed", ModType::Inc, 5.0)
+                    .with_flags(flags)
+                    .with_tag(ModTag::Multiplier(MultiplierTag {
+                        var: "SoulEaterStack".to_owned(),
+                        limit: Some(max),
+                        ..MultiplierTag::default()
+                    }))
+                    .with_source("Base"),
+            );
+        }
     }
     if has_condition(env, "AffectedByArcaneSurge") || has_condition(env, "ArcaneSurge") {
         env.db.state.set_condition("AffectedByArcaneSurge", true);
