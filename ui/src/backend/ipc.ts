@@ -20,6 +20,7 @@ import {
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
+  parseGemOptions,
   parseNodeDiffPreview,
   parseOptionalBuildView,
   parseOptionalTreeGraphView,
@@ -161,6 +162,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseBuildImportSummary(await invoke("import_build", { input }), "import_build"),
     listBaseItems: async (game: Game) =>
       parseBaseItemOptions(await invoke("list_base_items", { game }), "list_base_items"),
+    listGems: async (game: Game) =>
+      parseGemOptions(await invoke("list_gems", { game }), "list_gems"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
     switchGame: async (game: Game) =>

@@ -3,6 +3,7 @@
 mod base_items;
 mod build_view;
 mod edit;
+mod gems;
 mod import_summary;
 mod saved_builds;
 mod tree_view;
@@ -165,6 +166,7 @@ pub fn run() -> Result<(), tauri::Error> {
             get_build_view,
             tree_view::get_tree_viewport_data,
             base_items::list_base_items,
+            gems::list_gems,
             edit::toggle_passive_node,
             edit::preview_node_toggle,
             edit::allocate_passive_nodes,
@@ -208,6 +210,8 @@ pub fn run() -> Result<(), tauri::Error> {
 mod base_items_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod gems_tests;
 #[cfg(test)]
 mod history_tests;
 

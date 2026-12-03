@@ -7,23 +7,26 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, Game } from "../backend/types";
+import type { BuildView, Game, GemOption } from "../backend/types";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
 import { SetSelector } from "./SetSelector";
 import { SkillGroupCard } from "./skills/SkillGroupCard";
+import { useGameList } from "./use-game-list";
 import { withKeys } from "./with-keys";
 
 interface SkillsTabProps {
   readonly build: BuildView | undefined;
   readonly game: Game;
   readonly edits: BuildEdits;
+  readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
 }
 
 /** Skill groups of the active skill set with add/delete group, Full DPS, and add gem controls. */
-function SkillsTab({ build, game, edits }: SkillsTabProps): JSX.Element {
+function SkillsTab({ build, game, edits, listGems }: SkillsTabProps): JSX.Element {
   const groups = build?.skills ?? [];
+  const gems = useGameList(listGems, game, build !== undefined);
   return (
     <section aria-label="Skills" className="tab-panel">
       <SetSelector
@@ -43,6 +46,7 @@ function SkillsTab({ build, game, edits }: SkillsTabProps): JSX.Element {
           key={key}
           group={item}
           groupIndex={groupIndex}
+          gems={gems}
           onToggleGroup={edits.handleToggleGroup}
           onToggleGem={edits.handleToggleGem}
           onSetFullDps={edits.handleSetSkillGroupFullDps}

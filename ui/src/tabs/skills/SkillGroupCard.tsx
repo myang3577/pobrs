@@ -7,7 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AddGemInput, SkillGroupView, UpdateGemInput } from "../../backend/types";
+import type { AddGemInput, GemOption, SkillGroupView, UpdateGemInput } from "../../backend/types";
 import { AddGemForm } from "./AddGemForm";
 import { GemRow } from "./GemRow";
 import type { JSX } from "react";
@@ -21,6 +21,7 @@ function groupTitle(group: SkillGroupView): string {
 interface SkillGroupCardProps {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
+  readonly gems: readonly GemOption[];
   readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
@@ -34,6 +35,7 @@ interface SkillGroupCardProps {
 function SkillGroupCard({
   group,
   groupIndex,
+  gems,
   onToggleGroup,
   onToggleGem,
   onSetFullDps,
@@ -98,7 +100,7 @@ function SkillGroupCard({
           />
         ))}
       </ul>
-      <AddGemForm groupIndex={groupIndex} groupTitle={title} onAddGem={onAddGem} />
+      <AddGemForm groupIndex={groupIndex} groupTitle={title} gems={gems} onAddGem={onAddGem} />
     </article>
   );
 }

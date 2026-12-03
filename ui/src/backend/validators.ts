@@ -12,6 +12,8 @@ import type {
   ConfigView,
   ExportedBuild,
   GameInfo,
+  GemColor,
+  GemOption,
   GemView,
   ItemView,
   NamedSetSummary,
@@ -233,6 +235,29 @@ function parseBaseItemOptions(value: unknown, command: string): readonly BaseIte
   });
 }
 
+const GEM_COLORS: readonly GemColor[] = ["dex", "int", "none", "str"];
+
+function parseGemOptions(value: unknown, command: string): readonly GemOption[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of gems");
+  }
+  return value.map((entry: unknown) => {
+    const obj = expectRecord(entry, command, "gem");
+    const color = GEM_COLORS.find((candidate) => candidate === obj["color"]);
+    if (color === undefined) {
+      throw invalidResponse(command, "expected 'color' to be str, dex, int, or none");
+    }
+    return {
+      color,
+      default_level: expectNumber(obj, "default_level", command),
+      is_support: expectBoolean(obj, "is_support", command),
+      name: expectString(obj, "name", command),
+      skill_id: expectString(obj, "skill_id", command),
+      tags: parseStringArray(obj, "tags", command),
+    };
+  });
+}
+
 function parseExportedBuild(value: unknown, command: string): ExportedBuild {
   const obj = expectRecord(value, command, "response");
   return {
@@ -247,6 +272,7 @@ export {
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
+  parseGemOptions,
   parseOptionalBuildView,
   parseSavedBuildNames,
 };

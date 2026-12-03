@@ -6,7 +6,7 @@
 import type { BuildEdits } from "../state/use-build-edits";
 import type { BuildView } from "../backend/types";
 import type { JSX } from "react";
-import { useHistoryShortcuts } from "./use-history-shortcuts";
+import { useHistoryShortcuts } from "../state/use-history-shortcuts";
 
 interface HistoryButtonsProps {
   readonly build: BuildView | undefined;

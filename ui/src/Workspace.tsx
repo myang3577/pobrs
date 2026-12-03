@@ -62,6 +62,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       build={build}
       game={workbench.status?.active_game ?? "poe1"}
       edits={workbench.edits}
+      listGems={workbench.listGems}
     />
   ),
   Tree: ({ build, workbench }) => (

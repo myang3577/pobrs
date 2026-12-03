@@ -57,6 +57,19 @@ interface BaseItemOption {
   readonly default_slot: string | null;
 }
 
+/** Attribute color of a gem. `none` means no single highest requirement. */
+type GemColor = "dex" | "int" | "none" | "str";
+
+/** A gem that the gem browser offers. `default_level` is the level that a new gem starts at. */
+interface GemOption {
+  readonly name: string;
+  readonly skill_id: string;
+  readonly is_support: boolean;
+  readonly color: GemColor;
+  readonly default_level: number;
+  readonly tags: readonly string[];
+}
+
 interface ItemView {
   readonly active: boolean;
   readonly raw: string;
@@ -231,6 +244,8 @@ interface IpcClient {
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
   /** The visible base items of the game, sorted by type, required level, and name. */
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
+  /** The gems of the game, sorted by name. Empty when its data is not loaded. */
+  listGems: (game: Game) => Promise<readonly GemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
   togglePassiveNode: (nodeId: number) => Promise<BuildView>;
   previewNodeToggle: (nodeId: number) => Promise<NodeDiffPreview>;
@@ -293,6 +308,8 @@ export type {
   ConfigKind,
   ConfigValue,
   ConfigView,
+  GemColor,
+  GemOption,
   ExportedBuild,
   Game,
   GameInfo,
