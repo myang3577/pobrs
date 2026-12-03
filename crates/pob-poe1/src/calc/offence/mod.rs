@@ -359,6 +359,12 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
     }
 }
 
+/// Returns true when the support gem with `support_id` supports the main skill
+/// (`skillModList:Flag(nil, "SupportedBy...")`).
+pub(super) fn main_skill_supported_by(env: &Env<'_>, support_id: &str) -> bool {
+    MainSkill::resolve(env).is_some_and(|main| main.is_supported_by(support_id))
+}
+
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {

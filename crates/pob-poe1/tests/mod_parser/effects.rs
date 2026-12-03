@@ -135,3 +135,52 @@ fn real_build_mod_parser_rules_and_uncapped_res() {
     assert!(min_l.is_complete());
     assert_eq!(min_l.mods[0].name, "MinLightningDamage");
 }
+
+#[test]
+fn attack_cast_and_movement_speed_lines_grant_both_stats() {
+    let result = parse_mod("6% increased Attack, Cast and Movement Speed while you have Onslaught");
+    assert!(result.is_complete());
+    let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["Speed", "MovementSpeed"]);
+    assert!(result.mods.iter().all(|m| {
+        m.tags
+            .iter()
+            .any(|t| matches!(t, ModTag::Condition { var, .. } if var == "Onslaught"))
+    }));
+}
+
+#[test]
+fn staff_socket_colour_lines_need_both_sockets_and_a_staff() {
+    let result =
+        parse_mod("12% increased maximum Life if your equipped staff has a red and blue socket");
+    assert!(result.is_complete());
+    let tags = &result.mods[0].tags;
+    let thresholds = tags
+        .iter()
+        .filter(|t| matches!(t, ModTag::MultiplierThreshold(_)))
+        .count();
+    assert_eq!(thresholds, 2);
+    assert!(
+        tags.iter()
+            .any(|t| matches!(t, ModTag::Condition { var, .. } if var == "UsingStaff"))
+    );
+}
+
+#[test]
+fn golem_and_herald_buff_effect_lines_scale_buffs_of_their_skill_type() {
+    for (line, skill_type) in [
+        ("20% increased Effect of Buffs granted by your Golems", 51),
+        ("66% increased Effect of Herald Buffs on you", 52),
+    ] {
+        let result = parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        let m = &result.mods[0];
+        assert_eq!((m.name.as_str(), m.mod_type), ("BuffEffect", ModType::Inc));
+        assert!(
+            m.tags.iter().any(
+                |t| matches!(t, ModTag::SkillType { skill_type: s, neg: false } if *s == skill_type)
+            ),
+            "{line}"
+        );
+    }
+}

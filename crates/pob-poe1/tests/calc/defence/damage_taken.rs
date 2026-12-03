@@ -155,16 +155,33 @@ fn energy_shield_bypass_override_counts_as_bypass() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn nearby_enemies_deal_less_damage_lowers_the_enemy_damage_mult() -> TestResult {
-    let config = [r#"<Input string="Nearby Enemies deal 20% less Damage" name="customMods"/>"#];
+/// The `EnemyDamageMult` of the damage types after the config inputs are applied.
+fn enemy_damage_mults(config: &[&str]) -> Result<[f64; 3], Box<dyn std::error::Error>> {
     let spec = Spec {
-        config: &config,
+        config,
         ..Spec::default()
     };
     let out = eval_bundle(&spec, &[START_NODE], &data()?, true)?;
-    for kind in ["Physical", "Fire", "Chaos"] {
-        assert_close(out.stat(&format!("{kind}EnemyDamageMult")), 0.8);
+    Ok(["Physical", "Fire", "Chaos"].map(|kind| out.stat(&format!("{kind}EnemyDamageMult"))))
+}
+
+#[test]
+fn nearby_enemies_deal_less_damage_lowers_the_enemy_damage_mult() -> TestResult {
+    let config = [r#"<Input string="Nearby Enemies deal 20% less Damage" name="customMods"/>"#];
+    for mult in enemy_damage_mults(&config)? {
+        assert_close(mult, 0.8);
+    }
+    Ok(())
+}
+
+#[test]
+fn debilitated_and_maledicted_enemies_deal_ten_percent_less_damage() -> TestResult {
+    let debilitated = [r#"<Input boolean="true" name="conditionEnemyDebilitated"/>"#];
+    let maledicted = [r#"<Input string="Nearby Enemies have Malediction" name="customMods"/>"#];
+    for config in [debilitated, maledicted] {
+        for mult in enemy_damage_mults(&config)? {
+            assert_close(mult, 0.9);
+        }
     }
     Ok(())
 }

@@ -80,6 +80,13 @@ pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
     for m in mods {
         env.enemy_db.add_mod(m);
     }
+    // Malediction makes the enemy deal less and take more damage (`CalcPerform.lua:973`).
+    if env.enemy_db.flag(&["HasMalediction"], &cfg) {
+        env.enemy_db
+            .add_mod(Mod::number("DamageTaken", ModType::Inc, 10.0).with_source("Malediction"));
+        env.enemy_db
+            .add_mod(Mod::number("Damage", ModType::Inc, -10.0).with_source("Malediction"));
+    }
 }
 
 /// Scale of buffs and auras on the player (`BuffEffectOnSelf`, `AuraEffectOnSelf`).

@@ -26,6 +26,8 @@ pub(super) mod skill_type {
     /// Aura skills.
     pub(in crate::mod_parser) const AURA: u32 = 39;
     /// Herald skills.
+    /// Golem skills.
+    pub(in crate::mod_parser) const GOLEM: u32 = 51;
     pub(in crate::mod_parser) const HERALD: u32 = 52;
     /// Skills that apply a curse.
     pub(in crate::mod_parser) const APPLIES_CURSE: u32 = 69;
@@ -74,6 +76,8 @@ pub(super) enum TagSpec {
     StatAtMost(&'static str, f64),
     /// `MultiplierThreshold` with an upper bound.
     MultAtMost(&'static str, f64),
+    /// `MultiplierThreshold` with a lower bound.
+    MultAtLeast(&'static str, f64),
     /// `SkillType` tag that must be present.
     Skill(u32),
     /// `SkillType` tag that must be absent.
@@ -119,6 +123,13 @@ impl TagSpec {
                     var: var.to_owned(),
                     threshold: Some(threshold),
                     upper: true,
+                    ..MultiplierThresholdTag::default()
+                })
+            }
+            Self::MultAtLeast(var, threshold) => {
+                ModTag::MultiplierThreshold(MultiplierThresholdTag {
+                    var: var.to_owned(),
+                    threshold: Some(threshold),
                     ..MultiplierThresholdTag::default()
                 })
             }

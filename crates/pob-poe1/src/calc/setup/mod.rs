@@ -14,7 +14,7 @@ use std::collections::HashSet;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModTag, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -219,6 +219,17 @@ fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
+/// Debilitated and Malignant Madness enemies deal 10% less damage (`CalcSetup.lua:84,86`).
+fn add_enemy_debuff_damage(enemy_db: &mut ModDB<'_>) {
+    for condition in ["Debilitated", "MalignantMadness"] {
+        enemy_db.add_mod(
+            Mod::number("Damage", ModType::More, -10.0)
+                .with_source("Base")
+                .with_tag(ModTag::condition(condition)),
+        );
+    }
+}
+
 fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     for (flag_name, cond_name) in [
         ("buffOnslaught", "Onslaught"),
@@ -257,6 +268,21 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     ] {
         if config.flag(flag_name) {
             db.state.set_condition(cond_name, true);
+        }
+    }
+    if config.flag("buffElusive") {
+        for name in ["Condition:Elusive", "Elusive"] {
+            db.add_mod(
+                Mod::flag(name)
+                    .with_source("Config")
+                    .with_tag(ModTag::condition("Combat"))
+                    .with_tag(ModTag::condition("CanBeElusive")),
+            );
+        }
+        if let Some(effect) = config.input_number("overrideBuffElusive") {
+            db.add_mod(
+                Mod::number("ElusiveEffect", ModType::Override, effect).with_source("Config"),
+            );
         }
     }
     if let Some(fort) = config.input_number("overrideFortification")
@@ -310,6 +336,8 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     ) {
         enemy_db.state.set_condition("RareOrUnique", true);
     }
+    // Calculations run in combat mode (`CalcSetup.lua:133`).
+    db.state.set_condition("Combat", true);
     apply_config_buff_flags(db, config);
     for (name, value) in config.multipliers() {
         let key = match name {
@@ -403,6 +431,7 @@ pub(super) fn build_env<'a>(
     let config = Config::from_document(doc);
     let mut db = ModDB::new();
     let mut enemy_db = ModDB::new();
+    add_enemy_debuff_damage(&mut enemy_db);
     if let Some(bundle) = constants {
         // Unknown mod types in the bundle only lose precision, so a failure is not fatal.
         let _ = bundle.register_high_precision_mods(&mut db.state);

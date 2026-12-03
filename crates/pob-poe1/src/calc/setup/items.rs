@@ -264,6 +264,23 @@ pub(super) fn record_socketed_gems(
             .flat_map(|g| &g.sockets)
             .filter(|c| !matches!(c, SocketColor::A | SocketColor::D))
             .count();
+        for (color, name) in [
+            (SocketColor::R, "Red"),
+            (SocketColor::G, "Green"),
+            (SocketColor::B, "Blue"),
+            (SocketColor::W, "White"),
+        ] {
+            let count = parsed
+                .sockets
+                .iter()
+                .flat_map(|g| &g.sockets)
+                .filter(|&&c| c == color)
+                .count();
+            db.state.set_multiplier(
+                &format!("{name}SocketIn{slot}"),
+                f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
+            );
+        }
         let gems: usize = set
             .groups
             .iter()
