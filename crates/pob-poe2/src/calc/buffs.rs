@@ -11,9 +11,10 @@ use pob_data_gen::tree::PassiveTreeData;
 use crate::mod_parser::with_requirement_types;
 
 use super::config;
+use super::offence;
 use super::setup::Env;
 use super::skill::presence;
-use super::skill::{self, GlobalMod};
+use super::skill::{self, GlobalMod, totems};
 
 /// Buffs collected across enabled skill groups, keyed by buff name.
 #[derive(Default)]
@@ -27,6 +28,7 @@ struct BuffCollector {
     debuffs: BTreeMap<String, Vec<Mod>>,
     minions: presence::MinionLimits,
     exposure_effect: BTreeMap<(String, String), f64>,
+    totem_auras: Vec<Mod>,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -51,6 +53,18 @@ pub(super) fn apply_buffs(
     }
     for group in &granted {
         collect_group(env, group, data, constants, &mut collector);
+    }
+    let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
+    if main_is_totem
+        && !env.db.flag(
+            &[
+                "SelfAurasCannotAffectAllies",
+                "SelfAuraSkillsCannotAffectAllies",
+            ],
+            &EvalConfig::default(),
+        )
+    {
+        env.db.add_list(&collector.totem_auras);
     }
     commit_buffs(env, collector);
 }
@@ -326,6 +340,11 @@ fn apply_global_mod(
             }
             let mult = buff_multiplier(skill_db, cfg, &gm);
             let scaled = scale_one(env, gm.modifier, mult);
+            if gm.effect_type == "Aura" {
+                collector
+                    .totem_auras
+                    .extend(totems::totem_aura_copy(&scaled));
+            }
             let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
             merge_mod(entry, scaled);
             collector.affected.insert(gm.effect_name.replace(' ', ""));

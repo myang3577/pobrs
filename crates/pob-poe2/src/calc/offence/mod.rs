@@ -326,9 +326,30 @@ pub(super) fn main_skill_mods(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
 ) -> (Vec<Mod>, EvalConfig) {
-    let Some(main) = resolve_main_skill(env, doc, data) else {
-        return (Vec::new(), EvalConfig::default());
-    };
+    main_skill_setup(env, doc, data, constants).map_or_else(
+        || (Vec::new(), EvalConfig::default()),
+        |(setup, cfg)| (setup.mods, cfg),
+    )
+}
+
+/// Returns whether the main skill is a totem skill.
+pub(super) fn main_skill_is_totem(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> bool {
+    main_skill_setup(env, doc, data, constants)
+        .is_some_and(|(setup, _)| setup.skill_flags.contains("totem"))
+}
+
+fn main_skill_setup(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> Option<(SkillSetup, EvalConfig)> {
+    let main = resolve_main_skill(env, doc, data)?;
     let unarmed = unarmed_weapon(env, constants);
     let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (_, setup, _) = prepare_skill_setup(
@@ -347,7 +368,7 @@ pub(super) fn main_skill_mods(
         Some("MainHandAttack"),
         main_group_slot(doc, &main).map(str::to_owned),
     );
-    (setup.mods, cfg)
+    Some((setup, cfg))
 }
 
 /// Whether any enabled active skill of the build is a totem skill (`CalcPerform.lua:1281-1303`).

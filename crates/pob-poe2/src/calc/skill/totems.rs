@@ -1,6 +1,6 @@
 //! Totem limit, placement, and modifier outputs of the main skill (`CalcOffence.lua:1918`).
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -92,4 +92,17 @@ pub(in crate::calc) fn record(
             .sum(ModType::Inc, &["TotemActionSpeed"], &EvalConfig::default())
             / 100.0;
     out.set("TotemActionSpeed", action_speed);
+}
+
+/// Copy of an aura modifier that a totem aura gives to the totem (`CalcPerform.lua:2366-2381`):
+/// the defences and resistances of the aura, renamed with the `Totem` prefix.
+pub(in crate::calc) fn totem_aura_copy(scaled: &Mod) -> Option<Mod> {
+    let is_defence = matches!(scaled.name.as_str(), "EnergyShield" | "Armour" | "Evasion")
+        || scaled.name.ends_with("Resist")
+        || scaled.name.ends_with("ResistMax");
+    is_defence.then(|| {
+        let mut copy = scaled.clone();
+        copy.name = format!("Totem{}", scaled.name);
+        copy
+    })
 }
