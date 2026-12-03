@@ -164,3 +164,43 @@ fn recovery_mods(
     }
     mods.into_iter().map(|m| m.with_source(name)).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use pob_data_gen::game_data::FlaskStats;
+
+    use super::*;
+
+    fn life_flask() -> FlaskStats {
+        FlaskStats {
+            life: 100.0,
+            mana: 0.0,
+            duration: 4.0,
+            charges_used: 10.0,
+            charges_max: 20.0,
+            buff: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn life_flask_recovers_only_while_its_effect_is_not_removed() {
+        let recovery = flask_recovery(&life_flask(), 0.0, &[]);
+        let mut db = ModDB::new();
+        assert_eq!(recovery_mods(&db, &recovery, "Life", "Flask", 0.0).len(), 0);
+        db.add_mod(Mod::flag("LifeFlaskEffectNotRemoved"));
+        let mods = recovery_mods(&db, &recovery, "Life", "Flask", 0.0);
+        assert_eq!(mods.len(), 1);
+        assert_eq!(mods[0].name, "LifeRecovery");
+        assert_eq!(mods[0].value.as_number(), Some(25.0));
+    }
+
+    #[test]
+    fn instant_recovery_is_not_recovered_over_time() {
+        let local = [Mod::number("FlaskInstantRecovery", ModType::Base, 100.0)];
+        let recovery = flask_recovery(&life_flask(), 0.0, &local);
+        let mut db = ModDB::new();
+        db.add_mod(Mod::flag("LifeFlaskEffectNotRemoved"));
+        let mods = recovery_mods(&db, &recovery, "Life", "Flask", 0.0);
+        assert_eq!(mods[0].value.as_number(), Some(0.0));
+    }
+}
