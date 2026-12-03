@@ -137,3 +137,22 @@ fn overloaded_intensity_config_input_is_capped_at_three() -> TestResult {
     assert_close(crit(&input(10))? - none, 30.0);
     Ok(())
 }
+
+#[test]
+fn time_spent_stationary_enables_stationary_modifiers() -> TestResult {
+    let custom = r#"<Input name="customMods" string="+100 to Strength while stationary"/>"#;
+    let strength = |stationary: Option<&str>| -> Result<f64, Box<dyn std::error::Error>> {
+        let config: Vec<&str> = [Some(custom), stationary].into_iter().flatten().collect();
+        let spec = Spec {
+            config: &config,
+            ..Spec::default()
+        };
+        Ok(run(&spec, &[START_NODE])?.stat("Str"))
+    };
+    let moving = strength(None)?;
+    let zero = strength(Some(r#"<Input number="0" name="conditionStationary"/>"#))?;
+    let stationary = strength(Some(r#"<Input number="3" name="conditionStationary"/>"#))?;
+    assert_eq!(zero, moving);
+    assert_eq!(stationary - moving, 100.0);
+    Ok(())
+}
