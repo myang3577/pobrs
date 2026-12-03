@@ -67,7 +67,7 @@ Every `pob-parity verify` run emits:
 
 ## Current Status
 
-Scores of the 71-build corpus in `pobrs-parity` at `c77f6a9`. The match rate is
+Scores of the 71-build corpus in `pobrs-parity` at `bd06bd7`. The match rate is
 the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity> --data <dir>
 --game all --include-synthetic` to reproduce them.
 
@@ -75,12 +75,12 @@ the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity
 | -------------------- | -----: | ------------------------------------------------------------- |
 | `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched)         |
 | `poe2-synthetic`     |     16 | 100.0% (10,581 exact, 350 in tolerance, 0 mismatched)         |
-| `poe2` (real builds) |     20 | 93.3% (14,159 exact, 265 in tolerance, 960 mismatched)        |
-| `poe1` (real builds) |     19 | 80.7% (85.2% over the 18 builds that have a non-empty golden) |
+| `poe2` (real builds) |     20 | 96.2% (14,579 exact, 318 in tolerance, 507 mismatched)        |
+| `poe1` (real builds) |     19 | 83.8% (88.4% over the 18 builds that have a non-empty golden) |
 
 One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
-not a calculation gap. The 85.2% value excludes that build. PoE 1 has 10,990 exact keys, 121 keys
-in tolerance, and 1,843 mismatched keys. 15 of the 20 real PoE 2 builds reach 90% or more.
+not a calculation gap. The 88.4% value excludes that build. PoE 1 has 11,398 exact keys, 141 keys
+in tolerance, and 1,431 mismatched keys. All 20 real PoE 2 builds reach 90% or more.
 
 ## Benchmark
 
