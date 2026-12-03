@@ -243,8 +243,10 @@ fn pools(env: &mut Env, out: &mut CalcOutput) {
         out.set("Life", 1.0);
         env.db.state.set_condition("FullLife", true);
     }
-    // Spirit is read again from the final database in `CalcPerform`, without the minimum of 1.
-    out.set("Spirit", val(env, &["Spirit"]).floor());
+    // Without any base Spirit the pool stays 0 instead of the minimum of 1.
+    if env.db.sum(ModType::Base, &["Spirit"], &cfg()) == 0.0 {
+        out.set("Spirit", 0.0);
+    }
     for name in ["Life", "Mana", "Spirit"] {
         env.db.state.set_stat(name, out.number(name).unwrap_or(0.0));
     }
@@ -367,6 +369,9 @@ fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: 
             _ => round(raw).max(0.0),
         };
         out.set(name, value);
+        // `PercentStat` tags read the output value, for example the ailment threshold share of
+        // evasion.
+        env.db.state.set_stat(name, value);
         out.set(&format!("Gear:{name}"), gear);
     }
     let energy_shield = out.number("EnergyShield").unwrap_or(0.0);
