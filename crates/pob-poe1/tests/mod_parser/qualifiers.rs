@@ -398,3 +398,19 @@ fn blind_lines_modify_the_enemy_and_its_damage_taken() {
         ModTag::ActorCondition { var: Some(var), .. } if var == "Blinded"
     )));
 }
+
+#[test]
+fn suppression_lines_set_recovery_and_luck() {
+    assert_mod(
+        "Recover 50 Energy Shield when you Suppress Spell Damage",
+        "EnergyShieldOnSuppress",
+        ModType::Base,
+        50.0,
+    );
+    for line in [
+        "Chance to Suppress Spell Damage is Lucky",
+        "Your Chance to Suppress Spell Damage is Lucky",
+    ] {
+        assert_eq!(single(line).name, "SpellSuppressionChanceIsLucky", "{line}");
+    }
+}
