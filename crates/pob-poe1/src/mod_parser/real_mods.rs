@@ -283,6 +283,9 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
                     effect_name: String::new(),
                 }),
             )
+            .into_iter()
+            .map(|m| m.with_tag(ModTag::condition("MagicItemInRing 1")))
+            .collect()
         },
     ),
     (

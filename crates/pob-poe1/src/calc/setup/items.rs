@@ -68,17 +68,12 @@ pub(super) fn mirror_kalandras_touch(entries: &mut [(SlotItem, ParsedItem, Vec<M
                 entries[other]
                     .2
                     .iter()
-                    .filter(|m| {
-                        !m.name.starts_with("Multiplier:QualityOn")
-                            && !m.tags.iter().any(|t| matches!(t, ModTag::SocketedIn(_)))
-                    })
+                    .filter(|m| !m.tags.iter().any(|t| matches!(t, ModTag::SocketedIn(_))))
                     .cloned()
                     .map(|m| m.with_source(&source))
                     .collect()
             });
-        entries[idx]
-            .2
-            .retain(|m| m.name == "ExtraSkill" || m.name.starts_with("Multiplier:QualityOn"));
+        entries[idx].2.retain(|m| m.name == "ExtraSkill");
         entries[idx].2.extend(mirrored);
     }
 }
@@ -110,6 +105,48 @@ fn bump_item_influences(src: &ParsedItem, bump: &mut impl FnMut(&str)) {
     }
 }
 
+/// Item types that do not count as gear in item multipliers (`CalcSetup.lua:1311`).
+fn is_gear_type(item_type: &str) -> bool {
+    !matches!(
+        item_type,
+        "Jewel" | "Flask" | "Tincture" | "Graft" | "Viscera"
+    )
+}
+
+/// Weapon types drop the handedness prefix: "Two Handed Sword" gives "Sword".
+fn item_type_key(item_type: &str) -> String {
+    let squashed = item_type.replace(' ', "");
+    squashed
+        .rfind("Handed")
+        .map_or(squashed.as_str(), |i| &squashed[i + "Handed".len()..])
+        .to_owned()
+}
+
+fn bump_item_counts(
+    slot_item: &SlotItem,
+    parsed: &ParsedItem,
+    src: &ParsedItem,
+    db: &mut ModDB<'_>,
+    bump: &mut impl FnMut(&str),
+) {
+    let key = match parsed.rarity {
+        ItemRarity::Unique | ItemRarity::Relic => "UniqueItem",
+        ItemRarity::Rare => "RareItem",
+        ItemRarity::Magic => "MagicItem",
+        ItemRarity::Normal => "NormalItem",
+    };
+    bump(key);
+    db.state
+        .set_condition(&format!("{key}In{}", slot_item.slot), true);
+    bump_item_influences(src, bump);
+    bump(&format!("{}Item", item_type_key(&slot_item.item_type)));
+    if slot_item.item_type == "Ring"
+        && let Some(base) = &parsed.base_name
+    {
+        bump(&format!("{}Equipped", base.replace(' ', "")));
+    }
+}
+
 pub(super) fn record_item_metadata(
     db: &mut ModDB<'_>,
     entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
@@ -119,12 +156,9 @@ pub(super) fn record_item_metadata(
             .items
             .insert(slot_item.slot.clone(), to_item_info(slot_item, parsed));
     }
-    let mut bump = |name: &str| {
-        let prev = db.state.multipliers.get(name).copied().unwrap_or(0.0);
-        db.state.set_multiplier(name, prev + 1.0);
-    };
+    let mut counts: HashMap<String, f64> = HashMap::new();
     for (slot_item, parsed, _) in entries {
-        if slot_item.slot.starts_with("Jewel ") {
+        if !is_gear_type(&slot_item.item_type) {
             continue;
         }
         let other = match slot_item.slot.as_str() {
@@ -140,7 +174,13 @@ pub(super) fn record_item_metadata(
                     .find(|(s, p, _)| s.slot == o && !p.name.contains("Kalandra's Touch"))
             })
             .map_or(parsed, |(_, p, _)| p);
-        bump_item_influences(src, &mut bump);
+        bump_item_counts(slot_item, parsed, src, db, &mut |name| {
+            *counts.entry(name.to_owned()).or_insert(0.0) += 1.0;
+        });
+    }
+    for (name, count) in counts {
+        let prev = db.state.multipliers.get(&name).copied().unwrap_or(0.0);
+        db.state.set_multiplier(&name, prev + count);
     }
     for (slot_item, _, _) in entries {
         if !slot_item.slot.starts_with("Jewel ") && !slot_item.slot.starts_with("Flask") {

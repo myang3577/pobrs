@@ -17,7 +17,7 @@ mod secondary;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
-use super::buffs::{auras, gems, reservation};
+use super::buffs::{auras, enemy_ailments, gems, reservation};
 use super::modlib::{self, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
@@ -162,6 +162,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.
     charges::calculate(env, out, true);
+    enemy_ailments::apply(env, out);
     recoup_degen::fortify_and_rage(env, out);
     reservation::output_reservation(env, reserved, out);
     primary::calculate(env, out);

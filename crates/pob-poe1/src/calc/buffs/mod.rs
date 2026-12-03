@@ -8,11 +8,13 @@ use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::setup::Env;
 
 pub(super) mod auras;
+pub(super) mod enemy_ailments;
 pub(super) mod flasks;
 pub(super) mod gems;
 mod named;
 pub(super) mod reservation;
 pub(super) mod skill_types;
+pub(super) mod socket_quality;
 pub(super) mod stat_map;
 
 /// Returns true when two modifiers target the same stat, type, flags, and tags

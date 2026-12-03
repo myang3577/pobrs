@@ -17,6 +17,7 @@ mod calc {
         mod radius_jewels;
         mod skills;
         mod wave10;
+        mod wave11;
     }
     mod wave4_defence_cluster_fixes;
     mod wave4_dot_ailment_fixes;

@@ -10,15 +10,6 @@ use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
 
-/// Maximum effect of an ailment in percent and the modifier that raises it.
-const AILMENT_MAXIMUMS: [(&str, &str, f64); 5] = [
-    ("Shock", "ShockMax", 50.0),
-    ("Chill", "ChillMax", 30.0),
-    ("Sap", "SapMax", 20.0),
-    ("Scorch", "ScorchMax", 30.0),
-    ("Brittle", "BrittleMax", 6.0),
-];
-
 /// `calcLib.getGemStatRequirement`: gem attribute requirement for a given level and weight.
 fn gem_stat_req(req_level: u32, is_support: bool, multi: u32) -> f64 {
     if multi == 0 {
@@ -178,9 +169,6 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("Devotion", sum("Devotion"));
     out.set("ExtraPoints", sum("ExtraPoints"));
     out.set("TinctureLimit", 1.0 + sum("TinctureLimit"));
-    for (name, modifier_name, base) in AILMENT_MAXIMUMS {
-        out.set(&format!("Maximum{name}"), base + sum(modifier_name));
-    }
     for kind in ["Attack", "Spell"] {
         let over = sum(&format!("{kind}DodgeChance")) - out.stat(&format!("{kind}DodgeChanceMax"));
         out.set(&format!("{kind}DodgeChanceOverCap"), over.max(0.0));

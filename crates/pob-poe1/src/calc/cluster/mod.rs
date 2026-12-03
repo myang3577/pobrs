@@ -10,7 +10,7 @@ mod sockets;
 use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::TreeSpec;
-use pob_core::mod_db::{Mod, ModDB};
+use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 use pob_data_gen::tree::PassiveTreeData;
 
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
@@ -324,6 +324,11 @@ fn apply_cluster_notables(
                 &node.stats,
                 1.0,
             );
+            db.add_mod(Mod::number(
+                "Multiplier:AllocatedNotable",
+                ModType::Base,
+                1.0,
+            ));
         }
     }
 }

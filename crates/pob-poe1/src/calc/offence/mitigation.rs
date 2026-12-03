@@ -72,6 +72,18 @@ fn penetration(db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
     }
 }
 
+/// Enemy `DamageTaken` modifiers of a hit (`CalcOffence.lua:3538-3539`), such as Shock.
+fn damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+    let names = ["DamageTaken", &format!("{kind}DamageTaken")];
+    let mut inc = env.enemy_db.sum(ModType::Inc, &names, cfg);
+    if ELEMENTAL.contains(&kind) {
+        inc += env
+            .enemy_db
+            .sum(ModType::Inc, &["ElementalDamageTaken"], cfg);
+    }
+    (1.0 + inc / 100.0) * env.enemy_db.more(&names, cfg)
+}
+
 /// Damage multiplier of the enemy defences for a hit of `average` damage of one type.
 pub(super) fn multiplier(
     env: &Env<'_>,
@@ -82,13 +94,24 @@ pub(super) fn multiplier(
 ) -> f64 {
     if kind == "Physical" {
         return (1.0 - physical_resist(env, db, cfg, average) / 100.0)
-            * env.enemy.damage_taken_mult;
+            * env.enemy.damage_taken_mult
+            * damage_taken(env, cfg, kind);
     }
     let floor = env
         .constants
         .and_then(|bundle| bundle.misc_const("ResistFloor"))
         .unwrap_or(RESIST_FLOOR);
-    let resist = env.enemy.resist(kind, floor);
+    // Scorch lowers the resistance of every element (`ElementalResist`).
+    let extra = if ELEMENTAL.contains(&kind) {
+        env.enemy_db.sum(
+            ModType::Base,
+            &[&format!("{kind}Resist"), "ElementalResist"],
+            cfg,
+        )
+    } else {
+        0.0
+    };
+    let resist = env.enemy.resist_with(kind, floor, extra);
     let invert_chance = if ELEMENTAL.contains(&kind) {
         db.sum(
             ModType::Base,
@@ -123,5 +146,5 @@ pub(super) fn multiplier(
     } else {
         (resist - pen) * use_res
     };
-    (1.0 - effective / 100.0) * env.enemy.damage_taken_mult
+    (1.0 - effective / 100.0) * env.enemy.damage_taken_mult * damage_taken(env, cfg, kind)
 }
