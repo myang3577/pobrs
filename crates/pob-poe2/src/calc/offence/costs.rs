@@ -215,6 +215,9 @@ fn efficiency_of(input: &CostInput, kind: &str) -> f64 {
 
 /// Cost of a resource that generic cost modifiers do not change (soul).
 fn unscaled_cost(input: &CostInput, kind: &str, cost: &Cost, efficiency: f64) -> f64 {
+    if efficiency <= 0.0 {
+        return 0.0;
+    }
     let more_type = input.db.more(&[&format!("{kind}Cost")], input.cfg);
     let inc = input
         .db
@@ -230,13 +233,20 @@ fn scaled_cost(input: &CostInput, kind: &str, cost: &Cost, efficiency: f64) -> (
     let inc = input
         .db
         .sum(ModType::Inc, &[&format!("{kind}Cost"), "Cost"], input.cfg);
-    let raw = cost.raw.map(|raw| {
-        ((1.0 + inc / 100.0) * raw * more_type * more_cost / efficiency).max(0.0) + cost.total
-    });
+    let div = |v: f64| {
+        if efficiency > 0.0 {
+            (v / efficiency).max(0.0)
+        } else {
+            0.0
+        }
+    };
+    let raw = cost
+        .raw
+        .map(|raw| div((1.0 + inc / 100.0) * raw * more_type * more_cost) + cost.total);
     let mut value = scale(cost.final_base, 1.0 + inc / 100.0, inc < 0.0);
     value = scale(value, more_type, more_type < 1.0);
     value = scale(value, more_cost, more_cost < 1.0);
-    ((value / efficiency).max(0.0), raw)
+    (div(value), raw)
 }
 
 /// Output name of a cost: per-minute costs are reported per second.
@@ -265,7 +275,7 @@ fn final_cost(
         value = value.round();
     }
     value = (value + cost.total).max(0.0);
-    if entry.name == "Mana" && conv.hybrid_life > 0.0 {
+    if entry.resource == "Mana" && conv.hybrid_life > 0.0 {
         value = ((1.0 - conv.hybrid_life) * value).floor().max(0.0);
         raw = raw.map(|r| ((1.0 - conv.hybrid_life) * r).max(0.0));
     }
@@ -288,20 +298,26 @@ fn emit_costs(input: &CostInput, conv: &Conversions, costs: &[Cost], out: &mut C
 }
 
 /// Casts or uses per second that upfront costs convert to costs per second.
-fn use_speed(input: &CostInput, repeats: f64) -> f64 {
+fn use_speed(input: &CostInput, out: &CalcOutput, repeats: f64) -> f64 {
+    if let Some(reload) = out.number("EffectiveReloadTime") {
+        if out.number("EffectiveBoltCount").unwrap_or(0.0) <= 0.0 {
+            return 0.0;
+        }
+        let total = out.number("TotalFiringTime").unwrap_or(0.0) + reload;
+        return if total > 0.0 { 1.0 / total } else { 0.0 };
+    }
     let speed = match input.cooldown {
         Some(cooldown) if cooldown > 0.0 && input.speed <= 0.0 => 1.0 / cooldown,
         _ => input.speed,
     };
-    speed / repeats
+    if repeats > 0.0 { speed / repeats } else { 0.0 }
 }
 
 /// Converts upfront costs to costs per second of the skill (`CalcOffence.lua:6183`).
 fn per_second_costs(input: &CostInput, out: &mut CalcOutput) {
     let protects = input.db.flag(&["EnergyShieldProtectsMana"], input.cfg);
-    let es_as_mana = sum(input, &["ManaCostAsEnergyShieldCost"]);
     let runs = input.speed > 0.0 || input.cooldown.is_some();
-    let speed = use_speed(input, out.number("Repeats").unwrap_or(1.0));
+    let speed = use_speed(input, out, out.number("Repeats").unwrap_or(1.0));
     for entry in ORDER.iter().filter(|k| k.upfront) {
         let name = entry.name;
         let cost = out.number(&format!("{name}Cost")).unwrap_or(0.0);
@@ -309,7 +325,7 @@ fn per_second_costs(input: &CostInput, out: &mut CalcOutput) {
         let per_second_has = out
             .flag(&format!("{name}PerSecondHasCost"))
             .unwrap_or(false);
-        let blocked = per_second_has && !(protects && es_as_mana != 0.0);
+        let blocked = per_second_has && !protects;
         if !(has_cost && cost > 0.0 && !blocked && runs) {
             continue;
         }

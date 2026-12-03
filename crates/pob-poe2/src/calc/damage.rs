@@ -498,7 +498,10 @@ pub(super) fn evaluate_hits(
 ) -> HitPass {
     let mut pass = HitPass::default();
     for (index, kind) in TYPES.iter().enumerate() {
-        pass.can_deal[index] = !db.flag(&[&format!("DealNo{kind}")], cfg);
+        pass.can_deal[index] = !db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg);
+    }
+    if !cfg.flags.contains(ModFlags::HIT) {
+        return pass;
     }
     for (index, (low, high)) in damage.iter().enumerate() {
         if !pass.can_deal[index] || (*low == 0.0 && *high == 0.0) {

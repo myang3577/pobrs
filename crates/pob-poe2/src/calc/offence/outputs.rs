@@ -153,18 +153,31 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         },
         o,
     );
-    // Upstream reports the level of buff skills as 1 when they are not the active skill.
-    if let Some(gem) = inp.main.gem
-        && !inp.setup.types.contains("Buff")
-    {
+    if let Some(gem) = inp.main.gem {
+        // Weapon-attack heralds (e.g. Herald of Thunder with a sceptre) require a martial
+        // weapon; upstream marks them disabled before seeding `GemLevel` / `GemQuality`.
+        let weapon_disabled = inp.setup.types.contains("Herald")
+            && inp.setup.types.contains("Attack")
+            && !inp.setup.types.contains("NonWeaponAttack")
+            && inp.env.gear.weapon.as_ref().is_none_or(|w| {
+                matches!(
+                    w.kind.as_str(),
+                    "Wand" | "Warstaff" | "Sceptre" | "Fishing Rod"
+                )
+            });
         o.set_flag("GemHasLevel", true);
-        o.set("GemLevel", f64::from(inp.level));
-        let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
-        let bonus_q = inp.db.sum(
-            pob_core::mod_db::ModType::Base,
-            &["GemQuality", "GemGlobalQuality", "GemSupportQuality"],
-            &inp.passes[0].cfg,
-        );
-        o.set("GemQuality", base_q + bonus_q);
+        if weapon_disabled {
+            o.set("GemLevel", 1.0);
+            o.set("GemQuality", 0.0);
+        } else {
+            o.set("GemLevel", f64::from(inp.level));
+            let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
+            let bonus_q = inp.db.sum(
+                pob_core::mod_db::ModType::Base,
+                &["GemQuality", "GemGlobalQuality", "GemSupportQuality"],
+                &inp.passes[0].cfg,
+            );
+            o.set("GemQuality", base_q + bonus_q);
+        }
     }
 }

@@ -1,6 +1,6 @@
 //! Hit pools, maximum hit taken, and multi-hit pool depletion (`CalcDefence.lua`).
 
-use pob_core::mod_db::{ModStore, ModType};
+use pob_core::mod_db::ModStore;
 
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
@@ -17,15 +17,9 @@ pub(super) struct PoolInfo {
 
 pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
     let c = cfg();
-    let mut life = number(out, "LifeUnreserved").max(0.0);
-    if life == 0.0 {
-        life = number(out, "Life");
-    }
-    if env.db.state.conditions.get("LowLife") == Some(&true)
-        || env.db.flag(&["Condition:LowLife"], &c)
-    {
-        life = life.min(number(out, "Life") * env.misc("LowPoolThreshold", 0.35));
-    }
+    let life = out
+        .number("LifeRecoverable")
+        .unwrap_or_else(|| number(out, "LifeUnreserved").max(1.0));
     let mana = if env.db.flag(&["BloodMagic"], &c) {
         0.0
     } else {
@@ -50,45 +44,6 @@ pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
         mana,
         shield,
         chaos_double,
-    }
-}
-
-pub(super) fn effective_pool(env: &Env, pools: PoolInfo, kind_idx: usize) -> f64 {
-    let c = cfg();
-    let name = TYPE_NAMES[kind_idx];
-    let shared_mom = env
-        .db
-        .sum(ModType::Base, &["DamageTakenFromManaBeforeLife"], &c);
-    let own_mom = env.db.sum(
-        ModType::Base,
-        &[&format!("{name}DamageTakenFromManaBeforeLife")],
-        &c,
-    );
-    let mom = (shared_mom + own_mom).clamp(0.0, 100.0) / 100.0;
-    let mut pool = pools.life;
-    if mom >= 1.0 {
-        pool += pools.mana;
-    } else if mom > 0.0 {
-        let protected = pools.mana * (1.0 - mom) / mom;
-        pool = (pools.life - protected).max(0.0) + pools.life.min(protected) / (1.0 - mom);
-    }
-    let bypass = (env
-        .db
-        .sum(ModType::Base, &[&format!("{name}EnergyShieldBypass")], &c)
-        / 100.0)
-        .clamp(0.0, 1.0);
-    let mult = if kind_idx == 4 {
-        pools.chaos_double
-    } else {
-        1.0
-    };
-    if bypass >= 1.0 {
-        pool
-    } else if bypass > 0.0 {
-        let protected = pools.shield / (1.0 - bypass) * bypass / mult;
-        (pool - protected).max(0.0) + pool.min(protected) / bypass
-    } else {
-        pool + pools.shield / mult
     }
 }
 
@@ -136,33 +91,20 @@ fn solve_part_max_hit(
     (hit, (convert_mult - 1.0).abs() >= 1e-9)
 }
 
-fn mom_and_bypass(env: &Env) -> ([f64; TYPE_COUNT], [f64; TYPE_COUNT]) {
-    let c = cfg();
-    let mom_base = env
-        .db
-        .sum(ModType::Base, &["DamageTakenFromManaBeforeLife"], &c);
+fn mom_and_bypass(out: &CalcOutput) -> ([f64; TYPE_COUNT], [f64; TYPE_COUNT]) {
+    let mom_base = number(out, "sharedMindOverMatter");
     let mut mom = [0.0; TYPE_COUNT];
     let mut bypass = [0.0; TYPE_COUNT];
     for (idx, name) in TYPE_NAMES.iter().enumerate() {
-        mom[idx] = ((mom_base
-            + env.db.sum(
-                ModType::Base,
-                &[&format!("{name}DamageTakenFromManaBeforeLife")],
-                &c,
-            ))
-            / 100.0)
-            .clamp(0.0, 1.0);
-        bypass[idx] = (env
-            .db
-            .sum(ModType::Base, &[&format!("{name}EnergyShieldBypass")], &c)
-            / 100.0)
-            .clamp(0.0, 1.0);
+        mom[idx] =
+            ((mom_base + number(out, &format!("{name}MindOverMatter"))) / 100.0).clamp(0.0, 1.0);
+        bypass[idx] = (number(out, &format!("{name}EnergyShieldBypass")) / 100.0).clamp(0.0, 1.0);
     }
     (mom, bypass)
 }
 
 struct SmoothCtx<'a> {
-    env: &'a Env,
+    out: &'a CalcOutput,
     pools: PoolInfo,
     mits: &'a [Mitigation; TYPE_COUNT],
     shares: &'a [f64; TYPE_COUNT],
@@ -195,7 +137,7 @@ fn smoothing_step(
         .iter()
         .enumerate()
         .filter(|(_, s)| **s > 0.0)
-        .map(|(dst, _)| effective_pool(ctx.env, ctx.pools, dst))
+        .map(|(dst, _)| number(ctx.out, &format!("{}TotalHitPool", TYPE_NAMES[dst])))
         .filter(|&part_pool| part_pool > 0.0)
         .map(|part_pool| (pass_overkill + part_pool) / part_pool)
         .fold(0.0_f64, f64::max);
@@ -215,14 +157,15 @@ fn smoothing_step(
 
 fn smooth_converted_max_hit(
     env: &Env,
+    out: &CalcOutput,
     pools: PoolInfo,
     mits: &[Mitigation; TYPE_COUNT],
     shares: &[f64; TYPE_COUNT],
     initial: f64,
 ) -> f64 {
-    let (mom, bypass) = mom_and_bypass(env);
+    let (mom, bypass) = mom_and_bypass(out);
     let ctx = SmoothCtx {
-        env,
+        out,
         pools,
         mits,
         shares,
@@ -251,6 +194,7 @@ fn smooth_converted_max_hit(
 /// Computes maximum hit taken for incoming damage type `src`, supporting `DamageTakenAs`.
 pub(super) fn max_hit_for_type(
     env: &Env,
+    out: &CalcOutput,
     pools: PoolInfo,
     mits: &[Mitigation; TYPE_COUNT],
     shares: &[f64; TYPE_COUNT],
@@ -264,12 +208,9 @@ pub(super) fn max_hit_for_type(
     let mut use_smoothing = false;
     for (dst, &share) in shares.iter().enumerate() {
         if share > 0.0 {
-            let (hit, smooth) = solve_part_max_hit(
-                mits[dst],
-                effective_pool(env, pools, dst),
-                share,
-                mits[src].max_reduction,
-            );
+            let total_hit_pool = number(out, &format!("{}TotalHitPool", TYPE_NAMES[dst]));
+            let (hit, smooth) =
+                solve_part_max_hit(mits[dst], total_hit_pool, share, mits[src].max_reduction);
             part_min = part_min.min(hit);
             use_smoothing |= smooth;
         }
@@ -278,7 +219,7 @@ pub(super) fn max_hit_for_type(
         return None;
     }
     let raw = if use_smoothing {
-        smooth_converted_max_hit(env, pools, mits, shares, part_min)
+        smooth_converted_max_hit(env, out, pools, mits, shares, part_min)
     } else {
         part_min
     };
@@ -471,7 +412,12 @@ fn hits_to_die_rec(
 
 /// Counts hits to die with recursive `speedUp = 8` pool depletion and final overkill subtraction
 /// (`numberOfHitsToDie` upstream).
-pub(super) fn number_of_hits_to_die(env: &Env, pools: PoolInfo, taken: &[f64; TYPE_COUNT]) -> f64 {
+pub(super) fn number_of_hits_to_die(
+    env: &Env,
+    out: &CalcOutput,
+    pools: PoolInfo,
+    taken: &[f64; TYPE_COUNT],
+) -> f64 {
     let total_dmg: f64 = taken.iter().sum();
     if total_dmg <= 0.0 {
         return f64::INFINITY;
@@ -479,7 +425,7 @@ pub(super) fn number_of_hits_to_die(env: &Env, pools: PoolInfo, taken: &[f64; TY
     if pools.life <= 0.0 {
         return 0.0;
     }
-    let (mom, bypass) = mom_and_bypass(env);
+    let (mom, bypass) = mom_and_bypass(out);
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

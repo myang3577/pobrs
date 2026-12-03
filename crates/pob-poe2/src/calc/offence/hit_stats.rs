@@ -1,7 +1,7 @@
 //! Per-type hit stats, leech, and gain on hit and on kill (`CalcOffence.lua:4189-4560` and
 //! `4905-4950`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::{CombinedHandStats, HandResult};
 use crate::calc::damage::{TYPES, is_elemental};
@@ -121,14 +121,14 @@ fn type_leech(inp: &HitStatsInput<'_>, cfg: &EvalConfig, index: usize) -> [f64; 
     leech
 }
 
-/// Leech of one hit pass (`pass == 1` is the critical strike pass), capped per instance.
-fn pass_leech(
+/// Sums leech amounts from hit damage across all damage types for one pass.
+fn damage_leech_totals(
     inp: &HitStatsInput<'_>,
     hand: &HandResult,
-    out: &CalcOutput,
+    cfg: &EvalConfig,
     crit: bool,
+    blocked: [bool; 3],
 ) -> [f64; 3] {
-    let blocked = RESOURCES.map(|resource| no_leech(inp, &hand.cfg, resource));
     let mut total = [0.0; 3];
     for index in 0..TYPES.len() {
         if !hand.hits.can_deal[index] {
@@ -139,12 +139,30 @@ fn pass_leech(
         } else {
             hand.hits.stored_hit_avg[index] * hand.hits.normal_mult[index]
         };
-        for (slot, percent) in type_leech(inp, &hand.cfg, index).into_iter().enumerate() {
+        for (slot, percent) in type_leech(inp, cfg, index).into_iter().enumerate() {
             if percent > 0.0 && !blocked[slot] {
                 total[slot] += average * percent / 100.0;
             }
         }
     }
+    total
+}
+
+/// Leech of one hit pass (`pass == 1` is the critical strike pass), capped per instance.
+fn pass_leech(
+    inp: &HitStatsInput<'_>,
+    hand: &HandResult,
+    out: &CalcOutput,
+    crit: bool,
+) -> [f64; 3] {
+    let mut cfg = hand.cfg.clone();
+    cfg.conditions.insert("CriticalStrike".to_owned(), crit);
+    let blocked = RESOURCES.map(|resource| no_leech(inp, &cfg, resource));
+    let mut total = if cfg.flags.contains(ModFlags::HIT) {
+        damage_leech_totals(inp, hand, &cfg, crit, blocked)
+    } else {
+        [0.0; 3]
+    };
     total[0] += inp
         .setup
         .data
@@ -203,11 +221,12 @@ fn pass_gains(inp: &HitStatsInput<'_>, hand: &HandResult, out: &CalcOutput) -> [
         pass_leech(inp, hand, out, true),
         pass_leech(inp, hand, out, false),
     );
-    let hit_rate = hand.hit_chance / 100.0 * hand.speed * hand.dps_multiplier;
+    let hit_rate = hand.hit_chance / 100.0 * inp.comb.speed * hand.dps_multiplier;
     let mut proportions = RESOURCES.map(|resource| instant_proportion(inp, &hand.cfg, resource));
     if inp.db.flag(&["ManaLeechRecoversEnergyShield"], &hand.cfg) {
-        proportions[1] += proportions[2];
+        proportions[1] = (proportions[1] + proportions[2]).min(1.0);
     }
+    let leech_rate_base = inp.env.misc("LeechRateBase", LEECH_RATE_BASE);
     let mut gains = [Gain::default(); 3];
     for (slot, resource) in RESOURCES.iter().enumerate() {
         let total = crit_leech[slot] * crit + hit_leech[slot] * (1.0 - crit);
@@ -217,8 +236,8 @@ fn pass_gains(inp: &HitStatsInput<'_>, hand: &HandResult, out: &CalcOutput) -> [
         gain.instant = total * proportion;
         gain.leech = total * (1.0 - proportion);
         let pool = out.number(resource).unwrap_or(0.0);
-        if pool != 0.0 {
-            gain.duration = gain.leech / pool / LEECH_RATE_BASE;
+        if pool != 0.0 && leech_rate_base > 0.0 {
+            gain.duration = gain.leech / pool / leech_rate_base;
             gain.instances = gain.duration * hit_rate;
         }
         gain.instant_rate = gain.instant * hit_rate;
@@ -382,9 +401,20 @@ fn record_types(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
 fn record_crit(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
     let count = if inp.passes.len() == 2 { 2.0 } else { 1.0 };
     let pre_effective = inp.passes.iter().map(|h| h.pre_effective_crit).sum::<f64>() / count;
-    let multiplier = inp.passes.iter().map(|h| h.crit_multiplier).sum::<f64>() / count;
     out.set("PreEffectiveCritChance", pre_effective);
-    out.set("PreEffectiveCritMultiplier", multiplier);
+    if inp
+        .passes
+        .iter()
+        .all(|h| h.pre_effective_crit_multiplier.is_some())
+    {
+        let multiplier = inp
+            .passes
+            .iter()
+            .filter_map(|h| h.pre_effective_crit_multiplier)
+            .sum::<f64>()
+            / count;
+        out.set("PreEffectiveCritMultiplier", multiplier);
+    }
     out.set("DpsMultiplier", inp.comb.dps_multiplier);
     if !inp.is_attack {
         out.set("PreBifurcateCritChance", inp.passes[0].pre_bifurcate_crit);
