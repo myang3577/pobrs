@@ -77,6 +77,24 @@ fn elusive(env: &mut Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
     );
 }
 
+/// Tailwind grants increased action speed (`CalcPerform.lua:783-789`).
+fn tailwind(env: &mut Env<'_>, cfg: &EvalConfig) {
+    if env.db.flag(&["Tailwind"], cfg) || has_condition(env, "Tailwind") {
+        let inc = env.db.sum(
+            ModType::Inc,
+            &["TailwindEffectOnSelf", "BuffEffectOnSelf"],
+            cfg,
+        );
+        let effect = (8.0 * (1.0 + inc / 100.0)).floor();
+        env.db
+            .add_mod(Mod::number("ActionSpeed", ModType::Inc, effect).with_source("Tailwind"));
+    }
+    if has_condition(env, "TotemTailwind") {
+        env.db
+            .add_mod(Mod::number("TotemActionSpeed", ModType::Inc, 8.0).with_source("Tailwind"));
+    }
+}
+
 /// Soul Eater stacks grant attack and cast speed (`CalcPerform.lua:984-988`).
 fn soul_eater(env: &mut Env<'_>, cfg: &EvalConfig) {
     // Base maximum of eaten souls (`soul_eater_maximum_stacks`).
@@ -135,6 +153,7 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         env.db
             .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
     }
+    tailwind(env, &cfg);
     if has_condition(env, "CanHaveSoulEater") {
         soul_eater(env, &cfg);
     }

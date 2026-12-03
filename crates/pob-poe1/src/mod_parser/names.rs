@@ -320,6 +320,7 @@ pub(super) static UTILITY_NAMES: &[N] = &[
     N::new("arcane surge effect", &["ArcaneSurgeEffect"]),
     N::new("elusive effect", &["ElusiveEffect"]),
     N::new("effect of elusive on you", &["ElusiveEffect"]),
+    N::new("effect of tailwind on you", &["TailwindEffectOnSelf"]),
     N::new("effect of flasks", &["FlaskEffect"]),
     N::new("effect of non-curse auras you cast", &["AuraEffect"]).tags(AURA_NON_CURSE),
     N::new(
@@ -418,6 +419,10 @@ pub(super) static UTILITY_NAMES: &[N] = &[
     N::new("attack speed", &["Speed"]).flags(ATTACK),
     N::new("cast speed", &["Speed"]).flags(CAST),
     N::new("attack and cast speed", &["Speed"]),
+    N::new(
+        "attack, cast and movement speed",
+        &["Speed", "MovementSpeed"],
+    ),
     N::new("accuracy", &["Accuracy"]),
     N::new("accuracy rating", &["Accuracy"]),
     N::new("critical strike chance", &["CritChance"]),

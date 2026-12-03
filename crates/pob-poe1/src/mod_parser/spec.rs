@@ -74,6 +74,8 @@ pub(super) enum TagSpec {
     StatAtMost(&'static str, f64),
     /// `MultiplierThreshold` with an upper bound.
     MultAtMost(&'static str, f64),
+    /// `MultiplierThreshold` with a lower bound.
+    MultAtLeast(&'static str, f64),
     /// `SkillType` tag that must be present.
     Skill(u32),
     /// `SkillType` tag that must be absent.
@@ -119,6 +121,13 @@ impl TagSpec {
                     var: var.to_owned(),
                     threshold: Some(threshold),
                     upper: true,
+                    ..MultiplierThresholdTag::default()
+                })
+            }
+            Self::MultAtLeast(var, threshold) => {
+                ModTag::MultiplierThreshold(MultiplierThresholdTag {
+                    var: var.to_owned(),
+                    threshold: Some(threshold),
                     ..MultiplierThresholdTag::default()
                 })
             }

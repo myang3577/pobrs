@@ -398,3 +398,22 @@ fn while_elusive_modifiers_apply_from_the_config_box_at_setup() -> TestResult {
     assert!(on > off, "{on} vs {off}");
     Ok(())
 }
+
+#[test]
+fn tailwind_scales_its_action_speed_with_its_effect() -> TestResult {
+    let action_speed = |lines: &'static [&'static str]| {
+        let spec = Spec {
+            nodes: &[2],
+            config: &[r#"<Input name="buffTailwind" boolean="true"/>"#],
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE, Node(2, "Tailwind", "notable", lines)])
+            .map(|out| out.stat("ActionSpeedMod"))
+    };
+    assert_eq!(action_speed(&[])?, 1.08);
+    assert_eq!(
+        action_speed(&["25% increased Effect of Tailwind on you"])?,
+        1.1
+    );
+    Ok(())
+}
