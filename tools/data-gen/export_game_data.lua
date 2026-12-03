@@ -307,7 +307,7 @@ local function encode_stat_level(level, row, stat_count)
 	return obj({
 		{ "level", num(level) },
 		{ "actor_level", opt(row.actorLevel, num) },
-		{ "crit_chance", row.critChance ~= nil and num(row.critChance) or nil },
+		{ "crit_chance", opt(row.critChance, num) },
 		{ "stat_interpolation", array(row.statInterpolation or {}, num) },
 		{ "values", array(values, num) },
 	})

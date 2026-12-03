@@ -202,3 +202,20 @@ Radius: {radius}
         .map_err(|e| format!("invalid build: {e}"))?;
     Ok(pob_poe2::calc::calculate_build(&doc, tree, &data))
 }
+
+/// Build XML items equipping a `Tower Shield` in the off-hand.
+pub(crate) const SHIELD_ITEMS: &str = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTower Shield</Item>\
+    <ItemSet id=\"1\"><Slot name=\"Weapon 2\" itemId=\"1\"/></ItemSet></Items>";
+
+/// Base data containing the `Tower Shield` with 26% block chance.
+pub(crate) fn shield_bases() -> Value {
+    json!([{
+        "name": "Tower Shield", "item_type": "Shield", "tags": [], "req_level": 1,
+        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "armour": {
+            "armour_min": 50.0, "armour_max": 50.0, "evasion_min": 0.0, "evasion_max": 0.0,
+            "energy_shield_min": 0.0, "energy_shield_max": 0.0, "ward_min": 0.0, "ward_max": 0.0,
+            "block_chance": 26.0, "movement_penalty": 0.0
+        }
+    }])
+}

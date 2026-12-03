@@ -149,7 +149,7 @@ pub(super) fn block(env: &Env, out: &mut CalcOutput) {
         spell_proj_block = 0.0;
     }
 
-    out.set("ShieldBlockChance", shield);
+    out.set("ShieldBlockChance", env.gear.block_chance);
     out.set("BlockChanceMax", max);
     out.set("BlockChance", block);
     out.set("BlockChanceOverCap", over_cap);

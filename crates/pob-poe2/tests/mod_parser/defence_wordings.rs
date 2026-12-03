@@ -75,3 +75,36 @@ fn global_armour_evasion_and_energy_shield_excludes_ward() {
     let names: Vec<_> = result.mods.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["Armour", "Evasion", "EnergyShield"]);
 }
+
+#[test]
+fn majority_support_gem_colour_grants_ailment_immunity_under_a_condition() {
+    for (line, flag, condition) in [
+        (
+            "Immune to Chill if a majority of your Socketed Support Gems are Blue",
+            "ChillImmune",
+            "MajorityBlueSocketedSupports",
+        ),
+        (
+            "Immune to Ignite if a majority of your Socketed Support Gems are Red",
+            "IgniteImmune",
+            "MajorityRedSocketedSupports",
+        ),
+        (
+            "Immune to Shock if a majority of your Socketed Support Gems are Green",
+            "ShockImmune",
+            "MajorityGreenSocketedSupports",
+        ),
+    ] {
+        let result = parse_mod(line);
+        let found: Vec<_> = result
+            .mods
+            .iter()
+            .filter(|m| m.name == flag && m.tags.contains(&ModTag::condition(condition)))
+            .collect();
+        assert_eq!(
+            (result.unparsed_remainder, found.len()),
+            (None, 1),
+            "{line}"
+        );
+    }
+}

@@ -243,8 +243,11 @@ fn pools(env: &mut Env, out: &mut CalcOutput) {
         out.set("Life", 1.0);
         env.db.state.set_condition("FullLife", true);
     }
-    // Without any base Spirit the pool stays 0 instead of the minimum of 1.
-    if env.db.sum(ModType::Base, &["Spirit"], &cfg()) == 0.0 {
+    // Without any base Spirit the pool stays 0 instead of the minimum of 1, unless an
+    // `OVERRIDE` sets it.
+    if env.db.sum(ModType::Base, &["Spirit"], &cfg()) == 0.0
+        && env.db.override_val(&["Spirit"], &cfg()).is_none()
+    {
         out.set("Spirit", 0.0);
     }
     for name in ["Life", "Mana", "Spirit"] {
