@@ -166,6 +166,8 @@ function parseBuildView(value: unknown, command: string): BuildView {
     main_socket_group: expectNumber(obj, "main_socket_group", command),
     mastery_effects: parseNumberMap(obj, "mastery_effects", command),
     notes: expectString(obj, "notes", command),
+    pantheon_major: expectNullableString(obj, "pantheon_major", command),
+    pantheon_minor: expectNullableString(obj, "pantheon_minor", command),
     skills: expectArray(obj, "skills", command).map((entry, idx) =>
       parseSkillGroupView(entry, command, idx),
     ),

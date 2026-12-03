@@ -9,6 +9,7 @@ import type {
   IpcClient,
   NodeDiffPreview,
   SetBuildHeaderInput,
+  SetCharacterChoicesInput,
   UpdateGemInput,
 } from "../backend/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +29,7 @@ interface BuildEdits {
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
+  readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
   readonly handleSetMasteryEffect: (nodeId: number, effectId: number | null) => Promise<boolean>;
   readonly handleSetSkillGroupFullDps: (
@@ -150,6 +152,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.removeSkillGroup(groupIndex)),
       handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
       handleSetBuildHeader: async (input) => edit(async () => client.setBuildHeader(input)),
+      handleSetCharacterChoices: async (input) =>
+        edit(async () => client.setCharacterChoices(input)),
       handleSetConfig: async (name, value) => edit(async () => client.setConfigInput(name, value)),
       handleSetMainSocketGroup: async (mainSocketGroup) =>
         edit(async () => client.setMainSocketGroup(mainSocketGroup)),

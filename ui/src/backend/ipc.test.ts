@@ -56,6 +56,8 @@ const VALID_BUILD_VIEW = {
   main_socket_group: 1,
   mastery_effects: {},
   notes: "",
+  pantheon_major: null,
+  pantheon_minor: null,
   skills: [],
   stats: { Life: 100 },
   strings: {},
@@ -163,6 +165,7 @@ describe("ipc client", () => {
       className: "Witch",
       level: 95,
     });
+    await client.setCharacterChoices({ bandit: "Oak", pantheonMajor: null, pantheonMinor: null });
     await client.setMainSocketGroup(2);
     await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
     await client.updateItemText("Ring 2", "Rarity: RARE\nUpdated Ring");
@@ -199,6 +202,7 @@ describe("ipc client", () => {
         "set_build_header",
         { ascendancyName: "Occultist", bandit: "Alira", className: "Witch", level: 95 },
       ],
+      ["set_character_choices", { bandit: "Oak", pantheonMajor: null, pantheonMinor: null }],
       ["set_main_socket_group", { mainSocketGroup: 2 }],
       ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
       ["update_item_text", { rawText: "Rarity: RARE\nUpdated Ring", slot: "Ring 2" }],

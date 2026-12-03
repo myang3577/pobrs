@@ -79,6 +79,9 @@ const DEDICATED_INPUTS: ReadonlySet<string> = new Set([
   BOSS_INPUT,
   ENEMY_LEVEL_INPUT,
   CUSTOM_MODS_INPUT,
+  "bandit",
+  "pantheonMajorGod",
+  "pantheonMinorGod",
   ...TOGGLE_GROUPS.flatMap((group) => group.toggles.map(({ name }) => name)),
 ]);
 

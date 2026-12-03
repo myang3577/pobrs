@@ -146,6 +146,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     main_socket_group: 1,
     mastery_effects: {},
     notes: "Demo build notes.\nPassive points: 120",
+    pantheon_major: null,
+    pantheon_minor: null,
     skills: [
       {
         enabled: true,

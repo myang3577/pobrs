@@ -1,7 +1,19 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+// The IPC contract uses null for a cleared choice.
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "./test-support";
+import {
+  POE1_XML,
+  POE2_XML,
+  currentBuild,
+  importBuild,
+  loadData,
+  openTab,
+  renderApp,
+} from "./test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../backend/types";
@@ -25,6 +37,17 @@ async function expectConfig(client: IpcClient, name: string, value: string): Pro
   await vi.waitFor(async () => {
     await expect(configValue(client, name)).resolves.toBe(value);
   });
+}
+
+const NO_CHOICES = { bandit: null, pantheonMajor: null, pantheonMinor: null };
+
+function choice(label: string): HTMLSelectElement {
+  return screen.getByLabelText<HTMLSelectElement>(label);
+}
+
+async function lifeOf(client: IpcClient): Promise<number | null | undefined> {
+  const build = await currentBuild(client);
+  return build.stats["Life"];
 }
 
 function bossTier(): HTMLSelectElement {
@@ -105,5 +128,68 @@ describe("config tab", () => {
     expect(table.queryByText("enemyIsBoss")).toBeNull();
     expect(table.queryByText("usePowerCharges")).toBeNull();
     expect(screen.getByText("No other config options set.")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("recalculates stats when the bandit changes", async () => {
+    const client = await openConfig();
+    const base = await lifeOf(client);
+
+    expect(choice("Bandit quest").value).toBe("None");
+    fireEvent.change(choice("Bandit quest"), { target: { value: "Oak" } });
+    await vi.waitFor(async () => {
+      expect(Number(await lifeOf(client)) - Number(base)).toBe(40);
+    });
+  });
+
+  it("sets pantheon gods and undoes them", async () => {
+    const client = await openConfig();
+
+    expect([...choice("Major God").options].map((option) => option.value)).toStrictEqual([
+      "None",
+      "TheBrineKing",
+      "Lunaris",
+      "Solaris",
+      "Arakaali",
+    ]);
+    fireEvent.change(choice("Major God"), { target: { value: "Lunaris" } });
+    await vi.waitFor(() => {
+      expect(choice("Major God").value).toBe("Lunaris");
+    });
+    fireEvent.change(choice("Minor God"), { target: { value: "Gruthkul" } });
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build).toMatchObject({ pantheon_major: "Lunaris", pantheon_minor: "Gruthkul" });
+      expect(choice("Minor God").value).toBe("Gruthkul");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /undo/iu }));
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build).toMatchObject({ pantheon_major: "Lunaris", pantheon_minor: null });
+    });
+  });
+
+  it("rejects unknown bandit and god values", async () => {
+    const client = await openConfig();
+
+    await expect(client.setCharacterChoices({ ...NO_CHOICES, bandit: "Bob" })).rejects.toThrow(
+      "unknown bandit 'Bob'",
+    );
+    await expect(
+      client.setCharacterChoices({ ...NO_CHOICES, pantheonMajor: "Yugul" }),
+    ).rejects.toThrow("unknown major god 'Yugul'");
+    await expect(
+      client.setCharacterChoices({ ...NO_CHOICES, pantheonMinor: "Lunaris" }),
+    ).rejects.toThrow("unknown minor god 'Lunaris'");
+  });
+
+  it("hides bandit and pantheon choices for PoE 2", async () => {
+    await renderApp();
+    await loadData("PoE 2");
+    await importBuild(POE2_XML);
+    openTab("Config");
+
+    expect(screen.queryByLabelText("Bandit quest")).toBeNull();
+    expect(screen.queryByLabelText("Major God")).toBeNull();
   });
 });

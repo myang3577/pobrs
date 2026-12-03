@@ -78,6 +78,52 @@ fn desktop_set_build_header_rejects_unknown_class_without_bricking_build() -> Te
 }
 
 #[test]
+fn desktop_character_choices_update_view_stats_and_history() -> TestResult {
+    let state = loaded_state()?;
+    let stat = |view: &crate::build_view::BuildView, name: &str| view.stats.get(name).copied();
+    let base = state.set_character_choices(None, None, None)?;
+
+    let oak = state.set_character_choices(Some("Oak"), Some("Lunaris"), Some("Gruthkul"))?;
+    assert_eq!(oak.bandit.as_deref(), Some("Oak"));
+    assert_eq!(oak.pantheon_major.as_deref(), Some("Lunaris"));
+    assert_eq!(oak.pantheon_minor.as_deref(), Some("Gruthkul"));
+    assert!(stat(&oak, "Life") > stat(&base, "Life"));
+
+    let kraityn = state.set_character_choices(Some("Kraityn"), None, None)?;
+    assert!(stat(&kraityn, "MovementSpeedMod") > stat(&base, "MovementSpeedMod"));
+    assert_eq!(kraityn.pantheon_major, None);
+
+    let alira = state.set_character_choices(Some("Alira"), None, None)?;
+    assert!(stat(&alira, "FireResist") > stat(&base, "FireResist"));
+
+    let undone = state.undo_build()?;
+    assert_eq!(undone.bandit.as_deref(), Some("Kraityn"));
+    let redone = state.redo_build()?;
+    assert_eq!(redone.bandit.as_deref(), Some("Alira"));
+    Ok(())
+}
+
+#[test]
+fn desktop_character_choices_reject_unknown_values() -> TestResult {
+    let state = loaded_state()?;
+    let before = state.build_view()?.ok_or("missing build view")?;
+    assert!(
+        state
+            .set_character_choices(Some("Bob"), None, None)
+            .is_err()
+    );
+    assert!(
+        state
+            .set_character_choices(None, Some("Yugul"), None)
+            .is_err()
+    );
+    let after = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(after, before);
+    assert!(!after.can_undo);
+    Ok(())
+}
+
+#[test]
 fn desktop_item_title_strips_item_class_and_separators() -> TestResult {
     let state = loaded_state()?;
     let rare = state.equip_custom_item(

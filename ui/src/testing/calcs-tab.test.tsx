@@ -12,6 +12,13 @@ function cardValues(name: string): Record<string, string> {
   return statValues(screen.getByRole("region", { name: `${name} card` }));
 }
 
+function statNames(): string[] {
+  const region = screen.getByRole("region", { name: "All Calculated Stats" });
+  return [...region.querySelectorAll("tbody tr td:first-child")].map(
+    (cell) => cell.textContent ?? "",
+  );
+}
+
 describe("calcs tab", () => {
   it("shows the skill offence card", async () => {
     await renderCalcs(POE1_XML);
@@ -53,13 +60,29 @@ describe("calcs tab", () => {
 
   it("filters the raw stat inspector and keeps the cards", async () => {
     await renderCalcs(POE1_XML);
-    const inspector = within(screen.getByRole("region", { name: "All Output Stats" }));
+    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
 
     fireEvent.change(inspector.getByLabelText("Search stats"), { target: { value: "overcap" } });
     expect(inspector.getByText("FireResistOverCap")).toBeInstanceOf(HTMLElement);
     expect(inspector.queryByText("TotalDPS")).toBeNull();
     expect(inspector.getByText("1 rows")).toBeInstanceOf(HTMLElement);
     expect(cardValues("Skill Offence")).toHaveProperty("Total DPS");
+  });
+
+  it("searches all calculated stats case-insensitively with formatted values", async () => {
+    await renderCalcs(POE1_XML);
+    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
+    const search = inspector.getByLabelText("Search stats");
+
+    expect(statNames()).toStrictEqual(
+      statNames().toSorted((left, right) => left.localeCompare(right)),
+    );
+    fireEvent.change(search, { target: { value: "TOTALehp" } });
+    expect(inspector.getByText("TotalEHP").closest("tr")?.textContent).toContain("31,250");
+    expect(statNames()).toStrictEqual(["TotalEHP"]);
+
+    fireEvent.change(search, { target: { value: "no-such-stat" } });
+    expect(inspector.getByText("0 rows")).toBeInstanceOf(HTMLElement);
   });
 
   it("shows no cards without a build", () => {

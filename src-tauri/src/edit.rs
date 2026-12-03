@@ -97,6 +97,15 @@ impl DesktopState {
         self.edit(|state| state.set_build_header(level, class_name, ascendancy_name, bandit))
     }
 
+    pub(crate) fn set_character_choices(
+        &self,
+        bandit: Option<&str>,
+        pantheon_major: Option<&str>,
+        pantheon_minor: Option<&str>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_character_choices(bandit, pantheon_major, pantheon_minor))
+    }
+
     pub(crate) fn set_main_socket_group(
         &self,
         main_socket_group: u32,
@@ -287,6 +296,23 @@ pub(crate) async fn set_build_header(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.set_build_header(level, &class_name, ascendancy_name, bandit)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_character_choices(
+    bandit: Option<String>,
+    pantheon_major: Option<String>,
+    pantheon_minor: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_character_choices(
+            bandit.as_deref(),
+            pantheon_major.as_deref(),
+            pantheon_minor.as_deref(),
+        )
     })
     .await
 }

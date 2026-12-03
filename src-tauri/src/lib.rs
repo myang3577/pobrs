@@ -193,6 +193,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::preview_nodes_allocation,
             edit::new_build,
             edit::set_build_header,
+            edit::set_character_choices,
             edit::set_main_socket_group,
             edit::equip_custom_item,
             edit::update_item_text,

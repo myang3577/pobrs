@@ -1,9 +1,10 @@
 //! Edit of the character header: level, class, ascendancy, and bandit.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ConfigInput, TreeSpec};
+use pob_core::build_xml::TreeSpec;
 
 use super::AppState;
+use super::character_choices::sync_text_config;
 use super::edit::{active_spec_mut, trim_non_empty};
 use crate::evaluate::active_spec;
 use crate::{AppError, BuildSummary};
@@ -98,21 +99,6 @@ fn apply_header_spec_ids(
     }
 }
 
-fn sync_bandit_config(doc: &mut BuildDocument, bandit: Option<&str>) {
-    let set_idx = doc
-        .config_sets
-        .iter()
-        .position(|set| set.id == doc.active_config_set)
-        .unwrap_or(0);
-    if let Some(ConfigInput::Text { value, .. }) = doc
-        .config_sets
-        .get_mut(set_idx)
-        .and_then(|set| set.inputs.iter_mut().find(|i| i.name() == "bandit"))
-    {
-        bandit.unwrap_or("None").clone_into(value);
-    }
-}
-
 impl AppState {
     /// Updates character level, class, ascendancy, and `PoE` 1 bandit choice.
     ///
@@ -162,7 +148,7 @@ impl AppState {
                 apply_header_spec_ids(spec, game, resolved.as_ref(), class_changed, asc_changed);
             }
             if game == Game::Poe1 {
-                sync_bandit_config(doc, bandit_val.as_deref());
+                sync_text_config(doc, "bandit", bandit_val.as_deref());
             }
             *summary = BuildSummary::from_document(doc);
             Ok(())

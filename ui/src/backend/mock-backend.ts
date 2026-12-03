@@ -25,6 +25,7 @@ import {
   exportOf,
   removeGem,
   removeSkillGroup,
+  setCharacterChoices,
   setConfig,
   setHeader,
   setMainSocketGroup,
@@ -191,6 +192,8 @@ function createMockClient(): IpcClient {
     removeSkillGroup: async (groupIndex) =>
       applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
     setBuildHeader: async (input) => applyEdit(state, (build) => setHeader(build, input)),
+    setCharacterChoices: async (input) =>
+      applyEdit(state, (build) => setCharacterChoices(build, input)),
     setConfigInput: async (name, value) =>
       applyEdit(state, (build) => setConfig(build, name, value)),
     setMainSocketGroup: async (mainSocketGroup) =>

@@ -17,14 +17,14 @@ const COLUMNS: readonly { key: SortKey; label: string }[] = [
   { key: "value", label: "Value" },
 ];
 
-/** Searchable, sortable table of every emitted stat, flag, and string. */
+/** Searchable, sortable table of every calculated stat, flag, and string. */
 function StatInspector({ build }: { readonly build: BuildView | undefined }): JSX.Element {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortState>({ descending: false, key: "name" });
   const rows = visibleCalcRows(calcRows(build), query, sort);
   return (
-    <section aria-label="All Output Stats" className="stat-inspector">
-      <h3>All Output Stats</h3>
+    <section aria-label="All Calculated Stats" className="stat-inspector">
+      <h3>All Calculated Stats</h3>
       <label>
         Search stats
         <input
