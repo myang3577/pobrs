@@ -366,7 +366,10 @@ pub(super) fn apply_main_skill_hit_conditions(
     let setup = skill::build(&main, data, constants, 0.0);
     let flags = resolve_skill_flags(&setup, env.gear.weapon.as_ref());
     let has = |flag: &str| flags.contains(flag);
-    let triggered = setup.types.contains("Triggered") || setup.data.contains_key("triggered");
+    // Only `skillData.triggered` counts. The `Triggered` skill type, which meta supports add,
+    // does not (`CalcPerform.lua:378`). Non-minion on-death skills get the value at `:1417`.
+    let set = |key: &str| setup.data.get(key).is_some_and(|v| *v != 0.0);
+    let triggered = set("triggered") || (set("triggeredOnDeath") && !has("minion"));
     if !triggered && !has("trap") && !has("mine") && !has("totem") {
         // `CalcPerform.lua:378-383`
         if has("attack") {

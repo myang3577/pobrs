@@ -5,6 +5,7 @@
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
 mod ailment_names;
+mod cache;
 mod condition_tables;
 mod defence;
 mod forms;
@@ -21,6 +22,7 @@ use crate::calc::skill_type_id;
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
 
 use ailment_names::AILMENT_NAMES;
+pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
 use forms::{Form, Parsed, parse_form};
 use gem_level::parse_gem_level_line;
@@ -86,6 +88,10 @@ fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
 /// Parses one modifier line, such as `+10% to Fire Resistance`.
 #[must_use]
 pub fn parse_mod(line: &str) -> ParseResult {
+    ParseResult::clone(&parse_shared(line))
+}
+
+fn parse_uncached(line: &str) -> ParseResult {
     let lower = squash(&line.to_lowercase());
     if let Some(result) = parse_keystone_line(&lower) {
         return result;

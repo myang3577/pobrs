@@ -24,7 +24,17 @@ fn eval_skill(skill: &Value, config: &str) -> Result<CalcOutput, String> {
     )
 }
 
-fn recent_cast_hit(extra_type: Option<&str>) -> Result<f64, String> {
+/// Average hit of a spell with a "cast a Spell Recently" bonus. `extra_type` adds a skill type,
+/// `triggered_data` sets the skill data `data_key` through a stat map.
+fn recent_cast_hit(extra_type: Option<&str>, triggered_data: bool) -> Result<f64, String> {
+    recent_cast_hit_with_key(extra_type, triggered_data, "triggered")
+}
+
+fn recent_cast_hit_with_key(
+    extra_type: Option<&str>,
+    triggered_data: bool,
+    data_key: &str,
+) -> Result<f64, String> {
     let mut types = vec!["Spell", "Damage", "Fire"];
     types.extend(extra_type);
     let skill = skill_with_stat_map(
@@ -32,8 +42,12 @@ fn recent_cast_hit(extra_type: Option<&str>) -> Result<f64, String> {
         Some(1.0),
         &types,
         &["spell", "hit"],
-        &json!([{ "key": "min_fire", "value": 100.0 }, { "key": "max_fire", "value": 100.0 }]),
-        &json!({}),
+        &json!([
+            { "key": "min_fire", "value": 100.0 },
+            { "key": "max_fire", "value": 100.0 },
+            { "key": "is_triggered", "value": if triggered_data { 1.0 } else { 0.0 } },
+        ]),
+        &json!({ "is_triggered": map_entry("SkillData", "LIST", Some(data_key), 0) }),
     );
     let config = mods_input(&["100% increased Spell Damage if you've cast a Spell Recently"]);
     num(&eval_skill(&skill, &config)?, "AverageHit")
@@ -41,12 +55,35 @@ fn recent_cast_hit(extra_type: Option<&str>) -> Result<f64, String> {
 
 #[test]
 fn p85_triggered_main_skill_does_not_set_cast_recently() -> Result<(), String> {
-    let normal = recent_cast_hit(None)?;
-    let triggered = recent_cast_hit(Some("Triggered"))?;
-    // Only the skill that is cast by the player counts as a cast (`CalcPerform.lua:378`).
+    let normal = recent_cast_hit(None, false)?;
+    let triggered = recent_cast_hit(None, true)?;
+    // Only the skill that the player casts counts as a cast (`CalcPerform.lua:378`).
     assert!(
         (normal / triggered - 2.0).abs() < 1e-9,
         "{normal} {triggered}"
+    );
+    Ok(())
+}
+
+#[test]
+fn p85_triggered_on_death_main_skill_does_not_set_cast_recently() -> Result<(), String> {
+    // `CalcPerform.lua:1417` sets `triggered` for non-minion `triggeredOnDeath` skills.
+    let normal = recent_cast_hit(None, false)?;
+    let on_death = recent_cast_hit_with_key(None, true, "triggeredOnDeath")?;
+    assert!(
+        (normal / on_death - 2.0).abs() < 1e-9,
+        "{normal} {on_death}"
+    );
+    Ok(())
+}
+
+#[test]
+fn p85_triggered_skill_type_still_sets_cast_recently() -> Result<(), String> {
+    // Meta supports such as Cast on Critical add the `Triggered` type. Upstream maps it to no
+    // `skillData.triggered`, so the spell still counts as a cast.
+    assert_eq!(
+        recent_cast_hit(Some("Triggered"), false)?,
+        recent_cast_hit(None, false)?
     );
     Ok(())
 }
