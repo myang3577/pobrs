@@ -9,6 +9,35 @@ use crate::calc::modlib::{modifier, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
+/// Conditions that the main skill implies while in combat (`CalcPerform.lua:359-398`).
+pub(super) fn recent_conditions(skill: &MainSkill<'_>) -> Vec<&'static str> {
+    let has = |name: &str| skill.has_type(name);
+    let (trap, mine, totem) = (has("Trapped"), has("RemoteMined"), has("SummonsTotem"));
+    let (spell, attack) = (has("Spell"), skill.is_attack());
+    let hit = attack || has("Damage") || has("Projectile");
+    let ground = skill.is_ground_skill();
+    let used = skill.trigger_support().is_none() && !ground;
+    let conditions = [
+        (used && attack, "AttackedRecently"),
+        (used && !attack && spell, "CastSpellRecently"),
+        (used && has("Movement"), "UsedMovementSkillRecently"),
+        (used && has("Vaal"), "UsedVaalSkillRecently"),
+        (used && has("Channel"), "Channelling"),
+        (hit && !ground, "HitRecently"),
+        (hit && !ground && spell, "HitSpellRecently"),
+        (totem, "HaveTotem"),
+        (totem, "SummonedTotemRecently"),
+        (totem && hit, "TotemsHitRecently"),
+        (totem && hit && spell, "TotemsSpellHitRecently"),
+        (mine, "DetonatedMinesRecently"),
+        (trap, "TriggeredTrapsRecently"),
+    ];
+    conditions
+        .into_iter()
+        .filter_map(|(applies, name)| applies.then_some(name))
+        .collect()
+}
+
 fn proj_delta(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     if db.flag(&["SingleProjectile"], cfg) {
         0.0

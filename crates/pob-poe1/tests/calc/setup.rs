@@ -185,3 +185,22 @@ fn ring_three_anoint_needs_the_extra_ring_slot() -> TestResult {
     assert_eq!(run(&spec, &nodes)?.stat("Spec:LifeInc"), 12.0);
     Ok(())
 }
+
+#[test]
+fn a_hitting_main_skill_implies_hit_recently_but_not_killed_recently() -> TestResult {
+    let cfg = r#"<Input name="customMods" string="+30 to Dexterity if you've Hit Recently&#10;+50 to Dexterity if you've Killed Recently"/>"#;
+    let spec = Spec {
+        skill: true,
+        ..Spec::default()
+    };
+    let plain = run(&spec, &[START_NODE])?;
+    let out = run(
+        &Spec {
+            config: &[cfg],
+            ..spec
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(out.stat("Dex"), plain.stat("Dex") + 30.0);
+    Ok(())
+}
