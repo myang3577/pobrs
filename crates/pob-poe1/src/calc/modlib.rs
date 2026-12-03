@@ -1,6 +1,6 @@
 //! Helpers over `ModStore` queries (`calcLib` in `Modules/CalcTools.lua`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 
 /// `calcLib.mod`: `(1 + INC / 100) * MORE`.
 pub(super) fn modifier(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
@@ -31,6 +31,15 @@ pub(super) fn scale_value(value: f64, scale: f64) -> f64 {
         (round(value * scale * 100.0) / 100.0).trunc()
     } else {
         value * scale
+    }
+}
+
+/// Scales a modifier's numeric value by `scale` unless tagged `Unscalable`.
+pub(super) fn scale_mod_in_place(m: &mut Mod, scale: f64) {
+    if !m.tags.iter().any(|t| matches!(t, ModTag::Unscalable))
+        && let ModValue::Number(value) = m.value
+    {
+        m.value = ModValue::Number(scale_value(value, scale));
     }
 }
 

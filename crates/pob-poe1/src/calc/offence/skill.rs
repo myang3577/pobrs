@@ -1,5 +1,7 @@
 //! Main skill resolution.
 
+use std::collections::BTreeSet;
+
 use pob_core::build_xml::GemSpec;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::game_data::{GemDef, SkillDef, SkillLevelDef};
@@ -18,6 +20,10 @@ pub(in super::super) struct MainSkill<'a> {
     pub(super) skill: &'a SkillDef,
     pub(super) level: Option<&'a SkillLevelDef>,
     pub(super) weapon: Option<WeaponData>,
+    /// Effective skill types including `add_skill_types` from linked supports.
+    skill_types: BTreeSet<String>,
+    /// Socket group slot name.
+    slot: Option<String>,
     /// The active gem at its effective level.
     effect: GemEffect<'a>,
     /// Support gems of the socket group that can link to the skill.
@@ -68,15 +74,15 @@ impl<'a> MainSkill<'a> {
         let (spec, gem) = actives.get(pick).or_else(|| actives.first())?;
         let skill = env.data.skill_for_gem(gem)?;
         let slot = group.slot.as_deref();
-        let mut gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
-        let mut gem_quality = spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot);
-        let mut supports: Vec<GemEffect<'a>> = group
+        let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
+        let gem_quality = spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot);
+        let mut candidates: Vec<GemEffect<'a>> = group
             .gems
             .iter()
             .filter(|spec| spec.enabled)
             .filter_map(|spec| {
                 let support = env.data.skill_for_gem(gem_for(env, spec)?)?;
-                (support.is_support && gems::supports(support, skill)).then(|| GemEffect {
+                support.is_support.then(|| GemEffect {
                     skill: support,
                     level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
                     quality: spec.quality.unwrap_or(0)
@@ -85,39 +91,28 @@ impl<'a> MainSkill<'a> {
                 })
             })
             .collect();
-        for extra in gems::extra_supports(&env.db, env.data, slot) {
-            if gems::supports(extra.skill, skill) {
-                supports.push(extra);
-            }
-        }
-        let (support_lvl, support_qual) = support_gem_bonuses(env, &supports);
-        gem_level += support_lvl;
-        gem_quality += support_qual;
-        let effect = GemEffect {
+        candidates.extend(gems::extra_supports(&env.db, env.data, slot));
+        let (supports, skill_types) = gems::link_supports(&candidates, skill);
+        let mut main = Self {
             skill,
-            level: gem_level,
-            quality: gem_quality,
-            enable_global: spec.enable_global1,
-        };
-        let level = skill
-            .levels
-            .iter()
-            .find(|l| l.level == gem_level)
-            .or_else(|| {
-                skill
-                    .levels
-                    .iter()
-                    .filter(|l| l.level <= gem_level)
-                    .max_by_key(|l| l.level)
-            })
-            .or_else(|| skill.levels.first());
-        Some(Self {
-            skill,
-            level,
+            level: None,
             weapon: main_hand(env),
-            effect,
+            skill_types,
+            slot: slot.map(str::to_owned),
+            effect: GemEffect {
+                skill,
+                level: gem_level,
+                quality: gem_quality,
+                enable_global: spec.enable_global1,
+            },
             supports,
-        })
+        };
+        let cfg = main.config();
+        let (support_lvl, support_qual) = support_gem_bonuses(env, &main.supports, &cfg);
+        main.effect.level += support_lvl;
+        main.effect.quality += support_qual;
+        main.level = main.effect.level_def();
+        Some(main)
     }
 
     /// Stat values of the active gem at its level and quality.
@@ -151,40 +146,12 @@ impl<'a> MainSkill<'a> {
     }
 
     fn has_type(&self, name: &str) -> bool {
-        self.skill.skill_types.iter().any(|t| t == name)
+        self.skill_types.contains(name)
     }
 
     /// True for attack skills.
     pub(in super::super) fn is_attack(&self) -> bool {
         self.has_type("Attack")
-    }
-
-    fn skill_keywords(&self, mut keywords: KeywordFlags) -> KeywordFlags {
-        const TYPE_KEYWORDS: [(&str, KeywordFlags); 17] = [
-            ("Physical", KeywordFlags::PHYSICAL),
-            ("Fire", KeywordFlags::FIRE),
-            ("Cold", KeywordFlags::COLD),
-            ("Lightning", KeywordFlags::LIGHTNING),
-            ("Chaos", KeywordFlags::CHAOS),
-            ("Aura", KeywordFlags::AURA),
-            ("AppliesCurse", KeywordFlags::CURSE),
-            ("Warcry", KeywordFlags::WARCRY),
-            ("Movement", KeywordFlags::MOVEMENT),
-            ("Vaal", KeywordFlags::VAAL),
-            ("Minion", KeywordFlags::MINION),
-            ("Brand", KeywordFlags::BRAND),
-            ("Totem", KeywordFlags::TOTEM),
-            ("SummonsTotem", KeywordFlags::TOTEM),
-            ("Trap", KeywordFlags::TRAP),
-            ("Mine", KeywordFlags::MINE),
-            ("Damage", KeywordFlags::HIT),
-        ];
-        for (name, kw) in TYPE_KEYWORDS {
-            if (name != "Damage" || !self.is_attack()) && self.has_type(name) {
-                keywords |= kw;
-            }
-        }
-        keywords
     }
 
     fn apply_weapon_flags(&self, flags: &mut ModFlags, keywords: &mut KeywordFlags) {
@@ -232,7 +199,7 @@ impl<'a> MainSkill<'a> {
         if self.has_type("Melee") && flags.contains(ModFlags::HIT) {
             flags |= ModFlags::MELEE_HIT;
         }
-        keywords = self.skill_keywords(keywords);
+        keywords = gems::skill_keywords(&self.skill_types, keywords);
         self.apply_weapon_flags(&mut flags, &mut keywords);
         let mut conditions = std::collections::HashMap::new();
         if self.is_attack() {
@@ -241,10 +208,11 @@ impl<'a> MainSkill<'a> {
         EvalConfig {
             flags,
             keyword_flags: keywords,
-            skill_types: self.effect.type_ids(),
+            skill_types: gems::type_ids_of(&self.skill_types),
             conditions,
             skill_name: Some(self.skill.name.clone()),
             skill_id: Some(self.skill.id.clone()),
+            slot_name: self.slot.clone(),
             ..EvalConfig::default()
         }
     }
@@ -282,7 +250,7 @@ impl<'a> MainSkill<'a> {
 }
 
 /// Main hand weapon, or the class unarmed attack.
-fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>]) -> (u32, u32) {
+fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConfig) -> (u32, u32) {
     let mut db = ModDB::with_parent(&env.db);
     for support in supports {
         let stats = gems::level_stats(support, env.constants);
@@ -291,10 +259,9 @@ fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>]) -> (u32, u32) 
             db.add_mod(m);
         }
     }
-    let cfg = EvalConfig::default();
     (
-        gems::support_gem_bonus(&db, &cfg, "level"),
-        gems::support_gem_bonus(&db, &cfg, "quality"),
+        gems::support_gem_bonus(&db, cfg, "level"),
+        gems::support_gem_bonus(&db, cfg, "quality"),
     )
 }
 

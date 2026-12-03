@@ -10,6 +10,9 @@ mod calc {
     mod offence_pipeline;
     mod p1_fixes;
     mod setup;
+    mod wave3_buffs;
+    mod wave3_items_pools;
+    mod wave3_skills;
 }
 
 use std::fmt::Write;

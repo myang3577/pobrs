@@ -214,6 +214,7 @@ pub(super) static DEFENCE_NAMES: &[N] = &[
 pub(super) static UTILITY_NAMES: &[N] = &[
     N::new("onslaught effect", &["OnslaughtEffect"]),
     N::new("arcane surge effect", &["ArcaneSurgeEffect"]),
+    N::new("effect of flasks", &["FlaskEffect"]),
     N::new("effect of non-curse auras you cast", &["AuraEffect"]).tags(AURA_NON_CURSE),
     N::new(
         "effect of non-curse auras from your skills",

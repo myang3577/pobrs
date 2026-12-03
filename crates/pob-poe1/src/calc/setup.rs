@@ -264,7 +264,6 @@ pub(super) fn build_env<'a>(
         }
         items.push(slot_item);
     }
-    flasks::apply(&mut db, doc, data, &options, &mut parser);
     weapon_conditions(&mut db, &items);
     add_custom_mods(&mut db, &mut parser, &config);
     apply_config(&mut db, &config);
@@ -277,6 +276,7 @@ pub(super) fn build_env<'a>(
         db.add_mod(Mod::number("WarcryPower", ModType::Base, 20.0).with_source("Boss"));
         db.state.set_multiplier("EnemyPower", 20.0);
     }
+    flasks::apply(&mut db, doc, data, &options, &mut parser);
     let enemy = enemy::Enemy::from_config_with_constants(&config, enemy_level, constants);
     Ok(Env {
         db,

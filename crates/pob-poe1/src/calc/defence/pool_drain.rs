@@ -74,12 +74,12 @@ fn init_mom_es_remaining(
             continue;
         }
         let mom_eff = (spec.shared_mom + spec.typed_mom[i]).min(100.0) / 100.0;
-        let max_mom = life_pool / (1.0 - mom_eff) - life_pool;
-        let mom_pool = if mom_eff < 1.0 {
-            max_mom.min(state.mana)
+        let max_mom = if mom_eff < 1.0 {
+            life_pool / (1.0 - mom_eff) - life_pool
         } else {
-            state.mana
+            f64::INFINITY
         };
+        let mom_pool = max_mom.min(state.mana);
         let life_plus_mom = life_pool + mom_pool;
         let bypass = spec.es_bypass[i] / 100.0;
         let es_pool = if bypass > 0.0 {

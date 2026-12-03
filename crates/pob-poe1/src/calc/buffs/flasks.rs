@@ -4,12 +4,12 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::merge_mods;
 use crate::calc::gear;
-use crate::calc::modlib::scale_value;
+use crate::calc::modlib::scale_mod_in_place;
 use crate::item::{ItemRarity, ParseOptions, ParsedItem};
 use crate::mod_parser::ModParser;
 
@@ -50,9 +50,7 @@ fn mod_params_key(mods: &[Mod]) -> String {
 fn scale_mods(mods: Vec<Mod>, scale: f64) -> Vec<Mod> {
     mods.into_iter()
         .map(|mut m| {
-            if let ModValue::Number(value) = m.value {
-                m.value = ModValue::Number(scale_value(value, scale));
-            }
+            scale_mod_in_place(&mut m, scale);
             m
         })
         .collect()
@@ -190,7 +188,12 @@ pub(in crate::calc) fn apply(
         .into_iter()
         .filter_map(|(raw, active)| collect_active_flask(db, raw, active, data, options, parser))
         .collect();
-    db.state.set_condition("UsingFlask", !pending.is_empty());
+    if !pending.is_empty() {
+        db.state
+            .conditions
+            .entry("UsingFlask".to_owned())
+            .or_insert(true);
+    }
     let player_cfg = EvalConfig {
         actor: Some("player".to_owned()),
         ..EvalConfig::default()
