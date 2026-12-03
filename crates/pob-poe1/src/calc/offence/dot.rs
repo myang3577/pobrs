@@ -3,7 +3,8 @@
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
 use super::ailments::{
-    Chances, HitState, ailment_roll_avg, dot_cfg_for, source_range, weight_ailment,
+    Chances, HitState, ailment_roll_avg, dot_cfg_for, duration_base, source_range,
+    stacks_with_override, weight_ailment,
 };
 use super::{damage::TYPE_FLAGS, mitigation, skill::MainSkill};
 use crate::calc::{
@@ -334,7 +335,13 @@ pub(super) fn calc_ignite(
         ],
     )
     .max(0.0);
-    let duration = IGNITE_DURATION_BASE * dur_mod / rate_mod;
+    let duration = duration_base(
+        db,
+        "IgniteDurationBase",
+        IGNITE_DURATION_BASE,
+        &crit_dot_cfg,
+    ) * dur_mod
+        / rate_mod;
     let max_stacks = if db.flag(&["IgniteCanStack"], cfg) {
         db.override_val(&["IgniteStacks"], cfg)
             .and_then(|v| v.as_number())
@@ -351,6 +358,7 @@ pub(super) fn calc_ignite(
     out.set("IgniteChancePerHit", chance_per_hit);
     let stacks =
         state.hit_chance / 100.0 * (chance_per_hit / 100.0) * duration * state.speed.max(0.0);
+    let stacks = stacks_with_override(db, "IgniteStackPotentialOverride", stacks, cfg);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
     out.set("IgniteStackPotential", potential);
     out.set("IgniteRollAverage", roll_avg);

@@ -19,7 +19,7 @@ pub(super) fn num(caps: &Captures) -> f64 {
     caps.nums.first().copied().unwrap_or_default()
 }
 
-fn deal_no_non(kept: &[&str]) -> Vec<Mod> {
+pub(super) fn deal_no_non(kept: &[&str]) -> Vec<Mod> {
     DAMAGE_TYPES
         .iter()
         .filter(|(_, prefix)| !kept.contains(prefix))
