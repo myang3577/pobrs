@@ -124,6 +124,7 @@ function renderTree(): Rendered {
     createElement(TreeTab, {
       allocated: [1],
       buildRevision: 0,
+      game: "poe1",
       hasBuild: true,
       onAllocatePath: allocatePath,
       onPreviewNode: previewNode,
@@ -199,6 +200,7 @@ describe("tree path allocation", () => {
       createElement(TreeTab, {
         allocated: [1, 2],
         buildRevision: 0,
+        game: "poe1",
         hasBuild: true,
         onPreviewNode: previewNode,
         onSetMasteryEffect: setMastery,
@@ -216,6 +218,7 @@ describe("tree path allocation", () => {
       createElement(TreeTab, {
         allocated: [1],
         buildRevision: 1,
+        game: "poe1",
         hasBuild: false,
         onPreviewNode: previewNode,
         onSetMasteryEffect: setMastery,

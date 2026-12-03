@@ -53,6 +53,7 @@ function draw(
   };
   drawTree(canvas.context, {
     allocated: new Set(),
+    game: "poe1",
     graph,
     hoverId: undefined,
     jewelRadii: new Map(),

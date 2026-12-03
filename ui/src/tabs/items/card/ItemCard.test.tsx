@@ -52,4 +52,31 @@ describe(ItemCard, () => {
     expect(screen.queryByLabelText("Implicits")).toBeNull();
     expect(screen.queryByLabelText("Item stats")).toBeNull();
   });
+
+  it("renders no base type line for a Magic item", () => {
+    const { container } = render(
+      <ItemCard raw={"Rarity: MAGIC\nFiery Ruby of the Fox\n+1 to all"} />,
+    );
+    expect(container.querySelector(".item-card-base")).toBeNull();
+    expect(screen.getByText("Fiery Ruby of the Fox").className).toBe("item-card-name");
+  });
+
+  it("hides PoB metadata lines of an exported Rare armour item", () => {
+    render(
+      <ItemCard
+        raw={[
+          "Rarity: RARE",
+          "Doom Plate",
+          "Astral Plate",
+          "Shaper Item",
+          "ArmourBasePercentile: 0.85",
+          "Armour: 800",
+          "Implicits: 0",
+          "+50 to maximum Life",
+        ].join("\n")}
+      />,
+    );
+    expect(screen.queryByText(/Percentile|Shaper Item/u)).toBeNull();
+    expect(screen.getByLabelText("Modifiers").children).toHaveLength(1);
+  });
 });

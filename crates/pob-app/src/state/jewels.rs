@@ -11,6 +11,21 @@ use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec};
 /// Jewel base types whose name does not end with `Jewel`.
 const PLAIN_JEWEL_BASES: [&str; 4] = ["Ruby", "Emerald", "Sapphire", "Diamond"];
 
+/// Whether a magic item name line is a jewel.
+///
+/// A magic item has one name line, `prefix base suffix` (upstream `Item.lua`), so the base is
+/// matched as a whole word. A plain base followed by `Ring` is a ring base, not a jewel.
+fn is_magic_jewel_name(name: &str) -> bool {
+    let words: Vec<&str> = name.split_whitespace().collect();
+    name.starts_with("Time-Lost ")
+        || words.iter().enumerate().any(|(index, word)| {
+            let is_jewel_word = index > 0 && matches!(*word, "Jewel" | "Jewels");
+            let is_plain_base =
+                PLAIN_JEWEL_BASES.contains(word) && words.get(index + 1) != Some(&"Ring");
+            is_jewel_word || is_plain_base
+        })
+}
+
 /// Whether the raw item text is a jewel.
 ///
 /// Reads the `Item Class:` line and the name and base lines after `Rarity:`. It never reads mod
@@ -19,6 +34,7 @@ const PLAIN_JEWEL_BASES: [&str; 4] = ["Ruby", "Emerald", "Sapphire", "Diamond"];
 #[must_use]
 pub fn is_jewel_text(text: &str) -> bool {
     let mut class_is_jewel = false;
+    let mut is_magic = false;
     let mut header = Vec::with_capacity(2);
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         if line == "--------" || header.len() == 2 {
@@ -26,9 +42,14 @@ pub fn is_jewel_text(text: &str) -> bool {
         }
         if let Some(class) = line.strip_prefix("Item Class:") {
             class_is_jewel |= class.contains("Jewel");
-        } else if !line.starts_with("Rarity:") {
+        } else if let Some(rarity) = line.strip_prefix("Rarity:") {
+            is_magic = rarity.trim().eq_ignore_ascii_case("MAGIC");
+        } else {
             header.push(line);
         }
+    }
+    if is_magic {
+        return class_is_jewel || header.first().is_some_and(|name| is_magic_jewel_name(name));
     }
     class_is_jewel
         || header.iter().any(|line| {

@@ -61,6 +61,7 @@ function renderTree(allocated: readonly number[]): FakeCanvas {
     createElement(TreeTab, {
       allocated,
       buildRevision: 0,
+      game: "poe1",
       hasBuild: true,
       onPreviewNode: undefined,
       onToggleNode: noop,
@@ -108,6 +109,7 @@ describe("tree toolbar allocated points", () => {
         allocated: [4, 1, 65_536, 65_537],
         allocationCounts: { ascendancy: 0, points: 3, total: 4 },
         buildRevision: 0,
+        game: "poe1",
         hasBuild: true,
         onPreviewNode: undefined,
         onToggleNode: noop,

@@ -4,10 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Game, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
 import { useEffect, useMemo } from "react";
 import type { RefObject } from "react";
-import type { TreeGraphView } from "../backend/types";
 import { drawTree } from "./draw/tree-draw";
 
 interface TreeDrawing {
@@ -16,6 +16,7 @@ interface TreeDrawing {
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId: number | undefined;
   readonly hoverId: number | undefined;
+  readonly game: Game;
   readonly jewelRadii: ReadonlyMap<number, number>;
   /** The unallocated nodes of the previewed path, from the allocated side to the target. */
   readonly path: readonly number[];
@@ -30,7 +31,7 @@ function useTreeDrawing(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   drawing: TreeDrawing,
 ): void {
-  const { tree, allocated, matches, currentMatchId, hoverId, jewelRadii, path, view, size } =
+  const { tree, allocated, matches, currentMatchId, hoverId, game, jewelRadii, path, view, size } =
     drawing;
   const { weaponSet1, weaponSet2 } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
@@ -53,6 +54,7 @@ function useTreeDrawing(
     drawTree(ctx, {
       allocated: allocatedSet,
       currentMatchId,
+      game,
       graph: tree,
       hoverId,
       jewelRadii,
@@ -72,6 +74,7 @@ function useTreeDrawing(
     matches,
     currentMatchId,
     hoverId,
+    game,
     jewelRadii,
     path,
     pathSet,

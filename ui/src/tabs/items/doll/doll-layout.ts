@@ -21,7 +21,15 @@ const DOLL_CELLS: readonly DollCell[] = [
   { column: 3, row: 3, slot: "Boots" },
 ];
 
-const SWAP_SLOTS: readonly string[] = ["Weapon 1 Swap", "Weapon 2 Swap"];
+const SWAP_SLOTS: ReadonlySet<string> = new Set(["Weapon 1 Swap", "Weapon 2 Swap"]);
+
+/** The slot that a cell shows. Weapon set II shows the swap weapons in the weapon cells. */
+function cellSlot(slot: string, useSecondWeaponSet: boolean): string {
+  if (useSecondWeaponSet && (slot === "Weapon 1" || slot === "Weapon 2")) {
+    return `${slot} Swap`;
+  }
+  return slot;
+}
 
 const CONSUMABLE_SLOT = /^(?:Flask|Charm) \d+$/u;
 
@@ -29,9 +37,9 @@ const CONSUMABLE_SLOT = /^(?:Flask|Charm) \d+$/u;
 function isPlacedSlot(slot: string): boolean {
   return (
     DOLL_CELLS.some((cell) => cell.slot === slot) ||
-    SWAP_SLOTS.includes(slot) ||
+    SWAP_SLOTS.has(slot) ||
     CONSUMABLE_SLOT.test(slot)
   );
 }
 
-export { CONSUMABLE_SLOT, DOLL_CELLS, SWAP_SLOTS, isPlacedSlot };
+export { CONSUMABLE_SLOT, DOLL_CELLS, cellSlot, isPlacedSlot };

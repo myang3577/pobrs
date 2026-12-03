@@ -25,7 +25,7 @@ function ItemCard({ raw, label = "Item card" }: ItemCardProps): JSX.Element {
     <article className={`item-card item-card-${item.rarity.toLowerCase()}`} aria-label={label}>
       <header className="item-card-header">
         <div className="item-card-name">{item.name}</div>
-        {item.baseType !== null && <div className="item-card-base">{item.baseType}</div>}
+        {item.baseType !== undefined && <div className="item-card-base">{item.baseType}</div>}
       </header>
       {hasStats && (
         <ul className="item-card-block" aria-label="Item stats">

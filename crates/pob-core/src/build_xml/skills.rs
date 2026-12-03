@@ -57,6 +57,17 @@ fn read_group(node: Node<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
     })
 }
 
+/// Parses a number like Lua `tonumber` and keeps it only when it is a whole number that fits.
+fn integral_i32(value: &str) -> Option<i32> {
+    let number: f64 = value.parse().ok()?;
+    let in_range = number >= f64::from(i32::MIN) && number <= f64::from(i32::MAX);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the value is integral and in range"
+    )]
+    (number.is_finite() && number.fract() == 0.0 && in_range).then_some(number as i32)
+}
+
 fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
     Ok(GemSpec {
         name_spec: text(node, "nameSpec").unwrap_or_default(),
@@ -66,7 +77,7 @@ fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         level: parse(node, "level")?,
         // Upstream reads `tonumber(corruptLevel) or 0`, so a malformed value is not an error.
         corrupt_level: text(node, "corruptLevel")
-            .and_then(|value| value.trim().parse().ok())
+            .and_then(|value| integral_i32(value.trim()))
             .unwrap_or(0),
         corrupted: flag(node, "corrupted", false),
         quality: parse(node, "quality")?,
@@ -124,7 +135,7 @@ mod tests {
         let gems = &doc.skill_sets[0].groups[0].gems;
         assert_eq!(
             gems.iter().map(|g| g.corrupt_level).collect::<Vec<_>>(),
-            [0, 0, 0]
+            [1, 0, 0]
         );
         assert_eq!(
             gems.iter().map(|g| g.corrupted).collect::<Vec<_>>(),

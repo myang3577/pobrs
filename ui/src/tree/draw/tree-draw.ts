@@ -8,6 +8,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
+import type {
+  Game,
+  TreeArcView,
+  TreeGraphView,
+  TreeNodeKind,
+  TreeNodeView,
+} from "../../backend/types";
 import { NODE_RADIUS, arcIndex, arcKey, arcSweep, isOffscreen, project } from "../tree-geometry";
 import {
   NO_WEAPON_SETS,
@@ -17,7 +24,6 @@ import {
   weaponSetStyle,
 } from "./weapon-sets";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
-import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
@@ -58,6 +64,7 @@ interface DrawState {
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId?: number | undefined;
   readonly hoverId: number | undefined;
+  readonly game: Game;
   /** The radius of the jewel in each socket node, by node ID. */
   readonly jewelRadii: ReadonlyMap<number, number>;
   /** The unallocated nodes of the previewed path. */
@@ -272,7 +279,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   strokePath(ctx, edges.set2, WEAPON_SET_COLORS[2].edge, 2.5);
   strokePath(ctx, edges.preview, COLORS.path, 3);
   drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes), state.view, state.size);
-  const rings = jewelRings(state.nodeById, state.jewelRadii, state.hoverId);
+  const rings = jewelRings(state.game, state.nodeById, state.jewelRadii, state.hoverId);
   drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
 }
 

@@ -75,6 +75,7 @@ function renderTree(): FakeCanvas {
     createElement(TreeTab, {
       allocated: [],
       buildRevision: 0,
+      game: "poe1",
       hasBuild: true,
       onPreviewNode: undefined,
       onToggleNode: vi.fn<(nodeId: number) => void>(),

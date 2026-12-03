@@ -7,7 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { CONSUMABLE_SLOT, DOLL_CELLS, SWAP_SLOTS, isPlacedSlot } from "./doll-layout";
+import { CONSUMABLE_SLOT, DOLL_CELLS, cellSlot, isPlacedSlot } from "./doll-layout";
 import type { CSSProperties, JSX } from "react";
 import { DollSlot } from "./DollSlot";
 import { ItemCard } from "../card/ItemCard";
@@ -17,7 +17,7 @@ import { useState } from "react";
 interface PaperDollProps {
   readonly items: readonly ItemView[];
   readonly selected: ItemView | undefined;
-  /** Whether weapon set II is active. The swap weapons show then. */
+  /** Whether weapon set II is active. The swap weapons show in the weapon cells then. */
   readonly useSecondWeaponSet: boolean;
   readonly onSelect: (slot: string) => void;
 }
@@ -26,7 +26,8 @@ const NO_STYLE: CSSProperties = {};
 
 /**
  * Equipment grid like the PoB item tab: weapons, armour, and jewellery in place, then flasks and
- * charms, and the swap weapons when weapon set II is active. Hover or focus shows the item card.
+ * charms. Weapon set II shows the swap weapons in the weapon cells. Hover or focus shows the item
+ * card.
  */
 function PaperDoll({ items, selected, useSecondWeaponSet, onSelect }: PaperDollProps): JSX.Element {
   const [preview, setPreview] = useState<ItemView>();
@@ -54,17 +55,12 @@ function PaperDoll({ items, selected, useSecondWeaponSet, onSelect }: PaperDollP
     <div className="paper-doll" role="group" aria-label="Equipment">
       <div className="doll-grid">
         {DOLL_CELLS.map(({ slot, column, row }) =>
-          renderSlot(slot, { gridColumn: column, gridRow: row }),
+          renderSlot(cellSlot(slot, useSecondWeaponSet), { gridColumn: column, gridRow: row }),
         )}
       </div>
       {consumables.length > 0 && (
         <div className="doll-strip" role="group" aria-label="Flasks and charms">
           {consumables.map(({ slot }) => renderSlot(slot, NO_STYLE))}
-        </div>
-      )}
-      {useSecondWeaponSet && (
-        <div className="doll-strip" role="group" aria-label="Swap weapons">
-          {SWAP_SLOTS.map((slot) => renderSlot(slot, NO_STYLE))}
         </div>
       )}
       {others.length > 0 && (

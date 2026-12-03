@@ -55,43 +55,67 @@ const MOD_SUFFIX = /\s+\((?<kind>crafted|fractured|enchant|implicit)\)\s*$/iu;
 const KEY_VALUE = /^(?<key>[A-Za-z][A-Za-z ]*?):\s*(?<value>.*)$/u;
 const VARIANT_TAG = /\{variant:(?<list>[\d,]+)\}/u;
 const REQUIRES = /^Requires\s+(?<list>.+)$/u;
+// Standalone influence marker lines of PoB item text.
+const INFLUENCE_LINE =
+  /^(?:Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds) Item$/u;
 const FLAG_LINES = new Set(["Corrupted", "Mirrored", "Split", "Unidentified"]);
 const PROPERTY_KEYS = new Set([
   "Armour",
   "Attacks per Second",
   "Block",
   "Chance to Block",
+  "Charm Slots",
   "Critical Strike Chance",
   "Energy Shield",
   "Evasion",
   "Evasion Rating",
   "Item Level",
+  "Limited to",
   "Physical Damage",
   "Elemental Damage",
   "Chaos Damage",
   "Quality",
   "Radius",
   "Sockets",
+  "Spirit",
   "Ward",
   "Weapon Range",
 ]);
 // Lines that PoB keeps in the item text but the game does not show.
 const HIDDEN_KEYS = new Set([
+  "ArmourBasePercentile",
+  "Base Variant",
   "Catalyst",
   "CatalystQuality",
+  "Cluster Jewel Node Count",
+  "Cluster Jewel Skill",
   "Crafted",
+  "EnergyShieldBasePercentile",
+  "EvasionBasePercentile",
   "Has Alt Variant",
   "Has Second Alt Variant",
+  "Intangibility",
   "Item Class",
   "League",
+  "Memory Strands",
   "Prefix",
+  "Rune",
   "Selected Alt Variant",
+  "Selected Alt Variant Five",
+  "Selected Alt Variant Four",
+  "Selected Alt Variant Three",
+  "Selected Alt Variant Two",
+  "Selected Base Variant",
   "Selected Second Alt Variant",
+  "Selected Variant Group",
+  "Selected Version",
   "Source",
   "Suffix",
   "Talisman Tier",
   "Unique ID",
   "Unreleased",
+  "Version",
+  "WardBasePercentile",
 ]);
 const KIND_TAGS: readonly ModKind[] = ["crafted", "fractured", "enchant", "implicit"];
 
@@ -169,7 +193,7 @@ function addLine(draft: Draft, raw: string): void {
   const line = raw.trim();
   const keyValue = KEY_VALUE.exec(line);
   const requires = REQUIRES.exec(line);
-  if (line === "" || SEPARATOR.test(line)) {
+  if (line === "" || SEPARATOR.test(line) || INFLUENCE_LINE.test(line)) {
     return;
   }
   if (FLAG_LINES.has(line)) {
