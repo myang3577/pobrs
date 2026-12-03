@@ -6,9 +6,11 @@ publish.workspace = true
 
 [dependencies]
 pob-core.workspace = true
+pob-data-gen.workspace = true
 pob-poe1.workspace = true
 pob-poe2.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

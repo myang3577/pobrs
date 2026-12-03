@@ -1,0 +1,138 @@
+//! Application state: loaded game bundles, active game, and active build.
+
+use pob_core::build_xml::BuildDocument;
+use pob_core::{Game, GameInfo};
+use pob_poe1::Poe1Engine;
+use pob_poe2::Poe2Engine;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    AppError, BuildSummary, GameBundle, UnifiedCalcOutput, evaluate_build, import_build_input,
+};
+
+/// Snapshot of application status exposed to the desktop UI and CLI tools.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppStatus {
+    /// Currently selected game.
+    pub active_game: Game,
+    /// Metadata for the `PoE` 1 engine.
+    pub poe1: GameInfo,
+    /// Metadata for the `PoE` 2 engine.
+    pub poe2: GameInfo,
+    /// Games with loaded game data.
+    pub loaded_games: Vec<Game>,
+    /// Summary of the active build.
+    pub active_build: Option<BuildSummary>,
+}
+
+/// Result of importing a build.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuildImport {
+    /// Metadata of the imported build.
+    pub summary: BuildSummary,
+    /// Calculated stats. `None` when the game data of the build is not loaded.
+    pub output: Option<UnifiedCalcOutput>,
+}
+
+/// Top-level application state holding both games.
+#[derive(Debug)]
+pub struct AppState {
+    active_game: Game,
+    poe1: Poe1Engine,
+    poe2: Poe2Engine,
+    poe1_bundle: Option<GameBundle>,
+    poe2_bundle: Option<GameBundle>,
+    build: Option<(BuildDocument, BuildSummary)>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AppState {
+    /// Creates a state with no game data and no build, targeting Path of Exile 1.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            active_game: Game::Poe1,
+            poe1: Poe1Engine::new(),
+            poe2: Poe2Engine::new(),
+            poe1_bundle: None,
+            poe2_bundle: None,
+            build: None,
+        }
+    }
+
+    /// Returns the currently active game.
+    #[must_use]
+    pub const fn active_game(&self) -> Game {
+        self.active_game
+    }
+
+    /// Switches the active game.
+    pub fn switch_game(&mut self, game: Game) -> AppStatus {
+        self.active_game = game;
+        self.status()
+    }
+
+    /// Stores a game bundle. It replaces the bundle of the same game.
+    pub fn load_bundle(&mut self, bundle: GameBundle) {
+        match bundle.game {
+            Game::Poe1 => self.poe1_bundle = Some(bundle),
+            Game::Poe2 => self.poe2_bundle = Some(bundle),
+        }
+    }
+
+    /// Returns the loaded bundle of a game.
+    #[must_use]
+    pub const fn bundle(&self, game: Game) -> Option<&GameBundle> {
+        match game {
+            Game::Poe1 => self.poe1_bundle.as_ref(),
+            Game::Poe2 => self.poe2_bundle.as_ref(),
+        }
+    }
+
+    /// Returns the active build.
+    #[must_use]
+    pub fn active_build(&self) -> Option<&BuildDocument> {
+        self.build.as_ref().map(|(doc, _)| doc)
+    }
+
+    /// Imports build XML or a share code, makes it the active build, and switches to its game.
+    ///
+    /// The build is calculated when the game data of its game is loaded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input cannot be imported or calculated. The active build and game
+    /// stay unchanged in that case.
+    pub fn import_build(&mut self, input: &str) -> Result<BuildImport, AppError> {
+        let doc = import_build_input(input)?;
+        let output = self
+            .bundle(doc.game)
+            .map(|bundle| evaluate_build(&doc, bundle))
+            .transpose()?;
+        let summary = BuildSummary::from_document(&doc);
+        self.active_game = doc.game;
+        self.build = Some((doc, summary.clone()));
+        Ok(BuildImport { summary, output })
+    }
+
+    /// Returns the current application status snapshot.
+    #[must_use]
+    pub fn status(&self) -> AppStatus {
+        let loaded_games = [Game::Poe1, Game::Poe2]
+            .into_iter()
+            .filter(|&game| self.bundle(game).is_some())
+            .collect();
+        AppStatus {
+            active_game: self.active_game,
+            poe1: self.poe1.info(),
+            poe2: self.poe2.info(),
+            loaded_games,
+            active_build: self.build.as_ref().map(|(_, summary)| summary.clone()),
+        }
+    }
+}

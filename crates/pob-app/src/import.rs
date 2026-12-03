@@ -1,0 +1,52 @@
+//! Build import from XML or share codes.
+
+use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
+use pob_core::codec::decode_share_code;
+use serde::{Deserialize, Serialize};
+
+use crate::AppError;
+
+/// Identifying metadata of an imported build.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildSummary {
+    /// Game of the build.
+    pub game: Game,
+    /// Class name.
+    pub class_name: Option<String>,
+    /// Ascendancy name.
+    pub ascend_class_name: Option<String>,
+    /// Character level.
+    pub level: u32,
+    /// Upstream target version, for example `3_0`.
+    pub target_version: Option<String>,
+}
+
+impl BuildSummary {
+    /// Reads the summary from a parsed build.
+    #[must_use]
+    pub fn from_document(doc: &BuildDocument) -> Self {
+        Self {
+            game: doc.game,
+            class_name: doc.meta.class_name.clone(),
+            ascend_class_name: doc.meta.ascend_class_name.clone(),
+            level: doc.meta.level,
+            target_version: doc.meta.target_version.clone(),
+        }
+    }
+}
+
+/// Parses build XML, or a `PoB` share code when the text does not start with `<`.
+///
+/// # Errors
+///
+/// Returns [`AppError::ShareCode`] if a share code cannot be decoded, and
+/// [`AppError::BuildXml`] if the XML is not a valid build.
+pub fn import_build_input(input: &str) -> Result<BuildDocument, AppError> {
+    let trimmed = input.trim();
+    if trimmed.starts_with('<') {
+        return Ok(BuildDocument::parse(trimmed)?);
+    }
+    let xml = decode_share_code(trimmed).map_err(AppError::ShareCode)?;
+    Ok(BuildDocument::parse(&xml)?)
+}

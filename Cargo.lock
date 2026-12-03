@@ -2289,9 +2289,11 @@ name = "pob-app"
 version = "0.1.0"
 dependencies = [
  "pob-core",
+ "pob-data-gen",
  "pob-poe1",
  "pob-poe2",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2320,6 +2322,7 @@ version = "0.1.0"
 dependencies = [
  "pob-app",
  "pob-core",
+ "pob-data-gen",
  "serde",
  "serde_json",
 ]
@@ -2349,6 +2352,7 @@ version = "0.1.0"
 dependencies = [
  "pob-app",
  "pob-core",
+ "serde",
  "tauri",
  "tauri-build",
 ]

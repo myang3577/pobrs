@@ -1,0 +1,63 @@
+//! Application errors.
+
+use std::fmt;
+
+use pob_core::Game;
+use pob_core::build_xml::BuildXmlError;
+use pob_core::codec::CodecError;
+
+/// Reason an application operation failed.
+#[derive(Debug)]
+pub enum AppError {
+    /// The input is neither build XML nor a valid share code.
+    ShareCode(CodecError),
+    /// The build XML cannot be parsed.
+    BuildXml(BuildXmlError),
+    /// A game data file cannot be loaded.
+    Bundle(String),
+    /// No game bundle is loaded for the game of the build.
+    BundleNotLoaded(Game),
+    /// The build and the bundle belong to different games.
+    GameMismatch {
+        /// Game of the build.
+        build: Game,
+        /// Game of the bundle.
+        bundle: Game,
+    },
+    /// The calculation engine rejected the build.
+    Calc(String),
+}
+
+impl fmt::Display for AppError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ShareCode(err) => write!(f, "invalid share code: {err}"),
+            Self::BuildXml(err) => write!(f, "invalid build XML: {err}"),
+            Self::Bundle(message) => write!(f, "cannot load game data: {message}"),
+            Self::BundleNotLoaded(game) => write!(f, "no game data loaded for {game}"),
+            Self::GameMismatch { build, bundle } => {
+                write!(
+                    f,
+                    "cannot calculate a {build} build with {bundle} game data"
+                )
+            }
+            Self::Calc(message) => write!(f, "calculation failed: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for AppError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ShareCode(err) => Some(err),
+            Self::BuildXml(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<BuildXmlError> for AppError {
+    fn from(err: BuildXmlError) -> Self {
+        Self::BuildXml(err)
+    }
+}

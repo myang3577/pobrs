@@ -1,0 +1,147 @@
+//! Argument handling of the `pob-parity` binary.
+
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use pob_core::Game;
+
+use crate::verify::{VerifyOptions, render_markdown, verify_corpus};
+use crate::{GoldenSnapshot, ParityTolerance, build_scorecard, compare_snapshot, supports_game};
+
+const USAGE: &str = "usage: pob-parity [self-check <golden.json> | verify --corpus <dir> \
+    --data <dir> [--game poe1|poe2|all] [--json <file>] [--markdown <file>] \
+    [--fail-under <percent>]]";
+
+/// Text to print and whether the command succeeded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CliOutcome {
+    /// Text for standard output.
+    pub text: String,
+    /// `false` when the process must exit with a failure code.
+    pub success: bool,
+}
+
+impl CliOutcome {
+    fn ok(text: String) -> Self {
+        Self {
+            text,
+            success: true,
+        }
+    }
+}
+
+/// Runs the command line.
+///
+/// # Errors
+///
+/// Returns a message for invalid arguments and unreadable inputs or outputs.
+pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
+    match args {
+        [] => {
+            let poe1 = supports_game(Game::Poe1);
+            let poe2 = supports_game(Game::Poe2);
+            Ok(CliOutcome::ok(format!(
+                "pob-parity ready (poe1={poe1}, poe2={poe2})"
+            )))
+        }
+        [cmd, path] if cmd == "self-check" => run_self_check(Path::new(path)).map(CliOutcome::ok),
+        [cmd, rest @ ..] if cmd == "verify" => run_verify(rest),
+        _ => Err(USAGE.to_owned()),
+    }
+}
+
+fn run_self_check(path: &Path) -> Result<String, String> {
+    let golden = GoldenSnapshot::from_path(path)?;
+    let report = compare_snapshot(&golden, &golden.output, ParityTolerance::default());
+    let scorecard = build_scorecard(vec![report]);
+    serde_json::to_string_pretty(&scorecard)
+        .map_err(|err| format!("failed to serialize scorecard: {err}"))
+}
+
+/// Parsed arguments of `verify`.
+struct VerifyArgs {
+    options: VerifyOptions,
+    json: Option<PathBuf>,
+    markdown: Option<PathBuf>,
+    fail_under: Option<f64>,
+}
+
+fn parse_games(value: &str) -> Result<Vec<Game>, String> {
+    if value == "all" {
+        return Ok(vec![Game::Poe1, Game::Poe2]);
+    }
+    value
+        .parse::<Game>()
+        .map(|game| vec![game])
+        .map_err(|err| err.to_string())
+}
+
+fn parse_verify_args(args: &[OsString]) -> Result<VerifyArgs, String> {
+    let mut corpus = None;
+    let mut data = None;
+    let mut games = vec![Game::Poe1, Game::Poe2];
+    let (mut json, mut markdown, mut fail_under) = (None, None, None);
+    let mut iter = args.iter();
+    while let Some(flag) = iter.next() {
+        let value = iter
+            .next()
+            .ok_or_else(|| format!("missing value for {}\n{USAGE}", flag.to_string_lossy()))?;
+        match flag.to_str() {
+            Some("--corpus") => corpus = Some(PathBuf::from(value)),
+            Some("--data") => data = Some(PathBuf::from(value)),
+            Some("--json") => json = Some(PathBuf::from(value)),
+            Some("--markdown") => markdown = Some(PathBuf::from(value)),
+            Some("--game") => games = parse_games(&value.to_string_lossy())?,
+            Some("--fail-under") => {
+                let text = value.to_string_lossy();
+                fail_under = Some(
+                    text.parse::<f64>()
+                        .map_err(|_| format!("invalid --fail-under value '{text}'"))?,
+                );
+            }
+            _ => {
+                return Err(format!(
+                    "unknown argument {}\n{USAGE}",
+                    flag.to_string_lossy()
+                ));
+            }
+        }
+    }
+    let options = VerifyOptions {
+        corpus: corpus.ok_or_else(|| format!("missing --corpus\n{USAGE}"))?,
+        data: data.ok_or_else(|| format!("missing --data\n{USAGE}"))?,
+        games,
+        tolerance: ParityTolerance::default(),
+    };
+    Ok(VerifyArgs {
+        options,
+        json,
+        markdown,
+        fail_under,
+    })
+}
+
+fn write_file(path: &Path, text: &str) -> Result<(), String> {
+    fs::write(path, text).map_err(|err| format!("failed to write {}: {err}", path.display()))
+}
+
+fn run_verify(args: &[OsString]) -> Result<CliOutcome, String> {
+    let args = parse_verify_args(args)?;
+    let report = verify_corpus(&args.options)?;
+    let markdown = render_markdown(&report);
+    if let Some(path) = &args.json {
+        let json = serde_json::to_string_pretty(&report)
+            .map_err(|err| format!("failed to serialize report: {err}"))?;
+        write_file(path, &format!("{json}\n"))?;
+    }
+    if let Some(path) = &args.markdown {
+        write_file(path, &markdown)?;
+    }
+    let coverage = report.mean_coverage_percent();
+    let meets_threshold = args.fail_under.is_none_or(|min| coverage >= min);
+    Ok(CliOutcome {
+        text: markdown,
+        success: report.is_clean() && meets_threshold,
+    })
+}

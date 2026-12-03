@@ -1,9 +1,11 @@
 //! Differential parity verification against golden Lua `PoB` 1 and `PoB` 2 snapshots.
 
+pub mod cli;
 pub mod diff;
 pub mod snapshot;
+pub mod verify;
 
-use pob_app::AppSession;
+use pob_app::AppState;
 use pob_core::Game;
 
 pub use diff::{
@@ -15,7 +17,7 @@ pub use snapshot::{GoldenSnapshot, StatValue};
 /// Checks whether the application session can target the requested game.
 #[must_use]
 pub fn supports_game(game: Game) -> bool {
-    let mut session = AppSession::new();
+    let mut session = AppState::new();
     session.switch_game(game).active_game == game
 }
 
