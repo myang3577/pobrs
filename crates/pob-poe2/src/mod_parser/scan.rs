@@ -3,8 +3,17 @@
 /// Finds the phrase in `table` that starts first in `line`. Ties go to the longest end, then
 /// to the longest phrase. Returns the entry value and the line with the phrase removed.
 pub(super) fn scan<'t, T>(line: &str, table: &'t [(&str, T)]) -> Option<(&'t T, String)> {
+    scan_tables(line, &[table])
+}
+
+/// Like `scan`, but picks the earliest and longest match across several tables. On a full tie
+/// the first table wins.
+pub(super) fn scan_tables<'t, T>(
+    line: &str,
+    tables: &[&'t [(&str, T)]],
+) -> Option<(&'t T, String)> {
     let mut best: Option<(usize, usize, usize, &'t T)> = None;
-    for (phrase, value) in table {
+    for (phrase, value) in tables.iter().flat_map(|table| table.iter()) {
         let Some(start) = line.find(phrase) else {
             continue;
         };

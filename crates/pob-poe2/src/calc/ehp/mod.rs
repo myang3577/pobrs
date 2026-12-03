@@ -448,18 +448,20 @@ fn record_ehp(
     };
     let enemy_skill_time = enemy_skill_time(env);
     out.set("enemySkillTime", enemy_skill_time);
+    // Upstream computes these without a finite check. Infinite values are not stored.
+    let total_hits = mitigated_hits / (1.0 - configured_not_hit / 100.0);
+    let survival = total_hits * enemy_skill_time;
     if mitigated_hits.is_finite() && configured_not_hit < 100.0 {
-        let total_hits = mitigated_hits / (1.0 - configured_not_hit / 100.0);
         let ehp = total_hits * total_damage;
         out.set("NumberOfMitigatedDamagingHits", mitigated_hits);
         if total_hits.is_finite() && ehp.is_finite() {
             out.set("TotalNumberOfHits", total_hits);
             out.set("TotalEHP", ehp);
-            out.set("EHPSurvivalTime", total_hits * enemy_skill_time);
-            if track_recoup {
-                recoup::record_recoup(env, out, &recoupable);
-            }
+            out.set("EHPSurvivalTime", survival);
         }
+    }
+    if track_recoup {
+        recoup::record_recoup(env, out, &recoupable, (mitigated_hits, survival));
     }
 }
 

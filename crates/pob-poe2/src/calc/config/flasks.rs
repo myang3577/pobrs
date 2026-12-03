@@ -6,7 +6,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModList, ModStore, ModType};
 
 use super::super::buffs::merge_mod;
 use super::super::defence::charm_limits;
-use super::super::items::{ActiveConsumable, ConsumableKind, ConsumableRarity};
+use super::super::items::{ActiveConsumable, ConsumableKind, ConsumableRarity, FlaskInputs};
 use super::super::setup::Env;
 
 fn slot_order(slot: &str) -> u32 {
@@ -80,11 +80,15 @@ fn flask_recovery_per_sec(
     env: &Env,
     flask: &ActiveConsumable,
     kind: &str,
-    effect_inc: f64,
+    inputs: FlaskInputs,
     cfg: &EvalConfig,
 ) -> f64 {
-    let flask_dur_inc = env.db.sum(ModType::Inc, &["FlaskDuration"], cfg);
-    let flask_total_rate_inc = env.db.sum(ModType::Inc, &["FlaskRecoveryRate"], cfg);
+    let FlaskInputs {
+        effect_inc,
+        duration_inc: flask_dur_inc,
+        total_rate_inc: flask_total_rate_inc,
+        ..
+    } = inputs;
     let rec_stat = format!("Flask{kind}Recovery");
     let rate_stat = format!("Flask{kind}RecoveryRate");
     let flask_rec_inc = env.db.sum(ModType::Inc, &[&rec_stat], cfg);
@@ -111,7 +115,7 @@ fn flask_recovery_per_sec(
     total / dur
 }
 
-fn flask_recovery_mods(env: &Env, flask: &ActiveConsumable, effect_inc: f64) -> Vec<Mod> {
+fn flask_recovery_mods(env: &Env, flask: &ActiveConsumable, inputs: FlaskInputs) -> Vec<Mod> {
     let cfg = EvalConfig::default();
     let Some(kind) = recovery_kind_name(flask) else {
         return Vec::new();
@@ -122,7 +126,7 @@ fn flask_recovery_mods(env: &Env, flask: &ActiveConsumable, effect_inc: f64) -> 
     {
         return Vec::new();
     }
-    let per_sec = flask_recovery_per_sec(env, flask, kind, effect_inc, &cfg);
+    let per_sec = flask_recovery_per_sec(env, flask, kind, inputs, &cfg);
     let source = format!("Item:{}", flask.title);
     let mut out = Vec::new();
     if !env.db.flag(&[&format!("{kind}FlaskDoesNotApply")], &cfg) {
@@ -169,7 +173,8 @@ fn flask_effect_mod(flask: &ActiveConsumable, effect_inc: f64, effect_inc_magic:
     (1.0 + flask_effect_inc / 100.0).max(0.0)
 }
 
-fn flask_effect_inputs(env: &Env) -> Option<(f64, f64)> {
+/// Reads the flask mods of the player. `None` when no flask applies.
+fn read_flask_inputs(env: &Env) -> Option<FlaskInputs> {
     if env.gear.active_flasks.is_empty() {
         return None;
     }
@@ -181,11 +186,14 @@ fn flask_effect_inputs(env: &Env) -> Option<(f64, f64)> {
         actor: Some("player".to_owned()),
         ..EvalConfig::default()
     };
-    Some((
-        env.db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg),
-        env.db
+    Some(FlaskInputs {
+        effect_inc: env.db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg),
+        effect_inc_magic: env
+            .db
             .sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg),
-    ))
+        duration_inc: env.db.sum(ModType::Inc, &["FlaskDuration"], &cfg),
+        total_rate_inc: env.db.sum(ModType::Inc, &["FlaskRecoveryRate"], &cfg),
+    })
 }
 
 fn sorted_flasks(env: &Env) -> Vec<ActiveConsumable> {
@@ -232,7 +240,14 @@ fn collect_flask_buffs(
 ///
 /// Runs before auras and Onslaught, which read the flask conditions.
 pub(super) fn apply_active_flasks_buffs(env: &mut Env) {
-    let Some((effect_inc, effect_inc_magic)) = flask_effect_inputs(env) else {
+    let inputs = read_flask_inputs(env);
+    env.gear.flask_inputs = inputs;
+    let Some(FlaskInputs {
+        effect_inc,
+        effect_inc_magic,
+        ..
+    }) = inputs
+    else {
         return;
     };
     let cannot_life = env
@@ -261,18 +276,27 @@ pub(super) fn apply_active_flasks_buffs(env: &mut Env) {
 
 /// Applies the recovery-only flask pass after buffs (`CalcPerform.lua:2948`).
 pub(super) fn apply_active_flasks_recovery(env: &mut Env) {
-    let Some((effect_inc, effect_inc_magic)) = flask_effect_inputs(env) else {
+    // The effect and duration mods come from before the skill buffs, as upstream reads them.
+    let Some(inputs) = env.gear.flask_inputs else {
         return;
     };
+    let cfg = EvalConfig::default();
+    if env.db.flag(&["FlasksDoNotApplyToPlayer"], &cfg) {
+        return;
+    }
+    let cannot_life = env.db.flag(&["CannotRecoverLifeOutsideLeech"], &cfg);
     let mut buffs: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     for flask in &sorted_flasks(env) {
-        let rec_mods = flask_recovery_mods(env, flask, effect_inc);
+        if flask.kind == ConsumableKind::Life && cannot_life {
+            continue;
+        }
+        let rec_mods = flask_recovery_mods(env, flask, inputs);
         let rec_key = if flask.kind == ConsumableKind::Life {
             "LifeFlask"
         } else {
             "ManaFlask"
         };
-        let effect_mod = flask_effect_mod(flask, effect_inc, effect_inc_magic);
+        let effect_mod = flask_effect_mod(flask, inputs.effect_inc, inputs.effect_inc_magic);
         push_scaled_buff(env, &rec_mods, effect_mod, &mut buffs, rec_key.to_owned());
     }
     for mods in buffs.into_values() {

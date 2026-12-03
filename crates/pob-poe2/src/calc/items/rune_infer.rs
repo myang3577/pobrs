@@ -54,12 +54,13 @@ impl SocketedEffects {
         effects
     }
 
-    /// Effect modifier of one augment type as a fraction.
-    fn modifier(&self, kind: &str) -> f64 {
-        let specific = if kind == "SoulCore" {
-            self.soul_core
-        } else {
-            self.rune
+    /// Effect modifier of one augment type as a fraction. A line of unknown type only gets the
+    /// general effect (`ApplySocketedRuneDisplayScalars`).
+    pub(super) fn modifier(&self, kind: Option<&str>) -> f64 {
+        let specific = match kind {
+            Some("SoulCore") => self.soul_core,
+            Some("Rune") => self.rune,
+            _ => 0.0,
         };
         (self.augment + specific) / 100.0
     }
@@ -229,7 +230,7 @@ pub(super) fn group_runes(
             .map(move |slot| (rune, slot))
     });
     for (rune, slot) in fitting {
-        let modifier = effects.modifier(&slot.kind);
+        let modifier = effects.modifier(Some(&slot.kind));
         for line in &slot.lines {
             let (key, values) = scaled_parts(line, modifier);
             let entries = grouped.entry(key).or_default();

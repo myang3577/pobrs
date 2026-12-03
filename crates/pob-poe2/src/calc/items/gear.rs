@@ -37,6 +37,22 @@ pub(in crate::calc) struct Gear {
     pub active_flasks: Vec<ActiveConsumable>,
     /// Active charms (`slot.active == true`) in slot order.
     pub active_charms: Vec<ActiveConsumable>,
+    /// Flask effect and duration mods, read before skill buffs. `None` until the flask buff pass.
+    pub flask_inputs: Option<FlaskInputs>,
+}
+
+/// Flask mods that upstream reads once, before skill buffs change the mod database
+/// (`CalcPerform.lua:1580-1588`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(in crate::calc) struct FlaskInputs {
+    /// Increased flask effect of the player.
+    pub effect_inc: f64,
+    /// Increased effect of magic utility flasks of the player.
+    pub effect_inc_magic: f64,
+    /// Increased flask duration.
+    pub duration_inc: f64,
+    /// Increased flask recovery rate.
+    pub total_rate_inc: f64,
 }
 
 /// Unscaled attribute requirements of one equipped item slot (`Item.lua:2876-2894`).

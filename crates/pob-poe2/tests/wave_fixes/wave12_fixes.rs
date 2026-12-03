@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 const TREE: &str = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
 
-fn life_flask() -> Value {
+pub(super) fn life_flask() -> Value {
     json!({
         "name": "Ultimate Life Flask", "item_type": "Flask", "sub_type": "Life", "tags": [],
         "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
@@ -82,21 +82,28 @@ fn w12_p2_6_summon_skill_still_needs_a_shield() -> Result<(), String> {
     Ok(())
 }
 
-fn rune_data(bases: &Value) -> Value {
+pub(super) fn rune_data(bases: &Value, extra_runes: &[Value]) -> Value {
+    let mut runes = vec![json!({
+        "name": "Perfect Mind Rune",
+        "slots": [{ "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
+                    "bonded": ["5% increased maximum Mana"] }]
+    })];
+    runes.extend_from_slice(extra_runes);
     json!({
         "game": "poe2", "upstream_commit": "t", "gems": [], "skills": [], "bases": bases,
-        "runes": [{
-            "name": "Perfect Mind Rune",
-            "slots": [{ "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
-                        "bonded": ["5% increased maximum Mana"] }]
-        }]
+        "runes": runes
     })
 }
 
 fn eval_wand(item_text: &str) -> Result<CalcOutput, String> {
+    eval_wand_with(item_text, &[])
+}
+
+/// Evaluates a build with one wand in `Weapon 1`. `extra_runes` join the rune table.
+pub(super) fn eval_wand_with(item_text: &str, extra_runes: &[Value]) -> Result<CalcOutput, String> {
     let bases = json!([{ "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false }]);
-    let data = serde_json::from_value(rune_data(&bases)).map_err(|e| e.to_string())?;
+    let data = serde_json::from_value(rune_data(&bases, extra_runes)).map_err(|e| e.to_string())?;
     let tree = serde_json::from_str(TREE).map_err(|e| e.to_string())?;
     let xml = format!(
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
@@ -117,7 +124,7 @@ fn wand_text(runes: &str, rune_lines: &str) -> String {
     )
 }
 
-fn fire(out: &CalcOutput) -> Result<f64, String> {
+pub(super) fn fire(out: &CalcOutput) -> Result<f64, String> {
     num(out, "FireResistTotal")
 }
 
@@ -144,10 +151,11 @@ fn w12_scaled_rune_lines_are_not_scaled_twice() -> Result<(), String> {
 }
 
 #[test]
-fn w12_unknown_rune_lines_still_scale() -> Result<(), String> {
+fn w12_unknown_rune_lines_ignore_typed_effect() -> Result<(), String> {
     let empty = fire(&eval_wand(&wand_text("", ""))?)?;
-    // No rune produces this line, so the 100% effect applies to it.
+    // No rune produces this line, so it has no augment type. Upstream then applies only the
+    // general effect of socketed items, not the 100% effect of socketed runes.
     let unknown = eval_wand(&wand_text("", "{enchant}{rune}+7% to Fire Resistance\n"))?;
-    assert_eq!(fire(&unknown)?, empty + 14.0);
+    assert_eq!(fire(&unknown)?, empty + 7.0);
     Ok(())
 }

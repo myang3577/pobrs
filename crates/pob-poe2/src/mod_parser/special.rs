@@ -141,6 +141,10 @@ static SPECIALS: &[(&str, Special)] = &[
         "your speed is unaffected by slows",
         Special::Flags(&["UnaffectedBySlows"]),
     ),
+    (
+        "cannot recover life other than from leech",
+        Special::Flags(&["CannotRecoverLifeOutsideLeech", "NoLifeRegen"]),
+    ),
     ("cannot be stunned", Special::Flags(&["StunImmune"])),
     ("immune to freeze", Special::Flags(&["FreezeImmune"])),
     ("immune to chill", Special::Flags(&["ChillImmune"])),

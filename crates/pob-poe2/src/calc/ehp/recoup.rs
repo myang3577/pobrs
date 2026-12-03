@@ -72,14 +72,20 @@ fn passed_on(env: &Env, out: &CalcOutput, raw: &[f64; 3], target: usize) -> Opti
 }
 
 /// Writes the recoupable damage and the recoup recovery of every resource. `recoupable` is the
-/// damage the hit simulation took per damage type.
-pub(super) fn record_recoup(env: &Env, out: &mut CalcOutput, recoupable: &[f64; TYPE_COUNT]) {
+/// damage the hit simulation took per damage type. `hits` holds the mitigated hits to die and
+/// the survival time, which can be infinite.
+pub(super) fn record_recoup(
+    env: &Env,
+    out: &mut CalcOutput,
+    recoupable: &[f64; TYPE_COUNT],
+    hits: (f64, f64),
+) {
+    let (mitigated_hits, survival) = hits;
     for (damage, value) in TYPE_NAMES.iter().zip(recoupable) {
         out.set(&format!("{damage}RecoupableDamageTaken"), *value);
     }
-    let physical_mitigated = number(out, "NumberOfMitigatedDamagingHits")
-        * (number(out, "PhysicalTakenDamage") - number(out, "PhysicalTakenHit"));
-    let survival = number(out, "EHPSurvivalTime");
+    let physical_mitigated =
+        mitigated_hits * (number(out, "PhysicalTakenDamage") - number(out, "PhysicalTakenHit"));
     let c = cfg();
     let raw: [f64; 3] = std::array::from_fn(|idx| {
         number(
