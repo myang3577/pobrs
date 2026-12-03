@@ -164,6 +164,10 @@ fn parity_wordings_parse_like_upstream() {
             "SelfBleedDuration",
         ),
         ("20% increased Minion Duration", "Duration"),
+        (
+            "8% additional Physical Damage Reduction",
+            "PhysicalDamageReduction",
+        ),
         ("115% increased Culling Strike Threshold", "CullPercent"),
         (
             "Regenerate 5.0% of maximum Runic Ward per second during Effect",

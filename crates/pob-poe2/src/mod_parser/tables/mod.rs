@@ -308,6 +308,15 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ),
     ("life regeneration per second", n(&["LifeRegen"])),
     ("maximum block chance", n(&["BlockChanceMax"])),
+    ("physical damage reduction", n(&["PhysicalDamageReduction"])),
+    (
+        "physical damage reduction from hits",
+        n(&["PhysicalDamageReductionWhenHit"]),
+    ),
+    (
+        "elemental damage reduction",
+        n(&["ElementalDamageReduction"]),
+    ),
     (
         "second to base energy shield recharge delay",
         n(&["EnergyShieldRechargeFaster"]),
