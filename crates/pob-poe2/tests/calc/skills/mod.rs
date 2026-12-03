@@ -1,5 +1,6 @@
 //! Tests of the skills outputs of the calculation.
 
+pub(crate) mod aura_effect;
 pub(crate) mod charges;
 pub(crate) mod costs_and_buffs;
 pub(crate) mod heralds_and_quivers;
