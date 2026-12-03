@@ -281,4 +281,4 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   drawMatches(ctx, state);
 }
 
-export { COLORS, drawTree };
+export { COLORS, KIND_COLORS, drawTree };

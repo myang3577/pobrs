@@ -68,16 +68,27 @@ function removedBaselineRows(build: BuildView, baseline?: BaselineStats): CalcRo
   return rows;
 }
 
-/** Rows for every emitted stat, flag, and string, plus stats removed since the baseline. */
-function calcRows(build: BuildView | undefined, baseline?: BaselineStats): CalcRow[] {
+/**
+ * Rows for every emitted stat, flag, and string. Stats removed since the baseline are only listed
+ * with `includeRemoved`, so the full table shows the current build alone.
+ */
+function calcRows(
+  build: BuildView | undefined,
+  baseline?: BaselineStats,
+  includeRemoved = false,
+): CalcRow[] {
   if (build === undefined) {
     return [];
+  }
+  let removed: CalcRow[] = [];
+  if (includeRemoved) {
+    removed = removedBaselineRows(build, baseline);
   }
   return [
     ...Object.entries(build.stats).map(([name, value]) =>
       numberRow(name, value, statDelta(build.stats, baseline, name)),
     ),
-    ...removedBaselineRows(build, baseline),
+    ...removed,
     ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),
     ...Object.entries(build.strings).map(([name, value]) => textRow(name, value)),
   ];

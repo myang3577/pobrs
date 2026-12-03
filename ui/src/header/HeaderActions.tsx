@@ -9,6 +9,7 @@ import type { BuildView } from "../backend/types";
 import { HistoryButtons } from "./HistoryButtons";
 import type { JSX } from "react";
 import { NewBuildButton } from "./NewBuildButton";
+import { ShortcutsHelp } from "./ShortcutsHelp";
 
 interface HeaderActionsProps {
   readonly game: string;
@@ -53,6 +54,7 @@ function HeaderActions({
       <button type="button" onClick={onOpenImport}>
         Load Data
       </button>
+      <ShortcutsHelp />
     </div>
   );
 }

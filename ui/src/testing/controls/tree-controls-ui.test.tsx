@@ -130,3 +130,31 @@ describe("tree toolbar zoom", () => {
     expect(matchRing(canvas).x).toBeCloseTo(fit.x);
   });
 });
+
+describe("tree toolbar fit allocated", () => {
+  it("centers and zooms in on the allocated nodes, and Reset view fits the tree again", () => {
+    const canvas = renderTree([1]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Node 1" } });
+    const fit = matchRing(canvas);
+    expect(fit.x).not.toBeCloseTo(400);
+
+    fireEvent.click(screen.getByRole("button", { name: "Fit allocated" }));
+    const fitted = matchRing(canvas);
+    expect(fitted.x).toBeCloseTo(400);
+    expect(fitted.y).toBeCloseTo(300);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    expect(matchRing(canvas).x).toBeCloseTo(fit.x);
+  });
+
+  it("fits the whole tree when no node is allocated", () => {
+    const canvas = renderTree([]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Node 9" } });
+    const fit = matchRing(canvas);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Fit allocated" }));
+
+    expect(matchRing(canvas).x).toBeCloseTo(fit.x);
+  });
+});

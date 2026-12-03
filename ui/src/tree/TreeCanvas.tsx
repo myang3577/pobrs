@@ -47,6 +47,7 @@ interface TreeCanvasProps {
 interface TreeInteraction {
   readonly controls: {
     readonly handleCenterOn: (node: { readonly x: number; readonly y: number }) => void;
+    readonly handleFitAllocated: () => void;
     readonly handleReset: () => void;
     readonly handleZoomIn: () => void;
     readonly handleZoomOut: () => void;
@@ -76,7 +77,7 @@ function useTreeInteraction(
   } = props;
   const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
   const size = useCanvasSize(stageRef);
-  const { fit, view, setView, ...controls } = useTreeView(tree.nodes, size);
+  const { fit, view, setView, ...controls } = useTreeView(tree.nodes, allocated, size);
   const search = useTreeSearch(tree.nodes);
   const { handleNodeClick, pathTo } = useNodePath({
     allocated,
@@ -162,6 +163,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         onClear={search.handleClear}
         onNext={handleCenterNext}
         onReset={controls.handleReset}
+        onFitAllocated={controls.handleFitAllocated}
         onZoomIn={controls.handleZoomIn}
         onZoomOut={controls.handleZoomOut}
       />

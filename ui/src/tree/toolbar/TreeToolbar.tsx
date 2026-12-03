@@ -8,9 +8,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AllocationCounts, TreeNodeView } from "../../backend/types";
+import { useMemo, useState } from "react";
 import type { JSX } from "react";
+import { TreeLegend } from "./TreeLegend";
 import { countAllocation } from "./allocation-counts";
-import { useMemo } from "react";
 
 interface TreeToolbarProps {
   readonly query: string;
@@ -22,6 +23,7 @@ interface TreeToolbarProps {
   readonly onClear: () => void;
   readonly onNext: () => void;
   readonly onReset: () => void;
+  readonly onFitAllocated: () => void;
   readonly onZoomIn: () => void;
   readonly onZoomOut: () => void;
 }
@@ -31,42 +33,58 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
   const { query, nodes, allocated, allocationCounts, matchCount } = props;
   const fallback = useMemo(() => countAllocation(nodes, allocated), [nodes, allocated]);
   const counts = allocationCounts ?? { ...fallback, total: allocated.length };
-  const { onQuery, onClear, onNext, onReset, onZoomIn, onZoomOut } = props;
+  const { onQuery, onClear, onNext, onReset, onFitAllocated, onZoomIn, onZoomOut } = props;
+  const [legendOpen, setLegendOpen] = useState(true);
   return (
-    <div className="tree-toolbar">
-      <label>
-        Search nodes
-        <input
-          type="search"
-          placeholder="Search nodes by name or stat..."
-          value={query}
-          onChange={(event) => {
-            onQuery(event.target.value);
+    <>
+      <div className="tree-toolbar">
+        <label>
+          Search nodes
+          <input
+            type="search"
+            placeholder="Search nodes by name or stat..."
+            value={query}
+            onChange={(event) => {
+              onQuery(event.target.value);
+            }}
+          />
+        </label>
+        <button type="button" disabled={matchCount === 0} onClick={onNext}>
+          Next
+        </button>
+        <button type="button" disabled={query === ""} onClick={onClear}>
+          Clear
+        </button>
+        <button type="button" aria-label="Zoom in" onClick={onZoomIn}>
+          +
+        </button>
+        <button type="button" aria-label="Zoom out" onClick={onZoomOut}>
+          -
+        </button>
+        <button type="button" onClick={onReset}>
+          Reset view
+        </button>
+        <button type="button" title="Fit the allocated nodes" onClick={onFitAllocated}>
+          Fit allocated
+        </button>
+        <button
+          type="button"
+          aria-pressed={legendOpen}
+          onClick={() => {
+            setLegendOpen((open) => !open);
           }}
-        />
-      </label>
-      <button type="button" disabled={matchCount === 0} onClick={onNext}>
-        Next
-      </button>
-      <button type="button" disabled={query === ""} onClick={onClear}>
-        Clear
-      </button>
-      <button type="button" aria-label="Zoom in" onClick={onZoomIn}>
-        +
-      </button>
-      <button type="button" aria-label="Zoom out" onClick={onZoomOut}>
-        -
-      </button>
-      <button type="button" onClick={onReset}>
-        Reset view
-      </button>
-      <span className="tree-points">Points: {counts.points}</span>
-      <span className="tree-points">Ascendancy: {counts.ascendancy}</span>
-      <span className="muted">
-        {nodes.length} nodes · {counts.total} allocated
-        {query.trim() !== "" && ` · ${matchCount} matches`}
-      </span>
-    </div>
+        >
+          Legend
+        </button>
+        <span className="tree-points">Points: {counts.points}</span>
+        <span className="tree-points">Ascendancy: {counts.ascendancy}</span>
+        <span className="muted">
+          {nodes.length} nodes · {counts.total} allocated
+          {query.trim() !== "" && ` · ${matchCount} matches`}
+        </span>
+      </div>
+      {legendOpen && <TreeLegend />}
+    </>
   );
 }
 

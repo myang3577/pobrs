@@ -59,14 +59,14 @@ function boundsOf(nodes: readonly TreeNodeView[]): {
   };
 }
 
-/** Returns the transform that centers all nodes in the canvas. */
-function fitTransform(nodes: readonly TreeNodeView[], size: Size): ViewTransform {
+/** Returns the transform that centers all nodes in the canvas, with `padding` tree units around. */
+function fitTransform(nodes: readonly TreeNodeView[], size: Size, padding = 0): ViewTransform {
   if (nodes.length === 0) {
     return { offsetX: size.width / 2, offsetY: size.height / 2, scale: 1 };
   }
   const box = boundsOf(nodes);
-  const spanX = Math.max(box.maxX - box.minX, 1);
-  const spanY = Math.max(box.maxY - box.minY, 1);
+  const spanX = Math.max(box.maxX - box.minX + padding * 2, 1);
+  const spanY = Math.max(box.maxY - box.minY + padding * 2, 1);
   const scale = clampScale(Math.min(size.width / spanX, size.height / spanY) * FIT_MARGIN);
   return {
     offsetX: size.width / 2 - ((box.minX + box.maxX) / 2) * scale,
