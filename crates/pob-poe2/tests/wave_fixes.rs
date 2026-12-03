@@ -12,6 +12,7 @@ mod wave_fixes {
         mod p68_reservation_fixes;
         mod p73_wave15_fixes;
         mod p76_fixes;
+        mod p79_fixes;
         mod skill_base_mods;
     }
     mod wave10_fixes;

@@ -3,12 +3,13 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::GemSpec;
+use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde_json::Value;
 
 use super::super::stat_map;
-use super::{gem_def, gem_skill, instance_stats};
+use super::{SkillSetup, gem_def, gem_skill, instance_stats};
 
 /// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
 fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) -> bool {
@@ -209,4 +210,70 @@ pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus:
     let wanted = wanted.clamp(1.0, 40.0).round() as u32;
     let highest = skill.levels.iter().map(|l| l.level).max().unwrap_or(1);
     wanted.min(highest).max(1)
+}
+
+/// Adds `GemCorruptionLevel` and the `GemCorrupted` skill condition of a corrupted gem
+/// (`CalcActiveSkill.lua:794-797`).
+pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
+    if !gem.corrupted {
+        return;
+    }
+    setup.gem_corrupted = true;
+    setup.mods.push(
+        Mod::number(
+            "GemCorruptionLevel",
+            ModType::Base,
+            f64::from(gem.corrupt_level),
+        )
+        .with_source("Corruption"),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use pob_core::build_xml::GemSpec;
+    use pob_core::mod_db::ModValue;
+
+    use super::{SkillSetup, add_corruption_mods};
+
+    fn gem(corrupted: bool, corrupt_level: i32) -> GemSpec {
+        GemSpec {
+            name_spec: "Spark".to_owned(),
+            skill_id: None,
+            gem_id: None,
+            variant_id: None,
+            level: Some(1),
+            corrupt_level,
+            corrupted,
+            quality: None,
+            quality_id: None,
+            enabled: true,
+            count: 1,
+            enable_global1: true,
+            enable_global2: true,
+            stat_set_indexes: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn corrupted_gem_adds_corruption_level_and_condition() {
+        let mut setup = SkillSetup::default();
+        add_corruption_mods(&gem(true, -1), &mut setup);
+        assert!(setup.gem_corrupted);
+        assert_eq!(setup.mods.len(), 1);
+        let entry = &setup.mods[0];
+        assert_eq!(entry.name, "GemCorruptionLevel");
+        assert_eq!(entry.value, ModValue::Number(-1.0));
+        assert_eq!(entry.source.as_deref(), Some("Corruption"));
+    }
+
+    #[test]
+    fn uncorrupted_gem_adds_nothing() {
+        let mut setup = SkillSetup::default();
+        add_corruption_mods(&gem(false, 1), &mut setup);
+        assert!(!setup.gem_corrupted);
+        assert_eq!(setup.mods, [] as [pob_core::mod_db::Mod; 0]);
+    }
 }

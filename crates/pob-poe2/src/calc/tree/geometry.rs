@@ -21,13 +21,29 @@ const ORBITS: [(f64, u32); 10] = [
 ];
 /// `PassiveTreeJewelDistanceMultiplier` (`Misc.lua`).
 const DISTANCE_MULTIPLIER: f64 = 1.2;
-/// Outer radius of each fixed jewel radius (`data.jewelRadii["0_1"]`).
-const FIXED_RADII: [(&str, f64); 4] = [
-    ("Small", 1000.0),
-    ("Medium", 1150.0),
-    ("Large", 1300.0),
-    ("Very Large", 1500.0),
+/// Inner and outer distance of each jewel radius, in `data.jewelRadii["0_1"]` order. The first four
+/// are the fixed radii, the others are the `Variable` rings.
+const RADII: [(f64, f64); 12] = [
+    (0.0, 1000.0),
+    (0.0, 1150.0),
+    (0.0, 1300.0),
+    (0.0, 1500.0),
+    (650.0, 950.0),
+    (800.0, 1100.0),
+    (950.0, 1250.0),
+    (1100.0, 1400.0),
+    (1250.0, 1550.0),
+    (1400.0, 1700.0),
+    (1650.0, 1950.0),
+    (1800.0, 2100.0),
 ];
+
+/// Index into [`RADII`] of a fixed radius label such as `Very Large`.
+pub(super) fn fixed_radius_index(label: &str) -> Option<usize> {
+    ["Small", "Medium", "Large", "Very Large"]
+        .iter()
+        .position(|&name| name == label)
+}
 
 /// Position of every node that belongs to a group of one tree.
 pub(super) struct TreeGeometry {
@@ -60,21 +76,24 @@ impl TreeGeometry {
         Self { at }
     }
 
-    /// Ids of the nodes inside a jewel radius of a socket. The socket itself, masteries, and
-    /// nodes without a position are never inside a radius. Unknown labels give no nodes.
+    /// Ids of the nodes inside a jewel radius of a socket. `radius` indexes [`RADII`]. The socket
+    /// itself, masteries, and nodes without a position are never inside a radius. Unknown
+    /// indexes give no nodes.
     pub(super) fn nodes_in_radius(
         &self,
         tree: &PassiveTreeData,
         socket: u32,
-        label: &str,
+        radius: usize,
     ) -> HashSet<u32> {
-        let outer = FIXED_RADII
-            .iter()
-            .find_map(|&(name, outer)| (name == label).then_some(outer * DISTANCE_MULTIPLIER));
-        let (Some(outer), Some(&(sx, sy))) = (outer, self.at.get(&socket)) else {
+        let (Some(&(inner, outer)), Some(&(sx, sy))) = (RADII.get(radius), self.at.get(&socket))
+        else {
             return HashSet::new();
         };
-        let within = |&(x, y): &(f64, f64)| (x - sx).hypot(y - sy) <= outer;
+        let (inner, outer) = (inner * DISTANCE_MULTIPLIER, outer * DISTANCE_MULTIPLIER);
+        let within = |&(x, y): &(f64, f64)| {
+            let distance = (x - sx).hypot(y - sy);
+            (inner..=outer).contains(&distance)
+        };
         tree.nodes
             .iter()
             .filter(|node| node.id != socket && node.kind != NodeKind::Mastery)

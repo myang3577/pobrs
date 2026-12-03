@@ -143,6 +143,8 @@ pub(super) struct SkillSetup {
     pub support_quality_bonus: u32,
     /// Names of the linked support gems.
     pub supports: Vec<String>,
+    /// True when the gem is corrupted. It sets the skill condition `GemCorrupted`.
+    pub gem_corrupted: bool,
 }
 
 /// One converted modifier tagged with a `GlobalEffect`.
@@ -472,6 +474,9 @@ pub(super) fn build_skill(
     let (supp_lvl, supp_qual) = support_gem_bonuses(&linked, skill, gem, data, constants, base);
     setup.support_level_bonus = supp_lvl;
     setup.support_quality_bonus = supp_qual;
+    if let Some(gem) = gem {
+        supports::add_corruption_mods(gem, &mut setup);
+    }
     let types = setup.types.clone();
     let level = gem_level(skill, gem, env_level_bonus + supp_lvl);
     let quality = gem.and_then(|g| g.quality).unwrap_or(0) + supp_qual;

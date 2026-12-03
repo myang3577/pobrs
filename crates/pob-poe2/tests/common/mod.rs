@@ -172,3 +172,30 @@ pub(crate) fn global_mod_skill(
         &json!({ stat.0: mapped }),
     )
 }
+
+/// Calculates a build with an empty game data bundle. A Time-Lost style rare jewel with the given
+/// `Radius:` label and lines sits in socket node 2 of the tree, and `allocated` lists the nodes.
+pub(crate) fn calc_jewel_build(
+    tree: &pob_data_gen::tree::PassiveTreeData,
+    allocated: &str,
+    jewel_lines: &str,
+    radius: &str,
+) -> Result<pob_poe2::calc::CalcResult, String> {
+    let xml = format!(
+        r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"/>
+        <Tree activeSpec="1"><Spec classId="7" nodes="{allocated}"><Sockets><Socket itemId="1" nodeId="2"/></Sockets></Spec></Tree>
+        <Items><Item id="1">Rarity: RARE
+Test Jewel
+Time-Lost Ruby
+Radius: {radius}
+{jewel_lines}</Item></Items>
+        <Skills/><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
+    );
+    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(
+        json!({"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}),
+    )
+    .map_err(|e| e.to_string())?;
+    let doc = pob_core::build_xml::BuildDocument::parse(&xml)
+        .map_err(|e| format!("invalid build: {e}"))?;
+    Ok(pob_poe2::calc::calculate_build(&doc, tree, &data))
+}

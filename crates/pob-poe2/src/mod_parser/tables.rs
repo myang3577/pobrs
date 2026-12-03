@@ -171,6 +171,24 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("non-chaos damage", n(&["NonChaosDamage"])),
     ("elemental damage", n(&["ElementalDamage"])),
     ("attack damage", nf(&["Damage"], ModFlags::ATTACK)),
+    (
+        "attack physical damage",
+        nf(&["PhysicalDamage"], ModFlags::ATTACK),
+    ),
+    (
+        "attack lightning damage",
+        nf(&["LightningDamage"], ModFlags::ATTACK),
+    ),
+    ("attack cold damage", nf(&["ColdDamage"], ModFlags::ATTACK)),
+    ("attack fire damage", nf(&["FireDamage"], ModFlags::ATTACK)),
+    (
+        "attack chaos damage",
+        nf(&["ChaosDamage"], ModFlags::ATTACK),
+    ),
+    (
+        "attack elemental damage",
+        nf(&["ElementalDamage"], ModFlags::ATTACK),
+    ),
     ("spell damage", nf(&["Damage"], ModFlags::SPELL)),
     ("melee damage", nf(&["Damage"], ModFlags::MELEE)),
     ("projectile damage", nf(&["Damage"], ModFlags::PROJECTILE)),
@@ -301,6 +319,14 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("flask charges gained", n(&["FlaskChargesGained"])),
     ("global physical damage", n(&["PhysicalDamage"])),
     ("projectile speed", n(&["ProjectileSpeed"])),
+    (
+        "arrow speed",
+        NameEntry {
+            names: &["ProjectileSpeed"],
+            flags: ModFlags::NONE,
+            keyword_flags: KeywordFlags::ARROW,
+        },
+    ),
     (
         "projectile speed for spell skills",
         nf(&["ProjectileSpeed"], ModFlags::SPELL),

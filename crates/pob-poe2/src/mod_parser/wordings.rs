@@ -51,6 +51,41 @@ fn parse_blind_effect(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses `gain #% of damage as extra damage of all elements` (`ModParser.lua:3753`).
+fn parse_extra_all_elements(lower: &str) -> Option<ParseResult> {
+    let num: f64 = lower
+        .strip_prefix("gain ")?
+        .strip_suffix("% of damage as extra damage of all elements")?
+        .parse()
+        .ok()?;
+    Some(parsed(
+        ["Lightning", "Cold", "Fire"]
+            .iter()
+            .map(|element| Mod::number(&format!("DamageGainAs{element}"), ModType::Base, num))
+            .collect(),
+    ))
+}
+
+/// Parses `#% increased damage for each type of elemental ailment on enemy` (`ModParser.lua:3877`).
+fn parse_damage_per_ailment_type(lower: &str) -> Option<ParseResult> {
+    let num: f64 = lower
+        .strip_suffix("% increased damage for each type of elemental ailment on enemy")?
+        .parse()
+        .ok()?;
+    Some(parsed(
+        ["Electrocuted", "Frozen", "Chilled", "Ignited", "Shocked"]
+            .iter()
+            .map(|ailment| {
+                Mod::number("Damage", ModType::Inc, num).with_tag(ModTag::ActorCondition {
+                    actor: Some("enemy".to_owned()),
+                    var: Some((*ailment).to_owned()),
+                    neg: false,
+                })
+            })
+            .collect(),
+    ))
+}
+
 /// Parses `damage penetrates #% <element> resistance` and `... of enemy elemental resistances`.
 fn parse_penetration(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("damage penetrates ")?;
@@ -205,6 +240,8 @@ fn parse_flask_charges(lower: &str) -> Option<ParseResult> {
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
         .or_else(|| parse_blind_effect(lower))
+        .or_else(|| parse_extra_all_elements(lower))
+        .or_else(|| parse_damage_per_ailment_type(lower))
         .or_else(|| parse_penetration(lower))
         .or_else(|| parse_totem_speed(lower))
         .or_else(|| parse_totem_resistance(lower))
