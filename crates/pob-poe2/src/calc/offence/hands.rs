@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
+use super::burst;
 use super::mechanics::{
     ReloadStats, SpeedInput, base_damage, compute_cooldown, crossbow_reload, eval_crit,
     is_self_cast, round_to, speed,
@@ -107,6 +108,31 @@ fn eval_hand_speed(
     (spd, cooldown, reload)
 }
 
+/// The `DPS` multiplier of a hand: skill data, `DPS` more modifiers, seals, and grenades that
+/// activate twice (`CalcOffence.lua:1281-1311`).
+fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
+    let seal_more = ctx
+        .main
+        .skill
+        .cast_time
+        .and_then(|time| burst::seal_dps_more(ctx.db, cfg, time))
+        .map_or(1.0, |percent| 1.0 + percent / 100.0);
+    // Grenades that activate twice deal their damage again (`CalcOffence.lua:1281`).
+    let grenade_more = if ctx.setup.types.contains("Grenade") {
+        1.0 + ctx
+            .db
+            .sum(ModType::Base, &["GrenadeActivateTwice"], cfg)
+            .min(100.0)
+            / 100.0
+    } else {
+        1.0
+    };
+    ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0)
+        * ctx.db.more(&["DPS"], cfg)
+        * seal_more
+        * grenade_more
+}
+
 pub(super) fn eval_hand_pass(
     ctx: &PassContext<'_>,
     weapon: Option<&Weapon>,
@@ -175,8 +201,7 @@ pub(super) fn eval_hand_pass(
     let average_hit = hits.crit_mitigated * crit_chance / 100.0
         + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
     let average_damage = average_hit * hit_chance / 100.0;
-    let dps_multiplier =
-        ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0) * ctx.db.more(&["DPS"], &cfg);
+    let dps_multiplier = dps_multiplier(ctx, &cfg);
     let total_dps = average_damage * spd * dps_multiplier;
 
     HandResult {

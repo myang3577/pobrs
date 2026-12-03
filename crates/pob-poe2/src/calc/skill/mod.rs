@@ -17,7 +17,7 @@ use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
 use supports::support_gem_bonuses;
-pub(super) use supports::{gem_level, link_supports};
+pub(super) use supports::{gem_level, link_supports, with_global_quality};
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -89,7 +89,7 @@ fn default_attack_id(weapon_kind: Option<&str>, offhand_kind: Option<&str>) -> &
     }
 }
 
-fn granted_skill_level(skill: &SkillDef, char_level: u32) -> u32 {
+pub(super) fn granted_skill_level(skill: &SkillDef, char_level: u32) -> u32 {
     skill
         .levels
         .iter()

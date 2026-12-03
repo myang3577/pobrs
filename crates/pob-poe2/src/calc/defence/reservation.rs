@@ -123,6 +123,33 @@ fn reserve_pool(
     (flat, percent)
 }
 
+/// Blasphemy reserves per curse that it supports (`CalcDefence.lua:232-238`). It supports the
+/// other curse skills of its socket group.
+fn add_blasphemy_reservation(
+    bases: &mut [PoolBase; 3],
+    setup: &SkillSetup,
+    effect: &SkillDef,
+    group_gems: &[GemSpec],
+    data: &GameDataBundle,
+) {
+    let curses = group_gems
+        .iter()
+        .filter(|gem| gem.enabled)
+        .filter_map(|gem| skill::gem_skill(data, gem))
+        .filter(|other| other.id != effect.id && !other.is_support)
+        .filter(|other| other.skill_types.iter().any(|t| t == "AppliesCurse"))
+        .count();
+    let curses = u32::try_from(curses).map_or(f64::MAX, f64::from);
+    for (base, pool) in bases.iter_mut().zip(POOLS) {
+        let per_curse = setup
+            .data
+            .get(&format!("blasphemyReservationFlat{pool}"))
+            .copied()
+            .unwrap_or(0.0);
+        base.flat += per_curse * curses;
+    }
+}
+
 fn effect_reserved(
     env: &Env,
     effect: &SkillDef,
@@ -150,6 +177,9 @@ fn effect_reserved(
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
     let mut bases = pool_bases(&setup, lvl);
+    if setup.types.contains("IsBlasphemy") {
+        add_blasphemy_reservation(&mut bases, &setup, effect, group_gems, data);
+    }
     bases[SPIRIT].flat += skill_db.sum(ModType::Base, &["ExtraSpirit"], &cfg);
     let per_spirit = skill_db.sum(ModType::Base, &["LifeReservePercentPerSpirit"], &cfg);
     convert_pools(

@@ -51,6 +51,46 @@ fn parse_blind_effect(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses the Unleash seal wordings (`ModParser.lua:6097-6098`, and the `Sealed Skills` form).
+fn parse_seals(lower: &str) -> Option<ParseResult> {
+    let rest = lower
+        .strip_prefix("skills supported by unleash have ")
+        .or_else(|| lower.strip_prefix("sealed skills have "))?;
+    if let Some(num) = rest
+        .strip_suffix(" to maximum number of seals")
+        .and_then(|n| n.strip_prefix('+'))
+    {
+        return Some(parsed(vec![Mod::number(
+            "SealCount",
+            ModType::Base,
+            num.parse().ok()?,
+        )]));
+    }
+    let num: f64 = rest
+        .strip_suffix("% increased seal gain frequency")?
+        .parse()
+        .ok()?;
+    Some(parsed(vec![Mod::number(
+        "SealGainFrequency",
+        ModType::Inc,
+        num,
+    )]))
+}
+
+/// Parses `+#% to quality of all skills` (`ModParser.lua:3535`).
+fn parse_all_skills_quality(lower: &str) -> Option<ParseResult> {
+    let num: f64 = lower
+        .strip_prefix('+')?
+        .strip_suffix("% to quality of all skills")?
+        .parse()
+        .ok()?;
+    Some(parsed(vec![Mod::number(
+        "ActiveGemQuality",
+        ModType::Base,
+        num,
+    )]))
+}
+
 /// Parses `gain #% of damage as extra damage of all elements` (`ModParser.lua:3753`).
 fn parse_extra_all_elements(lower: &str) -> Option<ParseResult> {
     let num: f64 = lower
@@ -240,6 +280,8 @@ fn parse_flask_charges(lower: &str) -> Option<ParseResult> {
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
         .or_else(|| parse_blind_effect(lower))
+        .or_else(|| parse_seals(lower))
+        .or_else(|| parse_all_skills_quality(lower))
         .or_else(|| parse_extra_all_elements(lower))
         .or_else(|| parse_damage_per_ailment_type(lower))
         .or_else(|| parse_penetration(lower))
