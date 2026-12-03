@@ -20,9 +20,14 @@ impl Poe1CalcOutput {
         self.stats.get(name).copied().unwrap_or(0.0)
     }
 
-    /// Sets a numeric stat.
+    /// Sets a numeric stat. A non-finite value removes the stat, because `NaN` and infinity
+    /// become JSON `null` at the IPC boundary.
     pub fn set(&mut self, name: &str, value: f64) {
-        self.stats.insert(name.to_owned(), value);
+        if value.is_finite() {
+            self.stats.insert(name.to_owned(), value);
+        } else {
+            self.stats.remove(name);
+        }
     }
 
     /// Sets a boolean stat.

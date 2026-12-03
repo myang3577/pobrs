@@ -50,7 +50,12 @@ pub(super) fn calculate(
             .override_val(&["CooldownRecovery"], cfg)
             .and_then(|v| v.as_number());
         let value = overridden.unwrap_or_else(|| {
-            let raw = (base.unwrap_or(0.0) + added) / modifier(db, cfg, &["CooldownRecovery"]);
+            let recovery = modifier(db, cfg, &["CooldownRecovery"]);
+            if recovery <= 0.0 {
+                // The cooldown never ends. The output drops the infinite stat.
+                return f64::INFINITY;
+            }
+            let raw = (base.unwrap_or(0.0) + added) / recovery;
             (raw * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
         });
         out.set("Cooldown", value);

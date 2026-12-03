@@ -20,7 +20,9 @@ fn misc_const(env: &Env<'_>, name: &str, default: f64) -> f64 {
 /// Enemy overwhelm of `kind` before `SelfIgnore<Type>DamageReduction` applies.
 pub(super) fn enemy_overwhelm(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     if kind == "Physical" {
-        env.enemy.physical_overwhelm + env.db.sum(ModType::Base, &["EnemyPhysicalOverwhelm"], cfg)
+        env.enemy.physical_overwhelm
+            + env.enemy_db.sum(ModType::Base, &["PhysicalOverwhelm"], cfg)
+            + env.db.sum(ModType::Base, &["EnemyPhysicalOverwhelm"], cfg)
     } else {
         0.0
     }
@@ -66,11 +68,18 @@ pub(super) fn record_hit(env: &Env<'_>, rec: &HitRecord<'_>, out: &mut Poe1CalcO
         info.resist_mult * rec.reduct_mult * info.after_reduction_taken_mult,
     );
     out.set(&format!("{kind}takenFlat"), info.taken_flat);
-    out.set(&format!("{kind}EnemyPen"), env.enemy.player_pen(kind));
-    out.set(
-        &format!("{kind}EnemyOverwhelm"),
-        enemy_overwhelm(env, rec.cfg, kind),
-    );
+    // Damage over time has no enemy hit, so it has no penetration or overwhelm.
+    let hit_less = env.enemy.damage_type == "DamageOverTime";
+    let (pen, overwhelm) = if hit_less {
+        (0.0, 0.0)
+    } else {
+        (
+            env.enemy.player_pen(kind),
+            enemy_overwhelm(env, rec.cfg, kind),
+        )
+    };
+    out.set(&format!("{kind}EnemyPen"), pen);
+    out.set(&format!("{kind}EnemyOverwhelm"), overwhelm);
     out.set(&format!("{kind}EnemyDamageMult"), info.enemy_damage_mult);
 }
 
@@ -98,7 +107,12 @@ pub(super) fn record_taken_multipliers(env: &Env<'_>, out: &mut Poe1CalcOutput) 
     let cfg = cfg();
     out.set_flag("AnyTakenReflect", false);
     for kind in DAMAGE_TYPES {
-        let reflect = taken_names(kind, &["Taken", "TakenWhenHit", "ReflectedTaken"]);
+        let mut reflect = taken_names(kind, &["Taken", "TakenWhenHit"]);
+        reflect.push("ReflectedDamageTaken".to_owned());
+        reflect.push(format!("{kind}ReflectedDamageTaken"));
+        if is_elemental(kind) {
+            reflect.push("ElementalReflectedDamageTaken".to_owned());
+        }
         out.set(
             &format!("{kind}TakenReflect"),
             taken_mult(env, &cfg, &reflect),
@@ -145,7 +159,12 @@ fn record_bypass(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutput) {
     let mut any = unblocked || chaos_flag;
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         out.set(&format!("{kind}EnergyShieldBypass"), spec.es_bypass[i]);
-        let raw = base_sum(env, &[&format!("{kind}EnergyShieldBypass")]);
+        let name = format!("{kind}EnergyShieldBypass");
+        let raw = env
+            .db
+            .override_val(&[&name], &cfg())
+            .and_then(|v| v.as_number())
+            .unwrap_or_else(|| base_sum(env, &[&name]));
         any |= !unblocked && raw != 0.0;
     }
     out.set_flag("AnyBypass", any);
@@ -174,14 +193,18 @@ fn record_mind_over_matter(
     let mut any_specific = false;
     out.set("sharedMindOverMatter", shared);
     out.set("sharedManaEffectiveLife", mom.shared_effective_life);
-    out.set("sharedMoMHitPool", mom.shared_hit_pool);
+    if mom.shared_hit_pool.is_finite() {
+        out.set("sharedMoMHitPool", mom.shared_hit_pool);
+    }
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let typed =
             base_sum(env, &[&format!("{kind}DamageTakenFromManaBeforeLife")]).min(100.0 - shared);
         any_specific |= typed > 0.0 || (spec.es_bypass[i] > min_bypass && shared > 0.0);
         out.set(&format!("{kind}MindOverMatter"), typed);
         out.set(&format!("{kind}ManaEffectiveLife"), mom.effective_life[i]);
-        out.set(&format!("{kind}MoMHitPool"), mom.hit_pools[i]);
+        if mom.hit_pools[i].is_finite() {
+            out.set(&format!("{kind}MoMHitPool"), mom.hit_pools[i]);
+        }
     }
     out.set_flag("AnySpecificMindOverMatter", any_specific);
     out.set_flag("OnlySharedMindOverMatter", false);
@@ -280,12 +303,6 @@ fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         .db
         .sum(ModType::More, &["VaalArcticArmourMitigation"], &cfg());
     out.set("VaalArcticArmourMitigation", (-arctic / 100.0).min(1.0));
-    let missing = env
-        .db
-        .override_val(&["MissingUnreservedLifePercent"], &cfg())
-        .and_then(|v| v.as_number())
-        .unwrap_or(0.0);
-    out.set("MissingUnreservedLifePercent", missing);
 }
 
 /// Sets Mind over Matter, bypass, guard, aegis, ally, and `<Type>TotalPool` stats.
@@ -337,7 +354,14 @@ fn stun_durations(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let base = misc_const(env, "StunBaseDuration", 0.35);
     let tick = misc_const(env, "ServerTickRate", 30.303_030_303_030_3);
     let duration = inc(&["StunDuration"]);
-    let rounded = |divisor: f64| (base * duration / divisor * tick).ceil() / tick;
+    // A recovery of -100% or less never ends the stun, which is infinite and so not set.
+    let rounded = |divisor: f64| {
+        if divisor <= 0.0 {
+            f64::INFINITY
+        } else {
+            (base * duration / divisor * tick).ceil() / tick
+        }
+    };
     out.set("StunDuration", rounded(inc(&["StunRecovery"])));
     out.set(
         "BlockDuration",
@@ -376,7 +400,13 @@ pub(super) fn record_stun(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         "Average" => damage *= not_melee,
         _ => damage *= (1.0 + not_melee * 3.0) / 4.0,
     }
-    let base_chance = (misc_const(env, "StunBaseMult", 200.0) * damage / threshold).min(100.0);
+    let base_chance = if damage <= 0.0 {
+        0.0
+    } else if threshold <= 0.0 {
+        100.0
+    } else {
+        (misc_const(env, "StunBaseMult", 200.0) * damage / threshold).min(100.0)
+    };
     let needed = misc_const(env, "MinStunChanceNeeded", 20.0);
     let chance = if base_chance > needed {
         base_chance
@@ -414,55 +444,39 @@ pub(super) fn taken_mult_for(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f6
     )
 }
 
+/// Flat damage taken of `kind` for the enemy damage category `cat` (`takenFlat`).
 pub(super) fn taken_flat_for(env: &Env<'_>, cfg: &EvalConfig, kind: &str, cat: &str) -> f64 {
-    let base = env.db.sum(
-        ModType::Base,
-        &[
-            "DamageTaken",
-            &format!("{kind}DamageTaken"),
-            "DamageTakenWhenHit",
-            &format!("{kind}DamageTakenWhenHit"),
-        ],
-        cfg,
-    );
-    let atk = format!("{kind}DamageTakenFromAttacks");
-    let spell = format!("{kind}DamageTakenFromSpells");
+    let sum = |names: &[&str]| env.db.sum(ModType::Base, names, cfg);
+    let base = sum(&[
+        "DamageTaken",
+        &format!("{kind}DamageTaken"),
+        "DamageTakenWhenHit",
+        &format!("{kind}DamageTakenWhenHit"),
+    ]);
+    let attacks = [
+        "DamageTakenFromAttacks",
+        &format!("{kind}DamageTakenFromAttacks"),
+    ];
+    let spells = [
+        "DamageTakenFromSpells",
+        &format!("{kind}DamageTakenFromSpells"),
+    ];
+    let spell_projectiles = [
+        "DamageTakenFromSpellProjectiles",
+        &format!("{kind}DamageTakenFromSpellProjectiles"),
+    ];
     let extra = match cat {
-        "Melee" | "Projectile" => env.db.sum(
-            ModType::Base,
-            &[
-                "DamageTakenFromAttacks",
-                &atk,
-                &format!("{kind}DamageTakenFrom{cat}Attacks"),
-            ],
-            cfg,
-        ),
-        "Spell" | "SpellProjectile" => env.db.sum(
-            ModType::Base,
-            &[
-                "DamageTakenFromSpells",
-                &spell,
-                "DamageTakenFromSpellProjectiles",
-            ],
-            cfg,
-        ),
+        "Melee" | "Projectile" => sum(&[
+            attacks[0],
+            attacks[1],
+            &format!("{kind}DamageTakenFrom{cat}Attacks"),
+        ]),
+        "Spell" | "SpellProjectile" => sum(&[spells[0], spells[1], spell_projectiles[1]]),
         "Average" => {
-            env.db
-                .sum(ModType::Base, &["DamageTakenFromAttacks", &atk], cfg)
-                / 2.0
-                + env.db.sum(
-                    ModType::Base,
-                    &[&format!("{kind}DamageTakenFromProjectileAttacks")],
-                    cfg,
-                ) / 4.0
-                + env
-                    .db
-                    .sum(ModType::Base, &["DamageTakenFromSpells", &spell], cfg)
-                    / 2.0
-                + env
-                    .db
-                    .sum(ModType::Base, &["DamageTakenFromSpellProjectiles"], cfg)
-                    / 4.0
+            sum(&attacks) / 2.0
+                + sum(&[&format!("{kind}DamageTakenFromProjectileAttacks")]) / 4.0
+                + sum(&spells) / 2.0
+                + sum(&spell_projectiles) / 4.0
         }
         _ => 0.0,
     };

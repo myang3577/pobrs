@@ -32,7 +32,7 @@ pub(super) fn calculate(
         "BonusCritDotMultiplier",
         (sum("CritMultiplier") - 50.0) * sum("CritMultiplierAppliesToDegen") / 10_000.0,
     );
-    let (double, triple) = double_triple(db, cfg, out.stat("CritChance"));
+    let (double, triple) = double_triple(env, db, cfg, out.stat("CritChance"));
     out.set("DoubleDamageChance", double);
     out.set("TripleDamageChance", triple);
     out.set(

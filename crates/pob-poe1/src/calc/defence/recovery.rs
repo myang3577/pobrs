@@ -1,6 +1,6 @@
 //! Recovery rates, leech caps, regeneration, energy shield recharge, and recoup (`CalcDefence`).
 
-use pob_core::mod_db::{Mod, ModStore, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModStore, ModTag, ModType, ModValue};
 
 use super::pools::DAMAGE_TYPES;
 use super::{cfg, flag};
@@ -41,6 +41,86 @@ fn add_base(env: &mut Env<'_>, name: &str, amount: f64, source: &str) {
         .add_mod(Mod::number(name, ModType::Base, amount).with_source(source));
 }
 
+/// Sources, targets, and scaling modifiers of `regenerationConversions` in `CalcDefence.lua`.
+const REGEN_CONVERSIONS: [(&str, &str, &str); 2] = [
+    ("LightRadius", "LifeRegen", "LightRadiusAppliesToLifeRegen"),
+    (
+        "ManaRegen",
+        "EnergyShieldRecharge",
+        "ManaRegenAppliesToEnergyShieldRecharge",
+    ),
+];
+
+/// Adds the increased modifiers of `sources` to `target`, scaled by `multiplier`.
+fn add_converted_inc(env: &mut Env<'_>, sources: &[&str], target: &str, multiplier: f64) {
+    let converted: Vec<Mod> = env
+        .db
+        .tabulate(Some(ModType::Inc), sources, &cfg())
+        .into_iter()
+        .filter_map(|entry| {
+            let ModValue::Number(value) = entry.source_mod.value else {
+                return None;
+            };
+            let mut m = entry.source_mod;
+            target.clone_into(&mut m.name);
+            m.value = ModValue::Number((value * multiplier).floor());
+            Some(m)
+        })
+        .collect();
+    for m in converted {
+        env.db.add_mod(m);
+    }
+}
+
+/// Applies the increases of one stat to another stat (light radius to life regeneration, mana
+/// regeneration and armour to energy shield recharge).
+fn regeneration_conversions(env: &mut Env<'_>) {
+    for (source, target, scale) in REGEN_CONVERSIONS {
+        let multiplier = env.db.max_val(&[scale], &cfg()).unwrap_or(0.0) / 100.0;
+        if multiplier != 0.0 {
+            add_converted_inc(env, &[source], target, multiplier);
+        }
+    }
+    if flag(env, "ArmourAppliesToEnergyShieldRecharge") {
+        let multiplier = env
+            .db
+            .max_val(&["ImprovedArmourAppliesToEnergyShieldRecharge"], &cfg())
+            .unwrap_or(100.0)
+            / 100.0;
+        let sources = ["Armour", "ArmourAndEvasion", "Defences"];
+        add_converted_inc(env, &sources, "EnergyShieldRecharge", multiplier);
+    }
+}
+
+/// Sets `MissingUnreservedLifePercent`. Only Petrified Blood makes it non-zero without an
+/// override.
+fn missing_unreserved_life(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    let life = out.stat("Life");
+    let unreserved = out.stats.get("LifeUnreserved").copied().unwrap_or(life);
+    let petrified = env
+        .db
+        .state
+        .conditions
+        .get("AffectedByPetrifiedBlood")
+        .copied()
+        .unwrap_or(false);
+    let default = if petrified && unreserved > 0.0 {
+        let current = unreserved.min(life * out.stat("LowLifePercentage") / 100.0);
+        100.0 * (unreserved - current) / unreserved
+    } else {
+        0.0
+    };
+    let missing = env
+        .db
+        .override_val(&["MissingUnreservedLifePercent"], &cfg())
+        .and_then(|v| v.as_number())
+        .unwrap_or(default);
+    out.set("MissingUnreservedLifePercent", missing);
+    env.db
+        .state
+        .set_stat("MissingUnreservedLifePercent", missing);
+}
+
 fn recovery_rates(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let life = if flag(env, "CannotRecoverLifeOutsideLeech") {
         1.0
@@ -57,7 +137,7 @@ fn recovery_rates(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     }
 }
 
-fn leech_caps(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+fn leech_caps(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
     for (resource, pool) in [
         ("Life", out.stat("Life")),
@@ -73,6 +153,7 @@ fn leech_caps(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         out.set(&format!("Max{resource}LeechRate"), pool * percent / 100.0);
         if resource == "Life" {
             out.set("MaxLifeLeechRatePercent", percent);
+            env.db.state.set_stat("MaxLifeLeechRatePercent", percent);
         }
     }
 }
@@ -192,6 +273,16 @@ fn regeneration_of(env: &mut Env<'_>, out: &mut Poe1CalcOutput, index: usize) {
     out.set(&format!("{resource}RegenPercent"), percent);
 }
 
+/// Recharge delay shortened by the `faster` modifier. A modifier of -100% or less never ends the
+/// delay, which is infinite and so not set.
+fn recharge_delay(env: &Env<'_>, constant: &str, faster: &str) -> f64 {
+    let speed = 1.0 + inc_sum(env, faster) / 100.0;
+    if speed <= 0.0 {
+        return f64::INFINITY;
+    }
+    misc_const(env, constant, RECHARGE_DELAY) / speed
+}
+
 fn energy_shield_recharge(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let to_life = flag(env, "EnergyShieldRechargeAppliesToLife")
         && !flag(env, "CannotRecoverLifeOutsideLeech");
@@ -220,11 +311,12 @@ fn energy_shield_recharge(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         &format!("{key}Recharge"),
         round(recharge * out.stat(&format!("{key}RecoveryRateMod"))),
     );
-    let faster = inc_sum(env, "EnergyShieldRechargeFaster");
-    out.set(
+    let delay = recharge_delay(
+        env,
         "EnergyShieldRechargeDelay",
-        misc_const(env, "EnergyShieldRechargeDelay", RECHARGE_DELAY) / (1.0 + faster / 100.0),
+        "EnergyShieldRechargeFaster",
     );
+    out.set("EnergyShieldRechargeDelay", delay);
 }
 
 /// Copies recoup between recoup types (`Add<A>RecoupTo<B>Recoup`).
@@ -356,6 +448,8 @@ fn recoup(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// Sets recovery rates, leech caps, regeneration, recharge, recoup, and ward recharge delay.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    regeneration_conversions(env);
+    missing_unreserved_life(env, out);
     recovery_rates(env, out);
     leech_caps(env, out);
     for index in 0..RESOURCES.len() {
@@ -363,9 +457,8 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     }
     energy_shield_recharge(env, out);
     recoup(env, out);
-    let faster = inc_sum(env, "WardRechargeFaster");
     out.set(
         "WardRechargeDelay",
-        misc_const(env, "WardRechargeDelay", RECHARGE_DELAY) / (1.0 + faster / 100.0),
+        recharge_delay(env, "WardRechargeDelay", "WardRechargeFaster"),
     );
 }

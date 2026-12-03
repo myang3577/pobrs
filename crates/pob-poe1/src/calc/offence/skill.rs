@@ -16,6 +16,15 @@ const UNARMED_MAX: [f64; 7] = [6.0, 8.0, 5.0, 5.0, 6.0, 6.0, 5.0];
 const UNARMED_MIN: f64 = 2.0;
 const UNARMED_RATE: f64 = 1.2;
 
+/// Weapon types that `countsAsAll1H` weapons count as.
+const ONE_HANDED_MELEE: [&str; 5] = [
+    "Claw",
+    "Dagger",
+    "One Handed Axe",
+    "One Handed Mace",
+    "One Handed Sword",
+];
+
 /// The skill that the build calculates.
 pub(in super::super) struct MainSkill<'a> {
     pub(super) skill: &'a SkillDef,
@@ -204,22 +213,23 @@ impl<'a> MainSkill<'a> {
         db
     }
 
-    /// False when a wielded weapon cannot use the skill, which disables it upstream.
+    /// False when a wielded weapon cannot use the skill, which disables it upstream. A dual
+    /// wield only skill also needs a weapon in each hand.
     fn weapons_usable(&self, env: &Env<'_>) -> bool {
-        let Some(allowed) = super::weapon_types::required(&self.skill.id) else {
-            return true;
+        let dual_wield_only = self.has_type("DualWieldOnly");
+        let allowed = super::weapon_types::required(&self.skill.id);
+        let accepts = |weapon: &WeaponData| {
+            allowed.is_none_or(|types| {
+                types.contains(&weapon.item_type.as_str())
+                    || (weapon.counts_as_all_1h
+                        && ONE_HANDED_MELEE.iter().any(|name| types.contains(name)))
+            })
         };
-        let accepts = |item_type: &str| allowed.contains(&item_type);
-        let main_hand = self
-            .weapon
-            .as_ref()
-            .is_none_or(|weapon| accepts(&weapon.item_type));
-        let off_hand = env
-            .item("Weapon 2")
-            .and_then(|item| item.weapon.as_ref())
-            .is_none_or(|weapon| {
-                weapon::type_info(&weapon.item_type).is_none() || accepts(&weapon.item_type)
-            });
+        let main_hand = self.weapon.as_ref().map_or(!dual_wield_only, &accepts);
+        let off_hand = match env.item("Weapon 2").and_then(|item| item.weapon.as_ref()) {
+            Some(weapon) if weapon::type_info(&weapon.item_type).is_some() => accepts(weapon),
+            _ => !dual_wield_only,
+        };
         main_hand && off_hand
     }
 
@@ -235,6 +245,13 @@ impl<'a> MainSkill<'a> {
 
     pub(super) fn has_type(&self, name: &str) -> bool {
         self.skill_types.contains(name)
+    }
+
+    /// True for traps, mines, and totems (`skillFlags.trap`, `mine`, and `totem`).
+    pub(super) fn is_ground_skill(&self) -> bool {
+        ["Trapped", "RemoteMined", "SummonsTotem"]
+            .iter()
+            .any(|name| self.has_type(name))
     }
 
     /// True for attack skills.
@@ -373,5 +390,6 @@ fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
         damage,
         attack_rate: UNARMED_RATE,
         crit_chance: 0.0,
+        counts_as_all_1h: false,
     })
 }

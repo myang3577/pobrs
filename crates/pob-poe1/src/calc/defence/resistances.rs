@@ -139,6 +139,7 @@ fn resist_over_time(env: &Env<'_>, element: &str, total: f64, max: f64, out: &mu
     let overridden = env
         .db
         .override_val(&[&format!("{element}Resist")], &cfg)
+        .and_then(|v| v.as_number())
         .is_some();
     let dot_total = if overridden {
         total

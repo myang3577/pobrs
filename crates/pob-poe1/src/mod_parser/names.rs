@@ -11,6 +11,7 @@ const DOT: u64 = ModFlags::DOT.bits();
 const MELEE: u64 = ModFlags::MELEE.bits();
 const AREA: u64 = ModFlags::AREA.bits();
 const PROJECTILE: u64 = ModFlags::PROJECTILE.bits();
+const HIT: u64 = ModFlags::HIT.bits();
 const BLEED: u64 = KeywordFlags::BLEED.bits();
 const IGNITE: u64 = KeywordFlags::IGNITE.bits();
 const POISON: u64 = KeywordFlags::POISON.bits();
@@ -59,11 +60,11 @@ pub(super) static RESOURCE_NAMES: &[N] = &[
     N::new("mana regeneration", &["ManaRegen"]),
     N::new("mana regeneration rate", &["ManaRegen"]),
     N::new("life per enemy killed", &["LifeOnKill"]),
-    N::new("life per enemy hit", &["LifeOnHit"]),
+    N::new("life per enemy hit", &["LifeOnHit"]).flags(HIT),
     N::new("mana per enemy killed", &["ManaOnKill"]),
-    N::new("mana per enemy hit", &["ManaOnHit"]),
+    N::new("mana per enemy hit", &["ManaOnHit"]).flags(HIT),
     N::new("energy shield per enemy killed", &["EnergyShieldOnKill"]),
-    N::new("energy shield per enemy hit", &["EnergyShieldOnHit"]),
+    N::new("energy shield per enemy hit", &["EnergyShieldOnHit"]).flags(HIT),
     N::new("mana cost", &["ManaCost"]),
     N::new("mana cost of skills", &["ManaCost"]),
     N::new("total mana cost of skills", &["ManaCost"]),
@@ -100,28 +101,6 @@ pub(super) static RESOURCE_NAMES: &[N] = &[
     N::new("maximum energy shield", &["EnergyShield"]),
     N::new("energy shield recharge rate", &["EnergyShieldRecharge"]),
     N::new("energy shield recovery rate", &["EnergyShieldRecoveryRate"]),
-    N::new("damage taken recouped as life", &["LifeRecoup"]),
-    N::new(
-        "physical damage taken recouped as life",
-        &["PhysicalLifeRecoup"],
-    ),
-    N::new(
-        "lightning damage taken recouped as life",
-        &["LightningLifeRecoup"],
-    ),
-    N::new("cold damage taken recouped as life", &["ColdLifeRecoup"]),
-    N::new("fire damage taken recouped as life", &["FireLifeRecoup"]),
-    N::new("chaos damage taken recouped as life", &["ChaosLifeRecoup"]),
-    N::new(
-        "damage taken recouped as energy shield",
-        &["EnergyShieldRecoup"],
-    ),
-    N::new("damage taken recouped as mana", &["ManaRecoup"]),
-    N::new(
-        "damage taken recouped as life, mana and energy shield",
-        &["LifeRecoup", "EnergyShieldRecoup", "ManaRecoup"],
-    ),
-    N::new("recovery from recoup", &["RecoupRecoveryAmount"]),
     N::new("maximum number of summoned totems", &["ActiveTotemLimit"]),
     N::new("maximum number of summoned totems.", &["ActiveTotemLimit"]),
     N::new("duration of ailments on you", &["SelfAilmentDuration"]),

@@ -3,7 +3,9 @@
 
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_poe1::calc::Poe1CalcOutput;
+use serde_json::{Value, json};
 
+use super::defences::run_with_mods;
 use super::wave4_defence_cluster_fixes::eval_main;
 use crate::{Gear, Node, START, Spec, TestResult, aura_gem, constants, data, item};
 
@@ -195,5 +197,313 @@ fn skill_without_a_usable_weapon_is_disabled() -> TestResult {
         &[START_NODE],
     )?;
     assert!(armed.stat("TotalDPS") > 0.0);
+    Ok(())
+}
+
+fn assert_close(actual: f64, expected: f64) {
+    assert!(
+        (actual - expected).abs() < 1e-9,
+        "expected {expected}, got {actual}"
+    );
+}
+
+/// Runs the sword attacker with one notable node and test aura modifiers.
+fn attacker_with(
+    bundle: GameDataBundle,
+    stats: &'static [&'static str],
+    mods: &[(&str, &str, Value)],
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let gear = sword();
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    run_with_mods(
+        bundle,
+        mods,
+        &spec,
+        &[START_NODE, Node(2, "Test", "notable", stats)],
+    )
+}
+
+/// Bundle where every level of the test skill has the given costs.
+fn bundle_with_costs(costs: &[(&str, f64)]) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
+        for level in &mut skill.levels {
+            for (name, cost) in costs {
+                level.cost.insert((*name).to_owned(), *cost);
+            }
+        }
+    }
+    Ok(bundle)
+}
+
+fn bundle_with_types(types: &[&str]) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
+        skill
+            .skill_types
+            .extend(types.iter().map(|t| (*t).to_owned()));
+    }
+    Ok(bundle)
+}
+
+const LIFE_LEECH: &str = "2% of Physical Attack Damage Leeched as Life";
+const ENERGY_SHIELD: &str = "+100 to maximum Energy Shield";
+
+#[test]
+fn review7_ghost_reaver_leeches_energy_shield_up_to_the_doubled_cap() -> TestResult {
+    let stats: &[&str] = &[
+        LIFE_LEECH,
+        ENERGY_SHIELD,
+        "Leech Energy Shield instead of Life",
+        "Maximum total Energy Shield Recovery per second from Leech is doubled",
+    ];
+    let out = attacker_with(data()?, stats, &[])?;
+    assert_eq!(out.stat("LifeLeech"), 0.0);
+    assert_eq!(out.stat("LifeLeechRate"), 0.0);
+    assert!(out.stat("EnergyShieldLeech") > 0.0);
+    assert!(out.stat("EnergyShieldLeechRate") > 0.0);
+    assert_close(
+        out.stat("MaxEnergyShieldLeechRate"),
+        out.stat("EnergyShield") * 0.2,
+    );
+    let plain = attacker_with(data()?, &[LIFE_LEECH, ENERGY_SHIELD], &[])?;
+    assert!(plain.stat("LifeLeech") > 0.0);
+    assert_eq!(plain.stat("EnergyShieldLeech"), 0.0);
+    assert_close(
+        plain.stat("MaxEnergyShieldLeechRate"),
+        plain.stat("EnergyShield") * 0.1,
+    );
+    Ok(())
+}
+
+#[test]
+fn review7_leech_on_critical_strike_only_counts_the_critical_pass() -> TestResult {
+    let out = attacker_with(
+        data()?,
+        &["2% of Physical Attack Damage Leeched as Life on Critical Strike"],
+        &[],
+    )?;
+    let crit = out.stat("CritChance") / 100.0;
+    assert!(crit > 0.0);
+    assert_close(
+        out.stat("LifeLeech"),
+        out.stat("PhysicalCritAverage") * 0.02 * crit,
+    );
+    Ok(())
+}
+
+#[test]
+fn review7_totems_only_leech_life_to_the_player() -> TestResult {
+    let stats: &[&str] = &[
+        LIFE_LEECH,
+        "Gain 3 Mana per Enemy Hit with Attacks",
+        "Gain 5 Life per Enemy Killed",
+        "5% of Damage dealt by your Totems is Leeched to you as Life",
+    ];
+    let normal = attacker_with(data()?, stats, &[])?;
+    assert_eq!(normal.stat("ManaOnHit"), 3.0);
+    assert_eq!(normal.stat("LifeOnKill"), 5.0);
+    let normal_leech = normal.stat("LifeLeech");
+    assert!(normal_leech > 0.0);
+
+    let out = attacker_with(bundle_with_types(&["SummonsTotem"])?, stats, &[])?;
+    assert_eq!(out.stat("ManaOnHit"), 0.0);
+    assert_eq!(out.stat("LifeOnKill"), 0.0);
+    let crit = out.stat("CritChance") / 100.0;
+    let average =
+        out.stat("PhysicalCritAverage") * crit + out.stat("PhysicalHitAverage") * (1.0 - crit);
+    // Only the totem leech applies, and not the 2% of the attacker.
+    assert_close(out.stat("LifeLeech"), average * 0.05);
+    Ok(())
+}
+
+#[test]
+fn review7_immortal_ambition_turns_life_leech_into_energy_shield_leech() -> TestResult {
+    let stats: &[&str] = &[LIFE_LEECH, ENERGY_SHIELD];
+    let plain = attacker_with(data()?, stats, &[])?;
+    let rate = plain.stat("LifeLeechRate");
+    assert!(rate > 0.0);
+    assert_eq!(plain.stat("EnergyShieldLeechRate"), 0.0);
+    let out = attacker_with(data()?, stats, &[("ImmortalAmbition", "FLAG", json!(true))])?;
+    assert_eq!(out.stat("LifeLeechRate"), 0.0);
+    assert_eq!(out.stat("LifeLeechPerHit"), 0.0);
+    assert!(out.stat("EnergyShieldLeechRate") > 0.0);
+    Ok(())
+}
+
+#[test]
+fn review7_unaffected_by_non_instant_life_leech_keeps_only_instant_leech() -> TestResult {
+    let stats: &[&str] = &[LIFE_LEECH, "Life Leech from Melee Damage is Instant"];
+    let flag = [("UnaffectedByNonInstantLifeLeech", "FLAG", json!(true))];
+    let out = attacker_with(data()?, stats, &flag)?;
+    assert!(out.stat("LifeLeechInstantRate") > 0.0);
+    assert_eq!(out.stat("LifeLeechInstances"), 0.0);
+    assert_close(out.stat("LifeLeechRate"), out.stat("LifeLeechInstantRate"));
+    let plain = attacker_with(data()?, &[LIFE_LEECH], &flag)?;
+    assert_eq!(plain.stat("LifeLeechRate"), 0.0);
+    assert_eq!(plain.stat("LifeLeechInstances"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn review7_chaos_based_life_leech_ignores_other_damage() -> TestResult {
+    let flag = [("LifeLeechBasedOnChaosDamage", "FLAG", json!(true))];
+    let out = attacker_with(data()?, &[LIFE_LEECH], &flag)?;
+    assert_eq!(out.stat("LifeLeech"), 0.0);
+    let plain = attacker_with(data()?, &[LIFE_LEECH], &[])?;
+    assert!(plain.stat("LifeLeech") > 0.0);
+    Ok(())
+}
+
+#[test]
+fn review7_triple_damage_on_critical_strike_adds_to_the_triple_chance() -> TestResult {
+    let mods = [("TripleDamageChanceOnCrit", "BASE", json!(50.0))];
+    let out = attacker_with(data()?, &[], &mods)?;
+    let crit = out.stat("CritChance");
+    assert!(crit > 0.0);
+    assert_close(out.stat("TripleDamageChanceOnCrit"), 50.0);
+    assert_close(out.stat("TripleDamageChance"), 50.0 * crit / 100.0);
+    assert_close(
+        out.stat("TripleDamageEffect"),
+        out.stat("TripleDamageChance") / 50.0,
+    );
+    let plain = attacker_with(data()?, &[], &[])?;
+    assert_eq!(plain.stat("TripleDamageChance"), 0.0);
+    assert!(out.stat("AverageHit") > plain.stat("AverageHit"));
+    Ok(())
+}
+
+#[test]
+fn review7_upfront_energy_shield_cost_is_not_blocked_by_the_mana_redirect() -> TestResult {
+    let bundle = bundle_with_costs(&[("Mana", 20.0), ("ES", 10.0)])?;
+    let out = attacker_with(
+        bundle,
+        &["Energy Shield protects Mana instead of Life"],
+        &[],
+    )?;
+    assert_eq!(out.stat("ManaCost"), 20.0);
+    assert_eq!(out.stat("ESCost"), 10.0);
+    // The mana cost is paid from energy shield and adds to the energy shield cost.
+    assert_close(out.stat("ESPerSecondCost"), 30.0 * out.stat("Speed"));
+    Ok(())
+}
+
+#[test]
+fn review7_flat_cost_reductions_do_not_make_the_soul_cost_negative() -> TestResult {
+    let bundle = bundle_with_costs(&[("Soul", 5.0)])?;
+    let out = attacker_with(bundle, &[], &[("SoulCost", "BASE", json!(-10.0))])?;
+    assert_eq!(out.stat("SoulCost"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn review7_no_cost_efficiency_gives_no_finite_cost() -> TestResult {
+    let bundle = bundle_with_costs(&[("Mana", 20.0)])?;
+    let out = attacker_with(bundle, &[], &[("CostEfficiency", "INC", json!(-100.0))])?;
+    assert_eq!(out.flags.get("ManaHasCost"), Some(&true));
+    assert!(!out.stats.contains_key("ManaCost"));
+    assert!(!out.stats.contains_key("ManaCostRaw"));
+    assert!(!out.stats.contains_key("ManaPerSecondCost"));
+    Ok(())
+}
+
+#[test]
+fn review7_no_repeats_gives_no_cost_per_second() -> TestResult {
+    let bundle = bundle_with_costs(&[("Mana", 20.0)])?;
+    let out = attacker_with(bundle, &[], &[("RepeatCount", "BASE", json!(-1.0))])?;
+    assert_eq!(out.stat("Repeats"), 0.0);
+    assert_eq!(out.stat("ManaCost"), 20.0);
+    assert_eq!(out.stat("ManaPerSecondCost"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn review7_cooldown_never_ends_without_cooldown_recovery() -> TestResult {
+    let mut bundle = data()?;
+    for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
+        for level in &mut skill.levels {
+            level.cooldown = Some(1.0);
+        }
+    }
+    let out = attacker_with(bundle.clone(), &[], &[])?;
+    assert!(out.stat("Cooldown") >= 1.0);
+    let never = attacker_with(bundle, &[], &[("CooldownRecovery", "INC", json!(-100.0))])?;
+    assert!(!never.stats.contains_key("Cooldown"));
+    Ok(())
+}
+
+/// Runs a sword-wielding main hand with the given off hand and a dual wield only attack.
+fn dual_wield_only(off_hand: Option<Gear>) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let mut gear = sword().into_iter().collect::<Vec<_>>();
+    gear.extend(off_hand);
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        ..Spec::default()
+    };
+    run_with_mods(
+        bundle_with_types(&["DualWieldOnly"])?,
+        &[],
+        &spec,
+        &[START_NODE],
+    )
+}
+
+#[test]
+fn review7_dual_wield_only_skills_need_a_weapon_in_each_hand() -> TestResult {
+    let offhand = |base: &str| Gear {
+        slot: "Weapon 2",
+        text: item(base, &["Quality: 0", "Physical Damage: 15"]),
+    };
+    assert_eq!(dual_wield_only(None)?.stat("CombinedDPS"), 0.0);
+    let shield = dual_wield_only(Some(offhand("Buckler")))?;
+    assert_eq!(shield.stat("CombinedDPS"), 0.0);
+    let dual = dual_wield_only(Some(offhand("Rusted Sword")))?;
+    assert!(dual.stat("TotalDPS") > 0.0);
+    Ok(())
+}
+
+#[test]
+fn review7_weapons_that_count_as_all_one_handed_types_use_those_skills() -> TestResult {
+    let mut bundle = data()?;
+    let mut bow = bundle
+        .bases
+        .iter()
+        .find(|base| base.name == "Rusted Sword")
+        .cloned()
+        .ok_or("missing Rusted Sword")?;
+    "Crude Bow".clone_into(&mut bow.name);
+    "Bow".clone_into(&mut bow.item_type);
+    bundle.bases.push(bow);
+    add_copy(&mut bundle, "HeavyStrike")?;
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                 <Gem nameSpec=\"HeavyStrike\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                 </Skill>";
+    let run_bow = |extra: &[&str]| {
+        let mut lines = vec!["Quality: 0"];
+        lines.extend_from_slice(extra);
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item("Crude Bow", &lines),
+        }];
+        run(
+            &bundle,
+            &Spec {
+                gear: &gear,
+                groups: group,
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )
+    };
+    // Heavy Strike cannot use a bow, unless the bow counts as every one handed melee weapon.
+    assert_eq!(run_bow(&[])?.stat("CombinedDPS"), 0.0);
+    let counted = run_bow(&["Counts as all One Handed Melee Weapon Types"])?;
+    assert!(counted.stat("TotalDPS") > 0.0);
     Ok(())
 }

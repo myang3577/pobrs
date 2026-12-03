@@ -1,8 +1,10 @@
-//! Regression tests for `rev-phase4-wave6` `PoE` 1 findings (`#2`, `#3`, `#5`, `#6`, `#7`) and the
-//! legacy `enemyIsBoss` names.
+//! Regression tests for `rev-phase4-wave6` `PoE` 1 findings (`#2`, `#3`, `#5`, `#6`, `#7`), the
+//! legacy `enemyIsBoss` names, and the `rev-phase4-wave7` recovery, stun, and life threshold
+//! findings (`#1`, `#6`, `#19`).
 
-use serde_json::json;
+use serde_json::{Value, json};
 
+use super::defences::{ENERGY_SHIELD, run_with_mods, with_mods};
 use super::wave3::buffs::mapping_entry;
 use super::wave4_defence_cluster_fixes::eval_main;
 use super::wave5_fixes_charges::{ZERO_RESIST, dot_bundle, dot_group};
@@ -175,5 +177,152 @@ fn determination_cancellable(flagged: bool) -> Result<f64, Box<dyn std::error::E
 fn review_7_uncancellable_skill_reservation_is_tracked() -> TestResult {
     assert_close(determination_cancellable(false)?, 100.0);
     assert_close(determination_cancellable(true)?, 50.0);
+    Ok(())
+}
+
+/// Recharge is rounded to whole points, so ratios are only close.
+fn assert_ratio(value: f64, base: f64, expected: f64) {
+    assert!(
+        (value / base - expected).abs() < 0.01,
+        "expected {expected}, got {}",
+        value / base
+    );
+}
+
+#[test]
+fn review7_low_and_full_life_percentages_read_base_modifiers() -> TestResult {
+    let default = with_mods(&[], &[])?;
+    assert_eq!(default.stat("LowLifePercentage"), 50.0);
+    assert_eq!(default.stat("FullLifePercentage"), 100.0);
+    let mods = [
+        ("LowLifePercentage", "BASE", json!(0.35)),
+        ("FullLifePercentage", "BASE", json!(0.9)),
+    ];
+    let low = r#"<Input name="conditionLowLife" boolean="true"/>"#;
+    let out = with_mods(&mods, &[low])?;
+    assert_close(out.stat("LowLifePercentage"), 35.0);
+    assert_close(out.stat("FullLifePercentage"), 90.0);
+    // The recoverable life while on low life uses the threshold and not a fixed half.
+    assert_close(out.stat("LifeRecoverable"), out.stat("Life") * 0.35);
+    Ok(())
+}
+
+#[test]
+fn review7_petrified_blood_sets_the_missing_unreserved_life() -> TestResult {
+    let plain = with_mods(&[], &[])?;
+    assert_eq!(plain.stat("MissingUnreservedLifePercent"), 0.0);
+    let blood = r#"<Input name="conditionAffectedByPetrifiedBlood" boolean="true"/>"#;
+    let out = with_mods(&[], &[blood])?;
+    assert_close(out.stat("MissingUnreservedLifePercent"), 50.0);
+    let over = with_mods(
+        &[("MissingUnreservedLifePercent", "OVERRIDE", json!(20.0))],
+        &[blood],
+    )?;
+    assert_eq!(over.stat("MissingUnreservedLifePercent"), 20.0);
+    Ok(())
+}
+
+#[test]
+fn review7_life_taken_from_reservations_uses_the_cancellable_share() -> TestResult {
+    let out = with_mods(&[("DamageInsteadReservesLife", "FLAG", json!(true))], &[])?;
+    let share = out.stat("LifeCancellableReservation") / 100.0;
+    assert_close(
+        out.stat("LifeRecoverable"),
+        (share * out.stat("Life")).max(1.0),
+    );
+    Ok(())
+}
+
+#[test]
+fn review7_recharge_delays_survive_a_full_faster_reduction() -> TestResult {
+    let run_faster = |percent: f64| {
+        run_with_mods(
+            data()?,
+            &[
+                ("EnergyShieldRechargeFaster", "INC", json!(percent)),
+                ("WardRechargeFaster", "INC", json!(percent)),
+            ],
+            &Spec {
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, ENERGY_SHIELD],
+        )
+    };
+    let faster = run_faster(100.0)?;
+    assert_eq!(faster.stat("EnergyShieldRechargeDelay"), 1.0);
+    assert_eq!(faster.stat("WardRechargeDelay"), 1.0);
+    let never = run_faster(-100.0)?;
+    assert!(!never.stats.contains_key("EnergyShieldRechargeDelay"));
+    assert!(!never.stats.contains_key("WardRechargeDelay"));
+    Ok(())
+}
+
+#[test]
+fn review7_stun_duration_survives_zero_stun_recovery() -> TestResult {
+    let normal = with_mods(&[], &[])?;
+    assert!(normal.stat("StunDuration") > 0.0);
+    let out = with_mods(&[("StunRecovery", "INC", json!(-100.0))], &[])?;
+    assert!(!out.stats.contains_key("StunDuration"));
+    assert!(!out.stats.contains_key("BlockDuration"));
+    Ok(())
+}
+
+#[test]
+fn review7_regeneration_conversions_scale_the_source_increases() -> TestResult {
+    let run_recharge = |mods: &[(&str, &str, Value)]| {
+        run_with_mods(
+            data()?,
+            mods,
+            &Spec {
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, ENERGY_SHIELD],
+        )
+    };
+    let plain = run_recharge(&[("ManaRegen", "INC", json!(100.0))])?;
+    let converted = run_recharge(&[
+        ("ManaRegen", "INC", json!(100.0)),
+        ("ManaRegenAppliesToEnergyShieldRecharge", "MAX", json!(50.0)),
+    ])?;
+    // 100% increased mana regeneration at 50% value is 50% increased recharge.
+    assert_ratio(
+        converted.stat("EnergyShieldRecharge"),
+        plain.stat("EnergyShieldRecharge"),
+        1.5,
+    );
+    Ok(())
+}
+
+#[test]
+fn review7_armour_scales_energy_shield_recharge() -> TestResult {
+    let run_recharge = |extra: &[(&str, &str, Value)]| {
+        let mut mods = vec![("Armour", "INC", json!(100.0))];
+        mods.extend_from_slice(extra);
+        run_with_mods(
+            data()?,
+            &mods,
+            &Spec {
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, ENERGY_SHIELD],
+        )
+    };
+    let plain = run_recharge(&[])?;
+    let converted = run_recharge(&[
+        ("ArmourAppliesToEnergyShieldRecharge", "FLAG", json!(true)),
+        (
+            "ImprovedArmourAppliesToEnergyShieldRecharge",
+            "MAX",
+            json!(20.0),
+        ),
+    ])?;
+    assert_ratio(
+        converted.stat("EnergyShieldRecharge"),
+        plain.stat("EnergyShieldRecharge"),
+        1.2,
+    );
     Ok(())
 }

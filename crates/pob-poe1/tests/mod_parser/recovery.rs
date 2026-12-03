@@ -1,0 +1,185 @@
+//! Recovery, leech cap, and on-hit lines (`rev-phase4-wave7` findings `#5`, `#8`, and `#19`).
+
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModType};
+use pob_poe1::mod_parser::parse_keystone;
+
+use crate::support::{assert_mod, names, parse_complete, single};
+
+fn keystone_db(name: &str) -> ModDB<'static> {
+    let result = parse_keystone(name).unwrap_or_default();
+    assert!(result.is_complete(), "keystone {name}");
+    let mut db = ModDB::new();
+    db.add_list(&result.mods);
+    db
+}
+
+#[test]
+fn ghost_reaver_doubles_the_energy_shield_leech_cap() {
+    let db = keystone_db("Ghost Reaver");
+    let cfg = EvalConfig::default();
+    assert_eq!(db.more(&["MaxEnergyShieldLeechRate"], &cfg), 2.0);
+    assert!(db.flag(&["GhostReaver"], &cfg));
+}
+
+#[test]
+fn eternal_youth_moves_recharge_to_life_and_halves_life_recovery() {
+    let db = keystone_db("Eternal Youth");
+    let cfg = EvalConfig::default();
+    assert!(db.flag(&["EnergyShieldRechargeAppliesToLife"], &cfg));
+    assert_eq!(db.more(&["LifeRegen"], &cfg), 0.5);
+    assert_eq!(db.more(&["MaxLifeLeechRate"], &cfg), 0.5);
+}
+
+#[test]
+fn eldritch_battery_lets_energy_shield_protect_mana() {
+    let db = keystone_db("Eldritch Battery");
+    assert!(db.flag(&["EnergyShieldProtectsMana"], &EvalConfig::default()));
+}
+
+#[test]
+fn leech_cap_names() {
+    let cases = [
+        (
+            "20% increased maximum recovery per life leech",
+            "MaxLifeLeechInstance",
+        ),
+        (
+            "20% increased maximum recovery per energy shield leech",
+            "MaxEnergyShieldLeechInstance",
+        ),
+        (
+            "20% increased maximum recovery per mana leech",
+            "MaxManaLeechInstance",
+        ),
+        (
+            "20% increased maximum total recovery per second from life leech",
+            "MaxLifeLeechRate",
+        ),
+        (
+            "20% increased maximum total energy shield recovery per second from leech",
+            "MaxEnergyShieldLeechRate",
+        ),
+        (
+            "20% increased maximum total mana recovery per second from leech",
+            "MaxManaLeechRate",
+        ),
+    ];
+    for (line, name) in cases {
+        assert_mod(line, name, ModType::Inc, 20.0);
+    }
+    assert_eq!(
+        names(
+            "20% increased maximum total life, mana and energy shield recovery per second from leech"
+        ),
+        [
+            "MaxLifeLeechRate",
+            "MaxManaLeechRate",
+            "MaxEnergyShieldLeechRate"
+        ]
+    );
+}
+
+#[test]
+fn recharge_delay_regeneration_and_recovery_rate_names() {
+    assert_mod(
+        "20% faster start of Energy Shield Recharge",
+        "EnergyShieldRechargeFaster",
+        ModType::Inc,
+        20.0,
+    );
+    assert_mod(
+        "20% increased Restoration of Ward",
+        "WardRechargeFaster",
+        ModType::Inc,
+        20.0,
+    );
+    assert_mod(
+        "20% increased Energy Shield Regeneration Rate",
+        "EnergyShieldRegen",
+        ModType::Inc,
+        20.0,
+    );
+    assert_eq!(
+        names("10% increased Recovery rate of Life and Energy Shield"),
+        ["LifeRecoveryRate", "EnergyShieldRecoveryRate"]
+    );
+    assert_eq!(
+        names("10% increased Recovery rate of Life, Mana and Energy Shield"),
+        [
+            "LifeRecoveryRate",
+            "ManaRecoveryRate",
+            "EnergyShieldRecoveryRate"
+        ]
+    );
+}
+
+#[test]
+fn per_enemy_hit_recovery_needs_a_hit() {
+    for line in [
+        "Gain 3 Life per Enemy Hit",
+        "Gain 3 Mana per Enemy Hit",
+        "Gain 3 Energy Shield per Enemy Hit",
+    ] {
+        assert!(single(line).flags.contains(ModFlags::HIT), "line: {line}");
+    }
+    let on_kill = single("Gain 3 Life per Enemy Killed");
+    assert!(!on_kill.flags.contains(ModFlags::HIT));
+}
+
+#[test]
+fn regeneration_conversion_lines() {
+    assert_mod(
+        "Increases and Reductions to Light Radius also apply to Life Regeneration Rate at 50% value",
+        "LightRadiusAppliesToLifeRegen",
+        ModType::Max,
+        50.0,
+    );
+    assert_mod(
+        "Increases and Reductions to Mana Regeneration Rate also apply to Energy Shield \
+         Recharge Rate at 40% of their value",
+        "ManaRegenAppliesToEnergyShieldRecharge",
+        ModType::Max,
+        40.0,
+    );
+    let armour = parse_complete(
+        "Increases and Reductions to Armour also apply to Energy Shield Recharge Rate at 20% \
+         of their value",
+    );
+    assert_eq!(
+        armour
+            .mods
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "ArmourAppliesToEnergyShieldRecharge",
+            "ImprovedArmourAppliesToEnergyShieldRecharge"
+        ]
+    );
+    assert_eq!(
+        names("Damage taken Recouped as Life is also Recouped as Energy Shield"),
+        ["AddLifeRecoupToEnergyShieldRecoup"]
+    );
+}
+
+#[test]
+fn ground_skill_leech_and_varunastra_lines() {
+    let totem = assert_mod(
+        "5% of Damage dealt by your Totems is Leeched to you as Life",
+        "DamageLifeLeechToPlayer",
+        ModType::Base,
+        5.0,
+    );
+    assert_eq!(totem.keyword_flags, KeywordFlags::TOTEM);
+    let mine = assert_mod(
+        "5% of Damage dealt by Mines is Leeched to you as Life",
+        "DamageLifeLeechToPlayer",
+        ModType::Base,
+        5.0,
+    );
+    assert_eq!(mine.keyword_flags, KeywordFlags::MINE);
+    assert_eq!(
+        names("Counts as all One Handed Melee Weapon Types"),
+        ["CountAsAllOneHandedMeleeWeapons"]
+    );
+}

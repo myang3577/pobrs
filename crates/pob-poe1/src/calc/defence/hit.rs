@@ -127,6 +127,15 @@ fn record_enemy_damage(
     cfg_evade: f64,
     enemy_dmg_mult: f64,
 ) -> (f64, [f64; 5]) {
+    out.set("totalEnemyDamageIn", 0.0);
+    out.set("totalEnemyDamage", 0.0);
+    if env.enemy.damage_type == "DamageOverTime" {
+        // Damage over time is not a hit: the enemy deals no hit damage and cannot crit.
+        for kind in DAMAGE_TYPES {
+            out.set(&format!("{kind}EnemyDamage"), 0.0);
+        }
+        return (0.0, [0.0; 5]);
+    }
     let crit_chance = (env.enemy.crit_chance * (1.0 - cfg_evade / 100.0)).clamp(0.0, 100.0);
     let crit_red = out.stat("CritExtraDamageReduction");
     let crit_effect =
@@ -165,6 +174,7 @@ struct HitInput<'a> {
     env: &'a Env<'a>,
     cfg: &'a EvalConfig,
     cat: &'a str,
+    hit_less: bool,
     dr_max: f64,
     armour: f64,
     armour_def: f64,
@@ -191,7 +201,10 @@ fn incoming_hit_for_type(
     } else {
         out.stat(&format!("{kind}Resist"))
     };
-    let enemy_pen = if ignore_res || flag(ctx.env, &format!("EnemyCannotPen{kind}Resistance")) {
+    let enemy_pen = if ctx.hit_less
+        || ignore_res
+        || flag(ctx.env, &format!("EnemyCannotPen{kind}Resistance"))
+    {
         0.0
     } else {
         ctx.env.enemy.player_pen(kind)
@@ -202,7 +215,7 @@ fn incoming_hit_for_type(
     } else {
         out.stat(&format!("Base{kind}DamageReductionWhenHit"))
     };
-    let overwhelm = if flag(ctx.env, &format!("SelfIgnore{kind}DamageReduction")) {
+    let overwhelm = if ctx.hit_less || flag(ctx.env, &format!("SelfIgnore{kind}DamageReduction")) {
         0.0
     } else {
         ehp_keys::enemy_overwhelm(ctx.env, ctx.cfg, kind)
@@ -278,6 +291,7 @@ fn compute_incoming_hits(
         env,
         cfg: &cfg,
         cat,
+        hit_less: cat == "DamageOverTime",
         dr_max: out.stat("DamageReductionMax"),
         armour: out.stat("Armour"),
         armour_def: env.db.max_val(&["ArmourDefense"], &cfg).unwrap_or(0.0) / 100.0,

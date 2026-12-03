@@ -126,18 +126,29 @@ impl DamageCalc<'_> {
 }
 
 /// Chances in percent to deal double and triple damage. Triple damage overrides double damage.
-pub(super) fn double_triple(db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> (f64, f64) {
+pub(super) fn double_triple(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    crit_chance: f64,
+) -> (f64, f64) {
     let dd_base = db.sum(ModType::Base, &["DoubleDamageChance"], cfg)
         + db.sum(ModType::Base, &["DoubleDamageChanceOnCrit"], cfg) * crit_chance / 100.0;
-    let td = db
-        .sum(ModType::Base, &["TripleDamageChance"], cfg)
+    let td_on_crit = db
+        .sum(ModType::Base, &["TripleDamageChanceOnCrit"], cfg)
+        .min(100.0);
+    let td = (db.sum(ModType::Base, &["TripleDamageChance"], cfg)
+        + env
+            .enemy_db
+            .sum(ModType::Base, &["SelfTripleDamageChance"], cfg)
+        + td_on_crit * crit_chance / 100.0)
         .clamp(0.0, 100.0);
     let dd = dd_base.clamp(0.0, 100.0);
     ((dd - td * dd / 100.0).max(0.0), td)
 }
 
-fn double_triple_mult(db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> f64 {
-    let (dd, td) = double_triple(db, cfg, crit_chance);
+fn double_triple_mult(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> f64 {
+    let (dd, td) = double_triple(env, db, cfg, crit_chance);
     1.0 + dd / 100.0 + 2.0 * td / 100.0
 }
 
@@ -225,7 +236,7 @@ pub(super) fn average_hit(
     for (index, slot) in base.iter_mut().enumerate() {
         *slot = base_range(env, skill, db, cfg, index);
     }
-    let hit_scale = double_triple_mult(db, cfg, crit);
+    let hit_scale = double_triple_mult(env, db, cfg, crit);
     let base_calc = DamageCalc {
         db,
         cfg,
