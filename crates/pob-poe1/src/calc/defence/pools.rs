@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use super::ehp_keys::{self, MomPools};
 use super::{cfg, flag};
 use crate::calc::enemy::Enemy;
 use crate::calc::modlib::{modifier, round};
@@ -240,7 +241,7 @@ fn compute_mom_pools(
     env: &Env<'_>,
     cfg: &EvalConfig,
     input: &MomPoolInput,
-) -> (f64, [f64; 5], [f64; 5]) {
+) -> (f64, [f64; 5], [f64; 5], f64) {
     let shared_mom = env
         .db
         .sum(ModType::Base, &["DamageTakenFromManaBeforeLife"], cfg)
@@ -280,10 +281,10 @@ fn compute_mom_pools(
             );
         }
     }
-    (shared_mom, typed_mom, mom_hit_pools)
+    (shared_mom, typed_mom, mom_hit_pools, shared_mom_pool)
 }
 
-fn apply_bypass_buffer(pool: f64, buffer: f64, bypass_pct: f64) -> f64 {
+pub(super) fn apply_bypass_buffer(pool: f64, buffer: f64, bypass_pct: f64) -> f64 {
     if bypass_pct > 0.0 {
         let bypass = bypass_pct / 100.0;
         let protected = buffer / (1.0 - bypass) * bypass;
@@ -366,16 +367,22 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
     let mana_unreserved = out.stat("ManaUnreserved").max(0.0);
     let es_cap = out.stat("EnergyShieldRecoveryCap");
     let eb_protects_mana = flag(env, "EnergyShieldProtectsMana");
-    let (shared_mom, typed_mom, mom_hit_pools) = compute_mom_pools(
+    let input = MomPoolInput {
+        life_hit_pool,
+        es_bypass,
+        min_bypass,
+        mana_unreserved,
+        es_cap,
+        eb_protects_mana,
+    };
+    let (shared_mom, typed_mom, mom_hit_pools, shared_hit_pool) =
+        compute_mom_pools(env, &cfg, &input);
+    let (_, _, effective_life, shared_effective_life) = compute_mom_pools(
         env,
         &cfg,
         &MomPoolInput {
-            life_hit_pool,
-            es_bypass,
-            min_bypass,
-            mana_unreserved,
-            es_cap,
-            eb_protects_mana,
+            life_hit_pool: life_rec,
+            ..input
         },
     );
     let ward = out.stat("Ward").max(0.0);
@@ -416,6 +423,13 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         total_hit_pools[i] = pool;
         out.set(&format!("{kind}TotalHitPool"), pool);
     }
+    let mom = MomPools {
+        effective_life,
+        shared_effective_life,
+        hit_pools: mom_hit_pools,
+        shared_hit_pool,
+    };
+    ehp_keys::record_pools(env, &spec, &mom, out);
     (spec, total_hit_pools)
 }
 

@@ -94,6 +94,28 @@ pub(super) static RESOURCE_NAMES: &[N] = &[
     N::new("maximum energy shield", &["EnergyShield"]),
     N::new("energy shield recharge rate", &["EnergyShieldRecharge"]),
     N::new("energy shield recovery rate", &["EnergyShieldRecoveryRate"]),
+    N::new("damage taken recouped as life", &["LifeRecoup"]),
+    N::new(
+        "physical damage taken recouped as life",
+        &["PhysicalLifeRecoup"],
+    ),
+    N::new(
+        "lightning damage taken recouped as life",
+        &["LightningLifeRecoup"],
+    ),
+    N::new("cold damage taken recouped as life", &["ColdLifeRecoup"]),
+    N::new("fire damage taken recouped as life", &["FireLifeRecoup"]),
+    N::new("chaos damage taken recouped as life", &["ChaosLifeRecoup"]),
+    N::new(
+        "damage taken recouped as energy shield",
+        &["EnergyShieldRecoup"],
+    ),
+    N::new("damage taken recouped as mana", &["ManaRecoup"]),
+    N::new(
+        "damage taken recouped as life, mana and energy shield",
+        &["LifeRecoup", "EnergyShieldRecoup", "ManaRecoup"],
+    ),
+    N::new("recovery from recoup", &["RecoupRecoveryAmount"]),
     N::new("maximum number of summoned totems", &["ActiveTotemLimit"]),
     N::new("maximum number of summoned totems.", &["ActiveTotemLimit"]),
     N::new("duration of ailments on you", &["SelfAilmentDuration"]),

@@ -347,3 +347,31 @@ fn parses_convert_armour_es_to_life_and_cull() {
         30.0,
     );
 }
+
+#[test]
+fn parses_recoup_lines() {
+    assert_mod(
+        "20% of Damage taken Recouped as Life",
+        "LifeRecoup",
+        BASE,
+        20.0,
+    );
+    assert_mod(
+        "10% of Fire Damage taken Recouped as Life",
+        "FireLifeRecoup",
+        BASE,
+        10.0,
+    );
+    assert_mod(
+        "15% of Damage taken Recouped as Energy Shield",
+        "EnergyShieldRecoup",
+        BASE,
+        15.0,
+    );
+    assert_mod(
+        "25% increased Recovery from Recoup",
+        "RecoupRecoveryAmount",
+        INC,
+        25.0,
+    );
+}

@@ -1,5 +1,6 @@
 //! Focused regression tests for `PoE` 1 quadratic `PhysicalMaximumHitTaken`, elemental
-//! `*MaximumHitTaken`, `SecondMinimalMaximumHitTaken`, and `TotalEHP`.
+//! `*MaximumHitTaken`, `SecondMinimalMaximumHitTaken`, `TotalEHP`, recovery, leech caps, recoup,
+//! and per-damage-type EHP internals.
 
 use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::json;
@@ -280,5 +281,186 @@ fn p1_3_14_and_3_15_not_hit_100_and_prevented_life_loss_no_nan() -> TestResult {
         &[START_NODE, node],
     )?;
     assert!((partial_out.stat("NumberOfDamagingHits") - 1.42).abs() < 0.1);
+    Ok(())
+}
+
+fn eval_lines(
+    lines: &'static [&'static str],
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let node = Node(2, "Test", "notable", lines);
+    run_with_constants(
+        &Spec {
+            nodes: &[node.0],
+            config: &[r#"<Input name="enemyCritChance" number="0"/>"#],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )
+}
+
+fn assert_close(actual: f64, expected: f64) {
+    assert!(
+        (actual - expected).abs() < 1e-9,
+        "expected {expected}, got {actual}"
+    );
+}
+
+#[test]
+fn recovery_rate_scales_regeneration_and_recoup() -> TestResult {
+    let out = eval_lines(&[
+        "+34 to maximum Life",
+        "Regenerate 10 Life per second",
+        "50% increased Life Recovery rate",
+        "20% of Damage taken Recouped as Life",
+        "10% of Fire Damage taken Recouped as Life",
+    ])?;
+    assert_eq!(out.stat("Life"), 100.0);
+    assert_close(out.stat("LifeRecoveryRateMod"), 1.5);
+    assert_eq!(out.stat("ManaRecoveryRateMod"), 1.0);
+    assert_close(out.stat("LifeRegen"), 15.0);
+    assert_close(out.stat("LifeRegenRecovery"), 15.0);
+    assert_close(out.stat("LifeRegenPercent"), 15.0);
+    assert_eq!(out.stat("LifeDegen"), 0.0);
+    assert_close(out.stat("LifeRecoup"), 30.0);
+    assert_close(out.stat("FireLifeRecoup"), 15.0);
+    assert_eq!(out.stat("ColdLifeRecoup"), 0.0);
+    assert_close(out.stat("anyRecoup"), 45.0);
+    Ok(())
+}
+
+#[test]
+fn recoup_flags_redirect_or_disable_life_recoup() -> TestResult {
+    let out = eval_lines(&[
+        "20% of Damage taken Recouped as Life",
+        "Recoup Energy Shield instead of Life",
+    ])?;
+    assert_eq!(out.stat("LifeRecoup"), 0.0);
+    assert_close(out.stat("EnergyShieldRecoup"), 20.0);
+    assert_close(out.stat("anyRecoup"), 20.0);
+
+    let out = eval_lines(&[
+        "20% of Damage taken Recouped as Life",
+        "You cannot Regenerate or Recoup Life",
+    ])?;
+    assert_eq!(out.stat("LifeRecoup"), 0.0);
+    assert_eq!(out.stat("LifeRegen"), 0.0);
+    assert_eq!(out.stat("anyRecoup"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn leech_caps_use_the_upstream_base_rates() -> TestResult {
+    let out = eval_lines(&["+34 to maximum Life", "+40 to maximum Mana"])?;
+    let (life, mana) = (out.stat("Life"), out.stat("Mana"));
+    assert_eq!(out.stat("MaxLifeLeechRatePercent"), 20.0);
+    assert_close(out.stat("MaxLifeLeechRate"), life * 0.2);
+    assert_close(out.stat("MaxLifeLeechInstance"), life * 0.1);
+    assert_close(out.stat("MaxManaLeechRate"), mana * 0.2);
+    assert_close(out.stat("MaxManaLeechInstance"), mana * 0.1);
+    assert_eq!(out.stat("MaxEnergyShieldLeechRate"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn energy_shield_recharge_and_delay_follow_the_flags() -> TestResult {
+    let out = eval_lines(&["+90 to maximum Energy Shield"])?;
+    let es = out.stat("EnergyShield");
+    assert!(es >= 90.0);
+    assert_eq!(
+        out.flags.get("EnergyShieldRechargeAppliesToEnergyShield"),
+        Some(&true)
+    );
+    assert_eq!(
+        out.flags.get("EnergyShieldRechargeAppliesToLife"),
+        Some(&false)
+    );
+    assert_eq!(out.stat("EnergyShieldRecharge"), (es / 3.0).round());
+    assert_eq!(out.stat("EnergyShieldRechargeDelay"), 2.0);
+    assert_eq!(out.stat("WardRechargeDelay"), 2.0);
+
+    let out = eval_lines(&[
+        "+90 to maximum Energy Shield",
+        "Cannot Recharge Energy Shield",
+    ])?;
+    assert_eq!(
+        out.flags.get("EnergyShieldRechargeAppliesToEnergyShield"),
+        Some(&false)
+    );
+    assert_eq!(out.stat("EnergyShieldRecharge"), 0.0);
+    assert!(!out.stats.contains_key("EnergyShieldRechargeDelay"));
+    Ok(())
+}
+
+#[test]
+fn damage_taken_modifiers_feed_the_per_type_multipliers() -> TestResult {
+    let out = eval_lines(&["10% increased Damage taken", "+40% to Cold Resistance"])?;
+    for kind in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
+        assert_close(out.stat(&format!("{kind}TakenReflect")), 1.1);
+        assert_close(out.stat(&format!("{kind}AttackTakenHitMult")), 1.1);
+        assert_close(out.stat(&format!("{kind}SpellTakenHitMult")), 1.1);
+        assert_close(out.stat(&format!("{kind}AfterReductionTakenHitMulti")), 1.1);
+        let resist = out.stat(&format!("{kind}ResistOverTime"));
+        let dot = (1.0 - resist / 100.0) * 1.1;
+        assert_close(out.stat(&format!("{kind}TakenDotMult")), dot);
+    }
+    assert_eq!(
+        out.stat("AttackTakenHitMult"),
+        out.stat("ChaosAttackTakenHitMult")
+    );
+    let cold = out.stat("ColdResist");
+    let pen = out.stat("ColdEnemyPen");
+    assert_close(
+        out.stat("ColdResistTakenHitMulti"),
+        1.0 - (cold - pen) / 100.0,
+    );
+    assert_close(
+        out.stat("ColdBaseTakenHitMult"),
+        out.stat("ColdResistTakenHitMulti") * 1.1,
+    );
+    assert_eq!(out.stat("PhysicalEnemyPen"), 0.0);
+    assert_eq!(out.stat("PhysicalResist"), 0.0);
+    assert_eq!(out.stat("PhysicaltakenFlat"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn mind_over_matter_and_bypass_shape_the_pools() -> TestResult {
+    let out = eval_lines(&[
+        "+34 to maximum Life",
+        "+100 to maximum Mana",
+        "30% of Damage is taken from Mana before Life",
+    ])?;
+    assert_eq!(out.stat("sharedMindOverMatter"), 30.0);
+    assert_eq!(out.stat("PhysicalMindOverMatter"), 0.0);
+    // Chaos bypasses energy shield, so its pool is computed separately.
+    assert_eq!(out.flags.get("AnySpecificMindOverMatter"), Some(&true));
+    assert!(out.stat("sharedManaEffectiveLife") > out.stat("Life"));
+    assert_eq!(
+        out.stat("sharedManaEffectiveLife"),
+        out.stat("FireManaEffectiveLife")
+    );
+    assert_eq!(out.stat("FireTotalPool"), out.stat("FireManaEffectiveLife"));
+    assert_eq!(out.stat("ChaosEnergyShieldBypass"), 100.0);
+    assert_eq!(out.stat("FireEnergyShieldBypass"), 0.0);
+    assert_eq!(out.stat("MinimumBypass"), 0.0);
+    assert_close(
+        out.stat("FireDotEHP"),
+        out.stat("FireTotalPool") / out.stat("FireTakenDotMult"),
+    );
+    Ok(())
+}
+
+#[test]
+fn stun_and_ally_keys_use_upstream_defaults() -> TestResult {
+    let out = eval_lines(&["+34 to maximum Life"])?;
+    assert_eq!(out.stat("StunThreshold"), out.stat("Life"));
+    assert_eq!(out.stat("StunAvoidChance"), 0.0);
+    assert_close(out.stat("StunDuration"), 11.0 / (1000.0 / 33.0));
+    assert_eq!(out.stat("MinionAllyDamageMitigation"), 0.0);
+    assert_eq!(out.stat("FrostShieldLife"), 0.0);
+    assert_eq!(out.flags.get("AnyAegis"), Some(&false));
+    assert_eq!(out.flags.get("AnyGuard"), Some(&false));
+    assert_eq!(out.stat("totalTakenDamage"), out.stat("totalEnemyDamage"));
+    assert_eq!(out.stat("PhysicalTotalPool"), out.stat("Life"));
     Ok(())
 }

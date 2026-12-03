@@ -30,6 +30,26 @@ fn per_charge(var: &str) -> ModTag {
     ModTag::multiplier(var)
 }
 
+/// Seeds the maximum leech rate and instance caps (`CalcSetup.lua`).
+fn seed_leech_caps(db: &mut ModDB<'_>) {
+    for (resource, rate) in [("Life", 20.0), ("Mana", 20.0), ("EnergyShield", 10.0)] {
+        add(
+            db,
+            &format!("Max{resource}LeechRate"),
+            ModType::Base,
+            rate,
+            None,
+        );
+        add(
+            db,
+            &format!("Max{resource}LeechInstance"),
+            ModType::Base,
+            10.0,
+            None,
+        );
+    }
+}
+
 /// Seeds attributes, pools, resistances, and charge effects.
 pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config: &Config) {
     db.state.set_multiplier("Level", f64::from(level));
@@ -60,6 +80,7 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
     add(db, "ActiveTotemLimit", ModType::Base, 1.0, None);
     add(db, "BleedStacksMax", ModType::Base, 1.0, None);
     add(db, "ImpaleStacksMax", ModType::Base, 5.0, None);
+    seed_leech_caps(db);
     for element in ELEMENTS {
         add(
             db,
@@ -73,6 +94,21 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
             &format!("{element}ResistMax"),
             ModType::Base,
             MAX_RESIST,
+            None,
+        );
+        add(
+            db,
+            &format!("Totem{element}ResistMax"),
+            ModType::Base,
+            MAX_RESIST,
+            None,
+        );
+        let totem = if element == "Chaos" { 20.0 } else { 40.0 };
+        add(
+            db,
+            &format!("Totem{element}Resist"),
+            ModType::Base,
+            totem,
             None,
         );
     }
