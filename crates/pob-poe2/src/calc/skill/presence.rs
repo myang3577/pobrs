@@ -53,10 +53,7 @@ pub(in crate::calc) fn collect_minion_limits(
 }
 
 fn combat_mod(name: &str, mod_type: ModType, value: f64) -> Mod {
-    Mod::number(name, mod_type, value).with_tag(ModTag::Condition {
-        var: "Combat".to_owned(),
-        neg: false,
-    })
+    Mod::number(name, mod_type, value).with_tag(ModTag::condition("Combat"))
 }
 
 /// Counts each minion type once for the minions in the presence of the player. The
