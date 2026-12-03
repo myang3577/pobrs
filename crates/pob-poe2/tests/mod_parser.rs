@@ -327,3 +327,77 @@ fn conditional_mods_respect_db_state() {
     db.state.set_condition("LowLife", true);
     assert!((db.sum(ModType::Inc, &["Armour"], &cfg) - 30.0).abs() < 1e-9);
 }
+
+#[test]
+fn defence_conversion_lines() {
+    let m = single("Removes all Mana");
+    assert_eq!((m.name.as_str(), m.mod_type), ("Mana", ModType::Override));
+    assert_eq!(m.value, ModValue::Number(0.0));
+    assert_base(
+        "Convert 100% of maximum Energy Shield to maximum Mana",
+        "EnergyShieldConvertToMana",
+        100.0,
+    );
+    assert_base(
+        "5% of Maximum Life Converted to Energy Shield",
+        "LifeConvertToEnergyShield",
+        5.0,
+    );
+    assert_base(
+        "15% of Damage is taken from Mana before Life",
+        "DamageTakenFromManaBeforeLife",
+        15.0,
+    );
+    assert_base(
+        "Has +3 to Evasion Rating per player level",
+        "EvasionPerLevel",
+        3.0,
+    );
+    assert_base(
+        "Has +2 to maximum Energy Shield per player level",
+        "EnergyShieldPerLevel",
+        2.0,
+    );
+    assert_eq!(
+        single("Inherent Life granted by Strength is halved").name,
+        "HalvesLifeFromStrength"
+    );
+    assert_inc(
+        "20% slower start of Energy Shield Recharge",
+        "EnergyShieldRechargeFaster",
+        -20.0,
+    );
+    let names: Vec<String> = parse_ok("+15% of Armour also applies to Elemental Damage")
+        .into_iter()
+        .map(|m| m.name)
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "ArmourAppliesToFireDamageTaken",
+            "ArmourAppliesToColdDamageTaken",
+            "ArmourAppliesToLightningDamageTaken"
+        ]
+    );
+}
+
+#[test]
+fn scaling_and_condition_suffixes() {
+    let m = single("3% increased Spell Damage per 100 maximum Mana");
+    assert!(m.tags.iter().any(|tag| matches!(
+        tag,
+        ModTag::PerStat(per) if per.stat == "Mana" && per.div == Some(100.0)
+    )));
+    let m = single("80% increased Armour from Equipped Body Armour");
+    assert_eq!(m.name, "Armour");
+    assert!(m.tags.iter().any(|tag| matches!(
+        tag,
+        ModTag::SlotName { slot_name, neg: false } if slot_name == "Body Armour"
+    )));
+    let m = single("20% increased Evasion Rating if you haven't been Hit Recently");
+    assert!(m.tags.iter().any(|tag| matches!(
+        tag,
+        ModTag::Condition { var, neg: true } if var == "BeenHitRecently"
+    )));
+    assert_eq!(single("Maximum Life is 1").name, "ChaosInoculation");
+}

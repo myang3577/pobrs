@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 
+use super::conversion::{self, Resource};
 use super::output::CalcOutput;
 use super::setup::Env;
 
@@ -50,9 +51,12 @@ fn modifier(env: &Env, names: &[&str]) -> f64 {
 /// Runs the setup stage of the player: attributes, pools, resistances, and defences.
 pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     attributes(env, out);
+    // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
+    pools(env, out);
+    let converted = conversion::convert(env);
     pools(env, out);
     resistances(env, out);
-    energy_shield_armour_evasion(env, out);
+    energy_shield_armour_evasion(env, out, &converted);
     block(env, out);
     movement(env, out);
     regeneration(env, out);
@@ -206,46 +210,44 @@ fn resistances(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-/// Energy shield, armour, and evasion: `(gear base + global base) * inc * more + total`.
-fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput) {
+/// Energy shield, armour, and evasion: `(base * inc * more)` of each slot and the global part,
+/// plus the total base.
+fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: &[Resource]) {
     let c = cfg();
     let defences = [
-        (
-            "Armour",
-            &["Armour", "ArmourAndEvasion"][..],
-            &["Armour", "ArmourAndEvasion", "Defences"][..],
-        ),
-        (
-            "Evasion",
-            &["Evasion", "ArmourAndEvasion"][..],
-            &["Evasion", "ArmourAndEvasion", "Defences"][..],
-        ),
-        (
-            "EnergyShield",
-            &["EnergyShield"][..],
-            &["EnergyShield", "Defences"][..],
-        ),
+        ("Armour", &["Armour", "ArmourAndEvasion", "Defences"][..]),
+        ("Evasion", &["Evasion", "ArmourAndEvasion", "Defences"][..]),
+        ("EnergyShield", &["EnergyShield", "Defences"][..]),
     ];
-    for (name, base_names, mod_names) in defences {
-        let global = env.db.sum(ModType::Base, base_names, &c);
-        let total = env.db.sum(ModType::Base, &[&format!("{name}Total")], &c);
+    for (name, mod_names) in defences {
+        let Some(res) = conversion::find(converted, name) else {
+            continue;
+        };
         let inc = env.db.sum(ModType::Inc, mod_names, &c);
         let more = env.db.more(mod_names, &c);
-        let mut gear = 0.0;
-        let mut raw = global * (1.0 + inc / 100.0) * more;
-        for slot in &env.gear.slots {
-            let base = match name {
+        let mut raw = res.global * (1.0 + inc / 100.0) * more + res.total;
+        for (slot, base) in env.gear.slots.iter().zip(&res.per_slot) {
+            let slot_cfg = EvalConfig {
+                slot_name: Some(slot.slot.clone()),
+                ..EvalConfig::default()
+            };
+            let slot_inc = env.db.sum(ModType::Inc, mod_names, &slot_cfg);
+            let slot_more = env.db.more(mod_names, &slot_cfg);
+            raw += base * (1.0 + slot_inc / 100.0) * slot_more;
+        }
+        let gear: f64 = env
+            .gear
+            .slots
+            .iter()
+            .map(|slot| match name {
                 "Armour" => slot.armour,
                 "Evasion" => slot.evasion,
                 _ => slot.energy_shield,
-            };
-            let slot_inc = env.gear.slot_inc(&slot.slot, name);
-            gear += base;
-            raw += base * (1.0 + (inc + slot_inc) / 100.0) * more;
-        }
+            })
+            .sum();
         let value = match env.db.override_val(&[name], &c) {
             Some(ModValue::Number(n)) if name == "EnergyShield" => n,
-            _ => round(raw + total).max(0.0),
+            _ => round(raw).max(0.0),
         };
         out.set(name, value);
         out.set(&format!("Gear:{name}"), gear);

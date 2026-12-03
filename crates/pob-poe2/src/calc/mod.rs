@@ -6,7 +6,9 @@
 //! main skill. Stats that need unported upstream features are absent from the output.
 
 mod config;
+mod conversion;
 mod defence;
+mod ehp;
 mod items;
 mod lines;
 mod offence;
@@ -15,6 +17,7 @@ mod setup;
 mod tree;
 
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -33,9 +36,33 @@ pub fn calculate_build(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
 ) -> CalcResult {
+    calculate(doc, tree, data, None)
+}
+
+/// Like [`calculate_build`], and adds the stats that need the game constants: evade chances,
+/// damage reduction, maximum hit, and effective hit pool.
+#[must_use]
+pub fn calculate_build_with_constants(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: &GameConstantsBundle,
+) -> CalcResult {
+    calculate(doc, tree, data, Some(constants))
+}
+
+fn calculate(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> CalcResult {
     let mut env = setup::build_env(doc, tree, data);
     let mut out = CalcOutput::default();
     defence::calculate(&mut env, &mut out);
+    if let Some(constants) = constants {
+        ehp::calculate(&env, constants, &mut out);
+    }
     offence::calculate(&env, doc, data, &mut out);
     CalcResult {
         output: out,
