@@ -311,6 +311,10 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("mana cost efficiency", n(&["ManaCostEfficiency"])),
     ("cost efficiency", n(&["CostEfficiency"])),
     ("mana cost of skills", n(&["ManaCost"])),
+    (
+        "movement speed penalty from using skills while moving",
+        n(&["MovementSpeedPenalty"]),
+    ),
     ("life cost", n(&["LifeCost"])),
     ("life cost of skills", n(&["LifeCost"])),
     ("life cost efficiency", n(&["LifeCostEfficiency"])),
