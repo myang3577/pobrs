@@ -328,3 +328,48 @@ fn self_auras_only_affect_you_blocks_the_enemy_copy() -> TestResult {
     assert_close(ratio, 1.0);
     Ok(())
 }
+
+#[test]
+fn inflict_exposure_on_hit_applies_strongest_resistance_penalty() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell("PlainSpell", "spell_min_fire", [100.0, 100.0], "FireMin"),
+    )?;
+    let weak = Node(
+        5,
+        "WeakExposure",
+        "notable",
+        &["Inflict Fire Exposure on Hit, applying -10% to Fire Resistance"],
+    );
+    let strong = Node(
+        6,
+        "StrongExposure",
+        "notable",
+        &["Inflict Fire Exposure on Hit, applying -18% to Fire Resistance"],
+    );
+    let groups = spell_group("PlainSpell", 1);
+    let base = eval_bundle(
+        &Spec {
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE],
+        &bundle,
+        true,
+    )?
+    .stat("TotalDPS");
+    let exposed = eval_bundle(
+        &Spec {
+            nodes: &[5, 6],
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE, weak, strong],
+        &bundle,
+        true,
+    )?
+    .stat("TotalDPS");
+    assert_close(exposed / base, 1.18);
+    Ok(())
+}

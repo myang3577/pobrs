@@ -104,21 +104,22 @@ pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
     }
 }
 
-/// Lowers the enemy resistances by the weakest exposure of each element (`CalcPerform.lua:3739`).
+/// Lowers enemy resistances by the strongest (most negative) exposure of each element
+/// (`CalcPerform.lua:3739`).
 pub(super) fn apply_exposures(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
     for element in ["Fire", "Cold", "Lightning"] {
         let hit_by = format!("HitBy{element}Damage");
         let removed = env.db.flag(&["ElementalEquilibrium"], &cfg)
-            && env.enemy_db.state.conditions.get(&hit_by) == Some(&true);
+            && env.enemy_db.get_condition(&hit_by, &cfg);
         let name = format!("{element}Exposure");
-        let weakest = env
+        let strongest = env
             .enemy_db
             .tabulate(Some(ModType::Base), &[&name], &cfg)
             .iter()
-            .filter_map(|tab| tab.source_mod.value.as_number())
+            .filter_map(|tab| tab.value.as_number())
             .reduce(f64::min);
-        let Some(weakest) = weakest.filter(|_| !removed) else {
+        let Some(strongest) = strongest.filter(|_| !removed) else {
             continue;
         };
         let extra = env.db.sum(
@@ -131,7 +132,7 @@ pub(super) fn apply_exposures(env: &mut Env<'_>) {
             &["ExposureEffect", &format!("{element}ExposureEffect")],
             &cfg,
         );
-        let mut value = weakest + extra;
+        let mut value = strongest + extra;
         if inc != 0.0 {
             value *= 1.0 + inc / 100.0;
         }
