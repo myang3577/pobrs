@@ -461,3 +461,26 @@ fn leech_that_persists_at_full_life_counts_as_leeching() -> TestResult {
     assert_close(leeching, 0.9);
     Ok(())
 }
+
+#[test]
+fn enemy_crit_chance_follows_increases_and_never_crit() -> TestResult {
+    let enemy_crits = |lines: &'static [&'static str]| {
+        let node = Node(2, "Test", "notable", lines);
+        run_with_constants(
+            &Spec {
+                nodes: &[node.0],
+                config: &[r#"<Input name="enemyCritChance" number="5"/>"#],
+                ..Spec::default()
+            },
+            &[START_NODE, node],
+        )
+    };
+    let base = enemy_crits(&[])?.stat("EnemyCritChance");
+    assert!(base > 0.0);
+    let raised = enemy_crits(&["Hits have 100% increased Critical Strike Chance against you"])?;
+    assert_close(raised.stat("EnemyCritChance"), base * 2.0);
+    let never = enemy_crits(&["Nearby Enemies cannot deal Critical Strikes"])?;
+    assert_close(never.stat("EnemyCritChance"), 0.0);
+    assert_close(never.stat("EnemyCritEffect"), 1.0);
+    Ok(())
+}

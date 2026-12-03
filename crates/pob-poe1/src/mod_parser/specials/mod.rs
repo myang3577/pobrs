@@ -25,3 +25,14 @@ pub(in crate::mod_parser) fn capitalized_words(name: &str) -> impl Iterator<Item
         })
     })
 }
+
+/// Every whole-line special table, in lookup order.
+pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 7] = [
+    UTILITY_SPECIALS,
+    ATTRIBUTE_SPECIALS,
+    CRITICAL_STRIKE_SPECIALS,
+    PROJECTILE_SPECIALS,
+    LEECH_SPECIALS,
+    SHRINE_SPECIALS,
+    SUPPORT_SPECIALS,
+];
