@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{ModTag, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
 use pob_poe1::mod_parser::parse_mod;
 
 #[test]
@@ -287,4 +287,71 @@ fn exposure_on_hit_line_gives_the_enemy_an_exposure() {
     assert!(result.is_complete());
     let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["FireExposureChance", "EnemyModifier"]);
+}
+
+/// Parses a line that must be complete and returns its first modifier.
+fn first_mod(line: &str) -> Mod {
+    let result = parse_mod(line);
+    assert!(result.is_complete(), "{line}");
+    result.mods[0].clone()
+}
+
+#[test]
+fn ignited_enemy_and_covered_in_ash_lines() {
+    let taken = first_mod("Enemies Ignited by you during Effect take 8% increased Damage");
+    assert_eq!(taken.name, "EnemyModifier");
+    for (line, name) in [
+        (
+            "Left Ring slot: Cover Enemies in Ash for 5 seconds when you Ignite them",
+            "CoveredInAshEffect",
+        ),
+        (
+            "Right Ring slot: Cover Enemies in Frost for 5 seconds when you Freeze them",
+            "CoveredInFrostEffect",
+        ),
+        ("Nearby Enemies are Covered in Ash", "CoveredInAshEffect"),
+    ] {
+        let m = first_mod(line);
+        assert_eq!((m.name.as_str(), m.value.as_number()), (name, Some(20.0)));
+    }
+}
+
+#[test]
+fn exposure_you_inflict_lines() {
+    for (line, name, value, mod_type) in [
+        (
+            "Exposure you inflict applies an extra -25% to the affected Resistance",
+            "ExtraExposure",
+            -25.0,
+            ModType::Base,
+        ),
+        (
+            "Fire Exposure you inflict applies an extra -5% to Fire Resistance",
+            "ExtraFireExposure",
+            -5.0,
+            ModType::Base,
+        ),
+        (
+            "Exposure you inflict applies at least -10% to the affected Resistance",
+            "ExposureMin",
+            -10.0,
+            ModType::Override,
+        ),
+    ] {
+        let m = first_mod(line);
+        assert_eq!((m.name.as_str(), m.mod_type), (name, mod_type), "{line}");
+        assert_eq!(m.value.as_number(), Some(value), "{line}");
+    }
+}
+
+#[test]
+fn damage_for_each_herald_affecting_you_scales_with_the_herald_count() {
+    for line in [
+        "15% increased Damage for each Herald affecting you",
+        "15% increased Damage for each Herald Buff affecting you",
+    ] {
+        let m = first_mod(line);
+        assert_eq!((m.name.as_str(), m.mod_type), ("Damage", ModType::Inc));
+        assert!(matches!(&m.tags[0], ModTag::Multiplier(tag) if tag.var == "Herald"));
+    }
 }

@@ -89,6 +89,9 @@ pub(super) static TAGS: &[F] = &[
         T::StatAtLeast("EvasionOnGloves", 1.0),
         T::StatAtLeast("EvasionOnBoots", 1.0),
     ]),
+    F::flag("for each herald affecting you").tags(&[T::Mult("Herald")]),
+    F::flag("for each herald buff affecting you").tags(&[T::Mult("Herald")]),
+    F::flag("for each herald skill affecting you").tags(&[T::Mult("Herald")]),
     F::flag("for each of your aura or herald skills affecting you")
         .tags(&[T::MultList(&["Herald", "AuraAffectingSelf"])]),
     F::flag("for each different type of mastery you have allocated")

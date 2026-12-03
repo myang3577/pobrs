@@ -186,6 +186,10 @@ fn hit_pass(
     let crit_mult = crit.multiplier;
     out.set("CritChance", crit_chance);
     out.set("CritMultiplier", crit_mult);
+    // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).
+    if crit_chance != 0.0 {
+        db.state.set_condition("CritInPast8Sec", true);
+    }
     // Skill modifiers can scale with the chain count (`PerStat` of `ChainMax`).
     if let Some(chain_max) = skill_misc::chain_max(skill, db, cfg) {
         db.state.stats.insert("ChainMax".to_owned(), chain_max);
