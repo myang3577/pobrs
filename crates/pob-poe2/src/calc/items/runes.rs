@@ -34,6 +34,13 @@ fn type_override(item: &Item) -> Option<String> {
     })
 }
 
+/// Whether a rune line takes a percentage of another stat, like `equal to 26% of maximum Energy
+/// Shield`.
+fn is_percent_of_stat(line: &str) -> bool {
+    line.split_once(" equal to ")
+        .is_some_and(|(_, rest)| rest.split_once("% of ").is_some())
+}
+
 /// Formats a sum of rune values like Lua does.
 fn format_number(value: f64) -> String {
     if (value - value.round()).abs() < EPSILON {
@@ -185,10 +192,13 @@ impl RuneScaling {
     }
 
     /// Text of one line. Rune lines scale with the effect of socketed items of their type.
+    /// Lines of the form `equal to N% of <stat>` keep their percentage: upstream scales the mod
+    /// value of one, not the percentage in the stat tag (`ModStore.lua:82`).
     pub(super) fn line_text(&self, line: &ModLine) -> String {
         let factor = 1.0 + self.effects.modifier(line.augment_kind.as_deref());
         if line.has(LineFlag::Rune)
             && !line.has(LineFlag::Unscalable)
+            && !is_percent_of_stat(&line.line)
             && (factor - 1.0).abs() > EPSILON
         {
             apply_range(&line.line, line.range.unwrap_or(0.5), factor)
