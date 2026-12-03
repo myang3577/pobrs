@@ -40,16 +40,27 @@ fn build_without_skill_has_no_offence_stats() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn p1_3_19_weapon_flags_do_not_leak_to_spells_and_cover_1h_unarmed() -> TestResult {
+/// Main skill group with the spell `FireHit`.
+const SPELL_GROUP: &str = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                           <Gem nameSpec=\"FireHit\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                           </Skill>";
+
+/// Game data with the spell `FireHit` added.
+fn spell_data() -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
-    let consts = constants()?;
     bundle
         .gems
         .push(serde_json::from_value(aura_gem("FireHit", false))?);
     bundle
         .skills
         .push(serde_json::from_value(make_spell_skill("FireHit", "Fire"))?);
+    Ok(bundle)
+}
+
+#[test]
+fn p1_3_19_weapon_flags_do_not_leak_to_spells_and_cover_1h_unarmed() -> TestResult {
+    let mut bundle = spell_data()?;
+    let consts = constants()?;
     bundle.bases.push(serde_json::from_value(base_json(
         "Driftwood Wand",
         "Wand",
@@ -79,16 +90,13 @@ fn p1_3_19_weapon_flags_do_not_leak_to_spells_and_cover_1h_unarmed() -> TestResu
         slot: "Weapon 1",
         text: item("Driftwood Wand", &["Quality: 0"]),
     }];
-    let spell_group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
-                       <Gem nameSpec=\"FireHit\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
-                       </Skill>";
     let spell_out = eval_main(
         &bundle,
         &consts,
         &Spec {
             gear: &wand_gear,
             nodes: &[2],
-            groups: spell_group,
+            groups: SPELL_GROUP,
             config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
             ..Spec::default()
         },
@@ -155,5 +163,115 @@ fn lucky_critical_strike_chance_rolls_twice() -> TestResult {
     assert_eq!(lucky_pre, plain_pre);
     let accuracy_chance = plain / plain_pre;
     assert!((lucky_chance - 9.75 * accuracy_chance).abs() < 1e-9);
+    Ok(())
+}
+
+const BIFURCATE: &str = r#"<Input name="customMods" string="Spell Critical Strike Chance bifurcates&#10;+50% to Global Critical Strike Chance"/>"#;
+
+/// Evaluates the spell skill `FireHit` (no base critical strike chance) with config inputs.
+fn spell_crit(
+    config: &[&str],
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let bundle = spell_data()?;
+    let consts = constants()?;
+    eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            config,
+            groups: SPELL_GROUP,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )
+}
+
+#[test]
+fn bifurcated_spell_crit_adds_the_second_roll_to_chance_and_multiplier() -> TestResult {
+    let plain = spell_crit(&[
+        r#"<Input name="customMods" string="+50% to Global Critical Strike Chance"/>"#,
+    ])?;
+    assert_eq!(plain.stat("CritChance"), 50.0);
+    let base_multiplier = plain.stat("CritMultiplier");
+    let out = spell_crit(&[BIFURCATE])?;
+    assert_eq!(out.stat("PreBifurcateCritChance"), 50.0);
+    assert_eq!(out.stat("CritChance"), 75.0);
+    // Both rolls succeed 25% of the time, which is a third of the 75% effective crits
+    // (`CritBifurcates` = 4/3), so the extra damage grows by a third.
+    let extra = base_multiplier - 1.0;
+    assert!((out.stat("CritMultiplier") - (1.0 + extra * 4.0 / 3.0)).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn bifurcation_is_limited_to_spells() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let run_attack = |config: &[&str]| {
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            config,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE])
+    };
+    let plain = run_attack(&[])?;
+    let bifurcated = run_attack(&[
+        r#"<Input name="customMods" string="Spell Critical Strike Chance bifurcates"/>"#,
+    ])?;
+    assert_eq!(bifurcated.stat("CritChance"), plain.stat("CritChance"));
+    assert_eq!(
+        bifurcated.stat("CritMultiplier"),
+        plain.stat("CritMultiplier")
+    );
+    Ok(())
+}
+
+#[test]
+fn brittle_adds_to_the_critical_strike_chance_of_hits() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let pre_effective = |config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            config,
+            ..Spec::default()
+        };
+        Ok(run(&spec, &[START_NODE])?.stat("PreEffectiveCritChance"))
+    };
+    let brittle = [
+        r#"<Input name="conditionEnemyBrittle" boolean="true"/>"#,
+        r#"<Input name="conditionBrittleEffect" number="4"/>"#,
+    ];
+    // The sword has 5 percent base critical strike chance, and Brittle adds 4.
+    assert_eq!(pre_effective(&[])?, 5.0);
+    assert_eq!(pre_effective(&brittle)?, 9.0);
+    Ok(())
+}
+
+#[test]
+fn luck_variants_and_every_sixth_spell_crit_parse_from_item_text() -> TestResult {
+    let custom = |lines: &str| {
+        format!(
+            r#"<Input name="customMods" string="+20% to Global Critical Strike Chance&#10;Your Critical Strike Chance is Lucky&#10;{lines}"/>"#
+        )
+    };
+    let pre = |lines: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        Ok(spell_crit(&[&custom(lines)])?.stat("PreBifurcateCritChance"))
+    };
+    assert!((pre("")? - 36.0).abs() < 1e-9);
+    assert!((pre("Your Lucky or Unlucky effects are instead Unexciting")? - 10.4).abs() < 1e-9);
+    let extreme =
+        "Your Lucky or Unlucky effects use the best or worst from three rolls instead of two";
+    assert!((pre(extreme)? - 48.8).abs() < 1e-9);
+    let sixth = "Every sixth time you cast each Spell, All Hits are Critically Strikes These effects do not apply to Reservation, Duration or Channelling Spells";
+    let out = spell_crit(&[&custom(sixth)])?;
+    assert!((out.stat("CritChance") - (5.0 * 36.0 + 100.0) / 6.0).abs() < 1e-9);
     Ok(())
 }

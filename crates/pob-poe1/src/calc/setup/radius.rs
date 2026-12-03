@@ -11,7 +11,7 @@ use super::super::gear;
 use super::super::modlib::scale_mod_with;
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
 use super::radius_geometry::TreeGeometry;
-use crate::item::{ParseOptions, ParsedItem};
+use crate::item::ParseOptions;
 
 /// One radius function of a jewel socketed in the tree.
 struct Entry {
@@ -38,11 +38,12 @@ impl RadiusJewels {
         tree: &PassiveTreeData,
         options: &ParseOptions,
         ignore_jewel_limits: bool,
+        granted_nodes: &[&TreeNode],
     ) -> Self {
         let mut geometry = None;
         let mut entries = Vec::new();
         let jewels = gear::socketed_jewels(doc, spec, options, ignore_jewel_limits);
-        let granted = granted_lines(tree, &jewels);
+        let granted = granted_lines(tree, spec, granted_nodes);
         for (socket, parsed) in &jewels {
             let funcs = parse_lines(&gear::active_item_lines(parsed));
             if let Some(label) = parsed
@@ -202,42 +203,22 @@ impl Entry {
     }
 }
 
-/// Radius functions that a passive node grants to every non-unique jewel (`ExtraJewelFunc`), as
-/// pairs of radius label and function. Only Ngamahu, Flame's Advance, which Forbidden Flesh and
-/// Forbidden Flame allocate together, has such lines.
-fn granted_lines(tree: &PassiveTreeData, jewels: &[(u32, ParsedItem)]) -> Vec<(String, Func)> {
-    const FLESH: &str = " if you have the matching modifier on forbidden flesh";
-    const FLAME: &str = " if you have the matching modifier on forbidden flame";
-    let names = |suffix: &str| -> HashSet<String> {
-        jewels
-            .iter()
-            .flat_map(|(_, parsed)| gear::active_item_lines(parsed))
-            .filter_map(|line| {
-                let lower = line.trim().to_lowercase();
-                Some(
-                    lower
-                        .strip_prefix("allocates ")?
-                        .strip_suffix(suffix)?
-                        .to_owned(),
-                )
-            })
-            .collect()
-    };
-    let (flesh, flame) = (names(FLESH), names(FLAME));
-    let mut funcs = Vec::new();
-    for node in tree.nodes.iter().filter(|n| {
-        n.ascendancy_name.is_some()
-            && flesh.contains(&n.name.to_lowercase())
-            && flame.contains(&n.name.to_lowercase())
-    }) {
-        for stat in &node.stats {
-            let line = stat.replace('\n', " ").to_lowercase();
-            if let Some(granted) = parse_granted(&line) {
-                funcs.push(granted);
-            }
-        }
-    }
-    funcs
+/// Radius functions that allocated passive nodes grant to every non-unique jewel
+/// (`ExtraJewelFunc`), as pairs of radius label and function. Only Ngamahu, Flame's Advance has
+/// such lines. `granted` holds the nodes that items allocate (anoints, Forbidden pair).
+fn granted_lines(
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+    granted: &[&TreeNode],
+) -> Vec<(String, Func)> {
+    let allocated = spec.nodes.iter().filter_map(|id| tree.node(*id));
+    let mut seen = HashSet::new();
+    allocated
+        .chain(granted.iter().copied())
+        .filter(|node| seen.insert(node.id))
+        .flat_map(|node| &node.stats)
+        .filter_map(|stat| parse_granted(&stat.replace('\n', " ").to_lowercase()))
+        .collect()
 }
 
 /// Rewrites "Non-Unique Jewels cause ... in a Large Radius to ..." as the equivalent jewel line.

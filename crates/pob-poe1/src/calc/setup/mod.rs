@@ -385,7 +385,9 @@ pub(super) fn build_env<'a>(
         ..ParseOptions::default()
     };
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
-    let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits);
+    let granted =
+        cluster::granted_nodes(doc, spec, tree, &class.name, &options, ignore_jewel_limits);
+    let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits, &granted);
     let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
     add_nodes(&mut db, &mut parser, tree, spec, radius, &conquests, data);
     add_masteries(&mut db, &mut parser, tree, spec);
@@ -406,7 +408,7 @@ pub(super) fn build_env<'a>(
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
-    cluster::apply(&mut db, &mut parser, tree, spec, &item_entries);
+    cluster::apply(&mut db, &mut parser, tree, spec, &item_entries, &granted);
     setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
     let mut items = Vec::with_capacity(item_entries.len());

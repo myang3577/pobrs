@@ -12,6 +12,10 @@ use super::special::num;
 
 type Build = fn(&Captures) -> Vec<Mod>;
 
+fn skill_tag(skill_type: u32, neg: bool) -> ModTag {
+    ModTag::SkillType { skill_type, neg }
+}
+
 fn no_socketed_gems(slot: &str) -> [ModTag; 2] {
     [
         ModTag::MultiplierThreshold(MultiplierThresholdTag {
@@ -309,6 +313,32 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     ("your critical strike chance is lucky", |_| {
         vec![Mod::flag("CritChanceLucky")]
     }),
+    (
+        "your lucky or unlucky effects are instead unexciting",
+        |_| vec![Mod::flag("Unexciting")],
+    ),
+    (
+        "your lucky or unlucky effects use the best or worst from three rolls instead of two",
+        |_| vec![Mod::flag("ExtremeLuck")],
+    ),
+    (
+        "your travel skills critically strike once every 3 uses",
+        |_| vec![Mod::flag("Every3UseCrit").with_tag(skill_tag(skill_type::TRAVEL, false))],
+    ),
+    (
+        "every sixth time you cast each spell, all hits are critically strikes these effects do not apply to reservation, duration or channelling spells",
+        |_| {
+            let excluded = [
+                skill_type::HAS_RESERVATION,
+                skill_type::DURATION,
+                skill_type::CHANNEL,
+            ];
+            vec![excluded.into_iter().fold(
+                Mod::flag("Every6UseCrit").with_tag(skill_tag(skill_type::SPELL, false)),
+                |m, kind| m.with_tag(skill_tag(kind, true)),
+            )]
+        },
+    ),
     ("spell critical strike chance bifurcates", |_| {
         vec![Mod::flag("BifurcateCrit").with_flags(ModFlags::SPELL)]
     }),

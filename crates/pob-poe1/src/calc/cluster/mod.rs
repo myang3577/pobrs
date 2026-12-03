@@ -11,8 +11,9 @@ use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
+pub(super) use self::anoints::granted_nodes;
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
@@ -413,6 +414,7 @@ pub(super) fn apply(
     tree: &PassiveTreeData,
     spec: &TreeSpec,
     entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+    granted: &[&TreeNode],
 ) {
     let alloc_nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
     let nodes = index_tree_nodes(tree);
@@ -442,5 +444,5 @@ pub(super) fn apply(
         }
     }
 
-    apply_anoints(db, parser, &alloc_nodes, &nodes, entries);
+    apply_anoints(db, parser, &alloc_nodes, granted);
 }
