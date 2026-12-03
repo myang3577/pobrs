@@ -122,6 +122,15 @@ fn first_upper(word: &str) -> String {
         .map_or_default(|c| c.to_uppercase().chain(chars).collect())
 }
 
+fn affected_by(caps: &Captures) -> Vec<ModTag> {
+    let raw = caps.texts.first().map_or("", String::as_str).trim();
+    if raw == "auras you cast" || raw.is_empty() {
+        return vec![ModTag::condition("AffectedByAura")];
+    }
+    let name: String = raw.split_whitespace().map(first_upper).collect();
+    vec![ModTag::condition(&format!("AffectedBy{name}"))]
+}
+
 static DYNAMIC: &[(&str, Builder)] = &[
     ("per #% @ effect on enemy", enemy_effect),
     ("per # strength", |c| per_stat_div("Str", c)),
@@ -133,6 +142,7 @@ static DYNAMIC: &[(&str, Builder)] = &[
     ("per # player levels", per_level_div),
     ("while holding a @ or @", holding),
     ("while holding a @", holding),
+    ("while affected by *", affected_by),
 ];
 
 fn enemy_effect(caps: &Captures) -> Vec<ModTag> {

@@ -95,9 +95,51 @@ fn add_node(
     }
 }
 
+/// Adds the stats of the selected mastery effects of allocated mastery nodes.
+fn add_masteries(
+    db: &mut ModDB<'_>,
+    parser: &mut ModParser,
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+) {
+    for (node_id, effect_id) in &spec.mastery_effects {
+        let Some(node) = spec
+            .nodes
+            .contains(node_id)
+            .then(|| tree.node(*node_id))
+            .flatten()
+        else {
+            continue;
+        };
+        let source = format!("Tree:{}", node.name);
+        for stat in tree.mastery_effect_stats(*effect_id).unwrap_or_default() {
+            add_lines(db, parser, stat, &source);
+        }
+    }
+}
+
+/// Adds the custom modifiers of the config set (`ConfigTab:BuildModList`). Lines that the parser
+/// cannot fully read are ignored.
+fn add_custom_mods(db: &mut ModDB<'_>, parser: &mut ModParser, config: &Config) {
+    for line in config.custom_mods() {
+        let result = parser.parse(&line).with_source("Custom");
+        if result.is_complete() {
+            for m in result.mods {
+                db.add_mod(m);
+            }
+        }
+    }
+}
+
 fn apply_config(db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
         db.state.set_condition(name, value);
+    }
+    if config.flag("buffOnslaught") {
+        db.state.set_condition("Onslaught", true);
+    }
+    if config.flag("buffArcaneSurge") {
+        db.state.set_condition("AffectedByArcaneSurge", true);
     }
     for (name, value) in config.multipliers() {
         db.state.set_multiplier(name, value);
@@ -195,13 +237,25 @@ pub(super) fn build_env<'a>(
         let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
         add_node(&mut db, &mut parser, node, replaced);
     }
+    add_masteries(&mut db, &mut parser, tree, spec);
     let options = ParseOptions {
         bases: gear::item_bases(data),
         ..ParseOptions::default()
     };
-    let mut items = Vec::new();
-    for (slot, raw) in gear::equipped(doc, spec) {
-        let (slot_item, mods) = gear::process(&slot, raw, data, &options, &mut parser);
+    let mut item_entries: Vec<_> = gear::equipped(doc, spec)
+        .into_iter()
+        .map(|(slot, raw)| gear::process(&slot, raw, data, &options, &mut parser))
+        .collect();
+    item_entries = gear::filter_abyssal(item_entries);
+    let adorned_inc: f64 = item_entries
+        .iter()
+        .flat_map(|(_, _, mods)| mods)
+        .filter(|m| m.name == "CorruptedMagicJewelEffect" && m.mod_type == ModType::Inc)
+        .filter_map(|m| m.value.as_number())
+        .sum();
+    gear::apply_jewel_scaling(&mut item_entries, adorned_inc);
+    let mut items = Vec::with_capacity(item_entries.len());
+    for (slot_item, _, mods) in item_entries {
         for m in mods {
             db.add_mod(m);
         }
@@ -209,6 +263,7 @@ pub(super) fn build_env<'a>(
     }
     flasks::apply(&mut db, doc, data, &options, &mut parser);
     weapon_conditions(&mut db, &items);
+    add_custom_mods(&mut db, &mut parser, &config);
     apply_config(&mut db, &config);
     let enemy_level = enemy::level(&config, level, constants);
     Ok(Env {

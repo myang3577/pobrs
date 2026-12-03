@@ -63,6 +63,9 @@ pub(super) fn parse_uncached(line: &str) -> ParseResult {
             unparsed_remainder: None,
         };
     }
+    if let Some(result) = super::parse_keystone(&line) {
+        return result;
+    }
     parse_generic(line)
 }
 

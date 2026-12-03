@@ -78,6 +78,46 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
         100.0,
         None,
     );
+    seed_dual_wield(db);
+    db.add_mod(
+        Mod::flag("Condition:BloodStance")
+            .with_source(SOURCE)
+            .with_tag(ModTag::not_condition("SandStance")),
+    );
+    db.add_mod(
+        Mod::flag("Condition:PrideMinEffect")
+            .with_source(SOURCE)
+            .with_tag(ModTag::not_condition("PrideMaxEffect")),
+    );
+}
+
+fn seed_dual_wield(db: &mut ModDB<'_>) {
+    let dw = ModTag::condition("DualWielding");
+    let no_block = ModTag::not_condition("NoInherentBlock");
+    for (doubled, speed, block) in [(false, 10.0, 20.0), (true, 20.0, 40.0)] {
+        let speed_tag = ModTag::Condition {
+            var: "DoubledInherentDualWieldingSpeed".to_owned(),
+            neg: !doubled,
+        };
+        let block_tag = ModTag::Condition {
+            var: "DoubledInherentDualWieldingBlock".to_owned(),
+            neg: !doubled,
+        };
+        db.add_mod(
+            Mod::number("Speed", ModType::More, speed)
+                .with_source(SOURCE)
+                .with_flags(ModFlags::ATTACK)
+                .with_tag(dw.clone())
+                .with_tag(speed_tag),
+        );
+        db.add_mod(
+            Mod::number("BlockChance", ModType::Base, block)
+                .with_source(SOURCE)
+                .with_tag(dw.clone())
+                .with_tag(no_block.clone())
+                .with_tag(block_tag),
+        );
+    }
 }
 
 fn per_stat(stat: &str) -> ModTag {

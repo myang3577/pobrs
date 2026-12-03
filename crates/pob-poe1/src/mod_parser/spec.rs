@@ -15,6 +15,8 @@ pub(super) const WEAPON_2H: u64 = 0x2000_0000;
 
 /// `PoE 1` skill type ids from `Data/Global.lua`.
 pub(super) mod skill_type {
+    /// Attack skills.
+    pub(in crate::mod_parser) const ATTACK: u32 = 1;
     /// Aura skills.
     pub(in crate::mod_parser) const AURA: u32 = 39;
     /// Skills that apply a curse.

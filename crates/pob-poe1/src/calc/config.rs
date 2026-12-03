@@ -97,4 +97,35 @@ impl Config {
             .iter()
             .filter_map(|(name, value)| Some((name.strip_prefix("multiplier")?, *value)))
     }
+
+    /// Custom modifier lines from `customMods`, with colour escapes stripped and comments removed.
+    pub(super) fn custom_mods(&self) -> Vec<String> {
+        self.text("customMods")
+            .unwrap_or_default()
+            .lines()
+            .map(strip_escapes)
+            .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with("//"))
+            .collect()
+    }
+}
+
+/// Removes `^7` and `^xRRGGBB` colour codes (`StripEscapes`) and surrounding spaces.
+fn strip_escapes(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some(pos) = rest.find('^') {
+        out.push_str(&rest[..pos]);
+        let code = &rest[pos + 1..];
+        let skip = match code.as_bytes() {
+            [b'x', hex @ ..] if hex.len() >= 6 && hex[..6].iter().all(u8::is_ascii_hexdigit) => 7,
+            [digit, ..] if digit.is_ascii_digit() => 1,
+            _ => {
+                out.push('^');
+                0
+            }
+        };
+        rest = &code[skip..];
+    }
+    out.push_str(rest);
+    out.trim().to_owned()
 }

@@ -36,9 +36,13 @@ pub(super) fn scale_value(value: f64, scale: f64) -> f64 {
 
 /// `calcs.hitChance`: chance of a hit with `accuracy` against `evasion`.
 pub(super) fn hit_chance(evasion: f64, accuracy: f64) -> f64 {
-    if accuracy < 0.0 {
+    if accuracy <= 0.0 {
         return 5.0;
     }
-    let raw = accuracy / (accuracy + (evasion / 5.0).powf(0.9)) * 125.0;
-    round(raw).clamp(5.0, 100.0)
+    let raw = accuracy / (accuracy + (evasion.max(0.0) / 5.0).powf(0.9)) * 125.0;
+    if raw.is_nan() {
+        5.0
+    } else {
+        round(raw).clamp(5.0, 100.0)
+    }
 }

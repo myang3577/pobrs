@@ -56,12 +56,10 @@ impl<'a> MainSkill<'a> {
             .saturating_sub(1);
         let (spec, gem) = actives.get(pick).or_else(|| actives.first())?;
         let skill = env.data.skill_for_gem(gem)?;
-        let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill);
-        let effect = GemEffect {
-            skill,
-            level: gem_level,
-        };
-        let supports = group
+        let slot = group.slot.as_deref();
+        let mut gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
+        let mut gem_quality = spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot);
+        let mut supports: Vec<GemEffect<'a>> = group
             .gems
             .iter()
             .filter(|spec| spec.enabled)
@@ -69,10 +67,27 @@ impl<'a> MainSkill<'a> {
                 let support = env.data.skill_for_gem(gem_for(env, spec)?)?;
                 (support.is_support && gems::supports(support, skill)).then(|| GemEffect {
                     skill: support,
-                    level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support),
+                    level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
+                    quality: spec.quality.unwrap_or(0)
+                        + gems::quality_bonus(&env.db, support, slot),
+                    enable_global: spec.enable_global1,
                 })
             })
             .collect();
+        for extra in gems::extra_supports(&env.db, env.data, slot) {
+            if gems::supports(extra.skill, skill) {
+                supports.push(extra);
+            }
+        }
+        let (support_lvl, support_qual) = support_gem_bonuses(env, &supports);
+        gem_level += support_lvl;
+        gem_quality += support_qual;
+        let effect = GemEffect {
+            skill,
+            level: gem_level,
+            quality: gem_quality,
+            enable_global: spec.enable_global1,
+        };
         Some(Self {
             skill,
             level: skill.levels.iter().find(|l| l.level == gem_level),
@@ -82,7 +97,7 @@ impl<'a> MainSkill<'a> {
         })
     }
 
-    /// Stat values of the active gem at its level.
+    /// Stat values of the active gem at its level and quality.
     pub(super) fn stats(&self, env: &Env<'_>) -> std::collections::BTreeMap<String, f64> {
         gems::level_stats(&self.effect, env.constants)
     }
@@ -91,13 +106,11 @@ impl<'a> MainSkill<'a> {
     /// linked supports, and the enemy penetration of the config (`skillModList`).
     pub(super) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
         let mut db = ModDB::with_parent(&env.db);
-        if let Some(constants) = env.constants {
-            for gem in std::iter::once(&self.effect).chain(&self.supports) {
-                let stats = gems::level_stats(gem, Some(constants));
-                let source = format!("Skill:{}", gem.skill.name);
-                for m in gems::stat_map_mods(&stats, constants, &source) {
-                    db.add_mod(m);
-                }
+        for gem in std::iter::once(&self.effect).chain(&self.supports) {
+            let stats = gems::level_stats(gem, env.constants);
+            let source = format!("Skill:{}", gem.skill.name);
+            for m in gems::stat_map_mods(gem.skill, &stats, env.constants, &source) {
+                db.add_mod(m);
             }
         }
         for kind in ["Fire", "Cold", "Lightning"] {
@@ -201,6 +214,22 @@ impl<'a> MainSkill<'a> {
 }
 
 /// Main hand weapon, or the class unarmed attack.
+fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>]) -> (u32, u32) {
+    let mut db = ModDB::with_parent(&env.db);
+    for support in supports {
+        let stats = gems::level_stats(support, env.constants);
+        let source = format!("Support:{}", support.skill.name);
+        for m in gems::stat_map_mods(support.skill, &stats, env.constants, &source) {
+            db.add_mod(m);
+        }
+    }
+    let cfg = EvalConfig::default();
+    (
+        gems::support_gem_bonus(&db, &cfg, "level"),
+        gems::support_gem_bonus(&db, &cfg, "quality"),
+    )
+}
+
 fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
     if let Some(weapon) = env.item("Weapon 1").and_then(|item| item.weapon.clone()) {
         return Some(weapon);

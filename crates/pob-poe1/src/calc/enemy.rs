@@ -45,7 +45,7 @@ pub(super) struct Enemy {
     pub(super) armour: f64,
     pub(super) evasion: f64,
     pub(super) block: f64,
-    /// Configured hit damage per type in [`DAMAGE_TYPES`] order, if every value is present.
+    /// Configured hit damage per type in [`DAMAGE_TYPES`] order, if any value is present.
     damage: Option<[f64; 5]>,
     /// Average damage multiplier from the enemy critical strikes.
     pub(super) crit_effect: f64,
@@ -92,10 +92,14 @@ impl Enemy {
 
     fn damage_from(config: &Config) -> Option<[f64; 5]> {
         let mut damage = [0.0; 5];
+        let mut any = false;
         for (slot, kind) in damage.iter_mut().zip(DAMAGE_TYPES) {
-            *slot = config.number(&format!("enemy{kind}Damage"))?;
+            if let Some(value) = config.number(&format!("enemy{kind}Damage")) {
+                *slot = value;
+                any = true;
+            }
         }
-        Some(damage)
+        any.then_some(damage)
     }
 
     /// Configured hit damage of one type (`enemy<Type>Damage`), before critical strikes.
