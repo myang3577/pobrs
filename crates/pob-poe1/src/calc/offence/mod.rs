@@ -385,6 +385,11 @@ pub(super) fn main_skill_supported_by(env: &Env<'_>, support_id: &str) -> bool {
     MainSkill::resolve(env).is_some_and(|main| main.is_supported_by(support_id))
 }
 
+/// Conditions that the main skill implies in combat, such as `AttackedRecently`.
+pub(super) fn main_skill_conditions(env: &Env<'_>) -> Vec<&'static str> {
+    MainSkill::resolve(env).map_or_default(|skill| skill_misc::recent_conditions(&skill))
+}
+
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {

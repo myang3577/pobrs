@@ -101,12 +101,13 @@ impl RadiusJewels {
         base: Vec<Mod>,
         allocated: bool,
         is_tattoo: bool,
+        conquered: bool,
         state: &StoreState,
     ) -> Vec<Mod> {
         if self.entries.is_empty() || node.kind == NodeKind::Mastery {
             return base;
         }
-        let out = self.first_pass(node, &base, allocated, is_tattoo, state);
+        let out = self.first_pass(node, &base, allocated, is_tattoo, conquered, state);
         for entry in self
             .entries
             .iter_mut()
@@ -132,12 +133,18 @@ impl RadiusJewels {
         base: &[Mod],
         allocated: bool,
         is_tattoo: bool,
+        conquered: bool,
         state: &StoreState,
     ) -> Vec<Mod> {
         let mut out = base.to_vec();
         let (mut no_effect, mut alloc_no_effect) = (false, false);
         let mut effect_inc = 0.0;
-        for entry in self.entries.iter().filter(|e| e.nodes.contains(&node.id)) {
+        // Functions that change nodes skip the nodes that a timeless jewel conquered
+        // (`jewelFuncList` in `ModParser.lua`).
+        let applies = |entry: &&Entry| {
+            entry.nodes.contains(&node.id) && !(conquered && entry.func.kind() == Kind::Other)
+        };
+        for entry in self.entries.iter().filter(applies) {
             match &entry.func {
                 Func::Grant { mods, sockets } if grants_to(node.kind, *sockets) => {
                     out.extend(mods.iter().map(|m| m.clone().with_source(&entry.source)));

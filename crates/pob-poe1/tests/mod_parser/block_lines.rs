@@ -1,4 +1,5 @@
-//! Block lines of the Guardian, Bastion of Hope, and Sinistral Runegraft passives.
+//! Block lines of the Guardian, Bastion of Hope, and Sinistral Runegraft passives, and recovery
+//! on block.
 
 use pob_core::mod_db::{ModTag, ModType};
 
@@ -64,4 +65,14 @@ fn passive_point_grants_add_extra_points() {
         ModType::Base,
         2.0,
     );
+}
+
+#[test]
+fn energy_shield_on_block_scales_with_armour() {
+    let m = single("Recover Energy Shield equal to 2% of Armour when you Block");
+    assert_eq!(m.name, "EnergyShieldOnBlock");
+    assert!(m.tags.iter().any(|t| matches!(
+        t,
+        ModTag::PercentStat(tag) if tag.stat == "Armour" && tag.percent == Some(2.0)
+    )));
 }

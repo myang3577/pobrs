@@ -19,6 +19,12 @@ pub(super) fn num(caps: &Captures) -> f64 {
     caps.nums.first().copied().unwrap_or_default()
 }
 
+/// Keeps only the damage type captured by an `@` placeholder.
+pub(super) fn deals_only(c: &Captures) -> Vec<Mod> {
+    let kept = c.texts.first().and_then(|word| damage_type(word));
+    kept.map_or_default(|kind| deal_no_non(&[kind]))
+}
+
 pub(super) fn deal_no_non(kept: &[&str]) -> Vec<Mod> {
     DAMAGE_TYPES
         .iter()
@@ -222,10 +228,7 @@ static SPECIALS: &[(&str, Build)] = &[
     ("deal no non-elemental damage", |_| {
         deal_no_non(&["Lightning", "Cold", "Fire"])
     }),
-    ("deal no non-@ damage", |c| {
-        let kept = c.texts.first().and_then(|w| damage_type(w));
-        kept.map_or_default(|k| deal_no_non(&[k]))
-    }),
+    ("deal no non-@ damage", deals_only),
     ("removes all mana", |_| mana_removed()),
     (
         "removes all mana. spend life instead of mana for skills",

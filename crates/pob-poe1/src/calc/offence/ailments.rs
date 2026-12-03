@@ -9,6 +9,7 @@ use super::dot::{
     DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_skill_dot, dot_effective_mult,
     dot_multiplier, finalize_combined_dps,
 };
+use super::hit_misc::{Chances, read_chances};
 use super::skill::MainSkill;
 use super::timing;
 use crate::calc::modlib::modifier;
@@ -34,19 +35,6 @@ pub(super) struct AilmentSummary {
     pub(super) cull_multiplier: f64,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Chances {
-    bleed_hit: f64,
-    bleed_crit: f64,
-    poison_hit: f64,
-    poison_crit: f64,
-    chaos_poison: f64,
-    pub(super) ignite_hit: f64,
-    pub(super) ignite_crit: f64,
-    impale_hit: f64,
-    impale_crit: f64,
-}
-
 pub(super) struct HitState<'a> {
     pub(super) speed: f64,
     pub(super) hit_chance: f64,
@@ -70,117 +58,6 @@ pub(super) fn dot_cfg_for(cfg: &EvalConfig, kw: KeywordFlags, is_crit: bool) -> 
         .conditions
         .insert("CriticalStrike".to_owned(), is_crit);
     dot_cfg
-}
-
-fn chance_pair(
-    db: &dyn ModStore,
-    stat: &str,
-    hit_cfg: &EvalConfig,
-    crit_cfg: &EvalConfig,
-    enabled: bool,
-) -> (f64, f64) {
-    if !enabled {
-        return (0.0, 0.0);
-    }
-    (
-        db.sum(ModType::Base, &[stat], hit_cfg).clamp(0.0, 100.0),
-        db.sum(ModType::Base, &[stat], crit_cfg).clamp(0.0, 100.0),
-    )
-}
-
-fn ignite_chance_pair(
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    hit_cfg: &EvalConfig,
-    can_hit: bool,
-    self_chance: f64,
-) -> (f64, f64) {
-    if !can_hit || db.flag(&["CannotIgnite"], cfg) {
-        return (0.0, 0.0);
-    }
-    let on_hit =
-        (db.sum(ModType::Base, &["EnemyIgniteChance"], hit_cfg) + self_chance).clamp(0.0, 100.0);
-    let on_crit = if db.flag(&["CritsDontAlwaysIgnite"], cfg) {
-        on_hit
-    } else {
-        100.0
-    };
-    (on_hit, on_crit)
-}
-
-fn read_chances(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    crit_chance: f64,
-    out: &mut Poe1CalcOutput,
-) -> Chances {
-    let can_hit = cfg.flags.contains(ModFlags::HIT);
-    let mut hit_cfg = cfg.clone();
-    hit_cfg
-        .conditions
-        .insert("CriticalStrike".to_owned(), false);
-    let mut crit_cfg = cfg.clone();
-    crit_cfg
-        .conditions
-        .insert("CriticalStrike".to_owned(), true);
-
-    let (bleed_hit, mut bleed_crit) = chance_pair(
-        db,
-        "BleedChance",
-        &hit_cfg,
-        &crit_cfg,
-        skill.is_attack() && !db.flag(&["CannotBleed"], cfg),
-    );
-    let allow_poison = can_hit && !db.flag(&["CannotPoison"], cfg);
-    let (poison_hit, mut poison_crit) =
-        chance_pair(db, "PoisonChance", &hit_cfg, &crit_cfg, allow_poison);
-    let chaos_poison = if allow_poison {
-        db.sum(ModType::Base, &["ChaosPoisonChance"], cfg)
-            .clamp(0.0, 100.0)
-    } else {
-        0.0
-    };
-    let (ignite_hit, mut ignite_crit) = ignite_chance_pair(
-        db,
-        cfg,
-        &hit_cfg,
-        can_hit,
-        env.enemy_db
-            .sum(ModType::Base, &["SelfIgniteChance"], &EvalConfig::default()),
-    );
-    if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
-        bleed_crit = bleed_hit;
-        poison_crit = poison_hit;
-        ignite_crit = ignite_hit;
-    }
-    let (impale_hit, impale_crit) = chance_pair(db, "ImpaleChance", &hit_cfg, &crit_cfg, can_hit);
-
-    out.set("BleedChanceOnHit", bleed_hit);
-    out.set("BleedChanceOnCrit", bleed_crit);
-    out.set("PoisonChanceOnHit", poison_hit);
-    out.set("PoisonChanceOnCrit", poison_crit);
-    out.set("ChaosPoisonChance", chaos_poison);
-    out.set("IgniteChanceOnHit", ignite_hit);
-    out.set("IgniteChanceOnCrit", ignite_crit);
-    let cc = crit_chance / 100.0;
-    if skill.is_attack() {
-        out.set("BleedChance", bleed_hit * (1.0 - cc) + bleed_crit * cc);
-    }
-    out.set("ImpaleChance", impale_hit * (1.0 - cc) + impale_crit * cc);
-    out.set("ImpaleChanceOnCrit", impale_crit);
-    Chances {
-        bleed_hit,
-        bleed_crit,
-        poison_hit,
-        poison_crit,
-        chaos_poison,
-        ignite_hit,
-        ignite_crit,
-        impale_hit,
-        impale_crit,
-    }
 }
 
 pub(super) fn source_range(

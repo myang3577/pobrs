@@ -3,8 +3,7 @@
 use pob_core::mod_db::Mod;
 
 use super::super::scan::Captures;
-
-type Build = fn(&Captures) -> Vec<Mod>;
+use super::super::special::Build;
 
 fn life_leech_at_full_life(_: &Captures) -> Vec<Mod> {
     vec![Mod::flag("CanLeechLifeOnFullLife")]

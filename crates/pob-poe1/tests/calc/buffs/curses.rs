@@ -21,6 +21,17 @@ fn hex_group(id: &str, slot: &str) -> String {
 fn bundle_with_hexes(
     ids: &[(&str, f64)],
 ) -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    let stats: Vec<_> = ids
+        .iter()
+        .map(|(id, value)| (*id, "FireDamageTaken", *value))
+        .collect();
+    bundle_with_hex_stats(&stats)
+}
+
+/// Builds a bundle whose hexes each grant the enemy one `INC` or `BASE` modifier by name.
+fn bundle_with_hex_stats(
+    hexes: &[(&str, &str, f64)],
+) -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = crate::data()?;
     add_skill(
         &mut bundle,
@@ -31,7 +42,7 @@ fn bundle_with_hexes(
             "FireMin",
         ),
     )?;
-    for (id, value) in ids {
+    for (id, mod_name, value) in hexes {
         add_skill(
             &mut bundle,
             &SkillSpec {
@@ -43,8 +54,12 @@ fn bundle_with_hexes(
                 excl: &[],
                 stat_key: "hex_damage_taken",
                 vals: [*value, *value],
-                mod_name: "FireDamageTaken",
-                mod_type: "INC",
+                mod_name,
+                mod_type: if *mod_name == "FireDamageTaken" {
+                    "INC"
+                } else {
+                    "BASE"
+                },
                 mod_val: serde_json::Value::Null,
                 kw_flags: 0,
                 tags: json!([{"type": "GlobalEffect", "effectType": "Curse"}]),
@@ -62,6 +77,23 @@ fn curse_raises_damage_taken_by_the_enemy() -> TestResult {
     };
     let ratio = dps(&hex_group("HexA", ""))? / dps("")?;
     assert!((ratio - 1.25).abs() < 1e-6, "ratio {ratio}");
+    Ok(())
+}
+
+#[test]
+fn curses_add_the_enemy_self_ailment_chances_to_ailment_chances() -> TestResult {
+    let hexes = [
+        ("HexIgnite", "SelfIgniteChance", 25.0),
+        ("HexPoison", "SelfPoisonChance", 30.0),
+    ];
+    let bundle = bundle_with_hex_stats(&hexes)?;
+    // The default curse limit is one, so each hex runs alone.
+    let eval = |id: &str| eval_groups(&format!("{SPELL}{}", hex_group(id, "")), &bundle, true);
+    let ignite = eval("HexIgnite")?;
+    assert_eq!(ignite.stat("IgniteChanceOnHit"), 25.0);
+    let poison = eval("HexPoison")?;
+    assert_eq!(poison.stat("PoisonChanceOnHit"), 30.0);
+    assert_eq!(poison.stat("PoisonChanceOnCrit"), 30.0);
     Ok(())
 }
 

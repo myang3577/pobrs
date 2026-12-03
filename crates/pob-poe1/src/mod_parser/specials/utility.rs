@@ -206,6 +206,10 @@ pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
         };
         vec![Mod::number("ManaCost", ModType::Base, num(c)).with_tag(tag)]
     }),
+    (
+        "recover energy shield equal to #% of armour when you block",
+        |c| percent_of("EnergyShieldOnBlock", "Armour", num(c)),
+    ),
     ("you have # fortification", |c| {
         vec![Mod::number("MinimumFortification", ModType::Base, num(c))]
     }),
