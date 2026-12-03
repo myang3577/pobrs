@@ -1,7 +1,10 @@
 //! Character setup (`CalcSetup.lua` upstream): class, level, base constants, and active sets.
 
+use std::collections::BTreeMap;
+
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, MultiplierTag};
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
@@ -24,6 +27,8 @@ const ACCURACY_PER_LEVEL: f64 = 6.0;
 const BASE_EVASION: f64 = 7.0;
 /// Base critical damage bonus in percent (`base_critical_hit_damage_bonus`).
 const BASE_CRIT_BONUS: f64 = 100.0;
+/// Highest critical hit chance in percent.
+const CRIT_CHANCE_CAP: f64 = 100.0;
 /// Base maximum resistance in percent (`base_maximum_all_resistances_%`).
 const BASE_MAX_RESIST: f64 = 75.0;
 /// Base maximum block chance in percent.
@@ -48,9 +53,18 @@ pub(super) struct Env {
     pub allocates: Vec<String>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
+    /// Passive tree class id, which selects the unarmed weapon data.
+    pub class_id: Option<u32>,
+    /// `data.misc` constants. Empty when the caller gave no constants.
+    misc: BTreeMap<String, f64>,
 }
 
 impl Env {
+    /// Returns the `data.misc` constant `name`, or `default` when the constants lack it.
+    pub(super) fn misc(&self, name: &str, default: f64) -> f64 {
+        self.misc.get(name).copied().unwrap_or(default)
+    }
+
     /// Adds the mods of one modifier line. Lines that are not fully read are reported.
     pub(super) fn add_line(&mut self, line: &str, source: &str) {
         let result = parse_mod_with_source(line, source);
@@ -75,6 +89,7 @@ pub(super) fn build_env(
     doc: &BuildDocument,
     tree_data: &PassiveTreeData,
     data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
 ) -> Env {
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
     let config_set = active_config(doc);
@@ -86,8 +101,15 @@ pub(super) fn build_env(
         gear: Gear::default(),
         allocates: Vec::new(),
         warnings: Vec::new(),
+        class_id: None,
+        misc: constants.map_or_default(|c| c.misc_constants.clone()),
     };
+    if let Some(Err(message)) = constants.map(|c| c.register_high_precision_mods(&mut env.db.state))
+    {
+        env.warnings.push(message);
+    }
     let class = resolve_class(doc, tree_data);
+    env.class_id = class.map(|c| c.id);
     if class.is_none() {
         env.warnings
             .push("class not found in the passive tree".to_owned());
@@ -167,6 +189,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>) {
         base("Evasion", BASE_EVASION),
         per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
         base("CritMultiplier", BASE_CRIT_BONUS),
+        base("CritChanceCap", CRIT_CHANCE_CAP),
         base("ChaosResist", 0.0),
         base("BaseBlockChanceMax", BASE_MAX_BLOCK),
         base("CharmLimit", 0.0),

@@ -8,6 +8,10 @@ use super::ParseResult;
 enum Special {
     /// One `Base` mod per name, valued with the number of the line.
     Base(&'static [&'static str]),
+    /// One `Inc` mod per name, valued with the number of the line.
+    Increased(&'static [&'static str]),
+    /// One `Max` mod with a fixed value.
+    Maximum(&'static str, f64),
     /// One `Base` mod per name, with a fixed value.
     Fixed(&'static [(&'static str, f64)]),
     /// An `Override` mod with a fixed value, and optional flags.
@@ -62,6 +66,34 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Base(&["EnergyShieldPerLevel"]),
     ),
     (
+        "has #% increased elemental damage",
+        Special::Increased(&["LocalElementalDamage"]),
+    ),
+    (
+        "action speed cannot be modified to below base value",
+        Special::Maximum("MinimumActionSpeed", 100.0),
+    ),
+    (
+        "cannot be slowed to below base speed",
+        Special::Maximum("MinimumActionSpeed", 100.0),
+    ),
+    (
+        "your speed is unaffected by slows",
+        Special::Flags(&["UnaffectedBySlows"]),
+    ),
+    (
+        "ignore all movement penalties from armour",
+        Special::Flags(&["Condition:IgnoreMovementPenalties"]),
+    ),
+    (
+        "cannot recharge energy shield",
+        Special::Flags(&["NoEnergyShieldRecharge"]),
+    ),
+    (
+        "energy shield does not recharge",
+        Special::Flags(&["NoEnergyShieldRecharge"]),
+    ),
+    (
         "cannot have energy shield",
         Special::Flags(&["CannotHaveES"]),
     ),
@@ -86,6 +118,11 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
             .iter()
             .map(|name| Mod::number(name, ModType::Base, number))
             .collect(),
+        Special::Increased(names) => names
+            .iter()
+            .map(|name| Mod::number(name, ModType::Inc, number))
+            .collect(),
+        Special::Maximum(name, value) => vec![Mod::number(name, ModType::Max, *value)],
         Special::Fixed(list) => list
             .iter()
             .map(|(name, value)| Mod::number(name, ModType::Base, *value))

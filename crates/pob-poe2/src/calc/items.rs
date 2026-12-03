@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_core::mod_db::{Mod, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModFlags, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::lines::parse_per_socket;
@@ -225,6 +225,13 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
     let quality = item.quality.unwrap_or(0.0);
     if let Some(armour) = base.and_then(|b| b.armour.as_ref()) {
         env.gear.block_chance += armour.block_chance;
+        if armour.movement_penalty > 0.0 {
+            env.db.add_mod(
+                Mod::number("MovementSpeed", ModType::Base, -armour.movement_penalty)
+                    .with_tag(ModTag::not_condition("IgnoreMovementPenalties"))
+                    .with_source(&ctx.source),
+            );
+        }
         add_armour(
             env,
             slot,
@@ -303,7 +310,12 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
         m.mod_type == ModType::Inc && m.name == "PhysicalDamage" && m.flags.is_empty();
     let is_speed = m.mod_type == ModType::Inc && m.name == "Speed" && m.flags == ModFlags::ATTACK;
     let is_crit = m.name == "CritChance" && m.flags.is_empty() && lower_text.contains("critical");
-    is_damage_add || is_phys_inc || is_speed || is_crit
+    let is_local_inc = m.mod_type == ModType::Inc
+        && (m.name == "LocalElementalDamage"
+            || WEAPON_DAMAGE
+                .iter()
+                .any(|kind| m.name == format!("Local{kind}Damage")));
+    is_damage_add || is_phys_inc || is_speed || is_crit || is_local_inc
 }
 
 /// Adds the defences of one armour piece (`Item.lua` `armourData`).
@@ -365,18 +377,27 @@ fn weapon_data(
         (base.lightning_min, base.lightning_max),
         (base.chaos_min, base.chaos_max),
     ];
-    let phys_scale =
-        (1.0 + l.get("PhysicalDamage", ModType::Inc) / 100.0) * (1.0 + quality / 100.0);
+    let local_elemental = l.get("LocalElementalDamage", ModType::Inc);
     let damage = WEAPON_DAMAGE
         .iter()
         .zip(bases)
         .map(|(kind, (min, max))| {
-            let scale = if *kind == "Physical" { phys_scale } else { 1.0 };
+            let scale = match *kind {
+                "Physical" => {
+                    (1.0 + l.get("PhysicalDamage", ModType::Inc) / 100.0) * (1.0 + quality / 100.0)
+                }
+                "Chaos" => 1.0,
+                _ => {
+                    1.0 + (l.get(&format!("Local{kind}Damage"), ModType::Inc) + local_elemental)
+                        / 100.0
+                }
+            };
             let add_min = l.get(&format!("{kind}Min"), ModType::Base);
             let add_max = l.get(&format!("{kind}Max"), ModType::Base);
+            // Whole numbers, as upstream `round` does.
             (
-                round_to((min + add_min) * scale, 1),
-                round_to((max + add_max) * scale, 1),
+                ((min + add_min) * scale).round(),
+                ((max + add_max) * scale).round(),
             )
         })
         .collect();

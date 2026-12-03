@@ -60,7 +60,7 @@ fn calculate(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
 ) -> CalcResult {
-    let mut env = setup::build_env(doc, tree, data);
+    let mut env = setup::build_env(doc, tree, data, constants);
     let mut out = CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     if let Some(constants) = constants {

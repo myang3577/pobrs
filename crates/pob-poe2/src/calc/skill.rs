@@ -15,11 +15,25 @@ use super::output::CalcOutput;
 use super::setup::Env;
 use super::skill_map;
 
-/// The skill that the build marks as main skill, with its socket group.
+/// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
     pub skill: &'a SkillDef,
-    pub gem: &'a GemSpec,
-    pub group: &'a SkillGroup,
+    /// Gem instance of the skill. `None` for the default attack.
+    pub gem: Option<&'a GemSpec>,
+    /// Gems of the socket group, which can link supports. Empty for the default attack.
+    pub group_gems: &'a [GemSpec],
+}
+
+/// Skill that a build without an active skill uses (`MeleeUnarmedPlayer` upstream).
+const DEFAULT_ATTACK: &str = "MeleeUnarmedPlayer";
+
+/// Returns the default attack, which upstream `CalcSetup` adds when no main skill exists.
+pub(super) fn default_attack(data: &GameDataBundle) -> Option<MainSkill<'_>> {
+    Some(MainSkill {
+        skill: data.skill_by_id(DEFAULT_ATTACK)?,
+        gem: None,
+        group_gems: &[],
+    })
 }
 
 /// Modifiers and data that the main skill and its supports add.
@@ -68,7 +82,11 @@ pub(super) fn find_main_skill<'a>(
         .filter(|gem| gem.enabled)
         .filter_map(|gem| {
             let skill = gem_skill(data, gem)?;
-            (!skill.is_support).then_some(MainSkill { skill, gem, group })
+            (!skill.is_support).then_some(MainSkill {
+                skill,
+                gem: Some(gem),
+                group_gems: &group.gems,
+            })
         })
         .nth(index)
 }
@@ -370,8 +388,8 @@ fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool {
 }
 
 /// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
-pub(super) fn gem_level(skill: &SkillDef, gem: &GemSpec, bonus: f64) -> u32 {
-    let wanted = f64::from(gem.level.unwrap_or(1)) + bonus;
+pub(super) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus: f64) -> u32 {
+    let wanted = f64::from(gem.and_then(|g| g.level).unwrap_or(1)) + bonus;
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -399,7 +417,7 @@ pub(super) fn build(
         .copied()
         .unwrap_or(1.0);
     let mut linked = Vec::new();
-    for gem in main.group.gems.iter().filter(|g| g.enabled) {
+    for gem in main.group_gems.iter().filter(|g| g.enabled) {
         let Some(support) = gem_skill(data, gem).filter(|s| s.is_support) else {
             continue;
         };
@@ -412,7 +430,7 @@ pub(super) fn build(
     let types = setup.types.clone();
     let level = gem_level(main.skill, main.gem, level_bonus);
     let mut all = vec![(main.skill, level)];
-    all.extend(linked.iter().map(|(s, g)| (*s, gem_level(s, g, 0.0))));
+    all.extend(linked.iter().map(|(s, g)| (*s, gem_level(s, Some(g), 0.0))));
     for (skill, level) in all {
         let source = format!("Skill:{}", skill.id);
         let mut sink = Sink {
@@ -454,7 +472,7 @@ pub(super) fn reserve_spirit(
         let Some(skill) = gem_skill(data, gem).filter(|s| !s.is_support && gem.enabled) else {
             continue;
         };
-        let level = gem_level(skill, gem, 0.0);
+        let level = gem_level(skill, Some(gem), 0.0);
         let base = skill
             .levels
             .iter()
