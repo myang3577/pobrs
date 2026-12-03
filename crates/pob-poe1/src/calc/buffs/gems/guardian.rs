@@ -1,5 +1,9 @@
 //! Animate Guardian: the items of the Guardian grant auras and enemy modifiers to the player
 //! (`CalcPerform.lua:1318-1351`, `3563-3566`, `CalcActiveSkill.lua:760-826`).
+//!
+//! Known gap: the `ScorchBase` modifiers of Guardian items are not converted to `ScorchOverride`
+//! on the player (`CalcPerform.lua:1388-1391`). The mod parser does not yet produce `ScorchBase`,
+//! and the calculation does not read `ScorchOverride`, so the conversion has no effect today.
 
 use pob_core::build_xml::{BuildDocument, GemSpec, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
