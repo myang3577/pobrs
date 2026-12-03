@@ -5,6 +5,7 @@ use pob_core::mod_db::{
 };
 
 use super::ParseResult;
+use crate::calc::skill_type_id;
 
 fn parsed(mods: Vec<Mod>) -> ParseResult {
     ParseResult {
@@ -97,6 +98,75 @@ fn parse_totem_resistance(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses `totems reserve # spirit each` (`ModParser.lua:4744`).
+fn parse_totem_spirit_reservation(lower: &str) -> Option<ParseResult> {
+    let num = lower
+        .strip_prefix("totems reserve ")?
+        .strip_suffix(" spirit each")?;
+    Some(parsed(vec![
+        Mod::flag("AncestralBond"),
+        Mod::number("ExtraSpirit", ModType::Base, num.parse().ok()?).with_tag(ModTag::SkillType {
+            skill_type: skill_type_id("SummonsTotem"),
+            neg: false,
+        }),
+    ]))
+}
+
+/// Reads `meta`, `minion`, `herald`, or `non-minion` and returns the tag of that skill group.
+fn skill_group_tag(group: &str) -> Option<ModTag> {
+    let (name, neg) = match group {
+        "non-minion" => ("Minion", true),
+        "meta" => ("Meta", false),
+        "minion" => ("Minion", false),
+        "herald" => ("Herald", false),
+        _ => return None,
+    };
+    Some(ModTag::SkillType {
+        skill_type: skill_type_id(name),
+        neg,
+    })
+}
+
+/// Parses `<group> skills have #% increased|reduced|more|less reservation efficiency`, and
+/// `#% increased|reduced reservation efficiency of <group> skills` (`ModParser.lua:226`).
+fn parse_group_reservation_efficiency(lower: &str) -> Option<ParseResult> {
+    let (group, rest) = if let Some((group, rest)) = lower.split_once(" skills have ") {
+        (group, rest.strip_suffix(" reservation efficiency")?)
+    } else {
+        let rest = lower.strip_suffix(" skills")?;
+        let (head, group) = rest.rsplit_once(" reservation efficiency of ")?;
+        (group, head)
+    };
+    let (num, form) = rest.split_once("% ")?;
+    let (mod_type, sign) = match form {
+        "increased" => (ModType::Inc, 1.0),
+        "reduced" => (ModType::Inc, -1.0),
+        "more" => (ModType::More, 1.0),
+        "less" => (ModType::More, -1.0),
+        _ => return None,
+    };
+    let value = sign * num.parse::<f64>().ok()?;
+    Some(parsed(vec![
+        Mod::number("ReservationEfficiency", mod_type, value).with_tag(skill_group_tag(group)?),
+    ]))
+}
+
+/// Parses `persistent buffs have #% less reservation` (`ModParser.lua:230`).
+fn parse_persistent_buff_reservation(lower: &str) -> Option<ParseResult> {
+    let num = lower
+        .strip_prefix("persistent buffs have ")?
+        .strip_suffix("% less reservation")?;
+    let tag = |name: &str| ModTag::SkillType {
+        skill_type: skill_type_id(name),
+        neg: false,
+    };
+    Some(parsed(vec![
+        Mod::number("Reserved", ModType::More, -num.parse::<f64>().ok()?)
+            .with_tag(tag("Persistent"))
+            .with_tag(tag("Buff")),
+    ]))
+}
+
 /// Parses `flasks gain # charges per second` (`ModParser.lua:964`).
 fn parse_flask_charges(lower: &str) -> Option<ParseResult> {
     let num = lower
@@ -115,6 +185,9 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_penetration(lower))
         .or_else(|| parse_totem_speed(lower))
         .or_else(|| parse_totem_resistance(lower))
+        .or_else(|| parse_totem_spirit_reservation(lower))
+        .or_else(|| parse_group_reservation_efficiency(lower))
+        .or_else(|| parse_persistent_buff_reservation(lower))
         .or_else(|| parse_flask_charges(lower))
 }
 

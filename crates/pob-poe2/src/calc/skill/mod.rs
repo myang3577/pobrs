@@ -405,6 +405,16 @@ fn merge_entry_stat_sets(
     }
 }
 
+/// Adds the `reservationMultiplier` of a skill level (`CalcActiveSkill.lua:753`, `832`).
+fn add_reservation_multiplier(skill: &SkillDef, lvl: &SkillLevelDef, setup: &mut SkillSetup) {
+    if let Some(res_mult) = lvl.reservation.get("reservationMultiplier").copied() {
+        let source = format!("Skill:{}", skill.id);
+        setup.mods.push(
+            Mod::number("ReservationMultiplier", ModType::More, res_mult).with_source(&source),
+        );
+    }
+}
+
 fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillSetup) {
     let Some(lvl) = level_def(support, sup_level) else {
         return;
@@ -415,11 +425,7 @@ fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillS
             Mod::number("SupportManaMultiplier", ModType::More, mana_mult).with_source(&source),
         );
     }
-    if let Some(res_mult) = lvl.reservation.get("reservationMultiplier").copied() {
-        setup.mods.push(
-            Mod::number("ReservationMultiplier", ModType::More, res_mult).with_source(&source),
-        );
-    }
+    add_reservation_multiplier(support, lvl, setup);
     if let Some(extra_spirit) = lvl.reservation.get("spiritReservationFlat").copied() {
         setup
             .mods
@@ -469,6 +475,9 @@ pub(super) fn build_skill(
     let types = setup.types.clone();
     let level = gem_level(skill, gem, env_level_bonus + supp_lvl);
     let quality = gem.and_then(|g| g.quality).unwrap_or(0) + supp_qual;
+    if let Some(lvl) = level_def(skill, level) {
+        add_reservation_multiplier(skill, lvl, &mut setup);
+    }
     let mut all = vec![(skill, gem, level, quality, true)];
     for (support, support_gem) in &linked {
         let sup_level = gem_level(support, Some(support_gem), 0.0);

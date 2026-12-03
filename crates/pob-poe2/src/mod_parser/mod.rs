@@ -61,6 +61,13 @@ fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
         }
         return Some(result);
     }
+    if let Some(rest) = lower.strip_prefix("every rage also grants ") {
+        let mut result = build_mods(parse_form(rest)?);
+        for m in &mut result.mods {
+            m.tags.push(ModTag::multiplier("RageEffect"));
+        }
+        return Some(result);
+    }
     let rest = lower.strip_prefix("non-channelling skills have ")?;
     let mut result = build_mods(parse_form(rest)?);
     for m in &mut result.mods {
