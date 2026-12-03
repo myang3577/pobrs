@@ -98,14 +98,6 @@ impl ConfigView {
         self.numbers.get(name).copied()
     }
 
-    /// Names of the player `condition<Name>` checkboxes, without the prefix.
-    pub(super) fn condition_names(&self) -> impl Iterator<Item = &str> {
-        self.bools
-            .keys()
-            .filter_map(|name| name.strip_prefix("condition"))
-            .filter(|rest| !rest.starts_with("Enemy"))
-    }
-
     /// Returns a boolean input. A missing input is `None`.
     pub(super) fn flag(&self, name: &str) -> Option<bool> {
         self.bools.get(name).copied()
@@ -284,8 +276,11 @@ fn apply_conditions(env: &mut Env) {
         .filter_map(|(name, value)| Some((name.strip_prefix("condition")?.to_owned(), *value)))
         .filter(|(rest, _)| !rest.starts_with("Enemy"))
         .collect();
-    for (name, value) in conditions {
-        env.db.state.set_condition(&name, value);
+    // Upstream stores the checkboxes as `Condition:<Name>` flags of source `Config`, so a source
+    // filter such as the `Spec:*` outputs does not see them but still sees runtime conditions.
+    for (name, _) in conditions.into_iter().filter(|(_, value)| *value) {
+        env.db
+            .add_mod(Mod::flag(&format!("Condition:{name}")).with_source("Config"));
     }
     let multipliers: Vec<(String, f64)> = env
         .config

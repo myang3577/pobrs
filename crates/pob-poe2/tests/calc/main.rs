@@ -49,6 +49,7 @@ fn tree() -> Result<PassiveTreeData, String> {
                 "25% increased Evasion Rating",
                 "40% increased Evasion Rating if you've Dodge Rolled Recently",
             ]),
+            node(15, "Channeller", &["40% increased Evasion Rating while Channelling"]),
             switchable_node(),
         ]
     });
