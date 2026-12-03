@@ -1,4 +1,6 @@
-//! Condition phrase tables (`modTagList` upstream).
+//! Condition phrase tables and multiplier phrases (`modTagList` upstream).
+
+use pob_core::mod_db::{ModTag, MultiplierTag};
 
 /// Phrases that make a mod conditional: `(phrase, condition, negated)` (`modTagList` upstream).
 pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
@@ -156,3 +158,61 @@ pub(super) static ENEMY_CONDITIONS: &[(&str, &str, bool)] = &[
     ("against rare or unique enemies", "RareOrUnique", false),
     ("against rare and unique enemies", "RareOrUnique", false),
 ];
+
+/// Reads `if you've consumed a(n) <charge> charge recently` and returns its tag and the rest of
+/// the line (`ModParser.lua:1462`).
+pub(super) fn take_consumed_charge(line: &str) -> Option<(ModTag, String)> {
+    ["Power", "Frenzy", "Endurance"]
+        .into_iter()
+        .find_map(|kind| {
+            ["a", "an"].into_iter().find_map(|article| {
+                let phrase = format!(
+                    "if you've consumed {article} {} charge recently",
+                    kind.to_lowercase()
+                );
+                let start = line.find(&phrase)?;
+                let tag = ModTag::Multiplier(MultiplierTag {
+                    var: format!("Removable{kind}Charge"),
+                    limit: Some(1.0),
+                    ..MultiplierTag::default()
+                });
+                let rest = format!(
+                    "{} {}",
+                    line.get(..start)?,
+                    line.get(start + phrase.len()..)?
+                );
+                Some((tag, rest))
+            })
+        })
+}
+
+/// Reads `for every different grenade fired in the past N seconds` and `for each type of
+/// ammunition fired in the past N seconds` and returns the multiplier tag and the rest of the
+/// line (`ModParser.lua:1557`). The number of types that the build fires limits the multiplier.
+pub(super) fn take_fired_types(line: &str) -> Option<(ModTag, String)> {
+    [
+        (
+            "for every different grenade fired in the past ",
+            "DifferentGrenadeFired",
+            "GrenadeTypes",
+        ),
+        (
+            "for each type of ammunition fired in the past ",
+            "DifferentAmmoFired",
+            "AmmoTypes",
+        ),
+    ]
+    .into_iter()
+    .find_map(|(prefix, var, limit_var)| {
+        let start = line.find(prefix)?;
+        let after = line.get(start + prefix.len()..)?;
+        let digits = after.chars().take_while(char::is_ascii_digit).count();
+        let tail = after.get(digits..)?.strip_prefix(" seconds")?;
+        let tag = ModTag::Multiplier(MultiplierTag {
+            var: var.to_owned(),
+            limit_var: Some(limit_var.to_owned()),
+            ..MultiplierTag::default()
+        });
+        Some((tag, format!("{} {tail}", line.get(..start)?)))
+    })
+}

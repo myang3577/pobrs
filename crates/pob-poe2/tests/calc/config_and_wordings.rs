@@ -173,3 +173,33 @@ fn sigil_of_power_stages_default_to_one_and_keep_an_explicit_zero() -> Result<()
     assert!(unset > zero);
     Ok(())
 }
+
+fn grenade_hit(config: &str) -> Result<f64, String> {
+    let mut skill = fire_spell("GrenadeSpell", 100.0, 100.0);
+    skill["skill_types"] = json!(["Spell", "Damage", "Fire", "Grenade"]);
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot("GrenadeSpell", false),
+        config,
+    )?;
+    num(&out, "AverageHit")
+}
+
+#[test]
+fn extra_damage_per_grenade_type_uses_the_placeholder_count_and_the_grenade_types()
+-> Result<(), String> {
+    let line = "Gain 100% of Damage as Extra Fire Damage for every different Grenade fired in the past 8 seconds";
+    let custom = format!(r#"<Input name="customMods" string="{line}"/>"#);
+    let plain = grenade_hit("")?;
+    // Without a count input, the placeholder of one applies. One grenade skill limits it to one.
+    let placeholder = r#"<Placeholder name="multiplierDifferentGrenadeFired" number="3"/>"#;
+    let gained = grenade_hit(&format!("{custom}{placeholder}"))?;
+    assert!((gained / plain - 2.0).abs() < 1e-9, "{plain} vs {gained}");
+    // An input takes precedence over the placeholder.
+    let input = r#"<Input name="multiplierDifferentGrenadeFired" number="1"/>"#;
+    let given = grenade_hit(&format!("{custom}{placeholder}{input}"))?;
+    assert!((given / plain - 2.0).abs() < 1e-9, "{plain} vs {given}");
+    Ok(())
+}
