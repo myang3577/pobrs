@@ -36,6 +36,9 @@ function snapshotStats(build: BuildView): BaselineStats {
   for (const [key, value] of Object.entries(build.stats)) {
     stats[key] = toBaselineValue(value);
   }
+  for (const key of build.non_finite_stats) {
+    stats[key] = "non-finite";
+  }
   return stats;
 }
 

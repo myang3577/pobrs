@@ -172,6 +172,17 @@ function parseSetSummaries(
   });
 }
 
+/** An older backend sends no `non_finite_stats`. */
+function parseNonFiniteStats(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly string[] {
+  if (obj["non_finite_stats"] === undefined) {
+    return [];
+  }
+  return parseStringArray(obj, "non_finite_stats", command);
+}
+
 function parseBuildView(value: unknown, command: string): BuildView {
   const obj = expectRecord(value, command, "response");
   return {
@@ -200,6 +211,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     level: expectNumber(obj, "level", command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
     mastery_effects: parseNumberMap(obj, "mastery_effects", command),
+    non_finite_stats: parseNonFiniteStats(obj, command),
     notes: expectString(obj, "notes", command),
     pantheon_major: expectNullableString(obj, "pantheon_major", command),
     pantheon_minor: expectNullableString(obj, "pantheon_minor", command),

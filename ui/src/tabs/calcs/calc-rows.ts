@@ -5,8 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BaselineStats, StatDelta } from "../../stats/stat-delta";
+import type { BuildView, StatMap } from "../../backend/types";
 import { formatStatDelta, statDelta } from "../../stats/stat-delta";
-import type { BuildView } from "../../backend/types";
 
 type SortKey = "name" | "type" | "value";
 
@@ -42,6 +42,17 @@ function numberRow(name: string, value: number | null, delta?: StatDelta): CalcR
   };
 }
 
+/** A stat that is `NaN` or infinite. It has no number to sort by, so it sorts last. */
+function nonFiniteRow(name: string, delta?: StatDelta): CalcRow {
+  return {
+    ...(delta !== undefined && { delta }),
+    name,
+    sortValue: Number.POSITIVE_INFINITY,
+    type: "number",
+    value: "∞",
+  };
+}
+
 function flagRow(name: string, value: boolean): CalcRow {
   return { name, sortValue: String(value), type: "flag", value: String(value) };
 }
@@ -56,7 +67,8 @@ function removedBaselineRows(build: BuildView, baseline?: BaselineStats): CalcRo
   }
   const rows: CalcRow[] = [];
   for (const [name, previous] of Object.entries(baseline)) {
-    if (!Object.hasOwn(build.stats, name) && typeof previous === "number") {
+    const present = Object.hasOwn(build.stats, name) || build.non_finite_stats.includes(name);
+    if (!present && typeof previous === "number") {
       const delta = formatStatDelta(0, previous);
       if (delta.direction !== "neutral") {
         // Removed stat has no current value; formatNumber renders null as "—".
@@ -80,14 +92,21 @@ function calcRows(
   if (build === undefined) {
     return [];
   }
+  // The IPC lists non-finite stats by name. `statDelta` reads them as `null`.
+  const stats: StatMap = {
+    ...build.stats,
+    // oxlint-disable-next-line unicorn/no-null
+    ...Object.fromEntries(build.non_finite_stats.map((name) => [name, null])),
+  };
   let removed: CalcRow[] = [];
   if (includeRemoved) {
     removed = removedBaselineRows(build, baseline);
   }
   return [
     ...Object.entries(build.stats).map(([name, value]) =>
-      numberRow(name, value, statDelta(build.stats, baseline, name)),
+      numberRow(name, value, statDelta(stats, baseline, name)),
     ),
+    ...build.non_finite_stats.map((name) => nonFiniteRow(name, statDelta(stats, baseline, name))),
     ...removed,
     ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),
     ...Object.entries(build.strings).map(([name, value]) => textRow(name, value)),

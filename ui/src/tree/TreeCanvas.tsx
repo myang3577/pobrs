@@ -161,6 +161,8 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         nodes={tree.nodes}
         allocated={allocated}
         allocationCounts={allocationCounts}
+        weaponSet1Nodes={props.weaponSet1Nodes}
+        weaponSet2Nodes={props.weaponSet2Nodes}
         matchCount={search.matches.size}
         onQuery={search.handleQuery}
         onClear={search.handleClear}

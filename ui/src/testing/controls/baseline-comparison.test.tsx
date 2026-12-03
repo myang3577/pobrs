@@ -165,6 +165,30 @@ describe("baseline comparison", () => {
     expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);
   });
 
+  it("shows finite and non-finite transitions of an IPC-shaped build", async () => {
+    const client = createMockClient();
+    await client.importBuild(POE1_XML);
+    const build = await currentBuild(client);
+    // The IPC never sends `null`: `stats` holds finite numbers, and the names go in a list.
+    const infinite = { ...build, non_finite_stats: ["TotalEHP"], stats: { Life: 100 } };
+    const finite = { ...build, non_finite_stats: [], stats: { Life: 100, TotalEHP: 50_000 } };
+
+    const fromInfinite = changedRows(calcRows(finite, snapshotStats(infinite), true));
+    expect(fromInfinite.map((row) => [row.name, row.value, row.delta?.text])).toStrictEqual([
+      ["TotalEHP", "50,000", "∞ → 50,000"],
+    ]);
+
+    const pinned = snapshotStats(finite);
+    const toInfinite = calcRows(infinite, pinned, true);
+    expect(toInfinite.find((row) => row.name === "TotalEHP")?.value).toBe("∞");
+    const changed = changedRows(toInfinite);
+    expect(changed.map((row) => [row.name, row.delta?.text])).toStrictEqual([
+      ["TotalEHP", "50,000 → ∞"],
+    ]);
+    expect(calcRows(infinite, pinned).map((row) => row.name)).toContain("TotalEHP");
+    expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);
+  });
+
   it("lists removed stats only in Changed only", async () => {
     const client = createMockClient();
     await client.importBuild(POE1_XML);
