@@ -52,6 +52,14 @@ impl NonDamagingAilments {
     }
 }
 
+/// The pass configuration as upstream leaves it for the non-damaging ailments: the critical
+/// strike condition holds, so modifiers that apply to ailments from critical hits count.
+fn crit_ailment_cfg(cfg: &EvalConfig) -> EvalConfig {
+    let mut cfg = cfg.clone();
+    cfg.conditions.insert("CriticalStrike".to_owned(), true);
+    cfg
+}
+
 fn non_damaging_duration(
     ctx: &AilmentEnv<'_>,
     cfg: &EvalConfig,
@@ -59,6 +67,7 @@ fn non_damaging_duration(
     base_dur: f64,
 ) -> f64 {
     let e_cfg = EvalConfig::default();
+    let cfg = &crit_ailment_cfg(cfg);
     let p_names = [
         format!("Enemy{ailment}Duration"),
         "EnemyElementalAilmentDuration".to_owned(),
@@ -78,6 +87,7 @@ fn non_damaging_duration(
 }
 
 fn non_damaging_effect_mod(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str) -> f64 {
+    let cfg = &crit_ailment_cfg(cfg);
     let p_name = format!("Enemy{ailment}Magnitude");
     let e_name = format!("Self{ailment}Magnitude");
     mod_mult(ctx.db, cfg, &[&p_name, "AilmentMagnitude"])
@@ -140,12 +150,13 @@ fn eval_chill_pass(
 ) {
     let cfg = &pass.cfg;
     if setup.types.contains("ChillingArea") || setup.types.contains("NonHitChill") {
+        let crit_cfg = crit_ailment_cfg(cfg);
         let inc_chill = ctx.db.sum(
             ModType::Inc,
             &["EnemyChillMagnitude", "AilmentMagnitude"],
-            cfg,
+            &crit_cfg,
         );
-        let more_chill = ctx.db.more(&["EnemyChillMagnitude"], cfg);
+        let more_chill = ctx.db.more(&["EnemyChillMagnitude"], &crit_cfg);
         res.chill_eff_active = true;
         res.chill_eff_sum += (1.0 + inc_chill / 100.0) * more_chill;
     }
