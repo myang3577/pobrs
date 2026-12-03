@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, PerStatTag};
 
-use crate::support::{assert_mod, single, tags};
+use crate::support::{assert_mod, parse_complete, single, tags};
 use pob_core::mod_db::ModType::{self, Inc};
 
 fn cond(var: &str) -> ModTag {
@@ -336,8 +336,7 @@ fn long_hand_phrases_win_over_the_bare_hand_tags() {
 #[test]
 fn per_brand_scales_with_active_brands_up_to_the_global_limit() {
     use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
-    let result =
-        crate::support::parse_complete("4% increased Damage per Brand, up to a maximum of 40%");
+    let result = parse_complete("4% increased Damage per Brand, up to a maximum of 40%");
     let damage = |brands: f64| {
         let mut db = ModDB::new();
         db.add_list(&result.mods);
@@ -413,4 +412,87 @@ fn suppression_lines_set_recovery_and_luck() {
     ] {
         assert_eq!(single(line).name, "SpellSuppressionChanceIsLucky", "{line}");
     }
+}
+
+#[test]
+fn recent_use_and_stance_phrases_add_conditions() {
+    for (line, condition) in [
+        (
+            "+1 to Dexterity if you've Cast a Spell Recently",
+            "CastSpellRecently",
+        ),
+        (
+            "+1 to Dexterity if you have Attacked Recently",
+            "AttackedRecently",
+        ),
+        (
+            "+1 to Dexterity if you've Used a Minion Skill Recently",
+            "UsedMinionSkillRecently",
+        ),
+        (
+            "+1 to Dexterity if you've Used a Movement Skill Recently",
+            "UsedMovementSkillRecently",
+        ),
+        ("+1 to Dexterity while in Sand Stance", "SandStance"),
+        ("+1 to Dexterity while Burning", "Burning"),
+    ] {
+        assert!(
+            tags(line).contains(&ModTag::condition(condition)),
+            "line: {line}"
+        );
+    }
+}
+
+#[test]
+fn curse_aura_efficiency_and_total_attribute_scaling_parse_completely() {
+    let curse = single("10% increased Mana Reservation Efficiency of Curse Aura Skills");
+    assert_eq!(curse.name, "ManaReservationEfficiency");
+    assert!(!curse.keyword_flags.is_empty());
+    let per_attributes =
+        tags("3% increased Mana Reservation Efficiency of Skills per 250 total Attributes");
+    assert!(matches!(
+        per_attributes.as_slice(),
+        [ModTag::PerStat(tag)] if tag.stat_list == ["Str", "Dex", "Int"]
+            && tag.div == Some(250.0)
+    ));
+}
+
+#[test]
+fn aura_effect_on_enemies_scales_debuff_effect_and_only_death_aura() {
+    let mods =
+        parse_complete("10% increased Effect of Non-Curse Auras from your Skills on Enemies").mods;
+    let names: Vec<_> = mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["DebuffEffect", "AuraEffect"]);
+}
+
+#[test]
+fn mana_and_energy_shield_on_kill_are_percent_of_the_pool() {
+    for (line, name, stat, sign) in [
+        ("Recover 2% of Mana on Kill", "ManaOnKill", "Mana", 1.0),
+        ("Lose 3% of Mana on Kill", "ManaOnKill", "Mana", -1.0),
+        (
+            "Recover 2% of Energy Shield on Kill",
+            "EnergyShieldOnKill",
+            "EnergyShield",
+            1.0,
+        ),
+    ] {
+        let m = single(line);
+        assert_eq!(m.name, name, "line: {line}");
+        assert_eq!(m.value.as_number(), Some(sign), "line: {line}");
+        assert!(
+            matches!(m.tags.as_slice(), [ModTag::PercentStat(t)] if t.stat == stat),
+            "line: {line}"
+        );
+    }
+}
+
+#[test]
+fn evasion_on_block_recovers_energy_shield_from_evasion_rating() {
+    let m = single("Recover Energy Shield equal to 3% of Evasion Rating when you Block");
+    assert_eq!(m.name, "EnergyShieldOnBlock");
+    assert!(matches!(
+        m.tags.as_slice(),
+        [ModTag::PercentStat(t)] if t.stat == "Evasion" && t.percent == Some(3.0)
+    ));
 }

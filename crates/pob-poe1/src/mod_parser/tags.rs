@@ -4,6 +4,7 @@ use pob_core::mod_db::{ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag
 
 use super::scan::{Captures, cut, find_template, scan};
 use super::spec::{AuraWrap, FlagEntry as F, TagSpec as T, skill_type};
+use super::specials::{CONDITION_TAGS, MULTIPLIER_TAGS};
 
 /// A tag phrase found in the line.
 pub(super) struct TagMatch {
@@ -146,6 +147,20 @@ pub(super) static TAGS: &[F] = &[
     F::flag("while you have a frenzy charge").tags(&[T::StatAtLeast("FrenzyCharges", 1.0)]),
     F::flag("while you have an endurance charge").tags(&[T::StatAtLeast("EnduranceCharges", 1.0)]),
     F::flag("if you've hit recently").tags(&[T::Cond("HitRecently")]),
+    F::flag("if you've attacked recently").tags(&[T::Cond("AttackedRecently")]),
+    F::flag("if you have attacked recently").tags(&[T::Cond("AttackedRecently")]),
+    F::flag("if you've cast a spell recently").tags(&[T::Cond("CastSpellRecently")]),
+    F::flag("if you have cast a spell recently").tags(&[T::Cond("CastSpellRecently")]),
+    F::flag("if you've used a minion skill recently").tags(&[T::Cond("UsedMinionSkillRecently")]),
+    F::flag("if you have used a minion skill recently").tags(&[T::Cond("UsedMinionSkillRecently")]),
+    F::flag("if you've used a movement skill recently")
+        .tags(&[T::Cond("UsedMovementSkillRecently")]),
+    F::flag("if you have used a movement skill recently")
+        .tags(&[T::Cond("UsedMovementSkillRecently")]),
+    F::flag("if you've used a vaal skill recently").tags(&[T::Cond("UsedVaalSkillRecently")]),
+    F::flag("if you have used a vaal skill recently").tags(&[T::Cond("UsedVaalSkillRecently")]),
+    F::flag("while in blood stance").tags(&[T::Cond("BloodStance")]),
+    F::flag("while in sand stance").tags(&[T::Cond("SandStance")]),
     F::flag("if you have hit recently").tags(&[T::Cond("HitRecently")]),
     F::flag("if you've crit recently").tags(&[T::Cond("CritRecently")]),
     F::flag("if you have crit recently").tags(&[T::Cond("CritRecently")]),
@@ -313,6 +328,13 @@ fn influenced_items_at_least(caps: &Captures) -> Vec<ModTag> {
 
 static DYNAMIC: &[(&str, Builder)] = &[
     ("per #% @ effect on enemy", enemy_effect),
+    ("per # total attributes", |c| {
+        vec![ModTag::PerStat(PerStatTag {
+            stat_list: ["Str", "Dex", "Int"].map(str::to_owned).to_vec(),
+            div: c.nums.first().copied(),
+            ..PerStatTag::default()
+        })]
+    }),
     ("per # strength", |c| per_stat_div("Str", c)),
     ("per # dexterity", |c| per_stat_div("Dex", c)),
     ("per # intelligence", |c| per_stat_div("Int", c)),
@@ -399,7 +421,17 @@ fn enemy_effect(caps: &Captures) -> Vec<ModTag> {
 
 /// Finds the best tag phrase, using the same ordering as [`scan`].
 pub(super) fn scan_tag(line: &str) -> Option<TagMatch> {
-    let fixed = scan(line, TAGS, false).map(|s| (s.start, s.end, spec_tags(s.entry), s.entry.aura));
+    let fixed = [TAGS, CONDITION_TAGS, MULTIPLIER_TAGS]
+        .into_iter()
+        .filter_map(|table| scan(line, table, false))
+        .map(|s| (s.start, s.end, spec_tags(s.entry), s.entry.aura))
+        .reduce(|a, b| {
+            if b.0 < a.0 || (b.0 == a.0 && b.1 > a.1) {
+                b
+            } else {
+                a
+            }
+        });
     let dynamic = DYNAMIC.iter().find_map(|(template, build)| {
         find_template(line, template, false)
             .map(|(caps, start, end)| (start, end, build(&caps), AuraWrap::None))

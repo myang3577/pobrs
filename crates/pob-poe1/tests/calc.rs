@@ -40,6 +40,7 @@ mod calc {
         mod life_cost;
         mod mines;
         mod pipeline;
+        mod recent_conditions;
         mod skill_stats;
         mod weapons;
     }

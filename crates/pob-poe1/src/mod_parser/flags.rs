@@ -24,6 +24,7 @@ const STAFF: u64 = ModFlags::STAFF.bits();
 const SWORD: u64 = ModFlags::SWORD.bits();
 const WAND: u64 = ModFlags::WAND.bits();
 const UNARMED: u64 = ModFlags::UNARMED.bits();
+const KW_CURSE: u64 = KeywordFlags::CURSE.bits();
 const KW_ATTACK: u64 = KeywordFlags::ATTACK.bits();
 const KW_SPELL: u64 = KeywordFlags::SPELL.bits();
 const KW_HIT: u64 = KeywordFlags::HIT.bits();
@@ -96,6 +97,9 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("with attacks").keywords(KW_ATTACK),
     F::flag("with attack skills").keywords(KW_ATTACK),
     F::flag("of aura skills").tags(AURA_SKILL),
+    F::flag("of curse aura skills")
+        .keywords(KW_CURSE)
+        .tags(AURA_SKILL),
     F::flag("of herald skills").tags(HERALD_SKILL),
     F::flag("with herald skills").tags(HERALD_SKILL),
     F::flag("with mines").keywords(KW_MINE),

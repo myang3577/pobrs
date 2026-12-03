@@ -5,10 +5,12 @@ mod attributes;
 mod auras;
 mod critical_strikes;
 mod culling;
+mod kill_recovery;
 mod leech;
 mod projectiles;
 mod shrines;
 mod supports;
+mod tag_phrases;
 mod utility;
 
 pub(super) use ailments::AILMENT_SPECIALS;
@@ -16,10 +18,12 @@ pub(super) use attributes::ATTRIBUTE_SPECIALS;
 pub(super) use auras::AURA_SPECIALS;
 pub(super) use critical_strikes::CRITICAL_STRIKE_SPECIALS;
 pub(super) use culling::CULLING_SPECIALS;
+pub(super) use kill_recovery::KILL_RECOVERY_SPECIALS;
 pub(super) use leech::LEECH_SPECIALS;
 pub(super) use projectiles::PROJECTILE_SPECIALS;
 pub(super) use shrines::SHRINE_SPECIALS;
 pub(super) use supports::SUPPORT_SPECIALS;
+pub(super) use tag_phrases::{CONDITION_TAGS, MULTIPLIER_TAGS};
 pub(super) use utility::UTILITY_SPECIALS;
 
 /// The words of `name`, each with an upper-case first letter.
@@ -33,7 +37,7 @@ pub(in crate::mod_parser) fn capitalized_words(name: &str) -> impl Iterator<Item
 }
 
 /// Every whole-line special table, in lookup order.
-pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 10] = [
+pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 11] = [
     UTILITY_SPECIALS,
     AILMENT_SPECIALS,
     ATTRIBUTE_SPECIALS,
@@ -44,4 +48,5 @@ pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 10] = [
     SUPPORT_SPECIALS,
     CULLING_SPECIALS,
     AURA_SPECIALS,
+    KILL_RECOVERY_SPECIALS,
 ];
