@@ -7,12 +7,15 @@ mod calc {
     mod masteries_statmap;
     mod maxhit_ehp;
     mod offence;
+    mod offence_costs_leech;
     mod offence_pipeline;
     mod p1_fixes;
     mod setup;
-    mod wave3_buffs;
-    mod wave3_items_pools;
-    mod wave3_skills;
+    mod wave3 {
+        pub(in crate::calc) mod buffs;
+        mod items_pools;
+        mod skills;
+    }
     mod wave4_defence_cluster_fixes;
     mod wave4_dot_ailment_fixes;
     mod wave5_fixes_charges;
@@ -168,7 +171,7 @@ fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
            "levels": skill_levels(&json!({})), "stat_sets": stats})
 }
 
-/// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the Cleave gem.
+/// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the `TestStrike` gem.
 fn data() -> Result<GameDataBundle, serde_json::Error> {
     let armour = |a: f64, e: f64, es: f64, block: f64| {
         json!({"armour_min": a, "armour_max": a, "evasion_min": e, "evasion_max": e,
@@ -205,13 +208,13 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             aura_gem("Generosity", true),
             aura_gem("Brutality", true),
             aura_gem("Added Fire", true),
-            {"id": "Metadata/Items/Gems/SkillGemCleave", "name": "Cleave",
-                  "granted_effect_id": "Cleave", "secondary_granted_effect_id": null,
+            {"id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
+                  "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],
         "skills": [aura_skill(), support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
-            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"id": "Cleave", "name": "Cleave", "is_support": false, "cast_time": 1,
+            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
                     "base_effectiveness": null, "incremental_effectiveness": null,
                     "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
                     "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -293,7 +296,7 @@ fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error
     }
     let inputs = spec.config.join("");
     let cleave = if spec.skill {
-        "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"Weapon 1\"><Gem nameSpec=\"Cleave\" \
+        "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"Weapon 1\"><Gem nameSpec=\"TestStrike\" \
          level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>{GEMS}</Skill>"
             .replace("{GEMS}", spec.gems)
     } else {

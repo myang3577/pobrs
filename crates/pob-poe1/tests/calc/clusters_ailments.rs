@@ -329,7 +329,7 @@ fn p1_3_24_and_3_26_main_skill_resolve_and_full_dps_multi_skill_count() -> TestR
     ];
     // Disabled main group (group 1) still resolves; group 2 contributes to FullDPS.
     let disabled_main = "<Skill enabled=\"false\" mainActiveSkill=\"1\" includeInFullDPS=\"false\" slot=\"Weapon 1\">\
-                         <Gem nameSpec=\"Cleave\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                         <Gem nameSpec=\"TestStrike\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
                          </Skill>\
                          <Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" slot=\"\">\
                          <Gem nameSpec=\"FireBolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"3\"/>\
@@ -347,7 +347,7 @@ fn p1_3_24_and_3_26_main_skill_resolve_and_full_dps_multi_skill_count() -> TestR
         &bundle,
         Some(&consts),
     )?;
-    // Cleave (106 * 1.5 = 159) resolves even when group 1 is disabled.
+    // TestStrike (106 * 1.5 = 159) resolves even when group 1 is disabled.
     assert_eq!(out.stat("TotalDPS"), 159.0);
     // FullDPS evaluates BOTH FireBolt (10 * 3 = 30) and ColdBolt (10 * 2 = 20) = 50.
     assert_eq!(out.stat("FullDPS"), 50.0);
