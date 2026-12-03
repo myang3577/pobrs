@@ -268,7 +268,9 @@ fn ailment_chances(
         if ailment != "Chill" || !skill.is_attack() {
             out.set(&format!("{ailment}Chance"), eff_chance);
         }
-        if ailment_source_damage(db, cfg, ailment, assoc, out) {
+        // Upstream divides the source damage by the chance, so a zero chance gives NaN damage and
+        // skips the duration and effect.
+        if eff_chance > 0.0 && ailment_source_damage(db, cfg, ailment, assoc, out) {
             set_ailment_timing(env, db, cfg, ailment, base_dur, out);
         }
     }
