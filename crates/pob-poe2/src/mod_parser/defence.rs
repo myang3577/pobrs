@@ -1,6 +1,6 @@
-//! Armour defence wordings (`ModParser.lua:2667-2683`).
+//! Armour, ailment threshold, and resistance defence wordings (`ModParser.lua:2667-2683`).
 
-use pob_core::mod_db::{Mod, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType, PercentStatTag};
 
 use super::ParseResult;
 
@@ -81,6 +81,22 @@ pub(super) fn parse_armour_break(lower: &str) -> Option<ParseResult> {
     };
     Some(ParseResult {
         mods: vec![Mod::number(name, ModType::Inc, num.parse().ok()?)],
+        unparsed_remainder: None,
+    })
+}
+
+/// Parses `gain #% of evasion rating as extra ailment threshold`, which adds a share of the stat.
+pub(super) fn parse_extra_ailment_threshold(lower: &str) -> Option<ParseResult> {
+    let percent = lower
+        .strip_prefix("gain ")?
+        .strip_suffix("% of evasion rating as extra ailment threshold")?;
+    let tag = ModTag::PercentStat(PercentStatTag {
+        stat: "Evasion".to_owned(),
+        percent: Some(percent.parse().ok()?),
+        ..PercentStatTag::default()
+    });
+    Some(ParseResult {
+        mods: vec![Mod::number("AilmentThreshold", ModType::Base, 1.0).with_tag(tag)],
         unparsed_remainder: None,
     })
 }
