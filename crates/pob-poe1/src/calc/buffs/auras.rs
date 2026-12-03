@@ -415,7 +415,7 @@ pub(in crate::calc) fn apply(
     }
     commit_buff_pass(env, pass, out);
     super::apply_extra_auras(env);
-    super::named::apply_named_buffs(env);
+    super::named::apply_named_buffs(env, out);
     output_reservation(env, totals, out);
     totals
 }

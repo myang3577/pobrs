@@ -3,6 +3,7 @@
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
+use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 fn has_condition(env: &Env<'_>, name: &str) -> bool {
@@ -10,6 +11,51 @@ fn has_condition(env: &Env<'_>, name: &str) -> bool {
         || env
             .db
             .flag(&[&format!("Condition:{name}")], &EvalConfig::default())
+}
+
+/// The Elusive buff: the average effect while it decays, and its avoid and movement bonuses
+/// (`CalcPerform.lua:828-858`). The config box needs a source that makes the player able to be
+/// Elusive.
+fn elusive(env: &mut Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let from_config = env.config.flag("buffElusive") && has_condition(env, "CanBeElusive");
+    if !from_config && !env.db.flag(&["Elusive"], cfg) {
+        return;
+    }
+    let names = ["ElusiveEffect", "BuffEffectOnSelf"];
+    let inc = env.db.sum(ModType::Inc, &names, cfg);
+    let base = (1.0 + inc / 100.0) * env.db.more(&names, cfg) * 100.0;
+    let min_threshold = env
+        .db
+        .override_val(&["ElusiveEffectMinThreshold"], cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or(0.0);
+    let rise = env
+        .db
+        .sum(ModType::Base, &["ElusiveEffectIncreaseDuration"], cfg);
+    let average = if rise > 0.0 {
+        let loss_slower = env.db.sum(ModType::Inc, &["ElusiveEffectLossSlower"], cfg);
+        let rate = 20.0 / (1.0 + loss_slower / 100.0);
+        let peak = base + rate * rise;
+        let fall = (peak - min_threshold) / rate;
+        (f64::midpoint(base, peak) * rise + f64::midpoint(peak, min_threshold) * fall)
+            / (rise + fall)
+    } else {
+        f64::midpoint(base, min_threshold)
+    };
+    out.set("ElusiveEffectMod", average);
+    let effect = average / 100.0;
+    env.db.state.set_condition("Elusive", true);
+    env.db.add_mod(
+        Mod::number(
+            "AvoidAllDamageFromHitsChance",
+            ModType::Base,
+            (15.0 * effect).floor(),
+        )
+        .with_source("Elusive"),
+    );
+    env.db.add_mod(
+        Mod::number("MovementSpeed", ModType::Inc, (30.0 * effect).floor()).with_source("Elusive"),
+    );
 }
 
 /// Soul Eater stacks grant attack and cast speed (`CalcPerform.lua:984-988`).
@@ -34,8 +80,9 @@ fn soul_eater(env: &mut Env<'_>, cfg: &EvalConfig) {
     }
 }
 
-pub(super) fn apply_named_buffs(env: &mut Env<'_>) {
+pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
+    elusive(env, &cfg, out);
     // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
     // (`CalcPerform.lua:3585-3591`).
     if env.db.flag(&["DisableWeapons"], &cfg) {

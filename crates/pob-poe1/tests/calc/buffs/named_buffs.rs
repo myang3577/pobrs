@@ -256,3 +256,29 @@ fn inactive_weapon_swap_socket_groups_are_excluded() -> TestResult {
     assert_eq!(swap_out.stat("Armour"), 120.0);
     Ok(())
 }
+
+#[test]
+fn elusive_needs_a_source_and_scales_with_its_effect() -> TestResult {
+    let elusive = |lines: &'static [&'static str]| {
+        let node = Node(2, "Elusive", "notable", lines);
+        let spec = Spec {
+            nodes: &[2],
+            config: &[r#"<Input name="buffElusive" boolean="true"/>"#],
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE, node])
+    };
+    let none = elusive(&[])?;
+    assert_eq!(none.stat("AvoidAllDamageFromHitsChance"), 0.0);
+    let plain = elusive(&["10% chance to gain Elusive on Critical Strike"])?;
+    // The buff effect starts at 100% and decays, so the average is 50%.
+    assert_eq!(plain.stat("ElusiveEffectMod"), 50.0);
+    assert_eq!(plain.stat("AvoidAllDamageFromHitsChance"), 7.0);
+    let boosted = elusive(&[
+        "10% chance to gain Elusive on Critical Strike",
+        "100% increased Elusive Effect",
+    ])?;
+    assert_eq!(boosted.stat("ElusiveEffectMod"), 100.0);
+    assert_eq!(boosted.stat("AvoidAllDamageFromHitsChance"), 15.0);
+    Ok(())
+}

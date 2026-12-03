@@ -285,6 +285,12 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
             }),
         )
     }),
+    ("#% chance to gain elusive on kill", |_| {
+        vec![Mod::flag("Condition:CanBeElusive")]
+    }),
+    ("#% chance to gain elusive on critical strike", |_| {
+        vec![Mod::flag("Condition:CanBeElusive")]
+    }),
     ("you take no extra damage from critical strikes", |_| {
         crit_extra_reduction(100.0, None)
     }),

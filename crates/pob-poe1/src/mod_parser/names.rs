@@ -318,6 +318,8 @@ pub(super) static UTILITY_NAMES: &[N] = &[
     N::new("onslaught effect", &["OnslaughtEffect"]),
     N::new("effect of shrine buffs on you", &["ShrineBuffEffect"]),
     N::new("arcane surge effect", &["ArcaneSurgeEffect"]),
+    N::new("elusive effect", &["ElusiveEffect"]),
+    N::new("effect of elusive on you", &["ElusiveEffect"]),
     N::new("effect of flasks", &["FlaskEffect"]),
     N::new("effect of non-curse auras you cast", &["AuraEffect"]).tags(AURA_NON_CURSE),
     N::new(
