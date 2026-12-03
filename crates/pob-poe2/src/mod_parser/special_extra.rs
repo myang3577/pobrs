@@ -1,6 +1,6 @@
 //! Lines with common wordings from real builds (`specialModList` upstream).
 
-use pob_core::mod_db::{Mod, ModTag, ModType, PerStatTag, PercentStatTag};
+use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, PerStatTag, PercentStatTag};
 
 use super::ParseResult;
 use super::special::damage_type_name;
@@ -168,6 +168,69 @@ fn parse_recoup(lower: &str) -> Option<ParseResult> {
     Some(parsed(mods))
 }
 
+/// Parses `leech[es] #% of <type> [attack] damage as <resource>` (`ModParser.lua:2718`).
+fn parse_leech(lower: &str) -> Option<ParseResult> {
+    let rest = lower
+        .strip_prefix("leeches ")
+        .or_else(|| lower.strip_prefix("leech "))?;
+    let (num, rest) = rest.split_once("% of ")?;
+    let (source, resource) = rest.split_once(" damage as ")?;
+    let (kind, attack) = match source.strip_suffix(" attack") {
+        Some(kind) => (kind, true),
+        None => (source, false),
+    };
+    let name = match resource {
+        "life" => "Life",
+        "mana" => "Mana",
+        "energy shield" => "EnergyShield",
+        _ => return None,
+    };
+    let mut leech = Mod::number(
+        &format!("{}Damage{name}Leech", damage_type_name(kind)?),
+        ModType::Base,
+        num.parse().ok()?,
+    );
+    if attack {
+        leech.flags = ModFlags::ATTACK;
+    }
+    Some(parsed(vec![leech]))
+}
+
+/// Parses `leech is instant`: all leech of the skill applies at once.
+fn parse_instant_leech(lower: &str) -> Option<ParseResult> {
+    (lower == "leech is instant").then(|| {
+        parsed(
+            ["EnergyShield", "Mana", "Life"]
+                .iter()
+                .map(|name| Mod::number(&format!("Instant{name}Leech"), ModType::Base, 100.0))
+                .collect(),
+        )
+    })
+}
+
+/// Parses `gain # <resource> per enemy killed` and `per enemy hit` (`ModParser.lua:2540`).
+fn parse_gain_on_event(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("gain ")?;
+    let (num, rest) = rest.split_once(' ')?;
+    let (resource, event) = rest.split_once(" per enemy ")?;
+    let name = match resource {
+        "life" => "Life",
+        "mana" => "Mana",
+        "energy shield" => "EnergyShield",
+        _ => return None,
+    };
+    let suffix = match event {
+        "killed" => "OnKill",
+        "hit" => "OnHit",
+        _ => return None,
+    };
+    Some(parsed(vec![Mod::number(
+        &format!("{name}{suffix}"),
+        ModType::Base,
+        number(num)?,
+    )]))
+}
+
 /// Parses the lines of the real-build parser gaps. Returns `None` for other lines.
 pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
     parse_gain_as_extra(lower)
@@ -178,4 +241,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_flask_life_recovery(lower))
         .or_else(|| parse_shock_minimum(lower))
         .or_else(|| parse_recoup(lower))
+        .or_else(|| parse_leech(lower))
+        .or_else(|| parse_instant_leech(lower))
+        .or_else(|| parse_gain_on_event(lower))
 }

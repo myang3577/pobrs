@@ -52,6 +52,8 @@ pub(super) struct DotPassInputs<'a> {
     pub average_damage: f64,
     pub total_dps: f64,
     pub cull_mult: f64,
+    /// Culling strike threshold in percent (`CullPercent`).
+    pub cull_percent: f64,
 }
 
 fn eval_dot_type(
@@ -213,7 +215,7 @@ pub(super) fn cull_multiplier(
     crit_chance: f64,
     hit_rate: f64,
     constants: Option<&GameConstantsBundle>,
-) -> f64 {
+) -> (f64, f64) {
     let rarity = if env.enemy_db.state.conditions.get("Unique") == Some(&true)
         || env.enemy_db.flag(&["Condition:Unique"], cfg)
     {
@@ -252,9 +254,9 @@ pub(super) fn cull_multiplier(
     let inc = 1.0 + db.sum(ModType::Inc, &["CullPercent"], cfg) / 100.0;
     let pct = crit_cull.max(reg_cull) * inc;
     if pct >= 100.0 || pct <= 0.0 {
-        1.0
+        (pct.max(0.0), 1.0)
     } else {
-        100.0 / (100.0 - pct)
+        (pct, 100.0 / (100.0 - pct))
     }
 }
 
@@ -344,13 +346,43 @@ fn enemy_life_reservation_mult(inputs: &DotPassInputs<'_>) -> f64 {
     }
 }
 
+/// Values of the combined DPS outputs.
+struct CombinedStats {
+    base_dps: f64,
+    total_dot_dps: f64,
+    combined_avg: f64,
+    combined_dps: f64,
+    /// `CombinedDPS` before the culling and reservation multipliers.
+    plain_dps: f64,
+    cull_percent: f64,
+    cull_mult: f64,
+    reservation_mult: f64,
+    show_average: bool,
+}
+
+/// `With<Ailment>DPS`: the base DPS and the DPS of the ailment, when the skill applies it.
+fn emit_with_ailment(
+    o: &mut CalcOutput,
+    name: &str,
+    res: Option<&DamagingAilmentOut>,
+    stacked: f64,
+    stats: &CombinedStats,
+) {
+    let base = stats.base_dps;
+    let value = match res {
+        None => base,
+        Some(d) if d.can_stack && !stats.show_average => base + stacked,
+        Some(d) if stats.show_average => base + d.damage,
+        Some(d) => base + d.dps,
+    };
+    o.set(&format!("With{name}DPS"), value);
+}
+
 fn emit_combined_outputs(
     o: &mut CalcOutput,
     acc: &CollectedAilments,
     stacked_dps: [f64; 3],
-    total_dot_dps: f64,
-    combined_avg: f64,
-    combined_dps: f64,
+    stats: &CombinedStats,
 ) {
     for ((name, res), stacked) in [
         ("Bleed", acc.best_bleed.as_ref()),
@@ -360,6 +392,7 @@ fn emit_combined_outputs(
     .into_iter()
     .zip(stacked_dps)
     {
+        emit_with_ailment(o, name, res, stacked, stats);
         if let Some(d) = res {
             emit_damaging_ailment(o, name, d);
             if stacked > 0.0 && d.can_stack {
@@ -368,9 +401,17 @@ fn emit_combined_outputs(
             }
         }
     }
-    o.set("TotalDotDPS", total_dot_dps);
-    o.set("CombinedAvg", combined_avg);
-    o.set("CombinedDPS", combined_dps);
+    o.set("TotalDotDPS", stats.total_dot_dps);
+    o.set("CombinedAvg", stats.combined_avg);
+    o.set("CombinedDPS", stats.combined_dps);
+    o.set("CullPercent", stats.cull_percent);
+    o.set("CullMultiplier", stats.cull_mult);
+    o.set("CullingDPS", stats.plain_dps * (stats.cull_mult - 1.0));
+    o.set(
+        "ReservationDPS",
+        stats.plain_dps * (stats.reservation_mult - 1.0),
+    );
+    o.set("ReservationDpsMultiplier", stats.reservation_mult);
 }
 
 fn resolve_ailment_dps(best: Option<&DamagingAilmentOut>, sum_dps: f64, dot_cap: f64) -> f64 {
@@ -415,18 +456,23 @@ fn record_combined_outputs(
     } else {
         total_dot_dps
     };
-    let combined_dps =
-        (base_dps + dot_portion) * inputs.cull_mult * enemy_life_reservation_mult(inputs);
+    let reservation_mult = enemy_life_reservation_mult(inputs);
+    let plain_dps = base_dps + dot_portion;
+    let combined_dps = plain_dps * inputs.cull_mult * reservation_mult;
 
     if let Some(o) = out {
-        emit_combined_outputs(
-            o,
-            acc,
-            [bleed_dps, poison_dps, ignite_dps],
+        let stats = CombinedStats {
+            base_dps,
             total_dot_dps,
             combined_avg,
             combined_dps,
-        );
+            plain_dps,
+            cull_percent: inputs.cull_percent,
+            cull_mult: inputs.cull_mult,
+            reservation_mult,
+            show_average: inputs.show_average,
+        };
+        emit_combined_outputs(o, acc, [bleed_dps, poison_dps, ignite_dps], &stats);
     }
 
     SkillSummary {

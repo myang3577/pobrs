@@ -373,6 +373,7 @@ fn inevitable_crit_more(chance: f64, pre_bifurcate: f64, bifurcate: bool) -> f64
 }
 
 struct CritRoll {
+    pre_effective: f64,
     chance: f64,
     pre_bifurcate: f64,
     bifurcate: bool,
@@ -411,6 +412,7 @@ fn eval_crit_roll(
         chance = 100.0;
     }
     CritRoll {
+        pre_effective: pre_eff,
         chance,
         pre_bifurcate,
         bifurcate,
@@ -451,15 +453,30 @@ fn eval_crit_multiplier(env: &Env, db: &dyn ModStore, cfg: &EvalConfig, roll: &C
     1.0 + extra.max(0.0)
 }
 
-/// Evaluates `(crit_chance, crit_multiplier)` matching `CalcOffence.lua:3859-4029`.
+/// Critical strike stats of one hand pass.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct CritStats {
+    pub chance: f64,
+    pub multiplier: f64,
+    /// Crit chance before the accuracy check (`PreEffectiveCritChance`).
+    pub pre_effective: f64,
+    /// Crit chance before bifurcation (`PreBifurcateCritChance`).
+    pub pre_bifurcate: f64,
+}
+
+/// Evaluates the crit stats matching `CalcOffence.lua:3859-4029`.
 pub(super) fn eval_crit(
     env: &Env,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     base_crit: f64,
     acc_hit_chance: f64,
-) -> (f64, f64) {
+) -> CritStats {
     let roll = eval_crit_roll(env, db, cfg, base_crit, acc_hit_chance);
-    let mult = eval_crit_multiplier(env, db, cfg, &roll);
-    (roll.chance, mult)
+    CritStats {
+        chance: roll.chance,
+        multiplier: eval_crit_multiplier(env, db, cfg, &roll),
+        pre_effective: roll.pre_effective,
+        pre_bifurcate: roll.pre_bifurcate,
+    }
 }

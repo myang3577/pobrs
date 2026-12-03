@@ -283,6 +283,10 @@ pub(super) struct HitPass {
     pub stored_crit_min: [f64; 5],
     pub stored_crit_max: [f64; 5],
     pub stored_crit_avg: [f64; 5],
+    /// Mitigation multiplier per type of a non-crit hit (`effMult` including resistance).
+    pub normal_mult: [f64; 5],
+    /// Mitigation multiplier per type of a crit hit.
+    pub crit_mult: [f64; 5],
     /// Total mitigated average damage of a non-crit hit.
     pub normal_mitigated: f64,
     /// Total mitigated average damage of a crit hit.
@@ -506,16 +510,16 @@ pub(super) fn evaluate_hits(
         pass.stored_hit_min[index] = hit_min;
         pass.stored_hit_max[index] = hit_max;
         pass.stored_hit_avg[index] = hit_avg;
-        pass.normal_mitigated += hit_avg
-            * mitigation(
-                db,
-                cfg,
-                enemy,
-                index,
-                hit_avg,
-                pass.can_deal,
-                is_trap_or_mine,
-            );
+        pass.normal_mult[index] = mitigation(
+            db,
+            cfg,
+            enemy,
+            index,
+            hit_avg,
+            pass.can_deal,
+            is_trap_or_mine,
+        );
+        pass.normal_mitigated += hit_avg * pass.normal_mult[index];
 
         let crit_min = hit_min * crit_multiplier;
         let crit_max = hit_max * crit_multiplier;
@@ -524,16 +528,16 @@ pub(super) fn evaluate_hits(
         pass.stored_crit_max[index] = crit_max;
         pass.stored_crit_avg[index] = crit_avg;
         if crit_multiplier > 0.0 {
-            pass.crit_mitigated += crit_avg
-                * mitigation(
-                    db,
-                    cfg,
-                    enemy,
-                    index,
-                    crit_avg,
-                    pass.can_deal,
-                    is_trap_or_mine,
-                );
+            pass.crit_mult[index] = mitigation(
+                db,
+                cfg,
+                enemy,
+                index,
+                crit_avg,
+                pass.can_deal,
+                is_trap_or_mine,
+            );
+            pass.crit_mitigated += crit_avg * pass.crit_mult[index];
         }
     }
     pass
