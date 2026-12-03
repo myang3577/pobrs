@@ -11,8 +11,8 @@ use crate::{
 
 use crate::calc::fixtures::{START_NODE, eval_main};
 
-#[test]
-fn socketed_jewel_and_cluster_jewel_subgraph_apply_only_allocated_nodes() -> TestResult {
+/// The test bundle with the cluster and plain jewel bases.
+fn cluster_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     for base in [
         "Large Cluster Jewel",
@@ -26,7 +26,12 @@ fn socketed_jewel_and_cluster_jewel_subgraph_apply_only_allocated_nodes() -> Tes
             &Value::Null,
         ))?);
     }
-    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    Ok(serde_json::from_value(serde_json::to_value(&bundle)?)?)
+}
+
+#[test]
+fn socketed_jewel_and_cluster_jewel_subgraph_apply_only_allocated_nodes() -> TestResult {
+    let bundle = cluster_bundle()?;
     // Outer 7960 -> 0x10020 (65568): Deep Cuts (65574), small (65568), child 29712, Fettle
     // (65558). Leave Smite the Weak (65578) and jewel 2001 unallocated.
     let tree_nodes = [
@@ -328,5 +333,69 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
     assert_eq!(out.stat("Dex"), 24.0);
     assert_eq!(out.stat("Int"), 64.0);
     assert_eq!(out.stat("Armour"), 15.0);
+    Ok(())
+}
+
+#[test]
+fn split_personality_counts_nodes_through_an_allocated_cluster_subgraph() -> TestResult {
+    let bundle = cluster_bundle()?;
+    let mut tree_data = tree(&[
+        START_NODE,
+        Node(7960, "Outer Socket", "jewel_socket", &[]),
+        Node(29712, "Medium Socket", "jewel_socket", &[]),
+    ])?;
+    // The large cluster socket is the only tree node that connects to the class start. The
+    // path from the inner socket to it runs through the cluster subgraph links.
+    let outer = tree_data
+        .nodes
+        .iter_mut()
+        .find(|node| node.id == 7960)
+        .ok_or("missing outer socket")?;
+    outer.out_edges.push(START);
+    let gear = [
+        Gear {
+            slot: "Jewel 7960",
+            text: item(
+                "Large Cluster Jewel",
+                &[
+                    "Adds 8 Passive Skills",
+                    "2 Added Passive Skills are Jewel Sockets",
+                ],
+            ),
+        },
+        Gear {
+            slot: "Jewel 29712",
+            text: item(
+                "Crimson Jewel",
+                &[
+                    "+10 to Strength",
+                    "This Jewel's Socket has 10% increased Effect per Allocated Passive Skill between it and your Class' Starting Location",
+                ],
+            ),
+        },
+    ];
+    let strength = |nodes: &'static [u32]| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes,
+            gear: &gear,
+            tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/><Socket nodeId="29712" itemId="2"/></Sockets>"#,
+            ..Spec::default()
+        };
+        let out = calculate_build_with_constants(
+            &build_xml(&spec)?,
+            &tree_data,
+            &bundle,
+            Some(&constants()?),
+        )?;
+        Ok(out.stat("Str"))
+    };
+    let plain = run_with_constants(&Spec::default(), &[START_NODE])?.stat("Str");
+    // The chain from the inner socket back to the class start is not allocated: no scaling.
+    let cut = strength(&[29712])?;
+    assert_eq!(cut, plain + 10.0);
+    // Ring of the large cluster: 29712 - 65570 - 65568 (entrance) - socket 7960 - class start.
+    // Three allocated nodes lie between the jewel and the class start: +30% effect.
+    let linked = strength(&[7960, 65568, 65570, 29712])?;
+    assert_eq!(linked, plain + 13.0);
     Ok(())
 }

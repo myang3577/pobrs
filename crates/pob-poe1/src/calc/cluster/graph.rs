@@ -84,13 +84,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn large_cluster_nodes_form_a_ring_that_enters_at_the_socket() {
+    fn large_cluster_nodes_form_a_ring_that_enters_at_the_socket() -> Result<(), &'static str> {
         let mut cluster = ClusterSpec::new(&LARGE_LAYOUT);
         cluster.node_count = Some(3);
         let clusters = HashMap::from([(2491, cluster)]);
-        let exp = expansion_socket(2491);
-        assert!(exp.is_some_and(|exp| exp.size == 2));
-        let Some(exp) = exp else { return };
+        let exp = expansion_socket(2491).ok_or("socket 2491 has no expansion")?;
+        assert_eq!(exp.size, 2);
         let mut links = SubgraphLinks::new();
         link_subgraph(&clusters, &mut links, 2491, exp, 0x10000);
         // Small nodes sit at ring indices 0, 4, and 6 of subgraph 0x10000 | 3 << 6 | 2 << 4.
@@ -105,5 +104,6 @@ mod tests {
         assert!(links[&65760].contains(&2491));
         assert!(links[&65760].contains(&65766));
         assert!(links[&2491].contains(&65760));
+        Ok(())
     }
 }
