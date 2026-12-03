@@ -1,0 +1,189 @@
+//! Character setup (`CalcSetup.lua` upstream): class, level, base constants, and active sets.
+
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
+use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, MultiplierTag};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::{PassiveTreeData, TreeClass};
+
+use super::config::ConfigView;
+use super::items::{self, Gear};
+use super::lines::parse_line;
+use super::{MAX_LEVEL, config, tree};
+use crate::mod_parser::ParseResult;
+
+/// Life per character level (`life_per_level`).
+const LIFE_PER_LEVEL: f64 = 12.0;
+/// Life that comes with the level multiplier: `12 * level + 16`.
+const LIFE_BASE: f64 = 16.0;
+/// Mana per character level (`mana_per_level`).
+const MANA_PER_LEVEL: f64 = 4.0;
+/// Mana that comes with the level multiplier: `4 * level + 30`.
+const MANA_BASE: f64 = 30.0;
+/// Accuracy per character level (`accuracy_rating_per_level`).
+const ACCURACY_PER_LEVEL: f64 = 6.0;
+/// Base evasion rating (`base_evasion_rating`).
+const BASE_EVASION: f64 = 7.0;
+/// Base critical damage bonus in percent (`base_critical_hit_damage_bonus`).
+const BASE_CRIT_BONUS: f64 = 100.0;
+/// Base maximum resistance in percent (`base_maximum_all_resistances_%`).
+const BASE_MAX_RESIST: f64 = 75.0;
+/// Base maximum block chance in percent.
+const BASE_MAX_BLOCK: f64 = 50.0;
+/// Resistance penalty of the final act, used when the config sets none.
+const DEFAULT_RESIST_PENALTY: f64 = -60.0;
+/// Mana regeneration per mana per second (`ManaRegenBase`): 240% per minute.
+const MANA_REGEN_BASE: f64 = 240.0 / 60.0 / 100.0;
+
+/// The state that the calculation steps share.
+#[derive(Debug)]
+pub(super) struct Env {
+    /// Player modifiers.
+    pub db: ModDB<'static>,
+    /// Character level, clamped to `1..=100`.
+    pub level: u32,
+    /// Config inputs of the active config set.
+    pub config: ConfigView,
+    /// Defences and weapon data of the equipped items.
+    pub gear: Gear,
+    /// Names of notables that items allocate (`Allocates <name>`).
+    pub allocates: Vec<String>,
+    /// Messages about unusable input.
+    pub warnings: Vec<String>,
+}
+
+impl Env {
+    /// Adds the mods of one modifier line. Lines that are not fully read are reported.
+    pub(super) fn add_line(&mut self, line: &str, source: &str) {
+        let result = parse_line(line, source);
+        self.add_parsed(&result, line);
+    }
+
+    /// Adds a parse result, or reports the line when it is not fully read.
+    pub(super) fn add_parsed(&mut self, result: &ParseResult, line: &str) {
+        if result.is_complete() {
+            self.db.add_list(&result.mods);
+        } else {
+            let message = format!("unparsed modifier line: {line}");
+            if !self.warnings.contains(&message) {
+                self.warnings.push(message);
+            }
+        }
+    }
+}
+
+/// Builds the environment of the active setup of `doc`.
+pub(super) fn build_env(
+    doc: &BuildDocument,
+    tree_data: &PassiveTreeData,
+    data: &GameDataBundle,
+) -> Env {
+    let level = doc.meta.level.clamp(1, MAX_LEVEL);
+    let config_set = active_config(doc);
+    let view = ConfigView::new(config_set);
+    let mut env = Env {
+        db: ModDB::new(),
+        level,
+        config: view,
+        gear: Gear::default(),
+        allocates: Vec::new(),
+        warnings: Vec::new(),
+    };
+    let class = resolve_class(doc, tree_data);
+    if class.is_none() {
+        env.warnings
+            .push("class not found in the passive tree".to_owned());
+    }
+    seed_base(&mut env, class);
+    tree::apply_tree(&mut env, doc, tree_data);
+    items::apply_items(&mut env, doc, data);
+    tree::apply_allocates(&mut env, tree_data);
+    config::apply_config(&mut env);
+    env
+}
+
+/// Returns the item set that the build marks active, or the first set.
+pub(super) fn active_item_set(doc: &BuildDocument) -> Option<&ItemSet> {
+    doc.item_sets
+        .iter()
+        .find(|set| set.id == doc.active_item_set)
+        .or_else(|| doc.item_sets.first())
+}
+
+fn active_config(doc: &BuildDocument) -> Option<&ConfigSet> {
+    doc.config_sets
+        .iter()
+        .find(|set| set.id == doc.active_config_set)
+        .or_else(|| doc.config_sets.first())
+}
+
+/// Finds the class by name, then by class ID.
+fn resolve_class<'a>(doc: &BuildDocument, tree_data: &'a PassiveTreeData) -> Option<&'a TreeClass> {
+    let spec = doc
+        .specs
+        .get(usize::try_from(doc.active_spec).ok()?.checked_sub(1)?)
+        .or_else(|| doc.specs.first());
+    let by_name = doc.meta.class_name.as_deref().and_then(|name| {
+        tree_data
+            .classes
+            .iter()
+            .find(|class| class.name.eq_ignore_ascii_case(name))
+    });
+    by_name.or_else(|| {
+        let id = spec?.class_id?;
+        tree_data.classes.iter().find(|class| class.id == id)
+    })
+}
+
+/// Creates a `Base` mod with the `Base` source.
+fn base(name: &str, value: f64) -> Mod {
+    Mod::number(name, ModType::Base, value).with_source("Base")
+}
+
+/// Creates a `Base` mod that scales with the character level: `value * level + offset`.
+fn per_level(name: &str, value: f64, offset: f64) -> Mod {
+    base(name, value).with_tag(ModTag::Multiplier(MultiplierTag {
+        var: "Level".to_owned(),
+        base: offset,
+        ..MultiplierTag::default()
+    }))
+}
+
+/// Seeds the database with the constants of a new character (`calcs.initModDB` and
+/// `calcs.buildOutput` upstream).
+fn seed_base(env: &mut Env, class: Option<&TreeClass>) {
+    let level = f64::from(env.level);
+    env.db.state.set_multiplier("Level", level);
+    let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
+    let penalty = env
+        .config
+        .number("resistancePenalty")
+        .unwrap_or(DEFAULT_RESIST_PENALTY);
+    let mut mods = vec![
+        base("Str", f64::from(str_)),
+        base("Dex", f64::from(dex)),
+        base("Int", f64::from(int)),
+        per_level("Life", LIFE_PER_LEVEL, LIFE_BASE),
+        per_level("Mana", MANA_PER_LEVEL, MANA_BASE),
+        base("Spirit", 0.0),
+        base("Evasion", BASE_EVASION),
+        per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
+        base("CritMultiplier", BASE_CRIT_BONUS),
+        base("ChaosResist", 0.0),
+        base("BaseBlockChanceMax", BASE_MAX_BLOCK),
+        base("CharmLimit", 0.0),
+        base("ManaRegen", MANA_REGEN_BASE)
+            .with_tag(ModTag::PerStat(pob_core::mod_db::PerStatTag {
+                stat: "Mana".to_owned(),
+                div: Some(1.0),
+                ..Default::default()
+            }))
+            .with_tag(ModTag::not_condition("NoInherentManaRegen")),
+    ];
+    for element in ["Fire", "Cold", "Lightning"] {
+        mods.push(base(&format!("{element}Resist"), penalty));
+    }
+    for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
+        mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
+    }
+    env.db.add_list(&mods);
+}

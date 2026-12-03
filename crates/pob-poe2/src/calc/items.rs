@@ -1,0 +1,365 @@
+//! Equipped items (`CalcSetup.lua` item loop and `Item.lua` `BuildModList` upstream).
+
+use std::collections::HashMap;
+
+use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_core::mod_db::{Mod, ModFlags, ModStore, ModType};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+
+use super::lines::{SlotInc, parse_line, parse_per_socket, parse_slot_inc};
+use super::setup::{Env, active_item_set};
+use crate::item::{Item, LineFlag, parse_item};
+
+/// Stat names that change the defences of an armour piece when they are local to it.
+const LOCAL_DEFENCES: &[&str] = &[
+    "Armour",
+    "Evasion",
+    "EnergyShield",
+    "ArmourAndEvasion",
+    "ArmourAndEnergyShield",
+    "EvasionAndEnergyShield",
+    "Defences",
+];
+
+/// Damage types of a weapon, with the upstream stat name prefix.
+const WEAPON_DAMAGE: &[&str] = &["Physical", "Fire", "Cold", "Lightning", "Chaos"];
+
+/// Defences and weapon data of the equipped items.
+#[derive(Debug, Default)]
+pub(super) struct Gear {
+    /// Defences of each armour piece, with local modifiers.
+    pub slots: Vec<SlotDefence>,
+    /// Increases that apply to one slot only.
+    pub slot_incs: Vec<SlotInc>,
+    /// Sum of the block chance of all shields, in percent.
+    pub block_chance: f64,
+    /// Main hand weapon.
+    pub weapon: Option<Weapon>,
+}
+
+/// Defences of one armour piece.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct SlotDefence {
+    /// Slot name, for example `Body Armour`.
+    pub slot: String,
+    /// Armour.
+    pub armour: f64,
+    /// Evasion rating.
+    pub evasion: f64,
+    /// Energy shield.
+    pub energy_shield: f64,
+}
+
+impl Gear {
+    /// Returns the increase in percent that `stats` get in `slot` only.
+    pub(super) fn slot_inc(&self, slot: &str, name: &str) -> f64 {
+        self.slot_incs
+            .iter()
+            .filter(|inc| inc.slot == slot && inc.stats.contains(&name))
+            .map(|inc| inc.value)
+            .sum()
+    }
+}
+
+/// Local values of a weapon after its own modifiers.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Weapon {
+    /// Average damage `(min, max)` by type, in [`WEAPON_DAMAGE`] order.
+    pub damage: Vec<(f64, f64)>,
+    /// Critical hit chance in percent.
+    pub crit_chance: f64,
+    /// Attacks per second.
+    pub attack_rate: f64,
+    /// Local accuracy rating.
+    pub accuracy: f64,
+}
+
+/// Modifiers that apply to one item only.
+#[derive(Debug, Default)]
+struct Locals {
+    sums: HashMap<(String, ModType), f64>,
+}
+
+impl Locals {
+    fn add(&mut self, m: &Mod) {
+        if let Some(value) = m.value.as_number() {
+            *self.sums.entry((m.name.clone(), m.mod_type)).or_default() += value;
+        }
+    }
+
+    fn get(&self, name: &str, mod_type: ModType) -> f64 {
+        self.sums
+            .get(&(name.to_owned(), mod_type))
+            .copied()
+            .unwrap_or_default()
+    }
+}
+
+/// Rounds half away from zero to `places` decimals, as `PoB` `round` does.
+fn round_to(value: f64, places: i32) -> f64 {
+    let scale = 10f64.powi(places);
+    (value * scale).round() / scale
+}
+
+/// Returns whether a slot counts for the active weapon set.
+fn slot_in_use(name: &str, second_set: bool) -> bool {
+    if name.contains("Jewel Socket") || name.starts_with("Flask") || name.starts_with("Charm") {
+        return false;
+    }
+    if name.ends_with("Swap") {
+        return second_set;
+    }
+    !(second_set && matches!(name, "Weapon 1" | "Weapon 2"))
+}
+
+/// Adds the mods of every equipped item.
+pub(super) fn apply_items(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
+    let Some(set) = active_item_set(doc) else {
+        return;
+    };
+    for slot in set
+        .slots
+        .iter()
+        .filter(|s| s.item_id != 0 && slot_in_use(&s.name, set.use_second_weapon_set))
+    {
+        let Some(raw) = doc.items.iter().find(|i| i.id == slot.item_id) else {
+            env.warnings.push(format!(
+                "slot {} uses missing item {}",
+                slot.name, slot.item_id
+            ));
+            continue;
+        };
+        apply_item(env, &slot.name, raw, data);
+    }
+}
+
+/// Adds the mods of the jewel in a socket. Jewels have no local mods.
+pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
+    let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
+        return;
+    };
+    let item = read_item(raw);
+    let source = format!("Item:{}", item.name);
+    for line in item
+        .active_lines()
+        .into_iter()
+        .filter(|l| !l.has(LineFlag::Disabled))
+    {
+        env.add_line(&line.text(), &source);
+    }
+}
+
+fn read_item(raw: &RawItem) -> Item {
+    let mut item = parse_item(&raw.text);
+    if raw.variant.is_some() {
+        item.selected_variant = raw.variant;
+    }
+    item
+}
+
+/// Finds the base of an item. A magic item has no base name, so the longest base name that its
+/// name contains wins.
+fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseItemDef> {
+    if let Some(base) = item.base_name.as_deref().and_then(|n| data.base_by_name(n)) {
+        return Some(base);
+    }
+    data.bases
+        .iter()
+        .filter(|base| item.name.contains(&base.name))
+        .max_by_key(|base| base.name.len())
+}
+
+/// Facts about one item that decide where its modifier lines go.
+struct ItemContext {
+    source: String,
+    sockets: u32,
+    is_armour: bool,
+    is_weapon: bool,
+    has_spirit: bool,
+}
+
+fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
+    let item = read_item(raw);
+    let base = find_base(data, &item);
+    let filled = item.runes.iter().filter(|r| !r.is_empty() && *r != "None");
+    let ctx = ItemContext {
+        source: format!("Item:{}", item.name),
+        sockets: u32::try_from(filled.count()).unwrap_or(0),
+        is_armour: base.is_some_and(|b| b.armour.is_some()),
+        is_weapon: base.is_some_and(|b| b.weapon.is_some()),
+        has_spirit: item.spirit.is_some(),
+    };
+    let mut locals = Locals::default();
+    for line in item
+        .active_lines()
+        .into_iter()
+        .filter(|l| !l.has(LineFlag::Disabled))
+    {
+        apply_line(env, &ctx, &line.text(), &mut locals);
+    }
+    if let Some(spirit) = item.spirit {
+        env.db
+            .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));
+    }
+    let quality = item.quality.unwrap_or(0.0);
+    if let Some(armour) = base.and_then(|b| b.armour.as_ref()) {
+        env.gear.block_chance += armour.block_chance;
+        add_armour(
+            env,
+            slot,
+            armour.armour_min,
+            armour.evasion_min,
+            armour.energy_shield_min,
+            &locals,
+            quality,
+        );
+    } else if let Some(weapon) = base.and_then(|b| b.weapon.as_ref())
+        && matches!(slot, "Weapon 1" | "Weapon 1 Swap")
+    {
+        env.gear.weapon = Some(weapon_data(weapon, &locals, quality));
+    }
+}
+
+/// Reads one line of an item. Local mods go to `locals`, the rest to the global database.
+fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals) {
+    if let Some(name) = text.trim().strip_prefix("Allocates ") {
+        env.allocates.push(name.trim().to_owned());
+        return;
+    }
+    if let Some(inc) = parse_slot_inc(text) {
+        env.gear.slot_incs.push(inc);
+        return;
+    }
+    let result = parse_per_socket(text, &ctx.source, ctx.sockets)
+        .unwrap_or_else(|| parse_line(text, &ctx.source));
+    if !result.is_complete() {
+        env.add_parsed(&result, text);
+        return;
+    }
+    let lower = text.to_lowercase();
+    for m in result.mods {
+        if ctx.has_spirit && is_local_spirit(&m) {
+            continue;
+        }
+        let local = (ctx.is_armour && is_local_defence(&m, &lower))
+            || (ctx.is_weapon && is_local_weapon(&m, &lower));
+        if local {
+            locals.add(&m);
+        } else {
+            env.db.add_mod(m);
+        }
+    }
+}
+
+/// Spirit mods on an item with a spirit value are part of that value (`spiritValue` upstream).
+fn is_local_spirit(m: &Mod) -> bool {
+    m.name == "Spirit"
+        && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.flags.is_empty()
+        && m.tags.is_empty()
+}
+
+fn is_local_defence(m: &Mod, lower_text: &str) -> bool {
+    LOCAL_DEFENCES.contains(&m.name.as_str())
+        && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.flags.is_empty()
+        && m.keyword_flags.is_empty()
+        && m.tags.is_empty()
+        && !lower_text.contains("global")
+        && !lower_text.contains("equipped")
+}
+
+fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
+    if !m.tags.is_empty() || lower_text.contains("global") {
+        return false;
+    }
+    let is_damage_add = m.mod_type == ModType::Base
+        && WEAPON_DAMAGE
+            .iter()
+            .any(|kind| m.name == format!("{kind}Min") || m.name == format!("{kind}Max"));
+    let is_phys_inc =
+        m.mod_type == ModType::Inc && m.name == "PhysicalDamage" && m.flags.is_empty();
+    let is_speed = m.mod_type == ModType::Inc && m.name == "Speed" && m.flags == ModFlags::ATTACK;
+    let is_crit = m.name == "CritChance" && m.flags.is_empty() && lower_text.contains("critical");
+    is_damage_add || is_phys_inc || is_speed || is_crit
+}
+
+/// Adds the defences of one armour piece (`Item.lua` `armourData`).
+fn add_armour(
+    env: &mut Env,
+    slot: &str,
+    armour: f64,
+    evasion: f64,
+    energy_shield: f64,
+    l: &Locals,
+    quality: f64,
+) {
+    let base = |name: &str| l.get(name, ModType::Base);
+    let inc = |name: &str| l.get(name, ModType::Inc);
+    let defences = inc("Defences");
+    let scale = 1.0 + quality / 100.0;
+    let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str| {
+        let total_base = flat + base(own) + base(pair_a) + base(pair_b);
+        let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
+        (total_base * (1.0 + total_inc / 100.0) * scale).round()
+    };
+    let defence = SlotDefence {
+        slot: slot.to_owned(),
+        armour: value(
+            armour,
+            "Armour",
+            "ArmourAndEvasion",
+            "ArmourAndEnergyShield",
+        ),
+        evasion: value(
+            evasion,
+            "Evasion",
+            "ArmourAndEvasion",
+            "EvasionAndEnergyShield",
+        ),
+        energy_shield: value(
+            energy_shield,
+            "EnergyShield",
+            "ArmourAndEnergyShield",
+            "EvasionAndEnergyShield",
+        ),
+    };
+    env.gear.slots.push(defence);
+}
+
+/// Computes the weapon values (`Item.lua` `weaponData`).
+fn weapon_data(base: &pob_data_gen::game_data::WeaponStats, l: &Locals, quality: f64) -> Weapon {
+    let bases = [
+        (base.phys_min, base.phys_max),
+        (base.fire_min, base.fire_max),
+        (base.cold_min, base.cold_max),
+        (base.lightning_min, base.lightning_max),
+        (base.chaos_min, base.chaos_max),
+    ];
+    let phys_scale =
+        (1.0 + l.get("PhysicalDamage", ModType::Inc) / 100.0) * (1.0 + quality / 100.0);
+    let damage = WEAPON_DAMAGE
+        .iter()
+        .zip(bases)
+        .map(|(kind, (min, max))| {
+            let scale = if *kind == "Physical" { phys_scale } else { 1.0 };
+            let add_min = l.get(&format!("{kind}Min"), ModType::Base);
+            let add_max = l.get(&format!("{kind}Max"), ModType::Base);
+            (
+                round_to((min + add_min) * scale, 1),
+                round_to((max + add_max) * scale, 1),
+            )
+        })
+        .collect();
+    let crit_base = base.crit_chance_base + l.get("CritChance", ModType::Base);
+    let crit_inc = l.get("CritChance", ModType::Inc);
+    Weapon {
+        damage,
+        crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
+        attack_rate: round_to(
+            base.attack_rate_base * (1.0 + l.get("Speed", ModType::Inc) / 100.0),
+            2,
+        ),
+        accuracy: l.get("Accuracy", ModType::Base),
+    }
+}

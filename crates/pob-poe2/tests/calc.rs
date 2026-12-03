@@ -1,0 +1,222 @@
+//! Deterministic synthetic `PoE` 2 builds for the calculation pipeline.
+
+use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::PassiveTreeData;
+use pob_poe2::calc::{CalcOutput, calculate_build};
+use serde_json::json;
+
+/// Small tree: one class start, plain nodes, attribute nodes, and a Chaos Inoculation node.
+fn tree() -> Result<PassiveTreeData, String> {
+    let node = |id: u32, name: &str, stats: &[&str]| {
+        json!({
+            "id": id, "name": name, "kind": "normal", "ascendancy_name": null,
+            "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+            "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0
+        })
+    };
+    let bundle = json!({
+        "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
+        "classes": [{
+            "id": 7, "name": "Sorceress", "base_str": 7, "base_dex": 7, "base_int": 15,
+            "start_node": 1, "ascendancies": []
+        }],
+        "groups": [],
+        "nodes": [
+            node(1, "Start", &[]),
+            node(2, "Life", &["+10 to maximum Life", "20% increased maximum Life"]),
+            node(3, "Attribute", &["+5 to any Attribute"]),
+            node(4, "Attribute", &["+5 to any Attribute"]),
+            node(5, "Fire", &["+30% to Fire Resistance"]),
+            node(6, "Cold", &["+40% to Cold Resistance"]),
+            node(7, "Inoculation", &["Maximum Life is 1"]),
+            node(8, "Spirit", &["+30 to Spirit"]),
+        ]
+    });
+    serde_json::from_value(bundle).map_err(|e| e.to_string())
+}
+
+/// Game data with one body armour base and no gems.
+fn data() -> Result<GameDataBundle, String> {
+    let bundle = json!({
+        "game": "poe2", "upstream_commit": "test",
+        "bases": [{
+            "name": "Test Robe", "item_type": "Body Armour", "tags": [], "req_level": 1,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "armour": {
+                "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
+                "energy_shield_min": 100, "energy_shield_max": 100, "ward_min": 0,
+                "ward_max": 0, "block_chance": 0, "movement_penalty": 0
+            }
+        }],
+        "gems": [], "skills": []
+    });
+    serde_json::from_value(bundle).map_err(|e| e.to_string())
+}
+
+/// Builds a document from build attributes and inner XML.
+fn build(
+    level: u32,
+    nodes: &str,
+    attribute_override: &str,
+    items: &str,
+    config: &str,
+) -> Result<BuildDocument, String> {
+    let xml = format!(
+        r#"<PathOfBuilding2>
+  <Build level="{level}" className="Sorceress" mainSocketGroup="1"/>
+  <Tree activeSpec="1"><Spec classId="7" nodes="{nodes}">
+    <Overrides>{attribute_override}</Overrides></Spec></Tree>
+  <Items activeItemSet="1">{items}</Items>
+  <Config activeConfigSet="1"><ConfigSet id="1">{config}</ConfigSet></Config>
+</PathOfBuilding2>"#
+    );
+    BuildDocument::parse(&xml).map_err(|e| e.to_string())
+}
+
+/// Config that removes the default quest rewards and sets no resistance penalty.
+const NO_QUESTS: &str = r#"
+<Input name="questAct 1ClearfellBeira" boolean="false"/>
+<Input name="questAct 1FreythornKing In The Mists" boolean="false"/>
+<Input name="questAct 1Ogham ManorCandlemass" boolean="false"/>
+<Input name="questAct 2Spires of DesharSisters of Garukhan Shrine" boolean="false"/>
+<Input name="questAct 3Azak BogIgnagduk" boolean="false"/>
+<Input name="questAct 3Jiquani's MachinariumBlackjaw" boolean="false"/>
+<Input name="questAct 4Eye of HinekoraSilent Hall" boolean="false"/>
+<Input name="questInterlude 2Khari CrossingMolten Shrine" boolean="false"/>
+<Input name="questInterlude 3Kriar VillageLythara" boolean="false"/>"#;
+
+fn run(doc: &BuildDocument) -> Result<CalcOutput, String> {
+    Ok(calculate_build(doc, &tree()?, &data()?).output)
+}
+
+fn num(out: &CalcOutput, name: &str) -> f64 {
+    out.number(name).unwrap_or(f64::NAN)
+}
+
+#[test]
+fn class_base_stats_and_level_scaling() -> Result<(), String> {
+    let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
+    assert_eq!(num(&out, "Str"), 7.0);
+    assert_eq!(num(&out, "Dex"), 7.0);
+    assert_eq!(num(&out, "Int"), 15.0);
+    // Life: 12 * 1 + 16 + 2 per Str. Mana: 4 * 1 + 30 + 2 per Int.
+    assert_eq!(num(&out, "Life"), 12.0 + 16.0 + 14.0);
+    assert_eq!(num(&out, "Mana"), 4.0 + 30.0 + 30.0);
+    let out = run(&build(100, "1", "", "", NO_QUESTS)?)?;
+    assert_eq!(num(&out, "Life"), 1200.0 + 16.0 + 14.0);
+    assert_eq!(num(&out, "Mana"), 400.0 + 30.0 + 30.0);
+    let out = run(&build(250, "1", "", "", NO_QUESTS)?)?;
+    assert_eq!(
+        num(&out, "Life"),
+        1200.0 + 16.0 + 14.0,
+        "level is clamped to 100"
+    );
+    Ok(())
+}
+
+#[test]
+fn passive_nodes_and_attribute_override() -> Result<(), String> {
+    let overrides = r#"<AttributeOverride strNodes="3" dexNodes="" intNodes="4"/>"#;
+    let out = run(&build(1, "1,2,3,4", overrides, "", NO_QUESTS)?)?;
+    assert_eq!(num(&out, "Str"), 12.0);
+    assert_eq!(num(&out, "Int"), 20.0);
+    // (28 base + 10 node + 24 from Str) * 1.2
+    assert_eq!(num(&out, "Life"), ((28.0 + 10.0 + 24.0) * 1.2_f64).round());
+    let without = run(&build(1, "1,3,4", "", "", NO_QUESTS)?)?;
+    assert_eq!(
+        num(&without, "Str"),
+        7.0,
+        "an attribute node without override has no effect"
+    );
+    Ok(())
+}
+
+#[test]
+fn resistances_cap_and_overcap() -> Result<(), String> {
+    let out = run(&build(1, "1,5,6", "", "", NO_QUESTS)?)?;
+    assert_eq!(num(&out, "FireResist"), -30.0);
+    assert_eq!(num(&out, "ColdResist"), -20.0);
+    assert_eq!(num(&out, "ChaosResist"), 0.0);
+    let config = format!("{NO_QUESTS}<Input name=\"resistancePenalty\" number=\"0\"/>");
+    let out = run(&build(1, "1,5,6", "", "", &config)?)?;
+    assert_eq!(num(&out, "FireResist"), 30.0);
+    assert_eq!(num(&out, "ColdResistOverCap"), 0.0);
+    let config = format!("{NO_QUESTS}<Input name=\"resistancePenalty\" number=\"50\"/>");
+    let out = run(&build(1, "1,5,6", "", "", &config)?)?;
+    assert_eq!(num(&out, "ColdResist"), 75.0);
+    assert_eq!(num(&out, "ColdResistTotal"), 90.0);
+    assert_eq!(num(&out, "ColdResistOverCap"), 15.0);
+    assert_eq!(num(&out, "FireResistOverCap"), 5.0);
+    Ok(())
+}
+
+#[test]
+fn chaos_inoculation_sets_life_to_one() -> Result<(), String> {
+    let out = run(&build(50, "1,2,7", "", "", NO_QUESTS)?)?;
+    assert_eq!(num(&out, "Life"), 1.0);
+    assert_eq!(out.flag("ChaosInoculation"), Some(true));
+    Ok(())
+}
+
+#[test]
+fn spirit_comes_from_tree_quests_and_items() -> Result<(), String> {
+    let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
+    assert_eq!(num(&out, "Spirit"), 0.0);
+    let out = run(&build(1, "1,8", "", "", NO_QUESTS)?)?;
+    assert_eq!(num(&out, "Spirit"), 30.0);
+    // Default quest rewards: 30 + 30 + 40 Spirit.
+    let out = run(&build(1, "1,8", "", "", "")?)?;
+    assert_eq!(num(&out, "Spirit"), 130.0);
+    let sceptre = r#"<Item id="1">
+Rarity: RARE
+Test Sceptre
+Sceptre
+Spirit: 100
+Implicit: 0
++10 to Spirit
+</Item>"#;
+    let slots = r#"<ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet>"#;
+    let out = run(&build(1, "1", "", &format!("{sceptre}{slots}"), NO_QUESTS)?)?;
+    assert_eq!(
+        num(&out, "Spirit"),
+        100.0,
+        "the header value includes the local Spirit mod"
+    );
+    Ok(())
+}
+
+#[test]
+fn item_local_and_global_defences() -> Result<(), String> {
+    let robe = r#"<Item id="1">
+Rarity: RARE
+Test Robe
+Test Robe
+Quality: 20
+Implicit: 0
++50 to maximum Energy Shield
+100% increased Energy Shield
++20% to Fire Resistance
+</Item>"#;
+    let ring = r#"<Item id="2">
+Rarity: RARE
+Test Ring
+Ring
+Implicit: 0
++30 to maximum Energy Shield
+10% increased maximum Energy Shield
+</Item>"#;
+    let slots = r#"<ItemSet id="1"><Slot name="Body Armour" itemId="1"/><Slot name="Ring 1" itemId="2"/></ItemSet>"#;
+    let out = run(&build(
+        1,
+        "1",
+        "",
+        &format!("{robe}{ring}{slots}"),
+        NO_QUESTS,
+    )?)?;
+    // Robe: (100 base + 50) * 2.0 * 1.2 quality = 360. Global: (360 + 30) * 1.1 = 429.
+    assert_eq!(num(&out, "Gear:EnergyShield"), 360.0);
+    assert_eq!(num(&out, "EnergyShield"), 429.0);
+    assert_eq!(num(&out, "FireResist"), -40.0);
+    Ok(())
+}

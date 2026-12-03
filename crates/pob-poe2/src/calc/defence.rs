@@ -1,0 +1,318 @@
+//! Attributes, pools, resistances, and defences (`CalcPerform.lua` and `CalcDefence.lua`).
+
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+
+use super::output::CalcOutput;
+use super::setup::Env;
+
+/// Lowest resistance (`data.misc.ResistFloor`).
+const RESIST_FLOOR: f64 = -200.0;
+/// Highest value of a maximum resistance (`data.misc.MaxResistCap`).
+const MAX_RESIST_CAP: f64 = 90.0;
+/// Highest value of the maximum block chance (`data.misc.BlockChanceCap`).
+const BLOCK_CHANCE_CAP: f64 = 90.0;
+/// Accuracy per dexterity (`data.misc.AccuracyPerDexBase`).
+const ACCURACY_PER_DEX: f64 = 6.0;
+/// Life per strength.
+const LIFE_PER_STR: f64 = 2.0;
+/// Mana per intelligence.
+const MANA_PER_INT: f64 = 2.0;
+/// Energy shield recharge per second, as a fraction of the maximum (750% per minute).
+const ES_RECHARGE_BASE: f64 = 750.0 / 60.0 / 100.0;
+/// Resistance types in upstream order, with a flag for the elemental ones.
+const RESISTS: &[(&str, bool)] = &[
+    ("Fire", true),
+    ("Cold", true),
+    ("Lightning", true),
+    ("Chaos", false),
+];
+
+fn cfg() -> EvalConfig {
+    EvalConfig::default()
+}
+
+/// Rounds half away from zero, as `PoB` `round` does.
+fn round(value: f64) -> f64 {
+    value.round()
+}
+
+/// `base * (1 + inc / 100) * more` for the named stats, with `Override` (`calcLib.val`).
+fn val(env: &Env, names: &[&str]) -> f64 {
+    env.db.combine(names, &cfg())
+}
+
+/// `(1 + inc / 100) * more` for the named stats (`calcLib.mod`).
+fn modifier(env: &Env, names: &[&str]) -> f64 {
+    let inc = env.db.sum(ModType::Inc, names, &cfg());
+    (1.0 + inc / 100.0) * env.db.more(names, &cfg())
+}
+
+/// Runs the setup stage of the player: attributes, pools, resistances, and defences.
+pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
+    attributes(env, out);
+    pools(env, out);
+    resistances(env, out);
+    energy_shield_armour_evasion(env, out);
+    block(env, out);
+    movement(env, out);
+    regeneration(env, out);
+    out.set("Accuracy", round(val(env, &["Accuracy"])));
+}
+
+fn attributes(env: &mut Env, out: &mut CalcOutput) {
+    for stat in ["Str", "Dex", "Int"] {
+        let value = round(val(env, &[stat])).max(0.0);
+        out.set(stat, value);
+        env.db.state.set_stat(stat, value);
+    }
+    out.set(
+        "TotalAttr",
+        out.number("Str").unwrap_or(0.0)
+            + out.number("Dex").unwrap_or(0.0)
+            + out.number("Int").unwrap_or(0.0),
+    );
+    if env.db.flag(&["NoAttributeBonuses"], &cfg()) {
+        return;
+    }
+    let doubled = if env.db.flag(&["DoubledInherentAttributeBonuses"], &cfg()) {
+        2.0
+    } else {
+        1.0
+    };
+    let strength = out.number("Str").unwrap_or(0.0) * doubled;
+    let dexterity = out.number("Dex").unwrap_or(0.0) * doubled;
+    let intelligence = out.number("Int").unwrap_or(0.0) * doubled;
+    let life_per_str = if env.db.flag(&["HalvesLifeFromStrength"], &cfg()) {
+        1.0
+    } else {
+        LIFE_PER_STR
+    };
+    let bonuses = [
+        (
+            "NoStrengthAttributeBonuses",
+            "NoStrBonusToLife",
+            "Life",
+            strength * life_per_str,
+            "Strength",
+        ),
+        (
+            "NoDexterityAttributeBonuses",
+            "NoDexBonusToAccuracy",
+            "Accuracy",
+            dexterity * ACCURACY_PER_DEX,
+            "Dexterity",
+        ),
+        (
+            "NoIntelligenceAttributeBonuses",
+            "NoIntBonusToMana",
+            "Mana",
+            intelligence * MANA_PER_INT,
+            "Intelligence",
+        ),
+    ];
+    for (all, one, stat, value, source) in bonuses {
+        if !env.db.flag(&[all], &cfg()) && !env.db.flag(&[one], &cfg()) {
+            env.db
+                .add_mod(Mod::number(stat, ModType::Base, value).with_source(source));
+        }
+    }
+}
+
+/// Life, mana, and spirit (`calcs.doActorLifeManaSpirit`).
+fn pools(env: &mut Env, out: &mut CalcOutput) {
+    for res in ["Life", "Mana", "Spirit"] {
+        let c = cfg();
+        let base = env.db.sum(ModType::Base, &[res], &c);
+        let extra = env.db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
+        let total = env.db.sum(ModType::Base, &[&format!("{res}Total")], &c);
+        let inc = env.db.sum(ModType::Inc, &[res], &c);
+        let more = env.db.more(&[res], &c);
+        let convert = env
+            .db
+            .sum(
+                ModType::Base,
+                &[
+                    &format!("{res}ConvertToEnergyShield"),
+                    &format!("{res}ConvertToArmour"),
+                    &format!("{res}ConvertToEvasion"),
+                ],
+                &c,
+            )
+            .min(100.0);
+        let value = match env.db.override_val(&[res], &c) {
+            Some(ModValue::Number(n)) => n,
+            _ => {
+                round((base * (1.0 - convert / 100.0) + extra) * (1.0 + inc / 100.0) * more + total)
+                    .max(1.0)
+            }
+        };
+        out.set(res, value);
+    }
+    let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
+    out.set_flag("ChaosInoculation", chaos_inoculation);
+    if chaos_inoculation {
+        out.set("Life", 1.0);
+    }
+    // Spirit is read again from the final database in `CalcPerform`, without the minimum of 1.
+    out.set("Spirit", val(env, &["Spirit"]).floor());
+    for name in ["Life", "Mana", "Spirit"] {
+        env.db.state.set_stat(name, out.number(name).unwrap_or(0.0));
+    }
+}
+
+/// Resistances and their maximums.
+fn resistances(env: &Env, out: &mut CalcOutput) {
+    let c = cfg();
+    for (elem, elemental) in RESISTS {
+        let names: Vec<String> = if *elemental {
+            vec![format!("{elem}Resist"), "ElementalResist".to_owned()]
+        } else {
+            vec![format!("{elem}Resist")]
+        };
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let max_key = format!("{elem}ResistMax");
+        let max_names: Vec<&str> = if *elemental {
+            vec![&max_key, "ElementalResistMax"]
+        } else {
+            vec![&max_key]
+        };
+        let total = match env.db.override_val(&names, &c) {
+            Some(ModValue::Number(n)) => n,
+            _ => env.db.sum(ModType::Base, &names, &c) * modifier(env, &names).max(0.0),
+        }
+        .trunc();
+        let max = match env.db.override_val(&[&max_key], &c) {
+            Some(ModValue::Number(n)) => n,
+            _ => env
+                .db
+                .sum(ModType::Base, &max_names, &c)
+                .min(MAX_RESIST_CAP),
+        }
+        .trunc();
+        let final_value = total.min(max).max(RESIST_FLOOR);
+        out.set(&format!("{elem}ResistTotal"), total);
+        out.set(&format!("{elem}Resist"), final_value);
+        out.set(&format!("{elem}ResistOverCap"), (total - max).max(0.0));
+        out.set(
+            &format!("{elem}ResistOver75"),
+            (final_value - 75.0).max(0.0),
+        );
+        out.set(
+            &format!("Missing{elem}Resist"),
+            (max - final_value).max(0.0),
+        );
+        out.set(&format!("{elem}ResistOverTime"), final_value);
+        out.set(&format!("{elem}ResistMax"), max);
+    }
+}
+
+/// Energy shield, armour, and evasion: `(gear base + global base) * inc * more + total`.
+fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput) {
+    let c = cfg();
+    let defences = [
+        (
+            "Armour",
+            &["Armour", "ArmourAndEvasion"][..],
+            &["Armour", "ArmourAndEvasion", "Defences"][..],
+        ),
+        (
+            "Evasion",
+            &["Evasion", "ArmourAndEvasion"][..],
+            &["Evasion", "ArmourAndEvasion", "Defences"][..],
+        ),
+        (
+            "EnergyShield",
+            &["EnergyShield"][..],
+            &["EnergyShield", "Defences"][..],
+        ),
+    ];
+    for (name, base_names, mod_names) in defences {
+        let global = env.db.sum(ModType::Base, base_names, &c);
+        let total = env.db.sum(ModType::Base, &[&format!("{name}Total")], &c);
+        let inc = env.db.sum(ModType::Inc, mod_names, &c);
+        let more = env.db.more(mod_names, &c);
+        let mut gear = 0.0;
+        let mut raw = global * (1.0 + inc / 100.0) * more;
+        for slot in &env.gear.slots {
+            let base = match name {
+                "Armour" => slot.armour,
+                "Evasion" => slot.evasion,
+                _ => slot.energy_shield,
+            };
+            let slot_inc = env.gear.slot_inc(&slot.slot, name);
+            gear += base;
+            raw += base * (1.0 + (inc + slot_inc) / 100.0) * more;
+        }
+        let value = match env.db.override_val(&[name], &c) {
+            Some(ModValue::Number(n)) if name == "EnergyShield" => n,
+            _ => round(raw + total).max(0.0),
+        };
+        out.set(name, value);
+        out.set(&format!("Gear:{name}"), gear);
+    }
+    let energy_shield = out.number("EnergyShield").unwrap_or(0.0);
+    out.set("MaximumEnergyShield", energy_shield);
+    if env.db.flag(&["CannotHaveES"], &c) {
+        out.set("EnergyShield", 0.0);
+    }
+    env.db.state.set_stat("EnergyShield", energy_shield);
+}
+
+fn block(env: &Env, out: &mut CalcOutput) {
+    let c = cfg();
+    let max = match env.db.override_val(&["BlockChanceMax"], &c) {
+        Some(ModValue::Number(n)) => n,
+        _ => (env.db.sum(ModType::Base, &["BaseBlockChanceMax"], &c)
+            + env.db.sum(ModType::Base, &["BlockChanceMax"], &c))
+        .min(BLOCK_CHANCE_CAP),
+    };
+    let base = env.gear.block_chance + env.db.sum(ModType::Base, &["BlockChance"], &c);
+    let inc = env.db.sum(ModType::Inc, &["BlockChance"], &c);
+    let total = round(base * (1.0 + inc / 100.0) * env.db.more(&["BlockChance"], &c));
+    out.set("BlockChanceMax", max);
+    out.set("BlockChance", total.min(max));
+    out.set("BlockChanceOverCap", (total - max).max(0.0));
+}
+
+fn movement(env: &Env, out: &mut CalcOutput) {
+    let c = cfg();
+    let speed = if let Some(ModValue::Number(n)) = env.db.override_val(&["MovementSpeed"], &c) {
+        n
+    } else {
+        let base = 1.0 + env.db.sum(ModType::Base, &["MovementSpeed"], &c);
+        let value = round(base * modifier(env, &["MovementSpeed"]) * 100.0) / 100.0;
+        if env.db.flag(&["MovementSpeedCannotBeBelowBase"], &c) {
+            value.max(1.0)
+        } else {
+            value
+        }
+    };
+    out.set("MovementSpeedMod", speed);
+    out.set("ActionSpeedMod", 1.0);
+    out.set("EffectiveMovementSpeedMod", round(speed * 1000.0) / 1000.0);
+}
+
+/// Life, mana, and energy shield regeneration and recharge.
+fn regeneration(env: &Env, out: &mut CalcOutput) {
+    let c = cfg();
+    for res in ["Mana", "Life"] {
+        let pool = out.number(res).unwrap_or(0.0);
+        let regen_name = format!("{res}Regen");
+        let percent_name = format!("{res}RegenPercent");
+        let rate_names = [regen_name.as_str(), &format!("{res}RecoveryRate")];
+        let regen = if env
+            .db
+            .flag(&[&format!("No{res}Regen"), &format!("CannotGain{res}")], &c)
+        {
+            0.0
+        } else {
+            let base = env.db.sum(ModType::Base, &[&regen_name], &c)
+                + pool * env.db.sum(ModType::Base, &[&percent_name], &c) / 100.0;
+            base * modifier(env, &rate_names)
+        };
+        out.set(&regen_name, (regen * 10.0).round() / 10.0);
+    }
+    let energy_shield = out.number("EnergyShield").unwrap_or(0.0);
+    let recharge = energy_shield * ES_RECHARGE_BASE * modifier(env, &["EnergyShieldRecharge"]);
+    out.set("EnergyShieldRecharge", round(recharge));
+}

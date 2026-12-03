@@ -18,6 +18,7 @@ publish = false
 [workspace.dependencies]
 pob-app = { version = "0.1.0", path = "crates/pob-app" }
 pob-core = { version = "0.1.0", path = "crates/pob-core" }
+pob-data-gen = { version = "0.1.0", path = "crates/pob-data-gen" }
 pob-poe1 = { version = "0.1.0", path = "crates/pob-poe1" }
 pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }
 base64 = "0.23.1"
