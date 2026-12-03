@@ -50,6 +50,10 @@ pub struct SkillLevelDef {
     pub base_multiplier: Option<f64>,
     /// Attack speed multiplier.
     pub attack_speed_multiplier: Option<f64>,
+    /// Fixed attack time in milliseconds (`PoE 2`). Upstream uses it as the base attack time of
+    /// shield attacks, in place of the weapon attack time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attack_time: Option<f64>,
     /// Cooldown in seconds.
     pub cooldown: Option<f64>,
     /// Number of uses the skill stores while on cooldown.

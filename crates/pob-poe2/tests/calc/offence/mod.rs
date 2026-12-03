@@ -1,6 +1,7 @@
 //! Tests of the offence outputs of the calculation.
 
 pub(crate) mod leech_and_crit;
+pub(crate) mod shield_attack_time;
 pub(crate) mod speed_weapon_and_recharge;
 pub(crate) mod totem_and_projectile_speed;
 pub(crate) mod totems;
