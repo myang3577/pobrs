@@ -71,10 +71,12 @@ fn calculate(
     let doc = boosted.as_ref().unwrap_or(doc);
     let uncorrupted = skill::without_granted_corruption(doc);
     let doc = uncorrupted.as_ref().unwrap_or(doc);
+    // The `Shapeshifted` condition must exist before buff effects and gem levels read it
+    // (`CalcPerform.lua:1869` before `2048`).
+    offence::apply_main_skill_form(&mut env, doc, data, constants);
     config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
-    offence::apply_main_skill_form(&mut env, doc, data, constants);
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
@@ -213,30 +215,34 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn tree_group_gem_is_regenerated_and_enabled() -> Result<(), String> {
+        // Upstream overwrites level, quality and `enabled` of the gem (`CalcSetup.lua:1945-1957`).
+        let group = "<Skill source=\"Tree:6\" enabled=\"true\"><Gem nameSpec=\"Virtuous Barrier\" skillId=\"Barrier\" level=\"9\" quality=\"20\" enabled=\"false\"/></Skill>";
+        assert_eq!(barrier_life_inc(group)?, 6.0);
+        Ok(())
+    }
+
+    #[test]
+    fn shapeshifted_condition_is_set_before_buff_effects() -> Result<(), String> {
+        let config = "";
+        // The Barrier itself has +100% Buff Effect while Shapeshifted.
+        let life = |main_type: &str| -> Result<f64, String> {
+            let (tree, data, doc) = barrier_build("", main_type, config)?;
+            let result = super::calculate(&doc, &tree, &data, None);
+            result.output.number("Life").ok_or("no Life".to_owned())
+        };
+        // Wolf form doubles the 6% Life from Virtuous Barrier; a plain attack does not.
+        let plain = life("Attack")?;
+        let wolf = life("Wolf")?;
+        assert!(wolf > plain, "wolf {wolf} plain {plain}");
+        Ok(())
+    }
+
     /// Life INC that `apply_buffs` adds when node 6 grants Virtuous Barrier and `extra_group`
     /// is an additional `<Skill>` in the build.
     fn barrier_life_inc(extra_group: &str) -> Result<f64, String> {
-        let tree = ranger_tree(&["Grants Skill: Virtuous Barrier"])?;
-        let gem = |id: &str, name: &str, req_dex: u32| {
-            format!(
-                r#"{{"id":"G/{id}","name":"{name}","granted_effect_id":"{id}","is_support":false,"natural_max_level":20,"req_str":0,"req_dex":{req_dex},"req_int":0,"additional_granted_effect_ids":[],"secondary_granted_effect_id":null,"tags":[]}}"#
-            )
-        };
-        let barrier = r#"{"id":"Barrier","name":"Virtuous Barrier","is_support":false,"cast_time":0.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Buff"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[{"key":"gem_barrier_red_grants_maximum_life_+%","value":2}],"stat_map":{"gem_barrier_red_grants_maximum_life_+%":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"Life","mod_type":"INC","value":null,"flags":0,"keyword_flags":0,"tags":[{"type":"Multiplier","var":"StrengthMoteSkillCount"},{"type":"GlobalEffect","effectType":"Buff"}]}]}},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let shot = r#"{"id":"Shot","name":"Shot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Attack"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{}],"bases":[],"skills":[{barrier},{shot}]}}"#,
-            gem("Barrier", "Virtuous Barrier", 0),
-            gem("Shot", "Shot", 100),
-        ))
-        .map_err(|e| e.to_string())?;
-        let xml = format!(
-            "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
-            <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
-            <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Shot\" skillId=\"Shot\" level=\"1\" enabled=\"true\"/></Skill>{extra_group}</Skills>\
-            <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>"
-        );
-        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        let (tree, data, doc) = barrier_build(extra_group, "Attack", "")?;
         let mut env = setup::build_env(&doc, &tree, &data, None);
         // Three base motes, and the Dexterity-only gem adds two Dexterity motes.
         assert_eq!(
@@ -251,6 +257,38 @@ mod tests {
         super::buffs::apply_buffs(&mut env, &doc, &tree, &data, None);
         let life_inc = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
         Ok(life_inc - before)
+    }
+
+    /// Build where node 6 grants Virtuous Barrier and the main skill has the skill type
+    /// `main_type`. `extra_group` is an additional `<Skill>` and `config` is extra config XML.
+    fn barrier_build(
+        extra_group: &str,
+        main_type: &str,
+        config: &str,
+    ) -> Result<(PassiveTreeData, GameDataBundle, BuildDocument), String> {
+        let tree = ranger_tree(&["Grants Skill: Virtuous Barrier"])?;
+        let gem = |id: &str, name: &str, req_dex: u32| {
+            format!(
+                r#"{{"id":"G/{id}","name":"{name}","granted_effect_id":"{id}","is_support":false,"natural_max_level":20,"req_str":0,"req_dex":{req_dex},"req_int":0,"additional_granted_effect_ids":[],"secondary_granted_effect_id":null,"tags":[]}}"#
+            )
+        };
+        let barrier = r#"{"id":"Barrier","name":"Virtuous Barrier","is_support":false,"cast_time":0.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Buff"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[{"type":"Condition","var":"Shapeshifted"}]}],"constant_stats":[{"key":"gem_barrier_red_grants_maximum_life_+%","value":2}],"stat_map":{"gem_barrier_red_grants_maximum_life_+%":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"Life","mod_type":"INC","value":null,"flags":0,"keyword_flags":0,"tags":[{"type":"Multiplier","var":"StrengthMoteSkillCount"},{"type":"GlobalEffect","effectType":"Buff"}]}]}},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let shot = r#"{"id":"Shot","name":"Shot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["MAIN_TYPE"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#
+            .replace("MAIN_TYPE", main_type);
+        let data: GameDataBundle = serde_json::from_str(&format!(
+            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{}],"bases":[],"skills":[{barrier},{shot}]}}"#,
+            gem("Barrier", "Virtuous Barrier", 0),
+            gem("Shot", "Shot", 100),
+        ))
+        .map_err(|e| e.to_string())?;
+        let xml = format!(
+            "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
+            <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Shot\" skillId=\"Shot\" level=\"1\" enabled=\"true\"/></Skill>{extra_group}</Skills>\
+            <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{config}</ConfigSet></Config></PathOfBuilding2>"
+        );
+        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        Ok((tree, data, doc))
     }
     #[test]
     fn shapeshift_form_sets_condition_and_form_mods() -> Result<(), String> {

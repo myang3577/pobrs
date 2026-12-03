@@ -266,6 +266,11 @@ pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
 /// Returns a copy of `doc` where every gem has `bonus` more quality, for the
 /// `+#% to Quality of all Skills` modifiers (`GemProperty` with `keyword="all"`,
 /// `ModCache.lua:252`). Quality does not go below zero. `None` when the bonus is zero.
+///
+/// `ModCache` has `keyword="all"` only for +2, +4, +5, +7, +8 and +10. Other values parse with
+/// `keyword="grants_active_skill"` (`ModParser.lua:3535`), which matches the same gems, so one
+/// path covers all values. Upstream does not clamp at zero (`CalcSetup.lua:569`) and boosts
+/// tree-granted gems too; neither has a visible effect on `PoE` 2 supports.
 pub(in crate::calc) fn with_global_quality(
     doc: &BuildDocument,
     bonus: f64,

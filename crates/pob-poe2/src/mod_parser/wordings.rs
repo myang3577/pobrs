@@ -331,9 +331,25 @@ fn parse_flask_charges(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses `#% increased|more accuracy rating at close range` (`ModParser.lua:2663-2664`). The
+/// mod is `AccuracyVsEnemy`, so it changes the hit chance and not the displayed accuracy.
+fn parse_close_range_accuracy(lower: &str) -> Option<ParseResult> {
+    let (num, rest) = lower.split_once("% ")?;
+    let mod_type = match rest.strip_suffix(" accuracy rating at close range")? {
+        "increased" => ModType::Inc,
+        "more" => ModType::More,
+        _ => return None,
+    };
+    Some(parsed(vec![
+        Mod::number("AccuracyVsEnemy", mod_type, num.parse().ok()?)
+            .with_tag(ModTag::condition("AtCloseRange")),
+    ]))
+}
+
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
+        .or_else(|| parse_close_range_accuracy(lower))
         .or_else(|| parse_blind_effect(lower))
         .or_else(|| parse_seals(lower))
         .or_else(|| parse_debuff_expiration(lower))
