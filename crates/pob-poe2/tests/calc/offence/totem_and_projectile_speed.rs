@@ -144,6 +144,7 @@ fn parity_wordings_parse_like_upstream() {
         ("Immune to Hinder", "HinderImmune"),
         ("Immune to Maim", "MaimImmune"),
         ("Culling Strike", "CanCull"),
+        ("10 Life gained when you Block", "LifeOnBlock"),
         (
             "40% increased Elemental Damage with Attack Skills during any Flask Effect",
             "ElementalDamage",
