@@ -1,0 +1,797 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding>
+	<Build level="100" className="Marauder"/>
+	<Items activeItemSet="1" showStatDifferences="true" useSecondWeaponSet="false">
+		<Item id="1">
+			Rarity: RARE
+Ghoul Horn
+Lich&apos;s Circlet
+Energy Shield: 382
+EnergyShieldBasePercentile: 1
+Unique ID: a05abb691aa4bfbb7bd80878643b45dc519a2af018d2dc226ba6337423710a7e
+Hunter Item
+Crusader Item
+Item Level: 86
+Quality: 20
+Sockets: W-A-W-R
+LevelReq: 84
+Implicit&#115;: 0
++60 to Intelligence
+12% increased Intelligence
++25 to maximum Energy Shield
+100% increased Energy Shield
++22 to maximum Mana
++1 to maximum Mana per 2 Intelligence
+{crafted}+13 to all Attributes
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+		</Item>
+		<Item id="2">
+			Rarity: UNIQUE
+March of the Legion
+Legion Boots
+Armour: 543
+ArmourBasePercentile: 0.1267
+Energy Shield: 113
+EnergyShieldBasePercentile: 0.2662
+Unique ID: a85f1a5d6d1f457f8b81aa17838edd8e6f397aab2141a61073ea74ed9fa404e1
+Item Level: 84
+Quality: 29
+Sockets: R-R-G-B
+LevelReq: 58
+Implicit&#115;: 2
++1 to Level of Socketed Gems
++2 to Level of Socketed Aura Gems
++5 to Level of Socketed Aura Gems
+Socketed Gems are Supported by Level 25 Divine Blessing
+297% increased Armour and Energy Shield
++18% to all Elemental Resistances
+26% increased Movement Speed
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+		</Item>
+		<Item id="3">
+			Rarity: UNIQUE
+Nimis
+Topaz Ring
+Unique ID: 059b73cf412968c4bf28cc5ac03cdc7f8de9f0a25e8004027ffd3baf84a96bfd
+Item Level: 84
+LevelReq: 12
+Implicit&#115;: 3
+7% increased Strength
+7% increased Intelligence
+Determination has 17% increased Aura Effect
++48 to Dexterity
+35% increased Projectile Damage
+Projectiles Return to you
+Projectiles are fired in random directions
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="4">
+			Rarity: UNIQUE
+Replica Dreamfeather
+Eternal Sword
+Unique ID: 84efb7906763b353de872a531b15195b829810013f31af434b020e15224890c0
+Item Level: 86
+Quality: 20
+Sockets: W-W-W
+LevelReq: 66
+Implicit&#115;: 4
+{crafted}Quality does not increase Physical Damage
+{crafted}1% increased Attack Speed per 8% Quality
+7% increased Attack Speed
+Resolute Technique
+Adds 61 to 83 Physical Damage
+10% increased Attack Speed
++186 to Armour
+3% reduced Movement Speed
++287 to Accuracy Rating
+1% increased Attack Damage per 450 Armour
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+			<ModRange id="9" range="0.5"/>
+			<ModRange id="10" range="0.5"/>
+		</Item>
+		<Item id="5">
+			Rarity: RARE
+Miracle Talons
+Velour Gloves
+Evasion: 1461
+EvasionBasePercentile: 0.9986
+Unique ID: b75df651cc3fb24d1c6bec1c63cdcee5243e239d736472e2249239a00666ff34
+Item Level: 85
+Quality: 30
+Sockets: W-W-W A
+LevelReq: 84
+Implicit&#115;: 2
+15% increased Effect of your Marks
+Non-Vaal Strike Skills target 2 additional nearby Enemies
+{fractured}Has 1 Abyssal Socket
++58 to Intelligence
++149 to Evasion Rating
+100% increased Evasion Rating
+50% increased Attack and Cast Speed while Focused
+{crafted}+54 to maximum Mana
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+		</Item>
+		<Item id="6">
+			Rarity: RARE
+Dread Twirl
+Helical Ring
+Unique ID: ac02acf71a72f8fdb0f45d31574ff7bd3516b7de7fba074a4e783b5a0b634371
+Item Level: 85
+LevelReq: 68
+Implicit&#115;: 4
+-2 Prefix Modifiers allowed
++1 Suffix Modifier allowed
+Implicit Modifiers Cannot Be Changed
+50% increased Suffix Modifier magnitudes
+{fractured}+146 to maximum Mana
++51 to all Attributes
++185 to Intelligence
+-1 to Minimum Endurance Charges
+10% chance to lose an Endurance Charge on Kill
+{crafted}-1 to Minimum Frenzy Charges
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+			<ModRange id="9" range="0.5"/>
+			<ModRange id="10" range="0.5"/>
+		</Item>
+		<Item id="7">
+			Rarity: RARE
+Agony Shelter
+Arena Plate
+Armour: 506
+ArmourBasePercentile: 1
+Unique ID: a9b4241ad98fcd56665319f95be73a06e7cdbe82c655662bfca9897e1f01d379
+Item Level: 78
+Quality: 30
+Sockets: W-W-W-W-W-W
+LevelReq: 82
+Implicit&#115;: 4
+{crafted}50% reduced Explicit Defence Modifier magnitudes
+{crafted}12% increased Explicit Resistance Modifier magnitudes
+Grace has 30% increased Aura Effect
+20% increased effect of Non-Curse Auras from your Skills
+{fractured}+25244% to Fire Resistance
+{fractured}Armour is increased by Overcapped Fire Resistance
+{fractured}Evasion Rating is increased by Overcapped Cold Resistance
++35 to Strength and Intelligence
+10% increased Mana Reservation Efficiency of Skills
+{crafted}6% of Physical Damage from Hits taken as Fire Damage
+{crafted}6% of Physical Damage from Hits taken as Lightning Damage
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+			<ModRange id="9" range="0.5"/>
+			<ModRange id="10" range="0.5"/>
+			<ModRange id="11" range="0.5"/>
+		</Item>
+		<Item id="8">
+			Rarity: UNIQUE
+Mageblood
+Heavy Belt
+Unique ID: 84409751c0dd19cf15edcb9bd729f2404be139e47bb9641930b585feee266408
+Item Level: 80
+LevelReq: 8
+Implicit&#115;: 3
+4% increased Strength
+7% increased Intelligence
+Determination has 19% increased Aura Effect
++43 to Dexterity
++15% to Fire Resistance
++24% to Cold Resistance
+Magic Utility Flasks cannot be Used
+Leftmost 4 Magic Utility Flasks constantly apply their Flask Effects to you
+Magic Utility Flask Effects cannot be removed
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+		</Item>
+		<Item id="9">
+			Rarity: UNIQUE
+Ephemeral Edge
+Dusk Blade
+Unique ID: 1220c72271218457b9e003bb931ed7f555aa8eec060bba5b4e15411f20c812bf
+Item Level: 84
+Quality: 20
+Sockets: B-B-R
+LevelReq: 32
+Implicit&#115;: 4
+{crafted}Quality does not increase Physical Damage
+{crafted}1% increased Attack Speed per 8% Quality
+7% increased Attack Speed
+Melee Hits have 11% chance to Fortify
++10 to Intelligence
+Adds 1 to 75 Lightning Damage
+50% increased Global Critical Strike Chance
+50% increased maximum Energy Shield
+25% reduced maximum Life
+Attacks with this Weapon have Added Maximum Lightning Damage equal to 20% of Player&apos;s Maximum Energy Shield
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+			<ModRange id="9" range="0.5"/>
+			<ModRange id="10" range="0.5"/>
+		</Item>
+		<Item id="10">
+			Rarity: UNIQUE
+Foulborn Choir of the Storm
+Lapis Amulet
+Unique ID: d0bc1071b9cfd4decc7aeb1e7c394f00a495482dba346b72829f3e11cc40a7a4
+Item Level: 82
+LevelReq: 5
+Implicit&#115;: 4
+{crafted}Allocates Clever Thief
+7% increased Dexterity
+7% increased Intelligence
+Determination has 19% increased Aura Effect
+Trigger Level 30 Lightning Bolt when you deal a Critical Strike
+19% increased maximum Mana
+-30% to Lightning Resistance
+{mutated}Mana is increased by 50% of Overcapped Lightning Resistance
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+		</Item>
+		<Item id="11">
+			Rarity: MAGIC
+Alchemist&apos;s Basalt Flask of the Dove
+Unique ID: dec0cb2a5a5ffafd880fea516fab902d9c9cd44df5536d4e3ede72be52e03c1a
+Item Level: 84
+Quality: 20
+LevelReq: 65
+Implicit&#115;: 3
+{crafted}70% increased effect
+{crafted}Gains no Charges during Effect
+Taunts nearby Enemies on use
+23% reduced Duration
+25% increased effect
+17% increased Attack Speed during Effect
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+		</Item>
+		<Item id="12">
+			Rarity: UNIQUE
+Dying Sun
+Ruby Flask
+Unique ID: a80db0aa403f4291a47723dbc007cd8103dcb8130b821336189e2f5d0d6b1f6c
+Item Level: 86
+Quality: 33
+LevelReq: 18
+Implicit&#115;: 1
+{crafted}Used when Charges reach full
+1% reduced Charges per use
+30% increased Area of Effect during Effect
+Skills fire 2 additional Projectiles during Effect
+Corrupted
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+		</Item>
+		<Item id="13">
+			Rarity: MAGIC
+Alchemist&apos;s Silver Flask of the Penguin
+Unique ID: 30de4a40e8786a78f04b0f3e90fb63c81070ddcbaa3194e44494dcfa5478b4bd
+Item Level: 85
+Quality: 20
+LevelReq: 64
+Implicit&#115;: 2
+{crafted}70% increased effect
+{crafted}Gains no Charges during Effect
+23% reduced Duration
+35% less Duration
+25% increased effect
+Immunity to Freeze and Chill during Effect
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+		</Item>
+		<Item id="14">
+			Rarity: MAGIC
+Alchemist&apos;s Ruby Flask of the Owl
+Unique ID: 743d462971a6f57bf2f4528c22eb18511316faab04b41bd9090a761911579940
+Item Level: 85
+Quality: 20
+LevelReq: 67
+Implicit&#115;: 2
+{crafted}70% increased effect
+{crafted}Gains no Charges during Effect
+23% reduced Duration
+25% increased effect
+65% reduced Effect of Curses on you during Effect
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+		</Item>
+		<Item id="15">
+			Rarity: MAGIC
+Abecedarian&apos;s Quicksilver Flask of the Hare
+Unique ID: 5858956ced6da47f73c4ff316468b520349e5ed840b8c67155d025bb4c3488bf
+Item Level: 66
+Quality: 20
+LevelReq: 16
+Implicit&#115;: 2
+{crafted}70% increased effect
+{crafted}Gains no Charges during Effect
+33% reduced Duration
+25% increased effect
+30% increased Movement Speed during Effect
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+		</Item>
+		<Item id="16">
+			Rarity: UNIQUE
+Voices
+Large Cluster Jewel
+Unique ID: d61521c3ab1c323f335f78bb2537cd144ada9b5801406f88bd022de29963146b
+Item Level: 79
+Implicit&#115;: 0
+Adds 3 Jewel Socket Passive Skills
+Adds 1 Small Passive Skill which grants nothing
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+		</Item>
+		<Item id="17">
+			Rarity: MAGIC
+Synthesised Sapphire Hypnotic Eye Jewel of Intelligence
+Unique ID: 5997f941dc50a818aca089728e541701635b383951d92dc80d9f23be4061ede5
+Item Level: 85
+LevelReq: 66
+Implicit&#115;: 3
++5 to Intelligence
++5 to maximum Mana
+Damage Penetrates 1% Elemental Resistances
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="18">
+			Rarity: UNIQUE
+That Which Was Taken
+Crimson Jewel
+Unique ID: 7bfc6db54ebeb9ef2122ec85d520c4220b587b58ce2a2b7846b37021d9dcd86b
+Item Level: 86
+Implicit&#115;: 0
+Gain 5% of Maximum Mana as Extra Maximum Energy Shield
+22% chance to gain Phasing for 4 seconds on Kill
+8% of Leech is Instant
+Hits have 10% chance to deal 50% more Area Damage
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+		</Item>
+		<Item id="19">
+			Rarity: UNIQUE
+Megalomaniac
+Medium Cluster Jewel
+Unique ID: 80063efc388e99aa56b648b9b25c3d3d268b098ebfde65692ee7b708ab35c896
+Item Level: 81
+Implicit&#115;: 0
+Adds 4 Passive Skills
+Added Small Passive Skills grant Nothing
+1 Added Passive Skill is Lasting Impression
+1 Added Passive Skill is Stubborn Student
+1 Added Passive Skill is Will Shaper
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="20">
+			Rarity: UNIQUE
+Megalomaniac
+Medium Cluster Jewel
+Unique ID: 61f5d86dfc4af9d20740c9a6d6721de9a12ee233999aedbffe03af31338cd752
+Item Level: 82
+Implicit&#115;: 0
+Adds 4 Passive Skills
+Added Small Passive Skills grant Nothing
+1 Added Passive Skill is Blessed Rebirth
+1 Added Passive Skill is Stubborn Student
+1 Added Passive Skill is Will Shaper
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="21">
+			Rarity: MAGIC
+Synthesised Sapphire Hypnotic Eye Jewel of Intelligence
+Unique ID: 3e56d6511d34d99599dd4ef2005988560a589ac2f582d6aa8ded4b68eefadcac
+Item Level: 83
+LevelReq: 66
+Implicit&#115;: 2
++5 to Intelligence
+25% chance to Avoid being Stunned
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+		</Item>
+		<Item id="22">
+			Rarity: UNIQUE
+Megalomaniac
+Medium Cluster Jewel
+Unique ID: dd7260cf467663f584e16d007b591fc2af2a447635dfe8fc6e81e74eedf1afc3
+Item Level: 84
+Implicit&#115;: 0
+Adds 4 Passive Skills
+Added Small Passive Skills grant Nothing
+1 Added Passive Skill is Burning Bright
+1 Added Passive Skill is Stubborn Student
+1 Added Passive Skill is Will Shaper
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="23">
+			Rarity: MAGIC
+Synthesised Sapphire Ghastly Eye Jewel of Intelligence
+Unique ID: dd5258b2a391747ee934fb34080de3c6616480a49561998b118df63960973ef7
+Item Level: 85
+LevelReq: 66
+Implicit&#115;: 3
++5 to Intelligence
++5% to Lightning Resistance
+Damage Penetrates 1% Elemental Resistances
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="24">
+			Rarity: UNIQUE
+The Adorned
+Crimson Jewel
+Unique ID: f9e48349ca6c372987349c9fdf0f588d459781581a4bb5410b5fc8d1f8383533
+Item Level: 83
+Implicit&#115;: 0
+150% increased Effect of Jewel Socket Passive Skills containing Corrupted Magic Jewels
+Corrupted
+			<ModRange id="1" range="0.5"/>
+		</Item>
+		<Item id="25">
+			Rarity: MAGIC
+Synthesised Sapphire Murderous Eye Jewel of Intelligence
+Unique ID: f25cf87c46abc9980cd64600bc80754ebd45f166d3a880777ea14bf077f717fa
+Item Level: 85
+LevelReq: 66
+Implicit&#115;: 3
++5 to Intelligence
+1% increased Attack Speed
+Corrupted Blood cannot be inflicted on you
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="26">
+			Rarity: UNIQUE
+Voices
+Large Cluster Jewel
+Unique ID: 03b1e052dbcd24ac378348e16847bb5e21edc88956ce92fa83c63d809de5bb1c
+Item Level: 83
+Implicit&#115;: 0
+Adds 3 Jewel Socket Passive Skills
+Adds 1 Small Passive Skill which grants nothing
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+		</Item>
+		<Item id="27">
+			Rarity: UNIQUE
+Megalomaniac
+Medium Cluster Jewel
+Unique ID: bfc341e11e6f1ff148896e5f7903bbdaf22728ad6da6c819e1627d0e11f8ae34
+Item Level: 84
+Implicit&#115;: 0
+Adds 4 Passive Skills
+Added Small Passive Skills grant Nothing
+1 Added Passive Skill is Stubborn Student
+1 Added Passive Skill is Tempered Arrowheads
+1 Added Passive Skill is Will Shaper
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="28">
+			Rarity: UNIQUE
+Watcher&apos;s Eye
+Prismatic Jewel
+Unique ID: 9b932a7e7a3aabfbef6b6470167e72b5c3f1b968d8f78e7d21b1dd0b2198668b
+Item Level: 86
+Implicit&#115;: 0
+5% increased maximum Energy Shield
+5% increased maximum Life
+4% increased maximum Mana
+30% increased Energy Shield Recovery Rate while affected by Discipline
+25% increased Mana Recovery Rate while affected by Clarity
+Gain 18% of Maximum Mana as Extra Maximum Energy Shield while affected by Clarity
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+		</Item>
+		<Item id="29">
+			Rarity: MAGIC
+Synthesised Sapphire Searching Eye Jewel of Intelligence
+Unique ID: 04d6e81743c64ac8c4b6175315132dfdde6624fab1db89ed9568b5a0daf4a39a
+Item Level: 83
+LevelReq: 66
+Implicit&#115;: 3
++5 to Intelligence
+2% increased Movement Speed
+You cannot be Cursed with Silence
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="30">
+			Rarity: UNIQUE
+Voices
+Large Cluster Jewel
+Unique ID: 01b5a2e8227faf60754144a5be220ee1990f3f06dac9f28bdbf1b8b10b44be39
+Item Level: 84
+Implicit&#115;: 0
+Adds 3 Jewel Socket Passive Skills
+Adds 1 Small Passive Skill which grants nothing
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+		</Item>
+		<Item id="31">
+			Rarity: UNIQUE
+Voices
+Large Cluster Jewel
+Unique ID: 2a9b7fc08029d4d319e5343ce6fbdc4b525de16231150ed24644a26bf0fe1c83
+Item Level: 84
+Implicit&#115;: 0
+Adds 3 Jewel Socket Passive Skills
+Adds 1 Small Passive Skill which grants nothing
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+		</Item>
+		<Item id="32">
+			Rarity: UNIQUE
+Megalomaniac
+Medium Cluster Jewel
+Unique ID: 648e72969dceb856c08cd21696c2bfa90945ed97543d16bceca78bc9b6373080
+Item Level: 79
+Implicit&#115;: 0
+Adds 4 Passive Skills
+Added Small Passive Skills grant Nothing
+1 Added Passive Skill is Iron Breaker
+1 Added Passive Skill is Stubborn Student
+1 Added Passive Skill is Will Shaper
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="33">
+			Rarity: MAGIC
+Synthesised Sapphire Hypnotic Eye Jewel of Intelligence
+Unique ID: 8542442f08bec004932abd6e12d3cbf34eb34b932ea66bf507fb92026cd1c7eb
+Item Level: 85
+LevelReq: 66
+Implicit&#115;: 3
++5 to Intelligence
+3% increased Attack Speed with Swords
+24% chance to Avoid being Shocked
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="34">
+			Rarity: UNIQUE
+Megalomaniac
+Medium Cluster Jewel
+Unique ID: 3dfd454332bd4bd4e01ea02035081c3bf07bf1d423028b86a04a7c383d9d361b
+Item Level: 84
+Implicit&#115;: 0
+Adds 4 Passive Skills
+Added Small Passive Skills grant Nothing
+1 Added Passive Skill is Smite the Weak
+1 Added Passive Skill is Stubborn Student
+1 Added Passive Skill is Will Shaper
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="35">
+			Rarity: MAGIC
+Synthesised Sapphire Murderous Eye Jewel of Intelligence
+Unique ID: a1594bd1764587ade9f3426c2a129d5f858de6e3d3050b3823ee67382bca6e41
+Item Level: 83
+LevelReq: 66
+Implicit&#115;: 3
++5 to Intelligence
+2% increased Attack Speed
+Damage Penetrates 1% Elemental Resistances
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<Item id="36">
+			Rarity: MAGIC
+Synthesised Sapphire Searching Eye Jewel of Intelligence
+Unique ID: a37ae5d311ee691bdb452576506f6507c0160dfc2f02e26322aed816e20ff36b
+Item Level: 83
+LevelReq: 66
+Implicit&#115;: 2
++5 to Intelligence
+22% chance to Avoid being Stunned
++16 to Intelligence
++40 to maximum Mana
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+		</Item>
+		<Item id="37">
+			Rarity: RARE
+Morbid Lens
+Searching Eye Jewel
+Unique ID: 5509e5d0f03ea309c0803ee51a311a796fd28f977d5f46d42a96231cb963e983
+Item Level: 84
+LevelReq: 66
+Implicit&#115;: 4
++5 to Intelligence
+2% increased Movement Speed
+5% increased Attack and Cast Speed during Onslaught
+Item sells for much more to vendors
++16 to Intelligence
++10 to Strength and Intelligence
++40 to maximum Energy Shield
++40 to maximum Mana
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+		</Item>
+		<Item id="38">
+			Rarity: RARE
+Morbid Lens
+Searching Eye Jewel
+Unique ID: 6ea51a643cb0b07724fc8bad258365b900b7d8134bafdf53cd57d1132e399507
+Item Level: 84
+LevelReq: 66
+Implicit&#115;: 4
++5 to Intelligence
+2% increased Movement Speed
+5% increased Attack and Cast Speed during Onslaught
+Item sells for much more to vendors
++16 to Intelligence
++10 to Strength and Intelligence
++40 to maximum Energy Shield
++40 to maximum Mana
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+			<ModRange id="8" range="0.5"/>
+		</Item>
+	</Items>
+</PathOfBuilding>

@@ -1,5 +1,6 @@
 //! Path of Exile 1 calculation engine and game rules.
 
+pub mod item;
 pub mod mod_parser;
 
 use pob_core::{Game, GameInfo};
