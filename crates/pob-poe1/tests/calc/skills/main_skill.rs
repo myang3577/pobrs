@@ -148,3 +148,57 @@ fn main_skill_resolves_and_full_dps_counts_multiple_skills() -> TestResult {
     assert_eq!(oob_out.stat("FullDPS"), 40.0);
     Ok(())
 }
+
+#[test]
+fn tornado_hit_time_override_sets_hit_rate_and_scales_dps_by_stage_count() -> TestResult {
+    let mut bundle = data()?;
+    bundle
+        .gems
+        .push(serde_json::from_value(make_gem_def("TornadoAltY", false))?);
+    let mut skill = make_spell_skill("TornadoAltY", "Fire");
+    skill["stat_sets"][0]["constant_stats"] = json!([
+        {"key": "tornado_base_damage_interval_ms", "value": 250.0},
+        {"key": "number_of_tornados_allowed", "value": 3.0}
+    ]);
+    let mapping = |name: &str, mod_type: &str, value: serde_json::Value, div: serde_json::Value| {
+        json!({
+            "skill_flag": null, "base": null, "value": null, "mult": null, "div": div,
+            "groups": [],
+            "mods": [{"name": name, "mod_type": mod_type, "value": value, "flags": 0,
+                      "keyword_flags": 0, "tags": []}]
+        })
+    };
+    skill["stat_sets"][0]["stat_map"] = json!({
+        "tornado_base_damage_interval_ms":
+            mapping("SkillData", "LIST", json!({"key": "damageInterval"}), json!(1000)),
+        "number_of_tornados_allowed": mapping(
+            "Multiplier:TornadoofElementalTurbulenceMaxStages",
+            "BASE",
+            json!(null),
+            json!(null),
+        ),
+    });
+    bundle.skills.push(serde_json::from_value(skill)?);
+    // Round-trip through JSON so the bundle indices include the added entries.
+    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+
+    let group = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+        <Gem nameSpec="TornadoAltY" skillId="TornadoAltY" level="1" quality="0" enabled="true" count="1"/>
+        </Skill>"#;
+    let spec = Spec {
+        groups: group,
+        config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
+        ..Spec::default()
+    };
+    let out = calculate_build_with_constants(
+        &build_xml(&spec)?,
+        &tree(&[START_NODE])?,
+        &bundle,
+        Some(&constants()?),
+    )?;
+    // The damage interval of 0.25 seconds replaces the cast rate, and three tornados hit.
+    assert_eq!(out.stat("HitTime"), 0.25);
+    assert_eq!(out.stat("HitSpeed"), 4.0);
+    assert!((out.stat("TotalDPS") - out.stat("AverageDamage") * 4.0 * 3.0).abs() < 1e-9);
+    Ok(())
+}
