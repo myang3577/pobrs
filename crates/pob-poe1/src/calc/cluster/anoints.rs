@@ -9,7 +9,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use super::super::gear::{active_item_lines, equipped};
 use super::strip_prefix_ci;
 use crate::item::{ParseOptions, ParsedItem};
-use crate::mod_parser::{ModParser, parse_stats_strings};
+use crate::mod_parser::parse_stats_strings;
 
 pub(super) struct NodeIndex<'a> {
     pub(super) regular: HashMap<String, &'a TreeNode>,
@@ -36,14 +36,8 @@ pub(super) fn index_tree_nodes(tree: &PassiveTreeData) -> NodeIndex<'_> {
     }
 }
 
-pub(super) fn add_node_stats(
-    db: &mut ModDB<'static>,
-    parser: &mut ModParser,
-    source: &str,
-    stats: &[String],
-    scale: f64,
-) {
-    let mods = parse_stats_strings(parser, stats, source);
+pub(super) fn add_node_stats(db: &mut ModDB<'static>, source: &str, stats: &[String], scale: f64) {
+    let mods = parse_stats_strings(stats, source);
     db.scale_add_list(&mods, scale);
 }
 
@@ -142,7 +136,6 @@ fn granted_from_items<'a>(
 /// Adds the stats of granted nodes that the tree does not already allocate.
 pub(super) fn apply_anoints(
     db: &mut ModDB<'static>,
-    parser: &mut ModParser,
     alloc_nodes: &HashSet<u32>,
     granted: &[&TreeNode],
 ) {
@@ -150,7 +143,7 @@ pub(super) fn apply_anoints(
     for node in granted {
         if applied.insert(node.id) {
             // Upstream adds anointed nodes to the allocated nodes, so they read as tree mods.
-            add_node_stats(db, parser, &format!("Tree:{}", node.name), &node.stats, 1.0);
+            add_node_stats(db, &format!("Tree:{}", node.name), &node.stats, 1.0);
         }
     }
 }

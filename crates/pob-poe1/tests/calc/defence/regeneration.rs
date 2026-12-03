@@ -1,0 +1,219 @@
+//! Recovery, recharge, stun duration, debuff expiry, and recovery caps.
+
+use serde_json::{Value, json};
+
+use crate::{Gear, Node, START, Spec, TestResult, data, item, run, run_with_constants};
+
+use crate::calc::fixtures::{
+    ENERGY_SHIELD, START_NODE, assert_close, assert_ratio, run_with_mods, with_mods,
+};
+
+#[test]
+fn energy_shield_recovery_cap_is_clamped_by_energy_shield() -> TestResult {
+    let start = Node(START, "Marauder", "class_start", &[]);
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: item("Plate Vest", &[]),
+    }];
+    let high_armour = Node(
+        2,
+        "DivineShield",
+        "keystone",
+        &[
+            "Cannot recover Energy Shield to above Armour",
+            "+1000 to Armour",
+            "+200 to maximum Energy Shield",
+        ],
+    );
+    let out = run_with_constants(
+        &Spec {
+            gear: &gear,
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[start, high_armour],
+    )?;
+    assert_eq!(out.stat("Armour"), 1100.0);
+    assert_eq!(out.stat("EnergyShield"), 202.0);
+    assert_eq!(out.stat("EnergyShieldRecoveryCap"), 202.0);
+
+    let low_armour = Node(
+        3,
+        "DivineShieldLow",
+        "keystone",
+        &[
+            "Cannot recover Energy Shield to above Armour",
+            "+200 to maximum Energy Shield",
+        ],
+    );
+    let capped = run_with_constants(
+        &Spec {
+            gear: &gear,
+            nodes: &[3],
+            ..Spec::default()
+        },
+        &[Node(START, "Marauder", "class_start", &[]), low_armour],
+    )?;
+    assert_eq!(capped.stat("EnergyShieldRecoveryCap"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn pious_path_skips_transfer_when_source_recovery_rate_is_zero() -> TestResult {
+    let pious = Node(
+        2,
+        "Pious",
+        "notable",
+        &[
+            "Physical Damage Mitigated by Armour is Recouped as Life",
+            "Life Regeneration is applied to Energy Shield instead",
+            "100% reduced Life Recovery rate",
+            "+1000 to Armour",
+            "+100 to maximum Energy Shield",
+        ],
+    );
+    // Verify finite ES recoup output when source life recovery rate is 0.
+    let out = run_with_constants(
+        &Spec {
+            nodes: &[2],
+            config: &[
+                r#"<Input name="customMods" string="Life Regeneration applies to Energy Shield instead&#10;100% reduced Life Recovery rate&#10;10% of Damage Taken Recouped as Life&#10;Physical Damage Mitigated by Hits grants 10% Life Recoup"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[START_NODE, pious],
+    )?;
+    assert!(out.stat("EnergyShieldRecoupRecoveryMax").is_finite());
+    assert!(out.stat("EnergyShieldRecoupRecoveryAvg").is_finite());
+    Ok(())
+}
+
+#[test]
+fn recharge_delays_survive_a_full_faster_reduction() -> TestResult {
+    let run_faster = |percent: f64| {
+        run_with_mods(
+            data()?,
+            &[
+                ("EnergyShieldRechargeFaster", "INC", json!(percent)),
+                ("WardRechargeFaster", "INC", json!(percent)),
+            ],
+            &Spec {
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, ENERGY_SHIELD],
+        )
+    };
+    let faster = run_faster(100.0)?;
+    assert_eq!(faster.stat("EnergyShieldRechargeDelay"), 1.0);
+    assert_eq!(faster.stat("WardRechargeDelay"), 1.0);
+    let never = run_faster(-100.0)?;
+    assert!(!never.stats.contains_key("EnergyShieldRechargeDelay"));
+    assert!(!never.stats.contains_key("WardRechargeDelay"));
+    Ok(())
+}
+
+#[test]
+fn stun_duration_survives_zero_stun_recovery() -> TestResult {
+    let normal = with_mods(&[], &[])?;
+    assert!(normal.stat("StunDuration") > 0.0);
+    let out = with_mods(&[("StunRecovery", "INC", json!(-100.0))], &[])?;
+    assert!(!out.stats.contains_key("StunDuration"));
+    assert!(!out.stats.contains_key("BlockDuration"));
+    Ok(())
+}
+
+#[test]
+fn regeneration_conversions_scale_the_source_increases() -> TestResult {
+    let run_recharge = |mods: &[(&str, &str, Value)]| {
+        run_with_mods(
+            data()?,
+            mods,
+            &Spec {
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, ENERGY_SHIELD],
+        )
+    };
+    let plain = run_recharge(&[("ManaRegen", "INC", json!(100.0))])?;
+    let converted = run_recharge(&[
+        ("ManaRegen", "INC", json!(100.0)),
+        ("ManaRegenAppliesToEnergyShieldRecharge", "MAX", json!(50.0)),
+    ])?;
+    // 100% increased mana regeneration at 50% value is 50% increased recharge.
+    assert_ratio(
+        converted.stat("EnergyShieldRecharge"),
+        plain.stat("EnergyShieldRecharge"),
+        1.5,
+    );
+    Ok(())
+}
+
+#[test]
+fn armour_scales_energy_shield_recharge() -> TestResult {
+    let run_recharge = |extra: &[(&str, &str, Value)]| {
+        let mut mods = vec![("Armour", "INC", json!(100.0))];
+        mods.extend_from_slice(extra);
+        run_with_mods(
+            data()?,
+            &mods,
+            &Spec {
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, ENERGY_SHIELD],
+        )
+    };
+    let plain = run_recharge(&[])?;
+    let converted = run_recharge(&[
+        ("ArmourAppliesToEnergyShieldRecharge", "FLAG", json!(true)),
+        (
+            "ImprovedArmourAppliesToEnergyShieldRecharge",
+            "MAX",
+            json!(20.0),
+        ),
+    ])?;
+    assert_ratio(
+        converted.stat("EnergyShieldRecharge"),
+        plain.stat("EnergyShieldRecharge"),
+        1.2,
+    );
+    Ok(())
+}
+
+#[test]
+fn negative_debuff_expiration_keeps_durations_finite() -> TestResult {
+    let node = Node(
+        2,
+        "Frozen",
+        "notable",
+        &["Debuffs on you expire 100% slower"],
+    );
+    let out = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    for (name, value) in &out.stats {
+        assert!(value.is_finite(), "{name} is not finite");
+    }
+    Ok(())
+}
+
+#[test]
+fn debuff_expiration_scales_durations() -> TestResult {
+    let node = Node(2, "Slow", "notable", &["Debuffs on you expire 50% faster"]);
+    let out = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert_close(out.stat("DebuffExpirationRate"), 50.0);
+    assert_close(out.stat("DebuffExpirationModifier"), 10_000.0 / 150.0);
+    Ok(())
+}

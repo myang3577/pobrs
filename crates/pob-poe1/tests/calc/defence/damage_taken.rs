@@ -1,0 +1,253 @@
+//! Damage taken, reflect, bypass, and stun modifiers.
+
+use serde_json::json;
+
+use crate::{Node, START, Spec, TestResult, constants, data, run, run_with_constants};
+
+use crate::calc::fixtures::{
+    START_NODE, add_flag_aura, assert_close, check_near, eval_bundle, eval_main, run_with_mods,
+    with_mods,
+};
+
+const WARD: Node = Node(2, "Ward", "notable", &["+100 to Ward"]);
+
+#[test]
+fn full_life_loss_prevention_keeps_the_pools_out_of_the_output() -> TestResult {
+    let out = with_mods(&[("LifeLossPrevented", "BASE", json!(100.0))], &[])?;
+    assert!(!out.stats.contains_key("LifeHitPool"));
+    assert!(!out.stats.contains_key("PhysicalTotalHitPool"));
+    assert!(!out.stats.contains_key("sharedMoMHitPool"));
+    for (name, value) in &out.stats {
+        assert!(value.is_finite(), "{name} is not finite");
+    }
+    Ok(())
+}
+
+#[test]
+fn ward_bypass_is_clamped() -> TestResult {
+    let run_ward = |bypass: f64| {
+        let spec = Spec {
+            nodes: &[2],
+            ..Spec::default()
+        };
+        run_with_mods(
+            data()?,
+            &[("WardBypass", "BASE", json!(bypass))],
+            &spec,
+            &[START_NODE, WARD],
+        )
+    };
+    let none = run_ward(0.0)?;
+    assert_eq!(none.stat("Ward"), 100.0);
+    let full = run_ward(100.0)?;
+    let over = run_ward(150.0)?;
+    // Ward gives nothing against damage that bypasses it fully.
+    assert_close(
+        over.stat("PhysicalTotalHitPool"),
+        full.stat("PhysicalTotalHitPool"),
+    );
+    assert!(full.stat("PhysicalTotalHitPool").is_finite());
+    assert_eq!(
+        none.stat("PhysicalTotalHitPool") - full.stat("PhysicalTotalHitPool"),
+        100.0
+    );
+    Ok(())
+}
+
+#[test]
+fn zero_damage_never_stuns() -> TestResult {
+    let no_damage = [
+        r#"<Input name="enemyIsBoss" string="None"/>"#,
+        r#"<Input name="enemyPhysicalDamage" number="0"/>"#,
+    ];
+    let mods = [
+        ("StunThresholdBasedOnManaInsteadOfLife", "FLAG", json!(true)),
+        ("StunThresholdManaPercent", "BASE", json!(0.0)),
+    ];
+    let out = with_mods(&mods, &no_damage)?;
+    assert_eq!(out.stat("StunThreshold"), 0.0);
+    assert_eq!(out.stat("totalTakenHit"), 0.0);
+    assert_eq!(out.stat("SelfStunChance"), 0.0);
+    let hit = with_mods(&mods, &[r#"<Input name="enemyIsBoss" string="None"/>"#])?;
+    assert!(hit.stat("totalTakenHit") > 0.0);
+    assert_eq!(hit.stat("SelfStunChance"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn reflected_damage_taken_uses_the_upstream_names() -> TestResult {
+    let all = with_mods(&[("ReflectedDamageTaken", "INC", json!(50.0))], &[])?;
+    for kind in ["Physical", "Fire", "Chaos"] {
+        assert_close(all.stat(&format!("{kind}TakenReflect")), 1.5);
+    }
+    let fire = with_mods(&[("FireReflectedDamageTaken", "INC", json!(-100.0))], &[])?;
+    assert_eq!(fire.stat("FireTakenReflect"), 0.0);
+    assert_eq!(fire.stat("ColdTakenReflect"), 1.0);
+    let elemental = with_mods(
+        &[("ElementalReflectedDamageTaken", "MORE", json!(-50.0))],
+        &[],
+    )?;
+    assert_close(elemental.stat("LightningTakenReflect"), 0.5);
+    assert_eq!(elemental.stat("PhysicalTakenReflect"), 1.0);
+    Ok(())
+}
+
+#[test]
+fn damage_over_time_has_no_hit_stats() -> TestResult {
+    let config = |kind: &'static str| {
+        [
+            format!(r#"<Input name="enemyDamageType" string="{kind}"/>"#),
+            r#"<Input name="enemyFirePen" number="10"/>"#.to_owned(),
+            r#"<Input name="enemyPhysicalOverwhelm" number="20"/>"#.to_owned(),
+        ]
+    };
+    let run_kind = |kind: &'static str| {
+        let inputs = config(kind);
+        let refs: Vec<&str> = inputs.iter().map(String::as_str).collect();
+        with_mods(&[], &refs)
+    };
+    let hit = run_kind("Melee")?;
+    assert_eq!(hit.stat("FireEnemyPen"), 10.0);
+    assert_eq!(hit.stat("PhysicalEnemyOverwhelm"), 20.0);
+    assert!(hit.stat("totalEnemyDamageIn") > 0.0);
+    assert!(hit.stats.contains_key("EnemyCritChance"));
+
+    let dot = run_kind("DamageOverTime")?;
+    for kind in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
+        assert_eq!(dot.stat(&format!("{kind}EnemyPen")), 0.0);
+        assert_eq!(dot.stat(&format!("{kind}EnemyOverwhelm")), 0.0);
+        assert_eq!(dot.stat(&format!("{kind}EnemyDamage")), 0.0);
+        assert!(dot.stats.contains_key(&format!("{kind}EnemyDamageMult")));
+    }
+    assert_eq!(dot.stat("totalEnemyDamageIn"), 0.0);
+    assert_eq!(dot.stat("totalEnemyDamage"), 0.0);
+    assert_eq!(dot.stat("totalTakenHit"), 0.0);
+    assert_eq!(dot.stat("SelfStunChance"), 0.0);
+    assert!(!dot.stats.contains_key("EnemyCritChance"));
+    assert!(!dot.stats.contains_key("EnemyCritEffect"));
+    Ok(())
+}
+
+#[test]
+fn flat_damage_taken_uses_the_typed_spell_projectile_name() -> TestResult {
+    let mods = [("FireDamageTakenFromSpellProjectiles", "BASE", json!(-10.0))];
+    let config = |kind: &'static str| format!(r#"<Input name="enemyDamageType" string="{kind}"/>"#);
+    let projectile = config("SpellProjectile");
+    let out = with_mods(&mods, &[&projectile])?;
+    assert_eq!(out.stat("FiretakenFlat"), -10.0);
+    assert_eq!(out.stat("ColdtakenFlat"), 0.0);
+    let average = config("Average");
+    let out = with_mods(&mods, &[&average])?;
+    assert_eq!(out.stat("FiretakenFlat"), -2.5);
+    Ok(())
+}
+
+#[test]
+fn energy_shield_bypass_override_counts_as_bypass() -> TestResult {
+    let plain = with_mods(&[], &[])?;
+    assert_eq!(plain.flags.get("AnyBypass"), Some(&false));
+    let out = with_mods(
+        &[("PhysicalEnergyShieldBypass", "OVERRIDE", json!(50.0))],
+        &[],
+    )?;
+    assert_eq!(out.flags.get("AnyBypass"), Some(&true));
+    assert_eq!(out.stat("PhysicalEnergyShieldBypass"), 50.0);
+    Ok(())
+}
+
+#[test]
+fn nearby_enemies_deal_less_damage_lowers_the_enemy_damage_mult() -> TestResult {
+    let config = [r#"<Input string="Nearby Enemies deal 20% less Damage" name="customMods"/>"#];
+    let spec = Spec {
+        config: &config,
+        ..Spec::default()
+    };
+    let out = eval_bundle(&spec, &[START_NODE], &data()?, true)?;
+    for kind in ["Physical", "Fire", "Chaos"] {
+        assert_close(out.stat(&format!("{kind}EnemyDamageMult")), 0.8);
+    }
+    Ok(())
+}
+
+#[test]
+fn spell_dodge_chance_max_is_seeded_to_75() -> TestResult {
+    let eval_spell_dodge = |amount: f64| -> Result<f64, Box<dyn std::error::Error>> {
+        let mut bundle = data()?;
+        let mut consts = constants()?;
+        add_flag_aura(
+            &mut bundle,
+            &mut consts,
+            "SpellDodgeAura",
+            "spell_dodge_chance_+%",
+            "SpellDodgeChance",
+            "BASE",
+            json!(amount),
+        )?;
+        let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                     <Gem nameSpec=\"SpellDodgeAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\
+                     </Skill>";
+        let out = eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                groups: group,
+                ..Spec::default()
+            },
+            &[Node(START, "Marauder", "class_start", &[])],
+        )?;
+        Ok(out.stat("SpellDodgeChance"))
+    };
+    assert_eq!(eval_spell_dodge(30.0)?, 30.0);
+    assert_eq!(eval_spell_dodge(90.0)?, 75.0);
+    Ok(())
+}
+
+#[test]
+fn minimum_fortification_applies_without_fortified_flag() -> TestResult {
+    let min_node = Node(2, "MinFort", "notable", &["You have 10 Fortification"]);
+    let plain = run_with_constants(&Spec::default(), &[START_NODE])?;
+    let fort = run_with_constants(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, min_node],
+    )?;
+    assert_eq!(fort.stat("FortificationStacks"), 10.0);
+    assert_eq!(fort.stat("MinimumFortification"), 10.0);
+    assert_eq!(fort.stat("FortificationEffect"), 10.0);
+    // -10% DamageTakenWhenHit MORE multiplies hit taken by 0.90.
+    check_near(
+        fort.stat("PhysicalTakenHit"),
+        plain.stat("PhysicalTakenHit") * 0.9,
+    );
+    Ok(())
+}
+
+#[test]
+fn fortify_adds_buff_on_self_and_preserves_negative_over_20() -> TestResult {
+    let fort_node = Node(
+        2,
+        "FortBuff",
+        "notable",
+        &[
+            "You have 10 Fortification",
+            "Regenerate 16 Life per second per Buff on you",
+        ],
+    );
+    let plain = run(&Spec::default(), &[START_NODE])?;
+    let fort = run(
+        &Spec {
+            nodes: &[2],
+            config: &[r#"<Input name="customMods" string="-10 to Maximum Fortification"/>"#],
+            ..Spec::default()
+        },
+        &[START_NODE, fort_node],
+    )?;
+    // Max stacks = 20 - 10 = 10 -> FortificationStacksOver20 = -10.
+    assert_eq!(fort.stat("MaximumFortification"), 10.0);
+    assert_eq!(fort.stat("FortificationStacksOver20"), -10.0);
+    // Fortification adds 1 to BuffOnSelf -> +16 LifeRegen over plain.
+    check_near(fort.stat("LifeRegen"), plain.stat("LifeRegen") + 16.0);
+    Ok(())
+}

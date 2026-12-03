@@ -1,0 +1,31 @@
+//! Damage taken lines: armour and resistance of Lightning damage, and the `Nearby Enemies have`
+//! prefix.
+
+use pob_core::mod_db::ModType::{Base, List};
+
+use crate::support::{assert_mod, parse_complete};
+
+#[test]
+fn armour_also_applies_to_lightning_damage_taken() {
+    assert_mod(
+        "Armour also applies to Lightning Damage taken from Hits",
+        "ArmourAppliesToLightningDamageTaken",
+        Base,
+        100.0,
+    );
+}
+
+#[test]
+fn lightning_resistance_does_not_affect_lightning_damage_taken() {
+    let result = parse_complete("Lightning Resistance does not affect Lightning Damage taken");
+    let names: Vec<_> = result.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["SelfIgnoreLightningResistance"]);
+}
+
+#[test]
+fn nearby_enemies_have_wraps_the_modifier_for_the_enemy() {
+    let result = parse_complete("Nearby Enemies have 18% increased Effect of Curses on them");
+    assert_eq!(result.mods.len(), 1);
+    assert_eq!(result.mods[0].name, "EnemyModifier");
+    assert_eq!(result.mods[0].mod_type, List);
+}

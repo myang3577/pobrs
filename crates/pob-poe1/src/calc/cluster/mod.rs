@@ -19,7 +19,6 @@ use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
 use super::gear::{SlotItem, active_item_lines};
 use crate::item::ParsedItem;
-use crate::mod_parser::ModParser;
 
 #[derive(Debug, Clone, Copy)]
 struct ClusterLayout {
@@ -307,7 +306,6 @@ fn collect_cluster_sockets(
 
 fn apply_cluster_notables(
     db: &mut ModDB<'static>,
-    parser: &mut ModParser,
     ctx: &SubgraphCtx<'_>,
     subgraph_id: u32,
     notables: &[String],
@@ -318,13 +316,7 @@ fn apply_cluster_notables(
         if ctx.alloc_nodes.contains(&node_id)
             && let Some(node) = ctx.nodes.regular.get(&name.to_ascii_lowercase())
         {
-            add_node_stats(
-                db,
-                parser,
-                &format!("Tree:Cluster:{node_id}"),
-                &node.stats,
-                1.0,
-            );
+            add_node_stats(db, &format!("Tree:Cluster:{node_id}"), &node.stats, 1.0);
             db.add_mod(Mod::number(
                 "Multiplier:AllocatedNotable",
                 ModType::Base,
@@ -336,7 +328,6 @@ fn apply_cluster_notables(
 
 fn apply_subgraph(
     db: &mut ModDB<'static>,
-    parser: &mut ModParser,
     ctx: &SubgraphCtx<'_>,
     socket_id: u32,
     exp: ExpansionSocket,
@@ -356,13 +347,7 @@ fn apply_subgraph(
         if ctx.alloc_nodes.contains(&subgraph_id)
             && let Some(node) = ctx.nodes.regular.get(&keystone.to_ascii_lowercase())
         {
-            add_node_stats(
-                db,
-                parser,
-                &format!("Tree:Cluster:{subgraph_id}"),
-                &node.stats,
-                1.0,
-            );
+            add_node_stats(db, &format!("Tree:Cluster:{subgraph_id}"), &node.stats, 1.0);
         }
         return;
     }
@@ -380,7 +365,7 @@ fn apply_subgraph(
     let n_indices = notable_indices(cluster.layout, sc, nc, notables.len(), &socket_set);
     let mut occupied = socket_set;
     occupied.extend(&n_indices);
-    apply_cluster_notables(db, parser, ctx, subgraph_id, &notables, &n_indices);
+    apply_cluster_notables(db, ctx, subgraph_id, &notables, &n_indices);
 
     let s_indices = small_indices(cluster.layout, nc, small_count, &occupied);
     let small_scale = (1.0 + cluster.inc_effect / 100.0).max(0.0);
@@ -391,7 +376,6 @@ fn apply_subgraph(
         if ctx.alloc_nodes.contains(&node_id) {
             add_node_stats(
                 db,
-                parser,
                 &format!("Tree:Cluster:{node_id}"),
                 &small_lines,
                 small_scale,
@@ -401,7 +385,7 @@ fn apply_subgraph(
 
     for child in children {
         if ctx.alloc_nodes.contains(&child.id) {
-            apply_subgraph(db, parser, ctx, child.id, child, id_with_exp);
+            apply_subgraph(db, ctx, child.id, child, id_with_exp);
         }
     }
 }
@@ -410,7 +394,6 @@ fn apply_subgraph(
 /// (`Allocates <Notable>`).
 pub(super) fn apply(
     db: &mut ModDB<'static>,
-    parser: &mut ModParser,
     tree: &PassiveTreeData,
     spec: &TreeSpec,
     entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
@@ -439,10 +422,10 @@ pub(super) fn apply(
                 && exp.size == 2
                 && alloc_nodes.contains(&socket_id)
             {
-                apply_subgraph(db, parser, &ctx, socket_id, exp, 0x10000);
+                apply_subgraph(db, &ctx, socket_id, exp, 0x10000);
             }
         }
     }
 
-    apply_anoints(db, parser, &alloc_nodes, granted);
+    apply_anoints(db, &alloc_nodes, granted);
 }

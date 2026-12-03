@@ -1,0 +1,264 @@
+//! Debuffs: enemy damage taken, stack counts, and aura debuffs.
+
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::{Value, json};
+
+use crate::{Node, Spec, TestResult, data};
+
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, eval_groups, spell_group,
+};
+
+#[test]
+fn debuff_raises_damage_taken_by_the_enemy() -> TestResult {
+    let mut bundle = data()?;
+    let spell = SkillSpec::spell("PlainSpell", "spell_min_fire", [100.0, 100.0], "FireMin");
+    add_skill(&mut bundle, &spell)?;
+    let debuff = SkillSpec {
+        id: "WeakenDebuff",
+        is_support: false,
+        types: &["Duration"],
+        req: &[],
+        add: &[],
+        excl: &[],
+        stat_key: "weaken_damage_taken",
+        vals: [25.0, 25.0],
+        mod_name: "FireDamageTaken",
+        mod_type: "INC",
+        mod_val: Value::Null,
+        kw_flags: 0,
+        tags: json!([{"type": "GlobalEffect", "effectType": "Debuff"}]),
+    };
+    add_skill(&mut bundle, &debuff)?;
+    let base = eval_groups(&spell_group("PlainSpell", 1), &bundle, true)?.stat("TotalDPS");
+    let groups = format!(
+        "{}{}",
+        spell_group("PlainSpell", 1),
+        spell_group("WeakenDebuff", 1)
+    );
+    let with_debuff = eval_groups(&groups, &bundle, true)?.stat("TotalDPS");
+    assert!((with_debuff / base - 1.25).abs() < 1e-6, "{with_debuff}");
+    Ok(())
+}
+
+const AURA_EFFECT: Node = Node(
+    2,
+    "AuraEffect",
+    "notable",
+    &["20% increased effect of Non-Curse Auras from your Skills"],
+);
+
+const SELF_AURAS: Node = Node(
+    3,
+    "SelfAuras",
+    "notable",
+    &["Auras from your Skills can only affect you"],
+);
+
+/// A debuff skill that gives the enemy 10% increased fire damage taken.
+fn debuff_spec(tags: Value, types: &'static [&'static str]) -> SkillSpec<'static> {
+    SkillSpec {
+        id: "TestDebuff",
+        is_support: false,
+        types,
+        req: &[],
+        add: &[],
+        excl: &[],
+        stat_key: "test_damage_taken",
+        vals: [10.0, 10.0],
+        mod_name: "FireDamageTaken",
+        mod_type: "INC",
+        mod_val: Value::Null,
+        kw_flags: 0,
+        tags,
+    }
+}
+
+/// Adds fixed `base_mods` to the skill `id`.
+fn set_base_mods(bundle: &mut GameDataBundle, id: &str, mods: &Value) -> TestResult {
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == id)
+        .ok_or("missing skill")?;
+    skill.base_mods = serde_json::from_value(mods.clone())?;
+    Ok(())
+}
+
+fn base_mod(name: &str, mod_type: &str, value: &Value, tags: &Value) -> Value {
+    json!({
+        "name": name, "mod_type": mod_type, "value": value, "flags": 0,
+        "keyword_flags": 0, "tags": tags,
+    })
+}
+
+/// Fire spell damage with the debuff divided by the damage without it.
+fn debuff_ratio(
+    bundle: &mut GameDataBundle,
+    debuff: &SkillSpec<'_>,
+    base_mods: Option<Value>,
+    nodes: &[Node],
+    config: &[&str],
+) -> Result<f64, Box<dyn std::error::Error>> {
+    add_skill(
+        bundle,
+        &SkillSpec::spell("PlainSpell", "spell_min_fire", [100.0, 100.0], "FireMin"),
+    )?;
+    add_skill(bundle, debuff)?;
+    if let Some(mods) = base_mods {
+        set_base_mods(bundle, debuff.id, &mods)?;
+    }
+    let node_ids: Vec<u32> = nodes.iter().skip(1).map(|node| node.0).collect();
+    let dps = |groups: String| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes: &node_ids,
+            groups: &groups,
+            config,
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, nodes, bundle, true)?.stat("TotalDPS"))
+    };
+    let base = dps(spell_group("PlainSpell", 1))?;
+    let with = dps(format!(
+        "{}{}",
+        spell_group("PlainSpell", 1),
+        spell_group(debuff.id, 1)
+    ))?;
+    Ok(with / base)
+}
+
+fn debuff_tag(extra: &Value) -> Value {
+    let mut tag = json!({"type": "GlobalEffect", "effectType": "Debuff"});
+    if let (Some(tag), Some(extra)) = (tag.as_object_mut(), extra.as_object()) {
+        tag.extend(extra.clone());
+    }
+    json!([tag])
+}
+
+fn stack_count_mod() -> Value {
+    json!([base_mod(
+        "SkillData",
+        "LIST",
+        &json!({"key": "stackCount", "value": 1}),
+        &json!([{"type": "Multiplier", "var": "SpiderWebApplyStack",
+            "limitVar": "SpiderWebApplyStackMax"}]),
+    )])
+}
+
+/// `Aspect of the Spider`: the skill name makes the `aspectOfTheSpiderWebStacks` input apply.
+fn spider_spec() -> SkillSpec<'static> {
+    SkillSpec {
+        id: "Aspect of the Spider",
+        ..debuff_spec(debuff_tag(&json!({})), &["Duration"])
+    }
+}
+
+/// Debuff ratio with `stacks` web stacks configured and a maximum of 5.
+fn spider_ratio(stacks: u32) -> Result<f64, Box<dyn std::error::Error>> {
+    let web = format!(r#"<Input name="aspectOfTheSpiderWebStacks" number="{stacks}"/>"#);
+    let max = r#"<Input name="multiplierSpiderWebApplyStackMax" number="5"/>"#;
+    debuff_ratio(
+        &mut data()?,
+        &spider_spec(),
+        Some(stack_count_mod()),
+        &[START_NODE],
+        &[web.as_str(), max],
+    )
+}
+
+fn aura_debuff() -> SkillSpec<'static> {
+    let tags = json!([{"type": "GlobalEffect", "effectType": "AuraDebuff"}]);
+    debuff_spec(tags, &["Aura", "Spell"])
+}
+
+#[test]
+fn skill_data_stack_count_scales_the_debuff() -> TestResult {
+    assert_close(spider_ratio(3)?, 1.3);
+    // The maximum limits the configured stacks.
+    assert_close(spider_ratio(9)?, 1.5);
+    Ok(())
+}
+
+#[test]
+fn zero_stack_count_skips_the_debuff() -> TestResult {
+    let spec = debuff_spec(debuff_tag(&json!({})), &["Duration"]);
+    let ratio = debuff_ratio(
+        &mut data()?,
+        &spec,
+        Some(stack_count_mod()),
+        &[START_NODE],
+        &[],
+    )?;
+    assert_close(ratio, 1.0);
+    Ok(())
+}
+
+#[test]
+fn debuff_without_stack_source_applies_one_stack() -> TestResult {
+    let spec = debuff_spec(debuff_tag(&json!({})), &["Duration"]);
+    assert_close(
+        debuff_ratio(&mut data()?, &spec, None, &[START_NODE], &[])?,
+        1.1,
+    );
+    Ok(())
+}
+
+#[test]
+fn effect_stack_var_is_limited_by_stack_limit() -> TestResult {
+    let tag = debuff_tag(&json!({"effectStackVar": "TestStacks", "effectStackLimit": 3}));
+    let spec = debuff_spec(tag, &["Duration"]);
+    let stacks = json!([base_mod(
+        "Multiplier:TestStacks",
+        "BASE",
+        &json!(5),
+        &json!([])
+    )]);
+    assert_close(
+        debuff_ratio(&mut data()?, &spec, Some(stacks), &[START_NODE], &[])?,
+        1.3,
+    );
+    Ok(())
+}
+
+#[test]
+fn effect_stack_var_is_limited_by_limit_var() -> TestResult {
+    let tag = debuff_tag(&json!({
+        "effectStackVar": "TestStacks", "effectStackLimitVar": "TestStacksMax"
+    }));
+    let spec = debuff_spec(tag, &["Duration"]);
+    let mods = json!([
+        base_mod("Multiplier:TestStacks", "BASE", &json!(5), &json!([])),
+        base_mod("Multiplier:TestStacksMax", "BASE", &json!(2), &json!([])),
+    ]);
+    assert_close(
+        debuff_ratio(&mut data()?, &spec, Some(mods), &[START_NODE], &[])?,
+        1.2,
+    );
+    Ok(())
+}
+
+#[test]
+fn aura_debuff_scales_with_aura_effect() -> TestResult {
+    let ratio = debuff_ratio(
+        &mut data()?,
+        &aura_debuff(),
+        None,
+        &[START_NODE, AURA_EFFECT],
+        &[],
+    )?;
+    assert_close(ratio, 1.12);
+    Ok(())
+}
+
+#[test]
+fn self_auras_only_affect_you_removes_the_aura_debuff() -> TestResult {
+    let ratio = debuff_ratio(
+        &mut data()?,
+        &aura_debuff(),
+        None,
+        &[START_NODE, SELF_AURAS],
+        &[],
+    )?;
+    assert_close(ratio, 1.0);
+    Ok(())
+}

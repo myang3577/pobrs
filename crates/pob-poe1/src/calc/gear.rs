@@ -15,7 +15,7 @@ use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
     apply_range,
 };
-use crate::mod_parser::{JoinMode, ModParser, parse_tagged_lines};
+use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
 /// Defences granted by one armour piece after local modifiers.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -182,13 +182,13 @@ pub(super) fn socketed_jewels(
 }
 
 /// Resolves the active modifier lines of an item into parsed modifiers.
-pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
+pub(super) fn item_mods_for(item: &ParsedItem, source: &str) -> Vec<Mod> {
     let is_cluster = cluster::is_cluster_jewel(item);
     let entries: Vec<(String, bool)> = active_item_entries(item)
         .into_iter()
         .filter(|(text, _)| !(is_cluster && cluster::is_descriptor_line(text)))
         .collect();
-    parse_tagged_lines(parser, &entries, source, JoinMode::Item)
+    parse_tagged_lines(&entries, source, JoinMode::Item)
 }
 
 /// Names of modifiers that only change the defences of an armour piece.
@@ -476,7 +476,6 @@ pub(super) fn process(
     raw: &RawItem,
     data: &GameDataBundle,
     options: &ParseOptions,
-    parser: &mut ModParser,
 ) -> (SlotItem, ParsedItem, Vec<Mod>) {
     let parsed = ParsedItem::from_raw_item(raw, options);
     let base_def: Option<&BaseItemDef> = parsed
@@ -484,7 +483,7 @@ pub(super) fn process(
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let source = format!("Item:{}:{}", raw.id, parsed.name);
-    let mods = fill_socketed_in(slot, item_mods_for(&parsed, parser, &source));
+    let mods = fill_socketed_in(slot, item_mods_for(&parsed, &source));
     let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
     let req = item_requirements(&parsed, &local_req);
     let abyssal_sockets = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
