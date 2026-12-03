@@ -123,19 +123,4 @@ pub(super) fn record_recoup(
             total / (survival + time) + pseudo / (survival + pseudo_time) + extra_of(survival),
         );
     }
-    record_net_life(out);
-}
-
-/// Net life recovery over time from enemy hits. Upstream also subtracts the life loss over time
-/// (`LifeLossLostMax`, `LifeLossLostAvg`), which the hit simulation does not track yet.
-fn record_net_life(out: &mut CalcOutput) {
-    let avg = number(out, "LifeRecoupRecoveryAvg");
-    if avg > 0.0 || number(out, "preventedLifeLossTotal") > 0.0 {
-        let max = number(out, "LifeRecoupRecoveryMax") - number(out, "LifeLossLostMax");
-        out.set("netLifeRecoupAndLossLostOverTimeMax", max);
-        out.set(
-            "netLifeRecoupAndLossLostOverTimeAvg",
-            avg - number(out, "LifeLossLostAvg"),
-        );
-    }
 }
