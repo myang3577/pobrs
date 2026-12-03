@@ -324,16 +324,25 @@ fn parse_life_to_mana_regen(lower: &str) -> Option<ParseResult> {
 }
 
 /// Parses `#% of life loss from hits is prevented, then that much life is lost over 4 seconds
-/// instead`.
+/// instead` and `when taking damage from hits, #% of life loss is prevented, then #% of life
+/// loss prevented this way is lost over 4 seconds`.
 fn parse_life_loss_prevented(lower: &str) -> Option<ParseResult> {
-    let num = lower.strip_suffix(
+    if let Some(num) = lower.strip_suffix(
         "% of life loss from hits is prevented, then that much life is lost over 4 seconds instead",
-    )?;
-    Some(parsed(vec![Mod::number(
-        "LifeLossPrevented",
-        ModType::Base,
-        number(num)?,
-    )]))
+    ) {
+        return Some(parsed(vec![Mod::number(
+            "LifeLossPrevented",
+            ModType::Base,
+            number(num)?,
+        )]));
+    }
+    let rest = lower.strip_prefix("when taking damage from hits, ")?;
+    let (prevented, rest) = rest.split_once("% of life loss is prevented, then ")?;
+    let lost = rest.strip_suffix("% of life loss prevented this way is lost over 4 seconds")?;
+    Some(parsed(vec![
+        Mod::number("LifeLossPrevented", ModType::Base, number(prevented)?),
+        Mod::number("LifeLossLost", ModType::Base, number(lost)?),
+    ]))
 }
 
 /// Parses `#% of skill mana costs converted to life costs`.
