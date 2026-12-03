@@ -1,6 +1,7 @@
 //! Config set inputs (`ConfigOptions.lua` upstream): quest rewards, custom mods, conditions,
 //! charges, enemy defaults, and common `PoE` 2 buff effects.
 
+mod charges;
 mod enemy;
 
 use std::collections::HashMap;
@@ -9,6 +10,7 @@ use pob_core::build_xml::{ConfigInput, ConfigSet};
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
+pub(super) use self::charges::emit_charges;
 use super::setup::Env;
 
 /// Quest rewards that are on by default: config key and the reward line.
@@ -479,6 +481,7 @@ fn apply_rage(env: &mut Env) {
             * env.db.more(&["RageEffect"], &cfg);
         (stacks * mult).floor()
     };
+    env.db.state.set_stat("MaximumRage", max_stacks);
     env.db.state.set_multiplier("Rage", stacks);
     env.db.state.set_multiplier("RageEffect", rage_effect);
     env.db.state.set_condition(

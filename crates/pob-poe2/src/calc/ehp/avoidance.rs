@@ -44,7 +44,9 @@ pub(super) fn evasion(
             (100.0, 100.0, 100.0, 100.0)
         } else {
             let flat = env.db.sum(ModType::Base, &["EvadeChance"], &c);
-            let enemy_hit_mod = env.enemy_db.more(&["HitChance"], &c);
+            // `calcLib.mod`: (1 + INC / 100) * MORE.
+            let enemy_hit_mod = (1.0 + env.enemy_db.sum(ModType::Inc, &["HitChance"], &c) / 100.0)
+                * env.enemy_db.more(&["HitChance"], &c);
             let max = env.db.max_val(&["EvadeChanceMax"], &c).unwrap_or(max_evade);
             let base = number(out, "Evasion");
             let chance = |evasion: f64, extra: &[&str]| {
@@ -76,7 +78,7 @@ pub(super) fn evasion(
             )
         };
     let avg = (melee + projectile + spell + spell_projectile) / 4.0;
-    let worst_of = env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0);
+    let worst_of = super::unlucky_worst_of(env);
     let configured_base = match env.config.text("enemyDamageType").unwrap_or("Average") {
         "Melee" => melee,
         "Projectile" => projectile,

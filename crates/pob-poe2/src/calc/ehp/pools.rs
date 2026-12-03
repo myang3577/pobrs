@@ -92,17 +92,26 @@ pub(super) fn effective_pool(env: &Env, pools: PoolInfo, kind_idx: usize) -> f64
     }
 }
 
-/// Solves one destination type's max hit contribution (`CalcDefence.lua:3711-3754`).
-fn solve_part_max_hit(mit: Mitigation, pool: f64, convert_mult: f64) -> f64 {
+/// Max hit contribution of one destination type and whether upstream smoothing is requested
+/// (`CalcDefence.lua:3711-3754`). The cap uses the source type's `max_reduction`.
+fn solve_part_max_hit(
+    mit: Mitigation,
+    pool: f64,
+    convert_mult: f64,
+    src_max_reduction: f64,
+) -> (f64, bool) {
     let dr_kept = 1.0 - mit.total_dr / 100.0;
     if mit.taken <= 0.0 || mit.resist_mult <= 0.0 || convert_mult <= 0.0 {
-        return f64::INFINITY;
+        return (f64::INFINITY, false);
     }
     if mit.applied_armour <= 0.0 && (convert_mult - 1.0).abs() < 1e-9 {
         if dr_kept <= 0.0 {
-            return f64::INFINITY;
+            return (f64::INFINITY, false);
         }
-        return (pool / convert_mult / (mit.resist_mult * dr_kept) / mit.taken).max(0.0);
+        return (
+            (pool / convert_mult / (mit.resist_mult * dr_kept) / mit.taken).max(0.0),
+            false,
+        );
     }
     let one_minus_flat_plus_ovw = 1.0 - mit.flat_reduction / 100.0 + mit.overwhelm / 100.0;
     let hp_term = pool / mit.taken / (convert_mult * mit.resist_mult);
@@ -117,13 +126,14 @@ fn solve_part_max_hit(mit: Mitigation, pool: f64, convert_mult: f64) -> f64 {
         (disc - quad_b) / (2.0 * quad_a)
     };
     let no_dr_max_hit = pool / convert_mult / mit.resist_mult / mit.taken;
-    let max_dr_kept = 1.0 - (mit.max_reduction - mit.overwhelm) / 100.0;
+    let max_dr_kept = 1.0 - (src_max_reduction - mit.overwhelm) / 100.0;
     let max_dr_max_hit = if max_dr_kept > 0.0 {
         no_dr_max_hit / max_dr_kept
     } else {
         f64::INFINITY
     };
-    raw.min(max_dr_max_hit).max(no_dr_max_hit).floor()
+    let hit = raw.min(max_dr_max_hit).max(no_dr_max_hit).floor();
+    (hit, (convert_mult - 1.0).abs() >= 1e-9)
 }
 
 fn mom_and_bypass(env: &Env) -> ([f64; TYPE_COUNT], [f64; TYPE_COUNT]) {
@@ -251,16 +261,22 @@ pub(super) fn max_hit_for_type(
         return None;
     }
     let mut part_min = f64::INFINITY;
+    let mut use_smoothing = false;
     for (dst, &share) in shares.iter().enumerate() {
         if share > 0.0 {
-            let hit = solve_part_max_hit(mits[dst], effective_pool(env, pools, dst), share);
+            let (hit, smooth) = solve_part_max_hit(
+                mits[dst],
+                effective_pool(env, pools, dst),
+                share,
+                mits[src].max_reduction,
+            );
             part_min = part_min.min(hit);
+            use_smoothing |= smooth;
         }
     }
     if !part_min.is_finite() {
         return None;
     }
-    let use_smoothing = (shares[src] - 1.0).abs() >= 1e-9;
     let raw = if use_smoothing {
         smooth_converted_max_hit(env, pools, mits, shares, part_min)
     } else {

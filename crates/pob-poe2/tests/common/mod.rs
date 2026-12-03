@@ -1,0 +1,172 @@
+//! Skill and calculation fixtures shared by the wave 4 and wave 5 test files.
+
+use serde_json::{Map, Value, json};
+
+pub(crate) fn map_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u64) -> Value {
+    let val = key.map_or(Value::Null, |k| json!({ "key": k }));
+    let m = json!({
+        "name": name, "mod_type": mod_type, "value": val,
+        "flags": flags, "keyword_flags": 0, "tags": []
+    });
+    json!({
+        "mods": [m], "groups": [], "div": null, "mult": null,
+        "value": null, "base": null, "skill_flag": null
+    })
+}
+
+pub(crate) fn wave4_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, String> {
+    let entries = [
+        ("min_fire", "SkillData", "LIST", Some("FireMin"), 0),
+        ("max_fire", "SkillData", "LIST", Some("FireMax"), 0),
+        ("min_phys", "SkillData", "LIST", Some("PhysicalMin"), 0),
+        ("max_phys", "SkillData", "LIST", Some("PhysicalMax"), 0),
+        ("fire_dot", "SkillData", "LIST", Some("FireDot"), 0),
+        ("dot_dur", "SkillData", "LIST", Some("duration"), 0),
+        ("dot_debuff", "SkillData", "LIST", Some("debuff"), 0),
+        ("dot_is_spell", "SkillData", "LIST", Some("dotIsSpell"), 0),
+        ("dot_stack", "DotCanStack", "FLAG", None, 0),
+        ("ailment_dur_inc", "DamagingAilmentDuration", "INC", None, 0),
+        ("dur_base", "Duration", "BASE", None, 0),
+        ("dur_inc", "Duration", "INC", None, 0),
+        ("spell_inc", "Damage", "INC", None, 2),
+        ("area_more", "Damage", "MORE", None, 512),
+        ("proj_inc", "Damage", "INC", None, 1024),
+        ("hit_inc", "Damage", "INC", None, 64),
+    ];
+    let mut map = Map::new();
+    for (stat, name, kind, key, flags) in entries {
+        map.insert(stat.to_owned(), map_entry(name, kind, key, flags));
+    }
+    let bundle = json!({
+        "game": "poe2", "upstream_commit": "test",
+        "character_constants": { "base_critical_strike_damage_bonus": 100.0 },
+        "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
+        "game_constants": { "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0, "BaseShockMagnitude": 20.0 },
+        "misc_constants": { "NegArmourDmgBonusCap": 100.0, "ServerTickRate": 30.303_030_303_030_3, "ehpCalcMaxDamage": 100_000_000.0, "ehpCalcMaxIterationsToCalc": 50.0, "ehpCalcSpeedUp": 8.0 },
+        "monster_tables": { "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
+        "skill_stat_map": Value::Object(map)
+    });
+    serde_json::from_value(bundle).map_err(|e| e.to_string())
+}
+
+pub(crate) fn eval_build(
+    skills: &Value,
+    bases: &Value,
+    items: &str,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let tree_json = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
+    let tree: pob_data_gen::tree::PassiveTreeData =
+        serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
+    let mut data_map = Map::new();
+    data_map.insert("game".into(), json!("poe2"));
+    data_map.insert("upstream_commit".into(), json!("t"));
+    data_map.insert("gems".into(), json!([]));
+    data_map.insert("bases".into(), bases.clone());
+    data_map.insert("skills".into(), skills.clone());
+    let data: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(Value::Object(data_map)).map_err(|e| e.to_string())?;
+    let xml = format!(
+        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>{items}\
+         <Skills>{skill_block}</Skills>\
+         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{config_block}</ConfigSet></Config>\
+         </PathOfBuilding2>"
+    );
+    let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    Ok(
+        pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &wave4_constants()?)
+            .output,
+    )
+}
+
+pub(crate) fn eval_simple(
+    skills: &Value,
+    skill_block: &str,
+    cfg: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
+    eval_build(skills, &json!([]), "", skill_block, cfg)
+}
+
+pub(crate) fn gem_slot(skill_id: &str, global: bool) -> String {
+    let extra = if global {
+        r#" enableGlobal1="true""#
+    } else {
+        ""
+    };
+    let head = if global {
+        r#"<Skill enabled="true">"#
+    } else {
+        r#"<Skill mainActiveSkill="1" enabled="true">"#
+    };
+    format!(
+        r#"{head}<Gem nameSpec="{skill_id}" skillId="{skill_id}" level="1" enabled="true"{extra}/></Skill>"#
+    )
+}
+
+pub(crate) fn skill_with_stat_map(
+    id: &str,
+    cast_time: Option<f64>,
+    types: &[&str],
+    base_flags: &[&str],
+    constants: &Value,
+    stat_map: &Value,
+) -> Value {
+    let empty: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
+    json!({
+        "id": id, "name": id, "is_support": false, "cast_time": cast_time,
+        "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
+        "skill_types": types, "require_skill_types": [],
+        "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [{ "level": 1, "level_requirement": 1, "cost": empty, "reservation": empty }],
+        "stat_sets": [{
+            "label": null, "base_flags": base_flags, "stat_keys": [],
+            "constant_stats": constants, "stat_map": stat_map,
+            "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
+        }]
+    })
+}
+
+pub(crate) fn skill_def(
+    id: &str,
+    cast_time: Option<f64>,
+    types: &[&str],
+    base_flags: &[&str],
+    constants: &Value,
+) -> Value {
+    skill_with_stat_map(id, cast_time, types, base_flags, constants, &json!({}))
+}
+
+pub(crate) fn fire_spell(id: &str, min: f64, max: f64) -> Value {
+    skill_def(
+        id,
+        Some(1.0),
+        &["Spell", "Damage", "Fire"],
+        &["spell", "hit"],
+        &json!([{ "key": "min_fire", "value": min }, { "key": "max_fire", "value": max }]),
+    )
+}
+
+pub(crate) fn global_mod_skill(
+    id: &str,
+    types: &[&str],
+    stat: (&str, f64),
+    target: (&str, &str, Option<f64>),
+    effect: (&str, &str),
+) -> Value {
+    let tag = json!({ "type": "GlobalEffect", "effectType": effect.0, "effectName": effect.1 });
+    let mapped = json!({
+        "mods": [{ "name": target.0, "mod_type": target.1, "value": target.2,
+            "flags": 0, "keyword_flags": 0, "tags": [tag] }],
+        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+    });
+    skill_with_stat_map(
+        id,
+        Some(0.5),
+        types,
+        &["spell"],
+        &json!([{ "key": stat.0, "value": stat.1 }]),
+        &json!({ stat.0: mapped }),
+    )
+}

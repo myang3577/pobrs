@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
-use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
+use pob_core::mod_db::{
+    Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
+};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
@@ -231,6 +233,14 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         base("EnemyMarkLimit", 1.0),
         base("ShockStacksMax", 1.0),
         base("CharmLimit", 0.0),
+        base("ChargeDuration", 15.0),
+        base("InspirationChargesMax", 5.0),
+        base("BloodChargesMax", 5.0),
+        base("AilmentThreshold", 50.0).with_tag(ModTag::PercentStat(PercentStatTag {
+            stat: "Life".to_owned(),
+            percent: Some(1.0),
+            ..PercentStatTag::default()
+        })),
         base("PowerChargesMax", char_const("max_power_charges", 3.0)),
         base("FrenzyChargesMax", char_const("max_frenzy_charges", 3.0)),
         base(

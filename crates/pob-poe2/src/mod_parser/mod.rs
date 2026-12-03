@@ -7,6 +7,7 @@
 mod forms;
 mod scan;
 mod special;
+mod special_extra;
 mod tables;
 
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
@@ -204,16 +205,38 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
     line
 }
 
+/// Detects generic states that are not skill names. Upstream only builds `AffectedBy` tags from
+/// aura and herald skill names (`ModParser.lua:6589`), so these lines stay unparsed.
+fn is_generic_affected_phrase(after: &str) -> bool {
+    const GENERIC_WORDS: [&str; 14] = [
+        "a",
+        "an",
+        "any",
+        "elemental",
+        "ailment",
+        "ailments",
+        "damaging",
+        "non",
+        "your",
+        "you",
+        "the",
+        "this",
+        "chill",
+        "curses",
+    ];
+    let mut words = after.split_whitespace().map(str::to_lowercase);
+    let first_generic = words
+        .next()
+        .is_some_and(|w| GENERIC_WORDS.contains(&w.as_str()) || w.starts_with("non-"));
+    first_generic || after.to_lowercase().contains("ailment")
+}
+
 /// Reads trailing `while affected by <Skill Name>` conditions into `AffectedBy<Name>` tags.
 fn take_affected_by(line: &str) -> Option<(String, String)> {
     const PREFIX: &str = " while affected by ";
     let start = line.find(PREFIX)?;
     let after = line.get(start + PREFIX.len()..)?.trim();
-    if after.is_empty()
-        || after.starts_with("a ")
-        || after.starts_with("an ")
-        || after.starts_with("any ")
-    {
+    if after.is_empty() || is_generic_affected_phrase(after) {
         return None;
     }
     let name: String = after

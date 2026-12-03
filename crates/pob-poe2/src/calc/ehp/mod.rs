@@ -1,12 +1,14 @@
 //! Evasion, damage reduction, maximum hit, and effective hit pool (`CalcDefence.lua`).
 
 mod avoidance;
+mod misc;
 mod pools;
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use self::avoidance::{deflection, evasion};
+pub(super) use self::misc::emit_misc_defence;
 use self::pools::{effective_pool, max_hit_for_type, number_of_hits_to_die, pools_info};
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -37,6 +39,15 @@ pub(super) fn cfg() -> EvalConfig {
 
 fn modifier(env: &Env, names: &[&str]) -> f64 {
     (1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0) * env.db.more(names, &cfg())
+}
+
+/// Configured `EHPUnluckyWorstOf`, snapped to the allowed list values 1, 2 and 4.
+pub(super) fn unlucky_worst_of(env: &Env) -> f64 {
+    match env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0) {
+        n if n >= 4.0 => 4.0,
+        n if n >= 2.0 => 2.0,
+        _ => 1.0,
+    }
 }
 
 pub(super) fn number(out: &CalcOutput, name: &str) -> f64 {
@@ -390,6 +401,7 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         mits[dst] = m;
     }
 
+    misc::stun_avoid_chance(env, out, taken_dmg.iter().sum());
     let pools = pools_info(env, out);
     for src in 0..TYPE_COUNT {
         let name = TYPE_NAMES[src];
