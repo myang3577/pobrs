@@ -78,6 +78,8 @@ pub(super) struct AilmentEnv<'a> {
     pub debuff_dur_mult: f64,
     pub is_hit: bool,
     pub ailment_mode_crit: bool,
+    /// Number of summoned totems when the skill is a totem skill; each totem applies the ailment.
+    pub summoned_totems: Option<f64>,
 }
 
 pub(super) fn mod_mult(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
@@ -397,6 +399,9 @@ pub(super) fn calc_damaging_ailment(
     let rate = ailment_hit_rate(pass);
     if rate > 0.0 {
         stacks *= duration * rate;
+        if let Some(totems) = ctx.summoned_totems {
+            stacks *= totems;
+        }
     }
     let cfg_stacks = ctx.env.enemy_db.sum(
         ModType::Base,

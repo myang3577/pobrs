@@ -209,7 +209,11 @@ impl<'a> Parser<'a> {
                 self.item_level_seen = true;
             }
             "Quality" => item.quality = spec_number(value),
-            "Sockets" => item.sockets = u32::try_from(value.matches('S').count()).unwrap_or(0),
+            "Sockets" => {
+                // Each line adds sockets (`Item.lua:817`).
+                item.sockets += u32::try_from(value.matches('S').count()).unwrap_or(0);
+                item.jewel_sockets += u32::try_from(value.matches('J').count()).unwrap_or(0);
+            }
             "Rune" => item.runes.push(value.to_owned()),
             "Spirit" => item.spirit = spec_number(value),
             "Charm Slots" => item.charm_slots = spec_number(value).map(to_u32),

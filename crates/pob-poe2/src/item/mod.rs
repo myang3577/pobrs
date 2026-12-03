@@ -144,6 +144,8 @@ pub struct Item {
     pub class_restriction: Option<String>,
     /// Number of rune sockets.
     pub sockets: u32,
+    /// Number of jewel sockets that hold a jewel (`J` in a `Sockets:` line).
+    pub jewel_sockets: u32,
     /// Socketed rune and soul core names. An empty socket is `None`.
     pub runes: Vec<String>,
     /// Spirit value.

@@ -6,7 +6,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use super::super::damage::{Enemy, TYPES, is_elemental};
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
-use super::super::skill::SkillSetup;
+use super::super::skill::{SkillSetup, totems};
 use super::HandResult;
 use super::ailments::{
     AilmentEnv, BLEED_SPEC, DOT_DPS_CAP, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC,
@@ -519,6 +519,7 @@ pub(super) fn calculate_ailments_and_dots(
         debuff_dur_mult,
         is_hit: inputs.cfg.flags.contains(ModFlags::HIT),
         ailment_mode_crit: inputs.env.config.text("ailmentMode") == Some("CRIT"),
+        summoned_totems: totems::active_count(inputs.env, inputs.setup, inputs.db, inputs.cfg),
     };
     let mut acc = CollectedAilments::default();
     let mut non_dmg = NonDamagingAilments::default();

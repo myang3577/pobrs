@@ -75,3 +75,40 @@ fn attack_skills_deal_increased_damage_sets_the_attack_keyword() {
     );
     assert_eq!(mods[0].tags.len(), 1);
 }
+
+fn enemy_modifier_names(line: &str) -> Vec<String> {
+    parse_complete(line)
+        .iter()
+        .map(|m| match &m.value {
+            ModValue::ListEntry(outer) => match outer.get("mod") {
+                Some(ModValue::ListEntry(inner)) => match inner.get("name") {
+                    Some(ModValue::Text(name)) => name.clone(),
+                    _ => String::new(),
+                },
+                _ => String::new(),
+            },
+            _ => m.name.clone(),
+        })
+        .collect()
+}
+
+#[test]
+fn exposure_on_hit_and_frozen_enemy_resistance_parse_as_enemy_modifiers() {
+    assert_eq!(
+        enemy_modifier_names(
+            "Inflict Elemental Exposure on Hit, lowering Total Elemental Resistances by 60%"
+        ),
+        [
+            "FireExposure",
+            "Condition:CanApplyFireExposure",
+            "ColdExposure",
+            "Condition:CanApplyColdExposure",
+            "LightningExposure",
+            "Condition:CanApplyLightningExposure",
+        ]
+    );
+    assert_eq!(
+        enemy_modifier_names("Enemies Frozen by you have -8% to Cold Resistance"),
+        ["ColdResist"]
+    );
+}

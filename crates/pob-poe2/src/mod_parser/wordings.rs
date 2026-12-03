@@ -54,37 +54,64 @@ fn parse_blind_effect(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
-/// Parses `enemies in your presence have [fire|cold|lightning] exposure` (`ModParser.lua:3448`,
-/// `4376`). The exposure is 20 and counts the enemy as in the presence of the player.
-fn parse_presence_exposure(lower: &str) -> Option<ParseResult> {
-    let kind = lower
-        .strip_prefix("enemies in your presence have ")?
-        .strip_suffix("exposure")?
-        .trim();
-    let elements: &[&str] = match kind {
-        "" => &["Fire", "Cold", "Lightning"],
-        "fire" => &["Fire"],
-        "cold" => &["Cold"],
-        "lightning" => &["Lightning"],
-        _ => return None,
-    };
-    Some(parsed(
-        elements
-            .iter()
-            .map(|element| {
-                let inner = BTreeMap::from([
-                    (
-                        "name".to_owned(),
-                        ModValue::Text(format!("{element}Exposure")),
-                    ),
-                    ("type".to_owned(), ModValue::Text("BASE".to_owned())),
-                    ("value".to_owned(), ModValue::Number(20.0)),
-                ]);
-                let entry = BTreeMap::from([("mod".to_owned(), ModValue::ListEntry(inner))]);
-                Mod::new("EnemyModifier", ModType::List, ModValue::ListEntry(entry))
-            })
-            .collect(),
-    ))
+/// An `EnemyModifier` that adds a `BASE` modifier to the enemy, optionally with a `condition`.
+fn enemy_base_mod(name: &str, value: f64, condition: Option<&str>) -> Mod {
+    let mut inner = BTreeMap::from([
+        ("name".to_owned(), ModValue::Text(name.to_owned())),
+        ("type".to_owned(), ModValue::Text("BASE".to_owned())),
+        ("value".to_owned(), ModValue::Number(value)),
+    ]);
+    if let Some(var) = condition {
+        inner.insert("condition".to_owned(), ModValue::Text(var.to_owned()));
+    }
+    let entry = BTreeMap::from([("mod".to_owned(), ModValue::ListEntry(inner))]);
+    Mod::new("EnemyModifier", ModType::List, ModValue::ListEntry(entry))
+}
+
+/// Parses the exposure and frozen resistance wordings that act on the enemy
+/// (`ModParser.lua:3448`, `4376`, `4605`):
+/// `enemies in your presence have [fire|cold|lightning] exposure` (20 exposure),
+/// `inflict elemental exposure on hit, lowering total elemental resistances by #%`, and
+/// `enemies frozen by you have -#% to cold resistance`.
+fn parse_enemy_exposure(lower: &str) -> Option<ParseResult> {
+    const ELEMENTS: [&str; 3] = ["Fire", "Cold", "Lightning"];
+    if let Some(kind) = lower
+        .strip_prefix("enemies in your presence have ")
+        .and_then(|rest| rest.strip_suffix("exposure"))
+    {
+        let kind = kind.trim();
+        return Some(parsed(
+            ELEMENTS
+                .iter()
+                .filter(|element| kind.is_empty() || kind.eq_ignore_ascii_case(element))
+                .map(|element| enemy_base_mod(&format!("{element}Exposure"), 20.0, None))
+                .collect(),
+        ))
+        .filter(|result| !result.mods.is_empty());
+    }
+    if let Some(num) = lower
+        .strip_prefix("inflict elemental exposure on hit, lowering total elemental resistances by ")
+        .and_then(|rest| rest.strip_suffix('%'))
+    {
+        let value = num.parse().ok()?;
+        let mods = ELEMENTS.iter().flat_map(|element| {
+            [
+                enemy_base_mod(&format!("{element}Exposure"), value, None),
+                Mod::flag(&format!("Condition:CanApply{element}Exposure")),
+            ]
+        });
+        return Some(parsed(mods.collect()));
+    }
+    let num: f64 = lower
+        .strip_prefix("enemies frozen by you have -")?
+        .strip_suffix("% to cold resistance")?
+        .parse()
+        .ok()?;
+    Some(parsed(vec![enemy_base_mod(
+        "ColdResist",
+        -num,
+        Some("Frozen"),
+    )]))
 }
 
 /// Parses `#% of [spell] mana cost[s] converted to life cost[s]` (`ModParser.lua:221-222`).
@@ -437,7 +464,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
         .or_else(|| parse_close_range_accuracy(lower))
         .or_else(|| parse_blind_effect(lower))
-        .or_else(|| parse_presence_exposure(lower))
+        .or_else(|| parse_enemy_exposure(lower))
         .or_else(|| parse_mana_cost_converted_to_life(lower))
         .or_else(|| parse_seals(lower))
         .or_else(|| parse_debuff_expiration(lower))

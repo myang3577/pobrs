@@ -112,6 +112,11 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
         false,
     ),
     ("if you've attacked recently", "AttackedRecently", false),
+    (
+        "if you've triggered a skill recently",
+        "TriggeredSkillRecently",
+        false,
+    ),
     ("if you haven't attacked recently", "AttackedRecently", true),
     (
         "if you've cast a spell recently",

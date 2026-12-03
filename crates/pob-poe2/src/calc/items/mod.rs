@@ -11,7 +11,7 @@ use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
 use local_mods::{is_local_item_mod, needs_hand_condition};
-use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
+use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
@@ -91,6 +91,7 @@ pub(super) fn apply_items(
     .unwrap_or(0);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
+        apply_item_socketed_jewel(env, doc, &set.slots, slot);
         if !slot_in_use(&slot.name, set.use_second_weapon_set) {
             continue;
         }
@@ -130,6 +131,30 @@ pub(super) fn finalize_bonded_items(
         }
         let base = find_base(data, &item.item);
         finalize_item(env, &item.slot, &item.item, base, &item.ctx, &item.locals);
+    }
+}
+
+/// Applies the jewel of a `<slot> Jewel Socket <n>` slot if the item in the parent slot has at
+/// least `n` jewel sockets (`CalcSetup.lua:1445-1453`).
+fn apply_item_socketed_jewel(
+    env: &mut Env,
+    doc: &BuildDocument,
+    slots: &[SlotAssignment],
+    slot: &SlotAssignment,
+) {
+    let Some((parent, number)) = slot.name.split_once(" Jewel Socket ") else {
+        return;
+    };
+    let Ok(number) = number.parse::<u32>() else {
+        return;
+    };
+    let parent_sockets = slots
+        .iter()
+        .find(|s| s.name == parent)
+        .and_then(|s| doc.items.iter().find(|i| i.id == s.item_id))
+        .map_or(0, |raw| read_item(raw).jewel_sockets);
+    if number <= parent_sockets {
+        apply_jewel(env, doc, slot.item_id);
     }
 }
 

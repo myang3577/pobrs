@@ -23,18 +23,23 @@ const MINION_LIMITS: [&str; 10] = [
     "WolfLimit",
 ];
 
-/// Records the minion limit of a skill that summons minions (`CalcPerform.lua:1351-1353`).
+/// Records the minion limit of a skill that summons minions (`CalcPerform.lua:1351-1353`). The
+/// first skill of each limit type wins, as upstream counts each type once.
 pub(in crate::calc) fn collect_minion_limits(
     env: &Env,
+    skill_mods: &[Mod],
     skill_db: &ModDB<'_>,
     cfg: &EvalConfig,
     limits: &mut MinionLimits,
 ) {
+    // Only the skill's own modifiers identify a summoner; a global player modifier must not.
+    let mut own = ModDB::new();
+    own.add_list(skill_mods);
     for name in MINION_LIMITS {
-        let base = skill_db.sum(ModType::Base, &[name], cfg);
-        if base == 0.0 {
+        if limits.contains_key(name) || own.sum(ModType::Base, &[name], cfg) == 0.0 {
             continue;
         }
+        let base = skill_db.sum(ModType::Base, &[name], cfg);
         let limit = if let Some(ModValue::Number(value)) = env.db.override_val(&[name], cfg) {
             value
         } else {
@@ -43,18 +48,38 @@ pub(in crate::calc) fn collect_minion_limits(
                 * skill_db.more(&[name], cfg);
             scaled * skill_db.more(&["ActiveMinionLimit"], cfg)
         };
-        let entry = limits.entry(name).or_insert(0.0);
-        *entry = entry.max(limit.floor());
+        limits.insert(name, limit.floor());
     }
 }
 
-/// Counts each minion type once for the minions in the presence of the player.
+fn combat_mod(name: &str, mod_type: ModType, value: f64) -> Mod {
+    Mod::number(name, mod_type, value).with_tag(ModTag::Condition {
+        var: "Combat".to_owned(),
+        neg: false,
+    })
+}
+
+/// Counts each minion type once for the minions in the presence of the player. The
+/// `multiplierSummonedMinion` and `multiplierMinionsInPresence` options override the counts
+/// (`ConfigOptions.lua:1041-1045`).
 pub(in crate::calc) fn apply_minion_limits(env: &mut Env, limits: MinionLimits) {
     for limit in limits.into_values() {
         env.db.add_list(&[
-            Mod::number("Multiplier:SummonedMinion", ModType::Base, limit),
-            Mod::number("Multiplier:MinionPresenceCount", ModType::Base, limit),
+            combat_mod("Multiplier:SummonedMinion", ModType::Base, limit),
+            combat_mod("Multiplier:MinionPresenceCount", ModType::Base, limit),
         ]);
+    }
+    for (option, name) in [
+        ("multiplierSummonedMinion", "Multiplier:SummonedMinion"),
+        (
+            "multiplierMinionsInPresence",
+            "Multiplier:MinionPresenceCount",
+        ),
+    ] {
+        if let Some(count) = env.config.number(option) {
+            env.db
+                .add_list(&[combat_mod(name, ModType::Override, count)]);
+        }
     }
 }
 

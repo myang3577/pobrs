@@ -29,8 +29,11 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
             _ => ModType::Inc,
         };
         let source = entry.source_mod.source.clone().unwrap_or_default();
-        env.enemy_db
-            .add_mod(Mod::number(name, mod_type, *value).with_source(&source));
+        let mut enemy_mod = Mod::number(name, mod_type, *value).with_source(&source);
+        if let Some(ModValue::Text(var)) = inner.get("condition") {
+            enemy_mod = enemy_mod.with_tag(ModTag::condition(var));
+        }
+        env.enemy_db.add_mod(enemy_mod);
     }
     // `CalcSetup.lua:87`: the Blind flag follows the Blinded condition, set by config or modifiers.
     env.enemy_db.add_mod(
