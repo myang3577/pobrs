@@ -208,7 +208,8 @@ fn collect_group<'a>(
     out
 }
 
-fn slot_in_active_set(slot: Option<&str>, use_second_weapon_set: bool) -> bool {
+/// Returns `true` when the socket group slot belongs to the active weapon set.
+pub(in crate::calc) fn slot_in_active_set(slot: Option<&str>, use_second_weapon_set: bool) -> bool {
     let Some(slot) = slot else {
         return true;
     };
@@ -222,18 +223,22 @@ fn slot_in_active_set(slot: Option<&str>, use_second_weapon_set: bool) -> bool {
     is_swap.is_none_or(|swap| swap == use_second_weapon_set)
 }
 
+/// Returns `true` when the active item set uses the second weapon set.
+pub(in crate::calc) fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDocument) -> bool {
+    doc.item_sets
+        .iter()
+        .find(|set| set.id == doc.active_item_set)
+        .or_else(|| doc.item_sets.first())
+        .is_some_and(|set| set.use_second_weapon_set)
+}
+
 /// Collects the enabled groups of the active skill set, including gem level and quality bonuses.
 pub(in crate::calc) fn enabled_groups<'a>(
     doc: &pob_core::build_xml::BuildDocument,
     data: &'a GameDataBundle,
     db: &dyn ModStore,
 ) -> Vec<GemGroup<'a>> {
-    let use_second = doc
-        .item_sets
-        .iter()
-        .find(|set| set.id == doc.active_item_set)
-        .or_else(|| doc.item_sets.first())
-        .is_some_and(|set| set.use_second_weapon_set);
+    let use_second = use_second_weapon_set(doc);
     let set = doc
         .skill_sets
         .iter()

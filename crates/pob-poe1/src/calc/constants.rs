@@ -153,6 +153,10 @@ fn seed_charges(db: &mut ModDB<'_>) {
     for charge in ["Power", "Frenzy", "Endurance"] {
         add(db, &format!("{charge}ChargesMax"), ModType::Base, 3.0, None);
     }
+    // `maximum_righteous_charges` and `maximum_blood_scythe_charges` character constants.
+    for charge in ["Inspiration", "Blood"] {
+        add(db, &format!("{charge}ChargesMax"), ModType::Base, 5.0, None);
+    }
     add(
         db,
         "CritChance",

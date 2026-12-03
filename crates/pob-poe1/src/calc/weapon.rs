@@ -8,6 +8,11 @@ use super::modlib::round;
 /// Damage types in `dmgTypeList` order.
 pub(super) const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 
+/// Returns `true` for the elemental damage types.
+pub(super) fn is_elemental(kind: &str) -> bool {
+    matches!(kind, "Lightning" | "Cold" | "Fire")
+}
+
 /// Local weapon values after item modifiers.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct WeaponData {
