@@ -3,7 +3,7 @@
 use pob_core::mod_db::{ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag};
 
 use super::scan::{Captures, cut, find_template, scan};
-use super::spec::{AuraWrap, FlagEntry as F, TagSpec as T};
+use super::spec::{AuraWrap, FlagEntry as F, TagSpec as T, skill_type};
 
 /// A tag phrase found in the line.
 pub(super) struct TagMatch {
@@ -15,6 +15,9 @@ pub(super) struct TagMatch {
     pub rest: String,
 }
 
+const MAIN_HAND_ATTACK: &[T] = &[T::Cond("MainHandAttack"), T::Skill(skill_type::ATTACK)];
+const OFF_HAND_ATTACK: &[T] = &[T::Cond("OffHandAttack"), T::Skill(skill_type::ATTACK)];
+
 /// Phrases with fixed tags.
 pub(super) static TAGS: &[F] = &[
     F::flag("on enemies"),
@@ -25,7 +28,13 @@ pub(super) static TAGS: &[F] = &[
     F::flag("while at minimum endurance charges")
         .tags(&[T::MultAtMost("RemovableEnduranceCharge", 0.0)]),
     F::flag("while at maximum endurance charges").tags(&[T::Cond("HaveMaximumEnduranceCharges")]),
-    F::flag("with offhand").tags(&[T::Cond("OffHandAttack")]),
+    F::flag("with main hand").tags(MAIN_HAND_ATTACK),
+    F::flag("main hand").tags(MAIN_HAND_ATTACK),
+    F::flag("with off hand").tags(OFF_HAND_ATTACK),
+    F::flag("with offhand").tags(OFF_HAND_ATTACK),
+    F::flag("off hand").tags(OFF_HAND_ATTACK),
+    F::flag("while wielding two different weapon types")
+        .tags(&[T::Cond("WieldingDifferentWeaponTypes")]),
     F::flag("during effect").tags(&[T::Cond("UsingFlask")]),
     F::flag("during flask effect").tags(&[T::Cond("UsingFlask")]),
     F::flag("during any flask effect").tags(&[T::Cond("UsingFlask")]),
@@ -220,8 +229,33 @@ fn affected_by(caps: &Captures) -> Vec<ModTag> {
             ..MultiplierThresholdTag::default()
         })];
     }
-    let name: String = raw.split_whitespace().map(first_upper).collect();
+    match raw {
+        "a herald" => return vec![ModTag::condition("AffectedByHerald")],
+        "a guard skill buff" => return vec![ModTag::condition("AffectedByGuardSkill")],
+        "a non-vaal guard skill" => {
+            return vec![ModTag::condition("AffectedByNonVaalGuardSkill")];
+        }
+        "aspect of the cat" => {
+            return affected_by_any(&["AffectedByCat'sStealth", "AffectedByCat'sAgility"]);
+        }
+        _ => {}
+    }
+    // Skill names keep `of` and `the` lowercase, as in `Purity of Fire`.
+    let name: String = raw
+        .split_whitespace()
+        .map(|word| match word {
+            "of" | "the" => word.to_owned(),
+            _ => first_upper(word),
+        })
+        .collect();
     vec![ModTag::condition(&format!("AffectedBy{name}"))]
+}
+
+fn affected_by_any(vars: &[&str]) -> Vec<ModTag> {
+    vec![ModTag::ConditionList {
+        var_list: vars.iter().map(|v| (*v).to_owned()).collect(),
+        neg: false,
+    }]
 }
 
 fn per_stat_div_actor(stat: &str, actor: &str, caps: &Captures) -> Vec<ModTag> {

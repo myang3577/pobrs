@@ -391,6 +391,15 @@ fn weapon_conditions(db: &mut ModDB<'_>, gear: &[SlotItem]) {
         let dual = off.is_some_and(|item| item.weapon.is_some());
         db.state.set_condition("DualWielding", dual);
     }
+    let off_weapon = off.and_then(|item| item.weapon.as_ref());
+    let counts_as_all = [main, off_weapon]
+        .into_iter()
+        .flatten()
+        .any(|w| w.counts_as_all_1h);
+    db.state.set_condition(
+        "WieldingDifferentWeaponTypes",
+        counts_as_all || weapon::wields_different_one_handed(main, off_weapon),
+    );
 }
 
 fn flag_name(flag: ModFlags) -> &'static str {

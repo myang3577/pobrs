@@ -113,28 +113,95 @@ fn dual_wield_only_requires_real_main_hand_weapon() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn weapon_range_takes_minimum_across_dual_wielded_hands() -> TestResult {
-    let bundle = data()?;
-    // Add a MeleeSingleTarget skill and a shorter off-hand weapon (range 9 vs Rusted Sword 11).
-    let mut bundle_val = serde_json::to_value(&bundle)?;
-    let mut short_sword = bundle_val["bases"][5].clone();
-    short_sword["name"] = json!("Short Claw");
-    short_sword["item_type"] = json!("Claw");
-    short_sword["weapon"]["range"] = json!(9);
+fn calculate_with_skill(
+    bundle: &pob_data_gen::game_data::GameDataBundle,
+    gear: &[Gear],
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let spec = Spec {
+        gear,
+        skill: true,
+        ..Spec::default()
+    };
+    Ok(calculate_build_with_constants(
+        &build_xml(&spec)?,
+        &tree(&[START_NODE])?,
+        bundle,
+        Some(&constants()?),
+    )?)
+}
+
+/// The test data with a `Short Claw` base. `range` replaces the weapon range of the claw.
+fn bundle_with_claw(
+    range: Option<u32>,
+    melee_single_target: bool,
+) -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle_val = serde_json::to_value(data()?)?;
+    let mut claw = bundle_val["bases"][5].clone();
+    claw["name"] = json!("Short Claw");
+    claw["item_type"] = json!("Claw");
+    if let Some(range) = range {
+        claw["weapon"]["range"] = json!(range);
+    }
     bundle_val["bases"]
         .as_array_mut()
         .ok_or("bases array")?
-        .push(short_sword);
-    for skill in bundle_val["skills"].as_array_mut().ok_or("skills array")? {
-        if skill["id"] == "TestStrike" {
-            skill["skill_types"]
-                .as_array_mut()
-                .ok_or("skill_types")?
-                .push(json!("MeleeSingleTarget"));
+        .push(claw);
+    if melee_single_target {
+        for skill in bundle_val["skills"].as_array_mut().ok_or("skills array")? {
+            if skill["id"] == "TestStrike" {
+                skill["skill_types"]
+                    .as_array_mut()
+                    .ok_or("skill_types")?
+                    .push(json!("MeleeSingleTarget"));
+            }
         }
     }
-    let bundle: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(bundle_val)?;
+    Ok(serde_json::from_value(bundle_val)?)
+}
+
+/// Attack speed of a dual wielded `TestStrike` with a sword and a claw and the given mod lines.
+fn dual_wield_speed(lines: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
+    let bundle = bundle_with_claw(None, false)?;
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &[]),
+        },
+        Gear {
+            slot: "Weapon 2",
+            text: item("Short Claw", &[]),
+        },
+        Gear {
+            slot: "Body Armour",
+            text: item("Heavy Plate", lines),
+        },
+    ];
+    let out = calculate_with_skill(&bundle, &gear)?;
+    Ok(out.stat("Speed"))
+}
+
+#[test]
+fn off_hand_speed_needs_two_different_one_handed_weapon_types() -> TestResult {
+    let plain = dual_wield_speed(&[])?;
+    let boosted = dual_wield_speed(&[
+        "30% increased Off Hand Attack Speed while wielding two different Weapon Types",
+    ])?;
+    assert!(boosted > plain, "{boosted} <= {plain}");
+    Ok(())
+}
+
+#[test]
+fn action_speed_scales_the_speed_of_self_cast_attacks() -> TestResult {
+    let plain = dual_wield_speed(&[])?;
+    let hasted = dual_wield_speed(&["10% increased Action Speed"])?;
+    check_near(hasted / plain, 1.1);
+    Ok(())
+}
+
+#[test]
+fn weapon_range_takes_minimum_across_dual_wielded_hands() -> TestResult {
+    // A MeleeSingleTarget skill and a shorter off-hand weapon (range 9 vs Rusted Sword 11).
+    let bundle = bundle_with_claw(Some(9), true)?;
 
     let gear = [
         Gear {
@@ -146,17 +213,7 @@ fn weapon_range_takes_minimum_across_dual_wielded_hands() -> TestResult {
             text: item("Short Claw", &[]),
         },
     ];
-    let spec = Spec {
-        gear: &gear,
-        skill: true,
-        ..Spec::default()
-    };
-    let out = calculate_build_with_constants(
-        &build_xml(&spec)?,
-        &tree(&[START_NODE])?,
-        &bundle,
-        Some(&constants()?),
-    )?;
+    let out = calculate_with_skill(&bundle, &gear)?;
     // min(100, 11, 9) + 2 = 11.
     check_near(out.stat("WeaponRange"), 11.0);
     check_near(out.stat("WeaponRangeMetre"), 1.1);
