@@ -41,6 +41,12 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const MELEE_SINGLE_TARGET: u32 = 21;
     /// Vaal skills.
     pub(in crate::mod_parser) const VAAL: u32 = 38;
+    /// Travel skills.
+    pub(in crate::mod_parser) const TRAVEL: u32 = 79;
+    /// Skills with a duration.
+    pub(in crate::mod_parser) const DURATION: u32 = 9;
+    /// Skills that reserve mana or life.
+    pub(in crate::mod_parser) const HAS_RESERVATION: u32 = 12;
 }
 
 /// A tag described by constants.

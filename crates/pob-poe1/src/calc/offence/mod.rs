@@ -6,6 +6,7 @@
 mod ailments;
 mod conversion;
 mod costs;
+mod crit;
 mod cull;
 mod damage;
 mod dot;
@@ -20,6 +21,7 @@ mod weapon_types;
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
+use self::crit::{Crit, crit};
 use self::dot::DOT_DPS_CAP;
 use self::skill::MainSkill;
 use super::buffs::gems;
@@ -63,98 +65,6 @@ fn speed(
         1.0 / final_speed
     };
     (final_speed, time, cast_rate)
-}
-
-/// Critical strike chances of a skill at each stage of `CalcOffence`, before the hit chance
-/// applies, and the critical strike multiplier.
-struct Crit {
-    /// Chance before luck and bifurcation (`PreEffectiveCritChance`).
-    pre_effective: f64,
-    /// Chance after luck and before bifurcation (`PreBifurcateCritChance`).
-    pre_bifurcate: f64,
-    /// Chance after luck, bifurcation, and guaranteed critical strikes on every Nth use.
-    chance: f64,
-    multiplier: f64,
-}
-
-/// Applies `CritChanceLucky`, `BifurcateCrit`, and `EveryNUseCrit` to the critical strike chance
-/// (`CalcOffence.lua` "`CritChance`" section). Returns the chances after luck and after all steps.
-fn crit_rolls(
-    db: &dyn ModStore,
-    env: &Env<'_>,
-    cfg: &EvalConfig,
-    pre_effective: f64,
-) -> (f64, f64) {
-    let mut rolls = u32::from(db.flag(&["CritChanceLucky"], cfg));
-    if db.flag(&["ExtremeLuck"], cfg) {
-        rolls *= 2;
-    }
-    let mut chance = pre_effective;
-    if rolls != 0 {
-        let p = chance / 100.0;
-        chance = if env.db.flag(&["Unexciting"], &EvalConfig::default()) {
-            // Rolls three times and keeps the median result.
-            3.0 * p * p - 2.0 * p * p * p
-        } else {
-            1.0 - (1.0 - p).powi(i32::try_from(rolls + 1).unwrap_or(i32::MAX))
-        } * 100.0;
-    }
-    let pre_bifurcate = chance;
-    if db.flag(&["BifurcateCrit"], cfg) {
-        chance = (1.0 - (1.0 - chance / 100.0).powi(2)) * 100.0;
-    }
-    for (flag, uses) in [
-        ("Every3UseCrit", 3.0),
-        ("Every5UseCrit", 5.0),
-        ("Every6UseCrit", 6.0),
-    ] {
-        if db.flag(&[flag], cfg) {
-            chance = ((uses - 1.0) * chance + 100.0) / uses;
-        }
-    }
-    (pre_bifurcate, chance)
-}
-
-fn crit(db: &dyn ModStore, skill: &MainSkill<'_>, env: &Env<'_>, cfg: &EvalConfig) -> Option<Crit> {
-    if db.flag(&["NeverCrit"], cfg) {
-        return None;
-    }
-    let base = skill.base_crit(env);
-    let enemy = EvalConfig::default();
-    let added = db.sum(ModType::Base, &["CritChance"], cfg)
-        + env.enemy_db.sum(ModType::Base, &["SelfCritChance"], &enemy);
-    let inc = db.sum(ModType::Inc, &["CritChance"], cfg)
-        + env.enemy_db.sum(ModType::Inc, &["SelfCritChance"], &enemy);
-    let more = db.more(&["CritChance"], cfg) * env.enemy_db.more(&["SelfCritChance"], &enemy);
-    let cap = db
-        .sum(ModType::Base, &["CritChanceCap"], &EvalConfig::default())
-        .max(0.0);
-    let chance = (round((base + added) * (1.0 + inc / 100.0) * more * 100.0) / 100.0).min(cap);
-    let chance = if base + added > 0.0 {
-        chance.max(0.0)
-    } else {
-        chance
-    };
-    let (pre_bifurcate, effective) = crit_rolls(db, env, cfg, chance);
-    let crit_mult = if db.flag(&["NoCritMultiplier"], cfg) {
-        1.0
-    } else if let Some(multi_override) = db
-        .override_val(&["CritMultiplier"], cfg)
-        .and_then(|v| v.as_number())
-    {
-        1.0 + ((multi_override - 100.0) / 100.0).max(0.0)
-    } else {
-        let mut extra = db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0;
-        extra *= (1.0 + db.sum(ModType::Inc, &["CritMultiplier"], cfg) / 100.0)
-            * db.more(&["CritMultiplier"], cfg);
-        1.0 + extra.max(0.0)
-    };
-    Some(Crit {
-        pre_effective: chance,
-        pre_bifurcate,
-        chance: effective,
-        multiplier: crit_mult,
-    })
 }
 
 /// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.
@@ -254,7 +164,7 @@ fn hit_pass(
         };
         db.state.set_condition(cond, acc > life);
     }
-    let crit = crit(db, skill, env, cfg).unwrap_or(Crit {
+    let crit = crit(db, skill, env, cfg, accuracy_chance).unwrap_or(Crit {
         pre_effective: 0.0,
         pre_bifurcate: 0.0,
         chance: 0.0,

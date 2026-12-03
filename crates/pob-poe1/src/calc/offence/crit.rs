@@ -1,0 +1,238 @@
+//! Critical strike chance and multiplier of the main skill (`CalcOffence.lua` "`CritChance`" and
+//! "`CritMultiplier`" sections).
+
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+
+use super::super::modlib::round;
+use super::super::setup::Env;
+use super::MainSkill;
+
+/// Critical strike chances of a skill at each stage of `CalcOffence`, before the hit chance
+/// applies, and the critical strike multiplier.
+pub(super) struct Crit {
+    /// Chance before luck and bifurcation (`PreEffectiveCritChance`).
+    pub(super) pre_effective: f64,
+    /// Chance after luck and before bifurcation (`PreBifurcateCritChance`).
+    pub(super) pre_bifurcate: f64,
+    /// Chance after luck, bifurcation, and guaranteed critical strikes on every Nth use.
+    pub(super) chance: f64,
+    pub(super) multiplier: f64,
+}
+
+/// Applies `CritChanceLucky`, `BifurcateCrit`, and `EveryNUseCrit` to the critical strike chance
+/// (`CalcOffence.lua` "`CritChance`" section). Returns the chances after luck and after all
+/// steps, and the share of uses that roll for a critical strike (`Every3UseCrit` and so on).
+fn crit_rolls(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    unexciting: bool,
+    pre_effective: f64,
+) -> (f64, f64, f64) {
+    let mut rolls = u32::from(db.flag(&["CritChanceLucky"], cfg));
+    if db.flag(&["ExtremeLuck"], cfg) {
+        rolls *= 2;
+    }
+    let mut chance: f64 = pre_effective;
+    if rolls != 0 {
+        let p = chance / 100.0;
+        chance = if unexciting {
+            // Rolls three times and keeps the median result.
+            3.0 * p * p - 2.0 * p * p * p
+        } else {
+            1.0 - (1.0 - p).powi(i32::try_from(rolls + 1).unwrap_or(i32::MAX))
+        } * 100.0;
+    }
+    let pre_bifurcate = chance;
+    if db.flag(&["BifurcateCrit"], cfg) {
+        chance = (1.0 - (1.0 - chance / 100.0).powi(2)) * 100.0;
+    }
+    let mut use_chance: f64 = 1.0;
+    for (flag, uses) in [
+        ("Every3UseCrit", 3.0),
+        ("Every5UseCrit", 5.0),
+        ("Every6UseCrit", 6.0),
+    ] {
+        if db.flag(&[flag], cfg) {
+            chance = ((uses - 1.0) * chance + 100.0) / uses;
+            // Guaranteed critical strikes do not roll, so they cannot bifurcate.
+            use_chance *= (uses - 1.0) / uses;
+        }
+    }
+    (pre_bifurcate, chance, use_chance)
+}
+
+/// `SelfCritChance` base, increased, and more modifiers of the enemy (for example Brittle), which
+/// add to the critical strike chance of hits against it.
+fn self_crit_mods(enemy_db: &dyn ModStore) -> (f64, f64, f64) {
+    let cfg = EvalConfig::default();
+    (
+        enemy_db.sum(ModType::Base, &["SelfCritChance"], &cfg),
+        enemy_db.sum(ModType::Inc, &["SelfCritChance"], &cfg),
+        enemy_db.more(&["SelfCritChance"], &cfg),
+    )
+}
+
+/// Critical strike chance in percent: `(base + added) * (1 + inc / 100) * more`, rounded to two
+/// places and capped. A positive total chance never drops below zero.
+fn scaled_chance(base: f64, added: f64, inc: f64, more: f64, cap: f64) -> f64 {
+    let chance = (round((base + added) * (1.0 + inc / 100.0) * more * 100.0) / 100.0).min(cap);
+    if base + added > 0.0 {
+        chance.max(0.0)
+    } else {
+        chance
+    }
+}
+
+/// Share of critical strikes that bifurcate (`conditionalBifurcateChance`): the chance that both
+/// rolls succeed, over the effective critical strike chance. Chances are in percent.
+fn bifurcate_share(pre_bifurcate: f64, use_chance: f64, effective_chance: f64) -> f64 {
+    if effective_chance > 0.0 {
+        pre_bifurcate * pre_bifurcate / 100.0 * use_chance / effective_chance
+    } else {
+        0.0
+    }
+}
+
+pub(super) fn crit(
+    db: &dyn ModStore,
+    skill: &MainSkill<'_>,
+    env: &Env<'_>,
+    cfg: &EvalConfig,
+    accuracy_chance: f64,
+) -> Option<Crit> {
+    if db.flag(&["NeverCrit"], cfg) {
+        return None;
+    }
+    let (self_base, self_inc, self_more) = self_crit_mods(&env.enemy_db);
+    let added = db.sum(ModType::Base, &["CritChance"], cfg) + self_base;
+    let inc = db.sum(ModType::Inc, &["CritChance"], cfg) + self_inc;
+    let more = db.more(&["CritChance"], cfg) * self_more;
+    let cap = db
+        .sum(ModType::Base, &["CritChanceCap"], &EvalConfig::default())
+        .max(0.0);
+    let chance = scaled_chance(skill.base_crit(env), added, inc, more, cap);
+    let (pre_bifurcate, effective, use_chance) = crit_rolls(
+        db,
+        cfg,
+        env.db.flag(&["Unexciting"], &EvalConfig::default()),
+        chance,
+    );
+    let crit_mult = if db.flag(&["NoCritMultiplier"], cfg) {
+        1.0
+    } else {
+        let mut extra = if let Some(multi_override) = db
+            .override_val(&["CritMultiplier"], cfg)
+            .and_then(|v| v.as_number())
+        {
+            ((multi_override - 100.0) / 100.0).max(0.0)
+        } else {
+            let base = db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0;
+            let scaled = base
+                * (1.0 + db.sum(ModType::Inc, &["CritMultiplier"], cfg) / 100.0)
+                * db.more(&["CritMultiplier"], cfg);
+            scaled.max(0.0)
+        };
+        // A second roll adds the extra damage again (`CritBifurcates`, `CalcOffence.lua:3263`).
+        let chance_override = db
+            .override_val(&["CritChance"], cfg)
+            .and_then(|v| v.as_number());
+        let effective_chance = effective * accuracy_chance / 100.0;
+        if db.flag(&["BifurcateCrit"], cfg) && chance_override != Some(100.0) {
+            extra += bifurcate_share(pre_bifurcate, use_chance, effective_chance) * extra;
+        }
+        1.0 + extra
+    };
+    Some(Crit {
+        pre_effective: chance,
+        pre_bifurcate,
+        chance: effective,
+        multiplier: crit_mult,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{Mod, ModDB};
+
+    use super::*;
+
+    fn rolls(flags: &[&str], unexciting: bool, chance: f64) -> (f64, f64, f64) {
+        let mut db = ModDB::new();
+        for flag in flags {
+            db.add_mod(Mod::flag(flag));
+        }
+        crit_rolls(&db, &EvalConfig::default(), unexciting, chance)
+    }
+
+    fn close(actual: f64, expected: f64) {
+        assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+    }
+
+    #[test]
+    fn every_nth_use_crit_guarantees_one_use_in_n() {
+        for (flag, uses) in [
+            ("Every3UseCrit", 3.0),
+            ("Every5UseCrit", 5.0),
+            ("Every6UseCrit", 6.0),
+        ] {
+            let (pre, chance, use_chance) = rolls(&[flag], false, 20.0);
+            close(pre, 20.0);
+            close(chance, ((uses - 1.0) * 20.0 + 100.0) / uses);
+            close(use_chance, (uses - 1.0) / uses);
+        }
+    }
+
+    #[test]
+    fn every_nth_use_crit_flags_stack() {
+        let (_, chance, use_chance) = rolls(&["Every3UseCrit", "Every6UseCrit"], false, 0.0);
+        // 0 -> 100/3 -> (5 * 100/3 + 100) / 6
+        close(chance, (5.0 * 100.0 / 3.0 + 100.0) / 6.0);
+        close(use_chance, 2.0 / 3.0 * 5.0 / 6.0);
+    }
+
+    #[test]
+    fn bifurcation_rolls_twice_after_luck() {
+        let (pre, chance, use_chance) = rolls(&["CritChanceLucky", "BifurcateCrit"], false, 20.0);
+        close(pre, 36.0);
+        close(chance, (1.0 - 0.64 * 0.64) * 100.0);
+        close(use_chance, 1.0);
+    }
+
+    #[test]
+    fn unexciting_keeps_the_median_of_three_rolls() {
+        let (pre, _, _) = rolls(&["CritChanceLucky"], true, 20.0);
+        close(pre, (3.0 * 0.04 - 2.0 * 0.008) * 100.0);
+    }
+
+    #[test]
+    fn extreme_luck_doubles_the_rolls() {
+        close(
+            rolls(&["CritChanceLucky", "ExtremeLuck"], false, 20.0).0,
+            48.8,
+        );
+        // Luck is required: the flag alone does nothing.
+        close(rolls(&["ExtremeLuck"], false, 20.0).0, 20.0);
+    }
+
+    #[test]
+    fn enemy_self_crit_chance_adds_base_inc_and_more() {
+        let mut enemy = ModDB::new();
+        enemy.add_mod(Mod::number("SelfCritChance", ModType::Base, 10.0));
+        enemy.add_mod(Mod::number("SelfCritChance", ModType::Inc, 50.0));
+        enemy.add_mod(Mod::number("SelfCritChance", ModType::More, 20.0));
+        let (base, inc, more) = self_crit_mods(&enemy);
+        assert_eq!((base, inc), (10.0, 50.0));
+        close(more, 1.2);
+        // Player base 5 and added 0, combined with the enemy terms: (5 + 10) * 1.5 * 1.2.
+        close(scaled_chance(5.0, base, inc, more, 95.0), 27.0);
+        close(scaled_chance(5.0, base, inc, more, 20.0), 20.0);
+    }
+
+    #[test]
+    fn bifurcate_share_uses_the_pre_bifurcate_chance() {
+        // 50% pre-bifurcate: 25% of hits crit twice, of 75% effective crits.
+        close(bifurcate_share(50.0, 1.0, 75.0), 1.0 / 3.0);
+        close(bifurcate_share(50.0, 2.0 / 3.0, 75.0), 2.0 / 9.0);
+        close(bifurcate_share(50.0, 1.0, 0.0), 0.0);
+    }
+}

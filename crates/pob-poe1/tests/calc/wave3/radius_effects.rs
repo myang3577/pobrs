@@ -233,18 +233,48 @@ fn high_precision_base_mods_keep_two_places_when_a_jewel_scales_them() -> TestRe
     Ok(())
 }
 
+const FORBIDDEN_PAIR: &str = "Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flesh\n\
+                              Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flame";
+
+fn ngamahu_delta(header: &str, nodes: &[u32]) -> Result<(f64, f64), Box<dyn std::error::Error>> {
+    let base = [1, 10, 11, 12, 13, 14];
+    let with = Scenario {
+        lines: FORBIDDEN_PAIR,
+        header,
+        nodes,
+        ..Scenario::default()
+    };
+    delta(&with, &base)
+}
+
 #[test]
 fn ngamahu_grants_strength_to_nodes_in_range_of_non_unique_jewels() -> TestResult {
-    let lines = "Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flesh\n\
-                 Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flame";
-    let nodes = [1, 10, 11, 12, 13, 14];
+    // Nodes 11, 12 and 13 are inside the large radius and each grants +4 Strength. Node 14 is
+    // outside it.
+    let (strength, dexterity) = ngamahu_delta("Requires Class Marauder", &[1, 10, 11, 12, 13, 14])?;
+    assert_eq!((strength, dexterity), (12.0, 0.0));
+    Ok(())
+}
+
+#[test]
+fn forbidden_pair_of_another_class_does_not_grant_ngamahu() -> TestResult {
+    let (strength, dexterity) = ngamahu_delta("Requires Class Witch", &[1, 10, 11, 12, 13, 14])?;
+    assert_eq!((strength, dexterity), (0.0, 0.0));
+    // Without a class requirement the condition never matches either (`CalcSetup.lua:1450`).
+    let (strength, _) = ngamahu_delta("", &[1, 10, 11, 12, 13, 14])?;
+    assert_eq!(strength, 0.0);
+    Ok(())
+}
+
+#[test]
+fn ngamahu_allocated_on_the_tree_grants_strength_without_forbidden_jewels() -> TestResult {
+    let nodes = [1, 10, 11, 12, 13, 14, 25];
     let with = Scenario {
-        lines,
+        // Any non-unique jewel works. The node itself grants the radius function.
+        lines: "+5 to maximum Life",
         nodes: &nodes,
         ..Scenario::default()
     };
-    // Nodes 11, 12 and 13 are inside the large radius and each grants +4 Strength. Node 14 is
-    // outside it.
     let (strength, dexterity) = delta(&with, &nodes)?;
     assert_eq!((strength, dexterity), (12.0, 0.0));
     Ok(())

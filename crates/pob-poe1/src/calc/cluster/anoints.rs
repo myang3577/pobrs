@@ -1,13 +1,14 @@
 //! Tree node indexing, stat-line parsing, and item anoints (`Allocates <Notable>`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use pob_core::mod_db::{Mod, ModDB, ModStore};
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::mod_db::{ModDB, ModStore};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::super::gear::{SlotItem, active_item_lines};
+use super::super::gear::{active_item_lines, equipped};
 use super::strip_prefix_ci;
-use crate::item::ParsedItem;
+use crate::item::{ParseOptions, ParsedItem};
 use crate::mod_parser::{ModParser, parse_stats_strings};
 
 pub(super) struct NodeIndex<'a> {
@@ -46,46 +47,109 @@ pub(super) fn add_node_stats(
     db.scale_add_list(&mods, scale);
 }
 
+/// Nodes that item lines allocate: anoints (`Allocates <Notable>`) and the ascendancy notable of a
+/// Forbidden Flame/Flesh pair. The pair only counts when both jewels require the character class
+/// (`CalcSetup.lua:1442-1454`).
+pub(in crate::calc) fn granted_nodes<'a>(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    tree: &'a PassiveTreeData,
+    class_name: &str,
+    options: &ParseOptions,
+    ignore_jewel_limits: bool,
+) -> Vec<&'a TreeNode> {
+    let items: Vec<ParsedItem> = equipped(doc, spec, options, ignore_jewel_limits)
+        .into_iter()
+        .map(|(_, raw)| ParsedItem::from_raw_item(raw, options))
+        .collect();
+    granted_from_items(&index_tree_nodes(tree), class_name, &items)
+}
+
+/// One `Allocates <Notable>` line of an item.
+enum Allocation {
+    /// Anoint of a regular or ascendancy notable.
+    Anoint(String),
+    /// Half of a Forbidden Flesh and Forbidden Flame pair.
+    Flesh(String),
+    Flame(String),
+}
+
+fn allocations(parsed: &ParsedItem) -> Vec<Allocation> {
+    const FLESH: &str = " if you have the matching modifier on forbidden flesh";
+    const FLAME: &str = " if you have the matching modifier on forbidden flame";
+    let parse = |line: String| {
+        let rest = strip_prefix_ci(line.trim(), "Allocates ")?.to_ascii_lowercase();
+        if let Some(name) = rest.strip_suffix(FLESH) {
+            Some(Allocation::Flesh(name.trim().to_owned()))
+        } else if let Some(name) = rest.strip_suffix(FLAME) {
+            Some(Allocation::Flame(name.trim().to_owned()))
+        } else {
+            (!rest.contains(" if you have ")).then_some(Allocation::Anoint(rest))
+        }
+    };
+    active_item_lines(parsed)
+        .into_iter()
+        .filter_map(parse)
+        .collect()
+}
+
+/// Names and required class of one side of a Forbidden pair.
+#[derive(Default)]
+struct ForbiddenSide<'a> {
+    names: BTreeSet<String>,
+    class: Option<&'a str>,
+}
+
+fn granted_from_items<'a>(
+    nodes: &NodeIndex<'a>,
+    class_name: &str,
+    items: &[ParsedItem],
+) -> Vec<&'a TreeNode> {
+    let (mut flesh, mut flame) = (ForbiddenSide::default(), ForbiddenSide::default());
+    let mut granted = Vec::new();
+    for parsed in items {
+        let class = parsed.class_restriction.as_deref();
+        for allocation in allocations(parsed) {
+            match allocation {
+                Allocation::Flesh(name) => {
+                    flesh.names.insert(name);
+                    flesh.class = class;
+                }
+                Allocation::Flame(name) => {
+                    flame.names.insert(name);
+                    flame.class = class;
+                }
+                Allocation::Anoint(name) => granted.extend(
+                    nodes
+                        .regular
+                        .get(&name)
+                        .or_else(|| nodes.ascendancy.get(&name)),
+                ),
+            }
+        }
+    }
+    if flesh.class == Some(class_name) && flame.class == Some(class_name) {
+        granted.extend(
+            flesh
+                .names
+                .intersection(&flame.names)
+                .filter_map(|name| nodes.ascendancy.get(name)),
+        );
+    }
+    granted
+}
+
+/// Adds the stats of granted nodes that the tree does not already allocate.
 pub(super) fn apply_anoints(
     db: &mut ModDB<'static>,
     parser: &mut ModParser,
     alloc_nodes: &HashSet<u32>,
-    nodes: &NodeIndex<'_>,
-    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+    granted: &[&TreeNode],
 ) {
     let mut applied: HashSet<u32> = alloc_nodes.clone();
-    let mut flesh: HashSet<String> = HashSet::new();
-    let mut flame: HashSet<String> = HashSet::new();
-    for (_, parsed, _) in entries {
-        for line in active_item_lines(parsed) {
-            let Some(rest) = strip_prefix_ci(line.trim(), "Allocates ") else {
-                continue;
-            };
-            let rest_lower = rest.to_ascii_lowercase();
-            if let Some(name) =
-                rest_lower.strip_suffix(" if you have the matching modifier on forbidden flesh")
-            {
-                flesh.insert(name.trim().to_owned());
-            } else if let Some(name) =
-                rest_lower.strip_suffix(" if you have the matching modifier on forbidden flame")
-            {
-                flame.insert(name.trim().to_owned());
-            } else if !rest_lower.contains(" if you have ")
-                && let Some(node) = nodes
-                    .regular
-                    .get(&rest_lower)
-                    .or_else(|| nodes.ascendancy.get(&rest_lower))
-                && applied.insert(node.id)
-            {
-                // Upstream adds anointed nodes to the allocated nodes, so they read as tree mods.
-                add_node_stats(db, parser, &format!("Tree:{}", node.name), &node.stats, 1.0);
-            }
-        }
-    }
-    for name in flesh.intersection(&flame) {
-        if let Some(node) = nodes.ascendancy.get(name)
-            && applied.insert(node.id)
-        {
+    for node in granted {
+        if applied.insert(node.id) {
+            // Upstream adds anointed nodes to the allocated nodes, so they read as tree mods.
             add_node_stats(db, parser, &format!("Tree:{}", node.name), &node.stats, 1.0);
         }
     }

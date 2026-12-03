@@ -444,17 +444,15 @@ fn p1_3_17_cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
         },
         Gear {
             slot: "Jewel 20",
-            text: item(
-                "Crimson Jewel",
-                &["Allocates Sanctuary if you have the matching modifier on Forbidden Flesh"],
-            ),
+            text: item("Crimson Jewel", &[])
+                .replace("Implicits: 0", "Requires Class Marauder\nImplicits: 0")
+                + "Allocates Sanctuary if you have the matching modifier on Forbidden Flesh",
         },
         Gear {
             slot: "Jewel 21",
-            text: item(
-                "Crimson Jewel",
-                &["Allocates Sanctuary if you have the matching modifier on Forbidden Flame"],
-            ),
+            text: item("Crimson Jewel", &[])
+                .replace("Implicits: 0", "Requires Class Marauder\nImplicits: 0")
+                + "Allocates Sanctuary if you have the matching modifier on Forbidden Flame",
         },
     ];
     let spec = Spec {
