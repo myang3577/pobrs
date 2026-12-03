@@ -452,6 +452,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_str_req_armour(lower))
         .or_else(|| parse_cooldown_not_consume(lower))
         .or_else(|| super::wordings::parse_wording(lower))
+        .or_else(|| super::projectiles::parse_projectile_line(lower))
         .or_else(|| super::defence::parse_defend_with_armour(lower))
         .or_else(|| super::defence::parse_defence_gain_as(lower))
 }

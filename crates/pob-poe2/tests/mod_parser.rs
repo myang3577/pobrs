@@ -260,7 +260,7 @@ fn parses_conditions() {
 
 #[test]
 fn reports_unparsed_remainder() {
-    let result = parse_mod("Bow Attacks fire an additional Arrow");
+    let result = parse_mod("Gain Tailwind on Skill use");
     assert_eq!(result.mods, [] as [Mod; 0]);
     assert!(result.unparsed_remainder.is_some());
     assert!(!result.is_complete());

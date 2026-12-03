@@ -1,0 +1,135 @@
+//! Recoup recovery from the damage taken in the hit simulation (`CalcDefence.lua:3442`).
+
+use pob_core::mod_db::ModStore;
+
+use super::{TYPE_COUNT, TYPE_NAMES, cfg, is_ele, number};
+use crate::calc::output::CalcOutput;
+use crate::calc::setup::Env;
+
+/// Resources that can have recoup, in upstream order.
+const RESOURCES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
+/// Default seconds of a pseudo recoup.
+const PSEUDO_SECONDS: f64 = 4.0;
+
+/// Recovery of the damage that a resource recoups, per damage type and in total.
+fn total_recoup(out: &CalcOutput, kind: &str, recoupable: &[f64; TYPE_COUNT]) -> f64 {
+    let all: f64 = recoupable.iter().sum();
+    let elemental: f64 = (0..TYPE_COUNT)
+        .filter(|idx| is_ele(*idx))
+        .map(|idx| recoupable[idx])
+        .sum();
+    let mut total = number(out, &format!("{kind}Recoup")) / 100.0 * all;
+    let elemental_rate = number(out, &format!("Elemental{kind}Recoup"));
+    if elemental_rate > 0.0 && elemental > 0.0 {
+        total += elemental_rate / 100.0 * elemental;
+    }
+    for (damage, amount) in TYPE_NAMES.iter().zip(recoupable) {
+        let rate = number(out, &format!("{damage}{kind}Recoup"));
+        if rate > 0.0 && *amount > 0.0 {
+            total += rate / 100.0 * amount;
+        }
+    }
+    total
+}
+
+fn pseudo_seconds(out: &CalcOutput, kind: &str) -> f64 {
+    out.number(&format!(
+        "PhysicalDamageMitigated{kind}PseudoRecoupDuration"
+    ))
+    .unwrap_or(PSEUDO_SECONDS)
+}
+
+/// Pseudo recoup that the regeneration of an earlier resource recovers as `target` as well
+/// (`<Source>RegenerationRecovers<Target>`). Returns the amount and the seconds. A later source
+/// replaces an earlier one.
+fn passed_on(env: &Env, out: &CalcOutput, raw: &[f64; 3], target: usize) -> Option<(f64, f64)> {
+    let c = cfg();
+    let to = RESOURCES[target];
+    let blocked = env.db.flag(
+        &[
+            &format!("UnaffectedBy{to}Regen"),
+            &format!("No{to}Regen"),
+            &format!("CannotGain{to}"),
+        ],
+        &c,
+    );
+    if blocked {
+        return None;
+    }
+    let mut found = None;
+    for (index, from) in RESOURCES[..target].iter().enumerate() {
+        if raw[index] != 0.0
+            && env
+                .db
+                .flag(&[&format!("{from}RegenerationRecovers{to}")], &c)
+        {
+            let rate = number(out, &format!("{to}RecoveryRateMod"))
+                / number(out, &format!("{from}RecoveryRateMod"));
+            found = Some((raw[index] * rate, pseudo_seconds(out, from)));
+        }
+    }
+    found
+}
+
+/// Writes the recoupable damage and the recoup recovery of every resource. `recoupable` is the
+/// damage the hit simulation took per damage type.
+pub(super) fn record_recoup(env: &Env, out: &mut CalcOutput, recoupable: &[f64; TYPE_COUNT]) {
+    for (damage, value) in TYPE_NAMES.iter().zip(recoupable) {
+        out.set(&format!("{damage}RecoupableDamageTaken"), *value);
+    }
+    let physical_mitigated = number(out, "NumberOfMitigatedDamagingHits")
+        * (number(out, "PhysicalTakenDamage") - number(out, "PhysicalTakenHit"));
+    let survival = number(out, "EHPSurvivalTime");
+    let c = cfg();
+    let raw: [f64; 3] = std::array::from_fn(|idx| {
+        number(
+            out,
+            &format!("PhysicalDamageMitigated{}PseudoRecoup", RESOURCES[idx]),
+        ) / 100.0
+            * physical_mitigated
+    });
+    for (index, kind) in RESOURCES.iter().enumerate() {
+        let time = if env
+            .db
+            .flag(&[&format!("4Second{kind}Recoup"), "4SecondRecoup"], &c)
+        {
+            4.0
+        } else {
+            8.0
+        };
+        let total = total_recoup(out, kind, recoupable);
+        let pseudo_time = pseudo_seconds(out, kind);
+        let pseudo = if env.db.flag(&[&format!("UnaffectedBy{kind}Regen")], &c) {
+            0.0
+        } else {
+            raw[index]
+        };
+        let extra = passed_on(env, out, &raw, index);
+        out.set(&format!("Total{kind}RecoupRecovery"), total);
+        out.set(&format!("Total{kind}PseudoRecoup"), pseudo);
+        let extra_of = |wait: f64| extra.map_or(0.0, |(amount, secs)| amount / (wait + secs));
+        out.set(
+            &format!("{kind}RecoupRecoveryMax"),
+            total / time + pseudo / pseudo_time + extra_of(0.0),
+        );
+        out.set(
+            &format!("{kind}RecoupRecoveryAvg"),
+            total / (survival + time) + pseudo / (survival + pseudo_time) + extra_of(survival),
+        );
+    }
+    record_net_life(out);
+}
+
+/// Net life recovery over time from enemy hits. Upstream also subtracts the life loss over time
+/// (`LifeLossLostMax`, `LifeLossLostAvg`), which the hit simulation does not track yet.
+fn record_net_life(out: &mut CalcOutput) {
+    let avg = number(out, "LifeRecoupRecoveryAvg");
+    if avg > 0.0 || number(out, "preventedLifeLossTotal") > 0.0 {
+        let max = number(out, "LifeRecoupRecoveryMax") - number(out, "LifeLossLostMax");
+        out.set("netLifeRecoupAndLossLostOverTimeMax", max);
+        out.set(
+            "netLifeRecoupAndLossLostOverTimeAvg",
+            avg - number(out, "LifeLossLostAvg"),
+        );
+    }
+}

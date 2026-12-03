@@ -4,9 +4,11 @@
 //! Special lines, skill names, per-stat tags, and most conditions are not ported yet. A line the
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
+mod ailment_names;
 mod defence;
 mod forms;
 mod gem_level;
+mod projectiles;
 mod scan;
 mod special;
 mod special_extra;
@@ -15,6 +17,7 @@ mod wordings;
 
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
 
+use ailment_names::AILMENT_NAMES;
 use forms::{Form, Parsed, parse_form};
 use gem_level::parse_gem_level_line;
 use scan::{scan, squash};
@@ -385,7 +388,7 @@ fn build_mods(parsed: Parsed) -> ParseResult {
     let Some((mod_type, value)) = typed_value(&form) else {
         return ParseResult::unparsed(&rest);
     };
-    let Some((entry, rest)) = scan(&rest, NAMES) else {
+    let Some((entry, rest)) = scan(&rest, AILMENT_NAMES).or_else(|| scan(&rest, NAMES)) else {
         return ParseResult::unparsed(&rest);
     };
     let mut mods = named_mods(entry, mod_type, value);

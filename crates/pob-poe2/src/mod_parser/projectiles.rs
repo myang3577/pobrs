@@ -1,0 +1,149 @@
+//! Additional projectile, arrow, pierce, and chain wordings (`ModParser.lua:4727`, `4927`, `5016`).
+
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
+
+use super::ParseResult;
+use crate::calc::skill_type_id;
+
+/// Fixed lines that add one projectile. Each entry has the flags and keyword flags of the mod.
+static ADDITIONAL_ONE: &[(&str, ModFlags, KeywordFlags)] = &[
+    (
+        "adds an additional arrow",
+        ModFlags::ATTACK,
+        KeywordFlags::NONE,
+    ),
+    (
+        "bow attacks fire an additional arrow",
+        ModFlags::NONE,
+        KeywordFlags::ARROW,
+    ),
+    (
+        "wand attacks fire an additional projectile",
+        ModFlags::WAND,
+        KeywordFlags::NONE,
+    ),
+    (
+        "skills fire an additional projectile",
+        ModFlags::NONE,
+        KeywordFlags::NONE,
+    ),
+    (
+        "spells fire an additional projectile",
+        ModFlags::SPELL,
+        KeywordFlags::NONE,
+    ),
+    (
+        "spells have an additional projectile",
+        ModFlags::SPELL,
+        KeywordFlags::NONE,
+    ),
+    (
+        "attacks fire an additional projectile",
+        ModFlags::ATTACK,
+        KeywordFlags::NONE,
+    ),
+];
+
+fn parsed(mods: Vec<Mod>) -> ParseResult {
+    ParseResult {
+        mods,
+        unparsed_remainder: None,
+    }
+}
+
+fn count(text: &str) -> Option<f64> {
+    text.parse::<f64>().ok().filter(|n| n.is_finite())
+}
+
+/// Parses the fixed wordings that add a number of projectiles.
+fn parse_additional_count(lower: &str) -> Option<ParseResult> {
+    if let Some((_, flags, keywords)) = ADDITIONAL_ONE.iter().find(|(text, ..)| *text == lower) {
+        return Some(parsed(vec![
+            Mod::number("ProjectileCount", ModType::Base, 1.0)
+                .with_flags(*flags)
+                .with_keyword_flags(*keywords),
+        ]));
+    }
+    if lower == "grenade skills fire an additional projectile" {
+        return Some(parsed(vec![
+            Mod::number("ProjectileCount", ModType::Base, 1.0)
+                .with_flags(ModFlags::PROJECTILE)
+                .with_tag(ModTag::SkillType {
+                    skill_type: skill_type_id("Grenade"),
+                    neg: false,
+                }),
+        ]));
+    }
+    let (num, keywords) = if let Some(rest) = lower.strip_prefix("bow attacks fire ") {
+        (
+            rest.strip_suffix(" additional arrows")?,
+            KeywordFlags::ARROW,
+        )
+    } else if let Some(rest) = lower.strip_prefix("totems fire ") {
+        (
+            rest.strip_suffix(" additional projectiles")?,
+            KeywordFlags::TOTEM,
+        )
+    } else {
+        (
+            lower.strip_suffix(" additional arrows")?,
+            KeywordFlags::ARROW,
+        )
+    };
+    Some(parsed(vec![
+        Mod::number("ProjectileCount", ModType::Base, count(num)?).with_keyword_flags(keywords),
+    ]))
+}
+
+/// Parses `+#% surpassing chance to fire an additional arrow|projectile`.
+fn parse_surpassing(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix('+')?;
+    let (num, rest) = rest.split_once("% surpassing chance to fire an additional ")?;
+    let keywords = match rest {
+        "arrow" => KeywordFlags::ARROW,
+        "projectile" => KeywordFlags::NONE,
+        _ => return None,
+    };
+    Some(parsed(vec![
+        Mod::number("SurpassingProjectileChance", ModType::Base, count(num)?)
+            .with_keyword_flags(keywords),
+    ]))
+}
+
+/// Parses chance wordings: two additional projectiles, pierce, and chain.
+fn parse_chance(lower: &str) -> Option<ParseResult> {
+    let (num, rest) = lower.split_once("% chance ")?;
+    let value = count(num)?;
+    if rest == "for spell skills to fire 2 additional projectiles" {
+        return Some(parsed(vec![
+            Mod::number("TwoAdditionalProjectilesChance", ModType::Base, value)
+                .with_flags(ModFlags::SPELL),
+        ]));
+    }
+    if rest == "to pierce an enemy" {
+        return Some(parsed(vec![Mod::number(
+            "PierceChance",
+            ModType::Base,
+            value,
+        )]));
+    }
+    let element = rest
+        .strip_prefix("for ")?
+        .strip_suffix(" skills to chain an additional time")?;
+    let keywords = match element {
+        "lightning" => KeywordFlags::LIGHTNING,
+        "cold" => KeywordFlags::COLD,
+        "fire" => KeywordFlags::FIRE,
+        _ => return None,
+    };
+    Some(parsed(vec![
+        Mod::number("ChainChance", ModType::Base, value).with_keyword_flags(keywords),
+    ]))
+}
+
+/// Parses the lines of this module. Returns `None` for other lines.
+pub(super) fn parse_projectile_line(lower: &str) -> Option<ParseResult> {
+    parse_additional_count(lower)
+        .or_else(|| parse_surpassing(lower))
+        .or_else(|| parse_chance(lower))
+}

@@ -336,7 +336,7 @@ fn next_accel_mult(
     iterations: &mut usize,
 ) -> Option<f64> {
     let scaled = taken.map(|d| d * params.speed_up);
-    let rec = hits_to_die_rec(params, &scaled, cycles * params.speed_up, iterations);
+    let rec = hits_to_die_rec(params, &scaled, cycles * params.speed_up, iterations, None);
     rec.is_finite()
         .then(|| ((rec - 1.0) * params.speed_up - 1.0).max(1.0))
 }
@@ -367,6 +367,7 @@ fn hits_to_die_rec(
     taken: &[f64; TYPE_COUNT],
     cycles: f64,
     iterations: &mut usize,
+    mut recoupable: Option<&mut [f64; TYPE_COUNT]>,
 ) -> f64 {
     let total_in: f64 = taken.iter().sum();
     if total_in <= 0.0 {
@@ -384,6 +385,11 @@ fn hits_to_die_rec(
     while state.life > 0.0 && *iterations < params.max_iterations {
         *iterations += 1;
         let hit_dmg = taken.map(|d| d * iter_mult);
+        if let Some(sums) = recoupable.as_deref_mut() {
+            for (sum, dmg) in sums.iter_mut().zip(hit_dmg) {
+                *sum += dmg;
+            }
+        }
         last_overkill = reduce_pools_one_hit(
             &mut state,
             params.pools,
@@ -423,6 +429,28 @@ pub(super) fn number_of_hits_to_die(
     pools: PoolInfo,
     taken: &[f64; TYPE_COUNT],
 ) -> f64 {
+    hits_to_die(env, out, pools, taken, None)
+}
+
+/// Like [`number_of_hits_to_die`], and adds the damage of every simulated hit to `recoupable`
+/// (`TrackRecoupable` upstream). Tracking limits the speed-up to 4.
+pub(super) fn number_of_hits_to_die_tracked(
+    env: &Env,
+    out: &CalcOutput,
+    pools: PoolInfo,
+    taken: &[f64; TYPE_COUNT],
+    recoupable: &mut [f64; TYPE_COUNT],
+) -> f64 {
+    hits_to_die(env, out, pools, taken, Some(recoupable))
+}
+
+fn hits_to_die(
+    env: &Env,
+    out: &CalcOutput,
+    pools: PoolInfo,
+    taken: &[f64; TYPE_COUNT],
+    recoupable: Option<&mut [f64; TYPE_COUNT]>,
+) -> f64 {
     let total_dmg: f64 = taken.iter().sum();
     if total_dmg <= 0.0 {
         return f64::INFINITY;
@@ -445,8 +473,12 @@ pub(super) fn number_of_hits_to_die(
         bypass,
         max_damage: env.misc("ehpCalcMaxDamage", 1e8),
         max_iterations,
-        speed_up: env.misc("ehpCalcSpeedUp", 8.0).max(1.0),
+        speed_up: if recoupable.is_some() {
+            4.0
+        } else {
+            env.misc("ehpCalcSpeedUp", 8.0).max(1.0)
+        },
     };
     let mut iterations = 0;
-    hits_to_die_rec(&params, taken, 1.0, &mut iterations)
+    hits_to_die_rec(&params, taken, 1.0, &mut iterations, recoupable)
 }
