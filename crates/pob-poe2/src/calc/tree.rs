@@ -8,7 +8,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
-use crate::mod_parser::keystone_mods;
+use crate::mod_parser::{keystone_mods, parse_mod_with_source};
 
 /// Stat line of a small attribute node before an `AttributeOverride` picks the attribute.
 const ANY_ATTRIBUTE: &str = "to any Attribute";
@@ -82,12 +82,42 @@ fn apply_node(env: &mut Env, spec: &TreeSpec, node: &TreeNode) {
     }
     let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
     let lines = replaced.map_or(&node.stats, |o| &o.lines);
-    for line in lines {
-        match attribute_line(spec, node.id, line) {
-            AttributeLine::Set(text) => env.add_line(&text, &source),
-            AttributeLine::Unset => {}
-            AttributeLine::Other => env.add_line(line, &source),
+    let effective: Vec<String> = lines
+        .iter()
+        .filter_map(|line| match attribute_line(spec, node.id, line) {
+            AttributeLine::Set(text) => Some(text),
+            AttributeLine::Unset => None,
+            AttributeLine::Other => Some(line.clone()),
+        })
+        .collect();
+    add_node_lines(env, &effective, &source);
+}
+
+/// Adds the stat lines of a node. A line that the parser cannot fully read is joined with the
+/// lines after it, because the tree data wraps long stats (`PassiveTree.lua:495`).
+fn add_node_lines(env: &mut Env, lines: &[String], source: &str) {
+    let mut index = 0;
+    while index < lines.len() {
+        let line = &lines[index];
+        let result = parse_mod_with_source(line, source);
+        index += 1;
+        if !result.is_complete() {
+            let mut combined = line.clone();
+            let joined = lines[index..]
+                .iter()
+                .enumerate()
+                .find_map(|(offset, next)| {
+                    combined = format!("{combined} {next}");
+                    let result = parse_mod_with_source(&combined, source);
+                    result.is_complete().then_some((offset + 1, result))
+                });
+            if let Some((used, result)) = joined {
+                index += used;
+                env.add_parsed(&result, &combined);
+                continue;
+            }
         }
+        env.add_parsed(&result, line);
     }
 }
 
@@ -145,9 +175,7 @@ pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
         if node.kind == NodeKind::Keystone {
             add_keystone_mods(env, &node.name, &source);
         }
-        for line in &node.stats {
-            env.add_line(line, &source);
-        }
+        add_node_lines(env, &node.stats, &source);
     }
 }
 
@@ -176,8 +204,6 @@ pub(super) fn apply_pending_keystones(env: &mut Env, tree: &PassiveTreeData) {
             .clone()
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| format!("Tree:{name}"));
-        for line in &node.stats {
-            env.add_line(line, &source);
-        }
+        add_node_lines(env, &node.stats, &source);
     }
 }

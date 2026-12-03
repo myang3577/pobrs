@@ -215,7 +215,8 @@ pub(super) fn add_armour(
         (base(name) * (1.0 + total_inc / 100.0) * scale * f64::from(env.level)).round()
     };
     let defence = SlotDefence {
-        slot: slot.to_owned(),
+        // Upstream keeps swapped weapons in the plain `Weapon 1` and `Weapon 2` slots.
+        slot: slot.strip_suffix(" Swap").unwrap_or(slot).to_owned(),
         armour: value(
             armour,
             "Armour",

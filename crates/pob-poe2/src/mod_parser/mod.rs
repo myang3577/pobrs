@@ -4,6 +4,7 @@
 //! Special lines, skill names, per-stat tags, and most conditions are not ported yet. A line the
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
+mod defence;
 mod forms;
 mod gem_level;
 mod scan;
@@ -45,6 +46,23 @@ impl ParseResult {
     }
 }
 
+/// Parses lines that start with a skill scope, such as `attacks have` (`ModParser.lua:1342`).
+fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
+    if let Some(rest) = lower.strip_prefix("attacks have ") {
+        let mut result = build_mods(parse_form(rest)?);
+        for m in &mut result.mods {
+            m.flags |= ModFlags::ATTACK;
+        }
+        return Some(result);
+    }
+    let rest = lower.strip_prefix("non-channelling skills have ")?;
+    let mut result = build_mods(parse_form(rest)?);
+    for m in &mut result.mods {
+        m.tags.push(ModTag::not_condition("Channelling"));
+    }
+    Some(result)
+}
+
 /// Parses one modifier line, such as `+10% to Fire Resistance`.
 #[must_use]
 pub fn parse_mod(line: &str) -> ParseResult {
@@ -55,13 +73,7 @@ pub fn parse_mod(line: &str) -> ParseResult {
     if let Some(result) = parse_special(&lower) {
         return result;
     }
-    if let Some(rest) = lower.strip_prefix("attacks have ")
-        && let Some(parsed) = parse_form(rest)
-    {
-        let mut result = build_mods(parsed);
-        for m in &mut result.mods {
-            m.flags |= ModFlags::ATTACK;
-        }
+    if let Some(result) = parse_scoped_prefix(&lower) {
         return result;
     }
     let Some(parsed) = parse_form(&lower) else {
@@ -302,11 +314,13 @@ fn take_per_stat(line: &str) -> Option<(PerStatTag, String)> {
         _ => (None, after),
     };
     let after = after.strip_prefix("maximum ").unwrap_or(after);
-    let (name, tail) = PER_STAT
-        .iter()
-        .find_map(|(text, stat)| Some((*stat, after.strip_prefix(text)?)))?;
+    let (name, tail) = defence::per_equipped_item(after).or_else(|| {
+        PER_STAT
+            .iter()
+            .find_map(|(text, stat)| Some(((*stat).to_owned(), after.strip_prefix(text)?)))
+    })?;
     let tag = PerStatTag {
-        stat: name.to_owned(),
+        stat: name,
         div,
         ..PerStatTag::default()
     };
