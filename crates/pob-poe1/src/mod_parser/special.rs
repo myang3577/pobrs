@@ -184,6 +184,9 @@ static SPECIALS: &[(&str, Build)] = &[
         "ailments never count as being from critical strikes",
         |_| flags(&["AilmentsAreNeverFromCrit"]),
     ),
+    ("non-critical strikes cannot inflict ailments", |_| {
+        flags(&["AilmentsOnlyFromCrit"])
+    }),
     (
         "spend energy shield before mana for skill mana costs",
         |_| Vec::new(),

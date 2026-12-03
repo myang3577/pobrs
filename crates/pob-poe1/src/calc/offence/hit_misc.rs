@@ -249,15 +249,15 @@ fn ailment_chances(
 ) {
     let hit = cfg.flags.contains(ModFlags::HIT);
     let cc = out.stat("CritChance") / 100.0;
+    let only_from_crit = db.flag(&["AilmentsOnlyFromCrit"], cfg);
     for (ailment, assoc, base_dur, is_alt) in AILMENTS {
-        let (on_hit, mut on_crit) = ailment_hit_crit(db, cfg, ailment, is_alt, hit);
+        let (mut on_hit, mut on_crit) = ailment_hit_crit(db, cfg, ailment, is_alt, hit);
+        if only_from_crit {
+            on_hit = 0.0;
+        }
         // Elemental Overload and Perfect Agony (`CalcOffence.lua:4349`).
         if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
-            on_crit = if db.flag(&["AilmentsOnlyFromCrit"], cfg) {
-                0.0
-            } else {
-                on_hit
-            };
+            on_crit = on_hit;
         }
         out.set(&format!("{ailment}ChanceOnHit"), on_hit);
         out.set(&format!("{ailment}ChanceOnCrit"), on_crit);
@@ -349,7 +349,7 @@ pub(super) fn read_chances(
         env.enemy_db
             .sum(ModType::Base, &[stat], &EvalConfig::default())
     };
-    let (bleed_hit, mut bleed_crit) = chance_pair(
+    let (mut bleed_hit, mut bleed_crit) = chance_pair(
         db,
         "BleedChance",
         &hit_cfg,
@@ -358,7 +358,7 @@ pub(super) fn read_chances(
         enemy_sum("SelfBleedChance"),
     );
     let allow_poison = can_hit && !db.flag(&["CannotPoison"], cfg);
-    let (poison_hit, mut poison_crit) = chance_pair(
+    let (mut poison_hit, mut poison_crit) = chance_pair(
         db,
         "PoisonChance",
         &hit_cfg,
@@ -372,8 +372,11 @@ pub(super) fn read_chances(
     } else {
         0.0
     };
-    let (ignite_hit, mut ignite_crit) =
+    let (mut ignite_hit, mut ignite_crit) =
         ignite_chance_pair(db, cfg, &hit_cfg, can_hit, enemy_sum("SelfIgniteChance"));
+    if db.flag(&["AilmentsOnlyFromCrit"], cfg) {
+        (bleed_hit, poison_hit, ignite_hit) = (0.0, 0.0, 0.0);
+    }
     if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
         bleed_crit = bleed_hit;
         poison_crit = poison_hit;

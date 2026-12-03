@@ -165,4 +165,9 @@ pub(super) static MINION_LIMIT_NAMES: &[N] = &[
         &["ActiveLivingLightningLimit"],
     ),
     N::new("number of zombies allowed", &["ActiveZombieLimit"]),
+    N::new(
+        "maximum number of holy armaments",
+        &["ActiveHolyStrikeMinionLimit"],
+    ),
+    N::new("number of summoned arbalists", &["ActiveArbalistLimit"]),
 ];

@@ -268,3 +268,22 @@ fn withered_stacks_increase_chaos_damage_taken_for_skills_that_wither() -> TestR
     assert_close((capped - plain) / (ten - plain), 1.5);
     Ok(())
 }
+
+#[test]
+fn hits_always_stun_enables_the_mace_mastery_culling_strike() -> TestResult {
+    let custom =
+        r#"<Input name="customMods" string="Hits that stun Enemies have Culling Strike"/>"#;
+    let cull = |extra: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let config: Vec<&str> = [custom].into_iter().chain(extra.iter().copied()).collect();
+        let spec = Spec {
+            config: &config,
+            skill: true,
+            ..Spec::default()
+        };
+        Ok(run_with_constants(&spec, &[START_NODE])?.stat("CullPercent"))
+    };
+    assert_eq!(cull(&[])?, 0.0);
+    let stunning = r#"<Input name="conditionHitsAlwaysStun" boolean="true"/>"#;
+    assert_eq!(cull(&[stunning])?, 10.0);
+    Ok(())
+}
