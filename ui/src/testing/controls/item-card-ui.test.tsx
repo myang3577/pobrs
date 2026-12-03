@@ -1,0 +1,34 @@
+// Test bodies read as one sequence of user steps.
+
+import { POE1_XML, importBuild, loadData, openTab, renderApp } from "../test-support";
+import { describe, expect, it } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+
+async function equipHeadhunter(): Promise<void> {
+  await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+  openTab("Items");
+  fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
+  const list = await screen.findByRole("list", { name: "Unique items" });
+  fireEvent.click(await within(list).findByRole("button", { name: /Headhunter/u }));
+  fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+  await screen.findByRole("button", { name: "Unequip Belt" });
+}
+
+describe("item card", () => {
+  it("shows the selected item and follows the edited text before it is saved", async () => {
+    await equipHeadhunter();
+    const card = await screen.findByLabelText("Item card");
+    expect(card.className).toContain("item-card-unique");
+    expect(within(card).getByText("Headhunter")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
+    fireEvent.change(screen.getByLabelText("Edit item text"), {
+      target: { value: "Rarity: MAGIC\nSapphire Ring of the Whale\n{crafted}+10 to Strength" },
+    });
+    const live = screen.getByLabelText("Item card");
+    expect(live.className).toContain("item-card-magic");
+    expect(within(live).getByText("+10 to Strength").className).toContain("item-mod-crafted");
+  });
+});

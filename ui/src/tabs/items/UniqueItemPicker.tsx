@@ -9,9 +9,11 @@
 
 import { filterUniques, uniqueTypesOf } from "./unique-items";
 import { useMemo, useState } from "react";
+import { CardLayout } from "./card/CardLayout";
 import type { GameList } from "../use-game-list";
 import type { JSX } from "react";
 import { PickerNotice } from "./PickerNotice";
+import { PreviewButton } from "./card/PreviewButton";
 import { TypeSelect } from "./TypeSelect";
 import type { UniqueItemOption } from "../../backend/types";
 
@@ -27,6 +29,7 @@ interface UniqueItemPickerProps {
 function UniqueItemPicker({ uniques, onPick }: UniqueItemPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
   const [itemType, setItemType] = useState("");
+  const [preview, setPreview] = useState<string>();
   const itemTypes = useMemo(() => uniqueTypesOf(uniques.items), [uniques]);
   const matches = useMemo(
     () => filterUniques(uniques.items, query, itemType),
@@ -55,20 +58,23 @@ function UniqueItemPicker({ uniques, onPick }: UniqueItemPickerProps): JSX.Eleme
       {uniques.items.length > 0 && matches.length === 0 && (
         <p className="muted">No matching uniques.</p>
       )}
-      <ul className="base-item-list" aria-label="Unique items">
-        {matches.slice(0, MAX_SHOWN).map((unique) => (
-          <li key={unique.raw}>
-            <button
-              type="button"
-              onClick={() => {
-                onPick(unique.raw, unique.default_slot);
-              }}
-            >
-              {`${unique.name} (${unique.base_name}, ${unique.item_type})`}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <CardLayout raw={preview}>
+        <ul className="base-item-list" aria-label="Unique items">
+          {matches.slice(0, MAX_SHOWN).map((unique) => (
+            <li key={unique.raw}>
+              <PreviewButton
+                label={`${unique.name} (${unique.base_name}, ${unique.item_type})`}
+                onPick={() => {
+                  onPick(unique.raw, unique.default_slot);
+                }}
+                onPreview={() => {
+                  setPreview(unique.raw);
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      </CardLayout>
       {matches.length > MAX_SHOWN && (
         <p className="muted">
           Showing {MAX_SHOWN} of {matches.length} uniques. Refine the search.

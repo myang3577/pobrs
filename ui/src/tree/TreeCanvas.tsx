@@ -18,12 +18,15 @@ import { useTreeView } from "./toolbar/use-tree-view";
 
 const DEFAULT_BUILD_REVISION = 0;
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
+const NO_JEWEL_RADII: ReadonlyMap<number, number> = new Map();
 
 interface TreeCanvasProps {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
   readonly allocationCounts?: AllocationCounts | undefined;
   readonly masteryEffects?: Readonly<Record<string, number>> | undefined;
+  /** The radius of the jewel in each socket node, by node ID. Hovered sockets draw it as a ring. */
+  readonly jewelRadii?: ReadonlyMap<number, number> | undefined;
   readonly hasBuild: boolean;
   readonly buildGeneration?: number | undefined;
   readonly buildRevision?: number | undefined;
@@ -61,6 +64,7 @@ function useTreeInteraction(
     buildGeneration,
     buildRevision = DEFAULT_BUILD_REVISION,
     hasBuild,
+    jewelRadii = NO_JEWEL_RADII,
     tree,
   } = props;
   const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
@@ -105,6 +109,7 @@ function useTreeInteraction(
     allocated,
     currentMatchId: search.currentId,
     hoverId,
+    jewelRadii,
     matches: search.matches,
     path,
     size,

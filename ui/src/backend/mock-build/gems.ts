@@ -6,6 +6,7 @@ import type { Game, GemColor, GemOption } from "../types";
 function active(name: string, color: GemColor, tags: readonly string[]): GemOption {
   return {
     name,
+    gem_id: `Gems/${name.replaceAll(/\W/gu, "")}`,
     skill_id: name.replaceAll(/\W/gu, ""),
     is_support: false,
     color,
@@ -15,7 +16,14 @@ function active(name: string, color: GemColor, tags: readonly string[]): GemOpti
 }
 
 function support(name: string, color: GemColor, tags: readonly string[]): GemOption {
-  return { ...active(name, color, tags), default_level: 5, is_support: true };
+  const base = active(name, color, tags);
+  return {
+    ...base,
+    default_level: 5,
+    gem_id: `${base.gem_id}Support`,
+    is_support: true,
+    skill_id: `${base.skill_id}Support`,
+  };
 }
 
 const POE1_GEMS: readonly GemOption[] = [

@@ -835,3 +835,91 @@ button.danger {
 .gem-dot-none {
   background: #999;
 }
+
+.item-card {
+  --item-color: #c8c8c8;
+  min-width: 260px;
+  max-width: 360px;
+  padding: 0.5rem 0.75rem;
+  background: #0e0e10;
+  border: 1px solid var(--item-color);
+  border-radius: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.item-card-unique {
+  --item-color: #af6025;
+}
+
+.item-card-rare {
+  --item-color: #ffff77;
+}
+
+.item-card-magic {
+  --item-color: #8888ff;
+}
+
+.item-card-normal {
+  --item-color: #c8c8c8;
+}
+
+.item-card-header {
+  padding-bottom: 0.35rem;
+  color: var(--item-color);
+  font-weight: 600;
+}
+
+.item-card-name {
+  font-size: 15px;
+}
+
+.item-card-block {
+  margin: 0;
+  padding: 0.35rem 0;
+  list-style: none;
+  border-top: 1px solid color-mix(in srgb, var(--item-color) 45%, transparent);
+}
+
+.item-card-value,
+.item-mod {
+  color: #8888ff;
+}
+
+.item-mod-implicit {
+  color: #a0a0ff;
+}
+
+.item-mod-enchant {
+  color: #b8daf2;
+  font-style: italic;
+}
+
+.item-mod-crafted {
+  color: #b8daf2;
+}
+
+.item-mod-fractured {
+  color: #a29162;
+}
+
+.item-mod-flag {
+  color: #d02020;
+}
+
+.item-card-preview {
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
+
+.card-layout {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.card-layout-content {
+  flex: 1;
+  min-width: 0;
+}

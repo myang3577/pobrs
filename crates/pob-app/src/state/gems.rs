@@ -14,6 +14,8 @@ const MAX_FORM_LEVEL: u32 = 40;
 pub struct GemOption {
     /// Display name, for example `Fireball`. It is the name that the add gem command takes.
     pub name: String,
+    /// Upstream gem id. Gems can share a name, so the add gem command resolves the gem by id.
+    pub gem_id: String,
     /// Id of the skill that the gem grants.
     pub skill_id: String,
     /// True for support gems.
@@ -25,6 +27,29 @@ pub struct GemOption {
     pub default_level: u32,
     /// Sorted gem tags.
     pub tags: Vec<String>,
+}
+
+/// The gem that the user picked, by name and optional ids.
+#[derive(Debug, Clone, Copy)]
+pub struct GemPick<'a> {
+    /// Display name of the gem.
+    pub name: &'a str,
+    /// Upstream gem id from the gem browser.
+    pub gem_id: Option<&'a str>,
+    /// Id of the granted skill from the gem browser.
+    pub skill_id: Option<&'a str>,
+}
+
+impl<'a> GemPick<'a> {
+    /// A pick by name only.
+    #[must_use]
+    pub const fn named(name: &'a str) -> Self {
+        Self {
+            name,
+            gem_id: None,
+            skill_id: None,
+        }
+    }
 }
 
 /// Returns the gem color of the attribute requirement weights.
@@ -45,6 +70,7 @@ impl GemOption {
     fn from_def(def: &GemDef) -> Self {
         Self {
             name: def.name.clone(),
+            gem_id: def.id.clone(),
             skill_id: def.granted_effect_id.clone(),
             is_support: def.is_support,
             color: gem_color(def).to_owned(),
@@ -70,6 +96,21 @@ impl AppState {
         });
         options.dedup_by(|b, a| a.name == b.name && a.is_support == b.is_support);
         options
+    }
+
+    /// The `(gem id, skill id)` of a gem. The gem id wins, then the skill id, then the name,
+    /// because two gems can share one name, such as an active and a support gem.
+    pub(super) fn resolve_gem(&self, game: Game, pick: &GemPick<'_>) -> Option<(String, String)> {
+        let data = &self.bundle(game)?.data;
+        let def = pick
+            .gem_id
+            .and_then(|id| data.gem_by_id(id))
+            .or_else(|| {
+                let id = pick.skill_id?;
+                data.gems.iter().find(|gem| gem.granted_effect_id == id)
+            })
+            .or_else(|| data.gem_by_name(pick.name))?;
+        Some((def.id.clone(), def.granted_effect_id.clone()))
     }
 }
 

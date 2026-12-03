@@ -75,6 +75,7 @@ type GemColor = "dex" | "int" | "none" | "str";
 /** A gem that the gem browser offers. `default_level` is the level that a new gem starts at. */
 interface GemOption {
   readonly name: string;
+  readonly gem_id: string;
   readonly skill_id: string;
   readonly is_support: boolean;
   readonly color: GemColor;
@@ -269,6 +270,10 @@ interface SetCharacterChoicesInput {
 interface AddGemInput {
   readonly groupIndex: number;
   readonly nameSpec: string;
+  /** Gem id of the picked `GemOption`. An active and a support gem can share a name. */
+  readonly gemId?: string;
+  /** Skill id of the picked `GemOption`. Used when `gemId` is missing or unknown. */
+  readonly skillId?: string;
   readonly level: number;
   readonly quality: number;
 }

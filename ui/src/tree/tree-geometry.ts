@@ -194,6 +194,16 @@ function clampTooltipPosition(
   };
 }
 
+/** Whether a disc of the radius around the center is fully outside the canvas. */
+function isOffscreen(center: Point, radius: number, size: Size): boolean {
+  return (
+    center.x < -radius ||
+    center.y < -radius ||
+    center.x > size.width + radius ||
+    center.y > size.height + radius
+  );
+}
+
 export {
   arcIndex,
   arcKey,
@@ -202,6 +212,7 @@ export {
   clampTooltipPosition,
   findNodeAt,
   fitTransform,
+  isOffscreen,
   NODE_RADIUS,
   panBy,
   project,

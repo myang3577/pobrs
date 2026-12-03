@@ -7,6 +7,7 @@ use pob_core::build_xml::{
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
+use super::gems::GemPick;
 use super::passive_path::toggled_spec;
 use crate::evaluate::{active_spec, diff_outputs};
 use crate::export::build_to_xml;
@@ -299,28 +300,33 @@ impl AppState {
         })
     }
 
-    /// Adds a gem to a skill group of the active skill set.
+    /// Adds a gem to a skill group of the active skill set. The gem is resolved by
+    /// `pick.gem_id`, then `pick.skill_id`, then `pick.name`.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, `name_spec` is empty, or the group does not exist.
+    /// Returns an error if no build is imported, the gem name is empty, or the group does not
+    /// exist.
     pub fn add_gem(
         &mut self,
         group_index: usize,
-        name_spec: &str,
+        pick: &GemPick<'_>,
         level: u32,
         quality: u32,
     ) -> Result<(), AppError> {
         self.recorded(|state| {
-            let trimmed = name_spec.trim();
+            let trimmed = pick.name.trim();
             if trimmed.is_empty() {
                 return Err(AppError::InvalidInput("gem name is empty".to_owned()));
             }
             let game = state.active_build_ref()?.game;
-            let ids = state
-                .bundle(game)
-                .and_then(|bundle| bundle.data.gem_by_name(trimmed))
-                .map(|def| (def.id.clone(), def.granted_effect_id.clone()));
+            let ids = state.resolve_gem(
+                game,
+                &GemPick {
+                    name: trimmed,
+                    ..*pick
+                },
+            );
             let group = skill_group_mut(state.active_build_mut()?, group_index)?;
             let (gem_id, skill_id) = match ids {
                 Some((gem, skill)) => (Some(gem), Some(skill)),

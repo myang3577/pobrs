@@ -1,3 +1,6 @@
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import type { JewelItemView, TreeGraphView, TreeJewelSocketView } from "../backend/types";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
@@ -5,6 +8,8 @@ import { SetSelector } from "../tabs/SetSelector";
 import type { SetSelectorProps } from "../tabs/SetSelector";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
+import { socketRadii } from "./draw/jewel-radius";
+import { useMemo } from "react";
 
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
@@ -40,6 +45,10 @@ function TreeTab({
   onPreviewNode,
   onPreviewPath,
 }: TreeTabProps): JSX.Element {
+  const jewelRadii = useMemo(
+    () => socketRadii(jewelSockets, jewelItems),
+    [jewelSockets, jewelItems],
+  );
   return (
     <section aria-label="Tree" className="tab-panel">
       {specs !== undefined && (
@@ -65,6 +74,7 @@ function TreeTab({
           allocated={allocated}
           allocationCounts={allocationCounts}
           masteryEffects={masteryEffects}
+          jewelRadii={jewelRadii}
           hasBuild={hasBuild}
           buildGeneration={buildGeneration}
           buildRevision={buildRevision}

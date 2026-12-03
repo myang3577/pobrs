@@ -69,6 +69,7 @@ describe("tree node search", () => {
       currentMatchId: 2,
       graph,
       hoverId: undefined,
+      jewelRadii: new Map(),
       matches: new Set([1, 2]),
       nodeById: new Map(NODES.map((item) => [item.id, item])),
       path: new Set(),

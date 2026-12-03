@@ -28,6 +28,11 @@ function uniqueButtons(): string[] {
     .map((button) => button.textContent ?? "");
 }
 
+/** The picker list with the item card beside it. */
+function pickerLayout(): HTMLElement {
+  return uniques().closest<HTMLElement>(".card-layout") ?? uniques();
+}
+
 async function equippedText(client: IpcClient, slot: string): Promise<string | undefined> {
   const build = await currentBuild(client);
   return build.items.find((entry) => entry.slot === slot)?.raw;
@@ -114,5 +119,20 @@ describe("unique item browser", () => {
       /Ingenuity/u,
     );
     expect(uniqueButtons()).toHaveLength(mockUniques("poe2").length);
+  });
+
+  it("previews the item card of a unique on hover and on focus", async () => {
+    await openBrowser();
+    expect(within(pickerLayout()).queryByLabelText("Item card")).toBeNull();
+
+    fireEvent.mouseEnter(within(uniques()).getByRole("button", { name: /Headhunter/u }));
+    const card = within(pickerLayout()).getByLabelText("Item card");
+    expect(card.className).toContain("item-card-unique");
+    expect(within(card).getByText("Headhunter")).toBeDefined();
+    expect(within(card).getByText("Leather Belt")).toBeDefined();
+
+    fireEvent.focus(within(uniques()).getByRole("button", { name: /Astramentis/u }));
+    const next = within(pickerLayout()).getByLabelText("Item card");
+    expect(within(next).getByText("Astramentis")).toBeDefined();
   });
 });

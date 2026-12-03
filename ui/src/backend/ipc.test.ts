@@ -111,6 +111,7 @@ const VALID_GEMS = [
   {
     color: "int",
     default_level: 20,
+    gem_id: "Metadata/Items/Gems/SkillGemFireball",
     is_support: false,
     name: "Fireball",
     skill_id: "Fireball",

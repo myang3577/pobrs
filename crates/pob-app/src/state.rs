@@ -28,7 +28,7 @@ mod sets;
 mod sets_tests;
 
 pub use base_items::{BaseItemOption, UniqueItemOption};
-pub use gems::GemOption;
+pub use gems::{GemOption, GemPick};
 use history::History;
 
 use crate::evaluate::active_spec;
