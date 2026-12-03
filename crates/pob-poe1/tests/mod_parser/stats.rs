@@ -459,6 +459,7 @@ fn pierce_lines_add_their_counts_for_every_target_wording() {
     for (line, count) in [
         ("Projectiles Pierce 2 additional Targets", 2.0),
         ("Projectiles Pierce 1 additional Target", 1.0),
+        ("Projectiles Pierce an additional Target", 1.0),
         ("Projectiles Pierce 2 Targets", 2.0),
         ("Projectiles Pierce 1 Target", 1.0),
     ] {

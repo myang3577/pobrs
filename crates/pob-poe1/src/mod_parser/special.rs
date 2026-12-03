@@ -122,6 +122,9 @@ fn shrine_condition(name: &str) -> String {
 
 /// Template and builder pairs. A template must match the whole normalized line.
 static SPECIALS: &[(&str, Build)] = &[
+    ("projectiles pierce an additional target", |_| {
+        vec![Mod::number("PierceCount", ModType::Base, 1.0)]
+    }),
     ("projectiles pierce # additional targets", pierce_count),
     ("projectiles pierce # additional target", pierce_count),
     ("projectiles pierce # targets", pierce_count),
