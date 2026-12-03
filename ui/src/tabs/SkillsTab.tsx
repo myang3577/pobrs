@@ -19,14 +19,16 @@ import { withKeys } from "./with-keys";
 interface SkillsTabProps {
   readonly build: BuildView | undefined;
   readonly game: Game;
+  /** Whether the game data of `game` is loaded. */
+  readonly loaded: boolean;
   readonly edits: BuildEdits;
   readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
 }
 
 /** Skill groups of the active skill set with add/delete group, Full DPS, and add gem controls. */
-function SkillsTab({ build, game, edits, listGems }: SkillsTabProps): JSX.Element {
+function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JSX.Element {
   const groups = build?.skills ?? [];
-  const gems = useGameList(listGems, game, build !== undefined);
+  const gems = useGameList(listGems, game, { enabled: build !== undefined, loaded });
   return (
     <section aria-label="Skills" className="tab-panel">
       <SetSelector

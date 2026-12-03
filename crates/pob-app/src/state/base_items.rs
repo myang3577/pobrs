@@ -34,12 +34,13 @@ fn default_slot(item_type: &str) -> Option<&'static str> {
         "Ring" => "Ring 1",
         "Flask" | "Tincture" => "Flask 1",
         "Charm" => "Charm 1",
-        "Shield" | "Quiver" | "Focus" => "Weapon 2",
-        "Bow" | "Claw" | "Crossbow" | "Dagger" | "Flail" | "Sceptre" | "Spear" | "Staff"
-        | "Talisman" | "Wand" | "One Handed Axe" | "One Handed Mace" | "One Handed Sword"
-        | "Two Handed Axe" | "Two Handed Mace" | "Two Handed Sword" | "One Hand Axe"
-        | "One Hand Mace" | "One Hand Sword" | "Two Hand Axe" | "Two Hand Mace"
-        | "Two Hand Sword" => "Weapon 1",
+        "Graft" => "Graft 1",
+        "Shield" | "Quiver" | "Focus" | "TrapTool" => "Weapon 2",
+        "Fishing Rod" | "Bow" | "Claw" | "Crossbow" | "Dagger" | "Flail" | "Sceptre" | "Spear"
+        | "Staff" | "Talisman" | "Wand" | "One Handed Axe" | "One Handed Mace"
+        | "One Handed Sword" | "Two Handed Axe" | "Two Handed Mace" | "Two Handed Sword"
+        | "One Hand Axe" | "One Hand Mace" | "One Hand Sword" | "Two Hand Axe"
+        | "Two Hand Mace" | "Two Hand Sword" => "Weapon 1",
         _ => return None,
     };
     Some(slot)
@@ -127,5 +128,14 @@ mod tests {
             ]
         );
         Ok(())
+    }
+
+    #[test]
+    fn default_slot_covers_grafts_fishing_rods_and_trap_tools() {
+        assert_eq!(default_slot("Graft"), Some("Graft 1"));
+        assert_eq!(default_slot("Fishing Rod"), Some("Weapon 1"));
+        assert_eq!(default_slot("TrapTool"), Some("Weapon 2"));
+        assert_eq!(default_slot("Ring"), Some("Ring 1"));
+        assert_eq!(default_slot("Jewel"), None);
     }
 }

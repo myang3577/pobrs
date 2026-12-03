@@ -19,12 +19,14 @@ import { useState } from "react";
 interface ItemsTabProps {
   readonly build: BuildView | undefined;
   readonly game: Game;
+  /** Whether the game data of `game` is loaded. */
+  readonly loaded: boolean;
   readonly edits: BuildEdits;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
 }
 
 /** Equipped items of the active item set with raw text preview, paste-equip, and unequip. */
-function ItemsTab({ build, game, edits, listBaseItems }: ItemsTabProps): JSX.Element {
+function ItemsTab({ build, game, loaded, edits, listBaseItems }: ItemsTabProps): JSX.Element {
   const items = build?.items ?? [];
   const [slot, setSlot] = useState("");
   const selected = items.find((item) => item.slot === slot) ?? items[0];
@@ -47,6 +49,7 @@ function ItemsTab({ build, game, edits, listBaseItems }: ItemsTabProps): JSX.Ele
       </div>
       <EquipCustomItemForm
         game={game}
+        loaded={loaded}
         listBaseItems={listBaseItems}
         canEdit={build !== undefined}
         onEquip={edits.handleEquipCustomItem}

@@ -27,7 +27,10 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
         base("Steel Ring", "Ring", 20, false),
         base("Hidden Helmet", "Helmet", 1, true),
         base("Iron Hat", "Helmet", 1, false),
-        base("Coral Ring", "Ring", 1, false)
+        base("Coral Ring", "Ring", 1, false),
+        base("Chaos Graft", "Graft", 1, false),
+        base("Wooden Rod", "Fishing Rod", 1, false),
+        base("Spike Trap", "TrapTool", 1, false)
     ]))?;
     state.lock()?.load_bundle(bundle);
 
@@ -39,9 +42,12 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
     assert_eq!(
         names,
         [
+            ("Wooden Rod".to_owned(), Some("Weapon 1".to_owned())),
+            ("Chaos Graft".to_owned(), Some("Graft 1".to_owned())),
             ("Iron Hat".to_owned(), Some("Helmet".to_owned())),
             ("Coral Ring".to_owned(), Some("Ring 1".to_owned())),
             ("Steel Ring".to_owned(), Some("Ring 1".to_owned())),
+            ("Spike Trap".to_owned(), Some("Weapon 2".to_owned())),
         ]
     );
     assert_eq!(

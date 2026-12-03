@@ -9,6 +9,7 @@
 
 import type { AddGemInput, GemOption } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
+import type { GameList } from "../use-game-list";
 import { GemNumberField } from "./GemNumberField";
 import { GemPicker } from "./GemPicker";
 import { useState } from "react";
@@ -16,7 +17,7 @@ import { useState } from "react";
 interface AddGemFormProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
-  readonly gems: readonly GemOption[];
+  readonly gems: GameList<GemOption>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
 }
 

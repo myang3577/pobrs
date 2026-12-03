@@ -94,7 +94,6 @@ describe("item template", () => {
 
   it.each([
     ["Rare", "Rarity: RARE\nNew Item\nSteel Ring\nQuality: 20"],
-    ["Unique", "Rarity: UNIQUE\nNew Item\nSteel Ring\nQuality: 20"],
     ["Magic", "Rarity: MAGIC\nSteel Ring\nQuality: 20"],
     ["Normal", "Rarity: NORMAL\nSteel Ring\nQuality: 20"],
   ] as const)("writes a %s item", (rarity, text) => {

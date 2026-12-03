@@ -8,15 +8,17 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { RARITIES, filterBases, itemTemplate, itemTypesOf } from "./base-items";
+import { gameListNotice, noticeRole } from "../use-game-list";
 import { useMemo, useState } from "react";
 import type { BaseItemOption } from "../../backend/types";
+import type { GameList } from "../use-game-list";
 import type { JSX } from "react";
 import type { Rarity } from "./base-items";
 
 const MAX_SHOWN = 100;
 
 interface BaseItemPickerProps {
-  readonly bases: readonly BaseItemOption[];
+  readonly bases: GameList<BaseItemOption>;
   /** Called with the item text and the default slot of the chosen base. */
   readonly onPick: (rawText: string, slot: string | null) => void;
 }
@@ -31,8 +33,12 @@ function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
   const [itemType, setItemType] = useState("");
   const [rarity, setRarity] = useState<Rarity>("Rare");
-  const itemTypes = useMemo(() => itemTypesOf(bases), [bases]);
-  const matches = useMemo(() => filterBases(bases, query, itemType), [bases, query, itemType]);
+  const itemTypes = useMemo(() => itemTypesOf(bases.items), [bases]);
+  const matches = useMemo(
+    () => filterBases(bases.items, query, itemType),
+    [bases, query, itemType],
+  );
+  const notice = gameListNotice(bases, "base items");
   return (
     <div className="base-item-picker">
       <div className="form-row">
@@ -73,8 +79,14 @@ function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
           ))}
         </select>
       </div>
-      {bases.length === 0 && <p className="muted">Load game data to list base items.</p>}
-      {bases.length > 0 && matches.length === 0 && <p className="muted">No matching bases.</p>}
+      {notice !== undefined && (
+        <p className="muted" role={noticeRole(bases)}>
+          {notice}
+        </p>
+      )}
+      {bases.items.length > 0 && matches.length === 0 && (
+        <p className="muted">No matching bases.</p>
+      )}
       <ul className="base-item-list" aria-label="Base items">
         {matches.slice(0, MAX_SHOWN).map((base) => (
           <li key={base.name}>

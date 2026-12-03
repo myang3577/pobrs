@@ -16,6 +16,7 @@ import { useState } from "react";
 
 interface EquipCustomItemFormProps {
   readonly game: Game;
+  readonly loaded: boolean;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly canEdit: boolean;
   readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
@@ -32,6 +33,7 @@ function resolveSlot(slots: readonly string[], current: string): string {
 /** Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. */
 function EquipCustomItemForm({
   game,
+  loaded,
   listBaseItems,
   canEdit,
   onEquip,
@@ -42,7 +44,7 @@ function EquipCustomItemForm({
   const [rawText, setRawText] = useState("");
   const effectiveSlot = resolveSlot(slots, slot);
   const [creating, setCreating] = useState(false);
-  const bases = useGameList(listBaseItems, game, creating);
+  const bases = useGameList(listBaseItems, game, { enabled: creating, loaded });
 
   function handlePick(text: string, defaultSlot: string | null): void {
     setRawText(text);

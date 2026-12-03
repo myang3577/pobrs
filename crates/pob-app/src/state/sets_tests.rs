@@ -110,3 +110,65 @@ fn edits_need_an_active_build() {
         Err(AppError::NoActiveBuild)
     ));
 }
+
+const CLASS_XML: &str = r#"<PathOfBuilding>
+  <Build level="30" className="Marauder" ascendClassName="Juggernaut"/>
+  <Tree activeSpec="1">
+    <Spec classId="1" ascendClassId="1" treeVersion="3_30" nodes="1"/>
+    <Spec classId="2" ascendClassId="2" treeVersion="3_30" nodes="2"/>
+    <Spec classId="2" ascendClassId="0" treeVersion="3_30" nodes="2"/>
+  </Tree>
+</PathOfBuilding>"#;
+
+fn class_bundle() -> Result<crate::GameBundle, Box<dyn std::error::Error>> {
+    let class = |id: u32, name: &str, ascendancies: &[&str]| {
+        let ascendancies: Vec<_> = ascendancies
+            .iter()
+            .map(|name| serde_json::json!({"id": name, "name": name}))
+            .collect();
+        serde_json::json!({
+            "id": id, "name": name, "base_str": 1, "base_dex": 1, "base_int": 1,
+            "start_node": id, "ascendancies": ascendancies
+        })
+    };
+    crate::edit_tests::tree_bundle(serde_json::json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "t", "groups": [],
+        "classes": [
+            class(1, "Marauder", &["Juggernaut", "Berserker"]),
+            class(2, "Ranger", &["Deadeye", "Pathfinder"])
+        ],
+        "nodes": []
+    }))
+}
+
+fn names(state: &AppState) -> Result<(Option<&str>, Option<&str>), AppError> {
+    let meta = &doc(state)?.meta;
+    Ok((
+        meta.class_name.as_deref(),
+        meta.ascend_class_name.as_deref(),
+    ))
+}
+
+#[test]
+fn switching_spec_syncs_class_and_ascendancy_names_and_undo_restores_them() -> TestResult {
+    let mut state = state_with(CLASS_XML)?;
+    state.load_bundle(class_bundle()?);
+    state.set_active_spec(2)?;
+    assert_eq!(names(&state)?, (Some("Ranger"), Some("Pathfinder")));
+
+    state.set_active_spec(3)?;
+    assert_eq!(names(&state)?, (Some("Ranger"), None));
+
+    state.undo()?;
+    state.undo()?;
+    assert_eq!(names(&state)?, (Some("Marauder"), Some("Juggernaut")));
+    Ok(())
+}
+
+#[test]
+fn switching_spec_keeps_names_without_loaded_game_data() -> TestResult {
+    let mut state = state_with(CLASS_XML)?;
+    state.set_active_spec(2)?;
+    assert_eq!(names(&state)?, (Some("Marauder"), Some("Juggernaut")));
+    Ok(())
+}

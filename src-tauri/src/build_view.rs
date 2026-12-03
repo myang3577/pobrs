@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{AllocationCounts, UnifiedCalcOutput};
+use pob_app::{AllocationCounts, UnifiedCalcOutput, active_spec};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup, TreeSpec};
 use pob_data_gen::tree::PassiveTreeData;
@@ -117,6 +117,8 @@ pub struct BuildView {
     pub config: Vec<ConfigView>,
     /// Build notes.
     pub notes: String,
+    /// Passive tree version of the active spec. The UI reloads the tree when it changes.
+    pub tree_version: Option<String>,
     /// Allocated passive node ids of the active tree spec.
     pub allocated_nodes: Vec<u32>,
     /// Passive, ascendancy, and total allocated node counts of the active spec.
@@ -329,6 +331,7 @@ pub(crate) fn build_view(
         items: items_view(doc),
         config: config_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
+        tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,
         mastery_effects: mastery_effects(doc),
@@ -377,6 +380,35 @@ mod tests {
                 .as_object()
                 .is_some_and(|stats| { stats.values().all(serde_json::Value::is_number) })
         );
+        Ok(())
+    }
+
+    #[test]
+    fn view_reports_the_tree_version_of_the_active_spec() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let mut doc = BuildDocument::parse(
+            "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+             <Tree activeSpec=\"2\"><Spec treeVersion=\"3_29\" classId=\"1\"/>\
+             <Spec treeVersion=\"3_30\" classId=\"1\"/><Spec classId=\"1\"/></Tree>\
+             </PathOfBuilding>",
+        )?;
+        let version = |doc: &BuildDocument| {
+            build_view(doc, None, None, AllocationCounts::default(), false, false).tree_version
+        };
+        assert_eq!(version(&doc).as_deref(), Some("3_30"));
+        doc.active_spec = 1;
+        assert_eq!(version(&doc).as_deref(), Some("3_29"));
+        doc.active_spec = 3;
+        assert_eq!(version(&doc), None);
+        let json = serde_json::to_value(build_view(
+            &doc,
+            None,
+            None,
+            AllocationCounts::default(),
+            false,
+            false,
+        ))?;
+        assert!(json["tree_version"].is_null());
         Ok(())
     }
 }
