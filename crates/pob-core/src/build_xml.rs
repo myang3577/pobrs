@@ -215,7 +215,7 @@ pub struct SkillSet {
 }
 
 /// A `<Skill>` socket group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillGroup {
     /// Item slot name, for example `Body Armour`.
     pub slot: Option<String>,
@@ -234,7 +234,7 @@ pub struct SkillGroup {
 }
 
 /// A `<Gem>` in a skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GemSpec {
     /// Display name (`nameSpec`).
     pub name_spec: String,
@@ -258,6 +258,9 @@ pub struct GemSpec {
     pub enable_global1: bool,
     /// Second global-effect toggle (`enableGlobal2`). Defaults to false.
     pub enable_global2: bool,
+    /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
+    #[serde(default)]
+    pub stat_set_indexes: BTreeMap<String, u32>,
 }
 
 /// An `<Item>` with its raw item text.

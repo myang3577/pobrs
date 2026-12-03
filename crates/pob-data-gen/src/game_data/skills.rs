@@ -93,7 +93,7 @@ pub struct StatLevelDef {
 }
 
 /// A group of stats of a skill. `PoE 1` skills have one stat set without a label.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StatSetDef {
     /// Stat set label (`PoE 2`).
     pub label: Option<String>,
@@ -101,6 +101,13 @@ pub struct StatSetDef {
     pub base_effectiveness: Option<f64>,
     /// Damage effectiveness gain per level.
     pub incremental_effectiveness: Option<f64>,
+    /// Multiplicative effectiveness gain per actor level (`PoE` 2
+    /// `damageIncrementalEffectiveness`).
+    #[serde(default)]
+    pub damage_incremental_effectiveness: Option<f64>,
+    /// Sorted base skill flags (`baseFlags`), for example `"spell"` or `"attack"`.
+    #[serde(default)]
+    pub base_flags: Vec<String>,
     /// Keys of the level dependent stats.
     pub stat_keys: Vec<String>,
     /// Stats that do not change with level.

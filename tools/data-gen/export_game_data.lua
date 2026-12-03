@@ -339,6 +339,11 @@ local function encode_stat_set(holder, skill)
 			"incremental_effectiveness",
 			opt(holder.incrementalEffectiveness or skill.incrementalEffectiveness, num),
 		},
+		{
+			"damage_incremental_effectiveness",
+			opt(holder.damageIncrementalEffectiveness or skill.damageIncrementalEffectiveness, num),
+		},
+		{ "base_flags", array(true_keys(holder.baseFlags or skill.baseFlags), str) },
 		{ "stat_keys", array(holder.stats or {}, str) },
 		{ "constant_stats", array(holder.constantStats or {}, encode_constant_stat) },
 		{ "levels", encode_levels(holder.levels or {}, encode_stat_level, #(holder.stats or {})) },

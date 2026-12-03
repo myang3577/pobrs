@@ -338,3 +338,88 @@ fn treats_lua_nil_optional_attributes_as_absent() -> TestResult {
     assert_eq!(group.gems[0].count, 1);
     Ok(())
 }
+
+#[test]
+fn parses_stat_set_indexes_and_tree_versions() -> TestResult {
+    let xml = r#"<PathOfBuilding2>
+        <Build level="90"/>
+        <Tree activeSpec="1">
+            <Spec title="v03" treeVersion="0_3" classId="1" ascendClassId="0"/>
+            <Spec title="v04" treeVersion="0_4" classId="1" ascendClassId="0"/>
+            <Spec title="v05" treeVersion="0_5" classId="1" ascendClassId="0"/>
+            <Spec title="v328" treeVersion="3_28" classId="1" ascendClassId="0"/>
+            <Spec title="v329" treeVersion="3_29" classId="1" ascendClassId="0"/>
+            <Spec title="v330" treeVersion="3_30" classId="1" ascendClassId="0"/>
+            <Spec title="missing" classId="1" ascendClassId="0"/>
+        </Tree>
+        <Skills activeSkillSet="1">
+            <SkillSet id="1">
+                <Skill enabled="true" mainActiveSkill="1">
+                    <Gem nameSpec="Detonating Arrow" skillId="DetonatingArrowPlayer"
+                        statSetIndex="nil" statSetIndexCalcs="nil">
+                        <StatSetIndex grantedEffect="DetonatingArrowPlayer" index="1"/>
+                        <StatSetIndex grantedEffect="SpearfieldPlayer" index="2"/>
+                        <StatSetIndex grantedEffect="IgnoredNil" index="nil"/>
+                        <StatSetIndex index="4"/>
+                        <StatSetCalcsIndex grantedEffect="DetonatingArrowPlayer" index="1"/>
+                    </Gem>
+                    <Gem nameSpec="Spark" skillId="SparkPlayer"/>
+                </Skill>
+            </SkillSet>
+        </Skills>
+    </PathOfBuilding2>"#;
+    let doc = parse(xml)?;
+    let versions: Vec<Option<&str>> = doc
+        .specs
+        .iter()
+        .map(|s| s.tree_version.as_deref())
+        .collect();
+    assert_eq!(
+        versions,
+        [
+            Some("0_3"),
+            Some("0_4"),
+            Some("0_5"),
+            Some("3_28"),
+            Some("3_29"),
+            Some("3_30"),
+            None,
+        ]
+    );
+    let gems = &doc.skill_sets[0].groups[0].gems;
+    assert_eq!(
+        gems[0].stat_set_indexes.get("DetonatingArrowPlayer"),
+        Some(&1)
+    );
+    assert_eq!(gems[0].stat_set_indexes.get("SpearfieldPlayer"), Some(&2));
+    assert_eq!(gems[0].stat_set_indexes.len(), 2);
+    assert!(gems[1].stat_set_indexes.is_empty());
+
+    let json = serde_json::to_string(&doc)?;
+    let round_tripped: BuildDocument = serde_json::from_str(&json)?;
+    assert_eq!(round_tripped, doc);
+    Ok(())
+}
+
+#[test]
+fn rejects_invalid_stat_set_index() {
+    let xml = r#"<PathOfBuilding2>
+        <Build level="90"/>
+        <Skills activeSkillSet="1">
+            <SkillSet id="1">
+                <Skill enabled="true">
+                    <Gem nameSpec="Spark" skillId="SparkPlayer">
+                        <StatSetIndex grantedEffect="SparkPlayer" index="abc"/>
+                    </Gem>
+                </Skill>
+            </SkillSet>
+        </Skills>
+    </PathOfBuilding2>"#;
+    assert!(matches!(
+        parse(xml),
+        Err(BuildXmlError::InvalidValue {
+            attribute: "index",
+            ..
+        })
+    ));
+}
