@@ -3,7 +3,9 @@
 //! A shrine is active when its condition is set, by the config or by an item line such as
 //! `You have Acceleration Shrine Buff`. Lesser shrines only apply without their regular shrine.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, ModValue};
 
 use super::setup::Env;
 
@@ -223,6 +225,18 @@ static SHRINES: &[Shrine] = &[
         effects: &[floor("DotMultiplier", BASE, 30.0)],
     },
     Shrine {
+        condition: "BloodShrineOfToads",
+        source: "Blood Shrine of Toads",
+        replaced_by: None,
+        effects: &[floor("BloodShrineExplodingToadTriggerChance", BASE, 25.0)],
+    },
+    Shrine {
+        condition: "BloodShrineOfBats",
+        source: "Blood Shrine of Bats",
+        replaced_by: None,
+        effects: &[floor("EnemyCurseLimit", BASE, 1.0)],
+    },
+    Shrine {
         condition: "BloodShrineOfCrows",
         source: "Blood Shrine of Crows",
         replaced_by: None,
@@ -285,6 +299,17 @@ pub(super) fn apply(env: &mut Env<'_>) {
         }
         mods.push(
             Mod::number("RepeatCount", BASE, (shrine_effect).floor()).with_source("Echoing Shrine"),
+        );
+    }
+    if active(env, "BloodShrineOfBats") {
+        // Enfeeble is the extra curse that the shrine applies.
+        let enfeeble = BTreeMap::from([
+            ("skillId".to_owned(), ModValue::Text("Enfeeble".to_owned())),
+            ("level".to_owned(), ModValue::Number(1.0)),
+        ]);
+        mods.push(
+            Mod::new("ExtraCurse", ModType::List, ModValue::ListEntry(enfeeble))
+                .with_source("Blood Shrine of Bats"),
         );
     }
     for m in mods {

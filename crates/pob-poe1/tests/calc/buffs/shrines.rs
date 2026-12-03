@@ -45,10 +45,41 @@ fn lesser_shrine_does_not_stack_with_its_regular_shrine() -> TestResult {
 
 #[test]
 fn acceleration_shrine_needs_no_flask_when_the_line_says_so() -> TestResult {
-    let (_, speed) = life_and_action_speed(&["You have Acceleration Shrine Buff"])?;
-    assert_eq!(speed, 1.5);
-    let (_, speed) =
-        life_and_action_speed(&["You have Acceleration Shrine Buff while affected by no Flasks"])?;
-    assert_eq!(speed, 1.5);
+    let speed = |lines: &'static [&'static str],
+                 config: &[&'static str]|
+     -> Result<f64, Box<dyn std::error::Error>> {
+        let node = Node(2, "Shrines", "notable", lines);
+        let spec = Spec {
+            nodes: &[2],
+            config,
+            ..Spec::default()
+        };
+        Ok(run(&spec, &[START_NODE, node])?.stat("ActionSpeedMod"))
+    };
+    let using_flask = [r#"<Input name="conditionUsingFlask" boolean="true"/>"#];
+    let plain = &["You have Acceleration Shrine Buff"];
+    let no_flasks = &["You have Acceleration Shrine Buff while affected by no Flasks"];
+    assert_eq!(speed(plain, &[])?, 1.5);
+    assert_eq!(speed(no_flasks, &[])?, 1.5);
+    // The shrine line is unconditional, but the no-flask wording turns it off during a flask.
+    assert_eq!(speed(plain, &using_flask)?, 1.5);
+    assert_eq!(speed(no_flasks, &using_flask)?, 1.0);
+    Ok(())
+}
+
+#[test]
+fn config_shrines_enable_lesser_and_blood_shrine_buffs() -> TestResult {
+    let (base, _) = life_and_action_speed(&[])?;
+    let spec = Spec {
+        config: &[
+            r#"<Input name="buffLesserMassiveShrine" boolean="true"/>"#,
+            r#"<Input name="buffBloodShrineOfBats" boolean="true"/>"#,
+        ],
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE])?;
+    assert!((out.stat("Life") - base * 1.2).abs() <= 1.0);
+    // One extra curse slot on top of the base limit of one.
+    assert_eq!(out.stat("EnemyCurseLimit"), 2.0);
     Ok(())
 }

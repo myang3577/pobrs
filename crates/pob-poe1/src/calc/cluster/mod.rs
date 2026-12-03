@@ -5,6 +5,7 @@
 
 mod anoints;
 mod data;
+mod graph;
 mod sockets;
 
 use std::collections::{HashMap, HashSet};
@@ -16,6 +17,7 @@ use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 pub(super) use self::anoints::granted_nodes;
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
+pub(super) use self::graph::{SubgraphLinks, subgraph_links};
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
 use super::gear::{SlotItem, active_item_lines};
 use crate::item::ParsedItem;
@@ -289,25 +291,66 @@ struct SubgraphCtx<'a> {
     nodes: &'a NodeIndex<'a>,
 }
 
+/// Ring indices of the sockets of a cluster and the child expansion socket at each.
 fn collect_cluster_sockets(
     layout: &ClusterLayout,
     socket_count: u32,
     socket_id: u32,
-) -> (HashSet<u32>, Vec<ExpansionSocket>) {
-    let mut socket_set = HashSet::new();
-    let mut children = Vec::new();
+) -> Vec<(u32, Option<ExpansionSocket>)> {
     if layout.size_index == 2 && socket_count == 1 {
-        socket_set.insert(6);
-        children.extend(child_socket(socket_id, 1));
-        return (socket_set, children);
+        return vec![(6, child_socket(socket_id, 1))];
     }
     let get_jewels = [0, 2, 1];
     let limit = (socket_count as usize).min(layout.socket_indices.len());
-    for (i, &idx) in layout.socket_indices.iter().take(limit).enumerate() {
-        socket_set.insert(idx);
-        children.extend(child_socket(socket_id, get_jewels[i]));
+    layout
+        .socket_indices
+        .iter()
+        .zip(get_jewels)
+        .take(limit)
+        .map(|(&idx, jewel)| (idx, child_socket(socket_id, jewel)))
+        .collect()
+}
+
+/// Where the nodes of a non-keystone cluster sit on its ring.
+struct Placement {
+    /// Notables in the order of their ring indices.
+    notables: Vec<String>,
+    notable_indices: Vec<u32>,
+    small_indices: Vec<u32>,
+    sockets: Vec<(u32, Option<ExpansionSocket>)>,
+}
+
+fn place(cluster: &ClusterSpec, socket_id: u32) -> Placement {
+    let mut notables = cluster.notables.clone();
+    notables.sort_by_key(|n| notable_sort_order(&n.to_ascii_lowercase()));
+    let sc = cluster.socket_override.unwrap_or(cluster.socket_count);
+    let notable_u32 = u32::try_from(notables.len()).unwrap_or(u32::MAX);
+    let nc = cluster
+        .node_count
+        .unwrap_or(sc + notable_u32 + cluster.nothingness_count);
+    let small_count = (nc as usize).saturating_sub(sc as usize + notables.len());
+    let sockets = collect_cluster_sockets(cluster.layout, sc, socket_id);
+    let mut occupied: HashSet<u32> = sockets.iter().map(|(idx, _)| *idx).collect();
+    let notable_indices = notable_indices(cluster.layout, sc, nc, notables.len(), &occupied);
+    occupied.extend(&notable_indices);
+    let small_indices = small_indices(cluster.layout, nc, small_count, &occupied);
+    Placement {
+        notables,
+        notable_indices,
+        small_indices,
+        sockets,
     }
-    (socket_set, children)
+}
+
+/// Node id of an expansion socket subgraph, with and without the cluster size bits.
+fn subgraph_ids(cluster: &ClusterSpec, exp: ExpansionSocket, base_id: u32) -> (u32, u32) {
+    let id_with_exp = base_id
+        | match exp.size {
+            2 => exp.index << 6,
+            1 => exp.index << 9,
+            _ => 0,
+        };
+    (id_with_exp, id_with_exp | (cluster.layout.size_index << 4))
 }
 
 fn apply_cluster_notables(
@@ -342,13 +385,7 @@ fn apply_subgraph(
     let Some(cluster) = ctx.clusters.get(&socket_id) else {
         return;
     };
-    let id_with_exp = base_id
-        | match exp.size {
-            2 => exp.index << 6,
-            1 => exp.index << 9,
-            _ => 0,
-        };
-    let subgraph_id = id_with_exp | (cluster.layout.size_index << 4);
+    let (id_with_exp, subgraph_id) = subgraph_ids(cluster, exp, base_id);
     if let Some(keystone) = &cluster.keystone {
         if ctx.alloc_nodes.contains(&subgraph_id)
             && let Some(node) = ctx.nodes.regular.get(&keystone.to_ascii_lowercase())
@@ -358,26 +395,19 @@ fn apply_subgraph(
         return;
     }
 
-    let mut notables = cluster.notables.clone();
-    notables.sort_by_key(|n| notable_sort_order(&n.to_ascii_lowercase()));
-    let sc = cluster.socket_override.unwrap_or(cluster.socket_count);
-    let notable_u32 = u32::try_from(notables.len()).unwrap_or(u32::MAX);
-    let nc = cluster
-        .node_count
-        .unwrap_or(sc + notable_u32 + cluster.nothingness_count);
-    let small_count = (nc as usize).saturating_sub(sc as usize + notables.len());
+    let placed = place(cluster, socket_id);
+    apply_cluster_notables(
+        db,
+        ctx,
+        subgraph_id,
+        &placed.notables,
+        &placed.notable_indices,
+    );
 
-    let (socket_set, children) = collect_cluster_sockets(cluster.layout, sc, socket_id);
-    let n_indices = notable_indices(cluster.layout, sc, nc, notables.len(), &socket_set);
-    let mut occupied = socket_set;
-    occupied.extend(&n_indices);
-    apply_cluster_notables(db, ctx, subgraph_id, &notables, &n_indices);
-
-    let s_indices = small_indices(cluster.layout, nc, small_count, &occupied);
     let small_scale = (1.0 + cluster.inc_effect / 100.0).max(0.0);
     let mut small_lines = cluster.small_stats.clone();
     small_lines.extend(cluster.added_mods.iter().cloned());
-    for node_idx in s_indices {
+    for node_idx in &placed.small_indices {
         let node_id = subgraph_id | node_idx;
         if ctx.alloc_nodes.contains(&node_id) {
             add_node_stats(
@@ -389,11 +419,22 @@ fn apply_subgraph(
         }
     }
 
-    for child in children {
+    for child in placed.sockets.iter().filter_map(|(_, child)| *child) {
         if ctx.alloc_nodes.contains(&child.id) {
             apply_subgraph(db, ctx, child.id, child, id_with_exp);
         }
     }
+}
+
+/// The cluster jewels in the sockets, by socket node id.
+fn cluster_specs(entries: &[(SlotItem, ParsedItem, Vec<Mod>)]) -> HashMap<u32, ClusterSpec> {
+    entries
+        .iter()
+        .filter_map(|(slot, parsed, _)| {
+            let socket_id = slot.slot.strip_prefix("Jewel ")?.parse().ok()?;
+            Some((socket_id, parse_cluster_spec(parsed)?))
+        })
+        .collect()
 }
 
 /// Applies cluster jewel subgraph nodes (`node_id >= 65536`) and item anoints
@@ -408,15 +449,7 @@ pub(super) fn apply(
     let alloc_nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
     let nodes = index_tree_nodes(tree);
 
-    let mut clusters = HashMap::new();
-    for (slot, parsed, _) in entries {
-        if let Some(sock_str) = slot.slot.strip_prefix("Jewel ")
-            && let Ok(socket_id) = sock_str.parse::<u32>()
-            && let Some(c_spec) = parse_cluster_spec(parsed)
-        {
-            clusters.insert(socket_id, c_spec);
-        }
-    }
+    let clusters = cluster_specs(entries);
     if !clusters.is_empty() {
         let ctx = SubgraphCtx {
             alloc_nodes: &alloc_nodes,

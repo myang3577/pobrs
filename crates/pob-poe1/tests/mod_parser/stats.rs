@@ -1,8 +1,9 @@
 //! Stat families: names, types, and values.
 
-use pob_core::mod_db::{KeywordFlags, ModFlags, ModType, ModValue};
+use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, ModType, ModValue};
 
 use crate::support::{assert_mod, names, single};
+use pob_poe1::mod_parser::parse_mod;
 
 const BASE: ModType = ModType::Base;
 const INC: ModType = ModType::Inc;
@@ -292,7 +293,7 @@ fn parses_penetration() {
         BASE,
         10.0,
     );
-    assert_eq!(m.tags, [] as [pob_core::mod_db::ModTag; 0]);
+    assert_eq!(m.tags, [] as [ModTag; 0]);
     assert_mod(
         "Damage Penetrates 5% Elemental Resistances",
         "ElementalPenetration",
@@ -418,11 +419,7 @@ fn parses_multi_word_gem_level_keywords() {
 fn socketed_gem_damage_wraps_into_an_extra_skill_mod() {
     let m = single("Socketed Gems deal 30% more Elemental Damage");
     assert_eq!(m.name, "ExtraSkillMod");
-    assert!(
-        m.tags
-            .iter()
-            .any(|t| matches!(t, pob_core::mod_db::ModTag::SocketedIn(_)))
-    );
+    assert!(m.tags.iter().any(|t| matches!(t, ModTag::SocketedIn(_))));
     assert_eq!(
         single("+3 to Level of all Ethereal Knives Gems").name,
         "GemProperty"
@@ -458,13 +455,42 @@ fn shrine_buff_lines_set_the_shrine_condition() {
 }
 
 #[test]
-fn pierce_and_eaten_soul_lines_add_their_counts() {
-    assert_mod(
-        "Projectiles Pierce 2 additional Targets",
+fn pierce_lines_add_their_counts_for_every_target_wording() {
+    for (line, count) in [
+        ("Projectiles Pierce 2 additional Targets", 2.0),
+        ("Projectiles Pierce 1 additional Target", 1.0),
+        ("Projectiles Pierce an additional Target", 1.0),
+        ("Projectiles Pierce 2 Targets", 2.0),
+        ("Projectiles Pierce 1 Target", 1.0),
+    ] {
+        let m = assert_mod(line, "PierceCount", BASE, count);
+        assert!(m.tags.is_empty(), "line: {line}");
+    }
+}
+
+#[test]
+fn conditional_pierce_lines_keep_their_conditions() {
+    let phasing = assert_mod(
+        "Projectiles Pierce 5 additional Targets while you have Phasing",
+        "PierceCount",
+        BASE,
+        5.0,
+    );
+    assert_eq!(phasing.tags, [ModTag::condition("Phasing")]);
+    let hunter = assert_mod(
+        "Projectiles Pierce 2 additional Targets if 2 Hunter Items are Equipped",
         "PierceCount",
         BASE,
         2.0,
     );
+    assert!(matches!(
+        hunter.tags.as_slice(),
+        [ModTag::MultiplierThreshold(tag)] if tag.var == "HunterItem" && tag.threshold == Some(2.0)
+    ));
+}
+
+#[test]
+fn eaten_soul_lines_add_their_counts() {
     assert_mod(
         "+5 to maximum number of eaten souls",
         "SoulEaterMax",
@@ -482,4 +508,14 @@ fn spells_have_a_chance_to_deal_double_damage_with_the_spell_flag() {
         10.0,
     );
     assert_eq!(m.flags, ModFlags::SPELL);
+}
+
+#[test]
+fn the_article_is_skipped_only_after_spells() {
+    assert_eq!(
+        single("Spells have a 10% chance to deal Double Damage").name,
+        "DoubleDamageChance"
+    );
+    let attacks = parse_mod("Attacks have a 10% chance to deal Double Damage");
+    assert_ne!(attacks.unparsed_remainder, None);
 }

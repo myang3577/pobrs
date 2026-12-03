@@ -31,6 +31,8 @@ pub(super) static TAGS: &[F] = &[
     F::flag("during any flask effect").tags(&[T::Cond("UsingFlask")]),
     F::flag("while unarmed").tags(&[T::Cond("Unarmed")]),
     F::flag("while unencumbered").tags(&[T::Cond("Unencumbered")]),
+    F::flag("while you are unencumbered").tags(&[T::Cond("Unencumbered")]),
+    F::flag("while you have phasing").tags(&[T::Cond("Phasing")]),
     F::flag("while under no flask effects").tags(&[T::NotCond("UsingFlask")]),
     F::flag("while affected by no flasks").tags(&[T::NotCond("UsingFlask")]),
     F::flag("if you've used a life flask in the past 10 seconds")
