@@ -7,7 +7,7 @@ use pob_core::mod_db::{
     Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
 };
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 use super::config::ConfigView;
@@ -181,7 +181,7 @@ fn gem_stat_requirement(level_req: u32, multi: u32, is_support: bool) -> f64 {
     if req < 8.0 { 0.0 } else { req }
 }
 
-fn count_support_color(def: &pob_data_gen::game_data::GemDef, counts: &mut [u32; 3]) {
+fn count_support_color(def: &GemDef, counts: &mut [u32; 3]) {
     if def.req_str > 0 && def.req_str >= def.req_dex && def.req_str >= def.req_int {
         counts[0] += 1;
     } else if def.req_dex > 0 && def.req_dex >= def.req_int {
@@ -194,7 +194,7 @@ fn count_support_color(def: &pob_data_gen::game_data::GemDef, counts: &mut [u32;
 fn collect_gem_req(
     env: &mut Env,
     gem: &pob_core::build_xml::GemSpec,
-    def: &pob_data_gen::game_data::GemDef,
+    def: &GemDef,
     sk: Option<&pob_data_gen::game_data::SkillDef>,
 ) {
     let lvl_req = sk
@@ -220,6 +220,7 @@ fn record_group_gems(
     data: &GameDataBundle,
     group: &pob_core::build_xml::SkillGroup,
     counts: &mut [u32; 3],
+    motes: &mut [u32; 3],
 ) {
     for gem in group.gems.iter().filter(|g| g.enabled) {
         let Some(def) = skill::gem_def(data, gem) else {
@@ -229,6 +230,23 @@ fn record_group_gems(
             count_support_color(def, counts);
         } else if !def.is_support && group.source.is_none() {
             collect_gem_req(env, gem, def, skill::gem_skill(data, gem));
+            count_motes(def, motes);
+        }
+    }
+}
+
+/// Adds the Virtuous Barrier motes of one active gem (`virtuousMoteSkillCount` upstream): two
+/// per required attribute for a single-attribute gem, otherwise one per required attribute.
+fn count_motes(def: &GemDef, motes: &mut [u32; 3]) {
+    let required = [def.req_str, def.req_dex, def.req_int].map(|req| req > 0);
+    let value = if required.iter().filter(|r| **r).count() == 1 {
+        2
+    } else {
+        1
+    };
+    for (mote, needed) in motes.iter_mut().zip(required) {
+        if needed {
+            *mote += value;
         }
     }
 }
@@ -241,10 +259,17 @@ fn apply_gem_info(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
         .ok()
         .and_then(|v| v.checked_sub(1));
     let mut counts = [0_u32; 3];
+    // Every build starts with three motes of each attribute.
+    let mut motes = [3_u32; 3];
     for (idx, group) in set.groups.iter().enumerate() {
         if group.enabled || Some(idx) == main_idx {
-            record_group_gems(env, data, group, &mut counts);
+            record_group_gems(env, data, group, &mut counts, &mut motes);
         }
+    }
+    for (name, count) in ["Strength", "Dexterity", "Intelligence"].iter().zip(motes) {
+        env.db
+            .state
+            .set_multiplier(&format!("{name}MoteSkillCount"), f64::from(count));
     }
     let [red, green, blue] = counts;
     env.db

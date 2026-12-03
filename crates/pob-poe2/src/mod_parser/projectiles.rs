@@ -95,6 +95,50 @@ fn parse_additional_count(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses the Grenade skill wordings (`ModParser.lua:667`, `1100-1101`, `1308`): damage, area of
+/// effect, cooldown recovery, detonation time, and extra cooldown uses.
+fn parse_grenade(lower: &str) -> Option<ParseResult> {
+    let tag = ModTag::SkillType {
+        skill_type: skill_type_id("Grenade"),
+        neg: false,
+    };
+    if let Some(num) = lower
+        .strip_prefix("grenade skills have +")
+        .and_then(|rest| {
+            rest.strip_suffix(" cooldown use")
+                .or_else(|| rest.strip_suffix(" cooldown uses"))
+        })
+    {
+        return Some(parsed(vec![
+            Mod::number("AdditionalCooldownUses", ModType::Base, count(num)?).with_tag(tag),
+        ]));
+    }
+    if let Some(num) = lower
+        .strip_prefix("grenades have ")
+        .and_then(|rest| rest.strip_suffix("% chance to activate a second time"))
+    {
+        return Some(parsed(vec![
+            Mod::number("GrenadeActivateTwice", ModType::Base, count(num)?).with_tag(tag),
+        ]));
+    }
+    let (num, rest) = lower.split_once("% ")?;
+    let (sign, rest) = if let Some(rest) = rest.strip_prefix("increased ") {
+        (1.0, rest)
+    } else {
+        (-1.0, rest.strip_prefix("reduced ")?)
+    };
+    let name = match rest {
+        "grenade damage" => "Damage",
+        "grenade area of effect" => "AreaOfEffect",
+        "grenade detonation time" => "DetonationTime",
+        "cooldown recovery rate for grenade skills" => "CooldownRecovery",
+        _ => return None,
+    };
+    Some(parsed(vec![
+        Mod::number(name, ModType::Inc, sign * num.parse::<f64>().ok()?).with_tag(tag),
+    ]))
+}
+
 /// Parses `+#% surpassing chance to fire an additional arrow|projectile`.
 fn parse_surpassing(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix('+')?;
@@ -143,7 +187,63 @@ fn parse_chance(lower: &str) -> Option<ParseResult> {
 
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_projectile_line(lower: &str) -> Option<ParseResult> {
+    if let Some(parsed) = parse_grenade(lower) {
+        return Some(parsed);
+    }
     parse_additional_count(lower)
         .or_else(|| parse_surpassing(lower))
         .or_else(|| parse_chance(lower))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pob_core::mod_db::ModValue;
+
+    fn first(line: &str) -> Option<Mod> {
+        parse_projectile_line(line)?.mods.into_iter().next()
+    }
+
+    #[test]
+    fn grenade_wordings_add_tagged_modifiers() {
+        for (line, name, mod_type, value) in [
+            ("12% increased grenade damage", "Damage", ModType::Inc, 12.0),
+            (
+                "15% increased cooldown recovery rate for grenade skills",
+                "CooldownRecovery",
+                ModType::Inc,
+                15.0,
+            ),
+            (
+                "25% reduced grenade detonation time",
+                "DetonationTime",
+                ModType::Inc,
+                -25.0,
+            ),
+            (
+                "grenade skills have +1 cooldown use",
+                "AdditionalCooldownUses",
+                ModType::Base,
+                1.0,
+            ),
+            (
+                "grenades have 15% chance to activate a second time",
+                "GrenadeActivateTwice",
+                ModType::Base,
+                15.0,
+            ),
+        ] {
+            let parsed = first(line);
+            assert!(
+                parsed.as_ref().is_some_and(|m| {
+                    m.name == name
+                        && m.mod_type == mod_type
+                        && m.value == ModValue::Number(value)
+                        && m.tags.len() == 1
+                }),
+                "{line}"
+            );
+        }
+        assert!(first("12% increased damage").is_none());
+    }
 }

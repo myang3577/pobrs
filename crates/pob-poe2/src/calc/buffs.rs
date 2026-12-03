@@ -6,6 +6,7 @@ use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+use pob_data_gen::tree::PassiveTreeData;
 
 use crate::mod_parser::with_requirement_types;
 
@@ -29,12 +30,17 @@ struct BuffCollector {
 pub(super) fn apply_buffs(
     env: &mut Env,
     doc: &BuildDocument,
+    tree: &PassiveTreeData,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
 ) {
     let mut collector = BuffCollector::default();
     for group in skill::active_groups(doc) {
         collect_group(env, group, data, constants, &mut collector);
+    }
+    for gem in tree_granted_gems(env, tree, data) {
+        let group_gems = [gem];
+        collect_group_gems(env, &group_gems, data, constants, &mut collector);
     }
     commit_buffs(env, collector);
 }
@@ -46,14 +52,56 @@ fn collect_group(
     constants: Option<&GameConstantsBundle>,
     collector: &mut BuffCollector,
 ) {
-    for gem in group.gems.iter().filter(|g| g.enabled) {
+    collect_group_gems(env, &group.gems, data, constants, collector);
+}
+
+fn collect_group_gems(
+    env: &Env,
+    gems: &[GemSpec],
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    collector: &mut BuffCollector,
+) {
+    for gem in gems.iter().filter(|g| g.enabled) {
         for (effect, enabled) in granted_effects(data, gem) {
             if !enabled || effect.is_support {
                 continue;
             }
-            collect_skill(env, effect, gem, &group.gems, data, constants, collector);
+            collect_skill(env, effect, gem, gems, data, constants, collector);
         }
     }
+}
+
+/// Gems of the skills that allocated passive nodes grant (`Grants Skill: <name>`), such as
+/// the Gemling Legionnaire's Virtuous Barrier.
+fn tree_granted_gems(env: &Env, tree: &PassiveTreeData, data: &GameDataBundle) -> Vec<GemSpec> {
+    env.allocated_nodes
+        .iter()
+        .filter_map(|id| tree.node(*id))
+        .flat_map(|node| &node.stats)
+        .filter_map(|line| line.strip_prefix("Grants Skill: "))
+        .filter_map(|name| data.gem_by_name(name))
+        .filter_map(|gem| {
+            let level =
+                skill::granted_skill_level(data.skill_by_id(&gem.granted_effect_id)?, env.level);
+            Some(GemSpec {
+                name_spec: gem.name.clone(),
+                skill_id: Some(gem.granted_effect_id.clone()),
+                gem_id: Some(gem.id.clone()),
+                variant_id: None,
+                level: Some(level),
+                corrupt_level: 0,
+                corrupted: false,
+                quality: Some(0),
+                quality_id: None,
+                enabled: true,
+                count: 1,
+                enable_global1: true,
+                enable_global2: false,
+                stat_set_indexes: BTreeMap::new(),
+            })
+        })
+        .collect()
 }
 
 pub(super) fn granted_effects<'a>(
