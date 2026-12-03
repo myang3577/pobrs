@@ -43,6 +43,8 @@ const VALID_BUILD_VIEW = {
   allocated_nodes: [1],
   ascend_class_name: null,
   bandit: null,
+  can_redo: false,
+  can_undo: true,
   class_name: "Marauder",
   config: [],
   evaluated: true,
@@ -60,7 +62,7 @@ const VALID_BUILD_VIEW = {
 
 const VALID_TREE = {
   edges: [[1, 2]],
-  nodes: [{ id: 1, kind: "start", name: "Start", stats: [], x: 0, y: 0 }],
+  nodes: [{ ascendancy: false, id: 1, kind: "start", name: "Start", stats: [], x: 0, y: 0 }],
   version: "3_30",
 };
 
@@ -83,6 +85,11 @@ function responseFor(command: string): unknown {
     }
     case "get_tree_viewport_data": {
       return VALID_TREE;
+    }
+    case "list_saved_builds":
+    case "save_build":
+    case "delete_saved_build": {
+      return ["alpha", "beta"];
     }
     case "export_build": {
       return VALID_EXPORT;
@@ -155,6 +162,12 @@ describe("ipc client", () => {
     await client.setConfigInput("usePowerCharges", { type: "bool", value: true });
     await client.updateNotes("notes");
     await client.exportBuild();
+    await client.undoBuild();
+    await client.redoBuild();
+    await expect(client.listSavedBuilds()).resolves.toStrictEqual(["alpha", "beta"]);
+    await client.saveBuild("alpha");
+    await client.loadSavedBuild("alpha");
+    await client.deleteSavedBuild("alpha");
 
     expect(invoke.mock.calls).toStrictEqual([
       ["toggle_passive_node", { nodeId: 42 }],
@@ -179,6 +192,12 @@ describe("ipc client", () => {
       ["set_config_input", { name: "usePowerCharges", value: { type: "bool", value: true } }],
       ["update_notes", { notes: "notes" }],
       ["export_build"],
+      ["undo_build", {}],
+      ["redo_build", {}],
+      ["list_saved_builds"],
+      ["save_build", { name: "alpha" }],
+      ["load_saved_build", { name: "alpha" }],
+      ["delete_saved_build", { name: "alpha" }],
     ]);
   });
 

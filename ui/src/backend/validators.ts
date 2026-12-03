@@ -146,6 +146,8 @@ function parseBuildView(value: unknown, command: string): BuildView {
     allocated_nodes: parseNumberArray(obj, "allocated_nodes", command),
     ascend_class_name: expectNullableString(obj, "ascend_class_name", command),
     bandit: expectNullableString(obj, "bandit", command),
+    can_redo: expectBoolean(obj, "can_redo", command),
+    can_undo: expectBoolean(obj, "can_undo", command),
     class_name: expectNullableString(obj, "class_name", command),
     config: expectArray(obj, "config", command).map((entry, idx) =>
       parseConfigView(entry, command, idx),
@@ -175,6 +177,17 @@ function parseOptionalBuildView(value: unknown, command: string): BuildView | un
   return parseBuildView(value, command);
 }
 
+/** The names that a saved builds command returns. */
+function parseSavedBuildNames(value: unknown, command: string): readonly string[] {
+  if (
+    !Array.isArray(value) ||
+    !value.every((entry): entry is string => typeof entry === "string")
+  ) {
+    throw invalidResponse(command, "expected an array of build names");
+  }
+  return value;
+}
+
 function parseTreeNodeKind(value: unknown, command: string, index: number): TreeNodeKind {
   if (
     value === "normal" ||
@@ -192,6 +205,7 @@ function parseTreeNodeKind(value: unknown, command: string, index: number): Tree
 function parseTreeNodeView(value: unknown, command: string, index: number): TreeNodeView {
   const obj = expectRecord(value, command, `nodes[${index}]`);
   return {
+    ascendancy: expectBoolean(obj, "ascendancy", command),
     id: expectNumber(obj, "id", command),
     kind: parseTreeNodeKind(obj["kind"], command, index),
     name: expectString(obj, "name", command),
@@ -269,4 +283,5 @@ export {
   parseNodeDiffPreview,
   parseOptionalBuildView,
   parseOptionalTreeGraphView,
+  parseSavedBuildNames,
 };

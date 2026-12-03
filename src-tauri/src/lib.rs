@@ -2,81 +2,27 @@
 
 mod build_view;
 mod edit;
+mod import_summary;
+mod saved_builds;
 mod tree_view;
 
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use pob_app::{AppState, AppStatus, BuildImport, GameBundle, evaluate_build};
+use pob_app::{AppState, AppStatus, GameBundle, SavedBuildsStore, evaluate_build};
 use pob_core::Game;
-use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 
 pub use build_view::BuildView;
 pub use edit::{ConfigValuePayload, ExportedBuild};
+pub use import_summary::BuildImportSummary;
 pub use tree_view::TreeGraphView;
 
-/// Stats shown in the build summary after an import.
-const HEADLINE_STATS: [&str; 11] = [
-    "Life",
-    "Mana",
-    "EnergyShield",
-    "Spirit",
-    "Armour",
-    "Evasion",
-    "FireResist",
-    "ColdResist",
-    "LightningResist",
-    "ChaosResist",
-    "TotalDPS",
-];
-
-/// Metadata and key stats of an imported build.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct BuildImportSummary {
-    /// Game of the build. The active game switches to it.
-    pub game: Game,
-    /// Class name.
-    pub class_name: Option<String>,
-    /// Ascendancy name.
-    pub ascend_class_name: Option<String>,
-    /// Character level.
-    pub level: u32,
-    /// Whether the build was calculated. `false` when no game data is loaded for the game.
-    pub evaluated: bool,
-    /// Headline stats that the calculation produced.
-    pub stats: BTreeMap<String, f64>,
-    /// Messages about input that the calculation could not use.
-    pub warnings: Vec<String>,
-}
-
-impl From<BuildImport> for BuildImportSummary {
-    fn from(import: BuildImport) -> Self {
-        let evaluated = import.output.is_some();
-        let (stats, warnings) = import.output.map_or_else(Default::default, |output| {
-            let stats = HEADLINE_STATS
-                .iter()
-                .filter_map(|&name| Some((name.to_owned(), output.stat(name)?)))
-                .collect();
-            (stats, output.warnings)
-        });
-        Self {
-            game: import.summary.game,
-            class_name: import.summary.class_name,
-            ascend_class_name: import.summary.ascend_class_name,
-            level: import.summary.level,
-            evaluated,
-            stats,
-            warnings,
-        }
-    }
-}
-
 /// Shared desktop application state managed by Tauri.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct DesktopState {
     session: Arc<Mutex<AppState>>,
+    builds: SavedBuildsStore,
 }
 
 /// Offloads blocking desktop state work onto Tauri's blocking thread pool.
@@ -100,14 +46,23 @@ fn view_of(state: &AppState) -> Result<Option<BuildView>, String> {
         .map(|bundle| evaluate_build(doc, bundle))
         .transpose()
         .map_err(|err| err.to_string())?;
-    Ok(Some(build_view::build_view(doc, output)))
+    Ok(Some(build_view::build_view(
+        doc,
+        output,
+        state.can_undo(),
+        state.can_redo(),
+    )))
 }
 
 impl DesktopState {
-    /// Creates a new desktop state initialized to Path of Exile 1.
+    /// Creates a new desktop state initialized to Path of Exile 1. Saved builds live in
+    /// `builds_dir`.
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(builds_dir: PathBuf) -> Self {
+        Self {
+            session: Arc::default(),
+            builds: SavedBuildsStore::new(builds_dir),
+        }
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, AppState>, String> {
@@ -210,7 +165,11 @@ async fn get_tree_viewport_data(
 /// Returns an error if Tauri fails to initialize or run the application window.
 pub fn run() -> Result<(), tauri::Error> {
     tauri::Builder::default()
-        .manage(DesktopState::new())
+        .setup(|app| {
+            let builds_dir = app.path().app_data_dir()?.join("builds");
+            app.manage(DesktopState::new(builds_dir));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_app_status,
             switch_game,
@@ -235,16 +194,26 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::toggle_gem,
             edit::set_config_input,
             edit::update_notes,
-            edit::export_build
+            edit::undo_build,
+            edit::redo_build,
+            edit::export_build,
+            saved_builds::list_saved_builds,
+            saved_builds::save_build,
+            saved_builds::load_saved_build,
+            saved_builds::delete_saved_build
         ])
         .run(tauri::generate_context!())
 }
 
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod history_tests;
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use serde_json::json;
 
     use super::*;
@@ -306,7 +275,7 @@ mod tests {
 
     #[test]
     fn desktop_state_switches_games() {
-        let state = DesktopState::new();
+        let state = test_state();
         let initial = state.status();
         assert!(initial.is_ok());
         assert_eq!(initial.map(|s| s.active_game), Ok(Game::Poe1));
@@ -317,7 +286,7 @@ mod tests {
 
     #[test]
     fn import_build_switches_game_and_reports_metadata() {
-        let state = DesktopState::new();
+        let state = test_state();
         let summary = state.import_build(POE2_XML);
         assert_eq!(
             summary,
@@ -336,7 +305,7 @@ mod tests {
 
     #[test]
     fn import_build_rejects_invalid_input() {
-        let state = DesktopState::new();
+        let state = test_state();
         let err = state.import_build("not a build");
         assert!(err.is_err_and(|message| message.contains("share code")));
         assert_eq!(state.status().map(|s| s.active_game), Ok(Game::Poe1));
@@ -344,19 +313,19 @@ mod tests {
 
     #[test]
     fn load_game_data_reports_missing_files() {
-        let state = DesktopState::new();
+        let state = test_state();
         let err = state.load_game_data(Game::Poe1, Path::new("/nonexistent/pobrs"));
         assert!(err.is_err());
     }
 
     #[test]
     fn build_view_is_none_without_build() {
-        assert_eq!(DesktopState::new().build_view(), Ok(None));
+        assert_eq!(test_state().build_view(), Ok(None));
     }
 
     #[test]
     fn build_view_reports_sections_without_game_data() -> TestResult {
-        let state = DesktopState::new();
+        let state = test_state();
         state.import_build(POE1_XML)?;
         let view = state.build_view()?.ok_or("missing build view")?;
 
@@ -389,7 +358,7 @@ mod tests {
 
     #[test]
     fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
-        let state = DesktopState::new();
+        let state = test_state();
         state.import_build(POE1_XML)?;
         state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
         let view = state.build_view()?.ok_or("missing build view")?;
@@ -401,7 +370,7 @@ mod tests {
 
     #[test]
     fn tree_viewport_data_requires_loaded_bundle() -> TestResult {
-        let state = DesktopState::new();
+        let state = test_state();
         assert_eq!(state.tree_viewport_data(Game::Poe1), Ok(None));
 
         state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
@@ -412,7 +381,7 @@ mod tests {
 
     #[test]
     fn tree_viewport_data_positions_nodes_and_skips_proxy_nodes() -> TestResult {
-        let state = DesktopState::new();
+        let state = test_state();
         state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
         let graph = state
             .tree_viewport_data(Game::Poe1)?
@@ -430,8 +399,13 @@ mod tests {
         Ok(())
     }
 
+    /// A state whose saved builds directory is never created.
+    pub(super) fn test_state() -> DesktopState {
+        DesktopState::new(std::env::temp_dir().join("pobrs-unused-builds"))
+    }
+
     pub(super) fn loaded_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
-        let state = DesktopState::new();
+        let state = test_state();
         state.import_build(POE1_XML)?;
         state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
         Ok(state)
@@ -535,7 +509,7 @@ mod tests {
 
     #[test]
     fn edits_need_an_active_build() {
-        let state = DesktopState::new();
+        let state = test_state();
         assert!(
             state
                 .toggle_passive_node(1)
@@ -553,7 +527,7 @@ mod tests {
         assert!(exported.xml.starts_with("<PathOfBuilding>"));
         assert!(exported.xml.contains("nodes=\"1,2,3\""));
 
-        let other = DesktopState::new();
+        let other = test_state();
         other.import_build(&exported.share_code)?;
         let view = other.build_view()?.ok_or("missing build view")?;
         assert_eq!(view.allocated_nodes, vec![1, 2, 3]);

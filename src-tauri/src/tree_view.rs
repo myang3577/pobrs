@@ -72,6 +72,8 @@ pub struct TreeNodeView {
     pub y: f64,
     /// Node class.
     pub kind: TreeNodeKind,
+    /// Whether the node belongs to an ascendancy.
+    pub ascendancy: bool,
     /// Stat lines.
     pub stats: Vec<String>,
 }
@@ -130,6 +132,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 x,
                 y,
                 kind: node.kind.into(),
+                ascendancy: node.ascendancy_name.is_some(),
                 stats: node.stats.clone(),
             })
         })

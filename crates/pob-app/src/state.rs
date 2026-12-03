@@ -7,8 +7,12 @@ use pob_poe2::Poe2Engine;
 use serde::{Deserialize, Serialize};
 
 mod edit;
+mod header;
+mod history;
 mod new_build;
 mod passive_path;
+
+use history::History;
 
 use crate::{
     AppError, BuildSummary, GameBundle, UnifiedCalcOutput, evaluate_build, import_build_input,
@@ -47,6 +51,7 @@ pub struct AppState {
     poe1_bundle: Option<GameBundle>,
     poe2_bundle: Option<GameBundle>,
     build: Option<(BuildDocument, BuildSummary)>,
+    history: History,
 }
 
 impl Default for AppState {
@@ -66,6 +71,7 @@ impl AppState {
             poe1_bundle: None,
             poe2_bundle: None,
             build: None,
+            history: History::new(),
         }
     }
 
@@ -78,6 +84,7 @@ impl AppState {
     /// Switches the active game.
     pub fn switch_game(&mut self, game: Game) -> AppStatus {
         self.active_game = game;
+        self.history.clear();
         self.status()
     }
 
@@ -120,6 +127,7 @@ impl AppState {
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
         self.active_game = doc.game;
+        self.history.clear();
         self.build = Some((doc, summary.clone()));
         Ok(BuildImport { summary, output })
     }

@@ -18,6 +18,7 @@ import {
   demoBuild,
   demoTree,
 } from "./mock-demo";
+import type { Direction, MockHistory } from "./mock-saved";
 import {
   addGem,
   addSkillGroup,
@@ -39,6 +40,17 @@ import {
   recalculate,
   toggleNode,
 } from "./mock-stats";
+import {
+  clearHistory,
+  createHistory,
+  deleteSavedBuild,
+  recordEdit,
+  saveBuild,
+  savedBuild,
+  savedNames,
+  stepHistory,
+  withFlags,
+} from "./mock-saved";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
   poe1: "PathOfBuildingCommunity/PathOfBuilding",
@@ -49,6 +61,7 @@ interface MockState {
   activeGame: Game;
   build: BuildView | undefined;
   readonly loaded: Set<Game>;
+  readonly history: MockHistory;
 }
 
 function requireBuild(state: MockState): BuildView {
@@ -63,8 +76,22 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
   const current = requireBuild(state);
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
   const next = recalculate(edit(current), baseStats);
-  state.build = next;
-  return next;
+  recordEdit(state.history, current);
+  state.build = withFlags(state.history, next);
+  return state.build;
+}
+
+/** Makes `build` the active build of its game, with a clean history. */
+function startBuild(state: MockState, build: BuildView): BuildView {
+  clearHistory(state.history);
+  state.build = withFlags(state.history, build);
+  state.activeGame = build.game;
+  return state.build;
+}
+
+function stepBuild(state: MockState, direction: Direction): BuildView {
+  state.build = stepHistory(state.history, requireBuild(state), direction);
+  return state.build;
 }
 
 function statusOf(state: MockState): AppStatus {
@@ -94,9 +121,7 @@ function importInto(state: MockState, input: string): BuildImportSummary {
     throw new Error("input is not build XML or a share code");
   }
   const game: Game = text.startsWith("<PathOfBuilding2") ? "poe2" : "poe1";
-  const build = demoBuild(game, state.loaded.has(game));
-  state.build = build;
-  state.activeGame = game;
+  const build = startBuild(state, demoBuild(game, state.loaded.has(game)));
   const { class_name, ascend_class_name, level, evaluated, stats, warnings } = build;
   return { ascend_class_name, class_name, evaluated, game, level, stats, warnings };
 }
@@ -108,6 +133,7 @@ function loadInto(state: MockState, game: Game, dir: string): AppStatus {
   state.loaded.add(game);
   if (state.build?.game === game) {
     state.build = demoBuild(game, true);
+    clearHistory(state.history);
   }
   return statusOf(state);
 }
@@ -117,16 +143,17 @@ function loadInto(state: MockState, game: Game, dir: string): AppStatus {
  * builds: input that starts with `<PathOfBuilding2` selects PoE 2, any other valid input PoE 1.
  */
 function createMockClient(): IpcClient {
-  const state: MockState = { activeGame: "poe1", build: undefined, loaded: new Set() };
+  const state: MockState = {
+    activeGame: "poe1",
+    build: undefined,
+    history: createHistory(),
+    loaded: new Set(),
+  };
   return {
     addGem: async (input) => applyEdit(state, (build) => addGem(build, input)),
     allocatePassiveNodes: async (nodeIds) =>
       applyEdit(state, (build) => allocateNodes(build, nodeIds)),
-    newBuild: async (game) => {
-      state.build = blankBuild(game, state.loaded.has(game));
-      state.activeGame = game;
-      return state.build;
-    },
+    newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
     previewNodesAllocation: async (nodeIds) => {
       const build = requireBuild(state);
       if (!state.loaded.has(build.game)) {
@@ -167,7 +194,14 @@ function createMockClient(): IpcClient {
     unequipSlot: async (slot) => applyEdit(state, (build) => unequipSlot(build, slot)),
     updateNotes: async (notes) => applyEdit(state, (build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
+    deleteSavedBuild: async (name) => deleteSavedBuild(state.history, name),
+    listSavedBuilds: async () => savedNames(state.history),
+    loadSavedBuild: async (name) => startBuild(state, savedBuild(state.history, name)),
+    redoBuild: async () => stepBuild(state, "redo"),
+    saveBuild: async (name) => saveBuild(state.history, requireBuild(state), name),
+    undoBuild: async () => stepBuild(state, "undo"),
     switchGame: async (game) => {
+      clearHistory(state.history);
       state.activeGame = game;
       return statusOf(state);
     },

@@ -106,6 +106,10 @@ pub struct BuildView {
     pub notes: String,
     /// Allocated passive node ids of the active tree spec.
     pub allocated_nodes: Vec<u32>,
+    /// Whether an edit can be undone.
+    pub can_undo: bool,
+    /// Whether an undone edit can be redone.
+    pub can_redo: bool,
 }
 
 /// Picks the entry with the active id. Falls back to the first entry, as upstream does.
@@ -220,7 +224,12 @@ fn active_config_bandit(doc: &BuildDocument) -> Option<String> {
 
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated.
 #[must_use]
-pub(crate) fn build_view(doc: &BuildDocument, output: Option<UnifiedCalcOutput>) -> BuildView {
+pub(crate) fn build_view(
+    doc: &BuildDocument,
+    output: Option<UnifiedCalcOutput>,
+    can_undo: bool,
+    can_redo: bool,
+) -> BuildView {
     let evaluated = output.is_some();
     let (stats, flags, strings, warnings) = output.map_or_else(Default::default, |out| {
         (out.stats, out.flags, out.strings, out.warnings)
@@ -246,5 +255,7 @@ pub(crate) fn build_view(doc: &BuildDocument, output: Option<UnifiedCalcOutput>)
         config: config_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         allocated_nodes: allocated_nodes(doc),
+        can_undo,
+        can_redo,
     }
 }

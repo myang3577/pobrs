@@ -82,6 +82,8 @@ function demoTree(game: Game): TreeGraphView {
   const nodes = TREE_KINDS.map((kind, index) => {
     const angle = (index / TREE_KINDS.length) * Math.PI * 2;
     return {
+      // The last node stands in for an ascendancy node.
+      ascendancy: index === TREE_KINDS.length - 1,
       id: index + 1,
       kind,
       name: `${kind} ${index + 1}`,
@@ -104,6 +106,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     allocated_nodes: [1, 2, 3, 4],
     ascend_class_name: ascendClassName,
     bandit: null,
+    can_redo: false,
+    can_undo: false,
     class_name: className,
     config: [
       { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },

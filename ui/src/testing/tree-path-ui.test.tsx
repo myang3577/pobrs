@@ -23,6 +23,7 @@ const TREE: TreeGraphView = {
     [3, 4],
   ],
   nodes: [1, 2, 3, 4].map((id) => ({
+    ascendancy: false,
     id,
     kind: "normal",
     name: `Node ${id}`,

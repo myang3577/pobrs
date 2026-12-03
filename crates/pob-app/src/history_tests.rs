@@ -1,0 +1,136 @@
+//! Tests for the undo and redo history.
+
+use pob_core::Game;
+
+use super::*;
+use crate::edit_tests::{doc, state_with};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const BUILD: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
+
+fn nodes(state: &AppState) -> Result<Vec<u32>, AppError> {
+    Ok(doc(state)?.specs[0].nodes.clone())
+}
+
+#[test]
+fn undoes_and_redoes_several_edits() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    assert!(!state.can_undo() && !state.can_redo());
+
+    state.toggle_passive_node(2)?;
+    state.set_build_header(40, "Sorceress", None, None)?;
+    state.update_notes("note".to_owned())?;
+    assert!(state.can_undo());
+
+    state.undo()?;
+    assert_eq!(doc(&state)?.notes, None);
+    state.undo()?;
+    assert_eq!(doc(&state)?.meta.level, 10);
+    assert_eq!(state.status().active_build.map(|b| b.level), Some(10));
+    state.undo()?;
+    assert_eq!(nodes(&state)?, vec![1]);
+    assert!(!state.can_undo());
+    assert!(matches!(state.undo(), Err(AppError::InvalidInput(_))));
+
+    state.redo()?;
+    assert_eq!(nodes(&state)?, vec![1, 2]);
+    state.redo()?;
+    state.redo()?;
+    assert_eq!(doc(&state)?.notes.as_deref(), Some("note"));
+    assert_eq!(state.status().active_build.map(|b| b.level), Some(40));
+    assert!(!state.can_redo());
+    assert!(matches!(state.redo(), Err(AppError::InvalidInput(_))));
+    Ok(())
+}
+
+#[test]
+fn a_new_edit_clears_redo() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    state.toggle_passive_node(2)?;
+    state.undo()?;
+    assert!(state.can_redo());
+
+    state.allocate_passive_nodes(&[5, 6])?;
+    assert!(!state.can_redo());
+    assert_eq!(nodes(&state)?, vec![1, 5, 6]);
+    Ok(())
+}
+
+#[test]
+fn a_failed_edit_keeps_build_and_history() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    state.load_bundle(tests::bundle(Game::Poe2)?);
+    state.toggle_passive_node(1)?;
+    state.undo()?;
+    assert!(state.can_redo());
+
+    assert!(state.allocate_passive_nodes(&[1, 99]).is_err());
+    assert!(state.set_build_header(5, "", None, None).is_err());
+    assert!(state.toggle_skill_group(3).is_err());
+    assert!(state.set_config_number("x".to_owned(), f64::NAN).is_err());
+    assert_eq!(nodes(&state)?, vec![1]);
+    assert!(!state.can_undo());
+    assert!(state.can_redo());
+    Ok(())
+}
+
+#[test]
+fn every_edit_kind_is_undoable() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    let original = doc(&state)?.clone();
+    state.add_skill_group(Some("Main".to_owned()), None)?;
+    state.add_gem(0, "Fireball", 20, 0)?;
+    state.toggle_gem(0, 0)?;
+    state.toggle_skill_group(0)?;
+    state.set_skill_group_full_dps(0, true)?;
+    state.set_main_socket_group(1)?;
+    state.equip_custom_item("Ring 1", "Rarity: RARE\nRing\nIron Ring")?;
+    state.unequip_slot("Ring 1")?;
+    state.set_config_bool("a".to_owned(), true)?;
+    state.set_config_number("b".to_owned(), 2.0)?;
+    state.set_config_text("c", "d")?;
+    state.remove_skill_group(0)?;
+
+    let mut steps = 0;
+    while state.can_undo() {
+        state.undo()?;
+        steps += 1;
+    }
+    assert_eq!(steps, 12);
+    assert_eq!(doc(&state)?, &original);
+    Ok(())
+}
+
+#[test]
+fn history_is_bounded_and_cleared_by_new_build_import_and_switch() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    for id in 100..160 {
+        state.toggle_passive_node(id)?;
+    }
+    let mut steps = 0;
+    while state.can_undo() {
+        state.undo()?;
+        steps += 1;
+    }
+    assert_eq!(steps, 50);
+    assert_eq!(nodes(&state)?.len(), 11);
+
+    assert!(state.can_redo());
+    state.new_build(Game::Poe1)?;
+    assert!(!state.can_undo() && !state.can_redo());
+
+    state.toggle_passive_node(7)?;
+    state.import_build(BUILD)?;
+    assert!(!state.can_undo());
+
+    state.toggle_passive_node(7)?;
+    state.switch_game(Game::Poe1);
+    assert!(!state.can_undo());
+    assert!(matches!(
+        AppState::new().undo(),
+        Err(AppError::NoActiveBuild)
+    ));
+    Ok(())
+}

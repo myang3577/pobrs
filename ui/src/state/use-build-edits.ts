@@ -40,6 +40,8 @@ interface BuildEdits {
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleSaveNotes: (notes: string) => Promise<boolean>;
   readonly handleExport: () => Promise<boolean>;
+  readonly handleUndo: () => Promise<boolean>;
+  readonly handleRedo: () => Promise<boolean>;
 }
 
 interface BuildEditsContext {
@@ -122,6 +124,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         }),
       handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
       handlePreviewNodes: async (nodeIds) => client.previewNodesAllocation(nodeIds),
+      handleRedo: async () => edit(async () => client.redoBuild()),
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
       handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
@@ -136,6 +139,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleToggleGroup: async (groupIndex) =>
         edit(async () => client.toggleSkillGroup(groupIndex)),
       handleToggleNode: async (nodeId) => edit(async () => client.togglePassiveNode(nodeId)),
+      handleUndo: async () => edit(async () => client.undoBuild()),
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
     };
   }, [build, client, entry, run, setBuild, setNotice]);

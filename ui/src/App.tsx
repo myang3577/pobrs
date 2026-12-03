@@ -41,6 +41,7 @@ function App({ client }: AppProps): JSX.Element {
         status={workbench.status}
         build={build}
         edits={workbench.edits}
+        savedBuilds={workbench.savedBuilds}
         onSwitchGame={(next) => {
           void workbench.handleSwitchGame(next);
         }}

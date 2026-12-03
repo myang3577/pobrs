@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AppStatus, BuildView, Game, IpcClient, TreeGraphView } from "../backend/types";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BuildEdits } from "./use-build-edits";
 import { GAME_LABELS } from "../game-labels";
 import { errorMessage } from "../backend/ipc";
@@ -18,6 +18,17 @@ interface ActionOutput {
 
 type Action = () => Promise<ActionOutput>;
 
+/** The builds saved on this computer. */
+interface SavedBuilds {
+  readonly list: () => Promise<readonly string[]>;
+  /** Saves the active build. Resolves to the names of all saved builds. */
+  readonly save: (name: string) => Promise<readonly string[]>;
+  /** Resolves to the names of the remaining saved builds. */
+  readonly remove: (name: string) => Promise<readonly string[]>;
+  /** Makes a saved build the active build. */
+  readonly load: (name: string) => Promise<void>;
+}
+
 interface Workbench {
   readonly status: AppStatus | undefined;
   readonly build: BuildView | undefined;
@@ -28,6 +39,7 @@ interface Workbench {
   /** Message of the last successful action. Empty when none succeeded. */
   readonly notice: string;
   readonly edits: BuildEdits;
+  readonly savedBuilds: SavedBuilds;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (input: string) => Promise<void>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
@@ -176,10 +188,29 @@ function evaluationText(evaluated: boolean): string {
   return "not calculated: load game data";
 }
 
+function useSavedBuilds(client: IpcClient, run: (action: Action) => Promise<void>): SavedBuilds {
+  return useMemo(
+    () => ({
+      list: async () => client.listSavedBuilds(),
+      load: async (name) =>
+        run(async () => {
+          const view = await client.loadSavedBuild(name);
+          return { notice: `Loaded saved build "${name}".`, treeGame: view.game };
+        }),
+      remove: async (name) => client.deleteSavedBuild(name),
+      save: async (name) => client.saveBuild(name),
+    }),
+    [client, run],
+  );
+}
+
 function useActions(
   client: IpcClient,
   run: (action: Action) => Promise<void>,
-): Pick<Workbench, "handleImport" | "handleLoadData" | "handleNewBuild" | "handleSwitchGame"> {
+): Pick<
+  Workbench,
+  "handleImport" | "handleLoadData" | "handleNewBuild" | "handleSwitchGame" | "savedBuilds"
+> {
   const handleSwitchGame = useCallback(
     async (game: Game) => {
       await run(async () => {
@@ -221,7 +252,8 @@ function useActions(
     },
     [client, run],
   );
-  return { handleImport, handleLoadData, handleNewBuild, handleSwitchGame };
+  const savedBuilds = useSavedBuilds(client, run);
+  return { handleImport, handleLoadData, handleNewBuild, handleSwitchGame, savedBuilds };
 }
 
 /** Holds the backend state of the workbench and the actions that change it. */
@@ -241,4 +273,4 @@ function useWorkbench(client: IpcClient): Workbench {
 }
 
 export { useWorkbench };
-export type { Workbench };
+export type { SavedBuilds, Workbench };

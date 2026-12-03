@@ -1,0 +1,139 @@
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { useCallback, useEffect, useState } from "react";
+import type { JSX } from "react";
+import { Modal } from "./Modal";
+import type { SavedBuilds } from "../state/use-workbench";
+import { errorMessage } from "../backend/ipc";
+
+interface BuildsModalProps {
+  readonly savedBuilds: SavedBuilds;
+  /** Whether a build exists to save. */
+  readonly canSave: boolean;
+  readonly onClose: () => void;
+}
+
+/** Names of the saved builds, an error message, and a runner that shows failures. */
+function useSavedList(savedBuilds: SavedBuilds): {
+  names: readonly string[];
+  error: string;
+  setNames: (names: readonly string[]) => void;
+  attempt: (action: () => Promise<void>) => Promise<void>;
+} {
+  const [names, setNames] = useState<readonly string[]>([]);
+  const [error, setError] = useState("");
+  const attempt = useCallback(async (action: () => Promise<void>): Promise<void> => {
+    setError("");
+    try {
+      await action();
+    } catch (error_) {
+      setError(errorMessage(error_));
+    }
+  }, []);
+  const { list } = savedBuilds;
+  useEffect(() => {
+    let current = true;
+    async function load(): Promise<void> {
+      try {
+        const next = await list();
+        if (current) {
+          setNames(next);
+        }
+      } catch (error_) {
+        if (current) {
+          setError(errorMessage(error_));
+        }
+      }
+    }
+    void load();
+    return (): void => {
+      current = false;
+    };
+  }, [list]);
+  return { attempt, error, names, setNames };
+}
+
+/** Saves the active build by name, and loads or deletes saved builds. */
+function BuildsModal({ savedBuilds, canSave, onClose }: BuildsModalProps): JSX.Element {
+  const { names, error, setNames, attempt } = useSavedList(savedBuilds);
+  const [name, setName] = useState("");
+  const trimmed = name.trim();
+
+  function handleSave(): void {
+    void attempt(async () => {
+      setNames(await savedBuilds.save(trimmed));
+      setName("");
+    });
+  }
+
+  return (
+    <Modal title="Saved builds" onClose={onClose}>
+      <form
+        className="builds-save"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSave();
+        }}
+      >
+        <label>
+          Build name
+          <input
+            type="text"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+          />
+        </label>
+        <button type="submit" disabled={!canSave || trimmed === ""}>
+          Save
+        </button>
+      </form>
+      {error !== "" && (
+        <p role="alert" className="banner error">
+          {error}
+        </p>
+      )}
+      {names.length === 0 && <p className="muted">No saved builds.</p>}
+      <ul className="builds-list" aria-label="Saved builds list">
+        {names.map((saved) => (
+          <li key={saved}>
+            <span>{saved}</span>
+            <button
+              type="button"
+              aria-label={`Load ${saved}`}
+              onClick={() => {
+                void attempt(async () => {
+                  await savedBuilds.load(saved);
+                  onClose();
+                });
+              }}
+            >
+              Load
+            </button>
+            <button
+              type="button"
+              aria-label={`Delete ${saved}`}
+              onClick={() => {
+                void attempt(async () => {
+                  setNames(await savedBuilds.remove(saved));
+                });
+              }}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
+export { BuildsModal };

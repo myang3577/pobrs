@@ -166,6 +166,14 @@ impl DesktopState {
         self.edit(|state| state.update_notes(notes))
     }
 
+    pub(crate) fn undo_build(&self) -> Result<BuildView, String> {
+        self.edit(AppState::undo)
+    }
+
+    pub(crate) fn redo_build(&self) -> Result<BuildView, String> {
+        self.edit(AppState::redo)
+    }
+
     pub(crate) fn export_build(&self) -> Result<ExportedBuild, String> {
         let state = self.lock()?;
         let xml = state.export_build_xml().map_err(|err| err.to_string())?;
@@ -351,6 +359,16 @@ pub(crate) async fn update_notes(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.update_notes(notes)).await
+}
+
+#[tauri::command]
+pub(crate) async fn undo_build(state: State<'_, DesktopState>) -> Result<BuildView, String> {
+    run_blocking(state, DesktopState::undo_build).await
+}
+
+#[tauri::command]
+pub(crate) async fn redo_build(state: State<'_, DesktopState>) -> Result<BuildView, String> {
+    run_blocking(state, DesktopState::redo_build).await
 }
 
 #[tauri::command]

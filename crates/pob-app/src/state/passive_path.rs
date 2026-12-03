@@ -26,14 +26,16 @@ impl AppState {
     /// Returns an error if no build is imported, the build has no passive spec, or loaded game
     /// data has no node with one of the IDs.
     pub fn allocate_passive_nodes(&mut self, node_ids: &[u32]) -> Result<(), AppError> {
-        let doc = self.active_build_ref()?;
-        for &id in node_ids {
-            self.validate_node_exists(doc, id)?;
-        }
-        let spec = active_spec_mut(self.active_build_mut()?)
-            .ok_or_else(|| not_found("passive tree spec"))?;
-        insert_missing_nodes(spec, node_ids);
-        Ok(())
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            for &id in node_ids {
+                state.validate_node_exists(doc, id)?;
+            }
+            let spec = active_spec_mut(state.active_build_mut()?)
+                .ok_or_else(|| not_found("passive tree spec"))?;
+            insert_missing_nodes(spec, node_ids);
+            Ok(())
+        })
     }
 
     /// Computes non-mutating stat deltas for allocating all `node_ids` together.

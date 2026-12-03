@@ -89,6 +89,8 @@ interface BuildView {
   readonly config: readonly ConfigView[];
   readonly notes: string;
   readonly allocated_nodes: readonly number[];
+  readonly can_undo: boolean;
+  readonly can_redo: boolean;
 }
 
 /** Result of `import_build`. */
@@ -110,6 +112,8 @@ interface TreeNodeView {
   readonly x: number;
   readonly y: number;
   readonly kind: TreeNodeKind;
+  /** Whether the node belongs to an ascendancy. */
+  readonly ascendancy: boolean;
   readonly stats: readonly string[];
 }
 
@@ -181,6 +185,18 @@ interface IpcClient {
   setConfigInput: (name: string, value: ConfigValue) => Promise<BuildView>;
   updateNotes: (notes: string) => Promise<BuildView>;
   exportBuild: () => Promise<ExportedBuild>;
+  /** Restores the build from before the last edit. */
+  undoBuild: () => Promise<BuildView>;
+  /** Applies the last undone edit again. */
+  redoBuild: () => Promise<BuildView>;
+  /** Names of the saved builds in alphabetical order. */
+  listSavedBuilds: () => Promise<readonly string[]>;
+  /** Saves the active build under the name. Returns the names of all saved builds. */
+  saveBuild: (name: string) => Promise<readonly string[]>;
+  /** Makes a saved build the active build. It clears the undo history. */
+  loadSavedBuild: (name: string) => Promise<BuildView>;
+  /** Deletes a saved build. Returns the names of the remaining saved builds. */
+  deleteSavedBuild: (name: string) => Promise<readonly string[]>;
 }
 
 export type {

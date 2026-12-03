@@ -204,7 +204,15 @@ describe("wave 4 UI P1 and P2 fixes", () => {
       createElement(TreeTooltip, {
         containerSize: { height: 600, width: 800 },
         hover: {
-          node: { id: 1, kind: "normal", name: "Fleetfoot", stats: [], x: 0, y: 0 },
+          node: {
+            ascendancy: false,
+            id: 1,
+            kind: "normal",
+            name: "Fleetfoot",
+            stats: [],
+            x: 0,
+            y: 0,
+          },
           point: { x: 10, y: 10 },
         },
         pathLength: 0,

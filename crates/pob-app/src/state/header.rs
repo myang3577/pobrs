@@ -1,0 +1,171 @@
+//! Edit of the character header: level, class, ascendancy, and bandit.
+
+use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, ConfigInput, TreeSpec};
+
+use super::AppState;
+use super::edit::{active_spec_mut, trim_non_empty};
+use crate::evaluate::active_spec;
+use crate::{AppError, BuildSummary};
+
+fn normalize_ascendancy(value: Option<String>) -> Option<String> {
+    trim_non_empty(value).filter(|name| name != "None")
+}
+
+fn normalize_bandit(game: Game, value: Option<String>) -> Result<Option<String>, AppError> {
+    if game != Game::Poe1 {
+        return Ok(None);
+    }
+    let Some(trimmed) = trim_non_empty(value) else {
+        return Ok(None);
+    };
+    match trimmed.as_str() {
+        "None" | "Eramir" => Ok(None),
+        "Alira" | "Kraityn" | "Oak" => Ok(Some(trimmed)),
+        other => Err(AppError::InvalidInput(format!("unknown bandit '{other}'"))),
+    }
+}
+
+struct ResolvedHeaderClass {
+    class_name: String,
+    ascendancy_name: Option<String>,
+    class_id: u32,
+    ascend_class_id: u32,
+}
+
+fn resolve_header_class(
+    bundle: &crate::GameBundle,
+    spec_version: Option<&str>,
+    class_name: &str,
+    ascendancy: Option<&str>,
+) -> Result<ResolvedHeaderClass, AppError> {
+    let tree = bundle.tree_for_version(spec_version);
+    let cls = tree
+        .classes
+        .iter()
+        .find(|c| c.name.eq_ignore_ascii_case(class_name))
+        .ok_or_else(|| AppError::InvalidInput(format!("unknown class '{class_name}'")))?;
+    let (ascendancy_name, ascend_class_id) = match ascendancy {
+        Some(name) => {
+            let (pos, asc) = cls
+                .ascendancies
+                .iter()
+                .enumerate()
+                .find(|(_, a)| a.name.eq_ignore_ascii_case(name))
+                .ok_or_else(|| {
+                    AppError::InvalidInput(format!(
+                        "unknown ascendancy '{name}' for class '{}'",
+                        cls.name
+                    ))
+                })?;
+            let id = u32::try_from(pos + 1).unwrap_or(0);
+            (Some(asc.name.clone()), id)
+        }
+        None => (None, 0),
+    };
+    Ok(ResolvedHeaderClass {
+        class_name: cls.name.clone(),
+        ascendancy_name,
+        class_id: cls.id,
+        ascend_class_id,
+    })
+}
+
+fn apply_header_spec_ids(
+    spec: &mut TreeSpec,
+    game: Game,
+    resolved: Option<&ResolvedHeaderClass>,
+    class_changed: bool,
+    asc_changed: bool,
+) {
+    if let Some(info) = resolved {
+        spec.class_id = Some(info.class_id);
+        spec.ascend_class_id = Some(info.ascend_class_id);
+        if game == Game::Poe2 {
+            spec.class_internal_id = Some(info.class_id);
+            if info.ascendancy_name.is_none() || class_changed || asc_changed {
+                spec.ascendancy_internal_id = None;
+            }
+        }
+    } else if class_changed {
+        spec.class_id = None;
+        spec.ascend_class_id = None;
+        spec.class_internal_id = None;
+        spec.ascendancy_internal_id = None;
+    } else if asc_changed {
+        spec.ascend_class_id = None;
+        spec.ascendancy_internal_id = None;
+    }
+}
+
+fn sync_bandit_config(doc: &mut BuildDocument, bandit: Option<&str>) {
+    let set_idx = doc
+        .config_sets
+        .iter()
+        .position(|set| set.id == doc.active_config_set)
+        .unwrap_or(0);
+    if let Some(ConfigInput::Text { value, .. }) = doc
+        .config_sets
+        .get_mut(set_idx)
+        .and_then(|set| set.inputs.iter_mut().find(|i| i.name() == "bandit"))
+    {
+        bandit.unwrap_or("None").clone_into(value);
+    }
+}
+
+impl AppState {
+    /// Updates character level, class, ascendancy, and `PoE` 1 bandit choice.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, `class_name` is empty or unknown in the loaded
+    /// tree, `ascendancy_name` is unknown for the class, or `bandit` is invalid.
+    pub fn set_build_header(
+        &mut self,
+        level: u32,
+        class_name: &str,
+        ascendancy_name: Option<String>,
+        bandit: Option<String>,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let trimmed_class = class_name.trim();
+            if trimmed_class.is_empty() {
+                return Err(AppError::InvalidInput("class name is empty".to_owned()));
+            }
+            let doc_ref = state.active_build_ref()?;
+            let game = doc_ref.game;
+            let ascendancy = normalize_ascendancy(ascendancy_name);
+            let bandit_val = normalize_bandit(game, bandit)?;
+            let spec_version = active_spec(doc_ref).and_then(|s| s.tree_version.as_deref());
+            let resolved = state
+                .bundle(game)
+                .map(|bundle| {
+                    resolve_header_class(bundle, spec_version, trimmed_class, ascendancy.as_deref())
+                })
+                .transpose()?;
+
+            let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
+            let canon_class = resolved
+                .as_ref()
+                .map_or_else(|| trimmed_class.to_owned(), |r| r.class_name.clone());
+            let canon_asc = resolved
+                .as_ref()
+                .map_or(ascendancy, |r| r.ascendancy_name.clone());
+            let class_changed = doc.meta.class_name.as_deref() != Some(canon_class.as_str());
+            let asc_changed = doc.meta.ascend_class_name != canon_asc;
+
+            doc.meta.level = level.clamp(1, 100);
+            doc.meta.class_name = Some(canon_class);
+            doc.meta.ascend_class_name = canon_asc;
+            doc.meta.bandit.clone_from(&bandit_val);
+            if let Some(spec) = active_spec_mut(doc) {
+                apply_header_spec_ids(spec, game, resolved.as_ref(), class_changed, asc_changed);
+            }
+            if game == Game::Poe1 {
+                sync_bandit_config(doc, bandit_val.as_deref());
+            }
+            *summary = BuildSummary::from_document(doc);
+            Ok(())
+        })
+    }
+}

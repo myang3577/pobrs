@@ -130,10 +130,10 @@ fn switches_between_poe1_and_poe2() {
     assert_eq!(status.poe2.target_tree_version, "0_5");
 }
 
-struct TempDir(PathBuf);
+pub(crate) struct TempDir(pub(crate) PathBuf);
 
 impl TempDir {
-    fn new(prefix: &str) -> Result<Self, Box<dyn std::error::Error>> {
+    pub(crate) fn new(prefix: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let path =
             std::env::temp_dir().join(format!("pob_app_{prefix}_{}_{nanos}", std::process::id()));
