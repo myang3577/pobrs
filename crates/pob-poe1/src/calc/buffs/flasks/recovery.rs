@@ -1,0 +1,166 @@
+//! Life and mana flask recovery (`Item.lua:2453`, `CalcPerform.lua:1692`).
+
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+
+use super::{FlaskKind, merge_mods, scale_mods};
+
+/// Recovery data of a life or mana flask (`Item.lua:2453`).
+#[derive(Clone, Default)]
+pub(super) struct FlaskRecovery {
+    pub(super) life_base: Option<f64>,
+    pub(super) mana_base: Option<f64>,
+    pub(super) instant_perc: f64,
+    pub(super) instant_low_life_perc: f64,
+    pub(super) duration: f64,
+    pub(super) life_not_removed: bool,
+    pub(super) mana_not_removed: bool,
+}
+
+/// Sum of the local modifiers of one name and type (`calcLocal`). `More` multiplies.
+fn local_value(mods: &[Mod], name: &str, mod_type: ModType) -> f64 {
+    let values = mods
+        .iter()
+        .filter(|m| m.name == name && m.mod_type == mod_type)
+        .filter(|m| m.tags.is_empty() && m.flags.is_empty() && m.keyword_flags.is_empty())
+        .filter_map(|m| m.value.as_number());
+    if mod_type == ModType::More {
+        values.map(|v| 1.0 + v / 100.0).product()
+    } else {
+        values.sum()
+    }
+}
+
+pub(super) fn flask_recovery(
+    flask: &pob_data_gen::game_data::FlaskStats,
+    quality: f64,
+    mods: &[Mod],
+) -> FlaskRecovery {
+    let duration_inc = local_value(mods, "Duration", ModType::Inc);
+    let duration_more = local_value(mods, "Duration", ModType::More);
+    let recovery_mod = 1.0 + local_value(mods, "FlaskRecovery", ModType::Inc) / 100.0;
+    let rate_mod = 1.0 + local_value(mods, "FlaskRecoveryRate", ModType::Inc) / 100.0;
+    let base =
+        |amount: f64| (amount > 0.0).then(|| amount * (1.0 + quality / 100.0) * recovery_mod);
+    let flag = |name: &str| {
+        mods.iter()
+            .any(|m| m.name == name && m.mod_type == ModType::Flag && m.tags.is_empty())
+    };
+    FlaskRecovery {
+        life_base: base(flask.life),
+        mana_base: base(flask.mana),
+        instant_perc: local_value(mods, "FlaskInstantRecovery", ModType::Base),
+        instant_low_life_perc: local_value(mods, "FlaskLowLifeInstantRecovery", ModType::Base),
+        duration: (flask.duration * (1.0 + duration_inc / 100.0) / rate_mod * duration_more * 10.0)
+            .round()
+            / 10.0,
+        life_not_removed: flag("LifeFlaskEffectNotRemoved"),
+        mana_not_removed: flag("ManaFlaskEffectNotRemoved"),
+    }
+}
+
+/// Adds the recovery of the active flasks after their mods are in `db` (`CalcPerform.lua:3219`).
+pub(super) fn add_mods(
+    db: &mut ModDB<'_>,
+    recoveries: Vec<(String, FlaskRecovery, FlaskKind, f64)>,
+    player_cfg: &EvalConfig,
+) {
+    let player_effect = db.sum(ModType::Inc, &["FlaskEffect"], player_cfg);
+    let mut buffs: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
+    for (name, recovery, kind, inc) in recoveries {
+        let types = [
+            ("Life", matches!(kind, FlaskKind::Life | FlaskKind::Hybrid)),
+            ("Mana", matches!(kind, FlaskKind::Mana | FlaskKind::Hybrid)),
+        ];
+        for resource in types
+            .into_iter()
+            .filter_map(|(r, applies)| applies.then_some(r))
+        {
+            let mods = recovery_mods(db, &recovery, resource, &name, player_effect);
+            merge_mods(
+                &mut buffs,
+                format!("{resource}Flask"),
+                scale_mods(mods, (1.0 + inc / 100.0).max(0.0)),
+            );
+        }
+    }
+    for m in buffs.into_values().flatten() {
+        db.add_mod(m);
+    }
+}
+
+/// Recovery per second of one flask for one resource (`calcFlaskRecovery`).
+fn recovery_mods(
+    db: &ModDB<'_>,
+    recovery: &FlaskRecovery,
+    resource: &str,
+    name: &str,
+    effect_inc: f64,
+) -> Vec<Mod> {
+    let cfg = EvalConfig::default();
+    let not_removed = if resource == "Life" {
+        recovery.life_not_removed
+    } else {
+        recovery.mana_not_removed
+    };
+    let base = if resource == "Life" {
+        recovery.life_base
+    } else {
+        recovery.mana_base
+    };
+    let Some(base) = base else {
+        return Vec::new();
+    };
+    if !(not_removed || db.flag(&[&format!("{resource}FlaskEffectNotRemoved")], &cfg)) {
+        return Vec::new();
+    }
+    if resource == "Life" && db.flag(&["CannotRecoverLifeOutsideLeech"], &cfg) {
+        return Vec::new();
+    }
+    let mut instant = recovery.instant_perc;
+    if db.flag(&["Condition:LowLife"], &cfg) {
+        instant += recovery.instant_low_life_perc;
+    }
+    instant += db.sum(
+        ModType::Base,
+        &[&format!("{resource}FlaskInstantRecovery")],
+        &cfg,
+    );
+    let instant = instant.min(100.0);
+    let (rec, rate) = (
+        format!("Flask{resource}Recovery"),
+        format!("Flask{resource}RecoveryRate"),
+    );
+    let duration_inc = db.sum(ModType::Inc, &["FlaskDuration"], &cfg);
+    let total_rate_inc = db.sum(ModType::Inc, &["FlaskRecoveryRate"], &cfg);
+    let mut total = base
+        * (1.0 - instant / 100.0)
+        * (1.0 + db.sum(ModType::Inc, &[&rec], &cfg) / 100.0)
+        * db.more(&[&rec], &cfg)
+        * (1.0 + duration_inc / 100.0);
+    let duration = recovery.duration * (1.0 + duration_inc / 100.0)
+        / (1.0 + total_rate_inc / 100.0)
+        / (1.0 + db.sum(ModType::Inc, &[&rate], &cfg) / 100.0)
+        / db.more(&[&rate], &cfg);
+    // Low life recovery is not scaled by flask effect in game, so cancel the later scaling.
+    let low_life_more = db.more(&["FlaskLifeRecoveryLowLife"], &cfg);
+    if resource == "Life" && low_life_more > 1.0 {
+        total *= (low_life_more - 1.0) / (1.0 + effect_inc / 100.0) + 1.0;
+    }
+    let per_second = total / duration;
+    let mut mods = vec![Mod::number(
+        &format!("{resource}Recovery"),
+        ModType::Base,
+        per_second,
+    )];
+    for (flag, target) in [
+        ("AppliesToEnergyShield", "EnergyShieldRecovery"),
+        ("AppliesToLife", "LifeRecovery"),
+    ] {
+        if db.flag(&[&format!("{resource}Flask{flag}")], &cfg) {
+            mods.push(Mod::number(target, ModType::Base, per_second));
+        }
+    }
+    mods.into_iter().map(|m| m.with_source(name)).collect()
+}

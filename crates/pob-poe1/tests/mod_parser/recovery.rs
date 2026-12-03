@@ -300,3 +300,23 @@ fn poisoned_and_marked_enemies_never_crit_through_enemy_modifiers() {
         assert_eq!(names(line), ["EnemyModifier", "EnemyModifier"], "{line}");
     }
 }
+
+#[test]
+fn flask_effect_not_removed_lines_set_the_flask_kind_flag() {
+    for (line, name) in [
+        (
+            "Life flask effects are not removed when Unreserved Life is Filled",
+            "LifeFlaskEffectNotRemoved",
+        ),
+        (
+            "Mana Flask Effects are not removed when Unreserved Mana is Filled",
+            "ManaFlaskEffectNotRemoved",
+        ),
+        (
+            "Effect is not removed when Unreserved Mana is Filled",
+            "ManaFlaskEffectNotRemoved",
+        ),
+    ] {
+        assert_eq!(names(line), [name], "line: {line}");
+    }
+}

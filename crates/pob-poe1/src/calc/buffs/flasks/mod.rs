@@ -7,6 +7,9 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
+mod recovery;
+
+use self::recovery::{FlaskRecovery, flask_recovery};
 use super::merge_mods;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
@@ -31,6 +34,7 @@ struct PendingFlask {
     global: Vec<Mod>,
     buff_mods: Vec<Mod>,
     item_inc: f64,
+    recovery: FlaskRecovery,
 }
 
 /// Tinctures share the flask slots but are not flasks (`item.type == "Tincture"`).
@@ -138,6 +142,9 @@ fn collect_flask(
         (false, false) if base.is_some_and(|def| def.tincture.is_some()) => FlaskKind::Tincture,
         (false, false) => FlaskKind::Utility,
     };
+    let recovery = flask_def.map_or_else(FlaskRecovery::default, |flask| {
+        flask_recovery(flask, f64::from(parsed.quality.unwrap_or(0)), &mods)
+    });
     let (local, global) = mods.into_iter().partition::<Vec<Mod>, _>(|m| {
         matches!(m.name.as_str(), "FlaskEffect" | "LocalEffect") && m.tags.is_empty()
     });
@@ -164,6 +171,7 @@ fn collect_flask(
         global,
         buff_mods,
         item_inc,
+        recovery,
     }
 }
 
@@ -316,8 +324,10 @@ pub(in crate::calc) fn apply(
     let player_inc = db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg);
     let magic_utility_inc = db.sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
+    let mut recoveries = Vec::new();
     for flask in pending {
         let inc = flask_effect_inc(db, &flask, &player_cfg, player_inc, magic_utility_inc);
+        recoveries.push((flask.name.clone(), flask.recovery.clone(), flask.kind, inc));
         merge_flask(db, flask, inc, &mut merged);
     }
     for mods in merged.into_values() {
@@ -325,6 +335,7 @@ pub(in crate::calc) fn apply(
             db.add_mod(m);
         }
     }
+    recovery::add_mods(db, recoveries, &player_cfg);
 }
 
 fn record_life_flask_stats(
