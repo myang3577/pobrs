@@ -389,6 +389,39 @@ pub(super) fn calculate(
     Timing { repeats, cooldown }
 }
 
+/// Skill id of Tornado of Elemental Turbulence.
+const TORNADO_SKILL_ID: &str = "TornadoAltY";
+
+/// Fixed hit time and DPS multiplier of a skill whose `preDamageFunc` sets `hitTimeOverride`
+/// (`act_dex.lua` Tornado of Elemental Turbulence: `damageInterval` and one hit per tornado).
+pub(super) struct HitTimeOverride {
+    pub(super) hit_time: f64,
+    pub(super) dps_multiplier: f64,
+}
+
+/// Returns the hit time override of the main skill. `CalcActiveSkill.lua:686` uses the maximum
+/// stage count when the gem has no stage count, which is the only case the build XML parser
+/// exposes.
+pub(super) fn hit_time_override(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> Option<HitTimeOverride> {
+    if skill.skill.id != TORNADO_SKILL_ID {
+        return None;
+    }
+    let hit_time = skill_data_num(db, cfg, "damageInterval").filter(|time| *time > 0.0)?;
+    let stages = db.sum(
+        ModType::Base,
+        &["Multiplier:TornadoofElementalTurbulenceMaxStages"],
+        cfg,
+    );
+    Some(HitTimeOverride {
+        hit_time,
+        dps_multiplier: stages.max(1.0),
+    })
+}
+
 const DETONATION_RADIUS_BASE: f64 = 60.0;
 const AURA_RADIUS_BASE: f64 = 35.0;
 /// Throwing mines takes this much longer for each additional mine thrown.
