@@ -4,7 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use pob_core::Game;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_core::mod_db::{ModType, StoreState};
+use pob_data_gen::constants::{GameConstantsBundle, HighPrecisionModEntry};
 use serde_json::json;
 
 const FIXTURE: &str = r#"{
@@ -13,6 +14,11 @@ const FIXTURE: &str = r#"{
   "character_constants": {"base_maximum_all_resistances_%": 75, "max_power_charges": 3},
   "game_constants": {"EnergyShieldRatioOfLife": 40},
   "monster_constants": {"base_maximum_mana": 200},
+  "misc_constants": {"ResistFloor": -200, "MaxEnemyLevel": 85, "ServerTickRate": 30.303030303030305},
+  "high_precision_mods": [
+    {"name": "CritChance", "mod_type": "BASE", "precision": 2},
+    {"name": "LifeRegen", "mod_type": "BASE", "precision": 1}
+  ],
   "monster_tables": {
     "monsterLifeTable": [22, 26, 31],
     "monsterDamageTable": [4.9899997711182, 5.5599999427795]
@@ -195,4 +201,57 @@ fn from_path_reports_read_parse_and_validation_errors() {
         .err()
         .unwrap_or_default();
     assert!(err.contains("monsterLifeTable is empty"));
+}
+
+#[test]
+fn misc_constants_lookup() {
+    let Some(data) = fixture() else {
+        return;
+    };
+    assert_eq!(data.misc_const("ResistFloor"), Some(-200.0));
+    assert_eq!(data.misc_const("MaxEnemyLevel"), Some(85.0));
+    assert_eq!(data.misc_const("Missing"), None);
+}
+
+#[test]
+fn old_bundles_without_misc_fields_still_load() {
+    let old = r#"{"game": "poe2", "upstream_commit": "x", "character_constants": {},
+        "game_constants": {}, "monster_constants": {}, "monster_tables": {},
+        "skill_stat_map": {}}"#;
+    let data = load(old).ok();
+    assert_eq!(data.as_ref().map(|d| d.misc_constants.len()), Some(0));
+    assert_eq!(data.map(|d| d.high_precision_mods.len()), Some(0));
+}
+
+#[test]
+fn registers_high_precision_mods_in_store_state() {
+    let Some(data) = fixture() else {
+        return;
+    };
+    let mut state = StoreState::default();
+    assert_eq!(data.register_high_precision_mods(&mut state), Ok(()));
+    let places = |name: &str| {
+        state
+            .high_precision
+            .get(name)
+            .and_then(|m| m.get(&ModType::Base))
+    };
+    assert_eq!(places("CritChance"), Some(&2));
+    assert_eq!(places("LifeRegen"), Some(&1));
+    assert_eq!(places("Other"), None);
+}
+
+#[test]
+fn rejects_unknown_high_precision_mod_type() {
+    let Some(mut data) = fixture() else {
+        return;
+    };
+    data.high_precision_mods.push(HighPrecisionModEntry {
+        name: "Odd".to_owned(),
+        mod_type: "WEIRD".to_owned(),
+        precision: 1,
+    });
+    let mut state = StoreState::default();
+    let result = data.register_high_precision_mods(&mut state);
+    assert_eq!(result, Err("unknown mod type WEIRD on Odd".to_owned()));
 }

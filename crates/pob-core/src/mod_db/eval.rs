@@ -42,8 +42,12 @@ fn apply_tag(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig, value: &mut Mod
         ModTag::PercentStat(t) => scale::percent_stat(ctx, t, cfg, value),
         ModTag::DistanceRamp { ramp } => scale::distance_ramp(ramp, cfg, value),
         ModTag::MeleeProximity { max_factor } => scale::melee_proximity(*max_factor, cfg, value),
-        ModTag::Limit { limit, limit_var } => {
-            scale::limit(ctx, (*limit, limit_var.as_deref()), cfg, value);
+        ModTag::Limit {
+            limit,
+            limit_var,
+            neg,
+        } => {
+            scale::limit(ctx, (*limit, limit_var.as_deref()), *neg, cfg, value);
             true
         }
         ModTag::GlobalEffect { .. }

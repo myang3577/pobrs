@@ -117,9 +117,10 @@ fn item_checks(
         out.push(has_modifier(item, search));
     }
     out.extend(tag.rarity_cond.as_ref().map(|r| item.rarity == *r));
-    out.extend(tag.corrupted_cond.map(|c| item.corrupted == c));
-    out.extend(tag.shaper_cond.map(|c| item.shaper == c));
-    out.extend(tag.elder_cond.map(|c| item.elder == c));
+    // Upstream tests `if tag.corruptedCond`, so a `false` condition is skipped, not checked.
+    out.extend(tag.corrupted_cond.filter(|c| *c).map(|_| item.corrupted));
+    out.extend(tag.shaper_cond.filter(|c| *c).map(|_| item.shaper));
+    out.extend(tag.elder_cond.filter(|c| *c).map(|_| item.elder));
     out.extend(
         tag.name_cond
             .as_ref()

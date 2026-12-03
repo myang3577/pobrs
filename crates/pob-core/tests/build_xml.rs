@@ -272,16 +272,35 @@ fn clamps_poe2_level_only() -> TestResult {
     Ok(())
 }
 
+/// Names of the inputs and placeholders that survive parsing `<Config>` content.
+fn config_names(content: &str) -> Result<(Vec<String>, Vec<String>), BuildXmlError> {
+    let xml = format!("<PathOfBuilding><Build/><Config>{content}</Config></PathOfBuilding>");
+    let doc = parse(&xml)?;
+    let set = &doc.config_sets[0];
+    let names = |list: &[ConfigInput]| list.iter().map(|i| i.name().to_owned()).collect();
+    Ok((names(&set.inputs), names(&set.placeholders)))
+}
+
 #[test]
 fn ignores_inputs_without_a_value() -> TestResult {
-    let xml = r#"<PathOfBuilding><Build/><Config>
-        <Input name="a"/><Placeholder name="b"/><Input name="c" boolean="true"/>
-    </Config></PathOfBuilding>"#;
-    let doc = parse(xml)?;
-    let set = &doc.config_sets[0];
-    assert_eq!(set.inputs.len(), 1);
-    assert_eq!(set.inputs[0].name(), "c");
-    assert_eq!(set.placeholders, [] as [ConfigInput; 0]);
+    let (inputs, placeholders) = config_names(
+        r#"<Input name="a"/><Placeholder name="b"/><Input name="c" boolean="true"/>"#,
+    )?;
+    assert_eq!((inputs, placeholders), (vec!["c".to_owned()], vec![]));
+    Ok(())
+}
+
+#[test]
+fn ignores_non_numeric_number_attributes() -> TestResult {
+    // Upstream `tonumber("nil")` gives nil, so the input is ignored and the build still loads.
+    let (inputs, placeholders) = config_names(
+        r#"<Input name="a" number="nil"/><Placeholder name="b" number="abc" string="x"/>
+        <Input name="c" number="2.5"/><Placeholder name="d" boolean="true"/>
+        <Placeholder name="e" number="3"/>"#,
+    )?;
+    assert_eq!(inputs, ["c"]);
+    // `<Placeholder>` ignores `boolean`, as upstream.
+    assert_eq!(placeholders, ["e"]);
     Ok(())
 }
 

@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use pob_app::{GameBundle, evaluate_build, import_build_input};
 use pob_core::Game;
@@ -11,25 +11,11 @@ use pob_parity::cli;
 use pob_parity::verify::{FailureStage, VerifyOptions, render_markdown, verify_corpus};
 use serde_json::{Value, json};
 
+mod common;
+
+use common::TempDir;
+
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-/// Temporary directory that is removed on drop.
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(name: &str) -> Result<Self, std::io::Error> {
-        let dir = std::env::temp_dir().join(format!("pob-parity-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir)?;
-        Ok(Self(dir))
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn write_json(path: &Path, value: &Value) -> TestResult {
     fs::create_dir_all(path.parent().ok_or("no parent")?)?;

@@ -137,11 +137,13 @@ fn limit_tag_caps_the_value() {
     let fixed = tagged(ModTag::Limit {
         limit: Some(4.0),
         limit_var: None,
+        neg: false,
     });
     assert!(close(sum_with(&fixed, &EvalConfig::default()), 4.0));
     let mut var = tagged(ModTag::Limit {
         limit: None,
         limit_var: Some("Cap".into()),
+        neg: false,
     });
     var.state.set_multiplier("Cap", 7.0);
     assert!(close(sum_with(&var, &EvalConfig::default()), 7.0));

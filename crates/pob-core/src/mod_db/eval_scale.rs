@@ -207,7 +207,8 @@ pub(crate) fn percent_stat(
         let var = tag.percent_var.as_deref()?;
         Some(query::get_multiplier(ctx, var, cfg, false))
     });
-    let mut mult = stat * percent.map_or(1.0, |p| p / 100.0);
+    // Upstream reads `GetMultiplier(nil)` without `percent` and `percentVar`. That is 0, not 1.
+    let mut mult = stat * percent.map_or(0.0, |p| p / 100.0);
     if tag.floor {
         mult = mult.floor();
     }
@@ -229,15 +230,16 @@ pub(crate) fn percent_stat(
     true
 }
 
-/// Applies a `Limit` tag: the value is at most the limit.
+/// Applies a `Limit` tag: the value is at most the limit, or with `neg` at least `-limit`.
 pub(crate) fn limit(
     ctx: &dyn ModStore,
     (limit, limit_var): (Option<f64>, Option<&str>),
+    neg: bool,
     cfg: &EvalConfig,
     value: &mut ModValue,
 ) {
     if let Some(limit) = resolve_limit(ctx, limit, limit_var, cfg) {
-        map_number(value, |n| n.min(limit));
+        map_number(value, |n| if neg { n.max(-limit) } else { n.min(limit) });
     }
 }
 

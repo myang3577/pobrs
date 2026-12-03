@@ -31,8 +31,8 @@ fn read_set(node: Node<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
     };
     for entry in elements(node) {
         match entry.tag_name().name() {
-            "Input" => set.inputs.extend(read_input(entry)?),
-            "Placeholder" => set.placeholders.extend(read_input(entry)?),
+            "Input" => set.inputs.extend(read_input(entry, true)?),
+            "Placeholder" => set.placeholders.extend(read_input(entry, false)?),
             _ => {}
         }
     }
@@ -42,19 +42,26 @@ fn read_set(node: Node<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
 /// Reads an `<Input>` or `<Placeholder>`. Upstream checks `number`, `string`, then `boolean`.
 ///
 /// An element with none of these attributes is ignored, as upstream does after it shows an error.
-fn read_input(node: Node<'_, '_>) -> Result<Option<ConfigInput>, BuildXmlError> {
-    if !["number", "string", "boolean"]
+/// A `number` that is not a number (such as `nil`) is ignored, as upstream `tonumber` gives nil.
+/// An explicit `NaN` or infinity is still an error. A `<Placeholder>` has no `boolean` attribute
+/// upstream, so it ignores one.
+fn read_input(
+    node: Node<'_, '_>,
+    allow_boolean: bool,
+) -> Result<Option<ConfigInput>, BuildXmlError> {
+    let known = ["number", "string", "boolean"]
         .iter()
-        .any(|name| node.has_attribute(*name))
-    {
+        .filter(|name| allow_boolean || **name != "boolean")
+        .any(|name| node.has_attribute(*name));
+    if !known {
         return Ok(None);
     }
     let name: String = required(node, "name")?;
     let input = if let Some(value) = node.attribute("number") {
-        ConfigInput::Number {
-            name,
-            value: finite(node, "number", value)?,
-        }
+        let Some(value) = number_value(node, value)? else {
+            return Ok(None);
+        };
+        ConfigInput::Number { name, value }
     } else if let Some(value) = node.attribute("string") {
         ConfigInput::Text {
             name,
@@ -67,4 +74,12 @@ fn read_input(node: Node<'_, '_>) -> Result<Option<ConfigInput>, BuildXmlError> 
         }
     };
     Ok(Some(input))
+}
+
+/// Parses a `number` attribute. Returns `None` for text that is not a number.
+fn number_value(node: Node<'_, '_>, value: &str) -> Result<Option<f64>, BuildXmlError> {
+    if value.trim().parse::<f64>().is_err() {
+        return Ok(None);
+    }
+    finite(node, "number", value).map(Some)
 }

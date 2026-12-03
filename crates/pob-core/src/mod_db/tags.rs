@@ -74,7 +74,7 @@ pub struct PercentStatTag {
     pub stat_list: Vec<String>,
     /// Actor whose store holds the stat. The own store is used if it is missing.
     pub actor: Option<String>,
-    /// Percentage of the stat. Without `percent` and `percent_var` the whole stat is used.
+    /// Percentage of the stat. Without `percent` and `percent_var` the multiplier is 0.
     pub percent: Option<f64>,
     /// Multiplier that gives the percentage. `percent` takes precedence.
     pub percent_var: Option<String>,
@@ -177,11 +177,11 @@ pub struct ItemConditionTag {
     pub search_cond: Option<String>,
     /// Required rarity.
     pub rarity_cond: Option<String>,
-    /// Required corrupted state.
+    /// Requires a corrupted item. `Some(false)` is skipped, as upstream `if tag.corruptedCond`.
     pub corrupted_cond: Option<bool>,
-    /// Required Shaper state.
+    /// Requires a Shaper item. `Some(false)` is skipped.
     pub shaper_cond: Option<bool>,
-    /// Required Elder state.
+    /// Requires an Elder item. `Some(false)` is skipped.
     pub elder_cond: Option<bool>,
     /// Required item name, compared ignoring case.
     pub name_cond: Option<String>,
@@ -244,6 +244,8 @@ pub enum ModTag {
         limit: Option<f64>,
         /// Multiplier that gives the limit. `limit` takes precedence.
         limit_var: Option<String>,
+        /// Floor the value at `-limit` instead of capping it at `limit` (`PoE` 2 `neg`).
+        neg: bool,
     },
     /// Requires an item condition.
     ItemCondition(ItemConditionTag),
