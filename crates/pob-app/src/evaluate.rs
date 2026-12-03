@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::Game;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, TreeSpec};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppError, GameBundle};
@@ -48,6 +48,16 @@ impl UnifiedCalcOutput {
     }
 }
 
+/// Returns the active tree spec, matching the engine's 1-based `activeSpec` fallback.
+pub(crate) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
+    let index = usize::try_from(doc.active_spec)
+        .ok()
+        .and_then(|pos| pos.checked_sub(1));
+    index
+        .and_then(|i| doc.specs.get(i))
+        .or_else(|| doc.specs.first())
+}
+
 /// Calculates a build with the engine of its game.
 ///
 /// # Errors
@@ -64,11 +74,13 @@ pub fn evaluate_build(
             bundle: bundle.game,
         });
     }
+    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+    let tree = bundle.tree_for_version(spec_version);
     match doc.game {
         Game::Poe1 => {
             let out = pob_poe1::calc::calculate_build_with_constants(
                 doc,
-                &bundle.tree,
+                tree,
                 &bundle.data,
                 bundle.constants.as_ref(),
             )
@@ -85,11 +97,11 @@ pub fn evaluate_build(
             let result = match bundle.constants.as_ref() {
                 Some(constants) => pob_poe2::calc::calculate_build_with_constants(
                     doc,
-                    &bundle.tree,
+                    tree,
                     &bundle.data,
                     constants,
                 ),
-                None => pob_poe2::calc::calculate_build(doc, &bundle.tree, &bundle.data),
+                None => pob_poe2::calc::calculate_build(doc, tree, &bundle.data),
             };
             Ok(UnifiedCalcOutput {
                 game: Game::Poe2,

@@ -8,24 +8,28 @@ const BARE: SyntheticBuild = SyntheticBuild::BARE;
 const DETERMINATION: Gem = Gem {
     name: "Determination",
     gem_id: "Metadata/Items/Gems/SkillGemDetermination",
+    variant_id: "Determination",
     skill_id: "Determination",
     level: 20,
 };
 const PURITY_OF_FIRE: Gem = Gem {
     name: "Purity of Fire",
-    gem_id: "Metadata/Items/Gems/SkillGemPurityOfFire",
+    gem_id: "Metadata/Items/Gems/SkillGemFireResistAura",
+    variant_id: "PurityOfFire",
     skill_id: "PurityOfFire",
     level: 20,
 };
 const HEAVY_STRIKE: Gem = Gem {
     name: "Heavy Strike",
     gem_id: "Metadata/Items/Gems/SkillGemHeavyStrike",
+    variant_id: "HeavyStrike",
     skill_id: "HeavyStrike",
     level: 20,
 };
 const SPARK: Gem = Gem {
     name: "Spark",
     gem_id: "Metadata/Items/Gems/SkillGemSpark",
+    variant_id: "Spark",
     skill_id: "Spark",
     level: 20,
 };
@@ -64,6 +68,12 @@ const SHIELD: &[SyntheticItem] = &[SyntheticItem {
     name: "Synthetic Ward",
     base: "Titanium Spirit Shield",
     lines: &["+30 to maximum Life"],
+}];
+const SWORD: &[SyntheticItem] = &[SyntheticItem {
+    slot: "Weapon 1",
+    name: "Synthetic Blade",
+    base: "Rusted Sword",
+    lines: &["Adds 10 to 20 Physical Damage"],
 }];
 
 pub(super) const BUILDS: &[SyntheticBuild] = &[
@@ -156,6 +166,7 @@ pub(super) const BUILDS: &[SyntheticBuild] = &[
     SyntheticBuild {
         id: "crit_attack",
         class_name: "Duelist",
+        items: SWORD,
         skills: ATTACK,
         custom_mods: &["+300% to Global Critical Strike Chance"],
         ..BARE
@@ -182,6 +193,7 @@ pub(super) const BUILDS: &[SyntheticBuild] = &[
     SyntheticBuild {
         id: "resolute_technique",
         class_name: "Duelist",
+        items: SWORD,
         skills: ATTACK,
         custom_mods: &["Never deal Critical Strikes"],
         ..BARE

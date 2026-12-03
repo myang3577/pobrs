@@ -92,8 +92,15 @@ fn parse_games(value: &str) -> Result<Vec<Game>, String> {
 }
 
 fn parse_fail_under(text: &str) -> Result<f64, String> {
-    text.parse()
-        .map_err(|_| format!("invalid --fail-under value '{text}'"))
+    let value: f64 = text
+        .parse()
+        .map_err(|_| format!("invalid --fail-under value '{text}'"))?;
+    if !value.is_finite() || !(0.0..=100.0).contains(&value) {
+        return Err(format!(
+            "invalid --fail-under value '{text}': expected a finite number in 0..=100"
+        ));
+    }
+    Ok(value)
 }
 
 fn parse_verify_args(args: &[OsString]) -> Result<VerifyArgs, String> {

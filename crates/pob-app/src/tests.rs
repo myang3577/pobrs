@@ -1,5 +1,10 @@
 //! Tests with minimal inline fixtures.
 
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use pob_core::Game;
 use pob_core::codec::encode_share_code;
 use serde_json::json;
@@ -13,23 +18,16 @@ pub(crate) fn bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error
         Game::Poe1 => ("Marauder", "3_30"),
         Game::Poe2 => ("Sorceress", "0_5"),
     };
-    let tree = serde_json::from_value(json!({
-        "game": game, "tree_version": version, "upstream_commit": "test",
-        "classes": [{"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
-                     "start_node": 1, "ascendancies": []}],
-        "groups": [],
-        "nodes": [{
-            "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
-            "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-            "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
-        }]
-    }))?;
+    let tree: pob_data_gen::tree::PassiveTreeData =
+        serde_json::from_value(tree_fixture(game, version, class, "+10 to Strength"))?;
     let data = serde_json::from_value(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
     }))?;
+    let trees = BTreeMap::from([(version.to_owned(), tree.clone())]);
     Ok(GameBundle {
         game,
         tree,
+        trees,
         data,
         constants: None,
     })
@@ -130,4 +128,99 @@ fn switches_between_poe1_and_poe2() {
     assert_eq!(status.active_game, Game::Poe2);
     assert_eq!(status.poe1.target_tree_version, "3_30");
     assert_eq!(status.poe2.target_tree_version, "0_5");
+}
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(prefix: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+        let path =
+            std::env::temp_dir().join(format!("pob_app_{prefix}_{}_{nanos}", std::process::id()));
+        fs::create_dir_all(&path)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn tree_fixture(game: Game, version: &str, class: &str, bonus_stat: &str) -> serde_json::Value {
+    json!({
+        "game": game, "tree_version": version, "upstream_commit": "test",
+        "classes": [{"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
+                     "start_node": 1, "ascendancies": []}],
+        "groups": [],
+        "nodes": [
+            {"id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
+            {"id": 2, "name": "Bonus", "kind": "notable", "ascendancy_name": null,
+             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+             "out_edges": [], "in_edges": [1], "stats": [bonus_stat], "grant_passive_points": 0}
+        ]
+    })
+}
+
+fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn std::error::Error>> {
+    let dir = TempDir::new(prefix)?;
+    let data = json!({
+        "game": Game::Poe2, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
+    });
+    fs::write(
+        dir.0.join("game-data-poe2.json"),
+        serde_json::to_string(&data)?,
+    )?;
+    fs::write(
+        dir.0.join("tree-poe2-0_5.json"),
+        serde_json::to_string(&tree_fixture(
+            Game::Poe2,
+            "0_5",
+            "Sorceress",
+            "+10 to Intelligence",
+        ))?,
+    )?;
+    fs::write(
+        dir.0.join("tree-poe2-0_3.json"),
+        serde_json::to_string(&tree_fixture(
+            Game::Poe2,
+            "0_3",
+            "Sorceress",
+            "+40 to Intelligence",
+        ))?,
+    )?;
+    let bundle = GameBundle::load_from_dir(Game::Poe2, &dir.0)?;
+    Ok((dir, bundle))
+}
+
+#[test]
+fn loads_multiple_tree_versions_and_normalizes_lookup() -> TestResult {
+    let (_dir, bundle) = write_multi_tree_dir("multi_tree")?;
+    assert_eq!(bundle.trees.len(), 2);
+    assert_eq!(bundle.tree_for_version(Some("0_3")).tree_version, "0_3");
+    assert_eq!(bundle.tree_for_version(Some("0.3")).tree_version, "0_3");
+    assert_eq!(bundle.tree_for_version(Some("0_5")).tree_version, "0_5");
+    assert_eq!(bundle.tree_for_version(Some("0_2")).tree_version, "0_5");
+    assert_eq!(bundle.tree_for_version(None).tree_version, "0_5");
+    Ok(())
+}
+
+#[test]
+fn evaluates_against_spec_tree_version() -> TestResult {
+    let (_dir, bundle) = write_multi_tree_dir("eval_tree_version")?;
+    let xml_03 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"0_3\" classId=\"1\" nodes=\"1,2\"/></Tree>\
+        </PathOfBuilding2>";
+    let xml_05 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1,2\"/></Tree>\
+        </PathOfBuilding2>";
+
+    let out_03 = evaluate_build(&import_build_input(xml_03)?, &bundle)?;
+    let out_05 = evaluate_build(&import_build_input(xml_05)?, &bundle)?;
+    assert_eq!(out_03.stat("Int"), Some(50.0));
+    assert_eq!(out_05.stat("Int"), Some(20.0));
+    Ok(())
 }

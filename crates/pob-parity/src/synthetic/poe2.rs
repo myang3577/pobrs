@@ -5,10 +5,16 @@ use super::{Gem, SkillGroup, SyntheticBuild, SyntheticItem};
 
 const BARE: SyntheticBuild = SyntheticBuild::BARE;
 
-const fn skill(name: &'static str, gem_id: &'static str, skill_id: &'static str) -> Gem {
+const fn skill(
+    name: &'static str,
+    gem_id: &'static str,
+    variant_id: &'static str,
+    skill_id: &'static str,
+) -> Gem {
     Gem {
         name,
         gem_id,
+        variant_id,
         skill_id,
         level: 20,
     }
@@ -16,22 +22,26 @@ const fn skill(name: &'static str, gem_id: &'static str, skill_id: &'static str)
 
 const FIREBALL: Gem = skill(
     "Fireball",
-    "Metadata/Items/Gems/SkillGemFireball",
+    "Metadata/Items/Gem/SkillGemFireball",
+    "Fireball",
     "FireballPlayer",
 );
 const HERALD: Gem = skill(
     "Herald of Thunder",
     "Metadata/Items/Gems/SkillGemHeraldOfThunder",
+    "HeraldOfThunder",
     "HeraldOfThunderPlayer",
 );
 const LIGHTNING_ARROW: Gem = skill(
     "Lightning Arrow",
     "Metadata/Items/Gems/SkillGemLightningArrow",
+    "LightningArrow",
     "LightningArrowPlayer",
 );
 const FLASH_GRENADE: Gem = skill(
     "Flash Grenade",
-    "Metadata/Items/Gems/SkillGemFlashGrenade",
+    "Metadata/Items/Gem/SkillGemFlashGrenade",
+    "FlashGrenade",
     "FlashGrenadePlayer",
 );
 
@@ -67,7 +77,7 @@ const CROSSBOW: &[SyntheticItem] = &weapon("Makeshift Crossbow", &["+10% increas
 const SHIELD: &[SyntheticItem] = &[SyntheticItem {
     slot: "Weapon 2",
     name: "Synthetic Bulwark",
-    base: "Golden Buckler",
+    base: "Splintered Tower Shield",
     lines: &["+20% to Block chance"],
 }];
 const MIXED_CHEST: &[SyntheticItem] = &[SyntheticItem {

@@ -20,6 +20,8 @@ pub struct Gem {
     pub name: &'static str,
     /// Gem path (`gemId`).
     pub gem_id: &'static str,
+    /// Gem variant (`variantId`).
+    pub variant_id: &'static str,
     /// Skill id (`skillId`).
     pub skill_id: &'static str,
     /// Gem level.
