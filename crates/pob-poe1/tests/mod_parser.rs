@@ -1,5 +1,7 @@
 //! Behavior tests for the `PoE 1` modifier parser, mirroring `PoB` `ModParser.lua`.
 
+#[path = "mod_parser/abyss_rage.rs"]
+mod abyss_rage;
 #[path = "mod_parser/block_lines.rs"]
 mod block_lines;
 #[path = "mod_parser/effects.rs"]

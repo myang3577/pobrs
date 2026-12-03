@@ -64,8 +64,59 @@ fn flask_immune(names: &[&str]) -> Vec<Mod> {
         .collect()
 }
 
+/// Rage gain lines only enable rage (`Condition:CanGainRage`).
+fn can_gain_rage(_: &Captures) -> Vec<Mod> {
+    vec![Mod::flag("Condition:CanGainRage")]
+}
+
 /// Template and builder pairs. A template must match the whole normalized line.
 pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
+    (
+        "# rage regenerated for every # mana regeneration per second",
+        |c| {
+            let per_stat = PerStatTag {
+                stat: "ManaRegen".to_owned(),
+                div: c.nums.get(1).copied(),
+                ..PerStatTag::default()
+            };
+            vec![
+                Mod::number("RageRegen", ModType::Base, num(c)).with_tag(ModTag::PerStat(per_stat)),
+                Mod::flag("Condition:CanGainRage"),
+            ]
+        },
+    ),
+    ("gain # rage when you kill an enemy", can_gain_rage),
+    ("gain # rage when you use a warcry", can_gain_rage),
+    (
+        "you and nearby party members gain # rage when you warcry",
+        can_gain_rage,
+    ),
+    (
+        "gain # rage on hit with attacks, no more than once every # seconds",
+        can_gain_rage,
+    ),
+    ("gain # rage on attack hit", can_gain_rage),
+    ("gain # rage on hit with axes or swords", can_gain_rage),
+    ("gain # rage on melee hit", can_gain_rage),
+    ("gain # rage on melee weapon hit", can_gain_rage),
+    ("gain # rage on hit with axes", can_gain_rage),
+    ("gain # rage when hit by an enemy", can_gain_rage),
+    ("gain # rage on hit with retaliation skills", can_gain_rage),
+    ("gain # rage when you use a life flask", can_gain_rage),
+    (
+        "while a unique enemy is in your presence, gain # rage on hit with attacks, no more than once every # seconds",
+        can_gain_rage,
+    ),
+    (
+        "while a pinnacle atlas boss is in your presence, gain # rage on hit with attacks, no more than once every # seconds",
+        can_gain_rage,
+    ),
+    ("maximum rage is halved", |_| {
+        vec![Mod::number("MaximumRage", ModType::More, -50.0)]
+    }),
+    ("inherent effects from having rage are tripled", |_| {
+        vec![Mod::number("RageEffect", ModType::More, 200.0)]
+    }),
     ("prevent $% of suppressed spell damage", |c| {
         vec![Mod::number("SpellSuppressionEffect", ModType::Base, num(c))]
     }),

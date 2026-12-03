@@ -13,6 +13,7 @@ mod calc {
     mod setup;
     mod wave3 {
         pub(in crate::calc) mod buffs;
+        mod curses;
         mod items_pools;
         mod radius_jewels;
         mod skills;

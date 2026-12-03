@@ -81,7 +81,11 @@ pub(in crate::calc) fn skill_keywords(
 #[derive(Debug, Clone, Default)]
 pub(in crate::calc) struct GemGroup<'a> {
     pub(in crate::calc) slot: Option<String>,
+    /// Whether an item or other generated source granted the group.
+    pub(in crate::calc) from_source: bool,
     pub(in crate::calc) actives: Vec<GemEffect<'a>>,
+    /// 1-based position in the group of each entry of `actives`.
+    pub(in crate::calc) active_sockets: Vec<u32>,
     pub(in crate::calc) supports: Vec<GemEffect<'a>>,
 }
 
@@ -189,6 +193,7 @@ fn collect_group<'a>(
     let slot = group.slot.as_deref();
     let mut out = GemGroup {
         slot: group.slot.clone(),
+        from_source: group.source.is_some(),
         ..GemGroup::default()
     };
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
@@ -209,6 +214,8 @@ fn collect_group<'a>(
                 out.supports.push(effect);
             } else {
                 out.actives.push(effect);
+                out.active_sockets
+                    .push(u32::try_from(index + 1).unwrap_or(u32::MAX));
             }
         }
     }
