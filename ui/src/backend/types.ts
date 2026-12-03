@@ -44,6 +44,9 @@ interface RestoreError {
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
 type StatMap = Readonly<Record<string, number | null>>;
 
+/** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
+type NonFiniteKind = "-inf" | "inf" | "nan";
+
 interface GemView {
   readonly name_spec: string;
   readonly level: number | null;
@@ -167,8 +170,8 @@ interface BuildView {
   readonly evaluated: boolean;
   readonly warnings: readonly string[];
   readonly stats: StatMap;
-  /** Sorted names of stats that are `NaN` or infinite. They are not in `stats`. */
-  readonly non_finite_stats: readonly string[];
+  /** Stats that are `NaN` or infinite, with their kind. They are not in `stats`. */
+  readonly non_finite_stats: Readonly<Record<string, NonFiniteKind>>;
   readonly flags: Readonly<Record<string, boolean>>;
   readonly strings: Readonly<Record<string, string>>;
   readonly skills: readonly SkillGroupView[];
@@ -401,6 +404,7 @@ export type {
   MasteryEffectView,
   NamedSetSummary,
   NodeDiffPreview,
+  NonFiniteKind,
   SetBuildHeaderInput,
   RestoreError,
   SetCharacterChoicesInput,

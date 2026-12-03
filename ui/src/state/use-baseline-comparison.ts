@@ -2,6 +2,7 @@
 
 import type { BaselineStats, BaselineValue } from "../stats/stat-delta";
 import type { BuildView, Game } from "../backend/types";
+import { mergedStats } from "../stats/merged-stats";
 import { useState } from "react";
 
 /** A pinned snapshot of the calculated stats of a build. */
@@ -25,19 +26,14 @@ function baselineLabel(build: BuildView): string {
 }
 
 function toBaselineValue(value: number | null): BaselineValue {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-  return "non-finite";
+  // A `null` stat has an unknown kind of non-finite value.
+  return value ?? Number.NaN;
 }
 
 function snapshotStats(build: BuildView): BaselineStats {
   const stats: Record<string, BaselineValue> = {};
-  for (const [key, value] of Object.entries(build.stats)) {
+  for (const [key, value] of Object.entries(mergedStats(build))) {
     stats[key] = toBaselineValue(value);
-  }
-  for (const key of build.non_finite_stats) {
-    stats[key] = "non-finite";
   }
   return stats;
 }

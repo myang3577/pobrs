@@ -110,9 +110,9 @@ pub struct BuildView {
     pub warnings: Vec<String>,
     /// Finite numeric stats.
     pub stats: BTreeMap<String, f64>,
-    /// Sorted names of stats that are `NaN` or infinite. JSON has no form for them, so they are
-    /// not in `stats`.
-    pub non_finite_stats: Vec<String>,
+    /// Stats that are `NaN` or infinite, sorted by name, with the kind of each. JSON has no form
+    /// for them, so they are not in `stats`.
+    pub non_finite_stats: BTreeMap<String, NonFiniteKind>,
     /// Boolean stats.
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
@@ -296,12 +296,53 @@ fn active_config_text(doc: &BuildDocument, input_name: &str) -> Option<String> {
     })
 }
 
+/// The kind of a stat value that is not finite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum NonFiniteKind {
+    /// Positive infinity.
+    #[serde(rename = "inf")]
+    Inf,
+    /// Negative infinity.
+    #[serde(rename = "-inf")]
+    NegInf,
+    /// Not a number.
+    #[serde(rename = "nan")]
+    Nan,
+}
+
+impl NonFiniteKind {
+    /// The kind of `value`, or `None` when it is finite.
+    fn of(value: f64) -> Option<Self> {
+        if value.is_nan() {
+            Some(Self::Nan)
+        } else if value == f64::INFINITY {
+            Some(Self::Inf)
+        } else if value == f64::NEG_INFINITY {
+            Some(Self::NegInf)
+        } else {
+            None
+        }
+    }
+}
+
 /// Splits `NaN` and infinite stats from the finite ones. JSON has no form for them: `serde_json`
-/// writes `null`, which the UI cannot tell from a missing number. The names come back sorted.
-pub(crate) fn split_stats(stats: BTreeMap<String, f64>) -> (BTreeMap<String, f64>, Vec<String>) {
-    let (finite, non_finite): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        stats.into_iter().partition(|(_, value)| value.is_finite());
-    (finite, non_finite.into_keys().collect())
+/// writes `null`, which the UI cannot tell from a missing number. Each one keeps its kind.
+pub(crate) fn split_stats(
+    stats: BTreeMap<String, f64>,
+) -> (BTreeMap<String, f64>, BTreeMap<String, NonFiniteKind>) {
+    let mut finite = BTreeMap::new();
+    let mut non_finite = BTreeMap::new();
+    for (name, value) in stats {
+        match NonFiniteKind::of(value) {
+            Some(kind) => {
+                non_finite.insert(name, kind);
+            }
+            None => {
+                finite.insert(name, value);
+            }
+        }
+    }
+    (finite, non_finite)
 }
 
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` is
@@ -377,7 +418,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn view_lists_non_finite_stats_by_name_so_ipc_never_sends_null()
+    fn view_lists_non_finite_stats_with_their_kind_so_ipc_never_sends_null()
     -> Result<(), Box<dyn std::error::Error>> {
         let doc = BuildDocument::parse(
             "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
@@ -405,12 +446,20 @@ mod tests {
         assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
         assert_eq!(
             view.non_finite_stats,
-            ["ChaosDotEHP", "Down", "SelfStunChance"]
+            BTreeMap::from([
+                ("ChaosDotEHP".to_owned(), NonFiniteKind::Inf),
+                ("Down".to_owned(), NonFiniteKind::NegInf),
+                ("SelfStunChance".to_owned(), NonFiniteKind::Nan),
+            ])
         );
         let json = serde_json::to_value(&view)?;
         assert_eq!(
             json["non_finite_stats"],
-            serde_json::json!(["ChaosDotEHP", "Down", "SelfStunChance"])
+            serde_json::json!({
+                "ChaosDotEHP": "inf",
+                "Down": "-inf",
+                "SelfStunChance": "nan",
+            })
         );
         assert!(
             json["stats"]

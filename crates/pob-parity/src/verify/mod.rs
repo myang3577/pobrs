@@ -91,7 +91,7 @@ fn verify_game(
 }
 
 /// Lists the `.xml` files of a directory in name order.
-fn list_builds(dir: &Path) -> Result<Vec<PathBuf>, String> {
+pub(crate) fn list_builds(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let entries =
         fs::read_dir(dir).map_err(|err| format!("failed to read {}: {err}", dir.display()))?;
     let mut paths: Vec<PathBuf> = entries

@@ -55,7 +55,7 @@ describe("tree point summary", () => {
     expect(screen.queryByText(/Weapon Set/u)).toBeNull();
   });
 
-  it("shows the weapon set counts of a PoE 2 build", () => {
+  it("shows the weapon set counts of a PoE 2 build and counts paired nodes once", () => {
     renderToolbar({
       ascendancy: 4,
       points: 80,
@@ -63,7 +63,7 @@ describe("tree point summary", () => {
       weaponSet2Nodes: [4, 5],
     });
     expect(summaryTexts()).toStrictEqual([
-      "Allocated: 80",
+      "Allocated: 78",
       "Ascendancy: 4",
       "Weapon Set 1: 3",
       "Weapon Set 2: 2",

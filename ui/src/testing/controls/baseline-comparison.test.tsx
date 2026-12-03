@@ -17,6 +17,7 @@ import {
 import { calcRows, changedRows } from "../../tabs/calcs/calc-rows";
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import type { BuildView } from "../../backend/types";
 import { createMockClient } from "../../backend/mock-backend";
 import { snapshotStats } from "../../state/use-baseline-comparison";
 import { statDelta } from "../../stats/stat-delta";
@@ -148,20 +149,22 @@ describe("baseline comparison", () => {
     const build = await currentBuild(client);
     const pinned = snapshotStats({
       ...build,
-      // Non-finite stats arrive as null over IPC.
-      // oxlint-disable-next-line unicorn/no-null
-      stats: { Life: 100, Mana: 80, NowInfinite: 7, TotalEHP: null },
+      non_finite_stats: { TotalEHP: "inf" },
+      stats: { Life: 100, Mana: 80, NowInfinite: 7 },
     });
 
-    expect(pinned["TotalEHP"]).toBe("non-finite");
+    expect(pinned["TotalEHP"]).toBe(Number.POSITIVE_INFINITY);
     const expected = { direction: "neutral", text: "∞ → 50,000" };
     expect(statDelta({ TotalEHP: 50_000 }, pinned, "TotalEHP")).toStrictEqual(expected);
 
-    // oxlint-disable-next-line unicorn/no-null
-    const after = { ...build, stats: { Life: 100, Mana: 80, NowInfinite: null, TotalEHP: 50_000 } };
+    const after = {
+      ...build,
+      non_finite_stats: { NowInfinite: "-inf" },
+      stats: { Life: 100, Mana: 80, TotalEHP: 50_000 },
+    } satisfies Partial<BuildView>;
     const changed = changedRows(calcRows(after, pinned));
-    expect(changed.map((row) => row.name)).toStrictEqual(["NowInfinite", "TotalEHP"]);
-    expect(changed.map((row) => row.delta?.text)).toStrictEqual(["7 → ∞", "∞ → 50,000"]);
+    expect(changed.map((row) => row.name)).toStrictEqual(["TotalEHP", "NowInfinite"]);
+    expect(changed.map((row) => row.delta?.text)).toStrictEqual(["∞ → 50,000", "7 → -∞"]);
     expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);
   });
 
@@ -169,9 +172,17 @@ describe("baseline comparison", () => {
     const client = createMockClient();
     await client.importBuild(POE1_XML);
     const build = await currentBuild(client);
-    // The IPC never sends `null`: `stats` holds finite numbers, and the names go in a list.
-    const infinite = { ...build, non_finite_stats: ["TotalEHP"], stats: { Life: 100 } };
-    const finite = { ...build, non_finite_stats: [], stats: { Life: 100, TotalEHP: 50_000 } };
+    // The IPC never sends `null`: `stats` holds finite numbers, and the kinds go in a map.
+    const infinite: BuildView = {
+      ...build,
+      non_finite_stats: { TotalEHP: "inf" },
+      stats: { Life: 100 },
+    };
+    const finite: BuildView = {
+      ...build,
+      non_finite_stats: {},
+      stats: { Life: 100, TotalEHP: 50_000 },
+    };
 
     const fromInfinite = changedRows(calcRows(finite, snapshotStats(infinite), true));
     expect(fromInfinite.map((row) => [row.name, row.value, row.delta?.text])).toStrictEqual([
