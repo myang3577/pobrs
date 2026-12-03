@@ -1,4 +1,5 @@
 // Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
@@ -6,8 +7,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { COLORS } from "../tree/tree-draw";
 import type { FakeCanvas } from "./fake-canvas";
 import { TreeTab } from "../tree/TreeTab";
@@ -41,14 +42,58 @@ const PREVIEW: NodeDiffPreview = {
   node_id: 3,
 };
 
-function pointOf(id: number): { clientX: number; clientY: number } {
-  const view = fitTransform(TREE.nodes, { height: 600, width: 800 });
-  const target = TREE.nodes.find((entry) => entry.id === id);
+function pointOf(id: number, tree: TreeGraphView = TREE): { clientX: number; clientY: number } {
+  const view = fitTransform(tree.nodes, { height: 600, width: 800 });
+  const target = tree.nodes.find((entry) => entry.id === id);
   return {
     clientX: (target?.x ?? 0) * view.scale + view.offsetX,
     clientY: (target?.y ?? 0) * view.scale + view.offsetY,
   };
 }
+
+const MASTERY_TREE: TreeGraphView = {
+  edges: [
+    [1, 2],
+    [2, 3],
+  ],
+  nodes: [
+    {
+      ascendancy: false,
+      id: 1,
+      kind: "normal",
+      mastery_effects: [],
+      name: "Node 1",
+      stats: [],
+      x: 600,
+      y: 200,
+    },
+    {
+      ascendancy: false,
+      id: 2,
+      kind: "mastery",
+      mastery_effects: [{ id: 101, stats: ["+50 Life"] }],
+      name: "Mastery 2",
+      stats: [],
+      x: 1200,
+      y: 400,
+    },
+    {
+      ascendancy: false,
+      id: 3,
+      kind: "mastery",
+      mastery_effects: [{ id: 102, stats: ["+30 Str"] }],
+      name: "Mastery 3",
+      stats: [],
+      x: 1800,
+      y: 600,
+    },
+  ],
+  version: "t",
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 interface Rendered {
   readonly canvas: FakeCanvas;
@@ -134,5 +179,47 @@ describe("tree path allocation", () => {
     renderTree();
     fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(1));
     expect(screen.getByRole("tooltip").textContent).not.toContain("Path:");
+  });
+
+  it("skips toggle-unallocate preview on an allocated mastery and ignores unallocated mastery click without a build", async () => {
+    vi.useFakeTimers();
+    installFakeCanvas();
+    const previewNode = vi.fn<(nodeId: number) => Promise<NodeDiffPreview>>();
+    const toggleNode = vi.fn<(nodeId: number) => void>();
+    const setMastery = vi.fn<(nodeId: number, effectId: number | null) => void>();
+
+    const { rerender } = render(
+      createElement(TreeTab, {
+        allocated: [1, 2],
+        buildRevision: 0,
+        hasBuild: true,
+        onPreviewNode: previewNode,
+        onSetMasteryEffect: setMastery,
+        onToggleNode: toggleNode,
+        tree: MASTERY_TREE,
+      }),
+    );
+    fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(2, MASTERY_TREE));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(previewNode).not.toHaveBeenCalled();
+
+    rerender(
+      createElement(TreeTab, {
+        allocated: [1],
+        buildRevision: 1,
+        hasBuild: false,
+        onPreviewNode: previewNode,
+        onSetMasteryEffect: setMastery,
+        onToggleNode: toggleNode,
+        tree: MASTERY_TREE,
+      }),
+    );
+    const canvasEl = screen.getByLabelText("Passive tree");
+    fireEvent.mouseDown(canvasEl, { ...pointOf(2, MASTERY_TREE), button: 0 });
+    fireEvent.mouseUp(canvasEl, { ...pointOf(2, MASTERY_TREE), button: 0 });
+    expect(toggleNode).not.toHaveBeenCalled();
+    expect(screen.queryByRole("complementary")).toBeNull();
   });
 });

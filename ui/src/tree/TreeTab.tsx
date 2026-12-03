@@ -14,6 +14,7 @@ function TreeTab({
   allocationCounts,
   masteryEffects,
   hasBuild,
+  buildGeneration,
   buildRevision,
   onToggleNode,
   onAllocatePath,
@@ -36,6 +37,7 @@ function TreeTab({
           allocationCounts={allocationCounts}
           masteryEffects={masteryEffects}
           hasBuild={hasBuild}
+          buildGeneration={buildGeneration}
           buildRevision={buildRevision}
           onToggleNode={onToggleNode}
           onAllocatePath={onAllocatePath}

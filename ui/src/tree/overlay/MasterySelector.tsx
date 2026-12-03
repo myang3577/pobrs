@@ -8,9 +8,12 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { useEffect, useRef } from "react";
 import type { JSX } from "react";
 import type { TreeNodeView } from "../../backend/types";
+import { withKeys } from "../../tabs/with-keys";
 
 interface MasterySelectorProps {
   readonly node: TreeNodeView;
@@ -42,9 +45,11 @@ function renderMasteryOptions(
                 onSelectEffect(node.id, effect.id);
               }}
             >
-              {effect.stats.map((line) => (
-                <span key={line}>{line}</span>
-              ))}
+              {withKeys(effect.stats, (line) => `${effect.id}-${line}`).map(
+                ({ item: line, key }) => (
+                  <span key={key}>{line}</span>
+                ),
+              )}
             </button>
           </li>
         );
@@ -61,6 +66,24 @@ function MasterySelector({
   onUnallocate,
   onClose,
 }: MasterySelectorProps): JSX.Element {
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return (): void => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
   return (
     <aside className="mastery-panel" aria-label={`Mastery effects for ${node.name}`}>
       <div className="mastery-panel-head">

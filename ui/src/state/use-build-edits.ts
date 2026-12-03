@@ -11,7 +11,7 @@ import type {
   SetBuildHeaderInput,
   UpdateGemInput,
 } from "../backend/types";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
 
@@ -81,8 +81,13 @@ function currentExport(
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client, build, queue, setBuild, setError, setNotice } = context;
   const [entry, setEntry] = useState<ExportEntry>();
+  const latestBuildRef = useRef(build);
   // Messages of the failed requests since the last request started.
   const failuresRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    latestBuildRef.current = build;
+  }, [build]);
 
   // Every failure shows. Requests run one at a time in call order, so each result that succeeds
   // Replaces the build, and a later failure does not drop an earlier edit.
@@ -104,21 +109,26 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
 
   return useMemo(() => {
     async function edit(action: () => Promise<BuildView>): Promise<boolean> {
-      const done = await run(async () => {
-        const next = await queue.enqueue(action);
-        setBuild(next);
-        setNotice("");
-        return true;
-      });
+      const done = await run(async () =>
+        queue.enqueue(async () => {
+          const next = await action();
+          latestBuildRef.current = next;
+          setBuild(next);
+          setNotice("");
+          return true;
+        }),
+      );
       return done === true;
     }
     async function exportBuild(): Promise<ExportedBuild | undefined> {
-      return run(async () => {
-        const exported = await queue.enqueue(async () => client.exportBuild());
-        setEntry({ build, exported });
-        setNotice("Exported the active build.");
-        return exported;
-      });
+      return run(async () =>
+        queue.enqueue(async () => {
+          const exported = await client.exportBuild();
+          setEntry({ build: latestBuildRef.current, exported });
+          setNotice("Exported the active build.");
+          return exported;
+        }),
+      );
     }
     return {
       exportBuild,

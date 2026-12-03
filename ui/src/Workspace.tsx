@@ -63,13 +63,10 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       allocationCounts={build?.allocation_counts}
       masteryEffects={build?.mastery_effects}
       hasBuild={build !== undefined}
+      buildGeneration={workbench.buildGeneration}
       buildRevision={workbench.buildRevision}
-      onToggleNode={(nodeId) => {
-        void workbench.edits.handleToggleNode(nodeId);
-      }}
-      onAllocatePath={(nodeIds) => {
-        void workbench.edits.handleAllocateNodes(nodeIds);
-      }}
+      onToggleNode={workbench.edits.handleToggleNode}
+      onAllocatePath={workbench.edits.handleAllocateNodes}
       onSetMasteryEffect={(nodeId, effectId) => {
         void workbench.edits.handleSetMasteryEffect(nodeId, effectId);
       }}

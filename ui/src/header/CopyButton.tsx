@@ -40,16 +40,46 @@ function createHiddenTextarea(text: string): HTMLTextAreaElement {
   return textarea;
 }
 
+function activeHtmlElement(): HTMLElement | undefined {
+  if (document.activeElement instanceof HTMLElement) {
+    return document.activeElement;
+  }
+  return undefined;
+}
+
+function nextCopyStatus(copied: boolean): CopyStatus {
+  if (copied) {
+    return "copied";
+  }
+  return "failed";
+}
+
 function legacyCopy(text: string): boolean {
   if (typeof document.execCommand !== "function") {
     return false;
   }
+  const previousFocus = activeHtmlElement();
   const textarea = createHiddenTextarea(text);
   try {
     return document.execCommand("copy");
   } finally {
     textarea.remove();
+    if (previousFocus !== undefined && previousFocus.isConnected) {
+      previousFocus.focus();
+    }
   }
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  if (typeof navigator.clipboard?.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall back to execCommand when Clipboard API rejects at runtime (e.g. WKWebView).
+    }
+  }
+  return legacyCopy(text);
 }
 
 /** Copies `text` to the clipboard and shows `Copied!` for a short time. */
@@ -71,17 +101,16 @@ function CopyButton({ label, text }: CopyButtonProps): JSX.Element {
   }, [copyState]);
 
   async function copy(): Promise<void> {
+    let copied = false;
     try {
-      if (typeof navigator.clipboard?.writeText === "function") {
-        await navigator.clipboard.writeText(text);
-      } else if (!legacyCopy(text)) {
-        setCopyState((prev) => ({ attempt: prev.attempt + 1, status: "failed" }));
-        return;
-      }
-      setCopyState((prev) => ({ attempt: prev.attempt + 1, status: "copied" }));
+      copied = await writeClipboard(text);
     } catch {
-      setCopyState((prev) => ({ attempt: prev.attempt + 1, status: "failed" }));
+      copied = false;
     }
+    setCopyState((prev) => ({
+      attempt: prev.attempt + 1,
+      status: nextCopyStatus(copied),
+    }));
   }
 
   return (
