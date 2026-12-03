@@ -1,6 +1,7 @@
-//! Whole-line specials for enemy-conditional accuracy (`ModParser.lua:2513-2516, 5409-5411`).
+//! Whole-line specials for enemy-conditional accuracy and accuracy from attributes
+//! (`ModParser.lua:2513-2516, 2975, 5406, 5409-5411`).
 
-use pob_core::mod_db::{Mod, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType, PerStatTag};
 
 use super::super::special::{Build, num};
 
@@ -14,6 +15,16 @@ fn enemy_cond(var: &str) -> ModTag {
         var: Some(var.to_owned()),
         neg: false,
     }
+}
+
+fn accuracy_per_attribute(stat: &str) -> Vec<Mod> {
+    vec![
+        Mod::number("Accuracy", ModType::Base, 1.0).with_tag(ModTag::PerStat(PerStatTag {
+            stat: stat.to_owned(),
+            div: Some(1.0),
+            ..PerStatTag::default()
+        })),
+    ]
 }
 
 pub(in crate::mod_parser) const ACCURACY_SPECIALS: &[(&str, Build)] = &[
@@ -34,6 +45,12 @@ pub(in crate::mod_parser) const ACCURACY_SPECIALS: &[(&str, Build)] = &[
     }),
     ("#% more accuracy rating against marked enemy", |c| {
         accuracy_vs_enemy(ModType::More, num(c), enemy_cond("Marked"))
+    }),
+    ("gain accuracy rating equal to your strength", |_| {
+        accuracy_per_attribute("Str")
+    }),
+    ("gain accuracy rating equal to your intelligence", |_| {
+        accuracy_per_attribute("Int")
     }),
     ("+# to accuracy against bleeding enemies", |c| {
         accuracy_vs_enemy(ModType::Base, num(c), enemy_cond("Bleeding"))

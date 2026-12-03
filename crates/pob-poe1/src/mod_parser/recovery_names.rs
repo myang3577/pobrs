@@ -1,5 +1,5 @@
-//! Names for recovery, leech caps, regeneration, recoup, and summoned minion limits (`modNameList`
-//! in `ModParser.lua`).
+//! Names for recovery, leech caps, regeneration, recoup, summoned minion limits, and totem, trap,
+//! mine, and brand modifiers (`modNameList` in `ModParser.lua`).
 
 use super::spec::NameEntry as N;
 
@@ -170,4 +170,27 @@ pub(super) static MINION_LIMIT_NAMES: &[N] = &[
         &["ActiveHolyStrikeMinionLimit"],
     ),
     N::new("number of summoned arbalists", &["ActiveArbalistLimit"]),
+];
+
+/// Names for totem, trap, mine, and brand modifiers (`ModParser.lua:600-621`).
+pub(super) static PLACED_SKILL_NAMES: &[N] = &[
+    N::new("totem placement speed", &["TotemPlacementSpeed"]),
+    N::new("totem life", &["TotemLife"]),
+    N::new("totem duration", &["TotemDuration"]),
+    N::new("trap throwing speed", &["TrapThrowingSpeed"]),
+    N::new("trap trigger area of effect", &["TrapTriggerAreaOfEffect"]),
+    N::new("trap duration", &["TrapDuration"]),
+    N::new("additional trap", &["TrapThrowCount"]),
+    N::new("additional traps", &["TrapThrowCount"]),
+    N::new("mine laying speed", &["MineLayingSpeed"]),
+    N::new(
+        "mine detonation area of effect",
+        &["MineDetonationAreaOfEffect"],
+    ),
+    N::new("mine duration", &["MineDuration"]),
+    N::new("additional mine", &["MineThrowCount"]),
+    N::new("additional mines", &["MineThrowCount"]),
+    N::new("activation frequency", &["BrandActivationFrequency"]),
+    N::new("brand activation frequency", &["BrandActivationFrequency"]),
+    N::new("brand attachment range", &["BrandAttachmentRange"]),
 ];

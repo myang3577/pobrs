@@ -299,7 +299,11 @@ fn calculate_skill(
     }
     let timing = hit_pass(env, skill, &mut db, &cfg, out);
     let off_hand = skill.off_hand_pass(env);
+    let mut main_hit = None;
+    let mut off_pass = None;
+    let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
     if let Some(off_skill) = &off_hand {
+        main_hit = Some(out.clone());
         let mut off = Poe1CalcOutput::default();
         // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
         // the pools that the cost checks read.
@@ -312,19 +316,34 @@ fn calculate_skill(
             off.set(key, out.stat(key));
         }
         let mut off_db = off_skill.mod_db(env);
-        hit_pass(env, off_skill, &mut off_db, &off_skill.config(), &mut off);
-        let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
+        let off_cfg = off_skill.config();
+        hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off);
         combine_hands(
             out,
             &off,
             double_hits,
             db.flag(&["UseOffhandAttackSpeed"], &cfg),
         );
+        off_pass = Some((off, off_db, off_cfg));
     }
     costs::per_second(&db, &cfg, timing.repeats, timing.cooldown, out);
     let total_dps = out.stat("TotalDPS");
     hit_misc::calculate(env, skill, &db, &cfg, out);
-    leech::calculate(env, skill, &db, &cfg, out);
+    let mut hands = vec![leech::Hand {
+        skill,
+        db: &db,
+        cfg: &cfg,
+        hit: main_hit.as_ref(),
+    }];
+    if let (Some(off_skill), Some((off, off_db, off_cfg))) = (&off_hand, &off_pass) {
+        hands.push(leech::Hand {
+            skill: off_skill,
+            db: off_db,
+            cfg: off_cfg,
+            hit: Some(off),
+        });
+    }
+    leech::calculate(env, &hands, double_hits, out);
     skill_misc::calculate(env, skill, &db, &cfg, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     if off_hand.is_some() {

@@ -207,27 +207,30 @@ fn off_hand_speed_needs_two_different_one_handed_weapon_types() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn off_hand_attack_speed_flag_replaces_the_combined_speed() -> TestResult {
-    let mut bundle = bundle_with_claw(None, &[])?;
-    let mut value = serde_json::to_value(&bundle)?;
-    for skill in value["skills"].as_array_mut().ok_or("skills array")? {
+/// The test data where `TestStrike` has a fixed stat that maps to the modifier `name`.
+fn bundle_with_skill_stat(
+    name: &str,
+    mod_type: &str,
+    value: &serde_json::Value,
+) -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    let mut value_json = serde_json::to_value(bundle_with_claw(None, &[])?)?;
+    for skill in value_json["skills"].as_array_mut().ok_or("skills array")? {
         if skill["id"] == "TestStrike" {
             let level = |n: u32| json!({"level": n, "actor_level": null, "stat_interpolation": [1], "values": [1.0]});
             let set = &mut skill["stat_sets"][0];
-            set["stat_keys"] = json!(["use_offhand_stat"]);
+            set["stat_keys"] = json!(["fixed_stat"]);
             set["levels"] = json!([level(1), level(2)]);
-            set["stat_map"]["use_offhand_stat"] =
-                serde_json::to_value(crate::calc::fixtures::mapping_entry(
-                    "UseOffhandAttackSpeed",
-                    "FLAG",
-                    &json!(true),
-                    0,
-                    &json!([]),
-                )?)?;
+            set["stat_map"]["fixed_stat"] = serde_json::to_value(
+                crate::calc::fixtures::mapping_entry(name, mod_type, value, 0, &json!([]))?,
+            )?;
         }
     }
-    bundle = serde_json::from_value(value)?;
+    Ok(serde_json::from_value(value_json)?)
+}
+
+#[test]
+fn off_hand_attack_speed_flag_replaces_the_combined_speed() -> TestResult {
+    let bundle = bundle_with_skill_stat("UseOffhandAttackSpeed", "FLAG", &json!(true))?;
     let faster_off_hand =
         ["30% increased Off Hand Attack Speed while wielding two different Weapon Types"];
     let plain = dual_wield_speed(&[])?;
@@ -367,5 +370,34 @@ fn disable_weapons_buff_sets_unarmed_and_unencumbered_conditions() -> TestResult
         damage(&["100% increased Damage while Unencumbered"])?,
         plain * 2.0
     );
+    Ok(())
+}
+
+#[test]
+fn leech_of_both_weapons_adds_up_when_the_skill_hits_with_both_at_once() -> TestResult {
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &[]),
+        },
+        Gear {
+            slot: "Weapon 2",
+            text: item("Short Claw", &[]),
+        },
+        Gear {
+            slot: "Body Armour",
+            text: item("Heavy Plate", &["Life Leech from Melee Damage is Instant"]),
+        },
+    ];
+    let single = calculate_with_skill(&bundle_with_claw(None, &[])?, &gear)?;
+    let both = bundle_with_skill_stat(
+        "SkillData",
+        "LIST",
+        &json!({"key": "doubleHitsWhenDualWielding", "value": true}),
+    )?;
+    let double = calculate_with_skill(&both, &gear)?;
+    // Each hand leeches all of its life instantly. The hands average, or add up when both hit.
+    check_near(single.stat("LifeLeechInstantProportion"), 1.0);
+    check_near(double.stat("LifeLeechInstantProportion"), 2.0);
     Ok(())
 }
