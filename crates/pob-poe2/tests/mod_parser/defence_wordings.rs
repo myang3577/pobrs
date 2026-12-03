@@ -33,3 +33,13 @@ fn armour_break_wordings_name_the_break_and_fully_broken_effect() {
         15.0,
     );
 }
+
+#[test]
+fn critical_hits_ignore_non_negative_resistances_only_on_critical_strikes() {
+    let result = parse_mod("Critical Hits ignore non-negative Enemy Monster Elemental Resistances");
+    assert_eq!(result.unparsed_remainder, None);
+    assert_eq!(result.mods.len(), 1);
+    assert_eq!(result.mods[0].name, "IgnoreNonNegativeEleRes");
+    assert_eq!(result.mods[0].value, ModValue::Bool(true));
+    assert_eq!(result.mods[0].tags.len(), 1);
+}

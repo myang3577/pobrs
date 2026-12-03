@@ -85,6 +85,27 @@ pub(super) fn parse_armour_break(lower: &str) -> Option<ParseResult> {
     })
 }
 
+/// Parses the wordings that set `IgnoreNonNegativeEleRes` (`ModParser.lua:3433`, `6187`).
+pub(super) fn parse_ignore_non_negative_resistance(lower: &str) -> Option<ParseResult> {
+    let tag = match lower {
+        "critical hits ignore non-negative enemy monster elemental resistances" => {
+            ModTag::condition("CriticalStrike")
+        }
+        "hits ignore non-negative elemental resistances of frozen enemies" => {
+            ModTag::ActorCondition {
+                actor: Some("enemy".to_owned()),
+                var: Some("Frozen".to_owned()),
+                neg: false,
+            }
+        }
+        _ => return None,
+    };
+    Some(ParseResult {
+        mods: vec![Mod::flag("IgnoreNonNegativeEleRes").with_tag(tag)],
+        unparsed_remainder: None,
+    })
+}
+
 /// Reads `[item] <defence> on equipped <slot>` after a `per #` and returns the stat of the slot
 /// (`ArmourOnGloves`) and the rest of the line (`ModParser.lua:1627-1638`).
 pub(super) fn per_equipped_item(after: &str) -> Option<(String, &str)> {
