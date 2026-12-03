@@ -140,7 +140,7 @@ fn override_spell_skill() -> SkillDef {
 
     let mut stat_map = BTreeMap::new();
     stat_map.insert("shared_stat".to_owned(), shared_override);
-    stat_map.insert("ignored_stat".to_owned(), simple_mapping("Damage", "MORE"));
+    stat_map.insert("indexed_stat".to_owned(), simple_mapping("Damage", "MORE"));
 
     make_skill(
         "OverrideSpellPlayer",
@@ -155,7 +155,7 @@ fn override_spell_skill() -> SkillDef {
                 stat_set_indexes: Vec::new(),
             },
             QualityStatDef {
-                stat: "ignored_stat".to_owned(),
+                stat: "indexed_stat".to_owned(),
                 per_quality: 10.0,
                 stat_set_indexes: vec![1],
             },
@@ -417,11 +417,11 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
 #[test]
 fn per_skill_stat_map_overrides_global_and_scales_quality_with_trunc() -> Result<(), String> {
     // quality 5 * 1.5 = 7.5 -> trunc = 7; + 10 constant = 17; local stat_map overrides FireDamage
-    // INC with Damage MORE (34%) and CritChance BASE (+1.7%, CritEffect 1.017), ignoring
-    // stat_set_indexes=[1].
+    // INC with Damage MORE (34%) and CritChance BASE (+1.7%, CritEffect 1.017). Quality stats
+    // apply unconditionally even when stat_set_indexes=[1] (+50% MORE Damage -> 1.34 * 1.50).
     let out = run(vec![skill_group("OverrideSpellPlayer", 5)], Vec::new())?;
     let hit = out.number("AverageHit").ok_or("missing AverageHit")?;
-    assert!((hit - 134.0 * 1.017).abs() < 1e-9, "hit={hit}");
+    assert!((hit - 134.0 * 1.5 * 1.017).abs() < 1e-9, "hit={hit}");
     assert!((out.number("CritChance").unwrap_or(0.0) - 1.7).abs() < 1e-9);
     Ok(())
 }

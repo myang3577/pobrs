@@ -284,6 +284,7 @@ struct GlobalEffectInfo {
     effect_name: String,
     effect_cond: Option<String>,
     unscalable: bool,
+    apply_not_player: bool,
 }
 
 fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<GlobalEffectInfo> {
@@ -295,11 +296,13 @@ fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<Glob
     let effect_name = text(tag, "effectName").unwrap_or(owner).to_owned();
     let effect_cond = text(tag, "effectCond").map(str::to_owned);
     let unscalable = flag_field(tag, "unscalable");
+    let apply_not_player = flag_field(tag, "applyNotPlayer");
     Some(GlobalEffectInfo {
         effect_type,
         effect_name,
         effect_cond,
         unscalable,
+        apply_not_player,
     })
 }
 
@@ -325,6 +328,7 @@ pub(super) struct Sink<'a> {
     pub types: &'a BTreeSet<String>,
     pub collect_globals: bool,
     pub only_globals: bool,
+    pub is_active_skill: bool,
     pub selected_globals: BTreeSet<String>,
     pub setup: &'a mut SkillSetup,
 }
@@ -394,6 +398,8 @@ impl Sink<'_> {
                 effect_type: info.effect_type,
                 effect_name: info.effect_name,
                 effect_cond: info.effect_cond,
+                apply_not_player: info.apply_not_player,
+                from_active_skill: self.is_active_skill,
                 modifier,
             });
             return;

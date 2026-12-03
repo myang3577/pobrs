@@ -1,23 +1,34 @@
 //! Lines with fixed wording that name their own mods (`specialModList` upstream).
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, SkillNameTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, SkillNameTag};
 
 use super::ParseResult;
+use crate::calc::skill_type_id;
 
 /// Mods of a line with a fixed wording. `#` in a template stands for a number.
 enum Special {
     /// One `Base` mod per name, valued with the number of the line.
     Base(&'static [&'static str]),
+    /// One `Base` mod per name, valued with `-number`.
+    NegBase(&'static [&'static str]),
     /// One `Inc` mod per name, valued with the number of the line.
     Increased(&'static [&'static str]),
+    /// One `Inc` mod per name, valued with `-number`.
+    Reduced(&'static [&'static str]),
     /// One `Max` mod with a fixed value.
     Maximum(&'static str, f64),
     /// One `Base` mod per name, with a fixed value.
     Fixed(&'static [(&'static str, f64)]),
     /// An `Override` mod with a fixed value, and optional flags.
     Override(&'static str, f64, &'static [&'static str]),
+    /// An `Override` mod valued with the number of the line.
+    OverrideValue(&'static str),
+    /// An `Override` mod valued with the number and gated on a `SkillType`.
+    OverrideSkillType(&'static str, &'static str),
     /// Flags only.
     Flags(&'static [&'static str]),
+    /// A flag gated on a `SkillType`.
+    FlagSkillType(&'static str, &'static str),
     /// Fixed `More` mods and flags.
     MoreAndFlags(&'static [(&'static str, f64)], &'static [&'static str]),
 }
@@ -114,6 +125,62 @@ static SPECIALS: &[(&str, Special)] = &[
         "cannot have energy shield",
         Special::Flags(&["CannotHaveES"]),
     ),
+    (
+        "enemy critical hit chance against you is unlucky",
+        Special::Flags(&["EnemyUnluckyCrit"]),
+    ),
+    (
+        "hits have #% increased critical hit chance against you",
+        Special::Increased(&["EnemyCritChance"]),
+    ),
+    (
+        "hits have #% reduced critical hit chance against you",
+        Special::Reduced(&["EnemyCritChance"]),
+    ),
+    (
+        "hits against you have #% reduced critical damage bonus",
+        Special::Base(&["ReduceCritExtraDamage"]),
+    ),
+    (
+        "hits against you have #% increased critical damage bonus",
+        Special::NegBase(&["ReduceCritExtraDamage"]),
+    ),
+    (
+        "hits against you have no critical damage bonus",
+        Special::Fixed(&[("ReduceCritExtraDamage", 100.0)]),
+    ),
+    (
+        "you take #% reduced extra damage from critical hits",
+        Special::Base(&["ReduceCritExtraDamage"]),
+    ),
+    (
+        "you take #% increased extra damage from critical hits",
+        Special::NegBase(&["ReduceCritExtraDamage"]),
+    ),
+    (
+        "take no extra damage from critical hits",
+        Special::Fixed(&[("ReduceCritExtraDamage", 100.0)]),
+    ),
+    (
+        "your critical damage bonus is #%",
+        Special::OverrideValue("CritMultiplier"),
+    ),
+    (
+        "base critical hit chance for spells is #%",
+        Special::OverrideSkillType("CritChanceBase", "Spell"),
+    ),
+    (
+        "bifurcates critical hits",
+        Special::Flags(&["BifurcateCrit"]),
+    ),
+    (
+        "inevitable critical hits",
+        Special::Flags(&["InevitableCriticalHits"]),
+    ),
+    (
+        "chance to hit with attacks can exceed 100%",
+        Special::FlagSkillType("Condition:HitChanceCanExceed100", "Attack"),
+    ),
 ];
 
 /// Reads the number of `line` for a `template` with one `#`. A template without `#` gives 0.
@@ -125,8 +192,83 @@ fn match_template(line: &str, template: &str) -> Option<f64> {
     number.strip_prefix('+').unwrap_or(number).parse().ok()
 }
 
+/// Parses `#% of <src> damage [from hits ]taken as <dst> damage` and excess-hit-to-crit lines.
+pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
+    if let Some(num) = match_template(
+        lower,
+        "gain additional critical hit chance equal to #% of excess chance to hit with attacks",
+    ) {
+        return Some(ParseResult {
+            mods: vec![
+                Mod::number("CritChance", ModType::Base, 0.01 * num)
+                    .with_flags(ModFlags::NONE)
+                    .with_tag(ModTag::multiplier("ExcessHitChance"))
+                    .with_tag(ModTag::SkillType {
+                        skill_type: skill_type_id("Attack"),
+                        neg: false,
+                    }),
+            ],
+            unparsed_remainder: None,
+        });
+    }
+    parse_taken_as(lower)
+}
+
+fn damage_type_name(word: &str) -> Option<&'static str> {
+    match word {
+        "physical" => Some("Physical"),
+        "fire" => Some("Fire"),
+        "cold" => Some("Cold"),
+        "lightning" => Some("Lightning"),
+        "chaos" => Some("Chaos"),
+        _ => None,
+    }
+}
+
+fn parse_taken_as(lower: &str) -> Option<ParseResult> {
+    let (num_str, rest) = lower.split_once("% of ")?;
+    let amount: f64 = num_str.parse().ok()?;
+    let (src_word, tail) = rest.split_once(" damage ")?;
+    let src = damage_type_name(src_word)?;
+    let (from_hits, after_taken) = if let Some(s) = tail.strip_prefix("from hits taken as ") {
+        (true, s)
+    } else {
+        let s = tail.strip_prefix("taken as ")?;
+        (false, s)
+    };
+    let kind = if from_hits {
+        "DamageFromHitsTakenAs"
+    } else {
+        "DamageTakenAs"
+    };
+    if after_taken == "damage of a random element" {
+        let share = amount / 3.0;
+        let mods = ["Fire", "Cold", "Lightning"]
+            .into_iter()
+            .map(|dst| Mod::number(&format!("{src}{kind}{dst}"), ModType::Base, share))
+            .collect();
+        return Some(ParseResult {
+            mods,
+            unparsed_remainder: None,
+        });
+    }
+    let dst_word = after_taken.strip_suffix(" damage").unwrap_or(after_taken);
+    let dst = damage_type_name(dst_word)?;
+    Some(ParseResult {
+        mods: vec![Mod::number(
+            &format!("{src}{kind}{dst}"),
+            ModType::Base,
+            amount,
+        )],
+        unparsed_remainder: None,
+    })
+}
+
 /// Parses a line with a fixed wording. Returns `None` for other lines.
 pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
+    if let Some(res) = parse_extra_special(lower) {
+        return Some(res);
+    }
     let (special, number) = SPECIALS
         .iter()
         .find_map(|(template, special)| Some((special, match_template(lower, template)?)))?;
@@ -135,9 +277,17 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
             .iter()
             .map(|name| Mod::number(name, ModType::Base, number))
             .collect(),
+        Special::NegBase(names) => names
+            .iter()
+            .map(|name| Mod::number(name, ModType::Base, -number))
+            .collect(),
         Special::Increased(names) => names
             .iter()
             .map(|name| Mod::number(name, ModType::Inc, number))
+            .collect(),
+        Special::Reduced(names) => names
+            .iter()
+            .map(|name| Mod::number(name, ModType::Inc, -number))
             .collect(),
         Special::Maximum(name, value) => vec![Mod::number(name, ModType::Max, *value)],
         Special::Fixed(list) => list
@@ -149,7 +299,18 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
             mods.extend(flags.iter().map(|flag| Mod::flag(flag)));
             mods
         }
+        Special::OverrideValue(name) => vec![Mod::number(name, ModType::Override, number)],
+        Special::OverrideSkillType(name, st) => vec![
+            Mod::number(name, ModType::Override, number).with_tag(ModTag::SkillType {
+                skill_type: skill_type_id(st),
+                neg: false,
+            }),
+        ],
         Special::Flags(flags) => flags.iter().map(|flag| Mod::flag(flag)).collect(),
+        Special::FlagSkillType(flag, st) => vec![Mod::flag(flag).with_tag(ModTag::SkillType {
+            skill_type: skill_type_id(st),
+            neg: false,
+        })],
         Special::MoreAndFlags(more, flags) => {
             let mut mods: Vec<Mod> = more
                 .iter()

@@ -2,7 +2,7 @@
 
 mod pools;
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use super::output::CalcOutput;
@@ -61,7 +61,17 @@ fn armour_reduction(armour: f64, raw: f64) -> f64 {
     (armour / (armour + raw * ARMOUR_RATIO) * 100.0).round()
 }
 
-fn evasion(env: &Env, accuracy: f64, max_evade: f64, out: &mut CalcOutput) -> f64 {
+fn apply_unlucky_worst_of(mut chance: f64, worst_of: f64) -> f64 {
+    if worst_of > 1.0 {
+        chance = chance / 100.0 * chance;
+        if (worst_of - 4.0).abs() < f64::EPSILON {
+            chance = chance / 100.0 * chance;
+        }
+    }
+    chance
+}
+
+fn evasion(env: &Env, accuracy: f64, max_evade: f64, out: &mut CalcOutput) -> (f64, f64) {
     let c = cfg();
     let flat = env.db.sum(ModType::Base, &["EvadeChance"], &c);
     let max = env.db.max_val(&["EvadeChanceMax"], &c).unwrap_or(max_evade);
@@ -81,6 +91,17 @@ fn evasion(env: &Env, accuracy: f64, max_evade: f64, out: &mut CalcOutput) -> f6
         &["ProjectileEvadeChance", "SpellProjectileEvadeChance"],
     );
     let avg = (melee + projectile + spell + spell_projectile) / 4.0;
+    let worst_of = env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0);
+    let configured_base = match env.config.text("enemyDamageType").unwrap_or("Average") {
+        "Melee" => melee,
+        "Projectile" => projectile,
+        "Spell" => spell,
+        "SpellProjectile" => spell_projectile,
+        "Untyped" => 0.0,
+        _ => avg,
+    };
+    let configured_evade = apply_unlucky_worst_of(configured_base, worst_of);
+    let configured_not_hit = apply_unlucky_worst_of(configured_base, worst_of);
     for (name, value) in [
         ("MeleeEvadeChance", melee),
         ("ProjectileEvadeChance", projectile),
@@ -89,11 +110,62 @@ fn evasion(env: &Env, accuracy: f64, max_evade: f64, out: &mut CalcOutput) -> f6
         ("EvadeChance", melee),
         ("AverageEvadeChance", avg),
         ("AverageNotHitChance", avg),
-        ("ConfiguredNotHitChance", avg),
+        ("ConfiguredNotHitChance", configured_not_hit),
     ] {
         out.set(name, value);
     }
-    avg
+    (configured_evade, configured_not_hit)
+}
+
+fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
+    let c = cfg();
+    let crit_extra_red = env
+        .db
+        .sum(ModType::Base, &["ReduceCritExtraDamage"], &c)
+        .min(100.0);
+    out.set("CritExtraDamageReduction", crit_extra_red);
+
+    let mut crit_chance = if env.enemy_db.flag(&["NeverCrit"], &c) {
+        0.0
+    } else if env.enemy_db.flag(&["AlwaysCrit"], &c) {
+        100.0
+    } else {
+        let base = match env.db.override_val(&["enemyCritChance"], &c) {
+            Some(ModValue::Number(n)) => n,
+            _ => env
+                .config
+                .number("enemyCritChance")
+                .unwrap_or(ENEMY_CRIT_CHANCE),
+        };
+        let inc = 1.0
+            + env.db.sum(ModType::Inc, &["EnemyCritChance"], &c) / 100.0
+            + env.enemy_db.sum(ModType::Inc, &["CritChance"], &c) / 100.0;
+        (base * inc * (1.0 - configured_evade / 100.0)).clamp(0.0, 100.0)
+    };
+    if env.db.flag(&["EnemyUnluckyCrit"], &c) {
+        crit_chance = crit_chance / 100.0 * crit_chance;
+    }
+
+    let hit_cfg = EvalConfig {
+        flags: ModFlags::HIT,
+        ..EvalConfig::default()
+    };
+    let crit_dmg_base = env
+        .config
+        .number("enemyCritDamage")
+        .unwrap_or(ENEMY_CRIT_DAMAGE)
+        + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
+    let crit_dmg_inc = 1.0
+        + env
+            .enemy_db
+            .sum(ModType::Inc, &["CritMultiplier"], &hit_cfg)
+            / 100.0;
+    let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
+    let crit_effect =
+        1.0 + crit_chance / 100.0 * (enemy_crit_damage / 100.0) * (1.0 - crit_extra_red / 100.0);
+    out.set("EnemyCritChance", crit_chance);
+    out.set("EnemyCritEffect", crit_effect);
+    crit_effect
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -332,11 +404,8 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         .get("DefaultMaxEvadeChancePercent")
         .copied()
         .unwrap_or(95.0);
-    let average_evade = evasion(env, enemy_acc, max_evade, out);
-    let crit_chance = ENEMY_CRIT_CHANCE * (1.0 - average_evade / 100.0);
-    let crit_effect = 1.0 + crit_chance / 100.0 * ENEMY_CRIT_DAMAGE / 100.0;
-    out.set("EnemyCritChance", crit_chance);
-    out.set("EnemyCritEffect", crit_effect);
+    let (configured_evade, configured_not_hit) = evasion(env, enemy_acc, max_evade, out);
+    let crit_effect = enemy_crit(env, configured_evade, out);
 
     let (damages, default_pen) = enemy_damages(env, constants);
     let overwhelm = env.config.number("enemyPhysicalOverwhelm").unwrap_or(0.0);
@@ -382,14 +451,16 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
     if dmg_hits.is_finite() {
         out.set("NumberOfDamagingHits", dmg_hits);
     }
-    let avg_block = number(out, "EffectiveAverageBlockChance") / 100.0;
+    let worst_of = env.config.number("EHPUnluckyWorstOf").unwrap_or(1.0);
+    let avg_block =
+        apply_unlucky_worst_of(number(out, "EffectiveAverageBlockChance"), worst_of) / 100.0;
     let block_effect =
         ((100.0 - env.db.sum(ModType::Base, &["BlockEffect"], &c)) / 100.0).clamp(0.0, 1.0);
     let avg_block_fail = 1.0 - avg_block * block_effect;
     let mitigated_taken = taken_dmg.map(|d| d * avg_block_fail);
     let mitigated_hits = number_of_hits_to_die(env, pools, &mitigated_taken);
-    if mitigated_hits.is_finite() && average_evade < 100.0 {
-        let total_hits = mitigated_hits / (1.0 - average_evade / 100.0);
+    if mitigated_hits.is_finite() && configured_not_hit < 100.0 {
+        let total_hits = mitigated_hits / (1.0 - configured_not_hit / 100.0);
         let ehp = total_hits * total_damage;
         out.set("NumberOfMitigatedDamagingHits", mitigated_hits);
         if total_hits.is_finite() && ehp.is_finite() {

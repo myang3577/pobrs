@@ -70,6 +70,36 @@ fn granted_effects<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Vec<(&'a Skil
     list
 }
 
+fn build_skill_for_group(
+    env: &Env,
+    effect: &SkillDef,
+    gem: &GemSpec,
+    group_gems: &[GemSpec],
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    collect_globals: bool,
+) -> (skill::SkillSetup, f64) {
+    let mut base_types: BTreeSet<String> = effect.skill_types.iter().cloned().collect();
+    let _ = skill::link_supports(group_gems, data, &mut base_types);
+    let base_cfg = skill_cfg(effect, &base_types);
+    let level_bonus = env.db.sum(ModType::Base, &["GemLevel"], &base_cfg);
+    let setup = skill::build_skill(
+        effect,
+        Some(gem),
+        group_gems,
+        data,
+        constants,
+        level_bonus,
+        collect_globals,
+    );
+    (setup, level_bonus)
+}
+
+struct BuffSkip {
+    buff_not_player: bool,
+    aura_cannot_affect_self: bool,
+}
+
 fn collect_skill(
     env: &Env,
     effect: &SkillDef,
@@ -79,17 +109,7 @@ fn collect_skill(
     constants: Option<&GameConstantsBundle>,
     collector: &mut BuffCollector,
 ) {
-    let base_cfg = skill_cfg(effect, &effect.skill_types.iter().cloned().collect());
-    let level_bonus = env.db.sum(ModType::Base, &["GemLevel"], &base_cfg);
-    let setup = skill::build_skill(
-        effect,
-        Some(gem),
-        group_gems,
-        data,
-        constants,
-        level_bonus,
-        true,
-    );
+    let (setup, _) = build_skill_for_group(env, effect, gem, group_gems, data, constants, true);
     if setup.global_mods.is_empty() {
         return;
     }
@@ -99,41 +119,66 @@ fn collect_skill(
     if setup.types.contains("Herald") {
         collector.heralds.insert(effect.name.clone());
     }
+    let skip = BuffSkip {
+        buff_not_player: setup.data.get("buffNotPlayer").is_some_and(|v| *v != 0.0),
+        aura_cannot_affect_self: setup
+            .data
+            .get("auraCannotAffectSelf")
+            .is_some_and(|v| *v != 0.0),
+    };
     for gm in setup.global_mods {
-        let cond_ok = gm.effect_cond.as_deref().is_none_or(|cond| {
-            config::has_condition(env, cond, &cfg)
-                || env.enemy_db.state.conditions.get(cond) == Some(&true)
-                || env.enemy_db.flag(&[&format!("Condition:{cond}")], &cfg)
-        });
-        if !cond_ok {
-            continue;
+        apply_global_mod(env, &skill_db, &cfg, &setup.types, gm, &skip, collector);
+    }
+}
+
+fn apply_global_mod(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    types: &BTreeSet<String>,
+    gm: GlobalMod,
+    skip: &BuffSkip,
+    collector: &mut BuffCollector,
+) {
+    let cond_ok = gm.effect_cond.as_deref().is_none_or(|cond| {
+        config::has_condition(env, cond, cfg)
+            || env.enemy_db.state.conditions.get(cond) == Some(&true)
+            || env.enemy_db.flag(&[&format!("Condition:{cond}")], cfg)
+    });
+    if !cond_ok {
+        return;
+    }
+    match gm.effect_type.as_str() {
+        "Buff" | "Aura" => {
+            let skip_player = gm.apply_not_player
+                || (gm.effect_type == "Buff" && gm.from_active_skill && skip.buff_not_player)
+                || (gm.effect_type == "Aura" && skip.aura_cannot_affect_self);
+            if skip_player {
+                return;
+            }
+            let mult = buff_multiplier(skill_db, cfg, &gm);
+            let scaled = scale_one(env, gm.modifier, mult);
+            let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
+            merge_mod(entry, scaled);
+            collector.affected.insert(gm.effect_name.replace(' ', ""));
+            if gm.effect_type == "Aura" && !types.contains("AuraAffectsEnemies") {
+                collector.auras.insert(gm.effect_name);
+            }
         }
-        match gm.effect_type.as_str() {
-            "Buff" | "Aura" => {
-                let mult = buff_multiplier(&skill_db, &cfg, &gm);
-                let scaled = scale_one(env, gm.modifier, mult);
-                let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
-                merge_mod(entry, scaled);
-                collector.affected.insert(gm.effect_name.replace(' ', ""));
-                if gm.effect_type == "Aura" && !setup.types.contains("AuraAffectsEnemies") {
-                    collector.auras.insert(gm.effect_name);
-                }
-            }
-            "Curse" => {
-                let mult = curse_multiplier(env, &skill_db, &cfg, setup.types.contains("Mark"));
-                let scaled = scale_one(env, gm.modifier, mult);
-                let entry = collector.curses.entry(gm.effect_name).or_default();
-                merge_mod(entry, scaled);
-            }
-            "Debuff" => {
-                let mult = (1.0 + skill_db.sum(ModType::Inc, &["DebuffEffect"], &cfg) / 100.0)
-                    * skill_db.more(&["DebuffEffect"], &cfg);
-                let scaled = scale_one(env, gm.modifier, mult.max(0.0));
-                let entry = collector.debuffs.entry(gm.effect_name).or_default();
-                merge_mod(entry, scaled);
-            }
-            _ => {}
+        "Curse" => {
+            let mult = curse_multiplier(env, skill_db, cfg, types.contains("Mark"));
+            let scaled = scale_one(env, gm.modifier, mult);
+            let entry = collector.curses.entry(gm.effect_name).or_default();
+            merge_mod(entry, scaled);
         }
+        "Debuff" => {
+            let mult = (1.0 + skill_db.sum(ModType::Inc, &["DebuffEffect"], cfg) / 100.0)
+                * skill_db.more(&["DebuffEffect"], cfg);
+            let scaled = scale_one(env, gm.modifier, mult.max(0.0));
+            let entry = collector.debuffs.entry(gm.effect_name).or_default();
+            merge_mod(entry, scaled);
+        }
+        _ => {}
     }
 }
 
@@ -156,6 +201,7 @@ fn curse_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, is_mark: 
 
 fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {
     EvalConfig {
+        keyword_flags: skill::keyword_flags_for_types(types),
         skill_name: Some(skill.name.clone()),
         skill_id: Some(skill.id.clone()),
         skill_types: types.iter().map(|t| skill::skill_type_id(t)).collect(),
@@ -287,11 +333,12 @@ pub(super) fn reserve_spirit(
     if groups.is_empty() && skill::active_skill_set(doc).is_none() {
         return;
     }
-    let reserved: f64 = groups
+    let (flat_reserved, pct_reserved) = groups
         .into_iter()
         .map(|group| group_spirit_reserved(env, group, data, constants))
-        .sum();
+        .fold((0.0, 0.0), |(fa, pa), (fb, pb)| (fa + fb, pa + pb));
     let total = out.number("Spirit").unwrap_or(0.0);
+    let reserved = flat_reserved + (total * pct_reserved / 100.0).ceil();
     out.set("SpiritReserved", reserved.min(total.max(0.0)));
     out.set("SpiritUnreserved", total - reserved);
     if total > 0.0 {
@@ -306,14 +353,81 @@ pub(super) fn reserve_spirit(
     }
 }
 
-fn flat_spirit_cost(skill: &SkillDef, level: u32) -> f64 {
-    skill
-        .levels
-        .iter()
-        .find(|l| l.level == level)
-        .and_then(|l| l.reservation.get("spiritReservationFlat"))
+fn effect_spirit_reserved(
+    env: &Env,
+    effect: &SkillDef,
+    gem: &GemSpec,
+    group_gems: &[GemSpec],
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> (f64, f64) {
+    let (setup, level_bonus) =
+        build_skill_for_group(env, effect, gem, group_gems, data, constants, false);
+    if !setup.types.contains("HasReservation") || setup.types.contains("ReservationBecomesCost") {
+        return (0.0, 0.0);
+    }
+    let level = skill::gem_level(effect, Some(gem), level_bonus + setup.support_level_bonus);
+    let lvl = skill::level_def(effect, level);
+    let cfg = skill_cfg(effect, &setup.types);
+    let mut skill_db = ModDB::with_parent(&env.db);
+    skill_db.add_list(&setup.mods);
+    let base_flat = setup
+        .data
+        .get("spiritReservationFlat")
         .copied()
-        .unwrap_or(0.0)
+        .unwrap_or_else(|| {
+            lvl.and_then(|l| l.reservation.get("spiritReservationFlat").copied())
+                .unwrap_or(0.0)
+        })
+        + skill_db.sum(ModType::Base, &["ExtraSpirit"], &cfg);
+    let base_percent = setup
+        .data
+        .get("spiritReservationPercent")
+        .copied()
+        .unwrap_or_else(|| {
+            lvl.and_then(|l| l.reservation.get("spiritReservationPercent").copied())
+                .unwrap_or(0.0)
+        });
+    let mult = (skill_db.more(&["ReservationMultiplier"], &cfg) * 10000.0).floor() / 10000.0;
+    let res_more = skill_db.more(&["SpiritReserved", "Reserved"], &cfg);
+    let res_inc = skill_db.sum(ModType::Inc, &["SpiritReserved", "Reserved"], &cfg);
+    let eff = skill_db
+        .sum(
+            ModType::Inc,
+            &["SpiritReservationEfficiency", "ReservationEfficiency"],
+            &cfg,
+        )
+        .max(-100.0);
+    let eff_more = skill_db.more(
+        &["SpiritReservationEfficiency", "ReservationEfficiency"],
+        &cfg,
+    );
+    let can_reserve = res_more > 0.0 && res_inc > -100.0 && eff > -100.0 && eff_more > 0.0;
+    let mut reserved_flat = if let Some(forced) = setup.data.get("spiritReservationFlatForced") {
+        *forced
+    } else if can_reserve && base_flat * mult != 0.0 {
+        ((base_flat * mult) * (100.0 + res_inc) / 100.0 * res_more / (1.0 + eff / 100.0) / eff_more)
+            .round()
+            .max(0.0)
+    } else {
+        0.0
+    };
+    let reserved_percent = if let Some(forced) = setup.data.get("spiritReservationPercentForced") {
+        *forced
+    } else if can_reserve && base_percent * mult != 0.0 {
+        let val = (base_percent * mult) * (100.0 + res_inc) / 100.0 * res_more
+            / (1.0 + eff / 100.0)
+            / eff_more;
+        ((val * 100.0).round() / 100.0).max(0.0)
+    } else {
+        0.0
+    };
+    if setup.types.contains("MultipleReservation") {
+        let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
+        let count = (f64::from(gem.count.max(1)) - free).max(0.0);
+        reserved_flat *= count;
+    }
+    (reserved_flat, reserved_percent)
 }
 
 fn group_spirit_reserved(
@@ -321,60 +435,18 @@ fn group_spirit_reserved(
     group: &SkillGroup,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
-) -> f64 {
-    let mut total = 0.0;
-    for gem in group.gems.iter().filter(|g| g.enabled && g.enable_global1) {
-        let Some(skill) = skill::gem_skill(data, gem).filter(|s| !s.is_support) else {
-            continue;
-        };
-        let mut types: BTreeSet<String> = skill.skill_types.iter().cloned().collect();
-        let linked = skill::link_supports(&group.gems, data, &mut types);
-        let setup = skill::build_skill(skill, Some(gem), &group.gems, data, constants, 0.0, false);
-        let level = skill::gem_level(skill, Some(gem), setup.support_level_bonus);
-        let extra: f64 = linked
-            .iter()
-            .map(|(s, g)| flat_spirit_cost(s, skill::gem_level(s, Some(g), 0.0)))
-            .sum();
-        let flat = flat_spirit_cost(skill, level) + extra;
-        if flat <= 0.0 {
-            continue;
+) -> (f64, f64) {
+    let mut flat_total = 0.0;
+    let mut pct_total = 0.0;
+    for gem in group.gems.iter().filter(|g| g.enabled) {
+        for (effect, enabled) in granted_effects(data, gem) {
+            if !enabled || effect.is_support {
+                continue;
+            }
+            let (f, p) = effect_spirit_reserved(env, effect, gem, &group.gems, data, constants);
+            flat_total += f;
+            pct_total += p;
         }
-        let cfg = skill_cfg(skill, &types);
-        let mut skill_db = ModDB::with_parent(&env.db);
-        skill_db.add_list(&setup.mods);
-        let mult = (skill_db.more(&["ReservationMultiplier"], &cfg) * 10000.0).floor() / 10000.0;
-        let res_more = skill_db.more(&["SpiritReserved", "Reserved"], &cfg);
-        let res_inc = skill_db.sum(ModType::Inc, &["SpiritReserved", "Reserved"], &cfg);
-        let eff = skill_db
-            .sum(
-                ModType::Inc,
-                &["SpiritReservationEfficiency", "ReservationEfficiency"],
-                &cfg,
-            )
-            .max(-100.0);
-        let eff_more = skill_db.more(
-            &["SpiritReservationEfficiency", "ReservationEfficiency"],
-            &cfg,
-        );
-        let base_flat = flat * mult;
-        let skill_reserved = if res_more > 0.0
-            && res_inc > -100.0
-            && eff > -100.0
-            && eff_more > 0.0
-            && base_flat != 0.0
-        {
-            (base_flat * (100.0 + res_inc) / 100.0 * res_more / (1.0 + eff / 100.0) / eff_more)
-                .round()
-                .max(0.0)
-        } else {
-            0.0
-        };
-        let count = if types.contains("MultipleReservation") {
-            f64::from(gem.count.max(1))
-        } else {
-            1.0
-        };
-        total += skill_reserved * count;
     }
-    total
+    (flat_total, pct_total)
 }
