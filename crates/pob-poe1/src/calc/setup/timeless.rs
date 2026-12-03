@@ -138,13 +138,13 @@ impl Conquests {
             };
             let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
             for id in geometry.nodes_in_radius(tree, socket, label) {
-                // Upstream skips ascendancy nodes (`PassiveSpec.lua` `BuildAllDependsAndPaths`).
-                // The tree model has no blighted or proxy nodes: the geometry already drops nodes
-                // without a group.
-                if tree
-                    .node(id)
-                    .is_none_or(|node| node.ascendancy_name.is_some())
-                {
+                // Upstream skips ascendancy nodes, jewel sockets, and class starts
+                // (`PassiveSpec.lua:1194`). The tree model has no blighted or proxy nodes: the
+                // geometry already drops nodes without a group.
+                if tree.node(id).is_none_or(|node| {
+                    node.ascendancy_name.is_some()
+                        || matches!(node.kind, NodeKind::JewelSocket | NodeKind::ClassStart)
+                }) {
                     continue;
                 }
                 by_node.insert(id, conquest.clone());
@@ -158,7 +158,8 @@ impl Conquests {
         self.by_node.contains_key(&id)
     }
 
-    /// Changes the modifiers of one allocated node when a timeless jewel conquers it.
+    /// Changes the modifiers of one node when a timeless jewel conquers it. The node can be
+    /// unallocated: radius jewels that read nodes in range also see the changed stats.
     pub(super) fn apply_node(
         &self,
         data: &GameDataBundle,

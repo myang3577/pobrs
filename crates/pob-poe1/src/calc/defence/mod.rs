@@ -72,6 +72,10 @@ fn attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         "TotalAttr",
         ATTRIBUTES.iter().map(|name| out.stat(name)).sum(),
     );
+    // Per-devotion modifiers, such as the Militant Faith aura effect, read the stat early.
+    let devotion = env.db.sum(ModType::Base, &["Devotion"], &cfg());
+    out.set("Devotion", devotion);
+    env.db.state.set_stat("Devotion", devotion);
     attribute_conditions(env, out);
     if flag(env, "NoAttributeBonuses") {
         return;
