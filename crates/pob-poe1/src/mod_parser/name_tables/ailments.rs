@@ -1,0 +1,105 @@
+//! Names for ailment chances, effects, and durations on enemies, exposure, and item find.
+
+use crate::mod_parser::spec::NameEntry as N;
+
+pub(in crate::mod_parser) static AILMENTS_NAMES: &[N] = &[
+    N::new("to knock enemies back on hit", &["EnemyKnockbackChance"]),
+    N::new("knockback distance", &["EnemyKnockbackDistance"]),
+    N::new("to shock", &["EnemyShockChance"]),
+    N::new("shock chance", &["EnemyShockChance"]),
+    N::new("to freeze", &["EnemyFreezeChance"]),
+    N::new("freeze chance", &["EnemyFreezeChance"]),
+    N::new("to scorch enemies", &["EnemyScorchChance"]),
+    N::new("to inflict brittle", &["EnemyBrittleChance"]),
+    N::new("to sap enemies", &["EnemySapChance"]),
+    N::new("effect of scorch", &["EnemyScorchEffect"]),
+    N::new("effect of sap", &["EnemySapEffect"]),
+    N::new("effect of brittle", &["EnemyBrittleEffect"]),
+    N::new("effect of shock", &["EnemyShockEffect"]),
+    N::new("effect of shock you inflict", &["EnemyShockEffect"]),
+    N::new("effect of shocks you inflict", &["EnemyShockEffect"]),
+    N::new(
+        "effect of lightning ailments",
+        &["EnemyShockEffect", "EnemySapEffect"],
+    ),
+    N::new("effect of chill", &["EnemyChillEffect"]),
+    N::new("chill effect", &["EnemyChillEffect"]),
+    N::new("effect of chill you inflict", &["EnemyChillEffect"]),
+    N::new("effect of chills you inflict", &["EnemyChillEffect"]),
+    N::new(
+        "effect of cold ailments",
+        &["EnemyChillEffect", "EnemyBrittleEffect"],
+    ),
+    N::new(
+        "effect of non-damaging ailments",
+        &[
+            "EnemyShockEffect",
+            "EnemyChillEffect",
+            "EnemyFreezeEffect",
+            "EnemyScorchEffect",
+            "EnemyBrittleEffect",
+            "EnemySapEffect",
+        ],
+    ),
+    N::new(
+        "effect of non-damaging ailments you inflict",
+        &[
+            "EnemyShockEffect",
+            "EnemyChillEffect",
+            "EnemyFreezeEffect",
+            "EnemyScorchEffect",
+            "EnemyBrittleEffect",
+            "EnemySapEffect",
+        ],
+    ),
+    N::new("shock duration", &["EnemyShockDuration"]),
+    N::new("duration of shocks you inflict", &["EnemyShockDuration"]),
+    N::new(
+        "duration of lightning ailments",
+        &["EnemyShockDuration", "EnemySapDuration"],
+    ),
+    N::new("freeze duration", &["EnemyFreezeDuration"]),
+    N::new("duration of freezes you inflict", &["EnemyFreezeDuration"]),
+    N::new("chill duration", &["EnemyChillDuration"]),
+    N::new("duration of chills you inflict", &["EnemyChillDuration"]),
+    N::new(
+        "duration of cold ailments",
+        &[
+            "EnemyFreezeDuration",
+            "EnemyChillDuration",
+            "EnemyBrittleDuration",
+        ],
+    ),
+    N::new(
+        "duration of elemental ailments",
+        &["EnemyElementalAilmentDuration"],
+    ),
+    N::new(
+        "duration of elemental status ailments",
+        &["EnemyElementalAilmentDuration"],
+    ),
+    N::new("duration of ailments", &["EnemyAilmentDuration"]),
+    N::new(
+        "duration of ailments you inflict",
+        &["EnemyAilmentDuration"],
+    ),
+    N::new("duration of ailments inflicted", &["EnemyAilmentDuration"]),
+    N::new("rarity of items found", &["LootRarity"]),
+    N::new("item rarity", &["LootRarity"]),
+    N::new("rarity of items dropped", &["LootRarity"]),
+    N::new("quantity of items found", &["LootQuantity"]),
+    N::new("quantity of items dropped", &["LootQuantity"]),
+    N::new("item quantity", &["LootQuantity"]),
+    N::new("to inflict fire exposure on hit", &["FireExposureChance"]),
+    N::new("to apply fire exposure on hit", &["FireExposureChance"]),
+    N::new("to inflict cold exposure on hit", &["ColdExposureChance"]),
+    N::new("to apply cold exposure on hit", &["ColdExposureChance"]),
+    N::new(
+        "to inflict lightning exposure on hit",
+        &["LightningExposureChance"],
+    ),
+    N::new(
+        "to apply lightning exposure on hit",
+        &["LightningExposureChance"],
+    ),
+];

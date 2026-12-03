@@ -9,11 +9,11 @@
 mod extra;
 mod flags;
 mod form;
+mod name_tables;
 mod names;
 mod normalize;
 mod pipeline;
 mod real_mods;
-mod recovery_names;
 mod scan;
 pub(crate) mod spec;
 mod special;

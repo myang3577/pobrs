@@ -1,7 +1,8 @@
 //! Compact, constant table entries that build `pob_core` tags and flags.
 
 use pob_core::mod_db::{
-    ItemConditionTag, ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag, StatThresholdTag,
+    ItemConditionTag, ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag, SkillNameTag,
+    StatThresholdTag,
 };
 
 use super::scan::Phrase;
@@ -49,6 +50,14 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const DURATION: u32 = 9;
     /// Skills that reserve mana or life.
     pub(in crate::mod_parser) const HAS_RESERVATION: u32 = 12;
+    /// Retaliation skills.
+    pub(in crate::mod_parser) const RETALIATION: u32 = 121;
+    /// Hex skills.
+    pub(in crate::mod_parser) const HEX: u32 = 97;
+    /// Mark skills.
+    pub(in crate::mod_parser) const MARK: u32 = 98;
+    /// Skills whose totems are ballistae.
+    pub(in crate::mod_parser) const TOTEMS_ARE_BALLISTAE: u32 = 114;
 }
 
 /// A tag described by constants.
@@ -82,6 +91,8 @@ pub(super) enum TagSpec {
     Skill(u32),
     /// `SkillType` tag that must be absent.
     NotSkill(u32),
+    /// `SkillName` tag with the skill names and whether transfigured versions match.
+    SkillName(&'static [&'static str], bool),
     /// `SlotName` tag restricting to a specific equipment slot.
     SlotName(&'static str),
     /// `SlotNumber` tag restricting to a weapon slot number.
@@ -143,6 +154,11 @@ impl TagSpec {
                 skill_type,
                 neg: true,
             },
+            Self::SkillName(names, include_transfigured) => ModTag::SkillName(SkillNameTag {
+                skill_names: names.iter().map(|n| (*n).to_owned()).collect(),
+                include_transfigured,
+                ..SkillNameTag::default()
+            }),
             Self::SlotName(slot_name) => ModTag::SlotName {
                 slot_name: slot_name.to_owned(),
                 neg: false,
