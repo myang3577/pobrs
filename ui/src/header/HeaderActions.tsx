@@ -2,6 +2,8 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
+import type { BaselineComparison } from "../state/use-baseline-comparison";
+import { BaselineControls } from "./BaselineControls";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { BuildView } from "../backend/types";
 import { HistoryButtons } from "./HistoryButtons";
@@ -12,6 +14,7 @@ interface HeaderActionsProps {
   readonly game: string;
   readonly build: BuildView | undefined;
   readonly edits: BuildEdits;
+  readonly comparison: BaselineComparison;
   readonly onNewBuild: () => void;
   readonly onOpenBuilds: () => void;
   readonly onOpenImport: () => void;
@@ -23,6 +26,7 @@ function HeaderActions({
   game,
   build,
   edits,
+  comparison,
   onNewBuild,
   onOpenBuilds,
   onOpenImport,
@@ -35,6 +39,7 @@ function HeaderActions({
         needsConfirm={build !== undefined}
         onNewBuild={onNewBuild}
       />
+      {build !== undefined && <BaselineControls build={build} comparison={comparison} />}
       <HistoryButtons build={build} edits={edits} />
       <button type="button" onClick={onOpenBuilds}>
         Builds
@@ -53,3 +58,4 @@ function HeaderActions({
 }
 
 export { HeaderActions };
+export type { HeaderActionsProps };

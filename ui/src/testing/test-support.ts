@@ -100,6 +100,14 @@ function capState(scope: HTMLElement, label: string): string | undefined {
   return found?.querySelector<HTMLElement>("dd")?.dataset["cap"];
 }
 
+/** Names in the All Calculated Stats table of the Calcs tab. */
+function inspectorStatNames(): string[] {
+  const region = screen.getByRole("region", { name: "All Calculated Stats" });
+  return [...region.querySelectorAll("tbody tr td:first-child")].map(
+    (cell) => cell.textContent ?? "",
+  );
+}
+
 /** An evaluated build of the game of the XML, from a mock client that has data for both games. */
 async function evaluatedBuild(xml: string): Promise<BuildView> {
   const client = createMockClient();
@@ -138,6 +146,7 @@ export {
   currentNotes,
   evaluatedBuild,
   importBuild,
+  inspectorStatNames,
   loadData,
   nodePoint,
   openTab,

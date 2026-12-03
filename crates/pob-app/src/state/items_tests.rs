@@ -40,6 +40,7 @@ fn poe2_skill_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             "name": name,
             "granted_effect_id": skill_id,
             "secondary_granted_effect_id": null,
+            "additional_granted_effect_ids": [],
             "tags": [],
             "req_str": 0,
             "req_dex": 0,
@@ -48,6 +49,8 @@ fn poe2_skill_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             "is_support": is_support
         })
     };
+    let mut multi_gem = gem("GemMulti", "Multi", "SparkPlayer", false);
+    multi_gem["additional_granted_effect_ids"] = json!(["ArcPlayer"]);
     bundle.data = serde_json::from_value(json!({
         "game": Game::Poe2,
         "upstream_commit": "test",
@@ -55,7 +58,8 @@ fn poe2_skill_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
         "gems": [
             gem("GemSpark", "Spark", "SparkPlayer", false),
             gem("GemArc", "Arc", "ArcPlayer", false),
-            gem("GemArcaneSurge", "Arcane Surge Support", "ArcaneSurgePlayer", true)
+            gem("GemArcaneSurge", "Arcane Surge Support", "ArcaneSurgePlayer", true),
+            multi_gem
         ],
         "skills": [
             skill("SparkPlayer", "Spark", false),
@@ -175,5 +179,59 @@ Variant: Current
     let restored = &doc(&state)?.items[0];
     assert_eq!(restored.mod_ranges.len(), 2);
     assert_eq!((restored.variant, restored.variant_alt), (Some(1), Some(2)));
+    Ok(())
+}
+
+#[test]
+fn update_item_text_keeps_mod_ranges_when_only_selected_variant_changes() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="70" className="Witch"/>
+<Items activeItemSet="1">
+<Item id="4" variant="1">Rarity: UNIQUE
+Test Ring
+Iron Ring
+Selected Variant: 2
++15 to Armour<ModRange id="1" range="0.4"/>
++35 to maximum Life<ModRange id="2" range="0.9"/></Item>
+<ItemSet id="1"><Slot name="Ring 1" itemId="4" active="true"/></ItemSet>
+</Items><Tree activeSpec="1"><Spec classId="3" nodes="1"/></Tree></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+
+    // The variant line is not a mod line, so range IDs stay valid.
+    state.update_item_text(
+        "Ring 1",
+        "Rarity: UNIQUE\nTest Ring\nIron Ring\nSelected Variant: 3\n+15 to Armour\n+35 to maximum Life",
+    )?;
+    assert_eq!(doc(&state)?.items[0].mod_ranges.len(), 2);
+
+    // Inserting a mod line shifts the line indexes, so the ranges are cleared.
+    state.update_item_text(
+        "Ring 1",
+        "Rarity: UNIQUE\nTest Ring\nIron Ring\nSelected Variant: 3\n+5 to Strength\n+15 to Armour\n+35 to maximum Life",
+    )?;
+    assert_eq!(doc(&state)?.items[0].mod_ranges.len(), 0);
+    Ok(())
+}
+
+#[test]
+fn remove_gem_keeps_main_active_skill_for_multi_effect_gems_and_unloaded_data() -> TestResult {
+    let xml = r#"<PathOfBuilding2><Build level="10" className="Sorceress" mainSocketGroup="1"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="3">
+  <Gem nameSpec="Multi" skillId="SparkPlayer" enabled="true"/>
+  <Gem nameSpec="Arc" skillId="ArcPlayer" enabled="true"/>
+  <Gem nameSpec="Arcane Surge Support" skillId="ArcaneSurgePlayer" enabled="true"/>
+</Skill></SkillSet></Skills></PathOfBuilding2>"#;
+
+    // Game data is not loaded: the active skill count of every gem is unknown.
+    let mut state = state_with(xml)?;
+    state.remove_gem(0, 2)?;
+    assert_eq!(doc(&state)?.skill_sets[0].groups[0].main_active_skill, 3);
+
+    // The group has a gem with additional granted effects, so the index is kept.
+    let mut state = state_with(xml)?;
+    state.load_bundle(poe2_skill_bundle()?);
+    state.remove_gem(0, 1)?;
+    let group = &doc(&state)?.skill_sets[0].groups[0];
+    assert_eq!((group.main_active_skill, group.gems.len()), (3, 2));
     Ok(())
 }

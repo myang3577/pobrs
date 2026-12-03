@@ -754,3 +754,22 @@ button.danger {
   display: inline-flex;
   gap: 0.5rem;
 }
+
+.stat-delta {
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.stat-delta[data-direction="positive"] {
+  color: var(--ok);
+}
+
+.stat-delta[data-direction="negative"] {
+  color: var(--danger);
+}
+
+.baseline-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

@@ -1,0 +1,139 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+
+import {
+  POE1_XML,
+  importBuild,
+  inspectorStatNames,
+  loadData,
+  openTab,
+  renderApp,
+} from "../test-support";
+import { describe, expect, it } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+
+async function openLoadedBuild(): Promise<void> {
+  await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+}
+
+function sidebar(): HTMLElement {
+  return screen.getByRole("complementary", { name: "Build stats" });
+}
+
+function click(name: string): void {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+/** Text of the change badge of a sidebar stat. `undefined` when the stat shows no change. */
+function sidebarDelta(label: string): string | undefined {
+  const row = [...sidebar().querySelectorAll(".stat-row")].find(
+    (entry) => entry.querySelector("dt")?.textContent === label,
+  );
+  return row?.querySelector(".stat-delta")?.textContent ?? undefined;
+}
+
+async function raiseLifeWithOakBandit(): Promise<void> {
+  openTab("Config");
+  fireEvent.change(screen.getByLabelText("Bandit quest"), { target: { value: "Oak" } });
+  await screen.findByText("Comparing vs Marauder / Juggernaut · Lv 90");
+  await within(sidebar()).findByText("+40 (+1%)");
+}
+
+describe("baseline comparison", () => {
+  it("offers Pin Baseline only for an open build", async () => {
+    await renderApp();
+    expect(screen.queryByRole("button", { name: "Pin Baseline" })).toBeNull();
+
+    await importBuild(POE1_XML);
+    expect(screen.getByRole("button", { name: "Pin Baseline" })).toBeInstanceOf(HTMLElement);
+  });
+
+  it("shows no change right after pinning", async () => {
+    await openLoadedBuild();
+    click("Pin Baseline");
+
+    expect(screen.getByText("Comparing vs Marauder / Juggernaut · Lv 90")).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(screen.queryByRole("button", { name: "Pin Baseline" })).toBeNull();
+    expect(sidebar().querySelector(".stat-delta")).toBeNull();
+  });
+
+  it("shows change badges in the sidebar and the Calcs tab after an edit", async () => {
+    await openLoadedBuild();
+    click("Pin Baseline");
+    await raiseLifeWithOakBandit();
+
+    expect(sidebarDelta("Life")).toBe("+40 (+1%)");
+    const lifeBadge = sidebar().querySelector<HTMLElement>('[data-stat="Life"] .stat-delta');
+    expect(lifeBadge?.dataset["direction"]).toBe("positive");
+    expect(sidebarDelta("Armour")).toBeUndefined();
+
+    openTab("Calcs");
+    const card = screen.getByRole("region", { name: "Defence and Mitigation card" });
+    expect(within(card).getByText("+40 (+1%)")).toBeInstanceOf(HTMLElement);
+    const inspector = screen.getByRole("region", { name: "All Calculated Stats" });
+    const lifeRow = within(inspector).getByRole("row", { name: /^Life number/u });
+    expect(within(lifeRow).getByText("+40 (+1%)")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("filters the calculated stats to the changed ones", async () => {
+    await openLoadedBuild();
+    click("Pin Baseline");
+    await raiseLifeWithOakBandit();
+    openTab("Calcs");
+
+    const all = inspectorStatNames().length;
+    fireEvent.click(screen.getByRole("checkbox", { name: "Changed only" }));
+    const changed = inspectorStatNames();
+
+    expect(changed.length).toBeLessThan(all);
+    expect(changed).toContain("Life");
+    expect(changed).not.toContain("Armour");
+  });
+
+  it("re-pins the current stats as the new baseline", async () => {
+    await openLoadedBuild();
+    click("Pin Baseline");
+    await raiseLifeWithOakBandit();
+
+    click("Re-pin");
+
+    expect(sidebarDelta("Life")).toBeUndefined();
+    expect(sidebar().querySelector(".stat-delta")).toBeNull();
+  });
+
+  it("clears the baseline and hides the badges and the filter", async () => {
+    await openLoadedBuild();
+    click("Pin Baseline");
+    await raiseLifeWithOakBandit();
+    openTab("Calcs");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Changed only" }));
+
+    click("Clear");
+
+    expect(screen.getByRole("button", { name: "Pin Baseline" })).toBeInstanceOf(HTMLElement);
+    expect(screen.queryByText(/Comparing vs/u)).toBeNull();
+    expect(sidebar().querySelector(".stat-delta")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Changed only" })).toBeNull();
+    expect(inspectorStatNames()).toContain("Armour");
+  });
+
+  it("drops the baseline when the game switches", async () => {
+    await openLoadedBuild();
+    click("Pin Baseline");
+
+    click("PoE 2");
+    await screen.findByText("No PoE 2 build imported.");
+    click("PoE 1");
+
+    await screen.findByRole("button", { name: "Pin Baseline" });
+    expect(screen.queryByText(/Comparing vs/u)).toBeNull();
+  });
+});

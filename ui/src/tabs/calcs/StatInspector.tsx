@@ -5,8 +5,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { SortKey, SortState } from "./calc-rows";
-import { calcRows, visibleCalcRows } from "./calc-rows";
+import { calcRows, changedRows, visibleCalcRows } from "./calc-rows";
+import type { BaselineStats } from "../../stats/stat-delta";
 import type { BuildView } from "../../backend/types";
+import { DeltaBadge } from "../../stats/DeltaBadge";
 import type { JSX } from "react";
 import { SortHeader } from "./SortHeader";
 import { useState } from "react";
@@ -18,10 +20,22 @@ const COLUMNS: readonly { key: SortKey; label: string }[] = [
 ];
 
 /** Searchable, sortable table of every calculated stat, flag, and string. */
-function StatInspector({ build }: { readonly build: BuildView | undefined }): JSX.Element {
+function StatInspector({
+  build,
+  baseline,
+}: {
+  readonly build: BuildView | undefined;
+  readonly baseline?: BaselineStats | undefined;
+}): JSX.Element {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortState>({ descending: false, key: "name" });
-  const rows = visibleCalcRows(calcRows(build), query, sort);
+  const [changedOnly, setChangedOnly] = useState(false);
+  const comparing = baseline !== undefined;
+  let source = calcRows(build, baseline);
+  if (comparing && changedOnly) {
+    source = changedRows(source);
+  }
+  const rows = visibleCalcRows(source, query, sort);
   return (
     <section aria-label="All Calculated Stats" className="stat-inspector">
       <h3>All Calculated Stats</h3>
@@ -35,6 +49,18 @@ function StatInspector({ build }: { readonly build: BuildView | undefined }): JS
           }}
         />
       </label>
+      {comparing && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={changedOnly}
+            onChange={(event) => {
+              setChangedOnly(event.target.checked);
+            }}
+          />
+          <span>Changed only</span>
+        </label>
+      )}
       <p className="muted">{rows.length} rows</p>
       <table>
         <thead>
@@ -53,6 +79,7 @@ function StatInspector({ build }: { readonly build: BuildView | undefined }): JS
                 }}
               />
             ))}
+            {comparing && <th scope="col">Change</th>}
           </tr>
         </thead>
         <tbody>
@@ -61,6 +88,7 @@ function StatInspector({ build }: { readonly build: BuildView | undefined }): JS
               <td>{row.name}</td>
               <td>{row.type}</td>
               <td>{row.value}</td>
+              {comparing && <td>{row.delta !== undefined && <DeltaBadge delta={row.delta} />}</td>}
             </tr>
           ))}
         </tbody>
