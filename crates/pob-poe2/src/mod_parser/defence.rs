@@ -68,6 +68,23 @@ pub(super) fn parse_defence_gain_as(lower: &str) -> Option<ParseResult> {
     })
 }
 
+/// Parses `break #% increased armour` and `#% increased effect of fully broken armour`.
+pub(super) fn parse_armour_break(lower: &str) -> Option<ParseResult> {
+    let (name, num) = if let Some(num) = lower
+        .strip_prefix("break ")
+        .and_then(|rest| rest.strip_suffix("% increased armour"))
+    {
+        ("ArmourBreakPerHit", num)
+    } else {
+        let num = lower.strip_suffix("% increased effect of fully broken armour")?;
+        ("FullyBrokenArmourEffect", num)
+    };
+    Some(ParseResult {
+        mods: vec![Mod::number(name, ModType::Inc, num.parse().ok()?)],
+        unparsed_remainder: None,
+    })
+}
+
 /// Reads `[item] <defence> on equipped <slot>` after a `per #` and returns the stat of the slot
 /// (`ArmourOnGloves`) and the rest of the line (`ModParser.lua:1627-1638`).
 pub(super) fn per_equipped_item(after: &str) -> Option<(String, &str)> {

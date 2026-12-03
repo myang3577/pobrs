@@ -321,6 +321,22 @@ fn parse_totem_spirit_reservation(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses `triggered spells deal #% increased spell damage`.
+fn parse_triggered_spell_damage(lower: &str) -> Option<ParseResult> {
+    let num = lower
+        .strip_prefix("triggered spells deal ")?
+        .strip_suffix("% increased spell damage")?;
+    Some(parsed(vec![
+        Mod::number("Damage", ModType::Inc, num.parse().ok()?)
+            .with_flags(ModFlags::SPELL)
+            .with_keyword_flags(KeywordFlags::SPELL)
+            .with_tag(ModTag::SkillType {
+                skill_type: skill_type_id("Triggered"),
+                neg: false,
+            }),
+    ]))
+}
+
 /// Reads `meta`, `minion`, `herald`, or `non-minion` and returns the tag of that skill group.
 fn skill_group_tag(group: &str) -> Option<ModTag> {
     let (name, neg) = match group {
@@ -434,6 +450,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_totem_speed(lower))
         .or_else(|| parse_totem_resistance(lower))
         .or_else(|| parse_totem_spirit_reservation(lower))
+        .or_else(|| parse_triggered_spell_damage(lower))
         .or_else(|| parse_group_reservation_efficiency(lower))
         .or_else(|| parse_persistent_buff_reservation(lower))
         .or_else(|| parse_flask_charges(lower))

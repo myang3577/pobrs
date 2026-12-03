@@ -1,7 +1,9 @@
-//! Parser tests for life loss prevention wordings.
+//! Parser tests for life loss prevention and armour break wordings.
 
 use pob_core::mod_db::{ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
+
+use crate::assert_inc;
 
 #[test]
 fn life_loss_prevented_then_lost_over_time_sets_prevented_and_lost_shares() {
@@ -19,5 +21,15 @@ fn life_loss_prevented_then_lost_over_time_sets_prevented_and_lost_shares() {
             ("LifeLossPrevented", ModType::Base, ModValue::Number(20.0)),
             ("LifeLossLost", ModType::Base, ModValue::Number(150.0)),
         ]
+    );
+}
+
+#[test]
+fn armour_break_wordings_name_the_break_and_fully_broken_effect() {
+    assert_inc("Break 10% increased Armour", "ArmourBreakPerHit", 10.0);
+    assert_inc(
+        "15% increased effect of Fully Broken Armour",
+        "FullyBrokenArmourEffect",
+        15.0,
     );
 }

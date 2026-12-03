@@ -52,3 +52,13 @@ fn elemental_damage_taken_and_channelling_threshold_parse() {
         )
     );
 }
+
+#[test]
+fn triggered_spells_increased_spell_damage_needs_the_triggered_skill_type() {
+    let mods = parse_complete("Triggered Spells deal 14% increased Spell Damage");
+    assert_eq!(mods.len(), 1);
+    assert_eq!(mods[0].name, "Damage");
+    assert_eq!(mods[0].mod_type, ModType::Inc);
+    assert_eq!(mods[0].value, ModValue::Number(14.0));
+    assert_eq!(mods[0].tags.len(), 1);
+}
