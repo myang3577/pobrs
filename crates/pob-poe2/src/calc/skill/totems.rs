@@ -29,6 +29,19 @@ pub(in crate::calc) fn summoned(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) 
         .unwrap_or_else(|| active_limit(db, cfg))
 }
 
+/// Number of summoned totems of a totem skill, or `None` for any other skill.
+pub(in crate::calc) fn active_count(
+    env: &Env,
+    setup: &SkillSetup,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> Option<f64> {
+    setup
+        .skill_flags
+        .contains("totem")
+        .then(|| summoned(env, db, cfg))
+}
+
 /// Sets the `TotemsSummoned` stat of a totem skill, which `per Summoned Totem` mods read.
 /// Returns whether the skill is a totem skill.
 pub(in crate::calc) fn publish_summoned(

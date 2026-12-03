@@ -67,6 +67,7 @@ pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &
         debuff_dur_mult: 1.0,
         is_hit: cfg.flags.contains(ModFlags::HIT),
         ailment_mode_crit: crit_only,
+        summoned_totems: None,
     };
 
     for ailment in ["Bleed", "Poison"] {
