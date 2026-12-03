@@ -1,5 +1,6 @@
 //! Tests of the offence outputs of the calculation.
 
+pub(crate) mod dual_wield_attack_time;
 pub(crate) mod leech_and_crit;
 pub(crate) mod shield_attack_time;
 pub(crate) mod speed_weapon_and_recharge;

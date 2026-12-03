@@ -313,9 +313,6 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("charm charges gained", n(&["CharmChargesGained"])),
     ("charm effect duration", n(&["CharmDuration"])),
     ("amount recovered", n(&["FlaskRecovery"])),
-    ("charges", n(&["FlaskCharges"])),
-    ("charges per use", n(&["FlaskChargesUsed"])),
-    ("flask charges gained", n(&["FlaskChargesGained"])),
     ("global physical damage", n(&["PhysicalDamage"])),
     ("projectile speed", n(&["ProjectileSpeed"])),
     (

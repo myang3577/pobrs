@@ -336,7 +336,16 @@ pub(super) fn build_hand_passes(
         is_attack.then_some("MainHandAttack"),
     )];
     if dual_wield && let Some(offhand) = &ctx.env.gear.offhand {
-        passes.push(eval_hand_pass(ctx, Some(offhand), Some("OffHandAttack")));
+        // Upstream replaces only the off-hand `AttackRate` with the level `attackTime`.
+        let mut offhand = offhand.clone();
+        if let Some(ms) = ctx
+            .level_def
+            .and_then(|l| l.attack_time)
+            .filter(|ms| *ms > 0.0)
+        {
+            offhand.attack_rate = 1000.0 / ms;
+        }
+        passes.push(eval_hand_pass(ctx, Some(&offhand), Some("OffHandAttack")));
     }
     passes
 }
