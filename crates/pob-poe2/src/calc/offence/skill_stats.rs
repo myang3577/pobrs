@@ -66,6 +66,17 @@ fn duration_output(
     Some((dur * tick).ceil() / tick)
 }
 
+/// Minion types that have a `<type>PermanentDuration` flag (`CalcOffence.lua:2009`).
+const PERMANENT_MINION_TYPES: [&str; 1] = ["RaisedSkeleton"];
+
+/// Returns `true` when the skill summons a minion that does not expire, so `Duration` is absent.
+fn has_permanent_minion(db: &dyn ModStore, setup: &SkillSetup, cfg: &EvalConfig) -> bool {
+    setup.types.contains("SummonsMinion")
+        && PERMANENT_MINION_TYPES
+            .iter()
+            .any(|kind| db.flag(&[&format!("{kind}PermanentDuration")], cfg))
+}
+
 /// Outputs that have the same value for every skill without warcry effects.
 const NEUTRAL_OUTPUTS: [(&str, f64); 12] = [
     ("ImpaleChance", 0.0),
@@ -141,6 +152,9 @@ pub(super) fn record(
             debuff_key: "debuffTertiary",
         },
     ] {
+        if spec.out_key == "Duration" && has_permanent_minion(db, setup, cfg) {
+            continue;
+        }
         if let Some(dur) = duration_output(db, setup, cfg, spec, debuff_mult, tick) {
             out.set(spec.out_key, dur);
         }

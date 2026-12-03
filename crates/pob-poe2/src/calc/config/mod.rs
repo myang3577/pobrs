@@ -114,15 +114,21 @@ pub(super) fn apply_config(env: &mut Env, constants: Option<&GameConstantsBundle
     charges::calculate_early(env);
 }
 
+/// Merges Mageblood, flask, and charm buffs before auras and Onslaught read their conditions
+/// (`CalcPerform.lua:1861-1862`).
+pub(super) fn apply_consumable_buffs(env: &mut Env) {
+    mageblood::apply_mageblood(env);
+    flasks::apply_active_flasks_buffs(env);
+    flasks::apply_active_charms(env);
+}
+
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
 pub(super) fn apply_buff_effects(env: &mut Env) {
     apply_onslaught(env);
     apply_consecrated_ground(env);
     apply_unholy_might(env);
     apply_rage(env);
-    mageblood::apply_mageblood(env);
-    flasks::apply_active_flasks(env);
-    flasks::apply_active_charms(env);
+    flasks::apply_active_flasks_recovery(env);
     enemy::apply_enemy_debuffs(env);
 }
 

@@ -63,6 +63,7 @@ fn calculate(
     constants: Option<&GameConstantsBundle>,
 ) -> CalcResult {
     let mut env = setup::build_env(doc, tree, data, constants);
+    config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, data, constants);
     config::apply_buff_effects(&mut env);
     tree::apply_pending_keystones(&mut env, tree);

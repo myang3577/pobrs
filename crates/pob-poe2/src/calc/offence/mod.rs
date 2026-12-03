@@ -150,7 +150,9 @@ fn evaluate_skill(
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
     let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
-    if requires_shield && !setup.types.contains("SummonsMinion") && !env.gear.has_shield {
+    // Only skills that a minion uses are exempt (`activeSkill.summonSkill`), and `pobrs` only
+    // calculates player skills.
+    if requires_shield && !env.gear.has_shield {
         if let Some(o) = out.as_deref_mut() {
             o.set("CombinedDPS", 0.0);
         }

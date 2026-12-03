@@ -3,6 +3,8 @@
 mod consumables;
 mod gear;
 mod local_mods;
+mod rune_infer;
+mod runes;
 
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
@@ -12,11 +14,12 @@ use local_mods::{is_local_item_mod, needs_hand_condition};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use runes::RuneScaling;
 use std::collections::BTreeMap;
 
 use super::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
-use crate::item::{Item, LineFlag, ModLine, apply_range};
+use crate::item::{Item, LineFlag};
 use crate::mod_parser::parse_mod_with_source;
 
 /// Returns whether a slot counts for the active weapon set.
@@ -159,13 +162,13 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
             .with_source(&source),
         );
     }
-    let socketed = socketed_effect(&item);
-    for line in item
-        .active_lines()
+    let scaling = RuneScaling::new(&item, None);
+    for line in scaling
+        .lines(&item)
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        let text = line_text(line, socketed);
+        let text = scaling.line_text(line);
         if let Some(name) = text.trim().strip_prefix("Allocates ") {
             env.allocates.push(name.trim().to_owned());
         } else {
@@ -176,40 +179,6 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
 
 fn read_item(raw: &RawItem) -> Item {
     Item::from_raw_item(raw)
-}
-
-/// Effect factor of rune and soul core lines: `N% increased effect of Socketed Items`.
-fn socketed_effect(item: &Item) -> f64 {
-    let percent: f64 = item
-        .active_lines()
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-        .filter_map(|l| {
-            let text = l.text();
-            let (number, rest) = text.split_once("% ")?;
-            let sign = match rest.split_whitespace().next()? {
-                "increased" => 1.0,
-                "reduced" => -1.0,
-                _ => return None,
-            };
-            (rest.ends_with("effect of Socketed Items")
-                || rest.ends_with("effect of Socketed Augment Items")
-                || rest.ends_with("effect of Socketed Runes")
-                || rest.ends_with("effect of Socketed Soul Cores"))
-            .then(|| number.trim().parse::<f64>().ok().map(|n| n * sign))?
-        })
-        .sum();
-    1.0 + percent / 100.0
-}
-
-/// Text of one line. Rune lines scale with the effect of socketed items.
-fn line_text(line: &ModLine, socketed: f64) -> String {
-    if line.has(LineFlag::Rune) && !line.has(LineFlag::Unscalable) && (socketed - 1.0).abs() > 1e-9
-    {
-        apply_range(&line.line, line.range.unwrap_or(0.5), socketed)
-    } else {
-        line.text()
-    }
 }
 
 /// Finds the base of an item. A magic item has no base name, so the longest base name that its
@@ -308,11 +277,13 @@ fn apply_item(
     let mut bonded_lines = Vec::new();
     if is_kalandra {
         if let Some(other) = &source_item {
-            apply_item_lines(env, &ctx, other, &mut locals, &mut bonded_lines);
+            let other_base = find_base(data, other).map(|b| (b, data));
+            apply_item_lines(env, &ctx, other_base, other, &mut locals, &mut bonded_lines);
         }
-        apply_extra_skill_only(env, &ctx, &item);
+        apply_extra_skill_only(env, &ctx, base.map(|b| (b, data)), &item);
     } else {
-        apply_item_lines(env, &ctx, &item, &mut locals, &mut bonded_lines);
+        let item_base = base.map(|b| (b, data));
+        apply_item_lines(env, &ctx, item_base, &item, &mut locals, &mut bonded_lines);
     }
     if !bonded_lines.is_empty() {
         return Some(DeferredBondedItem {
@@ -330,17 +301,18 @@ fn apply_item(
 fn apply_item_lines(
     env: &mut Env,
     ctx: &ItemContext,
+    base_data: Option<(&BaseItemDef, &GameDataBundle)>,
     source_item: &Item,
     locals: &mut Locals,
     bonded_lines: &mut Vec<(String, String)>,
 ) {
-    let socketed = socketed_effect(source_item);
-    for line in source_item
-        .active_lines()
+    let scaling = RuneScaling::new(source_item, base_data);
+    for line in scaling
+        .lines(source_item)
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        let text = line_text(line, socketed);
+        let text = scaling.line_text(line);
         if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
             continue;
         }
@@ -352,14 +324,19 @@ fn apply_item_lines(
     }
 }
 
-fn apply_extra_skill_only(env: &mut Env, ctx: &ItemContext, item: &Item) {
-    let socketed = socketed_effect(item);
-    for line in item
-        .active_lines()
+fn apply_extra_skill_only(
+    env: &mut Env,
+    ctx: &ItemContext,
+    base_data: Option<(&BaseItemDef, &GameDataBundle)>,
+    item: &Item,
+) {
+    let scaling = RuneScaling::new(item, base_data);
+    for line in scaling
+        .lines(item)
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        let text = line_text(line, socketed);
+        let text = scaling.line_text(line);
         let parsed = parse_mod_with_source(&text, &ctx.source);
         if parsed.is_complete() {
             for m in parsed.mods {
