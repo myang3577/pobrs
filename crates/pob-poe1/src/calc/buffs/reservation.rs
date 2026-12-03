@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::gems::GemEffect;
-use crate::calc::modlib::round;
+use crate::calc::modlib::{round, support_cost_multiplier};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -68,7 +68,7 @@ pub(super) fn reservation(
         .filter_map(|s| s.level_def()?.mana_multiplier)
         .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
     let db_mult = skill_db.more(&["SupportManaMultiplier"], cfg);
-    let multiplier = (support_mult * db_mult * 10_000.0).floor() / 10_000.0;
+    let multiplier = support_cost_multiplier(support_mult * db_mult);
     let get = |key: &str| level.reservation.get(key).copied().unwrap_or(0.0);
     let blood_magic = skill_db.flag(&["BloodMagicReserved"], cfg);
     let mut mana = Reserved {

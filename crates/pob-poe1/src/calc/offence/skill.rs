@@ -8,6 +8,7 @@ use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 
 use super::super::buffs::gems::{self, GemEffect};
 use super::super::buffs::socket_quality;
+use super::super::modlib;
 use super::super::setup::Env;
 use super::super::weapon::{self, WeaponData};
 use crate::mod_parser::spec::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
@@ -306,7 +307,7 @@ impl<'a> MainSkill<'a> {
             .iter()
             .filter_map(|s| s.level_def()?.mana_multiplier)
             .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
-        (supports * db.more(&["SupportManaMultiplier"], cfg) * 10_000.0).floor() / 10_000.0
+        modlib::support_cost_multiplier(supports * db.more(&["SupportManaMultiplier"], cfg))
     }
 
     /// The linked support gem that triggers the skill (`triggeredBy`).
