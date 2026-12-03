@@ -222,6 +222,17 @@ fn is_local_req(m: &Mod) -> bool {
         )
 }
 
+/// Items that upstream strips of energy shield and the intelligence requirement (`Item.lua:2653`).
+fn has_no_energy_shield(item: &ParsedItem) -> bool {
+    matches!(
+        item.name.as_str(),
+        "Tabula Rasa, Simple Robe"
+            | "Skin of the Loyal, Simple Robe"
+            | "Skin of the Lords, Simple Robe"
+            | "The Apostate, Cabalist Regalia"
+    )
+}
+
 fn item_requirements(item: &ParsedItem, mods: &[Mod]) -> [f64; 3] {
     if mods
         .iter()
@@ -229,10 +240,7 @@ fn item_requirements(item: &ParsedItem, mods: &[Mod]) -> [f64; 3] {
     {
         return [0.0; 3];
     }
-    let no_int = matches!(
-        item.name.as_str(),
-        "Tabula Rasa" | "Skin of the Loyal" | "Skin of the Lords" | "The Apostate"
-    );
+    let no_int = has_no_energy_shield(item);
     let calc = |base: u32, name: &str| {
         let base_val = f64::from(base) + sum(mods, &[name], ModType::Base);
         let inc = sum(mods, &[name], ModType::Inc);
@@ -277,6 +285,12 @@ fn defence_value(spec: &DefenceSpec<'_>, mods: &[Mod], quality: f64) -> f64 {
     });
     round((flat + spec.min + variance * percentile) * scale)
 }
+
+const ES_NAMES: &[&str] = &[
+    "EnergyShield",
+    "ArmourAndEnergyShield",
+    "EvasionAndEnergyShield",
+];
 
 fn armour_defences(
     item: &ParsedItem,
@@ -327,22 +341,18 @@ fn armour_defences(
             &["Evasion", "ArmourAndEvasion", "EvasionAndEnergyShield"],
             &["Evasion", "ArmourAndEvasion", "EvasionAndEnergyShield"],
         ),
-        energy_shield: spec(
-            stats.energy_shield_min,
-            stats.energy_shield_max,
-            item.energy_shield_base,
-            item.energy_shield_base_percentile,
-            &[
-                "EnergyShield",
-                "ArmourAndEnergyShield",
-                "EvasionAndEnergyShield",
-            ],
-            &[
-                "EnergyShield",
-                "ArmourAndEnergyShield",
-                "EvasionAndEnergyShield",
-            ],
-        ),
+        energy_shield: if has_no_energy_shield(item) {
+            0.0
+        } else {
+            spec(
+                stats.energy_shield_min,
+                stats.energy_shield_max,
+                item.energy_shield_base,
+                item.energy_shield_base_percentile,
+                ES_NAMES,
+                ES_NAMES,
+            )
+        },
         ward: spec(
             stats.ward_min,
             stats.ward_max,

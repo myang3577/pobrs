@@ -1,6 +1,6 @@
 //! Whole-line specials for damaging ailment stacking, base duration, and fire-only damage.
 
-use pob_core::mod_db::{Mod, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType, StatThresholdTag};
 
 use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
@@ -65,6 +65,27 @@ fn blind_effect(c: &Captures) -> Vec<Mod> {
     )]
 }
 
+/// Removes the effect of an ailment on the player (`ModParser.lua:5085-5099`).
+fn unaffected(ailment: &str, tags: Vec<ModTag>) -> Vec<Mod> {
+    let mut effect = Mod::number(&format!("Self{ailment}Effect"), ModType::More, -100.0);
+    for tag in tags {
+        effect = effect.with_tag(tag);
+    }
+    vec![effect]
+}
+
+fn unaffected_by_ignite_or_shock(c: &Captures) -> Vec<Mod> {
+    let within = ModTag::StatThreshold(StatThresholdTag {
+        stat: "MaximumLifeManaDifference".to_owned(),
+        threshold: num(c),
+        upper: true,
+    });
+    ["Ignite", "Shock"]
+        .into_iter()
+        .flat_map(|ailment| unaffected(ailment, vec![within.clone()]))
+        .collect()
+}
+
 pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
     (
         "you can inflict an additional ignite on an enemy",
@@ -92,4 +113,29 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
         "enemies within # metres are scorched",
         scorched_nearby_enemies,
     ),
+    ("unaffected by ignite", |_| unaffected("Ignite", Vec::new())),
+    (
+        "unaffected by ignite or shock if maximum life and maximum mana are within #",
+        unaffected_by_ignite_or_shock,
+    ),
+    ("unaffected by chill", |_| unaffected("Chill", Vec::new())),
+    ("unaffected by chill while leeching mana", |_| {
+        unaffected("Chill", vec![ModTag::condition("LeechingMana")])
+    }),
+    ("unaffected by chill while channelling", |_| {
+        unaffected("Chill", vec![ModTag::condition("Channelling")])
+    }),
+    ("unaffected by freeze", |_| unaffected("Freeze", Vec::new())),
+    ("unaffected by shock", |_| unaffected("Shock", Vec::new())),
+    ("unaffected by shock while leeching energy shield", |_| {
+        unaffected("Shock", vec![ModTag::condition("LeechingEnergyShield")])
+    }),
+    ("unaffected by shock while channelling", |_| {
+        unaffected("Shock", vec![ModTag::condition("Channelling")])
+    }),
+    ("unaffected by scorch", |_| unaffected("Scorch", Vec::new())),
+    ("unaffected by brittle", |_| {
+        unaffected("Brittle", Vec::new())
+    }),
+    ("unaffected by sap", |_| unaffected("Sap", Vec::new())),
 ];

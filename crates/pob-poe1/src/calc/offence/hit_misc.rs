@@ -250,7 +250,15 @@ fn ailment_chances(
     let hit = cfg.flags.contains(ModFlags::HIT);
     let cc = out.stat("CritChance") / 100.0;
     for (ailment, assoc, base_dur, is_alt) in AILMENTS {
-        let (on_hit, on_crit) = ailment_hit_crit(db, cfg, ailment, is_alt, hit);
+        let (on_hit, mut on_crit) = ailment_hit_crit(db, cfg, ailment, is_alt, hit);
+        // Elemental Overload and Perfect Agony (`CalcOffence.lua:4349`).
+        if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
+            on_crit = if db.flag(&["AilmentsOnlyFromCrit"], cfg) {
+                0.0
+            } else {
+                on_hit
+            };
+        }
         out.set(&format!("{ailment}ChanceOnHit"), on_hit);
         out.set(&format!("{ailment}ChanceOnCrit"), on_crit);
         if on_hit + on_crit <= 0.0 {
