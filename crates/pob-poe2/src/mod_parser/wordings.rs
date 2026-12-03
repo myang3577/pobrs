@@ -177,9 +177,13 @@ fn parse_damage_per_ailment_type(lower: &str) -> Option<ParseResult> {
     ))
 }
 
-/// Parses `damage penetrates #% <element> resistance` and `... of enemy elemental resistances`.
+/// Parses `damage penetrates #% <element> resistance` and `... of enemy elemental resistances`,
+/// with an optional `while shapeshifted` suffix.
 fn parse_penetration(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("damage penetrates ")?;
+    let (rest, shapeshifted) = rest
+        .strip_suffix(" while shapeshifted")
+        .map_or((rest, false), |stem| (stem, true));
     let (num, rest) = rest.split_once("% ")?;
     let name = match rest.strip_prefix("of enemy ").unwrap_or(rest) {
         "elemental resistances" => "ElementalPenetration",
@@ -189,11 +193,11 @@ fn parse_penetration(lower: &str) -> Option<ParseResult> {
         "chaos resistance" => "ChaosPenetration",
         _ => return None,
     };
-    Some(parsed(vec![Mod::number(
-        name,
-        ModType::Base,
-        num.parse().ok()?,
-    )]))
+    let mut penetration = Mod::number(name, ModType::Base, num.parse().ok()?);
+    if shapeshifted {
+        penetration = penetration.with_tag(ModTag::condition("Shapeshifted"));
+    }
+    Some(parsed(vec![penetration]))
 }
 
 /// Parses `attacks used by totems have #% increased attack speed` and the spell form.

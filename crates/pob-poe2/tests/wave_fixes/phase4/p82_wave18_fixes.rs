@@ -152,3 +152,45 @@ fn curse_effect_and_stun_recovery_lines_parse() {
         assert_eq!(result.mods[0].value.as_number(), Some(value), "{line}");
     }
 }
+
+#[test]
+fn shapeshifted_and_close_range_lines_carry_conditions() {
+    for (line, name, condition) in [
+        (
+            "Gain 8% of Damage as Extra Fire Damage while Shapeshifted",
+            "DamageGainAsFire",
+            "Shapeshifted",
+        ),
+        (
+            "Damage Penetrates 15% of Enemy Elemental Resistances while Shapeshifted",
+            "ElementalPenetration",
+            "Shapeshifted",
+        ),
+        (
+            "40% increased Melee Damage with Hits at Close Range",
+            "Damage",
+            "AtCloseRange",
+        ),
+    ] {
+        let result = pob_poe2::mod_parser::parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        assert_eq!(result.mods[0].name, name, "{line}");
+        assert!(
+            format!("{:?}", result.mods[0].tags).contains(condition),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn sealed_skills_lines_stay_unparsed_like_upstream() {
+    for line in [
+        "Sealed Skills have 10% increased Seal gain frequency",
+        "Sealed Skills have +1 to maximum Seals",
+    ] {
+        assert!(
+            !pob_poe2::mod_parser::parse_mod(line).is_complete(),
+            "{line}"
+        );
+    }
+}
