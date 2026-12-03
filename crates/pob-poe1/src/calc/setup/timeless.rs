@@ -138,6 +138,15 @@ impl Conquests {
             };
             let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
             for id in geometry.nodes_in_radius(tree, socket, label) {
+                // Upstream skips ascendancy nodes (`PassiveSpec.lua` `BuildAllDependsAndPaths`).
+                // The tree model has no blighted or proxy nodes: the geometry already drops nodes
+                // without a group.
+                if tree
+                    .node(id)
+                    .is_none_or(|node| node.ascendancy_name.is_some())
+                {
+                    continue;
+                }
                 by_node.insert(id, conquest.clone());
             }
         }

@@ -14,7 +14,7 @@ type NodeDef = (u32, &'static str, (f64, f64), &'static [&'static str]);
 
 /// Socket 10 sits at the origin of the radius. 960 is the small and 1800 the large radius.
 /// Sockets 19 and 20 are extra sockets. Nodes 15 to 18 are not allocated unless a test asks.
-const NODES: [NodeDef; 13] = [
+const NODES: [NodeDef; 15] = [
     (1, "class_start", (-9000.0, 0.0), &[]),
     (10, "jewel_socket", (0.0, 0.0), &[]),
     (11, "normal", (500.0, 0.0), &["+10 to Strength"]),
@@ -33,12 +33,17 @@ const NODES: [NodeDef; 13] = [
     (19, "jewel_socket", (300.0, 0.0), &[]),
     (20, "jewel_socket", (0.0, 0.0), &[]),
     (21, "keystone", (0.0, 600.0), &["+1 to Strength"]),
+    (22, "normal", (0.0, -1400.0), &["+10 to Strength"]),
+    (23, "normal", (-1400.0, 0.0), &["+100 to Ward"]),
 ];
+
+/// Node 22 belongs to an ascendancy.
+pub(super) const ASCENDANCY_NODE: u32 = 22;
 
 fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let node = |&(id, kind, _, stats): &NodeDef| -> Value {
         json!({
-            "id": id, "name": format!("Node {id}"), "kind": kind, "ascendancy_name": null,
+            "id": id, "name": format!("Node {id}"), "kind": kind, "ascendancy_name": (id == ASCENDANCY_NODE).then_some("Chieftain"),
             "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
             "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0
         })

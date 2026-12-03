@@ -250,8 +250,8 @@ fn list_entry_value(
     obj: &serde_json::Map<String, serde_json::Value>,
     value: f64,
 ) -> Option<ModValue> {
-    if obj.contains_key("mod") {
-        return None;
+    if let Some(inner) = obj.get("mod") {
+        return nested_mod_entry(inner, value);
     }
     let mut entry = BTreeMap::new();
     for (k, v) in obj {
@@ -268,6 +268,20 @@ fn list_entry_value(
         .entry("value".to_owned())
         .or_insert(ModValue::Number(value));
     Some(ModValue::ListEntry(entry))
+}
+
+/// Decodes a `{"mod": {...}}` `LIST` entry (`MinionModifier`, `EnemyModifier`, ...). The inner
+/// modifier is stored as JSON text next to its scaled value.
+fn nested_mod_entry(inner: &serde_json::Value, value: f64) -> Option<ModValue> {
+    let template: StatModTemplate = serde_json::from_value(inner.clone()).ok()?;
+    let (nested, _) = template_mod(&template, value)?;
+    Some(ModValue::ListEntry(BTreeMap::from([
+        (
+            "mod".to_owned(),
+            ModValue::Text(serde_json::to_string(&nested).ok()?),
+        ),
+        ("value".to_owned(), nested.value),
+    ])))
 }
 
 fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<GlobalEffectMeta>)> {
@@ -288,6 +302,10 @@ fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<G
         .with_keyword_flags(KeywordFlags::from_bits(u64::from(template.keyword_flags)));
     let mut global = None;
     for tag in &template.tags {
+        // Upstream `ModStore:EvalMod` has no `Skill` branch, so the tag never restricts the mod.
+        if tag.tag_type == "Skill" {
+            continue;
+        }
         if let Some(meta) = GlobalEffectMeta::from_tag(tag) {
             global = Some(meta);
         }
@@ -356,4 +374,56 @@ pub(in crate::calc) fn stat_map_mods(
         .into_iter()
         .filter_map(|(m, global)| global.is_none().then_some(m))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn template(value: &serde_json::Value, tags: &serde_json::Value) -> StatModTemplate {
+        serde_json::from_value(json!({
+            "name": "MinionModifier", "mod_type": "LIST", "value": value,
+            "flags": 0, "keyword_flags": 0, "tags": tags,
+        }))
+        .unwrap_or_else(|e| unreachable!("{e}"))
+    }
+
+    #[test]
+    fn nested_mod_list_entry_is_decoded_with_the_scaled_value() {
+        let inner = json!({
+            "name": "Damage", "mod_type": "MORE", "value": null,
+            "flags": 0, "keyword_flags": 0, "tags": [],
+        });
+        let t = template(&json!({ "mod": inner }), &json!([]));
+        let Some((m, _)) = template_mod(&t, 25.0) else {
+            unreachable!("nested mod entry must convert");
+        };
+        let ModValue::ListEntry(entry) = m.value else {
+            unreachable!("list entry expected");
+        };
+        assert_eq!(entry.get("value"), Some(&ModValue::Number(25.0)));
+        let Some(ModValue::Text(text)) = entry.get("mod") else {
+            unreachable!("nested mod JSON expected");
+        };
+        let decoded: Mod = serde_json::from_str(text).unwrap_or_else(|e| unreachable!("{e}"));
+        assert_eq!(decoded.name, "Damage");
+        assert_eq!(decoded.mod_type, ModType::More);
+        assert_eq!(decoded.value, ModValue::Number(25.0));
+    }
+
+    #[test]
+    fn skill_tag_does_not_drop_the_modifier() {
+        let tags = json!([{ "type": "Skill", "skillPartList": [1, 2] }]);
+        let t = StatModTemplate {
+            name: "SkillData".to_owned(),
+            ..template(&json!({ "key": "hitTimeMultiplier", "value": 2 }), &tags)
+        };
+        let Some((m, _)) = template_mod(&t, 0.0) else {
+            unreachable!("Skill tag must not drop the modifier");
+        };
+        // Upstream `EvalMod` ignores the unknown `Skill` tag, so no tag remains.
+        assert_eq!(m.tags, [] as [ModTag; 0]);
+    }
 }

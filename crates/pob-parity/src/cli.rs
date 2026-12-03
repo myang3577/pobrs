@@ -14,7 +14,7 @@ const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synt
     | verify --corpus <dir> \
     --data <dir> [--game poe1|poe2|all] [--include-synthetic] [--json <file>] \
     [--markdown <file>] [--fail-under <percent>] \
-    | diff --corpus <dir> --data <dir> --build <build_id> [--filter <substring>]]";
+    | diff --corpus <dir> --data <dir> --build <build_id> [--game poe1|poe2] [--filter <substring>]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -198,7 +198,7 @@ fn run_verify(args: &[OsString]) -> Result<CliOutcome, String> {
 }
 
 fn parse_diff_args(args: &[OsString]) -> Result<DiffOptions, String> {
-    let (mut corpus, mut data, mut build_id, mut filter) = (None, None, None, None);
+    let (mut corpus, mut data, mut build_id, mut filter, mut game) = (None, None, None, None, None);
     let mut iter = args.iter();
     while let Some(flag) = iter.next() {
         let value = next_value(&mut iter, flag)?;
@@ -208,6 +208,14 @@ fn parse_diff_args(args: &[OsString]) -> Result<DiffOptions, String> {
         match flag.to_str() {
             Some("--build") => build_id = Some(value.to_string_lossy().into_owned()),
             Some("--filter") => filter = Some(value.to_string_lossy().into_owned()),
+            Some("--game") => {
+                game = Some(
+                    value
+                        .to_string_lossy()
+                        .parse::<Game>()
+                        .map_err(|err| err.to_string())?,
+                );
+            }
             _ => {
                 return Err(format!(
                     "unknown argument {}\n{USAGE}",
@@ -221,6 +229,7 @@ fn parse_diff_args(args: &[OsString]) -> Result<DiffOptions, String> {
         data: data.ok_or_else(|| format!("missing --data\n{USAGE}"))?,
         build_id: build_id.ok_or_else(|| format!("missing --build\n{USAGE}"))?,
         filter,
+        game,
     })
 }
 

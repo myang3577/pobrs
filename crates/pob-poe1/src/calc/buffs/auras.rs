@@ -11,7 +11,7 @@ use super::debuffs::DebuffPass;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
-use crate::calc::modlib::{scale_mod_in_place, scale_value, skill_data_flag};
+use crate::calc::modlib::{self, scale_mod_in_place, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -309,6 +309,7 @@ fn skill_effects(
     let active_entries = gems::stat_map_entries(active.skill, &stats, constants, &active_source);
     let mut active_globals = Vec::new();
     insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
+    modlib::add_extra_skill_mods(&mut skill_db, &cfg);
     let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
     let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
     let skill_reserved = compute_skill_reservation(

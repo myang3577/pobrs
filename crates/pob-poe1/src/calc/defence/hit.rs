@@ -143,7 +143,7 @@ fn record_enemy_damage(env: &Env<'_>, out: &mut Poe1CalcOutput, cfg_evade: f64) 
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let raw = env.enemy.damage(kind).unwrap_or(0.0);
         total_enemy_in += raw;
-        let scaled = raw * enemy_damage_mult(&env.enemy, &env.enemy_db, kind) * crit_effect;
+        let scaled = raw * enemy_damage_mult(&env.enemy_db, kind) * crit_effect;
         enemy_dmg[i] = scaled;
         out.set(&format!("{kind}EnemyDamage"), scaled);
     }
@@ -250,7 +250,7 @@ fn incoming_hit_for_type(
         taken_flat,
         damage_reduction_pct: dr_pct,
         total_hit_pool: 0.0,
-        enemy_damage_mult: enemy_damage_mult(&ctx.env.enemy, &ctx.env.enemy_db, kind),
+        enemy_damage_mult: enemy_damage_mult(&ctx.env.enemy_db, kind),
     };
     let record = HitRecord {
         kind,

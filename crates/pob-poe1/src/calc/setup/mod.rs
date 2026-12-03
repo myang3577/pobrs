@@ -236,6 +236,24 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
+/// Config inputs that add modifiers instead of state (`ConfigOptions.lua` `apply`).
+fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
+    let delirious_damage = config.delirious().1;
+    if delirious_damage > 0.0 {
+        enemy_db.add_mod(
+            Mod::number("Damage", ModType::Inc, delirious_damage).with_source("Delirious"),
+        );
+    }
+    if let Some(stacks) = config.number("aspectOfTheSpiderWebStacks") {
+        if let Some(m) = crate::calc::modlib::spider_web_stacks_mod(stacks) {
+            db.add_mod(m);
+        }
+        if stacks > 0.0 {
+            db.state.set_condition("AspectOfTheSpiderActive", true);
+        }
+    }
+}
+
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
         db.state.set_condition(name, value);
@@ -262,6 +280,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
             db.state.set_multiplier(key, value);
         }
     }
+    apply_config_mods(db, enemy_db, config);
     match config.text("repeatMode").unwrap_or("AVERAGE") {
         "FINAL" | "FINAL_DPS" => db.state.set_condition("alwaysFinalRepeat", true),
         "NONE" => {}

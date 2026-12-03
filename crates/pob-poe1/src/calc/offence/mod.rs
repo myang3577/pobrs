@@ -274,8 +274,12 @@ const COMBINED_SECONDARY_STATS: &[&str] = &[
     "ImpaleStoredDamage",
 ];
 
-fn zero_unset_combined_stats(out: &mut Poe1CalcOutput) {
+fn zero_unset_combined_stats(out: &mut Poe1CalcOutput, show_average: bool) {
     for stat in COMBINED_SECONDARY_STATS {
+        // Upstream combines `TotalPoisonAverageDamage` instead of `TotalPoisonStacks` here.
+        if show_average && *stat == "TotalPoisonStacks" {
+            continue;
+        }
         if !out.stats.contains_key(*stat) {
             out.set(stat, 0.0);
         }
@@ -325,7 +329,7 @@ fn calculate_skill(
     skill_misc::calculate(env, skill, &db, &cfg, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     if off_hand.is_some() {
-        zero_unset_combined_stats(out);
+        zero_unset_combined_stats(out, modlib::skill_data_flag(&db, &cfg, "showAverage"));
     }
     (total_dps, summary)
 }
@@ -392,4 +396,20 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         calculate_skill(env, &skill, out);
     }
     out.set("FullDPS", full_dps(env, action_speed));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn show_average_leaves_total_poison_stacks_unset_for_dual_wield() {
+        let mut shown = Poe1CalcOutput::default();
+        zero_unset_combined_stats(&mut shown, true);
+        assert!(!shown.stats.contains_key("TotalPoisonStacks"));
+        assert!(shown.stats.contains_key("TotalPoisonDPS"));
+        let mut hidden = Poe1CalcOutput::default();
+        zero_unset_combined_stats(&mut hidden, false);
+        assert_eq!(hidden.stat("TotalPoisonStacks"), 0.0);
+    }
 }

@@ -117,16 +117,8 @@ fn verify_build(
     Ok(compare_output(&golden, &actual, warnings.len(), tolerance))
 }
 
-/// Calculates a build and converts its stats to golden stat values.
-fn evaluate_actual(
-    build_path: &Path,
-    bundle: &GameBundle,
-) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {
-    evaluate_output(build_path, bundle)
-}
-
 /// Calculates a build. It returns the stat values and the calculation warnings.
-fn evaluate_output(
+pub(super) fn evaluate_output(
     build_path: &Path,
     bundle: &GameBundle,
 ) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {

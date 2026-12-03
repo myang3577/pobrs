@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use pob_app::GameBundle;
 use pob_core::Game;
 
-use super::evaluate_actual;
+use super::evaluate_output;
 use crate::diff::{BuildParityReport, MismatchKind, ParityTolerance, compare_snapshot};
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
@@ -21,23 +21,52 @@ pub struct DiffOptions {
     pub build_id: String,
     /// Case-insensitive substring that a key must contain.
     pub filter: Option<String>,
+    /// Restricts the lookup to one game.
+    pub game: Option<Game>,
 }
 
-/// Finds the game directory that holds the build. It checks real builds before synthetic builds.
-fn locate_build(corpus: &Path, build_id: &str) -> Result<(Game, PathBuf), String> {
+/// Finds the game directory that holds the build. A build id that several directories hold
+/// (for example a real and a synthetic `bare_ranger`) needs `--game` or is an error.
+fn locate_build(
+    corpus: &Path,
+    build_id: &str,
+    game_filter: Option<Game>,
+) -> Result<(Game, PathBuf), String> {
+    if build_id.is_empty() || build_id.contains(['/', '\\']) || build_id.contains("..") {
+        return Err(format!(
+            "build id '{build_id}' must be a file stem without path separators"
+        ));
+    }
     let roots = [corpus.to_path_buf(), corpus.join("synthetic")];
+    let mut found = Vec::new();
     for root in &roots {
         for game in [Game::Poe1, Game::Poe2] {
             let dir = root.join(game.as_str());
-            if dir.join("builds").join(format!("{build_id}.xml")).is_file() {
-                return Ok((game, dir));
+            if game_filter.is_none_or(|wanted| wanted == game)
+                && dir.join("builds").join(format!("{build_id}.xml")).is_file()
+            {
+                found.push((game, dir));
             }
         }
     }
-    Err(format!(
-        "build '{build_id}' not found under {}",
-        corpus.display()
-    ))
+    match found.len() {
+        0 => Err(format!(
+            "build '{build_id}' not found under {}",
+            corpus.display()
+        )),
+        1 => found.pop().ok_or_else(String::new),
+        _ => {
+            let candidates: Vec<String> = found
+                .iter()
+                .map(|(_, dir)| dir.display().to_string())
+                .collect();
+            Err(format!(
+                "build '{build_id}' exists in several directories; pass --game poe1|poe2 to pick \
+                 one: {}",
+                candidates.join(", ")
+            ))
+        }
+    }
 }
 
 /// Calculates one build and lists its mismatched and unimplemented keys.
@@ -47,7 +76,7 @@ fn locate_build(corpus: &Path, build_id: &str) -> Result<(Game, PathBuf), String
 /// Returns a message if the build, its golden file, or the game data cannot be loaded, or if the
 /// calculation fails.
 pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
-    let (game, dir) = locate_build(&options.corpus, &options.build_id)?;
+    let (game, dir) = locate_build(&options.corpus, &options.build_id, options.game)?;
     let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
     let golden = GoldenSnapshot::from_path(
         &dir.join("golden")
@@ -55,7 +84,7 @@ pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
     )?;
     let build_path = dir.join("builds").join(format!("{}.xml", options.build_id));
     let (actual, warnings) =
-        evaluate_actual(&build_path, &bundle).map_err(|(_, message)| message)?;
+        evaluate_output(&build_path, &bundle).map_err(|(_, message)| message)?;
     let report = compare_snapshot(&golden, &actual, ParityTolerance::default());
     let mut text = format_diff(&report, options.filter.as_deref());
     for warning in &warnings {
@@ -153,5 +182,49 @@ mod tests {
         assert!(text.contains("LightningResist"));
         assert!(!text.contains("TotalDPS"));
         assert!(text.ends_with("2 of 3 differing keys shown (10 golden keys)"));
+    }
+
+    fn corpus_with(dirs: &[&str], build_id: &str) -> Result<PathBuf, std::io::Error> {
+        let corpus = std::env::temp_dir().join(format!(
+            "pobrs-locate-{}-{}",
+            std::process::id(),
+            dirs.join("-").replace('/', "_")
+        ));
+        let _ = std::fs::remove_dir_all(&corpus);
+        for dir in dirs {
+            let builds = corpus.join(dir).join("builds");
+            std::fs::create_dir_all(&builds)?;
+            std::fs::write(builds.join(format!("{build_id}.xml")), "")?;
+        }
+        Ok(corpus)
+    }
+
+    #[test]
+    fn ambiguous_build_id_lists_the_candidates_and_game_picks_one() -> Result<(), std::io::Error> {
+        let corpus = corpus_with(&["poe1", "poe2"], "bare_ranger")?;
+        let err = locate_build(&corpus, "bare_ranger", None)
+            .err()
+            .unwrap_or_default();
+        assert!(err.contains("--game"), "{err}");
+        assert!(err.contains("poe1") && err.contains("poe2"), "{err}");
+        let (game, _) = locate_build(&corpus, "bare_ranger", Some(Game::Poe2))
+            .map_err(std::io::Error::other)?;
+        assert_eq!(game, Game::Poe2);
+        Ok(())
+    }
+
+    #[test]
+    fn real_and_synthetic_copies_are_ambiguous_too() -> Result<(), std::io::Error> {
+        let corpus = corpus_with(&["poe1", "synthetic/poe1"], "dup")?;
+        assert!(locate_build(&corpus, "dup", Some(Game::Poe1)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn build_ids_with_path_separators_are_rejected() {
+        for id in ["../x", "a/b", "a\\b", ""] {
+            let err = locate_build(Path::new("/nonexistent"), id, None).err();
+            assert!(err.is_some_and(|e| e.contains("path separators")), "{id}");
+        }
     }
 }
