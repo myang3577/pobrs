@@ -91,7 +91,7 @@ pub(super) fn apply_items(
     .unwrap_or(0);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
-        apply_item_socketed_jewel(env, doc, &set.slots, slot);
+        apply_item_socketed_jewel(env, doc, set, slot);
         if !slot_in_use(&slot.name, set.use_second_weapon_set) {
             continue;
         }
@@ -135,11 +135,12 @@ pub(super) fn finalize_bonded_items(
 }
 
 /// Applies the jewel of a `<slot> Jewel Socket <n>` slot if the item in the parent slot has at
-/// least `n` jewel sockets (`CalcSetup.lua:1445-1453`).
+/// least `n` jewel sockets (`CalcSetup.lua:1445-1453`). Jewels in the sockets of an item of the
+/// inactive weapon set do not apply (`ItemsTab.lua:219-223`, `CalcSetup.lua:1255`).
 fn apply_item_socketed_jewel(
     env: &mut Env,
     doc: &BuildDocument,
-    slots: &[SlotAssignment],
+    set: &ItemSet,
     slot: &SlotAssignment,
 ) {
     let Some((parent, number)) = slot.name.split_once(" Jewel Socket ") else {
@@ -148,7 +149,11 @@ fn apply_item_socketed_jewel(
     let Ok(number) = number.parse::<u32>() else {
         return;
     };
-    let parent_sockets = slots
+    if !slot_in_use(parent, set.use_second_weapon_set) {
+        return;
+    }
+    let parent_sockets = set
+        .slots
         .iter()
         .find(|s| s.name == parent)
         .and_then(|s| doc.items.iter().find(|i| i.id == s.item_id))

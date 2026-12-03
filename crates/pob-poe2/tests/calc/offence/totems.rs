@@ -1,7 +1,7 @@
 //! Totem limits, per-totem modifiers, chill magnitude, and blind effect.
 
 use crate::common::builders::num;
-use crate::common::{eval_build, gem_slot, skill_with_stat_map};
+use crate::common::{eval_build, gem_slot, global_mod_skill, skill_with_stat_map};
 use crate::skills::skill_base_mods::base_mod;
 use serde_json::{Value, json};
 
@@ -116,5 +116,81 @@ fn blind_effect_scales_the_enemy_blind_penalty() -> Result<(), String> {
     assert_eq!(inc_mod, 120.0);
     // A stronger Blind lowers the enemy accuracy more, so the evade chance rises.
     assert!(inc_evade > base_evade, "{base_evade} {inc_evade}");
+    Ok(())
+}
+
+#[test]
+fn damaging_ailment_stacks_multiply_by_the_summoned_totems() -> Result<(), String> {
+    let stack_potential = |totems: f64| -> Result<f64, String> {
+        let mut skill = totem_skill(totems);
+        skill["stat_sets"][0]["constant_stats"] = json!([
+            { "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }
+        ]);
+        skill["stat_sets"][0]["base_mods"] = json!([
+            base_mod("ActiveTotemLimit", "BASE", totems),
+            base_mod("PoisonChance", "BASE", 100.0),
+        ]);
+        let out = eval_build(
+            &json!([skill]),
+            &json!([]),
+            "",
+            &gem_slot("TotemSkill", false),
+            r#"<Input name="enemyArmour" number="0"/>"#,
+        )?;
+        num(&out, "PoisonStackPotential")
+    };
+    let one = stack_potential(1.0)?;
+    assert!(one > 0.0, "one totem stack potential is {one}");
+    let three = stack_potential(3.0)?;
+    assert!((three - 3.0 * one).abs() < 1e-6, "{one} -> {three}");
+    Ok(())
+}
+
+/// Totem fire resistance and player fire resistance of a totem build with `auras` copies of an
+/// aura that gives 20% fire resistance, optionally with `auraCannotAffectSelf`.
+fn aura_resistances(auras: usize, cannot_affect_self: bool) -> Result<(f64, f64), String> {
+    let mut aura = global_mod_skill(
+        "ResistAura",
+        &["Spell", "Aura"],
+        ("aura_resist", 1.0),
+        ("FireResist", "BASE", Some(20.0)),
+        ("Aura", "Resist Aura"),
+    );
+    if cannot_affect_self {
+        aura["stat_sets"][0]["base_mods"] = json!([{
+            "name": "SkillData", "mod_type": "LIST",
+            "value": { "key": "auraCannotAffectSelf", "value": 1.0 },
+            "flags": 0, "keyword_flags": 0, "tags": []
+        }]);
+    }
+    let mut skill_block = gem_slot("TotemSkill", false);
+    for _ in 0..auras {
+        skill_block.push_str(&gem_slot("ResistAura", true));
+    }
+    let out = eval_build(
+        &json!([totem_skill(1.0), aura]),
+        &json!([]),
+        "",
+        &skill_block,
+        "",
+    )?;
+    Ok((num(&out, "TotemFireResist")?, num(&out, "FireResist")?))
+}
+
+#[test]
+fn totem_aura_copy_ignores_aura_cannot_affect_self() -> Result<(), String> {
+    let (totem_base, player_base) = aura_resistances(0, false)?;
+    let (totem, player) = aura_resistances(1, false)?;
+    assert_eq!((totem - totem_base, player - player_base), (20.0, 20.0));
+    let (totem, player) = aura_resistances(1, true)?;
+    assert_eq!((totem - totem_base, player - player_base), (20.0, 0.0));
+    Ok(())
+}
+
+#[test]
+fn duplicate_totem_auras_do_not_stack() -> Result<(), String> {
+    let (totem_base, _) = aura_resistances(0, false)?;
+    let (totem, _) = aura_resistances(2, false)?;
+    assert_eq!(totem - totem_base, 20.0);
     Ok(())
 }

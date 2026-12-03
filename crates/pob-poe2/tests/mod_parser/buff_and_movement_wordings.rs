@@ -19,3 +19,22 @@ fn movement_speed_penalty_wordings_split_reduced_and_less() {
     assert_eq!(less.mod_type, ModType::More);
     assert_eq!(less.value, ModValue::Number(-30.0));
 }
+
+#[test]
+fn triggered_skill_recently_condition_accepts_both_phrasings() {
+    for line in [
+        "10% increased Damage if you've triggered a skill recently",
+        "10% increased Damage if you have triggered a skill recently",
+    ] {
+        let result = pob_poe2::mod_parser::parse_mod(line);
+        assert_eq!(result.unparsed_remainder, None, "{line}");
+        assert_eq!(result.mods.len(), 1, "{line}");
+        assert!(
+            result.mods[0].tags.iter().any(|t| matches!(
+                t,
+                pob_core::mod_db::ModTag::Condition { var, neg: false } if var == "TriggeredSkillRecently"
+            )),
+            "{line}"
+        );
+    }
+}
