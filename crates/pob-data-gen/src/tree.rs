@@ -2,7 +2,7 @@
 //!
 //! The JSON bundle is produced by `tools/data-gen/export_tree.sh` from pinned upstream `PoB` data.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::Path;
 
@@ -99,6 +99,10 @@ pub struct TreeNode {
     pub stats: Vec<String>,
     /// Passive points granted by allocating the node.
     pub grant_passive_points: u32,
+    /// Ids of the effects a mastery node offers, in upstream order. Look the stats up with
+    /// [`PassiveTreeData::mastery_effect_stats`]. Empty for other nodes and for `PoE 2`.
+    #[serde(default)]
+    pub mastery_effect_ids: Vec<u32>,
 }
 
 /// Wire format. Converted to [`PassiveTreeData`], which adds a lookup index.
@@ -110,6 +114,8 @@ struct RawPassiveTreeData {
     classes: Vec<TreeClass>,
     groups: Vec<TreeGroup>,
     nodes: Vec<TreeNode>,
+    #[serde(default)]
+    mastery_effects: BTreeMap<u32, Vec<String>>,
 }
 
 /// Normalized passive tree bundle for one game and tree version.
@@ -128,6 +134,10 @@ pub struct PassiveTreeData {
     pub groups: Vec<TreeGroup>,
     /// All nodes.
     pub nodes: Vec<TreeNode>,
+    /// Stat lines of each mastery effect by effect id. Effect ids are unique in a tree, and several
+    /// mastery nodes can offer the same effect. Empty for `PoE 2` and for older bundles.
+    #[serde(default)]
+    pub mastery_effects: BTreeMap<u32, Vec<String>>,
     #[serde(skip)]
     index: HashMap<u32, usize>,
 }
@@ -152,6 +162,17 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
                 return Err(format!("node {} has an edge to unknown node {id}", node.id));
             }
         }
+        let unknown_effect = raw.nodes.iter().find_map(|node| {
+            node.mastery_effect_ids
+                .iter()
+                .find(|id| !raw.mastery_effects.contains_key(id))
+                .map(|id| (node.id, *id))
+        });
+        if let Some((node, effect)) = unknown_effect {
+            return Err(format!(
+                "node {node} offers unknown mastery effect {effect}"
+            ));
+        }
         Ok(Self {
             game: raw.game,
             tree_version: raw.tree_version,
@@ -159,6 +180,7 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
             classes: raw.classes,
             groups: raw.groups,
             nodes: raw.nodes,
+            mastery_effects: raw.mastery_effects,
             index,
         })
     }
@@ -170,7 +192,7 @@ impl PassiveTreeData {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// node ids, or has edges to unknown nodes.
+    /// node ids, has edges to unknown nodes, or has mastery nodes with unknown effect ids.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let text = fs::read_to_string(path)
             .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
@@ -184,6 +206,12 @@ impl PassiveTreeData {
         self.index
             .get(&id)
             .and_then(|&position| self.nodes.get(position))
+    }
+
+    /// Returns the stat lines of the mastery effect with the given id.
+    #[must_use]
+    pub fn mastery_effect_stats(&self, effect_id: u32) -> Option<&[String]> {
+        self.mastery_effects.get(&effect_id).map(Vec::as_slice)
     }
 
     /// Returns the sorted, unique ids of nodes linked to `id` in either direction.

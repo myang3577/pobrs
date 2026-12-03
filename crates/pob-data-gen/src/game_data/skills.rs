@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::constants::SkillStatMapping;
+
 /// A gem that grants one or two skills.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GemDef {
@@ -85,7 +87,8 @@ pub struct StatLevelDef {
     /// Interpolation type of each value, in the same order as [`StatLevelDef::values`].
     #[serde(default)]
     pub stat_interpolation: Vec<u8>,
-    /// Values for [`StatSetDef::stat_keys`], in the same order.
+    /// Values for [`StatSetDef::stat_keys`], in the same order. Has one value per key: upstream
+    /// `calcLib.buildSkillInstanceStats` uses `1` for a key that has no value in the level row.
     pub values: Vec<f64>,
 }
 
@@ -104,6 +107,23 @@ pub struct StatSetDef {
     pub constant_stats: Vec<ConstantStat>,
     /// Stat values for each level.
     pub levels: Vec<StatLevelDef>,
+    /// Skill-local `statMap`. Its entries replace the global `skill_stat_map` entries of the same
+    /// stat id. `PoE 1` keeps it on the skill, `PoE 2` on each stat set.
+    #[serde(default)]
+    pub stat_map: BTreeMap<String, SkillStatMapping>,
+}
+
+/// A stat that gem quality adds to a skill.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QualityStatDef {
+    /// Stat key.
+    pub stat: String,
+    /// Stat value for each 1% of quality. Upstream truncates `per_quality * quality` toward zero.
+    pub per_quality: f64,
+    /// Upstream `statSetIndexes` (`PoE 2`, 0-based): the stat sets the stat applies to. Empty if
+    /// upstream does not restrict the stat.
+    #[serde(default)]
+    pub stat_set_indexes: Vec<u32>,
 }
 
 /// A granted effect: an active skill or a support.
@@ -133,6 +153,9 @@ pub struct SkillDef {
     pub exclude_skill_types: Vec<String>,
     /// Per-level data, sorted by level.
     pub levels: Vec<SkillLevelDef>,
+    /// Stats that gem quality adds, in upstream order.
+    #[serde(default)]
+    pub quality_stats: Vec<QualityStatDef>,
     /// Stat sets of the skill. Never empty.
     pub stat_sets: Vec<StatSetDef>,
 }

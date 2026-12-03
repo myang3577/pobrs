@@ -14,7 +14,9 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
-pub use skills::{ConstantStat, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef};
+pub use skills::{
+    ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
+};
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
