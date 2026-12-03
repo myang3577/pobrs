@@ -83,6 +83,27 @@ fn scale_mods(mods: Vec<Mod>, scale: f64) -> Vec<Mod> {
         .collect()
 }
 
+/// Plain modifiers that only change the flask item itself (`Item.lua:2452-2490`).
+fn is_flask_local(m: &Mod) -> bool {
+    const LOCAL: [(&str, ModType); 11] = [
+        ("Duration", ModType::Inc),
+        ("Duration", ModType::More),
+        ("FlaskInstantRecovery", ModType::Base),
+        ("FlaskLowLifeInstantRecovery", ModType::Base),
+        ("FlaskRecovery", ModType::Inc),
+        ("FlaskRecoveryRate", ModType::Inc),
+        ("FlaskAdditionalLifeRecovery", ModType::Base),
+        ("FlaskCharges", ModType::Base),
+        ("FlaskChargesUsed", ModType::Inc),
+        ("FlaskChargeRecovery", ModType::Inc),
+        ("LifeFlaskEffectNotRemoved", ModType::Flag),
+    ];
+    m.tags.is_empty()
+        && m.flags.is_empty()
+        && m.keyword_flags.is_empty()
+        && LOCAL.contains(&(m.name.as_str(), m.mod_type))
+}
+
 fn collect_flask(
     db: &mut ModDB<'_>,
     raw: &pob_core::build_xml::RawItem,
@@ -121,6 +142,8 @@ fn collect_flask(
     let (local, global) = mods.into_iter().partition::<Vec<Mod>, _>(|m| {
         matches!(m.name.as_str(), "FlaskEffect" | "LocalEffect") && m.tags.is_empty()
     });
+    // `calcLocal` removes the modifiers it reads from the flask item (`Item.lua:2227`).
+    let global: Vec<Mod> = global.into_iter().filter(|m| !is_flask_local(m)).collect();
     let item_inc: f64 = local
         .iter()
         .filter(|m| m.mod_type == ModType::Inc)
