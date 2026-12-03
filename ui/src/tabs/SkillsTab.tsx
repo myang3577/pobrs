@@ -38,6 +38,7 @@ function SkillsTab({ build, game, edits }: SkillsTabProps): JSX.Element {
           onSetFullDps={edits.handleSetSkillGroupFullDps}
           onRemoveGroup={edits.handleRemoveSkillGroup}
           onAddGem={edits.handleAddGem}
+          onUpdateGem={edits.handleUpdateGem}
         />
       ))}
     </section>

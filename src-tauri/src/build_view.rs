@@ -170,6 +170,9 @@ fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
         .collect()
 }
 
+/// The config input that holds the custom modifier lines.
+const CUSTOM_MODS: &str = "customMods";
+
 fn config_kind(input: &ConfigInput) -> ConfigKind {
     match input {
         ConfigInput::Bool { .. } => ConfigKind::Bool,
@@ -188,14 +191,31 @@ fn config_value(input: &ConfigInput) -> String {
 
 fn config_view(doc: &BuildDocument) -> Vec<ConfigView> {
     active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id).map_or_default(|set| {
-        set.inputs
+        let mut views: Vec<ConfigView> = set
+            .inputs
             .iter()
             .map(|input| ConfigView {
                 name: input.name().to_owned(),
                 kind: config_kind(input),
                 value: config_value(input),
             })
-            .collect()
+            .collect();
+        // Calculations read the custom modifier blocks, not the legacy input, so show them.
+        if let Some(text) = set.effective_custom_mods() {
+            let view = ConfigView {
+                name: CUSTOM_MODS.to_owned(),
+                kind: ConfigKind::Text,
+                value: text,
+            };
+            match views
+                .iter_mut()
+                .find(|existing| existing.name == CUSTOM_MODS)
+            {
+                Some(existing) => *existing = view,
+                None => views.push(view),
+            }
+        }
+        views
     })
 }
 

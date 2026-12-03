@@ -12,6 +12,7 @@ import type {
   IpcClient,
   NodeDiffPreview,
   SetBuildHeaderInput,
+  UpdateGemInput,
 } from "../backend/types";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../backend/ipc";
@@ -36,6 +37,7 @@ interface BuildEdits {
   readonly handleToggleNode: (nodeId: number) => Promise<boolean>;
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
+  readonly handleUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleSaveNotes: (notes: string) => Promise<boolean>;
@@ -141,6 +143,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleToggleNode: async (nodeId) => edit(async () => client.togglePassiveNode(nodeId)),
       handleUndo: async () => edit(async () => client.undoBuild()),
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
+      handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
     };
   }, [build, client, entry, run, setBuild, setNotice]);
 }

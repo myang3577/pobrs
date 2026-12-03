@@ -1,8 +1,8 @@
 //! Edits of the active build and its export.
 
 use pob_core::build_xml::{
-    BuildDocument, ConfigInput, ConfigSet, GemSpec, ItemSet, RawItem, SkillGroup, SkillSet,
-    SlotAssignment, TreeSpec,
+    BuildDocument, ConfigInput, ConfigSet, CustomModifierBlock, GemSpec, ItemSet, RawItem,
+    SkillGroup, SkillSet, SlotAssignment, TreeSpec,
 };
 use pob_core::codec::encode_share_code;
 
@@ -380,6 +380,40 @@ impl AppState {
         })
     }
 
+    /// Sets the level and quality of a gem of a skill group in the active skill set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, `level` is not in `1..=40`, `quality` is not
+    /// in `0..=100`, or the group or gem does not exist.
+    pub fn update_gem(
+        &mut self,
+        group_index: usize,
+        gem_index: usize,
+        level: u32,
+        quality: u32,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            if !(1..=40).contains(&level) {
+                return Err(AppError::InvalidInput(format!(
+                    "gem level {level} is not in 1..=40"
+                )));
+            }
+            if quality > 100 {
+                return Err(AppError::InvalidInput(format!(
+                    "gem quality {quality} is not in 0..=100"
+                )));
+            }
+            let gem = skill_group_mut(state.active_build_mut()?, group_index)?
+                .gems
+                .get_mut(gem_index)
+                .ok_or_else(|| not_found(format_args!("gem {gem_index}")))?;
+            gem.level = Some(level);
+            gem.quality = Some(quality);
+            Ok(())
+        })
+    }
+
     /// Sets whether a skill group is included in Full DPS.
     ///
     /// # Errors
@@ -469,9 +503,17 @@ impl AppState {
                 value: value.to_owned(),
             })?;
             if name == CUSTOM_MODS_INPUT {
-                active_config_set_mut(state.active_build_mut()?)
-                    .custom_modifier_blocks
-                    .retain(|block| !block.enabled);
+                let blocks =
+                    &mut active_config_set_mut(state.active_build_mut()?).custom_modifier_blocks;
+                blocks.retain(|block| !block.enabled);
+                // A set with blocks ignores the input, so the edited text needs an enabled block.
+                if !value.is_empty() {
+                    blocks.push(CustomModifierBlock {
+                        title: "Default".to_owned(),
+                        enabled: true,
+                        text: value.to_owned(),
+                    });
+                }
             }
             Ok(())
         })

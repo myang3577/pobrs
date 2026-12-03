@@ -337,23 +337,25 @@ pub struct ConfigSet {
 impl ConfigSet {
     /// Custom modifier text that calculations use (`ConfigTab` custom modifier groups).
     ///
-    /// When an enabled block has text, this is the text of all enabled blocks joined with a
-    /// newline. Otherwise it is the legacy `customMods` input, if there is one.
+    /// When the set has any custom modifier block, this is the text of all enabled blocks with
+    /// text, joined with a newline. It is empty if no block qualifies. Only a set without blocks
+    /// uses the legacy `customMods` input, if there is one.
     #[must_use]
     pub fn effective_custom_mods(&self) -> Option<String> {
-        let enabled = || self.custom_modifier_blocks.iter().filter(|b| b.enabled);
-        if enabled().any(|block| !block.text.is_empty()) {
-            return Some(
-                enabled()
-                    .map(|block| block.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            );
+        if self.custom_modifier_blocks.is_empty() {
+            return self.inputs.iter().find_map(|input| match input {
+                ConfigInput::Text { name, value } if name == "customMods" => Some(value.clone()),
+                _ => None,
+            });
         }
-        self.inputs.iter().find_map(|input| match input {
-            ConfigInput::Text { name, value } if name == "customMods" => Some(value.clone()),
-            _ => None,
-        })
+        Some(
+            self.custom_modifier_blocks
+                .iter()
+                .filter(|block| block.enabled && !block.text.is_empty())
+                .map(|block| block.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
     }
 }
 

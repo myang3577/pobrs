@@ -626,3 +626,23 @@ td {
   flex: 1;
   overflow-wrap: anywhere;
 }
+
+.item-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.item-editor textarea {
+  font-family: monospace;
+}
+
+.gem-fields {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.gem-number {
+  width: 4.5rem;
+}

@@ -8,8 +8,10 @@ import type {
   BuildView,
   ConfigValue,
   ExportedBuild,
+  GemView,
   SetBuildHeaderInput,
   SkillGroupView,
+  UpdateGemInput,
 } from "./types";
 
 function itemTitleFromRaw(raw: string): string {
@@ -192,19 +194,38 @@ function toggleGroup(build: BuildView, groupIndex: number): BuildView {
   return updateGroup(build, groupIndex, (group) => ({ ...group, enabled: !group.enabled }));
 }
 
-function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): BuildView {
+function updateGemAt(
+  build: BuildView,
+  [groupIndex, gemIndex]: readonly [number, number],
+  update: (gem: GemView) => GemView,
+): BuildView {
   return updateGroup(build, groupIndex, (group) => {
     if (group.gems[gemIndex] === undefined) {
       throw new Error(`gem ${gemIndex} not found in the skill group`);
     }
     const gems = group.gems.map((gem, index) => {
       if (index === gemIndex) {
-        return { ...gem, enabled: !gem.enabled };
+        return update(gem);
       }
       return gem;
     });
     return { ...group, gems };
   });
+}
+
+function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): BuildView {
+  return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({ ...gem, enabled: !gem.enabled }));
+}
+
+function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
+  const { gemIndex, groupIndex, level, quality } = input;
+  if (!Number.isInteger(level) || level < 1 || level > 40) {
+    throw new Error(`gem level ${level} is not in 1..=40`);
+  }
+  if (!Number.isInteger(quality) || quality < 0 || quality > 100) {
+    throw new Error(`gem quality ${quality} is not in 0..=100`);
+  }
+  return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({ ...gem, level, quality }));
 }
 
 function upsertConfig(
@@ -262,4 +283,5 @@ export {
   toggleGem,
   toggleGroup,
   unequipSlot,
+  updateGem,
 };

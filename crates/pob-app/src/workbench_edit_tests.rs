@@ -124,6 +124,36 @@ fn equips_and_unequips_items_and_recalculates() -> TestResult {
 }
 
 #[test]
+fn update_gem_sets_level_and_quality_validates_and_undoes() -> TestResult {
+    let mut state = state_with(POE1_BUILD)?;
+    state.add_skill_group(Some("Aura".to_owned()), None)?;
+    state.add_gem(1, "Determination", 20, 0)?;
+    state.update_gem(1, 0, 21, 15)?;
+    let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];
+    assert_eq!((gem.level, gem.quality), (Some(21), Some(15)));
+
+    for (group, gem, level, quality) in [(1, 0, 0, 0), (1, 0, 41, 0), (1, 0, 20, 101)] {
+        assert!(matches!(
+            state.update_gem(group, gem, level, quality),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    assert!(matches!(
+        state.update_gem(1, 3, 20, 0),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(
+        state.update_gem(9, 0, 20, 0),
+        Err(AppError::NotFound(_))
+    ));
+
+    state.undo()?;
+    let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];
+    assert_eq!((gem.level, gem.quality), (Some(20), Some(0)));
+    Ok(())
+}
+
+#[test]
 fn manages_skill_groups_gems_full_dps_and_main_socket_group() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     state.add_skill_group(Some("Aura".to_owned()), Some("Helmet".to_owned()))?;

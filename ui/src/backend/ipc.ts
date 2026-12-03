@@ -11,6 +11,7 @@ import type {
   Game,
   IpcClient,
   SetBuildHeaderInput,
+  UpdateGemInput,
 } from "./types";
 import {
   parseAppStatus,
@@ -61,6 +62,7 @@ type EditCommands = Pick<
   | "toggleSkillGroup"
   | "undoBuild"
   | "unequipSlot"
+  | "updateGem"
   | "updateNotes"
 >;
 
@@ -112,6 +114,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),
     undoBuild: async () => edit("undo_build", {}),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
+    updateGem: async (input: UpdateGemInput) => edit("update_gem", { ...input }),
     updateNotes: async (notes: string) => edit("update_notes", { notes }),
   };
 }

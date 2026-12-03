@@ -203,11 +203,12 @@ fn custom_mods_edit_replaces_enabled_blocks_and_keeps_disabled_ones() -> TestRes
     state.set_config_text("customMods", "+7 to Life")?;
     let set = &doc(&state)?.config_sets[0];
     assert_eq!(set.effective_custom_mods().as_deref(), Some("+7 to Life"));
-    assert_eq!(set.custom_modifier_blocks.len(), 1);
+    assert_eq!(set.custom_modifier_blocks.len(), 2);
     assert_eq!(set.custom_modifier_blocks[0].title, "Off");
 
     state.set_config_text("customMods", "")?;
     let set = &doc(&state)?.config_sets[0];
+    assert_eq!(set.custom_modifier_blocks.len(), 1);
     assert_eq!(set.effective_custom_mods().as_deref(), Some(""));
     Ok(())
 }

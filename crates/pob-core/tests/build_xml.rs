@@ -481,17 +481,36 @@ fn effective_custom_mods_joins_enabled_blocks() -> TestResult {
 }
 
 #[test]
-fn effective_custom_mods_falls_back_to_legacy_input() -> TestResult {
+fn effective_custom_mods_uses_legacy_input_only_without_blocks() -> TestResult {
+    let set = custom_mods_set(r#"<Input name="customMods" string="legacy"/>"#)?;
+    assert_eq!(set.effective_custom_mods().as_deref(), Some("legacy"));
+    assert_eq!(custom_mods_set("")?.effective_custom_mods(), None);
+    Ok(())
+}
+
+#[test]
+fn effective_custom_mods_ignores_legacy_input_when_blocks_exist() -> TestResult {
     let legacy = r#"<Input name="customMods" string="legacy"/>"#;
-    // No blocks, only disabled blocks, and only empty blocks all use the legacy input.
     for blocks in [
-        "",
         r#"<CustomModifierBlock enabled="false">+2 to B</CustomModifierBlock>"#,
         r#"<CustomModifierBlock enabled="true"></CustomModifierBlock>"#,
     ] {
         let set = custom_mods_set(&format!("{legacy}{blocks}"))?;
-        assert_eq!(set.effective_custom_mods().as_deref(), Some("legacy"));
+        assert_eq!(set.effective_custom_mods().as_deref(), Some(""));
     }
-    assert_eq!(custom_mods_set("")?.effective_custom_mods(), None);
+    Ok(())
+}
+
+#[test]
+fn effective_custom_mods_skips_empty_enabled_blocks() -> TestResult {
+    let set = custom_mods_set(
+        r"<CustomModifierBlock>+1 to A</CustomModifierBlock>
+        <CustomModifierBlock></CustomModifierBlock>
+        <CustomModifierBlock>+3 to C</CustomModifierBlock>",
+    )?;
+    assert_eq!(
+        set.effective_custom_mods().as_deref(),
+        Some("+1 to A\n+3 to C")
+    );
     Ok(())
 }
