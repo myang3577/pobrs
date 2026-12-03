@@ -6,6 +6,8 @@ mod effects;
 mod engine;
 #[path = "mod_parser/keystones.rs"]
 mod keystones;
+#[path = "mod_parser/pantheon_lines.rs"]
+mod pantheon_lines;
 #[path = "mod_parser/qualifiers.rs"]
 mod qualifiers;
 #[path = "mod_parser/recovery.rs"]

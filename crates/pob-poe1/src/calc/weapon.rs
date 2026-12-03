@@ -70,7 +70,13 @@ pub(super) fn is_local(m: &Mod) -> bool {
             || m.name == format!("Local{t}Damage")
     });
     match (m.name.as_str(), m.mod_type) {
-        ("LocalElementalDamage", _) | (COUNTS_AS_ALL_1H, ModType::Flag) => true,
+        ("LocalElementalDamage", _)
+        | (COUNTS_AS_ALL_1H, ModType::Flag)
+        | (
+            "AlternateQualityLocalAttackSpeedPer8Quality"
+            | "AlternateQualityLocalCritChancePer4Quality",
+            ModType::Inc,
+        ) => true,
         ("PhysicalDamage", ModType::Inc) | ("CritChance", ModType::Inc | ModType::Base) => {
             m.flags == ModFlags::NONE
         }
@@ -82,7 +88,11 @@ pub(super) fn is_local(m: &Mod) -> bool {
 
 /// Builds the weapon data from the base item, quality, and local modifiers.
 pub(super) fn build(item_type: &str, base: &WeaponStats, quality: f64, mods: &[Mod]) -> WeaponData {
-    let speed_inc = local(mods, "Speed", ModType::Inc, ModFlags::ATTACK);
+    let alternate_quality = |name: &str, per: f64| {
+        (quality / per * local(mods, name, ModType::Inc, ModFlags::NONE)).floor()
+    };
+    let speed_inc = local(mods, "Speed", ModType::Inc, ModFlags::ATTACK)
+        + alternate_quality("AlternateQualityLocalAttackSpeedPer8Quality", 8.0);
     let attack_rate = (base.attack_rate_base * (1.0 + speed_inc / 100.0) * 100.0).round() / 100.0;
     let ele_inc = local(mods, "LocalElementalDamage", ModType::Inc, ModFlags::NONE);
     let base_ranges = [
@@ -121,7 +131,8 @@ pub(super) fn build(item_type: &str, base: &WeaponStats, quality: f64, mods: &[M
     }
     let crit_base =
         base.crit_chance_base + local(mods, "CritChance", ModType::Base, ModFlags::NONE);
-    let crit_inc = local(mods, "CritChance", ModType::Inc, ModFlags::NONE);
+    let crit_inc = local(mods, "CritChance", ModType::Inc, ModFlags::NONE)
+        + alternate_quality("AlternateQualityLocalCritChancePer4Quality", 4.0);
     let crit_chance = (crit_base * (1.0 + crit_inc / 100.0) * 100.0).round() / 100.0;
     WeaponData {
         item_type: item_type.to_owned(),

@@ -12,6 +12,7 @@ const SPELL: u64 = ModFlags::SPELL.bits();
 const MELEE: u64 = ModFlags::MELEE.bits();
 const AREA: u64 = ModFlags::AREA.bits();
 const PROJECTILE: u64 = ModFlags::PROJECTILE.bits();
+const DOT: u64 = ModFlags::DOT.bits();
 const AILMENT: u64 = ModFlags::AILMENT.bits();
 const AXE: u64 = ModFlags::AXE.bits();
 const BOW: u64 = ModFlags::BOW.bits();
@@ -42,6 +43,7 @@ const TRIGGERED_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::TRIGGERED)];
 
 /// Phrases that restrict a modifier to a damage mode or weapon (`modFlagList`).
 pub(super) static MOD_FLAGS: &[F] = &[
+    F::flag("against damage over time").flags(DOT),
     F::flag("with axes").flags(AXE | HIT),
     F::flag("to axe attacks").flags(AXE | HIT),
     F::flag("with axe attacks").flags(AXE | HIT),

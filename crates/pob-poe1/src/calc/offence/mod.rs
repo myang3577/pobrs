@@ -1,6 +1,7 @@
 //! Core offence of the main skill: speed, accuracy, critical strikes, and hit damage
 //! (`CalcOffence`). Linked support gems apply through the `SkillStatMap`. Damage over time,
-//! ailments, minions, and dual wielding are not calculated.
+//! ailments, and minions are not calculated. Dual wielding combines a main hand pass and an
+//! off hand pass.
 
 mod ailments;
 mod conversion;
@@ -23,7 +24,7 @@ use self::ailments::AilmentSummary;
 use self::dot::DOT_DPS_CAP;
 use self::skill::MainSkill;
 use super::buffs::gems;
-use super::modlib::{hit_chance, modifier, round};
+use super::modlib::{self, hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
 
@@ -144,6 +145,87 @@ fn hit(
     accuracy_chance
 }
 
+/// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
+fn hit_pass(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
+    let timing = timing::calculate(env, skill, db, cfg, out);
+    let (skill_speed, time, cast_rate) = speed(
+        db,
+        skill,
+        env,
+        cfg,
+        action_speed,
+        timing.cooldown,
+        timing.repeats,
+    );
+    out.set("Speed", skill_speed);
+    out.set("Time", time);
+    if !skill.is_attack() {
+        out.set("CastRate", cast_rate);
+    }
+    costs::calculate(skill, db, cfg, out);
+    let shield_protects = env
+        .db
+        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
+    out.set(
+        "ManaCostPayablePool",
+        out.stat("ManaUnreserved")
+            + if shield_protects {
+                out.stat("EnergyShield")
+            } else {
+                0.0
+            },
+    );
+    costs::per_second(db, cfg, timing.repeats, timing.cooldown, out);
+    let accuracy_chance = hit(db, skill, env, cfg, out);
+    let (crit_chance, crit_mult) = crit(db, skill, env, cfg).unwrap_or((0.0, 0.0));
+    if !skill.is_attack() {
+        out.set("PreBifurcateCritChance", crit_chance);
+    }
+    out.set("PreEffectiveCritChance", crit_chance);
+    let crit_chance = crit_chance * accuracy_chance / 100.0;
+    out.set("CritChance", crit_chance);
+    out.set("CritMultiplier", crit_mult);
+    let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);
+    let average = average_hit * out.stat("HitChance") / 100.0;
+    out.set("AverageHit", average_hit);
+    out.set("AverageDamage", average);
+    out.set("TotalDPS", average * skill_speed);
+}
+
+/// Combines the off hand pass into the main hand stats (`combineStat` in `CalcOffence`): hit and
+/// critical stats average, speed is the harmonic mean, and damage alternates between the hands
+/// unless the skill hits with both at once.
+fn combine_hands(out: &mut Poe1CalcOutput, off: &Poe1CalcOutput, double_hits: bool) {
+    for stat in [
+        "AccuracyHitChance",
+        "HitChance",
+        "PreEffectiveCritChance",
+        "CritChance",
+        "CritMultiplier",
+    ] {
+        out.set(stat, f64::midpoint(out.stat(stat), off.stat(stat)));
+    }
+    let (main_speed, off_speed) = (out.stat("Speed"), off.stat("Speed"));
+    let speed = if main_speed == 0.0 || off_speed == 0.0 {
+        0.0
+    } else {
+        2.0 / (1.0 / main_speed + 1.0 / off_speed)
+    };
+    out.set("Speed", speed);
+    out.set("Time", if speed == 0.0 { 0.0 } else { 1.0 / speed });
+    let total = out.stat("AverageDamage") + off.stat("AverageDamage");
+    let average = if double_hits { total } else { total / 2.0 };
+    out.set("AverageDamage", average);
+    out.set("TotalDPS", average * speed);
+}
+
 fn calculate_skill(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -161,51 +243,16 @@ fn calculate_skill(
     }
     let db = skill.mod_db(env);
     let cfg = skill.config();
-    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
-    let timing = timing::calculate(env, skill, &db, &cfg, out);
-    let (skill_speed, time, cast_rate) = speed(
-        &db,
-        skill,
-        env,
-        &cfg,
-        action_speed,
-        timing.cooldown,
-        timing.repeats,
-    );
-    out.set("Speed", skill_speed);
-    out.set("Time", time);
-    if !skill.is_attack() {
-        out.set("CastRate", cast_rate);
+    hit_pass(env, skill, &db, &cfg, out);
+    if let Some(off_skill) = skill.off_hand_pass(env) {
+        let mut off = Poe1CalcOutput::default();
+        off.set("ActionSpeedMod", out.stat("ActionSpeedMod"));
+        let off_db = off_skill.mod_db(env);
+        hit_pass(env, &off_skill, &off_db, &off_skill.config(), &mut off);
+        let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
+        combine_hands(out, &off, double_hits);
     }
-    costs::calculate(skill, &db, &cfg, out);
-    let shield_protects = env
-        .db
-        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
-    out.set(
-        "ManaCostPayablePool",
-        out.stat("ManaUnreserved")
-            + if shield_protects {
-                out.stat("EnergyShield")
-            } else {
-                0.0
-            },
-    );
-    costs::per_second(&db, &cfg, timing.repeats, timing.cooldown, out);
-    let accuracy_chance = hit(&db, skill, env, &cfg, out);
-    let (crit_chance, crit_mult) = crit(&db, skill, env, &cfg).unwrap_or((0.0, 0.0));
-    if !skill.is_attack() {
-        out.set("PreBifurcateCritChance", crit_chance);
-    }
-    out.set("PreEffectiveCritChance", crit_chance);
-    let crit_chance = crit_chance * accuracy_chance / 100.0;
-    out.set("CritChance", crit_chance);
-    out.set("CritMultiplier", crit_mult);
-    let average_hit = damage::average_hit(env, skill, &db, &cfg, (crit_chance, crit_mult), out);
-    let average = average_hit * out.stat("HitChance") / 100.0;
-    let total_dps = average * skill_speed;
-    out.set("AverageHit", average_hit);
-    out.set("AverageDamage", average);
-    out.set("TotalDPS", total_dps);
+    let total_dps = out.stat("TotalDPS");
     hit_misc::calculate(env, skill, &db, &cfg, out);
     leech::calculate(env, skill, &db, &cfg, out);
     skill_misc::calculate(env, skill, &db, &cfg, out);

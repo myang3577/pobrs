@@ -26,6 +26,7 @@ const ONE_HANDED_MELEE: [&str; 5] = [
 ];
 
 /// The skill that the build calculates.
+#[derive(Clone)]
 pub(in super::super) struct MainSkill<'a> {
     pub(super) skill: &'a SkillDef,
     pub(super) level: Option<&'a SkillLevelDef>,
@@ -38,6 +39,8 @@ pub(in super::super) struct MainSkill<'a> {
     pub(super) is_default_attack: bool,
     /// False when the main skill's required weapon/shield is missing (`skillFlags.disable`).
     pub(super) enabled: bool,
+    /// True for the off hand pass of a dual wielded attack (`OffHandAttack`).
+    off_hand: bool,
     /// The active gem at its effective level.
     effect: GemEffect<'a>,
     /// Support gems of the socket group that can link to the skill.
@@ -106,6 +109,7 @@ fn build_active_skill<'a>(
         slot: slot.map(str::to_owned),
         is_default_attack: false,
         enabled: true,
+        off_hand: false,
         effect: GemEffect {
             skill,
             level: gem_level,
@@ -176,6 +180,7 @@ impl<'a> MainSkill<'a> {
             slot: None,
             is_default_attack: true,
             enabled: true,
+            off_hand: false,
             effect: GemEffect {
                 skill,
                 level: 1,
@@ -228,29 +233,59 @@ impl<'a> MainSkill<'a> {
         db
     }
 
+    /// True when the weapon type is allowed by the skill (`getWeaponFlags`).
+    fn accepts(&self, weapon: &WeaponData) -> bool {
+        super::weapon_types::required(&self.skill.id).is_none_or(|types| {
+            types.contains(&weapon.item_type.as_str())
+                || (weapon.counts_as_all_1h
+                    && ONE_HANDED_MELEE.iter().any(|name| types.contains(name)))
+        })
+    }
+
+    /// The wielded off hand weapon, if it is a real weapon (not a shield).
+    fn off_hand_weapon<'e>(env: &'e Env<'_>) -> Option<&'e WeaponData> {
+        env.item("Weapon 2")
+            .and_then(|item| item.weapon.as_ref())
+            .filter(|weapon| weapon::type_info(&weapon.item_type).is_some())
+    }
+
     /// False when a wielded weapon cannot use the skill, which disables it upstream. A dual
     /// wield only skill also needs a weapon in each hand.
     fn weapons_usable(&self, env: &Env<'_>) -> bool {
         let dual_wield_only = self.has_type("DualWieldOnly");
-        let allowed = super::weapon_types::required(&self.skill.id);
-        let accepts = |weapon: &WeaponData| {
-            allowed.is_none_or(|types| {
-                types.contains(&weapon.item_type.as_str())
-                    || (weapon.counts_as_all_1h
-                        && ONE_HANDED_MELEE.iter().any(|name| types.contains(name)))
-            })
-        };
         let main_hand = match self.weapon.as_ref() {
             Some(weapon) if !dual_wield_only || weapon::type_info(&weapon.item_type).is_some() => {
-                accepts(weapon)
+                self.accepts(weapon)
             }
             _ => !dual_wield_only,
         };
-        let off_hand = match env.item("Weapon 2").and_then(|item| item.weapon.as_ref()) {
-            Some(weapon) if weapon::type_info(&weapon.item_type).is_some() => accepts(weapon),
-            _ => !dual_wield_only,
+        let off_hand = match Self::off_hand_weapon(env) {
+            Some(weapon) => self.accepts(weapon),
+            None => !dual_wield_only,
         };
         main_hand && off_hand
+    }
+
+    /// The off hand pass when the attack uses both weapons (`skillFlags.bothWeaponAttack`).
+    pub(super) fn off_hand_pass(&self, env: &Env<'_>) -> Option<Self> {
+        let main = self.weapon.as_ref()?;
+        let off = Self::off_hand_weapon(env)?;
+        if !self.is_attack()
+            || self.off_hand
+            || weapon::type_info(&main.item_type).is_none()
+            || !self.accepts(off)
+            || (self.has_type("DualWieldRequiresDifferentTypes")
+                && main.item_type == off.item_type
+                && !main.counts_as_all_1h
+                && !off.counts_as_all_1h)
+        {
+            return None;
+        }
+        Some(Self {
+            weapon: Some(off.clone()),
+            off_hand: true,
+            ..self.clone()
+        })
     }
 
     /// Product of the support gem cost multipliers, floored at four digits.
@@ -336,7 +371,12 @@ impl<'a> MainSkill<'a> {
         self.apply_weapon_flags(&mut flags, &mut keywords);
         let mut conditions = std::collections::HashMap::new();
         if self.is_attack() {
-            conditions.insert("MainHandAttack".to_owned(), true);
+            let hand = if self.off_hand {
+                "OffHandAttack"
+            } else {
+                "MainHandAttack"
+            };
+            conditions.insert(hand.to_owned(), true);
         }
         EvalConfig {
             flags,

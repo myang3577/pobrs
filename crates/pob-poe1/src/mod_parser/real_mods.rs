@@ -99,6 +99,19 @@ fn purposeful_harbinger(num_val: f64, limit: Option<f64>) -> Vec<Mod> {
 
 /// Additional `modNameList` phrases used by real `PoE 1` builds.
 pub(super) static REAL_NAMES: &[N] = &[
+    N::new("damage over time taken", &["DamageTakenOverTime"]),
+    N::new(
+        "damage taken from damage over time",
+        &["DamageTakenOverTime"],
+    ),
+    N::new(
+        "physical damage over time taken",
+        &["PhysicalDamageTakenOverTime"],
+    ),
+    N::new(
+        "chaos damage over time taken",
+        &["ChaosDamageTakenOverTime"],
+    ),
     N::new("cost efficiency", &["CostEfficiency"]),
     N::new("cost efficiency of skills", &["CostEfficiency"]),
     N::new("cost efficiency of attacks", &["CostEfficiency"])
@@ -422,6 +435,16 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
         quality_scaled(&format!("{elem}Resist"), ModType::Base, c)
     }),
     // Catalyst/heist display-only lines handled in item parsing:
+    // Anoints apply through `cluster::anoints`. The entry stops the line from joining its
+    // neighbours.
+    ("allocates *", |c| {
+        let name = c.texts.first().cloned().unwrap_or_default();
+        vec![Mod::new(
+            "GrantedPassive",
+            ModType::List,
+            ModValue::Text(name),
+        )]
+    }),
     ("#% increased * modifier magnitudes", |_| Vec::new()),
     ("#% reduced * modifier magnitudes", |_| Vec::new()),
     ("* modifier magnitudes are doubled", |_| Vec::new()),

@@ -385,3 +385,58 @@ fn p1_zero_accuracy_against_zero_evasion_does_not_nan() -> TestResult {
     assert_eq!(out.stat("AccuracyHitChance"), 5.0);
     Ok(())
 }
+
+#[test]
+fn pantheon_souls_apply_from_config() -> TestResult {
+    let lunaris = ["<Input string=\"Lunaris\" name=\"pantheonMajorGod\"/>"];
+    let none = ["<Input string=\"None\" name=\"pantheonMajorGod\"/>"];
+    let with = |config: &[&str]| {
+        run(
+            &Spec {
+                config,
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )
+    };
+    assert_eq!(with(&lunaris)?.stat("AvoidProjectilesChance"), 10.0);
+    assert_eq!(with(&none)?.stat("AvoidProjectilesChance"), 0.0);
+    Ok(())
+}
+
+fn weapon_speed(slots: &[(&'static str, &[&str])]) -> Result<f64, Box<dyn std::error::Error>> {
+    let gear: Vec<Gear> = slots
+        .iter()
+        .map(|(slot, lines)| Gear {
+            slot,
+            text: item("Rusted Sword", lines),
+        })
+        .collect();
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        ..Spec::default()
+    };
+    Ok(run_with_constants(&spec, &[START_NODE])?.stat("Speed"))
+}
+
+#[test]
+fn alternate_quality_attack_speed_scales_with_item_quality() -> TestResult {
+    let plain = weapon_speed(&[("Weapon 1", &["Quality: 20"])])?;
+    let lines = ["Quality: 20", "1% increased Attack Speed per 8% Quality"];
+    let boosted = weapon_speed(&[("Weapon 1", &lines)])?;
+    assert!((boosted / plain - 1.02).abs() < 0.001, "{plain} {boosted}");
+    Ok(())
+}
+
+#[test]
+fn dual_wielded_attacks_use_the_harmonic_mean_of_both_speeds() -> TestResult {
+    let fast: &[&str] = &["20% increased Attack Speed"];
+    let slow = weapon_speed(&[("Weapon 1", &[])])?;
+    let quick = weapon_speed(&[("Weapon 1", fast)])?;
+    let dual = weapon_speed(&[("Weapon 1", &[]), ("Weapon 2", fast)])?;
+    // Dual wielding grants 10% more attack speed to both passes.
+    let expected = 1.1 * 2.0 / (1.0 / slow + 1.0 / quick);
+    assert!((dual - expected).abs() < 0.01, "{dual} vs {expected}");
+    Ok(())
+}
