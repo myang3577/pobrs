@@ -1,0 +1,71 @@
+//! Reader for `<Skills>` socket groups and gems.
+
+use roxmltree::Node;
+
+use super::BuildXmlError;
+use super::attrs::{elements, flag, parse, parse_or, text};
+use super::{GemSpec, SkillGroup, SkillSet};
+
+/// Reads the skill sets of a `<Skills>` element.
+///
+/// Legacy files put `<Skill>` elements directly under `<Skills>`. They become skill set 1.
+pub(super) fn read_skills(skills: Node<'_, '_>) -> Result<(u32, Vec<SkillSet>), BuildXmlError> {
+    let active = parse_or(skills, "activeSkillSet", 1)?;
+    let mut sets = elements(skills)
+        .filter(|n| n.has_tag_name("SkillSet"))
+        .map(|set| {
+            Ok(SkillSet {
+                id: parse_or(set, "id", 1)?,
+                title: text(set, "title"),
+                groups: read_groups(set)?,
+            })
+        })
+        .collect::<Result<Vec<_>, BuildXmlError>>()?;
+    let legacy = read_groups(skills)?;
+    if sets.is_empty() && !legacy.is_empty() {
+        sets.push(SkillSet {
+            id: 1,
+            title: None,
+            groups: legacy,
+        });
+    }
+    Ok((active, sets))
+}
+
+fn read_groups(parent: Node<'_, '_>) -> Result<Vec<SkillGroup>, BuildXmlError> {
+    elements(parent)
+        .filter(|n| n.has_tag_name("Skill"))
+        .map(read_group)
+        .collect()
+}
+
+fn read_group(node: Node<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
+    Ok(SkillGroup {
+        slot: text(node, "slot"),
+        enabled: flag(node, "enabled", false) || flag(node, "active", false),
+        label: text(node, "label"),
+        source: text(node, "source"),
+        main_active_skill: parse_or(node, "mainActiveSkill", 1)?,
+        include_in_full_dps: flag(node, "includeInFullDPS", false),
+        gems: elements(node)
+            .filter(|n| n.has_tag_name("Gem"))
+            .map(read_gem)
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
+    Ok(GemSpec {
+        name_spec: text(node, "nameSpec").unwrap_or_default(),
+        skill_id: text(node, "skillId"),
+        gem_id: text(node, "gemId"),
+        variant_id: text(node, "variantId"),
+        level: parse(node, "level")?,
+        quality: parse(node, "quality")?,
+        quality_id: text(node, "qualityId"),
+        enabled: flag(node, "enabled", true),
+        count: parse_or(node, "count", 1)?,
+        enable_global1: flag(node, "enableGlobal1", true),
+        enable_global2: flag(node, "enableGlobal2", false),
+    })
+}

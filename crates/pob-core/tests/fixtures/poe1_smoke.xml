@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding>
+	<Build bandit="Eramir" mainSocketGroup="4" viewMode="IMPORT" ascendClassName="Chieftain" pantheonMajorGod="Lunaris" pantheonMinorGod="Garukhan" characterLevelAutoMode="false" level="100" className="Marauder" targetVersion="3_0">
+		<PlayerStat stat="AverageDamage" value="236121410.11769"/>
+		<PlayerStat stat="AverageBurstDamage" value="468694943.92136"/>
+		<PlayerStat stat="Speed" value="6.6356024922118"/>
+		<PlayerStat stat="PreEffectiveCritChance" value="0"/>
+		<TimelessData searchList="" searchListFallback="" socketFilterDistance="0" devotionVariant1="1" devotionVariant2="1"/>
+	</Build>
+	<Tree activeSpec="1">
+		<Spec clusterHashFormatVersion="2" masteryEffects="{4492,5356},{11505,55308},{30393,37614},{33657,9074}" treeVersion="3_28" nodes="39841,64583,20987,23027,21984,26725,50340,32345,34171,63447,34590,65558,34400,27592,22618,49080,65760,61419,50422,6981,14056,4492,29353,48679,60440,5643,29712,32710,18901,11505,62319,63723,40653,46519,26712,65552,66064,6043,66576,60031,36678,65878,13170,66902,65568,44169,9437,44202,30393,15117,4367,48480,58556,32245,7444,65561,49178,52502,9408,44924,53456,47175,36543,55190,42760,65872,66384,66896,50862,14930,19501,65888,542,35958,19732,5296,3644,5233,65881,66393,66582,66905,36858,46897,21033,44184,66070,2491,17219,60472,56029,66073,10532,55114,33657,66390,66585,50904,26196,33631,31080,49412,10696,24704,23756,63425,16350,11455,4713,5916,62429,64210,61288,50570,24426,43376,65696,30733,32249,42659,41464,59928,26270,63282,5456,29049,33310,34601,28475,15405,35288,7960,49605,22703,43374" secondaryAscendClassId="8" ascendClassId="3" classId="1">
+			<URL>
+				https://www.pathofexile.com/passive-skill-tree/AAAABgEjbpuh_EdR-1nzVeBoZcSkflmFe_fXhx6GYGvIWFq_uO_rxPYbRTboEYxyqb4n7BgWC3QQf8ZJ1Szx82_4657NtbdoWBeb6n-PRjNyrIkk3ayqdrk7DREPvWDkvH31HRTAGs0WJMCvfNDQjr_XlqcIxq46UkwtjHZNFBSwDjwUcY_6tzFSKayYCbtDQ-w42t0pJNdKg3nG2GZUg195aMEEKchczPfBP94svxJpFxzz3frS72jFil9qqXB4DX35pqOh-OoYZp73MhVQcXmCHocpbzs8LYnYHxjBxVivqW4WABYA4AAQAhAEEAFWBVYAIAAZAVADUAVQAWABWQNZBBYFWQIWAhkDVgQZAKAEFOwRjNgMLPGS7na5I3KDeQ==
+			</URL>
+			<Sockets>
+				<Socket itemId="22" nodeId="64583"/>
+				<Socket itemId="21" nodeId="10532"/>
+				<Socket itemId="34" nodeId="9408"/>
+			</Sockets>
+			<Overrides>
+				<Override nodeId="3644" activeEffectImage="Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/HinekoraPassiveBG.png" dn="Honoured Tattoo of the Tuatara" icon="Art/2DArt/SkillIcons/passives/accuracyint.png">
+					+4 to all Attributes
+				</Override>
+				<Override nodeId="32245" activeEffectImage="Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/HinekoraPassiveBG.png" dn="Journey Tattoo of the Mind" icon="Art/2DArt/SkillIcons/passives/HinekoraPassiveIcon2.png">
+					+30 to maximum Mana per Allocated Journey Tattoo of the Mind
+				</Override>
+				<Override nodeId="5233" activeEffectImage="Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/HinekoraPassiveBG.png" dn="Honoured Tattoo of the Tuatara" icon="Art/2DArt/SkillIcons/passives/accuracyint.png">
+					+4 to all Attributes
+				</Override>
+			</Overrides>
+		</Spec>
+	</Tree>
+	<Skills activeSkillSet="1" showLegacyGems="false" defaultGemLevel="normalMaximum" sortGemsByDPS="true" sortGemsByDPSField="CombinedDPS" showSupportGemTypes="ALL" defaultGemQuality="0">
+		<SkillSet id="1">
+			<Skill slot="Helmet" mainActiveSkill="1" enabled="true" includeInFullDPS="false" mainActiveSkillCalcs="1">
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SkillGemLeapSlam" nameSpec="Leap Slam" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="LeapSlam" variantId="LeapSlam"/>
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SupportGemFasterAttack" nameSpec="Faster Attacks" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportFasterAttacks" variantId="SupportFasterAttacks"/>
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SupportGemRage" nameSpec="Rage" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportRage" variantId="SupportRage"/>
+			</Skill>
+			<Skill slot="Boots" mainActiveSkill="1" enabled="true" includeInFullDPS="false" mainActiveSkillCalcs="1">
+				<Gem level="5" count="1" gemId="Metadata/Items/Gems/SupportGemEmpowerPlus" nameSpec="Awakened Empower" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportAwakenedEmpower" variantId="SupportAwakenedEmpower"/>
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SkillGemDetermination" nameSpec="Determination" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="Determination" variantId="Determination"/>
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SkillGemVaalHaste" nameSpec="Vaal Haste" enableGlobal1="false" enableGlobal2="false" quality="20" enabled="true" skillId="VaalHaste" variantId="VaalHaste"/>
+				<Gem level="4" count="1" gemId="Metadata/Items/Gems/SupportGemEclipse" nameSpec="Eclipse" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportEclipse" variantId="SupportEclipse"/>
+			</Skill>
+			<Skill slot="Weapon 1" mainActiveSkill="1" enabled="true" includeInFullDPS="false" mainActiveSkillCalcs="1">
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SupportGemMarkOnHit" nameSpec="Mark On Hit" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportMarkOnHit" variantId="SupportMarkOnHit"/>
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SkillGemProjectileWeakness" nameSpec="Sniper&apos;s Mark" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SnipersMark" variantId="SnipersMark"/>
+				<Gem level="1" count="1" gemId="Metadata/Items/Gems/SkillGemClarity" nameSpec="Clarity" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="Clarity" variantId="Clarity"/>
+			</Skill>
+			<Skill slot="Body Armour" mainActiveSkill="1" enabled="true" includeInFullDPS="false" mainActiveSkillCalcs="1">
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SkillGemLightningStrike" skillPart="1" nameSpec="Lightning Strike of Arcing" enableGlobal1="true" enableGlobal2="true" quality="20" skillPartCalcs="1" enabled="true" skillId="LightningStrikeAltX" variantId="LightningStrikeAltX"/>
+				<Gem level="4" count="1" gemId="Metadata/Items/Gems/SupportGemGreaterMultistrike" nameSpec="Greater Multistrike" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportGreaterMultistrike" variantId="SupportGreaterMultistrike"/>
+				<Gem level="4" count="1" gemId="Metadata/Items/Gems/SupportGemInvertTheRules" nameSpec="Invert the Rules" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportInvertTheRules" variantId="SupportInvertTheRules"/>
+				<Gem level="6" count="1" gemId="Metadata/Items/Gems/SupportGemLightningPenetrationPlus" nameSpec="Awakened Lightning Penetration" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportAwakenedLightningPenetration" variantId="SupportAwakenedLightningPenetration"/>
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SupportGemFasterAttack" nameSpec="Faster Attacks" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportFasterAttacks" variantId="SupportFasterAttacks"/>
+				<Gem level="6" count="1" gemId="Metadata/Items/Gems/SupportGemGreaterMultipleProjectilesPlus" nameSpec="Awakened Greater Multiple Projectiles" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportAwakenedGreaterMultipleProjectiles" variantId="SupportAwakenedGreaterMultipleProjectiles"/>
+			</Skill>
+			<Skill slot="Weapon 2" mainActiveSkill="1" enabled="true" includeInFullDPS="false" mainActiveSkillCalcs="1">
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SkillGemArcaneCloak" nameSpec="Arcane Cloak" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="false" skillId="ArcaneCloak" variantId="ArcaneCloak"/>
+				<Gem level="4" count="1" gemId="Metadata/Items/Gems/SupportGemCooldownRecovery" nameSpec="Cooldown Recovery" enableGlobal1="true" enableGlobal2="true" quality="22" enabled="true" skillId="SupportCooldownRecovery" variantId="SupportCooldownRecovery"/>
+				<Gem level="21" count="1" gemId="Metadata/Items/Gems/SupportGemIncreasedDuration" nameSpec="More Duration" enableGlobal1="true" enableGlobal2="true" quality="20" enabled="true" skillId="SupportMoreDuration" variantId="SupportMoreDuration"/>
+			</Skill>
+			<Skill slot="Amulet" mainActiveSkill="1" label="" enabled="true" includeInFullDPS="false" source="Item:10:Foulborn Choir of the Storm, Lapis Amulet" mainActiveSkillCalcs="1">
+				<Gem level="30" count="1" nameSpec="Lightning Bolt" enableGlobal1="true" enableGlobal2="false" quality="0" enabled="true" skillId="LightningBolt"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Config activeConfigSet="1">
+		<ConfigSet id="1" title="Default">
+			<Input number="1" name="multiplierNearbyRareOrUniqueEnemies"/>
+			<Input boolean="true" name="conditionFullLife"/>
+			<Input boolean="true" name="conditionCritRecently"/>
+			<Input boolean="true" name="conditionEnemyBleeding"/>
+			<Input number="1" name="BrandsAttachedToEnemy"/>
+			<Input boolean="true" name="DisableEHPGainOnBlock"/>
+			<Input boolean="true" name="conditionEnemyChilled"/>
+			<Input boolean="true" name="conditionEnemyIgnited"/>
+			<Input number="1" name="multiplierNearbyEnemies"/>
+			<Input string="Eramir" name="bandit"/>
+			<Input boolean="true" name="conditionHaveEnergyShield"/>
+			<Input boolean="true" name="conditionBeenHitRecently"/>
+			<Input number="100" name="multiplierRage"/>
+			<Input string="Lunaris" name="pantheonMajorGod"/>
+			<Input string="Garukhan" name="pantheonMinorGod"/>
+		</ConfigSet>
+	</Config>
+	<TreeView searchStr="" zoomLevel="3" zoomX="0" showStatDifferences="true" zoomY="0"/>
+	<Calcs>
+		<Input number="4" name="skill_number"/>
+		<Input string="EFFECTIVE" name="misc_buffMode"/>
+	</Calcs>
+	<Import exportParty="false"/>
+	<Notes>
+		
+	</Notes>
+	<Party append="false" ShowAdvanceTools="false" destination="All"/>
+	<Items activeItemSet="1" showStatDifferences="true" useSecondWeaponSet="false">
+		<Item id="1">
+			Rarity: RARE
+Ghoul Horn
+Lich&apos;s Circlet
+Energy Shield: 382
+EnergyShieldBasePercentile: 1
+Unique ID: a05abb691aa4bfbb7bd80878643b45dc519a2af018d2dc226ba6337423710a7e
+Hunter Item
+Crusader Item
+Item Level: 86
+Quality: 20
+Sockets: W-A-W-R
+LevelReq: 84
+Implicit: 0
++60 to Intelligence
+12% increased Intelligence
++25 to maximum Energy Shield
+100% increased Energy Shield
++22 to maximum Mana
++1 to maximum Mana per 2 Intelligence
+{crafted}+13 to all Attributes
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+		</Item>
+		<Item id="2">
+			Rarity: UNIQUE
+March of the Legion
+Legion Boots
+Armour: 543
+ArmourBasePercentile: 0.1267
+Energy Shield: 113
+EnergyShieldBasePercentile: 0.2662
+Unique ID: a85f1a5d6d1f457f8b81aa17838edd8e6f397aab2141a61073ea74ed9fa404e1
+Item Level: 84
+Quality: 29
+Sockets: R-R-G-B
+LevelReq: 58
+Implicit: 2
++1 to Level of Socketed Gems
++2 to Level of Socketed Aura Gems
++5 to Level of Socketed Aura Gems
+Socketed Gems are Supported by Level 25 Divine Blessing
+297% increased Armour and Energy Shield
++18% to all Elemental Resistances
+26% increased Movement Speed
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+			<ModRange id="6" range="0.5"/>
+			<ModRange id="7" range="0.5"/>
+		</Item>
+		<Item id="3">
+			Rarity: UNIQUE
+Nimis
+Topaz Ring
+Unique ID: 059b73cf412968c4bf28cc5ac03cdc7f8de9f0a25e8004027ffd3baf84a96bfd
+Item Level: 84
+LevelReq: 12
+Implicit: 3
+7% increased Strength
+7% increased Intelligence
+Determination has 17% increased Aura Effect
++48 to Dexterity
+35% increased Projectile Damage
+Projectiles Return to you
+Projectiles are fired in random directions
+Corrupted
+			<ModRange id="1" range="0.5"/>
+			<ModRange id="2" range="0.5"/>
+			<ModRange id="3" range="0.5"/>
+			<ModRange id="4" range="0.5"/>
+			<ModRange id="5" range="0.5"/>
+		</Item>
+		<ItemSet id="1" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="4" itemPbURL=""/>
+			<Slot name="Amulet" itemId="10" itemPbURL=""/>
+			<Slot name="Helmet" itemId="1" itemPbURL=""/>
+			<Slot name="Weapon 2" itemId="9" itemPbURL=""/>
+			<Slot name="Body Armour" itemId="7" itemPbURL=""/>
+			<Slot name="Gloves" itemId="5" itemPbURL=""/>
+			<Slot name="Weapon 2 Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Belt" itemId="8" itemPbURL=""/>
+			<Slot name="Helmet Abyssal Socket 1" itemId="37" itemPbURL=""/>
+			<Slot name="Helmet Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot name="Helmet Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Helmet Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Helmet Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Helmet Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Body Armour Abyssal Socket 1" itemId="0" itemPbURL=""/>
+			<Slot name="Body Armour Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot name="Body Armour Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Body Armour Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Body Armour Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Boots" itemId="2" itemPbURL=""/>
+			<Slot name="Ring 1" itemId="6" itemPbURL=""/>
+			<Slot name="Ring 2" itemId="3" itemPbURL=""/>
+			<Slot name="Ring 3" itemId="0" itemPbURL=""/>
+			<Slot name="Gloves Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot active="true" name="Flask 4" itemId="14" itemPbURL=""/>
+			<Slot name="Gloves Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Gloves Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Gloves Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Gloves Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Boots Abyssal Socket 1" itemId="0" itemPbURL=""/>
+			<Slot name="Boots Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot name="Boots Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Swap" itemId="0" itemPbURL=""/>
+			<Slot name="Boots Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Swap" itemId="0" itemPbURL=""/>
+			<Slot name="Boots Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Graft 1" itemId="0" itemPbURL=""/>
+			<Slot name="Belt Abyssal Socket 1" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Swap Abyssal Socket 1" itemId="0" itemPbURL=""/>
+			<Slot name="Belt Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Swap Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Abyssal Socket 1" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot active="true" name="Flask 5" itemId="12" itemPbURL=""/>
+			<Slot name="Weapon 2 Swap Abyssal Socket 1" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Swap Abyssal Socket 2" itemId="0" itemPbURL=""/>
+			<Slot name="Body Armour Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Gloves Abyssal Socket 1" itemId="38" itemPbURL=""/>
+			<Slot name="Boots Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Graft 2" itemId="0" itemPbURL=""/>
+			<Slot active="true" name="Flask 2" itemId="11" itemPbURL=""/>
+			<Slot active="true" name="Flask 3" itemId="13" itemPbURL=""/>
+			<Slot name="Weapon 2 Abyssal Socket 1" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Swap Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Swap Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Swap Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 2 Swap Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Belt Abyssal Socket 6" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Swap Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Belt Abyssal Socket 5" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Swap Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Belt Abyssal Socket 4" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Swap Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot active="true" name="Flask 1" itemId="15" itemPbURL=""/>
+			<Slot name="Belt Abyssal Socket 3" itemId="0" itemPbURL=""/>
+			<Slot name="Weapon 1 Swap Abyssal Socket 2" itemId="0" itemPbURL=""/>
+		</ItemSet>
+		<TradeSearchWeights/>
+	</Items>
+</PathOfBuilding>
