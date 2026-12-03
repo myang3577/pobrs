@@ -5,9 +5,13 @@ mod ailment_chances;
 mod area;
 mod buildup;
 mod projectiles;
+mod speed_conversions;
 mod spell_hit;
 mod weapon;
 
+pub(super) use speed_conversions::{
+    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
+};
 pub(super) use weapon::weapon_disabled;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};

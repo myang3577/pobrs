@@ -17,6 +17,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 pub(super) use self::charges::calculate as calculate_charges;
 pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
+pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
 use super::setup::Env;
 
 /// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).

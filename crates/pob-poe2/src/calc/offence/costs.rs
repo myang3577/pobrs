@@ -62,6 +62,8 @@ pub(super) struct CostInput<'a> {
     /// Combined skill speed.
     pub speed: f64,
     pub cooldown: Option<f64>,
+    /// Whether the skill is used by a totem, which pays the cost per totem placement.
+    pub totem: bool,
 }
 
 fn round_to(value: f64, places: i32) -> f64 {
@@ -324,7 +326,16 @@ fn use_speed(input: &CostInput, out: &CalcOutput, repeats: f64) -> f64 {
         let total = out.number("TotalFiringTime").unwrap_or(0.0) + reload;
         return if total > 0.0 { 1.0 / total } else { 0.0 };
     }
+    let placement = out.number("TotemPlacementSpeed").unwrap_or(0.0);
     let speed = match input.cooldown {
+        Some(cooldown) if input.totem && cooldown > 0.0 => {
+            if placement > 0.0 {
+                placement
+            } else {
+                1.0 / cooldown
+            }
+        }
+        _ if input.totem => placement,
         Some(cooldown) if cooldown > 0.0 && input.speed <= 0.0 => 1.0 / cooldown,
         _ => input.speed,
     };
@@ -373,6 +384,7 @@ pub(super) fn publish_life_cost(
         gem_cost,
         speed: 0.0,
         cooldown: None,
+        totem: false,
     };
     calculate(&input, &mut scratch);
     let life_cost = scratch.number("LifeCost").unwrap_or(0.0);

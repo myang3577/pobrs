@@ -25,6 +25,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use crate::mod_parser::with_requirement_types;
 
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
+use self::extra::{apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage};
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
@@ -97,6 +98,7 @@ fn prepare_skill_setup<'a>(
         );
     }
     apply_crossbow_ammo_mods(main, data, constants, level_bonus, &mut base_db);
+    apply_cast_speed_to_projectile_speed(&mut base_db);
     apply_projectile_speed_to_bow_damage(&mut base_db);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
     let level = skill::gem_level(
@@ -128,32 +130,6 @@ fn apply_barrage_repeats(db: &mut ModDB<'_>, setup: &SkillSetup, cfg: &EvalConfi
         Mod::number("DPS", ModType::More, (1.0 + repeats) * repeat_damage)
             .with_source("Barrage Repeats"),
     ]);
-}
-
-/// Copies the increased projectile speed of bow skills to hit damage with bows
-/// (`CalcOffence.lua:953-958`). Mods with a keyword, such as arrow speed, are not copied because
-/// the upstream query has no keyword flags.
-fn apply_projectile_speed_to_bow_damage(db: &mut ModDB<'_>) {
-    if !db.flag(
-        &["ProjectileSpeedAppliesToBowDamage"],
-        &EvalConfig::default(),
-    ) {
-        return;
-    }
-    let cfg = EvalConfig {
-        flags: ModFlags::BOW,
-        ..EvalConfig::default()
-    };
-    let copies: Vec<Mod> = db
-        .tabulate(Some(ModType::Inc), &["ProjectileSpeed"], &cfg)
-        .into_iter()
-        .map(|entry| Mod {
-            name: "Damage".to_owned(),
-            flags: ModFlags::from_bits(ModFlags::BOW.bits() | ModFlags::HIT.bits()),
-            ..entry.source_mod
-        })
-        .collect();
-    db.add_list(&copies);
 }
 
 fn is_trap_or_mine(setup: &SkillSetup) -> bool {
@@ -247,6 +223,11 @@ fn evaluate_skill(
         constants,
     );
 
+    // The totem placement speed sets the cost per second of totem skills.
+    if let Some(o) = out.as_deref_mut().filter(|_| is_totem) {
+        skill::totems::record(env, &base_db, &passes[0].cfg, o);
+    }
+
     if let Some(o) = out.as_deref_mut() {
         outputs::record(
             &outputs::SkillOutputs {
@@ -266,10 +247,6 @@ fn evaluate_skill(
             },
             o,
         );
-    }
-
-    if let Some(o) = out.as_deref_mut().filter(|_| is_totem) {
-        skill::totems::record(env, &base_db, &passes[0].cfg, o);
     }
 
     let dot_inputs = DotPassInputs {

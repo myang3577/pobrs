@@ -459,6 +459,38 @@ fn parse_extra_passive_points(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses the lucky hit wordings (`ModParser.lua:4322-4335`).
+fn parse_lucky_hits(lower: &str) -> Option<ParseResult> {
+    const TYPES: [&str; 5] = ["Physical", "Fire", "Cold", "Lightning", "Chaos"];
+    let capitalised = |word: &str| {
+        TYPES
+            .iter()
+            .find(|name| name.eq_ignore_ascii_case(word))
+            .copied()
+    };
+    let (chance, kind) = if lower == "your damage with hits is lucky" {
+        (100.0, "")
+    } else if let Some(word) = lower.strip_suffix(" damage with hits is lucky") {
+        (100.0, capitalised(word)?)
+    } else {
+        let (num, rest) = lower.split_once("% chance for ")?;
+        let word = rest
+            .strip_suffix("damage with hits to be lucky")?
+            .trim_end();
+        let kind = if word.is_empty() {
+            ""
+        } else {
+            capitalised(word)?
+        };
+        (num.parse().ok()?, kind)
+    };
+    Some(parsed(vec![Mod::number(
+        &format!("{kind}LuckyHitsChance"),
+        ModType::Base,
+        chance,
+    )]))
+}
+
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
@@ -470,6 +502,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_debuff_expiration(lower))
         .or_else(|| parse_extra_passive_points(lower))
         .or_else(|| parse_inherent_rage_loss(lower))
+        .or_else(|| parse_lucky_hits(lower))
         .or_else(|| parse_all_skills_quality(lower))
         .or_else(|| parse_extra_all_elements(lower))
         .or_else(|| parse_damage_per_ailment_type(lower))

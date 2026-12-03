@@ -1,6 +1,6 @@
 //! Parser tests for life loss prevention and armour break wordings.
 
-use pob_core::mod_db::{ModType, ModValue};
+use pob_core::mod_db::{ModTag, ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
 
 use crate::{assert_base, assert_inc};
@@ -41,7 +41,20 @@ fn critical_hits_ignore_non_negative_resistances_only_on_critical_strikes() {
     assert_eq!(result.mods.len(), 1);
     assert_eq!(result.mods[0].name, "IgnoreNonNegativeEleRes");
     assert_eq!(result.mods[0].value, ModValue::Bool(true));
-    assert_eq!(result.mods[0].tags.len(), 1);
+    assert_eq!(
+        result.mods[0].tags,
+        vec![ModTag::condition("CriticalStrike")]
+    );
+    let frozen = parse_mod("Hits ignore non-negative Elemental Resistances of Frozen Enemies");
+    assert_eq!(frozen.unparsed_remainder, None);
+    assert_eq!(
+        frozen.mods[0].tags,
+        vec![ModTag::ActorCondition {
+            actor: Some("enemy".to_owned()),
+            var: Some("Frozen".to_owned()),
+            neg: false,
+        }]
+    );
 }
 
 #[test]

@@ -26,7 +26,7 @@ const MINION_LIMITS: [&str; 10] = [
 /// Records the minion limit of a skill that summons minions (`CalcPerform.lua:1351-1353`). The
 /// first skill of each limit type wins, as upstream counts each type once.
 pub(in crate::calc) fn collect_minion_limits(
-    env: &Env,
+    player_db: &ModDB<'_>,
     skill_mods: &[Mod],
     skill_db: &ModDB<'_>,
     cfg: &EvalConfig,
@@ -40,7 +40,7 @@ pub(in crate::calc) fn collect_minion_limits(
             continue;
         }
         let base = skill_db.sum(ModType::Base, &[name], cfg);
-        let limit = if let Some(ModValue::Number(value)) = env.db.override_val(&[name], cfg) {
+        let limit = if let Some(ModValue::Number(value)) = player_db.override_val(&[name], cfg) {
             value
         } else {
             let scaled = base
@@ -122,5 +122,34 @@ pub(in crate::calc) fn resolve_player_multipliers(env: &Env, mods: &mut [Mod]) {
             };
         }
         m.value = ModValue::Number(scaled);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn limits_of(player: &[Mod], skill: &[Mod]) -> MinionLimits {
+        let mut player_db = ModDB::new();
+        player_db.add_list(player);
+        let mut skill_db = ModDB::with_parent(&player_db);
+        skill_db.add_list(skill);
+        let mut limits = MinionLimits::new();
+        collect_minion_limits(
+            &player_db,
+            skill,
+            &skill_db,
+            &EvalConfig::default(),
+            &mut limits,
+        );
+        limits
+    }
+
+    #[test]
+    fn a_global_player_limit_does_not_make_a_skill_a_summoner() {
+        let limit = [Mod::number("ActiveZombieLimit", ModType::Base, 3.0)];
+        assert!(limits_of(&limit, &[]).is_empty());
+        let summoner = limits_of(&[], &limit);
+        assert_eq!(summoner.get("ActiveZombieLimit"), Some(&3.0));
     }
 }

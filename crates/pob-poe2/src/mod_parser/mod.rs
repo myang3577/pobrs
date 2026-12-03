@@ -4,11 +4,11 @@
 //! Special lines, skill names, per-stat tags, and most conditions are not ported yet. A line the
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
-mod ailment_names;
+mod ailment_and_charge_names;
 mod cache;
 mod condition_tables;
+mod cost;
 mod defence;
-mod flask_charge_names;
 mod forms;
 mod gem_level;
 mod on_kill;
@@ -24,10 +24,9 @@ use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag, StatThresholdTag,
 };
 
-use ailment_names::AILMENT_NAMES;
+use ailment_and_charge_names::{AILMENT_NAMES, FLASK_CHARGE_NAMES};
 pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
-use flask_charge_names::FLASK_CHARGE_NAMES;
 use forms::{Form, Parsed, parse_form};
 use gem_level::parse_gem_level_line;
 pub(crate) use gem_level::with_requirement_types;
@@ -59,6 +58,28 @@ impl ParseResult {
     }
 }
 
+/// Parses the text after `non-channelling spells `. `have` and `deal` make the modifier need a
+/// spell hit (`ModParser.lua:1343-1344`).
+fn parse_non_channelling_spells(rest: &str) -> Option<ParseResult> {
+    let (rest, needs_spell) = ["have ", "deal "]
+        .iter()
+        .find_map(|verb| rest.strip_prefix(verb))
+        .map_or((rest, false), |rest| (rest, true));
+    let mut result = build_mods(parse_form(rest)?);
+    for m in &mut result.mods {
+        if needs_spell {
+            m.flags = ModFlags::from_bits(m.flags.bits() | ModFlags::SPELL.bits());
+        } else {
+            m.keyword_flags |= KeywordFlags::SPELL;
+        }
+        m.tags.push(ModTag::SkillType {
+            skill_type: skill_type_id("Channel"),
+            neg: true,
+        });
+    }
+    Some(result)
+}
+
 /// Parses lines that start with a skill scope, such as `attacks have` (`ModParser.lua:1342`).
 fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
     if let Some(rest) = lower.strip_prefix("attacks have ") {
@@ -81,6 +102,9 @@ fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
             m.tags.push(ModTag::multiplier("RageEffect"));
         }
         return Some(result);
+    }
+    if let Some(rest) = lower.strip_prefix("non-channelling spells ") {
+        return parse_non_channelling_spells(rest);
     }
     let (rest, neg) = match lower.strip_prefix("non-channelling skills have ") {
         Some(rest) => (rest, true),
