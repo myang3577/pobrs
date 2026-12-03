@@ -194,6 +194,23 @@ fn parse_ailment_immunity(lower: &str) -> Option<ParseResult> {
     })
 }
 
+/// Parses `leech life #% faster|slower` (`ModParser.lua:2418-2419`).
+fn parse_leech_life_speed(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("leech life ")?;
+    let (num, sign) = rest
+        .strip_suffix("% faster")
+        .map(|num| (num, 1.0))
+        .or_else(|| rest.strip_suffix("% slower").map(|num| (num, -1.0)))?;
+    Some(ParseResult {
+        mods: vec![Mod::number(
+            "LifeLeechRate",
+            ModType::Inc,
+            sign * num.parse::<f64>().ok()?,
+        )],
+        unparsed_remainder: None,
+    })
+}
+
 /// Dispatches all defence-specific line parsers.
 pub(super) fn parse_defence_line(lower: &str) -> Option<ParseResult> {
     parse_defend_with_armour(lower)
@@ -202,4 +219,5 @@ pub(super) fn parse_defence_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_extra_ailment_threshold(lower))
         .or_else(|| parse_ignore_non_negative_resistance(lower))
         .or_else(|| parse_ailment_immunity(lower))
+        .or_else(|| parse_leech_life_speed(lower))
 }

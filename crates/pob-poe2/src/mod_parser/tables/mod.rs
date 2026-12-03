@@ -218,6 +218,76 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["Speed", "WarcrySpeed", "TotemPlacementSpeed"]),
     ),
     ("totem placement speed", n(&["TotemPlacementSpeed"])),
+    ("life leeched per second", n(&["LifeLeechRate"])),
+    ("mana leeched per second", n(&["ManaLeechRate"])),
+    (
+        "total recovery per second from life leech",
+        n(&["LifeLeechRate"]),
+    ),
+    ("recovery per second from life leech", n(&["LifeLeechRate"])),
+    (
+        "total recovery per second from energy shield leech",
+        n(&["EnergyShieldLeechRate"]),
+    ),
+    (
+        "recovery per second from energy shield leech",
+        n(&["EnergyShieldLeechRate"]),
+    ),
+    (
+        "total recovery per second from mana leech",
+        n(&["ManaLeechRate"]),
+    ),
+    ("recovery per second from mana leech", n(&["ManaLeechRate"])),
+    (
+        "total recovery per second from life, mana, or energy shield leech",
+        n(&["LifeLeechRate", "ManaLeechRate", "EnergyShieldLeechRate"]),
+    ),
+    (
+        "maximum recovery per life leech",
+        n(&["MaxLifeLeechInstance"]),
+    ),
+    (
+        "maximum recovery per energy shield leech",
+        n(&["MaxEnergyShieldLeechInstance"]),
+    ),
+    (
+        "maximum recovery per mana leech",
+        n(&["MaxManaLeechInstance"]),
+    ),
+    (
+        "maximum total recovery per second from life leech",
+        n(&["MaxLifeLeechRate"]),
+    ),
+    (
+        "maximum total life recovery per second from leech",
+        n(&["MaxLifeLeechRate"]),
+    ),
+    (
+        "maximum total recovery per second from energy shield leech",
+        n(&["MaxEnergyShieldLeechRate"]),
+    ),
+    (
+        "maximum total energy shield recovery per second from leech",
+        n(&["MaxEnergyShieldLeechRate"]),
+    ),
+    (
+        "maximum total recovery per second from mana leech",
+        n(&["MaxManaLeechRate"]),
+    ),
+    (
+        "maximum total mana recovery per second from leech",
+        n(&["MaxManaLeechRate"]),
+    ),
+    (
+        "maximum total life, mana and energy shield recovery per second from leech",
+        n(&[
+            "MaxLifeLeechRate",
+            "MaxManaLeechRate",
+            "MaxEnergyShieldLeechRate",
+        ]),
+    ),
+    ("amount of mana leeched", n(&["MaxManaLeechRate"])),
+    ("amount of life leeched", n(&["MaxLifeLeechRate"])),
     (
         "warcry speed",
         NameEntry {
