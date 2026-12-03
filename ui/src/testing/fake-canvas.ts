@@ -31,6 +31,7 @@ function noop(): void {
 class FakePath2D {
   moveTo = noop;
   lineTo = noop;
+  arc = noop;
 }
 
 /** Replaces `Path2D` and `getContext`. The setup file restores the spies after each test. */

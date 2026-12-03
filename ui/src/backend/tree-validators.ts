@@ -5,6 +5,7 @@ import type {
   MasteryEffectView,
   NodeDiffPreview,
   StatDelta,
+  TreeArcView,
   TreeGraphView,
   TreeJewelSocketView,
   TreeNodeKind,
@@ -83,12 +84,32 @@ function parseEdge(value: unknown, command: string, index: number): readonly [nu
   return [from, to];
 }
 
+function parseTreeArc(value: unknown, command: string, index: number): TreeArcView {
+  const obj = expectRecord(value, command, `arcs[${index}]`);
+  return {
+    from: expectNumber(obj, "from", command),
+    radius: expectNumber(obj, "radius", command),
+    to: expectNumber(obj, "to", command),
+    x: expectNumber(obj, "x", command),
+    y: expectNumber(obj, "y", command),
+  };
+}
+
+function parseArcs(obj: JsonObject, command: string): readonly TreeArcView[] {
+  if (obj["arcs"] === undefined) {
+    return [];
+  }
+  return expectArray(obj, "arcs", command).map((arc, idx) => parseTreeArc(arc, command, idx));
+}
+
 function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
   if (value === null || value === undefined) {
     return undefined;
   }
   const obj = expectRecord(value, command, "response");
   return {
+    // An older backend sends no arcs. Its edges draw as straight lines.
+    arcs: parseArcs(obj, command),
     edges: expectArray(obj, "edges", command).map((edge, idx) => parseEdge(edge, command, idx)),
     nodes: expectArray(obj, "nodes", command).map((node, idx) =>
       parseTreeNodeView(node, command, idx),

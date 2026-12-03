@@ -128,7 +128,18 @@ function demoTree(game: Game): TreeGraphView {
     node.id,
     nodes[(index + 1) % nodes.length]?.id ?? node.id,
   ]);
-  return { edges, nodes, version: TREE_VERSIONS[game] };
+  // The ring is one orbit around the origin. The ascendancy node joins by straight lines.
+  const ringNodes = new Set(nodes.filter((node) => !node.ascendancy).map((node) => node.id));
+  const arcs = edges
+    .filter(([from, to]) => ringNodes.has(from) && ringNodes.has(to))
+    .map(([from, to]) => ({
+      from: Math.min(from, to),
+      radius: 400,
+      to: Math.max(from, to),
+      x: 0,
+      y: 0,
+    }));
+  return { arcs, edges, nodes, version: TREE_VERSIONS[game] };
 }
 
 function demoBuild(game: Game, evaluated: boolean): BuildView {

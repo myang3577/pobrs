@@ -5,15 +5,15 @@ mod build_view;
 mod edit;
 mod gems;
 mod import_summary;
-mod saved_builds;
+mod persist;
 mod tree_view;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use pob_app::{
-    AppState, AppStatus, GameBundle, SavedBuildsStore, UnifiedCalcOutput, evaluate_build,
-};
+use persist::saved_builds;
+use persist::settings::{DesktopStatus, SettingsStore};
+use pob_app::{AppState, SavedBuildsStore, UnifiedCalcOutput, evaluate_build};
 use pob_core::Game;
 use tauri::{Manager, State};
 
@@ -27,6 +27,7 @@ pub use tree_view::TreeGraphView;
 pub struct DesktopState {
     session: Arc<Mutex<AppState>>,
     builds: SavedBuildsStore,
+    settings: SettingsStore,
 }
 
 /// Offloads blocking desktop state work onto Tauri's blocking thread pool.
@@ -68,12 +69,13 @@ fn view_of(state: &AppState) -> Result<Option<BuildView>, String> {
 
 impl DesktopState {
     /// Creates a new desktop state initialized to Path of Exile 1. Saved builds live in
-    /// `builds_dir`.
+    /// `builds_dir`. Settings live in the file `settings_path`.
     #[must_use]
-    pub fn new(builds_dir: PathBuf) -> Self {
+    pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
         Self {
             session: Arc::default(),
             builds: SavedBuildsStore::new(builds_dir),
+            settings: SettingsStore::open(settings_path),
         }
     }
 
@@ -81,14 +83,6 @@ impl DesktopState {
         self.session
             .lock()
             .map_err(|_| "application session lock poisoned".to_owned())
-    }
-
-    fn status(&self) -> Result<AppStatus, String> {
-        Ok(self.lock()?.status())
-    }
-
-    fn switch_game(&self, game: Game) -> Result<AppStatus, String> {
-        Ok(self.lock()?.switch_game(game))
     }
 
     fn import_build(&self, input: &str) -> Result<BuildImportSummary, String> {
@@ -102,23 +96,15 @@ impl DesktopState {
     fn build_view(&self) -> Result<Option<BuildView>, String> {
         view_of(&*self.lock()?)
     }
-
-    fn load_game_data(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {
-        // Load before locking: reading the data files is slow.
-        let bundle = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
-        let mut state = self.lock()?;
-        state.load_bundle(bundle);
-        Ok(state.status())
-    }
 }
 
 #[tauri::command]
-async fn get_app_status(state: State<'_, DesktopState>) -> Result<AppStatus, String> {
+async fn get_app_status(state: State<'_, DesktopState>) -> Result<DesktopStatus, String> {
     run_blocking(state, DesktopState::status).await
 }
 
 #[tauri::command]
-async fn switch_game(game: Game, state: State<'_, DesktopState>) -> Result<AppStatus, String> {
+async fn switch_game(game: Game, state: State<'_, DesktopState>) -> Result<DesktopStatus, String> {
     run_blocking(state, move |desktop| desktop.switch_game(game)).await
 }
 
@@ -135,7 +121,7 @@ async fn load_game_data(
     game: Game,
     dir: String,
     state: State<'_, DesktopState>,
-) -> Result<AppStatus, String> {
+) -> Result<DesktopStatus, String> {
     run_blocking(state, move |desktop| {
         desktop.load_game_data(game, Path::new(&dir))
     })
@@ -155,8 +141,10 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
 pub fn run() -> Result<(), tauri::Error> {
     tauri::Builder::default()
         .setup(|app| {
-            let builds_dir = app.path().app_data_dir()?.join("builds");
-            app.manage(DesktopState::new(builds_dir));
+            let data_dir = app.path().app_data_dir()?;
+            let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
+            state.restore_data_dirs();
+            app.manage(state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -215,14 +203,14 @@ mod base_items_tests;
 mod edit_tests;
 #[cfg(test)]
 mod gems_tests;
-#[cfg(test)]
-mod history_tests;
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
     use serde_json::json;
+
+    use pob_app::GameBundle;
 
     use super::*;
     use crate::build_view::ConfigKind;
@@ -296,10 +284,10 @@ mod tests {
         let state = test_state();
         let initial = state.status();
         assert!(initial.is_ok());
-        assert_eq!(initial.map(|s| s.active_game), Ok(Game::Poe1));
+        assert_eq!(initial.map(|s| s.status.active_game), Ok(Game::Poe1));
 
         let switched = state.switch_game(Game::Poe2);
-        assert_eq!(switched.map(|s| s.active_game), Ok(Game::Poe2));
+        assert_eq!(switched.map(|s| s.status.active_game), Ok(Game::Poe2));
     }
 
     #[test]
@@ -318,7 +306,7 @@ mod tests {
                 warnings: Vec::new(),
             })
         );
-        assert_eq!(state.status().map(|s| s.active_game), Ok(Game::Poe2));
+        assert_eq!(state.status().map(|s| s.status.active_game), Ok(Game::Poe2));
     }
 
     #[test]
@@ -326,7 +314,7 @@ mod tests {
         let state = test_state();
         let err = state.import_build("not a build");
         assert!(err.is_err_and(|message| message.contains("share code")));
-        assert_eq!(state.status().map(|s| s.active_game), Ok(Game::Poe1));
+        assert_eq!(state.status().map(|s| s.status.active_game), Ok(Game::Poe1));
     }
 
     #[test]
@@ -419,7 +407,10 @@ mod tests {
 
     /// A state whose saved builds directory is never created.
     pub(super) fn test_state() -> DesktopState {
-        DesktopState::new(std::env::temp_dir().join("pobrs-unused-builds"))
+        DesktopState::new(
+            std::env::temp_dir().join("pobrs-unused-builds"),
+            std::env::temp_dir().join("pobrs-unused-settings.json"),
+        )
     }
 
     pub(super) fn loaded_state() -> Result<DesktopState, Box<dyn std::error::Error>> {

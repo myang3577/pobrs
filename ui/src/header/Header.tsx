@@ -18,6 +18,8 @@ import { useState } from "react";
 
 interface HeaderProps {
   readonly status: AppStatus | undefined;
+  /** `true` when the app runs on the demo backend and not on the Rust engine. */
+  readonly isMock: boolean;
   readonly build: BuildView | undefined;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
@@ -45,6 +47,7 @@ function buildBadge(
 /** Title, game switcher, build badge, inline character editors, data status, and actions. */
 function Header({
   status,
+  isMock,
   build,
   edits,
   savedBuilds,
@@ -82,6 +85,14 @@ function Header({
             </button>
           ))}
         </div>
+        {isMock && (
+          <span
+            className="badge warn mock-badge"
+            title="Demo data in the browser. The desktop app (task dev:desktop) uses the real Rust calculations and passive trees."
+          >
+            Mock Data
+          </span>
+        )}
         {badge !== "" && <span className="badge build-badge">{badge}</span>}
         <span className={`badge data-status ${data.className}`}>Game data: {data.label}</span>
         <HeaderActions

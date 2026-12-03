@@ -41,6 +41,7 @@ function App({ client }: AppProps): JSX.Element {
     <div className="app-shell">
       <Header
         status={workbench.status}
+        isMock={backend.isMock}
         build={build}
         edits={workbench.edits}
         savedBuilds={workbench.savedBuilds}

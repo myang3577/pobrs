@@ -13,12 +13,15 @@ import { useState } from "react";
 interface DataDirFormProps {
   readonly game: Game;
   readonly loaded: boolean;
+  /** The directory that an earlier launch loaded. It fills the input until the user types. */
+  readonly rememberedDir: string | undefined;
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
 }
 
 /** Directory input and load button for the game data of one game. */
-function DataDirForm({ game, loaded, onLoadData }: DataDirFormProps): JSX.Element {
-  const [dir, setDir] = useState("");
+function DataDirForm({ game, loaded, rememberedDir, onLoadData }: DataDirFormProps): JSX.Element {
+  const [typedDir, setTypedDir] = useState<string>();
+  const dir = typedDir ?? rememberedDir ?? "";
   const label = GAME_LABELS[game];
   const badge = statusBadge(loaded, "Loaded", "Not Loaded");
   return (
@@ -36,7 +39,7 @@ function DataDirForm({ game, loaded, onLoadData }: DataDirFormProps): JSX.Elemen
           value={dir}
           placeholder="/path/to/exported/data"
           onChange={(event) => {
-            setDir(event.target.value);
+            setTypedDir(event.target.value);
           }}
         />
       </label>

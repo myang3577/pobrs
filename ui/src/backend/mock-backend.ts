@@ -74,6 +74,8 @@ interface MockState {
   activeGame: Game;
   build: BuildView | undefined;
   readonly loaded: Set<Game>;
+  /** The data directories that loaded, as the desktop app remembers them. */
+  readonly dirs: Map<Game, string>;
   readonly history: MockHistory;
 }
 
@@ -126,6 +128,8 @@ function statusOf(state: MockState): AppStatus {
           },
     active_game: state.activeGame,
     loaded_games: [...state.loaded],
+    poe1_data_dir: state.dirs.get("poe1") ?? null,
+    poe2_data_dir: state.dirs.get("poe2") ?? null,
     poe1: { game: "poe1", target_tree_version: TREE_VERSIONS.poe1, upstream_repo: UPSTREAM.poe1 },
     poe2: { game: "poe2", target_tree_version: TREE_VERSIONS.poe2, upstream_repo: UPSTREAM.poe2 },
   };
@@ -148,6 +152,7 @@ function loadInto(state: MockState, game: Game, dir: string): AppStatus {
     throw new Error("data directory is empty");
   }
   state.loaded.add(game);
+  state.dirs.set(game, dir.trim());
   if (state.build?.game === game) {
     state.build = demoBuild(game, true);
     clearHistory(state.history);
@@ -163,10 +168,12 @@ function createMockClient(): IpcClient {
   const state: MockState = {
     activeGame: "poe1",
     build: undefined,
+    dirs: new Map(),
     history: createHistory(),
     loaded: new Set(),
   };
   return {
+    isMock: true,
     addGem: async (input) => applyEdit(state, (build) => addGem(build, input)),
     allocatePassiveNodes: async (nodeIds) =>
       applyEdit(state, (build) => allocateNodes(build, nodeIds)),

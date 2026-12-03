@@ -247,6 +247,10 @@ th button {
   color: var(--ok);
 }
 
+.badge.mock-badge {
+  cursor: help;
+}
+
 .badge.warn {
   border-color: var(--warn);
   color: var(--warn);

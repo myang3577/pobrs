@@ -1,9 +1,18 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import { clampTooltipPosition, findNodeAt, fitTransform, panBy, zoomAt } from "./tree-geometry";
+import type { TreeGraphView, TreeNodeView } from "../backend/types";
+import {
+  arcIndex,
+  arcKey,
+  arcSweep,
+  clampTooltipPosition,
+  findNodeAt,
+  fitTransform,
+  panBy,
+  zoomAt,
+} from "./tree-geometry";
 import { describe, expect, it } from "vitest";
-import type { TreeNodeView } from "../backend/types";
 
 function node(id: number, x: number, y: number): TreeNodeView {
   return {
@@ -81,5 +90,59 @@ describe("tree geometry", () => {
     );
     expect(smallContainer.left).toBe(8);
     expect(smallContainer.top).toBe(8);
+  });
+});
+
+describe("orbit arc geometry", () => {
+  const center = { x: 100, y: 100 };
+  function at(degrees: number): { x: number; y: number } {
+    const radius = 50;
+    return {
+      x: center.x + radius * Math.cos((degrees * Math.PI) / 180),
+      y: center.y + radius * Math.sin((degrees * Math.PI) / 180),
+    };
+  }
+
+  it("sweeps clockwise on screen for a short positive turn", () => {
+    const sweep = arcSweep(center, at(10), at(70));
+    expect(sweep.anticlockwise).toBe(false);
+    expect(sweep.startAngle).toBeCloseTo(Math.PI / 18);
+    expect(sweep.endAngle).toBeCloseTo((70 * Math.PI) / 180);
+  });
+
+  it("sweeps anticlockwise for a short negative turn", () => {
+    const sweep = arcSweep(center, at(70), at(10));
+    expect(sweep.anticlockwise).toBe(true);
+    expect(sweep.endAngle - sweep.startAngle).toBeCloseTo(-Math.PI / 3);
+  });
+
+  it("takes the shorter side across the angle wrap", () => {
+    const sweep = arcSweep(center, at(170), at(-170));
+    expect(sweep.anticlockwise).toBe(false);
+    expect(sweep.endAngle - sweep.startAngle).toBeCloseTo(Math.PI / 9);
+    const back = arcSweep(center, at(-170), at(170));
+    expect(back.anticlockwise).toBe(true);
+    expect(back.endAngle - back.startAngle).toBeCloseTo(-Math.PI / 9);
+  });
+
+  it("never sweeps more than half a circle", () => {
+    for (let degrees = -179; degrees < 180; degrees += 7) {
+      const sweep = arcSweep(center, at(0), at(degrees));
+      expect(Math.abs(sweep.endAngle - sweep.startAngle)).toBeLessThanOrEqual(Math.PI + 1e-9);
+    }
+  });
+
+  it("indexes arcs by edge key in either id order, once per graph", () => {
+    const graph: TreeGraphView = {
+      arcs: [{ from: 3, radius: 162, to: 9, x: 0, y: 0 }],
+      edges: [[3, 9]],
+      nodes: [],
+      version: "test",
+    };
+    const index = arcIndex(graph);
+    expect(index.get(arcKey(9, 3))?.radius).toBe(162);
+    expect(index.get(arcKey(3, 4))).toBeUndefined();
+    expect(arcIndex(graph)).toBe(index);
+    expect(arcIndex({ edges: [], nodes: [], version: "x" }).size).toBe(0);
   });
 });

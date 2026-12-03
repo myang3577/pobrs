@@ -72,7 +72,9 @@ function parseAppStatus(value: unknown, command: string): AppStatus {
     active_game: parseGameValue(obj["active_game"], command, "active_game"),
     loaded_games: loadedGames,
     poe1: parseGameInfo(obj["poe1"], command, "poe1"),
+    poe1_data_dir: expectNullableString(obj, "poe1_data_dir", command),
     poe2: parseGameInfo(obj["poe2"], command, "poe2"),
+    poe2_data_dir: expectNullableString(obj, "poe2_data_dir", command),
   };
 }
 

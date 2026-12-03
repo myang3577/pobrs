@@ -9,7 +9,7 @@
 import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COLORS } from "../tree/tree-draw";
+import { COLORS } from "../tree/draw/tree-draw";
 import type { FakeCanvas } from "./fake-canvas";
 import { TreeTab } from "../tree/TreeTab";
 import { createElement } from "react";

@@ -1,0 +1,172 @@
+//! Tests for remembered data directories and the automatic load at startup.
+
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use pob_core::Game;
+use pob_data_gen::default_tree_version;
+
+use super::settings::SettingsStore;
+use crate::DesktopState;
+use crate::tests::test_bundle_internal;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// A directory in the temp directory that the test removes at the end.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(name: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "pobrs_settings_{name}_{}_{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir)?;
+        Ok(Self(dir))
+    }
+
+    fn settings_file(&self) -> PathBuf {
+        self.0.join("app").join("settings.json")
+    }
+
+    fn state(&self) -> DesktopState {
+        DesktopState::new(self.0.join("builds"), self.settings_file())
+    }
+
+    /// A first launch that loads and remembers a data directory for each game.
+    fn remember_both_games(&self) -> TestResult {
+        self.write_game_data(Game::Poe1, "poe1")?;
+        self.write_game_data(Game::Poe2, "poe2")?;
+        let first = self.state();
+        first.load_game_data(Game::Poe1, &self.0.join("poe1"))?;
+        first.load_game_data(Game::Poe2, &self.0.join("poe2"))?;
+        Ok(())
+    }
+
+    /// Writes the game data files that `load_game_data` reads.
+    fn write_game_data(&self, game: Game, name: &str) -> TestResult {
+        let dir = self.0.join(name);
+        std::fs::create_dir_all(&dir)?;
+        let bundle = test_bundle_internal(game)?;
+        let tree = serde_json::to_vec(&bundle.tree)?;
+        std::fs::write(
+            dir.join(format!("tree-{game}-{}.json", default_tree_version(game))),
+            tree,
+        )?;
+        std::fs::write(
+            dir.join(format!("game-data-{game}.json")),
+            serde_json::to_vec(&bundle.data)?,
+        )?;
+        Ok(())
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        // Cleanup of a temp directory can fail without affecting the test result.
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn successful_load_is_remembered_in_status_and_file() -> TestResult {
+    let temp = TempDir::new("remember")?;
+    temp.write_game_data(Game::Poe1, "poe1")?;
+    let dir = temp.0.join("poe1");
+    let state = temp.state();
+
+    assert_eq!(state.status()?.poe1_data_dir, None);
+    let status = state.load_game_data(Game::Poe1, &dir)?;
+
+    assert_eq!(status.status.loaded_games, vec![Game::Poe1]);
+    assert_eq!(status.poe1_data_dir.as_deref(), dir.to_str());
+    assert_eq!(status.poe2_data_dir, None);
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(temp.settings_file())?)?;
+    assert_eq!(file["poe1_data_dir"], dir.to_str().unwrap_or_default());
+    assert_eq!(file["poe2_data_dir"], serde_json::Value::Null);
+    Ok(())
+}
+
+#[test]
+fn failed_load_is_not_remembered() -> TestResult {
+    let temp = TempDir::new("failed")?;
+    let state = temp.state();
+
+    assert!(
+        state
+            .load_game_data(Game::Poe2, &temp.0.join("missing"))
+            .is_err()
+    );
+    assert_eq!(state.status()?.poe2_data_dir, None);
+    assert!(!temp.settings_file().exists());
+    Ok(())
+}
+
+#[test]
+fn settings_round_trip_across_restarts() -> TestResult {
+    let temp = TempDir::new("round_trip")?;
+    temp.remember_both_games()?;
+
+    let second = temp.state();
+    let status = second.status()?;
+    assert_eq!(
+        status.poe1_data_dir.as_deref(),
+        temp.0.join("poe1").to_str()
+    );
+    assert_eq!(
+        status.poe2_data_dir.as_deref(),
+        temp.0.join("poe2").to_str()
+    );
+    assert!(
+        status.status.loaded_games.is_empty(),
+        "nothing loads before restore"
+    );
+    Ok(())
+}
+
+#[test]
+fn startup_restore_loads_remembered_directories() -> TestResult {
+    let temp = TempDir::new("restore")?;
+    temp.remember_both_games()?;
+
+    let second = temp.state();
+    second.restore_data_dirs();
+
+    assert_eq!(
+        second.status()?.status.loaded_games,
+        vec![Game::Poe1, Game::Poe2]
+    );
+    Ok(())
+}
+
+#[test]
+fn startup_restore_ignores_moved_directories() -> TestResult {
+    let temp = TempDir::new("moved")?;
+    temp.remember_both_games()?;
+    std::fs::remove_dir_all(temp.0.join("poe1"))?;
+
+    let second = temp.state();
+    second.restore_data_dirs();
+
+    let status = second.status()?;
+    assert_eq!(status.status.loaded_games, vec![Game::Poe2]);
+    assert_eq!(
+        status.poe1_data_dir.as_deref(),
+        temp.0.join("poe1").to_str(),
+        "the stale path stays, so the form can show it"
+    );
+    Ok(())
+}
+
+#[test]
+fn invalid_settings_file_gives_defaults() -> TestResult {
+    let temp = TempDir::new("invalid")?;
+    std::fs::create_dir_all(temp.settings_file().parent().ok_or("no parent")?)?;
+    std::fs::write(temp.settings_file(), "{ not json")?;
+
+    let store = SettingsStore::open(temp.settings_file());
+    assert_eq!(store.snapshot().data_dir(Game::Poe1), None);
+    temp.state().restore_data_dirs();
+    Ok(())
+}

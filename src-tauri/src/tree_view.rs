@@ -92,6 +92,22 @@ pub struct TreeNodeView {
     pub mastery_effects: Vec<MasteryEffectView>,
 }
 
+/// A circular arc that draws an edge between two nodes of the same group and orbit. The arc
+/// follows the orbit circle, around the group centre, instead of the straight chord.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TreeArcView {
+    /// Lower node id of the edge.
+    pub from: u32,
+    /// Higher node id of the edge.
+    pub to: u32,
+    /// X coordinate of the group centre in tree units.
+    pub x: f64,
+    /// Y coordinate of the group centre in tree units.
+    pub y: f64,
+    /// Orbit radius in tree units.
+    pub radius: f64,
+}
+
 /// Passive tree graph.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TreeGraphView {
@@ -101,6 +117,8 @@ pub struct TreeGraphView {
     pub nodes: Vec<TreeNodeView>,
     /// Edges as `[from_id, to_id]`. Each pair appears once.
     pub edges: Vec<[u32; 2]>,
+    /// Edges that draw as orbit arcs. Each one matches an entry of `edges`.
+    pub arcs: Vec<TreeArcView>,
 }
 
 fn orbit_angle(slots: u32, index: u32) -> f64 {
@@ -115,12 +133,24 @@ fn orbit_angle(slots: u32, index: u32) -> f64 {
     )
 }
 
-fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
-    let orbit = node.orbit.unwrap_or(0) as usize;
-    let (radii, slots): (&[f64], &[u32]) = match game {
+fn orbit_tables(game: Game) -> (&'static [f64], &'static [u32]) {
+    match game {
         Game::Poe1 => (&POE1_ORBIT_RADII, &POE1_SKILLS_PER_ORBIT),
         Game::Poe2 => (&POE2_ORBIT_RADII, &POE2_SKILLS_PER_ORBIT),
-    };
+    }
+}
+
+fn orbit_radius(game: Game, orbit: u32) -> f64 {
+    orbit_tables(game)
+        .0
+        .get(orbit as usize)
+        .copied()
+        .unwrap_or(0.0)
+}
+
+fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
+    let orbit = node.orbit.unwrap_or(0) as usize;
+    let (radii, slots) = orbit_tables(game);
     let radius = radii.get(orbit).copied().unwrap_or(0.0);
     let slot_count = slots.get(orbit).copied().unwrap_or(1);
     let angle = orbit_angle(slot_count, node.orbit_index.unwrap_or(0));
@@ -128,6 +158,35 @@ fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
         radius.mul_add(angle.sin(), group.x),
         radius.mul_add(-angle.cos(), group.y),
     )
+}
+
+/// The arc of an edge, when both nodes share a group and an orbit around it. Upstream draws
+/// those edges along the orbit. Edges that link an ascendancy to the main tree stay straight.
+fn edge_arc(
+    game: Game,
+    groups: &HashMap<u32, &TreeGroup>,
+    first: &TreeNode,
+    second: &TreeNode,
+) -> Option<TreeArcView> {
+    let (group_id, orbit) = (first.group_id?, first.orbit?);
+    if second.group_id != Some(group_id)
+        || second.orbit != Some(orbit)
+        || first.ascendancy_name != second.ascendancy_name
+    {
+        return None;
+    }
+    let radius = orbit_radius(game, orbit);
+    if radius <= 0.0 {
+        return None;
+    }
+    let group = groups.get(&group_id)?;
+    Some(TreeArcView {
+        from: first.id.min(second.id),
+        to: first.id.max(second.id),
+        x: group.x,
+        y: group.y,
+        radius,
+    })
 }
 
 /// Builds the graph. Nodes without a group (proxy nodes) are left out, with their edges.
@@ -178,10 +237,16 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         .collect();
     edges.sort_unstable();
     edges.dedup();
+    let by_id: HashMap<u32, &TreeNode> = tree.nodes.iter().map(|n| (n.id, n)).collect();
+    let arcs = edges
+        .iter()
+        .filter_map(|[a, b]| edge_arc(tree.game, &groups, by_id.get(a)?, by_id.get(b)?))
+        .collect();
     TreeGraphView {
         version: tree.tree_version.clone(),
         nodes,
         edges,
+        arcs,
     }
 }
 
@@ -208,4 +273,92 @@ pub(crate) async fn get_tree_viewport_data(
     state: State<'_, DesktopState>,
 ) -> Result<Option<TreeGraphView>, String> {
     run_blocking(state, move |desktop| desktop.tree_viewport_data(game)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn node(
+        id: u32,
+        group: Option<u32>,
+        orbit: u32,
+        ascendancy: Option<&str>,
+    ) -> serde_json::Value {
+        json!({
+            "id": id, "name": format!("N{id}"), "kind": "normal",
+            "ascendancy_name": ascendancy, "class_start_index": null,
+            "group_id": group, "orbit": group.map(|_| orbit), "orbit_index": 0,
+            "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
+        })
+    }
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    fn tree_with(
+        nodes: &[serde_json::Value],
+        edges: &[[u32; 2]],
+    ) -> Result<PassiveTreeData, serde_json::Error> {
+        let mut nodes = nodes.to_vec();
+        for [from, to] in edges {
+            for entry in &mut nodes {
+                if entry["id"] == *from {
+                    entry["out_edges"] = json!([to]);
+                }
+                if entry["id"] == *to {
+                    entry["in_edges"] = json!([from]);
+                }
+            }
+        }
+        serde_json::from_value(json!({
+            "game": "poe1", "tree_version": "test", "upstream_commit": "test",
+            "classes": [],
+            "groups": [
+                {"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 2], "nodes": []},
+                {"id": 8, "x": 900.0, "y": 900.0, "orbits": [0, 2], "nodes": []}
+            ],
+            "nodes": nodes
+        }))
+    }
+
+    #[test]
+    fn same_group_and_orbit_edges_become_arcs_around_the_group_centre() -> TestResult {
+        let tree = tree_with(
+            &[node(2, Some(7), 2, None), node(1, Some(7), 2, None)],
+            &[[2, 1]],
+        )?;
+        let graph = tree_graph_view(&tree);
+        assert_eq!(graph.edges, vec![[1, 2]]);
+        assert_eq!(
+            graph.arcs,
+            vec![TreeArcView {
+                from: 1,
+                to: 2,
+                x: 100.0,
+                y: 200.0,
+                radius: 162.0
+            }]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn straight_edges_have_no_arc() -> TestResult {
+        let tree = tree_with(
+            &[
+                node(1, Some(7), 2, None),
+                node(2, Some(8), 2, None),
+                node(3, Some(7), 0, None),
+                node(4, Some(7), 0, None),
+                node(5, Some(7), 2, Some("Juggernaut")),
+            ],
+            &[[1, 2], [3, 4], [1, 5]],
+        )?;
+        let graph = tree_graph_view(&tree);
+        assert_eq!(graph.edges.len(), 3);
+        assert!(graph.arcs.is_empty(), "{:?}", graph.arcs);
+        Ok(())
+    }
 }
