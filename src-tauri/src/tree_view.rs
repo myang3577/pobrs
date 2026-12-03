@@ -86,6 +86,8 @@ pub struct TreeNodeView {
     pub kind: TreeNodeKind,
     /// Whether the node belongs to an ascendancy.
     pub ascendancy: bool,
+    /// Name of the ascendancy that the node belongs to.
+    pub ascendancy_name: Option<String>,
     /// Stat lines.
     pub stats: Vec<String>,
     /// Mastery effects offered by this node. Empty for non-mastery nodes and `PoE` 2.
@@ -217,6 +219,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 y,
                 kind: node.kind.into(),
                 ascendancy: node.ascendancy_name.is_some(),
+                ascendancy_name: node.ascendancy_name.clone(),
                 stats: node.stats.clone(),
                 mastery_effects,
             })

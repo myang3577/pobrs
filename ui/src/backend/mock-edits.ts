@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
 import type { ChoiceOption } from "../header/game-metadata";
+import { updateGroup } from "./mock-build/skill-groups";
 import { upsertBy } from "./mock-build/items";
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
@@ -113,27 +114,11 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
   return { ...build, main_socket_group: mainSocketGroup };
 }
 
-function updateGroup(
-  build: BuildView,
-  groupIndex: number,
-  update: (group: SkillGroupView) => SkillGroupView,
-): BuildView {
-  if (build.skills[groupIndex] === undefined) {
-    throw new Error(`skill group ${groupIndex} not found in the active build`);
-  }
-  const skills = build.skills.map((group, index) => {
-    if (index === groupIndex) {
-      return update(group);
-    }
-    return group;
-  });
-  return { ...build, skills };
-}
-
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const nextGroup: SkillGroupView = {
     enabled: true,
     gems: [],
+    imbued_support: null,
     include_in_full_dps: false,
     label: normalizeOptional(label),
     slot: normalizeOptional(slot),
@@ -286,3 +271,4 @@ export {
   toggleGroup,
   updateGem,
 };
+export { setImbuedSupport } from "./mock-build/skill-groups";

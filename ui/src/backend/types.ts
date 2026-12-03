@@ -30,6 +30,15 @@ interface AppStatus {
   /** The data directory that an earlier launch loaded successfully, if any. */
   readonly poe1_data_dir: string | null;
   readonly poe2_data_dir: string | null;
+  /** Remembered data directories that did not load at startup. */
+  readonly restore_errors: readonly RestoreError[];
+}
+
+/** A remembered data directory that failed to load at startup. */
+interface RestoreError {
+  readonly game: Game;
+  readonly dir: string;
+  readonly message: string;
 }
 
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
@@ -48,6 +57,8 @@ interface SkillGroupView {
   readonly include_in_full_dps: boolean;
   readonly slot: string | null;
   readonly label: string | null;
+  /** Imbued support gem name. Only PoE 1 groups with a slot have one. */
+  readonly imbued_support: string | null;
   readonly gems: readonly GemView[];
 }
 
@@ -215,6 +226,8 @@ interface TreeNodeView {
   readonly kind: TreeNodeKind;
   /** Whether the node belongs to an ascendancy. */
   readonly ascendancy: boolean;
+  /** Name of the ascendancy of the node. Null for nodes of the main tree. */
+  readonly ascendancy_name: string | null;
   readonly stats: readonly string[];
   readonly mastery_effects: readonly MasteryEffectView[];
 }
@@ -339,6 +352,8 @@ interface IpcClient {
   removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
   setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
+  /** Sets or clears (`null`) the imbued support of a slotted PoE 1 skill group. */
+  setImbuedSupport: (groupIndex: number, imbuedSupport: string | null) => Promise<BuildView>;
   toggleSkillGroup: (groupIndex: number) => Promise<BuildView>;
   toggleGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   toggleFlask: (slot: string) => Promise<BuildView>;
@@ -383,6 +398,7 @@ export type {
   NamedSetSummary,
   NodeDiffPreview,
   SetBuildHeaderInput,
+  RestoreError,
   SetCharacterChoicesInput,
   SkillGroupView,
   StatDelta,

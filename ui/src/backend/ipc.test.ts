@@ -30,6 +30,7 @@ const VALID_STATUS = {
   loaded_games: [],
   poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },
   poe2: { game: "poe2", target_tree_version: "0_5", upstream_repo: "pob2" },
+  restore_errors: [],
 };
 
 const VALID_IMPORT = {
@@ -83,6 +84,7 @@ const VALID_TREE = {
   nodes: [
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 1,
       kind: "start",
       mastery_effects: [],
@@ -237,6 +239,8 @@ describe("ipc client", () => {
     await client.updateGem({ gemIndex: 1, groupIndex: 0, level: 21 });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, quality: 10 });
     await client.setSkillGroupFullDps(0, true);
+    await client.setImbuedSupport(0, "Arrogance");
+    await client.setImbuedSupport(0, null);
     await client.toggleSkillGroup(1);
     await client.toggleGem(1, 2);
     await client.removeGem(1, 2);
@@ -282,6 +286,8 @@ describe("ipc client", () => {
       ["update_gem", { gemIndex: 1, groupIndex: 0, level: 21 }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, quality: 10 }],
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
+      ["set_imbued_support", { groupIndex: 0, imbuedSupport: "Arrogance" }],
+      ["set_imbued_support", { groupIndex: 0, imbuedSupport: null }],
       ["toggle_skill_group", { groupIndex: 1 }],
       ["toggle_gem", { gemIndex: 2, groupIndex: 1 }],
       ["remove_gem", { gemIndex: 2, groupIndex: 1 }],

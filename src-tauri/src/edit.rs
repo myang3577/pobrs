@@ -14,6 +14,8 @@ mod history_tests;
 pub(crate) mod jewels;
 
 #[cfg(test)]
+mod imbued_tests;
+#[cfg(test)]
 mod jewels_tests;
 pub(crate) mod sets;
 #[cfg(test)]
@@ -189,6 +191,14 @@ impl DesktopState {
         include_in_full_dps: bool,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.set_skill_group_full_dps(group_index, include_in_full_dps))
+    }
+
+    pub(crate) fn set_imbued_support(
+        &self,
+        group_index: usize,
+        imbued_support: Option<String>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_imbued_support(group_index, imbued_support))
     }
 
     pub(crate) fn toggle_skill_group(&self, group_index: usize) -> Result<BuildView, String> {
@@ -453,6 +463,18 @@ pub(crate) async fn set_skill_group_full_dps(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.set_skill_group_full_dps(group_index, include_in_full_dps)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_imbued_support(
+    group_index: usize,
+    imbued_support: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_imbued_support(group_index, imbued_support)
     })
     .await
 }

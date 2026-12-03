@@ -28,6 +28,7 @@ import {
   setCharacterChoices,
   setConfig,
   setHeader,
+  setImbuedSupport,
   setMainSocketGroup,
   setSkillGroupFullDps,
   toggleGem,
@@ -130,6 +131,7 @@ function statusOf(state: MockState): AppStatus {
     loaded_games: [...state.loaded],
     poe1_data_dir: state.dirs.get("poe1") ?? null,
     poe2_data_dir: state.dirs.get("poe2") ?? null,
+    restore_errors: [],
     poe1: { game: "poe1", target_tree_version: TREE_VERSIONS.poe1, upstream_repo: UPSTREAM.poe1 },
     poe2: { game: "poe2", target_tree_version: TREE_VERSIONS.poe2, upstream_repo: UPSTREAM.poe2 },
   };
@@ -233,6 +235,8 @@ function createMockClient(): IpcClient {
       ),
     setTreeJewel: async (nodeId, itemId) =>
       applyEdit(state, (build) => setTreeJewel(build, nodeId, itemId)),
+    setImbuedSupport: async (groupIndex, imbuedSupport) =>
+      applyEdit(state, (build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
     setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
       applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleFlask: async (slot) => applyEdit(state, (build) => toggleFlask(build, slot)),

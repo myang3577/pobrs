@@ -1,3 +1,6 @@
+// Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
+/* oxlint-disable unicorn/no-null */
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
@@ -158,6 +161,7 @@ describe("passive tree mastery effect selector", () => {
         activeEffectId: undefined,
         node: {
           ascendancy: false,
+          ascendancy_name: null,
           id: 9,
           kind: "mastery",
           mastery_effects: [{ id: 901, stats: ["Repeated line", "Repeated line"] }],
@@ -182,6 +186,7 @@ describe("passive tree mastery effect selector", () => {
         activeEffectId: undefined,
         node: {
           ascendancy: false,
+          ascendancy_name: null,
           id: 9,
           kind: "mastery",
           mastery_effects: [],

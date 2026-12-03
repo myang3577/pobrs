@@ -4,7 +4,6 @@
 import type {
   AllocationCounts,
   AppStatus,
-  BaseItemOption,
   BuildImportSummary,
   BuildSummary,
   BuildView,
@@ -12,13 +11,11 @@ import type {
   ConfigView,
   ExportedBuild,
   GameInfo,
-  GemColor,
-  GemOption,
   GemView,
   ItemView,
   NamedSetSummary,
+  RestoreError,
   SkillGroupView,
-  UniqueItemOption,
 } from "./types";
 import {
   expectArray,
@@ -62,6 +59,15 @@ function parseBuildSummary(value: unknown, command: string): BuildSummary | null
   };
 }
 
+function parseRestoreError(value: unknown, command: string, index: number): RestoreError {
+  const obj = expectRecord(value, command, `restore_errors[${index}]`);
+  return {
+    dir: expectString(obj, "dir", command),
+    game: parseGameValue(obj["game"], command, `restore_errors[${index}].game`),
+    message: expectString(obj, "message", command),
+  };
+}
+
 function parseAppStatus(value: unknown, command: string): AppStatus {
   const obj = expectRecord(value, command, "response");
   const loadedGames = expectArray(obj, "loaded_games", command).map((entry, index) =>
@@ -75,6 +81,9 @@ function parseAppStatus(value: unknown, command: string): AppStatus {
     poe1_data_dir: expectNullableString(obj, "poe1_data_dir", command),
     poe2: parseGameInfo(obj["poe2"], command, "poe2"),
     poe2_data_dir: expectNullableString(obj, "poe2_data_dir", command),
+    restore_errors: expectArray(obj, "restore_errors", command).map((entry, index) =>
+      parseRestoreError(entry, command, index),
+    ),
   };
 }
 
@@ -110,6 +119,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
   return {
     enabled: expectBoolean(obj, "enabled", command),
     gems,
+    imbued_support: expectNullableString(obj, "imbued_support", command),
     include_in_full_dps: expectBoolean(obj, "include_in_full_dps", command),
     label: expectNullableString(obj, "label", command),
     slot: expectNullableString(obj, "slot", command),
@@ -225,58 +235,6 @@ function parseSavedBuildNames(value: unknown, command: string): readonly string[
   return value;
 }
 
-/** The entries of an array payload as records. `noun` is the singular name of an entry. */
-function expectRecords(
-  value: unknown,
-  command: string,
-  noun: string,
-): readonly Readonly<Record<string, unknown>>[] {
-  if (!Array.isArray(value)) {
-    throw invalidResponse(command, `expected an array of ${noun}s`);
-  }
-  return value.map((entry: unknown) => expectRecord(entry, command, noun));
-}
-
-function parseBaseItemOptions(value: unknown, command: string): readonly BaseItemOption[] {
-  return expectRecords(value, command, "base item").map((obj) => ({
-    default_slot: expectNullableString(obj, "default_slot", command),
-    item_type: expectString(obj, "item_type", command),
-    name: expectString(obj, "name", command),
-    req_level: expectNumber(obj, "req_level", command),
-    sub_type: expectNullableString(obj, "sub_type", command),
-  }));
-}
-
-function parseUniqueItemOptions(value: unknown, command: string): readonly UniqueItemOption[] {
-  return expectRecords(value, command, "unique item").map((obj) => ({
-    base_name: expectString(obj, "base_name", command),
-    default_slot: expectNullableString(obj, "default_slot", command),
-    item_type: expectString(obj, "item_type", command),
-    name: expectString(obj, "name", command),
-    raw: expectString(obj, "raw", command),
-  }));
-}
-
-const GEM_COLORS: readonly GemColor[] = ["dex", "int", "none", "str"];
-
-function parseGemOptions(value: unknown, command: string): readonly GemOption[] {
-  return expectRecords(value, command, "gem").map((obj) => {
-    const color = GEM_COLORS.find((candidate) => candidate === obj["color"]);
-    if (color === undefined) {
-      throw invalidResponse(command, "expected 'color' to be str, dex, int, or none");
-    }
-    return {
-      color,
-      default_level: expectNumber(obj, "default_level", command),
-      gem_id: expectString(obj, "gem_id", command),
-      is_support: expectBoolean(obj, "is_support", command),
-      name: expectString(obj, "name", command),
-      skill_id: expectString(obj, "skill_id", command),
-      tags: parseStringArray(obj, "tags", command),
-    };
-  });
-}
-
 function parseExportedBuild(value: unknown, command: string): ExportedBuild {
   const obj = expectRecord(value, command, "response");
   return {
@@ -287,13 +245,10 @@ function parseExportedBuild(value: unknown, command: string): ExportedBuild {
 
 export {
   parseAppStatus,
-  parseBaseItemOptions,
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
-  parseGemOptions,
   parseOptionalBuildView,
   parseSavedBuildNames,
-  parseUniqueItemOptions,
 };
 export { parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree-validators";

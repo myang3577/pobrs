@@ -1,3 +1,6 @@
+// Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
+/* oxlint-disable unicorn/no-null */
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
@@ -18,7 +21,16 @@ import { createElement } from "react";
 import { installFakeCanvas } from "../fake-canvas";
 
 function node(id: number, at: { x: number; y: number }, kind: TreeNodeView["kind"]): TreeNodeView {
-  return { ascendancy: false, id, kind, mastery_effects: [], name: `Node ${id}`, stats: [], ...at };
+  return {
+    ascendancy: false,
+    ascendancy_name: null,
+    id,
+    kind,
+    mastery_effects: [],
+    name: `Node ${id}`,
+    stats: [],
+    ...at,
+  };
 }
 
 function noop(): void {
@@ -33,9 +45,9 @@ const TREE: TreeGraphView = {
     node(3, { x: 0, y: 500 }, "normal"),
     node(4, { x: 0, y: -500 }, "start"),
     // Ascendancy nodes: one start node and two others.
-    { ...node(5, { x: 200, y: 200 }, "start"), ascendancy: true },
-    { ...node(6, { x: 300, y: 200 }, "notable"), ascendancy: true },
-    { ...node(7, { x: 400, y: 200 }, "normal"), ascendancy: true },
+    { ...node(5, { x: 200, y: 200 }, "start"), ascendancy: true, ascendancy_name: "Juggernaut" },
+    { ...node(6, { x: 300, y: 200 }, "notable"), ascendancy: true, ascendancy_name: "Juggernaut" },
+    { ...node(7, { x: 400, y: 200 }, "normal"), ascendancy: true, ascendancy_name: "Juggernaut" },
     node(8, { x: -300, y: -300 }, "normal"),
     // On the horizontal center line, and inside the canvas after a zoom in.
     node(9, { x: 500, y: 0 }, "normal"),

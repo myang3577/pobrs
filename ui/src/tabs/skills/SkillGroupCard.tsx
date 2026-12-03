@@ -7,10 +7,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AddGemInput, GemOption, SkillGroupView, UpdateGemInput } from "../../backend/types";
+import type {
+  AddGemInput,
+  Game,
+  GemOption,
+  SkillGroupView,
+  UpdateGemInput,
+} from "../../backend/types";
 import { AddGemForm } from "./AddGemForm";
 import type { GameList } from "../use-game-list";
 import { GemRow } from "./GemRow";
+import { ImbuedSupportField } from "./ImbuedSupportField";
 import type { JSX } from "react";
 import { statusBadge } from "../../status-badge";
 import { withKeys } from "../with-keys";
@@ -22,10 +29,15 @@ function groupTitle(group: SkillGroupView): string {
 interface SkillGroupCardProps {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
+  readonly game: Game;
   readonly gems: GameList<GemOption>;
   readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
+  readonly onSetImbuedSupport: (
+    groupIndex: number,
+    imbuedSupport: string | null,
+  ) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
@@ -36,10 +48,12 @@ interface SkillGroupCardProps {
 function SkillGroupCard({
   group,
   groupIndex,
+  game,
   gems,
   onToggleGroup,
   onToggleGem,
   onSetFullDps,
+  onSetImbuedSupport,
   onRemoveGroup,
   onAddGem,
   onRemoveGem,
@@ -88,6 +102,15 @@ function SkillGroupCard({
         </div>
       </div>
       <p className="muted">Slot: {group.slot ?? "None"}</p>
+      {game === "poe1" && group.slot !== null && (
+        <ImbuedSupportField
+          groupIndex={groupIndex}
+          groupTitle={title}
+          imbuedSupport={group.imbued_support}
+          gems={gems}
+          onSetImbuedSupport={onSetImbuedSupport}
+        />
+      )}
       <ul>
         {withKeys(group.gems, (gem) => gem.name_spec).map(({ key, item: gem }, gemIndex) => (
           <GemRow

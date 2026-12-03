@@ -16,6 +16,7 @@ import { installFakeCanvas } from "../../testing/fake-canvas";
 function node(id: number, kind: TreeNodeKind): TreeNodeView {
   return {
     ascendancy: false,
+    ascendancy_name: null,
     id,
     kind,
     mastery_effects: [],

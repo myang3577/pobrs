@@ -52,6 +52,8 @@ function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JS
           onToggleGroup={edits.handleToggleGroup}
           onToggleGem={edits.handleToggleGem}
           onSetFullDps={edits.handleSetSkillGroupFullDps}
+          onSetImbuedSupport={edits.handleSetImbuedSupport}
+          game={game}
           onRemoveGroup={edits.handleRemoveSkillGroup}
           onAddGem={edits.handleAddGem}
           onRemoveGem={edits.handleRemoveGem}

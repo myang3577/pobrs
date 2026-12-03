@@ -34,11 +34,40 @@ impl Settings {
     }
 }
 
-/// The settings file and an in-memory copy of it.
+/// A remembered data directory that did not load at startup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct RestoreError {
+    /// Game of the data directory.
+    pub(crate) game: Game,
+    /// The remembered data directory.
+    pub(crate) dir: String,
+    /// Why the directory did not load.
+    pub(crate) message: String,
+}
+
+/// The settings file, an in-memory copy of it, and the startup restore failures.
 #[derive(Debug, Clone)]
 pub(crate) struct SettingsStore {
     path: PathBuf,
     current: Arc<Mutex<Settings>>,
+    restore_errors: Arc<Mutex<Vec<RestoreError>>>,
+}
+
+/// Writes `bytes` to `path` so a crash never leaves a partial file: it writes a temporary file
+/// in the same directory, then renames it over `path`.
+fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut tmp_name = path
+        .file_name()
+        .ok_or_else(|| io::Error::other("settings path has no file name"))?
+        .to_owned();
+    tmp_name.push(".tmp");
+    let tmp = path.with_file_name(tmp_name);
+    let result = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
+    if result.is_err() {
+        // The write error is the one to report. A missing temporary file is fine.
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
 }
 
 impl SettingsStore {
@@ -52,6 +81,7 @@ impl SettingsStore {
         Self {
             path,
             current: Arc::new(Mutex::new(current)),
+            restore_errors: Arc::default(),
         }
     }
 
@@ -61,7 +91,22 @@ impl SettingsStore {
             .map_or_default(|settings| settings.clone())
     }
 
-    /// Remembers the data directory of `game` and writes the settings file.
+    pub(crate) fn restore_errors(&self) -> Vec<RestoreError> {
+        self.restore_errors
+            .lock()
+            .map_or_default(|errors| errors.clone())
+    }
+
+    /// Replaces the restore failure of `error.game`.
+    fn set_restore_error(&self, game: Game, error: Option<RestoreError>) {
+        if let Ok(mut errors) = self.restore_errors.lock() {
+            errors.retain(|old| old.game != game);
+            errors.extend(error);
+        }
+    }
+
+    /// Remembers the data directory of `game`. It writes the settings file only when the value
+    /// changes.
     pub(crate) fn remember_data_dir(&self, game: Game, dir: &Path) -> io::Result<()> {
         let dir = std::path::absolute(dir)?;
         let dir = dir
@@ -71,12 +116,15 @@ impl SettingsStore {
             .current
             .lock()
             .map_err(|_| io::Error::other("settings lock poisoned"))?;
+        if settings.data_dir(game) == Some(dir) {
+            return Ok(());
+        }
         let mut updated = settings.clone();
         *updated.data_dir_mut(game) = Some(dir.to_owned());
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&self.path, serde_json::to_vec_pretty(&updated)?)?;
+        write_atomic(&self.path, &serde_json::to_vec_pretty(&updated)?)?;
         *settings = updated;
         Ok(())
     }
@@ -92,21 +140,25 @@ pub(crate) struct DesktopStatus {
     pub(crate) poe1_data_dir: Option<String>,
     /// Remembered data directory of `PoE` 2.
     pub(crate) poe2_data_dir: Option<String>,
+    /// Remembered data directories that did not load at startup.
+    pub(crate) restore_errors: Vec<RestoreError>,
 }
 
 impl DesktopStatus {
-    pub(crate) fn new(status: AppStatus, settings: &Settings) -> Self {
+    pub(crate) fn new(status: AppStatus, store: &SettingsStore) -> Self {
+        let settings = store.snapshot();
         Self {
             status,
             poe1_data_dir: settings.data_dir(Game::Poe1).map(str::to_owned),
             poe2_data_dir: settings.data_dir(Game::Poe2).map(str::to_owned),
+            restore_errors: store.restore_errors(),
         }
     }
 }
 
 impl DesktopState {
     fn desktop_status(&self, status: AppStatus) -> DesktopStatus {
-        DesktopStatus::new(status, &self.settings.snapshot())
+        DesktopStatus::new(status, &self.settings)
     }
 
     pub(crate) fn status(&self) -> Result<DesktopStatus, String> {
@@ -130,16 +182,25 @@ impl DesktopState {
         };
         // The data is loaded. A settings file that cannot be written must not fail the load.
         self.settings.remember_data_dir(game, dir).ok();
+        self.settings.set_restore_error(game, None);
         Ok(self.desktop_status(status))
     }
 
     /// Loads the data directories that earlier launches remembered. Directories that moved or
-    /// went bad are skipped, so the app always starts.
+    /// went bad are skipped, so the app always starts. The status reports each skipped directory.
     pub(crate) fn restore_data_dirs(&self) {
         let settings = self.settings.snapshot();
         for game in [Game::Poe1, Game::Poe2] {
-            if let Some(dir) = settings.data_dir(game) {
-                self.load_game_data(game, Path::new(dir)).ok();
+            let Some(dir) = settings.data_dir(game) else {
+                continue;
+            };
+            if let Err(message) = self.load_game_data(game, Path::new(dir)) {
+                let error = RestoreError {
+                    game,
+                    dir: dir.to_owned(),
+                    message,
+                };
+                self.settings.set_restore_error(game, Some(error));
             }
         }
     }

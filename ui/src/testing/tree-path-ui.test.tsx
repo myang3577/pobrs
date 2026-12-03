@@ -1,3 +1,6 @@
+// Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
+/* oxlint-disable unicorn/no-null */
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
@@ -25,6 +28,7 @@ const TREE: TreeGraphView = {
   ],
   nodes: [1, 2, 3, 4].map((id) => ({
     ascendancy: false,
+    ascendancy_name: null,
     id,
     kind: "normal",
     mastery_effects: [],
@@ -59,6 +63,7 @@ const MASTERY_TREE: TreeGraphView = {
   nodes: [
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 1,
       kind: "normal",
       mastery_effects: [],
@@ -69,6 +74,7 @@ const MASTERY_TREE: TreeGraphView = {
     },
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 2,
       kind: "mastery",
       mastery_effects: [{ id: 101, stats: ["+50 Life"] }],
@@ -79,6 +85,7 @@ const MASTERY_TREE: TreeGraphView = {
     },
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 3,
       kind: "mastery",
       mastery_effects: [{ id: 102, stats: ["+30 Str"] }],
