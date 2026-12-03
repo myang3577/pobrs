@@ -42,6 +42,15 @@ fn gem_property(keyword: &str, key: &str, value: f64) -> Mod {
     Mod::new("GemProperty", ModType::List, ModValue::ListEntry(entry))
 }
 
+fn gem_level_by_keyword(caps: &Captures) -> Vec<Mod> {
+    let keyword = caps.texts.first().map_or("all", String::as_str);
+    vec![gem_property(keyword, "level", num(caps))]
+}
+
+fn abyssal_sockets(caps: &Captures) -> Vec<Mod> {
+    vec![Mod::number("AbyssalSocketCount", ModType::Base, num(caps))]
+}
+
 fn socketed_gem_property(keyword: &str, key: &str, value: f64) -> Vec<Mod> {
     vec![gem_property(keyword, key, value).with_tag(ModTag::SocketedIn(SocketedInTag::default()))]
 }
@@ -301,19 +310,16 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
     ("$ to level of all skill gems", |c| {
         vec![gem_property("skill", "level", num(c))]
     }),
+    ("$% to quality of all skill gems", |c| {
+        vec![gem_property("skill", "quality", num(c))]
+    }),
     // Upstream keeps `skill` in the keyword list, which excludes support gems.
     ("$ to level of all * skill gems", |c| {
         let words = c.texts.first().map_or("", String::as_str);
         vec![gem_property(&format!("{words} skill"), "level", num(c))]
     }),
-    ("$ to level of all * gems", |c| {
-        let keyword = c.texts.first().map_or("all", String::as_str);
-        vec![gem_property(keyword, "level", num(c))]
-    }),
-    ("$ to level of all @ skills", |c| {
-        let keyword = c.texts.first().map_or("all", String::as_str);
-        vec![gem_property(keyword, "level", num(c))]
-    }),
+    ("$ to level of all * gems", gem_level_by_keyword),
+    ("$ to level of all @ skills", gem_level_by_keyword),
     ("$ to level of socketed gems", |c| {
         socketed_gem_property("all", "level", num(c))
     }),
@@ -329,12 +335,8 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
         socketed_gem_property(keyword, "quality", num(c))
     }),
     ("socketed gems are supported by level # *", extra_support),
-    ("has # abyssal socket", |c| {
-        vec![Mod::number("AbyssalSocketCount", ModType::Base, num(c))]
-    }),
-    ("has # abyssal sockets", |c| {
-        vec![Mod::number("AbyssalSocketCount", ModType::Base, num(c))]
-    }),
+    ("has # abyssal socket", abyssal_sockets),
+    ("has # abyssal sockets", abyssal_sockets),
     ("* has #% increased aura effect", |c| {
         let skill = c.texts.first().map_or("", String::as_str).trim();
         if skill.is_empty() {

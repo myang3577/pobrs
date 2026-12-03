@@ -3,13 +3,14 @@
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::{
-    KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, MultiplierThresholdTag,
-    PerStatTag, PercentStatTag, SkillNameTag, StatThresholdTag,
+    EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
+    MultiplierThresholdTag, PerStatTag, PercentStatTag, SkillNameTag, StatThresholdTag,
 };
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate, StatTag};
 use pob_data_gen::game_data::SkillDef;
 
 use super::skill_types::skill_type_id;
+use crate::calc::modlib::skill_data_flag;
 
 /// Metadata of a `GlobalEffect` tag used by `auras.rs` to route and scale buffs.
 #[derive(Debug, Clone)]
@@ -26,6 +27,20 @@ pub(in crate::calc) struct GlobalEffectMeta {
 }
 
 impl GlobalEffectMeta {
+    /// True when the buff skips the player. Buffs of the active skill itself (`active_source`)
+    /// inherit its `buffNotPlayer` data (`CalcActiveSkill.lua:880`).
+    pub(in crate::calc) fn skips_player(
+        &self,
+        m: &Mod,
+        active_source: &str,
+        skill_db: &dyn ModStore,
+        cfg: &EvalConfig,
+    ) -> bool {
+        self.apply_not_player
+            || (m.source.as_deref() == Some(active_source)
+                && skill_data_flag(skill_db, cfg, "buffNotPlayer"))
+    }
+
     fn from_tag(tag: &StatTag) -> Option<Self> {
         if tag.tag_type != "GlobalEffect" {
             return None;

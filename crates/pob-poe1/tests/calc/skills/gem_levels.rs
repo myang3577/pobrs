@@ -4,17 +4,23 @@ use crate::{Gear, Node, Spec, TestResult, data};
 
 use crate::calc::fixtures::{START_NODE, run_with_extra_bases};
 
+/// Main skill stat with one notable that has the given lines.
+fn main_skill_stat(
+    stat: &str,
+    lines: &'static [&'static str],
+) -> Result<f64, Box<dyn std::error::Error>> {
+    let nodes = [START_NODE, Node(2, "Gems", "notable", lines)];
+    let spec = Spec {
+        skill: true,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    Ok(crate::calc::fixtures::run_with_mods(data()?, &[], &spec, &nodes)?.stat(stat))
+}
+
 #[test]
 fn gem_level_keywords_match_every_word_or_the_gem_name() -> TestResult {
-    let level = |lines: &'static [&'static str]| -> Result<f64, Box<dyn std::error::Error>> {
-        let nodes = [START_NODE, Node(2, "Levels", "notable", lines)];
-        let spec = Spec {
-            skill: true,
-            nodes: &[2],
-            ..Spec::default()
-        };
-        Ok(crate::calc::fixtures::run_with_mods(data()?, &[], &spec, &nodes)?.stat("GemLevel"))
-    };
+    let level = |lines: &'static [&'static str]| main_skill_stat("GemLevel", lines);
     let base = level(&["+0 to Level of all Spell Skill Gems"])?;
     assert_eq!(
         level(&["+1 to Level of all Melee Attack Skill Gems"])?,
@@ -28,6 +34,17 @@ fn gem_level_keywords_match_every_word_or_the_gem_name() -> TestResult {
     assert_eq!(
         level(&["+1 to Level of all Spell Attack Skill Gems"])?,
         base
+    );
+    Ok(())
+}
+
+#[test]
+fn quality_of_all_skill_gems_raises_the_main_skill_quality() -> TestResult {
+    let quality = |lines: &'static [&'static str]| main_skill_stat("GemQuality", lines);
+    let base = quality(&["+0% to Quality of all Skill Gems"])?;
+    assert_eq!(
+        quality(&["+30% to Quality of all Skill Gems"])?,
+        base + 30.0
     );
     Ok(())
 }

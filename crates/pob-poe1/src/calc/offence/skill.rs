@@ -466,7 +466,11 @@ fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConf
 }
 
 fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
-    if let Some(weapon) = env.item("Weapon 1").and_then(|item| item.weapon.clone()) {
+    // Manifested Dancing Dervishes replace the main hand with the class unarmed attack
+    // (`CalcPerform.lua:3584-3590`).
+    if !env.db.flag(&["DisableWeapons"], &EvalConfig::default())
+        && let Some(weapon) = env.item("Weapon 1").and_then(|item| item.weapon.clone())
+    {
         return Some(weapon);
     }
     let max = usize::try_from(env.class_id)
