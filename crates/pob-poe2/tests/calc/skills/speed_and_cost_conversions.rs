@@ -2,8 +2,9 @@
 
 use serde_json::json;
 
-use crate::common::builders::{mod_json, num};
-use crate::common::{eval_simple, gem_slot, skill_with_stat_map};
+use crate::common::builders::{eval_fixture, mod_json, num, tree_and_constants, weapon_base};
+use crate::common::{eval_simple, gem_slot, map_entry, skill_with_stat_map};
+use crate::skills::skill_base_mods::base_mod;
 
 fn flag_map(
     stat: &str,
@@ -48,5 +49,48 @@ fn totem_mana_cost_per_second_uses_placement_speed() -> Result<(), String> {
         placement_speed > 0.0 && (got - expected).abs() < 1e-6,
         "placement_speed={placement_speed}, mana_cost={mana_cost}, got={got}"
     );
+    Ok(())
+}
+
+#[test]
+fn crossbow_totem_cost_per_second_prefers_placement_speed_over_reload() -> Result<(), String> {
+    let empty = json!([]);
+    let (tree, constants) = tree_and_constants(&[])?;
+    let mut skill = skill_with_stat_map(
+        "BoltTotem",
+        Some(0.5),
+        &["Attack", "CrossbowSkill", "Projectile"],
+        &["attack", "hit", "projectile", "totem"],
+        &json!([{ "key": "bolts", "value": 4.0 }]),
+        &json!({ "bolts": map_entry("CrossbowBoltCount", "BASE", None, 0) }),
+    );
+    skill["levels"][0]["cost"] = json!({ "Mana": 20.0 });
+    skill["stat_sets"][0]["base_mods"] = json!([
+        base_mod("ActiveTotemLimit", "BASE", 1.0),
+        base_mod("TotemPlacementTime", "BASE", 0.6),
+    ]);
+    let bases = json!([weapon_base(
+        "Test Crossbow",
+        "Crossbow",
+        10.0,
+        5.0,
+        2.0,
+        Some(1.0)
+    )]);
+    let out = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &bases, &json!([skill])),
+        r#"<Items activeItemSet="1"><Item id="1">Rarity: NORMAL
+Test Crossbow
+</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>"#,
+        &gem_slot("BoltTotem", false),
+        "",
+    )?;
+    let reload_cycle = num(&out, "TotalFiringTime")? + num(&out, "EffectiveReloadTime")?;
+    let placement_speed = num(&out, "TotemPlacementSpeed")?;
+    assert!(reload_cycle > 0.0 && (1.0 / reload_cycle - placement_speed).abs() > 1e-3);
+    let expected = num(&out, "ManaCost")? * placement_speed;
+    assert!((num(&out, "ManaPerSecondCost")? - expected).abs() < 1e-6);
     Ok(())
 }
