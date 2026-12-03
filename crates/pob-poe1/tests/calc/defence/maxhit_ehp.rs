@@ -167,6 +167,8 @@ fn partial_enemy_damage_preserves_boss_defaults() -> TestResult {
     assert_eq!(boss_out.stat("PhysicalEnemyDamage"), 50.0);
     assert_eq!(boss_out.stat("FireEnemyDamage"), 150.0);
     assert_eq!(boss_out.stat("ChaosEnemyDamage"), 60.0);
+    assert!(boss_out.stat("totalEnemyDamageIn") > 0.0);
+    assert!(boss_out.stat("TotalEHP") > 0.0);
 
     let none_out = eval_main(
         &bundle,

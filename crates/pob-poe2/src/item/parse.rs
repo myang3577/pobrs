@@ -2,7 +2,7 @@
 
 use pob_core::item_variant::parse_group_selection;
 
-use crate::mod_parser::parse_mod;
+use crate::mod_parser::parse_shared;
 
 use super::line::parse_mod_line;
 use super::spec::{parse_spec, spec_damage_pairs, spec_number};
@@ -340,7 +340,7 @@ impl<'a> Parser<'a> {
     /// Joins a line that does not parse alone with the next line when the pair parses fully
     /// (`Item.lua:1241`). Only the single next line is tried.
     fn join_wrapped(&mut self, line: &mut ModLine) {
-        if parse_mod(&line.text()).is_complete() {
+        if parse_shared(&line.text()).is_complete() {
             return;
         }
         let Some(next) = self.peek().filter(|next| *next != SEPARATOR) else {
@@ -349,7 +349,7 @@ impl<'a> Parser<'a> {
         let next = parse_mod_line(next);
         let mut joined = line.clone();
         joined.line = format!("{} {}", line.line, next.line);
-        if parse_mod(&joined.text()).is_complete() {
+        if parse_shared(&joined.text()).is_complete() {
             *line = joined;
             self.pos += 1;
         }
@@ -383,7 +383,7 @@ impl<'a> Parser<'a> {
         {
             self.stage.on_implicit_line();
         }
-        if !parse_mod(&line.text()).mods.is_empty() {
+        if !parse_shared(&line.text()).mods.is_empty() {
             self.stage.on_parsed_line();
             return true;
         }

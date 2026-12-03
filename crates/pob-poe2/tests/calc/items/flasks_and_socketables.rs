@@ -105,11 +105,11 @@ fn flask_recovery_rate_ignores_skill_buffs() -> Result<(), String> {
         &json!(100.0),
         &buff_tag("RateBuff")
     )]);
-    let (tree, constants) = tree_and_constants(&[("p73_rate", mods)])?;
+    let (tree, constants) = tree_and_constants(&[("flask_rate", mods)])?;
     let buff = stat_buff_skill(
         "RateBuff",
-        "p73_rate",
-        &constants.skill_stat_map["p73_rate"],
+        "flask_rate",
+        &constants.skill_stat_map["flask_rate"],
     );
     let eval = |skills: &str| {
         eval_fixture(

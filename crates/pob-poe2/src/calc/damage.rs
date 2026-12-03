@@ -162,11 +162,11 @@ fn conversion(db: &dyn ModStore, cfg: &EvalConfig) -> Tables {
 fn random_gain_share(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str, to: usize) -> f64 {
     let value = match (phys_mode, TYPES[to]) {
         ("FIRE", "Fire") | ("COLD", "Cold") | ("LIGHTNING", "Lightning") => 1.0,
-        ("FIRE" | "COLD" | "LIGHTNING", _) => 0.0,
-        (_, "Fire" | "Cold" | "Lightning") => 1.0 / 3.0,
+        ("AVERAGE", "Fire" | "Cold" | "Lightning") => 1.0 / 3.0,
         _ => 0.0,
     };
-    value * db.sum(ModType::Base, &["DamageGainAsRandom"], cfg)
+    let gain = db.sum(ModType::Base, &["DamageGainAsRandom"], cfg);
+    if gain > 0.0 { value * gain } else { 0.0 }
 }
 
 /// Share of damage of `from` that is also gained as `to` (`gainTable`).
