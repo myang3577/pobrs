@@ -272,10 +272,6 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         "effect of socketed augment items",
         n(&["SocketedAugmentItemEffect"]),
     ),
-    (
-        "effect of socketed items",
-        n(&["SocketedAugmentItemEffect"]),
-    ),
     ("effect of socketed runes", n(&["SocketedRuneEffect"])),
     (
         "effect of small passive skills",
