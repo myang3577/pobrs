@@ -143,6 +143,22 @@ function parseStringMap(
   return result;
 }
 
+function parseNumberMap(
+  obj: JsonObject,
+  key: string,
+  command: string,
+): Readonly<Record<string, number>> {
+  const record = expectRecord(obj[key], command, `'${key}'`);
+  const result: Record<string, number> = {};
+  for (const [entryKey, val] of Object.entries(record)) {
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      throw invalidResponse(command, `expected '${key}.${entryKey}' to be a finite number`);
+    }
+    result[entryKey] = val;
+  }
+  return result;
+}
+
 export {
   expectArray,
   expectBoolean,
@@ -155,6 +171,7 @@ export {
   parseBooleanMap,
   parseGameValue,
   parseNumberArray,
+  parseNumberMap,
   parseStatMap,
   parseStringArray,
   parseStringMap,

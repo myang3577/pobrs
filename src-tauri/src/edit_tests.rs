@@ -5,7 +5,7 @@ use serde_json::json;
 use pob_core::Game;
 
 use crate::build_view::ConfigKind;
-use crate::tests::loaded_state;
+use crate::tests::{loaded_state, test_bundle_internal};
 use crate::{ConfigValuePayload, DesktopState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -263,5 +263,68 @@ fn desktop_new_build_starts_clean_build_for_each_game() -> TestResult {
     assert_eq!(state.status()?.active_game, Game::Poe2);
     let exported = state.export_build()?;
     assert!(exported.xml.starts_with("<PathOfBuilding2"));
+    Ok(())
+}
+
+#[test]
+fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResult {
+    let state = loaded_state()?;
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    let mut raw_tree = serde_json::to_value(&bundle.tree)?;
+    raw_tree["mastery_effects"] = json!({
+        "101": ["+50 to maximum Life"],
+        "102": ["+30 to Strength"]
+    });
+    raw_tree["nodes"]
+        .as_array_mut()
+        .ok_or("missing nodes")?
+        .push(json!({
+            "id": 4, "name": "Life Mastery", "kind": "mastery", "ascendancy_name": null,
+            "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 1,
+            "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
+            "mastery_effect_ids": [101, 102]
+        }));
+    let mastery_tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(raw_tree)?;
+    bundle.trees.insert("test".to_owned(), mastery_tree.clone());
+    bundle.tree = mastery_tree;
+    state.lock()?.load_bundle(bundle);
+
+    let graph = state
+        .tree_viewport_data(Game::Poe1)?
+        .ok_or("missing graph")?;
+    let mastery_node = graph
+        .nodes
+        .iter()
+        .find(|n| n.id == 4)
+        .ok_or("missing mastery node")?;
+    assert_eq!(mastery_node.mastery_effects.len(), 2);
+    assert_eq!(mastery_node.mastery_effects[0].id, 101);
+
+    state.import_build(
+        "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,4,65536\"/></Tree></PathOfBuilding>",
+    )?;
+    let cluster_view = state.build_view()?.ok_or("missing cluster view")?;
+    assert_eq!(cluster_view.allocation_counts.points, 3);
+    assert_eq!(cluster_view.allocation_counts.total, 4);
+    let cluster_life = cluster_view
+        .stats
+        .get("Life")
+        .copied()
+        .ok_or("missing cluster Life")?;
+
+    let with_effect = state.set_mastery_effect(4, Some(101))?;
+    assert_eq!(with_effect.mastery_effects.get(&4), Some(&101));
+    let life_after = with_effect
+        .stats
+        .get("Life")
+        .copied()
+        .ok_or("missing Life")?;
+    assert!((life_after - cluster_life - 50.0).abs() < 1e-6);
+
+    let undone = state.undo_build()?;
+    assert!(undone.mastery_effects.is_empty());
+    let redone = state.redo_build()?;
+    assert_eq!(redone.mastery_effects.get(&4), Some(&101));
     Ok(())
 }

@@ -26,6 +26,7 @@ const TREE: TreeGraphView = {
     ascendancy: false,
     id,
     kind: "normal",
+    mastery_effects: [],
     name: `Node ${id}`,
     stats: [],
     x: id * 600,

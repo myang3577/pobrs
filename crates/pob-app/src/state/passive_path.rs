@@ -96,6 +96,54 @@ fn insert_missing_nodes(spec: &mut TreeSpec, node_ids: &[u32]) -> bool {
     spec.nodes.len() != before
 }
 
+fn validate_mastery_target(
+    state: &AppState,
+    doc: &BuildDocument,
+    node_id: u32,
+    effect_id: Option<u32>,
+) -> Result<(), AppError> {
+    let Some(bundle) = state.bundle(doc.game) else {
+        return Ok(());
+    };
+    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+    let tree = bundle.tree_for_version(spec_version);
+    let node = tree
+        .node(node_id)
+        .ok_or_else(|| not_found(format_args!("passive node {node_id}")))?;
+    if node.kind != NodeKind::Mastery {
+        return Err(AppError::InvalidInput(format!(
+            "node {node_id} is not a mastery node"
+        )));
+    }
+    if let Some(eid) = effect_id
+        && !node.mastery_effect_ids.contains(&eid)
+    {
+        return Err(AppError::InvalidInput(format!(
+            "mastery effect {eid} is not offered by node {node_id}"
+        )));
+    }
+    Ok(())
+}
+
+fn apply_mastery_effect(spec: &mut TreeSpec, node_id: u32, effect_id: Option<u32>) {
+    match effect_id {
+        Some(eid) => {
+            if let Some(entry) = spec
+                .mastery_effects
+                .iter_mut()
+                .find(|(id, _)| *id == node_id)
+            {
+                entry.1 = eid;
+            } else {
+                spec.mastery_effects.push((node_id, eid));
+            }
+        }
+        None => {
+            spec.mastery_effects.retain(|&(id, _)| id != node_id);
+        }
+    }
+}
+
 impl AppState {
     /// Allocates passive nodes of the active spec. Nodes that are already allocated stay.
     ///
@@ -144,5 +192,32 @@ impl AppState {
         insert_missing_nodes(spec, node_ids);
         let after = evaluate_build(&preview_doc, bundle)?;
         Ok(diff_outputs(target, true, &before, &after))
+    }
+
+    /// Sets or clears the active mastery effect of an allocated mastery node in the active spec.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the build has no passive spec, the node is
+    /// missing or not a mastery node, the node is not allocated when setting an effect, or the
+    /// effect ID is not offered by that mastery node.
+    pub fn set_mastery_effect(
+        &mut self,
+        node_id: u32,
+        effect_id: Option<u32>,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            validate_mastery_target(state, doc, node_id, effect_id)?;
+            let spec = active_spec_mut(state.active_build_mut()?)
+                .ok_or_else(|| not_found("passive tree spec"))?;
+            if effect_id.is_some() && !spec.nodes.contains(&node_id) {
+                return Err(AppError::InvalidInput(format!(
+                    "mastery node {node_id} is not allocated"
+                )));
+            }
+            apply_mastery_effect(spec, node_id, effect_id);
+            Ok(())
+        })
     }
 }

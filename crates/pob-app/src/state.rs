@@ -14,8 +14,10 @@ mod passive_path;
 
 use history::History;
 
+use crate::evaluate::active_spec;
 use crate::{
-    AppError, BuildSummary, GameBundle, UnifiedCalcOutput, evaluate_build, import_build_input,
+    AllocationCounts, AppError, BuildSummary, GameBundle, UnifiedCalcOutput, allocation_counts,
+    evaluate_build, import_build_input,
 };
 
 /// Snapshot of application status exposed to the desktop UI and CLI tools.
@@ -108,6 +110,19 @@ impl AppState {
     #[must_use]
     pub fn active_build(&self) -> Option<&BuildDocument> {
         self.build.as_ref().map(|(doc, _)| doc)
+    }
+
+    /// Returns passive, ascendancy, and total allocated node counts of the active build.
+    #[must_use]
+    pub fn allocation_counts(&self) -> AllocationCounts {
+        let Some(doc) = self.active_build() else {
+            return AllocationCounts::default();
+        };
+        let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+        let tree = self
+            .bundle(doc.game)
+            .map(|bundle| bundle.tree_for_version(spec_version));
+        allocation_counts(doc, tree)
     }
 
     /// Imports build XML or a share code, makes it the active build, and switches to its game.

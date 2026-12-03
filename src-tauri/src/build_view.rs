@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::UnifiedCalcOutput;
+use pob_app::{AllocationCounts, UnifiedCalcOutput};
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup, TreeSpec};
 use serde::Serialize;
 
 /// A gem in a skill group.
@@ -106,6 +106,10 @@ pub struct BuildView {
     pub notes: String,
     /// Allocated passive node ids of the active tree spec.
     pub allocated_nodes: Vec<u32>,
+    /// Passive, ascendancy, and total allocated node counts of the active spec.
+    pub allocation_counts: AllocationCounts,
+    /// Selected mastery effect id per allocated mastery node id.
+    pub mastery_effects: BTreeMap<u32, u32>,
     /// Whether an edit can be undone.
     pub can_undo: bool,
     /// Whether an undone edit can be redone.
@@ -224,13 +228,18 @@ fn skills_view(doc: &BuildDocument) -> Vec<SkillGroupView> {
         .map_or_default(|set| set.groups.iter().map(skill_group_view).collect())
 }
 
-fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
+fn active_tree_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
     // Spec ids are 1-based positions.
     let index = usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0);
-    doc.specs
-        .get(index)
-        .or_else(|| doc.specs.first())
-        .map_or_default(|spec| spec.nodes.clone())
+    doc.specs.get(index).or_else(|| doc.specs.first())
+}
+
+fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
+    active_tree_spec(doc).map_or_default(|spec| spec.nodes.clone())
+}
+
+fn mastery_effects(doc: &BuildDocument) -> BTreeMap<u32, u32> {
+    active_tree_spec(doc).map_or_default(|spec| spec.mastery_effects.iter().copied().collect())
 }
 
 fn active_config_bandit(doc: &BuildDocument) -> Option<String> {
@@ -254,6 +263,7 @@ pub(crate) fn finite_stats(mut stats: BTreeMap<String, f64>) -> BTreeMap<String,
 pub(crate) fn build_view(
     doc: &BuildDocument,
     output: Option<UnifiedCalcOutput>,
+    allocation_counts: AllocationCounts,
     can_undo: bool,
     can_redo: bool,
 ) -> BuildView {
@@ -287,6 +297,8 @@ pub(crate) fn build_view(
         config: config_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         allocated_nodes: allocated_nodes(doc),
+        allocation_counts,
+        mastery_effects: mastery_effects(doc),
         can_undo,
         can_redo,
     }
@@ -314,7 +326,13 @@ mod tests {
             strings: BTreeMap::new(),
             warnings: Vec::new(),
         };
-        let view = build_view(&doc, Some(output), false, false);
+        let view = build_view(
+            &doc,
+            Some(output),
+            AllocationCounts::default(),
+            false,
+            false,
+        );
         assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
         let json = serde_json::to_value(&view)?;
         assert!(

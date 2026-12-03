@@ -12,7 +12,16 @@ import { findMatchingNodes } from "./tree-search";
 import { installFakeCanvas } from "../testing/fake-canvas";
 
 function node(id: number, name: string, stats: string[]): TreeNodeView {
-  return { ascendancy: false, id, kind: "normal", name, stats, x: id * 100, y: id * 50 };
+  return {
+    ascendancy: false,
+    id,
+    kind: "normal",
+    mastery_effects: [],
+    name,
+    stats,
+    x: id * 100,
+    y: id * 50,
+  };
 }
 
 const WALKER = node(2, "Fire Walker", ["30% increased Fire Damage"]);

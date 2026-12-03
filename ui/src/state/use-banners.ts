@@ -1,12 +1,14 @@
 // Indexes, zero, one, and initial sequence numbers read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { AppStatus, Game } from "../backend/types";
+import type { AppStatus, BuildView, Game } from "../backend/types";
 import { useCallback, useEffect, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
 
 interface ActionOutput {
+  /** Updated build view returned directly by the action, avoiding a redundant `getBuildView`. */
+  readonly build?: BuildView;
   readonly notice: string;
   readonly treeGame?: Game;
   /** The action replaced the active build, so unsaved drafts of the old build are void. */
@@ -43,7 +45,10 @@ function useCounter(): readonly [number, () => void] {
  * Banner messages, and `run`, which queues an action and refreshes. Actions run one at a time,
  * in call order, with the edits of the build.
  */
-function useBanners(queue: MutationQueue, refresh: () => Promise<AppStatus>): Banners {
+function useBanners(
+  queue: MutationQueue,
+  refresh: (knownBuild?: BuildView) => Promise<AppStatus>,
+): Banners {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [treeRevision, bumpTreeRevision] = useCounter();
@@ -52,7 +57,7 @@ function useBanners(queue: MutationQueue, refresh: () => Promise<AppStatus>): Ba
     async (action: Action): Promise<void> => {
       const { output, nextStatus } = await queue.enqueue(async () => {
         const result = await action();
-        return { nextStatus: await refresh(), output: result };
+        return { nextStatus: await refresh(result.build), output: result };
       });
       setNotice(output.notice);
       if (output.replacesBuild === true) {

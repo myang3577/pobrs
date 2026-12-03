@@ -2,6 +2,7 @@
 /* oxlint-disable unicorn/no-null */
 
 import type {
+  AllocationCounts,
   AppStatus,
   BuildImportSummary,
   BuildSummary,
@@ -12,12 +13,7 @@ import type {
   GameInfo,
   GemView,
   ItemView,
-  NodeDiffPreview,
   SkillGroupView,
-  StatDelta,
-  TreeGraphView,
-  TreeNodeKind,
-  TreeNodeView,
 } from "./types";
 import {
   expectArray,
@@ -31,14 +27,11 @@ import {
   parseBooleanMap,
   parseGameValue,
   parseNumberArray,
+  parseNumberMap,
   parseStatMap,
   parseStringArray,
   parseStringMap,
 } from "./validator-primitives";
-
-const EDGE_TUPLE_LEN = 2;
-const EDGE_FROM_INDEX = 0;
-const EDGE_TO_INDEX = 1;
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -140,10 +133,20 @@ function parseConfigView(value: unknown, command: string, index: number): Config
   };
 }
 
+function parseAllocationCounts(value: unknown, command: string): AllocationCounts {
+  const obj = expectRecord(value, command, "allocation_counts");
+  return {
+    ascendancy: expectNumber(obj, "ascendancy", command),
+    points: expectNumber(obj, "points", command),
+    total: expectNumber(obj, "total", command),
+  };
+}
+
 function parseBuildView(value: unknown, command: string): BuildView {
   const obj = expectRecord(value, command, "response");
   return {
     allocated_nodes: parseNumberArray(obj, "allocated_nodes", command),
+    allocation_counts: parseAllocationCounts(obj["allocation_counts"], command),
     ascend_class_name: expectNullableString(obj, "ascend_class_name", command),
     bandit: expectNullableString(obj, "bandit", command),
     can_redo: expectBoolean(obj, "can_redo", command),
@@ -160,6 +163,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     ),
     level: expectNumber(obj, "level", command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
+    mastery_effects: parseNumberMap(obj, "mastery_effects", command),
     notes: expectString(obj, "notes", command),
     skills: expectArray(obj, "skills", command).map((entry, idx) =>
       parseSkillGroupView(entry, command, idx),
@@ -188,64 +192,6 @@ function parseSavedBuildNames(value: unknown, command: string): readonly string[
   return value;
 }
 
-function parseTreeNodeKind(value: unknown, command: string, index: number): TreeNodeKind {
-  if (
-    value === "normal" ||
-    value === "notable" ||
-    value === "keystone" ||
-    value === "mastery" ||
-    value === "socket" ||
-    value === "start"
-  ) {
-    return value;
-  }
-  throw invalidResponse(command, `expected 'nodes[${index}].kind' to be a valid node kind`);
-}
-
-function parseTreeNodeView(value: unknown, command: string, index: number): TreeNodeView {
-  const obj = expectRecord(value, command, `nodes[${index}]`);
-  return {
-    ascendancy: expectBoolean(obj, "ascendancy", command),
-    id: expectNumber(obj, "id", command),
-    kind: parseTreeNodeKind(obj["kind"], command, index),
-    name: expectString(obj, "name", command),
-    stats: parseStringArray(obj, "stats", command),
-    x: expectNumber(obj, "x", command),
-    y: expectNumber(obj, "y", command),
-  };
-}
-
-function parseEdge(value: unknown, command: string, index: number): readonly [number, number] {
-  if (!Array.isArray(value) || value.length !== EDGE_TUPLE_LEN) {
-    throw invalidResponse(command, `expected 'edges[${index}]' to be a 2-element tuple`);
-  }
-  const from: unknown = value[EDGE_FROM_INDEX];
-  const to: unknown = value[EDGE_TO_INDEX];
-  if (
-    typeof from !== "number" ||
-    !Number.isFinite(from) ||
-    typeof to !== "number" ||
-    !Number.isFinite(to)
-  ) {
-    throw invalidResponse(command, `expected 'edges[${index}]' elements to be finite numbers`);
-  }
-  return [from, to];
-}
-
-function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const obj = expectRecord(value, command, "response");
-  return {
-    edges: expectArray(obj, "edges", command).map((edge, idx) => parseEdge(edge, command, idx)),
-    nodes: expectArray(obj, "nodes", command).map((node, idx) =>
-      parseTreeNodeView(node, command, idx),
-    ),
-    version: expectString(obj, "version", command),
-  };
-}
-
 function parseExportedBuild(value: unknown, command: string): ExportedBuild {
   const obj = expectRecord(value, command, "response");
   return {
@@ -254,34 +200,12 @@ function parseExportedBuild(value: unknown, command: string): ExportedBuild {
   };
 }
 
-function parseStatDelta(value: unknown, command: string, index: number): StatDelta {
-  const obj = expectRecord(value, command, `deltas[${index}]`);
-  return {
-    after: expectNumber(obj, "after", command),
-    before: expectNumber(obj, "before", command),
-    delta: expectNumber(obj, "delta", command),
-    stat: expectString(obj, "stat", command),
-  };
-}
-
-function parseNodeDiffPreview(value: unknown, command: string): NodeDiffPreview {
-  const obj = expectRecord(value, command, "response");
-  return {
-    allocated: expectBoolean(obj, "allocated", command),
-    deltas: expectArray(obj, "deltas", command).map((entry, idx) =>
-      parseStatDelta(entry, command, idx),
-    ),
-    node_id: expectNumber(obj, "node_id", command),
-  };
-}
-
 export {
   parseAppStatus,
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
-  parseNodeDiffPreview,
   parseOptionalBuildView,
-  parseOptionalTreeGraphView,
   parseSavedBuildNames,
 };
+export { parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree-validators";

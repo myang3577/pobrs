@@ -1,7 +1,6 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
-
-// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable typescript/no-deprecated */
 
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
@@ -13,37 +12,75 @@ interface CopyButtonProps {
   readonly text: string;
 }
 
-type CopyState = "idle" | "copied" | "failed";
+type CopyStatus = "idle" | "copied" | "failed";
 
-function copyText(state: CopyState): string {
-  if (state === "copied") {
+interface CopyState {
+  readonly attempt: number;
+  readonly status: CopyStatus;
+}
+
+function copyText(status: CopyStatus): string {
+  if (status === "copied") {
     return "Copied!";
   }
-  if (state === "failed") {
+  if (status === "failed") {
     return "Copy failed";
   }
   return "Copy";
 }
 
+function createHiddenTextarea(text: string): HTMLTextAreaElement {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.append(textarea);
+  textarea.select();
+  return textarea;
+}
+
+function legacyCopy(text: string): boolean {
+  if (typeof document.execCommand !== "function") {
+    return false;
+  }
+  const textarea = createHiddenTextarea(text);
+  try {
+    return document.execCommand("copy");
+  } finally {
+    textarea.remove();
+  }
+}
+
 /** Copies `text` to the clipboard and shows `Copied!` for a short time. */
 function CopyButton({ label, text }: CopyButtonProps): JSX.Element {
-  const [state, setState] = useState<CopyState>("idle");
+  const [copyState, setCopyState] = useState<CopyState>({ attempt: 0, status: "idle" });
 
   useEffect(() => {
-    const timer = globalThis.setTimeout(() => {
-      setState("idle");
-    }, COPIED_RESET_MS);
+    if (copyState.status !== "idle") {
+      const timer = globalThis.setTimeout(() => {
+        setCopyState((prev) => ({ attempt: prev.attempt, status: "idle" }));
+      }, COPIED_RESET_MS);
+      return (): void => {
+        globalThis.clearTimeout(timer);
+      };
+    }
     return (): void => {
-      globalThis.clearTimeout(timer);
+      // Idle state schedules no reset timer.
     };
-  }, [state]);
+  }, [copyState]);
 
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(text);
-      setState("copied");
+      if (typeof navigator.clipboard?.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+      } else if (!legacyCopy(text)) {
+        setCopyState((prev) => ({ attempt: prev.attempt + 1, status: "failed" }));
+        return;
+      }
+      setCopyState((prev) => ({ attempt: prev.attempt + 1, status: "copied" }));
     } catch {
-      setState("failed");
+      setCopyState((prev) => ({ attempt: prev.attempt + 1, status: "failed" }));
     }
   }
 
@@ -55,7 +92,7 @@ function CopyButton({ label, text }: CopyButtonProps): JSX.Element {
         void copy();
       }}
     >
-      {copyText(state)}
+      {copyText(copyState.status)}
     </button>
   );
 }

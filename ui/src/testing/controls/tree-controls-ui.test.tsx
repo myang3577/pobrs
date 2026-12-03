@@ -18,7 +18,7 @@ import { createElement } from "react";
 import { installFakeCanvas } from "../fake-canvas";
 
 function node(id: number, at: { x: number; y: number }, kind: TreeNodeView["kind"]): TreeNodeView {
-  return { ascendancy: false, id, kind, name: `Node ${id}`, stats: [], ...at };
+  return { ascendancy: false, id, kind, mastery_effects: [], name: `Node ${id}`, stats: [], ...at };
 }
 
 function noop(): void {
@@ -80,8 +80,31 @@ describe("tree toolbar allocated points", () => {
     expect(screen.getByText("Ascendancy: 0")).toBeInstanceOf(HTMLElement);
   });
 
-  it("counts only allocated nodes that the tree has", () => {
+  it("counts only allocated nodes that the tree has, plus synthetic cluster jewel nodes", () => {
     expect(countAllocation(TREE.nodes, [1, 6, 99])).toStrictEqual({ ascendancy: 1, points: 1 });
+    expect(countAllocation(TREE.nodes, [1, 4, 6, 65_536, 65_537])).toStrictEqual({
+      ascendancy: 1,
+      points: 3,
+    });
+  });
+
+  it("renders backend allocation_counts consistently with cluster jewel nodes", () => {
+    const canvas = installFakeCanvas();
+    expect(canvas).toBeDefined();
+    render(
+      createElement(TreeTab, {
+        allocated: [4, 1, 65_536, 65_537],
+        allocationCounts: { ascendancy: 0, points: 3, total: 4 },
+        buildRevision: 0,
+        hasBuild: true,
+        onPreviewNode: undefined,
+        onToggleNode: noop,
+        tree: TREE,
+      }),
+    );
+    expect(screen.getByText("Points: 3")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Ascendancy: 0")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("9 nodes · 4 allocated")).toBeInstanceOf(HTMLElement);
   });
 });
 

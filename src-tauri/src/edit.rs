@@ -66,6 +66,14 @@ impl DesktopState {
         self.edit(|state| state.allocate_passive_nodes(node_ids))
     }
 
+    pub(crate) fn set_mastery_effect(
+        &self,
+        node_id: u32,
+        effect_id: Option<u32>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_mastery_effect(node_id, effect_id))
+    }
+
     pub(crate) fn preview_nodes_allocation(
         &self,
         node_ids: &[u32],
@@ -185,11 +193,12 @@ impl DesktopState {
     }
 
     pub(crate) fn export_build(&self) -> Result<ExportedBuild, String> {
-        let state = self.lock()?;
-        let xml = state.export_build_xml().map_err(|err| err.to_string())?;
-        let share_code = state
-            .export_build_share_code()
+        let xml = self
+            .lock()?
+            .export_build_xml()
             .map_err(|err| err.to_string())?;
+        let share_code = pob_core::codec::encode_share_code(&xml)
+            .map_err(|err| AppError::ShareCode(err).to_string())?;
         Ok(ExportedBuild { xml, share_code })
     }
 }
@@ -217,6 +226,18 @@ pub(crate) async fn allocate_passive_nodes(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.allocate_passive_nodes(&node_ids)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_mastery_effect(
+    node_id: u32,
+    effect_id: Option<u32>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_mastery_effect(node_id, effect_id)
     })
     .await
 }

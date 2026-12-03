@@ -9,7 +9,9 @@ mod tree_view;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use pob_app::{AppState, AppStatus, GameBundle, SavedBuildsStore, evaluate_build};
+use pob_app::{
+    AppState, AppStatus, GameBundle, SavedBuildsStore, UnifiedCalcOutput, evaluate_build,
+};
 use pob_core::Game;
 use tauri::{Manager, State};
 
@@ -36,6 +38,18 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
         .map_err(|err| format!("background task failed: {err}"))?
 }
 
+/// Builds the UI view of the active build using an already-calculated output.
+fn view_with_output(state: &AppState, output: Option<UnifiedCalcOutput>) -> Option<BuildView> {
+    let doc = state.active_build()?;
+    Some(build_view::build_view(
+        doc,
+        output,
+        state.allocation_counts(),
+        state.can_undo(),
+        state.can_redo(),
+    ))
+}
+
 /// Calculates the active build, if the game data is loaded, and builds its UI view.
 fn view_of(state: &AppState) -> Result<Option<BuildView>, String> {
     let Some(doc) = state.active_build() else {
@@ -46,12 +60,7 @@ fn view_of(state: &AppState) -> Result<Option<BuildView>, String> {
         .map(|bundle| evaluate_build(doc, bundle))
         .transpose()
         .map_err(|err| err.to_string())?;
-    Ok(Some(build_view::build_view(
-        doc,
-        output,
-        state.can_undo(),
-        state.can_redo(),
-    )))
+    Ok(view_with_output(state, output))
 }
 
 impl DesktopState {
@@ -180,6 +189,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::toggle_passive_node,
             edit::preview_node_toggle,
             edit::allocate_passive_nodes,
+            edit::set_mastery_effect,
             edit::preview_nodes_allocation,
             edit::new_build,
             edit::set_build_header,
@@ -236,6 +246,12 @@ mod tests {
         <Notes>Leveling notes</Notes></PathOfBuilding>";
 
     fn test_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
+        test_bundle_internal(game)
+    }
+
+    pub(super) fn test_bundle_internal(
+        game: Game,
+    ) -> Result<GameBundle, Box<dyn std::error::Error>> {
         let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
             "game": game, "tree_version": "test", "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,

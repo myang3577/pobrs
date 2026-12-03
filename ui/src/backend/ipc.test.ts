@@ -41,6 +41,7 @@ const VALID_IMPORT = {
 
 const VALID_BUILD_VIEW = {
   allocated_nodes: [1],
+  allocation_counts: { ascendancy: 0, points: 0, total: 1 },
   ascend_class_name: null,
   bandit: null,
   can_redo: false,
@@ -53,6 +54,7 @@ const VALID_BUILD_VIEW = {
   items: [],
   level: 90,
   main_socket_group: 1,
+  mastery_effects: {},
   notes: "",
   skills: [],
   stats: { Life: 100 },
@@ -62,7 +64,18 @@ const VALID_BUILD_VIEW = {
 
 const VALID_TREE = {
   edges: [[1, 2]],
-  nodes: [{ ascendancy: false, id: 1, kind: "start", name: "Start", stats: [], x: 0, y: 0 }],
+  nodes: [
+    {
+      ascendancy: false,
+      id: 1,
+      kind: "start",
+      mastery_effects: [],
+      name: "Start",
+      stats: [],
+      x: 0,
+      y: 0,
+    },
+  ],
   version: "3_30",
 };
 
@@ -141,6 +154,7 @@ describe("ipc client", () => {
     await client.togglePassiveNode(42);
     await client.previewNodeToggle(42);
     await client.allocatePassiveNodes([7, 8, 42]);
+    await client.setMasteryEffect(10, 101);
     await client.previewNodesAllocation([7, 8, 42]);
     await client.newBuild("poe2");
     await client.setBuildHeader({
@@ -174,6 +188,7 @@ describe("ipc client", () => {
       ["toggle_passive_node", { nodeId: 42 }],
       ["preview_node_toggle", { nodeId: 42 }],
       ["allocate_passive_nodes", { nodeIds: [7, 8, 42] }],
+      ["set_mastery_effect", { effectId: 101, nodeId: 10 }],
       ["preview_nodes_allocation", { nodeIds: [7, 8, 42] }],
       ["new_build", { game: "poe2" }],
       [

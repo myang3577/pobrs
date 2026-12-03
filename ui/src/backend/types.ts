@@ -71,6 +71,13 @@ interface ExportedBuild {
   readonly share_code: string;
 }
 
+/** Allocated passive and ascendancy point counts of the active spec. */
+interface AllocationCounts {
+  readonly points: number;
+  readonly ascendancy: number;
+  readonly total: number;
+}
+
 /** Everything the UI shows about the active build. */
 interface BuildView {
   readonly game: Game;
@@ -89,6 +96,8 @@ interface BuildView {
   readonly config: readonly ConfigView[];
   readonly notes: string;
   readonly allocated_nodes: readonly number[];
+  readonly allocation_counts: AllocationCounts;
+  readonly mastery_effects: Readonly<Record<string, number>>;
   readonly can_undo: boolean;
   readonly can_redo: boolean;
 }
@@ -106,6 +115,12 @@ interface BuildImportSummary {
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
+/** A mastery effect offered by a mastery passive node. */
+interface MasteryEffectView {
+  readonly id: number;
+  readonly stats: readonly string[];
+}
+
 interface TreeNodeView {
   readonly id: number;
   readonly name: string;
@@ -115,6 +130,7 @@ interface TreeNodeView {
   /** Whether the node belongs to an ascendancy. */
   readonly ascendancy: boolean;
   readonly stats: readonly string[];
+  readonly mastery_effects: readonly MasteryEffectView[];
 }
 
 /** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
@@ -176,6 +192,8 @@ interface IpcClient {
   previewNodeToggle: (nodeId: number) => Promise<NodeDiffPreview>;
   /** Allocates all nodes in the active spec. Allocated nodes stay. */
   allocatePassiveNodes: (nodeIds: readonly number[]) => Promise<BuildView>;
+  /** Sets or clears the active mastery effect of an allocated mastery node. */
+  setMasteryEffect: (nodeId: number, effectId: number | null) => Promise<BuildView>;
   /** The combined stat change of allocating all nodes. The last ID is the target. */
   previewNodesAllocation: (nodeIds: readonly number[]) => Promise<NodeDiffPreview>;
   /** Replaces the active build with a clean level 1 build of the game. */
@@ -210,6 +228,7 @@ interface IpcClient {
 
 export type {
   AddGemInput,
+  AllocationCounts,
   AppStatus,
   BuildImportSummary,
   BuildSummary,
@@ -223,6 +242,7 @@ export type {
   GemView,
   IpcClient,
   ItemView,
+  MasteryEffectView,
   NodeDiffPreview,
   SetBuildHeaderInput,
   SkillGroupView,

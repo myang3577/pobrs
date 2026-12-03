@@ -11,10 +11,13 @@ interface TreeTabProps extends Omit<TreeCanvasProps, "tree"> {
 function TreeTab({
   tree,
   allocated,
+  allocationCounts,
+  masteryEffects,
   hasBuild,
   buildRevision,
   onToggleNode,
   onAllocatePath,
+  onSetMasteryEffect,
   onPreviewNode,
   onPreviewPath,
 }: TreeTabProps): JSX.Element {
@@ -30,10 +33,13 @@ function TreeTab({
           key={`${tree.version}:${tree.nodes.length}`}
           tree={tree}
           allocated={allocated}
+          allocationCounts={allocationCounts}
+          masteryEffects={masteryEffects}
           hasBuild={hasBuild}
           buildRevision={buildRevision}
           onToggleNode={onToggleNode}
           onAllocatePath={onAllocatePath}
+          onSetMasteryEffect={onSetMasteryEffect}
           onPreviewNode={onPreviewNode}
           onPreviewPath={onPreviewPath}
         />

@@ -16,7 +16,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { AddSkillGroupForm } from "../tabs/skills/AddSkillGroupForm";
 import { App } from "../App";
 import type { BuildView } from "../backend/types";
-import { TreeTooltip } from "../tree/TreeTooltip";
+import { TreeTooltip } from "../tree/overlay/TreeTooltip";
 import { createElement } from "react";
 import { createMockClient } from "../backend/mock-backend";
 
@@ -210,6 +210,7 @@ describe("wave 4 UI P1 and P2 fixes", () => {
             ascendancy: false,
             id: 1,
             kind: "normal",
+            mastery_effects: [],
             name: "Fleetfoot",
             stats: [],
             x: 0,

@@ -6,7 +6,16 @@ import { describe, expect, it } from "vitest";
 import { unallocateNode } from "./mock-prune";
 
 function node(id: number, kind: TreeNodeKind = "normal"): TreeGraphView["nodes"][number] {
-  return { ascendancy: false, id, kind, name: `n${id}`, stats: [], x: id, y: 0 };
+  return {
+    ascendancy: false,
+    id,
+    kind,
+    mastery_effects: [],
+    name: `n${id}`,
+    stats: [],
+    x: id,
+    y: 0,
+  };
 }
 
 // The chain 1 - 2 - 3 - 4 with the branch 2 - 5 and the mastery 6 at node 3. Node 1 is the start.

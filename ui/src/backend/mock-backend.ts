@@ -39,6 +39,7 @@ import {
   previewNodeDiff,
   previewNodesAllocation,
   recalculate,
+  setMasteryEffect,
   toggleNode,
 } from "./mock-stats";
 import {
@@ -76,7 +77,7 @@ function requireBuild(state: MockState): BuildView {
 function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): BuildView {
   const current = requireBuild(state);
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
-  const next = recalculate(edit(current), baseStats);
+  const next = recalculate(edit(current), baseStats, demoTree(current.game));
   if (JSON.stringify(withFlags(state.history, next)) === JSON.stringify(current)) {
     // An edit that changes nothing is not an undo step.
     return current;
@@ -192,6 +193,10 @@ function createMockClient(): IpcClient {
       applyEdit(state, (build) => setConfig(build, name, value)),
     setMainSocketGroup: async (mainSocketGroup) =>
       applyEdit(state, (build) => setMainSocketGroup(build, mainSocketGroup)),
+    setMasteryEffect: async (nodeId, effectId) =>
+      applyEdit(state, (build) =>
+        setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game)),
+      ),
     setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
       applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleGem: async (groupIndex, gemIndex) =>

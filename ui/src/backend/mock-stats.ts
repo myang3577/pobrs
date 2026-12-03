@@ -1,10 +1,19 @@
-// Indexes, zero, one, and geometry or format values read clearer as literals.
+// Demo fixtures mirror the JSON that the Rust commands return, including null and field order.
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, NodeDiffPreview, StatDelta, StatMap, TreeGraphView } from "./types";
+import type {
+  AllocationCounts,
+  BuildView,
+  NodeDiffPreview,
+  StatDelta,
+  StatMap,
+  TreeGraphView,
+  TreeNodeView,
+} from "./types";
+import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { unallocateNode } from "./mock-prune";
 
 const DEMO_ALLOCATED_COUNT = 4;
@@ -34,15 +43,34 @@ const DIFF_STATS = [
   "MovementSpeedMod",
 ] as const;
 
-/** Modifier lines of the equipped items and of the `customMods` config input. */
-function modLines(build: BuildView): string[] {
-  const custom = build.config.find((input) => input.name === "customMods")?.value ?? "";
-  return [...build.items.map((item) => item.raw), custom].flatMap((text) => text.split("\n"));
+function masteryModLines(build: BuildView, tree?: TreeGraphView): string[] {
+  if (tree === undefined) {
+    return [];
+  }
+  const allocated = new Set(build.allocated_nodes);
+  const byId = new Map(tree.nodes.map((node) => [node.id, node]));
+  return Object.entries(build.mastery_effects).flatMap(([nodeIdText, effectId]) => {
+    const nodeId = Number(nodeIdText);
+    if (!allocated.has(nodeId)) {
+      return [];
+    }
+    const effect = byId.get(nodeId)?.mastery_effects.find((entry) => entry.id === effectId);
+    return effect?.stats ?? [];
+  });
 }
 
-function sumModStat(build: BuildView, pattern: RegExp): number {
+/** Modifier lines of the equipped items, active mastery effects, and `customMods`. */
+function modLines(build: BuildView, tree?: TreeGraphView): string[] {
+  const custom = build.config.find((input) => input.name === "customMods")?.value ?? "";
+  const masteryLines = masteryModLines(build, tree);
+  return [...build.items.map((item) => item.raw), custom, ...masteryLines].flatMap((text) =>
+    text.split("\n"),
+  );
+}
+
+function sumModStat(build: BuildView, pattern: RegExp, tree?: TreeGraphView): number {
   let total = 0;
-  for (const line of modLines(build)) {
+  for (const line of modLines(build, tree)) {
     const amount = pattern.exec(line.trim())?.groups?.["amount"];
     if (amount !== undefined) {
       total += Number(amount);
@@ -86,22 +114,35 @@ function fullDpsBonus(build: BuildView): number {
   return bonus;
 }
 
+function computeCounts(
+  allocated: readonly number[],
+  fallback: AllocationCounts,
+  tree?: TreeGraphView,
+): AllocationCounts {
+  if (tree === undefined) {
+    return fallback;
+  }
+  return { ...countAllocation(tree.nodes, allocated), total: new Set(allocated).size };
+}
+
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
-function recalculate(build: BuildView, baseStats: StatMap): BuildView {
+function recalculate(build: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
+  const counts = computeCounts(build.allocated_nodes, build.allocation_counts, tree);
   if (!build.evaluated) {
-    return build;
+    return { ...build, allocation_counts: counts };
   }
   const extraLife =
     (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
     (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL +
-    sumModStat(build, /^\+(?<amount>\d+)\s+to maximum Life/u);
-  const itemStrDelta = sumModStat(build, /^\+(?<amount>\d+)\s+to Strength/u) - DEMO_ITEM_STR;
+    sumModStat(build, /^\+(?<amount>\d+)\s+to maximum Life/u, tree);
+  const itemStrDelta = sumModStat(build, /^\+(?<amount>\d+)\s+to Strength/u, tree) - DEMO_ITEM_STR;
   const bandit = banditBonuses(build.bandit);
   const dps = (baseStats["TotalDPS"] ?? 0) * mainSkillMultiplier(build);
   const life = (baseStats["Life"] ?? 0) + extraLife + bandit.life;
 
   return {
     ...build,
+    allocation_counts: counts,
     stats: {
       ...build.stats,
       ColdResist: (baseStats["ColdResist"] ?? 0) + bandit.resist,
@@ -130,7 +171,48 @@ function nextAllocatedNodes(
 }
 
 function toggleNode(build: BuildView, nodeId: number, tree: TreeGraphView): BuildView {
-  return { ...build, allocated_nodes: nextAllocatedNodes(build.allocated_nodes, nodeId, tree) };
+  const allocated_nodes = nextAllocatedNodes(build.allocated_nodes, nodeId, tree);
+  const allocatedSet = new Set(allocated_nodes);
+  const mastery_effects = Object.fromEntries(
+    Object.entries(build.mastery_effects).filter(([key]) => allocatedSet.has(Number(key))),
+  );
+  return { ...build, allocated_nodes, mastery_effects };
+}
+
+function requireMasteryNode(tree: TreeGraphView, nodeId: number): TreeNodeView {
+  const node = tree.nodes.find((entry) => entry.id === nodeId);
+  if (node === undefined) {
+    throw new Error(`passive node ${nodeId} not found in the active tree`);
+  }
+  if (node.kind !== "mastery") {
+    throw new Error(`node ${nodeId} is not a mastery node`);
+  }
+  return node;
+}
+
+function setMasteryEffect(
+  build: BuildView,
+  change: { readonly nodeId: number; readonly effectId: number | null },
+  tree: TreeGraphView,
+): BuildView {
+  const { nodeId, effectId } = change;
+  const node = requireMasteryNode(tree, nodeId);
+  if (effectId === null) {
+    const rest = Object.fromEntries(
+      Object.entries(build.mastery_effects).filter(([key]) => Number(key) !== nodeId),
+    );
+    return { ...build, mastery_effects: rest };
+  }
+  if (!node.mastery_effects.some((effect) => effect.id === effectId)) {
+    throw new Error(`mastery effect ${effectId} is not offered by node ${nodeId}`);
+  }
+  if (!build.allocated_nodes.includes(nodeId)) {
+    throw new Error(`mastery node ${nodeId} is not allocated`);
+  }
+  return {
+    ...build,
+    mastery_effects: { ...build.mastery_effects, [String(nodeId)]: effectId },
+  };
 }
 
 function statDelta(
@@ -185,7 +267,10 @@ function previewNodeDiff(
 ): NodeDiffPreview {
   const toggled = toggleNode(build, nodeId, context.tree);
   const allocated = toggled.allocated_nodes.includes(nodeId);
-  return diffBetween(build, recalculate(toggled, context.baseStats), { allocated, nodeId });
+  return diffBetween(build, recalculate(toggled, context.baseStats, context.tree), {
+    allocated,
+    nodeId,
+  });
 }
 
 function previewNodesAllocation(
@@ -201,4 +286,11 @@ function previewNodesAllocation(
   return diffBetween(build, after, { allocated: true, nodeId: target });
 }
 
-export { allocateNodes, previewNodeDiff, previewNodesAllocation, recalculate, toggleNode };
+export {
+  allocateNodes,
+  previewNodeDiff,
+  previewNodesAllocation,
+  recalculate,
+  setMasteryEffect,
+  toggleNode,
+};

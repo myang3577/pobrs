@@ -28,6 +28,7 @@ interface BuildEdits {
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
+  readonly handleSetMasteryEffect: (nodeId: number, effectId: number | null) => Promise<boolean>;
   readonly handleSetSkillGroupFullDps: (
     groupIndex: number,
     includeInFullDps: boolean,
@@ -137,6 +138,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetConfig: async (name, value) => edit(async () => client.setConfigInput(name, value)),
       handleSetMainSocketGroup: async (mainSocketGroup) =>
         edit(async () => client.setMainSocketGroup(mainSocketGroup)),
+      handleSetMasteryEffect: async (nodeId, effectId) =>
+        edit(async () => client.setMasteryEffect(nodeId, effectId)),
       handleSetSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
         edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps)),
       handleToggleGem: async (groupIndex, gemIndex) =>
