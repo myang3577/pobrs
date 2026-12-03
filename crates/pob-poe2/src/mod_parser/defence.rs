@@ -161,3 +161,21 @@ pub(super) fn parse_surrounded_minimum(lower: &str) -> Option<ParseResult> {
         unparsed_remainder: None,
     })
 }
+
+/// Parses combined ailment immunity lines (`ModParser.lua`).
+fn parse_ailment_immunity(lower: &str) -> Option<ParseResult> {
+    (lower == "you cannot be chilled or frozen").then(|| ParseResult {
+        mods: vec![Mod::flag("ChillImmune"), Mod::flag("FreezeImmune")],
+        unparsed_remainder: None,
+    })
+}
+
+/// Dispatches all defence-specific line parsers.
+pub(super) fn parse_defence_line(lower: &str) -> Option<ParseResult> {
+    parse_defend_with_armour(lower)
+        .or_else(|| parse_defence_gain_as(lower))
+        .or_else(|| parse_armour_break(lower))
+        .or_else(|| parse_extra_ailment_threshold(lower))
+        .or_else(|| parse_ignore_non_negative_resistance(lower))
+        .or_else(|| parse_ailment_immunity(lower))
+}
