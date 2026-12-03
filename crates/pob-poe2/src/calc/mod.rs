@@ -70,6 +70,7 @@ fn calculate(
     config::calculate_charges(&mut env, &mut out, false);
     defence::calculate(&mut env, &mut out);
     config::calculate_charges(&mut env, &mut out, true);
+    defence::reservation::calculate(&env, doc, data, constants, &mut out);
     ehp::calculate_recovery(&env, &mut out);
     ehp::calculate_reservations(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);

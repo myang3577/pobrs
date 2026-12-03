@@ -1,0 +1,239 @@
+//! Life, mana, and spirit reservation of persistent skills (`CalcDefence.lua:175-360`).
+
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
+
+use crate::calc::buffs::{build_skill_for_group, granted_effects, skill_cfg};
+use crate::calc::output::CalcOutput;
+use crate::calc::setup::Env;
+use crate::calc::skill::{self, SkillSetup};
+
+/// Reservation pools. The index of a pool is the index into the arrays below.
+const POOLS: [&str; 3] = ["Life", "Mana", "Spirit"];
+const LIFE: usize = 0;
+const MANA: usize = 1;
+const SPIRIT: usize = 2;
+
+/// Base reservation of one pool before `Reserved` and efficiency modifiers apply.
+#[derive(Debug, Clone, Copy, Default)]
+struct PoolBase {
+    flat: f64,
+    percent: f64,
+    forced_flat: Option<f64>,
+    forced_percent: Option<f64>,
+}
+
+/// Reservation sums of the enabled skills, per pool.
+#[derive(Debug, Clone, Copy, Default)]
+struct Reserved {
+    flat: [f64; 3],
+    percent: [f64; 3],
+    /// Percent that skills with `HasUncancellableReservation` reserve.
+    uncancellable: [f64; 3],
+}
+
+impl Reserved {
+    fn add(&mut self, other: &Self) {
+        for i in 0..POOLS.len() {
+            self.flat[i] += other.flat[i];
+            self.percent[i] += other.percent[i];
+            self.uncancellable[i] += other.uncancellable[i];
+        }
+    }
+}
+
+/// Reads a base reservation from skill data, then from the gem level.
+fn data_value(setup: &SkillSetup, level: Option<&SkillLevelDef>, key: &str) -> f64 {
+    setup
+        .data
+        .get(key)
+        .copied()
+        .or_else(|| level.and_then(|l| l.reservation.get(key).copied()))
+        .unwrap_or(0.0)
+}
+
+fn pool_bases(setup: &SkillSetup, level: Option<&SkillLevelDef>) -> [PoolBase; 3] {
+    POOLS.map(|pool| {
+        let lower = pool.to_lowercase();
+        let key = |kind: &str| format!("{lower}Reservation{kind}");
+        PoolBase {
+            flat: data_value(setup, level, &key("Flat")),
+            percent: data_value(setup, level, &key("Percent")),
+            forced_flat: setup.data.get(&key("FlatForced")).copied(),
+            forced_percent: setup.data.get(&key("PercentForced")).copied(),
+        }
+    })
+}
+
+/// Moves mana reservation to life for `BloodMagicReserved`, and spirit reservation to life
+/// for `LifeReservePercentPerSpirit` (Atziri's Communion).
+fn convert_pools(bases: &mut [PoolBase; 3], per_spirit: f64, blood_magic: bool) {
+    if blood_magic {
+        bases[LIFE].flat += bases[MANA].flat;
+        bases[LIFE].percent += bases[MANA].percent;
+        bases[LIFE].forced_flat = bases[MANA].forced_flat.take();
+        bases[LIFE].forced_percent = bases[MANA].forced_percent.take();
+        bases[MANA].flat = 0.0;
+        bases[MANA].percent = 0.0;
+    }
+    if per_spirit > 0.0 {
+        bases[LIFE].percent += (bases[SPIRIT].flat + bases[SPIRIT].percent) * per_spirit;
+        bases[SPIRIT].flat = 0.0;
+        bases[SPIRIT].percent = 0.0;
+    }
+}
+
+/// Flat and percent reservation of one pool after modifiers.
+fn reserve_pool(
+    base: &PoolBase,
+    pool: &str,
+    mult: f64,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+) -> (f64, f64) {
+    let reserved_pool = format!("{pool}Reserved");
+    let eff_pool = format!("{pool}ReservationEfficiency");
+    let reserved_names = [reserved_pool.as_str(), "Reserved"];
+    let eff_names = [eff_pool.as_str(), "ReservationEfficiency"];
+    let more = skill_db.more(&reserved_names, cfg);
+    let inc = skill_db.sum(ModType::Inc, &reserved_names, cfg);
+    let eff = skill_db.sum(ModType::Inc, &eff_names, cfg).max(-100.0);
+    let eff_more = skill_db.more(&eff_names, cfg);
+    let can_reserve = more > 0.0 && inc > -100.0 && eff > -100.0 && eff_more > 0.0;
+    let scaled =
+        |value: f64| (value * mult) * (100.0 + inc) / 100.0 * more / (1.0 + eff / 100.0) / eff_more;
+    let flat = base.forced_flat.unwrap_or_else(|| {
+        if can_reserve && base.flat * mult != 0.0 {
+            scaled(base.flat).round().max(0.0)
+        } else {
+            0.0
+        }
+    });
+    let percent = base.forced_percent.unwrap_or_else(|| {
+        if can_reserve && base.percent * mult != 0.0 {
+            ((scaled(base.percent) * 100.0).round() / 100.0).max(0.0)
+        } else {
+            0.0
+        }
+    });
+    (flat, percent)
+}
+
+fn effect_reserved(
+    env: &Env,
+    effect: &SkillDef,
+    gem: &GemSpec,
+    group_gems: &[GemSpec],
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> Reserved {
+    let (setup, level_bonus) =
+        build_skill_for_group(env, effect, gem, group_gems, data, constants, false);
+    let mut result = Reserved::default();
+    if !setup.types.contains("HasReservation") || setup.types.contains("ReservationBecomesCost") {
+        return result;
+    }
+    let level = skill::gem_level(effect, Some(gem), level_bonus + setup.support_level_bonus);
+    let lvl = skill::level_def(effect, level);
+    let cfg = skill_cfg(effect, &setup.types);
+    let mut skill_db = ModDB::with_parent(&env.db);
+    skill_db.add_list(&setup.mods);
+    let mut bases = pool_bases(&setup, lvl);
+    bases[SPIRIT].flat += skill_db.sum(ModType::Base, &["ExtraSpirit"], &cfg);
+    let per_spirit = skill_db.sum(ModType::Base, &["LifeReservePercentPerSpirit"], &cfg);
+    convert_pools(
+        &mut bases,
+        per_spirit,
+        skill_db.flag(&["BloodMagicReserved"], &cfg),
+    );
+    let mult = (skill_db.more(&["ReservationMultiplier"], &cfg) * 10000.0).floor() / 10000.0;
+    let uncancellable = skill_db.flag(&["HasUncancellableReservation"], &cfg);
+    let count = if setup.types.contains("MultipleReservation") {
+        let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
+        (f64::from(gem.count.max(1)) - free).max(0.0)
+    } else {
+        1.0
+    };
+    for (i, pool) in POOLS.iter().enumerate() {
+        let (flat, percent) = reserve_pool(&bases[i], pool, mult, &skill_db, &cfg);
+        result.flat[i] = flat * count;
+        result.percent[i] = percent;
+        result.uncancellable[i] = if uncancellable { percent } else { 0.0 };
+    }
+    result
+}
+
+fn group_reserved(
+    env: &Env,
+    group: &SkillGroup,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> Reserved {
+    let mut total = Reserved::default();
+    for gem in group.gems.iter().filter(|g| g.enabled) {
+        for (effect, enabled) in granted_effects(data, gem) {
+            if enabled && !effect.is_support {
+                total.add(&effect_reserved(
+                    env,
+                    effect,
+                    gem,
+                    &group.gems,
+                    data,
+                    constants,
+                ));
+            }
+        }
+    }
+    total
+}
+
+/// Sets `Life`, `Mana`, and `Spirit` reserved and unreserved outputs.
+pub(in crate::calc) fn calculate(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    out: &mut CalcOutput,
+) {
+    let mut total = Reserved::default();
+    for group in skill::active_groups(doc) {
+        total.add(&group_reserved(env, group, data, constants));
+    }
+    let cfg = EvalConfig::default();
+    for (i, pool) in POOLS.iter().enumerate() {
+        let max = out.number(pool).unwrap_or(0.0);
+        let extra = env
+            .db
+            .sum(ModType::Base, &[&format!("Extra{pool}Reserved")], &cfg);
+        // Only life starts with its extra reservation; the other pools count it as uncancellable.
+        let percent = total.percent[i] + if i == LIFE { extra } else { 0.0 };
+        let reserved = total.flat[i] + (max * percent / 100.0).ceil();
+        let uncancellable = extra + total.uncancellable[i];
+        out.set_flag(
+            &format!("{pool}HasOverride"),
+            env.db.override_val(&[pool], &cfg).is_some(),
+        );
+        out.set(
+            &format!("{pool}UncancellableReservation"),
+            uncancellable.min(0.0),
+        );
+        out.set(
+            &format!("{pool}CancellableReservation"),
+            100.0 - uncancellable,
+        );
+        out.set(&format!("{pool}Reserved"), reserved.min(max));
+        out.set(&format!("{pool}Unreserved"), max - reserved);
+        if max > 0.0 {
+            out.set(
+                &format!("{pool}ReservedPercent"),
+                (reserved / max * 100.0).min(100.0),
+            );
+            out.set(
+                &format!("{pool}UnreservedPercent"),
+                (max - reserved) / max * 100.0,
+            );
+        }
+    }
+}

@@ -230,7 +230,6 @@ pub(super) fn calculate(
     constants: Option<&GameConstantsBundle>,
     out: &mut CalcOutput,
 ) {
-    super::buffs::reserve_spirit(env, doc, data, constants, out);
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     if let Some(main) = skill::find_main_skill(doc, data).or_else(|| {
         skill::default_attack(

@@ -428,3 +428,47 @@ fn parses_gem_level_lines() {
     let named = single("+3 to Level of all Volcano Skills");
     assert!(matches!(named.tags.as_slice(), [ModTag::SkillName(_)]));
 }
+
+#[test]
+fn parses_flask_penetration_and_totem_speed_wordings() {
+    assert_base(
+        "Flasks gain 0.17 charges per Second",
+        "FlaskChargesGenerated",
+        0.17,
+    );
+    assert_base(
+        "Damage Penetrates 8% Cold Resistance",
+        "ColdPenetration",
+        8.0,
+    );
+    assert_base(
+        "Damage Penetrates 8% of Enemy Elemental Resistances",
+        "ElementalPenetration",
+        8.0,
+    );
+    let mana_flask = single("30% increased Mana Recovery from Flasks");
+    assert_eq!(mana_flask.name, "FlaskManaRecovery");
+    let totem_speed = single("Spells Cast by Totems have 4% increased Cast Speed");
+    assert_eq!(totem_speed.name, "Speed");
+    assert_eq!(totem_speed.keyword_flags, KeywordFlags::TOTEM);
+}
+
+#[test]
+fn parses_enemy_and_recent_event_conditions() {
+    let dazed = single("15% increased Damage against Dazed Enemies");
+    assert!(dazed.tags.iter().any(|t| matches!(
+        t,
+        ModTag::ActorCondition { actor: Some(a), var: Some(v), neg: false } if a == "enemy" && v == "Dazed"
+    )));
+    let crit = single("25% increased Damage if you've dealt a Critical Hit in the past 8 seconds");
+    assert!(crit.tags.contains(&ModTag::Condition {
+        var: "CritInPast8Sec".to_owned(),
+        neg: false
+    }));
+    let charge =
+        single("20% increased Critical Damage Bonus if you've consumed a Power Charge Recently");
+    assert!(matches!(
+        charge.tags.as_slice(),
+        [ModTag::Multiplier(m)] if m.var == "RemovablePowerCharge" && m.limit == Some(1.0)
+    ));
+}

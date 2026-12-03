@@ -122,14 +122,23 @@ fn parse_aura_magnitudes(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
-/// Parses `#% increased life recovery from flasks`.
+/// Parses `#% increased [life|mana|life and mana] recovery from flasks` (`ModParser.lua:937`).
 fn parse_flask_life_recovery(lower: &str) -> Option<ParseResult> {
-    let num = lower.strip_suffix("% increased life recovery from flasks")?;
-    Some(parsed(vec![Mod::number(
-        "FlaskLifeRecovery",
-        ModType::Inc,
-        number(num)?,
-    )]))
+    let (num, rest) = lower.split_once("% increased ")?;
+    let kind = rest.strip_suffix(" recovery from flasks")?;
+    let names: &[&str] = match kind {
+        "life" => &["FlaskLifeRecovery"],
+        "mana" => &["FlaskManaRecovery"],
+        "life and mana" => &["FlaskLifeRecovery", "FlaskManaRecovery"],
+        _ => return None,
+    };
+    let value = number(num)?;
+    Some(parsed(
+        names
+            .iter()
+            .map(|name| Mod::number(name, ModType::Inc, value))
+            .collect(),
+    ))
 }
 
 /// Parses `shocks from your hits always increase damage taken by at least #%`
@@ -442,6 +451,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_you_and_allies_presence(lower))
         .or_else(|| parse_str_req_armour(lower))
         .or_else(|| parse_cooldown_not_consume(lower))
+        .or_else(|| super::wordings::parse_wording(lower))
         .or_else(|| super::defence::parse_defend_with_armour(lower))
         .or_else(|| super::defence::parse_defence_gain_as(lower))
 }

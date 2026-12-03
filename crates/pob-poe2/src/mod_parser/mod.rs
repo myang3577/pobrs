@@ -11,6 +11,7 @@ mod scan;
 mod special;
 mod special_extra;
 mod tables;
+mod wordings;
 
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag};
 
@@ -19,7 +20,8 @@ use gem_level::parse_gem_level_line;
 use scan::{scan, squash};
 use special::parse_special_line;
 use tables::{
-    CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS, WEAPON_MOD_FLAGS,
+    CONDITIONS, ENEMY_CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS,
+    WEAPON_MOD_FLAGS,
 };
 
 /// Result of parsing one modifier line.
@@ -224,10 +226,22 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         tags.push(tag);
         line = rest;
     }
-    while let Some(((_, var, neg), rest)) = scan_condition(&line) {
+    if let Some((tag, rest)) = wordings::take_consumed_charge(&line) {
+        tags.push(tag);
+        line = rest;
+    }
+    while let Some(((_, var, neg), rest)) = scan_condition(&line, CONDITIONS) {
         tags.push(ModTag::Condition {
             var: (*var).to_owned(),
             neg: *neg,
+        });
+        line = rest;
+    }
+    while let Some(((_, var, _), rest)) = scan_condition(&line, ENEMY_CONDITIONS) {
+        tags.push(ModTag::ActorCondition {
+            actor: Some("enemy".to_owned()),
+            var: Some((*var).to_owned()),
+            neg: false,
         });
         line = rest;
     }
@@ -342,8 +356,11 @@ fn take_per_multiplier(line: &str) -> Option<(ModTag, String)> {
 }
 
 /// Scans for one condition phrase.
-fn scan_condition(line: &str) -> Option<(&'static (&'static str, &'static str, bool), String)> {
-    CONDITIONS
+fn scan_condition(
+    line: &str,
+    table: &'static [(&'static str, &'static str, bool)],
+) -> Option<(&'static (&'static str, &'static str, bool), String)> {
+    table
         .iter()
         .filter_map(|entry| Some((line.find(entry.0)?, entry)))
         .min_by_key(|(start, entry)| (*start, usize::MAX - entry.0.len()))

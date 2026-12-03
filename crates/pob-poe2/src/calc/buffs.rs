@@ -8,7 +8,6 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::config;
-use super::output::CalcOutput;
 use super::setup::Env;
 use super::skill::{self, GlobalMod};
 
@@ -55,7 +54,10 @@ fn collect_group(
     }
 }
 
-fn granted_effects<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Vec<(&'a SkillDef, bool)> {
+pub(super) fn granted_effects<'a>(
+    data: &'a GameDataBundle,
+    gem: &GemSpec,
+) -> Vec<(&'a SkillDef, bool)> {
     let Some(primary) = skill::gem_skill(data, gem) else {
         return Vec::new();
     };
@@ -71,7 +73,7 @@ fn granted_effects<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Vec<(&'a Skil
     list
 }
 
-fn build_skill_for_group(
+pub(super) fn build_skill_for_group(
     env: &Env,
     effect: &SkillDef,
     gem: &GemSpec,
@@ -228,7 +230,7 @@ fn curse_multiplier(
     ((1.0 + inc / 100.0) * more).max(0.0)
 }
 
-fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {
+pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {
     EvalConfig {
         keyword_flags: skill::keyword_flags_for_types(types),
         skill_name: Some(skill.name.clone()),
@@ -369,134 +371,4 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
             env.enemy_db.add_list(&mods);
         }
     }
-}
-
-/// Spirit that the enabled persistent skills reserve (`SpiritReserved` upstream).
-pub(super) fn reserve_spirit(
-    env: &Env,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-    out: &mut CalcOutput,
-) {
-    let groups = skill::active_groups(doc);
-    if groups.is_empty() && skill::active_skill_set(doc).is_none() {
-        return;
-    }
-    let (flat_reserved, pct_reserved) = groups
-        .into_iter()
-        .map(|group| group_spirit_reserved(env, group, data, constants))
-        .fold((0.0, 0.0), |(fa, pa), (fb, pb)| (fa + fb, pa + pb));
-    let total = out.number("Spirit").unwrap_or(0.0);
-    let reserved = flat_reserved + (total * pct_reserved / 100.0).ceil();
-    out.set("SpiritReserved", reserved.min(total.max(0.0)));
-    out.set("SpiritUnreserved", total - reserved);
-    if total > 0.0 {
-        out.set(
-            "SpiritReservedPercent",
-            (reserved / total * 100.0).min(100.0),
-        );
-        out.set(
-            "SpiritUnreservedPercent",
-            (total - reserved) / total * 100.0,
-        );
-    }
-}
-
-fn effect_spirit_reserved(
-    env: &Env,
-    effect: &SkillDef,
-    gem: &GemSpec,
-    group_gems: &[GemSpec],
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-) -> (f64, f64) {
-    let (setup, level_bonus) =
-        build_skill_for_group(env, effect, gem, group_gems, data, constants, false);
-    if !setup.types.contains("HasReservation") || setup.types.contains("ReservationBecomesCost") {
-        return (0.0, 0.0);
-    }
-    let level = skill::gem_level(effect, Some(gem), level_bonus + setup.support_level_bonus);
-    let lvl = skill::level_def(effect, level);
-    let cfg = skill_cfg(effect, &setup.types);
-    let mut skill_db = ModDB::with_parent(&env.db);
-    skill_db.add_list(&setup.mods);
-    let base_flat = setup
-        .data
-        .get("spiritReservationFlat")
-        .copied()
-        .unwrap_or_else(|| {
-            lvl.and_then(|l| l.reservation.get("spiritReservationFlat").copied())
-                .unwrap_or(0.0)
-        })
-        + skill_db.sum(ModType::Base, &["ExtraSpirit"], &cfg);
-    let base_percent = setup
-        .data
-        .get("spiritReservationPercent")
-        .copied()
-        .unwrap_or_else(|| {
-            lvl.and_then(|l| l.reservation.get("spiritReservationPercent").copied())
-                .unwrap_or(0.0)
-        });
-    let mult = (skill_db.more(&["ReservationMultiplier"], &cfg) * 10000.0).floor() / 10000.0;
-    let res_more = skill_db.more(&["SpiritReserved", "Reserved"], &cfg);
-    let res_inc = skill_db.sum(ModType::Inc, &["SpiritReserved", "Reserved"], &cfg);
-    let eff = skill_db
-        .sum(
-            ModType::Inc,
-            &["SpiritReservationEfficiency", "ReservationEfficiency"],
-            &cfg,
-        )
-        .max(-100.0);
-    let eff_more = skill_db.more(
-        &["SpiritReservationEfficiency", "ReservationEfficiency"],
-        &cfg,
-    );
-    let can_reserve = res_more > 0.0 && res_inc > -100.0 && eff > -100.0 && eff_more > 0.0;
-    let mut reserved_flat = if let Some(forced) = setup.data.get("spiritReservationFlatForced") {
-        *forced
-    } else if can_reserve && base_flat * mult != 0.0 {
-        ((base_flat * mult) * (100.0 + res_inc) / 100.0 * res_more / (1.0 + eff / 100.0) / eff_more)
-            .round()
-            .max(0.0)
-    } else {
-        0.0
-    };
-    let reserved_percent = if let Some(forced) = setup.data.get("spiritReservationPercentForced") {
-        *forced
-    } else if can_reserve && base_percent * mult != 0.0 {
-        let val = (base_percent * mult) * (100.0 + res_inc) / 100.0 * res_more
-            / (1.0 + eff / 100.0)
-            / eff_more;
-        ((val * 100.0).round() / 100.0).max(0.0)
-    } else {
-        0.0
-    };
-    if setup.types.contains("MultipleReservation") {
-        let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
-        let count = (f64::from(gem.count.max(1)) - free).max(0.0);
-        reserved_flat *= count;
-    }
-    (reserved_flat, reserved_percent)
-}
-
-fn group_spirit_reserved(
-    env: &Env,
-    group: &SkillGroup,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-) -> (f64, f64) {
-    let mut flat_total = 0.0;
-    let mut pct_total = 0.0;
-    for gem in group.gems.iter().filter(|g| g.enabled) {
-        for (effect, enabled) in granted_effects(data, gem) {
-            if !enabled || effect.is_support {
-                continue;
-            }
-            let (f, p) = effect_spirit_reserved(env, effect, gem, &group.gems, data, constants);
-            flat_total += f;
-            pct_total += p;
-        }
-    }
-    (flat_total, pct_total)
 }

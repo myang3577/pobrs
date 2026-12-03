@@ -173,8 +173,10 @@ fn apply_enemy_scalars(env: &mut Env) {
     if let Some(dist) = env.config.number("enemyDistance") {
         env.db.state.set_multiplier("enemyDistance", dist);
     }
-    if let Some(stacks) = env.config.number("ShockStacks") {
-        env.enemy_db.state.set_multiplier("ShockStacks", stacks);
+    for name in ["ShockStacks", "ChillStacks"] {
+        if let Some(stacks) = env.config.number(name) {
+            env.enemy_db.state.set_multiplier(name, stacks);
+        }
     }
     if let Some(val) = env.config.number("conditionShockEffect") {
         env.enemy_db.add_mod(
@@ -383,11 +385,21 @@ fn apply_chill_debuff(env: &mut Env, cfg: &EvalConfig) {
     let Some(mag) = compute_ailment_mag(env, cfg, &spec) else {
         return;
     };
-    env.enemy_db.add_mod(
-        Mod::number("ActionSpeed", ModType::Inc, -mag)
-            .with_source("Chill")
-            .with_tag(ModTag::condition("Chilled")),
-    );
+    // Stacking chill adds no slow, only the `CurrentChill` output (`CalcPerform.lua:3281`).
+    if !env.db.flag(&["ChillCanStack"], cfg) {
+        env.enemy_db.add_mod(
+            Mod::number("ActionSpeed", ModType::Inc, -mag)
+                .with_source("Chill")
+                .with_tag(ModTag::condition("Chilled")),
+        );
+    }
+    if env.db.flag(&["ChillEffectIncDamageTaken"], cfg) {
+        env.enemy_db.add_mod(
+            Mod::number("DamageTaken", ModType::Inc, mag)
+                .with_source("Asphyxia's Wrath")
+                .with_tag(ModTag::condition("Chilled")),
+        );
+    }
     env.enemy_db
         .add_mod(Mod::number("Multiplier:ChillEffect", ModType::Base, mag));
 }

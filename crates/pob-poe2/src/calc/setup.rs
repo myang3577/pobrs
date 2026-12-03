@@ -429,6 +429,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         base("EnemyCurseLimit", 1.0),
         base("EnemyMarkLimit", 1.0),
         base("ShockStacksMax", 1.0),
+        base("ChillStacksMax", 1.0),
         base("CharmLimit", 0.0),
         base("ChargeDuration", 15.0),
         base("InspirationChargesMax", 5.0),
