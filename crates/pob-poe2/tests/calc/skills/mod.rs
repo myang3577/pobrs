@@ -4,6 +4,7 @@ pub(crate) mod charges;
 pub(crate) mod costs_and_buffs;
 pub(crate) mod heralds_and_quivers;
 pub(crate) mod presence_and_conditions;
+pub(crate) mod remnant_effect;
 pub(crate) mod reservation;
 pub(crate) mod skill_base_mods;
 pub(crate) mod speed_and_cost_conversions;

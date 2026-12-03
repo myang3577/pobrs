@@ -128,6 +128,9 @@ pub(super) fn record(
     }
     .max(0.0);
     out.set("DurationMod", duration_mod);
+    if setup.types.contains("GeneratesRemnants") {
+        out.set("RemnantEffectMod", calc_mod(db, cfg, &["RemnantEffect"]));
+    }
     let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
     let debuff_mult = 1.0
         / calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"])

@@ -501,9 +501,6 @@ fn enemy_skill_time(env: &Env) -> f64 {
         action_speed = action_speed.min((100.0 - max_red) / 100.0);
     }
     let time = (base_ms / (1.0 + speed_inc / 100.0).max(1e-6)) / 1000.0;
-    if action_speed > 0.0 {
-        time / action_speed
-    } else {
-        time
-    }
+    // An enemy without action speed never acts, so the survival time is infinite.
+    time / action_speed
 }
