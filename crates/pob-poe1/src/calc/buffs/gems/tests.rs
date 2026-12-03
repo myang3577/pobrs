@@ -119,3 +119,10 @@ fn gem_level_keywords_match_gem_tags() {
     assert_eq!(level_bonus(&db, &support, &[], None), 0);
     assert_eq!(level_bonus(&db, &active, &tags, None), 0);
 }
+
+#[test]
+fn trap_and_mine_skill_types_give_trap_and_mine_keywords() {
+    let types = |name: &str| BTreeSet::from([name.to_owned()]);
+    assert!(skill_keywords(&types("Trapped"), KeywordFlags::NONE).contains(KeywordFlags::TRAP));
+    assert!(skill_keywords(&types("RemoteMined"), KeywordFlags::NONE).contains(KeywordFlags::MINE));
+}
