@@ -5,7 +5,7 @@ use pob_core::mod_db::{ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
-use crate::common::{eval_simple, skill_def};
+use crate::common::{calc_jewel_build, eval_simple, skill_def};
 
 fn gem_level_of(corrupt_level: i32, level: u32) -> Result<f64, String> {
     let mut skill = skill_def("Lvl", Some(1.0), &["Spell"], &["spell"], &json!([]));
@@ -87,24 +87,7 @@ fn radius_build(jewel_lines: &str, radius: &str) -> Result<pob_poe2::calc::CalcO
         "classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
-    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(
-        json!({"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}),
-    )
-    .map_err(|e| e.to_string())?;
-    let xml = format!(
-        r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"/>
-        <Tree activeSpec="1"><Spec classId="7" nodes="2,3,4"><Sockets><Socket itemId="1" nodeId="2"/></Sockets></Spec></Tree>
-        <Items><Item id="1">Rarity: RARE
-Test Jewel
-Time-Lost Ruby
-Radius: {radius}
-{jewel_lines}</Item></Items>
-        <Skills/><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
-    );
-    let doc = pob_core::build_xml::BuildDocument::parse(&xml)
-        .map_err(|e| format!("invalid build: {e}"))?;
-    let result = pob_poe2::calc::calculate_build(&doc, &tree, &data);
-    Ok(result.output)
+    Ok(calc_jewel_build(&tree, "2,3,4", jewel_lines, radius)?.output)
 }
 
 #[test]

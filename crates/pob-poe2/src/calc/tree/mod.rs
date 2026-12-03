@@ -103,13 +103,13 @@ fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
 fn apply_node(env: &mut Env, spec: &TreeSpec, node: &TreeNode, jewels: &RadiusJewels, small: f64) {
     let source = format!("Tree:{}", node.name);
     let effects = jewels.effects_for(node, small);
-    if node.kind == NodeKind::Keystone {
+    if node.kind == NodeKind::Keystone && effects.replacement.is_none() {
         add_keystone_mods(env, &node.name, &source);
     }
     let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
     let lines = replaced.map_or(&node.stats, |o| &o.lines);
     let effective: Vec<String> = match effects.replacement {
-        Some(line) => vec![line.to_owned()],
+        Some(lines) => lines.iter().map(|&line| line.to_owned()).collect(),
         None => lines
             .iter()
             .filter_map(|line| match attribute_line(spec, node.id, line) {

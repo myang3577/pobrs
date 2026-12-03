@@ -146,6 +146,10 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Flags(&["CannotRecoverLifeOutsideLeech", "NoLifeRegen"]),
     ),
     ("cannot be stunned", Special::Flags(&["StunImmune"])),
+    (
+        "increases and reductions to projectile speed also apply to damage with bows",
+        Special::Flags(&["ProjectileSpeedAppliesToBowDamage"]),
+    ),
     ("immune to freeze", Special::Flags(&["FreezeImmune"])),
     ("immune to chill", Special::Flags(&["ChillImmune"])),
     ("immune to ignite", Special::Flags(&["IgniteImmune"])),

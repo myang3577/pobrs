@@ -205,6 +205,9 @@ pub(super) fn skill_cfg(
         base_flags: skill_flags,
         ..EvalConfig::default()
     };
+    if setup.gem_corrupted {
+        cfg.conditions.insert("GemCorrupted".to_owned(), true);
+    }
     if let Some(cond) = hand_cond {
         cfg.conditions.insert(cond.to_owned(), true);
     }

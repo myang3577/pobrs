@@ -18,7 +18,7 @@ mod skill_cfg;
 mod skill_stats;
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -95,12 +95,39 @@ fn prepare_skill_setup<'a>(
         );
     }
     apply_crossbow_ammo_mods(main, data, constants, level_bonus, &mut base_db);
+    apply_projectile_speed_to_bow_damage(&mut base_db);
     let level = skill::gem_level(
         main.skill,
         main.gem,
         level_bonus + setup.support_level_bonus,
     );
     (base_db, setup, level)
+}
+
+/// Copies the increased projectile speed of bow skills to hit damage with bows
+/// (`CalcOffence.lua:953-958`). Mods with a keyword, such as arrow speed, are not copied because
+/// the upstream query has no keyword flags.
+fn apply_projectile_speed_to_bow_damage(db: &mut ModDB<'_>) {
+    if !db.flag(
+        &["ProjectileSpeedAppliesToBowDamage"],
+        &EvalConfig::default(),
+    ) {
+        return;
+    }
+    let cfg = EvalConfig {
+        flags: ModFlags::BOW,
+        ..EvalConfig::default()
+    };
+    let copies: Vec<Mod> = db
+        .tabulate(Some(ModType::Inc), &["ProjectileSpeed"], &cfg)
+        .into_iter()
+        .map(|entry| Mod {
+            name: "Damage".to_owned(),
+            flags: ModFlags::from_bits(ModFlags::BOW.bits() | ModFlags::HIT.bits()),
+            ..entry.source_mod
+        })
+        .collect();
+    db.add_list(&copies);
 }
 
 fn is_trap_or_mine(setup: &SkillSetup) -> bool {

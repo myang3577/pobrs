@@ -24,6 +24,10 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("while dual wielding", "DualWielding", false),
     ("while using a flask", "UsingFlask", false),
     ("during flask effect", "UsingFlask", false),
+    ("during any flask effect", "UsingFlask", false),
+    ("during any mana flask effect", "UsingManaFlask", false),
+    ("during any life flask effect", "UsingLifeFlask", false),
+    ("while affected by a herald", "AffectedByHerald", false),
     ("during effect", "UsingFlask", false),
     ("while affected by a charm", "UsingCharm", false),
     ("if you haven't been hit recently", "BeenHitRecently", true),
@@ -100,4 +104,7 @@ pub(super) static ENEMY_CONDITIONS: &[(&str, &str, bool)] = &[
     ("against dazed enemies", "Dazed", false),
     ("against shocked enemies", "Shocked", false),
     ("against ignited enemies", "Ignited", false),
+    ("against blinded enemies", "Blinded", false),
+    ("against rare or unique enemies", "RareOrUnique", false),
+    ("against rare and unique enemies", "RareOrUnique", false),
 ];
