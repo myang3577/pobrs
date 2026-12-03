@@ -5,6 +5,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, Mo
 use super::super::damage::{Enemy, HitPass, TYPES, is_elemental};
 use super::super::setup::Env;
 use super::HandResult;
+use super::hands::ailment_hit_rate;
 
 /// Default `DoT` DPS cap (`data.misc.DotDpsCap`).
 pub(super) const DOT_DPS_CAP: f64 = 35_791_394.0;
@@ -393,9 +394,7 @@ pub(super) fn calc_damaging_ailment(
     let crit_frac = pass.crit_chance / 100.0;
     let chance_per_hit = on_hit * (1.0 - crit_frac) + chance_on_crit * crit_frac;
     let mut stacks = (pass.hit_chance / 100.0) * (chance_per_hit / 100.0) * pass.dps_multiplier;
-    let rate = pass
-        .cooldown
-        .map_or(pass.speed, |cd| 1.0 / cd.max(pass.hit_time));
+    let rate = ailment_hit_rate(pass);
     if rate > 0.0 {
         stacks *= duration * rate;
     }
