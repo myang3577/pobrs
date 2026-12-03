@@ -151,10 +151,16 @@ fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
     } else {
         1.0
     };
-    ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0)
-        * ctx.db.more(&["DPS"], cfg)
-        * seal_more
-        * grenade_more
+    // Upstream adds both as `DPS` more modifiers, and `ModDB:More` rounds the product of all
+    // the modifiers of a stat to two decimals.
+    let extra_more = seal_more * grenade_more;
+    let dps_more = ctx.db.more(&["DPS"], cfg);
+    let dps_more = if (extra_more - 1.0).abs() < f64::EPSILON {
+        dps_more
+    } else {
+        round_to(dps_more * extra_more, 2)
+    };
+    ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0) * dps_more
 }
 
 /// The fixed time between hits of a skill with `hitTimeOverride`. A skill with a
