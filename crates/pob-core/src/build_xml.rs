@@ -337,16 +337,17 @@ pub struct ConfigSet {
 impl ConfigSet {
     /// Custom modifier text that calculations use (`ConfigTab` custom modifier groups).
     ///
-    /// When the set has blocks other than a single empty enabled block, this is the text of all
-    /// enabled blocks with text, joined with a newline. When there are no blocks, or only a single
-    /// empty enabled block, it falls back to a non-empty legacy `customMods` input if present.
+    /// When the set has blocks other than a single empty block, this is the text of all enabled
+    /// blocks with text, joined with a newline. When there are no blocks, or only a single empty
+    /// block (regardless of `enabled`), it falls back to a non-empty legacy `customMods` input if
+    /// present.
     #[must_use]
     pub fn effective_custom_mods(&self) -> Option<String> {
-        let single_empty_enabled = matches!(
+        let single_empty = matches!(
             self.custom_modifier_blocks.as_slice(),
-            [block] if block.enabled && block.text.is_empty()
+            [block] if block.text.is_empty()
         );
-        if self.custom_modifier_blocks.is_empty() || single_empty_enabled {
+        if self.custom_modifier_blocks.is_empty() || single_empty {
             let legacy = self.inputs.iter().find_map(|input| match input {
                 ConfigInput::Text { name, value } if name == "customMods" => Some(value.clone()),
                 _ => None,

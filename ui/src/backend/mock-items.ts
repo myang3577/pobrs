@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, TreeGraphView } from "./types";
-import { isFlaskSlot } from "../header/game-metadata";
+import { isToggleableConsumableSlot } from "../header/game-metadata";
 
 function upsertBy<TEntry>(
   list: readonly TEntry[],
@@ -40,14 +40,14 @@ function itemTitleFromRaw(raw: string): string {
   return lines.join(" — ") || "Custom Item";
 }
 
-function buildItemEntry(slot: string, rawText: string): BuildView["items"][number] {
+function buildItemEntry(slot: string, rawText: string, active = true): BuildView["items"][number] {
   const trimmedSlot = slot.trim();
   const trimmedText = rawText.trim();
   if (trimmedSlot === "" || trimmedText === "") {
     throw new Error("item slot or text is empty");
   }
   return {
-    active: true,
+    active,
     raw: trimmedText,
     slot: trimmedSlot,
     title: itemTitleFromRaw(trimmedText),
@@ -63,8 +63,10 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
 }
 
 function updateItemText(build: BuildView, slot: string, rawText: string): BuildView {
-  const nextItem = buildItemEntry(slot, rawText);
-  if (!build.items.some((item) => item.slot === nextItem.slot)) {
+  const trimmedSlot = slot.trim();
+  const existing = build.items.find((item) => item.slot === trimmedSlot);
+  const nextItem = buildItemEntry(slot, rawText, existing?.active ?? true);
+  if (existing === undefined) {
     throw new Error(`equipped item in slot ${nextItem.slot} not found in the active build`);
   }
   return {
@@ -86,7 +88,7 @@ function toggleFlask(build: BuildView, slot: string): BuildView {
   if (trimmedSlot === "") {
     throw new Error("item slot is empty");
   }
-  if (!isFlaskSlot(trimmedSlot)) {
+  if (!isToggleableConsumableSlot(build.game, trimmedSlot)) {
     throw new Error(`slot '${trimmedSlot}' is not a flask slot`);
   }
   if (!build.items.some((item) => item.slot === trimmedSlot)) {
@@ -124,7 +126,7 @@ function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   const custom = build.config.find((input) => input.name === "customMods")?.value ?? "";
   const masteryLines = masteryModLines(build, tree);
   const activeItemRaw = build.items
-    .filter((item) => !isFlaskSlot(item.slot) || item.active)
+    .filter((item) => !isToggleableConsumableSlot(build.game, item.slot) || item.active)
     .map((item) => item.raw);
   return [...activeItemRaw, custom, ...masteryLines].flatMap((text) => text.split("\n"));
 }

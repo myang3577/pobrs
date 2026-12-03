@@ -17,13 +17,13 @@ const MINOR_GODS: [&str; 8] = [
     "Gruthkul", "Yugul", "Abberath", "Tukohama", "Garukhan", "Ralakesh", "Ryslatha", "Shakari",
 ];
 
-/// Validates one choice. `None`, an empty string, and "None" all clear the choice.
+/// Validates one choice. An empty string and "None" clear the choice.
 fn normalize_choice(
     label: &str,
-    value: Option<&str>,
+    value: &str,
     allowed: &[&str],
 ) -> Result<Option<String>, AppError> {
-    let trimmed = value.map_or("", str::trim);
+    let trimmed = value.trim();
     if trimmed.is_empty() || trimmed == "None" {
         return Ok(None);
     }
@@ -52,14 +52,14 @@ pub(super) fn sync_text_config(doc: &mut BuildDocument, name: &str, value: Optio
 }
 
 impl AppState {
-    /// Updates the bandit, major pantheon god, and minor pantheon god of a `PoE` 1 build.
+    /// Updates the bandit, major pantheon god, and/or minor pantheon god of a `PoE` 1 build.
     ///
-    /// `None`, an empty string, and "None" clear a choice.
+    /// Omitted fields (`None`) stay unchanged. An empty string or `"None"` clears a choice.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, the build is not for `PoE` 1, or a value is not
-    /// a known bandit or god.
+    /// Returns an error if no build is imported, the build is not for `PoE` 1, all three fields
+    /// are `None`, or a value is not a known bandit or god.
     pub fn set_character_choices(
         &mut self,
         bandit: Option<&str>,
@@ -73,16 +73,33 @@ impl AppState {
                     "bandit and pantheon choices are only for PoE 1 builds".to_owned(),
                 ));
             }
-            let bandit = normalize_choice("bandit", bandit, &BANDITS)?;
-            let major = normalize_choice("major god", pantheon_major, &MAJOR_GODS)?;
-            let minor = normalize_choice("minor god", pantheon_minor, &MINOR_GODS)?;
+            if bandit.is_none() && pantheon_major.is_none() && pantheon_minor.is_none() {
+                return Err(AppError::InvalidInput(
+                    "character choices update requires at least one field".to_owned(),
+                ));
+            }
+            let bandit = bandit
+                .map(|value| normalize_choice("bandit", value, &BANDITS))
+                .transpose()?;
+            let major = pantheon_major
+                .map(|value| normalize_choice("major god", value, &MAJOR_GODS))
+                .transpose()?;
+            let minor = pantheon_minor
+                .map(|value| normalize_choice("minor god", value, &MINOR_GODS))
+                .transpose()?;
 
-            sync_text_config(doc, "bandit", bandit.as_deref());
-            sync_text_config(doc, "pantheonMajorGod", major.as_deref());
-            sync_text_config(doc, "pantheonMinorGod", minor.as_deref());
-            doc.meta.bandit = bandit;
-            doc.meta.pantheon_major_god = major;
-            doc.meta.pantheon_minor_god = minor;
+            if let Some(bandit) = bandit {
+                sync_text_config(doc, "bandit", bandit.as_deref());
+                doc.meta.bandit = bandit;
+            }
+            if let Some(major) = major {
+                sync_text_config(doc, "pantheonMajorGod", major.as_deref());
+                doc.meta.pantheon_major_god = major;
+            }
+            if let Some(minor) = minor {
+                sync_text_config(doc, "pantheonMinorGod", minor.as_deref());
+                doc.meta.pantheon_minor_god = minor;
+            }
             *summary = BuildSummary::from_document(doc);
             Ok(())
         })

@@ -1,5 +1,6 @@
 //! Item slot and flask edits of the active build.
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};
 
 use super::AppState;
@@ -34,20 +35,79 @@ fn active_item_set_mut(doc: &mut BuildDocument) -> Option<&mut ItemSet> {
     doc.item_sets.get_mut(index)
 }
 
-fn is_flask_slot(slot: &str) -> bool {
-    matches!(
-        slot,
-        "Flask 1"
-            | "Flask 2"
-            | "Flask 3"
-            | "Flask 4"
-            | "Flask 5"
-            | "Tincture 1"
-            | "Tincture 2"
-            | "Tincture 3"
-            | "Tincture 4"
-            | "Tincture 5"
-    )
+fn is_toggleable_consumable_slot(game: Game, slot: &str) -> bool {
+    match game {
+        Game::Poe1 => matches!(
+            slot,
+            "Flask 1" | "Flask 2" | "Flask 3" | "Flask 4" | "Flask 5"
+        ),
+        Game::Poe2 => matches!(
+            slot,
+            "Flask 1" | "Flask 2" | "Charm 1" | "Charm 2" | "Charm 3"
+        ),
+    }
+}
+
+fn trimmed_lines(text: &str) -> Vec<&str> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+fn is_variant_line(line: &str) -> bool {
+    [
+        "Variant:",
+        "Selected Variant:",
+        "Has Alt Variant",
+        "Selected Alt Variant",
+        "Base Variant:",
+        "Selected Base Variant:",
+        "Version:",
+        "Selected Version:",
+        "Selected Variant Group:",
+    ]
+    .iter()
+    .any(|prefix| line.starts_with(prefix))
+}
+
+fn is_structural_line(line: &str) -> bool {
+    line == "--------" || line.starts_with("Implicits:") || is_variant_line(line)
+}
+
+fn mod_line_structure_preserved(old_text: &str, new_text: &str) -> bool {
+    let old_lines = trimmed_lines(old_text);
+    let new_lines = trimmed_lines(new_text);
+    if old_lines.len() != new_lines.len() {
+        return false;
+    }
+    for (idx, (&old_line, &new_line)) in old_lines.iter().zip(&new_lines).enumerate() {
+        if old_line != new_line {
+            if is_structural_line(old_line) || is_structural_line(new_line) {
+                return false;
+            }
+            if old_lines
+                .iter()
+                .enumerate()
+                .any(|(j, &other)| j != idx && other == new_line)
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn variant_lines_changed(old_text: &str, new_text: &str) -> bool {
+    let old_variants: Vec<&str> = trimmed_lines(old_text)
+        .into_iter()
+        .filter(|line| is_variant_line(line))
+        .collect();
+    let new_variants: Vec<&str> = trimmed_lines(new_text)
+        .into_iter()
+        .filter(|line| is_variant_line(line))
+        .collect();
+    old_variants != new_variants
 }
 
 fn validate_slot_and_text<'a>(
@@ -110,7 +170,8 @@ impl AppState {
 
     /// Updates the raw text of the item currently equipped in `slot` in place.
     ///
-    /// Preserves the item's `id`, `variant`, `variant_alt*`, and `mod_ranges`.
+    /// Preserves the item's `id`, keeps `mod_ranges` when modifier line structure is unchanged, and
+    /// keeps `variant*` selections when variant lines are unchanged.
     ///
     /// # Errors
     ///
@@ -130,6 +191,17 @@ impl AppState {
                 .iter_mut()
                 .find(|item| item.id == item_id)
                 .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
+            if !mod_line_structure_preserved(&item.text, trimmed_text) {
+                item.mod_ranges.clear();
+            }
+            if variant_lines_changed(&item.text, trimmed_text) {
+                item.variant = None;
+                item.variant_alt = None;
+                item.variant_alt2 = None;
+                item.variant_alt3 = None;
+                item.variant_alt4 = None;
+                item.variant_alt5 = None;
+            }
             trimmed_text.clone_into(&mut item.text);
             Ok(())
         })
@@ -168,7 +240,7 @@ impl AppState {
             if trimmed.is_empty() {
                 return Err(AppError::InvalidInput("item slot is empty".to_owned()));
             }
-            if !is_flask_slot(trimmed) {
+            if !is_toggleable_consumable_slot(doc.game, trimmed) {
                 return Err(AppError::InvalidInput(format!(
                     "slot '{trimmed}' is not a flask slot"
                 )));

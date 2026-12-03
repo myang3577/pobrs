@@ -5,7 +5,15 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "../test-support";
+import {
+  POE1_XML,
+  POE2_XML,
+  currentBuild,
+  importBuild,
+  loadData,
+  openTab,
+  renderApp,
+} from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
@@ -28,6 +36,20 @@ async function equipTestFlask(): Promise<void> {
   });
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
   await screen.findByLabelText("Active Flask 1");
+}
+
+async function equipTestCharm(): Promise<IpcClient> {
+  const client = await renderApp();
+  await loadData("PoE 2");
+  await importBuild(POE2_XML);
+  openTab("Items");
+  fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Charm 1" } });
+  fireEvent.change(screen.getByLabelText("Custom item text"), {
+    target: { value: "Rarity: MAGIC\nThawing Charm\n+20% to Cold Resistance" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+  await screen.findByLabelText("Active Charm 1");
+  return client;
 }
 
 describe("flask toggles and gem removal", () => {
@@ -100,7 +122,26 @@ describe("flask toggles and gem removal", () => {
   it("rejects invalid flask slot or gem removal cleanly in mock backend", async () => {
     const client = await openLoaded("Items");
     await expect(client.toggleFlask("Ring 1")).rejects.toThrow("not a flask slot");
+    await expect(client.toggleFlask("Tincture 1")).rejects.toThrow("not a flask slot");
+    await expect(client.toggleFlask("Charm 1")).rejects.toThrow("not a flask slot");
     await expect(client.toggleFlask("Flask 2")).rejects.toThrow("not found");
     await expect(client.removeGem(0, 99)).rejects.toThrow("not found");
+  });
+
+  it("toggles PoE 2 Charm 1 in ItemsTab and Sidebar while rejecting Flask 3", async () => {
+    const client = await equipTestCharm();
+
+    expect(screen.getByRole("region", { name: "Active Flasks & Charms" })).toBeInstanceOf(
+      HTMLElement,
+    );
+    const itemsToggle = screen.getByLabelText<HTMLInputElement>("Active Charm 1");
+    expect(itemsToggle.checked).toBe(true);
+    fireEvent.click(itemsToggle);
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Active Charm 1").checked).toBe(false);
+      expect(screen.getByLabelText<HTMLInputElement>("Toggle Charm 1").checked).toBe(false);
+    });
+
+    await expect(client.toggleFlask("Flask 3")).rejects.toThrow("not a flask slot");
   });
 });

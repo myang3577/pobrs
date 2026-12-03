@@ -13,6 +13,8 @@ mod edit;
 mod header;
 mod history;
 mod items;
+#[cfg(test)]
+mod items_tests;
 mod new_build;
 mod passive_path;
 

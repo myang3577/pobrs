@@ -54,10 +54,11 @@ fn sets_choices_in_meta_and_config_and_clears_with_none() -> TestResult {
         }
     );
 
+    // Clearing bandit and minor god with "None"/"" preserves major god when omitted.
     state.set_character_choices(Some("None"), None, Some(""))?;
     let build = doc(&state)?;
     assert_eq!(build.meta.bandit, None);
-    assert_eq!(build.meta.pantheon_major_god, None);
+    assert_eq!(build.meta.pantheon_major_god.as_deref(), Some("Lunaris"));
     assert_eq!(build.meta.pantheon_minor_god, None);
     assert_eq!(
         build.config_sets[0].inputs[0],
@@ -66,6 +67,27 @@ fn sets_choices_in_meta_and_config_and_clears_with_none() -> TestResult {
             value: "None".to_owned(),
         }
     );
+    assert_eq!(
+        build.config_sets[0].inputs[1],
+        ConfigInput::Text {
+            name: "pantheonMajorGod".to_owned(),
+            value: "Lunaris".to_owned(),
+        }
+    );
+
+    // Partial updates preserve the other choices without clobbering.
+    state.set_character_choices(Some("Alira"), None, None)?;
+    state.set_character_choices(None, None, Some("Ryslatha"))?;
+    let build = doc(&state)?;
+    assert_eq!(build.meta.bandit.as_deref(), Some("Alira"));
+    assert_eq!(build.meta.pantheon_major_god.as_deref(), Some("Lunaris"));
+    assert_eq!(build.meta.pantheon_minor_god.as_deref(), Some("Ryslatha"));
+
+    state.set_character_choices(None, Some("None"), None)?;
+    let build = doc(&state)?;
+    assert_eq!(build.meta.pantheon_major_god, None);
+    assert_eq!(build.meta.bandit.as_deref(), Some("Alira"));
+    assert_eq!(build.meta.pantheon_minor_god.as_deref(), Some("Ryslatha"));
     Ok(())
 }
 
@@ -74,6 +96,7 @@ fn rejects_unknown_values_without_changing_the_build() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     let before = doc(&state)?.clone();
     for (bandit, major, minor) in [
+        (None, None, None),
         (Some("Bob"), None, None),
         (Some("Eramir"), None, None),
         (None, Some("Gruthkul"), None),
@@ -123,7 +146,7 @@ fn undoes_and_redoes_choices() -> TestResult {
 fn bandit_choice_changes_stats() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     state.load_bundle(tests::bundle(Game::Poe1)?);
-    state.set_character_choices(None, None, None)?;
+    state.set_character_choices(Some("None"), None, None)?;
     let kill_all_life = stat(&state, "Life")?;
     let kill_all_speed = stat(&state, "MovementSpeedMod")?;
     let kill_all_fire = stat(&state, "FireResist")?;

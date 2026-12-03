@@ -4,9 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { useRef, useState } from "react";
 import type { ItemView } from "../../backend/types";
 import type { JSX } from "react";
-import { useState } from "react";
 
 interface ItemEditorProps {
   readonly item: ItemView;
@@ -17,6 +17,7 @@ interface ItemEditorProps {
 function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   if (draft === undefined) {
     return (
       <div className="item-editor">
@@ -33,21 +34,24 @@ function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
     );
   }
   async function save(text: string): Promise<void> {
-    if (saving) {
+    if (savingRef.current) {
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       if (await onSave(item.slot, text)) {
         setDraft(undefined);
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
   const unchanged = draft.trim() === item.raw.trim();
   return (
     <form
+      aria-label="Edit item"
       className="item-editor"
       onSubmit={(event) => {
         event.preventDefault();

@@ -168,11 +168,11 @@ interface SetBuildHeaderInput {
   readonly bandit: string | null;
 }
 
-/** Parameters for `setCharacterChoices`. `null` clears a choice. */
+/** Parameters for `setCharacterChoices`. Omitted fields stay unchanged; `"None"` or `""` clears. */
 interface SetCharacterChoicesInput {
-  readonly bandit: string | null;
-  readonly pantheonMajor: string | null;
-  readonly pantheonMinor: string | null;
+  readonly bandit?: string;
+  readonly pantheonMajor?: string;
+  readonly pantheonMinor?: string;
 }
 
 /** Parameters for `addGem`. */

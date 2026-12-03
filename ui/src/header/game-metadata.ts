@@ -115,27 +115,33 @@ function slotsForGame(game: Game): readonly string[] {
   return POE1_SLOTS;
 }
 
-const FLASK_SLOTS: ReadonlySet<string> = new Set([
+const POE1_TOGGLEABLE_SLOTS: ReadonlySet<string> = new Set([
   "Flask 1",
   "Flask 2",
   "Flask 3",
   "Flask 4",
   "Flask 5",
-  "Tincture 1",
-  "Tincture 2",
-  "Tincture 3",
-  "Tincture 4",
-  "Tincture 5",
 ]);
 
-function isFlaskSlot(slot: string): boolean {
-  return FLASK_SLOTS.has(slot);
+const POE2_TOGGLEABLE_SLOTS: ReadonlySet<string> = new Set([
+  "Flask 1",
+  "Flask 2",
+  "Charm 1",
+  "Charm 2",
+  "Charm 3",
+]);
+
+function isToggleableConsumableSlot(game: Game, slot: string): boolean {
+  if (game === "poe2") {
+    return POE2_TOGGLEABLE_SLOTS.has(slot);
+  }
+  return POE1_TOGGLEABLE_SLOTS.has(slot);
 }
 
 export {
   ascendanciesForClass,
   classesForGame,
-  isFlaskSlot,
+  isToggleableConsumableSlot,
   POE1_BANDIT_CHOICES,
   POE1_BANDITS,
   POE1_MAJOR_GODS,

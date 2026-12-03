@@ -12,7 +12,7 @@ import { GAME_LABELS } from "../game-labels";
 import type { JSX } from "react";
 import { SIDEBAR_SECTIONS } from "./sidebar-sections";
 import { StatRows } from "../stats/StatRows";
-import { isFlaskSlot } from "../header/game-metadata";
+import { isToggleableConsumableSlot } from "../header/game-metadata";
 import { visibleRows } from "../stats/stat-row";
 
 interface SidebarProps {
@@ -29,10 +29,21 @@ function emptyMessage(game: Game, build: BuildView | undefined): string {
   return "Load game data for this game to calculate stats.";
 }
 
-/** PoB-style stat sidebar with optional active flask toggles when flasks are equipped. */
+function consumablesLabel(game: Game): string {
+  if (game === "poe2") {
+    return "Active Flasks & Charms";
+  }
+  return "Active Flasks";
+}
+
+/** PoB-style stat sidebar with optional active flask and charm toggles when equipped. */
 function Sidebar({ game, build, onToggleFlask }: SidebarProps): JSX.Element {
   const stats = build?.stats ?? {};
-  const flasks = (build?.items ?? []).filter((item) => isFlaskSlot(item.slot));
+  const activeGame = build?.game ?? game;
+  const consumables = (build?.items ?? []).filter((item) =>
+    isToggleableConsumableSlot(activeGame, item.slot),
+  );
+  const consumablesHeading = consumablesLabel(activeGame);
   const groups = SIDEBAR_SECTIONS.map((group) => ({
     group,
     rows: visibleRows(group.rows, game, stats),
@@ -40,11 +51,11 @@ function Sidebar({ game, build, onToggleFlask }: SidebarProps): JSX.Element {
   return (
     <aside aria-label="Build stats" className="sidebar">
       {groups.length === 0 && <p className="muted">{emptyMessage(game, build)}</p>}
-      {flasks.length > 0 && (
-        <section aria-label="Active Flasks" className="stat-group">
-          <h3>Active Flasks</h3>
+      {consumables.length > 0 && (
+        <section aria-label={consumablesHeading} className="stat-group">
+          <h3>{consumablesHeading}</h3>
           <ul className="sidebar-flasks">
-            {flasks.map((flask) => (
+            {consumables.map((flask) => (
               <li key={flask.slot}>
                 <label className="check">
                   <input
