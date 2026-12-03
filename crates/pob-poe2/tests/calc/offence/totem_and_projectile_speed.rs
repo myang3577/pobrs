@@ -164,6 +164,10 @@ fn parity_wordings_parse_like_upstream() {
             "SelfBleedDuration",
         ),
         ("20% increased Minion Duration", "Duration"),
+        (
+            "8% additional Physical Damage Reduction",
+            "PhysicalDamageReduction",
+        ),
         ("115% increased Culling Strike Threshold", "CullPercent"),
         (
             "Regenerate 5.0% of maximum Runic Ward per second during Effect",
@@ -194,6 +198,9 @@ fn parity_wordings_parse_like_upstream() {
     }
     let poison = parse_mod("Poisons on you expire 20% slower");
     assert_eq!(poison.mods[0].value.as_number(), Some(-20.0));
+    let reduced = parse_mod("20% reduced Minion Duration");
+    assert_eq!(reduced.mods[0].name, "Duration");
+    assert_eq!(reduced.mods[0].value.as_number(), Some(-20.0));
     let slower = parse_mod("Inherent loss of Rage is 20% slower");
     assert_eq!(slower.mods[0].value.as_number(), Some(-20.0));
 }

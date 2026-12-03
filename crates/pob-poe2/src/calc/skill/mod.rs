@@ -2,6 +2,7 @@
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
 mod forms;
+mod legacy_groups;
 pub(super) mod presence;
 mod scalar;
 mod supports;
@@ -20,6 +21,7 @@ use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
 pub(super) use forms::apply_form;
+pub(super) use legacy_groups::with_adopted_legacy_groups;
 use supports::support_gem_bonuses;
 pub(super) use supports::{
     gem_level, link_supports, with_global_quality, without_granted_corruption,

@@ -1,5 +1,8 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
+mod modifier_scaling;
+mod other_weapon_set;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
@@ -9,6 +12,8 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
 
 use crate::mod_parser::with_requirement_types;
+
+pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 
 use super::config;
 use super::offence;
@@ -40,6 +45,10 @@ pub(super) fn apply_buffs(
     constants: Option<&GameConstantsBundle>,
 ) {
     let mut collector = BuffCollector::default();
+    let same = BuffEnvs {
+        apply: env,
+        level: env,
+    };
     let (granted, replaced) = tree_granted_groups(env, doc, tree, data);
     for group in skill::active_groups(doc) {
         // The regenerated gem below replaces the gem values stored in the group.
@@ -48,12 +57,13 @@ pub(super) fn apply_buffs(
             .as_ref()
             .is_none_or(|source| !replaced.contains(source))
         {
-            collect_group(env, group, data, constants, &mut collector);
+            collect_group(same, group, data, constants, &mut collector);
         }
     }
     for group in &granted {
-        collect_group(env, group, data, constants, &mut collector);
+        collect_group(same, group, data, constants, &mut collector);
     }
+    other_weapon_set::collect(env, doc, tree, data, constants, &mut collector);
     let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
     if main_is_totem
         && !env.db.flag(
@@ -72,17 +82,17 @@ pub(super) fn apply_buffs(
 }
 
 fn collect_group(
-    env: &Env,
+    envs: BuffEnvs<'_>,
     group: &SkillGroup,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     collector: &mut BuffCollector,
 ) {
-    collect_group_gems(env, &group.gems, data, constants, collector);
+    collect_group_gems(envs, &group.gems, data, constants, collector);
 }
 
 fn collect_group_gems(
-    env: &Env,
+    envs: BuffEnvs<'_>,
     gems: &[GemSpec],
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
@@ -93,7 +103,7 @@ fn collect_group_gems(
             if !enabled || effect.is_support {
                 continue;
             }
-            collect_skill(env, effect, gem, gems, data, constants, collector);
+            collect_skill(envs, effect, gem, gems, data, constants, collector);
         }
     }
 }
@@ -199,11 +209,43 @@ pub(super) fn build_skill_for_group(
     constants: Option<&GameConstantsBundle>,
     collect_globals: bool,
 ) -> (skill::SkillSetup, f64) {
+    let envs = BuffEnvs {
+        apply: env,
+        level: env,
+    };
+    build_skill_in_envs(
+        envs,
+        effect,
+        gem,
+        group_gems,
+        data,
+        constants,
+        collect_globals,
+    )
+}
+
+/// The environment that applies a buff, and the one whose gear sets the level of the skill.
+#[derive(Clone, Copy)]
+struct BuffEnvs<'a> {
+    apply: &'a Env,
+    level: &'a Env,
+}
+
+fn build_skill_in_envs(
+    envs: BuffEnvs<'_>,
+    effect: &SkillDef,
+    gem: &GemSpec,
+    group_gems: &[GemSpec],
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    collect_globals: bool,
+) -> (skill::SkillSetup, f64) {
+    let env = envs.apply;
     let mut base_types: BTreeSet<String> = effect.skill_types.iter().cloned().collect();
     let _ = skill::link_supports(group_gems, data, &mut base_types);
     let base_cfg = skill_cfg(effect, &base_types);
     let level_cfg = with_requirement_types(base_cfg, skill::gem_def(data, gem));
-    let level_bonus = env.db.sum(ModType::Base, &["GemLevel"], &level_cfg);
+    let level_bonus = envs.level.db.sum(ModType::Base, &["GemLevel"], &level_cfg);
     let mut setup = skill::build_skill(
         effect,
         Some(gem),
@@ -233,7 +275,7 @@ struct BuffSkip {
 }
 
 fn collect_skill(
-    env: &Env,
+    envs: BuffEnvs<'_>,
     effect: &SkillDef,
     gem: &GemSpec,
     group_gems: &[GemSpec],
@@ -241,7 +283,8 @@ fn collect_skill(
     constants: Option<&GameConstantsBundle>,
     collector: &mut BuffCollector,
 ) {
-    let (setup, _) = build_skill_for_group(env, effect, gem, group_gems, data, constants, true);
+    let (setup, _) = build_skill_in_envs(envs, effect, gem, group_gems, data, constants, true);
+    let env = envs.apply;
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
@@ -397,56 +440,9 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
     ((1.0 + inc / 100.0) * more * mag).max(0.0)
 }
 
-pub(in crate::calc) fn scale_one(env: &Env, modifier: Mod, mult: f64) -> Mod {
-    scale_in(&env.db, modifier, mult)
-}
-
-/// Scales one modifier as `scale_add_list` of a database below `parent` does.
-pub(in crate::calc) fn scale_in(parent: &ModDB<'_>, modifier: Mod, mult: f64) -> Mod {
-    if (mult - 1.0).abs() < 1e-12 {
-        return modifier;
-    }
-    let name = modifier.name.clone();
-    let mut temp = ModDB::with_parent(parent);
-    temp.scale_add_list(&[modifier], mult);
-    let mut out = None;
-    temp.visit_mods(&name, &mut |m| {
-        out = Some(m.clone());
-    });
-    out.unwrap_or_else(|| Mod::number(&name, ModType::Base, 0.0))
-}
-
-pub(in crate::calc) fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
-    if candidate.mod_type != ModType::List
-        && let Some(existing) = dest.iter_mut().find(|m| {
-            m.name == candidate.name
-                && m.mod_type == candidate.mod_type
-                && m.flags == candidate.flags
-                && m.keyword_flags == candidate.keyword_flags
-                && m.tags == candidate.tags
-        })
-    {
-        if let (ModValue::Number(cur), ModValue::Number(new)) = (&existing.value, &candidate.value)
-            && *new > *cur
-        {
-            *existing = candidate;
-        }
-        return;
-    }
-    dest.push(candidate);
-}
-
-/// The config option shows a placeholder of one stage while Sigil of Power is in use.
-fn apply_placeholder_stages(env: &mut Env, buffs: &BTreeMap<String, Vec<Mod>>) {
-    if buffs.contains_key("Sigil of Power") && env.config.number("sigilOfPowerStages").is_none() {
-        env.db.state.set_multiplier("SigilOfPowerStage", 1.0);
-    }
-}
-
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
     presence::apply_minion_limits(env, collector.minions);
-    apply_placeholder_stages(env, &collector.by_name);
     for mods in collector.by_name.into_values() {
         env.db.add_list(&mods);
     }

@@ -344,13 +344,17 @@ fn apply_named_buff_flags(env: &mut Env) {
         ("bannerValour", "ValourStacks"),
         ("scavengedPlatingStacks", "ScavengedPlatingStacks"),
         ("windDancerStacks", "WindDancerStacks"),
-        ("sigilOfPowerStages", "SigilOfPowerStage"),
     ];
     for (input, mult) in number_multipliers {
         if let Some(value) = env.config.number(input) {
             env.db.state.set_multiplier(mult, value);
         }
     }
+    // `ConfigTab.lua:1184-1187`: the stage count defaults to one when unset.
+    let sigil_stages = env.config.number("sigilOfPowerStages").unwrap_or(1.0);
+    env.db
+        .state
+        .set_multiplier("SigilOfPowerStage", sigil_stages);
     if let Some(seconds) = env.config.number("multiplierChannelling") {
         env.db.state.set_multiplier("ChannellingTime", seconds);
         env.db.state.set_condition("Channelling", true);

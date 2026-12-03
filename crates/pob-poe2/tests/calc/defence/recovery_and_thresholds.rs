@@ -212,7 +212,8 @@ fn damage_reduction_and_avoidance_outputs() -> Result<(), String> {
     assert_eq!(num(&out, "DamageReductionMax")?, 90.0);
     assert_eq!(num(&out, "FireDamageReductionMax")?, 90.0);
     assert_eq!(num(&out, "BaseFireDamageReduction")?, 0.0);
-    assert_eq!(num(&out, "BasePhysicalDamageReductionWhenHit")?, 0.0);
+    assert_eq!(num(&out, "BasePhysicalDamageReduction")?, 5.0);
+    assert_eq!(num(&out, "BasePhysicalDamageReductionWhenHit")?, 5.0);
     assert_eq!(num(&out, "AvoidFireDamageChance")?, 0.0);
     assert_eq!(num(&out, "StunAvoidChance")?, 0.0);
     assert!(num(&out, "BleedAvoidChance")? >= 0.0);
