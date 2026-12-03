@@ -4,7 +4,7 @@ use pob_core::Game;
 use serde_json::json;
 
 use crate::edit_tests::{doc, state_with};
-use crate::{AppError, AppState, evaluate_build, tests};
+use crate::{AppError, AppState, evaluate_build, is_jewel_text, tests};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -20,6 +20,14 @@ Cobalt Jewel
 Doom Glint
 Crimson Jewel
 +10 to Dexterity</Item>
+    <Item id="3">Rarity: UNIQUE
+Darkness Enthroned
+Stygian Vise
+75% increased Effect of Socketed Abyss Jewels</Item>
+    <Item id="4">Rarity: RARE
+Doom Bite
+Steel Ring
++1 Jewel</Item>
     <ItemSet id="1"/>
   </Items>
 </PathOfBuilding>"#;
@@ -130,5 +138,50 @@ fn undo_and_redo_restore_the_socket_and_stats() -> TestResult {
     state.redo()?;
     assert_eq!(sockets(&state)?, vec![(3, 1)]);
     assert!((strength(&state)? - socketed).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn detects_jewels_from_header_lines_only() {
+    assert!(is_jewel_text(
+        "Rarity: RARE\nBrood Eye\nCobalt Jewel\n--------\n+1"
+    ));
+    assert!(is_jewel_text(
+        "Item Class: Jewels\nRarity: RARE\nMind Gem\nRuby"
+    ));
+    assert!(is_jewel_text("Rarity: UNIQUE\nX\nTime-Lost Diamond"));
+    // Mod lines can name jewels, and PoB item text has no separator lines.
+    assert!(!is_jewel_text(
+        "Rarity: UNIQUE\nDarkness Enthroned\nStygian Vise\n75% increased Effect of Socketed Abyss Jewels"
+    ));
+    assert!(!is_jewel_text(
+        "Rarity: RARE\nDoom Bite\nSteel Ring\n+1 Jewel"
+    ));
+}
+
+#[test]
+fn rejects_items_that_are_not_jewels() -> TestResult {
+    let mut state = socket_state()?;
+    for id in [3, 4] {
+        assert!(matches!(
+            state.set_tree_jewel(3, Some(id)),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    assert_eq!(sockets(&state)?, vec![]);
+    Ok(())
+}
+
+#[test]
+fn clears_a_jewel_from_a_node_that_is_no_longer_allocated() -> TestResult {
+    let mut state = socket_state()?;
+    state.set_tree_jewel(3, Some(1))?;
+    // Deallocating node 3 leaves the jewel in the spec.
+    state.active_build_mut()?.specs[0]
+        .nodes
+        .retain(|&node| node != 3);
+    assert_eq!(sockets(&state)?, vec![(3, 1)]);
+    state.set_tree_jewel(3, None)?;
+    assert_eq!(sockets(&state)?, vec![]);
     Ok(())
 }

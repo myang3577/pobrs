@@ -341,6 +341,7 @@ impl AppState {
                 enabled: true,
                 count: 1,
                 enable_global1: true,
+                enable_global2: true,
                 ..GemSpec::default()
             });
             Ok(())

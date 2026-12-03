@@ -224,6 +224,8 @@ fn manages_skill_groups_gems_full_dps_and_main_socket_group() -> TestResult {
     assert_eq!(aura.gems[0].name_spec, "Determination");
     assert_eq!(aura.gems[0].level, Some(21));
     assert_eq!(aura.gems[0].quality, Some(20));
+    // Upstream `SkillsTab.lua:846` enables the second global effect of new gems.
+    assert!(aura.gems[0].enable_global1 && aura.gems[0].enable_global2);
 
     state.set_skill_group_full_dps(1, true)?;
     assert!(doc(&state)?.skill_sets[0].groups[1].include_in_full_dps);

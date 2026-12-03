@@ -63,3 +63,19 @@ fn set_tree_jewel_rejects_unallocated_nodes_and_unknown_items() -> TestResult {
     assert!(state.set_tree_jewel(5, Some(99)).is_err());
     Ok(())
 }
+
+#[test]
+fn view_does_not_list_items_whose_mods_name_jewels() -> TestResult {
+    let state = loaded_state()?;
+    let xml = XML.replace(
+        "<ItemSet",
+        "<Item id=\"3\">Rarity: UNIQUE\nDarkness Enthroned\nStygian Vise\n\
+         75% increased Effect of Socketed Abyss Jewels</Item><ItemSet",
+    );
+    state.import_build(&xml)?;
+    let view = state.build_view()?.ok_or("missing view")?;
+    let jewels: Vec<_> = view.jewel_items.iter().map(|item| item.id).collect();
+    assert_eq!(jewels, [1]);
+    assert!(state.set_tree_jewel(5, Some(3)).is_err());
+    Ok(())
+}

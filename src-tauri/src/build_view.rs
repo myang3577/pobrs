@@ -125,6 +125,10 @@ pub struct BuildView {
     pub allocation_counts: AllocationCounts,
     /// Selected mastery effect id per allocated mastery node id.
     pub mastery_effects: BTreeMap<u32, u32>,
+    /// Nodes allocated for weapon set 1 in the active tree spec (`PoE` 2).
+    pub weapon_set1_nodes: Vec<u32>,
+    /// Nodes allocated for weapon set 2 in the active tree spec (`PoE` 2).
+    pub weapon_set2_nodes: Vec<u32>,
     /// Allocated jewel sockets of the active tree spec and their jewels.
     pub jewel_sockets: Vec<TreeJewelSocketView>,
     /// Jewel items of the build, for the jewel socket choices.
@@ -261,6 +265,14 @@ fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
     active_tree_spec(doc).map_or_default(|spec| spec.nodes.clone())
 }
 
+/// The nodes of one passive tree weapon set of the active spec. The set number is 1 or 2.
+fn weapon_set_nodes(doc: &BuildDocument, set: u32) -> Vec<u32> {
+    active_tree_spec(doc)
+        .and_then(|spec| spec.weapon_sets.get(&set))
+        .cloned()
+        .unwrap_or_default()
+}
+
 fn mastery_effects(doc: &BuildDocument) -> BTreeMap<u32, u32> {
     active_tree_spec(doc).map_or_default(|spec| spec.mastery_effects.iter().copied().collect())
 }
@@ -335,6 +347,8 @@ pub(crate) fn build_view(
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,
         mastery_effects: mastery_effects(doc),
+        weapon_set1_nodes: weapon_set_nodes(doc, 1),
+        weapon_set2_nodes: weapon_set_nodes(doc, 2),
         jewel_sockets: jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
         sets: set_views(doc),
@@ -409,6 +423,35 @@ mod tests {
             false,
         ))?;
         assert!(json["tree_version"].is_null());
+        Ok(())
+    }
+
+    #[test]
+    fn view_reports_the_weapon_set_nodes_of_the_active_spec()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            "<PathOfBuilding2><Build level=\"1\" className=\"Witch\"/>\
+             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,3,4\">\
+             <WeaponSet1 nodes=\"2,3\"/><WeaponSet2 nodes=\"4\"/></Spec>\
+             <Spec classId=\"1\"/></Tree></PathOfBuilding2>",
+        )?;
+        let view = build_view(&doc, None, None, AllocationCounts::default(), false, false);
+        assert_eq!(view.weapon_set1_nodes, [2, 3]);
+        assert_eq!(view.weapon_set2_nodes, [4]);
+        let json = serde_json::to_value(&view)?;
+        assert_eq!(json["weapon_set2_nodes"], serde_json::json!([4]));
+
+        let mut other = doc;
+        other.active_spec = 2;
+        let view = build_view(
+            &other,
+            None,
+            None,
+            AllocationCounts::default(),
+            false,
+            false,
+        );
+        assert!(view.weapon_set1_nodes.is_empty() && view.weapon_set2_nodes.is_empty());
         Ok(())
     }
 }

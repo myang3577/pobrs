@@ -64,7 +64,11 @@ fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         gem_id: text(node, "gemId"),
         variant_id: text(node, "variantId"),
         level: parse(node, "level")?,
-        corrupt_level: parse_or(node, "corruptLevel", 0)?,
+        // Upstream reads `tonumber(corruptLevel) or 0`, so a malformed value is not an error.
+        corrupt_level: text(node, "corruptLevel")
+            .and_then(|value| value.trim().parse().ok())
+            .unwrap_or(0),
+        corrupted: flag(node, "corrupted", false),
         quality: parse(node, "quality")?,
         quality_id: text(node, "qualityId"),
         enabled: flag(node, "enabled", true),
@@ -105,6 +109,27 @@ mod tests {
         assert_eq!(gems[0].corrupt_level, 1);
         assert_eq!(gems[1].corrupt_level, -1);
         assert_eq!(gems[2].corrupt_level, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn parses_gem_corrupt_level_leniently() -> Result<(), Box<dyn std::error::Error>> {
+        let xml = r#"<PathOfBuilding2><Build level="1" className="Witch"/>
+            <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
+                <Gem nameSpec="Spark" level="20" corruptLevel="1.0" corrupted="true"/>
+                <Gem nameSpec="Arc" level="19" corruptLevel="abc" corrupted="false"/>
+                <Gem nameSpec="Comet" level="18" corruptLevel=""/>
+            </Skill></SkillSet></Skills></PathOfBuilding2>"#;
+        let doc = BuildDocument::parse(xml)?;
+        let gems = &doc.skill_sets[0].groups[0].gems;
+        assert_eq!(
+            gems.iter().map(|g| g.corrupt_level).collect::<Vec<_>>(),
+            [0, 0, 0]
+        );
+        assert_eq!(
+            gems.iter().map(|g| g.corrupted).collect::<Vec<_>>(),
+            [true, false, false]
+        );
         Ok(())
     }
 

@@ -427,6 +427,27 @@ describe("ipc client", () => {
     );
   });
 
+  it("reads weapon set nodes and defaults them to empty", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+
+    invoke.mockResolvedValueOnce(VALID_BUILD_VIEW);
+    const absent = await client.getBuildView();
+    expect([absent?.weapon_set1_nodes, absent?.weapon_set2_nodes]).toStrictEqual([[], []]);
+
+    invoke.mockResolvedValueOnce({
+      ...VALID_BUILD_VIEW,
+      weapon_set1_nodes: [1, 2],
+      weapon_set2_nodes: [3],
+    });
+    const present = await client.getBuildView();
+    expect([present?.weapon_set1_nodes, present?.weapon_set2_nodes]).toStrictEqual([[1, 2], [3]]);
+
+    invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, weapon_set1_nodes: ["x"] });
+    await expect(client.getBuildView()).rejects.toThrow("weapon_set1_nodes[0]");
+  });
+
   it("falls back to the mock outside Tauri", async () => {
     const client = createIpcClient();
     expect(client.isMock).toBe(true);

@@ -36,6 +36,8 @@ function TreeTab({
   allocated,
   allocationCounts,
   masteryEffects,
+  weaponSet1Nodes,
+  weaponSet2Nodes,
   hasBuild,
   buildGeneration,
   buildRevision,
@@ -75,6 +77,8 @@ function TreeTab({
           allocationCounts={allocationCounts}
           masteryEffects={masteryEffects}
           jewelRadii={jewelRadii}
+          weaponSet1Nodes={weaponSet1Nodes}
+          weaponSet2Nodes={weaponSet2Nodes}
           hasBuild={hasBuild}
           buildGeneration={buildGeneration}
           buildRevision={buildRevision}

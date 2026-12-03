@@ -19,6 +19,8 @@ interface TreeDrawing {
   readonly jewelRadii: ReadonlyMap<number, number>;
   /** The unallocated nodes of the previewed path, from the allocated side to the target. */
   readonly path: readonly number[];
+  readonly weaponSet1: readonly number[];
+  readonly weaponSet2: readonly number[];
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -30,9 +32,14 @@ function useTreeDrawing(
 ): void {
   const { tree, allocated, matches, currentMatchId, hoverId, jewelRadii, path, view, size } =
     drawing;
+  const { weaponSet1, weaponSet2 } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
+  const weaponSets = useMemo(
+    () => ({ set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
+    [weaponSet1, weaponSet2],
+  );
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -55,6 +62,7 @@ function useTreeDrawing(
       pathStart: path[0],
       size,
       view,
+      weaponSets,
     });
   }, [
     canvasRef,
@@ -67,6 +75,7 @@ function useTreeDrawing(
     jewelRadii,
     path,
     pathSet,
+    weaponSets,
     view,
     size,
   ]);

@@ -37,7 +37,7 @@ import {
   parseStringArray,
   parseStringMap,
 } from "./validator-primitives";
-import { parseJewelItems, parseJewelSockets } from "./tree-validators";
+import { parseTreeFields } from "./tree-validators";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -187,8 +187,6 @@ function parseBuildView(value: unknown, command: string): BuildView {
     items: expectArray(obj, "items", command).map((entry, idx) =>
       parseItemView(entry, command, idx),
     ),
-    jewel_items: parseJewelItems(obj, command),
-    jewel_sockets: parseJewelSockets(obj, command),
     level: expectNumber(obj, "level", command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
     mastery_effects: parseNumberMap(obj, "mastery_effects", command),
@@ -205,6 +203,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     tree_version: expectNullableString(obj, "tree_version", command),
     use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
     warnings: parseStringArray(obj, "warnings", command),
+    ...parseTreeFields(obj, command),
   };
 }
 
