@@ -296,6 +296,9 @@ fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Conf
             Mod::number("Damage", ModType::Inc, delirious_damage).with_source("Delirious"),
         );
     }
+    if config.text("bloodSandStance") == Some("SAND") {
+        db.add_mod(Mod::flag("Condition:SandStance").with_source("Config"));
+    }
     for (input, multiplier, cap) in [
         ("intensifyIntensity", "Multiplier:Intensity", f64::INFINITY),
         ("OverloadedIntensity", "Multiplier:OverloadedIntensity", 3.0),

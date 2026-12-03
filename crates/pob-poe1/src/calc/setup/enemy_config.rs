@@ -29,6 +29,11 @@ pub(super) fn add_condition_effects(enemy_db: &mut ModDB<'_>) {
         );
     }
     enemy_db.add_mod(
+        Mod::flag("Blind")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Blinded")),
+    );
+    enemy_db.add_mod(
         Mod::number("PhysicalDamageReduction", ModType::Base, -15.0)
             .with_source("Base")
             .with_tag(ModTag::condition("Crushed")),

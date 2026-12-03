@@ -376,3 +376,25 @@ fn culling_strike_lines_set_the_cull_percent() {
         10.0,
     );
 }
+
+#[test]
+fn blind_lines_modify_the_enemy_and_its_damage_taken() {
+    for line in [
+        "Nearby Enemies are Blinded",
+        "Enemies within 3.5 metres are Blinded",
+        "Blind Enemies on Hit",
+        "15% increased Blind Effect",
+    ] {
+        assert_eq!(single(line).name, "EnemyModifier", "{line}");
+    }
+    let taken = assert_mod(
+        "15% reduced Damage taken from Blinded Enemies",
+        "DamageTaken",
+        Inc,
+        -15.0,
+    );
+    assert!(taken.tags.iter().any(|t| matches!(
+        t,
+        ModTag::ActorCondition { var: Some(var), .. } if var == "Blinded"
+    )));
+}

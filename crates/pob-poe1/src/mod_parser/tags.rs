@@ -169,6 +169,8 @@ pub(super) static TAGS: &[F] = &[
     F::flag("against ignited enemies").tags(&[T::EnemyCond("Ignited")]),
     F::flag("against shocked enemies").tags(&[T::EnemyCond("Shocked")]),
     F::flag("against frozen enemies").tags(&[T::EnemyCond("Frozen")]),
+    F::flag("against blinded enemies").tags(&[T::EnemyCond("Blinded")]),
+    F::flag("from blinded enemies").tags(&[T::EnemyCond("Blinded")]),
     F::flag("against bleeding enemies").tags(&[T::EnemyCond("Bleeding")]),
     F::flag("against poisoned enemies").tags(&[T::EnemyCond("Poisoned")]),
     F::flag("against enemies on full life").tags(&[T::EnemyCond("FullLife")]),
