@@ -128,3 +128,47 @@ Test Bow
     );
     Ok(())
 }
+
+#[test]
+fn p84_parity_wordings_parse_like_upstream() {
+    use pob_poe2::mod_parser::parse_mod;
+
+    for (line, name) in [
+        (
+            "Debuffs on you expire 10% faster",
+            "SelfDebuffExpirationRate",
+        ),
+        (
+            "Poisons on you expire 20% slower",
+            "SelfPoisonDebuffExpirationRate",
+        ),
+        ("Immune to Hinder", "HinderImmune"),
+        ("Immune to Maim", "MaimImmune"),
+        ("No inherent loss of rage", "InherentRageLossIsPrevented"),
+        (
+            "Inherent Rage loss starts 1 second later",
+            "InherentRageLossDelay",
+        ),
+        ("Inherent loss of Rage is 20% slower", "InherentRageLoss"),
+        ("50% increased Surrounded Area of Effect", "SurroundedArea"),
+        ("10% increased Area Damage", "Damage"),
+        ("Channelling Skills deal 12% increased Damage", "Damage"),
+        ("40% increased Damage with Two Handed Weapons", "Damage"),
+        (
+            "10% increased Cast Speed if you've Attacked Recently",
+            "Speed",
+        ),
+        (
+            "30% increased Spell Damage while you have Arcane Surge",
+            "Damage",
+        ),
+    ] {
+        let result = parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        assert_eq!(result.mods[0].name, name, "{line}");
+    }
+    let poison = parse_mod("Poisons on you expire 20% slower");
+    assert_eq!(poison.mods[0].value.as_number(), Some(-20.0));
+    let slower = parse_mod("Inherent loss of Rage is 20% slower");
+    assert_eq!(slower.mods[0].value.as_number(), Some(-20.0));
+}

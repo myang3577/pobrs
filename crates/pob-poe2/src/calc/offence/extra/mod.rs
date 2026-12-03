@@ -36,6 +36,29 @@ fn mod_mult_full(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
     (1.0 + db.sum(ModType::Inc, names, cfg) / 100.0) * db.more(names, cfg)
 }
 
+/// Writes `SpiritReservedMod` of reservation skills (`CalcOffence.lua:1551-1555`).
+fn record_spirit_reserved_mod(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+    let types = &inp.setup.types;
+    if !types.contains("HasReservation") || types.contains("ReservationBecomesCost") {
+        return;
+    }
+    let cfg = &inp.passes[0].cfg;
+    let multiplier = mod_mult_full(inp.db, cfg, &["ReservationMultiplier"]);
+    let reserved = mod_mult_full(inp.db, cfg, &["SpiritReserved", "Reserved"]);
+    let efficiency = mod_mult_full(
+        inp.db,
+        cfg,
+        &["SpiritReservationEfficiency", "ReservationEfficiency"],
+    )
+    .max(0.0);
+    let value = if multiplier > 0.0 && reserved > 0.0 && efficiency > 0.0 {
+        reserved * (multiplier * 10_000.0).floor() / 10_000.0 / efficiency
+    } else {
+        0.0
+    };
+    out.set("SpiritReservedMod", value);
+}
+
 /// Emits secondary offence outputs (`AoE`, range, projectiles, buildups, and spell hit extras).
 pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     // Skills the equipped weapon cannot use (`skillFlags.disable`) stop before these outputs.
@@ -44,6 +67,7 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     }
     let _ = inp.comb.dps_multiplier;
     area::record_weapon_range_and_area(inp, out);
+    record_spirit_reserved_mod(inp, out);
     projectiles::record_projectile_and_chaining(inp, out);
     projectiles::record_movement_while_using(inp, out);
     buildup::record_buildups(inp, out);

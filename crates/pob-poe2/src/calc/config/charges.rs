@@ -351,6 +351,18 @@ fn rage(env: &Env, out: &mut CalcOutput) {
             "RageEffect",
             state.multipliers.get("RageEffect").copied().unwrap_or(0.0),
         );
+        // `CalcPerform.lua:802-803`
+        let cfg = EvalConfig::default();
+        out.set(
+            "InherentRageLossDelay",
+            2.0 + env.db.sum(ModType::Base, &["InherentRageLossDelay"], &cfg),
+        );
+        let loss = if env.db.flag(&["InherentRageLossIsPrevented"], &cfg) {
+            0.0
+        } else {
+            10.0 * (1.0 + env.db.sum(ModType::Inc, &["InherentRageLoss"], &cfg) / 100.0)
+        };
+        out.set("InherentRageLoss", loss);
     }
 }
 

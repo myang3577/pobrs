@@ -108,6 +108,7 @@ fn avoidance(env: &Env, out: &mut CalcOutput) {
         };
         out.set(&format!("{ailment}AvoidChance"), chance.floor());
     }
+    status_immunities(env, out);
     let curse = avoid_or_immune(env, &["CurseImmune"], &["AvoidCurse"]);
     out.set("CurseAvoidChance", curse);
     out.set(
@@ -118,6 +119,21 @@ fn avoidance(env: &Env, out: &mut CalcOutput) {
             curse
         },
     );
+}
+
+/// Writes the status immunity outputs. Upstream stores booleans, and a false value is not an
+/// output (`CalcDefence.lua:1979-1982`).
+fn status_immunities(env: &Env, out: &mut CalcOutput) {
+    for (output, immune) in [
+        ("CorruptedBloodImmunity", "CorruptedBloodImmune"),
+        ("MaimImmunity", "MaimImmune"),
+        ("HinderImmunity", "HinderImmune"),
+        ("KnockbackImmunity", "KnockbackImmune"),
+    ] {
+        if flag(env, immune) {
+            out.set_flag(output, true);
+        }
+    }
 }
 
 fn stun_threshold(env: &Env, out: &mut CalcOutput) {

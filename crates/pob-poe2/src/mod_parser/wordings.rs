@@ -98,6 +98,38 @@ fn parse_debuff_expiration(lower: &str) -> Option<ParseResult> {
     Some(parsed(vec![Mod::number(name, ModType::Base, value)]))
 }
 
+/// Parses the inherent rage loss wordings (`ModParser.lua:5950-5953`).
+fn parse_inherent_rage_loss(lower: &str) -> Option<ParseResult> {
+    if lower == "no inherent loss of rage" {
+        return Some(parsed(vec![Mod::flag("InherentRageLossIsPrevented")]));
+    }
+    if let Some(num) = lower
+        .strip_prefix("inherent rage loss starts ")
+        .and_then(|rest| {
+            rest.strip_suffix(" seconds later")
+                .or_else(|| rest.strip_suffix(" second later"))
+        })
+    {
+        let value: f64 = num.parse().ok()?;
+        return Some(parsed(vec![Mod::number(
+            "InherentRageLossDelay",
+            ModType::Base,
+            value,
+        )]));
+    }
+    let rest = lower.strip_prefix("inherent loss of rage is ")?;
+    let (num, sign) = rest
+        .strip_suffix("% slower")
+        .map(|n| (n, -1.0))
+        .or_else(|| rest.strip_suffix("% faster").map(|n| (n, 1.0)))?;
+    let value: f64 = num.parse().ok()?;
+    Some(parsed(vec![Mod::number(
+        "InherentRageLoss",
+        ModType::Inc,
+        sign * value,
+    )]))
+}
+
 /// Parses `+#% to quality of all skills` (`ModParser.lua:3535`).
 fn parse_all_skills_quality(lower: &str) -> Option<ParseResult> {
     let num: f64 = lower
@@ -303,6 +335,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_blind_effect(lower))
         .or_else(|| parse_seals(lower))
         .or_else(|| parse_debuff_expiration(lower))
+        .or_else(|| parse_inherent_rage_loss(lower))
         .or_else(|| parse_all_skills_quality(lower))
         .or_else(|| parse_extra_all_elements(lower))
         .or_else(|| parse_damage_per_ailment_type(lower))
