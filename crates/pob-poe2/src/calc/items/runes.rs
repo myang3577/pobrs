@@ -4,6 +4,8 @@
 //! lists no runes, it infers them from lines that were copied from the game. The effect of
 //! socketed items then applies once, to the rebuilt lines.
 
+use std::collections::{BTreeSet, HashMap};
+
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::rune_infer::{
@@ -16,7 +18,7 @@ const EPSILON: f64 = 1e-9;
 
 /// Rune lines of one item and the factor that scales them.
 pub(super) struct RuneScaling {
-    factor: f64,
+    effects: SocketedEffects,
     /// Rune lines rebuilt from the rune tables. `None` keeps the lines of the item.
     rebuilt: Option<Vec<ModLine>>,
 }
@@ -64,6 +66,7 @@ fn replace_numbers(line: &str, values: &[f64]) -> String {
 /// One rebuilt line. Lines of the same stat add up (`UpdateRunes`).
 struct Rebuilt {
     key: (String, String),
+    kind: String,
     template: String,
     values: Vec<f64>,
 }
@@ -75,6 +78,7 @@ fn rebuild_lines(
     data: &GameDataBundle,
 ) -> Vec<ModLine> {
     let (broad, specific) = augment_types(base, type_override(item).as_deref());
+    let mut disabled = disabled_counts(item);
     let mut rebuilt: Vec<Rebuilt> = Vec::new();
     let sockets = usize::try_from(item.sockets).unwrap_or(0);
     for name in names.iter().take(sockets).filter(|n| *n != "None") {
@@ -94,6 +98,7 @@ fn rebuild_lines(
                     existing.values = add_values(&existing.values, &values);
                 } else {
                     rebuilt.push(Rebuilt {
+                        kind: slot.kind.clone(),
                         key,
                         template: line,
                         values,
@@ -104,12 +109,35 @@ fn rebuild_lines(
     }
     rebuilt
         .into_iter()
-        .map(|r| ModLine {
-            line: replace_numbers(&r.template, &r.values),
-            flags: [LineFlag::Rune].into(),
-            ..ModLine::default()
+        .map(|r| {
+            let mut flags = BTreeSet::from([LineFlag::Rune]);
+            let line = replace_numbers(&r.template, &r.values);
+            // Upstream keeps one rebuilt line off for each rune line the user turned off.
+            if let Some(count) = disabled.get_mut(&line_parts(&line).0).filter(|n| **n > 0) {
+                *count -= 1;
+                flags.insert(LineFlag::Disabled);
+            }
+            ModLine {
+                line,
+                flags,
+                augment_kind: Some(r.kind),
+                ..ModLine::default()
+            }
         })
         .collect()
+}
+
+/// Number of rune lines the user turned off, by stripped text.
+fn disabled_counts(item: &Item) -> HashMap<String, usize> {
+    let mut counts = HashMap::new();
+    for line in item
+        .active_lines()
+        .into_iter()
+        .filter(|l| l.has(LineFlag::Rune) && l.has(LineFlag::Disabled))
+    {
+        *counts.entry(line_parts(&line.text()).0).or_default() += 1;
+    }
+    counts
 }
 
 impl RuneScaling {
@@ -118,7 +146,6 @@ impl RuneScaling {
     /// Without a `base` and game data, the lines of the item stay as they are.
     pub(super) fn new(item: &Item, matching: Option<(&BaseItemDef, &GameDataBundle)>) -> Self {
         let effects = SocketedEffects::of_item(item);
-        let factor = 1.0 + (effects.augment + effects.rune + effects.soul_core) / 100.0;
         let rebuilt = matching
             .filter(|(_, data)| !data.runes.is_empty())
             .and_then(|(base, data)| {
@@ -136,7 +163,7 @@ impl RuneScaling {
                 };
                 (!names.is_empty()).then(|| rebuild_lines(&names, item, base, data))
             });
-        Self { factor, rebuilt }
+        Self { effects, rebuilt }
     }
 
     /// Returns the lines to apply: the active lines, with rebuilt rune lines in place of the
@@ -157,13 +184,14 @@ impl RuneScaling {
         lines
     }
 
-    /// Text of one line. Rune lines scale with the effect of socketed items.
+    /// Text of one line. Rune lines scale with the effect of socketed items of their type.
     pub(super) fn line_text(&self, line: &ModLine) -> String {
+        let factor = 1.0 + self.effects.modifier(line.augment_kind.as_deref());
         if line.has(LineFlag::Rune)
             && !line.has(LineFlag::Unscalable)
-            && (self.factor - 1.0).abs() > EPSILON
+            && (factor - 1.0).abs() > EPSILON
         {
-            apply_range(&line.line, line.range.unwrap_or(0.5), self.factor)
+            apply_range(&line.line, line.range.unwrap_or(0.5), factor)
         } else {
             line.text()
         }

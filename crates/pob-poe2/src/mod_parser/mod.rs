@@ -24,7 +24,7 @@ use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
 use forms::{Form, Parsed, parse_form};
 use gem_level::parse_gem_level_line;
 pub(crate) use gem_level::with_requirement_types;
-use scan::{scan, squash};
+use scan::{scan, scan_tables, squash};
 use special::parse_special_line;
 use tables::{KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS, WEAPON_MOD_FLAGS};
 
@@ -399,7 +399,7 @@ fn build_mods(parsed: Parsed) -> ParseResult {
     let Some((mod_type, value)) = typed_value(&form) else {
         return ParseResult::unparsed(&rest);
     };
-    let Some((entry, rest)) = scan(&rest, AILMENT_NAMES).or_else(|| scan(&rest, NAMES)) else {
+    let Some((entry, rest)) = scan_tables(&rest, &[AILMENT_NAMES, NAMES]) else {
         return ParseResult::unparsed(&rest);
     };
     let mut mods = named_mods(entry, mod_type, value);

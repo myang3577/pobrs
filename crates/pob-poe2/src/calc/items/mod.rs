@@ -8,7 +8,7 @@ mod runes;
 
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
-pub(super) use gear::{Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
+pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
 use local_mods::{is_local_item_mod, needs_hand_condition};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
