@@ -20,6 +20,8 @@ mod jewels_tests;
 pub(crate) mod sets;
 #[cfg(test)]
 mod sets_tests;
+#[cfg(test)]
+mod skill_part_tests;
 
 /// A config value sent by the UI.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -183,6 +185,15 @@ impl DesktopState {
         quality: Option<u32>,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.update_gem(group_index, gem_index, level, quality))
+    }
+
+    pub(crate) fn set_gem_skill_part(
+        &self,
+        group_index: usize,
+        gem_index: usize,
+        skill_part: u32,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_gem_skill_part(group_index, gem_index, skill_part))
     }
 
     pub(crate) fn set_skill_group_full_dps(
@@ -451,6 +462,19 @@ pub(crate) async fn update_gem(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.update_gem(group_index, gem_index, level, quality)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_gem_skill_part(
+    group_index: usize,
+    gem_index: usize,
+    skill_part: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_gem_skill_part(group_index, gem_index, skill_part)
     })
     .await
 }

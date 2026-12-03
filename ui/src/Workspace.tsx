@@ -52,6 +52,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   ),
   Items: ({ build, workbench }) => (
     <ItemsTab
+      key={workbench.buildGeneration}
       build={build}
       game={workbench.status?.active_game ?? "poe1"}
       loaded={isGameLoaded(workbench)}
@@ -65,6 +66,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   ),
   Skills: ({ build, workbench }) => (
     <SkillsTab
+      key={workbench.buildGeneration}
       build={build}
       game={workbench.status?.active_game ?? "poe1"}
       loaded={isGameLoaded(workbench)}

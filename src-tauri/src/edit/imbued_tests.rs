@@ -7,7 +7,7 @@ use crate::tests::{loaded_state, test_bundle_internal};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn gem_of(name: &str, is_support: bool) -> serde_json::Value {
+pub(super) fn gem_of(name: &str, is_support: bool) -> serde_json::Value {
     json!({
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": format!("{name}Id"),
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
@@ -15,7 +15,7 @@ fn gem_of(name: &str, is_support: bool) -> serde_json::Value {
     })
 }
 
-fn skill_of(name: &str, is_support: bool) -> serde_json::Value {
+pub(super) fn skill_of(name: &str, is_support: bool) -> serde_json::Value {
     json!({
         "id": format!("{name}Id"), "name": name, "is_support": is_support,
         "skill_types": [], "require_skill_types": [], "add_skill_types": [],

@@ -27,7 +27,7 @@ pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> 
 }
 
 /// The active skill set. An unknown ID selects the first set.
-fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
+pub(super) fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
     let index = doc
         .skill_sets
         .iter()
@@ -150,7 +150,7 @@ fn checked_imbued_support(
 }
 
 /// A skill group of the active skill set.
-fn skill_group_mut(
+pub(super) fn skill_group_mut(
     doc: &mut BuildDocument,
     group_index: usize,
 ) -> Result<&mut SkillGroup, AppError> {

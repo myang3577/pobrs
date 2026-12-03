@@ -96,6 +96,7 @@ function renderCard(view: SkillGroupView): void {
       onAddGem={action}
       onRemoveGem={action}
       onUpdateGem={action}
+      onSetGemSkillPart={action}
     />,
   );
 }

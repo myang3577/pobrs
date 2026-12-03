@@ -728,6 +728,12 @@ td {
   width: 4.5rem;
 }
 
+.gem-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .confirm-new-group {
   display: inline-flex;
   gap: 0.35rem;

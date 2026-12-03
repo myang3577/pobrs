@@ -43,6 +43,16 @@ const VALID_IMPORT = {
   warnings: [],
 };
 
+const VALID_SKILL_GROUP = {
+  enabled: true,
+  gems: [],
+  imbued_support: null,
+  include_in_full_dps: false,
+  label: null,
+  slot: null,
+  source: null,
+};
+
 const VALID_BUILD_VIEW = {
   active_config_set: 1,
   active_item_set: 1,
@@ -175,6 +185,10 @@ function installInvoke(): MockInvoke {
   return invoke;
 }
 
+function viewWithGem(gem: Readonly<Record<string, unknown>>): unknown {
+  return { ...VALID_BUILD_VIEW, skills: [{ ...VALID_SKILL_GROUP, gems: [gem] }] };
+}
+
 describe("ipc client", () => {
   it("calls the Tauri commands with their arguments", async () => {
     const invoke = installInvoke();
@@ -238,6 +252,7 @@ describe("ipc client", () => {
     await client.addGem({ groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, level: 21 });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, quality: 10 });
+    await client.setGemSkillPart(0, 1, 2);
     await client.setSkillGroupFullDps(0, true);
     await client.setImbuedSupport(0, "Arrogance");
     await client.setImbuedSupport(0, null);
@@ -285,6 +300,7 @@ describe("ipc client", () => {
       ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, level: 21 }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, quality: 10 }],
+      ["set_gem_skill_part", { gemIndex: 1, groupIndex: 0, skillPart: 2 }],
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
       ["set_imbued_support", { groupIndex: 0, imbuedSupport: "Arrogance" }],
       ["set_imbued_support", { groupIndex: 0, imbuedSupport: null }],
@@ -479,6 +495,33 @@ describe("ipc client", () => {
 
     invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, weapon_set1_nodes: ["x"] });
     await expect(client.getBuildView()).rejects.toThrow("weapon_set1_nodes[0]");
+  });
+
+  it("reads the skill part fields of a gem and rejects bad ones", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+    const gem = {
+      count: 1,
+      enabled: true,
+      level: 20,
+      name_spec: "Tornado Shot",
+      part_count: 3,
+      quality: 0,
+      skill_part: 2,
+    };
+    invoke.mockResolvedValueOnce(viewWithGem(gem));
+    const view = await client.getBuildView();
+    const read = view?.skills[0]?.gems[0];
+    expect([read?.skill_part, read?.part_count]).toStrictEqual([2, 3]);
+    invoke.mockResolvedValueOnce(viewWithGem({ ...gem, skill_part: null }));
+    const cleared = await client.getBuildView();
+    expect(cleared?.skills[0]?.gems[0]?.skill_part).toBeNull();
+
+    invoke.mockResolvedValueOnce(viewWithGem({ ...gem, part_count: "3" }));
+    await expect(client.getBuildView()).rejects.toThrow("part_count");
+    invoke.mockResolvedValueOnce(viewWithGem({ ...gem, skill_part: "2" }));
+    await expect(client.getBuildView()).rejects.toThrow("skill_part");
   });
 
   it("falls back to the mock outside Tauri", async () => {

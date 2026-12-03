@@ -2,9 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{AllocationCounts, UnifiedCalcOutput, active_spec};
+use pob_app::{AllocationCounts, UnifiedCalcOutput, active_spec, gem_part_count};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup, TreeSpec};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
@@ -27,6 +28,11 @@ pub struct GemView {
     pub enabled: bool,
     /// Gem count.
     pub count: u32,
+    /// Selected 1-based skill part of a multi-part skill. `None` selects the first part.
+    pub skill_part: Option<u32>,
+    /// Number of parts of the skill that the gem grants. Zero when the skill has no parts or the
+    /// game data is not loaded.
+    pub part_count: u32,
 }
 
 /// A skill group of the active skill set.
@@ -158,17 +164,19 @@ fn active_by_id<T>(entries: &[T], active: u32, id: impl Fn(&T) -> u32) -> Option
         .or_else(|| entries.first())
 }
 
-fn gem_view(gem: &GemSpec) -> GemView {
+fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
     GemView {
         name_spec: gem.name_spec.clone(),
         level: gem.level,
         quality: gem.quality,
         enabled: gem.enabled,
         count: gem.count,
+        skill_part: gem.skill_part,
+        part_count: data.map_or(0, |data| gem_part_count(data, gem)),
     }
 }
 
-fn skill_group_view(group: &SkillGroup) -> SkillGroupView {
+fn skill_group_view(group: &SkillGroup, data: Option<&GameDataBundle>) -> SkillGroupView {
     SkillGroupView {
         enabled: group.enabled,
         include_in_full_dps: group.include_in_full_dps,
@@ -176,7 +184,7 @@ fn skill_group_view(group: &SkillGroup) -> SkillGroupView {
         label: group.label.clone(),
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
-        gems: group.gems.iter().map(gem_view).collect(),
+        gems: group.gems.iter().map(|gem| gem_view(gem, data)).collect(),
     }
 }
 
@@ -260,9 +268,13 @@ fn config_view(doc: &BuildDocument) -> Vec<ConfigView> {
     })
 }
 
-fn skills_view(doc: &BuildDocument) -> Vec<SkillGroupView> {
-    active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id)
-        .map_or_default(|set| set.groups.iter().map(skill_group_view).collect())
+fn skills_view(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<SkillGroupView> {
+    active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
+        set.groups
+            .iter()
+            .map(|group| skill_group_view(group, data))
+            .collect()
+    })
 }
 
 fn active_tree_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
@@ -345,12 +357,13 @@ pub(crate) fn split_stats(
     (finite, non_finite)
 }
 
-/// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` is
-/// `None` when the game data is not loaded.
+/// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
+/// `data` are `None` when the game data is not loaded.
 #[must_use]
 pub(crate) fn build_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
+    data: Option<&GameDataBundle>,
     output: Option<UnifiedCalcOutput>,
     allocation_counts: AllocationCounts,
     can_undo: bool,
@@ -395,7 +408,7 @@ pub(crate) fn build_view(
         non_finite_stats,
         flags,
         strings,
-        skills: skills_view(doc),
+        skills: skills_view(doc, data),
         items: items_view(doc),
         config: config_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
@@ -438,6 +451,7 @@ mod tests {
         let view = build_view(
             &doc,
             None,
+            None,
             Some(output),
             AllocationCounts::default(),
             false,
@@ -479,7 +493,16 @@ mod tests {
              </PathOfBuilding>",
         )?;
         let version = |doc: &BuildDocument| {
-            build_view(doc, None, None, AllocationCounts::default(), false, false).tree_version
+            build_view(
+                doc,
+                None,
+                None,
+                None,
+                AllocationCounts::default(),
+                false,
+                false,
+            )
+            .tree_version
         };
         assert_eq!(version(&doc).as_deref(), Some("3_30"));
         doc.active_spec = 1;
@@ -488,6 +511,7 @@ mod tests {
         assert_eq!(version(&doc), None);
         let json = serde_json::to_value(build_view(
             &doc,
+            None,
             None,
             None,
             AllocationCounts::default(),
@@ -507,7 +531,15 @@ mod tests {
              <WeaponSet1 nodes=\"2,3\"/><WeaponSet2 nodes=\"4\"/></Spec>\
              <Spec classId=\"1\"/></Tree></PathOfBuilding2>",
         )?;
-        let view = build_view(&doc, None, None, AllocationCounts::default(), false, false);
+        let view = build_view(
+            &doc,
+            None,
+            None,
+            None,
+            AllocationCounts::default(),
+            false,
+            false,
+        );
         assert_eq!(view.weapon_set1_nodes, [2, 3]);
         assert_eq!(view.weapon_set2_nodes, [4]);
         let json = serde_json::to_value(&view)?;
@@ -517,6 +549,7 @@ mod tests {
         other.active_spec = 2;
         let view = build_view(
             &other,
+            None,
             None,
             None,
             AllocationCounts::default(),

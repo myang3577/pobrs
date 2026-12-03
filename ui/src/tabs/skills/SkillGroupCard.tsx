@@ -19,6 +19,7 @@ import type { GameList } from "../use-game-list";
 import { GemRow } from "./GemRow";
 import { ImbuedSupportField } from "./ImbuedSupportField";
 import type { JSX } from "react";
+import type { SetGemSkillPart } from "./GemRow";
 import { statusBadge } from "../../status-badge";
 import { withKeys } from "../with-keys";
 
@@ -44,6 +45,7 @@ interface SkillGroupCardProps {
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
+  readonly onSetGemSkillPart: SetGemSkillPart;
 }
 
 /** One skill group with its gems, Full DPS toggle, Delete Group, and inline Add Gem form. */
@@ -61,6 +63,7 @@ function SkillGroupCard({
   onAddGem,
   onRemoveGem,
   onUpdateGem,
+  onSetGemSkillPart,
 }: SkillGroupCardProps): JSX.Element {
   const badge = statusBadge(group.enabled, "Enabled", "Disabled");
   const title = groupTitle(group);
@@ -124,6 +127,7 @@ function SkillGroupCard({
             gemIndex={gemIndex}
             onToggleGem={onToggleGem}
             onUpdateGem={onUpdateGem}
+            onSetGemSkillPart={onSetGemSkillPart}
             onRemoveGem={onRemoveGem}
           />
         ))}

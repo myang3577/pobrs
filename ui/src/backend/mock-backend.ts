@@ -27,6 +27,7 @@ import {
   removeSkillGroup,
   setCharacterChoices,
   setConfig,
+  setGemSkillPart,
   setHeader,
   setImbuedSupport,
   setMainSocketGroup,
@@ -235,6 +236,8 @@ function createMockClient(): IpcClient {
       ),
     setTreeJewel: async (nodeId, itemId) =>
       applyEdit(state, (build) => setTreeJewel(build, nodeId, itemId)),
+    setGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
+      applyEdit(state, (build) => setGemSkillPart(build, [groupIndex, gemIndex], skillPart)),
     setImbuedSupport: async (groupIndex, imbuedSupport) =>
       applyEdit(state, (build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
     setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
