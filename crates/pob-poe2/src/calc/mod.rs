@@ -7,6 +7,7 @@
 
 mod config;
 mod conversion;
+mod damage;
 mod defence;
 mod ehp;
 mod items;
@@ -14,6 +15,8 @@ mod lines;
 mod offence;
 mod output;
 mod setup;
+mod skill;
+mod skill_map;
 mod tree;
 
 use pob_core::build_xml::BuildDocument;
@@ -63,7 +66,7 @@ fn calculate(
     if let Some(constants) = constants {
         ehp::calculate(&env, constants, &mut out);
     }
-    offence::calculate(&env, doc, data, &mut out);
+    offence::calculate(&env, doc, data, constants, &mut out);
     CalcResult {
         output: out,
         warnings: env.warnings,

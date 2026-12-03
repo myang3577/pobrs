@@ -1,13 +1,17 @@
 //! Core offence of the main skill (`CalcOffence.lua` upstream): speed, critical strikes, hit
-//! chance, and average damage. Support gems, conversion, ailments, and enemy mitigation are not
-//! ported yet.
+//! chance, and average damage with supports, conversion, and enemy mitigation. Ailments and
+//! damage over time are not ported yet.
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, ModValue};
-use pob_data_gen::game_data::{GameDataBundle, SkillDef, StatSetDef};
+use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModType, ModValue};
+use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
+use super::damage::{self, Damage, Enemy, TYPES};
+use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
+use super::skill::{self, MainSkill, SkillSetup};
 
 /// Enemy evasion by enemy level (`data.monsterEvasionTable`).
 const MONSTER_EVASION: [f64; 100] = [
@@ -26,72 +30,97 @@ const MAX_ENEMY_LEVEL: u32 = 85;
 const CRIT_CHANCE_CAP: f64 = 100.0;
 /// Attack rate of an unarmed character.
 const UNARMED_ATTACK_RATE: f64 = 1.2;
-/// Damage types with the keyword flag of each type.
-const DAMAGE_TYPES: [(&str, KeywordFlags); 5] = [
+/// Index of each damage type of [`TYPES`] in the damage list of a weapon.
+const WEAPON_INDEX: [usize; 5] = [0, 3, 2, 1, 4];
+/// Armour of a pinnacle boss in percent of the monster armour at its level.
+const PINNACLE_ARMOUR: f64 = 150.0;
+/// Elemental resistance of a pinnacle boss in percent.
+const PINNACLE_RESIST: f64 = 50.0;
+/// Lowest level of a pinnacle boss.
+const PINNACLE_LEVEL: f64 = 82.0;
+/// Highest physical damage reduction of an enemy in percent.
+const ENEMY_PHYSICAL_CAP: f64 = 75.0;
+
+/// Skill types that are keywords of a skill, with the keyword flag.
+const SKILL_KEYWORDS: [(&str, KeywordFlags); 8] = [
     ("Physical", KeywordFlags::PHYSICAL),
     ("Lightning", KeywordFlags::LIGHTNING),
     ("Cold", KeywordFlags::COLD),
     ("Fire", KeywordFlags::FIRE),
     ("Chaos", KeywordFlags::CHAOS),
+    ("Attack", KeywordFlags::ATTACK),
+    ("Spell", KeywordFlags::SPELL),
+    ("Minion", KeywordFlags::MINION),
+];
+/// Skill types that are mod flags of a skill, with the mod flag.
+const SKILL_FLAGS: [(&str, ModFlags); 4] = [
+    ("Attack", ModFlags::ATTACK),
+    ("Melee", ModFlags::MELEE),
+    ("Projectile", ModFlags::PROJECTILE),
+    ("Area", ModFlags::AREA),
 ];
 
-/// The skill that the build marks as main skill.
-struct MainSkill<'a> {
-    skill: &'a SkillDef,
-    gem: &'a GemSpec,
-}
-
-/// Finds the main skill: the main active gem of the main socket group of the active skill set.
-fn find_main_skill<'a>(doc: &'a BuildDocument, data: &'a GameDataBundle) -> Option<MainSkill<'a>> {
-    let set = doc
-        .skill_sets
+/// Mod flags of the weapon of an attack: weapon type, class, and hand count.
+fn weapon_flags(kind: &str) -> ModFlags {
+    const MELEE: u64 = 0x1_0000_0000;
+    const RANGED: u64 = 0x2_0000_0000;
+    const ONE_HAND: u64 = 0x4_0000_0000;
+    const TWO_HAND: u64 = 0x8_0000_0000;
+    let kinds: [(&str, u64); 12] = [
+        ("Sword", 0x40_0000),
+        ("Axe", 0x1_0000),
+        ("Mace", 0x10_0000),
+        ("Dagger", 0x8_0000),
+        ("Claw", 0x4_0000),
+        ("Bow", 0x2_0000),
+        ("Crossbow", 0x400_0000),
+        ("Flail", 0x800_0000),
+        ("Spear", 0x1000_0000),
+        ("Quarterstaff", 0x2000_0000),
+        ("Talisman", 0x4000_0000),
+        ("Wand", 0x80_0000),
+    ];
+    let mut bits = kinds
         .iter()
-        .find(|set| set.id == doc.active_skill_set)
-        .or_else(|| doc.skill_sets.first())?;
-    let group: &SkillGroup = set.groups.get(
-        usize::try_from(doc.meta.main_socket_group)
-            .ok()?
-            .checked_sub(1)?,
-    )?;
-    let index = usize::try_from(group.main_active_skill)
-        .ok()?
-        .checked_sub(1)?;
-    group
-        .gems
-        .iter()
-        .filter(|gem| gem.enabled)
-        .filter_map(|gem| {
-            let by_id = gem.skill_id.as_deref().and_then(|id| data.skill_by_id(id));
-            let skill = by_id.or_else(|| {
-                let gem_def = data.gem_by_name(&gem.name_spec)?;
-                data.skill_for_gem(gem_def)
-            })?;
-            (!skill.is_support).then_some(MainSkill { skill, gem })
-        })
-        .nth(index)
+        .find(|(name, _)| kind.contains(name))
+        .map_or(0, |(_, bit)| *bit);
+    let two = kind.starts_with("Two Hand")
+        || matches!(
+            kind,
+            "Bow" | "Crossbow" | "Quarterstaff" | "Talisman" | "Staff"
+        );
+    bits |= if two { TWO_HAND } else { ONE_HAND };
+    bits |= if matches!(kind, "Bow" | "Crossbow" | "Wand") {
+        RANGED
+    } else {
+        MELEE
+    };
+    ModFlags::from_bits(bits)
 }
 
 /// Query context of a skill: mod flags and keyword flags from its skill types.
-fn skill_cfg(skill: &SkillDef) -> EvalConfig {
-    let has = |name: &str| skill.skill_types.iter().any(|t| t == name);
+fn skill_cfg(skill: &SkillDef, setup: &SkillSetup, weapon: Option<&Weapon>) -> EvalConfig {
+    let has = |name: &str| setup.types.contains(name);
     let mut flags = ModFlags::HIT;
-    let mut keywords = KeywordFlags::NONE;
-    if has("Attack") {
-        flags |= ModFlags::ATTACK;
-        keywords |= KeywordFlags::ATTACK;
+    for (name, flag) in SKILL_FLAGS {
+        if has(name) {
+            flags |= flag;
+        }
+    }
+    let mut keywords = KeywordFlags::HIT;
+    for (name, keyword) in SKILL_KEYWORDS {
+        if has(name) {
+            keywords |= keyword;
+        }
     }
     if has("Spell") {
         flags |= ModFlags::SPELL | ModFlags::CAST;
-        keywords |= KeywordFlags::SPELL;
     }
-    if has("Melee") {
-        flags |= ModFlags::MELEE;
-    }
-    if has("Projectile") {
-        flags |= ModFlags::PROJECTILE;
-    }
-    if has("Area") {
-        flags |= ModFlags::AREA;
+    if has("Attack") {
+        flags |= ModFlags::WEAPON | weapon.map_or(ModFlags::NONE, |w| weapon_flags(&w.kind));
+        if has("Melee") {
+            flags |= ModFlags::MELEE_HIT;
+        }
     }
     EvalConfig {
         flags,
@@ -113,23 +142,39 @@ pub(super) fn calculate(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
     out: &mut CalcOutput,
 ) {
-    let Some(main) = find_main_skill(doc, data) else {
+    skill::reserve_spirit(env, doc, data, out);
+    let Some(main) = skill::find_main_skill(doc, data) else {
         return;
     };
-    let cfg = skill_cfg(main.skill);
+    let weapon = env.gear.weapon.as_ref();
+    let base_setup = SkillSetup {
+        types: main.skill.skill_types.iter().cloned().collect(),
+        ..SkillSetup::default()
+    };
+    let level_bonus = env.db.sum(
+        ModType::Base,
+        &["GemLevel"],
+        &skill_cfg(main.skill, &base_setup, weapon),
+    );
+    let setup = constants.map_or(base_setup, |c| skill::build(&main, data, c, level_bonus));
+    let mut db = ModDB::with_parent(&env.db);
+    db.add_list(&setup.mods);
+    let cfg = skill_cfg(main.skill, &setup, weapon);
     let is_attack = cfg.flags.contains(ModFlags::ATTACK);
-    let level = main.gem.level.unwrap_or(1);
+    let level = skill::gem_level(main.skill, main.gem, level_bonus);
     let level_def = main.skill.levels.iter().find(|l| l.level == level);
     let speed = speed(
         env,
+        &db,
         main.skill,
         &cfg,
         level_def.and_then(|l| l.attack_speed_multiplier),
     );
     let hit_chance = if is_attack {
-        attack_hit_chance(env, &cfg)
+        attack_hit_chance(env, &db, &cfg)
     } else {
         100.0
     };
@@ -141,26 +186,162 @@ pub(super) fn calculate(
         out.set("CastRate", speed);
     }
     let base_crit = if is_attack {
-        env.gear.weapon.as_ref().map_or(0.0, |w| w.crit_chance)
+        weapon.map_or(0.0, |w| w.crit_chance)
     } else {
         level_def.and_then(|l| l.crit_chance).unwrap_or(0.0)
     };
-    let crit_chance = crit_chance(env, &cfg, base_crit) * hit_chance / 100.0;
-    let crit_multiplier = crit_multiplier(env, &cfg);
+    let crit_chance = crit_chance(&db, &cfg, base_crit) * hit_chance / 100.0;
+    let crit_multiplier = crit_multiplier(&db, &cfg);
     out.set("CritChance", crit_chance);
     out.set("CritMultiplier", crit_multiplier);
-    let effect = 1.0 + crit_chance / 100.0 * (crit_multiplier - 1.0);
-    out.set("CritEffect", effect);
-    let average_hit = average_hit(env, &main, level, &cfg, effect);
+    out.set(
+        "CritEffect",
+        1.0 + crit_chance / 100.0 * (crit_multiplier - 1.0),
+    );
+    let enemy = enemy(env, constants);
+    let skill_base = base_damage(
+        &db,
+        &cfg,
+        &setup,
+        &main,
+        level_def.and_then(|l| l.base_multiplier),
+        weapon,
+    );
+    let tables = damage::tables(&db, &cfg);
+    let summed = damage::summed(&skill_base, &tables);
+    for (index, kind) in TYPES.iter().enumerate() {
+        out.set(&format!("{kind}MinBase"), skill_base[index].0);
+        out.set(&format!("{kind}MaxBase"), skill_base[index].1);
+        out.set(&format!("{kind}SummedMinBase"), summed[index].0);
+        out.set(&format!("{kind}SummedMaxBase"), summed[index].1);
+    }
+    let modified = damage::modified(&db, &cfg, &summed);
+    let normal = damage::average_hit(&db, &cfg, &enemy, &modified, 1.0);
+    let critical = damage::average_hit(&db, &cfg, &enemy, &modified, crit_multiplier);
+    let average_hit = critical * crit_chance / 100.0 + normal * (1.0 - crit_chance / 100.0);
+    let average = average_hit * hit_chance / 100.0;
     out.set("AverageHit", average_hit);
-    out.set("AverageDamage", average_hit * hit_chance / 100.0);
-    out.set("TotalDPS", average_hit * hit_chance / 100.0 * speed);
+    out.set("AverageDamage", average);
+    out.set("TotalDPS", average * speed);
+    out.set("CombinedDPS", average * speed);
+}
+
+/// Base damage by type before conversion: weapon or skill damage plus added damage, times the
+/// base damage multiplier of the skill level.
+fn base_damage(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+    main: &MainSkill<'_>,
+    level_multiplier: Option<f64>,
+    weapon: Option<&Weapon>,
+) -> Damage {
+    let attack = cfg.flags.contains(ModFlags::ATTACK);
+    let multiplier = level_multiplier
+        .or_else(|| setup.data.get("baseMultiplier").copied())
+        .unwrap_or(1.0);
+    let mut base = [(0.0, 0.0); 5];
+    for (index, kind) in TYPES.iter().enumerate() {
+        let (low, high) = if attack {
+            weapon
+                .and_then(|w| w.damage.get(WEAPON_INDEX[index]).copied())
+                .unwrap_or((0.0, 0.0))
+        } else {
+            let read = |suffix: &str| {
+                setup
+                    .data
+                    .get(&format!("{kind}{suffix}"))
+                    .copied()
+                    .unwrap_or(0.0)
+            };
+            (read("Min"), read("Max"))
+        };
+        let added = [format!("Added{kind}Damage"), "AddedDamage".to_owned()];
+        let added = [added[0].as_str(), added[1].as_str()];
+        let added_scale = (1.0 + db.sum(ModType::Inc, &added, cfg) / 100.0) * db.more(&added, cfg);
+        let add_min = db.sum(ModType::Base, &[&format!("{kind}Min")], cfg);
+        let add_max = db.sum(ModType::Base, &[&format!("{kind}Max")], cfg);
+        base[index] = (
+            (low + add_min * added_scale) * multiplier,
+            (high + add_max * added_scale) * multiplier,
+        );
+    }
+    let _ = main;
+    base
+}
+
+/// The enemy of the build: a pinnacle boss unless the config says otherwise.
+fn enemy(env: &Env, constants: Option<&GameConstantsBundle>) -> Enemy {
+    let level = env
+        .config
+        .number("enemyLevel")
+        .unwrap_or_else(|| f64::from(env.level.min(MAX_ENEMY_LEVEL)).max(PINNACLE_LEVEL))
+        .clamp(1.0, 100.0)
+        .round();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "The level is clamped to 1..=100."
+    )]
+    let level_index = level as u32;
+    let table_armour = constants
+        .and_then(|c| c.monster_stat_at_level("monsterArmourTable", level_index))
+        .unwrap_or(0.0);
+    let armour = env
+        .config
+        .number("enemyArmour")
+        .unwrap_or_else(|| (table_armour * PINNACLE_ARMOUR / 100.0).round());
+    let configured = |kind: &str, default: f64| {
+        env.config
+            .number(&format!("enemy{kind}Resist"))
+            .unwrap_or(default)
+    };
+    let mut resist = [0.0; 5];
+    for (index, kind) in TYPES.iter().enumerate().skip(1) {
+        let default = if *kind == "Chaos" {
+            0.0
+        } else {
+            PINNACLE_RESIST
+        };
+        resist[index] = configured(kind, default);
+    }
+    let max_resist = resist
+        .iter()
+        .copied()
+        .fold(
+            constants.map_or(75.0, |c| {
+                c.monster_constants
+                    .get("base_maximum_all_resistances_%")
+                    .copied()
+                    .unwrap_or(75.0)
+            }),
+            f64::max,
+        )
+        .min(90.0);
+    Enemy {
+        resist,
+        max_resist,
+        armour,
+        physical_cap: constants
+            .and_then(|c| {
+                c.monster_constants
+                    .get("maximum_physical_damage_reduction_%")
+            })
+            .copied()
+            .unwrap_or(ENEMY_PHYSICAL_CAP),
+    }
 }
 
 /// Attack or cast speed in uses per second.
-fn speed(env: &Env, skill: &SkillDef, cfg: &EvalConfig, attack_multiplier: Option<f64>) -> f64 {
-    let inc = env.db.sum(ModType::Inc, &["Speed"], cfg);
-    let more = env.db.more(&["Speed"], cfg);
+fn speed(
+    env: &Env,
+    db: &dyn ModStore,
+    skill: &SkillDef,
+    cfg: &EvalConfig,
+    attack_multiplier: Option<f64>,
+) -> f64 {
+    let inc = db.sum(ModType::Inc, &["Speed"], cfg);
+    let more = db.more(&["Speed"], cfg);
     let factor = round_to((1.0 + inc / 100.0) * more, 2);
     let base_rate = if cfg.flags.contains(ModFlags::ATTACK) {
         let weapon_rate = env
@@ -178,13 +359,16 @@ fn speed(env: &Env, skill: &SkillDef, cfg: &EvalConfig, attack_multiplier: Optio
     base_rate * factor
 }
 
-fn crit_chance(env: &Env, cfg: &EvalConfig, base_crit: f64) -> f64 {
-    if let Some(ModValue::Number(n)) = env.db.override_val(&["CritChance"], cfg) {
+fn crit_chance(db: &dyn ModStore, cfg: &EvalConfig, base_crit: f64) -> f64 {
+    if db.flag(&["NeverCrit"], cfg) {
+        return 0.0;
+    }
+    if let Some(ModValue::Number(n)) = db.override_val(&["CritChance"], cfg) {
         return n.min(CRIT_CHANCE_CAP);
     }
-    let base = env.db.sum(ModType::Base, &["CritChance"], cfg);
-    let inc = env.db.sum(ModType::Inc, &["CritChance"], cfg);
-    let more = env.db.more(&["CritChance"], cfg);
+    let base = db.sum(ModType::Base, &["CritChance"], cfg);
+    let inc = db.sum(ModType::Inc, &["CritChance"], cfg);
+    let more = db.more(&["CritChance"], cfg);
     let value = round_to((base_crit + base) * (1.0 + inc / 100.0) * more, 2);
     let capped = value.min(CRIT_CHANCE_CAP);
     if base_crit + base > 0.0 {
@@ -194,14 +378,17 @@ fn crit_chance(env: &Env, cfg: &EvalConfig, base_crit: f64) -> f64 {
     }
 }
 
-fn crit_multiplier(env: &Env, cfg: &EvalConfig) -> f64 {
-    if env.db.flag(&["NoCritMultiplier"], cfg) {
+fn crit_multiplier(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    if db.flag(&["NeverCrit"], cfg) {
+        return 0.0;
+    }
+    if db.flag(&["NoCritMultiplier"], cfg) {
         return 1.0;
     }
-    let base = env.db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0;
-    let inc = 1.0 + env.db.sum(ModType::Inc, &["CritMultiplier"], cfg) / 100.0;
-    let more = env.db.more(&["CritMultiplier"], cfg);
-    let extra = match env.db.override_val(&["CritMultiplier"], cfg) {
+    let base = db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0;
+    let inc = 1.0 + db.sum(ModType::Inc, &["CritMultiplier"], cfg) / 100.0;
+    let more = db.more(&["CritMultiplier"], cfg);
+    let extra = match db.override_val(&["CritMultiplier"], cfg) {
         Some(ModValue::Number(n)) => n / 100.0,
         _ => base * inc * more,
     };
@@ -209,9 +396,9 @@ fn crit_multiplier(env: &Env, cfg: &EvalConfig) -> f64 {
 }
 
 /// Hit chance of attacks against an enemy of the character level (`calcs.hitChance`).
-fn attack_hit_chance(env: &Env, cfg: &EvalConfig) -> f64 {
+fn attack_hit_chance(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     let local = env.gear.weapon.as_ref().map_or(0.0, |w| w.accuracy);
-    let accuracy = (env.db.combine(&["Accuracy"], cfg) + local).round();
+    let accuracy = (db.combine(&["Accuracy"], cfg) + local).round();
     let enemy_level = env
         .config
         .number("enemyLevel")
@@ -227,82 +414,4 @@ fn attack_hit_chance(env: &Env, cfg: &EvalConfig) -> f64 {
     }
     let raw = accuracy * 1.25 / (accuracy + evasion * 0.3) * 100.0;
     raw.round().clamp(5.0, 100.0)
-}
-
-/// Average damage of one hit, including the critical hit effect.
-fn average_hit(env: &Env, main: &MainSkill<'_>, level: u32, cfg: &EvalConfig, effect: f64) -> f64 {
-    let stat_set = main.skill.stat_sets.first();
-    let attack = cfg.flags.contains(ModFlags::ATTACK);
-    let multiplier = main
-        .skill
-        .levels
-        .iter()
-        .find(|l| l.level == level)
-        .and_then(|l| l.base_multiplier)
-        .unwrap_or(1.0);
-    let effectiveness = stat_set.map_or(1.0, |set| effectiveness(set, level));
-    let mut total = 0.0;
-    for (index, (kind, keyword)) in DAMAGE_TYPES.iter().enumerate() {
-        let (base_low, base_high) = if attack {
-            let weapon = env
-                .gear
-                .weapon
-                .as_ref()
-                .and_then(|w| w.damage.get(index).copied());
-            let (low, high) = weapon.unwrap_or((0.0, 0.0));
-            (low * multiplier, high * multiplier)
-        } else {
-            stat_set.map_or((0.0, 0.0), |set| spell_base(set, level, kind))
-        };
-        let mut type_cfg = cfg.clone();
-        type_cfg.keyword_flags |= *keyword;
-        let add_min = env
-            .db
-            .sum(ModType::Base, &[&format!("{kind}Min")], &type_cfg);
-        let add_max = env
-            .db
-            .sum(ModType::Base, &[&format!("{kind}Max")], &type_cfg);
-        let scale = if attack { 1.0 } else { effectiveness };
-        let average = (base_low + base_high + (add_min + add_max) * scale) / 2.0;
-        let names = [
-            "Damage".to_owned(),
-            format!("{kind}Damage"),
-            if matches!(*kind, "Fire" | "Cold" | "Lightning") {
-                "ElementalDamage".to_owned()
-            } else {
-                "Damage".to_owned()
-            },
-        ];
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let inc = env.db.sum(ModType::Inc, &names, &type_cfg);
-        let more = env.db.more(&names, &type_cfg);
-        total += average * (1.0 + inc / 100.0) * more;
-    }
-    total * effect
-}
-
-/// Base damage of a spell at `level` from the `spell_minimum_base_<type>_damage` stats.
-fn spell_base(set: &StatSetDef, level: u32, kind: &str) -> (f64, f64) {
-    let lower = kind.to_lowercase();
-    let Some(values) = set.levels.iter().find(|l| l.level == level) else {
-        return (0.0, 0.0);
-    };
-    let read = |key: String| {
-        set.stat_keys
-            .iter()
-            .position(|k| *k == key)
-            .and_then(|i| values.values.get(i).copied())
-            .unwrap_or(0.0)
-    };
-    (
-        read(format!("spell_minimum_base_{lower}_damage")),
-        read(format!("spell_maximum_base_{lower}_damage")),
-    )
-}
-
-/// Damage effectiveness of a stat set at `level`.
-fn effectiveness(set: &StatSetDef, level: u32) -> f64 {
-    let base = set.base_effectiveness.unwrap_or(1.0);
-    let incremental = set.incremental_effectiveness.unwrap_or(0.0);
-    base * (1.0 + incremental).powi(i32::try_from(level.saturating_sub(1)).unwrap_or(0))
 }

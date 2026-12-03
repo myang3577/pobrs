@@ -13,7 +13,7 @@ use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, PerStatTag};
 
 use forms::{Form, Parsed, parse_form};
 use scan::{scan, squash};
-use special::parse_special_line;
+use special::{parse_gem_level_line, parse_special_line};
 use tables::{CONDITIONS, KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS};
 
 /// Result of parsing one modifier line.
@@ -61,6 +61,9 @@ pub fn parse_mod(line: &str) -> ParseResult {
 
 /// Parses lines with fixed wording: charm slots.
 fn parse_special(lower: &str) -> Option<ParseResult> {
+    if let Some(result) = parse_gem_level_line(lower) {
+        return Some(result);
+    }
     if let Some(result) = parse_special_line(lower) {
         return Some(result);
     }

@@ -1,6 +1,6 @@
 //! Lines with fixed wording that name their own mods (`specialModList` upstream).
 
-use pob_core::mod_db::{Mod, ModType};
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, SkillNameTag};
 
 use super::ParseResult;
 
@@ -99,6 +99,52 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
     };
     Some(ParseResult {
         mods,
+        unparsed_remainder: None,
+    })
+}
+
+/// Keyword of a skill group word in a gem level line.
+fn level_keyword(word: &str) -> Option<KeywordFlags> {
+    Some(match word {
+        "spell" => KeywordFlags::SPELL,
+        "attack" => KeywordFlags::ATTACK,
+        "minion" => KeywordFlags::MINION,
+        "physical" => KeywordFlags::PHYSICAL,
+        "fire" => KeywordFlags::FIRE,
+        "cold" => KeywordFlags::COLD,
+        "lightning" => KeywordFlags::LIGHTNING,
+        "chaos" => KeywordFlags::CHAOS,
+        _ => return None,
+    })
+}
+
+/// Parses `+N to Level of all <group> Skills` into a `GemLevel` mod. The group is a keyword, two
+/// keywords (all of them), or a skill name.
+pub(super) fn parse_gem_level_line(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix('+')?;
+    let (number, rest) = rest.split_once(" to level of all ")?;
+    let group = rest.strip_suffix(" skills")?;
+    let number: f64 = number.parse().ok()?;
+    let mut gem_level = Mod::number("GemLevel", ModType::Base, number);
+    let words: Vec<&str> = group.split_whitespace().collect();
+    let keywords: Option<Vec<KeywordFlags>> = words.iter().map(|w| level_keyword(w)).collect();
+    match keywords.as_deref() {
+        Some([single]) => gem_level.keyword_flags = *single,
+        Some([first, second]) => {
+            gem_level = gem_level.with_tag(ModTag::KeywordFlagAnd {
+                keyword_flags: *first | *second,
+            });
+        }
+        _ if words.is_empty() => {}
+        _ => {
+            gem_level = gem_level.with_tag(ModTag::SkillName(SkillNameTag {
+                skill_names: vec![group.to_owned()],
+                ..SkillNameTag::default()
+            }));
+        }
+    }
+    Some(ParseResult {
+        mods: vec![gem_level],
         unparsed_remainder: None,
     })
 }

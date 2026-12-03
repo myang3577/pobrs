@@ -8,7 +8,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
-use crate::item::{Item, LineFlag, parse_item};
+use crate::item::{Item, LineFlag, ModLine, apply_range};
 use crate::mod_parser::parse_mod_with_source;
 
 /// Stat names that change the defences of an armour piece when they are local to it.
@@ -54,6 +54,8 @@ pub(super) struct SlotDefence {
 /// Local values of a weapon after its own modifiers.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Weapon {
+    /// Item class of the base, for example `Bow`.
+    pub kind: String,
     /// Average damage `(min, max)` by type, in [`WEAPON_DAMAGE`] order.
     pub damage: Vec<(f64, f64)>,
     /// Critical hit chance in percent.
@@ -130,21 +132,49 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
     };
     let item = read_item(raw);
     let source = format!("Item:{}", item.name);
+    let socketed = socketed_effect(&item);
     for line in item
         .active_lines()
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        env.add_line(&line.text(), &source);
+        env.add_line(&line_text(line, socketed), &source);
     }
 }
 
 fn read_item(raw: &RawItem) -> Item {
-    let mut item = parse_item(&raw.text);
-    if raw.variant.is_some() {
-        item.selected_variant = raw.variant;
+    Item::from_raw_item(raw)
+}
+
+/// Effect factor of rune and soul core lines: `N% increased effect of Socketed Items`.
+fn socketed_effect(item: &Item) -> f64 {
+    let percent: f64 = item
+        .active_lines()
+        .into_iter()
+        .filter(|l| !l.has(LineFlag::Disabled))
+        .filter_map(|l| {
+            let text = l.text();
+            let (number, rest) = text.split_once("% ")?;
+            let sign = match rest.split_whitespace().next()? {
+                "increased" => 1.0,
+                "reduced" => -1.0,
+                _ => return None,
+            };
+            rest.ends_with("effect of Socketed Items")
+                .then(|| number.trim().parse::<f64>().ok().map(|n| n * sign))?
+        })
+        .sum();
+    1.0 + percent / 100.0
+}
+
+/// Text of one line. Rune lines scale with the effect of socketed items.
+fn line_text(line: &ModLine, socketed: f64) -> String {
+    if line.has(LineFlag::Rune) && !line.has(LineFlag::Unscalable) && (socketed - 1.0).abs() > 1e-9
+    {
+        apply_range(&line.line, line.range.unwrap_or(0.5), socketed)
+    } else {
+        line.text()
     }
-    item
 }
 
 /// Finds the base of an item. A magic item has no base name, so the longest base name that its
@@ -180,12 +210,13 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
         has_spirit: item.spirit.is_some(),
     };
     let mut locals = Locals::default();
+    let socketed = socketed_effect(&item);
     for line in item
         .active_lines()
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        apply_line(env, &ctx, &line.text(), &mut locals);
+        apply_line(env, &ctx, &line_text(line, socketed), &mut locals);
     }
     if let Some(spirit) = item.spirit {
         env.db
@@ -206,7 +237,12 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
     } else if let Some(weapon) = base.and_then(|b| b.weapon.as_ref())
         && matches!(slot, "Weapon 1" | "Weapon 1 Swap")
     {
-        env.gear.weapon = Some(weapon_data(weapon, &locals, quality));
+        env.gear.weapon = Some(weapon_data(
+            weapon,
+            base.map_or("", |b| &b.item_type),
+            &locals,
+            quality,
+        ));
     }
 }
 
@@ -316,7 +352,12 @@ fn add_armour(
 }
 
 /// Computes the weapon values (`Item.lua` `weaponData`).
-fn weapon_data(base: &pob_data_gen::game_data::WeaponStats, l: &Locals, quality: f64) -> Weapon {
+fn weapon_data(
+    base: &pob_data_gen::game_data::WeaponStats,
+    kind: &str,
+    l: &Locals,
+    quality: f64,
+) -> Weapon {
     let bases = [
         (base.phys_min, base.phys_max),
         (base.fire_min, base.fire_max),
@@ -342,6 +383,7 @@ fn weapon_data(base: &pob_data_gen::game_data::WeaponStats, l: &Locals, quality:
     let crit_base = base.crit_chance_base + l.get("CritChance", ModType::Base);
     let crit_inc = l.get("CritChance", ModType::Inc);
     Weapon {
+        kind: kind.to_owned(),
         damage,
         crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
         attack_rate: round_to(

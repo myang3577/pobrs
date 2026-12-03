@@ -401,3 +401,19 @@ fn scaling_and_condition_suffixes() {
     )));
     assert_eq!(single("Maximum Life is 1").name, "ChaosInoculation");
 }
+
+#[test]
+fn parses_gem_level_lines() {
+    let all_spells = single("+3 to Level of all Spell Skills");
+    assert_eq!(all_spells.name, "GemLevel");
+    assert_eq!(all_spells.keyword_flags, KeywordFlags::SPELL);
+    let fire_spells = single("+7 to Level of all Fire Spell Skills");
+    assert_eq!(
+        fire_spells.tags,
+        vec![ModTag::KeywordFlagAnd {
+            keyword_flags: KeywordFlags::FIRE | KeywordFlags::SPELL
+        }]
+    );
+    let named = single("+3 to Level of all Volcano Skills");
+    assert!(matches!(named.tags.as_slice(), [ModTag::SkillName(_)]));
+}
