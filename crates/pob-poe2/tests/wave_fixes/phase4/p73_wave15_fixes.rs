@@ -161,7 +161,7 @@ fn p73_percent_of_resource_on_kill_lines_parse() -> Result<(), String> {
         ("Recover 3% of maximum Mana on Kill", "ManaOnKill", 3.0),
         ("Recover 2% of Life on Kill", "LifeOnKill", 2.0),
         (
-            "Recover 4% of maximum Energy Shield on Kill",
+            "Recover 4% of Energy Shield on Kill",
             "EnergyShieldOnKill",
             4.0,
         ),
@@ -182,6 +182,38 @@ fn p73_percent_of_resource_on_kill_lines_parse() -> Result<(), String> {
                 .any(|t| matches!(t, ModTag::PercentStat(p) if p.percent == Some(value))),
             "line: {line}"
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn p73_on_kill_maximum_prefix_follows_upstream_forms() -> Result<(), String> {
+    // Arvil's Wheel: upstream falls through to `Mana BASE -1 {Condition KilledRecently}`.
+    let wheel = parse_mod("Lose 1% of maximum Mana on Kill");
+    assert!(wheel.mods.iter().all(|m| m.name != "ManaOnKill"));
+    let first = wheel.mods.first().ok_or("no mod for Arvil's Wheel line")?;
+    assert_eq!(first.name, "Mana");
+    assert_eq!(first.value.as_number(), Some(-1.0));
+    for line in [
+        "Recover 4% of maximum Energy Shield on Kill",
+        "Lose 4% of maximum Energy Shield on Kill",
+        "Recover 1.5% of Life on Kill",
+    ] {
+        assert!(
+            parse_mod(line)
+                .mods
+                .iter()
+                .all(|m| !m.name.ends_with("OnKill")),
+            "line: {line}"
+        );
+    }
+    for (line, name) in [
+        ("Lose 2% of maximum Life on Kill", "LifeOnKill"),
+        ("Recover 3% of maximum Life on Kill", "LifeOnKill"),
+        ("Recover 3% of maximum Mana on Kill", "ManaOnKill"),
+    ] {
+        let result = parse_mod(line);
+        assert_eq!(result.mods.first().map(|m| m.name.as_str()), Some(name));
     }
     Ok(())
 }

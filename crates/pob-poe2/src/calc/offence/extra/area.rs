@@ -5,11 +5,11 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use super::{ExtraOffenceInput, mod_mult_full};
 use crate::calc::output::CalcOutput;
 
-fn calc_area_mod(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
-    let inc = 1.0 + db.sum(ModType::Inc, &["AreaOfEffect", "AreaOfEffectPrimary"], cfg) / 100.0;
-    let more = db
-        .more(&["AreaOfEffect", "AreaOfEffectPrimary"], cfg)
-        .max(0.0);
+/// `calcAreaMod` of the primary or the secondary area (`CalcOffence.lua:566`, `590`).
+fn calc_area_mod(db: &ModDB<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+    let names = ["AreaOfEffect", kind];
+    let inc = 1.0 + db.sum(ModType::Inc, &names, cfg) / 100.0;
+    let more = db.more(&names, cfg).max(0.0);
     let base_pct = (inc * 100.0).round();
     let final_pct = (more * 100.0).round();
     let prod = base_pct * final_pct / 100.0;
@@ -91,7 +91,7 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
         return;
     }
 
-    let area_mod = calc_area_mod(inp.db, cfg);
+    let area_mod = calc_area_mod(inp.db, cfg, "AreaOfEffectPrimary");
     out.set("AreaOfEffectMod", area_mod);
     if let Some(radius) = base_radius {
         let extra = inp.setup.data.get("radiusExtra").copied().unwrap_or(0.0);
@@ -100,5 +100,12 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
         let final_radius = calc_radius(full_base, area_mod, radius_mod);
         out.set("AreaOfEffectRadius", final_radius);
         out.set("AreaOfEffectRadiusMetres", final_radius / 10.0);
+        if let Some(secondary) = inp.setup.data.get("radiusSecondary") {
+            let secondary_mod = calc_area_mod(inp.db, cfg, "AreaOfEffectSecondary");
+            let secondary_radius = calc_radius(secondary + extra, secondary_mod, radius_mod);
+            out.set("AreaOfEffectModSecondary", secondary_mod);
+            out.set("AreaOfEffectRadiusSecondary", secondary_radius);
+            out.set("AreaOfEffectRadiusSecondaryMetres", secondary_radius / 10.0);
+        }
     }
 }

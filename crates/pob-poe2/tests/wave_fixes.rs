@@ -14,6 +14,7 @@ mod wave_fixes {
         mod p76_fixes;
         mod p79_fixes;
         mod p82_wave18_fixes;
+        mod p84_wave21_22_fixes;
         mod skill_base_mods;
     }
     mod wave10_fixes;

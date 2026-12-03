@@ -69,12 +69,15 @@ fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
         }
         return Some(result);
     }
-    let rest = lower.strip_prefix("non-channelling skills have ")?;
+    let (rest, neg) = match lower.strip_prefix("non-channelling skills have ") {
+        Some(rest) => (rest, true),
+        None => (lower.strip_prefix("channelling skills deal ")?, false),
+    };
     let mut result = build_mods(parse_form(rest)?);
     for m in &mut result.mods {
         m.tags.push(ModTag::SkillType {
             skill_type: skill_type_id("Channel"),
-            neg: true,
+            neg,
         });
     }
     Some(result)
@@ -216,6 +219,15 @@ fn own_names(form: &Form) -> Option<(Vec<Mod>, KeywordFlags)> {
 /// Reads condition and keyword phrases after the stat name and applies them to `mods`.
 fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFlags) -> String {
     let mut keywords = keyword_flags;
+    let mut tags = Vec::new();
+    if let Some(rest) = line.strip_suffix(" with channelling skills") {
+        tags.push(ModTag::SkillType {
+            skill_type: skill_type_id("Channel"),
+            neg: false,
+        });
+        let rest_len = rest.len();
+        line.truncate(rest_len);
+    }
     if let Some((flags, rest)) = scan(&line, KEYWORDS) {
         keywords |= *flags;
         line = rest;
@@ -225,7 +237,6 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         mod_flags |= *flags;
         line = rest;
     }
-    let mut tags = Vec::new();
     if let Some((slot, rest)) = scan(&line, SLOTS) {
         tags.push(ModTag::SlotName {
             slot_name: (*slot).to_owned(),

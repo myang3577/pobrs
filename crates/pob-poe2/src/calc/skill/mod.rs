@@ -17,7 +17,9 @@ use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
 use supports::support_gem_bonuses;
-pub(super) use supports::{gem_level, link_supports, with_global_quality};
+pub(super) use supports::{
+    gem_level, link_supports, with_global_quality, without_granted_corruption,
+};
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -199,26 +201,33 @@ pub(super) fn find_main_skill<'a>(
             .ok()?
             .checked_sub(1)?,
     )?;
-    let actives: Vec<MainSkill<'a>> = group
-        .gems
-        .iter()
-        .filter(|gem| gem.enabled)
-        .filter_map(|gem| {
-            let skill = gem_skill(data, gem)?;
-            (!skill.is_support).then_some(MainSkill {
-                skill,
-                gem: Some(gem),
-                default_level: 1,
-                group_gems: &group.gems,
-            })
-        })
-        .collect();
+    let actives: Vec<MainSkill<'a>> = group_active_skills(group, data).collect();
     let index = usize::try_from(group.main_active_skill)
         .ok()
         .unwrap_or(1)
         .saturating_sub(1);
     let clamped = index.min(actives.len().saturating_sub(1));
     actives.into_iter().nth(clamped)
+}
+
+/// Enabled active (non-support) skills of a socket group, each with the gems of the group.
+pub(super) fn group_active_skills<'a>(
+    group: &'a SkillGroup,
+    data: &'a GameDataBundle,
+) -> impl Iterator<Item = MainSkill<'a>> {
+    group
+        .gems
+        .iter()
+        .filter(|gem| gem.enabled)
+        .filter_map(|gem| {
+            let skill = gem_skill(data, gem).filter(|s| !s.is_support)?;
+            Some(MainSkill {
+                skill,
+                gem: Some(gem),
+                default_level: 1,
+                group_gems: &group.gems,
+            })
+        })
 }
 
 /// Returns the active skill set, falling back to the first skill set.

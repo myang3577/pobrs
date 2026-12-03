@@ -45,7 +45,7 @@ pub(crate) fn wave4_constants() -> Result<pob_data_gen::constants::GameConstants
         "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
         "game_constants": { "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0, "BaseShockMagnitude": 20.0 },
         "misc_constants": { "NegArmourDmgBonusCap": 100.0, "ServerTickRate": 30.303_030_303_030_3, "ehpCalcMaxDamage": 100_000_000.0, "ehpCalcMaxIterationsToCalc": 50.0, "ehpCalcSpeedUp": 8.0 },
-        "monster_tables": { "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
+        "monster_tables": { "monsterAccuracyTable": [100.0, 100.0], "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
         "skill_stat_map": Value::Object(map)
     });
     serde_json::from_value(bundle).map_err(|e| e.to_string())

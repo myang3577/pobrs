@@ -108,6 +108,7 @@ fn avoidance(env: &Env, out: &mut CalcOutput) {
         };
         out.set(&format!("{ailment}AvoidChance"), chance.floor());
     }
+    status_immunities(env, out);
     let curse = avoid_or_immune(env, &["CurseImmune"], &["AvoidCurse"]);
     out.set("CurseAvoidChance", curse);
     out.set(
@@ -118,6 +119,21 @@ fn avoidance(env: &Env, out: &mut CalcOutput) {
             curse
         },
     );
+}
+
+/// Writes the status immunity outputs. Upstream stores booleans, and a false value is not an
+/// output (`CalcDefence.lua:1979-1982`).
+fn status_immunities(env: &Env, out: &mut CalcOutput) {
+    for (output, immune) in [
+        ("CorruptedBloodImmunity", "CorruptedBloodImmune"),
+        ("MaimImmunity", "MaimImmune"),
+        ("HinderImmunity", "HinderImmune"),
+        ("KnockbackImmunity", "KnockbackImmune"),
+    ] {
+        if flag(env, immune) {
+            out.set_flag(output, true);
+        }
+    }
 }
 
 fn stun_threshold(env: &Env, out: &mut CalcOutput) {
@@ -145,10 +161,10 @@ fn stun_threshold(env: &Env, out: &mut CalcOutput) {
 
 /// Effect of Blind on the enemy (`CalcDefence.lua:1940`).
 fn blind_effect(env: &Env, out: &mut CalcOutput) {
-    if env.enemy_db.state.conditions.get("Blinded") != Some(&true) {
+    let c = cfg();
+    if !env.enemy_db.flag(&["Blind"], &c) {
         return;
     }
-    let c = cfg();
     let inc = env
         .enemy_db
         .sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &c);

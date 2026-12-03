@@ -279,19 +279,66 @@ fn resolve_main_skill<'a>(
     })
 }
 
-/// Sets the `HitRecently` and `HitSpellRecently` conditions when the main skill hits and is not a
-/// trap, mine, or totem (`CalcPerform.lua:418`).
-/// Modifiers of the main skill and its supports, for the ailment magnitude of the enemy.
+/// Group slot of the group that holds the main skill gem.
+fn main_group_slot<'a>(doc: &'a BuildDocument, main: &MainSkill<'_>) -> Option<&'a str> {
+    skill::active_groups(doc)
+        .into_iter()
+        .find(|g| {
+            main.gem
+                .is_some_and(|mg| g.gems.iter().any(|cand| std::ptr::eq(cand, mg)))
+        })
+        .and_then(|g| g.slot.as_deref())
+}
+
+/// Modifiers of the main skill and its supports, and the skill configuration of the main hand, for
+/// the ailment magnitude of the enemy (`CalcPerform.lua:3341`).
 pub(super) fn main_skill_mods(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
-) -> Vec<Mod> {
-    resolve_main_skill(env, doc, data)
-        .map_or_default(|main| skill::build(&main, data, constants, 0.0).mods)
+) -> (Vec<Mod>, EvalConfig) {
+    let Some(main) = resolve_main_skill(env, doc, data) else {
+        return (Vec::new(), EvalConfig::default());
+    };
+    let unarmed = unarmed_weapon(env, constants);
+    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
+    let (_, setup, _) = prepare_skill_setup(
+        env,
+        &main,
+        weapon,
+        main_group_slot(doc, &main),
+        data,
+        constants,
+    );
+    let cfg = skill_cfg(
+        main.skill,
+        &setup,
+        Some(weapon),
+        Some("MainHandAttack"),
+        main_group_slot(doc, &main).map(str::to_owned),
+    );
+    (setup.mods, cfg)
 }
 
+/// Whether any enabled active skill of the build is a totem skill (`CalcPerform.lua:1281-1303`).
+fn any_active_skill_is_totem(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> bool {
+    skill::active_groups(doc).into_iter().any(|group| {
+        skill::group_active_skills(group, data).any(|entry| {
+            let setup = skill::build(&entry, data, constants, 0.0);
+            resolve_skill_flags(&setup, env.gear.weapon.as_ref()).contains("totem")
+        })
+    })
+}
+
+/// Sets the `HitRecently` and `HitSpellRecently` conditions when the main skill hits and is not a
+/// trap, mine, or totem (`CalcPerform.lua:418`). Publishes the totem count when any active skill is
+/// a totem skill.
 pub(super) fn apply_main_skill_hit_conditions(
     env: &mut Env,
     doc: &BuildDocument,
@@ -305,13 +352,21 @@ pub(super) fn apply_main_skill_hit_conditions(
     let setup = skill::build(&main, data, constants, 0.0);
     let flags = resolve_skill_flags(&setup, env.gear.weapon.as_ref());
     let has = |flag: &str| flags.contains(flag);
+    if !has("trap") && !has("mine") && !has("totem") {
+        // `CalcPerform.lua:379-383`
+        if has("attack") {
+            env.db.state.set_condition("AttackedRecently", true);
+        } else if has("spell") {
+            env.db.state.set_condition("CastSpellRecently", true);
+        }
+    }
     if has("hit") && !has("trap") && !has("mine") && !has("totem") {
         env.db.state.set_condition("HitRecently", true);
         if has("spell") {
             env.db.state.set_condition("HitSpellRecently", true);
         }
     }
-    if has("totem") {
+    if any_active_skill_is_totem(env, doc, data, constants) {
         publish_totems_summoned(env, &main, data, constants, out);
     }
 }
@@ -359,13 +414,7 @@ pub(super) fn calculate(
 ) {
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     if let Some(main) = resolve_main_skill(env, doc, data) {
-        let slot = skill::active_groups(doc)
-            .into_iter()
-            .find(|g| {
-                main.gem
-                    .is_some_and(|mg| g.gems.iter().any(|cand| std::ptr::eq(cand, mg)))
-            })
-            .and_then(|g| g.slot.as_deref());
+        let slot = main_group_slot(doc, &main);
         evaluate_skill(env, &main, slot, data, constants, action_speed, Some(out));
     }
 
