@@ -74,6 +74,11 @@ describe("gem skill part selector", () => {
     });
   });
 
+  it("shows the nearest part for an imported part outside the part count", () => {
+    renderRow({ ...TORNADO, skill_part: 5 });
+    expect(screen.getByLabelText<HTMLSelectElement>("Part of Tornado Shot").value).toBe("3");
+  });
+
   it("is hidden for a gem with at most one part", () => {
     renderRow({ ...TORNADO, part_count: 1 });
     expect(screen.queryByLabelText("Part of Tornado Shot")).toBeNull();

@@ -47,6 +47,8 @@ function GemRow({
   const level = gem.level ?? GEM_LEVEL_MIN;
   const quality = gem.quality ?? GEM_QUALITY_MIN;
   const base = { gemIndex, groupIndex };
+  // An imported part can be out of range. The calculation clamps it, so the select does too.
+  const part = Math.min(Math.max(gem.skill_part ?? 1, 1), gem.part_count);
   const parts = Array.from({ length: gem.part_count }, (_unused, index) => index + 1);
   return (
     <li className={statusBadge(gem.enabled, "", "").className}>
@@ -87,14 +89,14 @@ function GemRow({
             Part{" "}
             <select
               aria-label={`Part of ${gem.name_spec}`}
-              value={gem.skill_part ?? 1}
+              value={part}
               onChange={(event) => {
                 void onSetGemSkillPart(groupIndex, gemIndex, Number(event.target.value));
               }}
             >
-              {parts.map((part) => (
-                <option key={part} value={part}>
-                  {part}
+              {parts.map((option) => (
+                <option key={option} value={option}>
+                  {option}
                 </option>
               ))}
             </select>
