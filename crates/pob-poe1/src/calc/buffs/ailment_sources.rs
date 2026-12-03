@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, MultiplierTag};
 
 use super::enemy_ailments::{self, SkillAilments};
 use super::gems::GemEffect;
@@ -14,6 +14,9 @@ use crate::calc::setup::Env;
 const CHILL_DEFAULT: f64 = 10.0;
 const SHOCK_DEFAULT: f64 = 15.0;
 const SCORCH_DEFAULT: f64 = 10.0;
+/// Increased chaos damage taken per Withered stack, and the stack limit.
+const WITHER_STACK_EFFECT: f64 = 6.0;
+const WITHER_STACK_LIMIT: f64 = 15.0;
 
 /// A chilling skill whose effect depends on the buffs that apply after the skill pass.
 pub(super) struct ChillSkill {
@@ -49,6 +52,9 @@ pub(super) fn collect(
     sources
         .max_sums
         .push(enemy_ailments::skill_max_sums(skill_db, player_db));
+    if skill_db.flag(&["Condition:CanWither"], cfg) {
+        wither_source(sources, player_db, cfg);
+    }
     if matches!(name, "Vaal Lightning Trap" | "Shock Ground") {
         shocked_ground(sources, skill_db, cfg);
     }
@@ -80,6 +86,39 @@ pub(super) fn collect(
             sources.has_guaranteed_bonechill = true;
         }
     }
+}
+
+/// Withered stack effect of a skill that inflicts Wither (`CalcPerform.lua:2853`).
+fn wither_source(sources: &mut AilmentSources, player_db: &ModDB<'_>, cfg: &EvalConfig) {
+    let mut inc = player_db.sum(ModType::Inc, &["WitherEffect"], cfg);
+    if player_db.flag(&["UnholyMight"], cfg) {
+        inc += player_db.sum(ModType::Inc, &["UnholyMightAlsoWitherEffect"], cfg);
+    }
+    let effect = (WITHER_STACK_EFFECT * (1.0 + inc / 100.0)).floor();
+    sources
+        .player
+        .push(Mod::number("WitherEffectStack", ModType::Max, effect).with_source("Wither"));
+}
+
+/// Makes the enemy take increased chaos damage for each Withered stack, up to the stack limit
+/// (`CalcPerform.lua:861-865`).
+fn apply_wither(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    let Some(effect) = env.db.max_val(&["WitherEffectStack"], &cfg) else {
+        return;
+    };
+    env.db
+        .add_mod(Mod::flag("Condition:CanWither").with_source("Config"));
+    let stacks = ModTag::Multiplier(MultiplierTag {
+        limit: Some(WITHER_STACK_LIMIT),
+        var: "WitheredStack".to_owned(),
+        ..MultiplierTag::default()
+    });
+    env.enemy_db.add_mod(
+        Mod::number("ChaosDamageTaken", ModType::Inc, effect)
+            .with_source("Withered")
+            .with_tag(stacks),
+    );
 }
 
 fn shocked_ground(sources: &mut AilmentSources, db: &ModDB<'_>, cfg: &EvalConfig) {
@@ -147,6 +186,7 @@ impl AilmentSources {
         for m in std::mem::take(&mut self.enemy) {
             env.enemy_db.add_mod(m);
         }
+        apply_wither(env);
         env.skill_ailments = SkillAilments {
             has_guaranteed_bonechill: self.has_guaranteed_bonechill,
             max_sums: std::mem::take(&mut self.max_sums),

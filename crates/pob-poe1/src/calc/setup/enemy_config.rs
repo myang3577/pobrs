@@ -55,3 +55,10 @@ pub(super) fn add_covered_in_effects(db: &mut ModDB<'_>, config: &Config) {
         }
     }
 }
+
+/// Sets the Withered stack count of the enemy (`multiplierWitheredStackCount`).
+pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
+    if let Some(stacks) = config.input_number("multiplierWitheredStackCount") {
+        enemy_db.state.set_multiplier("WitheredStack", stacks);
+    }
+}

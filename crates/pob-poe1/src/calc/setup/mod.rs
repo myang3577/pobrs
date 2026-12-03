@@ -348,6 +348,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
         }
     }
     enemy_config::add_covered_in_effects(db, config);
+    enemy_config::add_enemy_multipliers(enemy_db, config);
     apply_config_mods(db, enemy_db, config);
     match config.text("repeatMode").unwrap_or("AVERAGE") {
         "FINAL" | "FINAL_DPS" => db.state.set_condition("alwaysFinalRepeat", true),

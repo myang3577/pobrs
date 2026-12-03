@@ -212,3 +212,48 @@ fn enemy_intimidated_and_crushed_apply_their_base_effects() -> TestResult {
     assert_close(crushed, reduced);
     Ok(())
 }
+
+#[test]
+fn withered_stacks_increase_chaos_damage_taken_for_skills_that_wither() -> TestResult {
+    let mut support = SkillSpec::support(
+        "WitherSupport",
+        &[],
+        "wither_support_flag",
+        [1.0, 1.0],
+        "Condition:CanWither",
+        "FLAG",
+    );
+    support.mod_val = json!(true);
+    let bundle = with_skills(&[support])?;
+    let hit = |gem_name: &str, stacks: u32| -> Result<f64, Box<dyn std::error::Error>> {
+        let custom =
+            r#"<Input name="customMods" string="Adds 100 to 100 Chaos Damage to Attacks"/>"#;
+        let withered = format!(r#"<Input name="multiplierWitheredStackCount" number="{stacks}"/>"#);
+        let config = [
+            custom,
+            r#"<Input name="enemyIsBoss" string="None"/>"#,
+            r#"<Input name="enemyChaosResist" number="0"/>"#,
+            withered.as_str(),
+        ];
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+        }];
+        let gems = gem(gem_name);
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            gems: &gems,
+            config: &config,
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle, false)?.stat("AverageHit"))
+    };
+    let plain = hit("WitherSupport", 0)?;
+    // Each stack adds 6 percent increased chaos damage taken, up to 15 stacks.
+    let ten = hit("WitherSupport", 10)?;
+    let capped = hit("WitherSupport", 20)?;
+    assert!(ten > plain);
+    assert_close((capped - plain) / (ten - plain), 1.5);
+    Ok(())
+}
