@@ -449,7 +449,6 @@ impl<'a> MainSkill<'a> {
     }
 }
 
-/// Main hand weapon, or the class unarmed attack.
 fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConfig) -> (u32, u32) {
     let mut db = ModDB::with_parent(&env.db);
     for support in supports {
@@ -465,6 +464,7 @@ fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConf
     )
 }
 
+/// Main hand weapon, or the class unarmed attack.
 fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
     // Manifested Dancing Dervishes replace the main hand with the class unarmed attack
     // (`CalcPerform.lua:3584-3590`).
