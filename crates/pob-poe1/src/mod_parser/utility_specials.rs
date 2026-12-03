@@ -21,6 +21,10 @@ fn no_socketed_gems(slot: &str) -> [ModTag; 2] {
     ]
 }
 
+fn slot_number(num: u32) -> ModTag {
+    ModTag::SlotNumber { num }
+}
+
 fn with_tags(mut m: Mod, tags: impl IntoIterator<Item = ModTag>) -> Vec<Mod> {
     m.tags.extend(tags);
     vec![m]
@@ -277,4 +281,32 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     ("you cannot be cursed with silence", |_| {
         vec![Mod::flag("SilenceImmune")]
     }),
+    (
+        "left ring slot: your chilling skitterbot's aura applies socketed hex curse instead",
+        |_| with_tags(Mod::flag("SkitterbotsCannotChill"), [slot_number(1)]),
+    ),
+    (
+        "left ring slot: your chilling skitterbot's aura applies socketed curse instead",
+        |_| with_tags(Mod::flag("SkitterbotsCannotChill"), [slot_number(1)]),
+    ),
+    (
+        "right ring slot: your shocking skitterbot's aura applies socketed hex curse instead",
+        |_| with_tags(Mod::flag("SkitterbotsCannotShock"), [slot_number(2)]),
+    ),
+    (
+        "right ring slot: your shocking skitterbot's aura applies socketed curse instead",
+        |_| with_tags(Mod::flag("SkitterbotsCannotShock"), [slot_number(2)]),
+    ),
+    (
+        "summon skitterbots also summons a scorching skitterbot",
+        |_| vec![Mod::flag("ScorchingSkitterbot")],
+    ),
+    (
+        "summoned skitterbots' auras affect you as well as enemies",
+        |_| vec![Mod::flag("SkitterbotAffectPlayer")],
+    ),
+    (
+        "#% increased effect of non-damaging ailments inflicted by summoned skitterbots",
+        |c| vec![Mod::number("SkitterbotAilmentEffect", ModType::Inc, num(c))],
+    ),
 ];

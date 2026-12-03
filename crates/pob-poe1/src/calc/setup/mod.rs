@@ -356,7 +356,7 @@ pub(super) fn build_env<'a>(
     setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, &mut parser, tree, spec, &item_entries);
     setup_items::record_item_metadata(&mut db, &item_entries);
-    setup_items::record_socketed_gems(&mut db, doc, super::buffs::gems::use_second_weapon_set(doc));
+    setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {

@@ -9,7 +9,7 @@ use crate::{
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
 
-fn run_with_extra_bases(
+pub(super) fn run_with_extra_bases(
     spec: &Spec<'_>,
     nodes: &[Node],
     bases: &[(&str, &str)],

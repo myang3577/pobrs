@@ -4,10 +4,12 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
+use crate::calc::buffs::gems::resolve_gem_skills;
 use crate::calc::gear::SlotItem;
-use crate::item::{ItemInfluence, ItemRarity, ParsedItem};
+use crate::item::{ItemInfluence, ItemRarity, ParsedItem, SocketColor};
 
 fn rarity_name(rarity: ItemRarity) -> String {
     match rarity {
@@ -190,8 +192,17 @@ pub(super) fn record_item_metadata(
     }
 }
 
-/// Records `SocketedGemsIn<Slot>` multipliers from the active skill set.
-pub(super) fn record_socketed_gems(db: &mut ModDB<'_>, doc: &BuildDocument, use_second: bool) {
+/// Records `SocketedGemsIn<Slot>` multipliers (`CalcSetup.lua:1347-1386`).
+///
+/// Counts enabled gems with known gem data in enabled, non-generated groups of the slot, capped by
+/// the item's coloured socket count.
+pub(super) fn record_socketed_gems(
+    db: &mut ModDB<'_>,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) {
+    let use_second = crate::calc::buffs::gems::use_second_weapon_set(doc);
     let Some(set) = doc
         .skill_sets
         .iter()
@@ -200,21 +211,27 @@ pub(super) fn record_socketed_gems(db: &mut ModDB<'_>, doc: &BuildDocument, use_
     else {
         return;
     };
-    let mut counts: HashMap<&str, usize> = HashMap::new();
-    for group in &set.groups {
-        let Some(slot) = group.slot.as_deref() else {
-            continue;
-        };
+    for (slot_item, parsed, _) in entries {
+        let slot = slot_item.slot.as_str();
         if !crate::calc::buffs::gems::slot_in_active_set(Some(slot), use_second) {
             continue;
         }
-        let n = group.gems.iter().filter(|g| g.enabled).count();
-        *counts.entry(slot).or_insert(0) += n;
-    }
-    for (slot, count) in counts {
+        let sockets = parsed
+            .sockets
+            .iter()
+            .flat_map(|g| &g.sockets)
+            .filter(|c| !matches!(c, SocketColor::A | SocketColor::D))
+            .count();
+        let gems: usize = set
+            .groups
+            .iter()
+            .filter(|g| g.enabled && g.source.is_none() && g.slot.as_deref() == Some(slot))
+            .flat_map(|g| &g.gems)
+            .filter(|g| g.enabled && !resolve_gem_skills(data, g).is_empty())
+            .count();
         db.state.set_multiplier(
             &format!("SocketedGemsIn{slot}"),
-            f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
+            f64::from(u32::try_from(gems.min(sockets)).unwrap_or(u32::MAX)),
         );
     }
 }

@@ -107,14 +107,28 @@ impl ModParser {
     }
 }
 
+/// How far a multi-line modifier may extend.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum JoinMode {
+    /// Item lines: only the next line, and only after an incomplete parse (`Item.lua:1199-1216`).
+    Item,
+    /// Tree and anoint stats: any number of later lines (`PassiveTree.lua:867-886`).
+    Tree,
+}
+
 fn join_complete_lines(
     parser: &mut ModParser,
     entries: &[(String, bool)],
     start: usize,
+    join: JoinMode,
 ) -> Option<(ParseResult, usize)> {
     let (ref first, unscalable) = entries[start];
     let mut combined = first.clone();
-    for (end, (tail, tail_unscalable)) in entries.iter().enumerate().skip(start + 1) {
+    let limit = match join {
+        JoinMode::Item => 1,
+        JoinMode::Tree => usize::MAX,
+    };
+    for (end, (tail, tail_unscalable)) in entries.iter().enumerate().skip(start + 1).take(limit) {
         if *tail_unscalable != unscalable {
             break;
         }
@@ -134,6 +148,7 @@ pub(crate) fn parse_tagged_lines(
     parser: &mut ModParser,
     entries: &[(String, bool)],
     source: &str,
+    join: JoinMode,
 ) -> Vec<Mod> {
     let mut mods = Vec::new();
     let mut i = 0;
@@ -141,9 +156,9 @@ pub(crate) fn parse_tagged_lines(
         let (ref first, unscalable) = entries[i];
         let mut parsed = parser.parse(first);
         let mut next = i + 1;
-        if (!parsed.is_complete() || parsed.mods.is_empty())
-            && let Some((attempt, end)) = join_complete_lines(parser, entries, i)
-        {
+        let needs_join =
+            !parsed.is_complete() || (join == JoinMode::Tree && parsed.mods.is_empty());
+        if needs_join && let Some((attempt, end)) = join_complete_lines(parser, entries, i, join) {
             parsed = attempt;
             next = end;
         }
@@ -163,7 +178,7 @@ pub(crate) fn parse_tagged_lines(
 /// Parses stat `lines`, joining multi-line modifiers and skipping incomplete parses.
 pub(crate) fn parse_stat_lines(parser: &mut ModParser, lines: &[&str], source: &str) -> Vec<Mod> {
     let entries: Vec<(String, bool)> = lines.iter().map(|l| ((*l).to_owned(), false)).collect();
-    parse_tagged_lines(parser, &entries, source)
+    parse_tagged_lines(parser, &entries, source, JoinMode::Tree)
 }
 
 /// Splits multi-line stat strings into trimmed non-empty lines and parses them with

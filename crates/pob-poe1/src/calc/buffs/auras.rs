@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 
+use super::ailment_sources::{self, AilmentSources};
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
@@ -93,6 +94,7 @@ struct BuffPass {
     hex_doom_limit: Option<f64>,
     active_golem_limit: Option<f64>,
     has_bonechill: bool,
+    ailment_sources: AilmentSources,
 }
 
 impl BuffPass {
@@ -107,6 +109,7 @@ impl BuffPass {
             hex_doom_limit: None,
             active_golem_limit: None,
             has_bonechill: false,
+            ailment_sources: AilmentSources::default(),
         }
     }
 
@@ -280,6 +283,13 @@ fn skill_effects(
         max_pools,
     );
     record_active_skill_meta(&env.db, &effective_types, &skill_db, &cfg, pass);
+    ailment_sources::collect(
+        &mut pass.ailment_sources,
+        &active,
+        &effective_types,
+        &skill_db,
+        &cfg,
+    );
     record_skill_category(
         &effective_types,
         &active.skill.name,
@@ -381,8 +391,23 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
             f64::from(u32::try_from(pass.auras_self.len()).unwrap_or(u32::MAX)),
         );
     }
-    for m in pass.global_db {
+    for m in pass
+        .global_db
+        .into_iter()
+        .chain(pass.ailment_sources.player)
+    {
         env.db.add_mod(m);
+    }
+    for m in pass.ailment_sources.enemy {
+        env.enemy_db.add_mod(m);
+    }
+    // Each merged self buff counts once (`CalcPerform.lua:3446`).
+    if !pass.merged.is_empty() {
+        let prev = env.db.state.multipliers.get("BuffOnSelf").copied();
+        env.db.state.set_multiplier(
+            "BuffOnSelf",
+            prev.unwrap_or(0.0) + f64::from(u32::try_from(pass.merged.len()).unwrap_or(u32::MAX)),
+        );
     }
     for mods in pass.merged.into_values() {
         for m in mods {

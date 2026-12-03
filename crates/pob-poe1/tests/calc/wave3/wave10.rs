@@ -90,7 +90,7 @@ fn p1_1_minimum_fortification_applies_without_fortified_flag() -> TestResult {
 }
 
 #[test]
-fn p1_3_speedup_accumulates_recoupable_damage_across_sub_runs() -> TestResult {
+fn p1_1_speedup_does_not_double_count_recoupable_damage() -> TestResult {
     // Large life pool (over 4000) with small incoming hit (~100) triggers speedup recursion.
     let big_life_and_recoup = Node(
         2,
@@ -110,10 +110,11 @@ fn p1_3_speedup_accumulates_recoupable_damage_across_sub_runs() -> TestResult {
     )?;
     let pool = out.stat("Life");
     let taken = out.stat("PhysicalRecoupableDamageTaken");
-    // Without speedup accumulation, taken would only equal ~pool; with sub-runs it exceeds pool.
+    // Upstream tracks recoup only in the top-level run, so damage taken stays near the pool.
+    assert!(taken > 0.0, "expected recoupable damage, got {taken}");
     assert!(
-        taken > pool * 1.5,
-        "expected speedup sub-runs to accumulate recoupable damage (> {}), got {taken}",
+        taken <= pool * 1.5,
+        "speedup sub-runs must not double count recoupable damage (<= {}), got {taken}",
         pool * 1.5
     );
     check_near(out.stat("TotalLifeRecoupRecovery"), taken * 0.10);
