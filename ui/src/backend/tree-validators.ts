@@ -1,22 +1,28 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
 import type {
+  JewelItemView,
   MasteryEffectView,
   NodeDiffPreview,
   StatDelta,
   TreeGraphView,
+  TreeJewelSocketView,
   TreeNodeKind,
   TreeNodeView,
 } from "./types";
 import {
   expectArray,
   expectBoolean,
+  expectNullableNumber,
+  expectNullableString,
   expectNumber,
   expectRecord,
   expectString,
   invalidResponse,
   parseStringArray,
 } from "./validator-primitives";
+
+type JsonObject = Readonly<Record<string, unknown>>;
 
 const EDGE_TUPLE_LEN = 2;
 const EDGE_FROM_INDEX = 0;
@@ -112,4 +118,27 @@ function parseNodeDiffPreview(value: unknown, command: string): NodeDiffPreview 
   };
 }
 
-export { parseNodeDiffPreview, parseOptionalTreeGraphView };
+function parseJewelSockets(response: JsonObject, command: string): readonly TreeJewelSocketView[] {
+  return expectArray(response, "jewel_sockets", command).map((entry, index) => {
+    const obj = expectRecord(entry, command, `jewel_sockets[${index}]`);
+    return {
+      item_id: expectNullableNumber(obj, "item_id", command),
+      item_title: expectNullableString(obj, "item_title", command),
+      node_id: expectNumber(obj, "node_id", command),
+      node_name: expectString(obj, "node_name", command),
+    };
+  });
+}
+
+function parseJewelItems(response: JsonObject, command: string): readonly JewelItemView[] {
+  return expectArray(response, "jewel_items", command).map((entry, index) => {
+    const obj = expectRecord(entry, command, `jewel_items[${index}]`);
+    return {
+      id: expectNumber(obj, "id", command),
+      raw: expectString(obj, "raw", command),
+      title: expectString(obj, "title", command),
+    };
+  });
+}
+
+export { parseJewelItems, parseJewelSockets, parseNodeDiffPreview, parseOptionalTreeGraphView };

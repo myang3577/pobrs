@@ -1,0 +1,134 @@
+//! Tests for jewels in passive tree sockets, including undo and recalculation.
+
+use pob_core::Game;
+use serde_json::json;
+
+use crate::edit_tests::{doc, state_with};
+use crate::{AppError, AppState, evaluate_build, tests};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const BUILD: &str = r#"<PathOfBuilding>
+  <Build level="30" className="Marauder"/>
+  <Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4"/></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">Rarity: RARE
+Brood Eye
+Cobalt Jewel
++25 to Strength</Item>
+    <Item id="2">Rarity: RARE
+Doom Glint
+Crimson Jewel
++10 to Dexterity</Item>
+    <ItemSet id="1"/>
+  </Items>
+</PathOfBuilding>"#;
+
+fn socket_node(id: u32) -> serde_json::Value {
+    json!({"id": id, "name": "Small Jewel Socket", "kind": "jewel_socket",
+           "ascendancy_name": null, "class_start_index": null, "group_id": null,
+           "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
+           "stats": [], "grant_passive_points": 0})
+}
+
+/// A tree with notable node 2 and jewel sockets 3 and 4. Node 5 is a socket that is not allocated.
+fn socket_state() -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut tree = tests::tree_fixture(Game::Poe1, "3_30", "Marauder", "+10 to Strength");
+    if let Some(nodes) = tree["nodes"].as_array_mut() {
+        nodes.extend([socket_node(3), socket_node(4), socket_node(5)]);
+    }
+    let mut state = state_with(BUILD)?;
+    state.load_bundle(tests::bundle_with_tree(Game::Poe1, tree)?);
+    Ok(state)
+}
+
+fn sockets(state: &AppState) -> Result<Vec<(u32, u32)>, AppError> {
+    Ok(doc(state)?.specs[0]
+        .sockets
+        .iter()
+        .map(|(&node, &item)| (node, item))
+        .collect())
+}
+
+fn strength(state: &AppState) -> Result<f64, Box<dyn std::error::Error>> {
+    let build = doc(state)?;
+    let bundle = state.bundle(Game::Poe1).ok_or("missing bundle")?;
+    Ok(evaluate_build(build, bundle)?
+        .stat("Str")
+        .ok_or("missing Str")?)
+}
+
+#[test]
+fn sockets_moves_and_unsockets_a_jewel() -> TestResult {
+    let mut state = socket_state()?;
+    state.set_tree_jewel(3, Some(1))?;
+    state.set_tree_jewel(4, Some(2))?;
+    assert_eq!(sockets(&state)?, vec![(3, 1), (4, 2)]);
+
+    // Item 1 moves to socket 4, so it is not socketed twice and item 2 leaves.
+    state.set_tree_jewel(4, Some(1))?;
+    assert_eq!(sockets(&state)?, vec![(4, 1)]);
+
+    state.set_tree_jewel(4, None)?;
+    assert_eq!(sockets(&state)?, vec![]);
+    // Clearing an empty socket changes nothing, so it adds no undo entry.
+    state.set_tree_jewel(4, None)?;
+    state.undo()?;
+    assert_eq!(sockets(&state)?, vec![(4, 1)]);
+    Ok(())
+}
+
+#[test]
+fn rejects_bad_sockets_without_changing_the_build() -> TestResult {
+    let mut state = socket_state()?;
+    state.set_tree_jewel(3, Some(1))?;
+    let before = doc(&state)?.clone();
+    // Node 5 is a socket but not allocated; node 2 is allocated but not a socket.
+    assert!(matches!(
+        state.set_tree_jewel(5, Some(1)),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.set_tree_jewel(2, Some(1)),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.set_tree_jewel(4, Some(99)),
+        Err(AppError::NotFound(_))
+    ));
+    assert_eq!(doc(&state)?, &before);
+    Ok(())
+}
+
+#[test]
+fn needs_a_build_and_checks_nodes_without_game_data() -> TestResult {
+    assert!(matches!(
+        AppState::new().set_tree_jewel(3, None),
+        Err(AppError::NoActiveBuild)
+    ));
+    // Without game data only the allocation of the node is known.
+    let mut state = state_with(BUILD)?;
+    state.set_tree_jewel(2, Some(1))?;
+    assert!(matches!(
+        state.set_tree_jewel(9, Some(1)),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn undo_and_redo_restore_the_socket_and_stats() -> TestResult {
+    let mut state = socket_state()?;
+    let empty = strength(&state)?;
+    state.set_tree_jewel(3, Some(1))?;
+    let socketed = strength(&state)?;
+    assert!((socketed - empty - 25.0).abs() < 1e-6, "{empty} {socketed}");
+
+    state.undo()?;
+    assert_eq!(sockets(&state)?, vec![]);
+    assert!((strength(&state)? - empty).abs() < 1e-6);
+    state.redo()?;
+    assert_eq!(sockets(&state)?, vec![(3, 1)]);
+    assert!((strength(&state)? - socketed).abs() < 1e-6);
+    Ok(())
+}

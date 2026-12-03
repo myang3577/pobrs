@@ -63,6 +63,7 @@ import {
 } from "./mock-build/sets";
 import { mockBaseItems } from "./mock-build/base-items";
 import { mockGems } from "./mock-build/gems";
+import { setTreeJewel } from "./mock-build/jewels";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
   poe1: "PathOfBuildingCommunity/PathOfBuilding",
@@ -222,6 +223,8 @@ function createMockClient(): IpcClient {
       applyEdit(state, (build) =>
         setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game)),
       ),
+    setTreeJewel: async (nodeId, itemId) =>
+      applyEdit(state, (build) => setTreeJewel(build, nodeId, itemId)),
     setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
       applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleFlask: async (slot) => applyEdit(state, (build) => toggleFlask(build, slot)),

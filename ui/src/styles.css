@@ -755,6 +755,24 @@ button.danger {
   gap: 0.5rem;
 }
 
+.jewel-sockets {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+.jewel-sockets h2 {
+  margin: 0;
+}
+
+.jewel-socket {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
 .stat-delta {
   margin-left: 0.4rem;
   font-size: 0.8rem;

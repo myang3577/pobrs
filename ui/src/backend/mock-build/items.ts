@@ -6,6 +6,7 @@
 
 import type { BuildView, TreeGraphView } from "../types";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
+import { socketedJewelTexts } from "./jewels";
 
 function upsertBy<TEntry>(
   list: readonly TEntry[],
@@ -128,7 +129,9 @@ function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   const activeItemRaw = build.items
     .filter((item) => !isToggleableConsumableSlot(build.game, item.slot) || item.active)
     .map((item) => item.raw);
-  return [...activeItemRaw, custom, ...masteryLines].flatMap((text) => text.split("\n"));
+  return [...activeItemRaw, ...socketedJewelTexts(build), custom, ...masteryLines].flatMap((text) =>
+    text.split("\n"),
+  );
 }
 
 function sumModStat(build: BuildView, pattern: RegExp, tree?: TreeGraphView): number {

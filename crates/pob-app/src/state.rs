@@ -2,6 +2,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::{Game, GameInfo};
+use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::Poe1Engine;
 use pob_poe2::Poe2Engine;
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,9 @@ mod history;
 mod items;
 #[cfg(test)]
 mod items_tests;
+mod jewels;
+#[cfg(test)]
+mod jewels_tests;
 mod new_build;
 mod passive_path;
 mod sets;
@@ -128,14 +132,19 @@ impl AppState {
     /// Returns passive, ascendancy, and total allocated node counts of the active build.
     #[must_use]
     pub fn allocation_counts(&self) -> AllocationCounts {
-        let Some(doc) = self.active_build() else {
-            return AllocationCounts::default();
-        };
+        self.active_build().map_or_else(Default::default, |doc| {
+            allocation_counts(doc, self.active_tree())
+        })
+    }
+
+    /// Returns the passive tree data of the active spec. `None` when no build is imported or the
+    /// game data of the build is not loaded.
+    #[must_use]
+    pub fn active_tree(&self) -> Option<&PassiveTreeData> {
+        let doc = self.active_build()?;
         let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-        let tree = self
-            .bundle(doc.game)
-            .map(|bundle| bundle.tree_for_version(spec_version));
-        allocation_counts(doc, tree)
+        self.bundle(doc.game)
+            .map(|bundle| bundle.tree_for_version(spec_version))
     }
 
     /// Imports build XML or a share code, makes it the active build, and switches to its game.

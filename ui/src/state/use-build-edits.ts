@@ -37,6 +37,7 @@ interface BuildEdits {
   readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
   readonly handleSetMasteryEffect: (nodeId: number, effectId: number | null) => Promise<boolean>;
+  readonly handleSetTreeJewel: (nodeId: number, itemId: number | null) => Promise<boolean>;
   readonly handleSetSkillGroupFullDps: (
     groupIndex: number,
     includeInFullDps: boolean,
@@ -170,6 +171,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setMasteryEffect(nodeId, effectId)),
       handleSetSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
         edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps)),
+      handleSetTreeJewel: async (nodeId, itemId) =>
+        edit(async () => client.setTreeJewel(nodeId, itemId)),
       handleSetWeaponSwap: async (useSecond) => edit(async () => client.setWeaponSwap(useSecond)),
       handleToggleFlask: async (slot) => edit(async () => client.toggleFlask(slot)),
       handleToggleGem: async (groupIndex, gemIndex) =>

@@ -88,6 +88,21 @@ const CLASS_START_NODE = 1;
 
 const BLANK_CLASSES: Readonly<Record<Game, string>> = { poe1: "Marauder", poe2: "Warrior" };
 
+/** Jewel items in the demo build. The tree has one jewel socket, which the build has not
+ * allocated. */
+const DEMO_JEWELS: BuildView["jewel_items"] = [
+  {
+    id: 10,
+    raw: "Rarity: RARE\nBrood Eye\nCobalt Jewel\n+25 to Strength",
+    title: "Brood Eye — Cobalt Jewel",
+  },
+  {
+    id: 11,
+    raw: "Rarity: RARE\nDoom Glint\nCrimson Jewel\n+40 to Armour",
+    title: "Doom Glint — Crimson Jewel",
+  },
+];
+
 const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
   { id: 901, stats: ["+50 to maximum Life"] },
   { id: 902, stats: ["+30 to Strength"] },
@@ -135,6 +150,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     evaluated,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
     game,
+    jewel_items: DEMO_JEWELS,
+    jewel_sockets: [],
     items: [
       {
         slot: "Ring 1",
@@ -179,6 +196,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     class_name: BLANK_CLASSES[game],
     config: [],
     items: [],
+    jewel_items: [],
     level: 1,
     mastery_effects: {},
     notes: "",

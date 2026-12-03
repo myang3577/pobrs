@@ -139,7 +139,7 @@ pub(crate) fn diff_outputs(
 }
 
 /// Minimum node ID of synthetic cluster jewel passive nodes (`0x10000`).
-const CLUSTER_NODE_ID_MIN: u32 = 65_536;
+pub(crate) const CLUSTER_NODE_ID_MIN: u32 = 65_536;
 
 /// Allocated passive and ascendancy point counts of a build's active spec.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

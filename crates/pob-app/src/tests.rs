@@ -18,12 +18,20 @@ pub(crate) fn bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error
         Game::Poe1 => ("Marauder", "3_30"),
         Game::Poe2 => ("Sorceress", "0_5"),
     };
-    let tree: pob_data_gen::tree::PassiveTreeData =
-        serde_json::from_value(tree_fixture(game, version, class, "+10 to Strength"))?;
+    bundle_with_tree(game, tree_fixture(game, version, class, "+10 to Strength"))
+}
+
+/// A bundle with the given tree JSON and no game data.
+pub(crate) fn bundle_with_tree(
+    game: Game,
+    tree: serde_json::Value,
+) -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let version = tree["tree_version"].as_str().unwrap_or_default().to_owned();
+    let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(tree)?;
     let data = serde_json::from_value(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
     }))?;
-    let trees = BTreeMap::from([(version.to_owned(), tree.clone())]);
+    let trees = BTreeMap::from([(version, tree.clone())]);
     Ok(GameBundle {
         game,
         tree,
@@ -148,7 +156,12 @@ impl Drop for TempDir {
     }
 }
 
-fn tree_fixture(game: Game, version: &str, class: &str, bonus_stat: &str) -> serde_json::Value {
+pub(crate) fn tree_fixture(
+    game: Game,
+    version: &str,
+    class: &str,
+    bonus_stat: &str,
+) -> serde_json::Value {
     let classes = match game {
         Game::Poe1 => json!([
             {"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
