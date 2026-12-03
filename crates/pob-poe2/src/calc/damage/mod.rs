@@ -13,6 +13,8 @@ use mitigation::mitigation;
 pub(super) const TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 /// Index of the first elemental type and of the chaos type in [`TYPES`].
 const CHAOS: usize = 4;
+/// Index of the cold type in [`TYPES`].
+const COLD: usize = 2;
 /// Armour ratio of damage reduction (`data.misc.ArmourRatio`).
 const ARMOUR_RATIO: f64 = 10.0;
 /// Lowest and highest resistance of the enemy (`ResistFloor`, `MaxResistCap`).
@@ -204,9 +206,14 @@ fn gain_share(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str, from: usize,
 /// Builds the conversion and gain tables of a skill.
 pub(super) fn tables(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str) -> Tables {
     let mut tables = conversion(db, cfg);
+    // Damage gained as another type is gained as cold instead (`CalcOffence.lua:4119`).
+    let only_cold = db.flag(&["DamageGainIsOnlyCold"], cfg);
     for (from, row) in tables.gain.iter_mut().enumerate() {
-        for (to, share) in row.iter_mut().enumerate() {
-            *share = gain_share(db, cfg, phys_mode, from, to);
+        *row = [0.0; 5];
+        for to in 0..5 {
+            let share = gain_share(db, cfg, phys_mode, from, to);
+            let target = if only_cold { COLD } else { to };
+            row[target] += share;
         }
     }
     tables
