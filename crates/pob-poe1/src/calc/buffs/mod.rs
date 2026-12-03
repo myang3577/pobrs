@@ -82,16 +82,18 @@ pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
     }
 }
 
+/// Scale of buffs and auras on the player (`BuffEffectOnSelf`, `AuraEffectOnSelf`).
+fn buff_effect_scale(env: &Env<'_>) -> f64 {
+    let cfg = EvalConfig::default();
+    let names = ["BuffEffectOnSelf", "AuraEffectOnSelf"];
+    let inc = env.db.sum(ModType::Inc, &names, &cfg);
+    ((1.0 + inc / 100.0) * env.db.more(&names, &cfg)).max(0.0)
+}
+
 /// Applies `ExtraAura` modifiers granted to the player and increments `BuffOnSelf`.
 pub(super) fn apply_extra_auras(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
-    let inc = env.db.sum(
-        ModType::Inc,
-        &["BuffEffectOnSelf", "AuraEffectOnSelf"],
-        &cfg,
-    );
-    let more = env.db.more(&["BuffEffectOnSelf", "AuraEffectOnSelf"], &cfg);
-    let scale = ((1.0 + inc / 100.0) * more).max(0.0);
+    let scale = buff_effect_scale(env);
     let mut added = Vec::new();
     let mut buff_count = 0.0;
     for val in env.db.list(&["ExtraAura"], &cfg) {
@@ -129,4 +131,22 @@ pub(super) fn extra_aura_effect_mods(env: &Env<'_>, cfg: &EvalConfig) -> Vec<Mod
         .iter()
         .filter_map(|val| decode_aura_entry(val).map(|(m, _, _)| m))
         .collect()
+}
+
+/// Selects active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).
+pub(super) fn select_guard_skills(order: &[String]) -> (Vec<String>, bool) {
+    let mut selected: Vec<String> = Vec::new();
+    let mut non_vaal = false;
+    for name in order {
+        if name == "Vaal Molten Shell" {
+            return (vec![name.clone()], false);
+        }
+        if name.starts_with("Vaal") {
+            selected.push(name.clone());
+        } else if !non_vaal {
+            selected.push(name.clone());
+            non_vaal = true;
+        }
+    }
+    (selected, non_vaal)
 }

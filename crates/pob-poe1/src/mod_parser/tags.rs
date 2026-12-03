@@ -85,6 +85,7 @@ pub(super) static TAGS: &[F] = &[
     F::flag("per frenzy charge").tags(&[T::Mult("FrenzyCharge")]),
     F::flag("per endurance charge").tags(&[T::Mult("EnduranceCharge")]),
     F::flag("per rage").tags(&[T::Mult("Rage")]),
+    F::flag("per intensity").tags(&[T::Mult("Intensity")]),
     F::flag("per buff on you").tags(&[T::Mult("BuffOnSelf")]),
     F::flag("per level").tags(&[T::Mult("Level")]),
     F::flag("per dexterity").tags(&[T::PerStat("Dex")]),

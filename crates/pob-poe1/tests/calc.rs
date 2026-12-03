@@ -9,7 +9,9 @@ mod calc {
     mod items;
     mod masteries_statmap;
     mod setup;
+    mod skill_fixtures;
     mod buffs {
+        mod animate_guardian;
         mod auras;
         mod curses;
         mod debuffs;
@@ -36,6 +38,7 @@ mod calc {
         mod cull;
         mod damage;
         mod life_cost;
+        mod mines;
         mod pipeline;
         mod skill_stats;
         mod weapons;
