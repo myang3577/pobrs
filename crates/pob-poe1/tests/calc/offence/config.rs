@@ -188,11 +188,22 @@ fn enemy_covered_in_ash_and_frost_increase_fire_and_cold_damage_taken() -> TestR
     let plain = average_hit(&[])?;
     let ash = average_hit(&[r#"<Input name="conditionEnemyCoveredInAsh" boolean="true"/>"#])?;
     let frost = average_hit(&[r#"<Input name="conditionEnemyCoveredInFrost" boolean="true"/>"#])?;
-    // The fire and cold damage are equal, so each effect adds the same amount.
-    assert!(ash > plain);
-    assert_close(ash - plain, frost - plain);
-    // 100 average damage of one type takes 20 percent increased damage, before other bonuses.
-    assert!((ash - plain) / 20.0 < 1.1);
+    // Each effect is 20 percent increased damage taken of its element, the same as 20 percent
+    // more fire or cold damage from a negative resistance.
+    assert_close(
+        ash,
+        average_hit(&[r#"<Input name="enemyFireResist" number="-20"/>"#])?,
+    );
+    assert_close(
+        frost,
+        average_hit(&[r#"<Input name="enemyColdResist" number="-20"/>"#])?,
+    );
+    // The effects add up.
+    let both = average_hit(&[
+        r#"<Input name="conditionEnemyCoveredInAsh" boolean="true"/>"#,
+        r#"<Input name="conditionEnemyCoveredInFrost" boolean="true"/>"#,
+    ])?;
+    assert_close(both - plain, (ash - plain) + (frost - plain));
     Ok(())
 }
 

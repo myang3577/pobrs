@@ -1,4 +1,4 @@
-//! Enemy-side modifiers: base condition effects and config inputs (`CalcSetup.lua:79-86,130`).
+//! Enemy-side modifiers: base condition effects and config inputs (`CalcSetup.lua:80-86,130`).
 
 use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModTag, ModType};
 
@@ -56,8 +56,15 @@ pub(super) fn add_covered_in_effects(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
-/// Sets the Withered stack count of the enemy (`multiplierWitheredStackCount`).
+/// Adds enemy config inputs: physical damage reduction (`ConfigOptions.lua:2276`) and the
+/// Withered stack count (`multiplierWitheredStackCount`).
 pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
+    if let Some(reduction) = config.number("enemyPhysicalReduction") {
+        enemy_db.add_mod(
+            Mod::number("PhysicalDamageReduction", ModType::Base, reduction)
+                .with_source("EnemyConfig"),
+        );
+    }
     if let Some(stacks) = config.input_number("multiplierWitheredStackCount") {
         enemy_db.state.set_multiplier("WitheredStack", stacks);
     }

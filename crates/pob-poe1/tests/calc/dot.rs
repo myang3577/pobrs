@@ -271,6 +271,59 @@ fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
 }
 
 #[test]
+fn enemy_crushed_increases_bleed_and_impale_damage() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 90 to 80 Physical Damage"],
+        ),
+    }];
+    let nodes = [
+        Node(START, "Marauder", "class_start", &[]),
+        Node(
+            2,
+            "Bleed",
+            "notable",
+            &[
+                "Hits can't be Evaded",
+                "Never deal Critical Strikes",
+                "100% chance to cause Bleeding on Hit",
+                "100% chance to Impale Enemies on Hit",
+            ],
+        ),
+    ];
+    let run_with = |crushed: bool| {
+        let crushed_input = r#"<Input name="conditionEnemyCrushed" boolean="true"/>"#;
+        let mut config = vec![
+            r#"<Input name="conditionEnemyMoving" boolean="true"/>"#,
+            r#"<Input name="enemyPhysicalReduction" number="30"/>"#,
+            r#"<Input name="enemyArmour" number="0"/>"#,
+        ];
+        if crushed {
+            config.push(crushed_input);
+        }
+        run_with_constants(
+            &Spec {
+                gear: &gear,
+                skill: true,
+                nodes: &[2],
+                config: &config,
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let plain = run_with(false)?;
+    let crushed = run_with(true)?;
+    // Crushed lowers 30 percent physical damage reduction to 15, so damage grows by 0.85 / 0.7.
+    let ratio = 0.85 / 0.7;
+    assert!((crushed.stat("BleedDPS") / plain.stat("BleedDPS") - ratio).abs() < 1e-9);
+    assert!((crushed.stat("ImpaleDPS") / plain.stat("ImpaleDPS") - ratio).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
 fn chaos_poison_chance_zero_chaos_and_dot_cap() -> TestResult {
     let mut bundle = data()?;
     let mut consts = constants()?;

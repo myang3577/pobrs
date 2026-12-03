@@ -284,26 +284,61 @@ fn always_critical_override_ignores_other_critical_strike_chance_modifiers() -> 
     Ok(())
 }
 
-#[test]
-fn always_critical_override_is_not_reduced_by_attack_accuracy() -> TestResult {
+/// Sword attack with zero accuracy rating and the given extra custom modifier lines.
+fn zero_accuracy_attack(
+    extra_mods: &str,
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
     let gear = [Gear {
         slot: "Weapon 1",
         text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
     }];
-    let out = run(
+    let custom =
+        format!(r#"<Input name="customMods" string="100% less Accuracy Rating{extra_mods}"/>"#);
+    run(
         &Spec {
             gear: &gear,
             skill: true,
-            config: &[
-                r#"<Input name="customMods" string="100% less Accuracy Rating&#10;Your Hits are always Critical Strikes"/>"#,
-            ],
+            config: &[custom.as_str()],
             ..Spec::default()
         },
         &[START_NODE],
-    )?;
+    )
+}
+
+#[test]
+fn always_critical_override_is_not_reduced_by_attack_accuracy() -> TestResult {
+    let out = zero_accuracy_attack("&#10;Your Hits are always Critical Strikes")?;
     assert_eq!(out.stat("AccuracyHitChance"), 5.0);
     assert_eq!(out.stat("PreEffectiveCritChance"), 100.0);
     assert_eq!(out.stat("CritChance"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn attack_critical_chance_is_reduced_by_accuracy_without_an_always_critical_override() -> TestResult
+{
+    let out = zero_accuracy_attack("")?;
+    assert_eq!(out.stat("AccuracyHitChance"), 5.0);
+    assert_eq!(out.stat("PreEffectiveCritChance"), 5.0);
+    assert_eq!(out.stat("CritChance"), 5.0 * 5.0 / 100.0);
+    Ok(())
+}
+
+#[test]
+fn enemy_unnerved_increases_spell_damage_taken_only() -> TestResult {
+    let hit = |config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let neutral = [
+            r#"<Input name="enemyIsBoss" string="None"/>"#,
+            r#"<Input name="enemyFireResist" number="0"/>"#,
+        ];
+        let config: Vec<&str> = neutral.iter().chain(config).copied().collect();
+        Ok(spell_crit(&config)?.stat("FireHitAverage"))
+    };
+    let plain = hit(&[])?;
+    let unnerved = hit(&[r#"<Input name="conditionEnemyUnnerved" boolean="true"/>"#])?;
+    let intimidated = hit(&[r#"<Input name="conditionEnemyIntimidated" boolean="true"/>"#])?;
+    assert!((unnerved / plain - 1.1).abs() < 1e-9);
+    assert_eq!(intimidated, plain);
     Ok(())
 }
 

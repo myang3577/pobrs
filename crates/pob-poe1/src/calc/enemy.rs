@@ -71,8 +71,6 @@ pub(super) struct Enemy {
     pub(super) crit_chance: f64,
     /// Enemy critical strike bonus multiplier in percent (`enemyCritDamage`).
     pub(super) crit_damage: f64,
-    /// Enemy physical damage reduction in percent (`enemyPhysicalReduction`).
-    pub(super) physical_reduction: f64,
     /// Enemy physical damage reduction overwhelm in percent (`enemyPhysicalOverwhelm`).
     pub(super) physical_overwhelm: f64,
     /// Enemy damage category (`Average`, `Melee`, `Projectile`, `Spell`, `SpellProjectile`, ...).
@@ -206,7 +204,6 @@ impl Enemy {
             damage: Self::damage_from(config, defaults.as_ref(), enemy_level, constants),
             crit_chance,
             crit_damage,
-            physical_reduction: config.number("enemyPhysicalReduction").unwrap_or(0.0),
             physical_overwhelm: config.number("enemyPhysicalOverwhelm").unwrap_or(0.0),
             damage_type: config
                 .text("enemyDamageType")

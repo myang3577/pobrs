@@ -34,10 +34,9 @@ fn physical_resist(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, average: 
         .constants
         .and_then(|bundle| bundle.misc_const("EnemyPhysicalDamageReductionCap"))
         .unwrap_or(PHYSICAL_REDUCTION_CAP);
-    let reduction = env.enemy.physical_reduction
-        + env
-            .enemy_db
-            .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
+    let reduction = env
+        .enemy_db
+        .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
         + base_sum(db, cfg, &["EnemyPhysicalDamageReduction"])
         + armour_reduction(armour, raw);
     let resist = reduction.max(0.0).min(cap);
