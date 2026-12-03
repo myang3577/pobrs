@@ -10,7 +10,7 @@ import { itemRarity } from "../card/item-display";
 
 interface DollSlotProps {
   readonly slot: string;
-  /** The equipped item. An empty slot shows as a dashed cell. */
+  /** The equipped item. An empty slot shows as a dashed button that selects the slot. */
   readonly item: ItemView | undefined;
   readonly selected: boolean;
   readonly style: CSSProperties;
@@ -21,7 +21,7 @@ interface DollSlotProps {
   readonly onPreviewEnd: () => void;
 }
 
-/** A slot of the equipment grid: a button colored by item rarity, or an empty cell. */
+/** A slot of the equipment grid: a button colored by item rarity, or an empty slot button. */
 function DollSlot({
   slot,
   item,
@@ -33,9 +33,17 @@ function DollSlot({
 }: DollSlotProps): JSX.Element {
   if (item === undefined) {
     return (
-      <div className="doll-slot doll-slot-empty" style={style}>
+      <button
+        type="button"
+        className="doll-slot doll-slot-empty"
+        style={style}
+        aria-label={`${slot}: empty`}
+        onClick={() => {
+          onSelect(slot);
+        }}
+      >
         <span className="doll-slot-name">{slot}</span>
-      </div>
+      </button>
     );
   }
   // The item card styles define the rarity colors.

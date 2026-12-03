@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocationCounts, NodeDiffPreview, TreeGraphView } from "../backend/types";
+import type { AllocationCounts, Game, NodeDiffPreview, TreeGraphView } from "../backend/types";
 import type { JSX, RefObject } from "react";
 import { useCallback, useMemo, useRef } from "react";
 import { useMasterySelection, useNodePath, usePathPreview } from "./path/use-tree-path";
@@ -26,6 +26,7 @@ interface TreeCanvasProps {
   readonly allocated: readonly number[];
   readonly allocationCounts?: AllocationCounts | undefined;
   readonly masteryEffects?: Readonly<Record<string, number>> | undefined;
+  readonly game: Game;
   /** The radius of the jewel in each socket node, by node ID. Hovered sockets draw it as a ring. */
   readonly jewelRadii?: ReadonlyMap<number, number> | undefined;
   /** Nodes allocated for weapon set 1. They draw in the set 1 color. `PoE` 2 only. */
@@ -70,6 +71,7 @@ function useTreeInteraction(
     buildGeneration,
     buildRevision = DEFAULT_BUILD_REVISION,
     hasBuild,
+    game,
     jewelRadii = NO_JEWEL_RADII,
     tree,
     weaponSet1Nodes = NO_NODES,
@@ -116,6 +118,7 @@ function useTreeInteraction(
   useTreeDrawing(canvasRef, {
     allocated,
     currentMatchId: search.currentId,
+    game,
     hoverId,
     jewelRadii,
     matches: search.matches,

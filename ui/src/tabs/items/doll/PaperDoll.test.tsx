@@ -50,7 +50,7 @@ describe(PaperDoll, () => {
     expect(screen.getByRole("button", { name }).className).toContain(className);
   });
 
-  it("shows empty core slots as dashed cells", () => {
+  it("shows empty core slots as dashed buttons", () => {
     renderDoll(undefined, false);
     const grid = screen.getByRole("group", { name: "Equipment" });
     for (const slot of ["Amulet", "Weapon 2", "Ring 2", "Body Armour", "Gloves", "Belt"]) {
@@ -71,11 +71,22 @@ describe(PaperDoll, () => {
     expect(screen.queryByRole("group", { name: "Swap weapons" })).toBeNull();
   });
 
-  it("shows the swap weapons while weapon set II is active", () => {
+  it("shows the swap weapons in the weapon cells while weapon set II is active", () => {
     renderDoll(undefined, true);
-    const swap = screen.getByRole("group", { name: "Swap weapons" });
-    expect(within(swap).getByRole("button", { name: "Weapon 1 Swap: Swap Axe" })).toBeDefined();
-    expect(within(swap).getByText("Weapon 2 Swap")).toBeDefined();
+    const grid = screen.getByRole("group", { name: "Equipment" });
+    const swap = within(grid).getByRole("button", { name: "Weapon 1 Swap: Swap Axe" });
+    const empty = within(grid).getByRole("button", { name: "Weapon 2 Swap: empty" });
+    expect([swap, empty].map((cell) => [cell.style.gridColumn, cell.style.gridRow])).toStrictEqual([
+      ["1", "1"],
+      ["4", "1"],
+    ]);
+    expect(screen.queryByRole("group", { name: "Swap weapons" })).toBeNull();
+  });
+
+  it("selects an empty slot on click", () => {
+    const onSelect = renderDoll(undefined, false);
+    fireEvent.click(screen.getByRole("button", { name: "Amulet: empty" }));
+    expect(onSelect).toHaveBeenCalledWith("Amulet");
   });
 
   it("selects a slot on click and marks the selected slot", () => {

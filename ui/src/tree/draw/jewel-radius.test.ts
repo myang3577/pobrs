@@ -6,9 +6,9 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { DEFAULT_HOVER_RADIUS, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radius";
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { describe, expect, it } from "vitest";
+import { fixedRadii, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radius";
 import type { FakeCanvas } from "../../testing/fake-canvas";
 import { drawTree } from "./tree-draw";
 import { installFakeCanvas } from "../../testing/fake-canvas";
@@ -33,21 +33,43 @@ const NOTABLE = node(3, "notable");
 const NODES = [SOCKET, OTHER_SOCKET, NOTABLE];
 const BY_ID = new Map(NODES.map((item) => [item.id, item]));
 
+const LIONEYE = "Rarity: UNIQUE\nLioneye's Fall\nImperial Bow\nRadius: Medium\n+1";
+const INTUITIVE_LEAP = "Rarity: UNIQUE\nIntuitive Leap\nViridian Jewel\nRadius: Small\n+1";
+
 describe(jewelRadiusOf, () => {
   it.each([
-    ["Small", 800],
-    ["Medium", 1200],
-    ["Large", 1500],
+    ["Small", 960],
+    ["Medium", 1440],
+    ["Large", 1800],
+    ["Very Large", 2400],
+    ["Massive", 2880],
+  ])("reads the PoE 1 %s radius line", (size, radius) => {
+    expect(jewelRadiusOf("poe1", `Rarity: UNIQUE\nX\nViridian Jewel\nRadius: ${size}\n+1`)).toBe(
+      radius,
+    );
+  });
+
+  it.each([
+    ["Small", 1200],
+    ["Medium", 1380],
+    ["Large", 1560],
     ["Very Large", 1800],
-  ])("reads the %s radius line", (size, radius) => {
-    expect(
-      jewelRadiusOf(`Rarity: UNIQUE\nThread of Hope\nCrimson Jewel\nRadius: ${size}\n+1`),
-    ).toBe(radius);
+  ])("reads the PoE 2 %s radius line", (size, radius) => {
+    expect(jewelRadiusOf("poe2", `Rarity: UNIQUE\nX\nRuby\nRadius: ${size}\n+1`)).toBe(radius);
+  });
+
+  it("reads fixed radius uniques", () => {
+    expect(jewelRadiusOf("poe1", LIONEYE)).toBe(1440);
+    expect(jewelRadiusOf("poe1", INTUITIVE_LEAP)).toBe(960);
   });
 
   it("is undefined without a known radius line", () => {
-    expect(jewelRadiusOf("Rarity: RARE\nBrood Gem\nViridian Jewel\n+1 to all")).toBeUndefined();
-    expect(jewelRadiusOf("Radius: Huge")).toBeUndefined();
+    expect(
+      jewelRadiusOf("poe1", "Rarity: RARE\nBrood Gem\nViridian Jewel\n+1 to all"),
+    ).toBeUndefined();
+    expect(jewelRadiusOf("poe1", "Radius: Huge")).toBeUndefined();
+    // PoE 2 has no Massive radius.
+    expect(jewelRadiusOf("poe2", "Radius: Massive")).toBeUndefined();
   });
 });
 
@@ -62,35 +84,39 @@ describe(socketRadii, () => {
       { id: 7, raw: "Radius: Medium", title: "A" },
       { id: 8, raw: "no radius", title: "B" },
     ];
-    expect([...socketRadii(sockets, items)]).toStrictEqual([[1, 1200]]);
+    expect([...socketRadii("poe1", sockets, items)]).toStrictEqual([[1, 1440]]);
+    expect([...socketRadii("poe2", sockets, items)]).toStrictEqual([[1, 1380]]);
   });
 });
 
 describe(jewelRings, () => {
-  it("draws Large on a hovered socket without a jewel radius", () => {
-    expect(jewelRings(BY_ID, new Map(), 1)).toStrictEqual([
-      { hovered: true, nodeId: 1, radius: DEFAULT_HOVER_RADIUS },
-    ]);
-    expect(DEFAULT_HOVER_RADIUS).toBe(1500);
+  it("draws every fixed ring on a hovered socket without a jewel radius", () => {
+    expect(fixedRadii("poe1")).toStrictEqual([960, 1440, 1800, 2400, 2880]);
+    expect(fixedRadii("poe2")).toStrictEqual([1200, 1380, 1560, 1800]);
+    expect(jewelRings("poe1", BY_ID, new Map(), 1)).toStrictEqual(
+      fixedRadii("poe1").map((radius) => ({ hovered: true, nodeId: 1, radius })),
+    );
+    expect(jewelRings("poe2", BY_ID, new Map(), 1)).toHaveLength(4);
   });
 
   it("uses the jewel radius of a hovered socket and keeps other jewel rings", () => {
     const rings = jewelRings(
+      "poe1",
       BY_ID,
       new Map([
-        [1, 800],
-        [2, 1800],
+        [1, 960],
+        [2, 2400],
       ]),
       1,
     );
     expect(rings).toStrictEqual([
-      { hovered: true, nodeId: 1, radius: 800 },
-      { hovered: false, nodeId: 2, radius: 1800 },
+      { hovered: true, nodeId: 1, radius: 960 },
+      { hovered: false, nodeId: 2, radius: 2400 },
     ]);
   });
 
   it("draws nothing for a hovered node that is not a socket", () => {
-    expect(jewelRings(BY_ID, new Map(), 3)).toStrictEqual([]);
+    expect(jewelRings("poe1", BY_ID, new Map(), 3)).toStrictEqual([]);
   });
 });
 
@@ -99,6 +125,7 @@ function draw(scale: number, hoverId?: number): FakeCanvas["rings"] {
   const graph: TreeGraphView = { edges: [], nodes: NODES, version: "t" };
   drawTree(canvas.context, {
     allocated: new Set(),
+    game: "poe1",
     graph,
     hoverId,
     jewelRadii: new Map(),
@@ -113,13 +140,19 @@ function draw(scale: number, hoverId?: number): FakeCanvas["rings"] {
 }
 
 describe("jewel ring drawing", () => {
-  it("scales the ring of a hovered socket from tree units to pixels", () => {
-    // The socket is at x = 1000: 100 + 1000 * 0.1 = 200 px. Its ring radius is 1500 * 0.1.
-    const rings = draw(0.1, 1).filter((ring) => ring.radius === 150);
-    expect(rings.map((ring) => [ring.x, ring.y])).toStrictEqual([[200, 300]]);
+  it("draws every fixed ring of a hovered socket, scaled from tree units to pixels", () => {
+    // The socket is at x = 1000: 100 + 1000 * 0.1 = 200 px.
+    const rings = draw(0.1, 1).filter((ring) => ring.radius >= 96);
+    expect(rings.map((ring) => [ring.x, ring.radius])).toStrictEqual([
+      [200, 96],
+      [200, 144],
+      [200, 180],
+      [200, 240],
+      [200, 288],
+    ]);
   });
 
   it("draws no radius ring without a hovered socket", () => {
-    expect(draw(0.1).filter((ring) => ring.radius === 150)).toStrictEqual([]);
+    expect(draw(0.1).filter((ring) => ring.radius === 144)).toStrictEqual([]);
   });
 });

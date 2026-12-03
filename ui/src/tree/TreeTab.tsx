@@ -1,5 +1,4 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JewelItemView, TreeGraphView, TreeJewelSocketView } from "../backend/types";
 import type { JSX } from "react";
@@ -14,7 +13,7 @@ import { useMemo } from "react";
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
 
-interface TreeTabProps extends Omit<TreeCanvasProps, "tree"> {
+interface TreeTabProps extends Omit<TreeCanvasProps, "tree" | "jewelRadii"> {
   readonly tree: TreeGraphView | undefined;
   /** Allocated jewel sockets of the active spec. */
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
@@ -29,6 +28,7 @@ interface TreeTabProps extends Omit<TreeCanvasProps, "tree"> {
 /** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
 function TreeTab({
   tree,
+  game,
   specs,
   jewelSockets = NO_SOCKETS,
   jewelItems = NO_JEWELS,
@@ -48,8 +48,8 @@ function TreeTab({
   onPreviewPath,
 }: TreeTabProps): JSX.Element {
   const jewelRadii = useMemo(
-    () => socketRadii(jewelSockets, jewelItems),
-    [jewelSockets, jewelItems],
+    () => socketRadii(game, jewelSockets, jewelItems),
+    [game, jewelSockets, jewelItems],
   );
   return (
     <section aria-label="Tree" className="tab-panel">
@@ -76,6 +76,7 @@ function TreeTab({
           allocated={allocated}
           allocationCounts={allocationCounts}
           masteryEffects={masteryEffects}
+          game={game}
           jewelRadii={jewelRadii}
           weaponSet1Nodes={weaponSet1Nodes}
           weaponSet2Nodes={weaponSet2Nodes}

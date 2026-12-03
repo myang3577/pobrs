@@ -117,4 +117,52 @@ describe(parseItemDisplay, () => {
     const item = parseItemDisplay("Mystery\n+1 to all");
     expect([item.rarity, item.name]).toStrictEqual(["NORMAL", "Mystery"]);
   });
+
+  it("hides PoB metadata lines and keeps Spirit, Charm Slots, and Limited to as properties", () => {
+    const item = parseItemDisplay(
+      [
+        "Rarity: RARE",
+        "Doom Plate",
+        "Astral Plate",
+        "Shaper Item",
+        "Elder Item",
+        "Searing Exarch Item",
+        "ArmourBasePercentile: 0.85",
+        "EvasionBasePercentile: 0",
+        "EnergyShieldBasePercentile: 0",
+        "WardBasePercentile: 0",
+        "Cluster Jewel Skill: affliction_fire_damage",
+        "Cluster Jewel Node Count: 5",
+        "Memory Strands: 10",
+        "Intangibility: 1",
+        "Version: 3.30",
+        "Rune: Iron Rune",
+        "Selected Version: 1",
+        "Base Variant: 1",
+        "Selected Base Variant: 1",
+        "Selected Variant Group: 1",
+        "Selected Alt Variant Two: 2",
+        "Selected Alt Variant Three: 3",
+        "Selected Alt Variant Four: 4",
+        "Selected Alt Variant Five: 5",
+        "Spirit: 100",
+        "Charm Slots: 2",
+        "Limited to: 1",
+        "Implicits: 0",
+        "+50 to maximum Life",
+      ].join("\n"),
+    );
+    expect(item.properties).toStrictEqual([
+      { label: "Spirit", value: "100" },
+      { label: "Charm Slots", value: "2" },
+      { label: "Limited to", value: "1" },
+    ]);
+    expect(texts(item.explicits)).toStrictEqual(["+50 to maximum Life"]);
+    expect(item.flags).toStrictEqual([]);
+  });
+
+  it("has no base type for a Magic item", () => {
+    const item = parseItemDisplay("Rarity: MAGIC\nVivid Cobalt Jewel of the Lynx\n+1 to all");
+    expect(item.baseType).toBeUndefined();
+  });
 });

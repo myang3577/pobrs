@@ -7,24 +7,18 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { JewelItemView, TreeJewelSocketView, TreeNodeView } from "../../backend/types";
+import type { Game, JewelItemView, TreeJewelSocketView, TreeNodeView } from "../../backend/types";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 import { isOffscreen, project } from "../tree-geometry";
 
-/** Radius of the jewel sizes, in tree units. */
-const LARGE_RADIUS = 1500;
-
-const JEWEL_RADII: Readonly<Record<string, number>> = {
-  Large: LARGE_RADIUS,
-  Medium: 1200,
-  Small: 800,
-  "Very Large": 1800,
+/** Fixed jewel radii by size name, in tree units. Upstream `Data.lua` `jewelRadii`. */
+const JEWEL_RADII: Readonly<Record<Game, Readonly<Record<string, number>>>> = {
+  poe1: { Large: 1800, Massive: 2880, Medium: 1440, Small: 960, "Very Large": 2400 },
+  // The `PoE` 2 radii are the upstream tree radii times `PassiveTreeJewelDistanceMultiplier` (1.2).
+  poe2: { Large: 1560, Medium: 1380, Small: 1200, "Very Large": 1800 },
 };
 
-/** The ring of a hovered socket whose jewel radius is not known. */
-const DEFAULT_HOVER_RADIUS = LARGE_RADIUS;
-
-const RADIUS_LINE = /^Radius:\s*(?<size>Small|Medium|Large|Very Large)\s*$/mu;
+const RADIUS_LINE = /^Radius:\s*(?<size>Small|Medium|Large|Very Large|Massive)\s*$/mu;
 
 const RING_COLORS = {
   hover: "rgba(255, 255, 255, 0.85)",
@@ -40,24 +34,30 @@ interface JewelRing {
   readonly hovered: boolean;
 }
 
+/** The fixed jewel radii of a game, from small to large. */
+function fixedRadii(game: Game): readonly number[] {
+  return Object.values(JEWEL_RADII[game]).toSorted((low, high) => low - high);
+}
+
 /** The radius of a jewel from its item text. Undefined when the text has no known radius. */
-function jewelRadiusOf(raw: string): number | undefined {
+function jewelRadiusOf(game: Game, raw: string): number | undefined {
   const size = RADIUS_LINE.exec(raw)?.groups?.["size"];
   if (size === undefined) {
     return undefined;
   }
-  return JEWEL_RADII[size];
+  return JEWEL_RADII[game][size];
 }
 
 /** The radius of the jewel in each socket, by socket node ID. Sockets without one are left out. */
 function socketRadii(
+  game: Game,
   sockets: readonly TreeJewelSocketView[],
   items: readonly JewelItemView[],
 ): ReadonlyMap<number, number> {
   const radii = new Map<number, number>();
   for (const socket of sockets) {
     const raw = items.find((item) => item.id === socket.item_id)?.raw;
-    const radius = jewelRadiusOf(raw ?? "");
+    const radius = jewelRadiusOf(game, raw ?? "");
     if (radius !== undefined) {
       radii.set(socket.node_id, radius);
     }
@@ -66,10 +66,11 @@ function socketRadii(
 }
 
 /**
- * The rings to draw: one for each socket with a radius jewel, and one for the hovered socket. The
- * hovered socket shows its jewel radius, or Large when it has none.
+ * The rings to draw: one for each socket with a radius jewel. A hovered socket without one shows
+ * every fixed radius of the game, like upstream `PassiveTreeView.lua`.
  */
 function jewelRings(
+  game: Game,
   nodeById: ReadonlyMap<number, TreeNodeView>,
   radii: ReadonlyMap<number, number>,
   hoverId: number | undefined,
@@ -79,7 +80,9 @@ function jewelRings(
     rings.push({ hovered: nodeId === hoverId, nodeId, radius });
   }
   if (hoverId !== undefined && nodeById.get(hoverId)?.kind === "socket" && !radii.has(hoverId)) {
-    rings.push({ hovered: true, nodeId: hoverId, radius: DEFAULT_HOVER_RADIUS });
+    for (const radius of fixedRadii(game)) {
+      rings.push({ hovered: true, nodeId: hoverId, radius });
+    }
   }
   return rings;
 }
@@ -129,4 +132,4 @@ function drawJewelRings(
   ctx.restore();
 }
 
-export { DEFAULT_HOVER_RADIUS, drawJewelRings, jewelRadiusOf, jewelRings, socketRadii };
+export { drawJewelRings, fixedRadii, jewelRadiusOf, jewelRings, socketRadii };

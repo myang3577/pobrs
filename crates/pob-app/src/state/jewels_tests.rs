@@ -28,6 +28,22 @@ Stygian Vise
 Doom Bite
 Steel Ring
 +1 Jewel</Item>
+    <Item id="5">Rarity: MAGIC
+Vivid Cobalt Jewel
++10 to Strength</Item>
+    <Item id="6">Rarity: MAGIC
+Cobalt Jewel of the Lynx
++10 to Dexterity</Item>
+    <Item id="7">Rarity: MAGIC
+Vivid Cobalt Jewel of the Lynx
++10 to Dexterity</Item>
+    <Item id="8">Rarity: MAGIC
+Fiery Ruby of the Fox
++10 to Dexterity</Item>
+    <Item id="9">Rarity: MAGIC
+Fiery Ruby Ring of the Fox
++10 to Dexterity
++1 Jewel</Item>
     <ItemSet id="1"/>
   </Items>
 </PathOfBuilding>"#;
@@ -157,6 +173,42 @@ fn detects_jewels_from_header_lines_only() {
     assert!(!is_jewel_text(
         "Rarity: RARE\nDoom Bite\nSteel Ring\n+1 Jewel"
     ));
+}
+
+#[test]
+fn detects_magic_jewels_by_the_single_name_line() {
+    for name in [
+        "Vivid Cobalt Jewel",
+        "Cobalt Jewel of the Lynx",
+        "Vivid Cobalt Jewel of the Lynx",
+        "Fiery Ruby of the Fox",
+        "Time-Lost Ruby of the Fox",
+    ] {
+        assert!(
+            is_jewel_text(&format!("Rarity: MAGIC\n{name}\n+1")),
+            "{name}"
+        );
+    }
+    assert!(!is_jewel_text(
+        "Rarity: MAGIC\nFiery Ruby Ring of the Fox\n+1 Jewel"
+    ));
+    assert!(!is_jewel_text(
+        "Rarity: MAGIC\nSteel Ring of the Fox\n+1 to all Jewels"
+    ));
+}
+
+#[test]
+fn sockets_magic_jewels() -> TestResult {
+    let mut state = socket_state()?;
+    for id in [5, 6, 7, 8] {
+        state.set_tree_jewel(3, Some(id))?;
+        assert_eq!(sockets(&state)?, vec![(3, id)]);
+    }
+    assert!(matches!(
+        state.set_tree_jewel(4, Some(9)),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
 }
 
 #[test]

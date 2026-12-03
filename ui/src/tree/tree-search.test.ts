@@ -71,6 +71,7 @@ describe("tree node search", () => {
     drawTree(canvas.context, {
       allocated: new Set(),
       currentMatchId: 2,
+      game: "poe1",
       graph,
       hoverId: undefined,
       jewelRadii: new Map(),
