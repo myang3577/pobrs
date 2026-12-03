@@ -25,9 +25,9 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const TRIGGERED: u32 = 37;
     /// Aura skills.
     pub(in crate::mod_parser) const AURA: u32 = 39;
-    /// Herald skills.
     /// Golem skills.
     pub(in crate::mod_parser) const GOLEM: u32 = 51;
+    /// Herald skills.
     pub(in crate::mod_parser) const HERALD: u32 = 52;
     /// Skills that apply a curse.
     pub(in crate::mod_parser) const APPLIES_CURSE: u32 = 69;
