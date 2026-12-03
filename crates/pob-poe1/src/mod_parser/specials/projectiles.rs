@@ -16,6 +16,15 @@ fn projectiles(count: f64, flags: ModFlags, keywords: KeywordFlags) -> Vec<Mod> 
 }
 
 pub(in crate::mod_parser) static PROJECTILE_SPECIALS: &[(&str, Build)] = &[
+    (
+        "skills used by your traps and mines chain # additional times",
+        |c| {
+            vec![
+                Mod::number("ChainCountMax", ModType::Base, num(c))
+                    .with_keyword_flags(KeywordFlags::TRAP | KeywordFlags::MINE),
+            ]
+        },
+    ),
     ("skills fire an additional projectile", |_| {
         projectiles(1.0, ModFlags::NONE, KeywordFlags::NONE)
     }),

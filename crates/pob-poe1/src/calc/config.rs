@@ -113,11 +113,16 @@ impl Config {
         Some(super::enemy::whole_level(level))
     }
 
-    /// Condition names and values from `condition*` inputs.
+    /// Condition names and values from `condition*` inputs. A few inputs set a condition with a
+    /// different name (`ConfigOptions.lua`).
     pub(super) fn conditions(&self) -> impl Iterator<Item = (&str, bool)> {
-        self.bools
-            .iter()
-            .filter_map(|(name, value)| Some((name.strip_prefix("condition")?, *value)))
+        self.bools.iter().filter_map(|(name, value)| {
+            let name = name.strip_prefix("condition")?;
+            let renamed = RENAMED_CONDITIONS
+                .iter()
+                .find_map(|(input, condition)| (*input == name).then_some(*condition));
+            Some((renamed.unwrap_or(name), *value))
+        })
     }
 
     /// Multiplier names and values from `multiplier*` inputs, the Frost Shield stage count, and
@@ -166,6 +171,21 @@ impl Config {
             .collect()
     }
 }
+
+/// `condition*` inputs whose condition has another name: input name without the prefix, then
+/// the condition.
+const RENAMED_CONDITIONS: [(&str, &str); 7] = [
+    ("ChangedStanceLastSecond", "StanceChangeLastSecond"),
+    (
+        "TotemsNotSummonedInPastTwoSeconds",
+        "NoSummonedTotemsInPastTwoSeconds",
+    ),
+    ("KilledAffectedByDoT", "KilledAffectedByDotRecently"),
+    ("SacrificeMinion", "SacrificeMinionOnAttack"),
+    ("ThrownTrapOrMineRecently", "TrapOrMineThrownRecently"),
+    ("HaveArborix", "HaveIronReflexes"),
+    ("HaveVulconus", "HaveAvatarOfFire"),
+];
 
 /// Removes `^7` and `^xRRGGBB` colour codes (`StripEscapes`) and surrounding spaces.
 fn strip_escapes(line: &str) -> String {

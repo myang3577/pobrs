@@ -97,6 +97,14 @@ fn can_gain_rage(_: &Captures) -> Vec<Mod> {
 /// Template and builder pairs. A template must match the whole normalized line.
 pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     (
+        "can have up to # additional remote mine placed at a time",
+        |c| vec![Mod::number("ActiveMineLimit", ModType::Base, num(c))],
+    ),
+    (
+        "can have up to # additional remote mines placed at a time",
+        |c| vec![Mod::number("ActiveMineLimit", ModType::Base, num(c))],
+    ),
+    (
         "you count as on full life while at #% of maximum life or above",
         |c| {
             vec![Mod::number(
