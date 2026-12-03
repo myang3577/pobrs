@@ -4,7 +4,7 @@ use pob_core::Game;
 
 use super::*;
 use crate::GemPick;
-use crate::edit_tests::{doc, state_with, tree_bundle};
+use crate::edit_tests::{RICH_XML, doc, state_with, tree_bundle};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -389,5 +389,76 @@ fn remove_gem_validates_indexes_and_supports_undo_redo() -> TestResult {
 
     assert!(matches!(state.remove_gem(0, 5), Err(AppError::NotFound(_))));
     assert!(matches!(state.remove_gem(3, 0), Err(AppError::NotFound(_))));
+    Ok(())
+}
+
+#[test]
+fn sets_clears_and_undoes_imbued_support() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    let imbued = |state: &AppState, index: usize| -> Result<Option<String>, AppError> {
+        Ok(doc(state)?.skill_sets[0].groups[index]
+            .imbued_support
+            .clone())
+    };
+    assert_eq!(imbued(&state, 1)?, None);
+
+    state.set_imbued_support(1, Some("  Arrogance ".to_owned()))?;
+    assert_eq!(imbued(&state, 1)?.as_deref(), Some("Arrogance"));
+    state.set_imbued_support(1, Some("Cruelty".to_owned()))?;
+    assert_eq!(imbued(&state, 1)?.as_deref(), Some("Cruelty"));
+    state.set_imbued_support(1, Some("  ".to_owned()))?;
+    assert_eq!(imbued(&state, 1)?, None);
+
+    state.undo()?;
+    assert_eq!(imbued(&state, 1)?.as_deref(), Some("Cruelty"));
+    state.undo()?;
+    assert_eq!(imbued(&state, 1)?.as_deref(), Some("Arrogance"));
+    state.redo()?;
+    assert_eq!(imbued(&state, 1)?.as_deref(), Some("Cruelty"));
+    Ok(())
+}
+
+#[test]
+fn imbued_support_follows_the_upstream_slot_rules() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    let invalid = |result: Result<(), AppError>| matches!(result, Err(AppError::InvalidInput(_)));
+    // Group 0 already has an imbued support, so no other group of its slot can take one.
+    state.add_skill_group(None, Some("Weapon 1".to_owned()))?;
+    assert!(invalid(
+        state.set_imbued_support(2, Some("Arrogance".to_owned()))
+    ));
+    // A group without a slot cannot take one, but it can be cleared.
+    state.add_skill_group(None, None)?;
+    assert!(invalid(
+        state.set_imbued_support(3, Some("Arrogance".to_owned()))
+    ));
+    state.set_imbued_support(3, None)?;
+    // Clearing the first group frees the slot.
+    state.set_imbued_support(0, None)?;
+    state.set_imbued_support(2, Some("Arrogance".to_owned()))?;
+    assert!(matches!(
+        state.set_imbued_support(9, None),
+        Err(AppError::NotFound(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn imbued_support_is_poe1_only_and_needs_a_build() -> TestResult {
+    let mut poe2 = state_with(
+        r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill slot="Weapon 1" enabled="true"/></SkillSet></Skills>
+</PathOfBuilding2>"#,
+    )?;
+    assert!(matches!(
+        poe2.set_imbued_support(0, Some("Arrogance".to_owned())),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(!poe2.can_undo());
+    assert!(matches!(
+        AppState::new().set_imbued_support(0, None),
+        Err(AppError::NoActiveBuild)
+    ));
     Ok(())
 }

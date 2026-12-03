@@ -182,6 +182,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::remove_gem,
             edit::update_gem,
             edit::set_skill_group_full_dps,
+            edit::set_imbued_support,
             edit::toggle_skill_group,
             edit::toggle_gem,
             edit::set_config_input,

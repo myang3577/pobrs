@@ -160,6 +160,75 @@ fn startup_restore_ignores_moved_directories() -> TestResult {
 }
 
 #[test]
+fn startup_restore_reports_failed_directories_until_a_load_works() -> TestResult {
+    let temp = TempDir::new("restore_errors")?;
+    temp.remember_both_games()?;
+    std::fs::remove_dir_all(temp.0.join("poe1"))?;
+
+    let second = temp.state();
+    assert_eq!(second.status()?.restore_errors, []);
+    second.restore_data_dirs();
+
+    let errors = second.status()?.restore_errors;
+    assert_eq!(errors.len(), 1, "only the moved directory fails");
+    assert_eq!(errors[0].game, Game::Poe1);
+    assert_eq!(Some(errors[0].dir.as_str()), temp.0.join("poe1").to_str());
+    assert_ne!(errors[0].message, "");
+
+    temp.write_game_data(Game::Poe1, "poe1")?;
+    let status = second.load_game_data(Game::Poe1, &temp.0.join("poe1"))?;
+    assert_eq!(status.restore_errors, []);
+    Ok(())
+}
+
+#[test]
+fn settings_write_is_atomic_and_skipped_when_unchanged() -> TestResult {
+    let temp = TempDir::new("atomic")?;
+    temp.write_game_data(Game::Poe1, "poe1")?;
+    let dir = temp.0.join("poe1");
+    let tmp_file = temp.settings_file().with_file_name("settings.json.tmp");
+    let state = temp.state();
+
+    state.load_game_data(Game::Poe1, &dir)?;
+    assert!(temp.settings_file().exists());
+    assert!(!tmp_file.exists(), "no temporary file stays behind");
+
+    // A directory in place of the settings file makes any new write fail. The same value
+    // must not write at all.
+    std::fs::remove_file(temp.settings_file())?;
+    std::fs::create_dir(temp.settings_file())?;
+    state.load_game_data(Game::Poe1, &dir)?;
+    assert!(
+        temp.settings_file().is_dir(),
+        "an unchanged value is not rewritten"
+    );
+    assert!(!tmp_file.exists());
+    Ok(())
+}
+
+#[test]
+fn failed_settings_write_keeps_the_old_value_and_no_temporary_file() -> TestResult {
+    let temp = TempDir::new("write_fails")?;
+    temp.write_game_data(Game::Poe1, "poe1")?;
+    temp.write_game_data(Game::Poe2, "poe2")?;
+    let state = temp.state();
+    state.load_game_data(Game::Poe1, &temp.0.join("poe1"))?;
+    let tmp_file = temp.settings_file().with_file_name("settings.json.tmp");
+
+    // The rename fails because the target is a directory.
+    std::fs::remove_file(temp.settings_file())?;
+    std::fs::create_dir(temp.settings_file())?;
+    let status = state.load_game_data(Game::Poe2, &temp.0.join("poe2"))?;
+
+    assert_eq!(
+        status.poe2_data_dir, None,
+        "an unsaved directory is not remembered"
+    );
+    assert!(!tmp_file.exists());
+    Ok(())
+}
+
+#[test]
 fn invalid_settings_file_gives_defaults() -> TestResult {
     let temp = TempDir::new("invalid")?;
     std::fs::create_dir_all(temp.settings_file().parent().ok_or("no parent")?)?;

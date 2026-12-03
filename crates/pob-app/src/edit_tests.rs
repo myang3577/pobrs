@@ -9,7 +9,7 @@ use super::*;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Covers every section of the model, including text that needs escaping.
-const RICH_XML: &str = r#"<PathOfBuilding>
+pub(super) const RICH_XML: &str = r#"<PathOfBuilding>
   <Build level="90" targetVersion="3_0" className="Marauder" ascendClassName="Juggernaut"
          mainSocketGroup="2" bandit="Alira" pantheonMajorGod="Soul of Lunaris"
          characterLevelAutoMode="true" viewMode="TREE">

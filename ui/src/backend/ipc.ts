@@ -16,17 +16,19 @@ import type {
 } from "./types";
 import {
   parseAppStatus,
-  parseBaseItemOptions,
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
-  parseGemOptions,
   parseNodeDiffPreview,
   parseOptionalBuildView,
   parseOptionalTreeGraphView,
   parseSavedBuildNames,
-  parseUniqueItemOptions,
 } from "./validators";
+import {
+  parseBaseItemOptions,
+  parseGemOptions,
+  parseUniqueItemOptions,
+} from "./validator-primitives";
 import { createMockClient } from "./mock-backend";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -65,6 +67,7 @@ type EditCommands = Pick<
   | "setBuildHeader"
   | "setCharacterChoices"
   | "setConfigInput"
+  | "setImbuedSupport"
   | "setMainSocketGroup"
   | "setMasteryEffect"
   | "setWeaponSwap"
@@ -127,6 +130,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_character_choices", { ...input }),
     setConfigInput: async (name: string, value: ConfigValue) =>
       edit("set_config_input", { name, value }),
+    setImbuedSupport: async (groupIndex: number, imbuedSupport: string | null) =>
+      edit("set_imbued_support", { groupIndex, imbuedSupport }),
     setMainSocketGroup: async (mainSocketGroup: number) =>
       edit("set_main_socket_group", { mainSocketGroup }),
     setMasteryEffect: async (nodeId: number, effectId: number | null) =>

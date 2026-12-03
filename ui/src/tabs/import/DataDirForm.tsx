@@ -15,11 +15,19 @@ interface DataDirFormProps {
   readonly loaded: boolean;
   /** The directory that an earlier launch loaded. It fills the input until the user types. */
   readonly rememberedDir: string | undefined;
+  /** Why the remembered directory did not load at startup. */
+  readonly restoreError: string | undefined;
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
 }
 
 /** Directory input and load button for the game data of one game. */
-function DataDirForm({ game, loaded, rememberedDir, onLoadData }: DataDirFormProps): JSX.Element {
+function DataDirForm({
+  game,
+  loaded,
+  rememberedDir,
+  restoreError,
+  onLoadData,
+}: DataDirFormProps): JSX.Element {
   const [typedDir, setTypedDir] = useState<string>();
   const dir = typedDir ?? rememberedDir ?? "";
   const label = GAME_LABELS[game];
@@ -45,6 +53,11 @@ function DataDirForm({ game, loaded, rememberedDir, onLoadData }: DataDirFormPro
       </label>
       <button type="submit">Load {label} data</button>
       <span className={`badge ${badge.className}`}>{badge.label}</span>
+      {restoreError !== undefined && !loaded && (
+        <p role="alert" className="banner error">
+          The remembered {label} data directory did not load: {restoreError}
+        </p>
+      )}
     </form>
   );
 }

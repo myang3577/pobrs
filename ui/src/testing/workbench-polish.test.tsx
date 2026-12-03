@@ -1,5 +1,11 @@
+// Null mirrors the Rust `Option` values of the IPC payload.
+/* oxlint-disable unicorn/no-null */
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
@@ -13,13 +19,31 @@ import {
   openTab,
   renderApp,
 } from "./test-support";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../App";
+import type { IpcClient } from "../backend/types";
 import { createElement } from "react";
 import { createMockClient } from "../backend/mock-backend";
 
 const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
+
+/** Opens the Skills tab and adds a group with the label and slot. An empty slot adds none. */
+async function addGroupInSkillsTab(label: string, slot: string): Promise<void> {
+  openTab("Skills");
+  fireEvent.change(screen.getByLabelText("New group label"), { target: { value: label } });
+  fireEvent.change(screen.getByLabelText("New group slot"), { target: { value: slot } });
+  fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
+  await screen.findByLabelText(`Enable skill group ${label}`);
+}
+
+async function imbuedSupportOfGroup(
+  client: IpcClient,
+  label: string,
+): Promise<string | null | undefined> {
+  const build = await currentBuild(client);
+  return build.skills.find((group) => group.label === label)?.imbued_support;
+}
 
 async function openLoadedBuild(xml = POE1_XML): Promise<Awaited<ReturnType<typeof renderApp>>> {
   const client = await renderApp();
@@ -173,5 +197,55 @@ describe("workbench items, skills, header, and tree polish", () => {
     canvas.dispatchEvent(wheelEvent);
     expect(wheelEvent.defaultPrevented).toBe(true);
     vi.unstubAllGlobals();
+  });
+
+  it("sets, clears, and undoes the imbued support of a slotted PoE 1 group", async () => {
+    const client = await openLoadedBuild();
+    await addGroupInSkillsTab("Aura", "Helmet");
+
+    const input = await screen.findByLabelText<HTMLInputElement>("Imbued support of Aura");
+    const set = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Set imbued support of Aura",
+    });
+    const clear = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Clear imbued support of Aura",
+    });
+    expect([set.disabled, clear.disabled]).toStrictEqual([true, true]);
+
+    fireEvent.change(input, { target: { value: "Arrogance" } });
+    fireEvent.click(set);
+    await vi.waitFor(async () => {
+      await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBe("Arrogance");
+    });
+    expect(input.value).toBe("Arrogance");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Clear imbued support of Aura" }));
+    await vi.waitFor(async () => {
+      await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await vi.waitFor(async () => {
+      await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBe("Arrogance");
+    });
+  });
+
+  it("shows the imbued support control only for slotted groups of PoE 1", async () => {
+    await openLoadedBuild();
+    await addGroupInSkillsTab("Loose", "");
+    expect(screen.queryByLabelText("Imbued support of Loose")).toBeNull();
+    cleanup();
+
+    await openLoadedBuild(POE2_XML);
+    await addGroupInSkillsTab("Spark", "Helmet");
+    expect(screen.queryByLabelText("Imbued support of Spark")).toBeNull();
+  });
+
+  it("rejects an imbued support on a group without a slot in the mock backend", async () => {
+    const client = createMockClient();
+    await client.importBuild(POE1_XML);
+    const build = await client.addSkillGroup("Loose", null);
+    const index = build.skills.findIndex((group) => group.label === "Loose");
+    await expect(client.setImbuedSupport(index, "Arrogance")).rejects.toThrow("slot");
   });
 });

@@ -1,3 +1,6 @@
+// Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
+/* oxlint-disable unicorn/no-null */
+
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -8,6 +11,7 @@ import { shortestPathToAllocated } from "./tree-path";
 function node(id: number, kind: TreeNodeKind = "normal"): TreeNodeView {
   return {
     ascendancy: false,
+    ascendancy_name: null,
     id,
     kind,
     mastery_effects: [],

@@ -240,6 +240,22 @@ describe("workbench", () => {
     expect(poe2).toHaveProperty("value", "/typed");
   });
 
+  it("shows why a remembered data directory did not load at startup", async () => {
+    const base = createMockClient();
+    const status = await base.getAppStatus();
+    const restoreErrors = [{ dir: "/moved", game: "poe1" as const, message: "no such file" }];
+    const client = {
+      ...base,
+      getAppStatus: vi
+        .fn<() => Promise<typeof status>>()
+        .mockResolvedValue({ ...status, poe1_data_dir: "/moved", restore_errors: restoreErrors }),
+    };
+    render(createElement(App, { client }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("PoE 1 data directory did not load: no such file");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
   it("remembers a loaded directory in the mock status", async () => {
     const client = createMockClient();
     const before = await client.getAppStatus();

@@ -18,9 +18,11 @@ import {
 } from "./weapon-sets";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { WeaponSetNodes } from "./weapon-sets";
+import { isEdgeVisible } from "./edge-cull";
 
 const COLORS = {
   allocatedEdge: "#e8b84a",
@@ -142,8 +144,11 @@ function addEdge(
     return joined;
   }
   const ends = { from: project(state.view, start), to: project(state.view, end) };
-  const kind = edgeKind(state, from, to, joined);
-  addSegment(paths[kind], ends, arcs.get(arcKey(from, to)), state.view);
+  const arc = arcs.get(arcKey(from, to));
+  // An edge off the canvas still counts for the join, as the edges after it depend on it.
+  if (isEdgeVisible(ends, arc, state.view, state.size)) {
+    addSegment(paths[edgeKind(state, from, to, joined)], ends, arc, state.view);
+  }
   return joined || joinsPathStart(state, from, to);
 }
 
@@ -266,6 +271,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   strokePath(ctx, edges.set1, WEAPON_SET_COLORS[1].edge, 2.5);
   strokePath(ctx, edges.set2, WEAPON_SET_COLORS[2].edge, 2.5);
   strokePath(ctx, edges.preview, COLORS.path, 3);
+  drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes), state.view, state.size);
   const rings = jewelRings(state.nodeById, state.jewelRadii, state.hoverId);
   drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
 }

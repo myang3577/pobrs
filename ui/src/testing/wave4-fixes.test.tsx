@@ -208,6 +208,7 @@ describe("wave 4 UI P1 and P2 fixes", () => {
         hover: {
           node: {
             ascendancy: false,
+            ascendancy_name: null,
             id: 1,
             kind: "normal",
             mastery_effects: [],

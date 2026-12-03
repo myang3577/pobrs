@@ -1,3 +1,6 @@
+// Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
+/* oxlint-disable unicorn/no-null */
+
 // Test bodies read as one sequence of user steps.
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
@@ -20,6 +23,7 @@ const TREE: TreeGraphView = {
   nodes: [
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 1,
       kind: "normal",
       mastery_effects: [],
@@ -30,6 +34,7 @@ const TREE: TreeGraphView = {
     },
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 2,
       kind: "notable",
       mastery_effects: [],
@@ -40,6 +45,7 @@ const TREE: TreeGraphView = {
     },
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 4,
       kind: "normal",
       mastery_effects: [],
@@ -50,6 +56,7 @@ const TREE: TreeGraphView = {
     },
     {
       ascendancy: false,
+      ascendancy_name: null,
       id: 3,
       kind: "normal",
       mastery_effects: [],

@@ -115,6 +115,7 @@ function demoTree(game: Game): TreeGraphView {
     return {
       // The last node stands in for an ascendancy node.
       ascendancy: index === TREE_KINDS.length - 1,
+      ascendancy_name: index === TREE_KINDS.length - 1 ? "Juggernaut" : null,
       id: index + 1,
       kind,
       mastery_effects: game === "poe1" && kind === "mastery" ? DEMO_MASTERY_EFFECTS : [],
@@ -181,6 +182,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     skills: [
       {
         enabled: true,
+        imbued_support: null,
         include_in_full_dps: false,
         slot: "Weapon 1",
         label: "Main",

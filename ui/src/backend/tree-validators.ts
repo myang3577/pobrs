@@ -57,6 +57,7 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
   const obj = expectRecord(value, command, `nodes[${index}]`);
   return {
     ascendancy: expectBoolean(obj, "ascendancy", command),
+    ascendancy_name: expectNullableString(obj, "ascendancy_name", command),
     id: expectNumber(obj, "id", command),
     kind: parseTreeNodeKind(obj["kind"], command, index),
     mastery_effects: expectArray(obj, "mastery_effects", command).map((effect, effectIdx) =>

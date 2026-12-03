@@ -42,6 +42,10 @@ interface BuildEdits {
     groupIndex: number,
     includeInFullDps: boolean,
   ) => Promise<boolean>;
+  readonly handleSetImbuedSupport: (
+    groupIndex: number,
+    imbuedSupport: string | null,
+  ) => Promise<boolean>;
   readonly handleToggleNode: (nodeId: number) => Promise<boolean>;
   readonly handleToggleFlask: (slot: string) => Promise<boolean>;
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
@@ -165,6 +169,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetCharacterChoices: async (input) =>
         edit(async () => client.setCharacterChoices(input)),
       handleSetConfig: async (name, value) => edit(async () => client.setConfigInput(name, value)),
+      handleSetImbuedSupport: async (groupIndex, imbuedSupport) =>
+        edit(async () => client.setImbuedSupport(groupIndex, imbuedSupport)),
       handleSetMainSocketGroup: async (mainSocketGroup) =>
         edit(async () => client.setMainSocketGroup(mainSocketGroup)),
       handleSetMasteryEffect: async (nodeId, effectId) =>

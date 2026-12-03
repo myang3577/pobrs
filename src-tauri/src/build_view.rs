@@ -40,6 +40,8 @@ pub struct SkillGroupView {
     pub slot: Option<String>,
     /// User label.
     pub label: Option<String>,
+    /// Imbued support gem name (`PoE` 1).
+    pub imbued_support: Option<String>,
     /// Gems in file order.
     pub gems: Vec<GemView>,
 }
@@ -166,6 +168,7 @@ fn skill_group_view(group: &SkillGroup) -> SkillGroupView {
         include_in_full_dps: group.include_in_full_dps,
         slot: group.slot.clone(),
         label: group.label.clone(),
+        imbued_support: group.imbued_support.clone(),
         gems: group.gems.iter().map(gem_view).collect(),
     }
 }

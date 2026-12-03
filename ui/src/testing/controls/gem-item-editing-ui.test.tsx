@@ -191,6 +191,7 @@ describe("gem and item editing", () => {
           ...base.skills[0],
           enabled: true,
           gems: [UNSET_LEVEL_GEM],
+          imbued_support: null,
           include_in_full_dps: false,
           label: null,
           slot: null,

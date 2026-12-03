@@ -1,3 +1,6 @@
+// Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
+/* oxlint-disable unicorn/no-null */
+
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -10,7 +13,17 @@ import { fitTransform } from "../tree-geometry";
 const SIZE = { height: 600, width: 800 };
 
 function node(id: number, x: number, y: number): TreeNodeView {
-  return { ascendancy: false, id, kind: "normal", mastery_effects: [], name: "", stats: [], x, y };
+  return {
+    ascendancy: false,
+    ascendancy_name: null,
+    id,
+    kind: "normal",
+    mastery_effects: [],
+    name: "",
+    stats: [],
+    x,
+    y,
+  };
 }
 
 const NODES = [node(1, -1000, 0), node(2, 1000, 0), node(3, 100, 100), node(4, 300, 100)];

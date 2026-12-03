@@ -1,5 +1,6 @@
 //! Edits of the active build and its export.
 
+use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, ConfigInput, ConfigSet, CustomModifierBlock, GemSpec, SkillGroup, SkillSet,
     TreeSpec,
@@ -98,6 +99,54 @@ fn next_main_active_skill_after_remove(
     }
     let active_after: u32 = counts.iter().sum::<u32>() - counts[gem_index];
     main.min(active_after).max(1)
+}
+
+/// The name to store as the imbued support of a group. See [`AppState::set_imbued_support`].
+fn checked_imbued_support(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+    group_index: usize,
+    name: String,
+) -> Result<String, AppError> {
+    if doc.game != Game::Poe1 {
+        return Err(AppError::InvalidInput(
+            "only PoE 1 skill groups have an imbued support".to_owned(),
+        ));
+    }
+    let groups = active_skill_set_ref(doc).map_or(&[][..], |set| set.groups.as_slice());
+    let group = groups
+        .get(group_index)
+        .ok_or_else(|| not_found(format_args!("skill group {group_index}")))?;
+    if group.source.is_some() {
+        return Err(AppError::InvalidInput(
+            "a skill group from an item cannot have an imbued support".to_owned(),
+        ));
+    }
+    let Some(slot) = group.slot.as_deref() else {
+        return Err(AppError::InvalidInput(
+            "an imbued support needs a skill group that is socketed in a slot".to_owned(),
+        ));
+    };
+    let slot_taken = groups.iter().enumerate().any(|(index, other)| {
+        index != group_index
+            && other.slot.as_deref() == Some(slot)
+            && other.imbued_support.is_some()
+    });
+    if slot_taken {
+        return Err(AppError::InvalidInput(format!(
+            "slot '{slot}' already has an imbued support"
+        )));
+    }
+    let Some(bundle) = bundle else {
+        return Ok(name);
+    };
+    // Upstream matches the name with or without the " Support" suffix.
+    let data = &bundle.data;
+    data.gem_by_name(&format!("{name} Support"))
+        .or_else(|| data.gem_by_name(&name))
+        .filter(|gem| gem.is_support)
+        .map(|gem| gem.name.clone())
+        .ok_or_else(|| AppError::InvalidInput(format!("'{name}' is not a support gem")))
 }
 
 /// A skill group of the active skill set.
@@ -465,6 +514,36 @@ impl AppState {
                 })?;
             gem.enabled = !gem.enabled;
             Ok(gem.enabled)
+        })
+    }
+
+    /// Sets or clears the imbued support of a skill group of the active skill set. A blank name
+    /// clears it. Like upstream, only a `PoE` 1 group that is socketed in a slot and does not come
+    /// from an item can have one, and a slot holds at most one imbued support. With game data
+    /// loaded, the name must be a support gem, and the gem name replaces it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the group does not exist, or the name is set
+    /// and breaks one of the rules above.
+    pub fn set_imbued_support(
+        &mut self,
+        group_index: usize,
+        imbued_support: Option<String>,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            let name = match trim_non_empty(imbued_support) {
+                Some(name) => Some(checked_imbued_support(
+                    doc,
+                    state.bundle(doc.game),
+                    group_index,
+                    name,
+                )?),
+                None => None,
+            };
+            skill_group_mut(state.active_build_mut()?, group_index)?.imbued_support = name;
+            Ok(())
         })
     }
 

@@ -78,6 +78,7 @@ function ImportTab({
           game={game}
           loaded={status?.loaded_games.includes(game) ?? false}
           rememberedDir={status?.[`${game}_data_dir`] ?? undefined}
+          restoreError={status?.restore_errors.find((entry) => entry.game === game)?.message}
           onLoadData={onLoadData}
         />
       ))}
