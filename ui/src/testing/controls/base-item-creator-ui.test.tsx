@@ -1,0 +1,109 @@
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+
+import type { BaseItemOption, IpcClient } from "../../backend/types";
+import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "../test-support";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { itemTemplate } from "../../tabs/items/base-items";
+import { mockBaseItems } from "../../backend/mock-build/base-items";
+
+function bases(): HTMLElement {
+  return screen.getByRole("list", { name: "Base items" });
+}
+
+function baseButtons(): string[] {
+  return within(bases())
+    .queryAllByRole("button")
+    .map((button) => button.textContent ?? "");
+}
+
+async function openCreator(): Promise<IpcClient> {
+  const client = await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+  openTab("Items");
+  fireEvent.click(screen.getByRole("button", { name: "Create from Base" }));
+  await within(await screen.findByRole("list", { name: "Base items" })).findByText(/Steel Ring/u);
+  return client;
+}
+
+describe("base item creator", () => {
+  it("lists all bases of the game", async () => {
+    await openCreator();
+    expect(baseButtons()).toHaveLength(mockBaseItems("poe1").length);
+  });
+
+  it("filters by search text", async () => {
+    await openCreator();
+    fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "ring" } });
+    expect(baseButtons()).toHaveLength(2);
+    expect(baseButtons().every((text) => text.includes("Ring"))).toBe(true);
+  });
+
+  it("filters by item type", async () => {
+    await openCreator();
+    fireEvent.change(screen.getByLabelText("Base item type"), { target: { value: "Boots" } });
+    expect(baseButtons()).toHaveLength(1);
+  });
+
+  it("fills the item text and slot from a base", async () => {
+    await openCreator();
+    fireEvent.change(screen.getByLabelText("New item rarity"), { target: { value: "Magic" } });
+    fireEvent.click(within(bases()).getByRole("button", { name: /Steel Ring/u }));
+
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value).toBe(
+      "Rarity: MAGIC\nSteel Ring\nQuality: 20",
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Ring 1");
+  });
+
+  it("equips the created item into the default slot", async () => {
+    const client = await openCreator();
+    fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "Astral" } });
+    fireEvent.click(within(bases()).getByRole("button", { name: /Astral Plate/u }));
+    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      const item = build.items.find((entry) => entry.slot === "Body Armour");
+      expect(item?.raw).toBe("Rarity: RARE\nNew Item\nAstral Plate\nQuality: 20");
+    });
+  });
+
+  it("shows a hint when a search has no match", async () => {
+    await openCreator();
+    fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "zzz" } });
+    expect(screen.getByText("No matching bases.")).toBeDefined();
+  });
+});
+
+describe("item template", () => {
+  const ring: BaseItemOption = {
+    default_slot: "Ring 1",
+    item_type: "Ring",
+    name: "Steel Ring",
+    req_level: 1,
+    sub_type: null,
+  };
+
+  it.each([
+    ["Rare", "Rarity: RARE\nNew Item\nSteel Ring\nQuality: 20"],
+    ["Unique", "Rarity: UNIQUE\nNew Item\nSteel Ring\nQuality: 20"],
+    ["Magic", "Rarity: MAGIC\nSteel Ring\nQuality: 20"],
+    ["Normal", "Rarity: NORMAL\nSteel Ring\nQuality: 20"],
+  ] as const)("writes a %s item", (rarity, text) => {
+    expect(itemTemplate(ring, rarity)).toBe(text);
+  });
+
+  it("leaves out quality for items without a slot", () => {
+    expect(itemTemplate({ ...ring, default_slot: null }, "Normal")).toBe(
+      "Rarity: NORMAL\nSteel Ring",
+    );
+  });
+});

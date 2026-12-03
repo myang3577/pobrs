@@ -7,13 +7,16 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BaseItemOption, Game } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
-import type { Game } from "../../backend/types";
+import { BaseItemPicker } from "./BaseItemPicker";
 import { slotsForGame } from "../../header/game-metadata";
+import { useBaseItems } from "./use-base-items";
 import { useState } from "react";
 
 interface EquipCustomItemFormProps {
   readonly game: Game;
+  readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly canEdit: boolean;
   readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
   readonly onEquipped: (slot: string) => void;
@@ -29,6 +32,7 @@ function resolveSlot(slots: readonly string[], current: string): string {
 /** Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. */
 function EquipCustomItemForm({
   game,
+  listBaseItems,
   canEdit,
   onEquip,
   onEquipped,
@@ -37,6 +41,15 @@ function EquipCustomItemForm({
   const [slot, setSlot] = useState(slots[0] ?? "Weapon 1");
   const [rawText, setRawText] = useState("");
   const effectiveSlot = resolveSlot(slots, slot);
+  const [creating, setCreating] = useState(false);
+  const bases = useBaseItems(listBaseItems, game, creating);
+
+  function handlePick(text: string, defaultSlot: string | null): void {
+    setRawText(text);
+    if (defaultSlot !== null && slots.includes(defaultSlot)) {
+      setSlot(defaultSlot);
+    }
+  }
 
   async function handleSubmit(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
@@ -80,6 +93,17 @@ function EquipCustomItemForm({
           Equip
         </button>
       </div>
+      <button
+        type="button"
+        aria-expanded={creating}
+        disabled={!canEdit}
+        onClick={() => {
+          setCreating(!creating);
+        }}
+      >
+        Create from Base
+      </button>
+      {creating && <BaseItemPicker bases={bases} onPick={handlePick} />}
       <label>
         Paste item text
         <textarea

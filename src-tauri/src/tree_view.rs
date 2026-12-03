@@ -6,6 +6,9 @@ use std::f64::consts::TAU;
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
+use tauri::State;
+
+use crate::{DesktopState, run_blocking};
 
 /// Orbit radii in tree units, by orbit number. Upstream `constants.orbitRadii`.
 const POE1_ORBIT_RADII: [f64; 7] = [0.0, 82.0, 162.0, 335.0, 493.0, 662.0, 846.0];
@@ -180,4 +183,29 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         nodes,
         edges,
     }
+}
+
+impl DesktopState {
+    pub(crate) fn tree_viewport_data(&self, game: Game) -> Result<Option<TreeGraphView>, String> {
+        let state = self.lock()?;
+        let spec_version = state
+            .active_build()
+            .filter(|doc| doc.game == game)
+            .and_then(|doc| {
+                let index = usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0);
+                doc.specs.get(index).or_else(|| doc.specs.first())
+            })
+            .and_then(|spec| spec.tree_version.as_deref());
+        Ok(state
+            .bundle(game)
+            .map(|bundle| tree_graph_view(bundle.tree_for_version(spec_version))))
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn get_tree_viewport_data(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<Option<TreeGraphView>, String> {
+    run_blocking(state, move |desktop| desktop.tree_viewport_data(game)).await
 }

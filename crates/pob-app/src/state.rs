@@ -6,6 +6,7 @@ use pob_poe1::Poe1Engine;
 use pob_poe2::Poe2Engine;
 use serde::{Deserialize, Serialize};
 
+mod base_items;
 mod character_choices;
 #[cfg(test)]
 mod character_choices_tests;
@@ -21,6 +22,7 @@ mod sets;
 #[cfg(test)]
 mod sets_tests;
 
+pub use base_items::BaseItemOption;
 use history::History;
 
 use crate::evaluate::active_spec;

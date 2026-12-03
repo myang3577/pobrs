@@ -1,0 +1,131 @@
+//! Base item list for the item creator.
+
+use pob_data_gen::game_data::BaseItemDef;
+use serde::{Deserialize, Serialize};
+
+use super::AppState;
+use pob_core::Game;
+
+/// A base item that a user can pick to start a new item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BaseItemOption {
+    /// Base name, for example `Steel Ring`.
+    pub name: String,
+    /// Item class, for example `Ring` or `One Handed Sword`.
+    pub item_type: String,
+    /// Item sub type, for example `Armour`.
+    pub sub_type: Option<String>,
+    /// Required character level.
+    pub req_level: u32,
+    /// Primary equipment slot of the item class. Absent for items that have no equipment slot,
+    /// such as jewels.
+    pub default_slot: Option<String>,
+}
+
+/// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2.
+fn default_slot(item_type: &str) -> Option<&'static str> {
+    let slot = match item_type {
+        "Body Armour" => "Body Armour",
+        "Helmet" => "Helmet",
+        "Gloves" => "Gloves",
+        "Boots" => "Boots",
+        "Belt" => "Belt",
+        "Amulet" => "Amulet",
+        "Ring" => "Ring 1",
+        "Flask" | "Tincture" => "Flask 1",
+        "Charm" => "Charm 1",
+        "Shield" | "Quiver" | "Focus" => "Weapon 2",
+        "Bow" | "Claw" | "Crossbow" | "Dagger" | "Flail" | "Sceptre" | "Spear" | "Staff"
+        | "Talisman" | "Wand" | "One Handed Axe" | "One Handed Mace" | "One Handed Sword"
+        | "Two Handed Axe" | "Two Handed Mace" | "Two Handed Sword" | "One Hand Axe"
+        | "One Hand Mace" | "One Hand Sword" | "Two Hand Axe" | "Two Hand Mace"
+        | "Two Hand Sword" => "Weapon 1",
+        _ => return None,
+    };
+    Some(slot)
+}
+
+impl BaseItemOption {
+    fn from_def(def: &BaseItemDef) -> Self {
+        Self {
+            name: def.name.clone(),
+            item_type: def.item_type.clone(),
+            sub_type: def.sub_type.clone(),
+            req_level: def.req_level,
+            default_slot: default_slot(&def.item_type).map(str::to_owned),
+        }
+    }
+}
+
+impl AppState {
+    /// Lists the visible base items of a game, sorted by item type, required level, and name.
+    /// The list is empty when no data of the game is loaded.
+    #[must_use]
+    pub fn list_base_items(&self, game: Game) -> Vec<BaseItemOption> {
+        let Some(bundle) = self.bundle(game) else {
+            return Vec::new();
+        };
+        let mut options: Vec<BaseItemOption> = bundle
+            .data
+            .bases
+            .iter()
+            .filter(|def| !def.hidden)
+            .map(BaseItemOption::from_def)
+            .collect();
+        options.sort_by(|a, b| {
+            (&a.item_type, a.req_level, &a.name).cmp(&(&b.item_type, b.req_level, &b.name))
+        });
+        options
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::tests::bundle;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    /// A base JSON value. Names that start with `Hidden` are hidden bases.
+    fn base(name: &str, item_type: &str, req_level: u32) -> serde_json::Value {
+        let hidden = name.starts_with("Hidden");
+        json!({
+            "name": name, "item_type": item_type, "req_level": req_level, "hidden": hidden,
+            "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0, "sub_type": "Test",
+        })
+    }
+
+    #[test]
+    fn lists_visible_bases_sorted_with_default_slots() -> TestResult {
+        let mut game_bundle = bundle(Game::Poe1)?;
+        game_bundle.data.bases = serde_json::from_value(json!([
+            base("Vaal Regalia", "Body Armour", 68),
+            base("Steel Ring", "Ring", 1),
+            base("Hidden Ring", "Ring", 1),
+            base("Plate Vest", "Body Armour", 1),
+            base("Coral Ring", "Ring", 1),
+            base("Sapphire", "Jewel", 1)
+        ]))?;
+        let mut state = AppState::default();
+        state.load_bundle(game_bundle);
+        assert_eq!(state.list_base_items(Game::Poe2), []);
+        let options = state.list_base_items(Game::Poe1);
+        let summary: Vec<_> = options
+            .iter()
+            .map(|o| (o.name.as_str(), o.default_slot.as_deref()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("Plate Vest", Some("Body Armour")),
+                ("Vaal Regalia", Some("Body Armour")),
+                ("Sapphire", None),
+                ("Coral Ring", Some("Ring 1")),
+                ("Steel Ring", Some("Ring 1")),
+            ]
+        );
+        Ok(())
+    }
+}

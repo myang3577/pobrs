@@ -1,0 +1,45 @@
+import type { BaseItemOption } from "../../backend/types";
+
+type Rarity = "Magic" | "Normal" | "Rare" | "Unique";
+
+const RARITIES: readonly Rarity[] = ["Rare", "Magic", "Normal", "Unique"];
+
+/** All item types of the bases, sorted and without duplicates. */
+function itemTypesOf(bases: readonly BaseItemOption[]): readonly string[] {
+  return [...new Set(bases.map((base) => base.item_type))].toSorted();
+}
+
+/** The bases whose name or item type contains the query, in an item type if one is given. */
+function filterBases(
+  bases: readonly BaseItemOption[],
+  query: string,
+  itemType: string,
+): readonly BaseItemOption[] {
+  const needle = query.trim().toLowerCase();
+  return bases.filter(
+    (base) =>
+      (itemType === "" || base.item_type === itemType) &&
+      (needle === "" ||
+        base.name.toLowerCase().includes(needle) ||
+        base.item_type.toLowerCase().includes(needle)),
+  );
+}
+
+/**
+ * The item text of a new item of the base. Items without a slot, such as jewels, get no
+ * quality.
+ */
+function itemTemplate(base: BaseItemOption, rarity: Rarity): string {
+  const lines = [`Rarity: ${rarity.toUpperCase()}`];
+  if (rarity === "Rare" || rarity === "Unique") {
+    lines.push("New Item");
+  }
+  lines.push(base.name);
+  if (base.default_slot !== null) {
+    lines.push("Quality: 20");
+  }
+  return lines.join("\n");
+}
+
+export { RARITIES, filterBases, itemTemplate, itemTypesOf };
+export type { Rarity };

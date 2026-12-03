@@ -145,6 +145,8 @@ const CLUSTER_NODE_ID_MIN: u32 = 65_536;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AllocationCounts {
     /// Allocated passive points (including synthetic cluster jewel nodes, excluding start nodes).
+    /// Without a loaded tree this falls back to `total`, which counts class start and ascendancy
+    /// nodes too.
     pub points: usize,
     /// Allocated ascendancy points (excluding ascendancy start nodes).
     pub ascendancy: usize,

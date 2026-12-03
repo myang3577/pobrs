@@ -4,6 +4,7 @@
 import type {
   AllocationCounts,
   AppStatus,
+  BaseItemOption,
   BuildImportSummary,
   BuildSummary,
   BuildView,
@@ -216,6 +217,22 @@ function parseSavedBuildNames(value: unknown, command: string): readonly string[
   return value;
 }
 
+function parseBaseItemOptions(value: unknown, command: string): readonly BaseItemOption[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of base items");
+  }
+  return value.map((entry: unknown) => {
+    const obj = expectRecord(entry, command, "base item");
+    return {
+      default_slot: expectNullableString(obj, "default_slot", command),
+      item_type: expectString(obj, "item_type", command),
+      name: expectString(obj, "name", command),
+      req_level: expectNumber(obj, "req_level", command),
+      sub_type: expectNullableString(obj, "sub_type", command),
+    };
+  });
+}
+
 function parseExportedBuild(value: unknown, command: string): ExportedBuild {
   const obj = expectRecord(value, command, "response");
   return {
@@ -226,6 +243,7 @@ function parseExportedBuild(value: unknown, command: string): ExportedBuild {
 
 export {
   parseAppStatus,
+  parseBaseItemOptions,
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,

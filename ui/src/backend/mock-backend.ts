@@ -61,6 +61,7 @@ import {
   setActiveSpec,
   setWeaponSwap,
 } from "./mock-build/sets";
+import { mockBaseItems } from "./mock-build/base-items";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
   poe1: "PathOfBuildingCommunity/PathOfBuilding",
@@ -183,6 +184,7 @@ function createMockClient(): IpcClient {
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
+    listBaseItems: async (game) => (state.loaded.has(game) ? mockBaseItems(game) : []),
     exportBuild: async () => exportOf(requireBuild(state)),
     previewNodeToggle: async (nodeId) => {
       const build = requireBuild(state);

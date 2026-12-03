@@ -229,6 +229,6 @@ fn input_element(tag: &str, input: &ConfigInput) -> Element {
     match input {
         ConfigInput::Bool { value, .. } => element.attr("boolean", value),
         ConfigInput::Number { value, .. } => element.attr("number", value),
-        ConfigInput::Text { value, .. } => element.attr("string", value),
+        ConfigInput::Text { value, .. } => element.attr_raw_newlines("string", value),
     }
 }
