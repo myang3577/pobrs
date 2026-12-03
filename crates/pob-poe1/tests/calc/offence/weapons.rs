@@ -133,7 +133,7 @@ fn calculate_with_skill(
 /// The test data with a `Short Claw` base. `range` replaces the weapon range of the claw.
 fn bundle_with_claw(
     range: Option<u32>,
-    melee_single_target: bool,
+    extra_types: &[&str],
 ) -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle_val = serde_json::to_value(data()?)?;
     let mut claw = bundle_val["bases"][5].clone();
@@ -146,14 +146,10 @@ fn bundle_with_claw(
         .as_array_mut()
         .ok_or("bases array")?
         .push(claw);
-    if melee_single_target {
-        for skill in bundle_val["skills"].as_array_mut().ok_or("skills array")? {
-            if skill["id"] == "TestStrike" {
-                skill["skill_types"]
-                    .as_array_mut()
-                    .ok_or("skill_types")?
-                    .push(json!("MeleeSingleTarget"));
-            }
+    for skill in bundle_val["skills"].as_array_mut().ok_or("skills array")? {
+        if skill["id"] == "TestStrike" {
+            let types = skill["skill_types"].as_array_mut().ok_or("skill_types")?;
+            types.extend(extra_types.iter().map(|name| json!(name)));
         }
     }
     Ok(serde_json::from_value(bundle_val)?)
@@ -161,7 +157,22 @@ fn bundle_with_claw(
 
 /// Attack speed of a dual wielded `TestStrike` with a sword and a claw and the given mod lines.
 fn dual_wield_speed(lines: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
-    let bundle = bundle_with_claw(None, false)?;
+    dual_wield_speed_with(&bundle_with_claw(None, &[])?, lines)
+}
+
+fn dual_wield_speed_with(
+    bundle: &pob_data_gen::game_data::GameDataBundle,
+    lines: &[&str],
+) -> Result<f64, Box<dyn std::error::Error>> {
+    weapon_pair_speed(bundle, "Short Claw", lines)
+}
+
+/// Attack speed of `TestStrike` with a sword in the main hand and `off_hand` in the off hand.
+fn weapon_pair_speed(
+    bundle: &pob_data_gen::game_data::GameDataBundle,
+    off_hand: &str,
+    lines: &[&str],
+) -> Result<f64, Box<dyn std::error::Error>> {
     let gear = [
         Gear {
             slot: "Weapon 1",
@@ -169,15 +180,14 @@ fn dual_wield_speed(lines: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
         },
         Gear {
             slot: "Weapon 2",
-            text: item("Short Claw", &[]),
+            text: item(off_hand, &[]),
         },
         Gear {
             slot: "Body Armour",
             text: item("Heavy Plate", lines),
         },
     ];
-    let out = calculate_with_skill(&bundle, &gear)?;
-    Ok(out.stat("Speed"))
+    Ok(calculate_with_skill(bundle, &gear)?.stat("Speed"))
 }
 
 #[test]
@@ -187,6 +197,56 @@ fn off_hand_speed_needs_two_different_one_handed_weapon_types() -> TestResult {
         "30% increased Off Hand Attack Speed while wielding two different Weapon Types",
     ])?;
     assert!(boosted > plain, "{boosted} <= {plain}");
+    // Two swords share one weapon type, so the condition does not hold.
+    let bundle = bundle_with_claw(None, &[])?;
+    let boost = ["30% increased Off Hand Attack Speed while wielding two different Weapon Types"];
+    check_near(
+        weapon_pair_speed(&bundle, "Rusted Sword", &boost)?,
+        weapon_pair_speed(&bundle, "Rusted Sword", &[])?,
+    );
+    Ok(())
+}
+
+#[test]
+fn off_hand_attack_speed_flag_replaces_the_combined_speed() -> TestResult {
+    let mut bundle = bundle_with_claw(None, &[])?;
+    let mut value = serde_json::to_value(&bundle)?;
+    for skill in value["skills"].as_array_mut().ok_or("skills array")? {
+        if skill["id"] == "TestStrike" {
+            let level = |n: u32| json!({"level": n, "actor_level": null, "stat_interpolation": [1], "values": [1.0]});
+            let set = &mut skill["stat_sets"][0];
+            set["stat_keys"] = json!(["use_offhand_stat"]);
+            set["levels"] = json!([level(1), level(2)]);
+            set["stat_map"]["use_offhand_stat"] =
+                serde_json::to_value(crate::calc::fixtures::mapping_entry(
+                    "UseOffhandAttackSpeed",
+                    "FLAG",
+                    &json!(true),
+                    0,
+                    &json!([]),
+                )?)?;
+        }
+    }
+    bundle = serde_json::from_value(value)?;
+    let faster_off_hand =
+        ["30% increased Off Hand Attack Speed while wielding two different Weapon Types"];
+    let plain = dual_wield_speed(&[])?;
+    let combined = dual_wield_speed(&faster_off_hand)?;
+    let off_hand_only = dual_wield_speed_with(&bundle, &faster_off_hand)?;
+    assert!(combined < off_hand_only, "{combined} >= {off_hand_only}");
+    check_near(off_hand_only / plain, 1.3);
+    Ok(())
+}
+
+#[test]
+fn totems_and_traps_skip_the_action_speed_of_the_player() -> TestResult {
+    let hasted = ["10% increased Action Speed"];
+    for skill_type in ["SummonsTotem", "Trapped"] {
+        let bundle = bundle_with_claw(None, &[skill_type])?;
+        let plain = dual_wield_speed_with(&bundle, &[])?;
+        let ratio = dual_wield_speed_with(&bundle, &hasted)? / plain;
+        assert!((ratio - 1.0).abs() < 1e-6, "{skill_type}: {ratio}");
+    }
     Ok(())
 }
 
@@ -201,7 +261,7 @@ fn action_speed_scales_the_speed_of_self_cast_attacks() -> TestResult {
 #[test]
 fn weapon_range_takes_minimum_across_dual_wielded_hands() -> TestResult {
     // A MeleeSingleTarget skill and a shorter off-hand weapon (range 9 vs Rusted Sword 11).
-    let bundle = bundle_with_claw(Some(9), true)?;
+    let bundle = bundle_with_claw(Some(9), &["MeleeSingleTarget"])?;
 
     let gear = [
         Gear {

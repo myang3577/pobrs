@@ -318,3 +318,17 @@ fn wielding_two_different_weapon_types_uses_its_own_condition() {
     let line = "60% increased Main Hand Attack Damage while wielding two different Weapon Types";
     assert!(tags(line).contains(&cond("WieldingDifferentWeaponTypes")));
 }
+
+#[test]
+fn long_hand_phrases_win_over_the_bare_hand_tags() {
+    let empty = tags("10% increased Damage while your off hand is empty");
+    assert!(empty.contains(&cond("OffHandIsEmpty")));
+    assert!(!empty.contains(&cond("OffHandAttack")));
+    let recent = tags("10% increased Damage if you've hit with your main hand weapon recently");
+    assert!(recent.contains(&cond("HitRecentlyWithWeapon")));
+    assert!(!recent.contains(&cond("MainHandAttack")));
+    assert!(
+        tags("10% increased Damage when in main hand").contains(&ModTag::SlotNumber { num: 1 })
+    );
+    assert!(tags("10% increased Damage when in off hand").contains(&ModTag::SlotNumber { num: 2 }));
+}
