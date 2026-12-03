@@ -110,6 +110,8 @@ impl ConfigView {
 
 /// Applies the config inputs (quests, custom mods, conditions, enemy defaults, and charges).
 pub(super) fn apply_config(env: &mut Env, constants: Option<&GameConstantsBundle>) {
+    // The main calculation mode is always in combat (`CalcSetup.lua:112`, `:937`).
+    env.db.state.set_condition("Combat", true);
     apply_quests(env);
     apply_custom_mods(env);
     apply_conditions(env);

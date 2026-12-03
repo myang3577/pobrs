@@ -229,7 +229,7 @@ fn collect_skill(
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
-    presence::collect_minion_limits(env, &skill_db, &cfg, &mut collector.minions);
+    presence::collect_minion_limits(env, &setup.mods, &skill_db, &cfg, &mut collector.minions);
     if setup.global_mods.is_empty() {
         return;
     }
