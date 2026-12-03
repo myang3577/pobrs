@@ -116,3 +116,43 @@ fn exposure_on_hit_and_frozen_enemy_resistance_parse_as_enemy_modifiers() {
         ["ColdResist"]
     );
 }
+
+#[test]
+fn doubled_mana_costs_and_rage_costs() {
+    for line in ["Mana Costs are Doubled", "Doubles Mana Costs"] {
+        let mods = parse_complete(line);
+        assert_eq!(mods.len(), 1, "{line}");
+        assert_eq!(mods[0].name, "ManaCost");
+        assert_eq!(mods[0].mod_type, ModType::More);
+        assert_eq!(mods[0].value, ModValue::Number(100.0));
+    }
+    let mods = parse_complete("Skills have +5 to Rage cost");
+    let names: Vec<&str> = mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["RageCostBase", "Condition:CanGainRage"]);
+    assert_eq!(mods[0].value, ModValue::Number(5.0));
+}
+
+#[test]
+fn spells_cost_a_percentage_of_maximum_life() {
+    let mods = parse_complete("Non-Channelling Spells cost an additional 7% of your maximum Life");
+    assert_eq!(mods.len(), 1);
+    assert_eq!(mods[0].name, "LifeCostBase");
+    assert_eq!(mods[0].keyword_flags, pob_core::mod_db::KeywordFlags::SPELL);
+    assert!(matches!(
+        mods[0].tags.as_slice(),
+        [
+            ModTag::PercentStat(t),
+            ModTag::SkillType { neg: true, .. }
+        ] if t.stat == "Life" && t.percent == Some(7.0)
+    ));
+}
+
+#[test]
+fn rage_regeneration_wordings() {
+    let mods = parse_complete("Regenerate 6% of your maximum Rage per second");
+    assert_eq!(mods[0].name, "RageRegenPercent");
+    let mods = parse_complete(
+        "Increases and Reductions to Mana Regeneration Rate also apply to Rage Regeneration Rate",
+    );
+    assert_eq!(mods[0].name, "ManaRegenAppliesToRageRegen");
+}

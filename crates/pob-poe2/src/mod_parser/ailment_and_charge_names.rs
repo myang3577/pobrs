@@ -1,4 +1,5 @@
-//! Name phrases of the magnitude and duration of ailments (`ModParser.lua:790`, `810`, `818-851`).
+//! Name phrases of the magnitude and duration of ailments (`ModParser.lua:790`, `810`,
+//! `818-851`), and of flask and charm charges (`ModParser.lua:946-964`).
 
 use super::tables::NameEntry;
 use pob_core::mod_db::{KeywordFlags, ModFlags};
@@ -72,4 +73,39 @@ pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
         "magnitude of non-damaging ailments you inflict",
         names(NON_DAMAGING),
     ),
+];
+
+/// Charge phrases. "charges gained" must stay apart from the maximum "charges".
+pub(super) static FLASK_CHARGE_NAMES: &[(&str, NameEntry)] = &[
+    ("charges", names(&["FlaskCharges"])),
+    ("extra charges", names(&["FlaskCharges"])),
+    ("maximum charges", names(&["FlaskCharges"])),
+    ("charges gained", names(&["FlaskChargesGained"])),
+    ("charges per use", names(&["FlaskChargesUsed"])),
+    ("charges used", names(&["FlaskChargesUsed"])),
+    ("flask charges used", names(&["FlaskChargesUsed"])),
+    (
+        "flask charges used from life flasks",
+        names(&["LifeFlaskChargesUsed"]),
+    ),
+    (
+        "flask charges used from mana flasks",
+        names(&["ManaFlaskChargesUsed"]),
+    ),
+    ("charm charges used", names(&["CharmChargesUsed"])),
+    ("flask charges gained", names(&["FlaskChargesGained"])),
+    (
+        "life flask charges gained",
+        names(&["LifeFlaskChargesGained"]),
+    ),
+    (
+        "mana flask charges gained",
+        names(&["ManaFlaskChargesGained"]),
+    ),
+    (
+        "flask and charm charges gained",
+        names(&["CharmChargesGained", "FlaskChargesGained"]),
+    ),
+    ("charge recovery", names(&["FlaskChargeRecovery"])),
+    ("charges per second", names(&["FlaskChargesGenerated"])),
 ];

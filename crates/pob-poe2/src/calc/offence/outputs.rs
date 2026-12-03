@@ -107,6 +107,7 @@ fn record_burst_and_costs(
         gem_cost: level_def.map(|l| &l.cost),
         speed: comb.speed,
         cooldown: passes[0].cooldown,
+        totem: setup.skill_flags.contains("totem"),
     };
     costs::calculate(&cost_input, o);
 }

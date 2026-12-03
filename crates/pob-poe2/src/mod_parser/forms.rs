@@ -18,6 +18,7 @@ const RESOURCES: &[(&str, &str)] = &[
     ("mana", "Mana"),
     ("energy shield", "EnergyShield"),
     ("spirit", "Spirit"),
+    ("rage", "Rage"),
 ];
 
 /// Added damage, such as `adds 5 to 10 fire damage to attacks`.
@@ -172,6 +173,7 @@ fn parse_regen(line: &str) -> Option<Parsed> {
         .trim_start()
         .strip_prefix("of ")
         .unwrap_or(rest.trim_start());
+    let rest = rest.strip_prefix("your ").unwrap_or(rest);
     let rest = rest.strip_prefix("maximum ").unwrap_or(rest);
     let (resource, rest) = take_word(rest, RESOURCES)?;
     let rest = rest.trim_start().strip_prefix("per second")?;

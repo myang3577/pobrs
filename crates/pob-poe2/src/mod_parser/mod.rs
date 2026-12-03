@@ -4,11 +4,11 @@
 //! Special lines, skill names, per-stat tags, and most conditions are not ported yet. A line the
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
-mod ailment_names;
+mod ailment_and_charge_names;
 mod cache;
 mod condition_tables;
+mod cost;
 mod defence;
-mod flask_charge_names;
 mod forms;
 mod gem_level;
 mod on_kill;
@@ -24,10 +24,9 @@ use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag, StatThresholdTag,
 };
 
-use ailment_names::AILMENT_NAMES;
+use ailment_and_charge_names::{AILMENT_NAMES, FLASK_CHARGE_NAMES};
 pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
-use flask_charge_names::FLASK_CHARGE_NAMES;
 use forms::{Form, Parsed, parse_form};
 use gem_level::parse_gem_level_line;
 pub(crate) use gem_level::with_requirement_types;
