@@ -415,6 +415,20 @@ pub(super) fn apply_split_personality(
     }
 }
 
+/// Records the game ID of each gem by name (`calcLib.getGameIdFromGemName`). Transfigured
+/// versions share the ID of the base gem.
+pub(super) fn record_gem_game_ids(db: &mut ModDB<'_>, data: &GameDataBundle) {
+    for gem in &data.gems {
+        let game_id = match gem.id.rfind("Alt") {
+            Some(at) if gem.id[at + 3..].chars().all(|c| c.is_ascii_uppercase()) => &gem.id[..at],
+            _ => gem.id.as_str(),
+        };
+        db.state
+            .gem_game_ids
+            .insert(gem.name.to_lowercase(), game_id.to_owned());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

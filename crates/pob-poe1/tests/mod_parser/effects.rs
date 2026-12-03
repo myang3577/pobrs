@@ -223,3 +223,15 @@ fn accuracy_versus_enemy_lines_target_accuracy_vs_enemy_not_plain_accuracy() {
         assert_eq!(m.value.as_number(), Some(val), "{line}");
     }
 }
+
+#[test]
+fn golem_buff_effect_scales_the_named_golem_skill() {
+    let result = parse_mod("39% increased Effect of the Buff granted by your Chaos Golems");
+    assert!(result.is_complete());
+    let m = &result.mods[0];
+    assert_eq!((m.name.as_str(), m.mod_type), ("BuffEffect", ModType::Inc));
+    assert!(matches!(
+        &m.tags[0],
+        ModTag::SkillName(tag) if tag.skill_names == ["Summon Chaos Golem"] && tag.include_transfigured
+    ));
+}
