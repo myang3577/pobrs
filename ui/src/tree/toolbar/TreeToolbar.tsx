@@ -10,6 +10,7 @@
 import type { AllocationCounts, TreeNodeView } from "../../backend/types";
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
+import { PointSummary } from "./PointSummary";
 import { TreeLegend } from "./TreeLegend";
 import { countAllocation } from "./allocation-counts";
 
@@ -18,6 +19,9 @@ interface TreeToolbarProps {
   readonly nodes: readonly TreeNodeView[];
   readonly allocated: readonly number[];
   readonly allocationCounts?: AllocationCounts | undefined;
+  /** Nodes of weapon set 1 and 2. `PoE` 2 only. */
+  readonly weaponSet1Nodes?: readonly number[] | undefined;
+  readonly weaponSet2Nodes?: readonly number[] | undefined;
   readonly matchCount: number;
   readonly onQuery: (query: string) => void;
   readonly onClear: () => void;
@@ -76,8 +80,12 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
         >
           Legend
         </button>
-        <span className="tree-points">Points: {counts.points}</span>
-        <span className="tree-points">Ascendancy: {counts.ascendancy}</span>
+        <PointSummary
+          points={counts.points}
+          ascendancy={counts.ascendancy}
+          weaponSet1={props.weaponSet1Nodes?.length ?? 0}
+          weaponSet2={props.weaponSet2Nodes?.length ?? 0}
+        />
         <span className="muted">
           {nodes.length} nodes · {counts.total} allocated
           {query.trim() !== "" && ` · ${matchCount} matches`}

@@ -192,6 +192,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         ],
       },
     ],
+    non_finite_stats: [],
     stats: evaluated ? stats : {},
     strings: evaluated ? { MainSkillName: "Cleave" } : {},
     warnings: [],

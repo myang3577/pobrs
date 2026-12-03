@@ -165,6 +165,8 @@ interface BuildView {
   readonly evaluated: boolean;
   readonly warnings: readonly string[];
   readonly stats: StatMap;
+  /** Sorted names of stats that are `NaN` or infinite. They are not in `stats`. */
+  readonly non_finite_stats: readonly string[];
   readonly flags: Readonly<Record<string, boolean>>;
   readonly strings: Readonly<Record<string, string>>;
   readonly skills: readonly SkillGroupView[];

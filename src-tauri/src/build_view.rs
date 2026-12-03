@@ -105,8 +105,11 @@ pub struct BuildView {
     pub evaluated: bool,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
-    /// Numeric stats.
+    /// Finite numeric stats.
     pub stats: BTreeMap<String, f64>,
+    /// Sorted names of stats that are `NaN` or infinite. JSON has no form for them, so they are
+    /// not in `stats`.
+    pub non_finite_stats: Vec<String>,
     /// Boolean stats.
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
@@ -289,11 +292,12 @@ fn active_config_text(doc: &BuildDocument, input_name: &str) -> Option<String> {
     })
 }
 
-/// Drops `NaN` and infinite stats. JSON has no form for them: `serde_json` writes `null`, which
-/// the UI cannot tell from a missing number.
-pub(crate) fn finite_stats(mut stats: BTreeMap<String, f64>) -> BTreeMap<String, f64> {
-    stats.retain(|_, value| value.is_finite());
-    stats
+/// Splits `NaN` and infinite stats from the finite ones. JSON has no form for them: `serde_json`
+/// writes `null`, which the UI cannot tell from a missing number. The names come back sorted.
+pub(crate) fn split_stats(stats: BTreeMap<String, f64>) -> (BTreeMap<String, f64>, Vec<String>) {
+    let (finite, non_finite): (BTreeMap<_, _>, BTreeMap<_, _>) =
+        stats.into_iter().partition(|(_, value)| value.is_finite());
+    (finite, non_finite.into_keys().collect())
 }
 
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` is
@@ -308,14 +312,17 @@ pub(crate) fn build_view(
     can_redo: bool,
 ) -> BuildView {
     let evaluated = output.is_some();
-    let (stats, flags, strings, warnings) = output.map_or_else(Default::default, |out| {
-        (
-            finite_stats(out.stats),
-            out.flags,
-            out.strings,
-            out.warnings,
-        )
-    });
+    let (stats, non_finite_stats, flags, strings, warnings) =
+        output.map_or_else(Default::default, |out| {
+            let (stats, non_finite_stats) = split_stats(out.stats);
+            (
+                stats,
+                non_finite_stats,
+                out.flags,
+                out.strings,
+                out.warnings,
+            )
+        });
     BuildView {
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
@@ -340,6 +347,7 @@ pub(crate) fn build_view(
         evaluated,
         warnings,
         stats,
+        non_finite_stats,
         flags,
         strings,
         skills: skills_view(doc),
@@ -365,7 +373,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn view_drops_non_finite_stats_so_ipc_never_sends_null()
+    fn view_lists_non_finite_stats_by_name_so_ipc_never_sends_null()
     -> Result<(), Box<dyn std::error::Error>> {
         let doc = BuildDocument::parse(
             "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
@@ -391,7 +399,15 @@ mod tests {
             false,
         );
         assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
+        assert_eq!(
+            view.non_finite_stats,
+            ["ChaosDotEHP", "Down", "SelfStunChance"]
+        );
         let json = serde_json::to_value(&view)?;
+        assert_eq!(
+            json["non_finite_stats"],
+            serde_json::json!(["ChaosDotEHP", "Down", "SelfStunChance"])
+        );
         assert!(
             json["stats"]
                 .as_object()
