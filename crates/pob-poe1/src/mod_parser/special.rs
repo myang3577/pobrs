@@ -7,8 +7,8 @@ use super::real_mods::REAL_SPECIALS;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
 use super::specials::{
-    ATTRIBUTE_SPECIALS, CRITICAL_STRIKE_SPECIALS, SHRINE_SPECIALS, SUPPORT_SPECIALS,
-    UTILITY_SPECIALS,
+    ATTRIBUTE_SPECIALS, CRITICAL_STRIKE_SPECIALS, PROJECTILE_SPECIALS, SHRINE_SPECIALS,
+    SUPPORT_SPECIALS, UTILITY_SPECIALS,
 };
 use super::tables::{DAMAGE_TYPES, damage_type};
 
@@ -386,6 +386,7 @@ pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
         .chain(UTILITY_SPECIALS)
         .chain(ATTRIBUTE_SPECIALS)
         .chain(CRITICAL_STRIKE_SPECIALS)
+        .chain(PROJECTILE_SPECIALS)
         .chain(SHRINE_SPECIALS)
         .chain(SUPPORT_SPECIALS)
         .find_map(|(template, build)| {

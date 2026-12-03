@@ -3,7 +3,7 @@
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, PerStatTag};
 
 use crate::support::{assert_mod, single, tags};
-use pob_core::mod_db::ModType::Inc;
+use pob_core::mod_db::ModType::{self, Inc};
 
 fn cond(var: &str) -> ModTag {
     ModTag::condition(var)
@@ -257,4 +257,28 @@ fn shrine_buff_without_flasks_needs_no_flask_effect() {
     let m = single("You have Diamond Shrine Buff while affected by no Flasks");
     assert_eq!(m.name, "Condition:DiamondShrine");
     assert_eq!(m.tags, [ModTag::not_condition("UsingFlask")]);
+}
+
+#[test]
+fn additional_projectile_lines_add_to_the_projectile_count() {
+    let totems = assert_mod(
+        "Totems fire 2 additional Projectiles",
+        "ProjectileCount",
+        ModType::Base,
+        2.0,
+    );
+    assert_eq!(totems.keyword_flags, KeywordFlags::TOTEM);
+    let spells = assert_mod(
+        "Spells fire an additional Projectile",
+        "ProjectileCount",
+        ModType::Base,
+        1.0,
+    );
+    assert_eq!(spells.flags, ModFlags::SPELL);
+    assert_mod(
+        "Skills fire an additional Projectile",
+        "ProjectileCount",
+        ModType::Base,
+        1.0,
+    );
 }
