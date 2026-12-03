@@ -130,7 +130,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     const tooltip = await screen.findByRole("tooltip");
     await vi.waitFor(() => {
       expect(tooltip.textContent).toContain("Allocate:");
-      expect(tooltip.textContent).toContain("+10 Life");
+      expect(tooltip.textContent).toContain("+20 Life");
     });
     expect(tooltip.querySelector(".diff-pos")).toBeInstanceOf(HTMLElement);
   });

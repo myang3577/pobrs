@@ -4,12 +4,12 @@
 import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
 import { centerOn, fitTransform } from "./tree-geometry";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useNodePath, usePathPreview } from "./path/use-tree-path";
 import type { JSX } from "react";
 import { TreeToolbar } from "./TreeToolbar";
 import { TreeTooltip } from "./TreeTooltip";
 import type { ViewTransform } from "./tree-geometry";
 import { useCanvasSize } from "./use-canvas-size";
-import { useNodeDiff } from "./use-node-diff";
 import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreePointer } from "./use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
@@ -23,17 +23,26 @@ interface TreeCanvasProps {
   readonly buildRevision?: number | undefined;
   /** Called with the id of a node that the user clicks. */
   readonly onToggleNode: (nodeId: number) => void;
+  /** Called with the unallocated nodes of the path to an unallocated node, when it has several. */
+  readonly onAllocatePath?: ((nodeIds: readonly number[]) => void) | undefined;
   readonly onPreviewNode?: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
+  readonly onPreviewPath?: ((nodeIds: readonly number[]) => Promise<NodeDiffPreview>) | undefined;
 }
 
-/** Canvas with pan, zoom, search highlight, hover diff tooltip, and click to toggle a node. */
+/**
+ * Canvas with pan, zoom, search highlight, and hover diff tooltip. A hover on an unallocated node
+ * shows the shortest path to the allocated nodes. A click allocates the path, or unallocates an
+ * allocated node.
+ */
 function TreeCanvas({
   tree,
   allocated,
   hasBuild,
   buildRevision = DEFAULT_BUILD_REVISION,
   onToggleNode,
+  onAllocatePath,
   onPreviewNode,
+  onPreviewPath,
 }: TreeCanvasProps): JSX.Element {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -42,27 +51,36 @@ function TreeCanvas({
   const [custom, setCustom] = useState<ViewTransform>();
   const view = custom ?? fit;
   const search = useTreeSearch(tree.nodes);
+  const { handleNodeClick, pathTo } = useNodePath({
+    allocated,
+    onAllocatePath,
+    onToggleNode,
+    tree,
+  });
   const pointer = useTreePointer({
     canvasRef,
     fit,
     nodes: tree.nodes,
-    onNodeClick: onToggleNode,
+    onNodeClick: handleNodeClick,
     setView: setCustom,
     view,
   });
+  const hoverId = pointer.hover?.node.id;
   const allocatedKey = useMemo(() => allocated.join(","), [allocated]);
-  const diffRevision = `${buildRevision}:${allocatedKey}`;
-  const preview = useNodeDiff({
-    canPreview: hasBuild,
-    hoveredNodeId: pointer.hover?.node.id,
+  const { path, preview } = usePathPreview({
+    hasBuild,
+    hoverId,
     onPreviewNode,
-    revision: diffRevision,
+    onPreviewPath,
+    pathTo,
+    revision: `${buildRevision}:${allocatedKey}`,
   });
   useTreeDrawing(canvasRef, {
     allocated,
     currentMatchId: search.currentId,
-    hoverId: pointer.hover?.node.id,
+    hoverId,
     matches: search.matches,
+    path,
     size,
     tree,
     view,
@@ -97,7 +115,12 @@ function TreeCanvas({
           {...pointer.handlers}
         />
         {pointer.hover !== undefined && (
-          <TreeTooltip hover={pointer.hover} containerSize={size} preview={preview} />
+          <TreeTooltip
+            hover={pointer.hover}
+            containerSize={size}
+            pathLength={path.length}
+            preview={preview}
+          />
         )}
       </div>
     </div>

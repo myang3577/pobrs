@@ -19,6 +19,7 @@ const COLORS = {
   hover: "#ffffff",
   match: "#ffb000",
   matchCurrent: "#ff5a36",
+  path: "#4fd8eb",
 } as const;
 
 const KIND_COLORS: Readonly<Record<TreeNodeKind, string>> = {
@@ -44,6 +45,10 @@ interface DrawState {
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId?: number | undefined;
   readonly hoverId: number | undefined;
+  /** The unallocated nodes of the previewed path. */
+  readonly path: ReadonlySet<number>;
+  /** The first node of the path. It is next to an allocated node. */
+  readonly pathStart: number | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -53,23 +58,45 @@ function addSegment(path: Path2D, from: Point, to: Point): void {
   path.lineTo(to.x, to.y);
 }
 
-function pickPath(paths: { lit: Path2D; plain: Path2D }, lit: boolean): Path2D {
-  if (lit) {
-    return paths.lit;
-  }
-  return paths.plain;
+interface EdgePaths {
+  readonly lit: Path2D;
+  readonly plain: Path2D;
+  readonly preview: Path2D;
 }
 
-/** Splits the edges into the ones between allocated nodes and the rest. */
-function collectEdges(state: DrawState): { lit: Path2D; plain: Path2D } {
-  const paths = { lit: new Path2D(), plain: new Path2D() };
+/** The edge that joins the path to the allocated nodes. Other edges of the start do not count. */
+function joinsPathStart(state: DrawState, from: number, to: number): boolean {
+  const { allocated, pathStart } = state;
+  return (
+    pathStart !== undefined &&
+    ((from === pathStart && allocated.has(to)) || (to === pathStart && allocated.has(from)))
+  );
+}
+
+function edgeKind(state: DrawState, from: number, to: number, joined: boolean): keyof EdgePaths {
+  if (
+    (state.path.has(from) && state.path.has(to)) ||
+    (!joined && joinsPathStart(state, from, to))
+  ) {
+    return "preview";
+  }
+  if (state.allocated.has(from) && state.allocated.has(to)) {
+    return "lit";
+  }
+  return "plain";
+}
+
+/** Splits the edges into the ones of the path preview, between allocated nodes, and the rest. */
+function collectEdges(state: DrawState): EdgePaths {
+  const paths = { lit: new Path2D(), plain: new Path2D(), preview: new Path2D() };
+  let joined = false;
   for (const [from, to] of state.graph.edges) {
     const start = state.nodeById.get(from);
     const end = state.nodeById.get(to);
     if (start !== undefined && end !== undefined) {
-      const bothAllocated = state.allocated.has(from) && state.allocated.has(to);
-      const path = pickPath(paths, bothAllocated);
-      addSegment(path, project(state.view, start), project(state.view, end));
+      const kind = edgeKind(state, from, to, joined);
+      joined ||= joinsPathStart(state, from, to);
+      addSegment(paths[kind], project(state.view, start), project(state.view, end));
     }
   }
   return paths;
@@ -122,7 +149,10 @@ function paintNode(
   disc: { center: Point; radius: number },
 ): void {
   const { center, radius } = disc;
-  if (state.allocated.has(node.id)) {
+  if (state.path.has(node.id)) {
+    fillNode(ctx, center, radius * ALLOCATED_GROWTH, COLORS.path);
+    ring(ctx, center, radius + 3, COLORS.path);
+  } else if (state.allocated.has(node.id)) {
     fillNode(ctx, center, radius * ALLOCATED_GROWTH, COLORS.allocatedNode);
   } else {
     fillNode(ctx, center, radius, KIND_COLORS[node.kind]);
@@ -178,6 +208,7 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   const edges = collectEdges(state);
   strokePath(ctx, edges.plain, COLORS.edge, 1);
   strokePath(ctx, edges.lit, COLORS.allocatedEdge, 2.5);
+  strokePath(ctx, edges.preview, COLORS.path, 3);
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
   }

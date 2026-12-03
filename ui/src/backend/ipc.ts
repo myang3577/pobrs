@@ -39,8 +39,11 @@ type EditCommands = Pick<
   IpcClient,
   | "addGem"
   | "addSkillGroup"
+  | "allocatePassiveNodes"
   | "equipCustomItem"
   | "exportBuild"
+  | "newBuild"
+  | "previewNodesAllocation"
   | "previewNodeToggle"
   | "removeSkillGroup"
   | "setBuildHeader"
@@ -63,11 +66,19 @@ function createEditCommands(invoke: Invoke): EditCommands {
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
+    allocatePassiveNodes: async (nodeIds: readonly number[]) =>
+      edit("allocate_passive_nodes", { nodeIds }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
+    newBuild: async (game: Game) => edit("new_build", { game }),
     previewNodeToggle: async (nodeId: number) =>
       parseNodeDiffPreview(await invoke("preview_node_toggle", { nodeId }), "preview_node_toggle"),
+    previewNodesAllocation: async (nodeIds: readonly number[]) =>
+      parseNodeDiffPreview(
+        await invoke("preview_nodes_allocation", { nodeIds }),
+        "preview_nodes_allocation",
+      ),
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
     setBuildHeader: async (input: SetBuildHeaderInput) => edit("set_build_header", { ...input }),
     setConfigInput: async (name: string, value: ConfigValue) =>

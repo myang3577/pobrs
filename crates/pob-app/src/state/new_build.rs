@@ -1,0 +1,108 @@
+//! Creation of a clean build.
+
+use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, BuildMeta, ConfigSet, ItemSet, SkillSet, TreeSpec};
+use pob_data_gen::default_tree_version;
+
+use super::AppState;
+use crate::{AppError, BuildSummary, GameBundle};
+
+/// Starting class and its tree class ID when the game data is not loaded.
+const fn default_class(game: Game) -> (&'static str, u32) {
+    match game {
+        Game::Poe1 => ("Marauder", 1),
+        Game::Poe2 => ("Warrior", 6),
+    }
+}
+
+/// Upstream `liveTargetVersion` of each game.
+const fn target_version(game: Game) -> &'static str {
+    match game {
+        Game::Poe1 => "3_0",
+        Game::Poe2 => "0_1",
+    }
+}
+
+fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
+    let (class_name, fallback_id) = default_class(game);
+    let tree_version = bundle.map_or_else(
+        || default_tree_version(game).to_owned(),
+        |bundle| bundle.tree.tree_version.clone(),
+    );
+    let class_id = bundle
+        .and_then(|bundle| {
+            bundle
+                .tree
+                .classes
+                .iter()
+                .find(|class| class.name == class_name)
+        })
+        .map_or(fallback_id, |class| class.id);
+    let spec = TreeSpec {
+        tree_version: Some(tree_version),
+        class_id: Some(class_id),
+        ascend_class_id: Some(0),
+        class_internal_id: (game == Game::Poe2).then_some(class_id),
+        ..TreeSpec::default()
+    };
+    BuildDocument {
+        game,
+        meta: BuildMeta {
+            level: 1,
+            target_version: Some(target_version(game).to_owned()),
+            class_name: Some(class_name.to_owned()),
+            ascend_class_name: None,
+            main_socket_group: 1,
+            bandit: None,
+            pantheon_major_god: None,
+            pantheon_minor_god: None,
+            character_level_auto_mode: false,
+            view_mode: None,
+            player_stats: std::collections::BTreeMap::new(),
+        },
+        active_spec: 1,
+        specs: vec![spec],
+        active_skill_set: 1,
+        skill_sets: vec![SkillSet {
+            id: 1,
+            title: None,
+            groups: Vec::new(),
+        }],
+        active_item_set: 1,
+        items: Vec::new(),
+        item_sets: vec![ItemSet {
+            id: 1,
+            title: None,
+            use_second_weapon_set: false,
+            slots: Vec::new(),
+        }],
+        active_config_set: 1,
+        config_sets: vec![ConfigSet {
+            id: 1,
+            title: None,
+            inputs: Vec::new(),
+            placeholders: Vec::new(),
+            custom_modifier_blocks: Vec::new(),
+        }],
+        notes: None,
+    }
+}
+
+impl AppState {
+    /// Replaces the active build with a clean level 1 build and switches to `game`.
+    ///
+    /// `PoE` 1 starts as a Marauder, `PoE` 2 as a Warrior. The build has no allocated nodes,
+    /// skills, items, or config inputs. It uses the default tree version of the loaded game
+    /// data.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the build cannot be created. It does not fail today.
+    pub fn new_build(&mut self, game: Game) -> Result<(), AppError> {
+        let doc = blank_build(game, self.bundle(game));
+        let summary = BuildSummary::from_document(&doc);
+        self.active_game = game;
+        self.build = Some((doc, summary));
+        Ok(())
+    }
+}

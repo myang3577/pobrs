@@ -3,6 +3,7 @@
 //! Each edit returns the updated [`BuildView`], so one round trip refreshes the whole UI.
 
 use pob_app::{AppError, AppState, NodeDiffPreview};
+use pob_core::Game;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -59,6 +60,23 @@ impl DesktopState {
         self.lock()?
             .preview_node_toggle(node_id)
             .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn allocate_passive_nodes(&self, node_ids: &[u32]) -> Result<BuildView, String> {
+        self.edit(|state| state.allocate_passive_nodes(node_ids))
+    }
+
+    pub(crate) fn preview_nodes_allocation(
+        &self,
+        node_ids: &[u32],
+    ) -> Result<NodeDiffPreview, String> {
+        self.lock()?
+            .preview_nodes_allocation(node_ids)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn new_build(&self, game: Game) -> Result<BuildView, String> {
+        self.edit(|state| state.new_build(game))
     }
 
     pub(crate) fn set_build_header(
@@ -172,6 +190,36 @@ pub(crate) async fn preview_node_toggle(
     state: State<'_, DesktopState>,
 ) -> Result<NodeDiffPreview, String> {
     run_blocking(state, move |desktop| desktop.preview_node_toggle(node_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn allocate_passive_nodes(
+    node_ids: Vec<u32>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.allocate_passive_nodes(&node_ids)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn preview_nodes_allocation(
+    node_ids: Vec<u32>,
+    state: State<'_, DesktopState>,
+) -> Result<NodeDiffPreview, String> {
+    run_blocking(state, move |desktop| {
+        desktop.preview_nodes_allocation(&node_ids)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn new_build(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.new_build(game)).await
 }
 
 #[tauri::command]

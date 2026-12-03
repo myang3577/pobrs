@@ -14,31 +14,31 @@ interface NodeDiffOptions {
   readonly hoveredNodeId: number | undefined;
   readonly canPreview: boolean;
   readonly revision: number | string;
-  readonly onPreviewNode: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
+  /** Requests the preview of the hovered node. `undefined` when no preview source exists. */
+  readonly load: (() => Promise<NodeDiffPreview>) | undefined;
 }
 
-/** Debounces `previewNodeToggle` for the hovered passive node and drops stale responses. */
+/** Debounces the preview request for the hovered passive node and drops stale responses. */
 function useNodeDiff({
   hoveredNodeId,
   canPreview,
   revision,
-  onPreviewNode,
+  load,
 }: NodeDiffOptions): NodeDiffPreview | undefined {
   const [entry, setEntry] = useState<PreviewEntry>();
 
   useEffect(() => {
     let active = true;
-    if (hoveredNodeId === undefined || !canPreview || onPreviewNode === undefined) {
+    if (hoveredNodeId === undefined || !canPreview || load === undefined) {
       return (): void => {
         active = false;
       };
     }
-    const targetId = hoveredNodeId;
     const targetRevision = revision;
-    const previewFn = onPreviewNode;
-    async function load(): Promise<void> {
+    const previewFn = load;
+    async function request(): Promise<void> {
       try {
-        const next = await previewFn(targetId);
+        const next = await previewFn();
         if (active) {
           setEntry({ preview: next, revision: targetRevision });
         }
@@ -49,13 +49,13 @@ function useNodeDiff({
       }
     }
     const timer = globalThis.setTimeout(() => {
-      void load();
+      void request();
     }, PREVIEW_DEBOUNCE_MS);
     return (): void => {
       active = false;
       globalThis.clearTimeout(timer);
     };
-  }, [canPreview, hoveredNodeId, onPreviewNode, revision]);
+  }, [canPreview, hoveredNodeId, load, revision]);
 
   if (
     !canPreview ||

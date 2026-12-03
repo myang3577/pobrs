@@ -145,10 +145,18 @@ function statDelta(
   return { after: nextVal, before: prevVal, delta, stat };
 }
 
-function previewNodeDiff(build: BuildView, nodeId: number, baseStats: StatMap): NodeDiffPreview {
-  const toggled = toggleNode(build, nodeId);
-  const allocated = toggled.allocated_nodes.includes(nodeId);
-  const after = recalculate(toggled, baseStats);
+function allocateNodes(build: BuildView, nodeIds: readonly number[]): BuildView {
+  const added = nodeIds.filter(
+    (id, index) => !build.allocated_nodes.includes(id) && nodeIds.indexOf(id) === index,
+  );
+  return { ...build, allocated_nodes: [...build.allocated_nodes, ...added] };
+}
+
+function diffBetween(
+  build: BuildView,
+  after: BuildView,
+  change: { readonly allocated: boolean; readonly nodeId: number },
+): NodeDiffPreview {
   const deltas: StatDelta[] = [];
   for (const stat of DIFF_STATS) {
     const entry = statDelta(stat, build.stats[stat], after.stats[stat]);
@@ -156,7 +164,26 @@ function previewNodeDiff(build: BuildView, nodeId: number, baseStats: StatMap): 
       deltas.push(entry);
     }
   }
-  return { allocated, deltas, node_id: nodeId };
+  return { allocated: change.allocated, deltas, node_id: change.nodeId };
 }
 
-export { previewNodeDiff, recalculate, toggleNode };
+function previewNodeDiff(build: BuildView, nodeId: number, baseStats: StatMap): NodeDiffPreview {
+  const toggled = toggleNode(build, nodeId);
+  const allocated = toggled.allocated_nodes.includes(nodeId);
+  return diffBetween(build, recalculate(toggled, baseStats), { allocated, nodeId });
+}
+
+function previewNodesAllocation(
+  build: BuildView,
+  nodeIds: readonly number[],
+  baseStats: StatMap,
+): NodeDiffPreview {
+  const target = nodeIds.at(-1);
+  if (target === undefined) {
+    throw new Error("node list is empty");
+  }
+  const after = recalculate(allocateNodes(build, nodeIds), baseStats);
+  return diffBetween(build, after, { allocated: true, nodeId: target });
+}
+
+export { allocateNodes, previewNodeDiff, previewNodesAllocation, recalculate, toggleNode };

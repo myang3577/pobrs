@@ -16,6 +16,8 @@ interface TreeDrawing {
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId: number | undefined;
   readonly hoverId: number | undefined;
+  /** The unallocated nodes of the previewed path, from the allocated side to the target. */
+  readonly path: readonly number[];
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -25,9 +27,10 @@ function useTreeDrawing(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   drawing: TreeDrawing,
 ): void {
-  const { tree, allocated, matches, currentMatchId, hoverId, view, size } = drawing;
+  const { tree, allocated, matches, currentMatchId, hoverId, path, view, size } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  const pathSet = useMemo(() => new Set(path), [path]);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -45,10 +48,24 @@ function useTreeDrawing(
       hoverId,
       matches,
       nodeById,
+      path: pathSet,
+      pathStart: path[0],
       size,
       view,
     });
-  }, [canvasRef, tree, nodeById, allocatedSet, matches, currentMatchId, hoverId, view, size]);
+  }, [
+    canvasRef,
+    tree,
+    nodeById,
+    allocatedSet,
+    matches,
+    currentMatchId,
+    hoverId,
+    path,
+    pathSet,
+    view,
+    size,
+  ]);
 }
 
 export { useTreeDrawing };

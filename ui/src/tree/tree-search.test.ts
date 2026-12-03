@@ -62,6 +62,8 @@ describe("tree node search", () => {
       hoverId: undefined,
       matches: new Set([1, 2]),
       nodeById: new Map(NODES.map((item) => [item.id, item])),
+      path: new Set(),
+      pathStart: undefined,
       size: { height: 600, width: 800 },
       view: { offsetX: 0, offsetY: 0, scale: 0.01 },
     });

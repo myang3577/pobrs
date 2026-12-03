@@ -43,17 +43,18 @@ describe("interactive editing", () => {
     const canvas = await screen.findByLabelText("Passive tree");
     expect(screen.getByText(/9 nodes · 4 allocated/u)).toBeInstanceOf(HTMLElement);
 
-    // The demo build allocates nodes 1 to 4. The keystone, node 6, is not allocated.
+    // The demo build allocates nodes 1 to 4. The keystone, node 6, is not allocated. A click
+    // Allocates the path 5, 6.
     const point = await nodePoint("keystone");
+    fireEvent.mouseDown(canvas, point);
+    fireEvent.mouseUp(canvas, point);
+    await screen.findByText(/9 nodes · 6 allocated/u);
+    expect(lifeText()).toContain("4,230");
+
     fireEvent.mouseDown(canvas, point);
     fireEvent.mouseUp(canvas, point);
     await screen.findByText(/9 nodes · 5 allocated/u);
     expect(lifeText()).toContain("4,220");
-
-    fireEvent.mouseDown(canvas, point);
-    fireEvent.mouseUp(canvas, point);
-    await screen.findByText(/9 nodes · 4 allocated/u);
-    expect(lifeText()).toContain("4,210");
   });
 
   it("does not toggle a node when the pointer drags", async () => {

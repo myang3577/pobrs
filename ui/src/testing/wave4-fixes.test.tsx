@@ -194,7 +194,8 @@ describe("wave 4 UI P1 and P2 fixes", () => {
     fireEvent.mouseUp(canvas, pannedPoint);
     await vi.waitFor(async () => {
       const afterPanClick = await currentBuild(client);
-      expect(afterPanClick.allocated_nodes).toStrictEqual([1, 2, 3, 4]);
+      // The first click allocated the path 5, 6. The click after the pan unallocates the keystone.
+      expect(afterPanClick.allocated_nodes).toStrictEqual([1, 2, 3, 4, 5]);
     });
   });
 
@@ -206,6 +207,7 @@ describe("wave 4 UI P1 and P2 fixes", () => {
           node: { id: 1, kind: "normal", name: "Fleetfoot", stats: [], x: 0, y: 0 },
           point: { x: 10, y: 10 },
         },
+        pathLength: 0,
         preview: {
           allocated: true,
           deltas: [{ after: 1.04, before: 1, delta: 0.04, stat: "MovementSpeedMod" }],
