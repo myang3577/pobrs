@@ -32,7 +32,7 @@ pub(super) struct AilmentSources {
     pub(super) chill_skills: Vec<ChillSkill>,
     /// `hasGuaranteedBonechill`.
     pub(super) has_guaranteed_bonechill: bool,
-    /// `<Ailment>Max` base sums of each active skill.
+    /// Skill-local `<Ailment>Max` base sums of each active skill.
     max_sums: Vec<BTreeMap<String, f64>>,
 }
 
@@ -42,12 +42,13 @@ pub(super) fn collect(
     active: &GemEffect<'_>,
     types: &BTreeSet<String>,
     skill_db: &ModDB<'_>,
+    player_db: &ModDB<'_>,
     cfg: &EvalConfig,
 ) {
     let name = active.skill.name.as_str();
     sources
         .max_sums
-        .push(enemy_ailments::skill_max_sums(skill_db));
+        .push(enemy_ailments::skill_max_sums(skill_db, player_db));
     if matches!(name, "Vaal Lightning Trap" | "Shock Ground") {
         shocked_ground(sources, skill_db, cfg);
     }

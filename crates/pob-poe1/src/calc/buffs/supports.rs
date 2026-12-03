@@ -1,0 +1,184 @@
+//! Support effects of a socket group: item `ExtraSupport` entries, the imbued support, and the
+//! socketed support gems, deduplicated as upstream does.
+
+use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::mod_db::{EvalConfig, ModStore, ModValue};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+
+use super::gems::{
+    GemEffect, active_skill_set, effective_slot, level_bonus, quality_bonus, resolve_gem_skills,
+};
+use super::socket_quality;
+
+/// A support granted by an item or an imbued support: no quality and global effects on.
+fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
+    GemEffect {
+        skill,
+        level,
+        quality: 0,
+        enable_global: true,
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "extra support gem levels are small non-negative integers"
+)]
+/// Extra support gems granted to a socket group by `ExtraSupport` modifiers (e.g. item mods).
+/// Item-granted groups only get entries that apply to granted skills (`CalcSetup.lua:1737-1741`).
+fn extra_supports<'a>(
+    db: &dyn ModStore,
+    data: &'a GameDataBundle,
+    group: &SkillGroup,
+) -> Vec<GemEffect<'a>> {
+    let Some(slot) = group.slot.as_deref() else {
+        return Vec::new();
+    };
+    let cfg = EvalConfig {
+        slot_name: Some(effective_slot(slot)),
+        ..EvalConfig::default()
+    };
+    db.list(&["ExtraSupport"], &cfg)
+        .iter()
+        .filter_map(|v| match v {
+            ModValue::ListEntry(entry) => Some(entry),
+            _ => None,
+        })
+        .filter(|entry| {
+            group.source.is_none()
+                || matches!(
+                    entry.get("applies_to_granted_skills"),
+                    Some(ModValue::Bool(true))
+                )
+        })
+        .filter_map(|entry| {
+            let Some(ModValue::Text(name)) = entry.get("name") else {
+                return None;
+            };
+            let level = entry.get("level")?.as_number()?.max(1.0).round() as u32;
+            let gem = data.gem_by_name(name).or_else(|| {
+                data.gems
+                    .iter()
+                    .find(|g| g.is_support && g.name.eq_ignore_ascii_case(name))
+            })?;
+            let skill = data.skill_for_gem(gem)?;
+            skill.is_support.then(|| granted_effect(skill, level))
+        })
+        .collect()
+}
+
+/// Gem name without a trailing " Support", in lower case.
+fn support_key(name: &str) -> String {
+    let lower = name.to_lowercase();
+    lower
+        .strip_suffix(" support")
+        .map_or_else(|| lower.clone(), str::to_owned)
+}
+
+/// Finds the support gem of an imbued support name (`SkillsTab.lua:1104-1110`). The name matches
+/// with or without the " Support" suffix, ignoring case.
+fn find_imbued_support<'a>(data: &'a GameDataBundle, name: &str) -> Option<&'a GemDef> {
+    let wanted = support_key(name);
+    data.gems
+        .iter()
+        .find(|gem| gem.is_support && support_key(&gem.name) == wanted)
+}
+
+/// Support effects of the imbued support of a socket group at level 1 and quality 0.
+///
+/// Upstream keeps one imbued gem for each raw slot, from the last group of the slot with a valid
+/// support (`RebuildImbuedSupportBySlot`, `SkillsTab.lua:1520-1531`). A group applies it when it
+/// has an imbued support itself and its swap-stripped slot names the slot (`CalcSetup.lua:1743`).
+/// It also adds a support `secondaryGrantedEffect`.
+fn imbued_supports<'a>(
+    doc: &BuildDocument,
+    data: &'a GameDataBundle,
+    group: &SkillGroup,
+) -> Vec<GemEffect<'a>> {
+    let (Some(slot), Some(_)) = (group.slot.as_deref(), group.imbued_support.as_deref()) else {
+        return Vec::new();
+    };
+    let slot = effective_slot(slot);
+    let gem = active_skill_set(doc).and_then(|set| {
+        set.groups
+            .iter()
+            .rev()
+            .filter(|g| g.slot.as_deref() == Some(slot.as_str()))
+            .find_map(|g| find_imbued_support(data, g.imbued_support.as_deref()?))
+    });
+    gem.into_iter()
+        .flat_map(|gem| {
+            [
+                Some(gem.granted_effect_id.as_str()),
+                gem.secondary_granted_effect_id.as_deref(),
+            ]
+        })
+        .flatten()
+        .filter_map(|id| data.skill_by_id(id))
+        .filter(|skill| skill.is_support)
+        .map(|skill| granted_effect(skill, 1))
+        .collect()
+}
+
+/// Adds a support effect unless a better one of the same granted effect is present
+/// (`addBestSupport`, `CalcSetup.lua:440-469`). The higher level wins and quality breaks a tie.
+/// A `plusVersionOf` support replaces its base support, and a base support is dropped when its
+/// plus version is present.
+pub(in crate::calc) fn add_best_support<'a>(list: &mut Vec<GemEffect<'a>>, effect: GemEffect<'a>) {
+    let mut add = true;
+    for other in list.iter_mut() {
+        if effect.skill.id == other.skill.id {
+            add = false;
+            if (effect.level, effect.quality) > (other.level, other.quality) {
+                *other = effect.clone();
+            }
+            break;
+        } else if effect.skill.plus_version_of.as_deref() == Some(other.skill.id.as_str()) {
+            add = false;
+            *other = effect.clone();
+        } else if other.skill.plus_version_of.as_deref() == Some(effect.skill.id.as_str()) {
+            add = false;
+        }
+    }
+    if add {
+        list.push(effect);
+    }
+}
+
+/// Support effects of a socket group in upstream order: `ExtraSupport` entries, the imbued
+/// support, then the socketed gems. Each goes through [`add_best_support`].
+pub(in crate::calc) fn group_supports<'a>(
+    doc: &BuildDocument,
+    data: &'a GameDataBundle,
+    db: &dyn ModStore,
+    group: &SkillGroup,
+) -> Vec<GemEffect<'a>> {
+    let effective = group.slot.as_deref().map(effective_slot);
+    let slot = effective.as_deref();
+    let mut list = Vec::new();
+    for effect in extra_supports(db, data, group)
+        .into_iter()
+        .chain(imbued_supports(doc, data, group))
+    {
+        add_best_support(&mut list, effect);
+    }
+    for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
+        // Meta gems such as Automation also grant a support effect (`secondaryGrantedEffect`).
+        for (skill, enable_global) in resolve_gem_skills(data, spec)
+            .into_iter()
+            .filter(|(skill, _)| skill.is_support)
+        {
+            let effect = GemEffect {
+                skill,
+                level: spec.level.unwrap_or(1) + level_bonus(db, skill, slot),
+                quality: spec.quality.unwrap_or(0)
+                    + quality_bonus(db, skill, slot)
+                    + socket_quality::bonus(doc, data, db, group, index),
+                enable_global,
+            };
+            add_best_support(&mut list, effect);
+        }
+    }
+    list
+}

@@ -33,7 +33,7 @@ const DETERMINATION: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"D
     skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
 const LINKED: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
     skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
-    <Gem nameSpec=\"Generosity\" skillId=\"Generosity\" level=\"1\" quality=\"0\" \
+    <Gem nameSpec=\"TestAuraSupport\" skillId=\"TestAuraSupport\" level=\"1\" quality=\"0\" \
     enabled=\"true\" count=\"1\"/></Skill>";
 const DISABLED: &str = "<Skill enabled=\"false\" slot=\"\"><Gem nameSpec=\"Determination\" \
     skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";

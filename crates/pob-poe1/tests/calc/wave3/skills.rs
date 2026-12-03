@@ -12,12 +12,12 @@ const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
 fn f9_rpn_and_requires_all_terms() -> TestResult {
     let mut bundle = data()?;
     enable_determination_stat_map(&mut bundle)?;
-    let generosity = bundle
+    let testaurasupport = bundle
         .skills
         .iter_mut()
-        .find(|s| s.id == "Generosity")
-        .ok_or("missing Generosity")?;
-    generosity.require_skill_types = vec![
+        .find(|s| s.id == "TestAuraSupport")
+        .ok_or("missing TestAuraSupport")?;
+    testaurasupport.require_skill_types = vec![
         "Aura".to_owned(),
         "HasReservation".to_owned(),
         "AND".to_owned(),
@@ -45,7 +45,7 @@ fn f9_rpn_and_requires_all_terms() -> TestResult {
     let out = eval_groups(
         r#"<Skill enabled="true" slot="">
             <Gem nameSpec="NoResAura" skillId="NoResAura" level="1" quality="0" enabled="true" count="1"/>
-            <Gem nameSpec="Generosity" skillId="Generosity" level="1" quality="0" enabled="true" count="1"/>
+            <Gem nameSpec="TestAuraSupport" skillId="TestAuraSupport" level="1" quality="0" enabled="true" count="1"/>
         </Skill>"#,
         &bundle,
         true,

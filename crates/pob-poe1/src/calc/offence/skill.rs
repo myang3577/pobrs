@@ -53,8 +53,6 @@ fn group_parts<'a>(
     env: &Env<'a>,
     group: &'a SkillGroup,
 ) -> (Vec<(&'a GemSpec, &'a SkillDef)>, Vec<GemEffect<'a>>) {
-    let effective = group.slot.as_deref().map(gems::effective_slot);
-    let slot = effective.as_deref();
     let actives = group
         .gems
         .iter()
@@ -69,27 +67,7 @@ fn group_parts<'a>(
                 .map(move |(skill, _)| (spec, skill))
         })
         .collect();
-    let mut candidates: Vec<GemEffect<'a>> = group
-        .gems
-        .iter()
-        .enumerate()
-        .filter(|(_, spec)| spec.enabled)
-        .flat_map(|(index, spec)| {
-            // Meta gems such as Automation also grant a support effect (`secondaryGrantedEffect`).
-            gems::resolve_gem_skills(env.data, spec)
-                .into_iter()
-                .filter(|(skill, _)| skill.is_support)
-                .map(move |(support, _)| GemEffect {
-                    skill: support,
-                    level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
-                    quality: spec.quality.unwrap_or(0)
-                        + gems::quality_bonus(&env.db, support, slot)
-                        + socket_quality::bonus(env.doc, env.data, &env.db, group, index),
-                    enable_global: spec.enable_global1,
-                })
-        })
-        .collect();
-    candidates.extend(gems::extra_supports(&env.db, env.data, group));
+    let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
     (actives, candidates)
 }
 
@@ -158,11 +136,7 @@ impl<'a> MainSkill<'a> {
         Vec<GemEffect<'a>>,
     )> {
         let doc = env.doc;
-        let set = doc
-            .skill_sets
-            .iter()
-            .find(|set| set.id == doc.active_skill_set)
-            .or_else(|| doc.skill_sets.first())?;
+        let set = gems::active_skill_set(doc)?;
         if set.groups.is_empty() {
             return None;
         }

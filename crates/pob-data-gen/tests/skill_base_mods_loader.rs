@@ -107,3 +107,25 @@ fn empty_base_mods_are_not_serialized() {
         Some(3)
     );
 }
+
+#[test]
+fn plus_version_of_loads_and_is_optional() {
+    let plain = only_skill(NO_BASE_MODS);
+    assert_eq!(
+        plain.as_ref().map(|s| s.plus_version_of.clone()),
+        Some(None)
+    );
+    let json = NO_BASE_MODS.replace(
+        r#""id": "Plain","#,
+        r#""id": "Plain", "plus_version_of": "SupportBase","#,
+    );
+    let skill = only_skill(&json);
+    assert_eq!(
+        skill.as_ref().and_then(|s| s.plus_version_of.as_deref()),
+        Some("SupportBase")
+    );
+    let out = serde_json::to_value(&skill).unwrap_or(Value::Null);
+    assert_eq!(out["plus_version_of"], "SupportBase");
+    let out = serde_json::to_value(&plain).unwrap_or(Value::Null);
+    assert!(out.get("plus_version_of").is_none());
+}

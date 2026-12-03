@@ -55,6 +55,11 @@ fn extra_support(caps: &Captures) -> Vec<Mod> {
     let entry = BTreeMap::from([
         ("name".to_owned(), ModValue::Text(name.to_owned())),
         ("level".to_owned(), ModValue::Number(level)),
+        // Only the "Skills socketed in ..." wordings set it upstream (`ModParser.lua:3479-3480`).
+        (
+            "applies_to_granted_skills".to_owned(),
+            ModValue::Bool(false),
+        ),
     ]);
     vec![
         Mod::new("ExtraSupport", ModType::List, ModValue::ListEntry(entry))

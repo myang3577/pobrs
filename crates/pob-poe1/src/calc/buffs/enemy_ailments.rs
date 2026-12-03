@@ -67,17 +67,23 @@ fn cfg() -> EvalConfig {
 pub(in crate::calc) struct SkillAilments {
     /// `hasGuaranteedBonechill`: a skill chills the enemy and has the Bonechill support.
     pub(in crate::calc) has_guaranteed_bonechill: bool,
-    /// `<Ailment>Max` base sums of each active skill (`baseSkillModList`).
+    /// Skill-local `<Ailment>Max` base sums of each active skill (`baseSkillModList`). The sum of
+    /// the player modifiers is added when the maximum applies, after the buffs.
     pub(in crate::calc) max_sums: Vec<BTreeMap<String, f64>>,
 }
 
-/// `<Ailment>Max` base sums of the modifier store of one active skill.
-pub(super) fn skill_max_sums(skill_db: &dyn ModStore) -> BTreeMap<String, f64> {
+/// Skill-local `<Ailment>Max` base sums of one active skill: the sum of `skill_db` without the
+/// sum of its parent `player_db`.
+pub(super) fn skill_max_sums(
+    skill_db: &dyn ModStore,
+    player_db: &dyn ModStore,
+) -> BTreeMap<String, f64> {
     AILMENTS
         .iter()
         .map(|ailment| {
             let name = format!("{}Max", ailment.name);
-            let sum = skill_db.sum(ModType::Base, &[&name], &cfg());
+            let sum = skill_db.sum(ModType::Base, &[&name], &cfg())
+                - player_db.sum(ModType::Base, &[&name], &cfg());
             (name, sum)
         })
         .collect()
@@ -95,13 +101,13 @@ fn maximum(env: &Env<'_>, ailment: &Ailment) -> f64 {
     {
         return over;
     }
-    let sums = &env.skill_ailments.max_sums;
-    if sums.is_empty() {
-        return ailment.max + env.db.sum(ModType::Base, &[&name], &cfg());
-    }
-    sums.iter()
-        .map(|sums| ailment.max + sums.get(&name).copied().unwrap_or(0.0))
-        .fold(f64::MIN, f64::max)
+    let base = ailment.max + env.db.sum(ModType::Base, &[&name], &cfg());
+    env.skill_ailments
+        .max_sums
+        .iter()
+        .map(|sums| base + sums.get(&name).copied().unwrap_or(0.0))
+        .reduce(f64::max)
+        .unwrap_or(base)
 }
 
 /// Enemy-side config of the ailment (`ConfigOptions.lua`): the `<Condition>Config` condition and
@@ -409,6 +415,18 @@ mod tests {
         })?;
         assert_eq!(out.stat("MaximumShock"), 70.0);
         assert_eq!(out.stat("MaximumChill"), 30.0);
+        Ok(())
+    }
+
+    #[test]
+    fn maximum_includes_player_modifiers_added_after_the_skill_pass()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_, out) = run(false, |env| {
+            env.skill_ailments.max_sums = vec![BTreeMap::from([("ShockMax".to_owned(), 20.0)])];
+            // A buff that grants `ShockMax` is in the player database at apply time.
+            env.db.add_mod(Mod::number("ShockMax", ModType::Base, 7.0));
+        })?;
+        assert_eq!(out.stat("MaximumShock"), 77.0);
         Ok(())
     }
 

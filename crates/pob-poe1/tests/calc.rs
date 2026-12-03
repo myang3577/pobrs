@@ -123,14 +123,24 @@ fn aura_skill() -> Value {
            "stat_sets": stat_set("base_physical_damage_reduction_rating", [100.0, 120.0])})
 }
 
-/// Generosity: 50 percent increased aura effect and a 30 percent more mana multiplier.
+/// `TestAuraSupport`: 50 percent increased aura effect and a 30 percent more mana multiplier.
 fn support_skill() -> Value {
-    json!({"id": "Generosity", "name": "Generosity", "is_support": true, "cast_time": null,
+    json!({"id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Aura"],
            "add_skill_types": [], "exclude_skill_types": [],
            "levels": skill_levels(&json!({"mana_multiplier": 30.0})),
            "stat_sets": stat_set("aura_effect_+%", [50.0, 50.0])})
+}
+
+/// Awakened version of `TestAuraSupport`: 80 percent increased aura effect.
+fn awakened_support_skill() -> Value {
+    let mut skill = support_skill();
+    skill["id"] = json!("AwakenedTestAuraSupport");
+    skill["name"] = json!("AwakenedTestAuraSupport");
+    skill["plus_version_of"] = json!("TestAuraSupport");
+    skill["stat_sets"] = stat_set("aura_effect_+%", [80.0, 80.0]);
+    skill
 }
 
 fn stat_map(name: &str, mod_type: &str, value: &Value) -> Value {
@@ -219,14 +229,15 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         ],
         "gems": [
             aura_gem("Determination", false),
-            aura_gem("Generosity", true),
+            aura_gem("TestAuraSupport", true),
+            aura_gem("AwakenedTestAuraSupport", true),
             aura_gem("Brutality", true),
             aura_gem("Added Fire", true),
             {"id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],
-        "skills": [aura_skill(), support_skill(),
+        "skills": [aura_skill(), support_skill(), awakened_support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
             attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
                     "base_effectiveness": null, "incremental_effectiveness": null,

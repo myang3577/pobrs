@@ -190,6 +190,7 @@ fn active_skill(
         quality_stats: Vec::new(),
         stat_sets,
         base_mods: Vec::new(),
+        plus_version_of: None,
     }
 }
 

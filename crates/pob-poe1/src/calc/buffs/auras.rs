@@ -326,6 +326,7 @@ fn skill_effects(
         &active,
         &effective_types,
         &skill_db,
+        &env.db,
         &cfg,
     );
     record_skill_category(
