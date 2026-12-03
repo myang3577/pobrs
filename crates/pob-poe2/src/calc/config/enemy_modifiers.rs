@@ -34,8 +34,9 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
             .with_source("Base")
             .with_tag(ModTag::condition("Blinded")),
     );
-    if env.config.flag("conditionEnemyBlinded") == Some(true)
-        && let Some(value) = env.config.number("overrideBuffBlinded")
+    // `ConfigTab.lua:1184` ignores a value of 0. `ifOption` only hides the field in the UI.
+    if let Some(value) = env.config.number("overrideBuffBlinded")
+        && value != 0.0
     {
         env.enemy_db
             .add_mod(Mod::number("BlindEffect", ModType::Override, value).with_source("Config"));

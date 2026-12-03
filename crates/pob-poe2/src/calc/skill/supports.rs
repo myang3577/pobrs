@@ -212,20 +212,24 @@ pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus:
     wanted.min(highest).max(1)
 }
 
-/// Returns a copy of `doc` where the gems of item and tree socket groups are not corrupted.
-/// Upstream skips the corruption mods of `fromItem` and `fromTree` gems
+/// Returns a copy of `doc` where the gems of item, tree, and default attack socket groups are not
+/// corrupted. Upstream resets `corrupted` and `corruptLevel` of granted gems
+/// (`CalcSetup.lua:1947-1957`) and skips the corruption mods of `fromItem` and `fromTree` gems
 /// (`CalcActiveSkill.lua:794`). `None` when no such gem is corrupted.
 pub(in crate::calc) fn without_granted_corruption(doc: &BuildDocument) -> Option<BuildDocument> {
     let is_granted = |group: &SkillGroup| {
-        group
-            .source
-            .as_deref()
-            .is_some_and(|source| source.starts_with("Item") || source.starts_with("Tree"))
+        group.source.as_deref().is_some_and(|source| {
+            source.starts_with("Item") || source.starts_with("Tree") || source == "Default Attack"
+        })
     };
     let needs_fix = doc.skill_sets.iter().any(|set| {
-        set.groups
-            .iter()
-            .any(|group| is_granted(group) && group.gems.iter().any(|gem| gem.corrupted))
+        set.groups.iter().any(|group| {
+            is_granted(group)
+                && group
+                    .gems
+                    .iter()
+                    .any(|gem| gem.corrupted || gem.corrupt_level != 0)
+        })
     });
     if !needs_fix {
         return None;
@@ -235,6 +239,7 @@ pub(in crate::calc) fn without_granted_corruption(doc: &BuildDocument) -> Option
         if is_granted(group) {
             for gem in &mut group.gems {
                 gem.corrupted = false;
+                gem.corrupt_level = 0;
             }
         }
     }
@@ -339,15 +344,16 @@ mod tests {
             <Skill enabled=\"true\" source=\"Item:3:Test Ring\"><Gem nameSpec=\"A\" skillId=\"A\" corrupted=\"true\"/></Skill>\
             <Skill enabled=\"true\" source=\"Tree:123\"><Gem nameSpec=\"B\" skillId=\"B\" corrupted=\"true\"/></Skill>\
             <Skill enabled=\"true\"><Gem nameSpec=\"C\" skillId=\"C\" corrupted=\"true\"/></Skill>\
+            <Skill enabled=\"true\" source=\"Default Attack\"><Gem nameSpec=\"D\" skillId=\"D\" corrupted=\"true\" corruptLevel=\"1\"/></Skill>\
             </Skills></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
         let fixed = without_granted_corruption(&doc).ok_or("expected a copy")?;
-        let corrupted: Vec<bool> = fixed.skill_sets[0]
-            .groups
-            .iter()
-            .map(|g| g.gems[0].corrupted)
-            .collect();
-        assert_eq!(corrupted, [false, false, true]);
+        let groups = &fixed.skill_sets[0].groups;
+        let corrupted: Vec<bool> = groups.iter().map(|g| g.gems[0].corrupted).collect();
+        assert_eq!(corrupted, [false, false, true, false]);
+        // The corruption level of a granted gem no longer raises its level (`gem_level`).
+        let levels: Vec<i32> = groups.iter().map(|g| g.gems[0].corrupt_level).collect();
+        assert_eq!(levels, [0, 0, 0, 0]);
         Ok(())
     }
 }

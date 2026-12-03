@@ -1,0 +1,212 @@
+//! Regression tests for the review fixes of wave 25 (`rev-phase4-wave25`).
+
+use super::super::wave7_helpers::num;
+use crate::common::{eval_build, fire_spell, gem_slot, map_entry, skill_with_stat_map};
+use pob_core::mod_db::{ModFlags, ModTag};
+use pob_poe2::calc::CalcOutput;
+use pob_poe2::mod_parser::parse_mod;
+use serde_json::{Value, json};
+
+fn mods_input(lines: &[&str]) -> String {
+    format!(
+        r#"<Input name="customMods" string="{}"/>"#,
+        lines.join("&#10;")
+    )
+}
+
+fn eval_skill(skill: &Value, config: &str) -> Result<CalcOutput, String> {
+    eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot(skill["id"].as_str().unwrap_or_default(), false),
+        config,
+    )
+}
+
+fn recent_cast_hit(extra_type: Option<&str>) -> Result<f64, String> {
+    let mut types = vec!["Spell", "Damage", "Fire"];
+    types.extend(extra_type);
+    let skill = skill_with_stat_map(
+        "MainSpell",
+        Some(1.0),
+        &types,
+        &["spell", "hit"],
+        &json!([{ "key": "min_fire", "value": 100.0 }, { "key": "max_fire", "value": 100.0 }]),
+        &json!({}),
+    );
+    let config = mods_input(&["100% increased Spell Damage if you've cast a Spell Recently"]);
+    num(&eval_skill(&skill, &config)?, "AverageHit")
+}
+
+#[test]
+fn p85_triggered_main_skill_does_not_set_cast_recently() -> Result<(), String> {
+    let normal = recent_cast_hit(None)?;
+    let triggered = recent_cast_hit(Some("Triggered"))?;
+    // Only the skill that is cast by the player counts as a cast (`CalcPerform.lua:378`).
+    assert!(
+        (normal / triggered - 2.0).abs() < 1e-9,
+        "{normal} {triggered}"
+    );
+    Ok(())
+}
+
+fn blind_evade(override_text: &str) -> Result<f64, String> {
+    let config = format!(
+        r#"<Input name="conditionEnemyBlinded" boolean="true"/>{override_text}{}"#,
+        mods_input(&["+300 to Evasion Rating"])
+    );
+    num(
+        &eval_skill(&fire_spell("MainSpell", 100.0, 100.0), &config)?,
+        "EvadeChance",
+    )
+}
+
+#[test]
+fn p85_blind_override_of_zero_is_ignored() -> Result<(), String> {
+    let full = blind_evade("")?;
+    let zero = blind_evade(r#"<Input name="overrideBuffBlinded" number="0"/>"#)?;
+    let half = blind_evade(r#"<Input name="overrideBuffBlinded" number="50"/>"#)?;
+    // `ConfigTab.lua:1184` applies the override only when it is not 0.
+    assert_eq!(zero, full);
+    assert!(half < full, "{half} {full}");
+    Ok(())
+}
+
+fn reserved_mod(lines: &[&str]) -> Result<Option<f64>, String> {
+    let mut skill = fire_spell("ReserveSkill", 1.0, 1.0);
+    skill["skill_types"] = json!(["Spell", "HasReservation"]);
+    skill["levels"][0]["reservation"] = json!({ "spiritReservationFlat": 100.0 });
+    Ok(eval_skill(&skill, &mods_input(lines))?.number("SpiritReservedMod"))
+}
+
+#[test]
+fn p85_spirit_reserved_mod_divides_by_the_reservation_efficiency() -> Result<(), String> {
+    assert_eq!(reserved_mod(&["+10 to Spirit"])?, Some(1.0));
+    assert_eq!(
+        reserved_mod(&["100% increased Spirit Reservation Efficiency of Skills"])?,
+        Some(0.5)
+    );
+    // An efficiency of 0 gives infinity upstream (`CalcOffence.lua:1554`). `CalcOutput` leaves out
+    // non-finite numbers, where it used to hold 0.
+    assert_eq!(
+        reserved_mod(&["100% reduced Spirit Reservation Efficiency of Skills"])?,
+        None
+    );
+    Ok(())
+}
+
+#[test]
+fn p85_secondary_area_outputs_use_the_secondary_radius() -> Result<(), String> {
+    let stat = |key: &str| map_entry("SkillData", "LIST", Some(key), 0);
+    let skill = skill_with_stat_map(
+        "AreaSpell",
+        Some(1.0),
+        &["Spell", "Area"],
+        &["spell", "area"],
+        &json!([{ "key": "radius_a", "value": 20.0 }, { "key": "radius_b", "value": 40.0 }]),
+        &json!({ "radius_a": stat("radius"), "radius_b": stat("radiusSecondary") }),
+    );
+    let out = eval_skill(&skill, &mods_input(&["100% increased Area of Effect"]))?;
+    // The radius scales with the square root of the area modifier: floor(base * sqrt(2)).
+    assert_eq!(num(&out, "AreaOfEffectMod")?, 2.0);
+    assert_eq!(num(&out, "AreaOfEffectModSecondary")?, 2.0);
+    assert_eq!(num(&out, "AreaOfEffectRadius")?, 28.0);
+    assert_eq!(num(&out, "AreaOfEffectRadiusSecondary")?, 56.0);
+    assert_eq!(num(&out, "AreaOfEffectRadiusSecondaryMetres")?, 5.6);
+    Ok(())
+}
+
+#[test]
+fn p85_status_immunity_outputs_follow_the_immunity_flags() -> Result<(), String> {
+    let outputs = [
+        "CorruptedBloodImmunity",
+        "MaimImmunity",
+        "HinderImmunity",
+        "KnockbackImmunity",
+    ];
+    let none = eval_skill(&fire_spell("MainSpell", 1.0, 1.0), "")?;
+    assert!(outputs.iter().all(|name| none.flag(name).is_none()));
+    let config = mods_input(&[
+        "Corrupted Blood cannot be inflicted on you",
+        "You cannot be Maimed",
+        "Immune to Hinder",
+        "Cannot be Knocked Back",
+    ]);
+    let all = eval_skill(&fire_spell("MainSpell", 1.0, 1.0), &config)?;
+    for name in outputs {
+        assert_eq!(all.flag(name), Some(true), "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn p85_inherent_rage_loss_outputs_follow_the_modifiers() -> Result<(), String> {
+    let rage = |lines: &[&str]| -> Result<(f64, f64), String> {
+        let config = format!(
+            r#"<Input name="useRage" boolean="true"/>{}"#,
+            mods_input(lines)
+        );
+        let out = eval_skill(&fire_spell("MainSpell", 1.0, 1.0), &config)?;
+        Ok((
+            num(&out, "InherentRageLoss")?,
+            num(&out, "InherentRageLossDelay")?,
+        ))
+    };
+    assert_eq!(rage(&[])?, (10.0, 2.0));
+    assert_eq!(
+        rage(&[
+            "Inherent loss of Rage is 20% slower",
+            "Inherent Rage loss starts 1 second later",
+        ])?,
+        (8.0, 3.0)
+    );
+    assert_eq!(rage(&["No inherent loss of rage"])?.0, 0.0);
+    Ok(())
+}
+
+#[test]
+fn p85_lose_wordings_parse_as_negative_base_values() {
+    let lose = |line: &str| {
+        let result = parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        (
+            result.mods[0].name.clone(),
+            result.mods[0].value.as_number(),
+        )
+    };
+    assert_eq!(lose("Lose 30 Armour"), ("Armour".to_owned(), Some(-30.0)));
+    assert_eq!(lose("Lose 5% of Armour"), ("Armour".to_owned(), Some(-5.0)));
+    assert_eq!(
+        lose("Lose 10% of maximum Mana"),
+        ("Mana".to_owned(), Some(-10.0))
+    );
+    // Per-second loss is degeneration upstream, not a plain base value.
+    assert!(!parse_mod("Lose 5% of Life per second").is_complete());
+}
+
+#[test]
+fn p85_attack_elemental_damage_is_not_a_damage_name() {
+    // Upstream has no `attack elemental damage` name, so the line does not parse as a whole.
+    let result = parse_mod("20% increased Attack Elemental Damage");
+    assert!(!result.is_complete());
+}
+
+#[test]
+fn p85_wordings_keep_their_tags_and_flags() {
+    let channel = parse_mod("Channelling Skills deal 12% increased Damage");
+    assert!(matches!(
+        channel.mods[0].tags.as_slice(),
+        [ModTag::SkillType { neg: false, .. }]
+    ));
+    let recently = parse_mod("10% increased Cast Speed if you've Attacked Recently");
+    assert!(matches!(
+        recently.mods[0].tags.as_slice(),
+        [ModTag::Condition { var, neg: false }] if var == "AttackedRecently"
+    ));
+    let two_handed = parse_mod("40% increased Damage with Two Handed Weapons");
+    assert_eq!(
+        two_handed.mods[0].flags,
+        ModFlags::from_bits(ModFlags::POE2_WEAPON_2H.bits() | ModFlags::HIT.bits())
+    );
+}

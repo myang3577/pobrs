@@ -40,6 +40,23 @@ const ABYSS_KEYSTONES: [&[&str]; 5] = [
         "Cannot collide with targets",
     ],
 ];
+/// Stats of `kalguur_keystone_1` to `kalguur_keystone_3` (`LegionPassives.lua:8365-8480`).
+const KALGUUR_KEYSTONES: [&[&str]; 3] = [
+    &[
+        "Gain no inherent bonus from Strength",
+        "1% increased Energy Shield per 2 Strength",
+    ],
+    &[
+        "Gain no inherent bonus from Dexterity",
+        "1% increased Armour per 2 Dexterity",
+    ],
+    &[
+        "Gain no inherent bonus from Intelligence",
+        "1% increased Evasion Rating per 2 Intelligence",
+    ],
+];
+/// Conquerors of the Kalguur, in the order of their ids (`conquerorList` in `ModParser.lua`).
+const KALGUUR_CONQUERORS: [&str; 3] = ["vorana", "medved", "olroth"];
 /// Conquerors of the abyss and their ids (`conquerorList` in `ModParser.lua`).
 const ABYSS_CONQUERORS: [&str; 5] = ["amanamu", "kulemak", "kurgal", "tecrod", "ulaman"];
 /// Names of the variable rings, from index 4 of the jewel radii (`ModParser.lua:5603-5620`).
@@ -91,6 +108,9 @@ pub(in crate::calc) enum RadiusLine {
     /// `Glorifying the defilement of N souls in tribute to <conqueror>`, with the 1-based abyss
     /// conqueror id.
     Conquered(usize),
+    /// `Remembrancing N songworthy deeds by the line of <conqueror>`, with the 1-based Kalguur
+    /// conqueror id. Only the keystones change (`PassiveSpec.lua:1706-1713`).
+    KalguurConquered(usize),
     /// `Upgrades Radius to Medium/Large/Very Large`, with the index of the radius.
     UpgradeRadius(usize),
     /// `Only affects Passives in <name> Ring`, with the index of the radius.
@@ -130,6 +150,10 @@ impl RadiusLine {
                 .iter()
                 .position(|&n| n == name)
                 .map(|i| Self::Ring(i + 4));
+        }
+        if let Some((_, name)) = lower.split_once(" songworthy deeds by the line of ") {
+            let id = KALGUUR_CONQUERORS.iter().position(|&n| n == name)?;
+            return Some(Self::KalguurConquered(id + 1));
         }
         if let Some((_, name)) = lower.split_once(" souls in tribute to ") {
             let id = ABYSS_CONQUERORS.iter().position(|&n| n == name)?;
@@ -250,6 +274,11 @@ impl RadiusJewels {
                     RadiusLine::Effect(c, value) if *c == class => percent = *value,
                     RadiusLine::Conquered(id) if node.ascendancy_name.is_none() => {
                         conquer(node, class, *id, &mut effects, &source);
+                    }
+                    RadiusLine::KalguurConquered(id)
+                        if class == NodeClass::Keystone && node.ascendancy_name.is_none() =>
+                    {
+                        effects.replacement = KALGUUR_KEYSTONES.get(id - 1).copied();
                     }
                     _ => {}
                 }

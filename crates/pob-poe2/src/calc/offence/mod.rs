@@ -366,8 +366,9 @@ pub(super) fn apply_main_skill_hit_conditions(
     let setup = skill::build(&main, data, constants, 0.0);
     let flags = resolve_skill_flags(&setup, env.gear.weapon.as_ref());
     let has = |flag: &str| flags.contains(flag);
-    if !has("trap") && !has("mine") && !has("totem") {
-        // `CalcPerform.lua:379-383`
+    let triggered = setup.types.contains("Triggered") || setup.data.contains_key("triggered");
+    if !triggered && !has("trap") && !has("mine") && !has("totem") {
+        // `CalcPerform.lua:378-383`
         if has("attack") {
             env.db.state.set_condition("AttackedRecently", true);
         } else if has("spell") {

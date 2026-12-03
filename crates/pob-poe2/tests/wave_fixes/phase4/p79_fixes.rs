@@ -89,6 +89,29 @@ fn p79_abyss_conquest_replaces_keystones() -> Result<(), String> {
     Ok(())
 }
 
+const KALGUUR: &str = "Remembrancing 1765 songworthy deeds by the line of Vorana\nPassives in radius are Conquered by the Kalguur";
+
+#[test]
+fn p85_kalguur_conquest_replaces_only_keystones() -> Result<(), String> {
+    let keystone = [(3, "Some Keystone", "keystone", "+10 to Strength", 100.0)];
+    let plain = [(3, "Plain", "normal", "+10 to Strength", 100.0)];
+    assert_eq!(strength(&keystone, KALGUUR, "Small")?, 7.0);
+    // Unlike the abyss, the Kalguur leave small nodes alone (`PassiveSpec.lua:1706-1713`).
+    assert_eq!(strength(&plain, KALGUUR, "Small")?, 17.0);
+    Ok(())
+}
+
+#[test]
+fn p85_maximum_life_is_one_overrides_life() {
+    use pob_core::mod_db::ModType;
+    use pob_poe2::mod_parser::parse_mod;
+
+    let result = parse_mod("Maximum Life is 1");
+    assert!(result.is_complete());
+    assert_eq!(result.mods[0].name, "Life");
+    assert_eq!(result.mods[0].mod_type, ModType::Override);
+}
+
 #[test]
 fn p79_abyss_conquest_tests_the_node_name_for_attributes() -> Result<(), String> {
     let named = [(3, "Strength", "normal", "+10 to Strength", 100.0)];
