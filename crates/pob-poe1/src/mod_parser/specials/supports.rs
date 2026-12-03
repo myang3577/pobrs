@@ -39,7 +39,117 @@ fn skills_socketed_in_slot(caps: &Captures) -> Vec<Mod> {
     ]
 }
 
-pub(in crate::mod_parser) static SUPPORT_SPECIALS: &[(&str, Build)] = &[(
-    "skills socketed in your * are supported by level # *",
-    skills_socketed_in_slot,
-)];
+fn no_supports_skill_mod(name: &str) -> Mod {
+    let entry = BTreeMap::from([
+        (
+            "skillName".to_owned(),
+            ModValue::Text(name.trim().to_ascii_lowercase()),
+        ),
+        ("noSupports".to_owned(), ModValue::Bool(true)),
+    ]);
+    Mod::new("ExtraSkill", ModType::List, ModValue::ListEntry(entry))
+}
+
+fn first_skill(caps: &Captures) -> Option<&str> {
+    caps.texts
+        .first()
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Triggered/curse-on-hit skills that cannot be supported (`ModParser.lua:3437-3474`).
+fn no_supports_extra_skill(caps: &Captures) -> Vec<Mod> {
+    // `Trigger Level N <Skill> on ...` accepts supports (`ModParser.lua:3404-3429`).
+    first_skill(caps)
+        .filter(|name| !name.starts_with("level "))
+        .map_or_default(|name| vec![no_supports_skill_mod(name)])
+}
+
+fn curse_on_hit_level(caps: &Captures) -> Vec<Mod> {
+    first_skill(caps).map_or_default(|name| vec![no_supports_skill_mod(name)])
+}
+
+fn curse_on_hit_with_effect(caps: &Captures, sign: f64, num_idx: usize) -> Vec<Mod> {
+    let Some(name) = first_skill(caps) else {
+        return Vec::new();
+    };
+    let effect = caps.nums.get(num_idx).copied().unwrap_or(0.0) * sign;
+    let skill_name = capitalized_words(name).collect::<Vec<_>>().join(" ");
+    vec![
+        no_supports_skill_mod(name),
+        Mod::number("CurseEffect", ModType::Inc, effect)
+            .with_tag(ModTag::skill_name(&[&skill_name])),
+    ]
+}
+
+fn curse_on_hit_inc(caps: &Captures) -> Vec<Mod> {
+    curse_on_hit_with_effect(caps, 1.0, 0)
+}
+
+fn curse_on_hit_red(caps: &Captures) -> Vec<Mod> {
+    curse_on_hit_with_effect(caps, -1.0, 0)
+}
+
+fn chance_curse_on_hit_inc(caps: &Captures) -> Vec<Mod> {
+    curse_on_hit_with_effect(caps, 1.0, 1)
+}
+
+pub(in crate::mod_parser) static SUPPORT_SPECIALS: &[(&str, Build)] = &[
+    (
+        "skills socketed in your * are supported by level # *",
+        skills_socketed_in_slot,
+    ),
+    (
+        "curse enemies with * on hit if # @ items are equipped",
+        curse_on_hit_level,
+    ),
+    (
+        "curse enemies with * on @, with #% increased effect",
+        curse_on_hit_inc,
+    ),
+    (
+        "curse enemies with * on @, with #% reduced effect",
+        curse_on_hit_red,
+    ),
+    (
+        "#% chance to curse non-cursed enemies with * on @, with #% increased effect",
+        chance_curse_on_hit_inc,
+    ),
+    (
+        "#% chance to curse enemies with * on @, with #% increased effect",
+        chance_curse_on_hit_inc,
+    ),
+    (
+        "#% chance to curse non-cursed enemies with * on @",
+        curse_on_hit_level,
+    ),
+    ("#% chance to curse enemies with * on @", curse_on_hit_level),
+    (
+        "curse enemies with level # * on @, which can apply to hexproof enemies",
+        curse_on_hit_level,
+    ),
+    ("curse enemies with level # * on @", curse_on_hit_level),
+    ("curse enemies with * on @", curse_on_hit_level),
+    ("trigger * on critical strike", no_supports_extra_skill),
+    ("trigger * on @", no_supports_extra_skill),
+    ("triggers * on @", no_supports_extra_skill),
+    ("trigger * when hit", no_supports_extra_skill),
+    ("triggers * when hit", no_supports_extra_skill),
+    (
+        "trigger * when your skills or minions kill",
+        no_supports_extra_skill,
+    ),
+    (
+        "triggers * when your skills or minions kill",
+        no_supports_extra_skill,
+    ),
+    (
+        "trigger * when you take a critical strike",
+        no_supports_extra_skill,
+    ),
+    (
+        "triggers * when you take a critical strike",
+        no_supports_extra_skill,
+    ),
+];

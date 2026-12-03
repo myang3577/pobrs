@@ -428,6 +428,7 @@ pub(in crate::calc) fn apply(
         guardian.apply_extra_auras(env);
     }
     super::named::apply_named_buffs(env, out);
+    super::apply_exposures(env);
     output_reservation(env, totals, out);
     totals
 }
@@ -458,7 +459,6 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     pass.ailment_sources.commit(env);
     curses::apply(env, pass.curses, out);
     pass.debuffs.apply(env);
-    super::apply_exposures(env);
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
     // (`CalcPerform.lua:3445`).
     let buff_count = pass

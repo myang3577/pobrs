@@ -80,7 +80,8 @@ the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity
 
 One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
 not a calculation gap. The 93.5% value excludes that build. PoE 1 has 11,998 exact keys, 202 keys
-in tolerance, 785 mismatched keys, and 87 unimplemented keys. All 20 real PoE 2 builds reach 95%
+in tolerance, 785 mismatched keys, and 87 unimplemented keys. PoE 2 has 14,936 exact keys, 390 keys
+in tolerance, 138 mismatched keys, and 34 unimplemented keys; all 20 real PoE 2 builds reach 94.9%
 or more, and 4 reach 100.0% (0 mismatched, 0 unimplemented).
 
 ## Benchmark

@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::{Spec, TestResult, data, run_with_constants};
+use crate::{Gear, Spec, TestResult, data, run_with_constants};
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_groups, spell_group};
 
@@ -39,6 +39,35 @@ fn item_granted_skill_takes_supports_of_other_groups_in_its_slot() -> TestResult
     // A skill gem group, not granted by an item, only uses its own supports.
     let own = group(slot, "Determination");
     assert_eq!(armour(&format!("{own}{support}"))?, 100.0);
+    Ok(())
+}
+
+#[test]
+fn no_supports_item_granted_skill_skips_slot_and_own_supports() -> TestResult {
+    let slot = "slot=\"Body Armour\"";
+    let granted = format!(
+        "<Skill enabled=\"true\" {slot} source=\"Item:1:Curse Plate, Plate Vest\">\
+         <Gem nameSpec=\"Determination\" skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+         <Gem nameSpec=\"TestAuraSupport\" skillId=\"TestAuraSupport\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+         </Skill>"
+    );
+    let support = group(slot, "TestAuraSupport");
+    let groups = format!("{granted}{support}");
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: "Rarity: RARE\nCurse Plate\nPlate Vest\nCurse Enemies with Determination on Hit"
+            .to_owned(),
+    }];
+    let out = run_with_constants(
+        &Spec {
+            gear: &gear,
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    // Plate Vest (100) + un-supported Determination (100) = 200 (not 250 with TestAuraSupport).
+    assert_eq!(out.stat("Armour"), 200.0);
     Ok(())
 }
 

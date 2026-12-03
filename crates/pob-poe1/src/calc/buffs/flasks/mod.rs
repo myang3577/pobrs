@@ -33,6 +33,14 @@ pub(in crate::calc) struct ActiveFlaskRecovery {
     recovery: FlaskRecovery,
 }
 
+/// Pre-buff flask globals and active recovery flasks (`CalcPerform.lua:1642, 1650-1651, 3219`).
+pub(in crate::calc) struct PendingFlaskRecoveries {
+    player_inc: f64,
+    duration_inc: f64,
+    total_rate_inc: f64,
+    flasks: Vec<ActiveFlaskRecovery>,
+}
+
 struct PendingFlask {
     base_name: String,
     clean_base: String,
@@ -316,7 +324,7 @@ pub(in crate::calc) fn apply(
     doc: &BuildDocument,
     data: &GameDataBundle,
     options: &ParseOptions,
-) -> Vec<ActiveFlaskRecovery> {
+) -> PendingFlaskRecoveries {
     let all_flasks: Vec<PendingFlask> = gear::flasks(doc)
         .into_iter()
         .map(|(raw, active)| collect_flask(db, raw, active, data, options))
@@ -331,18 +339,21 @@ pub(in crate::calc) fn apply(
         .filter_map(|(f, is_active)| is_active.then_some(f))
         .collect();
     set_active_conditions(db, &pending);
+    let default_cfg = EvalConfig::default();
     let player_cfg = EvalConfig {
         actor: Some("player".to_owned()),
         ..EvalConfig::default()
     };
     let player_inc = db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg);
+    let duration_inc = db.sum(ModType::Inc, &["FlaskDuration"], &default_cfg);
+    let total_rate_inc = db.sum(ModType::Inc, &["FlaskRecoveryRate"], &default_cfg);
     let magic_utility_inc = db.sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
-    let mut recoveries = Vec::new();
+    let mut flasks = Vec::new();
     for flask in pending {
         let inc = flask_effect_inc(db, &flask, &player_cfg, player_inc, magic_utility_inc);
         if flask.is_life() || flask.is_mana() {
-            recoveries.push(ActiveFlaskRecovery {
+            flasks.push(ActiveFlaskRecovery {
                 name: flask.name.clone(),
                 base_name: flask.base_name.clone(),
                 kind: flask.kind,
@@ -357,28 +368,44 @@ pub(in crate::calc) fn apply(
             db.add_mod(m);
         }
     }
-    recoveries
+    PendingFlaskRecoveries {
+        player_inc,
+        duration_inc,
+        total_rate_inc,
+        flasks,
+    }
 }
 
 /// Applies active life and mana flask recovery after buffs and auras (`CalcPerform.lua:3219`).
-pub(in crate::calc) fn apply_recovery(db: &mut ModDB<'_>, flasks: &[ActiveFlaskRecovery]) {
-    if flasks.is_empty() {
+/// Reuses the pre-buff `FlaskEffect`, `FlaskDuration`, and `FlaskRecoveryRate` sums captured in
+/// [`apply`] (`CalcPerform.lua:1642, 1650-1651`).
+pub(in crate::calc) fn apply_recovery(db: &mut ModDB<'_>, pending: &PendingFlaskRecoveries) {
+    if pending.flasks.is_empty() {
         return;
     }
     let player_cfg = EvalConfig {
         actor: Some("player".to_owned()),
         ..EvalConfig::default()
     };
-    let player_inc = db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg);
-    let recoveries = flasks
+    let recoveries = pending
+        .flasks
         .iter()
         .map(|flask| {
-            let inc =
-                player_inc + flask.item_inc + flask_type_effect(db, &flask.base_name, &player_cfg);
+            let inc = pending.player_inc
+                + flask.item_inc
+                + flask_type_effect(db, &flask.base_name, &player_cfg);
             (flask.name.clone(), flask.recovery.clone(), flask.kind, inc)
         })
         .collect();
-    recovery::add_mods(db, recoveries, &player_cfg);
+    recovery::add_mods(
+        db,
+        recoveries,
+        recovery::PreBuffFlaskTotals {
+            player_effect: pending.player_inc,
+            duration_inc: pending.duration_inc,
+            total_rate_inc: pending.total_rate_inc,
+        },
+    );
 }
 
 fn record_life_flask_stats(

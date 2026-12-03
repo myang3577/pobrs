@@ -51,7 +51,7 @@ pub(super) struct Env<'a> {
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
     /// Active life and mana flasks applied after buffs and auras (`CalcPerform.lua:3219`).
-    pub(super) flask_recoveries: Vec<flasks::ActiveFlaskRecovery>,
+    pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
 }
 
 impl Env<'_> {

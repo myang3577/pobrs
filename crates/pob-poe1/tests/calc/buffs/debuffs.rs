@@ -359,17 +359,37 @@ fn inflict_exposure_on_hit_applies_strongest_resistance_penalty() -> TestResult 
         true,
     )?
     .stat("TotalDPS");
+    let nodes = [START_NODE, weak, strong];
     let exposed = eval_bundle(
         &Spec {
             nodes: &[5, 6],
             groups: &groups,
             ..Spec::default()
         },
-        &[START_NODE, weak, strong],
+        &nodes,
         &bundle,
         true,
     )?
     .stat("TotalDPS");
     assert_close(exposed / base, 1.18);
+    // Exposure runs after self buffs, so buff-sourced `ExtraExposure` scales it.
+    let buff = SkillSpec {
+        types: &["Buff", "Spell"],
+        tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
+        ..SkillSpec::spell("ExposureBuff", "extra_exp", [-5.0, -5.0], "ExtraExposure")
+    };
+    add_skill(&mut bundle, &buff)?;
+    let with_buff = eval_bundle(
+        &Spec {
+            nodes: &[5, 6],
+            groups: &format!("{groups}{}", spell_group("ExposureBuff", 1)),
+            ..Spec::default()
+        },
+        &nodes,
+        &bundle,
+        true,
+    )?
+    .stat("TotalDPS");
+    assert_close(with_buff / base, 1.23);
     Ok(())
 }
