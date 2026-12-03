@@ -58,8 +58,28 @@ esac
 CORPUS="$(cd "$CORPUS" && pwd)"
 DATA="$(cd "$DATA" && pwd)"
 
+for count in "$ITERATIONS" "$SWEEP_NODES"; do
+  [[ "$count" =~ ^[1-9][0-9]*$ ]] || {
+    echo "ERROR: --iterations and --sweep-nodes must be positive integers, got '$count'" >&2
+    exit 2
+  }
+done
+
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+# Shows the tail of each log of a failed run before the temp directory goes away.
+cleanup() {
+  local status=$? log
+  if [[ $status -ne 0 ]]; then
+    for log in "$WORK"/*.log "$WORK"/*.time; do
+      [[ -s "$log" ]] || continue
+      echo "--- tail of ${log##*/} ---" >&2
+      tail -n 20 "$log" >&2
+    done
+  fi
+  rm -rf "$WORK"
+  exit "$status"
+}
+trap cleanup EXIT
 
 pob_repo() {
   local dir
@@ -140,6 +160,10 @@ run_pobrs() {
   corpus="$WORK/corpus-$game"
   mkdir -p "$corpus/$game/builds"
   IFS=',' read -r -a ids <<<"$(lua_val "$game" valid)"
+  [[ ${#ids[@]} -gt 0 ]] || {
+    echo "ERROR: LuaJIT loaded no valid $game builds from $CORPUS/$game/builds" >&2
+    exit 1
+  }
   for id in "${ids[@]}"; do
     ln -s "$CORPUS/$game/builds/$id.xml" "$corpus/$game/builds/$id.xml"
   done
@@ -209,7 +233,15 @@ report_sizes() {
   done
 }
 
-[[ -f "$REPO_ROOT/ui/dist/index.html" ]] || echo "WARNING: ui/dist is missing; run 'task build:ui' for the desktop binary" >&2
+# The desktop crate embeds `ui/dist` at compile time.
+if [[ ! -f "$REPO_ROOT/ui/dist/index.html" ]]; then
+  command -v task >/dev/null || {
+    echo "ERROR: ui/dist is missing and 'task' is not installed; run 'task build:ui'" >&2
+    exit 1
+  }
+  echo "ui/dist is missing; running 'task build:ui' ..." >&2
+  (cd "$REPO_ROOT" && task build:ui) >&2
+fi
 (cd "$REPO_ROOT" && cargo build --release --locked -p pob-parity -p pobrs-desktop) >&2
 docker image inspect "$IMAGE" >/dev/null 2>&1 || {
   echo "ERROR: Docker image $IMAGE is missing; see tools/parity/capture.sh" >&2
