@@ -122,14 +122,20 @@ fn parse_spirit_per_body_es(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
-/// Parses `aura skills have #% increased magnitudes` (`ModParser.lua:930`, `1333`).
+/// Parses `aura skills have #% increased magnitudes` and
+/// `banner skills have #% increased [aura] magnitudes` (`ModParser.lua:930`, `1330`, `1333`).
 fn parse_aura_magnitudes(lower: &str) -> Option<ParseResult> {
-    let num = lower
-        .strip_prefix("aura skills have ")?
-        .strip_suffix("% increased magnitudes")?;
+    let (skill_type, rest) = if let Some(rest) = lower.strip_prefix("aura skills have ") {
+        ("Aura", rest)
+    } else {
+        ("Banner", lower.strip_prefix("banner skills have ")?)
+    };
+    let num = rest
+        .strip_suffix("% increased magnitudes")
+        .or_else(|| rest.strip_suffix("% increased aura magnitudes"))?;
     Some(parsed(vec![
         Mod::number("Magnitude", ModType::Inc, number(num)?).with_tag(ModTag::SkillType {
-            skill_type: skill_type_id("Aura"),
+            skill_type: skill_type_id(skill_type),
             neg: false,
         }),
     ]))

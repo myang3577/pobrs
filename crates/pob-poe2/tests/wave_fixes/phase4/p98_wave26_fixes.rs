@@ -1,7 +1,10 @@
 //! Regression tests for the review fixes of wave 26 (`rev-phase4-wave26`).
 
+use super::super::wave7_helpers::num;
+use crate::common::eval_build;
 use pob_core::mod_db::{ModTag, ModType};
 use pob_poe2::mod_parser::parse_mod;
+use serde_json::json;
 
 fn has_close_range(tags: &[ModTag]) -> bool {
     tags.iter()
@@ -52,4 +55,31 @@ fn p98_gain_as_extra_random_element() {
     );
     // Upstream has no random destination for a typed source.
     assert!(!parse_mod("Gain 8% of Fire Damage as Extra Damage of a random Element").is_complete());
+}
+
+#[test]
+fn p98_banner_skills_aura_magnitudes() {
+    let result = parse_mod("Banner Skills have 15% increased Aura Magnitudes");
+    assert!(result.is_complete());
+    assert_eq!(result.mods[0].name, "Magnitude");
+    assert_eq!(result.mods[0].mod_type, ModType::Inc);
+    assert_eq!(result.mods[0].value.as_number(), Some(15.0));
+    assert!(matches!(
+        result.mods[0].tags.as_slice(),
+        [ModTag::SkillType { neg: false, .. }]
+    ));
+}
+
+#[test]
+fn p98_unknown_quest_inputs_have_no_effect() -> Result<(), String> {
+    let life_inc = |name: &str| -> Result<f64, String> {
+        let config = format!(r#"<Input name="{name}" string="25% increased maximum Life"/>"#);
+        let out = eval_build(&json!([]), &json!([]), "", "", &config)?;
+        num(&out, "Life")
+    };
+    let baseline = life_inc("unrelated")?;
+    assert!(life_inc("questAct 3Venom CryptsVenom Draught")? > baseline);
+    // The name format of older builds is not a quest option upstream.
+    assert_eq!(life_inc("questAct3NormalThe Venom Crypts")?, baseline);
+    Ok(())
 }

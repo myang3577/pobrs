@@ -134,6 +134,15 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
 }
 
+/// Upstream builds the quest inputs as `"quest" .. Description .. Area .. Info` with a
+/// description such as `Act 3`, `Interlude 2` or `Epilog` (`ConfigOptions.lua:72`). Inputs of
+/// older builds such as `questAct3NormalThe Venom Crypts` match no option and have no effect.
+fn is_quest_key(name: &str) -> bool {
+    ["questAct ", "questInterlude ", "questEpilog"]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+}
+
 fn apply_quests(env: &mut Env) {
     for (key, line) in DEFAULT_QUESTS {
         if env.config.flag(key) != Some(false) {
@@ -144,7 +153,7 @@ fn apply_quests(env: &mut Env) {
         .config
         .strings
         .iter()
-        .filter(|(name, _)| name.starts_with("quest"))
+        .filter(|(name, _)| is_quest_key(name))
         .map(|(_, value)| value.clone())
         .collect();
     for value in chosen {
