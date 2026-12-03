@@ -79,6 +79,13 @@ interface AllocationCounts {
   readonly total: number;
 }
 
+/** One selectable tree spec, item set, skill set, or config set. */
+interface NamedSetSummary {
+  /** Set ID. For tree specs, the 1-based position. */
+  readonly id: number;
+  readonly title: string;
+}
+
 /** Everything the UI shows about the active build. */
 interface BuildView {
   readonly game: Game;
@@ -103,6 +110,17 @@ interface BuildView {
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;
+  readonly tree_specs: readonly NamedSetSummary[];
+  /** 1-based position of the active tree spec. */
+  readonly active_spec: number;
+  readonly item_sets: readonly NamedSetSummary[];
+  readonly active_item_set: number;
+  /** Whether the active item set uses the second (swap) weapon set. */
+  readonly use_second_weapon_set: boolean;
+  readonly skill_sets: readonly NamedSetSummary[];
+  readonly active_skill_set: number;
+  readonly config_sets: readonly NamedSetSummary[];
+  readonly active_config_set: number;
   readonly can_undo: boolean;
   readonly can_redo: boolean;
 }
@@ -214,6 +232,13 @@ interface IpcClient {
   /** Sets the `PoE` 1 bandit and pantheon gods in one undoable edit. */
   setCharacterChoices: (input: SetCharacterChoicesInput) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
+  /** Selects the active tree spec by its 1-based position. */
+  setActiveSpec: (specIndex: number) => Promise<BuildView>;
+  setActiveItemSet: (setId: number) => Promise<BuildView>;
+  /** Selects the first or second weapon set of the active item set. */
+  setWeaponSwap: (useSecondWeaponSet: boolean) => Promise<BuildView>;
+  setActiveSkillSet: (setId: number) => Promise<BuildView>;
+  setActiveConfigSet: (setId: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
@@ -260,6 +285,7 @@ export type {
   IpcClient,
   ItemView,
   MasteryEffectView,
+  NamedSetSummary,
   NodeDiffPreview,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,

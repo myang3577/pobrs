@@ -1,3 +1,6 @@
+// The fixtures and the command list make this file long.
+/* oxlint-disable eslint/max-lines */
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
@@ -40,6 +43,10 @@ const VALID_IMPORT = {
 };
 
 const VALID_BUILD_VIEW = {
+  active_config_set: 1,
+  active_item_set: 1,
+  active_skill_set: 1,
+  active_spec: 1,
   allocated_nodes: [1],
   allocation_counts: { ascendancy: 0, points: 0, total: 1 },
   ascend_class_name: null,
@@ -48,9 +55,11 @@ const VALID_BUILD_VIEW = {
   can_undo: true,
   class_name: "Marauder",
   config: [],
+  config_sets: [{ id: 1, title: "Default" }],
   evaluated: true,
   flags: {},
   game: "poe1",
+  item_sets: [{ id: 1, title: "Default" }],
   items: [],
   level: 90,
   main_socket_group: 1,
@@ -58,9 +67,12 @@ const VALID_BUILD_VIEW = {
   notes: "",
   pantheon_major: null,
   pantheon_minor: null,
+  skill_sets: [{ id: 1, title: "Default" }],
   skills: [],
   stats: { Life: 100 },
   strings: {},
+  tree_specs: [{ id: 1, title: "Default" }],
+  use_second_weapon_set: false,
   warnings: [],
 };
 
@@ -168,6 +180,11 @@ describe("ipc client", () => {
     await client.setCharacterChoices({ bandit: "Oak" });
     await client.setCharacterChoices({ pantheonMajor: "None", pantheonMinor: "Gruthkul" });
     await client.setMainSocketGroup(2);
+    await client.setActiveSpec(2);
+    await client.setActiveItemSet(3);
+    await client.setWeaponSwap(true);
+    await client.setActiveSkillSet(4);
+    await client.setActiveConfigSet(5);
     await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
     await client.updateItemText("Ring 2", "Rarity: RARE\nUpdated Ring");
     await client.unequipSlot("Ring 2");
@@ -206,6 +223,11 @@ describe("ipc client", () => {
       ["set_character_choices", { bandit: "Oak" }],
       ["set_character_choices", { pantheonMajor: "None", pantheonMinor: "Gruthkul" }],
       ["set_main_socket_group", { mainSocketGroup: 2 }],
+      ["set_active_spec", { specIndex: 2 }],
+      ["set_active_item_set", { setId: 3 }],
+      ["set_weapon_swap", { useSecondWeaponSet: true }],
+      ["set_active_skill_set", { setId: 4 }],
+      ["set_active_config_set", { setId: 5 }],
       ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
       ["update_item_text", { rawText: "Rarity: RARE\nUpdated Ring", slot: "Ring 2" }],
       ["unequip_slot", { slot: "Ring 2" }],

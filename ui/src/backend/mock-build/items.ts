@@ -4,8 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, TreeGraphView } from "./types";
-import { isToggleableConsumableSlot } from "../header/game-metadata";
+import type { BuildView, TreeGraphView } from "../types";
+import { isToggleableConsumableSlot } from "../../header/game-metadata";
 
 function upsertBy<TEntry>(
   list: readonly TEntry[],

@@ -9,6 +9,10 @@ use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking, view_of};
 
+pub(crate) mod sets;
+#[cfg(test)]
+mod sets_tests;
+
 /// A config value sent by the UI.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]

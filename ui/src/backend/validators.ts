@@ -13,6 +13,7 @@ import type {
   GameInfo,
   GemView,
   ItemView,
+  NamedSetSummary,
   SkillGroupView,
 } from "./types";
 import {
@@ -143,9 +144,24 @@ function parseAllocationCounts(value: unknown, command: string): AllocationCount
   };
 }
 
+function parseSetSummaries(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): readonly NamedSetSummary[] {
+  return expectArray(obj, key, command).map((entry, idx) => {
+    const set = expectRecord(entry, command, `${key}[${idx}]`);
+    return { id: expectNumber(set, "id", command), title: expectString(set, "title", command) };
+  });
+}
+
 function parseBuildView(value: unknown, command: string): BuildView {
   const obj = expectRecord(value, command, "response");
   return {
+    active_config_set: expectNumber(obj, "active_config_set", command),
+    active_item_set: expectNumber(obj, "active_item_set", command),
+    active_skill_set: expectNumber(obj, "active_skill_set", command),
+    active_spec: expectNumber(obj, "active_spec", command),
     allocated_nodes: parseNumberArray(obj, "allocated_nodes", command),
     allocation_counts: parseAllocationCounts(obj["allocation_counts"], command),
     ascend_class_name: expectNullableString(obj, "ascend_class_name", command),
@@ -156,9 +172,11 @@ function parseBuildView(value: unknown, command: string): BuildView {
     config: expectArray(obj, "config", command).map((entry, idx) =>
       parseConfigView(entry, command, idx),
     ),
+    config_sets: parseSetSummaries(obj, "config_sets", command),
     evaluated: expectBoolean(obj, "evaluated", command),
     flags: parseBooleanMap(obj, "flags", command),
     game: parseGameValue(obj["game"], command, "game"),
+    item_sets: parseSetSummaries(obj, "item_sets", command),
     items: expectArray(obj, "items", command).map((entry, idx) =>
       parseItemView(entry, command, idx),
     ),
@@ -168,11 +186,14 @@ function parseBuildView(value: unknown, command: string): BuildView {
     notes: expectString(obj, "notes", command),
     pantheon_major: expectNullableString(obj, "pantheon_major", command),
     pantheon_minor: expectNullableString(obj, "pantheon_minor", command),
+    skill_sets: parseSetSummaries(obj, "skill_sets", command),
     skills: expectArray(obj, "skills", command).map((entry, idx) =>
       parseSkillGroupView(entry, command, idx),
     ),
     stats: parseStatMap(obj, "stats", command),
     strings: parseStringMap(obj, "strings", command),
+    tree_specs: parseSetSummaries(obj, "tree_specs", command),
+    use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
     warnings: parseStringArray(obj, "warnings", command),
   };
 }

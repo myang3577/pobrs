@@ -12,6 +12,8 @@ import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
 import { ItemEditor } from "./items/ItemEditor";
 import { ItemList } from "./items/ItemList";
 import type { JSX } from "react";
+import { SetSelector } from "./SetSelector";
+import { WeaponSwapToggle } from "./items/WeaponSwapToggle";
 import { useState } from "react";
 
 interface ItemsTabProps {
@@ -27,6 +29,21 @@ function ItemsTab({ build, game, edits }: ItemsTabProps): JSX.Element {
   const selected = items.find((item) => item.slot === slot) ?? items[0];
   return (
     <section aria-label="Items" className="tab-panel">
+      <div className="set-controls">
+        <SetSelector
+          label="Item Set"
+          sets={build?.item_sets ?? []}
+          active={build?.active_item_set ?? 1}
+          onSelect={edits.handleSetActiveItemSet}
+        />
+        {build !== undefined && (
+          <WeaponSwapToggle
+            useSecondWeaponSet={build.use_second_weapon_set}
+            disabled={false}
+            onToggle={edits.handleSetWeaponSwap}
+          />
+        )}
+      </div>
       <EquipCustomItemForm
         game={game}
         canEdit={build !== undefined}

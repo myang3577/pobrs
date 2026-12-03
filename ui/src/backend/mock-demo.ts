@@ -7,6 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { BLANK_SETS, DEMO_SETS } from "./mock-build/sets";
 import type {
   BuildView,
   Game,
@@ -163,6 +164,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     stats: evaluated ? stats : {},
     strings: evaluated ? { MainSkillName: "Cleave" } : {},
     warnings: [],
+    ...DEMO_SETS,
   };
 }
 
@@ -181,6 +183,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     mastery_effects: {},
     notes: "",
     skills: [],
+    ...BLANK_SETS,
   };
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }

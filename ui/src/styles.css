@@ -741,3 +741,16 @@ button.danger {
   padding: 0.1rem 0.45rem;
   font-size: 0.85rem;
 }
+
+.set-controls,
+.weapon-swap {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.set-selector {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+}

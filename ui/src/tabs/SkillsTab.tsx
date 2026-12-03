@@ -1,6 +1,9 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-array-as-prop */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -8,6 +11,7 @@ import type { BuildView, Game } from "../backend/types";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
+import { SetSelector } from "./SetSelector";
 import { SkillGroupCard } from "./skills/SkillGroupCard";
 import { withKeys } from "./with-keys";
 
@@ -22,6 +26,12 @@ function SkillsTab({ build, game, edits }: SkillsTabProps): JSX.Element {
   const groups = build?.skills ?? [];
   return (
     <section aria-label="Skills" className="tab-panel">
+      <SetSelector
+        label="Skill Set"
+        sets={build?.skill_sets ?? []}
+        active={build?.active_skill_set ?? 1}
+        onSelect={edits.handleSetActiveSkillSet}
+      />
       <AddSkillGroupForm
         game={game}
         canEdit={build !== undefined}

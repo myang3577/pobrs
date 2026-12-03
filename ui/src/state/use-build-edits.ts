@@ -28,6 +28,11 @@ interface BuildEdits {
   readonly handlePreviewNode: (nodeId: number) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
+  readonly handleSetActiveConfigSet: (setId: number) => Promise<boolean>;
+  readonly handleSetActiveItemSet: (setId: number) => Promise<boolean>;
+  readonly handleSetActiveSkillSet: (setId: number) => Promise<boolean>;
+  readonly handleSetActiveSpec: (specIndex: number) => Promise<boolean>;
+  readonly handleSetWeaponSwap: (useSecondWeaponSet: boolean) => Promise<boolean>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
   readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
@@ -151,6 +156,10 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
       handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
+      handleSetActiveConfigSet: async (setId) => edit(async () => client.setActiveConfigSet(setId)),
+      handleSetActiveItemSet: async (setId) => edit(async () => client.setActiveItemSet(setId)),
+      handleSetActiveSkillSet: async (setId) => edit(async () => client.setActiveSkillSet(setId)),
+      handleSetActiveSpec: async (specIndex) => edit(async () => client.setActiveSpec(specIndex)),
       handleSetBuildHeader: async (input) => edit(async () => client.setBuildHeader(input)),
       handleSetCharacterChoices: async (input) =>
         edit(async () => client.setCharacterChoices(input)),
@@ -161,6 +170,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setMasteryEffect(nodeId, effectId)),
       handleSetSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
         edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps)),
+      handleSetWeaponSwap: async (useSecond) => edit(async () => client.setWeaponSwap(useSecond)),
       handleToggleFlask: async (slot) => edit(async () => client.toggleFlask(slot)),
       handleToggleGem: async (groupIndex, gemIndex) =>
         edit(async () => client.toggleGem(groupIndex, gemIndex)),

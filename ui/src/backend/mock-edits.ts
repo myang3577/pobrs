@@ -16,7 +16,7 @@ import type {
 } from "./types";
 import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
 import type { ChoiceOption } from "../header/game-metadata";
-import { upsertBy } from "./mock-items";
+import { upsertBy } from "./mock-build/items";
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
   if (game !== "poe1" || bandit === null) {
