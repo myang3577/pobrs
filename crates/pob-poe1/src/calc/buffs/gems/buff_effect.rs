@@ -39,3 +39,34 @@ pub(in crate::calc::buffs) fn buff_scale(
         + skill_db.sum(ModType::Inc, &[specific.as_str()], cfg);
     ((1.0 + inc / 100.0) * store.more(&BUFF_EFFECT[..2], &store_cfg)).max(0.0)
 }
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+
+    use super::buff_scale;
+
+    fn db(mods: &[(&str, ModType, f64)]) -> ModDB<'static> {
+        let mut db = ModDB::new();
+        for (name, mod_type, value) in mods {
+            db.add_mod(Mod::number(name, *mod_type, *value));
+        }
+        db
+    }
+
+    #[test]
+    fn buff_that_a_support_created_first_scales_with_the_player_only() {
+        let player = db(&[("BuffEffect", ModType::Inc, 20.0)]);
+        let skill = db(&[
+            ("BuffEffect", ModType::Inc, 50.0),
+            ("ExampleBuffEffect", ModType::Inc, 10.0),
+        ]);
+        let cfg = EvalConfig::default();
+        // The active skill buff reads the skill: 50 + the named effect 10.
+        let own = buff_scale(&player, &skill, &cfg, "Example Buff", true);
+        assert!((own - 1.6).abs() < 1e-9);
+        // A support-first buff reads the player: 20 + the named effect 10.
+        let support_first = buff_scale(&player, &skill, &cfg, "Example Buff", false);
+        assert!((support_first - 1.3).abs() < 1e-9);
+    }
+}
