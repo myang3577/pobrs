@@ -143,6 +143,32 @@ fn parity_wordings_parse_like_upstream() {
         ),
         ("Immune to Hinder", "HinderImmune"),
         ("Immune to Maim", "MaimImmune"),
+        ("Culling Strike", "CanCull"),
+        ("10 Life gained when you Block", "LifeOnBlock"),
+        (
+            "40% increased Elemental Damage with Attack Skills during any Flask Effect",
+            "ElementalDamage",
+        ),
+        ("Cannot Leech Mana", "CannotLeechMana"),
+        ("Cannot Leech Life", "CannotLeechLife"),
+        (
+            "40% increased Endurance, Frenzy and Power Charge Duration",
+            "PowerChargesDuration",
+        ),
+        (
+            "35% reduced Effect of Non-Damaging Ailments on you",
+            "SelfChillEffect",
+        ),
+        (
+            "48% reduced Duration of Bleeding on You",
+            "SelfBleedDuration",
+        ),
+        ("20% increased Minion Duration", "Duration"),
+        ("115% increased Culling Strike Threshold", "CullPercent"),
+        (
+            "Regenerate 5.0% of maximum Runic Ward per second during Effect",
+            "WardRegenPercent",
+        ),
         ("No inherent loss of rage", "InherentRageLossIsPrevented"),
         (
             "Inherent Rage loss starts 1 second later",

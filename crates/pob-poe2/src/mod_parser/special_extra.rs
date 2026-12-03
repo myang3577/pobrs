@@ -479,6 +479,17 @@ fn parse_cooldown_not_consume(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses `#% increased Minion Duration` (`ModParser.lua:648`).
+fn parse_minion_duration(lower: &str) -> Option<ParseResult> {
+    let amount = number(lower.strip_suffix(" increased minion duration")?)?;
+    Some(parsed(vec![
+        Mod::number("Duration", ModType::Inc, amount).with_tag(ModTag::SkillType {
+            skill_type: skill_type_id("CreatesMinion"),
+            neg: false,
+        }),
+    ]))
+}
+
 /// Parses the lines of the real-build parser gaps. Returns `None` for other lines.
 pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
     parse_gain_as_extra(lower)
@@ -503,6 +514,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_you_and_allies_presence(lower))
         .or_else(|| parse_str_req_armour(lower))
         .or_else(|| parse_cooldown_not_consume(lower))
+        .or_else(|| parse_minion_duration(lower))
         .or_else(|| super::wordings::parse_wording(lower))
         .or_else(|| super::cost::parse_cost_wording(lower))
         .or_else(|| super::projectiles::parse_projectile_line(lower))

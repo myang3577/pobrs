@@ -157,6 +157,7 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("ailment threshold", n(&["AilmentThreshold"])),
     ("elemental ailment threshold", n(&["AilmentThreshold"])),
     ("stun threshold", n(&["StunThreshold"])),
+    ("culling strike threshold", n(&["CullPercent"])),
     (
         "ailment and stun threshold",
         n(&["StunThreshold", "AilmentThreshold"]),
@@ -365,6 +366,28 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         ]),
     ),
     ("skill effect duration", n(&["Duration"])),
+    ("power charge duration", n(&["PowerChargesDuration"])),
+    ("frenzy charge duration", n(&["FrenzyChargesDuration"])),
+    (
+        "endurance charge duration",
+        n(&["EnduranceChargesDuration"]),
+    ),
+    (
+        "endurance, frenzy and power charge duration",
+        n(&[
+            "PowerChargesDuration",
+            "FrenzyChargesDuration",
+            "EnduranceChargesDuration",
+        ]),
+    ),
+    ("charge duration", n(&["ChargeDuration"])),
+    ("duration of ailments on you", n(&["SelfAilmentDuration"])),
+    ("duration of bleeding on you", n(&["SelfBleedDuration"])),
+    ("magnitude of bleeding on you", n(&["SelfBleedEffect"])),
+    (
+        "effect of non-damaging ailments on you",
+        n(&["SelfChillEffect", "SelfFreezeEffect", "SelfShockEffect"]),
+    ),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
     ("light radius", n(&["LightRadius"])),
     ("electrocute buildup", n(&["EnemyElectrocuteBuildup"])),

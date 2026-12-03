@@ -159,6 +159,13 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Flags(&["CannotRecoverLifeOutsideLeech", "NoLifeRegen"]),
     ),
     ("cannot be stunned", Special::Flags(&["StunImmune"])),
+    ("culling strike", Special::Flags(&["CanCull"])),
+    ("cannot leech life", Special::Flags(&["CannotLeechLife"])),
+    (
+        "# life gained when you block",
+        Special::Base(&["LifeOnBlock"]),
+    ),
+    ("cannot leech mana", Special::Flags(&["CannotLeechMana"])),
     (
         "increases and reductions to projectile speed also apply to damage with bows",
         Special::Flags(&["ProjectileSpeedAppliesToBowDamage"]),
