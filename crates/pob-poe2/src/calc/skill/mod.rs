@@ -24,7 +24,8 @@ pub(super) use forms::apply_form;
 pub(super) use legacy_groups::with_adopted_legacy_groups;
 use supports::support_gem_bonuses;
 pub(super) use supports::{
-    gem_level, link_supports, with_global_quality, without_granted_corruption,
+    gem_level, link_supports, with_alt_quality_stats, with_global_quality,
+    without_granted_corruption,
 };
 
 /// The skill that the build marks as main skill, with the gems of its socket group.

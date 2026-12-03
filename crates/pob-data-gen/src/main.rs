@@ -96,6 +96,11 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
             .iter()
             .filter(|s| !s.quality_stats.is_empty())
             .count(),
+        "skills_with_alt_quality_stats": data
+            .skills
+            .iter()
+            .filter(|s| !s.alt_quality_stats.is_empty())
+            .count(),
         "bases_with_spirit": data.bases.iter().filter(|b| b.spirit.is_some()).count(),
         "bases_with_charm_limit": data.bases.iter().filter(|b| b.charm_limit.is_some()).count(),
         "bases_with_quality": data.bases.iter().filter(|b| b.quality.is_some()).count(),

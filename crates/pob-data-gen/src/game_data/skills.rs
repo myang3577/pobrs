@@ -176,6 +176,10 @@ pub struct SkillDef {
     /// Stats that gem quality adds, in upstream order.
     #[serde(default)]
     pub quality_stats: Vec<QualityStatDef>,
+    /// Upstream `altQualityStats` (`PoE 2`): the stats that quality adds instead of or besides
+    /// [`SkillDef::quality_stats`] when the build has `GemlingQuality`.
+    #[serde(default)]
+    pub alt_quality_stats: Vec<QualityStatDef>,
     /// Stat sets of the skill. Never empty.
     pub stat_sets: Vec<StatSetDef>,
     /// Upstream `baseMods` of the granted effect (`PoE 1`): fixed modifiers added to the skill,
