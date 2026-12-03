@@ -34,7 +34,9 @@ fn mod_mult_full(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
 
 /// Emits secondary offence outputs (`AoE`, range, projectiles, buildups, and spell hit extras).
 pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
-    if inp.setup.types.contains("Buff") {
+    // Buff attacks like Herald of Thunder cannot hit with the weapon, so upstream stops before
+    // these outputs (`skillFlags.disable`). Other buff skills still emit them with zero values.
+    if inp.setup.types.contains("Buff") && inp.setup.types.contains("Attack") {
         return;
     }
     let _ = inp.comb.dps_multiplier;

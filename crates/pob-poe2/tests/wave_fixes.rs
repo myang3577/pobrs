@@ -4,6 +4,7 @@ mod common;
 
 mod wave_fixes {
     mod p1_fixes;
+    mod p61_fixes;
     mod phase4 {
         mod p53_fixes;
         mod p56_fixes;

@@ -409,6 +409,11 @@ fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillS
         return;
     };
     let source = format!("Skill:{}", support.id);
+    if let Some(mana_mult) = lvl.mana_multiplier {
+        setup.mods.push(
+            Mod::number("SupportManaMultiplier", ModType::More, mana_mult).with_source(&source),
+        );
+    }
     if let Some(res_mult) = lvl.reservation.get("reservationMultiplier").copied() {
         setup.mods.push(
             Mod::number("ReservationMultiplier", ModType::More, res_mult).with_source(&source),
