@@ -240,14 +240,11 @@ function codec.encode_mod_list(list)
 		end
 	end
 	for _, entry in ipairs(list or {}) do
-		if entry.name then
-			add(entry)
-		else
-			-- One nested level of mods, as in upstream `Data.lua` `processMod` handling.
-			for _, mod in ipairs(entry) do
-				add(mod)
-			end
+		-- Upstream `ModList:AddList` adds each entry as a mod and does not expand nested groups.
+		if not entry.name then
+			error("nested baseMods group is not supported")
 		end
+		add(entry)
 	end
 	if #mods == 0 then
 		return nil, 0

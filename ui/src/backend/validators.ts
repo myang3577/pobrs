@@ -123,6 +123,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     include_in_full_dps: expectBoolean(obj, "include_in_full_dps", command),
     label: expectNullableString(obj, "label", command),
     slot: expectNullableString(obj, "slot", command),
+    source: expectNullableString(obj, "source", command),
   };
 }
 

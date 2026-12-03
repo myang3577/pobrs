@@ -195,6 +195,7 @@ describe("gem and item editing", () => {
           include_in_full_dps: false,
           label: null,
           slot: null,
+          source: null,
         },
       ],
     };

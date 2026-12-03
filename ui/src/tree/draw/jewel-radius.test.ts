@@ -99,7 +99,7 @@ describe(jewelRings, () => {
     expect(jewelRings("poe2", BY_ID, new Map(), 1)).toHaveLength(4);
   });
 
-  it("uses the jewel radius of a hovered socket and keeps other jewel rings", () => {
+  it("draws every fixed ring on a hovered socket with a jewel and keeps other jewel rings", () => {
     const rings = jewelRings(
       "poe1",
       BY_ID,
@@ -110,8 +110,8 @@ describe(jewelRings, () => {
       1,
     );
     expect(rings).toStrictEqual([
-      { hovered: true, nodeId: 1, radius: 960 },
       { hovered: false, nodeId: 2, radius: 2400 },
+      ...fixedRadii("poe1").map((radius) => ({ hovered: true, nodeId: 1, radius })),
     ]);
   });
 

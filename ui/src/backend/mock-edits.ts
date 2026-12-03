@@ -122,6 +122,7 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     include_in_full_dps: false,
     label: normalizeOptional(label),
     slot: normalizeOptional(slot),
+    source: null,
   };
   return { ...build, skills: [...build.skills, nextGroup] };
 }

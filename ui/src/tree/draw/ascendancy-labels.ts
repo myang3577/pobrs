@@ -4,6 +4,9 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import type { Size, ViewTransform } from "../tree-geometry";
 import type { TreeNodeView } from "../../backend/types";
 import { project } from "../tree-geometry";
@@ -42,14 +45,65 @@ function computeLabels(nodes: readonly TreeNodeView[]): readonly AscendancyLabel
 
 const labelCache = new WeakMap<readonly TreeNodeView[], readonly AscendancyLabel[]>();
 
-/** The name and the centroid of the nodes of each ascendancy, in first-seen order. */
-function ascendancyLabels(nodes: readonly TreeNodeView[]): readonly AscendancyLabel[] {
+/** Centroids closer than this, in tree units, would draw their names over each other. */
+const OVERLAP_DISTANCE = 150;
+
+/** The names of the ascendancies that have an allocated node. */
+function activeAscendancies(
+  allocated: ReadonlySet<number>,
+  nodeById: ReadonlyMap<number, TreeNodeView>,
+): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const id of allocated) {
+    const name = nodeById.get(id)?.ascendancy_name;
+    if (name !== null && name !== undefined) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
+function overlaps(left: AscendancyLabel, right: AscendancyLabel): boolean {
+  return Math.hypot(left.x - right.x, left.y - right.y) < OVERLAP_DISTANCE;
+}
+
+/**
+ * Keeps one name of each group of overlapping names. The `PoE` 2 tree has replacement
+ * ascendancies, such as `Lich` and `Abyssal Lich`, that share a centroid. An active ascendancy
+ * wins, then the shorter (base) name, then the first-seen one.
+ */
+function dropOverlapping(
+  labels: readonly AscendancyLabel[],
+  active: ReadonlySet<string>,
+): readonly AscendancyLabel[] {
+  const ranked = labels.toSorted(
+    (left, right) =>
+      Number(active.has(right.name)) - Number(active.has(left.name)) ||
+      left.name.length - right.name.length,
+  );
+  const kept: AscendancyLabel[] = [];
+  for (const label of ranked) {
+    if (!kept.some((other) => overlaps(other, label))) {
+      kept.push(label);
+    }
+  }
+  return labels.filter((label) => kept.includes(label));
+}
+
+/**
+ * The name and the centroid of the nodes of each ascendancy, in first-seen order. Of overlapping
+ * names, only one stays: the name of an `active` ascendancy, else the shorter one.
+ */
+function ascendancyLabels(
+  nodes: readonly TreeNodeView[],
+  active: ReadonlySet<string>,
+): readonly AscendancyLabel[] {
   let labels = labelCache.get(nodes);
   if (labels === undefined) {
     labels = computeLabels(nodes);
     labelCache.set(nodes, labels);
   }
-  return labels;
+  return dropOverlapping(labels, active);
 }
 
 const LABEL_COLOR = "rgba(200, 205, 214, 0.35)";
@@ -92,4 +146,4 @@ function drawAscendancyLabels(
   ctx.restore();
 }
 
-export { ascendancyLabels, drawAscendancyLabels };
+export { activeAscendancies, ascendancyLabels, drawAscendancyLabels };

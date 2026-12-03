@@ -7,10 +7,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { TreeArcView, TreeGraphView, TreeNodeView } from "../../backend/types";
+import { activeAscendancies, ascendancyLabels } from "./ascendancy-labels";
 import { describe, expect, it } from "vitest";
 import type { FakeCanvas } from "../../testing/fake-canvas";
 import type { ViewTransform } from "../tree-geometry";
-import { ascendancyLabels } from "./ascendancy-labels";
 import { drawTree } from "./tree-draw";
 import { installFakeCanvas } from "../../testing/fake-canvas";
 import { isEdgeVisible } from "./edge-cull";
@@ -110,10 +110,29 @@ describe("ascendancy labels", () => {
   ];
 
   it("puts each name at the centroid of its nodes", () => {
-    expect(ascendancyLabels(nodes)).toStrictEqual([
+    expect(ascendancyLabels(nodes, new Set())).toStrictEqual([
       { name: "Juggernaut", x: 200, y: 300 },
       { name: "Berserker", x: -50, y: 0 },
     ]);
+  });
+
+  it("keeps the shorter of two overlapping names, or the active one", () => {
+    const lich = [
+      node(1, { ascendancyName: "Abyssal Lich", x: 1000, y: 1000 }),
+      node(2, { ascendancyName: "Lich", x: 1010, y: 990 }),
+      node(3, { ascendancyName: "Berserker", x: -50, y: 0 }),
+    ];
+    expect(ascendancyLabels(lich, new Set()).map((label) => label.name)).toStrictEqual([
+      "Lich",
+      "Berserker",
+    ]);
+    expect(
+      ascendancyLabels(lich, new Set(["Abyssal Lich"])).map((label) => label.name),
+    ).toStrictEqual(["Abyssal Lich", "Berserker"]);
+    const byId = new Map(lich.map((entry) => [entry.id, entry]));
+    expect(activeAscendancies(new Set([1, 3]), byId)).toStrictEqual(
+      new Set(["Abyssal Lich", "Berserker"]),
+    );
   });
 
   it("draws the names at the projected centroid", () => {

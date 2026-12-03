@@ -42,6 +42,9 @@ pub struct SkillGroupView {
     pub label: Option<String>,
     /// Imbued support gem name (`PoE` 1).
     pub imbued_support: Option<String>,
+    /// Source of a generated group, for example `Item:10:Name`. Item groups cannot have an imbued
+    /// support.
+    pub source: Option<String>,
     /// Gems in file order.
     pub gems: Vec<GemView>,
 }
@@ -172,6 +175,7 @@ fn skill_group_view(group: &SkillGroup) -> SkillGroupView {
         slot: group.slot.clone(),
         label: group.label.clone(),
         imbued_support: group.imbued_support.clone(),
+        source: group.source.clone(),
         gems: group.gems.iter().map(gem_view).collect(),
     }
 }

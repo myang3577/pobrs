@@ -198,6 +198,21 @@ fn detects_magic_jewels_by_the_single_name_line() {
 }
 
 #[test]
+fn rejects_magic_flasks_and_charms_with_jewel_base_words() {
+    assert!(!is_jewel_text(
+        "Rarity: MAGIC\nExperimenter's Ruby Flask of Heat"
+    ));
+    assert!(!is_jewel_text("Rarity: MAGIC\nSapphire Charm of the Lynx"));
+    assert!(!is_jewel_text("Rarity: MAGIC\nEmerald Amulet of the Fox"));
+    assert!(!is_jewel_text(
+        "Item Class: Utility Flasks\nRarity: MAGIC\nRuby Flask of Heat\n+1 Jewel"
+    ));
+    assert!(!is_jewel_text(
+        "Item Class: Utility Flasks\nRarity: RARE\nDoom Flask\nRuby"
+    ));
+}
+
+#[test]
 fn sockets_magic_jewels() -> TestResult {
     let mut state = socket_state()?;
     for id in [5, 6, 7, 8] {

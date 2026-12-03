@@ -66,8 +66,8 @@ function socketRadii(
 }
 
 /**
- * The rings to draw: one for each socket with a radius jewel. A hovered socket without one shows
- * every fixed radius of the game, like upstream `PassiveTreeView.lua`.
+ * The rings to draw: one for each socket with a radius jewel. A hovered socket, empty or not, shows
+ * every fixed radius of the game instead, like upstream `PassiveTreeView.lua`.
  */
 function jewelRings(
   game: Game,
@@ -76,10 +76,13 @@ function jewelRings(
   hoverId: number | undefined,
 ): readonly JewelRing[] {
   const rings: JewelRing[] = [];
+  const hoversSocket = hoverId !== undefined && nodeById.get(hoverId)?.kind === "socket";
   for (const [nodeId, radius] of radii) {
-    rings.push({ hovered: nodeId === hoverId, nodeId, radius });
+    if (!hoversSocket || nodeId !== hoverId) {
+      rings.push({ hovered: false, nodeId, radius });
+    }
   }
-  if (hoverId !== undefined && nodeById.get(hoverId)?.kind === "socket" && !radii.has(hoverId)) {
+  if (hoversSocket) {
     for (const radius of fixedRadii(game)) {
       rings.push({ hovered: true, nodeId: hoverId, radius });
     }

@@ -19,6 +19,8 @@ interface ImbuedSupportFieldProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly imbuedSupport: string | null;
+  /** Another group in the same slot holds an imbued support, so this group cannot set one. */
+  readonly blocked: boolean;
   /** Support gems fill the suggestions. The field also takes a name that is not listed. */
   readonly gems: GameList<GemOption>;
   readonly onSetImbuedSupport: (
@@ -36,11 +38,20 @@ function optionalName(value: string): string | null {
   return name;
 }
 
+/** Tooltip that explains why the control is disabled. */
+function blockedTitle(blocked: boolean): string | undefined {
+  if (blocked) {
+    return "Another skill group in this slot already has an imbued support";
+  }
+  return undefined;
+}
+
 /** Imbued Support control of a slotted PoE 1 skill group: view, set, or clear the gem name. */
 function ImbuedSupportField({
   groupIndex,
   groupTitle,
   imbuedSupport,
+  blocked,
   gems,
   onSetImbuedSupport,
 }: ImbuedSupportFieldProps): JSX.Element {
@@ -70,6 +81,8 @@ function ImbuedSupportField({
           type="text"
           list={listId}
           value={value}
+          disabled={blocked}
+          title={blockedTitle(blocked)}
           aria-label={`Imbued support of ${groupTitle}`}
           placeholder="None"
           onChange={(event) => {
@@ -85,7 +98,7 @@ function ImbuedSupportField({
       <button
         type="submit"
         aria-label={`Set imbued support of ${groupTitle}`}
-        disabled={value.trim() === (imbuedSupport ?? "")}
+        disabled={blocked || value.trim() === (imbuedSupport ?? "")}
       >
         Set
       </button>
