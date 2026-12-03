@@ -41,7 +41,7 @@ fn speed(
     repeats: f64,
 ) -> (f64, f64, f64) {
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
-    let more = db.more(&["Speed"], cfg) * skill.speed_more();
+    let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
     let base_time = skill.base_time(env);
     if base_time <= 0.0 {
@@ -49,10 +49,12 @@ fn speed(
     }
     let raw_rate = 1.0
         / (base_time / rate + db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg));
-    let cast_rate = if skill.is_attack() {
-        raw_rate
-    } else {
+    // Totems, traps, mines, and triggered skills ignore the action speed of the player.
+    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
+    let cast_rate = if self_cast {
         raw_rate * action
+    } else {
+        raw_rate
     };
     let mut final_speed = cast_rate;
     if let Some(cd) = cooldown.filter(|c| *c > 0.0) {
@@ -200,7 +202,12 @@ fn hit_pass(
 /// Combines the off hand pass into the main hand stats (`combineStat` in `CalcOffence`): hit and
 /// critical stats average, speed is the harmonic mean, and damage alternates between the hands
 /// unless the skill hits with both at once.
-fn combine_hands(out: &mut Poe1CalcOutput, off: &Poe1CalcOutput, double_hits: bool) {
+fn combine_hands(
+    out: &mut Poe1CalcOutput,
+    off: &Poe1CalcOutput,
+    double_hits: bool,
+    off_hand_speed: bool,
+) {
     for stat in [
         "AccuracyHitChance",
         "HitChance",
@@ -211,7 +218,9 @@ fn combine_hands(out: &mut Poe1CalcOutput, off: &Poe1CalcOutput, double_hits: bo
         out.set(stat, f64::midpoint(out.stat(stat), off.stat(stat)));
     }
     let (main_speed, off_speed) = (out.stat("Speed"), off.stat("Speed"));
-    let speed = if main_speed == 0.0 || off_speed == 0.0 {
+    let speed = if off_hand_speed {
+        off_speed
+    } else if main_speed == 0.0 || off_speed == 0.0 {
         0.0
     } else {
         2.0 / (1.0 / main_speed + 1.0 / off_speed)
@@ -300,7 +309,12 @@ fn calculate_skill(
         let mut off_db = off_skill.mod_db(env);
         hit_pass(env, off_skill, &mut off_db, &off_skill.config(), &mut off);
         let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
-        combine_hands(out, &off, double_hits);
+        combine_hands(
+            out,
+            &off,
+            double_hits,
+            db.flag(&["UseOffhandAttackSpeed"], &cfg),
+        );
     }
     costs::per_second(&db, &cfg, timing.repeats, timing.cooldown, out);
     let total_dps = out.stat("TotalDPS");

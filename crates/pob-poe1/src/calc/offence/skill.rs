@@ -412,8 +412,8 @@ impl<'a> MainSkill<'a> {
         }
     }
 
-    /// Extra attack speed from the gem level, as a `MORE` multiplier.
-    pub(super) fn speed_more(&self) -> f64 {
+    /// Gem level multiplier of the weapon attack rate (`skillData.attackSpeedMultiplier`).
+    fn attack_rate_multiplier(&self) -> f64 {
         let percent = self
             .level
             .and_then(|l| l.attack_speed_multiplier)
@@ -445,7 +445,9 @@ impl<'a> MainSkill<'a> {
     /// Time of one use at the base rate, in seconds.
     pub(super) fn base_time(&self, _env: &Env<'_>) -> f64 {
         if self.is_attack() {
-            self.weapon.as_ref().map_or(0.0, |w| 1.0 / w.attack_rate)
+            self.weapon.as_ref().map_or(0.0, |w| {
+                1.0 / (w.attack_rate * self.attack_rate_multiplier())
+            })
         } else {
             self.skill.cast_time.unwrap_or(0.0)
         }
