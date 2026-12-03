@@ -27,6 +27,8 @@ const AURA_NON_CURSE: &[TagSpec] = &[
 ];
 const NON_CURSE: &[TagSpec] = &[TagSpec::NotSkill(skill_type::APPLIES_CURSE)];
 const AURA: &[TagSpec] = &[TagSpec::Skill(skill_type::AURA)];
+const GOLEM: &[TagSpec] = &[TagSpec::Skill(skill_type::GOLEM)];
+const HERALD: &[TagSpec] = &[TagSpec::Skill(skill_type::HERALD)];
 
 /// Names for attributes, life, mana, and reservation.
 pub(super) static RESOURCE_NAMES: &[N] = &[
@@ -329,6 +331,8 @@ pub(super) static UTILITY_NAMES: &[N] = &[
     )
     .tags(AURA_NON_CURSE),
     N::new("effect of non-curse auras", &["AuraEffect"]).tags(NON_CURSE),
+    N::new("effect of buffs granted by your golems", &["BuffEffect"]).tags(GOLEM),
+    N::new("effect of herald buffs on you", &["BuffEffect"]).tags(HERALD),
     N::new("effect of auras on you", &["AuraEffectOnSelf"]),
     N::new("maximum power charges", &["PowerChargesMax"]),
     N::new("minimum power charges", &["PowerChargesMin"]),

@@ -165,3 +165,22 @@ fn staff_socket_colour_lines_need_both_sockets_and_a_staff() {
             .any(|t| matches!(t, ModTag::Condition { var, .. } if var == "UsingStaff"))
     );
 }
+
+#[test]
+fn golem_and_herald_buff_effect_lines_scale_buffs_of_their_skill_type() {
+    for (line, skill_type) in [
+        ("20% increased Effect of Buffs granted by your Golems", 51),
+        ("66% increased Effect of Herald Buffs on you", 52),
+    ] {
+        let result = parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        let m = &result.mods[0];
+        assert_eq!((m.name.as_str(), m.mod_type), ("BuffEffect", ModType::Inc));
+        assert!(
+            m.tags.iter().any(
+                |t| matches!(t, ModTag::SkillType { skill_type: s, neg: false } if *s == skill_type)
+            ),
+            "{line}"
+        );
+    }
+}
