@@ -36,6 +36,31 @@ fn add_bonus(env: &mut Env<'_>, m: Mod, source: &str) {
     env.db.add_mod(m.with_source(source));
 }
 
+/// Sets the conditions that compare attributes (`CalcPerform.lua:439-448`).
+fn attribute_conditions(env: &mut Env<'_>, out: &Poe1CalcOutput) {
+    let (str, dex, int) = (out.stat("Str"), out.stat("Dex"), out.stat("Int"));
+    let state = &mut env.db.state;
+    for (name, higher) in [
+        ("DexHigherThanInt", dex > int),
+        ("StrHigherThanInt", str > int),
+        ("IntHigherThanDex", int > dex),
+        ("StrHigherThanDex", str > dex),
+        ("IntHigherThanStr", int > str),
+        ("DexHigherThanStr", dex > str),
+        ("StrHighestAttribute", str >= dex && str >= int),
+        ("IntHighestAttribute", int >= str && int >= dex),
+        ("DexHighestAttribute", dex >= str && dex >= int),
+    ] {
+        state.set_condition(name, higher);
+    }
+    let mut sorted = [str, dex, int];
+    sorted.sort_by(f64::total_cmp);
+    state.set_condition(
+        "TwoHighestAttributesEqual",
+        (sorted[1] - sorted[2]).abs() < f64::EPSILON,
+    );
+}
+
 /// Calculates attributes and adds their inherent bonuses (`doActorAttribsConditions`).
 fn attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     for name in ATTRIBUTES {
@@ -47,6 +72,7 @@ fn attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         "TotalAttr",
         ATTRIBUTES.iter().map(|name| out.stat(name)).sum(),
     );
+    attribute_conditions(env, out);
     if flag(env, "NoAttributeBonuses") {
         return;
     }

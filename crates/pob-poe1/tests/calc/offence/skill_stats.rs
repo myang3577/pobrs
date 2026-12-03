@@ -273,3 +273,24 @@ fn luck_variants_and_every_sixth_spell_crit_parse_from_item_text() -> TestResult
     assert!((out.stat("CritChance") - (5.0 * 36.0 + 100.0) / 6.0).abs() < 1e-9);
     Ok(())
 }
+
+#[test]
+fn always_critical_override_ignores_other_critical_strike_chance_modifiers() -> TestResult {
+    let out = spell_crit(&[
+        r#"<Input name="customMods" string="+10% to Global Critical Strike Chance&#10;Your Hits are always Critical Strikes"/>"#,
+    ])?;
+    assert_eq!(out.stat("PreEffectiveCritChance"), 100.0);
+    assert_eq!(out.stat("CritChance"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn critical_strike_chance_scales_with_the_lower_of_strength_and_intelligence() -> TestResult {
+    let out = spell_crit(&[
+        r#"<Input name="customMods" string="+50% to Global Critical Strike Chance&#10;1% increased Critical Strike Chance per point of Strength or Intelligence, whichever is lower"/>"#,
+    ])?;
+    let lower = out.stat("Str").min(out.stat("Int"));
+    assert!(lower > 0.0);
+    assert!((out.stat("CritChance") - 50.0 * (1.0 + lower / 100.0)).abs() < 0.01);
+    Ok(())
+}

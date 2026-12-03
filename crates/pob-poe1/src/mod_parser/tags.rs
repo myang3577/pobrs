@@ -158,6 +158,7 @@ pub(super) static TAGS: &[F] = &[
     F::flag("against poisoned enemies").tags(&[T::EnemyCond("Poisoned")]),
     F::flag("against enemies on full life").tags(&[T::EnemyCond("FullLife")]),
     F::flag("against enemies on low life").tags(&[T::EnemyCond("LowLife")]),
+    F::flag("against enemies on consecrated ground").tags(&[T::EnemyCond("OnConsecratedGround")]),
 ];
 
 /// Builds the tags of a fixed phrase.
@@ -223,6 +224,15 @@ fn affected_by(caps: &Captures) -> Vec<ModTag> {
     vec![ModTag::condition(&format!("AffectedBy{name}"))]
 }
 
+fn per_stat_div_actor(stat: &str, actor: &str, caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::PerStat(PerStatTag {
+        stat: stat.to_owned(),
+        actor: Some(actor.to_owned()),
+        div: caps.nums.first().copied(),
+        ..PerStatTag::default()
+    })]
+}
+
 fn per_stat_div_limit(stat: &str, caps: &Captures) -> Vec<ModTag> {
     vec![ModTag::PerStat(PerStatTag {
         stat: stat.to_owned(),
@@ -279,6 +289,10 @@ static DYNAMIC: &[(&str, Builder)] = &[
     ("per # maximum mana", |c| per_stat_div("Mana", c)),
     ("per # evasion rating, up to #%", |c| {
         per_stat_div_limit("Evasion", c)
+    }),
+    ("per # maximum life", |c| per_stat_div("Life", c)),
+    ("per # player maximum life", |c| {
+        per_stat_div_actor("Life", "player", c)
     }),
     ("per # devotion", |c| per_stat_div("Devotion", c)),
     ("per #% chance to block attack damage", |c| {

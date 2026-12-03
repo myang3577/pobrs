@@ -120,11 +120,17 @@ impl Config {
             .filter_map(|(name, value)| Some((name.strip_prefix("condition")?, *value)))
     }
 
-    /// Multiplier names and values from `multiplier*` inputs.
+    /// Multiplier names and values from `multiplier*` inputs and the Frost Shield stage count
+    /// (`ConfigOptions.lua:471`).
     pub(super) fn multipliers(&self) -> impl Iterator<Item = (&str, f64)> {
+        let stages = self
+            .numbers
+            .get("frostShieldStages")
+            .map(|v| ("FrostShieldStage", *v));
         self.numbers
             .iter()
             .filter_map(|(name, value)| Some((name.strip_prefix("multiplier")?, *value)))
+            .chain(stages)
     }
 
     /// Enemy `DamageTaken` multiplier and `Damage` increase of `deliriousPercentage`

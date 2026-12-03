@@ -1,10 +1,14 @@
 //! Whole-line specials that real `PoE 1` builds use.
 
 mod attributes;
+mod critical_strikes;
+mod shrines;
 mod supports;
 mod utility;
 
 pub(super) use attributes::ATTRIBUTE_SPECIALS;
+pub(super) use critical_strikes::CRITICAL_STRIKE_SPECIALS;
+pub(super) use shrines::SHRINE_SPECIALS;
 pub(super) use supports::SUPPORT_SPECIALS;
 pub(super) use utility::UTILITY_SPECIALS;
 

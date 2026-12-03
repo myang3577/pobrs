@@ -6,7 +6,10 @@ use super::extra::EXTRA;
 use super::real_mods::REAL_SPECIALS;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
-use super::specials::{ATTRIBUTE_SPECIALS, SUPPORT_SPECIALS, UTILITY_SPECIALS, capitalized_words};
+use super::specials::{
+    ATTRIBUTE_SPECIALS, CRITICAL_STRIKE_SPECIALS, SHRINE_SPECIALS, SUPPORT_SPECIALS,
+    UTILITY_SPECIALS,
+};
 use super::tables::{DAMAGE_TYPES, damage_type};
 
 pub(super) type Build = fn(&Captures) -> Vec<Mod>;
@@ -114,12 +117,6 @@ fn applies_to(name: &str, caps: &Captures) -> Vec<Mod> {
     vec![Mod::number(name, ModType::Max, num(caps))]
 }
 
-/// Condition of a shrine buff: `lesser massive` becomes `Condition:LesserMassiveShrine`.
-fn shrine_condition(name: &str) -> String {
-    let words = capitalized_words(name);
-    format!("Condition:{}Shrine", words.collect::<String>())
-}
-
 /// Template and builder pairs. A template must match the whole normalized line.
 static SPECIALS: &[(&str, Build)] = &[
     ("projectiles pierce an additional target", |_| {
@@ -134,9 +131,6 @@ static SPECIALS: &[(&str, Build)] = &[
     }),
     ("maximum # eaten souls", |c| {
         vec![Mod::number("SoulEaterMax", ModType::Override, num(c))]
-    }),
-    ("you have * shrine buff", |c| {
-        vec![Mod::flag(&shrine_condition(&c.texts[0]))]
     }),
     (
         "if diamond flask charges are consumed, #% increased critical strike chance",
@@ -391,6 +385,8 @@ pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
         .chain(REAL_SPECIALS)
         .chain(UTILITY_SPECIALS)
         .chain(ATTRIBUTE_SPECIALS)
+        .chain(CRITICAL_STRIKE_SPECIALS)
+        .chain(SHRINE_SPECIALS)
         .chain(SUPPORT_SPECIALS)
         .find_map(|(template, build)| {
             let (caps, used) = match_template(line, template)?;

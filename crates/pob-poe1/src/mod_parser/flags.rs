@@ -154,6 +154,8 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("socketed gems have ").aura(AuraWrap::SocketedSkill),
     F::flag("socketed skills deal ").aura(AuraWrap::SocketedSkill),
     F::flag("socketed skills have ").aura(AuraWrap::SocketedSkill),
+    F::flag("socketed spells have ").aura(AuraWrap::SocketedKeyword("spell")),
+    F::flag("socketed attacks have ").aura(AuraWrap::SocketedKeyword("attack")),
     F::flag("nearby allies have ").aura(AuraWrap::OnlyAllies),
     F::flag("nearby allies gain ").aura(AuraWrap::OnlyAllies),
     F::flag("nearby allies deal ").aura(AuraWrap::OnlyAllies),

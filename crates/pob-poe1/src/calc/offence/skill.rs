@@ -37,6 +37,8 @@ pub(in super::super) struct MainSkill<'a> {
     skill_types: BTreeSet<String>,
     /// Socket group slot name.
     slot: Option<String>,
+    /// Tags of the active gem, for `SocketedIn` keywords such as `spell`.
+    gem_keywords: BTreeSet<String>,
     /// Whether the skill is the `Melee` default attack, not a gem of the build.
     pub(super) is_default_attack: bool,
     /// False when the main skill's required weapon/shield is missing (`skillFlags.disable`).
@@ -107,6 +109,7 @@ fn build_active_skill<'a>(
         weapon: main_hand(env),
         skill_types,
         slot: slot.map(str::to_owned),
+        gem_keywords: tags.iter().cloned().collect(),
         is_default_attack: false,
         enabled: true,
         off_hand: false,
@@ -175,6 +178,7 @@ impl<'a> MainSkill<'a> {
             weapon: main_hand(env),
             skill_types,
             slot: None,
+            gem_keywords: BTreeSet::new(),
             is_default_attack: true,
             enabled: true,
             off_hand: false,
@@ -402,6 +406,7 @@ impl<'a> MainSkill<'a> {
             skill_name: Some(self.skill.name.clone()),
             skill_id: Some(self.skill.id.clone()),
             slot_name: self.slot.clone(),
+            gem_keywords: self.gem_keywords.clone(),
             skill_part: self.skill_part,
             ..EvalConfig::default()
         }
