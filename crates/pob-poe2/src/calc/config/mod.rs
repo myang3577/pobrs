@@ -134,14 +134,20 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
 }
 
-/// Upstream builds the quest inputs as `"quest" .. Description .. Area .. Info` with a
-/// description such as `Act 3`, `Interlude 2` or `Epilog` (`ConfigOptions.lua:72`). Inputs of
-/// older builds such as `questAct3NormalThe Venom Crypts` match no option and have no effect.
-fn is_quest_key(name: &str) -> bool {
-    ["questAct ", "questInterlude ", "questEpilog"]
-        .iter()
-        .any(|prefix| name.starts_with(prefix))
-}
+/// Config keys of the quest rewards with a choice of rewards (`QuestRewards.lua` entries with
+/// `Options`). Upstream builds each key as `"quest" .. Description .. Area .. Info`
+/// (`ConfigOptions.lua:72`). Inputs of older builds such as `questAct3NormalThe Venom Crypts`
+/// match no option and have no effect.
+const QUEST_CHOICE_KEYS: &[&str] = &[
+    "questAct 2Valley of the TitansMedallion",
+    "questAct 3Venom CryptsVenom Draught",
+    "questAct 4Eye of HinekoraTribal Medicine",
+    "questAct 4Halls Of The DeadTawhoa's Test",
+    "questAct 4Halls Of The DeadTasalio's Test",
+    "questAct 4Halls Of The DeadNgamahu's Test",
+    "questAct 4Abandoned PrisonGoddess of Justice",
+    "questInterlude 2QimahSeven Pillars",
+];
 
 fn apply_quests(env: &mut Env) {
     for (key, line) in DEFAULT_QUESTS {
@@ -153,7 +159,7 @@ fn apply_quests(env: &mut Env) {
         .config
         .strings
         .iter()
-        .filter(|(name, _)| is_quest_key(name))
+        .filter(|(name, _)| QUEST_CHOICE_KEYS.contains(&name.as_str()))
         .map(|(_, value)| value.clone())
         .collect();
     for value in chosen {

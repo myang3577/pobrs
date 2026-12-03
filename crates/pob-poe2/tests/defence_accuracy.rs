@@ -99,7 +99,7 @@ fn wrapped_tree_stat_lines_are_read_as_one_line() -> Result<(), String> {
     let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"2\"/></Tree><Skills/></PathOfBuilding2>";
     let doc = pob_core::build_xml::BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let constants = common::wave4_constants()?;
+    let constants = common::standard_constants()?;
     let result = pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &constants);
     let unparsed: Vec<_> = result
         .warnings

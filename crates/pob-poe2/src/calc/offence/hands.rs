@@ -189,7 +189,11 @@ pub(super) fn eval_hand_pass(
         ctx.level_def.and_then(|l| l.base_multiplier),
         weapon,
     );
-    let tables = damage::tables(ctx.db, &cfg);
+    let tables = damage::tables(
+        ctx.db,
+        &cfg,
+        ctx.env.config.text("physMode").unwrap_or("AVERAGE"),
+    );
     let summed = damage::summed(&skill_base, &tables);
     let modified = damage::modified(ctx.db, &cfg, &summed);
     let hits = damage::evaluate_hits(

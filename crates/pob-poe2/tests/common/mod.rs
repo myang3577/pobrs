@@ -1,6 +1,8 @@
-//! Skill and calculation fixtures shared by the wave 4, wave 5, and P1 test files.
+//! Skill and calculation fixtures shared by the calculation test files.
 
 #![allow(dead_code, reason = "Each test crate uses a subset of the helpers.")]
+
+pub(crate) mod builders;
 
 use serde_json::{Map, Value, json};
 
@@ -16,7 +18,7 @@ pub(crate) fn map_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u6
     })
 }
 
-pub(crate) fn wave4_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, String> {
+pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, String> {
     let entries = [
         ("min_fire", "SkillData", "LIST", Some("FireMin"), 0),
         ("max_fire", "SkillData", "LIST", Some("FireMax"), 0),
@@ -78,7 +80,7 @@ pub(crate) fn eval_build(
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
     Ok(
-        pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &wave4_constants()?)
+        pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &standard_constants()?)
             .output,
     )
 }
