@@ -94,5 +94,21 @@ fn skill_group_view_exposes_the_source_of_generated_groups() -> TestResult {
     state.add_skill_group(Some("Plain".to_owned()), None)?;
     let view = state.build_view()?.ok_or("missing view")?;
     assert!(view.skills.iter().all(|group| group.source.is_none()));
+
+    state.import_build(
+        r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1">
+<Skill source="Item:1" slot="Ring 1" enabled="true"><Gem nameSpec="Cleave" level="20" enabled="true"/></Skill>
+<Skill enabled="true"><Gem nameSpec="Cleave" level="20" enabled="true"/></Skill>
+</SkillSet></Skills></PathOfBuilding>"#,
+    )?;
+    let view = state.build_view()?.ok_or("missing view")?;
+    let sources: Vec<Option<&str>> = view
+        .skills
+        .iter()
+        .map(|group| group.source.as_deref())
+        .collect();
+    assert_eq!(sources, vec![Some("Item:1"), None]);
     Ok(())
 }
