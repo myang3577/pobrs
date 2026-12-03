@@ -1,5 +1,7 @@
 //! Chill, penetration, and totem speed wordings (`ModParser.lua:1281`, `3410`, `4112`).
 
+use std::collections::BTreeMap;
+
 use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, PerStatTag,
 };
@@ -27,6 +29,26 @@ fn parse_chill_effect(lower: &str) -> Option<ParseResult> {
         }
         _ => return None,
     }))
+}
+
+/// Parses `#% increased blind effect` (`ModParser.lua:2402-2403`). The effect applies to the enemy.
+fn parse_blind_effect(lower: &str) -> Option<ParseResult> {
+    let num: f64 = lower
+        .strip_suffix("% increased blind effect")
+        .or_else(|| lower.strip_suffix("% increased effect of blind from melee weapons"))?
+        .parse()
+        .ok()?;
+    let inner = BTreeMap::from([
+        ("name".to_owned(), ModValue::Text("BlindEffect".to_owned())),
+        ("type".to_owned(), ModValue::Text("INC".to_owned())),
+        ("value".to_owned(), ModValue::Number(num)),
+    ]);
+    let entry = BTreeMap::from([("mod".to_owned(), ModValue::ListEntry(inner))]);
+    Some(parsed(vec![Mod::new(
+        "EnemyModifier",
+        ModType::List,
+        ModValue::ListEntry(entry),
+    )]))
 }
 
 /// Parses `damage penetrates #% <element> resistance` and `... of enemy elemental resistances`.
@@ -182,6 +204,7 @@ fn parse_flask_charges(lower: &str) -> Option<ParseResult> {
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
+        .or_else(|| parse_blind_effect(lower))
         .or_else(|| parse_penetration(lower))
         .or_else(|| parse_totem_speed(lower))
         .or_else(|| parse_totem_resistance(lower))

@@ -65,10 +65,12 @@ fn calculate(
     let mut env = setup::build_env(doc, tree, data, constants);
     config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, data, constants);
-    config::apply_buff_effects(&mut env);
+    let skill_mods = offence::main_skill_mods(&env, doc, data, constants);
+    config::apply_buff_effects(&mut env, &skill_mods);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
-    offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants);
+    config::apply_enemy_modifiers(&mut env);
+    offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     config::calculate_charges(&mut env, &mut out, false);
     defence::calculate(&mut env, doc, data, constants, &mut out);
     config::calculate_charges(&mut env, &mut out, true);
@@ -129,6 +131,38 @@ mod tests {
             inner.get("name"),
             Some(&ModValue::Text("Multiplier:GrandSpectrum".to_owned()))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn totem_skill_sets_the_enemy_totems_summoned_multiplier() -> Result<(), String> {
+        let tree: PassiveTreeData = serde_json::from_value(serde_json::json!({
+            "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
+            "nodes": [{ "id": 5, "name": "Start", "kind": "normal", "stats": [], "in_edges": [],
+                        "out_edges": [], "grant_passive_points": 0 }],
+            "classes": [{ "id": 2, "name": "Ranger", "start_node": 5, "ascendancies": [],
+                          "base_str": 7, "base_dex": 15, "base_int": 7 }]
+        }))
+        .map_err(|e| e.to_string())?;
+        let skill = r#"{"id":"Tot","name":"Tot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Spell"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":["spell","totem"],"stat_keys":[],"constant_stats":[],"stat_map":{},"base_mods":[{"name":"ActiveTotemLimit","mod_type":"BASE","value":2.0,"flags":0,"keyword_flags":0,"tags":[]}],"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let data: GameDataBundle = serde_json::from_str(&format!(
+            r#"{{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[{skill}]}}"#
+        ))
+        .map_err(|e| e.to_string())?;
+        let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
+            <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Tot\" skillId=\"Tot\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
+            <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
+        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut out = super::CalcOutput::default();
+        super::offence::apply_main_skill_hit_conditions(&mut env, &doc, &data, None, &mut out);
+        assert_eq!(out.number("TotemsSummoned"), Some(2.0));
+        assert_eq!(
+            env.enemy_db.state.multipliers.get("TotemsSummoned"),
+            Some(&2.0)
+        );
+        assert_eq!(env.db.state.stats.get("TotemsSummoned"), Some(&2.0));
         Ok(())
     }
 }

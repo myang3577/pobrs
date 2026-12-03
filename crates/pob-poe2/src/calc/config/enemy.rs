@@ -1,7 +1,7 @@
 //! Enemy configuration, boss presets, debuffs, curses, and exposure (`ConfigOptions.lua`
 //! and `CalcPerform.lua` upstream).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use super::super::setup::Env;
@@ -91,12 +91,6 @@ fn seed_enemy_base(
         Mod::number("Evasion", ModType::Inc, -15.0)
             .with_source("Base")
             .with_tag(ModTag::condition("Maimed")),
-        Mod::number("Evasion", ModType::More, -20.0)
-            .with_source("Base")
-            .with_tag(ModTag::condition("Blinded")),
-        Mod::number("Accuracy", ModType::More, -20.0)
-            .with_source("Base")
-            .with_tag(ModTag::condition("Blinded")),
     ]);
     seed_boss_presets(env, boss);
     let default_ele = match boss {
@@ -261,12 +255,16 @@ fn apply_enemy_inputs(env: &mut Env) {
     }
 }
 
-pub(super) fn apply_enemy_debuffs(env: &mut Env) {
+/// `skill_mods` are the modifiers of the main skill and its supports. Upstream reads the ailment
+/// magnitude from the skill modifier list (`CalcPerform.lua:3341`).
+pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod]) {
     let cfg = EvalConfig::default();
+    let mut skill_db = ModDB::new();
+    skill_db.add_list(skill_mods);
     apply_withered(env, &cfg);
     apply_armour_break(env, &cfg);
-    apply_chill_debuff(env, &cfg);
-    apply_shock_debuff(env, &cfg);
+    apply_chill_debuff(env, &cfg, &skill_db);
+    apply_shock_debuff(env, &cfg, &skill_db);
     apply_exposure_debuffs(env, &cfg);
 }
 
@@ -309,11 +307,17 @@ fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
     );
 }
 
-fn ailment_magnitude_mult(env: &Env, cfg: &EvalConfig, enemy_stat: &str, self_stat: &str) -> f64 {
-    let player_inc = env
-        .db
-        .sum(ModType::Inc, &[enemy_stat, "AilmentMagnitude"], cfg);
-    let player_more = env.db.more(&[enemy_stat, "AilmentMagnitude"], cfg);
+fn ailment_magnitude_mult(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    enemy_stat: &str,
+    self_stat: &str,
+) -> f64 {
+    let names = [enemy_stat, "AilmentMagnitude"];
+    let player_inc =
+        env.db.sum(ModType::Inc, &names, cfg) + skill_db.sum(ModType::Inc, &names, cfg);
+    let player_more = env.db.more(&names, cfg) * skill_db.more(&names, cfg);
     let enemy_inc = env
         .enemy_db
         .sum(ModType::Inc, &[self_stat, "AilmentMagnitude"], cfg);
@@ -371,8 +375,14 @@ fn compute_ailment_mag(env: &mut Env, cfg: &EvalConfig, spec: &AilmentSpec<'_>) 
     Some(best.max(val).min(spec.max_limit).max(0.0).floor())
 }
 
-fn apply_chill_debuff(env: &mut Env, cfg: &EvalConfig) {
-    let mag_mult = ailment_magnitude_mult(env, cfg, "EnemyChillMagnitude", "SelfChillMagnitude");
+fn apply_chill_debuff(env: &mut Env, cfg: &EvalConfig, skill_db: &ModDB<'_>) {
+    let mag_mult = ailment_magnitude_mult(
+        env,
+        skill_db,
+        cfg,
+        "EnemyChillMagnitude",
+        "SelfChillMagnitude",
+    );
     let max_limit = ailment_max_limit(env, cfg, "ChillMax", env.game_const("ChillMaxEffect", 50.0));
     let spec = AilmentSpec {
         condition: "Chilled",
@@ -421,8 +431,14 @@ fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
         .min(max_stacks)
 }
 
-fn apply_shock_debuff(env: &mut Env, cfg: &EvalConfig) {
-    let mag_mult = ailment_magnitude_mult(env, cfg, "EnemyShockMagnitude", "SelfShockMagnitude");
+fn apply_shock_debuff(env: &mut Env, cfg: &EvalConfig, skill_db: &ModDB<'_>) {
+    let mag_mult = ailment_magnitude_mult(
+        env,
+        skill_db,
+        cfg,
+        "EnemyShockMagnitude",
+        "SelfShockMagnitude",
+    );
     let max_limit = ailment_max_limit(env, cfg, "ShockMax", 100.0);
     let base_shock = env.game_const("BaseShockMagnitude", 20.0);
     let spec = AilmentSpec {

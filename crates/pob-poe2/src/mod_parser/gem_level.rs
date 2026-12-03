@@ -139,3 +139,36 @@ pub(super) fn parse_gem_level_line(lower: &str) -> Option<ParseResult> {
         unparsed_remainder: None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gem(req_str: u32, req_dex: u32, req_int: u32) -> Result<GemDef, String> {
+        serde_json::from_value(serde_json::json!({
+            "additional_granted_effect_ids": [], "granted_effect_id": "G", "id": "G",
+            "is_support": false, "name": "G", "natural_max_level": 20,
+            "req_str": req_str, "req_dex": req_dex, "req_int": req_int,
+            "secondary_granted_effect_id": null, "tags": []
+        }))
+        .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn requirement_types_need_a_weight_above_one() -> Result<(), String> {
+        let types =
+            |def: &GemDef| with_requirement_types(EvalConfig::default(), Some(def)).skill_types;
+        let dex = skill_type_id("GemRequiresDexterity");
+        let int = skill_type_id("GemRequiresIntelligence");
+        let mixed = types(&gem(0, 100, 1)?);
+        assert!(mixed.contains(&dex));
+        assert!(!mixed.contains(&int));
+        assert!(types(&gem(0, 0, 0)?).is_empty());
+        assert!(
+            with_requirement_types(EvalConfig::default(), None)
+                .skill_types
+                .is_empty()
+        );
+        Ok(())
+    }
+}

@@ -4,7 +4,7 @@ use super::super::wave7_helpers::num;
 use crate::common::{eval_build, fire_spell, gem_slot, skill_def};
 use serde_json::{Value, json};
 
-fn base_mod(name: &str, mod_type: &str, value: f64) -> Value {
+pub(super) fn base_mod(name: &str, mod_type: &str, value: f64) -> Value {
     json!({ "name": name, "mod_type": mod_type, "value": value,
             "flags": 0, "keyword_flags": 0, "tags": [] })
 }

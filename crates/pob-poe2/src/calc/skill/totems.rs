@@ -14,7 +14,7 @@ fn stat_factor(db: &dyn ModStore, cfg: &EvalConfig, stat: &str) -> f64 {
 }
 
 /// Active totem limit of the skill.
-fn active_limit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+pub(in crate::calc) fn active_limit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     let names = ["ActiveTotemLimit", "ActiveBallistaLimit"];
     match db.override_val(&names, cfg) {
         Some(ModValue::Number(n)) => n,
@@ -23,7 +23,7 @@ fn active_limit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
 }
 
 /// Number of summoned totems. The configuration input overrides the totem limit.
-fn totems_summoned(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+pub(in crate::calc) fn summoned(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     env.config
         .number("TotemsSummoned")
         .unwrap_or_else(|| active_limit(db, cfg))
@@ -39,7 +39,7 @@ pub(in crate::calc) fn publish_summoned(
 ) -> bool {
     let is_totem = setup.skill_flags.contains("totem");
     if is_totem {
-        let summoned = totems_summoned(env, db, cfg);
+        let summoned = summoned(env, db, cfg);
         db.state.set_stat("TotemsSummoned", summoned);
     }
     is_totem
@@ -64,7 +64,7 @@ pub(in crate::calc) fn record(
         out.set("TotemPlacementTime", 1.0 / speed);
     }
     out.set("ActiveTotemLimit", active_limit(db, cfg));
-    out.set("TotemsSummoned", totems_summoned(env, db, cfg));
+    out.set("TotemsSummoned", summoned(env, db, cfg));
     out.set("TotemLifeMod", stat_factor(db, cfg, "TotemLife"));
     for (key, stat) in [
         ("TotemEnergyShield", "TotemEnergyShield"),
