@@ -89,6 +89,39 @@ pub(super) fn multiplier(
         .and_then(|bundle| bundle.misc_const("ResistFloor"))
         .unwrap_or(RESIST_FLOOR);
     let resist = env.enemy.resist(kind, floor);
-    let effective = (resist - penetration(db, cfg, kind)) * resist_use(db, cfg, kind);
+    let invert_chance = if ELEMENTAL.contains(&kind) {
+        db.sum(
+            ModType::Base,
+            &[
+                "HitsInvertEleResChance",
+                &format!("HitsInvert{kind}ResChance"),
+            ],
+            cfg,
+        )
+        .clamp(0.0, 1.0)
+    } else if kind == "Chaos" {
+        db.sum(ModType::Base, &["HitsInvertChaosResChance"], cfg)
+            .clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let inverted = if invert_chance > 0.0 {
+        (-resist).min(100.0)
+    } else {
+        -resist
+    };
+    let pen = penetration(db, cfg, kind);
+    let use_res = resist_use(db, cfg, kind);
+    let effective = if ELEMENTAL.contains(&kind) && db.flag(&["CannotElePenIgnore"], cfg) {
+        if invert_chance > 0.0 {
+            resist * (1.0 - invert_chance) + inverted * invert_chance
+        } else {
+            resist
+        }
+    } else if invert_chance > 0.0 {
+        ((resist - pen) * (1.0 - invert_chance) + (inverted - pen) * invert_chance) * use_res
+    } else {
+        (resist - pen) * use_res
+    };
     (1.0 - effective / 100.0) * env.enemy.damage_taken_mult
 }

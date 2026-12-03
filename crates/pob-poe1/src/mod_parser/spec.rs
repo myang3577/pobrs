@@ -1,6 +1,8 @@
 //! Compact, constant table entries that build `pob_core` tags and flags.
 
-use pob_core::mod_db::{ItemConditionTag, ModTag, MultiplierTag, PerStatTag, StatThresholdTag};
+use pob_core::mod_db::{
+    ItemConditionTag, ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag, StatThresholdTag,
+};
 
 use super::scan::Phrase;
 
@@ -35,6 +37,10 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const TRAPPED: u32 = 33;
     /// Channelling skills.
     pub(in crate::mod_parser) const CHANNEL: u32 = 48;
+    /// Melee single-target strike skills.
+    pub(in crate::mod_parser) const MELEE_SINGLE_TARGET: u32 = 21;
+    /// Vaal skills.
+    pub(in crate::mod_parser) const VAAL: u32 = 38;
 }
 
 /// A tag described by constants.
@@ -60,6 +66,8 @@ pub(super) enum TagSpec {
     StatAtLeast(&'static str, f64),
     /// `StatThreshold` with an upper bound.
     StatAtMost(&'static str, f64),
+    /// `MultiplierThreshold` with an upper bound.
+    MultAtMost(&'static str, f64),
     /// `SkillType` tag that must be present.
     Skill(u32),
     /// `SkillType` tag that must be absent.
@@ -100,6 +108,14 @@ impl TagSpec {
             }),
             Self::StatAtLeast(stat, threshold) => threshold_tag(stat, threshold, false),
             Self::StatAtMost(stat, threshold) => threshold_tag(stat, threshold, true),
+            Self::MultAtMost(var, threshold) => {
+                ModTag::MultiplierThreshold(MultiplierThresholdTag {
+                    var: var.to_owned(),
+                    threshold: Some(threshold),
+                    upper: true,
+                    ..MultiplierThresholdTag::default()
+                })
+            }
             Self::Skill(skill_type) => ModTag::SkillType {
                 skill_type,
                 neg: false,
@@ -130,6 +146,16 @@ fn threshold_tag(stat: &str, threshold: f64, upper: bool) -> ModTag {
     })
 }
 
+/// How a modifier wraps into an aura or aura-effect modifier (`newAura` / `addToAura`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum AuraWrap {
+    #[default]
+    None,
+    PlayerAndAllies,
+    OnlyAllies,
+    ExtraAuraEffect,
+}
+
 /// Entry of the modifier name table (`modNameList`).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct NameEntry {
@@ -143,6 +169,8 @@ pub(super) struct NameEntry {
     pub keywords: u64,
     /// Tags added to the modifier.
     pub tags: &'static [TagSpec],
+    /// Aura wrapping mode.
+    pub aura: AuraWrap,
 }
 
 impl NameEntry {
@@ -154,6 +182,7 @@ impl NameEntry {
             flags: 0,
             keywords: 0,
             tags: &[],
+            aura: AuraWrap::None,
         }
     }
 
@@ -177,6 +206,12 @@ impl NameEntry {
     /// Sets tags.
     pub(super) const fn tags(mut self, tags: &'static [TagSpec]) -> Self {
         self.tags = tags;
+        self
+    }
+
+    /// Sets aura wrapping mode.
+    pub(super) const fn aura(mut self, aura: AuraWrap) -> Self {
+        self.aura = aura;
         self
     }
 }

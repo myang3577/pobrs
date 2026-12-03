@@ -171,13 +171,7 @@ fn add_custom_mods(db: &mut ModDB<'_>, parser: &mut ModParser, config: &Config) 
     }
 }
 
-fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
-    for (name, value) in config.conditions() {
-        db.state.set_condition(name, value);
-        if let Some(enemy_cond) = name.strip_prefix("Enemy") {
-            enemy_db.state.set_condition(enemy_cond, value);
-        }
-    }
+fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     for (flag_name, cond_name) in [
         ("buffOnslaught", "Onslaught"),
         ("buffArcaneSurge", "AffectedByArcaneSurge"),
@@ -199,9 +193,31 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
             Mod::number("FortificationStacks", ModType::Override, fort).with_source("Config"),
         );
     }
+}
+
+fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
+    for (name, value) in config.conditions() {
+        db.state.set_condition(name, value);
+        if let Some(enemy_cond) = name.strip_prefix("Enemy") {
+            enemy_db.state.set_condition(enemy_cond, value);
+        }
+    }
+    apply_config_buff_flags(db, config);
     for (name, value) in config.multipliers() {
         let key = if name == "Rage" { "RageStack" } else { name };
-        db.state.set_multiplier(key, value);
+        if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {
+            db.add_mod(
+                Mod::number("Multiplier:NearbyEnemies", ModType::Base, value).with_source("Config"),
+            );
+        }
+        if name != "NearbyEnemies" {
+            db.state.set_multiplier(key, value);
+        }
+    }
+    match config.text("repeatMode").unwrap_or("AVERAGE") {
+        "FINAL" | "FINAL_DPS" => db.state.set_condition("alwaysFinalRepeat", true),
+        "NONE" => {}
+        _ => db.state.set_condition("averageRepeat", true),
     }
 }
 
@@ -313,6 +329,7 @@ pub(super) fn build_env<'a>(
     setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, &mut parser, tree, spec, &item_entries);
     setup_items::record_item_metadata(&mut db, &item_entries);
+    setup_items::record_socketed_gems(&mut db, doc, super::buffs::gems::use_second_weapon_set(doc));
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {

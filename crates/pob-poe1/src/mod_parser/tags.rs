@@ -3,12 +3,14 @@
 use pob_core::mod_db::{ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag};
 
 use super::scan::{Captures, cut, find_template, scan};
-use super::spec::{FlagEntry as F, TagSpec as T};
+use super::spec::{AuraWrap, FlagEntry as F, TagSpec as T};
 
 /// A tag phrase found in the line.
 pub(super) struct TagMatch {
     /// Tags to add to the modifier.
     pub tags: Vec<ModTag>,
+    /// Aura wrapping mode requested by the tag, if any.
+    pub aura: AuraWrap,
     /// Line without the matched phrase.
     pub rest: String,
 }
@@ -18,6 +20,11 @@ pub(super) static TAGS: &[F] = &[
     F::flag("on enemies"),
     F::flag("global").tags(&[T::Global]),
     F::flag("while active"),
+    F::flag("for you and nearby allies").aura(AuraWrap::PlayerAndAllies),
+    F::flag("to you and allies").aura(AuraWrap::PlayerAndAllies),
+    F::flag("while at minimum endurance charges")
+        .tags(&[T::MultAtMost("RemovableEnduranceCharge", 0.0)]),
+    F::flag("while at maximum endurance charges").tags(&[T::Cond("HaveMaximumEnduranceCharges")]),
     F::flag("with offhand").tags(&[T::Cond("OffHandAttack")]),
     F::flag("during effect").tags(&[T::Cond("UsingFlask")]),
     F::flag("during flask effect").tags(&[T::Cond("UsingFlask")]),
@@ -68,6 +75,7 @@ pub(super) static TAGS: &[F] = &[
     F::flag("per frenzy charge").tags(&[T::Mult("FrenzyCharge")]),
     F::flag("per endurance charge").tags(&[T::Mult("EnduranceCharge")]),
     F::flag("per rage").tags(&[T::Mult("Rage")]),
+    F::flag("per buff on you").tags(&[T::Mult("BuffOnSelf")]),
     F::flag("per level").tags(&[T::Mult("Level")]),
     F::flag("per dexterity").tags(&[T::PerStat("Dex")]),
     F::flag("per strength").tags(&[T::PerStat("Str")]),
@@ -192,6 +200,15 @@ fn per_stat_div_limit(stat: &str, caps: &Captures) -> Vec<ModTag> {
     })]
 }
 
+fn mult_limit(var: &str, caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::Multiplier(MultiplierTag {
+        var: var.to_owned(),
+        limit: caps.nums.first().copied(),
+        limit_total: !caps.nums.is_empty(),
+        ..MultiplierTag::default()
+    })]
+}
+
 fn mult_at_least(var: &str, caps: &Captures) -> Vec<ModTag> {
     vec![ModTag::MultiplierThreshold(MultiplierThresholdTag {
         var: var.to_owned(),
@@ -252,6 +269,12 @@ static DYNAMIC: &[(&str, Builder)] = &[
     ("per # armour on equipped body armour", |c| {
         per_stat_div("ArmourOnBody Armour", c)
     }),
+    ("for each nearby enemy, up to #%", |c| {
+        mult_limit("NearbyEnemies", c)
+    }),
+    ("for each nearby enemy, up to a maximum of #%", |c| {
+        mult_limit("NearbyEnemies", c)
+    }),
     ("per # player levels", per_level_div),
     ("if you have at least # life masteries allocated", |c| {
         mult_at_least("AllocatedLifeMastery", c)
@@ -274,11 +297,12 @@ fn enemy_effect(caps: &Captures) -> Vec<ModTag> {
 
 /// Finds the best tag phrase, using the same ordering as [`scan`].
 pub(super) fn scan_tag(line: &str) -> Option<TagMatch> {
-    let fixed = scan(line, TAGS, false).map(|s| (s.start, s.end, spec_tags(s.entry)));
+    let fixed = scan(line, TAGS, false).map(|s| (s.start, s.end, spec_tags(s.entry), s.entry.aura));
     let dynamic = DYNAMIC.iter().find_map(|(template, build)| {
-        find_template(line, template, false).map(|(caps, start, end)| (start, end, build(&caps)))
+        find_template(line, template, false)
+            .map(|(caps, start, end)| (start, end, build(&caps), AuraWrap::None))
     });
-    let (start, end, tags) = [fixed, dynamic].into_iter().flatten().reduce(|a, b| {
+    let (start, end, tags, aura) = [fixed, dynamic].into_iter().flatten().reduce(|a, b| {
         if b.0 < a.0 || (b.0 == a.0 && b.1 > a.1) {
             b
         } else {
@@ -287,6 +311,7 @@ pub(super) fn scan_tag(line: &str) -> Option<TagMatch> {
     })?;
     Some(TagMatch {
         tags,
+        aura,
         rest: cut(line, start, end),
     })
 }

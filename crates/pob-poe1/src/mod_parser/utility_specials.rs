@@ -1,12 +1,30 @@
 //! Whole-line specials for recovery, suppression, and skill cost lines of real `PoE 1` builds.
 
-use pob_core::mod_db::{Mod, ModTag, ModType, PercentStatTag};
+use pob_core::mod_db::{Mod, ModTag, ModType, MultiplierThresholdTag, PercentStatTag};
 
+use super::pipeline::wrap_aura_mod;
 use super::scan::Captures;
 use super::spec::skill_type;
 use super::special::num;
 
 type Build = fn(&Captures) -> Vec<Mod>;
+
+fn no_socketed_gems(slot: &str) -> [ModTag; 2] {
+    [
+        ModTag::MultiplierThreshold(MultiplierThresholdTag {
+            var: format!("SocketedGemsIn{slot}"),
+            threshold: Some(0.0),
+            upper: true,
+            ..MultiplierThresholdTag::default()
+        }),
+        ModTag::condition(&format!("Using{slot}")),
+    ]
+}
+
+fn with_tags(mut m: Mod, tags: impl IntoIterator<Item = ModTag>) -> Vec<Mod> {
+    m.tags.extend(tags);
+    vec![m]
+}
 
 fn percent_of(name: &str, stat: &str, percent: f64) -> Vec<Mod> {
     let tag = ModTag::PercentStat(PercentStatTag {
@@ -15,6 +33,31 @@ fn percent_of(name: &str, stat: &str, percent: f64) -> Vec<Mod> {
         ..PercentStatTag::default()
     });
     vec![Mod::number(name, ModType::Base, 1.0).with_tag(tag)]
+}
+
+fn extra_aura(inner: Mod, only_allies: bool) -> Mod {
+    wrap_aura_mod(inner, "ExtraAura", only_allies, Vec::new())
+}
+
+fn additional_strike_target(c: &Captures) -> Vec<Mod> {
+    vec![
+        Mod::number("AdditionalStrikeTarget", ModType::Base, num(c))
+            .with_tag(ModTag::SkillType {
+                skill_type: skill_type::MELEE_SINGLE_TARGET,
+                neg: false,
+            })
+            .with_tag(ModTag::SkillType {
+                skill_type: skill_type::VAAL,
+                neg: true,
+            }),
+    ]
+}
+
+fn flask_immune(names: &[&str]) -> Vec<Mod> {
+    names
+        .iter()
+        .map(|name| Mod::flag(name).with_tag(ModTag::condition("UsingFlask")))
+        .collect()
 }
 
 /// Template and builder pairs. A template must match the whole normalized line.
@@ -45,5 +88,130 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
             neg: true,
         };
         vec![Mod::number("ManaCost", ModType::Base, num(c)).with_tag(tag)]
+    }),
+    ("you have # fortification", |c| {
+        vec![Mod::number("MinimumFortification", ModType::Base, num(c))]
+    }),
+    ("you and nearby allies have tailwind", |_| {
+        vec![extra_aura(Mod::flag("Condition:Tailwind"), false)]
+    }),
+    (
+        "if you've used a skill recently, you and nearby allies have tailwind",
+        |_| {
+            vec![
+                extra_aura(Mod::flag("Condition:Tailwind"), false)
+                    .with_tag(ModTag::condition("UsedSkillRecently")),
+            ]
+        },
+    ),
+    (
+        "consecrated ground you create grants immunity to elemental ailments to you and allies",
+        |_| {
+            vec![extra_aura(
+                Mod::flag("ElementalAilmentImmune")
+                    .with_tag(ModTag::condition("OnConsecratedGround")),
+                false,
+            )]
+        },
+    ),
+    (
+        "consecrated ground you create causes life regeneration to also recover energy shield for you and allies",
+        |_| {
+            vec![extra_aura(
+                Mod::flag("LifeRegenerationRecoversEnergyShield")
+                    .with_tag(ModTag::condition("OnConsecratedGround")),
+                false,
+            )]
+        },
+    ),
+    ("nearby allies have culling strike", |_| {
+        vec![extra_aura(
+            Mod::number("CullPercent", ModType::Max, 10.0),
+            true,
+        )]
+    }),
+    ("nearby allies' damage with hits is lucky", |_| {
+        vec![extra_aura(Mod::flag("LuckyHits"), true)]
+    }),
+    (
+        "nearby allies' action speed cannot be modified to below base value",
+        |_| {
+            vec![extra_aura(
+                Mod::number("MinimumActionSpeed", ModType::Max, 100.0).with_tag(ModTag::Unscalable),
+                true,
+            )]
+        },
+    ),
+    (
+        "enemies inflict elemental ailments on you instead of nearby allies",
+        |_| vec![extra_aura(Mod::flag("ElementalAilmentImmune"), true)],
+    ),
+    (
+        "take no extra damage from critical strikes if you have equipped gloves with no socketed gems",
+        |_| {
+            with_tags(
+                Mod::number("ReduceCritExtraDamage", ModType::Base, 100.0).with_tag(
+                    ModTag::GlobalEffect {
+                        effect_type: "Global".to_owned(),
+                        effect_name: String::new(),
+                    },
+                ),
+                no_socketed_gems("Gloves"),
+            )
+        },
+    ),
+    (
+        "action speed cannot be modified to below base value if you have equipped boots with no socketed gems",
+        |_| {
+            with_tags(
+                Mod::number("MinimumActionSpeed", ModType::Max, 100.0).with_tag(ModTag::Unscalable),
+                no_socketed_gems("Boots"),
+            )
+        },
+    ),
+    (
+        "cannot be stunned if you have an equipped helmet with no socketed gems",
+        |_| with_tags(Mod::flag("StunImmune"), no_socketed_gems("Helmet")),
+    ),
+    (
+        "elemental ailments cannot be inflicted on you if you have an equipped body armour with no socketed gems",
+        |_| {
+            with_tags(
+                Mod::flag("ElementalAilmentImmune"),
+                no_socketed_gems("Body Armour"),
+            )
+        },
+    ),
+    (
+        "non-vaal strike skills target # additional nearby enemies",
+        additional_strike_target,
+    ),
+    (
+        "non-vaal strike skills target # additional nearby enemy",
+        additional_strike_target,
+    ),
+    ("immunity to freeze and chill during effect", |_| {
+        flask_immune(&["FreezeImmune", "ChillImmune"])
+    }),
+    ("immunity to freeze and chill during flask effect", |_| {
+        flask_immune(&["FreezeImmune", "ChillImmune"])
+    }),
+    ("immunity to shock during effect", |_| {
+        flask_immune(&["ShockImmune"])
+    }),
+    ("immunity to poison during effect", |_| {
+        flask_immune(&["PoisonImmune"])
+    }),
+    ("immunity to ignite during effect", |_| {
+        flask_immune(&["IgniteImmune"])
+    }),
+    ("immunity to bleeding during effect", |_| {
+        flask_immune(&["BleedImmune"])
+    }),
+    ("immunity to curses during effect", |_| {
+        flask_immune(&["CurseImmune"])
+    }),
+    ("you cannot be cursed with silence", |_| {
+        vec![Mod::flag("SilenceImmune")]
     }),
 ];

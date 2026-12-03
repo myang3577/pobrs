@@ -1,6 +1,8 @@
 //! The parse pipeline: normalize, then scan form, tags, name, flags, and suffix.
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue};
 
 use super::ParseResult;
 use super::flags::{MOD_FLAGS, PRE_FLAGS, pre_flag_subject};
@@ -10,7 +12,7 @@ use super::normalize::normalize;
 use super::real_mods::REAL_NAMES;
 use super::recovery_names::RECOVERY_NAMES;
 use super::scan::{Scanned, scan};
-use super::spec::{FlagEntry, NameEntry, TagSpec};
+use super::spec::{AuraWrap, FlagEntry, NameEntry, TagSpec};
 use super::special;
 use super::tables::{PENETRATION, SUFFIXES, damage_type, resources};
 use super::tags::scan_tag;
@@ -28,6 +30,7 @@ struct Parts {
     flag_tags: Vec<ModTag>,
     scan_tags: Vec<ModTag>,
     suffixes: &'static [&'static str],
+    aura: AuraWrap,
 }
 
 fn tags_of(specs: &[TagSpec]) -> Vec<ModTag> {
@@ -63,19 +66,94 @@ fn finish(mods: Vec<Mod>, line: &str) -> ParseResult {
     }
 }
 
-/// Parses one line without a cache.
-pub(super) fn parse_uncached(line: &str) -> ParseResult {
-    let line = normalize(line);
-    if let Some(mods) = special::lookup(&line) {
+fn parse_normalized(line: &str) -> ParseResult {
+    if let Some(mods) = special::lookup(line) {
         return ParseResult {
             mods,
             unparsed_remainder: None,
         };
     }
-    if let Some(result) = super::parse_keystone(&line) {
+    if let Some(result) = super::parse_keystone(line) {
         return result;
     }
-    parse_generic(line)
+    parse_generic(line.to_owned())
+}
+
+fn rewrite_within_metres(line: &str) -> Option<String> {
+    let idx = line.find("within ")?;
+    let after = &line[idx + "within ".len()..];
+    let num_len = after
+        .bytes()
+        .take_while(|b| b.is_ascii_digit() || *b == b'.')
+        .count();
+    if num_len == 0 {
+        return None;
+    }
+    let unit = after[num_len..]
+        .strip_prefix(" metres")
+        .or_else(|| after[num_len..].strip_prefix(" metre"))?;
+    let prefix = line[..idx].trim_end();
+    if let Some(head) = prefix.strip_suffix("allies") {
+        return Some(format!("{head}nearby allies{unit}"));
+    }
+    if let Some(head) = prefix.strip_suffix("enemy") {
+        return Some(format!("{head}nearby enemy{unit}"));
+    }
+    None
+}
+
+/// Parses one line without a cache.
+pub(super) fn parse_uncached(line: &str) -> ParseResult {
+    let line = normalize(line);
+    let result = parse_normalized(&line);
+    if result.unparsed_remainder.is_none() && !result.mods.is_empty() {
+        return result;
+    }
+    if let Some(rewritten) = rewrite_within_metres(&line) {
+        let retry = parse_normalized(&rewritten);
+        if retry.unparsed_remainder.is_none() && !retry.mods.is_empty() {
+            return retry;
+        }
+    }
+    if let Some(tag) = scan_tag(&line)
+        && tag.aura == AuraWrap::None
+        && let Some(mut mods) = special::lookup(tag.rest.trim())
+        && !mods.is_empty()
+    {
+        for m in &mut mods {
+            m.tags.extend(tag.tags.clone());
+        }
+        return ParseResult {
+            mods,
+            unparsed_remainder: None,
+        };
+    }
+    result
+}
+
+fn consume_pre_flags(parts: &mut Parts, line: &mut String) {
+    if let Some((flags, keywords, used)) = pre_flag_subject(line) {
+        parts.flags |= flags;
+        parts.keywords |= keywords;
+        *line = line[used..].to_owned();
+    } else if let Some(s) = scan(line, PRE_FLAGS, true) {
+        apply_flag(parts, s.entry, true);
+        if s.entry.aura != AuraWrap::None {
+            parts.aura = s.entry.aura;
+        }
+        *line = s.rest;
+    }
+}
+
+fn consume_tags(parts: &mut Parts, line: &mut String) {
+    for _ in 0..4 {
+        let Some(tag) = scan_tag(line) else { break };
+        parts.scan_tags.extend(tag.tags);
+        if parts.aura == AuraWrap::None && tag.aura != AuraWrap::None {
+            parts.aura = tag.aura;
+        }
+        *line = tag.rest;
+    }
 }
 
 fn parse_generic(mut line: String) -> ParseResult {
@@ -83,23 +161,12 @@ fn parse_generic(mut line: String) -> ParseResult {
         suffixes: &[""],
         ..Parts::default()
     };
-    if let Some((flags, keywords, used)) = pre_flag_subject(&line) {
-        parts.flags |= flags;
-        parts.keywords |= keywords;
-        line = line[used..].to_owned();
-    } else if let Some(s) = scan(&line, PRE_FLAGS, true) {
-        apply_flag(&mut parts, s.entry, true);
-        line = s.rest;
-    }
+    consume_pre_flags(&mut parts, &mut line);
     let Some(form) = scan_form(&line) else {
         return finish(Vec::new(), &line);
     };
     line.clone_from(&form.rest);
-    for _ in 0..4 {
-        let Some(tag) = scan_tag(&line) else { break };
-        parts.scan_tags.extend(tag.tags);
-        line = tag.rest;
-    }
+    consume_tags(&mut parts, &mut line);
     if resolve(&form, &mut parts, &mut line).is_none() {
         return finish(Vec::new(), &line);
     }
@@ -209,6 +276,27 @@ fn apply_name(parts: &mut Parts, line: &mut String) -> Option<()> {
     Some(())
 }
 
+pub(super) fn wrap_aura_mod(
+    inner: Mod,
+    name: &str,
+    only_allies: bool,
+    outer_tags: Vec<ModTag>,
+) -> Mod {
+    let mut entry = BTreeMap::from([
+        (
+            "mod".to_owned(),
+            ModValue::Text(serde_json::to_string(&inner).unwrap_or_default()),
+        ),
+        ("value".to_owned(), inner.value),
+    ]);
+    if only_allies {
+        entry.insert("only_allies".to_owned(), ModValue::Bool(true));
+    }
+    let mut m = Mod::new(name, ModType::List, ModValue::ListEntry(entry));
+    m.tags = outer_tags;
+    m
+}
+
 fn build(parts: &Parts) -> Vec<Mod> {
     let mod_type = parts.mod_type.unwrap_or(ModType::Base);
     let mut mods = Vec::new();
@@ -223,14 +311,29 @@ fn build(parts: &Parts) -> Vec<Mod> {
             let mut m = Mod::number(&format!("{name}{suffix}"), mod_type, value)
                 .with_flags(ModFlags::from_bits(parts.flags))
                 .with_keyword_flags(KeywordFlags::from_bits(parts.keywords));
-            let tags = [
-                &parts.name_tags,
-                &parts.pre_tags,
-                &parts.flag_tags,
-                &parts.scan_tags,
-            ];
-            m.tags = tags.into_iter().flatten().cloned().collect();
-            mods.push(m);
+            let outer_tags: Vec<ModTag> = [&parts.pre_tags, &parts.flag_tags, &parts.scan_tags]
+                .into_iter()
+                .flatten()
+                .cloned()
+                .collect();
+            match parts.aura {
+                AuraWrap::None => {
+                    m.tags = [parts.name_tags.clone(), outer_tags].concat();
+                    mods.push(m);
+                }
+                AuraWrap::PlayerAndAllies => {
+                    m.tags.clone_from(&parts.name_tags);
+                    mods.push(wrap_aura_mod(m, "ExtraAura", false, outer_tags));
+                }
+                AuraWrap::OnlyAllies => {
+                    m.tags.clone_from(&parts.name_tags);
+                    mods.push(wrap_aura_mod(m, "ExtraAura", true, outer_tags));
+                }
+                AuraWrap::ExtraAuraEffect => {
+                    m.tags = [parts.name_tags.clone(), outer_tags].concat();
+                    mods.push(wrap_aura_mod(m, "ExtraAuraEffect", false, Vec::new()));
+                }
+            }
         }
     }
     mods

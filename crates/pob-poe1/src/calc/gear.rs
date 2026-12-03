@@ -148,6 +148,7 @@ fn is_local_defence(m: &Mod, is_shield: bool) -> bool {
     plain
         && kind
         && (LOCAL_DEFENCE_NAMES.contains(&m.name.as_str())
+            || (m.name == "AlternateQualityArmour" && m.mod_type == ModType::Base)
             || (is_shield && m.name == "BlockChance"))
 }
 
@@ -222,7 +223,11 @@ fn armour_defences(
     mods: &[Mod],
     is_shield: bool,
 ) -> ItemDefences {
-    let quality = f64::from(item.quality.unwrap_or(0));
+    let quality = if sum(mods, &["AlternateQualityArmour"], ModType::Base) > 0.0 {
+        0.0
+    } else {
+        f64::from(item.quality.unwrap_or(0))
+    };
     let spec = |min,
                 max,
                 displayed,

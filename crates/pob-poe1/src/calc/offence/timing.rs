@@ -1,7 +1,7 @@
 //! Skill timing and area: `Repeats`, `Cooldown`, `StoredUses`, `Duration`, `DurationMod`,
 //! `AreaOfEffectMod`, `AreaOfEffectRadius`, and `AreaOfEffectRadiusMetres`.
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
@@ -120,22 +120,157 @@ fn calc_cooldown(
     let overridden = db
         .override_val(&["CooldownRecovery"], cfg)
         .and_then(|v| v.as_number());
-    let value = overridden.unwrap_or_else(|| {
+    let raw = if let Some(val) = overridden {
+        val
+    } else {
         let recovery = modifier(db, cfg, &["CooldownRecovery"]);
         if recovery <= 0.0 {
-            return f64::INFINITY;
+            out.set("Cooldown", f64::INFINITY);
+            return Some(f64::INFINITY);
         }
-        let raw = (base.unwrap_or(0.0) + added) / recovery;
+        (base.unwrap_or(0.0) + added) / recovery
+    };
+    let has_stored_uses = skill
+        .level
+        .and_then(|l| l.stored_uses)
+        .is_some_and(|u| u > 1)
+        || skill_data_num(db, cfg, "VaalStoredUses").is_some_and(|u| u > 1.0)
+        || db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg) > 0.0;
+    let value = if has_stored_uses {
+        raw
+    } else {
         (raw * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
-    });
+    };
     out.set("Cooldown", value);
     Some(value)
+}
+
+fn repeat_damage_mod(src: &Mod, name: &str, value: f64) -> Mod {
+    let mut m = Mod::number(name, ModType::More, value)
+        .with_flags(src.flags)
+        .with_keyword_flags(src.keyword_flags);
+    m.source.clone_from(&src.source);
+    m.tags.clone_from(&src.tags);
+    m
+}
+
+fn collect_repeat_final(
+    db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    mode: &str,
+    repeats: f64,
+    added: &mut Vec<Mod>,
+) -> (f64, f64) {
+    let mut final_more_total = 1.0_f64;
+    let mut more_total = 0.0_f64;
+    let only_final = db.flag(&["OnlyFinalRepeat"], cfg);
+    for tab in db.tabulate(Some(ModType::More), &["RepeatFinalDamage"], cfg) {
+        if let Some(v) = tab.value.as_number() {
+            final_more_total *= 1.0 + v / 100.0;
+            more_total += v;
+            let scaled = if mode == "AVERAGE" && !only_final {
+                v / repeats
+            } else {
+                v
+            };
+            added.push(repeat_damage_mod(&tab.source_mod, "Damage", scaled));
+        }
+    }
+    (final_more_total, more_total)
+}
+
+fn collect_repeat_per_repeat(
+    db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    mode: &str,
+    repeats: f64,
+    final_more_total: f64,
+    more_total: f64,
+    added: &mut Vec<Mod>,
+) {
+    for tab in db.tabulate(Some(ModType::More), &["RepeatPerRepeatDamage"], cfg) {
+        let Some(v) = tab.value.as_number() else {
+            continue;
+        };
+        let scaled = if mode != "AVERAGE" {
+            v * (repeats - 1.0)
+        } else if (final_more_total - 1.0).abs() > f64::EPSILON {
+            ((100.0 + v * (repeats - 2.0) / 2.0) * (repeats - 1.0)
+                + (100.0 + v * (repeats - 1.0)) * final_more_total)
+                / (repeats + more_total / 100.0)
+                - 100.0
+        } else {
+            v * (repeats - 1.0) / 2.0
+        };
+        added.push(repeat_damage_mod(&tab.source_mod, "Damage", scaled));
+    }
+}
+
+fn collect_repeat_indexed(
+    db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    mode: &str,
+    repeats: f64,
+    final_more_sum: f64,
+    added: &mut Vec<Mod>,
+) {
+    let mut more_total = final_more_sum;
+    let mut last_mod: Option<Mod> = None;
+    for (count, name) in [
+        (2.0, "RepeatOneDamage"),
+        (3.0, "RepeatTwoDamage"),
+        (4.0, "RepeatThreeDamage"),
+    ] {
+        if count > repeats {
+            break;
+        }
+        for tab in db.tabulate(Some(ModType::More), &[name], cfg) {
+            let Some(v) = tab.value.as_number() else {
+                continue;
+            };
+            if mode == "AVERAGE" {
+                more_total += v;
+                last_mod = Some(tab.source_mod);
+            } else if (count - repeats).abs() < f64::EPSILON {
+                added.push(repeat_damage_mod(&tab.source_mod, "Damage", v));
+            }
+        }
+    }
+    if mode == "AVERAGE"
+        && let Some(src) = last_mod
+    {
+        let avg_more =
+            (more_total / repeats + 100.0) / (1.0 + final_more_sum / repeats / 100.0) - 100.0;
+        added.push(repeat_damage_mod(&src, "Damage", avg_more));
+    }
+}
+
+fn apply_repeat_damage_mods(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig, repeats: f64) {
+    let mode = env.config.text("repeatMode").unwrap_or("AVERAGE");
+    if repeats <= 1.0 || mode == "NONE" {
+        return;
+    }
+    let mut added = Vec::new();
+    let (final_more_total, more_total) = collect_repeat_final(db, cfg, mode, repeats, &mut added);
+    collect_repeat_per_repeat(
+        db,
+        cfg,
+        mode,
+        repeats,
+        final_more_total,
+        more_total,
+        &mut added,
+    );
+    collect_repeat_indexed(db, cfg, mode, repeats, more_total, &mut added);
+    for m in added {
+        db.add_mod(m);
+    }
 }
 
 pub(super) fn calculate(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
-    db: &dyn ModStore,
+    db: &mut ModDB<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) -> Timing {
@@ -148,6 +283,7 @@ pub(super) fn calculate(
     out.set("Repeats", repeats);
     if repeats > 1.0 {
         out.set("RepeatCount", repeats);
+        apply_repeat_damage_mods(env, db, cfg, repeats);
     }
     let base_meta = skill_data::get(&skill.skill.id);
     calc_duration(env, skill, base_meta.as_ref(), db, cfg, out);

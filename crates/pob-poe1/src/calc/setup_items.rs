@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use pob_core::build_xml::TreeSpec;
+use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
@@ -141,6 +141,41 @@ pub(super) fn record_item_metadata(
             })
             .map_or(parsed, |(_, p, _)| p);
         bump_item_influences(src, &mut bump);
+    }
+    for (slot_item, _, _) in entries {
+        if !slot_item.slot.starts_with("Jewel ") && !slot_item.slot.starts_with("Flask") {
+            db.state
+                .set_condition(&format!("Using{}", slot_item.slot), true);
+        }
+    }
+}
+
+/// Records `SocketedGemsIn<Slot>` multipliers from the active skill set.
+pub(super) fn record_socketed_gems(db: &mut ModDB<'_>, doc: &BuildDocument, use_second: bool) {
+    let Some(set) = doc
+        .skill_sets
+        .iter()
+        .find(|s| s.id == doc.active_skill_set)
+        .or_else(|| doc.skill_sets.first())
+    else {
+        return;
+    };
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for group in &set.groups {
+        let Some(slot) = group.slot.as_deref() else {
+            continue;
+        };
+        if !crate::calc::buffs::gems::slot_in_active_set(Some(slot), use_second) {
+            continue;
+        }
+        let n = group.gems.iter().filter(|g| g.enabled).count();
+        *counts.entry(slot).or_insert(0) += n;
+    }
+    for (slot, count) in counts {
+        db.state.set_multiplier(
+            &format!("SocketedGemsIn{slot}"),
+            f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
+        );
     }
 }
 

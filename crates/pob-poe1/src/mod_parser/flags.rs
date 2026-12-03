@@ -3,7 +3,8 @@
 use pob_core::mod_db::{KeywordFlags, ModFlags};
 
 use super::spec::{
-    FlagEntry as F, TagSpec, WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED, skill_type,
+    AuraWrap, FlagEntry as F, TagSpec, WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED,
+    skill_type,
 };
 
 const HIT: u64 = ModFlags::HIT.bits();
@@ -140,6 +141,15 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("hits deal ").keywords(KW_HIT),
     F::flag("melee weapon damage").flags(WEAPON_MELEE),
     F::flag("deal "),
+    F::flag("auras from your skills grant ").aura(AuraWrap::ExtraAuraEffect),
+    F::flag("auras grant ").aura(AuraWrap::ExtraAuraEffect),
+    F::flag("you and nearby allies have ").aura(AuraWrap::PlayerAndAllies),
+    F::flag("you and nearby allies gain ").aura(AuraWrap::PlayerAndAllies),
+    F::flag("you and nearby allies deal ").aura(AuraWrap::PlayerAndAllies),
+    F::flag("you and nearby allies ").aura(AuraWrap::PlayerAndAllies),
+    F::flag("nearby allies have ").aura(AuraWrap::OnlyAllies),
+    F::flag("nearby allies gain ").aura(AuraWrap::OnlyAllies),
+    F::flag("nearby allies deal ").aura(AuraWrap::OnlyAllies),
     F::flag("skills that have dealt a critical strike in the past 8 seconds deal ")
         .tags(&[TagSpec::Cond("CritInPast8Sec")]),
 ];

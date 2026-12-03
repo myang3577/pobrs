@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
@@ -201,12 +201,26 @@ fn apply_global_skill_effects(
     stats: &BTreeMap<String, f64>,
     cannot_affect_self: bool,
     active_globals: Vec<(Mod, GlobalEffectMeta)>,
+    extra_effects: Vec<Mod>,
     pass: &mut BuffPass,
 ) {
     let any_global = !active_globals.is_empty();
     for (m, meta) in active_globals {
         if !(meta.effect_type == "Aura" && cannot_affect_self) {
             pass.push_entry(active, skill_db, cfg, m, &meta);
+        }
+    }
+    if types.contains("Aura") && !cannot_affect_self && !types.contains("AuraAffectsEnemies") {
+        let extra_meta = GlobalEffectMeta {
+            effect_type: "Aura".to_owned(),
+            effect_name: None,
+            effect_cond: None,
+            mod_cond: None,
+            unscalable: false,
+            apply_not_player: false,
+        };
+        for m in extra_effects {
+            pass.push_entry(active, skill_db, cfg, m, &extra_meta);
         }
     }
     // Fallback for minimal synthetic unit tests whose skills omit `stat_map`.
@@ -273,6 +287,14 @@ fn skill_effects(
         pass,
     );
     if active.enable_global {
+        let extra_effects = if effective_types.contains("Aura")
+            && !cannot_affect_self
+            && !effective_types.contains("AuraAffectsEnemies")
+        {
+            super::extra_aura_effect_mods(env, &cfg)
+        } else {
+            Vec::new()
+        };
         apply_global_skill_effects(
             &active,
             &effective_types,
@@ -281,6 +303,7 @@ fn skill_effects(
             &stats,
             cannot_affect_self,
             active_globals,
+            extra_effects,
             pass,
         );
     }
@@ -332,7 +355,8 @@ pub(in crate::calc) fn apply(
         }
     }
     commit_buff_pass(env, pass, out);
-    apply_named_buffs(env);
+    super::apply_extra_auras(env);
+    super::named::apply_named_buffs(env);
     output_reservation(env, totals, out);
     totals
 }
@@ -433,92 +457,6 @@ fn apply_guards(pass: &mut BuffPass) {
         pass.conditions.push("AffectedByGuardSkill".to_owned());
         if let Some(mods) = pass.guards.remove(&name) {
             merge_mods(&mut pass.merged, format!("Guard:{name}"), mods);
-        }
-    }
-}
-
-fn has_condition(env: &Env<'_>, name: &str) -> bool {
-    env.db.state.conditions.get(name) == Some(&true)
-        || env
-            .db
-            .flag(&[&format!("Condition:{name}")], &EvalConfig::default())
-}
-
-fn apply_named_buffs(env: &mut Env<'_>) {
-    let cfg = EvalConfig::default();
-    if env.db.flag(&["Onslaught"], &cfg) || has_condition(env, "Onslaught") {
-        env.db.state.set_condition("Onslaught", true);
-        let flask_inc = env
-            .db
-            .state
-            .stats
-            .get("SilverFlaskEffectInc")
-            .copied()
-            .unwrap_or(0.0);
-        let onslaught_inc =
-            env.db
-                .sum(ModType::Inc, &["OnslaughtEffect", "BuffEffectOnSelf"], &cfg);
-        let effect = (20.0 * (1.0 + (flask_inc + onslaught_inc) / 100.0)).floor();
-        env.db.add_mod(
-            Mod::number("Speed", ModType::Inc, effect)
-                .with_flags(ModFlags::ATTACK)
-                .with_source("Onslaught"),
-        );
-        env.db.add_mod(
-            Mod::number("Speed", ModType::Inc, effect)
-                .with_flags(ModFlags::CAST)
-                .with_source("Onslaught"),
-        );
-        env.db
-            .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
-    }
-    if has_condition(env, "AffectedByArcaneSurge") || has_condition(env, "ArcaneSurge") {
-        env.db.state.set_condition("AffectedByArcaneSurge", true);
-        let inc = env.db.sum(
-            ModType::Inc,
-            &["ArcaneSurgeEffect", "BuffEffectOnSelf"],
-            &cfg,
-        );
-        let player_cfg = EvalConfig {
-            actor: Some("player".to_owned()),
-            ..EvalConfig::default()
-        };
-        let flask_share = env.db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg) / 100.0
-            * env
-                .db
-                .sum(ModType::Base, &["FlaskEffectToArcaneSurgeEffect"], &cfg)
-            / 100.0;
-        let effect = 1.0 + inc / 100.0 + flask_share;
-        let mana_regen = env
-            .db
-            .max_val(&["ArcaneSurgeManaRegen"], &cfg)
-            .unwrap_or(30.0)
-            * effect;
-        let cast_speed = env
-            .db
-            .max_val(&["ArcaneSurgeCastSpeed"], &cfg)
-            .unwrap_or(20.0)
-            * effect;
-        env.db.add_mod(
-            Mod::number("ManaRegen", ModType::Inc, mana_regen).with_source("Arcane Surge"),
-        );
-        env.db.add_mod(
-            Mod::number("Speed", ModType::Inc, cast_speed)
-                .with_flags(ModFlags::CAST)
-                .with_source("Arcane Surge"),
-        );
-        if env.db.flag(&["ArcaneSurgeCastSpeedToMovementSpeed"], &cfg) {
-            env.db.add_mod(
-                Mod::number("MovementSpeed", ModType::Inc, cast_speed).with_source("Arcane Surge"),
-            );
-        }
-        let spell_dmg = env.db.max_val(&["ArcaneSurgeDamage"], &cfg).unwrap_or(0.0);
-        if spell_dmg != 0.0 {
-            env.db.add_mod(
-                Mod::number("Damage", ModType::More, spell_dmg * effect)
-                    .with_flags(ModFlags::SPELL)
-                    .with_source("Arcane Surge"),
-            );
         }
     }
 }

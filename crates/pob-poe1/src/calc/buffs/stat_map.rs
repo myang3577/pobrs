@@ -265,7 +265,8 @@ fn list_entry_value(
 }
 
 fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<GlobalEffectMeta>)> {
-    let kind = ModType::from_pob_name(&template.mod_type)?;
+    let kind = ModType::from_pob_name(&template.mod_type)
+        .or_else(|| (template.mod_type == "CHANCE").then_some(ModType::Base))?;
     let mod_value = match (&template.value, kind) {
         (serde_json::Value::Bool(b), ModType::Flag) => ModValue::Bool(*b),
         (_, ModType::Flag) => ModValue::Bool(true),

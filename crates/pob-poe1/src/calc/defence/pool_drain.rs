@@ -370,10 +370,10 @@ fn speedup_mult(
     pool: &PoolState,
     cycles_ran: &mut bool,
     iterations: &mut u32,
-) -> Option<f64> {
+) -> Option<(f64, Option<DrainResult>)> {
     let ward_active = ctx.spec_run.ward_avoid_break < 1.0 && pool.ward_active_chance > 0.01;
     if *cycles_ran || ward_active || pool.life <= 0.0 || *iterations >= MAX_EHP_ITERATIONS {
-        return Some(1.0);
+        return Some((1.0, None));
     }
     let factor = if ctx.limit_speedup {
         EHP_LIMITED_SPEED_UP
@@ -387,13 +387,13 @@ fn speedup_mult(
         ctx.cycles * factor,
         ctx.limit_speedup,
         iterations,
-    )
-    .num_hits;
-    if sub.is_infinite() {
+    );
+    if sub.num_hits.is_infinite() {
         return None;
     }
     *cycles_ran = true;
-    Some(((sub - 1.0) * factor - 1.0).max(1.0))
+    let next_mult = ((sub.num_hits - 1.0) * factor - 1.0).max(1.0);
+    Some((next_mult, Some(sub)))
 }
 
 fn finish_hits_to_die(
@@ -415,6 +415,19 @@ fn finish_hits_to_die(
     } else {
         num_hits.max(0.0)
     }
+}
+
+fn add_drain_sub(
+    sub: &DrainResult,
+    recoupable: &mut [f64; 5],
+    life_loss: &mut f64,
+    life_below_half: &mut f64,
+) {
+    for (slot, val) in recoupable.iter_mut().zip(sub.recoupable) {
+        *slot += val;
+    }
+    *life_loss += sub.life_loss_over_time;
+    *life_below_half += sub.life_below_half_loss_over_time;
 }
 
 fn hits_to_die_inner(
@@ -445,6 +458,9 @@ fn hits_to_die_inner(
     let mut mult = 1.0;
     let mut cycles_ran = false;
     let mut damage_total = 0.0;
+    let mut sub_recoupable = [0.0; 5];
+    let mut sub_life_loss = 0.0;
+    let mut sub_life_below_half = 0.0;
     while pool.life > 0.0 && *iterations < MAX_EHP_ITERATIONS {
         *iterations += 1;
         let (dmg, total) = scaled_step_damage(damage_in, mult);
@@ -460,17 +476,30 @@ fn hits_to_die_inner(
             cycles,
             limit_speedup,
         };
-        let Some(next_mult) = speedup_mult(&speedup, &pool, &mut cycles_ran, iterations) else {
+        let Some((next_mult, sub)) = speedup_mult(&speedup, &pool, &mut cycles_ran, iterations)
+        else {
             return inf();
         };
+        if let Some(sub) = sub {
+            add_drain_sub(
+                &sub,
+                &mut sub_recoupable,
+                &mut sub_life_loss,
+                &mut sub_life_below_half,
+            );
+        }
         mult = next_mult;
         num_hits += mult;
     }
+    let mut recoupable = pool.recoupable;
+    for (slot, val) in recoupable.iter_mut().zip(sub_recoupable) {
+        *slot += val;
+    }
     DrainResult {
         num_hits: finish_hits_to_die(damage_in, &pool, cycles, damage_total, num_hits),
-        recoupable: pool.recoupable,
-        life_loss_over_time: pool.life_loss_over_time,
-        life_below_half_loss_over_time: pool.life_below_half_loss_over_time,
+        recoupable,
+        life_loss_over_time: pool.life_loss_over_time + sub_life_loss,
+        life_below_half_loss_over_time: pool.life_below_half_loss_over_time + sub_life_below_half,
     }
 }
 
