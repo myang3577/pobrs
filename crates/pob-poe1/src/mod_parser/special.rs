@@ -6,10 +6,7 @@ use super::extra::EXTRA;
 use super::real_mods::REAL_SPECIALS;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
-use super::specials::{
-    ATTRIBUTE_SPECIALS, CRITICAL_STRIKE_SPECIALS, PROJECTILE_SPECIALS, SHRINE_SPECIALS,
-    SUPPORT_SPECIALS, UTILITY_SPECIALS,
-};
+use super::specials::SPECIAL_TABLES;
 use super::tables::{DAMAGE_TYPES, damage_type};
 
 pub(super) type Build = fn(&Captures) -> Vec<Mod>;
@@ -22,7 +19,7 @@ pub(super) fn num(caps: &Captures) -> f64 {
     caps.nums.first().copied().unwrap_or_default()
 }
 
-fn deal_no_non(kept: &[&str]) -> Vec<Mod> {
+pub(super) fn deal_no_non(kept: &[&str]) -> Vec<Mod> {
     DAMAGE_TYPES
         .iter()
         .filter(|(_, prefix)| !kept.contains(prefix))
@@ -383,12 +380,7 @@ pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
         .iter()
         .chain(EXTRA)
         .chain(REAL_SPECIALS)
-        .chain(UTILITY_SPECIALS)
-        .chain(ATTRIBUTE_SPECIALS)
-        .chain(CRITICAL_STRIKE_SPECIALS)
-        .chain(PROJECTILE_SPECIALS)
-        .chain(SHRINE_SPECIALS)
-        .chain(SUPPORT_SPECIALS)
+        .chain(SPECIAL_TABLES.iter().copied().flatten())
         .find_map(|(template, build)| {
             let (caps, used) = match_template(line, template)?;
             (used == line.len()).then(|| build(&caps))

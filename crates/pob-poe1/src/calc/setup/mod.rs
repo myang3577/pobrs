@@ -302,6 +302,17 @@ fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Conf
             );
         }
     }
+    for (input, name) in [
+        ("overrideBleedStackPotential", "BleedStackPotentialOverride"),
+        (
+            "overrideIgniteStackPotential",
+            "IgniteStackPotentialOverride",
+        ),
+    ] {
+        if let Some(potential) = config.input_number(input) {
+            db.add_mod(Mod::number(name, ModType::Override, potential).with_source("Config"));
+        }
+    }
     if let Some(stacks) = config.number("aspectOfTheSpiderWebStacks") {
         if let Some(m) = crate::calc::modlib::spider_web_stacks_mod(stacks) {
             db.add_mod(m);

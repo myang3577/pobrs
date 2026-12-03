@@ -1,14 +1,18 @@
 //! Whole-line specials that real `PoE 1` builds use.
 
+mod ailments;
 mod attributes;
 mod critical_strikes;
+mod leech;
 mod projectiles;
 mod shrines;
 mod supports;
 mod utility;
 
+pub(super) use ailments::AILMENT_SPECIALS;
 pub(super) use attributes::ATTRIBUTE_SPECIALS;
 pub(super) use critical_strikes::CRITICAL_STRIKE_SPECIALS;
+pub(super) use leech::LEECH_SPECIALS;
 pub(super) use projectiles::PROJECTILE_SPECIALS;
 pub(super) use shrines::SHRINE_SPECIALS;
 pub(super) use supports::SUPPORT_SPECIALS;
@@ -23,3 +27,15 @@ pub(in crate::mod_parser) fn capitalized_words(name: &str) -> impl Iterator<Item
         })
     })
 }
+
+/// Every whole-line special table, in lookup order.
+pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 8] = [
+    UTILITY_SPECIALS,
+    AILMENT_SPECIALS,
+    ATTRIBUTE_SPECIALS,
+    CRITICAL_STRIKE_SPECIALS,
+    PROJECTILE_SPECIALS,
+    LEECH_SPECIALS,
+    SHRINE_SPECIALS,
+    SUPPORT_SPECIALS,
+];

@@ -10,6 +10,7 @@ use super::dot::{
     dot_multiplier, finalize_combined_dps,
 };
 use super::skill::MainSkill;
+use super::timing;
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -92,13 +93,13 @@ fn ignite_chance_pair(
     cfg: &EvalConfig,
     hit_cfg: &EvalConfig,
     can_hit: bool,
+    self_chance: f64,
 ) -> (f64, f64) {
     if !can_hit || db.flag(&["CannotIgnite"], cfg) {
         return (0.0, 0.0);
     }
-    let on_hit = db
-        .sum(ModType::Base, &["EnemyIgniteChance"], hit_cfg)
-        .clamp(0.0, 100.0);
+    let on_hit =
+        (db.sum(ModType::Base, &["EnemyIgniteChance"], hit_cfg) + self_chance).clamp(0.0, 100.0);
     let on_crit = if db.flag(&["CritsDontAlwaysIgnite"], cfg) {
         on_hit
     } else {
@@ -108,6 +109,7 @@ fn ignite_chance_pair(
 }
 
 fn read_chances(
+    env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -140,7 +142,14 @@ fn read_chances(
     } else {
         0.0
     };
-    let (ignite_hit, mut ignite_crit) = ignite_chance_pair(db, cfg, &hit_cfg, can_hit);
+    let (ignite_hit, mut ignite_crit) = ignite_chance_pair(
+        db,
+        cfg,
+        &hit_cfg,
+        can_hit,
+        env.enemy_db
+            .sum(ModType::Base, &["SelfIgniteChance"], &EvalConfig::default()),
+    );
     if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
         bleed_crit = bleed_hit;
         poison_crit = poison_hit;
@@ -208,6 +217,26 @@ pub(super) fn weight_ailment(
     (sum, (hit_val * cfh + crit_val * cfc) / sum)
 }
 
+/// The base duration of an ailment, unless a modifier overrides it.
+pub(super) fn duration_base(db: &dyn ModStore, name: &str, base: f64, cfg: &EvalConfig) -> f64 {
+    db.override_val(&[name], cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or(base)
+}
+
+/// Applies a configured stack potential override (`<Ailment>StackPotentialOverride`).
+pub(super) fn stacks_with_override(
+    db: &dyn ModStore,
+    name: &str,
+    stacks: f64,
+    cfg: &EvalConfig,
+) -> f64 {
+    // The override divided by the stack maximum is the potential, so it equals the stack count.
+    db.override_val(&[name], cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or(stacks)
+}
+
 pub(super) fn ailment_roll_avg(stacks: f64, max_stacks: f64) -> (f64, f64) {
     let potential = stacks / max_stacks;
     let roll_avg = if potential > 1.0 {
@@ -261,13 +290,16 @@ fn calc_bleed(
         ],
     )
     .max(0.0);
-    let duration = BLEED_DURATION_BASE * dur_mod / rate_mod;
+    let duration = duration_base(db, "BleedDurationBase", BLEED_DURATION_BASE, &crit_dot_cfg)
+        * dur_mod
+        / rate_mod;
     out.set("BleedStacksMax", max_stacks);
     out.set("BleedDuration", duration);
 
     let cc = state.crit_chance / 100.0;
     let bleed_prob = (chances.bleed_hit * (1.0 - cc) + chances.bleed_crit * cc) / 100.0;
     let stacks = state.hit_chance / 100.0 * bleed_prob * duration * state.speed.max(0.0);
+    let stacks = stacks_with_override(db, "BleedStackPotentialOverride", stacks, cfg);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
 
@@ -372,7 +404,13 @@ fn calc_poison(
         ],
     )
     .max(0.0);
-    let duration = POISON_DURATION_BASE * dur_mod / rate_mod;
+    let duration = duration_base(
+        db,
+        "PoisonDurationBase",
+        POISON_DURATION_BASE,
+        &crit_dot_cfg,
+    ) * dur_mod
+        / rate_mod;
     out.set("PoisonDuration", duration);
 
     let chaos_has_dmg = out.stat("ChaosHitAverage") > 0.0;
@@ -438,7 +476,7 @@ pub(super) fn calculate(
     let total_dps = out.stat("TotalDPS");
     let hit_chance = out.stat("HitChance");
     let crit_chance = out.stat("CritChance");
-    let speed = out.stat("Speed");
+    let speed = timing::hit_rate(out);
     let impale_stored = out.stat("impaleStoredHitAvg");
 
     let table = ConversionTable::build(db, cfg);
@@ -454,7 +492,7 @@ pub(super) fn calculate(
         base,
     };
 
-    let chances = read_chances(skill, db, cfg, crit_chance, out);
+    let chances = read_chances(env, skill, db, cfg, crit_chance, out);
     let bleed_dps = calc_bleed(env, db, cfg, chances, &state, out);
     let total_poison_dps = calc_poison(env, db, cfg, chances, &state, out);
     let ignite_dps = calc_ignite(env, skill.is_attack(), db, cfg, chances, &state, out);

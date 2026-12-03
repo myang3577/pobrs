@@ -1,11 +1,10 @@
-//! Whole-line specials for critical strike chance.
+//! Whole-line specials for critical strike chance and enemy critical strikes.
 
 use pob_core::mod_db::{Mod, ModTag, ModType, PerStatTag};
 
+use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
-use super::super::special::num;
-
-type Build = fn(&Captures) -> Vec<Mod>;
+use super::super::special::{Build, num};
 
 fn per_attribute(attribute: &str) -> ModTag {
     ModTag::PerStat(PerStatTag {
@@ -26,6 +25,13 @@ fn per_lowest_of_strength_and_intelligence(c: &Captures) -> Vec<Mod> {
     ]
 }
 
+fn enemies_never_crit(_: &Captures) -> Vec<Mod> {
+    ["NeverCrit", "Condition:NeverCrit"]
+        .iter()
+        .map(|name| wrap_aura_mod(Mod::flag(name), "EnemyModifier", false, Vec::new()))
+        .collect()
+}
+
 pub(in crate::mod_parser) static CRITICAL_STRIKE_SPECIALS: &[(&str, Build)] = &[
     ("your hits are always critical strikes", |_| {
         vec![Mod::number("CritChance", ModType::Override, 100.0)]
@@ -33,5 +39,17 @@ pub(in crate::mod_parser) static CRITICAL_STRIKE_SPECIALS: &[(&str, Build)] = &[
     (
         "#% increased critical strike chance per point of strength or intelligence, whichever is lower",
         per_lowest_of_strength_and_intelligence,
+    ),
+    (
+        "hits have #% increased critical strike chance against you",
+        |c| vec![Mod::number("EnemyCritChance", ModType::Inc, num(c))],
+    ),
+    (
+        "nearby enemies cannot deal critical strikes",
+        enemies_never_crit,
+    ),
+    (
+        "nearby enemies never deal critical strikes",
+        enemies_never_crit,
     ),
 ];

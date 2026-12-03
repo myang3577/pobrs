@@ -183,3 +183,19 @@ fn ground_skill_leech_and_varunastra_lines() {
         ["CountAsAllOneHandedMeleeWeapons"]
     );
 }
+
+#[test]
+fn leech_recovery_rate_lines_increase_the_leech_rate() {
+    assert_mod(
+        "100% increased total Recovery per second from Life Leech",
+        "LifeLeechRate",
+        ModType::Inc,
+        100.0,
+    );
+    assert_mod(
+        "20% increased Recovery per second from Mana Leech",
+        "ManaLeechRate",
+        ModType::Inc,
+        20.0,
+    );
+}

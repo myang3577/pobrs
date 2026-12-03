@@ -416,3 +416,41 @@ fn bonechill_needs_a_guaranteed_bonechill_chill_source() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn ignite_base_duration_stacks_and_potential_override_follow_modifiers() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 100 to 100 Fire Damage"],
+        ),
+    }];
+    let node = Node(
+        2,
+        "Voracious Flame",
+        "notable",
+        &[
+            "Hits can't be Evaded",
+            "Never deal Critical Strikes",
+            "Your Hits always Ignite",
+            "Base Ignite Duration is 1 second",
+            "You can inflict an additional Ignite on each Enemy",
+        ],
+    );
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        nodes: &[2],
+        config: &[
+            r#"<Input name="enemyFireResist" number="0"/>"#,
+            r#"<Input name="overrideIgniteStackPotential" number="3"/>"#,
+        ],
+        ..Spec::default()
+    };
+    let out = run_with_constants(&spec, &[START_NODE, node])?;
+    assert_eq!(out.stat("IgniteDuration"), 1.0);
+    assert_eq!(out.stat("IgniteStacksMax"), 2.0);
+    assert_eq!(out.stat("IgniteStackPotential"), 1.5);
+    Ok(())
+}

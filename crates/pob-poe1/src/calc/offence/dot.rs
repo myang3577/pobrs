@@ -3,7 +3,8 @@
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
 use super::ailments::{
-    Chances, HitState, ailment_roll_avg, dot_cfg_for, source_range, weight_ailment,
+    Chances, HitState, ailment_roll_avg, dot_cfg_for, duration_base, source_range,
+    stacks_with_override, weight_ailment,
 };
 use super::{damage::TYPE_FLAGS, mitigation, skill::MainSkill};
 use crate::calc::{
@@ -62,7 +63,11 @@ pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) ->
             .unwrap_or(PDR_CAP);
         let pdr = env
             .enemy_db
-            .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
+            .sum(
+                ModType::Base,
+                &["PhysicalDamageReduction"],
+                &EvalConfig::default(),
+            )
             .clamp(0.0, cap);
         return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult * taken;
     }
@@ -140,9 +145,11 @@ pub(super) fn calc_impale(
     } else {
         let armour_dr =
             mitigation::armour_reduction(env.enemy.armour.max(0.0), hit_mod * input.stored_hit_avg);
-        (env.enemy_db
-            .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
-            + db.sum(ModType::Base, &["EnemyImpalePhysicalDamageReduction"], cfg)
+        (env.enemy_db.sum(
+            ModType::Base,
+            &["PhysicalDamageReduction"],
+            &EvalConfig::default(),
+        ) + db.sum(ModType::Base, &["EnemyImpalePhysicalDamageReduction"], cfg)
             + armour_dr)
             .clamp(0.0, cap)
     };
@@ -328,7 +335,13 @@ pub(super) fn calc_ignite(
         ],
     )
     .max(0.0);
-    let duration = IGNITE_DURATION_BASE * dur_mod / rate_mod;
+    let duration = duration_base(
+        db,
+        "IgniteDurationBase",
+        IGNITE_DURATION_BASE,
+        &crit_dot_cfg,
+    ) * dur_mod
+        / rate_mod;
     let max_stacks = if db.flag(&["IgniteCanStack"], cfg) {
         db.override_val(&["IgniteStacks"], cfg)
             .and_then(|v| v.as_number())
@@ -345,6 +358,7 @@ pub(super) fn calc_ignite(
     out.set("IgniteChancePerHit", chance_per_hit);
     let stacks =
         state.hit_chance / 100.0 * (chance_per_hit / 100.0) * duration * state.speed.max(0.0);
+    let stacks = stacks_with_override(db, "IgniteStackPotentialOverride", stacks, cfg);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
     out.set("IgniteStackPotential", potential);
     out.set("IgniteRollAverage", roll_avg);

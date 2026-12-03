@@ -22,6 +22,30 @@ pub(super) static RECOVERY_NAMES: &[N] = &[
             "EnergyShieldRecoveryRate",
         ],
     ),
+    N::new("life leeched per second", &["LifeLeechRate"]),
+    N::new("mana leeched per second", &["ManaLeechRate"]),
+    N::new(
+        "total recovery per second from life leech",
+        &["LifeLeechRate"],
+    ),
+    N::new("recovery per second from life leech", &["LifeLeechRate"]),
+    N::new(
+        "total recovery per second from energy shield leech",
+        &["EnergyShieldLeechRate"],
+    ),
+    N::new(
+        "recovery per second from energy shield leech",
+        &["EnergyShieldLeechRate"],
+    ),
+    N::new(
+        "total recovery per second from mana leech",
+        &["ManaLeechRate"],
+    ),
+    N::new("recovery per second from mana leech", &["ManaLeechRate"]),
+    N::new(
+        "total recovery per second from life, mana, or energy shield leech",
+        &["LifeLeechRate", "ManaLeechRate", "EnergyShieldLeechRate"],
+    ),
     N::new("maximum recovery per life leech", &["MaxLifeLeechInstance"]),
     N::new(
         "maximum recovery per energy shield leech",

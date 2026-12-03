@@ -121,6 +121,20 @@ fn not_hit_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (f64, f64) {
     (cfg_not_hit, cfg_evade)
 }
 
+/// `EnemyCritChance` (`CalcDefence.lua:1763`).
+fn enemy_crit_chance(env: &Env<'_>, cfg_evade: f64) -> f64 {
+    let cfg = EvalConfig::default();
+    if env.enemy_db.flag(&["NeverCrit"], &cfg) {
+        return 0.0;
+    }
+    if env.enemy_db.flag(&["AlwaysCrit"], &cfg) {
+        return 100.0;
+    }
+    let inc = env.db.sum(ModType::Inc, &["EnemyCritChance"], &cfg)
+        + env.enemy_db.sum(ModType::Inc, &["CritChance"], &cfg);
+    (env.enemy.crit_chance * (1.0 + inc / 100.0) * (1.0 - cfg_evade / 100.0)).clamp(0.0, 100.0)
+}
+
 fn record_enemy_damage(env: &Env<'_>, out: &mut Poe1CalcOutput, cfg_evade: f64) -> (f64, [f64; 5]) {
     out.set("totalEnemyDamageIn", 0.0);
     out.set("totalEnemyDamage", 0.0);
@@ -131,7 +145,7 @@ fn record_enemy_damage(env: &Env<'_>, out: &mut Poe1CalcOutput, cfg_evade: f64) 
         }
         return (0.0, [0.0; 5]);
     }
-    let crit_chance = (env.enemy.crit_chance * (1.0 - cfg_evade / 100.0)).clamp(0.0, 100.0);
+    let crit_chance = enemy_crit_chance(env, cfg_evade);
     let crit_red = out.stat("CritExtraDamageReduction");
     let crit_effect =
         1.0 + crit_chance / 100.0 * (env.enemy.crit_damage / 100.0) * (1.0 - crit_red / 100.0);
