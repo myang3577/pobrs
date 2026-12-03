@@ -142,7 +142,7 @@ describe("baseline comparison", () => {
     expect(screen.queryByText(/Comparing vs/u)).toBeNull();
   });
 
-  it("preserves non-finite baseline values and lists removed stats in Changed only", async () => {
+  it("preserves non-finite baseline values and shows finite transitions in Changed only", async () => {
     const client = createMockClient();
     await client.importBuild(POE1_XML);
     const build = await currentBuild(client);
@@ -150,14 +150,30 @@ describe("baseline comparison", () => {
       ...build,
       // Non-finite stats arrive as null over IPC.
       // oxlint-disable-next-line unicorn/no-null
-      stats: { Life: 100, RemovedDps: 2500, TotalEHP: null },
+      stats: { Life: 100, Mana: 80, NowInfinite: 7, TotalEHP: null },
     });
 
     expect(pinned["TotalEHP"]).toBe("non-finite");
-    expect(statDelta({ TotalEHP: 50_000 }, pinned, "TotalEHP")).toBeUndefined();
+    const expected = { direction: "neutral", text: "∞ → 50,000" };
+    expect(statDelta({ TotalEHP: 50_000 }, pinned, "TotalEHP")).toStrictEqual(expected);
 
-    const after = { ...build, stats: { Life: 100, TotalEHP: 50_000 } };
+    // oxlint-disable-next-line unicorn/no-null
+    const after = { ...build, stats: { Life: 100, Mana: 80, NowInfinite: null, TotalEHP: 50_000 } };
     const changed = changedRows(calcRows(after, pinned));
+    expect(changed.map((row) => row.name)).toStrictEqual(["NowInfinite", "TotalEHP"]);
+    expect(changed.map((row) => row.delta?.text)).toStrictEqual(["7 → ∞", "∞ → 50,000"]);
+    expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);
+  });
+
+  it("lists removed stats only in Changed only", async () => {
+    const client = createMockClient();
+    await client.importBuild(POE1_XML);
+    const build = await currentBuild(client);
+    const pinned = snapshotStats({ ...build, stats: { Life: 100, RemovedDps: 2500 } });
+    const after = { ...build, stats: { Life: 100 } };
+
+    expect(calcRows(after, pinned).map((row) => row.name)).not.toContain("RemovedDps");
+    const changed = changedRows(calcRows(after, pinned, true));
     const [removed] = changed;
     expect(changed.map((row) => row.name)).toStrictEqual(["RemovedDps"]);
     expect(removed?.value).toBe("—");

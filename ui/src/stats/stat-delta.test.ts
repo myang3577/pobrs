@@ -1,6 +1,9 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Non-finite stats arrive as null over IPC.
+/* oxlint-disable unicorn/no-null */
+
 import { describe, expect, it } from "vitest";
 import { formatStatDelta, statDelta } from "./stat-delta";
 
@@ -44,8 +47,6 @@ describe(formatStatDelta, () => {
 });
 
 describe(statDelta, () => {
-  // Non-finite stats arrive as `null` over IPC.
-  // oxlint-disable-next-line unicorn/no-null
   const stats = { Life: 110, Mana: 50, Missing: null, New: 7 };
 
   it("compares a stat with the baseline, and a missing baseline value counts as zero", () => {
@@ -56,8 +57,20 @@ describe(statDelta, () => {
   it("has nothing to show without a baseline, a change, or a finite value", () => {
     expect(statDelta(stats, undefined, "Life")).toBeUndefined();
     expect(statDelta(stats, { Life: 100, Mana: 50 }, "Mana")).toBeUndefined();
-    expect(statDelta(stats, { Missing: 1 }, "Missing")).toBeUndefined();
     expect(statDelta(stats, { Life: 100 }, "Unknown")).toBeUndefined();
-    expect(statDelta({ TotalEHP: 50_000 }, { TotalEHP: "non-finite" }, "TotalEHP")).toBeUndefined();
+    expect(statDelta({ TotalEHP: null }, { TotalEHP: "non-finite" }, "TotalEHP")).toBeUndefined();
+    expect(statDelta({ Missing: null }, {}, "Missing")).toBeUndefined();
+  });
+
+  it("marks a move between a finite and a non-finite value with a neutral transition", () => {
+    expect(statDelta({ TotalEHP: 50_000 }, { TotalEHP: "non-finite" }, "TotalEHP")).toStrictEqual({
+      direction: "neutral",
+      text: "∞ → 50,000",
+    });
+    expect(statDelta({ Missing: null }, { Missing: 50_000 }, "Missing")).toStrictEqual({
+      direction: "neutral",
+      text: "50,000 → ∞",
+    });
+    expect(statDelta({ Missing: null }, { Missing: -2.5 }, "Missing")?.text).toBe("-2.5 → ∞");
   });
 });

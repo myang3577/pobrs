@@ -1000,3 +1000,50 @@ button.danger {
   flex: 1;
   min-width: 0;
 }
+
+.tree-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.tree-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 1.4rem;
+  height: 0.35rem;
+  border-radius: 2px;
+}
+
+.stat-delta[data-direction="neutral"] {
+  color: var(--muted);
+}
+
+.shortcuts-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0;
+}
+
+.shortcuts-list div {
+  display: contents;
+}
+
+.shortcuts-list dt {
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.shortcuts-list dd {
+  margin: 0;
+}

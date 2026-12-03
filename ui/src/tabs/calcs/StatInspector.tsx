@@ -31,8 +31,9 @@ function StatInspector({
   const [sort, setSort] = useState<SortState>({ descending: false, key: "name" });
   const [changedOnly, setChangedOnly] = useState(false);
   const comparing = baseline !== undefined;
-  let source = calcRows(build, baseline);
-  if (comparing && changedOnly) {
+  const filtering = comparing && changedOnly;
+  let source = calcRows(build, baseline, filtering);
+  if (filtering) {
     source = changedRows(source);
   }
   const rows = visibleCalcRows(source, query, sort);

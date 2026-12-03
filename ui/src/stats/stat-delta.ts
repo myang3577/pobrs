@@ -19,6 +19,7 @@ interface StatDelta {
 }
 
 const LOCALE = "en-US";
+const NON_FINITE_TEXT = "∞";
 const NEUTRAL: StatDelta = { direction: "neutral", text: "" };
 /** From this size a change shows as a whole number. */
 const WHOLE_NUMBER_FROM = 100;
@@ -71,29 +72,66 @@ function formatStatDelta(current: number, baseline: number): StatDelta {
   return { direction: directionOf(delta), text };
 }
 
+type StatValue = StatMap[string] | undefined;
+
+function transitionDelta(from: string, to: string): StatDelta {
+  return { direction: "neutral", text: `${from} → ${to}` };
+}
+
+function finiteText(value: number): string {
+  return value.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
+}
+
+function isFiniteNumber(value: StatValue): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** A stat that came back to a finite value after a non-finite baseline. */
+function fromNonFinite(current: StatValue): StatDelta | undefined {
+  if (isFiniteNumber(current)) {
+    return transitionDelta(NON_FINITE_TEXT, finiteText(current));
+  }
+  return undefined;
+}
+
+/** A stat that went non-finite. A stat that the baseline lacks has no value to show. */
+function toNonFinite(current: StatValue, previous: number | undefined): StatDelta | undefined {
+  if (current !== undefined && previous !== undefined) {
+    return transitionDelta(finiteText(previous), NON_FINITE_TEXT);
+  }
+  return undefined;
+}
+
+function changeOf(current: number, previous: number): StatDelta | undefined {
+  const delta = formatStatDelta(current, previous);
+  if (delta.direction === "neutral") {
+    return undefined;
+  }
+  return delta;
+}
+
 /**
  * The change of a stat against the baseline, or `undefined` when there is nothing to show. A stat
- * that the baseline lacks counts as zero there; a non-finite baseline stat suppresses the badge so
- * dropping from infinity does not show as a positive gain.
+ * that the baseline lacks counts as zero there. A move between a finite and a non-finite value has
+ * no meaningful size, so it is a neutral `from → to` marker and not a signed badge.
  */
 function statDelta(
   stats: StatMap,
   baseline: BaselineStats | undefined,
   key: string,
 ): StatDelta | undefined {
-  const current = stats[key];
-  if (baseline === undefined || typeof current !== "number" || !Number.isFinite(current)) {
+  if (baseline === undefined) {
     return undefined;
   }
+  const current = stats[key];
   const previous = baseline[key];
   if (previous === "non-finite") {
-    return undefined;
+    return fromNonFinite(current);
   }
-  const delta = formatStatDelta(current, previous ?? 0);
-  if (delta.direction === "neutral") {
-    return undefined;
+  if (!isFiniteNumber(current)) {
+    return toNonFinite(current, previous);
   }
-  return delta;
+  return changeOf(current, previous ?? 0);
 }
 
 export { formatStatDelta, statDelta };
