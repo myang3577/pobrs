@@ -287,7 +287,6 @@ fn skill_effects(
     env: &Env<'_>,
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
-    socket: u32,
     constants: Option<&GameConstantsBundle>,
     pass: &mut BuffPass,
 ) -> [Reserved; 2] {
@@ -366,7 +365,7 @@ fn skill_effects(
         skill_db: &skill_db,
         cfg: &cfg,
         slot,
-        socket,
+        gem_names: &group.gem_names,
         from_source: group.from_source,
     };
     pass.curses.finish_skill(env, &source);
@@ -396,9 +395,8 @@ pub(in crate::calc) fn apply(
         );
     }
     for group in groups {
-        for (index, active) in group.actives.iter().enumerate() {
-            let socket = group.active_sockets.get(index).copied().unwrap_or(1);
-            let reserved = skill_effects(env, active, group, socket, constants, &mut pass);
+        for active in &group.actives {
+            let reserved = skill_effects(env, active, group, constants, &mut pass);
             for (total, add) in totals.iter_mut().zip(reserved) {
                 total.flat += add.flat;
                 total.percent += add.percent;

@@ -107,3 +107,52 @@ fn a_higher_priority_curse_replaces_a_lower_one_beyond_the_limit() -> TestResult
     }
     Ok(())
 }
+
+fn gem(id: &str, enabled: bool) -> String {
+    format!(
+        r#"<Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="{enabled}" count="1"/>"#
+    )
+}
+
+/// Ratio of the damage of the build with the groups to the damage without curses.
+fn hex_ratio(groups: &str, bundle: &pob_data_gen::game_data::GameDataBundle) -> f64 {
+    let dps = |text: &str| {
+        eval_groups(&format!("{SPELL}{text}"), bundle, true)
+            .map_or_default(|out| out.stat("TotalDPS"))
+    };
+    dps(groups) / dps("")
+}
+
+#[test]
+fn a_higher_slot_replaces_a_lower_slot_beyond_the_limit() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 10.0)])?;
+    for (first, second) in [("Weapon 1", "Helmet"), ("Helmet", "Weapon 1")] {
+        let groups = format!("{}{}", hex_group("HexA", first), hex_group("HexB", second));
+        let ratio = hex_ratio(&groups, &bundle);
+        // The helmet has the higher priority, whatever the order of the groups.
+        let expected = if first == "Helmet" { 1.25 } else { 1.10 };
+        assert!((ratio - expected).abs() < 1e-6, "{first} {ratio}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_first_curse_stays_when_the_priority_is_equal() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 10.0)])?;
+    // Both gems are in the first socket of their group.
+    let groups = format!("{}{}", hex_group("HexA", ""), hex_group("HexB", ""));
+    assert!((hex_ratio(&groups, &bundle) - 1.25).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn a_later_socket_has_the_higher_priority() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 10.0)])?;
+    // The socket of the gem with the name of the curse counts, also behind a disabled gem.
+    let group = |gems: String| format!(r#"<Skill enabled="true" slot="">{gems}</Skill>"#);
+    let late = group(format!("{}{}", gem("HexB", true), gem("HexA", true)));
+    assert!((hex_ratio(&late, &bundle) - 1.25).abs() < 1e-6);
+    let behind_disabled = group(format!("{}{}", gem("HexA", false), gem("HexB", true)));
+    assert!((hex_ratio(&behind_disabled, &bundle) - 1.10).abs() < 1e-6);
+    Ok(())
+}

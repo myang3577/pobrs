@@ -11,7 +11,7 @@ use super::super::gear;
 use super::super::modlib::scale_mod_in_place;
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
 use super::radius_geometry::TreeGeometry;
-use crate::item::{ParseOptions, ParsedItem};
+use crate::item::ParseOptions;
 
 /// One radius function of a jewel socketed in the tree.
 struct Entry {
@@ -41,11 +41,7 @@ impl RadiusJewels {
     ) -> Self {
         let mut geometry = None;
         let mut entries = Vec::new();
-        for (slot, raw) in gear::equipped(doc, spec, options, ignore_jewel_limits) {
-            let Some(socket) = slot.strip_prefix("Jewel ").and_then(|id| id.parse().ok()) else {
-                continue;
-            };
-            let parsed = ParsedItem::from_raw_item(raw, options);
+        for (socket, parsed) in gear::socketed_jewels(doc, spec, options, ignore_jewel_limits) {
             let funcs = parse_lines(&gear::active_item_lines(&parsed));
             let Some(label) = parsed
                 .jewel_radius_label

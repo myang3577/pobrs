@@ -2,6 +2,7 @@
 
 use std::fmt::Write;
 
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
 use serde_json::{Value, json};
@@ -13,7 +14,7 @@ type NodeDef = (u32, &'static str, (f64, f64), &'static [&'static str]);
 
 /// Socket 10 sits at the origin of the radius. 960 is the small and 1800 the large radius.
 /// Sockets 19 and 20 are extra sockets. Nodes 15 to 18 are not allocated unless a test asks.
-const NODES: [NodeDef; 12] = [
+const NODES: [NodeDef; 13] = [
     (1, "class_start", (-9000.0, 0.0), &[]),
     (10, "jewel_socket", (0.0, 0.0), &[]),
     (11, "normal", (500.0, 0.0), &["+10 to Strength"]),
@@ -31,6 +32,7 @@ const NODES: [NodeDef; 12] = [
     (18, "normal", (500.0, -500.0), &["+20% to Fire Resistance"]),
     (19, "jewel_socket", (300.0, 0.0), &[]),
     (20, "jewel_socket", (0.0, 0.0), &[]),
+    (21, "keystone", (0.0, 600.0), &["+1 to Strength"]),
 ];
 
 fn tree() -> Result<PassiveTreeData, serde_json::Error> {
@@ -93,6 +95,14 @@ impl Default for Scenario<'_> {
 impl Scenario<'_> {
     /// Calculates the build and returns it.
     pub(super) fn run(&self) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+        self.run_with(&data()?)
+    }
+
+    /// Calculates the build with the given game data.
+    pub(super) fn run_with(
+        &self,
+        data: &GameDataBundle,
+    ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
         let text = format!(
             "Rarity: RARE\nTest Jewel\nCobalt Jewel\nRadius: {}\n{}\nImplicits: 0\n{}",
             self.radius, self.header, self.lines
@@ -131,7 +141,7 @@ impl Scenario<'_> {
         Ok(calculate_build_with_constants(
             &build_xml(&spec)?,
             &tree()?,
-            &data()?,
+            data,
             None,
         )?)
     }

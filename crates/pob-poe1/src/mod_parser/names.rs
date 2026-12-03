@@ -32,6 +32,7 @@ const AURA: &[TagSpec] = &[TagSpec::Skill(skill_type::AURA)];
 pub(super) static RESOURCE_NAMES: &[N] = &[
     N::new("strength", &["Str"]),
     N::new("dexterity", &["Dex"]),
+    N::new("devotion", &["Devotion"]),
     N::new("intelligence", &["Int"]),
     N::new("strength and dexterity", &["Str", "Dex", "StrDex"]),
     N::new("strength and intelligence", &["Str", "Int", "StrInt"]),

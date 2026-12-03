@@ -2311,6 +2311,7 @@ dependencies = [
 name = "pob-data-gen"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "pob-core",
  "serde",
  "serde_json",

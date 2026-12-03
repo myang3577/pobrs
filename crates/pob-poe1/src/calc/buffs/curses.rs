@@ -69,7 +69,8 @@ pub(super) struct CurseSource<'a> {
     pub(super) skill_db: &'a dyn ModStore,
     pub(super) cfg: &'a EvalConfig,
     pub(super) slot: Option<&'a str>,
-    pub(super) socket: u32,
+    /// Gem names of the socket group in socket order.
+    pub(super) gem_names: &'a [String],
     pub(super) from_source: bool,
 }
 
@@ -163,8 +164,14 @@ fn priority(name: &str, src: &CurseSource<'_>) -> u32 {
     } else {
         0
     };
+    // The socket of the gem with the name of the curse, else the first socket.
+    let socket = src
+        .gem_names
+        .iter()
+        .position(|gem| gem == name)
+        .map_or(1, |index| u32::try_from(index + 1).unwrap_or(u32::MAX));
     table_value(&CURSE_PRIORITY, name)
-        + src.socket.clamp(1, MAX_SOCKET_PRIORITY) * SOCKET_PRIORITY_BASE
+        + socket.min(MAX_SOCKET_PRIORITY) * SOCKET_PRIORITY_BASE
         + slot_priority
         + source_priority
 }

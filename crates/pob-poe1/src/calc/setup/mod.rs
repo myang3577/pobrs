@@ -8,6 +8,7 @@ mod radius_resist;
 mod radius_tables;
 #[cfg(test)]
 pub(super) mod test_env;
+mod timeless;
 
 use std::collections::HashSet;
 
@@ -31,6 +32,7 @@ use crate::item::ParseOptions;
 use crate::mod_parser::{ModParser, parse_keystone, parse_stats_strings};
 use items as setup_items;
 use radius::RadiusJewels;
+use timeless::Conquests;
 
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
@@ -107,10 +109,13 @@ fn add_nodes(
     tree: &PassiveTreeData,
     spec: &TreeSpec,
     mut radius: RadiusJewels,
+    conquests: &Conquests,
+    data: &GameDataBundle,
 ) {
     for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
         let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
         let mods = node_mods(parser, node, replaced);
+        let mods = conquests.apply_node(data, parser, node, mods, replaced.is_some());
         for m in radius.apply_node(node, mods, true, replaced.is_some()) {
             db.add_mod(m);
         }
@@ -298,6 +303,18 @@ fn flag_name(flag: ModFlags) -> &'static str {
     .unwrap_or("Unarmed")
 }
 
+/// Pinnacle bosses give a high warcry power.
+fn add_pinnacle_boss(db: &mut ModDB<'_>, constants: Option<&GameConstantsBundle>, config: &Config) {
+    if constants
+        .and_then(|c| c.misc_const("pinnacleBossDPSMult"))
+        .is_some()
+        && config.text("enemyIsBoss").unwrap_or("Pinnacle") != "None"
+    {
+        db.add_mod(Mod::number("WarcryPower", ModType::Base, 20.0).with_source("Boss"));
+        db.state.set_multiplier("EnemyPower", 20.0);
+    }
+}
+
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -343,7 +360,8 @@ pub(super) fn build_env<'a>(
     };
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
     let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits);
-    add_nodes(&mut db, &mut parser, tree, spec, radius);
+    let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
+    add_nodes(&mut db, &mut parser, tree, spec, radius, &conquests, data);
     add_masteries(&mut db, &mut parser, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
     let allow_ring3 = db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
@@ -376,14 +394,7 @@ pub(super) fn build_env<'a>(
     add_custom_mods(&mut db, &mut parser, &config);
     apply_config(&mut db, &mut enemy_db, &config);
     let enemy_level = enemy::level(&config, level, constants);
-    if constants
-        .and_then(|c| c.misc_const("pinnacleBossDPSMult"))
-        .is_some()
-        && config.text("enemyIsBoss").unwrap_or("Pinnacle") != "None"
-    {
-        db.add_mod(Mod::number("WarcryPower", ModType::Base, 20.0).with_source("Boss"));
-        db.state.set_multiplier("EnemyPower", 20.0);
-    }
+    add_pinnacle_boss(&mut db, constants, &config);
     flasks::apply(&mut db, doc, data, &options, &mut parser);
     let enemy = enemy::Enemy::from_config_with_constants(&config, enemy_level, constants);
     Ok(Env {

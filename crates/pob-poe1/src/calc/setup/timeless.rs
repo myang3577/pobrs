@@ -1,0 +1,333 @@
+//! Timeless jewel effects on passive nodes (conquered nodes in `PassiveSpec.lua`).
+
+use std::collections::HashMap;
+
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::mod_db::Mod;
+use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef, LegionStat};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+
+use super::super::gear;
+use super::radius_geometry::TreeGeometry;
+use crate::item::ParseOptions;
+use crate::mod_parser::{ModParser, parse_keystone, parse_stats_strings};
+
+/// Lookup table ids from this value on substitute a passive. Lower ids add stats
+/// (`data.timelessJewelAdditions`).
+const ADDITIONS: u32 = 337;
+/// Names of the attribute passives. They change less than other small passives.
+const ATTRIBUTES: [&str; 3] = ["Dexterity", "Intelligence", "Strength"];
+
+/// Item line text before the seed, and between the seed and the conqueror name.
+const SEED_LINES: [(&str, &str); 6] = [
+    ("bathed in the blood of ", " sacrificed in the name of "),
+    (
+        "carved to glorify ",
+        " new faithful converted by high templar ",
+    ),
+    ("commanded leadership over ", " warriors under "),
+    ("commissioned ", " coins to commemorate "),
+    ("denoted service of ", " dekhara in the akhara of "),
+    ("remembrancing ", " songworthy deeds by the line of "),
+];
+
+/// Conqueror names with their kind and id (`conquerorList` in `ModParser.lua`).
+const CONQUERORS: [(&str, &str, &str); 24] = [
+    ("xibaqua", "vaal", "1"),
+    ("zerphi", "vaal", "2"),
+    ("doryani", "vaal", "3"),
+    ("ahuana", "vaal", "2_v2"),
+    ("mazcotl", "vaal", "2_v2"),
+    ("deshret", "maraketh", "1"),
+    ("asenath", "maraketh", "2"),
+    ("nasima", "maraketh", "3"),
+    ("balbala", "maraketh", "1_v2"),
+    ("cadiro", "eternal", "1"),
+    ("victario", "eternal", "2"),
+    ("chitus", "eternal", "3"),
+    ("caspiro", "eternal", "3_v2"),
+    ("kaom", "karui", "1"),
+    ("rakiata", "karui", "2"),
+    ("kiloava", "karui", "3"),
+    ("akoya", "karui", "3_v2"),
+    ("venarius", "templar", "1"),
+    ("dominus", "templar", "2"),
+    ("avarius", "templar", "3"),
+    ("maxarius", "templar", "1_v2"),
+    ("vorana", "kalguur", "1"),
+    ("uhtred", "kalguur", "2"),
+    ("medved", "kalguur", "3"),
+];
+
+/// A timeless jewel that conquers the nodes in its radius.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Conquest {
+    /// Kind of conqueror: `vaal`, `karui`, `maraketh`, `templar`, `eternal`, or `kalguur`.
+    kind: &'static str,
+    /// Conqueror id, used in the id of the conquered keystone.
+    id: &'static str,
+    seed: u32,
+}
+
+impl Conquest {
+    /// Reads the seed and conqueror from the lines of a jewel.
+    pub(super) fn from_lines(lines: &[String]) -> Option<Self> {
+        lines.iter().find_map(|line| Self::from_line(line))
+    }
+
+    fn from_line(line: &str) -> Option<Self> {
+        let lower = line.to_lowercase();
+        SEED_LINES.iter().find_map(|(before, between)| {
+            let rest = lower.strip_prefix(before)?;
+            let (seed, name) = rest.split_once(between)?;
+            let (_, kind, id) = CONQUERORS
+                .iter()
+                .find(|(known, ..)| *known == name.trim())?;
+            Some(Self {
+                kind,
+                id,
+                seed: seed.parse().ok()?,
+            })
+        })
+    }
+
+    /// Number of the lookup table of the jewel (`timelessJewelTypeByConqueror`).
+    fn jewel_type(&self) -> u8 {
+        match self.kind {
+            "vaal" => 1,
+            "karui" => 2,
+            "maraketh" => 3,
+            "templar" => 4,
+            "eternal" => 5,
+            _ => 6,
+        }
+    }
+}
+
+/// How a conquered node changes.
+enum Change {
+    /// The node takes the stats of a substitute passive.
+    Replace(String, Vec<String>),
+    /// The node keeps its stats and gets more.
+    Add(Vec<String>),
+}
+
+/// Conquered passive nodes by node id.
+#[derive(Default)]
+pub(super) struct Conquests {
+    by_node: HashMap<u32, Conquest>,
+}
+
+impl Conquests {
+    /// Finds the nodes in the radius of the timeless jewels in allocated sockets. A node in
+    /// the radius of several jewels takes the last one.
+    pub(super) fn collect(
+        doc: &BuildDocument,
+        spec: &TreeSpec,
+        tree: &PassiveTreeData,
+        options: &ParseOptions,
+        ignore_jewel_limits: bool,
+    ) -> Self {
+        let mut by_node = HashMap::new();
+        let mut geometry = None;
+        for (socket, parsed) in gear::socketed_jewels(doc, spec, options, ignore_jewel_limits) {
+            let Some((conquest, label)) = Conquest::from_lines(&gear::active_item_lines(&parsed))
+                .zip(parsed.jewel_radius_label.as_deref())
+            else {
+                continue;
+            };
+            let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+            for id in geometry.nodes_in_radius(tree, socket, label) {
+                by_node.insert(id, conquest.clone());
+            }
+        }
+        Self { by_node }
+    }
+
+    /// Changes the modifiers of one allocated node when a timeless jewel conquers it.
+    pub(super) fn apply_node(
+        &self,
+        data: &GameDataBundle,
+        parser: &mut ModParser,
+        node: &TreeNode,
+        base: Vec<Mod>,
+        is_tattoo: bool,
+    ) -> Vec<Mod> {
+        let Some(conquest) = self.by_node.get(&node.id) else {
+            return base;
+        };
+        let attribute = is_tattoo || ATTRIBUTES.contains(&node.name.as_str());
+        match change(conquest, data, node, attribute) {
+            None => base,
+            Some(Change::Replace(name, lines)) => {
+                let source = format!("Tree:{name}");
+                if node.kind == NodeKind::Keystone
+                    && let Some(result) = parse_keystone(&name)
+                {
+                    return result.with_source(&source).mods;
+                }
+                parse_stats_strings(parser, &lines, &source)
+            }
+            Some(Change::Add(lines)) => {
+                let source = format!("Tree:{}", node.id);
+                let mut mods = base;
+                mods.extend(parse_stats_strings(parser, &lines, &source));
+                mods
+            }
+        }
+    }
+}
+
+fn change(
+    conquest: &Conquest,
+    data: &GameDataBundle,
+    node: &TreeNode,
+    attribute: bool,
+) -> Option<Change> {
+    match node.kind {
+        NodeKind::Keystone => {
+            let id = format!("{}_keystone_{}", conquest.kind, conquest.id);
+            Some(plain_replacement(data.legion.node_by_id(&id)?))
+        }
+        NodeKind::Notable => notable_change(conquest, data, node),
+        NodeKind::Normal => normal_change(conquest, data, node, attribute),
+        _ => None,
+    }
+}
+
+fn plain_replacement(def: &LegionNodeDef) -> Change {
+    Change::Replace(def.name.clone(), def.stat_lines.clone())
+}
+
+fn notable_change(conquest: &Conquest, data: &GameDataBundle, node: &TreeNode) -> Option<Change> {
+    let jewel_type = conquest.jewel_type();
+    let entry = data.timeless_lookup(jewel_type, conquest.seed, node.id);
+    if jewel_type != 1 {
+        let id = *entry.first()?;
+        return match id.checked_sub(ADDITIONS) {
+            Some(index) => Some(plain_replacement(data.legion.nodes.get(index as usize)?)),
+            None => Some(Change::Add(
+                data.legion.additions.get(id as usize)?.stat_lines.clone(),
+            )),
+        };
+    }
+    match entry.len() {
+        2 | 3 => {
+            let def = substitute(data, *entry.first()?)?;
+            Some(Change::Replace(def.name.clone(), rolled_lines(def, &entry)))
+        }
+        6 | 8 => vaal_combination(data, &entry),
+        _ => None,
+    }
+}
+
+fn normal_change(
+    conquest: &Conquest,
+    data: &GameDataBundle,
+    node: &TreeNode,
+    attribute: bool,
+) -> Option<Change> {
+    let by_attribute = |small: &str, large: &str| {
+        Some(Change::Add(vec![
+            if attribute { small } else { large }.to_owned(),
+        ]))
+    };
+    match conquest.kind {
+        "vaal" => {
+            let entry = data.timeless_lookup(1, conquest.seed, node.id);
+            let def = substitute(data, *entry.first()?)?;
+            // Upstream keeps only the last line of the substitute.
+            let line = rolled_lines(def, &entry).pop()?;
+            Some(Change::Replace(def.name.clone(), vec![line]))
+        }
+        "karui" => by_attribute("+2 to Strength", "+4 to Strength"),
+        "maraketh" => by_attribute("+2 to Dexterity", "+4 to Dexterity"),
+        "kalguur" => by_attribute("1% increased Ward", "2% increased Ward"),
+        "templar" if attribute => Some(plain_replacement(
+            data.legion.node_by_id("templar_devotion_node")?,
+        )),
+        "templar" => Some(Change::Add(vec!["+5 to Devotion".to_owned()])),
+        "eternal" => Some(plain_replacement(
+            data.legion.node_by_id("eternal_small_blank")?,
+        )),
+        _ => None,
+    }
+}
+
+fn substitute(data: &GameDataBundle, id: u32) -> Option<&LegionNodeDef> {
+    data.legion.nodes.get(id.checked_sub(ADDITIONS)? as usize)
+}
+
+/// Might or Legacy of the Vaal: a fixed passive plus the additions of the entry, whose ids
+/// fill the first half of the entry and rolls the second half.
+fn vaal_combination(data: &GameDataBundle, entry: &[u32]) -> Option<Change> {
+    let half = entry.len() / 2;
+    let (ids, rolls) = entry.split_at(half);
+    let bias: i32 = ids.iter().map(|id| if *id <= 21 { 1 } else { -1 }).sum();
+    let base = data.legion.node_by_id(if bias >= 0 {
+        "vaal_notable_random_offense"
+    } else {
+        "vaal_notable_random_defence"
+    })?;
+    let mut totals: HashMap<u32, u32> = HashMap::new();
+    for (id, roll) in ids.iter().zip(rolls) {
+        *totals.entry(*id).or_default() += roll;
+    }
+    let mut totals: Vec<_> = totals.into_iter().collect();
+    totals.sort_unstable();
+    let mut lines = base.stat_lines.clone();
+    for (id, total) in totals {
+        let addition = data.legion.additions.get(id as usize)?;
+        for line in &addition.stat_lines {
+            lines.push(addition.stats.iter().fold(line.clone(), |text, stat| {
+                roll_line(&text, &stat.key, stat, f64::from(total))
+            }));
+        }
+    }
+    Some(Change::Replace(base.name.clone(), lines))
+}
+
+/// Substitutes the roll of each stat line from a lookup table entry.
+fn rolled_lines(def: &LegionNodeDef, entry: &[u32]) -> Vec<String> {
+    def.stat_lines
+        .iter()
+        .enumerate()
+        .map(|(position, line)| {
+            let stat = def
+                .sorted_stats
+                .get(position)
+                .and_then(|key| Some((key, def.stat(key)?)));
+            let roll = stat.and_then(|(_, stat)| entry.get(stat.index as usize));
+            match (stat, roll) {
+                (Some((key, stat)), Some(roll)) => roll_line(line, key, stat, f64::from(*roll)),
+                _ => line.clone(),
+            }
+        })
+        .collect()
+}
+
+fn number_text(value: f64) -> String {
+    format!("{value}")
+}
+
+/// Puts a roll into a stat line (`replaceHelperFunc` in `PassiveSpec.lua`).
+fn roll_line(line: &str, key: &str, stat: &LegionStat, roll: f64) -> String {
+    let mut value = roll;
+    if stat.fmt == "g" {
+        if key.contains("per_minute") {
+            value = (value / 60.0 * 10.0).round() / 10.0;
+        } else if key.contains("permyriad") {
+            value /= 100.0;
+        } else if key.contains("_ms") {
+            value /= 1000.0;
+        }
+    }
+    let (min, max) = (number_text(stat.min), number_text(stat.max));
+    if (stat.min - stat.max).abs() > f64::EPSILON {
+        line.replace(&format!("({min}-{max})"), &number_text(value))
+    } else if (stat.min - value).abs() > f64::EPSILON {
+        line.replace(&min, &number_text(value))
+    } else {
+        line.to_owned()
+    }
+}

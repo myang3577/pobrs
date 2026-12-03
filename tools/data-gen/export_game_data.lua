@@ -474,6 +474,10 @@ file:write(",\n")
 local gem_count = write_section(file, "gems", gems, encode_gem)
 file:write(",\n")
 local skill_count = write_section(file, "skills", skills, encode_skill)
+if game == "poe1" then
+	local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array)
+	file:write(',\n"legion":', legion_json, ',\n"timeless_index":', index_json)
+end
 file:write("\n}\n")
 file:close()
 

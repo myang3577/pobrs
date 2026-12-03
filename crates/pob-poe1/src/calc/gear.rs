@@ -165,6 +165,22 @@ pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
         .collect()
 }
 
+/// Jewels in allocated tree sockets, with the node id of the socket.
+pub(super) fn socketed_jewels(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    options: &ParseOptions,
+    ignore_jewel_limits: bool,
+) -> Vec<(u32, ParsedItem)> {
+    equipped(doc, spec, options, ignore_jewel_limits)
+        .into_iter()
+        .filter_map(|(slot, raw)| {
+            let socket = slot.strip_prefix("Jewel ")?.parse().ok()?;
+            Some((socket, ParsedItem::from_raw_item(raw, options)))
+        })
+        .collect()
+}
+
 /// Resolves the active modifier lines of an item into parsed modifiers.
 pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
     let is_cluster = cluster::is_cluster_jewel(item);
