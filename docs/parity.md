@@ -67,7 +67,7 @@ Every `pob-parity verify` run emits:
 
 ## Current Status
 
-Scores of the 71-build corpus in `pobrs-parity` at the tip of PR #140 (`3cfe6d9`). The match rate is
+Scores of the 71-build corpus in `pobrs-parity` at `c77f6a9`. The match rate is
 the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity> --data <dir>
 --game all --include-synthetic` to reproduce them.
 
@@ -75,7 +75,7 @@ the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity
 | -------------------- | -----: | ------------------------------------------------------------- |
 | `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched)         |
 | `poe2-synthetic`     |     16 | 100.0% (10,581 exact, 350 in tolerance, 0 mismatched)         |
-| `poe2` (real builds) |     20 | 93.1% (14,127 exact, 265 in tolerance, 992 mismatched)        |
+| `poe2` (real builds) |     20 | 93.3% (14,159 exact, 265 in tolerance, 960 mismatched)        |
 | `poe1` (real builds) |     19 | 80.7% (85.2% over the 18 builds that have a non-empty golden) |
 
 One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
@@ -115,7 +115,7 @@ Method:
   can differ.
 
 Results (Apple M5 Pro, 5 iterations, 50 sweep nodes, upstream pins `c93b63b494cb` and
-`7d3ed1c5d3b7`, `pobrs` at the tip of PR #140, `3cfe6d9`). A speedup above 1x means `pobrs` is
+`7d3ed1c5d3b7`, `pobrs` at `3cfe6d9`). A speedup above 1x means `pobrs` is
 better. The batch throughput rows compare LuaJIT with XML loading against `pobrs` without it.
 
 | Metric (PoE 1, 18 builds)     | Upstream LuaJIT | `pobrs` release | `pobrs` speedup |

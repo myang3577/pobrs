@@ -130,13 +130,11 @@ fn parse_aura_magnitudes(lower: &str) -> Option<ParseResult> {
     } else {
         ("Banner", lower.strip_prefix("banner skills have ")?)
     };
-    let num = rest
-        .strip_suffix("% increased magnitudes")
-        .or_else(|| rest.strip_suffix("% increased aura magnitudes"))?;
-    let name = if skill_type == "Banner" {
-        "AuraEffect"
+    // The suffix picks the stat, as in the `aura magnitudes` and `magnitudes` entries of upstream.
+    let (num, name) = if let Some(num) = rest.strip_suffix("% increased aura magnitudes") {
+        (num, "AuraEffect")
     } else {
-        "Magnitude"
+        (rest.strip_suffix("% increased magnitudes")?, "Magnitude")
     };
     Some(parsed(vec![
         Mod::number(name, ModType::Inc, number(num)?).with_tag(ModTag::SkillType {

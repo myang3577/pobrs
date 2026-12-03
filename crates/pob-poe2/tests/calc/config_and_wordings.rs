@@ -91,6 +91,8 @@ fn gain_as_random_element_gives_the_full_value_to_the_chosen_element() -> Result
     assert!((random_gain_hit("LIGHTNING")? - 115.0).abs() < 1e-6);
     // Fire: (100 + 30) * 2.
     assert!((random_gain_hit("FIRE")? - 130.0).abs() < 1e-6);
+    // An unknown mode adds nothing: fire only, (100) * 2 halved by the resistance.
+    assert!((random_gain_hit("UNKNOWN")? - 100.0).abs() < 1e-6);
     Ok(())
 }
 
@@ -106,6 +108,27 @@ fn banner_skills_aura_magnitudes() {
         result.mods[0].tags.as_slice(),
         [ModTag::SkillType { neg: false, .. }]
     ));
+}
+
+#[test]
+fn magnitude_wording_suffix_picks_the_stat() {
+    for (line, name) in [
+        ("Aura Skills have 15% increased Magnitudes", "Magnitude"),
+        (
+            "Aura Skills have 15% increased Aura Magnitudes",
+            "AuraEffect",
+        ),
+        ("Banner Skills have 15% increased Magnitudes", "Magnitude"),
+        (
+            "Banner Skills have 15% increased Aura Magnitudes",
+            "AuraEffect",
+        ),
+    ] {
+        let result = parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        assert_eq!(result.mods[0].name, name, "{line}");
+        assert_eq!(result.mods[0].value.as_number(), Some(15.0), "{line}");
+    }
 }
 
 #[test]

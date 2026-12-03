@@ -51,7 +51,7 @@ mod tests {
     }
 
     #[test]
-    fn case_and_spacing_are_part_of_the_key() {
+    fn differently_cased_lines_parse_equal() {
         // The parser lower-cases and squashes the line itself, so equal results stay correct.
         let plain = parse_shared("+13% to Fire Resistance");
         let spaced = parse_shared("+13%  to  fire resistance");
