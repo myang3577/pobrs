@@ -153,6 +153,11 @@ impl Conquests {
         Self { by_node }
     }
 
+    /// True when a timeless jewel in range conquers the node.
+    pub(super) fn is_conquered(&self, id: u32) -> bool {
+        self.by_node.contains_key(&id)
+    }
+
     /// Changes the modifiers of one allocated node when a timeless jewel conquers it.
     pub(super) fn apply_node(
         &self,

@@ -15,7 +15,7 @@ use std::collections::HashSet;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModTag, ModType, StoreState};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -125,23 +125,27 @@ fn add_nodes(
     conquests: &Conquests,
     data: &GameDataBundle,
 ) {
+    let through_jewels =
+        |radius: &mut RadiusJewels, node: &TreeNode, allocated: bool, state: &StoreState| {
+            let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+            let mods =
+                conquests.apply_node(data, node, node_mods(node, replaced), replaced.is_some());
+            let conquered = conquests.is_conquered(node.id);
+            radius.apply_node(node, mods, allocated, replaced.is_some(), conquered, state)
+        };
     for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
-        let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-        let mods = node_mods(node, replaced);
-        let mods = conquests.apply_node(data, node, mods, replaced.is_some());
-        for m in radius.apply_node(node, mods, true, replaced.is_some(), &db.state) {
+        for m in through_jewels(&mut radius, node, true, &db.state) {
             db.add_mod(m);
         }
     }
-    // Unallocated nodes in range only count towards the jewels.
+    // Unallocated nodes in range only count towards the jewels. Timeless jewels still conquer
+    // them, so a jewel that grants unallocated nodes sees the conquered stats.
     for node in radius
         .extra_nodes(|id| spec.nodes.contains(&id))
         .into_iter()
         .filter_map(|id| tree.node(id))
     {
-        let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-        let mods = node_mods(node, replaced);
-        radius.apply_node(node, mods, false, replaced.is_some(), &db.state);
+        through_jewels(&mut radius, node, false, &db.state);
     }
     for m in radius.finish() {
         db.add_mod(m);

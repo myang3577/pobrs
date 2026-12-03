@@ -199,6 +199,18 @@ fn militant_faith_gives_devotion() -> TestResult {
 }
 
 #[test]
+fn radius_functions_skip_the_conquered_nodes() -> TestResult {
+    let line = "Carved to glorify 2000 new faithful converted by high templar Venarius\n\
+                Allocated Small Passive Skills in Radius grant nothing\n\
+                Grants all bonuses of Unallocated Small Passive Skills in Radius";
+    let out = scenario(line, &[1, 10, 11]).run_with(&timeless_data(None)?)?;
+    // Allocated node 11 keeps its +5 Devotion. The jewel also grants the conquered stats of the
+    // seven unallocated small passives (12, 13, 16, 17, 18, 23, and 24) in radius.
+    assert_eq!(out.stat("Devotion"), 5.0 * 8.0);
+    Ok(())
+}
+
+#[test]
 fn ascendancy_nodes_in_the_radius_are_not_conquered() -> TestResult {
     assert_unconquered(&[1, 10, ASCENDANCY_NODE])
 }
