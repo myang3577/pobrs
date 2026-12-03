@@ -120,7 +120,8 @@ impl AppState {
     }
 
     /// Sets the skill part of a gem of a skill group of the active skill set. Parts are 1-based.
-    /// The part is limited to the part count of the skill when the game data is loaded.
+    /// The part is limited to `1..=max(part count, 1)` of the skill when the game data is loaded.
+    /// A skill without parts accepts part 1 only.
     ///
     /// # Errors
     ///
@@ -140,13 +141,13 @@ impl AppState {
                 .ok_or_else(|| {
                     not_found(format_args!("gem {gem_index} of skill group {group_index}"))
                 })?;
-            let part_count = state
+            let max_part = state
                 .bundle(doc.game)
-                .map_or(0, |bundle| gem_part_count(&bundle.data, gem));
-            if skill_part == 0 || (part_count > 0 && skill_part > part_count) {
+                .map(|bundle| gem_part_count(&bundle.data, gem).max(1));
+            if skill_part == 0 || max_part.is_some_and(|max| skill_part > max) {
                 return Err(AppError::InvalidInput(format!(
                     "skill part {skill_part} is not in 1..={}",
-                    part_count.max(1)
+                    max_part.unwrap_or(skill_part)
                 )));
             }
             let group = skill_group_mut(state.active_build_mut()?, group_index)?;
@@ -351,6 +352,33 @@ mod tests {
         assert_eq!(skill_parts(&state)?, [None, None]);
         state.redo()?;
         assert_eq!(skill_parts(&state)?, [Some(2), None]);
+        Ok(())
+    }
+
+    #[test]
+    fn set_gem_skill_part_rejects_parts_of_a_skill_with_at_most_one_part() -> Result<(), Failure> {
+        // Spark has part count 0. A single-part skill behaves the same way.
+        let mut state = state_with_parts()?;
+        assert!(matches!(
+            state.set_gem_skill_part(0, 1, 7),
+            Err(AppError::InvalidInput(_))
+        ));
+        state.set_gem_skill_part(0, 1, 1)?;
+        assert_eq!(skill_parts(&state)?, [None, Some(1)]);
+
+        let mut game_bundle = bundle(Game::Poe1)?;
+        game_bundle.data = serde_json::from_value(json!({
+            "game": "poe1", "upstream_commit": "test", "bases": [],
+            "gems": [part_gem("Tornado Shot", "TornadoShot"), part_gem("Spark", "Spark")],
+            "skills": [skill("TornadoShot", 1), skill("Spark", 1)],
+        }))?;
+        state.load_bundle(game_bundle);
+        assert!(matches!(
+            state.set_gem_skill_part(0, 0, 2),
+            Err(AppError::InvalidInput(_))
+        ));
+        state.set_gem_skill_part(0, 0, 1)?;
+        assert_eq!(skill_parts(&state)?, [Some(1), Some(1)]);
         Ok(())
     }
 
