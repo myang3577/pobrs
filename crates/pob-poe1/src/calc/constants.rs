@@ -197,6 +197,8 @@ fn seed_charges(db: &mut ModDB<'_>) {
     add(db, "MaximumRage", ModType::Base, 30.0, None);
     add(db, "MaximumFortification", ModType::Base, 20.0, None);
     add(db, "Multiplier:IntensityLimit", ModType::Base, 3.0, None);
+    add(db, "MineLayingTime", ModType::Base, 0.3, None);
+    add(db, "MineThrowCount", ModType::Base, 1.0, None);
     db.add_mod(
         Mod::flag("Fortified")
             .with_source(SOURCE)

@@ -76,3 +76,19 @@ fn maximum_intensity_lines_raise_the_intensity_limit() {
         assert_eq!(single(line).name, "Multiplier:IntensityLimit", "{line}");
     }
 }
+
+#[test]
+fn skills_socketed_in_a_slot_are_supported_by_a_gem() {
+    let m = single("Skills Socketed in your Helmet are Supported by level 20 Minefield");
+    assert_eq!(m.name, "ExtraSupport");
+    assert!(matches!(
+        &m.value,
+        ModValue::ListEntry(entry)
+            if matches!(entry.get("name"), Some(ModValue::Text(name)) if name.eq_ignore_ascii_case("Minefield"))
+                && matches!(entry.get("applies_to_granted_skills"), Some(ModValue::Bool(true)))
+    ));
+    assert!(m.tags.iter().any(|t| matches!(
+        t,
+        pob_core::mod_db::ModTag::SocketedIn(tag) if tag.slot_name.as_deref() == Some("Helmet")
+    )));
+}

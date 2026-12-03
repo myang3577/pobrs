@@ -6,7 +6,7 @@ use super::extra::EXTRA;
 use super::real_mods::REAL_SPECIALS;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
-use super::specials::{ATTRIBUTE_SPECIALS, UTILITY_SPECIALS};
+use super::specials::{ATTRIBUTE_SPECIALS, SUPPORT_SPECIALS, UTILITY_SPECIALS, capitalized_words};
 use super::tables::{DAMAGE_TYPES, damage_type};
 
 pub(super) type Build = fn(&Captures) -> Vec<Mod>;
@@ -111,12 +111,7 @@ fn applies_to(name: &str, caps: &Captures) -> Vec<Mod> {
 
 /// Condition of a shrine buff: `lesser massive` becomes `Condition:LesserMassiveShrine`.
 fn shrine_condition(name: &str) -> String {
-    let words = name.split_whitespace().map(|word| {
-        let mut chars = word.chars();
-        chars.next().map_or_else(String::new, |first| {
-            first.to_uppercase().chain(chars).collect::<String>()
-        })
-    });
+    let words = capitalized_words(name);
     format!("Condition:{}Shrine", words.collect::<String>())
 }
 
@@ -387,6 +382,7 @@ pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
         .chain(REAL_SPECIALS)
         .chain(UTILITY_SPECIALS)
         .chain(ATTRIBUTE_SPECIALS)
+        .chain(SUPPORT_SPECIALS)
         .find_map(|(template, build)| {
             let (caps, used) = match_template(line, template)?;
             (used == line.len()).then(|| build(&caps))
