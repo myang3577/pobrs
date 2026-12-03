@@ -5,7 +5,7 @@ use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
 use crate::common::builders::{
-    eval_fixture, mapped_skill, mod_json, num, tree_and_constants, weapon_base,
+    DUAL_MACE_ITEMS, eval_fixture, mapped_skill, mod_json, num, tree_and_constants, weapon_base,
 };
 use crate::common::{eval_build, gem_slot};
 
@@ -104,20 +104,11 @@ fn dual_wield_speed_crit_condition_and_never_crit_omits_pre_mult() -> Result<(),
         weapon_base("Slow Mace", "One Hand Mace", 50.0, 50.0, 1.0, None),
         weapon_base("Fast Mace", "One Hand Mace", 50.0, 50.0, 3.0, None)
     ]);
-    let items = r#"<Items activeItemSet="1">
-        <Item id="1">Rarity: NORMAL
-Slow Mace
-</Item>
-        <Item id="2">Rarity: NORMAL
-Fast Mace
-</Item>
-        <ItemSet id="1"><Slot name="Weapon 1" itemId="1"/><Slot name="Weapon 2" itemId="2"/></ItemSet>
-    </Items>"#;
     let out = eval_fixture(
         &tree,
         &constants,
         (&empty, &bases, &json!([atk])),
-        items,
+        DUAL_MACE_ITEMS,
         &gem_slot("DualAtk", false),
         "",
     )?;

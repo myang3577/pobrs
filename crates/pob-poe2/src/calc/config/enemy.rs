@@ -265,6 +265,7 @@ pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: 
     apply_armour_break(env, &cfg);
     apply_chill_debuff(env, &cfg, skill_cfg, &skill_db);
     apply_shock_debuff(env, &cfg, skill_cfg, &skill_db);
+    super::enemy_modifiers::apply_enemy_self_slows(env);
     apply_exposure_debuffs(env, &cfg);
 }
 

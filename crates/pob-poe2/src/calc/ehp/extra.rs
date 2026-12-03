@@ -1,7 +1,7 @@
 //! Miscellaneous character, flask, charm, spec, requirement, and ailment cap outputs
 //! (`CalcPerform.lua`, `CalcDefence.lua`, and `Calcs.lua` upstream).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModTag, ModType, ModValue};
 
 use super::{cfg, modifier, number};
 use crate::calc::output::CalcOutput;
@@ -80,21 +80,38 @@ fn darkness_and_spec(env: &Env, out: &mut CalcOutput) {
     }
 }
 
+/// Sum without the modifiers of skill buffs and auras. Upstream reads the flask charge generation
+/// (`CalcPerform.lua:1593`) before it applies the global effects of the skills.
+fn sum_before_global_effects(env: &Env, name: &str) -> f64 {
+    env.db
+        .tabulate(Some(ModType::Base), &[name], &cfg())
+        .iter()
+        .filter(|entry| {
+            !entry
+                .source_mod
+                .tags
+                .iter()
+                .any(|tag| matches!(tag, ModTag::GlobalEffect { .. }))
+        })
+        .filter_map(|entry| entry.value.as_number())
+        .sum()
+}
+
 fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
-    let base_charges = sum(env, "FlaskChargesGenerated");
+    let base_charges = sum_before_global_effects(env, "FlaskChargesGenerated");
     out.set("FlaskEffect", inc(env, "FlaskEffect"));
     out.set("FlaskChargeGen", base_charges);
     out.set(
         "LifeFlaskChargeGen",
-        base_charges + sum(env, "LifeFlaskChargesGenerated"),
+        base_charges + sum_before_global_effects(env, "LifeFlaskChargesGenerated"),
     );
     out.set(
         "ManaFlaskChargeGen",
-        base_charges + sum(env, "ManaFlaskChargesGenerated"),
+        base_charges + sum_before_global_effects(env, "ManaFlaskChargesGenerated"),
     );
     out.set(
         "UtilityFlaskChargeGen",
-        base_charges + sum(env, "UtilityFlaskChargesGenerated"),
+        base_charges + sum_before_global_effects(env, "UtilityFlaskChargesGenerated"),
     );
 
     let (charm_limit, empty_charms) = super::super::defence::charm_limits(env);

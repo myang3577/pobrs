@@ -7,7 +7,11 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::items::Weapon;
+use super::super::setup::Env;
 use super::super::skill::{self, SkillSetup};
+
+/// Distance to the enemy in game units without a config value (`ConfigOptions.lua:1639`).
+const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
 
 pub(super) fn is_ranged_weapon(kind: &str) -> bool {
     matches!(kind, "Bow" | "Crossbow" | "Wand")
@@ -173,6 +177,7 @@ fn keyword_flags_from_skill(
 
 /// Builds `EvalConfig` from `stat_set.base_flags`, `skill_types`, weapon, and hand.
 pub(super) fn skill_cfg(
+    env: &Env,
     skill: &SkillDef,
     setup: &SkillSetup,
     weapon: Option<&Weapon>,
@@ -203,6 +208,12 @@ pub(super) fn skill_cfg(
             .collect(),
         slot_name,
         base_flags: skill_flags,
+        // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
+        distance: Some(
+            env.config
+                .number("enemyDistance")
+                .unwrap_or(DEFAULT_ENEMY_DISTANCE),
+        ),
         ..EvalConfig::default()
     };
     if setup.gem_corrupted {

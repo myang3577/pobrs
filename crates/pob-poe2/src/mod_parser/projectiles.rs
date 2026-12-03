@@ -185,6 +185,35 @@ fn parse_chance(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses `projectiles deal #% more hit damage to targets in the first # metres of their movement,
+/// scaling down|up with distance travelled to reach #% after # metres` (`ModParser.lua:2944`).
+/// The modifier is 100% more, scaled by the distance ramp, as upstream does.
+fn parse_distance_ramp(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("projectiles deal ")?;
+    let (first_percent, rest) = rest.split_once("% more hit damage to targets in the first ")?;
+    let (first_metres, rest) = rest.split_once(" metres of their movement, scaling ")?;
+    let rest = rest
+        .strip_prefix("down with distance travelled to reach ")
+        .or_else(|| rest.strip_prefix("up with distance travelled to reach "))?;
+    let (last_percent, rest) = rest.split_once("% after ")?;
+    let last_metres = rest.strip_suffix(" metres")?;
+    let point = |metres: &str, percent: &str| -> Option<(f64, f64)> {
+        Some((
+            metres.parse::<f64>().ok()? * 10.0,
+            percent.parse::<f64>().ok()? / 100.0,
+        ))
+    };
+    let ramp = vec![
+        point(first_metres, first_percent)?,
+        point(last_metres, last_percent)?,
+    ];
+    Some(parsed(vec![
+        Mod::number("Damage", ModType::More, 100.0)
+            .with_flags(ModFlags::HIT | ModFlags::PROJECTILE)
+            .with_tag(ModTag::DistanceRamp { ramp }),
+    ]))
+}
+
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_projectile_line(lower: &str) -> Option<ParseResult> {
     if let Some(parsed) = parse_grenade(lower) {
@@ -193,6 +222,7 @@ pub(super) fn parse_projectile_line(lower: &str) -> Option<ParseResult> {
     parse_additional_count(lower)
         .or_else(|| parse_surpassing(lower))
         .or_else(|| parse_chance(lower))
+        .or_else(|| parse_distance_ramp(lower))
 }
 
 #[cfg(test)]

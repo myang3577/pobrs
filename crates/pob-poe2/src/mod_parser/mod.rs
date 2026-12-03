@@ -8,6 +8,7 @@ mod ailment_names;
 mod cache;
 mod condition_tables;
 mod defence;
+mod flask_charge_names;
 mod forms;
 mod gem_level;
 mod on_kill;
@@ -24,6 +25,7 @@ use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag}
 use ailment_names::AILMENT_NAMES;
 pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
+use flask_charge_names::FLASK_CHARGE_NAMES;
 use forms::{Form, Parsed, parse_form};
 use gem_level::parse_gem_level_line;
 pub(crate) use gem_level::with_requirement_types;
@@ -417,7 +419,8 @@ fn build_mods(parsed: Parsed) -> ParseResult {
     let Some((mod_type, value)) = typed_value(&form) else {
         return ParseResult::unparsed(&rest);
     };
-    let Some((entry, rest)) = scan_tables(&rest, &[AILMENT_NAMES, NAMES]) else {
+    let Some((entry, rest)) = scan_tables(&rest, &[AILMENT_NAMES, FLASK_CHARGE_NAMES, NAMES])
+    else {
         return ParseResult::unparsed(&rest);
     };
     let mut mods = named_mods(entry, mod_type, value);

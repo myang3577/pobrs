@@ -246,9 +246,14 @@ fn parse_leech(lower: &str) -> Option<ParseResult> {
     Some(parsed(vec![leech]))
 }
 
-/// Parses `[<resource>] leech is instant` (`ModParser.lua:589-595, 2715-2716`).
+/// Parses `[#% of] [<resource>] leech is instant` (`ModParser.lua:589-595, 2715-2716`). Without
+/// the `#% of` prefix the proportion is 100.
 fn parse_instant_leech(lower: &str) -> Option<ParseResult> {
-    let names: &[&str] = match lower {
+    let (value, phrase) = match lower.split_once("% of ") {
+        Some((num, phrase)) => (number(num)?, phrase),
+        None => (100.0, lower),
+    };
+    let names: &[&str] = match phrase {
         "leech is instant" => &["EnergyShield", "Mana", "Life"],
         "life leech is instant" => &["Life"],
         "mana leech is instant" => &["Mana"],
@@ -259,7 +264,7 @@ fn parse_instant_leech(lower: &str) -> Option<ParseResult> {
     Some(parsed(
         names
             .iter()
-            .map(|name| Mod::number(&format!("Instant{name}Leech"), ModType::Base, 100.0))
+            .map(|name| Mod::number(&format!("Instant{name}Leech"), ModType::Base, value))
             .collect(),
     ))
 }

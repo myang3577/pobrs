@@ -1,6 +1,9 @@
 //! Modifier parser tests.
 
+mod distance_ramp_wordings;
+mod flask_charge_wordings;
 mod gem_level_and_totem_wordings;
+mod leech_wordings;
 mod reservation_wordings;
 
 use pob_core::mod_db::{

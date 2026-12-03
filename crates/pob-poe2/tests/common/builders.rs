@@ -139,3 +139,14 @@ pub(crate) fn life_flask() -> Value {
                    "charges_max": 75.0, "buff": [] }
     })
 }
+
+/// Items XML that equips a "Slow Mace" in Weapon 1 and a "Fast Mace" in Weapon 2.
+pub(crate) const DUAL_MACE_ITEMS: &str = r#"<Items activeItemSet="1">
+    <Item id="1">Rarity: NORMAL
+Slow Mace
+</Item>
+    <Item id="2">Rarity: NORMAL
+Fast Mace
+</Item>
+    <ItemSet id="1"><Slot name="Weapon 1" itemId="1"/><Slot name="Weapon 2" itemId="2"/></ItemSet>
+</Items>"#;

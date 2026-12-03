@@ -51,6 +51,7 @@ fn prepare_skill_setup<'a>(
     };
     let mut base_db = env.with_enemy();
     let base_cfg = skill_cfg(
+        env,
         main.skill,
         &base_setup,
         Some(main_weapon),
@@ -174,6 +175,7 @@ fn evaluate_skill(
     let enemy = build_enemy(env, constants);
 
     let mh_cfg = skill_cfg(
+        env,
         main.skill,
         &setup,
         Some(main_weapon),
@@ -312,6 +314,7 @@ pub(super) fn main_skill_mods(
         constants,
     );
     let cfg = skill_cfg(
+        env,
         main.skill,
         &setup,
         Some(weapon),
@@ -402,6 +405,7 @@ fn publish_totems_summoned(
     let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (db, setup, _) = prepare_skill_setup(env, main, weapon, None, data, constants);
     let cfg = skill_cfg(
+        env,
         main.skill,
         &setup,
         Some(weapon),
