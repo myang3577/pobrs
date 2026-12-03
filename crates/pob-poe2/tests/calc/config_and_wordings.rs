@@ -147,3 +147,29 @@ fn unknown_quest_inputs_have_no_effect() -> Result<(), String> {
     assert_eq!(life_inc("questEpilog")?, baseline);
     Ok(())
 }
+
+/// Average hit of a 100 fire damage spell with 100% increased damage per Sigil of Power stage.
+fn sigil_stage_hit(config: &str) -> Result<f64, String> {
+    let mut skill = fire_spell("SigilStageSpell", 100.0, 100.0);
+    let mut stage_mod = base_mod("Damage", "INC", 100.0);
+    stage_mod["tags"] = json!([{ "type": "Multiplier", "var": "SigilOfPowerStage" }]);
+    skill["stat_sets"][0]["base_mods"] = json!([stage_mod]);
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot("SigilStageSpell", false),
+        config,
+    )?;
+    num(&out, "AverageHit")
+}
+
+#[test]
+fn sigil_of_power_stages_default_to_one_and_keep_an_explicit_zero() -> Result<(), String> {
+    let unset = sigil_stage_hit("")?;
+    let one = sigil_stage_hit(r#"<Input name="sigilOfPowerStages" number="1"/>"#)?;
+    let zero = sigil_stage_hit(r#"<Input name="sigilOfPowerStages" number="0"/>"#)?;
+    assert!((unset - one).abs() < 1e-6);
+    assert!(unset > zero);
+    Ok(())
+}

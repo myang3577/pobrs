@@ -500,9 +500,14 @@ fn parse_cooldown_not_consume(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
-/// Parses `#% increased Minion Duration` (`ModParser.lua:648`).
+/// Parses `#% increased/reduced Minion Duration` (`ModParser.lua:648`).
 fn parse_minion_duration(lower: &str) -> Option<ParseResult> {
-    let amount = number(lower.strip_suffix(" increased minion duration")?)?;
+    let (value, sign) = if let Some(v) = lower.strip_suffix(" increased minion duration") {
+        (v, 1.0)
+    } else {
+        (lower.strip_suffix(" reduced minion duration")?, -1.0)
+    };
+    let amount = number(value)? * sign;
     Some(parsed(vec![
         Mod::number("Duration", ModType::Inc, amount).with_tag(ModTag::SkillType {
             skill_type: skill_type_id("CreatesMinion"),
