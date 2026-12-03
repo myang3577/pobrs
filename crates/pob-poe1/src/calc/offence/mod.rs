@@ -165,7 +165,7 @@ fn hit_pass(
     );
     out.set("Speed", skill_speed);
     out.set("Time", time);
-    let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, cast_rate, out);
+    let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
     let skill_speed = trigger.unwrap_or(skill_speed);
     if !skill.is_attack() {
         out.set("CastRate", cast_rate);

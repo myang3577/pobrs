@@ -116,7 +116,7 @@ fn add_nodes(
         let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
         let mods = node_mods(parser, node, replaced);
         let mods = conquests.apply_node(data, parser, node, mods, replaced.is_some());
-        for m in radius.apply_node(node, mods, true, replaced.is_some()) {
+        for m in radius.apply_node(node, mods, true, replaced.is_some(), &db.state) {
             db.add_mod(m);
         }
     }
@@ -128,7 +128,7 @@ fn add_nodes(
     {
         let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
         let mods = node_mods(parser, node, replaced);
-        radius.apply_node(node, mods, false, replaced.is_some());
+        radius.apply_node(node, mods, false, replaced.is_some(), &db.state);
     }
     for m in radius.finish() {
         db.add_mod(m);

@@ -68,20 +68,27 @@ fn second_granted_effect_is_the_second_active_skill() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn self_triggered_skill_reports_trigger_rate_from_its_cooldown() -> TestResult {
+/// Evaluates a spell with a 1 second cooldown as the main skill.
+fn cooldown_spell_output(
+    name: &'static str,
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
-    let spec = SkillSpec::spell("Automation", "spell_min_fire", [100.0, 100.0], "FireMin");
+    let spec = SkillSpec::spell(name, "spell_min_fire", [100.0, 100.0], "FireMin");
     add_skill(&mut bundle, &spec)?;
     let skill = bundle
         .skills
         .iter_mut()
-        .find(|skill| skill.id == "Automation")
+        .find(|skill| skill.id == name)
         .ok_or("missing skill")?;
     for level in &mut skill.levels {
         level.cooldown = Some(1.0);
     }
-    let out = eval_groups(&spell_group("Automation", 1), &bundle, true)?;
+    eval_groups(&spell_group(name, 1), &bundle, true)
+}
+
+#[test]
+fn tempest_shield_trigger_rate_is_the_cap_and_replaces_speed() -> TestResult {
+    let out = cooldown_spell_output("Tempest Shield")?;
     // A cooldown of 1 second rounds up to 31 server ticks of 0.033 seconds.
     let cooldown = 31.0 * 0.033;
     for (key, value) in [
@@ -97,6 +104,17 @@ fn self_triggered_skill_reports_trigger_rate_from_its_cooldown() -> TestResult {
             out.stat(key)
         );
     }
+    Ok(())
+}
+
+#[test]
+fn automation_as_main_skill_is_never_triggered() -> TestResult {
+    let out = cooldown_spell_output("Automation")?;
+    // `skipEffectiveRate` sends the skill to the `SkillTriggerRate = 0` branch.
+    let cooldown = 31.0 * 0.033;
+    assert!((out.stat("TriggerRateCap") - 1.0 / cooldown).abs() < 1e-9);
+    assert_eq!(out.stat("SkillTriggerRate"), 0.0);
+    assert_eq!(out.stat("Speed"), 0.0);
     Ok(())
 }
 

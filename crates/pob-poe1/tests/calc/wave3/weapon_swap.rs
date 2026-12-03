@@ -63,3 +63,29 @@ fn second_weapon_set_changes_the_weapon_type() -> TestResult {
     assert!(dps(true, &[3])? > base_swap * 1.5);
     Ok(())
 }
+
+const SWAP_AURA: &str = "<Skill enabled=\"true\" slot=\"Weapon 1 Swap\"><Gem nameSpec=\"Determination\" \
+    skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+
+fn swap_aura_armour(wand_lines: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
+    let gear = vec![Gear {
+        slot: "Weapon 1 Swap",
+        text: item("Test Wand", wand_lines),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        groups: SWAP_AURA,
+        second_weapon_set: true,
+        ..Spec::default()
+    };
+    Ok(run(&spec, &[Node(1, "Start", "normal", &[])])?.stat("Armour"))
+}
+
+#[test]
+fn socketed_gem_level_applies_to_swap_weapon_group() -> TestResult {
+    // The group slot loses " Swap", so it matches the `SocketedIn` tag of the swap wand
+    // (`CalcSetup.lua:1688`).
+    assert_eq!(swap_aura_armour(&[])?, 100.0);
+    assert_eq!(swap_aura_armour(&["+1 to Level of Socketed Gems"])?, 120.0);
+    Ok(())
+}

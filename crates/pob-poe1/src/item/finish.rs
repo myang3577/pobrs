@@ -10,6 +10,7 @@ impl Parser<'_> {
         if self.has_headers && self.item.explicit_mods.len() > 1 {
             self.item.explicit_mods.sort_by_key(craft_group);
         }
+        self.apply_magnitudes();
         self.finish_requirements();
         self.finish_sockets();
         self.finish_crafted();

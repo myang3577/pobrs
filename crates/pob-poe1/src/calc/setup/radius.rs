@@ -4,11 +4,11 @@
 use std::collections::HashSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::{Mod, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModType, ModValue, StoreState};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::super::gear;
-use super::super::modlib::scale_mod_in_place;
+use super::super::modlib::scale_mod_with;
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
 use super::radius_geometry::TreeGeometry;
 use crate::item::ParseOptions;
@@ -86,11 +86,12 @@ impl RadiusJewels {
         base: Vec<Mod>,
         allocated: bool,
         is_tattoo: bool,
+        state: &StoreState,
     ) -> Vec<Mod> {
         if self.entries.is_empty() || node.kind == NodeKind::Mastery {
             return base;
         }
-        let out = self.first_pass(node, &base, allocated, is_tattoo);
+        let out = self.first_pass(node, &base, allocated, is_tattoo, state);
         for entry in self
             .entries
             .iter_mut()
@@ -116,6 +117,7 @@ impl RadiusJewels {
         base: &[Mod],
         allocated: bool,
         is_tattoo: bool,
+        state: &StoreState,
     ) -> Vec<Mod> {
         let mut out = base.to_vec();
         let (mut no_effect, mut alloc_no_effect) = (false, false);
@@ -149,7 +151,7 @@ impl RadiusJewels {
         if effect_inc != 0.0 {
             let scale = (1.0 + effect_inc / 100.0).max(0.0);
             for m in &mut out {
-                scale_mod_in_place(m, scale);
+                scale_mod_with(m, scale, state);
             }
         }
         out

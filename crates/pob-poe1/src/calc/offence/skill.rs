@@ -52,7 +52,8 @@ fn group_parts<'a>(
     env: &Env<'a>,
     group: &'a SkillGroup,
 ) -> (Vec<(&'a GemSpec, &'a SkillDef)>, Vec<GemEffect<'a>>) {
-    let slot = group.slot.as_deref();
+    let effective = group.slot.as_deref().map(gems::effective_slot);
+    let slot = effective.as_deref();
     let actives = group
         .gems
         .iter()
@@ -98,7 +99,8 @@ fn build_active_skill<'a>(
     skill: &'a SkillDef,
     candidates: &[GemEffect<'a>],
 ) -> MainSkill<'a> {
-    let slot = group.slot.as_deref();
+    let effective = group.slot.as_deref().map(gems::effective_slot);
+    let slot = effective.as_deref();
     let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
     let socket_quality = group
         .gems

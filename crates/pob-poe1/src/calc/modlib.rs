@@ -1,6 +1,8 @@
 //! Helpers over `ModStore` queries (`calcLib` in `Modules/CalcTools.lua`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue, StoreState};
 
 /// `calcLib.mod`: `(1 + INC / 100) * MORE`.
 pub(super) fn modifier(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
@@ -22,25 +24,69 @@ pub(super) fn round(value: f64) -> f64 {
     value.round()
 }
 
-/// Scales a modifier value by an effect multiplier (`ModList:ScaleAddMod`). Whole values stay
+/// Decimal places kept when a fractional value is scaled (`data.defaultHighPrecision`).
+const DEFAULT_HIGH_PRECISION: i32 = 1;
+
+/// Scales a modifier value by an effect multiplier (`ModStore:ScaleAddMod`). Whole values stay
 /// whole.
 pub(super) fn scale_value(value: f64, scale: f64) -> f64 {
+    scale_number(value, scale, None)
+}
+
+/// Scales one number. A high-precision value, or a fractional one, is floored to its places.
+fn scale_number(value: f64, scale: f64, places: Option<i32>) -> f64 {
     if (scale - 1.0).abs() < f64::EPSILON {
-        value
-    } else if value.fract() == 0.0 {
-        (round(value * scale * 100.0) / 100.0).trunc()
-    } else {
-        value * scale
+        return value;
+    }
+    let places = places.or_else(|| (value.fract() != 0.0).then_some(DEFAULT_HIGH_PRECISION));
+    match places {
+        Some(places) => {
+            let power = 10_f64.powi(places);
+            (value * scale * power).floor() / power
+        }
+        None => (round(value * scale * 100.0) / 100.0).trunc(),
+    }
+}
+
+/// Scales a modifier's numeric value, and the value of the modifier that it wraps, by `scale`
+/// unless tagged `Unscalable` (`ModStore:ScaleAddMod`). `state` gives the high-precision places.
+pub(super) fn scale_mod_with(m: &mut Mod, scale: f64, state: &StoreState) {
+    if m.tags.iter().any(|t| matches!(t, ModTag::Unscalable)) {
+        return;
+    }
+    let places = state
+        .high_precision
+        .get(&m.name)
+        .and_then(|by_type| by_type.get(&m.mod_type))
+        .copied();
+    match &mut m.value {
+        ModValue::Number(value) => *value = scale_number(*value, scale, places),
+        ModValue::ListEntry(entry) => scale_wrapped(entry, scale, state),
+        _ => {}
+    }
+}
+
+/// Scales the modifier inside a `MinionModifier`, `EnemyModifier`, or `ExtraAura` entry.
+fn scale_wrapped(entry: &mut BTreeMap<String, ModValue>, scale: f64, state: &StoreState) {
+    let Some(ModValue::Text(json)) = entry.get("mod") else {
+        return;
+    };
+    let Ok(mut inner) = serde_json::from_str::<Mod>(json) else {
+        return;
+    };
+    if !matches!(inner.value, ModValue::Number(_)) {
+        return;
+    }
+    scale_mod_with(&mut inner, scale, state);
+    if let Ok(encoded) = serde_json::to_string(&inner) {
+        entry.insert("mod".to_owned(), ModValue::Text(encoded));
+        entry.insert("value".to_owned(), inner.value);
     }
 }
 
 /// Scales a modifier's numeric value by `scale` unless tagged `Unscalable`.
 pub(super) fn scale_mod_in_place(m: &mut Mod, scale: f64) {
-    if !m.tags.iter().any(|t| matches!(t, ModTag::Unscalable))
-        && let ModValue::Number(value) = m.value
-    {
-        m.value = ModValue::Number(scale_value(value, scale));
-    }
+    scale_mod_with(m, scale, &StoreState::default());
 }
 
 /// `calcs.hitChance`: chance of a hit with `accuracy` against `evasion`.
@@ -81,4 +127,62 @@ pub(super) fn skill_data_num(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &st
             _ => None,
         })
         .next_back()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    fn scaled(mut m: Mod, scale: f64, state: &StoreState) -> Mod {
+        scale_mod_with(&mut m, scale, state);
+        m
+    }
+
+    #[test]
+    fn whole_values_stay_whole_and_fractions_floor_to_one_place() {
+        let state = StoreState::default();
+        let whole = scaled(Mod::number("A", ModType::Base, 11.0), 1.5, &state);
+        assert_eq!(whole.value, ModValue::Number(16.0));
+        let fraction = scaled(Mod::number("A", ModType::Base, 7.5), 1.5, &state);
+        assert_eq!(fraction.value, ModValue::Number(11.2));
+    }
+
+    #[test]
+    fn high_precision_modifier_floors_to_its_places() {
+        let mut state = StoreState::default();
+        state.set_high_precision_mod("CritChance", ModType::Base, 2);
+        let crit = scaled(Mod::number("CritChance", ModType::Base, 1.0), 1.234, &state);
+        assert_eq!(crit.value, ModValue::Number(1.23));
+        // Without the entry, a whole value rounds to a whole value.
+        let plain = scaled(
+            Mod::number("CritChance", ModType::Base, 1.0),
+            1.234,
+            &StoreState::default(),
+        );
+        assert_eq!(plain.value, ModValue::Number(1.0));
+    }
+
+    #[test]
+    fn wrapped_modifier_is_scaled_with_its_entry_value() {
+        let inner = Mod::number("Damage", ModType::Inc, 11.0);
+        let entry = BTreeMap::from([
+            (
+                "mod".to_owned(),
+                ModValue::Text(serde_json::to_string(&inner).unwrap_or_default()),
+            ),
+            ("value".to_owned(), inner.value.clone()),
+        ]);
+        let wrapped = Mod::new("MinionModifier", ModType::List, ModValue::ListEntry(entry));
+        let ModValue::ListEntry(out) = scaled(wrapped, 1.5, &StoreState::default()).value else {
+            return;
+        };
+        assert_eq!(out.get("value"), Some(&ModValue::Number(16.0)));
+        let Some(ModValue::Text(json)) = out.get("mod") else {
+            return;
+        };
+        assert!(json.contains("16.0") || json.contains("16"), "{json}");
+        assert!(!json.contains("11"), "{json}");
+    }
 }
