@@ -3,6 +3,7 @@
 
 mod charges;
 mod enemy;
+mod enemy_modifiers;
 mod flasks;
 mod mageblood;
 
@@ -13,6 +14,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, Mod
 use pob_data_gen::constants::GameConstantsBundle;
 
 pub(super) use self::charges::calculate as calculate_charges;
+pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
 use super::setup::Env;
 
 /// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).
@@ -123,13 +125,13 @@ pub(super) fn apply_consumable_buffs(env: &mut Env) {
 }
 
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
-pub(super) fn apply_buff_effects(env: &mut Env) {
+pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod]) {
     apply_onslaught(env);
     apply_consecrated_ground(env);
     apply_unholy_might(env);
     apply_rage(env);
     flasks::apply_active_flasks_recovery(env);
-    enemy::apply_enemy_debuffs(env);
+    enemy::apply_enemy_debuffs(env, skill_mods);
 }
 
 fn apply_quests(env: &mut Env) {

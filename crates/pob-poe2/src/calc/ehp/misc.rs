@@ -143,11 +143,25 @@ fn stun_threshold(env: &Env, out: &mut CalcOutput) {
     );
 }
 
+/// Effect of Blind on the enemy (`CalcDefence.lua:1940`).
+fn blind_effect(env: &Env, out: &mut CalcOutput) {
+    if env.enemy_db.state.conditions.get("Blinded") != Some(&true) {
+        return;
+    }
+    let c = cfg();
+    let inc = env
+        .enemy_db
+        .sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &c);
+    let more = env.enemy_db.more(&["BlindEffect", "BuffEffectOnSelf"], &c);
+    out.set("BlindEffectMod", (1.0 + inc / 100.0) * more * 100.0);
+}
+
 /// Writes the damage reduction, avoidance, ailment threshold and stun threshold outputs. Needs
 /// the life, mana and energy shield outputs.
 pub(in crate::calc) fn emit_misc_defence(env: &Env, out: &mut CalcOutput) {
     damage_reduction(env, out);
     avoidance(env, out);
+    blind_effect(env, out);
     out.set(
         "AilmentThreshold",
         env.db.combine(&["AilmentThreshold"], &cfg()),

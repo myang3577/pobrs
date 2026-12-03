@@ -18,7 +18,7 @@ mod skill_cfg;
 mod skill_stats;
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -254,11 +254,23 @@ fn resolve_main_skill<'a>(
 
 /// Sets the `HitRecently` and `HitSpellRecently` conditions when the main skill hits and is not a
 /// trap, mine, or totem (`CalcPerform.lua:418`).
+/// Modifiers of the main skill and its supports, for the ailment magnitude of the enemy.
+pub(super) fn main_skill_mods(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) -> Vec<Mod> {
+    resolve_main_skill(env, doc, data)
+        .map_or_default(|main| skill::build(&main, data, constants, 0.0).mods)
+}
+
 pub(super) fn apply_main_skill_hit_conditions(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
+    out: &mut CalcOutput,
 ) {
     let Some(main) = resolve_main_skill(env, doc, data) else {
         return;
@@ -272,6 +284,43 @@ pub(super) fn apply_main_skill_hit_conditions(
             env.db.state.set_condition("HitSpellRecently", true);
         }
     }
+    if has("totem") {
+        publish_totems_summoned(env, &main, data, constants, out);
+    }
+}
+
+/// Publishes `TotemsSummoned` for the player and the enemy before defence
+/// (`CalcPerform.lua:1298-1303`).
+fn publish_totems_summoned(
+    env: &mut Env,
+    main: &MainSkill<'_>,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    out: &mut CalcOutput,
+) {
+    let unarmed = unarmed_weapon(env, constants);
+    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
+    let (db, setup, _) = prepare_skill_setup(env, main, weapon, None, data, constants);
+    let cfg = skill_cfg(
+        main.skill,
+        &setup,
+        Some(weapon),
+        Some("MainHandAttack"),
+        None,
+    );
+    let summoned = skill::totems::summoned(env, &db, &cfg);
+    let limit = skill::totems::active_limit(&db, &cfg);
+    drop(db);
+    out.set("ActiveTotemLimit", limit);
+    out.set("TotemsSummoned", summoned);
+    env.db.state.set_stat("TotemsSummoned", summoned);
+    let enemy = &mut env.enemy_db.state;
+    let current = enemy
+        .multipliers
+        .get("TotemsSummoned")
+        .copied()
+        .unwrap_or(0.0);
+    enemy.set_multiplier("TotemsSummoned", summoned.max(current));
 }
 
 pub(super) fn calculate(
