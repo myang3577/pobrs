@@ -197,13 +197,12 @@ fn hit_pass(
     if let Some(over) = timing::hit_time_override(skill, db, cfg) {
         out.set("HitTime", over.hit_time);
         out.set("HitSpeed", 1.0 / over.hit_time);
-        out.set("TotalDPS", average / over.hit_time * over.dps_multiplier);
-    } else {
-        out.set(
-            "TotalDPS",
-            average * skill_speed * timing::dps_multiplier(db, cfg),
-        );
     }
+    let hit_speed = out.stats.get("HitSpeed").copied().unwrap_or(skill_speed);
+    out.set(
+        "TotalDPS",
+        average * hit_speed * timing::dps_multiplier(skill, db, cfg),
+    );
     timing
 }
 

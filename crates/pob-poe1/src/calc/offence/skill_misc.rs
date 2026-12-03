@@ -74,12 +74,15 @@ fn proj_delta(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     }
 }
 
+/// `skillFlags.chaining`: chaining skills and projectile skills.
+fn is_chaining(skill: &MainSkill<'_>) -> bool {
+    skill.has_type("Chains") || skill.is_projectile()
+}
+
 /// Maximum chains of a chaining skill, or `None` when the skill cannot chain
 /// (`CalcOffence.lua:1074`).
 pub(super) fn chain_max(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<f64> {
-    if !(skill.has_type("Chains") || skill.is_projectile())
-        || db.flag(&["CannotChain", "NoAdditionalChains"], cfg)
-    {
+    if !is_chaining(skill) || db.flag(&["CannotChain", "NoAdditionalChains"], cfg) {
         return None;
     }
     let names: &[&str] = if skill.is_projectile() {
@@ -317,7 +320,7 @@ pub(super) fn calculate(
             out.set(key, val);
         }
     }
-    if skill.has_type("Chains") || skill.is_projectile() {
+    if is_chaining(skill) {
         calc_chaining(skill, db, cfg, out);
     }
     if skill.is_projectile() {

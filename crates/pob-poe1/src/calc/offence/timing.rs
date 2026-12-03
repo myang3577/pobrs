@@ -27,9 +27,13 @@ pub(super) fn hit_rate(out: &Poe1CalcOutput) -> f64 {
         .unwrap_or_else(|| out.stat("Speed"))
 }
 
-/// `skillData.dpsMultiplier` from the "DPS" modifiers (`CalcOffence.lua:2521`).
-pub(super) fn dps_multiplier(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
-    (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
+/// Final `skillData.dpsMultiplier` (`CalcOffence.lua:2521`): the skill's own multiplier (or the
+/// hit time override's stage count) times the "DPS" modifiers. Hits, leech, culling, and ailments
+/// all use this value.
+pub(super) fn dps_multiplier(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let base = skill_data_num(db, cfg, "dpsMultiplier").unwrap_or(1.0);
+    let stages = hit_time_override(skill, db, cfg).map_or(1.0, |over| over.stages);
+    base * stages * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
 }
 
 /// `calcAreaMod`: the area modifier in whole percent steps.
@@ -406,11 +410,11 @@ pub(super) fn calculate(
 /// Skill id of Tornado of Elemental Turbulence.
 const TORNADO_SKILL_ID: &str = "TornadoAltY";
 
-/// Fixed hit time and DPS multiplier of a skill whose `preDamageFunc` sets `hitTimeOverride`
+/// Fixed hit time and stage count of a skill whose `preDamageFunc` sets `hitTimeOverride`
 /// (`act_dex.lua` Tornado of Elemental Turbulence: `damageInterval` and one hit per tornado).
 pub(super) struct HitTimeOverride {
     pub(super) hit_time: f64,
-    pub(super) dps_multiplier: f64,
+    pub(super) stages: f64,
 }
 
 /// Returns the hit time override of the main skill. `CalcActiveSkill.lua:686` uses the maximum
@@ -432,7 +436,7 @@ pub(super) fn hit_time_override(
     );
     Some(HitTimeOverride {
         hit_time,
-        dps_multiplier: stages.max(1.0),
+        stages: stages.max(1.0),
     })
 }
 
