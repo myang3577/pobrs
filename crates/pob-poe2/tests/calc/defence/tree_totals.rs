@@ -21,11 +21,15 @@ fn tree_evasion_total_keeps_runtime_conditions_and_skips_config_flags() -> Resul
 
 #[test]
 fn surrounded_needs_the_minimum_enemy_count_to_drop_to_one() -> Result<(), String> {
-    let spec = |nodes: &str| -> Result<f64, String> {
-        let out = run_with_constants(&build(1, nodes, "", "", NO_QUESTS)?)?;
+    let spec = |nodes: &str, extra_cfg: &str| -> Result<f64, String> {
+        let cfg = format!("{NO_QUESTS}{extra_cfg}");
+        let out = run_with_constants(&build(1, nodes, "", "", &cfg)?)?;
         Ok(num(&out, "Spec:EvasionInc"))
     };
-    assert_eq!(spec("1,16")?, 0.0);
-    assert_eq!(spec("1,16,17")?, 30.0);
+    assert_eq!(spec("1,16", "")?, 0.0);
+    assert_eq!(spec("1,16,17", "")?, 30.0);
+    // An enemy beyond the surrounded radius (default 30) turns `Surrounded` off.
+    let far = "<Input name=\"enemyDistance\" number=\"50\"/>";
+    assert_eq!(spec("1,16,17", far)?, 0.0);
     Ok(())
 }

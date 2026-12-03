@@ -12,6 +12,8 @@ const AVOID_CHANCE_CAP: f64 = 75.0;
 const DAMAGE_REDUCTION_CAP: f64 = 90.0;
 /// Default `data.misc.ServerTickRate`.
 const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
+/// Default `enemyDistance` placeholder (`ConfigOptions.lua:1639`).
+const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
 
 fn sum(env: &Env, names: &[&str]) -> f64 {
     env.db.sum(ModType::Base, names, &cfg())
@@ -338,10 +340,18 @@ fn buff_radius(env: &Env, key: &str) -> BuffRadius {
 
 /// Sets the `EnemyInPresence` and `Surrounded` conditions (`CalcPerform.lua:521-527`).
 pub(in crate::calc) fn apply_proximity_conditions(env: &mut Env) {
-    let distance = env
+    let base_dist = env
         .db
-        .sum(ModType::Base, &["Multiplier:enemyDistance"], &cfg())
-        .max(0.0);
+        .state
+        .multipliers
+        .get("enemyDistance")
+        .copied()
+        .unwrap_or(DEFAULT_ENEMY_DISTANCE);
+    let distance = (base_dist
+        + env
+            .db
+            .sum(ModType::Base, &["Multiplier:enemyDistance"], &cfg()))
+    .max(0.0);
     let minimum = env
         .db
         .sum(ModType::Base, &["SurroundedMinimum"], &cfg())
