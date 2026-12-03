@@ -1,14 +1,15 @@
 // Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
+import type { GemOption, IpcClient } from "../../backend/types";
 import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import type { IpcClient } from "../../backend/types";
 import { mockGems } from "../../backend/mock-build/gems";
 
 function gemList(): HTMLElement {
@@ -21,18 +22,41 @@ function gemNames(): string[] {
     .map((button) => button.textContent ?? "");
 }
 
-async function openBrowser(): Promise<IpcClient> {
-  const client = await renderApp();
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+async function browseGems(client: IpcClient): Promise<IpcClient> {
   await loadData("PoE 1");
   await importBuild(POE1_XML);
   openTab("Skills");
   fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
-  await within(await screen.findByRole("list", { name: "Gems for Main" })).findByText(/Fireball/u);
+  await within(await screen.findByRole("list", { name: "Gems for Main" })).findAllByRole("button");
   return client;
+}
+
+async function openBrowser(): Promise<IpcClient> {
+  return renderApp().then(browseGems);
 }
 
 function choose(label: string, value: string): void {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+/** An active or support gem named like PoE 2 `Unleash`. Both kinds share the name. */
+function unleash(isSupport: boolean): GemOption {
+  let prefix = "";
+  if (isSupport) {
+    prefix = "Support";
+  }
+  return {
+    color: "int",
+    default_level: 20,
+    gem_id: `Gem${prefix}Unleash`,
+    is_support: isSupport,
+    name: "Unleash",
+    skill_id: `${prefix}UnleashPlayer`,
+    tags: [],
+  };
 }
 
 describe("gem browser", () => {
@@ -119,6 +143,40 @@ describe("gem browser", () => {
       const build = await currentBuild(client);
       const gem = build.skills[0]?.gems.find((entry) => entry.name_spec === "Arc");
       expect(gem?.level).toBe(20);
+    });
+  });
+
+  it.each([
+    ["Support", "GemSupportUnleash", "SupportUnleashPlayer"],
+    ["Active", "GemUnleash", "UnleashPlayer"],
+  ])(
+    "adds the %s gem when an active and a support gem share a name",
+    async (kind, gemId, skillId) => {
+      const client = await renderApp();
+      vi.spyOn(client, "listGems").mockResolvedValue([unleash(false), unleash(true)]);
+      await browseGems(client);
+      const addGem = vi.spyOn(client, "addGem");
+      fireEvent.click(within(gemList()).getByRole("button", { name: new RegExp(kind, "u") }));
+      fireEvent.click(screen.getByRole("button", { name: "+ Add Gem" }));
+      await vi.waitFor(() => {
+        expect(addGem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ gemId, skillId }));
+      });
+    },
+  );
+
+  it("sends no ids when the typed name differs from the picked gem", async () => {
+    const client = await openBrowser();
+    const addGem = vi.spyOn(client, "addGem");
+    fireEvent.click(within(gemList()).getByRole("button", { name: /^Arc/u }));
+    fireEvent.change(screen.getByLabelText("Gem name for Main"), { target: { value: "Custom" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Gem" }));
+    await vi.waitFor(() => {
+      expect(addGem).toHaveBeenCalledWith({
+        groupIndex: 0,
+        level: 20,
+        nameSpec: "Custom",
+        quality: 0,
+      });
     });
   });
 });

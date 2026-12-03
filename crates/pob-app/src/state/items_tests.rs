@@ -4,51 +4,54 @@ use pob_core::Game;
 use serde_json::json;
 
 use crate::edit_tests::{doc, state_with};
-use crate::{AppError, GameBundle};
+use crate::{AppError, GameBundle, GemPick};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn poe2_skill_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
-    let mut bundle = crate::tests::bundle(Game::Poe2)?;
-    let skill = |id: &str, name: &str, is_support: bool| {
-        json!({
-            "id": id,
-            "name": name,
-            "is_support": is_support,
-            "cast_time": if is_support { serde_json::Value::Null } else { json!(0.6) },
+fn skill_json(id: &str, name: &str, is_support: bool) -> serde_json::Value {
+    json!({
+        "id": id,
+        "name": name,
+        "is_support": is_support,
+        "cast_time": if is_support { serde_json::Value::Null } else { json!(0.6) },
+        "base_effectiveness": null,
+        "incremental_effectiveness": null,
+        "damage_effectiveness": null,
+        "skill_types": [],
+        "require_skill_types": [],
+        "add_skill_types": [],
+        "exclude_skill_types": [],
+        "levels": [],
+        "stat_sets": [{
+            "label": null,
             "base_effectiveness": null,
             "incremental_effectiveness": null,
-            "damage_effectiveness": null,
-            "skill_types": [],
-            "require_skill_types": [],
-            "add_skill_types": [],
-            "exclude_skill_types": [],
-            "levels": [],
-            "stat_sets": [{
-                "label": null,
-                "base_effectiveness": null,
-                "incremental_effectiveness": null,
-                "constant_stats": [],
-                "stat_keys": [],
-                "levels": []
-            }]
-        })
-    };
-    let gem = |id: &str, name: &str, skill_id: &str, is_support: bool| {
-        json!({
-            "id": id,
-            "name": name,
-            "granted_effect_id": skill_id,
-            "secondary_granted_effect_id": null,
-            "additional_granted_effect_ids": [],
-            "tags": [],
-            "req_str": 0,
-            "req_dex": 0,
-            "req_int": 10,
-            "natural_max_level": 20,
-            "is_support": is_support
-        })
-    };
+            "constant_stats": [],
+            "stat_keys": [],
+            "levels": []
+        }]
+    })
+}
+
+fn gem_json(id: &str, name: &str, skill_id: &str, is_support: bool) -> serde_json::Value {
+    json!({
+        "id": id,
+        "name": name,
+        "granted_effect_id": skill_id,
+        "secondary_granted_effect_id": null,
+        "additional_granted_effect_ids": [],
+        "tags": [],
+        "req_str": 0,
+        "req_dex": 0,
+        "req_int": 10,
+        "natural_max_level": 20,
+        "is_support": is_support
+    })
+}
+
+fn poe2_skill_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let mut bundle = crate::tests::bundle(Game::Poe2)?;
+    let (skill, gem) = (skill_json, gem_json);
     let mut multi_gem = gem("GemMulti", "Multi", "SparkPlayer", false);
     multi_gem["additional_granted_effect_ids"] = json!(["ArcPlayer"]);
     bundle.data = serde_json::from_value(json!({
@@ -233,5 +236,59 @@ fn remove_gem_keeps_main_active_skill_for_multi_effect_gems_and_unloaded_data() 
     state.remove_gem(0, 1)?;
     let group = &doc(&state)?.skill_sets[0].groups[0];
     assert_eq!((group.main_active_skill, group.gems.len()), (3, 2));
+    Ok(())
+}
+
+#[test]
+fn add_gem_resolves_same_name_active_and_support_gems_by_id() -> TestResult {
+    let xml = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"/></SkillSet></Skills></PathOfBuilding2>"#;
+    let mut bundle = crate::tests::bundle(Game::Poe2)?;
+    let gem =
+        |id: &str, skill_id: &str, is_support: bool| gem_json(id, "Unleash", skill_id, is_support);
+    bundle.data = serde_json::from_value(json!({
+        "game": Game::Poe2, "upstream_commit": "test", "bases": [],
+        "gems": [gem("GemUnleash", "UnleashPlayer", false),
+                 gem("GemSupportUnleash", "SupportUnleashPlayer", true)],
+        "skills": [skill_json("UnleashPlayer", "Unleash", false),
+                   skill_json("SupportUnleashPlayer", "Unleash", true)]
+    }))?;
+    let mut state = state_with(xml)?;
+    state.load_bundle(bundle);
+    let ids = |state: &crate::AppState| -> Result<Vec<_>, Box<dyn std::error::Error>> {
+        Ok(doc(state)?.skill_sets[0].groups[0]
+            .gems
+            .iter()
+            .map(|gem| (gem.gem_id.clone(), gem.skill_id.clone()))
+            .collect())
+    };
+    let by = |gem_id, skill_id| GemPick {
+        name: "Unleash",
+        gem_id,
+        skill_id,
+    };
+
+    state.add_gem(
+        0,
+        &by(Some("GemSupportUnleash"), Some("SupportUnleashPlayer")),
+        1,
+        0,
+    )?;
+    state.add_gem(0, &by(Some("GemUnleash"), None), 1, 0)?;
+    state.add_gem(0, &by(None, Some("SupportUnleashPlayer")), 1, 0)?;
+    state.add_gem(0, &by(Some("Stale"), Some("UnleashPlayer")), 1, 0)?;
+    state.add_gem(0, &GemPick::named("Unleash"), 1, 0)?;
+    let pair = |gem: &str, skill: &str| (Some(gem.to_owned()), Some(skill.to_owned()));
+    assert_eq!(
+        ids(&state)?,
+        [
+            pair("GemSupportUnleash", "SupportUnleashPlayer"),
+            pair("GemUnleash", "UnleashPlayer"),
+            pair("GemSupportUnleash", "SupportUnleashPlayer"),
+            pair("GemUnleash", "UnleashPlayer"),
+            pair("GemUnleash", "UnleashPlayer"),
+        ]
+    );
     Ok(())
 }

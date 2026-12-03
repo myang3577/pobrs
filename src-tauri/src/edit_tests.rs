@@ -4,6 +4,8 @@ use serde_json::json;
 
 use pob_core::Game;
 
+use pob_app::GemPick;
+
 use crate::build_view::ConfigKind;
 use crate::tests::{loaded_state, test_bundle_internal};
 use crate::{ConfigValuePayload, DesktopState};
@@ -32,7 +34,7 @@ fn desktop_header_and_main_skill_edits_return_updated_view() -> TestResult {
     let full_dps = state.set_skill_group_full_dps(1, true)?;
     assert!(full_dps.skills[1].include_in_full_dps);
 
-    let with_gem = state.add_gem(1, "Vitality", 20, 20)?;
+    let with_gem = state.add_gem(1, &GemPick::named("Vitality"), 20, 20)?;
     assert_eq!(with_gem.skills[1].gems[0].name_spec, "Vitality");
 
     let switched_main = state.set_main_socket_group(2)?;
@@ -500,7 +502,7 @@ fn desktop_toggle_flask_recalculates_stats_and_undoes() -> TestResult {
 #[test]
 fn desktop_remove_gem_updates_view_and_undoes() -> TestResult {
     let state = loaded_state()?;
-    let with_two = state.add_gem(0, "Melee Physical Damage", 20, 20)?;
+    let with_two = state.add_gem(0, &GemPick::named("Melee Physical Damage"), 20, 20)?;
     assert_eq!(with_two.skills[0].gems.len(), 2);
 
     let removed = state.remove_gem(0, 0)?;

@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { useRef, useState } from "react";
+import { CardLayout } from "./card/CardLayout";
 import { ItemEditorTools } from "./ItemEditorTools";
 import type { ItemView } from "../../backend/types";
 import type { JSX } from "react";
@@ -21,17 +22,19 @@ function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
   const savingRef = useRef(false);
   if (draft === undefined) {
     return (
-      <div className="item-editor">
-        <pre aria-label="Item text">{item.raw}</pre>
-        <button
-          type="button"
-          onClick={() => {
-            setDraft(item.raw);
-          }}
-        >
-          Edit item text
-        </button>
-      </div>
+      <CardLayout raw={item.raw}>
+        <div className="item-editor">
+          <pre aria-label="Item text">{item.raw}</pre>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(item.raw);
+            }}
+          >
+            Edit item text
+          </button>
+        </div>
+      </CardLayout>
     );
   }
   async function save(text: string): Promise<void> {
@@ -51,39 +54,41 @@ function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
   }
   const unchanged = draft.trim() === item.raw.trim();
   return (
-    <form
-      aria-label="Edit item"
-      className="item-editor"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save(draft);
-      }}
-    >
-      <ItemEditorTools text={draft} disabled={saving} onChange={setDraft} />
-      <textarea
-        aria-label="Edit item text"
-        rows={12}
-        value={draft}
-        disabled={saving}
-        onChange={(event) => {
-          setDraft(event.target.value);
+    <CardLayout raw={draft}>
+      <form
+        aria-label="Edit item"
+        className="item-editor"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save(draft);
         }}
-      />
-      <div className="form-row">
-        <button type="submit" disabled={saving || unchanged || draft.trim() === ""}>
-          Save item
-        </button>
-        <button
-          type="button"
+      >
+        <ItemEditorTools text={draft} disabled={saving} onChange={setDraft} />
+        <textarea
+          aria-label="Edit item text"
+          rows={12}
+          value={draft}
           disabled={saving}
-          onClick={() => {
-            setDraft(undefined);
+          onChange={(event) => {
+            setDraft(event.target.value);
           }}
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+        />
+        <div className="form-row">
+          <button type="submit" disabled={saving || unchanged || draft.trim() === ""}>
+            Save item
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              setDraft(undefined);
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </CardLayout>
   );
 }
 

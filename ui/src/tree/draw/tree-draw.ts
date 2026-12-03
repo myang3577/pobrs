@@ -8,9 +8,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
-import { NODE_RADIUS, arcIndex, arcKey, arcSweep, project } from "../tree-geometry";
+import { NODE_RADIUS, arcIndex, arcKey, arcSweep, isOffscreen, project } from "../tree-geometry";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 
 const COLORS = {
@@ -47,6 +48,8 @@ interface DrawState {
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId?: number | undefined;
   readonly hoverId: number | undefined;
+  /** The radius of the jewel in each socket node, by node ID. */
+  readonly jewelRadii: ReadonlyMap<number, number>;
   /** The unallocated nodes of the previewed path. */
   readonly path: ReadonlySet<number>;
   /** The first node of the path. It is next to an allocated node. */
@@ -158,15 +161,6 @@ function ring(ctx: CanvasRenderingContext2D, center: Point, radius: number, colo
   ctx.stroke();
 }
 
-function isOffscreen(center: Point, radius: number, size: Size): boolean {
-  return (
-    center.x < -radius ||
-    center.y < -radius ||
-    center.x > size.width + radius ||
-    center.y > size.height + radius
-  );
-}
-
 function nodeStyle(state: DrawState, node: TreeNodeView): NodeStyle {
   const gap = COLORS.background;
   if (state.path.has(node.id)) {
@@ -238,14 +232,21 @@ function drawNode(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNod
   paintNode(ctx, state, node, { center, radius });
 }
 
-/** Draws the tree. The context origin is the top-left corner of the canvas, in CSS pixels. */
-function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
-  ctx.fillStyle = COLORS.background;
-  ctx.fillRect(0, 0, state.size.width, state.size.height);
+/** Draws the edges, then the jewel rings under the nodes. */
+function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   const edges = collectEdges(state);
   strokePath(ctx, edges.plain, COLORS.edge, 1);
   strokePath(ctx, edges.lit, COLORS.allocatedEdge, 2.5);
   strokePath(ctx, edges.preview, COLORS.path, 3);
+  const rings = jewelRings(state.nodeById, state.jewelRadii, state.hoverId);
+  drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
+}
+
+/** Draws the tree. The context origin is the top-left corner of the canvas, in CSS pixels. */
+function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
+  ctx.fillStyle = COLORS.background;
+  ctx.fillRect(0, 0, state.size.width, state.size.height);
+  drawBackdrop(ctx, state);
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
   }

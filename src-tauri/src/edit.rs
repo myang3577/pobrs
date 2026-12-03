@@ -2,7 +2,7 @@
 //!
 //! Each edit returns the updated [`BuildView`], so one round trip refreshes the whole UI.
 
-use pob_app::{AppError, AppState, NodeDiffPreview};
+use pob_app::{AppError, AppState, GemPick, NodeDiffPreview};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -158,11 +158,11 @@ impl DesktopState {
     pub(crate) fn add_gem(
         &self,
         group_index: usize,
-        name_spec: &str,
+        pick: &GemPick<'_>,
         level: u32,
         quality: u32,
     ) -> Result<BuildView, String> {
-        self.edit(|state| state.add_gem(group_index, name_spec, level, quality))
+        self.edit(|state| state.add_gem(group_index, pick, level, quality))
     }
 
     pub(crate) fn remove_gem(
@@ -402,12 +402,19 @@ pub(crate) async fn remove_skill_group(
 pub(crate) async fn add_gem(
     group_index: usize,
     name_spec: String,
+    gem_id: Option<String>,
+    skill_id: Option<String>,
     level: u32,
     quality: u32,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
-        desktop.add_gem(group_index, &name_spec, level, quality)
+        let pick = GemPick {
+            name: &name_spec,
+            gem_id: gem_id.as_deref(),
+            skill_id: skill_id.as_deref(),
+        };
+        desktop.add_gem(group_index, &pick, level, quality)
     })
     .await
 }

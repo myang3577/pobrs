@@ -33,12 +33,25 @@ function parseBoundedInt(raw: string, fallback: number, bounds: readonly [number
   return Math.min(max, Math.max(min, Math.round(parsed)));
 }
 
+/** The ids of the picked gem. A typed name that differs from the picked gem drops them. */
+function pickedIds(
+  picked: GemOption | undefined,
+  name: string,
+): Pick<AddGemInput, "gemId" | "skillId"> {
+  if (picked?.name !== name) {
+    return {};
+  }
+  return { gemId: picked.gem_id, skillId: picked.skill_id };
+}
+
 /**
  * Inline form to add a gem with level and quality to a skill group. Browse Gems opens a list of
  * the gems of the game. Choosing a gem fills the name and level.
  */
 function AddGemForm({ groupIndex, groupTitle, gems, onAddGem }: AddGemFormProps): JSX.Element {
   const [name, setName] = useState("");
+  // The gem chosen in the browser. Gems can share a name, so the ids tell which one to add.
+  const [picked, setPicked] = useState<GemOption>();
   const [level, setLevel] = useState("20");
   const [quality, setQuality] = useState("0");
   const [browsing, setBrowsing] = useState(false);
@@ -50,6 +63,7 @@ function AddGemForm({ groupIndex, groupTitle, gems, onAddGem }: AddGemFormProps)
       return;
     }
     const ok = await onAddGem({
+      ...pickedIds(picked, trimmed),
       groupIndex,
       level: parseBoundedInt(level, 20, [1, 40]),
       nameSpec: trimmed,
@@ -57,6 +71,7 @@ function AddGemForm({ groupIndex, groupTitle, gems, onAddGem }: AddGemFormProps)
     });
     if (ok) {
       setName("");
+      setPicked(undefined);
     }
   }
 
@@ -75,6 +90,7 @@ function AddGemForm({ groupIndex, groupTitle, gems, onAddGem }: AddGemFormProps)
           placeholder="Gem name"
           onChange={(event) => {
             setName(event.target.value);
+            setPicked(undefined);
           }}
         />
         <GemNumberField
@@ -113,6 +129,7 @@ function AddGemForm({ groupIndex, groupTitle, gems, onAddGem }: AddGemFormProps)
           gems={gems}
           onPick={(gem) => {
             setName(gem.name);
+            setPicked(gem);
             setLevel(String(gem.default_level));
           }}
         />

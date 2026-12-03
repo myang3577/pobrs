@@ -10,9 +10,11 @@
 import { RARITIES, filterBases, itemTemplate, itemTypesOf } from "./base-items";
 import { useMemo, useState } from "react";
 import type { BaseItemOption } from "../../backend/types";
+import { CardLayout } from "./card/CardLayout";
 import type { GameList } from "../use-game-list";
 import type { JSX } from "react";
 import { PickerNotice } from "./PickerNotice";
+import { PreviewButton } from "./card/PreviewButton";
 import type { Rarity } from "./base-items";
 import { TypeSelect } from "./TypeSelect";
 
@@ -33,6 +35,7 @@ function describe(base: BaseItemOption): string {
 function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
   const [itemType, setItemType] = useState("");
+  const [previewed, setPreviewed] = useState<BaseItemOption>();
   const [rarity, setRarity] = useState<Rarity>("Rare");
   const itemTypes = useMemo(() => itemTypesOf(bases.items), [bases]);
   const matches = useMemo(
@@ -75,20 +78,23 @@ function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
       {bases.items.length > 0 && matches.length === 0 && (
         <p className="muted">No matching bases.</p>
       )}
-      <ul className="base-item-list" aria-label="Base items">
-        {matches.slice(0, MAX_SHOWN).map((base) => (
-          <li key={base.name}>
-            <button
-              type="button"
-              onClick={() => {
-                onPick(itemTemplate(base, rarity), base.default_slot);
-              }}
-            >
-              {describe(base)}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <CardLayout raw={previewed && itemTemplate(previewed, rarity)}>
+        <ul className="base-item-list" aria-label="Base items">
+          {matches.slice(0, MAX_SHOWN).map((base) => (
+            <li key={base.name}>
+              <PreviewButton
+                label={describe(base)}
+                onPick={() => {
+                  onPick(itemTemplate(base, rarity), base.default_slot);
+                }}
+                onPreview={() => {
+                  setPreviewed(base);
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      </CardLayout>
       {matches.length > MAX_SHOWN && (
         <p className="muted">
           Showing {MAX_SHOWN} of {matches.length} bases. Refine the search.

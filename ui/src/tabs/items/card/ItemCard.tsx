@@ -1,0 +1,62 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { JSX } from "react";
+import { ModBlock } from "./ModBlock";
+import { parseItemDisplay } from "./item-display";
+import { useMemo } from "react";
+import { withKeys } from "../../with-keys";
+
+interface ItemCardProps {
+  /** Raw item text. */
+  readonly raw: string;
+}
+
+/** A PoB style item card: rarity colored header, stats, requirements, and mods by kind. */
+function ItemCard({ raw }: ItemCardProps): JSX.Element {
+  const item = useMemo(() => parseItemDisplay(raw), [raw]);
+  const hasStats = item.properties.length > 0 || item.requirements.length > 0;
+  return (
+    <article className={`item-card item-card-${item.rarity.toLowerCase()}`} aria-label="Item card">
+      <header className="item-card-header">
+        <div className="item-card-name">{item.name}</div>
+        {item.baseType !== null && <div className="item-card-base">{item.baseType}</div>}
+      </header>
+      {hasStats && (
+        <ul className="item-card-block" aria-label="Item stats">
+          {withKeys(item.properties, (property) => property.label).map(
+            ({ item: property, key }) => (
+              <li key={key} className="item-card-property">
+                <span className="muted">{property.label}: </span>
+                <span className="item-card-value">{property.value}</span>
+              </li>
+            ),
+          )}
+          {item.requirements.length > 0 && (
+            <li className="item-card-property">
+              <span className="muted">Requires </span>
+              {item.requirements.join(", ")}
+            </li>
+          )}
+        </ul>
+      )}
+      <ModBlock mods={item.enchants} label="Enchants" />
+      <ModBlock mods={item.implicits} label="Implicits" />
+      <ModBlock mods={item.explicits} label="Modifiers" />
+      {item.flags.length > 0 && (
+        <ul className="item-card-block" aria-label="Item flags">
+          {item.flags.map((flag) => (
+            <li key={flag} className="item-mod item-mod-flag">
+              {flag}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+export { ItemCard };

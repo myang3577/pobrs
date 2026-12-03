@@ -269,6 +269,7 @@ function parseGemOptions(value: unknown, command: string): readonly GemOption[] 
     return {
       color,
       default_level: expectNumber(obj, "default_level", command),
+      gem_id: expectString(obj, "gem_id", command),
       is_support: expectBoolean(obj, "is_support", command),
       name: expectString(obj, "name", command),
       skill_id: expectString(obj, "skill_id", command),
