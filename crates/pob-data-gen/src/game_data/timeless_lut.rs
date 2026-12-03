@@ -49,11 +49,12 @@ impl PartialEq for TimelessLuts {
 
 /// Reads a table. The raw `<name>.bin` wins only when it is newer than the zlib compressed
 /// `<name>.zip` or `.zip.partN` pieces (`DataJewelFileLoader.lua`). Else the compressed data is
-/// inflated.
+/// inflated. The modification times decide first, so a fresh `.bin` never reads the archive.
 fn read_table(dir: &Path, name: &str) -> Option<Vec<u8>> {
     let raw_path = dir.join(format!("{name}.bin"));
-    let raw_time = fs::metadata(&raw_path).and_then(|m| m.modified()).ok();
-    let (compressed, compressed_time) = read_compressed(dir, name);
+    let raw_time = modified(&raw_path);
+    let pieces = compressed_pieces(dir, name);
+    let compressed_time = pieces.iter().map(|piece| modified(piece)).max().flatten();
     let raw_is_fresh = match (raw_time, compressed_time) {
         (Some(raw), Some(compressed)) => raw > compressed,
         (Some(_), None) => true,
@@ -62,34 +63,32 @@ fn read_table(dir: &Path, name: &str) -> Option<Vec<u8>> {
     if raw_is_fresh && let Ok(raw) = fs::read(&raw_path) {
         return Some(raw);
     }
+    let mut compressed = Vec::new();
+    for piece in &pieces {
+        compressed.extend(fs::read(piece).ok()?);
+    }
     let mut out = Vec::new();
-    ZlibDecoder::new(compressed?.as_slice())
+    ZlibDecoder::new(compressed.as_slice())
         .read_to_end(&mut out)
         .ok()?;
     Some(out)
 }
 
-/// Reads `<name>.zip`, else the joined `<name>.zip.partN` pieces, with the newest modification
-/// time of the files read.
-fn read_compressed(dir: &Path, name: &str) -> (Option<Vec<u8>>, Option<SystemTime>) {
-    let mut newest: Option<SystemTime> = None;
-    let mut read = |path: PathBuf| {
-        let bytes = fs::read(&path).ok()?;
-        let time = fs::metadata(&path).and_then(|m| m.modified()).ok();
-        newest = newest.max(time);
-        Some(bytes)
-    };
-    if let Some(bytes) = read(dir.join(format!("{name}.zip"))) {
-        return (Some(bytes), newest);
+fn modified(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+/// The files of the compressed table: `<name>.zip`, else the consecutive `<name>.zip.partN`
+/// pieces. It checks the files but never reads them.
+fn compressed_pieces(dir: &Path, name: &str) -> Vec<PathBuf> {
+    let zip = dir.join(format!("{name}.zip"));
+    if zip.is_file() {
+        return vec![zip];
     }
-    let mut joined = Vec::new();
-    for part in 0.. {
-        let Some(bytes) = read(dir.join(format!("{name}.zip.part{part}"))) else {
-            break;
-        };
-        joined.extend(bytes);
-    }
-    ((!joined.is_empty()).then_some(joined), newest)
+    (0..=u32::MAX)
+        .map(|part| dir.join(format!("{name}.zip.part{part}")))
+        .take_while(|piece| piece.is_file())
+        .collect()
 }
 
 impl TimelessLuts {
@@ -245,6 +244,22 @@ mod tests {
         assert_eq!(read_table(&dir, "T"), Some(vec![1]));
         fs::remove_file(dir.join("T.bin"))?;
         assert_eq!(read_table(&dir, "T"), Some(vec![3, 3]));
+        Ok(())
+    }
+
+    #[test]
+    fn compressed_pieces_lists_the_zip_or_the_consecutive_parts() -> std::io::Result<()> {
+        let dir = temp_dir("pieces")?;
+        assert_eq!(compressed_pieces(&dir, "T"), Vec::<PathBuf>::new());
+        fs::write(dir.join("T.zip.part0"), [0])?;
+        fs::write(dir.join("T.zip.part1"), [0])?;
+        fs::write(dir.join("T.zip.part3"), [0])?;
+        assert_eq!(
+            compressed_pieces(&dir, "T"),
+            vec![dir.join("T.zip.part0"), dir.join("T.zip.part1")]
+        );
+        fs::write(dir.join("T.zip"), [0])?;
+        assert_eq!(compressed_pieces(&dir, "T"), vec![dir.join("T.zip")]);
         Ok(())
     }
 }

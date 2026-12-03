@@ -23,36 +23,71 @@ pub struct DiffOptions {
     pub filter: Option<String>,
     /// Restricts the lookup to one game.
     pub game: Option<Game>,
+    /// Looks in `<corpus>/synthetic` instead of the real builds of the corpus.
+    pub synthetic: bool,
 }
 
-/// Finds the game directory that holds the build. A build id that several directories hold
-/// (for example a real and a synthetic `bare_ranger`) needs `--game` or is an error.
+/// Whether `<root>/<game>/builds/<build_id>.xml` exists.
+fn holds_build(root: &Path, game: Game, build_id: &str) -> bool {
+    root.join(game.as_str())
+        .join("builds")
+        .join(format!("{build_id}.xml"))
+        .is_file()
+}
+
+/// Tells the user to flip `--synthetic` when the other corpus part holds the build.
+fn other_part_hint(
+    corpus: &Path,
+    build_id: &str,
+    game_filter: Option<Game>,
+    synthetic: bool,
+) -> &'static str {
+    let other_root = if synthetic {
+        corpus.to_path_buf()
+    } else {
+        corpus.join("synthetic")
+    };
+    let held = [Game::Poe1, Game::Poe2].into_iter().any(|game| {
+        game_filter.is_none_or(|wanted| wanted == game) && holds_build(&other_root, game, build_id)
+    });
+    match (held, synthetic) {
+        (false, _) => "",
+        (true, true) => "; a real build has this id, so omit --synthetic",
+        (true, false) => "; a synthetic build has this id, so pass --synthetic",
+    }
+}
+
+/// Finds the game directory that holds the build. The lookup covers the real builds of the
+/// corpus, or the synthetic builds with `synthetic`, so a real and a synthetic build with the same
+/// id never clash. A build id that both games hold needs `--game`.
 fn locate_build(
     corpus: &Path,
     build_id: &str,
     game_filter: Option<Game>,
+    synthetic: bool,
 ) -> Result<(Game, PathBuf), String> {
     if build_id.is_empty() || build_id.contains(['/', '\\']) || build_id.contains("..") {
         return Err(format!(
             "build id '{build_id}' must be a file stem without path separators"
         ));
     }
-    let roots = [corpus.to_path_buf(), corpus.join("synthetic")];
+    let root = if synthetic {
+        corpus.join("synthetic")
+    } else {
+        corpus.to_path_buf()
+    };
     let mut found = Vec::new();
-    for root in &roots {
-        for game in [Game::Poe1, Game::Poe2] {
-            let dir = root.join(game.as_str());
-            if game_filter.is_none_or(|wanted| wanted == game)
-                && dir.join("builds").join(format!("{build_id}.xml")).is_file()
-            {
-                found.push((game, dir));
-            }
+    for game in [Game::Poe1, Game::Poe2] {
+        if game_filter.is_none_or(|wanted| wanted == game) && holds_build(&root, game, build_id) {
+            found.push((game, root.join(game.as_str())));
         }
     }
     match found.len() {
         0 => Err(format!(
-            "build '{build_id}' not found under {}",
-            corpus.display()
+            "build '{build_id}' not found in the {} builds under {}{}",
+            if synthetic { "synthetic" } else { "real" },
+            corpus.display(),
+            other_part_hint(corpus, build_id, game_filter, synthetic)
         )),
         1 => found.pop().ok_or_else(String::new),
         _ => {
@@ -61,8 +96,7 @@ fn locate_build(
                 .map(|(_, dir)| dir.display().to_string())
                 .collect();
             Err(format!(
-                "build '{build_id}' exists in several directories; pass --game poe1|poe2 to pick \
-                 one: {}",
+                "build '{build_id}' exists for both games; pass --game poe1|poe2 to pick one: {}",
                 candidates.join(", ")
             ))
         }
@@ -76,7 +110,12 @@ fn locate_build(
 /// Returns a message if the build, its golden file, or the game data cannot be loaded, or if the
 /// calculation fails.
 pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
-    let (game, dir) = locate_build(&options.corpus, &options.build_id, options.game)?;
+    let (game, dir) = locate_build(
+        &options.corpus,
+        &options.build_id,
+        options.game,
+        options.synthetic,
+    )?;
     let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
     let golden = GoldenSnapshot::from_path(
         &dir.join("golden")
@@ -202,28 +241,51 @@ mod tests {
     #[test]
     fn ambiguous_build_id_lists_the_candidates_and_game_picks_one() -> Result<(), std::io::Error> {
         let corpus = corpus_with(&["poe1", "poe2"], "bare_ranger")?;
-        let err = locate_build(&corpus, "bare_ranger", None)
+        let err = locate_build(&corpus, "bare_ranger", None, false)
             .err()
             .unwrap_or_default();
         assert!(err.contains("--game"), "{err}");
         assert!(err.contains("poe1") && err.contains("poe2"), "{err}");
-        let (game, _) = locate_build(&corpus, "bare_ranger", Some(Game::Poe2))
+        let (game, _) = locate_build(&corpus, "bare_ranger", Some(Game::Poe2), false)
             .map_err(std::io::Error::other)?;
         assert_eq!(game, Game::Poe2);
         Ok(())
     }
 
     #[test]
-    fn real_and_synthetic_copies_are_ambiguous_too() -> Result<(), std::io::Error> {
+    fn synthetic_flag_picks_the_synthetic_copy_of_a_real_build_id() -> Result<(), std::io::Error> {
         let corpus = corpus_with(&["poe1", "synthetic/poe1"], "dup")?;
-        assert!(locate_build(&corpus, "dup", Some(Game::Poe1)).is_err());
+        let (_, real) = locate_build(&corpus, "dup", None, false).map_err(std::io::Error::other)?;
+        assert_eq!(real, corpus.join("poe1"));
+        let (_, synthetic) =
+            locate_build(&corpus, "dup", None, true).map_err(std::io::Error::other)?;
+        assert_eq!(synthetic, corpus.join("synthetic").join("poe1"));
+        Ok(())
+    }
+
+    #[test]
+    fn missing_build_hints_at_the_other_corpus_part() -> Result<(), std::io::Error> {
+        let corpus = corpus_with(&["synthetic/poe1"], "only_synthetic")?;
+        let err = locate_build(&corpus, "only_synthetic", None, false)
+            .err()
+            .unwrap_or_default();
+        assert!(err.contains("pass --synthetic"), "{err}");
+        let corpus = corpus_with(&["poe1"], "only_real")?;
+        let err = locate_build(&corpus, "only_real", None, true)
+            .err()
+            .unwrap_or_default();
+        assert!(err.contains("omit --synthetic"), "{err}");
+        let err = locate_build(&corpus, "nothing", None, false)
+            .err()
+            .unwrap_or_default();
+        assert!(!err.contains("--synthetic"), "{err}");
         Ok(())
     }
 
     #[test]
     fn build_ids_with_path_separators_are_rejected() {
         for id in ["../x", "a/b", "a\\b", ""] {
-            let err = locate_build(Path::new("/nonexistent"), id, None).err();
+            let err = locate_build(Path::new("/nonexistent"), id, None, false).err();
             assert!(err.is_some_and(|e| e.contains("path separators")), "{id}");
         }
     }

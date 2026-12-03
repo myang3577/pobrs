@@ -59,6 +59,8 @@ interface SkillGroupView {
   readonly label: string | null;
   /** Imbued support gem name. Only PoE 1 groups with a slot have one. */
   readonly imbued_support: string | null;
+  /** Source of a generated group, for example `Item:10:Name`. Null for user groups. */
+  readonly source: string | null;
   readonly gems: readonly GemView[];
 }
 

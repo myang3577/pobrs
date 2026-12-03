@@ -185,6 +185,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         imbued_support: null,
         include_in_full_dps: false,
         slot: "Weapon 1",
+        source: null,
         label: "Main",
         gems: [
           { name_spec: "Cleave", level: 20, quality: 20, enabled: true, count: 1 },

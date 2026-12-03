@@ -1,6 +1,6 @@
 //! Settings stored in `settings.json` in the app data directory.
 
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -53,8 +53,16 @@ pub(crate) struct SettingsStore {
     restore_errors: Arc<Mutex<Vec<RestoreError>>>,
 }
 
+/// Writes `bytes` to `path` and flushes them to disk, so a rename over another file never exposes
+/// an empty file after a power loss.
+fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
 /// Writes `bytes` to `path` so a crash never leaves a partial file: it writes a temporary file
-/// in the same directory, then renames it over `path`.
+/// in the same directory, flushes it to disk, then renames it over `path`.
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut tmp_name = path
         .file_name()
@@ -62,7 +70,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
         .to_owned();
     tmp_name.push(".tmp");
     let tmp = path.with_file_name(tmp_name);
-    let result = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
+    let result = write_synced(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
     if result.is_err() {
         // The write error is the one to report. A missing temporary file is fine.
         let _ = std::fs::remove_file(&tmp);

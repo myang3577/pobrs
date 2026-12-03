@@ -13,6 +13,7 @@ import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
 import { SetSelector } from "./SetSelector";
 import { SkillGroupCard } from "./skills/SkillGroupCard";
+import { hasImbuedElsewhere } from "./skills/imbued-slot";
 import { useGameList } from "./use-game-list";
 import { withKeys } from "./with-keys";
 
@@ -49,6 +50,7 @@ function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JS
           group={item}
           groupIndex={groupIndex}
           gems={gems}
+          slotImbuedElsewhere={hasImbuedElsewhere(groups, groupIndex)}
           onToggleGroup={edits.handleToggleGroup}
           onToggleGem={edits.handleToggleGem}
           onSetFullDps={edits.handleSetSkillGroupFullDps}

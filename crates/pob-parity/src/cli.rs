@@ -14,7 +14,7 @@ const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synt
     | verify --corpus <dir> \
     --data <dir> [--game poe1|poe2|all] [--include-synthetic] [--json <file>] \
     [--markdown <file>] [--fail-under <percent>] \
-    | diff --corpus <dir> --data <dir> --build <build_id> [--game poe1|poe2] [--filter <substring>]]";
+    | diff --corpus <dir> --data <dir> --build <build_id> [--game poe1|poe2] [--filter <substring>] [--synthetic]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -199,8 +199,13 @@ fn run_verify(args: &[OsString]) -> Result<CliOutcome, String> {
 
 fn parse_diff_args(args: &[OsString]) -> Result<DiffOptions, String> {
     let (mut corpus, mut data, mut build_id, mut filter, mut game) = (None, None, None, None, None);
+    let mut synthetic = false;
     let mut iter = args.iter();
     while let Some(flag) = iter.next() {
+        if flag == "--synthetic" {
+            synthetic = true;
+            continue;
+        }
         let value = next_value(&mut iter, flag)?;
         if set_path_flag(flag, value, &mut corpus, &mut data) {
             continue;
@@ -230,6 +235,7 @@ fn parse_diff_args(args: &[OsString]) -> Result<DiffOptions, String> {
         build_id: build_id.ok_or_else(|| format!("missing --build\n{USAGE}"))?,
         filter,
         game,
+        synthetic,
     })
 }
 

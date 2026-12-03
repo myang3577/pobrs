@@ -31,6 +31,8 @@ interface SkillGroupCardProps {
   readonly groupIndex: number;
   readonly game: Game;
   readonly gems: GameList<GemOption>;
+  /** Whether another group in the same slot already holds an imbued support. */
+  readonly slotImbuedElsewhere: boolean;
   readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
@@ -50,6 +52,7 @@ function SkillGroupCard({
   groupIndex,
   game,
   gems,
+  slotImbuedElsewhere,
   onToggleGroup,
   onToggleGem,
   onSetFullDps,
@@ -102,11 +105,12 @@ function SkillGroupCard({
         </div>
       </div>
       <p className="muted">Slot: {group.slot ?? "None"}</p>
-      {game === "poe1" && group.slot !== null && (
+      {game === "poe1" && group.slot !== null && group.source === null && (
         <ImbuedSupportField
           groupIndex={groupIndex}
           groupTitle={title}
           imbuedSupport={group.imbued_support}
+          blocked={slotImbuedElsewhere}
           gems={gems}
           onSetImbuedSupport={onSetImbuedSupport}
         />

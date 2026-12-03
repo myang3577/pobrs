@@ -87,3 +87,12 @@ fn imbued_support_rejects_bad_names_and_groups() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn skill_group_view_exposes_the_source_of_generated_groups() -> TestResult {
+    let state = state_with_gems()?;
+    state.add_skill_group(Some("Plain".to_owned()), None)?;
+    let view = state.build_view()?.ok_or("missing view")?;
+    assert!(view.skills.iter().all(|group| group.source.is_none()));
+    Ok(())
+}

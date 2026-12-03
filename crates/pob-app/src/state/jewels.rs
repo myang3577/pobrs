@@ -11,24 +11,31 @@ use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec};
 /// Jewel base types whose name does not end with `Jewel`.
 const PLAIN_JEWEL_BASES: [&str; 4] = ["Ruby", "Emerald", "Sapphire", "Diamond"];
 
+/// Item type words that follow a plain jewel base word in a non-jewel base name.
+const NON_JEWEL_TYPE_WORDS: [&str; 6] = ["Ring", "Flask", "Charm", "Amulet", "Belt", "Talisman"];
+
 /// Whether a magic item name line is a jewel.
 ///
 /// A magic item has one name line, `prefix base suffix` (upstream `Item.lua`), so the base is
-/// matched as a whole word. A plain base followed by `Ring` is a ring base, not a jewel.
+/// matched as a whole word. A plain base followed by an item type word (for example `Ring` or
+/// `Flask`) is a non-jewel base, not a jewel.
 fn is_magic_jewel_name(name: &str) -> bool {
     let words: Vec<&str> = name.split_whitespace().collect();
     name.starts_with("Time-Lost ")
         || words.iter().enumerate().any(|(index, word)| {
             let is_jewel_word = index > 0 && matches!(*word, "Jewel" | "Jewels");
-            let is_plain_base =
-                PLAIN_JEWEL_BASES.contains(word) && words.get(index + 1) != Some(&"Ring");
+            let is_plain_base = PLAIN_JEWEL_BASES.contains(word)
+                && !words
+                    .get(index + 1)
+                    .is_some_and(|next| NON_JEWEL_TYPE_WORDS.contains(next));
             is_jewel_word || is_plain_base
         })
 }
 
 /// Whether the raw item text is a jewel.
 ///
-/// Reads the `Item Class:` line and the name and base lines after `Rarity:`. It never reads mod
+/// Reads the `Item Class:` line and the name and base lines after `Rarity:`. An `Item Class:` line
+/// that does not name a jewel class rejects the item. It never reads mod
 /// lines, because `PoB` item text has no separator lines and a mod can name jewels (for example
 /// "Effect of Socketed Abyss Jewels").
 #[must_use]
@@ -41,7 +48,10 @@ pub fn is_jewel_text(text: &str) -> bool {
             break;
         }
         if let Some(class) = line.strip_prefix("Item Class:") {
-            class_is_jewel |= class.contains("Jewel");
+            if !class.contains("Jewel") {
+                return false;
+            }
+            class_is_jewel = true;
         } else if let Some(rarity) = line.strip_prefix("Rarity:") {
             is_magic = rarity.trim().eq_ignore_ascii_case("MAGIC");
         } else {

@@ -24,7 +24,7 @@ import {
   weaponSetStyle,
 } from "./weapon-sets";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
-import { ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
+import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { WeaponSetNodes } from "./weapon-sets";
@@ -278,7 +278,8 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   strokePath(ctx, edges.set1, WEAPON_SET_COLORS[1].edge, 2.5);
   strokePath(ctx, edges.set2, WEAPON_SET_COLORS[2].edge, 2.5);
   strokePath(ctx, edges.preview, COLORS.path, 3);
-  drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes), state.view, state.size);
+  const active = activeAscendancies(state.allocated, state.nodeById);
+  drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes, active), state.view, state.size);
   const rings = jewelRings(state.game, state.nodeById, state.jewelRadii, state.hoverId);
   drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
 }
