@@ -22,6 +22,13 @@ fn parse_ok(line: &str) -> Vec<Mod> {
     result.mods
 }
 
+/// Asserts that the line parses completely into mods with exactly these names, in order.
+fn assert_names(line: &str, names: &[&str]) {
+    let mods = parse_ok(line);
+    let found: Vec<&str> = mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(found, names, "line: {line}");
+}
+
 fn single(line: &str) -> Mod {
     let mut mods = parse_ok(line);
     assert_eq!(mods.len(), 1, "line: {line}");

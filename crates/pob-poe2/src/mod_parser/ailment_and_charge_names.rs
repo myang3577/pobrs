@@ -20,12 +20,43 @@ const NON_DAMAGING: &[&str] = &[
     "EnemyFreezeBuildup",
 ];
 
+const SHOCK_CHANCE: &[&str] = &["EnemyShockChance"];
+const FREEZE_CHANCE: &[&str] = &["EnemyFreezeChance"];
+const IGNITE_CHANCE: &[&str] = &["EnemyIgniteChance"];
+
 /// Magnitude and duration phrases. The lines for the enemy apply to the enemy you hit.
 pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
     ("shock duration", names(&["EnemyShockDuration"])),
     (
         "duration of shocks you inflict",
         names(&["EnemyShockDuration"]),
+    ),
+    (
+        "duration of ignite, shock and chill on enemies",
+        names(&[
+            "EnemyShockDuration",
+            "EnemyChillDuration",
+            "EnemyIgniteDuration",
+        ]),
+    ),
+    ("to shock", names(SHOCK_CHANCE)),
+    ("shock chance", names(SHOCK_CHANCE)),
+    ("chance to shock", names(SHOCK_CHANCE)),
+    ("to freeze", names(FREEZE_CHANCE)),
+    ("freeze chance", names(FREEZE_CHANCE)),
+    ("chance to freeze", names(FREEZE_CHANCE)),
+    ("to ignite", names(IGNITE_CHANCE)),
+    ("ignite chance", names(IGNITE_CHANCE)),
+    ("chance to ignite", names(IGNITE_CHANCE)),
+    (
+        "to freeze, shock and ignite",
+        names(&["EnemyFreezeChance", "EnemyShockChance", "EnemyIgniteChance"]),
+    ),
+    ("flammability magnitude", names(IGNITE_CHANCE)),
+    ("chance to inflict ailments", names(&["AilmentChance"])),
+    (
+        "chance to inflict elemental ailments",
+        names(&["EnemyIgniteChance", "EnemyShockChance"]),
     ),
     ("shock duration on you", names(&["SelfShockDuration"])),
     ("freeze duration", names(&["EnemyFreezeDuration"])),
