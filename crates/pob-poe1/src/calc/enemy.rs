@@ -23,3 +23,14 @@ pub(super) fn evasion(level: u32) -> f64 {
         .copied()
         .map_or(0.0, f64::from)
 }
+
+/// Reads a monster table entry (`data.monster*Table[level]`) from the game constants.
+pub(super) fn table_value(
+    constants: Option<&pob_data_gen::constants::GameConstantsBundle>,
+    name: &str,
+    level: u32,
+) -> Option<f64> {
+    let index = usize::try_from(level.max(1) - 1).ok()?;
+    let table = constants?.monster_tables.get(name)?;
+    table.get(index).or_else(|| table.last()).copied()
+}

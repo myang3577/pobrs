@@ -21,3 +21,24 @@ pub(super) fn value(db: &dyn ModStore, cfg: &EvalConfig, name: &str) -> f64 {
 pub(super) fn round(value: f64) -> f64 {
     value.round()
 }
+
+/// Scales a modifier value by an effect multiplier (`ModList:ScaleAddMod`). Whole values stay
+/// whole.
+pub(super) fn scale_value(value: f64, scale: f64) -> f64 {
+    if (scale - 1.0).abs() < f64::EPSILON {
+        value
+    } else if value.fract() == 0.0 {
+        (round(value * scale * 100.0) / 100.0).trunc()
+    } else {
+        value * scale
+    }
+}
+
+/// `calcs.hitChance`: chance of a hit with `accuracy` against `evasion`.
+pub(super) fn hit_chance(evasion: f64, accuracy: f64) -> f64 {
+    if accuracy < 0.0 {
+        return 5.0;
+    }
+    let raw = accuracy / (accuracy + (evasion / 5.0).powf(0.9)) * 125.0;
+    round(raw).clamp(5.0, 100.0)
+}

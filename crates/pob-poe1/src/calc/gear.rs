@@ -1,6 +1,6 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
-use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
+use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
 use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
@@ -35,15 +35,20 @@ pub(super) fn item_bases(data: &GameDataBundle) -> ItemBases {
     ItemBases::from_bundle(data)
 }
 
-/// Items that count towards the calculation: the active item set, plus jewels in allocated tree
-/// sockets.
-pub(super) fn equipped<'a>(doc: &'a BuildDocument, spec: &TreeSpec) -> Vec<(String, &'a RawItem)> {
+/// Slot assignments of the active item set.
+fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
     let set = doc
         .item_sets
         .iter()
         .find(|set| set.id == doc.active_item_set)
         .or_else(|| doc.item_sets.first());
-    let slots = set.map_or(&[][..], |set| set.slots.as_slice());
+    set.map_or(&[][..], |set| set.slots.as_slice())
+}
+
+/// Items that count towards the calculation: the active item set, plus jewels in allocated tree
+/// sockets.
+pub(super) fn equipped<'a>(doc: &'a BuildDocument, spec: &TreeSpec) -> Vec<(String, &'a RawItem)> {
+    let slots = active_slots(doc);
     let find = |id: u32| doc.items.iter().find(|item| item.id == id);
     let worn = slots
         .iter()
@@ -57,13 +62,25 @@ pub(super) fn equipped<'a>(doc: &'a BuildDocument, spec: &TreeSpec) -> Vec<(Stri
     worn.chain(jewels).collect()
 }
 
+/// Flasks in the active item set. The flag tells whether the flask is switched on.
+pub(super) fn flasks(doc: &BuildDocument) -> Vec<(&RawItem, bool)> {
+    active_slots(doc)
+        .iter()
+        .filter(|slot| slot.name.starts_with("Flask"))
+        .filter_map(|slot| {
+            let item = doc.items.iter().find(|item| item.id == slot.item_id)?;
+            Some((item, slot.active))
+        })
+        .collect()
+}
+
 /// Flasks, swap weapons, and tree jewel slots are handled elsewhere.
 fn counts_slot(name: &str) -> bool {
     !(name.starts_with("Flask") || name.ends_with("Swap") || name.starts_with("Jewel "))
 }
 
 /// Resolves the active modifier lines of an item into parsed modifiers.
-fn item_mods(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
+pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
     let lists = [
         &item.enchants,
         &item.scourge_mods,
@@ -232,7 +249,7 @@ pub(super) fn process(
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let source = format!("Item:{}:{}", raw.id, parsed.name);
-    let mods = item_mods(&parsed, parser, &source);
+    let mods = item_mods_for(&parsed, parser, &source);
     let item_type = base_def.map_or_else(String::new, |def| def.item_type.clone());
     let is_shield = item_type == "Shield";
     let mut slot_item = SlotItem {

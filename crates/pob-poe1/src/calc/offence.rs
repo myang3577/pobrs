@@ -8,20 +8,11 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use self::skill::MainSkill;
 use super::enemy;
-use super::modlib::{modifier, round};
+use super::modlib::{hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
 
 const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
-
-/// `calcs.hitChance`.
-fn hit_chance(evasion: f64, accuracy: f64) -> f64 {
-    if accuracy < 0.0 {
-        return 5.0;
-    }
-    let raw = accuracy / (accuracy + (evasion / 5.0).powf(0.9)) * 125.0;
-    round(raw).clamp(5.0, 100.0)
-}
 
 fn speed(env: &Env<'_>, skill: &MainSkill<'_>, cfg: &EvalConfig, action_speed: f64) -> f64 {
     let inc = env.db.sum(ModType::Inc, &["Speed"], cfg);

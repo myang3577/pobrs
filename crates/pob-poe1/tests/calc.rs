@@ -1,6 +1,7 @@
 //! Integration tests for the `PoE` 1 calculation pipeline on small deterministic builds.
 
 mod calc {
+    mod buffs;
     mod defences;
     mod offence;
     mod setup;
@@ -9,9 +10,10 @@ mod calc {
 use std::fmt::Write;
 
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
 use serde_json::{Value, json};
 
 /// Result type of the tests.
@@ -55,6 +57,70 @@ fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Val
     })
 }
 
+fn aura_gem(name: &str, is_support: bool) -> Value {
+    json!({"id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
+           "secondary_granted_effect_id": null, "tags": [], "req_str": 0, "req_dex": 0,
+           "req_int": 0, "natural_max_level": 20, "is_support": is_support})
+}
+
+fn skill_levels(extra: &Value) -> Value {
+    let level = |n: u32| {
+        let mut value = json!({
+            "level": n, "level_requirement": 1, "crit_chance": null,
+            "damage_effectiveness": null, "base_multiplier": null,
+            "attack_speed_multiplier": null, "cooldown": null, "stored_uses": null,
+            "cost": {}, "reservation": {}
+        });
+        for (key, entry) in extra.as_object().into_iter().flatten() {
+            value[key] = entry.clone();
+        }
+        value
+    };
+    json!([level(1), level(2)])
+}
+
+fn stat_set(stat: &str, values: [f64; 2]) -> Value {
+    let level = |n: u32, value: f64| json!({"level": n, "actor_level": null, "stat_interpolation": [1], "values": [value]});
+    json!([{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+            "stat_keys": [stat], "constant_stats": [],
+            "levels": [level(1, values[0]), level(2, values[1])]}])
+}
+
+/// Determination: 100 (level 1) or 120 (level 2) armour, reserves 50 percent of mana.
+fn aura_skill() -> Value {
+    json!({"id": "Determination", "name": "Determination", "is_support": false,
+           "cast_time": 0, "base_effectiveness": null, "incremental_effectiveness": null,
+           "damage_effectiveness": null, "skill_types": ["Aura", "HasReservation", "Spell"],
+           "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+           "levels": skill_levels(&json!({"reservation": {"manaReservationPercent": 50}})),
+           "stat_sets": stat_set("base_physical_damage_reduction_rating", [100.0, 120.0])})
+}
+
+/// Generosity: 50 percent increased aura effect and a 30 percent more mana multiplier.
+fn support_skill() -> Value {
+    json!({"id": "Generosity", "name": "Generosity", "is_support": true, "cast_time": null,
+           "base_effectiveness": null, "incremental_effectiveness": null,
+           "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Aura"],
+           "add_skill_types": [], "exclude_skill_types": [],
+           "levels": skill_levels(&json!({"mana_multiplier": 30.0})),
+           "stat_sets": stat_set("aura_effect_+%", [50.0, 50.0])})
+}
+
+/// Game constants with the aura effect stat map and flat monster tables.
+fn constants() -> Result<GameConstantsBundle, serde_json::Error> {
+    let table = |value: f64| vec![value; 100];
+    serde_json::from_value(json!({
+        "game": "poe1", "upstream_commit": "test", "character_constants": {},
+        "game_constants": {}, "monster_constants": {},
+        "monster_tables": {"monsterDamageTable": table(100.0), "monsterAccuracyTable": table(10.0)},
+        "skill_stat_map": {"aura_effect_+%": {
+            "mods": [{"name": "AuraEffect", "mod_type": "INC", "value": null, "flags": 0,
+                      "keyword_flags": 0, "tags": []}],
+            "groups": [], "div": null, "mult": null, "value": null, "base": null,
+            "skill_flag": null}},
+    }))
+}
+
 /// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the Cleave gem.
 fn data() -> Result<GameDataBundle, serde_json::Error> {
     let armour = |a: f64, e: f64, es: f64, block: f64| {
@@ -72,19 +138,26 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         "base_multiplier": 1.0, "attack_speed_multiplier": null, "cooldown": null,
         "stored_uses": null, "cost": {}, "reservation": {}
     });
+    let mut flask = base_json("Granite Flask", "Flask", &Value::Null, &Value::Null);
+    flask["flask"] = json!({"life": 0, "mana": 0, "duration": 6, "charges_used": 30,
+                            "charges_max": 60, "buff": ["+1500 to Armour"]});
     let value = json!({
         "game": "poe1", "upstream_commit": "test",
         "bases": [
+            flask,
             base_json("Plate Vest", "Body Armour", &armour(100.0, 0.0, 0.0, 0.0), &Value::Null),
             base_json("Shagreen Vest", "Body Armour", &armour(0.0, 100.0, 0.0, 0.0), &Value::Null),
             base_json("Buckler", "Shield", &armour(0.0, 50.0, 0.0, 20.0), &Value::Null),
             base_json("Rusted Sword", "One Handed Sword", &Value::Null, &sword),
         ],
-        "gems": [{"id": "Metadata/Items/Gems/SkillGemCleave", "name": "Cleave",
+        "gems": [
+            aura_gem("Determination", false),
+            aura_gem("Generosity", true),
+            {"id": "Metadata/Items/Gems/SkillGemCleave", "name": "Cleave",
                   "granted_effect_id": "Cleave", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],
-        "skills": [{"id": "Cleave", "name": "Cleave", "is_support": false, "cast_time": 1,
+        "skills": [aura_skill(), support_skill(), {"id": "Cleave", "name": "Cleave", "is_support": false, "cast_time": 1,
                     "base_effectiveness": null, "incremental_effectiveness": null,
                     "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
                     "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -117,6 +190,10 @@ struct Spec<'a> {
     gear: &'a [Gear],
     config: &'a [&'a str],
     skill: bool,
+    /// Extra `<Skill>` groups.
+    groups: &'a str,
+    /// Extra elements inside `<Spec>`.
+    tree_xml: &'a str,
 }
 
 impl Default for Spec<'_> {
@@ -128,6 +205,8 @@ impl Default for Spec<'_> {
             gear: &[],
             config: &[],
             skill: false,
+            groups: "",
+            tree_xml: "",
         }
     }
 }
@@ -144,30 +223,62 @@ fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error
     for (i, gear) in spec.gear.iter().enumerate() {
         let id = i + 1;
         write!(items, "<Item id=\"{id}\">{}</Item>", gear.text)?;
-        write!(slots, "<Slot name=\"{}\" itemId=\"{id}\"/>", gear.slot)?;
+        let active = if gear.slot.starts_with("Flask") {
+            " active=\"true\""
+        } else {
+            ""
+        };
+        write!(
+            slots,
+            "<Slot name=\"{}\" itemId=\"{id}\"{active}/>",
+            gear.slot
+        )?;
     }
     let inputs = spec.config.join("");
-    let skills = if spec.skill {
-        "<Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" mainActiveSkill=\"1\" \
-         slot=\"Weapon 1\"><Gem nameSpec=\"Cleave\" level=\"1\" quality=\"0\" enabled=\"true\" \
-         count=\"1\"/></Skill></SkillSet></Skills>"
+    let cleave = if spec.skill {
+        "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"Weapon 1\"><Gem nameSpec=\"Cleave\" \
+         level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>"
     } else {
         ""
     };
+    let skills = format!(
+        "<Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{cleave}{}</SkillSet></Skills>",
+        spec.groups
+    );
     let xml = format!(
         "<PathOfBuilding><Build level=\"{}\" className=\"{}\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"{}\" nodes=\"{nodes}\"/></Tree>{skills}\
+         <Tree activeSpec=\"1\"><Spec classId=\"{}\" nodes=\"{nodes}\">{}</Spec></Tree>{skills}\
          <Items activeItemSet=\"1\">{items}<ItemSet id=\"1\">{slots}</ItemSet></Items>\
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{inputs}</ConfigSet></Config>\
          </PathOfBuilding>",
         spec.level,
         spec.class,
         if spec.class == "Witch" { 3 } else { 1 },
+        spec.tree_xml,
     );
     Ok(BuildDocument::parse(&xml)?)
 }
 
 /// Calculates a build against the test tree and game data.
 fn run(spec: &Spec<'_>, nodes: &[Node]) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    Ok(calculate_build(&build_xml(spec)?, &tree(nodes)?, &data()?)?)
+    Ok(calculate_build_with_constants(
+        &build_xml(spec)?,
+        &tree(nodes)?,
+        &data()?,
+        None,
+    )?)
+}
+
+/// Like [`run`], with the test game constants.
+fn run_with_constants(
+    spec: &Spec<'_>,
+    nodes: &[Node],
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let constants = constants()?;
+    Ok(calculate_build_with_constants(
+        &build_xml(spec)?,
+        &tree(nodes)?,
+        &data()?,
+        Some(&constants),
+    )?)
 }
