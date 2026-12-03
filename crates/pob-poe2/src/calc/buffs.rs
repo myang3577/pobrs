@@ -196,6 +196,7 @@ pub(super) fn build_skill_for_group(
         level_bonus,
         collect_globals,
     );
+    setup.apply_scalars(&env.db);
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).
     let cfg = skill_cfg(effect, &setup.types);
     for value in env.db.list(&["SkillData"], &cfg) {

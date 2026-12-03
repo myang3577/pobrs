@@ -68,7 +68,8 @@ fn prepare_skill_setup<'a>(
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
     let level_bonus = base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset;
-    let setup = skill::build(main, data, constants, level_bonus);
+    let mut setup = skill::build(main, data, constants, level_bonus);
+    setup.apply_scalars(&base_db);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
     if setup.types.contains("Channel") {
