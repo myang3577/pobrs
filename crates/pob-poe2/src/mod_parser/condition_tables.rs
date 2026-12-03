@@ -142,6 +142,8 @@ pub(super) static ENEMY_CONDITIONS: &[(&str, &str, bool)] = &[
     ("against hindered enemies", "Hindered", false),
     ("against dazed enemies", "Dazed", false),
     ("against shocked enemies", "Shocked", false),
+    ("against electrocuted enemies", "Electrocuted", false),
+    ("against heavy stunned enemies", "HeavyStunned", false),
     ("against ignited enemies", "Ignited", false),
     ("against blinded enemies", "Blinded", false),
     ("against immobilised enemies", "Immobilised", false),

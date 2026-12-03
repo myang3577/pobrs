@@ -64,6 +64,18 @@ fn current_shock_filters_non_shock_and_stacks() -> Result<(), String> {
         Some(true)
     );
     let _ = empty;
+
+    // The stack count is reported whenever shock can stack, also without the Shocked condition.
+    let unshocked = buff_fixture(
+        "shock_stack_mods",
+        json!([
+            mod_json("ShockCanStack", "FLAG", &json!(true), &tag),
+            mod_json("ShockStacksMax", "OVERRIDE", &json!(3.0), &tag)
+        ]),
+        "",
+        r#"<Input name="ShockStacks" number="3"/>"#,
+    )?;
+    assert!(unshocked.number("ShockStackCount").is_some());
     Ok(())
 }
 
