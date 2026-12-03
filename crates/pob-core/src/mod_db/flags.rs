@@ -96,9 +96,11 @@ macro_rules! bit_flags {
 bit_flags! {
     /// Damage-mode, source, and weapon bits that a modifier requires (`PoB` `ModFlag`).
     ///
-    /// Constants hold the bit values shared by `PoE 1` and `PoE 2`. Weapon class bits
-    /// (`WeaponMelee`, `WeaponRanged`, `Weapon1H`, `Weapon2H`) and `PoE 2`-only weapon types
-    /// differ per game, so the game crates build them with [`ModFlags::from_bits`].
+    /// Constants without a prefix hold the bit values shared by `PoE 1` and `PoE 2`. The weapon
+    /// types from `CROSSBOW` to `TALISMAN` exist in `PoE 2` only. Their bits are the `PoE 1`
+    /// weapon class bits, so do not mix the two games. The `PoE 1` weapon class bits
+    /// (`WeaponMelee`, `WeaponRanged`, `Weapon1H`, `Weapon2H`) are not constants here. Game
+    /// crates build them with [`ModFlags::from_bits`].
     ModFlags {
         /// Attack damage mode.
         ATTACK = 0x1;
@@ -146,6 +148,24 @@ bit_flags! {
         UNARMED = 0x100_0000;
         /// Fishing rod weapon type.
         FISHING = 0x200_0000;
+        /// Crossbow weapon type (`PoE 2`).
+        CROSSBOW = 0x400_0000;
+        /// Flail weapon type (`PoE 2`).
+        FLAIL = 0x800_0000;
+        /// Spear weapon type (`PoE 2`).
+        SPEAR = 0x1000_0000;
+        /// Warstaff weapon type (`PoE 2`).
+        WARSTAFF = 0x2000_0000;
+        /// Talisman weapon type (`PoE 2`).
+        TALISMAN = 0x4000_0000;
+        /// Melee weapon class (`PoE 2` `WeaponMelee`).
+        POE2_WEAPON_MELEE = 0x1_0000_0000;
+        /// Ranged weapon class (`PoE 2` `WeaponRanged`).
+        POE2_WEAPON_RANGED = 0x2_0000_0000;
+        /// One-handed weapon class (`PoE 2` `Weapon1H`).
+        POE2_WEAPON_1H = 0x4_0000_0000;
+        /// Two-handed weapon class (`PoE 2` `Weapon2H`).
+        POE2_WEAPON_2H = 0x8_0000_0000;
         /// `PoE 1` `WeaponMask` (weapon types plus the `Weapon2H` class bit).
         POE1_WEAPON_MASK = 0x2FFF_0000;
         /// `PoE 2` `WeaponMask` (weapon types plus the weapon class bits).

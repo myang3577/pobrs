@@ -3,7 +3,7 @@
 use roxmltree::Node;
 
 use super::BuildXmlError;
-use super::attrs::{elements, invalid, missing, parse_or, required, text};
+use super::attrs::{elements, finite, parse_or, required, text};
 use super::{ConfigInput, ConfigSet};
 
 /// Reads a `<Config>` element.
@@ -31,8 +31,8 @@ fn read_set(node: Node<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
     };
     for entry in elements(node) {
         match entry.tag_name().name() {
-            "Input" => set.inputs.push(read_input(entry)?),
-            "Placeholder" => set.placeholders.push(read_input(entry)?),
+            "Input" => set.inputs.extend(read_input(entry)?),
+            "Placeholder" => set.placeholders.extend(read_input(entry)?),
             _ => {}
         }
     }
@@ -40,25 +40,31 @@ fn read_set(node: Node<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
 }
 
 /// Reads an `<Input>` or `<Placeholder>`. Upstream checks `number`, `string`, then `boolean`.
-fn read_input(node: Node<'_, '_>) -> Result<ConfigInput, BuildXmlError> {
+///
+/// An element with none of these attributes is ignored, as upstream does after it shows an error.
+fn read_input(node: Node<'_, '_>) -> Result<Option<ConfigInput>, BuildXmlError> {
+    if !["number", "string", "boolean"]
+        .iter()
+        .any(|name| node.has_attribute(*name))
+    {
+        return Ok(None);
+    }
     let name: String = required(node, "name")?;
-    if let Some(value) = node.attribute("number") {
-        let value = value
-            .trim()
-            .parse()
-            .map_err(|_| invalid(node, "number", value))?;
-        Ok(ConfigInput::Number { name, value })
+    let input = if let Some(value) = node.attribute("number") {
+        ConfigInput::Number {
+            name,
+            value: finite(node, "number", value)?,
+        }
     } else if let Some(value) = node.attribute("string") {
-        Ok(ConfigInput::Text {
+        ConfigInput::Text {
             name,
             value: value.to_owned(),
-        })
-    } else if let Some(value) = node.attribute("boolean") {
-        Ok(ConfigInput::Bool {
-            name,
-            value: value == "true",
-        })
+        }
     } else {
-        Err(missing(node, "number, string, or boolean"))
-    }
+        ConfigInput::Bool {
+            name,
+            value: node.attribute("boolean") == Some("true"),
+        }
+    };
+    Ok(Some(input))
 }

@@ -43,14 +43,45 @@ pub(super) fn invalid(node: Node<'_, '_>, attribute: &'static str, value: &str) 
     }
 }
 
-/// Parses an optional attribute.
+/// Parses an optional attribute. Treats empty values and Lua `nil` as absent.
 pub(super) fn parse<T: FromStr>(
     node: Node<'_, '_>,
     name: &'static str,
 ) -> Result<Option<T>, BuildXmlError> {
-    node.attribute(name)
-        .map(|value| value.trim().parse().map_err(|_| invalid(node, name, value)))
-        .transpose()
+    let Some(value) = node.attribute(name) else {
+        return Ok(None);
+    };
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed == "nil" {
+        return Ok(None);
+    }
+    trimmed
+        .parse()
+        .map(Some)
+        .map_err(|_| invalid(node, name, value))
+}
+
+/// Parses a finite `f64`. `NaN` and infinities are invalid values.
+pub(super) fn finite(
+    node: Node<'_, '_>,
+    name: &'static str,
+    value: &str,
+) -> Result<f64, BuildXmlError> {
+    value
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| invalid(node, name, value))
+}
+
+/// Parses a required finite `f64` attribute.
+pub(super) fn required_finite(
+    node: Node<'_, '_>,
+    name: &'static str,
+) -> Result<f64, BuildXmlError> {
+    let value = node.attribute(name).ok_or_else(|| missing(node, name))?;
+    finite(node, name, value)
 }
 
 /// Parses an optional attribute and uses `default` when it is absent.

@@ -1,19 +1,17 @@
 //! Skill, slot, actor, and limit tags and tabulation.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, SkillNameTag};
 
 use super::support::{base, close, db_with};
 
 #[test]
 fn skill_name_filters_ignoring_case() {
-    let tag = ModTag::SkillName {
-        skill_names: vec!["Arc".into(), "Spark".into()],
-        neg: false,
-    };
-    let neg = ModTag::SkillName {
+    let tag = ModTag::skill_name(&["Arc", "Spark"]);
+    let neg = ModTag::SkillName(SkillNameTag {
         skill_names: vec!["Arc".into()],
         neg: true,
-    };
+        ..SkillNameTag::default()
+    });
     let db = db_with(&[base("A", 1.0).with_tag(tag), base("B", 1.0).with_tag(neg)]);
     let cfg = |name: &str| EvalConfig {
         skill_name: Some(name.into()),
@@ -75,10 +73,10 @@ fn slot_tags() {
         ..EvalConfig::default()
     };
     assert!(close(db.sum(ModType::Base, &["N", "M"], &cfg), 2.0));
-    assert!(close(
-        db.sum(ModType::Base, &["N", "M"], &EvalConfig::default()),
-        0.0
-    ));
+    // `SlotNumber` is metadata for the parser. Upstream `EvalMod` never rejects on it.
+    let none = EvalConfig::default();
+    assert!(close(db.sum(ModType::Base, &["N"], &none), 0.0));
+    assert!(close(db.sum(ModType::Base, &["M"], &none), 1.0));
 }
 
 #[test]

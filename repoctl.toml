@@ -31,3 +31,11 @@ value = [
   { crate = "windows-sys@0.61.2", reason = "Transitive older major version via Windows bindings in Tauri v2." },
 ]
 reason = "Transitive older major versions pulled in by Tauri v2 (tauri 2.13.0) ecosystem crates."
+
+[[words]]
+word = "implicits"
+reason = "Path of Exile item terminology: implicits are the fixed modifiers of an item base."
+
+[[words]]
+word = "explicits"
+reason = "Path of Exile item terminology: explicits are the rolled modifiers of an item."
