@@ -69,10 +69,12 @@ fn calculate(
         .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default());
     let boosted = skill::with_global_quality(doc, data, quality);
     let doc = boosted.as_ref().unwrap_or(doc);
+    let uncorrupted = skill::without_granted_corruption(doc);
+    let doc = uncorrupted.as_ref().unwrap_or(doc);
     config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
-    let skill_mods = offence::main_skill_mods(&env, doc, data, constants);
-    config::apply_buff_effects(&mut env, &skill_mods);
+    let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
+    config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
     config::apply_enemy_modifiers(&mut env);

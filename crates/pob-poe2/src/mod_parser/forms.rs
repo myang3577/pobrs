@@ -185,9 +185,26 @@ fn parse_regen(line: &str) -> Option<Parsed> {
     })
 }
 
+/// Parses `lose N[%[ of]] ...` (`LOSE` upstream) into a negative base value. Per-second loss
+/// wordings are degeneration upstream, so they are not a plain base value.
+fn parse_lose(line: &str) -> Option<Parsed> {
+    let line = line.strip_prefix("lose ")?;
+    let (amount, rest) = take_number(line)?;
+    let rest = rest.strip_prefix('%').unwrap_or(rest).trim_start();
+    let rest = rest.strip_prefix("of ").unwrap_or(rest);
+    if rest.contains("per second") {
+        return None;
+    }
+    Some(Parsed {
+        form: Form::Base(-amount),
+        rest: rest.to_owned(),
+    })
+}
+
 /// Parses the form at the start of a lower-case line.
 pub(super) fn parse_form(line: &str) -> Option<Parsed> {
     parse_added_damage(line)
         .or_else(|| parse_regen(line))
+        .or_else(|| parse_lose(line))
         .or_else(|| parse_number_form(line))
 }

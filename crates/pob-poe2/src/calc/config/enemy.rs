@@ -256,15 +256,15 @@ fn apply_enemy_inputs(env: &mut Env) {
 }
 
 /// `skill_mods` are the modifiers of the main skill and its supports. Upstream reads the ailment
-/// magnitude from the skill modifier list (`CalcPerform.lua:3341`).
-pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod]) {
+/// magnitude from the skill modifier list with the skill configuration (`CalcPerform.lua:3341`).
+pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: &EvalConfig) {
     let cfg = EvalConfig::default();
     let mut skill_db = ModDB::new();
     skill_db.add_list(skill_mods);
     apply_withered(env, &cfg);
     apply_armour_break(env, &cfg);
-    apply_chill_debuff(env, &cfg, &skill_db);
-    apply_shock_debuff(env, &cfg, &skill_db);
+    apply_chill_debuff(env, &cfg, skill_cfg, &skill_db);
+    apply_shock_debuff(env, &cfg, skill_cfg, &skill_db);
     apply_exposure_debuffs(env, &cfg);
 }
 
@@ -310,14 +310,14 @@ fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
 fn ailment_magnitude_mult(
     env: &Env,
     skill_db: &ModDB<'_>,
-    cfg: &EvalConfig,
+    (cfg, skill_cfg): (&EvalConfig, &EvalConfig),
     enemy_stat: &str,
     self_stat: &str,
 ) -> f64 {
     let names = [enemy_stat, "AilmentMagnitude"];
     let player_inc =
-        env.db.sum(ModType::Inc, &names, cfg) + skill_db.sum(ModType::Inc, &names, cfg);
-    let player_more = env.db.more(&names, cfg) * skill_db.more(&names, cfg);
+        env.db.sum(ModType::Inc, &names, skill_cfg) + skill_db.sum(ModType::Inc, &names, skill_cfg);
+    let player_more = env.db.more(&names, skill_cfg) * skill_db.more(&names, skill_cfg);
     let enemy_inc = env
         .enemy_db
         .sum(ModType::Inc, &[self_stat, "AilmentMagnitude"], cfg);
@@ -375,11 +375,16 @@ fn compute_ailment_mag(env: &mut Env, cfg: &EvalConfig, spec: &AilmentSpec<'_>) 
     Some(best.max(val).min(spec.max_limit).max(0.0).floor())
 }
 
-fn apply_chill_debuff(env: &mut Env, cfg: &EvalConfig, skill_db: &ModDB<'_>) {
+fn apply_chill_debuff(
+    env: &mut Env,
+    cfg: &EvalConfig,
+    skill_cfg: &EvalConfig,
+    skill_db: &ModDB<'_>,
+) {
     let mag_mult = ailment_magnitude_mult(
         env,
         skill_db,
-        cfg,
+        (cfg, skill_cfg),
         "EnemyChillMagnitude",
         "SelfChillMagnitude",
     );
@@ -431,11 +436,16 @@ fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
         .min(max_stacks)
 }
 
-fn apply_shock_debuff(env: &mut Env, cfg: &EvalConfig, skill_db: &ModDB<'_>) {
+fn apply_shock_debuff(
+    env: &mut Env,
+    cfg: &EvalConfig,
+    skill_cfg: &EvalConfig,
+    skill_db: &ModDB<'_>,
+) {
     let mag_mult = ailment_magnitude_mult(
         env,
         skill_db,
-        cfg,
+        (cfg, skill_cfg),
         "EnemyShockMagnitude",
         "SelfShockMagnitude",
     );

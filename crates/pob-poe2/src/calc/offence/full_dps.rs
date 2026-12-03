@@ -1,11 +1,11 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::setup::Env;
-use super::super::skill::{self, MainSkill};
+use super::super::skill;
 use super::evaluate_skill;
 
 /// Computes `(FullDPS, FullDotDPS)` across all skill groups marked `include_in_full_dps`.
@@ -29,20 +29,10 @@ pub(super) fn compute_full_dps(
         if !group.include_in_full_dps {
             continue;
         }
-        let active_gems: Vec<(&SkillDef, &GemSpec)> = group
-            .gems
-            .iter()
-            .filter(|g| g.enabled)
-            .filter_map(|g| Some((skill::gem_skill(data, g).filter(|s| !s.is_support)?, g)))
-            .collect();
-        for (skill_def, gem) in active_gems {
-            let count = f64::from(gem.count.max(1));
-            let skill_entry = MainSkill {
-                skill: skill_def,
-                gem: Some(gem),
-                default_level: 1,
-                group_gems: &group.gems,
-            };
+        for skill_entry in skill::group_active_skills(group, data) {
+            let count = skill_entry
+                .gem
+                .map_or(1.0, |gem| f64::from(gem.count.max(1)));
             let summary = evaluate_skill(
                 env,
                 &skill_entry,

@@ -5,7 +5,7 @@ use super::skill_base_mods::base_mod;
 use crate::common::{eval_build, gem_slot, skill_with_stat_map};
 use serde_json::{Value, json};
 
-fn totem_skill(limit: f64) -> Value {
+pub(super) fn totem_skill(limit: f64) -> Value {
     let mut skill = skill_with_stat_map(
         "TotemSkill",
         Some(1.0),
@@ -97,9 +97,9 @@ fn p76_chill_magnitude_uses_the_main_skill_modifiers() -> Result<(), String> {
 
 #[test]
 fn p76_blind_effect_scales_the_enemy_blind_penalty() -> Result<(), String> {
-    let eval = |custom: &str| -> Result<f64, String> {
+    let eval = |custom: &str| -> Result<(f64, f64), String> {
         let cfg = format!(
-            r#"<Input name="conditionEnemyBlinded" boolean="true"/><Input name="customMods" string="{custom}"/>"#
+            r#"<Input name="conditionEnemyBlinded" boolean="true"/><Input name="customMods" string="+300 to Evasion Rating{custom}"/>"#
         );
         let out = eval_build(
             &json!([totem_skill(1.0)]),
@@ -108,9 +108,13 @@ fn p76_blind_effect_scales_the_enemy_blind_penalty() -> Result<(), String> {
             &gem_slot("TotemSkill", false),
             &cfg,
         )?;
-        num(&out, "BlindEffectMod")
+        Ok((num(&out, "BlindEffectMod")?, num(&out, "EvadeChance")?))
     };
-    assert_eq!(eval("")?, 100.0);
-    assert_eq!(eval("20% increased Blind Effect")?, 120.0);
+    let (base_mod, base_evade) = eval("")?;
+    let (inc_mod, inc_evade) = eval("&#10;20% increased Blind Effect")?;
+    assert_eq!(base_mod, 100.0);
+    assert_eq!(inc_mod, 120.0);
+    // A stronger Blind lowers the enemy accuracy more, so the evade chance rises.
+    assert!(inc_evade > base_evade, "{base_evade} {inc_evade}");
     Ok(())
 }

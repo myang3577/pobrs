@@ -28,11 +28,32 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
         env.enemy_db
             .add_mod(Mod::number(name, ModType::Inc, *value).with_source(&source));
     }
-    let effect = 1.0
+    // `CalcSetup.lua:87`: the Blind flag follows the Blinded condition, set by config or modifiers.
+    env.enemy_db.add_mod(
+        Mod::flag("Blind")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Blinded")),
+    );
+    if env.config.flag("conditionEnemyBlinded") == Some(true)
+        && let Some(value) = env.config.number("overrideBuffBlinded")
+    {
+        env.enemy_db
+            .add_mod(Mod::number("BlindEffect", ModType::Override, value).with_source("Config"));
+    }
+    let blocked = env
+        .enemy_db
+        .flag(&["CannotBeBlinded", "IgnoreBlindHitChance"], &cfg);
+    if blocked {
+        return;
+    }
+    let mut effect = 1.0
         + env
             .enemy_db
             .sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &cfg)
             / 100.0;
+    if let Some(ModValue::Number(value)) = env.enemy_db.override_val(&["BlindEffect"], &cfg) {
+        effect = effect.min(value / 100.0);
+    }
     let blind = (-20.0 * effect).floor();
     env.enemy_db.add_list(&[
         Mod::number("Accuracy", ModType::More, blind)

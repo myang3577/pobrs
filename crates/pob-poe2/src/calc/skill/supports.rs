@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
@@ -212,6 +212,35 @@ pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus:
     wanted.min(highest).max(1)
 }
 
+/// Returns a copy of `doc` where the gems of item and tree socket groups are not corrupted.
+/// Upstream skips the corruption mods of `fromItem` and `fromTree` gems
+/// (`CalcActiveSkill.lua:794`). `None` when no such gem is corrupted.
+pub(in crate::calc) fn without_granted_corruption(doc: &BuildDocument) -> Option<BuildDocument> {
+    let is_granted = |group: &SkillGroup| {
+        group
+            .source
+            .as_deref()
+            .is_some_and(|source| source.starts_with("Item") || source.starts_with("Tree"))
+    };
+    let needs_fix = doc.skill_sets.iter().any(|set| {
+        set.groups
+            .iter()
+            .any(|group| is_granted(group) && group.gems.iter().any(|gem| gem.corrupted))
+    });
+    if !needs_fix {
+        return None;
+    }
+    let mut fixed = doc.clone();
+    for group in fixed.skill_sets.iter_mut().flat_map(|set| &mut set.groups) {
+        if is_granted(group) {
+            for gem in &mut group.gems {
+                gem.corrupted = false;
+            }
+        }
+    }
+    Some(fixed)
+}
+
 /// Adds `GemCorruptionLevel` and the `GemCorrupted` skill condition of a corrupted gem
 /// (`CalcActiveSkill.lua:794-797`).
 pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
@@ -265,10 +294,10 @@ pub(in crate::calc) fn with_global_quality(
 mod tests {
     use std::collections::BTreeMap;
 
-    use pob_core::build_xml::GemSpec;
+    use pob_core::build_xml::{BuildDocument, GemSpec};
     use pob_core::mod_db::ModValue;
 
-    use super::{SkillSetup, add_corruption_mods};
+    use super::{SkillSetup, add_corruption_mods, without_granted_corruption};
 
     fn gem(corrupted: bool, corrupt_level: i32) -> GemSpec {
         GemSpec {
@@ -307,5 +336,24 @@ mod tests {
         add_corruption_mods(&gem(false, 1), &mut setup);
         assert!(!setup.gem_corrupted);
         assert_eq!(setup.mods, [] as [pob_core::mod_db::Mod; 0]);
+    }
+
+    #[test]
+    fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
+        let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\"/>\
+            <Skills>\
+            <Skill enabled=\"true\" source=\"Item:3:Test Ring\"><Gem nameSpec=\"A\" skillId=\"A\" corrupted=\"true\"/></Skill>\
+            <Skill enabled=\"true\" source=\"Tree:123\"><Gem nameSpec=\"B\" skillId=\"B\" corrupted=\"true\"/></Skill>\
+            <Skill enabled=\"true\"><Gem nameSpec=\"C\" skillId=\"C\" corrupted=\"true\"/></Skill>\
+            </Skills></PathOfBuilding2>";
+        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        let fixed = without_granted_corruption(&doc).ok_or("expected a copy")?;
+        let corrupted: Vec<bool> = fixed.skill_sets[0]
+            .groups
+            .iter()
+            .map(|g| g.gems[0].corrupted)
+            .collect();
+        assert_eq!(corrupted, [false, false, true]);
+        Ok(())
     }
 }

@@ -125,13 +125,13 @@ pub(super) fn apply_consumable_buffs(env: &mut Env) {
 }
 
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
-pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod]) {
+pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &EvalConfig) {
     apply_onslaught(env);
     apply_consecrated_ground(env);
     apply_unholy_might(env);
     apply_rage(env);
     flasks::apply_active_flasks_recovery(env);
-    enemy::apply_enemy_debuffs(env, skill_mods);
+    enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
 }
 
 fn apply_quests(env: &mut Env) {

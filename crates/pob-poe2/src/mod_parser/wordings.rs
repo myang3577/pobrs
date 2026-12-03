@@ -77,6 +77,27 @@ fn parse_seals(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses `debuffs on you expire #% faster` and `poisons on you expire #% slower`
+/// (`ModParser.lua:4231`, `4664`).
+fn parse_debuff_expiration(lower: &str) -> Option<ParseResult> {
+    let (name, num) = if let Some(rest) = lower.strip_prefix("debuffs on you expire ") {
+        ("SelfDebuffExpirationRate", rest.strip_suffix("% faster")?)
+    } else {
+        let rest = lower.strip_prefix("poisons on you expire ")?;
+        (
+            "SelfPoisonDebuffExpirationRate",
+            rest.strip_suffix("% slower")?,
+        )
+    };
+    let value: f64 = num.parse().ok()?;
+    let value = if name == "SelfDebuffExpirationRate" {
+        value
+    } else {
+        -value
+    };
+    Some(parsed(vec![Mod::number(name, ModType::Base, value)]))
+}
+
 /// Parses `+#% to quality of all skills` (`ModParser.lua:3535`).
 fn parse_all_skills_quality(lower: &str) -> Option<ParseResult> {
     let num: f64 = lower
@@ -281,6 +302,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
         .or_else(|| parse_blind_effect(lower))
         .or_else(|| parse_seals(lower))
+        .or_else(|| parse_debuff_expiration(lower))
         .or_else(|| parse_all_skills_quality(lower))
         .or_else(|| parse_extra_all_elements(lower))
         .or_else(|| parse_damage_per_ailment_type(lower))

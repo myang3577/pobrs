@@ -145,10 +145,10 @@ fn stun_threshold(env: &Env, out: &mut CalcOutput) {
 
 /// Effect of Blind on the enemy (`CalcDefence.lua:1940`).
 fn blind_effect(env: &Env, out: &mut CalcOutput) {
-    if env.enemy_db.state.conditions.get("Blinded") != Some(&true) {
+    let c = cfg();
+    if !env.enemy_db.flag(&["Blind"], &c) {
         return;
     }
-    let c = cfg();
     let inc = env
         .enemy_db
         .sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &c);

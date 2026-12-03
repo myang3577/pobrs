@@ -161,6 +161,7 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["StunThreshold", "AilmentThreshold"]),
     ),
     ("presence area of effect", n(&["PresenceArea"])),
+    ("surrounded area of effect", n(&["SurroundedArea"])),
     ("area of effect", n(&["AreaOfEffect"])),
     ("damage", n(&["Damage"])),
     ("physical damage", n(&["PhysicalDamage"])),
@@ -184,10 +185,6 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     (
         "attack chaos damage",
         nf(&["ChaosDamage"], ModFlags::ATTACK),
-    ),
-    (
-        "attack elemental damage",
-        nf(&["ElementalDamage"], ModFlags::ATTACK),
     ),
     ("spell damage", nf(&["Damage"], ModFlags::SPELL)),
     ("melee damage", nf(&["Damage"], ModFlags::MELEE)),
@@ -340,6 +337,23 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
             ModFlags::from_bits(ModFlags::ATTACK.bits() | ModFlags::AREA.bits()),
         ),
     ),
+    ("area damage", nf(&["Damage"], ModFlags::AREA)),
+    (
+        "duration of damaging ailments on enemies",
+        n(&[
+            "EnemyIgniteDuration",
+            "EnemyBleedDuration",
+            "EnemyPoisonDuration",
+        ]),
+    ),
+    (
+        "duration of damaging ailments on you",
+        n(&[
+            "SelfIgniteDuration",
+            "SelfBleedDuration",
+            "SelfPoisonDuration",
+        ]),
+    ),
     ("skill effect duration", n(&["Duration"])),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
     ("light radius", n(&["LightRadius"])),
@@ -402,6 +416,10 @@ pub(super) static KEYWORDS: &[(&str, KeywordFlags)] = &[
 
 /// Weapon and hit modifier flag phrases (`modFlagList` upstream).
 pub(super) static WEAPON_MOD_FLAGS: &[(&str, ModFlags)] = &[
+    (
+        "with two handed weapons",
+        ModFlags::from_bits(ModFlags::POE2_WEAPON_2H.bits() | ModFlags::HIT.bits()),
+    ),
     (
         "with bows",
         ModFlags::from_bits(ModFlags::BOW.bits() | ModFlags::HIT.bits()),

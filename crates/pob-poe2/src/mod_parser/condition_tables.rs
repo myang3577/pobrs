@@ -94,6 +94,18 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("while not on full life", "FullLife", true),
     ("while at maximum rage", "HaveMaximumRage", false),
     ("while you have a minion", "HaveMinion", false),
+    (
+        "while you have arcane surge",
+        "AffectedByArcaneSurge",
+        false,
+    ),
+    ("if you've attacked recently", "AttackedRecently", false),
+    ("if you haven't attacked recently", "AttackedRecently", true),
+    (
+        "if you've cast a spell recently",
+        "CastSpellRecently",
+        false,
+    ),
 ];
 
 /// Phrases that need a condition on the enemy: `(phrase, condition, unused)`.
@@ -105,6 +117,12 @@ pub(super) static ENEMY_CONDITIONS: &[(&str, &str, bool)] = &[
     ("against shocked enemies", "Shocked", false),
     ("against ignited enemies", "Ignited", false),
     ("against blinded enemies", "Blinded", false),
+    ("against immobilised enemies", "Immobilised", false),
+    (
+        "against enemies with fully broken armour",
+        "ArmourFullyBroken",
+        false,
+    ),
     ("against rare or unique enemies", "RareOrUnique", false),
     ("against rare and unique enemies", "RareOrUnique", false),
 ];
