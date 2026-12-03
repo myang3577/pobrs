@@ -450,3 +450,14 @@ fn stun_and_ally_keys_use_upstream_defaults() -> TestResult {
     assert_eq!(out.stat("PhysicalTotalPool"), out.stat("Life"));
     Ok(())
 }
+
+#[test]
+fn leech_that_persists_at_full_life_counts_as_leeching() -> TestResult {
+    const REDUCED: &str = "10% reduced Damage taken while Leeching";
+    const PERSISTS: &str = "Life Leech effects are not removed at Full Life";
+    let idle = eval_lines(&[REDUCED])?.stat("AttackTakenHitMult");
+    let leeching = eval_lines(&[REDUCED, PERSISTS])?.stat("AttackTakenHitMult");
+    assert_close(idle, 1.0);
+    assert_close(leeching, 0.9);
+    Ok(())
+}

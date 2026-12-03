@@ -117,9 +117,25 @@ fn soul_eater(env: &mut Env<'_>, cfg: &EvalConfig) {
     }
 }
 
+/// Leech effects that persist at a full pool count as leeching (`CalcPerform.lua:922-929`).
+fn leeching_at_full_pool(env: &mut Env<'_>, cfg: &EvalConfig) {
+    if env.db.flag(&["CanLeechLifeOnFullLife"], cfg) && !env.db.flag(&["GhostReaver"], cfg) {
+        env.db.state.set_condition("Leeching", true);
+        env.db.state.set_condition("LeechingLife", true);
+    }
+    if env
+        .db
+        .flag(&["CanLeechEnergyShieldOnFullEnergyShield"], cfg)
+    {
+        env.db.state.set_condition("Leeching", true);
+        env.db.state.set_condition("LeechingEnergyShield", true);
+    }
+}
+
 pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
     elusive(env, &cfg, out);
+    leeching_at_full_pool(env, &cfg);
     // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
     // (`CalcPerform.lua:3585-3591`).
     if env.db.flag(&["DisableWeapons"], &cfg) {

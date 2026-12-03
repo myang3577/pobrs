@@ -2,6 +2,7 @@
 
 mod attributes;
 mod critical_strikes;
+mod leech;
 mod projectiles;
 mod shrines;
 mod supports;
@@ -9,6 +10,7 @@ mod utility;
 
 pub(super) use attributes::ATTRIBUTE_SPECIALS;
 pub(super) use critical_strikes::CRITICAL_STRIKE_SPECIALS;
+pub(super) use leech::LEECH_SPECIALS;
 pub(super) use projectiles::PROJECTILE_SPECIALS;
 pub(super) use shrines::SHRINE_SPECIALS;
 pub(super) use supports::SUPPORT_SPECIALS;
