@@ -280,3 +280,11 @@ fn all_damage_can_ignite_sets_the_flag_of_each_other_type() {
         );
     }
 }
+
+#[test]
+fn exposure_on_hit_line_gives_the_enemy_an_exposure() {
+    let result = parse_mod("Inflict Fire Exposure on Hit, applying -13% to Fire Resistance");
+    assert!(result.is_complete());
+    let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["FireExposureChance", "EnemyModifier"]);
+}
