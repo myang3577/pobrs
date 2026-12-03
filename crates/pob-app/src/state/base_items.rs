@@ -1,6 +1,6 @@
-//! Base item list for the item creator.
+//! Base item and unique item lists for the item creator.
 
-use pob_data_gen::game_data::BaseItemDef;
+use pob_data_gen::game_data::{BaseItemDef, UniqueItemDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -20,6 +20,21 @@ pub struct BaseItemOption {
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot,
     /// such as jewels.
     pub default_slot: Option<String>,
+}
+
+/// A unique item that a user can pick to equip.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UniqueItemOption {
+    /// Unique name, for example `Headhunter`.
+    pub name: String,
+    /// Base item name, for example `Leather Belt`.
+    pub base_name: String,
+    /// Item class of the base, for example `Belt`.
+    pub item_type: String,
+    /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
+    pub default_slot: Option<String>,
+    /// Item text that starts with `Rarity: UNIQUE`.
+    pub raw: String,
 }
 
 /// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2.
@@ -58,6 +73,18 @@ impl BaseItemOption {
     }
 }
 
+impl UniqueItemOption {
+    fn from_def(def: &UniqueItemDef) -> Self {
+        Self {
+            name: def.name.clone(),
+            base_name: def.base_name.clone(),
+            item_type: def.item_type.clone(),
+            default_slot: default_slot(&def.item_type).map(str::to_owned),
+            raw: def.raw.clone(),
+        }
+    }
+}
+
 impl AppState {
     /// Lists the visible base items of a game, sorted by item type, required level, and name.
     /// The list is empty when no data of the game is loaded.
@@ -76,6 +103,23 @@ impl AppState {
         options.sort_by(|a, b| {
             (&a.item_type, a.req_level, &a.name).cmp(&(&b.item_type, b.req_level, &b.name))
         });
+        options
+    }
+
+    /// Lists the unique items of a game, sorted by name and base name. The list is empty when no
+    /// data of the game is loaded or the data has no uniques.
+    #[must_use]
+    pub fn list_uniques(&self, game: Game) -> Vec<UniqueItemOption> {
+        let Some(bundle) = self.bundle(game) else {
+            return Vec::new();
+        };
+        let mut options: Vec<UniqueItemOption> = bundle
+            .data
+            .uniques
+            .iter()
+            .map(UniqueItemOption::from_def)
+            .collect();
+        options.sort_by(|a, b| (&a.name, &a.base_name).cmp(&(&b.name, &b.base_name)));
         options
     }
 }
@@ -137,5 +181,44 @@ mod tests {
         assert_eq!(default_slot("TrapTool"), Some("Weapon 2"));
         assert_eq!(default_slot("Ring"), Some("Ring 1"));
         assert_eq!(default_slot("Jewel"), None);
+    }
+
+    #[test]
+    fn lists_uniques_sorted_with_default_slots() -> TestResult {
+        let unique = |name: &str, base: &str, item_type: &str| {
+            json!({
+                "name": name, "base_name": base, "item_type": item_type,
+                "raw": format!("Rarity: UNIQUE\n{name}\n{base}"),
+            })
+        };
+        let mut game_bundle = bundle(Game::Poe1)?;
+        assert_eq!(game_bundle.data.uniques, [] as [UniqueItemDef; 0]);
+        let mut state = AppState::default();
+        state.load_bundle(game_bundle.clone());
+        assert_eq!(state.list_uniques(Game::Poe1), []);
+        game_bundle.data.uniques = serde_json::from_value(json!([
+            unique("Taste of Hate", "Sapphire Ring", "Ring"),
+            unique("Headhunter", "Leather Belt", "Belt"),
+            unique("Brutal Restraint", "Timeless Jewel", "Jewel"),
+            unique("Andvarius", "Gold Ring", "Ring"),
+        ]))?;
+        state.load_bundle(game_bundle);
+        assert_eq!(state.list_uniques(Game::Poe2), []);
+        let options = state.list_uniques(Game::Poe1);
+        let summary: Vec<String> = options
+            .iter()
+            .map(|o| format!("{}:{:?}", o.name, o.default_slot))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                "Andvarius:Some(\"Ring 1\")",
+                "Brutal Restraint:None",
+                "Headhunter:Some(\"Belt\")",
+                "Taste of Hate:Some(\"Ring 1\")",
+            ]
+        );
+        assert_eq!(options[2].raw, "Rarity: UNIQUE\nHeadhunter\nLeather Belt");
+        Ok(())
     }
 }

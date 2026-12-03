@@ -1,4 +1,4 @@
-//! Tests for the base item list command.
+//! Tests for the base item and unique item list commands.
 
 use pob_core::Game;
 use serde_json::json;
@@ -54,5 +54,36 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
         state.list_base_items(Game::Poe2)?,
         [] as [pob_app::BaseItemOption; 0]
     );
+    Ok(())
+}
+
+#[test]
+fn lists_sorted_uniques_of_the_requested_game() -> TestResult {
+    let state = test_state();
+    assert_eq!(state.list_uniques(Game::Poe1)?, []);
+
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    bundle.data.uniques = serde_json::from_value(json!([
+        {"name": "Taste of Hate", "base_name": "Sapphire Ring", "item_type": "Ring",
+         "raw": "Rarity: UNIQUE\nTaste of Hate\nSapphire Ring"},
+        {"name": "Headhunter", "base_name": "Leather Belt", "item_type": "Belt",
+         "raw": "Rarity: UNIQUE\nHeadhunter\nLeather Belt"},
+    ]))?;
+    state.lock()?.load_bundle(bundle);
+
+    let uniques = state.list_uniques(Game::Poe1)?;
+    let names: Vec<_> = uniques
+        .iter()
+        .map(|u| (u.name.as_str(), u.default_slot.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Headhunter", Some("Belt")),
+            ("Taste of Hate", Some("Ring 1"))
+        ]
+    );
+    assert!(uniques[0].raw.starts_with("Rarity: UNIQUE\n"));
+    assert_eq!(state.list_uniques(Game::Poe2)?, []);
     Ok(())
 }

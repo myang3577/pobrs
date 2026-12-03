@@ -54,6 +54,7 @@ import {
   withFlags,
 } from "./mock-saved";
 import { equipCustomItem, toggleFlask, unequipSlot, updateItemText } from "./mock-build/items";
+import { mockBaseItems, mockUniques } from "./mock-build/base-items";
 import {
   setActiveConfigSet,
   setActiveItemSet,
@@ -61,7 +62,6 @@ import {
   setActiveSpec,
   setWeaponSwap,
 } from "./mock-build/sets";
-import { mockBaseItems } from "./mock-build/base-items";
 import { mockGems } from "./mock-build/gems";
 import { setTreeJewel } from "./mock-build/jewels";
 
@@ -187,6 +187,7 @@ function createMockClient(): IpcClient {
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
     listBaseItems: async (game) => (state.loaded.has(game) ? mockBaseItems(game) : []),
+    listUniques: async (game) => (state.loaded.has(game) ? mockUniques(game) : []),
     listGems: async (game) => (state.loaded.has(game) ? mockGems(game) : []),
     exportBuild: async () => exportOf(requireBuild(state)),
     previewNodeToggle: async (nodeId) => {

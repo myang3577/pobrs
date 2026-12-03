@@ -6,6 +6,7 @@
 mod items;
 mod runes;
 mod skills;
+mod uniques;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -19,6 +20,7 @@ pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
+pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
@@ -30,6 +32,8 @@ struct RawGameDataBundle {
     skills: Vec<SkillDef>,
     #[serde(default)]
     runes: Vec<RuneDef>,
+    #[serde(default)]
+    uniques: Vec<UniqueItemDef>,
 }
 
 /// Normalized base item, gem, and skill data for one game.
@@ -49,6 +53,9 @@ pub struct GameDataBundle {
     /// Runes and soul cores with their modifier lines. Empty when the bundle has no rune data.
     #[serde(default)]
     pub runes: Vec<RuneDef>,
+    /// Unique items as item text. Empty when the bundle has no unique data.
+    #[serde(default)]
+    pub uniques: Vec<UniqueItemDef>,
     #[serde(skip)]
     base_index: HashMap<String, usize>,
     #[serde(skip)]
@@ -125,6 +132,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             gems: raw.gems,
             skills: raw.skills,
             runes: raw.runes,
+            uniques: raw.uniques,
             base_index,
             gem_name_index,
             gem_id_index,

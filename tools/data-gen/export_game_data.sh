@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
-# via Docker. For poe2, the rune and soul core table is merged in from Data/ModRunes.lua.
+# via Docker. The unique item table is merged in from Data/Uniques. For poe2, the rune and soul
+# core table is merged in from Data/ModRunes.lua.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -74,10 +75,12 @@ docker run --rm \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
 
-# The Lua exporter does not emit runes, so re-merge them on every export.
+# The Lua exporter does not emit runes or uniques, so re-merge them on every export.
 if [[ "$GAME" == "poe2" ]]; then
   (cd "$REPO_ROOT" && cargo run --quiet --release -p pob-data-gen -- \
     merge-runes "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/ModRunes.lua")
 fi
+(cd "$REPO_ROOT" && cargo run --quiet --release -p pob-data-gen -- \
+  merge-uniques "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/Uniques")
 
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2

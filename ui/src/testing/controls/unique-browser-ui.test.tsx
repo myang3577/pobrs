@@ -1,0 +1,118 @@
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import {
+  POE1_XML,
+  POE2_XML,
+  currentBuild,
+  importBuild,
+  loadData,
+  openTab,
+  renderApp,
+} from "../test-support";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import type { IpcClient } from "../../backend/types";
+import { mockUniques } from "../../backend/mock-build/base-items";
+
+function uniques(): HTMLElement {
+  return screen.getByRole("list", { name: "Unique items" });
+}
+
+function uniqueButtons(): string[] {
+  return within(uniques())
+    .queryAllByRole("button")
+    .map((button) => button.textContent ?? "");
+}
+
+async function equippedText(client: IpcClient, slot: string): Promise<string | undefined> {
+  const build = await currentBuild(client);
+  return build.items.find((entry) => entry.slot === slot)?.raw;
+}
+
+function search(text: string): void {
+  fireEvent.change(screen.getByLabelText("Search unique items"), { target: { value: text } });
+}
+
+async function openBrowser(): Promise<IpcClient> {
+  const client = await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+  openTab("Items");
+  fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
+  await within(await screen.findByRole("list", { name: "Unique items" })).findByText(/Headhunter/u);
+  return client;
+}
+
+describe("unique item browser", () => {
+  it("lists all uniques of the game with base and type", async () => {
+    await openBrowser();
+    expect(uniqueButtons()).toHaveLength(mockUniques("poe1").length);
+    expect(uniqueButtons()).toContain("Headhunter (Leather Belt, Belt)");
+  });
+
+  it("searches by unique name, base name, and mod text", async () => {
+    await openBrowser();
+    search("kalandra");
+    expect(uniqueButtons()).toStrictEqual(["Kalandra's Touch (Ring, Ring)"]);
+    search("stellar");
+    expect(uniqueButtons()).toStrictEqual(["Astramentis (Stellar Amulet, Amulet)"]);
+    search("gain its modifiers");
+    expect(uniqueButtons()).toStrictEqual(["Headhunter (Leather Belt, Belt)"]);
+    search("zzz");
+    expect(screen.getByText("No matching uniques.")).toBeDefined();
+  });
+
+  it("filters by item type", async () => {
+    await openBrowser();
+    fireEvent.change(screen.getByLabelText("Unique item type"), { target: { value: "Belt" } });
+    expect(uniqueButtons()).toHaveLength(2);
+    search("mage");
+    expect(uniqueButtons()).toStrictEqual(["Mageblood (Heavy Belt, Belt)"]);
+  });
+
+  it("fills the item text and default slot from a unique", async () => {
+    await openBrowser();
+    fireEvent.click(within(uniques()).getByRole("button", { name: /Kalandra's Touch/u }));
+
+    const text = screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value;
+    expect(text.startsWith("Rarity: UNIQUE\nKalandra's Touch\nRing")).toBe(true);
+    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Ring 1");
+  });
+
+  it("keeps the chosen slot for a unique without a default slot", async () => {
+    await openBrowser();
+    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Gloves" } });
+    fireEvent.click(within(uniques()).getByRole("button", { name: /Brutal Restraint/u }));
+
+    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Gloves");
+  });
+
+  it("equips the unique into its default slot", async () => {
+    const client = await openBrowser();
+    search("Headhunter");
+    fireEvent.click(within(uniques()).getByRole("button", { name: /Headhunter/u }));
+    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+
+    await vi.waitFor(async () => {
+      await expect(equippedText(client, "Belt")).resolves.toMatch(
+        /^Rarity: UNIQUE\nHeadhunter\nLeather Belt/u,
+      );
+    });
+  });
+
+  it("lists the uniques of the active game", async () => {
+    await renderApp();
+    await loadData("PoE 2");
+    await importBuild(POE2_XML);
+    openTab("Items");
+    fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
+    await within(await screen.findByRole("list", { name: "Unique items" })).findByText(
+      /Ingenuity/u,
+    );
+    expect(uniqueButtons()).toHaveLength(mockUniques("poe2").length);
+  });
+});

@@ -25,6 +25,7 @@ import {
   parseOptionalBuildView,
   parseOptionalTreeGraphView,
   parseSavedBuildNames,
+  parseUniqueItemOptions,
 } from "./validators";
 import { createMockClient } from "./mock-backend";
 
@@ -167,6 +168,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseBaseItemOptions(await invoke("list_base_items", { game }), "list_base_items"),
     listGems: async (game: Game) =>
       parseGemOptions(await invoke("list_gems", { game }), "list_gems"),
+    listUniques: async (game: Game) =>
+      parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
     switchGame: async (game: Game) =>

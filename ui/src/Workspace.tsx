@@ -57,6 +57,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       loaded={isGameLoaded(workbench)}
       edits={workbench.edits}
       listBaseItems={workbench.listBaseItems}
+      listUniques={workbench.listUniques}
     />
   ),
   Notes: ({ build, workbench }) => (

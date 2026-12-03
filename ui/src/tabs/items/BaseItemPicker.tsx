@@ -8,12 +8,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { RARITIES, filterBases, itemTemplate, itemTypesOf } from "./base-items";
-import { gameListNotice, noticeRole } from "../use-game-list";
 import { useMemo, useState } from "react";
 import type { BaseItemOption } from "../../backend/types";
 import type { GameList } from "../use-game-list";
 import type { JSX } from "react";
+import { PickerNotice } from "./PickerNotice";
 import type { Rarity } from "./base-items";
+import { TypeSelect } from "./TypeSelect";
 
 const MAX_SHOWN = 100;
 
@@ -38,7 +39,6 @@ function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
     () => filterBases(bases.items, query, itemType),
     [bases, query, itemType],
   );
-  const notice = gameListNotice(bases, "base items");
   return (
     <div className="base-item-picker">
       <div className="form-row">
@@ -51,20 +51,12 @@ function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
             setQuery(event.target.value);
           }}
         />
-        <select
-          aria-label="Base item type"
+        <TypeSelect
+          label="Base item type"
+          types={itemTypes}
           value={itemType}
-          onChange={(event) => {
-            setItemType(event.target.value);
-          }}
-        >
-          <option value="">All types</option>
-          {itemTypes.map((entry) => (
-            <option key={entry} value={entry}>
-              {entry}
-            </option>
-          ))}
-        </select>
+          onChange={setItemType}
+        />
         <select
           aria-label="New item rarity"
           value={rarity}
@@ -79,11 +71,7 @@ function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
           ))}
         </select>
       </div>
-      {notice !== undefined && (
-        <p className="muted" role={noticeRole(bases)}>
-          {notice}
-        </p>
-      )}
+      <PickerNotice list={bases} noun="base items" />
       {bases.items.length > 0 && matches.length === 0 && (
         <p className="muted">No matching bases.</p>
       )}

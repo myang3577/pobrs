@@ -12,6 +12,7 @@ import type {
   GemOption,
   IpcClient,
   TreeGraphView,
+  UniqueItemOption,
 } from "../backend/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Banners } from "./use-banners";
@@ -40,6 +41,8 @@ interface Workbench {
   readonly savedBuilds: SavedBuilds;
   /** The visible base items of a game. Empty when its data is not loaded. */
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
+  /** The unique items of a game. Empty when its data is not loaded. */
+  readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   /** The gems of a game. Empty when its data is not loaded. */
   readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
@@ -193,6 +196,7 @@ function useActions(
   | "handleSwitchGame"
   | "listBaseItems"
   | "listGems"
+  | "listUniques"
   | "savedBuilds"
 > {
   const { run, runOrThrow } = banners;
@@ -244,6 +248,7 @@ function useActions(
     [client, run],
   );
   const listBaseItems = useCallback(async (target: Game) => client.listBaseItems(target), [client]);
+  const listUniques = useCallback(async (target: Game) => client.listUniques(target), [client]);
   const listGems = useCallback(async (target: Game) => client.listGems(target), [client]);
   const savedBuilds = useSavedBuilds(client, queue, runOrThrow);
   return {
@@ -253,6 +258,7 @@ function useActions(
     handleSwitchGame,
     listBaseItems,
     listGems,
+    listUniques,
     savedBuilds,
   };
 }
