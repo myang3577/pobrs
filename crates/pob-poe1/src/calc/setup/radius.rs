@@ -1,0 +1,216 @@
+//! Radius jewel effects on passive nodes (`buildModListForNode` and `buildModListForNodeList`
+//! in `Modules/CalcSetup.lua`).
+
+use std::collections::HashSet;
+
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::mod_db::{Mod, ModType, ModValue};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+
+use super::super::gear;
+use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
+use super::radius_geometry::TreeGeometry;
+use crate::item::{ParseOptions, ParsedItem};
+
+/// One radius function of a jewel socketed in the tree.
+struct Entry {
+    func: Func,
+    source: String,
+    nodes: HashSet<u32>,
+    /// Sum of the counted attribute (`data[stat]`).
+    total: f64,
+    /// Modifiers collected by "grants all bonuses" jewels (`data.modList`).
+    bonuses: Vec<Mod>,
+}
+
+/// Radius functions of all jewels in the tree.
+#[derive(Default)]
+pub(super) struct RadiusJewels {
+    entries: Vec<Entry>,
+}
+
+impl RadiusJewels {
+    /// Collects the radius functions of the jewels socketed in allocated jewel sockets.
+    pub(super) fn collect(
+        doc: &BuildDocument,
+        spec: &TreeSpec,
+        tree: &PassiveTreeData,
+        options: &ParseOptions,
+    ) -> Self {
+        let mut geometry = None;
+        let mut entries = Vec::new();
+        for (slot, raw) in gear::equipped(doc, spec) {
+            let Some(socket) = slot.strip_prefix("Jewel ").and_then(|id| id.parse().ok()) else {
+                continue;
+            };
+            let parsed = ParsedItem::from_raw_item(raw, options);
+            let funcs: Vec<Func> = gear::active_item_lines(&parsed)
+                .iter()
+                .filter_map(|line| parse(line))
+                .collect();
+            let Some(label) = parsed
+                .jewel_radius_label
+                .as_deref()
+                .filter(|_| !funcs.is_empty())
+            else {
+                continue;
+            };
+            let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+            let nodes = geometry.nodes_in_radius(tree, socket, label);
+            entries.extend(funcs.into_iter().map(|func| Entry {
+                func,
+                source: format!("Tree:{socket}"),
+                nodes: nodes.clone(),
+                total: 0.0,
+                bonuses: Vec::new(),
+            }));
+        }
+        Self { entries }
+    }
+
+    /// Ids of the unallocated nodes that need a modifier list because a jewel in range counts
+    /// or changes them (`extraRadiusNodeList`).
+    pub(super) fn extra_nodes(&self, is_allocated: impl Fn(u32) -> bool) -> Vec<u32> {
+        let mut ids: Vec<u32> = self
+            .entries
+            .iter()
+            .filter(|entry| entry.func.kind() != Kind::SelfAllocated)
+            .flat_map(|entry| entry.nodes.iter().copied())
+            .filter(|id| !is_allocated(*id))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// Applies the radius functions to the modifiers of one node.
+    pub(super) fn apply_node(
+        &mut self,
+        node: &TreeNode,
+        base: Vec<Mod>,
+        allocated: bool,
+        is_tattoo: bool,
+    ) -> Vec<Mod> {
+        if self.entries.is_empty() || node.kind == NodeKind::Mastery {
+            return base;
+        }
+        let mut out = base.clone();
+        let (mut no_effect, mut alloc_no_effect) = (false, false);
+        for entry in self.entries.iter().filter(|e| e.nodes.contains(&node.id)) {
+            match &entry.func {
+                Func::Grant { mods, sockets } if grants_to(node.kind, *sockets) => {
+                    out.extend(mods.iter().map(|m| m.clone().with_source(&entry.source)));
+                }
+                Func::Convert(conv) => convert(conv, &base, is_tattoo, &mut out),
+                Func::GrantNothing {
+                    kind,
+                    only_allocated,
+                } if *kind == node.kind => {
+                    no_effect |= !only_allocated;
+                    alloc_no_effect |= *only_allocated;
+                }
+                _ => {}
+            }
+        }
+        if no_effect || (allocated && alloc_no_effect) {
+            out.clear();
+        }
+        for entry in self
+            .entries
+            .iter_mut()
+            .filter(|e| e.nodes.contains(&node.id))
+        {
+            let counts = match entry.func.kind() {
+                Kind::Other => false,
+                Kind::SelfAllocated => allocated,
+                Kind::SelfUnallocated => !allocated,
+            };
+            if counts {
+                entry.count_node(node.kind, &out);
+            }
+        }
+        out
+    }
+
+    /// Returns the modifiers that the jewels add after all nodes were counted.
+    pub(super) fn finish(self) -> Vec<Mod> {
+        let mut mods = Vec::new();
+        for entry in self.entries {
+            match entry.func {
+                Func::PerStat(per) if entry.total != 0.0 => {
+                    mods.push(per_stat_mod(&per, entry.total, &entry.source));
+                }
+                Func::UnallocatedBonuses(_) => mods.extend(entry.bonuses),
+                _ => {}
+            }
+        }
+        mods
+    }
+}
+
+impl Entry {
+    fn count_node(&mut self, kind: NodeKind, mods: &[Mod]) {
+        match &self.func {
+            Func::PerStat(per) => self.total += sum_base(mods, per.stat),
+            Func::UnallocatedBonuses(wanted) if *wanted == kind => {
+                let kept = mods
+                    .iter()
+                    .filter(|m| !m.name.starts_with("Condition:ConnectedTo"));
+                self.bonuses.extend(kept.cloned());
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Returns `true` when "also grant" modifiers apply to a node kind.
+const fn grants_to(kind: NodeKind, sockets: bool) -> bool {
+    match kind {
+        NodeKind::Keystone | NodeKind::ClassStart | NodeKind::AscendancyStart => false,
+        NodeKind::JewelSocket => sockets,
+        _ => true,
+    }
+}
+
+/// Sums the plain base modifiers of a stat (`modList:Sum("BASE", nil, stat)`).
+fn sum_base(mods: &[Mod], stat: &str) -> f64 {
+    mods.iter()
+        .filter(|m| m.name == stat && m.mod_type == ModType::Base && m.tags.is_empty())
+        .filter_map(|m| m.value.as_number())
+        .sum()
+}
+
+fn per_stat_mod(per: &PerStat, total: f64, source: &str) -> Mod {
+    let mut m = Mod::number(per.dest, per.mod_type, (total * per.factor).floor());
+    m.flags = per.flags;
+    m.with_source(source)
+}
+
+/// Moves the modifiers of the listed stats to another stat (`getSimpleConv`).
+fn convert(conv: &Convert, base: &[Mod], is_tattoo: bool, out: &mut Vec<Mod>) {
+    for source in conv.sources {
+        let attribute = matches!(*source, "Str" | "Dex" | "Int");
+        // Tattoos keep their attributes.
+        if is_tattoo && attribute {
+            continue;
+        }
+        for m in base
+            .iter()
+            .filter(|m| m.name == *source && m.mod_type == conv.mod_type)
+        {
+            let Some(value) = m.value.as_number() else {
+                continue;
+            };
+            if conv.remove {
+                let mut removed = m.clone();
+                removed.value = ModValue::Number(-value);
+                out.push(removed);
+            }
+            let mut moved = m.clone();
+            conv.dest.clone_into(&mut moved.name);
+            moved.value = ModValue::Number(conv.factor.map_or(value, |f| (value * f).floor()));
+            out.push(moved);
+        }
+    }
+}
