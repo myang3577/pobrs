@@ -1,0 +1,257 @@
+-- Exports a normalized `PassiveTreeData` JSON bundle from an upstream PoB `TreeData/<ver>/tree.lua`.
+-- Run inside the pobrs-lua-parity Docker image (see export_tree.sh):
+--   POB_GAME=poe1 TREE_VERSION=3_30 POB_COMMIT=<sha> TREE_LUA=/pob/src/TreeData/3_30/tree.lua \
+--     TREE_OUT=/out/tree.json luajit /tools/export_tree.lua
+
+local game = assert(os.getenv("POB_GAME"), "POB_GAME must be set to poe1 or poe2")
+local tree_version = assert(os.getenv("TREE_VERSION"), "TREE_VERSION must be set")
+local upstream_commit = assert(os.getenv("POB_COMMIT"), "POB_COMMIT must be set")
+local tree_lua = assert(os.getenv("TREE_LUA"), "TREE_LUA must be set")
+local out_path = assert(os.getenv("TREE_OUT"), "TREE_OUT must be set")
+assert(game == "poe1" or game == "poe2", "POB_GAME must be poe1 or poe2")
+
+local data = dofile(tree_lua)
+
+local ESCAPES = {
+	["\\"] = "\\\\",
+	['"'] = '\\"',
+	["\b"] = "\\b",
+	["\f"] = "\\f",
+	["\n"] = "\\n",
+	["\r"] = "\\r",
+	["\t"] = "\\t",
+}
+
+local function str(val)
+	local escaped = val:gsub('[%c\\"]', function(ch)
+		return ESCAPES[ch] or string.format("\\u%04x", ch:byte())
+	end)
+	return '"' .. escaped .. '"'
+end
+
+local function num(val)
+	return string.format("%d", val)
+end
+
+local function opt_num(val)
+	return val == nil and "null" or num(val)
+end
+
+local function opt_str(val)
+	return (type(val) == "string" and val ~= "") and str(val) or "null"
+end
+
+local function coord(val)
+	return string.format("%.17g", val)
+end
+
+local function array(items, fmt)
+	local parts = {}
+	for i, item in ipairs(items) do
+		parts[i] = fmt(item)
+	end
+	return "[" .. table.concat(parts, ",") .. "]"
+end
+
+local function sorted_ids(tbl)
+	local ids = {}
+	for id in pairs(tbl) do
+		if type(id) == "number" then
+			ids[#ids + 1] = id
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
+local function sorted_set(set)
+	local list = {}
+	for id in pairs(set) do
+		list[#list + 1] = id
+	end
+	table.sort(list)
+	return list
+end
+
+-- Decorative image-only nodes (PoE 2) are not part of the allocatable graph.
+local function is_graph_node(node)
+	return not node.isOnlyImage
+end
+
+-- PoE 1 stores edges in `out`/`in` (node ids). PoE 2 stores `connections` ({ id, orbit }).
+local function declared_out(node)
+	local ids = {}
+	for _, id in ipairs(node.out or {}) do
+		ids[#ids + 1] = tonumber(id)
+	end
+	for _, conn in ipairs(node.connections or {}) do
+		ids[#ids + 1] = conn.id
+	end
+	return ids
+end
+
+local function build_edges(nodes)
+	local out_edges, in_edges = {}, {}
+	for id in pairs(nodes) do
+		out_edges[id], in_edges[id] = {}, {}
+	end
+	local function link(from, to)
+		if from ~= to and out_edges[from] and out_edges[to] then
+			out_edges[from][to] = true
+			in_edges[to][from] = true
+		end
+	end
+	for id, node in pairs(nodes) do
+		for _, to in ipairs(declared_out(node)) do
+			link(id, to)
+		end
+		for _, from in ipairs(node["in"] or {}) do
+			link(tonumber(from), id)
+		end
+	end
+	return out_edges, in_edges
+end
+
+local function node_kind(node)
+	if node.classStartIndex ~= nil or node.classesStart ~= nil then
+		return "class_start"
+	elseif node.isAscendancyStart then
+		return "ascendancy_start"
+	elseif node.isMastery then
+		return "mastery"
+	elseif node.isJewelSocket then
+		return "jewel_socket"
+	elseif node.isKeystone then
+		return "keystone"
+	elseif node.isNotable then
+		return "notable"
+	end
+	return "normal"
+end
+
+local function encode_node(id, node, out_ids, in_ids)
+	return string.format(
+		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
+			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
+			.. '"stats":%s,"grant_passive_points":%s}',
+		num(id),
+		str(node.name or ""),
+		str(node_kind(node)),
+		opt_str(node.ascendancyName),
+		opt_num(node.classStartIndex),
+		opt_num(node.group),
+		opt_num(node.orbit),
+		opt_num(node.orbitIndex),
+		array(sorted_set(out_ids), num),
+		array(sorted_set(in_ids), num),
+		array(node.stats or {}, str),
+		num(node.grantedPassivePoints or 0)
+	)
+end
+
+-- PoE 1 class ids are the 0-based `classStartIndex` (Lua key - 1).
+-- PoE 2 re-keys classes by `class.integerId` (PassiveTree.lua:104).
+local function class_id(key, class)
+	if game == "poe2" and class.integerId ~= nil then
+		return class.integerId
+	end
+	return game == "poe1" and key - 1 or key
+end
+
+-- Maps class names to the start node that lists them (PoE 2 shares one start node per class pair).
+local function class_start_nodes(nodes)
+	local by_index, by_name = {}, {}
+	for _, id in ipairs(sorted_ids(nodes)) do
+		local node = nodes[id]
+		if node.classStartIndex ~= nil then
+			by_index[node.classStartIndex] = id
+		end
+		for _, name in ipairs(node.classesStart or {}) do
+			if by_name[name] == nil then
+				by_name[name] = id
+			end
+		end
+	end
+	return by_index, by_name
+end
+
+local function encode_class(key, class, start_by_index, start_by_name)
+	local id = class_id(key, class)
+	local start = start_by_index[id] or start_by_name[class.name]
+	local ascendancies = {}
+	for i, asc in ipairs(class.ascendancies or {}) do
+		ascendancies[i] = string.format('{"id":%s,"name":%s}', str(asc.id or asc.name), str(asc.name))
+	end
+	return string.format(
+		'{"id":%s,"name":%s,"base_str":%s,"base_dex":%s,"base_int":%s,"start_node":%s,"ascendancies":[%s]}',
+		num(id),
+		str(class.name),
+		num(class.base_str or 0),
+		num(class.base_dex or 0),
+		num(class.base_int or 0),
+		opt_num(start),
+		table.concat(ascendancies, ",")
+	)
+end
+
+local function encode_group(id, group, graph_nodes)
+	local members = {}
+	for _, raw_id in ipairs(group.nodes or {}) do
+		local nid = tonumber(raw_id)
+		if nid and graph_nodes[nid] then
+			members[#members + 1] = nid
+		end
+	end
+	local orbits = {}
+	for _, orbit in pairs(group.orbits or {}) do
+		orbits[orbit] = true
+	end
+	return string.format(
+		'{"id":%s,"x":%s,"y":%s,"orbits":%s,"nodes":%s}',
+		num(id),
+		coord(group.x),
+		coord(group.y),
+		array(sorted_set(orbits), num),
+		array(members, num)
+	)
+end
+
+local graph_nodes = {}
+for id, node in pairs(data.nodes) do
+	if type(id) == "number" and is_graph_node(node) then
+		graph_nodes[id] = node
+	end
+end
+local out_edges, in_edges = build_edges(graph_nodes)
+local start_by_index, start_by_name = class_start_nodes(graph_nodes)
+
+local function write_section(file, name, ids, source, encode)
+	file:write('"', name, '":[')
+	for i, id in ipairs(ids) do
+		file:write(i > 1 and ",\n" or "\n", encode(id, source[id]))
+	end
+	file:write("\n]")
+end
+
+local file = assert(io.open(out_path, "w"))
+file:write(
+	string.format(
+		'{"game":%s,"tree_version":%s,"upstream_commit":%s,\n',
+		str(game),
+		str(tree_version),
+		str(upstream_commit)
+	)
+)
+write_section(file, "classes", sorted_ids(data.classes), data.classes, function(key, class)
+	return encode_class(key, class, start_by_index, start_by_name)
+end)
+file:write(",\n")
+write_section(file, "groups", sorted_ids(data.groups), data.groups, function(id, group)
+	return encode_group(id, group, graph_nodes)
+end)
+file:write(",\n")
+write_section(file, "nodes", sorted_ids(graph_nodes), graph_nodes, function(id, node)
+	return encode_node(id, node, out_edges[id], in_edges[id])
+end)
+file:write("\n}\n")
+file:close()

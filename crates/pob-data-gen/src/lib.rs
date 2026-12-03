@@ -1,5 +1,7 @@
 //! Offline compiler converting pinned upstream `PoB` 1 and `PoB` 2 Lua data into internal schemas.
 
+pub mod tree;
+
 use pob_core::Game;
 
 /// Returns the default target passive tree version compiled for a game.
