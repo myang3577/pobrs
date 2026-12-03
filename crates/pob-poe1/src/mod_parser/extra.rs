@@ -15,7 +15,7 @@ fn num(caps: &Captures) -> f64 {
     caps.nums.first().copied().unwrap_or_default()
 }
 
-fn title(word: &str) -> String {
+pub(super) fn title(word: &str) -> String {
     let mut chars = word.chars();
     chars
         .next()

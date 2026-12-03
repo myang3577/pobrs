@@ -241,7 +241,7 @@ pub(super) fn armour_es_to_life(env: &mut Env<'_>) {
 }
 
 /// Sets `<Defence>On<Slot>` for the base defences of the armour slots (`CalcDefence.lua:484`).
-fn slot_outputs(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+fn slot_outputs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     for slot in ARMOUR_SLOTS {
         let Some(d) = env.item(slot).and_then(|item| item.defences) else {
             continue;
@@ -253,8 +253,37 @@ fn slot_outputs(env: &Env<'_>, out: &mut Poe1CalcOutput) {
             ("Evasion", d.evasion),
         ] {
             if base > 0.0 && !flag(env, &format!("GainNo{name}From{slot}")) {
-                out.set(&format!("{name}On{slot}"), base);
+                let key = format!("{name}On{slot}");
+                out.set(&key, base);
+                env.db.state.set_stat(&key, base);
             }
+        }
+    }
+    for (flag_name, target, res_key) in [
+        (
+            "ArmourIncreasedByUncappedFireRes",
+            "Armour",
+            "FireResistTotal",
+        ),
+        (
+            "ArmourIncreasedByOvercappedFireRes",
+            "Armour",
+            "FireResistOverCap",
+        ),
+        (
+            "EvasionRatingIncreasedByUncappedColdRes",
+            "Evasion",
+            "ColdResistTotal",
+        ),
+        (
+            "EvasionRatingIncreasedByOvercappedColdRes",
+            "Evasion",
+            "ColdResistOverCap",
+        ),
+    ] {
+        if flag(env, flag_name) {
+            env.db
+                .add_mod(Mod::number(target, ModType::Inc, out.stat(res_key)));
         }
     }
 }

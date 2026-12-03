@@ -11,7 +11,7 @@ use super::merge_mods;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
 use crate::item::{ItemRarity, ParseOptions, ParsedItem};
-use crate::mod_parser::ModParser;
+use crate::mod_parser::{ModParser, parse_stat_lines};
 
 const FLASK_TYPE_EFFECT: [(&str, &str); 5] = [
     ("Iron Flask", "IronFlaskEffect"),
@@ -23,12 +23,21 @@ const FLASK_TYPE_EFFECT: [(&str, &str); 5] = [
 
 struct PendingFlask {
     base_name: String,
+    clean_base: String,
     name: String,
     rarity: ItemRarity,
-    is_utility: bool,
+    is_life: bool,
+    is_mana: bool,
+    xml_active: bool,
     global: Vec<Mod>,
     buff_mods: Vec<Mod>,
     item_inc: f64,
+}
+
+impl PendingFlask {
+    const fn is_utility(&self) -> bool {
+        !self.is_life && !self.is_mana
+    }
 }
 
 fn mod_params_key(mods: &[Mod]) -> String {
@@ -56,14 +65,14 @@ fn scale_mods(mods: Vec<Mod>, scale: f64) -> Vec<Mod> {
         .collect()
 }
 
-fn collect_active_flask(
+fn collect_flask(
     db: &mut ModDB<'_>,
     raw: &pob_core::build_xml::RawItem,
     active: bool,
     data: &GameDataBundle,
     options: &ParseOptions,
     parser: &mut ModParser,
-) -> Option<PendingFlask> {
+) -> PendingFlask {
     let parsed = ParsedItem::from_raw_item(raw, options);
     let base_name = parsed.base_name.clone().unwrap_or_default();
     let base = parsed
@@ -76,29 +85,14 @@ fn collect_active_flask(
     }
     let source = format!("Flask:{}", parsed.name);
     let mods = gear::item_mods_for(&parsed, parser, &source);
-    if let Some(flask) = base.and_then(|def| def.flask.as_ref())
+    let flask_def = base.and_then(|def| def.flask.as_ref());
+    if let Some(flask) = flask_def
         && flask.life > 0.0
     {
         record_life_flask_stats(db, flask, f64::from(parsed.quality.unwrap_or(0)), &mods);
     }
-    if !active {
-        return None;
-    }
-    if !clean_base.is_empty() {
-        db.state.set_condition(&format!("Using{clean_base}"), true);
-    }
-    let flask_def = base.and_then(|def| def.flask.as_ref());
     let is_life = flask_def.is_some_and(|f| f.life > 0.0);
     let is_mana = flask_def.is_some_and(|f| f.mana > 0.0);
-    if is_life {
-        db.state.set_condition("UsingLifeFlask", true);
-    }
-    if is_mana {
-        db.state.set_condition("UsingManaFlask", true);
-    }
-    if base_name == "Silver Flask" {
-        db.state.set_condition("Onslaught", true);
-    }
     let (local, global) = mods.into_iter().partition::<Vec<Mod>, _>(|m| {
         matches!(m.name.as_str(), "FlaskEffect" | "LocalEffect") && m.tags.is_empty()
     });
@@ -107,20 +101,24 @@ fn collect_active_flask(
         .filter(|m| m.mod_type == ModType::Inc)
         .filter_map(|m| m.value.as_number())
         .sum();
-    let buff = flask_def.map_or(&[][..], |flask| flask.buff.as_slice());
-    let buff_mods: Vec<Mod> = buff
+    let buff: Vec<&str> = flask_def
+        .map_or(&[][..], |flask| flask.buff.as_slice())
         .iter()
-        .flat_map(|line| parser.parse(line).with_source(&source).mods)
+        .map(String::as_str)
         .collect();
-    Some(PendingFlask {
+    let buff_mods = parse_stat_lines(parser, &buff, &source);
+    PendingFlask {
         base_name,
+        clean_base,
         name: parsed.name,
         rarity: parsed.rarity,
-        is_utility: !is_life && !is_mana,
+        is_life,
+        is_mana,
+        xml_active: active,
         global,
         buff_mods,
         item_inc,
-    })
+    }
 }
 
 fn flask_effect_inc(
@@ -137,7 +135,7 @@ fn flask_effect_inc(
     {
         inc += db.sum(ModType::Inc, &[stat], player_cfg);
     }
-    if flask.rarity == ItemRarity::Magic && flask.is_utility {
+    if flask.rarity == ItemRarity::Magic && flask.is_utility() {
         inc += magic_utility_inc;
     }
     inc
@@ -181,6 +179,50 @@ fn merge_flask(
 /// Adds the buffs and modifiers of active flasks and the `Have<Flask>` / `Using<Flask>`
 /// conditions, scaling both base buffs and flask item modifiers by `FlaskEffect` and deduplicating
 /// duplicate active flasks.
+fn clamped_count(val: f64, max: usize) -> usize {
+    (0..max)
+        .take_while(|&i| f64::from(u32::try_from(i).unwrap_or(u32::MAX)) < val)
+        .count()
+}
+
+fn resolve_active_flasks(db: &ModDB<'_>, pending: &[PendingFlask]) -> Vec<bool> {
+    let cfg = EvalConfig::default();
+    if db.flag(&["FlasksDoNotApplyToPlayer"], &cfg) {
+        return vec![false; pending.len()];
+    }
+    let mut active: Vec<bool> = pending.iter().map(|f| f.xml_active).collect();
+    let left = db
+        .sum(ModType::Base, &["LeftActiveMagicUtilityFlasks"], &cfg)
+        .max(0.0);
+    let right = db
+        .sum(ModType::Base, &["RightActiveMagicUtilityFlasks"], &cfg)
+        .max(0.0);
+    if left > 0.0 || right > 0.0 {
+        let magic_utility: Vec<usize> = pending
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.rarity == ItemRarity::Magic && f.is_utility())
+            .map(|(i, _)| i)
+            .collect();
+        let l_cnt = clamped_count(left, magic_utility.len());
+        let r_cnt = clamped_count(right, magic_utility.len());
+        for &idx in &magic_utility[..l_cnt] {
+            active[idx] = true;
+        }
+        for &idx in &magic_utility[magic_utility.len() - r_cnt..] {
+            active[idx] = true;
+        }
+    }
+    if db.flag(&["UtilityFlasksDoNotApplyToPlayer"], &cfg) {
+        for (slot_active, f) in active.iter_mut().zip(pending) {
+            if f.is_utility() {
+                *slot_active = false;
+            }
+        }
+    }
+    active
+}
+
 pub(in crate::calc) fn apply(
     db: &mut ModDB<'_>,
     doc: &BuildDocument,
@@ -188,15 +230,36 @@ pub(in crate::calc) fn apply(
     options: &ParseOptions,
     parser: &mut ModParser,
 ) {
-    let pending: Vec<PendingFlask> = gear::flasks(doc)
+    let all_flasks: Vec<PendingFlask> = gear::flasks(doc)
         .into_iter()
-        .filter_map(|(raw, active)| collect_active_flask(db, raw, active, data, options, parser))
+        .map(|(raw, active)| collect_flask(db, raw, active, data, options, parser))
+        .collect();
+    let flags = resolve_active_flasks(db, &all_flasks);
+    let pending: Vec<PendingFlask> = all_flasks
+        .into_iter()
+        .zip(flags)
+        .filter_map(|(f, is_active)| is_active.then_some(f))
         .collect();
     if !pending.is_empty() {
         db.state
             .conditions
             .entry("UsingFlask".to_owned())
             .or_insert(true);
+    }
+    for f in &pending {
+        if !f.clean_base.is_empty() {
+            db.state
+                .set_condition(&format!("Using{}", f.clean_base), true);
+        }
+        if f.is_life {
+            db.state.set_condition("UsingLifeFlask", true);
+        }
+        if f.is_mana {
+            db.state.set_condition("UsingManaFlask", true);
+        }
+        if f.base_name == "Silver Flask" {
+            db.state.set_condition("Onslaught", true);
+        }
     }
     let player_cfg = EvalConfig {
         actor: Some("player".to_owned()),

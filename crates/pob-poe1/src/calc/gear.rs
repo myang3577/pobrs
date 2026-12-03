@@ -12,9 +12,9 @@ use super::modlib::round;
 use super::weapon::{self, WeaponData};
 use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
-    SocketColor, apply_range,
+    apply_range,
 };
-use crate::mod_parser::ModParser;
+use crate::mod_parser::{ModParser, parse_tagged_lines};
 
 /// Defences granted by one armour piece after local modifiers.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -122,24 +122,12 @@ pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
 
 /// Resolves the active modifier lines of an item into parsed modifiers.
 pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
-    let mut mods = Vec::new();
     let is_cluster = cluster::is_cluster_jewel(item);
-    for (text, unscalable) in active_item_entries(item) {
-        if is_cluster && cluster::is_descriptor_line(&text) {
-            continue;
-        }
-        let result = parser.parse(&text);
-        if is_cluster && !result.is_complete() {
-            continue;
-        }
-        for mut m in result.with_source(source).mods {
-            if unscalable {
-                m = m.with_tag(ModTag::Unscalable);
-            }
-            mods.push(m);
-        }
-    }
-    mods
+    let entries: Vec<(String, bool)> = active_item_entries(item)
+        .into_iter()
+        .filter(|(text, _)| !(is_cluster && cluster::is_descriptor_line(text)))
+        .collect();
+    parse_tagged_lines(parser, &entries, source)
 }
 
 /// Names of modifiers that only change the defences of an armour piece.
@@ -315,8 +303,10 @@ fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
     };
     mods.into_iter()
         .map(|m| {
-            let is_hand_accuracy =
-                m.name == "Accuracy" && m.flags.is_empty() && m.keyword_flags.is_empty();
+            let is_hand_accuracy = m.name == "Accuracy"
+                && m.flags.is_empty()
+                && m.keyword_flags.is_empty()
+                && m.tags.is_empty();
             let is_hand_attack_percent = m.tags.iter().any(|t| matches!(t, ModTag::PercentStat(_)))
                 && m.tags.iter().any(|t| {
                     matches!(
@@ -344,6 +334,10 @@ fn fill_socketed_in(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
                     && slot_name.is_none()
                 {
                     *slot_name = Some(slot.to_owned());
+                } else if let ModTag::Multiplier(mult) = tag
+                    && mult.var == "QualityOn{SlotName}"
+                {
+                    mult.var = format!("QualityOn{slot}");
                 }
             }
             m
@@ -420,14 +414,7 @@ pub(super) fn process(
     let mods = fill_socketed_in(slot, item_mods_for(&parsed, parser, &source));
     let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
     let req = item_requirements(&parsed, &local_req);
-    let mod_abyssal = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
-    let item_abyssal = parsed
-        .sockets
-        .iter()
-        .flat_map(|g| &g.sockets)
-        .filter(|c| **c == SocketColor::A)
-        .count() as u32;
-    let abyssal_sockets = mod_abyssal.max(item_abyssal);
+    let abyssal_sockets = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
     let item_type = base_def.map_or_else(String::new, |def| def.item_type.clone());
     let is_shield = item_type == "Shield";
     let mut slot_item = SlotItem {
@@ -438,7 +425,7 @@ pub(super) fn process(
         abyssal_sockets,
         req,
     };
-    let global = if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
+    let mut global = if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
         let (local, mut global): (Vec<_>, Vec<_>) = mods
             .into_iter()
             .partition(|m| is_local_defence(m, is_shield));
@@ -459,6 +446,14 @@ pub(super) fn process(
     } else {
         mods
     };
+    global.push(
+        Mod::number(
+            &format!("Multiplier:QualityOn{slot}"),
+            ModType::Base,
+            f64::from(parsed.quality.unwrap_or(0)),
+        )
+        .with_source(&source),
+    );
     (slot_item, parsed, global)
 }
 

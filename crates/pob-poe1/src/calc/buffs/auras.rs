@@ -7,7 +7,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use super::reservation::{Reserved, output_reservation, reservation};
+use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
 use crate::calc::modlib::{scale_mod_in_place, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -255,6 +255,16 @@ fn skill_effects(
     let mut active_globals = Vec::new();
     insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
     let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
+    let max_mana = env.db.state.stats.get("Mana").copied().unwrap_or(0.0);
+    let skill_reserved = compute_skill_reservation(
+        &mut skill_db,
+        &active,
+        &effective_types,
+        &linked,
+        &cfg,
+        &stats,
+        max_mana,
+    );
     record_active_skill_meta(&env.db, &effective_types, &skill_db, &cfg, pass);
     record_skill_category(
         &effective_types,
@@ -279,14 +289,7 @@ fn skill_effects(
             pass.push_entry(&active, &skill_db, &cfg, m, &meta);
         }
     }
-    let has_stat = |k: &str| stats.get(k).copied().unwrap_or(0.0) != 0.0;
-    let no_res_stat =
-        has_stat("base_skill_no_reservation") || has_stat("aura_skill_no_reservation");
-    if effective_types.contains("HasReservation") && !no_res_stat {
-        reservation(&active, &effective_types, &linked, &skill_db, &cfg)
-    } else {
-        [Reserved::default(); 2]
-    }
+    skill_reserved
 }
 
 /// Applies the buffs of enabled groups and returns the computed pool reservations.
@@ -298,6 +301,19 @@ pub(in crate::calc) fn apply(
 ) -> [Reserved; 2] {
     let mut totals = [Reserved::default(); 2];
     let mut pass = BuffPass::new();
+    let active_heralds: BTreeSet<&str> = groups
+        .iter()
+        .flat_map(|g| &g.actives)
+        .filter(|a| a.skill.skill_types.iter().any(|t| t == "Herald"))
+        .map(|a| a.skill.name.as_str())
+        .collect();
+    if !active_heralds.is_empty() {
+        env.db.state.set_condition("AffectedByHerald", true);
+        env.db.state.set_multiplier(
+            "Herald",
+            f64::from(u32::try_from(active_heralds.len()).unwrap_or(u32::MAX)),
+        );
+    }
     for group in groups {
         for active in &group.actives {
             let reserved = skill_effects(

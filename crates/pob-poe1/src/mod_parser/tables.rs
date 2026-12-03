@@ -30,6 +30,10 @@ pub(super) static SUFFIXES: &[E] = &[
     E("as extra fire damage", &["GainAsFire"]),
     E("added as fire damage", &["GainAsFire"]),
     E("gained as extra fire damage", &["GainAsFire"]),
+    E(
+        "as extra damage of each element",
+        &["GainAsLightning", "GainAsCold", "GainAsFire"],
+    ),
     E("as extra chaos damage", &["GainAsChaos"]),
     E("added as chaos damage", &["GainAsChaos"]),
     E("gained as extra chaos damage", &["GainAsChaos"]),

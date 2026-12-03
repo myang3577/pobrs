@@ -240,7 +240,12 @@ impl<'a> MainSkill<'a> {
                         && ONE_HANDED_MELEE.iter().any(|name| types.contains(name)))
             })
         };
-        let main_hand = self.weapon.as_ref().map_or(!dual_wield_only, &accepts);
+        let main_hand = match self.weapon.as_ref() {
+            Some(weapon) if !dual_wield_only || weapon::type_info(&weapon.item_type).is_some() => {
+                accepts(weapon)
+            }
+            _ => !dual_wield_only,
+        };
         let off_hand = match env.item("Weapon 2").and_then(|item| item.weapon.as_ref()) {
             Some(weapon) if weapon::type_info(&weapon.item_type).is_some() => accepts(weapon),
             _ => !dual_wield_only,

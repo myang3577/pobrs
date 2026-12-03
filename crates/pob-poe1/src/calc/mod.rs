@@ -18,6 +18,7 @@ mod modlib;
 mod offence;
 mod output;
 mod setup;
+mod setup_items;
 mod weapon;
 
 pub use error::{CalcError, CalcResult};

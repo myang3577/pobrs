@@ -1,6 +1,6 @@
 //! Compact, constant table entries that build `pob_core` tags and flags.
 
-use pob_core::mod_db::{ModTag, PerStatTag, StatThresholdTag};
+use pob_core::mod_db::{ItemConditionTag, ModTag, MultiplierTag, PerStatTag, StatThresholdTag};
 
 use super::scan::Phrase;
 
@@ -17,12 +17,16 @@ pub(crate) const WEAPON_2H: u64 = 0x2000_0000;
 pub(super) mod skill_type {
     /// Attack skills.
     pub(in crate::mod_parser) const ATTACK: u32 = 1;
-    /// Aura skills.
-    pub(in crate::mod_parser) const AURA: u32 = 39;
-    /// Skills that apply a curse.
-    pub(in crate::mod_parser) const APPLIES_CURSE: u32 = 69;
+    /// Spell skills.
+    pub(in crate::mod_parser) const SPELL: u32 = 2;
     /// Triggered skills.
     pub(in crate::mod_parser) const TRIGGERED: u32 = 37;
+    /// Aura skills.
+    pub(in crate::mod_parser) const AURA: u32 = 39;
+    /// Herald skills.
+    pub(in crate::mod_parser) const HERALD: u32 = 52;
+    /// Skills that apply a curse.
+    pub(in crate::mod_parser) const APPLIES_CURSE: u32 = 69;
     /// Skills that summon totems.
     pub(in crate::mod_parser) const SUMMONS_TOTEM: u32 = 26;
     /// Skills used by mines.
@@ -36,12 +40,18 @@ pub(super) mod skill_type {
 /// A tag described by constants.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum TagSpec {
+    /// `GlobalEffect` `"Global"` marker (marks modifier as non-local).
+    Global,
     /// `Condition` that must hold.
     Cond(&'static str),
     /// `Condition` that must not hold.
     NotCond(&'static str),
+    /// `ConditionList` where any listed condition must hold.
+    CondList(&'static [&'static str]),
     /// `Multiplier` tag.
     Mult(&'static str),
+    /// `Multiplier` tag summing multiple multiplier variables.
+    MultList(&'static [&'static str]),
     /// `ActorCondition` on the enemy.
     EnemyCond(&'static str),
     /// `PerStat` tag.
@@ -54,15 +64,31 @@ pub(super) enum TagSpec {
     Skill(u32),
     /// `SkillType` tag that must be absent.
     NotSkill(u32),
+    /// `SlotName` tag restricting to a specific equipment slot.
+    SlotName(&'static str),
+    /// `ItemCondition` checking for a modifier substring in a slot.
+    ItemSearch(&'static str, &'static str, bool),
 }
 
 impl TagSpec {
     /// Builds the `pob_core` tag.
     pub(super) fn to_tag(self) -> ModTag {
         match self {
+            Self::Global => ModTag::GlobalEffect {
+                effect_type: "Global".to_owned(),
+                effect_name: String::new(),
+            },
             Self::Cond(var) => ModTag::condition(var),
             Self::NotCond(var) => ModTag::not_condition(var),
+            Self::CondList(vars) => ModTag::ConditionList {
+                var_list: vars.iter().map(|v| (*v).to_owned()).collect(),
+                neg: false,
+            },
             Self::Mult(var) => ModTag::multiplier(var),
+            Self::MultList(vars) => ModTag::Multiplier(MultiplierTag {
+                var_list: vars.iter().map(|v| (*v).to_owned()).collect(),
+                ..MultiplierTag::default()
+            }),
             Self::EnemyCond(var) => ModTag::ActorCondition {
                 actor: Some("enemy".to_owned()),
                 var: Some(var.to_owned()),
@@ -82,6 +108,16 @@ impl TagSpec {
                 skill_type,
                 neg: true,
             },
+            Self::SlotName(slot_name) => ModTag::SlotName {
+                slot_name: slot_name.to_owned(),
+                neg: false,
+            },
+            Self::ItemSearch(slot, needle, neg) => ModTag::ItemCondition(ItemConditionTag {
+                item_slot: slot.to_owned(),
+                search_cond: Some(needle.to_owned()),
+                neg,
+                ..ItemConditionTag::default()
+            }),
         }
     }
 }

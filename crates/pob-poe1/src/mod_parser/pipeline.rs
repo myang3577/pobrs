@@ -7,6 +7,7 @@ use super::flags::{MOD_FLAGS, PRE_FLAGS, pre_flag_subject};
 use super::form::{DamageScope, FormKind, FormMatch, scan_form};
 use super::names::{DAMAGE_NAMES, DEFENCE_NAMES, RESOURCE_NAMES, UTILITY_NAMES};
 use super::normalize::normalize;
+use super::real_mods::REAL_NAMES;
 use super::recovery_names::RECOVERY_NAMES;
 use super::scan::{Scanned, scan};
 use super::spec::{FlagEntry, NameEntry, TagSpec};
@@ -26,7 +27,7 @@ struct Parts {
     name_tags: Vec<ModTag>,
     flag_tags: Vec<ModTag>,
     scan_tags: Vec<ModTag>,
-    suffix: &'static str,
+    suffixes: &'static [&'static str],
 }
 
 fn tags_of(specs: &[TagSpec]) -> Vec<ModTag> {
@@ -41,6 +42,7 @@ fn scan_name(line: &str) -> Option<Scanned<'static, NameEntry>> {
         DEFENCE_NAMES,
         UTILITY_NAMES,
         DAMAGE_NAMES,
+        REAL_NAMES,
     ]
     .into_iter()
     .filter_map(|table| scan(line, table, false))
@@ -77,7 +79,10 @@ pub(super) fn parse_uncached(line: &str) -> ParseResult {
 }
 
 fn parse_generic(mut line: String) -> ParseResult {
-    let mut parts = Parts::default();
+    let mut parts = Parts {
+        suffixes: &[""],
+        ..Parts::default()
+    };
     if let Some((flags, keywords, used)) = pre_flag_subject(&line) {
         parts.flags |= flags;
         parts.keywords |= keywords;
@@ -90,7 +95,7 @@ fn parse_generic(mut line: String) -> ParseResult {
         return finish(Vec::new(), &line);
     };
     line.clone_from(&form.rest);
-    for _ in 0..2 {
+    for _ in 0..4 {
         let Some(tag) = scan_tag(&line) else { break };
         parts.scan_tags.extend(tag.tags);
         line = tag.rest;
@@ -98,9 +103,12 @@ fn parse_generic(mut line: String) -> ParseResult {
     if resolve(&form, &mut parts, &mut line).is_none() {
         return finish(Vec::new(), &line);
     }
-    let flag = scan(&line, MOD_FLAGS, false);
-    let flagged = flag.is_some();
-    if let Some(s) = flag {
+    let mut flagged = false;
+    for _ in 0..2 {
+        let Some(s) = scan(&line, MOD_FLAGS, false) else {
+            break;
+        };
+        flagged = true;
         apply_flag(&mut parts, s.entry, false);
         line = s.rest;
     }
@@ -112,7 +120,7 @@ fn parse_generic(mut line: String) -> ParseResult {
     if matches!(form.kind, FormKind::Base | FormKind::Gain | FormKind::Lose)
         && let Some(s) = scan(&line, SUFFIXES, false)
     {
-        parts.suffix = s.entry.1[0];
+        parts.suffixes = s.entry.1;
         line = s.rest;
     }
     finish(build(&parts), &line)
@@ -162,7 +170,7 @@ fn resolve(form: &FormMatch, parts: &mut Parts, line: &mut String) -> Option<()>
             let found = resources(form.caps.texts.first()?)?;
             let percent = form.kind == FormKind::RegenPercent;
             parts.names = found.iter().map(|r| format!("{r}Regen")).collect();
-            parts.suffix = if percent { "Percent" } else { "" };
+            parts.suffixes = if percent { &["Percent"] } else { &[""] };
             parts.mod_type = Some(ModType::Base);
             parts.values = vec![first; found.len()];
             Some(())
@@ -203,18 +211,16 @@ fn apply_name(parts: &mut Parts, line: &mut String) -> Option<()> {
 
 fn build(parts: &Parts) -> Vec<Mod> {
     let mod_type = parts.mod_type.unwrap_or(ModType::Base);
-    parts
-        .names
-        .iter()
-        .enumerate()
-        .map(|(i, name)| {
-            let value = parts
-                .values
-                .get(i)
-                .or(parts.values.first())
-                .copied()
-                .unwrap_or_default();
-            let mut m = Mod::number(&format!("{name}{}", parts.suffix), mod_type, value)
+    let mut mods = Vec::new();
+    for (i, name) in parts.names.iter().enumerate() {
+        let value = parts
+            .values
+            .get(i)
+            .or(parts.values.first())
+            .copied()
+            .unwrap_or_default();
+        for suffix in parts.suffixes {
+            let mut m = Mod::number(&format!("{name}{suffix}"), mod_type, value)
                 .with_flags(ModFlags::from_bits(parts.flags))
                 .with_keyword_flags(KeywordFlags::from_bits(parts.keywords));
             let tags = [
@@ -224,7 +230,8 @@ fn build(parts: &Parts) -> Vec<Mod> {
                 &parts.scan_tags,
             ];
             m.tags = tags.into_iter().flatten().cloned().collect();
-            m
-        })
-        .collect()
+            mods.push(m);
+        }
+    }
+    mods
 }

@@ -132,8 +132,14 @@ pub(super) fn double_triple(
     cfg: &EvalConfig,
     crit_chance: f64,
 ) -> (f64, f64) {
+    let dd_on_crit = db
+        .sum(ModType::Base, &["DoubleDamageChanceOnCrit"], cfg)
+        .min(100.0);
     let dd_base = db.sum(ModType::Base, &["DoubleDamageChance"], cfg)
-        + db.sum(ModType::Base, &["DoubleDamageChanceOnCrit"], cfg) * crit_chance / 100.0;
+        + env
+            .enemy_db
+            .sum(ModType::Base, &["SelfDoubleDamageChance"], cfg)
+        + dd_on_crit * crit_chance / 100.0;
     let td_on_crit = db
         .sum(ModType::Base, &["TripleDamageChanceOnCrit"], cfg)
         .min(100.0);

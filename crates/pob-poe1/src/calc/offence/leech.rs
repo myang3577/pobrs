@@ -287,7 +287,7 @@ pub(super) fn calculate(
             instances: duration * hit_rate,
             instance_rate: pool
                 * LEECH_RATE_BASE
-                * modifier(db, &leech.cfg, &[&format!("{}LeechRate", r.name)]),
+                * modifier(db, cfg, &[&format!("{}LeechRate", r.name)]),
         };
     }
     finish(&leech, &mut rates, hit_rate, out);

@@ -3,6 +3,7 @@
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
 
 use super::extra::EXTRA;
+use super::real_mods::REAL_SPECIALS;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
 use super::tables::{DAMAGE_TYPES, damage_type};
@@ -13,7 +14,7 @@ fn flags(names: &[&str]) -> Vec<Mod> {
     names.iter().map(|n| Mod::flag(n)).collect()
 }
 
-fn num(caps: &Captures) -> f64 {
+pub(super) fn num(caps: &Captures) -> f64 {
     caps.nums.first().copied().unwrap_or_default()
 }
 
@@ -353,10 +354,14 @@ static SPECIALS: &[(&str, Build)] = &[
 
 /// Parses `line` as a special modifier when a template matches the whole line.
 pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
-    SPECIALS.iter().chain(EXTRA).find_map(|(template, build)| {
-        let (caps, used) = match_template(line, template)?;
-        (used == line.len()).then(|| build(&caps))
-    })
+    SPECIALS
+        .iter()
+        .chain(EXTRA)
+        .chain(REAL_SPECIALS)
+        .find_map(|(template, build)| {
+            let (caps, used) = match_template(line, template)?;
+            (used == line.len()).then(|| build(&caps))
+        })
 }
 
 /// Stat lines of the core keystones, as in the `PoE 1` `3_30` passive tree.

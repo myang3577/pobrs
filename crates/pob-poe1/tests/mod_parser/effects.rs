@@ -83,3 +83,55 @@ fn oracle_diagnosed_item_and_ascendancy_lines() {
     assert!(rt.is_complete());
     assert!(rt.mods.iter().any(|m| m.name == "CannotBeEvaded"));
 }
+
+#[test]
+fn real_build_mod_parser_rules_and_uncapped_res() {
+    let crit_red = parse_mod("You take 50% reduced Extra Damage from Critical Strikes");
+    assert!(crit_red.is_complete());
+    assert_eq!(crit_red.mods[0].name, "ReduceCritExtraDamage");
+    assert_eq!(crit_red.mods[0].value.as_number(), Some(50.0));
+
+    let no_crit = parse_mod("Take no Extra Damage from Critical Strikes");
+    assert!(no_crit.is_complete());
+    assert_eq!(no_crit.mods[0].value.as_number(), Some(100.0));
+
+    let fire_regen = parse_mod("Regenerate 1 Life per second for each 1% Uncapped Fire Resistance");
+    assert!(fire_regen.is_complete());
+    assert_eq!(fire_regen.mods[0].name, "LifeRegen");
+    assert!(
+        matches!(&fire_regen.mods[0].tags[0], ModTag::PerStat(t) if t.stat == "FireResistTotal")
+    );
+
+    let unreserved = parse_mod("+1 to Armour per 10 Unreserved Maximum Mana");
+    assert!(unreserved.is_complete());
+    assert_eq!(unreserved.mods[0].name, "Armour");
+    assert!(
+        matches!(&unreserved.mods[0].tags[0], ModTag::PerStat(t) if t.stat == "ManaUnreserved" && t.div == Some(10.0))
+    );
+
+    let tattoo = parse_mod("+30 to maximum Mana per Allocated Journey Tattoo of the Mind");
+    assert!(tattoo.is_complete());
+    assert_eq!(tattoo.mods.len(), 2);
+
+    let pt = parse_mod("40% more Attack Damage if Accuracy Rating is higher than Maximum Life");
+    assert!(pt.is_complete());
+    assert!(pt.mods.iter().any(|m| m.name == "PreciseTechnique"));
+
+    let mb =
+        parse_mod("Leftmost 4 Magic Utility Flasks constantly apply their Flask Effects to you");
+    assert!(mb.is_complete());
+    assert_eq!(mb.mods[0].name, "LeftActiveMagicUtilityFlasks");
+    assert_eq!(mb.mods[0].value.as_number(), Some(4.0));
+
+    let cost_eff = parse_mod("25% increased Cost Efficiency of Skills");
+    assert!(cost_eff.is_complete());
+    assert_eq!(cost_eff.mods[0].name, "CostEfficiency");
+
+    let action = parse_mod("10% increased Action Speed");
+    assert!(action.is_complete());
+    assert_eq!(action.mods[0].name, "ActionSpeed");
+
+    let min_l = parse_mod("50% less Minimum Lightning Damage");
+    assert!(min_l.is_complete());
+    assert_eq!(min_l.mods[0].name, "MinLightningDamage");
+}
