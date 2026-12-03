@@ -112,7 +112,13 @@ pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
         for (ailment, scales_from, default_scale) in POISE_SCALES {
             let poise_avg = poise_source_damage(inp, pass, ailment, scales_from, emit_min_max, out);
             let enemy_poise = enemy_poise_threshold(inp, ailment, table_base);
-            let (inc, more) = buildup_modifiers(inp, cfg, ailment);
+            // Buildup modifiers that need a critical hit apply to the average buildup, as in the
+            // reference outputs.
+            let mut buildup_cfg = cfg.clone();
+            buildup_cfg
+                .conditions
+                .insert("CriticalStrike".to_owned(), true);
+            let (inc, more) = buildup_modifiers(inp, &buildup_cfg, ailment);
             let scale = inp
                 .env
                 .game_const(&format!("{ailment}DamageScale"), default_scale);

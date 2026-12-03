@@ -77,3 +77,32 @@ fn shock_stacking_and_all_damage_wordings_set_flags() {
         ],
     );
 }
+
+#[test]
+fn more_stun_buildup_with_critical_hits_requires_a_critical_hit() {
+    let m = super::single("20% more Stun Buildup with Critical Hits");
+    assert_eq!(m.name, "EnemyHeavyStunBuildup");
+    assert_eq!(m.mod_type, pob_core::mod_db::ModType::More);
+    assert_eq!(
+        m.tags,
+        vec![pob_core::mod_db::ModTag::condition("CriticalStrike")]
+    );
+}
+
+#[test]
+fn presence_damage_contributing_to_ignite_lets_every_other_type_ignite() {
+    let result = pob_poe2::mod_parser::parse_mod(
+        "All Damage from you and Allies in your Presence contributes to Flammability and Ignite Magnitudes",
+    );
+    assert!(result.is_complete());
+    let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "ColdCanIgnite",
+            "LightningCanIgnite",
+            "ChaosCanIgnite",
+            "PhysicalCanIgnite"
+        ]
+    );
+}

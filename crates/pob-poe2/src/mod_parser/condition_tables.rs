@@ -59,6 +59,7 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
         false,
     ),
     ("if you've dealt a critical hit", "CritRecently", false),
+    ("with critical hits", "CriticalStrike", false),
     (
         "if you've dealt a critical hit in the past 8 seconds",
         "CritInPast8Sec",

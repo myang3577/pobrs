@@ -186,10 +186,6 @@ static SPECIALS: &[(&str, Special)] = &[
     ("immune to exposure", Special::Flags(&["ExposureImmune"])),
     ("immune to freeze", Special::Flags(&["FreezeImmune"])),
     ("immune to chill", Special::Flags(&["ChillImmune"])),
-    (
-        "you cannot be chilled or frozen",
-        Special::Flags(&["ChillImmune", "FreezeImmune"]),
-    ),
     ("immune to ignite", Special::Flags(&["IgniteImmune"])),
     ("immune to shock", Special::Flags(&["ShockImmune"])),
     ("immune to poison", Special::Flags(&["PoisonImmune"])),
@@ -392,7 +388,9 @@ pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
             unparsed_remainder: None,
         });
     }
-    parse_taken_as(lower).or_else(|| super::special_extra::parse_real_build_line(lower))
+    parse_taken_as(lower)
+        .or_else(|| super::tables::ignite_sources::parse_presence_ignite(lower))
+        .or_else(|| super::special_extra::parse_real_build_line(lower))
 }
 
 pub(super) fn damage_type_name(word: &str) -> Option<&'static str> {
