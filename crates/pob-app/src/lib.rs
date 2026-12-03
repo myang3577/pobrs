@@ -19,7 +19,7 @@ pub use import::{BuildSummary, import_build_input};
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
     AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, UniqueItemOption,
-    is_jewel_text,
+    gem_part_count, is_jewel_text,
 };
 
 #[cfg(test)]

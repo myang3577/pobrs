@@ -5,6 +5,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { GemView, UpdateGemInput } from "../../backend/types";
 import { ConfigNumberInput } from "../config/ConfigNumberInput";
@@ -16,12 +17,20 @@ const GEM_LEVEL_MAX = 40;
 const GEM_QUALITY_MIN = 0;
 const GEM_QUALITY_MAX = 100;
 
+/** Selects the 1-based skill part of a gem. Resolves to whether the edit worked. */
+type SetGemSkillPart = (
+  groupIndex: number,
+  gemIndex: number,
+  skillPart: number,
+) => Promise<boolean>;
+
 interface GemRowProps {
   readonly gem: GemView;
   readonly groupIndex: number;
   readonly gemIndex: number;
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
+  readonly onSetGemSkillPart: SetGemSkillPart;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
 }
 
@@ -32,11 +41,13 @@ function GemRow({
   gemIndex,
   onToggleGem,
   onUpdateGem,
+  onSetGemSkillPart,
   onRemoveGem,
 }: GemRowProps): JSX.Element {
   const level = gem.level ?? GEM_LEVEL_MIN;
   const quality = gem.quality ?? GEM_QUALITY_MIN;
   const base = { gemIndex, groupIndex };
+  const parts = Array.from({ length: gem.part_count }, (_unused, index) => index + 1);
   return (
     <li className={statusBadge(gem.enabled, "", "").className}>
       <label className="check">
@@ -71,6 +82,24 @@ function GemRow({
           integer
           onCommit={async (next) => onUpdateGem({ ...base, quality: next })}
         />
+        {gem.part_count > 1 && (
+          <label className="gem-part">
+            Part{" "}
+            <select
+              aria-label={`Part of ${gem.name_spec}`}
+              value={gem.skill_part ?? 1}
+              onChange={(event) => {
+                void onSetGemSkillPart(groupIndex, gemIndex, Number(event.target.value));
+              }}
+            >
+              {parts.map((part) => (
+                <option key={part} value={part}>
+                  {part}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </span>
       {gem.count > 1 && <span className="muted"> ×{gem.count}</span>}
       {!gem.enabled && <span className="muted"> (disabled)</span>}{" "}
@@ -89,3 +118,4 @@ function GemRow({
 }
 
 export { GemRow };
+export type { SetGemSkillPart };

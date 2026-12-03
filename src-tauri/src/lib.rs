@@ -47,6 +47,7 @@ fn view_with_output(state: &AppState, output: Option<UnifiedCalcOutput>) -> Opti
     Some(build_view::build_view(
         doc,
         state.active_tree(),
+        state.bundle(doc.game).map(|bundle| &bundle.data),
         output,
         state.allocation_counts(),
         state.can_undo(),
@@ -182,6 +183,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::remove_gem,
             edit::update_gem,
             edit::set_skill_group_full_dps,
+            edit::set_gem_skill_part,
             edit::set_imbued_support,
             edit::toggle_skill_group,
             edit::toggle_gem,

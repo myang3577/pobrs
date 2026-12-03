@@ -67,6 +67,7 @@ type EditCommands = Pick<
   | "setBuildHeader"
   | "setCharacterChoices"
   | "setConfigInput"
+  | "setGemSkillPart"
   | "setImbuedSupport"
   | "setMainSocketGroup"
   | "setMasteryEffect"
@@ -130,6 +131,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_character_choices", { ...input }),
     setConfigInput: async (name: string, value: ConfigValue) =>
       edit("set_config_input", { name, value }),
+    setGemSkillPart: async (groupIndex: number, gemIndex: number, skillPart: number) =>
+      edit("set_gem_skill_part", { gemIndex, groupIndex, skillPart }),
     setImbuedSupport: async (groupIndex: number, imbuedSupport: string | null) =>
       edit("set_imbued_support", { groupIndex, imbuedSupport }),
     setMainSocketGroup: async (mainSocketGroup: number) =>

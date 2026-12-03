@@ -53,6 +53,10 @@ interface GemView {
   readonly quality: number | null;
   readonly enabled: boolean;
   readonly count: number;
+  /** Selected 1-based skill part of a multi-part skill. `null` selects the first part. */
+  readonly skill_part: number | null;
+  /** Number of parts of the granted skill. Zero without parts or without loaded game data. */
+  readonly part_count: number;
 }
 
 interface SkillGroupView {
@@ -358,6 +362,8 @@ interface IpcClient {
   addGem: (input: AddGemInput) => Promise<BuildView>;
   removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
+  /** Selects the 1-based skill part of a multi-part skill gem. */
+  setGemSkillPart: (groupIndex: number, gemIndex: number, skillPart: number) => Promise<BuildView>;
   setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
   /** Sets or clears (`null`) the imbued support of a slotted PoE 1 skill group. */
   setImbuedSupport: (groupIndex: number, imbuedSupport: string | null) => Promise<BuildView>;

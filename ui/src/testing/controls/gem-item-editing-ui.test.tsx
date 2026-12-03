@@ -34,7 +34,9 @@ const UNSET_LEVEL_GEM: GemView = {
   enabled: true,
   level: null,
   name_spec: "Frostblink",
+  part_count: 0,
   quality: 0,
+  skill_part: null,
 };
 
 function renderPreset(boss: string | undefined): HTMLSelectElement {
@@ -170,6 +172,7 @@ describe("gem and item editing", () => {
           gemIndex={0}
           onToggleGem={onToggleGem}
           onUpdateGem={onUpdateGem}
+          onSetGemSkillPart={onToggleGem}
           onRemoveGem={onRemoveGem}
         />
       </ul>,

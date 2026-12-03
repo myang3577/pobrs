@@ -156,7 +156,9 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         enabled: true,
         level: Math.min(40, Math.max(1, Math.round(input.level))),
         name_spec: trimmed,
+        part_count: 0,
         quality: Math.min(100, Math.max(0, Math.round(input.quality))),
+        skill_part: null,
       },
     ],
   }));
@@ -230,6 +232,20 @@ function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
   }));
 }
 
+/** Mirrors the desktop rules: parts are 1-based and limited to the part count when it is known. */
+function setGemSkillPart(
+  build: BuildView,
+  position: readonly [number, number],
+  skillPart: number,
+): BuildView {
+  return updateGemAt(build, position, (gem) => {
+    if (!Number.isInteger(skillPart) || skillPart < 1 || skillPart > Math.max(gem.part_count, 1)) {
+      throw new Error(`skill part ${skillPart} is not in 1..=${Math.max(gem.part_count, 1)}`);
+    }
+    return { ...gem, skill_part: skillPart };
+  });
+}
+
 function setConfig(build: BuildView, name: string, value: ConfigValue): BuildView {
   if (value.type === "number" && !Number.isFinite(value.value)) {
     throw new Error(`config value '${name}' must be a finite number`);
@@ -265,6 +281,7 @@ export {
   removeSkillGroup,
   setCharacterChoices,
   setConfig,
+  setGemSkillPart,
   setHeader,
   setMainSocketGroup,
   setSkillGroupFullDps,

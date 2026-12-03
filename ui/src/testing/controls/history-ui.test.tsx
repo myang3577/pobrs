@@ -213,6 +213,18 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     });
   });
 
+  it("clears the unsent skill group draft when a new build replaces the build", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Skills");
+    fireEvent.change(screen.getByLabelText("New group label"), { target: { value: "Draft" } });
+    fireEvent.click(button("New Build"));
+    fireEvent.click(button("Confirm new?"));
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("New group label").value).toBe("");
+    });
+  });
+
   it("run a new build after the pending edit", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);

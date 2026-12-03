@@ -108,7 +108,9 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
     enabled: expectBoolean(obj, "enabled", command),
     level: expectNullableNumber(obj, "level", command),
     name_spec: expectString(obj, "name_spec", command),
+    part_count: expectNumber(obj, "part_count", command),
     quality: expectNullableNumber(obj, "quality", command),
+    skill_part: expectNullableNumber(obj, "skill_part", command),
   };
 }
 

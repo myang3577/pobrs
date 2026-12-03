@@ -1,10 +1,13 @@
 //! Gem list for the skill gem browser.
 
-use pob_data_gen::game_data::GemDef;
+use pob_core::Game;
+use pob_core::build_xml::GemSpec;
+use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
-use pob_core::Game;
+use super::edit::{active_skill_set_ref, not_found, skill_group_mut};
+use crate::AppError;
 
 /// Highest gem level that the gem forms accept.
 const MAX_FORM_LEVEL: u32 = 40;
@@ -80,6 +83,24 @@ impl GemOption {
     }
 }
 
+/// The number of parts of the skill that a gem grants. Zero when the skill has no parts or the
+/// skill is not in the game data.
+#[must_use]
+pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
+    gem.skill_id
+        .as_deref()
+        .and_then(|id| data.skill_by_id(id))
+        .or_else(|| {
+            let gem_def = gem
+                .gem_id
+                .as_deref()
+                .and_then(|id| data.gem_by_id(id))
+                .or_else(|| data.gem_by_name(&gem.name_spec))?;
+            data.skill_for_gem(gem_def)
+        })
+        .map_or(0, |skill| skill.part_count)
+}
+
 impl AppState {
     /// Lists the gems of a game, sorted by name, then active before support, then skill id.
     /// Gems with the same name and kind appear once. The list is empty when no data of the game
@@ -96,6 +117,42 @@ impl AppState {
         });
         options.dedup_by(|b, a| a.name == b.name && a.is_support == b.is_support);
         options
+    }
+
+    /// Sets the skill part of a gem of a skill group of the active skill set. Parts are 1-based.
+    /// The part is limited to the part count of the skill when the game data is loaded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the part is zero or more than the part count of
+    /// the skill, or the group or gem does not exist.
+    pub fn set_gem_skill_part(
+        &mut self,
+        group_index: usize,
+        gem_index: usize,
+        skill_part: u32,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            let gem = active_skill_set_ref(doc)
+                .and_then(|set| set.groups.get(group_index))
+                .and_then(|group| group.gems.get(gem_index))
+                .ok_or_else(|| {
+                    not_found(format_args!("gem {gem_index} of skill group {group_index}"))
+                })?;
+            let part_count = state
+                .bundle(doc.game)
+                .map_or(0, |bundle| gem_part_count(&bundle.data, gem));
+            if skill_part == 0 || (part_count > 0 && skill_part > part_count) {
+                return Err(AppError::InvalidInput(format!(
+                    "skill part {skill_part} is not in 1..={}",
+                    part_count.max(1)
+                )));
+            }
+            let group = skill_group_mut(state.active_build_mut()?, group_index)?;
+            group.gems[gem_index].skill_part = Some(skill_part);
+            Ok(())
+        })
     }
 
     /// The `(gem id, skill id)` of a gem. The gem id wins, then the skill id, then the name,
@@ -119,6 +176,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::edit_tests::{doc, state_with};
     use crate::tests::bundle;
 
     type Failure = Box<dyn std::error::Error>;
@@ -199,6 +257,121 @@ mod tests {
         let state = loaded_state()?;
         assert_eq!(state.list_gems(Game::Poe2), []);
         assert_eq!(AppState::default().list_gems(Game::Poe1), []);
+        Ok(())
+    }
+
+    const TORNADO_BUILD: &str = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+    <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+    <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
+    <Gem nameSpec="Tornado Shot" skillId="TornadoShot" level="20"/>
+    <Gem nameSpec="Spark" level="20"/>
+    </Skill></SkillSet></Skills></PathOfBuilding>"#;
+
+    fn skill(id: &str, part_count: u32) -> serde_json::Value {
+        json!({
+            "id": id, "name": id, "is_support": false, "cast_time": 1.0,
+            "skill_types": [], "require_skill_types": [], "add_skill_types": [],
+            "exclude_skill_types": [], "levels": [],
+            "stat_sets": [{
+                "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+                "stat_keys": [], "constant_stats": [], "levels": [],
+            }],
+            "part_count": part_count,
+        })
+    }
+
+    fn part_gem(name: &str, skill_id: &str) -> serde_json::Value {
+        json!({
+            "id": format!("Gems/{name}"), "name": name, "granted_effect_id": skill_id,
+            "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+            "natural_max_level": 20, "is_support": false,
+        })
+    }
+
+    fn state_with_parts() -> Result<AppState, Failure> {
+        let mut game_bundle = bundle(Game::Poe1)?;
+        game_bundle.data = serde_json::from_value(json!({
+            "game": "poe1", "upstream_commit": "test", "bases": [],
+            "gems": [part_gem("Tornado Shot", "TornadoShot"), part_gem("Spark", "Spark")],
+            "skills": [skill("TornadoShot", 3), skill("Spark", 0)],
+        }))?;
+        let mut state = state_with(TORNADO_BUILD)?;
+        state.load_bundle(game_bundle);
+        Ok(state)
+    }
+
+    fn skill_parts(state: &AppState) -> Result<Vec<Option<u32>>, AppError> {
+        Ok(doc(state)?.skill_sets[0].groups[0]
+            .gems
+            .iter()
+            .map(|gem| gem.skill_part)
+            .collect())
+    }
+
+    #[test]
+    fn part_count_comes_from_the_skill_of_the_gem() -> Result<(), Failure> {
+        let state = state_with_parts()?;
+        let data = &state.bundle(Game::Poe1).ok_or("no bundle")?.data;
+        let counts: Vec<u32> = doc(&state)?.skill_sets[0].groups[0]
+            .gems
+            .iter()
+            .map(|gem| gem_part_count(data, gem))
+            .collect();
+        // Tornado Shot resolves by skill id, Spark by gem name.
+        assert_eq!(counts, [3, 0]);
+        Ok(())
+    }
+
+    #[test]
+    fn set_gem_skill_part_validates_and_undoes() -> Result<(), Failure> {
+        let mut state = state_with_parts()?;
+        state.set_gem_skill_part(0, 0, 2)?;
+        assert_eq!(skill_parts(&state)?, [Some(2), None]);
+
+        for part in [0, 4] {
+            assert!(matches!(
+                state.set_gem_skill_part(0, 0, part),
+                Err(AppError::InvalidInput(_))
+            ));
+        }
+        assert!(matches!(
+            state.set_gem_skill_part(0, 5, 1),
+            Err(AppError::NotFound(_))
+        ));
+        assert!(matches!(
+            state.set_gem_skill_part(9, 0, 1),
+            Err(AppError::NotFound(_))
+        ));
+        assert_eq!(skill_parts(&state)?, [Some(2), None]);
+
+        state.set_gem_skill_part(0, 0, 3)?;
+        state.undo()?;
+        assert_eq!(skill_parts(&state)?, [Some(2), None]);
+        state.undo()?;
+        assert_eq!(skill_parts(&state)?, [None, None]);
+        state.redo()?;
+        assert_eq!(skill_parts(&state)?, [Some(2), None]);
+        Ok(())
+    }
+
+    #[test]
+    fn set_gem_skill_part_without_game_data_accepts_any_positive_part() -> Result<(), Failure> {
+        let mut state = state_with(TORNADO_BUILD)?;
+        state.set_gem_skill_part(0, 0, 7)?;
+        assert_eq!(skill_parts(&state)?, [Some(7), None]);
+        assert!(matches!(
+            state.set_gem_skill_part(0, 0, 0),
+            Err(AppError::InvalidInput(_))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn exported_xml_keeps_the_edited_skill_part() -> Result<(), Failure> {
+        let mut state = state_with_parts()?;
+        state.set_gem_skill_part(0, 0, 2)?;
+        let exported = state.export_build_xml()?;
+        assert!(exported.contains("skillPart=\"2\""), "{exported}");
         Ok(())
     }
 }

@@ -60,6 +60,7 @@ function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JS
           onAddGem={edits.handleAddGem}
           onRemoveGem={edits.handleRemoveGem}
           onUpdateGem={edits.handleUpdateGem}
+          onSetGemSkillPart={edits.handleSetGemSkillPart}
         />
       ))}
     </section>
