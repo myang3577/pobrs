@@ -189,6 +189,12 @@ fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec) -> bool {
     false
 }
 
+/// Returns `true` for a tree socket that sits inside a cluster jewel (a medium or small
+/// expansion socket). Upstream builds no radius node list for these sockets.
+pub(super) fn is_child_expansion_socket(socket_id: u32) -> bool {
+    expansion_socket(socket_id).is_some_and(|socket| socket.parent != 0)
+}
+
 pub(super) fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     if text.len() >= prefix.len() && text[..prefix.len()].eq_ignore_ascii_case(prefix) {
         Some(text[prefix.len()..].trim())

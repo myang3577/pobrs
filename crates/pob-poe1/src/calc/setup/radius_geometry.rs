@@ -4,6 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 
+use super::super::cluster::is_child_expansion_socket;
+
 /// Orbit radii of the tree. Orbit 0 is the group centre.
 const ORBIT_RADII: [f64; 7] = [0.0, 82.0, 162.0, 335.0, 493.0, 662.0, 846.0];
 /// Node count of each orbit.
@@ -65,7 +67,8 @@ impl TreeGeometry {
     }
 
     /// Ids of the nodes inside the radius ring of a socket. The socket itself, masteries, and
-    /// nodes without a position are never inside a radius.
+    /// nodes without a position are never inside a radius. Sockets inside a cluster jewel have
+    /// no radius (upstream builds no node list for them).
     pub(super) fn nodes_in_radius(
         &self,
         tree: &PassiveTreeData,
@@ -77,6 +80,9 @@ impl TreeGeometry {
         else {
             return HashSet::new();
         };
+        if is_child_expansion_socket(socket) {
+            return HashSet::new();
+        }
         tree.nodes
             .iter()
             .filter(|node| node.id != socket && node.kind != NodeKind::Mastery)
