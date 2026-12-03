@@ -56,8 +56,7 @@ pub(super) fn apply_anoints(
     let mut applied: HashSet<u32> = alloc_nodes.clone();
     let mut flesh: HashSet<String> = HashSet::new();
     let mut flame: HashSet<String> = HashSet::new();
-    for (slot, parsed, _) in entries {
-        let source = format!("Anoint:{}", slot.slot);
+    for (_, parsed, _) in entries {
         for line in active_item_lines(parsed) {
             let Some(rest) = strip_prefix_ci(line.trim(), "Allocates ") else {
                 continue;
@@ -78,7 +77,8 @@ pub(super) fn apply_anoints(
                     .or_else(|| nodes.ascendancy.get(&rest_lower))
                 && applied.insert(node.id)
             {
-                add_node_stats(db, parser, &source, &node.stats, 1.0);
+                // Upstream adds anointed nodes to the allocated nodes, so they read as tree mods.
+                add_node_stats(db, parser, &format!("Tree:{}", node.name), &node.stats, 1.0);
             }
         }
     }
@@ -86,7 +86,7 @@ pub(super) fn apply_anoints(
         if let Some(node) = nodes.ascendancy.get(name)
             && applied.insert(node.id)
         {
-            add_node_stats(db, parser, "ForbiddenFleshFlame", &node.stats, 1.0);
+            add_node_stats(db, parser, &format!("Tree:{}", node.name), &node.stats, 1.0);
         }
     }
 }

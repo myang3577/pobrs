@@ -385,6 +385,8 @@ impl<'a> MainSkill<'a> {
             skill_name: Some(self.skill.name.clone()),
             skill_id: Some(self.skill.id.clone()),
             slot_name: self.slot.clone(),
+            // The build model does not keep `skillPart`; upstream defaults to the first part.
+            skill_part: Some(1),
             ..EvalConfig::default()
         }
     }

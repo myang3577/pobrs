@@ -131,3 +131,29 @@ fn p1_3_19_weapon_flags_do_not_leak_to_spells_and_cover_1h_unarmed() -> TestResu
     assert_eq!(unarmed_out.stat("PhysicalHitAverage"), 10.0);
     Ok(())
 }
+
+#[test]
+fn lucky_critical_strike_chance_rolls_twice() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let crit = |config: &[&str]| -> Result<(f64, f64), Box<dyn std::error::Error>> {
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            config,
+            ..Spec::default()
+        };
+        let out = run(&spec, &[START_NODE])?;
+        Ok((out.stat("PreEffectiveCritChance"), out.stat("CritChance")))
+    };
+    let (plain_pre, plain) = crit(&[])?;
+    let lucky = [r#"<Input name="customMods" string="Your Critical Strike Chance is Lucky"/>"#];
+    let (lucky_pre, lucky_chance) = crit(&lucky)?;
+    // The pre-effective chance ignores luck: 5 percent becomes 1 - 0.95^2 = 9.75 percent.
+    assert_eq!(lucky_pre, plain_pre);
+    let accuracy_chance = plain / plain_pre;
+    assert!((lucky_chance - 9.75 * accuracy_chance).abs() < 1e-9);
+    Ok(())
+}

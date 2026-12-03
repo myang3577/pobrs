@@ -65,20 +65,67 @@ fn speed(
     (final_speed, time, cast_rate)
 }
 
-/// Critical strike chance before the hit chance applies, and the critical strike multiplier.
-fn crit(
+/// Critical strike chances of a skill at each stage of `CalcOffence`, before the hit chance
+/// applies, and the critical strike multiplier.
+struct Crit {
+    /// Chance before luck and bifurcation (`PreEffectiveCritChance`).
+    pre_effective: f64,
+    /// Chance after luck and before bifurcation (`PreBifurcateCritChance`).
+    pre_bifurcate: f64,
+    /// Chance after luck, bifurcation, and guaranteed critical strikes on every Nth use.
+    chance: f64,
+    multiplier: f64,
+}
+
+/// Applies `CritChanceLucky`, `BifurcateCrit`, and `EveryNUseCrit` to the critical strike chance
+/// (`CalcOffence.lua` "`CritChance`" section). Returns the chances after luck and after all steps.
+fn crit_rolls(
     db: &dyn ModStore,
-    skill: &MainSkill<'_>,
     env: &Env<'_>,
     cfg: &EvalConfig,
-) -> Option<(f64, f64)> {
+    pre_effective: f64,
+) -> (f64, f64) {
+    let mut rolls = u32::from(db.flag(&["CritChanceLucky"], cfg));
+    if db.flag(&["ExtremeLuck"], cfg) {
+        rolls *= 2;
+    }
+    let mut chance = pre_effective;
+    if rolls != 0 {
+        let p = chance / 100.0;
+        chance = if env.db.flag(&["Unexciting"], &EvalConfig::default()) {
+            // Rolls three times and keeps the median result.
+            3.0 * p * p - 2.0 * p * p * p
+        } else {
+            1.0 - (1.0 - p).powi(i32::try_from(rolls + 1).unwrap_or(i32::MAX))
+        } * 100.0;
+    }
+    let pre_bifurcate = chance;
+    if db.flag(&["BifurcateCrit"], cfg) {
+        chance = (1.0 - (1.0 - chance / 100.0).powi(2)) * 100.0;
+    }
+    for (flag, uses) in [
+        ("Every3UseCrit", 3.0),
+        ("Every5UseCrit", 5.0),
+        ("Every6UseCrit", 6.0),
+    ] {
+        if db.flag(&[flag], cfg) {
+            chance = ((uses - 1.0) * chance + 100.0) / uses;
+        }
+    }
+    (pre_bifurcate, chance)
+}
+
+fn crit(db: &dyn ModStore, skill: &MainSkill<'_>, env: &Env<'_>, cfg: &EvalConfig) -> Option<Crit> {
     if db.flag(&["NeverCrit"], cfg) {
         return None;
     }
     let base = skill.base_crit(env);
-    let added = db.sum(ModType::Base, &["CritChance"], cfg);
-    let inc = db.sum(ModType::Inc, &["CritChance"], cfg);
-    let more = db.more(&["CritChance"], cfg);
+    let enemy = EvalConfig::default();
+    let added = db.sum(ModType::Base, &["CritChance"], cfg)
+        + env.enemy_db.sum(ModType::Base, &["SelfCritChance"], &enemy);
+    let inc = db.sum(ModType::Inc, &["CritChance"], cfg)
+        + env.enemy_db.sum(ModType::Inc, &["SelfCritChance"], &enemy);
+    let more = db.more(&["CritChance"], cfg) * env.enemy_db.more(&["SelfCritChance"], &enemy);
     let cap = db
         .sum(ModType::Base, &["CritChanceCap"], &EvalConfig::default())
         .max(0.0);
@@ -88,6 +135,7 @@ fn crit(
     } else {
         chance
     };
+    let (pre_bifurcate, effective) = crit_rolls(db, env, cfg, chance);
     let crit_mult = if db.flag(&["NoCritMultiplier"], cfg) {
         1.0
     } else if let Some(multi_override) = db
@@ -101,7 +149,12 @@ fn crit(
             * db.more(&["CritMultiplier"], cfg);
         1.0 + extra.max(0.0)
     };
-    Some((chance, crit_mult))
+    Some(Crit {
+        pre_effective: chance,
+        pre_bifurcate,
+        chance: effective,
+        multiplier: crit_mult,
+    })
 }
 
 /// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.
@@ -201,12 +254,18 @@ fn hit_pass(
         };
         db.state.set_condition(cond, acc > life);
     }
-    let (crit_chance, crit_mult) = crit(db, skill, env, cfg).unwrap_or((0.0, 0.0));
+    let crit = crit(db, skill, env, cfg).unwrap_or(Crit {
+        pre_effective: 0.0,
+        pre_bifurcate: 0.0,
+        chance: 0.0,
+        multiplier: 0.0,
+    });
     if !skill.is_attack() {
-        out.set("PreBifurcateCritChance", crit_chance);
+        out.set("PreBifurcateCritChance", crit.pre_bifurcate);
     }
-    out.set("PreEffectiveCritChance", crit_chance);
-    let crit_chance = crit_chance * accuracy_chance / 100.0;
+    out.set("PreEffectiveCritChance", crit.pre_effective);
+    let crit_chance = crit.chance * accuracy_chance / 100.0;
+    let crit_mult = crit.multiplier;
     out.set("CritChance", crit_chance);
     out.set("CritMultiplier", crit_mult);
     let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);

@@ -232,3 +232,20 @@ fn high_precision_base_mods_keep_two_places_when_a_jewel_scales_them() -> TestRe
     assert_eq!(cold(scaling, None)?, -59.0);
     Ok(())
 }
+
+#[test]
+fn ngamahu_grants_strength_to_nodes_in_range_of_non_unique_jewels() -> TestResult {
+    let lines = "Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flesh\n\
+                 Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flame";
+    let nodes = [1, 10, 11, 12, 13, 14];
+    let with = Scenario {
+        lines,
+        nodes: &nodes,
+        ..Scenario::default()
+    };
+    // Nodes 11, 12 and 13 are inside the large radius and each grants +4 Strength. Node 14 is
+    // outside it.
+    let (strength, dexterity) = delta(&with, &nodes)?;
+    assert_eq!((strength, dexterity), (12.0, 0.0));
+    Ok(())
+}

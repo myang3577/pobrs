@@ -1,6 +1,6 @@
 //! Class base stats, level scaling, attribute bonuses, passive tree, and bandit rewards.
 
-use crate::{Node, START, Spec, TestResult, run};
+use crate::{Gear, Node, START, Spec, TestResult, item, run};
 
 const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
 const TEMPLE: Node = Node(2, "Strong", "normal", &["+100 to Strength"]);
@@ -133,5 +133,27 @@ fn unknown_class_is_an_error() -> TestResult {
     tree.classes.clear();
     let result = pob_poe1::calc::calculate_build(&doc, &tree, &crate::data()?);
     assert!(matches!(result, Err(CalcError::UnknownClass(_))));
+    Ok(())
+}
+
+#[test]
+fn anointed_notables_count_as_tree_modifiers() -> TestResult {
+    let gear = [Gear {
+        slot: "Amulet",
+        text: item("Gold Amulet", &["Allocates Vitality Notable"]),
+    }];
+    let notable = Node(
+        4,
+        "Vitality Notable",
+        "notable",
+        &["12% increased maximum Life"],
+    );
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE, notable])?;
+    // `Spec:LifeInc` sums the modifiers with a tree source, which includes anoints.
+    assert_eq!(out.stat("Spec:LifeInc"), 12.0);
     Ok(())
 }
