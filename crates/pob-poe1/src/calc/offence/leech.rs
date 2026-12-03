@@ -272,7 +272,9 @@ fn hand_stats(env: &Env<'_>, hand: &Hand<'_>, out: &Poe1CalcOutput) -> Poe1CalcO
         ghost_reaver: hand.db.flag(&["GhostReaver"], &EvalConfig::default()),
         ground: hand.skill.is_ground_skill(),
     };
-    let hit_rate = hit.stat("HitChance") / 100.0 * timing::hit_rate(out);
+    let hit_rate = hit.stat("HitChance") / 100.0
+        * timing::hit_rate(out)
+        * timing::dps_multiplier(hand.db, hand.cfg);
     let (mut amounts, ghost_life) = leech.leech_per_use();
     let mut stats = Poe1CalcOutput::default();
     let mut instant = [0.0; 3];

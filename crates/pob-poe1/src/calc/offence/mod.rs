@@ -186,6 +186,10 @@ fn hit_pass(
     let crit_mult = crit.multiplier;
     out.set("CritChance", crit_chance);
     out.set("CritMultiplier", crit_mult);
+    // Skill modifiers can scale with the chain count (`PerStat` of `ChainMax`).
+    if let Some(chain_max) = skill_misc::chain_max(skill, db, cfg) {
+        db.state.stats.insert("ChainMax".to_owned(), chain_max);
+    }
     let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);
     let average = average_hit * out.stat("HitChance") / 100.0;
     out.set("AverageHit", average_hit);
@@ -195,7 +199,10 @@ fn hit_pass(
         out.set("HitSpeed", 1.0 / over.hit_time);
         out.set("TotalDPS", average / over.hit_time * over.dps_multiplier);
     } else {
-        out.set("TotalDPS", average * skill_speed);
+        out.set(
+            "TotalDPS",
+            average * skill_speed * timing::dps_multiplier(db, cfg),
+        );
     }
     timing
 }

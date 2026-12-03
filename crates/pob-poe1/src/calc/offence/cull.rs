@@ -10,7 +10,8 @@ const MAX_CULL_PERCENT: f64 = 99.99;
 
 /// Sets `CullPercent` and returns `CullMultiplier` (`CalcOffence.lua:3344`).
 pub(super) fn multiplier(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) -> f64 {
-    let hit_rate = out.stat("HitChance") / 100.0 * timing::hit_rate(out);
+    let hit_rate =
+        out.stat("HitChance") / 100.0 * timing::hit_rate(out) * timing::dps_multiplier(db, cfg);
     let mut critical = db.max_val(&["CriticalCullPercent"], cfg).unwrap_or(0.0);
     if critical > 0.0 {
         // Clamp so a crit chance above 100% cannot make the power base negative.

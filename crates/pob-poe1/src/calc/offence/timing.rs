@@ -27,6 +27,11 @@ pub(super) fn hit_rate(out: &Poe1CalcOutput) -> f64 {
         .unwrap_or_else(|| out.stat("Speed"))
 }
 
+/// `skillData.dpsMultiplier` from the "DPS" modifiers (`CalcOffence.lua:2521`).
+pub(super) fn dps_multiplier(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
+}
+
 /// `calcAreaMod`: the area modifier in whole percent steps.
 fn area_mod(inc: f64, more: f64) -> f64 {
     let base = (inc * 100.0).round();
