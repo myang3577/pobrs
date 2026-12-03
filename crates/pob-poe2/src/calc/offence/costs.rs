@@ -317,25 +317,30 @@ fn emit_costs(
     upfront
 }
 
-/// Casts or uses per second that upfront costs convert to costs per second.
-fn use_speed(input: &CostInput, out: &CalcOutput, repeats: f64) -> f64 {
-    if let Some(reload) = out.number("EffectiveReloadTime") {
-        if out.number("EffectiveBoltCount").unwrap_or(0.0) <= 0.0 {
-            return 0.0;
-        }
-        let total = out.number("TotalFiringTime").unwrap_or(0.0) + reload;
-        return if total > 0.0 { 1.0 / total } else { 0.0 };
+fn reload_use_speed(out: &CalcOutput) -> Option<f64> {
+    let reload = out.number("EffectiveReloadTime")?;
+    if out.number("EffectiveBoltCount").unwrap_or(0.0) <= 0.0 {
+        return Some(0.0);
     }
-    let placement = out.number("TotemPlacementSpeed").unwrap_or(0.0);
+    let total = out.number("TotalFiringTime").unwrap_or(0.0) + reload;
+    Some(if total > 0.0 { 1.0 / total } else { 0.0 })
+}
+
+/// Casts or uses per second that upfront costs convert to costs per second
+/// (`CalcOffence.lua:6198-6213`).
+fn use_speed(input: &CostInput, out: &CalcOutput, repeats: f64) -> f64 {
+    if input.totem {
+        let placement = out.number("TotemPlacementSpeed").unwrap_or(0.0);
+        let speed = match input.cooldown {
+            Some(cooldown) if cooldown > 0.0 && placement <= 0.0 => 1.0 / cooldown,
+            _ => placement,
+        };
+        return if repeats > 0.0 { speed / repeats } else { 0.0 };
+    }
+    if let Some(speed) = reload_use_speed(out) {
+        return speed;
+    }
     let speed = match input.cooldown {
-        Some(cooldown) if input.totem && cooldown > 0.0 => {
-            if placement > 0.0 {
-                placement
-            } else {
-                1.0 / cooldown
-            }
-        }
-        _ if input.totem => placement,
         Some(cooldown) if cooldown > 0.0 && input.speed <= 0.0 => 1.0 / cooldown,
         _ => input.speed,
     };

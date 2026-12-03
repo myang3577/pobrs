@@ -7,14 +7,15 @@ use super::super::modlib::round;
 use super::super::setup::Env;
 use super::MainSkill;
 
-/// Critical strike chances of a skill at each stage of `CalcOffence`, before the hit chance
-/// applies, and the critical strike multiplier.
+/// Critical strike chances of a skill at each stage of `CalcOffence` and the critical strike
+/// multiplier.
 pub(super) struct Crit {
     /// Chance before luck and bifurcation (`PreEffectiveCritChance`).
     pub(super) pre_effective: f64,
     /// Chance after luck and before bifurcation (`PreBifurcateCritChance`).
     pub(super) pre_bifurcate: f64,
-    /// Chance after luck, bifurcation, and guaranteed critical strikes on every Nth use.
+    /// Final effective critical strike chance (`CritChance`), after hit chance unless overridden
+    /// to 100%.
     pub(super) chance: f64,
     pub(super) multiplier: f64,
 }
@@ -123,7 +124,8 @@ pub(super) fn crit(
     let chance_override = db
         .override_val(&["CritChance"], cfg)
         .and_then(|v| v.as_number());
-    let (pre_bifurcate, effective, use_chance, chance) = if chance_override == Some(100.0) {
+    let always_crit = chance_override == Some(100.0);
+    let (pre_bifurcate, effective, use_chance, chance) = if always_crit {
         (100.0, 100.0, 1.0, 100.0)
     } else {
         // An override replaces the base chance and ignores every other modifier.
@@ -150,13 +152,18 @@ pub(super) fn crit(
         );
         (pre_bifurcate, effective, use_chance, chance)
     };
+    // Upstream `CalcOffence.lua:3126-3129` skips `AccuracyHitChance` when `critOverride == 100`.
+    let effective_chance = if always_crit {
+        100.0
+    } else {
+        effective * accuracy_chance / 100.0
+    };
     let crit_mult = if db.flag(&["NoCritMultiplier"], cfg) {
         1.0
     } else {
         let mut extra = extra_damage(db, &env.enemy_db, cfg);
         // A second roll adds the extra damage again (`CritBifurcates`, `CalcOffence.lua:3263`).
-        let effective_chance = effective * accuracy_chance / 100.0;
-        if db.flag(&["BifurcateCrit"], cfg) && chance_override != Some(100.0) {
+        if db.flag(&["BifurcateCrit"], cfg) && !always_crit {
             extra += bifurcate_share(pre_bifurcate, use_chance, effective_chance) * extra;
         }
         1.0 + extra.max(0.0)
@@ -164,7 +171,7 @@ pub(super) fn crit(
     Some(Crit {
         pre_effective: chance,
         pre_bifurcate,
-        chance: effective,
+        chance: effective_chance,
         multiplier: crit_mult,
     })
 }

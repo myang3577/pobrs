@@ -130,6 +130,11 @@ fn doubled_mana_costs_and_rage_costs() {
     let names: Vec<&str> = mods.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["RageCostBase", "Condition:CanGainRage"]);
     assert_eq!(mods[0].value, ModValue::Number(5.0));
+
+    let mods = parse_complete("Skills Cost +3 Rage");
+    let names: Vec<&str> = mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["RageCostBase"]);
+    assert_eq!(mods[0].value, ModValue::Number(3.0));
 }
 
 #[test]
