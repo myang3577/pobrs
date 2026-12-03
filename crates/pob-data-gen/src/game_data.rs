@@ -1,0 +1,174 @@
+//! Internal versioned game data schema for base items, gems, and granted skills.
+//!
+//! The JSON bundle is produced by `tools/data-gen/export_game_data.sh` from pinned upstream `PoB`
+//! data.
+
+mod items;
+mod skills;
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::Path;
+
+use pob_core::Game;
+use serde::{Deserialize, Serialize};
+
+pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
+pub use skills::{ConstantStat, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef};
+
+/// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
+#[derive(Deserialize)]
+struct RawGameDataBundle {
+    game: Game,
+    upstream_commit: String,
+    bases: Vec<BaseItemDef>,
+    gems: Vec<GemDef>,
+    skills: Vec<SkillDef>,
+}
+
+/// Normalized base item, gem, and skill data for one game.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RawGameDataBundle")]
+pub struct GameDataBundle {
+    /// Game the data belongs to.
+    pub game: Game,
+    /// Upstream commit the bundle was exported from.
+    pub upstream_commit: String,
+    /// All base items.
+    pub bases: Vec<BaseItemDef>,
+    /// All gems.
+    pub gems: Vec<GemDef>,
+    /// All granted effects.
+    pub skills: Vec<SkillDef>,
+    #[serde(skip)]
+    base_index: HashMap<String, usize>,
+    #[serde(skip)]
+    gem_name_index: HashMap<String, usize>,
+    #[serde(skip)]
+    gem_id_index: HashMap<String, usize>,
+    #[serde(skip)]
+    skill_index: HashMap<String, usize>,
+}
+
+/// Maps each key to its position. Returns an error naming the first duplicate key.
+fn index_unique<'a>(
+    kind: &str,
+    keys: impl Iterator<Item = &'a str>,
+) -> Result<HashMap<String, usize>, String> {
+    let mut index = HashMap::new();
+    for (position, key) in keys.enumerate() {
+        if index.insert(key.to_owned(), position).is_some() {
+            return Err(format!("duplicate {kind} {key}"));
+        }
+    }
+    Ok(index)
+}
+
+/// Maps each gem name to its first position. Names are not unique in `PoE 2`.
+fn index_first_names(gems: &[GemDef]) -> HashMap<String, usize> {
+    let mut index = HashMap::with_capacity(gems.len());
+    for (position, gem) in gems.iter().enumerate() {
+        index.entry(gem.name.clone()).or_insert(position);
+    }
+    index
+}
+
+fn check_references(gems: &[GemDef], skills: &HashMap<String, usize>) -> Result<(), String> {
+    for gem in gems {
+        let effects =
+            std::iter::once(&gem.granted_effect_id).chain(gem.secondary_granted_effect_id.as_ref());
+        for effect in effects {
+            if !skills.contains_key(effect) {
+                return Err(format!("gem {} grants unknown skill {effect}", gem.id));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_skills(skills: &[SkillDef]) -> Result<(), String> {
+    for skill in skills {
+        if skill.stat_sets.is_empty() {
+            return Err(format!("skill {} has no stat sets", skill.id));
+        }
+        let mut seen = HashSet::new();
+        if !skill.levels.iter().all(|level| seen.insert(level.level)) {
+            return Err(format!("skill {} has duplicate levels", skill.id));
+        }
+    }
+    Ok(())
+}
+
+impl TryFrom<RawGameDataBundle> for GameDataBundle {
+    type Error = String;
+
+    fn try_from(raw: RawGameDataBundle) -> Result<Self, Self::Error> {
+        let base_index = index_unique("base item", raw.bases.iter().map(|b| b.name.as_str()))?;
+        let gem_id_index = index_unique("gem id", raw.gems.iter().map(|g| g.id.as_str()))?;
+        let skill_index = index_unique("skill id", raw.skills.iter().map(|s| s.id.as_str()))?;
+        check_skills(&raw.skills)?;
+        check_references(&raw.gems, &skill_index)?;
+        let gem_name_index = index_first_names(&raw.gems);
+        Ok(Self {
+            game: raw.game,
+            upstream_commit: raw.upstream_commit,
+            bases: raw.bases,
+            gems: raw.gems,
+            skills: raw.skills,
+            base_index,
+            gem_name_index,
+            gem_id_index,
+            skill_index,
+        })
+    }
+}
+
+impl GameDataBundle {
+    /// Loads and validates a game data bundle from a JSON file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate base
+    /// names, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, or
+    /// has a gem that grants an unknown skill.
+    pub fn from_path(path: &Path) -> Result<Self, String> {
+        let bytes =
+            fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+        serde_json::from_slice(&bytes)
+            .map_err(|err| format!("invalid game data in {}: {err}", path.display()))
+    }
+
+    /// Returns the base item with the given name.
+    #[must_use]
+    pub fn base_by_name(&self, name: &str) -> Option<&BaseItemDef> {
+        self.base_index.get(name).and_then(|&i| self.bases.get(i))
+    }
+
+    /// Returns the gem with the given display name.
+    ///
+    /// When several gems share a name, returns the first one in bundle order.
+    #[must_use]
+    pub fn gem_by_name(&self, name: &str) -> Option<&GemDef> {
+        self.gem_name_index
+            .get(name)
+            .and_then(|&i| self.gems.get(i))
+    }
+
+    /// Returns the gem with the given upstream gem id.
+    #[must_use]
+    pub fn gem_by_id(&self, id: &str) -> Option<&GemDef> {
+        self.gem_id_index.get(id).and_then(|&i| self.gems.get(i))
+    }
+
+    /// Returns the granted effect with the given id.
+    #[must_use]
+    pub fn skill_by_id(&self, id: &str) -> Option<&SkillDef> {
+        self.skill_index.get(id).and_then(|&i| self.skills.get(i))
+    }
+
+    /// Returns the granted effect of a gem.
+    #[must_use]
+    pub fn skill_for_gem(&self, gem: &GemDef) -> Option<&SkillDef> {
+        self.skill_by_id(&gem.granted_effect_id)
+    }
+}

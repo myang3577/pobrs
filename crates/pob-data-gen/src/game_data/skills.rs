@@ -1,0 +1,123 @@
+//! Gem and granted effect (skill) types of a game data bundle.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+/// A gem that grants one or two skills.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GemDef {
+    /// Upstream gem id, for example `Metadata/Items/Gems/SkillGemFireball`. Unique in a bundle.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// Id of the [`SkillDef`] the gem grants.
+    pub granted_effect_id: String,
+    /// Id of the second [`SkillDef`] the gem grants, for example for Vaal gems.
+    pub secondary_granted_effect_id: Option<String>,
+    /// Sorted gem tags.
+    pub tags: Vec<String>,
+    /// Strength requirement weight.
+    pub req_str: u32,
+    /// Dexterity requirement weight.
+    pub req_dex: u32,
+    /// Intelligence requirement weight.
+    pub req_int: u32,
+    /// Maximum level without bonuses.
+    pub natural_max_level: u32,
+    /// True for support gems.
+    pub is_support: bool,
+}
+
+/// Per-level skill data that does not depend on the stat set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillLevelDef {
+    /// Gem level, starting at 1.
+    pub level: u32,
+    /// Required character level.
+    pub level_requirement: u32,
+    /// Base critical strike chance in percent.
+    pub crit_chance: Option<f64>,
+    /// Damage effectiveness multiplier.
+    pub damage_effectiveness: Option<f64>,
+    /// Base damage multiplier.
+    pub base_multiplier: Option<f64>,
+    /// Attack speed multiplier.
+    pub attack_speed_multiplier: Option<f64>,
+    /// Cooldown in seconds.
+    pub cooldown: Option<f64>,
+    /// Number of uses the skill stores while on cooldown.
+    pub stored_uses: Option<u32>,
+    /// Costs by upstream resource name, for example `Mana`.
+    pub cost: BTreeMap<String, f64>,
+    /// Reservations by upstream key, for example `spiritReservationFlat`.
+    pub reservation: BTreeMap<String, f64>,
+}
+
+/// A constant stat of a stat set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConstantStat {
+    /// Stat key.
+    pub key: String,
+    /// Stat value.
+    pub value: f64,
+}
+
+/// Values of a stat set at one level.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StatLevelDef {
+    /// Gem level, starting at 1.
+    pub level: u32,
+    /// Monster level used to scale the damage (`PoE 2`).
+    pub actor_level: Option<f64>,
+    /// Values for [`StatSetDef::stat_keys`], in the same order.
+    pub values: Vec<f64>,
+}
+
+/// A group of stats of a skill. `PoE 1` skills have one stat set without a label.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StatSetDef {
+    /// Stat set label (`PoE 2`).
+    pub label: Option<String>,
+    /// Base damage effectiveness.
+    pub base_effectiveness: Option<f64>,
+    /// Damage effectiveness gain per level.
+    pub incremental_effectiveness: Option<f64>,
+    /// Keys of the level dependent stats.
+    pub stat_keys: Vec<String>,
+    /// Stats that do not change with level.
+    pub constant_stats: Vec<ConstantStat>,
+    /// Stat values for each level.
+    pub levels: Vec<StatLevelDef>,
+}
+
+/// A granted effect: an active skill or a support.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillDef {
+    /// Upstream granted effect id. Unique in a bundle.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// True for support effects.
+    pub is_support: bool,
+    /// Cast time in seconds.
+    pub cast_time: Option<f64>,
+    /// Base damage effectiveness, from the skill or its first stat set.
+    pub base_effectiveness: Option<f64>,
+    /// Damage effectiveness gain per level, from the skill or its first stat set.
+    pub incremental_effectiveness: Option<f64>,
+    /// Damage effectiveness at the first level.
+    pub damage_effectiveness: Option<f64>,
+    /// Sorted skill type names.
+    pub skill_types: Vec<String>,
+    /// Skill types a support needs. Order is significant: it can contain `AND`, `OR`, and `NOT`.
+    pub require_skill_types: Vec<String>,
+    /// Skill types a support adds to the supported skill.
+    pub add_skill_types: Vec<String>,
+    /// Skill types a support cannot support.
+    pub exclude_skill_types: Vec<String>,
+    /// Per-level data, sorted by level.
+    pub levels: Vec<SkillLevelDef>,
+    /// Stat sets of the skill. Never empty.
+    pub stat_sets: Vec<StatSetDef>,
+}

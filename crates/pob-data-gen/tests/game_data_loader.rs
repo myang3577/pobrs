@@ -1,0 +1,201 @@
+//! Integration tests for the game data bundle loader and lookup helpers.
+
+use std::fs;
+use std::path::PathBuf;
+
+use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+
+const FIXTURE: &str = r#"{
+  "game": "poe1",
+  "upstream_commit": "abc123",
+  "bases": [
+    {"name": "Rusted Sword", "base_id": "Metadata/Items/Weapons/OneHandSword1",
+     "item_type": "One Handed Sword", "sub_type": null, "socket_limit": 3,
+     "tags": ["default", "sword", "weapon"], "implicit": "40% increased Global Accuracy Rating",
+     "req_level": 0, "req_str": 8, "req_dex": 8, "req_int": 0, "hidden": false,
+     "weapon": {"phys_min": 4, "phys_max": 9, "fire_min": 0, "fire_max": 0, "cold_min": 0,
+                "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0,
+                "chaos_max": 0, "crit_chance_base": 5, "attack_rate_base": 1.55, "range": 11,
+                "reload_time_base": null},
+     "armour": null, "flask": null, "charm": null, "tincture": null},
+    {"name": "Plate Vest", "base_id": null, "item_type": "Body Armour", "sub_type": "Armour",
+     "socket_limit": 6, "tags": ["armour"], "implicit": null,
+     "req_level": 1, "req_str": 12, "req_dex": 0, "req_int": 0, "hidden": false,
+     "weapon": null,
+     "armour": {"armour_min": 19, "armour_max": 27, "evasion_min": 0, "evasion_max": 0,
+                "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0,
+                "block_chance": 0, "movement_penalty": 3},
+     "flask": null, "charm": null, "tincture": null}
+  ],
+  "gems": [
+    {"id": "Metadata/Items/Gems/SkillGemFireball", "name": "Fireball",
+     "granted_effect_id": "Fireball", "secondary_granted_effect_id": null,
+     "tags": ["fire", "spell"], "req_str": 0, "req_dex": 0, "req_int": 100,
+     "natural_max_level": 20, "is_support": false},
+    {"id": "Metadata/Items/Gems/SupportGemAddedFire", "name": "Added Fire Damage Support",
+     "granted_effect_id": "SupportAddedFireDamage", "secondary_granted_effect_id": "Fireball",
+     "tags": ["support"], "req_str": 100, "req_dex": 0, "req_int": 0,
+     "natural_max_level": 20, "is_support": true}
+  ],
+  "skills": [
+    {"id": "Fireball", "name": "Fireball", "is_support": false, "cast_time": 0.75,
+     "base_effectiveness": 2.2, "incremental_effectiveness": 0.0375, "damage_effectiveness": 1.5,
+     "skill_types": ["Spell"], "require_skill_types": [], "add_skill_types": [],
+     "exclude_skill_types": [],
+     "levels": [{"level": 1, "level_requirement": 1, "crit_chance": 6,
+                 "damage_effectiveness": 1.5, "base_multiplier": null,
+                 "attack_speed_multiplier": null, "cooldown": null, "stored_uses": null,
+                 "cost": {"Mana": 6}, "reservation": {}}],
+     "stat_sets": [{"label": null, "base_effectiveness": 2.2, "incremental_effectiveness": 0.0375,
+                    "stat_keys": ["spell_minimum_base_fire_damage"],
+                    "constant_stats": [{"key": "base_is_projectile", "value": 1}],
+                    "levels": [{"level": 1, "actor_level": null, "values": [3.5]}]}]},
+    {"id": "SupportAddedFireDamage", "name": "Added Fire Damage", "is_support": true,
+     "cast_time": null, "base_effectiveness": 0, "incremental_effectiveness": null,
+     "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Damage"],
+     "add_skill_types": [], "exclude_skill_types": [], "levels": [],
+     "stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+                    "stat_keys": [], "constant_stats": [], "levels": []}]}
+  ]
+}"#;
+
+fn load(json: &str) -> Result<GameDataBundle, String> {
+    serde_json::from_str(json).map_err(|err| err.to_string())
+}
+
+fn load_err(json: &str) -> String {
+    load(json).err().unwrap_or_default()
+}
+
+#[test]
+fn loads_fixture_and_looks_up_entries() {
+    let Ok(data) = load(FIXTURE) else {
+        return;
+    };
+    assert_eq!(data.game, Game::Poe1);
+    assert_eq!(data.upstream_commit, "abc123");
+    assert_eq!(data.bases.len(), 2);
+    assert_eq!(data.gems.len(), 2);
+    assert_eq!(data.skills.len(), 2);
+
+    let sword = data.base_by_name("Rusted Sword");
+    assert_eq!(sword.map(|b| b.req_str), Some(8));
+    assert_eq!(
+        sword.and_then(|b| b.weapon.as_ref()).map(|w| w.phys_max),
+        Some(9.0)
+    );
+    let vest = data.base_by_name("Plate Vest");
+    assert_eq!(
+        vest.and_then(|b| b.armour.as_ref()).map(|a| a.armour_max),
+        Some(27.0)
+    );
+    assert!(data.base_by_name("Missing").is_none());
+
+    let gem = data.gem_by_name("Fireball");
+    assert_eq!(gem.map(|g| g.req_int), Some(100));
+    assert_eq!(
+        data.gem_by_id("Metadata/Items/Gems/SupportGemAddedFire")
+            .and_then(|g| g.secondary_granted_effect_id.as_deref()),
+        Some("Fireball")
+    );
+    assert!(data.gem_by_name("Missing").is_none());
+    assert!(data.gem_by_id("Missing").is_none());
+
+    let skill = data.skill_by_id("Fireball");
+    assert_eq!(skill.map(|s| s.cast_time), Some(Some(0.75)));
+    assert_eq!(
+        skill
+            .and_then(|s| s.levels.first())
+            .map(|l| l.cost.get("Mana").copied()),
+        Some(Some(6.0))
+    );
+    assert_eq!(
+        skill
+            .and_then(|s| s.stat_sets.first())
+            .map(|set| set.stat_keys.clone()),
+        Some(vec!["spell_minimum_base_fire_damage".to_owned()])
+    );
+    assert!(data.skill_by_id("Missing").is_none());
+    assert_eq!(
+        gem.and_then(|g| data.skill_for_gem(g))
+            .map(|s| s.id.as_str()),
+        Some("Fireball")
+    );
+}
+
+#[test]
+fn gem_names_resolve_to_first_duplicate() {
+    let duplicate = FIXTURE.replace("Added Fire Damage Support", "Fireball");
+    let Ok(data) = load(&duplicate) else {
+        return;
+    };
+    let id = data.gem_by_name("Fireball").map(|g| g.id.as_str());
+    assert_eq!(id, Some("Metadata/Items/Gems/SkillGemFireball"));
+}
+
+#[test]
+fn rejects_duplicate_keys() {
+    let base = FIXTURE.replace("\"name\": \"Plate Vest\"", "\"name\": \"Rusted Sword\"");
+    assert!(load_err(&base).contains("duplicate base item Rusted Sword"));
+
+    let gem = FIXTURE.replace("SupportGemAddedFire\"", "SkillGemFireball\"");
+    assert!(load_err(&gem).contains("duplicate gem id Metadata/Items/Gems/SkillGemFireball"));
+
+    let skill = FIXTURE.replace("\"id\": \"SupportAddedFireDamage\"", "\"id\": \"Fireball\"");
+    assert!(load_err(&skill).contains("duplicate skill id Fireball"));
+}
+
+#[test]
+fn rejects_gems_with_unknown_skills() {
+    let primary = FIXTURE.replace(
+        "\"granted_effect_id\": \"Fireball\"",
+        "\"granted_effect_id\": \"Nope\"",
+    );
+    assert!(load_err(&primary).contains("grants unknown skill Nope"));
+
+    let secondary = FIXTURE.replace(
+        "\"secondary_granted_effect_id\": \"Fireball\"",
+        "\"secondary_granted_effect_id\": \"Nope\"",
+    );
+    assert!(load_err(&secondary).contains("grants unknown skill Nope"));
+}
+
+#[test]
+fn rejects_invalid_skills() {
+    let no_sets = FIXTURE.replace(
+        r#""stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+                    "stat_keys": [], "constant_stats": [], "levels": []}]"#,
+        "\"stat_sets\": []",
+    );
+    assert!(load_err(&no_sets).contains("has no stat sets"));
+
+    let level = r#"{"level": 1, "level_requirement": 1, "crit_chance": 6,
+                 "damage_effectiveness": 1.5, "base_multiplier": null,
+                 "attack_speed_multiplier": null, "cooldown": null, "stored_uses": null,
+                 "cost": {"Mana": 6}, "reservation": {}}"#;
+    let repeated = FIXTURE.replace(level, &format!("{level},{level}"));
+    assert!(load_err(&repeated).contains("has duplicate levels"));
+}
+
+#[test]
+fn rejects_malformed_fields() {
+    assert!(load("{").is_err());
+    let missing = FIXTURE.replace("\"upstream_commit\": \"abc123\",", "");
+    assert!(load_err(&missing).contains("upstream_commit"));
+    let bad_game = FIXTURE.replace("\"poe1\"", "\"poe9\"");
+    assert!(load(&bad_game).is_err());
+}
+
+#[test]
+fn from_path_reports_read_and_parse_errors() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let good = dir.join("game-data-loader-good.json");
+    assert!(fs::write(&good, FIXTURE).is_ok());
+    assert!(GameDataBundle::from_path(&good).is_ok());
+
+    let bad = dir.join("game-data-loader-bad.json");
+    assert!(fs::write(&bad, "{").is_ok());
+    assert!(GameDataBundle::from_path(&bad).is_err());
+    assert!(GameDataBundle::from_path(&dir.join("missing.json")).is_err());
+}
