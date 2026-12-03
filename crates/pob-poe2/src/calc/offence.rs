@@ -130,11 +130,19 @@ fn skill_cfg(skill: &SkillDef, setup: &SkillSetup, weapon: Option<&Weapon>) -> E
             flags |= ModFlags::MELEE_HIT;
         }
     }
+    if setup.skill_flags.contains("arrow") {
+        keywords |= KeywordFlags::ARROW;
+    }
     EvalConfig {
         flags,
         keyword_flags: keywords,
         skill_name: Some(skill.name.clone()),
         skill_id: Some(skill.id.clone()),
+        skill_types: setup
+            .types
+            .iter()
+            .map(|t| skill::skill_type_id(t))
+            .collect(),
         ..EvalConfig::default()
     }
 }
@@ -145,6 +153,24 @@ fn round_to(value: f64, places: i32) -> f64 {
     (value * scale).round() / scale
 }
 
+fn is_self_cast(setup: &SkillSetup) -> bool {
+    !["Triggered", "SummonsTotem", "UsedByTotem", "Trap", "Mine"]
+        .iter()
+        .any(|t| setup.types.contains(*t))
+}
+
+fn record_base_damage(out: &mut CalcOutput, base: &Damage, summed: &Damage) {
+    TYPES
+        .iter()
+        .zip(base.iter().zip(summed.iter()))
+        .for_each(|(kind, (raw, conv))| {
+            out.set(&format!("{kind}MinBase"), raw.0);
+            out.set(&format!("{kind}MaxBase"), raw.1);
+            out.set(&format!("{kind}SummedMinBase"), conv.0);
+            out.set(&format!("{kind}SummedMaxBase"), conv.1);
+        });
+}
+
 /// Calculates the offence stats of the main skill and adds them to `out`.
 pub(super) fn calculate(
     env: &Env,
@@ -153,7 +179,7 @@ pub(super) fn calculate(
     constants: Option<&GameConstantsBundle>,
     out: &mut CalcOutput,
 ) {
-    skill::reserve_spirit(env, doc, data, out);
+    super::buffs::reserve_spirit(env, doc, data, constants, out);
     let Some(main) = skill::find_main_skill(doc, data).or_else(|| skill::default_attack(data))
     else {
         return;
@@ -169,12 +195,16 @@ pub(super) fn calculate(
         &["GemLevel"],
         &skill_cfg(main.skill, &base_setup, weapon),
     );
-    let setup = constants.map_or(base_setup, |c| skill::build(&main, data, c, level_bonus));
+    let setup = skill::build(&main, data, constants, level_bonus);
     let mut db = ModDB::with_parent(&env.db);
     db.add_list(&setup.mods);
     let cfg = skill_cfg(main.skill, &setup, weapon);
     let is_attack = cfg.flags.contains(ModFlags::ATTACK);
-    let level = skill::gem_level(main.skill, main.gem, level_bonus);
+    let level = skill::gem_level(
+        main.skill,
+        main.gem,
+        level_bonus + setup.support_level_bonus,
+    );
     let level_def = main.skill.levels.iter().find(|l| l.level == level);
     let speed = speed(
         &SpeedInput {
@@ -184,6 +214,7 @@ pub(super) fn calculate(
             action_speed: out.number("ActionSpeedMod").unwrap_or(1.0),
             tick_rate: env.misc("ServerTickRate", SERVER_TICK_RATE),
             channelled: setup.types.contains("Channel"),
+            self_cast: is_self_cast(&setup),
         },
         &db,
         &cfg,
@@ -224,12 +255,7 @@ pub(super) fn calculate(
     );
     let tables = damage::tables(&db, &cfg);
     let summed = damage::summed(&skill_base, &tables);
-    for (index, kind) in TYPES.iter().enumerate() {
-        out.set(&format!("{kind}MinBase"), skill_base[index].0);
-        out.set(&format!("{kind}MaxBase"), skill_base[index].1);
-        out.set(&format!("{kind}SummedMinBase"), summed[index].0);
-        out.set(&format!("{kind}SummedMaxBase"), summed[index].1);
-    }
+    record_base_damage(out, &skill_base, &summed);
     let modified = damage::modified(&db, &cfg, &summed);
     let normal = damage::average_hit(&db, &cfg, &enemy, &modified, 1.0);
     let critical = damage::average_hit(&db, &cfg, &enemy, &modified, crit_multiplier);
@@ -360,6 +386,8 @@ struct SpeedInput<'a> {
     tick_rate: f64,
     /// Whether the skill is a channelled skill, which the tick rate does not cap.
     channelled: bool,
+    /// Whether the skill is used directly by the player (`skillFlags.selfCast` upstream).
+    self_cast: bool,
 }
 
 /// Attack or cast speed in uses per second (`CalcOffence.lua` speed section).
@@ -383,7 +411,7 @@ fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
         return 0.0;
     }
     let mut speed = 1.0 / (base_time / factor + fixed_time);
-    if !is_attack {
+    if input.self_cast {
         speed *= input.action_speed;
     }
     if input.channelled {

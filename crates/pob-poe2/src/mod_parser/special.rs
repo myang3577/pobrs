@@ -18,6 +18,8 @@ enum Special {
     Override(&'static str, f64, &'static [&'static str]),
     /// Flags only.
     Flags(&'static [&'static str]),
+    /// Fixed `More` mods and flags.
+    MoreAndFlags(&'static [(&'static str, f64)], &'static [&'static str]),
 }
 
 /// Fixed wordings, in lower case.
@@ -49,6 +51,21 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Override("Mana", 0.0, &["CostLifeInsteadOfMana"]),
     ),
     ("maximum life is 1", Special::Flags(&["ChaosInoculation"])),
+    (
+        "maximum life becomes 1, immune to chaos damage",
+        Special::MoreAndFlags(&[("ChaosDamageTaken", -100.0)], &["ChaosInoculation"]),
+    ),
+    (
+        "immune to chaos damage",
+        Special::MoreAndFlags(&[("ChaosDamageTaken", -100.0)], &["ChaosInoculation"]),
+    ),
+    (
+        "immune to chaos damage and bleeding",
+        Special::MoreAndFlags(
+            &[("ChaosDamageTaken", -100.0)],
+            &["ChaosInoculation", "BleedImmune"],
+        ),
+    ),
     (
         "all damage is taken from mana before life",
         Special::Fixed(&[("DamageTakenFromManaBeforeLife", 100.0)]),
@@ -133,6 +150,14 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
             mods
         }
         Special::Flags(flags) => flags.iter().map(|flag| Mod::flag(flag)).collect(),
+        Special::MoreAndFlags(more, flags) => {
+            let mut mods: Vec<Mod> = more
+                .iter()
+                .map(|(name, value)| Mod::number(name, ModType::More, *value))
+                .collect();
+            mods.extend(flags.iter().map(|flag| Mod::flag(flag)));
+            mods
+        }
     };
     Some(ParseResult {
         mods,

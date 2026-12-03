@@ -79,14 +79,18 @@ fn monster_hit_chance(evasion: f64, accuracy: f64) -> f64 {
     if accuracy < 0.0 {
         return 5.0;
     }
-    ((1.0 - 0.95 * evasion / (evasion + 4.0 * accuracy)) * 100.0)
+    let denom = evasion + 4.0 * accuracy;
+    if denom <= 0.0 {
+        return 100.0;
+    }
+    ((1.0 - 0.95 * evasion / denom) * 100.0)
         .round()
         .clamp(5.0, 100.0)
 }
 
 /// Armour damage reduction in percent (`calcs.armourReduction`).
 fn armour_reduction(armour: f64, raw: f64) -> f64 {
-    if armour <= 0.0 {
+    if armour <= 0.0 || raw <= 0.0 {
         return 0.0;
     }
     (armour / (armour + raw * ARMOUR_RATIO) * 100.0).round()
@@ -159,16 +163,25 @@ fn hit_of(env: &Env, kind: &Kind, crit_effect: f64, out: &mut CalcOutput) -> Hit
     let percent = apply(elemental) + physical_default;
     let damage = kind.damage * crit_effect;
     let applied_armour = number(out, "Armour") * percent / 100.0;
-    let flat_reduction = env
-        .db
-        .sum(ModType::Base, &[&format!("Base{name}DamageReduction")], &c);
+    let cap = env.misc("DamageReductionCap", 90.0);
+    let global_max = env.db.max_val(&["DamageReductionMax"], &c).unwrap_or(cap);
     let max_reduction = env
         .db
         .max_val(&[&format!("{name}DamageReductionMax")], &c)
-        .unwrap_or(90.0)
-        .min(90.0);
+        .unwrap_or(cap)
+        .min(global_max)
+        .clamp(0.0, 90.0);
+    let mut flat_names = vec![format!("{name}DamageReduction")];
+    if kind.elemental {
+        flat_names.push("ElementalDamageReduction".to_owned());
+    }
+    let flat_refs: Vec<&str> = flat_names.iter().map(String::as_str).collect();
+    let flat_reduction = env
+        .db
+        .sum(ModType::Base, &flat_refs, &c)
+        .clamp(0.0, max_reduction);
     let reduction = (armour_reduction(applied_armour, damage).min(max_reduction) + flat_reduction)
-        .min(max_reduction);
+        .clamp(0.0, max_reduction);
     let resist = number(out, &format!("{name}Resist"));
     let pen = if kind.elemental {
         ENEMY_PENETRATION
@@ -192,7 +205,7 @@ fn hit_of(env: &Env, kind: &Kind, crit_effect: f64, out: &mut CalcOutput) -> Hit
         applied_armour,
         flat_reduction,
         resist: resist_mult,
-        taken: modifier(env, &names),
+        taken: modifier(env, &names).max(0.0),
         max_reduction,
         reduction,
     }
@@ -211,7 +224,7 @@ fn hit_pool(env: &Env, out: &CalcOutput, name: &str) -> f64 {
         &[&format!("{name}DamageTakenFromManaBeforeLife")],
         &c,
     );
-    let mom = (shared + own).min(100.0) / 100.0;
+    let mom = (shared + own).clamp(0.0, 100.0) / 100.0;
     let mut pool = life;
     if mom >= 1.0 {
         pool += mana;
@@ -223,7 +236,7 @@ fn hit_pool(env: &Env, out: &CalcOutput, name: &str) -> f64 {
         .db
         .sum(ModType::Base, &[&format!("{name}EnergyShieldBypass")], &c)
         / 100.0)
-        .max(0.0);
+        .clamp(0.0, 1.0);
     let chaos_double = if name == "Chaos" && !env.db.flag(&["ChaosNotDoubleESDamage"], &c) {
         2.0
     } else {
@@ -241,19 +254,30 @@ fn hit_pool(env: &Env, out: &CalcOutput, name: &str) -> f64 {
 }
 
 /// Maximum hit of one type that the pool survives (`maxHitCurType` upstream).
-fn max_hit(hit: &Hit, pool: f64) -> f64 {
+/// Returns `None` when the player takes no damage of this type (infinite max hit).
+fn max_hit(hit: &Hit, pool: f64) -> Option<f64> {
     let kept = 1.0 - hit.flat_reduction / 100.0;
+    let dr_kept = 1.0 - hit.reduction / 100.0;
+    let max_dr_kept = 1.0 - hit.max_reduction / 100.0;
+    if hit.taken <= 0.0 || hit.resist <= 0.0 || dr_kept <= 0.0 {
+        return None;
+    }
     let after_taken = pool / hit.taken / hit.resist;
     if hit.applied_armour <= 0.0 {
-        return (pool / (hit.resist * (1.0 - hit.reduction / 100.0)) / hit.taken).round();
+        let val = (after_taken / dr_kept).round();
+        return val.is_finite().then_some(val);
     }
     let a = ARMOUR_RATIO * kept;
+    if a <= 0.0 || max_dr_kept <= 0.0 {
+        return None;
+    }
     let b = hit.applied_armour * kept - hit.applied_armour - after_taken * ARMOUR_RATIO;
     let c = -after_taken * hit.applied_armour;
     let raw = ((b * b - 4.0 * a * c).max(0.0).sqrt() - b) / (2.0 * a);
     let no_reduction = after_taken;
-    let most = no_reduction / (1.0 - hit.max_reduction / 100.0);
-    raw.min(most).max(no_reduction).floor()
+    let most = no_reduction / max_dr_kept;
+    let val = raw.min(most).max(no_reduction).floor();
+    val.is_finite().then_some(val)
 }
 
 /// Sets damage reduction, maximum hit, and effective hit pool.
@@ -286,17 +310,20 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         let hit = hit_of(env, kind, crit_effect, out);
         let pool = hit_pool(env, out, kind.name);
         out.set(&format!("{}TotalHitPool", kind.name), pool);
-        out.set(
-            &format!("{}MaximumHitTaken", kind.name),
-            max_hit(&hit, pool),
-        );
+        if let Some(mh) = max_hit(&hit, pool) {
+            out.set(&format!("{}MaximumHitTaken", kind.name), mh);
+        }
         taken_per_hit += hit.damage * hit.resist * (1.0 - hit.reduction / 100.0) * hit.taken;
         total_damage += kind.damage;
         if kind.name == "Physical" {
             physical_pool = pool;
         }
     }
-    let hits = physical_pool / taken_per_hit;
-    out.set("TotalNumberOfHits", hits);
-    out.set("TotalEHP", hits * total_damage);
+    if taken_per_hit > 0.0 {
+        let hits = physical_pool / taken_per_hit;
+        if hits.is_finite() {
+            out.set("TotalNumberOfHits", hits);
+            out.set("TotalEHP", hits * total_damage);
+        }
+    }
 }

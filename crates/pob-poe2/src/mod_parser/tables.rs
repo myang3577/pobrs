@@ -87,6 +87,7 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["Armour", "Evasion", "EnergyShield"]),
     ),
     ("defences", n(&["Defences"])),
+    ("global defences", n(&["Defences"])),
     ("fire resistance", n(&["FireResist"])),
     ("maximum fire resistance", n(&["FireResistMax"])),
     ("cold resistance", n(&["ColdResist"])),
@@ -206,6 +207,9 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ),
     ("deflection rating", n(&["DeflectionRating"])),
     ("maximum rage", n(&["MaximumRage"])),
+    ("effect of arcane surge on you", n(&["ArcaneSurgeEffect"])),
+    ("effect of onslaught on you", n(&["OnslaughtEffect"])),
+    ("effect of tailwind on you", n(&["TailwindEffectOnSelf"])),
     (
         "spell critical hit chance",
         nf(&["CritChance"], ModFlags::SPELL),

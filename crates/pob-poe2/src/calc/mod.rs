@@ -5,6 +5,7 @@
 //! character setup, attributes, life, mana, spirit, defences, and the core offence stats of the
 //! main skill. Stats that need unported upstream features are absent from the output.
 
+mod buffs;
 mod config;
 mod conversion;
 mod damage;
@@ -16,7 +17,7 @@ mod offence;
 mod output;
 mod setup;
 mod skill;
-mod skill_map;
+mod stat_map;
 mod tree;
 
 use pob_core::build_xml::BuildDocument;
@@ -61,6 +62,8 @@ fn calculate(
     constants: Option<&GameConstantsBundle>,
 ) -> CalcResult {
     let mut env = setup::build_env(doc, tree, data, constants);
+    buffs::apply_buffs(&mut env, doc, data, constants);
+    config::apply_buff_effects(&mut env);
     let mut out = CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     if let Some(constants) = constants {
