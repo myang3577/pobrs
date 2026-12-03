@@ -39,8 +39,8 @@ flowchart TD
     DIFF --> SCORE["Parity scorecard (JSON + Markdown)"]
 ```
 
-- Following upstream `spec/GenerateBuilds.lua`, each build XML is loaded with `loadBuildFromXML`
-  and `build.calcsTab.mainOutput` is serialized deterministically as sorted JSON.
+- Following PoE 1's `spec/GenerateBuilds.lua` pattern, each build XML is loaded with
+  `loadBuildFromXML` and `build.calcsTab.mainOutput` is serialized deterministically as sorted JSON.
 - Every golden file records build ID, game (`poe1` or `poe2`), upstream commit SHA, tree version,
   and all scalar `mainOutput` keys (numbers, booleans, strings).
 
@@ -52,8 +52,8 @@ flowchart TD
 - **Numbers**:
   - Reject `NaN` or infinite values as hard mismatches.
   - Default match rule: `|actual - expected| <= abs_tol` OR
-    `|actual - expected| <= rel_tol * |expected|`, with defaults `abs_tol = 1e-4` and
-    `rel_tol = 1e-4` (0.01%), matching upstream PoB's 4-decimal rounding in `TestBuilds_spec.lua`.
+    `|actual - expected| <= rel_tol * |expected|`, with defaults `abs_tol = 1e-4` (matching upstream
+    PoB's 4-decimal rounding on small stats) and `rel_tol = 1e-6` (0.0001% on large numbers).
 - **Missing keys**: Any key present in the golden snapshot and missing from `pobrs` counts as a
   mismatch (reported separately so incremental bring-up tracks key coverage vs value accuracy).
 
