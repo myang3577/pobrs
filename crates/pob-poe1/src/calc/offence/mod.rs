@@ -13,7 +13,6 @@ mod hit_misc;
 mod leech;
 mod mitigation;
 mod skill;
-mod skill_data;
 mod skill_misc;
 mod timing;
 mod weapon_types;
@@ -245,6 +244,44 @@ fn combine_hands(out: &mut Poe1CalcOutput, off: &Poe1CalcOutput, double_hits: bo
     out.set("TotalDPS", average * speed);
 }
 
+/// Secondary stats that upstream `combineStat` sets for a skill that hits with both weapons.
+/// Stats that neither hand produced (for example `ChillDuration` of a physical skill) end up `0`.
+const COMBINED_SECONDARY_STATS: &[&str] = &[
+    "PvpAverageDamage",
+    "PvpTotalDPS",
+    "BleedChance",
+    "PoisonChance",
+    "TotalPoisonDPS",
+    "TotalPoisonStacks",
+    "IgniteChance",
+    "ChillEffectMod",
+    "ChillDuration",
+    "ShockChance",
+    "ShockDuration",
+    "ShockEffectMod",
+    "FreezeChance",
+    "FreezeDurationMod",
+    "ScorchChance",
+    "ScorchEffectMod",
+    "ScorchDuration",
+    "BrittleChance",
+    "BrittleEffectMod",
+    "BrittleDuration",
+    "SapChance",
+    "SapEffectMod",
+    "SapDuration",
+    "ImpaleChance",
+    "ImpaleStoredDamage",
+];
+
+fn zero_unset_combined_stats(out: &mut Poe1CalcOutput) {
+    for stat in COMBINED_SECONDARY_STATS {
+        if !out.stats.contains_key(*stat) {
+            out.set(stat, 0.0);
+        }
+    }
+}
+
 fn calculate_skill(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -263,11 +300,12 @@ fn calculate_skill(
     let mut db = skill.mod_db(env);
     let cfg = skill.config();
     let timing = hit_pass(env, skill, &mut db, &cfg, out);
-    if let Some(off_skill) = skill.off_hand_pass(env) {
+    let off_hand = skill.off_hand_pass(env);
+    if let Some(off_skill) = &off_hand {
         let mut off = Poe1CalcOutput::default();
         off.set("ActionSpeedMod", out.stat("ActionSpeedMod"));
         let mut off_db = off_skill.mod_db(env);
-        hit_pass(env, &off_skill, &mut off_db, &off_skill.config(), &mut off);
+        hit_pass(env, off_skill, &mut off_db, &off_skill.config(), &mut off);
         let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
         combine_hands(out, &off, double_hits);
     }
@@ -277,6 +315,9 @@ fn calculate_skill(
     leech::calculate(env, skill, &db, &cfg, out);
     skill_misc::calculate(env, skill, &db, &cfg, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
+    if off_hand.is_some() {
+        zero_unset_combined_stats(out);
+    }
     (total_dps, summary)
 }
 

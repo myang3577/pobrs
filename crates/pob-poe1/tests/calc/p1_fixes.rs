@@ -219,6 +219,16 @@ fn dual_wield_only_requires_real_main_hand_weapon() -> TestResult {
         &[START_NODE],
     )?;
     assert!(dual_wielding.stat("TotalDPS") > 0.0);
+    // `combineStat` sets the secondary stats of both hands, even when no hand produced them.
+    for key in [
+        "ChillDuration",
+        "PoisonChance",
+        "PvpTotalDPS",
+        "ImpaleStoredDamage",
+    ] {
+        assert_eq!(dual_wielding.stats.get(key), Some(&0.0), "{key}");
+    }
+    assert!(!unarmed_dw.stats.contains_key("ChillDuration"));
     Ok(())
 }
 

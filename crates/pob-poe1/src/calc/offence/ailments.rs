@@ -474,7 +474,6 @@ pub(super) fn calculate(
     );
     let total_dot = calc_skill_dot(env, skill, db, cfg);
     let cull = finalize_combined_dps(
-        &skill.skill.id,
         db,
         cfg,
         total_dps,

@@ -297,7 +297,8 @@ fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<G
 }
 
 /// Resolves skill stats through the skill's own `stat_map` first, falling back to global
-/// `constants.skill_stat`, returning each converted mod alongside optional `GlobalEffect` metadata.
+/// `constants.skill_stat`, then appends the fixed `base_mods` of the skill. Returns each converted
+/// mod alongside optional `GlobalEffect` metadata.
 pub(in crate::calc) fn stat_map_entries(
     skill: &SkillDef,
     stats: &BTreeMap<String, f64>,
@@ -332,6 +333,14 @@ pub(in crate::calc) fn stat_map_entries(
             );
         }
     }
+    // Upstream `calcs.mergeSkillInstanceMods` adds `grantedEffect.baseMods` after the stat map.
+    out.extend(
+        skill
+            .base_mods
+            .iter()
+            .filter_map(|t| template_mod(t, 0.0))
+            .map(|(m, g)| (m.with_source(source), g)),
+    );
     out
 }
 

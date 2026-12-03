@@ -390,7 +390,6 @@ pub(super) fn calc_ignite(
     reason = "final offence aggregation passes the computed ailment DPS scalars cleanly"
 )]
 pub(super) fn finalize_combined_dps(
-    skill_id: &str,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     total_dps: f64,
@@ -404,8 +403,7 @@ pub(super) fn finalize_combined_dps(
     let total_dot_dps = (total_dot + total_poison_dps + ignite_dps + bleed_dps).min(DOT_DPS_CAP);
     let cull = super::cull::multiplier(db, cfg, out);
     let plain_dps = total_dps + impale_dps + total_dot_dps;
-    let show_avg = skill_data_flag(db, cfg, "showAverage")
-        || super::skill_data::get(skill_id).is_some_and(|d| d.show_average);
+    let show_avg = skill_data_flag(db, cfg, "showAverage");
     let base_dps = if show_avg {
         out.stat("AverageDamage")
     } else {
