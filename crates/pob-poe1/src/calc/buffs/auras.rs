@@ -161,7 +161,7 @@ impl BuffPass {
         meta: &GlobalEffectMeta,
     ) {
         let source = format!("Skill:{}", active.skill.name);
-        if meta.skips_player(&m, &source, skill_db, cfg) && meta.effect_type != "Curse" {
+        if meta.apply_not_player && meta.effect_type != "Curse" {
             return;
         }
         if !condition_holds(skill_db, cfg, meta.mod_cond.as_deref()) {
@@ -187,6 +187,9 @@ impl BuffPass {
         }
         if matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff") {
             self.debuffs.add(buff_name, m, meta, skill_db, cfg);
+            return;
+        }
+        if meta.skips_player(&m, &source, skill_db, cfg) {
             return;
         }
         let scale = if meta.unscalable {

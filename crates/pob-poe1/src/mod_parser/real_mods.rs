@@ -14,6 +14,25 @@ use super::tables::damage_type;
 
 type Build = fn(&Captures) -> Vec<Mod>;
 
+fn offerings_affect_player(skills: &[&str]) -> Vec<Mod> {
+    let inner = Mod::new(
+        "SkillData",
+        ModType::List,
+        ModValue::ListEntry(BTreeMap::from([
+            ("key".to_owned(), ModValue::Text("buffNotPlayer".to_owned())),
+            ("value".to_owned(), ModValue::Bool(false)),
+        ])),
+    );
+    let Ok(encoded) = serde_json::to_string(&inner) else {
+        return Vec::new();
+    };
+    let entry = BTreeMap::from([("mod".to_owned(), ModValue::Text(encoded))]);
+    vec![
+        Mod::new("ExtraSkillMod", ModType::List, ModValue::ListEntry(entry))
+            .with_tag(ModTag::skill_name(skills)),
+    ]
+}
+
 fn per_stat_mod(name: &str, mod_type: ModType, value: f64, stat: &str, div: f64) -> Mod {
     Mod::number(name, mod_type, value).with_tag(ModTag::PerStat(PerStatTag {
         stat: stat.to_owned(),
@@ -469,6 +488,17 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
     }),
     ("grants # passive skill points", |c| {
         vec![Mod::number("ExtraPoints", ModType::Base, num(c))]
+    }),
+    ("your offering skills also affect you", |_| {
+        offerings_affect_player(&[
+            "Bone Offering",
+            "Flesh Offering",
+            "Spirit Offering",
+            "Blood Offering",
+        ])
+    }),
+    ("offering skills triggered this way also affect you", |_| {
+        offerings_affect_player(&["Bone Offering", "Flesh Offering", "Spirit Offering"])
     }),
     ("#% increased * modifier magnitudes", |_| Vec::new()),
     ("#% reduced * modifier magnitudes", |_| Vec::new()),
