@@ -1,0 +1,124 @@
+//! Stat values of a skill instance at a gem level and quality (`calcLib.buildSkillInstanceStats`).
+
+use std::collections::BTreeMap;
+
+use pob_data_gen::game_data::{SkillDef, StatLevelDef, StatSetDef};
+
+use super::level_def;
+
+/// Returns the level definition that applies at `level`: the exact level, else the highest below.
+fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
+    level_def(skill, level).map_or(1.0, |l| f64::from(l.level_requirement))
+}
+
+/// Value of a stat with effectiveness interpolation (type 3).
+fn effectiveness_value(set: &StatSetDef, actor_level: f64, raw: f64, base: f64) -> f64 {
+    let incremental = set.incremental_effectiveness.unwrap_or(0.0);
+    let dmg_incremental = set.damage_incremental_effectiveness.unwrap_or(0.0);
+    let available = base
+        * set.base_effectiveness.unwrap_or(1.0)
+        * (1.0 + incremental * (actor_level - 1.0))
+        * (1.0 + dmg_incremental).powf(actor_level - 1.0);
+    (available * raw).round()
+}
+
+/// Value of a stat with linear interpolation between two levels (type 2).
+fn linear_value(skill: &SkillDef, set: &StatSetDef, index: usize, level: u32, actor: f64) -> f64 {
+    let mut ordered: Vec<_> = set.levels.iter().collect();
+    ordered.sort_by_key(|l| l.level);
+    let Some(current) = ordered.iter().position(|l| l.level == level) else {
+        return 1.0;
+    };
+    let value_of = |i: usize| ordered[i].values.get(index).copied().unwrap_or(1.0);
+    let next = (current + 1).min(ordered.len() - 1);
+    if next == current {
+        return value_of(current).round();
+    }
+    let next_req = level_requirement(skill, ordered[next].level);
+    let prev_req = level_requirement(skill, ordered[next - 1].level);
+    let (prev, last) = (value_of(next - 1), value_of(next));
+    if (next_req - prev_req).abs() < f64::EPSILON {
+        return prev.round();
+    }
+    (prev + (last - prev) * (actor - prev_req) / (next_req - prev_req)).round()
+}
+
+/// Adds the quality stats. Builds with `GemlingQuality` also get the alternate quality stats
+/// (`CalcTools.lua:170`).
+fn add_quality_stats(
+    skill: &SkillDef,
+    quality: u32,
+    include_alt_quality: bool,
+    stats: &mut BTreeMap<String, f64>,
+) {
+    if quality == 0 {
+        return;
+    }
+    let alt = if include_alt_quality {
+        skill.alt_quality_stats.as_slice()
+    } else {
+        &[]
+    };
+    for q in skill.quality_stats.iter().chain(alt) {
+        let added = (q.per_quality * f64::from(quality)).trunc();
+        if added != 0.0 {
+            *stats.entry(q.stat.clone()).or_insert(0.0) += added;
+        }
+    }
+}
+
+fn interpolated_stat_value(
+    skill: &SkillDef,
+    set: &StatSetDef,
+    level_def: Option<&StatLevelDef>,
+    index: usize,
+    level: u32,
+    own_actor: f64,
+    effectiveness_base: f64,
+) -> f64 {
+    let raw = level_def
+        .and_then(|l| l.values.get(index).copied())
+        .unwrap_or(1.0);
+    let kind = level_def.and_then(|l| l.stat_interpolation.get(index).copied());
+    let actor = level_def.and_then(|l| l.actor_level).unwrap_or(own_actor);
+    match kind {
+        Some(3) => effectiveness_value(set, actor, raw, effectiveness_base),
+        Some(2) => linear_value(skill, set, index, level, actor),
+        _ => raw,
+    }
+}
+
+/// Stat values of a skill instance at `level` and `quality` (`calcLib.buildSkillInstanceStats`).
+pub(in crate::calc) fn instance_stats(
+    skill: &SkillDef,
+    set: &StatSetDef,
+    level: u32,
+    quality: u32,
+    include_alt_quality: bool,
+    effectiveness_base: f64,
+) -> BTreeMap<String, f64> {
+    let mut stats = BTreeMap::new();
+    add_quality_stats(skill, quality, include_alt_quality, &mut stats);
+    let level_def = set
+        .levels
+        .iter()
+        .find(|l| l.level == level)
+        .or_else(|| set.levels.first());
+    let own_actor = level_requirement(skill, level);
+    for (index, key) in set.stat_keys.iter().enumerate() {
+        let value = interpolated_stat_value(
+            skill,
+            set,
+            level_def,
+            index,
+            level,
+            own_actor,
+            effectiveness_base,
+        );
+        *stats.entry(key.clone()).or_insert(0.0) += value;
+    }
+    for constant in &set.constant_stats {
+        *stats.entry(constant.key.clone()).or_insert(0.0) += constant.value;
+    }
+    stats
+}

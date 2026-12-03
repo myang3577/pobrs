@@ -73,17 +73,6 @@ fn calculate(
         .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default());
     let boosted = skill::with_global_quality(doc, quality);
     let doc = boosted.as_ref().unwrap_or(doc);
-    // Only allocated passives enable the alternate quality stats (`CalcSetup.lua:1142`).
-    let tree_cfg = EvalConfig {
-        source: Some("Tree".to_owned()),
-        ..EvalConfig::default()
-    };
-    let alt_quality_data = env
-        .db
-        .flag(&["GemlingQuality"], &tree_cfg)
-        .then(|| skill::with_alt_quality_stats(data))
-        .flatten();
-    let data = alt_quality_data.as_ref().unwrap_or(data);
     let uncorrupted = skill::without_granted_corruption(doc);
     let doc = uncorrupted.as_ref().unwrap_or(doc);
     // The `Shapeshifted` condition must exist before buff effects and gem levels read it

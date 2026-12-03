@@ -253,7 +253,10 @@ fn build_skill_in_envs(
         data,
         constants,
         level_bonus,
-        collect_globals,
+        skill::BuildOptions {
+            collect_globals,
+            include_alt_quality: env.gemling_quality(),
+        },
     );
     setup.apply_scalars(&env.db);
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).

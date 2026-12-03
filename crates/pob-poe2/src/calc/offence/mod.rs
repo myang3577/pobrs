@@ -70,7 +70,7 @@ fn prepare_skill_setup<'a>(
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
     let level_bonus = base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset;
-    let mut setup = skill::build(main, data, constants, level_bonus);
+    let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
     setup.apply_scalars(&base_db);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
@@ -98,7 +98,13 @@ fn prepare_skill_setup<'a>(
             (stage - 1.0).clamp(0.0, (max_stages - 1.0).max(0.0)),
         );
     }
-    apply_crossbow_ammo_mods(main, data, constants, level_bonus, &mut base_db);
+    apply_crossbow_ammo_mods(
+        main,
+        data,
+        constants,
+        (level_bonus, env.gemling_quality()),
+        &mut base_db,
+    );
     apply_cast_speed_to_projectile_speed(&mut base_db);
     apply_projectile_speed_to_bow_damage(&mut base_db);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
@@ -378,7 +384,7 @@ fn any_active_skill_is_totem(
 ) -> bool {
     skill::active_groups(doc).into_iter().any(|group| {
         skill::group_active_skills(group, data).any(|entry| {
-            let setup = skill::build(&entry, data, constants, 0.0);
+            let setup = skill::build(&entry, data, constants, 0.0, env.gemling_quality());
             resolve_skill_flags(&setup, env.gear.weapon.as_ref()).contains("totem")
         })
     })
@@ -393,7 +399,7 @@ pub(super) fn apply_main_skill_form(
     constants: Option<&GameConstantsBundle>,
 ) {
     if let Some(main) = resolve_main_skill(env, doc, data) {
-        let setup = skill::build(&main, data, constants, 0.0);
+        let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
         skill::apply_form(env, &setup.types);
     }
 }
@@ -411,7 +417,7 @@ pub(super) fn apply_main_skill_hit_conditions(
     let Some(main) = resolve_main_skill(env, doc, data) else {
         return;
     };
-    let setup = skill::build(&main, data, constants, 0.0);
+    let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
     let flags = resolve_skill_flags(&setup, env.gear.weapon.as_ref());
     let has = |flag: &str| flags.contains(flag);
     // Only `skillData.triggered` counts. The `Triggered` skill type, which meta supports add,

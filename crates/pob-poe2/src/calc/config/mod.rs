@@ -218,6 +218,11 @@ fn apply_enemy_conditions(env: &mut Env) {
         for cond in implied {
             env.enemy_db.state.set_condition(cond, true);
         }
+        // Pinned enemies cannot evade (`ConfigOptions.lua:1766`).
+        if name == "Pinned" {
+            env.enemy_db
+                .add_mod(Mod::flag("CannotEvade").with_source("Config"));
+        }
     }
     let enemy_mults: Vec<(String, f64)> = env
         .config
