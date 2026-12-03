@@ -186,15 +186,21 @@ pub fn allocation_counts(doc: &BuildDocument, tree: Option<&PassiveTreeData>) ->
     counts
 }
 
+/// Index in `doc.specs` of the active tree spec, matching the engine's 1-based `activeSpec`
+/// fallback to the first spec. It is `None` when the build has no spec.
+#[must_use]
+pub fn active_spec_index(doc: &BuildDocument) -> Option<usize> {
+    let index = usize::try_from(doc.active_spec)
+        .ok()
+        .and_then(|pos| pos.checked_sub(1))
+        .filter(|&i| i < doc.specs.len());
+    index.or_else(|| (!doc.specs.is_empty()).then_some(0))
+}
+
 /// Returns the active tree spec, matching the engine's 1-based `activeSpec` fallback.
 #[must_use]
 pub fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
-    let index = usize::try_from(doc.active_spec)
-        .ok()
-        .and_then(|pos| pos.checked_sub(1));
-    index
-        .and_then(|i| doc.specs.get(i))
-        .or_else(|| doc.specs.first())
+    active_spec_index(doc).and_then(|i| doc.specs.get(i))
 }
 
 /// Calculates a build with the engine of its game.

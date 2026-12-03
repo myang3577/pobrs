@@ -259,3 +259,28 @@ fn evaluates_against_spec_tree_version() -> TestResult {
     assert_eq!(out_05.stat("Int"), Some(20.0));
     Ok(())
 }
+
+#[test]
+fn active_spec_index_is_one_based_and_falls_back_to_first() -> TestResult {
+    let xml = "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
+        <Tree activeSpec=\"2\"><Spec classId=\"1\" nodes=\"1\"/><Spec classId=\"1\" nodes=\"2\"/>\
+        </Tree></PathOfBuilding>";
+    let mut doc = import_build_input(xml)?;
+    assert_eq!(active_spec_index(&doc), Some(1));
+    assert_eq!(
+        active_spec(&doc).map(|spec| spec.nodes.clone()),
+        Some(vec![2])
+    );
+    for out_of_range in [0, 3] {
+        doc.active_spec = out_of_range;
+        assert_eq!(active_spec_index(&doc), Some(0));
+        assert_eq!(
+            active_spec(&doc).map(|spec| spec.nodes.clone()),
+            Some(vec![1])
+        );
+    }
+    doc.specs.clear();
+    assert_eq!(active_spec_index(&doc), None);
+    assert!(active_spec(&doc).is_none());
+    Ok(())
+}

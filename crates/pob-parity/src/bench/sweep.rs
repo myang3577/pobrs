@@ -3,8 +3,7 @@
 use std::collections::BTreeSet;
 use std::time::Instant;
 
-use pob_app::{GameBundle, active_spec, evaluate_build};
-use pob_core::build_xml::BuildDocument;
+use pob_app::{GameBundle, active_spec, active_spec_index, evaluate_build};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::load::{CorpusBuild, elapsed_ms};
@@ -36,15 +35,6 @@ fn candidate_nodes(tree: &PassiveTreeData, allocated: &[u32], limit: usize) -> V
         .collect()
 }
 
-/// Index of the active spec. It follows `active_spec` of `pob-app`.
-fn active_spec_index(doc: &BuildDocument) -> Option<usize> {
-    let index = usize::try_from(doc.active_spec)
-        .ok()
-        .and_then(|pos| pos.checked_sub(1))
-        .filter(|&i| i < doc.specs.len());
-    index.or_else(|| (!doc.specs.is_empty()).then_some(0))
-}
-
 /// The build that has the most allocated nodes. The first in name order wins a tie.
 fn heaviest<'a>(builds: &[&'a CorpusBuild]) -> Option<&'a CorpusBuild> {
     let mut best: Option<&CorpusBuild> = None;
@@ -57,8 +47,18 @@ fn heaviest<'a>(builds: &[&'a CorpusBuild]) -> Option<&'a CorpusBuild> {
     best
 }
 
+/// Runs `step` on each node. A step returns the milliseconds of its successful evaluation, or
+/// `None` when the evaluation failed. It returns the count and total time of the successes.
+fn time_successes(nodes: &[u32], mut step: impl FnMut(u32) -> Option<f64>) -> (usize, f64) {
+    nodes
+        .iter()
+        .filter_map(|&node_id| step(node_id))
+        .fold((0, 0.0), |(count, total), ms| (count + 1, total + ms))
+}
+
 /// Allocates up to `limit` unallocated nodes, one at a time, on a copy of the heaviest build, and
-/// recalculates the build each time. It returns `None` when no build or node qualifies.
+/// recalculates the build each time. The time covers the successful recalculations only. It
+/// returns `None` when no build or node qualifies.
 pub(super) fn run_sweep(
     builds: &[&CorpusBuild],
     bundle: &GameBundle,
@@ -69,18 +69,32 @@ pub(super) fn run_sweep(
     let tree = bundle.tree_for_version(spec.tree_version.as_deref());
     let nodes = candidate_nodes(tree, &spec.nodes, limit);
     let index = active_spec_index(&build.doc)?;
-    let start = Instant::now();
-    let mut done = 0;
-    for node_id in &nodes {
+    let (done, total_ms) = time_successes(&nodes, |node_id| {
         let mut preview = build.doc.clone();
-        preview.specs.get_mut(index)?.nodes.push(*node_id);
-        if evaluate_build(&preview, bundle).is_ok() {
-            done += 1;
-        }
-    }
+        preview.specs.get_mut(index)?.nodes.push(node_id);
+        let start = Instant::now();
+        evaluate_build(&preview, bundle)
+            .is_ok()
+            .then(|| elapsed_ms(start))
+    });
     (done > 0).then(|| SweepResult {
         build_id: build.id.clone(),
         nodes: done,
-        total_ms: elapsed_ms(start),
+        total_ms,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn time_successes_skips_failed_steps() {
+        let costs = [Some(2.0), None, Some(3.5), None];
+        let (done, total) = time_successes(&[10, 11, 12, 13], |id| costs[(id - 10) as usize]);
+        assert_eq!(done, 2);
+        assert!((total - 5.5).abs() < 1e-9);
+        assert_eq!(time_successes(&[], |_| Some(1.0)), (0, 0.0));
+        assert_eq!(time_successes(&[1], |_| None), (0, 0.0));
+    }
 }

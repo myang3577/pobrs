@@ -1,7 +1,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BaselineStats, BaselineValue } from "../stats/stat-delta";
 import type { BuildView, Game } from "../backend/types";
+import type { BaselineStats } from "../stats/stat-delta";
 import { mergedStats } from "../stats/merged-stats";
 import { useState } from "react";
 
@@ -25,13 +25,13 @@ function baselineLabel(build: BuildView): string {
   return `${name || "Unknown class"} · Lv ${build.level}`;
 }
 
-function toBaselineValue(value: number | null): BaselineValue {
+function toBaselineValue(value: number | null): number {
   // A `null` stat has an unknown kind of non-finite value.
   return value ?? Number.NaN;
 }
 
 function snapshotStats(build: BuildView): BaselineStats {
-  const stats: Record<string, BaselineValue> = {};
+  const stats: Record<string, number> = {};
   for (const [key, value] of Object.entries(mergedStats(build))) {
     stats[key] = toBaselineValue(value);
   }
