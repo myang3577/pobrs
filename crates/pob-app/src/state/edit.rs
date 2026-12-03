@@ -119,6 +119,21 @@ pub(super) fn trim_non_empty(value: Option<String>) -> Option<String> {
     })
 }
 
+fn validate_slot_and_text<'a>(
+    slot: &'a str,
+    raw_text: &'a str,
+) -> Result<(&'a str, &'a str), AppError> {
+    let trimmed_slot = slot.trim();
+    let trimmed_text = raw_text.trim();
+    if trimmed_slot.is_empty() {
+        return Err(AppError::InvalidInput("item slot is empty".to_owned()));
+    }
+    if trimmed_text.is_empty() {
+        return Err(AppError::InvalidInput("item text is empty".to_owned()));
+    }
+    Ok((trimmed_slot, trimmed_text))
+}
+
 impl AppState {
     pub(super) fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
         self.build
@@ -219,14 +234,7 @@ impl AppState {
     /// Returns an error if no build is imported or `slot` or `raw_text` is empty.
     pub fn equip_custom_item(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
         self.recorded(|state| {
-            let trimmed_slot = slot.trim();
-            let trimmed_text = raw_text.trim();
-            if trimmed_slot.is_empty() {
-                return Err(AppError::InvalidInput("item slot is empty".to_owned()));
-            }
-            if trimmed_text.is_empty() {
-                return Err(AppError::InvalidInput("item text is empty".to_owned()));
-            }
+            let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
             let doc = state.active_build_mut()?;
             let next_id = doc
                 .items
@@ -257,6 +265,33 @@ impl AppState {
                     active: true,
                 });
             }
+            Ok(())
+        })
+    }
+
+    /// Updates the raw text of the item currently equipped in `slot` in place.
+    ///
+    /// Preserves the item's `id`, `variant`, `variant_alt*`, and `mod_ranges`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, `slot` or `raw_text` is empty, or no item is
+    /// equipped in `slot`.
+    pub fn update_item_text(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
+            let doc = state.active_build_mut()?;
+            let item_id = active_item_set_mut(doc)
+                .and_then(|set| set.slots.iter().find(|s| s.name == trimmed_slot))
+                .map(|s| s.item_id)
+                .filter(|&id| id != 0)
+                .ok_or_else(|| not_found(format_args!("equipped item in slot {trimmed_slot}")))?;
+            let item = doc
+                .items
+                .iter_mut()
+                .find(|item| item.id == item_id)
+                .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
+            trimmed_text.clone_into(&mut item.text);
             Ok(())
         })
     }
@@ -372,26 +407,35 @@ impl AppState {
         })
     }
 
-    /// Sets the level and quality of a gem of a skill group in the active skill set.
+    /// Updates the level and/or quality of a gem of a skill group in the active skill set.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, `level` is not in `1..=40`, `quality` is not
-    /// in `0..=100`, or the group or gem does not exist.
+    /// Returns an error if no build is imported, both `level` and `quality` are `None`, `level`
+    /// is not in `1..=40`, `quality` is not in `0..=100`, or the group or gem does not exist.
     pub fn update_gem(
         &mut self,
         group_index: usize,
         gem_index: usize,
-        level: u32,
-        quality: u32,
+        level: Option<u32>,
+        quality: Option<u32>,
     ) -> Result<(), AppError> {
         self.recorded(|state| {
-            if !(1..=40).contains(&level) {
+            if level.is_none() && quality.is_none() {
+                return Err(AppError::InvalidInput(
+                    "gem update requires level or quality".to_owned(),
+                ));
+            }
+            if let Some(level) = level
+                && !(1..=40).contains(&level)
+            {
                 return Err(AppError::InvalidInput(format!(
                     "gem level {level} is not in 1..=40"
                 )));
             }
-            if quality > 100 {
+            if let Some(quality) = quality
+                && quality > 100
+            {
                 return Err(AppError::InvalidInput(format!(
                     "gem quality {quality} is not in 0..=100"
                 )));
@@ -400,8 +444,12 @@ impl AppState {
                 .gems
                 .get_mut(gem_index)
                 .ok_or_else(|| not_found(format_args!("gem {gem_index}")))?;
-            gem.level = Some(level);
-            gem.quality = Some(quality);
+            if let Some(level) = level {
+                gem.level = Some(level);
+            }
+            if let Some(quality) = quality {
+                gem.quality = Some(quality);
+            }
             Ok(())
         })
     }

@@ -78,34 +78,48 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
   return { ...build, main_socket_group: mainSocketGroup };
 }
 
-function replaceSlotItem(
-  items: BuildView["items"],
-  slot: string,
-  nextItem: BuildView["items"][number],
-): BuildView["items"] {
-  if (items.some((item) => item.slot === slot)) {
-    return items.map((item) => {
-      if (item.slot === slot) {
-        return nextItem;
+function upsertBy<TEntry>(
+  list: readonly TEntry[],
+  matches: (entry: TEntry) => boolean,
+  nextEntry: TEntry,
+): readonly TEntry[] {
+  if (list.some((entry) => matches(entry))) {
+    return list.map((entry) => {
+      if (matches(entry)) {
+        return nextEntry;
       }
-      return item;
+      return entry;
     });
   }
-  return [...items, nextItem];
+  return [...list, nextEntry];
 }
 
-function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
+function buildItemEntry(slot: string, rawText: string): BuildView["items"][number] {
   const trimmedSlot = slot.trim();
   const trimmedText = rawText.trim();
   if (trimmedSlot === "" || trimmedText === "") {
     throw new Error("item slot or text is empty");
   }
-  const nextItem = {
-    raw: trimmedText,
-    slot: trimmedSlot,
-    title: itemTitleFromRaw(trimmedText),
+  return { raw: trimmedText, slot: trimmedSlot, title: itemTitleFromRaw(trimmedText) };
+}
+
+function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
+  const nextItem = buildItemEntry(slot, rawText);
+  return {
+    ...build,
+    items: upsertBy(build.items, (item) => item.slot === nextItem.slot, nextItem),
   };
-  return { ...build, items: replaceSlotItem(build.items, trimmedSlot, nextItem) };
+}
+
+function updateItemText(build: BuildView, slot: string, rawText: string): BuildView {
+  const nextItem = buildItemEntry(slot, rawText);
+  if (!build.items.some((item) => item.slot === nextItem.slot)) {
+    throw new Error(`equipped item in slot ${nextItem.slot} not found in the active build`);
+  }
+  return {
+    ...build,
+    items: upsertBy(build.items, (item) => item.slot === nextItem.slot, nextItem),
+  };
 }
 
 function unequipSlot(build: BuildView, slot: string): BuildView {
@@ -219,28 +233,20 @@ function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
 
 function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
   const { gemIndex, groupIndex, level, quality } = input;
-  if (!Number.isInteger(level) || level < 1 || level > 40) {
+  if (level === undefined && quality === undefined) {
+    throw new Error("gem update requires level or quality");
+  }
+  if (level !== undefined && (!Number.isInteger(level) || level < 1 || level > 40)) {
     throw new Error(`gem level ${level} is not in 1..=40`);
   }
-  if (!Number.isInteger(quality) || quality < 0 || quality > 100) {
+  if (quality !== undefined && (!Number.isInteger(quality) || quality < 0 || quality > 100)) {
     throw new Error(`gem quality ${quality} is not in 0..=100`);
   }
-  return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({ ...gem, level, quality }));
-}
-
-function upsertConfig(
-  config: BuildView["config"],
-  entry: BuildView["config"][number],
-): BuildView["config"] {
-  if (config.some((input) => input.name === entry.name)) {
-    return config.map((input) => {
-      if (input.name === entry.name) {
-        return entry;
-      }
-      return input;
-    });
-  }
-  return [...config, entry];
+  return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({
+    ...gem,
+    level: level ?? gem.level,
+    quality: quality ?? gem.quality,
+  }));
 }
 
 function setConfig(build: BuildView, name: string, value: ConfigValue): BuildView {
@@ -248,7 +254,7 @@ function setConfig(build: BuildView, name: string, value: ConfigValue): BuildVie
     throw new Error(`config value '${name}' must be a finite number`);
   }
   const entry = { kind: value.type, name, value: String(value.value) };
-  return { ...build, config: upsertConfig(build.config, entry) };
+  return { ...build, config: upsertBy(build.config, (item) => item.name === name, entry) };
 }
 
 function escapeXml(text: string): string {
@@ -284,4 +290,5 @@ export {
   toggleGroup,
   unequipSlot,
   updateGem,
+  updateItemText,
 };

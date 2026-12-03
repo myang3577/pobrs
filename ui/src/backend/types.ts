@@ -171,12 +171,12 @@ interface AddGemInput {
   readonly quality: number;
 }
 
-/** Parameters for `updateGem`. */
+/** Parameters for `updateGem`. At least one of `level` or `quality` must be provided. */
 interface UpdateGemInput {
   readonly groupIndex: number;
   readonly gemIndex: number;
-  readonly level: number;
-  readonly quality: number;
+  readonly level?: number;
+  readonly quality?: number;
 }
 
 /** Typed client for the Tauri commands. */
@@ -201,6 +201,7 @@ interface IpcClient {
   setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
+  updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;

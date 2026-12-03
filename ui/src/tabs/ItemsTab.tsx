@@ -45,7 +45,7 @@ function ItemsTab({ build, game, edits }: ItemsTabProps): JSX.Element {
           <ItemEditor
             key={`${selected.slot}:${selected.raw}`}
             item={selected}
-            onSave={edits.handleEquipCustomItem}
+            onSave={edits.handleUpdateItemText}
           />
         )}
       </div>

@@ -204,11 +204,59 @@ fn build_view_config_exposes_imported_custom_modifier_blocks_before_any_edit() -
 #[test]
 fn desktop_update_gem_edits_level_and_quality() -> TestResult {
     let state = loaded_state()?;
-    let view = state.update_gem(0, 0, 21, 15)?;
+    let view = state.update_gem(0, 0, Some(21), None)?;
+    assert_eq!(view.skills[0].gems[0].level, Some(21));
+    assert_eq!(view.skills[0].gems[0].quality, Some(5));
+
+    let view = state.update_gem(0, 0, None, Some(15))?;
     assert_eq!(view.skills[0].gems[0].level, Some(21));
     assert_eq!(view.skills[0].gems[0].quality, Some(15));
-    assert!(state.update_gem(0, 0, 0, 0).is_err());
-    assert!(state.update_gem(0, 5, 20, 0).is_err());
+
+    assert!(state.update_gem(0, 0, None, None).is_err());
+    assert!(state.update_gem(0, 0, Some(0), None).is_err());
+    assert!(state.update_gem(0, 5, Some(20), None).is_err());
+
+    // Omitted gem.level in XML stays None when editing quality only.
+    state.import_build(
+        r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
+<Gem nameSpec="Cleave" enabled="true"/>
+</Skill></SkillSet></Skills></PathOfBuilding>"#,
+    )?;
+    let view = state.update_gem(0, 0, None, Some(20))?;
+    assert_eq!(view.skills[0].gems[0].level, None);
+    assert_eq!(view.skills[0].gems[0].quality, Some(20));
+    Ok(())
+}
+
+#[test]
+fn desktop_update_item_text_preserves_variant_and_mod_ranges() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(
+        r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Items activeItemSet="1">
+<Item id="5" variant="2">Rarity: UNIQUE
+Test Belt
+Leather Belt
++40 to maximum Life<ModRange id="1" range="0.5"/></Item>
+<ItemSet id="1"><Slot name="Belt" itemId="5" active="true"/></ItemSet>
+</Items></PathOfBuilding>"#,
+    )?;
+    let view = state.update_item_text(
+        "Belt",
+        "Rarity: UNIQUE\nTest Belt\nLeather Belt\n+60 to maximum Life",
+    )?;
+    assert!(view.items[0].raw.contains("+60 to maximum Life"));
+    let exported = state.export_build()?.xml;
+    assert!(exported.contains("variant=\"2\""));
+    assert!(exported.contains("<ModRange id=\"1\" range=\"0.5\"/>"));
+    assert!(
+        state
+            .update_item_text("Ring 1", "Rarity: RARE\nRing")
+            .is_err()
+    );
     Ok(())
 }
 

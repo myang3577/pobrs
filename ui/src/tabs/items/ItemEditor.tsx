@@ -13,9 +13,10 @@ interface ItemEditorProps {
   readonly onSave: (slot: string, rawText: string) => Promise<boolean>;
 }
 
-/** Raw item text of a slot. Edit shows a text field and Save equips the text into the slot. */
+/** Raw item text of a slot. Edit shows a text field and Save updates the item text in place. */
 function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
   const [draft, setDraft] = useState<string>();
+  const [saving, setSaving] = useState(false);
   if (draft === undefined) {
     return (
       <div className="item-editor">
@@ -32,8 +33,16 @@ function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
     );
   }
   async function save(text: string): Promise<void> {
-    if (await onSave(item.slot, text)) {
-      setDraft(undefined);
+    if (saving) {
+      return;
+    }
+    setSaving(true);
+    try {
+      if (await onSave(item.slot, text)) {
+        setDraft(undefined);
+      }
+    } finally {
+      setSaving(false);
     }
   }
   const unchanged = draft.trim() === item.raw.trim();
@@ -49,16 +58,18 @@ function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
         aria-label="Edit item text"
         rows={12}
         value={draft}
+        disabled={saving}
         onChange={(event) => {
           setDraft(event.target.value);
         }}
       />
       <div className="form-row">
-        <button type="submit" disabled={unchanged || draft.trim() === ""}>
+        <button type="submit" disabled={saving || unchanged || draft.trim() === ""}>
           Save item
         </button>
         <button
           type="button"
+          disabled={saving}
           onClick={() => {
             setDraft(undefined);
           }}

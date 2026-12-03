@@ -37,6 +37,7 @@ interface BuildEdits {
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
+  readonly handleUpdateItemText: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleSaveNotes: (notes: string) => Promise<boolean>;
@@ -150,6 +151,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleUndo: async () => edit(async () => client.undoBuild()),
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
+      handleUpdateItemText: async (slot, rawText) =>
+        edit(async () => client.updateItemText(slot, rawText)),
     };
   }, [build, client, entry, queue, run, setBuild, setNotice]);
 }
