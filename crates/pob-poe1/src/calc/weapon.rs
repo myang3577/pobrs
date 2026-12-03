@@ -1,0 +1,120 @@
+//! Weapon data of an equipped item (`weaponData` in `Item:BuildModList`).
+
+use pob_core::mod_db::{Mod, ModFlags, ModType};
+use pob_data_gen::game_data::WeaponStats;
+
+use super::modlib::round;
+
+/// Damage types in `dmgTypeList` order.
+pub(super) const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
+
+/// Local weapon values after item modifiers.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct WeaponData {
+    /// Base item type, for example `One Handed Sword`.
+    pub(super) item_type: String,
+    /// Minimum and maximum damage for each of [`DAMAGE_TYPES`].
+    pub(super) damage: [(f64, f64); 5],
+    /// Attacks per second.
+    pub(super) attack_rate: f64,
+    /// Critical strike chance in percent.
+    pub(super) crit_chance: f64,
+}
+
+/// Weapon type flag, two-handedness, and melee use of a base item type (`weaponTypeInfo`).
+pub(super) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
+    let (flag, one_hand, melee) = match item_type {
+        "Bow" => (ModFlags::BOW, false, false),
+        "Claw" => (ModFlags::CLAW, true, true),
+        "Dagger" | "Rune Dagger" => (ModFlags::DAGGER, true, true),
+        "Staff" | "Warstaff" => (ModFlags::STAFF, false, true),
+        "Wand" => (ModFlags::WAND, true, false),
+        "One Handed Axe" => (ModFlags::AXE, true, true),
+        "One Handed Mace" | "Sceptre" => (ModFlags::MACE, true, true),
+        "One Handed Sword" | "Thrusting One Handed Sword" => (ModFlags::SWORD, true, true),
+        "Two Handed Axe" => (ModFlags::AXE, false, true),
+        "Two Handed Mace" => (ModFlags::MACE, false, true),
+        "Two Handed Sword" => (ModFlags::SWORD, false, true),
+        _ => return None,
+    };
+    Some((flag, one_hand, melee))
+}
+
+fn local(mods: &[Mod], name: &str, mod_type: ModType, flags: ModFlags) -> f64 {
+    mods.iter()
+        .filter(|m| m.name == name && m.mod_type == mod_type && m.flags == flags)
+        .filter_map(|m| m.value.as_number())
+        .sum()
+}
+
+/// Returns true for modifiers that only change the weapon itself.
+pub(super) fn is_local(m: &Mod) -> bool {
+    if !m.tags.is_empty() || !m.keyword_flags.is_empty() {
+        return false;
+    }
+    let damage = DAMAGE_TYPES.iter().any(|t| {
+        m.name == format!("{t}Min")
+            || m.name == format!("{t}Max")
+            || m.name == format!("Local{t}Damage")
+    });
+    match (m.name.as_str(), m.mod_type) {
+        ("LocalElementalDamage", _) => true,
+        ("PhysicalDamage", ModType::Inc) | ("CritChance", ModType::Inc | ModType::Base) => {
+            m.flags == ModFlags::NONE
+        }
+        ("Speed", ModType::Inc) => m.flags == ModFlags::ATTACK,
+        (_, ModType::Base | ModType::Inc) if damage => m.flags == ModFlags::NONE,
+        _ => false,
+    }
+}
+
+/// Builds the weapon data from the base item, quality, and local modifiers.
+pub(super) fn build(item_type: &str, base: &WeaponStats, quality: f64, mods: &[Mod]) -> WeaponData {
+    let speed_inc = local(mods, "Speed", ModType::Inc, ModFlags::ATTACK);
+    let attack_rate = (base.attack_rate_base * (1.0 + speed_inc / 100.0) * 100.0).round() / 100.0;
+    let ele_inc = local(mods, "LocalElementalDamage", ModType::Inc, ModFlags::NONE);
+    let base_ranges = [
+        (base.phys_min, base.phys_max),
+        (base.lightning_min, base.lightning_max),
+        (base.cold_min, base.cold_max),
+        (base.fire_min, base.fire_max),
+        (base.chaos_min, base.chaos_max),
+    ];
+    let mut damage = [(0.0, 0.0); 5];
+    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
+        let min =
+            base_ranges[i].0 + local(mods, &format!("{kind}Min"), ModType::Base, ModFlags::NONE);
+        let max =
+            base_ranges[i].1 + local(mods, &format!("{kind}Max"), ModType::Base, ModFlags::NONE);
+        let scale = match *kind {
+            "Physical" => {
+                let inc = local(mods, "PhysicalDamage", ModType::Inc, ModFlags::NONE);
+                (1.0 + inc / 100.0) * (1.0 + quality / 100.0)
+            }
+            "Chaos" => 1.0,
+            _ => {
+                let inc = local(
+                    mods,
+                    &format!("Local{kind}Damage"),
+                    ModType::Inc,
+                    ModFlags::NONE,
+                );
+                1.0 + (inc + ele_inc) / 100.0
+            }
+        };
+        let (min, max) = (round(min * scale), round(max * scale));
+        if min > 0.0 && max > 0.0 {
+            damage[i] = (min, max);
+        }
+    }
+    let crit_base =
+        base.crit_chance_base + local(mods, "CritChance", ModType::Base, ModFlags::NONE);
+    let crit_inc = local(mods, "CritChance", ModType::Inc, ModFlags::NONE);
+    let crit_chance = (crit_base * (1.0 + crit_inc / 100.0) * 100.0).round() / 100.0;
+    WeaponData {
+        item_type: item_type.to_owned(),
+        damage,
+        attack_rate,
+        crit_chance,
+    }
+}

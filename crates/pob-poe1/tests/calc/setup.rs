@@ -1,0 +1,137 @@
+//! Class base stats, level scaling, attribute bonuses, passive tree, and bandit rewards.
+
+use crate::{Node, START, Spec, TestResult, run};
+
+const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
+const TEMPLE: Node = Node(2, "Strong", "normal", &["+100 to Strength"]);
+const LIFE: Node = Node(
+    3,
+    "Vitality",
+    "normal",
+    &["+40 to maximum Life", "10% increased maximum Life"],
+);
+
+#[test]
+fn class_base_attributes_and_level_one_pools() -> TestResult {
+    let out = run(&Spec::default(), &[START_NODE])?;
+    assert_eq!(out.stat("Str"), 32.0);
+    assert_eq!(out.stat("Dex"), 14.0);
+    assert_eq!(out.stat("Int"), 14.0);
+    // 38 + 12 * 1 base life, plus 1 life per 2 Str.
+    assert_eq!(out.stat("Life"), 50.0 + 16.0);
+    assert_eq!(out.stat("Mana"), 40.0 + 7.0);
+    Ok(())
+}
+
+#[test]
+fn level_scales_life_and_mana() -> TestResult {
+    let spec = Spec {
+        level: 100,
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE])?;
+    assert_eq!(out.stat("Life"), 38.0 + 1200.0 + 16.0);
+    assert_eq!(out.stat("Mana"), 34.0 + 600.0 + 7.0);
+    Ok(())
+}
+
+#[test]
+fn level_is_clamped_to_one_through_one_hundred() -> TestResult {
+    let high = run(
+        &Spec {
+            level: 250,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    let max = run(
+        &Spec {
+            level: 100,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(high.stat("Life"), max.stat("Life"));
+    Ok(())
+}
+
+#[test]
+fn inherent_attribute_bonuses() -> TestResult {
+    let out = run(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, TEMPLE],
+    )?;
+    assert_eq!(out.stat("Str"), 132.0);
+    assert_eq!(out.stat("Life"), 50.0 + 66.0);
+    // 1 percent increased Evasion per 5 Dex, and 1 Accuracy per 2 Dex is not part of the output.
+    assert_eq!(out.stat("Evasion"), (15.0_f64 * 1.02).round());
+    Ok(())
+}
+
+#[test]
+fn passive_tree_nodes_add_modifiers() -> TestResult {
+    let spec = Spec {
+        nodes: &[3],
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE, LIFE])?;
+    assert_eq!(out.stat("Life"), ((50.0 + 16.0 + 40.0) * 1.1_f64).round());
+    Ok(())
+}
+
+#[test]
+fn bandit_rewards() -> TestResult {
+    let bandit = |name: &str| format!("<Input string=\"{name}\" name=\"bandit\"/>");
+    let oak = bandit("Oak");
+    let alira = bandit("Alira");
+    let kraityn = bandit("Kraityn");
+    let none = run(&Spec::default(), &[START_NODE])?;
+    let with = |input: &str| {
+        run(
+            &Spec {
+                config: &[input],
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )
+    };
+    assert_eq!(with(&oak)?.stat("Life"), none.stat("Life") + 40.0);
+    assert_eq!(
+        with(&alira)?.stat("FireResistTotal"),
+        none.stat("FireResistTotal") + 15.0
+    );
+    assert_eq!(with(&kraityn)?.stat("MovementSpeedMod"), 1.08);
+    assert_eq!(none.stat("MovementSpeedMod"), 1.0);
+    Ok(())
+}
+
+#[test]
+fn kitava_penalty_and_override() -> TestResult {
+    let none = run(&Spec::default(), &[START_NODE])?;
+    assert_eq!(none.stat("FireResist"), -60.0);
+    assert_eq!(none.stat("ChaosResist"), -60.0);
+    let input = "<Input number=\"0\" name=\"resistancePenalty\"/>";
+    let cleared = run(
+        &Spec {
+            config: &[input],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(cleared.stat("FireResist"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn unknown_class_is_an_error() -> TestResult {
+    use pob_poe1::calc::CalcError;
+    let doc = crate::build_xml(&Spec::default())?;
+    let mut tree = crate::tree(&[START_NODE])?;
+    tree.classes.clear();
+    let result = pob_poe1::calc::calculate_build(&doc, &tree, &crate::data()?);
+    assert!(matches!(result, Err(CalcError::UnknownClass(_))));
+    Ok(())
+}

@@ -1,0 +1,127 @@
+//! Attributes, life, mana, and the primary defences (`CalcPerform` and `CalcDefence`).
+
+mod primary;
+mod secondary;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+
+use super::modlib::{self, round};
+use super::output::Poe1CalcOutput;
+use super::setup::Env;
+
+const ATTRIBUTES: [&str; 3] = ["Str", "Dex", "Int"];
+
+fn cfg() -> EvalConfig {
+    EvalConfig::default()
+}
+
+fn flag(env: &Env<'_>, name: &str) -> bool {
+    env.db.flag(&[name], &cfg())
+}
+
+fn add_bonus(env: &mut Env<'_>, m: Mod, source: &str) {
+    env.db.add_mod(m.with_source(source));
+}
+
+/// Calculates attributes and adds their inherent bonuses (`doActorAttribsConditions`).
+fn attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    for name in ATTRIBUTES {
+        let value = round(modlib::value(&env.db, &cfg(), name)).max(0.0);
+        out.set(name, value);
+        env.db.state.set_stat(name, value);
+    }
+    out.set(
+        "TotalAttr",
+        ATTRIBUTES.iter().map(|name| out.stat(name)).sum(),
+    );
+    if flag(env, "NoAttributeBonuses") {
+        return;
+    }
+    let (str, dex, int) = (out.stat("Str"), out.stat("Dex"), out.stat("Int"));
+    if !flag(env, "NoStrengthAttributeBonuses") {
+        if !flag(env, "NoStrBonusToLife") {
+            add_bonus(
+                env,
+                Mod::number("Life", ModType::Base, (str / 2.0).floor()),
+                "Strength",
+            );
+        }
+        let melee = (str / 5.0).floor();
+        add_bonus(
+            env,
+            Mod::number("PhysicalDamage", ModType::Inc, melee).with_flags(ModFlags::MELEE),
+            "Strength",
+        );
+    }
+    if !flag(env, "NoDexterityAttributeBonuses") {
+        add_bonus(
+            env,
+            Mod::number("Accuracy", ModType::Base, dex * 2.0),
+            "Dexterity",
+        );
+        if !flag(env, "NoDexBonusToEvasion") {
+            add_bonus(
+                env,
+                Mod::number("Evasion", ModType::Inc, (dex / 5.0).floor()),
+                "Dexterity",
+            );
+        }
+    }
+    if !flag(env, "NoIntelligenceAttributeBonuses") {
+        if !flag(env, "NoIntBonusToMana") {
+            add_bonus(
+                env,
+                Mod::number("Mana", ModType::Base, (int / 2.0).floor()),
+                "Intelligence",
+            );
+        }
+        if !flag(env, "NoIntBonusToES") {
+            add_bonus(
+                env,
+                Mod::number("EnergyShield", ModType::Inc, (int / 10.0).floor()),
+                "Intelligence",
+            );
+        }
+    }
+}
+
+/// Calculates maximum life and mana (`doActorLifeMana`).
+fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    let cfg = cfg();
+    let ci = flag(env, "ChaosInoculation");
+    out.set_flag("ChaosInoculation", ci);
+    let life = if ci {
+        env.db.state.set_condition("FullLife", true);
+        1.0
+    } else if let Some(over) = env
+        .db
+        .override_val(&["Life"], &cfg)
+        .and_then(|v| v.as_number())
+    {
+        over
+    } else {
+        let base = env.db.sum(ModType::Base, &["Life"], &cfg);
+        let conv = env
+            .db
+            .sum(ModType::Base, &["LifeConvertToEnergyShield"], &cfg);
+        let scaled = base * (1.0 + env.db.sum(ModType::Inc, &["Life"], &cfg) / 100.0);
+        round(scaled * env.db.more(&["Life"], &cfg) * (1.0 - conv / 100.0)).max(1.0)
+    };
+    let to_armour = env.db.sum(ModType::Base, &["ManaConvertToArmour"], &cfg);
+    let mana = round(modlib::value(&env.db, &cfg, "Mana") * (1.0 - to_armour / 100.0));
+    out.set("Life", life);
+    out.set("Mana", mana);
+    env.db.state.set_stat("Life", life);
+    env.db.state.set_stat("Mana", mana);
+}
+
+/// Runs the attribute, pool, defence, and regeneration stages.
+pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    attributes(env, out);
+    life_and_mana(env, out);
+    primary::calculate(env, out);
+    secondary::resistances(env, out);
+    secondary::blocking(env, out);
+    secondary::misc(env, out);
+    secondary::regeneration(env, out);
+}

@@ -1,0 +1,276 @@
+//! Equipped items: local defences and weapon data, plus global modifiers.
+
+use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
+use pob_core::mod_db::{Mod, ModType};
+use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
+
+use super::modlib::round;
+use super::weapon::{self, WeaponData};
+use crate::item::{
+    DEFAULT_ITEM_AFFIX_QUALITY, ItemBase, ItemBases, ParseOptions, ParsedItem, RangeInput,
+    apply_range,
+};
+use crate::mod_parser::ModParser;
+
+/// Defences granted by one armour piece after local modifiers.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(super) struct ItemDefences {
+    pub(super) armour: f64,
+    pub(super) evasion: f64,
+    pub(super) energy_shield: f64,
+    pub(super) ward: f64,
+    pub(super) block: f64,
+}
+
+/// One equipped item.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct SlotItem {
+    pub(super) slot: String,
+    pub(super) item_type: String,
+    pub(super) defences: Option<ItemDefences>,
+    pub(super) weapon: Option<WeaponData>,
+}
+
+/// Builds the base item table used by the item parser.
+pub(super) fn item_bases(data: &GameDataBundle) -> ItemBases {
+    let mut bases = ItemBases::new();
+    for def in &data.bases {
+        bases.insert(ItemBase {
+            name: def.name.clone(),
+            item_type: def.item_type.clone(),
+            sub_type: def.sub_type.clone(),
+            req_str: def.req_str,
+            req_dex: def.req_dex,
+            req_int: def.req_int,
+            req_level: def.req_level,
+            socket_limit: def.socket_limit,
+            has_quality: def.armour.is_some()
+                || def.weapon.is_some()
+                || def.flask.is_some()
+                || def.tincture.is_some(),
+        });
+    }
+    bases
+}
+
+/// Items that count towards the calculation: the active item set, plus jewels in allocated tree
+/// sockets.
+pub(super) fn equipped<'a>(doc: &'a BuildDocument, spec: &TreeSpec) -> Vec<(String, &'a RawItem)> {
+    let set = doc
+        .item_sets
+        .iter()
+        .find(|set| set.id == doc.active_item_set)
+        .or_else(|| doc.item_sets.first());
+    let slots = set.map_or(&[][..], |set| set.slots.as_slice());
+    let find = |id: u32| doc.items.iter().find(|item| item.id == id);
+    let worn = slots
+        .iter()
+        .filter(|slot| counts_slot(&slot.name))
+        .filter_map(|slot| Some((slot.name.clone(), find(slot.item_id)?)));
+    let jewels = spec
+        .sockets
+        .iter()
+        .filter(|(node, _)| spec.nodes.contains(node))
+        .filter_map(|(node, id)| Some((format!("Jewel {node}"), find(*id)?)));
+    worn.chain(jewels).collect()
+}
+
+/// Flasks, swap weapons, and tree jewel slots are handled elsewhere.
+fn counts_slot(name: &str) -> bool {
+    !(name.starts_with("Flask") || name.ends_with("Swap") || name.starts_with("Jewel "))
+}
+
+/// Resolves the active modifier lines of an item into parsed modifiers.
+fn item_mods(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
+    let lists = [
+        &item.enchants,
+        &item.scourge_mods,
+        &item.implicit_mods,
+        &item.explicit_mods,
+        &item.crucible_mods,
+    ];
+    let mut mods = Vec::new();
+    for line in lists.into_iter().flatten() {
+        if line.tags.disabled || !item.mod_line_active(&line.tags) {
+            continue;
+        }
+        let range = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
+        let scalar = line.tags.value_scalar.unwrap_or(1.0);
+        let text = apply_range(
+            &line.text,
+            RangeInput::One(range),
+            scalar,
+            line.tags.corrupted_range,
+        );
+        mods.extend(parser.parse(&text).with_source(source).mods);
+    }
+    mods
+}
+
+/// Names of modifiers that only change the defences of an armour piece.
+const LOCAL_DEFENCE_NAMES: [&str; 7] = [
+    "Armour",
+    "Evasion",
+    "EnergyShield",
+    "Ward",
+    "ArmourAndEvasion",
+    "ArmourAndEnergyShield",
+    "EvasionAndEnergyShield",
+];
+
+fn is_local_defence(m: &Mod, is_shield: bool) -> bool {
+    let plain = m.tags.is_empty() && m.keyword_flags.is_empty() && m.flags.is_empty();
+    let kind = matches!(m.mod_type, ModType::Base | ModType::Inc);
+    plain
+        && kind
+        && (LOCAL_DEFENCE_NAMES.contains(&m.name.as_str())
+            || (is_shield && m.name == "BlockChance"))
+}
+
+fn sum(mods: &[Mod], names: &[&str], mod_type: ModType) -> f64 {
+    mods.iter()
+        .filter(|m| m.mod_type == mod_type && names.contains(&m.name.as_str()))
+        .filter_map(|m| m.value.as_number())
+        .sum()
+}
+
+/// One defence type of an armour piece.
+struct DefenceSpec<'a> {
+    min: f64,
+    max: f64,
+    displayed: Option<u32>,
+    percentile: Option<f64>,
+    base_names: &'a [&'a str],
+    inc_names: &'a [&'a str],
+}
+
+fn defence_value(spec: &DefenceSpec<'_>, mods: &[Mod], quality: f64) -> f64 {
+    let flat = sum(mods, spec.base_names, ModType::Base);
+    let inc = sum(mods, spec.inc_names, ModType::Inc);
+    let scale = (1.0 + inc / 100.0) * (1.0 + quality / 100.0);
+    let variance = spec.max - spec.min;
+    let percentile = spec.percentile.unwrap_or_else(|| match spec.displayed {
+        Some(shown) if variance > 0.0 => {
+            let value = (f64::from(shown) / scale - flat - spec.min) / variance;
+            (value.clamp(0.0, 1.0) * 10_000.0).round() / 10_000.0
+        }
+        _ => 1.0,
+    });
+    round((flat + spec.min + variance * percentile) * scale)
+}
+
+fn armour_defences(
+    item: &ParsedItem,
+    stats: &ArmourStats,
+    mods: &[Mod],
+    is_shield: bool,
+) -> ItemDefences {
+    let quality = f64::from(item.quality.unwrap_or(0));
+    let spec = |min,
+                max,
+                displayed,
+                percentile,
+                base: &'static [&'static str],
+                inc: &'static [&'static str]| {
+        defence_value(
+            &DefenceSpec {
+                min,
+                max,
+                displayed,
+                percentile,
+                base_names: base,
+                inc_names: inc,
+            },
+            mods,
+            quality,
+        )
+    };
+    let block_base = stats.block_chance + sum(mods, &["BlockChance"], ModType::Base);
+    let block_inc = sum(mods, &["BlockChance"], ModType::Inc);
+    ItemDefences {
+        armour: spec(
+            stats.armour_min,
+            stats.armour_max,
+            item.armour_base,
+            item.armour_base_percentile,
+            &["Armour", "ArmourAndEvasion", "ArmourAndEnergyShield"],
+            &["Armour", "ArmourAndEvasion", "ArmourAndEnergyShield"],
+        ),
+        evasion: spec(
+            stats.evasion_min,
+            stats.evasion_max,
+            item.evasion_base,
+            item.evasion_base_percentile,
+            &["Evasion", "ArmourAndEvasion", "EvasionAndEnergyShield"],
+            &["Evasion", "ArmourAndEvasion", "EvasionAndEnergyShield"],
+        ),
+        energy_shield: spec(
+            stats.energy_shield_min,
+            stats.energy_shield_max,
+            item.energy_shield_base,
+            item.energy_shield_base_percentile,
+            &[
+                "EnergyShield",
+                "ArmourAndEnergyShield",
+                "EvasionAndEnergyShield",
+            ],
+            &[
+                "EnergyShield",
+                "ArmourAndEnergyShield",
+                "EvasionAndEnergyShield",
+            ],
+        ),
+        ward: spec(
+            stats.ward_min,
+            stats.ward_max,
+            item.ward_base,
+            item.ward_base_percentile,
+            &["Ward"],
+            &["Ward"],
+        ),
+        block: if is_shield {
+            (block_base * (1.0 + block_inc / 100.0)).floor()
+        } else {
+            0.0
+        },
+    }
+}
+
+/// Processes one item. Returns the slot data and the modifiers that apply globally.
+pub(super) fn process(
+    slot: &str,
+    raw: &RawItem,
+    data: &GameDataBundle,
+    options: &ParseOptions,
+    parser: &mut ModParser,
+) -> (SlotItem, Vec<Mod>) {
+    let parsed = ParsedItem::from_raw_item(raw, options);
+    let base_def: Option<&BaseItemDef> = parsed
+        .base_name
+        .as_deref()
+        .and_then(|name| data.base_by_name(name));
+    let source = format!("Item:{}:{}", raw.id, parsed.name);
+    let mods = item_mods(&parsed, parser, &source);
+    let item_type = base_def.map_or_else(String::new, |def| def.item_type.clone());
+    let is_shield = item_type == "Shield";
+    let mut slot_item = SlotItem {
+        slot: slot.to_owned(),
+        item_type: item_type.clone(),
+        defences: None,
+        weapon: None,
+    };
+    if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
+        let (local, global): (Vec<_>, Vec<_>) = mods
+            .into_iter()
+            .partition(|m| is_local_defence(m, is_shield));
+        slot_item.defences = Some(armour_defences(&parsed, stats, &local, is_shield));
+        (slot_item, global)
+    } else if let Some(stats) = base_def.and_then(|d| d.weapon.as_ref()) {
+        let (local, global): (Vec<_>, Vec<_>) = mods.into_iter().partition(weapon::is_local);
+        let quality = f64::from(parsed.quality.unwrap_or(0));
+        slot_item.weapon = Some(weapon::build(&item_type, stats, quality, &local));
+        (slot_item, global)
+    } else {
+        (slot_item, mods)
+    }
+}
