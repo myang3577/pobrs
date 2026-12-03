@@ -49,7 +49,10 @@ fn two_damage_types_from_hits_taken_as_a_third() {
     let names: Vec<_> = result.mods.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(
         names,
-        ["ColdDamageTakenAsFire", "LightningDamageTakenAsFire"]
+        [
+            "ColdDamageFromHitsTakenAsFire",
+            "LightningDamageFromHitsTakenAsFire"
+        ]
     );
     assert!(
         result

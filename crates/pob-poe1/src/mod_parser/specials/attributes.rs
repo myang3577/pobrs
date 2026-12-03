@@ -1,8 +1,9 @@
-//! Whole-line specials for attribute bonuses, Intensity limits, support effects, Malediction, and
-//! enemy debuffs from ailments (`ModParser.lua:3806, 4430-4436`).
+//! Whole-line specials for attribute bonuses, Intensity limits, support effects, Malediction,
+//! damage taken as another type, and enemy debuffs from ailments (`ModParser.lua:3806, 4430-4436`).
 
 use pob_core::mod_db::{Mod, ModTag, ModType};
 
+use super::super::extra::title;
 use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
 use super::super::special::num;
@@ -59,6 +60,18 @@ fn covered_in(effect: &str, tags: Vec<ModTag>) -> Vec<Mod> {
     let mut m = Mod::number(effect, ModType::Base, 20.0);
     m.tags = tags;
     vec![m]
+}
+
+/// `#% of <type> and <type> damage from hits taken as <type> damage` (`ModParser.lua:5487`).
+fn two_types_from_hits_taken_as(c: &Captures) -> Vec<Mod> {
+    let (Some(to), Some(sources)) = (c.texts.get(2), c.texts.get(..2)) else {
+        return Vec::new();
+    };
+    let name = |from: &String| format!("{}DamageFromHitsTakenAs{}", title(from), title(to));
+    sources
+        .iter()
+        .map(|from| Mod::number(&name(from), ModType::Base, num(c)))
+        .collect()
 }
 
 pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
@@ -133,6 +146,10 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
             vec![ModTag::condition("UsedWarcryRecently")],
         )
     }),
+    (
+        "#% of @ and @ damage from hits taken as @ damage",
+        two_types_from_hits_taken_as,
+    ),
     (
         "profane ground you create inflicts malediction on enemies",
         |_| malediction(Some("OnProfaneGround")),
