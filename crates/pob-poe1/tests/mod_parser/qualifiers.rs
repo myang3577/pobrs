@@ -352,3 +352,27 @@ fn per_brand_scales_with_active_brands_up_to_the_global_limit() {
             .contains(&ModTag::multiplier("ActiveBrand"))
     );
 }
+
+#[test]
+fn culling_strike_lines_set_the_cull_percent() {
+    let plain = assert_mod("Culling Strike", "CullPercent", ModType::Max, 10.0);
+    assert!(
+        plain
+            .tags
+            .iter()
+            .any(|t| matches!(t, ModTag::GlobalEffect { .. }))
+    );
+    let spells = assert_mod(
+        "Your Spells have Culling Strike",
+        "CullPercent",
+        ModType::Max,
+        10.0,
+    );
+    assert_eq!(spells.flags, ModFlags::SPELL);
+    assert_mod(
+        "Critical Strikes have Culling Strike",
+        "CriticalCullPercent",
+        ModType::Max,
+        10.0,
+    );
+}
