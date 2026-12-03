@@ -24,7 +24,7 @@ fn number(text: &str) -> Option<f64> {
         .filter(|n| n.is_finite())
 }
 
-/// Parses `gain #% of [<type>] damage as extra <type> damage [while shapeshifted]`
+/// Parses `gain #% of [<type>] damage as extra <type|a random element> damage [while shapeshifted]`
 /// (`ModParser.lua:2900`, `3257`).
 fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("gain ")?;
@@ -33,18 +33,23 @@ fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
         .map_or((rest, false), |stem| (stem, true));
     let (num, rest) = rest.split_once("% of ")?;
     let (source, dest) = rest.split_once(" as extra ")?;
-    let dest = damage_type_name(dest.strip_suffix(" damage")?)?;
-    let source = match source {
-        "damage" => String::new(),
-        "elemental damage" => "Elemental".to_owned(),
-        "non-chaos damage" => "NonChaos".to_owned(),
-        other => damage_type_name(other.strip_suffix(" damage")?)?.to_owned(),
+    let name = if dest == "damage of a random element" {
+        // Upstream has the random destination only for the whole damage (`ModCache`).
+        if source != "damage" {
+            return None;
+        }
+        "DamageGainAsRandom".to_owned()
+    } else {
+        let dest = damage_type_name(dest.strip_suffix(" damage")?)?;
+        let source = match source {
+            "damage" => String::new(),
+            "elemental damage" => "Elemental".to_owned(),
+            "non-chaos damage" => "NonChaos".to_owned(),
+            other => damage_type_name(other.strip_suffix(" damage")?)?.to_owned(),
+        };
+        format!("{source}DamageGainAs{dest}")
     };
-    let mut gain = Mod::number(
-        &format!("{source}DamageGainAs{dest}"),
-        ModType::Base,
-        number(num)?,
-    );
+    let mut gain = Mod::number(&name, ModType::Base, number(num)?);
     if shapeshifted {
         gain = gain.with_tag(ModTag::condition("Shapeshifted"));
     }
@@ -117,14 +122,20 @@ fn parse_spirit_per_body_es(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
-/// Parses `aura skills have #% increased magnitudes` (`ModParser.lua:930`, `1333`).
+/// Parses `aura skills have #% increased magnitudes` and
+/// `banner skills have #% increased [aura] magnitudes` (`ModParser.lua:930`, `1330`, `1333`).
 fn parse_aura_magnitudes(lower: &str) -> Option<ParseResult> {
-    let num = lower
-        .strip_prefix("aura skills have ")?
-        .strip_suffix("% increased magnitudes")?;
+    let (skill_type, rest) = if let Some(rest) = lower.strip_prefix("aura skills have ") {
+        ("Aura", rest)
+    } else {
+        ("Banner", lower.strip_prefix("banner skills have ")?)
+    };
+    let num = rest
+        .strip_suffix("% increased magnitudes")
+        .or_else(|| rest.strip_suffix("% increased aura magnitudes"))?;
     Some(parsed(vec![
         Mod::number("Magnitude", ModType::Inc, number(num)?).with_tag(ModTag::SkillType {
-            skill_type: skill_type_id("Aura"),
+            skill_type: skill_type_id(skill_type),
             neg: false,
         }),
     ]))
