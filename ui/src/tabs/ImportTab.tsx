@@ -77,6 +77,7 @@ function ImportTab({
           key={game}
           game={game}
           loaded={status?.loaded_games.includes(game) ?? false}
+          rememberedDir={status?.[`${game}_data_dir`] ?? undefined}
           onLoadData={onLoadData}
         />
       ))}

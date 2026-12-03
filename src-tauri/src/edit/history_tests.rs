@@ -66,7 +66,7 @@ fn failed_edit_does_not_change_history() -> TestResult {
 #[test]
 fn saved_builds_round_trip_and_clear_history() -> TestResult {
     let dir = TempBuilds::new("saved")?;
-    let state = DesktopState::new(dir.0.clone());
+    let state = DesktopState::new(dir.0.clone(), dir.0.join("settings.json"));
     assert_eq!(state.list_saved_builds()?, Vec::<String>::new());
     assert!(state.save_build("empty").is_err());
 

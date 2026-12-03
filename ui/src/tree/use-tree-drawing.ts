@@ -8,7 +8,7 @@ import type { Size, ViewTransform } from "./tree-geometry";
 import { useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 import type { TreeGraphView } from "../backend/types";
-import { drawTree } from "./tree-draw";
+import { drawTree } from "./draw/tree-draw";
 
 interface TreeDrawing {
   readonly tree: TreeGraphView;

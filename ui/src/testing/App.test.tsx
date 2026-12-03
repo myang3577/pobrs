@@ -208,4 +208,42 @@ describe("workbench", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("calc failed");
   });
+
+  it("shows the Mock Data badge on the mock backend only", async () => {
+    const mock = createMockClient();
+    const { unmount } = render(createElement(App, { client: mock }));
+    const badge = await screen.findByText("Mock Data");
+    expect(badge.getAttribute("title")).toContain("task dev:desktop");
+    unmount();
+
+    render(createElement(App, { client: { ...createMockClient(), isMock: false } }));
+    await screen.findByText("Game data: Not Loaded");
+    expect(screen.queryByText("Mock Data")).toBeNull();
+  });
+
+  it("prefills the data directory form with the remembered path", async () => {
+    const base = createMockClient();
+    const status = await base.getAppStatus();
+    const client = {
+      ...base,
+      getAppStatus: vi
+        .fn<() => Promise<typeof status>>()
+        .mockResolvedValue({ ...status, poe2_data_dir: "/remembered/poe2" }),
+    };
+    render(createElement(App, { client }));
+    await screen.findByText("Game data: Not Loaded");
+    const poe2 = await screen.findByDisplayValue("/remembered/poe2");
+    expect(poe2).toBe(screen.getByLabelText("PoE 2 data directory"));
+    expect(screen.getByLabelText("PoE 1 data directory")).toHaveProperty("value", "");
+
+    fireEvent.change(poe2, { target: { value: "/typed" } });
+    expect(poe2).toHaveProperty("value", "/typed");
+  });
+
+  it("remembers a loaded directory in the mock status", async () => {
+    const client = createMockClient();
+    const before = await client.getAppStatus();
+    const after = await client.loadGameData("poe1", " /data ");
+    expect([before.poe1_data_dir, after.poe1_data_dir]).toStrictEqual([null, "/data"]);
+  });
 });

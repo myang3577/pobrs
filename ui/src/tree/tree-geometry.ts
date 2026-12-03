@@ -3,7 +3,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { TreeNodeKind, TreeNodeView } from "../backend/types";
+import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../backend/types";
 
 /** Maps tree units to screen pixels: `screen = world * scale + offset`. */
 interface ViewTransform {
@@ -99,6 +99,42 @@ function centerOn(view: ViewTransform, target: Point, size: Size): ViewTransform
   };
 }
 
+/** The angles of an orbit arc, for `CanvasRenderingContext2D.arc`. */
+interface ArcSweep {
+  readonly startAngle: number;
+  readonly endAngle: number;
+  readonly anticlockwise: boolean;
+}
+
+/** The sweep from `from` to `to` around `center`, on the shorter side of the circle. */
+function arcSweep(center: Point, from: Point, to: Point): ArcSweep {
+  const startAngle = Math.atan2(from.y - center.y, from.x - center.x);
+  const endAngle = Math.atan2(to.y - center.y, to.x - center.x);
+  const turn = Math.PI * 2;
+  // Wraps the difference into [-PI, PI), so that the sweep never exceeds half a circle.
+  const delta = ((((endAngle - startAngle + Math.PI) % turn) + turn) % turn) - Math.PI;
+  return { anticlockwise: delta < 0, endAngle: startAngle + delta, startAngle };
+}
+
+/** Ids of the edge ends are below this bound, so `from * bound + to` is a unique key. */
+const ARC_KEY_BOUND = 1_000_000;
+
+function arcKey(from: number, to: number): number {
+  return Math.min(from, to) * ARC_KEY_BOUND + Math.max(from, to);
+}
+
+const arcIndexCache = new WeakMap<TreeGraphView, ReadonlyMap<number, TreeArcView>>();
+
+/** The arcs of the graph by edge key. The index is built once for each graph. */
+function arcIndex(graph: TreeGraphView): ReadonlyMap<number, TreeArcView> {
+  let index = arcIndexCache.get(graph);
+  if (index === undefined) {
+    index = new Map((graph.arcs ?? []).map((arc) => [arcKey(arc.from, arc.to), arc]));
+    arcIndexCache.set(graph, index);
+  }
+  return index;
+}
+
 /** Maps a tree point to the screen. */
 function project(view: ViewTransform, node: Point): Point {
   return { x: node.x * view.scale + view.offsetX, y: node.y * view.scale + view.offsetY };
@@ -159,6 +195,9 @@ function clampTooltipPosition(
 }
 
 export {
+  arcIndex,
+  arcKey,
+  arcSweep,
   centerOn,
   clampTooltipPosition,
   findNodeAt,

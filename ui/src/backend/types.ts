@@ -27,6 +27,9 @@ interface AppStatus {
   readonly poe2: GameInfo;
   readonly loaded_games: readonly Game[];
   readonly active_build: BuildSummary | null;
+  /** The data directory that an earlier launch loaded successfully, if any. */
+  readonly poe1_data_dir: string | null;
+  readonly poe2_data_dir: string | null;
 }
 
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
@@ -211,11 +214,25 @@ interface TreeNodeView {
   readonly mastery_effects: readonly MasteryEffectView[];
 }
 
+/**
+ * An edge that draws as an arc of the orbit circle around the group centre, as in upstream, and
+ * not as a straight line. `from` is the lower node id of the edge.
+ */
+interface TreeArcView {
+  readonly from: number;
+  readonly to: number;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
 /** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
 interface TreeGraphView {
   readonly version: string;
   readonly nodes: readonly TreeNodeView[];
   readonly edges: readonly (readonly [number, number])[];
+  /** The edges that draw as orbit arcs. Absent when no edge does. */
+  readonly arcs?: readonly TreeArcView[];
 }
 
 /** Stat delta for one headline stat when previewing a passive node toggle. */
@@ -266,6 +283,8 @@ interface UpdateGemInput {
 
 /** Typed client for the Tauri commands. */
 interface IpcClient {
+  /** `true` for the in-memory demo backend, which does not run the Rust engine. */
+  readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
   switchGame: (game: Game) => Promise<AppStatus>;
   importBuild: (input: string) => Promise<BuildImportSummary>;
@@ -359,6 +378,7 @@ export type {
   SkillGroupView,
   StatDelta,
   StatMap,
+  TreeArcView,
   TreeGraphView,
   TreeJewelSocketView,
   TreeNodeKind,

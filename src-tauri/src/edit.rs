@@ -9,7 +9,10 @@ use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking, view_of};
 
+#[cfg(test)]
+mod history_tests;
 pub(crate) mod jewels;
+
 #[cfg(test)]
 mod jewels_tests;
 pub(crate) mod sets;

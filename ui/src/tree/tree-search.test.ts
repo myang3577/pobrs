@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { COLORS, drawTree } from "./tree-draw";
+import { COLORS, drawTree } from "./draw/tree-draw";
 import type { TreeGraphView, TreeNodeView } from "../backend/types";
 import { centerOn, project } from "./tree-geometry";
 import { describe, expect, it } from "vitest";

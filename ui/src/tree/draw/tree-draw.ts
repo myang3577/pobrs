@@ -7,9 +7,11 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { NODE_RADIUS, project } from "./tree-geometry";
-import type { Point, Size, ViewTransform } from "./tree-geometry";
-import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../backend/types";
+import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
+import { NODE_RADIUS, arcIndex, arcKey, arcSweep, project } from "../tree-geometry";
+import type { Point, Size, ViewTransform } from "../tree-geometry";
+import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { NodeStyle } from "./node-frames";
 
 const COLORS = {
   allocatedEdge: "#e8b84a",
@@ -53,9 +55,29 @@ interface DrawState {
   readonly size: Size;
 }
 
-function addSegment(path: Path2D, from: Point, to: Point): void {
+/** Adds the edge as a straight line, or as an arc of the orbit when `arc` is set. */
+function addSegment(
+  path: Path2D,
+  ends: { readonly from: Point; readonly to: Point },
+  arc: TreeArcView | undefined,
+  view: ViewTransform,
+): void {
+  const { from, to } = ends;
   path.moveTo(from.x, from.y);
-  path.lineTo(to.x, to.y);
+  if (arc === undefined) {
+    path.lineTo(to.x, to.y);
+    return;
+  }
+  const center = project(view, arc);
+  const sweep = arcSweep(center, from, to);
+  path.arc(
+    center.x,
+    center.y,
+    arc.radius * view.scale,
+    sweep.startAngle,
+    sweep.endAngle,
+    sweep.anticlockwise,
+  );
 }
 
 interface EdgePaths {
@@ -86,18 +108,33 @@ function edgeKind(state: DrawState, from: number, to: number, joined: boolean): 
   return "plain";
 }
 
+/** Adds the edge to the paths. Returns whether the path preview has joined the allocation. */
+function addEdge(
+  paths: EdgePaths,
+  state: DrawState,
+  arcs: ReadonlyMap<number, TreeArcView>,
+  edge: readonly [number, number],
+  joined: boolean,
+): boolean {
+  const [from, to] = edge;
+  const start = state.nodeById.get(from);
+  const end = state.nodeById.get(to);
+  if (start === undefined || end === undefined) {
+    return joined;
+  }
+  const ends = { from: project(state.view, start), to: project(state.view, end) };
+  const kind = edgeKind(state, from, to, joined);
+  addSegment(paths[kind], ends, arcs.get(arcKey(from, to)), state.view);
+  return joined || joinsPathStart(state, from, to);
+}
+
 /** Splits the edges into the ones of the path preview, between allocated nodes, and the rest. */
 function collectEdges(state: DrawState): EdgePaths {
   const paths = { lit: new Path2D(), plain: new Path2D(), preview: new Path2D() };
+  const arcs = arcIndex(state.graph);
   let joined = false;
-  for (const [from, to] of state.graph.edges) {
-    const start = state.nodeById.get(from);
-    const end = state.nodeById.get(to);
-    if (start !== undefined && end !== undefined) {
-      const kind = edgeKind(state, from, to, joined);
-      joined ||= joinsPathStart(state, from, to);
-      addSegment(paths[kind], project(state.view, start), project(state.view, end));
-    }
+  for (const edge of state.graph.edges) {
+    joined = addEdge(paths, state, arcs, edge, joined);
   }
   return paths;
 }
@@ -130,16 +167,15 @@ function isOffscreen(center: Point, radius: number, size: Size): boolean {
   );
 }
 
-function fillNode(
-  ctx: CanvasRenderingContext2D,
-  center: Point,
-  radius: number,
-  color: string,
-): void {
-  ctx.beginPath();
-  ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
+function nodeStyle(state: DrawState, node: TreeNodeView): NodeStyle {
+  const gap = COLORS.background;
+  if (state.path.has(node.id)) {
+    return { fill: COLORS.path, frame: COLORS.path, gap };
+  }
+  if (state.allocated.has(node.id)) {
+    return { fill: COLORS.allocatedNode, frame: COLORS.allocatedEdge, gap };
+  }
+  return { fill: KIND_COLORS[node.kind], frame: FRAME_COLORS[node.kind], gap };
 }
 
 function paintNode(
@@ -149,13 +185,14 @@ function paintNode(
   disc: { center: Point; radius: number },
 ): void {
   const { center, radius } = disc;
+  const marked = state.path.has(node.id) || state.allocated.has(node.id);
+  let drawn = radius;
+  if (marked) {
+    drawn *= ALLOCATED_GROWTH;
+  }
+  paintNodeFrame(ctx, node.kind, { center, radius: drawn }, nodeStyle(state, node));
   if (state.path.has(node.id)) {
-    fillNode(ctx, center, radius * ALLOCATED_GROWTH, COLORS.path);
     ring(ctx, center, radius + 3, COLORS.path);
-  } else if (state.allocated.has(node.id)) {
-    fillNode(ctx, center, radius * ALLOCATED_GROWTH, COLORS.allocatedNode);
-  } else {
-    fillNode(ctx, center, radius, KIND_COLORS[node.kind]);
   }
   if (state.hoverId === node.id) {
     ring(ctx, center, radius + 3, COLORS.hover);

@@ -297,6 +297,35 @@ describe("ipc client", () => {
     ]);
   });
 
+  it("reads the remembered data directories and accepts their absence", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+    expect(client.isMock).toBe(false);
+
+    invoke.mockResolvedValueOnce({ ...VALID_STATUS, poe1_data_dir: "/data/poe1" });
+    const status = await client.getAppStatus();
+    expect([status.poe1_data_dir, status.poe2_data_dir]).toStrictEqual(["/data/poe1", null]);
+  });
+
+  it("reads orbit arcs, treats missing arcs as none, and rejects bad arcs", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+    const arc = { from: 1, radius: 162, to: 2, x: 10, y: 20 };
+
+    invoke.mockResolvedValueOnce({ ...VALID_TREE, arcs: [arc] });
+    const withArcs = await client.getTreeViewportData("poe1");
+    invoke.mockResolvedValueOnce(VALID_TREE);
+    const withoutArcs = await client.getTreeViewportData("poe1");
+    expect([withArcs?.arcs, withoutArcs?.arcs]).toStrictEqual([[arc], []]);
+
+    invoke.mockResolvedValueOnce({ ...VALID_TREE, arcs: [{ ...arc, radius: "wide" }] });
+    await expect(client.getTreeViewportData("poe1")).rejects.toThrow(
+      "Invalid IPC response for get_tree_viewport_data: expected 'radius' to be a finite number",
+    );
+  });
+
   it("maps a missing build to undefined", async () => {
     const invoke = vi.fn<(command: string) => Promise<unknown>>();
     // Tauri serializes `None` as JSON null.
@@ -398,7 +427,9 @@ describe("ipc client", () => {
   });
 
   it("falls back to the mock outside Tauri", async () => {
-    const status = await createIpcClient().getAppStatus();
+    const client = createIpcClient();
+    expect(client.isMock).toBe(true);
+    const status = await client.getAppStatus();
     expect(status.active_game).toBe("poe1");
     expect(status.loaded_games).toStrictEqual([]);
   });
