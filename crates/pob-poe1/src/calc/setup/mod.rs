@@ -243,6 +243,13 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
             enemy_db.state.set_condition(enemy_cond, value);
         }
     }
+    // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
+    if matches!(
+        config.text("enemyIsBoss").unwrap_or("Pinnacle"),
+        "Boss" | "Pinnacle" | "Uber"
+    ) {
+        enemy_db.state.set_condition("RareOrUnique", true);
+    }
     apply_config_buff_flags(db, config);
     for (name, value) in config.multipliers() {
         let key = if name == "Rage" { "RageStack" } else { name };

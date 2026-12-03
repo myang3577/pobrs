@@ -1,5 +1,6 @@
 //! End-to-end verification of the calculation engines against the parity corpus.
 
+mod build_diff;
 mod markdown;
 mod report;
 
@@ -14,6 +15,7 @@ use pob_core::build_xml::BuildDocument;
 use crate::diff::{MismatchKind, ParityTolerance, compare_snapshot};
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
+pub use build_diff::{DiffOptions, diff_build, format_diff};
 pub use markdown::render_markdown;
 pub use report::{
     BuildFailure, BuildVerify, CorpusKind, FailureStage, GameVerifyReport, KeyAccuracy,
@@ -111,6 +113,23 @@ fn verify_build(
     tolerance: ParityTolerance,
 ) -> Result<BuildTally, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
+    let (actual, warnings) = evaluate_output(build_path, bundle)?;
+    Ok(compare_output(&golden, &actual, warnings.len(), tolerance))
+}
+
+/// Calculates a build and converts its stats to golden stat values.
+fn evaluate_actual(
+    build_path: &Path,
+    bundle: &GameBundle,
+) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {
+    evaluate_output(build_path, bundle)
+}
+
+/// Calculates a build. It returns the stat values and the calculation warnings.
+fn evaluate_output(
+    build_path: &Path,
+    bundle: &GameBundle,
+) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {
     let xml = fs::read_to_string(build_path).map_err(|e| {
         (
             FailureStage::Parse,
@@ -119,7 +138,7 @@ fn verify_build(
     })?;
     let doc = BuildDocument::parse(&xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
     let output = evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))?;
-    Ok(compare_output(&golden, &output, tolerance))
+    Ok((actual_values(&output), output.warnings.clone()))
 }
 
 /// Converts calculated stats to golden stat values. It keeps non-finite numbers.
@@ -149,11 +168,11 @@ fn is_exact(expected: &StatValue, actual: &StatValue) -> bool {
 
 fn compare_output(
     golden: &GoldenSnapshot,
-    output: &UnifiedCalcOutput,
+    actual: &BTreeMap<String, StatValue>,
+    warnings: usize,
     tolerance: ParityTolerance,
 ) -> BuildTally {
-    let actual = actual_values(output);
-    let report = compare_snapshot(golden, &actual, tolerance);
+    let report = compare_snapshot(golden, actual, tolerance);
     let mismatched_keys: BTreeSet<&str> =
         report.mismatches.iter().map(|m| m.key.as_str()).collect();
     let mut keys = BTreeMap::new();
@@ -183,7 +202,7 @@ fn compare_output(
             .keys()
             .filter(|k| !golden.output.contains_key(*k))
             .count(),
-        warnings: output.warnings.len(),
+        warnings,
         keys,
     }
 }

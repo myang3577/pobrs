@@ -258,6 +258,9 @@ pub(in crate::calc) fn apply(
     let all_flasks: Vec<PendingFlask> = gear::flasks(doc)
         .into_iter()
         .map(|(raw, active)| collect_flask(db, raw, active, data, options, parser))
+        // Upstream routes tinctures to `env.tinctures` (`CalcSetup.lua:1078-1080`). No tincture
+        // pass exists yet, so they must not apply as flasks.
+        .filter(|flask| flask.kind != FlaskKind::Tincture)
         .collect();
     let flags = resolve_active_flasks(db, &all_flasks);
     let pending: Vec<PendingFlask> = all_flasks

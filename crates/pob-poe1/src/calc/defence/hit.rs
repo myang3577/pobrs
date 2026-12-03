@@ -121,12 +121,7 @@ fn not_hit_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (f64, f64) {
     (cfg_not_hit, cfg_evade)
 }
 
-fn record_enemy_damage(
-    env: &Env<'_>,
-    out: &mut Poe1CalcOutput,
-    cfg_evade: f64,
-    enemy_dmg_mult: f64,
-) -> (f64, [f64; 5]) {
+fn record_enemy_damage(env: &Env<'_>, out: &mut Poe1CalcOutput, cfg_evade: f64) -> (f64, [f64; 5]) {
     out.set("totalEnemyDamageIn", 0.0);
     out.set("totalEnemyDamage", 0.0);
     if env.enemy.damage_type == "DamageOverTime" {
@@ -148,7 +143,7 @@ fn record_enemy_damage(
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let raw = env.enemy.damage(kind).unwrap_or(0.0);
         total_enemy_in += raw;
-        let scaled = raw * enemy_dmg_mult * crit_effect;
+        let scaled = raw * enemy_damage_mult(&env.enemy, &env.enemy_db, kind) * crit_effect;
         enemy_dmg[i] = scaled;
         out.set(&format!("{kind}EnemyDamage"), scaled);
     }
@@ -179,7 +174,6 @@ struct HitInput<'a> {
     armour: f64,
     armour_def: f64,
     suppress_mult: f64,
-    enemy_dmg_mult: f64,
 }
 
 fn incoming_hit_for_type(
@@ -256,7 +250,7 @@ fn incoming_hit_for_type(
         taken_flat,
         damage_reduction_pct: dr_pct,
         total_hit_pool: 0.0,
-        enemy_damage_mult: ctx.enemy_dmg_mult,
+        enemy_damage_mult: enemy_damage_mult(&ctx.env.enemy, &ctx.env.enemy_db, kind),
     };
     let record = HitRecord {
         kind,
@@ -277,8 +271,7 @@ fn compute_incoming_hits(
     cfg_evade: f64,
 ) -> (f64, [f64; 5], [HitTypeInfo; 5]) {
     let cfg = cfg();
-    let enemy_dmg_mult = enemy_damage_mult(&env.enemy);
-    let (total_enemy_in, enemy_dmg) = record_enemy_damage(env, out, cfg_evade, enemy_dmg_mult);
+    let (total_enemy_in, enemy_dmg) = record_enemy_damage(env, out, cfg_evade);
 
     let mut taken_dmg = [0.0; 5];
     for (from_idx, dmg) in enemy_dmg.iter().enumerate() {
@@ -296,7 +289,6 @@ fn compute_incoming_hits(
         armour: out.stat("Armour"),
         armour_def: env.db.max_val(&["ArmourDefense"], &cfg).unwrap_or(0.0) / 100.0,
         suppress_mult: suppress_multiplier(cat, out),
-        enemy_dmg_mult,
     };
 
     let mut total_taken_hit = 0.0;

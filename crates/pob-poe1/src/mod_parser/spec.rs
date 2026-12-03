@@ -154,6 +154,8 @@ pub(super) enum AuraWrap {
     PlayerAndAllies,
     OnlyAllies,
     ExtraAuraEffect,
+    /// `applyToEnemy`: the modifier applies to the enemy (`EnemyModifier`).
+    EnemyModifier,
 }
 
 /// Entry of the modifier name table (`modNameList`).

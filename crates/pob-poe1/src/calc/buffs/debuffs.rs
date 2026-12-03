@@ -6,7 +6,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::gems::GlobalEffectMeta;
 use super::merge_mods;
-use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::modlib::{scale_mod_in_place, skill_data_num};
 use crate::calc::setup::Env;
 
 const AURA_DEBUFF_EFFECT: [&str; 3] = ["AuraEffect", "BuffEffect", "DebuffEffect"];
@@ -18,19 +18,22 @@ pub(super) struct DebuffPass {
     names: BTreeSet<String>,
 }
 
-/// Number of stacks of a debuff. Upstream defaults to one stack without a stack variable.
-fn stack_count(skill_db: &dyn ModStore, cfg: &EvalConfig, meta: &GlobalEffectMeta) -> f64 {
+/// Number of stacks of a debuff, and whether a stack source (`effectStackVar` or `SkillData`
+/// `stackCount`) exists. Without a stack source, upstream applies one stack.
+fn stack_count(skill_db: &dyn ModStore, cfg: &EvalConfig, meta: &GlobalEffectMeta) -> (f64, bool) {
     let Some(var) = &meta.stack_var else {
-        return 1.0;
+        let data = skill_data_num(skill_db, cfg, "stackCount");
+        return (data.unwrap_or(1.0), data.is_some());
     };
     let count = skill_db.sum(ModType::Base, &[&format!("Multiplier:{var}")], cfg);
-    if let Some(limit) = meta.stack_limit {
+    let count = if let Some(limit) = meta.stack_limit {
         count.min(limit)
     } else if let Some(limit_var) = &meta.stack_limit_var {
         count.min(skill_db.sum(ModType::Base, &[&format!("Multiplier:{limit_var}")], cfg))
     } else {
         count
-    }
+    };
+    (count, true)
 }
 
 /// Effect multiplier of a debuff skill. Aura debuffs do not apply with `SelfAurasOnlyAffectYou`.
@@ -57,7 +60,7 @@ impl DebuffPass {
         skill_db: &dyn ModStore,
         cfg: &EvalConfig,
     ) {
-        let stacks = stack_count(skill_db, cfg, meta);
+        let (stacks, has_stack_source) = stack_count(skill_db, cfg, meta);
         if stacks <= 0.0 {
             return;
         }
@@ -67,7 +70,7 @@ impl DebuffPass {
         );
         self.names.insert(name.replace(' ', ""));
         let mut mods = vec![m];
-        if meta.stack_var.is_some() {
+        if has_stack_source {
             mods.push(Mod::number(
                 &format!("Multiplier:{name}Stack"),
                 ModType::Base,

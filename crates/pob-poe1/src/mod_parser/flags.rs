@@ -147,6 +147,8 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("you and nearby allies gain ").aura(AuraWrap::PlayerAndAllies),
     F::flag("you and nearby allies deal ").aura(AuraWrap::PlayerAndAllies),
     F::flag("you and nearby allies ").aura(AuraWrap::PlayerAndAllies),
+    F::flag("nearby enemies have ").aura(AuraWrap::EnemyModifier),
+    F::flag("nearby enemies deal ").aura(AuraWrap::EnemyModifier),
     F::flag("nearby allies have ").aura(AuraWrap::OnlyAllies),
     F::flag("nearby allies gain ").aura(AuraWrap::OnlyAllies),
     F::flag("nearby allies deal ").aura(AuraWrap::OnlyAllies),

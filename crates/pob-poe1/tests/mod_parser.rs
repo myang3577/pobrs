@@ -26,3 +26,5 @@ mod support;
 mod wave11_fixes;
 #[path = "mod_parser/wave14_fixes.rs"]
 mod wave14_fixes;
+#[path = "mod_parser/wave16_fixes.rs"]
+mod wave16_fixes;
