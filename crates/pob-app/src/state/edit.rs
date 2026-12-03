@@ -1,12 +1,16 @@
 //! Edits of the active build and its export.
 
-use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, SkillSet, TreeSpec};
+use pob_core::Game;
+use pob_core::build_xml::{
+    BuildDocument, ConfigInput, ConfigSet, GemSpec, ItemSet, RawItem, SkillGroup, SkillSet,
+    SlotAssignment, TreeSpec,
+};
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
-use crate::AppError;
-use crate::evaluate::active_spec;
+use crate::evaluate::{active_spec, diff_outputs};
 use crate::export::build_to_xml;
+use crate::{AppError, BuildSummary, NodeDiffPreview, evaluate_build};
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
 fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> {
@@ -25,6 +29,51 @@ fn active_skill_set_mut(doc: &mut BuildDocument) -> Option<&mut SkillSet> {
         .position(|set| set.id == doc.active_skill_set)
         .unwrap_or(0);
     doc.skill_sets.get_mut(index)
+}
+
+/// The active skill set, creating an empty one if the build has none.
+fn ensure_active_skill_set_mut(doc: &mut BuildDocument) -> &mut SkillSet {
+    if doc.skill_sets.is_empty() {
+        doc.skill_sets.push(SkillSet {
+            id: doc.active_skill_set,
+            title: None,
+            groups: Vec::new(),
+        });
+    }
+    let index = doc
+        .skill_sets
+        .iter()
+        .position(|set| set.id == doc.active_skill_set)
+        .unwrap_or(0);
+    &mut doc.skill_sets[index]
+}
+
+/// The active item set, creating an empty one if the build has none.
+fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
+    if doc.item_sets.is_empty() {
+        doc.item_sets.push(ItemSet {
+            id: doc.active_item_set,
+            title: None,
+            use_second_weapon_set: false,
+            slots: Vec::new(),
+        });
+    }
+    let index = doc
+        .item_sets
+        .iter()
+        .position(|set| set.id == doc.active_item_set)
+        .unwrap_or(0);
+    &mut doc.item_sets[index]
+}
+
+/// The active item set, if present.
+fn active_item_set_mut(doc: &mut BuildDocument) -> Option<&mut ItemSet> {
+    let index = doc
+        .item_sets
+        .iter()
+        .position(|set| set.id == doc.active_item_set)
+        .unwrap_or(0);
+    doc.item_sets.get_mut(index)
 }
 
 /// The active config set. It creates an empty set when the build has none.
@@ -49,6 +98,42 @@ fn not_found(what: impl std::fmt::Display) -> AppError {
     AppError::NotFound(what.to_string())
 }
 
+fn trim_non_empty(value: Option<String>) -> Option<String> {
+    value.and_then(|raw| {
+        let trimmed = raw.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    })
+}
+
+fn normalize_ascendancy(value: Option<String>) -> Option<String> {
+    trim_non_empty(value).filter(|name| name != "None")
+}
+
+fn normalize_bandit(game: Game, value: Option<String>) -> Result<Option<String>, AppError> {
+    if game != Game::Poe1 {
+        return Ok(None);
+    }
+    let Some(trimmed) = trim_non_empty(value) else {
+        return Ok(None);
+    };
+    match trimmed.as_str() {
+        "None" | "Eramir" => Ok(None),
+        "Alira" | "Kraityn" | "Oak" => Ok(Some(trimmed)),
+        other => Err(AppError::InvalidInput(format!("unknown bandit '{other}'"))),
+    }
+}
+
+fn toggle_spec_node(spec: &mut TreeSpec, node_id: u32) -> bool {
+    if let Some(position) = spec.nodes.iter().position(|&id| id == node_id) {
+        spec.nodes.remove(position);
+        spec.mastery_effects
+            .retain(|&(mastery, _)| mastery != node_id);
+        return false;
+    }
+    spec.nodes.push(node_id);
+    true
+}
+
 impl AppState {
     fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
         self.build
@@ -61,6 +146,19 @@ impl AppState {
         self.active_build().ok_or(AppError::NoActiveBuild)
     }
 
+    fn validate_node_exists(&self, doc: &BuildDocument, node_id: u32) -> Result<(), AppError> {
+        let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+        if let Some(bundle) = self.bundle(doc.game)
+            && bundle
+                .tree_for_version(spec_version)
+                .node(node_id)
+                .is_none()
+        {
+            return Err(not_found(format_args!("passive node {node_id}")));
+        }
+        Ok(())
+    }
+
     /// Allocates a passive node of the active spec, or unallocates it. Returns the new state.
     ///
     /// Unallocating a mastery node removes its effect. The call does not check connectivity.
@@ -71,26 +169,286 @@ impl AppState {
     /// data has no node with this ID.
     pub fn toggle_passive_node(&mut self, node_id: u32) -> Result<bool, AppError> {
         let doc = self.active_build_ref()?;
-        let game = doc.game;
-        let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-        if let Some(bundle) = self.bundle(game)
-            && bundle
-                .tree_for_version(spec_version)
-                .node(node_id)
-                .is_none()
-        {
-            return Err(not_found(format_args!("passive node {node_id}")));
-        }
+        self.validate_node_exists(doc, node_id)?;
         let spec = active_spec_mut(self.active_build_mut()?)
             .ok_or_else(|| not_found("passive tree spec"))?;
-        if let Some(position) = spec.nodes.iter().position(|&id| id == node_id) {
-            spec.nodes.remove(position);
-            spec.mastery_effects
-                .retain(|&(mastery, _)| mastery != node_id);
-            return Ok(false);
+        Ok(toggle_spec_node(spec, node_id))
+    }
+
+    /// Computes non-mutating stat deltas for toggling one passive node.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, no game data is loaded for the build's game,
+    /// the build has no passive spec, or the node ID is unknown.
+    pub fn preview_node_toggle(&self, node_id: u32) -> Result<NodeDiffPreview, AppError> {
+        let doc = self.active_build_ref()?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        self.validate_node_exists(doc, node_id)?;
+        let before = evaluate_build(doc, bundle)?;
+        let mut preview_doc = doc.clone();
+        let spec =
+            active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
+        let allocated = toggle_spec_node(spec, node_id);
+        let after = evaluate_build(&preview_doc, bundle)?;
+        Ok(diff_outputs(node_id, allocated, &before, &after))
+    }
+
+    /// Updates character level, class, ascendancy, and `PoE` 1 bandit choice.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, `class_name` is empty, or `bandit` is invalid.
+    pub fn set_build_header(
+        &mut self,
+        level: u32,
+        class_name: &str,
+        ascendancy_name: Option<String>,
+        bandit: Option<String>,
+    ) -> Result<(), AppError> {
+        let trimmed_class = class_name.trim();
+        if trimmed_class.is_empty() {
+            return Err(AppError::InvalidInput("class name is empty".to_owned()));
         }
-        spec.nodes.push(node_id);
-        Ok(true)
+        let doc_ref = self.active_build_ref()?;
+        let game = doc_ref.game;
+        let ascendancy = normalize_ascendancy(ascendancy_name);
+        let bandit_val = normalize_bandit(game, bandit)?;
+        let spec_version = active_spec(doc_ref).and_then(|s| s.tree_version.as_deref());
+        let resolved_ids = self.bundle(game).and_then(|bundle| {
+            let tree = bundle.tree_for_version(spec_version);
+            let cls = tree
+                .classes
+                .iter()
+                .find(|c| c.name.eq_ignore_ascii_case(trimmed_class))?;
+            let asc_id = ascendancy
+                .as_deref()
+                .and_then(|name| {
+                    cls.ascendancies
+                        .iter()
+                        .position(|a| a.name.eq_ignore_ascii_case(name))
+                })
+                .and_then(|pos| u32::try_from(pos + 1).ok())
+                .unwrap_or(0);
+            Some((cls.id, asc_id))
+        });
+
+        let (doc, summary) = self.build.as_mut().ok_or(AppError::NoActiveBuild)?;
+        doc.meta.level = level.clamp(1, 100);
+        doc.meta.class_name = Some(trimmed_class.to_owned());
+        doc.meta.ascend_class_name = ascendancy;
+        doc.meta.bandit.clone_from(&bandit_val);
+        if let Some(spec) = active_spec_mut(doc) {
+            if let Some((class_id, asc_id)) = resolved_ids {
+                spec.class_id = Some(class_id);
+                spec.ascend_class_id = Some(asc_id);
+            } else {
+                spec.class_id = None;
+                spec.ascend_class_id = None;
+            }
+        }
+        if game == Game::Poe1
+            && let Some(ConfigInput::Text { value, .. }) = doc
+                .config_sets
+                .iter_mut()
+                .find(|set| set.id == doc.active_config_set)
+                .and_then(|set| set.inputs.iter_mut().find(|i| i.name() == "bandit"))
+        {
+            *value = bandit_val.unwrap_or_else(|| "None".to_owned());
+        }
+        *summary = BuildSummary::from_document(doc);
+        Ok(())
+    }
+
+    /// Sets the 1-based main socket group of the active build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the index is 0, or the group does not exist.
+    pub fn set_main_socket_group(&mut self, main_socket_group: u32) -> Result<(), AppError> {
+        let index = usize::try_from(main_socket_group)
+            .ok()
+            .and_then(|v| v.checked_sub(1))
+            .ok_or_else(|| {
+                AppError::InvalidInput("main socket group must be at least 1".to_owned())
+            })?;
+        let doc = self.active_build_mut()?;
+        let has_group = active_skill_set_mut(doc).is_some_and(|set| index < set.groups.len());
+        if !has_group {
+            return Err(not_found(format_args!("skill group {index}")));
+        }
+        doc.meta.main_socket_group = main_socket_group;
+        Ok(())
+    }
+
+    /// Adds a custom item from raw text and equips it into `slot` in the active item set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or `slot` or `raw_text` is empty.
+    pub fn equip_custom_item(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
+        let trimmed_slot = slot.trim();
+        let trimmed_text = raw_text.trim();
+        if trimmed_slot.is_empty() {
+            return Err(AppError::InvalidInput("item slot is empty".to_owned()));
+        }
+        if trimmed_text.is_empty() {
+            return Err(AppError::InvalidInput("item text is empty".to_owned()));
+        }
+        let doc = self.active_build_mut()?;
+        let next_id = doc
+            .items
+            .iter()
+            .map(|item| item.id)
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1);
+        doc.items.push(RawItem {
+            id: next_id,
+            variant: None,
+            variant_alt: None,
+            variant_alt2: None,
+            variant_alt3: None,
+            variant_alt4: None,
+            variant_alt5: None,
+            text: trimmed_text.to_owned(),
+            mod_ranges: Vec::new(),
+        });
+        let set = ensure_active_item_set_mut(doc);
+        if let Some(existing) = set.slots.iter_mut().find(|s| s.name == trimmed_slot) {
+            existing.item_id = next_id;
+            existing.active = true;
+        } else {
+            set.slots.push(SlotAssignment {
+                name: trimmed_slot.to_owned(),
+                item_id: next_id,
+                active: true,
+            });
+        }
+        Ok(())
+    }
+
+    /// Clears `slot` in the active item set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, `slot` is empty, or the slot does not exist.
+    pub fn unequip_slot(&mut self, slot: &str) -> Result<(), AppError> {
+        let trimmed = slot.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::InvalidInput("item slot is empty".to_owned()));
+        }
+        let assignment = active_item_set_mut(self.active_build_mut()?)
+            .and_then(|set| set.slots.iter_mut().find(|s| s.name == trimmed))
+            .ok_or_else(|| not_found(format_args!("item slot {trimmed}")))?;
+        assignment.item_id = 0;
+        assignment.active = false;
+        Ok(())
+    }
+
+    /// Appends a new enabled skill group to the active skill set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported.
+    pub fn add_skill_group(
+        &mut self,
+        label: Option<String>,
+        slot: Option<String>,
+    ) -> Result<(), AppError> {
+        let set = ensure_active_skill_set_mut(self.active_build_mut()?);
+        set.groups.push(SkillGroup {
+            slot: trim_non_empty(slot),
+            enabled: true,
+            label: trim_non_empty(label),
+            source: None,
+            main_active_skill: 1,
+            include_in_full_dps: false,
+            gems: Vec::new(),
+        });
+        Ok(())
+    }
+
+    /// Removes a skill group from the active skill set and adjusts `main_socket_group`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or the group does not exist.
+    pub fn remove_skill_group(&mut self, group_index: usize) -> Result<(), AppError> {
+        let doc = self.active_build_mut()?;
+        let set = active_skill_set_mut(doc)
+            .filter(|set| group_index < set.groups.len())
+            .ok_or_else(|| not_found(format_args!("skill group {group_index}")))?;
+        set.groups.remove(group_index);
+        let group_count = set.groups.len();
+        let current = usize::try_from(doc.meta.main_socket_group.saturating_sub(1)).unwrap_or(0);
+        if group_count == 0 || group_index == current {
+            doc.meta.main_socket_group = 1;
+        } else if group_index < current {
+            doc.meta.main_socket_group = doc.meta.main_socket_group.saturating_sub(1).max(1);
+        }
+        Ok(())
+    }
+
+    /// Adds a gem to a skill group of the active skill set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, `name_spec` is empty, or the group does not exist.
+    pub fn add_gem(
+        &mut self,
+        group_index: usize,
+        name_spec: &str,
+        level: u32,
+        quality: u32,
+    ) -> Result<(), AppError> {
+        let trimmed = name_spec.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::InvalidInput("gem name is empty".to_owned()));
+        }
+        let game = self.active_build_ref()?.game;
+        let ids = self
+            .bundle(game)
+            .and_then(|bundle| bundle.data.gem_by_name(trimmed))
+            .map(|def| (def.id.clone(), def.granted_effect_id.clone()));
+        let group = active_skill_set_mut(self.active_build_mut()?)
+            .and_then(|set| set.groups.get_mut(group_index))
+            .ok_or_else(|| not_found(format_args!("skill group {group_index}")))?;
+        let (gem_id, skill_id) = match ids {
+            Some((gem, skill)) => (Some(gem), Some(skill)),
+            None => (None, None),
+        };
+        group.gems.push(GemSpec {
+            name_spec: trimmed.to_owned(),
+            skill_id,
+            gem_id,
+            level: Some(level.clamp(1, 40)),
+            quality: Some(quality.clamp(0, 100)),
+            enabled: true,
+            count: 1,
+            enable_global1: true,
+            ..GemSpec::default()
+        });
+        Ok(())
+    }
+
+    /// Sets whether a skill group is included in Full DPS.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or the group does not exist.
+    pub fn set_skill_group_full_dps(
+        &mut self,
+        group_index: usize,
+        include_in_full_dps: bool,
+    ) -> Result<(), AppError> {
+        let group = active_skill_set_mut(self.active_build_mut()?)
+            .and_then(|set| set.groups.get_mut(group_index))
+            .ok_or_else(|| not_found(format_args!("skill group {group_index}")))?;
+        group.include_in_full_dps = include_in_full_dps;
+        Ok(())
     }
 
     /// Enables or disables a skill group of the active skill set. Returns the new state.

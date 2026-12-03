@@ -39,6 +39,7 @@ interface GemView {
 
 interface SkillGroupView {
   readonly enabled: boolean;
+  readonly include_in_full_dps: boolean;
   readonly slot: string | null;
   readonly label: string | null;
   readonly gems: readonly GemView[];
@@ -75,6 +76,8 @@ interface BuildView {
   readonly class_name: string | null;
   readonly ascend_class_name: string | null;
   readonly level: number;
+  readonly bandit: string | null;
+  readonly main_socket_group: number;
   readonly evaluated: boolean;
   readonly warnings: readonly string[];
   readonly stats: StatMap;
@@ -116,6 +119,37 @@ interface TreeGraphView {
   readonly edges: readonly (readonly [number, number])[];
 }
 
+/** Stat delta for one headline stat when previewing a passive node toggle. */
+interface StatDelta {
+  readonly stat: string;
+  readonly before: number;
+  readonly after: number;
+  readonly delta: number;
+}
+
+/** Non-mutating stat preview for toggling one passive node. */
+interface NodeDiffPreview {
+  readonly node_id: number;
+  readonly allocated: boolean;
+  readonly deltas: readonly StatDelta[];
+}
+
+/** Parameters for `setBuildHeader`. */
+interface SetBuildHeaderInput {
+  readonly level: number;
+  readonly className: string;
+  readonly ascendancyName: string | null;
+  readonly bandit: string | null;
+}
+
+/** Parameters for `addGem`. */
+interface AddGemInput {
+  readonly groupIndex: number;
+  readonly nameSpec: string;
+  readonly level: number;
+  readonly quality: number;
+}
+
 /** Typed client for the Tauri commands. */
 interface IpcClient {
   getAppStatus: () => Promise<AppStatus>;
@@ -126,6 +160,15 @@ interface IpcClient {
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
   /** The edit commands return the updated build view, calculated again. */
   togglePassiveNode: (nodeId: number) => Promise<BuildView>;
+  previewNodeToggle: (nodeId: number) => Promise<NodeDiffPreview>;
+  setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
+  setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
+  equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
+  unequipSlot: (slot: string) => Promise<BuildView>;
+  addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
+  removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
+  addGem: (input: AddGemInput) => Promise<BuildView>;
+  setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
   toggleSkillGroup: (groupIndex: number) => Promise<BuildView>;
   toggleGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   setConfigInput: (name: string, value: ConfigValue) => Promise<BuildView>;
@@ -134,18 +177,24 @@ interface IpcClient {
 }
 
 export type {
+  AddGemInput,
   AppStatus,
   BuildImportSummary,
   BuildSummary,
   BuildView,
+  ConfigKind,
   ConfigValue,
   ConfigView,
   ExportedBuild,
   Game,
+  GameInfo,
   GemView,
   IpcClient,
   ItemView,
+  NodeDiffPreview,
+  SetBuildHeaderInput,
   SkillGroupView,
+  StatDelta,
   StatMap,
   TreeGraphView,
   TreeNodeKind,

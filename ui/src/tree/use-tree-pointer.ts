@@ -4,10 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Dispatch, MouseEvent as ReactMouseEvent, RefObject, SetStateAction } from "react";
 import type { Point, ViewTransform } from "./tree-geometry";
-import type { MouseEvent as ReactMouseEvent, WheelEvent as ReactWheelEvent } from "react";
 import { findNodeAt, panBy, zoomAt } from "./tree-geometry";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TreeNodeView } from "../backend/types";
 
 interface Hover {
@@ -24,25 +24,42 @@ interface TreePointer {
     readonly onMouseLeave: () => void;
     readonly onMouseMove: (event: CanvasMouseEvent) => void;
     readonly onMouseUp: (event: CanvasMouseEvent) => void;
-    readonly onWheel: (event: ReactWheelEvent<HTMLCanvasElement>) => void;
   };
 }
 
-const ZOOM_STEP = 1.15;
+const MAX_WHEEL_DELTA_PX = 240;
+const WHEEL_ZOOM_SENSITIVITY = 0.0018;
+const LINE_HEIGHT_PX = 24;
+const PAGE_HEIGHT_PX = 400;
 
 /** A press that moves farther than this many pixels is a drag, not a click. */
 const CLICK_SLOP = 4;
 
-function localPoint(event: CanvasMouseEvent): Point {
-  const rect = event.currentTarget.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+function localPointFrom(element: Element, clientX: number, clientY: number): Point {
+  const rect = element.getBoundingClientRect();
+  return { x: clientX - rect.left, y: clientY - rect.top };
 }
 
-function zoomFactor(deltaY: number): number {
-  if (deltaY < 0) {
-    return ZOOM_STEP;
+function localPoint(event: CanvasMouseEvent): Point {
+  return localPointFrom(event.currentTarget, event.clientX, event.clientY);
+}
+
+function normalizeWheelDeltaY(event: WheelEvent): number {
+  if (event.deltaMode === 1) {
+    return event.deltaY * LINE_HEIGHT_PX;
   }
-  return 1 / ZOOM_STEP;
+  if (event.deltaMode === 2) {
+    return event.deltaY * PAGE_HEIGHT_PX;
+  }
+  return event.deltaY;
+}
+
+function proportionalZoomFactor(event: WheelEvent): number {
+  const clamped = Math.max(
+    -MAX_WHEEL_DELTA_PX,
+    Math.min(MAX_WHEEL_DELTA_PX, normalizeWheelDeltaY(event)),
+  );
+  return Math.exp(-clamped * WHEEL_ZOOM_SENSITIVITY);
 }
 
 function isClick(from: Point, to: Point): boolean {
@@ -50,21 +67,54 @@ function isClick(from: Point, to: Point): boolean {
 }
 
 interface TreePointerOptions {
+  readonly canvasRef: RefObject<HTMLCanvasElement | null>;
   readonly nodes: readonly TreeNodeView[];
+  readonly fit: ViewTransform;
   readonly view: ViewTransform;
-  readonly setView: (view: ViewTransform) => void;
+  readonly setView: Dispatch<SetStateAction<ViewTransform | undefined>>;
   /** Called with the id of a node that the user clicks. */
   readonly onNodeClick: (nodeId: number) => void;
 }
 
 /**
- * Pan with a drag, zoom with the wheel, track the node under the pointer, and report a click on
- * a node. A drag does not click.
+ * Pan with a drag, zoom smoothly with a non-passive wheel listener, track the node under the
+ * pointer, and report a click on a node. A drag does not click.
  */
-function useTreePointer({ nodes, view, setView, onNodeClick }: TreePointerOptions): TreePointer {
+function useTreePointer({
+  canvasRef,
+  nodes,
+  fit,
+  view,
+  setView,
+  onNodeClick,
+}: TreePointerOptions): TreePointer {
   const dragFrom = useRef<Point | undefined>(undefined);
   const pressedAt = useRef<Point | undefined>(undefined);
+  const fitRef = useRef(fit);
   const [hover, setHover] = useState<Hover>();
+
+  useEffect(() => {
+    fitRef.current = fit;
+  }, [fit]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    function handleWheel(event: WheelEvent): void {
+      event.preventDefault();
+      if (event.deltaY === 0 || canvas === null) {
+        return;
+      }
+      const point = localPointFrom(canvas, event.clientX, event.clientY);
+      const factor = proportionalZoomFactor(event);
+      setView((prev) => zoomAt(prev ?? fitRef.current, factor, point));
+    }
+    if (canvas !== null) {
+      canvas.addEventListener("wheel", handleWheel, { passive: false });
+    }
+    return (): void => {
+      canvas?.removeEventListener("wheel", handleWheel);
+    };
+  }, [canvasRef, setView]);
 
   function onMouseMove(event: CanvasMouseEvent): void {
     const point = localPoint(event);
@@ -109,9 +159,6 @@ function useTreePointer({ nodes, view, setView, onNodeClick }: TreePointerOption
       },
       onMouseMove,
       onMouseUp,
-      onWheel: (event) => {
-        setView(zoomAt(view, zoomFactor(event.deltaY), localPoint(event)));
-      },
     },
     hover,
   };

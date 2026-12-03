@@ -1,0 +1,177 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import {
+  POE1_XML,
+  currentBuild,
+  importBuild,
+  loadData,
+  nodePoint,
+  openTab,
+  renderApp,
+} from "./test-support";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { App } from "../App";
+import { createElement } from "react";
+import { createMockClient } from "../backend/mock-backend";
+
+const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
+
+async function openLoadedBuild(xml = POE1_XML): Promise<Awaited<ReturnType<typeof renderApp>>> {
+  const client = await renderApp();
+  await loadData("PoE 1");
+  await loadData("PoE 2");
+  await importBuild(xml);
+  return client;
+}
+
+describe("workbench items, skills, header, and tree polish", () => {
+  it("edits character level, class, ascendancy, bandit, and main skill from header", async () => {
+    const client = await openLoadedBuild();
+
+    const level = screen.getByLabelText<HTMLInputElement>("Character level");
+    fireEvent.change(level, { target: { value: "95" } });
+    fireEvent.blur(level);
+    await screen.findByText("Marauder / Juggernaut · Lv 95");
+
+    fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Witch" } });
+    await screen.findByText("Witch · Lv 95");
+
+    fireEvent.change(screen.getByLabelText("Ascendancy"), { target: { value: "Occultist" } });
+    await screen.findByText("Witch / Occultist · Lv 95");
+
+    fireEvent.change(screen.getByLabelText("Bandit"), { target: { value: "Oak" } });
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.bandit).toBe("Oak");
+      expect(build.level).toBe(95);
+    });
+
+    await importBuild(POE2_XML);
+    expect(screen.queryByLabelText("Bandit")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Monk" } });
+    await screen.findByText("Monk · Lv 90");
+    fireEvent.change(screen.getByLabelText("Ascendancy"), { target: { value: "Invoker" } });
+    await screen.findByText("Monk / Invoker · Lv 90");
+  });
+
+  it("equips custom items and unequips slots on the Items tab", async () => {
+    const client = await openLoadedBuild();
+    openTab("Items");
+
+    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Belt" } });
+    fireEvent.change(screen.getByLabelText("Custom item text"), {
+      target: { value: "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.items.some((item) => item.slot === "Belt")).toBe(true);
+    });
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText("Item text").textContent).toContain("Titan Sash");
+    });
+    expect(screen.getByText("Life").parentElement?.textContent).toContain("4,300");
+
+    fireEvent.click(screen.getByRole("button", { name: "Unequip Belt" }));
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.items.some((item) => item.slot === "Belt")).toBe(false);
+    });
+    await vi.waitFor(() => {
+      expect(screen.getByText("Life").parentElement?.textContent).toContain("4,210");
+    });
+  });
+
+  it("adds skill groups, adds gems, toggles Full DPS, selects main skill, and deletes groups", async () => {
+    const client = await openLoadedBuild();
+    openTab("Skills");
+
+    fireEvent.change(screen.getByLabelText("New group label"), { target: { value: "Aura" } });
+    fireEvent.change(screen.getByLabelText("New group slot"), { target: { value: "Helmet" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
+    await screen.findByLabelText("Enable skill group Aura");
+
+    fireEvent.change(screen.getByLabelText("Gem name for Aura"), { target: { value: "Vitality" } });
+    fireEvent.change(screen.getByLabelText("Gem level for Aura"), { target: { value: "21" } });
+    fireEvent.change(screen.getByLabelText("Gem quality for Aura"), { target: { value: "20" } });
+    const addButtons = screen.getAllByRole("button", { name: "+ Add Gem" });
+    expect(addButtons).toHaveLength(2);
+    fireEvent.submit(screen.getByLabelText("Gem name for Aura"));
+    await screen.findByText("Vitality");
+
+    fireEvent.click(screen.getByLabelText("Include Aura in Full DPS"));
+    fireEvent.change(screen.getByLabelText("Main skill"), { target: { value: "2" } });
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.main_socket_group).toBe(2);
+      expect(build.skills[1]?.include_in_full_dps).toBe(true);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete skill group Aura" }));
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.skills).toHaveLength(1);
+      expect(build.main_socket_group).toBe(1);
+    });
+  });
+
+  it("shows debounced stat diff deltas when hovering a passive node", async () => {
+    await openLoadedBuild();
+    openTab("Tree");
+    const canvas = await screen.findByLabelText("Passive tree");
+
+    fireEvent.mouseMove(canvas, await nodePoint("keystone"));
+    const tooltip = await screen.findByRole("tooltip");
+    await vi.waitFor(() => {
+      expect(tooltip.textContent).toContain("Allocate:");
+      expect(tooltip.textContent).toContain("+10 Life");
+    });
+    expect(tooltip.querySelector(".diff-pos")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("refetches tree data when reloading game data for the same game", async () => {
+    const base = createMockClient();
+    const getTreeSpy = vi.spyOn(base, "getTreeViewportData");
+    render(createElement(App, { client: base }));
+    await screen.findByText("Game data: Not Loaded");
+
+    await loadData("PoE 1");
+    await vi.waitFor(() => {
+      expect(getTreeSpy.mock.calls).toStrictEqual([["poe1"]]);
+    });
+
+    fireEvent.change(screen.getByLabelText("PoE 1 data directory"), {
+      target: { value: "/other-data" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Load PoE 1 data" }));
+    await vi.waitFor(() => {
+      expect(getTreeSpy.mock.calls).toStrictEqual([["poe1"], ["poe1"]]);
+    });
+  });
+
+  it("observes container resize with ResizeObserver and handles non-passive wheel zoom", async () => {
+    const observe = vi.fn<() => void>();
+    const disconnect = vi.fn<() => void>();
+    class FakeResizeObserver {
+      public observe = observe;
+      public disconnect = disconnect;
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+
+    await openLoadedBuild();
+    openTab("Tree");
+    const canvas = await screen.findByLabelText("Passive tree");
+    expect(observe).toHaveBeenCalledWith(expect.any(HTMLElement));
+
+    const wheelEvent = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -100 });
+    canvas.dispatchEvent(wheelEvent);
+    expect(wheelEvent.defaultPrevented).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});

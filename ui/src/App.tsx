@@ -7,7 +7,7 @@
 import type { BuildView, Game, IpcClient } from "./backend/types";
 import { TABS, Workspace } from "./Workspace";
 import { useMemo, useState } from "react";
-import { Header } from "./Header";
+import { Header } from "./header/Header";
 import type { JSX } from "react";
 import { Sidebar } from "./Sidebar";
 import type { Tab } from "./Workspace";
@@ -39,6 +39,8 @@ function App({ client }: AppProps): JSX.Element {
     <div className="app-shell">
       <Header
         status={workbench.status}
+        build={build}
+        edits={workbench.edits}
         onSwitchGame={(next) => {
           void workbench.handleSwitchGame(next);
         }}

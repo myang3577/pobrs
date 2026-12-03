@@ -27,6 +27,8 @@ pub struct GemView {
 pub struct SkillGroupView {
     /// Whether the group is enabled.
     pub enabled: bool,
+    /// Whether the group counts toward Full DPS.
+    pub include_in_full_dps: bool,
     /// Item slot name.
     pub slot: Option<String>,
     /// User label.
@@ -80,6 +82,10 @@ pub struct BuildView {
     pub ascend_class_name: Option<String>,
     /// Character level.
     pub level: u32,
+    /// Bandit choice (`PoE` 1 only).
+    pub bandit: Option<String>,
+    /// 1-based main skill group index.
+    pub main_socket_group: u32,
     /// Whether the build was calculated. `false` when no game data is loaded.
     pub evaluated: bool,
     /// Messages about input that the calculation could not use.
@@ -123,6 +129,7 @@ fn gem_view(gem: &GemSpec) -> GemView {
 fn skill_group_view(group: &SkillGroup) -> SkillGroupView {
     SkillGroupView {
         enabled: group.enabled,
+        include_in_full_dps: group.include_in_full_dps,
         slot: group.slot.clone(),
         label: group.label.clone(),
         gems: group.gems.iter().map(gem_view).collect(),
@@ -204,6 +211,15 @@ fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
         .map_or_default(|spec| spec.nodes.clone())
 }
 
+fn active_config_bandit(doc: &BuildDocument) -> Option<String> {
+    active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id).and_then(|set| {
+        set.inputs.iter().find_map(|input| match input {
+            ConfigInput::Text { name, value } if name == "bandit" => Some(value.clone()),
+            _ => None,
+        })
+    })
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated.
 #[must_use]
 pub(crate) fn build_view(doc: &BuildDocument, output: Option<UnifiedCalcOutput>) -> BuildView {
@@ -216,6 +232,12 @@ pub(crate) fn build_view(doc: &BuildDocument, output: Option<UnifiedCalcOutput>)
         class_name: doc.meta.class_name.clone(),
         ascend_class_name: doc.meta.ascend_class_name.clone(),
         level: doc.meta.level,
+        bandit: doc
+            .meta
+            .bandit
+            .clone()
+            .or_else(|| active_config_bandit(doc)),
+        main_socket_group: doc.meta.main_socket_group,
         evaluated,
         warnings,
         stats,

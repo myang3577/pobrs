@@ -4,21 +4,44 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop */
 
-import type { BuildView } from "../backend/types";
-import { ItemList } from "./ItemList";
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+
+import type { BuildView, Game } from "../backend/types";
+import type { BuildEdits } from "../state/use-build-edits";
+import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
+import { ItemList } from "./items/ItemList";
 import type { JSX } from "react";
 import { useState } from "react";
 
-/** Equipped items of the active item set with a raw text preview. */
-function ItemsTab({ build }: { readonly build: BuildView | undefined }): JSX.Element {
+interface ItemsTabProps {
+  readonly build: BuildView | undefined;
+  readonly game: Game;
+  readonly edits: BuildEdits;
+}
+
+/** Equipped items of the active item set with raw text preview, paste-equip, and unequip. */
+function ItemsTab({ build, game, edits }: ItemsTabProps): JSX.Element {
   const items = build?.items ?? [];
   const [slot, setSlot] = useState("");
   const selected = items.find((item) => item.slot === slot) ?? items[0];
   return (
-    <section aria-label="Items" className="tab-panel items-panel">
+    <section aria-label="Items" className="tab-panel">
+      <EquipCustomItemForm
+        game={game}
+        canEdit={build !== undefined}
+        onEquip={edits.handleEquipCustomItem}
+        onEquipped={setSlot}
+      />
       {items.length === 0 && <p className="muted">No items equipped.</p>}
-      <ItemList items={items} selected={selected} onSelect={setSlot} />
-      {selected !== undefined && <pre aria-label="Item text">{selected.raw}</pre>}
+      <div className="items-panel">
+        <ItemList
+          items={items}
+          selected={selected}
+          onSelect={setSlot}
+          onUnequip={edits.handleUnequipSlot}
+        />
+        {selected !== undefined && <pre aria-label="Item text">{selected.raw}</pre>}
+      </div>
     </section>
   );
 }

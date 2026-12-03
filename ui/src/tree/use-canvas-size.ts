@@ -10,23 +10,57 @@ import type { Size } from "./tree-geometry";
 
 const DEFAULT_SIZE: Size = { height: 600, width: 800 };
 
-/** Tracks the CSS size of a canvas. It falls back to a default where layout does not exist. */
-function useCanvasSize(canvas: RefObject<HTMLCanvasElement | null>): Size {
+function observeElement(
+  element: HTMLElement | null,
+  applySize: (width: number, height: number) => void,
+  measure: () => void,
+): (() => void) | undefined {
+  if (element === null || typeof ResizeObserver === "undefined") {
+    return undefined;
+  }
+  const observer = new ResizeObserver((entries) => {
+    const [entry] = entries;
+    if (entry !== undefined && entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+      applySize(entry.contentRect.width, entry.contentRect.height);
+      return;
+    }
+    measure();
+  });
+  observer.observe(element);
+  return (): void => {
+    observer.disconnect();
+  };
+}
+
+/** Tracks the CSS size of the canvas container using `ResizeObserver` with a safe fallback. */
+function useCanvasSize(container: RefObject<HTMLElement | null>): Size {
   const [size, setSize] = useState<Size>(DEFAULT_SIZE);
   useEffect(() => {
+    function applySize(width: number, height: number): void {
+      if (width > 0 && height > 0) {
+        setSize((prev) => {
+          if (prev.width === width && prev.height === height) {
+            return prev;
+          }
+          return { height, width };
+        });
+      }
+    }
     function measure(): void {
-      const element = canvas.current;
-      if (element !== null && element.clientWidth > 0 && element.clientHeight > 0) {
-        setSize({ height: element.clientHeight, width: element.clientWidth });
+      const element = container.current;
+      if (element !== null) {
+        applySize(element.clientWidth, element.clientHeight);
       }
     }
     const frame = requestAnimationFrame(measure);
     window.addEventListener("resize", measure);
+    const disconnect = observeElement(container.current, applySize, measure);
     return (): void => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
+      disconnect?.();
     };
-  }, [canvas]);
+  }, [container]);
   return size;
 }
 

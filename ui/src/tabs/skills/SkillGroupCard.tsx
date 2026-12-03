@@ -7,10 +7,11 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { GemView, SkillGroupView } from "../backend/types";
+import type { AddGemInput, GemView, SkillGroupView } from "../../backend/types";
+import { AddGemForm } from "./AddGemForm";
 import type { JSX } from "react";
-import { statusBadge } from "../status-badge";
-import { withKeys } from "./with-keys";
+import { statusBadge } from "../../status-badge";
+import { withKeys } from "../with-keys";
 
 function gemText(gem: GemView): string {
   const parts = [`Lv ${gem.level ?? "?"}`, `Q${gem.quality ?? 0}`];
@@ -29,32 +30,63 @@ interface SkillGroupCardProps {
   readonly groupIndex: number;
   readonly onToggleGroup: (groupIndex: number) => Promise<void>;
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<void>;
+  readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<void>;
+  readonly onRemoveGroup: (groupIndex: number) => Promise<void>;
+  readonly onAddGem: (input: AddGemInput) => Promise<void>;
 }
 
-/** One skill group with its gems. A checkbox enables or disables the group or a gem. */
+/** One skill group with its gems, Full DPS toggle, Delete Group, and inline Add Gem form. */
 function SkillGroupCard({
   group,
   groupIndex,
   onToggleGroup,
   onToggleGem,
+  onSetFullDps,
+  onRemoveGroup,
+  onAddGem,
 }: SkillGroupCardProps): JSX.Element {
   const badge = statusBadge(group.enabled, "Enabled", "Disabled");
+  const title = groupTitle(group);
   return (
     <article className={`skill-group ${badge.className}`}>
-      <h3>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={group.enabled}
-            aria-label={`Enable skill group ${groupTitle(group)}`}
-            onChange={() => {
-              void onToggleGroup(groupIndex);
+      <div className="skill-group-header">
+        <h3>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={group.enabled}
+              aria-label={`Enable skill group ${title}`}
+              onChange={() => {
+                void onToggleGroup(groupIndex);
+              }}
+            />{" "}
+            {title}
+          </label>
+          <span className={`badge ${badge.className}`}>{badge.label}</span>
+        </h3>
+        <div className="skill-group-actions">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={group.include_in_full_dps}
+              aria-label={`Include ${title} in Full DPS`}
+              onChange={(event) => {
+                void onSetFullDps(groupIndex, event.target.checked);
+              }}
+            />
+            Include in Full DPS
+          </label>
+          <button
+            type="button"
+            aria-label={`Delete skill group ${title}`}
+            onClick={() => {
+              void onRemoveGroup(groupIndex);
             }}
-          />{" "}
-          {groupTitle(group)}
-        </label>
-        <span className={`badge ${badge.className}`}>{badge.label}</span>
-      </h3>
+          >
+            Delete Group
+          </button>
+        </div>
+      </div>
       <p className="muted">Slot: {group.slot ?? "None"}</p>
       <ul>
         {withKeys(group.gems, (gem) => gem.name_spec).map(({ key, item: gem }, gemIndex) => (
@@ -75,6 +107,7 @@ function SkillGroupCard({
           </li>
         ))}
       </ul>
+      <AddGemForm groupIndex={groupIndex} groupTitle={title} onAddGem={onAddGem} />
     </article>
   );
 }

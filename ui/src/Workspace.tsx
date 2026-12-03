@@ -37,16 +37,30 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       onLoadData={workbench.handleLoadData}
     />
   ),
-  Items: ({ build }) => <ItemsTab build={build} />,
+  Items: ({ build, workbench }) => (
+    <ItemsTab
+      build={build}
+      game={workbench.status?.active_game ?? "poe1"}
+      edits={workbench.edits}
+    />
+  ),
   Notes: ({ build, workbench }) => <NotesTab build={build} edits={workbench.edits} />,
-  Skills: ({ build, workbench }) => <SkillsTab build={build} edits={workbench.edits} />,
+  Skills: ({ build, workbench }) => (
+    <SkillsTab
+      build={build}
+      game={workbench.status?.active_game ?? "poe1"}
+      edits={workbench.edits}
+    />
+  ),
   Tree: ({ build, workbench }) => (
     <TreeTab
       tree={workbench.tree}
       allocated={build?.allocated_nodes ?? []}
+      hasBuild={build !== undefined}
       onToggleNode={(nodeId) => {
         void workbench.edits.handleToggleNode(nodeId);
       }}
+      onPreviewNode={workbench.edits.handlePreviewNode}
     />
   ),
 };

@@ -48,6 +48,88 @@ impl UnifiedCalcOutput {
     }
 }
 
+/// Key stats reported in passive node hover diff previews.
+const DIFF_STATS: &[&str] = &[
+    "TotalDPS",
+    "CombinedDPS",
+    "Life",
+    "EnergyShield",
+    "Mana",
+    "Spirit",
+    "Armour",
+    "Evasion",
+    "TotalEHP",
+    "Str",
+    "Dex",
+    "Int",
+    "FireResist",
+    "ColdResist",
+    "LightningResist",
+    "ChaosResist",
+    "BlockChance",
+    "SpellBlockChance",
+    "SpellSuppressionChance",
+    "MovementSpeedMod",
+];
+
+/// Change in one calculated stat when previewing a passive node toggle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StatDelta {
+    /// Stat name, for example `Life` or `TotalDPS`.
+    pub stat: String,
+    /// Value before toggling the node.
+    pub before: f64,
+    /// Value after toggling the node.
+    pub after: f64,
+    /// Difference `after - before`.
+    pub delta: f64,
+}
+
+/// Non-mutating stat preview for toggling one passive node.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NodeDiffPreview {
+    /// Passive node ID being previewed.
+    pub node_id: u32,
+    /// Whether the node would be allocated (`true`) or unallocated (`false`) after toggling.
+    pub allocated: bool,
+    /// Non-zero changes across key headline stats.
+    pub deltas: Vec<StatDelta>,
+}
+
+/// Computes non-zero headline stat changes between two calculation outputs.
+#[must_use]
+pub(crate) fn diff_outputs(
+    node_id: u32,
+    allocated: bool,
+    before: &UnifiedCalcOutput,
+    after: &UnifiedCalcOutput,
+) -> NodeDiffPreview {
+    let deltas = DIFF_STATS
+        .iter()
+        .filter_map(|&key| {
+            let prev = before.stat(key).filter(|v| v.is_finite());
+            let next = after.stat(key).filter(|v| v.is_finite());
+            if prev.is_none() && next.is_none() {
+                return None;
+            }
+            let prev_val = prev.unwrap_or(0.0);
+            let next_val = next.unwrap_or(0.0);
+            let delta = next_val - prev_val;
+            (delta.abs() > 1e-6).then(|| StatDelta {
+                stat: key.to_owned(),
+                before: prev_val,
+                after: next_val,
+                delta,
+            })
+        })
+        .collect();
+    NodeDiffPreview {
+        node_id,
+        allocated,
+        deltas,
+    }
+}
+
 /// Returns the active tree spec, matching the engine's 1-based `activeSpec` fallback.
 pub(crate) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
     let index = usize::try_from(doc.active_spec)
