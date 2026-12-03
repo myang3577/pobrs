@@ -45,6 +45,10 @@ fn tree() -> Result<PassiveTreeData, String> {
             node(10, "Life To Shield", &["50% of Maximum Life Converted to Energy Shield"]),
             node(11, "Eldritch Battery", &["Convert 100% of maximum Energy Shield to maximum Mana"]),
             node(12, "Body Shield", &["50% increased Energy Shield from Equipped Body Armour"]),
+            node(14, "Catlike Agility", &[
+                "25% increased Evasion Rating",
+                "40% increased Evasion Rating if you've Dodge Rolled Recently",
+            ]),
             switchable_node(),
         ]
     });
@@ -178,6 +182,16 @@ fn resistances_cap_and_overcap() -> Result<(), String> {
     assert_eq!(num(&out, "ColdResistTotal"), 90.0);
     assert_eq!(num(&out, "ColdResistOverCap"), 15.0);
     assert_eq!(num(&out, "FireResistOverCap"), 5.0);
+    Ok(())
+}
+
+#[test]
+fn tree_evasion_total_ignores_conditions_set_by_the_config() -> Result<(), String> {
+    // Upstream sets the config conditions as `Config` flags, which a `Tree` source query skips.
+    let config =
+        format!("{NO_QUESTS}<Input name=\"conditionDodgeRolledRecently\" boolean=\"true\"/>");
+    let out = run_with_constants(&build(1, "1,14", "", "", &config)?)?;
+    assert_eq!(num(&out, "Spec:EvasionInc"), 25.0);
     Ok(())
 }
 
