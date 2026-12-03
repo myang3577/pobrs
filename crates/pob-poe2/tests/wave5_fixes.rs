@@ -1,5 +1,5 @@
-//! Regression tests for the `rev-phase4-wave5` `PoE` 2 findings, the real-build parser rules, and
-//! the charge and defence output blocks.
+//! Regression tests for the `rev-phase4-wave5` `PoE` 2 findings, the real-build parser rules, the
+//! charge and defence output blocks, recovery and recoup, taken-hit outputs, and skill costs.
 
 mod common;
 
@@ -11,7 +11,7 @@ use pob_data_gen::{
 };
 use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
 use pob_poe2::mod_parser::parse_mod;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// Runs a one-node Sorceress build with `config` inputs and `items` XML.
 fn run(items: &str, config: &str) -> Result<CalcOutput, String> {
@@ -270,5 +270,205 @@ fn w5_2_shock_minimum_needs_the_shocked_condition() -> Result<(), String> {
     };
     assert!((hit(false)? - 100.0).abs() < 1e-6);
     assert!(hit(true)? > 100.0);
+    Ok(())
+}
+
+/// Evaluates a one-node Sorceress build with `lines` as custom modifiers.
+fn eval_lines(skills: &Value, skill_block: &str, lines: &[&str]) -> Result<CalcOutput, String> {
+    let config = format!(
+        r#"<Input name="customMods" string="{}"/>"#,
+        lines.join("&#10;")
+    );
+    eval_simple(skills, skill_block, &config)
+}
+
+fn assert_close(actual: f64, expected: f64, what: &str) {
+    assert!(
+        (actual - expected).abs() < 1e-6 * expected.abs().max(1.0),
+        "{what}: expected {expected}, got {actual}"
+    );
+}
+
+#[test]
+fn regeneration_recovery_and_leech_caps() -> Result<(), String> {
+    let out = eval_lines(
+        &json!([]),
+        "",
+        &[
+            "Regenerate 5 Life per second",
+            "20% increased Life Regeneration rate",
+        ],
+    )?;
+    let life = num(&out, "Life")?;
+    assert_close(num(&out, "LifeRegen")?, 6.0, "LifeRegen");
+    assert_close(num(&out, "LifeRegenInc")?, 20.0, "LifeRegenInc");
+    assert_close(num(&out, "LifeRegenRecovery")?, 6.0, "LifeRegenRecovery");
+    assert_close(
+        num(&out, "LifeRegenPercent")?,
+        (6.0 / life * 1000.0).round() / 10.0,
+        "LifeRegenPercent",
+    );
+    assert_close(num(&out, "LifeDegen")?, 0.0, "LifeDegen");
+    assert_close(
+        num(&out, "ManaRecoveryRateMod")?,
+        1.0,
+        "ManaRecoveryRateMod",
+    );
+    assert_close(num(&out, "MaxLifeLeechRatePercent")?, 20.0, "leech percent");
+    assert_close(
+        num(&out, "MaxLifeLeechRate")?,
+        life * 0.2,
+        "MaxLifeLeechRate",
+    );
+    assert_close(
+        num(&out, "MaxLifeLeechInstance")?,
+        life * 0.1,
+        "MaxLifeLeechInstance",
+    );
+    let mana = num(&out, "Mana")?;
+    assert_close(
+        num(&out, "MaxManaLeechRate")?,
+        mana * 0.2,
+        "MaxManaLeechRate",
+    );
+    Ok(())
+}
+
+#[test]
+fn energy_shield_recharge_delay_and_flags() -> Result<(), String> {
+    let out = eval_lines(
+        &json!([]),
+        "",
+        &["25% faster start of Energy Shield Recharge"],
+    )?;
+    assert_close(num(&out, "EnergyShieldRechargeDelay")?, 4.0 / 1.25, "delay");
+    assert_eq!(
+        out.flag("EnergyShieldRechargeAppliesToEnergyShield"),
+        Some(true)
+    );
+    // Upstream leaves the life flag unset when it is false.
+    assert_eq!(out.flag("EnergyShieldRechargeAppliesToLife"), None);
+
+    let out = eval_lines(&json!([]), "", &["Cannot Recharge Energy Shield"])?;
+    assert_eq!(
+        out.flag("EnergyShieldRechargeAppliesToEnergyShield"),
+        Some(false)
+    );
+    assert!(out.number("EnergyShieldRechargeDelay").is_none());
+    Ok(())
+}
+
+#[test]
+fn recoup_scales_with_the_recovery_rate() -> Result<(), String> {
+    let out = eval_lines(
+        &json!([]),
+        "",
+        &[
+            "10% of Damage taken Recouped as Energy Shield",
+            "10% of Fire Damage taken Recouped as Life",
+            "10% increased Energy Shield Recovery rate",
+        ],
+    )?;
+    assert_close(num(&out, "EnergyShieldRecoveryRateMod")?, 1.1, "rate mod");
+    assert_close(num(&out, "EnergyShieldRecoup")?, 11.0, "EnergyShieldRecoup");
+    assert_close(num(&out, "FireLifeRecoup")?, 10.0, "FireLifeRecoup");
+    assert_close(num(&out, "ColdLifeRecoup")?, 0.0, "ColdLifeRecoup");
+    assert_close(num(&out, "anyRecoup")?, 21.0, "anyRecoup");
+    Ok(())
+}
+
+#[test]
+fn taken_hit_matches_taken_damage_times_base_multiplier() -> Result<(), String> {
+    let out = eval_lines(
+        &json!([]),
+        "",
+        &[
+            "15% increased Damage taken",
+            "30% of Fire Damage taken as Cold Damage",
+        ],
+    )?;
+    let mut total = 0.0;
+    for kind in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
+        let damage = num(&out, &format!("{kind}TakenDamage"))?;
+        let hit = num(&out, &format!("{kind}TakenHit"))?;
+        let base = num(&out, &format!("{kind}BaseTakenHitMult"))?;
+        assert_close(hit, damage * base, &format!("{kind}TakenHit"));
+        assert_close(
+            num(&out, &format!("{kind}AfterReductionTakenHitMulti"))?,
+            1.15,
+            kind,
+        );
+        total += hit;
+    }
+    assert_close(num(&out, "totalTakenHit")?, total, "totalTakenHit");
+    assert_close(num(&out, "AttackTakenHitMult")?, 1.15, "AttackTakenHitMult");
+    let fire = num(&out, "FireEnemyDamage")?;
+    assert_close(num(&out, "FireTakenDamage")?, fire * 0.7, "FireTakenDamage");
+    let cold = num(&out, "ColdEnemyDamage")?;
+    assert_close(
+        num(&out, "ColdTakenDamage")?,
+        cold + fire * 0.3,
+        "ColdTakenDamage",
+    );
+    assert_close(
+        num(&out, "totalTakenDamage")?,
+        num(&out, "totalEnemyDamage")?,
+        "total damage is conserved",
+    );
+    Ok(())
+}
+
+#[test]
+fn damage_over_time_multiplier_uses_resistance_and_taken_modifiers() -> Result<(), String> {
+    let out = eval_lines(&json!([]), "", &["15% increased Damage taken"])?;
+    let resist = num(&out, "FireResist")?;
+    assert_close(
+        num(&out, "FireTakenDotMult")?,
+        (1.0 - resist / 100.0) * 1.15,
+        "FireTakenDotMult",
+    );
+    assert_close(
+        num(&out, "FireDotEHP")?,
+        num(&out, "FireTotalPool")? / num(&out, "FireTakenDotMult")?,
+        "FireDotEHP",
+    );
+    Ok(())
+}
+
+#[test]
+fn skill_costs_and_cost_per_second() -> Result<(), String> {
+    let mut spell = fire_spell("CostSpell", 10.0, 20.0);
+    spell["levels"][0]["cost"] = json!({ "Mana": 20.0 });
+    let skills = json!([spell]);
+    let out = eval_lines(&skills, &gem_slot("CostSpell", false), &[])?;
+    assert_eq!(out.flag("ManaHasCost"), Some(true));
+    assert_eq!(out.flag("LifeHasCost"), Some(false));
+    assert_close(num(&out, "ManaCost")?, 20.0, "ManaCost");
+    assert_close(num(&out, "ManaCostRaw")?, 20.0, "ManaCostRaw");
+    assert_close(
+        num(&out, "ManaPerSecondCost")?,
+        20.0 * num(&out, "Speed")?,
+        "ManaPerSecondCost",
+    );
+    assert_eq!(out.flag("ManaPerSecondHasCost"), Some(true));
+    assert_close(
+        num(&out, "ManaCostPayablePool")?,
+        num(&out, "ManaUnreserved")?,
+        "pool",
+    );
+    Ok(())
+}
+
+#[test]
+fn burst_outputs_default_to_one_hit() -> Result<(), String> {
+    let skills = json!([fire_spell("BurstSpell", 10.0, 20.0)]);
+    let out = eval_lines(&skills, &gem_slot("BurstSpell", false), &[])?;
+    assert_close(num(&out, "AverageBurstHits")?, 1.0, "AverageBurstHits");
+    assert_close(
+        num(&out, "AverageBurstDamage")?,
+        num(&out, "AverageDamage")?,
+        "AverageBurstDamage",
+    );
+    assert_eq!(out.flag("ShowBurst"), Some(false));
     Ok(())
 }

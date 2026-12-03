@@ -138,6 +138,36 @@ fn parse_shock_minimum(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses `#% of [<type>|elemental] damage taken recouped as <resource>[, ...]`
+/// (`ModParser.lua:441`).
+fn parse_recoup(lower: &str) -> Option<ParseResult> {
+    let (num, rest) = lower.split_once("% of ")?;
+    let (kind, resources) = rest.split_once("damage taken recouped as ")?;
+    let sources: Vec<&str> = match kind.trim() {
+        "" => vec![""],
+        "elemental" => vec!["Lightning", "Cold", "Fire"],
+        other => vec![damage_type_name(other)?],
+    };
+    let resources = resources.replace(", ", " and ");
+    let mut mods = Vec::new();
+    for resource in resources.split(" and ") {
+        let name = match resource.trim() {
+            "life" => "Life",
+            "mana" => "Mana",
+            "energy shield" => "EnergyShield",
+            _ => return None,
+        };
+        for source in &sources {
+            mods.push(Mod::number(
+                &format!("{source}{name}Recoup"),
+                ModType::Base,
+                number(num)?,
+            ));
+        }
+    }
+    Some(parsed(mods))
+}
+
 /// Parses the lines of the real-build parser gaps. Returns `None` for other lines.
 pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
     parse_gain_as_extra(lower)
@@ -147,4 +177,5 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_aura_magnitudes(lower))
         .or_else(|| parse_flask_life_recovery(lower))
         .or_else(|| parse_shock_minimum(lower))
+        .or_else(|| parse_recoup(lower))
 }

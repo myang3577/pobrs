@@ -1,15 +1,20 @@
 //! Evasion, damage reduction, maximum hit, and effective hit pool (`CalcDefence.lua`).
 
 mod avoidance;
+mod hitpool;
 mod misc;
 mod pools;
+mod recovery;
+mod taken;
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use self::avoidance::{deflection, evasion};
+pub(super) use self::hitpool::reservations as calculate_reservations;
 pub(super) use self::misc::emit_misc_defence;
 use self::pools::{effective_pool, max_hit_for_type, number_of_hits_to_die, pools_info};
+pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
 
@@ -205,35 +210,6 @@ fn taken_as_matrix(env: &Env) -> [[f64; TYPE_COUNT]; TYPE_COUNT] {
     matrix
 }
 
-fn applied_armour_for(env: &Env, out: &CalcOutput, index: usize) -> f64 {
-    let c = cfg();
-    let name = TYPE_NAMES[index];
-    if env
-        .db
-        .flag(&[&format!("ArmourDoesNotApplyTo{name}DamageTaken")], &c)
-    {
-        return 0.0;
-    }
-    let mut pct = env.db.sum(
-        ModType::Base,
-        &[&format!("ArmourAppliesTo{name}DamageTaken")],
-        &c,
-    );
-    if is_ele(index)
-        && !env
-            .db
-            .flag(&["ArmourDoesNotApplyToElementalDamageTaken"], &c)
-    {
-        pct += env
-            .db
-            .sum(ModType::Base, &["ArmourAppliesToElementalDamageTaken"], &c);
-    }
-    if index == 0 {
-        pct += 100.0;
-    }
-    number(out, "Armour") * pct.max(0.0) / 100.0
-}
-
 fn resist_and_taken_mult(
     env: &Env,
     out: &CalcOutput,
@@ -290,7 +266,7 @@ fn mitigation_of(
 ) -> Mitigation {
     let c = cfg();
     let name = TYPE_NAMES[index];
-    let applied_armour = applied_armour_for(env, out, index);
+    let applied_armour = taken::applied_defence(env, out, index);
     let cap = env.misc("DamageReductionCap", 90.0);
     let global_max = env.db.max_val(&["DamageReductionMax"], &c).unwrap_or(cap);
     let max_reduction = env
@@ -367,11 +343,18 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
 
     let (damages, default_pen) = enemy_damages(env, constants);
     let enemy_dmg_mult: [f64; TYPE_COUNT] = std::array::from_fn(|idx| enemy_damage_mult(env, idx));
-    let overwhelm = env.config.number("enemyPhysicalOverwhelm").unwrap_or(0.0);
+    let overwhelm = taken::enemy_overwhelm(env, 0);
+    let enemy_input = taken::EnemyInput {
+        damages,
+        default_pen,
+        crit_effect,
+        damage_mult: enemy_dmg_mult,
+    };
+    let enemy_damage = taken::enemy_damage(env, &enemy_input, out);
     let matrix = taken_as_matrix(env);
     let mut converted = [0.0; TYPE_COUNT];
     for src in 0..TYPE_COUNT {
-        let inc = damages[src] * enemy_dmg_mult[src] * crit_effect;
+        let inc = enemy_damage[src];
         for dst in 0..TYPE_COUNT {
             converted[dst] += inc * matrix[src][dst];
         }
@@ -401,6 +384,9 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         mits[dst] = m;
     }
 
+    taken::taken_multipliers(env, out);
+    taken::taken_hits(env, out, &converted);
+    hitpool::calculate(env, out);
     misc::stun_avoid_chance(env, out, taken_dmg.iter().sum());
     let pools = pools_info(env, out);
     for src in 0..TYPE_COUNT {

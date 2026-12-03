@@ -18,9 +18,6 @@ const ACCURACY_PER_DEX: f64 = 6.0;
 const LIFE_PER_STR: f64 = 2.0;
 /// Mana per intelligence.
 const MANA_PER_INT: f64 = 2.0;
-/// Energy shield recharge per second, as a fraction of the maximum
-/// (`data.misc.EnergyShieldRechargeBase`).
-const ES_RECHARGE_BASE: f64 = 0.125;
 /// Highest reduction of action speed by Temporal Chains in percent
 /// (`data.misc.TemporalChainsEffectCap`).
 const TEMPORAL_CHAINS_CAP: f64 = 75.0;
@@ -71,8 +68,21 @@ pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     block(env, out);
     movement(env, out);
     super::config::apply_arcane_surge(env);
-    regeneration(env, out);
-    recharge(env, out);
+    ward(env, out);
+}
+
+/// Runic ward: the global base value with its increases (`Ward`, `Gear:Ward`).
+fn ward(env: &Env, out: &mut CalcOutput) {
+    let c = cfg();
+    let mut names = vec!["Ward", "Defences"];
+    if env.db.flag(&["EnergyShieldToWard"], &c) {
+        names.push("EnergyShield");
+    }
+    let base = env.db.sum(ModType::Base, &["Ward"], &c);
+    let inc = env.db.sum(ModType::Inc, &names, &c);
+    let more = env.db.more(&["Ward", "Defences"], &c);
+    out.set("Ward", round(base * (1.0 + inc / 100.0) * more).max(0.0));
+    out.set("Gear:Ward", 0.0);
 }
 
 /// `EnergyShieldOn<slot>` of armour items, for `per Item Energy Shield on Equipped Body Armour`.
@@ -280,6 +290,11 @@ fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: 
     }
     let energy_shield = out.number("EnergyShield").unwrap_or(0.0);
     out.set("MaximumEnergyShield", energy_shield);
+    let armour_defense = env.db.max_val(&["ArmourDefense"], &c).unwrap_or(0.0) / 100.0;
+    out.set("ArmourDefense", armour_defense);
+    if armour_defense > 0.0 {
+        out.set("RawArmourDefense", (1.0 + armour_defense) * 100.0);
+    }
     if env.db.flag(&["CannotHaveES"], &c) {
         out.set("EnergyShield", 0.0);
     }
@@ -454,55 +469,4 @@ fn movement(env: &Env, out: &mut CalcOutput) {
         "EffectiveMovementSpeedMod",
         round_to(speed * action_speed, 3),
     );
-}
-
-/// Life, mana, and energy shield regeneration and recharge.
-fn regeneration(env: &Env, out: &mut CalcOutput) {
-    let c = cfg();
-    for res in ["Mana", "Life"] {
-        let pool = out.number(res).unwrap_or(0.0);
-        let regen_name = format!("{res}Regen");
-        let percent_name = format!("{res}RegenPercent");
-        let rate_names = [regen_name.as_str(), &format!("{res}RecoveryRate")];
-        let regen = if env
-            .db
-            .flag(&[&format!("No{res}Regen"), &format!("CannotGain{res}")], &c)
-        {
-            0.0
-        } else {
-            let base = env.db.sum(ModType::Base, &[&regen_name], &c)
-                + pool * env.db.sum(ModType::Base, &[&percent_name], &c) / 100.0;
-            base * modifier(env, &rate_names)
-        };
-        out.set(&regen_name, (regen * 10.0).round() / 10.0);
-    }
-}
-
-/// Energy shield recharge, or life recharge when life takes its place (`CalcDefence.lua`).
-fn recharge(env: &Env, out: &mut CalcOutput) {
-    let c = cfg();
-    let to_life = env.db.flag(&["EnergyShieldRechargeAppliesToLife"], &c)
-        && !env.db.flag(&["CannotRecoverLifeOutsideLeech"], &c);
-    let to_energy_shield = !(to_life
-        || env
-            .db
-            .flag(&["NoEnergyShieldRecharge", "CannotGainEnergyShield"], &c));
-    let energy_shield_rate = modifier(env, &["EnergyShieldRecoveryRate"]);
-    let life_rate = modifier(env, &["LifeRecoveryRate"]);
-    out.set("EnergyShieldRecoveryRateMod", energy_shield_rate);
-    out.set("LifeRecoveryRateMod", life_rate);
-    let per_second = env.misc("EnergyShieldRechargeBase", ES_RECHARGE_BASE)
-        * modifier(env, &["EnergyShieldRecharge"]);
-    if to_life {
-        let pool = out.number("Life").unwrap_or(0.0);
-        out.set("LifeRecharge", round_to(pool * per_second * life_rate, 1));
-    } else if to_energy_shield {
-        let pool = out.number("EnergyShield").unwrap_or(0.0);
-        out.set(
-            "EnergyShieldRecharge",
-            round_to(pool * per_second * energy_shield_rate, 1),
-        );
-    } else {
-        out.set("EnergyShieldRecharge", 0.0);
-    }
 }

@@ -4,6 +4,8 @@
 
 mod accuracy;
 mod ailments;
+mod burst;
+mod costs;
 mod dot;
 mod full_dps;
 mod mechanics;
@@ -362,6 +364,35 @@ fn prepare_skill_setup<'a>(
     (base_db, setup, level)
 }
 
+/// Sets the repeat, burst, and cost outputs of the main skill.
+fn record_burst_and_costs(
+    o: &mut CalcOutput,
+    db: &ModDB<'_>,
+    setup: &SkillSetup,
+    level_def: Option<&SkillLevelDef>,
+    passes: &[HandResult],
+    comb: &CombinedHandStats,
+) {
+    burst::record(
+        &burst::BurstInput {
+            db,
+            cfg: &passes[0].cfg,
+            types: &setup.types,
+            data: &setup.data,
+            average_damage: comb.average_damage,
+        },
+        o,
+    );
+    let cost_input = costs::CostInput {
+        db,
+        cfg: &passes[0].cfg,
+        gem_cost: level_def.map(|l| &l.cost),
+        speed: comb.speed,
+        cooldown: passes[0].cooldown,
+    };
+    costs::calculate(&cost_input, o);
+}
+
 fn evaluate_skill(
     env: &Env,
     main: &MainSkill<'_>,
@@ -442,6 +473,7 @@ fn evaluate_skill(
 
     if let Some(o) = out.as_deref_mut() {
         record_hand_outputs(o, &base_db, &passes, &comb, is_attack);
+        record_burst_and_costs(o, &base_db, &setup, level_def, &passes, &comb);
     }
 
     let dot_inputs = DotPassInputs {
