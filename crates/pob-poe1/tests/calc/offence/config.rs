@@ -156,3 +156,59 @@ fn time_spent_stationary_enables_stationary_modifiers() -> TestResult {
     assert_eq!(stationary - moving, 100.0);
     Ok(())
 }
+
+/// Average hit of a sword attack that adds 100 fire, cold, and physical damage. The enemy has no
+/// resistances or armour, and 30 percent physical damage reduction.
+fn average_hit(config: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
+    let custom = r#"<Input name="customMods" string="Adds 100 to 100 Fire Damage to Attacks&#10;Adds 100 to 100 Cold Damage to Attacks&#10;Adds 100 to 100 Physical Damage to Attacks"/>"#;
+    let neutral = [
+        r#"<Input name="enemyIsBoss" string="None"/>"#,
+        r#"<Input name="enemyFireResist" number="0"/>"#,
+        r#"<Input name="enemyColdResist" number="0"/>"#,
+        r#"<Input name="enemyPhysicalReduction" number="30"/>"#,
+        r#"<Input name="enemyArmour" number="0"/>"#,
+        custom,
+    ];
+    let config: Vec<&str> = neutral.iter().chain(config).copied().collect();
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        config: &config,
+        ..Spec::default()
+    };
+    Ok(run(&spec, &[START_NODE])?.stat("AverageHit"))
+}
+
+#[test]
+fn enemy_covered_in_ash_and_frost_increase_fire_and_cold_damage_taken() -> TestResult {
+    let plain = average_hit(&[])?;
+    let ash = average_hit(&[r#"<Input name="conditionEnemyCoveredInAsh" boolean="true"/>"#])?;
+    let frost = average_hit(&[r#"<Input name="conditionEnemyCoveredInFrost" boolean="true"/>"#])?;
+    // The fire and cold damage are equal, so each effect adds the same amount.
+    assert!(ash > plain);
+    assert_close(ash - plain, frost - plain);
+    // 100 average damage of one type takes 20 percent increased damage, before other bonuses.
+    assert!((ash - plain) / 20.0 < 1.1);
+    Ok(())
+}
+
+#[test]
+fn enemy_intimidated_and_crushed_apply_their_base_effects() -> TestResult {
+    let plain = average_hit(&[])?;
+    let intimidated =
+        average_hit(&[r#"<Input name="conditionEnemyIntimidated" boolean="true"/>"#])?;
+    let unnerved = average_hit(&[r#"<Input name="conditionEnemyUnnerved" boolean="true"/>"#])?;
+    let crushed = average_hit(&[r#"<Input name="conditionEnemyCrushed" boolean="true"/>"#])?;
+    // Intimidated enemies take 10 percent increased attack damage. Unnerved only affects spells.
+    assert_close(intimidated / plain, 1.1);
+    assert_close(unnerved / plain, 1.0);
+    // Crushed lowers 30 percent physical damage reduction to 15.
+    let reduced = average_hit(&[r#"<Input name="enemyPhysicalReduction" number="15"/>"#])?;
+    assert!(crushed > plain);
+    assert_close(crushed, reduced);
+    Ok(())
+}

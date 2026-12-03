@@ -80,6 +80,21 @@ pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
     for m in mods {
         env.enemy_db.add_mod(m);
     }
+    for (effect, damage_taken, source) in [
+        ("CoveredInAshEffect", "FireDamageTaken", "Covered in Ash"),
+        (
+            "CoveredInFrostEffect",
+            "ColdDamageTaken",
+            "Covered in Frost",
+        ),
+    ] {
+        let effect = env.db.sum(ModType::Base, &[effect], &cfg);
+        if effect > 0.0 {
+            env.enemy_db.add_mod(
+                Mod::number(damage_taken, ModType::Inc, effect.min(20.0)).with_source(source),
+            );
+        }
+    }
     // Malediction makes the enemy deal less and take more damage (`CalcPerform.lua:973`).
     if env.enemy_db.flag(&["HasMalediction"], &cfg) {
         env.enemy_db
