@@ -88,7 +88,8 @@ fn build_active_skill<'a>(
 ) -> MainSkill<'a> {
     let effective = group.slot.as_deref().map(gems::effective_slot);
     let slot = effective.as_deref();
-    let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
+    let tags = gems::gem_tags(env.data, spec);
+    let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, tags, slot);
     let socket_quality = group
         .gems
         .iter()
@@ -96,8 +97,9 @@ fn build_active_skill<'a>(
         .map_or(0, |index| {
             socket_quality::bonus(env.doc, env.data, &env.db, group, index)
         });
-    let gem_quality =
-        spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot) + socket_quality;
+    let gem_quality = spec.quality.unwrap_or(0)
+        + gems::quality_bonus(&env.db, skill, tags, slot)
+        + socket_quality;
     let (supports, skill_types) = gems::link_supports(candidates, skill);
     let mut main = MainSkill {
         skill,

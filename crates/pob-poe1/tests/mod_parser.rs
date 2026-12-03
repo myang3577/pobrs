@@ -22,6 +22,8 @@ mod qualifiers;
 mod quality_grants;
 #[path = "mod_parser/recovery.rs"]
 mod recovery;
+#[path = "mod_parser/skill_flag_lines.rs"]
+mod skill_flag_lines;
 #[path = "mod_parser/spells.rs"]
 mod spells;
 #[path = "mod_parser/stats.rs"]

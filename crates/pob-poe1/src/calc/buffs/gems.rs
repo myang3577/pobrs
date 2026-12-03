@@ -160,6 +160,15 @@ fn gem_name<'a>(data: &'a GameDataBundle, spec: &'a GemSpec) -> &'a str {
         .map_or(spec.name_spec.as_str(), |gem| gem.name.as_str())
 }
 
+/// Gem tags of a socket, which `calcLib.gemIsType` matches gem property keywords against.
+pub(in crate::calc) fn gem_tags<'a>(data: &'a GameDataBundle, spec: &GemSpec) -> &'a [String] {
+    spec.gem_id
+        .as_deref()
+        .and_then(|id| data.gem_by_id(id))
+        .or_else(|| data.gem_by_name(&spec.name_spec))
+        .map_or(&[], |gem| gem.tags.as_slice())
+}
+
 fn collect_group<'a>(
     doc: &pob_core::build_xml::BuildDocument,
     group: &SkillGroup,
@@ -180,15 +189,16 @@ fn collect_group<'a>(
         .collect();
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
         let socket_quality = socket_quality::bonus(doc, data, db, group, index);
+        let tags = gem_tags(data, spec);
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
             if skill.is_support || (has_global_effect(skill) && !global_enabled) {
                 continue;
             }
             out.actives.push(GemEffect {
                 skill,
-                level: spec.level.unwrap_or(1) + level_bonus(db, skill, slot),
+                level: spec.level.unwrap_or(1) + level_bonus(db, skill, tags, slot),
                 quality: spec.quality.unwrap_or(0)
-                    + quality_bonus(db, skill, slot)
+                    + quality_bonus(db, skill, tags, slot)
                     + socket_quality,
                 enable_global: global_enabled,
             });
@@ -386,7 +396,13 @@ pub(in crate::calc) fn level_stats(
     clippy::cast_sign_loss,
     reason = "gem property bonuses are small and clamped to zero"
 )]
-fn gem_property(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>, key: &str) -> u32 {
+fn gem_property(
+    db: &dyn ModStore,
+    skill: &SkillDef,
+    tags: &[String],
+    slot: Option<&str>,
+    key: &str,
+) -> u32 {
     let has_type = |word: &str| {
         skill
             .skill_types
@@ -398,7 +414,7 @@ fn gem_property(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>, key: &s
         "support" => skill.is_support,
         "aoe" => has_type("Area"),
         "elemental" => ["Fire", "Cold", "Lightning"].iter().any(|t| has_type(t)),
-        _ => has_type(word),
+        _ => has_type(word) || tags.iter().any(|tag| tag.eq_ignore_ascii_case(word)),
     };
     let name = skill.name.to_lowercase();
     let plain_name = name.strip_prefix("vaal ").unwrap_or(&name);
@@ -450,17 +466,23 @@ fn gem_property(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>, key: &s
 }
 
 /// Extra gem levels from `GemProperty` modifiers such as "+1 to Level of all Spell Skill Gems".
-pub(in crate::calc) fn level_bonus(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>) -> u32 {
-    gem_property(db, skill, slot, "level")
+pub(in crate::calc) fn level_bonus(
+    db: &dyn ModStore,
+    skill: &SkillDef,
+    tags: &[String],
+    slot: Option<&str>,
+) -> u32 {
+    gem_property(db, skill, tags, slot, "level")
 }
 
 /// Extra gem quality from `GemProperty` modifiers.
 pub(in crate::calc) fn quality_bonus(
     db: &dyn ModStore,
     skill: &SkillDef,
+    tags: &[String],
     slot: Option<&str>,
 ) -> u32 {
-    gem_property(db, skill, slot, "quality")
+    gem_property(db, skill, tags, slot, "quality")
 }
 
 #[expect(

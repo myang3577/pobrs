@@ -17,9 +17,9 @@ mod recovery_names;
 mod scan;
 pub(crate) mod spec;
 mod special;
+mod specials;
 mod tables;
 mod tags;
-mod utility_specials;
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
