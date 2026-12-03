@@ -44,7 +44,7 @@ pub(super) struct HandResult {
     pub reload: Option<ReloadStats>,
     pub base_dmg: Damage,
     pub summed_dmg: Damage,
-    pub exerted: Option<ExertedAttacks>,
+    pub exerted: ExertedAttacks,
 }
 
 pub(super) struct PassContext<'a> {
@@ -183,12 +183,12 @@ fn evaluate_hit_damage(
     ctx: &PassContext<'_>,
     cfg: &EvalConfig,
     weapon: Option<&Weapon>,
-    exerted: Option<&ExertedAttacks>,
+    exerted: &ExertedAttacks,
     crit_multiplier: f64,
 ) -> (Damage, Damage, HitPass) {
     let skill_base = base_damage(ctx.db, cfg, ctx.setup, ctx.skill_base_multiplier(), weapon);
     let mut dmg_db = ModDB::with_parent(ctx.db);
-    for m in exerted.into_iter().flat_map(ExertedAttacks::mods) {
+    for m in exerted.mods() {
         dmg_db.add_mod(m);
     }
     let physical_mode = ctx.env.config.text("physMode").unwrap_or("AVERAGE");
@@ -210,6 +210,7 @@ pub(super) fn eval_hand_pass(
     ctx: &PassContext<'_>,
     weapon: Option<&Weapon>,
     hand_cond: Option<&str>,
+    exert_speed: Option<f64>,
 ) -> HandResult {
     let cfg = skill_cfg(
         ctx.env,
@@ -253,9 +254,9 @@ pub(super) fn eval_hand_pass(
     let acc_hit_chance = hit_res.acc_hit;
     let hit_chance = hit_res.hit_chance;
 
-    let exerted = exerted_attacks(ctx, &cfg, spd);
+    let exerted = exerted_attacks(ctx, &cfg, exert_speed.unwrap_or(spd));
     let (skill_base, summed, hits) =
-        evaluate_hit_damage(ctx, &cfg, weapon, exerted.as_ref(), crit_multiplier);
+        evaluate_hit_damage(ctx, &cfg, weapon, &exerted, crit_multiplier);
     let average_hit = hits.crit_mitigated * crit_chance / 100.0
         + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
     let average_damage = average_hit * hit_chance / 100.0;
@@ -292,14 +293,19 @@ pub(super) fn eval_hand_pass(
     }
 }
 
+/// Harmonic mean of the speeds of two hands (`combineStat("Speed", "HARMONICMEAN")`).
+fn combined_speed(a: f64, b: f64) -> f64 {
+    if a == 0.0 || b == 0.0 {
+        0.0
+    } else {
+        2.0 / (1.0 / a + 1.0 / b)
+    }
+}
+
 pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) -> CombinedHandStats {
     if passes.len() == 2 {
         let (a, b) = (&passes[0], &passes[1]);
-        let spd = if a.speed == 0.0 || b.speed == 0.0 {
-            0.0
-        } else {
-            2.0 / (1.0 / a.speed + 1.0 / b.speed)
-        };
+        let spd = combined_speed(a.speed, b.speed);
         let crit = if combines_hits {
             a.crit_chance + b.crit_chance - a.crit_chance * b.crit_chance / 100.0
         } else {
@@ -393,12 +399,18 @@ pub(super) fn build_hand_passes(
 ) -> Vec<HandResult> {
     if shield_attack && ctx.env.gear.has_shield {
         let shield_w = shield_weapon(ctx.setup, ctx.level_def, ctx.skill_crit_chance());
-        return vec![eval_hand_pass(ctx, Some(&shield_w), Some("OffHandAttack"))];
+        return vec![eval_hand_pass(
+            ctx,
+            Some(&shield_w),
+            Some("OffHandAttack"),
+            None,
+        )];
     }
     let mut passes = vec![eval_hand_pass(
         ctx,
         Some(main_weapon),
         is_attack.then_some("MainHandAttack"),
+        None,
     )];
     if dual_wield && let Some(offhand) = &ctx.env.gear.offhand {
         // Upstream replaces only the off-hand `AttackRate` with the level `attackTime`.
@@ -410,7 +422,23 @@ pub(super) fn build_hand_passes(
         {
             offhand.attack_rate = 1000.0 / ms;
         }
-        passes.push(eval_hand_pass(ctx, Some(&offhand), Some("OffHandAttack")));
+        passes.push(eval_hand_pass(
+            ctx,
+            Some(&offhand),
+            Some("OffHandAttack"),
+            None,
+        ));
+        // The Infernal Cry uptime uses the combined speed of both hands (`CalcOffence.lua:3179`).
+        let speed = combined_speed(passes[0].speed, passes[1].speed);
+        if passes[0].exerted.has_cry() {
+            passes[0] = eval_hand_pass(
+                ctx,
+                Some(main_weapon),
+                is_attack.then_some("MainHandAttack"),
+                Some(speed),
+            );
+            passes[1] = eval_hand_pass(ctx, Some(&offhand), Some("OffHandAttack"), Some(speed));
+        }
     }
     passes
 }

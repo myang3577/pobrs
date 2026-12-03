@@ -5,6 +5,7 @@ pub(crate) mod crit_resistance_ignore;
 pub(crate) mod damage_gain_types;
 pub(crate) mod dual_wield_attack_time;
 pub(crate) mod hit_time_override;
+pub(crate) mod infernal_cry;
 pub(crate) mod leech_and_crit;
 pub(crate) mod projectile_distance_ramp;
 pub(crate) mod shield_attack_time;
