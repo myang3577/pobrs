@@ -40,9 +40,8 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>) {
     // (`CalcPerform.lua:3585-3591`).
     if env.db.flag(&["DisableWeapons"], &cfg) {
         env.db.state.set_condition("Unarmed", true);
-        if env.item("Gloves").is_none() {
-            env.db.state.set_condition("Unencumbered", true);
-        }
+        // Upstream checks `env.player.Gloves`, which is never set (`CalcPerform.lua:3588`).
+        env.db.state.set_condition("Unencumbered", true);
     }
     if env.db.flag(&["Onslaught"], &cfg) || has_condition(env, "Onslaught") {
         env.db.state.set_condition("Onslaught", true);

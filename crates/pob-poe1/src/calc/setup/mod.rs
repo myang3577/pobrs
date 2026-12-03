@@ -243,6 +243,17 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
         ("buffReplenishingShrine", "ReplenishingShrine"),
         ("buffResistanceShrine", "ResistanceShrine"),
         ("buffResonatingShrine", "ResonatingShrine"),
+        ("buffLesserAccelerationShrine", "LesserAccelerationShrine"),
+        ("buffLesserBrutalShrine", "LesserBrutalShrine"),
+        ("buffLesserImpenetrableShrine", "LesserImpenetrableShrine"),
+        ("buffLesserMassiveShrine", "LesserMassiveShrine"),
+        ("buffLesserReplenishingShrine", "LesserReplenishingShrine"),
+        ("buffLesserResistanceShrine", "LesserResistanceShrine"),
+        ("buffBloodShrineOfRats", "BloodShrineOfRats"),
+        ("buffBloodShrineOfLocusts", "BloodShrineOfLocusts"),
+        ("buffBloodShrineOfToads", "BloodShrineOfToads"),
+        ("buffBloodShrineOfCrows", "BloodShrineOfCrows"),
+        ("buffBloodShrineOfBats", "BloodShrineOfBats"),
     ] {
         if config.flag(flag_name) {
             db.state.set_condition(cond_name, true);

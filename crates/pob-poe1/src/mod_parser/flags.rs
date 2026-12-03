@@ -167,27 +167,25 @@ pub(super) static PRE_KEYWORD_SUBJECTS: &[(&str, u64)] =
 
 /// Returns `(flags, keywords, length)` of the pre-flag subject and verb that start `line`.
 pub(super) fn pre_flag_subject(line: &str) -> Option<(u64, u64, usize)> {
-    let verb_len = |rest: &str| {
+    // Only `spells have a 10% chance` skips the article (`^spells [hd][ae][va][el] a? ?`).
+    let verb_len = |rest: &str, skips_article: bool| {
         ["have ", "deal "]
             .into_iter()
             .find(|v| rest.starts_with(v))
             .map(|verb| {
-                // `have a 10% chance` skips the article (`[hd][ae][va][el] a? ?`).
-                verb.len()
-                    + if rest[verb.len()..].starts_with("a ") {
-                        2
-                    } else {
-                        0
-                    }
+                let article = skips_article && rest[verb.len()..].starts_with("a ");
+                verb.len() + if article { 2 } else { 0 }
             })
     };
     let flags = PRE_FLAG_SUBJECTS.iter().find_map(|(subject, flags)| {
-        let used = subject.len() + verb_len(line.strip_prefix(subject)?)?;
+        let rest = line.strip_prefix(subject)?;
+        let used = subject.len() + verb_len(rest, *subject == "spells ")?;
         Some((*flags, 0, used))
     });
     flags.or_else(|| {
         PRE_KEYWORD_SUBJECTS.iter().find_map(|(subject, keywords)| {
-            let used = subject.len() + verb_len(line.strip_prefix(subject)?)?;
+            let rest = line.strip_prefix(subject)?;
+            let used = subject.len() + verb_len(rest, false)?;
             Some((0, *keywords, used))
         })
     })

@@ -104,6 +104,11 @@ fn leech_to_player(caps: &Captures, kind: KeywordFlags) -> Vec<Mod> {
     vec![Mod::number("DamageLifeLeechToPlayer", ModType::Base, num(caps)).with_keyword_flags(kind)]
 }
 
+/// Number of additional targets that projectiles pierce.
+fn pierce_count(caps: &Captures) -> Vec<Mod> {
+    vec![Mod::number("PierceCount", ModType::Base, num(caps))]
+}
+
 /// Maximum-value modifier that makes a stat also apply to another stat.
 fn applies_to(name: &str, caps: &Captures) -> Vec<Mod> {
     vec![Mod::number(name, ModType::Max, num(caps))]
@@ -117,9 +122,10 @@ fn shrine_condition(name: &str) -> String {
 
 /// Template and builder pairs. A template must match the whole normalized line.
 static SPECIALS: &[(&str, Build)] = &[
-    ("projectiles pierce # additional target*", |c| {
-        vec![Mod::number("PierceCount", ModType::Base, num(c))]
-    }),
+    ("projectiles pierce # additional targets", pierce_count),
+    ("projectiles pierce # additional target", pierce_count),
+    ("projectiles pierce # targets", pierce_count),
+    ("projectiles pierce # target", pierce_count),
     ("$ to maximum number of eaten souls", |c| {
         vec![Mod::number("SoulEaterMax", ModType::Base, num(c))]
     }),

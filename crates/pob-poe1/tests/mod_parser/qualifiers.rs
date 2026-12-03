@@ -201,3 +201,13 @@ fn skill_prefixes_and_keyword_names() {
         50.0,
     );
 }
+
+#[test]
+fn unencumbered_lines_need_the_unencumbered_condition() {
+    for line in [
+        "10% increased Damage while Unencumbered",
+        "10% increased Damage while you are Unencumbered",
+    ] {
+        assert_eq!(tags(line), [cond("Unencumbered")], "{line}");
+    }
+}
