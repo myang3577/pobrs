@@ -234,19 +234,10 @@ pub(super) fn base_damage(
 
 pub(super) fn build_enemy<'a>(env: &'a Env, constants: Option<&GameConstantsBundle>) -> Enemy<'a> {
     let cfg = EvalConfig::default();
-    let table_armour = constants
-        .and_then(|c| c.monster_stat_at_level("monsterArmourTable", env.enemy_level))
-        .unwrap_or(0.0);
     let armour = match env.enemy_db.override_val(&["Armour"], &cfg) {
         Some(ModValue::Number(n)) => n,
-        _ if env.enemy_db.sum(ModType::Base, &["Armour"], &cfg) > 0.0
-            || env.config.number("enemyArmour").is_some() =>
-        {
-            env.enemy_db.combine(&["Armour"], &cfg)
-        }
-        _ => (table_armour * 1.5).round(),
-    }
-    .max(0.0);
+        _ => env.enemy_db.combine(&["Armour"], &cfg).max(0.0),
+    };
     Enemy {
         db: &env.enemy_db,
         config: &env.config,
@@ -258,6 +249,7 @@ pub(super) fn build_enemy<'a>(env: &'a Env, constants: Option<&GameConstantsBund
             })
             .copied()
             .unwrap_or(ENEMY_PHYSICAL_CAP),
+        neg_armour_bonus_cap: env.misc("NegArmourDmgBonusCap", 100.0),
         max_resist_base: env.misc("EnemyMaxResist", 75.0),
     }
 }
@@ -450,83 +442,4 @@ pub(super) fn eval_crit(
     let roll = eval_crit_roll(env, db, cfg, base_crit, acc_hit_chance);
     let mult = eval_crit_multiplier(env, db, cfg, &roll);
     (roll.chance, mult)
-}
-
-pub(super) struct HitChanceResult {
-    pub acc_hit: f64,
-    pub hit_chance: f64,
-    pub uncapped_acc_hit: Option<f64>,
-}
-
-fn raw_hit_chance(acc: f64, evasion: f64, capped: bool) -> f64 {
-    if acc < 0.0 {
-        return 5.0;
-    }
-    let raw = (acc * 1.25 / (acc + evasion * 0.3) * 100.0).round();
-    if capped {
-        raw.clamp(5.0, 100.0)
-    } else {
-        raw.max(5.0)
-    }
-}
-
-pub(super) fn attack_hit_chance(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> HitChanceResult {
-    let base_vs = db.sum(ModType::Base, &["Accuracy", "AccuracyVsEnemy"], cfg);
-    let inc_vs = db.sum(ModType::Inc, &["Accuracy", "AccuracyVsEnemy"], cfg);
-    let more_vs = db.more(&["Accuracy", "AccuracyVsEnemy"], cfg);
-    let acc_base = (base_vs * (1.0 + inc_vs / 100.0) * more_vs)
-        .floor()
-        .max(0.0);
-    let acc_vs = if db.flag(&["NoAccuracyDistancePenalty"], cfg) {
-        acc_base
-    } else {
-        let dist = env
-            .db
-            .state
-            .multipliers
-            .get("enemyDistance")
-            .copied()
-            .unwrap_or(20.0);
-        let start = env.misc("AccuracyFalloffStart", 20.0);
-        let end = env.misc("AccuracyFalloffEnd", 90.0);
-        let dist_clamped = dist.clamp(start, end);
-        let max_pen = (env.misc("MaxAccuracyRangePenalty", 90.0)
-            * ((1.0 + db.sum(ModType::Inc, &["AccuracyPenalty"], cfg) / 100.0)
-                * db.more(&["AccuracyPenalty"], cfg)))
-        .floor();
-        let denom = (end - start).max(1.0);
-        let penalty = 1.0 - ((dist_clamped - start) / denom) * max_pen / 100.0;
-        (acc_base * penalty).floor()
-    };
-    let enemy_cfg = EvalConfig::default();
-    let enemy_evasion = match env.enemy_db.override_val(&["Evasion"], &enemy_cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ => env
-            .enemy_db
-            .combine(&["Evasion"], &enemy_cfg)
-            .round()
-            .max(0.0),
-    }
-    .max(0.0);
-    let cannot_be_evaded =
-        db.flag(&["CannotBeEvaded"], cfg) || env.enemy_db.flag(&["CannotEvade"], &enemy_cfg);
-    let hit_mod =
-        (1.0 + db.sum(ModType::Inc, &["HitChance"], cfg) / 100.0) * db.more(&["HitChance"], cfg);
-    let acc_hit = if cannot_be_evaded {
-        100.0
-    } else {
-        (raw_hit_chance(acc_vs, enemy_evasion, true) * hit_mod).min(100.0)
-    };
-    let uncapped_acc_hit = db
-        .flag(&["Condition:HitChanceCanExceed100"], cfg)
-        .then(|| (raw_hit_chance(acc_vs, enemy_evasion, false) * hit_mod).max(acc_hit));
-    let enemy_block = env
-        .enemy_db
-        .sum(ModType::Base, &["BlockChance"], &enemy_cfg)
-        .clamp(0.0, 100.0);
-    HitChanceResult {
-        acc_hit,
-        hit_chance: acc_hit * (1.0 - enemy_block / 100.0),
-        uncapped_acc_hit,
-    }
 }

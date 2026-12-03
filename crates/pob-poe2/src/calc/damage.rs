@@ -13,8 +13,6 @@ const CHAOS: usize = 4;
 const ARMOUR_RATIO: f64 = 10.0;
 /// Lowest and highest resistance of the enemy (`ResistFloor`, `MaxResistCap`).
 const RESIST_FLOOR: f64 = -200.0;
-/// Lowest enemy damage reduction from armour (`NegArmourDmgBonusCap`).
-const ARMOUR_BONUS_CAP: f64 = 90.0;
 
 /// Minimum and maximum damage by type, in [`TYPES`] order.
 pub(super) type Damage = [(f64, f64); 5];
@@ -235,6 +233,8 @@ pub(super) struct Enemy<'a> {
     pub armour: f64,
     /// Highest physical damage reduction.
     pub physical_cap: f64,
+    /// Maximum damage bonus from negative enemy armour (`NegArmourDmgBonusCap`).
+    pub neg_armour_bonus_cap: f64,
     /// Default maximum resistance in percent (`EnemyMaxResist`, 75).
     pub max_resist_base: f64,
 }
@@ -408,10 +408,17 @@ fn physical_mitigation(
         0.0
     } else {
         let ignored = enemy.db.combine(&["IgnoreArmour"], cfg);
-        (enemy.armour - ignored).max(0.0)
+        if enemy.armour > 0.0 {
+            (enemy.armour - ignored).max(0.0)
+        } else {
+            enemy.armour
+        }
     };
     let reduction = if enemy_armour == 0.0 && average == 0.0 {
         0.0
+    } else if enemy_armour < 0.0 {
+        let a = -enemy_armour;
+        -(a / (a + average * ARMOUR_RATIO) * 100.0)
     } else {
         enemy_armour / (enemy_armour + average * ARMOUR_RATIO) * 100.0
     };
@@ -420,7 +427,7 @@ fn physical_mitigation(
         .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
         + db.sum(ModType::Base, &["EnemyPhysicalDamageReduction"], cfg);
     let resist = (flat + reduction)
-        .max(-ARMOUR_BONUS_CAP)
+        .max(-enemy.neg_armour_bonus_cap)
         .min(enemy.physical_cap);
     1.0 - resist / 100.0
 }

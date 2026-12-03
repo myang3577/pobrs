@@ -295,11 +295,7 @@ fn interpolated_stat_value(
         .and_then(|l| l.values.get(index).copied())
         .unwrap_or(1.0);
     let kind = level_def.and_then(|l| l.stat_interpolation.get(index).copied());
-    let actor = if set.levels.len() < 5 {
-        own_actor
-    } else {
-        level_def.and_then(|l| l.actor_level).unwrap_or(own_actor)
-    };
+    let actor = level_def.and_then(|l| l.actor_level).unwrap_or(own_actor);
     match kind {
         Some(3) => effectiveness_value(set, actor, raw, effectiveness_base),
         Some(2) => linear_value(skill, set, index, level, actor),
@@ -385,6 +381,12 @@ fn merge_entry_stat_sets(
         let stats = instance_stats(entry_skill, set, entry_level, entry_quality, ctx.base);
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
     };
+    if !is_active_skill {
+        for set in &entry_skill.stat_sets {
+            merge_set(set, false);
+        }
+        return;
+    }
     if let Some(set) = entry_skill.stat_sets.get(primary_idx) {
         merge_set(set, false);
     }

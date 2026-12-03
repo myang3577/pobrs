@@ -293,56 +293,123 @@ fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
     );
 }
 
+fn shock_magnitude_mult(env: &Env, cfg: &EvalConfig) -> f64 {
+    let player_inc = env.db.sum(
+        ModType::Inc,
+        &["EnemyShockMagnitude", "AilmentMagnitude"],
+        cfg,
+    );
+    let player_more = env
+        .db
+        .more(&["EnemyShockMagnitude", "AilmentMagnitude"], cfg);
+    let enemy_inc = env.enemy_db.sum(
+        ModType::Inc,
+        &["SelfShockMagnitude", "AilmentMagnitude"],
+        cfg,
+    );
+    let enemy_more = env
+        .enemy_db
+        .more(&["SelfShockMagnitude", "AilmentMagnitude"], cfg);
+    ((1.0 + player_inc / 100.0) * player_more * (1.0 + enemy_inc / 100.0) * enemy_more).max(0.0)
+}
+
+fn shock_max_limit(env: &Env, cfg: &EvalConfig) -> f64 {
+    match env.db.override_val(&["ShockMax"], cfg) {
+        Some(ModValue::Number(n)) => n,
+        _ => 100.0 + env.db.sum(ModType::Base, &["ShockMax"], cfg),
+    }
+}
+
+fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
+    if !env.db.flag(&["ShockCanStack"], cfg) {
+        return 1.0;
+    }
+    let max_stacks = match env.db.override_val(&["ShockStacksMax"], cfg) {
+        Some(ModValue::Number(n)) => n,
+        _ => env.db.sum(ModType::Base, &["ShockStacksMax"], cfg).max(1.0),
+    };
+    env.enemy_db
+        .state
+        .multipliers
+        .get("ShockStacks")
+        .copied()
+        .unwrap_or(1.0)
+        .min(max_stacks)
+}
+
 fn apply_shock_debuff(env: &mut Env, cfg: &EvalConfig) {
-    if env.enemy_db.state.conditions.get("Shocked") != Some(&true) {
+    let shocked = env.enemy_db.state.conditions.get("Shocked") == Some(&true);
+    let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], cfg);
+    let has_shock_mod = env.db.sum(
+        ModType::Base,
+        &["ShockBase", "ShockOverride", "ShockMinimum"],
+        cfg,
+    ) > 0.0;
+    if !shocked && shock_val <= 0.0 && !has_shock_mod {
         return;
     }
-    let base_shock = env.misc("BaseShockMagnitude", 20.0);
-    let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], cfg);
-    let mag = if shock_val > 0.0 {
-        shock_val
-    } else {
-        base_shock
-    };
-    let stacks = if env.db.flag(&["ShockCanStack"], cfg) {
-        let max_stacks = match env.db.override_val(&["ShockStacksMax"], cfg) {
-            Some(ModValue::Number(n)) => n,
-            _ => env.db.sum(ModType::Base, &["ShockStacksMax"], cfg).max(1.0),
+    let mag_mult = shock_magnitude_mult(env, cfg);
+    let base_shock = env.game_const("BaseShockMagnitude", 20.0);
+    let mut best = if shocked { base_shock * mag_mult } else { 0.0 };
+    let mut minimum = 0.0_f64;
+    for entry in env.db.tabulate(
+        Some(ModType::Base),
+        &["ShockBase", "ShockOverride", "ShockMinimum"],
+        cfg,
+    ) {
+        let ModValue::Number(val) = entry.value else {
+            continue;
         };
-        env.enemy_db
-            .state
-            .multipliers
-            .get("ShockStacks")
-            .copied()
-            .unwrap_or(1.0)
-            .min(max_stacks)
-    } else {
-        1.0
-    };
+        let is_override = entry.source_mod.name == "ShockOverride";
+        let scaled = if is_override { val } else { val * mag_mult };
+        if entry.source_mod.name == "ShockMinimum" {
+            minimum += scaled;
+        }
+        best = best.max(scaled).max(minimum);
+    }
+    let mag = best
+        .max(shock_val)
+        .min(shock_max_limit(env, cfg))
+        .max(0.0)
+        .floor();
+    let stacks = shock_stack_count(env, cfg);
+    if mag > 0.0 {
+        env.enemy_db.state.set_condition("Shocked", true);
+    }
     env.enemy_db
         .add_mod(Mod::number("DamageTaken", ModType::Inc, mag * stacks).with_source("Shock"));
 }
 
 fn apply_exposure_debuffs(env: &mut Env, cfg: &EvalConfig) {
     let exp_mult = env.enemy_db.more(&["ExposureEffectOnSelf"], cfg);
+    let exposure_min = match env.db.override_val(&["ExposureMin"], cfg) {
+        Some(ModValue::Number(n)) => Some(n),
+        _ => None,
+    };
     for element in ["Fire", "Cold", "Lightning"] {
         let stat = format!("{element}Exposure");
-        let val = env.enemy_db.sum(ModType::Base, &[&stat], cfg);
-        if val <= 0.0 {
-            continue;
-        }
         let extra = env.db.sum(
             ModType::Base,
             &["ExtraExposure", &format!("Extra{stat}")],
             cfg,
         );
         let inc = env.db.sum(ModType::Inc, &[&format!("{stat}Effect")], cfg);
-        let mag = ((val + extra) * (1.0 + inc / 100.0) * exp_mult).floor();
+        let mut mag = 0.0_f64;
+        for entry in env.enemy_db.tabulate(Some(ModType::Base), &[&stat], cfg) {
+            if let ModValue::Number(val) = entry.value {
+                let scaled = ((val + extra) * (1.0 + inc / 100.0) * exp_mult).floor();
+                mag = mag.max(scaled);
+            }
+        }
         if mag > 0.0 {
+            if let Some(min_exp) = exposure_min {
+                mag = mag.max(min_exp);
+            }
             env.enemy_db
                 .state
                 .set_condition(&format!("Has{stat}"), true);
             env.enemy_db.state.set_condition("HasExposure", true);
+            env.db.state.set_condition("AppliedExposureRecently", true);
             env.enemy_db.add_mod(
                 Mod::number(&format!("{element}Resist"), ModType::Base, -mag)
                     .with_source("Exposure"),
