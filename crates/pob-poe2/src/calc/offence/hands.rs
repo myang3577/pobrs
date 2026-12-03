@@ -277,6 +277,9 @@ pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) ->
     }
 }
 
+/// Attack rate of a shield attack without a level `attackTime`.
+const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.2;
+
 pub(super) fn shield_weapon(setup: &SkillSetup, level_def: Option<&SkillLevelDef>) -> Weapon {
     let damage = ["Physical", "Fire", "Cold", "Lightning", "Chaos"]
         .into_iter()
@@ -301,12 +304,10 @@ pub(super) fn shield_weapon(setup: &SkillSetup, level_def: Option<&SkillLevelDef
         .or_else(|| setup.data.get("CritChance").copied())
         .or_else(|| level_def.and_then(|l| l.crit_chance))
         .unwrap_or(0.0);
-    let attack_rate = setup
-        .data
-        .get("setOffHandAttackTime")
-        .or_else(|| setup.data.get("attackTime"))
-        .filter(|ms| **ms > 0.0)
-        .map_or(1.2, |ms| 1000.0 / ms);
+    let attack_rate = level_def
+        .and_then(|l| l.attack_time)
+        .filter(|ms| *ms > 0.0)
+        .map_or(DEFAULT_SHIELD_ATTACK_RATE, |ms| 1000.0 / ms);
     Weapon {
         kind: "None".to_owned(),
         damage,
