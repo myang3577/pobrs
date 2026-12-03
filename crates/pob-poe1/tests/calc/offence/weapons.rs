@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::{Gear, Spec, TestResult, build_xml, constants, data, item, run, tree};
 
-use crate::calc::fixtures::{START_NODE, check_near, test_attack_skill};
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, check_near, test_attack_skill};
 
 #[test]
 fn base_armour_movement_penalty_lowers_movement_speed() -> TestResult {
@@ -160,5 +160,62 @@ fn weapon_range_takes_minimum_across_dual_wielded_hands() -> TestResult {
     // min(100, 11, 9) + 2 = 11.
     check_near(out.stat("WeaponRange"), 11.0);
     check_near(out.stat("WeaponRangeMetre"), 1.1);
+    Ok(())
+}
+
+/// A buff skill that sets `DisableWeapons`, as Manifested Dancing Dervishes do.
+fn weapon_disabler_bundle()
+-> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            id: "WeaponDisabler",
+            is_support: false,
+            types: &["Buff", "Spell"],
+            req: &[],
+            add: &[],
+            excl: &[],
+            stat_key: "disable_weapons_stat",
+            vals: [1.0, 1.0],
+            mod_name: "DisableWeapons",
+            mod_type: "FLAG",
+            mod_val: json!(true),
+            kw_flags: 0,
+            tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
+        },
+    )?;
+    Ok(bundle)
+}
+
+#[test]
+fn disable_weapons_buff_switches_attacks_to_the_unarmed_base() -> TestResult {
+    let bundle = weapon_disabler_bundle()?;
+    let consts = constants()?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let disabler = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"WeaponDisabler\" \
+                    level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+    let eval = |groups: &str| {
+        crate::calc::fixtures::eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                gear: &gear,
+                skill: true,
+                groups,
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )
+    };
+    let armed = eval("")?;
+    assert_eq!(armed.stat("PreEffectiveCritChance"), 5.0);
+    // Unarmed attacks have no base critical strike chance and the class unarmed attack rate.
+    let unarmed = eval(disabler)?;
+    assert_eq!(unarmed.stat("PreEffectiveCritChance"), 0.0);
+    assert_eq!(unarmed.stat("Speed"), 1.2);
     Ok(())
 }

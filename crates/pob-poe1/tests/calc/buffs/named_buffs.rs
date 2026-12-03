@@ -131,6 +131,46 @@ fn named_buffs_onslaught_flag_and_arcane_surge_damage() -> TestResult {
 }
 
 #[test]
+fn buff_not_player_skill_does_not_buff_the_player() -> TestResult {
+    let armour = |not_player: bool| -> Result<f64, Box<dyn std::error::Error>> {
+        let mut bundle = data()?;
+        add_skill(
+            &mut bundle,
+            &SkillSpec {
+                id: "MinionOnlyBuff",
+                is_support: false,
+                types: &["Buff", "Spell"],
+                req: &[],
+                add: &[],
+                excl: &[],
+                stat_key: "minion_only_armour_stat",
+                vals: [100.0, 100.0],
+                mod_name: "Armour",
+                mod_type: "BASE",
+                mod_val: Value::Null,
+                kw_flags: 0,
+                tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
+            },
+        )?;
+        if not_player {
+            let skill = bundle.skills.last_mut().ok_or("missing MinionOnlyBuff")?;
+            skill.base_mods.push(serde_json::from_value(json!({
+                "name": "SkillData", "mod_type": "LIST", "flags": 0, "keyword_flags": 0,
+                "tags": [], "value": {"key": "buffNotPlayer", "value": true}
+            }))?);
+        }
+        let groups = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+            <Gem nameSpec="MinionOnlyBuff" skillId="MinionOnlyBuff" level="1" quality="0" enabled="true" count="1"/>
+        </Skill>"#;
+        let out = eval_groups(groups, &bundle, true)?;
+        Ok(out.stat("Armour"))
+    };
+    // `buffNotPlayer` on the active skill keeps its own buff off the player.
+    assert_eq!(armour(false)? - armour(true)?, 100.0);
+    Ok(())
+}
+
+#[test]
 fn inactive_weapon_swap_socket_groups_are_excluded() -> TestResult {
     let groups = r#"
         <Skill enabled="true" slot="Weapon 1"><Gem nameSpec="Determination" skillId="Determination" level="1" quality="0" enabled="true" count="1"/></Skill>

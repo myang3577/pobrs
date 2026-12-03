@@ -160,7 +160,8 @@ impl BuffPass {
         m: Mod,
         meta: &GlobalEffectMeta,
     ) {
-        if meta.apply_not_player && meta.effect_type != "Curse" {
+        let source = format!("Skill:{}", active.skill.name);
+        if meta.skips_player(&m, &source, skill_db, cfg) && meta.effect_type != "Curse" {
             return;
         }
         if !condition_holds(skill_db, cfg, meta.mod_cond.as_deref()) {
