@@ -50,13 +50,18 @@ fn per_item_defence_on_equipped_slot_reads_the_slot_stat() -> Result<(), String>
 }
 
 #[test]
-fn non_channelling_skills_prefix_adds_a_condition() -> Result<(), String> {
+fn non_channelling_skills_prefix_adds_a_negated_skill_type() -> Result<(), String> {
     let m = single(
         "Non-Channelling Skills have 3% increased Spell Critical Hit Chance per 100 maximum Mana",
     )?;
     assert_eq!(m.name, "CritChance");
     assert!(m.flags.contains(ModFlags::SPELL));
-    assert!(m.tags.contains(&ModTag::not_condition("Channelling")));
+    assert!(
+        m.tags
+            .iter()
+            .any(|t| matches!(t, ModTag::SkillType { neg: true, .. }))
+    );
+    assert!(!m.tags.contains(&ModTag::not_condition("Channelling")));
     assert!(
         m.tags
             .iter()

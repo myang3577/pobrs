@@ -1,14 +1,20 @@
 //! Passive tree allocation (`PassiveSpec.lua` upstream).
 
+mod geometry;
+mod radius;
+
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
+use radius::RadiusJewels;
+pub(super) use radius::RadiusLine;
+
 use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
-use crate::mod_parser::{keystone_mods, parse_mod_with_source};
+use crate::mod_parser::{ParseResult, keystone_mods, parse_mod_with_source};
 
 /// Stat line of a small attribute node before an `AttributeOverride` picks the attribute.
 const ANY_ATTRIBUTE: &str = "to any Attribute";
@@ -27,6 +33,10 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeD
         return;
     };
     let skipped = inactive_weapon_set_nodes(doc, spec);
+    let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
+    let active_sockets: BTreeSet<u32> = allocated.difference(&skipped).copied().collect();
+    let jewels = RadiusJewels::collect(doc, spec, tree, &active_sockets);
+    let small_percent = small_passive_effect(tree, spec, &skipped);
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
         let Some(node) = tree.node(*id) else {
             env.warnings
@@ -34,15 +44,30 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeD
             continue;
         };
         if env.allocated_nodes.insert(*id) {
-            apply_node(env, spec, node);
+            apply_node(env, spec, node, &jewels, small_percent);
         }
     }
-    let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
     for (socket, item_id) in &spec.sockets {
-        if allocated.contains(socket) && !skipped.contains(socket) {
+        if active_sockets.contains(socket) {
             apply_jewel(env, doc, *item_id);
         }
     }
+}
+
+/// Sum of the `SmallPassiveSkillEffect` of the allocated nodes (`CalcSetup.lua:422`).
+fn small_passive_effect(tree: &PassiveTreeData, spec: &TreeSpec, skipped: &BTreeSet<u32>) -> f64 {
+    spec.nodes
+        .iter()
+        .filter(|id| !skipped.contains(id))
+        .filter_map(|id| tree.node(*id))
+        .flat_map(|node| &node.stats)
+        .flat_map(|line| parse_mod_with_source(line, "").mods)
+        .filter(|m| m.name == "SmallPassiveSkillEffect" && m.mod_type == ModType::Inc)
+        .filter_map(|m| match m.value {
+            ModValue::Number(value) => Some(value),
+            _ => None,
+        })
+        .sum()
 }
 
 /// Nodes that belong only to the weapon set that the item set does not use.
@@ -75,27 +100,44 @@ fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
     );
 }
 
-fn apply_node(env: &mut Env, spec: &TreeSpec, node: &TreeNode) {
+fn apply_node(env: &mut Env, spec: &TreeSpec, node: &TreeNode, jewels: &RadiusJewels, small: f64) {
     let source = format!("Tree:{}", node.name);
+    let effects = jewels.effects_for(node, small);
     if node.kind == NodeKind::Keystone {
         add_keystone_mods(env, &node.name, &source);
     }
     let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
     let lines = replaced.map_or(&node.stats, |o| &o.lines);
-    let effective: Vec<String> = lines
-        .iter()
-        .filter_map(|line| match attribute_line(spec, node.id, line) {
-            AttributeLine::Set(text) => Some(text),
-            AttributeLine::Unset => None,
-            AttributeLine::Other => Some(line.clone()),
-        })
-        .collect();
-    add_node_lines(env, &effective, &source);
+    let effective: Vec<String> = match effects.replacement {
+        Some(line) => vec![line.to_owned()],
+        None => lines
+            .iter()
+            .filter_map(|line| match attribute_line(spec, node.id, line) {
+                AttributeLine::Set(text) => Some(text),
+                AttributeLine::Unset => None,
+                AttributeLine::Other => Some(line.clone()),
+            })
+            .collect(),
+    };
+    add_node_lines(env, &effective, &source, effects.scale);
+    for (line, jewel_source) in &effects.lines {
+        let result = parse_mod_with_source(line, jewel_source);
+        add_scaled(env, &result, line, effects.scale);
+    }
+}
+
+/// Adds a parse result with its numbers scaled by `scale` (`ModStore:ScaleAddList`).
+fn add_scaled(env: &mut Env, result: &ParseResult, line: &str, scale: f64) {
+    if result.is_complete() && (scale - 1.0).abs() > f64::EPSILON {
+        env.db.scale_add_list(&result.mods, scale);
+    } else {
+        env.add_parsed(result, line);
+    }
 }
 
 /// Adds the stat lines of a node. A line that the parser cannot fully read is joined with the
 /// lines after it, because the tree data wraps long stats (`PassiveTree.lua:495`).
-fn add_node_lines(env: &mut Env, lines: &[String], source: &str) {
+fn add_node_lines(env: &mut Env, lines: &[String], source: &str, scale: f64) {
     let mut index = 0;
     while index < lines.len() {
         let line = &lines[index];
@@ -113,11 +155,11 @@ fn add_node_lines(env: &mut Env, lines: &[String], source: &str) {
                 });
             if let Some((used, result)) = joined {
                 index += used;
-                env.add_parsed(&result, &combined);
+                add_scaled(env, &result, &combined, scale);
                 continue;
             }
         }
-        env.add_parsed(&result, line);
+        add_scaled(env, &result, line, scale);
     }
 }
 
@@ -175,7 +217,7 @@ pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
         if node.kind == NodeKind::Keystone {
             add_keystone_mods(env, &node.name, &source);
         }
-        add_node_lines(env, &node.stats, &source);
+        add_node_lines(env, &node.stats, &source, 1.0);
     }
 }
 
@@ -204,6 +246,6 @@ pub(super) fn apply_pending_keystones(env: &mut Env, tree: &PassiveTreeData) {
             .clone()
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| format!("Tree:{name}"));
-        add_node_lines(env, &node.stats, &source);
+        add_node_lines(env, &node.stats, &source, 1.0);
     }
 }

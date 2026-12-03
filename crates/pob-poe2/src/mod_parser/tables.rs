@@ -40,6 +40,7 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("attributes", n(&["Str", "Dex", "Int", "All"])),
     ("all attributes", n(&["Str", "Dex", "Int", "All"])),
     ("spirit", n(&["Spirit"])),
+    ("tribute", n(&["Tribute"])),
     ("maximum spirit", n(&["Spirit"])),
     ("life", n(&["Life"])),
     ("maximum life", n(&["Life"])),
@@ -254,6 +255,10 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["SocketedAugmentItemEffect"]),
     ),
     ("effect of socketed runes", n(&["SocketedRuneEffect"])),
+    (
+        "effect of small passive skills",
+        n(&["SmallPassiveSkillEffect"]),
+    ),
     (
         "effect of socketed soul cores",
         n(&["SocketedSoulCoreEffect"]),

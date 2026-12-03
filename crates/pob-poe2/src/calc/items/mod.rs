@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 
 use super::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
+use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag};
 use crate::mod_parser::parse_mod_with_source;
 
@@ -162,19 +163,34 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
             .with_source(&source),
         );
     }
-    let scaling = RuneScaling::new(&item, None);
-    for line in scaling
-        .lines(&item)
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-    {
-        let text = scaling.line_text(line);
+    for text in jewel_lines(raw) {
         if let Some(name) = text.trim().strip_prefix("Allocates ") {
             env.allocates.push(name.trim().to_owned());
-        } else {
+        } else if RadiusLine::parse(&text).is_none() {
+            // Radius lines act on the nodes in the radius, see `calc::tree`.
             env.add_line(&text, &source);
         }
     }
+}
+
+/// Enabled modifier lines of a jewel, with rune scaling applied.
+pub(super) fn jewel_lines(raw: &RawItem) -> Vec<String> {
+    let item = read_item(raw);
+    let scaling = RuneScaling::new(&item, None);
+    scaling
+        .lines(&item)
+        .into_iter()
+        .filter(|l| !l.has(LineFlag::Disabled))
+        .map(|line| scaling.line_text(line))
+        .collect()
+}
+
+/// Label of the `Radius:` line of a jewel, such as `Very Large`.
+pub(super) fn jewel_radius_label(raw: &RawItem) -> Option<String> {
+    raw.text
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Radius:"))
+        .map(|label| label.trim().to_owned())
 }
 
 fn read_item(raw: &RawItem) -> Item {

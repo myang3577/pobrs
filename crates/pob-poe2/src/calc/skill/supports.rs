@@ -197,8 +197,10 @@ pub(super) fn support_gem_bonuses(
 }
 
 /// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
+/// The corruption level applies to the gem first, with a floor of 1 (`CalcSetup.lua:2297`).
 pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus: f64) -> u32 {
-    let wanted = f64::from(gem.and_then(|g| g.level).unwrap_or(1)) + bonus;
+    let base = gem.map_or(1, |g| g.level.unwrap_or(1).cast_signed() + g.corrupt_level);
+    let wanted = f64::from(base.max(1)) + bonus;
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
