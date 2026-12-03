@@ -23,6 +23,14 @@ fn parse_chill_effect(lower: &str) -> Option<ParseResult> {
             Mod::flag("ChillCanStack"),
             Mod::new("ChillStacksMax", ModType::Override, ModValue::Number(2.0)),
         ],
+        "targets can be affected by two of your shocks at the same time" => vec![
+            Mod::flag("ShockCanStack"),
+            Mod::new("ShockStacksMax", ModType::Override, ModValue::Number(2.0)),
+        ],
+        "all damage from hits contributes to shock chance" => ["Physical", "Fire", "Cold", "Chaos"]
+            .iter()
+            .map(|kind| Mod::flag(&format!("{kind}CanShock")))
+            .collect(),
         "arcane surge grants more life regeneration rate instead of mana regeneration rate" => {
             vec![Mod::flag("ArcaneSurgeLifeRegen")]
         }

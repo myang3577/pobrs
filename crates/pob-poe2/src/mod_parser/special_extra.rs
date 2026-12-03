@@ -394,6 +394,27 @@ fn parse_replace_shield_block(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses `immune to <ailment> if a majority of your socketed support gems are <color>`.
+fn parse_majority_support_immunity(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("immune to ")?;
+    let (ailment, color) = rest.split_once(" if a majority of your socketed support gems are ")?;
+    let flag = match ailment {
+        "chill" => "ChillImmune",
+        "ignite" => "IgniteImmune",
+        "shock" => "ShockImmune",
+        _ => return None,
+    };
+    let condition = match color {
+        "red" => "MajorityRedSocketedSupports",
+        "green" => "MajorityGreenSocketedSupports",
+        "blue" => "MajorityBlueSocketedSupports",
+        _ => return None,
+    };
+    Some(parsed(vec![
+        Mod::flag(flag).with_tag(ModTag::condition(condition)),
+    ]))
+}
+
 /// Parses `#% increased <stat> if you have at least # <color> support gems socketed`.
 fn parse_support_gem_threshold(lower: &str) -> Option<ParseResult> {
     let (left, right) = lower.split_once(" if you have at least ")?;
@@ -511,6 +532,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_es_to_armour_pdr(lower))
         .or_else(|| parse_replace_shield_block(lower))
         .or_else(|| parse_support_gem_threshold(lower))
+        .or_else(|| parse_majority_support_immunity(lower))
         .or_else(|| parse_you_and_allies_presence(lower))
         .or_else(|| parse_str_req_armour(lower))
         .or_else(|| parse_cooldown_not_consume(lower))

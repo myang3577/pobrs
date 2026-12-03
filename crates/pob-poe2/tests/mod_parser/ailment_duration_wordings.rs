@@ -1,6 +1,6 @@
 //! Parser tests for ailment duration and passive point wordings.
 
-use crate::{assert_base, assert_inc};
+use crate::{assert_base, assert_inc, assert_names};
 
 #[test]
 fn ailment_duration_lines_name_the_enemy_or_self_duration() {
@@ -36,4 +36,44 @@ fn ailment_duration_lines_name_the_enemy_or_self_duration() {
 fn passive_point_grants_add_extra_points() {
     assert_base("Grants 1 Passive Skill Point", "ExtraPoints", 1.0);
     assert_base("Grants 2 Passive Skill Points", "ExtraPoints", 2.0);
+}
+
+#[test]
+fn combined_enemy_ailment_duration_line_names_shock_chill_and_ignite() {
+    assert_names(
+        "10% increased Duration of Ignite, Shock and Chill on Enemies",
+        &[
+            "EnemyShockDuration",
+            "EnemyChillDuration",
+            "EnemyIgniteDuration",
+        ],
+    );
+}
+
+#[test]
+fn shock_chance_wordings_name_the_enemy_shock_chance() {
+    assert_inc("12% increased chance to Shock", "EnemyShockChance", 12.0);
+    assert_inc("20% increased Freeze Chance", "EnemyFreezeChance", 20.0);
+    assert_inc(
+        "20% increased chance to inflict Ailments",
+        "AilmentChance",
+        20.0,
+    );
+}
+
+#[test]
+fn shock_stacking_and_all_damage_wordings_set_flags() {
+    assert_names(
+        "Targets can be affected by two of your Shocks at the same time",
+        &["ShockCanStack", "ShockStacksMax"],
+    );
+    assert_names(
+        "All Damage from Hits Contributes to Shock Chance",
+        &[
+            "PhysicalCanShock",
+            "FireCanShock",
+            "ColdCanShock",
+            "ChaosCanShock",
+        ],
+    );
 }

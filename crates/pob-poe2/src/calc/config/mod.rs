@@ -98,6 +98,14 @@ impl ConfigView {
         self.numbers.get(name).copied()
     }
 
+    /// Names of the player `condition<Name>` checkboxes, without the prefix.
+    pub(super) fn condition_names(&self) -> impl Iterator<Item = &str> {
+        self.bools
+            .keys()
+            .filter_map(|name| name.strip_prefix("condition"))
+            .filter(|rest| !rest.starts_with("Enemy"))
+    }
+
     /// Returns a boolean input. A missing input is `None`.
     pub(super) fn flag(&self, name: &str) -> Option<bool> {
         self.bools.get(name).copied()

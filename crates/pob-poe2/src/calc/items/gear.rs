@@ -268,6 +268,18 @@ pub(super) fn add_armour(
     env.gear.slots.push(defence);
 }
 
+/// Sets the conditions of the active off-hand armour (`CalcPerform.lua:272-277`).
+fn record_offhand_condition(env: &mut Env, item_type: &str) {
+    match item_type {
+        "Shield" => {
+            env.gear.has_shield = true;
+            env.db.state.set_condition("UsingShield", true);
+        }
+        "Focus" => env.db.state.set_condition("UsingFocus", true),
+        _ => {}
+    }
+}
+
 /// Applies armour block/movement penalty, weapon stats, and item requirements for one item.
 pub(super) fn record_base_equipment(
     env: &mut Env,
@@ -283,8 +295,8 @@ pub(super) fn record_base_equipment(
         env.gear.item_reqs.push(req);
     }
     if let Some(armour) = base.armour.as_ref() {
-        if base.item_type == "Shield" && hand_condition == Some("OffHandAttack") {
-            env.gear.has_shield = true;
+        if hand_condition == Some("OffHandAttack") {
+            record_offhand_condition(env, &base.item_type);
         }
         if armour.block_chance > 0.0 {
             let local_base = locals.get("BlockChance", ModType::Base);

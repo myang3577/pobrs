@@ -66,8 +66,15 @@ fn darkness_and_spec(env: &Env, out: &mut CalcOutput) {
 
     // Upstream `Calcs.lua:583` uses nil cfg for `Spec:LifeInc` and `source = "Tree"` for the rest.
     out.set("Spec:LifeInc", inc(env, "Life"));
+    // Upstream sets the config conditions as `Condition:<Name>` flags of source `Config`. A query
+    // with a source filter does not see them.
     let tree_cfg = EvalConfig {
         source: Some("Tree".to_owned()),
+        override_conditions: env
+            .config
+            .condition_names()
+            .map(|name| (name.to_owned(), false))
+            .collect(),
         ..EvalConfig::default()
     };
     for (out_key, names) in [
