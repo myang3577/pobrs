@@ -120,28 +120,41 @@ pub(super) fn crit(
     if db.flag(&["NeverCrit"], cfg) {
         return None;
     }
-    let (self_base, self_inc, self_more) = self_crit_mods(&env.enemy_db);
-    let added = db.sum(ModType::Base, &["CritChance"], cfg) + self_base;
-    let inc = db.sum(ModType::Inc, &["CritChance"], cfg) + self_inc;
-    let more = db.more(&["CritChance"], cfg) * self_more;
-    let cap = db
-        .sum(ModType::Base, &["CritChanceCap"], &EvalConfig::default())
-        .max(0.0);
-    let chance = scaled_chance(skill.base_crit(env), added, inc, more, cap);
-    let (pre_bifurcate, effective, use_chance) = crit_rolls(
-        db,
-        cfg,
-        env.db.flag(&["Unexciting"], &EvalConfig::default()),
-        chance,
-    );
+    let chance_override = db
+        .override_val(&["CritChance"], cfg)
+        .and_then(|v| v.as_number());
+    let (pre_bifurcate, effective, use_chance, chance) = if chance_override == Some(100.0) {
+        (100.0, 100.0, 1.0, 100.0)
+    } else {
+        // An override replaces the base chance and ignores every other modifier.
+        let (base, added, inc, more) = if let Some(fixed) = chance_override {
+            (fixed, 0.0, 0.0, 1.0)
+        } else {
+            let (self_base, self_inc, self_more) = self_crit_mods(&env.enemy_db);
+            (
+                skill.base_crit(env),
+                db.sum(ModType::Base, &["CritChance"], cfg) + self_base,
+                db.sum(ModType::Inc, &["CritChance"], cfg) + self_inc,
+                db.more(&["CritChance"], cfg) * self_more,
+            )
+        };
+        let cap = db
+            .sum(ModType::Base, &["CritChanceCap"], &EvalConfig::default())
+            .max(0.0);
+        let chance = scaled_chance(base, added, inc, more, cap);
+        let (pre_bifurcate, effective, use_chance) = crit_rolls(
+            db,
+            cfg,
+            env.db.flag(&["Unexciting"], &EvalConfig::default()),
+            chance,
+        );
+        (pre_bifurcate, effective, use_chance, chance)
+    };
     let crit_mult = if db.flag(&["NoCritMultiplier"], cfg) {
         1.0
     } else {
         let mut extra = extra_damage(db, &env.enemy_db, cfg);
         // A second roll adds the extra damage again (`CritBifurcates`, `CalcOffence.lua:3263`).
-        let chance_override = db
-            .override_val(&["CritChance"], cfg)
-            .and_then(|v| v.as_number());
         let effective_chance = effective * accuracy_chance / 100.0;
         if db.flag(&["BifurcateCrit"], cfg) && chance_override != Some(100.0) {
             extra += bifurcate_share(pre_bifurcate, use_chance, effective_chance) * extra;

@@ -120,11 +120,27 @@ impl Config {
             .filter_map(|(name, value)| Some((name.strip_prefix("condition")?, *value)))
     }
 
-    /// Multiplier names and values from `multiplier*` inputs.
+    /// Multiplier names and values from `multiplier*` inputs, the Frost Shield stage count, and
+    /// the seconds spent stationary (`ConfigOptions.lua:158,471`).
     pub(super) fn multipliers(&self) -> impl Iterator<Item = (&str, f64)> {
+        let counts = [
+            ("frostShieldStages", "FrostShieldStage"),
+            ("conditionStationary", "StationarySeconds"),
+        ]
+        .into_iter()
+        .filter_map(|(input, name)| Some((name, self.numbers.get(input)?.max(0.0))));
         self.numbers
             .iter()
             .filter_map(|(name, value)| Some((name.strip_prefix("multiplier")?, *value)))
+            .chain(counts)
+    }
+
+    /// Seconds spent stationary (`conditionStationary`). A boolean input counts as one second.
+    pub(super) fn stationary_seconds(&self) -> f64 {
+        match self.numbers.get("conditionStationary") {
+            Some(seconds) => seconds.max(0.0),
+            None => f64::from(self.flag("conditionStationary")),
+        }
     }
 
     /// Enemy `DamageTaken` multiplier and `Damage` increase of `deliriousPercentage`

@@ -175,6 +175,8 @@ pub(super) enum AuraWrap {
     EnemyModifier,
     /// `addToSkill`: the modifier applies to the skills socketed in the item (`ExtraSkillMod`).
     SocketedSkill,
+    /// `addToSkill` for socketed gems with a keyword, such as `socketed spells have`.
+    SocketedKeyword(&'static str),
 }
 
 /// Entry of the modifier name table (`modNameList`).

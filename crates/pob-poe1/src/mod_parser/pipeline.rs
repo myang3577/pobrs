@@ -338,6 +338,14 @@ fn build(parts: &Parts) -> Vec<Mod> {
                     let socketed = vec![ModTag::SocketedIn(SocketedInTag::default())];
                     mods.push(wrap_aura_mod(m, "ExtraSkillMod", false, socketed));
                 }
+                AuraWrap::SocketedKeyword(keyword) => {
+                    m.tags = [parts.name_tags.clone(), outer_tags].concat();
+                    let socketed = vec![ModTag::SocketedIn(SocketedInTag {
+                        keyword: Some(keyword.to_owned()),
+                        ..SocketedInTag::default()
+                    })];
+                    mods.push(wrap_aura_mod(m, "ExtraSkillMod", false, socketed));
+                }
                 AuraWrap::ExtraAuraEffect => {
                     m.tags = [parts.name_tags.clone(), outer_tags].concat();
                     mods.push(wrap_aura_mod(m, "ExtraAuraEffect", false, Vec::new()));

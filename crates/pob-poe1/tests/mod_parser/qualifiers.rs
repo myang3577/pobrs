@@ -3,7 +3,7 @@
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, PerStatTag};
 
 use crate::support::{assert_mod, single, tags};
-use pob_core::mod_db::ModType::Inc;
+use pob_core::mod_db::ModType::{self, Inc};
 
 fn cond(var: &str) -> ModTag {
     ModTag::condition(var)
@@ -210,4 +210,75 @@ fn unencumbered_lines_need_the_unencumbered_condition() {
     ] {
         assert_eq!(tags(line), [cond("Unencumbered")], "{line}");
     }
+}
+
+#[test]
+fn per_player_maximum_life_scales_with_the_life_of_the_player() {
+    let m = assert_mod(
+        "4% increased Spell Critical Strike Chance per 100 Player Maximum Life",
+        "CritChance",
+        Inc,
+        4.0,
+    );
+    assert_eq!(
+        m.tags,
+        [ModTag::PerStat(PerStatTag {
+            stat: "Life".to_owned(),
+            actor: Some("player".to_owned()),
+            div: Some(100.0),
+            ..PerStatTag::default()
+        })]
+    );
+}
+
+#[test]
+fn critical_strikes_against_enemies_on_consecrated_ground_need_the_enemy_condition() {
+    let tags = tags("118% increased Critical Strike Chance against Enemies on Consecrated Ground");
+    assert!(tags.iter().any(|tag| matches!(
+        tag,
+        ModTag::ActorCondition { actor, var, .. }
+            if actor.as_deref() == Some("enemy")
+                && var.as_deref() == Some("OnConsecratedGround")
+    )));
+}
+
+#[test]
+fn socketed_spells_grant_extra_skill_modifiers_to_spell_gems() {
+    let m = single("Socketed Spells have +3% to Critical Strike Chance");
+    assert_eq!(m.name, "ExtraSkillMod");
+    assert!(m.tags.iter().any(|tag| matches!(
+        tag,
+        ModTag::SocketedIn(socketed) if socketed.keyword.as_deref() == Some("spell")
+    )));
+}
+
+#[test]
+fn shrine_buff_without_flasks_needs_no_flask_effect() {
+    let m = single("You have Diamond Shrine Buff while affected by no Flasks");
+    assert_eq!(m.name, "Condition:DiamondShrine");
+    assert_eq!(m.tags, [ModTag::not_condition("UsingFlask")]);
+}
+
+#[test]
+fn additional_projectile_lines_add_to_the_projectile_count() {
+    let totems = assert_mod(
+        "Totems fire 2 additional Projectiles",
+        "ProjectileCount",
+        ModType::Base,
+        2.0,
+    );
+    assert_eq!(totems.keyword_flags, KeywordFlags::TOTEM);
+    let spells = assert_mod(
+        "Spells fire an additional Projectile",
+        "ProjectileCount",
+        ModType::Base,
+        1.0,
+    );
+    assert_eq!(spells.flags, ModFlags::SPELL);
+    assert_mod(
+        "Skills fire an additional Projectile",
+        "ProjectileCount",
+        ModType::Base,
+        1.0,
+    );
 }

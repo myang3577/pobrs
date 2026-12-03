@@ -1,3 +1,5 @@
+//! Skill definitions that the calculation tests add to the game data bundle.
+
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
