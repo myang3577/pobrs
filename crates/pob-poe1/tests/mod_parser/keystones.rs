@@ -141,9 +141,13 @@ fn avatar_of_fire_converts_and_removes_other_damage() {
 }
 
 #[test]
-fn blood_magic_removes_mana() {
+fn blood_magic_removes_mana_and_costs_life() {
     let db = keystone_db("Blood Magic");
-    assert_eq!(db.more(&["Mana"], &EvalConfig::default()), 0.0);
+    let cfg = EvalConfig::default();
+    // -100% and 10% more maximum Life: only the Mana modifier is multiplied away.
+    assert_eq!(db.more(&["Mana"], &cfg), 0.0);
+    assert!((db.more(&["Life"], &cfg) - 1.1).abs() < 1e-9);
+    assert!(has_flag(&db, "CostLifeInsteadOfMana"));
 }
 
 #[test]

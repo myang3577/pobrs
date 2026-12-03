@@ -14,7 +14,7 @@ type NodeDef = (u32, &'static str, (f64, f64), &'static [&'static str]);
 
 /// Socket 10 sits at the origin of the radius. 960 is the small and 1800 the large radius.
 /// Sockets 19 and 20 are extra sockets. Nodes 15 to 18 are not allocated unless a test asks.
-const NODES: [NodeDef; 15] = [
+const NODES: [NodeDef; 16] = [
     (1, "class_start", (-9000.0, 0.0), &[]),
     (10, "jewel_socket", (0.0, 0.0), &[]),
     (11, "normal", (500.0, 0.0), &["+10 to Strength"]),
@@ -35,6 +35,7 @@ const NODES: [NodeDef; 15] = [
     (21, "keystone", (0.0, 600.0), &["+1 to Strength"]),
     (22, "normal", (0.0, -1400.0), &["+10 to Strength"]),
     (23, "normal", (-1400.0, 0.0), &["+100 to Ward"]),
+    (24, "normal", (300.0, 300.0), &["+1% to Cold Resistance"]),
 ];
 
 /// Node 22 belongs to an ascendancy.
@@ -72,6 +73,8 @@ pub(super) struct Scenario<'a> {
     pub(super) config: &'a [&'a str],
     /// Adds the attack skill group.
     pub(super) skill: bool,
+    /// Game constants for the calculation.
+    pub(super) constants: Option<&'a pob_data_gen::constants::GameConstantsBundle>,
 }
 
 fn slot_name(socket: u32) -> &'static str {
@@ -93,6 +96,7 @@ impl Default for Scenario<'_> {
             spec_xml: "",
             config: &[],
             skill: false,
+            constants: None,
         }
     }
 }
@@ -147,7 +151,7 @@ impl Scenario<'_> {
             &build_xml(&spec)?,
             &tree()?,
             data,
-            None,
+            self.constants,
         )?)
     }
 

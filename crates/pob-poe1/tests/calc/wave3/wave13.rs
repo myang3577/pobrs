@@ -95,6 +95,7 @@ fn tempest_shield_trigger_rate_is_the_cap_and_replaces_speed() -> TestResult {
         ("Cooldown", cooldown),
         ("TriggerTime", cooldown),
         ("TriggerRateCap", 1.0 / cooldown),
+        ("EffectiveSourceRate", 1.0 / cooldown),
         ("SkillTriggerRate", 1.0 / cooldown),
         ("Speed", 1.0 / cooldown),
     ] {
@@ -113,6 +114,8 @@ fn automation_as_main_skill_is_never_triggered() -> TestResult {
     // `skipEffectiveRate` sends the skill to the `SkillTriggerRate = 0` branch.
     let cooldown = 31.0 * 0.033;
     assert!((out.stat("TriggerRateCap") - 1.0 / cooldown).abs() < 1e-9);
+    // The source rate is the cap even when the skill is never triggered (`CalcTriggers.lua:735`).
+    assert!((out.stat("EffectiveSourceRate") - 1.0 / cooldown).abs() < 1e-9);
     assert_eq!(out.stat("SkillTriggerRate"), 0.0);
     assert_eq!(out.stat("Speed"), 0.0);
     Ok(())

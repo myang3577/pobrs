@@ -179,6 +179,7 @@ pub(super) fn trigger_rate(
     } else {
         cap
     };
+    out.set("EffectiveSourceRate", cap);
     out.set("SkillTriggerRate", rate);
     out.set("Speed", rate);
     Some(rate)

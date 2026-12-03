@@ -163,7 +163,8 @@ fn constants() -> Result<GameConstantsBundle, serde_json::Error> {
         "game_constants": {}, "monster_constants": {},
         "monster_tables": {"monsterDamageTable": table(100.0), "monsterAccuracyTable": table(10.0)},
         "misc_constants": {"MaxEnemyLevel": 85, "BlockChanceCap": 90, "ResistFloor": -200},
-        "high_precision_mods": [{"name": "CritChance", "mod_type": "MORE", "precision": 2}],
+        "high_precision_mods": [{"name": "CritChance", "mod_type": "MORE", "precision": 2},
+                                {"name": "ColdResist", "mod_type": "BASE", "precision": 2}],
         "skill_stat_map": {
             "support_more_damage": stat_map("Damage", "MORE", &json!(null)),
             "attack_minimum_added_fire_damage": stat_map("FireMin", "BASE", &json!(null)),

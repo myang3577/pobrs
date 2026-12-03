@@ -217,6 +217,9 @@ static SPECIALS: &[(&str, Build)] = &[
             mods
         },
     ),
+    ("skills cost life instead of mana", |_| {
+        flags(&["CostLifeInsteadOfMana"])
+    }),
     ("skills reserve life instead of mana", |_| {
         flags(&["BloodMagicReserved"])
     }),
@@ -432,7 +435,12 @@ pub static KEYSTONE_STATS: &[(&str, &[&str])] = &[
     ),
     (
         "Blood Magic",
-        &["Removes all mana", "Skills Reserve Life instead of Mana"],
+        &[
+            "Removes all mana",
+            "10% more maximum Life",
+            "Skills Cost Life instead of Mana",
+            "Skills Reserve Life instead of Mana",
+        ],
     ),
     (
         "Zealot's Oath",

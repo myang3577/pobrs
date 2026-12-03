@@ -100,6 +100,36 @@ fn can_gain_rage(_: &Captures) -> Vec<Mod> {
 /// Template and builder pairs. A template must match the whole normalized line.
 pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     (
+        "you count as on full life while at #% of maximum life or above",
+        |c| {
+            vec![Mod::number(
+                "FullLifePercentage",
+                ModType::Base,
+                num(c) / 100.0,
+            )]
+        },
+    ),
+    (
+        "you count as on low life while at #% of maximum life or below",
+        |c| {
+            vec![Mod::number(
+                "LowLifePercentage",
+                ModType::Base,
+                num(c) / 100.0,
+            )]
+        },
+    ),
+    (
+        "consecrated ground you create grants #% increased accuracy rating to you and allies",
+        |c| {
+            vec![extra_aura(
+                Mod::number("ConsecratedGroundAlsoAccuracy", ModType::Inc, num(c))
+                    .with_tag(ModTag::condition("OnConsecratedGround")),
+                false,
+            )]
+        },
+    ),
+    (
         "# rage regenerated for every # mana regeneration per second",
         |c| {
             let per_stat = PerStatTag {

@@ -112,6 +112,11 @@ pub(super) static REAL_NAMES: &[N] = &[
         "chaos damage over time taken",
         &["ChaosDamageTakenOverTime"],
     ),
+    N::new("total cost", &["Cost"]),
+    N::new("cost of", &["Cost"]),
+    N::new("cost of skills", &["Cost"]),
+    N::new("cost of attacks", &["Cost"]).tags(&[TagSpec::Skill(skill_type::ATTACK)]),
+    N::new("rage cost of skills", &["RageCost"]),
     N::new("cost efficiency", &["CostEfficiency"]),
     N::new("cost efficiency of skills", &["CostEfficiency"]),
     N::new("cost efficiency of attacks", &["CostEfficiency"])
@@ -205,6 +210,8 @@ pub(super) static REAL_NAMES: &[N] = &[
     ),
     N::new("flask recovery rate", &["FlaskRecoveryRate"]),
     N::new("maximum fortification", &["MaximumFortification"]),
+    N::new("fortification", &["MinimumFortification"]),
+    N::new("fortification duration", &["FortifyDuration"]),
     N::new("cooldown use", &["AdditionalCooldownUses"]),
     N::new("cooldown uses", &["AdditionalCooldownUses"]),
 ];

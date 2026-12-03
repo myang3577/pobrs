@@ -1,9 +1,11 @@
-//! Curses applied to the enemy: effect, same-curse slotting, and the curse limit.
+//! Curses applied to the enemy: effect, same-curse slotting, and the curse limit. Also the
+//! Consecrated Ground effects and the life thresholds.
 
+use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::json;
 
 use super::buffs::{SkillSpec, add_skill, eval_groups};
-use crate::TestResult;
+use crate::{Gear, Node, START, Spec, TestResult, item, run_with_constants};
 
 const SPELL: &str = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
     <Gem nameSpec="PlainSpell" skillId="PlainSpell" level="1" quality="0" enabled="true" count="1"/>
@@ -154,5 +156,68 @@ fn a_later_socket_has_the_higher_priority() -> TestResult {
     assert!((hex_ratio(&late, &bundle) - 1.25).abs() < 1e-6);
     let behind_disabled = group(format!("{}{}", gem("HexA", false), gem("HexB", true)));
     assert!((hex_ratio(&behind_disabled, &bundle) - 1.10).abs() < 1e-6);
+    Ok(())
+}
+
+const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
+const GROUND: &str = r#"<Input name="conditionOnConsecratedGround" boolean="true"/>"#;
+
+fn eval(
+    lines: &'static [&'static str],
+    config: &[&str],
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let node = Node(2, "Test", "notable", lines);
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    run_with_constants(
+        &Spec {
+            gear: &gear,
+            nodes: &[node.0],
+            config,
+            skill: true,
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )
+}
+
+#[test]
+fn consecrated_ground_gives_regeneration_accuracy_and_curse_protection() -> TestResult {
+    let lines = &[
+        "50% increased effect of Consecrated Ground you create",
+        "Consecrated Ground you create grants 20% increased Accuracy Rating to you and allies",
+    ];
+    let off = eval(lines, &[])?;
+    let on = eval(lines, &[GROUND])?;
+    // 5 * 1.5 = 7.5% of 66 life per second, shown rounded to 5.
+    assert_eq!(on.stat("Life"), 66.0);
+    assert_eq!(on.stat("LifeRegen"), 5.0);
+    assert_eq!(off.stat("LifeRegen"), 0.0);
+    // floor(20 * 1.5) = 30% increased accuracy: floor(28 * 1.3).
+    assert_eq!(off.stat("Accuracy"), 28.0);
+    assert_eq!(on.stat("Accuracy"), 36.0);
+    // -50 * 1.5 = -75% effect of curses on the player.
+    assert_eq!(on.stat("CurseEffectOnSelf"), 25.0);
+    assert_eq!(off.stat("CurseEffectOnSelf"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn life_thresholds_follow_the_resource_lines() -> TestResult {
+    let default = eval(&[], &[])?;
+    // The test constants have no `LowPoolThreshold`, so the fallback is half of the life.
+    assert_eq!(default.stat("LowLifePercentage"), 50.0);
+    assert_eq!(default.stat("FullLifePercentage"), 100.0);
+    let out = eval(
+        &[
+            "You count as on Low Life while at 35% of maximum Life or below",
+            "You count as on Full Life while at 90% of maximum Life or above",
+        ],
+        &[],
+    )?;
+    assert_eq!(out.stat("LowLifePercentage"), 35.0);
+    assert_eq!(out.stat("FullLifePercentage"), 90.0);
     Ok(())
 }

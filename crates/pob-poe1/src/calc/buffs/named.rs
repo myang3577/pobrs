@@ -1,4 +1,5 @@
-//! Named global buffs applied after skills and flasks (`Onslaught` and `Arcane Surge`).
+//! Named global buffs applied after skills and flasks (`Onslaught`, `Arcane Surge`, and
+//! `Consecrated Ground`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
@@ -88,4 +89,27 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>) {
             );
         }
     }
+    apply_consecrated_ground(env);
+}
+
+/// Consecrated Ground regenerates life, adds accuracy, and halves curse effect on the player
+/// (`CalcPerform.lua:820,3243`).
+fn apply_consecrated_ground(env: &mut Env<'_>) {
+    if !has_condition(env, "OnConsecratedGround") {
+        return;
+    }
+    let cfg = EvalConfig::default();
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["ConsecratedGroundEffect"], &cfg) / 100.0;
+    let accuracy = env
+        .db
+        .sum(ModType::Inc, &["ConsecratedGroundAlsoAccuracy"], &cfg);
+    let source = "Consecrated Ground";
+    env.db
+        .add_mod(Mod::number("LifeRegenPercent", ModType::Base, 5.0 * effect).with_source(source));
+    env.db.add_mod(
+        Mod::number("Accuracy", ModType::Inc, (accuracy * effect).floor()).with_source(source),
+    );
+    env.db.add_mod(
+        Mod::number("CurseEffectOnSelf", ModType::Inc, -50.0 * effect).with_source(source),
+    );
 }
