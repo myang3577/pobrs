@@ -1,6 +1,8 @@
 //! Evasion, damage reduction, maximum hit, and effective hit pool (`CalcDefence.lua`).
 
 mod avoidance;
+mod damage_chance;
+mod extra;
 mod hitpool;
 mod misc;
 mod pools;
@@ -11,9 +13,10 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use self::avoidance::{deflection, evasion};
+use self::damage_chance::configured_damage_chance;
 pub(super) use self::hitpool::reservations as calculate_reservations;
 pub(super) use self::misc::emit_misc_defence;
-use self::pools::{effective_pool, max_hit_for_type, number_of_hits_to_die, pools_info};
+use self::pools::{PoolInfo, effective_pool, max_hit_for_type, number_of_hits_to_die, pools_info};
 pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -323,15 +326,7 @@ fn enemy_damage_mult(env: &Env, idx: usize) -> f64 {
 
 /// Sets damage reduction, maximum hit, and effective hit pool.
 pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut CalcOutput) {
-    let c = cfg();
-    let table_acc = constants
-        .monster_stat_at_level("monsterAccuracyTable", env.enemy_level)
-        .unwrap_or(0.0)
-        .round();
-    let enemy_acc = {
-        let v = env.enemy_db.combine(&["Accuracy"], &c);
-        if v > 0.0 { v } else { table_acc }
-    };
+    let enemy_acc = enemy_accuracy(env, constants);
     let max_evade = constants
         .game_constants
         .get("DefaultMaxEvadeChancePercent")
@@ -352,13 +347,7 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
     };
     let enemy_damage = taken::enemy_damage(env, &enemy_input, out);
     let matrix = taken_as_matrix(env);
-    let mut converted = [0.0; TYPE_COUNT];
-    for src in 0..TYPE_COUNT {
-        let inc = enemy_damage[src];
-        for dst in 0..TYPE_COUNT {
-            converted[dst] += inc * matrix[src][dst];
-        }
-    }
+    let converted = convert_damage(&enemy_damage, &matrix);
     let mut mits = [Mitigation {
         applied_armour: 0.0,
         flat_reduction: 0.0,
@@ -388,31 +377,100 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
     taken::taken_hits(env, out, &converted);
     hitpool::calculate(env, out);
     misc::stun_avoid_chance(env, out, taken_dmg.iter().sum());
+    extra::emit_extra(env, out);
     let pools = pools_info(env, out);
+    record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult);
+
+    let total_damage: f64 = damages.iter().sum();
+    record_ehp(
+        env,
+        out,
+        pools,
+        &taken_dmg,
+        (configured_not_hit, effective_deflect_multi, total_damage),
+    );
+}
+
+fn enemy_accuracy(env: &Env, constants: &GameConstantsBundle) -> f64 {
+    let table_acc = constants
+        .monster_stat_at_level("monsterAccuracyTable", env.enemy_level)
+        .unwrap_or(0.0)
+        .round();
+    let v = env.enemy_db.combine(&["Accuracy"], &cfg());
+    if v > 0.0 { v } else { table_acc }
+}
+
+/// Damage of each type after the conversion of damage taken as another type.
+fn convert_damage(
+    enemy_damage: &[f64; TYPE_COUNT],
+    matrix: &[[f64; TYPE_COUNT]; TYPE_COUNT],
+) -> [f64; TYPE_COUNT] {
+    let mut converted = [0.0; TYPE_COUNT];
+    for (src, row) in matrix.iter().enumerate() {
+        for (dst, share) in row.iter().enumerate() {
+            converted[dst] += enemy_damage[src] * share;
+        }
+    }
+    converted
+}
+
+/// Writes the total hit pool and the maximum hit taken of each type, and the second lowest hit.
+fn record_maximum_hits(
+    env: &Env,
+    out: &mut CalcOutput,
+    pools: PoolInfo,
+    mits: &[Mitigation; TYPE_COUNT],
+    matrix: &[[f64; TYPE_COUNT]; TYPE_COUNT],
+    enemy_dmg_mult: &[f64; TYPE_COUNT],
+) {
+    let mut min_hit = f64::INFINITY;
+    let mut second_min_hit = f64::INFINITY;
     for src in 0..TYPE_COUNT {
         let name = TYPE_NAMES[src];
         out.set(
             &format!("{name}TotalHitPool"),
             effective_pool(env, pools, src),
         );
-        if let Some(mh) =
-            max_hit_for_type(env, pools, &mits, &matrix[src], src, enemy_dmg_mult[src])
+        if let Some(mh) = max_hit_for_type(env, pools, mits, &matrix[src], src, enemy_dmg_mult[src])
         {
             out.set(&format!("{name}MaximumHitTaken"), mh);
+            if mh < min_hit {
+                second_min_hit = min_hit;
+                min_hit = mh;
+            } else if mh < second_min_hit {
+                second_min_hit = mh;
+            }
         }
     }
+    if second_min_hit.is_finite() {
+        out.set("SecondMinimalMaximumHitTaken", second_min_hit);
+    }
+}
 
-    let total_damage: f64 = damages.iter().sum();
-    let dmg_hits = number_of_hits_to_die(env, pools, &taken_dmg);
+/// Writes the hits to die and the effective hit points. `chances` holds the configured not hit
+/// chance, the effective deflection multiplier, and the total enemy damage.
+fn record_ehp(
+    env: &Env,
+    out: &mut CalcOutput,
+    pools: PoolInfo,
+    taken_dmg: &[f64; TYPE_COUNT],
+    chances: (f64, f64, f64),
+) {
+    let (configured_not_hit, effective_deflect_multi, total_damage) = chances;
+    let dmg_hits = number_of_hits_to_die(env, pools, taken_dmg);
     if dmg_hits.is_finite() {
         out.set("NumberOfDamagingHits", dmg_hits);
     }
+    let configured_dmg_chance = configured_damage_chance(env, out, effective_deflect_multi);
+    out.set("ConfiguredDamageChance", configured_dmg_chance);
     let avg_block = number(out, "EffectiveAverageBlockChance") / 100.0;
     let block_effect =
-        ((100.0 - env.db.sum(ModType::Base, &["BlockEffect"], &c)) / 100.0).clamp(0.0, 1.0);
+        ((100.0 - env.db.sum(ModType::Base, &["BlockEffect"], &cfg())) / 100.0).clamp(0.0, 1.0);
     let avg_block_fail = 1.0 - avg_block * block_effect;
     let mitigated_taken = taken_dmg.map(|d| d * avg_block_fail * effective_deflect_multi);
     let mitigated_hits = number_of_hits_to_die(env, pools, &mitigated_taken);
+    let enemy_skill_time = enemy_skill_time(env);
+    out.set("enemySkillTime", enemy_skill_time);
     if mitigated_hits.is_finite() && configured_not_hit < 100.0 {
         let total_hits = mitigated_hits / (1.0 - configured_not_hit / 100.0);
         let ehp = total_hits * total_damage;
@@ -420,6 +478,43 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         if total_hits.is_finite() && ehp.is_finite() {
             out.set("TotalNumberOfHits", total_hits);
             out.set("TotalEHP", ehp);
+            out.set("EHPSurvivalTime", total_hits * enemy_skill_time);
         }
+    }
+}
+
+fn enemy_skill_time(env: &Env) -> f64 {
+    let c = cfg();
+    let base_ms = env.config.number("enemySpeed").unwrap_or(700.0);
+    let speed_inc = env.enemy_db.sum(ModType::Inc, &["Speed"], &c);
+    let chains_cap = env.misc("TemporalChainsEffectCap", 75.0);
+    let unaffected = env.enemy_db.flag(&["UnaffectedBySlows"], &c);
+    let inc_of = |name: &str| {
+        if unaffected {
+            env.enemy_db
+                .tabulate(Some(ModType::Inc), &[name], &c)
+                .iter()
+                .filter_map(|e| e.value.as_number())
+                .filter(|v| *v > 0.0)
+                .sum()
+        } else {
+            env.enemy_db.sum(ModType::Inc, &[name], &c)
+        }
+    };
+    let mut action_speed = 1.0
+        + (inc_of("TemporalChainsActionSpeed").max(-chains_cap) + inc_of("ActionSpeed")) / 100.0;
+    let min_as = env
+        .enemy_db
+        .max_val(&["MinimumActionSpeed"], &c)
+        .unwrap_or(0.0);
+    action_speed = action_speed.max(min_as / 100.0);
+    if let Some(max_red) = env.enemy_db.max_val(&["MaximumActionSpeedReduction"], &c) {
+        action_speed = action_speed.min((100.0 - max_red) / 100.0);
+    }
+    let time = (base_ms / (1.0 + speed_inc / 100.0).max(1e-6)) / 1000.0;
+    if action_speed > 0.0 {
+        time / action_speed
+    } else {
+        time
     }
 }

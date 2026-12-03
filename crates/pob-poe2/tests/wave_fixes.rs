@@ -1,0 +1,12 @@
+//! Regression tests for the `PoE` 2 formula and parity fixes of each review wave.
+
+mod common;
+
+mod wave_fixes {
+    mod p1_fixes;
+    mod wave3_fixes;
+    mod wave4_fixes;
+    mod wave4_p1_fixes;
+    mod wave5_fixes;
+    mod wave6_fixes;
+}

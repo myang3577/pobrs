@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::lines::parse_per_socket;
@@ -34,6 +34,8 @@ pub(super) struct Gear {
     pub slots: Vec<SlotDefence>,
     /// Sum of the block chance of all shields, in percent.
     pub block_chance: f64,
+    /// Number of equipped charms.
+    pub charms_equipped: u32,
     /// Main hand weapon.
     pub weapon: Option<Weapon>,
     /// Off-hand weapon, when dual wielding.
@@ -51,6 +53,8 @@ pub(super) struct SlotDefence {
     pub evasion: f64,
     /// Energy shield.
     pub energy_shield: f64,
+    /// Runic ward.
+    pub ward: f64,
 }
 
 /// Local values of a weapon after its own modifiers.
@@ -64,6 +68,8 @@ pub(super) struct Weapon {
     pub crit_chance: f64,
     /// Attacks per second.
     pub attack_rate: f64,
+    /// Base weapon range.
+    pub range: f64,
     /// Base reload time in seconds, if this weapon is a crossbow.
     pub reload_time: Option<f64>,
 }
@@ -111,6 +117,13 @@ pub(super) fn apply_items(env: &mut Env, doc: &BuildDocument, data: &GameDataBun
     let Some(set) = active_item_set(doc) else {
         return;
     };
+    env.gear.charms_equipped = u32::try_from(
+        set.slots
+            .iter()
+            .filter(|s| s.item_id != 0 && s.name.starts_with("Charm"))
+            .count(),
+    )
+    .unwrap_or(0);
     for slot in set
         .slots
         .iter()
@@ -203,6 +216,7 @@ struct ItemContext {
     source: String,
     sockets: u32,
     is_armour: bool,
+    is_shield: bool,
     is_weapon: bool,
     spirit_source: SpiritSource,
     hand_condition: Option<&'static str>,
@@ -231,6 +245,9 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
         source: format!("Item:{}", item.name),
         sockets: u32::try_from(filled.count()).unwrap_or(0),
         is_armour: base.is_some_and(|b| b.armour.is_some()),
+        is_shield: base
+            .and_then(|b| b.armour.as_ref())
+            .is_some_and(|a| a.block_chance > 0.0),
         is_weapon: base.is_some_and(|b| b.weapon.is_some()),
         spirit_source,
         hand_condition: hand_condition_for_slot(slot),
@@ -257,7 +274,12 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
     }
     let quality = item.quality.unwrap_or(0.0);
     if let Some(armour) = base.and_then(|b| b.armour.as_ref()) {
-        env.gear.block_chance += armour.block_chance;
+        if armour.block_chance > 0.0 {
+            let local_base = locals.get("BlockChance", ModType::Base);
+            let local_inc = locals.get("BlockChance", ModType::Inc);
+            env.gear.block_chance +=
+                ((armour.block_chance + local_base) * (1.0 + local_inc / 100.0)).floor();
+        }
         if armour.movement_penalty > 0.0 {
             env.db.add_mod(
                 Mod::number("MovementSpeed", ModType::Base, -armour.movement_penalty)
@@ -271,6 +293,7 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
             armour.armour_min,
             armour.evasion_min,
             armour.energy_shield_min,
+            armour.ward_min,
             &locals,
             quality,
         );
@@ -325,7 +348,15 @@ fn route_weapon_or_global(
             SpiritSource::None => {}
         }
     }
+    let local_block = m.name == "BlockChance"
+        && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.flags.is_empty()
+        && m.keyword_flags.is_empty()
+        && m.tags.is_empty()
+        && !lower.contains("global")
+        && !lower.contains("equipped");
     let local = (ctx.is_armour && is_local_defence(&m, lower))
+        || (ctx.is_shield && local_block)
         || (ctx.is_weapon && is_local_weapon(&m, lower));
     if local {
         locals.add(&m);
@@ -342,17 +373,29 @@ fn route_weapon_or_global(
 
 /// Reads one line of an item. Local mods go to `locals`, the rest to the global database.
 fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals) {
-    if let Some(name) = text.trim().strip_prefix("Allocates ") {
+    let trimmed = text.trim();
+    if let Some(name) = trimmed.strip_prefix("Allocates ") {
         env.allocates.push(name.trim().to_owned());
         return;
     }
-    let result = parse_per_socket(text, &ctx.source, ctx.sockets)
-        .unwrap_or_else(|| parse_mod_with_source(text, &ctx.source));
+    let body = if let Some(rest) = trimmed
+        .strip_prefix("Bonded: ")
+        .or_else(|| trimmed.strip_prefix("bonded: "))
+    {
+        if !env.db.flag(&["CanUseBonded"], &EvalConfig::default()) {
+            return;
+        }
+        rest
+    } else {
+        text
+    };
+    let result = parse_per_socket(body, &ctx.source, ctx.sockets)
+        .unwrap_or_else(|| parse_mod_with_source(body, &ctx.source));
     if !result.is_complete() {
         env.add_parsed(&result, text);
         return;
     }
-    let lower = text.to_lowercase();
+    let lower = body.to_lowercase();
     for m in result.mods {
         route_weapon_or_global(env, ctx, m, locals, &lower);
     }
@@ -399,12 +442,14 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
 }
 
 /// Adds the defences of one armour piece (`Item.lua` `armourData`).
+#[expect(clippy::too_many_arguments, reason = "Base stats of one armour piece.")]
 fn add_armour(
     env: &mut Env,
     slot: &str,
     armour: f64,
     evasion: f64,
     energy_shield: f64,
+    ward: f64,
     l: &Locals,
     quality: f64,
 ) {
@@ -439,6 +484,7 @@ fn add_armour(
             "ArmourAndEnergyShield",
             "EvasionAndEnergyShield",
         ) + per_level("EnergyShieldPerLevel"),
+        ward: ((ward + base("Ward")) * (1.0 + (inc("Ward") + defences) / 100.0) * scale).round(),
     };
     env.gear.slots.push(defence);
 }
@@ -493,6 +539,7 @@ fn weapon_data(
         damage,
         crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
         attack_rate: round_to(base.attack_rate_base * (1.0 + speed_inc / 100.0), 2),
+        range: base.range,
         reload_time,
     }
 }

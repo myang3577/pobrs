@@ -309,6 +309,7 @@ pub(super) fn unarmed_weapon(env: &Env, constants: Option<&GameConstantsBundle>)
         damage,
         crit_chance: crit,
         attack_rate: UNARMED_ATTACK_RATE,
+        range: 6.0,
         reload_time: None,
     }
 }

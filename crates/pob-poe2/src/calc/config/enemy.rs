@@ -47,12 +47,22 @@ fn seed_boss_presets(env: &mut Env, boss: &str) {
     env.enemy_db.add_list(&[
         Mod::number("CurseEffectOnSelf", ModType::More, -50.0).with_source("Unique"),
         Mod::number("ExposureEffectOnSelf", ModType::More, -50.0).with_source("Unique"),
+        Mod::number("KnockbackDistanceOnSelf", ModType::More, -75.0).with_source("Unique"),
+        Mod::number("SlowEffectOnSelf", ModType::More, -50.0).with_source("Unique"),
+        Mod::number("MinimumMovementSpeed", ModType::Base, 20.0).with_source("Unique"),
+        Mod::number("PoiseThreshold", ModType::More, 500.0).with_source("Unique"),
     ]);
     env.db
         .add_mod(Mod::number("WarcryPower", ModType::Base, 20.0).with_source("Boss"));
     env.db.state.set_multiplier("EnemyPower", 20.0);
+    if boss == "Boss" {
+        env.enemy_db
+            .add_mod(Mod::number("PoiseThreshold", ModType::More, 213.0).with_source("Map Boss"));
+    }
     if matches!(boss, "Pinnacle" | "Uber") {
         env.enemy_db.state.set_condition("PinnacleBoss", true);
+        env.enemy_db
+            .add_mod(Mod::number("PoiseThreshold", ModType::More, 838.0).with_source("Xesht"));
     }
     if boss == "Uber" {
         env.enemy_db

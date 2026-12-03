@@ -6,6 +6,9 @@ use super::conversion::{self, Resource};
 use super::output::CalcOutput;
 use super::setup::Env;
 
+mod armour_items;
+mod block;
+
 /// Lowest resistance (`data.misc.ResistFloor`).
 const RESIST_FLOOR: f64 = -200.0;
 /// Highest value of a maximum resistance (`data.misc.MaxResistCap`).
@@ -58,14 +61,34 @@ fn modifier(env: &Env, names: &[&str]) -> f64 {
 /// Runs the setup stage of the player: attributes, pools, resistances, and defences.
 pub(super) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     attributes(env, out);
-    item_energy_shield_stats(env);
+    armour_items::item_armour_stats(env, out);
+    let charm_limit = match env.db.override_val(&["CharmLimit"], &cfg()) {
+        Some(ModValue::Number(n)) => n,
+        _ => env.db.sum(ModType::Base, &["CharmLimit"], &cfg()),
+    }
+    .min(3.0);
+    let empty_charms = (charm_limit - f64::from(env.gear.charms_equipped)).max(0.0);
+    env.db.state.set_stat("EmptyCharms", empty_charms);
+    let warcry_power = if env.db.flag(&["CryWolfMinimumPower"], &cfg())
+        && env.db.sum(ModType::Base, &["WarcryPower"], &cfg()) < 10.0
+    {
+        10.0
+    } else if env.db.flag(&["WarcriesInfinitePower"], &cfg()) {
+        999_999.0
+    } else {
+        match env.db.override_val(&["WarcryPower"], &cfg()) {
+            Some(ModValue::Number(n)) => n,
+            _ => env.db.sum(ModType::Base, &["WarcryPower"], &cfg()),
+        }
+    };
+    env.db.state.set_multiplier("WarcryPower", warcry_power);
     // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
     pools(env, out);
     let converted = conversion::convert(env);
     pools(env, out);
     resistances(env, out);
     energy_shield_armour_evasion(env, out, &converted);
-    block(env, out);
+    block::block(env, out);
     movement(env, out);
     super::config::apply_arcane_surge(env);
     ward(env, out);
@@ -83,19 +106,6 @@ fn ward(env: &Env, out: &mut CalcOutput) {
     let more = env.db.more(&["Ward", "Defences"], &c);
     out.set("Ward", round(base * (1.0 + inc / 100.0) * more).max(0.0));
     out.set("Gear:Ward", 0.0);
-}
-
-/// `EnergyShieldOn<slot>` of armour items, for `per Item Energy Shield on Equipped Body Armour`.
-fn item_energy_shield_stats(env: &mut Env) {
-    let double_body = env.db.flag(&["DoubleBodyArmourDefence"], &cfg());
-    for slot in &env.gear.slots {
-        let is_body = slot.slot == "Body Armour";
-        let value = slot.energy_shield * if is_body && double_body { 2.0 } else { 1.0 };
-        if value > 0.0 {
-            let stat = format!("EnergyShieldOn{}", slot.slot);
-            env.db.state.set_stat(&stat, value);
-        }
-    }
 }
 
 fn attributes(env: &mut Env, out: &mut CalcOutput) {
@@ -203,6 +213,7 @@ fn pools(env: &mut Env, out: &mut CalcOutput) {
 /// Resistances and their maximums.
 fn resistances(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
+    out.set("PhysicalResist", 0.0);
     for (elem, elemental) in RESISTS {
         let names: Vec<String> = if *elemental {
             vec![format!("{elem}Resist"), "ElementalResist".to_owned()]
@@ -243,7 +254,48 @@ fn resistances(env: &Env, out: &mut CalcOutput) {
         );
         out.set(&format!("{elem}ResistOverTime"), final_value);
         out.set(&format!("{elem}ResistMax"), max);
+        totem_resistances(env, out, elem, *elemental);
     }
+}
+
+fn totem_resistances(env: &Env, out: &mut CalcOutput, elem: &str, elemental: bool) {
+    let c = cfg();
+    let t_key = format!("Totem{elem}Resist");
+    let t_max_key = format!("Totem{elem}ResistMax");
+    let t_names: Vec<&str> = if elemental {
+        vec![&t_key, "TotemElementalResist"]
+    } else {
+        vec![&t_key]
+    };
+    let t_max_names: Vec<&str> = if elemental {
+        vec![&t_max_key, "TotemElementalResistMax"]
+    } else {
+        vec![&t_max_key]
+    };
+    let totem_total = match env.db.override_val(&[&t_key], &c) {
+        Some(ModValue::Number(n)) => n,
+        _ => env.db.sum(ModType::Base, &t_names, &c) * modifier(env, &t_names).max(0.0),
+    }
+    .trunc();
+    let totem_max = match env.db.override_val(&[&t_max_key], &c) {
+        Some(ModValue::Number(n)) => n,
+        _ => env
+            .db
+            .sum(ModType::Base, &t_max_names, &c)
+            .min(MAX_RESIST_CAP),
+    }
+    .trunc();
+    let totem_final = totem_total.min(totem_max).max(RESIST_FLOOR);
+    out.set(&t_key, totem_final);
+    out.set(&format!("{t_key}Total"), totem_total);
+    out.set(
+        &format!("{t_key}OverCap"),
+        (totem_total - totem_max).max(0.0),
+    );
+    out.set(
+        &format!("Missing{t_key}"),
+        (totem_max - totem_final).max(0.0),
+    );
 }
 
 /// Energy shield, armour, and evasion: `(base * inc * more)` of each slot and the global part,
@@ -299,124 +351,6 @@ fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: 
         out.set("EnergyShield", 0.0);
     }
     env.db.state.set_stat("EnergyShield", energy_shield);
-}
-
-fn effective_block_chance(env: &Env, base_chance: f64, block_type: &str) -> f64 {
-    let c = cfg();
-    let reduced = env.enemy_db.sum(ModType::Base, &["reduceEnemyBlock"], &c);
-    let mut eff = (base_chance - reduced).max(0.0);
-    let is_lucky = env.db.flag(&[&format!("{block_type}IsLucky")], &c);
-    let is_unlucky = env.db.flag(&[&format!("{block_type}IsUnlucky")], &c);
-    let worst_of = super::ehp::unlucky_worst_of(env);
-    let mut luck =
-        (if is_lucky { 2.0 } else { 1.0 }) / (if is_unlucky { 2.0 } else { 1.0 }) / worst_of;
-    while (luck - 1.0).abs() > 1e-9 {
-        if luck > 1.0 {
-            luck /= 2.0;
-            eff = (1.0 - (1.0 - eff / 100.0).powi(2)) * 100.0;
-        } else {
-            luck *= 2.0;
-            eff = eff / 100.0 * eff;
-        }
-    }
-    eff
-}
-
-fn block(env: &Env, out: &mut CalcOutput) {
-    let c = cfg();
-    let cap = env.misc("BlockChanceCap", BLOCK_CHANCE_CAP);
-    // The cap also limits an override.
-    let max = match env.db.override_val(&["BlockChanceMax"], &c) {
-        Some(ModValue::Number(n)) => n,
-        _ => {
-            env.db.sum(ModType::Base, &["BaseBlockChanceMax"], &c)
-                + env.db.sum(ModType::Base, &["BlockChanceMax"], &c)
-        }
-    }
-    .min(cap);
-    let shield = match env.db.override_val(&["ReplaceShieldBlock"], &c) {
-        Some(ModValue::Number(n)) => n,
-        _ => env.gear.block_chance,
-    };
-    let inc = env.db.sum(ModType::Inc, &["BlockChance"], &c);
-    let more = env.db.more(&["BlockChance"], &c);
-    let (mut block, over_cap) = if env.db.flag(&["MaxBlockIfNotBlockedRecently"], &c) {
-        (max, 0.0)
-    } else {
-        let base = shield + env.db.sum(ModType::Base, &["BlockChance"], &c);
-        let total = round(base * (1.0 + inc / 100.0) * more);
-        (total.min(max), (total - max).max(0.0))
-    };
-    let mut proj_block = (block
-        + env.db.sum(ModType::Base, &["ProjectileBlockChance"], &c)
-            * modifier(env, &["BlockChance"]))
-    .min(max);
-
-    let spell_max = if env.db.flag(&["SpellBlockChanceMaxIsBlockChanceMax"], &c) {
-        max
-    } else {
-        match env.db.override_val(&["BlockChanceMax"], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => {
-                env.db.sum(ModType::Base, &["BaseSpellBlockChanceMax"], &c)
-                    + env.db.sum(ModType::Base, &["SpellBlockChanceMax"], &c)
-            }
-        }
-        .min(cap)
-    };
-    let (mut spell_block, mut spell_proj_block, spell_over_cap) =
-        if env.db.flag(&["MaxSpellBlockIfNotBlockedRecently"], &c) {
-            (spell_max, spell_max, 0.0)
-        } else if env.db.flag(&["SpellBlockChanceIsBlockChance"], &c) {
-            (block, proj_block, over_cap)
-        } else {
-            let spell_base = env.db.sum(ModType::Base, &["SpellBlockChance"], &c);
-            let spell_total = round(spell_base * (1.0 + inc / 100.0) * more);
-            let sb = spell_total.min(spell_max);
-            let so = (spell_total - spell_max).max(0.0);
-            let spb = (sb
-                + env
-                    .db
-                    .sum(ModType::Base, &["ProjectileSpellBlockChance"], &c)
-                    * modifier(env, &["SpellBlockChance"]))
-            .min(spell_max)
-            .max(proj_block)
-            .max(0.0);
-            (sb, spb, so)
-        };
-
-    let cannot_be_blocked = env.enemy_db.flag(&["CannotBeBlocked"], &c);
-    if env.db.flag(&["CannotBlockAttacks"], &c) || cannot_be_blocked {
-        block = 0.0;
-        proj_block = 0.0;
-    }
-    if env.db.flag(&["CannotBlockSpells"], &c) || cannot_be_blocked {
-        spell_block = 0.0;
-        spell_proj_block = 0.0;
-    }
-
-    out.set("BlockChanceMax", max);
-    out.set("BlockChance", block);
-    out.set("BlockChanceOverCap", over_cap);
-    out.set("ProjectileBlockChance", proj_block);
-    out.set("SpellBlockChanceMax", spell_max);
-    out.set("SpellBlockChance", spell_block);
-    out.set("SpellBlockChanceOverCap", spell_over_cap);
-    out.set("SpellProjectileBlockChance", spell_proj_block);
-
-    let eff_block = effective_block_chance(env, block, "BlockChance");
-    let eff_proj = effective_block_chance(env, proj_block, "ProjectileBlockChance");
-    let eff_spell = effective_block_chance(env, spell_block, "SpellBlockChance");
-    let eff_spell_proj =
-        effective_block_chance(env, spell_proj_block, "SpellProjectileBlockChance");
-    out.set("EffectiveBlockChance", eff_block);
-    out.set("EffectiveProjectileBlockChance", eff_proj);
-    out.set("EffectiveSpellBlockChance", eff_spell);
-    out.set("EffectiveSpellProjectileBlockChance", eff_spell_proj);
-    out.set(
-        "EffectiveAverageBlockChance",
-        (eff_block + eff_proj + eff_spell + eff_spell_proj) / 4.0,
-    );
 }
 
 /// Action speed modifier (`calcs.actionSpeedMod`).

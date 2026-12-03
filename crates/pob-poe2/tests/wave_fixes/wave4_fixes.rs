@@ -1,8 +1,6 @@
 //! Regression tests for `rev-phase4-wave4` `PoE` 2 findings `2.1`–`2.11`.
 
-mod common;
-
-use common::{
+use crate::common::{
     eval_build, eval_simple, fire_spell, gem_slot, global_mod_skill, map_entry, skill_def,
     skill_with_stat_map,
 };

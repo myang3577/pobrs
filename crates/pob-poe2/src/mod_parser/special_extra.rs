@@ -13,12 +13,13 @@ fn parsed(mods: Vec<Mod>) -> ParseResult {
     }
 }
 
-/// Reads a number such as `+30`, `30` or `30%`.
+/// Reads a finite number such as `+30`, `30` or `30%`.
 fn number(text: &str) -> Option<f64> {
     text.trim_start_matches('+')
         .trim_end_matches('%')
-        .parse()
+        .parse::<f64>()
         .ok()
+        .filter(|n| n.is_finite())
 }
 
 /// Parses `gain #% of [<type>] damage as extra <type> damage` (`ModParser.lua:2900`, `3257`).
@@ -96,7 +97,11 @@ fn parse_spirit_per_body_es(lower: &str) -> Option<ParseResult> {
     Some(parsed(vec![
         Mod::number("Spirit", ModType::Base, number(num)?).with_tag(ModTag::PerStat(PerStatTag {
             stat: "EnergyShieldOnBody Armour".to_owned(),
-            div: Some(div.parse().ok()?),
+            div: Some(
+                div.parse::<f64>()
+                    .ok()
+                    .filter(|d| d.is_finite() && *d > 0.0)?,
+            ),
             ..PerStatTag::default()
         })),
     ]))
@@ -188,7 +193,7 @@ fn parse_leech(lower: &str) -> Option<ParseResult> {
     let mut leech = Mod::number(
         &format!("{}Damage{name}Leech", damage_type_name(kind)?),
         ModType::Base,
-        num.parse().ok()?,
+        num.parse::<f64>().ok().filter(|n| n.is_finite())?,
     );
     if attack {
         leech.flags = ModFlags::ATTACK;
