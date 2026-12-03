@@ -163,6 +163,10 @@ interface BuildView {
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;
+  /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */
+  readonly weapon_set1_nodes: readonly number[];
+  /** Nodes allocated for weapon set 2 of the active tree spec. `PoE` 2 only. */
+  readonly weapon_set2_nodes: readonly number[];
   /** Allocated jewel sockets of the active tree spec, sorted by node ID. */
   readonly jewel_sockets: readonly TreeJewelSocketView[];
   /** Jewel items of the build. */

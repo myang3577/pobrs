@@ -30,6 +30,7 @@ mod sets_tests;
 pub use base_items::{BaseItemOption, UniqueItemOption};
 pub use gems::{GemOption, GemPick};
 use history::History;
+pub use jewels::is_jewel_text;
 
 use crate::evaluate::active_spec;
 use crate::{

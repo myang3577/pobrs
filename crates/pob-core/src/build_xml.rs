@@ -238,6 +238,10 @@ pub struct SkillGroup {
 
 /// A `<Gem>` in a skill group.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The fields mirror the independent boolean attributes of the upstream `<Gem>` element."
+)]
 pub struct GemSpec {
     /// Display name (`nameSpec`).
     pub name_spec: String,
@@ -252,6 +256,9 @@ pub struct GemSpec {
     /// Vaal-orb corruption level delta (`corruptLevel`, `PoE` 2).
     #[serde(default)]
     pub corrupt_level: i32,
+    /// Whether the gem is corrupted (`corrupted`, `PoE` 2).
+    #[serde(default)]
+    pub corrupted: bool,
     /// Gem quality.
     pub quality: Option<u32>,
     /// Quality variant (`qualityId`).
@@ -262,7 +269,7 @@ pub struct GemSpec {
     pub count: u32,
     /// First global-effect toggle (`enableGlobal1`). Defaults to true.
     pub enable_global1: bool,
-    /// Second global-effect toggle (`enableGlobal2`). Defaults to false.
+    /// Second global-effect toggle (`enableGlobal2`). Defaults to false; new gems set it to true.
     pub enable_global2: bool,
     /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
     #[serde(default)]

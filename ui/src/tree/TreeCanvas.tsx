@@ -18,6 +18,7 @@ import { useTreeView } from "./toolbar/use-tree-view";
 
 const DEFAULT_BUILD_REVISION = 0;
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
+const NO_NODES: readonly number[] = [];
 const NO_JEWEL_RADII: ReadonlyMap<number, number> = new Map();
 
 interface TreeCanvasProps {
@@ -27,6 +28,10 @@ interface TreeCanvasProps {
   readonly masteryEffects?: Readonly<Record<string, number>> | undefined;
   /** The radius of the jewel in each socket node, by node ID. Hovered sockets draw it as a ring. */
   readonly jewelRadii?: ReadonlyMap<number, number> | undefined;
+  /** Nodes allocated for weapon set 1. They draw in the set 1 color. `PoE` 2 only. */
+  readonly weaponSet1Nodes?: readonly number[] | undefined;
+  /** Nodes allocated for weapon set 2. They draw in the set 2 color. `PoE` 2 only. */
+  readonly weaponSet2Nodes?: readonly number[] | undefined;
   readonly hasBuild: boolean;
   readonly buildGeneration?: number | undefined;
   readonly buildRevision?: number | undefined;
@@ -66,6 +71,8 @@ function useTreeInteraction(
     hasBuild,
     jewelRadii = NO_JEWEL_RADII,
     tree,
+    weaponSet1Nodes = NO_NODES,
+    weaponSet2Nodes = NO_NODES,
   } = props;
   const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
   const size = useCanvasSize(stageRef);
@@ -115,6 +122,8 @@ function useTreeInteraction(
     size,
     tree,
     view,
+    weaponSet1: weaponSet1Nodes,
+    weaponSet2: weaponSet2Nodes,
   });
   return { controls, mastery, path, pointer, preview, search, size };
 }

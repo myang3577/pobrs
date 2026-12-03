@@ -155,6 +155,7 @@ fn gem_element(gem: &GemSpec) -> Element {
             "corruptLevel",
             (gem.corrupt_level != 0).then_some(&gem.corrupt_level),
         )
+        .attr_opt("corrupted", gem.corrupted.then_some(&gem.corrupted))
         .attr_opt("quality", gem.quality.as_ref())
         .attr_opt("qualityId", gem.quality_id.as_ref())
         .attr("enabled", gem.enabled)

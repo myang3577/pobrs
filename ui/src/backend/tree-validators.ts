@@ -1,6 +1,7 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
 import type {
+  BuildView,
   JewelItemView,
   MasteryEffectView,
   NodeDiffPreview,
@@ -20,6 +21,7 @@ import {
   expectRecord,
   expectString,
   invalidResponse,
+  parseNumberArray,
   parseStringArray,
 } from "./validator-primitives";
 
@@ -162,4 +164,29 @@ function parseJewelItems(response: JsonObject, command: string): readonly JewelI
   });
 }
 
-export { parseJewelItems, parseJewelSockets, parseNodeDiffPreview, parseOptionalTreeGraphView };
+/** A number array that older backends omit. An absent array is empty. */
+function parseOptionalNumberArray(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): readonly number[] {
+  if (obj[key] === undefined) {
+    return [];
+  }
+  return parseNumberArray(obj, key, command);
+}
+
+/** The jewel and weapon set fields of a build view. */
+function parseTreeFields(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): Pick<BuildView, "jewel_items" | "jewel_sockets" | "weapon_set1_nodes" | "weapon_set2_nodes"> {
+  return {
+    jewel_items: parseJewelItems(obj, command),
+    jewel_sockets: parseJewelSockets(obj, command),
+    weapon_set1_nodes: parseOptionalNumberArray(obj, "weapon_set1_nodes", command),
+    weapon_set2_nodes: parseOptionalNumberArray(obj, "weapon_set2_nodes", command),
+  };
+}
+
+export { parseNodeDiffPreview, parseOptionalTreeGraphView, parseTreeFields };

@@ -193,6 +193,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     stats: evaluated ? stats : {},
     strings: evaluated ? { MainSkillName: "Cleave" } : {},
     warnings: [],
+    weapon_set1_nodes: [],
+    weapon_set2_nodes: [],
     ...DEMO_SETS,
   };
 }

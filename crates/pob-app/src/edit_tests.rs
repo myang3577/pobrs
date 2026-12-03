@@ -413,6 +413,30 @@ fn exported_xml_round_trips_through_parse() -> TestResult {
 }
 
 #[test]
+fn exported_xml_round_trips_gem_corruption() -> TestResult {
+    let xml = r#"<PathOfBuilding2><Build level="1" className="Witch"/>
+        <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
+            <Gem nameSpec="Spark" level="20" corruptLevel="1" corrupted="true"/>
+            <Gem nameSpec="Arc" level="19" corruptLevel="-1" corrupted="true"/>
+            <Gem nameSpec="Comet" level="18" corrupted="true"/>
+            <Gem nameSpec="Frost" level="17"/>
+        </Skill></SkillSet></Skills></PathOfBuilding2>"#;
+    let state = state_with(xml)?;
+    let exported = state.export_build_xml()?;
+    let gems = &BuildDocument::parse(&exported)?.skill_sets[0].groups[0].gems;
+    let read: Vec<_> = gems
+        .iter()
+        .map(|g| (g.corrupted, g.corrupt_level))
+        .collect();
+    assert_eq!(
+        read,
+        [(true, 1), (true, -1), (true, 0), (false, 0)],
+        "{exported}"
+    );
+    Ok(())
+}
+
+#[test]
 fn exported_xml_round_trips_custom_modifier_blocks() -> TestResult {
     let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>

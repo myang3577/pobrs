@@ -8,6 +8,37 @@ use super::edit::{active_spec_mut, not_found};
 use crate::AppError;
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec};
 
+/// Jewel base types whose name does not end with `Jewel`.
+const PLAIN_JEWEL_BASES: [&str; 4] = ["Ruby", "Emerald", "Sapphire", "Diamond"];
+
+/// Whether the raw item text is a jewel.
+///
+/// Reads the `Item Class:` line and the name and base lines after `Rarity:`. It never reads mod
+/// lines, because `PoB` item text has no separator lines and a mod can name jewels (for example
+/// "Effect of Socketed Abyss Jewels").
+#[must_use]
+pub fn is_jewel_text(text: &str) -> bool {
+    let mut class_is_jewel = false;
+    let mut header = Vec::with_capacity(2);
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        if line == "--------" || header.len() == 2 {
+            break;
+        }
+        if let Some(class) = line.strip_prefix("Item Class:") {
+            class_is_jewel |= class.contains("Jewel");
+        } else if !line.starts_with("Rarity:") {
+            header.push(line);
+        }
+    }
+    class_is_jewel
+        || header.iter().any(|line| {
+            line.ends_with(" Jewel")
+                || line.ends_with(" Jewels")
+                || PLAIN_JEWEL_BASES.contains(line)
+                || line.starts_with("Time-Lost ")
+        })
+}
+
 /// Checks that `node_id` can hold a jewel in the active spec.
 ///
 /// Cluster jewel sockets are synthetic nodes that the tree data does not list, so they pass when
@@ -39,21 +70,31 @@ fn validate_socket_node(
 impl AppState {
     /// Sets or clears the jewel in a passive tree socket of the active spec.
     ///
-    /// A jewel that sits in another socket of the spec moves to this socket.
+    /// A jewel that sits in another socket of the spec moves to this socket. Clearing a socket
+    /// that holds a jewel always works, also when the node is no longer allocated.
     ///
     /// # Errors
     ///
     /// Returns an error if no build is imported, the build has no passive spec, the node is not
-    /// allocated or (when game data is loaded) not a jewel socket, or the item does not exist.
-    /// The build stays unchanged in that case.
+    /// allocated or (when game data is loaded) not a jewel socket, the item does not exist, or the
+    /// item is not a jewel. The build stays unchanged in that case.
     pub fn set_tree_jewel(&mut self, node_id: u32, item_id: Option<u32>) -> Result<(), AppError> {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
-            validate_socket_node(doc, state.active_tree(), node_id)?;
-            if let Some(id) = item_id
-                && !doc.items.iter().any(|item| item.id == id)
-            {
-                return Err(not_found(format_args!("item {id}")));
+            let holds_jewel =
+                active_spec(doc).is_some_and(|spec| spec.sockets.contains_key(&node_id));
+            if item_id.is_some() || !holds_jewel {
+                validate_socket_node(doc, state.active_tree(), node_id)?;
+            }
+            if let Some(id) = item_id {
+                let item = doc
+                    .items
+                    .iter()
+                    .find(|item| item.id == id)
+                    .ok_or_else(|| not_found(format_args!("item {id}")))?;
+                if !is_jewel_text(&item.text) {
+                    return Err(AppError::InvalidInput(format!("item {id} is not a jewel")));
+                }
             }
             let spec = active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))?;

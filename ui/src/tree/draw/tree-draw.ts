@@ -9,10 +9,18 @@
 
 import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
 import { NODE_RADIUS, arcIndex, arcKey, arcSweep, isOffscreen, project } from "../tree-geometry";
+import {
+  NO_WEAPON_SETS,
+  WEAPON_SET_COLORS,
+  edgeWeaponSet,
+  weaponSetOf,
+  weaponSetStyle,
+} from "./weapon-sets";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
+import type { WeaponSetNodes } from "./weapon-sets";
 
 const COLORS = {
   allocatedEdge: "#e8b84a",
@@ -54,6 +62,8 @@ interface DrawState {
   readonly path: ReadonlySet<number>;
   /** The first node of the path. It is next to an allocated node. */
   readonly pathStart: number | undefined;
+  /** The nodes of weapon set 1 and 2. Their allocated edges and nodes draw in set colors. */
+  readonly weaponSets?: WeaponSetNodes | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -87,6 +97,8 @@ interface EdgePaths {
   readonly lit: Path2D;
   readonly plain: Path2D;
   readonly preview: Path2D;
+  readonly set1: Path2D;
+  readonly set2: Path2D;
 }
 
 /** The edge that joins the path to the allocated nodes. Other edges of the start do not count. */
@@ -106,7 +118,11 @@ function edgeKind(state: DrawState, from: number, to: number, joined: boolean): 
     return "preview";
   }
   if (state.allocated.has(from) && state.allocated.has(to)) {
-    return "lit";
+    const set = edgeWeaponSet(state.weaponSets ?? NO_WEAPON_SETS, from, to);
+    if (set === undefined) {
+      return "lit";
+    }
+    return `set${set}`;
   }
   return "plain";
 }
@@ -133,7 +149,13 @@ function addEdge(
 
 /** Splits the edges into the ones of the path preview, between allocated nodes, and the rest. */
 function collectEdges(state: DrawState): EdgePaths {
-  const paths = { lit: new Path2D(), plain: new Path2D(), preview: new Path2D() };
+  const paths = {
+    lit: new Path2D(),
+    plain: new Path2D(),
+    preview: new Path2D(),
+    set1: new Path2D(),
+    set2: new Path2D(),
+  };
   const arcs = arcIndex(state.graph);
   let joined = false;
   for (const edge of state.graph.edges) {
@@ -165,6 +187,10 @@ function nodeStyle(state: DrawState, node: TreeNodeView): NodeStyle {
   const gap = COLORS.background;
   if (state.path.has(node.id)) {
     return { fill: COLORS.path, frame: COLORS.path, gap };
+  }
+  const set = weaponSetOf(state.weaponSets ?? NO_WEAPON_SETS, node.id);
+  if (set !== undefined && state.allocated.has(node.id)) {
+    return weaponSetStyle(set, gap);
   }
   if (state.allocated.has(node.id)) {
     return { fill: COLORS.allocatedNode, frame: COLORS.allocatedEdge, gap };
@@ -237,6 +263,8 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   const edges = collectEdges(state);
   strokePath(ctx, edges.plain, COLORS.edge, 1);
   strokePath(ctx, edges.lit, COLORS.allocatedEdge, 2.5);
+  strokePath(ctx, edges.set1, WEAPON_SET_COLORS[1].edge, 2.5);
+  strokePath(ctx, edges.set2, WEAPON_SET_COLORS[2].edge, 2.5);
   strokePath(ctx, edges.preview, COLORS.path, 3);
   const rings = jewelRings(state.nodeById, state.jewelRadii, state.hoverId);
   drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
