@@ -4,11 +4,8 @@
 import type { StatMap } from "../backend/types";
 import { nonFiniteText } from "./format";
 
-/** A baseline stat. A stat that was non-finite when pinned is `Infinity`, `-Infinity`, or `NaN`. */
-type BaselineValue = number;
-
-/** Stat values of a pinned baseline. */
-type BaselineStats = Readonly<Record<string, BaselineValue>>;
+/** Stat values of a pinned baseline. A non-finite stat is `Infinity`, `-Infinity`, or `NaN`. */
+type BaselineStats = Readonly<Record<string, number>>;
 
 type DeltaDirection = "negative" | "neutral" | "positive";
 
@@ -86,12 +83,20 @@ function isFiniteNumber(value: StatValue): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/** A stat that came back to a finite value after a non-finite baseline. */
+/** A stat that changed after a non-finite baseline. Two equal non-finite values show nothing. */
 function fromNonFinite(current: StatValue, previous: number): StatDelta | undefined {
   if (isFiniteNumber(current)) {
     return transitionDelta(nonFiniteText(previous), finiteText(current));
   }
-  return undefined;
+  if (current === undefined) {
+    return undefined;
+  }
+  // A `null` stat is a non-finite value of unknown kind, as in the baseline.
+  const next = current ?? Number.NaN;
+  if (Object.is(next, previous)) {
+    return undefined;
+  }
+  return transitionDelta(nonFiniteText(previous), nonFiniteText(next));
 }
 
 /** A stat that went non-finite. A stat that the baseline lacks has no value to show. */
@@ -135,4 +140,4 @@ function statDelta(
 }
 
 export { formatStatDelta, statDelta };
-export type { BaselineStats, BaselineValue, StatDelta };
+export type { BaselineStats, StatDelta };

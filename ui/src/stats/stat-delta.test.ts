@@ -66,6 +66,12 @@ describe(statDelta, () => {
     expect(statDelta({ Missing: null }, {}, "Missing")).toBeUndefined();
   });
 
+  it("has nothing to show when a non-finite stat stays the same", () => {
+    expect(statDelta({ Stat: Number.NaN }, { Stat: Number.NaN }, "Stat")).toBeUndefined();
+    expect(statDelta({ Stat: null }, { Stat: Number.NaN }, "Stat")).toBeUndefined();
+    expect(statDelta({ Stat: -Infinity }, { Stat: -Infinity }, "Stat")).toBeUndefined();
+  });
+
   const INF = Number.POSITIVE_INFINITY;
   const NEG_INF = Number.NEGATIVE_INFINITY;
 
@@ -76,6 +82,10 @@ describe(statDelta, () => {
     { current: INF, previous: 50_000, text: "50,000 → ∞" },
     { current: NEG_INF, previous: -2.5, text: "-2.5 → -∞" },
     { current: Number.NaN, previous: 50_000, text: "50,000 → NaN" },
+    { current: NEG_INF, previous: INF, text: "∞ → -∞" },
+    { current: Number.NaN, previous: INF, text: "∞ → NaN" },
+    { current: INF, previous: NEG_INF, text: "-∞ → ∞" },
+    { current: INF, previous: Number.NaN, text: "NaN → ∞" },
   ])(
     "marks a move from $previous to $current as a neutral transition",
     ({ current, previous, text }) => {
