@@ -8,6 +8,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
 use crate::calc::buffs::gems::resolve_gem_skills;
+use crate::calc::cluster::{SubgraphLinks, is_child_expansion_socket, subgraph_links};
 use crate::calc::gear::SlotItem;
 use crate::item::{ItemInfluence, ItemRarity, ParsedItem, SocketColor};
 
@@ -279,8 +280,26 @@ pub(super) fn record_socketed_gems(
     }
 }
 
+/// Nodes next to `id`: the tree edges and the links of the cluster jewel subgraphs. The tree
+/// has no edges for the sockets inside a cluster jewel, because the subgraph replaces them.
+fn neighbors(tree: &PassiveTreeData, links: &SubgraphLinks, id: u32) -> Vec<u32> {
+    let tree_edges = tree
+        .node(id)
+        .filter(|_| !is_child_expansion_socket(id))
+        .into_iter()
+        .flat_map(|node| node.out_edges.iter().chain(&node.in_edges))
+        .copied()
+        .filter(|&other| !is_child_expansion_socket(other));
+    tree_edges
+        .chain(links.get(&id).into_iter().flatten().copied())
+        .collect()
+}
+
+/// Number of allocated nodes between a jewel socket and the class start
+/// (`PassiveSpec.lua:SetNodeDistanceToClassStart`).
 fn distance_to_class_start(
     tree: &PassiveTreeData,
+    links: &SubgraphLinks,
     alloc: &HashSet<u32>,
     class: &TreeClass,
     root_id: u32,
@@ -294,23 +313,21 @@ fn distance_to_class_start(
             .find(|n| n.class_start_index == Some(class.id))
             .map(|n| n.id)
     })?;
+    let kind_of = |id: u32| tree.node(id).map(|node| node.kind);
     let mut dist = HashMap::from([(root_id, 0_u32)]);
     let mut queue = VecDeque::from([root_id]);
     while let Some(id) = queue.pop_front() {
-        let Some(node) = tree.node(id) else {
-            continue;
-        };
         let next_dist = dist[&id] + 1;
-        for &neighbor in node.out_edges.iter().chain(&node.in_edges) {
+        for neighbor in neighbors(tree, links, id) {
             if neighbor == start_id {
                 return Some(next_dist.saturating_sub(1));
             }
-            let Some(other) = tree.node(neighbor) else {
-                continue;
-            };
             if alloc.contains(&neighbor)
-                && node.kind != NodeKind::Mastery
-                && !matches!(other.kind, NodeKind::ClassStart | NodeKind::AscendancyStart)
+                && kind_of(id) != Some(NodeKind::Mastery)
+                && !matches!(
+                    kind_of(neighbor),
+                    Some(NodeKind::ClassStart | NodeKind::AscendancyStart)
+                )
                 && !dist.contains_key(&neighbor)
             {
                 dist.insert(neighbor, next_dist);
@@ -349,6 +366,7 @@ pub(super) fn apply_split_personality(
     entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
 ) {
     let alloc: HashSet<u32> = spec.nodes.iter().copied().collect();
+    let links = subgraph_links(entries);
     for (slot_item, _, mods) in entries {
         let Some(node_id) = slot_item
             .slot
@@ -360,7 +378,7 @@ pub(super) fn apply_split_personality(
         let Some(inc_per_node) = jewel_class_start_inc(mods) else {
             continue;
         };
-        let Some(dist) = distance_to_class_start(tree, &alloc, class, node_id) else {
+        let Some(dist) = distance_to_class_start(tree, &links, &alloc, class, node_id) else {
             continue;
         };
         if dist == 0 {
