@@ -301,7 +301,11 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
     ("$ to level of all skill gems", |c| {
         vec![gem_property("all", "level", num(c))]
     }),
-    ("$ to level of all @ skill gems", |c| {
+    ("$ to level of all * skill gems", |c| {
+        let keyword = c.texts.first().map_or("all", String::as_str);
+        vec![gem_property(keyword, "level", num(c))]
+    }),
+    ("$ to level of all * gems", |c| {
         let keyword = c.texts.first().map_or("all", String::as_str);
         vec![gem_property(keyword, "level", num(c))]
     }),

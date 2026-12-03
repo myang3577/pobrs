@@ -183,6 +183,12 @@ pub(super) static REAL_NAMES: &[N] = &[
     N::new("stun recovery", &["StunRecovery"]),
     N::new("stun and block recovery", &["StunRecovery"]),
     N::new("block and stun recovery", &["StunRecovery"]),
+    N::new("stun duration on you", &["StunDuration"]),
+    N::new("stun threshold", &["StunThreshold"]),
+    N::new("block recovery", &["BlockRecovery"]),
+    N::new("enemy stun threshold", &["EnemyStunThreshold"]),
+    N::new("stun duration on enemies", &["EnemyStunDuration"]),
+    N::new("stun duration", &["EnemyStunDuration"]),
     N::new("mine throwing speed", &["MineLayingSpeed"]),
     N::new(
         "trap and mine throwing speed",
@@ -457,6 +463,12 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
             ModType::List,
             ModValue::Text(name),
         )]
+    }),
+    ("grants # passive skill point", |c| {
+        vec![Mod::number("ExtraPoints", ModType::Base, num(c))]
+    }),
+    ("grants # passive skill points", |c| {
+        vec![Mod::number("ExtraPoints", ModType::Base, num(c))]
     }),
     ("#% increased * modifier magnitudes", |_| Vec::new()),
     ("#% reduced * modifier magnitudes", |_| Vec::new()),

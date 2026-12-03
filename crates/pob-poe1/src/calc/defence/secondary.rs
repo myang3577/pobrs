@@ -309,6 +309,7 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let block = attack_block(env, max, shield);
     // Spell block can scale with the overcapped attack block.
     env.db.state.set_stat("BlockChanceOverCap", block.over_cap);
+    env.db.state.set_stat("BlockChance", block.chance);
     let spell = spell_block(env, spell_max, &block);
     let proj_inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
     let proj_more = env.db.more(&["BlockChance"], &cfg);
@@ -341,7 +342,6 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("SpellProjectileBlockChance", spell_proj_block);
     out.set("BlockChanceOverCap", block.over_cap);
     out.set("SpellBlockChanceOverCap", spell.over_cap);
-    env.db.state.set_stat("BlockChance", block.chance);
     env.db.state.set_stat("SpellBlockChance", spell.chance);
 
     set_effective_blocks(

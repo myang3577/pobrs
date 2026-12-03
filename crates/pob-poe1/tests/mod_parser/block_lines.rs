@@ -49,3 +49,19 @@ fn doubled_dual_wielding_bonuses_set_both_conditions() {
         ["Condition:NoInherentBlock"]
     );
 }
+
+#[test]
+fn passive_point_grants_add_extra_points() {
+    assert_mod(
+        "Grants 1 Passive Skill Point",
+        "ExtraPoints",
+        ModType::Base,
+        1.0,
+    );
+    assert_mod(
+        "Grants 2 Passive Skill Points",
+        "ExtraPoints",
+        ModType::Base,
+        2.0,
+    );
+}

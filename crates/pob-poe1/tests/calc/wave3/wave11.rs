@@ -155,8 +155,8 @@ fn configured_shock_is_capped_and_raises_damage_taken_by_the_enemy() -> TestResu
     Ok(())
 }
 
-/// Average damage of a life-cost attack with the added chaos damage, in one or two hands.
-fn life_cost_average(dual_wield: bool) -> Result<f64, Box<dyn std::error::Error>> {
+/// Average damage of a life-cost attack, with or without the added chaos damage node.
+fn life_cost_average(dual_wield: bool, witchmark: bool) -> Result<f64, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
         for level in &mut skill.levels {
@@ -182,7 +182,7 @@ fn life_cost_average(dual_wield: bool) -> Result<f64, Box<dyn std::error::Error>
     let spec = Spec {
         gear: &gear,
         skill: true,
-        nodes: &[2],
+        nodes: if witchmark { &[2] } else { &[] },
         ..Spec::default()
     };
     let out = crate::calc::defences::run_with_mods(bundle, &[], &spec, &[START_NODE, node])?;
@@ -191,8 +191,68 @@ fn life_cost_average(dual_wield: bool) -> Result<f64, Box<dyn std::error::Error>
 
 #[test]
 fn off_hand_gains_life_cost_added_chaos_damage() -> TestResult {
-    let single = life_cost_average(false)?;
+    let baseline = life_cost_average(false, false)?;
+    let single = life_cost_average(false, true)?;
+    // The node must parse and add damage, or the hand comparison below proves nothing.
+    assert!(single > baseline, "{single} should exceed {baseline}");
     // Both hands hold the same sword, so the average only matches when both gain the chaos.
-    assert!((life_cost_average(true)? - single).abs() < 1e-9);
+    let dual = life_cost_average(true, true)?;
+    assert!((dual - single).abs() < 1e-9, "{dual} vs {single}");
+    assert!(dual > life_cost_average(true, false)?);
+    Ok(())
+}
+
+#[test]
+fn spell_block_scales_with_attack_block_chance() -> TestResult {
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Block",
+            "notable",
+            &["+30% Chance to Block Attack Damage"],
+        ),
+        Node(
+            3,
+            "Mastery",
+            "notable",
+            &["+1% Chance to Block Spell Damage per 5% Chance to Block Attack Damage"],
+        ),
+    ];
+    let spec = Spec {
+        nodes: &[2, 3],
+        ..Spec::default()
+    };
+    let out = crate::calc::defences::run_with_mods(data()?, &[], &spec, &nodes)?;
+    assert_eq!(out.stat("BlockChance"), 30.0);
+    assert_eq!(out.stat("SpellBlockChance"), 6.0);
+    Ok(())
+}
+
+#[test]
+fn gem_level_keywords_match_every_word_or_the_gem_name() -> TestResult {
+    let level = |lines: &'static [&'static str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let nodes = [START_NODE, Node(2, "Levels", "notable", lines)];
+        let spec = Spec {
+            skill: true,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        Ok(crate::calc::defences::run_with_mods(data()?, &[], &spec, &nodes)?.stat("GemLevel"))
+    };
+    let base = level(&["+0 to Level of all Spell Skill Gems"])?;
+    assert_eq!(
+        level(&["+1 to Level of all Melee Attack Skill Gems"])?,
+        base + 1.0
+    );
+    assert_eq!(
+        level(&["+1 to Level of all Attack Skill Gems"])?,
+        base + 1.0
+    );
+    assert_eq!(level(&["+1 to Level of all TestStrike Gems"])?, base + 1.0);
+    assert_eq!(
+        level(&["+1 to Level of all Spell Attack Skill Gems"])?,
+        base
+    );
     Ok(())
 }

@@ -387,12 +387,26 @@ pub(in crate::calc) fn level_stats(
     reason = "gem property bonuses are small and clamped to zero"
 )]
 fn gem_property(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>, key: &str) -> u32 {
+    let has_type = |word: &str| {
+        skill
+            .skill_types
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(word))
+    };
+    let word_matches = |word: &str| match word {
+        "skill" => !skill.is_support,
+        "support" => skill.is_support,
+        "aoe" => has_type("Area"),
+        "elemental" => ["Fire", "Cold", "Lightning"].iter().any(|t| has_type(t)),
+        _ => has_type(word),
+    };
+    let name = skill.name.to_lowercase();
+    // A multi-word keyword such as "lightning spell" needs every word to match. Transfigured
+    // skills match the name of their base gem.
     let matches = |keyword: &str| {
         keyword == "all"
-            || skill
-                .skill_types
-                .iter()
-                .any(|t| t.eq_ignore_ascii_case(keyword))
+            || name.starts_with(keyword)
+            || keyword.split_whitespace().all(word_matches)
     };
     let cfg = EvalConfig {
         slot_name: slot.map(str::to_owned),
