@@ -1,6 +1,7 @@
 //! Integration tests for masteries, per-skill `stat_map`, gem quality, `customMods`,
 //! negative evasion, and `PoE` 1 oracle-diagnosed mechanics.
 
+use pob_core::build_xml::NodeOverride;
 use pob_data_gen::constants::SkillStatMapping;
 use pob_data_gen::game_data::QualityStatDef;
 use pob_poe1::calc::calculate_build_with_constants;
@@ -59,6 +60,34 @@ fn allocated_mastery_effects_apply_and_unallocated_do_not() -> TestResult {
     let out_unalloc = calculate_build_with_constants(&unalloc_doc, &tree_data, &data()?, None)?;
     assert_eq!(out_active.stat("Life"), plain.stat("Life") + 50.0);
     assert_eq!(out_unalloc.stat("Mana"), plain.stat("Mana"));
+    Ok(())
+}
+
+#[test]
+fn overridden_mastery_nodes_drop_their_selected_effect() -> TestResult {
+    let mastery = Node(10, "Life Mastery", "mastery", &[]);
+    let mut tree_data = tree(&[START_NODE, mastery])?;
+    tree_data.nodes[1].mastery_effect_ids = vec![101];
+    tree_data
+        .mastery_effects
+        .insert(101, vec!["+50 to maximum Life".to_owned()]);
+
+    let plain = run(&Spec::default(), &[START_NODE])?;
+    let mut doc = build_xml(&Spec {
+        nodes: &[10],
+        ..Spec::default()
+    })?;
+    doc.specs[0].mastery_effects = vec![(10, 101)];
+    doc.specs[0].overrides = vec![NodeOverride {
+        node_id: 10,
+        name: Some("Runegraft of Treachery".to_owned()),
+        icon: None,
+        active_effect_image: None,
+        lines: vec!["+7 to maximum Mana".to_owned()],
+    }];
+    let out = calculate_build_with_constants(&doc, &tree_data, &data()?, None)?;
+    assert_eq!(out.stat("Life"), plain.stat("Life"));
+    assert!(out.stat("Mana") > plain.stat("Mana"));
     Ok(())
 }
 

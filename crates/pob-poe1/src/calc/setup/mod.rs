@@ -155,17 +155,14 @@ fn add_nodes(
 /// Adds the stats of the selected mastery effects of allocated mastery nodes.
 fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
     for (node_id, effect_id) in &spec.mastery_effects {
-        let Some(node) = spec
-            .nodes
-            .contains(node_id)
-            .then(|| tree.node(*node_id))
-            .flatten()
-        else {
+        // A Runegraft or tattoo override replaces the selected effect text.
+        let overridden = spec.overrides.iter().any(|over| over.node_id == *node_id);
+        let node = spec.nodes.contains(node_id).then(|| tree.node(*node_id));
+        let (Some(Some(node)), false) = (node, overridden) else {
             continue;
         };
-        let source = format!("Tree:{}", node.name);
         if let Some(stats) = tree.mastery_effect_stats(*effect_id) {
-            add_lines(db, stats, &source);
+            add_lines(db, stats, &format!("Tree:{}", node.name));
         }
     }
 }

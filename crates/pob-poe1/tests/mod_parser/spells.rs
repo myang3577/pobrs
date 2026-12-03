@@ -72,3 +72,32 @@ fn brand_recall_cooldown_recovery_is_limited_to_the_skill() {
         ModTag::SkillName(tag) if tag.skill_names == ["Brand Recall"]
     )));
 }
+
+#[test]
+fn cost_scales_with_mana_spent_recently() {
+    let m = assert_mod(
+        "61% increased Cost of Skills for each 200 total Mana Spent Recently",
+        "Cost",
+        Inc,
+        61.0,
+    );
+    assert!(m.tags.iter().any(|t| matches!(
+        t,
+        ModTag::Multiplier(tag) if tag.var == "ManaSpentRecently" && tag.div == Some(200.0)
+    )));
+}
+
+#[test]
+fn damage_scales_with_mana_spent_recently_up_to_a_limit() {
+    let m = assert_mod(
+        "17% increased Spell Damage for each 200 total Mana you have Spent Recently, up to 2000%",
+        "Damage",
+        Inc,
+        17.0,
+    );
+    assert!(m.tags.iter().any(|t| matches!(
+        t,
+        ModTag::Multiplier(tag) if tag.var == "ManaSpentRecently" && tag.div == Some(200.0)
+            && tag.limit == Some(2000.0) && tag.limit_total
+    )));
+}
