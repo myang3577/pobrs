@@ -1,5 +1,6 @@
 //! Offline compiler converting pinned upstream `PoB` 1 and `PoB` 2 Lua data into internal schemas.
 
+pub mod constants;
 pub mod game_data;
 pub mod tree;
 
