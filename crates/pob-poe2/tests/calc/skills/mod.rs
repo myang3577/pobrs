@@ -1,0 +1,9 @@
+//! Tests of the skills outputs of the calculation.
+
+pub(crate) mod charges;
+pub(crate) mod costs_and_buffs;
+pub(crate) mod heralds_and_quivers;
+pub(crate) mod reservation;
+pub(crate) mod skill_base_mods;
+pub(crate) mod stat_maps;
+pub(crate) mod triggered_skills_and_status;

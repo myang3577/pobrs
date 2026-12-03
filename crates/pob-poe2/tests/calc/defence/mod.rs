@@ -1,0 +1,8 @@
+//! Tests of the defence outputs of the calculation.
+
+pub(crate) mod ailments_and_max_hit;
+pub(crate) mod ehp_and_costs;
+pub(crate) mod evasion_block_and_crit;
+pub(crate) mod recoup_and_ailment_wordings;
+pub(crate) mod recovery_and_thresholds;
+pub(crate) mod shock_stun_and_ehp;

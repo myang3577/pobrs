@@ -157,8 +157,20 @@ fn conversion(db: &dyn ModStore, cfg: &EvalConfig) -> Tables {
     tables
 }
 
+/// Share of `DamageGainAsRandom` that goes to element `to` for the `physMode` config value
+/// (`CalcOffence.lua:1337-1353`). `Average` splits it in thirds over fire, cold, and lightning.
+fn random_gain_share(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str, to: usize) -> f64 {
+    let value = match (phys_mode, TYPES[to]) {
+        ("FIRE", "Fire") | ("COLD", "Cold") | ("LIGHTNING", "Lightning") => 1.0,
+        ("FIRE" | "COLD" | "LIGHTNING", _) => 0.0,
+        (_, "Fire" | "Cold" | "Lightning") => 1.0 / 3.0,
+        _ => 0.0,
+    };
+    value * db.sum(ModType::Base, &["DamageGainAsRandom"], cfg)
+}
+
 /// Share of damage of `from` that is also gained as `to` (`gainTable`).
-fn gain_share(db: &dyn ModStore, cfg: &EvalConfig, from: usize, to: usize) -> f64 {
+fn gain_share(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str, from: usize, to: usize) -> f64 {
     let (source, target) = (TYPES[from], TYPES[to]);
     let mut names = vec![
         format!("DamageAs{target}"),
@@ -180,15 +192,17 @@ fn gain_share(db: &dyn ModStore, cfg: &EvalConfig, from: usize, to: usize) -> f6
         names.push(format!("NonChaosDamageGainAs{target}"));
         skill.push(format!("SkillNonChaosDamageGainAs{target}"));
     }
-    (sum_names(db, cfg, &names) + sum_names(db, cfg, &skill)) / 100.0
+    let random = random_gain_share(db, cfg, phys_mode, to);
+    let global = (db.sum(ModType::Base, &as_strs(&names), cfg) + random).max(0.0);
+    (global + sum_names(db, cfg, &skill)) / 100.0
 }
 
 /// Builds the conversion and gain tables of a skill.
-pub(super) fn tables(db: &dyn ModStore, cfg: &EvalConfig) -> Tables {
+pub(super) fn tables(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str) -> Tables {
     let mut tables = conversion(db, cfg);
     for (from, row) in tables.gain.iter_mut().enumerate() {
         for (to, share) in row.iter_mut().enumerate() {
-            *share = gain_share(db, cfg, from, to);
+            *share = gain_share(db, cfg, phys_mode, from, to);
         }
     }
     tables

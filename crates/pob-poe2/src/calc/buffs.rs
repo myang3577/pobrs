@@ -35,7 +35,7 @@ pub(super) fn apply_buffs(
     constants: Option<&GameConstantsBundle>,
 ) {
     let mut collector = BuffCollector::default();
-    let (granted, replaced) = tree_granted_gems(env, doc, tree, data);
+    let (granted, replaced) = tree_granted_groups(env, doc, tree, data);
     for group in skill::active_groups(doc) {
         // The regenerated gem below replaces the gem values stored in the group.
         if group
@@ -46,9 +46,8 @@ pub(super) fn apply_buffs(
             collect_group(env, group, data, constants, &mut collector);
         }
     }
-    for gem in granted {
-        let group_gems = [gem];
-        collect_group_gems(env, &group_gems, data, constants, &mut collector);
+    for group in &granted {
+        collect_group(env, group, data, constants, &mut collector);
     }
     commit_buffs(env, collector);
 }
@@ -80,29 +79,30 @@ fn collect_group_gems(
     }
 }
 
-/// Gems of the skills that allocated passive nodes grant (`Grants Skill: <name>`), such as
-/// the Gemling Legionnaire's Virtuous Barrier, and the sources of the `Tree:<node id>` groups
-/// they replace.
+/// Socket groups of the skills that allocated passive nodes grant (`Grants Skill: <name>`),
+/// such as the Gemling Legionnaire's Virtuous Barrier, and the sources of the `Tree:<node id>`
+/// groups they replace.
 ///
-/// Like `CalcSetup.lua:1880-1960`, a skill that already has a `Tree:<node id>` socket group in
-/// the active skill set keeps the `enabled` state of that group. The gem always gets the level
-/// from the character level, no quality, and is enabled, whatever the XML stores.
-fn tree_granted_gems(
+/// Like `CalcSetup.lua:1880-1965`, a skill that already has a `Tree:<node id>` socket group in
+/// the active skill set keeps the `enabled` state and the linked gems of that group. Only the
+/// first gem is regenerated: it gets the level from the character level, no quality, and is
+/// enabled, whatever the XML stores.
+fn tree_granted_groups(
     env: &Env,
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-) -> (Vec<GemSpec>, BTreeSet<String>) {
+) -> (Vec<SkillGroup>, BTreeSet<String>) {
     let groups = skill::active_skill_set(doc).map_or(&[][..], |set| set.groups.as_slice());
     let mut replaced = BTreeSet::new();
-    let gems = env
+    let granted = env
         .allocated_nodes
         .iter()
         .filter_map(|id| tree.node(*id).map(|node| (*id, node)))
         .flat_map(|(id, node)| node.stats.iter().map(move |line| (id, line)))
         .filter_map(|(id, line)| Some((id, line.strip_prefix("Grants Skill: ")?)))
         .filter_map(|(id, name)| Some((id, data.gem_by_name(name)?)))
-        .filter(|(id, gem)| {
+        .filter_map(|(id, gem)| {
             let source = format!("Tree:{id}");
             let existing = groups.iter().find(|group| {
                 group.source.as_deref() == Some(source.as_str())
@@ -110,15 +110,15 @@ fn tree_granted_gems(
                         first.skill_id.as_deref() == Some(gem.granted_effect_id.as_str())
                     })
             });
-            existing.is_none_or(|group| {
-                replaced.insert(source);
-                group.enabled
-            })
-        })
-        .filter_map(|(_, gem)| {
+            if let Some(group) = existing {
+                replaced.insert(source.clone());
+                if !group.enabled {
+                    return None;
+                }
+            }
             let level =
                 skill::granted_skill_level(data.skill_by_id(&gem.granted_effect_id)?, env.level);
-            Some(GemSpec {
+            let regenerated = GemSpec {
                 name_spec: gem.name.clone(),
                 skill_id: Some(gem.granted_effect_id.clone()),
                 gem_id: Some(gem.id.clone()),
@@ -131,12 +131,23 @@ fn tree_granted_gems(
                 enabled: true,
                 count: 1,
                 enable_global1: true,
-                enable_global2: false,
+                enable_global2: true,
                 stat_set_indexes: BTreeMap::new(),
-            })
+            };
+            let mut group = existing.cloned().unwrap_or_else(|| SkillGroup {
+                enabled: true,
+                source: Some(source),
+                main_active_skill: 1,
+                ..SkillGroup::default()
+            });
+            match group.gems.first_mut() {
+                Some(first) => *first = regenerated,
+                None => group.gems.push(regenerated),
+            }
+            Some(group)
         })
         .collect();
-    (gems, replaced)
+    (granted, replaced)
 }
 
 pub(super) fn granted_effects<'a>(

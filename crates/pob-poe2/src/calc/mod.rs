@@ -224,6 +224,14 @@ mod tests {
     }
 
     #[test]
+    fn tree_group_keeps_its_linked_supports() -> Result<(), String> {
+        // Upstream replaces only the first gem of the group (`CalcSetup.lua:1935-1965`).
+        let linked = "<Skill source=\"Tree:6\" enabled=\"true\"><Gem nameSpec=\"Virtuous Barrier\" skillId=\"Barrier\" level=\"9\" enabled=\"false\"/><Gem nameSpec=\"Boost\" skillId=\"Boost\" level=\"1\" enabled=\"true\"/></Skill>";
+        assert_eq!(barrier_life_inc(linked)?, 12.0);
+        Ok(())
+    }
+
+    #[test]
     fn shapeshifted_condition_is_set_before_buff_effects() -> Result<(), String> {
         let config = "";
         // The Barrier itself has +100% Buff Effect while Shapeshifted.
@@ -275,10 +283,13 @@ mod tests {
         let barrier = r#"{"id":"Barrier","name":"Virtuous Barrier","is_support":false,"cast_time":0.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Buff"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[{"type":"Condition","var":"Shapeshifted"}]}],"constant_stats":[{"key":"gem_barrier_red_grants_maximum_life_+%","value":2}],"stat_map":{"gem_barrier_red_grants_maximum_life_+%":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"Life","mod_type":"INC","value":null,"flags":0,"keyword_flags":0,"tags":[{"type":"Multiplier","var":"StrengthMoteSkillCount"},{"type":"GlobalEffect","effectType":"Buff"}]}]}},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
         let shot = r#"{"id":"Shot","name":"Shot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["MAIN_TYPE"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#
             .replace("MAIN_TYPE", main_type);
+        // Support gem that doubles the buff effect of the skills it links to.
+        let support = r#"{"id":"Boost","name":"Boost","is_support":true,"cast_time":null,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[]}],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
         let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{}],"bases":[],"skills":[{barrier},{shot}]}}"#,
+            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{barrier},{shot},{support}]}}"#,
             gem("Barrier", "Virtuous Barrier", 0),
             gem("Shot", "Shot", 100),
+            gem("Boost", "Boost", 0).replace("\"is_support\":false", "\"is_support\":true"),
         ))
         .map_err(|e| e.to_string())?;
         let xml = format!(
