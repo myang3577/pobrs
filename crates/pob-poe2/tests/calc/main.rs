@@ -218,6 +218,35 @@ Implicit: 0
 }
 
 #[test]
+fn spirit_is_rounded_to_the_nearest_integer() -> Result<(), String> {
+    let config = format!(r#"{NO_QUESTS}<Input name="customMods" string="15% increased Spirit"/>"#);
+    let out = run(&build(1, "1,8", "", "", &config)?)?;
+    assert_eq!(num(&out, "Spirit"), 35.0, "30 * 1.15 = 34.5 rounds up");
+    Ok(())
+}
+
+#[test]
+fn ailment_threshold_gains_a_share_of_evasion_rating() -> Result<(), String> {
+    let run_with = |mods: &str| -> Result<CalcOutput, String> {
+        let config = format!(r#"{NO_QUESTS}<Input name="customMods" string="{mods}"/>"#);
+        run(&build(1, "1", "", "", &config)?)
+    };
+    let without_share = run_with("+100 to Evasion Rating")?;
+    let with_share = run_with(
+        "+100 to Evasion Rating&#10;Gain 50% of Evasion Rating as extra Ailment Threshold",
+    )?;
+    let evasion = num(&with_share, "Evasion");
+    assert!(evasion > 100.0);
+    let gained = num(&with_share, "AilmentThreshold") - num(&without_share, "AilmentThreshold");
+    // Evasion output is rounded, the threshold share uses the same rounded value.
+    assert!(
+        (gained - evasion / 2.0).abs() <= 0.5,
+        "{gained} vs {evasion}"
+    );
+    Ok(())
+}
+
+#[test]
 fn item_local_and_global_defences() -> Result<(), String> {
     let robe = r#"<Item id="1">
 Rarity: RARE

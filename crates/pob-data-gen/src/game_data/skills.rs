@@ -88,6 +88,11 @@ pub struct StatLevelDef {
     pub level: u32,
     /// Monster level used to scale the damage (`PoE 2`).
     pub actor_level: Option<f64>,
+    /// Base critical strike chance in percent that the stat set sets (`PoE 2`). Upstream copies
+    /// the stat set level row over the skill level row, so it replaces
+    /// [`SkillLevelDef::crit_chance`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crit_chance: Option<f64>,
     /// Interpolation type of each value, in the same order as [`StatLevelDef::values`].
     #[serde(default)]
     pub stat_interpolation: Vec<u8>,

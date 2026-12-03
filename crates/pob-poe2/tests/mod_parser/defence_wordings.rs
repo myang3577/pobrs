@@ -67,3 +67,11 @@ fn curse_limit_and_ailment_threshold_wordings() {
     assert_eq!(result.mods[0].name, "AilmentThreshold");
     assert_eq!(result.mods[0].tags.len(), 1);
 }
+
+#[test]
+fn global_armour_evasion_and_energy_shield_excludes_ward() {
+    let result = parse_mod("15% increased Global Armour, Evasion and Energy Shield");
+    assert_eq!(result.unparsed_remainder, None);
+    let names: Vec<_> = result.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["Armour", "Evasion", "EnergyShield"]);
+}

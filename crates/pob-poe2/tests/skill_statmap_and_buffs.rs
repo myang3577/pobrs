@@ -186,6 +186,7 @@ fn override_spell_skill() -> SkillDef {
             levels: vec![StatLevelDef {
                 level: 1,
                 actor_level: Some(1.0),
+                crit_chance: None,
                 stat_interpolation: vec![1, 1],
                 values: vec![100.0, 100.0],
             }],

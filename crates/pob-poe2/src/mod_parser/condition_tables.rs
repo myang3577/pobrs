@@ -17,6 +17,11 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
         "HitMeleeRecently",
         false,
     ),
+    (
+        "if you have consumed an elemental infusion recently",
+        "InfusionConsumedRecently",
+        false,
+    ),
     ("while surrounded", "Surrounded", false),
     ("while stationary", "Stationary", false),
     ("while you have energy shield", "HaveEnergyShield", false),

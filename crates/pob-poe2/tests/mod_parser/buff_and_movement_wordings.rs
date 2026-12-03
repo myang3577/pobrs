@@ -1,12 +1,32 @@
 //! Parser tests for Arcane Surge and skill movement penalty wordings.
 
 use super::single;
-use pob_core::mod_db::{ModType, ModValue};
+use pob_core::mod_db::{ModFlags, ModTag, ModType, ModValue};
 
 #[test]
 fn arcane_surge_can_grant_life_regeneration_instead_of_mana_regeneration() {
     let line = "Arcane Surge grants more Life Regeneration Rate instead of Mana Regeneration Rate";
     assert_eq!(single(line).name, "ArcaneSurgeLifeRegen");
+}
+
+#[test]
+fn chance_to_gain_arcane_surge_on_critical_hit_requires_crit_recently() {
+    let parsed = single("5% chance to Gain Arcane Surge when you deal a Critical Hit");
+    assert_eq!(parsed.name, "Condition:ArcaneSurge");
+    assert_eq!(parsed.mod_type, ModType::Flag);
+    assert_eq!(parsed.tags, vec![ModTag::condition("CritRecently")]);
+}
+
+#[test]
+fn infusion_consumed_recently_condition_gates_spell_damage() {
+    let parsed =
+        single("12% increased Spell Damage if you have consumed an Elemental Infusion Recently");
+    assert_eq!(parsed.name, "Damage");
+    assert_eq!(parsed.flags, ModFlags::SPELL);
+    assert_eq!(
+        parsed.tags,
+        vec![ModTag::condition("InfusionConsumedRecently")]
+    );
 }
 
 #[test]
@@ -32,7 +52,7 @@ fn triggered_skill_recently_condition_accepts_both_phrasings() {
         assert!(
             result.mods[0].tags.iter().any(|t| matches!(
                 t,
-                pob_core::mod_db::ModTag::Condition { var, neg: false } if var == "TriggeredSkillRecently"
+                ModTag::Condition { var, neg: false } if var == "TriggeredSkillRecently"
             )),
             "{line}"
         );

@@ -13,7 +13,7 @@ use super::skill_cfg::skill_cfg;
 use crate::calc::damage::{self, Damage, Enemy, HitPass};
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
-use crate::calc::skill::{MainSkill, SkillSetup};
+use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// Evaluated offence stats for one weapon/spell hand pass.
 #[derive(Debug, Clone)]
@@ -55,6 +55,14 @@ pub(super) struct PassContext<'a> {
     pub action_speed: f64,
     pub tick_rate: f64,
     pub is_trap_or_mine: bool,
+}
+
+impl PassContext<'_> {
+    /// Base crit chance of the skill: the stat set level row, else the skill level row.
+    fn skill_crit_chance(&self) -> Option<f64> {
+        let level_def = self.level_def?;
+        skill::base_crit_chance(self.main.skill, self.setup.stat_set_index, level_def.level)
+    }
 }
 
 pub(super) struct CombinedHandStats {
@@ -196,7 +204,7 @@ pub(super) fn eval_hand_pass(
     let base_crit = if is_attack {
         weapon.map_or(0.0, |w| w.crit_chance)
     } else {
-        ctx.level_def.and_then(|l| l.crit_chance).unwrap_or(0.0)
+        ctx.skill_crit_chance().unwrap_or(0.0)
     };
     let crit = eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
     let (crit_chance, crit_multiplier) = (crit.chance, crit.multiplier);
@@ -308,7 +316,11 @@ pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) ->
 /// Attack rate of a shield attack without a level `attackTime`.
 const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.2;
 
-pub(super) fn shield_weapon(setup: &SkillSetup, level_def: Option<&SkillLevelDef>) -> Weapon {
+pub(super) fn shield_weapon(
+    setup: &SkillSetup,
+    level_def: Option<&SkillLevelDef>,
+    skill_crit_chance: Option<f64>,
+) -> Weapon {
     let damage = ["Physical", "Fire", "Cold", "Lightning", "Chaos"]
         .into_iter()
         .map(|kind| {
@@ -330,7 +342,7 @@ pub(super) fn shield_weapon(setup: &SkillSetup, level_def: Option<&SkillLevelDef
         .get("setOffHandBaseCritChance")
         .copied()
         .or_else(|| setup.data.get("CritChance").copied())
-        .or_else(|| level_def.and_then(|l| l.crit_chance))
+        .or(skill_crit_chance)
         .unwrap_or(0.0);
     let attack_rate = level_def
         .and_then(|l| l.attack_time)
@@ -355,7 +367,7 @@ pub(super) fn build_hand_passes(
     shield_attack: bool,
 ) -> Vec<HandResult> {
     if shield_attack && ctx.env.gear.has_shield {
-        let shield_w = shield_weapon(ctx.setup, ctx.level_def);
+        let shield_w = shield_weapon(ctx.setup, ctx.level_def, ctx.skill_crit_chance());
         return vec![eval_hand_pass(ctx, Some(&shield_w), Some("OffHandAttack"))];
     }
     let mut passes = vec![eval_hand_pass(

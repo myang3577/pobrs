@@ -256,6 +256,17 @@ pub(super) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> 
         .or_else(|| skill.levels.first())
 }
 
+/// Base crit chance of `skill` at `level`. Upstream copies the stat set level row over the skill
+/// level row, so a stat set `crit_chance` replaces the skill one.
+pub(super) fn base_crit_chance(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
+    skill
+        .stat_sets
+        .get(stat_set_index)
+        .and_then(|set| set.levels.iter().find(|l| l.level == level))
+        .and_then(|l| l.crit_chance)
+        .or_else(|| level_def(skill, level).and_then(|l| l.crit_chance))
+}
+
 /// Returns the level definition that applies at `level`: the exact level, else the highest below.
 fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
     level_def(skill, level).map_or(1.0, |l| f64::from(l.level_requirement))

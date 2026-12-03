@@ -491,9 +491,23 @@ fn parse_lucky_hits(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
+/// Parses `#% chance to gain arcane surge when you deal a critical hit` (`ModParser.lua:92`,
+/// `975`). Upstream ignores the chance and reads the `CritRecently` condition.
+fn parse_arcane_surge_on_crit(lower: &str) -> Option<ParseResult> {
+    let chance =
+        lower.strip_suffix("% chance to gain arcane surge when you deal a critical hit")?;
+    if chance.is_empty() || !chance.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some(parsed(vec![
+        Mod::flag("Condition:ArcaneSurge").with_tag(ModTag::condition("CritRecently")),
+    ]))
+}
+
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
+        .or_else(|| parse_arcane_surge_on_crit(lower))
         .or_else(|| parse_close_range_accuracy(lower))
         .or_else(|| parse_blind_effect(lower))
         .or_else(|| parse_enemy_exposure(lower))
