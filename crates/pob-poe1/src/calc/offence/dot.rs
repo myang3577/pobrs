@@ -62,7 +62,11 @@ pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) ->
             .unwrap_or(PDR_CAP);
         let pdr = env
             .enemy_db
-            .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
+            .sum(
+                ModType::Base,
+                &["PhysicalDamageReduction"],
+                &EvalConfig::default(),
+            )
             .clamp(0.0, cap);
         return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult * taken;
     }
@@ -140,9 +144,11 @@ pub(super) fn calc_impale(
     } else {
         let armour_dr =
             mitigation::armour_reduction(env.enemy.armour.max(0.0), hit_mod * input.stored_hit_avg);
-        (env.enemy_db
-            .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
-            + db.sum(ModType::Base, &["EnemyImpalePhysicalDamageReduction"], cfg)
+        (env.enemy_db.sum(
+            ModType::Base,
+            &["PhysicalDamageReduction"],
+            &EvalConfig::default(),
+        ) + db.sum(ModType::Base, &["EnemyImpalePhysicalDamageReduction"], cfg)
             + armour_dr)
             .clamp(0.0, cap)
     };

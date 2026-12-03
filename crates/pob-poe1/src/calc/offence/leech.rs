@@ -3,6 +3,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::skill::MainSkill;
+use super::timing;
 use crate::calc::{
     modlib::modifier,
     output::Poe1CalcOutput,
@@ -259,7 +260,7 @@ pub(super) fn calculate(
         ghost_reaver: db.flag(&["GhostReaver"], &EvalConfig::default()),
         ground: skill.is_ground_skill(),
     };
-    let hit_rate = out.stat("HitChance") / 100.0 * out.stat("Speed");
+    let hit_rate = out.stat("HitChance") / 100.0 * timing::hit_rate(out);
     let (mut amounts, ghost_life) = leech.leech_per_use(out);
     let mut instant = [0.0; 3];
     instant[LIFE] = split_instant(&leech, &RESOURCES[LIFE], &mut amounts[LIFE], out);

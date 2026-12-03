@@ -10,6 +10,7 @@ use super::dot::{
     dot_multiplier, finalize_combined_dps,
 };
 use super::skill::MainSkill;
+use super::timing;
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -438,7 +439,7 @@ pub(super) fn calculate(
     let total_dps = out.stat("TotalDPS");
     let hit_chance = out.stat("HitChance");
     let crit_chance = out.stat("CritChance");
-    let speed = out.stat("Speed");
+    let speed = timing::hit_rate(out);
     let impale_stored = out.stat("impaleStoredHitAvg");
 
     let table = ConversionTable::build(db, cfg);

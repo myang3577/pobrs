@@ -18,6 +18,15 @@ pub(super) struct Timing {
     pub(super) cooldown: Option<f64>,
 }
 
+/// Hits per second: `HitSpeed` when the skill sets it, else `Speed`
+/// (`globalOutput.HitSpeed or globalOutput.Speed`, `CalcOffence.lua:3342`).
+pub(super) fn hit_rate(out: &Poe1CalcOutput) -> f64 {
+    out.stats
+        .get("HitSpeed")
+        .copied()
+        .unwrap_or_else(|| out.stat("Speed"))
+}
+
 /// `calcAreaMod`: the area modifier in whole percent steps.
 fn area_mod(inc: f64, more: f64) -> f64 {
     let base = (inc * 100.0).round();
@@ -475,4 +484,18 @@ pub(super) fn mine_time(
         out.set("MineAuraRadiusMetre", aura / 10.0);
     }
     Some(laying_time / throw_count)
+}
+
+#[cfg(test)]
+mod hit_rate_tests {
+    use super::*;
+
+    #[test]
+    fn hit_rate_prefers_hit_speed_over_speed() {
+        let mut out = Poe1CalcOutput::default();
+        out.set("Speed", 2.0);
+        assert_eq!(hit_rate(&out), 2.0);
+        out.set("HitSpeed", 4.0);
+        assert_eq!(hit_rate(&out), 4.0);
+    }
 }
