@@ -70,8 +70,15 @@ fn group_parts<'a>(
         .gems
         .iter()
         .filter(|spec| spec.enabled)
-        .filter_map(|spec| Some((spec, skill_for(env, spec)?)))
-        .filter(|(_, skill)| !skill.is_support)
+        .flat_map(|spec| {
+            // A gem can grant two active skills, such as Frozen Legion and Frozen Sweep.
+            gems::resolve_gem_skills(env.data, spec)
+                .into_iter()
+                .filter(|&(skill, global)| {
+                    !skill.is_support && (global || !gems::has_global_effect(skill))
+                })
+                .map(move |(skill, _)| (spec, skill))
+        })
         .collect();
     let mut candidates: Vec<GemEffect<'a>> = group
         .gems

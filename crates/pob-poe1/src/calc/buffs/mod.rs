@@ -10,6 +10,7 @@ use crate::calc::setup::Env;
 mod ailment_sources;
 pub(super) mod auras;
 pub(super) mod curses;
+mod debuffs;
 pub(super) mod enemy_ailments;
 pub(super) mod flasks;
 pub(super) mod gems;

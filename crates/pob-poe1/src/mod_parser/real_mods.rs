@@ -416,22 +416,22 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
     ("grants #% increased area of effect per #% quality", |c| {
         quality_scaled("AreaOfEffect", ModType::Inc, c)
     }),
-    ("grants $# to maximum life per #% quality", |c| {
+    ("grants $ to maximum life per #% quality", |c| {
         quality_scaled("Life", ModType::Base, c)
     }),
-    ("grants $# to maximum mana per #% quality", |c| {
+    ("grants $ to maximum mana per #% quality", |c| {
         quality_scaled("Mana", ModType::Base, c)
     }),
-    ("grants $# to strength per #% quality", |c| {
+    ("grants $ to strength per #% quality", |c| {
         quality_scaled("Str", ModType::Base, c)
     }),
-    ("grants $# to dexterity per #% quality", |c| {
+    ("grants $ to dexterity per #% quality", |c| {
         quality_scaled("Dex", ModType::Base, c)
     }),
-    ("grants $# to intelligence per #% quality", |c| {
+    ("grants $ to intelligence per #% quality", |c| {
         quality_scaled("Int", ModType::Base, c)
     }),
-    ("grants $#% to @ resistance per #% quality", |c| {
+    ("grants $% to @ resistance per #% quality", |c| {
         let Some(elem) = c.texts.first().and_then(|w| damage_type(w)) else {
             return Vec::new();
         };

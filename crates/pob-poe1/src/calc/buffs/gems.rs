@@ -90,7 +90,7 @@ pub(in crate::calc) struct GemGroup<'a> {
 }
 
 /// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map` or is a Vaal buff.
-fn has_global_effect(skill: &SkillDef) -> bool {
+pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
     let in_stat_map = skill.stat_sets.iter().any(|ss| {
         ss.stat_map.values().any(|mapping| {
             mapping

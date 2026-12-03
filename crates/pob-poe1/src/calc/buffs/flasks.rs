@@ -26,17 +26,35 @@ struct PendingFlask {
     clean_base: String,
     name: String,
     rarity: ItemRarity,
-    is_life: bool,
-    is_mana: bool,
+    kind: FlaskKind,
     xml_active: bool,
     global: Vec<Mod>,
     buff_mods: Vec<Mod>,
     item_inc: f64,
 }
 
+/// Tinctures share the flask slots but are not flasks (`item.type == "Tincture"`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FlaskKind {
+    Life,
+    Mana,
+    /// Recovers both life and mana.
+    Hybrid,
+    Tincture,
+    Utility,
+}
+
 impl PendingFlask {
-    const fn is_utility(&self) -> bool {
-        !self.is_life && !self.is_mana
+    fn is_utility(&self) -> bool {
+        self.kind == FlaskKind::Utility
+    }
+
+    fn is_life(&self) -> bool {
+        matches!(self.kind, FlaskKind::Life | FlaskKind::Hybrid)
+    }
+
+    fn is_mana(&self) -> bool {
+        matches!(self.kind, FlaskKind::Mana | FlaskKind::Hybrid)
     }
 }
 
@@ -91,8 +109,16 @@ fn collect_flask(
     {
         record_life_flask_stats(db, flask, f64::from(parsed.quality.unwrap_or(0)), &mods);
     }
-    let is_life = flask_def.is_some_and(|f| f.life > 0.0);
-    let is_mana = flask_def.is_some_and(|f| f.mana > 0.0);
+    let kind = match (
+        flask_def.is_some_and(|f| f.life > 0.0),
+        flask_def.is_some_and(|f| f.mana > 0.0),
+    ) {
+        (true, true) => FlaskKind::Hybrid,
+        (true, false) => FlaskKind::Life,
+        (false, true) => FlaskKind::Mana,
+        (false, false) if base.is_some_and(|def| def.tincture.is_some()) => FlaskKind::Tincture,
+        (false, false) => FlaskKind::Utility,
+    };
     let (local, global) = mods.into_iter().partition::<Vec<Mod>, _>(|m| {
         matches!(m.name.as_str(), "FlaskEffect" | "LocalEffect") && m.tags.is_empty()
     });
@@ -112,8 +138,7 @@ fn collect_flask(
         clean_base,
         name: parsed.name,
         rarity: parsed.rarity,
-        is_life,
-        is_mana,
+        kind,
         xml_active: active,
         global,
         buff_mods,
@@ -251,10 +276,10 @@ pub(in crate::calc) fn apply(
             db.state
                 .set_condition(&format!("Using{}", f.clean_base), true);
         }
-        if f.is_life {
+        if f.is_life() {
             db.state.set_condition("UsingLifeFlask", true);
         }
-        if f.is_mana {
+        if f.is_mana() {
             db.state.set_condition("UsingManaFlask", true);
         }
         if f.base_name == "Silver Flask" {
