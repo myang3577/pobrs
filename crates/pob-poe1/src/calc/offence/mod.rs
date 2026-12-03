@@ -126,6 +126,11 @@ fn hit_pass(
         timing.cooldown,
         timing.repeats,
     );
+    let (skill_speed, time) = timing::mine_time(skill, db, cfg, action_speed, timing.cooldown, out)
+        .map_or((skill_speed, time), |laid| {
+            let time = timing.cooldown.map_or(laid, |cooldown| laid.max(cooldown));
+            (1.0 / time, time)
+        });
     out.set("Speed", skill_speed);
     out.set("Time", time);
     let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);

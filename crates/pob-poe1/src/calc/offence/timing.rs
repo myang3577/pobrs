@@ -6,7 +6,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::buffs::gems::GemEffect;
-use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
+use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -385,4 +385,59 @@ pub(super) fn calculate(
         out.set("StoredUses", f64::from(base_uses) + additional);
     }
     Timing { repeats, cooldown }
+}
+
+const DETONATION_RADIUS_BASE: f64 = 60.0;
+const AURA_RADIUS_BASE: f64 = 35.0;
+/// Throwing mines takes this much longer for each additional mine thrown.
+const EXTRA_THROW_TIME: f64 = 0.1;
+
+/// Sets the mine outputs of a mine skill (`CalcOffence.lua:1352-1412`). Returns the time that
+/// one mine takes (`timeOverride`), or `None` for a skill that is not a mine.
+pub(super) fn mine_time(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    action_speed: f64,
+    cooldown: Option<f64>,
+    out: &mut Poe1CalcOutput,
+) -> Option<f64> {
+    if !skill.has_type("RemoteMined") {
+        return None;
+    }
+    let mut base_speed = 1.0 / db.sum(ModType::Base, &["MineLayingTime"], cfg);
+    let time_mod = modifier(db, cfg, &["SkillMineThrowingTime"]);
+    if time_mod > 0.0 {
+        base_speed /= time_mod;
+    }
+    let mut speed = base_speed * modifier(db, cfg, &["MineLayingSpeed"]) * action_speed;
+    let throw_count = if cooldown.is_some() {
+        1.0
+    } else {
+        value(db, cfg, "MineThrowCount")
+    };
+    let throw_count = db
+        .override_val(&["MineThrowCount"], cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or(throw_count);
+    out.set("MineThrowCount", throw_count);
+    if throw_count >= 1.0 {
+        speed /= 1.0 + (throw_count - 1.0) * EXTRA_THROW_TIME;
+    }
+    speed = speed.min(SERVER_TICK_RATE);
+    let laying_time = 1.0 / speed;
+    out.set("MineLayingSpeed", speed);
+    out.set("MineLayingTime", laying_time);
+
+    let inc = 1.0 + db.sum(ModType::Inc, &["MineDetonationAreaOfEffect"], cfg) / 100.0;
+    let more = db.more(&["MineDetonationAreaOfEffect"], cfg);
+    let detonation = calc_radius(DETONATION_RADIUS_BASE, area_mod(inc, more), 1.0);
+    out.set("MineDetonationRadius", detonation);
+    out.set("MineDetonationRadiusMetre", detonation / 10.0);
+    if skill.has_type("Aura") {
+        let aura = calc_radius(AURA_RADIUS_BASE, out.stat("AreaOfEffectMod"), 1.0);
+        out.set("MineAuraRadius", aura);
+        out.set("MineAuraRadiusMetre", aura / 10.0);
+    }
+    Some(laying_time / throw_count)
 }

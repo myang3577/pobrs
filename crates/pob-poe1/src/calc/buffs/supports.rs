@@ -6,7 +6,8 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
-    GemEffect, active_skill_set, effective_slot, level_bonus, quality_bonus, resolve_gem_skills,
+    GemEffect, active_skill_set, effective_slot, gem_tags, level_bonus, quality_bonus,
+    resolve_gem_skills,
 };
 use super::socket_quality;
 
@@ -165,15 +166,16 @@ pub(in crate::calc) fn group_supports<'a>(
     }
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
         // Meta gems such as Automation also grant a support effect (`secondaryGrantedEffect`).
+        let tags = gem_tags(data, spec);
         for (skill, enable_global) in resolve_gem_skills(data, spec)
             .into_iter()
             .filter(|(skill, _)| skill.is_support)
         {
             let effect = GemEffect {
                 skill,
-                level: spec.level.unwrap_or(1) + level_bonus(db, skill, slot),
+                level: spec.level.unwrap_or(1) + level_bonus(db, skill, tags, slot),
                 quality: spec.quality.unwrap_or(0)
-                    + quality_bonus(db, skill, slot)
+                    + quality_bonus(db, skill, tags, slot)
                     + socket_quality::bonus(doc, data, db, group, index),
                 enable_global,
             };

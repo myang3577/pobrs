@@ -42,7 +42,7 @@ fn named(id: &str, name: &str, is_support: bool, types: &[&str]) -> SkillDef {
 fn level_bonus_of(line: &str, def: &SkillDef) -> u32 {
     let mut db = ModDB::new();
     db.add_list(&crate::mod_parser::parse_mod(line).mods);
-    level_bonus(&db, def, None)
+    level_bonus(&db, def, &[], None)
 }
 
 #[test]
@@ -100,4 +100,22 @@ fn gem_level_name_keyword_ignores_unrelated_gems_with_of_in_the_name() {
     // Only transfigured gems match "<name> of": a base gem named "Herald of Ash" does not
     // match the keyword "herald" through the name.
     assert_eq!(level_bonus_of("+1 to Level of all Herald Gems", &herald), 0);
+}
+
+#[test]
+fn gem_level_keywords_match_gem_tags() {
+    let line = "+3 to Level of all Critical Support Gems";
+    let support = named(
+        "SupportOverloadedIntensity",
+        "Overloaded Intensity",
+        true,
+        &[],
+    );
+    let active = named("Fireball", "Fireball", false, &["Fire", "Spell"]);
+    let tags = ["critical".to_owned(), "support".to_owned()];
+    let mut db = ModDB::new();
+    db.add_list(&crate::mod_parser::parse_mod(line).mods);
+    assert_eq!(level_bonus(&db, &support, &tags, None), 3);
+    assert_eq!(level_bonus(&db, &support, &[], None), 0);
+    assert_eq!(level_bonus(&db, &active, &tags, None), 0);
 }

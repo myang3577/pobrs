@@ -5,10 +5,10 @@ use pob_core::mod_db::{
     SkillNameTag, StatThresholdTag,
 };
 
-use super::pipeline::wrap_aura_mod;
-use super::scan::Captures;
-use super::spec::skill_type;
-use super::special::num;
+use super::super::pipeline::wrap_aura_mod;
+use super::super::scan::Captures;
+use super::super::spec::skill_type;
+use super::super::special::num;
 
 type Build = fn(&Captures) -> Vec<Mod>;
 
@@ -102,7 +102,7 @@ fn can_gain_rage(_: &Captures) -> Vec<Mod> {
 }
 
 /// Template and builder pairs. A template must match the whole normalized line.
-pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
+pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     (
         "you count as on full life while at #% of maximum life or above",
         |c| {

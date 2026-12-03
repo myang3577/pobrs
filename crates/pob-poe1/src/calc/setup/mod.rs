@@ -265,6 +265,16 @@ fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Conf
             Mod::number("Damage", ModType::Inc, delirious_damage).with_source("Delirious"),
         );
     }
+    for (input, multiplier, cap) in [
+        ("intensifyIntensity", "Multiplier:Intensity", f64::INFINITY),
+        ("OverloadedIntensity", "Multiplier:OverloadedIntensity", 3.0),
+    ] {
+        if let Some(count) = config.input_number(input) {
+            db.add_mod(
+                Mod::number(multiplier, ModType::Base, count.min(cap)).with_source("Config"),
+            );
+        }
+    }
     if let Some(stacks) = config.number("aspectOfTheSpiderWebStacks") {
         if let Some(m) = crate::calc::modlib::spider_web_stacks_mod(stacks) {
             db.add_mod(m);

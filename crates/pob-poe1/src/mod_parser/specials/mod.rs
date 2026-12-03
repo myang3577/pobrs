@@ -1,0 +1,19 @@
+//! Whole-line specials that real `PoE 1` builds use.
+
+mod attributes;
+mod supports;
+mod utility;
+
+pub(super) use attributes::ATTRIBUTE_SPECIALS;
+pub(super) use supports::SUPPORT_SPECIALS;
+pub(super) use utility::UTILITY_SPECIALS;
+
+/// The words of `name`, each with an upper-case first letter.
+pub(in crate::mod_parser) fn capitalized_words(name: &str) -> impl Iterator<Item = String> + '_ {
+    name.split_whitespace().map(|word| {
+        let mut chars = word.chars();
+        chars.next().map_or_else(String::new, |first| {
+            first.to_uppercase().chain(chars).collect::<String>()
+        })
+    })
+}
