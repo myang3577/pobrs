@@ -43,7 +43,18 @@ impl<'a> MainSkill<'a> {
         let index = usize::try_from(doc.meta.main_socket_group)
             .ok()?
             .checked_sub(1)?;
-        let group = set.groups.get(index).filter(|group| group.enabled)?;
+        let group = set.groups.get(index)?;
+        Self::resolve_group(env, group)
+    }
+
+    /// Resolves the active skill of any enabled socket group.
+    pub(super) fn resolve_group(
+        env: &Env<'a>,
+        group: &pob_core::build_xml::SkillGroup,
+    ) -> Option<Self> {
+        if !group.enabled {
+            return None;
+        }
         let actives: Vec<(&GemSpec, &GemDef)> = group
             .gems
             .iter()
@@ -88,9 +99,21 @@ impl<'a> MainSkill<'a> {
             quality: gem_quality,
             enable_global: spec.enable_global1,
         };
+        let level = skill
+            .levels
+            .iter()
+            .find(|l| l.level == gem_level)
+            .or_else(|| {
+                skill
+                    .levels
+                    .iter()
+                    .filter(|l| l.level <= gem_level)
+                    .max_by_key(|l| l.level)
+            })
+            .or_else(|| skill.levels.first());
         Some(Self {
             skill,
-            level: skill.levels.iter().find(|l| l.level == gem_level),
+            level,
             weapon: main_hand(env),
             effect,
             supports,
@@ -136,6 +159,54 @@ impl<'a> MainSkill<'a> {
         self.has_type("Attack")
     }
 
+    fn skill_keywords(&self, mut keywords: KeywordFlags) -> KeywordFlags {
+        const TYPE_KEYWORDS: [(&str, KeywordFlags); 17] = [
+            ("Physical", KeywordFlags::PHYSICAL),
+            ("Fire", KeywordFlags::FIRE),
+            ("Cold", KeywordFlags::COLD),
+            ("Lightning", KeywordFlags::LIGHTNING),
+            ("Chaos", KeywordFlags::CHAOS),
+            ("Aura", KeywordFlags::AURA),
+            ("AppliesCurse", KeywordFlags::CURSE),
+            ("Warcry", KeywordFlags::WARCRY),
+            ("Movement", KeywordFlags::MOVEMENT),
+            ("Vaal", KeywordFlags::VAAL),
+            ("Minion", KeywordFlags::MINION),
+            ("Brand", KeywordFlags::BRAND),
+            ("Totem", KeywordFlags::TOTEM),
+            ("SummonsTotem", KeywordFlags::TOTEM),
+            ("Trap", KeywordFlags::TRAP),
+            ("Mine", KeywordFlags::MINE),
+            ("Damage", KeywordFlags::HIT),
+        ];
+        for (name, kw) in TYPE_KEYWORDS {
+            if (name != "Damage" || !self.is_attack()) && self.has_type(name) {
+                keywords |= kw;
+            }
+        }
+        keywords
+    }
+
+    fn apply_weapon_flags(&self, flags: &mut ModFlags, keywords: &mut KeywordFlags) {
+        let Some((flag, _, _)) = self
+            .weapon
+            .as_ref()
+            .and_then(|w| weapon::type_info(&w.item_type))
+        else {
+            return;
+        };
+        *flags |= flag;
+        if self.is_attack() && !flag.contains(ModFlags::UNARMED) {
+            *flags |= ModFlags::WEAPON;
+        }
+        if self.is_attack() && flag.contains(ModFlags::BOW) {
+            *keywords |= KeywordFlags::BOW;
+            if self.has_type("Projectile") {
+                *keywords |= KeywordFlags::ARROW;
+            }
+        }
+    }
+
     /// Query context for the skill (`skillCfg`).
     pub(in super::super) fn config(&self) -> EvalConfig {
         let (mut flags, mut keywords) = if self.is_attack() {
@@ -144,7 +215,7 @@ impl<'a> MainSkill<'a> {
                 KeywordFlags::ATTACK | KeywordFlags::HIT,
             )
         } else {
-            (ModFlags::SPELL, KeywordFlags::SPELL)
+            (ModFlags::SPELL | ModFlags::CAST, KeywordFlags::SPELL)
         };
         for (name, flag) in [
             ("Melee", ModFlags::MELEE),
@@ -157,15 +228,12 @@ impl<'a> MainSkill<'a> {
         }
         if !self.is_attack() && self.has_type("Damage") {
             flags |= ModFlags::HIT;
-            keywords |= KeywordFlags::HIT;
         }
-        if let Some((flag, _, _)) = self
-            .weapon
-            .as_ref()
-            .and_then(|w| weapon::type_info(&w.item_type))
-        {
-            flags |= flag;
+        if self.has_type("Melee") && flags.contains(ModFlags::HIT) {
+            flags |= ModFlags::MELEE_HIT;
         }
+        keywords = self.skill_keywords(keywords);
+        self.apply_weapon_flags(&mut flags, &mut keywords);
         let mut conditions = std::collections::HashMap::new();
         if self.is_attack() {
             conditions.insert("MainHandAttack".to_owned(), true);

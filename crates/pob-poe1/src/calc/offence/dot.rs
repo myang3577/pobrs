@@ -1,0 +1,282 @@
+//! Shared `DoT` multipliers, `Impale`, and skill-based `TotalDot` (`CalcOffence.lua`).
+
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
+
+use super::ailments::{
+    Chances, HitState, ailment_roll_avg, dot_cfg_for, source_range, weight_ailment,
+};
+use super::{damage::TYPE_FLAGS, mitigation, skill::MainSkill};
+use crate::calc::{modlib::modifier, output::Poe1CalcOutput, setup::Env, weapon::DAMAGE_TYPES};
+
+const IGNITE_DURATION_BASE: f64 = 4.0;
+const IGNITE_PERCENT_BASE: f64 = 0.9;
+const IMPALE_STORED_BASE: f64 = 0.1;
+pub(super) const DOT_DPS_CAP: f64 = 35_791_394.0;
+const RESIST_FLOOR: f64 = -200.0;
+const PDR_CAP: f64 = 75.0;
+
+pub(super) fn dot_effective_mult(env: &Env<'_>, kind: &str) -> f64 {
+    if kind == "Physical" {
+        let cap = env
+            .constants
+            .and_then(|c| c.misc_const("EnemyPhysicalDamageReductionCap"))
+            .unwrap_or(PDR_CAP);
+        let pdr = 0.0_f64.clamp(0.0, cap);
+        return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult;
+    }
+    let floor = env
+        .constants
+        .and_then(|c| c.misc_const("ResistFloor"))
+        .unwrap_or(RESIST_FLOOR);
+    let resist = env.enemy.resist(kind, floor);
+    (1.0 - resist / 100.0) * env.enemy.damage_taken_mult
+}
+
+pub(super) fn dot_multiplier(
+    db: &dyn ModStore,
+    dot_cfg: &EvalConfig,
+    specific: &str,
+    force_non_crit: bool,
+) -> f64 {
+    let mut cfg = dot_cfg.clone();
+    if force_non_crit {
+        cfg.conditions.insert("CriticalStrike".to_owned(), false);
+    }
+    let val = db
+        .override_val(&["DotMultiplier"], &cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or_else(|| db.sum(ModType::Base, &["DotMultiplier", specific], &cfg));
+    1.0 + val / 100.0
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ImpaleInput {
+    pub(super) speed: f64,
+    pub(super) hit_chance: f64,
+    pub(super) crit_chance: f64,
+    pub(super) stored_hit_avg: f64,
+    pub(super) on_hit: f64,
+    pub(super) on_crit: f64,
+}
+
+pub(super) fn calc_impale(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    input: ImpaleInput,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    if input.stored_hit_avg <= 0.0 || (input.on_hit + input.on_crit) <= 0.0 {
+        return 0.0;
+    }
+    let cc = input.crit_chance / 100.0;
+    let impale_prob = (input.on_hit / 100.0 * (1.0 - cc) + input.on_crit / 100.0 * cc).min(1.0);
+    let max_stacks = db.sum(ModType::Base, &["ImpaleStacksMax"], cfg)
+        * (1.0 + db.sum(ModType::Base, &["ImpaleAdditionalDurationChance"], cfg) / 100.0);
+    let cfg_stacks = db.sum(ModType::Base, &["Multiplier:ImpaleStacks"], cfg);
+    let stacks = if cfg_stacks > 0.0 {
+        cfg_stacks.min(max_stacks)
+    } else {
+        max_stacks
+    };
+    let bleed_bonus = db.sum(ModType::Inc, &["ImpaleEffectOnBleed"], cfg)
+        * (db.sum(ModType::Base, &["BleedChance"], cfg) / 100.0).min(1.0);
+    let eff_inc = 1.0 + (db.sum(ModType::Inc, &["ImpaleEffect"], cfg) + bleed_bonus) / 100.0;
+    let eff_more = (db.more(&["ImpaleEffect"], cfg) * 100.0).round() / 100.0;
+    let stored_dmg = IMPALE_STORED_BASE * eff_inc * eff_more;
+    let hit_mod = stored_dmg * stacks;
+    let cap = env
+        .constants
+        .and_then(|c| c.misc_const("EnemyPhysicalDamageReductionCap"))
+        .unwrap_or(PDR_CAP);
+    let resist = if db.flag(&["IgnoreEnemyImpalePhysicalDamageReduction"], cfg) {
+        0.0
+    } else {
+        let armour_dr =
+            mitigation::armour_reduction(env.enemy.armour.max(0.0), hit_mod * input.stored_hit_avg);
+        (db.sum(ModType::Base, &["EnemyImpalePhysicalDamageReduction"], cfg) + armour_dr)
+            .clamp(0.0, cap)
+    };
+    let impale_mult =
+        1.0 + hit_mod * (1.0 - resist / 100.0) * impale_prob * env.enemy.damage_taken_mult;
+    let dps = input.stored_hit_avg * (impale_mult - 1.0) * input.hit_chance / 100.0 * input.speed;
+    out.set("ImpaleStacksMax", max_stacks);
+    out.set("ImpaleStacks", stacks);
+    out.set("ImpaleStoredDamage", stored_dmg * 100.0);
+    out.set("ImpaleModifier", impale_mult);
+    out.set("ImpaleDPS", dps);
+    out.set("WithImpaleDPS", out.stat("TotalDPS") + dps);
+    dps
+}
+
+pub(super) fn calc_skill_dot(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> f64 {
+    let stats = skill.stats(env);
+    let mut dot_cfg = cfg.clone();
+    dot_cfg.flags = ModFlags::DOT;
+    let mut total = 0.0;
+    for (kind, stat_key, kw_dot, multi_name) in [
+        (
+            "Physical",
+            "base_physical_damage_to_deal_per_minute",
+            KeywordFlags::PHYSICAL_DOT,
+            "PhysicalDotMultiplier",
+        ),
+        (
+            "Cold",
+            "base_cold_damage_to_deal_per_minute",
+            KeywordFlags::COLD_DOT,
+            "ColdDotMultiplier",
+        ),
+        (
+            "Fire",
+            "base_fire_damage_to_deal_per_minute",
+            KeywordFlags::FIRE_DOT,
+            "FireDotMultiplier",
+        ),
+        (
+            "Chaos",
+            "base_chaos_damage_to_deal_per_minute",
+            KeywordFlags::CHAOS_DOT,
+            "ChaosDotMultiplier",
+        ),
+    ] {
+        let base_dps = stats.get(stat_key).copied().unwrap_or(0.0) / 60.0;
+        if base_dps <= 0.0 {
+            continue;
+        }
+        dot_cfg.keyword_flags = cfg.keyword_flags | kw_dot;
+        let kind_name = format!("{kind}Damage");
+        let inc = 1.0 + db.sum(ModType::Inc, &["Damage", &kind_name], &dot_cfg) / 100.0;
+        let more = db.more(&["Damage", &kind_name], &dot_cfg);
+        let dot_multi = dot_multiplier(db, &dot_cfg, multi_name, true);
+        total += base_dps * inc * more * dot_multi * dot_effective_mult(env, kind);
+    }
+    total.min(DOT_DPS_CAP)
+}
+
+fn ignite_source_sum(
+    db: &dyn ModStore,
+    dot_cfg: &EvalConfig,
+    cfg: &EvalConfig,
+    state: &HitState<'_>,
+) -> (f64, f64) {
+    let mut total_min = 0.0;
+    let mut total_max = 0.0;
+    for (idx, can_flag, cannot_flag, extra) in [
+        (3usize, None, Some("FireCannotIgnite"), 0u8),
+        (0usize, Some("PhysicalCanIgnite"), None, TYPE_FLAGS[3]),
+        (1usize, Some("LightningCanIgnite"), None, TYPE_FLAGS[3]),
+        (2usize, Some("ColdCanIgnite"), None, TYPE_FLAGS[3]),
+        (4usize, Some("ChaosCanIgnite"), None, TYPE_FLAGS[3]),
+    ] {
+        let allowed = match can_flag {
+            Some(f) => db.flag(&[f, "AllDamageCanIgnite"], cfg),
+            None => cannot_flag.is_none_or(|f| !db.flag(&[f], cfg)),
+        };
+        if allowed
+            && !db.flag(
+                &[&format!("DealNo{}", DAMAGE_TYPES[idx]), "DealNoDamage"],
+                cfg,
+            )
+        {
+            let (min, max) = source_range(db, dot_cfg, state, idx, extra);
+            total_min += min;
+            total_max += max;
+        }
+    }
+    (total_min, total_max)
+}
+
+fn ignite_side_avg(
+    db: &dyn ModStore,
+    dot_cfg: &EvalConfig,
+    cfg: &EvalConfig,
+    state: &HitState<'_>,
+    roll_avg: f64,
+    force_non_crit: bool,
+) -> f64 {
+    let (min, max) = ignite_source_sum(db, dot_cfg, cfg, state);
+    (min + (max - min) * roll_avg / 100.0)
+        * dot_multiplier(db, dot_cfg, "FireDotMultiplier", force_non_crit)
+}
+
+pub(super) fn calc_ignite(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    chances: Chances,
+    state: &HitState<'_>,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    if (chances.ignite_hit + chances.ignite_crit) <= 0.0 {
+        return 0.0;
+    }
+    let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::IGNITE | KeywordFlags::FIRE_DOT, false);
+    let crit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::IGNITE | KeywordFlags::FIRE_DOT, true);
+    let rate_mod = (modifier(db, cfg, &["IgniteBurnFaster"])
+        / modifier(db, cfg, &["IgniteBurnSlower"]).max(f64::EPSILON))
+    .max(f64::EPSILON);
+    let dur_mod = modifier(
+        db,
+        &crit_dot_cfg,
+        &[
+            "EnemyIgniteDuration",
+            "EnemyAilmentDuration",
+            "EnemyElementalAilmentDuration",
+            "DamagingAilmentDuration",
+        ],
+    )
+    .max(0.0);
+    let duration = IGNITE_DURATION_BASE * dur_mod / rate_mod;
+    let max_stacks = if db.flag(&["IgniteCanStack"], cfg) {
+        db.override_val(&["IgniteStacks"], cfg)
+            .and_then(|v| v.as_number())
+            .unwrap_or_else(|| 1.0 + db.sum(ModType::Base, &["IgniteStacks"], cfg))
+            .max(1.0)
+    } else {
+        1.0
+    };
+    out.set("IgniteDuration", duration);
+    out.set("IgniteStacksMax", max_stacks);
+
+    let cc = state.crit_chance / 100.0;
+    let chance_per_hit = chances.ignite_hit * (1.0 - cc) + chances.ignite_crit * cc;
+    out.set("IgniteChancePerHit", chance_per_hit);
+    let stacks =
+        state.hit_chance / 100.0 * (chance_per_hit / 100.0) * duration * state.speed.max(0.0);
+    let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
+    let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
+
+    let hit_avg = ignite_side_avg(db, &hit_dot_cfg, cfg, state, roll_avg, true);
+    let crit_avg = ignite_side_avg(db, &crit_dot_cfg, cfg, state, roll_avg, never_crit);
+    let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(potential.max(1.0)));
+    let (chance_out, base_avg) = weight_ailment(
+        ailment_crit,
+        chances.ignite_hit,
+        chances.ignite_crit,
+        hit_avg,
+        crit_avg,
+    );
+    out.set("IgniteChance", chance_out);
+    let base_dps = base_avg * IGNITE_PERCENT_BASE;
+    if base_dps <= 0.0 {
+        return 0.0;
+    }
+    let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
+    let eff_kind = if db.flag(&["IgniteToChaos"], cfg) {
+        "Chaos"
+    } else {
+        "Fire"
+    };
+    let eff_mult = dot_effective_mult(env, eff_kind);
+    let dps = (base_dps * effect_mod * rate_mod * max_stacks.min(stacks.max(1.0)) * eff_mult)
+        .min(DOT_DPS_CAP);
+    out.set("IgniteDPS", dps);
+    out.set("IgniteDamage", dps * duration);
+    dps
+}

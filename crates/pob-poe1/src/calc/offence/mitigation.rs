@@ -80,7 +80,8 @@ pub(super) fn multiplier(
     average: f64,
 ) -> f64 {
     if kind == "Physical" {
-        return 1.0 - physical_resist(env, db, cfg, average) / 100.0;
+        return (1.0 - physical_resist(env, db, cfg, average) / 100.0)
+            * env.enemy.damage_taken_mult;
     }
     let floor = env
         .constants
@@ -88,5 +89,5 @@ pub(super) fn multiplier(
         .unwrap_or(RESIST_FLOOR);
     let resist = env.enemy.resist(kind, floor);
     let effective = (resist - penetration(db, cfg, kind)) * resist_use(db, cfg, kind);
-    1.0 - effective / 100.0
+    (1.0 - effective / 100.0) * env.enemy.damage_taken_mult
 }

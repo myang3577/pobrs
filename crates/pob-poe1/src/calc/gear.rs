@@ -10,7 +10,7 @@ use super::modlib::{round, scale_value};
 use super::weapon::{self, WeaponData};
 use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
-    apply_range,
+    SocketColor, apply_range,
 };
 use crate::mod_parser::ModParser;
 
@@ -83,8 +83,8 @@ fn counts_slot(name: &str) -> bool {
     !(name.starts_with("Flask") || name.ends_with("Swap") || name.starts_with("Jewel "))
 }
 
-/// Resolves the active modifier lines of an item into parsed modifiers.
-pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
+/// Resolves the active text lines of an item (with range/quality scaling applied).
+pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
     let lists = [
         &item.enchants,
         &item.scourge_mods,
@@ -92,19 +92,27 @@ pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &
         &item.explicit_mods,
         &item.crucible_mods,
     ];
-    let mut mods = Vec::new();
+    let mut out = Vec::new();
     for line in lists.into_iter().flatten() {
         if line.tags.disabled || !item.mod_line_active(&line.tags) {
             continue;
         }
         let range = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
         let scalar = line.tags.value_scalar.unwrap_or(1.0);
-        let text = apply_range(
+        out.push(apply_range(
             &line.text,
             RangeInput::One(range),
             scalar,
             line.tags.corrupted_range,
-        );
+        ));
+    }
+    out
+}
+
+/// Resolves the active modifier lines of an item into parsed modifiers.
+pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
+    let mut mods = Vec::new();
+    for text in active_item_lines(item) {
         mods.extend(parser.parse(&text).with_source(source).mods);
     }
     mods
@@ -334,7 +342,14 @@ pub(super) fn process(
         .and_then(|name| data.base_by_name(name));
     let source = format!("Item:{}:{}", raw.id, parsed.name);
     let mods = fill_socketed_in(slot, item_mods_for(&parsed, parser, &source));
-    let abyssal_sockets = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
+    let mod_abyssal = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
+    let item_abyssal = parsed
+        .sockets
+        .iter()
+        .flat_map(|g| &g.sockets)
+        .filter(|c| **c == SocketColor::A)
+        .count() as u32;
+    let abyssal_sockets = mod_abyssal.max(item_abyssal);
     let item_type = base_def.map_or_else(String::new, |def| def.item_type.clone());
     let is_shield = item_type == "Shield";
     let mut slot_item = SlotItem {

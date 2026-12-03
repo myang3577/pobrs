@@ -2,13 +2,16 @@
 //! (`CalcOffence`). Linked support gems apply through the `SkillStatMap`. Damage over time,
 //! ailments, minions, and dual wielding are not calculated.
 
+mod ailments;
 mod conversion;
 mod damage;
+mod dot;
 mod mitigation;
 mod skill;
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use self::ailments::AilmentSummary;
 use self::skill::MainSkill;
 use super::modlib::{hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;
@@ -101,26 +104,80 @@ fn hit(
     accuracy_chance
 }
 
+fn calculate_skill(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    out: &mut Poe1CalcOutput,
+) -> (f64, AilmentSummary) {
+    let db = skill.mod_db(env);
+    let cfg = skill.config();
+    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
+    let skill_speed = speed(&db, skill, env, &cfg, action_speed);
+    out.set("Speed", skill_speed);
+    let accuracy_chance = hit(&db, skill, env, &cfg, out);
+    let (crit_chance, crit_mult) = crit(&db, skill, env, &cfg).unwrap_or((0.0, 0.0));
+    let crit_chance = crit_chance * accuracy_chance / 100.0;
+    out.set("CritChance", crit_chance);
+    out.set("CritMultiplier", crit_mult);
+    let average_hit = damage::average_hit(env, skill, &db, &cfg, (crit_chance, crit_mult), out);
+    let average = average_hit * out.stat("HitChance") / 100.0;
+    let total_dps = average * skill_speed;
+    out.set("AverageHit", average_hit);
+    out.set("AverageDamage", average);
+    out.set("TotalDPS", total_dps);
+    let summary = ailments::calculate(env, skill, &db, &cfg, out);
+    (total_dps, summary)
+}
+
+fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
+    let set = env
+        .doc
+        .skill_sets
+        .iter()
+        .find(|s| s.id == env.doc.active_skill_set)
+        .or_else(|| env.doc.skill_sets.first());
+    let Some(set) = set else {
+        return 0.0;
+    };
+    let mut hit_sum = 0.0;
+    let mut poison_sum = 0.0;
+    let mut impale_sum = 0.0;
+    let mut dot_sum = 0.0;
+    let mut max_bleed = 0.0_f64;
+    let mut max_ignite = 0.0_f64;
+    let mut any = false;
+    for group in &set.groups {
+        if !group.enabled || !group.include_in_full_dps {
+            continue;
+        }
+        let Some(skill) = MainSkill::resolve_group(env, group) else {
+            continue;
+        };
+        any = true;
+        let mut scratch = Poe1CalcOutput::default();
+        scratch.set("ActionSpeedMod", action_speed);
+        let (total_dps, summary) = calculate_skill(env, &skill, &mut scratch);
+        hit_sum += total_dps;
+        poison_sum += summary.total_poison_dps;
+        impale_sum += summary.impale_dps;
+        dot_sum += summary.total_dot;
+        max_bleed = max_bleed.max(summary.bleed_dps);
+        max_ignite = max_ignite.max(summary.ignite_dps);
+    }
+    if any {
+        hit_sum + poison_sum + impale_sum + dot_sum + max_bleed + max_ignite
+    } else {
+        0.0
+    }
+}
+
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
-/// `AverageDamage`, and `TotalDPS` for the main skill. Builds without an active skill get no
-/// offence stats.
+/// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let Some(skill) = MainSkill::resolve(env) else {
         return;
     };
-    let db = skill.mod_db(env);
-    let cfg = skill.config();
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
-    let skill_speed = speed(&db, &skill, env, &cfg, action_speed);
-    out.set("Speed", skill_speed);
-    let accuracy_chance = hit(&db, &skill, env, &cfg, out);
-    let (crit_chance, crit_mult) = crit(&db, &skill, env, &cfg).unwrap_or((0.0, 0.0));
-    let crit_chance = crit_chance * accuracy_chance / 100.0;
-    out.set("CritChance", crit_chance);
-    out.set("CritMultiplier", crit_mult);
-    let average_hit = damage::average_hit(env, &skill, &db, &cfg, (crit_chance, crit_mult), out);
-    let average = average_hit * out.stat("HitChance") / 100.0;
-    out.set("AverageHit", average_hit);
-    out.set("AverageDamage", average);
-    out.set("TotalDPS", average * skill_speed);
+    calculate_skill(env, &skill, out);
+    out.set("FullDPS", full_dps(env, action_speed));
 }
