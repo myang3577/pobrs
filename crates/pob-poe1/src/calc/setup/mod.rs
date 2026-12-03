@@ -309,7 +309,9 @@ fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Conf
             "IgniteStackPotentialOverride",
         ),
     ] {
-        if let Some(potential) = config.input_number(input) {
+        if let Some(potential) = config.input_number(input)
+            && potential > 0.0
+        {
             db.add_mod(Mod::number(name, ModType::Override, potential).with_source("Config"));
         }
     }

@@ -3,8 +3,7 @@
 use pob_core::mod_db::{Mod, ModType};
 
 use super::super::scan::Captures;
-use super::super::special::{Build, deal_no_non, num};
-use super::super::tables::damage_type;
+use super::super::special::{Build, deals_only, num};
 
 fn additional_ignite(_: &Captures) -> Vec<Mod> {
     vec![
@@ -22,11 +21,6 @@ fn base_ailment_duration(c: &Captures) -> Vec<Mod> {
         _ => return Vec::new(),
     };
     vec![Mod::number(name, ModType::Override, num(c))]
-}
-
-fn deals_only(c: &Captures) -> Vec<Mod> {
-    let kept = c.texts.first().and_then(|word| damage_type(word));
-    kept.map_or_default(|kind| deal_no_non(&[kind]))
 }
 
 pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
