@@ -28,7 +28,7 @@ const POE2_CLASSES: readonly ClassMetadata[] = [
 
 const POE1_BANDITS = ["None", "Alira", "Kraityn", "Oak"] as const;
 
-const COMMON_SLOTS: readonly string[] = [
+const CORE_SLOTS: readonly string[] = [
   "Weapon 1",
   "Weapon 2",
   "Helmet",
@@ -38,6 +38,10 @@ const COMMON_SLOTS: readonly string[] = [
   "Amulet",
   "Ring 1",
   "Ring 2",
+];
+
+const POE1_SLOTS: readonly string[] = [
+  ...CORE_SLOTS,
   "Belt",
   "Flask 1",
   "Flask 2",
@@ -46,7 +50,16 @@ const COMMON_SLOTS: readonly string[] = [
   "Flask 5",
 ];
 
-const POE2_CHARM_SLOTS: readonly string[] = ["Charm 1", "Charm 2", "Charm 3"];
+const POE2_SLOTS: readonly string[] = [
+  ...CORE_SLOTS,
+  "Ring 3",
+  "Belt",
+  "Charm 1",
+  "Charm 2",
+  "Charm 3",
+  "Flask 1",
+  "Flask 2",
+];
 
 function classesForGame(game: Game): readonly ClassMetadata[] {
   if (game === "poe2") {
@@ -62,9 +75,9 @@ function ascendanciesForClass(game: Game, className: string): readonly string[] 
 
 function slotsForGame(game: Game): readonly string[] {
   if (game === "poe2") {
-    return [...COMMON_SLOTS, ...POE2_CHARM_SLOTS];
+    return POE2_SLOTS;
   }
-  return COMMON_SLOTS;
+  return POE1_SLOTS;
 }
 
 export { ascendanciesForClass, classesForGame, POE1_BANDITS, slotsForGame };

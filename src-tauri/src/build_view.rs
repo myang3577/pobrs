@@ -136,17 +136,15 @@ fn skill_group_view(group: &SkillGroup) -> SkillGroupView {
     }
 }
 
-/// Returns the item name lines. Item text starts with `Rarity:`, then name and base lines.
+/// Returns the item name lines, stripping `Item Class:`, `Rarity:`, and section separators.
 fn item_title(raw: &str) -> String {
-    let lines: Vec<&str> = raw
-        .lines()
+    raw.lines()
         .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with("Rarity:"))
-        .collect();
-    lines
-        .iter()
+        .filter(|line| {
+            !line.is_empty() && !line.starts_with("Item Class:") && !line.starts_with("Rarity:")
+        })
+        .take_while(|line| *line != "--------")
         .take(2)
-        .copied()
         .collect::<Vec<_>>()
         .join(" — ")
 }

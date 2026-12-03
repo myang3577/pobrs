@@ -107,13 +107,20 @@ pub(crate) fn diff_outputs(
     let deltas = DIFF_STATS
         .iter()
         .filter_map(|&key| {
-            let prev = before.stat(key).filter(|v| v.is_finite());
-            let next = after.stat(key).filter(|v| v.is_finite());
-            if prev.is_none() && next.is_none() {
+            let raw_prev = before.stat(key);
+            let raw_next = after.stat(key);
+            if raw_prev.is_some_and(|v| !v.is_finite()) || raw_next.is_some_and(|v| !v.is_finite())
+            {
                 return None;
             }
-            let prev_val = prev.unwrap_or(0.0);
-            let next_val = next.unwrap_or(0.0);
+            if key == "TotalEHP" && (raw_prev.is_none() || raw_next.is_none()) {
+                return None;
+            }
+            if raw_prev.is_none() && raw_next.is_none() {
+                return None;
+            }
+            let prev_val = raw_prev.unwrap_or(0.0);
+            let next_val = raw_next.unwrap_or(0.0);
             let delta = next_val - prev_val;
             (delta.abs() > 1e-6).then(|| StatDelta {
                 stat: key.to_owned(),

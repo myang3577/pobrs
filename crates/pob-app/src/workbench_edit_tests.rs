@@ -210,3 +210,127 @@ fn preview_node_toggle_validates_bundle_and_node() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn set_build_header_validates_loaded_tree_and_preserves_ids_when_unchanged() -> TestResult {
+    let mut state = state_with(POE1_BUILD)?;
+    // Without a bundle loaded, changing only level preserves tree IDs.
+    state.set_build_header(
+        40,
+        "Marauder",
+        Some("Juggernaut".to_owned()),
+        Some("Alira".to_owned()),
+    )?;
+    assert_eq!(doc(&state)?.specs[0].class_id, Some(1));
+
+    // Changing class without a bundle clears tree IDs.
+    state.set_build_header(40, "Witch", None, None)?;
+    assert_eq!(doc(&state)?.specs[0].class_id, None);
+    assert_eq!(doc(&state)?.specs[0].ascend_class_id, None);
+
+    // With a bundle loaded, unknown class/ascendancy return InvalidInput without mutating state.
+    state.load_bundle(tests::bundle(Game::Poe1)?);
+    state.set_build_header(55, "marauder", Some("juggernaut".to_owned()), None)?;
+    assert_eq!(doc(&state)?.meta.class_name.as_deref(), Some("Marauder"));
+    assert_eq!(
+        doc(&state)?.meta.ascend_class_name.as_deref(),
+        Some("Juggernaut")
+    );
+    assert!(matches!(
+        state.set_build_header(70, "NotAClass", None, None),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.set_build_header(70, "Marauder", Some("NotAnAsc".to_owned()), None),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert_eq!(doc(&state)?.meta.level, 55);
+    assert_eq!(doc(&state)?.meta.class_name.as_deref(), Some("Marauder"));
+    assert_eq!(doc(&state)?.specs[0].class_id, Some(1));
+    Ok(())
+}
+
+#[test]
+fn set_build_header_updates_poe2_internal_ids_and_syncs_fallback_bandit() -> TestResult {
+    let poe2_xml = r#"<PathOfBuilding2>
+  <Build level="10" className="Sorceress" ascendClassName="Stormweaver" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec classId="1" ascendClassId="1" classInternalId="1" ascendancyInternalId="Sorceress1" nodes="1"/>
+  </Tree>
+</PathOfBuilding2>"#;
+    let mut poe2 = state_with(poe2_xml)?;
+    poe2.load_bundle(tests::bundle(Game::Poe2)?);
+    // Changing level only preserves ascendancyInternalId.
+    poe2.set_build_header(20, "Sorceress", Some("Stormweaver".to_owned()), None)?;
+    assert_eq!(doc(&poe2)?.specs[0].class_internal_id, Some(1));
+    assert_eq!(
+        doc(&poe2)?.specs[0].ascendancy_internal_id.as_deref(),
+        Some("Sorceress1")
+    );
+    // Changing class updates classInternalId and clears stale ascendancyInternalId.
+    poe2.set_build_header(20, "Monk", Some("Invoker".to_owned()), None)?;
+    assert_eq!(doc(&poe2)?.specs[0].class_id, Some(8));
+    assert_eq!(doc(&poe2)?.specs[0].class_internal_id, Some(8));
+    assert_eq!(doc(&poe2)?.specs[0].ascendancy_internal_id, None);
+
+    // Fallback config set when activeConfigSet does not match id=1.
+    let fallback_xml = r#"<PathOfBuilding>
+  <Build level="30" className="Marauder" mainSocketGroup="1"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Config activeConfigSet="99">
+    <ConfigSet id="1"><Input name="bandit" string="Alira"/></ConfigSet>
+  </Config>
+</PathOfBuilding>"#;
+    let mut poe1 = state_with(fallback_xml)?;
+    poe1.set_build_header(30, "Marauder", None, Some("Kraityn".to_owned()))?;
+    assert_eq!(
+        doc(&poe1)?.config_sets[0].inputs[0],
+        ConfigInput::Text {
+            name: "bandit".to_owned(),
+            value: "Kraityn".to_owned(),
+        }
+    );
+    Ok(())
+}
+
+#[test]
+fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
+    use std::collections::BTreeMap;
+    let mut before = UnifiedCalcOutput {
+        game: Game::Poe1,
+        stats: BTreeMap::from([
+            ("Life".to_owned(), 1000.0),
+            ("TotalEHP".to_owned(), 50_000.0),
+        ]),
+        flags: BTreeMap::new(),
+        strings: BTreeMap::new(),
+        warnings: Vec::new(),
+    };
+    let mut after = UnifiedCalcOutput {
+        game: Game::Poe1,
+        stats: BTreeMap::from([("Life".to_owned(), 1100.0)]),
+        flags: BTreeMap::new(),
+        strings: BTreeMap::new(),
+        warnings: Vec::new(),
+    };
+    let diff = evaluate::diff_outputs(2, true, &before, &after);
+    assert!(diff.deltas.iter().any(|d| d.stat == "Life"));
+    assert!(
+        !diff.deltas.iter().any(|d| d.stat == "TotalEHP"),
+        "one-sided omitted TotalEHP should be skipped"
+    );
+
+    after.stats.insert("TotalEHP".to_owned(), f64::INFINITY);
+    let diff_inf = evaluate::diff_outputs(2, true, &before, &after);
+    assert!(!diff_inf.deltas.iter().any(|d| d.stat == "TotalEHP"));
+
+    before.stats.insert("TotalEHP".to_owned(), 40_000.0);
+    after.stats.insert("TotalEHP".to_owned(), 50_000.0);
+    let diff_finite = evaluate::diff_outputs(2, true, &before, &after);
+    assert!(
+        diff_finite
+            .deltas
+            .iter()
+            .any(|d| d.stat == "TotalEHP" && (d.delta - 10_000.0).abs() < 1e-6)
+    );
+}

@@ -214,6 +214,22 @@ describe("ipc client", () => {
     );
   });
 
+  it("rejects non-finite stat map values and tree edges", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+
+    invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, stats: { Life: Number.NaN } });
+    await expect(client.getBuildView()).rejects.toThrow(
+      "Invalid IPC response for get_build_view: expected 'stats.Life' to be a finite number or null",
+    );
+
+    invoke.mockResolvedValueOnce({ ...VALID_TREE, edges: [[1, Number.POSITIVE_INFINITY]] });
+    await expect(client.getTreeViewportData("poe1")).rejects.toThrow(
+      "Invalid IPC response for get_tree_viewport_data: expected 'edges[0]' elements to be finite numbers",
+    );
+  });
+
   it("falls back to the mock outside Tauri", async () => {
     const status = await createIpcClient().getAppStatus();
     expect(status.active_game).toBe("poe1");

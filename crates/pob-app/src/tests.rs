@@ -149,10 +149,32 @@ impl Drop for TempDir {
 }
 
 fn tree_fixture(game: Game, version: &str, class: &str, bonus_stat: &str) -> serde_json::Value {
+    let classes = match game {
+        Game::Poe1 => json!([
+            {"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
+             "start_node": 1, "ascendancies": [
+                 {"id": "Juggernaut", "name": "Juggernaut"},
+                 {"id": "Berserker", "name": "Berserker"}
+             ]},
+            {"id": 3, "name": "Witch", "base_str": 14, "base_dex": 14, "base_int": 32,
+             "start_node": 1, "ascendancies": [
+                 {"id": "Necromancer", "name": "Necromancer"}
+             ]}
+        ]),
+        Game::Poe2 => json!([
+            {"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
+             "start_node": 1, "ascendancies": [
+                 {"id": "Stormweaver", "name": "Stormweaver"}
+             ]},
+            {"id": 8, "name": "Monk", "base_str": 15, "base_dex": 20, "base_int": 20,
+             "start_node": 1, "ascendancies": [
+                 {"id": "Invoker", "name": "Invoker"}
+             ]}
+        ]),
+    };
     json!({
         "game": game, "tree_version": version, "upstream_commit": "test",
-        "classes": [{"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
-                     "start_node": 1, "ascendancies": []}],
+        "classes": classes,
         "groups": [],
         "nodes": [
             {"id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,

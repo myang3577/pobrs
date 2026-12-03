@@ -10,7 +10,7 @@ import type { JSX } from "react";
 interface ExportSectionProps {
   readonly hasBuild: boolean;
   readonly exported: ExportedBuild | undefined;
-  readonly onExport: () => Promise<void>;
+  readonly onExport: () => Promise<boolean>;
 }
 
 /** Export of the active build as a share code and as XML. */

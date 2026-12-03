@@ -156,6 +156,11 @@ fn gem_element(gem: &GemSpec) -> Element {
         .attr("count", gem.count)
         .attr("enableGlobal1", gem.enable_global1)
         .attr("enableGlobal2", gem.enable_global2)
+        .children(gem.stat_set_indexes.iter().map(|(ge, idx)| {
+            Element::new("StatSetIndex")
+                .attr("grantedEffect", ge)
+                .attr("index", idx)
+        }))
 }
 
 fn items_element(doc: &BuildDocument) -> Element {

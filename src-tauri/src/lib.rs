@@ -266,7 +266,10 @@ mod tests {
         let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
             "game": game, "tree_version": "test", "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
-                         "base_int": 10, "start_node": 1, "ascendancies": []}],
+                         "base_int": 10, "start_node": 1, "ascendancies": [
+                             {"id": "Juggernaut", "name": "Juggernaut"},
+                             {"id": "Berserker", "name": "Berserker"}
+                         ]}],
             "groups": [{"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1, 2]}],
             "nodes": [
                 {"id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,

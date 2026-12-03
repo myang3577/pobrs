@@ -14,10 +14,13 @@ import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreePointer } from "./use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
 
+const DEFAULT_BUILD_REVISION = 0;
+
 interface TreeCanvasProps {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
   readonly hasBuild: boolean;
+  readonly buildRevision?: number | undefined;
   /** Called with the id of a node that the user clicks. */
   readonly onToggleNode: (nodeId: number) => void;
   readonly onPreviewNode?: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
@@ -28,6 +31,7 @@ function TreeCanvas({
   tree,
   allocated,
   hasBuild,
+  buildRevision = DEFAULT_BUILD_REVISION,
   onToggleNode,
   onPreviewNode,
 }: TreeCanvasProps): JSX.Element {
@@ -46,7 +50,14 @@ function TreeCanvas({
     setView: setCustom,
     view,
   });
-  const preview = useNodeDiff(pointer.hover?.node.id, hasBuild, onPreviewNode);
+  const allocatedKey = useMemo(() => allocated.join(","), [allocated]);
+  const diffRevision = `${buildRevision}:${allocatedKey}`;
+  const preview = useNodeDiff({
+    canPreview: hasBuild,
+    hoveredNodeId: pointer.hover?.node.id,
+    onPreviewNode,
+    revision: diffRevision,
+  });
   useTreeDrawing(canvasRef, {
     allocated,
     hoverId: pointer.hover?.node.id,
@@ -84,3 +95,4 @@ function TreeCanvas({
 }
 
 export { TreeCanvas };
+export type { TreeCanvasProps };

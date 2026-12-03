@@ -5,13 +5,26 @@ import type { NodeDiffPreview } from "../backend/types";
 
 const PREVIEW_DEBOUNCE_MS = 80;
 
+interface PreviewEntry {
+  readonly preview: NodeDiffPreview;
+  readonly revision: number | string;
+}
+
+interface NodeDiffOptions {
+  readonly hoveredNodeId: number | undefined;
+  readonly canPreview: boolean;
+  readonly revision: number | string;
+  readonly onPreviewNode: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
+}
+
 /** Debounces `previewNodeToggle` for the hovered passive node and drops stale responses. */
-function useNodeDiff(
-  hoveredNodeId: number | undefined,
-  canPreview: boolean,
-  onPreviewNode: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined,
-): NodeDiffPreview | undefined {
-  const [preview, setPreview] = useState<NodeDiffPreview>();
+function useNodeDiff({
+  hoveredNodeId,
+  canPreview,
+  revision,
+  onPreviewNode,
+}: NodeDiffOptions): NodeDiffPreview | undefined {
+  const [entry, setEntry] = useState<PreviewEntry>();
 
   useEffect(() => {
     let active = true;
@@ -21,16 +34,17 @@ function useNodeDiff(
       };
     }
     const targetId = hoveredNodeId;
+    const targetRevision = revision;
     const previewFn = onPreviewNode;
     async function load(): Promise<void> {
       try {
         const next = await previewFn(targetId);
         if (active) {
-          setPreview(next);
+          setEntry({ preview: next, revision: targetRevision });
         }
       } catch {
         if (active) {
-          setPreview(undefined);
+          setEntry(undefined);
         }
       }
     }
@@ -41,12 +55,17 @@ function useNodeDiff(
       active = false;
       globalThis.clearTimeout(timer);
     };
-  }, [canPreview, hoveredNodeId, onPreviewNode]);
+  }, [canPreview, hoveredNodeId, onPreviewNode, revision]);
 
-  if (!canPreview || preview?.node_id !== hoveredNodeId) {
+  if (
+    !canPreview ||
+    entry === undefined ||
+    entry.preview.node_id !== hoveredNodeId ||
+    entry.revision !== revision
+  ) {
     return undefined;
   }
-  return preview;
+  return entry.preview;
 }
 
 export { useNodeDiff };
