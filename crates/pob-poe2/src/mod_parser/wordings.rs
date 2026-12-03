@@ -23,6 +23,9 @@ fn parse_chill_effect(lower: &str) -> Option<ParseResult> {
             Mod::flag("ChillCanStack"),
             Mod::new("ChillStacksMax", ModType::Override, ModValue::Number(2.0)),
         ],
+        "arcane surge grants more life regeneration rate instead of mana regeneration rate" => {
+            vec![Mod::flag("ArcaneSurgeLifeRegen")]
+        }
         "enemies chilled by your hits have damage taken increased by chill effect"
         | "enemies chilled by your hits increase damage taken by chill magnitude" => {
             vec![Mod::flag("ChillEffectIncDamageTaken")]

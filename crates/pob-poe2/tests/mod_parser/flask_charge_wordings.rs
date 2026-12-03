@@ -36,3 +36,11 @@ fn charges_used_wordings_map_to_charges_used() {
         "ManaFlaskChargesUsed"
     );
 }
+
+#[test]
+fn life_recovered_scales_flask_recovery() {
+    assert_eq!(
+        name_and_type("95% increased Life Recovered"),
+        ("FlaskRecovery".to_owned(), ModType::Inc)
+    );
+}

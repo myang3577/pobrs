@@ -1,6 +1,7 @@
 //! Modifier parser tests.
 
 mod ailment_duration_wordings;
+mod buff_and_movement_wordings;
 mod cost_and_presence_wordings;
 mod distance_ramp_wordings;
 mod flask_charge_wordings;
