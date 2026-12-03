@@ -2,6 +2,7 @@
 
 pub mod build_xml;
 pub mod codec;
+pub mod mod_db;
 
 use std::fmt;
 use std::str::FromStr;
