@@ -24,6 +24,12 @@ pub(super) fn round(value: f64) -> f64 {
     value.round()
 }
 
+/// Product of the support gem and `SupportManaMultiplier` factors, floored at four places like the
+/// upstream `floor` (`Common.lua`), which adds `0.0001` before flooring.
+pub(super) fn support_cost_multiplier(value: f64) -> f64 {
+    (value * 10_000.0 + 0.0001).floor() / 10_000.0
+}
+
 /// Decimal places kept when a fractional value is scaled (`data.defaultHighPrecision`).
 const DEFAULT_HIGH_PRECISION: i32 = 1;
 
@@ -184,5 +190,13 @@ mod tests {
         };
         assert!(json.contains("16.0") || json.contains("16"), "{json}");
         assert!(!json.contains("11"), "{json}");
+    }
+
+    #[test]
+    fn support_cost_multiplier_floor_adds_the_upstream_epsilon() {
+        // 1.15 * 1.2 is 1.3799999999999999 in floating point; upstream gives 1.38.
+        assert_eq!(support_cost_multiplier(1.15 * 1.2), 1.38);
+        assert_eq!(support_cost_multiplier(1.15 * 1.3), 1.495);
+        assert_eq!(support_cost_multiplier(1.0), 1.0);
     }
 }

@@ -154,3 +154,45 @@ fn configured_shock_is_capped_and_raises_damage_taken_by_the_enemy() -> TestResu
     assert_eq!(capped.stat("CurrentShock"), 50.0);
     Ok(())
 }
+
+/// Average damage of a life-cost attack with the added chaos damage, in one or two hands.
+fn life_cost_average(dual_wield: bool) -> Result<f64, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
+        for level in &mut skill.levels {
+            level.cost.insert("Life".to_owned(), 50.0);
+        }
+    }
+    let weapon = |slot| Gear {
+        slot,
+        text: crate::item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    };
+    let mut gear = vec![weapon("Weapon 1")];
+    if dual_wield {
+        gear.push(weapon("Weapon 2"));
+    }
+    let node = Node(
+        2,
+        "Witchmark",
+        "notable",
+        &[
+            "Skills gain added Chaos Damage equal to 50% of Life Cost, if Life Cost is not higher than the maximum you could spend",
+        ],
+    );
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let out = crate::calc::defences::run_with_mods(bundle, &[], &spec, &[START_NODE, node])?;
+    Ok(out.stat("AverageDamage"))
+}
+
+#[test]
+fn off_hand_gains_life_cost_added_chaos_damage() -> TestResult {
+    let single = life_cost_average(false)?;
+    // Both hands hold the same sword, so the average only matches when both gain the chaos.
+    assert!((life_cost_average(true)? - single).abs() < 1e-9);
+    Ok(())
+}

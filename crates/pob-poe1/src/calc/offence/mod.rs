@@ -303,7 +303,16 @@ fn calculate_skill(
     let off_hand = skill.off_hand_pass(env);
     if let Some(off_skill) = &off_hand {
         let mut off = Poe1CalcOutput::default();
-        off.set("ActionSpeedMod", out.stat("ActionSpeedMod"));
+        // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
+        // the pools that the cost checks read.
+        for key in [
+            "ActionSpeedMod",
+            "LifeUnreserved",
+            "ManaUnreserved",
+            "EnergyShield",
+        ] {
+            off.set(key, out.stat(key));
+        }
         let mut off_db = off_skill.mod_db(env);
         hit_pass(env, off_skill, &mut off_db, &off_skill.config(), &mut off);
         let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
