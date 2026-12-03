@@ -288,6 +288,7 @@ fn calc_bleed(
     }
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
+    out.set("BleedEffMult", eff_mult);
     let dps =
         (base_dps * effect_mod * rate_mod * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);
     out.set("BleedDPS", dps);
@@ -416,6 +417,7 @@ fn calc_poison(
     }
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Chaos");
+    out.set("PoisonEffMult", eff_mult);
     let single_dps = (base_dps * effect_mod * rate_mod * eff_mult).min(DOT_DPS_CAP);
     let total_dps = (single_dps * stacks).min(DOT_DPS_CAP);
     out.set("PoisonDPS", single_dps);

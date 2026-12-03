@@ -375,6 +375,7 @@ pub(super) fn calc_ignite(
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, eff_kind);
+    out.set("IgniteEffMult", eff_mult);
     let dps =
         (base_dps * effect_mod * rate_mod * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);
     out.set("IgniteDPS", dps);

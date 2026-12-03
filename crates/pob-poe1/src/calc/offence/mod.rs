@@ -166,11 +166,19 @@ fn hit_pass(
     );
     out.set("Speed", skill_speed);
     out.set("Time", time);
-    timing::trigger_rate(skill, timing.cooldown, cast_rate, out);
+    let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, cast_rate, out);
+    let skill_speed = trigger.unwrap_or(skill_speed);
     if !skill.is_attack() {
         out.set("CastRate", cast_rate);
     }
     costs::calculate(skill, db, cfg, out);
+    // Cost-based added damage (`PercentStat` on `LifeCost`) reads these from the skill store.
+    let life_cost = out.stat("LifeCost");
+    db.state.stats.insert("LifeCost".to_owned(), life_cost);
+    db.state.stats.insert(
+        "LifeUnreservedAfterCost".to_owned(),
+        out.stat("LifeUnreserved") - life_cost,
+    );
     let shield_protects = env
         .db
         .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());

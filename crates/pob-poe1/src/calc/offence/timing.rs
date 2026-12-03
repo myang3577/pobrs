@@ -6,6 +6,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use super::skill_data;
+use crate::calc::buffs::gems::GemEffect;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -149,25 +150,87 @@ fn calc_cooldown(
 /// for "automation" and "tempest shield", `globalTrigger`).
 const SELF_TRIGGERED: [&str; 2] = ["Automation", "Tempest Shield"];
 
-/// Trigger keys of a self-triggered skill (`defaultTriggerHandler`). The source is the skill
-/// itself, so the trigger rate is its cast rate, limited by the cooldown that was rounded to
-/// the server tick. Triggers from other skills and support gems are not calculated.
+/// Rounds a duration up to the next server tick.
+fn tick_round(seconds: f64) -> f64 {
+    (seconds * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
+}
+
+/// Trigger keys of a skill that has no other trigger source (`defaultTriggerHandler` with
+/// `source` as the skill itself). Self-triggered skills and the Automation support are handled.
+/// Triggers that need the rate of another skill are not calculated.
+///
+/// Returns the trigger rate when it replaces the speed of the skill.
 pub(super) fn trigger_rate(
+    env: &Env<'_>,
     skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
     cooldown: Option<f64>,
     cast_rate: f64,
     out: &mut Poe1CalcOutput,
-) {
-    let Some(cooldown) = cooldown.filter(|c| c.is_finite() && *c > 0.0) else {
-        return;
-    };
+) -> Option<f64> {
+    if let Some(support) = skill.trigger_support() {
+        return (support.skill.name == "Automation")
+            .then(|| automation_trigger(env, skill, support, db, cfg, out))
+            .flatten();
+    }
+    let cooldown = cooldown.filter(|c| c.is_finite() && *c > 0.0)?;
     if !SELF_TRIGGERED.contains(&skill.skill.name.as_str()) {
-        return;
+        return None;
     }
     let cap = 1.0 / cooldown;
     out.set("TriggerTime", cooldown);
     out.set("TriggerRateCap", cap);
     out.set("SkillTriggerRate", cast_rate.min(cap));
+    None
+}
+
+/// The Automation support triggers the skill every cooldown of the trigger or of the skill,
+/// whichever is longer (`globalTrigger`). The cooldown of the trigger is the one of the
+/// Automation skill.
+fn automation_trigger(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    support: &GemEffect<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) -> Option<f64> {
+    let trigger = GemEffect {
+        skill: env.data.skill_by_id("Automation")?,
+        ..support.clone()
+    };
+    let trigger_cd = trigger.level_def()?.cooldown.unwrap_or(0.0);
+    let recovery = modifier(db, cfg, &["CooldownRecovery"]);
+    if recovery <= 0.0 {
+        return None;
+    }
+    let overridden = db
+        .override_val(&["CooldownRecovery"], cfg)
+        .and_then(|v| v.as_number());
+    let action = if let Some(value) = overridden {
+        tick_round(value)
+    } else {
+        let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
+        let own = skill.level.and_then(|l| l.cooldown).unwrap_or(0.0);
+        tick_round(trigger_cd / recovery).max(tick_round((own + added) / recovery))
+    };
+    if action <= 0.0 {
+        return None;
+    }
+    let rate = 1.0 / action;
+    for key in [
+        "TriggerRateCap",
+        "EffectiveSourceRate",
+        "SkillTriggerRate",
+        "Speed",
+    ] {
+        out.set(key, rate);
+    }
+    for key in ["TriggerTime", "Time"] {
+        out.set(key, action);
+    }
+    Some(rate)
 }
 
 fn repeat_damage_mod(src: &Mod, name: &str, value: f64) -> Mod {

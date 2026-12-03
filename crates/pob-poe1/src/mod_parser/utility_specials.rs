@@ -1,6 +1,9 @@
 //! Whole-line specials for recovery, suppression, and skill cost lines of real `PoE 1` builds.
 
-use pob_core::mod_db::{Mod, ModTag, ModType, MultiplierThresholdTag, PerStatTag, PercentStatTag};
+use pob_core::mod_db::{
+    Mod, ModTag, ModType, MultiplierThresholdTag, PerStatTag, PercentStatTag, SkillNameTag,
+    StatThresholdTag,
+};
 
 use super::pipeline::wrap_aura_mod;
 use super::scan::Captures;
@@ -37,6 +40,31 @@ fn percent_of(name: &str, stat: &str, percent: f64) -> Vec<Mod> {
         ..PercentStatTag::default()
     });
     vec![Mod::number(name, ModType::Base, 1.0).with_tag(tag)]
+}
+
+/// Added chaos damage from a percentage of a stat (`ChaosMin` and `ChaosMax`).
+fn added_chaos_of(stat: &str, percent: f64, floor: bool, tags: &[ModTag]) -> Vec<Mod> {
+    ["ChaosMin", "ChaosMax"]
+        .into_iter()
+        .map(|name| {
+            let percent_stat = ModTag::PercentStat(PercentStatTag {
+                stat: stat.to_owned(),
+                percent: Some(percent),
+                floor,
+                ..PercentStatTag::default()
+            });
+            let mut m = Mod::number(name, ModType::Base, 1.0).with_tag(percent_stat);
+            m.tags.extend(tags.iter().cloned());
+            m
+        })
+        .collect()
+}
+
+fn spell_tag() -> ModTag {
+    ModTag::SkillType {
+        skill_type: skill_type::SPELL,
+        neg: false,
+    }
 }
 
 fn extra_aura(inner: Mod, only_allies: bool) -> Mod {
@@ -359,5 +387,47 @@ pub(super) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     (
         "#% increased effect of non-damaging ailments inflicted by summoned skitterbots",
         |c| vec![Mod::number("SkitterbotAilmentEffect", ModType::Inc, num(c))],
+    ),
+    ("spells cost +#% of life", |c| {
+        let tag = PercentStatTag {
+            stat: "Life".to_owned(),
+            percent: Some(num(c)),
+            floor: true,
+            ..PercentStatTag::default()
+        };
+        with_tags(
+            Mod::number("LifeCostBase", ModType::Base, 1.0),
+            [ModTag::PercentStat(tag), spell_tag()],
+        )
+    }),
+    (
+        "spells deal added chaos damage equal to #% of your maximum life",
+        |c| added_chaos_of("Life", num(c), false, &[spell_tag()]),
+    ),
+    (
+        "skills gain added chaos damage equal to #% of life cost, if life cost is not higher than the maximum you could spend",
+        |c| {
+            let threshold = ModTag::StatThreshold(StatThresholdTag {
+                // `LifeUnreserved - LifeCost`, set by the skill pass (`StatThreshold` has no
+                // `thresholdStat`).
+                stat: "LifeUnreservedAfterCost".to_owned(),
+                threshold: 0.0,
+                upper: false,
+            });
+            added_chaos_of("LifeCost", num(c), true, &[threshold])
+        },
+    ),
+    (
+        "brand recall has #% increased cooldown recovery rate",
+        |c| {
+            let skill_name = ModTag::SkillName(SkillNameTag {
+                skill_names: vec!["Brand Recall".to_owned()],
+                ..SkillNameTag::default()
+            });
+            with_tags(
+                Mod::number("CooldownRecovery", ModType::Inc, num(c)),
+                [skill_name],
+            )
+        },
     ),
 ];
