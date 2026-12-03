@@ -364,8 +364,11 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("skill effect duration", n(&["Duration"])),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
     ("light radius", n(&["LightRadius"])),
-    ("stun buildup", n(&["StunBuildup"])),
-    ("freeze buildup", n(&["FreezeBuildup"])),
+    ("electrocute buildup", n(&["EnemyElectrocuteBuildup"])),
+    ("stun buildup", n(&["EnemyHeavyStunBuildup"])),
+    ("freeze buildup", n(&["EnemyFreezeBuildup"])),
+    ("pin buildup", n(&["EnemyPinBuildup"])),
+    ("immobilisation buildup", n(&["EnemyImmobilisationBuildup"])),
 ];
 
 /// Item slots of `from equipped <slot>` phrases.
