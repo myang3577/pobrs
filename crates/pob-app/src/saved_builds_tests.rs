@@ -29,7 +29,7 @@ fn saves_lists_loads_and_deletes_builds() -> TestResult {
 fn rejects_names_that_can_leave_the_directory() -> TestResult {
     let dir = TempDir::new("saved_builds_names")?;
     let store = SavedBuildsStore::new(dir.0.join("builds"));
-    let too_long = "a".repeat(101);
+    let too_long = "a".repeat(252);
     let bad = [
         "",
         "   ",
@@ -68,5 +68,102 @@ fn list_ignores_other_files() -> TestResult {
     std::fs::write(dir.0.join(".hidden.xml"), "x")?;
     std::fs::create_dir(dir.0.join("folder.xml"))?;
     assert_eq!(store.list()?, vec!["mine"]);
+    Ok(())
+}
+
+#[test]
+fn overwrite_is_atomic_and_leaves_no_temporary_files() -> TestResult {
+    let dir = TempDir::new("saved_builds_atomic")?;
+    let store = SavedBuildsStore::new(&dir.0);
+    store.save("mine", "<A/>")?;
+    store.save("mine", "<B/>")?;
+    assert_eq!(store.load("mine")?, "<B/>");
+    let files: Vec<_> = std::fs::read_dir(&dir.0)?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<Result<_, _>>()?;
+    assert_eq!(files, vec![std::ffi::OsString::from("mine.xml")]);
+    Ok(())
+}
+
+#[test]
+fn failed_save_keeps_the_old_build_and_removes_the_temporary_file() -> TestResult {
+    let dir = TempDir::new("saved_builds_failed")?;
+    let store = SavedBuildsStore::new(&dir.0);
+    store.save("mine", "<A/>")?;
+    // A directory at the target path makes the final rename fail.
+    std::fs::create_dir(dir.0.join("blocked.xml"))?;
+    assert!(matches!(
+        store.save("blocked", "<B/>"),
+        Err(AppError::Storage(_))
+    ));
+    assert_eq!(store.load("mine")?, "<A/>");
+    let leftovers = std::fs::read_dir(&dir.0)?
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name().to_string_lossy().starts_with(".tmp"))
+        .count();
+    assert_eq!(leftovers, 0);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn symlinks_are_not_listed_loaded_or_followed_by_save() -> TestResult {
+    let dir = TempDir::new("saved_builds_symlink")?;
+    let outside = dir.0.join("outside.txt");
+    std::fs::write(&outside, "secret")?;
+    let store_dir = dir.0.join("builds");
+    let store = SavedBuildsStore::new(&store_dir);
+    store.save("real", "<A/>")?;
+    std::os::unix::fs::symlink(&outside, store_dir.join("link.xml"))?;
+
+    assert_eq!(store.list()?, vec!["real"]);
+    assert!(matches!(store.load("link"), Err(AppError::Storage(_))));
+    store.save("link", "<B/>")?;
+    assert_eq!(std::fs::read_to_string(&outside)?, "secret");
+    assert_eq!(store.load("link")?, "<B/>");
+    Ok(())
+}
+
+#[test]
+fn rejects_windows_reserved_device_names() -> TestResult {
+    let dir = TempDir::new("saved_builds_reserved")?;
+    let store = SavedBuildsStore::new(dir.0.join("builds"));
+    for name in [
+        "CON",
+        "nul",
+        "Aux",
+        "PRN",
+        "COM1",
+        "com9",
+        "LPT5",
+        "CON.foo",
+        "nul.tar.gz",
+    ] {
+        assert!(
+            matches!(store.save(name, "<A/>"), Err(AppError::InvalidInput(_))),
+            "save accepted {name:?}"
+        );
+    }
+    for name in ["CONSOLE", "COM0", "COM10", "LPT", "my CON", "xCON.foo"] {
+        store.save(name, "<A/>")?;
+    }
+    Ok(())
+}
+
+#[test]
+fn limits_names_by_utf8_bytes() -> TestResult {
+    let dir = TempDir::new("saved_builds_bytes")?;
+    let store = SavedBuildsStore::new(dir.0.join("builds"));
+    // 80 characters, 240 bytes, 244 with the extension.
+    store.save(&"漢".repeat(80), "<A/>")?;
+    // 84 characters, 252 bytes, 256 with the extension.
+    for name in ["漢".repeat(84), "😀".repeat(64)] {
+        assert!(matches!(
+            store.save(&name, "<A/>"),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    store.save(&"😀".repeat(62), "<A/>")?;
+    store.save(&"a".repeat(251), "<A/>")?;
     Ok(())
 }

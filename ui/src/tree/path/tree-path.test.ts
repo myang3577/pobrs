@@ -32,7 +32,7 @@ const EDGES: readonly (readonly [number, number])[] = [
   [7, 4],
 ];
 
-function pathTo(target: number, allocated: readonly number[]): readonly number[] {
+function pathTo(target: number, allocated: readonly number[]): readonly number[] | undefined {
   return shortestPathToAllocated(target, new Set(allocated), NODES, EDGES);
 }
 
@@ -51,13 +51,21 @@ describe(shortestPathToAllocated, () => {
     expect(pathTo(4, [1, 2])).toStrictEqual([3, 4]);
   });
 
-  it("returns only the target when no node is allocated", () => {
-    expect(pathTo(4, [])).toStrictEqual([4]);
+  it("returns no path when no node is allocated", () => {
+    expect(pathTo(4, [])).toBeUndefined();
   });
 
-  it("returns only the target when no path exists", () => {
-    expect(pathTo(9, [1])).toStrictEqual([9]);
-    expect(pathTo(4, [9])).toStrictEqual([4]);
+  it("returns no path when no route reaches an allocated node", () => {
+    expect(pathTo(9, [1])).toBeUndefined();
+    expect(pathTo(4, [9])).toBeUndefined();
+  });
+
+  it("does not start a path from an allocated mastery", () => {
+    // 5 is a mastery next to 4 and 1. Only the mastery is allocated.
+    expect(pathTo(4, [5])).toBeUndefined();
+    expect(pathTo(2, [5])).toBeUndefined();
+    // With the normal node 1 also allocated, the path ignores the mastery as a bridge.
+    expect(pathTo(4, [5, 1])).toStrictEqual([2, 3, 4]);
   });
 
   it("does not cross masteries or class starts", () => {
@@ -66,9 +74,14 @@ describe(shortestPathToAllocated, () => {
     expect(pathTo(7, [1])).toStrictEqual([2, 3, 4, 7]);
   });
 
-  it("returns only the target for a mastery or a class start", () => {
+  it("allows a mastery next to an allocated node, and no class start", () => {
     expect(pathTo(5, [4])).toStrictEqual([5]);
-    expect(pathTo(6, [1])).toStrictEqual([6]);
+    expect(pathTo(5, [9])).toBeUndefined();
+    expect(pathTo(6, [1])).toBeUndefined();
+  });
+
+  it("does not path through an unallocated class start toward another node", () => {
+    expect(pathTo(7, [1])).toStrictEqual([2, 3, 4, 7]);
   });
 
   it("returns no node for an allocated target", () => {

@@ -1,12 +1,92 @@
 //! Allocation and preview of several passive nodes at once, for example a tree path.
 
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+
 use super::AppState;
 use super::edit::{active_spec_mut, not_found};
-use crate::evaluate::diff_outputs;
+use crate::evaluate::{active_spec, diff_outputs};
 use crate::{AppError, NodeDiffPreview, evaluate_build};
 
+/// Nodes that root the allocated tree: the class start and the allocated start nodes.
+fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
+    let class_start = spec
+        .class_id
+        .and_then(|id| tree.classes.iter().find(|class| class.id == id))
+        .and_then(|class| class.start_node);
+    let allocated_starts = spec.nodes.iter().copied().filter(|&id| {
+        tree.node(id).is_some_and(|node| {
+            matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart)
+        })
+    });
+    class_start.into_iter().chain(allocated_starts).collect()
+}
+
+/// Unallocates `node_id` and the nodes that were linked to a root only through it.
+///
+/// Nodes that were not linked to a root before, such as cluster jewel nodes that the tree does
+/// not know, stay as they are.
+fn unallocate_node(
+    spec: &mut TreeSpec,
+    tree: Option<&PassiveTreeData>,
+    node_id: u32,
+) -> Result<(), AppError> {
+    let roots = tree.map(|tree| (tree, root_nodes(tree, spec)));
+    if roots
+        .as_ref()
+        .is_some_and(|(_, roots)| roots.contains(&node_id))
+    {
+        return Err(AppError::InvalidInput(
+            "the class start node cannot be unallocated".to_owned(),
+        ));
+    }
+    let linked_before = roots
+        .as_ref()
+        .map(|(tree, roots)| tree.validate_allocated_from_roots(roots, &spec.nodes));
+    spec.nodes.retain(|&id| id != node_id);
+    let mut removed = vec![node_id];
+    if let (Some((tree, roots)), Some(before)) = (&roots, linked_before) {
+        let after = tree.validate_allocated_from_roots(roots, &spec.nodes);
+        removed.extend(before.into_iter().filter(|id| !after.contains(id)));
+        spec.nodes.retain(|id| !removed.contains(id));
+    }
+    spec.mastery_effects
+        .retain(|(mastery, _)| !removed.contains(mastery));
+    Ok(())
+}
+
+/// Toggles one node. Returns whether the node is allocated afterwards.
+fn toggle_spec_node(
+    spec: &mut TreeSpec,
+    tree: Option<&PassiveTreeData>,
+    node_id: u32,
+) -> Result<bool, AppError> {
+    if spec.nodes.contains(&node_id) {
+        unallocate_node(spec, tree, node_id)?;
+        return Ok(false);
+    }
+    spec.nodes.push(node_id);
+    Ok(true)
+}
+
+/// The active spec of `doc` after toggling a node, and whether the node is now allocated.
+pub(super) fn toggled_spec(
+    state: &AppState,
+    doc: &BuildDocument,
+    node_id: u32,
+) -> Result<(TreeSpec, bool), AppError> {
+    let mut spec = active_spec(doc)
+        .cloned()
+        .ok_or_else(|| not_found("passive tree spec"))?;
+    let tree = state
+        .bundle(doc.game)
+        .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()));
+    let allocated = toggle_spec_node(&mut spec, tree, node_id)?;
+    Ok((spec, allocated))
+}
+
 /// Adds the nodes that the spec does not have yet. Returns whether the spec changed.
-fn insert_missing_nodes(spec: &mut pob_core::build_xml::TreeSpec, node_ids: &[u32]) -> bool {
+fn insert_missing_nodes(spec: &mut TreeSpec, node_ids: &[u32]) -> bool {
     let before = spec.nodes.len();
     for &id in node_ids {
         if !spec.nodes.contains(&id) {

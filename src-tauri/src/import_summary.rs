@@ -6,6 +6,8 @@ use pob_app::BuildImport;
 use pob_core::Game;
 use serde::Serialize;
 
+use crate::build_view::finite_stats;
+
 /// Stats shown in the build summary after an import.
 const HEADLINE_STATS: [&str; 11] = [
     "Life",
@@ -48,6 +50,7 @@ impl From<BuildImport> for BuildImportSummary {
                 .iter()
                 .filter_map(|&name| Some((name.to_owned(), output.stat(name)?)))
                 .collect();
+            let stats = finite_stats(stats);
             (stats, output.warnings)
         });
         Self {

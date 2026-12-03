@@ -1,6 +1,3 @@
-// Indexes, zero, one, and initial sequence numbers read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -15,6 +12,7 @@ import type {
   UpdateGemInput,
 } from "../backend/types";
 import { useCallback, useMemo, useRef, useState } from "react";
+import type { MutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
@@ -42,6 +40,8 @@ interface BuildEdits {
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleSaveNotes: (notes: string) => Promise<boolean>;
   readonly handleExport: () => Promise<boolean>;
+  /** Exports the build. Resolves to the export, or `undefined` when it failed. */
+  readonly exportBuild: () => Promise<ExportedBuild | undefined>;
   readonly handleUndo: () => Promise<boolean>;
   readonly handleRedo: () => Promise<boolean>;
 }
@@ -49,6 +49,8 @@ interface BuildEdits {
 interface BuildEditsContext {
   readonly client: IpcClient;
   readonly build: BuildView | undefined;
+  /** Runs the mutations of the backend one at a time, in call order. */
+  readonly queue: MutationQueue;
   readonly setBuild: (build: BuildView) => void;
   readonly setError: (message: string) => void;
   readonly setNotice: (message: string) => void;
@@ -73,26 +75,24 @@ function currentExport(
 
 /** Runs the edit commands of the backend and shows their result or error. */
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
-  const { client, build, setBuild, setError, setNotice } = context;
+  const { client, build, queue, setBuild, setError, setNotice } = context;
   const [entry, setEntry] = useState<ExportEntry>();
-  const requestIdRef = useRef(0);
   // Messages of the failed requests since the last request started.
   const failuresRef = useRef<string[]>([]);
 
-  // Every failure shows, also when a newer request started. Only the result of the newest edit
-  // Replaces the build.
+  // Every failure shows. Requests run one at a time in call order, so each result that succeeds
+  // Replaces the build, and a later failure does not drop an earlier edit.
   const run = useCallback(
-    async (action: () => Promise<void>): Promise<boolean> => {
+    async <TResult>(action: () => Promise<TResult>): Promise<TResult | undefined> => {
       failuresRef.current = [];
       setError("");
       try {
-        await action();
-        return true;
+        return await action();
       } catch (error) {
         failuresRef.current.push(errorMessage(error));
         setNotice("");
         setError(failuresRef.current.join("\n"));
-        return false;
+        return undefined;
       }
     },
     [setError, setNotice],
@@ -100,17 +100,24 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
 
   return useMemo(() => {
     async function edit(action: () => Promise<BuildView>): Promise<boolean> {
-      const requestId = requestIdRef.current + 1;
-      requestIdRef.current = requestId;
+      const done = await run(async () => {
+        const next = await queue.enqueue(action);
+        setBuild(next);
+        setNotice("");
+        return true;
+      });
+      return done === true;
+    }
+    async function exportBuild(): Promise<ExportedBuild | undefined> {
       return run(async () => {
-        const next = await action();
-        if (requestId === requestIdRef.current) {
-          setBuild(next);
-          setNotice("");
-        }
+        const exported = await queue.enqueue(async () => client.exportBuild());
+        setEntry({ build, exported });
+        setNotice("Exported the active build.");
+        return exported;
       });
     }
     return {
+      exportBuild,
       exported: currentExport(entry, build),
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
       handleAddSkillGroup: async (label, slot) =>
@@ -119,11 +126,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.allocatePassiveNodes(nodeIds)),
       handleEquipCustomItem: async (slot, rawText) =>
         edit(async () => client.equipCustomItem(slot, rawText)),
-      handleExport: async () =>
-        run(async () => {
-          setEntry({ build, exported: await client.exportBuild() });
-          setNotice("Exported the active build.");
-        }),
+      handleExport: async () => (await exportBuild()) !== undefined,
       handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
       handlePreviewNodes: async (nodeIds) => client.previewNodesAllocation(nodeIds),
       handleRedo: async () => edit(async () => client.redoBuild()),
@@ -145,7 +148,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
     };
-  }, [build, client, entry, run, setBuild, setNotice]);
+  }, [build, client, entry, queue, run, setBuild, setNotice]);
 }
 
 export { useBuildEdits };

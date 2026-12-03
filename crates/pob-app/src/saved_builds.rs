@@ -1,15 +1,20 @@
 //! Local store of named builds. Each build is one XML file in a directory.
 
-use std::fs;
-use std::io::ErrorKind;
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::AppError;
 
 /// File extension of a saved build.
 const EXTENSION: &str = "xml";
-/// Longest build name in characters.
-const MAX_NAME_CHARS: usize = 100;
+/// Longest build file name in UTF-8 bytes (`NAME_MAX` of common file systems).
+const MAX_FILE_NAME_BYTES: usize = 255;
+/// Device names that Windows reserves in every directory, with or without an extension.
+const WINDOWS_RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+/// Counter that makes the temporary file names of one process unique.
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Characters that file systems of the supported platforms reject.
 const FORBIDDEN_CHARS: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
 
@@ -26,8 +31,11 @@ fn validate_name(name: &str) -> Result<&str, AppError> {
     if trimmed.is_empty() {
         return Err(invalid("is empty"));
     }
-    if trimmed.chars().count() > MAX_NAME_CHARS {
+    if trimmed.len() + 1 + EXTENSION.len() > MAX_FILE_NAME_BYTES {
         return Err(invalid("is too long"));
+    }
+    if is_windows_reserved(trimmed) {
+        return Err(invalid("is a reserved device name"));
     }
     if trimmed.contains("..") || trimmed.starts_with('.') {
         return Err(invalid("cannot start with '.' or contain '..'"));
@@ -39,6 +47,23 @@ fn validate_name(name: &str) -> Result<&str, AppError> {
         return Err(invalid("contains a forbidden character"));
     }
     Ok(trimmed)
+}
+
+/// Returns true if the part before the first '.' is a Windows device name, such as `CON.foo`.
+fn is_windows_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).trim_end();
+    let upper = stem.to_ascii_uppercase();
+    let numbered = |prefix: &str| {
+        upper
+            .strip_prefix(prefix)
+            .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
+    };
+    WINDOWS_RESERVED.contains(&upper.as_str()) || numbered("COM") || numbered("LPT")
+}
+
+/// Returns true if `path` is a regular file and not a symlink.
+fn is_regular_file(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| !meta.file_type().is_symlink() && meta.is_file())
 }
 
 fn storage_error(action: &str, name: &str, err: &std::io::Error) -> AppError {
@@ -84,7 +109,9 @@ impl SavedBuildsStore {
         let mut names: Vec<String> = entries
             .filter_map(Result::ok)
             .map(|entry| entry.path())
-            .filter(|path| path.is_file() && path.extension().is_some_and(|e| e == EXTENSION))
+            .filter(|path| {
+                is_regular_file(path) && path.extension().is_some_and(|e| e == EXTENSION)
+            })
             .filter_map(|path| path.file_stem()?.to_str().map(str::to_owned))
             .filter(|name| validate_name(name).is_ok_and(|valid| valid == name))
             .collect();
@@ -100,7 +127,32 @@ impl SavedBuildsStore {
     pub fn save(&self, name: &str, xml: &str) -> Result<(), AppError> {
         let (path, name) = self.path_of(name)?;
         fs::create_dir_all(&self.dir).map_err(|err| storage_error("save", name, &err))?;
-        fs::write(path, xml).map_err(|err| storage_error("save", name, &err))
+        self.write_atomically(&path, xml)
+            .map_err(|err| storage_error("save", name, &err))
+    }
+
+    /// Writes to a temporary file and renames it. A failure never truncates `path`, and the
+    /// rename replaces a symlink at `path` instead of following it.
+    fn write_atomically(&self, path: &Path, xml: &str) -> std::io::Result<()> {
+        let unique = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let temp = self
+            .dir
+            .join(format!(".tmp-{}-{unique}.{EXTENSION}", std::process::id()));
+        let result = (|| {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temp)?;
+            file.write_all(xml.as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&temp, path)
+        })();
+        if result.is_err() {
+            // Best effort: the original error is the one to report.
+            let _ = fs::remove_file(&temp);
+        }
+        result
     }
 
     /// Reads the build XML saved under `name`.
@@ -110,6 +162,11 @@ impl SavedBuildsStore {
     /// Returns an error if the name is invalid, no build has this name, or the file cannot be read.
     pub fn load(&self, name: &str) -> Result<String, AppError> {
         let (path, name) = self.path_of(name)?;
+        if !is_regular_file(&path) {
+            return Err(AppError::Storage(format!(
+                "saved build '{name}' not found or is not a regular file"
+            )));
+        }
         fs::read_to_string(path).map_err(|err| storage_error("load", name, &err))
     }
 

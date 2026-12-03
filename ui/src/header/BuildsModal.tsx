@@ -7,7 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { Modal } from "./Modal";
 import type { SavedBuilds } from "../state/use-workbench";
@@ -24,26 +24,38 @@ interface BuildsModalProps {
 function useSavedList(savedBuilds: SavedBuilds): {
   names: readonly string[];
   error: string;
+  busy: boolean;
   setNames: (names: readonly string[]) => void;
   attempt: (action: () => Promise<void>) => Promise<void>;
 } {
   const [names, setNames] = useState<readonly string[]>([]);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Counts the names from save and delete. A list() answer that started earlier is stale.
+  const versionRef = useRef(0);
+  const replaceNames = useCallback((next: readonly string[]) => {
+    versionRef.current += 1;
+    setNames(next);
+  }, []);
   const attempt = useCallback(async (action: () => Promise<void>): Promise<void> => {
     setError("");
+    setBusy(true);
     try {
       await action();
     } catch (error_) {
       setError(errorMessage(error_));
+    } finally {
+      setBusy(false);
     }
   }, []);
   const { list } = savedBuilds;
   useEffect(() => {
     let current = true;
+    const version = versionRef.current;
     async function load(): Promise<void> {
       try {
         const next = await list();
-        if (current) {
+        if (current && version === versionRef.current) {
           setNames(next);
         }
       } catch (error_) {
@@ -57,12 +69,12 @@ function useSavedList(savedBuilds: SavedBuilds): {
       current = false;
     };
   }, [list]);
-  return { attempt, error, names, setNames };
+  return { attempt, busy, error, names, setNames: replaceNames };
 }
 
 /** Saves the active build by name, and loads or deletes saved builds. */
 function BuildsModal({ savedBuilds, canSave, onClose }: BuildsModalProps): JSX.Element {
-  const { names, error, setNames, attempt } = useSavedList(savedBuilds);
+  const { names, error, busy, setNames, attempt } = useSavedList(savedBuilds);
   const [name, setName] = useState("");
   const trimmed = name.trim();
 
@@ -92,7 +104,7 @@ function BuildsModal({ savedBuilds, canSave, onClose }: BuildsModalProps): JSX.E
             }}
           />
         </label>
-        <button type="submit" disabled={!canSave || trimmed === ""}>
+        <button type="submit" disabled={busy || !canSave || trimmed === ""}>
           Save
         </button>
       </form>
@@ -109,6 +121,7 @@ function BuildsModal({ savedBuilds, canSave, onClose }: BuildsModalProps): JSX.E
             <button
               type="button"
               aria-label={`Load ${saved}`}
+              disabled={busy}
               onClick={() => {
                 void attempt(async () => {
                   await savedBuilds.load(saved);
@@ -121,6 +134,7 @@ function BuildsModal({ savedBuilds, canSave, onClose }: BuildsModalProps): JSX.E
             <button
               type="button"
               aria-label={`Delete ${saved}`}
+              disabled={busy}
               onClick={() => {
                 void attempt(async () => {
                   setNames(await savedBuilds.remove(saved));

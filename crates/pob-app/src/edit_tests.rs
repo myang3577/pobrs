@@ -100,8 +100,74 @@ fn rejects_unknown_passive_node_when_data_is_loaded() -> TestResult {
         state.toggle_passive_node(99),
         Err(AppError::NotFound(_))
     ));
-    assert!(!state.toggle_passive_node(1)?);
-    assert!(state.toggle_passive_node(1)?);
+    assert!(state.toggle_passive_node(2)?);
+    assert!(!state.toggle_passive_node(2)?);
+    Ok(())
+}
+
+/// Tree `1 - 2 - 3 - 4` with the branch `2 - 5` and the mastery `6` at node 3. Node 1 is the
+/// class start.
+fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let node = |id: u32, kind: &str, edges: &[u32]| {
+        serde_json::json!({
+            "id": id, "name": format!("n{id}"), "kind": kind, "out_edges": edges,
+            "in_edges": [], "stats": [], "grant_passive_points": 0
+        })
+    };
+    let tree = serde_json::json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "t", "groups": [],
+        "classes": [{"id": 1, "name": "Marauder", "base_str": 1, "base_dex": 1, "base_int": 1,
+                     "start_node": 1, "ascendancies": []}],
+        "nodes": [
+            node(1, "class_start", &[2]), node(2, "normal", &[3, 5]), node(3, "normal", &[4, 6]),
+            node(4, "normal", &[]), node(5, "normal", &[]), node(6, "mastery", &[]),
+        ]
+    });
+    let mut bundle = tests::bundle(Game::Poe1)?;
+    bundle.tree = serde_json::from_value(tree)?;
+    bundle.trees.insert("3_30".to_owned(), bundle.tree.clone());
+    Ok(bundle)
+}
+
+const CHAIN_BUILD: &str = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,5,6,99"
+masteryEffects="{6,100}"/></Tree></PathOfBuilding>"#;
+
+#[test]
+fn unallocating_a_bridge_node_prunes_orphans_but_keeps_unknown_nodes() -> TestResult {
+    let mut state = state_with(CHAIN_BUILD)?;
+    state.load_bundle(chain_bundle()?);
+    let preview = state.preview_node_toggle(3)?;
+    assert!(!preview.allocated);
+    assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2, 3, 4, 5, 6, 99]);
+
+    assert!(!state.toggle_passive_node(3)?);
+    let spec = &doc(&state)?.specs[0];
+    assert_eq!(
+        spec.nodes,
+        vec![1, 2, 5, 99],
+        "4 and mastery 6 lose their link"
+    );
+    assert_eq!(spec.mastery_effects, [] as [(u32, u32); 0]);
+    state.undo()?;
+    assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2, 3, 4, 5, 6, 99]);
+    Ok(())
+}
+
+#[test]
+fn the_class_start_node_cannot_be_unallocated() -> TestResult {
+    let mut state = state_with(CHAIN_BUILD)?;
+    state.load_bundle(chain_bundle()?);
+    assert!(matches!(
+        state.toggle_passive_node(1),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.preview_node_toggle(1),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2, 3, 4, 5, 6, 99]);
+    assert!(!state.can_undo());
     Ok(())
 }
 

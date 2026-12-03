@@ -10,17 +10,34 @@ interface HistoryShortcuts {
   readonly onRedo: () => void;
 }
 
+/** Input types that do not edit text. A shortcut works while one has the focus. */
+const NON_TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
 /** Whether the element has its own text editing, with its own undo. */
 function isTextEditing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
   return (
-    target instanceof HTMLInputElement ||
+    (target instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(target.type)) ||
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement ||
     target.isContentEditable
   );
+}
+
+/** Whether a dialog is open. The build behind it must not change. */
+function isModalOpen(): boolean {
+  return document.querySelector('[aria-modal="true"]') !== null;
 }
 
 type HistoryKey = "undo" | "redo" | undefined;
@@ -51,7 +68,7 @@ function useHistoryShortcuts({ canUndo, canRedo, onUndo, onRedo }: HistoryShortc
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       const action = historyKey(event);
-      if (action === undefined || isTextEditing(event.target)) {
+      if (action === undefined || isTextEditing(event.target) || isModalOpen()) {
         return;
       }
       event.preventDefault();

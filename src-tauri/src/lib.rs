@@ -423,7 +423,16 @@ mod tests {
         assert!(added.evaluated);
 
         let removed = state.toggle_passive_node(2)?;
-        assert_eq!(removed.allocated_nodes, vec![1, 3]);
+        assert_eq!(
+            removed.allocated_nodes,
+            vec![1],
+            "node 3 loses its link and goes too"
+        );
+        assert!(
+            state
+                .toggle_passive_node(1)
+                .is_err_and(|e| e.contains("start"))
+        );
         assert!(
             state
                 .toggle_passive_node(99)

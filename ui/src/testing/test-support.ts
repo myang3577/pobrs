@@ -13,6 +13,29 @@ import { fitTransform } from "../tree/tree-geometry";
 const POE1_XML = '<PathOfBuilding><Build level="90"/></PathOfBuilding>';
 const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
 
+/** A promise that the test settles by hand. */
+interface Deferred<TValue> {
+  readonly promise: Promise<TValue>;
+  readonly reject: (reason: Error) => void;
+  readonly resolve: (value: TValue) => void;
+}
+
+function createDeferred<TValue>(): Deferred<TValue> {
+  const holder: { fail?: (reason: Error) => void; finish?: (value: TValue) => void } = {};
+  // oxlint-disable-next-line promise/avoid-new
+  const promise = new Promise<TValue>((resolve, reject) => {
+    holder.finish = resolve;
+    holder.fail = reject;
+  });
+  function finish(value: TValue): void {
+    holder.finish?.(value);
+  }
+  function fail(reason: Error): void {
+    holder.fail?.(reason);
+  }
+  return { promise, reject: fail, resolve: finish };
+}
+
 async function renderApp(): Promise<IpcClient> {
   const client = createMockClient();
   render(createElement(App, { client }));
@@ -110,6 +133,7 @@ export {
   POE1_XML,
   POE2_XML,
   capState,
+  createDeferred,
   currentBuild,
   currentNotes,
   evaluatedBuild,

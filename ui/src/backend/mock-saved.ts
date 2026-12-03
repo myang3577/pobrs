@@ -7,10 +7,19 @@
 import type { BuildView } from "./types";
 
 const HISTORY_LIMIT = 50;
-const MAX_NAME_LENGTH = 100;
-// Control characters and the characters that file systems reject.
+// The file name is the build name and ".xml". File systems limit it to 255 UTF-8 bytes.
+const MAX_FILE_NAME_BYTES = 255;
+const EXTENSION_BYTES = ".xml".length;
+// Control characters, including the C1 range, and the characters that file systems reject.
 // eslint-disable-next-line no-control-regex
-const FORBIDDEN_NAME = /[\u0000-\u001F\u007F/\\:*?"<>|]/u;
+const FORBIDDEN_NAME = /[\u0000-\u001F\u007F-\u009F/\\:*?"<>|]/u;
+// Device names that Windows reserves, with or without an extension: CON, COM1, and so on.
+const WINDOWS_RESERVED = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/iu;
+const encoder = new TextEncoder();
+
+function isWindowsReserved(name: string): boolean {
+  return WINDOWS_RESERVED.test((name.split(".")[0] ?? "").trimEnd());
+}
 
 /** Undo and redo stacks, and the saved builds. */
 interface MockHistory {
@@ -60,20 +69,27 @@ function stepHistory(history: MockHistory, current: BuildView, direction: Direct
   return withFlags(history, snapshot);
 }
 
-/** The trimmed name. Throws when the name can leave the builds directory. */
+/** Rules for a build name. The first rule that matches rejects the name. */
+const NAME_RULES: readonly (readonly [(name: string) => boolean, string])[] = [
+  [(name) => name === "", "build name is empty"],
+  [
+    (name) => encoder.encode(name).length + EXTENSION_BYTES > MAX_FILE_NAME_BYTES,
+    "build name is too long",
+  ],
+  [isWindowsReserved, "build name is a reserved device name"],
+  [
+    (name) => name.startsWith(".") || name.includes(".."),
+    "build name cannot start with '.' or contain '..'",
+  ],
+  [(name) => FORBIDDEN_NAME.test(name), "build name contains a forbidden character"],
+];
+
+/** The trimmed name. Throws when the name can leave the builds directory or is not portable. */
 function validSavedName(name: string): string {
   const trimmed = name.trim();
-  if (trimmed === "") {
-    throw new Error("invalid input: build name is empty");
-  }
-  if (trimmed.length > MAX_NAME_LENGTH) {
-    throw new Error("invalid input: build name is too long");
-  }
-  if (trimmed.startsWith(".") || trimmed.includes("..")) {
-    throw new Error("invalid input: build name cannot start with '.' or contain '..'");
-  }
-  if (FORBIDDEN_NAME.test(trimmed)) {
-    throw new Error("invalid input: build name contains a forbidden character");
+  const broken = NAME_RULES.find(([isBroken]) => isBroken(trimmed));
+  if (broken !== undefined) {
+    throw new Error(`invalid input: ${broken[1]}`);
   }
   return trimmed;
 }

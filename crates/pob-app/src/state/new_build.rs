@@ -29,16 +29,20 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
         || default_tree_version(game).to_owned(),
         |bundle| bundle.tree.tree_version.clone(),
     );
-    let class_id = bundle
-        .and_then(|bundle| {
-            bundle
-                .tree
-                .classes
-                .iter()
-                .find(|class| class.name == class_name)
-        })
-        .map_or(fallback_id, |class| class.id);
+    let class = bundle.and_then(|bundle| {
+        bundle
+            .tree
+            .classes
+            .iter()
+            .find(|class| class.name == class_name)
+    });
+    let class_id = class.map_or(fallback_id, |class| class.id);
     let spec = TreeSpec {
+        // The class start roots the tree. Without it no path or connected node exists.
+        nodes: class
+            .and_then(|class| class.start_node)
+            .into_iter()
+            .collect(),
         tree_version: Some(tree_version),
         class_id: Some(class_id),
         ascend_class_id: Some(0),
@@ -91,8 +95,9 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
 impl AppState {
     /// Replaces the active build with a clean level 1 build and switches to `game`.
     ///
-    /// `PoE` 1 starts as a Marauder, `PoE` 2 as a Warrior. The build has no allocated nodes,
-    /// skills, items, or config inputs. It uses the default tree version of the loaded game
+    /// `PoE` 1 starts as a Marauder, `PoE` 2 as a Warrior. The build has only the
+    /// class start node allocated, when game data is loaded, and no skills, items, or config
+    /// inputs. It uses the default tree version of the loaded game
     /// data.
     ///
     /// # Errors

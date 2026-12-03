@@ -1,9 +1,23 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { POE1_XML, currentNotes, importBuild, openTab, renderApp } from "../test-support";
+import {
+  POE1_XML,
+  createDeferred,
+  currentBuild,
+  currentNotes,
+  importBuild,
+  openTab,
+  renderApp,
+} from "../test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 
 function button(name: string): HTMLButtonElement {
@@ -122,5 +136,105 @@ describe("undo and redo shortcuts", () => {
 
     expect(undo).not.toHaveBeenCalled();
     expect(redo).not.toHaveBeenCalled();
+  });
+});
+
+describe("undo and redo with dialogs, checkboxes, and game switches", () => {
+  it("ignore the shortcuts while a dialog is open", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    await saveNotes("First");
+    const undo = vi.spyOn(client, "undoBuild");
+
+    fireEvent.click(button("Builds"));
+    const dialog = await screen.findByRole("dialog", { name: "Saved builds" });
+    fireEvent.keyDown(within(dialog).getByRole("button", { name: "Close" }), {
+      ctrlKey: true,
+      key: "z",
+    });
+    expect(undo).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "z" });
+    await vi.waitFor(() => {
+      expect(undo).toHaveBeenCalledExactlyOnceWith();
+    });
+  });
+
+  it("work while a checkbox has the focus", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Skills");
+    const group = screen.getByLabelText("Enable skill group Main");
+    fireEvent.click(group);
+    await vi.waitFor(() => {
+      expect(button("Undo").disabled).toBe(false);
+    });
+    const undo = vi.spyOn(client, "undoBuild");
+
+    fireEvent.keyDown(group, { ctrlKey: true, key: "z" });
+
+    await vi.waitFor(() => {
+      expect(undo).toHaveBeenCalledExactlyOnceWith();
+    });
+  });
+
+  it("keep the history when the game switches, and ignore the active game", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    await saveNotes("First");
+    const switchGame = vi.spyOn(client, "switchGame");
+
+    fireEvent.click(screen.getByRole("button", { name: "PoE 1" }));
+    expect(switchGame).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
+    await screen.findByRole("button", { name: "PoE 2", pressed: true });
+    const switched = await currentBuild(client);
+    expect(switched.can_undo).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "PoE 1" }));
+    await screen.findByRole("button", { name: "PoE 1", pressed: true });
+    expect(button("Undo").disabled).toBe(false);
+  });
+
+  it("reset the unsaved notes when a new build replaces the build", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Notes");
+    fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Unsaved draft" } });
+
+    fireEvent.click(button("New Build"));
+
+    await vi.waitFor(async () => {
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toBe("");
+      await expect(currentNotes(client)).resolves.toBe("");
+    });
+  });
+
+  it("run a new build after the pending edit", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    const gate = createDeferred<string>();
+    const original = client.toggleSkillGroup.bind(client);
+    vi.spyOn(client, "toggleSkillGroup").mockImplementation(async (index) => {
+      await gate.promise;
+      return original(index);
+    });
+    const newBuild = vi.spyOn(client, "newBuild");
+
+    openTab("Skills");
+    fireEvent.click(screen.getByLabelText("Enable skill group Main"));
+    fireEvent.click(button("New Build"));
+    await Promise.resolve();
+    expect(newBuild).not.toHaveBeenCalled();
+    gate.resolve("go");
+
+    await vi.waitFor(async () => {
+      expect(newBuild).toHaveBeenCalledExactlyOnceWith("poe1");
+      await expect(currentNotes(client)).resolves.toBe("");
+    });
+    const fresh = await currentBuild(client);
+    expect(fresh.level).toBe(1);
   });
 });

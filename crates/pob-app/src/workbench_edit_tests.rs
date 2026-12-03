@@ -429,7 +429,11 @@ fn new_build_creates_clean_level_one_build_for_each_game() -> TestResult {
     assert_eq!(fresh.meta.level, 1);
     assert_eq!(fresh.meta.class_name.as_deref(), Some("Warrior"));
     assert_eq!(fresh.specs[0].tree_version.as_deref(), Some("0_5"));
-    assert_eq!(fresh.specs[0].nodes, Vec::<u32>::new());
+    assert_eq!(
+        fresh.specs[0].nodes,
+        Vec::<u32>::new(),
+        "no class start without game data"
+    );
     assert_eq!(fresh.skill_sets[0].groups, Vec::new());
     assert!(fresh.items.is_empty() && fresh.item_sets[0].slots.is_empty());
     assert_eq!(fresh.config_sets[0].inputs, Vec::new());
@@ -459,6 +463,7 @@ fn new_build_uses_loaded_tree_version_and_class_id() -> TestResult {
     let spec = &doc(&state)?.specs[0];
     assert_eq!(spec.tree_version.as_deref(), Some("3_30"));
     assert_eq!(spec.class_id, Some(1));
+    assert_eq!(spec.nodes, vec![1], "the class start node is allocated");
     let preview = state.preview_nodes_allocation(&[2])?;
     assert!(preview.deltas.iter().any(|d| d.stat == "Str"));
     Ok(())

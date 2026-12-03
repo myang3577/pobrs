@@ -75,6 +75,9 @@ const CLASSES: Readonly<Record<Game, readonly [string, string]>> = {
   poe2: ["Sorceress", "Stormweaver"],
 };
 
+/** The id of the first node of the demo tree, which has the kind `start`. */
+const CLASS_START_NODE = 1;
+
 const BLANK_CLASSES: Readonly<Record<Game, string>> = { poe1: "Marauder", poe2: "Warrior" };
 
 /** A small ring of nodes. The real tree has thousands. */
@@ -145,11 +148,12 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
   };
 }
 
-/** A level 1 build of the starting class with no nodes, skills, items, or config. */
+/** A level 1 build of the starting class. It has the class start node and no skills, items, or
+ * config. */
 function blankBuild(game: Game, evaluated: boolean): BuildView {
   const blank: BuildView = {
     ...demoBuild(game, evaluated),
-    allocated_nodes: [],
+    allocated_nodes: [CLASS_START_NODE],
     ascend_class_name: null,
     class_name: BLANK_CLASSES[game],
     config: [],

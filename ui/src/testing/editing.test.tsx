@@ -71,15 +71,17 @@ describe("interactive editing", () => {
   });
 
   it("shows the error of a failed edit on every tab", async () => {
-    await renderApp();
+    const client = await renderApp();
     await loadData("PoE 1");
+    await importBuild(POE1_XML);
+    vi.spyOn(client, "allocatePassiveNodes").mockRejectedValue(new Error("allocation failed"));
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
     const point = await nodePoint("keystone");
     fireEvent.mouseDown(canvas, point);
     fireEvent.mouseUp(canvas, point);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("no build is imported");
+    expect(alert.textContent).toContain("allocation failed");
   });
 
   it("enables and disables skill groups and gems", async () => {

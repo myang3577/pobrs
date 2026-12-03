@@ -7,6 +7,7 @@ use pob_core::build_xml::{
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
+use super::passive_path::toggled_spec;
 use crate::evaluate::{active_spec, diff_outputs};
 use crate::export::build_to_xml;
 use crate::{AppError, NodeDiffPreview, evaluate_build};
@@ -118,17 +119,6 @@ pub(super) fn trim_non_empty(value: Option<String>) -> Option<String> {
     })
 }
 
-fn toggle_spec_node(spec: &mut TreeSpec, node_id: u32) -> bool {
-    if let Some(position) = spec.nodes.iter().position(|&id| id == node_id) {
-        spec.nodes.remove(position);
-        spec.mastery_effects
-            .retain(|&(mastery, _)| mastery != node_id);
-        return false;
-    }
-    spec.nodes.push(node_id);
-    true
-}
-
 impl AppState {
     pub(super) fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
         self.build
@@ -160,19 +150,22 @@ impl AppState {
 
     /// Allocates a passive node of the active spec, or unallocates it. Returns the new state.
     ///
-    /// Unallocating a mastery node removes its effect. The call does not check connectivity.
+    /// Unallocating a node also unallocates the nodes that lose their link to the class start,
+    /// and the effects of masteries among them. The class start cannot be unallocated. The
+    /// allocation of a node does not check connectivity.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, the build has no passive spec, or loaded game
-    /// data has no node with this ID.
+    /// Returns an error if no build is imported, the build has no passive spec, loaded game
+    /// data has no node with this ID, or the node is a class start.
     pub fn toggle_passive_node(&mut self, node_id: u32) -> Result<bool, AppError> {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             state.validate_node_exists(doc, node_id)?;
-            let spec = active_spec_mut(state.active_build_mut()?)
-                .ok_or_else(|| not_found("passive tree spec"))?;
-            Ok(toggle_spec_node(spec, node_id))
+            let (spec, allocated) = toggled_spec(state, doc, node_id)?;
+            *active_spec_mut(state.active_build_mut()?)
+                .ok_or_else(|| not_found("passive tree spec"))? = spec;
+            Ok(allocated)
         })
     }
 
@@ -189,10 +182,9 @@ impl AppState {
             .ok_or(AppError::BundleNotLoaded(doc.game))?;
         self.validate_node_exists(doc, node_id)?;
         let before = evaluate_build(doc, bundle)?;
+        let (spec, allocated) = toggled_spec(self, doc, node_id)?;
         let mut preview_doc = doc.clone();
-        let spec =
-            active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
-        let allocated = toggle_spec_node(spec, node_id);
+        *active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))? = spec;
         let after = evaluate_build(&preview_doc, bundle)?;
         Ok(diff_outputs(node_id, allocated, &before, &after))
     }

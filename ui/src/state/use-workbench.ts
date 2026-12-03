@@ -4,19 +4,16 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Action, Banners } from "./use-banners";
 import type { AppStatus, BuildView, Game, IpcClient, TreeGraphView } from "../backend/types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BuildEdits } from "./use-build-edits";
 import { GAME_LABELS } from "../game-labels";
+import type { MutationQueue } from "./mutation-queue";
+import { createMutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
+import { useBanners } from "./use-banners";
 import { useBuildEdits } from "./use-build-edits";
-
-interface ActionOutput {
-  readonly notice: string;
-  readonly treeGame?: Game;
-}
-
-type Action = () => Promise<ActionOutput>;
 
 /** The builds saved on this computer. */
 interface SavedBuilds {
@@ -25,7 +22,7 @@ interface SavedBuilds {
   readonly save: (name: string) => Promise<readonly string[]>;
   /** Resolves to the names of the remaining saved builds. */
   readonly remove: (name: string) => Promise<readonly string[]>;
-  /** Makes a saved build the active build. */
+  /** Makes a saved build the active build. Rejects with the error when it fails. */
   readonly load: (name: string) => Promise<void>;
 }
 
@@ -33,6 +30,8 @@ interface Workbench {
   readonly status: AppStatus | undefined;
   readonly build: BuildView | undefined;
   readonly buildRevision: number;
+  /** Grows each time a new, imported, or loaded build replaces the active build. */
+  readonly buildGeneration: number;
   readonly tree: TreeGraphView | undefined;
   /** Message of the last failed action. Empty when none failed. */
   readonly error: string;
@@ -58,6 +57,16 @@ function requireFulfilled<TValue>(result: PromiseSettledResult<TValue>): TValue 
   return result.value;
 }
 
+/** Passes the value of a fulfilled result to `apply`. A rejected result changes nothing. */
+function applyFulfilled<TValue>(
+  result: PromiseSettledResult<TValue>,
+  apply: (value: TValue) => void,
+): void {
+  if (result.status === "fulfilled") {
+    apply(result.value);
+  }
+}
+
 /** Backend status and active build. `refresh` reloads both. */
 function useSnapshot(client: IpcClient): {
   status: AppStatus | undefined;
@@ -73,65 +82,24 @@ function useSnapshot(client: IpcClient): {
     setBuild(next);
     setBuildRevision((prev) => prev + 1);
   }, []);
+  // A refresh that finishes after a newer one started has stale data and must not apply it.
+  const sequenceRef = useRef(0);
   const refresh = useCallback(async (): Promise<AppStatus> => {
+    sequenceRef.current += 1;
+    const sequence = sequenceRef.current;
     const [statusResult, buildResult] = await Promise.allSettled([
       client.getAppStatus(),
       client.getBuildView(),
     ]);
-    if (statusResult.status === "fulfilled") {
-      setStatus(statusResult.value);
-    }
-    if (buildResult.status === "fulfilled") {
-      updateBuild(buildResult.value);
+    if (sequence === sequenceRef.current) {
+      applyFulfilled(statusResult, setStatus);
+      applyFulfilled(buildResult, updateBuild);
     }
     const nextStatus = requireFulfilled(statusResult);
     requireFulfilled(buildResult);
     return nextStatus;
   }, [client, updateBuild]);
   return { build, buildRevision, refresh, setBuild: updateBuild, status };
-}
-
-/** Banner messages, and `run`, which runs an action, then refreshes. A failure sets the error. */
-function useBanners(
-  refresh: () => Promise<AppStatus>,
-  bumpTreeRevision: () => void,
-): {
-  error: string;
-  notice: string;
-  setError: (message: string) => void;
-  setNotice: (message: string) => void;
-  run: (action: Action) => Promise<void>;
-} {
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const run = useCallback(
-    async (action: Action): Promise<void> => {
-      setError("");
-      try {
-        const output = await action();
-        setNotice(output.notice);
-        const nextStatus = await refresh();
-        if (output.treeGame !== undefined && nextStatus.active_game === output.treeGame) {
-          bumpTreeRevision();
-        }
-      } catch (error_) {
-        setNotice("");
-        setError(errorMessage(error_));
-      }
-    },
-    [bumpTreeRevision, refresh],
-  );
-  useEffect(() => {
-    async function load(): Promise<void> {
-      try {
-        await refresh();
-      } catch (error_) {
-        setError(errorMessage(error_));
-      }
-    }
-    void load();
-  }, [refresh]);
-  return { error, notice, run, setError, setNotice };
 }
 
 interface TreeRequest {
@@ -188,29 +156,39 @@ function evaluationText(evaluated: boolean): string {
   return "not calculated: load game data";
 }
 
-function useSavedBuilds(client: IpcClient, run: (action: Action) => Promise<void>): SavedBuilds {
+function useSavedBuilds(
+  client: IpcClient,
+  queue: MutationQueue,
+  runOrThrow: (action: Action) => Promise<void>,
+): SavedBuilds {
   return useMemo(
     () => ({
       list: async () => client.listSavedBuilds(),
       load: async (name) =>
-        run(async () => {
+        runOrThrow(async () => {
           const view = await client.loadSavedBuild(name);
-          return { notice: `Loaded saved build "${name}".`, treeGame: view.game };
+          return {
+            notice: `Loaded saved build "${name}".`,
+            replacesBuild: true,
+            treeGame: view.game,
+          };
         }),
-      remove: async (name) => client.deleteSavedBuild(name),
-      save: async (name) => client.saveBuild(name),
+      remove: async (name) => queue.enqueue(async () => client.deleteSavedBuild(name)),
+      save: async (name) => queue.enqueue(async () => client.saveBuild(name)),
     }),
-    [client, run],
+    [client, queue, runOrThrow],
   );
 }
 
 function useActions(
   client: IpcClient,
-  run: (action: Action) => Promise<void>,
+  queue: MutationQueue,
+  banners: Pick<Banners, "run" | "runOrThrow">,
 ): Pick<
   Workbench,
   "handleImport" | "handleLoadData" | "handleNewBuild" | "handleSwitchGame" | "savedBuilds"
 > {
+  const { run, runOrThrow } = banners;
   const handleSwitchGame = useCallback(
     async (game: Game) => {
       await run(async () => {
@@ -228,6 +206,7 @@ function useActions(
         const state = evaluationText(summary.evaluated);
         return {
           notice: `Imported ${GAME_LABELS[summary.game]} ${name}, level ${summary.level} (${state}).`,
+          replacesBuild: true,
           treeGame: summary.game,
         };
       });
@@ -247,29 +226,31 @@ function useActions(
     async (game: Game) => {
       await run(async () => {
         await client.newBuild(game);
-        return { notice: `Started a new ${GAME_LABELS[game]} build.`, treeGame: game };
+        return {
+          notice: `Started a new ${GAME_LABELS[game]} build.`,
+          replacesBuild: true,
+          treeGame: game,
+        };
       });
     },
     [client, run],
   );
-  const savedBuilds = useSavedBuilds(client, run);
+  const savedBuilds = useSavedBuilds(client, queue, runOrThrow);
   return { handleImport, handleLoadData, handleNewBuild, handleSwitchGame, savedBuilds };
 }
 
 /** Holds the backend state of the workbench and the actions that change it. */
 function useWorkbench(client: IpcClient): Workbench {
+  const queue = useMemo(() => createMutationQueue(), []);
   const { build, buildRevision, refresh, setBuild, status } = useSnapshot(client);
-  const [treeRevision, setTreeRevision] = useState(0);
-  const bumpTreeRevision = useCallback(() => {
-    setTreeRevision((prev) => prev + 1);
-  }, []);
-  const { error, notice, run, setError, setNotice } = useBanners(refresh, bumpTreeRevision);
+  const banners = useBanners(queue, refresh);
+  const { buildGeneration, error, notice, setError, setNotice, treeRevision } = banners;
   const game = status?.active_game;
   const loaded = game !== undefined && (status?.loaded_games.includes(game) ?? false);
   const tree = useTree({ client, game, loaded, revision: treeRevision }, setError);
-  const actions = useActions(client, run);
-  const edits = useBuildEdits({ build, client, setBuild, setError, setNotice });
-  return { ...actions, build, buildRevision, edits, error, notice, status, tree };
+  const actions = useActions(client, queue, banners);
+  const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
+  return { ...actions, build, buildGeneration, buildRevision, edits, error, notice, status, tree };
 }
 
 export { useWorkbench };
