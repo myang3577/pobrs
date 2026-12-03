@@ -128,3 +128,11 @@ fn light_stun_immunity_and_self_ailment_effect_wordings() {
         -20.0,
     );
 }
+
+#[test]
+fn cannot_be_chilled_or_frozen_sets_both_immunities() {
+    let result = parse_mod("You cannot be Chilled or Frozen");
+    assert!(result.is_complete());
+    let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["ChillImmune", "FreezeImmune"]);
+}

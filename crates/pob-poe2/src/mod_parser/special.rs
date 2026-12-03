@@ -186,6 +186,10 @@ static SPECIALS: &[(&str, Special)] = &[
     ("immune to exposure", Special::Flags(&["ExposureImmune"])),
     ("immune to freeze", Special::Flags(&["FreezeImmune"])),
     ("immune to chill", Special::Flags(&["ChillImmune"])),
+    (
+        "you cannot be chilled or frozen",
+        Special::Flags(&["ChillImmune", "FreezeImmune"]),
+    ),
     ("immune to ignite", Special::Flags(&["IgniteImmune"])),
     ("immune to shock", Special::Flags(&["ShockImmune"])),
     ("immune to poison", Special::Flags(&["PoisonImmune"])),
