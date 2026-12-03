@@ -1,0 +1,320 @@
+//! Gear totals, item requirements, armour slot data, and local weapon computation.
+
+use std::collections::HashMap;
+
+use pob_core::mod_db::{Mod, ModStore, ModTag, ModType};
+use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
+
+use super::super::setup::Env;
+
+/// Damage types of a weapon, with the upstream stat name prefix.
+pub(in crate::calc) const WEAPON_DAMAGE: &[&str] =
+    &["Physical", "Fire", "Cold", "Lightning", "Chaos"];
+
+/// Defences and weapon data of the equipped items.
+#[derive(Debug, Default)]
+pub(in crate::calc) struct Gear {
+    /// Defences of each armour piece, with local modifiers.
+    pub slots: Vec<SlotDefence>,
+    /// Sum of the block chance of all shields, in percent.
+    pub block_chance: f64,
+    /// Number of equipped charms.
+    pub charms_equipped: u32,
+    /// Main hand weapon.
+    pub weapon: Option<Weapon>,
+    /// Off-hand weapon, when dual wielding.
+    pub offhand: Option<Weapon>,
+    /// Unscaled local attribute requirements of equipped items (`requirementsTableItems`).
+    pub item_reqs: Vec<ItemRequirement>,
+}
+
+/// Unscaled attribute requirements of one equipped item slot (`Item.lua:2876-2894`).
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::calc) struct ItemRequirement {
+    /// Slot name without any `" Swap"` suffix.
+    pub slot: String,
+    /// True when the item base is a weapon.
+    pub is_weapon: bool,
+    /// True when the item base is a melee weapon.
+    pub is_melee_weapon: bool,
+    /// Required strength after local modifiers, before global multipliers.
+    pub str_req: f64,
+    /// Required dexterity after local modifiers, before global multipliers.
+    pub dex_req: f64,
+    /// Required intelligence after local modifiers, before global multipliers.
+    pub int_req: f64,
+}
+
+/// Defences of one armour piece.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::calc) struct SlotDefence {
+    /// Slot name, for example `Body Armour`.
+    pub slot: String,
+    /// Armour.
+    pub armour: f64,
+    /// Evasion rating.
+    pub evasion: f64,
+    /// Energy shield.
+    pub energy_shield: f64,
+    /// Runic ward.
+    pub ward: f64,
+}
+
+/// Local values of a weapon after its own modifiers.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::calc) struct Weapon {
+    /// Item class of the base, for example `Bow`.
+    pub kind: String,
+    /// Average damage `(min, max)` by type, in [`WEAPON_DAMAGE`] order.
+    pub damage: Vec<(f64, f64)>,
+    /// Critical hit chance in percent.
+    pub crit_chance: f64,
+    /// Attacks per second.
+    pub attack_rate: f64,
+    /// Base weapon range.
+    pub range: f64,
+    /// Base reload time in seconds, if this weapon is a crossbow.
+    pub reload_time: Option<f64>,
+    /// Local flat accuracy on the weapon (`AccuracyOnWeapon`).
+    pub accuracy: f64,
+}
+
+/// Modifiers that apply to one item only.
+#[derive(Debug, Default)]
+pub(super) struct Locals {
+    sums: HashMap<(String, ModType), f64>,
+    pub no_attr_reqs: bool,
+    pub attr_reqs_converted: bool,
+    pub weapon_accuracy: f64,
+}
+
+impl Locals {
+    pub(super) fn add(&mut self, m: &Mod) {
+        if let Some(value) = m.value.as_number() {
+            *self.sums.entry((m.name.clone(), m.mod_type)).or_default() += value;
+        }
+    }
+
+    pub(super) fn get(&self, name: &str, mod_type: ModType) -> f64 {
+        self.sums
+            .get(&(name.to_owned(), mod_type))
+            .copied()
+            .unwrap_or_default()
+    }
+}
+
+/// Rounds half away from zero to `places` decimals, as `PoB` `round` does.
+pub(super) fn round_to(value: f64, places: i32) -> f64 {
+    let scale = 10f64.powi(places);
+    (value * scale).round() / scale
+}
+
+/// Computes local item attribute requirements (`Item.lua:2876-2894`).
+pub(super) fn item_requirement(slot: &str, base: &BaseItemDef, l: &Locals) -> ItemRequirement {
+    let clean_slot = slot.strip_suffix(" Swap").unwrap_or(slot).to_owned();
+    let is_weapon = base.weapon.is_some();
+    let is_melee_weapon = is_weapon
+        && matches!(
+            base.item_type.as_str(),
+            "One Hand Sword"
+                | "Two Hand Sword"
+                | "One Hand Axe"
+                | "Two Hand Axe"
+                | "One Hand Mace"
+                | "Two Hand Mace"
+                | "Quarterstaff"
+                | "Spear"
+                | "Flail"
+                | "Claw"
+                | "Dagger"
+                | "Talisman"
+        );
+    let (str_req, dex_req, int_req) = if l.no_attr_reqs {
+        (0.0, 0.0, 0.0)
+    } else if l.attr_reqs_converted {
+        let base_s = f64::from(base.req_str);
+        let base_d = f64::from(base.req_dex);
+        let base_i = f64::from(base.req_int);
+        let c_s = l.get("AttributeRequirementsConvertedToStrength", ModType::Base) / 100.0;
+        let c_d = l.get("AttributeRequirementsConvertedToDexterity", ModType::Base) / 100.0;
+        let c_i = l.get(
+            "AttributeRequirementsConvertedToIntelligence",
+            ModType::Base,
+        ) / 100.0;
+        let i_base = c_i * (base_s + base_d) + (base_i + l.get("IntRequirement", ModType::Base))
+            - base_i * (c_s + c_d);
+        let d_base = c_d * (base_s + base_i) + (base_d + l.get("DexRequirement", ModType::Base))
+            - base_d * (c_s + c_i);
+        let s_base = c_s * (base_i + base_d) + (base_s + l.get("StrRequirement", ModType::Base))
+            - base_s * (c_d + c_i);
+        (
+            (s_base * (1.0 + l.get("StrRequirement", ModType::Inc) / 100.0)).floor(),
+            (d_base * (1.0 + l.get("DexRequirement", ModType::Inc) / 100.0)).floor(),
+            (i_base * (1.0 + l.get("IntRequirement", ModType::Inc) / 100.0)).floor(),
+        )
+    } else {
+        let calc = |base_val: u32, stat: &str| {
+            let total = f64::from(base_val) + l.get(stat, ModType::Base);
+            (total * (1.0 + l.get(stat, ModType::Inc) / 100.0)).floor()
+        };
+        (
+            calc(base.req_str, "StrRequirement"),
+            calc(base.req_dex, "DexRequirement"),
+            calc(base.req_int, "IntRequirement"),
+        )
+    };
+    ItemRequirement {
+        slot: clean_slot,
+        is_weapon,
+        is_melee_weapon,
+        str_req,
+        dex_req,
+        int_req,
+    }
+}
+
+/// Adds the defences of one armour piece (`Item.lua` `armourData`).
+#[expect(clippy::too_many_arguments, reason = "Base stats of one armour piece.")]
+pub(super) fn add_armour(
+    env: &mut Env,
+    slot: &str,
+    armour: f64,
+    evasion: f64,
+    energy_shield: f64,
+    ward: f64,
+    l: &Locals,
+    quality: f64,
+) {
+    let base = |name: &str| l.get(name, ModType::Base);
+    let inc = |name: &str| l.get(name, ModType::Inc);
+    let defences = inc("Defences");
+    let scale = 1.0 + quality / 100.0;
+    let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str| {
+        let total_base = flat + base(own) + base(pair_a) + base(pair_b);
+        let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
+        (total_base * (1.0 + total_inc / 100.0) * scale).round()
+    };
+    // `Has +N to <defence> per player level` adds after rounding (`GetArmourDataValue` upstream).
+    let per_level = |name: &str| (base(name) * f64::from(env.level)).round();
+    let defence = SlotDefence {
+        slot: slot.to_owned(),
+        armour: value(
+            armour,
+            "Armour",
+            "ArmourAndEvasion",
+            "ArmourAndEnergyShield",
+        ),
+        evasion: value(
+            evasion,
+            "Evasion",
+            "ArmourAndEvasion",
+            "EvasionAndEnergyShield",
+        ) + per_level("EvasionPerLevel"),
+        energy_shield: value(
+            energy_shield,
+            "EnergyShield",
+            "ArmourAndEnergyShield",
+            "EvasionAndEnergyShield",
+        ) + per_level("EnergyShieldPerLevel"),
+        ward: ((ward + base("Ward")) * (1.0 + (inc("Ward") + defences) / 100.0) * scale).round(),
+    };
+    env.gear.slots.push(defence);
+}
+
+/// Applies armour block/movement penalty, weapon stats, and item requirements for one item.
+pub(super) fn record_base_equipment(
+    env: &mut Env,
+    slot: &str,
+    source: &str,
+    base: &BaseItemDef,
+    locals: &Locals,
+    quality: f64,
+    hand_condition: Option<&'static str>,
+) {
+    let req = item_requirement(slot, base, locals);
+    if req.str_req > 0.0 || req.dex_req > 0.0 || req.int_req > 0.0 {
+        env.gear.item_reqs.push(req);
+    }
+    if let Some(armour) = base.armour.as_ref() {
+        if armour.block_chance > 0.0 {
+            let local_base = locals.get("BlockChance", ModType::Base);
+            let local_inc = locals.get("BlockChance", ModType::Inc);
+            env.gear.block_chance +=
+                ((armour.block_chance + local_base) * (1.0 + local_inc / 100.0)).floor();
+        }
+        if armour.movement_penalty > 0.0 {
+            env.db.add_mod(
+                Mod::number("MovementSpeed", ModType::Base, -armour.movement_penalty)
+                    .with_tag(ModTag::not_condition("IgnoreMovementPenalties"))
+                    .with_source(source),
+            );
+        }
+        add_armour(
+            env,
+            slot,
+            armour.armour_min,
+            armour.evasion_min,
+            armour.energy_shield_min,
+            armour.ward_min,
+            locals,
+            quality,
+        );
+    } else if let Some(weapon) = base.weapon.as_ref() {
+        let built = weapon_data(weapon, &base.item_type, locals, quality);
+        match hand_condition {
+            Some("MainHandAttack") => env.gear.weapon = Some(built),
+            Some("OffHandAttack") => env.gear.offhand = Some(built),
+            _ => {}
+        }
+    }
+}
+
+/// Computes the weapon values (`Item.lua` `weaponData`).
+pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f64) -> Weapon {
+    let bases = [
+        (base.phys_min, base.phys_max),
+        (base.fire_min, base.fire_max),
+        (base.cold_min, base.cold_max),
+        (base.lightning_min, base.lightning_max),
+        (base.chaos_min, base.chaos_max),
+    ];
+    let local_elemental = l.get("LocalElementalDamage", ModType::Inc);
+    let damage = WEAPON_DAMAGE
+        .iter()
+        .zip(bases)
+        .map(|(kind, (min, max))| {
+            let scale = match *kind {
+                "Physical" => {
+                    (1.0 + l.get("PhysicalDamage", ModType::Inc) / 100.0) * (1.0 + quality / 100.0)
+                }
+                "Chaos" => 1.0,
+                _ => {
+                    1.0 + (l.get(&format!("Local{kind}Damage"), ModType::Inc) + local_elemental)
+                        / 100.0
+                }
+            };
+            let add_min = l.get(&format!("{kind}Min"), ModType::Base);
+            let add_max = l.get(&format!("{kind}Max"), ModType::Base);
+            (
+                ((min + add_min) * scale).round(),
+                ((max + add_max) * scale).round(),
+            )
+        })
+        .collect();
+    let crit_base = base.crit_chance_base + l.get("CritChance", ModType::Base);
+    let crit_inc = l.get("CritChance", ModType::Inc);
+    let speed_inc = l.get("Speed", ModType::Inc);
+    let reload_inc = l.get("ReloadSpeed", ModType::Inc) + speed_inc;
+    let reload_time = base
+        .reload_time_base
+        .map(|base_reload| round_to(base_reload / (1.0 + reload_inc / 100.0).max(1e-6), 2));
+    Weapon {
+        kind: kind.to_owned(),
+        damage,
+        crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
+        attack_rate: round_to(base.attack_rate_base * (1.0 + speed_inc / 100.0), 2),
+        range: base.range,
+        reload_time,
+        accuracy: l.weapon_accuracy,
+    }
+}

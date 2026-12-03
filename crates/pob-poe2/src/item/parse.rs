@@ -330,6 +330,7 @@ impl<'a> Parser<'a> {
         let is_bonded = line.line.starts_with("Bonded:") && !line.has(LineFlag::Disabled);
         if line.has(LineFlag::Rune) && is_bonded {
             self.skipped_runes += 1;
+            self.item.bonded_lines.push(line);
             return;
         }
         self.list_for(&line).push(line);

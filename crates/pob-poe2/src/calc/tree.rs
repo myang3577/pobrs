@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::ModStore;
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::items::apply_jewel;
@@ -63,15 +63,20 @@ fn inactive_weapon_set_nodes(doc: &BuildDocument, spec: &TreeSpec) -> BTreeSet<u
         .collect()
 }
 
+fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
+    env.applied_keystones.insert(name.to_owned());
+    env.db.add_list(
+        &keystone_mods(name)
+            .into_iter()
+            .map(|m| m.with_source(source))
+            .collect::<Vec<_>>(),
+    );
+}
+
 fn apply_node(env: &mut Env, spec: &TreeSpec, node: &TreeNode) {
     let source = format!("Tree:{}", node.name);
     if node.kind == NodeKind::Keystone {
-        env.db.add_list(
-            &keystone_mods(&node.name)
-                .into_iter()
-                .map(|m| m.with_source(&source))
-                .collect::<Vec<_>>(),
-        );
+        add_keystone_mods(env, &node.name, &source);
     }
     let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
     let lines = replaced.map_or(&node.stats, |o| &o.lines);
@@ -118,19 +123,54 @@ fn attribute_line(spec: &TreeSpec, node: u32, line: &str) -> AttributeLine {
     })
 }
 
-/// Adds the notables that items allocate by name. A name that the tree lacks is reported.
+/// Adds the notables and keystones that items allocate by name.
 pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
     for name in std::mem::take(&mut env.allocates) {
-        let node = tree
-            .nodes
-            .iter()
-            .find(|n| n.kind == NodeKind::Notable && n.ascendancy_name.is_none() && n.name == name);
+        let node = tree.nodes.iter().find(|n| {
+            n.name == name
+                && ((n.kind == NodeKind::Notable && n.ascendancy_name.is_none())
+                    || n.kind == NodeKind::Keystone)
+        });
         let Some(node) = node else {
             env.warnings
                 .push(format!("allocated notable {name} is not in the tree"));
             continue;
         };
         let source = format!("Tree:{name}");
+        if node.kind == NodeKind::Keystone {
+            add_keystone_mods(env, &node.name, &source);
+        }
+        for line in &node.stats {
+            env.add_line(line, &source);
+        }
+    }
+}
+
+/// Merges stats of keystones granted via items, jewels, or config (`CalcPerform.lua:147-157`).
+pub(super) fn apply_pending_keystones(env: &mut Env, tree: &PassiveTreeData) {
+    let entries = env
+        .db
+        .tabulate(Some(ModType::List), &["Keystone"], &EvalConfig::default());
+    for entry in entries {
+        let ModValue::Text(ref name) = entry.value else {
+            continue;
+        };
+        if !env.applied_keystones.insert(name.clone()) {
+            continue;
+        }
+        let Some(node) = tree
+            .nodes
+            .iter()
+            .find(|n| n.kind == NodeKind::Keystone && n.name == *name)
+        else {
+            continue;
+        };
+        let source = entry
+            .source_mod
+            .source
+            .clone()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("Tree:{name}"));
         for line in &node.stats {
             env.add_line(line, &source);
         }

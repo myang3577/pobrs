@@ -97,15 +97,10 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
         base_charges + sum(env, "UtilityFlaskChargesGenerated"),
     );
 
-    let charm_limit = match env.db.override_val(&["CharmLimit"], &cfg()) {
-        Some(ModValue::Number(n)) => n,
-        _ => sum(env, "CharmLimit"),
-    }
-    .min(3.0);
-    let equipped = f64::from(env.gear.charms_equipped);
+    let (charm_limit, empty_charms) = super::super::defence::charm_limits(env);
     out.set("CharmEffect", inc(env, "CharmEffect"));
     out.set("CharmLimit", charm_limit);
-    out.set("EmptyCharms", (charm_limit - equipped).max(0.0));
+    out.set("EmptyCharms", empty_charms);
 
     let norm_qty = inc(env, "LootQuantityNormalEnemies");
     out.set(
@@ -129,50 +124,8 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
 }
 
 fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
-    out.set(
-        "GlobalItemAttributeRequirements",
-        modifier(
-            env,
-            &[
-                "GlobalAttributeRequirements",
-                "GlobalItemAttributeRequirements",
-            ],
-        ),
-    );
-    out.set(
-        "GlobalGemAttributeRequirements",
-        modifier(
-            env,
-            &[
-                "GlobalAttributeRequirements",
-                "GlobalGemAttributeRequirements",
-            ],
-        ),
-    );
-    out.set(
-        "GlobalWeaponAttributeRequirements",
-        modifier(
-            env,
-            &[
-                "GlobalAttributeRequirements",
-                "GlobalItemAttributeRequirements",
-                "GlobalWeaponAttributeRequirements",
-            ],
-        ),
-    );
-
     let c = cfg();
-    let warcry_power = if flag(env, "CryWolfMinimumPower") && sum(env, "WarcryPower") < 10.0 {
-        10.0
-    } else if flag(env, "WarcriesInfinitePower") {
-        999_999.0
-    } else {
-        match env.db.override_val(&["WarcryPower"], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => sum(env, "WarcryPower"),
-        }
-    };
-    out.set("WarcryPower", warcry_power);
+    out.set("WarcryPower", super::super::defence::warcry_power(env));
 
     let max_chill = match env.db.override_val(&["ChillMax"], &c) {
         Some(ModValue::Number(n)) => n,
@@ -187,14 +140,180 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     let chill_val = env.enemy_db.sum(ModType::Base, &["ChillVal"], &c);
     out.set("CurrentChill", chill_val.min(max_chill).max(0.0).floor());
     let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], &c);
-    let shock_taken = env.enemy_db.sum(ModType::Inc, &["DamageTaken"], &c);
-    let cur_shock =
-        if env.enemy_db.state.conditions.get("Shocked") == Some(&true) || shock_val > 0.0 {
-            shock_val.max(shock_taken).min(max_shock).max(0.0).floor()
+    let shock_cfg = EvalConfig {
+        source: Some("Shock".to_owned()),
+        ..EvalConfig::default()
+    };
+    let shock_taken = env.enemy_db.sum(ModType::Inc, &["DamageTaken"], &shock_cfg);
+    let shocked = env.enemy_db.state.conditions.get("Shocked") == Some(&true);
+    let cur_shock = if shocked || shock_val > 0.0 {
+        let raw = if flag(env, "ShockCanStack") && shocked {
+            shock_taken
         } else {
-            0.0
+            shock_val.max(shock_taken).min(max_shock)
         };
+        raw.max(0.0).floor()
+    } else {
+        0.0
+    };
     out.set("CurrentShock", cur_shock);
+}
+
+/// Emits weapon base stats and item/gem attribute requirements before defence calculation.
+pub(in crate::calc) fn emit_pre_defence_gear(env: &mut Env, out: &mut CalcOutput) {
+    emit_weapon_base_stats(env, out);
+    emit_requirements(env, out);
+}
+
+fn emit_weapon_base_stats(env: &mut Env, out: &mut CalcOutput) {
+    use crate::calc::items::WEAPON_DAMAGE;
+    let weapons = [(1, env.gear.weapon.clone()), (2, env.gear.offhand.clone())];
+    for (slot_num, maybe_weapon) in weapons {
+        let Some(weapon) = maybe_weapon else {
+            continue;
+        };
+        for (idx, kind) in WEAPON_DAMAGE.iter().enumerate() {
+            let Some(&(min, max)) = weapon.damage.get(idx) else {
+                continue;
+            };
+            if idx == 0 || min > 0.0 || max > 0.0 {
+                let min_key = format!("{kind}MinOnWeapon {slot_num}");
+                let max_key = format!("{kind}MaxOnWeapon {slot_num}");
+                out.set(&min_key, min);
+                out.set(&max_key, max);
+                env.db.state.set_stat(&min_key, min);
+                env.db.state.set_stat(&max_key, max);
+            }
+        }
+        let acc_key = format!("AccuracyOnWeapon {slot_num}");
+        out.set(&acc_key, weapon.accuracy);
+        env.db.state.set_stat(&acc_key, weapon.accuracy);
+    }
+}
+
+fn emit_requirements(env: &mut Env, out: &mut CalcOutput) {
+    let req_mult_item = modifier(
+        env,
+        &[
+            "GlobalAttributeRequirements",
+            "GlobalItemAttributeRequirements",
+        ],
+    );
+    let req_mult_gem = modifier(
+        env,
+        &[
+            "GlobalAttributeRequirements",
+            "GlobalGemAttributeRequirements",
+        ],
+    );
+    let req_mult_weapon = modifier(
+        env,
+        &[
+            "GlobalAttributeRequirements",
+            "GlobalItemAttributeRequirements",
+            "GlobalWeaponAttributeRequirements",
+        ],
+    );
+    out.set("GlobalItemAttributeRequirements", req_mult_item);
+    out.set("GlobalGemAttributeRequirements", req_mult_gem);
+    out.set("GlobalWeaponAttributeRequirements", req_mult_weapon);
+
+    let ctx = ReqCtx {
+        item_mult: req_mult_item,
+        gem_mult: req_mult_gem,
+        weapon_mult: req_mult_weapon,
+        player_str: out.number("Str").unwrap_or(0.0),
+        highest_attr: ["Str", "Dex", "Int"]
+            .into_iter()
+            .filter_map(|a| out.number(a))
+            .fold(0.0_f64, f64::max),
+        highest_sat: flag(env, "GemAttributeRequirementsSatisfiedByHighestAttribute"),
+        strength_melee: flag(env, "StrengthSatisfiesMeleeWeaponsAndSkills"),
+        ignore_req: flag(env, "IgnoreAttributeRequirements"),
+    };
+    for (idx, attr) in ["Str", "Dex", "Int"].into_iter().enumerate() {
+        resolve_attr_req(env, out, idx, attr, &ctx);
+    }
+}
+
+struct ReqCtx {
+    item_mult: f64,
+    gem_mult: f64,
+    weapon_mult: f64,
+    player_str: f64,
+    highest_attr: f64,
+    highest_sat: bool,
+    strength_melee: bool,
+    ignore_req: bool,
+}
+
+fn max_item_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str, ctx: &ReqCtx) -> f64 {
+    let mut max_req = 0.0_f64;
+    for item in &env.gear.item_reqs {
+        let raw = [item.str_req, item.dex_req, item.int_req][idx];
+        if raw <= 0.0 {
+            continue;
+        }
+        let mult = if item.is_weapon {
+            ctx.weapon_mult
+        } else {
+            ctx.item_mult
+        };
+        let req = (raw * mult).floor();
+        let slot_key = format!("{attr}RequirementsOn{}", item.slot);
+        out.set(&slot_key, req);
+        env.db.state.set_stat(&slot_key, req);
+        let thresh = req_threshold(max_req, ctx, item.is_melee_weapon, attr);
+        if req > thresh {
+            max_req = req;
+        }
+    }
+    max_req
+}
+
+fn max_gem_req(env: &Env, mut max_req: f64, idx: usize, attr: &str, ctx: &ReqCtx) -> f64 {
+    for gem in &env.gem_reqs {
+        let raw = [gem.str_req, gem.dex_req, gem.int_req][idx];
+        if raw <= 0.0 {
+            continue;
+        }
+        let req = (raw * ctx.gem_mult).floor();
+        let base_thresh = if ctx.highest_sat {
+            ctx.highest_attr
+        } else {
+            max_req
+        };
+        let thresh = req_threshold(base_thresh, ctx, gem.is_melee, attr);
+        if req > thresh {
+            max_req = req;
+        }
+    }
+    max_req
+}
+
+fn req_threshold(base: f64, ctx: &ReqCtx, is_melee: bool, attr: &str) -> f64 {
+    if ctx.strength_melee && is_melee && attr != "Str" {
+        base.max(ctx.player_str)
+    } else {
+        base
+    }
+}
+
+fn resolve_attr_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str, ctx: &ReqCtx) {
+    let item_max = max_item_req(env, out, idx, attr, ctx);
+    let max_req = max_gem_req(env, item_max, idx, attr, ctx).max(env.support_gem_reqs[idx].floor());
+    let final_req = if ctx.ignore_req { 0.0 } else { max_req };
+    let str_key = format!("Req{attr}String");
+    if final_req <= 0.0 {
+        out.set(&str_key, 0.0);
+        return;
+    }
+    out.set(&format!("Req{attr}"), final_req);
+    if final_req > out.number(attr).unwrap_or(0.0) {
+        out.set_text(&str_key, &format!("^xDD0022{final_req}"));
+    } else {
+        out.set(&str_key, final_req);
+    }
 }
 
 /// Emits extra defensive, spec, charm/flask, requirement, warcry, and ailment cap stats.

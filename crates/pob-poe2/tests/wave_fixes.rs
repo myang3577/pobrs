@@ -12,4 +12,6 @@ mod wave_fixes {
     mod wave7_ehp_cost_fixes;
     mod wave7_helpers;
     mod wave7_offence_parser_fixes;
+    mod wave8_accuracy_fixes;
+    mod wave8_fixes;
 }

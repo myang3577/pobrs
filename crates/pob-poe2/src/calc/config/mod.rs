@@ -3,6 +3,7 @@
 
 mod charges;
 mod enemy;
+mod mageblood;
 
 use std::collections::HashMap;
 
@@ -15,12 +16,13 @@ use super::setup::Env;
 
 /// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).
 fn normalize_boss_tier(raw: &str) -> &str {
-    match raw.to_ascii_lowercase().as_str() {
+    let trimmed = raw.trim();
+    match trimmed.to_ascii_lowercase().as_str() {
         "none" => "None",
         "boss" | "uber atziri" => "Boss",
         "pinnacle" | "shaper" | "sirus" => "Pinnacle",
         "uber" => "Uber",
-        _ => raw,
+        _ => trimmed,
     }
 }
 
@@ -117,6 +119,7 @@ pub(super) fn apply_buff_effects(env: &mut Env) {
     apply_consecrated_ground(env);
     apply_unholy_might(env);
     apply_rage(env);
+    mageblood::apply_mageblood(env);
     enemy::apply_enemy_debuffs(env);
 }
 
@@ -155,6 +158,7 @@ fn apply_custom_mods(env: &mut Env) {
 fn add_lines(env: &mut Env, text: &str, source: &str) {
     for line in text
         .lines()
+        .flat_map(|line| line.split("  "))
         .map(str::trim)
         .filter(|l| !l.is_empty() && *l != "None")
     {
@@ -304,6 +308,10 @@ fn apply_named_buff_flags(env: &mut Env) {
         if let Some(value) = env.config.number(input) {
             env.db.state.set_multiplier(mult, value);
         }
+    }
+    if let Some(seconds) = env.config.number("multiplierChannelling") {
+        env.db.state.set_multiplier("ChannellingTime", seconds);
+        env.db.state.set_condition("Channelling", true);
     }
     let rising_tempest = [
         "risingTempestLightning",

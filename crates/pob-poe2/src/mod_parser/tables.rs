@@ -88,6 +88,25 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ),
     ("defences", n(&["Defences"])),
     ("global defences", n(&["Defences"])),
+    (
+        "attribute requirements",
+        n(&["StrRequirement", "DexRequirement", "IntRequirement"]),
+    ),
+    ("strength requirement", n(&["StrRequirement"])),
+    ("dexterity requirement", n(&["DexRequirement"])),
+    ("intelligence requirement", n(&["IntRequirement"])),
+    (
+        "strength and intelligence requirement",
+        n(&["StrRequirement", "IntRequirement"]),
+    ),
+    (
+        "strength and dexterity requirement",
+        n(&["StrRequirement", "DexRequirement"]),
+    ),
+    (
+        "dexterity and intelligence requirement",
+        n(&["DexRequirement", "IntRequirement"]),
+    ),
     ("fire resistance", n(&["FireResist"])),
     ("maximum fire resistance", n(&["FireResistMax"])),
     ("cold resistance", n(&["ColdResist"])),
@@ -235,7 +254,23 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["EnergyShieldRechargeFaster"]),
     ),
     ("mana cost efficiency", n(&["ManaCostEfficiency"])),
+    ("cost efficiency", n(&["CostEfficiency"])),
+    ("mana cost of skills", n(&["ManaCost"])),
+    ("charm charges gained", n(&["CharmChargesGained"])),
+    ("charm effect duration", n(&["CharmDuration"])),
+    ("global physical damage", n(&["PhysicalDamage"])),
     ("projectile speed", n(&["ProjectileSpeed"])),
+    (
+        "projectile speed for spell skills",
+        nf(&["ProjectileSpeed"], ModFlags::SPELL),
+    ),
+    (
+        "attack area damage",
+        nf(
+            &["Damage"],
+            ModFlags::from_bits(ModFlags::ATTACK.bits() | ModFlags::AREA.bits()),
+        ),
+    ),
     ("skill effect duration", n(&["Duration"])),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
     ("light radius", n(&["LightRadius"])),
@@ -265,6 +300,8 @@ pub(super) static PER_STAT: &[(&str, &str)] = &[
     ("intelligence", "Int"),
     ("evasion rating", "Evasion"),
     ("armour", "Armour"),
+    ("empty charm slots", "EmptyCharms"),
+    ("empty charm slot", "EmptyCharms"),
 ];
 
 /// Phrases that restrict a mod to a skill keyword (`modFlagList` upstream).

@@ -1,6 +1,8 @@
 //! Lines with common wordings from real builds (`specialModList` upstream).
 
-use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, PerStatTag, PercentStatTag};
+use pob_core::mod_db::{
+    Mod, ModFlags, ModTag, ModType, MultiplierThresholdTag, PerStatTag, PercentStatTag,
+};
 
 use super::ParseResult;
 use super::special::damage_type_name;
@@ -254,6 +256,151 @@ fn parse_gain_on_event(lower: &str) -> Option<ParseResult> {
     Some(parsed(vec![gain]))
 }
 
+/// Parses `gain additional maximum life equal to #% of the item energy shield on equipped body
+/// armour`.
+fn parse_crimson_power(lower: &str) -> Option<ParseResult> {
+    let num = lower
+        .strip_prefix("gain additional maximum life equal to ")?
+        .strip_suffix("% of the item energy shield on equipped body armour")?;
+    Some(parsed(vec![
+        Mod::number("Life", ModType::Base, 1.0).with_tag(ModTag::PercentStat(PercentStatTag {
+            stat: "EnergyShieldOnBody Armour".to_owned(),
+            percent: Some(number(num)?),
+            ..PercentStatTag::default()
+        })),
+    ]))
+}
+
+/// Parses `regenerate mana equal to #% of maximum life per second`.
+fn parse_life_to_mana_regen(lower: &str) -> Option<ParseResult> {
+    let num = lower
+        .strip_prefix("regenerate mana equal to ")?
+        .strip_suffix("% of maximum life per second")?;
+    Some(parsed(vec![
+        Mod::number("ManaRegen", ModType::Base, 1.0).with_tag(ModTag::PercentStat(
+            PercentStatTag {
+                stat: "Life".to_owned(),
+                percent: Some(number(num)?),
+                ..PercentStatTag::default()
+            },
+        )),
+    ]))
+}
+
+/// Parses `#% of life loss from hits is prevented, then that much life is lost over 4 seconds
+/// instead`.
+fn parse_life_loss_prevented(lower: &str) -> Option<ParseResult> {
+    let num = lower.strip_suffix(
+        "% of life loss from hits is prevented, then that much life is lost over 4 seconds instead",
+    )?;
+    Some(parsed(vec![Mod::number(
+        "LifeLossPrevented",
+        ModType::Base,
+        number(num)?,
+    )]))
+}
+
+/// Parses `#% of skill mana costs converted to life costs`.
+fn parse_mana_to_life_cost(lower: &str) -> Option<ParseResult> {
+    let num = lower.strip_suffix("% of skill mana costs converted to life costs")?;
+    Some(parsed(vec![Mod::number(
+        "HybridManaAndLifeCost_Life",
+        ModType::Base,
+        number(num)?,
+    )]))
+}
+
+/// Parses `#% of your current energy shield is added to your armour for determining your
+/// physical damage reduction from armour`.
+fn parse_es_to_armour_pdr(lower: &str) -> Option<ParseResult> {
+    let num = lower.strip_suffix(
+        "% of your current energy shield is added to your armour for determining your physical damage reduction from armour",
+    )?;
+    Some(parsed(vec![Mod::number(
+        "EnergyShieldAppliesToPhysicalDamageTaken",
+        ModType::Base,
+        number(num)?,
+    )]))
+}
+
+/// Parses `gain #% base chance to block from equipped shield instead of the shield's value`.
+fn parse_replace_shield_block(lower: &str) -> Option<ParseResult> {
+    let num = lower.strip_prefix("gain ")?.strip_suffix(
+        "% base chance to block from equipped shield instead of the shield's value",
+    )?;
+    Some(parsed(vec![
+        Mod::number("ReplaceShieldBlock", ModType::Override, number(num)?)
+            .with_tag(ModTag::condition("UsingShield")),
+    ]))
+}
+
+/// Parses `#% increased <stat> if you have at least # <color> support gems socketed`.
+fn parse_support_gem_threshold(lower: &str) -> Option<ParseResult> {
+    let (left, right) = lower.split_once(" if you have at least ")?;
+    let (count_str, rest) = right.split_once(' ')?;
+    let (stat, mod_type, val_str) = if let Some(n) = left.strip_suffix("% increased maximum life") {
+        ("Life", ModType::Inc, n)
+    } else if let Some(n) = left.strip_suffix("% increased maximum mana") {
+        ("Mana", ModType::Inc, n)
+    } else {
+        let n = left.strip_suffix("% increased movement speed")?;
+        ("MovementSpeed", ModType::Inc, n)
+    };
+    let mult_var = match rest {
+        "red support gems socketed" => "RedSupportGems",
+        "blue support gems socketed" => "BlueSupportGems",
+        "green support gems socketed" => "GreenSupportGems",
+        _ => return None,
+    };
+    Some(parsed(vec![
+        Mod::number(stat, mod_type, number(val_str)?).with_tag(ModTag::MultiplierThreshold(
+            MultiplierThresholdTag {
+                var: mult_var.to_owned(),
+                threshold: Some(number(count_str)?),
+                ..MultiplierThresholdTag::default()
+            },
+        )),
+    ]))
+}
+
+/// Parses `you and allies in your presence have <mod>` by delegating the inner mod text.
+fn parse_you_and_allies_presence(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("you and allies in your presence have ")?;
+    let res = super::parse_mod(rest);
+    res.is_complete().then_some(res)
+}
+
+/// Parses `#% of strength requirements from boots, gloves and helmets also added to armour` and
+/// `gain armour equal to #% of total strength requirements of equipped boots, gloves and helmet`.
+fn parse_str_req_armour(lower: &str) -> Option<ParseResult> {
+    let pct_str = lower
+        .strip_prefix("gain armour equal to ")
+        .and_then(|s| {
+            s.strip_suffix("% of total strength requirements of equipped boots, gloves and helmet")
+        })
+        .or_else(|| {
+            lower.strip_suffix(
+                "% of strength requirements from boots, gloves and helmets also added to armour",
+            )
+        })?;
+    let percent = Some(number(pct_str)?);
+    let mods = [
+        "StrRequirementsOnBoots",
+        "StrRequirementsOnGloves",
+        "StrRequirementsOnHelmet",
+    ]
+    .into_iter()
+    .map(|stat| {
+        Mod::number("Armour", ModType::Base, 1.0).with_tag(ModTag::PercentStat(PercentStatTag {
+            stat: stat.to_owned(),
+            percent,
+            ..PercentStatTag::default()
+        }))
+    })
+    .collect();
+    Some(parsed(mods))
+}
+
 /// Parses the lines of the real-build parser gaps. Returns `None` for other lines.
 pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
     parse_gain_as_extra(lower)
@@ -267,4 +414,13 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_leech(lower))
         .or_else(|| parse_instant_leech(lower))
         .or_else(|| parse_gain_on_event(lower))
+        .or_else(|| parse_crimson_power(lower))
+        .or_else(|| parse_life_to_mana_regen(lower))
+        .or_else(|| parse_life_loss_prevented(lower))
+        .or_else(|| parse_mana_to_life_cost(lower))
+        .or_else(|| parse_es_to_armour_pdr(lower))
+        .or_else(|| parse_replace_shield_block(lower))
+        .or_else(|| parse_support_gem_threshold(lower))
+        .or_else(|| parse_you_and_allies_presence(lower))
+        .or_else(|| parse_str_req_armour(lower))
 }

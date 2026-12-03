@@ -186,6 +186,8 @@ pub struct Item {
     pub enchant_lines: Vec<ModLine>,
     /// Rune and soul core lines.
     pub rune_lines: Vec<ModLine>,
+    /// Bonded rune and soul core lines (active when `CanUseBonded` is enabled).
+    pub bonded_lines: Vec<ModLine>,
     /// Implicit lines.
     pub implicit_lines: Vec<ModLine>,
     /// Explicit lines.
@@ -200,12 +202,13 @@ impl Item {
     }
 
     /// Returns the lines that the selected variant shows. The order is enchant, rune,
-    /// implicit, explicit.
+    /// bonded, implicit, explicit.
     #[must_use]
     pub fn active_lines(&self) -> Vec<&ModLine> {
         self.enchant_lines
             .iter()
             .chain(&self.rune_lines)
+            .chain(&self.bonded_lines)
             .chain(&self.implicit_lines)
             .chain(&self.explicit_lines)
             .filter(|line| self.is_line_active(line))

@@ -186,6 +186,10 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         tags.push(ModTag::PerStat(tag));
         line = rest;
     }
+    if let Some((tag, rest)) = take_per_multiplier(&line) {
+        tags.push(tag);
+        line = rest;
+    }
     while let Some(((_, var, neg), rest)) = scan_condition(&line) {
         tags.push(ModTag::Condition {
             var: (*var).to_owned(),
@@ -261,12 +265,18 @@ fn take_affected_by(line: &str) -> Option<(String, String)> {
     Some((format!("AffectedBy{name}"), line.get(..start)?.to_owned()))
 }
 
-/// Reads `per [N] [maximum] <stat>` and returns the tag and the line without the phrase.
+/// Reads `per [N] [maximum] <stat>` or `for each of your <stat>` and returns the tag and rest.
 fn take_per_stat(line: &str) -> Option<(PerStatTag, String)> {
-    let start = line.find(" per ")?;
-    let after = line.get(start + 5..)?;
+    let (start, after) = if let Some(pos) = line.find(" per ") {
+        (pos, line.get(pos + 5..)?)
+    } else {
+        let pos = line.find(" for each of your ")?;
+        (pos, line.get(pos + 18..)?)
+    };
     let (div, after) = match after.split_once(' ') {
-        Some((word, rest)) if word.parse::<f64>().is_ok() => (word.parse().ok(), rest),
+        Some((word, rest)) if word.trim_end_matches('%').parse::<f64>().is_ok() => {
+            (word.trim_end_matches('%').parse().ok(), rest)
+        }
         _ => (None, after),
     };
     let after = after.strip_prefix("maximum ").unwrap_or(after);
@@ -279,6 +289,20 @@ fn take_per_stat(line: &str) -> Option<(PerStatTag, String)> {
         ..PerStatTag::default()
     };
     Some((tag, format!("{} {tail}", line.get(..start)?)))
+}
+
+/// Reads multiplier-based `per ...` phrases such as `per socketed grand spectrum`.
+fn take_per_multiplier(line: &str) -> Option<(ModTag, String)> {
+    for phrase in [" per socketed grand spectrum", " per grand spectrum"] {
+        if let Some(start) = line.find(phrase) {
+            let tail = line.get(start + phrase.len()..).unwrap_or_default();
+            return Some((
+                ModTag::multiplier("GrandSpectrum"),
+                format!("{} {tail}", line.get(..start)?),
+            ));
+        }
+    }
+    None
 }
 
 /// Scans for one condition phrase.

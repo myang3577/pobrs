@@ -162,7 +162,7 @@ fn convert(input: &CostInput, conv: &Conversions, costs: &mut [Cost], idx: usize
                     costs[mana].total -= mana_total;
                 }
                 costs[mana].base = 0.0;
-                costs[mana].raw = costs[mana].raw.map(|_| 0.0);
+                costs[mana].raw = Some(0.0);
                 costs[mana].final_base = 0.0;
                 costs[mana].no_mult = 0.0;
             } else if conv.additional_life > 0.0 || conv.hybrid_life > 0.0 {

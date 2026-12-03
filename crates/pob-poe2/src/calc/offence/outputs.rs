@@ -1,6 +1,6 @@
 //! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
 
-use pob_core::mod_db::{ModDB, ModStore};
+use pob_core::mod_db::{ModDB, ModStore, ModType};
 
 use super::{CombinedHandStats, HandResult, burst, costs, extra, hit_stats, skill_stats};
 use crate::calc::damage::{Damage, Enemy, TYPES};
@@ -125,6 +125,7 @@ pub(super) struct SkillOutputs<'a> {
 /// Writes every output of the main skill that comes before the ailment and `DoT` stats.
 pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     record_hand_outputs(o, inp.db, inp.passes, inp.comb, inp.is_attack);
+    record_cooldown_uses_and_detonation(inp, o);
     record_burst_and_costs(o, inp.db, inp.setup, inp.level_def, inp.passes, inp.comb);
     hit_stats::record(
         &hit_stats::HitStatsInput {
@@ -173,11 +174,43 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             o.set("GemLevel", f64::from(inp.level));
             let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
             let bonus_q = inp.db.sum(
-                pob_core::mod_db::ModType::Base,
+                ModType::Base,
                 &["GemQuality", "GemGlobalQuality", "GemSupportQuality"],
                 &inp.passes[0].cfg,
             );
             o.set("GemQuality", base_q + bonus_q);
         }
+    }
+}
+
+fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let cfg = &inp.passes[0].cfg;
+    if let Some(cd) = inp.passes[0].cooldown {
+        let no_cd = inp
+            .db
+            .sum(ModType::Base, &["NoCooldownRecoveryChance"], cfg)
+            .clamp(0.0, 1.0);
+        let eff = if inp.env.config.text("cooldownMode") == Some("AVERAGE") && no_cd > 0.0 {
+            cd * (1.0 - no_cd)
+        } else {
+            cd
+        };
+        o.set("EffectiveCooldown", eff);
+    }
+    let base_uses = inp
+        .setup
+        .data
+        .get("storedUses")
+        .copied()
+        .or_else(|| inp.level_def.and_then(|l| l.stored_uses.map(f64::from)));
+    if let Some(uses) = base_uses {
+        let extra = inp.db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg);
+        o.set("StoredUses", uses + extra);
+    }
+    if inp.setup.types.contains("DetonatesAfterTime") {
+        let base = inp.db.sum(ModType::Base, &["DetonationTime"], cfg);
+        let inc = 1.0 + inp.db.sum(ModType::Inc, &["DetonationTime"], cfg) / 100.0;
+        let more = inp.db.more(&["DetonationTime"], cfg);
+        o.set("DetonationTime", base * inc * more);
     }
 }

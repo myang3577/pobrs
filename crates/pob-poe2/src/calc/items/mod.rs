@@ -1,8 +1,10 @@
 //! Equipped items (`CalcSetup.lua` item loop and `Item.lua` `BuildModList` upstream).
 
-use std::collections::HashMap;
+mod gear;
 
-use pob_core::build_xml::{BuildDocument, RawItem};
+pub(super) use gear::{Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
+use gear::{Locals, record_base_equipment};
+use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
@@ -24,83 +26,6 @@ const LOCAL_DEFENCES: &[&str] = &[
     "EnergyShieldPerLevel",
 ];
 
-/// Damage types of a weapon, with the upstream stat name prefix.
-const WEAPON_DAMAGE: &[&str] = &["Physical", "Fire", "Cold", "Lightning", "Chaos"];
-
-/// Defences and weapon data of the equipped items.
-#[derive(Debug, Default)]
-pub(super) struct Gear {
-    /// Defences of each armour piece, with local modifiers.
-    pub slots: Vec<SlotDefence>,
-    /// Sum of the block chance of all shields, in percent.
-    pub block_chance: f64,
-    /// Number of equipped charms.
-    pub charms_equipped: u32,
-    /// Main hand weapon.
-    pub weapon: Option<Weapon>,
-    /// Off-hand weapon, when dual wielding.
-    pub offhand: Option<Weapon>,
-}
-
-/// Defences of one armour piece.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct SlotDefence {
-    /// Slot name, for example `Body Armour`.
-    pub slot: String,
-    /// Armour.
-    pub armour: f64,
-    /// Evasion rating.
-    pub evasion: f64,
-    /// Energy shield.
-    pub energy_shield: f64,
-    /// Runic ward.
-    pub ward: f64,
-}
-
-/// Local values of a weapon after its own modifiers.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct Weapon {
-    /// Item class of the base, for example `Bow`.
-    pub kind: String,
-    /// Average damage `(min, max)` by type, in [`WEAPON_DAMAGE`] order.
-    pub damage: Vec<(f64, f64)>,
-    /// Critical hit chance in percent.
-    pub crit_chance: f64,
-    /// Attacks per second.
-    pub attack_rate: f64,
-    /// Base weapon range.
-    pub range: f64,
-    /// Base reload time in seconds, if this weapon is a crossbow.
-    pub reload_time: Option<f64>,
-}
-
-/// Modifiers that apply to one item only.
-#[derive(Debug, Default)]
-struct Locals {
-    sums: HashMap<(String, ModType), f64>,
-}
-
-impl Locals {
-    fn add(&mut self, m: &Mod) {
-        if let Some(value) = m.value.as_number() {
-            *self.sums.entry((m.name.clone(), m.mod_type)).or_default() += value;
-        }
-    }
-
-    fn get(&self, name: &str, mod_type: ModType) -> f64 {
-        self.sums
-            .get(&(name.to_owned(), mod_type))
-            .copied()
-            .unwrap_or_default()
-    }
-}
-
-/// Rounds half away from zero to `places` decimals, as `PoB` `round` does.
-fn round_to(value: f64, places: i32) -> f64 {
-    let scale = 10f64.powi(places);
-    (value * scale).round() / scale
-}
-
 /// Returns whether a slot counts for the active weapon set.
 pub(super) fn slot_in_use(name: &str, second_set: bool) -> bool {
     if name.contains("Jewel Socket") || name.starts_with("Flask") || name.starts_with("Charm") {
@@ -112,10 +37,25 @@ pub(super) fn slot_in_use(name: &str, second_set: bool) -> bool {
     !(second_set && matches!(name, "Weapon 1" | "Weapon 2"))
 }
 
-/// Adds the mods of every equipped item.
-pub(super) fn apply_items(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
+/// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
+pub(super) struct DeferredBondedItem {
+    slot: String,
+    item: Item,
+    ctx: ItemContext,
+    locals: Locals,
+    bonded_lines: Vec<(String, String)>,
+}
+
+/// Adds the mods of every equipped item, returning items with `Bonded:` lines to finalize
+/// after tree allocations and all item slots have been processed.
+pub(super) fn apply_items(
+    env: &mut Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+) -> Vec<DeferredBondedItem> {
+    let mut deferred = Vec::new();
     let Some(set) = active_item_set(doc) else {
-        return;
+        return deferred;
     };
     env.gear.charms_equipped = u32::try_from(
         set.slots
@@ -136,7 +76,31 @@ pub(super) fn apply_items(env: &mut Env, doc: &BuildDocument, data: &GameDataBun
             ));
             continue;
         };
-        apply_item(env, &slot.name, raw, data);
+        if let Some(item) = apply_item(env, set, doc, &slot.name, raw, data) {
+            deferred.push(item);
+        }
+    }
+    deferred
+}
+
+/// Applies deferred `Bonded:` lines if `CanUseBonded` is active, then emits gear totals.
+pub(super) fn finalize_bonded_items(
+    env: &mut Env,
+    deferred: Vec<DeferredBondedItem>,
+    data: &GameDataBundle,
+) {
+    if deferred.is_empty() {
+        return;
+    }
+    let can_use_bonded = env.db.flag(&["CanUseBonded"], &EvalConfig::default());
+    for mut item in deferred {
+        if can_use_bonded {
+            for (raw_line, body) in &item.bonded_lines {
+                apply_mod_body(env, &item.ctx, raw_line, body, &mut item.locals);
+            }
+        }
+        let base = find_base(data, &item.item);
+        finalize_item(env, &item.slot, &item.item, base, &item.ctx, &item.locals);
     }
 }
 
@@ -147,13 +111,23 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
     };
     let item = read_item(raw);
     let source = format!("Item:{}", item.name);
+    if item.name.contains("Grand Spectrum") {
+        env.db.add_mod(
+            Mod::number("Multiplier:GrandSpectrum", ModType::Base, 1.0).with_source(&source),
+        );
+    }
     let socketed = socketed_effect(&item);
     for line in item
         .active_lines()
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        env.add_line(&line_text(line, socketed), &source);
+        let text = line_text(line, socketed);
+        if let Some(name) = text.trim().strip_prefix("Allocates ") {
+            env.allocates.push(name.trim().to_owned());
+        } else {
+            env.add_line(&text, &source);
+        }
     }
 }
 
@@ -230,10 +204,41 @@ fn hand_condition_for_slot(slot: &str) -> Option<&'static str> {
     }
 }
 
-fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
+fn opposite_ring<'a>(slot: &str, set: &ItemSet, doc: &'a BuildDocument) -> Option<&'a RawItem> {
+    let other_slot = match slot {
+        "Ring 1" => "Ring 2",
+        "Ring 2" => "Ring 1",
+        _ => return None,
+    };
+    let slot_entry = set
+        .slots
+        .iter()
+        .find(|s| s.name == other_slot && s.item_id != 0)?;
+    doc.items.iter().find(|i| i.id == slot_entry.item_id)
+}
+
+fn apply_item(
+    env: &mut Env,
+    set: &ItemSet,
+    doc: &BuildDocument,
+    slot: &str,
+    raw: &RawItem,
+    data: &GameDataBundle,
+) -> Option<DeferredBondedItem> {
     let item = read_item(raw);
+    let source_item = if item.name.contains("Kalandra's Touch") {
+        opposite_ring(slot, set, doc)
+            .map(read_item)
+            .filter(|other| !other.name.contains("Kalandra's Touch"))
+    } else {
+        None
+    };
+    let mod_item = source_item.as_ref().unwrap_or(&item);
     let base = find_base(data, &item);
-    let filled = item.runes.iter().filter(|r| !r.is_empty() && *r != "None");
+    let filled = mod_item
+        .runes
+        .iter()
+        .filter(|r| !r.is_empty() && *r != "None");
     let spirit_source = if item.spirit.is_some() {
         SpiritSource::Header
     } else if base.and_then(|b| b.spirit).is_some() {
@@ -253,14 +258,44 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
         hand_condition: hand_condition_for_slot(slot),
     };
     let mut locals = Locals::default();
-    let socketed = socketed_effect(&item);
-    for line in item
+    let mut bonded_lines = Vec::new();
+    let socketed = socketed_effect(mod_item);
+    for line in mod_item
         .active_lines()
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        apply_line(env, &ctx, &line_text(line, socketed), &mut locals);
+        let text = line_text(line, socketed);
+        if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
+            continue;
+        }
+        if let Some(body) = strip_bonded(&text) {
+            bonded_lines.push((text.clone(), body.to_owned()));
+        } else {
+            apply_line(env, &ctx, &text, &mut locals);
+        }
     }
+    if !bonded_lines.is_empty() {
+        return Some(DeferredBondedItem {
+            slot: slot.to_owned(),
+            item,
+            ctx,
+            locals,
+            bonded_lines,
+        });
+    }
+    finalize_item(env, slot, &item, base, &ctx, &locals);
+    None
+}
+
+fn finalize_item(
+    env: &mut Env,
+    slot: &str,
+    item: &Item,
+    base: Option<&BaseItemDef>,
+    ctx: &ItemContext,
+    locals: &Locals,
+) {
     let spirit_value = item.spirit.or_else(|| {
         base.and_then(|b| b.spirit).map(|bs| {
             let base_spirit = bs + locals.get("Spirit", ModType::Base);
@@ -272,38 +307,16 @@ fn apply_item(env: &mut Env, slot: &str, raw: &RawItem, data: &GameDataBundle) {
         env.db
             .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));
     }
-    let quality = item.quality.unwrap_or(0.0);
-    if let Some(armour) = base.and_then(|b| b.armour.as_ref()) {
-        if armour.block_chance > 0.0 {
-            let local_base = locals.get("BlockChance", ModType::Base);
-            let local_inc = locals.get("BlockChance", ModType::Inc);
-            env.gear.block_chance +=
-                ((armour.block_chance + local_base) * (1.0 + local_inc / 100.0)).floor();
-        }
-        if armour.movement_penalty > 0.0 {
-            env.db.add_mod(
-                Mod::number("MovementSpeed", ModType::Base, -armour.movement_penalty)
-                    .with_tag(ModTag::not_condition("IgnoreMovementPenalties"))
-                    .with_source(&ctx.source),
-            );
-        }
-        add_armour(
+    if let Some(base_def) = base {
+        record_base_equipment(
             env,
             slot,
-            armour.armour_min,
-            armour.evasion_min,
-            armour.energy_shield_min,
-            armour.ward_min,
-            &locals,
-            quality,
+            &ctx.source,
+            base_def,
+            locals,
+            item.quality.unwrap_or(0.0),
+            ctx.hand_condition,
         );
-    } else if let Some(weapon) = base.and_then(|b| b.weapon.as_ref()) {
-        let built = weapon_data(weapon, base.map_or("", |b| &b.item_type), &locals, quality);
-        match ctx.hand_condition {
-            Some("MainHandAttack") => env.gear.weapon = Some(built),
-            Some("OffHandAttack") => env.gear.offhand = Some(built),
-            _ => {}
-        }
     }
 }
 
@@ -331,22 +344,28 @@ fn needs_hand_condition(m: &Mod) -> bool {
         ) && m.flags == ModFlags::ATTACK)
 }
 
-fn route_weapon_or_global(
-    env: &mut Env,
-    ctx: &ItemContext,
-    mut m: Mod,
-    locals: &mut Locals,
-    lower: &str,
-) {
-    if is_local_spirit(&m) {
+fn is_local_item_mod(ctx: &ItemContext, m: &Mod, locals: &mut Locals, lower: &str) -> bool {
+    if is_local_spirit(m) {
         match ctx.spirit_source {
-            SpiritSource::Header => return,
+            SpiritSource::Header => return true,
             SpiritSource::Base => {
-                locals.add(&m);
-                return;
+                locals.add(m);
+                return true;
             }
             SpiritSource::None => {}
         }
+    }
+    if m.name == "NoAttributeRequirements" && m.mod_type == ModType::Flag {
+        locals.no_attr_reqs = true;
+        return true;
+    }
+    if m.name == "AttributeRequirementsConverted" && m.mod_type == ModType::Flag {
+        locals.attr_reqs_converted = true;
+        return true;
+    }
+    if is_local_req(m) {
+        locals.add(m);
+        return true;
     }
     let local_block = m.name == "BlockChance"
         && matches!(m.mod_type, ModType::Base | ModType::Inc)
@@ -355,12 +374,35 @@ fn route_weapon_or_global(
         && m.tags.is_empty()
         && !lower.contains("global")
         && !lower.contains("equipped");
-    let local = (ctx.is_armour && is_local_defence(&m, lower))
+    if (ctx.is_armour && is_local_defence(m, lower))
         || (ctx.is_shield && local_block)
-        || (ctx.is_weapon && is_local_weapon(&m, lower));
-    if local {
-        locals.add(&m);
+        || (ctx.is_weapon && is_local_weapon(m, lower))
+    {
+        locals.add(m);
+        return true;
+    }
+    false
+}
+
+fn route_weapon_or_global(
+    env: &mut Env,
+    ctx: &ItemContext,
+    mut m: Mod,
+    locals: &mut Locals,
+    lower: &str,
+) {
+    if is_local_item_mod(ctx, &m, locals, lower) {
         return;
+    }
+    if ctx.is_weapon
+        && m.name == "Accuracy"
+        && m.mod_type == ModType::Base
+        && m.flags.is_empty()
+        && m.keyword_flags.is_empty()
+        && m.tags.is_empty()
+        && let Some(val) = m.value.as_number()
+    {
+        locals.weapon_accuracy += val;
     }
     if ctx.is_weapon
         && let Some(cond) = ctx.hand_condition
@@ -371,34 +413,52 @@ fn route_weapon_or_global(
     env.db.add_mod(m);
 }
 
-/// Reads one line of an item. Local mods go to `locals`, the rest to the global database.
-fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals) {
+fn strip_bonded(text: &str) -> Option<&str> {
     let trimmed = text.trim();
-    if let Some(name) = trimmed.strip_prefix("Allocates ") {
-        env.allocates.push(name.trim().to_owned());
-        return;
-    }
-    let body = if let Some(rest) = trimmed
+    trimmed
         .strip_prefix("Bonded: ")
         .or_else(|| trimmed.strip_prefix("bonded: "))
-    {
-        if !env.db.flag(&["CanUseBonded"], &EvalConfig::default()) {
-            return;
-        }
-        rest
-    } else {
-        text
-    };
+}
+
+fn apply_mod_body(
+    env: &mut Env,
+    ctx: &ItemContext,
+    raw_line: &str,
+    body: &str,
+    locals: &mut Locals,
+) {
     let result = parse_per_socket(body, &ctx.source, ctx.sockets)
         .unwrap_or_else(|| parse_mod_with_source(body, &ctx.source));
     if !result.is_complete() {
-        env.add_parsed(&result, text);
+        env.add_parsed(&result, raw_line);
         return;
     }
     let lower = body.to_lowercase();
     for m in result.mods {
         route_weapon_or_global(env, ctx, m, locals, &lower);
     }
+}
+
+/// Reads one non-bonded line of an item. Local mods go to `locals`, others to the database.
+fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals) {
+    if let Some(name) = text.trim().strip_prefix("Allocates ") {
+        env.allocates.push(name.trim().to_owned());
+        return;
+    }
+    apply_mod_body(env, ctx, text, text, locals);
+}
+
+fn is_local_req(m: &Mod) -> bool {
+    matches!(
+        m.name.as_str(),
+        "StrRequirement"
+            | "DexRequirement"
+            | "IntRequirement"
+            | "AttributeRequirementsConvertedToStrength"
+            | "AttributeRequirementsConvertedToDexterity"
+            | "AttributeRequirementsConvertedToIntelligence"
+    ) && matches!(m.mod_type, ModType::Base | ModType::Inc)
+        && m.tags.is_empty()
 }
 
 /// Spirit mods on an item with a spirit value are part of that value (`spiritValue` upstream).
@@ -439,107 +499,4 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
                 .iter()
                 .any(|kind| m.name == format!("Local{kind}Damage")));
     is_damage_add || is_phys_inc || is_speed || is_reload_speed || is_crit || is_local_inc
-}
-
-/// Adds the defences of one armour piece (`Item.lua` `armourData`).
-#[expect(clippy::too_many_arguments, reason = "Base stats of one armour piece.")]
-fn add_armour(
-    env: &mut Env,
-    slot: &str,
-    armour: f64,
-    evasion: f64,
-    energy_shield: f64,
-    ward: f64,
-    l: &Locals,
-    quality: f64,
-) {
-    let base = |name: &str| l.get(name, ModType::Base);
-    let inc = |name: &str| l.get(name, ModType::Inc);
-    let defences = inc("Defences");
-    let scale = 1.0 + quality / 100.0;
-    let value = |flat: f64, own: &str, pair_a: &str, pair_b: &str| {
-        let total_base = flat + base(own) + base(pair_a) + base(pair_b);
-        let total_inc = inc(own) + inc(pair_a) + inc(pair_b) + defences;
-        (total_base * (1.0 + total_inc / 100.0) * scale).round()
-    };
-    // `Has +N to <defence> per player level` adds after rounding (`GetArmourDataValue` upstream).
-    let per_level = |name: &str| (base(name) * f64::from(env.level)).round();
-    let defence = SlotDefence {
-        slot: slot.to_owned(),
-        armour: value(
-            armour,
-            "Armour",
-            "ArmourAndEvasion",
-            "ArmourAndEnergyShield",
-        ),
-        evasion: value(
-            evasion,
-            "Evasion",
-            "ArmourAndEvasion",
-            "EvasionAndEnergyShield",
-        ) + per_level("EvasionPerLevel"),
-        energy_shield: value(
-            energy_shield,
-            "EnergyShield",
-            "ArmourAndEnergyShield",
-            "EvasionAndEnergyShield",
-        ) + per_level("EnergyShieldPerLevel"),
-        ward: ((ward + base("Ward")) * (1.0 + (inc("Ward") + defences) / 100.0) * scale).round(),
-    };
-    env.gear.slots.push(defence);
-}
-
-/// Computes the weapon values (`Item.lua` `weaponData`).
-fn weapon_data(
-    base: &pob_data_gen::game_data::WeaponStats,
-    kind: &str,
-    l: &Locals,
-    quality: f64,
-) -> Weapon {
-    let bases = [
-        (base.phys_min, base.phys_max),
-        (base.fire_min, base.fire_max),
-        (base.cold_min, base.cold_max),
-        (base.lightning_min, base.lightning_max),
-        (base.chaos_min, base.chaos_max),
-    ];
-    let local_elemental = l.get("LocalElementalDamage", ModType::Inc);
-    let damage = WEAPON_DAMAGE
-        .iter()
-        .zip(bases)
-        .map(|(kind, (min, max))| {
-            let scale = match *kind {
-                "Physical" => {
-                    (1.0 + l.get("PhysicalDamage", ModType::Inc) / 100.0) * (1.0 + quality / 100.0)
-                }
-                "Chaos" => 1.0,
-                _ => {
-                    1.0 + (l.get(&format!("Local{kind}Damage"), ModType::Inc) + local_elemental)
-                        / 100.0
-                }
-            };
-            let add_min = l.get(&format!("{kind}Min"), ModType::Base);
-            let add_max = l.get(&format!("{kind}Max"), ModType::Base);
-            // Whole numbers, as upstream `round` does.
-            (
-                ((min + add_min) * scale).round(),
-                ((max + add_max) * scale).round(),
-            )
-        })
-        .collect();
-    let crit_base = base.crit_chance_base + l.get("CritChance", ModType::Base);
-    let crit_inc = l.get("CritChance", ModType::Inc);
-    let speed_inc = l.get("Speed", ModType::Inc);
-    let reload_inc = l.get("ReloadSpeed", ModType::Inc) + speed_inc;
-    let reload_time = base
-        .reload_time_base
-        .map(|base_reload| round_to(base_reload / (1.0 + reload_inc / 100.0).max(1e-6), 2));
-    Weapon {
-        kind: kind.to_owned(),
-        damage,
-        crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
-        attack_rate: round_to(base.attack_rate_base * (1.0 + speed_inc / 100.0), 2),
-        range: base.range,
-        reload_time,
-    }
 }

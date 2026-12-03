@@ -1,0 +1,310 @@
+//! Per-hand and offhand shield pass evaluation and dual-wield combination.
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_data_gen::game_data::SkillLevelDef;
+
+use super::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
+use super::mechanics::{
+    ReloadStats, SpeedInput, base_damage, compute_cooldown, crossbow_reload, eval_crit,
+    is_self_cast, round_to, speed,
+};
+use super::skill_cfg::skill_cfg;
+use crate::calc::damage::{self, Damage, Enemy, HitPass};
+use crate::calc::items::Weapon;
+use crate::calc::setup::Env;
+use crate::calc::skill::{MainSkill, SkillSetup};
+
+/// Evaluated offence stats for one weapon/spell hand pass.
+#[derive(Debug, Clone)]
+pub(super) struct HandResult {
+    pub cfg: EvalConfig,
+    pub hits: HitPass,
+    pub acc_hit_chance: f64,
+    pub hit_chance: f64,
+    pub uncapped_acc_hit: Option<f64>,
+    pub speed: f64,
+    pub cast_rate: f64,
+    pub hit_time: f64,
+    pub cooldown: Option<f64>,
+    pub crit_chance: f64,
+    pub crit_multiplier: f64,
+    pub pre_effective_crit: f64,
+    pub pre_effective_crit_multiplier: Option<f64>,
+    pub pre_bifurcate_crit: f64,
+    pub average_hit: f64,
+    pub average_damage: f64,
+    pub dps_multiplier: f64,
+    pub total_dps: f64,
+    pub reload: Option<ReloadStats>,
+    pub base_dmg: Damage,
+    pub summed_dmg: Damage,
+}
+
+pub(super) struct PassContext<'a> {
+    pub env: &'a Env,
+    pub db: &'a ModDB<'a>,
+    pub main: &'a MainSkill<'a>,
+    pub setup: &'a SkillSetup,
+    pub level_def: Option<&'a SkillLevelDef>,
+    pub group_slot: Option<&'a str>,
+    pub enemy: &'a Enemy<'a>,
+    pub action_speed: f64,
+    pub tick_rate: f64,
+    pub is_trap_or_mine: bool,
+}
+
+pub(super) struct CombinedHandStats {
+    pub hit_chance: f64,
+    pub acc_hit_chance: f64,
+    pub speed: f64,
+    pub cast_rate: f64,
+    pub crit_chance: f64,
+    pub crit_multiplier: f64,
+    pub average_hit: f64,
+    pub average_damage: f64,
+    pub total_dps: f64,
+    pub dps_multiplier: f64,
+}
+
+fn eval_hand_speed(
+    ctx: &PassContext<'_>,
+    cfg: &EvalConfig,
+    weapon: Option<&Weapon>,
+) -> (f64, Option<f64>, Option<ReloadStats>) {
+    let repeats = 1.0 + ctx.db.sum(ModType::Base, &["RepeatCount"], cfg);
+    let mut spd = speed(
+        &SpeedInput {
+            skill: ctx.main.skill,
+            weapon,
+            attack_multiplier: ctx.level_def.and_then(|l| l.attack_speed_multiplier),
+            action_speed: ctx.action_speed,
+            tick_rate: ctx.tick_rate,
+            channelled: ctx.setup.types.contains("Channel"),
+            self_cast: is_self_cast(ctx.setup),
+            repeats,
+        },
+        ctx.db,
+        cfg,
+    );
+    let cooldown = compute_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate);
+    if let Some(cd) = cooldown
+        && !ctx.db.flag(&["CooldownDoesNotLimitSkillSpeed"], cfg)
+    {
+        spd = spd.min(repeats / cd);
+    }
+    if !ctx.setup.types.contains("Channel") {
+        spd = spd.min(ctx.tick_rate * repeats);
+    }
+    let reload = crossbow_reload(ctx.db, cfg, weapon, ctx.setup, spd);
+    if let Some(r) = &reload
+        && r.chance_no_consume < 100.0
+    {
+        let total = r.total_firing_time + r.effective_reload_time;
+        if total > 0.0 {
+            spd = r.effective_bolt_count / total;
+        }
+    }
+    (spd, cooldown, reload)
+}
+
+pub(super) fn eval_hand_pass(
+    ctx: &PassContext<'_>,
+    weapon: Option<&Weapon>,
+    hand_cond: Option<&str>,
+) -> HandResult {
+    let cfg = skill_cfg(
+        ctx.main.skill,
+        ctx.setup,
+        weapon,
+        hand_cond,
+        ctx.group_slot.map(str::to_owned),
+    );
+    let is_attack = cfg.flags.contains(ModFlags::ATTACK);
+    let (spd, cooldown, reload) = eval_hand_speed(ctx, &cfg, weapon);
+    let cast_rate = spd;
+    let time = if spd > 0.0 { 1.0 / spd } else { 0.0 };
+
+    let hit_res = if is_attack {
+        attack_hit_chance(ctx.env, ctx.db, &cfg)
+    } else {
+        let enemy_block = enemy_block_chance(ctx.env, ctx.db, &cfg, false);
+        HitChanceResult {
+            acc_hit: 100.0,
+            hit_chance: 100.0 * (1.0 - enemy_block / 100.0),
+            uncapped_acc_hit: None,
+        }
+    };
+    let mut hand_db = ModDB::with_parent(ctx.db);
+    if let Some(uncapped) = hit_res.uncapped_acc_hit
+        && uncapped > 100.0
+    {
+        hand_db.add_mod(Mod::number(
+            "Multiplier:ExcessHitChance",
+            ModType::Base,
+            round_to(uncapped - 100.0, 2),
+        ));
+    }
+    let base_crit = if is_attack {
+        weapon.map_or(0.0, |w| w.crit_chance)
+    } else {
+        ctx.level_def.and_then(|l| l.crit_chance).unwrap_or(0.0)
+    };
+    let crit = eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
+    let (crit_chance, crit_multiplier) = (crit.chance, crit.multiplier);
+    let acc_hit_chance = hit_res.acc_hit;
+    let hit_chance = hit_res.hit_chance;
+
+    let skill_base = base_damage(
+        ctx.db,
+        &cfg,
+        ctx.setup,
+        ctx.level_def.and_then(|l| l.base_multiplier),
+        weapon,
+    );
+    let tables = damage::tables(ctx.db, &cfg);
+    let summed = damage::summed(&skill_base, &tables);
+    let modified = damage::modified(ctx.db, &cfg, &summed);
+    let hits = damage::evaluate_hits(
+        ctx.db,
+        &cfg,
+        ctx.enemy,
+        &modified,
+        crit_multiplier,
+        ctx.is_trap_or_mine,
+    );
+    let average_hit = hits.crit_mitigated * crit_chance / 100.0
+        + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
+    let average_damage = average_hit * hit_chance / 100.0;
+    let dps_multiplier =
+        ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0) * ctx.db.more(&["DPS"], &cfg);
+    let total_dps = average_damage * spd * dps_multiplier;
+
+    HandResult {
+        cfg,
+        hits,
+        acc_hit_chance,
+        hit_chance,
+        uncapped_acc_hit: hit_res.uncapped_acc_hit,
+        speed: spd,
+        cast_rate,
+        hit_time: time,
+        cooldown,
+        crit_chance,
+        crit_multiplier,
+        pre_effective_crit: crit.pre_effective,
+        pre_effective_crit_multiplier: crit.pre_effective_multiplier,
+        pre_bifurcate_crit: crit.pre_bifurcate,
+        average_hit,
+        average_damage,
+        dps_multiplier,
+        total_dps,
+        reload,
+        base_dmg: skill_base,
+        summed_dmg: summed,
+    }
+}
+
+pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) -> CombinedHandStats {
+    if passes.len() == 2 {
+        let (a, b) = (&passes[0], &passes[1]);
+        let spd = if a.speed == 0.0 || b.speed == 0.0 {
+            0.0
+        } else {
+            2.0 / (1.0 / a.speed + 1.0 / b.speed)
+        };
+        let crit = if combines_hits {
+            a.crit_chance + b.crit_chance - a.crit_chance * b.crit_chance / 100.0
+        } else {
+            f64::midpoint(a.crit_chance, b.crit_chance)
+        };
+        let dps_div = if combines_hits { 1.0 } else { 2.0 };
+        return CombinedHandStats {
+            hit_chance: f64::midpoint(a.hit_chance, b.hit_chance),
+            acc_hit_chance: f64::midpoint(a.acc_hit_chance, b.acc_hit_chance),
+            speed: spd,
+            cast_rate: spd,
+            crit_chance: crit,
+            crit_multiplier: f64::midpoint(a.crit_multiplier, b.crit_multiplier),
+            average_hit: (a.average_hit + b.average_hit) / dps_div,
+            average_damage: (a.average_damage + b.average_damage) / dps_div,
+            total_dps: (a.total_dps + b.total_dps) / dps_div,
+            dps_multiplier: (a.dps_multiplier + b.dps_multiplier) / dps_div,
+        };
+    }
+    let a = &passes[0];
+    CombinedHandStats {
+        hit_chance: a.hit_chance,
+        acc_hit_chance: a.acc_hit_chance,
+        speed: a.speed,
+        cast_rate: a.cast_rate,
+        crit_chance: a.crit_chance,
+        crit_multiplier: a.crit_multiplier,
+        average_hit: a.average_hit,
+        average_damage: a.average_damage,
+        total_dps: a.total_dps,
+        dps_multiplier: a.dps_multiplier,
+    }
+}
+
+pub(super) fn shield_weapon(setup: &SkillSetup, level_def: Option<&SkillLevelDef>) -> Weapon {
+    let damage = ["Physical", "Fire", "Cold", "Lightning", "Chaos"]
+        .into_iter()
+        .map(|kind| {
+            let min = setup
+                .data
+                .get(&format!("setOffHand{kind}Min"))
+                .copied()
+                .unwrap_or(0.0);
+            let max = setup
+                .data
+                .get(&format!("setOffHand{kind}Max"))
+                .copied()
+                .unwrap_or(0.0);
+            (min, max)
+        })
+        .collect();
+    let crit_chance = setup
+        .data
+        .get("setOffHandBaseCritChance")
+        .copied()
+        .or_else(|| setup.data.get("CritChance").copied())
+        .or_else(|| level_def.and_then(|l| l.crit_chance))
+        .unwrap_or(0.0);
+    let attack_rate = setup
+        .data
+        .get("setOffHandAttackTime")
+        .or_else(|| setup.data.get("attackTime"))
+        .filter(|ms| **ms > 0.0)
+        .map_or(1.2, |ms| 1000.0 / ms);
+    Weapon {
+        kind: "None".to_owned(),
+        damage,
+        crit_chance,
+        attack_rate,
+        range: 0.0,
+        reload_time: None,
+        accuracy: 0.0,
+    }
+}
+
+pub(super) fn build_hand_passes(
+    ctx: &PassContext<'_>,
+    main_weapon: &Weapon,
+    is_attack: bool,
+    dual_wield: bool,
+    shield_attack: bool,
+) -> Vec<HandResult> {
+    if shield_attack {
+        let shield_w = shield_weapon(ctx.setup, ctx.level_def);
+        return vec![eval_hand_pass(ctx, Some(&shield_w), Some("OffHandAttack"))];
+    }
+    let mut passes = vec![eval_hand_pass(
+        ctx,
+        Some(main_weapon),
+        is_attack.then_some("MainHandAttack"),
+    )];
+    if dual_wield && let Some(offhand) = &ctx.env.gear.offhand {
+        passes.push(eval_hand_pass(ctx, Some(offhand), Some("OffHandAttack")));
+    }
+    passes
+}

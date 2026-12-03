@@ -1,6 +1,6 @@
 //! Character setup (`CalcSetup.lua` upstream): class, level, base constants, and active sets.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
 use pob_core::mod_db::{
@@ -12,6 +12,7 @@ use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 use super::config::ConfigView;
 use super::items::{self, Gear};
+use super::skill;
 use super::{MAX_LEVEL, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
@@ -40,6 +41,15 @@ const DEFAULT_RESIST_PENALTY: f64 = -60.0;
 /// Mana regeneration per mana per second (`ManaRegenBase`): 240% per minute.
 const MANA_REGEN_BASE: f64 = 240.0 / 60.0 / 100.0;
 
+/// Attribute requirement entry of one active skill gem (`requirementsTableGems`).
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct GemRequirement {
+    pub str_req: f64,
+    pub dex_req: f64,
+    pub int_req: f64,
+    pub is_melee: bool,
+}
+
 /// The state that the calculation steps share.
 #[derive(Debug)]
 pub(super) struct Env {
@@ -55,8 +65,14 @@ pub(super) struct Env {
     pub config: ConfigView,
     /// Defences and weapon data of the equipped items.
     pub gear: Gear,
-    /// Names of notables that items allocate (`Allocates <name>`).
+    /// Names of notables or keystones that items allocate (`Allocates <name>`).
     pub allocates: Vec<String>,
+    /// Keystones whose tree node stats have already been merged.
+    pub applied_keystones: BTreeSet<String>,
+    /// Attribute requirements of enabled non-support gems (`requirementsTableGems`).
+    pub gem_reqs: Vec<GemRequirement>,
+    /// Aggregate support gem attribute requirements (`[str, dex, int]`).
+    pub support_gem_reqs: [f64; 3],
     /// Messages about unusable input.
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
@@ -122,6 +138,9 @@ pub(super) fn build_env(
         config: view,
         gear: Gear::default(),
         allocates: Vec::new(),
+        applied_keystones: BTreeSet::new(),
+        gem_reqs: Vec::new(),
+        support_gem_reqs: [0.0; 3],
         warnings: Vec::new(),
         class_id: None,
         misc: constants.map_or_default(|c| c.misc_constants.clone()),
@@ -139,10 +158,114 @@ pub(super) fn build_env(
     }
     seed_base(&mut env, class, constants);
     tree::apply_tree(&mut env, doc, tree_data);
-    items::apply_items(&mut env, doc, data);
+    let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
+    items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, constants);
+    tree::apply_pending_keystones(&mut env, tree_data);
+    apply_gem_info(&mut env, doc, data);
     env
+}
+
+fn gem_stat_requirement(level_req: u32, multi: u32, is_support: bool) -> f64 {
+    if multi == 0 || is_support {
+        return 0.0;
+    }
+    let req = ((5.0 + (f64::from(level_req) - 3.0) * 1.7) * (f64::from(multi) / 100.0).powf(0.9))
+        .round()
+        + 4.0;
+    if req < 8.0 { 0.0 } else { req }
+}
+
+fn count_support_color(def: &pob_data_gen::game_data::GemDef, counts: &mut [u32; 3]) {
+    if def.req_str > 0 && def.req_str >= def.req_dex && def.req_str >= def.req_int {
+        counts[0] += 1;
+    } else if def.req_dex > 0 && def.req_dex >= def.req_int {
+        counts[1] += 1;
+    } else if def.req_int > 0 {
+        counts[2] += 1;
+    }
+}
+
+fn collect_gem_req(
+    env: &mut Env,
+    gem: &pob_core::build_xml::GemSpec,
+    def: &pob_data_gen::game_data::GemDef,
+    sk: Option<&pob_data_gen::game_data::SkillDef>,
+) {
+    let lvl_req = sk
+        .and_then(|s| skill::level_def(s, gem.level.unwrap_or(1)))
+        .map_or(1, |l| l.level_requirement);
+    let is_melee = def.tags.iter().any(|t| t == "melee")
+        || sk.is_some_and(|s| s.skill_types.iter().any(|t| t == "Melee"));
+    let str_req = gem_stat_requirement(lvl_req, def.req_str, false);
+    let dex_req = gem_stat_requirement(lvl_req, def.req_dex, false);
+    let int_req = gem_stat_requirement(lvl_req, def.req_int, false);
+    if str_req > 0.0 || dex_req > 0.0 || int_req > 0.0 {
+        env.gem_reqs.push(GemRequirement {
+            str_req,
+            dex_req,
+            int_req,
+            is_melee,
+        });
+    }
+}
+
+fn record_group_gems(
+    env: &mut Env,
+    data: &GameDataBundle,
+    group: &pob_core::build_xml::SkillGroup,
+    counts: &mut [u32; 3],
+) {
+    for gem in group.gems.iter().filter(|g| g.enabled) {
+        let Some(def) = skill::gem_def(data, gem) else {
+            continue;
+        };
+        if group.enabled && def.is_support {
+            count_support_color(def, counts);
+        } else if !def.is_support && group.source.is_none() {
+            collect_gem_req(env, gem, def, skill::gem_skill(data, gem));
+        }
+    }
+}
+
+fn apply_gem_info(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
+    let Some(set) = skill::active_skill_set(doc) else {
+        return;
+    };
+    let main_idx = usize::try_from(doc.meta.main_socket_group)
+        .ok()
+        .and_then(|v| v.checked_sub(1));
+    let mut counts = [0_u32; 3];
+    for (idx, group) in set.groups.iter().enumerate() {
+        if group.enabled || Some(idx) == main_idx {
+            record_group_gems(env, data, group, &mut counts);
+        }
+    }
+    let [red, green, blue] = counts;
+    env.db
+        .state
+        .set_multiplier("RedSupportGems", f64::from(red));
+    env.db
+        .state
+        .set_multiplier("GreenSupportGems", f64::from(green));
+    env.db
+        .state
+        .set_multiplier("BlueSupportGems", f64::from(blue));
+    env.support_gem_reqs = counts.map(|c| f64::from(c * 5));
+    if red > green && red > blue {
+        env.db
+            .state
+            .set_condition("MajorityRedSocketedSupports", true);
+    } else if green > red && green > blue {
+        env.db
+            .state
+            .set_condition("MajorityGreenSocketedSupports", true);
+    } else if blue > red && blue > green {
+        env.db
+            .state
+            .set_condition("MajorityBlueSocketedSupports", true);
+    }
 }
 
 /// Returns the item set that the build marks active, or the first set.

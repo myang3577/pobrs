@@ -97,31 +97,31 @@ fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -> BTreeSet<
 
 fn attack_or_cast_flags(skill_flags: &BTreeSet<String>, weapon: Option<&Weapon>) -> ModFlags {
     let has = |f: &str| skill_flags.contains(f);
-    if has("attack") || has("nonWeaponAttack") {
-        let mut flags = ModFlags::ATTACK;
-        if has("nonWeaponAttack") {
-            return flags;
+    if !has("attack") && !has("nonWeaponAttack") {
+        if has("thorns") {
+            return ModFlags::THORNS;
         }
-        if has("unarmed") {
-            return flags | ModFlags::UNARMED;
-        }
-        if let Some(w) = weapon {
-            flags |= if w.kind == "None" {
-                ModFlags::UNARMED
-            } else {
-                ModFlags::WEAPON | weapon_flags(&w.kind)
-            };
-        }
+        return if has("spell") {
+            ModFlags::CAST | ModFlags::SPELL
+        } else {
+            ModFlags::CAST
+        };
+    }
+    let mut flags = ModFlags::ATTACK;
+    if has("nonWeaponAttack") || has("shieldAttack") {
         return flags;
     }
-    if has("thorns") {
-        return ModFlags::THORNS;
+    if has("unarmed") {
+        return flags | ModFlags::UNARMED;
     }
-    if has("spell") {
-        ModFlags::CAST | ModFlags::SPELL
-    } else {
-        ModFlags::CAST
+    if let Some(w) = weapon {
+        flags |= if w.kind == "None" {
+            ModFlags::UNARMED
+        } else {
+            ModFlags::WEAPON | weapon_flags(&w.kind)
+        };
     }
+    flags
 }
 
 fn mod_flags_from_skill_flags(skill_flags: &BTreeSet<String>, weapon: Option<&Weapon>) -> ModFlags {
