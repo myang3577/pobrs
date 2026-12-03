@@ -437,6 +437,7 @@ local function encode_skill(id, skill)
 		{ "stat_sets", encode_stat_sets(skill) },
 		{ "base_mods", base_mods_json(skill) },
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
+		{ "part_count", skill.parts and tostring(#skill.parts) or nil },
 	})
 end
 

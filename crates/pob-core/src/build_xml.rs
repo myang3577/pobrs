@@ -271,6 +271,9 @@ pub struct GemSpec {
     pub enable_global1: bool,
     /// Second global-effect toggle (`enableGlobal2`). Defaults to false; new gems set it to true.
     pub enable_global2: bool,
+    /// Selected part of a multi-part skill (`skillPart`, `PoE` 1).
+    #[serde(default)]
+    pub skill_part: Option<u32>,
     /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
     #[serde(default)]
     pub stat_set_indexes: BTreeMap<String, u32>,

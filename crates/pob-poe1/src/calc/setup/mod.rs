@@ -14,7 +14,7 @@ use std::collections::HashSet;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -100,6 +100,19 @@ fn node_mods(node: &TreeNode, replaced: Option<&NodeOverride>) -> Vec<Mod> {
         return Vec::new();
     }
     parse_stats_strings(&node.stats, &source)
+}
+
+/// True when an allocated node grants the `Ring 3` slot (`CalcSetup.lua:825`).
+fn tree_allows_third_ring(tree: &PassiveTreeData, spec: &TreeSpec) -> bool {
+    spec.nodes
+        .iter()
+        .filter_map(|id| tree.node(*id))
+        .any(|node| {
+            let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+            node_mods(node, replaced)
+                .iter()
+                .any(|m| m.name == "AdditionalRingSlot")
+        })
 }
 
 /// Adds the modifiers of the allocated nodes, changed by the jewels with a radius.
@@ -377,20 +390,24 @@ pub(super) fn build_env<'a>(
         ..ParseOptions::default()
     };
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
-    let granted =
-        cluster::granted_nodes(doc, spec, tree, &class.name, &options, ignore_jewel_limits);
-    let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits, &granted);
-    let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
-    add_nodes(&mut db, tree, spec, radius, &conquests, data);
-    add_masteries(&mut db, tree, spec);
-    add_tree_multipliers(&mut db, tree, spec);
-    let allow_ring3 = db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
+    // The extra ring slot comes from the tree, so it is known before the items are processed.
+    let allow_ring3 = tree_allows_third_ring(tree, spec);
     let mut item_entries: Vec<_> = gear::equipped(doc, spec, &options, ignore_jewel_limits)
         .into_iter()
         .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
         .map(|(slot, raw)| gear::process(&slot, raw, data, &options))
         .collect();
     item_entries = gear::filter_abyssal(item_entries);
+    let granted = cluster::granted_nodes(
+        tree,
+        &class.name,
+        item_entries.iter().map(|(_, parsed, _)| parsed),
+    );
+    let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits, &granted);
+    let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
+    add_nodes(&mut db, tree, spec, radius, &conquests, data);
+    add_masteries(&mut db, tree, spec);
+    add_tree_multipliers(&mut db, tree, spec);
     let adorned_inc: f64 = item_entries
         .iter()
         .flat_map(|(_, _, mods)| mods)

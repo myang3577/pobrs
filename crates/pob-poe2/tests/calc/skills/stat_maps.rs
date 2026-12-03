@@ -191,6 +191,7 @@ fn active_skill(
         stat_sets,
         base_mods: Vec::new(),
         plus_version_of: None,
+        part_count: 0,
     }
 }
 

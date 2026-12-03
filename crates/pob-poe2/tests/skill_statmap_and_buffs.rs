@@ -127,6 +127,7 @@ fn make_skill(
         stat_sets,
         base_mods: Vec::new(),
         plus_version_of: None,
+        part_count: 0,
     }
 }
 
@@ -350,6 +351,7 @@ fn gem_entry(skill_id: &str, quality: u32) -> GemSpec {
         count: 1,
         enable_global1: true,
         enable_global2: true,
+        skill_part: None,
         stat_set_indexes: BTreeMap::new(),
     }
 }

@@ -86,6 +86,7 @@ fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         count: parse_or(node, "count", 1)?,
         enable_global1: flag(node, "enableGlobal1", true),
         enable_global2: flag(node, "enableGlobal2", false),
+        skill_part: parse(node, "skillPart")?,
         stat_set_indexes: read_stat_set_indexes(node)?,
     })
 }
@@ -106,6 +107,21 @@ fn read_stat_set_indexes(node: Node<'_, '_>) -> Result<BTreeMap<String, u32>, Bu
 #[cfg(test)]
 mod tests {
     use crate::build_xml::BuildDocument;
+
+    #[test]
+    fn parses_gem_skill_part() -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build level="1"/><Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true">
+                  <Gem nameSpec="Tornado" skillId="TornadoAlt" level="20" skillPart="3"/>
+                  <Gem nameSpec="Frost" level="17"/>
+                </Skill></SkillSet></Skills></PathOfBuilding>"#,
+        )?;
+        let gems = &doc.skill_sets[0].groups[0].gems;
+        assert_eq!(gems[0].skill_part, Some(3));
+        assert_eq!(gems[1].skill_part, None);
+        Ok(())
+    }
 
     #[test]
     fn parses_gem_corrupt_level_attribute() -> Result<(), Box<dyn std::error::Error>> {

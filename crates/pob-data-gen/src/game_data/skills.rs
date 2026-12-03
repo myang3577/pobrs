@@ -178,4 +178,16 @@ pub struct SkillDef {
     /// (for example an Awakened support) replaces when both apply to a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plus_version_of: Option<String>,
+    /// Number of upstream `parts` (`PoE 1` multi-part skills such as Tornado). Zero when the skill
+    /// has no `parts` table.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub part_count: u32,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the serde `skip_serializing_if` predicate takes a reference"
+)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
