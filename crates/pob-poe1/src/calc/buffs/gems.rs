@@ -84,8 +84,9 @@ pub(in crate::calc) struct GemGroup<'a> {
     /// Whether an item or other generated source granted the group.
     pub(in crate::calc) from_source: bool,
     pub(in crate::calc) actives: Vec<GemEffect<'a>>,
-    /// 1-based position in the group of each entry of `actives`.
-    pub(in crate::calc) active_sockets: Vec<u32>,
+    /// Gem names in socket order, including disabled gems. The curse priority reads the socket
+    /// of the gem with the name of the curse.
+    pub(in crate::calc) gem_names: Vec<String>,
     pub(in crate::calc) supports: Vec<GemEffect<'a>>,
 }
 
@@ -218,6 +219,15 @@ fn imbued_supports<'a>(data: &'a GameDataBundle, name: Option<&str>) -> Vec<GemE
         .collect()
 }
 
+/// Name of the gem of a socket (`gemData.name`), or the name of the gem spec.
+fn gem_name<'a>(data: &'a GameDataBundle, spec: &'a GemSpec) -> &'a str {
+    spec.gem_id
+        .as_deref()
+        .and_then(|id| data.gem_by_id(id))
+        .or_else(|| data.gem_by_name(&spec.name_spec))
+        .map_or(spec.name_spec.as_str(), |gem| gem.name.as_str())
+}
+
 fn collect_group<'a>(
     doc: &pob_core::build_xml::BuildDocument,
     group: &SkillGroup,
@@ -230,6 +240,11 @@ fn collect_group<'a>(
         from_source: group.source.is_some(),
         ..GemGroup::default()
     };
+    out.gem_names = group
+        .gems
+        .iter()
+        .map(|spec| gem_name(data, spec).to_owned())
+        .collect();
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
         let socket_quality = socket_quality::bonus(doc, data, db, group, index);
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
@@ -248,8 +263,6 @@ fn collect_group<'a>(
                 out.supports.push(effect);
             } else {
                 out.actives.push(effect);
-                out.active_sockets
-                    .push(u32::try_from(index + 1).unwrap_or(u32::MAX));
             }
         }
     }

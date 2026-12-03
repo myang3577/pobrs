@@ -6,11 +6,13 @@
 mod items;
 mod runes;
 mod skills;
+mod timeless;
+mod timeless_lut;
 mod uniques;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
@@ -20,6 +22,8 @@ pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
+pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
+pub use timeless_lut::TimelessLuts;
 pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
@@ -34,6 +38,10 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     #[serde(default)]
     uniques: Vec<UniqueItemDef>,
+    #[serde(default)]
+    legion: LegionData,
+    #[serde(default)]
+    timeless_index: TimelessIndex,
 }
 
 /// Normalized base item, gem, and skill data for one game.
@@ -56,6 +64,16 @@ pub struct GameDataBundle {
     /// Unique items as item text. Empty when the bundle has no unique data.
     #[serde(default)]
     pub uniques: Vec<UniqueItemDef>,
+    /// Timeless jewel passives. Empty when the bundle has no Legion data.
+    #[serde(default)]
+    pub legion: LegionData,
+    /// Passive positions in the timeless jewel lookup tables.
+    #[serde(default)]
+    pub timeless_index: TimelessIndex,
+    /// Lookup tables of the timeless jewels. Set by [`GameDataBundle::from_path`] from the
+    /// `timeless` directory next to the bundle file.
+    #[serde(skip)]
+    pub timeless: TimelessLuts,
     #[serde(skip)]
     base_index: HashMap<String, usize>,
     #[serde(skip)]
@@ -133,6 +151,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             skills: raw.skills,
             runes: raw.runes,
             uniques: raw.uniques,
+            legion: raw.legion,
+            timeless_index: raw.timeless_index,
+            timeless: TimelessLuts::default(),
             base_index,
             gem_name_index,
             gem_id_index,
@@ -152,8 +173,41 @@ impl GameDataBundle {
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
-        serde_json::from_slice(&bytes)
-            .map_err(|err| format!("invalid game data in {}: {err}", path.display()))
+        let mut bundle: Self = serde_json::from_slice(&bytes)
+            .map_err(|err| format!("invalid game data in {}: {err}", path.display()))?;
+        if let Some(dir) = path.parent() {
+            bundle.timeless = TimelessLuts::new(dir.join("timeless"));
+        }
+        Ok(bundle)
+    }
+
+    /// Sets the directory of the timeless jewel lookup tables.
+    #[must_use]
+    pub fn with_timeless_dir(mut self, dir: PathBuf) -> Self {
+        self.timeless = TimelessLuts::new(dir);
+        self
+    }
+
+    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
+    /// empty list when the seed is out of range or the lookup tables are not available. Ids
+    /// below the number of additions are additions. Higher ids substitute the passive. For
+    /// Glorious Vanity the list is the whole entry, with rolls after the ids.
+    #[must_use]
+    pub fn timeless_lookup(&self, jewel_type: u8, seed: u32, node_id: u32) -> Vec<u32> {
+        let entry = self
+            .timeless
+            .lookup(&self.timeless_index, jewel_type, seed, node_id);
+        let mut values: Vec<u32> = entry.into_iter().map(u32::from).collect();
+        let converted = match (jewel_type, values.len()) {
+            (1, 2 | 3) => 1,
+            (1, 6 | 8) => values.len() / 2,
+            (1, _) => 0,
+            _ => values.len(),
+        };
+        for value in values.iter_mut().take(converted) {
+            *value = self.timeless_index.global_id(jewel_type, *value);
+        }
+        values
     }
 
     /// Returns the base item with the given name.

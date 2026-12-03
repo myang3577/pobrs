@@ -1,7 +1,7 @@
 //! `PoE` 1 headless calculation pipeline.
 //!
 //! Follows `CalcSetup`, `CalcPerform`, `CalcDefence`, and `CalcOffence` in `PathOfBuilding`.
-//! Known gaps: minions, threshold and timeless radius jewels, cluster jewels, damage over time,
+//! Known gaps: minions, threshold radius jewels, Abyss timeless jewels, damage over time,
 //! ailments,
 //! dual-wielding weapon alternation, enemy modifier lists (curses, exposure),
 //! and the iterative `TotalEHP` pools (only life, energy

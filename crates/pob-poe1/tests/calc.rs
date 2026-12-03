@@ -19,6 +19,7 @@ mod calc {
         mod radius_effects;
         mod radius_jewels;
         mod skills;
+        mod timeless_jewels;
         mod wave10;
         mod wave11;
         mod wave12;
