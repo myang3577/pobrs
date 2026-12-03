@@ -22,8 +22,12 @@ fn belt() -> Value {
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false })
 }
 
-fn charm_items(charm_active: bool, with_onslaught: bool) -> String {
-    let grant = if with_onslaught { "\nOnslaught" } else { "" };
+fn charm_items(charm_active: bool, charm_line: &str) -> String {
+    let grant = if charm_line.is_empty() {
+        String::new()
+    } else {
+        format!("\n{charm_line}")
+    };
     format!(
         "<Items activeItemSet=\"1\">\
          <Item id=\"1\">Rarity: NORMAL\nPlate Belt\nHas 2 Charm Slots</Item>\
@@ -38,8 +42,8 @@ fn charm_items(charm_active: bool, with_onslaught: bool) -> String {
 #[test]
 fn charm_buffs_are_merged_before_onslaught() -> Result<(), String> {
     let bases = json!([belt(), silver_charm(), life_flask()]);
-    let speed = |active, onslaught| -> Result<f64, String> {
-        let items = charm_items(active, onslaught);
+    let speed = |active, onslaught: bool| -> Result<f64, String> {
+        let items = charm_items(active, if onslaught { "Onslaught" } else { "" });
         num(
             &eval_build(&json!([]), &bases, &items, "", "")?,
             "MovementSpeedMod",
@@ -50,6 +54,32 @@ fn charm_buffs_are_merged_before_onslaught() -> Result<(), String> {
     assert!((speed(true, true)? - 1.1).abs() < 1e-9);
     assert!((speed(false, true)? - 1.0).abs() < 1e-9);
     assert!((speed(true, false)? - 1.0).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn item_rarity_is_read_before_charm_buffs() -> Result<(), String> {
+    let bases = json!([belt(), silver_charm(), life_flask()]);
+    let rarity = |active| -> Result<f64, String> {
+        let items = charm_items(active, "30% increased Rarity of Items found");
+        num(
+            &eval_build(&json!([]), &bases, &items, "", "")?,
+            "EffectiveLootRarityMod",
+        )
+    };
+    // `CalcPerform.lua:1450` reads the increased item rarity before it merges the charm buffs.
+    assert!((rarity(true)? - 1.0).abs() < 1e-9);
+    assert!((rarity(false)? - 1.0).abs() < 1e-9);
+    // The same line on the belt counts, so the parser reads the line.
+    let belt_items = charm_items(false, "").replace(
+        "Plate Belt\nHas 2",
+        "Plate Belt\n30% increased Rarity of Items found\nHas 2",
+    );
+    let belt_rarity = num(
+        &eval_build(&json!([]), &bases, &belt_items, "", "")?,
+        "EffectiveLootRarityMod",
+    )?;
+    assert!((belt_rarity - 1.3).abs() < 1e-9);
     Ok(())
 }
 

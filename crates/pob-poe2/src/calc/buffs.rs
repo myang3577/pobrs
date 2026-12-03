@@ -12,6 +12,7 @@ use crate::mod_parser::with_requirement_types;
 
 use super::config;
 use super::setup::Env;
+use super::skill::presence;
 use super::skill::{self, GlobalMod};
 
 /// Buffs collected across enabled skill groups, keyed by buff name.
@@ -24,6 +25,7 @@ struct BuffCollector {
     curses: BTreeMap<String, Vec<Mod>>,
     marks: BTreeMap<String, Vec<Mod>>,
     debuffs: BTreeMap<String, Vec<Mod>>,
+    minions: presence::MinionLimits,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -221,12 +223,13 @@ fn collect_skill(
     collector: &mut BuffCollector,
 ) {
     let (setup, _) = build_skill_for_group(env, effect, gem, group_gems, data, constants, true);
-    if setup.global_mods.is_empty() {
-        return;
-    }
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
+    presence::collect_minion_limits(env, &skill_db, &cfg, &mut collector.minions);
+    if setup.global_mods.is_empty() {
+        return;
+    }
     if setup.types.contains("Herald") {
         collector.heralds.insert(effect.name.clone());
     }
@@ -416,6 +419,7 @@ pub(in crate::calc) fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
 }
 
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
+    presence::apply_minion_limits(env, collector.minions);
     for mods in collector.by_name.into_values() {
         env.db.add_list(&mods);
     }
@@ -475,7 +479,8 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
         if !applied_marks.is_empty() {
             env.enemy_db.state.set_condition("Marked", true);
         }
-        for mods in applied_curses.into_iter().chain(applied_marks) {
+        for mut mods in applied_curses.into_iter().chain(applied_marks) {
+            presence::resolve_player_multipliers(env, &mut mods);
             env.enemy_db.add_list(&mods);
         }
     }

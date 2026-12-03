@@ -34,6 +34,17 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("if you haven't been hit", "BeenHitRecently", true),
     ("while moving", "Moving", false),
     ("while shapeshifted", "Shapeshifted", false),
+    ("while channelling", "Channelling", false),
+    (
+        "if you've dodge rolled recently",
+        "DodgeRolledRecently",
+        false,
+    ),
+    (
+        "if you have shapeshifted to human form recently",
+        "ShapeshiftToHuman",
+        false,
+    ),
     ("at close range", "AtCloseRange", false),
     ("while holding a shield", "UsingShield", false),
     ("while holding a focus", "UsingFocus", false),

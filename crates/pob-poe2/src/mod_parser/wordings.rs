@@ -23,6 +23,9 @@ fn parse_chill_effect(lower: &str) -> Option<ParseResult> {
             Mod::flag("ChillCanStack"),
             Mod::new("ChillStacksMax", ModType::Override, ModValue::Number(2.0)),
         ],
+        "arcane surge grants more life regeneration rate instead of mana regeneration rate" => {
+            vec![Mod::flag("ArcaneSurgeLifeRegen")]
+        }
         "enemies chilled by your hits have damage taken increased by chill effect"
         | "enemies chilled by your hits increase damage taken by chill magnitude" => {
             vec![Mod::flag("ChillEffectIncDamageTaken")]
@@ -49,6 +52,60 @@ fn parse_blind_effect(lower: &str) -> Option<ParseResult> {
         ModType::List,
         ModValue::ListEntry(entry),
     )]))
+}
+
+/// Parses `enemies in your presence have [fire|cold|lightning] exposure` (`ModParser.lua:3448`,
+/// `4376`). The exposure is 20 and counts the enemy as in the presence of the player.
+fn parse_presence_exposure(lower: &str) -> Option<ParseResult> {
+    let kind = lower
+        .strip_prefix("enemies in your presence have ")?
+        .strip_suffix("exposure")?
+        .trim();
+    let elements: &[&str] = match kind {
+        "" => &["Fire", "Cold", "Lightning"],
+        "fire" => &["Fire"],
+        "cold" => &["Cold"],
+        "lightning" => &["Lightning"],
+        _ => return None,
+    };
+    Some(parsed(
+        elements
+            .iter()
+            .map(|element| {
+                let inner = BTreeMap::from([
+                    (
+                        "name".to_owned(),
+                        ModValue::Text(format!("{element}Exposure")),
+                    ),
+                    ("type".to_owned(), ModValue::Text("BASE".to_owned())),
+                    ("value".to_owned(), ModValue::Number(20.0)),
+                ]);
+                let entry = BTreeMap::from([("mod".to_owned(), ModValue::ListEntry(inner))]);
+                Mod::new("EnemyModifier", ModType::List, ModValue::ListEntry(entry))
+            })
+            .collect(),
+    ))
+}
+
+/// Parses `#% of [spell] mana cost[s] converted to life cost[s]` (`ModParser.lua:221-222`).
+fn parse_mana_cost_converted_to_life(lower: &str) -> Option<ParseResult> {
+    let (num, rest) = lower.split_once("% of ")?;
+    let mut hybrid = Mod::number(
+        "HybridManaAndLifeCost_Life",
+        ModType::Base,
+        num.parse().ok()?,
+    );
+    match rest {
+        "spell mana cost converted to life cost" => {
+            hybrid = hybrid.with_tag(ModTag::SkillType {
+                skill_type: skill_type_id("Spell"),
+                neg: false,
+            });
+        }
+        "skill mana costs converted to life costs" => {}
+        _ => return None,
+    }
+    Some(parsed(vec![hybrid]))
 }
 
 /// Parses the Unleash seal wordings (`ModParser.lua:6097-6098`).
@@ -364,6 +421,8 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
         .or_else(|| parse_close_range_accuracy(lower))
         .or_else(|| parse_blind_effect(lower))
+        .or_else(|| parse_presence_exposure(lower))
+        .or_else(|| parse_mana_cost_converted_to_life(lower))
         .or_else(|| parse_seals(lower))
         .or_else(|| parse_debuff_expiration(lower))
         .or_else(|| parse_extra_passive_points(lower))

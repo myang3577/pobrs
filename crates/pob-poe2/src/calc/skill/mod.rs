@@ -2,6 +2,7 @@
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
 mod forms;
+pub(super) mod presence;
 mod supports;
 pub(super) mod totems;
 

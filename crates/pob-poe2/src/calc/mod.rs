@@ -77,10 +77,11 @@ fn calculate(
     config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
+    // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
+    config::apply_enemy_modifiers(&mut env);
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
-    config::apply_enemy_modifiers(&mut env);
     offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     config::calculate_charges(&mut env, &mut out, false);
     defence::calculate(&mut env, doc, data, constants, &mut out);

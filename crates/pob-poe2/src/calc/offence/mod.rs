@@ -195,7 +195,6 @@ fn evaluate_skill(
     let (mut base_db, setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
     let level_def = skill::level_def(main.skill, level);
-    let is_trap_or_mine = is_trap_or_mine(&setup);
     let enemy = build_enemy(env, constants);
 
     let mh_cfg = skill_cfg(
@@ -207,6 +206,7 @@ fn evaluate_skill(
         group_slot.map(str::to_owned),
     );
     let is_totem = skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
+    costs::publish_life_cost(&mut base_db, &mh_cfg, level_def.map(|l| &l.cost));
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
     let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
@@ -230,7 +230,7 @@ fn evaluate_skill(
         enemy: &enemy,
         action_speed,
         tick_rate: env.misc("ServerTickRate", SERVER_TICK_RATE),
-        is_trap_or_mine,
+        is_trap_or_mine: is_trap_or_mine(&setup),
     };
     let passes = build_hand_passes(&pass_ctx, main_weapon, is_attack, dual_wield, shield_attack);
     let (combines_hits, show_average) = average_flags(&setup, &passes[0]);
@@ -404,6 +404,9 @@ pub(super) fn apply_main_skill_hit_conditions(
             env.db.state.set_condition("AttackedRecently", true);
         } else if has("spell") {
             env.db.state.set_condition("CastSpellRecently", true);
+        }
+        if setup.types.contains("Channel") {
+            env.db.state.set_condition("Channelling", true);
         }
     }
     if has("hit") && !has("trap") && !has("mine") && !has("totem") {
