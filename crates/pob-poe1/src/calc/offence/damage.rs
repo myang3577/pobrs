@@ -1,6 +1,6 @@
 //! Hit damage of the main skill (`calcDamage` and the hit loop of `CalcOffence.lua`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::conversion::ConversionTable;
 use super::mitigation;
@@ -161,6 +161,7 @@ fn eval_hit_pass(
     hit_scale: f64,
     out: &mut Poe1CalcOutput,
 ) -> (f64, f64) {
+    let can_hit = base_calc.cfg.flags.contains(ModFlags::HIT);
     let mut pass_cfg = base_calc.cfg.clone();
     pass_cfg
         .conditions
@@ -179,13 +180,15 @@ fn eval_hit_pass(
     let mut total = 0.0;
     let mut phys_raw = 0.0;
     for (index, kind) in DAMAGE_TYPES.iter().enumerate() {
-        if base_calc
-            .db
-            .flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &pass_cfg)
-        {
-            continue;
-        }
-        let (average, raw_avg) = type_average(&calc, env, index, crit_mult, hit_scale);
+        let blocked = !can_hit
+            || base_calc
+                .db
+                .flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &pass_cfg);
+        let (average, raw_avg) = if blocked {
+            (0.0, 0.0)
+        } else {
+            type_average(&calc, env, index, crit_mult, hit_scale)
+        };
         out.set(&format!("{kind}{key}"), average);
         if *kind == "Physical" {
             phys_raw = raw_avg;
@@ -204,6 +207,17 @@ pub(super) fn average_hit(
     (crit, crit_mult): (f64, f64),
     out: &mut Poe1CalcOutput,
 ) -> f64 {
+    if !cfg.flags.contains(ModFlags::HIT) {
+        for kind in DAMAGE_TYPES {
+            out.set(&format!("{kind}CritAverage"), 0.0);
+            out.set(&format!("{kind}HitAverage"), 0.0);
+        }
+        out.set("impaleStoredHitAvg", 0.0);
+        return 0.0;
+    }
+    if !cfg.flags.contains(ModFlags::HIT) {
+        return 0.0;
+    }
     let table = ConversionTable::build(db, cfg);
     let mut base = [(0.0, 0.0); 5];
     for (index, slot) in base.iter_mut().enumerate() {

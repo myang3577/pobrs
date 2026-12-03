@@ -7,6 +7,7 @@ use pob_core::mod_db::{Mod, ModTag, ModType, ModValue, SocketedInTag};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 use super::buffs::same_mod_params;
+use super::cluster;
 use super::modlib::{round, scale_mod_in_place};
 use super::weapon::{self, WeaponData};
 use crate::item::{
@@ -121,8 +122,16 @@ pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
 /// Resolves the active modifier lines of an item into parsed modifiers.
 pub(super) fn item_mods_for(item: &ParsedItem, parser: &mut ModParser, source: &str) -> Vec<Mod> {
     let mut mods = Vec::new();
+    let is_cluster = cluster::is_cluster_jewel(item);
     for (text, unscalable) in active_item_entries(item) {
-        for mut m in parser.parse(&text).with_source(source).mods {
+        if is_cluster && cluster::is_descriptor_line(&text) {
+            continue;
+        }
+        let result = parser.parse(&text);
+        if is_cluster && !result.is_complete() {
+            continue;
+        }
+        for mut m in result.with_source(source).mods {
             if unscalable {
                 m = m.with_tag(ModTag::Unscalable);
             }
@@ -342,7 +351,11 @@ pub(super) fn apply_jewel_scaling(
     let scale = (1.0 + adorned_inc / 100.0).max(0.0);
     for (slot_item, parsed, mods) in entries {
         let is_tree_jewel = slot_item.slot.starts_with("Jewel ");
-        if is_tree_jewel && parsed.rarity == ItemRarity::Magic && parsed.corrupted {
+        if is_tree_jewel
+            && !cluster::is_cluster_jewel(parsed)
+            && parsed.rarity == ItemRarity::Magic
+            && parsed.corrupted
+        {
             let mut merged = merge_jewel_mods(std::mem::take(mods));
             for m in &mut merged {
                 scale_mod_in_place(m, scale);

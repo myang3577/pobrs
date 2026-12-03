@@ -346,7 +346,9 @@ fn calc_poison(
     state: &HitState<'_>,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
-    if (chances.poison_hit + chances.poison_crit + chances.chaos_poison) <= 0.0 {
+    if (chances.poison_hit + chances.poison_crit + chances.chaos_poison) <= 0.0
+        || db.flag(&["DealNoChaos", "DealNoDamage"], cfg)
+    {
         return 0.0;
     }
     let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::POISON | KeywordFlags::CHAOS_DOT, false);

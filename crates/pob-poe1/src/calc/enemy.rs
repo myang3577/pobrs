@@ -81,7 +81,6 @@ pub(super) struct Enemy {
     pub(super) damage_mult: f64,
     resist: [f64; 4],
     max_resist: [f64; 4],
-    penetration: [f64; 3],
     /// Enemy penetration of player resistances (`enemy<Type>Pen`).
     player_pen: [f64; 4],
 }
@@ -238,9 +237,6 @@ impl Enemy {
                     .unwrap_or(ENEMY_MAX_RESIST)
                     .clamp(ENEMY_MAX_RESIST, MAX_RESIST_CAP)
             };
-            if let Some(slot) = enemy.penetration.get_mut(i) {
-                *slot = config.number(&format!("enemy{kind}Pen")).unwrap_or(0.0);
-            }
             let def_pen = defaults.as_ref().map_or(0.0, |d| d.player_pen[i]);
             enemy.player_pen[i] = config.number(&format!("enemy{kind}Pen")).unwrap_or(def_pen);
         }
@@ -300,14 +296,6 @@ impl Enemy {
     pub(super) fn resist(&self, kind: &str, floor: f64) -> f64 {
         let i = Self::index(kind);
         self.resist[i].min(self.max_resist[i]).max(floor)
-    }
-
-    /// Configured penetration of an element, applied through `<Element>Penetration`.
-    pub(super) fn penetration(&self, kind: &str) -> f64 {
-        self.penetration
-            .get(Self::index(kind))
-            .copied()
-            .unwrap_or(0.0)
     }
 }
 
