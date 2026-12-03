@@ -138,12 +138,15 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     out.set(
         "LootRarityMagicEnemies",
         if magic_rar > 0.0 {
-            magic_rar + inc(env, "LootRarity")
+            magic_rar + env.loot_rarity_inc
         } else {
             0.0
         },
     );
-    out.set("EffectiveLootRarityMod", modifier(env, &["LootRarity"]));
+    out.set(
+        "EffectiveLootRarityMod",
+        (1.0 + env.loot_rarity_inc / 100.0) * env.db.more(&["LootRarity"], &cfg()),
+    );
 }
 
 /// Chill stacks on the enemy, up to `ChillStacksMax` (`CalcPerform.lua:3282`).

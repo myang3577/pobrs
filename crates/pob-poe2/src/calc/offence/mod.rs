@@ -235,7 +235,8 @@ fn evaluate_skill(
     let passes = build_hand_passes(&pass_ctx, main_weapon, is_attack, dual_wield, shield_attack);
     let (combines_hits, show_average) = average_flags(&setup, &passes[0]);
     let comb = hands::combine_hand_passes(&passes, combines_hits);
-    let hit_rate = comb.hit_chance / 100.0 * comb.speed * comb.dps_multiplier;
+    let hit_rate =
+        comb.hit_chance / 100.0 * comb.hit_speed.unwrap_or(comb.speed) * comb.dps_multiplier;
     let (cull_percent, cull_mult) = cull_multiplier(
         env,
         &base_db,
