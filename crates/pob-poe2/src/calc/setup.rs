@@ -79,6 +79,9 @@ pub(super) struct Env {
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
     pub class_id: Option<u32>,
+    /// Increased item rarity before the buffs of flasks and charms. Upstream reads it before it
+    /// merges them (`CalcPerform.lua:1450`).
+    pub loot_rarity_inc: f64,
     /// `data.misc` constants. Empty when the caller gave no constants.
     misc: BTreeMap<String, f64>,
     /// `data.gameConstants` constants. Empty when the caller gave no constants.
@@ -146,6 +149,7 @@ pub(super) fn build_env(
         support_gem_reqs: [0.0; 3],
         warnings: Vec::new(),
         class_id: None,
+        loot_rarity_inc: 0.0,
         misc: constants.map_or_default(|c| c.misc_constants.clone()),
         game_constants: constants.map_or_default(|c| c.game_constants.clone()),
     };

@@ -25,6 +25,7 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::GameConsta
         ("min_phys", "SkillData", "LIST", Some("PhysicalMin"), 0),
         ("max_phys", "SkillData", "LIST", Some("PhysicalMax"), 0),
         ("fire_dot", "SkillData", "LIST", Some("FireDot"), 0),
+        ("hit_time", "SkillData", "LIST", Some("hitTimeOverride"), 0),
         ("dot_dur", "SkillData", "LIST", Some("duration"), 0),
         ("dot_debuff", "SkillData", "LIST", Some("debuff"), 0),
         ("dot_is_spell", "SkillData", "LIST", Some("dotIsSpell"), 0),

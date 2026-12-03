@@ -221,7 +221,9 @@ fn pass_gains(inp: &HitStatsInput<'_>, hand: &HandResult, out: &CalcOutput) -> [
         pass_leech(inp, hand, out, true),
         pass_leech(inp, hand, out, false),
     );
-    let hit_rate = hand.hit_chance / 100.0 * inp.comb.speed * hand.dps_multiplier;
+    let hit_rate = hand.hit_chance / 100.0
+        * inp.comb.hit_speed.unwrap_or(inp.comb.speed)
+        * hand.dps_multiplier;
     let mut proportions = RESOURCES.map(|resource| instant_proportion(inp, &hand.cfg, resource));
     if inp.db.flag(&["ManaLeechRecoversEnergyShield"], &hand.cfg) {
         proportions[1] = (proportions[1] + proportions[2]).min(1.0);

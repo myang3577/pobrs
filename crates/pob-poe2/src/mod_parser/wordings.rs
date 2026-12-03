@@ -346,6 +346,19 @@ fn parse_close_range_accuracy(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses `grants # passive skill point(s)` (`ModParser.lua:2786`).
+fn parse_extra_passive_points(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("grants ")?;
+    let num = rest
+        .strip_suffix(" passive skill points")
+        .or_else(|| rest.strip_suffix(" passive skill point"))?;
+    Some(parsed(vec![Mod::number(
+        "ExtraPoints",
+        ModType::Base,
+        num.parse().ok()?,
+    )]))
+}
+
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
@@ -353,6 +366,7 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_blind_effect(lower))
         .or_else(|| parse_seals(lower))
         .or_else(|| parse_debuff_expiration(lower))
+        .or_else(|| parse_extra_passive_points(lower))
         .or_else(|| parse_inherent_rage_loss(lower))
         .or_else(|| parse_all_skills_quality(lower))
         .or_else(|| parse_extra_all_elements(lower))

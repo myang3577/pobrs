@@ -26,6 +26,9 @@ pub(super) struct HandResult {
     pub speed: f64,
     pub cast_rate: f64,
     pub hit_time: f64,
+    /// Rate of hits of a skill with a fixed hit time (`output.HitSpeed`).
+    pub hit_speed: Option<f64>,
+    pub hit_time_override: Option<f64>,
     pub cooldown: Option<f64>,
     pub crit_chance: f64,
     pub crit_multiplier: f64,
@@ -58,6 +61,8 @@ pub(super) struct CombinedHandStats {
     pub hit_chance: f64,
     pub acc_hit_chance: f64,
     pub speed: f64,
+    pub hit_speed: Option<f64>,
+    pub hit_time: Option<f64>,
     pub cast_rate: f64,
     pub crit_chance: f64,
     pub crit_multiplier: f64,
@@ -135,6 +140,21 @@ fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
         * grenade_more
 }
 
+/// The fixed time between hits of a skill with `hitTimeOverride`. A skill with a
+/// `maxHitRatePerEnemy` hits at most that often (`CalcOffence.lua:3133-3141`).
+fn hit_time_override(setup: &SkillSetup) -> Option<f64> {
+    if setup.data.contains_key("triggeredOnDeath") {
+        return None;
+    }
+    let time = setup.data.get("hitTimeOverride").copied();
+    let max_rate = setup.data.get("maxHitRatePerEnemy").copied();
+    match (time, max_rate) {
+        (Some(time), Some(max_rate)) => Some(time.max(max_rate)),
+        (time, max_rate) => time.or(max_rate),
+    }
+    .filter(|time| *time > 0.0)
+}
+
 pub(super) fn eval_hand_pass(
     ctx: &PassContext<'_>,
     weapon: Option<&Weapon>,
@@ -209,7 +229,8 @@ pub(super) fn eval_hand_pass(
         + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
     let average_damage = average_hit * hit_chance / 100.0;
     let dps_multiplier = dps_multiplier(ctx, &cfg);
-    let total_dps = average_damage * spd * dps_multiplier;
+    let hit_time_override = hit_time_override(ctx.setup);
+    let total_dps = average_damage * hit_time_override.map_or(spd, f64::recip) * dps_multiplier;
 
     HandResult {
         cfg,
@@ -220,6 +241,8 @@ pub(super) fn eval_hand_pass(
         speed: spd,
         cast_rate,
         hit_time: time,
+        hit_speed: hit_time_override.map(f64::recip),
+        hit_time_override,
         cooldown,
         crit_chance,
         crit_multiplier,
@@ -254,6 +277,8 @@ pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) ->
             hit_chance: f64::midpoint(a.hit_chance, b.hit_chance),
             acc_hit_chance: f64::midpoint(a.acc_hit_chance, b.acc_hit_chance),
             speed: spd,
+            hit_speed: a.hit_speed.or(b.hit_speed),
+            hit_time: a.hit_time_override.or(b.hit_time_override),
             cast_rate: spd,
             crit_chance: crit,
             crit_multiplier: f64::midpoint(a.crit_multiplier, b.crit_multiplier),
@@ -268,6 +293,8 @@ pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) ->
         hit_chance: a.hit_chance,
         acc_hit_chance: a.acc_hit_chance,
         speed: a.speed,
+        hit_speed: a.hit_speed,
+        hit_time: a.hit_time_override,
         cast_rate: a.cast_rate,
         crit_chance: a.crit_chance,
         crit_multiplier: a.crit_multiplier,

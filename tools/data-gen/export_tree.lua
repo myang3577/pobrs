@@ -163,11 +163,40 @@ local function encode_mastery_effects(effects)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
+-- Switchable nodes (PoE 2) list the stats that replace the node for a class or ascendancy.
+-- Options without stats keep the node stats, so they are not exported.
+local function encode_options(node)
+	if not node.isSwitchable then
+		return ""
+	end
+	local names = {}
+	for name, option in pairs(node.options or {}) do
+		if type(name) == "string" and option.stats ~= nil then
+			names[#names + 1] = name
+		end
+	end
+	table.sort(names)
+	local parts = {}
+	for _, name in ipairs(names) do
+		local option = node.options[name]
+		parts[#parts + 1] = string.format(
+			"%s:{\"name\":%s,\"stats\":%s}",
+			str(name),
+			str(option.name or node.name or ""),
+			array(option.stats, str)
+		)
+	end
+	if #parts == 0 then
+		return ""
+	end
+	return ',"options":{' .. table.concat(parts, ",") .. "}"
+end
+
 local function encode_node(id, node, out_ids, in_ids)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -180,7 +209,8 @@ local function encode_node(id, node, out_ids, in_ids)
 		array(sorted_set(in_ids), num),
 		array(node.stats or {}, str),
 		num(node.grantedPassivePoints or 0),
-		array(mastery_effect_ids(node), num)
+		array(mastery_effect_ids(node), num),
+		encode_options(node)
 	)
 end
 

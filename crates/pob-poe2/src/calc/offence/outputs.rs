@@ -43,6 +43,10 @@ fn record_hand_outputs(
             0.0
         },
     );
+    if let (Some(speed), Some(time)) = (comb.hit_speed, comb.hit_time) {
+        o.set("HitSpeed", speed);
+        o.set("HitTime", time);
+    }
     if let Some(cd) = passes[0].cooldown {
         o.set("Cooldown", cd);
     }
