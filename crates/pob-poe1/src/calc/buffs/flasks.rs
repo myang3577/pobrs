@@ -74,6 +74,13 @@ fn collect_active_flask(
     if !clean_base.is_empty() {
         db.state.set_condition(&format!("Have{clean_base}"), true);
     }
+    let source = format!("Flask:{}", parsed.name);
+    let mods = gear::item_mods_for(&parsed, parser, &source);
+    if let Some(flask) = base.and_then(|def| def.flask.as_ref())
+        && flask.life > 0.0
+    {
+        record_life_flask_stats(db, flask, f64::from(parsed.quality.unwrap_or(0)), &mods);
+    }
     if !active {
         return None;
     }
@@ -92,12 +99,9 @@ fn collect_active_flask(
     if base_name == "Silver Flask" {
         db.state.set_condition("Onslaught", true);
     }
-    let source = format!("Flask:{}", parsed.name);
-    let (local, global) = gear::item_mods_for(&parsed, parser, &source)
-        .into_iter()
-        .partition::<Vec<Mod>, _>(|m| {
-            matches!(m.name.as_str(), "FlaskEffect" | "LocalEffect") && m.tags.is_empty()
-        });
+    let (local, global) = mods.into_iter().partition::<Vec<Mod>, _>(|m| {
+        matches!(m.name.as_str(), "FlaskEffect" | "LocalEffect") && m.tags.is_empty()
+    });
     let item_inc: f64 = local
         .iter()
         .filter(|m| m.mod_type == ModType::Inc)
@@ -210,4 +214,40 @@ pub(in crate::calc) fn apply(
             db.add_mod(m);
         }
     }
+}
+
+fn record_life_flask_stats(
+    db: &mut ModDB<'_>,
+    flask: &pob_data_gen::game_data::FlaskStats,
+    quality: f64,
+    mods: &[Mod],
+) {
+    let rec_inc: f64 = mods
+        .iter()
+        .filter(|m| m.name == "FlaskRecovery" && m.mod_type == ModType::Inc && m.tags.is_empty())
+        .filter_map(|m| m.value.as_number())
+        .sum();
+    let charges_add: f64 = mods
+        .iter()
+        .filter(|m| m.name == "FlaskCharges" && m.mod_type == ModType::Base && m.tags.is_empty())
+        .filter_map(|m| m.value.as_number())
+        .sum();
+    let life_total = flask.life * (1.0 + quality / 100.0) * (1.0 + rec_inc / 100.0);
+    let charges_max = flask.charges_max + charges_add;
+    let prev_rec = db
+        .state
+        .multipliers
+        .get("LifeFlaskRecovery")
+        .copied()
+        .unwrap_or(0.0);
+    db.state
+        .set_multiplier("LifeFlaskRecovery", prev_rec.max(life_total));
+    let prev_ch = db
+        .state
+        .multipliers
+        .get("LifeFlaskCharges")
+        .copied()
+        .unwrap_or(0.0);
+    db.state
+        .set_multiplier("LifeFlaskCharges", prev_ch.max(charges_max));
 }

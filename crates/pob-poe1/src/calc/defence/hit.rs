@@ -374,6 +374,29 @@ fn apply_ehp_avoidance(
     (mitigated, dmg_chance)
 }
 
+fn record_mitigated_drain(
+    drain: Option<&super::pool_drain::DrainResult>,
+    track_recoup: bool,
+    track_loss: bool,
+    out: &mut Poe1CalcOutput,
+) {
+    let Some(drain) = drain else {
+        return;
+    };
+    if track_recoup {
+        for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
+            out.set(&format!("{kind}RecoupableDamageTaken"), drain.recoupable[i]);
+        }
+    }
+    if track_loss {
+        out.set("LifeLossLostOverTime", drain.life_loss_over_time);
+        out.set(
+            "LifeBelowHalfLossLostOverTime",
+            drain.life_below_half_loss_over_time,
+        );
+    }
+}
+
 fn compute_ehp(
     env: &Env<'_>,
     out: &mut Poe1CalcOutput,
@@ -386,14 +409,16 @@ fn compute_ehp(
     if cat == "DamageOverTime" || total_enemy_in <= 0.0 {
         return;
     }
-    let num_damaging = number_of_hits_to_die(taken_hits, spec);
+    let track_recoup = out.stat("anyRecoup") > 0.0;
+    let track_loss = spec.prevented_total > 0.0;
+    let num_damaging = number_of_hits_to_die(taken_hits, spec, track_loss).num_hits;
     let factors = ehp_mitigation_factors(cat, out);
     let (mitigated, dmg_chance) = apply_ehp_avoidance(env, out, taken_hits, factors);
-    let num_mitigated = if (dmg_chance - 100.0).abs() > f64::EPSILON {
-        number_of_hits_to_die(mitigated, spec)
-    } else {
-        num_damaging
-    };
+    let limit_mit = track_recoup || track_loss;
+    let mit_drain = ((dmg_chance - 100.0).abs() > f64::EPSILON || limit_mit)
+        .then(|| number_of_hits_to_die(mitigated, spec, limit_mit));
+    let num_mitigated = mit_drain.as_ref().map_or(num_damaging, |d| d.num_hits);
+    record_mitigated_drain(mit_drain.as_ref(), track_recoup, track_loss, out);
     let total_hits = if cfg_not_hit >= 100.0 {
         f64::INFINITY
     } else {

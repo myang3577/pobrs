@@ -1,16 +1,80 @@
 //! Hit stats of the main skill that other stats build on: base damage ranges, critical strike
-//! effect, double and triple damage, ailment and knockback chances, and enemy regeneration.
+//! effect, double and triple damage, ailment and knockback chances, stun, ruthless/fist of war,
+//! non-damaging ailments, and enemy regeneration.
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::damage::{base_range, double_triple};
 use super::skill::MainSkill;
+use crate::calc::modlib::{modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
 
-/// Elemental ailments that `CalcOffence.lua` handles beside ignite.
-const AILMENTS: [&str; 6] = ["Chill", "Freeze", "Shock", "Scorch", "Brittle", "Sap"];
+/// Elemental ailments that `CalcOffence.lua` handles beside ignite:
+/// `(name, associated_damage_type, base_duration, is_alt)`.
+const AILMENTS: [(&str, &str, f64, bool); 6] = [
+    ("Chill", "Cold", 2.0, false),
+    ("Freeze", "Cold", 0.0, false),
+    ("Shock", "Lightning", 2.0, false),
+    ("Scorch", "Fire", 4.0, true),
+    ("Brittle", "Cold", 4.0, true),
+    ("Sap", "Lightning", 4.0, true),
+];
+
+fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    out.set("FistOfWarDamageEffect", 1.0);
+    let max_count = db.sum(ModType::Base, &["RuthlessBlowMaxCount"], cfg);
+    let chance = if max_count > 0.0 {
+        round(100.0 / max_count)
+    } else {
+        0.0
+    };
+    let hit_mult = 1.0 + db.sum(ModType::Base, &["RuthlessBlowHitMultiplier"], cfg) / 100.0;
+    let ail_mult = 1.0 + db.sum(ModType::Base, &["RuthlessBlowAilmentMultiplier"], cfg) / 100.0;
+    let c = chance / 100.0;
+    out.set("RuthlessBlowMaxCount", max_count);
+    out.set("RuthlessBlowChance", chance);
+    out.set("RuthlessBlowHitMultiplier", hit_mult);
+    out.set("RuthlessBlowAilmentMultiplier", ail_mult);
+    out.set("RuthlessBlowHitEffect", 1.0 - c + c * hit_mult);
+    out.set("RuthlessBlowAilmentEffect", 1.0 - c + c * ail_mult);
+
+    let cc = out.stat("CritChance") / 100.0;
+    let kb_hit = out.stat("KnockbackChanceOnHit");
+    let kb_crit = out.stat("KnockbackChanceOnCrit");
+    let self_kb = env
+        .enemy_db
+        .sum(ModType::Base, &["SelfKnockbackChance"], cfg);
+    out.set(
+        "KnockbackChance",
+        (kb_hit * (1.0 - cc) + kb_crit * cc + self_kb).min(100.0),
+    );
+
+    let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
+    let thresh_mod = if stun_red > 75.0 {
+        1.0 - (75.0 + (stun_red - 75.0) * 25.0 / (stun_red - 50.0)) / 100.0
+    } else {
+        1.0 - stun_red / 100.0
+    };
+    out.set("EnemyStunThresholdMod", thresh_mod);
+    let base_stun = skill_data_num(db, cfg, "baseStunDuration").unwrap_or(0.35);
+    let inc_dur = db.sum(ModType::Inc, &["EnemyStunDuration"], cfg);
+    let inc_crit = db.sum(ModType::Inc, &["EnemyStunDurationOnCrit"], cfg);
+    let more_dur = db.more(&["EnemyStunDuration"], cfg);
+    let dbl_chance = (db.sum(ModType::Base, &["DoubleEnemyStunDurationChance"], cfg)
+        + env
+            .enemy_db
+            .sum(ModType::Base, &["SelfDoubleStunDurationChance"], cfg))
+    .min(100.0);
+    let inc_recov = env.enemy_db.sum(ModType::Inc, &["StunRecovery"], cfg);
+    let mut stun_dur = base_stun * more_dur / (1.0 + inc_recov / 100.0);
+    stun_dur *= 1.0 + (inc_dur + inc_crit * cc) / 100.0;
+    if dbl_chance != 0.0 {
+        stun_dur *= 1.0 + dbl_chance / 100.0;
+    }
+    out.set("EnemyStunDuration", stun_dur);
+}
 
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -49,7 +113,7 @@ pub(super) fn calculate(
         "ScaledDamageEffect",
         1.0 + double / 100.0 + 2.0 * triple / 100.0,
     );
-    ailment_chances(db, cfg, out);
+    ailment_chances(env, skill, db, cfg, out);
     let knockback = if hit && !db.flag(&["CannotKnockback"], cfg) {
         sum("EnemyKnockbackChance")
     } else {
@@ -57,6 +121,9 @@ pub(super) fn calculate(
     };
     out.set("KnockbackChanceOnHit", knockback);
     out.set("KnockbackChanceOnCrit", knockback);
+    if !skill.is_attack() {
+        non_attack_misc(env, db, cfg, out);
+    }
     for resource in ["Life", "Mana", "EnergyShield"] {
         let regen = env
             .enemy_db
@@ -65,28 +132,136 @@ pub(super) fn calculate(
     }
 }
 
-/// Chances of the elemental ailments on hit and on critical strike.
-fn ailment_chances(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+fn ailment_source_damage(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    ailment: &str,
+    associated: &str,
+    out: &Poe1CalcOutput,
+) -> bool {
+    let mut total = 0.0;
+    for kind in DAMAGE_TYPES {
+        if db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg) {
+            continue;
+        }
+        let allowed = if kind == associated {
+            !db.flag(&[&format!("{kind}Cannot{ailment}")], cfg)
+        } else {
+            db.flag(&[&format!("{kind}Can{ailment}")], cfg)
+        };
+        if allowed {
+            total +=
+                out.stat(&format!("{kind}HitAverage")) + out.stat(&format!("{kind}CritAverage"));
+        }
+    }
+    total > 0.0
+}
+
+fn set_ailment_timing(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    ailment: &str,
+    base_dur: f64,
+    out: &mut Poe1CalcOutput,
+) {
+    if ailment == "Freeze" {
+        let inc_dur = db.sum(
+            ModType::Inc,
+            &[
+                "EnemyFreezeDuration",
+                "EnemyAilmentDuration",
+                "EnemyElementalAilmentDuration",
+            ],
+            cfg,
+        ) + env.enemy_db.sum(
+            ModType::Inc,
+            &[
+                "SelfFreezeDuration",
+                "SelfElementalAilmentDuration",
+                "SelfAilmentDuration",
+                "HoarfrostFreezeDuration",
+            ],
+            &EvalConfig::default(),
+        );
+        out.set("FreezeDurationMod", 1.0 + inc_dur / 100.0);
+        return;
+    }
+    if base_dur <= 0.0 {
+        return;
+    }
+    let dur_mod = modifier(
+        db,
+        cfg,
+        &[
+            &format!("Enemy{ailment}Duration"),
+            "EnemyElementalAilmentDuration",
+            "EnemyAilmentDuration",
+        ],
+    ) * modifier(
+        &env.enemy_db,
+        &EvalConfig::default(),
+        &[
+            &format!("Self{ailment}Duration"),
+            "SelfElementalAilmentDuration",
+            "SelfAilmentDuration",
+        ],
+    );
+    out.set(&format!("{ailment}Duration"), base_dur * dur_mod);
+    let eff_mod = modifier(db, cfg, &[&format!("Enemy{ailment}Effect")])
+        * modifier(
+            &env.enemy_db,
+            &EvalConfig::default(),
+            &[&format!("Self{ailment}Effect")],
+        );
+    out.set(&format!("{ailment}EffectMod"), eff_mod);
+}
+
+fn ailment_hit_crit(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    ailment: &str,
+    is_alt: bool,
+    hit: bool,
+) -> (f64, f64) {
+    if !hit || db.flag(&[&format!("Cannot{ailment}")], cfg) {
+        return (0.0, 0.0);
+    }
+    let chance = if ailment == "Chill" {
+        100.0
+    } else {
+        db.sum(ModType::Base, &[&format!("Enemy{ailment}Chance")], cfg)
+    };
+    let on_hit = chance.min(100.0);
+    let fixed = db.flag(&[&format!("CritsDontAlways{ailment}")], cfg)
+        || (is_alt && !db.flag(&["CritAlwaysAltAilments"], cfg));
+    let on_crit = if fixed { on_hit } else { 100.0 };
+    (on_hit, on_crit)
+}
+
+/// Chances, durations, and effect mods of non-damaging elemental ailments.
+fn ailment_chances(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
     let hit = cfg.flags.contains(ModFlags::HIT);
-    for ailment in AILMENTS {
-        let chance = if ailment == "Chill" {
-            100.0
-        } else {
-            db.sum(ModType::Base, &[&format!("Enemy{ailment}Chance")], cfg)
-        };
-        let allowed = hit && !db.flag(&[&format!("Cannot{ailment}")], cfg);
-        let on_hit = if allowed { chance.min(100.0) } else { 0.0 };
-        let on_crit = if !allowed {
-            0.0
-        } else if db.flag(&[&format!("CritsDontAlways{ailment}")], cfg)
-            || (matches!(ailment, "Scorch" | "Brittle" | "Sap")
-                && !db.flag(&["CritAlwaysAltAilments"], cfg))
-        {
-            on_hit
-        } else {
-            100.0
-        };
+    let cc = out.stat("CritChance") / 100.0;
+    for (ailment, assoc, base_dur, is_alt) in AILMENTS {
+        let (on_hit, on_crit) = ailment_hit_crit(db, cfg, ailment, is_alt, hit);
         out.set(&format!("{ailment}ChanceOnHit"), on_hit);
         out.set(&format!("{ailment}ChanceOnCrit"), on_crit);
+        if on_hit + on_crit <= 0.0 {
+            continue;
+        }
+        let eff_chance = on_hit * (1.0 - cc) + on_crit * cc;
+        if ailment != "Chill" || !skill.is_attack() {
+            out.set(&format!("{ailment}Chance"), eff_chance);
+        }
+        if ailment_source_damage(db, cfg, ailment, assoc, out) {
+            set_ailment_timing(env, db, cfg, ailment, base_dur, out);
+        }
     }
 }

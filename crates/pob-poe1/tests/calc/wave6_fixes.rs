@@ -83,14 +83,10 @@ fn review_3_brutal_absorption_affliction_charges_start_at_zero() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn review_5_charge_limits_use_attributes_from_the_later_pass() -> TestResult {
-    let node = Node(
-        2,
-        "StrCharges",
-        "notable",
-        &["+1 to Maximum Power Charges per 20 Strength"],
-    );
+fn run_str_power_charges_case(
+    lines: &'static [&'static str],
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let node = Node(2, "StrCharges", "notable", lines);
     let plain = run(&Spec::default(), &[START_NODE])?;
     let scaled = run(
         &Spec {
@@ -102,6 +98,12 @@ fn review_5_charge_limits_use_attributes_from_the_later_pass() -> TestResult {
     let expected = plain.stat("PowerChargesMax") + (scaled.stat("Str") / 20.0).floor();
     assert!(expected > plain.stat("PowerChargesMax"));
     assert_eq!(scaled.stat("PowerChargesMax"), expected);
+    Ok(scaled)
+}
+
+#[test]
+fn review_5_charge_limits_use_attributes_from_the_later_pass() -> TestResult {
+    let _scaled = run_str_power_charges_case(&["+1 to Maximum Power Charges per 20 Strength"])?;
     Ok(())
 }
 
@@ -323,6 +325,19 @@ fn review7_armour_scales_energy_shield_recharge() -> TestResult {
         converted.stat("EnergyShieldRecharge"),
         plain.stat("EnergyShieldRecharge"),
         1.2,
+    );
+    Ok(())
+}
+
+#[test]
+fn review8_frenzy_equal_to_power_charges_uses_pass2_power_max() -> TestResult {
+    let scaled = run_str_power_charges_case(&[
+        "+1 to Maximum Power Charges per 20 Strength",
+        "Your Maximum Frenzy Charges is equal to your Maximum Power Charges",
+    ])?;
+    assert_eq!(
+        scaled.stat("FrenzyChargesMax"),
+        scaled.stat("PowerChargesMax")
     );
     Ok(())
 }

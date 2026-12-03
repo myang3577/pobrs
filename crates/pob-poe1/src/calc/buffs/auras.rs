@@ -89,6 +89,11 @@ struct BuffPass {
     conditions: Vec<String>,
     heralds: BTreeSet<String>,
     auras_self: BTreeSet<String>,
+    guards: BTreeMap<String, Vec<Mod>>,
+    guard_order: Vec<String>,
+    hex_doom_limit: Option<f64>,
+    active_golem_limit: Option<f64>,
+    has_bonechill: bool,
 }
 
 impl BuffPass {
@@ -99,6 +104,11 @@ impl BuffPass {
             conditions: Vec::new(),
             heralds: BTreeSet::new(),
             auras_self: BTreeSet::new(),
+            guards: BTreeMap::new(),
+            guard_order: Vec::new(),
+            hex_doom_limit: None,
+            active_golem_limit: None,
+            has_bonechill: false,
         }
     }
 
@@ -134,7 +144,7 @@ impl BuffPass {
             self.global_db.push(m);
             return;
         }
-        if !matches!(meta.effect_type.as_str(), "Aura" | "Buff") {
+        if !matches!(meta.effect_type.as_str(), "Aura" | "Buff" | "Guard") {
             return;
         }
         if let Some(cond) = &meta.effect_cond
@@ -143,7 +153,6 @@ impl BuffPass {
             return;
         }
         let buff_name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
-        self.record_affected_by(&meta.effect_type, buff_name);
         let scale = if meta.unscalable {
             1.0
         } else if meta.effect_type == "Aura" {
@@ -151,8 +160,18 @@ impl BuffPass {
         } else {
             buff_scale(skill_db, buff_name, cfg)
         };
+        let scaled = scale_buff_mod(m, scale);
+        if meta.effect_type == "Guard" {
+            let name = buff_name.to_owned();
+            if !self.guards.contains_key(&name) {
+                self.guard_order.push(name.clone());
+            }
+            merge_mods(&mut self.guards, name, vec![scaled]);
+            return;
+        }
+        self.record_affected_by(&meta.effect_type, buff_name);
         let key = format!("{}:{buff_name}", meta.effect_type);
-        merge_mods(&mut self.merged, key, vec![scale_buff_mod(m, scale)]);
+        merge_mods(&mut self.merged, key, vec![scaled]);
     }
 }
 
@@ -236,6 +255,7 @@ fn skill_effects(
     let mut active_globals = Vec::new();
     insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
     let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
+    record_active_skill_meta(&env.db, &effective_types, &skill_db, &cfg, pass);
     record_skill_category(
         &effective_types,
         &active.skill.name,
@@ -295,8 +315,25 @@ pub(in crate::calc) fn apply(
             }
         }
     }
+    commit_buff_pass(env, pass, out);
+    apply_named_buffs(env);
+    output_reservation(env, totals, out);
+    totals
+}
+
+fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOutput) {
+    apply_guards(&mut pass);
     for cond in pass.conditions {
         env.db.state.set_condition(&cond, true);
+    }
+    if let Some(limit) = pass.hex_doom_limit {
+        out.set("HexDoomLimit", limit);
+    }
+    if let Some(limit) = pass.active_golem_limit {
+        out.set("ActiveGolemLimit", limit);
+    }
+    if pass.has_bonechill {
+        out.set_flag("HasBonechill", true);
     }
     if !pass.heralds.is_empty() {
         env.db.state.set_condition("AffectedByHerald", true);
@@ -319,9 +356,69 @@ pub(in crate::calc) fn apply(
             env.db.add_mod(m);
         }
     }
-    apply_named_buffs(env);
-    output_reservation(env, totals, out);
-    totals
+}
+
+fn record_active_skill_meta(
+    player_db: &ModDB<'_>,
+    types: &BTreeSet<String>,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    pass: &mut BuffPass,
+) {
+    if types.contains("Hex")
+        && types.contains("AppliesCurse")
+        && !types.contains("TotemCastsWhenNotDetached")
+    {
+        let max_doom = skill_db.sum(ModType::Base, &["MaxDoom"], cfg);
+        pass.hex_doom_limit = Some(pass.hex_doom_limit.map_or(max_doom, |v| v.max(max_doom)));
+    }
+    if types.contains("Golem") {
+        let count = player_db
+            .override_val(&["ActiveGolemLimit"], cfg)
+            .and_then(|v| v.as_number())
+            .unwrap_or_else(|| {
+                skill_db.sum(ModType::Base, &["ActiveGolemLimit"], cfg)
+                    * skill_db.more(&["ActiveMinionLimit"], cfg)
+            })
+            .floor();
+        pass.active_golem_limit = Some(pass.active_golem_limit.map_or(count, |v| v.max(count)));
+    }
+    let can_chill = types.contains("ChillingArea")
+        || types.contains("NonHitChill")
+        || !skill_db.flag(&["CannotChill"], cfg);
+    if skill_data_flag(skill_db, cfg, "supportBonechill") && can_chill {
+        pass.has_bonechill = true;
+    }
+}
+
+/// Applies active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).
+fn apply_guards(pass: &mut BuffPass) {
+    let mut selected: Vec<String> = Vec::new();
+    let mut non_vaal = false;
+    for name in &pass.guard_order {
+        if name == "Vaal Molten Shell" {
+            selected = vec![name.clone()];
+            non_vaal = false;
+            break;
+        }
+        if name.starts_with("Vaal") {
+            selected.push(name.clone());
+        } else if !non_vaal {
+            selected.push(name.clone());
+            non_vaal = true;
+        }
+    }
+    if non_vaal {
+        pass.conditions
+            .push("AffectedByNonVaalGuardSkill".to_owned());
+    }
+    for name in selected {
+        pass.record_affected_by("Guard", &name);
+        pass.conditions.push("AffectedByGuardSkill".to_owned());
+        if let Some(mods) = pass.guards.remove(&name) {
+            merge_mods(&mut pass.merged, format!("Guard:{name}"), mods);
+        }
+    }
 }
 
 fn has_condition(env: &Env<'_>, name: &str) -> bool {

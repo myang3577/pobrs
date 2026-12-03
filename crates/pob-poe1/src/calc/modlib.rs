@@ -66,3 +66,19 @@ pub(super) fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &s
         _ => false,
     })
 }
+
+/// Returns the last numeric `SkillData` entry matching `key` in `skill_db`.
+pub(super) fn skill_data_num(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Option<f64> {
+    skill_db
+        .list(&["SkillData"], cfg)
+        .iter()
+        .filter_map(|v| match v {
+            ModValue::ListEntry(entry) => {
+                matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key)
+                    .then(|| entry.get("value").and_then(ModValue::as_number))
+                    .flatten()
+            }
+            _ => None,
+        })
+        .next_back()
+}

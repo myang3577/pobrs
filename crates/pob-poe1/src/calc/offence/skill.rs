@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore};
-use pob_data_gen::game_data::{GemDef, SkillDef, SkillLevelDef};
+use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 
 use super::super::buffs::gems::{self, GemEffect};
 use super::super::setup::Env;
@@ -36,37 +36,45 @@ pub(in super::super) struct MainSkill<'a> {
     slot: Option<String>,
     /// Whether the skill is the `Melee` default attack, not a gem of the build.
     pub(super) is_default_attack: bool,
+    /// False when the main skill's required weapon/shield is missing (`skillFlags.disable`).
+    pub(super) enabled: bool,
     /// The active gem at its effective level.
     effect: GemEffect<'a>,
     /// Support gems of the socket group that can link to the skill.
     supports: Vec<GemEffect<'a>>,
 }
 
-fn gem_for<'a>(env: &Env<'a>, spec: &GemSpec) -> Option<&'a GemDef> {
-    spec.gem_id
+fn skill_for<'a>(env: &Env<'a>, spec: &GemSpec) -> Option<&'a SkillDef> {
+    spec.skill_id
         .as_deref()
-        .and_then(|id| env.data.gem_by_id(id))
-        .or_else(|| env.data.gem_by_name(&spec.name_spec))
+        .and_then(|id| env.data.skill_by_id(id))
+        .or_else(|| {
+            spec.gem_id
+                .as_deref()
+                .and_then(|id| env.data.gem_by_id(id))
+                .or_else(|| env.data.gem_by_name(&spec.name_spec))
+                .and_then(|gem| env.data.skill_for_gem(gem))
+        })
 }
 
 fn group_parts<'a>(
     env: &Env<'a>,
     group: &'a SkillGroup,
-) -> (Vec<(&'a GemSpec, &'a GemDef)>, Vec<GemEffect<'a>>) {
+) -> (Vec<(&'a GemSpec, &'a SkillDef)>, Vec<GemEffect<'a>>) {
     let slot = group.slot.as_deref();
     let actives = group
         .gems
         .iter()
         .filter(|spec| spec.enabled)
-        .filter_map(|spec| Some((spec, gem_for(env, spec)?)))
-        .filter(|(_, gem)| !gem.is_support)
+        .filter_map(|spec| Some((spec, skill_for(env, spec)?)))
+        .filter(|(_, skill)| !skill.is_support)
         .collect();
     let mut candidates: Vec<GemEffect<'a>> = group
         .gems
         .iter()
         .filter(|spec| spec.enabled)
         .filter_map(|spec| {
-            let support = env.data.skill_for_gem(gem_for(env, spec)?)?;
+            let support = skill_for(env, spec)?;
             support.is_support.then(|| GemEffect {
                 skill: support,
                 level: spec.level.unwrap_or(1) + gems::level_bonus(&env.db, support, slot),
@@ -83,10 +91,9 @@ fn build_active_skill<'a>(
     env: &Env<'a>,
     group: &SkillGroup,
     spec: &GemSpec,
-    gem: &GemDef,
+    skill: &'a SkillDef,
     candidates: &[GemEffect<'a>],
-) -> Option<MainSkill<'a>> {
-    let skill = env.data.skill_for_gem(gem)?;
+) -> MainSkill<'a> {
     let slot = group.slot.as_deref();
     let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, slot);
     let gem_quality = spec.quality.unwrap_or(0) + gems::quality_bonus(&env.db, skill, slot);
@@ -98,6 +105,7 @@ fn build_active_skill<'a>(
         skill_types,
         slot: slot.map(str::to_owned),
         is_default_attack: false,
+        enabled: true,
         effect: GemEffect {
             skill,
             level: gem_level,
@@ -111,22 +119,28 @@ fn build_active_skill<'a>(
     main.effect.level += support_lvl;
     main.effect.quality += support_qual;
     main.level = main.effect.level_def();
-    (!main.is_attack() || main.weapons_usable(env)).then_some(main)
+    main.enabled = !main.is_attack() || main.weapons_usable(env);
+    main
 }
 
 impl<'a> MainSkill<'a> {
     /// Finds the active skill of the main socket group, or the default attack when the build has
-    /// none. A skill that its weapons cannot use is disabled and gives `None`.
+    /// none. Disabled skills still carry `enabled == false` so gem metadata emits.
     pub(in super::super) fn resolve(env: &Env<'a>) -> Option<Self> {
         let Some((group, spec, gem, candidates)) = Self::select(env) else {
             return Self::default_attack(env);
         };
-        build_active_skill(env, group, spec, gem, &candidates)
+        Some(build_active_skill(env, group, spec, gem, &candidates))
     }
 
     fn select(
         env: &Env<'a>,
-    ) -> Option<(&'a SkillGroup, &'a GemSpec, &'a GemDef, Vec<GemEffect<'a>>)> {
+    ) -> Option<(
+        &'a SkillGroup,
+        &'a GemSpec,
+        &'a SkillDef,
+        Vec<GemEffect<'a>>,
+    )> {
         let doc = env.doc;
         let set = doc
             .skill_sets
@@ -161,6 +175,7 @@ impl<'a> MainSkill<'a> {
             skill_types,
             slot: None,
             is_default_attack: true,
+            enabled: true,
             effect: GemEffect {
                 skill,
                 level: 1,
@@ -182,8 +197,8 @@ impl<'a> MainSkill<'a> {
         actives
             .into_iter()
             .filter_map(|(spec, gem)| {
-                let skill = build_active_skill(env, group, spec, gem, &candidates)?;
-                Some((skill, spec.count.max(1)))
+                let skill = build_active_skill(env, group, spec, gem, &candidates);
+                skill.enabled.then(|| (skill, spec.count.max(1)))
             })
             .collect()
     }
@@ -303,10 +318,13 @@ impl<'a> MainSkill<'a> {
                 flags |= flag;
             }
         }
+        if self.has_type("Melee") && self.is_melee_weapon() {
+            flags = ModFlags::from_bits(flags.bits() & !ModFlags::PROJECTILE.bits());
+        }
         if !self.is_attack() && self.has_type("Damage") {
             flags |= ModFlags::HIT;
         }
-        if self.has_type("Melee") && flags.contains(ModFlags::HIT) {
+        if flags.contains(ModFlags::MELEE) && flags.contains(ModFlags::HIT) {
             flags |= ModFlags::MELEE_HIT;
         }
         keywords = gems::skill_keywords(&self.skill_types, keywords);
@@ -338,6 +356,23 @@ impl<'a> MainSkill<'a> {
         } else {
             1.0
         }
+    }
+
+    /// True when the skill uses melee flags (and is not overridden to ranged by a ranged weapon).
+    pub(super) fn is_melee(&self) -> bool {
+        self.has_type("Melee") && (!self.is_attack() || self.is_melee_weapon())
+    }
+
+    /// True when the active main-hand weapon (or unarmed) is a melee weapon.
+    pub(super) fn is_melee_weapon(&self) -> bool {
+        self.weapon.as_ref().is_none_or(|w| {
+            w.item_type == "None" || weapon::type_info(&w.item_type).is_some_and(|(_, _, m)| m)
+        })
+    }
+
+    /// True when the skill behaves as a projectile skill (ranged or non-melee-locked).
+    pub(super) fn is_projectile(&self) -> bool {
+        self.has_type("Projectile") && !self.is_melee()
     }
 
     /// Time of one use at the base rate, in seconds.
@@ -390,6 +425,7 @@ fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
         damage,
         attack_rate: UNARMED_RATE,
         crit_chance: 0.0,
+        range: None,
         counts_as_all_1h: false,
     })
 }

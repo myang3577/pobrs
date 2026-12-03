@@ -12,6 +12,7 @@ mod hit_misc;
 mod leech;
 mod mitigation;
 mod skill;
+mod skill_data;
 mod skill_misc;
 mod timing;
 mod weapon_types;
@@ -34,17 +35,34 @@ fn speed(
     env: &Env<'_>,
     cfg: &EvalConfig,
     action: f64,
-) -> (f64, f64) {
+    cooldown: Option<f64>,
+    repeats: f64,
+) -> (f64, f64, f64) {
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg) * skill.speed_more();
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
     let base_time = skill.base_time(env);
     if base_time <= 0.0 {
-        return (0.0, 0.0);
+        return (0.0, 0.0, 0.0);
     }
-    let total =
-        base_time / rate + db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg);
-    ((action / total).min(SERVER_TICK_RATE), total)
+    let raw_rate = 1.0
+        / (base_time / rate + db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg));
+    let cast_rate = if skill.is_attack() {
+        raw_rate
+    } else {
+        raw_rate * action
+    };
+    let mut final_speed = cast_rate;
+    if let Some(cd) = cooldown.filter(|c| *c > 0.0) {
+        final_speed = final_speed.min(repeats / cd);
+    }
+    final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
+    let time = if final_speed == 0.0 {
+        0.0
+    } else {
+        1.0 / final_speed
+    };
+    (final_speed, time, cast_rate)
 }
 
 /// Critical strike chance before the hit chance applies, and the critical strike multiplier.
@@ -101,9 +119,9 @@ fn hit(
             .floor()
             .max(0.0)
     };
-    // Upstream only reports the accuracy of a wielded weapon, not of spells or unarmed attacks.
-    if skill.is_attack()
-        && env
+    // Upstream reports `Accuracy` for spells and wielded weapons (not unarmed attacks).
+    if !skill.is_attack()
+        || env
             .item("Weapon 1")
             .is_some_and(|item| item.weapon.is_some())
     {
@@ -118,6 +136,9 @@ fn hit(
     };
     let enemy_block =
         (env.enemy.block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0);
+    if !skill.is_attack() {
+        out.set("enemyBlockChance", enemy_block);
+    }
     out.set("AccuracyHitChance", accuracy_chance);
     out.set("HitChance", accuracy_chance * (1.0 - enemy_block / 100.0));
     accuracy_chance
@@ -128,12 +149,6 @@ fn calculate_skill(
     skill: &MainSkill<'_>,
     out: &mut Poe1CalcOutput,
 ) -> (f64, AilmentSummary) {
-    let db = skill.mod_db(env);
-    let cfg = skill.config();
-    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
-    let (skill_speed, time) = speed(&db, skill, env, &cfg, action_speed);
-    out.set("Speed", skill_speed);
-    out.set("Time", time);
     if !skill.is_default_attack {
         let (level, quality) = skill.gem_level_and_quality();
         out.set_flag("GemHasLevel", true);
@@ -141,7 +156,27 @@ fn calculate_skill(
         out.set_flag("GemHasQuality", true);
         out.set("GemQuality", f64::from(quality));
     }
-    let timing = timing::calculate(skill, &db, &cfg, out);
+    if !skill.enabled {
+        return (0.0, AilmentSummary::default());
+    }
+    let db = skill.mod_db(env);
+    let cfg = skill.config();
+    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
+    let timing = timing::calculate(env, skill, &db, &cfg, out);
+    let (skill_speed, time, cast_rate) = speed(
+        &db,
+        skill,
+        env,
+        &cfg,
+        action_speed,
+        timing.cooldown,
+        timing.repeats,
+    );
+    out.set("Speed", skill_speed);
+    out.set("Time", time);
+    if !skill.is_attack() {
+        out.set("CastRate", cast_rate);
+    }
     costs::calculate(skill, &db, &cfg, out);
     let shield_protects = env
         .db
@@ -158,6 +193,9 @@ fn calculate_skill(
     costs::per_second(&db, &cfg, timing.repeats, timing.cooldown, out);
     let accuracy_chance = hit(&db, skill, env, &cfg, out);
     let (crit_chance, crit_mult) = crit(&db, skill, env, &cfg).unwrap_or((0.0, 0.0));
+    if !skill.is_attack() {
+        out.set("PreBifurcateCritChance", crit_chance);
+    }
     out.set("PreEffectiveCritChance", crit_chance);
     let crit_chance = crit_chance * accuracy_chance / 100.0;
     out.set("CritChance", crit_chance);
@@ -170,7 +208,7 @@ fn calculate_skill(
     out.set("TotalDPS", total_dps);
     hit_misc::calculate(env, skill, &db, &cfg, out);
     leech::calculate(env, skill, &db, &cfg, out);
-    skill_misc::calculate(&db, &cfg, out);
+    skill_misc::calculate(env, skill, &db, &cfg, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     (total_dps, summary)
 }

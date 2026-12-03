@@ -241,8 +241,8 @@ pub(super) fn calculate(
             out.set_flag(&format!("{key}HasCost"), has);
             let (cost, raw) = ctx.final_cost(r, c, hybrid_life);
             out.set(&format!("{key}Cost"), cost);
-            if r.key == "Mana" {
-                out.set("ManaCostRaw", raw);
+            if r.key.starts_with("Mana") {
+                out.set(&format!("{key}CostRaw"), raw);
             }
         }
     }

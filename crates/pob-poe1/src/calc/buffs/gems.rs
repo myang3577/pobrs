@@ -102,7 +102,10 @@ fn has_global_effect(skill: &SkillDef) -> bool {
             .any(|t| matches!(t.as_str(), "Aura" | "Buff" | "Herald" | "Banner" | "Vaal"))
 }
 
-fn resolve_gem_skills<'a>(data: &'a GameDataBundle, spec: &GemSpec) -> Vec<(&'a SkillDef, bool)> {
+pub(in crate::calc) fn resolve_gem_skills<'a>(
+    data: &'a GameDataBundle,
+    spec: &GemSpec,
+) -> Vec<(&'a SkillDef, bool)> {
     let gem = spec
         .gem_id
         .as_deref()

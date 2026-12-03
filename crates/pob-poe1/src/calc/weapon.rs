@@ -24,6 +24,8 @@ pub(super) struct WeaponData {
     pub(super) attack_rate: f64,
     /// Critical strike chance in percent.
     pub(super) crit_chance: f64,
+    /// Base weapon reach (`range`), if present.
+    pub(super) range: Option<f64>,
     /// Whether the weapon counts as every one handed melee weapon type (`countsAsAll1H`).
     pub(super) counts_as_all_1h: bool,
 }
@@ -126,6 +128,7 @@ pub(super) fn build(item_type: &str, base: &WeaponStats, quality: f64, mods: &[M
         damage,
         attack_rate,
         crit_chance,
+        range: Some(base.range),
         counts_as_all_1h: mods
             .iter()
             .any(|m| m.name == COUNTS_AS_ALL_1H && m.mod_type == ModType::Flag),
