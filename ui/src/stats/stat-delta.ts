@@ -2,9 +2,10 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { StatMap } from "../backend/types";
+import { nonFiniteText } from "./format";
 
-/** A finite baseline stat, or a marker when the pinned stat was non-finite (e.g. infinite). */
-type BaselineValue = number | "non-finite";
+/** A baseline stat. A stat that was non-finite when pinned is `Infinity`, `-Infinity`, or `NaN`. */
+type BaselineValue = number;
 
 /** Stat values of a pinned baseline. */
 type BaselineStats = Readonly<Record<string, BaselineValue>>;
@@ -19,7 +20,6 @@ interface StatDelta {
 }
 
 const LOCALE = "en-US";
-const NON_FINITE_TEXT = "∞";
 const NEUTRAL: StatDelta = { direction: "neutral", text: "" };
 /** From this size a change shows as a whole number. */
 const WHOLE_NUMBER_FROM = 100;
@@ -87,9 +87,9 @@ function isFiniteNumber(value: StatValue): value is number {
 }
 
 /** A stat that came back to a finite value after a non-finite baseline. */
-function fromNonFinite(current: StatValue): StatDelta | undefined {
+function fromNonFinite(current: StatValue, previous: number): StatDelta | undefined {
   if (isFiniteNumber(current)) {
-    return transitionDelta(NON_FINITE_TEXT, finiteText(current));
+    return transitionDelta(nonFiniteText(previous), finiteText(current));
   }
   return undefined;
 }
@@ -97,7 +97,7 @@ function fromNonFinite(current: StatValue): StatDelta | undefined {
 /** A stat that went non-finite. A stat that the baseline lacks has no value to show. */
 function toNonFinite(current: StatValue, previous: number | undefined): StatDelta | undefined {
   if (current !== undefined && previous !== undefined) {
-    return transitionDelta(finiteText(previous), NON_FINITE_TEXT);
+    return transitionDelta(finiteText(previous), nonFiniteText(current));
   }
   return undefined;
 }
@@ -125,8 +125,8 @@ function statDelta(
   }
   const current = stats[key];
   const previous = baseline[key];
-  if (previous === "non-finite") {
-    return fromNonFinite(current);
+  if (previous !== undefined && !Number.isFinite(previous)) {
+    return fromNonFinite(current, previous);
   }
   if (!isFiniteNumber(current)) {
     return toNonFinite(current, previous);

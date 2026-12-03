@@ -5,8 +5,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BaselineStats, StatDelta } from "../../stats/stat-delta";
-import type { BuildView, StatMap } from "../../backend/types";
 import { formatStatDelta, statDelta } from "../../stats/stat-delta";
+import type { BuildView } from "../../backend/types";
+import { mergedStats } from "../../stats/merged-stats";
+import { nonFiniteText } from "../../stats/format";
 
 type SortKey = "name" | "type" | "value";
 
@@ -43,13 +45,13 @@ function numberRow(name: string, value: number | null, delta?: StatDelta): CalcR
 }
 
 /** A stat that is `NaN` or infinite. It has no number to sort by, so it sorts last. */
-function nonFiniteRow(name: string, delta?: StatDelta): CalcRow {
+function nonFiniteRow(name: string, value: number, delta?: StatDelta): CalcRow {
   return {
     ...(delta !== undefined && { delta }),
     name,
     sortValue: Number.POSITIVE_INFINITY,
     type: "number",
-    value: "∞",
+    value: nonFiniteText(value),
   };
 }
 
@@ -67,7 +69,7 @@ function removedBaselineRows(build: BuildView, baseline?: BaselineStats): CalcRo
   }
   const rows: CalcRow[] = [];
   for (const [name, previous] of Object.entries(baseline)) {
-    const present = Object.hasOwn(build.stats, name) || build.non_finite_stats.includes(name);
+    const present = Object.hasOwn(build.stats, name) || Object.hasOwn(build.non_finite_stats, name);
     if (!present && typeof previous === "number") {
       const delta = formatStatDelta(0, previous);
       if (delta.direction !== "neutral") {
@@ -92,12 +94,7 @@ function calcRows(
   if (build === undefined) {
     return [];
   }
-  // The IPC lists non-finite stats by name. `statDelta` reads them as `null`.
-  const stats: StatMap = {
-    ...build.stats,
-    // oxlint-disable-next-line unicorn/no-null
-    ...Object.fromEntries(build.non_finite_stats.map((name) => [name, null])),
-  };
+  const stats = mergedStats(build);
   let removed: CalcRow[] = [];
   if (includeRemoved) {
     removed = removedBaselineRows(build, baseline);
@@ -106,7 +103,9 @@ function calcRows(
     ...Object.entries(build.stats).map(([name, value]) =>
       numberRow(name, value, statDelta(stats, baseline, name)),
     ),
-    ...build.non_finite_stats.map((name) => nonFiniteRow(name, statDelta(stats, baseline, name))),
+    ...Object.keys(build.non_finite_stats).map((name) =>
+      nonFiniteRow(name, stats[name] ?? Number.NaN, statDelta(stats, baseline, name)),
+    ),
     ...removed,
     ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),
     ...Object.entries(build.strings).map(([name, value]) => textRow(name, value)),

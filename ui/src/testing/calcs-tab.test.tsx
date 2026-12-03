@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { CalcsTab } from "../tabs/CalcsTab";
 import { createElement } from "react";
+import { snapshotStats } from "../state/use-baseline-comparison";
 
 async function renderCalcs(xml: string): Promise<void> {
   render(createElement(CalcsTab, { build: await evaluatedBuild(xml) }));
@@ -83,5 +84,17 @@ describe("calcs tab", () => {
 
     expect(screen.queryByRole("region", { name: /card$/u })).toBeNull();
     expect(screen.getByText("0 rows")).toBeInstanceOf(HTMLElement);
+  });
+});
+
+describe("calcs tab non-finite stats", () => {
+  it("keeps a stat that went from 50,000 to infinite in its card, with the badge", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const baseline = snapshotStats({ ...build, non_finite_stats: {}, stats: { TotalEHP: 50_000 } });
+    const { TotalEHP: _finite, ...rest } = build.stats;
+    const infinite = { ...build, non_finite_stats: { TotalEHP: "inf" }, stats: rest } as const;
+    render(createElement(CalcsTab, { baseline, build: infinite }));
+
+    expect(cardValues("Survivability and EHP")["Total EHP"]).toBe("∞50,000 → ∞");
   });
 });

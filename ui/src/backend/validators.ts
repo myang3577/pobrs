@@ -14,6 +14,7 @@ import type {
   GemView,
   ItemView,
   NamedSetSummary,
+  NonFiniteKind,
   RestoreError,
   SkillGroupView,
 } from "./types";
@@ -173,15 +174,32 @@ function parseSetSummaries(
   });
 }
 
+const NON_FINITE_KINDS: ReadonlySet<unknown> = new Set(["-inf", "inf", "nan"]);
+
+function isNonFiniteKind(value: unknown): value is NonFiniteKind {
+  return NON_FINITE_KINDS.has(value);
+}
+
 /** An older backend sends no `non_finite_stats`. */
 function parseNonFiniteStats(
   obj: Readonly<Record<string, unknown>>,
   command: string,
-): readonly string[] {
+): Readonly<Record<string, NonFiniteKind>> {
   if (obj["non_finite_stats"] === undefined) {
-    return [];
+    return {};
   }
-  return parseStringArray(obj, "non_finite_stats", command);
+  const record = expectRecord(obj["non_finite_stats"], command, "'non_finite_stats'");
+  const result: Record<string, NonFiniteKind> = {};
+  for (const [stat, kind] of Object.entries(record)) {
+    if (!isNonFiniteKind(kind)) {
+      throw invalidResponse(
+        command,
+        `expected 'non_finite_stats.${stat}' to be "inf", "-inf", or "nan"`,
+      );
+    }
+    result[stat] = kind;
+  }
+  return result;
 }
 
 function parseBuildView(value: unknown, command: string): BuildView {

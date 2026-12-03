@@ -7,6 +7,7 @@ import { render, screen, within } from "@testing-library/react";
 import type { BuildView } from "../backend/types";
 import { Sidebar } from "../sidebar/Sidebar";
 import { createElement } from "react";
+import { snapshotStats } from "../state/use-baseline-comparison";
 
 function renderSidebar(build: BuildView): HTMLElement {
   render(createElement(Sidebar, { build, game: build.game }));
@@ -67,5 +68,33 @@ describe("sidebar sections", () => {
 
     expect(values).not.toHaveProperty("Total EHP");
     expect(values).toHaveProperty("Max Hit");
+  });
+});
+
+describe("sidebar non-finite stats", () => {
+  it("keeps a stat that went from 50,000 to infinite, with its transition badge", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const pinned = snapshotStats({ ...build, non_finite_stats: {}, stats: { TotalEHP: 50_000 } });
+    const { TotalEHP: _finite, ...rest } = build.stats;
+    const infinite: BuildView = { ...build, non_finite_stats: { TotalEHP: "inf" }, stats: rest };
+    render(createElement(Sidebar, { baseline: pinned, build: infinite, game: build.game }));
+    const sidebar = screen.getByRole("complementary", { name: "Build stats" });
+
+    expect(statValues(sidebar)["Total EHP"]).toBe("∞50,000 → ∞");
+  });
+
+  it("shows the kind of each non-finite stat", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const { TotalEHP: _a, Life: _b, Mana: _c, ...rest } = build.stats;
+    const mixed: BuildView = {
+      ...build,
+      non_finite_stats: { Life: "-inf", Mana: "nan", TotalEHP: "inf" },
+      stats: rest,
+    };
+    const values = statValues(renderSidebar(mixed));
+
+    expect(values["Total EHP"]).toBe("∞");
+    expect(values["Life"]).toMatch(/^-∞/u);
+    expect(values["Mana"]).toMatch(/^NaN/u);
   });
 });

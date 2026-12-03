@@ -1,5 +1,6 @@
 //! Differential parity verification against golden Lua `PoB` 1 and `PoB` 2 snapshots.
 
+pub mod bench;
 pub mod cli;
 pub mod diff;
 pub mod snapshot;

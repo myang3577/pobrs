@@ -433,25 +433,31 @@ describe("ipc client", () => {
     );
   });
 
-  it("reads non-finite stat names and defaults them to empty", async () => {
+  it("reads non-finite stat kinds and defaults them to empty", async () => {
     const invoke = vi.fn<InvokeFn>();
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
-    async function nonFiniteOf(payload: unknown): Promise<readonly string[] | undefined> {
+    async function nonFiniteOf(payload: unknown): Promise<unknown> {
       invoke.mockResolvedValueOnce(payload);
       const view = await client.getBuildView();
       return view?.non_finite_stats;
     }
 
-    await expect(nonFiniteOf(VALID_BUILD_VIEW)).resolves.toStrictEqual([]);
-    await expect(
-      nonFiniteOf({ ...VALID_BUILD_VIEW, non_finite_stats: ["TotalEHP"] }),
-    ).resolves.toStrictEqual(["TotalEHP"]);
-
-    invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, non_finite_stats: [1] });
-    await expect(client.getBuildView()).rejects.toThrow(
-      "Invalid IPC response for get_build_view: expected 'non_finite_stats[0]' to be a string",
+    await expect(nonFiniteOf(VALID_BUILD_VIEW)).resolves.toStrictEqual({});
+    await expect(nonFiniteOf({ ...VALID_BUILD_VIEW, non_finite_stats: {} })).resolves.toStrictEqual(
+      {},
     );
+    const kinds = { Down: "-inf", SelfStunChance: "nan", TotalEHP: "inf" };
+    await expect(
+      nonFiniteOf({ ...VALID_BUILD_VIEW, non_finite_stats: kinds }),
+    ).resolves.toStrictEqual(kinds);
+
+    invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, non_finite_stats: { TotalEHP: "∞" } });
+    await expect(client.getBuildView()).rejects.toThrow(
+      'Invalid IPC response for get_build_view: expected \'non_finite_stats.TotalEHP\' to be "inf", "-inf", or "nan"',
+    );
+    invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, non_finite_stats: ["TotalEHP"] });
+    await expect(client.getBuildView()).rejects.toThrow("non_finite_stats");
   });
 
   it("reads weapon set nodes and defaults them to empty", async () => {

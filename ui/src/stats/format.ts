@@ -22,13 +22,27 @@ const FORMATTERS: Readonly<Record<StatFormat, (value: number) => string>> = {
   ratio: (value) => `${Math.round(value * 100).toLocaleString(LOCALE)}%`,
 };
 
-/** Formats a stat. A missing or non-finite value shows as a dash. */
+/** The text of a stat that is not finite. `null` is a stat of unknown kind. */
+function nonFiniteText(value: number | null): string {
+  if (value === Number.POSITIVE_INFINITY) {
+    return "∞";
+  }
+  if (value === Number.NEGATIVE_INFINITY) {
+    return "-∞";
+  }
+  return "NaN";
+}
+
+/** Formats a stat. A missing value shows as a dash, and a non-finite one as its own text. */
 function formatStat(value: number | null | undefined, format: StatFormat): string {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
+  if (typeof value !== "number") {
     return MISSING;
+  }
+  if (!Number.isFinite(value)) {
+    return nonFiniteText(value);
   }
   return FORMATTERS[format](value);
 }
 
-export { formatStat };
+export { formatStat, nonFiniteText };
 export type { StatFormat };

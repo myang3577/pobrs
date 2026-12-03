@@ -4,6 +4,9 @@
 // Non-finite stats arrive as null over IPC.
 /* oxlint-disable unicorn/no-null */
 
+// Table rows are plain objects that the rule takes for mutable.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import { describe, expect, it } from "vitest";
 import { formatStatDelta, statDelta } from "./stat-delta";
 
@@ -58,19 +61,28 @@ describe(statDelta, () => {
     expect(statDelta(stats, undefined, "Life")).toBeUndefined();
     expect(statDelta(stats, { Life: 100, Mana: 50 }, "Mana")).toBeUndefined();
     expect(statDelta(stats, { Life: 100 }, "Unknown")).toBeUndefined();
-    expect(statDelta({ TotalEHP: null }, { TotalEHP: "non-finite" }, "TotalEHP")).toBeUndefined();
+    const infinite = { TotalEHP: Number.POSITIVE_INFINITY };
+    expect(statDelta(infinite, infinite, "TotalEHP")).toBeUndefined();
     expect(statDelta({ Missing: null }, {}, "Missing")).toBeUndefined();
   });
 
-  it("marks a move between a finite and a non-finite value with a neutral transition", () => {
-    expect(statDelta({ TotalEHP: 50_000 }, { TotalEHP: "non-finite" }, "TotalEHP")).toStrictEqual({
-      direction: "neutral",
-      text: "∞ → 50,000",
-    });
-    expect(statDelta({ Missing: null }, { Missing: 50_000 }, "Missing")).toStrictEqual({
-      direction: "neutral",
-      text: "50,000 → ∞",
-    });
-    expect(statDelta({ Missing: null }, { Missing: -2.5 }, "Missing")?.text).toBe("-2.5 → ∞");
-  });
+  const INF = Number.POSITIVE_INFINITY;
+  const NEG_INF = Number.NEGATIVE_INFINITY;
+
+  it.each([
+    { current: 50_000, previous: INF, text: "∞ → 50,000" },
+    { current: 50_000, previous: NEG_INF, text: "-∞ → 50,000" },
+    { current: 50_000, previous: Number.NaN, text: "NaN → 50,000" },
+    { current: INF, previous: 50_000, text: "50,000 → ∞" },
+    { current: NEG_INF, previous: -2.5, text: "-2.5 → -∞" },
+    { current: Number.NaN, previous: 50_000, text: "50,000 → NaN" },
+  ])(
+    "marks a move from $previous to $current as a neutral transition",
+    ({ current, previous, text }) => {
+      expect(statDelta({ Stat: current }, { Stat: previous }, "Stat")).toStrictEqual({
+        direction: "neutral",
+        text,
+      });
+    },
+  );
 });

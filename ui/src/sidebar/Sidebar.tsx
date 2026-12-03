@@ -2,7 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -14,6 +14,7 @@ import type { JSX } from "react";
 import { SIDEBAR_SECTIONS } from "./sidebar-sections";
 import { StatRows } from "../stats/StatRows";
 import { isToggleableConsumableSlot } from "../header/game-metadata";
+import { mergedStats } from "../stats/merged-stats";
 import { visibleRows } from "../stats/stat-row";
 
 interface SidebarProps {
@@ -41,7 +42,7 @@ function consumablesLabel(game: Game): string {
 
 /** PoB-style stat sidebar with optional active flask and charm toggles when equipped. */
 function Sidebar({ game, build, baseline, onToggleFlask }: SidebarProps): JSX.Element {
-  const stats = build?.stats ?? {};
+  const stats = mergedStats(build ?? { non_finite_stats: {}, stats: {} });
   const activeGame = build?.game ?? game;
   const consumables = (build?.items ?? []).filter((item) =>
     isToggleableConsumableSlot(activeGame, item.slot),
