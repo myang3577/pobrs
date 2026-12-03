@@ -51,11 +51,9 @@ fn parse_blind_effect(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
-/// Parses the Unleash seal wordings (`ModParser.lua:6097-6098`, and the `Sealed Skills` form).
+/// Parses the Unleash seal wordings (`ModParser.lua:6097-6098`).
 fn parse_seals(lower: &str) -> Option<ParseResult> {
-    let rest = lower
-        .strip_prefix("skills supported by unleash have ")
-        .or_else(|| lower.strip_prefix("sealed skills have "))?;
+    let rest = lower.strip_prefix("skills supported by unleash have ")?;
     if let Some(num) = rest
         .strip_suffix(" to maximum number of seals")
         .and_then(|n| n.strip_prefix('+'))
@@ -130,13 +128,13 @@ fn parse_inherent_rage_loss(lower: &str) -> Option<ParseResult> {
     )]))
 }
 
-/// Parses `+#% to quality of all skills` (`ModParser.lua:3535`).
+/// Parses `+#% to quality of all skills` and its negative form (`ModParser.lua:3535`).
 fn parse_all_skills_quality(lower: &str) -> Option<ParseResult> {
-    let num: f64 = lower
-        .strip_prefix('+')?
-        .strip_suffix("% to quality of all skills")?
-        .parse()
-        .ok()?;
+    let signed = lower.strip_suffix("% to quality of all skills")?;
+    if !signed.starts_with(['+', '-']) {
+        return None;
+    }
+    let num: f64 = signed.parse().ok()?;
     Some(parsed(vec![Mod::number(
         "ActiveGemQuality",
         ModType::Base,

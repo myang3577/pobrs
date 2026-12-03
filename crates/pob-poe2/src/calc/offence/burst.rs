@@ -94,10 +94,12 @@ pub(super) fn record(input: &BurstInput, out: &mut CalcOutput) {
         out.set("RepeatCount", repeats);
     }
     let seals = has_damage_seals(input.db, input.cfg);
+    // Seals set the hits first, then `averageBurstHits` and `Repeats` overwrite them
+    // (`CalcOffence.lua:1299`, `2701-2705`).
     let hits = match input.data.get("averageBurstHits") {
-        _ if seals => seal_max(input.db, input.cfg),
         Some(hits) => *hits,
         None if repeats > 1.0 => repeats,
+        None if seals => seal_max(input.db, input.cfg),
         None => 1.0,
     };
     let penalty = if seals {
@@ -158,6 +160,34 @@ mod tests {
         assert_eq!(out.number("AverageBurstDamage"), Some(150.0));
         let time = out.number("TimeMaxSeals").unwrap_or_default();
         assert!((time - 2.0 * 0.7 * 2.0 / 1.45).abs() < 1e-9);
+    }
+
+    #[test]
+    fn burst_hits_prefer_skill_data_then_repeats_then_seals() {
+        let mut db = unleash_db();
+        db.add_list(&[Mod::number("RepeatCount", ModType::Base, 3.0)]);
+        let cfg = EvalConfig::default();
+        let types = BTreeSet::from(["Spell".to_owned()]);
+        let hits = |data: &BTreeMap<String, f64>| {
+            let mut out = CalcOutput::default();
+            record(
+                &BurstInput {
+                    db: &db,
+                    cfg: &cfg,
+                    types: &types,
+                    data,
+                    average_damage: 100.0,
+                    cast_time: Some(0.7),
+                },
+                &mut out,
+            );
+            out.number("AverageBurstHits")
+        };
+        assert_eq!(hits(&BTreeMap::new()), Some(4.0));
+        assert_eq!(
+            hits(&BTreeMap::from([("averageBurstHits".to_owned(), 7.0)])),
+            Some(7.0)
+        );
     }
 
     #[test]

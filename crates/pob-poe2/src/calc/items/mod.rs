@@ -302,7 +302,9 @@ fn apply_item(
             .is_some_and(|a| a.block_chance > 0.0),
         held: if base.is_some_and(|b| b.weapon.is_some()) {
             Held::Weapon
-        } else if slot == "Weapon 2" && base.is_some_and(|b| b.item_type == "Quiver") {
+        } else if matches!(slot, "Weapon 2" | "Weapon 2 Swap")
+            && base.is_some_and(|b| b.item_type == "Quiver")
+        {
             Held::Quiver
         } else {
             Held::Other

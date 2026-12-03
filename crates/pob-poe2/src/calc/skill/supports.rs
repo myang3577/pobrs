@@ -258,33 +258,27 @@ pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
     );
 }
 
-/// Returns a copy of `doc` where every active skill gem has `bonus` more quality, for the
-/// `+#% to Quality of all Skills` modifiers (`GemProperty` with the `grants_active_skill` keyword
-/// upstream). `None` when the bonus is zero.
+/// Returns a copy of `doc` where every gem has `bonus` more quality, for the
+/// `+#% to Quality of all Skills` modifiers (`GemProperty` with `keyword="all"`,
+/// `ModCache.lua:252`). Quality does not go below zero. `None` when the bonus is zero.
 pub(in crate::calc) fn with_global_quality(
     doc: &BuildDocument,
-    data: &GameDataBundle,
     bonus: f64,
 ) -> Option<BuildDocument> {
     // Quality is a whole number of percent.
     #[expect(
         clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "the bonus is clamped to non-negative whole percent"
+        reason = "the bonus is a small whole percent"
     )]
-    let bonus = bonus.max(0.0).round() as u32;
+    let bonus = bonus.round() as i64;
     if bonus == 0 {
         return None;
     }
     let mut boosted = doc.clone();
     for set in &mut boosted.skill_sets {
         for gem in set.groups.iter_mut().flat_map(|group| &mut group.gems) {
-            let is_active = gem_def(data, gem).is_some_and(|def| {
-                !def.is_support && def.tags.iter().any(|tag| tag == "grants_active_skill")
-            });
-            if is_active {
-                gem.quality = Some(gem.quality.unwrap_or(0) + bonus);
-            }
+            let quality = (i64::from(gem.quality.unwrap_or(0)) + bonus).max(0);
+            gem.quality = Some(u32::try_from(quality).unwrap_or(u32::MAX));
         }
     }
     Some(boosted)

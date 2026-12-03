@@ -86,7 +86,7 @@ struct Conversions {
 fn conversions(input: &CostInput) -> Conversions {
     let more = input.db.more(&["SupportManaMultiplier"], input.cfg);
     Conversions {
-        // Upstream `round(val, 4)` floors with a `+ 0.0001` epsilon (`Common.lua:734`).
+        // Upstream `floor(val, 4)` floors with a `+ 0.0001` epsilon (`Common.lua:734`).
         mult: (more * 10_000.0 + 0.0001).floor() / 10_000.0,
         additional_life: sum(input, &["BaseManaCostAsLifeCost"]) / 100.0,
         additional_es: sum(input, &["ManaCostAsEnergyShieldCost"]) / 100.0,
