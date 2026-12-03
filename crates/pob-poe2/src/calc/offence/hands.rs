@@ -141,6 +141,7 @@ pub(super) fn eval_hand_pass(
     hand_cond: Option<&str>,
 ) -> HandResult {
     let cfg = skill_cfg(
+        ctx.env,
         ctx.main.skill,
         ctx.setup,
         weapon,

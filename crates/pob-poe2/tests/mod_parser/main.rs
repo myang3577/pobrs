@@ -1,5 +1,6 @@
 //! Modifier parser tests.
 
+mod distance_ramp_wordings;
 mod flask_charge_wordings;
 mod gem_level_and_totem_wordings;
 mod reservation_wordings;
