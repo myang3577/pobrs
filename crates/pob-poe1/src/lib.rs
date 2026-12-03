@@ -1,5 +1,7 @@
 //! Path of Exile 1 calculation engine and game rules.
 
+pub mod mod_parser;
+
 use pob_core::{Game, GameInfo};
 
 /// Target passive skill tree version for `PoE` 1 bring-up.

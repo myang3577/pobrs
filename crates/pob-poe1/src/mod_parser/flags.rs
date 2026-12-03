@@ -1,0 +1,131 @@
+//! Flag tables, following `modFlagList` and `preFlagList` in `ModParser.lua`.
+
+use pob_core::mod_db::{KeywordFlags, ModFlags};
+
+use super::spec::{FlagEntry as F, TagSpec, WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
+
+const HIT: u64 = ModFlags::HIT.bits();
+const ATTACK: u64 = ModFlags::ATTACK.bits();
+const SPELL: u64 = ModFlags::SPELL.bits();
+const MELEE: u64 = ModFlags::MELEE.bits();
+const AREA: u64 = ModFlags::AREA.bits();
+const PROJECTILE: u64 = ModFlags::PROJECTILE.bits();
+const AILMENT: u64 = ModFlags::AILMENT.bits();
+const AXE: u64 = ModFlags::AXE.bits();
+const BOW: u64 = ModFlags::BOW.bits();
+const CLAW: u64 = ModFlags::CLAW.bits();
+const DAGGER: u64 = ModFlags::DAGGER.bits();
+const MACE: u64 = ModFlags::MACE.bits();
+const STAFF: u64 = ModFlags::STAFF.bits();
+const SWORD: u64 = ModFlags::SWORD.bits();
+const WAND: u64 = ModFlags::WAND.bits();
+const UNARMED: u64 = ModFlags::UNARMED.bits();
+const KW_ATTACK: u64 = KeywordFlags::ATTACK.bits();
+const KW_SPELL: u64 = KeywordFlags::SPELL.bits();
+const KW_HIT: u64 = KeywordFlags::HIT.bits();
+const KW_AILMENT: u64 = KeywordFlags::AILMENT.bits();
+
+/// Phrases that restrict a modifier to a damage mode or weapon (`modFlagList`).
+pub(super) static MOD_FLAGS: &[F] = &[
+    F::flag("with axes").flags(AXE | HIT),
+    F::flag("to axe attacks").flags(AXE | HIT),
+    F::flag("with axe attacks").flags(AXE | HIT),
+    F::flag("with bows").flags(BOW | HIT),
+    F::flag("to bow attacks").flags(BOW | HIT),
+    F::flag("with bow attacks").flags(BOW | HIT),
+    F::flag("with claws").flags(CLAW | HIT),
+    F::flag("to claw attacks").flags(CLAW | HIT),
+    F::flag("with claw attacks").flags(CLAW | HIT),
+    F::flag("with daggers").flags(DAGGER | HIT),
+    F::flag("to dagger attacks").flags(DAGGER | HIT),
+    F::flag("with dagger attacks").flags(DAGGER | HIT),
+    F::flag("with maces").flags(MACE | HIT),
+    F::flag("with maces or sceptres").flags(MACE | HIT),
+    F::flag("with maces and sceptres").flags(MACE | HIT),
+    F::flag("to mace or sceptre attacks").flags(MACE | HIT),
+    F::flag("to mace and sceptre attacks").flags(MACE | HIT),
+    F::flag("with bow skills").keywords(KeywordFlags::BOW.bits()),
+    F::flag("to mace attacks").flags(MACE | HIT),
+    F::flag("with mace attacks").flags(MACE | HIT),
+    F::flag("with staves").flags(STAFF | HIT),
+    F::flag("to staff attacks").flags(STAFF | HIT),
+    F::flag("with staff attacks").flags(STAFF | HIT),
+    F::flag("with swords").flags(SWORD | HIT),
+    F::flag("to sword attacks").flags(SWORD | HIT),
+    F::flag("with sword attacks").flags(SWORD | HIT),
+    F::flag("with wands").flags(WAND | HIT),
+    F::flag("to wand attacks").flags(WAND | HIT),
+    F::flag("with wand attacks").flags(WAND | HIT),
+    F::flag("unarmed").flags(UNARMED | HIT),
+    F::flag("with unarmed attacks").flags(UNARMED | HIT),
+    F::flag("with melee weapons").flags(WEAPON_MELEE),
+    F::flag("with one handed weapons").flags(WEAPON_1H | HIT),
+    F::flag("with one handed melee weapons").flags(WEAPON_1H | WEAPON_MELEE | HIT),
+    F::flag("with two handed weapons").flags(WEAPON_2H | HIT),
+    F::flag("with two handed melee weapons").flags(WEAPON_2H | WEAPON_MELEE | HIT),
+    F::flag("with ranged weapons").flags(WEAPON_RANGED | HIT),
+    F::flag("spell").flags(SPELL),
+    F::flag("with spells").keywords(KW_SPELL),
+    F::flag("with spell skills").keywords(KW_SPELL),
+    F::flag("with attacks").keywords(KW_ATTACK),
+    F::flag("with attack skills").keywords(KW_ATTACK),
+    F::flag("melee").flags(MELEE),
+    F::flag("with melee attacks").flags(MELEE),
+    F::flag("with hits").keywords(KW_HIT),
+    F::flag("with hits and ailments").keywords(KW_HIT | KW_AILMENT),
+    F::flag("with ailments").flags(AILMENT),
+    F::flag("for ailments").flags(AILMENT),
+    F::flag("area").flags(AREA),
+    F::flag("projectile").flags(PROJECTILE),
+];
+
+/// Prefix phrases and the flags they add (`preFlagList`). Each is followed by `have ` or `deal `.
+pub(super) static PRE_FLAG_SUBJECTS: &[(&str, u64)] = &[
+    ("axe attacks ", AXE),
+    ("bow attacks ", BOW),
+    ("claw attacks ", CLAW),
+    ("dagger attacks ", DAGGER),
+    ("staff attacks ", STAFF),
+    ("sword attacks ", SWORD),
+    ("wand attacks ", WAND),
+    ("unarmed attacks ", UNARMED),
+    ("attacks with one handed weapons ", WEAPON_1H),
+    ("attacks with two handed weapons ", WEAPON_2H),
+    ("mace or sceptre attacks ", MACE),
+    ("attacks with melee weapons ", WEAPON_MELEE),
+    ("attacks with ranged weapons ", WEAPON_RANGED),
+];
+
+/// Prefix phrases that need no verb (`preFlagList`).
+pub(super) static PRE_FLAGS: &[F] = &[
+    F::flag("attack damage ").flags(ATTACK),
+    F::flag("hits deal ").keywords(KW_HIT),
+    F::flag("melee weapon damage").flags(WEAPON_MELEE),
+    F::flag("deal "),
+    F::flag("skills that have dealt a critical strike in the past 8 seconds deal ")
+        .tags(&[TagSpec::Cond("CritInPast8Sec")]),
+];
+
+/// Prefix phrases that set keyword flags, each followed by `have ` or `deal `.
+pub(super) static PRE_KEYWORD_SUBJECTS: &[(&str, u64)] =
+    &[("attack skills ", KW_ATTACK), ("spell skills ", KW_SPELL)];
+
+/// Returns `(flags, keywords, length)` of the pre-flag subject and verb that start `line`.
+pub(super) fn pre_flag_subject(line: &str) -> Option<(u64, u64, usize)> {
+    let verb_len = |rest: &str| {
+        ["have ", "deal "]
+            .into_iter()
+            .find(|v| rest.starts_with(v))
+            .map(str::len)
+    };
+    let flags = PRE_FLAG_SUBJECTS.iter().find_map(|(subject, flags)| {
+        let used = subject.len() + verb_len(line.strip_prefix(subject)?)?;
+        Some((*flags, 0, used))
+    });
+    flags.or_else(|| {
+        PRE_KEYWORD_SUBJECTS.iter().find_map(|(subject, keywords)| {
+            let used = subject.len() + verb_len(line.strip_prefix(subject)?)?;
+            Some((0, *keywords, used))
+        })
+    })
+}

@@ -1,0 +1,104 @@
+//! `PoE 1` modifier text parser, following `Modules/ModParser.lua` in `PathOfBuilding`.
+//!
+//! Each scan (pre-flag, form, tags, name, flags, suffix) removes the text it matches. Text left
+//! over is reported as [`ParseResult::unparsed_remainder`].
+//!
+//! Known gaps against upstream: skill-name scans, jewel radius functions, cluster jewels,
+//! `nearby` rewrites, tags that need a threshold stat, and most `specialModList` entries.
+
+mod flags;
+mod form;
+mod names;
+mod normalize;
+mod pipeline;
+mod scan;
+mod spec;
+mod special;
+mod tables;
+mod tags;
+
+use std::collections::HashMap;
+
+use pob_core::mod_db::Mod;
+
+pub use special::KEYSTONE_STATS;
+
+/// Result of parsing one line (`PoB` `parseMod` returns `(modList, extra)`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ParseResult {
+    /// Modifiers found in the line. Empty when nothing is supported.
+    pub mods: Vec<Mod>,
+    /// Text that no scan matched, or `None` when the whole line parsed.
+    pub unparsed_remainder: Option<String>,
+}
+
+impl ParseResult {
+    /// Returns `true` when the whole line was understood (`extra` is `nil` in `PoB`).
+    #[must_use]
+    pub const fn is_complete(&self) -> bool {
+        self.unparsed_remainder.is_none()
+    }
+
+    /// Sets the source of every modifier, for example `"Item:Foo"`.
+    #[must_use]
+    pub fn with_source(mut self, source: &str) -> Self {
+        for m in &mut self.mods {
+            m.source = Some(source.to_owned());
+        }
+        self
+    }
+}
+
+/// Parses `line` without a cache.
+#[must_use]
+pub fn parse_mod(line: &str) -> ParseResult {
+    pipeline::parse_uncached(line)
+}
+
+/// Parses the stat lines of a keystone by name, ignoring case.
+///
+/// Returns `None` for keystones that are not in [`KEYSTONE_STATS`].
+#[must_use]
+pub fn parse_keystone(name: &str) -> Option<ParseResult> {
+    let (_, lines) = KEYSTONE_STATS
+        .iter()
+        .find(|(keystone, _)| keystone.eq_ignore_ascii_case(name))?;
+    let mut result = ParseResult::default();
+    for line in *lines {
+        let parsed = parse_mod(line);
+        result.mods.extend(parsed.mods);
+        result.unparsed_remainder = match (result.unparsed_remainder, parsed.unparsed_remainder) {
+            (Some(a), Some(b)) => Some(format!("{a}; {b}")),
+            (a, b) => a.or(b),
+        };
+    }
+    Some(result)
+}
+
+/// Parser with a line cache (`PoB` `parseModCache`).
+#[derive(Debug, Default)]
+pub struct ModParser {
+    cache: HashMap<String, ParseResult>,
+}
+
+impl ModParser {
+    /// Creates a parser with an empty cache.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Parses `line`, reusing the cached result for a line seen before.
+    pub fn parse(&mut self, line: &str) -> ParseResult {
+        self.cache
+            .entry(line.to_owned())
+            .or_insert_with(|| parse_mod(line))
+            .clone()
+    }
+
+    /// Returns the number of cached lines.
+    #[must_use]
+    pub fn cached_lines(&self) -> usize {
+        self.cache.len()
+    }
+}
