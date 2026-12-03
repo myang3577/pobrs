@@ -436,9 +436,17 @@ pub(in crate::calc) fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
     dest.push(candidate);
 }
 
+/// The config option shows a placeholder of one stage while Sigil of Power is in use.
+fn apply_placeholder_stages(env: &mut Env, buffs: &BTreeMap<String, Vec<Mod>>) {
+    if buffs.contains_key("Sigil of Power") && env.config.number("sigilOfPowerStages").is_none() {
+        env.db.state.set_multiplier("SigilOfPowerStage", 1.0);
+    }
+}
+
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
     presence::apply_minion_limits(env, collector.minions);
+    apply_placeholder_stages(env, &collector.by_name);
     for mods in collector.by_name.into_values() {
         env.db.add_list(&mods);
     }

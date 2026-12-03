@@ -157,6 +157,7 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
     ("ailment threshold", n(&["AilmentThreshold"])),
     ("elemental ailment threshold", n(&["AilmentThreshold"])),
     ("stun threshold", n(&["StunThreshold"])),
+    ("culling strike threshold", n(&["CullPercent"])),
     (
         "ailment and stun threshold",
         n(&["StunThreshold", "AilmentThreshold"]),

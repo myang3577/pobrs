@@ -143,6 +143,13 @@ fn parity_wordings_parse_like_upstream() {
         ),
         ("Immune to Hinder", "HinderImmune"),
         ("Immune to Maim", "MaimImmune"),
+        ("Culling Strike", "CanCull"),
+        ("20% increased Minion Duration", "Duration"),
+        ("115% increased Culling Strike Threshold", "CullPercent"),
+        (
+            "Regenerate 5.0% of maximum Runic Ward per second during Effect",
+            "WardRegenPercent",
+        ),
         ("No inherent loss of rage", "InherentRageLossIsPrevented"),
         (
             "Inherent Rage loss starts 1 second later",

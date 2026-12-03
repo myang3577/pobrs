@@ -27,6 +27,8 @@ enum Special {
     OverrideValue(&'static str),
     /// An `Override` mod valued with the number and gated on a `SkillType`.
     OverrideSkillType(&'static str, &'static str),
+    /// An `Inc` mod valued with the number and gated on a `SkillType`.
+    IncreasedSkillType(&'static str, &'static str),
     /// A `SkillData` `List` entry (key) valued with the number and gated on a `SkillType`.
     SkillDataSkillType(&'static str, &'static str),
     /// Flags only.
@@ -159,6 +161,11 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Flags(&["CannotRecoverLifeOutsideLeech", "NoLifeRegen"]),
     ),
     ("cannot be stunned", Special::Flags(&["StunImmune"])),
+    ("culling strike", Special::Flags(&["CanCull"])),
+    (
+        "#% increased minion duration",
+        Special::IncreasedSkillType("Duration", "CreatesMinion"),
+    ),
     (
         "increases and reductions to projectile speed also apply to damage with bows",
         Special::Flags(&["ProjectileSpeedAppliesToBowDamage"]),
@@ -471,6 +478,12 @@ pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
         Special::OverrideValue(name) => vec![Mod::number(name, ModType::Override, number)],
         Special::OverrideSkillType(name, st) => vec![
             Mod::number(name, ModType::Override, number).with_tag(ModTag::SkillType {
+                skill_type: skill_type_id(st),
+                neg: false,
+            }),
+        ],
+        Special::IncreasedSkillType(name, st) => vec![
+            Mod::number(name, ModType::Inc, number).with_tag(ModTag::SkillType {
                 skill_type: skill_type_id(st),
                 neg: false,
             }),

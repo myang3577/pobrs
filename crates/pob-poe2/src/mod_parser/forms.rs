@@ -19,6 +19,7 @@ const RESOURCES: &[(&str, &str)] = &[
     ("energy shield", "EnergyShield"),
     ("spirit", "Spirit"),
     ("rage", "Rage"),
+    ("runic ward", "Ward"),
 ];
 
 /// Added damage, such as `adds 5 to 10 fire damage to attacks`.
