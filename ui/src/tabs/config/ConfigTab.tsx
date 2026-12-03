@@ -1,55 +1,58 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import {
+  BOSS_INPUT,
+  CUSTOM_MODS_INPUT,
+  DEDICATED_INPUTS,
+  ENEMY_LEVEL_INPUT,
+} from "./config-controls";
 import type { BuildView, ConfigView } from "../../backend/types";
 import type { BuildEdits } from "../../state/use-build-edits";
+import { CombatToggles } from "./CombatToggles";
 import { ConfigValueEditor } from "./ConfigValueEditor";
+import { CustomModifiers } from "./CustomModifiers";
+import { EnemyPreset } from "./EnemyPreset";
 import type { JSX } from "react";
-
-/** Common PoB conditions. A checkbox for each stays above the table. */
-const COMMON_CONDITIONS = [
-  "usePowerCharges",
-  "useFrenzyCharges",
-  "useEnduranceCharges",
-  "conditionUsingFlask",
-] as const;
 
 interface ConfigTabProps {
   readonly build: BuildView | undefined;
   readonly edits: BuildEdits;
 }
 
-function isCommon(input: ConfigView): boolean {
-  return input.kind === "bool" && COMMON_CONDITIONS.some((name) => name === input.name);
+function valueOf(config: readonly ConfigView[], name: string): string | undefined {
+  return config.find((input) => input.name === name)?.value;
 }
 
-/** Config inputs of the active config set, with editors for boolean and number options. */
+/** Enemy preset, combat toggles, custom modifiers, and the other config inputs of the build. */
 function ConfigTab({ build, edits }: ConfigTabProps): JSX.Element {
   const config = build?.config ?? [];
-  const rows = config.filter((input) => !isCommon(input));
+  const rows = config.filter((input) => !DEDICATED_INPUTS.has(input.name));
+  const disabled = build === undefined;
+  const customMods = valueOf(config, CUSTOM_MODS_INPUT) ?? "";
   return (
     <section aria-label="Config" className="tab-panel">
-      <div className="quick-conditions" role="group" aria-label="Common conditions">
-        {COMMON_CONDITIONS.map((name) => (
-          <label key={name} className="check">
-            <input
-              type="checkbox"
-              checked={config.some((input) => input.name === name && input.value === "true")}
-              disabled={build === undefined}
-              onChange={(event) => {
-                void edits.handleSetConfig(name, { type: "bool", value: event.target.checked });
-              }}
-            />
-            {name}
-          </label>
-        ))}
-      </div>
+      <EnemyPreset
+        boss={valueOf(config, BOSS_INPUT)}
+        level={valueOf(config, ENEMY_LEVEL_INPUT)}
+        disabled={disabled}
+        onChange={edits.handleSetConfig}
+      />
+      <CombatToggles config={config} disabled={disabled} onChange={edits.handleSetConfig} />
+      <CustomModifiers
+        key={customMods}
+        saved={customMods}
+        disabled={disabled}
+        onApply={async (text) =>
+          edits.handleSetConfig(CUSTOM_MODS_INPUT, { type: "text", value: text })
+        }
+      />
+      <h3>Other config options</h3>
       {rows.length === 0 && <p className="muted">No other config options set.</p>}
       <table>
         <tbody>

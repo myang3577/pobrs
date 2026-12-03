@@ -1,5 +1,9 @@
 //! Tests for desktop header, item, skill group, gem, and preview commands.
 
+use serde_json::json;
+
+use crate::ConfigValuePayload;
+use crate::build_view::ConfigKind;
 use crate::tests::loaded_state;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -95,5 +99,46 @@ fn desktop_item_title_strips_item_class_and_separators() -> TestResult {
         .find(|item| item.slot == "Belt")
         .ok_or("missing Belt")?;
     assert_eq!(belt.title, "Leather Belt");
+    Ok(())
+}
+
+#[test]
+fn desktop_set_config_input_sets_text_inputs() -> TestResult {
+    let state = loaded_state()?;
+    let text = |value: &str| ConfigValuePayload::Text {
+        value: value.to_owned(),
+    };
+    state.set_config_input("enemyIsBoss".to_owned(), text("Uber"))?;
+    let mods = "+100 to maximum Life\n50% increased Fire Damage";
+    let view = state.set_config_input("customMods".to_owned(), text(mods))?;
+    let value_of = |name: &str| {
+        view.config
+            .iter()
+            .find(|input| input.name == name)
+            .map(|input| (input.kind, input.value.clone()))
+    };
+    assert_eq!(
+        value_of("enemyIsBoss"),
+        Some((ConfigKind::Text, "Uber".to_owned()))
+    );
+    assert_eq!(
+        value_of("customMods"),
+        Some((ConfigKind::Text, mods.to_owned()))
+    );
+    assert_eq!(view.level, 30);
+    assert!(state.set_config_input(String::new(), text("x")).is_err());
+    Ok(())
+}
+
+#[test]
+fn text_config_payload_deserializes_from_ui_json() -> TestResult {
+    let text: ConfigValuePayload =
+        serde_json::from_value(json!({"type": "text", "value": "Uber"}))?;
+    assert_eq!(
+        text,
+        ConfigValuePayload::Text {
+            value: "Uber".to_owned()
+        }
+    );
     Ok(())
 }

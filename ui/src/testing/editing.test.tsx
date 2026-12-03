@@ -16,7 +16,7 @@ import {
   renderApp,
 } from "./test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 
 async function openLoadedBuild(): Promise<Awaited<ReturnType<typeof renderApp>>> {
   const client = await renderApp();
@@ -104,19 +104,22 @@ describe("interactive editing", () => {
     const client = await openLoadedBuild();
     openTab("Config");
 
-    const power = screen.getByLabelText<HTMLInputElement>("usePowerCharges");
+    const power = screen.getByLabelText<HTMLInputElement>("Use power charges");
     expect(power.checked).toBe(true);
     fireEvent.click(power);
-    await expectChecked("usePowerCharges", false);
+    await expectChecked("Use power charges", false);
 
-    fireEvent.click(screen.getByLabelText("useFrenzyCharges"));
-    await expectChecked("useFrenzyCharges", true);
+    fireEvent.click(screen.getByLabelText("Use frenzy charges"));
+    await expectChecked("Use frenzy charges", true);
 
-    const level = screen.getByLabelText<HTMLInputElement>("enemyLevel");
+    const level = screen.getByLabelText<HTMLInputElement>("Enemy level");
     expect(level.value).toBe("84");
     fireEvent.change(level, { target: { value: "90" } });
     fireEvent.blur(level);
-    await within(await screen.findByRole("table")).findByDisplayValue("90");
+    await vi.waitFor(async () => {
+      const saved = await currentBuild(client);
+      expect(saved.config.find((input) => input.name === "enemyLevel")?.value).toBe("90");
+    });
 
     const { config } = await currentBuild(client);
     expect(config.find((input) => input.name === "enemyLevel")).toStrictEqual({
@@ -125,7 +128,7 @@ describe("interactive editing", () => {
       value: "90",
     });
     expect(config.find((input) => input.name === "useFrenzyCharges")?.value).toBe("true");
-    expect(screen.getByText("Pinnacle")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByLabelText<HTMLSelectElement>("Enemy boss tier").value).toBe("Pinnacle");
   });
 
   it("saves edited notes", async () => {

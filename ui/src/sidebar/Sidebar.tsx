@@ -7,11 +7,12 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, Game } from "./backend/types";
-import { STAT_GROUPS, visibleRows } from "./stat-groups";
-import { GAME_LABELS } from "./game-labels";
+import type { BuildView, Game } from "../backend/types";
+import { GAME_LABELS } from "../game-labels";
 import type { JSX } from "react";
-import { StatRows } from "./StatRows";
+import { SIDEBAR_SECTIONS } from "./sidebar-sections";
+import { StatRows } from "../stats/StatRows";
+import { visibleRows } from "../stats/stat-row";
 
 interface SidebarProps {
   readonly game: Game;
@@ -29,9 +30,9 @@ function emptyMessage(game: Game, build: BuildView | undefined): string {
 /** PoB-style stat sidebar. */
 function Sidebar({ game, build }: SidebarProps): JSX.Element {
   const stats = build?.stats ?? {};
-  const groups = STAT_GROUPS.map((group) => ({
+  const groups = SIDEBAR_SECTIONS.map((group) => ({
     group,
-    rows: visibleRows(group, game, stats),
+    rows: visibleRows(group.rows, game, stats),
   })).filter(({ rows }) => rows.length > 0);
   return (
     <aside aria-label="Build stats" className="sidebar">

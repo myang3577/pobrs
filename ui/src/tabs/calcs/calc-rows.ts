@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView } from "../backend/types";
+import type { BuildView } from "../../backend/types";
 
 type SortKey = "name" | "type" | "value";
 

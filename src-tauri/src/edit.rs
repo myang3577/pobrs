@@ -6,10 +6,11 @@ use pob_app::{AppError, AppState, NodeDiffPreview};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::config_text::set_config_text;
 use crate::{BuildView, DesktopState, run_blocking, view_of};
 
 /// A config value sent by the UI.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ConfigValuePayload {
     /// A boolean option.
@@ -21,6 +22,11 @@ pub enum ConfigValuePayload {
     Number {
         /// New value.
         value: f64,
+    },
+    /// A text option, such as the enemy boss tier or custom modifier lines.
+    Text {
+        /// New value.
+        value: String,
     },
 }
 
@@ -135,6 +141,7 @@ impl DesktopState {
         self.edit(|state| match value {
             ConfigValuePayload::Bool { value } => state.set_config_bool(name, value),
             ConfigValuePayload::Number { value } => state.set_config_number(name, value),
+            ConfigValuePayload::Text { value } => set_config_text(state, &name, &value),
         })
     }
 

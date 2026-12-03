@@ -9,7 +9,7 @@ import { TABS, Workspace } from "./Workspace";
 import { useMemo, useState } from "react";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
-import { Sidebar } from "./Sidebar";
+import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
 import { createIpcClient } from "./backend/ipc";
 import { useWorkbench } from "./state/use-workbench";

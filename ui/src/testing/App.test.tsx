@@ -19,7 +19,7 @@ import {
   renderApp,
   submitImport,
 } from "./test-support";
-import { calcRows, visibleCalcRows } from "../tabs/calc-rows";
+import { calcRows, visibleCalcRows } from "../tabs/calcs/calc-rows";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../App";
@@ -92,7 +92,7 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
 
     const fire = await screen.findByText("Fire Resistance");
-    expect(fire.closest(".stat-row")?.textContent).toContain("75%(+12%)");
+    expect(fire.closest(".stat-row")?.textContent).toContain("75% (+12%)");
     expect(screen.getByText("Crit Multiplier").parentElement?.textContent).toContain("250%");
     expect(screen.getByText("Life").parentElement?.textContent).toContain("4,210");
   });
@@ -127,7 +127,7 @@ describe("workbench", () => {
     openTab("Items");
     expect(screen.getByLabelText("Item text").textContent).toContain("+10 to Strength");
     openTab("Config");
-    expect(screen.getByText("enemyIsBoss")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByLabelText<HTMLSelectElement>("Enemy boss tier").value).toBe("Pinnacle");
     openTab("Notes");
     expect(screen.getByText(/Passive points: 120/u)).toBeInstanceOf(HTMLElement);
   });

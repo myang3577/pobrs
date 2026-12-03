@@ -11,6 +11,7 @@ import { createMockClient } from "../backend/mock-backend";
 import { fitTransform } from "../tree/tree-geometry";
 
 const POE1_XML = '<PathOfBuilding><Build level="90"/></PathOfBuilding>';
+const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
 
 async function renderApp(): Promise<IpcClient> {
   const client = createMockClient();
@@ -52,6 +53,33 @@ async function currentBuild(client: IpcClient): Promise<BuildView> {
   return build;
 }
 
+/** Label and value text of each stat row in the container. */
+function statValues(scope: HTMLElement): Record<string, string> {
+  const rows = [...scope.querySelectorAll(".stat-row")];
+  return Object.fromEntries(
+    rows.map((entry) => [
+      entry.querySelector("dt")?.textContent ?? "",
+      entry.querySelector("dd")?.textContent ?? "",
+    ]),
+  );
+}
+
+/** Cap state of a resistance row (`capped` or `uncapped`). */
+function capState(scope: HTMLElement, label: string): string | undefined {
+  const rows = [...scope.querySelectorAll<HTMLElement>(".stat-row")];
+  const found = rows.find((entry) => entry.querySelector("dt")?.textContent === label);
+  return found?.querySelector<HTMLElement>("dd")?.dataset["cap"];
+}
+
+/** An evaluated build of the game of the XML, from a mock client that has data for both games. */
+async function evaluatedBuild(xml: string): Promise<BuildView> {
+  const client = createMockClient();
+  await client.loadGameData("poe1", "/data");
+  await client.loadGameData("poe2", "/data");
+  await client.importBuild(xml);
+  return currentBuild(client);
+}
+
 /**
  * The canvas position of the first PoE 1 demo node with this kind. Without layout the canvas
  * has the default 800x600 size.
@@ -74,11 +102,15 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
 
 export {
   POE1_XML,
+  POE2_XML,
+  capState,
   currentBuild,
+  evaluatedBuild,
   importBuild,
   loadData,
   nodePoint,
   openTab,
   renderApp,
+  statValues,
   submitImport,
 };

@@ -11,6 +11,7 @@ const DEMO_LEVEL = 90;
 const DEMO_ITEM_STR = 10;
 const LIFE_PER_NODE = 10;
 const LIFE_PER_LEVEL = 12;
+const LIFE_RESERVED = 410;
 
 const DIFF_STATS = [
   "TotalDPS",
@@ -32,15 +33,18 @@ const DIFF_STATS = [
   "MovementSpeedMod",
 ] as const;
 
-function sumItemStat(build: BuildView, pattern: RegExp): number {
+/** Modifier lines of the equipped items and of the `customMods` config input. */
+function modLines(build: BuildView): string[] {
+  const custom = build.config.find((input) => input.name === "customMods")?.value ?? "";
+  return [...build.items.map((item) => item.raw), custom].flatMap((text) => text.split("\n"));
+}
+
+function sumModStat(build: BuildView, pattern: RegExp): number {
   let total = 0;
-  for (const item of build.items) {
-    for (const line of item.raw.split("\n")) {
-      const match = pattern.exec(line);
-      const amount = match?.groups?.["amount"];
-      if (amount !== undefined) {
-        total += Number(amount);
-      }
+  for (const line of modLines(build)) {
+    const amount = pattern.exec(line.trim())?.groups?.["amount"];
+    if (amount !== undefined) {
+      total += Number(amount);
     }
   }
   return total;
@@ -89,10 +93,11 @@ function recalculate(build: BuildView, baseStats: StatMap): BuildView {
   const extraLife =
     (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
     (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL +
-    sumItemStat(build, /^\+(?<amount>\d+)\s+to maximum Life/u);
-  const itemStrDelta = sumItemStat(build, /^\+(?<amount>\d+)\s+to Strength/u) - DEMO_ITEM_STR;
+    sumModStat(build, /^\+(?<amount>\d+)\s+to maximum Life/u);
+  const itemStrDelta = sumModStat(build, /^\+(?<amount>\d+)\s+to Strength/u) - DEMO_ITEM_STR;
   const bandit = banditBonuses(build.bandit);
   const dps = (baseStats["TotalDPS"] ?? 0) * mainSkillMultiplier(build);
+  const life = (baseStats["Life"] ?? 0) + extraLife + bandit.life;
 
   return {
     ...build,
@@ -101,7 +106,9 @@ function recalculate(build: BuildView, baseStats: StatMap): BuildView {
       ColdResist: (baseStats["ColdResist"] ?? 0) + bandit.resist,
       CombinedDPS: dps + fullDpsBonus(build),
       FireResist: (baseStats["FireResist"] ?? 0) + bandit.resist,
-      Life: (baseStats["Life"] ?? 0) + extraLife + bandit.life,
+      FullDPS: dps + fullDpsBonus(build),
+      Life: life,
+      LifeUnreserved: life - LIFE_RESERVED,
       LightningResist: (baseStats["LightningResist"] ?? 0) + bandit.resist,
       MovementSpeedMod: (baseStats["MovementSpeedMod"] ?? 1) + bandit.speed,
       Str: (baseStats["Str"] ?? 0) + itemStrDelta,
