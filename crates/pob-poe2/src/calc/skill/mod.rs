@@ -1,6 +1,7 @@
 //! Active skill and support gems (`CalcActiveSkill.lua` and `CalcTools.lua` upstream): stat
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
+mod forms;
 mod supports;
 pub(super) mod totems;
 
@@ -16,6 +17,7 @@ use pob_data_gen::game_data::{
 use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
+pub(super) use forms::apply_form;
 use supports::support_gem_bonuses;
 pub(super) use supports::{
     gem_level, link_supports, with_global_quality, without_granted_corruption,

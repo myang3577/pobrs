@@ -74,6 +74,7 @@ fn calculate(
     config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
+    offence::apply_main_skill_form(&mut env, doc, data, constants);
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
@@ -103,6 +104,14 @@ mod tests {
     use pob_data_gen::game_data::GameDataBundle;
     use pob_data_gen::tree::PassiveTreeData;
 
+    /// Game data without gems, bases, or skills.
+    fn empty_data() -> Result<GameDataBundle, String> {
+        serde_json::from_str(
+            r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#,
+        )
+        .map_err(|e| e.to_string())
+    }
+
     /// Tree with a Ranger start node (id 5) and, for each stat line, a node with id 6 + index.
     fn ranger_tree(node_stats: &[&str]) -> Result<PassiveTreeData, String> {
         let mut nodes = vec![
@@ -130,10 +139,7 @@ mod tests {
             r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
         )
         .map_err(|e| e.to_string())?;
-        let data: GameDataBundle = serde_json::from_str(
-            r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#,
-        )
-        .map_err(|e| e.to_string())?;
+        let data: GameDataBundle = empty_data()?;
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"10\"><Sockets><Socket nodeId=\"10\" itemId=\"1\"/></Sockets></Spec></Tree>\
             <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: UNIQUE\nGrand Spectrum\nRuby</Item><ItemSet id=\"1\"/></Items>\
@@ -245,6 +251,29 @@ mod tests {
         super::buffs::apply_buffs(&mut env, &doc, &tree, &data, None);
         let life_inc = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
         Ok(life_inc - before)
+    }
+    #[test]
+    fn shapeshift_form_sets_condition_and_form_mods() -> Result<(), String> {
+        let tree = ranger_tree(&["10% increased Armour while Shapeshifted"])?;
+        let data: GameDataBundle = empty_data()?;
+        let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree></PathOfBuilding2>";
+        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let armour_inc = |env: &setup::Env| {
+            env.db
+                .sum(ModType::Inc, &["Armour"], &EvalConfig::default())
+        };
+        let types = |name: &str| std::collections::BTreeSet::from([name.to_owned()]);
+        assert_eq!(armour_inc(&env), 0.0);
+        super::skill::apply_form(&mut env, &types("Wolf"));
+        assert_eq!(armour_inc(&env), 10.0);
+        assert_eq!(
+            env.db
+                .sum(ModType::Inc, &["MovementSpeed"], &EvalConfig::default()),
+            30.0
+        );
+        Ok(())
     }
     #[test]
     fn blasphemy_reserves_spirit_per_supported_curse() -> Result<(), String> {
