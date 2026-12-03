@@ -1,0 +1,75 @@
+# Architecture
+
+`pobrs` is a unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1
+(`PathOfBuilding`) and Path of Exile 2 (`PathOfBuilding-PoE2`). Users can switch between PoE 1
+and PoE 2 builds inside one application.
+
+## Design Goals
+
+1. **Calculation parity first**: Match upstream PoB1 and PoB2 outputs before expanding desktop UI
+   tabs or external integrations.
+2. **Clean game separation**: Share domain-neutral primitives while keeping PoE 1 and PoE 2 rules
+   in separate crates so diverging mechanics do not leak across games.
+3. **Decoupled game data**: Compile upstream Lua data into a versioned internal schema so the data
+   producer (Lua export sync today, direct GGPK extraction if needed later) is replaceable without
+   touching the engine or UI.
+4. **Type-safe desktop shell**: Expose a thin Tauri v2 IPC layer over `pob-app` for the React,
+   TypeScript, and Vite frontend.
+
+## Crate Workspace Layout
+
+```mermaid
+flowchart TD
+    UI["ui/ (React + TypeScript + Vite)"] --> TAURI["src-tauri (Tauri v2 IPC)"]
+    TAURI --> APP["crates/pob-app (unified session + game switcher)"]
+    PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
+    APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
+    APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
+    POE1 --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
+    POE2 --> CORE
+    DATAGEN["crates/pob-data-gen (upstream Lua -> internal data schema)"] --> CORE
+```
+
+### Crate Responsibilities
+
+- **`crates/pob-core`**: Shared primitives with zero game-specific formulas:
+  - `Game` (`Poe1`, `Poe2`) and version identifiers.
+  - Build share-code codec (`base64url` + `zlib`) and normalized XML structures.
+  - Modifier database (`ModDB`, `ModList`, `ModStore`, value/tag primitives).
+  - Passive skill graph primitives, radius queries, and stat formatting utilities.
+- **`crates/pob-poe1`**: PoE 1 data loaders, mod parser, item parser, passive spec (including
+  cluster and timeless jewels), skill resolution, config options, and calc engine.
+- **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
+  spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
+- **`crates/pob-app`**: Unified application state managing active game context (`Poe1` or `Poe2`),
+  open builds, seamless game switching, build import/export, and summary view models.
+- **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
+  `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
+  versioned internal data bundles.
+- **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
+  stat snapshots, runs `pob-app`, compares outputs under tolerance rules, and produces scorecards.
+- **`src-tauri/` + `ui/`**: Tauri v2 shell and React + TypeScript + Vite frontend.
+
+## Data Strategy
+
+Upstream `PathOfBuilding` and `PathOfBuilding-PoE2` contain over 1 GB of Lua tables and historical
+passive trees (`TimelessJewelData` and 40+ historical tree versions).
+
+- **Latest patch and tree first**: Target PoE 1 tree `3_30` and PoE 2 tree `0_5` first. Keep tree
+  version metadata explicit so historical trees can be added later without schema breaks.
+- **No bulk game data in Git**: Full compiled game bundles stay out of `pobrs` Git history. Commit
+  only small synthetic fixtures for unit and smoke tests.
+- **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
+
+## Roadmap Phases
+
+1. **Phase 0 (Scaffolding)**: Architecture/parity docs, Cargo workspace, Tauri + React/TS/Vite
+   shell, Dockerized Lua golden capture, and `pob-parity` diff engine.
+2. **Phase 1 (Core Data and Codecs)**: Share-code + XML codec, `pob-data-gen` schema and loader for
+   PoE 1 (`3_30`) and PoE 2 (`0_5`), `ModDB` core, and expanded `pobrs-parity` corpus.
+3. **Phase 2 (PoE 1 and PoE 2 Engine Parity)**: Passive spec, item parser, mod parser, skill setup,
+   offence/defence/ailment/trigger/minion calcs, migrated `spec/` unit tests, and parity closure.
+4. **Phase 3 (Desktop UI Parity)**: Canvas/WebGL passive tree renderer, skills/items/calcs/config
+   tabs, breakdown/compare views, and Vitest + Playwright UI tests.
+5. **Phase 4 (Deferred External Integrations)**: GGG OAuth character import, live trade search with
+   rate limiting, historical passive tree versions, and auto-updater.
