@@ -7,6 +7,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModValue};
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
+pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
 
 use super::skill_types::skill_type_id;
