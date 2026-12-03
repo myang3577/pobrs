@@ -235,3 +235,17 @@ fn golem_buff_effect_scales_the_named_golem_skill() {
         ModTag::SkillName(tag) if tag.skill_names == ["Summon Chaos Golem"] && tag.include_transfigured
     ));
 }
+
+#[test]
+fn spell_suppression_also_applies_to_elemental_ailment_avoidance() {
+    let result = parse_mod(
+        "Modifiers to Chance to Suppress Spell Damage also apply to Chance to Avoid Elemental Ailments at 50% of their Value",
+    );
+    let mods = result.mods;
+    assert_eq!(mods.len(), 2);
+    assert_eq!(
+        mods[0].name,
+        "SpellSuppressionAppliesToAilmentAvoidancePercent"
+    );
+    assert_eq!(mods[1].name, "SpellSuppressionAppliesToAilmentAvoidance");
+}
