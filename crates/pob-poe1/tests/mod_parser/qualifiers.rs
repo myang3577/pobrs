@@ -282,3 +282,39 @@ fn additional_projectile_lines_add_to_the_projectile_count() {
         1.0,
     );
 }
+
+#[test]
+fn affected_by_herald_lines_use_the_herald_condition() {
+    for line in [
+        "1% increased Attack and Cast Speed while affected by a Herald",
+        "10% increased Damage while affected by a Herald",
+    ] {
+        assert_eq!(tags(line), vec![cond("AffectedByHerald")], "{line}");
+    }
+}
+
+#[test]
+fn hand_qualified_lines_use_the_hand_attack_condition() {
+    for (line, hand) in [
+        (
+            "30% increased Attack Speed with Off Hand while Dual Wielding",
+            "OffHandAttack",
+        ),
+        (
+            "30% increased Off Hand Attack Speed while wielding two different Weapon Types",
+            "OffHandAttack",
+        ),
+        (
+            "60% increased Main Hand Attack Damage while wielding two different Weapon Types",
+            "MainHandAttack",
+        ),
+    ] {
+        assert!(tags(line).contains(&cond(hand)), "{line}");
+    }
+}
+
+#[test]
+fn wielding_two_different_weapon_types_uses_its_own_condition() {
+    let line = "60% increased Main Hand Attack Damage while wielding two different Weapon Types";
+    assert!(tags(line).contains(&cond("WieldingDifferentWeaponTypes")));
+}

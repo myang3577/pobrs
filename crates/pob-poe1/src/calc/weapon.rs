@@ -49,6 +49,23 @@ pub(super) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
     Some((flag, one_hand, melee))
 }
 
+/// Two one handed weapons of different classes (`WieldingDifferentWeaponTypes`). GGG treats
+/// thrusting one handed swords as one handed swords.
+pub(super) fn wields_different_one_handed(
+    main: Option<&WeaponData>,
+    off: Option<&WeaponData>,
+) -> bool {
+    let (Some(main), Some(off)) = (main, off) else {
+        return false;
+    };
+    let label = |w: &WeaponData| match w.item_type.as_str() {
+        "Thrusting One Handed Sword" => "One Handed Sword".to_owned(),
+        other => other.to_owned(),
+    };
+    let one_hand = |w: &WeaponData| type_info(&w.item_type).is_some_and(|(_, one, _)| one);
+    label(main) != label(off) && one_hand(main) && one_hand(off)
+}
+
 fn local(mods: &[Mod], name: &str, mod_type: ModType, flags: ModFlags) -> f64 {
     mods.iter()
         .filter(|m| m.name == name && m.mod_type == mod_type && m.flags == flags)
