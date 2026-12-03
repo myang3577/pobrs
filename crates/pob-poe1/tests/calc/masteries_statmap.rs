@@ -1,5 +1,5 @@
-//! Integration tests for masteries, per-skill `stat_map`, gem quality, `customMods`, P1
-//! fixes, and `PoE` 1 oracle-diagnosed mechanics.
+//! Integration tests for masteries, per-skill `stat_map`, gem quality, `customMods`,
+//! negative evasion, and `PoE` 1 oracle-diagnosed mechanics.
 
 use pob_data_gen::constants::SkillStatMapping;
 use pob_data_gen::game_data::QualityStatDef;
@@ -7,11 +7,10 @@ use pob_poe1::calc::calculate_build_with_constants;
 use serde_json::json;
 
 use crate::{
-    Gear, Node, START, Spec, TestResult, build_xml, constants, data, item, run, run_with_constants,
-    tree,
+    Gear, Node, Spec, TestResult, build_xml, constants, data, item, run, run_with_constants, tree,
 };
 
-const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
+use crate::calc::fixtures::START_NODE;
 
 fn stat_mapping(
     name: &str,
@@ -158,7 +157,7 @@ fn config_custom_mods_parses_with_escapes_and_skips_comments() -> TestResult {
 }
 
 #[test]
-fn p1_fixes_overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestResult {
+fn overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestResult {
     // 1. EnemyPhysicalOverwhelm reduces PhysicalDamageReduction, and negative evasion does not NaN.
     let gear = [Gear {
         slot: "Body Armour",
@@ -300,25 +299,7 @@ fn chieftain_res_conversion_and_melding_and_adorned() -> TestResult {
 }
 
 #[test]
-fn p1_partial_enemy_damage_populates_total_ehp() -> TestResult {
-    let config = [
-        r#"<Input name="enemyPhysicalDamage" number="100"/>"#,
-        r#"<Input name="enemyCritChance" number="0"/>"#,
-    ];
-    let out = run_with_constants(
-        &Spec {
-            config: &config,
-            ..Spec::default()
-        },
-        &[START_NODE],
-    )?;
-    assert_eq!(out.stat("totalEnemyDamageIn"), 100.0);
-    assert!(out.stat("TotalEHP") > 0.0);
-    Ok(())
-}
-
-#[test]
-fn p1_mom_total_pool_applies_to_life_before_adding_energy_shield() -> TestResult {
+fn mom_total_pool_applies_to_life_before_adding_energy_shield() -> TestResult {
     let node = Node(
         40,
         "MoM Test",
@@ -360,7 +341,7 @@ fn p1_mom_total_pool_applies_to_life_before_adding_energy_shield() -> TestResult
 }
 
 #[test]
-fn p1_zero_accuracy_against_zero_evasion_does_not_nan() -> TestResult {
+fn zero_accuracy_against_zero_evasion_does_not_nan() -> TestResult {
     let gear = [Gear {
         slot: "Weapon 1",
         text: item("Rusted Sword", &["Quality: 0"]),

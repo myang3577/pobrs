@@ -1,0 +1,223 @@
+//! Curses applied to the enemy: effect, same-curse slotting, and the curse limit. Also the
+//! Consecrated Ground effects and the life thresholds.
+
+use pob_poe1::calc::Poe1CalcOutput;
+use serde_json::json;
+
+use crate::{Gear, Node, Spec, TestResult, item, run_with_constants};
+
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_groups};
+
+const SPELL: &str = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+    <Gem nameSpec="PlainSpell" skillId="PlainSpell" level="1" quality="0" enabled="true" count="1"/>
+</Skill>"#;
+
+fn hex_group(id: &str, slot: &str) -> String {
+    format!(
+        r#"<Skill enabled="true" slot="{slot}"><Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="true" count="1"/></Skill>"#
+    )
+}
+
+fn bundle_with_hexes(
+    ids: &[(&str, f64)],
+) -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = crate::data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "PlainSpell",
+            "spell_minimum_base_fire_damage",
+            [100.0, 100.0],
+            "FireMin",
+        ),
+    )?;
+    for (id, value) in ids {
+        add_skill(
+            &mut bundle,
+            &SkillSpec {
+                id,
+                is_support: false,
+                types: &["Hex", "AppliesCurse"],
+                req: &[],
+                add: &[],
+                excl: &[],
+                stat_key: "hex_damage_taken",
+                vals: [*value, *value],
+                mod_name: "FireDamageTaken",
+                mod_type: "INC",
+                mod_val: serde_json::Value::Null,
+                kw_flags: 0,
+                tags: json!([{"type": "GlobalEffect", "effectType": "Curse"}]),
+            },
+        )?;
+    }
+    Ok(bundle)
+}
+
+#[test]
+fn curse_raises_damage_taken_by_the_enemy() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0)])?;
+    let dps = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        Ok(eval_groups(&format!("{SPELL}{groups}"), &bundle, true)?.stat("TotalDPS"))
+    };
+    let ratio = dps(&hex_group("HexA", ""))? / dps("")?;
+    assert!((ratio - 1.25).abs() < 1e-6, "ratio {ratio}");
+    Ok(())
+}
+
+#[test]
+fn the_same_curse_from_two_groups_applies_once() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0)])?;
+    let groups = format!(
+        "{SPELL}{}{}",
+        hex_group("HexA", ""),
+        hex_group("HexA", "Helmet")
+    );
+    let twice = eval_groups(&groups, &bundle, true)?.stat("TotalDPS");
+    let once =
+        eval_groups(&format!("{SPELL}{}", hex_group("HexA", "")), &bundle, true)?.stat("TotalDPS");
+    assert!((twice - once).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn only_the_curse_limit_of_different_curses_apply() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 25.0)])?;
+    let base = eval_groups(SPELL, &bundle, true)?.stat("TotalDPS");
+    let both = format!("{SPELL}{}{}", hex_group("HexA", ""), hex_group("HexB", ""));
+    let out = eval_groups(&both, &bundle, true)?;
+    // One curse by default: the second hex does not stack.
+    assert!((out.stat("TotalDPS") / base - 1.25).abs() < 1e-6);
+    assert_eq!(out.stat("EnemyCurseLimit"), 1.0);
+    Ok(())
+}
+
+#[test]
+fn a_higher_priority_curse_replaces_a_lower_one_beyond_the_limit() -> TestResult {
+    let bundle = bundle_with_hexes(&[("Temporal Chains", 10.0), ("Despair", 25.0)])?;
+    let base = eval_groups(SPELL, &bundle, true)?.stat("TotalDPS");
+    for order in [
+        ["Temporal Chains", "Despair"],
+        ["Despair", "Temporal Chains"],
+    ] {
+        let groups = format!(
+            "{SPELL}{}{}",
+            hex_group(order[0], ""),
+            hex_group(order[1], "")
+        );
+        let dps = eval_groups(&groups, &bundle, true)?.stat("TotalDPS");
+        assert!((dps / base - 1.25).abs() < 1e-6, "{order:?}");
+    }
+    Ok(())
+}
+
+fn gem(id: &str, enabled: bool) -> String {
+    format!(
+        r#"<Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="{enabled}" count="1"/>"#
+    )
+}
+
+/// Ratio of the damage of the build with the groups to the damage without curses.
+fn hex_ratio(groups: &str, bundle: &pob_data_gen::game_data::GameDataBundle) -> f64 {
+    let dps = |text: &str| {
+        eval_groups(&format!("{SPELL}{text}"), bundle, true)
+            .map_or_default(|out| out.stat("TotalDPS"))
+    };
+    dps(groups) / dps("")
+}
+
+#[test]
+fn a_higher_slot_replaces_a_lower_slot_beyond_the_limit() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 10.0)])?;
+    for (first, second) in [("Weapon 1", "Helmet"), ("Helmet", "Weapon 1")] {
+        let groups = format!("{}{}", hex_group("HexA", first), hex_group("HexB", second));
+        let ratio = hex_ratio(&groups, &bundle);
+        // The helmet has the higher priority, whatever the order of the groups.
+        let expected = if first == "Helmet" { 1.25 } else { 1.10 };
+        assert!((ratio - expected).abs() < 1e-6, "{first} {ratio}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_first_curse_stays_when_the_priority_is_equal() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 10.0)])?;
+    // Both gems are in the first socket of their group.
+    let groups = format!("{}{}", hex_group("HexA", ""), hex_group("HexB", ""));
+    assert!((hex_ratio(&groups, &bundle) - 1.25).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn a_later_socket_has_the_higher_priority() -> TestResult {
+    let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 10.0)])?;
+    // The socket of the gem with the name of the curse counts, also behind a disabled gem.
+    let group = |gems: String| format!(r#"<Skill enabled="true" slot="">{gems}</Skill>"#);
+    let late = group(format!("{}{}", gem("HexB", true), gem("HexA", true)));
+    assert!((hex_ratio(&late, &bundle) - 1.25).abs() < 1e-6);
+    let behind_disabled = group(format!("{}{}", gem("HexA", false), gem("HexB", true)));
+    assert!((hex_ratio(&behind_disabled, &bundle) - 1.10).abs() < 1e-6);
+    Ok(())
+}
+
+const GROUND: &str = r#"<Input name="conditionOnConsecratedGround" boolean="true"/>"#;
+
+fn eval(
+    lines: &'static [&'static str],
+    config: &[&str],
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let node = Node(2, "Test", "notable", lines);
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    run_with_constants(
+        &Spec {
+            gear: &gear,
+            nodes: &[node.0],
+            config,
+            skill: true,
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )
+}
+
+#[test]
+fn consecrated_ground_gives_regeneration_accuracy_and_curse_protection() -> TestResult {
+    let lines = &[
+        "50% increased effect of Consecrated Ground you create",
+        "Consecrated Ground you create grants 20% increased Accuracy Rating to you and allies",
+    ];
+    let off = eval(lines, &[])?;
+    let on = eval(lines, &[GROUND])?;
+    // 5 * 1.5 = 7.5% of 66 life per second, shown rounded to 5.
+    assert_eq!(on.stat("Life"), 66.0);
+    assert_eq!(on.stat("LifeRegen"), 5.0);
+    assert_eq!(off.stat("LifeRegen"), 0.0);
+    // floor(20 * 1.5) = 30% increased accuracy: floor(28 * 1.3).
+    assert_eq!(off.stat("Accuracy"), 28.0);
+    assert_eq!(on.stat("Accuracy"), 36.0);
+    // -50 * 1.5 = -75% effect of curses on the player.
+    assert_eq!(on.stat("CurseEffectOnSelf"), 25.0);
+    assert_eq!(off.stat("CurseEffectOnSelf"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn life_thresholds_follow_the_resource_lines() -> TestResult {
+    let default = eval(&[], &[])?;
+    // The test constants have no `LowPoolThreshold`, so the fallback is half of the life.
+    assert_eq!(default.stat("LowLifePercentage"), 50.0);
+    assert_eq!(default.stat("FullLifePercentage"), 100.0);
+    let out = eval(
+        &[
+            "You count as on Low Life while at 35% of maximum Life or below",
+            "You count as on Full Life while at 90% of maximum Life or above",
+        ],
+        &[],
+    )?;
+    assert_eq!(out.stat("LowLifePercentage"), 35.0);
+    assert_eq!(out.stat("FullLifePercentage"), 90.0);
+    Ok(())
+}

@@ -1,9 +1,10 @@
 //! Normalization, caching, upstream spec ports, and `ModDB` evaluation.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
-use pob_poe1::mod_parser::{ModParser, parse_mod};
+use pob_poe1::mod_parser::{parse_cached, parse_mod};
 
 use crate::support::{assert_mod, parse_complete};
 
@@ -91,13 +92,12 @@ fn unsupported_lines_report_a_remainder() {
 
 #[test]
 fn cache_returns_equal_results() {
-    let mut parser = ModParser::new();
-    let first = parser.parse("+10 to maximum Life");
-    let second = parser.parse("+10 to maximum Life");
-    assert_eq!(first, second);
-    assert_eq!(first, parse_mod("+10 to maximum Life"));
+    let first = parse_cached("+10 to maximum Life");
+    let second = parse_cached("+10 to maximum Life");
+    assert!(Arc::ptr_eq(&first, &second));
+    assert_eq!(*first, parse_mod("+10 to maximum Life"));
     assert_eq!(
-        ModParser::new().parse("10% increased Damage"),
+        *parse_cached("10% increased Damage"),
         parse_mod("10% increased Damage")
     );
 }

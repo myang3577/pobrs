@@ -1,0 +1,98 @@
+//! Buffs on you: self-applied auras, non-buff skills, and global-effect off.
+
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::json;
+
+use crate::{Node, Spec, TestResult, data};
+
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval, eval_bundle, group,
+    set_skill_data, with_skills,
+};
+
+const DETERMINATION: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
+    skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+
+#[test]
+fn self_applied_aura_counts_as_a_buff_on_you() -> TestResult {
+    let mut bundle = data()?;
+    enable_determination_stat_map(&mut bundle)?;
+    let node = Node(
+        2,
+        "PerBuff",
+        "notable",
+        &["Regenerate 16 Life per second per Buff on you"],
+    );
+    let regen = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes: &[2],
+            groups,
+            ..Spec::default()
+        };
+        let nodes = [START_NODE, Node(node.0, node.1, node.2, node.3)];
+        Ok(eval_bundle(&spec, &nodes, &bundle, true)?.stat("LifeRegen"))
+    };
+    let plain = regen("")?;
+    assert!((regen(DETERMINATION)? - (plain + 16.0)).abs() < 1e-6);
+    Ok(())
+}
+
+fn buff_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    let buff = |id| SkillSpec {
+        types: &["Buff", "Spell"],
+        tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
+        ..SkillSpec::spell(id, "buff_stat", [5.0, 5.0], "Evasion")
+    };
+    let mut bundle = with_skills(&[buff("RegularBuff"), buff("BloodRageLike")])?;
+    set_skill_data(&mut bundle, "BloodRageLike", "thisIsNotABuff", &json!(true))?;
+    Ok(bundle)
+}
+
+#[test]
+fn buffs_of_skills_that_are_not_buffs_do_not_count_for_buff_on_you() -> TestResult {
+    let bundle = buff_bundle()?;
+    let node = Node(2, "PerBuff", "notable", &["+10 to Armour per Buff on you"]);
+    let armour = |groups: &[&[&str]]| -> Result<f64, Box<dyn std::error::Error>> {
+        let groups: String = groups.iter().map(|gems| group(gems)).collect();
+        Ok(eval(
+            &bundle,
+            &groups,
+            &[START_NODE, Node(node.0, node.1, node.2, node.3)],
+            &[],
+        )?
+        .stat("Armour"))
+    };
+    let plain = armour(&[])?;
+    assert_eq!(armour(&[&["RegularBuff"]])?, plain + 10.0);
+    // The buff still applies; only its count differs.
+    assert_eq!(armour(&[&["BloodRageLike"]])?, plain);
+    assert_eq!(
+        armour(&[&["RegularBuff"], &["BloodRageLike"]])?,
+        plain + 10.0
+    );
+    Ok(())
+}
+
+#[test]
+fn vaal_skill_without_global_effect_stays_active_when_global_is_off() -> TestResult {
+    let mut bundle = data()?;
+    let spec = SkillSpec {
+        types: &["Spell", "Damage", "Vaal"],
+        ..SkillSpec::spell("SoulSpell", "spell_min_fire", [100.0, 100.0], "FireMin")
+    };
+    add_skill(&mut bundle, &spec)?;
+    let dps = |attributes: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let groups = format!(
+            r#"<Skill enabled="true" mainActiveSkill="1" slot=""><Gem nameSpec="SoulSpell" skillId="SoulSpell" level="1" quality="0" enabled="true" count="1" {attributes}/></Skill>"#
+        );
+        let spec = Spec {
+            groups: &groups,
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle, true)?.stat("TotalDPS"))
+    };
+    let enabled = dps(r#"enableGlobal1="true""#)?;
+    assert!(enabled > 0.0);
+    assert_eq!(dps(r#"enableGlobal1="false""#)?, enabled);
+    Ok(())
+}

@@ -1,4 +1,4 @@
-//! Recovery, leech cap, and on-hit lines (`rev-phase4-wave7` findings `#5`, `#8`, and `#19`).
+//! Recovery, leech cap, and on-hit lines.
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModType};
 use pob_poe1::mod_parser::parse_keystone;

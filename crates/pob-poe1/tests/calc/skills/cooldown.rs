@@ -1,0 +1,133 @@
+//! Cooldown rounding and multi-use skills.
+
+use serde_json::{Value, json};
+
+use crate::{Node, Spec, TestResult, data, run_with_constants};
+
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, check_near, eval_bundle};
+
+fn eval_cooldown_skill(
+    id: &str,
+    mod_name: &str,
+    mod_type: &str,
+    mod_val: Value,
+    cooldown: f64,
+    stored_uses: u32,
+    nodes: &[Node],
+) -> Result<f64, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            id,
+            is_support: false,
+            types: &["Spell", "Cooldown"],
+            req: &[],
+            add: &[],
+            excl: &[],
+            stat_key: "dummy_stat",
+            vals: [1.0, 1.0],
+            mod_name,
+            mod_type,
+            mod_val,
+            kw_flags: 0,
+            tags: json!([]),
+        },
+    )?;
+    let skill = bundle.skills.last_mut().ok_or("missing cooldown skill")?;
+    skill.levels[0].cooldown = Some(cooldown);
+    skill.levels[0].stored_uses = Some(stored_uses);
+
+    let groups = format!(
+        r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+            <Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="true" count="1"/>
+        </Skill>"#
+    );
+    let alloc: Vec<u32> = nodes.iter().skip(1).map(|n| n.0).collect();
+    let out = eval_bundle(
+        &Spec {
+            nodes: &alloc,
+            groups: &groups,
+            ..Spec::default()
+        },
+        nodes,
+        &bundle,
+        false,
+    )?;
+    Ok(out.stat("Cooldown"))
+}
+
+#[test]
+fn speedup_does_not_double_count_recoupable_damage() -> TestResult {
+    // Large life pool (over 4000) with small incoming hit (~100) triggers speedup recursion.
+    let big_life_and_recoup = Node(
+        2,
+        "BigRecoup",
+        "notable",
+        &[
+            "+4000 to maximum Life",
+            "10% of Damage Taken Recouped as Life",
+        ],
+    );
+    let out = run_with_constants(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, big_life_and_recoup],
+    )?;
+    let pool = out.stat("Life");
+    let taken = out.stat("PhysicalRecoupableDamageTaken");
+    // Upstream tracks recoup only in the top-level run, so damage taken stays near the pool.
+    assert!(taken > 0.0, "expected recoupable damage, got {taken}");
+    assert!(
+        taken <= pool * 1.5,
+        "speedup sub-runs must not double count recoupable damage (<= {}), got {taken}",
+        pool * 1.5
+    );
+    check_near(out.stat("TotalLifeRecoupRecovery"), taken * 0.10);
+    Ok(())
+}
+
+#[test]
+fn cooldown_rounds_overrides_and_skips_rounding_for_multi_use() -> TestResult {
+    let tick_05 = (0.5_f64 / 0.033).ceil() * 0.033;
+
+    // Single-use skill with cooldown override 0.5 -> rounded to server tick (0.528).
+    let cd_single = eval_cooldown_skill(
+        "SingleUseCd",
+        "CooldownRecovery",
+        "OVERRIDE",
+        json!(0.5),
+        1.0,
+        1,
+        &[START_NODE],
+    )?;
+    check_near(cd_single, tick_05);
+
+    // Multi-use skill (storedUses = 2) with 0.5s cooldown -> NOT rounded (0.5).
+    let cd_multi = eval_cooldown_skill(
+        "MultiUseCd",
+        "Dummy",
+        "BASE",
+        json!(0.0),
+        0.5,
+        2,
+        &[START_NODE],
+    )?;
+    check_near(cd_multi, 0.5);
+
+    // AdditionalCooldownUses > 0 also skips rounding.
+    let extra_use = Node(2, "ExtraUse", "notable", &["+1 Cooldown Use"]);
+    let cd_extra = eval_cooldown_skill(
+        "SingleBaseCd",
+        "Dummy",
+        "BASE",
+        json!(0.0),
+        0.5,
+        1,
+        &[START_NODE, extra_use],
+    )?;
+    check_near(cd_extra, 0.5);
+    Ok(())
+}

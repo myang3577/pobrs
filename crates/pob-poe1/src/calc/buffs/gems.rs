@@ -402,7 +402,9 @@ fn gem_property(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>, key: &s
     };
     let name = skill.name.to_lowercase();
     let plain_name = name.strip_prefix("vaal ").unwrap_or(&name);
-    // Transfigured gems have the id of their base gem plus an `Alt<letter>` suffix.
+    // Transfigured gems have an `Alt<letter>` id suffix. The base gem id usually names the base
+    // gem, but not always (`SweepAltX` is "Holy Sweep of Hammerfalls"), so the display name
+    // "<base gem> of <suffix>" is also matched.
     let base_id = skill
         .id
         .strip_suffix(|c: char| c.is_ascii_uppercase())
@@ -415,6 +417,9 @@ fn gem_property(db: &dyn ModStore, skill: &SkillDef, slot: Option<&str>, key: &s
                 .filter(char::is_ascii_alphanumeric)
                 .collect();
             squashed == id
+                || name
+                    .strip_prefix(keyword)
+                    .is_some_and(|rest| rest.starts_with(" of "))
         })
     };
     // A multi-word keyword such as "lightning spell" needs every word to match. The name tests
@@ -482,78 +487,4 @@ pub(in crate::calc) fn support_gem_bonus(db: &dyn ModStore, cfg: &EvalConfig, ke
 }
 
 #[cfg(test)]
-mod tests {
-    use pob_core::mod_db::ModDB;
-    use serde_json::json;
-
-    use super::*;
-
-    fn skill(base_mods: &serde_json::Value) -> SkillDef {
-        serde_json::from_value(json!({
-            "id": "Test", "name": "Test", "is_support": false, "cast_time": null,
-            "base_effectiveness": null, "incremental_effectiveness": null,
-            "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
-            "add_skill_types": [], "exclude_skill_types": [], "levels": [], "stat_sets": [],
-            "base_mods": base_mods,
-        }))
-        .unwrap_or_else(|e| unreachable!("{e}"))
-    }
-
-    fn base_mod(tag_type: &str) -> serde_json::Value {
-        json!({"name": "Speed", "mod_type": "MORE", "value": 10, "flags": 0,
-            "keyword_flags": 0, "tags": [{"type": tag_type}]})
-    }
-
-    #[test]
-    fn global_effect_tag_in_base_mods_counts() {
-        assert!(has_global_effect(&skill(&json!([base_mod(
-            "GlobalEffect"
-        )]))));
-        assert!(!has_global_effect(&skill(&json!([base_mod("Condition")]))));
-        assert!(!has_global_effect(&skill(&json!([]))));
-    }
-
-    fn named(id: &str, name: &str, is_support: bool, types: &[&str]) -> SkillDef {
-        let mut def = skill(&json!([]));
-        def.id = id.into();
-        def.name = name.into();
-        def.is_support = is_support;
-        def.skill_types = types.iter().map(|t| (*t).to_owned()).collect();
-        def
-    }
-
-    fn level_bonus_of(line: &str, def: &SkillDef) -> u32 {
-        let mut db = ModDB::new();
-        db.add_list(&crate::mod_parser::parse_mod(line).mods);
-        level_bonus(&db, def, None)
-    }
-
-    #[test]
-    fn gem_level_keywords_exclude_supports_and_name_prefixes() {
-        let fire_support = named("SupportFirePen", "Fire Penetration", true, &["Fire"]);
-        let echo = named("SupportSpellEcho", "Spell Echo", true, &[]);
-        let fireball = named("Fireball", "Fireball", false, &["Fire", "Spell"]);
-        for line in [
-            "+1 to Level of all Fire Skill Gems",
-            "+1 to Level of all Skill Gems",
-        ] {
-            assert_eq!(level_bonus_of(line, &fire_support), 0, "{line}");
-            assert_eq!(level_bonus_of(line, &echo), 0, "{line}");
-            assert_eq!(level_bonus_of(line, &fireball), 1, "{line}");
-        }
-    }
-
-    #[test]
-    fn gem_level_name_keyword_matches_exact_vaal_and_transfigured_names() {
-        let line = "+1 to Level of all Arc Gems";
-        assert_eq!(level_bonus_of(line, &named("Arc", "Arc", false, &[])), 1);
-        assert_eq!(
-            level_bonus_of(line, &named("VaalArc", "Vaal Arc", false, &[])),
-            1
-        );
-        let alt = named("ArcAltX", "Arc of Surging", false, &[]);
-        assert_eq!(level_bonus_of(line, &alt), 1);
-        let other = named("Arctic", "Arctic Armour", false, &[]);
-        assert_eq!(level_bonus_of(line, &other), 0);
-    }
-}
+mod tests;

@@ -1,37 +1,53 @@
 //! Integration tests for the `PoE` 1 calculation pipeline on small deterministic builds.
 
 mod calc {
-    mod buffs;
-    mod clusters_ailments;
-    mod defences;
+    mod ailments;
+    mod charges;
+    mod clusters;
+    mod dot;
+    mod fixtures;
+    mod items;
     mod masteries_statmap;
-    mod maxhit_ehp;
-    mod offence;
-    mod offence_costs_leech;
-    mod offence_pipeline;
-    mod p1_fixes;
     mod setup;
-    mod wave3 {
-        pub(in crate::calc) mod buffs;
+    mod buffs {
+        mod auras;
         mod curses;
-        mod imbued_supports;
-        mod items_pools;
+        mod debuffs;
+        mod named_buffs;
+        mod self_buffs;
+    }
+    mod defence {
+        mod block;
+        mod damage_taken;
+        mod defences;
+        mod life_pools;
+        mod maxhit_ehp;
+        mod regeneration;
+    }
+    mod jewels {
         mod radius_effects;
         mod radius_jewels;
-        mod skills;
         mod timeless_jewels;
-        mod wave10;
-        mod wave11;
-        mod wave12;
-        mod wave13;
-        mod wave14;
-        mod wave14_review;
+    }
+    mod offence {
+        mod config;
+        mod costs_leech;
+        mod cull;
+        mod damage;
+        mod life_cost;
+        mod pipeline;
+        mod skill_stats;
+        mod weapons;
+    }
+    mod skills {
+        mod cooldown;
+        mod gem_levels;
+        mod imbued_supports;
+        mod main_skill;
+        mod skill_types;
+        mod triggers;
         mod weapon_swap;
     }
-    mod wave4_defence_cluster_fixes;
-    mod wave4_dot_ailment_fixes;
-    mod wave5_fixes_charges;
-    mod wave6_fixes;
 }
 
 use std::fmt::Write;

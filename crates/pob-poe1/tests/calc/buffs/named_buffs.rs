@@ -1,0 +1,157 @@
+//! Named buffs, reservation efficiency, and global-effect stat maps.
+
+use pob_data_gen::game_data::QualityStatDef;
+use pob_poe1::calc::calculate_build_with_constants;
+use serde_json::{Value, json};
+
+use crate::{Node, Spec, TestResult, build_xml, data, run, tree};
+
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval_bundle, eval_groups,
+    mapping_entry,
+};
+
+#[test]
+fn reservation_efficiency_of_zero_or_negative_100_does_not_divide_by_zero() -> TestResult {
+    for stats in [
+        &["100% reduced Reservation Efficiency of Skills"][..],
+        &["100% less Reservation Efficiency of Skills"][..],
+    ] {
+        let node = Node(2, "ZeroEff", "normal", stats);
+        let spec = Spec {
+            nodes: &[2],
+            groups: r#"<Skill enabled="true" slot=""><Gem nameSpec="Determination" skillId="Determination" level="1" quality="0" enabled="true" count="1"/></Skill>"#,
+            ..Spec::default()
+        };
+        let out = run(&spec, &[START_NODE, node])?;
+        assert!(out.stat("ManaUnreserved").is_finite());
+        assert_eq!(out.stat("ManaReserved"), 0.0);
+        assert_eq!(out.stat("ManaUnreserved"), 47.0);
+    }
+    Ok(())
+}
+
+#[test]
+fn active_non_global_stat_map_and_support_global_effect() -> TestResult {
+    let mut bundle = data()?;
+    enable_determination_stat_map(&mut bundle)?;
+    let det = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "Determination")
+        .ok_or("missing Determination")?;
+    det.quality_stats.push(QualityStatDef {
+        stat: "aura_effect_+%".to_owned(),
+        per_quality: 2.5,
+        stat_set_indexes: Vec::new(),
+    });
+    let mut surge = SkillSpec::support(
+        "SurgeSup",
+        &["Spell"],
+        "support_arcane_surge_cast_speed_+%",
+        [20.0, 20.0],
+        "ArcaneSurgeCastSpeed",
+        "MAX",
+    );
+    surge.tags = json!([{
+        "type": "GlobalEffect",
+        "effectType": "Buff",
+        "effectName": "Arcane Surge",
+        "unscalable": true
+    }]);
+    add_skill(&mut bundle, &surge)?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "PlainSpell",
+            "spell_minimum_base_fire_damage",
+            [100.0, 100.0],
+            "FireMin",
+        ),
+    )?;
+
+    let out = eval_groups(
+        r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+            <Gem nameSpec="PlainSpell" skillId="PlainSpell" level="1" quality="0" enabled="true" count="1"/>
+            <Gem nameSpec="SurgeSup" skillId="SurgeSup" level="1" quality="0" enabled="true" count="1"/>
+        </Skill>
+        <Skill enabled="true" slot="">
+            <Gem nameSpec="Determination" skillId="Determination" level="1" quality="20" enabled="true" count="1"/>
+        </Skill>"#,
+        &bundle,
+        true,
+    )?;
+    assert_eq!(out.stat("Armour"), 150.0);
+    assert!((out.stat("Speed") - 1.2).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn named_buffs_onslaught_flag_and_arcane_surge_damage() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "BuffCarrier",
+            "spell_minimum_base_fire_damage",
+            [100.0, 100.0],
+            "FireMin",
+        ),
+    )?;
+    let carrier = bundle.skills.last_mut().ok_or("missing BuffCarrier")?;
+    let ss = &mut carrier.stat_sets[0];
+    ss.stat_keys.extend([
+        "grant_onslaught".to_owned(),
+        "grant_arcane_surge_damage".to_owned(),
+    ]);
+    ss.levels[0].stat_interpolation = vec![1, 1, 1];
+    ss.levels[0].values = vec![100.0, 1.0, 20.0];
+    let global_db = json!([{"type": "GlobalEffect", "effectType": "GlobalDB"}]);
+    ss.stat_map.insert(
+        "grant_onslaught".to_owned(),
+        mapping_entry("Onslaught", "FLAG", &json!(true), 0, &global_db)?,
+    );
+    ss.stat_map.insert(
+        "grant_arcane_surge_damage".to_owned(),
+        mapping_entry("ArcaneSurgeDamage", "MAX", &Value::Null, 0, &global_db)?,
+    );
+
+    let spec = Spec {
+        config: &[r#"<Input name="buffArcaneSurge" boolean="true"/>"#],
+        groups: r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+            <Gem nameSpec="BuffCarrier" skillId="BuffCarrier" level="1" quality="0" enabled="true" count="1"/>
+        </Skill>"#,
+        ..Spec::default()
+    };
+    let out = eval_bundle(&spec, &[START_NODE], &bundle, false)?;
+    assert!((out.stat("MovementSpeedMod") - 1.2).abs() < 1e-6);
+    assert!((out.stat("Speed") - 1.4).abs() < 1e-6);
+    assert!((out.stat("FireHitAverage") - 120.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn inactive_weapon_swap_socket_groups_are_excluded() -> TestResult {
+    let groups = r#"
+        <Skill enabled="true" slot="Weapon 1"><Gem nameSpec="Determination" skillId="Determination" level="1" quality="0" enabled="true" count="1"/></Skill>
+        <Skill enabled="true" slot="Weapon 1 Swap"><Gem nameSpec="Determination" skillId="Determination" level="2" quality="0" enabled="true" count="1"/></Skill>
+    "#;
+    let main_out = run(
+        &Spec {
+            groups,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(main_out.stat("Armour"), 100.0);
+
+    let mut swap_doc = build_xml(&Spec {
+        groups,
+        ..Spec::default()
+    })?;
+    swap_doc.item_sets[0].use_second_weapon_set = true;
+    let swap_out =
+        calculate_build_with_constants(&swap_doc, &tree(&[START_NODE])?, &data()?, None)?;
+    assert_eq!(swap_out.stat("Armour"), 120.0);
+    Ok(())
+}

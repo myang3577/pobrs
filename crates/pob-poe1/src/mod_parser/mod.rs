@@ -101,21 +101,9 @@ pub fn parse_cached(line: &str) -> Arc<ParseResult> {
     result
 }
 
-/// Parser that reuses the parse results of lines seen before.
-#[derive(Debug, Default)]
-pub struct ModParser;
-
-impl ModParser {
-    /// Creates a parser.
-    #[must_use]
-    pub fn new() -> Self {
-        Self
-    }
-
-    /// Parses `line`, reusing the cached result for a line seen before.
-    pub fn parse(&mut self, line: &str) -> ParseResult {
-        ParseResult::clone(&parse_cached(line))
-    }
+/// Parses `line` into an owned result, reusing the cached parse of a line seen before.
+pub(crate) fn parse_line(line: &str) -> ParseResult {
+    ParseResult::clone(&parse_cached(line))
 }
 
 /// How far a multi-line modifier may extend.
@@ -128,7 +116,6 @@ pub(crate) enum JoinMode {
 }
 
 fn join_complete_lines(
-    parser: &mut ModParser,
     entries: &[(String, bool)],
     start: usize,
     join: JoinMode,
@@ -145,7 +132,7 @@ fn join_complete_lines(
         }
         combined.push(' ');
         combined.push_str(tail);
-        let attempt = parser.parse(&combined);
+        let attempt = parse_line(&combined);
         if attempt.is_complete() && !attempt.mods.is_empty() {
             return Some((attempt, end + 1));
         }
@@ -156,7 +143,6 @@ fn join_complete_lines(
 /// Parses tagged stat entries `(text, unscalable)`, joining multi-line modifiers with matching
 /// scalability and skipping incomplete parses.
 pub(crate) fn parse_tagged_lines(
-    parser: &mut ModParser,
     entries: &[(String, bool)],
     source: &str,
     join: JoinMode,
@@ -165,11 +151,11 @@ pub(crate) fn parse_tagged_lines(
     let mut i = 0;
     while i < entries.len() {
         let (ref first, unscalable) = entries[i];
-        let mut parsed = parser.parse(first);
+        let mut parsed = parse_line(first);
         let mut next = i + 1;
         let needs_join =
             !parsed.is_complete() || (join == JoinMode::Tree && parsed.mods.is_empty());
-        if needs_join && let Some((attempt, end)) = join_complete_lines(parser, entries, i, join) {
+        if needs_join && let Some((attempt, end)) = join_complete_lines(entries, i, join) {
             parsed = attempt;
             next = end;
         }
@@ -187,23 +173,19 @@ pub(crate) fn parse_tagged_lines(
 }
 
 /// Parses stat `lines`, joining multi-line modifiers and skipping incomplete parses.
-pub(crate) fn parse_stat_lines(parser: &mut ModParser, lines: &[&str], source: &str) -> Vec<Mod> {
+pub(crate) fn parse_stat_lines(lines: &[&str], source: &str) -> Vec<Mod> {
     let entries: Vec<(String, bool)> = lines.iter().map(|l| ((*l).to_owned(), false)).collect();
-    parse_tagged_lines(parser, &entries, source, JoinMode::Tree)
+    parse_tagged_lines(&entries, source, JoinMode::Tree)
 }
 
 /// Splits multi-line stat strings into trimmed non-empty lines and parses them with
 /// `parse_stat_lines`.
-pub(crate) fn parse_stats_strings(
-    parser: &mut ModParser,
-    stats: &[String],
-    source: &str,
-) -> Vec<Mod> {
+pub(crate) fn parse_stats_strings(stats: &[String], source: &str) -> Vec<Mod> {
     let lines: Vec<&str> = stats
         .iter()
         .flat_map(|s| s.lines())
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
-    parse_stat_lines(parser, &lines, source)
+    parse_stat_lines(&lines, source)
 }

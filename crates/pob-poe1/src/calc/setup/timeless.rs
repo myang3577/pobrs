@@ -10,7 +10,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use super::super::gear;
 use super::radius_geometry::TreeGeometry;
 use crate::item::ParseOptions;
-use crate::mod_parser::{ModParser, parse_keystone, parse_stats_strings};
+use crate::mod_parser::{parse_keystone, parse_stats_strings};
 
 /// Lookup table ids from this value on substitute a passive. Lower ids add stats
 /// (`data.timelessJewelAdditions`).
@@ -157,7 +157,6 @@ impl Conquests {
     pub(super) fn apply_node(
         &self,
         data: &GameDataBundle,
-        parser: &mut ModParser,
         node: &TreeNode,
         base: Vec<Mod>,
         is_tattoo: bool,
@@ -175,12 +174,12 @@ impl Conquests {
                 {
                     return result.with_source(&source).mods;
                 }
-                parse_stats_strings(parser, &lines, &source)
+                parse_stats_strings(&lines, &source)
             }
             Some(Change::Add(lines)) => {
                 let source = format!("Tree:{}", node.id);
                 let mut mods = base;
-                mods.extend(parse_stats_strings(parser, &lines, &source));
+                mods.extend(parse_stats_strings(&lines, &source));
                 mods
             }
         }

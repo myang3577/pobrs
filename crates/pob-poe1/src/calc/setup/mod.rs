@@ -29,7 +29,7 @@ use super::error::CalcError;
 use super::gear::{self, SlotItem};
 use super::weapon;
 use crate::item::ParseOptions;
-use crate::mod_parser::{ModParser, parse_keystone, parse_stats_strings};
+use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
 use items as setup_items;
 use radius::RadiusJewels;
 use timeless::Conquests;
@@ -78,18 +78,18 @@ fn find_class<'a>(
         .ok_or_else(|| CalcError::UnknownClass(name.unwrap_or_default().to_owned()))
 }
 
-fn add_lines(db: &mut ModDB<'_>, parser: &mut ModParser, stats: &[String], source: &str) {
-    for m in parse_stats_strings(parser, stats, source) {
+fn add_lines(db: &mut ModDB<'_>, stats: &[String], source: &str) {
+    for m in parse_stats_strings(stats, source) {
         db.add_mod(m);
     }
 }
 
 /// Parses the modifiers of one passive node (`node.modList`).
-fn node_mods(parser: &mut ModParser, node: &TreeNode, replaced: Option<&NodeOverride>) -> Vec<Mod> {
+fn node_mods(node: &TreeNode, replaced: Option<&NodeOverride>) -> Vec<Mod> {
     let source = format!("Tree:{}", node.name);
     if let Some(over) = replaced {
         // Tattoos replace the node text.
-        return parse_stats_strings(parser, &over.lines, &source);
+        return parse_stats_strings(&over.lines, &source);
     }
     if node.kind == NodeKind::Keystone
         && let Some(result) = parse_keystone(&node.name)
@@ -99,13 +99,12 @@ fn node_mods(parser: &mut ModParser, node: &TreeNode, replaced: Option<&NodeOver
     if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
         return Vec::new();
     }
-    parse_stats_strings(parser, &node.stats, &source)
+    parse_stats_strings(&node.stats, &source)
 }
 
 /// Adds the modifiers of the allocated nodes, changed by the jewels with a radius.
 fn add_nodes(
     db: &mut ModDB<'_>,
-    parser: &mut ModParser,
     tree: &PassiveTreeData,
     spec: &TreeSpec,
     mut radius: RadiusJewels,
@@ -114,8 +113,8 @@ fn add_nodes(
 ) {
     for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
         let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-        let mods = node_mods(parser, node, replaced);
-        let mods = conquests.apply_node(data, parser, node, mods, replaced.is_some());
+        let mods = node_mods(node, replaced);
+        let mods = conquests.apply_node(data, node, mods, replaced.is_some());
         for m in radius.apply_node(node, mods, true, replaced.is_some(), &db.state) {
             db.add_mod(m);
         }
@@ -127,7 +126,7 @@ fn add_nodes(
         .filter_map(|id| tree.node(id))
     {
         let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-        let mods = node_mods(parser, node, replaced);
+        let mods = node_mods(node, replaced);
         radius.apply_node(node, mods, false, replaced.is_some(), &db.state);
     }
     for m in radius.finish() {
@@ -136,12 +135,7 @@ fn add_nodes(
 }
 
 /// Adds the stats of the selected mastery effects of allocated mastery nodes.
-fn add_masteries(
-    db: &mut ModDB<'_>,
-    parser: &mut ModParser,
-    tree: &PassiveTreeData,
-    spec: &TreeSpec,
-) {
+fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
     for (node_id, effect_id) in &spec.mastery_effects {
         let Some(node) = spec
             .nodes
@@ -153,7 +147,7 @@ fn add_masteries(
         };
         let source = format!("Tree:{}", node.name);
         if let Some(stats) = tree.mastery_effect_stats(*effect_id) {
-            add_lines(db, parser, stats, &source);
+            add_lines(db, stats, &source);
         }
     }
 }
@@ -201,9 +195,9 @@ fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeS
 
 /// Adds the custom modifiers of the config set (`ConfigTab:BuildModList`). Lines that the parser
 /// cannot fully read are ignored.
-fn add_custom_mods(db: &mut ModDB<'_>, parser: &mut ModParser, config: &Config) {
+fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
     for line in config.custom_mods() {
-        let result = parser.parse(&line).with_source("Custom");
+        let result = parse_line(&line).with_source("Custom");
         if result.is_complete() {
             for m in result.mods {
                 db.add_mod(m);
@@ -372,10 +366,8 @@ pub(super) fn build_env<'a>(
         .or(doc.meta.bandit.as_deref())
         .unwrap_or("None");
     constants::add_bandit(&mut db, bandit);
-    let mut parser = ModParser::new();
     constants::add_pantheons(
         &mut db,
-        &mut parser,
         &config,
         doc.meta.pantheon_major_god.as_deref(),
         doc.meta.pantheon_minor_god.as_deref(),
@@ -389,14 +381,14 @@ pub(super) fn build_env<'a>(
         cluster::granted_nodes(doc, spec, tree, &class.name, &options, ignore_jewel_limits);
     let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits, &granted);
     let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
-    add_nodes(&mut db, &mut parser, tree, spec, radius, &conquests, data);
-    add_masteries(&mut db, &mut parser, tree, spec);
+    add_nodes(&mut db, tree, spec, radius, &conquests, data);
+    add_masteries(&mut db, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
     let allow_ring3 = db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
     let mut item_entries: Vec<_> = gear::equipped(doc, spec, &options, ignore_jewel_limits)
         .into_iter()
         .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
-        .map(|(slot, raw)| gear::process(&slot, raw, data, &options, &mut parser))
+        .map(|(slot, raw)| gear::process(&slot, raw, data, &options))
         .collect();
     item_entries = gear::filter_abyssal(item_entries);
     let adorned_inc: f64 = item_entries
@@ -408,7 +400,7 @@ pub(super) fn build_env<'a>(
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
-    cluster::apply(&mut db, &mut parser, tree, spec, &item_entries, &granted);
+    cluster::apply(&mut db, tree, spec, &item_entries, &granted);
     setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
@@ -419,11 +411,11 @@ pub(super) fn build_env<'a>(
         items.push(slot_item);
     }
     weapon_conditions(&mut db, &items);
-    add_custom_mods(&mut db, &mut parser, &config);
+    add_custom_mods(&mut db, &config);
     apply_config(&mut db, &mut enemy_db, &config);
     let enemy_level = enemy::level(&config, level, constants);
     add_pinnacle_boss(&mut db, constants, &config);
-    flasks::apply(&mut db, doc, data, &options, &mut parser);
+    flasks::apply(&mut db, doc, data, &options);
     let enemy = enemy::Enemy::from_config_with_constants(&config, enemy_level, constants);
     Ok(Env {
         db,

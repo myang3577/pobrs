@@ -1,8 +1,8 @@
 //! Class base stats, level scaling, attribute bonuses, passive tree, and bandit rewards.
 
-use crate::{Gear, Node, START, Spec, TestResult, item, run};
+use crate::calc::fixtures::START_NODE;
+use crate::{Gear, Node, Spec, TestResult, item, run};
 
-const START_NODE: Node = Node(START, "Marauder", "class_start", &[]);
 const TEMPLE: Node = Node(2, "Strong", "normal", &["+100 to Strength"]);
 const LIFE: Node = Node(
     3,

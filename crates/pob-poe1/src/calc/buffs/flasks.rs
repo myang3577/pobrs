@@ -11,7 +11,7 @@ use super::merge_mods;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
 use crate::item::{ItemRarity, ParseOptions, ParsedItem};
-use crate::mod_parser::{ModParser, parse_stat_lines};
+use crate::mod_parser::parse_stat_lines;
 
 const FLASK_TYPE_EFFECT: [(&str, &str); 5] = [
     ("Iron Flask", "IronFlaskEffect"),
@@ -89,7 +89,6 @@ fn collect_flask(
     active: bool,
     data: &GameDataBundle,
     options: &ParseOptions,
-    parser: &mut ModParser,
 ) -> PendingFlask {
     let parsed = ParsedItem::from_raw_item(raw, options);
     let base_name = parsed.base_name.clone().unwrap_or_default();
@@ -102,7 +101,7 @@ fn collect_flask(
         db.state.set_condition(&format!("Have{clean_base}"), true);
     }
     let source = format!("Flask:{}", parsed.name);
-    let mods = gear::item_mods_for(&parsed, parser, &source);
+    let mods = gear::item_mods_for(&parsed, &source);
     let flask_def = base.and_then(|def| def.flask.as_ref());
     if let Some(flask) = flask_def
         && flask.life > 0.0
@@ -132,7 +131,7 @@ fn collect_flask(
         .iter()
         .map(String::as_str)
         .collect();
-    let buff_mods = parse_stat_lines(parser, &buff, &source);
+    let buff_mods = parse_stat_lines(&buff, &source);
     PendingFlask {
         base_name,
         clean_base,
@@ -253,11 +252,10 @@ pub(in crate::calc) fn apply(
     doc: &BuildDocument,
     data: &GameDataBundle,
     options: &ParseOptions,
-    parser: &mut ModParser,
 ) {
     let all_flasks: Vec<PendingFlask> = gear::flasks(doc)
         .into_iter()
-        .map(|(raw, active)| collect_flask(db, raw, active, data, options, parser))
+        .map(|(raw, active)| collect_flask(db, raw, active, data, options))
         // Upstream routes tinctures to `env.tinctures` (`CalcSetup.lua:1078-1080`). No tincture
         // pass exists yet, so they must not apply as flasks.
         .filter(|flask| flask.kind != FlaskKind::Tincture)
