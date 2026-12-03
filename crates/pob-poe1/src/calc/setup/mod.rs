@@ -286,8 +286,19 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
+/// Adds the modifiers of keystones that config checks grant (`mergeKeystones`).
+fn add_granted_keystones(db: &mut ModDB<'_>, config: &Config) {
+    for keystone in config.granted_keystones() {
+        let mods = parse_keystone(keystone).map(|result| result.with_source("Config").mods);
+        mods.unwrap_or_default()
+            .into_iter()
+            .for_each(|m| db.add_mod(m));
+    }
+}
+
 /// Config inputs that add modifiers instead of state (`ConfigOptions.lua` `apply`).
 fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
+    add_granted_keystones(db, config);
     let delirious_damage = config.delirious().1;
     if delirious_damage > 0.0 {
         enemy_db.add_mod(

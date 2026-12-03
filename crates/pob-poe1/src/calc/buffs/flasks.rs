@@ -85,7 +85,7 @@ fn scale_mods(mods: Vec<Mod>, scale: f64) -> Vec<Mod> {
 
 /// Plain modifiers that only change the flask item itself (`Item.lua:2452-2490`).
 fn is_flask_local(m: &Mod) -> bool {
-    const LOCAL: [(&str, ModType); 11] = [
+    const LOCAL: [(&str, ModType); 10] = [
         ("Duration", ModType::Inc),
         ("Duration", ModType::More),
         ("FlaskInstantRecovery", ModType::Base),
@@ -96,7 +96,6 @@ fn is_flask_local(m: &Mod) -> bool {
         ("FlaskCharges", ModType::Base),
         ("FlaskChargesUsed", ModType::Inc),
         ("FlaskChargeRecovery", ModType::Inc),
-        ("LifeFlaskEffectNotRemoved", ModType::Flag),
     ];
     m.tags.is_empty()
         && m.flags.is_empty()

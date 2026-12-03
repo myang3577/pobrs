@@ -125,6 +125,14 @@ impl Config {
         })
     }
 
+    /// Keystones that unique items grant while their config check is set (`mergeKeystones`).
+    pub(super) fn granted_keystones(&self) -> impl Iterator<Item = &'static str> {
+        GRANTED_KEYSTONES
+            .iter()
+            .filter(|(input, _)| self.flag(input))
+            .map(|(_, keystone)| *keystone)
+    }
+
     /// Multiplier names and values from `multiplier*` inputs, the Frost Shield stage count, and
     /// the seconds spent stationary (`ConfigOptions.lua:158,471`).
     pub(super) fn multipliers(&self) -> impl Iterator<Item = (&str, f64)> {
@@ -187,6 +195,12 @@ const RENAMED_CONDITIONS: [(&str, &str); 7] = [
     ("HaveVulconus", "HaveAvatarOfFire"),
 ];
 
+/// Config checks that add a keystone: input, keystone (`ConfigOptions.lua:1696,1709`).
+const GRANTED_KEYSTONES: [(&str, &str); 2] = [
+    ("conditionHaveArborix", "Iron Reflexes"),
+    ("conditionHaveVulconus", "Avatar of Fire"),
+];
+
 /// Removes `^7` and `^xRRGGBB` colour codes (`StripEscapes`) and surrounding spaces.
 fn strip_escapes(line: &str) -> String {
     let mut out = String::new();
@@ -210,7 +224,7 @@ fn strip_escapes(line: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_boss_tier;
+    use super::{Config, normalize_boss_tier};
 
     #[test]
     fn legacy_boss_names_map_to_current_tiers() {
@@ -221,5 +235,17 @@ mod tests {
         assert_eq!(normalize_boss_tier("uber atziri"), "Boss");
         assert_eq!(normalize_boss_tier("Pinnacle"), "Pinnacle");
         assert_eq!(normalize_boss_tier("None"), "None");
+    }
+
+    #[test]
+    fn arborix_and_vulconus_checks_grant_keystones() {
+        let mut config = Config::default();
+        assert_eq!(config.granted_keystones().count(), 0);
+        config.bools.insert("conditionHaveArborix".to_owned(), true);
+        config
+            .bools
+            .insert("conditionHaveVulconus".to_owned(), true);
+        let keystones: Vec<_> = config.granted_keystones().collect();
+        assert_eq!(keystones, ["Iron Reflexes", "Avatar of Fire"]);
     }
 }
