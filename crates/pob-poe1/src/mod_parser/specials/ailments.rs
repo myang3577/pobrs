@@ -32,6 +32,14 @@ fn base_ailment_duration(c: &Captures) -> Vec<Mod> {
     vec![Mod::number(name, ModType::Override, num(c))]
 }
 
+/// Physical, lightning, cold, and chaos damage can ignite (`ModParser.lua:2849-2860`).
+fn all_damage_can_ignite(_: &Captures) -> Vec<Mod> {
+    ["Physical", "Cold", "Lightning", "Chaos"]
+        .iter()
+        .map(|kind| Mod::flag(&format!("{kind}CanIgnite")))
+        .collect()
+}
+
 /// The enemy is blinded while the player has hit recently.
 fn blind_enemies_on_hit(_: &Captures) -> Vec<Mod> {
     vec![wrap_aura_mod(
@@ -119,6 +127,11 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
     ("base @ duration is # second", base_ailment_duration),
     ("base @ duration is # seconds", base_ailment_duration),
     ("cannot deal non-@ damage", deals_only),
+    ("you can apply an additional curse", |_| {
+        vec![Mod::number("EnemyCurseLimit", ModType::Base, 1.0)]
+    }),
+    ("all damage can ignite", all_damage_can_ignite),
+    ("all damage with hits can ignite", all_damage_can_ignite),
     ("blind enemies on hit", blind_enemies_on_hit),
     ("#% increased blind effect", blind_effect),
     (

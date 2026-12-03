@@ -249,3 +249,34 @@ fn spell_suppression_also_applies_to_elemental_ailment_avoidance() {
     );
     assert_eq!(mods[1].name, "SpellSuppressionAppliesToAilmentAvoidance");
 }
+
+#[test]
+fn additional_curse_while_affected_by_an_aura_raises_the_curse_limit() {
+    let result = parse_mod("You can apply an additional Curse while affected by Malevolence");
+    assert!(result.is_complete());
+    let m = &result.mods[0];
+    assert_eq!(
+        (m.name.as_str(), m.mod_type),
+        ("EnemyCurseLimit", ModType::Base)
+    );
+    assert!(matches!(&m.tags[0], ModTag::Condition { var, .. } if var == "AffectedByMalevolence"));
+}
+
+#[test]
+fn all_damage_can_ignite_sets_the_flag_of_each_other_type() {
+    for line in ["All Damage can Ignite", "All Damage with Hits can Ignite"] {
+        let result = parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "PhysicalCanIgnite",
+                "ColdCanIgnite",
+                "LightningCanIgnite",
+                "ChaosCanIgnite"
+            ],
+            "{line}"
+        );
+    }
+}
