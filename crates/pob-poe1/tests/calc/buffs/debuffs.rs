@@ -295,3 +295,36 @@ fn auras_affect_enemies_copies_the_scaled_aura_to_the_enemy() -> TestResult {
     assert_close(with, 1.12);
     Ok(())
 }
+
+#[test]
+fn unscalable_aura_copy_ignores_the_aura_effect() -> TestResult {
+    let tags = json!([{"type": "GlobalEffect", "effectType": "Aura", "unscalable": true}]);
+    let spec = debuff_spec(tags, &["Aura", "Spell"]);
+    let nodes = [START_NODE, AURA_EFFECT, AURAS_AFFECT_ENEMIES];
+    let ratio = debuff_ratio(&mut data()?, &spec, None, &nodes, &[])?;
+    assert_close(ratio, 1.1);
+    Ok(())
+}
+
+#[test]
+fn aura_that_cannot_affect_self_still_affects_enemies() -> TestResult {
+    let mut bundle = data()?;
+    let mods = json!([base_mod(
+        "SkillData",
+        "LIST",
+        &json!({"key": "auraCannotAffectSelf", "value": true}),
+        &json!([]),
+    )]);
+    let nodes = [START_NODE, AURA_EFFECT, AURAS_AFFECT_ENEMIES];
+    let ratio = debuff_ratio(&mut bundle, &aura_buff(), Some(mods), &nodes, &[])?;
+    assert_close(ratio, 1.12);
+    Ok(())
+}
+
+#[test]
+fn self_auras_only_affect_you_blocks_the_enemy_copy() -> TestResult {
+    let nodes = [START_NODE, AURAS_AFFECT_ENEMIES, SELF_AURAS];
+    let ratio = debuff_ratio(&mut data()?, &aura_buff(), None, &nodes, &[])?;
+    assert_close(ratio, 1.0);
+    Ok(())
+}
