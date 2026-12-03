@@ -1,0 +1,96 @@
+// Test bodies read as one sequence of user steps.
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { COLORS } from "../tree/tree-draw";
+import type { FakeCanvas } from "./fake-canvas";
+import type { TreeGraphView } from "../backend/types";
+import { TreeTab } from "../tree/TreeTab";
+import { createElement } from "react";
+import { installFakeCanvas } from "./fake-canvas";
+
+const TREE: TreeGraphView = {
+  edges: [],
+  nodes: [
+    {
+      id: 1,
+      kind: "normal",
+      name: "Heart of Oak",
+      stats: ["+10% to maximum Life"],
+      x: -2000,
+      y: 0,
+    },
+    { id: 2, kind: "notable", name: "Life Anchor", stats: ["Life on Kill"], x: 0, y: 900 },
+    { id: 4, kind: "normal", name: "Fire Walker", stats: ["Fire Damage"], x: 0, y: -900 },
+    { id: 3, kind: "normal", name: "Life Flow", stats: ["Life Regeneration"], x: 2000, y: -900 },
+  ],
+  version: "t",
+};
+
+function renderTree(): FakeCanvas {
+  const canvas = installFakeCanvas();
+  render(
+    createElement(TreeTab, {
+      allocated: [],
+      buildRevision: 0,
+      hasBuild: true,
+      onPreviewNode: undefined,
+      onToggleNode: vi.fn<(nodeId: number) => void>(),
+      tree: TREE,
+    }),
+  );
+  return canvas;
+}
+
+function ringsOf(canvas: FakeCanvas, color: string, from = 0): FakeCanvas["rings"] {
+  return canvas.rings.slice(from).filter((ring) => ring.color === color);
+}
+
+/** Presses Next. Returns the rings of the redraw. The canvas has the default size 800x600. */
+function pressNext(canvas: FakeCanvas): string {
+  const before = canvas.rings.length;
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  const current = ringsOf(canvas, COLORS.matchCurrent, before);
+  expect(current.map(({ x, y }) => [x, y])).toStrictEqual([[400, 300]]);
+  return JSON.stringify(canvas.rings.slice(before));
+}
+
+describe("tree search bar", () => {
+  it("shows the match count and highlights the matches", () => {
+    const canvas = renderTree();
+    const search = screen.getByPlaceholderText("Search nodes by name or stat...");
+    expect(ringsOf(canvas, COLORS.match)).toHaveLength(0);
+
+    fireEvent.change(search, { target: { value: "life" } });
+    expect(screen.getByText(/3 matches/u)).toBeInstanceOf(HTMLElement);
+    expect(ringsOf(canvas, COLORS.match, canvas.rings.length - 3)).toHaveLength(3);
+  });
+
+  it("clears the search and the highlight", () => {
+    const canvas = renderTree();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "life" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByText(/matches/u)).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
+    const before = canvas.rings.length;
+    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    expect(ringsOf(canvas, COLORS.match, before)).toHaveLength(0);
+  });
+
+  it("centers the canvas on each match in turn with Next, and wraps around", () => {
+    const canvas = renderTree();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Next" }).disabled).toBe(true);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "life" } });
+    expect(ringsOf(canvas, COLORS.matchCurrent)).toHaveLength(0);
+
+    const rounds = [pressNext(canvas), pressNext(canvas), pressNext(canvas), pressNext(canvas)];
+    expect(new Set(rounds.slice(0, 3)).size).toBe(3);
+    expect(rounds[3]).toBe(rounds[0]);
+  });
+});

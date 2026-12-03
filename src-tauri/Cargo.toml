@@ -15,7 +15,6 @@ tauri-build.workspace = true
 pob-app.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
-roxmltree.workspace = true
 serde.workspace = true
 tauri.workspace = true
 

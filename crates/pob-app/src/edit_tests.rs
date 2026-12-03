@@ -160,6 +160,100 @@ fn sets_config_inputs_by_updating_or_appending() -> TestResult {
     Ok(())
 }
 
+fn text_input<'a>(set: &'a pob_core::build_xml::ConfigSet, name: &str) -> Option<&'a str> {
+    set.inputs.iter().find_map(|input| match input {
+        ConfigInput::Text { name: n, value } if n == name => Some(value.as_str()),
+        _ => None,
+    })
+}
+
+#[test]
+fn sets_text_config_inputs_by_updating_or_appending() -> TestResult {
+    let mut state = state_with(RICH_XML)?;
+    state.set_config_text("enemyIsBoss", "Uber")?;
+    state.set_config_text("customMods", "+1 \"a\" & <b>\n+2")?;
+
+    let set = &doc(&state)?.config_sets[0];
+    assert_eq!(set.inputs.len(), 4);
+    assert_eq!(text_input(set, "enemyIsBoss"), Some("Uber"));
+    assert_eq!(set.inputs[0].name(), "enemyIsBoss", "position stays");
+    assert_eq!(
+        set.effective_custom_mods().as_deref(),
+        Some("+1 \"a\" & <b>\n+2")
+    );
+    let reparsed = BuildDocument::parse(&state.export_build_xml()?)?;
+    assert_eq!(reparsed, *doc(&state)?);
+    assert!(matches!(
+        state.set_config_text(" ", "x"),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn custom_mods_edit_replaces_enabled_blocks_and_keeps_disabled_ones() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
+<Config activeConfigSet="1"><ConfigSet id="1">
+<Input name="customMods" string="old input"/>
+<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>
+<CustomModifierBlock title="B" enabled="true">+5 to Dexterity</CustomModifierBlock>
+<CustomModifierBlock title="Off" enabled="false">+99 to Intelligence</CustomModifierBlock>
+</ConfigSet></Config></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.set_config_text("customMods", "+7 to Life")?;
+    let set = &doc(&state)?.config_sets[0];
+    assert_eq!(set.effective_custom_mods().as_deref(), Some("+7 to Life"));
+    assert_eq!(set.custom_modifier_blocks.len(), 1);
+    assert_eq!(set.custom_modifier_blocks[0].title, "Off");
+
+    state.set_config_text("customMods", "")?;
+    let set = &doc(&state)?.config_sets[0];
+    assert_eq!(set.effective_custom_mods().as_deref(), Some(""));
+    Ok(())
+}
+
+#[test]
+fn other_text_inputs_keep_custom_modifier_blocks() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
+<Config activeConfigSet="1"><ConfigSet id="1">
+<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>
+</ConfigSet></Config></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.set_config_text("enemyIsBoss", "Uber")?;
+    let set = &doc(&state)?.config_sets[0];
+    assert_eq!(set.custom_modifier_blocks.len(), 1);
+    assert_eq!(
+        set.effective_custom_mods().as_deref(),
+        Some("+10 to Strength")
+    );
+    Ok(())
+}
+
+#[test]
+fn text_config_edit_falls_back_to_first_config_set() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
+<Config activeConfigSet="9"><ConfigSet id="1"><Input name="a" string="x"/></ConfigSet>
+<ConfigSet id="2"/></Config></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.set_config_text("enemyIsBoss", "Boss")?;
+    let sets = &doc(&state)?.config_sets;
+    assert_eq!(text_input(&sets[0], "enemyIsBoss"), Some("Boss"));
+    assert_eq!(sets[1].inputs, [] as [ConfigInput; 0]);
+    Ok(())
+}
+
+#[test]
+fn text_config_edit_creates_config_set_and_needs_a_build() -> TestResult {
+    let mut state = state_with(MINIMAL_XML)?;
+    state.set_config_text("customMods", "+1 to Life")?;
+    assert_eq!(doc(&state)?.config_sets.len(), 1);
+    assert!(matches!(
+        AppState::new().set_config_text("a", "b"),
+        Err(AppError::NoActiveBuild)
+    ));
+    Ok(())
+}
+
 #[test]
 fn creates_config_set_when_build_has_none() -> TestResult {
     let mut state = state_with(MINIMAL_XML)?;

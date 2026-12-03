@@ -2353,7 +2353,6 @@ dependencies = [
  "pob-app",
  "pob-core",
  "pob-data-gen",
- "roxmltree",
  "serde",
  "serde_json",
  "tauri",

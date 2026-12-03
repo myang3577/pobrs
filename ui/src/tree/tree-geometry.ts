@@ -90,6 +90,15 @@ function panBy(view: ViewTransform, from: Point, to: Point): ViewTransform {
   return { ...view, offsetX: view.offsetX + to.x - from.x, offsetY: view.offsetY + to.y - from.y };
 }
 
+/** Pans so that `target` is at the center of the canvas. The zoom stays. */
+function centerOn(view: ViewTransform, target: Point, size: Size): ViewTransform {
+  return {
+    ...view,
+    offsetX: size.width / 2 - target.x * view.scale,
+    offsetY: size.height / 2 - target.y * view.scale,
+  };
+}
+
 /** Maps a tree point to the screen. */
 function project(view: ViewTransform, node: Point): Point {
   return { x: node.x * view.scale + view.offsetX, y: node.y * view.scale + view.offsetY };
@@ -149,5 +158,14 @@ function clampTooltipPosition(
   };
 }
 
-export { clampTooltipPosition, findNodeAt, fitTransform, NODE_RADIUS, panBy, project, zoomAt };
+export {
+  centerOn,
+  clampTooltipPosition,
+  findNodeAt,
+  fitTransform,
+  NODE_RADIUS,
+  panBy,
+  project,
+  zoomAt,
+};
 export type { Point, Size, ViewTransform };
