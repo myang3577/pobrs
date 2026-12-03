@@ -156,6 +156,9 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o,
     );
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);
+    if let Some(exerted) = &inp.passes[0].exerted {
+        exerted.record(o);
+    }
     extra::record(
         &extra::ExtraOffenceInput {
             env: inp.env,

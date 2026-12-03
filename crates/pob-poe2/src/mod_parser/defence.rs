@@ -147,6 +147,30 @@ pub(super) fn per_equipped_item(after: &str) -> Option<(String, &str)> {
     Some((format!("{kind}On{slot}"), tail))
 }
 
+/// Reads `[item] <defence> on [equipped] shield` after a `per #` and returns the stats of the
+/// shield slot (`ArmourOnWeapon 2`) and the rest of the line (`ModParser.lua:1638-1641`).
+pub(super) fn per_shield_item(after: &str) -> Option<(Vec<String>, &str)> {
+    let after = after.strip_prefix("item ").unwrap_or(after);
+    let (kinds, rest) = [
+        ("armour and evasion", &["Armour", "Evasion"][..]),
+        ("armour or evasion", &["Armour", "Evasion"]),
+        ("armour", &["Armour"]),
+        ("evasion", &["Evasion"]),
+        ("energy shield", &["EnergyShield"]),
+    ]
+    .into_iter()
+    .find_map(|(text, kinds)| Some((kinds, after.strip_prefix(text)?)))?;
+    let rest = rest.strip_prefix(" rating").unwrap_or(rest);
+    let rest = rest.strip_prefix(" on ")?;
+    let rest = rest.strip_prefix("equipped ").unwrap_or(rest);
+    let tail = rest.strip_prefix("shield")?;
+    let stats = kinds
+        .iter()
+        .map(|kind| format!("{kind}OnWeapon 2"))
+        .collect();
+    Some((stats, tail))
+}
+
 /// Parses `require # fewer enemies to be surrounded` (`ModParser.lua:4694`).
 pub(super) fn parse_surrounded_minimum(lower: &str) -> Option<ParseResult> {
     let count = lower

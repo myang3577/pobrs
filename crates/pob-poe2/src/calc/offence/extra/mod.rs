@@ -7,11 +7,14 @@ mod buildup;
 mod projectiles;
 mod speed_conversions;
 mod spell_hit;
+mod warcry;
 mod weapon;
 
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
+pub(super) use warcry::{ExertedAttacks, exerted_attacks};
+pub(in crate::calc) use warcry::{InfernalCry, infernal_cry};
 pub(super) use weapon::weapon_disabled;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};

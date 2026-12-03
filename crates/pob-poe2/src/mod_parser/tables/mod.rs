@@ -218,6 +218,14 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["Speed", "WarcrySpeed", "TotemPlacementSpeed"]),
     ),
     ("totem placement speed", n(&["TotemPlacementSpeed"])),
+    (
+        "warcry speed",
+        NameEntry {
+            names: &["WarcrySpeed"],
+            flags: ModFlags::NONE,
+            keyword_flags: KeywordFlags::WARCRY,
+        },
+    ),
     ("totem life", n(&["TotemLife"])),
     (
         "totem damage",

@@ -1,6 +1,6 @@
 //! Parser tests for life loss prevention and armour break wordings.
 
-use pob_core::mod_db::{ModTag, ModType, ModValue};
+use pob_core::mod_db::{ModTag, ModType, ModValue, PerStatTag};
 use pob_poe2::mod_parser::parse_mod;
 
 use crate::{assert_base, assert_inc};
@@ -135,4 +135,26 @@ fn cannot_be_chilled_or_frozen_sets_both_immunities() {
     assert!(result.is_complete());
     let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["ChillImmune", "FreezeImmune"]);
+}
+
+#[test]
+fn per_shield_defence_wording_sums_armour_and_evasion_and_requires_a_shield() {
+    let result =
+        parse_mod("4% increased Attack Damage per 75 Item Armour and Evasion on Equipped Shield");
+    assert_eq!(result.unparsed_remainder, None);
+    assert_eq!(result.mods.len(), 1);
+    let damage = &result.mods[0];
+    assert_eq!(damage.name, "Damage");
+    let expected = PerStatTag {
+        stat_list: vec![
+            "ArmourOnWeapon 2".to_owned(),
+            "EvasionOnWeapon 2".to_owned(),
+        ],
+        div: Some(75.0),
+        ..PerStatTag::default()
+    };
+    assert_eq!(
+        damage.tags,
+        vec![ModTag::PerStat(expected), ModTag::condition("UsingShield")]
+    );
 }
