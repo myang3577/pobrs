@@ -33,7 +33,9 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeD
                 .push(format!("allocated node {id} is not in the tree"));
             continue;
         };
-        apply_node(env, spec, node);
+        if env.allocated_nodes.insert(*id) {
+            apply_node(env, spec, node);
+        }
     }
     let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
     for (socket, item_id) in &spec.sockets {
@@ -136,6 +138,9 @@ pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
                 .push(format!("allocated notable {name} is not in the tree"));
             continue;
         };
+        if !env.allocated_nodes.insert(node.id) {
+            continue;
+        }
         let source = format!("Tree:{name}");
         if node.kind == NodeKind::Keystone {
             add_keystone_mods(env, &node.name, &source);

@@ -149,6 +149,13 @@ fn evaluate_skill(
     );
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
+    let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
+    if requires_shield && !setup.types.contains("SummonsMinion") && !env.gear.has_shield {
+        if let Some(o) = out.as_deref_mut() {
+            o.set("CombinedDPS", 0.0);
+        }
+        return SkillSummary::default();
+    }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
 
     let pass_ctx = PassContext {

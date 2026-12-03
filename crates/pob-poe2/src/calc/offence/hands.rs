@@ -294,7 +294,7 @@ pub(super) fn build_hand_passes(
     dual_wield: bool,
     shield_attack: bool,
 ) -> Vec<HandResult> {
-    if shield_attack {
+    if shield_attack && ctx.env.gear.has_shield {
         let shield_w = shield_weapon(ctx.setup, ctx.level_def);
         return vec![eval_hand_pass(ctx, Some(&shield_w), Some("OffHandAttack"))];
     }

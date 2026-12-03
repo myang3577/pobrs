@@ -5,10 +5,8 @@ use std::collections::HashMap;
 use pob_core::mod_db::{Mod, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
 
-use crate::item::{Item, LineFlag};
-use crate::mod_parser::parse_mod;
-
 use super::super::setup::Env;
+use super::consumables::ActiveConsumable;
 
 /// Damage types of a weapon, with the upstream stat name prefix.
 pub(in crate::calc) const WEAPON_DAMAGE: &[&str] =
@@ -23,6 +21,8 @@ pub(in crate::calc) struct Gear {
     pub block_chance: f64,
     /// Number of equipped charms.
     pub charms_equipped: u32,
+    /// True when the active offhand slot (`Weapon 2` / `Weapon 2 Swap`) holds a shield.
+    pub has_shield: bool,
     /// Main hand weapon.
     pub weapon: Option<Weapon>,
     /// Off-hand weapon, when dual wielding.
@@ -33,6 +33,10 @@ pub(in crate::calc) struct Gear {
     pub life_flask_recovery: Option<f64>,
     /// Maximum charges of equipped flasks keyed by `<SubType><Slot>MaxCharges`.
     pub flask_max_charges: Vec<(String, f64)>,
+    /// Active flasks (`slot.active == true`) in slot order.
+    pub active_flasks: Vec<ActiveConsumable>,
+    /// Active charms (`slot.active == true`) in slot order.
+    pub active_charms: Vec<ActiveConsumable>,
 }
 
 /// Unscaled attribute requirements of one equipped item slot (`Item.lua:2876-2894`).
@@ -260,6 +264,9 @@ pub(super) fn record_base_equipment(
         env.gear.item_reqs.push(req);
     }
     if let Some(armour) = base.armour.as_ref() {
+        if base.item_type == "Shield" && hand_condition == Some("OffHandAttack") {
+            env.gear.has_shield = true;
+        }
         if armour.block_chance > 0.0 {
             let local_base = locals.get("BlockChance", ModType::Base);
             let local_inc = locals.get("BlockChance", ModType::Inc);
@@ -341,47 +348,4 @@ pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f
         reload_time,
         accuracy: l.weapon_accuracy,
     }
-}
-
-/// Records flask recovery and max-charge stats/multipliers (`CalcSetup.lua:1430-1436`).
-pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseItemDef) {
-    let Some(flask) = base.flask.as_ref() else {
-        return;
-    };
-    let mut recovery_inc = 0.0;
-    let mut charges_base = 0.0;
-    let mut charges_inc = 0.0;
-    for line in item
-        .active_lines()
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-    {
-        for m in parse_mod(&line.text()).mods {
-            let Some(val) = m.value.as_number() else {
-                continue;
-            };
-            match (m.name.as_str(), m.mod_type) {
-                ("FlaskRecovery", ModType::Inc) => recovery_inc += val,
-                ("FlaskCharges", ModType::Base) => charges_base += val,
-                ("FlaskCharges", ModType::Inc) => charges_inc += val,
-                _ => {}
-            }
-        }
-    }
-    let quality = 1.0 + item.quality.unwrap_or(0.0) / 100.0;
-    let life_total = flask.life * quality * (1.0 + recovery_inc / 100.0);
-    let charges_max = (flask.charges_max + charges_base) * (1.0 + charges_inc / 100.0);
-    if base.sub_type.as_deref() == Some("Life")
-        && life_total > env.gear.life_flask_recovery.unwrap_or(0.0)
-    {
-        env.gear.life_flask_recovery = Some(life_total);
-        env.db.state.set_multiplier("LifeFlaskRecovery", life_total);
-    }
-    let key = format!(
-        "{}{}MaxCharges",
-        base.sub_type.as_deref().unwrap_or(""),
-        slot.replace(' ', "")
-    );
-    env.db.state.set_multiplier(&key, charges_max);
-    env.gear.flask_max_charges.push((key, charges_max));
 }

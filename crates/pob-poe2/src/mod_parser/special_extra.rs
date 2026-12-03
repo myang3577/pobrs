@@ -401,6 +401,24 @@ fn parse_str_req_armour(lower: &str) -> Option<ParseResult> {
     Some(parsed(mods))
 }
 
+/// Parses `skills have #% chance to not consume a cooldown when used` (`ModParser.lua:3439`).
+fn parse_cooldown_not_consume(lower: &str) -> Option<ParseResult> {
+    let num = lower
+        .strip_prefix("skills have ")?
+        .strip_suffix("% chance to not consume a cooldown when used")?;
+    Some(parsed(vec![
+        Mod::number(
+            "CooldownChanceNotConsume",
+            ModType::Base,
+            number(num)? / 100.0,
+        )
+        .with_tag(ModTag::SkillType {
+            skill_type: skill_type_id("Cooldown"),
+            neg: false,
+        }),
+    ]))
+}
+
 /// Parses the lines of the real-build parser gaps. Returns `None` for other lines.
 pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
     parse_gain_as_extra(lower)
@@ -423,4 +441,5 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_support_gem_threshold(lower))
         .or_else(|| parse_you_and_allies_presence(lower))
         .or_else(|| parse_str_req_armour(lower))
+        .or_else(|| parse_cooldown_not_consume(lower))
 }

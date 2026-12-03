@@ -227,7 +227,21 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
             "LightningEnergyShieldBypass",
             "ColdEnergyShieldBypass",
             "FireEnergyShieldBypass",
+            "ChaosEnergyShieldBypass",
         ]),
+    ),
+    (
+        "effect of socketed augment items",
+        n(&["SocketedAugmentItemEffect"]),
+    ),
+    (
+        "effect of socketed items",
+        n(&["SocketedAugmentItemEffect"]),
+    ),
+    ("effect of socketed runes", n(&["SocketedRuneEffect"])),
+    (
+        "effect of socketed soul cores",
+        n(&["SocketedSoulCoreEffect"]),
     ),
     ("deflection rating", n(&["DeflectionRating"])),
     (
@@ -385,6 +399,8 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("while you have no energy shield", "HaveEnergyShield", true),
     ("while dual wielding", "DualWielding", false),
     ("while using a flask", "UsingFlask", false),
+    ("during flask effect", "UsingFlask", false),
+    ("during effect", "UsingFlask", false),
     ("while affected by a charm", "UsingCharm", false),
     ("if you haven't been hit recently", "BeenHitRecently", true),
     ("if you haven't been hit", "BeenHitRecently", true),

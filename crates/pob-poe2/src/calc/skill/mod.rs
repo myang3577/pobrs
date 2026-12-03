@@ -196,10 +196,7 @@ pub(super) fn find_main_skill<'a>(
             .ok()?
             .checked_sub(1)?,
     )?;
-    let index = usize::try_from(group.main_active_skill)
-        .ok()?
-        .checked_sub(1)?;
-    group
+    let actives: Vec<MainSkill<'a>> = group
         .gems
         .iter()
         .filter(|gem| gem.enabled)
@@ -212,7 +209,13 @@ pub(super) fn find_main_skill<'a>(
                 group_gems: &group.gems,
             })
         })
-        .nth(index)
+        .collect();
+    let index = usize::try_from(group.main_active_skill)
+        .ok()
+        .unwrap_or(1)
+        .saturating_sub(1);
+    let clamped = index.min(actives.len().saturating_sub(1));
+    actives.into_iter().nth(clamped)
 }
 
 /// Returns the active skill set, falling back to the first skill set.

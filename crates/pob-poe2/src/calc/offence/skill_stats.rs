@@ -6,10 +6,64 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::SERVER_TICK_RATE;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
+use crate::calc::skill::SkillSetup;
 
 /// `calcLib.mod`: `(1 + inc / 100) * more` of the named stats.
 fn calc_mod(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
     (1.0 + db.sum(ModType::Inc, names, cfg) / 100.0) * db.more(names, cfg)
+}
+
+#[derive(Clone, Copy)]
+struct DurationSpec {
+    out_key: &'static str,
+    base_key: &'static str,
+    stat_name: &'static str,
+    debuff_key: &'static str,
+}
+
+fn duration_output(
+    db: &dyn ModStore,
+    setup: &SkillSetup,
+    cfg: &EvalConfig,
+    spec: DurationSpec,
+    debuff_mult: f64,
+    tick: f64,
+) -> Option<f64> {
+    let base = setup.data.get(spec.base_key).copied().unwrap_or(0.0)
+        + db.sum(ModType::Base, &["Duration", spec.stat_name], cfg);
+    if base <= 0.0 {
+        return None;
+    }
+    let mine = setup
+        .data
+        .get("mineDurationAppliesToSkill")
+        .copied()
+        .unwrap_or(0.0)
+        != 0.0;
+    let dur_mod = if mine {
+        calc_mod(
+            db,
+            cfg,
+            &[
+                "Duration",
+                spec.stat_name,
+                "DamagingAilmentDuration",
+                "MineDuration",
+            ],
+        )
+    } else {
+        calc_mod(
+            db,
+            cfg,
+            &["Duration", spec.stat_name, "DamagingAilmentDuration"],
+        )
+    }
+    .max(0.0);
+    let mut dur = base * dur_mod;
+    if setup.data.get(spec.debuff_key).copied().unwrap_or(0.0) != 0.0 {
+        dur *= debuff_mult;
+    }
+    Some((dur * tick).ceil() / tick)
 }
 
 /// Outputs that have the same value for every skill without warcry effects.
@@ -29,17 +83,70 @@ const NEUTRAL_OUTPUTS: [(&str, f64); 12] = [
 ];
 
 /// Emits the skill stats that depend only on the skill modifiers.
-pub(super) fn record(env: &Env, db: &dyn ModStore, cfg: &EvalConfig, out: &mut CalcOutput) {
+pub(super) fn record(
+    env: &Env,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+    out: &mut CalcOutput,
+) {
     out.set("ArmourBreakPerHit", db.combine(&["ArmourBreakPerHit"], cfg));
-    let duration = calc_mod(
-        db,
-        cfg,
-        &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
-    );
-    out.set("DurationMod", duration.max(0.0));
+    let mine = setup
+        .data
+        .get("mineDurationAppliesToSkill")
+        .copied()
+        .unwrap_or(0.0)
+        != 0.0;
+    let duration_mod = if mine {
+        calc_mod(
+            db,
+            cfg,
+            &[
+                "Duration",
+                "PrimaryDuration",
+                "DamagingAilmentDuration",
+                "MineDuration",
+            ],
+        )
+    } else {
+        calc_mod(
+            db,
+            cfg,
+            &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
+        )
+    }
+    .max(0.0);
+    out.set("DurationMod", duration_mod);
+    let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
+    let debuff_mult = 1.0
+        / calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"])
+            .max(env.misc("BuffExpirationSlowCap", 0.25));
+    for spec in [
+        DurationSpec {
+            out_key: "Duration",
+            base_key: "duration",
+            stat_name: "PrimaryDuration",
+            debuff_key: "debuff",
+        },
+        DurationSpec {
+            out_key: "DurationSecondary",
+            base_key: "durationSecondary",
+            stat_name: "SecondaryDuration",
+            debuff_key: "debuffSecondary",
+        },
+        DurationSpec {
+            out_key: "DurationTertiary",
+            base_key: "durationTertiary",
+            stat_name: "TertiaryDuration",
+            debuff_key: "debuffTertiary",
+        },
+    ] {
+        if let Some(dur) = duration_output(db, setup, cfg, spec, debuff_mult, tick) {
+            out.set(spec.out_key, dur);
+        }
+    }
     let totem_mod = calc_mod(db, cfg, &["TotemDuration"]).max(0.0);
     let totem_base = db.sum(ModType::Base, &["TotemDuration"], cfg);
-    let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
     out.set("TotemDurationMod", totem_mod);
     out.set(
         "TotemDuration",
