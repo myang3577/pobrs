@@ -1,5 +1,6 @@
 //! Whole-line specials that real `PoE 1` builds use.
 
+mod accuracy;
 mod ailments;
 mod attributes;
 mod auras;
@@ -13,6 +14,7 @@ mod supports;
 mod tag_phrases;
 mod utility;
 
+pub(super) use accuracy::ACCURACY_SPECIALS;
 pub(super) use ailments::AILMENT_SPECIALS;
 pub(super) use attributes::ATTRIBUTE_SPECIALS;
 pub(super) use auras::AURA_SPECIALS;
@@ -37,8 +39,9 @@ pub(in crate::mod_parser) fn capitalized_words(name: &str) -> impl Iterator<Item
 }
 
 /// Every whole-line special table, in lookup order.
-pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 11] = [
+pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 12] = [
     UTILITY_SPECIALS,
+    ACCURACY_SPECIALS,
     AILMENT_SPECIALS,
     ATTRIBUTE_SPECIALS,
     CRITICAL_STRIKE_SPECIALS,

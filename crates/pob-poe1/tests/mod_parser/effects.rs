@@ -184,3 +184,42 @@ fn golem_and_herald_buff_effect_lines_scale_buffs_of_their_skill_type() {
         );
     }
 }
+
+#[test]
+fn accuracy_versus_enemy_lines_target_accuracy_vs_enemy_not_plain_accuracy() {
+    for (line, mod_type, val) in [
+        (
+            "50% more Accuracy Rating at Close Range",
+            ModType::More,
+            50.0,
+        ),
+        (
+            "20% increased Accuracy Rating at Close Range",
+            ModType::Inc,
+            20.0,
+        ),
+        (
+            "50% more Accuracy Rating against Marked Enemy",
+            ModType::More,
+            50.0,
+        ),
+        (
+            "30% increased Accuracy Rating against Unique Enemies",
+            ModType::Inc,
+            30.0,
+        ),
+        (
+            "+150 to Accuracy against Bleeding Enemies",
+            ModType::Base,
+            150.0,
+        ),
+    ] {
+        let result = parse_mod(line);
+        assert!(result.is_complete(), "{line}");
+        assert_eq!(result.mods.len(), 1, "{line}");
+        let m = &result.mods[0];
+        assert_eq!(m.name, "AccuracyVsEnemy", "{line}");
+        assert_eq!(m.mod_type, mod_type, "{line}");
+        assert_eq!(m.value.as_number(), Some(val), "{line}");
+    }
+}

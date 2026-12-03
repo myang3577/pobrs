@@ -11,11 +11,14 @@ fn cull() -> Mod {
 }
 
 /// The cull applies from any source, so a global effect tag lets it reach the skill modifiers.
+/// Marked unscalable so flask effect does not push `CullPercent` above 10 (`ModParser.lua:5175`).
 fn global_cull() -> Mod {
-    cull().with_tag(ModTag::GlobalEffect {
-        effect_type: "Global".to_owned(),
-        effect_name: String::new(),
-    })
+    cull()
+        .with_tag(ModTag::GlobalEffect {
+            effect_type: "Global".to_owned(),
+            effect_name: String::new(),
+        })
+        .with_tag(ModTag::Unscalable)
 }
 
 fn melee_weapon() -> ModFlags {
@@ -58,6 +61,7 @@ pub(in crate::mod_parser) static CULLING_SPECIALS: &[(&str, Build)] = &[
     ("culling strike against frozen enemies", |_| {
         against("Frozen")
     }),
+    ("culling strike against marked enemy", |_| against("Marked")),
     ("critical strikes have culling strike", |_| {
         vec![Mod::number("CriticalCullPercent", ModType::Max, 10.0)]
     }),

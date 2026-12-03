@@ -361,6 +361,19 @@ fn culling_strike_lines_set_the_cull_percent() {
             .iter()
             .any(|t| matches!(t, ModTag::GlobalEffect { .. }))
     );
+    assert!(plain.tags.contains(&ModTag::Unscalable));
+    let marked = assert_mod(
+        "Culling Strike against Marked Enemy",
+        "CullPercent",
+        ModType::Max,
+        10.0,
+    );
+    assert!(
+        !marked
+            .tags
+            .iter()
+            .any(|t| matches!(t, ModTag::GlobalEffect { .. }))
+    );
     let spells = assert_mod(
         "Your Spells have Culling Strike",
         "CullPercent",
