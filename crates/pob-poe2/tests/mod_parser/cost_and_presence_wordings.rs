@@ -156,3 +156,32 @@ fn rage_regeneration_wordings() {
     );
     assert_eq!(mods[0].name, "ManaRegenAppliesToRageRegen");
 }
+
+#[test]
+fn lucky_hit_wordings_name_the_damage_type() {
+    let mods = parse_complete("24% chance for Lightning Damage with Hits to be Lucky");
+    assert_eq!(mods[0].name, "LightningLuckyHitsChance");
+    assert_eq!(mods[0].value, ModValue::Number(24.0));
+    assert_eq!(
+        parse_complete("Your damage with Hits is Lucky")[0].name,
+        "LuckyHitsChance"
+    );
+    assert_eq!(
+        parse_complete("Cold damage with Hits is Lucky")[0].value,
+        ModValue::Number(100.0)
+    );
+}
+
+#[test]
+fn non_channelling_spells_deal_damage_needs_a_spell_hit_without_channelling() {
+    let mods =
+        parse_complete("Non-Channelling Spells deal 6% increased Damage per 100 maximum Mana");
+    assert_eq!(mods.len(), 1);
+    assert_eq!(mods[0].name, "Damage");
+    assert_eq!(mods[0].flags, pob_core::mod_db::ModFlags::SPELL);
+    assert!(matches!(
+        mods[0].tags.as_slice(),
+        [ModTag::PerStat(t), ModTag::SkillType { neg: true, .. }]
+            if t.stat == "Mana" && t.div == Some(100.0)
+    ));
+}

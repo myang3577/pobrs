@@ -58,6 +58,28 @@ impl ParseResult {
     }
 }
 
+/// Parses the text after `non-channelling spells `. `have` and `deal` make the modifier need a
+/// spell hit (`ModParser.lua:1343-1344`).
+fn parse_non_channelling_spells(rest: &str) -> Option<ParseResult> {
+    let (rest, needs_spell) = ["have ", "deal "]
+        .iter()
+        .find_map(|verb| rest.strip_prefix(verb))
+        .map_or((rest, false), |rest| (rest, true));
+    let mut result = build_mods(parse_form(rest)?);
+    for m in &mut result.mods {
+        if needs_spell {
+            m.flags = ModFlags::from_bits(m.flags.bits() | ModFlags::SPELL.bits());
+        } else {
+            m.keyword_flags |= KeywordFlags::SPELL;
+        }
+        m.tags.push(ModTag::SkillType {
+            skill_type: skill_type_id("Channel"),
+            neg: true,
+        });
+    }
+    Some(result)
+}
+
 /// Parses lines that start with a skill scope, such as `attacks have` (`ModParser.lua:1342`).
 fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
     if let Some(rest) = lower.strip_prefix("attacks have ") {
@@ -80,6 +102,9 @@ fn parse_scoped_prefix(lower: &str) -> Option<ParseResult> {
             m.tags.push(ModTag::multiplier("RageEffect"));
         }
         return Some(result);
+    }
+    if let Some(rest) = lower.strip_prefix("non-channelling spells ") {
+        return parse_non_channelling_spells(rest);
     }
     let (rest, neg) = match lower.strip_prefix("non-channelling skills have ") {
         Some(rest) => (rest, true),
