@@ -34,8 +34,10 @@ pub(in crate::mod_parser) static PER_STAT: &[(&str, &str)] = &[
 /// Phrases that restrict a mod to a skill keyword (`modFlagList` upstream).
 pub(in crate::mod_parser) static KEYWORDS: &[(&str, KeywordFlags)] = &[
     ("with attacks", KeywordFlags::ATTACK),
+    ("with attack skills", KeywordFlags::ATTACK),
     ("for attacks", KeywordFlags::ATTACK),
     ("with spells", KeywordFlags::SPELL),
+    ("with spell skills", KeywordFlags::SPELL),
     ("for spells", KeywordFlags::SPELL),
     ("with hits", KeywordFlags::HIT),
     ("minions", KeywordFlags::MINION),

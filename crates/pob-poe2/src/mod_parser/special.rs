@@ -162,6 +162,8 @@ static SPECIALS: &[(&str, Special)] = &[
     ),
     ("cannot be stunned", Special::Flags(&["StunImmune"])),
     ("culling strike", Special::Flags(&["CanCull"])),
+    ("cannot leech life", Special::Flags(&["CannotLeechLife"])),
+    ("cannot leech mana", Special::Flags(&["CannotLeechMana"])),
     (
         "#% increased minion duration",
         Special::IncreasedSkillType("Duration", "CreatesMinion"),

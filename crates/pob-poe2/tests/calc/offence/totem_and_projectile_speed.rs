@@ -144,6 +144,24 @@ fn parity_wordings_parse_like_upstream() {
         ("Immune to Hinder", "HinderImmune"),
         ("Immune to Maim", "MaimImmune"),
         ("Culling Strike", "CanCull"),
+        (
+            "40% increased Elemental Damage with Attack Skills during any Flask Effect",
+            "ElementalDamage",
+        ),
+        ("Cannot Leech Mana", "CannotLeechMana"),
+        ("Cannot Leech Life", "CannotLeechLife"),
+        (
+            "40% increased Endurance, Frenzy and Power Charge Duration",
+            "PowerChargesDuration",
+        ),
+        (
+            "35% reduced Effect of Non-Damaging Ailments on you",
+            "SelfChillEffect",
+        ),
+        (
+            "48% reduced Duration of Bleeding on You",
+            "SelfBleedDuration",
+        ),
         ("20% increased Minion Duration", "Duration"),
         ("115% increased Culling Strike Threshold", "CullPercent"),
         (
