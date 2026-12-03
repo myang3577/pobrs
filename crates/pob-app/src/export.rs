@@ -216,6 +216,12 @@ fn config_set_element(set: &ConfigSet) -> Element {
                 .iter()
                 .map(|input| input_element("Placeholder", input)),
         )
+        .children(set.custom_modifier_blocks.iter().map(|block| {
+            Element::new("CustomModifierBlock")
+                .attr("title", &block.title)
+                .attr("enabled", block.enabled)
+                .text(block.text.as_str())
+        }))
 }
 
 fn input_element(tag: &str, input: &ConfigInput) -> Element {

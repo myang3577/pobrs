@@ -84,6 +84,7 @@ fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
             title: None,
             inputs: Vec::new(),
             placeholders: Vec::new(),
+            custom_modifier_blocks: Vec::new(),
         });
     }
     let index = doc

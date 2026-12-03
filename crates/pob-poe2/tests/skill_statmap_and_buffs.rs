@@ -407,6 +407,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
             title: None,
             inputs: all_inputs,
             placeholders: Vec::new(),
+            custom_modifier_blocks: Vec::new(),
         }],
         notes: None,
     };

@@ -243,6 +243,29 @@ fn exported_xml_round_trips_through_parse() -> TestResult {
 }
 
 #[test]
+fn exported_xml_round_trips_custom_modifier_blocks() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="10" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Config activeConfigSet="1"><ConfigSet id="1">
+<CustomModifierBlock title="A &amp; B" enabled="true">+10 to Strength
+&lt;b&gt; +5 to Dexterity</CustomModifierBlock>
+<CustomModifierBlock title="Off" enabled="false">+99 to Intelligence</CustomModifierBlock>
+<CustomModifierBlock/>
+</ConfigSet></Config></PathOfBuilding>"#;
+    let state = state_with(xml)?;
+    let blocks = &doc(&state)?.config_sets[0].custom_modifier_blocks;
+    assert_eq!(blocks.len(), 3);
+    let exported = state.export_build_xml()?;
+    assert!(exported.contains("<CustomModifierBlock title=\"Off\" enabled=\"false\">"));
+    assert_eq!(
+        BuildDocument::parse(&exported)?,
+        *doc(&state)?,
+        "{exported}"
+    );
+    Ok(())
+}
+
+#[test]
 fn exported_xml_keeps_edits() -> TestResult {
     let mut state = state_with(RICH_XML)?;
     state.toggle_passive_node(20)?;

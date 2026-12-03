@@ -361,3 +361,26 @@ fn ehp_guards_chaos_immunity_without_nan_or_inf() -> Result<(), String> {
     assert!(num(&out, "TotalEHP").is_finite());
     Ok(())
 }
+
+#[test]
+fn enabled_custom_modifier_blocks_feed_the_calculation() -> Result<(), String> {
+    let strength = |config: &str| -> Result<f64, String> {
+        Ok(num(
+            &run(&build(1, "1", "", "", &format!("{NO_QUESTS}{config}"))?)?,
+            "Str",
+        ))
+    };
+    let base = strength("")?;
+    let legacy = r#"<Input name="customMods" string="+100 to Strength"/>"#;
+    let on = r#"<CustomModifierBlock title="Rings">+20 to Strength</CustomModifierBlock>"#;
+    let on2 = r"<CustomModifierBlock>+3 to Strength</CustomModifierBlock>";
+    let off =
+        r#"<CustomModifierBlock title="Old" enabled="false">+50 to Strength</CustomModifierBlock>"#;
+    assert_eq!(strength(legacy)?, base + 100.0);
+    // Enabled block text replaces the legacy input and joins with a newline.
+    assert_eq!(strength(&format!("{legacy}{on}{off}{on2}"))?, base + 23.0);
+    // Only disabled blocks fall back to the legacy input.
+    assert_eq!(strength(&format!("{legacy}{off}"))?, base + 100.0);
+    assert_eq!(strength(off)?, base);
+    Ok(())
+}

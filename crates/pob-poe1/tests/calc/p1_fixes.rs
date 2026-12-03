@@ -99,3 +99,27 @@ fn enemy_level_is_capped_by_the_misc_constant() -> TestResult {
     assert!(out.stats.contains_key("PhysicalMaximumHitTaken"));
     Ok(())
 }
+
+#[test]
+fn enabled_custom_modifier_blocks_feed_the_calculation() -> TestResult {
+    let strength = |config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            config,
+            ..Spec::default()
+        };
+        Ok(run(&spec, &[START_NODE])?.stat("Str"))
+    };
+    let base = strength(&[])?;
+    let legacy = r#"<Input name="customMods" string="+100 to Strength"/>"#;
+    let on = r#"<CustomModifierBlock title="a">+20 to Strength</CustomModifierBlock>"#;
+    let on2 = r#"<CustomModifierBlock title="b">+3 to Strength</CustomModifierBlock>"#;
+    let off =
+        r#"<CustomModifierBlock title="c" enabled="false">+50 to Strength</CustomModifierBlock>"#;
+    assert_eq!(strength(&[legacy])?, base + 100.0);
+    // Enabled block text replaces the legacy input and joins with a newline.
+    assert_eq!(strength(&[legacy, on, off, on2])?, base + 23.0);
+    // Only disabled blocks fall back to the legacy input.
+    assert_eq!(strength(&[legacy, off])?, base + 100.0);
+    assert_eq!(strength(&[off])?, base);
+    Ok(())
+}

@@ -68,6 +68,9 @@ impl ConfigView {
                 }
             }
         }
+        if let Some(text) = set.and_then(ConfigSet::effective_custom_mods) {
+            view.strings.insert("customMods".to_owned(), text);
+        }
         view
     }
 

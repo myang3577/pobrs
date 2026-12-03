@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use pob_core::build_xml::{BuildDocument, ConfigInput};
+use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet};
 
 /// Resistance penalty at the end of the campaign (`resistancePenalty` default).
 const DEFAULT_RESISTANCE_PENALTY: f64 = -60.0;
@@ -43,6 +43,9 @@ impl Config {
             if let ConfigInput::Number { name, value } = input {
                 config.placeholders.insert(name.clone(), *value);
             }
+        }
+        if let Some(text) = set.and_then(ConfigSet::effective_custom_mods) {
+            config.texts.insert("customMods".to_owned(), text);
         }
         config
     }
