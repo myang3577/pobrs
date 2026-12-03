@@ -163,6 +163,7 @@ fn simple_set(consts: &[(&str, f64)], flags: &[&str]) -> StatSetDef {
             ..StatLevelDef::default()
         }],
         stat_map: BTreeMap::new(),
+        base_mods: Vec::new(),
     }
 }
 
@@ -188,6 +189,7 @@ fn active_skill(
         levels,
         quality_stats: Vec::new(),
         stat_sets,
+        base_mods: Vec::new(),
     }
 }
 

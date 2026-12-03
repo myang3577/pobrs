@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::constants::SkillStatMapping;
+use crate::constants::{SkillStatMapping, StatModTemplate};
 
 /// A gem that grants one or two skills.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +118,10 @@ pub struct StatSetDef {
     /// stat id. `PoE 1` keeps it on the skill, `PoE 2` on each stat set.
     #[serde(default)]
     pub stat_map: BTreeMap<String, SkillStatMapping>,
+    /// Upstream `baseMods` of the stat set (`PoE 2`): fixed modifiers added to the skill. Empty
+    /// for `PoE 1`, which keeps them on [`SkillDef::base_mods`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub base_mods: Vec<StatModTemplate>,
 }
 
 /// A stat that gem quality adds to a skill.
@@ -165,4 +169,9 @@ pub struct SkillDef {
     pub quality_stats: Vec<QualityStatDef>,
     /// Stat sets of the skill. Never empty.
     pub stat_sets: Vec<StatSetDef>,
+    /// Upstream `baseMods` of the granted effect (`PoE 1`): fixed modifiers added to the skill,
+    /// for example `flag("auraCannotAffectSelf")` or `skill("buffAllies", true)`. Empty for
+    /// `PoE 2`, which keeps them on [`StatSetDef::base_mods`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub base_mods: Vec<StatModTemplate>,
 }

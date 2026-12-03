@@ -48,8 +48,11 @@ end
 -- `fields` is an ordered list of `{ key, encoded_value }` pairs.
 local function obj(fields)
 	local parts = {}
-	for i, field in ipairs(fields) do
-		parts[i] = str(field[1]) .. ":" .. field[2]
+	for _, field in ipairs(fields) do
+		-- A `nil` encoded value omits the field.
+		if field[2] ~= nil then
+			parts[#parts + 1] = str(field[1]) .. ":" .. field[2]
+		end
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
@@ -330,6 +333,17 @@ local function stat_map_json(map)
 	return json
 end
 
+-- Upstream `baseMods` are fixed mods that `CalcActiveSkill` adds to the skill. They live on the
+-- granted effect in PoE 1 and on each stat set in PoE 2.
+local base_mod_skills, base_mod_total = 0, 0
+
+local function base_mods_json(holder)
+	local json, count = codec.encode_mod_list(holder.baseMods)
+	base_mod_skills = base_mod_skills + (count > 0 and 1 or 0)
+	base_mod_total = base_mod_total + count
+	return json
+end
+
 -- `holder` is a PoE 2 stat set or, for PoE 1, the granted effect itself.
 local function encode_stat_set(holder, skill)
 	return obj({
@@ -348,6 +362,8 @@ local function encode_stat_set(holder, skill)
 		{ "constant_stats", array(holder.constantStats or {}, encode_constant_stat) },
 		{ "levels", encode_levels(holder.levels or {}, encode_stat_level, #(holder.stats or {})) },
 		{ "stat_map", stat_map_json(holder.statMap) },
+		-- PoE 1 keeps `baseMods` on the skill, where `encode_skill` exports them.
+		{ "base_mods", holder ~= skill and base_mods_json(holder) or nil },
 	})
 end
 
@@ -419,6 +435,7 @@ local function encode_skill(id, skill)
 		{ "levels", encode_levels(skill.levels or {}, encode_skill_level) },
 		{ "quality_stats", array(skill.qualityStats or {}, encode_quality_stat) },
 		{ "stat_sets", encode_stat_sets(skill) },
+		{ "base_mods", base_mods_json(skill) },
 	})
 end
 
@@ -462,12 +479,14 @@ file:close()
 
 io.stderr:write(string.format(
 	"bases=%d gems=%d skills=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
-		.. "level_rows_padded=%d level_rows_truncated=%d typeless_mods_skipped=%d\n",
+		.. "skills_with_base_mods=%d base_mods=%d level_rows_padded=%d level_rows_truncated=%d typeless_mods_skipped=%d\n",
 	base_count,
 	gem_count,
 	skill_count,
 	stat_map_skills,
 	stat_map_stats,
+	base_mod_skills,
+	base_mod_total,
 	padded_rows,
 	truncated_rows,
 	codec.invalid_count

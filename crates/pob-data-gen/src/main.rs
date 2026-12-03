@@ -84,6 +84,13 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
             .flat_map(|s| &s.stat_sets)
             .map(|set| set.stat_map.len())
             .sum::<usize>(),
+        "skills_with_base_mods": data
+            .skills
+            .iter()
+            .filter(|s| {
+                !s.base_mods.is_empty() || s.stat_sets.iter().any(|set| !set.base_mods.is_empty())
+            })
+            .count(),
         "skills_with_quality_stats": data
             .skills
             .iter()
