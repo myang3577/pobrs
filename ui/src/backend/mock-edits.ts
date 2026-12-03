@@ -13,23 +13,7 @@ import type {
   SkillGroupView,
   UpdateGemInput,
 } from "./types";
-
-function itemTitleFromRaw(raw: string): string {
-  const lines: string[] = [];
-  for (const rawLine of raw.split("\n")) {
-    const line = rawLine.trim();
-    if (line === "--------") {
-      break;
-    }
-    if (line !== "" && !line.startsWith("Item Class:") && !line.startsWith("Rarity:")) {
-      lines.push(line);
-      if (lines.length === 2) {
-        break;
-      }
-    }
-  }
-  return lines.join(" — ") || "Custom Item";
-}
+import { upsertBy } from "./mock-items";
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
   if (game !== "poe1" || bandit === null) {
@@ -76,58 +60,6 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
     throw new Error(`skill group ${mainSocketGroup - 1} not found in the active build`);
   }
   return { ...build, main_socket_group: mainSocketGroup };
-}
-
-function upsertBy<TEntry>(
-  list: readonly TEntry[],
-  matches: (entry: TEntry) => boolean,
-  nextEntry: TEntry,
-): readonly TEntry[] {
-  if (list.some((entry) => matches(entry))) {
-    return list.map((entry) => {
-      if (matches(entry)) {
-        return nextEntry;
-      }
-      return entry;
-    });
-  }
-  return [...list, nextEntry];
-}
-
-function buildItemEntry(slot: string, rawText: string): BuildView["items"][number] {
-  const trimmedSlot = slot.trim();
-  const trimmedText = rawText.trim();
-  if (trimmedSlot === "" || trimmedText === "") {
-    throw new Error("item slot or text is empty");
-  }
-  return { raw: trimmedText, slot: trimmedSlot, title: itemTitleFromRaw(trimmedText) };
-}
-
-function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
-  const nextItem = buildItemEntry(slot, rawText);
-  return {
-    ...build,
-    items: upsertBy(build.items, (item) => item.slot === nextItem.slot, nextItem),
-  };
-}
-
-function updateItemText(build: BuildView, slot: string, rawText: string): BuildView {
-  const nextItem = buildItemEntry(slot, rawText);
-  if (!build.items.some((item) => item.slot === nextItem.slot)) {
-    throw new Error(`equipped item in slot ${nextItem.slot} not found in the active build`);
-  }
-  return {
-    ...build,
-    items: upsertBy(build.items, (item) => item.slot === nextItem.slot, nextItem),
-  };
-}
-
-function unequipSlot(build: BuildView, slot: string): BuildView {
-  const trimmedSlot = slot.trim();
-  if (!build.items.some((item) => item.slot === trimmedSlot)) {
-    throw new Error(`item slot ${trimmedSlot} not found in the active build`);
-  }
-  return { ...build, items: build.items.filter((item) => item.slot !== trimmedSlot) };
 }
 
 function updateGroup(
@@ -231,6 +163,18 @@ function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
   return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({ ...gem, enabled: !gem.enabled }));
 }
 
+function removeGem(build: BuildView, groupIndex: number, gemIndex: number): BuildView {
+  return updateGroup(build, groupIndex, (group) => {
+    if (group.gems[gemIndex] === undefined) {
+      throw new Error(`gem ${gemIndex} of skill group ${groupIndex} not found in the active build`);
+    }
+    return {
+      ...group,
+      gems: group.gems.filter((_gem, index) => index !== gemIndex),
+    };
+  });
+}
+
 function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
   const { gemIndex, groupIndex, level, quality } = input;
   if (level === undefined && quality === undefined) {
@@ -279,8 +223,8 @@ function exportOf(build: BuildView): ExportedBuild {
 export {
   addGem,
   addSkillGroup,
-  equipCustomItem,
   exportOf,
+  removeGem,
   removeSkillGroup,
   setConfig,
   setHeader,
@@ -288,7 +232,5 @@ export {
   setSkillGroupFullDps,
   toggleGem,
   toggleGroup,
-  unequipSlot,
   updateGem,
-  updateItemText,
 };

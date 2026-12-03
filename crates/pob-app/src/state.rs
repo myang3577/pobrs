@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 mod edit;
 mod header;
 mod history;
+mod items;
 mod new_build;
 mod passive_path;
 

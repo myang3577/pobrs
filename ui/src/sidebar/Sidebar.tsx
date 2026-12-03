@@ -2,7 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -12,12 +12,14 @@ import { GAME_LABELS } from "../game-labels";
 import type { JSX } from "react";
 import { SIDEBAR_SECTIONS } from "./sidebar-sections";
 import { StatRows } from "../stats/StatRows";
+import { isFlaskSlot } from "../header/game-metadata";
 import { visibleRows } from "../stats/stat-row";
 
 interface SidebarProps {
   readonly game: Game;
   /** The build to show. `undefined` when no build of the active game is imported. */
   readonly build: BuildView | undefined;
+  readonly onToggleFlask?: (slot: string) => Promise<boolean>;
 }
 
 function emptyMessage(game: Game, build: BuildView | undefined): string {
@@ -27,9 +29,10 @@ function emptyMessage(game: Game, build: BuildView | undefined): string {
   return "Load game data for this game to calculate stats.";
 }
 
-/** PoB-style stat sidebar. */
-function Sidebar({ game, build }: SidebarProps): JSX.Element {
+/** PoB-style stat sidebar with optional active flask toggles when flasks are equipped. */
+function Sidebar({ game, build, onToggleFlask }: SidebarProps): JSX.Element {
   const stats = build?.stats ?? {};
+  const flasks = (build?.items ?? []).filter((item) => isFlaskSlot(item.slot));
   const groups = SIDEBAR_SECTIONS.map((group) => ({
     group,
     rows: visibleRows(group.rows, game, stats),
@@ -37,6 +40,32 @@ function Sidebar({ game, build }: SidebarProps): JSX.Element {
   return (
     <aside aria-label="Build stats" className="sidebar">
       {groups.length === 0 && <p className="muted">{emptyMessage(game, build)}</p>}
+      {flasks.length > 0 && (
+        <section aria-label="Active Flasks" className="stat-group">
+          <h3>Active Flasks</h3>
+          <ul className="sidebar-flasks">
+            {flasks.map((flask) => (
+              <li key={flask.slot}>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={flask.active}
+                    disabled={onToggleFlask === undefined}
+                    aria-label={`Toggle ${flask.slot}`}
+                    onChange={() => {
+                      if (onToggleFlask !== undefined) {
+                        void onToggleFlask(flask.slot);
+                      }
+                    }}
+                  />
+                  <span>{flask.slot}</span>
+                  <span className="muted">{flask.title}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {groups.map(({ group, rows }) => (
         <section key={group.title} aria-label={group.title} className="stat-group">
           <h3>{group.title}</h3>

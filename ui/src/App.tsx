@@ -53,7 +53,7 @@ function App({ client }: AppProps): JSX.Element {
         }}
       />
       <div className="app-body">
-        <Sidebar game={game} build={build} />
+        <Sidebar game={game} build={build} onToggleFlask={workbench.edits.handleToggleFlask} />
         <main className="workspace">
           <div role="tablist" aria-label="Workspace tabs" className="tabs">
             {TABS.map((name) => (

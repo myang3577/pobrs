@@ -120,6 +120,10 @@ impl DesktopState {
         self.edit(|state| state.unequip_slot(slot))
     }
 
+    pub(crate) fn toggle_flask(&self, slot: &str) -> Result<BuildView, String> {
+        self.edit(|state| state.toggle_flask(slot))
+    }
+
     pub(crate) fn add_skill_group(
         &self,
         label: Option<String>,
@@ -140,6 +144,14 @@ impl DesktopState {
         quality: u32,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.add_gem(group_index, name_spec, level, quality))
+    }
+
+    pub(crate) fn remove_gem(
+        &self,
+        group_index: usize,
+        gem_index: usize,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.remove_gem(group_index, gem_index))
     }
 
     pub(crate) fn update_gem(
@@ -323,6 +335,14 @@ pub(crate) async fn unequip_slot(
 }
 
 #[tauri::command]
+pub(crate) async fn toggle_flask(
+    slot: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.toggle_flask(&slot)).await
+}
+
+#[tauri::command]
 pub(crate) async fn add_skill_group(
     label: Option<String>,
     slot: Option<String>,
@@ -352,6 +372,18 @@ pub(crate) async fn add_gem(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.add_gem(group_index, &name_spec, level, quality)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_gem(
+    group_index: usize,
+    gem_index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.remove_gem(group_index, gem_index)
     })
     .await
 }

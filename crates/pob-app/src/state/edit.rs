@@ -1,8 +1,8 @@
 //! Edits of the active build and its export.
 
 use pob_core::build_xml::{
-    BuildDocument, ConfigInput, ConfigSet, CustomModifierBlock, GemSpec, ItemSet, RawItem,
-    SkillGroup, SkillSet, SlotAssignment, TreeSpec,
+    BuildDocument, ConfigInput, ConfigSet, CustomModifierBlock, GemSpec, SkillGroup, SkillSet,
+    TreeSpec,
 };
 use pob_core::codec::encode_share_code;
 
@@ -61,34 +61,6 @@ fn ensure_active_skill_set_mut(doc: &mut BuildDocument) -> &mut SkillSet {
     &mut doc.skill_sets[index]
 }
 
-/// The active item set, creating an empty one if the build has none.
-fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
-    if doc.item_sets.is_empty() {
-        doc.item_sets.push(ItemSet {
-            id: doc.active_item_set,
-            title: None,
-            use_second_weapon_set: false,
-            slots: Vec::new(),
-        });
-    }
-    let index = doc
-        .item_sets
-        .iter()
-        .position(|set| set.id == doc.active_item_set)
-        .unwrap_or(0);
-    &mut doc.item_sets[index]
-}
-
-/// The active item set, if present.
-fn active_item_set_mut(doc: &mut BuildDocument) -> Option<&mut ItemSet> {
-    let index = doc
-        .item_sets
-        .iter()
-        .position(|set| set.id == doc.active_item_set)
-        .unwrap_or(0);
-    doc.item_sets.get_mut(index)
-}
-
 /// The active config set. It creates an empty set when the build has none.
 fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
     if doc.config_sets.is_empty() {
@@ -117,21 +89,6 @@ pub(super) fn trim_non_empty(value: Option<String>) -> Option<String> {
         let trimmed = raw.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_owned())
     })
-}
-
-fn validate_slot_and_text<'a>(
-    slot: &'a str,
-    raw_text: &'a str,
-) -> Result<(&'a str, &'a str), AppError> {
-    let trimmed_slot = slot.trim();
-    let trimmed_text = raw_text.trim();
-    if trimmed_slot.is_empty() {
-        return Err(AppError::InvalidInput("item slot is empty".to_owned()));
-    }
-    if trimmed_text.is_empty() {
-        return Err(AppError::InvalidInput("item text is empty".to_owned()));
-    }
-    Ok((trimmed_slot, trimmed_text))
 }
 
 impl AppState {
@@ -227,95 +184,6 @@ impl AppState {
         })
     }
 
-    /// Adds a custom item from raw text and equips it into `slot` in the active item set.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported or `slot` or `raw_text` is empty.
-    pub fn equip_custom_item(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
-        self.recorded(|state| {
-            let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
-            let doc = state.active_build_mut()?;
-            let next_id = doc
-                .items
-                .iter()
-                .map(|item| item.id)
-                .max()
-                .unwrap_or(0)
-                .saturating_add(1);
-            doc.items.push(RawItem {
-                id: next_id,
-                variant: None,
-                variant_alt: None,
-                variant_alt2: None,
-                variant_alt3: None,
-                variant_alt4: None,
-                variant_alt5: None,
-                text: trimmed_text.to_owned(),
-                mod_ranges: Vec::new(),
-            });
-            let set = ensure_active_item_set_mut(doc);
-            if let Some(existing) = set.slots.iter_mut().find(|s| s.name == trimmed_slot) {
-                existing.item_id = next_id;
-                existing.active = true;
-            } else {
-                set.slots.push(SlotAssignment {
-                    name: trimmed_slot.to_owned(),
-                    item_id: next_id,
-                    active: true,
-                });
-            }
-            Ok(())
-        })
-    }
-
-    /// Updates the raw text of the item currently equipped in `slot` in place.
-    ///
-    /// Preserves the item's `id`, `variant`, `variant_alt*`, and `mod_ranges`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, `slot` or `raw_text` is empty, or no item is
-    /// equipped in `slot`.
-    pub fn update_item_text(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
-        self.recorded(|state| {
-            let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
-            let doc = state.active_build_mut()?;
-            let item_id = active_item_set_mut(doc)
-                .and_then(|set| set.slots.iter().find(|s| s.name == trimmed_slot))
-                .map(|s| s.item_id)
-                .filter(|&id| id != 0)
-                .ok_or_else(|| not_found(format_args!("equipped item in slot {trimmed_slot}")))?;
-            let item = doc
-                .items
-                .iter_mut()
-                .find(|item| item.id == item_id)
-                .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
-            trimmed_text.clone_into(&mut item.text);
-            Ok(())
-        })
-    }
-
-    /// Clears `slot` in the active item set.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, `slot` is empty, or the slot does not exist.
-    pub fn unequip_slot(&mut self, slot: &str) -> Result<(), AppError> {
-        self.recorded(|state| {
-            let trimmed = slot.trim();
-            if trimmed.is_empty() {
-                return Err(AppError::InvalidInput("item slot is empty".to_owned()));
-            }
-            let assignment = active_item_set_mut(state.active_build_mut()?)
-                .and_then(|set| set.slots.iter_mut().find(|s| s.name == trimmed))
-                .ok_or_else(|| not_found(format_args!("item slot {trimmed}")))?;
-            assignment.item_id = 0;
-            assignment.active = false;
-            Ok(())
-        })
-    }
-
     /// Appends a new enabled skill group to the active skill set.
     ///
     /// # Errors
@@ -403,6 +271,24 @@ impl AppState {
                 enable_global1: true,
                 ..GemSpec::default()
             });
+            Ok(())
+        })
+    }
+
+    /// Removes a gem from a skill group of the active skill set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or the skill group or gem does not exist.
+    pub fn remove_gem(&mut self, group_index: usize, gem_index: usize) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let group = skill_group_mut(state.active_build_mut()?, group_index)?;
+            if gem_index >= group.gems.len() {
+                return Err(not_found(format_args!(
+                    "gem {gem_index} of skill group {group_index}"
+                )));
+            }
+            group.gems.remove(gem_index);
             Ok(())
         })
     }

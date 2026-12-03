@@ -708,3 +708,36 @@ button.danger {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.item-row.inactive .item-select {
+  opacity: 0.65;
+}
+
+.item-flask-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.25rem;
+}
+
+.sidebar-flasks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-flasks .check {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.gem-remove {
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.85rem;
+}

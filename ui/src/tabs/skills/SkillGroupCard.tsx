@@ -26,6 +26,7 @@ interface SkillGroupCardProps {
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
+  readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
 }
 
@@ -38,6 +39,7 @@ function SkillGroupCard({
   onSetFullDps,
   onRemoveGroup,
   onAddGem,
+  onRemoveGem,
   onUpdateGem,
 }: SkillGroupCardProps): JSX.Element {
   const badge = statusBadge(group.enabled, "Enabled", "Disabled");
@@ -92,6 +94,7 @@ function SkillGroupCard({
             gemIndex={gemIndex}
             onToggleGem={onToggleGem}
             onUpdateGem={onUpdateGem}
+            onRemoveGem={onRemoveGem}
           />
         ))}
       </ul>

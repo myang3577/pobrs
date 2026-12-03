@@ -22,10 +22,18 @@ interface GemRowProps {
   readonly gemIndex: number;
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
+  readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
 }
 
-/** One gem with an enable toggle and level and quality fields that commit on blur or Enter. */
-function GemRow({ gem, groupIndex, gemIndex, onToggleGem, onUpdateGem }: GemRowProps): JSX.Element {
+/** One gem with an enable toggle, level/quality fields, and a Remove button. */
+function GemRow({
+  gem,
+  groupIndex,
+  gemIndex,
+  onToggleGem,
+  onUpdateGem,
+  onRemoveGem,
+}: GemRowProps): JSX.Element {
   const level = gem.level ?? GEM_LEVEL_MIN;
   const quality = gem.quality ?? GEM_QUALITY_MIN;
   const base = { gemIndex, groupIndex };
@@ -65,7 +73,17 @@ function GemRow({ gem, groupIndex, gemIndex, onToggleGem, onUpdateGem }: GemRowP
         />
       </span>
       {gem.count > 1 && <span className="muted"> ×{gem.count}</span>}
-      {!gem.enabled && <span className="muted"> (disabled)</span>}
+      {!gem.enabled && <span className="muted"> (disabled)</span>}{" "}
+      <button
+        type="button"
+        className="gem-remove"
+        aria-label={`Remove gem ${gem.name_spec}`}
+        onClick={() => {
+          void onRemoveGem(groupIndex, gemIndex);
+        }}
+      >
+        Remove
+      </button>
     </li>
   );
 }

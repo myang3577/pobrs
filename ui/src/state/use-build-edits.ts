@@ -25,6 +25,7 @@ interface BuildEdits {
   readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handlePreviewNode: (nodeId: number) => Promise<NodeDiffPreview>;
+  readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
@@ -34,6 +35,7 @@ interface BuildEdits {
     includeInFullDps: boolean,
   ) => Promise<boolean>;
   readonly handleToggleNode: (nodeId: number) => Promise<boolean>;
+  readonly handleToggleFlask: (slot: string) => Promise<boolean>;
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
@@ -132,6 +134,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
       handlePreviewNodes: async (nodeIds) => client.previewNodesAllocation(nodeIds),
       handleRedo: async () => edit(async () => client.redoBuild()),
+      handleRemoveGem: async (groupIndex, gemIndex) =>
+        edit(async () => client.removeGem(groupIndex, gemIndex)),
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
       handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
@@ -143,6 +147,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setMasteryEffect(nodeId, effectId)),
       handleSetSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
         edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps)),
+      handleToggleFlask: async (slot) => edit(async () => client.toggleFlask(slot)),
       handleToggleGem: async (groupIndex, gemIndex) =>
         edit(async () => client.toggleGem(groupIndex, gemIndex)),
       handleToggleGroup: async (groupIndex) =>

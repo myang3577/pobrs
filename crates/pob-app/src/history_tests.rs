@@ -83,11 +83,15 @@ fn every_edit_kind_is_undoable() -> TestResult {
     state.add_skill_group(Some("Main".to_owned()), None)?;
     state.add_gem(0, "Fireball", 20, 0)?;
     state.toggle_gem(0, 0)?;
+    state.remove_gem(0, 0)?;
     state.toggle_skill_group(0)?;
     state.set_skill_group_full_dps(0, true)?;
     state.set_main_socket_group(1)?;
     state.equip_custom_item("Ring 1", "Rarity: RARE\nRing\nIron Ring")?;
     state.unequip_slot("Ring 1")?;
+    state.equip_custom_item("Flask 1", "Rarity: NORMAL\nGranite Flask")?;
+    state.toggle_flask("Flask 1")?;
+    state.unequip_slot("Flask 1")?;
     state.set_config_bool("a".to_owned(), true)?;
     state.set_config_number("b".to_owned(), 2.0)?;
     state.set_config_text("c", "d")?;
@@ -99,7 +103,7 @@ fn every_edit_kind_is_undoable() -> TestResult {
         steps += 1;
     }
     // Selecting the main group that is already selected changes nothing and is not recorded.
-    assert_eq!(steps, 11);
+    assert_eq!(steps, 15);
     assert_eq!(doc(&state)?, &original);
     Ok(())
 }
@@ -250,5 +254,87 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
             total: 7,
         }
     );
+    Ok(())
+}
+
+#[test]
+fn toggle_flask_validates_slots_and_supports_undo_redo() -> TestResult {
+    assert!(matches!(
+        AppState::new().toggle_flask("Flask 1"),
+        Err(AppError::NoActiveBuild)
+    ));
+
+    let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Items activeItemSet="1">
+  <Item id="1">Rarity: NORMAL
+Granite Flask</Item>
+  <Item id="2">Rarity: RARE
+Iron Ring</Item>
+  <Item id="3">Rarity: NORMAL
+Prismatic Tincture</Item>
+  <ItemSet id="1">
+    <Slot name="Flask 1" itemId="1" active="true"/>
+    <Slot name="Flask 2" itemId="0" active="false"/>
+    <Slot name="Ring 1" itemId="2" active="true"/>
+    <Slot name="Tincture 1" itemId="3" active="false"/>
+  </ItemSet>
+</Items></PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+
+    assert!(!state.toggle_flask("Flask 1")?);
+    assert!(!doc(&state)?.item_sets[0].slots[0].active);
+    assert!(state.toggle_flask("Tincture 1")?);
+    assert!(doc(&state)?.item_sets[0].slots[3].active);
+
+    state.undo()?;
+    assert!(!doc(&state)?.item_sets[0].slots[3].active);
+    state.undo()?;
+    assert!(doc(&state)?.item_sets[0].slots[0].active);
+    state.redo()?;
+    assert!(!doc(&state)?.item_sets[0].slots[0].active);
+
+    for invalid in ["", "   ", "Ring 1", "Belt", "Flask 9"] {
+        assert!(matches!(
+            state.toggle_flask(invalid),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    for missing in ["Flask 2", "Flask 5"] {
+        assert!(matches!(
+            state.toggle_flask(missing),
+            Err(AppError::NotFound(_))
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn remove_gem_validates_indexes_and_supports_undo_redo() -> TestResult {
+    assert!(matches!(
+        AppState::new().remove_gem(0, 0),
+        Err(AppError::NoActiveBuild)
+    ));
+
+    let mut state = state_with(BUILD)?;
+    state.add_skill_group(Some("Main".to_owned()), None)?;
+    state.add_gem(0, "Cleave", 20, 0)?;
+    state.add_gem(0, "Melee Physical Damage", 20, 20)?;
+
+    state.remove_gem(0, 0)?;
+    let gems = &doc(&state)?.skill_sets[0].groups[0].gems;
+    assert_eq!(gems.len(), 1);
+    assert_eq!(gems[0].name_spec, "Melee Physical Damage");
+
+    state.undo()?;
+    let gems = &doc(&state)?.skill_sets[0].groups[0].gems;
+    assert_eq!(gems.len(), 2);
+    assert_eq!(gems[0].name_spec, "Cleave");
+
+    state.redo()?;
+    assert_eq!(doc(&state)?.skill_sets[0].groups[0].gems.len(), 1);
+
+    assert!(matches!(state.remove_gem(0, 5), Err(AppError::NotFound(_))));
+    assert!(matches!(state.remove_gem(3, 0), Err(AppError::NotFound(_))));
     Ok(())
 }

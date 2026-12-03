@@ -39,6 +39,7 @@ function ItemsTab({ build, game, edits }: ItemsTabProps): JSX.Element {
           items={items}
           selected={selected}
           onSelect={setSlot}
+          onToggleFlask={edits.handleToggleFlask}
           onUnequip={edits.handleUnequipSlot}
         />
         {selected !== undefined && (

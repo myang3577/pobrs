@@ -14,6 +14,7 @@ import type {
   TreeNodeView,
 } from "./types";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
+import { extraModBonuses } from "./mock-items";
 import { unallocateNode } from "./mock-prune";
 
 const DEMO_ALLOCATED_COUNT = 4;
@@ -42,42 +43,6 @@ const DIFF_STATS = [
   "ChaosResist",
   "MovementSpeedMod",
 ] as const;
-
-function masteryModLines(build: BuildView, tree?: TreeGraphView): string[] {
-  if (tree === undefined) {
-    return [];
-  }
-  const allocated = new Set(build.allocated_nodes);
-  const byId = new Map(tree.nodes.map((node) => [node.id, node]));
-  return Object.entries(build.mastery_effects).flatMap(([nodeIdText, effectId]) => {
-    const nodeId = Number(nodeIdText);
-    if (!allocated.has(nodeId)) {
-      return [];
-    }
-    const effect = byId.get(nodeId)?.mastery_effects.find((entry) => entry.id === effectId);
-    return effect?.stats ?? [];
-  });
-}
-
-/** Modifier lines of the equipped items, active mastery effects, and `customMods`. */
-function modLines(build: BuildView, tree?: TreeGraphView): string[] {
-  const custom = build.config.find((input) => input.name === "customMods")?.value ?? "";
-  const masteryLines = masteryModLines(build, tree);
-  return [...build.items.map((item) => item.raw), custom, ...masteryLines].flatMap((text) =>
-    text.split("\n"),
-  );
-}
-
-function sumModStat(build: BuildView, pattern: RegExp, tree?: TreeGraphView): number {
-  let total = 0;
-  for (const line of modLines(build, tree)) {
-    const amount = pattern.exec(line.trim())?.groups?.["amount"];
-    if (amount !== undefined) {
-      total += Number(amount);
-    }
-  }
-  return total;
-}
 
 function mainSkillMultiplier(build: BuildView): number {
   const mainGroup = build.skills[build.main_socket_group - 1];
@@ -131,29 +96,32 @@ function recalculate(build: BuildView, baseStats: StatMap, tree?: TreeGraphView)
   if (!build.evaluated) {
     return { ...build, allocation_counts: counts };
   }
-  const extraLife =
-    (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
-    (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL +
-    sumModStat(build, /^\+(?<amount>\d+)\s+to maximum Life/u, tree);
-  const itemStrDelta = sumModStat(build, /^\+(?<amount>\d+)\s+to Strength/u, tree) - DEMO_ITEM_STR;
+  const mods = extraModBonuses(build, tree);
   const bandit = banditBonuses(build.bandit);
   const dps = (baseStats["TotalDPS"] ?? 0) * mainSkillMultiplier(build);
-  const life = (baseStats["Life"] ?? 0) + extraLife + bandit.life;
+  const life =
+    (baseStats["Life"] ?? 0) +
+    (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
+    (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL +
+    mods.life +
+    bandit.life;
 
   return {
     ...build,
     allocation_counts: counts,
     stats: {
       ...build.stats,
-      ColdResist: (baseStats["ColdResist"] ?? 0) + bandit.resist,
+      Armour: (baseStats["Armour"] ?? 0) + mods.armour,
+      ColdResist: (baseStats["ColdResist"] ?? 0) + bandit.resist + mods.coldResist,
       CombinedDPS: dps + fullDpsBonus(build),
-      FireResist: (baseStats["FireResist"] ?? 0) + bandit.resist,
+      Evasion: (baseStats["Evasion"] ?? 0) + mods.evasion,
+      FireResist: (baseStats["FireResist"] ?? 0) + bandit.resist + mods.fireResist,
       FullDPS: dps + fullDpsBonus(build),
       Life: life,
       LifeUnreserved: life - LIFE_RESERVED,
-      LightningResist: (baseStats["LightningResist"] ?? 0) + bandit.resist,
+      LightningResist: (baseStats["LightningResist"] ?? 0) + bandit.resist + mods.lightningResist,
       MovementSpeedMod: (baseStats["MovementSpeedMod"] ?? 1) + bandit.speed,
-      Str: (baseStats["Str"] ?? 0) + itemStrDelta,
+      Str: (baseStats["Str"] ?? 0) + (mods.str - DEMO_ITEM_STR),
       TotalDPS: dps,
     },
   };
