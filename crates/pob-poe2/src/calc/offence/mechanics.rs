@@ -381,6 +381,8 @@ struct CritRoll {
     bifurcate: bool,
     inevitable: bool,
     inevitable_more: f64,
+    /// `CritBifurcates` output: the average number of crit rolls of a crit.
+    bifurcates: Option<f64>,
 }
 
 fn eval_crit_roll(
@@ -410,6 +412,15 @@ fn eval_crit_roll(
     } else {
         1.0
     };
+    let bifurcates = bifurcate.then(|| {
+        if inevitable {
+            pre_bifurcate * pre_bifurcate / chance
+        } else if chance > 0.0 {
+            1.0 + (pre_bifurcate * pre_bifurcate / 100.0) / chance
+        } else {
+            1.0
+        }
+    });
     if inevitable {
         chance = 100.0;
     }
@@ -420,6 +431,7 @@ fn eval_crit_roll(
         bifurcate,
         inevitable,
         inevitable_more,
+        bifurcates,
     }
 }
 
@@ -472,6 +484,8 @@ pub(super) struct CritStats {
     pub pre_effective_multiplier: Option<f64>,
     /// Crit chance before bifurcation (`PreBifurcateCritChance`).
     pub pre_bifurcate: f64,
+    /// Crit rolls per crit when the crit chance bifurcates (`CritBifurcates`).
+    pub bifurcates: Option<f64>,
 }
 
 /// Evaluates the crit stats matching `CalcOffence.lua:3859-4029`.
@@ -490,5 +504,6 @@ pub(super) fn eval_crit(
         pre_effective: roll.pre_effective,
         pre_effective_multiplier,
         pre_bifurcate: roll.pre_bifurcate,
+        bifurcates: roll.bifurcates,
     }
 }

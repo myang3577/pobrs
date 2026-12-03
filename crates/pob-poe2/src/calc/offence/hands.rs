@@ -35,6 +35,7 @@ pub(super) struct HandResult {
     pub pre_effective_crit: f64,
     pub pre_effective_crit_multiplier: Option<f64>,
     pub pre_bifurcate_crit: f64,
+    pub crit_bifurcates: Option<f64>,
     pub average_hit: f64,
     pub average_damage: f64,
     pub dps_multiplier: f64,
@@ -178,7 +179,6 @@ pub(super) fn eval_hand_pass(
     );
     let is_attack = cfg.flags.contains(ModFlags::ATTACK);
     let (spd, cooldown, reload) = eval_hand_speed(ctx, &cfg, weapon);
-    let cast_rate = spd;
     let time = if spd > 0.0 { 1.0 / spd } else { 0.0 };
 
     let hit_res = if is_attack {
@@ -247,7 +247,7 @@ pub(super) fn eval_hand_pass(
         hit_chance,
         uncapped_acc_hit: hit_res.uncapped_acc_hit,
         speed: spd,
-        cast_rate,
+        cast_rate: spd,
         hit_time: time,
         hit_speed: hit_time_override.map(f64::recip),
         hit_time_override,
@@ -257,6 +257,7 @@ pub(super) fn eval_hand_pass(
         pre_effective_crit: crit.pre_effective,
         pre_effective_crit_multiplier: crit.pre_effective_multiplier,
         pre_bifurcate_crit: crit.pre_bifurcate,
+        crit_bifurcates: crit.bifurcates,
         average_hit,
         average_damage,
         dps_multiplier,

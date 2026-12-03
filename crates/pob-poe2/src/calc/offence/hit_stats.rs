@@ -417,6 +417,15 @@ fn record_crit(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
             / count;
         out.set("PreEffectiveCritMultiplier", multiplier);
     }
+    if inp.passes.iter().all(|h| h.crit_bifurcates.is_some()) {
+        let bifurcates = inp
+            .passes
+            .iter()
+            .filter_map(|h| h.crit_bifurcates)
+            .sum::<f64>()
+            / count;
+        out.set("CritBifurcates", bifurcates);
+    }
     out.set("DpsMultiplier", inp.comb.dps_multiplier);
     if !inp.is_attack {
         out.set("PreBifurcateCritChance", inp.passes[0].pre_bifurcate_crit);
