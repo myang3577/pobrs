@@ -13,21 +13,27 @@ fn parsed(mods: Vec<Mod>) -> ParseResult {
     }
 }
 
-/// Parses `+# to rage cost` and `+#% additional ... maximum life` cost wordings.
+/// Parses `+# to rage cost`, `skills cost +# rage`, and `+#% additional ... maximum life`
+/// cost wordings.
 fn parse_cost_base(lower: &str) -> Option<ParseResult> {
     if let Some(num) = lower
         .strip_prefix("skills have +")
         .and_then(|rest| rest.strip_suffix(" to rage cost"))
-        .or_else(|| {
-            lower
-                .strip_prefix("skills cost +")
-                .and_then(|rest| rest.strip_suffix(" rage"))
-        })
     {
         return Some(parsed(vec![
             Mod::number("RageCostBase", ModType::Base, num.parse().ok()?),
             Mod::flag("Condition:CanGainRage"),
         ]));
+    }
+    if let Some(num) = lower
+        .strip_prefix("skills cost +")
+        .and_then(|rest| rest.strip_suffix(" rage"))
+    {
+        return Some(parsed(vec![Mod::number(
+            "RageCostBase",
+            ModType::Base,
+            num.parse().ok()?,
+        )]));
     }
     let num = lower
         .strip_prefix("non-channelling spells cost an additional ")?

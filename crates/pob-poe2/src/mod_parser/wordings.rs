@@ -69,7 +69,7 @@ fn enemy_base_mod(name: &str, value: f64, condition: Option<&str>) -> Mod {
 }
 
 /// Parses the exposure and frozen resistance wordings that act on the enemy
-/// (`ModParser.lua:3448`, `4376`, `ModCache.lua:7273`):
+/// (`ModParser.lua:3448`, `4376`, `4605`, `ModCache.lua:7273`):
 /// `enemies in your presence have [fire|cold|lightning] exposure` (20 exposure),
 /// `inflict elemental exposure on hit, lowering total elemental resistances by #%`, and
 /// `enemies frozen by you have -#% to cold resistance`.

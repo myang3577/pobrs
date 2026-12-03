@@ -179,7 +179,7 @@ fn hit_pass(
         out.set("PreBifurcateCritChance", crit.pre_bifurcate);
     }
     out.set("PreEffectiveCritChance", crit.pre_effective);
-    let crit_chance = crit.chance * accuracy_chance / 100.0;
+    let crit_chance = crit.chance;
     let crit_mult = crit.multiplier;
     out.set("CritChance", crit_chance);
     out.set("CritMultiplier", crit_mult);

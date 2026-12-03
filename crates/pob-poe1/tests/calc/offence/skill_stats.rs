@@ -285,6 +285,29 @@ fn always_critical_override_ignores_other_critical_strike_chance_modifiers() -> 
 }
 
 #[test]
+fn always_critical_override_is_not_reduced_by_attack_accuracy() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let out = run(
+        &Spec {
+            gear: &gear,
+            skill: true,
+            config: &[
+                r#"<Input name="customMods" string="100% less Accuracy Rating&#10;Your Hits are always Critical Strikes"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(out.stat("AccuracyHitChance"), 5.0);
+    assert_eq!(out.stat("PreEffectiveCritChance"), 100.0);
+    assert_eq!(out.stat("CritChance"), 100.0);
+    Ok(())
+}
+
+#[test]
 fn critical_strike_chance_scales_with_the_lower_of_strength_and_intelligence() -> TestResult {
     let out = spell_crit(&[
         r#"<Input name="customMods" string="+50% to Global Critical Strike Chance&#10;1% increased Critical Strike Chance per point of Strength or Intelligence, whichever is lower"/>"#,
