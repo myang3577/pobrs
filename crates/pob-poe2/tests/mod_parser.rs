@@ -471,4 +471,9 @@ fn parses_enemy_and_recent_event_conditions() {
         charge.tags.as_slice(),
         [ModTag::Multiplier(m)] if m.var == "RemovablePowerCharge" && m.limit == Some(1.0)
     ));
+    let endurance = single("10% increased Armour if you've consumed an Endurance Charge Recently");
+    assert!(matches!(
+        endurance.tags.as_slice(),
+        [ModTag::Multiplier(m)] if m.var == "RemovableEnduranceCharge" && m.limit == Some(1.0)
+    ));
 }

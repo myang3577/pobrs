@@ -69,9 +69,8 @@ fn calculate(
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
     config::calculate_charges(&mut env, &mut out, false);
-    defence::calculate(&mut env, &mut out);
+    defence::calculate(&mut env, doc, data, constants, &mut out);
     config::calculate_charges(&mut env, &mut out, true);
-    defence::reservation::calculate(&env, doc, data, constants, &mut out);
     ehp::calculate_recovery(&env, &mut out);
     ehp::calculate_reservations(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);
