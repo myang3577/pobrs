@@ -1,4 +1,4 @@
-//! Name phrases of the magnitude of non-damaging ailments (`ModParser.lua:790`, `810`, `818`).
+//! Name phrases of the magnitude and duration of ailments (`ModParser.lua:790`, `810`, `818-851`).
 
 use super::tables::NameEntry;
 use pob_core::mod_db::{KeywordFlags, ModFlags};
@@ -19,8 +19,41 @@ const NON_DAMAGING: &[&str] = &[
     "EnemyFreezeBuildup",
 ];
 
-/// Magnitude phrases. The shock and chill magnitude lines apply to the enemy you hit.
+/// Magnitude and duration phrases. The lines for the enemy apply to the enemy you hit.
 pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
+    ("shock duration", names(&["EnemyShockDuration"])),
+    (
+        "duration of shocks you inflict",
+        names(&["EnemyShockDuration"]),
+    ),
+    ("shock duration on you", names(&["SelfShockDuration"])),
+    ("freeze duration", names(&["EnemyFreezeDuration"])),
+    (
+        "duration of freezes you inflict",
+        names(&["EnemyFreezeDuration"]),
+    ),
+    ("freeze duration on you", names(&["SelfFreezeDuration"])),
+    ("chill duration", names(&["EnemyChillDuration"])),
+    (
+        "duration of chills you inflict",
+        names(&["EnemyChillDuration"]),
+    ),
+    ("chill duration on you", names(&["SelfChillDuration"])),
+    ("ignite duration", names(&["EnemyIgniteDuration"])),
+    (
+        "duration of ignites you inflict",
+        names(&["EnemyIgniteDuration"]),
+    ),
+    ("chill duration on enemies", names(&["EnemyChillDuration"])),
+    (
+        "freeze duration on enemies",
+        names(&["EnemyFreezeDuration"]),
+    ),
+    ("shock duration on enemies", names(&["EnemyShockDuration"])),
+    (
+        "ignite duration on enemies",
+        names(&["EnemyIgniteDuration"]),
+    ),
     ("magnitude of shock", names(SHOCK)),
     ("magnitude of shock you inflict", names(SHOCK)),
     ("effect of lightning ailments", names(SHOCK)),

@@ -103,6 +103,19 @@ pub struct TreeNode {
     /// [`PassiveTreeData::mastery_effect_stats`]. Empty for other nodes and for `PoE 2`.
     #[serde(default)]
     pub mastery_effect_ids: Vec<u32>,
+    /// Replacements for a switchable `PoE 2` node, keyed by class or ascendancy name
+    /// (`PassiveSpec.lua:1518`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, SwitchOption>,
+}
+
+/// What a switchable node becomes for one class or ascendancy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SwitchOption {
+    /// Display name of the replacement.
+    pub name: String,
+    /// Stat lines of the replacement.
+    pub stats: Vec<String>,
 }
 
 /// Wire format. Converted to [`PassiveTreeData`], which adds a lookup index.

@@ -97,12 +97,36 @@ fn prepare_skill_setup<'a>(
     }
     apply_crossbow_ammo_mods(main, data, constants, level_bonus, &mut base_db);
     apply_projectile_speed_to_bow_damage(&mut base_db);
+    apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
     let level = skill::gem_level(
         main.skill,
         main.gem,
         level_bonus + setup.support_level_bonus,
     );
     (base_db, setup, level)
+}
+
+/// Adds the `DPS` more modifier for the repeats of a sequential projectile skill, such as one
+/// that Barrage empowers (`CalcOffence.lua:1114-1118`). Upstream passes the multiplier as a
+/// percentage, so six repeated projectiles at half damage give `DPS` more 3, which is 1.03.
+fn apply_barrage_repeats(db: &mut ModDB<'_>, setup: &SkillSetup, cfg: &EvalConfig) {
+    let repeats = db.sum(ModType::Base, &["BarrageRepeats"], cfg);
+    if !setup.types.contains("Barrageable")
+        || !db.flag(&["SequentialProjectiles"], cfg)
+        || db.flag(
+            &["OneShotProj", "NoAdditionalProjectiles", "TriggeredBySnipe"],
+            cfg,
+        )
+        || repeats <= 0.0
+    {
+        return;
+    }
+    let repeat_damage = (1.0 + db.sum(ModType::Inc, &["BarrageRepeatDamage"], cfg) / 100.0)
+        * db.more(&["BarrageRepeatDamage"], cfg);
+    db.add_list(&[
+        Mod::number("DPS", ModType::More, (1.0 + repeats) * repeat_damage)
+            .with_source("Barrage Repeats"),
+    ]);
 }
 
 /// Copies the increased projectile speed of bow skills to hit damage with bows

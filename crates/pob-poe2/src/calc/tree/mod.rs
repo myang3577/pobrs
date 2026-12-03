@@ -3,6 +3,7 @@
 mod geometry;
 mod radius;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -36,15 +37,15 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeD
     let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
     let active_sockets: BTreeSet<u32> = allocated.difference(&skipped).copied().collect();
     let jewels = RadiusJewels::collect(doc, spec, tree, &active_sockets);
-    let small_percent = small_passive_effect(tree, spec, &skipped);
+    let small_percent = small_passive_effect(tree, doc, spec, &skipped);
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
-        let Some(node) = tree.node(*id) else {
+        let Some(node) = tree.node(*id).map(|node| switched_node(doc, node)) else {
             env.warnings
                 .push(format!("allocated node {id} is not in the tree"));
             continue;
         };
         if env.allocated_nodes.insert(*id) {
-            apply_node(env, spec, node, &jewels, small_percent);
+            apply_node(env, spec, &node, &jewels, small_percent);
         }
     }
     for (socket, item_id) in &spec.sockets {
@@ -54,14 +55,36 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeD
     }
 }
 
+/// Returns the node with the stats of its class or ascendancy option, if it is switchable
+/// (`PassiveSpec.lua:1518-1522`). The class option wins over the ascendancy option.
+fn switched_node<'a>(doc: &BuildDocument, node: &'a TreeNode) -> Cow<'a, TreeNode> {
+    let option = [&doc.meta.class_name, &doc.meta.ascend_class_name]
+        .into_iter()
+        .flatten()
+        .find_map(|name| node.options.get(name));
+    match option {
+        Some(option) => Cow::Owned(TreeNode {
+            name: option.name.clone(),
+            stats: option.stats.clone(),
+            ..node.clone()
+        }),
+        None => Cow::Borrowed(node),
+    }
+}
+
 /// Sum of the `SmallPassiveSkillEffect` of the allocated nodes (`CalcSetup.lua:422`).
-fn small_passive_effect(tree: &PassiveTreeData, spec: &TreeSpec, skipped: &BTreeSet<u32>) -> f64 {
+fn small_passive_effect(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+) -> f64 {
     spec.nodes
         .iter()
         .filter(|id| !skipped.contains(id))
         .filter_map(|id| tree.node(*id))
-        .flat_map(|node| &node.stats)
-        .flat_map(|line| parse_mod_with_source(line, "").mods)
+        .flat_map(|node| switched_node(doc, node).into_owned().stats)
+        .flat_map(|line| parse_mod_with_source(&line, "").mods)
         .filter(|m| m.name == "SmallPassiveSkillEffect" && m.mod_type == ModType::Inc)
         .filter_map(|m| match m.value {
             ModValue::Number(value) => Some(value),

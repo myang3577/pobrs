@@ -74,6 +74,8 @@ fn convert_multiplier_tag(tag: &StatTag) -> TagOut {
                 | "limitActor"
                 | "limitTotal"
                 | "limitNegTotal"
+                // Upstream stat maps set `scalar`, but `ModStore:EvalMod` never reads it.
+                | "scalar"
         )
     });
     let var_list = names(tag, "varList");

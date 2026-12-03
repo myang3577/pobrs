@@ -7,6 +7,7 @@ mod defence;
 mod items;
 mod offence;
 mod skills;
+mod switchable_nodes;
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstantsBundle;
@@ -44,9 +45,24 @@ fn tree() -> Result<PassiveTreeData, String> {
             node(10, "Life To Shield", &["50% of Maximum Life Converted to Energy Shield"]),
             node(11, "Eldritch Battery", &["Convert 100% of maximum Energy Shield to maximum Mana"]),
             node(12, "Body Shield", &["50% increased Energy Shield from Equipped Body Armour"]),
+            switchable_node(),
         ]
     });
     serde_json::from_value(bundle).map_err(|e| e.to_string())
+}
+
+/// Notable that becomes another node for a Sorceress or a Druid (`PassiveSpec.lua:1518`).
+fn switchable_node() -> serde_json::Value {
+    json!({
+        "id": 13, "name": "Deadly Swarm", "kind": "notable", "ascendancy_name": null,
+        "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+        "out_edges": [], "in_edges": [], "stats": ["+10 to maximum Life"],
+        "grant_passive_points": 0,
+        "options": {
+            "Sorceress": { "name": "Spirit Pact", "stats": ["+30 to Spirit"] },
+            "Druid": { "name": "Natural Essence", "stats": ["+99 to Spirit"] }
+        }
+    })
 }
 
 /// Game data with one body armour base and no gems.

@@ -12,19 +12,19 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
 use serde_json::{Value, json};
 
-fn run_build(
-    extra_nodes: Vec<TreeNode>,
-    gems: &[GemDef],
-    skills: &[SkillDef],
-    skill_stat_map: BTreeMap<String, SkillStatMapping>,
-    xml: &str,
-) -> Result<CalcOutput, String> {
-    let mut nodes = vec![TreeNode {
-        id: 1,
-        name: "Start".to_owned(),
-        kind: NodeKind::ClassStart,
-        stats: Vec::new(),
-        in_edges: Vec::new(),
+fn tree_node(
+    id: u32,
+    name: &str,
+    kind: NodeKind,
+    stats: Vec<String>,
+    in_edges: Vec<u32>,
+) -> TreeNode {
+    TreeNode {
+        id,
+        name: name.to_owned(),
+        kind,
+        stats,
+        in_edges,
         out_edges: Vec::new(),
         grant_passive_points: 0,
         orbit_index: None,
@@ -33,7 +33,24 @@ fn run_build(
         class_start_index: None,
         ascendancy_name: None,
         mastery_effect_ids: Vec::new(),
-    }];
+        options: BTreeMap::new(),
+    }
+}
+
+fn run_build(
+    extra_nodes: Vec<TreeNode>,
+    gems: &[GemDef],
+    skills: &[SkillDef],
+    skill_stat_map: BTreeMap<String, SkillStatMapping>,
+    xml: &str,
+) -> Result<CalcOutput, String> {
+    let mut nodes = vec![tree_node(
+        1,
+        "Start",
+        NodeKind::ClassStart,
+        Vec::new(),
+        Vec::new(),
+    )];
     nodes.extend(extra_nodes);
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "game": "poe2",
@@ -206,21 +223,13 @@ fn level_res(level: u32, req: u32, res: &[(&str, f64)]) -> SkillLevelDef {
 
 #[test]
 fn arcane_surge_reads_resolved_mana_for_per_stat_scaling() -> Result<(), String> {
-    let node = TreeNode {
-        id: 2,
-        name: "Force of Will".to_owned(),
-        kind: NodeKind::Notable,
-        stats: vec!["10% increased Effect of Arcane Surge on you per 100 maximum Mana".to_owned()],
-        in_edges: vec![1],
-        out_edges: Vec::new(),
-        grant_passive_points: 0,
-        orbit_index: None,
-        orbit: None,
-        group_id: None,
-        class_start_index: None,
-        ascendancy_name: None,
-        mastery_effect_ids: Vec::new(),
-    };
+    let node = tree_node(
+        2,
+        "Force of Will",
+        NodeKind::Notable,
+        vec!["10% increased Effect of Arcane Surge on you per 100 maximum Mana".to_owned()],
+        vec![1],
+    );
     let bolt = active_skill(
         "BoltPlayer",
         "Bolt",

@@ -1,5 +1,6 @@
 //! Modifier parser tests.
 
+mod ailment_duration_wordings;
 mod distance_ramp_wordings;
 mod flask_charge_wordings;
 mod gem_level_and_totem_wordings;
