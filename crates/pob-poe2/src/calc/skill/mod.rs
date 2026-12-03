@@ -14,7 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{KeywordFlags, Mod, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef};
+use pob_data_gen::game_data::{
+    GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
+};
 
 use super::items;
 use super::setup::active_item_set;
@@ -258,15 +260,44 @@ pub(super) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> 
         .or_else(|| skill.levels.first())
 }
 
-/// Base crit chance of `skill` at `level`. Upstream copies the stat set level row over the skill
-/// level row, so a stat set `crit_chance` replaces the skill one.
-pub(super) fn base_crit_chance(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
+/// Row value of `skill` at `level`. Upstream copies the stat set level row over the skill level
+/// row, so a value of the stat set row replaces the one of the skill row
+/// (`CalcActiveSkill.lua:816-821`).
+fn stat_set_row_value(
+    skill: &SkillDef,
+    stat_set_index: usize,
+    level: u32,
+    stat_set_value: impl Fn(&StatLevelDef) -> Option<f64>,
+    skill_value: impl Fn(&SkillLevelDef) -> Option<f64>,
+) -> Option<f64> {
     skill
         .stat_sets
         .get(stat_set_index)
         .and_then(|set| set.levels.iter().find(|l| l.level == level))
-        .and_then(|l| l.crit_chance)
-        .or_else(|| level_def(skill, level).and_then(|l| l.crit_chance))
+        .and_then(stat_set_value)
+        .or_else(|| level_def(skill, level).and_then(skill_value))
+}
+
+/// Base damage multiplier of `skill` at `level`.
+pub(super) fn base_multiplier(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
+    stat_set_row_value(
+        skill,
+        stat_set_index,
+        level,
+        |l| l.base_multiplier,
+        |l| l.base_multiplier,
+    )
+}
+
+/// Base crit chance of `skill` at `level`.
+pub(super) fn base_crit_chance(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
+    stat_set_row_value(
+        skill,
+        stat_set_index,
+        level,
+        |l| l.crit_chance,
+        |l| l.crit_chance,
+    )
 }
 
 /// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
