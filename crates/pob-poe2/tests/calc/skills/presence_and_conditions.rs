@@ -118,3 +118,57 @@ fn channelling_raises_stun_threshold() -> Result<(), String> {
     assert!((num(&channelling, "StunThreshold")? - 2.0 * base).abs() <= 1.0);
     Ok(())
 }
+
+/// A skill with a fire exposure chance and increased fire exposure effect (`SkillStatMap.lua`).
+fn exposure_skill(chance: bool) -> Value {
+    let plain = json!({
+        "mods": [mod_json("FireExposureEffect", "INC", &Value::Null, &json!([]))],
+        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+    });
+    let chance_map = json!({
+        "mods": [mod_json("FireExposureChance", "BASE", &Value::Null, &json!([]))],
+        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+    });
+    let mut stats = vec![
+        json!({ "key": "min_fire", "value": 100.0 }),
+        json!({ "key": "max_fire", "value": 100.0 }),
+        json!({ "key": "fire_exposure_effect", "value": 50.0 }),
+    ];
+    let mut map = json!({ "fire_exposure_effect": plain });
+    if chance {
+        stats.push(json!({ "key": "fire_exposure_chance", "value": 100.0 }));
+        map["fire_exposure_chance"] = chance_map;
+    }
+    skill_with_stat_map(
+        "ExposureBolt",
+        Some(1.0),
+        &["Spell", "Damage", "Fire"],
+        &["spell", "hit"],
+        &json!(stats),
+        &map,
+    )
+}
+
+fn config_exposure_hit(chance: bool) -> Result<f64, String> {
+    let config = format!(
+        r#"{}<Input name="enemyFireResist" number="50"/><Input name="conditionEnemyFireExposure" boolean="true"/>"#,
+        r#"<Input name="enemyIsBoss" string="None"/>"#
+    );
+    let out = eval_simple(
+        &json!([exposure_skill(chance)]),
+        &gem_slot("ExposureBolt", false),
+        &config,
+    )?;
+    num(&out, "AverageHit")
+}
+
+#[test]
+fn config_exposure_uses_the_exposure_effect_of_skills_that_can_apply_it() -> Result<(), String> {
+    // The configured 20% exposure is not scaled when no skill can apply fire exposure.
+    let plain = config_exposure_hit(false)?;
+    assert!((plain - 70.0).abs() < 1e-6, "{plain}");
+    // 50% increased exposure effect makes the exposure 30%, so 50% resistance becomes 20%.
+    let scaled = config_exposure_hit(true)?;
+    assert!((scaled - 80.0).abs() < 1e-6, "{scaled}");
+    Ok(())
+}

@@ -60,7 +60,11 @@ fn triggered_spells_increased_spell_damage_needs_the_triggered_skill_type() {
     assert_eq!(mods[0].name, "Damage");
     assert_eq!(mods[0].mod_type, ModType::Inc);
     assert_eq!(mods[0].value, ModValue::Number(14.0));
-    assert_eq!(mods[0].tags.len(), 1);
+    // The tag requires the `Triggered` skill type; skill type ids are internal hashes.
+    assert!(matches!(
+        mods[0].tags.as_slice(),
+        [ModTag::SkillType { neg: false, .. }]
+    ));
 }
 
 #[test]
@@ -73,7 +77,7 @@ fn attack_skills_deal_increased_damage_sets_the_attack_keyword() {
         mods[0].keyword_flags,
         pob_core::mod_db::KeywordFlags::ATTACK
     );
-    assert_eq!(mods[0].tags.len(), 1);
+    assert_eq!(mods[0].tags, vec![ModTag::condition("UsingShield")]);
 }
 
 fn enemy_modifier_names(line: &str) -> Vec<String> {
