@@ -225,6 +225,9 @@ pub struct SkillGroup {
     pub label: Option<String>,
     /// Source of a generated group, for example `Item:10:Name`.
     pub source: Option<String>,
+    /// Imbued support gem name (`imbuedSupport`, `PoE` 1).
+    #[serde(default)]
+    pub imbued_support: Option<String>,
     /// 1-based index of the main active skill in the group. Defaults to 1.
     pub main_active_skill: u32,
     /// Whether the group counts toward Full DPS.

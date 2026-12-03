@@ -31,8 +31,8 @@ const RICH_XML: &str = r#"<PathOfBuilding>
   </Tree>
   <Skills activeSkillSet="1">
     <SkillSet id="1" title="Main">
-      <Skill slot="Weapon 1" enabled="true" label="Cleave &lt;main&gt;" mainActiveSkill="2"
-             includeInFullDPS="true">
+      <Skill slot="Weapon 1" enabled="true" label="Cleave &lt;main&gt;" imbuedSupport="Cruelty"
+             mainActiveSkill="2" includeInFullDPS="true">
         <Gem nameSpec="Cleave" skillId="Cleave" level="20" quality="5" enabled="true" count="2"/>
         <Gem nameSpec="Added Fire" level="1" enabled="false" enableGlobal1="false"
              enableGlobal2="true"/>

@@ -138,6 +138,7 @@ fn group_element(group: &SkillGroup) -> Element {
         .attr("enabled", group.enabled)
         .attr_opt("label", group.label.as_ref())
         .attr_opt("source", group.source.as_ref())
+        .attr_opt("imbuedSupport", group.imbued_support.as_ref())
         .attr("mainActiveSkill", group.main_active_skill)
         .attr("includeInFullDPS", group.include_in_full_dps)
         .children(group.gems.iter().map(gem_element))

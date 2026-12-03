@@ -266,6 +266,7 @@ impl AppState {
                 enabled: true,
                 label: trim_non_empty(label),
                 source: None,
+                imbued_support: None,
                 main_active_skill: 1,
                 include_in_full_dps: false,
                 gems: Vec::new(),
