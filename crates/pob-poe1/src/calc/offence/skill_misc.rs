@@ -31,6 +31,37 @@ pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
         .reduce(f64::max)
 }
 
+/// The `ActiveTotemLimit` and `TotemsSummoned` outputs, set when any active skill summons a
+/// totem (`CalcPerform.lua:1410`). The limit is the one of the main skill. `None` without a
+/// totem skill.
+pub(in crate::calc) fn totems_summoned(env: &Env<'_>) -> Option<(f64, f64)> {
+    let set = gems::active_skill_set(env.doc)?;
+    let use_second = gems::use_second_weapon_set(env.doc);
+    let has_totem = set
+        .groups
+        .iter()
+        .filter(|group| {
+            group.enabled && gems::slot_in_active_set(group.slot.as_deref(), use_second)
+        })
+        .flat_map(|group| MainSkill::resolve_group_all(env, group))
+        .any(|(skill, _)| skill.has_type("SummonsTotem"));
+    if !has_totem {
+        return None;
+    }
+    let main = MainSkill::resolve(env)?;
+    let limit = main.mod_db(env).sum(
+        ModType::Base,
+        &["ActiveTotemLimit", "ActiveBallistaLimit"],
+        &main.config(),
+    );
+    let summoned = env
+        .db
+        .override_val(&["TotemsSummoned"], &EvalConfig::default())
+        .and_then(|v| v.as_number())
+        .unwrap_or(limit);
+    Some((limit, summoned))
+}
+
 /// Conditions that the main skill implies while in combat (`CalcPerform.lua:359-398`).
 pub(super) fn recent_conditions(skill: &MainSkill<'_>) -> Vec<&'static str> {
     let has = |name: &str| skill.has_type(name);
