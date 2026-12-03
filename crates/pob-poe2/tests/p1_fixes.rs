@@ -256,9 +256,9 @@ fn energy_shield_recharge_uses_recovery_rate_and_one_decimal() -> Result<(), Str
 }
 
 #[test]
-fn no_energy_shield_recharge_flag_removes_the_stat() -> Result<(), String> {
+fn no_energy_shield_recharge_flag_sets_recharge_to_zero() -> Result<(), String> {
     let out = run(&[8], &robe())?;
-    assert_eq!(out.output.number("EnergyShieldRecharge"), None);
+    assert_eq!(out.output.number("EnergyShieldRecharge"), Some(0.0));
     Ok(())
 }
 

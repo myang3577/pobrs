@@ -43,8 +43,12 @@ const MANA_REGEN_BASE: f64 = 240.0 / 60.0 / 100.0;
 pub(super) struct Env {
     /// Player modifiers.
     pub db: ModDB<'static>,
+    /// Enemy modifiers (`enemyDB` upstream).
+    pub enemy_db: ModDB<'static>,
     /// Character level, clamped to `1..=100`.
     pub level: u32,
+    /// Effective enemy level (`1..=85`).
+    pub enemy_level: u32,
     /// Config inputs of the active config set.
     pub config: ConfigView,
     /// Defences and weapon data of the equipped items.
@@ -57,12 +61,26 @@ pub(super) struct Env {
     pub class_id: Option<u32>,
     /// `data.misc` constants. Empty when the caller gave no constants.
     misc: BTreeMap<String, f64>,
+    /// `data.gameConstants` constants. Empty when the caller gave no constants.
+    game_constants: BTreeMap<String, f64>,
 }
 
 impl Env {
+    /// Returns a child `ModDB` that resolves `actor = "enemy"` against `self.enemy_db`.
+    pub(super) fn with_enemy(&self) -> ModDB<'_> {
+        let mut db = ModDB::with_parent(&self.db);
+        db.state.actors.insert("enemy".to_owned(), &self.enemy_db);
+        db
+    }
+
     /// Returns the `data.misc` constant `name`, or `default` when the constants lack it.
     pub(super) fn misc(&self, name: &str, default: f64) -> f64 {
         self.misc.get(name).copied().unwrap_or(default)
+    }
+
+    /// Returns the `data.gameConstants` constant `name`, or `default` when absent.
+    pub(super) fn game_const(&self, name: &str, default: f64) -> f64 {
+        self.game_constants.get(name).copied().unwrap_or(default)
     }
 
     /// Adds the mods of one modifier line. Lines that are not fully read are reported.
@@ -96,13 +114,16 @@ pub(super) fn build_env(
     let view = ConfigView::new(config_set);
     let mut env = Env {
         db: ModDB::new(),
+        enemy_db: ModDB::new(),
         level,
+        enemy_level: level.min(85),
         config: view,
         gear: Gear::default(),
         allocates: Vec::new(),
         warnings: Vec::new(),
         class_id: None,
         misc: constants.map_or_default(|c| c.misc_constants.clone()),
+        game_constants: constants.map_or_default(|c| c.game_constants.clone()),
     };
     if let Some(Err(message)) = constants.map(|c| c.register_high_precision_mods(&mut env.db.state))
     {
@@ -118,7 +139,7 @@ pub(super) fn build_env(
     tree::apply_tree(&mut env, doc, tree_data);
     items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
-    config::apply_config(&mut env);
+    config::apply_config(&mut env, constants);
     env
 }
 
@@ -205,6 +226,9 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         base("CritChanceCap", CRIT_CHANCE_CAP),
         base("ChaosResist", 0.0),
         base("BaseBlockChanceMax", BASE_MAX_BLOCK),
+        base("EnemyCurseLimit", 1.0),
+        base("EnemyMarkLimit", 1.0),
+        base("ShockStacksMax", 1.0),
         base("CharmLimit", 0.0),
         base("PowerChargesMax", char_const("max_power_charges", 3.0)),
         base("FrenzyChargesMax", char_const("max_frenzy_charges", 3.0)),

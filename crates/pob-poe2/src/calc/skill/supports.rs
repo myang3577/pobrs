@@ -1,0 +1,192 @@
+//! Support gem linking, level/quality bonuses, and gem stat-set matching (`CalcActiveSkill.lua`).
+
+use std::collections::BTreeSet;
+
+use pob_core::build_xml::GemSpec;
+use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+use serde_json::Value;
+
+use super::super::stat_map;
+use super::{gem_skill, instance_stats};
+
+/// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
+fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) -> bool {
+    let mut stack: Vec<bool> = Vec::new();
+    for token in check_types {
+        match token.as_str() {
+            "OR" => {
+                let b = stack.pop().unwrap_or(false);
+                if let Some(a) = stack.last_mut() {
+                    *a |= b;
+                }
+            }
+            "AND" => {
+                let b = stack.pop().unwrap_or(false);
+                if let Some(a) = stack.last_mut() {
+                    *a &= b;
+                }
+            }
+            "NOT" => {
+                if let Some(a) = stack.last_mut() {
+                    *a = !*a;
+                }
+            }
+            name => stack.push(types.contains(name)),
+        }
+    }
+    stack.into_iter().any(|b| b)
+}
+
+/// Returns whether `support` can support a skill with `types`
+/// (`canGrantedEffectSupportActiveSkill`).
+pub(super) fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool {
+    if !support.exclude_skill_types.is_empty()
+        && does_type_expression_match(&support.exclude_skill_types, types)
+    {
+        return false;
+    }
+    support.require_skill_types.is_empty()
+        || does_type_expression_match(&support.require_skill_types, types)
+}
+
+/// Links compatible supports from `group_gems` in a fixpoint loop and updates `types`.
+pub(in crate::calc) fn link_supports<'a>(
+    group_gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+    types: &mut BTreeSet<String>,
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    let candidates: Vec<_> = group_gems
+        .iter()
+        .filter(|g| g.enabled)
+        .filter_map(|g| Some((gem_skill(data, g).filter(|s| s.is_support)?, g)))
+        .collect();
+    let mut added = vec![false; candidates.len()];
+    loop {
+        let mut progress = false;
+        for (i, (support, _)) in candidates.iter().enumerate() {
+            if !added[i] && can_support(support, types) {
+                added[i] = true;
+                types.extend(support.add_skill_types.iter().cloned());
+                progress = true;
+            }
+        }
+        if !progress {
+            break;
+        }
+    }
+    candidates
+        .into_iter()
+        .zip(added)
+        .filter_map(|(pair, ok)| ok.then_some(pair))
+        .collect()
+}
+
+fn gem_matches_tag(tag_name: &str, active_gem: Option<&GemDef>, active_skill: &SkillDef) -> bool {
+    let lower = tag_name.to_ascii_lowercase();
+    active_gem.is_some_and(|g| g.tags.iter().any(|t| t.eq_ignore_ascii_case(&lower)))
+        || active_skill
+            .skill_types
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(tag_name))
+}
+
+fn gem_matches_template(
+    tpl: &StatModTemplate,
+    active_gem: Option<&GemDef>,
+    active_skill: &SkillDef,
+) -> bool {
+    if tpl.name != "SupportedGemProperty" || tpl.mod_type != "LIST" {
+        return false;
+    }
+    if tpl.value.get("keyword").and_then(Value::as_str) != Some("grants_active_skill") {
+        return false;
+    }
+    tpl.tags.iter().all(|t| {
+        if t.tag_type != "GemTag" {
+            return false;
+        }
+        let mut list = stat_map::names(t, "gemTagList");
+        list.extend(stat_map::text(t, "gemTag").map(str::to_owned));
+        list.iter()
+            .any(|tag| gem_matches_tag(tag, active_gem, active_skill))
+    })
+}
+
+fn collect_support_bonuses(
+    support: &SkillDef,
+    spec: &GemSpec,
+    active_gem: Option<&GemDef>,
+    active_skill: &SkillDef,
+    constants: Option<&GameConstantsBundle>,
+    base_eff: f64,
+) -> (f64, f64) {
+    let Some(set) = support.stat_sets.first() else {
+        return (0.0, 0.0);
+    };
+    let level = gem_level(support, Some(spec), 0.0);
+    let quality = spec.quality.unwrap_or(0);
+    let stats = instance_stats(support, set, 0, level, quality, base_eff);
+    let mut level_bonus = 0.0;
+    let mut quality_bonus = 0.0;
+    for (stat, val) in stats {
+        let Some(mapping) = set
+            .stat_map
+            .get(&stat)
+            .or_else(|| constants.and_then(|c| c.skill_stat(&stat)))
+        else {
+            continue;
+        };
+        let scaled = mapping.scaled_value(val);
+        for tpl in &mapping.mods {
+            if !gem_matches_template(tpl, active_gem, active_skill) {
+                continue;
+            }
+            match tpl.value.get("key").and_then(Value::as_str) {
+                Some("level") => level_bonus += scaled,
+                Some("quality") => quality_bonus += scaled,
+                _ => {}
+            }
+        }
+    }
+    (level_bonus, quality_bonus)
+}
+
+/// Computes `(level_bonus, quality_bonus)` granted to the active gem by linked supports.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Gem quality bonuses are small non-negative integers."
+)]
+pub(super) fn support_gem_bonuses(
+    linked: &[(&SkillDef, &GemSpec)],
+    active_skill: &SkillDef,
+    active_spec: Option<&GemSpec>,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    base_eff: f64,
+) -> (f64, u32) {
+    let active_gem = active_spec.and_then(|g| super::gem_def(data, g));
+    let mut level_bonus = 0.0;
+    let mut quality_bonus = 0.0;
+    for (support, spec) in linked {
+        let (dl, dq) =
+            collect_support_bonuses(support, spec, active_gem, active_skill, constants, base_eff);
+        level_bonus += dl;
+        quality_bonus += dq;
+    }
+    (level_bonus, quality_bonus.max(0.0).trunc() as u32)
+}
+
+/// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
+pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus: f64) -> u32 {
+    let wanted = f64::from(gem.and_then(|g| g.level).unwrap_or(1)) + bonus;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "The value is clamped to 1..=40."
+    )]
+    let wanted = wanted.clamp(1.0, 40.0).round() as u32;
+    let highest = skill.levels.iter().map(|l| l.level).max().unwrap_or(1);
+    wanted.min(highest).max(1)
+}
