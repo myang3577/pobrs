@@ -2,8 +2,10 @@
 //! charges, enemy defaults, and common `PoE` 2 buff effects.
 
 mod charges;
+pub(super) mod curses;
 mod enemy;
 mod enemy_modifiers;
+mod exposure;
 mod flasks;
 mod mageblood;
 
