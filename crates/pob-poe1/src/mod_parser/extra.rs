@@ -111,15 +111,14 @@ fn weapon_es_lightning(caps: &Captures) -> Vec<Mod> {
     ]
 }
 
+/// `#% of <type> [and <type>] damage [from hits] taken as <type>`: one modifier per source type.
 fn taken_as(caps: &Captures) -> Vec<Mod> {
-    let (Some(from), Some(to)) = (caps.texts.first(), caps.texts.get(1)) else {
-        return Vec::new();
-    };
-    vec![Mod::number(
-        &format!("{}DamageTakenAs{}", title(from), title(to)),
-        ModType::Base,
-        num(caps),
-    )]
+    let name = |from: &str, to: &str| format!("{}DamageTakenAs{}", title(from), title(to));
+    caps.texts.split_last().map_or_else(Vec::new, |(to, from)| {
+        from.iter()
+            .map(|from| Mod::number(&name(from, to), ModType::Base, num(caps)))
+            .collect()
+    })
 }
 
 fn non_chaos_es_bypass(value: f64) -> Vec<Mod> {
@@ -367,6 +366,7 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
     ("flasks applied to you have #% increased effect", |c| {
         vec![Mod::number("FlaskEffect", ModType::Inc, num(c))]
     }),
+    ("#% of @ and @ damage from hits taken as @ damage", taken_as),
     ("#% of @ damage from hits taken as @ damage", taken_as),
     (
         "#% of @ damage from hits taken as @ damage from hits",
