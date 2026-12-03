@@ -1,6 +1,6 @@
 //! Recovery, leech cap, and on-hit lines.
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModTag, ModType};
 use pob_poe1::mod_parser::parse_keystone;
 
 use crate::support::{assert_mod, names, parse_complete, single};
@@ -239,8 +239,64 @@ fn accuracy_equal_to_an_attribute_scales_with_the_attribute() {
         assert!(
             m.tags
                 .iter()
-                .any(|t| matches!(t, pob_core::mod_db::ModTag::PerStat(p) if p.stat == stat)),
+                .any(|t| matches!(t, ModTag::PerStat(p) if p.stat == stat)),
             "{line}"
         );
+    }
+}
+
+#[test]
+fn flask_lines_use_the_flask_modifier_names() {
+    for (line, name, mod_type, value) in [
+        (
+            "65% increased Amount Recovered",
+            "FlaskRecovery",
+            ModType::Inc,
+            65.0,
+        ),
+        (
+            "33% reduced Recovery rate",
+            "FlaskRecoveryRate",
+            ModType::Inc,
+            -33.0,
+        ),
+        (
+            "15% reduced Charges per use",
+            "FlaskChargesUsed",
+            ModType::Inc,
+            -15.0,
+        ),
+        (
+            "+17 to Maximum Charges",
+            "FlaskCharges",
+            ModType::Base,
+            17.0,
+        ),
+        ("16% increased Duration", "Duration", ModType::Inc, 16.0),
+        (
+            "Life Flasks gain 3 Charges every 3 seconds",
+            "LifeFlaskChargesGenerated",
+            ModType::Base,
+            1.0,
+        ),
+    ] {
+        assert_mod(line, name, mod_type, value);
+    }
+}
+
+#[test]
+fn flask_immunity_lines_need_an_active_flask() {
+    let m = single("Grants Immunity to Bleeding for 9 seconds if used while Bleeding");
+    assert_eq!(m.name, "BleedImmune");
+    assert!(matches!(&m.tags[0], ModTag::Condition { var, .. } if var == "UsingFlask"));
+}
+
+#[test]
+fn poisoned_and_marked_enemies_never_crit_through_enemy_modifiers() {
+    for line in [
+        "Enemies Poisoned by you cannot deal Critical Strikes",
+        "Marked Enemy cannot deal Critical Strikes",
+    ] {
+        assert_eq!(names(line), ["EnemyModifier", "EnemyModifier"], "{line}");
     }
 }
