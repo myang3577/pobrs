@@ -28,7 +28,7 @@ use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_m
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
-use self::skill_cfg::{is_ranged_weapon, skill_cfg};
+use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -236,6 +236,44 @@ fn evaluate_skill(
 }
 
 /// Calculates main skill offence and `FullDPS` across included skill groups.
+/// Returns the main skill, or the default attack of the equipped weapons.
+fn resolve_main_skill<'a>(
+    env: &Env,
+    doc: &'a BuildDocument,
+    data: &'a GameDataBundle,
+) -> Option<MainSkill<'a>> {
+    skill::find_main_skill(doc, data).or_else(|| {
+        skill::default_attack(
+            data,
+            env.gear.weapon.as_ref().map(|w| w.kind.as_str()),
+            env.gear.offhand.as_ref().map(|w| w.kind.as_str()),
+            env.level,
+        )
+    })
+}
+
+/// Sets the `HitRecently` and `HitSpellRecently` conditions when the main skill hits and is not a
+/// trap, mine, or totem (`CalcPerform.lua:418`).
+pub(super) fn apply_main_skill_hit_conditions(
+    env: &mut Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+) {
+    let Some(main) = resolve_main_skill(env, doc, data) else {
+        return;
+    };
+    let setup = skill::build(&main, data, constants, 0.0);
+    let flags = resolve_skill_flags(&setup, env.gear.weapon.as_ref());
+    let has = |flag: &str| flags.contains(flag);
+    if has("hit") && !has("trap") && !has("mine") && !has("totem") {
+        env.db.state.set_condition("HitRecently", true);
+        if has("spell") {
+            env.db.state.set_condition("HitSpellRecently", true);
+        }
+    }
+}
+
 pub(super) fn calculate(
     env: &Env,
     doc: &BuildDocument,
@@ -244,14 +282,7 @@ pub(super) fn calculate(
     out: &mut CalcOutput,
 ) {
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
-    if let Some(main) = skill::find_main_skill(doc, data).or_else(|| {
-        skill::default_attack(
-            data,
-            env.gear.weapon.as_ref().map(|w| w.kind.as_str()),
-            env.gear.offhand.as_ref().map(|w| w.kind.as_str()),
-            env.level,
-        )
-    }) {
+    if let Some(main) = resolve_main_skill(env, doc, data) {
         let slot = skill::active_groups(doc)
             .into_iter()
             .find(|g| {

@@ -479,3 +479,10 @@ pub(super) fn merge_stats(
         }
     }
 }
+
+/// Adds the `baseMods` of `set` (`mod_list:AddList(set.baseMods)`, `CalcActiveSkill.lua:126`).
+pub(super) fn merge_base_mods(set: &StatSetDef, sink: &mut Sink<'_>) {
+    for template in &set.base_mods {
+        sink.add_template(None, template, 0.0);
+    }
+}

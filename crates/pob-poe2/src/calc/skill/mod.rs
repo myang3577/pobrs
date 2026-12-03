@@ -7,7 +7,7 @@ pub(super) mod totems;
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{KeywordFlags, Mod, ModType, ModValue};
+use pob_core::mod_db::{KeywordFlags, Mod, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{
     GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
@@ -384,6 +384,7 @@ fn merge_entry_stat_sets(
         sink.only_globals = only_globals;
         let stats = instance_stats(entry_skill, set, entry_level, entry_quality, ctx.base);
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
+        stat_map::merge_base_mods(set, &mut sink);
     };
     if !is_active_skill {
         for set in &entry_skill.stat_sets {
@@ -404,6 +405,16 @@ fn merge_entry_stat_sets(
     }
 }
 
+/// Adds the `reservationMultiplier` of a skill level (`CalcActiveSkill.lua:753`, `832`).
+fn add_reservation_multiplier(skill: &SkillDef, lvl: &SkillLevelDef, setup: &mut SkillSetup) {
+    if let Some(res_mult) = lvl.reservation.get("reservationMultiplier").copied() {
+        let source = format!("Skill:{}", skill.id);
+        setup.mods.push(
+            Mod::number("ReservationMultiplier", ModType::More, res_mult).with_source(&source),
+        );
+    }
+}
+
 fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillSetup) {
     let Some(lvl) = level_def(support, sup_level) else {
         return;
@@ -414,11 +425,7 @@ fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillS
             Mod::number("SupportManaMultiplier", ModType::More, mana_mult).with_source(&source),
         );
     }
-    if let Some(res_mult) = lvl.reservation.get("reservationMultiplier").copied() {
-        setup.mods.push(
-            Mod::number("ReservationMultiplier", ModType::More, res_mult).with_source(&source),
-        );
-    }
+    add_reservation_multiplier(support, lvl, setup);
     if let Some(extra_spirit) = lvl.reservation.get("spiritReservationFlat").copied() {
         setup
             .mods
@@ -462,23 +469,15 @@ pub(super) fn build_skill(
     if setup.types.contains("UsedByTotem") {
         setup.skill_flags.insert("totem".to_owned());
     }
-    // The export lacks `baseMods` of the support (`act_str.lua:18295`).
-    if linked
-        .iter()
-        .any(|(support, _)| support.id == "SupportMetaTotemSpellTotemPlayer")
-    {
-        setup.mods.push(Mod::new(
-            "ActiveTotemLimit",
-            ModType::Override,
-            ModValue::Number(2.0),
-        ));
-    }
     let (supp_lvl, supp_qual) = support_gem_bonuses(&linked, skill, gem, data, constants, base);
     setup.support_level_bonus = supp_lvl;
     setup.support_quality_bonus = supp_qual;
     let types = setup.types.clone();
     let level = gem_level(skill, gem, env_level_bonus + supp_lvl);
     let quality = gem.and_then(|g| g.quality).unwrap_or(0) + supp_qual;
+    if let Some(lvl) = level_def(skill, level) {
+        add_reservation_multiplier(skill, lvl, &mut setup);
+    }
     let mut all = vec![(skill, gem, level, quality, true)];
     for (support, support_gem) in &linked {
         let sup_level = gem_level(support, Some(support_gem), 0.0);

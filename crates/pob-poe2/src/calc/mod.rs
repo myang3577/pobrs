@@ -68,6 +68,7 @@ fn calculate(
     config::apply_buff_effects(&mut env);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
+    offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants);
     config::calculate_charges(&mut env, &mut out, false);
     defence::calculate(&mut env, doc, data, constants, &mut out);
     config::calculate_charges(&mut env, &mut out, true);

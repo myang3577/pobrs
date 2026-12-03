@@ -134,7 +134,14 @@ fn effect_reserved(
     let (setup, level_bonus) =
         build_skill_for_group(env, effect, gem, group_gems, data, constants, false);
     let mut result = Reserved::default();
-    if !setup.types.contains("HasReservation") || setup.types.contains("ReservationBecomesCost") {
+    // Ancestral Bond makes every totem skill reserve (`CalcDefence.lua:200`).
+    let totem_bond = setup.types.contains("SummonsTotem")
+        && env
+            .db
+            .flag(&["AncestralBond"], &skill_cfg(effect, &setup.types));
+    let reserves =
+        setup.types.contains("HasReservation") && !setup.types.contains("ReservationBecomesCost");
+    if !reserves && !totem_bond {
         return result;
     }
     let level = skill::gem_level(effect, Some(gem), level_bonus + setup.support_level_bonus);
@@ -152,7 +159,7 @@ fn effect_reserved(
     );
     let mult = (skill_db.more(&["ReservationMultiplier"], &cfg) * 10000.0).floor() / 10000.0;
     let uncancellable = skill_db.flag(&["HasUncancellableReservation"], &cfg);
-    let count = if setup.types.contains("MultipleReservation") {
+    let count = if setup.types.contains("MultipleReservation") || totem_bond {
         let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
         (f64::from(gem.count.max(1)) - free).max(0.0)
     } else {

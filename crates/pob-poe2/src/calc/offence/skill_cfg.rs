@@ -70,7 +70,7 @@ fn disambiguate_weapon_range(
     }
 }
 
-fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -> BTreeSet<String> {
+pub(super) fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -> BTreeSet<String> {
     let has_type = |name: &str| setup.types.contains(name);
     let mut flags = setup.skill_flags.clone();
     let non_hit_utility = has_type("NoAttackOrCastTime") || has_type("OngoingSkill");

@@ -358,6 +358,18 @@ pub(super) static KEYWORDS: &[(&str, KeywordFlags)] = &[
     ("minions", KeywordFlags::MINION),
     ("for skills used by totems", KeywordFlags::TOTEM),
     ("with totem skills", KeywordFlags::TOTEM),
+    ("with lightning skills", KeywordFlags::LIGHTNING),
+    ("for lightning skills", KeywordFlags::LIGHTNING),
+    ("with cold skills", KeywordFlags::COLD),
+    ("with fire skills", KeywordFlags::FIRE),
+    ("with chaos skills", KeywordFlags::CHAOS),
+    ("with physical skills", KeywordFlags::PHYSICAL),
+    (
+        "with elemental skills",
+        KeywordFlags::from_bits(
+            KeywordFlags::LIGHTNING.bits() | KeywordFlags::COLD.bits() | KeywordFlags::FIRE.bits(),
+        ),
+    ),
 ];
 
 /// Weapon and hit modifier flag phrases (`modFlagList` upstream).
