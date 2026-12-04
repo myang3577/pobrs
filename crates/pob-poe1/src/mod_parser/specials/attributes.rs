@@ -54,6 +54,15 @@ fn ignited_enemies_take_damage(c: &Captures) -> Vec<Mod> {
     )]
 }
 
+fn ignited_enemies_convert_physical(c: &Captures) -> Vec<Mod> {
+    vec![wrap_aura_mod(
+        Mod::number("PhysicalDamageConvertToFire", ModType::Base, num(c)),
+        "EnemyModifier",
+        false,
+        vec![enemy_condition("Ignited")],
+    )]
+}
+
 /// Covers enemies in ash or frost (`CoveredInAshEffect`, `CoveredInFrostEffect`). The effect is a
 /// fixed 20 and ignores the duration of the line.
 fn covered_in(effect: &str, tags: Vec<ModTag>) -> Vec<Mod> {
@@ -75,6 +84,10 @@ fn two_types_from_hits_taken_as(c: &Captures) -> Vec<Mod> {
 }
 
 pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
+    (
+        "enemies ignited by you have #% of physical damage they deal converted to fire",
+        ignited_enemies_convert_physical,
+    ),
     ("gain no inherent bonuses from attributes", |_| {
         vec![Mod::flag("NoAttributeBonuses")]
     }),

@@ -121,51 +121,6 @@ fn not_hit_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (f64, f64) {
     (cfg_not_hit, cfg_evade)
 }
 
-/// `EnemyCritChance` (`CalcDefence.lua:1763`).
-fn enemy_crit_chance(env: &Env<'_>, cfg_evade: f64) -> f64 {
-    let cfg = EvalConfig::default();
-    if env.enemy_db.flag(&["NeverCrit"], &cfg) {
-        return 0.0;
-    }
-    if env.enemy_db.flag(&["AlwaysCrit"], &cfg) {
-        return 100.0;
-    }
-    let inc = env.db.sum(ModType::Inc, &["EnemyCritChance"], &cfg)
-        + env.enemy_db.sum(ModType::Inc, &["CritChance"], &cfg);
-    (env.enemy.crit_chance * (1.0 + inc / 100.0) * (1.0 - cfg_evade / 100.0)).clamp(0.0, 100.0)
-}
-
-fn record_enemy_damage(env: &Env<'_>, out: &mut Poe1CalcOutput, cfg_evade: f64) -> (f64, [f64; 5]) {
-    out.set("totalEnemyDamageIn", 0.0);
-    out.set("totalEnemyDamage", 0.0);
-    if env.enemy.damage_type == "DamageOverTime" {
-        // Damage over time is not a hit: the enemy deals no hit damage and cannot crit.
-        for kind in DAMAGE_TYPES {
-            out.set(&format!("{kind}EnemyDamage"), 0.0);
-        }
-        return (0.0, [0.0; 5]);
-    }
-    let crit_chance = enemy_crit_chance(env, cfg_evade);
-    let crit_red = out.stat("CritExtraDamageReduction");
-    let crit_effect =
-        1.0 + crit_chance / 100.0 * (env.enemy.crit_damage / 100.0) * (1.0 - crit_red / 100.0);
-    out.set("EnemyCritChance", crit_chance);
-    out.set("EnemyCritEffect", crit_effect);
-
-    let mut enemy_dmg = [0.0; 5];
-    let mut total_enemy_in = 0.0;
-    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-        let raw = env.enemy.damage(kind).unwrap_or(0.0);
-        total_enemy_in += raw;
-        let scaled = raw * enemy_damage_mult(&env.enemy_db, kind) * crit_effect;
-        enemy_dmg[i] = scaled;
-        out.set(&format!("{kind}EnemyDamage"), scaled);
-    }
-    out.set("totalEnemyDamageIn", total_enemy_in);
-    out.set("totalEnemyDamage", enemy_dmg.iter().sum());
-    (total_enemy_in, enemy_dmg)
-}
-
 fn suppress_multiplier(cat: &str, out: &Poe1CalcOutput) -> f64 {
     let eff_supp = out.stat("EffectiveSpellSuppressionChance");
     if (eff_supp - 100.0).abs() >= f64::EPSILON {
@@ -285,7 +240,7 @@ fn compute_incoming_hits(
     cfg_evade: f64,
 ) -> (f64, [f64; 5], [HitTypeInfo; 5]) {
     let cfg = cfg();
-    let (total_enemy_in, enemy_dmg) = record_enemy_damage(env, out, cfg_evade);
+    let (total_enemy_in, enemy_dmg) = super::derived_keys::record_enemy_damage(env, out, cfg_evade);
 
     let mut taken_dmg = [0.0; 5];
     for (from_idx, dmg) in enemy_dmg.iter().enumerate() {

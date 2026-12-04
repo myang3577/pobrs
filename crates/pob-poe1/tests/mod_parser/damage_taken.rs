@@ -31,6 +31,17 @@ fn nearby_enemies_have_wraps_the_modifier_for_the_enemy() {
 }
 
 #[test]
+fn ignited_enemies_convert_physical_damage_to_fire() {
+    let result = parse_complete(
+        "Enemies Ignited by you have 40% of Physical Damage they deal Converted to Fire",
+    );
+    assert_eq!(result.mods.len(), 1);
+    assert_eq!(result.mods[0].name, "EnemyModifier");
+    assert_eq!(result.mods[0].mod_type, List);
+    assert_ne!(result.mods[0].tags, [] as [pob_core::mod_db::ModTag; 0]);
+}
+
+#[test]
 fn unaffected_by_ailment_lines_remove_the_effect_on_the_player() {
     assert_mod("Unaffected by Ignite", "SelfIgniteEffect", More, -100.0);
     assert_mod("Unaffected by Shock", "SelfShockEffect", More, -100.0);
