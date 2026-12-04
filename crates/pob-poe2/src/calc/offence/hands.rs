@@ -5,7 +5,7 @@ use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
 use super::burst;
-use super::extra::{ExertedAttacks, exerted_attacks};
+use super::extra::{ExertedAttacks, WARCRY_CAST_TIME, exerted_attacks};
 use super::mechanics::{
     ReloadStats, SpeedInput, base_damage, compute_cooldown, crossbow_reload, eval_crit,
     is_self_cast, round_to, speed,
@@ -109,6 +109,10 @@ fn eval_hand_speed(
         ctx.db,
         cfg,
     );
+    if cfg.base_flags.contains("warcry") {
+        let modifiers = super::ailments::mod_mult(ctx.db, cfg, &["WarcrySpeed"]);
+        spd = (modifiers * ctx.action_speed / WARCRY_CAST_TIME).min(ctx.tick_rate);
+    }
     let cooldown = compute_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate);
     if let Some(cd) = cooldown
         && !ctx.db.flag(&["CooldownDoesNotLimitSkillSpeed"], cfg)
@@ -176,6 +180,16 @@ fn hit_time_override(setup: &SkillSetup) -> Option<f64> {
         (time, max_rate) => time.or(max_rate),
     }
     .filter(|time| *time > 0.0)
+}
+
+fn hit_interval(setup: &SkillSetup, time: f64) -> Option<f64> {
+    hit_time_override(setup).or_else(|| {
+        let multiplier = setup
+            .data
+            .get("hitTimeMultiplier")
+            .or_else(|| setup.data.get("channelPercentOfAttackTime"))?;
+        (!setup.data.contains_key("triggeredOnDeath") && time > 0.0).then_some(time * multiplier)
+    })
 }
 
 /// Base, summed, and mitigated hit damage of a pass. The exerted attacks add their modifiers.
@@ -261,7 +275,7 @@ pub(super) fn eval_hand_pass(
         + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
     let average_damage = average_hit * hit_chance / 100.0;
     let dps_multiplier = dps_multiplier(ctx, &cfg);
-    let hit_time_override = hit_time_override(ctx.setup);
+    let hit_time_override = hit_interval(ctx.setup, time);
     let total_dps = average_damage * hit_time_override.map_or(spd, f64::recip) * dps_multiplier;
 
     HandResult {

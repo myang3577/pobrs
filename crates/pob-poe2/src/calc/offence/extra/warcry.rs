@@ -14,7 +14,7 @@ use crate::calc::setup::Env;
 use crate::calc::{defence, skill};
 
 /// Base time of a warcry in seconds (`CalcSetup.lua:64`).
-const WARCRY_CAST_TIME: f64 = 0.8;
+pub(in crate::calc::offence) const WARCRY_CAST_TIME: f64 = 0.8;
 /// Skill types of a skill that no warcry exerts (`CalcOffence.lua:3458`).
 const NEVER_EXERTED_TYPES: [&str; 4] = [
     "NeverExertable",

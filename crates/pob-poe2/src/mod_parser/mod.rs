@@ -266,7 +266,9 @@ const LIFE_COST_SUFFIXES: [(&str, KeywordFlags); 2] = [
 /// Reads condition and keyword phrases after the stat name and applies them to `mods`.
 fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFlags) -> String {
     let mut keywords = keyword_flags;
-    let mut tags = Vec::new();
+    let mut tags: Vec<_> = projectiles::take_nearby_enemy_distance(&mut line)
+        .into_iter()
+        .collect();
     if let Some(rest) = line.strip_suffix(" with channelling skills") {
         tags.push(ModTag::SkillType {
             skill_type: skill_type_id("Channel"),

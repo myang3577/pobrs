@@ -22,7 +22,7 @@ pub(super) use self::hitpool::reservations as calculate_reservations;
 use self::life_loss::{HitTotals, record_life_loss, record_net_life};
 pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defence};
 use self::pools::{
-    PoolInfo, max_hit_for_type, number_of_hits_to_die, number_of_hits_to_die_tracked, pools_info,
+    PoolInfo, max_hit_for_type, mitigated_hits_to_die, number_of_hits_to_die, pools_info,
 };
 pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
@@ -70,10 +70,14 @@ pub(super) fn number(out: &CalcOutput, name: &str) -> f64 {
 }
 
 fn armour_reduction(armour: f64, raw: f64) -> f64 {
+    armour_reduction_fractional(armour, raw).round()
+}
+
+fn armour_reduction_fractional(armour: f64, raw: f64) -> f64 {
     if armour <= 0.0 || raw <= 0.0 {
         return 0.0;
     }
-    (armour / (armour + raw * ARMOUR_RATIO) * 100.0).round()
+    armour / (armour + raw * ARMOUR_RATIO) * 100.0
 }
 
 fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
@@ -141,7 +145,7 @@ pub(super) struct Mitigation {
 
 impl Mitigation {
     pub(super) fn mult_for_raw(self, raw_damage: f64) -> f64 {
-        let total_reduct = (armour_reduction(self.applied_armour, raw_damage)
+        let total_reduct = (armour_reduction_fractional(self.applied_armour, raw_damage)
             + self.flat_reduction)
             .min(self.max_reduction);
         let dr = (total_reduct - self.overwhelm).clamp(0.0, self.max_reduction);
@@ -444,11 +448,15 @@ fn record_ehp(
         std::array::from_fn(|i| taken_hits[i] * dmg_info.per_type_mult[i]);
     let track_recoup = number(out, "anyRecoup") > 0.0;
     let mut totals = HitTotals::default();
-    let mitigated_hits = if track_recoup || pools.life_loss.is_some() {
-        number_of_hits_to_die_tracked(env, out, pools, &mitigated_taken, &mut totals)
-    } else {
-        number_of_hits_to_die(env, out, pools, &mitigated_taken)
-    };
+    let tracking = (track_recoup || pools.life_loss.is_some()).then_some(&mut totals);
+    let mitigated_hits = mitigated_hits_to_die(
+        env,
+        out,
+        pools,
+        &mitigated_taken,
+        dmg_info.gain_on_hit,
+        tracking,
+    );
     let enemy_skill_time = enemy_skill_time(env);
     out.set("enemySkillTime", enemy_skill_time);
     // Upstream computes these without a finite check. Infinite values are not stored.

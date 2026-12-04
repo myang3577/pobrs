@@ -115,6 +115,9 @@ pub(super) fn calculate(
     resistances(env, out);
     energy_shield_armour_evasion(env, out, &converted);
     block::block(env, out);
+    env.db
+        .state
+        .set_stat("BlockChance", out.number("BlockChance").unwrap_or(0.0));
     movement(env, out);
     super::config::apply_arcane_surge(env);
     ward(env, out, &converted);

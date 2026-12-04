@@ -3,6 +3,7 @@
 use pob_core::mod_db::{Mod, ModTag, ModType, PercentStatTag};
 
 use super::ParseResult;
+use super::special::damage_type_name;
 
 /// Source names of `gain #% of <source> as extra <target>` lines.
 const SOURCES: &[(&str, &str)] = &[
@@ -207,6 +208,69 @@ fn parse_leech_life_speed(lower: &str) -> Option<ParseResult> {
             ModType::Inc,
             sign * num.parse::<f64>().ok()?,
         )],
+        unparsed_remainder: None,
+    })
+}
+
+pub(super) fn parse_taken_as(lower: &str) -> Option<ParseResult> {
+    let (num_str, rest) = lower.split_once("% of ")?;
+    let amount: f64 = num_str.parse().ok()?;
+    let (src_word, tail) = rest.split_once(" damage ")?;
+    let src = damage_type_name(src_word)?;
+    let (from_hits, after_taken) = if let Some(s) = tail.strip_prefix("from hits taken as ") {
+        (true, s)
+    } else {
+        let s = tail.strip_prefix("taken as ")?;
+        (false, s)
+    };
+    let kind = if from_hits {
+        "DamageFromHitsTakenAs"
+    } else {
+        "DamageTakenAs"
+    };
+    if after_taken == "damage of a random element" {
+        let share = amount / 3.0;
+        let mods = ["Fire", "Cold", "Lightning"]
+            .into_iter()
+            .map(|dst| Mod::number(&format!("{src}{kind}{dst}"), ModType::Base, share))
+            .collect();
+        return Some(ParseResult {
+            mods,
+            unparsed_remainder: None,
+        });
+    }
+    let dst_word = after_taken.strip_suffix(" damage").unwrap_or(after_taken);
+    let dst = damage_type_name(dst_word)?;
+    Some(ParseResult {
+        mods: vec![Mod::number(
+            &format!("{src}{kind}{dst}"),
+            ModType::Base,
+            amount,
+        )],
+        unparsed_remainder: None,
+    })
+}
+
+/// Reads the granted skill damage and duration from the Bloodbarrier modifier.
+pub(super) fn parse_bloodbarrier(lower: &str) -> Option<ParseResult> {
+    let text = lower.strip_prefix("inflict corrupted blood for ")?;
+    let (duration, damage) = text.split_once(" seconds on block, dealing ")?;
+    let percent = damage.strip_suffix("% of your maximum life as physical damage per second")?;
+    let skill = ModTag::SkillId {
+        skill_id: "BloodbarrierPlayer".to_owned(),
+    };
+    Some(ParseResult {
+        mods: vec![
+            Mod::number("PrimaryDuration", ModType::Base, duration.parse().ok()?)
+                .with_tag(skill.clone()),
+            Mod::number("PhysicalDot", ModType::Base, percent.parse().ok()?)
+                .with_tag(skill)
+                .with_tag(ModTag::PercentStat(PercentStatTag {
+                    stat: "Life".to_owned(),
+                    percent: Some(1.0),
+                    ..PercentStatTag::default()
+                })),
+        ],
         unparsed_remainder: None,
     })
 }

@@ -5,15 +5,17 @@ mod ailment_chances;
 mod area;
 mod buildup;
 mod projectiles;
+mod skill_dot;
 mod speed_conversions;
 mod spell_hit;
 mod warcry;
 mod weapon;
 
+pub(super) use skill_dot::{SkillDot, generic_skill_dot};
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
-pub(super) use warcry::{ExertedAttacks, exerted_attacks};
+pub(super) use warcry::{ExertedAttacks, WARCRY_CAST_TIME, exerted_attacks};
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::weapon_disabled;
 

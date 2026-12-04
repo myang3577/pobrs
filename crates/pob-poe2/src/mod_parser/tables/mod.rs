@@ -480,6 +480,14 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         "effect of chill and shock on you",
         n(&["SelfChillEffect", "SelfShockEffect"]),
     ),
+    (
+        "warcry cooldown recovery rate",
+        NameEntry {
+            names: &["CooldownRecovery"],
+            flags: ModFlags::NONE,
+            keyword_flags: KeywordFlags::WARCRY,
+        },
+    ),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
     ("light radius", n(&["LightRadius"])),
     ("electrocute buildup", n(&["EnemyElectrocuteBuildup"])),

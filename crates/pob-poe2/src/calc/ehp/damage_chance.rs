@@ -8,6 +8,7 @@ use crate::calc::setup::Env;
 pub(super) struct DamageChanceInfo {
     pub configured_damage_chance: f64,
     pub per_type_mult: [f64; TYPE_COUNT],
+    pub gain_on_hit: [f64; 4],
 }
 
 pub(super) fn configured_damage_chance(
@@ -31,7 +32,29 @@ pub(super) fn configured_damage_chance(
     DamageChanceInfo {
         configured_damage_chance: 100.0 * common * (1.0 - avg_avoid / 100.0),
         per_type_mult: std::array::from_fn(|i| common * (1.0 - per_type_avoid[i] / 100.0)),
+        gain_on_hit: gain_on_hit(env, out, cat, block_chance),
     }
+}
+
+fn gain_on_hit(env: &Env, out: &CalcOutput, category: &str, block: f64) -> [f64; 4] {
+    if env.config.flag("DisableEHPGainOnBlock") == Some(true) {
+        return [0.0; 4];
+    }
+    let spell_share = match category {
+        "Average" => 0.5,
+        "Spell" | "SpellProjectile" => 1.0,
+        _ => 0.0,
+    };
+    let suppress = number(out, "EffectiveSpellSuppressionChance") / 100.0 * spell_share;
+    [
+        number(out, "LifeOnBlock") * block + number(out, "LifeOnSuppress") * suppress,
+        number(out, "ManaOnBlock") * block,
+        (number(out, "EnergyShieldOnBlock")
+            + number(out, "EnergyShieldOnSpellBlock") * spell_share)
+            * block
+            + number(out, "EnergyShieldOnSuppress") * suppress,
+        number(out, "WardOnBlock") * block,
+    ]
 }
 
 fn suppression_multiplier(out: &CalcOutput, cat: &str) -> f64 {

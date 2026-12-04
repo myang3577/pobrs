@@ -105,7 +105,7 @@ fn physical_mitigation(
             enemy.armour
         }
     };
-    let reduction = if enemy_armour == 0.0 && average == 0.0 {
+    let armour_reduction = if enemy_armour == 0.0 && average == 0.0 {
         0.0
     } else if enemy_armour < 0.0 {
         let a = -enemy_armour;
@@ -117,10 +117,49 @@ fn physical_mitigation(
         .db
         .sum(ModType::Base, &["PhysicalDamageReduction"], cfg)
         + db.sum(ModType::Base, &["EnemyPhysicalDamageReduction"], cfg);
-    let resist = (flat + reduction)
+    let ignore_armour_chance = db.sum(ModType::Base, &["ChanceToIgnoreEnemyArmour"], cfg) / 100.0;
+    let resist = (flat + armour_reduction * (1.0 - ignore_armour_chance.min(1.0)))
         .max(-enemy.neg_armour_bonus_cap)
         .min(enemy.physical_cap);
-    1.0 - resist / 100.0
+    apply_reduction_ignore_chance(db, cfg, enemy, resist)
+}
+
+fn apply_reduction_ignore_chance(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    enemy: &Enemy<'_>,
+    resist: f64,
+) -> f64 {
+    let ignore_reduction = db
+        .sum(
+            ModType::Base,
+            &["ChanceToIgnoreEnemyPhysicalDamageReduction"],
+            cfg,
+        )
+        .min(100.0);
+    let ignore_reduction = if ignore_reduction > 0.0 && ignore_reduction < 100.0 {
+        match enemy
+            .config
+            .text("ChanceToIgnoreEnemyPhysicalDamageReductionMode")
+        {
+            Some("MAX") => 100.0,
+            Some("MIN") => 0.0,
+            _ => ignore_reduction,
+        }
+    } else {
+        ignore_reduction
+    };
+    if ignore_reduction >= 100.0 {
+        return 1.0;
+    }
+    let partial = db.sum(
+        ModType::Base,
+        &["PartialIgnoreEnemyPhysicalDamageReduction"],
+        &EvalConfig::default(),
+    );
+    let reduction =
+        resist.min(0.0) + resist.max(0.0) * (1.0 - (ignore_reduction + partial) / 100.0);
+    1.0 - reduction / 100.0
 }
 
 /// Enemy damage multiplier of one type (resistance/armour and `DamageTaken` INC/MORE).
