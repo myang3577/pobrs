@@ -40,7 +40,7 @@ pub(super) struct DeferredBondedItem {
     item: Item,
     ctx: ItemContext,
     locals: Locals,
-    bonded_lines: Vec<(String, String)>,
+    bonded_lines: Vec<(String, String, f64)>,
 }
 
 fn record_consumable_slot(
@@ -125,8 +125,8 @@ pub(super) fn finalize_bonded_items(
     let can_use_bonded = env.db.flag(&["CanUseBonded"], &tree_cfg);
     for mut item in deferred {
         if can_use_bonded {
-            for (raw_line, body) in &item.bonded_lines {
-                apply_mod_body(env, &item.ctx, raw_line, body, &mut item.locals);
+            for (raw_line, body, scale) in &item.bonded_lines {
+                apply_mod_body(env, &item.ctx, raw_line, body, &mut item.locals, *scale);
             }
         }
         let base = find_base(data, &item.item);
@@ -373,7 +373,7 @@ fn apply_item_lines(
     base_data: Option<(&BaseItemDef, &GameDataBundle)>,
     source_item: &Item,
     locals: &mut Locals,
-    bonded_lines: &mut Vec<(String, String)>,
+    bonded_lines: &mut Vec<(String, String, f64)>,
 ) {
     let scaling = RuneScaling::new(source_item, base_data);
     for line in scaling
@@ -386,9 +386,9 @@ fn apply_item_lines(
             continue;
         }
         if let Some(body) = strip_bonded(&text) {
-            bonded_lines.push((text.clone(), body.to_owned()));
+            bonded_lines.push((text.clone(), body.to_owned(), scaling.mod_scale(line)));
         } else {
-            apply_line(env, ctx, &text, locals);
+            apply_line(env, ctx, &text, locals, scaling.mod_scale(line));
         }
     }
 }
@@ -507,6 +507,7 @@ fn apply_mod_body(
     raw_line: &str,
     body: &str,
     locals: &mut Locals,
+    scale: f64,
 ) {
     let result = parse_per_socket(body, &ctx.source, ctx.sockets)
         .unwrap_or_else(|| parse_mod_with_source(body, &ctx.source));
@@ -515,16 +516,21 @@ fn apply_mod_body(
         return;
     }
     let lower = body.to_lowercase();
-    for m in result.mods {
+    for mut m in result.mods {
+        if let ModValue::Number(value) = &mut m.value
+            && (scale - 1.0).abs() > f64::EPSILON
+        {
+            *value = ((*value * scale * 100.0 + 0.5).floor() / 100.0).trunc();
+        }
         route_weapon_or_global(env, ctx, m, locals, &lower);
     }
 }
 
 /// Reads one non-bonded line of an item. Local mods go to `locals`, others to the database.
-fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals) {
+fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals, scale: f64) {
     if let Some(name) = text.trim().strip_prefix("Allocates ") {
         env.allocates.push(name.trim().to_owned());
         return;
     }
-    apply_mod_body(env, ctx, text, text, locals);
+    apply_mod_body(env, ctx, text, text, locals, scale);
 }

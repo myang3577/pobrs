@@ -79,6 +79,7 @@ fn calculate(
     // (`CalcPerform.lua:1869` before `2048`).
     offence::apply_main_skill_form(&mut env, doc, data, constants);
     ehp::apply_proximity_conditions(&mut env);
+    apply_mana_regen_to_rage(&mut env);
     config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
@@ -102,6 +103,20 @@ fn calculate(
     CalcResult {
         output: out,
         warnings: env.warnings,
+    }
+}
+
+/// Copies mana regeneration modifiers before buffs are applied (`CalcPerform.lua:2026`).
+fn apply_mana_regen_to_rage(env: &mut setup::Env) {
+    let cfg = EvalConfig::default();
+    if !env.db.flag(&["ManaRegenAppliesToRageRegen"], &cfg) {
+        return;
+    }
+    let mods = env.db.tabulate(Some(ModType::Inc), &["ManaRegen"], &cfg);
+    for entry in mods {
+        let mut modifier = entry.source_mod;
+        "RageRegen".clone_into(&mut modifier.name);
+        env.db.add_mod(modifier);
     }
 }
 
