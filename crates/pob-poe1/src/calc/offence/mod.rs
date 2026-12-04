@@ -326,6 +326,15 @@ fn calculate_skill(
             off.set(key, out.stat(key));
         }
         let mut off_db = off_skill.mod_db(env);
+        if db
+            .state
+            .conditions
+            .get("CritInPast8Sec")
+            .copied()
+            .unwrap_or(false)
+        {
+            off_db.state.set_condition("CritInPast8Sec", true);
+        }
         let off_cfg = off_skill.config();
         hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off);
         combine_hands(

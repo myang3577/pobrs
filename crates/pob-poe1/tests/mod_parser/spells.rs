@@ -101,3 +101,25 @@ fn damage_scales_with_mana_spent_recently_up_to_a_limit() {
             && tag.limit == Some(2000.0) && tag.limit_total
     )));
 }
+
+#[test]
+fn item_trigger_forms_do_not_inherit_supports() {
+    use pob_core::mod_db::ModValue;
+    for line in [
+        "Cast Fireball on Hit",
+        "Casts Fireball on Hit",
+        "Attack with Fireball on Hit",
+        "Attacks with Fireball on Hit",
+        "Cast Fireball when Hit",
+        "Attack with Fireball when Hit",
+        "Cast Fireball when your Skills or Minions Kill",
+        "Attack with Fireball when you take a Critical Strike",
+    ] {
+        let m = super::support::single(line);
+        assert_eq!(m.name, "ExtraSkill", "{line}");
+        assert!(
+            matches!(m.value, ModValue::ListEntry(entry) if entry.get("noSupports") == Some(&ModValue::Bool(true))),
+            "{line}"
+        );
+    }
+}

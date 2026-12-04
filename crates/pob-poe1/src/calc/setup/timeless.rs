@@ -158,6 +158,16 @@ impl Conquests {
         self.by_node.contains_key(&id)
     }
 
+    pub(super) fn effective_name(&self, data: &GameDataBundle, node: &TreeNode) -> String {
+        self.by_node
+            .get(&node.id)
+            .and_then(|conquest| match change(conquest, data, node, false) {
+                Some(Change::Replace(name, _)) => Some(name),
+                _ => None,
+            })
+            .unwrap_or_else(|| node.name.clone())
+    }
+
     /// Changes the modifiers of one node when a timeless jewel conquers it. The node can be
     /// unallocated: radius jewels that read nodes in range also see the changed stats.
     pub(super) fn apply_node(
