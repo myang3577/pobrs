@@ -219,24 +219,26 @@ fn jewel_type_option(kind: &TimelessJewelKind, data: &GameDataBundle) -> Timeles
     }
 }
 
-/// Nearest keystone in Large radius, falling back to upstream area names for base-tree sockets
-/// without a keystone in radius (`TreeTab.lua:1328-1344`).
+/// Upstream area name for the three fixed base-tree sockets, otherwise the nearest keystone in
+/// Large radius (`TreeTab.lua:1325-1345`).
 fn socket_area_name<'a>(
     geometry: &TreeGeometry,
     socket_id: u32,
     radius: &[&'a TreeNode],
 ) -> Option<&'a str> {
-    let nearest = radius
-        .iter()
-        .filter(|node| node.kind == NodeKind::Keystone)
-        .filter_map(|node| Some((geometry.distance_squared(socket_id, node.id)?, node)))
-        .min_by(|(da, a), (db, b)| da.total_cmp(db).then_with(|| a.id.cmp(&b.id)))
-        .map(|(_, node)| node.name.as_str());
-    nearest.or(match socket_id {
+    let fixed = match socket_id {
         26725 => Some("Marauder"),
         54127 => Some("Duelist"),
         7960 => Some("Templar/Witch"),
         _ => None,
+    };
+    fixed.or_else(|| {
+        radius
+            .iter()
+            .filter(|node| node.kind == NodeKind::Keystone)
+            .filter_map(|node| Some((geometry.distance_squared(socket_id, node.id)?, node)))
+            .min_by(|(da, a), (db, b)| da.total_cmp(db).then_with(|| a.id.cmp(&b.id)))
+            .map(|(_, node)| node.name.as_str())
     })
 }
 

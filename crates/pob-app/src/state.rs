@@ -117,9 +117,9 @@ pub struct AppState {
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
     support_ranking_cache: SupportRankingCache,
-    /// Last calculation of the active build. Exports reuse it, so that they do not calculate the
-    /// build again while the caller holds the state lock.
-    active_output: Mutex<EvalCache<(), Arc<UnifiedCalcOutput>, 1>>,
+    /// Last calculation of the active build, keyed by `(build_generation, revision)`. Exports
+    /// and hover previews reuse it without cloning or recalculating the unchanged build.
+    active_output: Mutex<EvalCache<(u64, u64), Arc<UnifiedCalcOutput>, 1>>,
 }
 
 /// Most buckets of an evaluation cache. One bucket holds the results of one key.
@@ -377,21 +377,33 @@ impl AppState {
             .clear();
     }
 
-    /// Records `output` as the calculation of the active build in its current state.
-    fn store_active_output(&self, output: &UnifiedCalcOutput) {
+    const fn active_output_key(&self) -> (u64, u64) {
+        (self.build_generation, self.revision)
+    }
+
+    fn store_active_output_arc(&self, output: Arc<UnifiedCalcOutput>) {
         self.active_output
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .put((), &[Some(Arc::new(output.clone()))]);
+            .put(self.active_output_key(), &[Some(output)]);
+    }
+
+    /// Records `output` as the calculation of the active build in its current state.
+    fn store_active_output(&self, output: &UnifiedCalcOutput) {
+        self.store_active_output_arc(Arc::new(output.clone()));
+    }
+
+    fn cached_active_output_arc(&self) -> Option<Arc<UnifiedCalcOutput>> {
+        self.active_output
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&self.active_output_key(), 0)
     }
 
     /// Returns the stored calculation of the active build when it matches the current state.
     #[must_use]
     pub fn cached_active_output(&self) -> Option<UnifiedCalcOutput> {
-        self.active_output
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&(), 0)
+        self.cached_active_output_arc()
             .map(|output| (*output).clone())
     }
 
@@ -408,19 +420,20 @@ impl AppState {
         let Some(bundle) = self.bundle(doc.game) else {
             return Ok(None);
         };
-        self.evaluate_cached_output(doc, bundle).map(Some)
+        self.evaluate_cached_output(doc, bundle)
+            .map(|output| Some((*output).clone()))
     }
 
     fn evaluate_cached_output(
         &self,
         doc: &BuildDocument,
         bundle: &GameBundle,
-    ) -> Result<UnifiedCalcOutput, AppError> {
-        if let Some(output) = self.cached_active_output() {
+    ) -> Result<Arc<UnifiedCalcOutput>, AppError> {
+        if let Some(output) = self.cached_active_output_arc() {
             return Ok(output);
         }
-        let output = evaluate_build(doc, bundle)?;
-        self.store_active_output(&output);
+        let output = Arc::new(evaluate_build(doc, bundle)?);
+        self.store_active_output_arc(Arc::clone(&output));
         Ok(output)
     }
 

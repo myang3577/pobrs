@@ -27,7 +27,8 @@ use gear::weapon;
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use buffs::compatible_support_skill_ids;
 pub use cluster::{
-    ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, is_child_expansion_socket,
+    ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
+    is_child_expansion_socket,
 };
 pub use error::{CalcError, CalcResult};
 pub use offence::skill::{group_active_skill_entries, group_active_skill_names};

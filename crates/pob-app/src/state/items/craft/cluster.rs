@@ -3,9 +3,12 @@
 use std::collections::HashSet;
 
 use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::{
     AffixSource, AffixType, ClusterJewelDef, ClusterJewelSkillDef, GameDataBundle, ItemAffixDef,
 };
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_poe1::calc::{cluster_subgraphs, expansion_socket_max_size, is_child_expansion_socket};
 use serde::{Deserialize, Serialize};
 
 use super::super::{new_raw_item, next_item_id};
@@ -270,6 +273,59 @@ fn validate_affix_budget(affixes: &[&ItemAffixDef], item_level: u16) -> Result<(
     Ok(())
 }
 
+fn cluster_size_index(size: &str) -> Option<u32> {
+    match size.to_ascii_lowercase().as_str() {
+        "small" => Some(0),
+        "medium" => Some(1),
+        "large" => Some(2),
+        _ => None,
+    }
+}
+
+fn expansion_size_name(size: u32) -> &'static str {
+    match size {
+        0 => "Small",
+        1 => "Medium",
+        2 => "Large",
+        _ => "unknown",
+    }
+}
+
+fn validate_cluster_destination_socket(
+    doc: &BuildDocument,
+    tree: Option<&PassiveTreeData>,
+    node_id: u32,
+    jewel: &ClusterJewelDef,
+) -> Result<(), AppError> {
+    validate_socket_node(doc, tree, node_id)?;
+    let Some(max_size) = expansion_socket_max_size(node_id) else {
+        return Err(invalid(format!(
+            "jewel socket {node_id} is not a cluster jewel expansion socket"
+        )));
+    };
+    let jewel_size = cluster_size_index(&jewel.size)
+        .ok_or_else(|| invalid(format!("unknown cluster jewel size '{}'", jewel.size)))?;
+    if jewel_size > max_size {
+        return Err(invalid(format!(
+            "{} does not fit in {} expansion socket {node_id}",
+            jewel.base_name,
+            expansion_size_name(max_size)
+        )));
+    }
+    if is_child_expansion_socket(node_id)
+        && let Some(tree) = tree
+        && !cluster_subgraphs(doc, tree)
+            .nodes
+            .iter()
+            .any(|node| node.id == node_id && node.kind == NodeKind::JewelSocket)
+    {
+        return Err(invalid(format!(
+            "expansion socket {node_id} is not mounted by a parent cluster jewel"
+        )));
+    }
+    Ok(())
+}
+
 fn build_cluster_item_text(
     spec: &ClusterJewelCraftSpec,
     jewel: &ClusterJewelDef,
@@ -397,21 +453,21 @@ impl AppState {
     ///
     /// Returns an error if no build is active, the build is not `PoE` 1, the `PoE` 1 game bundle
     /// is not loaded, any field of `spec` is invalid, or `equip_socket_node_id` is not an
-    /// allocated jewel socket.
+    /// allocated cluster jewel expansion socket compatible with the crafted jewel size.
     pub fn craft_cluster_jewel(&mut self, spec: &ClusterJewelCraftSpec) -> Result<u32, AppError> {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             if doc.game != Game::Poe1 {
                 return Err(invalid("cluster jewels require Path of Exile 1"));
             }
-            if let Some(node_id) = spec.equip_socket_node_id {
-                validate_socket_node(doc, state.active_tree(), node_id)?;
-            }
             let data = &state
                 .bundle(Game::Poe1)
                 .ok_or(AppError::BundleNotLoaded(Game::Poe1))?
                 .data;
             let (jewel, skill) = resolve_cluster_and_skill(data, &spec.base_name, &spec.skill_id)?;
+            if let Some(node_id) = spec.equip_socket_node_id {
+                validate_cluster_destination_socket(doc, state.active_tree(), node_id, jewel)?;
+            }
             if spec.passive_count < jewel.min_nodes || spec.passive_count > jewel.max_nodes {
                 return Err(invalid(format!(
                     "{} requires {}..={} passive skills (got {})",

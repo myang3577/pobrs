@@ -196,13 +196,25 @@ impl DesktopState {
         Ok(self.desktop_status(status))
     }
 
+    fn restore_bundled_game(&self, game: Game, candidates: &[PathBuf]) {
+        let filename = format!("game-data-{game}.json");
+        for candidate in candidates {
+            if candidate.join(&filename).is_file()
+                && self.load_bundle_into_session(game, candidate).is_ok()
+            {
+                return;
+            }
+        }
+    }
+
     /// Loads the data directories that earlier launches remembered, falling back to
-    /// `bundled_data_dir` for any game without a saved user override.
+    /// `bundled_data_dirs` in priority order for any game without a saved user override.
     ///
     /// Remembered directories that moved or went bad are skipped and recorded in `restore_errors`.
-    /// Bundled fallback loads do not overwrite `settings.json` and do not record restore errors
-    /// when `bundled_data_dir` is absent or lacks data for a game.
-    pub(crate) fn restore_data_dirs(&self, bundled_data_dir: Option<&Path>) {
+    /// Bundled fallback loads try each candidate directory per game until one loads cleanly; they
+    /// do not overwrite `settings.json` and do not record restore errors when candidates are
+    /// absent, empty, or lack data for a game.
+    pub(crate) fn restore_data_dirs(&self, bundled_data_dirs: &[PathBuf]) {
         let settings = self.settings.snapshot();
         for game in [Game::Poe1, Game::Poe2] {
             if let Some(dir) = settings.data_dir(game) {
@@ -216,11 +228,7 @@ impl DesktopState {
                 }
                 continue;
             }
-            if let Some(bundled) = bundled_data_dir
-                && bundled.join(format!("game-data-{game}.json")).is_file()
-            {
-                let _ = self.load_bundle_into_session(game, bundled);
-            }
+            self.restore_bundled_game(game, bundled_data_dirs);
         }
     }
 }

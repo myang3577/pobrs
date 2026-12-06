@@ -87,7 +87,7 @@ pub(super) fn run_sweep(
         state.preview_node_toggle(node_id, 0).ok()?;
         Some(elapsed_ms(start))
     });
-    (!nodes.is_empty()).then(|| SweepResult {
+    (full.nodes > 0 || hover.nodes > 0).then(|| SweepResult {
         build_id: build.id.clone(),
         full,
         hover,

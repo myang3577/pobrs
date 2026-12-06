@@ -117,10 +117,10 @@ jobs:
         run: task install:deps -- --locked
       - name: Install Tauri CLI
         shell: bash
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.13.0" --locked
       - name: Build Tauri release bundle
         shell: bash
-        run: cargo tauri build --config src-tauri/tauri.release.conf.json
+        run: cargo tauri build --config src-tauri/tauri.release.conf.json -- --locked
       - name: Upload platform release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

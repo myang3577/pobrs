@@ -129,7 +129,7 @@ pobrs_cell() {
 # Prints `a / b` with an `x` and three significant digits.
 ratio() {
   awk -v a="$1" -v b="$2" 'BEGIN {
-    if (b <= 0) print "-"
+    if (a + 0 <= 0 || b + 0 <= 0) print "-"
     else if (a / b < 100) printf "%.3gx", a / b
     else printf "%.0fx", a / b
   }'
@@ -180,7 +180,7 @@ same_value() {
 }
 
 check_comparison() {
-  local game="$1" jewel prefix
+  local game="$1" jewel prefix pass
   same_value "$game build count" "$(num "$(lua_val "$game" builds)" 0)" \
     "$(pobrs_cell "$game" "Batch throughput" 1)"
   same_value "$game interactive build" "$(lua_val "$game" interactive_build)" \
@@ -190,10 +190,14 @@ check_comparison() {
       "$(pobrs_cell "$game" "Timeless seed finder" 2 "Lethal Pride cold")"
     for jewel in "Lethal Pride" "Glorious Vanity"; do
       if [[ "$jewel" == "Lethal Pride" ]]; then prefix=timeless_lp; else prefix=timeless_gv; fi
-      same_value "$jewel seeds" "$(num "$(lua_val "$game" "${prefix}_seeds")" 0)" \
-        "$(pobrs_cell "$game" "Timeless seed finder" 4 "$jewel cold")"
       same_value "$jewel filter" "$(printf '`%s`' "$(lua_val "$game" "${prefix}_mod")")" \
         "$(pobrs_cell "$game" "Timeless seed finder" 3 "$jewel cold")"
+      for pass in cold warm; do
+        same_value "$jewel $pass seeds" "$(num "$(lua_val "$game" "${prefix}_seeds")" 0)" \
+          "$(pobrs_cell "$game" "Timeless seed finder" 4 "$jewel $pass")"
+        same_value "$jewel $pass matches" "$(num "$(lua_val "$game" "${prefix}_matches")" 0)" \
+          "$(pobrs_cell "$game" "Timeless seed finder" 5 "$jewel $pass")"
+      done
     done
   fi
 }
@@ -245,7 +249,7 @@ report_core() {
 }
 
 unit_rate() {
-  awk -v a="$1" -v b="$2" 'BEGIN { if (b > 0) printf "%.4f", a / b; else print "-" }'
+  awk -v a="$1" -v b="$2" 'BEGIN { if (b + 0 > 0) printf "%.4f", a / b; else print "-" }'
 }
 
 interactive_row() {
@@ -258,7 +262,7 @@ interactive_row() {
 }
 
 report_interactive() {
-  local game="$1" heading label prefix
+  local game="$1" heading workload label prefix
   printf '\n### Interactive workloads\n\n'
   printf '| Workload | LuaJIT nodes | LuaJIT ms | LuaJIT ms/node | pobrs nodes | pobrs ms | pobrs ms/node | Per-node speedup |\n'
   printf '|---|---:|---:|---:|---:|---:|---:|---:|\n'
@@ -271,16 +275,22 @@ report_interactive() {
     interactive_row "$label" "$(lua_val "$game" sweep_nodes)" "$(lua_val "$game" sweep_ms)" \
       "$(pobrs_cell "$game" "$heading" 2)" "$(pobrs_cell "$game" "$heading" 3)"
   done
-  for label in "Node power heatmap" "Anoint finder"; do
-    if [[ "$label" == "Node power heatmap" ]]; then prefix=node_power; else prefix=anoint; fi
+  for workload in "Node power heatmap" "Anoint finder"; do
+    if [[ "$workload" == "Node power heatmap" ]]; then
+      prefix=node_power
+      label="$workload"
+    else
+      prefix=anoint
+      if [[ "$game" == poe2 ]]; then label="Instill finder"; else label="$workload"; fi
+    fi
     interactive_row "$label" "$(lua_val "$game" "${prefix}_nodes")" "$(lua_val "$game" "${prefix}_ms")" \
-      "$(pobrs_cell "$game" "Interactive workloads" 3 "$label")" \
-      "$(pobrs_cell "$game" "Interactive workloads" 4 "$label")"
+      "$(pobrs_cell "$game" "Interactive workloads" 3 "$workload")" \
+      "$(pobrs_cell "$game" "Interactive workloads" 4 "$workload")"
   done
 }
 
 report_timeless() {
-  local game=poe1 jewel prefix pass label suffix seeds lua_ms rust_ms
+  local game=poe1 jewel prefix pass label suffix seeds lua_ms lua_rate rust_ms
   printf '\n#### Timeless Jewel Seed Finder\n\n'
   printf 'Socket %s. Cold includes LUT load. Warm uses preloaded data.\n\n' \
     "$(pobrs_cell "$game" "Timeless seed finder" 2 "Lethal Pride cold")"
@@ -293,9 +303,13 @@ report_timeless() {
       if [[ "$pass" == cold ]]; then suffix=_cold; else suffix=""; fi
       seeds="$(pobrs_cell "$game" "Timeless seed finder" 4 "$label")"
       lua_ms="$(lua_val "$game" "${prefix}${suffix}_ms")"
+      lua_rate="$(unit_rate "$((seeds * 1000))" "$lua_ms")"
+      if [[ "$lua_rate" != "-" ]]; then
+        lua_rate="$(num "$lua_rate" 0)"
+      fi
       rust_ms="$(pobrs_cell "$game" "Timeless seed finder" 6 "$label")"
       printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$label" "$seeds" "$(num "$lua_ms")" \
-        "$(num "$(unit_rate "$((seeds * 1000))" "$lua_ms")" 0)" "$rust_ms" \
+        "$lua_rate" "$rust_ms" \
         "$(pobrs_cell "$game" "Timeless seed finder" 7 "$label")" "$(ratio "$lua_ms" "$rust_ms")"
     done
   done

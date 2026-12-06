@@ -138,16 +138,14 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
     run_blocking(state, DesktopState::build_view).await
 }
 
-fn resolve_bundled_data_dir(resource_dir: Option<PathBuf>) -> Option<PathBuf> {
+fn bundled_data_dirs(resource_dir: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
     if let Some(base) = resource_dir {
-        for candidate in [base.join("data"), base.join("resources/data")] {
-            if candidate.is_dir() {
-                return Some(candidate);
-            }
-        }
+        dirs.push(base.join("data"));
+        dirs.push(base.join("resources/data"));
     }
-    let manifest_data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/data");
-    manifest_data.is_dir().then_some(manifest_data)
+    dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/data"));
+    dirs
 }
 
 fn desktop_builder() -> tauri::Builder<tauri::Wry> {
@@ -161,8 +159,8 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     builder.setup(|app| {
         let data_dir = app.path().app_data_dir()?;
         let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
-        let bundled = resolve_bundled_data_dir(app.path().resource_dir().ok());
-        state.restore_data_dirs(bundled.as_deref());
+        let bundled = bundled_data_dirs(app.path().resource_dir().ok());
+        state.restore_data_dirs(&bundled);
         app.manage(state);
         Ok(())
     })

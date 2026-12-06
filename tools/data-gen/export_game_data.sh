@@ -65,6 +65,7 @@ OUT_NAME="game-data-${GAME}.json"
 
 docker run --rm \
   --network none \
+  -u "$(id -u):$(id -g)" \
   -v "$POB_REPO:/pob:ro" \
   -v "$SCRIPT_DIR:/tools:ro" \
   -v "$OUT_DIR:/out:rw" \
