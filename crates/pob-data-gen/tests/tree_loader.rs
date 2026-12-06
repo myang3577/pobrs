@@ -107,25 +107,50 @@ fn validate_allocated_separates_connected_and_island_nodes() {
 }
 
 #[test]
-fn extra_neighbors_preserve_cluster_nodes_connected_through_the_allocated_socket()
--> Result<(), String> {
-    let tree = load(FIXTURE)?;
-    let extra_neighbors = |id| -> &'static [u32] {
+fn supplied_neighbors_replace_the_base_edge_between_cluster_sockets() -> Result<(), String> {
+    let mut tree = load(FIXTURE)?;
+    tree.nodes[3].kind = NodeKind::JewelSocket;
+    let neighbors = |id| -> &'static [u32] {
         match id {
-            11 | 65_570 => &[65_568],
-            65_568 => &[11, 65_570],
+            10 | 11 => &[65_568],
+            65_568 => &[10, 11],
             _ => &[],
         }
     };
-    let allocated = &[65_570, 11, 65_568];
-    assert_eq!(tree.validate_allocated_from_roots(&[10], allocated), [11]);
+    assert_eq!(tree.validate_allocated_from_roots(&[10], &[11]), [11]);
+    let reachable = |allocated| {
+        tree.validate_allocated_from_roots_with(&[10], allocated, |id| {
+            neighbors(id).iter().copied()
+        })
+    };
+    assert_eq!(reachable(&[11, 65_568]), [11, 65_568]);
+    assert_eq!(reachable(&[11]), [] as [u32; 0]);
+    Ok(())
+}
+
+#[test]
+fn supplied_neighbors_follow_cycles_and_stop_at_masteries_and_other_class_starts()
+-> Result<(), String> {
+    let mut tree = load(FIXTURE)?;
+    tree.nodes[2].kind = NodeKind::Mastery;
+    tree.nodes[3].kind = NodeKind::ClassStart;
+    let neighbors = |id| match id {
+        1 => vec![65_568],
+        65_568 => vec![1, 65_569, 65_570],
+        65_569 => vec![3, 65_568, 65_570],
+        65_570 => vec![10, 65_568, 65_569],
+        3 => vec![65_569, 65_571],
+        10 => vec![11, 65_570],
+        _ => Vec::new(),
+    };
+    let allocated = &[65_571, 65_570, 11, 65_569, 10, 3, 65_568];
     assert_eq!(
-        tree.validate_allocated_from_roots_with(&[10], allocated, extra_neighbors),
-        [11, 65_568, 65_570],
+        tree.validate_allocated_from_roots_with(&[1], allocated, neighbors),
+        [3, 10, 65_568, 65_569, 65_570],
     );
     assert_eq!(
-        tree.validate_allocated_from_roots_with(&[10], &[65_568, 65_570], extra_neighbors),
-        [] as [u32; 0],
+        tree.validate_allocated_from_roots_with(&[1, 10], allocated, neighbors),
+        [3, 10, 11, 65_568, 65_569, 65_570],
     );
     Ok(())
 }

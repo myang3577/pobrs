@@ -1,11 +1,15 @@
+use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup};
-use pob_poe1::calc::{ClusterSubgraphs, cluster_subgraphs};
+use pob_poe1::calc::{ClusterSubgraphs, calculate_build_with_constants, cluster_subgraphs};
 
-use crate::{Gear, Node, Spec, TestResult, build_xml, item, tree};
+use super::cluster_bundle;
+use crate::calc::fixtures::START_NODE;
+use crate::{Gear, Node, START, Spec, TestResult, build_xml, constants, item, tree};
 
 const OUTER: u32 = 7960;
 const MEDIUM_SOCKET: u32 = 29712;
+const MIDDLE_MEDIUM_SOCKET: u32 = 48679;
 const OTHER_MEDIUM_SOCKET: u32 = 9408;
 const SMALL_SOCKET: u32 = 12613;
 const LARGE_ENTRANCE: u32 = 65_568;
@@ -14,8 +18,15 @@ const SMALL_ENTRANCE: u32 = 65_536;
 
 fn cluster_tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
     let mut tree = tree(&[
+        START_NODE,
         Node(OUTER, "Large Jewel Socket", "jewel_socket", &[]),
         Node(MEDIUM_SOCKET, "Medium Jewel Socket", "jewel_socket", &[]),
+        Node(
+            MIDDLE_MEDIUM_SOCKET,
+            "Medium Jewel Socket",
+            "jewel_socket",
+            &[],
+        ),
         Node(
             OTHER_MEDIUM_SOCKET,
             "Medium Jewel Socket",
@@ -92,6 +103,21 @@ fn cluster_build(nodes: &[u32]) -> Result<BuildDocument, Box<dyn std::error::Err
         gear: &gear,
         nodes,
         tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/><Socket nodeId="29712" itemId="2"/><Socket nodeId="12613" itemId="3"/></Sockets>"#,
+        ..Spec::default()
+    })
+}
+
+fn outer_cluster_build(
+    text: String,
+    nodes: &[u32],
+) -> Result<BuildDocument, Box<dyn std::error::Error>> {
+    build_xml(&Spec {
+        gear: &[Gear {
+            slot: "Jewel 7960",
+            text,
+        }],
+        nodes,
+        tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/></Sockets>"#,
         ..Spec::default()
     })
 }
@@ -198,16 +224,10 @@ fn no_subgraph_mounts_when_the_outer_socket_is_unallocated() -> TestResult {
 
 #[test]
 fn keystone_cluster_mounts_at_the_proxy_origin() -> TestResult {
-    let gear = [Gear {
-        slot: "Jewel 7960",
-        text: item("Large Cluster Jewel", &["Adds Lone Messenger"]),
-    }];
-    let doc = build_xml(&Spec {
-        gear: &gear,
-        nodes: &[OUTER],
-        tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/></Sockets>"#,
-        ..Spec::default()
-    })?;
+    let doc = outer_cluster_build(
+        item("Large Cluster Jewel", &["Adds Lone Messenger"]),
+        &[OUTER],
+    )?;
     let graph = cluster_subgraphs(&doc, &cluster_tree()?);
     let [node] = graph.nodes.as_slice() else {
         return Err("expected one keystone node".into());
@@ -217,5 +237,147 @@ fn keystone_cluster_mounts_at_the_proxy_origin() -> TestResult {
     assert_eq!(node.stats, ["You can only have one Herald"]);
     assert_eq!((node.group_id, node.orbit, node.orbit_index), (262, 0, 1));
     assert_eq!(graph.links[&OUTER], [node.id]);
+    Ok(())
+}
+
+#[test]
+fn voices_mounts_three_sockets_and_nothingness_passives() -> TestResult {
+    let voices = "Rarity: UNIQUE\nVoices\nLarge Cluster Jewel\nImplicits: 0\n\
+                  Adds 3 Jewel Socket Passive Skills\nAdds 3 Small Passive Skills which grant nothing";
+    let doc = outer_cluster_build(voices.to_owned(), &[OUTER])?;
+    let graph = cluster_subgraphs(&doc, &cluster_tree()?);
+    let (sockets, small): (Vec<_>, Vec<_>) = graph
+        .nodes
+        .iter()
+        .partition(|node| node.kind == NodeKind::JewelSocket);
+    assert_eq!(
+        sockets.iter().map(|node| node.id).collect::<Vec<_>>(),
+        [MEDIUM_SOCKET, OTHER_MEDIUM_SOCKET, MIDDLE_MEDIUM_SOCKET,]
+    );
+    assert_eq!(small.len(), 3);
+    assert!(small.iter().all(|node| node.kind == NodeKind::Normal
+        && node.name == "Nothingness"
+        && node.stats.is_empty()));
+    Ok(())
+}
+
+#[test]
+fn single_socket_large_cluster_uses_the_middle_child_socket() -> TestResult {
+    let doc = outer_cluster_build(
+        item(
+            "Large Cluster Jewel",
+            &[
+                "Adds 8 Passive Skills",
+                "1 Added Passive Skill is a Jewel Socket",
+            ],
+        ),
+        &[OUTER],
+    )?;
+    let graph = cluster_subgraphs(&doc, &cluster_tree()?);
+    let sockets: Vec<_> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.kind == NodeKind::JewelSocket)
+        .map(|node| (node.id, node.orbit_index))
+        .collect();
+    assert_eq!(sockets, [(MIDDLE_MEDIUM_SOCKET, 15)]);
+    Ok(())
+}
+
+#[test]
+fn smaller_cluster_jewels_mount_directly_in_a_large_socket() -> TestResult {
+    let tree = cluster_tree()?;
+    for (base, entrance, orbit, index) in [
+        ("Small Cluster Jewel", SMALL_ENTRANCE, 1, 3),
+        ("Medium Cluster Jewel", MEDIUM_ENTRANCE, 2, 7),
+    ] {
+        let doc = outer_cluster_build(item(base, &["Adds 2 Passive Skills"]), &[OUTER])?;
+        let graph = cluster_subgraphs(&doc, &tree);
+        assert_eq!(graph.nodes.len(), 2);
+        assert_eq!(graph.links[&OUTER], [entrance]);
+        let node = graph
+            .nodes
+            .iter()
+            .find(|node| node.id == entrance)
+            .ok_or("missing smaller cluster entrance")?;
+        assert_eq!(
+            (node.group_id, node.orbit, node.orbit_index),
+            (262, orbit, index)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn poe2_document_or_tree_has_no_cluster_subgraphs() -> TestResult {
+    let mut tree = cluster_tree()?;
+    let mut doc = cluster_build(&[OUTER])?;
+    doc.game = Game::Poe2;
+    assert_eq!(cluster_subgraphs(&doc, &tree), ClusterSubgraphs::default());
+    doc.game = Game::Poe1;
+    tree.game = Game::Poe2;
+    assert_eq!(cluster_subgraphs(&doc, &tree), ClusterSubgraphs::default());
+    Ok(())
+}
+
+#[test]
+fn cluster_neighbors_keep_subgraph_links_and_drop_base_edges_at_child_sockets() -> TestResult {
+    let mut tree = cluster_tree()?;
+    for (id, other) in [
+        (OUTER, MEDIUM_SOCKET),
+        (OUTER, START),
+        (MEDIUM_SOCKET, OTHER_MEDIUM_SOCKET),
+        (OTHER_MEDIUM_SOCKET, MEDIUM_SOCKET),
+    ] {
+        let node = tree
+            .nodes
+            .iter_mut()
+            .find(|node| node.id == id)
+            .ok_or("missing socket")?;
+        node.out_edges.push(other);
+    }
+    let graph = cluster_subgraphs(&cluster_build(&[OUTER])?, &tree);
+    assert_eq!(tree.neighbors(MEDIUM_SOCKET), [OTHER_MEDIUM_SOCKET]);
+    assert_eq!(
+        graph.neighbors_for(&tree, MEDIUM_SOCKET),
+        graph.links[&MEDIUM_SOCKET]
+    );
+    assert_eq!(graph.neighbors_for(&tree, OUTER), [START, LARGE_ENTRANCE]);
+    let allocated = [
+        LARGE_ENTRANCE,
+        MEDIUM_SOCKET,
+        OTHER_MEDIUM_SOCKET,
+        LARGE_ENTRANCE + 2,
+    ];
+    assert_eq!(
+        tree.validate_allocated_from_roots_with(&[OUTER], &allocated, |id| graph
+            .neighbors_for(&tree, id)),
+        [MEDIUM_SOCKET, LARGE_ENTRANCE, LARGE_ENTRANCE + 2]
+    );
+    Ok(())
+}
+
+#[test]
+fn oversized_cluster_has_no_layout_or_allocated_passive_stats() -> TestResult {
+    let tree = cluster_tree()?;
+    // A Large jewel in the first Medium socket would reuse the outer Large subgraph id.
+    let mut doc = cluster_build(&[OUTER, MEDIUM_SOCKET, LARGE_ENTRANCE])?;
+    let bundle = cluster_bundle()?;
+    let constants = constants()?;
+    let baseline = calculate_build_with_constants(&doc, &tree, &bundle, Some(&constants))?;
+    let baseline_graph = cluster_subgraphs(&doc, &tree);
+    doc.items[1].text = item(
+        "Large Cluster Jewel",
+        &[
+            "Adds 8 Passive Skills",
+            "Added Small Passive Skills grant: +100 to Strength",
+        ],
+    );
+    let malformed = calculate_build_with_constants(&doc, &tree, &bundle, Some(&constants))?;
+    assert_eq!(malformed.stat("Str"), baseline.stat("Str"));
+    let graph = cluster_subgraphs(&doc, &tree);
+    assert_eq!(graph.nodes.len(), 8);
+    assert_eq!(graph.links[&OUTER], baseline_graph.links[&OUTER]);
+    assert!(!graph.links.contains_key(&MEDIUM_ENTRANCE));
     Ok(())
 }
