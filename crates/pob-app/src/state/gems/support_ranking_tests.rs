@@ -1,11 +1,16 @@
+use std::collections::BTreeMap;
+
 use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill};
-use super::support_ranking::MAX_SUPPORT_WORKERS;
+use super::support_ranking::{MAX_SUPPORT_WORKERS, read_resolved, stat_deltas};
 use crate::state::EVAL_CACHE_CAPACITY;
 use crate::tests::bundle;
-use crate::{AppError, AppState, GameBundle, GemPick, SupportRankStat, SupportRankingResult};
+use crate::{
+    AppError, AppState, GameBundle, GemPick, SupportRankStat, SupportRankingResult,
+    UnifiedCalcOutput,
+};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -397,4 +402,147 @@ fn the_least_recently_used_ranking_is_evicted() -> Result<(), Failure> {
         assert!(cached.is_some(), "quality {quality}");
     }
     Ok(())
+}
+
+#[test]
+fn ranks_and_caches_supports_for_poe2_builds() -> Result<(), Failure> {
+    let mut game_bundle = bundle(Game::Poe2)?;
+    let mut spark = spell_skill("Spark", 100.0, &[], &json!([]));
+    let skill_data = |key: &str| {
+        json!({"groups": [], "mods": [{"name": "SkillData", "mod_type": "LIST",
+               "value": {"key": key}, "flags": 0, "keyword_flags": 0, "tags": []}]})
+    };
+    spark["stat_sets"][0]["stat_map"] = json!({
+        "spell_minimum_base_fire_damage": skill_data("FireMin"),
+        "spell_maximum_base_fire_damage": skill_data("FireMax"),
+    });
+    let mut gems = vec![active_gem("Spark", "Spark")];
+    let mut skills = vec![spark];
+    for (name, require, more, max_level) in [
+        ("Concentrated", "Spell", 40.0, 50),
+        ("Minor", "Spell", 10.0, 3),
+        ("Brute", "Attack", 50.0, 20),
+    ] {
+        let mut gem = active_gem(name, name);
+        gem["is_support"] = json!(true);
+        gem["natural_max_level"] = json!(max_level);
+        gems.push(gem);
+        skills.push(support_skill(name, require, more));
+    }
+    game_bundle.data = serde_json::from_value(json!({
+        "game": "poe2", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
+    }))?;
+    let mut state = AppState::new();
+    state.load_bundle(game_bundle);
+    let xml = format!(
+        "<PathOfBuilding2><Build level=\"30\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
+         <Skill enabled=\"true\" includeInFullDPS=\"true\">{}</Skill>\
+         </SkillSet></Skills></PathOfBuilding2>",
+        gem_xml("Spark")
+    );
+    state.import_build(&xml)?;
+
+    let result = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
+    assert_eq!(names(&result), ["Concentrated", "Minor"]);
+    assert_eq!((result.entries[0].level, result.entries[1].level), (40, 3));
+    assert!(result.entries[0].delta > result.entries[1].delta);
+    assert!(result.entries[1].delta > 0.0);
+    assert!(
+        state
+            .cached_support_ranking(0, SupportRankStat::HitDps, None, None)?
+            .is_some()
+    );
+    Ok(())
+}
+
+#[test]
+fn zero_subnormal_and_negative_zero_deltas_stay_finite_and_normalized() -> Result<(), Failure> {
+    let (zero_delta, zero_rel) = stat_deltas(0.0, 50.0).ok_or("expected finite delta")?;
+    assert_eq!((zero_delta, zero_rel), (50.0, 0.0));
+    let (_, neg_rel) = stat_deltas(-10.0, 5.0).ok_or("expected finite delta")?;
+    assert_eq!(neg_rel, 0.0);
+    let (huge_delta, subnormal_rel) =
+        stat_deltas(f64::from_bits(1), 1e300).ok_or("expected finite delta")?;
+    assert!(huge_delta.is_finite() && subnormal_rel == 0.0);
+    let (norm_delta, norm_rel) = stat_deltas(-0.0, -0.0).ok_or("expected finite delta")?;
+    assert_eq!(
+        (norm_delta.to_bits(), norm_rel.to_bits()),
+        (0.0_f64.to_bits(), 0.0_f64.to_bits())
+    );
+    let (_, underflow_rel) = stat_deltas(1e300, 1e300 - 1e-320).ok_or("expected finite delta")?;
+    assert_eq!(underflow_rel.to_bits(), 0.0_f64.to_bits());
+    // End-to-end zero baseline on a build where no group is in FullDPS.
+    let mut state = AppState::new();
+    state.load_bundle(ranking_bundle()?);
+    let groups = format!(
+        "<Skill enabled=\"true\" includeInFullDPS=\"false\">{}</Skill>",
+        gem_xml("Firebolt")
+    );
+    state.import_build(&skill_xml(&groups, true))?;
+    let full = rank(&state, 0, SupportRankStat::FullDps)?;
+    assert_eq!(full.baseline_value.to_bits(), 0.0_f64.to_bits());
+    assert_ne!(full.entries, []);
+    assert!(full.entries.iter().all(|e| {
+        e.delta.to_bits() == 0.0_f64.to_bits() && e.relative_delta.to_bits() == 0.0_f64.to_bits()
+    }));
+    Ok(())
+}
+
+#[test]
+fn fallback_stat_keys_stay_locked_to_the_baseline_key() {
+    let output = |pairs: &[(&str, f64)]| UnifiedCalcOutput {
+        game: Game::Poe1,
+        stats: pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), *v))
+            .collect::<BTreeMap<_, _>>(),
+        flags: BTreeMap::new(),
+        strings: BTreeMap::new(),
+        warnings: Vec::new(),
+        group_spirit_reservations: None,
+    };
+    // Baseline uses fallback keys (`PhysicalMaximumHitTaken`, `TotalDPS`). Candidates that add
+    // primary keys still read the locked fallback keys.
+    let base_fallback = output(&[
+        ("PhysicalMaximumHitTaken", 1000.0),
+        ("TotalDPS", 200.0),
+        ("FullDPS", -0.0),
+    ]);
+    let resolved_fallback = SupportRankStat::ALL.map(|s| s.resolve(&base_fallback));
+    assert_eq!(
+        resolved_fallback[SupportRankStat::MaxHit.index()],
+        Some(("PhysicalMaximumHitTaken", 1000.0))
+    );
+    assert_eq!(
+        resolved_fallback[SupportRankStat::CombinedDps.index()],
+        Some(("TotalDPS", 200.0))
+    );
+    assert_eq!(
+        resolved_fallback[SupportRankStat::FullDps.index()].map(|(_, v)| v.to_bits()),
+        Some(0.0_f64.to_bits())
+    );
+    let after_with_primary = output(&[
+        ("SecondMinimalMaximumHitTaken", 500.0),
+        ("PhysicalMaximumHitTaken", 1200.0),
+        ("CombinedDPS", 999.0),
+        ("TotalDPS", 250.0),
+    ]);
+    let values = read_resolved(&after_with_primary, &resolved_fallback);
+    assert_eq!(values[SupportRankStat::MaxHit.index()], Some(1200.0));
+    assert_eq!(values[SupportRankStat::CombinedDps.index()], Some(250.0));
+
+    // Baseline uses primary keys; candidates that drop them yield `None` instead of mixing keys.
+    let base_primary = output(&[
+        ("SecondMinimalMaximumHitTaken", 800.0),
+        ("PhysicalMaximumHitTaken", 1000.0),
+        ("CombinedDPS", 300.0),
+        ("TotalDPS", 200.0),
+    ]);
+    let resolved_primary = SupportRankStat::ALL.map(|s| s.resolve(&base_primary));
+    let after_dropped = output(&[("PhysicalMaximumHitTaken", 1200.0), ("TotalDPS", 250.0)]);
+    let dropped_values = read_resolved(&after_dropped, &resolved_primary);
+    assert_eq!(dropped_values[SupportRankStat::MaxHit.index()], None);
+    assert_eq!(dropped_values[SupportRankStat::CombinedDps.index()], None);
 }

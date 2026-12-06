@@ -238,3 +238,28 @@ fn socketed_supports_and_missing_groups_are_excluded() -> Result<(), String> {
     assert_eq!(compatible_with(&["Strike"], 1)?, none);
     Ok(())
 }
+
+#[test]
+fn legacy_item_granted_group_uses_adopted_group_supports() -> Result<(), String> {
+    let data = compatibility_data()?;
+    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
+        <Skills>\
+        <Skill enabled=\"true\">\
+            <Gem nameSpec=\"Spark\" skillId=\"Spark\" level=\"1\" enabled=\"true\"/>\
+            <Gem nameSpec=\"BallistaSupport\" skillId=\"BallistaSupport\" enabled=\"true\"/>\
+        </Skill>\
+        <Skill enabled=\"true\" source=\"Item:1:Staff\" slot=\"Weapon 1\">\
+            <Gem nameSpec=\"Spark\" skillId=\"Spark\" level=\"1\" enabled=\"true\"/>\
+        </Skill>\
+        </Skills></PathOfBuilding2>";
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    assert_eq!(
+        super::compatible_support_skill_ids(&doc, 1, &data),
+        ["TotemPowerSupport"]
+    );
+    assert_eq!(
+        super::compatible_support_skill_ids(&doc, 0, &data),
+        ["TotemPowerSupport"]
+    );
+    Ok(())
+}

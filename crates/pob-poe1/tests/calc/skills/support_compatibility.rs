@@ -198,3 +198,115 @@ fn the_active_skill_set_selects_the_group() -> TestResult {
     );
     Ok(())
 }
+
+/// Game data with dual-effect support gems (`secondary_granted_effect_id`) such as Cast on
+/// Critical Strike and Guardian's Blessing.
+fn dual_support_data() -> Result<GameDataBundle, serde_json::Error> {
+    let mut skills = vec![
+        effect("Slam", false, [&["Attack", "Melee"], &[], &[], &[]]),
+        effect(
+            "Fireball",
+            false,
+            [&["Spell", "Triggerable"], &[], &[], &[]],
+        ),
+        effect(
+            "RaiseZombie",
+            false,
+            [&["Minion", "CreatesMinion"], &[], &[], &[]],
+        ),
+        effect("Aura", false, [&["CanHaveBlessing"], &[], &[], &[]]),
+        effect("CastOnCrit", true, [&[], &["Attack"], &[], &[]]),
+        effect(
+            "CastOnCritTriggered",
+            true,
+            [&[], &["Spell", "Triggerable", "AND"], &[], &[]],
+        ),
+        effect("AwakenedCastOnCrit", true, [&[], &["Attack"], &[], &[]]),
+        effect(
+            "AwakenedCastOnCritTriggered",
+            true,
+            [&[], &["Spell", "Triggerable", "AND"], &[], &[]],
+        ),
+        effect(
+            "GuardiansBlessing",
+            true,
+            [&[], &["CanHaveBlessing"], &[], &[]],
+        ),
+        effect(
+            "GuardiansBlessingMinion",
+            true,
+            [&[], &["CreatesMinion"], &[], &[]],
+        ),
+    ];
+    // Mark `plus_version_of` only on the secondary effect to ensure collision checks inspect it.
+    if let Some(skill) = skills
+        .iter_mut()
+        .find(|s| s["id"] == "AwakenedCastOnCritTriggered")
+    {
+        skill["plus_version_of"] = json!("CastOnCritTriggered");
+    }
+    let gem = |id: &str, secondary: Option<&str>, is_support: bool| {
+        json!({"id": format!("Gem{id}"), "name": id, "granted_effect_id": id,
+               "secondary_granted_effect_id": secondary, "tags": [], "req_str": 0,
+               "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_support": is_support})
+    };
+    let gems = vec![
+        gem("Slam", None, false),
+        gem("Fireball", None, false),
+        gem("RaiseZombie", None, false),
+        gem("Aura", None, false),
+        gem("CastOnCrit", Some("CastOnCritTriggered"), true),
+        gem(
+            "AwakenedCastOnCrit",
+            Some("AwakenedCastOnCritTriggered"),
+            true,
+        ),
+        gem("GuardiansBlessing", Some("GuardiansBlessingMinion"), true),
+    ];
+    serde_json::from_value(json!({
+        "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
+    }))
+}
+
+fn dual_compatible(
+    bundle: &GameDataBundle,
+    group: &str,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    Ok(compatible_support_skill_ids(&build(&[group])?, 0, bundle))
+}
+
+#[test]
+fn dual_effect_supports_match_on_secondary_granted_effect() -> TestResult {
+    let bundle = dual_support_data()?;
+    assert_eq!(
+        dual_compatible(&bundle, "Fireball")?,
+        ["AwakenedCastOnCrit", "CastOnCrit"]
+    );
+    assert_eq!(
+        dual_compatible(&bundle, "RaiseZombie")?,
+        ["GuardiansBlessing"]
+    );
+    assert_eq!(
+        dual_compatible(&bundle, "Slam")?,
+        ["AwakenedCastOnCrit", "CastOnCrit"]
+    );
+    assert_eq!(dual_compatible(&bundle, "Aura")?, ["GuardiansBlessing"]);
+    Ok(())
+}
+
+#[test]
+fn dual_effect_supports_exclude_secondary_and_awakened_collisions() -> TestResult {
+    let bundle = dual_support_data()?;
+    let none: [&str; 0] = [];
+    assert_eq!(dual_compatible(&bundle, "Fireball,CastOnCrit")?, none);
+    assert_eq!(
+        dual_compatible(&bundle, "Fireball,AwakenedCastOnCrit")?,
+        none
+    );
+    assert_eq!(dual_compatible(&bundle, "Slam,CastOnCrit")?, none);
+    assert_eq!(
+        dual_compatible(&bundle, "RaiseZombie,GuardiansBlessing")?,
+        none
+    );
+    Ok(())
+}
