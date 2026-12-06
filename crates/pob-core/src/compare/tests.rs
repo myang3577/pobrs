@@ -6,7 +6,7 @@ use super::*;
 use crate::Game;
 use crate::build_xml::{BuildDocument, BuildXmlError, ConfigInput, TreeSpec};
 
-const BASE_XML: &str = r#"<PathOfBuilding>
+pub(super) const BASE_XML: &str = r#"<PathOfBuilding>
   <Build level="90" className="Marauder" ascendClassName="Juggernaut" bandit="None"
          pantheonMajorGod="TheBrineKing"/>
   <Tree activeSpec="1">
@@ -51,11 +51,11 @@ const POE2_XML: &str = r#"<PathOfBuilding2>
   </Tree>
 </PathOfBuilding2>"#;
 
-fn parse(xml: &str) -> Result<BuildDocument, BuildXmlError> {
+pub(super) fn parse(xml: &str) -> Result<BuildDocument, BuildXmlError> {
     BuildDocument::parse(xml)
 }
 
-fn spec(nodes: &[u32], masteries: &[(u32, u32)]) -> TreeSpec {
+pub(super) fn spec(nodes: &[u32], masteries: &[(u32, u32)]) -> TreeSpec {
     TreeSpec {
         class_id: Some(1),
         nodes: nodes.to_vec(),
@@ -68,6 +68,20 @@ fn stats<const N: usize>(entries: [(&str, f64); N]) -> BTreeMap<String, f64> {
     entries.map(|(k, v)| (k.to_owned(), v)).into()
 }
 
+pub(super) fn config_rows(diff: &BuildDiff) -> Vec<(&str, DiffKind, Option<&str>, Option<&str>)> {
+    diff.config
+        .iter()
+        .map(|row| {
+            (
+                row.key.as_str(),
+                row.kind,
+                row.base_value.as_deref(),
+                row.target_value.as_deref(),
+            )
+        })
+        .collect()
+}
+
 #[test]
 fn identical_builds_have_empty_diffs() -> Result<(), BuildXmlError> {
     let doc = parse(BASE_XML)?;
@@ -75,6 +89,7 @@ fn identical_builds_have_empty_diffs() -> Result<(), BuildXmlError> {
     let diff = compare_builds(&doc, &doc, Some(&values), Some(&values));
     assert!(diff.same_game);
     assert_eq!((diff.level_base, diff.level_target), (90, 90));
+    assert!(!diff.use_second_weapon_set_base && !diff.use_second_weapon_set_target);
     assert!(diff.tree.is_empty());
     assert_eq!(diff.tree.shared_node_count, 3);
     assert_eq!(diff.items, []);
@@ -295,22 +310,10 @@ fn config_and_character_choices_are_listed_in_order() -> Result<(), BuildXmlErro
         value: "+10 to Strength".to_owned(),
     });
     let diff = compare_builds(&base, &target, None, None);
-    let rows: Vec<_> = diff
-        .config
-        .iter()
-        .map(|row| {
-            (
-                row.key.as_str(),
-                row.kind,
-                row.base_value.as_deref(),
-                row.target_value.as_deref(),
-            )
-        })
-        .collect();
     assert_eq!(
-        rows,
+        config_rows(&diff),
         [
-            ("bandit", DiffKind::Changed, Some("None"), Some("Alira")),
+            ("bandit", DiffKind::Added, None, Some("Alira")),
             (
                 "pantheonMajorGod",
                 DiffKind::Removed,

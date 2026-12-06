@@ -103,10 +103,10 @@ pub struct ItemDiffSummary {
     pub raw_text_changed: bool,
 }
 
-/// An equipment slot whose item differs.
+/// An equipment slot or tree jewel socket whose item or active state differs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemSlotDiff {
-    /// Slot name, for example `Weapon 1`.
+    /// Slot name, for example `Weapon 1` or `Jewel Socket 26725`.
     pub slot: String,
     /// How the slot differs.
     pub kind: DiffKind,
@@ -114,6 +114,10 @@ pub struct ItemSlotDiff {
     pub base_summary: Option<ItemDiffSummary>,
     /// Item in the target. `None` when the slot is empty there.
     pub target_summary: Option<ItemDiffSummary>,
+    /// Active state in the base item set. `None` when empty or for a tree jewel socket.
+    pub base_active: Option<bool>,
+    /// Active state in the target item set. `None` when empty or for a tree jewel socket.
+    pub target_active: Option<bool>,
 }
 
 /// A gem that differs within a skill group.
@@ -195,9 +199,13 @@ pub struct BuildDiff {
     pub level_base: u32,
     /// Character level of the target.
     pub level_target: u32,
+    /// Whether the base active item set uses the second weapon set.
+    pub use_second_weapon_set_base: bool,
+    /// Whether the target active item set uses the second weapon set.
+    pub use_second_weapon_set_target: bool,
     /// Differences between the active tree specs.
     pub tree: TreeSpecDiff,
-    /// Slots of the active item sets that differ, by slot name.
+    /// Active item set slots and tree jewel sockets that differ, by slot name.
     pub items: Vec<ItemSlotDiff>,
     /// Groups of the active skill sets that differ, by position.
     pub skills: Vec<SkillGroupDiff>,

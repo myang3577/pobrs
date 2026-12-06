@@ -47,6 +47,13 @@ const ALL_SETS: LoadoutSelection = LoadoutSelection {
     config_set: Some(2),
 };
 
+const CURRENT_SETS: LoadoutSelection = LoadoutSelection {
+    tree_spec: Some(1),
+    item_set: Some(1),
+    skill_set: Some(1),
+    config_set: Some(1),
+};
+
 fn active_ids(state: &AppState) -> Result<(u32, u32, u32, u32), AppError> {
     let doc = doc(state)?;
     Ok((
@@ -112,7 +119,7 @@ fn rejects_an_unknown_set_without_partial_changes() -> TestResult {
     for selection in invalid {
         let result = state.switch_loadout(selection);
         assert!(
-            matches!(result, Err(AppError::InvalidInput(_))),
+            matches!(result, Err(AppError::NotFound(_))),
             "{selection:?}"
         );
         assert_eq!(doc(&state)?, &before);
@@ -126,20 +133,49 @@ fn rejects_an_unknown_set_without_partial_changes() -> TestResult {
 #[test]
 fn unchanged_selection_records_no_edit() -> TestResult {
     let mut state = loaded_state(Game::Poe2)?;
-    let current = LoadoutSelection {
-        tree_spec: Some(1),
-        item_set: Some(1),
-        skill_set: Some(1),
-        config_set: Some(1),
-    };
-    for selection in [LoadoutSelection::default(), current] {
+    for selection in [LoadoutSelection::default(), CURRENT_SETS] {
         let output = state.switch_loadout(selection)?;
         assert!(output.is_some(), "the build is still calculated");
         assert!(!state.can_undo() && !state.is_dirty());
     }
     let mut unloaded = AppState::new();
     unloaded.import_build(&loadout_xml(Game::Poe1))?;
-    assert_eq!(unloaded.switch_loadout(current)?, None);
+    assert_eq!(unloaded.switch_loadout(CURRENT_SETS)?, None);
+    Ok(())
+}
+
+#[test]
+fn noop_switch_loadout_preserves_redo_stack() -> TestResult {
+    let mut state = loaded_state(Game::Poe1)?;
+    state.switch_loadout(ALL_SETS)?;
+    state.undo()?;
+    assert!(state.can_redo());
+
+    for selection in [LoadoutSelection::default(), CURRENT_SETS] {
+        state.switch_loadout(selection)?;
+        assert!(state.can_redo(), "no-op switch keeps redo stack");
+        assert_eq!(active_ids(&state)?, (1, 1, 1, 1));
+    }
+    state.redo()?;
+    assert_eq!(active_ids(&state)?, (2, 3, 5, 2));
+    Ok(())
+}
+
+#[test]
+fn compare_with_document_without_bundle_keeps_structural_diff_and_empty_stats() -> TestResult {
+    let mut state = AppState::new();
+    state.import_build(&loadout_xml(Game::Poe1))?;
+    let mut target = doc(&state)?.clone();
+    target.active_spec = 2;
+    target.active_config_set = 2;
+    let target_eval = evaluate_build(&target, &bundle(Game::Poe1)?)?;
+
+    let diff = state.compare_with_document(&target, Some(&target_eval))?;
+    assert!(diff.same_game);
+    assert_eq!(diff.tree.added_nodes, [2]);
+    assert_eq!(diff.config.len(), 1);
+    assert_eq!(diff.config[0].key, "usePowerCharges");
+    assert_eq!(diff.stats, [] as [pob_core::compare::StatDelta; 0]);
     Ok(())
 }
 

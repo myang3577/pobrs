@@ -4,7 +4,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::compare::{BuildDiff, TreeSpecDiff, compare_builds};
 use serde::{Deserialize, Serialize};
 
-use super::{spec_pos, sync_active_spec_names};
+use super::{require_id, spec_pos, sync_active_spec_names};
 use crate::{AppError, AppState, BuildSummary, UnifiedCalcOutput, evaluate_build};
 
 /// Active sets that one loadout switch selects. `None` keeps the current selection.
@@ -20,42 +20,21 @@ pub struct LoadoutSelection {
     pub config_set: Option<u32>,
 }
 
-fn missing_set(what: &str, id: u32) -> AppError {
-    AppError::InvalidInput(format!("no {what} {id}"))
-}
-
-/// Checks that a requested set ID, if any, is one of `ids`.
-fn check_set_id(
-    requested: Option<u32>,
-    what: &str,
-    mut ids: impl Iterator<Item = u32>,
-) -> Result<(), AppError> {
-    match requested {
-        Some(id) if !ids.any(|known| known == id) => Err(missing_set(what, id)),
-        _ => Ok(()),
-    }
-}
-
 /// Checks every requested set before the switch changes anything.
 fn validate_selection(doc: &BuildDocument, selection: LoadoutSelection) -> Result<(), AppError> {
     if let Some(index) = selection.tree_spec {
-        spec_pos(&doc.specs, index).map_err(|_| missing_set("tree spec", index))?;
+        spec_pos(&doc.specs, index)?;
     }
-    check_set_id(
-        selection.item_set,
-        "item set",
-        doc.item_sets.iter().map(|set| set.id),
-    )?;
-    check_set_id(
-        selection.skill_set,
-        "skill set",
-        doc.skill_sets.iter().map(|set| set.id),
-    )?;
-    check_set_id(
-        selection.config_set,
-        "config set",
-        doc.config_sets.iter().map(|set| set.id),
-    )
+    if let Some(id) = selection.item_set {
+        require_id("item set", &doc.item_sets, id, |set| set.id)?;
+    }
+    if let Some(id) = selection.skill_set {
+        require_id("skill set", &doc.skill_sets, id, |set| set.id)?;
+    }
+    if let Some(id) = selection.config_set {
+        require_id("config set", &doc.config_sets, id, |set| set.id)?;
+    }
+    Ok(())
 }
 
 impl AppState {
@@ -75,7 +54,7 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error if no build is imported or the calculation fails, and
-    /// [`AppError::InvalidInput`] if a requested set does not exist. The build stays unchanged.
+    /// [`AppError::NotFound`] if a requested set does not exist. The build stays unchanged.
     pub fn switch_loadout(
         &mut self,
         selection: LoadoutSelection,

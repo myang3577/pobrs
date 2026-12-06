@@ -450,7 +450,8 @@ impl ConfigInput {
     pub fn value_text(&self) -> String {
         match self {
             Self::Bool { value, .. } => value.to_string(),
-            Self::Number { value, .. } => value.to_string(),
+            // IEEE 754 addition maps `-0.0` to `+0.0`, avoiding `"-0"`.
+            Self::Number { value, .. } => (*value + 0.0).to_string(),
             Self::Text { value, .. } => value.clone(),
         }
     }
