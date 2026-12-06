@@ -7,14 +7,27 @@
 import {
   discardToNewBuild,
   equipCustomItem,
+  expectSidebarStat,
   openLoadedBuild,
+  openLoadedPoe2Build,
   openTab,
-  sidebarStatRow,
   submitImportText,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 const MIN_SHARE_CODE_LENGTH = 20;
+
+async function readClipboard(page: Page): Promise<string> {
+  return page.evaluate(async () => navigator.clipboard.readText());
+}
+
+/** Generates a share code on the Import tab and returns it. */
+async function generateShareCode(page: Page): Promise<string> {
+  await openTab(page, "Import");
+  await page.getByRole("button", { name: "Generate Share Code" }).click();
+  return page.getByRole("textbox", { exact: true, name: "Share code" }).inputValue();
+}
 
 test("opens Export modal with share code, collapsible XML, and copy buttons", async ({
   context,
@@ -31,17 +44,20 @@ test("opens Export modal with share code, collapsible XML, and copy buttons", as
   expect(shareCode.length).toBeGreaterThan(MIN_SHARE_CODE_LENGTH);
 
   await dialog.getByRole("button", { name: "Copy share code" }).click();
-  await expect(dialog.getByRole("button", { name: /Copied|Copy share code/u })).toBeVisible();
+  await expect.poll(async () => readClipboard(page)).toBe(shareCode);
 
   await dialog.getByText("Build XML").click();
   const xml = await dialog.getByRole("textbox", { name: "Build XML" }).inputValue();
   expect(xml).toContain("<PathOfBuilding>");
   await dialog.getByRole("button", { name: "Copy build XML" }).click();
+  await expect.poll(async () => readClipboard(page)).toBe(xml);
 
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
 });
 
+// The mock export embeds the build view as JSON, so these round trips cover the UI flow only. The
+// Rust share code tests in `pob-app` cover the real XML and share code codec.
 test("round-trips edited build state through share code export and re-import", async ({ page }) => {
   await openLoadedBuild(page);
 
@@ -66,18 +82,14 @@ test("round-trips edited build state through share code export and re-import", a
   await page.getByLabel("Build notes").fill("Persisted round-trip notes");
   await page.getByRole("button", { name: "Save notes" }).click();
 
-  await openTab(page, "Import");
-  await page.getByRole("button", { name: "Generate Share Code" }).click();
-  const shareCode = await page
-    .getByRole("textbox", { exact: true, name: "Share code" })
-    .inputValue();
+  const shareCode = await generateShareCode(page);
 
   // Replace with a blank build, then re-import the exported share code.
   await discardToNewBuild(page);
 
   await submitImportText(page, shareCode);
   await expect(page.getByText("Marauder / Juggernaut · Lv 96")).toBeVisible();
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,372");
+  await expectSidebarStat(page, "Life", "4,372");
 
   await openTab(page, "Config");
   await expect(page.getByLabel("Bandit quest")).toHaveValue("Oak");
@@ -92,6 +104,34 @@ test("round-trips edited build state through share code export and re-import", a
 
   await openTab(page, "Notes");
   await expect(page.getByLabel("Build notes")).toHaveValue("Persisted round-trip notes");
+});
+
+test("round-trips an edited PoE 2 build through share code export and re-import", async ({
+  page,
+}) => {
+  await openLoadedPoe2Build(page);
+  await page.getByLabel("Character class").selectOption("Monk");
+  await page.getByLabel("Ascendancy").selectOption("Invoker");
+  await expect(page.getByText("Monk / Invoker · Lv 90")).toBeVisible();
+
+  await openTab(page, "Notes");
+  await page.getByLabel("Build notes").fill("PoE 2 round-trip notes");
+  await page.getByRole("button", { name: "Save notes" }).click();
+
+  const shareCode = await generateShareCode(page);
+  await page.getByRole("button", { name: "New Build" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByText("Monk / Invoker · Lv 90")).toBeHidden();
+
+  await submitImportText(page, shareCode);
+  await expect(page.getByText("Monk / Invoker · Lv 90")).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "PoE 2" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expectSidebarStat(page, "Spirit", "100 (40 unreserved)");
+  await openTab(page, "Notes");
+  await expect(page.getByLabel("Build notes")).toHaveValue("PoE 2 round-trip notes");
 });
 
 test("shows clear error banners on invalid share code and malformed XML", async ({ page }) => {

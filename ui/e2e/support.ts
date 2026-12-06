@@ -109,10 +109,13 @@ async function isCanvasPainted(canvas: Locator): Promise<boolean> {
 }
 
 /**
- * Clicks the node at the center of the tree canvas. It first waits until hovering there shows
- * the tooltip of `name`, so the click does not depend on when the view finishes centering.
+ * Waits until hovering the center of the tree canvas shows the tooltip of `name`, so callers do
+ * not depend on when the view finishes centering. Returns the center position.
  */
-async function clickCenteredNode(canvas: Locator, name: string): Promise<void> {
+async function expectCenteredNode(
+  canvas: Locator,
+  name: string,
+): Promise<{ readonly x: number; readonly y: number }> {
   const box = await canvas.boundingBox();
   if (box === null) {
     throw new Error("expected the canvas to have a visible bounding box");
@@ -125,7 +128,12 @@ async function clickCenteredNode(canvas: Locator, name: string): Promise<void> {
     await canvas.hover({ position });
     await expect(page.getByRole("tooltip")).toContainText(name, { timeout: 1000 });
   }).toPass();
-  await canvas.click({ position });
+  return position;
+}
+
+/** Clicks the node at the center of the tree canvas once it shows the tooltip of `name`. */
+async function clickCenteredNode(canvas: Locator, name: string): Promise<void> {
+  await canvas.click({ position: await expectCenteredNode(canvas, name) });
 }
 
 /** Searches for a tree node, focuses the first match, and clicks it on the canvas. */
@@ -160,32 +168,73 @@ async function renameActiveSet(page: Page, label: string, renameTo: string): Pro
   await page.getByRole("button", { exact: true, name: "Save" }).click();
 }
 
-async function createNewSet(page: Page, label: string, sets: Locator): Promise<void> {
+/** Deletes the active set and checks that the set count returns to 2. */
+async function deleteActiveSet(page: Page, label: string, sets: Locator): Promise<void> {
+  await page.getByRole("button", { name: `Delete ${label}` }).click();
+  await expect(sets.locator("option")).toHaveCount(2);
+  await expect(sets).toHaveValue("2");
+}
+
+interface SetCrudOptions {
+  readonly renameTo: string;
+  readonly expectSet2: () => Promise<void>;
+}
+
+/** Creates set 3, renames it, deletes it, and checks that set 2 comes back. */
+async function createRenameDelete(
+  page: Page,
+  label: string,
+  { sets, options }: { readonly sets: Locator; readonly options: SetCrudOptions },
+): Promise<void> {
   await page.getByRole("button", { name: `New ${label}` }).click();
   await expect(sets.locator("option")).toHaveCount(3);
   await expect(sets).toHaveValue("3");
-}
-
-/** Exercises Create -> Rename -> Delete set CRUD for a set selector (`label`). */
-async function exerciseSetCrud(page: Page, label: string, renameTo: string): Promise<void> {
-  const sets = page.getByRole("combobox", { name: new RegExp(`^${escapeRegExp(label)}`, "u") });
-  const options = sets.locator("option");
-  await expect(options).toHaveCount(2);
-  await createNewSet(page, label, sets);
-
-  await renameActiveSet(page, label, renameTo);
-  await expect(options.last()).toHaveText(renameTo);
+  await renameActiveSet(page, label, options.renameTo);
+  await expect(sets.locator("option").last()).toHaveText(options.renameTo);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
-
-  await page.getByRole("button", { name: `Delete ${label}` }).click();
-  await expect(options).toHaveCount(2);
-  await expect(sets).not.toContainText(renameTo);
+  await deleteActiveSet(page, label, sets);
+  await expect(sets).not.toContainText(options.renameTo);
+  await options.expectSet2();
 }
 
-/** Returns the sidebar stat row containing `label`. */
-function sidebarStatRow(page: Page, label: string): Locator {
+/** Copies set 2 into set 3, checks the copy, deletes it, and checks that set 2 comes back. */
+async function copyDelete(
+  page: Page,
+  label: string,
+  { sets, options }: { readonly sets: Locator; readonly options: SetCrudOptions },
+): Promise<void> {
+  await page.getByRole("button", { name: `Copy ${label}` }).click();
+  await expect(sets.locator("option")).toHaveCount(3);
+  await expect(sets).toHaveValue("3");
+  await expect(sets.locator("option").last()).toHaveText(/\(Copy\)$/u);
+  await options.expectSet2();
+  await deleteActiveSet(page, label, sets);
+  await options.expectSet2();
+}
+
+/**
+ * Exercises New -> Rename -> Delete and Copy -> Delete for a set selector (`label`). The build
+ * must have two sets. `expectSet2` checks the content of set 2, which each delete of the active
+ * set 3 restores and which Copy duplicates.
+ */
+async function exerciseSetCrud(page: Page, label: string, options: SetCrudOptions): Promise<void> {
+  const sets = page.getByRole("combobox", { name: new RegExp(`^${escapeRegExp(label)}`, "u") });
+  await expect(sets.locator("option")).toHaveCount(2);
+  await createRenameDelete(page, label, { options, sets });
+  await copyDelete(page, label, { options, sets });
+}
+
+/** Checks that the sidebar stat `label` (an exact label) shows exactly `value`. */
+async function expectSidebarStat(page: Page, label: string, value: string): Promise<void> {
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  return sidebar.locator(".stat-row", { hasText: label }).first();
+  const term = page.getByRole("term").filter({
+    hasText: new RegExp(`^${escapeRegExp(label)}$`, "u"),
+  });
+  const row = sidebar.locator(".stat-row").filter({ has: term });
+  // A delta badge may follow the value, but no further digit may extend it.
+  await expect(row.getByRole("definition")).toHaveText(
+    new RegExp(`^${escapeRegExp(value)}(?![\\d,.%])`, "u"),
+  );
 }
 
 /** Reads non-null text content of a locator. */
@@ -200,6 +249,8 @@ export {
   equipCustomItem,
   escapeRegExp,
   exerciseSetCrud,
+  expectCenteredNode,
+  expectSidebarStat,
   isCanvasPainted,
   loadGameData,
   makeDirtyViaBandit,
@@ -210,7 +261,6 @@ export {
   readText,
   saveBuildAs,
   searchAndClickTreeNode,
-  sidebarStatRow,
   submitImportText,
   switchGame,
 };

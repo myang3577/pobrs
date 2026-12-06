@@ -7,24 +7,36 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   exerciseSetCrud,
+  expectCenteredNode,
+  expectSidebarStat,
   isCanvasPainted,
   openBuildOnTab,
   openTab,
   readText,
   searchAndClickTreeNode,
-  sidebarStatRow,
 } from "./support";
 import { expect, test } from "@playwright/test";
 
-async function verifyPowerOption(
+const NO_ROWS = 0;
+
+/**
+ * Selects a power stat with the power report open and checks the report's delta column. The
+ * report ranks the same node power result that colors the heatmap.
+ */
+async function expectPowerDeltas(
   page: Page,
-  controls: { readonly legend: Locator; readonly power: Locator },
-  option: string,
+  controls: { readonly legend: Locator; readonly power: Locator; readonly report: Locator },
+  option: { readonly value: string; readonly label: string; readonly deltas: readonly string[] },
 ): Promise<void> {
-  await controls.power.selectOption(option);
+  await controls.power.selectOption(option.value);
   await expect(controls.legend).toBeVisible();
-  await expect(page.getByText("Calculating power…")).toBeHidden();
   await expect(page.getByText(/Power failed/u)).toBeHidden();
+  await expect(controls.report.locator("header")).toContainText(option.label);
+  // Without positive candidates, the notice shows that this stat's result loaded.
+  await expect(controls.report.getByText("No reachable candidate raises this stat.")).toBeVisible({
+    visible: option.deltas.length === NO_ROWS,
+  });
+  await expect(controls.report.locator("tbody tr td:nth-child(3)")).toHaveText([...option.deltas]);
 }
 
 const RADIUS_JEWEL_TEXT = [
@@ -67,18 +79,23 @@ test("switches power heatmap across Combined DPS, Full DPS, Life, EHP, Per-point
   const power = page.getByRole("combobox", { name: /^Power/u });
   const legend = page.getByRole("list", { name: "Power legend" });
 
-  const controls = { legend, power };
-  await verifyPowerOption(page, controls, "combined_dps");
-  await verifyPowerOption(page, controls, "full_dps");
-  await verifyPowerOption(page, controls, "life");
-  await verifyPowerOption(page, controls, "ehp");
+  const report = page.getByRole("complementary", { name: "Power report" });
+  await page.getByRole("button", { name: "Power Report" }).click();
+  await expect(report).toBeVisible();
+
+  // Each stat ranks the candidates by its own deltas. Only Life gains from a demo node.
+  const controls = { legend, power, report };
+  await expectPowerDeltas(page, controls, {
+    deltas: [],
+    label: "Combined DPS",
+    value: "combined_dps",
+  });
+  await expectPowerDeltas(page, controls, { deltas: [], label: "Full DPS", value: "full_dps" });
+  await expectPowerDeltas(page, controls, { deltas: ["+20"], label: "Life", value: "life" });
+  await expectPowerDeltas(page, controls, { deltas: [], label: "EHP", value: "ehp" });
 
   await power.selectOption("life");
   await page.getByLabel("Per point").check();
-  await page.getByRole("button", { name: "Power Report" }).click();
-
-  const report = page.getByRole("complementary", { name: "Power report" });
-  await expect(report).toBeVisible();
   await report.getByRole("row").getByRole("button").first().click();
   await expect(report.locator("tr[aria-current='true']")).toBeVisible();
 
@@ -105,12 +122,17 @@ test("filters nodes with PoB search syntax, negation, regex, and keyboard naviga
   await search.fill("is:keystone -is:allocated");
   await expect(page.getByText(/· [1-9]\d* matches/u)).toBeVisible();
 
+  // Matches are in node order. Next, Prev, Enter, and Shift+Enter center the selected match.
   await search.fill("/notable|keystone/");
   await expect(page.getByText(/· 2 matches/u)).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
+  await expectCenteredNode(canvas, "notable 4");
   await page.getByRole("button", { name: "Prev" }).click();
+  await expectCenteredNode(canvas, "keystone 6");
   await search.press("Enter");
+  await expectCenteredNode(canvas, "notable 4");
   await search.press("Shift+Enter");
+  await expectCenteredNode(canvas, "keystone 6");
 
   await canvas.focus();
   await page.keyboard.press("Escape");
@@ -128,17 +150,17 @@ test("allocates a Mastery node and selects, clears, and unallocates its mastery 
   await expect(panel).toBeVisible();
 
   await panel.getByRole("button", { name: "+50 to maximum Life" }).click();
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,270");
+  await expectSidebarStat(page, "Life", "4,270");
 
   await panel.getByRole("button", { name: "+30 to Strength" }).click();
-  await expect(sidebarStatRow(page, "Strength")).toContainText("250");
+  await expectSidebarStat(page, "Strength", "250");
 
   await panel.getByRole("button", { name: "Clear effect" }).click();
-  await expect(sidebarStatRow(page, "Strength")).toContainText("220");
+  await expectSidebarStat(page, "Strength", "220");
 
   await panel.getByRole("button", { name: "Unallocate mastery" }).click();
   await expect(panel).toBeHidden();
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,210");
+  await expectSidebarStat(page, "Life", "4,210");
 });
 
 test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel", async ({
@@ -159,15 +181,15 @@ test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel"
 
   // Slot regular jewel (+25 Strength).
   await socketSelect.selectOption({ label: "Brood Eye — Cobalt Jewel" });
-  await expect(sidebarStatRow(page, "Strength")).toContainText("245");
+  await expectSidebarStat(page, "Strength", "245");
 
   // Swap to radius jewel (Lioneye's Fall, Medium radius, +15 Strength) and verify canvas paints.
   await socketSelect.selectOption({ label: "Lioneye's Fall — Viridian Jewel" });
-  await expect(sidebarStatRow(page, "Strength")).toContainText("235");
+  await expectSidebarStat(page, "Strength", "235");
   await expect(isCanvasPainted(page.getByLabel("Passive tree"))).resolves.toBe(true);
 
   await socketSelect.selectOption("");
-  await expect(sidebarStatRow(page, "Strength")).toContainText("220");
+  await expectSidebarStat(page, "Strength", "220");
 });
 
 test("manages Tree Spec CRUD with independent per-spec allocations", async ({ page }) => {
@@ -186,5 +208,10 @@ test("manages Tree Spec CRUD with independent per-spec allocations", async ({ pa
   await specs.selectOption("2");
   await expect(page.getByText(/9 nodes · 2 allocated/u)).toBeVisible();
 
-  await exerciseSetCrud(page, "Tree Spec", "Leveling");
+  await exerciseSetCrud(page, "Tree Spec", {
+    expectSet2: async () => {
+      await expect(page.getByText(/9 nodes · 2 allocated/u)).toBeVisible();
+    },
+    renameTo: "Leveling",
+  });
 });

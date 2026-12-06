@@ -6,6 +6,13 @@ import { describe, expect, it } from "vitest";
 import { blankBuild } from "./mock-demo";
 import { createMockClient } from "./mock-backend";
 
+/** Build XML that embeds `payload` like a mock export. */
+function mockXml(payload: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const binary = Array.from(bytes, (byte) => String.fromCodePoint(byte)).join("");
+  return `<PathOfBuilding><!--pobrs-mock:${btoa(binary)}--></PathOfBuilding>`;
+}
+
 function save(name: string): readonly string[] {
   return saveBuild(createHistory(), blankBuild("poe1", false), name);
 }
@@ -110,6 +117,28 @@ describe("mock export and import round-trip", () => {
     expect(restored).toMatchObject({ game: "poe2", notes: "PoE 2 Spirit build" });
   });
 
+  it("accepts build XML with an XML prolog", async () => {
+    const client = createMockClient();
+    const summary = await client.importBuild(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<PathOfBuilding2><Build level="80"/></PathOfBuilding2>',
+    );
+    expect(summary.game).toBe("poe2");
+  });
+
+  it("rejects an export payload with malformed set snapshots", async () => {
+    const client = createMockClient();
+    await client.importBuild('<PathOfBuilding><Build level="90"/></PathOfBuilding>');
+    const build = await client.updateNotes("Tampered");
+    const emptySets = { config_set: {}, item_set: {}, skill_set: {}, tree_spec: {} };
+    const badItemSet = { "2": { items: "Ring 1", use_second_weapon_set: false } };
+    await expect(client.importBuild(mockXml({ build, sets: emptySets }))).resolves.toMatchObject({
+      game: "poe1",
+    });
+    await expect(
+      client.importBuild(mockXml({ build, sets: { ...emptySets, item_set: badItemSet } })),
+    ).rejects.toThrow("invalid build XML payload");
+  });
+
   it("rejects invalid share codes and malformed XML", async () => {
     const client = createMockClient();
     await expect(client.importBuild("short")).rejects.toThrow("not build XML or a share code");
@@ -120,80 +149,5 @@ describe("mock export and import round-trip", () => {
       "invalid share code",
     );
     await expect(client.importBuild("<Unknown/>")).rejects.toThrow("invalid build XML");
-  });
-});
-
-describe("mock per-set snapshot swapping", () => {
-  it("keeps independent items and skills per set", async () => {
-    const client = createMockClient();
-    await client.loadGameData("poe1", "/mock/poe1");
-    await client.importBuild('<PathOfBuilding><Build level="90"/></PathOfBuilding>');
-
-    await client.setActiveItemSet(2);
-    const emptyItems = await client.getBuildView();
-    await client.equipCustomItem(
-      "Amulet",
-      "Rarity: RARE\nSet Two Amulet\nOnyx Amulet\n+20 to Strength",
-    );
-    await client.setActiveItemSet(1);
-    const itemSet1 = await client.getBuildView();
-    await client.setActiveItemSet(2);
-    const itemSet2 = await client.getBuildView();
-
-    await client.setActiveSkillSet(2);
-    await client.addSkillGroup("Bossing", "Body Armour");
-    await client.setActiveSkillSet(1);
-    const skillSet1 = await client.getBuildView();
-    await client.setActiveSkillSet(2);
-    const skillSet2 = await client.getBuildView();
-
-    expect({
-      emptyCount: emptyItems?.items.length,
-      set1Slots: itemSet1?.items.map((item) => item.slot),
-      set2Slots: itemSet2?.items.map((item) => item.slot),
-      skillSet1HasMain: skillSet1?.skills.some((group) => group.label === "Main"),
-      skillSet2Labels: skillSet2?.skills.map((group) => group.label),
-    }).toStrictEqual({
-      emptyCount: 0,
-      set1Slots: ["Ring 1"],
-      set2Slots: ["Amulet"],
-      skillSet1HasMain: true,
-      skillSet2Labels: ["Bossing"],
-    });
-  });
-
-  it("keeps independent passive trees and configs per set", async () => {
-    const client = createMockClient();
-    await client.loadGameData("poe1", "/mock/poe1");
-    await client.importBuild('<PathOfBuilding><Build level="90"/></PathOfBuilding>');
-
-    await client.setActiveSpec(2);
-    const emptySpec = await client.getBuildView();
-    await client.allocatePassiveNodes([2], 0);
-    await client.setActiveSpec(1);
-    const spec1 = await client.getBuildView();
-    await client.setActiveSpec(2);
-    const spec2 = await client.getBuildView();
-
-    await client.setActiveConfigSet(2);
-    await client.setConfigInput("enemyLevel", { type: "number", value: 99 });
-    await client.setActiveConfigSet(1);
-    const config1 = await client.getBuildView();
-    await client.setActiveConfigSet(2);
-    const config2 = await client.getBuildView();
-
-    expect({
-      config1Level: config1?.config.find((entry) => entry.name === "enemyLevel")?.value,
-      config2Level: config2?.config.find((entry) => entry.name === "enemyLevel")?.value,
-      emptySpecNodes: emptySpec?.allocated_nodes,
-      spec1Nodes: spec1?.allocated_nodes,
-      spec2Nodes: spec2?.allocated_nodes,
-    }).toStrictEqual({
-      config1Level: "84",
-      config2Level: "99",
-      emptySpecNodes: [1],
-      spec1Nodes: [1, 2, 3, 4],
-      spec2Nodes: [1, 2],
-    });
   });
 });

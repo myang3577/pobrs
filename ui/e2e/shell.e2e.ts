@@ -164,6 +164,13 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(notes).toHaveValue("Edited for shortcut test");
   await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
 
+  // Ctrl+Y also redoes.
+  await page.keyboard.press("Control+z");
+  await expect(notes).toHaveValue(initialNotes);
+  await page.keyboard.press("Control+y");
+  await expect(notes).toHaveValue("Edited for shortcut test");
+  await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
+
   // `?` toggles the keyboard shortcuts dialog and Escape closes it.
   await page.keyboard.press("?");
   const modal = page.getByRole("dialog", { name: "Keyboard shortcuts" });

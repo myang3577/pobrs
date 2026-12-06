@@ -5,7 +5,6 @@
 /* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary */
 
 // WeakMap and Map helpers hold per-set snapshots for in-memory mock builds.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, SetKind } from "../../types";
 
@@ -18,8 +17,16 @@ interface TreeSpecSnapshot {
   readonly weapon_set2_nodes: readonly number[];
 }
 
+/** A slot of an item set that refers to an item of the shared pool by ID. */
+interface ItemSlotRef {
+  readonly active: boolean;
+  readonly id: number;
+  readonly slot: string;
+}
+
+/** Item sets keep slot-to-item references, so pool item edits show in every set. */
 interface ItemSetSnapshot {
-  readonly items: BuildView["items"];
+  readonly items: readonly ItemSlotRef[];
   readonly use_second_weapon_set: boolean;
 }
 
@@ -111,10 +118,8 @@ function captureSnapshot(build: BuildView, kind: SetKind): SetSnapshot {
     };
   }
   if (kind === "item_set") {
-    return {
-      data: { items: build.items, use_second_weapon_set: build.use_second_weapon_set },
-      kind,
-    };
+    const items = build.items.map(({ active, id, slot }) => ({ active, id, slot }));
+    return { data: { items, use_second_weapon_set: build.use_second_weapon_set }, kind };
   }
   if (kind === "skill_set") {
     return { data: { main_socket_group: build.main_socket_group, skills: build.skills }, kind };
@@ -213,58 +218,45 @@ function reindexTreeSnapshots(snapshots: SetSnapshots, deletedId: number): SetSn
   return { ...snapshots, tree_spec: next };
 }
 
-function recordPoolMembership(
-  setsById: Map<number, number[]>,
-  poolIds: ReadonlySet<number>,
-  entry: { readonly list: BuildView["items"]; readonly setId: number },
-): void {
-  for (const item of entry.list) {
-    if (poolIds.has(item.id)) {
-      const ids = setsById.get(item.id) ?? [];
-      if (!ids.includes(entry.setId)) {
-        ids.push(entry.setId);
-      }
-      setsById.set(item.id, ids);
+/** Resolves slot references against the shared pool and drops items no longer in it. */
+function resolveItems(build: BuildView, refs: readonly ItemSlotRef[]): BuildView["items"] {
+  const pool = new Map(build.all_items.map((item) => [item.id, item]));
+  return refs.flatMap(({ active, id, slot }) => {
+    const item = pool.get(id);
+    return item === undefined
+      ? []
+      : [{ active, craft_state: item.craft_state, id, raw: item.raw, slot, title: item.title }];
+  });
+}
+
+/** Refreshes jewel titles from the pool and clears sockets whose jewel is no longer in it. */
+function resolveJewelSockets(
+  build: BuildView,
+  sockets: BuildView["jewel_sockets"],
+): BuildView["jewel_sockets"] {
+  const jewels = new Map(build.jewel_items.map((jewel) => [jewel.id, jewel]));
+  return sockets.map((socket) => {
+    if (socket.item_id === null) {
+      return socket;
     }
-  }
+    const jewel = jewels.get(socket.item_id);
+    return jewel === undefined
+      ? { ...socket, item_id: null, item_title: null }
+      : { ...socket, item_title: jewel.title };
+  });
 }
 
-function syncItemsPool(
-  build: BuildView,
-  active: { readonly items: BuildView["items"]; readonly setId: number },
-  inactive: Readonly<Record<number, ItemSetSnapshot>>,
-): { readonly all_items: BuildView["all_items"]; readonly items: BuildView["items"] } {
-  const poolIds = new Set(build.all_items.map((item) => item.id));
-  const items = active.items.filter((item) => poolIds.has(item.id));
-  const slotById = new Map(items.map((item) => [item.id, item.slot]));
-  const setsById = new Map<number, number[]>();
-  recordPoolMembership(setsById, poolIds, { list: items, setId: active.setId });
-  for (const [idText, snapshot] of Object.entries(inactive)) {
-    recordPoolMembership(setsById, poolIds, { list: snapshot.items, setId: Number(idText) });
-  }
-  const all_items = build.all_items.map((item) => ({
-    ...item,
-    equipped_slot: slotById.get(item.id) ?? null,
-    used_in_sets: (setsById.get(item.id) ?? []).toSorted((left, right) => left - right),
-  }));
-  return { all_items, items };
-}
-
-function applySnapshot(
-  build: BuildView,
-  snapshot: SetSnapshot,
-  context: { readonly nextActive: number; readonly snapshots: SetSnapshots },
-): BuildView {
+function applySnapshot(build: BuildView, snapshot: SetSnapshot): BuildView {
   if (snapshot.kind === "tree_spec") {
-    return { ...build, ...snapshot.data };
+    const jewel_sockets = resolveJewelSockets(build, snapshot.data.jewel_sockets);
+    return { ...build, ...snapshot.data, jewel_sockets };
   }
   if (snapshot.kind === "item_set") {
-    const synced = syncItemsPool(
-      build,
-      { items: snapshot.data.items, setId: context.nextActive },
-      context.snapshots.item_set,
-    );
-    return { ...build, ...synced, use_second_weapon_set: snapshot.data.use_second_weapon_set };
+    return {
+      ...build,
+      items: resolveItems(build, snapshot.data.items),
+      use_second_weapon_set: snapshot.data.use_second_weapon_set,
+    };
   }
   if (snapshot.kind === "skill_set") {
     return { ...build, ...snapshot.data };
@@ -283,6 +275,5 @@ export {
   readSnapshot,
   reindexTreeSnapshots,
   storeSnapshot,
-  syncItemsPool,
 };
-export type { SetSnapshot, SetSnapshots };
+export type { ItemSetSnapshot, ItemSlotRef, SetSnapshot, SetSnapshots, TreeSpecSnapshot };
