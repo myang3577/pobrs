@@ -93,6 +93,33 @@ const NEUTRAL_OUTPUTS: [(&str, f64); 12] = [
     ("AncestralCallCooldown", 0.0),
 ];
 
+/// Emits the aura and remnant effect modifiers of the skills that have them.
+fn record_effect_mods(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+    out: &mut CalcOutput,
+) {
+    if setup.types.contains("Aura") {
+        let affects_self = setup
+            .data
+            .get("auraCannotAffectSelf")
+            .is_none_or(|flag| *flag == 0.0);
+        let names: &[&str] = if affects_self {
+            &["AuraEffect", "SkillAuraEffectOnSelf"]
+        } else {
+            &["AuraEffect"]
+        };
+        out.set(
+            "AuraEffectMod",
+            calc_mod(db, cfg, names) * calc_mod(db, cfg, &["Magnitude"]),
+        );
+    }
+    if setup.types.contains("GeneratesRemnants") {
+        out.set("RemnantEffectMod", calc_mod(db, cfg, &["RemnantEffect"]));
+    }
+}
+
 /// Emits the skill stats that depend only on the skill modifiers.
 pub(super) fn record(
     env: &Env,
@@ -128,6 +155,7 @@ pub(super) fn record(
     }
     .max(0.0);
     out.set("DurationMod", duration_mod);
+    record_effect_mods(db, cfg, setup, out);
     let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
     let debuff_mult = 1.0
         / calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"])

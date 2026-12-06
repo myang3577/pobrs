@@ -25,7 +25,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use crate::mod_parser::with_requirement_types;
 
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
-pub(super) use self::extra::{InfernalCry, infernal_cry};
+pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage};
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
