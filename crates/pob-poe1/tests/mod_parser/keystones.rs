@@ -1,7 +1,7 @@
 //! Core keystone stat lines.
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore};
-use pob_poe1::mod_parser::{KEYSTONE_STATS, parse_keystone};
+use pob_poe1::mod_parser::{KEYSTONE_STATS, parse_keystone, parse_mod};
 
 fn keystone_db(name: &str) -> ModDB<'static> {
     let result = parse_keystone(name).unwrap_or_default();
@@ -50,6 +50,18 @@ fn every_core_keystone_parses_completely() {
         assert_eq!(KEYSTONE_STATS.iter().filter(|(n, _)| *n == name).count(), 1);
     }
     assert!(parse_keystone("Phase Acrobatics").is_none());
+}
+
+#[test]
+fn cached_keystone_parse_matches_uncached_line_parses() {
+    for (name, lines) in KEYSTONE_STATS {
+        let uncached: Vec<_> = lines.iter().flat_map(|line| parse_mod(line).mods).collect();
+        // The second call reads every line from the parse cache.
+        for _ in 0..2 {
+            let cached = parse_keystone(name).unwrap_or_default();
+            assert_eq!(cached.mods, uncached, "keystone {name}");
+        }
+    }
 }
 
 #[test]

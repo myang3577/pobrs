@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::Mod;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef, LegionStat};
@@ -10,7 +10,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use crate::calc::gear;
-use crate::item::ParseOptions;
+use crate::item::ParsedItem;
 use crate::mod_parser::{parse_keystone, parse_stats_strings};
 
 /// Lookup table ids from this value on substitute a passive. Lower ids add stats
@@ -126,16 +126,13 @@ impl Conquests {
     /// Finds the nodes in the radius of the timeless jewels in allocated sockets. A node in
     /// the radius of several jewels takes the last one.
     pub(in crate::calc::setup) fn collect(
-        doc: &BuildDocument,
-        spec: &TreeSpec,
+        jewels: &[(u32, &ParsedItem)],
         tree: &PassiveTreeData,
-        options: &ParseOptions,
-        ignore_jewel_limits: bool,
     ) -> Self {
         let mut conquests = Self::default();
         let mut geometry = None;
-        for (socket, parsed) in gear::socketed_jewels(doc, spec, options, ignore_jewel_limits) {
-            let lines = gear::active_item_lines(&parsed);
+        for &(socket, parsed) in jewels {
+            let lines = gear::active_item_lines(parsed);
             let ring = parsed
                 .jewel_radius_label
                 .as_deref()
@@ -144,7 +141,7 @@ impl Conquests {
                 continue;
             };
             let index = conquests.jewels.len();
-            conquests.jewels.push((conquest, parsed.name));
+            conquests.jewels.push((conquest, parsed.name.clone()));
             let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
             for id in geometry.nodes_in_radius(tree, socket, ring) {
                 // Upstream skips ascendancy nodes, jewel sockets, and class starts

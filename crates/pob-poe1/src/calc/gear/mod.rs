@@ -56,18 +56,17 @@ fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
     set.map_or(&[][..], |set| set.slots.as_slice())
 }
 
-/// Items that count towards the calculation: the active item set, plus jewels in allocated tree
-/// sockets. Weapons of the inactive weapon set are skipped, and the swap weapons take the main
-/// slot names when the second set is active (`CalcSetup.lua:854-859`). Jewels over their
-/// `Limited to` count are skipped (`CalcSetup.lua:873-889`) unless `ignore_jewel_limits`.
-pub(super) fn equipped<'a>(
-    doc: &'a BuildDocument,
+/// Items that count towards the calculation, parsed once: the active item set, plus jewels in
+/// allocated tree sockets. Weapons of the inactive weapon set are skipped, and the swap weapons
+/// take the main slot names when the second set is active (`CalcSetup.lua:854-859`). Returns the
+/// slot name, raw item id, and parsed item.
+pub(super) fn equipped_parsed(
+    doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ParseOptions,
     ignore_jewel_limits: bool,
-) -> Vec<(String, &'a RawItem)> {
+) -> Vec<(String, u32, ParsedItem)> {
     let use_second = use_second_weapon_set(doc);
-    let find = |id: u32| doc.items.iter().find(|item| item.id == id);
     let worn = active_slots(doc)
         .iter()
         .filter(|slot| counts_slot(&slot.name) && slot_in_active_set(Some(&slot.name), use_second))
@@ -77,25 +76,48 @@ pub(super) fn equipped<'a>(
             } else {
                 slot.name.clone()
             };
-            Some((name, find(slot.item_id)?))
+            let raw = find_item(doc, slot.item_id)?;
+            Some((name, raw.id, ParsedItem::from_raw_item(raw, options)))
         });
+    let jewels = tree_jewels(doc, spec, options, ignore_jewel_limits)
+        .into_iter()
+        .map(|(socket, id, parsed)| (format!("Jewel {socket}"), id, parsed));
+    worn.chain(jewels).collect()
+}
+
+fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
+    doc.items.iter().find(|item| item.id == id)
+}
+
+/// Jewels in allocated tree sockets in socket order, as `(socket, raw item id, parsed item)`.
+/// Jewels over their `Limited to` count are skipped (`CalcSetup.lua:873-889`) unless
+/// `ignore_jewel_limits`.
+fn tree_jewels(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    options: &ParseOptions,
+    ignore_jewel_limits: bool,
+) -> Vec<(u32, u32, ParsedItem)> {
     let mut limits: HashMap<String, u32> = HashMap::new();
-    let jewels = spec
-        .sockets
+    spec.sockets
         .iter()
         .filter(|(node, _)| spec.nodes.contains(node))
-        .filter_map(|(node, id)| Some((format!("Jewel {node}"), find(*id)?)))
-        .filter(|(_, raw)| ignore_jewel_limits || within_jewel_limit(raw, options, &mut limits));
-    worn.chain(jewels).collect()
+        .filter_map(|(node, id)| {
+            let raw = find_item(doc, *id)?;
+            Some((*node, raw.id, ParsedItem::from_raw_item(raw, options)))
+        })
+        .filter(|(_, _, parsed)| {
+            ignore_jewel_limits || within_jewel_limit(parsed, options, &mut limits)
+        })
+        .collect()
 }
 
 /// Counts a jewel towards its `Limited to` key. Returns `false` when the limit is already used.
 fn within_jewel_limit(
-    raw: &RawItem,
+    parsed: &ParsedItem,
     options: &ParseOptions,
     limits: &mut HashMap<String, u32>,
 ) -> bool {
-    let parsed = ParsedItem::from_raw_item(raw, options);
     let Some(limit) = parsed.limit else {
         return true;
     };
@@ -175,11 +197,21 @@ pub(super) fn socketed_jewels(
     options: &ParseOptions,
     ignore_jewel_limits: bool,
 ) -> Vec<(u32, ParsedItem)> {
-    equipped(doc, spec, options, ignore_jewel_limits)
+    tree_jewels(doc, spec, options, ignore_jewel_limits)
         .into_iter()
-        .filter_map(|(slot, raw)| {
-            let socket = slot.strip_prefix("Jewel ")?.parse().ok()?;
-            Some((socket, ParsedItem::from_raw_item(raw, options)))
+        .map(|(socket, _, parsed)| (socket, parsed))
+        .collect()
+}
+
+/// Tree-socketed jewels of processed items, with the node id of the socket, in item order.
+pub(super) fn jewels_from_entries(
+    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) -> Vec<(u32, &ParsedItem)> {
+    entries
+        .iter()
+        .filter_map(|(slot_item, parsed, _)| {
+            let socket = slot_item.slot.strip_prefix("Jewel ")?.parse().ok()?;
+            Some((socket, parsed))
         })
         .collect()
 }
@@ -427,24 +459,34 @@ pub(super) fn apply_jewel_scaling(
     }
 }
 
-/// Processes one item. Returns the slot data, parsed item, and the modifiers that apply globally.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "abyssal socket counts are small non-negative integers"
-)]
+/// Parses and processes one item. See [`process_parsed`].
 pub(super) fn process(
     slot: &str,
     raw: &RawItem,
     data: &GameDataBundle,
     options: &ParseOptions,
 ) -> (SlotItem, ParsedItem, Vec<Mod>) {
-    let parsed = ParsedItem::from_raw_item(raw, options);
+    process_parsed(slot, raw.id, ParsedItem::from_raw_item(raw, options), data)
+}
+
+/// Processes one parsed item. Returns the slot data, parsed item, and the modifiers that apply
+/// globally.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "abyssal socket counts are small non-negative integers"
+)]
+pub(super) fn process_parsed(
+    slot: &str,
+    raw_id: u32,
+    parsed: ParsedItem,
+    data: &GameDataBundle,
+) -> (SlotItem, ParsedItem, Vec<Mod>) {
     let base_def: Option<&BaseItemDef> = parsed
         .base_name
         .as_deref()
         .and_then(|name| data.base_by_name(name));
-    let source = format!("Item:{}:{}", raw.id, parsed.name);
+    let source = format!("Item:{raw_id}:{}", parsed.name);
     let mods = slot_mods::keep_slot_number(
         slot,
         base_def.is_some_and(|def| def.weapon.is_some()),

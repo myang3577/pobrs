@@ -457,10 +457,10 @@ fn usable_items(
     ignore_jewel_limits: bool,
 ) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
     let allow_ring3 = tree_allows_third_ring(tree, spec);
-    let entries = gear::equipped(doc, spec, options, ignore_jewel_limits)
+    let entries = gear::equipped_parsed(doc, spec, options, ignore_jewel_limits)
         .into_iter()
-        .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
-        .map(|(slot, raw)| gear::process(&slot, raw, data, options))
+        .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
+        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
         .collect();
     gear::filter_abyssal(entries)
 }
@@ -497,8 +497,9 @@ pub(super) fn build_env<'a>(
         &class.name,
         item_entries.iter().map(|(_, parsed, _)| parsed),
     );
-    let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits, &granted);
-    let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
+    let jewels = gear::jewels_from_entries(&item_entries);
+    let radius = RadiusJewels::collect(&jewels, spec, tree, &granted);
+    let conquests = Conquests::collect(&jewels, tree);
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
     add_granted_keystones(&mut db, &config, tree, spec, &conquests, data);
     add_masteries(&mut db, tree, spec);
