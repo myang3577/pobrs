@@ -31,8 +31,9 @@ type TestNode = (
 
 /// Socket 10 is at the origin. Notables 15 and 16 are in its Large radius, notable 14 is not.
 /// Keystone 22 is closer to socket 10 than keystone 21. Socket 29712 is a child cluster expansion
-/// socket; socket 99 is a Primalist Charm Socket.
-const NODES: [TestNode; 12] = [
+/// socket; socket 99 is a Primalist Charm Socket. Keystone 10661 sits within Large radius of
+/// fixed-area socket 54127.
+const NODES: [TestNode; 13] = [
     (1, "Start", "class_start", None, -9000.0, 0.0, ""),
     (10, "Jewel Socket", "jewel_socket", None, 0.0, 0.0, ""),
     (
@@ -100,6 +101,7 @@ const NODES: [TestNode; 12] = [
         4000.0,
         "",
     ),
+    (10661, "Iron Reflexes", "keystone", None, 9000.0, 5773.0, ""),
     (
         7960,
         "Large Jewel Socket",
@@ -288,7 +290,13 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
         ]
     );
     // Child expansion socket 29712 and Primalist Charm socket 99 are excluded; socket 10 picks the
-    // nearest keystone (22, Iron Grip), and keystone-less sockets use upstream area fallbacks.
+    // nearest keystone (22, Iron Grip), while fixed sockets keep upstream area names even when a
+    // keystone (10661, Iron Reflexes) sits inside Large radius of socket 54127.
+    let tree = state.active_tree().ok_or("missing tree")?;
+    assert!(
+        timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, 54127).contains(&10661),
+        "Iron Reflexes must be inside socket 54127 Large radius"
+    );
     assert_eq!(
         catalog.sockets,
         [

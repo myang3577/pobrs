@@ -1,9 +1,7 @@
 //! First and repeated `PoE` 1 seed searches through the desktop finder.
 
-use pob_app::{AppState, GameBundle, TimelessModFilter, TimelessSeedSearchRequest, active_spec};
-use pob_core::build_xml::TreeSpec;
+use pob_app::{AppState, GameBundle, TimelessModFilter, TimelessSeedSearchRequest};
 use pob_data_gen::game_data::TimelessLuts;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::load::CorpusBuild;
 use super::summary::{Workload, measure_passes};
@@ -43,15 +41,13 @@ pub(super) fn run_timeless(
             .to_path_buf(),
     );
     bundle.data.timeless = luts.clone();
-    let spec = active_spec(&build.doc).ok_or("missing passive spec")?;
-    let tree = bundle.tree_for_version(spec.tree_version.as_deref());
-    let socket = select_socket(spec, tree)?;
     let mut state = AppState::new();
     // Import without game data so equipped jewels cannot preload the search tables.
     state
         .import_build(&build.xml)
         .map_err(|err| err.to_string())?;
     state.load_bundle(bundle);
+    let socket = select_socket(&state)?;
     let searches = SEARCHES
         .iter()
         .map(|&search| measure_search(&state, &luts, socket, search, iterations))
@@ -59,21 +55,21 @@ pub(super) fn run_timeless(
     Ok(TimelessBench { socket, searches })
 }
 
-fn select_socket(spec: &TreeSpec, tree: &PassiveTreeData) -> Result<u32, String> {
-    let regular_socket = |id| {
-        tree.node(id).is_some_and(|node| {
-            node.kind == NodeKind::JewelSocket
-                && node.group_id.is_some()
-                && node.ascendancy_name.is_none()
-        })
-    };
-    spec.nodes
+fn select_socket(state: &AppState) -> Result<u32, String> {
+    let sockets = state
+        .timeless_finder_catalog(SEARCHES[0].0)
+        .map_err(|err| err.to_string())?
+        .sockets;
+    sockets
         .iter()
-        .copied()
-        .filter(|&id| regular_socket(id))
-        .min()
-        .or_else(|| regular_socket(FALLBACK_SOCKET).then_some(FALLBACK_SOCKET))
-        .ok_or_else(|| format!("no base-tree socket in PoE 1 tree {}", tree.tree_version))
+        .find(|socket| socket.allocated)
+        .or_else(|| {
+            sockets
+                .iter()
+                .find(|socket| socket.node_id == FALLBACK_SOCKET)
+        })
+        .map(|socket| socket.node_id)
+        .ok_or_else(|| "no base-tree socket in PoE 1 timeless catalog".to_owned())
 }
 
 fn measure_search(

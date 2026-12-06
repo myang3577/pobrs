@@ -19,11 +19,14 @@ pub(super) fn run_heatmap(state: &mut AppState, iterations: usize) -> Result<Wor
             .node_power_snapshot()
             .and_then(|snapshot| snapshot.compute_batch(stat, 0))
             .map_err(|err| err.to_string())?;
-        if batch
+        let result = batch
             .result(stat)
-            .is_none_or(|result| result.entries.is_empty())
-        {
-            return Err("heatmap returned no CombinedDps entries".to_owned());
+            .ok_or_else(|| "missing CombinedDps node power result".to_owned())?;
+        if candidates == 0 || result.entries.len() != candidates {
+            return Err(format!(
+                "heatmap evaluated {} of {candidates} CombinedDps candidates",
+                result.entries.len(),
+            ));
         }
         state.store_node_power(&batch);
         Ok(())

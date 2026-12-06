@@ -160,6 +160,23 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(&summary, out)
 }
 
+/// Replaces `path` atomically through a temporary file in the same directory so an existing
+/// read-only file owned by another user can still be replaced when the directory is writable.
+fn replace_file_atomic(path: &Path, text: &str) -> Result<(), String> {
+    let base = path
+        .file_name()
+        .ok_or_else(|| format!("target path {} has no file name", path.display()))?;
+    let mut temp_name = base.to_os_string();
+    temp_name.push(format!(".{}.tmp", std::process::id()));
+    let temp_path = path.with_file_name(temp_name);
+    let outcome = fs::write(&temp_path, text).and_then(|()| fs::rename(&temp_path, path));
+    if let Err(err) = outcome {
+        let _ = fs::remove_file(&temp_path);
+        return Err(format!("failed to write {}: {err}", path.display()));
+    }
+    Ok(())
+}
+
 /// Replaces one top-level table of a game data file, then validates the file.
 fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> Result<(), String> {
     let bytes = fs::read(data_path)
@@ -175,8 +192,7 @@ fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> 
     );
     let text = serde_json::to_string(&data)
         .map_err(|err| format!("failed to serialize game data: {err}"))?;
-    fs::write(data_path, text)
-        .map_err(|err| format!("failed to write {}: {err}", data_path.display()))?;
+    replace_file_atomic(data_path, &text)?;
     GameDataBundle::from_path(data_path).map(|_| ())
 }
 
@@ -223,4 +239,38 @@ fn main() -> ExitCode {
     };
     let _ = writeln!(io::stderr().lock(), "pob-data-gen error: {err}");
     ExitCode::FAILURE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replace_table_replaces_read_only_file_atomically() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = env::temp_dir().join(format!("pob-data-gen-atomic-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let target = dir.join("game-data-poe1.json");
+        fs::write(
+            &target,
+            serde_json::to_string(&json!({
+                "game": "poe1",
+                "upstream_commit": "test",
+                "bases": [],
+                "gems": [],
+                "skills": []
+            }))?,
+        )?;
+        let mut perms = fs::metadata(&target)?.permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&target, perms)?;
+
+        replace_table(&target, "uniques", &Vec::<serde_json::Value>::new())?;
+
+        let temp = target.with_file_name(format!("game-data-poe1.json.{}.tmp", std::process::id()));
+        assert!(!temp.exists());
+        assert!(fs::read_to_string(&target)?.contains("\"uniques\":[]"));
+        let _ = fs::remove_dir_all(&dir);
+        Ok(())
+    }
 }

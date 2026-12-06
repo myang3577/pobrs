@@ -11,7 +11,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const POE1_BUILD_XML: &str = r#"<PathOfBuilding>
   <Build level="80" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2,5"/></Tree>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1,2,5,2491"><Sockets><Socket nodeId="5" itemId="3"/></Sockets></Spec></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Doom Bite
@@ -22,6 +22,10 @@ Implicits: 0
     <Item id="2">Rarity: NORMAL
 Steel Ring
 Item Level: 82</Item>
+    <Item id="3">Rarity: RARE
+Cobalt Spark
+Cobalt Jewel
++10 to maximum Life</Item>
     <ItemSet id="1">
       <Slot name="Ring 1" itemId="1"/>
     </ItemSet>
@@ -205,8 +209,7 @@ fn poe1_affix_data() -> (Value, Value, Value) {
     (poe1_bases(), poe1_affixes(), poe1_clusters())
 }
 
-fn state_with_poe1_affixes() -> Result<DesktopState, Box<dyn std::error::Error>> {
-    let state = test_state();
+fn poe1_bundle_with_affixes() -> Result<pob_app::GameBundle, Box<dyn std::error::Error>> {
     let mut bundle = test_bundle_internal(Game::Poe1)?;
     let (bases, affixes, clusters) = poe1_affix_data();
     let mut raw = serde_json::to_value(&bundle.data)?;
@@ -214,13 +217,43 @@ fn state_with_poe1_affixes() -> Result<DesktopState, Box<dyn std::error::Error>>
     raw["item_affixes"] = affixes;
     raw["cluster_jewels"] = clusters;
     bundle.data = serde_json::from_value(raw)?;
-    state.lock()?.load_bundle(bundle);
+
+    let mut raw_tree = serde_json::to_value(&bundle.tree)?;
+    raw_tree["groups"][0]["nodes"]
+        .as_array_mut()
+        .ok_or("group nodes")?
+        .push(json!(28650));
+    let nodes = raw_tree["nodes"].as_array_mut().ok_or("tree nodes")?;
+    nodes.push(json!({
+        "id": 2491, "name": "Large Jewel Socket", "kind": "jewel_socket",
+        "ascendancy_name": null, "class_start_index": null, "group_id": 7,
+        "orbit": 1, "orbit_index": 1, "out_edges": [], "in_edges": [],
+        "stats": [], "grant_passive_points": 0
+    }));
+    nodes.push(json!({
+        "id": 28650, "name": "Position Proxy", "kind": "normal",
+        "ascendancy_name": null, "class_start_index": null, "group_id": 7,
+        "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
+        "stats": [], "grant_passive_points": 0
+    }));
+    bundle.tree = serde_json::from_value(raw_tree)?;
+    bundle
+        .trees
+        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+    Ok(bundle)
+}
+
+fn state_with_poe1_affixes() -> Result<DesktopState, Box<dyn std::error::Error>> {
+    let state = test_state();
+    state.lock()?.load_bundle(poe1_bundle_with_affixes()?);
     state.import_build(POE1_BUILD_XML)?;
     Ok(state)
 }
 
 fn state_with_poe2_affixes() -> Result<DesktopState, Box<dyn std::error::Error>> {
     let state = test_state();
+    // Load PoE 1 bundle too so PoE 2 cluster rejections prove the game check, not missing data.
+    state.lock()?.load_bundle(poe1_bundle_with_affixes()?);
     let mut bundle = test_bundle_internal(Game::Poe2)?;
     let mut raw = serde_json::to_value(&bundle.data)?;
     raw["bases"] = json!([
@@ -373,13 +406,11 @@ fn desktop_poe2_affix_pool_and_apply_work_and_reject_cluster_jewel_commands() ->
     )?;
     assert!(updated.items[0].raw.contains("+(40-49) to maximum Life"));
 
-    assert!(state.cluster_jewel_catalog().is_err());
-    assert!(
+    for rejected in [
+        state.cluster_jewel_catalog().map(|_| ()),
         state
             .cluster_jewel_affixes("Large Cluster Jewel", "affliction_physical_damage")
-            .is_err()
-    );
-    assert!(
+            .map(|_| ()),
         state
             .craft_cluster_jewel(&ClusterJewelCraftSpec {
                 base_name: "Large Cluster Jewel".to_owned(),
@@ -392,8 +423,10 @@ fn desktop_poe2_affix_pool_and_apply_work_and_reject_cluster_jewel_commands() ->
                 name: None,
                 equip_socket_node_id: None,
             })
-            .is_err()
-    );
+            .map(|_| ()),
+    ] {
+        assert!(rejected.is_err_and(|err| err.contains("Path of Exile 1")));
+    }
     Ok(())
 }
 
@@ -411,7 +444,7 @@ fn desktop_poe1_cluster_jewel_catalog_affixes_and_craft_work_with_socket_and_und
     assert_eq!(affixes.prefixes.len(), 1);
     assert_eq!(affixes.suffixes.len(), 1);
 
-    let crafted = state.craft_cluster_jewel(&ClusterJewelCraftSpec {
+    let spec = ClusterJewelCraftSpec {
         base_name: "Large Cluster Jewel".to_owned(),
         passive_count: 8,
         skill_id: "affliction_physical_damage".to_owned(),
@@ -421,6 +454,25 @@ fn desktop_poe1_cluster_jewel_catalog_affixes_and_craft_work_with_socket_and_und
         item_level: Some(84),
         name: Some("Dusk Shard".to_owned()),
         equip_socket_node_id: Some(5),
+    };
+    // Regular socket 5 is rejected and leaves its existing Cobalt Jewel and undo history intact.
+    assert!(
+        state
+            .craft_cluster_jewel(&spec)
+            .is_err_and(|err| err.contains("expansion socket"))
+    );
+    let unchanged = state.build_view()?.ok_or("missing build view")?;
+    assert!(!unchanged.session.can_undo);
+    assert!(
+        unchanged
+            .jewel_sockets
+            .iter()
+            .any(|s| s.node_id == 5 && s.item_id == Some(3))
+    );
+
+    let crafted = state.craft_cluster_jewel(&ClusterJewelCraftSpec {
+        equip_socket_node_id: Some(2491),
+        ..spec
     })?;
     let jewel = crafted
         .all_items
@@ -443,8 +495,9 @@ fn desktop_poe1_cluster_jewel_catalog_affixes_and_craft_work_with_socket_and_und
         crafted
             .jewel_sockets
             .iter()
-            .any(|socket| { socket.node_id == 5 && socket.item_id == Some(jewel.id) })
+            .any(|socket| socket.node_id == 2491 && socket.item_id == Some(jewel.id))
     );
+    assert_eq!(crafted.cluster_graph.nodes.len(), 8);
 
     let undone = state.undo_build()?;
     assert!(!undone.all_items.iter().any(|item| item.id == jewel.id));
@@ -452,8 +505,9 @@ fn desktop_poe1_cluster_jewel_catalog_affixes_and_craft_work_with_socket_and_und
         undone
             .jewel_sockets
             .iter()
-            .all(|socket| socket.item_id.is_none())
+            .any(|socket| socket.node_id == 2491 && socket.item_id.is_none())
     );
+    assert_eq!(undone.cluster_graph.nodes.len(), 0);
 
     assert!(
         state

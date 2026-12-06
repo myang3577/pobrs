@@ -21,8 +21,11 @@ pub(super) fn run_anoint(state: &mut AppState, iterations: usize) -> Result<Work
         if !result.used_recipe_filter {
             return Err("anoint recipes missing; regenerate the exported passive tree".to_owned());
         }
-        if result.entries.is_empty() {
-            return Err("anoint ranking returned no CombinedDps entries".to_owned());
+        if candidates == 0 || result.entries.len() != candidates {
+            return Err(format!(
+                "anoint ranking evaluated {} of {candidates} CombinedDps candidates",
+                result.entries.len(),
+            ));
         }
         state.store_anoint_ranking(&batch);
         Ok(())

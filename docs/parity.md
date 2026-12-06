@@ -122,17 +122,22 @@ timeless LUT files. Use `tools/data-gen/export_tree.sh` to refresh trees with mi
 - The timeless finder scans the same socket, Large radius, seed range, and single passive filter
   in both engines. The first pass starts with an empty LUT cache and includes reading the table
   and inflating it when compressed. Warm passes reuse the loaded LUT. The two rankings and
-  the warm seed scans report mean wall time across the measured passes.
+  the warm seed scans report mean wall time across the measured passes. LuaJIT runs a direct
+  `data.readLUT` integer-match loop (`tools/bench/bench_timeless.lua`), whereas `pobrs` times the
+  full desktop finder (`timeless_search_snapshot` and `run`, including build snapshot, radius
+  geometry, and top-50 stat-line formatting), which explains why warm Lethal Pride is `0.622x`.
 
 The results below use an Apple M5 Pro with 15 logical CPUs, five measured passes, and 50 sweep
 nodes per game. A speedup above 1x favors `pobrs`. The full-suite memory figures include the
 interactive workloads. The earlier suite ended after the sweep.
 
 **Before (`3cfe6d9`) and after.** The earlier PoE 1 sweep took 9.36 ms/node for full `pobrs`
-recalculation and 2.52 ms/node for the LuaJIT preview. The current run records the same full
-recalculation metric at 3.6430 ms/node and the `EvalCache`-backed desktop hover at 3.5990 ms/node.
-The current LuaJIT preview took 2.7907 ms/node. The suite now measures the parallel node power,
-anoint and instill rankings, and timeless seed searches.
+recalculation and 2.52 ms/node for the LuaJIT preview. Earlier engine work brought the same full
+recalculation metric down to 3.6430 ms/node, while `EvalCache` removes the duplicate baseline
+evaluation inside `preview_node_toggle` (which previously ran two calculations per hover), giving
+3.5990 ms/node for the `EvalCache`-backed desktop hover. The current LuaJIT preview took
+2.7907 ms/node. The suite now measures the parallel node power, anoint and instill rankings, and
+timeless seed searches.
 
 ### PoE 1
 

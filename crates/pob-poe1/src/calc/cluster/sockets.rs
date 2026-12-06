@@ -377,6 +377,13 @@ pub fn is_child_expansion_socket(id: u32) -> bool {
     expansion_socket(id).is_some_and(|socket| socket.parent != 0)
 }
 
+/// Returns the maximum cluster jewel size index (`0` = Small, `1` = Medium, `2` = Large) accepted
+/// by expansion socket `id`, or `None` when `id` is not an expansion jewel socket.
+#[must_use]
+pub fn expansion_socket_max_size(id: u32) -> Option<u32> {
+    expansion_socket(id).map(|socket| socket.size)
+}
+
 /// Returns the offset in cluster template slots for this proxy and jewel size.
 pub(super) fn orbit_offset(proxy: u32, size_index: usize) -> Option<u32> {
     let index = ORBIT_OFFSETS

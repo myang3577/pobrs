@@ -18,7 +18,8 @@ const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synt
     [--markdown <file>] [--fail-under <percent>] \
     | diff --corpus <dir> --data <dir> --build <build_id> [--game poe1|poe2] [--filter <substring>] [--synthetic] \
     | bench --corpus <dir> --data <dir> [--game poe1|poe2|all] [--iterations <N>] [--sweep-nodes <M>] \
-    [--include-synthetic] [--interactive] [--node-power] +    [--power-stat dps|combined_dps|full_dps|life|es|ehp]]";
+    [--include-synthetic] [--interactive] [--node-power] \
+    [--power-stat dps|combined_dps|full_dps|life|es|ehp]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]

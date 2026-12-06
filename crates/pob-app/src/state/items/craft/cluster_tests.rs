@@ -2,9 +2,11 @@
 
 use pob_core::Game;
 use pob_data_gen::tree::NodeKind;
+use pob_poe1::calc::cluster_subgraphs;
 use serde_json::{Value, json};
 
 use super::tests::TestResult;
+use crate::evaluate::active_spec;
 use crate::state::passive::cluster_tests::{CLUSTER_XML, cluster_bundle, mounted_entrance};
 use crate::{
     AffixType, AppError, AppState, ClusterJewelCraftSpec, evaluate_build,
@@ -75,7 +77,10 @@ fn cluster_game_data() -> (Value, Value) {
     (clusters, affixes)
 }
 
-fn state_with_cluster_tree() -> Result<AppState, Box<dyn std::error::Error>> {
+fn cluster_bundle_with_nodes(
+    extra_group_nodes: &[u32],
+    extra_nodes: Vec<Value>,
+) -> Result<crate::GameBundle, Box<dyn std::error::Error>> {
     let mut bundle = cluster_bundle()?;
     let (clusters, affixes) = cluster_game_data();
     let mut raw_data = serde_json::to_value(&bundle.data)?;
@@ -83,30 +88,61 @@ fn state_with_cluster_tree() -> Result<AppState, Box<dyn std::error::Error>> {
     raw_data["item_affixes"] = affixes;
     bundle.data = serde_json::from_value(raw_data)?;
 
-    // Add the two cluster notables to the passive tree so allocating them applies their stats.
     let mut raw_tree = serde_json::to_value(&bundle.tree)?;
-    let nodes = raw_tree["nodes"].as_array_mut().ok_or("nodes array")?;
-    nodes.push(json!({
-        "id": 9001, "name": "Force Multiplier", "kind": "notable",
-        "stats": ["+100 to maximum Life"], "out_edges": [], "in_edges": [],
-        "grant_passive_points": 0
-    }));
-    nodes.push(json!({
-        "id": 9002, "name": "Grim Oath", "kind": "notable",
-        "stats": ["+50 to maximum Life"], "out_edges": [], "in_edges": [],
-        "grant_passive_points": 0
-    }));
+    let group_nodes = raw_tree["groups"][0]["nodes"]
+        .as_array_mut()
+        .ok_or("group nodes")?;
+    for &id in extra_group_nodes {
+        group_nodes.push(json!(id));
+    }
+    raw_tree["nodes"]
+        .as_array_mut()
+        .ok_or("nodes array")?
+        .extend(extra_nodes);
     bundle.tree = serde_json::from_value(raw_tree)?;
     bundle
         .trees
         .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+    Ok(bundle)
+}
 
+fn state_with_cluster_tree() -> Result<AppState, Box<dyn std::error::Error>> {
+    // Add the two cluster notables to the passive tree so allocating them applies their stats.
+    let bundle = cluster_bundle_with_nodes(
+        &[],
+        vec![
+            json!({
+                "id": 9001, "name": "Force Multiplier", "kind": "notable",
+                "stats": ["+100 to maximum Life"], "out_edges": [], "in_edges": [],
+                "grant_passive_points": 0
+            }),
+            json!({
+                "id": 9002, "name": "Grim Oath", "kind": "notable",
+                "stats": ["+50 to maximum Life"], "out_edges": [], "in_edges": [],
+                "grant_passive_points": 0
+            }),
+        ],
+    )?;
     let mut state = AppState::new();
     state.load_bundle(bundle);
     // Start with socket 2491 allocated and empty.
     let empty_socket_xml = CLUSTER_XML.replace("<Socket nodeId=\"2491\" itemId=\"1\"/>", "");
     state.import_build(&empty_socket_xml)?;
     Ok(state)
+}
+
+fn large_cluster_spec(equip_socket_node_id: Option<u32>) -> ClusterJewelCraftSpec {
+    ClusterJewelCraftSpec {
+        base_name: "Large Cluster Jewel".to_owned(),
+        passive_count: 8,
+        skill_id: "affliction_physical_damage".to_owned(),
+        notables: Vec::new(),
+        extra_affix_ids: Vec::new(),
+        sockets: Some(2),
+        item_level: None,
+        name: None,
+        equip_socket_node_id,
+    }
 }
 
 #[test]
@@ -238,17 +274,7 @@ fn craft_cluster_jewel_sockets_expands_subgraph_grants_stats_and_undoes() -> Tes
 #[test]
 fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult {
     let mut state = state_with_cluster_tree()?;
-    let base_spec = ClusterJewelCraftSpec {
-        base_name: "Large Cluster Jewel".to_owned(),
-        passive_count: 8,
-        skill_id: "affliction_physical_damage".to_owned(),
-        notables: Vec::new(),
-        extra_affix_ids: Vec::new(),
-        sockets: Some(2),
-        item_level: None,
-        name: None,
-        equip_socket_node_id: None,
-    };
+    let base_spec = large_cluster_spec(None);
 
     // Out-of-range passive count.
     let mut bad_nodes = base_spec.clone();
@@ -340,5 +366,108 @@ fn craft_cluster_jewel_defaults_sockets_to_canonical_max_sockets() -> TestResult
     assert!(!text_of(small_id)?.contains("Jewel Socket"));
     assert!(text_of(medium_id)?.contains("{enchant}1 Added Passive Skill is a Jewel Socket"));
     assert!(text_of(large_id)?.contains("{enchant}2 Added Passive Skills are Jewel Sockets"));
+    Ok(())
+}
+
+fn state_with_destination_sockets() -> Result<AppState, Box<dyn std::error::Error>> {
+    let bundle = cluster_bundle_with_nodes(
+        &[37898],
+        vec![
+            json!({
+                "id": 5, "name": "Basic Jewel Socket", "kind": "jewel_socket",
+                "group_id": 7, "orbit": 1, "orbit_index": 1,
+                "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
+            }),
+            json!({
+                "id": 37898, "name": "Medium Position Proxy", "kind": "normal",
+                "group_id": 7, "orbit": null, "orbit_index": null,
+                "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
+            }),
+        ],
+    )?;
+    let xml = "\
+<PathOfBuilding><Build level=\"40\" className=\"Marauder\"/>\
+<Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2,5,2491,10532\">\
+<Sockets><Socket nodeId=\"5\" itemId=\"1\"/><Socket nodeId=\"10532\" itemId=\"2\"/></Sockets>\
+</Spec></Tree>\
+<Items activeItemSet=\"1\">\
+<Item id=\"1\">Rarity: RARE\nBase Eye\nCobalt Jewel\n+10 to maximum Life</Item>\
+<Item id=\"2\">Rarity: RARE\nInner Eye\nCrimson Jewel\n+10 to Strength</Item>\
+<ItemSet id=\"1\"/></Items></PathOfBuilding>";
+    let mut state = AppState::new();
+    state.load_bundle(bundle);
+    state.import_build(xml)?;
+    Ok(state)
+}
+
+#[test]
+fn craft_cluster_jewel_validates_destination_socket_compatibility() -> TestResult {
+    let mut state = state_with_destination_sockets()?;
+
+    let err = state.craft_cluster_jewel(&large_cluster_spec(Some(5)));
+    assert!(matches!(err, Err(AppError::InvalidInput(ref msg)) if msg.contains("expansion")));
+    let doc = state.active_build().ok_or("missing build")?;
+    assert_eq!(doc.items.len(), 2);
+    assert_eq!(active_spec(doc).and_then(|s| s.sockets.get(&5)), Some(&1));
+    assert!(!state.can_undo(), "rejected craft must not push undo");
+
+    // Unmounted child Medium socket is rejected before parent Large cluster mounts it.
+    let medium = ClusterJewelCraftSpec {
+        base_name: "Medium Cluster Jewel".to_owned(),
+        passive_count: 5,
+        skill_id: "affliction_area_damage".to_owned(),
+        sockets: Some(1),
+        equip_socket_node_id: Some(10532),
+        ..large_cluster_spec(None)
+    };
+    assert!(matches!(
+        state.craft_cluster_jewel(&medium),
+        Err(AppError::InvalidInput(ref msg)) if msg.contains("not mounted")
+    ));
+    assert!(!state.can_undo());
+
+    // Valid outer Large socket mounts the Large cluster subgraph (including child socket 10532).
+    let large_id = state.craft_cluster_jewel(&large_cluster_spec(Some(2491)))?;
+    let doc = state.active_build().ok_or("missing build")?;
+    assert_eq!(
+        active_spec(doc).and_then(|s| s.sockets.get(&2491)),
+        Some(&large_id)
+    );
+    assert_eq!(
+        cluster_subgraphs(doc, state.active_tree().ok_or("missing tree")?)
+            .nodes
+            .len(),
+        8
+    );
+
+    // Large cluster does not fit in mounted child Medium socket 10532; existing jewel & undo stay.
+    let err = state.craft_cluster_jewel(&large_cluster_spec(Some(10532)));
+    assert!(matches!(
+        err,
+        Err(AppError::InvalidInput(ref msg)) if msg.contains("Medium expansion socket 10532")
+    ));
+    let doc = state.active_build().ok_or("missing build")?;
+    assert_eq!(doc.items.len(), 3);
+    assert_eq!(
+        active_spec(doc).and_then(|s| s.sockets.get(&10532)),
+        Some(&2)
+    );
+    state.undo()?;
+    assert!(!state.can_undo());
+    state.redo()?;
+
+    // Medium cluster fits in mounted child Medium socket 10532 and mounts its nested subgraph.
+    let medium_id = state.craft_cluster_jewel(&medium)?;
+    let doc = state.active_build().ok_or("missing build")?;
+    assert_eq!(
+        active_spec(doc).and_then(|s| s.sockets.get(&10532)),
+        Some(&medium_id)
+    );
+    assert_eq!(
+        cluster_subgraphs(doc, state.active_tree().ok_or("missing tree")?)
+            .nodes
+            .len(),
+        13
+    );
     Ok(())
 }

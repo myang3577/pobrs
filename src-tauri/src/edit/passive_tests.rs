@@ -241,7 +241,9 @@ impl Drop for TimelessTableDir {
     }
 }
 
-fn timeless_desktop() -> Result<(DesktopState, TimelessTableDir), Box<dyn std::error::Error>> {
+fn timeless_desktop(
+    name: &str,
+) -> Result<(DesktopState, TimelessTableDir), Box<dyn std::error::Error>> {
     let mut bundle = positioned_bundle()?;
     bundle.data.legion = LegionData {
         nodes: vec![LegionNodeDef {
@@ -263,9 +265,10 @@ fn timeless_desktop() -> Result<(DesktopState, TimelessTableDir), Box<dyn std::e
         }],
         local_to_global: vec![vec![], vec![[0, 337]]],
     };
-    let dir = TimelessTableDir(
-        std::env::temp_dir().join(format!("pobrs-desktop-timeless-{}", std::process::id())),
-    );
+    let dir = TimelessTableDir(std::env::temp_dir().join(format!(
+        "pobrs-desktop-timeless-{}-{name}",
+        std::process::id()
+    )));
     fs::create_dir_all(&dir.0)?;
     let mut table = vec![1_u8; LETHAL_PRIDE_TABLE_SIZE];
     table[500] = 0;
@@ -308,7 +311,7 @@ fn timeless_apply() -> ApplyTimelessSeedRequest {
 
 #[test]
 fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
-    let (desktop, _dir) = timeless_desktop()?;
+    let (desktop, _dir) = timeless_desktop("catalog-search")?;
     let catalog = desktop.timeless_finder_catalog(2)?;
     assert_eq!(catalog.jewel_types.len(), 11);
     assert_eq!(catalog.jewel_types[1].name, "Lethal Pride");
