@@ -18,14 +18,17 @@ fn requirement_type(attribute: &str) -> Option<&'static str> {
 
 /// Adds what a gem level line can match on the gem itself (`calcLib.gemIsType`,
 /// `CalcTools.lua:136`): the keyword of each gem tag, such as the `spell` tag of Spell Totem, and
-/// the pseudo skill types of the attributes the gem requires. Upstream matches a requirement
-/// when its weight is above 1.
+/// the skill type of each `melee`, `projectile`, and `area` gem tag, and the pseudo skill types of
+/// the attributes the gem requires. Upstream matches a requirement when its weight is above 1.
 pub(crate) fn with_gem_types(mut cfg: EvalConfig, gem: Option<&GemDef>) -> EvalConfig {
     let Some(gem) = gem else {
         return cfg;
     };
     for keyword in gem.tags.iter().filter_map(|tag| level_keyword(tag)) {
         cfg.keyword_flags |= keyword;
+    }
+    for name in gem.tags.iter().filter_map(|tag| level_skill_type(tag)) {
+        cfg.skill_types.insert(skill_type_id(name));
     }
     let weights = [
         (gem.req_str, "strength"),
@@ -150,11 +153,20 @@ mod tests {
     use super::*;
 
     fn gem(req_str: u32, req_dex: u32, req_int: u32) -> Result<GemDef, String> {
+        gem_with_tags(req_str, req_dex, req_int, &[])
+    }
+
+    fn gem_with_tags(
+        req_str: u32,
+        req_dex: u32,
+        req_int: u32,
+        tags: &[&str],
+    ) -> Result<GemDef, String> {
         serde_json::from_value(serde_json::json!({
             "additional_granted_effect_ids": [], "granted_effect_id": "G", "id": "G",
             "is_support": false, "name": "G", "natural_max_level": 20,
             "req_str": req_str, "req_dex": req_dex, "req_int": req_int,
-            "secondary_granted_effect_id": null, "tags": []
+            "secondary_granted_effect_id": null, "tags": tags
         }))
         .map_err(|e| e.to_string())
     }
@@ -173,6 +185,19 @@ mod tests {
                 .skill_types
                 .is_empty()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn gem_tags_add_the_skill_types_of_level_groups() -> Result<(), String> {
+        let def = gem_with_tags(0, 0, 0, &["melee", "projectile", "area", "spell"])?;
+        let cfg = with_gem_types(EvalConfig::default(), Some(&def));
+        for name in ["Melee", "Projectile", "Area"] {
+            assert!(cfg.skill_types.contains(&skill_type_id(name)), "{name}");
+        }
+        assert!(cfg.keyword_flags.contains(KeywordFlags::SPELL));
+        let plain = with_gem_types(EvalConfig::default(), Some(&gem(0, 0, 0)?));
+        assert!(plain.skill_types.is_empty());
         Ok(())
     }
 }

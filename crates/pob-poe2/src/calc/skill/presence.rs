@@ -63,13 +63,13 @@ pub(in crate::calc) fn collect_minion_limits(
                 * skill_db.more(&[name], cfg);
             scaled * skill_db.more(&["ActiveMinionLimit"], cfg)
         };
-        // `CalcPerform.lua:1343-1349`: the unscoped base sum is published before the limit, and
-        // the first skill of the type counts the published value.
+        // `CalcPerform.lua:1347-1359`: the unscoped base sum is published before the limit, and
+        // the first skill of the type counts the published value, which is never negative.
         let unscoped_base = skill_db.sum(ModType::Base, &[name], &EvalConfig::default());
         let first = limit.floor().max(unscoped_base);
         let shown = limits.output.entry(name).or_insert(0.0);
         *shown = shown.max(first);
-        limits.counted.entry(name).or_insert(first);
+        limits.counted.entry(name).or_insert(*shown);
     }
 }
 
@@ -183,6 +183,14 @@ mod tests {
         )];
         let limits = limits_of(&high, &base);
         assert_eq!(limits.counted.get("ActiveRagingSpiritLimit"), Some(&14.0));
+    }
+
+    #[test]
+    fn a_negative_limit_counts_as_zero() {
+        let negative = [Mod::number("ActiveZombieLimit", ModType::Base, -2.0)];
+        let limits = limits_of(&[], &negative);
+        assert_eq!(limits.counted.get("ActiveZombieLimit"), Some(&0.0));
+        assert_eq!(limits.output.get("ActiveZombieLimit"), Some(&0.0));
     }
 
     #[test]
