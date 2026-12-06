@@ -154,8 +154,8 @@ pub(in crate::calc) fn capture_movement(b: &mut StatBreakdown, env: &Env) {
         let cfg = EvalConfig::default();
         b.add_base("MovementSpeed", 1.0, "Base");
         b.add_scaled(&env.db, &["MovementSpeed"], &cfg);
-        b.add_query(&env.db, ModType::Override, &["MovementSpeed"], &cfg);
         if b.stat_key == "EffectiveMovementSpeedMod" {
+            b.add_entries(&env.db, ModType::Override, &["MovementSpeed"], &cfg);
             b.add_entries(
                 &env.db,
                 ModType::Inc,
@@ -168,6 +168,8 @@ pub(in crate::calc) fn capture_movement(b: &mut StatBreakdown, env: &Env) {
                 &["MinimumActionSpeed", "MaximumActionSpeedReduction"],
                 &cfg,
             );
+        } else {
+            b.add_query(&env.db, ModType::Override, &["MovementSpeed"], &cfg);
         }
     }
 }
@@ -175,7 +177,8 @@ pub(in crate::calc) fn capture_movement(b: &mut StatBreakdown, env: &Env) {
 pub(in crate::calc) fn capture_spell_block(
     b: &mut StatBreakdown,
     env: &Env,
-    (attack, cap, disabled): (f64, f64, bool),
+    doc: &BuildDocument,
+    (attack, attack_cap, cap, disabled): (f64, f64, f64, bool),
 ) {
     let cfg = EvalConfig::default();
     let db = &env.db;
@@ -186,7 +189,12 @@ pub(in crate::calc) fn capture_spell_block(
     if db.flag(&["MaxSpellBlockIfNotBlockedRecently"], &cfg) {
         b.add_components(&[("Spell block set to its cap", cap, Percent)]);
     } else if db.flag(&["SpellBlockChanceIsBlockChance"], &cfg) {
-        b.add_components(&[("Inherited attack block chance", attack, Percent)]);
+        capture_block(b, env, doc);
+        b.add_components(&[
+            ("Inherited attack block chance", attack, Percent),
+            ("Attack block cap", attack_cap, Percent),
+        ]);
+        return;
     } else {
         b.add_query(db, ModType::Base, &["SpellBlockChance"], &cfg);
         b.add_scale(db, &["BlockChance"], &cfg, true);
@@ -235,7 +243,10 @@ pub(in crate::calc) fn capture_physical_reduction(
     b.add_entries(
         &env.db,
         ModType::Base,
-        &["ArmourAppliesToPhysicalDamageTaken"],
+        &[
+            "PhysicalDamageReductionWhenHit",
+            "ArmourAppliesToPhysicalDamageTaken",
+        ],
         &cfg,
     );
     b.add_entries(
@@ -256,7 +267,7 @@ pub(in crate::calc) fn capture_physical_reduction(
         .db
         .flag(&["SelfIgnoreBasePhysicalDamageReduction"], &cfg)
     {
-        b.add_components(&[("Physical reduction disabled", 0.0, Percent)]);
+        b.add_components(&[("Base physical reduction disabled", 0.0, Percent)]);
     }
 }
 

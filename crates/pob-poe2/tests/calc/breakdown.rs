@@ -358,6 +358,7 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
         "min_phys",
         "max_phys",
         "bleed_chance",
+        "bleed_faster",
         "poison_chance",
     ];
     let effects = stats.map(|key| json!({"key": key, "value": 100.0}));
@@ -369,6 +370,7 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
         &json!(effects),
         &json!({
             "bleed_chance": map_entry("BleedChance", "BASE", None, 0),
+            "bleed_faster": map_entry("BleedFaster", "INC", None, 0),
             "poison_chance": map_entry("PoisonChance", "BASE", None, 0),
         }),
     );
@@ -405,6 +407,108 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
         let b = required_breakdown(&build, &input, key)?;
         assert_eq!(result.output.number(key), Some(b.final_value), "{key}");
         assert!(!b.components.is_empty(), "{key}");
+        if key == "BleedDPS" {
+            assert!(
+                b.entries
+                    .iter()
+                    .any(|row| row.mod_name == "BleedFaster" && row.mod_type == ModType::Inc)
+            );
+        }
     }
+    Ok(())
+}
+
+#[test]
+fn physical_reduction_breakdown_uses_the_when_hit_inputs() -> TestResult {
+    let mut ignore = global_mod_skill(
+        "IgnoreBaseReduction",
+        &["Spell"],
+        ("ignore_base", 1.0),
+        ("SelfIgnoreBasePhysicalDamageReduction", "FLAG", None),
+        ("Buff", "Ignore Base Reduction"),
+    );
+    ignore["stat_sets"][0]["stat_map"]["ignore_base"]["mods"][0]["value"] = json!(true);
+    let data = data_with_skill(ignore)?;
+    let tree = tree()?;
+    let constants = standard_constants()?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: Some(&constants),
+    };
+    let mut doc = build(
+        1,
+        "1",
+        "",
+        "",
+        r#"
+        <Input name="enemyPhysicalDamage" number="100"/>
+        <Input name="enemyPhysicalOverwhelm" number="7"/>
+        <Input name="enemyCritChance" number="0"/>
+        <Input name="customMods" string="+1000 to Armour&#10;10% additional Physical Damage Reduction from Hits"/>
+    "#,
+    )?;
+    for (ignore, expected_base) in [(false, 10.0), (true, 0.0)] {
+        if ignore {
+            set_skill(&mut doc, "IgnoreBaseReduction", true)?;
+        }
+        let b = required_breakdown(&doc, &input, "PhysicalDamageReduction")?;
+        let component = |label| {
+            b.components
+                .iter()
+                .find(|row| row.label == label)
+                .map(|row| row.value)
+        };
+        assert_eq!(component("Additional reduction"), Some(expected_base));
+        assert_eq!(component("Enemy overwhelm"), Some(7.0));
+        assert_eq!(component("Armour reduction"), Some(50.0));
+        assert_eq!(component("Damage reduction cap"), Some(90.0));
+        assert_eq!(
+            component("Base physical reduction disabled"),
+            ignore.then_some(0.0)
+        );
+        assert!((b.final_value - (50.0 + expected_base - 7.0)).abs() < 1e-9);
+        assert!(
+            b.entries
+                .iter()
+                .any(|row| row.mod_name == "PhysicalDamageReductionWhenHit"
+                    && row.mod_type == ModType::Base)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn effective_movement_speed_uses_the_override_before_action_speed() -> TestResult {
+    let speed = global_mod_skill(
+        "FixedMovementSpeed",
+        &["Spell"],
+        ("fixed_speed", 1.5),
+        ("MovementSpeed", "OVERRIDE", Some(1.5)),
+        ("Buff", "Fixed Movement Speed"),
+    );
+    let data = data_with_skill(speed)?;
+    let tree = tree()?;
+    let config = r#"<Input name="customMods" string="20% increased Action Speed"/>"#;
+    let mut doc = build(1, "1", "", "", config)?;
+    set_skill(&mut doc, "FixedMovementSpeed", true)?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let movement = required_breakdown(&doc, &input, "MovementSpeedMod")?;
+    let effective = required_breakdown(&doc, &input, "EffectiveMovementSpeedMod")?;
+    assert_eq!(movement.override_value, Some(1.5));
+    assert_eq!(effective.override_value, None);
+    assert!((effective.final_value - 1.8).abs() < 1e-9);
+    assert!(
+        effective
+            .entries
+            .iter()
+            .any(|row| row.mod_name == "MovementSpeed"
+                && row.mod_type == ModType::Override
+                && !row.primary)
+    );
     Ok(())
 }

@@ -87,27 +87,28 @@ pub(in crate::calc) fn capture_defence(
             b.add_query(db, ModType::Override, &[key], &cfg);
         }
         ("MovementSpeedMod" | "EffectiveMovementSpeedMod", DefenceStage::Movement) => {
-            let names = &["MovementSpeed"];
-            b.add_base(names[0], 1.0, "Base");
-            b.add_query(db, ModType::Inc, names, &cfg);
-            b.add_query(db, ModType::More, names, &cfg);
-            b.add_query(db, ModType::Override, names, &cfg);
-            capture_action_speed(b, db, &cfg);
+            capture_movement(b, db, &cfg);
         }
         _ => {}
     }
 }
 
-fn capture_action_speed(b: &mut StatBreakdown, db: &dyn ModStore, cfg: &EvalConfig) {
-    if b.stat_key == "EffectiveMovementSpeedMod" {
-        b.add_entries(
-            db,
-            ModType::Inc,
-            &["ActionSpeed", "TemporalChainsActionSpeed"],
-            cfg,
-        );
-        b.add_entries(db, ModType::Max, &["MinimumActionSpeed"], cfg);
+fn capture_movement(b: &mut StatBreakdown, db: &dyn ModStore, cfg: &EvalConfig) {
+    let names = &["MovementSpeed"];
+    b.add_base(names[0], 1.0, "Base");
+    b.add_scale(db, names, cfg, true);
+    if b.stat_key == "MovementSpeedMod" {
+        b.add_query(db, ModType::Override, names, cfg);
+        return;
     }
+    b.add_entries(db, ModType::Override, names, cfg);
+    b.add_entries(
+        db,
+        ModType::Inc,
+        &["ActionSpeed", "TemporalChainsActionSpeed"],
+        cfg,
+    );
+    b.add_entries(db, ModType::Max, &["MinimumActionSpeed"], cfg);
 }
 
 fn attack_block(b: &mut StatBreakdown, env: &setup::Env<'_>, cfg: &EvalConfig) {
@@ -162,7 +163,7 @@ pub(in crate::calc) fn capture_physical_reduction(
     let cfg = EvalConfig::default();
     let names = &["PhysicalDamageReduction"];
     b.add_query(&env.db, ModType::Base, names, &cfg);
-    b.add_query(&env.db, ModType::Override, names, &cfg);
+    b.add_entries(&env.db, ModType::Override, names, &cfg);
     b.add_entries(
         &env.db,
         ModType::Base,

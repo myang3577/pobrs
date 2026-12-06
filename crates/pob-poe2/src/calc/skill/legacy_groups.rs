@@ -21,7 +21,9 @@ impl AdoptedLegacyGroups {
 
     pub(in crate::calc) fn align_full_dps_rows(&self, rows: &mut [FullDpsSkillRow]) {
         for row in rows {
-            row.group_index = self.original_indices[row.group_index];
+            if let Some(&original) = self.original_indices.get(row.group_index) {
+                row.group_index = original;
+            }
         }
     }
 
@@ -124,8 +126,12 @@ pub(in crate::calc) fn with_adopted_legacy_groups(
         let Some(granted) = groups.get(granted_index) else {
             break;
         };
-        let is_item_group = granted.slot.is_some()
-            && granted
+        let original_index = result.as_ref().map_or(granted_index, |adopted| {
+            adopted.original_indices[granted_index]
+        });
+        let original = &doc.skill_sets[set_index].groups[original_index];
+        let is_item_group = original.slot.is_some()
+            && original
                 .source
                 .as_deref()
                 .is_some_and(|source| source.starts_with("Item:"));
@@ -170,6 +176,7 @@ fn merge_granted_group(legacy: &mut SkillGroup, granted: &SkillGroup) {
 
 #[cfg(test)]
 mod tests {
+    use pob_core::FullDpsSkillRow;
     use pob_core::build_xml::BuildDocument;
     use pob_data_gen::game_data::GameDataBundle;
 
@@ -225,6 +232,33 @@ mod tests {
         assert_eq!(adopted.map_group_index(0), (0, false));
         assert_eq!(adopted.map_group_index(1), (0, true));
         assert_eq!(adopted.map_group_index(2), (1, false));
+        Ok(())
+    }
+
+    #[test]
+    fn granted_group_adopts_only_the_first_matching_plain_group() -> Result<(), String> {
+        let xml = r#"<PathOfBuilding2><Build/><Skills><SkillSet id="1">
+            <Skill enabled="true" slot="Weapon 1" source="Item:1:Staff">
+                <Gem skillId="SigilOfPowerPlayer" level="14"/>
+            </Skill>
+            <Skill enabled="true"><Gem skillId="SigilOfPowerPlayer" level="14"/>
+                <Gem skillId="SupportA" level="1"/></Skill>
+            <Skill enabled="true"><Gem skillId="SigilOfPowerPlayer" level="14"/>
+                <Gem skillId="SupportB" level="1"/></Skill>
+        </SkillSet></Skills></PathOfBuilding2>"#;
+        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        let adopted = with_adopted_legacy_groups(&doc, &data(20)?).ok_or("no group adopted")?;
+        let groups = &adopted.doc.skill_sets[0].groups;
+        assert_eq!(groups.len(), 2);
+        assert_eq!(adopted.map_group_index(0), (0, true));
+        assert_eq!(adopted.map_group_index(1), (0, false));
+        assert_eq!(adopted.map_group_index(2), (1, false));
+        assert_eq!(groups[0].gems[1].skill_id.as_deref(), Some("SupportA"));
+        assert_eq!(groups[1].gems[1].skill_id.as_deref(), Some("SupportB"));
+
+        let mut rows = [0, 1, 3].map(|index| FullDpsSkillRow::new(index, "Sigil", "Sigil", 1.0));
+        adopted.align_full_dps_rows(&mut rows);
+        assert_eq!(rows.map(|row| row.group_index), [1, 2, 3]);
         Ok(())
     }
 

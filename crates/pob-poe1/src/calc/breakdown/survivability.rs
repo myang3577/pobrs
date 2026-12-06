@@ -11,7 +11,15 @@ pub(in crate::calc) fn capture_regen(
 ) {
     let cfg = EvalConfig::default();
     let regen = b.stat_key.clone();
-    b.add_scaled(db, &[&regen], &cfg);
+    let names = &[regen.as_str()];
+    b.add_query(db, ModType::Base, names, &cfg);
+    b.add_query(db, ModType::More, names, &cfg);
+    if inc.total_cmp(&db.sum(ModType::Inc, names, &cfg)).is_eq() {
+        b.add_query(db, ModType::Inc, names, &cfg);
+    } else {
+        b.add_entries(db, ModType::Inc, names, &cfg);
+        b.inc_total = inc;
+    }
     b.add_entries(db, ModType::Base, &[&format!("{regen}Percent")], &cfg);
     b.add_scaling_entries(db, &[&regen.replace("Regen", "RecoveryRate")], &cfg);
     b.add_regen_components(pool, flat, percent, inc, more);
@@ -25,7 +33,7 @@ pub(in crate::calc) fn capture_recharge(
 ) {
     let cfg = EvalConfig::default();
     b.add_scale(db, &["EnergyShieldRecharge"], &cfg, true);
-    b.add_query(db, ModType::Override, &["EnergyShieldRecharge"], &cfg);
+    b.add_entries(db, ModType::Override, &["EnergyShieldRecharge"], &cfg);
     b.add_scaling_entries(db, &[&b.stat_key.replace("Recharge", "RecoveryRate")], &cfg);
     b.add_components(&[
         ("Resource pool", pool, Number),

@@ -1,5 +1,7 @@
 //! Mirage Archer DPS calculation (`CalcMirages.lua:60-119`, `CalcOffence.lua:6271-6322`).
 
+use pob_core::BreakdownUnit::PerSecond;
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::super::ailments::AilmentSummary;
@@ -82,6 +84,7 @@ pub(in super::super) fn apply(
     summary: &mut AilmentSummary,
     show_avg: bool,
     out: &mut Poe1CalcOutput,
+    mut breakdown: Option<&mut StatBreakdown>,
 ) -> f64 {
     let count = mirage.count;
     let mut mirage_dps = mirage.total_dps * count;
@@ -93,11 +96,13 @@ pub(in super::super) fn apply(
     if mirage.summary.ignite_dps > summary.ignite_dps {
         mirage_dps += mirage.summary.ignite_dps;
         out.set("IgniteDPS", 0.0);
+        clear_replaced_ailment(breakdown.as_deref_mut(), "IgniteDPS");
         summary.ignite_dps = 0.0;
     }
     if mirage.summary.bleed_dps > summary.bleed_dps {
         mirage_dps += mirage.summary.bleed_dps;
         out.set("BleedDPS", 0.0);
+        clear_replaced_ailment(breakdown, "BleedDPS");
         summary.bleed_dps = 0.0;
     }
     if mirage.poison_dps > 0.0 {
@@ -130,4 +135,43 @@ pub(in super::super) fn apply(
     out.set("CullingDPS", plain * (best_cull - 1.0));
     out.set("CombinedDPS", plain * best_cull);
     combined_add
+}
+
+fn clear_replaced_ailment(breakdown: Option<&mut StatBreakdown>, stat: &str) {
+    if let Some(b) = breakdown.filter(|b| b.stat_key == stat) {
+        b.components.clear();
+        b.entries.clear();
+        b.add_components(&[("Ailment counted in Mirage DPS", 0.0, PerSecond)]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AilmentSummary, MirageSummary, PerSecond, Poe1CalcOutput, StatBreakdown, apply};
+
+    #[test]
+    fn stronger_mirage_ailment_replaces_player_components() {
+        let mirage = MirageSummary {
+            summary: AilmentSummary {
+                ignite_dps: 30.0,
+                bleed_dps: 40.0,
+                ..AilmentSummary::default()
+            },
+            ..MirageSummary::default()
+        };
+        for stat in ["IgniteDPS", "BleedDPS"] {
+            let mut summary = AilmentSummary {
+                ignite_dps: 10.0,
+                bleed_dps: 20.0,
+                ..AilmentSummary::default()
+            };
+            let mut out = Poe1CalcOutput::default();
+            let mut b = StatBreakdown::new(stat);
+            b.add_components(&[("Base ailment DPS", 10.0, PerSecond)]);
+            apply(&mirage, 0.0, &mut summary, false, &mut out, Some(&mut b));
+            assert_eq!(out.stats.get(stat), Some(&0.0));
+            assert_eq!(b.components.len(), 1);
+            assert_eq!(b.components[0].label, "Ailment counted in Mirage DPS");
+        }
+    }
 }

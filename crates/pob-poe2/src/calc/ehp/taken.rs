@@ -1,8 +1,10 @@
 //! Per-damage-type enemy damage and taken-hit outputs (`CalcDefence.lua:2258-2665`).
 
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::{TYPE_COUNT, TYPE_NAMES, armour_reduction, cfg, is_ele, number};
+use crate::calc::breakdown::defence as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -372,13 +374,16 @@ struct Reduction {
 }
 
 impl Reduction {
-    fn multiplier(&self, raw: f64) -> f64 {
-        let armour = if self.applied > 0.0 {
+    fn armour_reduction(&self, raw: f64) -> f64 {
+        if self.applied > 0.0 {
             armour_reduction(self.applied, raw).min(self.max)
         } else {
             0.0
-        };
-        let total = self.max.min(armour + self.base);
+        }
+    }
+
+    fn multiplier(&self, armour_dr: f64) -> f64 {
+        let total = self.max.min(armour_dr + self.base);
         1.0 - (total - self.overwhelm).min(self.max).max(0.0) / 100.0
     }
 }
@@ -396,13 +401,20 @@ fn impale_damage(
     if chance <= 0.0 {
         return 0.0;
     }
-    stored * res_mult * reduction.multiplier(stored) * chance / 100.0
+    stored * res_mult * reduction.multiplier(reduction.armour_reduction(stored)) * chance / 100.0
         * 5.0
         * number(out, "PhysicalTakenReflect")
 }
 
 /// Sets the per-type outputs of one incoming hit and returns the damage taken after mitigation.
-fn hit_of_type(env: &Env, out: &mut CalcOutput, idx: usize, damage: f64, cat: &str) -> f64 {
+fn hit_of_type(
+    env: &Env,
+    out: &mut CalcOutput,
+    idx: usize,
+    damage: f64,
+    cat: &str,
+    detail: Option<&mut StatBreakdown>,
+) -> f64 {
     let c = cfg();
     let name = TYPE_NAMES[idx];
     let overwhelm = if env
@@ -420,12 +432,27 @@ fn hit_of_type(env: &Env, out: &mut CalcOutput, idx: usize, damage: f64, cat: &s
         max: number(out, &format!("{name}DamageReductionMax")),
     };
     let res_mult = resist_multiplier(env, out, name);
-    let reduct_mult = reduction.multiplier(damage);
+    let armour_dr = reduction.armour_reduction(damage);
+    let reduct_mult = reduction.multiplier(armour_dr);
     out.set(
         &format!("{name}DamageReduction"),
         100.0 - reduct_mult * 100.0,
     );
     let impale = if idx == 0 {
+        if let Some(b) = detail.filter(|b| b.stat_key == "PhysicalDamageReduction") {
+            breakdown::capture_physical_reduction(
+                b,
+                env,
+                (
+                    reduction.applied,
+                    damage,
+                    armour_dr,
+                    reduction.base,
+                    reduction.overwhelm,
+                    reduction.max,
+                ),
+            );
+        }
         impale_damage(env, out, &reduction, res_mult, cat)
     } else {
         0.0
@@ -458,13 +485,18 @@ fn hit_of_type(env: &Env, out: &mut CalcOutput, idx: usize, damage: f64, cat: &s
 }
 
 /// Sets `<Type>TakenDamage`, `<Type>TakenHit`, and the related multipliers.
-pub(super) fn taken_hits(env: &Env, out: &mut CalcOutput, taken_damage: &[f64; TYPE_COUNT]) {
+pub(super) fn taken_hits(
+    env: &Env,
+    out: &mut CalcOutput,
+    taken_damage: &[f64; TYPE_COUNT],
+    mut detail: Option<&mut StatBreakdown>,
+) {
     let cat = category(env);
     out.set("totalTakenDamage", taken_damage.iter().sum());
     let mut total_hit = 0.0;
     for (idx, damage) in taken_damage.iter().enumerate() {
         out.set(&format!("{}TakenDamage", TYPE_NAMES[idx]), *damage);
-        total_hit += hit_of_type(env, out, idx, *damage, &cat);
+        total_hit += hit_of_type(env, out, idx, *damage, &cat, detail.as_deref_mut());
     }
     out.set("totalTakenHit", total_hit);
 }

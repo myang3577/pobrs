@@ -346,11 +346,20 @@ fn finish_skill_ailments(
     if dual_wield {
         zero_unset_combined_stats(out, show_avg);
     }
+    if let Some(b) = breakdown.as_deref_mut() {
+        super::breakdown::offence::capture_skill_ailment(b, db, cfg, out);
+    }
     let mirage_dps = mirage.map(|mirage_sum| {
-        skill_misc::mirage::apply(mirage_sum, total_dps, &mut summary, show_avg, out)
+        skill_misc::mirage::apply(
+            mirage_sum,
+            total_dps,
+            &mut summary,
+            show_avg,
+            out,
+            breakdown.as_deref_mut(),
+        )
     });
     if let Some(b) = breakdown {
-        super::breakdown::offence::capture_ailment_modifiers(b, db, cfg);
         if b.stat_key == "ImpaleDPS" {
             let rate = timing::hit_rate(out) * timing::dps_multiplier(skill, db, cfg);
             b.add_components(&[(

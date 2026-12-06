@@ -125,19 +125,30 @@ impl FullDpsSkillRow {
             }
         }
         let uncapped_dot: f64 = rows.iter().map(|row| row.dot_dps).sum();
-        let dot_scale = if uncapped_dot > full_dot && uncapped_dot > 0.0 {
+        let dot_scale = if uncapped_dot.is_finite()
+            && full_dot.is_finite()
+            && full_dot >= 0.0
+            && uncapped_dot > full_dot
+            && uncapped_dot > 0.0
+        {
             full_dot / uncapped_dot
         } else {
             1.0
         };
         for row in rows {
-            row.dot_dps *= dot_scale;
-            row.combined_dps = (row.hit_dps + row.dot_dps) * cull;
-            if full_dps > 0.0 {
-                row.share_percent = row.combined_dps / full_dps * 100.0;
-            }
+            row.dot_dps = finite_or_zero(row.dot_dps * dot_scale);
+            row.combined_dps = finite_or_zero((row.hit_dps + row.dot_dps) * cull);
+            row.share_percent = if full_dps.is_finite() && full_dps > 0.0 {
+                finite_or_zero(row.combined_dps / full_dps * 100.0)
+            } else {
+                0.0
+            };
         }
     }
+}
+
+fn finite_or_zero(value: f64) -> f64 {
+    if value.is_finite() { value } else { 0.0 }
 }
 
 /// One evaluated numeric modifier or inherent base value.
@@ -301,6 +312,7 @@ impl StatBreakdown {
 
     /// Records each skill's contribution to Full DPS.
     pub fn add_full_dps_components(&mut self, rows: &[FullDpsSkillRow]) {
+        let previous = self.components.len();
         self.components.extend(
             rows.iter()
                 .filter(|row| row.combined_dps.is_finite())
@@ -308,13 +320,10 @@ impl StatBreakdown {
                     label: row.skill_name.clone(),
                     value: row.combined_dps,
                     unit: BreakdownUnit::PerSecond,
-                    detail: Some(format!(
-                        "{} · Count {} · Hit {:.2} · DoT {:.2} · {:.2}%",
-                        row.group_label, row.count, row.hit_dps, row.dot_dps, row.share_percent,
-                    )),
+                    detail: Some(full_dps_detail(row)),
                 }),
         );
-        if rows.is_empty() {
+        if self.components.len() == previous {
             self.add_components(&[("Included skills", 0.0, BreakdownUnit::Number)]);
         }
     }
@@ -462,5 +471,105 @@ impl StatBreakdown {
             source: source.to_owned(),
             primary,
         });
+    }
+}
+
+fn full_dps_detail(row: &FullDpsSkillRow) -> String {
+    use std::fmt::Write as _;
+
+    let mut detail = row.group_label.clone();
+    if row.count.is_finite() {
+        let _ = write!(detail, " · Count {}", row.count);
+    }
+    for (label, value, suffix) in [
+        ("Hit ", row.hit_dps, ""),
+        ("DoT ", row.dot_dps, ""),
+        ("", row.share_percent, "%"),
+    ] {
+        if value.is_finite() {
+            let _ = write!(detail, " · {label}{value:.2}{suffix}");
+        }
+    }
+    detail
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BreakdownUnit::Number, FullDpsSkillRow, StatBreakdown};
+
+    #[test]
+    fn breakdown_decodes_without_components() -> Result<(), serde_json::Error> {
+        let json = r#"{
+            "stat_key": "Life", "final_value": 0.0, "base_total": 0.0, "inc_total": 0.0,
+            "more_mult": 1.0, "post_scaling_total": 0.0, "override_value": null, "entries": []
+        }"#;
+        assert_eq!(
+            serde_json::from_str::<StatBreakdown>(json)?,
+            StatBreakdown::new("Life")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn breakdown_components_keep_only_finite_values() {
+        let mut b = StatBreakdown::new("Life");
+        b.add_components(&[
+            ("Base life", 42.0, Number),
+            ("Undefined", f64::NAN, Number),
+            ("Unbounded", f64::INFINITY, Number),
+            ("Negative unbounded", f64::NEG_INFINITY, Number),
+        ]);
+        assert_eq!(b.components.len(), 1);
+        assert_eq!(b.components[0].label, "Base life");
+    }
+
+    #[test]
+    fn full_dps_rows_handle_zero_negative_and_non_finite_totals() {
+        let cases: [(f64, f64); 4] = [
+            (0.0, 0.0),
+            (-1.0, 8.0),
+            (f64::NAN, 8.0),
+            (f64::INFINITY, 8.0),
+        ];
+        for (full_dot, expected_dot) in cases {
+            let mut row = FullDpsSkillRow::new(0, "Skill", "Skill", 1.0);
+            row.dot_dps = 8.0;
+            row.share_percent = 100.0;
+            FullDpsSkillRow::finish(std::slice::from_mut(&mut row), &[], full_dot, 1.0, full_dot);
+            assert_eq!(row.dot_dps.to_bits(), expected_dot.to_bits());
+            assert_eq!(row.combined_dps.to_bits(), expected_dot.to_bits());
+            assert_eq!(row.share_percent.to_bits(), 0.0f64.to_bits());
+        }
+    }
+
+    #[test]
+    fn full_dps_rows_drop_non_finite_damage_and_overflowing_shares() {
+        let mut invalid = FullDpsSkillRow::new(0, "Invalid", "Invalid", 1.0);
+        invalid.dot_dps = f64::INFINITY;
+        invalid.hit_dps = f64::NAN;
+        let mut finite = FullDpsSkillRow::new(1, "Finite", "Finite", 1.0);
+        finite.dot_dps = 10.0;
+        let mut rows = [invalid, finite];
+        FullDpsSkillRow::finish(&mut rows, &[], 5.0, 1.0, f64::MIN_POSITIVE);
+        assert_eq!(rows[0].dot_dps.to_bits(), 0.0f64.to_bits());
+        assert_eq!(rows[0].combined_dps.to_bits(), 0.0f64.to_bits());
+        assert_eq!(rows[1].dot_dps.to_bits(), 10.0f64.to_bits());
+        assert!(rows.iter().all(|row| row.share_percent == 0.0));
+    }
+
+    #[test]
+    fn full_dps_components_omit_non_finite_details_and_have_a_fallback() {
+        let mut row = FullDpsSkillRow::new(0, "Group", "Skill", 1.0);
+        row.hit_dps = f64::NAN;
+        row.dot_dps = f64::INFINITY;
+        row.share_percent = f64::NEG_INFINITY;
+        let mut b = StatBreakdown::new("FullDPS");
+        b.add_full_dps_components(std::slice::from_ref(&row));
+        assert_eq!(b.components[0].detail.as_deref(), Some("Group · Count 1"));
+
+        b.components.clear();
+        row.combined_dps = f64::NAN;
+        b.add_full_dps_components(&[row]);
+        assert_eq!(b.components[0].label, "Included skills");
     }
 }

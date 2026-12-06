@@ -52,9 +52,6 @@ pub(super) fn capture_output(b: &mut StatBreakdown, out: &Poe1CalcOutput) {
                 ("DoT cap", crate::calc::offence::DOT_DPS_CAP, PerSecond),
             ]);
         }
-        "IgniteDPS" => capture_ailment(b, out, "Ignite"),
-        "BleedDPS" => capture_ailment(b, out, "Bleed"),
-        "PoisonDPS" => capture_ailment(b, out, "Poison"),
         "TotalPoisonDPS" => {
             b.add_stat_components(
                 get,
@@ -128,10 +125,11 @@ impl AilmentOutput<'_> {
     }
 }
 
-pub(in crate::calc) fn capture_ailment_modifiers(
+pub(in crate::calc) fn capture_skill_ailment(
     b: &mut StatBreakdown,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
 ) {
     let (ailment, keyword, specific, rates): (_, _, _, &[_]) = match b.stat_key.as_str() {
         "IgniteDPS" => (
@@ -168,6 +166,9 @@ pub(in crate::calc) fn capture_ailment_modifiers(
         }
         _ => return,
     };
+    if b.stat_key != "TotalPoisonDPS" {
+        capture_ailment(b, out, ailment);
+    }
     b.add_scaling_entries(db, rates, cfg);
     let crit = dot_cfg_for(cfg, keyword, true);
     b.add_scaling_entries(db, &["AilmentEffect"], &crit);
