@@ -4,12 +4,18 @@
 // The search state and the graph maps are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-// The signature names the target, the allocated set, and the graph. The graph has two parts.
+// The signature names the target, the allocated set, the graph, and optional weapon-set rules.
 /* oxlint-disable eslint/max-params */
 
-import type { TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { AllocMode, TreeNodeKind, TreeNodeView } from "../../backend/types";
 
 type Edges = readonly (readonly [number, number])[];
+
+interface WeaponSetPathOptions {
+  readonly mode: AllocMode;
+  readonly set1: ReadonlySet<number>;
+  readonly set2: ReadonlySet<number>;
+}
 
 interface Graph {
   readonly adjacency: ReadonlyMap<number, readonly number[]>;
@@ -61,12 +67,40 @@ function kindsOf(nodes: readonly TreeNodeView[]): ReadonlyMap<number, TreeNodeKi
   return kinds;
 }
 
-/** An allocated node that a path can start from. A mastery is a leaf and anchors nothing. */
-function isAnchor(graph: Graph, allocated: ReadonlySet<number>, id: number): boolean {
-  return allocated.has(id) && graph.kinds.get(id) !== "mastery";
+function setOf(sets: WeaponSetPathOptions | undefined, id: number): AllocMode {
+  if (sets === undefined) {
+    return 0;
+  }
+  if (sets.set1.has(id)) {
+    return 1;
+  }
+  if (sets.set2.has(id)) {
+    return 2;
+  }
+  return 0;
 }
 
-function isCrossable(graph: Graph, id: number): boolean {
+/** An allocated node that a path can anchor on for the active allocation mode. */
+function isCompatibleAnchor(
+  graph: Graph,
+  allocated: ReadonlySet<number>,
+  sets: WeaponSetPathOptions | undefined,
+  id: number,
+): boolean {
+  if (!allocated.has(id) || graph.kinds.get(id) === "mastery") {
+    return false;
+  }
+  if (sets === undefined || sets.mode === 0) {
+    return true;
+  }
+  const nodeSet = setOf(sets, id);
+  return nodeSet === 0 || nodeSet === sets.mode;
+}
+
+function isCrossable(graph: Graph, allocated: ReadonlySet<number>, id: number): boolean {
+  if (allocated.has(id)) {
+    return false;
+  }
   const kind = graph.kinds.get(id);
   return kind !== undefined && !BLOCKED_KINDS.has(kind);
 }
@@ -82,14 +116,86 @@ function chainToTarget(parents: ReadonlyMap<number, number>, from: number): read
   return chain;
 }
 
+function stepPromotion(
+  graph: Graph,
+  allocated: ReadonlySet<number>,
+  sets: WeaponSetPathOptions,
+  search: Search & { readonly anchorSet: AllocMode; readonly current: number },
+): readonly number[] | undefined {
+  for (const next of graph.adjacency.get(search.current) ?? []) {
+    if (allocated.has(next) && graph.kinds.get(next) !== "mastery") {
+      const nextSet = setOf(sets, next);
+      if (nextSet === 0) {
+        return chainToTarget(search.parents, search.current);
+      }
+      if (nextSet === search.anchorSet && !search.seen.has(next)) {
+        search.seen.add(next);
+        search.parents.set(next, search.current);
+        search.queue.push(next);
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Shortest allocated branch inside `anchorSet` from any allocated main node to `anchorId`,
+ * returned from main side to `anchorId` (inclusive). Used when Main mode promotes a weapon-set
+ * branch back to main.
+ */
+function promotionBranch(
+  graph: Graph,
+  allocated: ReadonlySet<number>,
+  sets: WeaponSetPathOptions,
+  anchorId: number,
+): readonly number[] {
+  const anchorSet = setOf(sets, anchorId);
+  if (anchorSet === 0) {
+    return [];
+  }
+  const search: Search = { parents: new Map(), queue: [anchorId], seen: new Set([anchorId]) };
+  for (const current of search.queue) {
+    const found = stepPromotion(graph, allocated, sets, { ...search, anchorSet, current });
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return [anchorId];
+}
+
+/** Picks a main anchor over a weapon-set anchor when both are adjacent to `current`. */
+function bestAnchor(
+  graph: Graph,
+  allocated: ReadonlySet<number>,
+  sets: WeaponSetPathOptions | undefined,
+  neighbors: readonly number[],
+): number | undefined {
+  const compatible = neighbors.filter((id) => isCompatibleAnchor(graph, allocated, sets, id));
+  return compatible.find((id) => setOf(sets, id) === 0) ?? compatible[0];
+}
+
+function withPromotion(
+  graph: Graph,
+  allocated: ReadonlySet<number>,
+  sets: WeaponSetPathOptions | undefined,
+  anchorId: number,
+  path: readonly number[],
+): readonly number[] {
+  if (sets === undefined || sets.mode !== 0 || setOf(sets, anchorId) === 0) {
+    return path;
+  }
+  return [...promotionBranch(graph, allocated, sets, anchorId), ...path];
+}
+
 function enqueueNeighbors(
   graph: Graph,
+  allocated: ReadonlySet<number>,
   search: Search,
   current: number,
   neighbors: readonly number[],
 ): void {
   for (const id of neighbors) {
-    if (!search.seen.has(id) && isCrossable(graph, id)) {
+    if (!search.seen.has(id) && isCrossable(graph, allocated, id)) {
       search.seen.add(id);
       search.parents.set(id, current);
       search.queue.push(id);
@@ -97,50 +203,53 @@ function enqueueNeighbors(
   }
 }
 
-/** Breadth-first search from the target. The first node that touches an allocated node ends it. */
+/** Breadth-first search from the target. The first node that touches a valid anchor ends it. */
 function searchPath(
   graph: Graph,
   allocated: ReadonlySet<number>,
   targetId: number,
+  sets: WeaponSetPathOptions | undefined,
 ): readonly number[] | undefined {
   const search: Search = { parents: new Map(), queue: [targetId], seen: new Set([targetId]) };
   for (const current of search.queue) {
     const neighbors = graph.adjacency.get(current) ?? [];
-    if (neighbors.some((id) => isAnchor(graph, allocated, id))) {
-      return chainToTarget(search.parents, current);
+    const anchor = bestAnchor(graph, allocated, sets, neighbors);
+    if (anchor !== undefined) {
+      return withPromotion(graph, allocated, sets, anchor, chainToTarget(search.parents, current));
     }
-    enqueueNeighbors(graph, search, current, neighbors);
+    enqueueNeighbors(graph, allocated, search, current, neighbors);
   }
   return undefined;
 }
 
-/** A mastery is a leaf: it can only be allocated next to an allocated node. */
+/** A mastery is a leaf: it can only be allocated next to a compatible allocated node. */
 function masteryPath(
   graph: Graph,
   allocated: ReadonlySet<number>,
   targetId: number,
+  sets: WeaponSetPathOptions | undefined,
 ): readonly number[] | undefined {
   const next = graph.adjacency.get(targetId) ?? [];
-  if (next.some((id) => isAnchor(graph, allocated, id))) {
-    return [targetId];
+  const anchor = bestAnchor(graph, allocated, sets, next);
+  if (anchor !== undefined) {
+    return withPromotion(graph, allocated, sets, anchor, [targetId]);
   }
   return undefined;
 }
 
 /**
- * The unallocated nodes of the shortest path from an allocated node to the target. The path
- * starts next to the allocated node and ends with the target. It does not cross masteries or
- * class starts, and a mastery is not a starting point.
+ * The nodes of the shortest path from a compatible allocated node to the target. In `Main` mode
+ * (`mode === 0`), anchoring on a weapon-set branch prepends that branch so it is promoted back to
+ * main. In `Set 1`/`Set 2` mode, paths anchor only on main nodes and nodes of the active set.
  *
- * The path is `[targetId]` when the target is next to an allocated node. The path is empty when
- * the target is allocated. The result is `undefined` when no valid path exists: no node is
- * allocated, the target is a class start, or no route reaches an allocated node.
+ * The path is empty when the target is allocated, and `undefined` when no valid route exists.
  */
 function shortestPathToAllocated(
   targetId: number,
   allocated: ReadonlySet<number>,
   nodes: readonly TreeNodeView[],
   edges: Edges,
+  sets?: WeaponSetPathOptions,
 ): readonly number[] | undefined {
   if (allocated.has(targetId)) {
     return [];
@@ -151,9 +260,9 @@ function shortestPathToAllocated(
     return undefined;
   }
   if (kind === "mastery") {
-    return masteryPath(graph, allocated, targetId);
+    return masteryPath(graph, allocated, targetId, sets);
   }
-  return searchPath(graph, allocated, targetId);
+  return searchPath(graph, allocated, targetId, sets);
 }
 
 export { shortestPathToAllocated };

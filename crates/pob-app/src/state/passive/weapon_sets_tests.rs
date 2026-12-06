@@ -1,0 +1,143 @@
+use pob_core::Game;
+use serde_json::json;
+
+use super::tests::{TestResult, asc_node, test_bundle, test_class, test_node};
+use crate::evaluate::active_spec;
+use crate::{AppError, AppState, GameBundle};
+
+/// Graph layout for `PoE` 2 weapon-set tests:
+///   1 (start) -- 2 (normal) -- 3 (normal) -- 4 (normal)
+///                 |                           |
+///                 +-- 5 (normal) -- 6 (normal)+
+///   1 -- 7 (keystone), 1 -- 8 (`jewel_socket`), 10 (`asc_start`) -- 11 (ascendancy)
+fn poe2_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    test_bundle(
+        Game::Poe2,
+        "test",
+        &[test_class(1, "Sorceress", 1, &["Stormweaver"])],
+        &json!([]),
+        &[
+            test_node(1, "Start", "class_start", &[2, 7, 8], &[]),
+            test_node(2, "Hub", "normal", &[3, 5], &["+5 to Intelligence"]),
+            test_node(3, "Top A", "normal", &[4], &["+5 to Intelligence"]),
+            test_node(4, "Top B", "normal", &[6], &["+5 to Intelligence"]),
+            test_node(5, "Bot A", "normal", &[6], &["+5 to Intelligence"]),
+            test_node(6, "Bot B", "normal", &[], &["+5 to Intelligence"]),
+            test_node(7, "Keystone", "keystone", &[], &[]),
+            test_node(8, "Socket", "jewel_socket", &[], &[]),
+            asc_node(10, "Stormweaver", "ascendancy_start", "Stormweaver", &[11]),
+            asc_node(11, "Storm", "notable", "Stormweaver", &[]),
+        ],
+    )
+}
+
+fn poe2_state(nodes: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut state = AppState::new();
+    state.load_bundle(poe2_bundle()?);
+    state.import_build(&format!(
+        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
+         ascendClassName=\"Stormweaver\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" nodes=\"{nodes}\"/></Tree>\
+         </PathOfBuilding2>"
+    ))?;
+    Ok(state)
+}
+
+#[test]
+fn weapon_set_validation_rejects_invalid_numbers_and_poe1() -> TestResult {
+    let mut poe2 = poe2_state("1,2")?;
+    assert!(matches!(
+        poe2.toggle_passive_node(3, 3),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        poe2.allocate_passive_nodes(&[3], 3),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        poe2.preview_node_toggle(3, 3),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        poe2.preview_nodes_allocation(&[3], 3),
+        Err(AppError::InvalidInput(_))
+    ));
+
+    let mut poe1 = AppState::new();
+    poe1.import_build(
+        "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
+    )?;
+    assert!(matches!(
+        poe1.toggle_passive_node(2, 1),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        poe1.allocate_passive_nodes(&[2], 2),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn set1_and_set2_allocation_excludes_keystone_socket_and_ascendancy() -> TestResult {
+    let mut state = poe2_state("1,2,10")?;
+    state.allocate_passive_nodes(&[3, 4], 1)?;
+    state.allocate_passive_nodes(&[5, 6], 2)?;
+    state.toggle_passive_node(7, 1)?;
+    state.toggle_passive_node(8, 2)?;
+    state.toggle_passive_node(11, 1)?;
+
+    let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("missing spec")?;
+    assert_eq!(spec.weapon_sets.get(&1), Some(&vec![3, 4]));
+    assert_eq!(spec.weapon_sets.get(&2), Some(&vec![5, 6]));
+    assert!(spec.nodes.contains(&7));
+    assert!(spec.nodes.contains(&8));
+    assert!(spec.nodes.contains(&11));
+    Ok(())
+}
+
+#[test]
+fn main_allocation_promotes_weapon_set_branch_back_to_main() -> TestResult {
+    let mut state = poe2_state("1,2")?;
+    state.allocate_passive_nodes(&[3, 4], 1)?;
+    assert_eq!(
+        active_spec(state.active_build().ok_or("missing")?)
+            .ok_or("spec")?
+            .weapon_sets
+            .get(&1),
+        Some(&vec![3, 4])
+    );
+
+    // Allocating node 6 in Main mode bridges through Set 1 branch [3, 4] and promotes them.
+    state.toggle_passive_node(6, 0)?;
+    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert!(spec.nodes.contains(&6));
+    assert_eq!(spec.weapon_sets.len(), 0);
+    Ok(())
+}
+
+#[test]
+fn unallocating_prunes_per_set_without_crossing_other_weapon_set_and_undoes() -> TestResult {
+    let mut state = poe2_state("1,2")?;
+    state.allocate_passive_nodes(&[3, 4], 1)?;
+    state.allocate_passive_nodes(&[5, 6], 2)?;
+
+    // Removing 3(set1) must prune 4(set1) even though 4 touches 6(set2).
+    let preview = state.preview_node_toggle(3, 0)?;
+    assert_eq!(preview.removed_nodes, vec![3, 4]);
+
+    assert!(!state.toggle_passive_node(3, 0)?);
+    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert!(!spec.nodes.contains(&3));
+    assert!(!spec.nodes.contains(&4));
+    assert!(!spec.weapon_sets.contains_key(&1));
+    assert_eq!(spec.weapon_sets.get(&2), Some(&vec![5, 6]));
+
+    state.undo()?;
+    let restored = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert!(restored.nodes.contains(&3));
+    assert!(restored.nodes.contains(&4));
+    assert_eq!(restored.weapon_sets.get(&1), Some(&vec![3, 4]));
+    Ok(())
+}

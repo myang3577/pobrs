@@ -6,6 +6,7 @@
 
 import type {
   AddGemInput,
+  AllocMode,
   BuildView,
   ConfigValue,
   CustomModBlockView,
@@ -103,6 +104,40 @@ type EditCommands = Pick<
   | "updateSkillGroup"
 >;
 
+const MAIN_WEAPON_SET: AllocMode = 0;
+
+type PassiveCommands = Pick<
+  IpcClient,
+  "allocatePassiveNodes" | "previewNodeToggle" | "previewNodesAllocation" | "togglePassiveNode"
+>;
+
+function createPassiveCommands(
+  invoke: Invoke,
+  edit: (command: string, args: Record<string, unknown>) => Promise<BuildView>,
+): PassiveCommands {
+  return {
+    allocatePassiveNodes: async (
+      nodeIds: readonly number[],
+      weaponSet: AllocMode = MAIN_WEAPON_SET,
+    ) => edit("allocate_passive_nodes", { nodeIds, weaponSet }),
+    previewNodeToggle: async (nodeId: number, weaponSet: AllocMode = MAIN_WEAPON_SET) =>
+      parseNodeDiffPreview(
+        await invoke("preview_node_toggle", { nodeId, weaponSet }),
+        "preview_node_toggle",
+      ),
+    previewNodesAllocation: async (
+      nodeIds: readonly number[],
+      weaponSet: AllocMode = MAIN_WEAPON_SET,
+    ) =>
+      parseNodeDiffPreview(
+        await invoke("preview_nodes_allocation", { nodeIds, weaponSet }),
+        "preview_nodes_allocation",
+      ),
+    togglePassiveNode: async (nodeId: number, weaponSet: AllocMode = MAIN_WEAPON_SET) =>
+      edit("toggle_passive_node", { nodeId, weaponSet }),
+  };
+}
+
 /** The edit, preview, and export commands. Each edit returns the updated build view. */
 function createEditCommands(invoke: Invoke): EditCommands {
   async function edit(command: string, args: Record<string, unknown>): Promise<BuildView> {
@@ -115,12 +150,11 @@ function createEditCommands(invoke: Invoke): EditCommands {
     return parseSavedBuildNames(await invoke(command, args), command);
   }
   return {
+    ...createPassiveCommands(invoke, edit),
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addItem: async (rawText: string) => edit("add_item", { rawText }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
-    allocatePassiveNodes: async (nodeIds: readonly number[]) =>
-      edit("allocate_passive_nodes", { nodeIds }),
     createSet: async (kind: SetKind, title: string | null, activate: boolean) =>
       edit("create_set", { activate, kind, title }),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
@@ -138,13 +172,6 @@ function createEditCommands(invoke: Invoke): EditCommands {
       parseItemDiffPreview(
         await invoke("preview_equip_item", { rawText, slot }),
         "preview_equip_item",
-      ),
-    previewNodeToggle: async (nodeId: number) =>
-      parseNodeDiffPreview(await invoke("preview_node_toggle", { nodeId }), "preview_node_toggle"),
-    previewNodesAllocation: async (nodeIds: readonly number[]) =>
-      parseNodeDiffPreview(
-        await invoke("preview_nodes_allocation", { nodeIds }),
-        "preview_nodes_allocation",
       ),
     previewUpdateItemText: async (slot: string, rawText: string) =>
       parseItemDiffPreview(
@@ -187,7 +214,6 @@ function createEditCommands(invoke: Invoke): EditCommands {
     toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>
       edit("toggle_gem", { gemIndex, groupIndex }),
-    togglePassiveNode: async (nodeId: number) => edit("toggle_passive_node", { nodeId }),
     toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),
     undoBuild: async () => edit("undo_build", {}),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),

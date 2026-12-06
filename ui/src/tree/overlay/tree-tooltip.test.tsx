@@ -32,9 +32,10 @@ describe(TreeTooltip, () => {
           allocated: true,
           deltas: [{ after: 1.04, before: 1, delta: 0.04, stat: "MovementSpeedMod" }],
           node_id: 1,
+          removed_nodes: [],
         },
       }),
     );
-    expect(screen.getByRole("tooltip").textContent).toContain("+4% MovementSpeedMod");
+    expect(screen.getByRole("tooltip").textContent).toContain("+4% Movement Speed");
   });
 });

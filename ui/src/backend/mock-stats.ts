@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
+  AllocMode,
   AllocationCounts,
   BuildView,
   ItemDiffPreview,
@@ -14,10 +15,10 @@ import type {
   TreeGraphView,
   TreeNodeView,
 } from "./types";
+import { allocateNodes, toggleNode } from "./mock-build/passive";
 import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { syncJewelSockets } from "./mock-build/jewels";
-import { unallocateNode } from "./mock-prune";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -136,26 +137,6 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
   };
 }
 
-function nextAllocatedNodes(
-  current: readonly number[],
-  nodeId: number,
-  tree: TreeGraphView,
-): readonly number[] {
-  if (current.includes(nodeId)) {
-    return unallocateNode(current, nodeId, tree);
-  }
-  return [...current, nodeId];
-}
-
-function toggleNode(build: BuildView, nodeId: number, tree: TreeGraphView): BuildView {
-  const allocated_nodes = nextAllocatedNodes(build.allocated_nodes, nodeId, tree);
-  const allocatedSet = new Set(allocated_nodes);
-  const mastery_effects = Object.fromEntries(
-    Object.entries(build.mastery_effects).filter(([key]) => allocatedSet.has(Number(key))),
-  );
-  return { ...build, allocated_nodes, mastery_effects };
-}
-
 function requireMasteryNode(tree: TreeGraphView, nodeId: number): TreeNodeView {
   const node = tree.nodes.find((entry) => entry.id === nodeId);
   if (node === undefined) {
@@ -209,13 +190,6 @@ function statDelta(
   return { after: nextVal, before: prevVal, delta, stat };
 }
 
-function allocateNodes(build: BuildView, nodeIds: readonly number[]): BuildView {
-  const added = nodeIds.filter(
-    (id, index) => !build.allocated_nodes.includes(id) && nodeIds.indexOf(id) === index,
-  );
-  return { ...build, allocated_nodes: [...build.allocated_nodes, ...added] };
-}
-
 function deltasBetween(build: BuildView, after: BuildView): readonly StatDelta[] {
   const deltas: StatDelta[] = [];
   for (const stat of DIFF_STATS) {
@@ -230,19 +204,25 @@ function deltasBetween(build: BuildView, after: BuildView): readonly StatDelta[]
 function diffBetween(
   build: BuildView,
   after: BuildView,
-  change: { readonly allocated: boolean; readonly nodeId: number },
+  change: {
+    readonly allocated: boolean;
+    readonly nodeId: number;
+    readonly removedNodes: readonly number[];
+  },
 ): NodeDiffPreview {
   return {
     allocated: change.allocated,
     deltas: deltasBetween(build, after),
     node_id: change.nodeId,
+    removed_nodes: change.removedNodes,
   };
 }
 
-/** What a preview needs besides the build: the base stats and the tree of the game. */
+/** What a preview needs besides the build: the base stats, tree, and optional weapon set. */
 interface PreviewContext {
   readonly baseStats: StatMap;
   readonly tree: TreeGraphView;
+  readonly weaponSet?: AllocMode | undefined;
 }
 
 function previewItemDiff(
@@ -264,33 +244,41 @@ function previewNodeDiff(
   nodeId: number,
   context: PreviewContext,
 ): NodeDiffPreview {
-  const toggled = toggleNode(build, nodeId, context.tree);
+  const toggled = toggleNode(build, nodeId, {
+    tree: context.tree,
+    weaponSet: context.weaponSet,
+  });
   const allocated = toggled.allocated_nodes.includes(nodeId);
+  let removedNodes: readonly number[] = [];
+  if (!allocated) {
+    const afterSet = new Set(toggled.allocated_nodes);
+    removedNodes = [
+      nodeId,
+      ...build.allocated_nodes.filter((id) => id !== nodeId && !afterSet.has(id)),
+    ];
+  }
   return diffBetween(build, recalculate(toggled, context.baseStats, context.tree), {
     allocated,
     nodeId,
+    removedNodes,
   });
 }
 
 function previewNodesAllocation(
   build: BuildView,
   nodeIds: readonly number[],
-  baseStats: StatMap,
+  context: PreviewContext,
 ): NodeDiffPreview {
   const target = nodeIds.at(-1);
   if (target === undefined) {
     throw new Error("node list is empty");
   }
-  const after = recalculate(allocateNodes(build, nodeIds), baseStats);
-  return diffBetween(build, after, { allocated: true, nodeId: target });
+  const next = allocateNodes(build, nodeIds, {
+    tree: context.tree,
+    weaponSet: context.weaponSet,
+  });
+  const after = recalculate(next, context.baseStats, context.tree);
+  return diffBetween(build, after, { allocated: true, nodeId: target, removedNodes: [] });
 }
 
-export {
-  allocateNodes,
-  previewItemDiff,
-  previewNodeDiff,
-  previewNodesAllocation,
-  recalculate,
-  setMasteryEffect,
-  toggleNode,
-};
+export { previewItemDiff, previewNodeDiff, previewNodesAllocation, recalculate, setMasteryEffect };

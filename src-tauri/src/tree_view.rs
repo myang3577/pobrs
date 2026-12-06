@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
+use pob_app::is_child_expansion_socket;
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
@@ -150,7 +151,7 @@ fn orbit_radius(game: Game, orbit: u32) -> f64 {
         .unwrap_or(0.0)
 }
 
-fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
+pub(crate) fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
     let orbit = node.orbit.unwrap_or(0) as usize;
     let (radii, slots) = orbit_tables(game);
     let radius = radii.get(orbit).copied().unwrap_or(0.0);
@@ -199,6 +200,9 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         .nodes
         .iter()
         .filter_map(|node| {
+            if tree.game == Game::Poe1 && is_child_expansion_socket(node.id) {
+                return None;
+            }
             let group = groups.get(&node.group_id?)?;
             let (x, y) = node_position(tree.game, group, node);
             let mastery_effects = node
@@ -362,6 +366,23 @@ mod tests {
         let graph = tree_graph_view(&tree);
         assert_eq!(graph.edges.len(), 3);
         assert!(graph.arcs.is_empty(), "{:?}", graph.arcs);
+        Ok(())
+    }
+
+    #[test]
+    fn hides_poe1_child_expansion_sockets_from_static_graph() -> TestResult {
+        let tree = tree_with(
+            &[
+                node(1, Some(7), 0, None),
+                node(2491, Some(7), 1, None),
+                node(10532, Some(7), 2, None),
+            ],
+            &[[1, 2491], [2491, 10532]],
+        )?;
+        let graph = tree_graph_view(&tree);
+        let ids: Vec<u32> = graph.nodes.iter().map(|n| n.id).collect();
+        assert_eq!(ids, vec![1, 2491]);
+        assert_eq!(graph.edges, vec![[1, 2491]]);
         Ok(())
     }
 }

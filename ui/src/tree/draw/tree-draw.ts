@@ -1,10 +1,5 @@
-// Canvas helpers take the context, the geometry, and the style.
-/* oxlint-disable eslint/max-params */
-
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+// Canvas helpers take context/geometry/style, magic numbers, and mutable canvas types.
+/* oxlint-disable eslint/max-params, eslint/no-magic-numbers */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
@@ -28,6 +23,7 @@ import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./as
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { WeaponSetNodes } from "./weapon-sets";
+import { drawRefundNodes } from "./refund";
 import { isEdgeVisible } from "./edge-cull";
 
 const COLORS = {
@@ -71,6 +67,8 @@ interface DrawState {
   readonly path: ReadonlySet<number>;
   /** The first node of the path. It is next to an allocated node. */
   readonly pathStart: number | undefined;
+  /** Allocated nodes that will be refunded if the hovered node is unallocated. */
+  readonly refund?: ReadonlySet<number> | undefined;
   /** The nodes of weapon set 1 and 2. Their allocated edges and nodes draw in set colors. */
   readonly weaponSets?: WeaponSetNodes | undefined;
   readonly view: ViewTransform;
@@ -264,10 +262,9 @@ function drawMatches(ctx: CanvasRenderingContext2D, state: DrawState): void {
 function drawNode(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNodeView): void {
   const center = project(state.view, node);
   const radius = Math.max(MIN_DRAW_RADIUS, NODE_RADIUS[node.kind] * state.view.scale);
-  if (isOffscreen(center, radius, state.size)) {
-    return;
+  if (!isOffscreen(center, radius, state.size)) {
+    paintNode(ctx, state, node, { center, radius });
   }
-  paintNode(ctx, state, node, { center, radius });
 }
 
 /** Draws the edges, then the jewel rings under the nodes. */
@@ -292,6 +289,7 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
   }
+  drawRefundNodes(ctx, state);
   drawMatches(ctx, state);
 }
 

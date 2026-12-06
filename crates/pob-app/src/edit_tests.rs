@@ -77,11 +77,11 @@ pub(super) fn doc(state: &AppState) -> Result<&BuildDocument, AppError> {
 #[test]
 fn toggles_passive_node_in_active_spec_only() -> TestResult {
     let mut state = state_with(RICH_XML)?;
-    assert!(state.toggle_passive_node(20)?);
+    assert!(state.toggle_passive_node(20, 0)?);
     assert_eq!(doc(&state)?.specs[1].nodes, vec![1, 2, 3, 20]);
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2]);
 
-    assert!(!state.toggle_passive_node(3)?);
+    assert!(!state.toggle_passive_node(3, 0)?);
     assert_eq!(doc(&state)?.specs[1].nodes, vec![1, 2, 20]);
     assert_eq!(
         doc(&state)?.specs[1].mastery_effects,
@@ -97,11 +97,11 @@ fn rejects_unknown_passive_node_when_data_is_loaded() -> TestResult {
     // The test bundle only has node 1.
     state.load_bundle(tests::bundle(Game::Poe2)?);
     assert!(matches!(
-        state.toggle_passive_node(99),
+        state.toggle_passive_node(99, 0),
         Err(AppError::NotFound(_))
     ));
-    assert!(state.toggle_passive_node(2)?);
-    assert!(!state.toggle_passive_node(2)?);
+    assert!(state.toggle_passive_node(2, 0)?);
+    assert!(!state.toggle_passive_node(2, 0)?);
     Ok(())
 }
 
@@ -143,11 +143,12 @@ masteryEffects="{6,100}"/></Tree></PathOfBuilding>"#;
 fn unallocating_a_bridge_node_prunes_orphans_but_keeps_unknown_nodes() -> TestResult {
     let mut state = state_with(CHAIN_BUILD)?;
     state.load_bundle(chain_bundle()?);
-    let preview = state.preview_node_toggle(3)?;
+    let preview = state.preview_node_toggle(3, 0)?;
     assert!(!preview.allocated);
+    assert_eq!(preview.removed_nodes, vec![3, 4, 6]);
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2, 3, 4, 5, 6, 99]);
 
-    assert!(!state.toggle_passive_node(3)?);
+    assert!(!state.toggle_passive_node(3, 0)?);
     let spec = &doc(&state)?.specs[0];
     assert_eq!(
         spec.nodes,
@@ -165,11 +166,11 @@ fn the_class_start_node_cannot_be_unallocated() -> TestResult {
     let mut state = state_with(CHAIN_BUILD)?;
     state.load_bundle(chain_bundle()?);
     assert!(matches!(
-        state.toggle_passive_node(1),
+        state.toggle_passive_node(1, 0),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
-        state.preview_node_toggle(1),
+        state.preview_node_toggle(1, 0),
         Err(AppError::InvalidInput(_))
     ));
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2, 3, 4, 5, 6, 99]);
@@ -347,7 +348,7 @@ fn updates_and_clears_notes() -> TestResult {
 fn edits_and_exports_need_an_active_build() {
     let mut state = AppState::new();
     assert!(matches!(
-        state.toggle_passive_node(1),
+        state.toggle_passive_node(1, 0),
         Err(AppError::NoActiveBuild)
     ));
     assert!(matches!(
@@ -459,7 +460,7 @@ fn exported_xml_round_trips_custom_modifier_blocks() -> TestResult {
 #[test]
 fn exported_xml_keeps_edits() -> TestResult {
     let mut state = state_with(RICH_XML)?;
-    state.toggle_passive_node(20)?;
+    state.toggle_passive_node(20, 0)?;
     state.toggle_gem(0, 1)?;
     state.set_config_number("enemyLevel".to_owned(), 90.0)?;
     state.update_notes("Edited".to_owned())?;

@@ -42,11 +42,16 @@ describe("config options catalog", () => {
 
     expect([
       poe2Names.has("buffLifetap"),
+      poe2Names.has("conditionOnConsecratedGround"),
       poe2Names.has("conditionEnemyArmourBroken"),
       poe2Names.has("multiplierTailwind"),
+      poe1Names.has("buffTailwind"),
+      poe2Names.has("buffTailwind"),
+      poe2Names.has("buffConsecratedGround"),
+      poe2Names.has("useRage"),
       poe1Names.has("buffLifetap"),
       poe1Names.has("conditionEnemyArmourBroken"),
-    ]).toStrictEqual([true, true, true, false, false]);
+    ]).toStrictEqual([true, true, true, true, true, false, false, false, false, false]);
   });
 
   it("allows signed integer values for resistancePenalty", () => {

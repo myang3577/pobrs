@@ -177,6 +177,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     can_redo: false,
     can_undo: false,
     class_name: className,
+    cluster_graph: { edges: [], nodes: [] },
     tree_version: TREE_VERSIONS[game],
     config: [
       { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },
@@ -254,8 +255,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
   };
 }
 
-/** A level 1 build of the starting class. It has the class start node and no skills, items, or
- * config. */
+/** A level 1 build of the starting class with only the class start node. */
 function blankBuild(game: Game, evaluated: boolean): BuildView {
   const blank: BuildView = {
     ...demoBuild(game, evaluated),

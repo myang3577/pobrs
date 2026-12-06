@@ -3,6 +3,7 @@
 import type {
   BuildItemView,
   BuildView,
+  ClusterGraphView,
   CustomModBlockView,
   ItemDiffPreview,
   JewelItemView,
@@ -142,6 +143,7 @@ function parseNodeDiffPreview(value: unknown, command: string): NodeDiffPreview 
       parseStatDelta(entry, command, idx),
     ),
     node_id: expectNumber(obj, "node_id", command),
+    removed_nodes: parseNumberArray(obj, "removed_nodes", command),
   };
 }
 
@@ -199,7 +201,7 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
       is_jewel: expectBoolean(obj, "is_jewel", command),
       raw: expectString(obj, "raw", command),
       title: expectString(obj, "title", command),
-      used_in_sets: parseOptionalNumberArray(obj, "used_in_sets", command),
+      used_in_sets: parseNumberArray(obj, "used_in_sets", command),
     };
   });
 }
@@ -208,9 +210,6 @@ function parseCustomModBlocks(
   obj: Readonly<Record<string, unknown>>,
   command: string,
 ): readonly CustomModBlockView[] {
-  if (obj["custom_mod_blocks"] === undefined) {
-    return [];
-  }
   return expectArray(obj, "custom_mod_blocks", command).map((entry, index) => {
     const block = expectRecord(entry, command, `custom_mod_blocks[${index}]`);
     return {
@@ -219,6 +218,19 @@ function parseCustomModBlocks(
       title: expectString(block, "title", command),
     };
   });
+}
+
+function parseClusterGraph(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): ClusterGraphView {
+  const graph = expectRecord(obj["cluster_graph"], command, "'cluster_graph'");
+  return {
+    edges: expectArray(graph, "edges", command).map((edge, idx) => parseEdge(edge, command, idx)),
+    nodes: expectArray(graph, "nodes", command).map((node, idx) =>
+      parseTreeNodeView(node, command, idx),
+    ),
+  };
 }
 
 /** A string array that older backends omit. An absent array is empty. */
@@ -240,6 +252,7 @@ function parseTreeFields(
 ): Pick<
   BuildView,
   | "all_items"
+  | "cluster_graph"
   | "custom_mod_blocks"
   | "jewel_items"
   | "jewel_sockets"
@@ -249,6 +262,7 @@ function parseTreeFields(
 > {
   return {
     all_items: parseAllItems(obj, command),
+    cluster_graph: parseClusterGraph(obj, command),
     custom_mod_blocks: parseCustomModBlocks(obj, command),
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, command),

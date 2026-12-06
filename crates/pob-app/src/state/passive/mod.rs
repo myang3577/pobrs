@@ -1,0 +1,378 @@
+//! Passive tree allocation, unallocation, mastery selection, weapon sets, cluster subgraphs, and
+//! class-switch migration.
+
+mod class_switch;
+mod cluster;
+mod weapon_sets;
+
+#[cfg(test)]
+mod class_switch_tests;
+#[cfg(test)]
+mod cluster_tests;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod weapon_sets_tests;
+
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+
+pub(super) use class_switch::{OldClassState, migrate_class_nodes};
+pub(super) use cluster::cluster_subgraphs_for;
+use cluster::{neighbors_with_clusters, validate_node_target};
+use weapon_sets::{
+    assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
+    validate_weapon_set,
+};
+
+use super::AppState;
+use super::edit::{active_spec_mut, not_found};
+use crate::evaluate::{active_spec, diff_outputs};
+use crate::{AppError, NodeDiffPreview, evaluate_build};
+
+/// Result of toggling a single passive node in a cloned spec.
+struct ToggledSpec {
+    spec: TreeSpec,
+    allocated: bool,
+    removed: Vec<u32>,
+}
+
+/// Nodes that root the allocated tree: the class start and the allocated start nodes.
+pub(super) fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
+    let class_start = spec
+        .class_id
+        .and_then(|id| tree.classes.iter().find(|class| class.id == id))
+        .and_then(|class| class.start_node);
+    let allocated_starts = spec.nodes.iter().copied().filter(|&id| {
+        tree.node(id).is_some_and(|node| {
+            matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart)
+        })
+    });
+    class_start.into_iter().chain(allocated_starts).collect()
+}
+
+/// Unallocates `node_id` and the nodes that were linked to a root only through it.
+///
+/// Returns every removed node ID (`node_id` first, then orphaned nodes in sorted order).
+/// Nodes that were not linked to a root before stay as they are.
+fn unallocate_node(
+    doc: &BuildDocument,
+    spec: &mut TreeSpec,
+    tree: Option<&PassiveTreeData>,
+    node_id: u32,
+) -> Result<Vec<u32>, AppError> {
+    let roots = tree.map(|tree| (tree, root_nodes(tree, spec)));
+    if roots
+        .as_ref()
+        .is_some_and(|(_, roots)| roots.contains(&node_id))
+    {
+        return Err(AppError::InvalidInput(
+            "the class start node cannot be unallocated".to_owned(),
+        ));
+    }
+    let subgraphs = tree.and_then(|tree| cluster_subgraphs_for(doc, tree));
+    let linked_before = roots.as_ref().map(|(tree, roots)| {
+        reachable_allocated_with(tree, roots, spec, |id| {
+            neighbors_with_clusters(tree, subgraphs.as_ref(), id)
+        })
+    });
+    spec.nodes.retain(|&id| id != node_id);
+    remove_from_weapon_sets(spec, &[node_id]);
+    let mut removed = vec![node_id];
+    if let (Some((tree, roots)), Some(before)) = (&roots, linked_before) {
+        let after = reachable_allocated_with(tree, roots, spec, |id| {
+            neighbors_with_clusters(tree, subgraphs.as_ref(), id)
+        });
+        removed.extend(
+            before
+                .into_iter()
+                .filter(|&id| id != node_id && !after.contains(&id)),
+        );
+        spec.nodes.retain(|id| !removed.contains(id));
+    }
+    remove_from_weapon_sets(spec, &removed);
+    spec.mastery_effects
+        .retain(|(mastery, _)| !removed.contains(mastery));
+    Ok(removed)
+}
+
+/// Toggles one node. Returns whether it is allocated afterwards and any removed node IDs.
+fn toggle_spec_node(
+    doc: &BuildDocument,
+    spec: &mut TreeSpec,
+    tree: Option<&PassiveTreeData>,
+    node_id: u32,
+    weapon_set: u32,
+) -> Result<(bool, Vec<u32>), AppError> {
+    if spec.nodes.contains(&node_id) {
+        let removed = unallocate_node(doc, spec, tree, node_id)?;
+        return Ok((false, removed));
+    }
+    spec.nodes.push(node_id);
+    if weapon_set == 0 {
+        promote_branch(spec, tree, &[node_id]);
+    } else {
+        assign_weapon_set(spec, tree, &[node_id], weapon_set);
+    }
+    Ok((true, Vec::new()))
+}
+
+/// Computes the active spec of `doc` after toggling a node.
+fn toggled_spec(
+    state: &AppState,
+    doc: &BuildDocument,
+    node_id: u32,
+    weapon_set: u32,
+) -> Result<ToggledSpec, AppError> {
+    let mut spec = active_spec(doc)
+        .cloned()
+        .ok_or_else(|| not_found("passive tree spec"))?;
+    let tree = state
+        .bundle(doc.game)
+        .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()));
+    let (allocated, removed) = toggle_spec_node(doc, &mut spec, tree, node_id, weapon_set)?;
+    Ok(ToggledSpec {
+        spec,
+        allocated,
+        removed,
+    })
+}
+
+/// Adds missing nodes to `spec` and applies weapon-set assignment or main-tree promotion.
+fn apply_nodes_allocation(
+    spec: &mut TreeSpec,
+    tree: Option<&PassiveTreeData>,
+    node_ids: &[u32],
+    weapon_set: u32,
+) {
+    let mut new_ids = Vec::new();
+    for &id in node_ids {
+        if !spec.nodes.contains(&id) {
+            spec.nodes.push(id);
+            new_ids.push(id);
+        }
+    }
+    if weapon_set == 0 {
+        promote_branch(spec, tree, node_ids);
+    } else {
+        assign_weapon_set(spec, tree, &new_ids, weapon_set);
+    }
+}
+
+pub(super) fn spec_tree<'a>(
+    state: &'a AppState,
+    doc: &BuildDocument,
+) -> Option<&'a PassiveTreeData> {
+    let bundle = state.bundle(doc.game)?;
+    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+    Some(bundle.tree_for_version(spec_version))
+}
+
+fn validate_mastery_target(
+    state: &AppState,
+    doc: &BuildDocument,
+    node_id: u32,
+    effect_id: Option<u32>,
+) -> Result<(), AppError> {
+    let Some(tree) = spec_tree(state, doc) else {
+        return Ok(());
+    };
+    let node = tree
+        .node(node_id)
+        .ok_or_else(|| not_found(format_args!("passive node {node_id}")))?;
+    if node.kind != NodeKind::Mastery {
+        return Err(AppError::InvalidInput(format!(
+            "node {node_id} is not a mastery node"
+        )));
+    }
+    if let Some(eid) = effect_id
+        && !node.mastery_effect_ids.contains(&eid)
+    {
+        return Err(AppError::InvalidInput(format!(
+            "mastery effect {eid} is not offered by node {node_id}"
+        )));
+    }
+    Ok(())
+}
+
+fn apply_mastery_effect(spec: &mut TreeSpec, node_id: u32, effect_id: Option<u32>) {
+    if let Some(eid) = effect_id
+        && spec
+            .mastery_effects
+            .iter()
+            .filter(|&&(id, _)| id == node_id)
+            .eq([(node_id, eid)].iter())
+    {
+        return;
+    }
+    spec.mastery_effects.retain(|&(id, _)| id != node_id);
+    if let Some(eid) = effect_id {
+        spec.mastery_effects.push((node_id, eid));
+    }
+}
+
+impl AppState {
+    /// Allocates a passive node of the active spec, or unallocates it. Returns the new state.
+    ///
+    /// `weapon_set` is `0` for the main tree, or `1`/`2` for `PoE` 2 weapon-set points.
+    /// Unallocating a node also unallocates nodes that lose their link to the class start,
+    /// along with any mastery effects and weapon-set entries among them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the build has no passive spec, `weapon_set` is
+    /// invalid for the game, loaded game data has no node with this ID, or the node is a start.
+    pub fn toggle_passive_node(&mut self, node_id: u32, weapon_set: u32) -> Result<bool, AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            validate_weapon_set(doc.game, weapon_set)?;
+            validate_node_target(state, doc, node_id)?;
+            let toggled = toggled_spec(state, doc, node_id, weapon_set)?;
+            *active_spec_mut(state.active_build_mut()?)
+                .ok_or_else(|| not_found("passive tree spec"))? = toggled.spec;
+            Ok(toggled.allocated)
+        })
+    }
+
+    /// Computes non-mutating stat deltas for toggling one passive node.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, no game data is loaded for the build's game,
+    /// the build has no passive spec, `weapon_set` is invalid, or the node ID is unknown.
+    pub fn preview_node_toggle(
+        &self,
+        node_id: u32,
+        weapon_set: u32,
+    ) -> Result<NodeDiffPreview, AppError> {
+        let doc = self.active_build_ref()?;
+        validate_weapon_set(doc.game, weapon_set)?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        validate_node_target(self, doc, node_id)?;
+        let before = evaluate_build(doc, bundle)?;
+        let toggled = toggled_spec(self, doc, node_id, weapon_set)?;
+        let mut preview_doc = doc.clone();
+        *active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))? =
+            toggled.spec;
+        let after = evaluate_build(&preview_doc, bundle)?;
+        Ok(diff_outputs(
+            node_id,
+            toggled.allocated,
+            toggled.removed,
+            &before,
+            &after,
+        ))
+    }
+
+    /// Allocates passive nodes of the active spec. Nodes that are already allocated stay.
+    ///
+    /// `weapon_set` is `0` for main tree (promoting any weapon-set nodes on the path back to
+    /// main), or `1`/`2` for `PoE` 2 weapon-set points.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the build has no passive spec, `weapon_set` is
+    /// invalid, or loaded game data has no node with one of the IDs.
+    pub fn allocate_passive_nodes(
+        &mut self,
+        node_ids: &[u32],
+        weapon_set: u32,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            validate_weapon_set(doc.game, weapon_set)?;
+            for &id in node_ids {
+                validate_node_target(state, doc, id)?;
+            }
+            let game = doc.game;
+            let spec_version = active_spec(doc)
+                .and_then(|spec| spec.tree_version.as_deref())
+                .map(str::to_owned);
+            let bundle = match game {
+                pob_core::Game::Poe1 => state.poe1_bundle.as_ref(),
+                pob_core::Game::Poe2 => state.poe2_bundle.as_ref(),
+            };
+            let tree = bundle.map(|b| b.tree_for_version(spec_version.as_deref()));
+            let (doc_mut, _) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
+            let spec = active_spec_mut(doc_mut).ok_or_else(|| not_found("passive tree spec"))?;
+            apply_nodes_allocation(spec, tree, node_ids, weapon_set);
+            Ok(())
+        })
+    }
+
+    /// Computes non-mutating stat deltas for allocating all `node_ids` together.
+    ///
+    /// The result names the last ID, which is the target of a path. It is always an allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, no game data is loaded for the build's game,
+    /// the build has no passive spec, `node_ids` is empty, `weapon_set` is invalid, or one ID
+    /// is unknown.
+    pub fn preview_nodes_allocation(
+        &self,
+        node_ids: &[u32],
+        weapon_set: u32,
+    ) -> Result<NodeDiffPreview, AppError> {
+        let target = *node_ids
+            .last()
+            .ok_or_else(|| AppError::InvalidInput("node list is empty".to_owned()))?;
+        let doc = self.active_build_ref()?;
+        validate_weapon_set(doc.game, weapon_set)?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        for &id in node_ids {
+            validate_node_target(self, doc, id)?;
+        }
+        let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+        let tree = bundle.tree_for_version(spec_version);
+        let before = evaluate_build(doc, bundle)?;
+        let mut preview_doc = doc.clone();
+        let spec =
+            active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
+        apply_nodes_allocation(spec, Some(tree), node_ids, weapon_set);
+        let after = evaluate_build(&preview_doc, bundle)?;
+        Ok(diff_outputs(target, true, Vec::new(), &before, &after))
+    }
+
+    /// Sets or clears the active mastery effect of an allocated mastery node in the active spec.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the build has no passive spec, the node is
+    /// missing or not a mastery node, the node is not allocated when setting an effect, the effect
+    /// ID is not offered by that mastery node, or another allocated mastery already uses it.
+    pub fn set_mastery_effect(
+        &mut self,
+        node_id: u32,
+        effect_id: Option<u32>,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            validate_mastery_target(state, doc, node_id, effect_id)?;
+            let spec = active_spec_mut(state.active_build_mut()?)
+                .ok_or_else(|| not_found("passive tree spec"))?;
+            if let Some(eid) = effect_id {
+                if !spec.nodes.contains(&node_id) {
+                    return Err(AppError::InvalidInput(format!(
+                        "mastery node {node_id} is not allocated"
+                    )));
+                }
+                if spec
+                    .mastery_effects
+                    .iter()
+                    .any(|&(id, active)| id != node_id && active == eid && spec.nodes.contains(&id))
+                {
+                    return Err(AppError::InvalidInput(format!(
+                        "mastery effect {eid} is already assigned to another mastery node"
+                    )));
+                }
+            }
+            apply_mastery_effect(spec, node_id, effect_id);
+            Ok(())
+        })
+    }
+}

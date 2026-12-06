@@ -31,18 +31,22 @@ interface ItemPoolProps {
 
 const EMPTY_LENGTH = 0;
 
-function matchesFilter(item: BuildItemView, filter: PoolFilter): boolean {
+function isItemInUse(item: BuildItemView, socketedIds: ReadonlySet<number>): boolean {
+  return item.used_in_sets.length > EMPTY_LENGTH || socketedIds.has(item.id);
+}
+
+function matchesFilter(
+  item: BuildItemView,
+  filter: PoolFilter,
+  socketedIds: ReadonlySet<number>,
+): boolean {
   if (filter === "jewels") {
     return item.is_jewel;
   }
   if (filter === "unequipped") {
-    return item.equipped_slot === null;
+    return !isItemInUse(item, socketedIds);
   }
   return true;
-}
-
-function isItemInUse(item: BuildItemView, socketedIds: ReadonlySet<number>): boolean {
-  return item.used_in_sets.length > EMPTY_LENGTH || socketedIds.has(item.id);
 }
 
 function collectSocketedIds(jewelSockets: readonly TreeJewelSocketView[]): ReadonlySet<number> {
@@ -133,7 +137,7 @@ function ItemPool({
 }: ItemPoolProps): JSX.Element {
   const [filter, setFilter] = useState<PoolFilter>("unequipped");
   const socketedIds = collectSocketedIds(jewelSockets);
-  const visible = allItems.filter((item) => matchesFilter(item, filter));
+  const visible = allItems.filter((item) => matchesFilter(item, filter, socketedIds));
   const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
 
   return (

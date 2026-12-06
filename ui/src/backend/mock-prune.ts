@@ -3,6 +3,13 @@
 
 import type { TreeGraphView } from "./types";
 
+const EMPTY = 0;
+
+interface MockWeaponSets {
+  readonly set1: readonly number[];
+  readonly set2: readonly number[];
+}
+
 /** Neighbors of each node. A mastery is a leaf, so it has none. */
 function walkableNeighbors(tree: TreeGraphView): ReadonlyMap<number, readonly number[]> {
   const masteries = new Set(
@@ -36,22 +43,63 @@ function linkedToStart(tree: TreeGraphView, allocated: ReadonlySet<number>): Rea
   return visited;
 }
 
+function addSetReachable(
+  tree: TreeGraphView,
+  sets: { readonly mainOnly: ReadonlySet<number>; readonly setNodes: ReadonlySet<number> },
+  keep: Set<number>,
+): void {
+  const allowed = new Set([...sets.mainOnly, ...sets.setNodes]);
+  for (const id of linkedToStart(tree, allowed)) {
+    if (sets.setNodes.has(id)) {
+      keep.add(id);
+    }
+  }
+}
+
+/** Allocated nodes reachable under their own weapon-set graph (`main`, `set1`, `set2`). */
+function linkedByWeaponSet(
+  tree: TreeGraphView,
+  allocated: readonly number[],
+  sets?: MockWeaponSets,
+): ReadonlySet<number> {
+  if (sets === undefined || (sets.set1.length === EMPTY && sets.set2.length === EMPTY)) {
+    return linkedToStart(tree, new Set(allocated));
+  }
+  const set1 = new Set(sets.set1.filter((id) => allocated.includes(id)));
+  const set2 = new Set(sets.set2.filter((id) => allocated.includes(id)));
+  const mainOnly = new Set(allocated.filter((id) => !set1.has(id) && !set2.has(id)));
+  const keep = new Set(linkedToStart(tree, mainOnly));
+  addSetReachable(tree, { mainOnly, setNodes: set1 }, keep);
+  addSetReachable(tree, { mainOnly, setNodes: set2 }, keep);
+  return keep;
+}
+
 /**
- * The allocated nodes after unallocating a node. Nodes that were linked to a class start only
- * through it go too, as in the backend. Throws for a class start.
+ * The allocated nodes after unallocating a node with optional weapon-set isolation. Nodes that
+ * lose their link to a class start go too, as in the backend. Throws for a class start.
  */
+function unallocateNodeWithSets(
+  allocated: readonly number[],
+  nodeId: number,
+  context: { readonly tree: TreeGraphView; readonly sets?: MockWeaponSets | undefined },
+): readonly number[] {
+  const { sets, tree } = context;
+  if (tree.nodes.some((node) => node.id === nodeId && node.kind === "start")) {
+    throw new Error("invalid input: the class start node cannot be unallocated");
+  }
+  const before = linkedByWeaponSet(tree, allocated, sets);
+  const rest = allocated.filter((id) => id !== nodeId);
+  const after = linkedByWeaponSet(tree, rest, sets);
+  return rest.filter((id) => !before.has(id) || after.has(id));
+}
+
+/** Unallocates a node from a plain main-tree allocation, pruning disconnected nodes. */
 function unallocateNode(
   allocated: readonly number[],
   nodeId: number,
   tree: TreeGraphView,
 ): readonly number[] {
-  if (tree.nodes.some((node) => node.id === nodeId && node.kind === "start")) {
-    throw new Error("invalid input: the class start node cannot be unallocated");
-  }
-  const before = linkedToStart(tree, new Set(allocated));
-  const rest = allocated.filter((id) => id !== nodeId);
-  const after = linkedToStart(tree, new Set(rest));
-  return rest.filter((id) => !before.has(id) || after.has(id));
+  return unallocateNodeWithSets(allocated, nodeId, { tree });
 }
 
-export { unallocateNode };
+export { unallocateNode, unallocateNodeWithSets };

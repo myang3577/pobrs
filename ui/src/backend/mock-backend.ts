@@ -23,6 +23,7 @@ import type { Direction, MockHistory } from "./mock-saved";
 import {
   addGem,
   addSkillGroup,
+  allocateNodes,
   exportOf,
   removeConfig,
   removeGem,
@@ -37,18 +38,10 @@ import {
   setSkillGroupFullDps,
   toggleGem,
   toggleGroup,
+  toggleNode,
   updateGem,
   updateSkillGroup,
 } from "./mock-edits";
-import {
-  allocateNodes,
-  previewItemDiff,
-  previewNodeDiff,
-  previewNodesAllocation,
-  recalculate,
-  setMasteryEffect,
-  toggleNode,
-} from "./mock-stats";
 import {
   clearHistory,
   createHistory,
@@ -61,6 +54,13 @@ import {
   withFlags,
 } from "./mock-saved";
 import { mockBaseItems, mockUniques } from "./mock-build/base-items";
+import {
+  previewItemDiff,
+  previewNodeDiff,
+  previewNodesAllocation,
+  recalculate,
+  setMasteryEffect,
+} from "./mock-stats";
 import { createItemMockCommands } from "./mock-build/items";
 import { createSetMockCommands } from "./mock-build/sets";
 import { mockGems } from "./mock-build/gems";
@@ -240,11 +240,12 @@ function createMockClient(): IpcClient {
     ...createItemMockCommands(edit),
     ...createSetMockCommands(edit),
     ...createSkillMockCommands(state),
-    allocatePassiveNodes: async (nodeIds) => edit((build) => allocateNodes(build, nodeIds)),
+    allocatePassiveNodes: async (nodeIds, weaponSet) =>
+      edit((build) => allocateNodes(build, nodeIds, { tree: demoTree(build.game), weaponSet })),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
-    previewNodesAllocation: async (nodeIds) => {
-      const { baseStats, build } = loadedPreviewContext(state);
-      return previewNodesAllocation(build, nodeIds, baseStats);
+    previewNodesAllocation: async (nodeIds, weaponSet) => {
+      const { baseStats, build, tree } = loadedPreviewContext(state);
+      return previewNodesAllocation(build, nodeIds, { baseStats, tree, weaponSet });
     },
     previewEquipItem: async (slot, rawText) => {
       const { baseStats, build, tree } = loadedPreviewContext(state);
@@ -263,9 +264,9 @@ function createMockClient(): IpcClient {
     listUniques: async (game) => (state.loaded.has(game) ? mockUniques(game) : []),
     listGems: async (game) => (state.loaded.has(game) ? mockGems(game) : []),
     exportBuild: async () => exportOf(requireBuild(state)),
-    previewNodeToggle: async (nodeId) => {
+    previewNodeToggle: async (nodeId, weaponSet) => {
       const { baseStats, build, tree } = loadedPreviewContext(state);
-      return previewNodeDiff(build, nodeId, { baseStats, tree });
+      return previewNodeDiff(build, nodeId, { baseStats, tree, weaponSet });
     },
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
@@ -275,8 +276,8 @@ function createMockClient(): IpcClient {
     setMasteryEffect: async (nodeId, effectId) =>
       edit((build) => setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game))),
     setTreeJewel: async (nodeId, itemId) => edit((build) => setTreeJewel(build, nodeId, itemId)),
-    togglePassiveNode: async (nodeId) =>
-      edit((build) => toggleNode(build, nodeId, demoTree(build.game))),
+    togglePassiveNode: async (nodeId, weaponSet) =>
+      edit((build) => toggleNode(build, nodeId, { tree: demoTree(build.game), weaponSet })),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     deleteSavedBuild: async (name) => deleteSavedBuild(state.history, name),

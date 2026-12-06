@@ -6,10 +6,8 @@ use pob_core::codec::encode_share_code;
 
 use super::AppState;
 use super::gems::GemPick;
-use super::passive_path::toggled_spec;
-use crate::evaluate::{active_spec, diff_outputs};
 use crate::export::build_to_xml;
-use crate::{AppError, GameBundle, NodeDiffPreview, evaluate_build};
+use crate::{AppError, GameBundle};
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
 pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> {
@@ -191,64 +189,6 @@ impl AppState {
 
     pub(super) fn active_build_ref(&self) -> Result<&BuildDocument, AppError> {
         self.active_build().ok_or(AppError::NoActiveBuild)
-    }
-
-    pub(super) fn validate_node_exists(
-        &self,
-        doc: &BuildDocument,
-        node_id: u32,
-    ) -> Result<(), AppError> {
-        let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-        if let Some(bundle) = self.bundle(doc.game)
-            && bundle
-                .tree_for_version(spec_version)
-                .node(node_id)
-                .is_none()
-        {
-            return Err(not_found(format_args!("passive node {node_id}")));
-        }
-        Ok(())
-    }
-
-    /// Allocates a passive node of the active spec, or unallocates it. Returns the new state.
-    ///
-    /// Unallocating a node also unallocates the nodes that lose their link to the class start,
-    /// and the effects of masteries among them. The class start cannot be unallocated. The
-    /// allocation of a node does not check connectivity.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the build has no passive spec, loaded game
-    /// data has no node with this ID, or the node is a class start.
-    pub fn toggle_passive_node(&mut self, node_id: u32) -> Result<bool, AppError> {
-        self.recorded(|state| {
-            let doc = state.active_build_ref()?;
-            state.validate_node_exists(doc, node_id)?;
-            let (spec, allocated) = toggled_spec(state, doc, node_id)?;
-            *active_spec_mut(state.active_build_mut()?)
-                .ok_or_else(|| not_found("passive tree spec"))? = spec;
-            Ok(allocated)
-        })
-    }
-
-    /// Computes non-mutating stat deltas for toggling one passive node.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, no game data is loaded for the build's game,
-    /// the build has no passive spec, or the node ID is unknown.
-    pub fn preview_node_toggle(&self, node_id: u32) -> Result<NodeDiffPreview, AppError> {
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        self.validate_node_exists(doc, node_id)?;
-        let before = evaluate_build(doc, bundle)?;
-        let (spec, allocated) = toggled_spec(self, doc, node_id)?;
-        let mut preview_doc = doc.clone();
-        *active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))? = spec;
-        let after = evaluate_build(&preview_doc, bundle)?;
-        Ok(diff_outputs(node_id, allocated, &before, &after))
     }
 
     /// Sets the 1-based main socket group of the active build.

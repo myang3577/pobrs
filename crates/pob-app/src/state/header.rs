@@ -6,6 +6,7 @@ use pob_core::build_xml::TreeSpec;
 use super::AppState;
 use super::character_choices::sync_text_config;
 use super::edit::{active_spec_mut, trim_non_empty};
+use super::passive::{OldClassState, cluster_subgraphs_for, migrate_class_nodes};
 use crate::evaluate::active_spec;
 use crate::{AppError, BuildSummary};
 
@@ -122,13 +123,26 @@ impl AppState {
             let game = doc_ref.game;
             let ascendancy = normalize_ascendancy(ascendancy_name);
             let bandit_val = normalize_bandit(game, bandit)?;
-            let spec_version = active_spec(doc_ref).and_then(|s| s.tree_version.as_deref());
-            let resolved = state
-                .bundle(game)
-                .map(|bundle| {
-                    resolve_header_class(bundle, spec_version, trimmed_class, ascendancy.as_deref())
+            let spec_version = active_spec(doc_ref)
+                .and_then(|s| s.tree_version.as_deref())
+                .map(str::to_owned);
+            let bundle = match game {
+                Game::Poe1 => state.poe1_bundle.as_ref(),
+                Game::Poe2 => state.poe2_bundle.as_ref(),
+            };
+            let tree = bundle.map(|b| b.tree_for_version(spec_version.as_deref()));
+            let resolved = bundle
+                .map(|b| {
+                    resolve_header_class(
+                        b,
+                        spec_version.as_deref(),
+                        trimmed_class,
+                        ascendancy.as_deref(),
+                    )
                 })
                 .transpose()?;
+            let old_class = tree.map(|t| OldClassState::capture(doc_ref, t));
+            let subgraphs = tree.and_then(|t| cluster_subgraphs_for(doc_ref, t));
 
             let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
             let canon_class = resolved
@@ -146,6 +160,18 @@ impl AppState {
             doc.meta.bandit.clone_from(&bandit_val);
             if let Some(spec) = active_spec_mut(doc) {
                 apply_header_spec_ids(spec, game, resolved.as_ref(), class_changed, asc_changed);
+                if (class_changed || asc_changed)
+                    && let (Some(t), Some(old)) = (tree, old_class.as_ref())
+                {
+                    migrate_class_nodes(
+                        spec,
+                        t,
+                        subgraphs.as_ref(),
+                        old,
+                        class_changed,
+                        asc_changed,
+                    );
+                }
             }
             if game == Game::Poe1 {
                 sync_text_config(doc, "bandit", bandit_val.as_deref());
