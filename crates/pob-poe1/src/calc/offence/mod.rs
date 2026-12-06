@@ -13,7 +13,7 @@ mod dot;
 mod hit_misc;
 mod leech;
 mod mitigation;
-mod skill;
+pub(super) mod skill;
 mod skill_misc;
 mod timing;
 mod weapon_types;

@@ -260,6 +260,21 @@ pub(super) fn group_active_skills<'a>(
         })
 }
 
+/// Returns display names of enabled active skills in `group`, in `main_active_skill` index order.
+#[must_use]
+pub fn group_active_skill_names(data: &GameDataBundle, group: &SkillGroup) -> Vec<String> {
+    group_active_skills(group, data)
+        .map(|main| {
+            if main.skill.name.is_empty() {
+                main.gem
+                    .map_or_else(String::new, |gem| gem.name_spec.clone())
+            } else {
+                main.skill.name.clone()
+            }
+        })
+        .collect()
+}
+
 /// Returns the active skill set, falling back to the first skill set.
 pub(super) fn active_skill_set(doc: &BuildDocument) -> Option<&pob_core::build_xml::SkillSet> {
     doc.skill_sets

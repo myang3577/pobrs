@@ -1,7 +1,7 @@
 //! Tests for switching sets and weapon swap, including undo and redo.
 
 use crate::edit_tests::{doc, state_with};
-use crate::{AppError, AppState};
+use crate::{AppError, AppState, SetKind};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -149,12 +149,17 @@ fn names(state: &AppState) -> Result<(Option<&str>, Option<&str>), AppError> {
     ))
 }
 
-#[test]
-fn switching_spec_syncs_class_and_ascendancy_names_and_undo_restores_them() -> TestResult {
+fn class_state_on_spec_two() -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = state_with(CLASS_XML)?;
     state.load_bundle(class_bundle()?);
     state.set_active_spec(2)?;
     assert_eq!(names(&state)?, (Some("Ranger"), Some("Pathfinder")));
+    Ok(state)
+}
+
+#[test]
+fn switching_spec_syncs_class_and_ascendancy_names_and_undo_restores_them() -> TestResult {
+    let mut state = class_state_on_spec_two()?;
 
     state.set_active_spec(3)?;
     assert_eq!(names(&state)?, (Some("Ranger"), None));
@@ -170,5 +175,165 @@ fn switching_spec_keeps_names_without_loaded_game_data() -> TestResult {
     let mut state = state_with(CLASS_XML)?;
     state.set_active_spec(2)?;
     assert_eq!(names(&state)?, (Some("Marauder"), Some("Juggernaut")));
+    Ok(())
+}
+
+const SINGLE_SET_XML: &str = r#"<PathOfBuilding>
+  <Build level="30" className="Marauder"/>
+  <Tree activeSpec="1"><Spec title="Starter" classId="1" treeVersion="3_30" nodes="1,2"/></Tree>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1" title="Main"><Skill slot="Weapon 1" enabled="true"><Gem nameSpec="Cleave"/></Skill></SkillSet>
+  </Skills>
+  <Items activeItemSet="1">
+    <ItemSet id="1" title="Gear"><Slot name="Ring 1" itemId="1"/></ItemSet>
+  </Items>
+  <Config activeConfigSet="1">
+    <ConfigSet id="1" title="Mapping"><Input name="usePowerCharges" boolean="true"/></ConfigSet>
+  </Config>
+</PathOfBuilding>"#;
+
+#[test]
+fn creates_and_activates_new_sets_for_all_four_kinds() -> TestResult {
+    let mut state = state_with(SINGLE_SET_XML)?;
+    let spec_id = state.create_set(SetKind::TreeSpec, Some("Endgame".to_owned()), true)?;
+    let item_id = state.create_set(SetKind::ItemSet, Some("Boss Gear".to_owned()), true)?;
+    let skill_id = state.create_set(SetKind::SkillSet, None, false)?;
+    let cfg_id = state.create_set(SetKind::ConfigSet, Some("  Uber  ".to_owned()), true)?;
+
+    assert_eq!((spec_id, item_id, skill_id, cfg_id), (2, 2, 2, 2));
+    let edited = doc(&state)?;
+    assert_eq!(edited.active_spec, 2);
+    assert_eq!(edited.specs[1].title.as_deref(), Some("Endgame"));
+    assert_eq!(edited.specs[1].tree_version.as_deref(), Some("3_30"));
+    assert_eq!(edited.active_item_set, 2);
+    assert_eq!(edited.item_sets[1].title.as_deref(), Some("Boss Gear"));
+    assert_eq!(edited.active_skill_set, 1, "activate=false keeps active");
+    assert_eq!(edited.skill_sets[1].title, None);
+    assert_eq!(edited.active_config_set, 2);
+    assert_eq!(edited.config_sets[1].title.as_deref(), Some("Uber"));
+    Ok(())
+}
+
+#[test]
+fn duplicates_sets_deeply_with_default_and_custom_titles() -> TestResult {
+    let mut state = state_with(SINGLE_SET_XML)?;
+    let spec_copy = state.duplicate_set(SetKind::TreeSpec, 1, None, true)?;
+    let item_copy = state.duplicate_set(SetKind::ItemSet, 1, Some("Bossing".to_owned()), true)?;
+    let skill_copy = state.duplicate_set(SetKind::SkillSet, 1, None, true)?;
+    let cfg_copy = state.duplicate_set(SetKind::ConfigSet, 1, None, true)?;
+
+    assert_eq!((spec_copy, item_copy, skill_copy, cfg_copy), (2, 2, 2, 2));
+    let edited = doc(&state)?;
+    assert_eq!(edited.specs[1].title.as_deref(), Some("Starter (Copy)"));
+    assert_eq!(edited.specs[1].nodes, vec![1, 2]);
+    assert_eq!(edited.item_sets[1].title.as_deref(), Some("Bossing"));
+    assert_eq!(edited.item_sets[1].slots.len(), 1);
+    assert_eq!(edited.skill_sets[1].title.as_deref(), Some("Main (Copy)"));
+    assert_eq!(edited.skill_sets[1].groups.len(), 1);
+    assert_eq!(
+        edited.config_sets[1].title.as_deref(),
+        Some("Mapping (Copy)")
+    );
+    assert_eq!(edited.config_sets[1].inputs.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn renames_sets_and_rejects_blank_titles_or_missing_ids() -> TestResult {
+    let mut state = state_with(SETS_XML)?;
+    for (kind, id, next) in [
+        (SetKind::TreeSpec, 1, "Leveling"),
+        (SetKind::ItemSet, 3, "Swapped"),
+        (SetKind::SkillSet, 5, "Single Target"),
+        (SetKind::ConfigSet, 2, "Pinnacle"),
+    ] {
+        state.rename_set(kind, id, format!(" {next} "))?;
+    }
+    let edited = doc(&state)?;
+    assert_eq!(edited.specs[0].title.as_deref(), Some("Leveling"));
+    assert_eq!(edited.item_sets[1].title.as_deref(), Some("Swapped"));
+    assert_eq!(edited.skill_sets[1].title.as_deref(), Some("Single Target"));
+    assert_eq!(edited.config_sets[1].title.as_deref(), Some("Pinnacle"));
+
+    assert!(matches!(
+        state.rename_set(SetKind::ItemSet, 1, "   ".to_owned()),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.rename_set(SetKind::SkillSet, 99, "Valid".to_owned()),
+        Err(AppError::NotFound(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn deletes_active_set_with_fallback_and_rejects_deleting_last_set() -> TestResult {
+    let mut state = state_with(SETS_XML)?;
+    state.set_active_spec(2)?;
+    state.set_active_item_set(3)?;
+    state.set_active_skill_set(5)?;
+    state.set_active_config_set(2)?;
+
+    state.delete_set(SetKind::TreeSpec, 2)?;
+    state.delete_set(SetKind::ItemSet, 3)?;
+    state.delete_set(SetKind::SkillSet, 5)?;
+    state.delete_set(SetKind::ConfigSet, 2)?;
+
+    let after = doc(&state)?;
+    assert_eq!(
+        (
+            after.active_spec,
+            after.active_item_set,
+            after.active_skill_set,
+            after.active_config_set
+        ),
+        (1, 1, 1, 1)
+    );
+    assert_eq!(
+        (
+            after.specs.len(),
+            after.item_sets.len(),
+            after.skill_sets.len(),
+            after.config_sets.len()
+        ),
+        (1, 1, 1, 1)
+    );
+
+    for kind in [
+        SetKind::TreeSpec,
+        SetKind::ItemSet,
+        SetKind::SkillSet,
+        SetKind::ConfigSet,
+    ] {
+        assert!(matches!(
+            state.delete_set(kind, 1),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+
+    // Undo restores the deleted active config set.
+    state.undo()?;
+    let restored = doc(&state)?;
+    assert_eq!(restored.config_sets.len(), 2);
+    assert_eq!(restored.active_config_set, 2);
+    state.redo()?;
+    assert_eq!(doc(&state)?.config_sets.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn deleting_earlier_tree_spec_preserves_active_spec_and_deleting_active_syncs_class() -> TestResult
+{
+    let mut state = class_state_on_spec_two()?;
+
+    // Deleting spec 1 while spec 2 is active shifts active to 1 and keeps Ranger/Pathfinder.
+    state.delete_set(SetKind::TreeSpec, 1)?;
+    assert_eq!(doc(&state)?.active_spec, 1);
+    assert_eq!(names(&state)?, (Some("Ranger"), Some("Pathfinder")));
+
+    // Deleting active spec 1 falls back to the remaining spec (Ranger/None).
+    state.delete_set(SetKind::TreeSpec, 1)?;
+    assert_eq!(doc(&state)?.active_spec, 1);
+    assert_eq!(names(&state)?, (Some("Ranger"), None));
     Ok(())
 }

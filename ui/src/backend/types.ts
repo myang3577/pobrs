@@ -61,6 +61,8 @@ interface GemView {
   readonly skill_mine_count: number | null;
   /** Active stage count for multi-stage skills (`skillStageCount`). `null` uses max stages. */
   readonly skill_stage_count: number | null;
+  /** Whether the gem is a support gem. */
+  readonly is_support: boolean;
 }
 
 interface SkillGroupView {
@@ -76,6 +78,8 @@ interface SkillGroupView {
   readonly group_count: number | null;
   /** 1-based index of the main active skill in the group. */
   readonly main_active_skill: number;
+  /** Ordered display names of enabled active skills in `main_active_skill` index order. */
+  readonly active_skills: readonly string[];
   readonly gems: readonly GemView[];
 }
 
@@ -155,6 +159,9 @@ interface AllocationCounts {
   readonly ascendancy: number;
   readonly total: number;
 }
+
+/** Which set collection a set-management operation targets. */
+type SetKind = "config_set" | "item_set" | "skill_set" | "tree_spec";
 
 /** One selectable tree spec, item set, skill set, or config set. */
 interface NamedSetSummary {
@@ -344,6 +351,14 @@ interface UpdateGemInput {
   readonly skillStageCount?: number | null;
 }
 
+/** Parameters for `duplicateSet`. */
+interface DuplicateSetInput {
+  readonly kind: SetKind;
+  readonly setId: number;
+  readonly title: string | null;
+  readonly activate: boolean;
+}
+
 /** Parameters for `updateSkillGroup`. At least one editable field must be provided. */
 interface UpdateSkillGroupInput {
   readonly groupIndex: number;
@@ -393,6 +408,10 @@ interface IpcClient {
   setWeaponSwap: (useSecondWeaponSet: boolean) => Promise<BuildView>;
   setActiveSkillSet: (setId: number) => Promise<BuildView>;
   setActiveConfigSet: (setId: number) => Promise<BuildView>;
+  createSet: (kind: SetKind, title: string | null, activate: boolean) => Promise<BuildView>;
+  duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
+  renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
+  deleteSet: (kind: SetKind, setId: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
@@ -447,6 +466,7 @@ export type {
   ConfigKind,
   ConfigValue,
   ConfigView,
+  DuplicateSetInput,
   GemColor,
   GemOption,
   ExportedBuild,
@@ -464,6 +484,7 @@ export type {
   SetBuildHeaderInput,
   RestoreError,
   SetCharacterChoicesInput,
+  SetKind,
   SkillGroupView,
   StatDelta,
   StatMap,

@@ -32,7 +32,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
 }
 
 /// The active item set, if present.
-fn active_item_set_mut(doc: &mut BuildDocument) -> Option<&mut ItemSet> {
+pub(super) fn active_item_set_mut(doc: &mut BuildDocument) -> Option<&mut ItemSet> {
     let index = doc
         .item_sets
         .iter()

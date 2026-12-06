@@ -38,7 +38,7 @@ describe("add gem form", () => {
 });
 
 describe("add skill group form", () => {
-  it("updates PoE 2 slots and resets incompatible slot selection when switching games", async () => {
+  it("lists socketable slots including Ring 3 in both PoE 1 and PoE 2", async () => {
     const onAddGroup = vi.fn<() => Promise<boolean>>(async () => true);
     const { rerender } = render(
       createElement(AddSkillGroupForm, { canEdit: true, game: "poe2", onAddGroup }),
@@ -51,12 +51,12 @@ describe("add skill group form", () => {
     expect(poe2Options).not.toContain("Charm 1");
     fireEvent.change(slotSelect, { target: { value: "Ring 3" } });
 
-    // Switching game prop while mounted resets incompatible PoE 2 slot to None.
+    // PoE 1 also supports Ring 3 in socketable slots (matching upstream SkillsTab).
     rerender(createElement(AddSkillGroupForm, { canEdit: true, game: "poe1", onAddGroup }));
-    expect(slotSelect.value).toBe("");
+    expect(slotSelect.value).toBe("Ring 3");
     fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
     await vi.waitFor(() => {
-      expect(onAddGroup).toHaveBeenCalledWith(null, null);
+      expect(onAddGroup).toHaveBeenCalledWith(null, "Ring 3");
     });
   });
 });

@@ -80,6 +80,10 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       game={workbench.status?.active_game ?? "poe1"}
       specs={{
         active: build?.active_spec ?? 1,
+        handleCreate: workbench.edits.handleCreateSet,
+        handleDelete: workbench.edits.handleDeleteSet,
+        handleDuplicate: workbench.edits.handleDuplicateSet,
+        handleRename: workbench.edits.handleRenameSet,
         handleSelect: workbench.edits.handleSetActiveSpec,
         sets: build?.tree_specs ?? [],
       }}

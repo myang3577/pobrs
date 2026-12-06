@@ -58,14 +58,8 @@ import {
   withFlags,
 } from "./mock-saved";
 import { mockBaseItems, mockUniques } from "./mock-build/base-items";
-import {
-  setActiveConfigSet,
-  setActiveItemSet,
-  setActiveSkillSet,
-  setActiveSpec,
-  setWeaponSwap,
-} from "./mock-build/sets";
 import { createItemMockCommands } from "./mock-build/items";
+import { createSetMockCommands } from "./mock-build/sets";
 import { mockGems } from "./mock-build/gems";
 import { setTreeJewel } from "./mock-build/jewels";
 
@@ -241,6 +235,7 @@ function createMockClient(): IpcClient {
   return {
     isMock: true,
     ...createItemMockCommands(edit),
+    ...createSetMockCommands(edit),
     ...createSkillMockCommands(state),
     allocatePassiveNodes: async (nodeIds) => edit((build) => allocateNodes(build, nodeIds)),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
@@ -264,11 +259,6 @@ function createMockClient(): IpcClient {
       const { baseStats, build, tree } = loadedPreviewContext(state);
       return previewNodeDiff(build, nodeId, { baseStats, tree });
     },
-    setActiveConfigSet: async (setId) => edit((build) => setActiveConfigSet(build, setId)),
-    setActiveItemSet: async (setId) => edit((build) => setActiveItemSet(build, setId)),
-    setActiveSkillSet: async (setId) => edit((build) => setActiveSkillSet(build, setId)),
-    setActiveSpec: async (specIndex) => edit((build) => setActiveSpec(build, specIndex)),
-    setWeaponSwap: async (useSecond) => edit((build) => setWeaponSwap(build, useSecond)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
     setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),

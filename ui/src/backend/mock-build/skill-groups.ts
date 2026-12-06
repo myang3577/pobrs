@@ -1,7 +1,24 @@
 // Null values mirror Rust Option<T> IPC parameters; count limits read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
-import type { BuildView, SkillGroupView, UpdateSkillGroupInput } from "../types";
+import type { BuildView, GemView, SkillGroupView, UpdateSkillGroupInput } from "../types";
+
+const VAAL_PREFIX = "Vaal ";
+
+/** Computes ordered enabled active skill names for the mock backend (including Vaal pair). */
+function mockActiveSkills(gems: readonly GemView[]): readonly string[] {
+  const names: string[] = [];
+  for (const gem of gems) {
+    if (gem.enabled && !gem.is_support) {
+      if (gem.name_spec.startsWith(VAAL_PREFIX)) {
+        names.push(gem.name_spec, gem.name_spec.slice(VAAL_PREFIX.length));
+      } else {
+        names.push(gem.name_spec);
+      }
+    }
+  }
+  return names;
+}
 
 function updateGroup(
   build: BuildView,
@@ -151,4 +168,4 @@ function setImbuedSupport(
   });
 }
 
-export { setImbuedSupport, updateGroup, updateSkillGroup };
+export { mockActiveSkills, setImbuedSupport, updateGroup, updateSkillGroup };

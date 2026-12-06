@@ -100,8 +100,7 @@ const POE2_SLOTS: readonly string[] = [
   "Flask 2",
 ];
 
-const POE1_SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Belt"];
-const POE2_SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Ring 3", "Belt"];
+const SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Ring 3", "Belt"];
 
 function classesForGame(game: Game): readonly ClassMetadata[] {
   if (game === "poe2") {
@@ -123,11 +122,8 @@ function slotsForGame(game: Game): readonly string[] {
 }
 
 /** Equipment slots that can hold socketed skill groups (excludes flasks, charms, and grafts). */
-function socketableSlotsForGame(game: Game): readonly string[] {
-  if (game === "poe2") {
-    return POE2_SOCKETABLE_SLOTS;
-  }
-  return POE1_SOCKETABLE_SLOTS;
+function socketableSlotsForGame(_game: Game): readonly string[] {
+  return SOCKETABLE_SLOTS;
 }
 
 const POE1_TOGGLEABLE_SLOTS: ReadonlySet<string> = new Set([

@@ -29,6 +29,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 pub use defence::breakdown::stat_breakdown;
 pub use output::{CalcOutput, CalcResult};
+pub use skill::group_active_skill_names;
 pub(crate) use skill::skill_type_id;
 
 /// Highest character level `PoB` calculates.

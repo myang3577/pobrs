@@ -26,9 +26,13 @@ mod sets;
 mod sets_tests;
 
 pub use base_items::{BaseItemOption, UniqueItemOption};
-pub use gems::{GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate, gem_part_count};
+pub use gems::{
+    GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate, gem_is_support, gem_part_count,
+    group_active_skills,
+};
 use history::History;
 pub use jewels::is_jewel_text;
+pub use sets::SetKind;
 
 use crate::evaluate::active_spec;
 use crate::{

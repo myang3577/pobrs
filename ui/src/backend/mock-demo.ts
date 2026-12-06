@@ -197,6 +197,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     pantheon_minor: null,
     skills: [
       {
+        active_skills: ["Cleave"],
         enabled: true,
         group_count: null,
         imbued_support: null,
@@ -211,6 +212,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
             level: 20,
             quality: 20,
             enabled: true,
+            is_support: false,
             count: 1,
             skill_mine_count: null,
             skill_part: null,
@@ -222,6 +224,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
             level: 20,
             quality: 0,
             enabled: false,
+            is_support: true,
             count: 1,
             skill_mine_count: null,
             skill_part: null,

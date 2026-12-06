@@ -172,6 +172,10 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::sets::set_weapon_swap,
             edit::sets::set_active_skill_set,
             edit::sets::set_active_config_set,
+            edit::sets::create_set,
+            edit::sets::duplicate_set,
+            edit::sets::rename_set,
+            edit::sets::delete_set,
             edit::set_main_socket_group,
             edit::equip_custom_item,
             edit::update_item_text,
@@ -237,10 +241,6 @@ mod tests {
         <Config><Input name=\"enemyIsBoss\" string=\"Pinnacle\"/>\
         <Input name=\"usePowerCharges\" boolean=\"true\"/></Config>\
         <Notes>Leveling notes</Notes></PathOfBuilding>";
-
-    fn test_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
-        test_bundle_internal(game)
-    }
 
     pub(super) fn test_bundle_internal(
         game: Game,
@@ -374,7 +374,7 @@ mod tests {
     fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
         let state = test_state();
         state.import_build(POE1_XML)?;
-        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
         let view = state.build_view()?.ok_or("missing build view")?;
 
         assert!(view.evaluated);
@@ -387,7 +387,7 @@ mod tests {
         let state = test_state();
         assert_eq!(state.tree_viewport_data(Game::Poe1), Ok(None));
 
-        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
         assert_eq!(state.tree_viewport_data(Game::Poe2), Ok(None));
         assert!(state.tree_viewport_data(Game::Poe1)?.is_some());
         Ok(())
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn tree_viewport_data_positions_nodes_and_skips_proxy_nodes() -> TestResult {
         let state = test_state();
-        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
         let graph = state
             .tree_viewport_data(Game::Poe1)?
             .ok_or("missing tree graph")?;
@@ -424,7 +424,7 @@ mod tests {
     pub(super) fn loaded_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
         let state = test_state();
         state.import_build(POE1_XML)?;
-        state.lock()?.load_bundle(test_bundle(Game::Poe1)?);
+        state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
         Ok(state)
     }
 

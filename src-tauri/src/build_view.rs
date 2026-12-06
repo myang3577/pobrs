@@ -2,7 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{AllocationCounts, UnifiedCalcOutput, active_spec, gem_part_count};
+use pob_app::{
+    AllocationCounts, UnifiedCalcOutput, active_spec, gem_is_support, gem_part_count,
+    group_active_skills,
+};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
@@ -16,6 +19,8 @@ use self::set_views::{SetViews, set_views};
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod set_views;
+#[cfg(test)]
+mod skill_views_tests;
 
 /// A gem in a skill group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -39,6 +44,8 @@ pub struct GemView {
     pub skill_mine_count: Option<u32>,
     /// Active stage count for multi-stage skills (`skillStageCount`).
     pub skill_stage_count: Option<u32>,
+    /// Whether the gem is a support gem.
+    pub is_support: bool,
 }
 
 /// A skill group of the active skill set.
@@ -61,6 +68,8 @@ pub struct SkillGroupView {
     pub group_count: Option<u32>,
     /// 1-based index of the main active skill in the group.
     pub main_active_skill: u32,
+    /// Ordered display names of enabled active skills in `main_active_skill` index order.
+    pub active_skills: Vec<String>,
     /// Gems in file order.
     pub gems: Vec<GemView>,
 }
@@ -187,10 +196,15 @@ fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
         part_count: data.map_or(0, |data| gem_part_count(data, gem)),
         skill_mine_count: gem.skill_mine_count,
         skill_stage_count: gem.skill_stage_count,
+        is_support: gem_is_support(data, gem),
     }
 }
 
-fn skill_group_view(group: &SkillGroup, data: Option<&GameDataBundle>) -> SkillGroupView {
+fn skill_group_view(
+    game: Game,
+    group: &SkillGroup,
+    data: Option<&GameDataBundle>,
+) -> SkillGroupView {
     SkillGroupView {
         enabled: group.enabled,
         include_in_full_dps: group.include_in_full_dps,
@@ -200,6 +214,7 @@ fn skill_group_view(group: &SkillGroup, data: Option<&GameDataBundle>) -> SkillG
         source: group.source.clone(),
         group_count: group.group_count,
         main_active_skill: group.main_active_skill,
+        active_skills: group_active_skills(game, data, group),
         gems: group.gems.iter().map(|gem| gem_view(gem, data)).collect(),
     }
 }
@@ -288,7 +303,7 @@ fn skills_view(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<SkillG
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
         set.groups
             .iter()
-            .map(|group| skill_group_view(group, data))
+            .map(|group| skill_group_view(doc.game, group, data))
             .collect()
     })
 }

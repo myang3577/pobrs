@@ -21,6 +21,7 @@ import { setGemSkillPart } from "../../backend/mock-edits";
 const TORNADO: GemView = {
   count: 1,
   enabled: true,
+  is_support: false,
   level: 20,
   name_spec: "Tornado Shot",
   part_count: 3,
@@ -36,6 +37,7 @@ function renderRow(gem: Readonly<GemView>): ReturnType<typeof vi.fn<() => Promis
   render(
     <ul>
       <GemRow
+        game="poe1"
         gem={gem}
         groupIndex={2}
         gemIndex={1}

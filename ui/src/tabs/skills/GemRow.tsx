@@ -1,12 +1,7 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Gem count one is the default and needs no label.
-/* oxlint-disable eslint/no-magic-numbers */
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
-import type { GemView, UpdateGemInput } from "../../backend/types";
+import type { Game, GemView, UpdateGemInput } from "../../backend/types";
 import { ConfigNumberInput } from "../config/ConfigNumberInput";
 import { GemCalcFields } from "./controls/GemCalcFields";
 import type { JSX } from "react";
@@ -25,6 +20,7 @@ type SetGemSkillPart = (
 ) => Promise<boolean>;
 
 interface GemRowProps {
+  readonly game: Game;
   readonly gem: GemView;
   readonly groupIndex: number;
   readonly gemIndex: number;
@@ -36,6 +32,7 @@ interface GemRowProps {
 
 /** One gem with enable toggle, level/quality/count/mine/stage/part controls, and Remove button. */
 function GemRow({
+  game,
   gem,
   groupIndex,
   gemIndex,
@@ -82,6 +79,7 @@ function GemRow({
           onCommit={async (next) => onUpdateGem({ ...base, quality: next })}
         />
         <GemCalcFields
+          game={game}
           gem={gem}
           groupIndex={groupIndex}
           gemIndex={gemIndex}
@@ -89,7 +87,6 @@ function GemRow({
           onSetGemSkillPart={onSetGemSkillPart}
         />
       </span>
-      {gem.count > 1 && <span className="muted"> ×{gem.count}</span>}
       {!gem.enabled && <span className="muted"> (disabled)</span>}{" "}
       <button
         type="button"
