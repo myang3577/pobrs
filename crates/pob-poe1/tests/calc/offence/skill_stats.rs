@@ -352,3 +352,61 @@ fn critical_strike_chance_scales_with_the_lower_of_strength_and_intelligence() -
     assert!((out.stat("CritChance") - 50.0 * (1.0 + lower / 100.0)).abs() < 0.01);
     Ok(())
 }
+
+/// Average hit of `FireHit` with the skill `base_mods` and extra skill types.
+fn fire_hit_with(
+    base_mods: &serde_json::Value,
+    types: &[&str],
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let mut bundle = spell_data()?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "FireHit")
+        .ok_or("missing skill")?;
+    skill.base_mods = serde_json::from_value(base_mods.clone())?;
+    skill
+        .skill_types
+        .extend(types.iter().map(|t| (*t).to_owned()));
+    eval_main(
+        &bundle,
+        &constants()?,
+        &Spec {
+            groups: SPELL_GROUP,
+            config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )
+}
+
+#[test]
+fn dps_modifiers_scale_total_dps_but_not_the_hit() -> TestResult {
+    let plain = fire_hit_with(&json!([]), &[])?;
+    let scaled = fire_hit_with(
+        &json!([{"name": "DPS", "mod_type": "MORE", "value": 50, "flags": 0,
+            "keyword_flags": 0, "tags": []}]),
+        &[],
+    )?;
+    assert_eq!(scaled.stat("FireHitAverage"), plain.stat("FireHitAverage"));
+    let ratio = scaled.stat("TotalDPS") / plain.stat("TotalDPS");
+    assert!((ratio - 1.5).abs() < 1e-9, "ratio {ratio}");
+    Ok(())
+}
+
+#[test]
+fn skill_modifiers_scale_with_the_chain_count() -> TestResult {
+    let chains = json!([
+        {"name": "ChainCountMax", "mod_type": "BASE", "value": 2, "flags": 0,
+            "keyword_flags": 0, "tags": []},
+        {"name": "Damage", "mod_type": "INC", "value": 10, "flags": 0, "keyword_flags": 0,
+            "tags": [{"type": "PerStat", "stat": "ChainMax"}]},
+    ]);
+    let plain = fire_hit_with(&json!([]), &["Chains"])?;
+    let out = fire_hit_with(&chains, &["Chains"])?;
+    assert_eq!(out.stat("ChainMax"), 2.0);
+    // 10% increased Damage for each of the 2 chains.
+    let ratio = out.stat("FireHitAverage") / plain.stat("FireHitAverage");
+    assert!((ratio - 1.2).abs() < 1e-9, "ratio {ratio}");
+    Ok(())
+}

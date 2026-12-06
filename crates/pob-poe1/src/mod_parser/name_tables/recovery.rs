@@ -1,10 +1,10 @@
 //! Names for recovery, leech caps, regeneration, recoup, summoned minion limits, and totem, trap,
 //! mine, and brand modifiers (`modNameList` in `ModParser.lua`).
 
-use super::spec::NameEntry as N;
+use crate::mod_parser::spec::NameEntry as N;
 
 /// Names for recovery rates, leech limits, energy shield and ward recharge, and recoup.
-pub(super) static RECOVERY_NAMES: &[N] = &[
+pub(in crate::mod_parser) static RECOVERY_NAMES: &[N] = &[
     N::new("energy shield regeneration rate", &["EnergyShieldRegen"]),
     N::new(
         "start of energy shield recharge",
@@ -110,7 +110,7 @@ pub(super) static RECOVERY_NAMES: &[N] = &[
 ];
 
 /// Names for the maximum number of summoned minions of each kind.
-pub(super) static MINION_LIMIT_NAMES: &[N] = &[
+pub(in crate::mod_parser) static MINION_LIMIT_NAMES: &[N] = &[
     N::new("maximum number of skeletons", &["ActiveSkeletonLimit"]),
     N::new(
         "maximum number of summoned skeletons",
@@ -173,7 +173,7 @@ pub(super) static MINION_LIMIT_NAMES: &[N] = &[
 ];
 
 /// Names for totem, trap, mine, and brand modifiers (`ModParser.lua:600-621`).
-pub(super) static PLACED_SKILL_NAMES: &[N] = &[
+pub(in crate::mod_parser) static PLACED_SKILL_NAMES: &[N] = &[
     N::new("totem placement speed", &["TotemPlacementSpeed"]),
     N::new("totem life", &["TotemLife"]),
     N::new("totem duration", &["TotemDuration"]),

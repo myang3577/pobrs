@@ -32,6 +32,17 @@ fn enemies_never_crit(_: &Captures) -> Vec<Mod> {
         .collect()
 }
 
+/// Enemies with `condition` never crit, as an `EnemyModifier` (`ModParser.lua:3660`).
+fn enemies_never_crit_when(condition: &str) -> Vec<Mod> {
+    ["NeverCrit", "Condition:NeverCrit"]
+        .iter()
+        .map(|name| {
+            let inner = Mod::flag(name).with_tag(ModTag::condition(condition));
+            wrap_aura_mod(inner, "EnemyModifier", false, Vec::new())
+        })
+        .collect()
+}
+
 pub(in crate::mod_parser) static CRITICAL_STRIKE_SPECIALS: &[(&str, Build)] = &[
     ("your hits are always critical strikes", |_| {
         vec![Mod::number("CritChance", ModType::Override, 100.0)]
@@ -52,4 +63,11 @@ pub(in crate::mod_parser) static CRITICAL_STRIKE_SPECIALS: &[(&str, Build)] = &[
         "nearby enemies never deal critical strikes",
         enemies_never_crit,
     ),
+    (
+        "enemies poisoned by you cannot deal critical strikes",
+        |_| enemies_never_crit_when("Poisoned"),
+    ),
+    ("marked enemy cannot deal critical strikes", |_| {
+        enemies_never_crit_when("Marked")
+    }),
 ];

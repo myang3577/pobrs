@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
 use crate::calc::buffs::gems::resolve_gem_skills;
@@ -416,17 +416,29 @@ pub(super) fn apply_split_personality(
 }
 
 /// Records the game ID of each gem by name (`calcLib.getGameIdFromGemName`). Transfigured
-/// versions share the ID of the base gem.
+/// versions share the ID of the base gem, and Vaal gems share the ID of the gem their
+/// secondary skill belongs to (`Data.lua:1117-1123`).
 pub(super) fn record_gem_game_ids(db: &mut ModDB<'_>, data: &GameDataBundle) {
-    for gem in &data.gems {
-        let game_id = match gem.id.rfind("Alt") {
-            Some(at) if gem.id[at + 3..].chars().all(|c| c.is_ascii_uppercase()) => &gem.id[..at],
-            _ => gem.id.as_str(),
-        };
-        db.state
-            .gem_game_ids
-            .insert(gem.name.to_lowercase(), game_id.to_owned());
-    }
+    db.state.gem_game_ids.extend(gem_game_ids(&data.gems));
+}
+
+fn gem_game_ids(gems: &[GemDef]) -> HashMap<String, String> {
+    let own_id = |gem: &GemDef| match gem.id.rfind("Alt") {
+        Some(at) if gem.id[at + 3..].chars().all(|c| c.is_ascii_uppercase()) => {
+            gem.id[..at].to_owned()
+        }
+        _ => gem.id.clone(),
+    };
+    gems.iter()
+        .map(|gem| {
+            let base = gem
+                .secondary_granted_effect_id
+                .as_ref()
+                .filter(|_| gem.tags.iter().any(|tag| tag == "vaal"))
+                .and_then(|secondary| gems.iter().find(|g| &g.granted_effect_id == secondary));
+            (gem.name.to_lowercase(), own_id(base.unwrap_or(gem)))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -454,5 +466,50 @@ mod tests {
         assert!(!is_gear(&slot_item("Flask 2", "Flask")));
         assert!(!is_gear(&slot_item("Body Armour Abyssal Socket 1", "")));
         assert!(!is_gear(&slot_item("Weapon 1 Swap Abyssal Socket 2", "")));
+    }
+
+    fn gem(id: &str, name: &str, granted: &str, secondary: Option<&str>, vaal: bool) -> GemDef {
+        GemDef {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            granted_effect_id: granted.to_owned(),
+            secondary_granted_effect_id: secondary.map(str::to_owned),
+            additional_granted_effect_ids: Vec::new(),
+            tags: if vaal {
+                vec!["vaal".to_owned()]
+            } else {
+                Vec::new()
+            },
+            req_str: 0,
+            req_dex: 0,
+            req_int: 0,
+            natural_max_level: 20,
+            is_support: false,
+        }
+    }
+
+    #[test]
+    fn transfigured_and_vaal_gems_share_the_base_gem_game_id() {
+        let gems = [
+            gem("Gems/Cleave", "Cleave", "Cleave", None, false),
+            gem(
+                "Gems/CleaveAltX",
+                "Cleave of Rage",
+                "CleaveAltX",
+                None,
+                false,
+            ),
+            gem(
+                "Gems/VaalCleave",
+                "Vaal Cleave",
+                "VaalCleave",
+                Some("Cleave"),
+                true,
+            ),
+        ];
+        let ids = gem_game_ids(&gems);
+        assert_eq!(ids["cleave"], "Gems/Cleave");
+        assert_eq!(ids["cleave of rage"], "Gems/Cleave");
+        assert_eq!(ids["vaal cleave"], "Gems/Cleave");
     }
 }

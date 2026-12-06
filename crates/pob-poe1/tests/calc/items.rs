@@ -366,3 +366,33 @@ fn the_apostate_has_no_energy_shield_to_convert() -> TestResult {
     assert!(rare > unique, "{rare} vs {unique}");
     Ok(())
 }
+
+#[test]
+fn flask_duration_and_recovery_lines_stay_local_to_the_flask() -> TestResult {
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item(
+            "Granite Flask",
+            &[
+                "36% less Duration",
+                "32% reduced Duration",
+                "65% increased Amount Recovered",
+            ],
+        ),
+    }];
+    let run_with = |gear: &[Gear]| {
+        run(
+            &Spec {
+                gear,
+                skill: true,
+                config: &[r#"<Input name="conditionUsingFlask" boolean="true"/>"#],
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )
+    };
+    let with_flask = run_with(&gear)?;
+    let without = run_with(&[])?;
+    assert_eq!(with_flask.stat("DurationMod"), without.stat("DurationMod"));
+    Ok(())
+}

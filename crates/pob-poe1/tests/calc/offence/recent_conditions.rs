@@ -157,3 +157,18 @@ fn sand_stance_config_enables_sand_stance_modifiers() -> TestResult {
     assert_eq!(dex(&[sand, stance])?, base + 7.0);
     Ok(())
 }
+
+#[test]
+fn thrown_trap_or_mine_input_sets_the_trap_or_mine_thrown_recently_condition() -> TestResult {
+    let mods = r#"<Input name="customMods" string="+7 to Dexterity if you've thrown a Trap or Mine Recently"/>"#;
+    let dexterity = |config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            config,
+            ..Spec::default()
+        };
+        Ok(crate::run(&spec, &[START_NODE])?.stat("Dex"))
+    };
+    let thrown = r#"<Input name="conditionThrownTrapOrMineRecently" boolean="true"/>"#;
+    assert_eq!(dexterity(&[mods, thrown])? - dexterity(&[mods])?, 7.0);
+    Ok(())
+}
