@@ -72,6 +72,39 @@ fn disabled_group_has_no_effect() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn aura_skills_other_than_the_named_one_are_disabled() -> TestResult {
+    let run_line = |line: &'static str| {
+        let node = Node(2, "Sublime", "notable", Vec::leak(vec![line]));
+        run(&aura_spec(DETERMINATION, &[2]), &[START_NODE, node])
+    };
+    // A disabled aura neither grants its buff nor reserves mana (`CalcActiveSkill.lua:541`).
+    let disabled = run_line("Aura Skills other than Purity of Fire are Disabled")?;
+    assert_eq!(disabled.stat("Armour"), 0.0);
+    assert_eq!(disabled.stat("ManaUnreserved"), 47.0);
+    let enabled = run_line("Aura Skills other than Determination are Disabled")?;
+    assert_eq!(enabled.stat("Armour"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn life_reservation_sets_low_life() -> TestResult {
+    let node = Node(
+        2,
+        "Blood Reserve",
+        "notable",
+        &[
+            "Skills reserve Life instead of Mana",
+            "20% increased Armour while on Low Life",
+        ],
+    );
+    let out = run(&aura_spec(DETERMINATION, &[2]), &[START_NODE, node])?;
+    // Half of life is reserved, which is at the 50% low life threshold (`CalcPerform.lua:584`).
+    assert!(out.stat("LifeUnreservedPercent") <= 50.0);
+    assert_eq!(out.stat("Armour"), 120.0);
+    Ok(())
+}
+
 fn herald_of_purity_bundle()
 -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
     use crate::calc::fixtures::{SkillSpec, with_skills};
@@ -223,6 +256,25 @@ fn active_utility_flask_adds_its_buff() -> TestResult {
 fn flask_effect_scales_flask_buff() -> TestResult {
     let out = run(&flask_spec(&[4]), &[START_NODE, FLASK_EFFECT])?;
     assert_eq!(out.stat("Armour"), 1800.0);
+    Ok(())
+}
+
+#[test]
+fn flask_effect_keeps_two_places_of_life_regen_percent() -> TestResult {
+    let spec = Spec {
+        gear: &[Gear {
+            slot: "Flask 1",
+            text: item(
+                "Granite Flask",
+                &["Regenerate 3% of Life per second during Effect"],
+            ),
+        }],
+        nodes: &[4],
+        ..Spec::default()
+    };
+    // 3 * 1.2 keeps its fraction because `LifeRegenPercent` is high precision (`Data.lua:443`).
+    let out = run_with_constants(&spec, &[START_NODE, FLASK_EFFECT])?;
+    assert!((out.stat("LifeRegenPercent") - 3.6).abs() < 1e-9);
     Ok(())
 }
 

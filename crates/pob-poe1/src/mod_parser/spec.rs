@@ -66,6 +66,10 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const TOTEMS_ARE_BALLISTAE: u32 = 114;
     /// Brand skills (`SkillType.Brand`).
     pub(in crate::mod_parser) const BRAND: u32 = 65;
+    /// Warcry skills.
+    pub(in crate::mod_parser) const WARCRY: u32 = 63;
+    /// Blessing skills.
+    pub(in crate::mod_parser) const BLESSING: u32 = 108;
 }
 
 /// A tag described by constants.

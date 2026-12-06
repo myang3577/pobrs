@@ -88,7 +88,7 @@ pub(super) fn add_mods(
             merge_mods(
                 &mut buffs,
                 format!("{resource}Flask"),
-                scale_mods(mods, (1.0 + inc / 100.0).max(0.0)),
+                scale_mods(mods, (1.0 + inc / 100.0).max(0.0), db),
             );
         }
     }

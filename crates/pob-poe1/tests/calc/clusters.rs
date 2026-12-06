@@ -240,6 +240,17 @@ fn cluster_and_adorned_use_scale_add_list_precision() -> TestResult {
     Ok(())
 }
 
+/// A Marauder tree with the given nodes.
+fn marauder_tree(nodes: &Value) -> Result<pob_data_gen::tree::PassiveTreeData, serde_json::Error> {
+    serde_json::from_value(json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
+        "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
+                     "start_node": START, "ascendancies": []}],
+        "groups": [],
+        "nodes": nodes,
+    }))
+}
+
 #[test]
 fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
     let mut bundle = data()?;
@@ -261,37 +272,30 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
         &Value::Null,
         &Value::Null,
     ))?);
-    let tree_val = json!({
-        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
-        "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
-                     "start_node": START, "ascendancies": []}],
-        "groups": [],
-        "nodes": [
-            {"id": START, "name": "Marauder", "kind": "class_start", "ascendancy_name": null,
-             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"id": 7960, "name": "Outer Socket", "kind": "jewel_socket", "ascendancy_name": null,
-             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"id": 20, "name": "Flesh Socket", "kind": "jewel_socket", "ascendancy_name": null,
-             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"id": 21, "name": "Flame Socket", "kind": "jewel_socket", "ascendancy_name": null,
-             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-             "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"id": 3000, "name": "Sanctuary", "kind": "notable", "ascendancy_name": "Inquisitor",
-             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-             "out_edges": [], "in_edges": [], "stats": ["+50 to Intelligence"], "grant_passive_points": 0},
-            {"id": 3001, "name": "Sanctuary", "kind": "notable", "ascendancy_name": null,
-             "class_start_index": null, "group_id": 1, "orbit": null, "orbit_index": null,
-             "out_edges": [], "in_edges": [], "stats": ["+20 to Strength"], "grant_passive_points": 0},
-            {"id": 3002, "name": "Lone Messenger", "kind": "keystone", "ascendancy_name": null,
-             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-             "out_edges": [], "in_edges": [],
-             "stats": ["+10 to\nDexterity\n+15 to Armour"], "grant_passive_points": 0}
-        ]
-    });
-    let tree_data: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(tree_val)?;
+    let tree_data = marauder_tree(&json!([
+        {"id": START, "name": "Marauder", "kind": "class_start", "ascendancy_name": null,
+         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+        {"id": 7960, "name": "Outer Socket", "kind": "jewel_socket", "ascendancy_name": null,
+         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+        {"id": 20, "name": "Flesh Socket", "kind": "jewel_socket", "ascendancy_name": null,
+         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+        {"id": 21, "name": "Flame Socket", "kind": "jewel_socket", "ascendancy_name": null,
+         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
+        {"id": 3000, "name": "Sanctuary", "kind": "notable", "ascendancy_name": "Inquisitor",
+         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+         "out_edges": [], "in_edges": [], "stats": ["+50 to Intelligence"], "grant_passive_points": 0},
+        {"id": 3001, "name": "Sanctuary", "kind": "notable", "ascendancy_name": null,
+         "class_start_index": null, "group_id": 1, "orbit": null, "orbit_index": null,
+         "out_edges": [], "in_edges": [], "stats": ["+20 to Strength"], "grant_passive_points": 0},
+        {"id": 3002, "name": "Lone Messenger", "kind": "keystone", "ascendancy_name": null,
+         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+         "out_edges": [], "in_edges": [],
+         "stats": ["+10 to\nDexterity\n+15 to Armour"], "grant_passive_points": 0}
+    ]))?;
     let gear = [
         Gear {
             slot: "Jewel 7960",
@@ -333,6 +337,76 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
     assert_eq!(out.stat("Dex"), 24.0);
     assert_eq!(out.stat("Int"), 64.0);
     assert_eq!(out.stat("Armour"), 15.0);
+    Ok(())
+}
+
+#[test]
+fn forbidden_pair_allocates_ascendant_choice_node() -> TestResult {
+    let mut bundle = data()?;
+    bundle.bases.push(serde_json::from_value(base_json(
+        "Crimson Jewel",
+        "Jewel",
+        &Value::Null,
+        &Value::Null,
+    ))?);
+    let node = |id: u32, name: &str, kind: &str, ascendancy: Value, stats: &[&str]| {
+        json!({"id": id, "name": name, "kind": kind, "ascendancy_name": ascendancy,
+               "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+               "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0})
+    };
+    let mut choice = node(
+        3000,
+        "Pathfinder",
+        "normal",
+        json!("Ascendant"),
+        &["+30 to Dexterity"],
+    );
+    choice["multiple_choice_option"] = json!(true);
+    let tree_data = marauder_tree(&json!([
+        node(START, "Marauder", "class_start", Value::Null, &[]),
+        node(20, "Flesh Socket", "jewel_socket", Value::Null, &[]),
+        node(21, "Flame Socket", "jewel_socket", Value::Null, &[]),
+        choice,
+        // Normal nodes of other ascendancies cannot be allocated by name.
+        node(
+            3001,
+            "Iron Hide",
+            "normal",
+            json!("Juggernaut"),
+            &["+40 to Strength"]
+        ),
+    ]))?;
+    let jewel = |side: &str| {
+        item("Crimson Jewel", &[]).replace("Implicits: 0", "Requires Class Marauder\nImplicits: 0")
+            + "Allocates Pathfinder if you have the matching modifier on Forbidden "
+            + side
+            + "\nAllocates Iron Hide if you have the matching modifier on Forbidden "
+            + side
+    };
+    let gear = [
+        Gear {
+            slot: "Jewel 20",
+            text: jewel("Flesh"),
+        },
+        Gear {
+            slot: "Jewel 21",
+            text: jewel("Flame"),
+        },
+    ];
+    let spec = Spec {
+        gear: &gear,
+        nodes: &[20, 21],
+        tree_xml: r#"<Sockets><Socket nodeId="20" itemId="1"/><Socket nodeId="21" itemId="2"/></Sockets>"#,
+        ..Spec::default()
+    };
+    let out = calculate_build_with_constants(
+        &build_xml(&spec)?,
+        &tree_data,
+        &bundle,
+        Some(&constants()?),
+    )?;
+    assert_eq!(out.stat("Dex"), 44.0);
+    assert_eq!(out.stat("Str"), 32.0);
     Ok(())
 }
 

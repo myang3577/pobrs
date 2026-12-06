@@ -33,6 +33,7 @@ fn tree_node(
         class_start_index: None,
         ascendancy_name: None,
         mastery_effect_ids: Vec::new(),
+        multiple_choice_option: false,
         options: BTreeMap::new(),
     }
 }

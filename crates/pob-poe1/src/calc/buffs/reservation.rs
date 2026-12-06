@@ -212,5 +212,21 @@ pub(in crate::calc) fn output_reservation(
             &format!("{pool}UnreservedPercent"),
             unreserved / max * 100.0,
         );
+        if unreserved / max <= low_pool_threshold(env, pool, &cfg) {
+            env.db.state.set_condition(&format!("Low{pool}"), true);
+        }
     }
+}
+
+/// Fraction of the pool at or below which `Low<pool>` holds (`CalcPerform.lua:584`).
+fn low_pool_threshold(env: &Env<'_>, pool: &str, cfg: &EvalConfig) -> f64 {
+    let low = env
+        .db
+        .sum(ModType::Base, &[&format!("Low{pool}Percentage")], cfg);
+    if low > 0.0 {
+        return low;
+    }
+    env.constants
+        .and_then(|c| c.misc_const("LowPoolThreshold"))
+        .unwrap_or(0.5)
 }

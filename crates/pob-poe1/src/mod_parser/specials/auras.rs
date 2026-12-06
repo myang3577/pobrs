@@ -22,13 +22,13 @@ fn golem_buff_effect(c: &Captures) -> Vec<Mod> {
     vec![Mod::number("BuffEffect", ModType::Inc, num(c)).with_tag(skill)]
 }
 
-/// Skill-specific increased/reduced modifier (`ModParser.lua` skill prefix + stat).
-fn skill_named_inc(c: &Captures, stat: &str, sign: f64) -> Vec<Mod> {
+/// Skill-specific modifier (`ModParser.lua` `skillNameList` + stat).
+fn skill_named(c: &Captures, stat: &str, mod_type: ModType, sign: f64) -> Vec<Mod> {
     let skill = c.texts.first().map_or("", String::as_str).trim();
     if skill.is_empty() {
         return Vec::new();
     }
-    vec![Mod::number(stat, ModType::Inc, sign * num(c)).with_tag(ModTag::skill_name(&[skill]))]
+    vec![Mod::number(stat, mod_type, sign * num(c)).with_tag(ModTag::skill_name(&[skill]))]
 }
 
 fn consecrated_ground_damage_taken(c: &Captures, tags: Vec<ModTag>) -> Vec<Mod> {
@@ -37,17 +37,75 @@ fn consecrated_ground_damage_taken(c: &Captures, tags: Vec<ModTag>) -> Vec<Mod> 
     vec![wrap_aura_mod(inner, "EnemyModifier", false, tags)]
 }
 
+/// `DisableSkill` for one skill type (`ModParser.lua:5528-5541`).
+fn disable_type(skill_type: u32) -> Mod {
+    Mod::flag("DisableSkill").with_tag(ModTag::SkillType {
+        skill_type,
+        neg: false,
+    })
+}
+
+/// Disables a skill type except the captured skill. Upstream keys travel skills by gem id;
+/// matching the name selects the same gem.
+fn disable_type_except(c: &Captures, disabled: Mod) -> Vec<Mod> {
+    let name = c.texts.first().map_or("", String::as_str).trim();
+    vec![
+        disabled,
+        Mod::flag("EnableSkill").with_tag(ModTag::skill_name(&[name])),
+    ]
+}
+
 /// Non-curse auras on enemies scale `DebuffEffect`. Only Death Aura reads `AuraEffect`
 /// (`ModParser.lua:4177`).
 pub(in crate::mod_parser) const AURA_SPECIALS: &[(&str, Build)] = &[
     ("* has #% increased aura effect", |c| {
-        skill_named_inc(c, "AuraEffect", 1.0)
+        skill_named(c, "AuraEffect", ModType::Inc, 1.0)
     }),
     ("* has #% increased mana reservation efficiency", |c| {
-        skill_named_inc(c, "ManaReservationEfficiency", 1.0)
+        skill_named(c, "ManaReservationEfficiency", ModType::Inc, 1.0)
     }),
     ("* has #% reduced mana reservation efficiency", |c| {
-        skill_named_inc(c, "ManaReservationEfficiency", -1.0)
+        skill_named(c, "ManaReservationEfficiency", ModType::Inc, -1.0)
+    }),
+    ("#% increased * curse effect", |c| {
+        skill_named(c, "CurseEffect", ModType::Inc, 1.0)
+    }),
+    ("#% reduced * curse effect", |c| {
+        skill_named(c, "CurseEffect", ModType::Inc, -1.0)
+    }),
+    ("#% more * curse effect", |c| {
+        skill_named(c, "CurseEffect", ModType::More, 1.0)
+    }),
+    ("#% less * curse effect", |c| {
+        skill_named(c, "CurseEffect", ModType::More, -1.0)
+    }),
+    ("your aura skills are disabled", |_| {
+        vec![disable_type(skill_type::AURA)]
+    }),
+    ("your blessing skills are disabled", |_| {
+        vec![disable_type(skill_type::BLESSING)]
+    }),
+    ("your spells are disabled", |_| {
+        vec![
+            disable_type(skill_type::SPELL),
+            Mod::flag("ForceEnableCurseApplication"),
+        ]
+    }),
+    ("your warcries are disabled", |_| {
+        vec![disable_type(skill_type::WARCRY)]
+    }),
+    ("your travel skills are disabled", |_| {
+        vec![disable_type(skill_type::TRAVEL)]
+    }),
+    ("aura skills other than * are disabled", |c| {
+        let disabled = disable_type(skill_type::AURA).with_tag(ModTag::SkillType {
+            skill_type: skill_type::REMOTE_MINED,
+            neg: true,
+        });
+        disable_type_except(c, disabled)
+    }),
+    ("travel skills other than * are disabled", |c| {
+        disable_type_except(c, disable_type(skill_type::TRAVEL))
     }),
     ("auras from your skills can only affect you", |_| {
         vec![Mod::flag("SelfAurasOnlyAffectYou")]

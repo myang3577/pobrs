@@ -1,7 +1,8 @@
-//! Whole-line specials for damaging ailment stacking, base duration, and fire-only damage.
+//! Whole-line specials for damaging ailment stacking, base duration, fire-only damage, and hit and
+//! ailment damage.
 
 use pob_core::mod_db::{
-    KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag, StatThresholdTag,
+    KeywordFlags, Mod, ModFlags, ModTag, ModType, MultiplierTag, PerStatTag, StatThresholdTag,
 };
 
 use super::super::{
@@ -201,6 +202,27 @@ fn damage_can_ailment(c: &Captures, verb: &str) -> Vec<Mod> {
     ))]
 }
 
+/// War of Attrition: more damage per second (or per `div` seconds) that a rare or unique enemy
+/// has been in your presence (`ModParser.lua:2904-2909`).
+fn presence_damage(num: f64, div: Option<f64>, limit: f64) -> Vec<Mod> {
+    vec![
+        Mod::number("Damage", ModType::More, num)
+            .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
+            .with_tag(ModTag::Multiplier(MultiplierTag {
+                var: "EnemyPresenceSeconds".to_owned(),
+                actor: Some("enemy".to_owned()),
+                div,
+                limit: Some(limit),
+                ..MultiplierTag::default()
+            }))
+            .with_tag(ModTag::ActorCondition {
+                actor: Some("enemy".to_owned()),
+                var: Some("RareOrUnique".to_owned()),
+                neg: false,
+            }),
+    ]
+}
+
 /// Follow-Through (`ModParser.lua:2690-2695`).
 fn follow_through(c: &Captures) -> Vec<Mod> {
     let mut m = Mod::number("Damage", ModType::Inc, num(c))
@@ -234,6 +256,21 @@ fn poison_chance_more_during_flask(c: &Captures) -> Vec<Mod> {
 }
 
 pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
+    (
+        "deal #% more damage with hits and ailments to rare and unique enemies for each second they've ever been in your presence, up to a maximum of #%",
+        |c| presence_damage(num(c), None, c.nums.get(1).copied().unwrap_or_default()),
+    ),
+    (
+        "deal #% more damage with hits and ailments to rare and unique enemies for every # seconds they've ever been in your presence, up to a maximum of #%",
+        |c| {
+            let nums = &c.nums;
+            presence_damage(
+                num(c),
+                nums.get(1).copied(),
+                nums.get(2).copied().unwrap_or_default(),
+            )
+        },
+    ),
     (
         "projectiles deal #% increased damage with hits and ailments for each remaining chain, up to a maximum of #%",
         follow_through,
