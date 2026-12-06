@@ -107,6 +107,30 @@ fn validate_allocated_separates_connected_and_island_nodes() {
 }
 
 #[test]
+fn extra_neighbors_preserve_cluster_nodes_connected_through_the_allocated_socket()
+-> Result<(), String> {
+    let tree = load(FIXTURE)?;
+    let extra_neighbors = |id| -> &'static [u32] {
+        match id {
+            11 | 65_570 => &[65_568],
+            65_568 => &[11, 65_570],
+            _ => &[],
+        }
+    };
+    let allocated = &[65_570, 11, 65_568];
+    assert_eq!(tree.validate_allocated_from_roots(&[10], allocated), [11]);
+    assert_eq!(
+        tree.validate_allocated_from_roots_with(&[10], allocated, extra_neighbors),
+        [11, 65_568, 65_570],
+    );
+    assert_eq!(
+        tree.validate_allocated_from_roots_with(&[10], &[65_568, 65_570], extra_neighbors),
+        [] as [u32; 0],
+    );
+    Ok(())
+}
+
+#[test]
 fn rejects_duplicate_ids_and_unknown_edges() {
     let duplicate = FIXTURE.replace("\"id\": 11,", "\"id\": 10,");
     let err = load(&duplicate).err().unwrap_or_default();
