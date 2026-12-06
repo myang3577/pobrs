@@ -768,6 +768,15 @@ td {
   font-size: 0.85rem;
 }
 
+.tree-annotation-source {
+  margin-top: 0.25rem;
+  color: #ff9f1c;
+}
+
+.tree-annotation-timeless {
+  border-top-color: #a55eea;
+}
+
 .diff-pos {
   color: var(--ok);
 }

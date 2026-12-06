@@ -23,6 +23,7 @@ import {
 } from "./path/use-tree-path";
 import { TREE_KEY_HELP, handleTreeKey, useTreeView } from "./toolbar/use-tree-view";
 import { useCallback, useMemo, useRef, useState } from "react";
+import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
 import { useCanvasSize } from "./use-canvas-size";
@@ -33,7 +34,7 @@ import { useTreeSearch } from "./use-tree-search";
 const DEFAULT_BUILD_REVISION = 0;
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
 const NO_NODES: readonly number[] = [];
-const NO_JEWEL_RADII: ReadonlyMap<number, number> = new Map();
+const NO_JEWEL_RADII: TreeDrawing["jewelRadii"] = new Map();
 
 interface TreeCanvasProps {
   readonly tree: TreeGraphView;
@@ -42,7 +43,9 @@ interface TreeCanvasProps {
   readonly masteryEffects?: Readonly<Record<string, number>> | undefined;
   readonly game: Game;
   /** The radius of the jewel in each socket node, by node ID. Hovered sockets draw it as a ring. */
-  readonly jewelRadii?: ReadonlyMap<number, number> | undefined;
+  readonly jewelRadii?: TreeDrawing["jewelRadii"] | undefined;
+  /** Item and jewel annotations by node ID. They draw as halos and show in the tooltip. */
+  readonly annotations?: TreeDrawing["annotations"];
   /** Nodes allocated for weapon set 1. They draw in the set 1 color. `PoE` 2 only. */
   readonly weaponSet1Nodes?: readonly number[] | undefined;
   /** Nodes allocated for weapon set 2. They draw in the set 2 color. `PoE` 2 only. */
@@ -159,6 +162,7 @@ function useTreeInteraction(
   });
   useTreeDrawing(canvasRef, {
     allocated,
+    annotations: props.annotations,
     currentMatchId: search.currentId,
     game,
     hoverId,
@@ -268,6 +272,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           containerSize={size}
           pathLength={pathLength}
           preview={preview}
+          annotations={props.annotations}
           masteryEffects={masteryEffects}
           selectedMastery={mastery.selectedMastery}
           onSetMasteryEffect={props.onSetMasteryEffect}

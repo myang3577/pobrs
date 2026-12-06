@@ -3,13 +3,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
-import type {
-  Game,
-  TreeArcView,
-  TreeGraphView,
-  TreeNodeKind,
-  TreeNodeView,
-} from "../../backend/types";
 import { NODE_RADIUS, arcIndex, arcKey, arcSweep, isOffscreen, project } from "../tree-geometry";
 import {
   NO_WEAPON_SETS,
@@ -18,11 +11,15 @@ import {
   weaponSetOf,
   weaponSetStyle,
 } from "./weapon-sets";
-import type { Point, Size, ViewTransform } from "../tree-geometry";
+import type { Point, ViewTransform } from "../tree-geometry";
+import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
+import type { AnnotationDrawState } from "./annotations";
+import type { JewelRadius } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { WeaponSetNodes } from "./weapon-sets";
+import { drawAnnotations } from "./annotations";
 import { drawPowerRings } from "./node-power";
 import { drawRefundNodes } from "./refund";
 import { isEdgeVisible } from "./edge-cull";
@@ -54,16 +51,13 @@ const MIN_MATCH_RING_RADIUS = 7;
 const MATCH_RING_GAP = 4;
 const MATCH_GLOW = 10;
 
-interface DrawState {
+interface DrawState extends AnnotationDrawState {
   readonly graph: TreeGraphView;
-  readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId?: number | undefined;
-  readonly hoverId: number | undefined;
-  readonly game: Game;
   /** The radius of the jewel in each socket node, by node ID. */
-  readonly jewelRadii: ReadonlyMap<number, number>;
+  readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
   /** The unallocated nodes of the previewed path. */
   readonly path: ReadonlySet<number>;
   /** The first node of the path. It is next to an allocated node. */
@@ -74,8 +68,6 @@ interface DrawState {
   readonly power?: ReadonlyMap<number, string> | undefined;
   /** The nodes of weapon set 1 and 2. Their allocated edges and nodes draw in set colors. */
   readonly weaponSets?: WeaponSetNodes | undefined;
-  readonly view: ViewTransform;
-  readonly size: Size;
 }
 
 /** Adds the edge as a straight line, or as an arc of the orbit when `arc` is set. */
@@ -292,6 +284,7 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
   }
+  drawAnnotations(ctx, state);
   drawPowerRings(ctx, state);
   drawRefundNodes(ctx, state);
   drawMatches(ctx, state);

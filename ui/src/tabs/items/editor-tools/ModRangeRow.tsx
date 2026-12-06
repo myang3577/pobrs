@@ -4,9 +4,9 @@
 // Props carry readonly mod records.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { useRef, useState } from "react";
 import type { ItemRollableMod } from "../../../backend/types";
 import type { JSX } from "react";
-import { useState } from "react";
 
 const PERCENT_SCALE = 100;
 
@@ -26,17 +26,36 @@ function ModRangeRow({ itemId, mod, disabled, onCommit }: ModRangeRowProps): JSX
   const committedPercent = toPercent(mod.range);
   const [draftPercent, setDraftPercent] = useState(committedPercent);
   const [trackedRange, setTrackedRange] = useState(mod.range);
+  // Release, key up, and blur all commit. The server range changes only after the refresh.
+  // The last submitted value for the current server range stops a second call for the same value.
+  const submittedRef = useRef<{ readonly range: number; readonly percent: number } | undefined>(
+    undefined,
+  );
 
   if (trackedRange !== mod.range) {
     setTrackedRange(mod.range);
     setDraftPercent(committedPercent);
   }
 
+  async function submit(submitted: {
+    readonly range: number;
+    readonly percent: number;
+  }): Promise<void> {
+    submittedRef.current = submitted;
+    const applied = await onCommit(itemId, mod.line_id, submitted.percent / PERCENT_SCALE);
+    // A rejected edit leaves the range as it was. The same value may be sent again.
+    if (!applied && submittedRef.current === submitted) {
+      submittedRef.current = undefined;
+    }
+  }
+
   function commit(): void {
-    if (disabled || draftPercent === committedPercent) {
+    const last = submittedRef.current;
+    const pending = last?.range === mod.range && last.percent === draftPercent;
+    if (disabled || draftPercent === committedPercent || pending) {
       return;
     }
-    void onCommit(itemId, mod.line_id, draftPercent / PERCENT_SCALE);
+    void submit({ percent: draftPercent, range: mod.range });
   }
 
   return (

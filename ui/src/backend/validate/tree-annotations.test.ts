@@ -1,0 +1,52 @@
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import { describe, expect, it } from "vitest";
+import type { PassiveTreeAnnotations } from "../tree-annotations";
+import { parseTreeAnnotations } from "./tree-annotations";
+
+const COMMAND = "get_build_view";
+
+const ANNOTATIONS = {
+  anointed_nodes: [{ name: "Heavy Buffer", node_id: 15, source: "Glyph Charm" }],
+  jewel_radii: [
+    {
+      affected_nodes: [11, 15],
+      inner_radius: 0,
+      item_name: "Ring Eye",
+      outer_radius: 960,
+      socket_id: 10,
+    },
+  ],
+  timeless_nodes: [
+    {
+      display_name: "Ritual of Might",
+      jewel_name: "Lethal Pride",
+      node_id: 15,
+      original_name: "Heavy Buffer",
+      replaced: true,
+      stats: ["+20 to Strength"],
+    },
+  ],
+};
+
+function parse(annotations: unknown): PassiveTreeAnnotations {
+  return parseTreeAnnotations({ tree_annotations: annotations }, COMMAND);
+}
+
+describe("tree annotation validation", () => {
+  it("reads anointed, timeless, and jewel radius annotations", () => {
+    expect(parse(ANNOTATIONS)).toStrictEqual(ANNOTATIONS);
+  });
+
+  it("rejects missing or malformed annotations", () => {
+    expect(() => parseTreeAnnotations({}, COMMAND)).toThrow("tree_annotations");
+    expect(() => parse({ ...ANNOTATIONS, anointed_nodes: [{ name: "X", node_id: 1 }] })).toThrow(
+      "source",
+    );
+    expect(() => parse({ ...ANNOTATIONS, timeless_nodes: [{}] })).toThrow("display_name");
+    const radius = { ...ANNOTATIONS.jewel_radii[0], outer_radius: Number.POSITIVE_INFINITY };
+    expect(() => parse({ ...ANNOTATIONS, jewel_radii: [radius] })).toThrow("outer_radius");
+    expect(() => parse({ ...ANNOTATIONS, jewel_radii: "none" })).toThrow("jewel_radii");
+  });
+});

@@ -29,6 +29,7 @@ import {
   parseStringArray,
 } from "./primitives";
 import { parseItemControlsMeta } from "./items";
+import { parseTreeAnnotations } from "./tree-annotations";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -246,6 +247,7 @@ function parseTreeFields(
   | "custom_mod_blocks"
   | "jewel_items"
   | "jewel_sockets"
+  | "tree_annotations"
   | "weapon_set1_nodes"
   | "weapon_set2_nodes"
 > {
@@ -255,6 +257,7 @@ function parseTreeFields(
     custom_mod_blocks: parseCustomModBlocks(obj, command),
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, command),
+    tree_annotations: parseTreeAnnotations(obj, command),
     weapon_set1_nodes: parseOptionalNumberArray(obj, "weapon_set1_nodes", command),
     weapon_set2_nodes: parseOptionalNumberArray(obj, "weapon_set2_nodes", command),
   };

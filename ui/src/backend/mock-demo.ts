@@ -169,6 +169,13 @@ function demoAllItems(game: Game): BuildView["all_items"] {
   ];
 }
 
+/** The demo amulet anoints notable 4. A build without game data has no annotations. */
+function demoTreeAnnotations(game: Game, evaluated: boolean): BuildView["tree_annotations"] {
+  const source = game === "poe1" ? "Glyph Charm, Onyx Amulet" : "Glyph Charm";
+  const anointed = evaluated ? [{ node_id: 4, name: "notable 4", source }] : [];
+  return { anointed_nodes: anointed, timeless_nodes: [], jewel_radii: [] };
+}
+
 function demoBuild(game: Game, evaluated: boolean): BuildView {
   const [className, ascendClassName] = CLASSES[game];
   const stats = { ...BASE_STATS, ...GAME_STATS[game] };
@@ -182,6 +189,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     can_undo: false,
     class_name: className,
     cluster_graph: { edges: [], nodes: [] },
+    tree_annotations: demoTreeAnnotations(game, evaluated),
     tree_version: TREE_VERSIONS[game],
     config: [
       { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },

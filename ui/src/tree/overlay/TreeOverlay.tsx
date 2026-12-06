@@ -1,12 +1,14 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
 import type { Hover } from "../use-tree-pointer";
 import type { JSX } from "react";
 import { MasterySelector } from "./MasterySelector";
 import type { Size } from "../tree-geometry";
+import type { TreeAnnotationIndex } from "../draw/annotations";
 import { TreeTooltip } from "./TreeTooltip";
 
 interface TreeOverlayProps {
@@ -14,6 +16,7 @@ interface TreeOverlayProps {
   readonly containerSize: Size;
   readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
+  readonly annotations?: TreeAnnotationIndex | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
   readonly selectedMastery: TreeNodeView | undefined;
   readonly onSetMasteryEffect: ((nodeId: number, effectId: number | null) => void) | undefined;
@@ -42,6 +45,7 @@ function TreeOverlay({
   containerSize,
   pathLength,
   preview,
+  annotations,
   masteryEffects,
   selectedMastery,
   onSetMasteryEffect,
@@ -56,6 +60,8 @@ function TreeOverlay({
           containerSize={containerSize}
           pathLength={pathLength}
           preview={preview}
+          anointed={annotations?.anointed.get(hover.node.id)}
+          timeless={annotations?.timeless.get(hover.node.id)}
           masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}
         />
       )}

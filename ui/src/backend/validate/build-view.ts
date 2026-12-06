@@ -17,7 +17,7 @@ import type {
   NonFiniteKind,
   RestoreError,
   SkillGroupView,
-} from "./types";
+} from "../types";
 import {
   expectArray,
   expectBoolean,
@@ -35,8 +35,8 @@ import {
   parseStatMap,
   parseStringArray,
   parseStringMap,
-} from "./validate/primitives";
-import { parseTreeFields } from "./validate/tree";
+} from "./primitives";
+import { parseTreeFields } from "./tree";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -286,11 +286,7 @@ export {
   parseExportedBuild,
   parseOptionalBuildView,
 };
-export { parseOptionalPath, parseSavedBuildNames } from "./validate/primitives";
-export { parseOptionalStatBreakdown } from "./validate/breakdown";
-export {
-  parseItemDiffPreview,
-  parseNodeDiffPreview,
-  parseOptionalTreeGraphView,
-} from "./validate/tree";
-export { parseNodePowerResult } from "./validate/node-power";
+export { parseOptionalPath, parseSavedBuildNames } from "./primitives";
+export { parseOptionalStatBreakdown } from "./breakdown";
+export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";
+export { parseNodePowerResult } from "./node-power";

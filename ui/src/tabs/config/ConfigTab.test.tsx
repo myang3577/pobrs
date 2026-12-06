@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { createIpcClient } from "../../backend/ipc";
 import { demoBuild } from "../../backend/mock-demo";
-import { parseBuildView } from "../../backend/validators";
+import { parseBuildView } from "../../backend/validate/build-view";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");

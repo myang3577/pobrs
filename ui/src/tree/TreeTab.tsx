@@ -8,10 +8,12 @@ import type {
 } from "../backend/types";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
+import type { PassiveTreeAnnotations } from "../backend/tree-annotations";
 import { SetSelector } from "../tabs/sets/SetSelector";
 import type { SetSelectorProps } from "../tabs/sets/SetSelector";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
+import { indexAnnotations } from "./draw/annotations";
 import { mergeClusterGraph } from "./path/merge-cluster-graph";
 import { socketRadii } from "./draw/jewel-radius";
 import { useMemo } from "react";
@@ -19,8 +21,10 @@ import { useMemo } from "react";
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
 
-interface TreeTabProps extends Omit<TreeCanvasProps, "tree" | "jewelRadii"> {
+interface TreeTabProps extends Omit<TreeCanvasProps, "annotations" | "tree" | "jewelRadii"> {
   readonly tree: TreeGraphView | undefined;
+  /** Item and jewel annotations of the active tree. Absent or empty without game data. */
+  readonly treeAnnotations?: PassiveTreeAnnotations | undefined;
   /** Positioned cluster jewel nodes and edges for the active `PoE` 1 build. */
   readonly clusterGraph?: ClusterGraphView | undefined;
   /** Allocated jewel sockets of the active spec. */
@@ -45,6 +49,7 @@ function TreeTab({
   specs,
   jewelSockets = NO_SOCKETS,
   jewelItems = NO_JEWELS,
+  treeAnnotations,
   onSetTreeJewel,
   allocated,
   allocationCounts,
@@ -62,9 +67,10 @@ function TreeTab({
   computeNodePower,
 }: TreeTabProps): JSX.Element {
   const jewelRadii = useMemo(
-    () => socketRadii(game, jewelSockets, jewelItems),
-    [game, jewelSockets, jewelItems],
+    () => socketRadii(game, jewelSockets, jewelItems, treeAnnotations?.jewel_radii),
+    [game, jewelSockets, jewelItems, treeAnnotations],
   );
+  const annotations = useMemo(() => indexAnnotations(treeAnnotations), [treeAnnotations]);
   const mergedTree = useMemo((): TreeGraphView | undefined => {
     if (tree === undefined) {
       return undefined;
@@ -103,6 +109,7 @@ function TreeTab({
           masteryEffects={masteryEffects}
           game={game}
           jewelRadii={jewelRadii}
+          annotations={annotations}
           weaponSet1Nodes={weaponSet1Nodes}
           weaponSet2Nodes={weaponSet2Nodes}
           hasBuild={hasBuild}

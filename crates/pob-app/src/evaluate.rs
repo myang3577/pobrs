@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use pob_core::Game;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::tree_annotations::PassiveTreeAnnotations;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
@@ -297,6 +298,24 @@ pub fn evaluate_build(
                 group_spirit_reservations: Some(result.output.group_spirit_reservations),
             })
         }
+    }
+}
+
+/// Returns the passive tree annotations of `doc`: nodes that items allocate by name, nodes that
+/// timeless jewels change, and the radii of socketed jewels.
+///
+/// A bundle of another game has no annotations for the build, so the result is empty.
+#[must_use]
+pub fn passive_tree_annotations(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+) -> PassiveTreeAnnotations {
+    let Ok(tree) = resolve_eval_tree(doc, bundle) else {
+        return PassiveTreeAnnotations::default();
+    };
+    match doc.game {
+        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &bundle.data),
+        Game::Poe2 => pob_poe2::calc::passive_tree_annotations(doc, tree, &bundle.data),
     }
 }
 

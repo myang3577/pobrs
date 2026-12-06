@@ -1,6 +1,8 @@
 // The types of the IPC contract stay in one file, so that the client and its mock share them.
 /* oxlint-disable eslint/max-lines */
 
+import type { PassiveTreeAnnotations } from "./tree-annotations";
+
 /** Supported Path of Exile game variants. */
 type Game = "poe1" | "poe2";
 
@@ -310,6 +312,7 @@ interface BuildView {
   readonly jewel_items: readonly JewelItemView[];
   /** Positioned cluster jewel nodes and edges for `PoE` 1 builds (empty for `PoE` 2). */
   readonly cluster_graph: ClusterGraphView;
+  readonly tree_annotations: PassiveTreeAnnotations;
   readonly tree_specs: readonly NamedSetSummary[];
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;

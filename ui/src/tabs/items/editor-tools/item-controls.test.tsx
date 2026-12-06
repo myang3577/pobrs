@@ -18,14 +18,15 @@ import type {
   RuneOption,
   SkillGroupView,
 } from "../../../backend/types";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
 import type { ItemControlHandlers } from "../ItemControls";
 import { ItemControls } from "../ItemControls";
+import { PoolItemEditor } from "../pool/PoolItemEditor";
 import { SkillGroupCard } from "../../skills/SkillGroupCard";
 import { createIpcClient } from "../../../backend/ipc";
 import { createMockClient } from "../../../backend/mock-backend";
-import { parseBuildView } from "../../../backend/validators";
+import { parseBuildView } from "../../../backend/validate/build-view";
 import { parseRuneOptions } from "../../../backend/validate/items";
 
 const SAMPLE_RUNES: readonly RuneOption[] = [
@@ -188,6 +189,18 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
   );
 }
 
+function renderControls(handlers: ItemControlHandlers): void {
+  render(
+    <ItemControls
+      game="poe2"
+      itemId={7}
+      controls={makeControls()}
+      runesCatalog={SAMPLE_RUNES}
+      handlers={handlers}
+    />,
+  );
+}
+
 describe(ItemControls, () => {
   it("sockets and clears PoE 2 runes by socket index", () => {
     const { handlers, handleSetItemRune } = makeHandlers();
@@ -244,6 +257,37 @@ describe(ItemControls, () => {
     expect(handleSetItemModRange).toHaveBeenCalledExactlyOnceWith(7, 2, 0.8);
   });
 
+  it("sends one edit when release, key up, and blur follow before the edit resolves", () => {
+    const { handlers, handleSetItemModRange } = makeHandlers();
+    renderControls(handlers);
+    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
+    fireEvent.change(slider, { target: { value: "80" } });
+    fireEvent.pointerUp(slider);
+    fireEvent.keyUp(slider);
+    fireEvent.blur(slider);
+    expect(handleSetItemModRange).toHaveBeenCalledExactlyOnceWith(7, 2, 0.8);
+
+    // A newer value while the first edit is pending is a new edit.
+    fireEvent.change(slider, { target: { value: "90" } });
+    fireEvent.blur(slider);
+    expect(handleSetItemModRange).toHaveBeenLastCalledWith(7, 2, 0.9);
+    expect(handleSetItemModRange).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends a rejected roll again", async () => {
+    const { handlers, handleSetItemModRange } = makeHandlers();
+    handleSetItemModRange.mockResolvedValueOnce(false);
+    renderControls(handlers);
+    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
+    fireEvent.change(slider, { target: { value: "80" } });
+    fireEvent.pointerUp(slider);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.blur(slider);
+    expect(handleSetItemModRange).toHaveBeenCalledTimes(2);
+  });
+
   it("marks grouped/versioned variants as raw-text-only and hides runes for PoE 1", () => {
     const { handlers } = makeHandlers();
     render(
@@ -281,6 +325,87 @@ describe(ItemControls, () => {
     expect(socket1.value).toBe("Legacy Rune");
     fireEvent.change(socket1, { target: { value: "" } });
     expect(handleSetItemRune).toHaveBeenCalledWith(9, 0, null);
+  });
+});
+
+const POOL_ITEM: BuildItemView = {
+  controls: makeControls(),
+  equipped_slot: null,
+  id: 7,
+  is_jewel: false,
+  raw: CONTROL_ITEM_TEXT,
+  title: "Ember Mantle",
+  used_in_sets: [],
+};
+
+const EDITED_TEXT = `${CONTROL_ITEM_TEXT}\n+10 to Strength`;
+
+const STRUCTURED_CONTROLS = [
+  "Rune socket 1",
+  "Primary item variant",
+  "Roll for +(40-80) to maximum Life",
+] as const;
+
+function renderPoolEditor(): {
+  readonly onSave: ReturnType<typeof vi.fn<(itemId: number, rawText: string) => Promise<boolean>>>;
+  readonly onClose: ReturnType<typeof vi.fn<() => void>>;
+} {
+  const onSave = vi.fn<(itemId: number, rawText: string) => Promise<boolean>>();
+  onSave.mockResolvedValue(true);
+  const onClose = vi.fn<() => void>();
+  render(
+    <PoolItemEditor
+      game="poe2"
+      item={POOL_ITEM}
+      runesCatalog={SAMPLE_RUNES}
+      controlHandlers={makeHandlers().handlers}
+      onSave={onSave}
+      onClose={onClose}
+    />,
+  );
+  return { onClose, onSave };
+}
+
+function poolDraft(): HTMLTextAreaElement {
+  return screen.getByLabelText<HTMLTextAreaElement>("Edit pool item text");
+}
+
+function controlsDisabled(): readonly boolean[] {
+  return STRUCTURED_CONTROLS.map(
+    (label) => screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(label).disabled,
+  );
+}
+
+describe(PoolItemEditor, () => {
+  it("locks structured controls and keeps the draft while the raw text has unsaved edits", () => {
+    renderPoolEditor();
+    expect(controlsDisabled()).toStrictEqual([false, false, false]);
+    fireEvent.change(poolDraft(), { target: { value: EDITED_TEXT } });
+    // Browsers send no events from disabled controls, so no structured edit can refresh the text.
+    expect(controlsDisabled()).toStrictEqual([true, true, true]);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Save or discard raw text edits before using structured controls",
+    );
+    expect(poolDraft().value).toBe(EDITED_TEXT);
+  });
+
+  it("unlocks structured controls when the draft matches the saved text again", () => {
+    renderPoolEditor();
+    fireEvent.change(poolDraft(), { target: { value: EDITED_TEXT } });
+    fireEvent.change(poolDraft(), { target: { value: CONTROL_ITEM_TEXT } });
+    expect(controlsDisabled()).toStrictEqual([false, false, false]);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("saves the draft and closes the editor", async () => {
+    const { onClose, onSave } = renderPoolEditor();
+    fireEvent.change(poolDraft(), { target: { value: EDITED_TEXT } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save pool item" }));
+      await Promise.resolve();
+    });
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(7, EDITED_TEXT);
+    expect(onClose).toHaveBeenCalledExactlyOnceWith();
   });
 });
 

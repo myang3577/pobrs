@@ -30,7 +30,7 @@ import {
   parseOptionalStatBreakdown,
   parseOptionalTreeGraphView,
   parseSavedBuildNames,
-} from "./validators";
+} from "./validate/build-view";
 import {
   parseBaseItemOptions,
   parseGemOptions,

@@ -8,7 +8,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseBuildView, parseItemDiffPreview } from "../../../backend/validators";
+import { parseBuildView, parseItemDiffPreview } from "../../../backend/validate/build-view";
 import type { BuildView } from "../../../backend/types";
 import { createIpcClient } from "../../../backend/ipc";
 import { createMockClient } from "../../../backend/mock-backend";
