@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::game_data::SkillDef;
 
 use super::{
     GemEffect, GlobalEffectMeta, add_mine_modifiers, add_stage_modifiers,
@@ -97,6 +98,16 @@ pub(in crate::calc::buffs) fn skill_cfg(
     types: &BTreeSet<String>,
     slot: Option<&str>,
 ) -> EvalConfig {
+    skill_type_cfg(gem.skill, gem.skill_part, types, slot)
+}
+
+/// Evaluation config for `skill` with its effective `SkillType` set `types`.
+pub(in crate::calc::buffs) fn skill_type_cfg(
+    skill: &SkillDef,
+    skill_part: Option<u32>,
+    types: &BTreeSet<String>,
+    slot: Option<&str>,
+) -> EvalConfig {
     let base_kw = if types.contains("Attack") {
         KeywordFlags::ATTACK | KeywordFlags::HIT
     } else if types.contains("Spell") {
@@ -106,9 +117,9 @@ pub(in crate::calc::buffs) fn skill_cfg(
     };
     EvalConfig {
         keyword_flags: skill_keywords(types, base_kw),
-        skill_name: Some(gem.skill.name.clone()),
-        skill_id: Some(gem.skill.id.clone()),
-        skill_part: gem.skill_part,
+        skill_name: Some(skill.name.clone()),
+        skill_id: Some(skill.id.clone()),
+        skill_part,
         skill_types: type_ids_of(types),
         slot_name: slot.map(str::to_owned),
         ..EvalConfig::default()
