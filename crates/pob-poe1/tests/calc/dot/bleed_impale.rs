@@ -177,6 +177,45 @@ fn enemy_crushed_increases_bleed_and_impale_damage() -> TestResult {
 }
 
 #[test]
+fn configured_impale_stacks_include_zero_and_respect_the_cap() -> TestResult {
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Impale",
+            "notable",
+            &[
+                "100% chance to Impale Enemies on Hit",
+                "Hits can't be Evaded",
+            ],
+        ),
+    ];
+    let gear = bleed_sword();
+    let evaluate = |stacks: &str| {
+        run_with_constants(
+            &Spec {
+                gear: &gear,
+                skill: true,
+                nodes: &[2],
+                config: &[r#"<Input name="enemyArmour" number="0"/>"#, stacks],
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let default = evaluate("")?;
+    assert_eq!(default.stat("ImpaleStacks"), 5.0);
+    assert!(default.stat("ImpaleDPS") > 0.0);
+    for (input, expected) in [(0, 0.0), (2, 2.0), (10, 5.0)] {
+        let stacks = format!(r#"<Input name="multiplierImpalesOnEnemy" number="{input}"/>"#);
+        let out = evaluate(&stacks)?;
+        assert_eq!(out.stat("ImpaleStacks"), expected);
+        assert!((out.stat("ImpaleDPS") / default.stat("ImpaleDPS") - expected / 5.0).abs() < 1e-9);
+    }
+    Ok(())
+}
+
+#[test]
 fn impale_duration_scales_with_enemy_debuff_expiration() -> TestResult {
     let mut bundle = data()?;
     let consts = constants()?;

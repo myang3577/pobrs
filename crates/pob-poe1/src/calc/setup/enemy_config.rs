@@ -66,9 +66,7 @@ pub(super) fn add_covered_in_effects(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
-/// Adds enemy config inputs: physical damage reduction (`ConfigOptions.lua:2276`), the
-/// Withered stack count (`multiplierWitheredStackCount`), and the seconds the enemy has been in
-/// your presence (`ConfigOptions.lua:1824`).
+/// Adds enemy config modifiers and multipliers (`ConfigOptions.lua`).
 pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
     if config.flag("conditionEnemyOnProfaneGround") {
         for (name, value) in [("CurseEffectOnSelf", 10.0), ("SelfCritChance", 100.0)] {
@@ -81,8 +79,25 @@ pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
                 .with_source("EnemyConfig"),
         );
     }
-    if let Some(stacks) = config.input_number("multiplierWitheredStackCount") {
-        enemy_db.state.set_multiplier("WitheredStack", stacks);
+    for (stacks, name, condition) in [
+        (
+            config.count("multiplierWitheredStackCount"),
+            "Multiplier:WitheredStack",
+            "Effective",
+        ),
+        (
+            config.number("multiplierImpalesOnEnemy"),
+            "Multiplier:ImpaleStacks",
+            "Combat",
+        ),
+    ] {
+        if let Some(stacks) = stacks {
+            enemy_db.add_mod(
+                Mod::number(name, ModType::Base, stacks)
+                    .with_source("Config")
+                    .with_tag(ModTag::condition(condition)),
+            );
+        }
     }
     if let Some(seconds) = config.input_number("enemyMultiplierEnemyPresenceSeconds") {
         enemy_db

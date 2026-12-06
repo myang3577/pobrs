@@ -105,6 +105,17 @@ struct LayoutContext<'a> {
 }
 
 impl LayoutContext<'_> {
+    fn proxy_group(&self, proxy: u32) -> Option<u32> {
+        self.tree.node(proxy)?.group_id.or_else(|| {
+            // The exporter keeps position proxies in group membership for cluster layout.
+            self.tree
+                .groups
+                .iter()
+                .find(|group| group.nodes.contains(&proxy))
+                .map(|group| group.id)
+        })
+    }
+
     fn mount(&self, out: &mut ClusterSubgraphs, socket: ExpansionSocket, base_id: u32) {
         if !self.allocated.contains(&socket.id) {
             return;
@@ -115,7 +126,7 @@ impl LayoutContext<'_> {
         if cluster.layout.size_index > socket.size {
             return;
         }
-        let Some(group_id) = self.tree.node(socket.proxy).and_then(|node| node.group_id) else {
+        let Some(group_id) = self.proxy_group(socket.proxy) else {
             return;
         };
         let (id_with_exp, subgraph_id) = subgraph_ids(cluster, socket, base_id);

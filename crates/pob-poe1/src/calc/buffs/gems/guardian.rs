@@ -5,7 +5,7 @@
 //! on the player (`CalcPerform.lua:1388-1391`). The mod parser produces `ScorchBase`, but the
 //! calculation does not read `ScorchOverride`, so the conversion has no effect today.
 
-use pob_core::build_xml::{BuildDocument, GemSpec, ItemSet, RawItem};
+use pob_core::build_xml::{BuildDocument, GemSpec, ItemSet, RawItem, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -13,6 +13,7 @@ use super::{active_skill_set, resolve_gem_skills, slot_in_active_set, use_second
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::offence::skill::group_active_skills;
 use crate::calc::setup::{Env, socket_color_mods};
 use crate::item::ParseOptions;
 
@@ -60,37 +61,26 @@ fn find_gem<'a>(env: &Env<'a>) -> Option<&'a GemSpec> {
         .unwrap_or(1)
         .clamp(1, set.groups.len().max(1))
         - 1;
-    if !set.groups.is_empty() && enabled(main) && main_skill_is_guardian(env, main) {
-        return guardians(main).next();
+    if let Some(group) = set.groups.get(main)
+        && enabled(main)
+        && let Some(spec) = main_guardian(env.data, group)
+    {
+        return Some(spec);
     }
     (0..set.groups.len())
         .filter(|&index| enabled(index))
         .find_map(|index| guardians(index).next())
 }
 
-/// Returns true when the selected active skill of the main socket group is a Guardian.
-fn main_skill_is_guardian(env: &Env<'_>, main: usize) -> bool {
-    let Some(group) = active_skill_set(env.doc).and_then(|set| set.groups.get(main)) else {
-        return false;
-    };
-    let actives: Vec<&GemSpec> = group
-        .gems
-        .iter()
-        .filter(|spec| spec.enabled)
-        .flat_map(|spec| {
-            resolve_gem_skills(env.data, spec)
-                .into_iter()
-                .filter(|(skill, _)| !skill.is_support)
-                .map(move |_| spec)
-        })
-        .collect();
+/// Returns the selected active skill's gem when that skill is a Guardian.
+fn main_guardian<'a>(data: &'a GameDataBundle, group: &'a SkillGroup) -> Option<&'a GemSpec> {
+    let actives = group_active_skills(data, group);
     let pick = usize::try_from(group.main_active_skill)
         .unwrap_or(1)
         .clamp(1, actives.len().max(1))
         - 1;
-    actives
-        .get(pick)
-        .is_some_and(|spec| is_guardian(env.data, spec))
+    let &(spec, skill) = actives.get(pick)?;
+    GUARDIAN_SKILLS.contains(&skill.id.as_str()).then_some(spec)
 }
 
 /// The item set of the Guardian, or the first item set when none is selected.
