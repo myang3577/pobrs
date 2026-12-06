@@ -60,13 +60,20 @@ pub(super) fn flask_recovery(
     }
 }
 
-/// Adds the recovery of the active flasks after their mods are in `db` (`CalcPerform.lua:3219`).
+/// Player-wide flask sums captured before buffs (`CalcPerform.lua:1642, 1650-1651`).
+#[derive(Clone, Copy, Default)]
+pub(super) struct PreBuffFlaskTotals {
+    pub(super) player_effect: f64,
+    pub(super) duration_inc: f64,
+    pub(super) total_rate_inc: f64,
+}
+
+/// Adds the recovery of the active flasks after buffs and auras (`CalcPerform.lua:3219`).
 pub(super) fn add_mods(
     db: &mut ModDB<'_>,
     recoveries: Vec<(String, FlaskRecovery, FlaskKind, f64)>,
-    player_cfg: &EvalConfig,
+    totals: PreBuffFlaskTotals,
 ) {
-    let player_effect = db.sum(ModType::Inc, &["FlaskEffect"], player_cfg);
     let mut buffs: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     for (name, recovery, kind, inc) in recoveries {
         let types = [
@@ -77,7 +84,7 @@ pub(super) fn add_mods(
             .into_iter()
             .filter_map(|(r, applies)| applies.then_some(r))
         {
-            let mods = recovery_mods(db, &recovery, resource, &name, player_effect);
+            let mods = recovery_mods(db, &recovery, resource, &name, totals);
             merge_mods(
                 &mut buffs,
                 format!("{resource}Flask"),
@@ -96,7 +103,7 @@ fn recovery_mods(
     recovery: &FlaskRecovery,
     resource: &str,
     name: &str,
-    effect_inc: f64,
+    totals: PreBuffFlaskTotals,
 ) -> Vec<Mod> {
     let cfg = EvalConfig::default();
     let not_removed = if resource == "Life" {
@@ -132,21 +139,19 @@ fn recovery_mods(
         format!("Flask{resource}Recovery"),
         format!("Flask{resource}RecoveryRate"),
     );
-    let duration_inc = db.sum(ModType::Inc, &["FlaskDuration"], &cfg);
-    let total_rate_inc = db.sum(ModType::Inc, &["FlaskRecoveryRate"], &cfg);
     let mut total = base
         * (1.0 - instant / 100.0)
         * (1.0 + db.sum(ModType::Inc, &[&rec], &cfg) / 100.0)
         * db.more(&[&rec], &cfg)
-        * (1.0 + duration_inc / 100.0);
-    let duration = recovery.duration * (1.0 + duration_inc / 100.0)
-        / (1.0 + total_rate_inc / 100.0)
+        * (1.0 + totals.duration_inc / 100.0);
+    let duration = recovery.duration * (1.0 + totals.duration_inc / 100.0)
+        / (1.0 + totals.total_rate_inc / 100.0)
         / (1.0 + db.sum(ModType::Inc, &[&rate], &cfg) / 100.0)
         / db.more(&[&rate], &cfg);
     // Low life recovery is not scaled by flask effect in game, so cancel the later scaling.
     let low_life_more = db.more(&["FlaskLifeRecoveryLowLife"], &cfg);
     if resource == "Life" && low_life_more > 1.0 {
-        total *= (low_life_more - 1.0) / (1.0 + effect_inc / 100.0) + 1.0;
+        total *= (low_life_more - 1.0) / (1.0 + totals.player_effect / 100.0) + 1.0;
     }
     let per_second = total / duration;
     let mut mods = vec![Mod::number(
@@ -186,9 +191,13 @@ mod tests {
     fn life_flask_recovers_only_while_its_effect_is_not_removed() {
         let recovery = flask_recovery(&life_flask(), 0.0, &[]);
         let mut db = ModDB::new();
-        assert_eq!(recovery_mods(&db, &recovery, "Life", "Flask", 0.0).len(), 0);
+        let totals = PreBuffFlaskTotals::default();
+        assert_eq!(
+            recovery_mods(&db, &recovery, "Life", "Flask", totals).len(),
+            0
+        );
         db.add_mod(Mod::flag("LifeFlaskEffectNotRemoved"));
-        let mods = recovery_mods(&db, &recovery, "Life", "Flask", 0.0);
+        let mods = recovery_mods(&db, &recovery, "Life", "Flask", totals);
         assert_eq!(mods.len(), 1);
         assert_eq!(mods[0].name, "LifeRecovery");
         assert_eq!(mods[0].value.as_number(), Some(25.0));
@@ -200,7 +209,13 @@ mod tests {
         let recovery = flask_recovery(&life_flask(), 0.0, &local);
         let mut db = ModDB::new();
         db.add_mod(Mod::flag("LifeFlaskEffectNotRemoved"));
-        let mods = recovery_mods(&db, &recovery, "Life", "Flask", 0.0);
+        let mods = recovery_mods(
+            &db,
+            &recovery,
+            "Life",
+            "Flask",
+            PreBuffFlaskTotals::default(),
+        );
         assert_eq!(mods[0].value.as_number(), Some(0.0));
     }
 
@@ -215,7 +230,13 @@ mod tests {
         let mut db = ModDB::new();
         db.add_mod(Mod::flag("LifeFlaskEffectNotRemoved"));
         db.state.set_condition("LowLife", true);
-        let mods = recovery_mods(&db, &recovery, "Life", "Flask", 0.0);
+        let mods = recovery_mods(
+            &db,
+            &recovery,
+            "Life",
+            "Flask",
+            PreBuffFlaskTotals::default(),
+        );
         assert_eq!(mods[0].value.as_number(), Some(12.5));
     }
 }

@@ -103,10 +103,13 @@ impl DebuffPass {
         cfg: &EvalConfig,
     ) {
         let default_cfg = EvalConfig::default();
-        let blocked = ["SelfAurasCannotAffectAllies", "SelfAurasOnlyAffectYou"]
-            .iter()
-            .chain(&["SelfAuraSkillsCannotAffectAllies"])
-            .any(|flag| player_db.flag(&[flag], &default_cfg));
+        let blocked = [
+            "SelfAurasCannotAffectAllies",
+            "SelfAurasOnlyAffectYou",
+            "SelfAuraSkillsCannotAffectAllies",
+        ]
+        .iter()
+        .any(|flag| player_db.flag(&[flag], &default_cfg));
         if !self.auras_affect_enemies
             || blocked
             || skill_db.flag(&["SelfAurasAffectYouAndLinkedTarget"], cfg)

@@ -2,7 +2,7 @@
 //! socketed support gems, deduplicated as upstream does.
 
 use pob_core::build_xml::{BuildDocument, SkillGroup};
-use pob_core::mod_db::{EvalConfig, ModStore, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
@@ -147,14 +147,56 @@ pub(in crate::calc) fn add_best_support<'a>(list: &mut Vec<GemEffect<'a>>, effec
     }
 }
 
+/// True when `group` is a granted skill whose `noSupports` flag prevents supports from applying
+/// (`CalcSetup.lua:1556, 1575, 1882`).
+fn group_no_supports(data: &GameDataBundle, db: &dyn ModStore, group: &SkillGroup) -> bool {
+    let Some(source) = group.source.as_deref() else {
+        return false;
+    };
+    if source == "Explode" {
+        return true;
+    }
+    let cfg = EvalConfig::default();
+    db.tabulate(Some(ModType::List), &["ExtraSkill"], &cfg)
+        .into_iter()
+        .any(|tab| {
+            if tab.source_mod.source.as_deref() != Some(source) {
+                return false;
+            }
+            let ModValue::ListEntry(entry) = &tab.value else {
+                return false;
+            };
+            if entry.get("noSupports") != Some(&ModValue::Bool(true)) {
+                return false;
+            }
+            let Some(ModValue::Text(wanted)) = entry.get("skillName") else {
+                return true;
+            };
+            group.gems.iter().any(|spec| {
+                spec.name_spec.eq_ignore_ascii_case(wanted)
+                    || spec
+                        .skill_id
+                        .as_deref()
+                        .is_some_and(|id| id.eq_ignore_ascii_case(wanted))
+                    || resolve_gem_skills(data, spec)
+                        .into_iter()
+                        .any(|(skill, _)| skill.name.eq_ignore_ascii_case(wanted))
+            })
+        })
+}
+
 /// Support effects that apply to the skills of a socket group. A skill granted by an item also
-/// takes the supports of every other enabled group in the same slot (`CalcSetup.lua:1883-1901`).
+/// takes the supports of every other enabled group in the same slot, unless it has `noSupports`
+/// (`CalcSetup.lua:1882-1901`).
 pub(in crate::calc) fn group_supports<'a>(
     doc: &BuildDocument,
     data: &'a GameDataBundle,
     db: &dyn ModStore,
     group: &SkillGroup,
 ) -> Vec<GemEffect<'a>> {
+    if group_no_supports(data, db, group) {
+        return Vec::new();
+    }
     let mut list = own_supports(doc, data, db, group);
     let (Some(slot), Some(_)) = (group.slot.as_deref(), group.source.as_deref()) else {
         return list;
