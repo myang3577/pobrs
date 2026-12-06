@@ -4,10 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { GAME_LABELS } from "../../game-labels";
+import { GAME_LABELS } from "../../shared/game-labels";
 import type { Game } from "../../backend/types";
 import type { JSX } from "react";
-import { statusBadge } from "../../status-badge";
+import { statusBadge } from "../../shared/status-badge";
 import { useState } from "react";
 
 interface DataDirFormProps {

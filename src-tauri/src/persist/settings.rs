@@ -182,9 +182,13 @@ impl DesktopState {
     fn load_bundle_into_session(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {
         // Load before locking: reading the data files is slow.
         let bundle = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
-        let mut state = self.lock()?;
-        state.load_bundle(bundle);
-        Ok(state.status())
+        let status = {
+            let mut state = self.lock()?;
+            state.load_bundle(bundle);
+            state.status()
+        };
+        self.assets.set_data_dir(game, dir);
+        Ok(status)
     }
 
     /// Loads the game data in `dir` and remembers the directory for the next launch.

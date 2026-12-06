@@ -9,6 +9,7 @@ import type {
   BuildView,
   CalcsSkillTarget,
   Game,
+  GameAssetManifest,
   IpcClient,
   PickRequest,
   PowerStat,
@@ -20,7 +21,7 @@ import type {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Banners } from "./use-banners";
 import type { BuildEdits } from "./use-build-edits";
-import { GAME_LABELS } from "../game-labels";
+import { GAME_LABELS } from "../shared/game-labels";
 import type { SavedBuilds } from "./use-saved-builds";
 import type { TabDrafts } from "./use-tab-drafts";
 import { createMutationQueue } from "./mutation-queue";
@@ -60,6 +61,7 @@ interface Workbench extends WorkbenchQueries {
   /** Grows each time a new, imported, or loaded build replaces the active build. */
   readonly buildGeneration: number;
   readonly tree: TreeGraphView | undefined;
+  readonly assetManifest: GameAssetManifest | undefined;
   /** Message of the last failed action. Empty when none failed. */
   readonly error: string;
   /** Message of the last successful action. Empty when none succeeded. */
@@ -181,6 +183,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
 
 type WorkbenchActions = Omit<
   Workbench,
+  | "assetManifest"
   | "build"
   | "buildGeneration"
   | "buildRevision"
@@ -267,7 +270,7 @@ function useActions(
 /** Holds the backend state of the workbench and the actions that change it. */
 function useWorkbench(client: IpcClient): Workbench {
   const queue = useMemo(() => createMutationQueue(), []);
-  const { build, buildRevision, refresh, setBuild, status } = useSnapshot(client);
+  const { assetManifest, build, buildRevision, refresh, setBuild, status } = useSnapshot(client);
   const banners = useBanners(queue, refresh);
   const { buildGeneration, error, notice, setError, setNotice, treeRevision } = banners;
   const game = status?.active_game;
@@ -280,6 +283,7 @@ function useWorkbench(client: IpcClient): Workbench {
   const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
   return {
     ...actions,
+    assetManifest,
     build,
     buildGeneration,
     buildRevision,

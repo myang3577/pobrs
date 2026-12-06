@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AppStatus, BuildView, ExportedBuild, Game, PickRequest } from "../../backend/types";
-import { GAMES, GAME_LABELS } from "../../game-labels";
+import { GAMES, GAME_LABELS } from "../../shared/game-labels";
 import { DataDirForm } from "./DataDirForm";
 import { ExportSection } from "./ExportSection";
 import type { JSX } from "react";

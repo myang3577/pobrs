@@ -79,6 +79,10 @@ pub(crate) fn cluster_graph_view(
                 stats: cn.stats.clone(),
                 mastery_effects: Vec::new(),
                 recipe: Vec::new(),
+                icon: cn.icon.clone(),
+                inactive_icon: None,
+                active_icon: None,
+                active_effect_image: None,
             })
         })
         .collect();
@@ -123,7 +127,20 @@ mod tests {
             "nodes": [
                 test_node(1, "Start", "class_start", Some(0), &[2491]),
                 test_node(2491, "Large Socket", "jewel_socket", Some(1), &[]),
-                test_node(10532, "Medium Socket", "jewel_socket", Some(2), &[]),
+                json!({
+                    "id": 10532, "name": "Medium Socket", "kind": "jewel_socket",
+                    "ascendancy_name": null, "class_start_index": null, "group_id": 7,
+                    "orbit": 2, "orbit_index": 0, "out_edges": [], "in_edges": [],
+                    "stats": [], "grant_passive_points": 0,
+                    "icon": "Art/2DArt/SkillIcons/passives/jewel.png"
+                }),
+                json!({
+                    "id": 40001, "name": "Feed the Fury", "kind": "notable",
+                    "ascendancy_name": null, "class_start_index": null, "group_id": null,
+                    "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
+                    "stats": ["+10 to Maximum Life"], "grant_passive_points": 0,
+                    "icon": "Art/2DArt/SkillIcons/passives/notable.png"
+                }),
                 test_node(28650, "Position Proxy", "normal", None, &[])
             ]
         }))?;
@@ -133,13 +150,21 @@ mod tests {
              <Sockets><Socket nodeId=\"2491\" itemId=\"1\"/></Sockets></Spec></Tree>\
              <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nTest\nLarge Cluster Jewel\n\
              Implicits: 0\nAdds 8 Passive Skills\n2 Added Passive Skills are Jewel Sockets\n\
-             Added Small Passive Skills grant: +10 to Maximum Life</Item>\
+             Added Small Passive Skills grant: +10 to Maximum Life\n\
+             1 Added Passive Skill is Feed the Fury</Item>\
              <ItemSet id=\"1\"/></Items></PathOfBuilding>",
         )?;
 
         let view = cluster_graph_view(&doc, Some(&tree));
         assert_ne!(view.nodes, Vec::new());
         assert!(view.edges.iter().any(|&[a, b]| a == 2491 || b == 2491));
+        assert!(view.nodes.iter().any(|n| {
+            n.name == "Feed the Fury"
+                && n.icon.as_deref() == Some("Art/2DArt/SkillIcons/passives/notable.png")
+        }));
+        assert!(view.nodes.iter().any(|n| {
+            n.id == 10532 && n.icon.as_deref() == Some("Art/2DArt/SkillIcons/passives/jewel.png")
+        }));
 
         let poe2_doc = BuildDocument::parse(
             "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\

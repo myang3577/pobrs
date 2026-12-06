@@ -44,6 +44,7 @@ import {
 import type { Invoke } from "./ipc-commands";
 import { createMockClient } from "./mock-backend";
 import { parseBuildDiff } from "./validate/compare";
+import { parseGameAssetManifest } from "./validate/assets";
 import { parseRuneOptions } from "./validate/items";
 import { parseSupportRankingResult } from "./validate/support-ranking";
 import { parseUniqueRankingResult } from "./validate/item-craft";
@@ -62,6 +63,7 @@ type EditCommands = Omit<
   IpcClient,
   | "getAppStatus"
   | "getBuildView"
+  | "getGameAssetManifest"
   | "getStatBreakdown"
   | "getTreeViewportData"
   | "importBuild"
@@ -167,6 +169,11 @@ function createTauriClient(invoke: Invoke): IpcClient {
     getAppStatus: async () => parseAppStatus(await invoke("get_app_status"), "get_app_status"),
     getBuildView: async () =>
       parseOptionalBuildView(await invoke("get_build_view"), "get_build_view"),
+    getGameAssetManifest: async (game: Game) =>
+      parseGameAssetManifest(
+        await invoke("get_game_asset_manifest", { game }),
+        "get_game_asset_manifest",
+      ),
     getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
       parseOptionalStatBreakdown(
         await invoke("get_stat_breakdown", { stat, target }),

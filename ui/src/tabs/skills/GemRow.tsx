@@ -5,7 +5,7 @@ import type { Game, GemView, UpdateGemInput } from "../../backend/types";
 import { ConfigNumberInput } from "../config/ConfigNumberInput";
 import { GemCalcFields } from "./controls/GemCalcFields";
 import type { JSX } from "react";
-import { statusBadge } from "../../status-badge";
+import { statusBadge } from "../../shared/status-badge";
 
 const GEM_LEVEL_MIN = 1;
 const GEM_LEVEL_MAX = 40;

@@ -10,6 +10,7 @@ import type {
   BuildView,
   ExportedBuild,
   Game,
+  GameAssetManifest,
   IpcClient,
   PickRequest,
   RankSupportGemsInput,
@@ -24,7 +25,7 @@ import {
 } from "./sets";
 import { mockBaseItems, mockUniques } from "./base-items";
 import { mockGems, mockSupportRanking } from "./gems";
-import { GAME_LABELS } from "../../game-labels";
+import { GAME_LABELS } from "../../shared/game-labels";
 import type { MockHistory } from "../mock-saved";
 import type { SetSnapshots } from "./sets";
 import { mockRunes } from "./item-controls";
@@ -183,6 +184,7 @@ type NativeMockCommands = Pick<
   | "compareSavedBuild"
   | "evaluateSavedBuild"
   | "exportBuildFile"
+  | "getGameAssetManifest"
   | "importBuildFile"
   | "listBaseItems"
   | "listGems"
@@ -246,6 +248,8 @@ function rankSupports(
   return mockSupportRanking(build, input);
 }
 
+const NO_ASSET_MANIFEST: GameAssetManifest | undefined = undefined;
+
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
   return {
     compareSavedBuild: async (name: string) => {
@@ -259,6 +263,7 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
         throw new Error("export path is empty");
       }
     },
+    getGameAssetManifest: async () => NO_ASSET_MANIFEST,
     importBuildFile: async (path: string) => {
       if (path.trim() === "") {
         throw new Error("import path is empty");

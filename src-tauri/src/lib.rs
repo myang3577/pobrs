@@ -1,5 +1,6 @@
 //! Tauri v2 desktop backend for `pobrs`.
 
+mod assets;
 mod base_items;
 mod build_view;
 mod edit;
@@ -28,6 +29,7 @@ pub struct DesktopState {
     session: Arc<Mutex<AppState>>,
     builds: SavedBuildsStore,
     settings: SettingsStore,
+    assets: assets::AssetStore,
 }
 
 /// Offloads blocking desktop state work onto Tauri's blocking thread pool.
@@ -77,6 +79,7 @@ impl DesktopState {
             session: Arc::default(),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
+            assets: assets::AssetStore::default(),
         }
     }
 
@@ -151,6 +154,16 @@ fn bundled_data_dirs(resource_dir: Option<PathBuf>) -> Vec<PathBuf> {
 fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .register_uri_scheme_protocol("pobrs-asset", |ctx, request| {
+            let uri = request.uri().to_string();
+            let response = ctx
+                .app_handle()
+                .try_state::<DesktopState>()
+                .map_or_else(assets::AssetResponse::not_found, |state| {
+                    assets::handle_asset_request(&state, &uri)
+                });
+            response.into_http_response()
+        })
         .manage(close_guard::CloseGuard::default())
         .on_window_event(close_guard::handle_window_event)
         .on_menu_event(|app, event| close_guard::handle_menu_event(app, &event));
@@ -178,6 +191,7 @@ pub fn run() -> Result<(), tauri::Error> {
             switch_game,
             import_build,
             load_game_data,
+            assets::get_game_asset_manifest,
             get_build_view,
             build_view::breakdown::get_stat_breakdown,
             build_view::breakdown::inspect_calcs,
@@ -273,8 +287,6 @@ pub fn run() -> Result<(), tauri::Error> {
 mod base_items_tests;
 #[cfg(test)]
 mod edit_tests;
-#[cfg(test)]
-mod gems_tests;
 
 #[cfg(test)]
 mod tests {

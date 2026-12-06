@@ -39,6 +39,7 @@ import type {
 } from "./calcs";
 import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
 import type { GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
+import type { GameAssetManifest } from "./assets";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 import type { TimelessCommands } from "./timeless";
 
@@ -384,6 +385,8 @@ interface IpcClient extends TimelessCommands {
   /** Calculates the build with the main skill of `target` without changing the build. */
   inspectCalcs: (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
+  /** Visual asset manifest for `game`, or `undefined` when unloaded or absent. */
+  getGameAssetManifest: (game: Game) => Promise<GameAssetManifest | undefined>;
   /** The visible base items of the game, sorted by type, required level, and name. */
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   /** The unique items of the game, sorted by name. Empty when its data is not loaded. */
@@ -606,6 +609,7 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
+export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
   AllocMode,
   AnointRankEntry,
@@ -617,7 +621,9 @@ export type {
   PowerStat,
   RankAnointsInput,
   TreeArcView,
+  TreeClassBackgroundView,
   TreeGraphView,
+  TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
 } from "./tree";

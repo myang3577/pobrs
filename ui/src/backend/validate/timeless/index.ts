@@ -1,7 +1,7 @@
 // Rust serializes optional fields as null.
 /* oxlint-disable unicorn/no-null, eslint/no-magic-numbers, eslint/no-ternary */
 
-import type { TimelessFinderCatalog, TimelessSeedSearchResult } from "../types";
+import type { TimelessFinderCatalog, TimelessSeedSearchResult } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -11,7 +11,7 @@ import {
   expectString,
   invalidResponse,
   parseStringArray,
-} from "./primitives";
+} from "../primitives";
 
 const LAST_JEWEL_TYPE = 11;
 const MAX_U32 = 4_294_967_295;
