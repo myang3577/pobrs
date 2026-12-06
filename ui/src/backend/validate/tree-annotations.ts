@@ -12,6 +12,7 @@ import {
   expectNumber,
   expectRecord,
   expectString,
+  invalidResponse,
   parseNumberArray,
   parseStringArray,
 } from "./primitives";
@@ -37,13 +38,24 @@ function parseTimelessNode(value: unknown, command: string, field: string): Time
   };
 }
 
+const NO_RADIUS = 0;
+
+/** A jewel ring. The canvas cannot draw a ring with a negative or inverted radius. */
 function parseJewelRadius(value: unknown, command: string, field: string): JewelRadiusHighlight {
   const obj = expectRecord(value, command, field);
+  const inner = expectNumber(obj, "inner_radius", command);
+  const outer = expectNumber(obj, "outer_radius", command);
+  if (inner < NO_RADIUS || outer <= NO_RADIUS || inner > outer) {
+    throw invalidResponse(
+      command,
+      `expected '${field}' to have 0 <= 'inner_radius' <= 'outer_radius' and 'outer_radius' > 0`,
+    );
+  }
   return {
     affected_nodes: parseNumberArray(obj, "affected_nodes", command),
-    inner_radius: expectNumber(obj, "inner_radius", command),
+    inner_radius: inner,
     item_name: expectString(obj, "item_name", command),
-    outer_radius: expectNumber(obj, "outer_radius", command),
+    outer_radius: outer,
     socket_id: expectNumber(obj, "socket_id", command),
   };
 }

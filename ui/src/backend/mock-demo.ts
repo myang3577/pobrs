@@ -289,6 +289,8 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     mastery_effects: {},
     notes: "",
     skills: [],
+    // The demo anoint is on an amulet, and a blank build has no items.
+    tree_annotations: { anointed_nodes: [], jewel_radii: [], timeless_nodes: [] },
     ...BLANK_SETS,
   };
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });

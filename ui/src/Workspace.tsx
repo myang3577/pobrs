@@ -37,6 +37,19 @@ function isGameLoaded({ status }: Workbench): boolean {
   return status !== undefined && status.loaded_games.includes(status.active_game);
 }
 
+/**
+ * The tree annotations of a build that the engine evaluated. Without them, the tree draws jewel
+ * rings from the jewel text.
+ */
+function evaluatedTreeAnnotations(
+  build: BuildView | undefined,
+): BuildView["tree_annotations"] | undefined {
+  if (build?.evaluated !== true) {
+    return undefined;
+  }
+  return build.tree_annotations;
+}
+
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Calcs: ({ build, baseline, workbench }) => (
     <CalcsTab
@@ -114,7 +127,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       weaponSet2Nodes={build?.weapon_set2_nodes}
       jewelSockets={build?.jewel_sockets}
       jewelItems={build?.jewel_items}
-      treeAnnotations={build?.tree_annotations}
+      treeAnnotations={evaluatedTreeAnnotations(build)}
       onSetTreeJewel={(nodeId, itemId) => {
         void workbench.edits.handleSetTreeJewel(nodeId, itemId);
       }}

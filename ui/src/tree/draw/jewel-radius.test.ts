@@ -32,7 +32,9 @@ function node(id: number, kind: TreeNodeKind): TreeNodeView {
 const SOCKET = node(1, "socket");
 const OTHER_SOCKET = node(2, "socket");
 const NOTABLE = node(3, "notable");
-const NODES = [SOCKET, OTHER_SOCKET, NOTABLE];
+/** A `PoE` 1 cluster jewel child socket. Cluster node IDs start at 65536. */
+const CLUSTER_SOCKET = node(65_537, "socket");
+const NODES = [SOCKET, OTHER_SOCKET, NOTABLE, CLUSTER_SOCKET];
 const BY_ID = new Map(NODES.map((item) => [item.id, item]));
 
 const LIONEYE = "Rarity: UNIQUE\nLioneye's Fall\nImperial Bow\nRadius: Medium\n+1";
@@ -94,6 +96,12 @@ describe(socketRadii, () => {
     ]);
   });
 
+  it("gives no ring from the jewel text in a PoE 1 cluster child socket", () => {
+    const sockets = [{ item_id: 7, item_title: "A", node_id: 65_537, node_name: "Socket" }];
+    const items = [{ id: 7, raw: "Radius: Medium", title: "A" }];
+    expect([...socketRadii("poe1", sockets, items)]).toStrictEqual([]);
+  });
+
   it("prefers the rings of the engine, which know variable radii", () => {
     const sockets = [{ item_id: 7, item_title: "A", node_id: 1, node_name: "Socket" }];
     const items = [{ id: 7, raw: "Radius: Variable", title: "A" }];
@@ -107,6 +115,34 @@ describe(socketRadii, () => {
     expect([...socketRadii("poe1", sockets, items, [highlight])]).toStrictEqual([
       [1, { inner: 1320, outer: 1680 }],
     ]);
+  });
+
+  it("draws only the rings of the engine on an evaluated build", () => {
+    // The engine leaves out a cluster child socket, an inactive weapon set socket, and a second
+    // `Limited to: 1` jewel. Their jewel text has a radius, but they get no ring.
+    const sockets = [
+      { item_id: 7, item_title: "A", node_id: 1, node_name: "Socket" },
+      { item_id: 8, item_title: "B", node_id: 2, node_name: "Socket" },
+      { item_id: 9, item_title: "C", node_id: 65_537, node_name: "Socket" },
+      { item_id: 10, item_title: "D", node_id: 4, node_name: "Socket" },
+    ];
+    const items = [
+      { id: 7, raw: "Radius: Medium", title: "A" },
+      { id: 8, raw: "Radius: Large", title: "B" },
+      { id: 9, raw: "Radius: Small", title: "C" },
+      { id: 10, raw: "Radius: Medium\nLimited to: 1", title: "D" },
+    ];
+    const highlight = {
+      affected_nodes: [3],
+      inner_radius: 0,
+      item_name: "A",
+      outer_radius: 1440,
+      socket_id: 1,
+    };
+    expect([...socketRadii("poe1", sockets, items, [highlight])]).toStrictEqual([
+      [1, { inner: 0, outer: 1440 }],
+    ]);
+    expect([...socketRadii("poe2", sockets, items, [])]).toStrictEqual([]);
   });
 });
 
@@ -139,6 +175,10 @@ describe(jewelRings, () => {
 
   it("draws nothing for a hovered node that is not a socket", () => {
     expect(jewelRings("poe1", BY_ID, new Map(), 3)).toStrictEqual([]);
+  });
+
+  it("draws no fixed rings on a hovered PoE 1 cluster child socket", () => {
+    expect(jewelRings("poe1", BY_ID, new Map(), CLUSTER_SOCKET.id)).toStrictEqual([]);
   });
 });
 
@@ -186,5 +226,10 @@ describe("jewel ring drawing", () => {
 
   it("draws no radius ring without a hovered socket", () => {
     expect(draw(0.1).filter((ring) => ring.radius === 144)).toStrictEqual([]);
+  });
+
+  it("skips a ring without a positive outer radius", () => {
+    const rings = draw(0.1, undefined, new Map([[2, { inner: 0, outer: 0 }]]));
+    expect(rings.map((ring) => [ring.x, ring.radius])).not.toContainEqual([300, 0]);
   });
 });

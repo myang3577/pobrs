@@ -19,6 +19,7 @@ import type { FakeCanvas } from "../fake-canvas";
 import { TreeTab } from "../../tree/TreeTab";
 import { countAllocation } from "../../tree/toolbar/allocation-counts";
 import { createElement } from "react";
+import { createMockClient } from "../../backend/mock-backend";
 import { installFakeCanvas } from "../fake-canvas";
 
 function node(id: number, at: { x: number; y: number }, kind: TreeNodeView["kind"]): TreeNodeView {
@@ -194,5 +195,17 @@ describe("tree annotations", () => {
       }),
     );
     expect(canvas.rings.some((ring) => ring.color === ANNOTATION_COLORS.anointed)).toBe(true);
+  });
+
+  it("gives a new mock build no annotations, as it has no items", async () => {
+    const client = createMockClient();
+    await client.loadGameData("poe1", "/data");
+    const build = await client.newBuild("poe1");
+    expect(build.evaluated).toBe(true);
+    expect(build.tree_annotations).toStrictEqual({
+      anointed_nodes: [],
+      jewel_radii: [],
+      timeless_nodes: [],
+    });
   });
 });
