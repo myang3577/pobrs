@@ -166,10 +166,11 @@ fn effect_reserved(
     env: &Env,
     effect: &SkillDef,
     gem: &GemSpec,
-    group_gems: &[GemSpec],
+    group: &SkillGroup,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
 ) -> Reserved {
+    let group_gems = group.gems.as_slice();
     let (setup, level_bonus) =
         build_skill_for_group(env, effect, gem, group_gems, data, constants, false);
     let mut result = Reserved::default();
@@ -203,7 +204,9 @@ fn effect_reserved(
     let uncancellable = skill_db.flag(&["HasUncancellableReservation"], &cfg);
     let count = if setup.types.contains("MultipleReservation") || totem_bond {
         let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
-        (f64::from(gem.count.max(1)) - free).max(0.0)
+        // `groupCount` overrides the gem count, as in `calcs.getActiveSkillCount`.
+        let skills = f64::from(group.group_count.unwrap_or_else(|| gem.count.max(1)));
+        (skills - free).max(0.0)
     } else {
         1.0
     };
@@ -226,14 +229,7 @@ fn group_reserved(
     for gem in group.gems.iter().filter(|g| g.enabled) {
         for (effect, enabled) in granted_effects(data, gem) {
             if enabled && !effect.is_support {
-                total.add(&effect_reserved(
-                    env,
-                    effect,
-                    gem,
-                    &group.gems,
-                    data,
-                    constants,
-                ));
+                total.add(&effect_reserved(env, effect, gem, group, data, constants));
             }
         }
     }
