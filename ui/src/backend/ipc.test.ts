@@ -60,6 +60,7 @@ const VALID_BUILD_VIEW = {
   active_item_set: 1,
   active_skill_set: 1,
   active_spec: 1,
+  all_items: [],
   allocated_nodes: [1],
   allocation_counts: { ascendancy: 0, points: 0, total: 1 },
   ascend_class_name: null,

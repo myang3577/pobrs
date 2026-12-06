@@ -49,12 +49,18 @@ impl UnifiedCalcOutput {
     }
 }
 
-/// Key stats reported in passive node hover diff previews.
+/// Key stats reported in passive node and item hover diff previews.
 const DIFF_STATS: &[&str] = &[
     "TotalDPS",
     "CombinedDPS",
+    "FullDPS",
+    "BleedDPS",
+    "IgniteDPS",
+    "PoisonDPS",
+    "TotalDotDPS",
     "Life",
     "EnergyShield",
+    "Ward",
     "Mana",
     "Spirit",
     "Armour",
@@ -97,15 +103,22 @@ pub struct NodeDiffPreview {
     pub deltas: Vec<StatDelta>,
 }
 
+/// Non-mutating stat preview for equipping an item into a slot.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ItemDiffPreview {
+    /// Target equipment slot name, for example `Belt` or `Weapon 1 Swap`.
+    pub slot: String,
+    /// Non-zero changes across key headline stats.
+    pub deltas: Vec<StatDelta>,
+}
+
 /// Computes non-zero headline stat changes between two calculation outputs.
 #[must_use]
-pub(crate) fn diff_outputs(
-    node_id: u32,
-    allocated: bool,
+pub(crate) fn diff_stat_deltas(
     before: &UnifiedCalcOutput,
     after: &UnifiedCalcOutput,
-) -> NodeDiffPreview {
-    let deltas = DIFF_STATS
+) -> Vec<StatDelta> {
+    DIFF_STATS
         .iter()
         .filter_map(|&key| {
             let raw_prev = before.stat(key);
@@ -130,11 +143,21 @@ pub(crate) fn diff_outputs(
                 delta,
             })
         })
-        .collect();
+        .collect()
+}
+
+/// Computes non-zero headline stat changes between two calculation outputs for a passive node.
+#[must_use]
+pub(crate) fn diff_outputs(
+    node_id: u32,
+    allocated: bool,
+    before: &UnifiedCalcOutput,
+    after: &UnifiedCalcOutput,
+) -> NodeDiffPreview {
     NodeDiffPreview {
         node_id,
         allocated,
-        deltas,
+        deltas: diff_stat_deltas(before, after),
     }
 }
 

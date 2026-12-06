@@ -3,10 +3,11 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { Game, UniqueItemOption } from "../../backend/types";
+import type { Game, UniqueItemOption } from "../../../backend/types";
 import type { JSX } from "react";
+import type { PreviewEquipFn } from "../pool/use-item-diff-preview";
 import { UniqueItemPicker } from "./UniqueItemPicker";
-import { useGameList } from "../use-game-list";
+import { useGameList } from "../../use-game-list";
 import { useState } from "react";
 
 interface UniqueBrowserProps {
@@ -14,6 +15,10 @@ interface UniqueBrowserProps {
   readonly loaded: boolean;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   readonly disabled: boolean;
+  /** Currently selected slot, used as preview target when a unique has no default slot. */
+  readonly fallbackSlot?: string | undefined;
+  /** Non-mutating stat-diff preview handler for hovering or focusing a unique. */
+  readonly onPreviewEquip?: PreviewEquipFn | undefined;
   /** Called with the item text and the default slot of the chosen unique. */
   readonly onPick: (rawText: string, slot: string | null) => void;
 }
@@ -24,6 +29,8 @@ function UniqueBrowser({
   loaded,
   listUniques,
   disabled,
+  fallbackSlot,
+  onPreviewEquip,
   onPick,
 }: UniqueBrowserProps): JSX.Element {
   const [open, setOpen] = useState(false);
@@ -40,7 +47,14 @@ function UniqueBrowser({
       >
         Browse Uniques
       </button>
-      {open && <UniqueItemPicker uniques={uniques} onPick={onPick} />}
+      {open && (
+        <UniqueItemPicker
+          uniques={uniques}
+          fallbackSlot={fallbackSlot}
+          onPreviewEquip={onPreviewEquip}
+          onPick={onPick}
+        />
+      )}
     </>
   );
 }

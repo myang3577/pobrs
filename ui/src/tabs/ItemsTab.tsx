@@ -11,6 +11,7 @@ import type { BuildEdits } from "../state/use-build-edits";
 import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
 import { ItemEditor } from "./items/ItemEditor";
 import { ItemList } from "./items/ItemList";
+import { ItemPool } from "./items/pool/ItemPool";
 import type { JSX } from "react";
 import { PaperDoll } from "./items/doll/PaperDoll";
 import { SetSelector } from "./SetSelector";
@@ -27,7 +28,7 @@ interface ItemsTabProps {
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
 }
 
-/** Equipped items of the active item set with raw text preview, paste-equip, and unequip. */
+/** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
 function ItemsTab({
   build,
   game,
@@ -36,6 +37,7 @@ function ItemsTab({
   listBaseItems,
   listUniques,
 }: ItemsTabProps): JSX.Element {
+  const activeGame = build?.game ?? game;
   const items = build?.items ?? [];
   const [slot, setSlot] = useState("");
   const selected = items.find((item) => item.slot === slot) ?? items[0];
@@ -57,25 +59,27 @@ function ItemsTab({
         )}
       </div>
       <EquipCustomItemForm
-        game={game}
+        game={activeGame}
         loaded={loaded}
         listBaseItems={listBaseItems}
         listUniques={listUniques}
         canEdit={build !== undefined}
         onEquip={edits.handleEquipCustomItem}
         onEquipped={setSlot}
+        onPreviewEquip={edits.handlePreviewEquipItem}
       />
       {items.length === 0 && <p className="muted">No items equipped.</p>}
       <div className="items-panel">
         <div className="items-side">
           <PaperDoll
+            game={activeGame}
             items={items}
             selected={selected}
             useSecondWeaponSet={build?.use_second_weapon_set ?? false}
             onSelect={setSlot}
           />
           <ItemList
-            game={build?.game ?? game}
+            game={activeGame}
             items={items}
             selected={selected}
             onSelect={setSlot}
@@ -88,9 +92,19 @@ function ItemsTab({
             key={`${selected.slot}:${selected.raw}`}
             item={selected}
             onSave={edits.handleUpdateItemText}
+            onPreview={edits.handlePreviewEquipItem}
           />
         )}
       </div>
+      <ItemPool
+        game={activeGame}
+        allItems={build?.all_items ?? []}
+        jewelSockets={build?.jewel_sockets ?? []}
+        canEdit={build !== undefined}
+        onAddItem={edits.handleAddItem}
+        onUpdateItemById={edits.handleUpdateItemById}
+        onDeleteItem={edits.handleDeleteItem}
+      />
     </section>
   );
 }

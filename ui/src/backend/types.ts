@@ -118,6 +118,17 @@ interface ItemView {
   readonly title: string;
 }
 
+/** Any item in the build, equipped in an active slot or stored in the unequipped pool. */
+interface BuildItemView {
+  readonly id: number;
+  readonly title: string;
+  readonly raw: string;
+  /** Equipped slot name in the active item set, or `null` when unequipped. */
+  readonly equipped_slot: string | null;
+  /** Whether the item is a jewel that can be socketed into a passive tree socket. */
+  readonly is_jewel: boolean;
+}
+
 type ConfigKind = "bool" | "number" | "text";
 
 interface ConfigView {
@@ -188,6 +199,8 @@ interface BuildView {
   readonly strings: Readonly<Record<string, string>>;
   readonly skills: readonly SkillGroupView[];
   readonly items: readonly ItemView[];
+  /** All items in the build (equipped and unequipped), in build order. */
+  readonly all_items: readonly BuildItemView[];
   readonly config: readonly ConfigView[];
   readonly notes: string;
   readonly allocated_nodes: readonly number[];
@@ -287,6 +300,12 @@ interface NodeDiffPreview {
   readonly deltas: readonly StatDelta[];
 }
 
+/** Non-mutating stat preview for equipping an item into a slot. */
+interface ItemDiffPreview {
+  readonly slot: string;
+  readonly deltas: readonly StatDelta[];
+}
+
 /** Parameters for `setBuildHeader`. */
 interface SetBuildHeaderInput {
   readonly level: number;
@@ -377,6 +396,14 @@ interface IpcClient {
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
+  /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
+  previewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
+  /** Adds an unequipped item or tree jewel to the build item pool. */
+  addItem: (rawText: string) => Promise<BuildView>;
+  /** Updates the raw text of any build item by ID in place. */
+  updateItemById: (itemId: number, rawText: string) => Promise<BuildView>;
+  /** Deletes a build item by ID, clearing any slot or jewel socket references. */
+  deleteItem: (itemId: number) => Promise<BuildView>;
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
@@ -414,6 +441,7 @@ export type {
   AppStatus,
   BaseItemOption,
   BuildImportSummary,
+  BuildItemView,
   BuildSummary,
   BuildView,
   ConfigKind,
@@ -426,6 +454,7 @@ export type {
   GameInfo,
   GemView,
   IpcClient,
+  ItemDiffPreview,
   ItemView,
   JewelItemView,
   MasteryEffectView,

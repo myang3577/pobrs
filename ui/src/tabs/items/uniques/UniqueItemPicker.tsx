@@ -9,32 +9,47 @@
 
 import { filterUniques, uniqueTypesOf } from "./unique-items";
 import { useMemo, useState } from "react";
-import { CardLayout } from "./card/CardLayout";
-import type { GameList } from "../use-game-list";
+import { CardLayout } from "../card/CardLayout";
+import type { GameList } from "../../use-game-list";
 import type { JSX } from "react";
-import { PickerNotice } from "./PickerNotice";
-import { PreviewButton } from "./card/PreviewButton";
-import { TypeSelect } from "./TypeSelect";
-import type { UniqueItemOption } from "../../backend/types";
+import { PickerNotice } from "../PickerNotice";
+import { PreviewButton } from "../card/PreviewButton";
+import type { PreviewEquipFn } from "../pool/use-item-diff-preview";
+import { TypeSelect } from "../TypeSelect";
+import type { UniqueItemOption } from "../../../backend/types";
+import { useItemDiffPreview } from "../pool/use-item-diff-preview";
 
 const MAX_SHOWN = 100;
 
 interface UniqueItemPickerProps {
   readonly uniques: GameList<UniqueItemOption>;
+  /** Slot to preview into when a unique has no default slot. */
+  readonly fallbackSlot?: string | undefined;
+  /** Non-mutating stat-diff preview handler for hovering or focusing a unique. */
+  readonly onPreviewEquip?: PreviewEquipFn | undefined;
   /** Called with the item text and the default slot of the chosen unique. */
   readonly onPick: (rawText: string, slot: string | null) => void;
 }
 
-/** Searchable list of unique items. Choosing one fills in its item text. */
-function UniqueItemPicker({ uniques, onPick }: UniqueItemPickerProps): JSX.Element {
+/**
+ * Searchable list of unique items. Choosing one fills in its item text; hover previews stat diff.
+ */
+function UniqueItemPicker({
+  uniques,
+  fallbackSlot,
+  onPreviewEquip,
+  onPick,
+}: UniqueItemPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
   const [itemType, setItemType] = useState("");
-  const [preview, setPreview] = useState<string>();
+  const [preview, setPreview] = useState<UniqueItemOption>();
   const itemTypes = useMemo(() => uniqueTypesOf(uniques.items), [uniques]);
   const matches = useMemo(
     () => filterUniques(uniques.items, query, itemType),
     [uniques, query, itemType],
   );
+  const previewSlot = preview?.default_slot ?? fallbackSlot;
+  const diff = useItemDiffPreview(onPreviewEquip, previewSlot, preview?.raw);
   return (
     <div className="base-item-picker">
       <div className="form-row">
@@ -58,7 +73,7 @@ function UniqueItemPicker({ uniques, onPick }: UniqueItemPickerProps): JSX.Eleme
       {uniques.items.length > 0 && matches.length === 0 && (
         <p className="muted">No matching uniques.</p>
       )}
-      <CardLayout raw={preview}>
+      <CardLayout raw={preview?.raw} deltas={diff?.deltas} diffSlot={diff?.slot}>
         <ul className="base-item-list" aria-label="Unique items">
           {matches.slice(0, MAX_SHOWN).map((unique) => (
             <li key={unique.raw}>
@@ -68,7 +83,7 @@ function UniqueItemPicker({ uniques, onPick }: UniqueItemPickerProps): JSX.Eleme
                   onPick(unique.raw, unique.default_slot);
                 }}
                 onPreview={() => {
-                  setPreview(unique.raw);
+                  setPreview(unique);
                 }}
               />
             </li>

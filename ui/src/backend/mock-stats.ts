@@ -7,14 +7,15 @@
 import type {
   AllocationCounts,
   BuildView,
+  ItemDiffPreview,
   NodeDiffPreview,
   StatDelta,
   StatMap,
   TreeGraphView,
   TreeNodeView,
 } from "./types";
+import { equipCustomItem, extraModBonuses } from "./mock-build/items";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
-import { extraModBonuses } from "./mock-build/items";
 import { syncJewelSockets } from "./mock-build/jewels";
 import { unallocateNode } from "./mock-prune";
 
@@ -28,8 +29,14 @@ const LIFE_RESERVED = 410;
 const DIFF_STATS = [
   "TotalDPS",
   "CombinedDPS",
+  "FullDPS",
+  "BleedDPS",
+  "IgniteDPS",
+  "PoisonDPS",
+  "TotalDotDPS",
   "Life",
   "EnergyShield",
+  "Ward",
   "Mana",
   "Spirit",
   "Armour",
@@ -209,11 +216,7 @@ function allocateNodes(build: BuildView, nodeIds: readonly number[]): BuildView 
   return { ...build, allocated_nodes: [...build.allocated_nodes, ...added] };
 }
 
-function diffBetween(
-  build: BuildView,
-  after: BuildView,
-  change: { readonly allocated: boolean; readonly nodeId: number },
-): NodeDiffPreview {
+function deltasBetween(build: BuildView, after: BuildView): readonly StatDelta[] {
   const deltas: StatDelta[] = [];
   for (const stat of DIFF_STATS) {
     const entry = statDelta(stat, build.stats[stat], after.stats[stat]);
@@ -221,13 +224,36 @@ function diffBetween(
       deltas.push(entry);
     }
   }
-  return { allocated: change.allocated, deltas, node_id: change.nodeId };
+  return deltas;
+}
+
+function diffBetween(
+  build: BuildView,
+  after: BuildView,
+  change: { readonly allocated: boolean; readonly nodeId: number },
+): NodeDiffPreview {
+  return {
+    allocated: change.allocated,
+    deltas: deltasBetween(build, after),
+    node_id: change.nodeId,
+  };
 }
 
 /** What a preview needs besides the build: the base stats and the tree of the game. */
 interface PreviewContext {
   readonly baseStats: StatMap;
   readonly tree: TreeGraphView;
+}
+
+function previewEquipItem(
+  build: BuildView,
+  target: { readonly rawText: string; readonly slot: string },
+  context: PreviewContext,
+): ItemDiffPreview {
+  const before = recalculate(build, context.baseStats, context.tree);
+  const equipped = equipCustomItem(build, target.slot, target.rawText);
+  const after = recalculate(equipped, context.baseStats, context.tree);
+  return { deltas: deltasBetween(before, after), slot: target.slot.trim() };
 }
 
 function previewNodeDiff(
@@ -258,6 +284,7 @@ function previewNodesAllocation(
 
 export {
   allocateNodes,
+  previewEquipItem,
   previewNodeDiff,
   previewNodesAllocation,
   recalculate,

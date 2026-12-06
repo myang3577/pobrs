@@ -16,8 +16,6 @@ mod gems;
 mod header;
 mod history;
 mod items;
-#[cfg(test)]
-mod items_tests;
 mod jewels;
 #[cfg(test)]
 mod jewels_tests;

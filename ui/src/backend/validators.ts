@@ -288,4 +288,8 @@ export {
   parseOptionalBuildView,
   parseSavedBuildNames,
 };
-export { parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree-validators";
+export {
+  parseItemDiffPreview,
+  parseNodeDiffPreview,
+  parseOptionalTreeGraphView,
+} from "./tree-validators";

@@ -10,10 +10,13 @@
 import type { BaseItemOption, Game, UniqueItemOption } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
 import { BaseItemPicker } from "./BaseItemPicker";
+import { ItemDiffBadges } from "./pool/ItemDiffBadges";
+import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import { SlotSelect } from "./SlotSelect";
-import { UniqueBrowser } from "./UniqueBrowser";
+import { UniqueBrowser } from "./uniques/UniqueBrowser";
 import { slotsForGame } from "../../header/game-metadata";
 import { useGameList } from "../use-game-list";
+import { useItemDiffPreview } from "./pool/use-item-diff-preview";
 import { useState } from "react";
 
 interface EquipCustomItemFormProps {
@@ -24,6 +27,7 @@ interface EquipCustomItemFormProps {
   readonly canEdit: boolean;
   readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
   readonly onEquipped: (slot: string) => void;
+  readonly onPreviewEquip?: PreviewEquipFn | undefined;
 }
 
 function resolveSlot(slots: readonly string[], current: string): string {
@@ -31,6 +35,73 @@ function resolveSlot(slots: readonly string[], current: string): string {
     return current;
   }
   return slots[0] ?? "Weapon 1";
+}
+
+function previewWhenEditable(
+  canEdit: boolean,
+  onPreviewEquip: PreviewEquipFn | undefined,
+): PreviewEquipFn | undefined {
+  if (!canEdit) {
+    return undefined;
+  }
+  return onPreviewEquip;
+}
+
+function pickNotice(slots: readonly string[], defaultSlot: string | null): string | undefined {
+  if (defaultSlot !== null && slots.includes(defaultSlot)) {
+    return undefined;
+  }
+  return "This item has no default slot. Choose a slot before you equip it.";
+}
+
+interface EquipFormState {
+  readonly effectiveSlot: string;
+  readonly notice: string | undefined;
+  readonly rawText: string;
+  readonly slots: readonly string[];
+  readonly setRawText: (text: string) => void;
+  readonly handleSlotChange: (slot: string) => void;
+  readonly handlePick: (text: string, defaultSlot: string | null) => void;
+  readonly handleSubmit: (event: SyntheticEvent) => Promise<void>;
+}
+
+function useEquipFormState(
+  options: Pick<EquipCustomItemFormProps, "canEdit" | "game" | "onEquip" | "onEquipped">,
+): EquipFormState {
+  const { canEdit, game, onEquip, onEquipped } = options;
+  const slots = slotsForGame(game);
+  const [slot, setSlot] = useState(slots[0] ?? "Weapon 1");
+  const [rawText, setRawText] = useState("");
+  const [notice, setNotice] = useState<string>();
+  const effectiveSlot = resolveSlot(slots, slot);
+
+  function handlePick(text: string, defaultSlot: string | null): void {
+    setRawText(text);
+    setNotice(pickNotice(slots, defaultSlot));
+    if (defaultSlot !== null && slots.includes(defaultSlot)) {
+      setSlot(defaultSlot);
+    }
+  }
+
+  async function handleSubmit(event: SyntheticEvent): Promise<void> {
+    event.preventDefault();
+    if (canEdit && rawText.trim() !== "" && (await onEquip(effectiveSlot, rawText))) {
+      onEquipped(effectiveSlot);
+      setRawText("");
+      setNotice(undefined);
+    }
+  }
+
+  return {
+    effectiveSlot,
+    handlePick,
+    handleSlotChange: setSlot,
+    handleSubmit,
+    notice,
+    rawText,
+    setRawText,
+    slots,
+  };
 }
 
 /** Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. */
@@ -42,55 +113,36 @@ function EquipCustomItemForm({
   canEdit,
   onEquip,
   onEquipped,
+  onPreviewEquip,
 }: EquipCustomItemFormProps): JSX.Element {
-  const slots = slotsForGame(game);
-  const [slot, setSlot] = useState(slots[0] ?? "Weapon 1");
-  const [rawText, setRawText] = useState("");
-  const effectiveSlot = resolveSlot(slots, slot);
+  const form = useEquipFormState({ canEdit, game, onEquip, onEquipped });
   const [creating, setCreating] = useState(false);
-  const [notice, setNotice] = useState<string>();
   const bases = useGameList(listBaseItems, game, { enabled: creating, loaded });
-
-  function handlePick(text: string, defaultSlot: string | null): void {
-    setRawText(text);
-    if (defaultSlot !== null && slots.includes(defaultSlot)) {
-      setSlot(defaultSlot);
-      setNotice(undefined);
-    } else {
-      setNotice("This item has no default slot. Choose a slot before you equip it.");
-    }
-  }
-
-  async function handleSubmit(event: SyntheticEvent): Promise<void> {
-    event.preventDefault();
-    if (!canEdit || rawText.trim() === "") {
-      return;
-    }
-    const ok = await onEquip(effectiveSlot, rawText);
-    if (ok) {
-      onEquipped(effectiveSlot);
-      setRawText("");
-      setNotice(undefined);
-    }
-  }
+  const activePreview = previewWhenEditable(canEdit, onPreviewEquip);
+  const formDiff = useItemDiffPreview(activePreview, form.effectiveSlot, form.rawText);
 
   return (
     <form
       className="equip-custom-form"
       onSubmit={(event) => {
-        void handleSubmit(event);
+        void form.handleSubmit(event);
       }}
     >
       <h2>Paste / Equip Custom Item</h2>
       <div className="form-row">
-        <SlotSelect slots={slots} value={effectiveSlot} disabled={!canEdit} onChange={setSlot} />
-        <button type="submit" disabled={!canEdit || rawText.trim() === ""}>
+        <SlotSelect
+          slots={form.slots}
+          value={form.effectiveSlot}
+          disabled={!canEdit}
+          onChange={form.handleSlotChange}
+        />
+        <button type="submit" disabled={!canEdit || form.rawText.trim() === ""}>
           Equip
         </button>
       </div>
-      {notice !== undefined && (
+      {form.notice !== undefined && (
         <p className="muted" role="status">
-          {notice}
+          {form.notice}
         </p>
       )}
       <button
@@ -103,27 +155,32 @@ function EquipCustomItemForm({
       >
         Create from Base
       </button>
-      {creating && <BaseItemPicker bases={bases} onPick={handlePick} />}
+      {creating && <BaseItemPicker bases={bases} onPick={form.handlePick} />}
       <UniqueBrowser
         game={game}
         loaded={loaded}
         listUniques={listUniques}
         disabled={!canEdit}
-        onPick={handlePick}
+        fallbackSlot={form.effectiveSlot}
+        onPreviewEquip={activePreview}
+        onPick={form.handlePick}
       />
       <label>
         Paste item text
         <textarea
           aria-label="Custom item text"
           rows={5}
-          value={rawText}
+          value={form.rawText}
           disabled={!canEdit}
           placeholder="Paste Path of Exile item text..."
           onChange={(event) => {
-            setRawText(event.target.value);
+            form.setRawText(event.target.value);
           }}
         />
       </label>
+      {formDiff !== undefined && formDiff.deltas.length > 0 && (
+        <ItemDiffBadges deltas={formDiff.deltas} slot={formDiff.slot} />
+      )}
     </form>
   );
 }

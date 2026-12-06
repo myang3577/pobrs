@@ -12,7 +12,7 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, NodeDiffPreview, StatDelta, UnifiedCalcOutput, active_spec,
+    AllocationCounts, ItemDiffPreview, NodeDiffPreview, StatDelta, UnifiedCalcOutput, active_spec,
     active_spec_index, allocation_counts, evaluate_build,
 };
 pub use import::{BuildSummary, import_build_input};

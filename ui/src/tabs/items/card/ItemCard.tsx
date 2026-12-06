@@ -4,8 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { ItemDiffBadges } from "../pool/ItemDiffBadges";
 import type { JSX } from "react";
 import { ModBlock } from "./ModBlock";
+import type { StatDelta } from "../../../backend/types";
 import { parseItemDisplay } from "./item-display";
 import { useMemo } from "react";
 import { withKeys } from "../../with-keys";
@@ -15,10 +17,14 @@ interface ItemCardProps {
   readonly raw: string;
   /** Accessible name of the card. */
   readonly label?: string;
+  /** Optional headline stat deltas shown when previewing an equip or edit. */
+  readonly deltas?: readonly StatDelta[] | undefined;
+  /** Optional target slot label for the stat diff block. */
+  readonly diffSlot?: string | undefined;
 }
 
 /** A PoB style item card: rarity colored header, stats, requirements, and mods by kind. */
-function ItemCard({ raw, label = "Item card" }: ItemCardProps): JSX.Element {
+function ItemCard({ raw, label = "Item card", deltas, diffSlot }: ItemCardProps): JSX.Element {
   const item = useMemo(() => parseItemDisplay(raw), [raw]);
   const hasStats = item.properties.length > 0 || item.requirements.length > 0;
   return (
@@ -56,6 +62,11 @@ function ItemCard({ raw, label = "Item card" }: ItemCardProps): JSX.Element {
             </li>
           ))}
         </ul>
+      )}
+      {deltas !== undefined && deltas.length > 0 && (
+        <div className="item-card-block">
+          <ItemDiffBadges deltas={deltas} slot={diffSlot} />
+        </div>
       )}
     </article>
   );

@@ -1,7 +1,9 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
 import type {
+  BuildItemView,
   BuildView,
+  ItemDiffPreview,
   JewelItemView,
   MasteryEffectView,
   NodeDiffPreview,
@@ -142,6 +144,16 @@ function parseNodeDiffPreview(value: unknown, command: string): NodeDiffPreview 
   };
 }
 
+function parseItemDiffPreview(value: unknown, command: string): ItemDiffPreview {
+  const obj = expectRecord(value, command, "response");
+  return {
+    deltas: expectArray(obj, "deltas", command).map((entry, idx) =>
+      parseStatDelta(entry, command, idx),
+    ),
+    slot: expectString(obj, "slot", command),
+  };
+}
+
 function parseJewelSockets(response: JsonObject, command: string): readonly TreeJewelSocketView[] {
   return expectArray(response, "jewel_sockets", command).map((entry, index) => {
     const obj = expectRecord(entry, command, `jewel_sockets[${index}]`);
@@ -177,12 +189,29 @@ function parseOptionalNumberArray(
   return parseNumberArray(obj, key, command);
 }
 
-/** The jewel and weapon set fields of a build view. */
+function parseAllItems(response: JsonObject, command: string): readonly BuildItemView[] {
+  return expectArray(response, "all_items", command).map((entry, index) => {
+    const obj = expectRecord(entry, command, `all_items[${index}]`);
+    return {
+      equipped_slot: expectNullableString(obj, "equipped_slot", command),
+      id: expectNumber(obj, "id", command),
+      is_jewel: expectBoolean(obj, "is_jewel", command),
+      raw: expectString(obj, "raw", command),
+      title: expectString(obj, "title", command),
+    };
+  });
+}
+
+/** The item pool, jewel, and weapon set fields of a build view. */
 function parseTreeFields(
   obj: Readonly<Record<string, unknown>>,
   command: string,
-): Pick<BuildView, "jewel_items" | "jewel_sockets" | "weapon_set1_nodes" | "weapon_set2_nodes"> {
+): Pick<
+  BuildView,
+  "all_items" | "jewel_items" | "jewel_sockets" | "weapon_set1_nodes" | "weapon_set2_nodes"
+> {
   return {
+    all_items: parseAllItems(obj, command),
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, command),
     weapon_set1_nodes: parseOptionalNumberArray(obj, "weapon_set1_nodes", command),
@@ -190,4 +219,4 @@ function parseTreeFields(
   };
 }
 
-export { parseNodeDiffPreview, parseOptionalTreeGraphView, parseTreeFields };
+export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView, parseTreeFields };

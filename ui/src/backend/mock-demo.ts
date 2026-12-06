@@ -165,6 +165,22 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     game,
     jewel_items: DEMO_JEWELS,
     jewel_sockets: [],
+    all_items: [
+      {
+        equipped_slot: "Ring 1",
+        id: 1,
+        is_jewel: false,
+        raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
+        title: "Doom Bite — Steel Ring",
+      },
+      ...DEMO_JEWELS.map((jewel) => ({
+        equipped_slot: null,
+        id: jewel.id,
+        is_jewel: true,
+        raw: jewel.raw,
+        title: jewel.title,
+      })),
+    ],
     items: [
       {
         slot: "Ring 1",
@@ -235,6 +251,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     ascend_class_name: null,
     class_name: BLANK_CLASSES[game],
     config: [],
+    all_items: [],
     items: [],
     jewel_items: [],
     level: 1,
