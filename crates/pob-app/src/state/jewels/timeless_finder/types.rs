@@ -1,0 +1,193 @@
+//! Requests and results of the timeless jewel seed finder.
+
+use serde::{Deserialize, Serialize};
+
+/// One conqueror of a timeless jewel type.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessConquerorOption {
+    /// Conqueror name as the item shows it, for example `Doryani`.
+    pub name: String,
+    /// Keystone that the conqueror gives. The Abyss jewels give none.
+    pub keystone: Option<String>,
+    /// Variant label: the name, then the keystone in parentheses when there is one.
+    pub variant_text: String,
+    /// True when the lookup table of the jewel type is in the timeless data directory.
+    pub lut_available: bool,
+}
+
+/// One timeless jewel type (`timelessJewelTypes`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessJewelTypeOption {
+    /// Jewel type, 1 to 11.
+    pub id: u8,
+    /// Display name of the type, for example `Glorious Vanity` or `Abyss Tecrod`.
+    pub name: String,
+    /// Name of the unique item.
+    pub item_name: String,
+    /// Lowest item seed.
+    pub seed_min: u32,
+    /// Highest item seed.
+    pub seed_max: u32,
+    /// Difference between two item seeds: 20 for Elegant Hubris, else 1.
+    pub seed_step: u32,
+    /// Conquerors of the type.
+    pub conquerors: Vec<TimelessConquerorOption>,
+}
+
+/// One jewel socket of the passive tree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessSocketOption {
+    /// Socket node id.
+    pub node_id: u32,
+    /// Display label: the socket id, and the keystone in the Large radius when there is one.
+    pub label: String,
+    /// True when the active spec allocates the socket.
+    pub allocated: bool,
+    /// Number of notables in the Large radius.
+    pub notables_in_radius: usize,
+    /// Number of allocated notables in the Large radius.
+    pub allocated_notables_in_radius: usize,
+    /// Name of the jewel in the socket, if any.
+    pub current_jewel: Option<String>,
+}
+
+/// One Legion passive that a timeless jewel type can give.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessModOption {
+    /// Legion passive id (`LegionNodeDef::id`).
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// Stat lines with their roll ranges.
+    pub stat_lines: Vec<String>,
+    /// True when the passive replaces a tree passive, false when it adds stats.
+    pub is_replacement: bool,
+}
+
+/// Options of the timeless jewel seed finder for the active build.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessFinderCatalog {
+    /// All timeless jewel types in jewel type order.
+    pub jewel_types: Vec<TimelessJewelTypeOption>,
+    /// Jewel sockets of the active tree in node id order.
+    pub sockets: Vec<TimelessSocketOption>,
+    /// Searchable Legion passives of the selected jewel type, sorted by name and id.
+    pub searchable_mods: Vec<TimelessModOption>,
+}
+
+fn default_weight() -> f64 {
+    1.0
+}
+
+fn default_max_results() -> usize {
+    super::DEFAULT_MAX_RESULTS
+}
+
+/// One Legion passive that the search looks for.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimelessModFilter {
+    /// Legion passive id (`LegionNodeDef::id`).
+    pub mod_id: String,
+    /// Score of each passive that gets the Legion passive. Finite and at least zero.
+    #[serde(default = "default_weight")]
+    pub weight: f64,
+    /// Fewest passives that must get the Legion passive. Seeds with fewer are left out.
+    #[serde(default)]
+    pub min_count: usize,
+}
+
+/// Search of the seeds of a timeless jewel in one socket.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimelessSeedSearchRequest {
+    /// Jewel type, 1 to 11.
+    pub jewel_type: u8,
+    /// Jewel socket of the active tree.
+    pub socket_node_id: u32,
+    /// Conqueror for the item text. Seeds change notables in the same way for each conqueror.
+    #[serde(default)]
+    pub conqueror: Option<String>,
+    /// Legion passives to look for. At least one, each id once.
+    pub filters: Vec<TimelessModFilter>,
+    /// When true, only the passives that the active spec allocates count.
+    #[serde(default)]
+    pub allocated_only: bool,
+    /// Most seeds in the result, clamped to 1 to 200.
+    #[serde(default = "default_max_results")]
+    pub max_results: usize,
+}
+
+/// A tree passive that gets a Legion passive of a filter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimelessMatchedNode {
+    /// Tree passive id.
+    pub node_id: u32,
+    /// Name of the tree passive before the change.
+    pub original_name: String,
+    /// True when the active spec allocates the passive.
+    pub allocated: bool,
+    /// Legion passive id of the filter.
+    pub mod_id: String,
+    /// Name of the Legion passive.
+    pub mod_name: String,
+    /// Rolled stat lines that the seed gives to the passive.
+    pub stat_lines: Vec<String>,
+    /// True when the Legion passive replaces the tree passive.
+    pub is_replacement: bool,
+    /// Weight of the filter.
+    pub weight: f64,
+}
+
+/// One seed that matches the filters.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimelessSeedMatch {
+    /// Item seed.
+    pub seed: u32,
+    /// Sum of the weights of the matches.
+    pub total_score: f64,
+    /// Number of matches.
+    pub matched_count: usize,
+    /// Matches in tree passive id order, then filter order.
+    pub matches: Vec<TimelessMatchedNode>,
+}
+
+/// Result of a timeless jewel seed search.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TimelessSeedSearchResult {
+    /// Jewel type of the search.
+    pub jewel_type: u8,
+    /// Socket of the search.
+    pub socket_node_id: u32,
+    /// Number of seeds that the search read.
+    pub seeds_scanned: usize,
+    /// Number of seeds that match the filters, also those after `max_results`.
+    pub total_matches: usize,
+    /// Best seeds: highest score first, then most matches, then lowest seed.
+    pub results: Vec<TimelessSeedMatch>,
+}
+
+/// Puts a timeless jewel with a seed into a socket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApplyTimelessSeedRequest {
+    /// Jewel type, 1 to 11.
+    pub jewel_type: u8,
+    /// Jewel socket of the active tree.
+    pub socket_node_id: u32,
+    /// Item seed.
+    pub seed: u32,
+    /// Conqueror of the jewel type.
+    pub conqueror: String,
+    /// When true and the socket holds a jewel of the same unique, that item changes in place.
+    /// Else a new item is added.
+    #[serde(default)]
+    pub replace_existing: bool,
+}
+
+/// Result of putting a timeless jewel into a socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessSeedApplied {
+    /// Item id of the jewel.
+    pub item_id: u32,
+    /// True when the jewel is in the socket. An unallocated socket gets no jewel, and the item
+    /// stays in the item list (`FindTimelessJewel`).
+    pub socketed: bool,
+}

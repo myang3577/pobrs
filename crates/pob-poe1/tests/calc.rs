@@ -36,6 +36,7 @@ mod calc {
         mod radius_jewels;
         mod timeless_abyss_jewels;
         mod timeless_jewels;
+        mod timeless_seed_scan;
         mod tree_annotations;
     }
     mod offence {

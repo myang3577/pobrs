@@ -1,5 +1,5 @@
-//! Effects of jewels and items on the passive tree: radius jewels, timeless jewels, and the
-//! annotations that show them in the tree view.
+//! Effects of jewels and items on the passive tree: radius jewels, timeless jewels and their seed
+//! scan, and the annotations that show them in the tree view.
 
 mod annotations;
 mod radius;
@@ -9,7 +9,16 @@ mod radius_resist;
 mod radius_tables;
 mod timeless;
 mod timeless_abyss;
+mod timeless_catalog;
+mod timeless_scan;
 
 pub use annotations::passive_tree_annotations;
 pub(super) use radius::RadiusJewels;
 pub(super) use timeless::Conquests;
+pub use timeless_catalog::{
+    TimelessConqueror, TimelessJewelKind, TimelessModRef, timeless_jewel_kind, timeless_jewel_kinds,
+};
+pub use timeless_scan::{
+    TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan,
+    timeless_radius_nodes,
+};

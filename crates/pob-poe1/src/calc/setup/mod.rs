@@ -35,8 +35,12 @@ use crate::item::ParseOptions;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
 use items as setup_items;
-pub use passive_tree::passive_tree_annotations;
 use passive_tree::{Conquests, RadiusJewels};
+pub use passive_tree::{
+    TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
+    TimelessSeedNode, TimelessSeedScan, passive_tree_annotations, timeless_jewel_kind,
+    timeless_jewel_kinds, timeless_radius_nodes,
+};
 
 pub(super) use full_dps_store::FullDpsPlayerStore;
 

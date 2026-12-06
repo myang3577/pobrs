@@ -230,6 +230,23 @@ impl GameDataBundle {
         let entry = self
             .timeless
             .lookup(&self.timeless_index, jewel_type, seed, node_id);
+        self.global_entry(jewel_type, entry)
+    }
+
+    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed of a Legion
+    /// jewel type, in seed order: the entry of the lowest seed first. A passive without data
+    /// has no entries.
+    #[must_use]
+    pub fn timeless_node_lookups(&self, jewel_type: u8, node_id: u32) -> Vec<Vec<u32>> {
+        self.timeless
+            .node_entries(&self.timeless_index, jewel_type, node_id)
+            .into_iter()
+            .map(|entry| self.global_entry(jewel_type, entry))
+            .collect()
+    }
+
+    /// Converts the local ids of a raw lookup table entry into global ids.
+    fn global_entry(&self, jewel_type: u8, entry: Vec<u8>) -> Vec<u32> {
         let mut values: Vec<u32> = entry.into_iter().map(u32::from).collect();
         let converted = match (jewel_type, values.len()) {
             (1, 2 | 3) => 1,

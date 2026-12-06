@@ -21,25 +21,35 @@ pub(super) fn abyss_conquests(
     spec: &TreeSpec,
     class_start: Option<u32>,
 ) -> AbyssModifications {
-    if tree.node(socket).is_none() || is_child_expansion_socket(socket) {
-        return AbyssModifications::new();
-    }
     let jewel_type = conquest.jewel_type();
-    let mut path = Vec::new();
-    if jewel_type == ZORATH {
-        let alloc: HashSet<u32> = spec.nodes.iter().copied().collect();
-        let found = class_start.and_then(|start| {
-            let mut path = path_to_class_start(tree, &SubgraphLinks::new(), &alloc, start, socket)?;
-            path.push(start);
-            Some(path)
-        });
-        // Upstream reads no passives without a path.
-        let Some(found) = found else {
-            return AbyssModifications::new();
-        };
-        path = found;
+    abyss_path(jewel_type, socket, tree, spec, class_start)
+        .map_or_else(AbyssModifications::new, |path| {
+            data.abyss_lookup(jewel_type, conquest.seed, socket, &path)
+        })
+}
+
+/// The path that the lookup table of an Abyss jewel in `socket` reads: the allocated path from
+/// the socket to the class start for Zorath, else no passives. `None` when the jewel changes
+/// nothing: the socket is not in the tree or is in a cluster jewel, or Zorath has no path.
+pub(super) fn abyss_path(
+    jewel_type: u8,
+    socket: u32,
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+    class_start: Option<u32>,
+) -> Option<Vec<u32>> {
+    if tree.node(socket).is_none() || is_child_expansion_socket(socket) {
+        return None;
     }
-    data.abyss_lookup(jewel_type, conquest.seed, socket, &path)
+    if jewel_type != ZORATH {
+        return Some(Vec::new());
+    }
+    let alloc: HashSet<u32> = spec.nodes.iter().copied().collect();
+    // Upstream reads no passives without a path.
+    let start = class_start?;
+    let mut path = path_to_class_start(tree, &SubgraphLinks::new(), &alloc, start, socket)?;
+    path.push(start);
+    Some(path)
 }
 
 /// Applies the parts of an Abyss modification in order. A replacing part takes the name and

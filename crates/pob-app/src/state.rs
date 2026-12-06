@@ -22,8 +22,6 @@ mod header;
 mod history;
 mod items;
 mod jewels;
-#[cfg(test)]
-mod jewels_tests;
 mod new_build;
 mod passive;
 mod sets;
@@ -45,7 +43,12 @@ pub use items::{
     UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, compatible_item_slots,
     item_controls_meta, item_controls_meta_batch, item_craft_state, item_craft_state_with_data,
 };
-pub use jewels::is_jewel_text;
+pub use jewels::{
+    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
+    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
+};
 pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, NodePowerBatch,
