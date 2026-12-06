@@ -95,6 +95,18 @@ pub(in crate::mod_parser) static FLASK_CHARGE_SPECIALS: &[(&str, Build)] = &[
         "flasks gain # charges per empty flask slot every # seconds",
         charges_per_empty_slot,
     ),
+    (
+        "effect is not removed when unreserved mana is filled",
+        |_| vec![Mod::flag("ManaFlaskEffectNotRemoved")],
+    ),
+    (
+        "mana flask effects are not removed when unreserved mana is filled",
+        |_| vec![Mod::flag("ManaFlaskEffectNotRemoved")],
+    ),
+    (
+        "life flask effects are not removed when unreserved life is filled",
+        |_| vec![Mod::flag("LifeFlaskEffectNotRemoved")],
+    ),
 ];
 
 fn immune_while_using_flask(stat: &str) -> Vec<Mod> {

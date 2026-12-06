@@ -8,6 +8,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
 use super::debuffs::DebuffPass;
+use super::gems::buff_effect::{aura_scale, buff_scale};
 use super::gems::guardian::Guardian;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
@@ -15,17 +16,6 @@ use super::reservation::{Reserved, compute_skill_reservation, output_reservation
 use crate::calc::modlib::{self, scale_mod_in_place, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-
-const AURA_EFFECT: [&str; 6] = [
-    "AuraEffect",
-    "BuffEffect",
-    "BuffEffectOnSelf",
-    "AuraEffectOnSelf",
-    "AuraBuffEffect",
-    "SkillAuraEffectOnSelf",
-];
-
-const BUFF_EFFECT: [&str; 3] = ["BuffEffect", "BuffEffectOnSelf", "BuffEffectOnPlayer"];
 
 fn is_synthetic_buff(gem: &GemEffect<'_>, types: &BTreeSet<String>) -> bool {
     let id = &gem.skill.id;
@@ -52,20 +42,6 @@ fn skill_cfg(gem: &GemEffect<'_>, types: &BTreeSet<String>, slot: Option<&str>) 
         slot_name: slot.map(str::to_owned),
         ..EvalConfig::default()
     }
-}
-
-/// Effect multiplier of an aura (`inc` and `more` of aura effect modifiers).
-fn aura_scale(skill_db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
-    let inc = skill_db.sum(ModType::Inc, &AURA_EFFECT, cfg);
-    ((1.0 + inc / 100.0) * skill_db.more(&AURA_EFFECT, cfg)).max(0.0)
-}
-
-/// Effect multiplier of a non-aura skill buff (`inc` and `more` of buff effect modifiers).
-fn buff_scale(skill_db: &dyn ModStore, buff_name: &str, cfg: &EvalConfig) -> f64 {
-    let specific = format!("{}Effect", buff_name.replace(' ', ""));
-    let names = [BUFF_EFFECT[0], BUFF_EFFECT[1], BUFF_EFFECT[2], &specific];
-    let inc = skill_db.sum(ModType::Inc, &names, cfg);
-    ((1.0 + inc / 100.0) * skill_db.more(&BUFF_EFFECT, cfg)).max(0.0)
 }
 
 fn insert_skill_entries(
@@ -104,6 +80,8 @@ struct BuffPass {
     hex_doom_limit: Option<f64>,
     active_golem_limit: Option<f64>,
     has_bonechill: bool,
+    /// Buffs of the current skill that a support gem creates before the skill (`Buff:<name>`).
+    support_buffs: BTreeSet<String>,
     ailment_sources: AilmentSources,
     curses: CursePass,
     debuffs: DebuffPass,
@@ -122,6 +100,7 @@ impl BuffPass {
             hex_doom_limit: None,
             active_golem_limit: None,
             has_bonechill: false,
+            support_buffs: BTreeSet::new(),
             ailment_sources: AilmentSources::default(),
             curses: CursePass::default(),
             debuffs: DebuffPass::new(auras_affect_enemies),
@@ -156,6 +135,7 @@ impl BuffPass {
     fn push_entry(
         &mut self,
         active: &GemEffect<'_>,
+        player_db: &ModDB<'_>,
         skill_db: &ModDB<'_>,
         cfg: &EvalConfig,
         m: Mod,
@@ -199,7 +179,10 @@ impl BuffPass {
         } else if meta.effect_type == "Aura" {
             aura_scale(skill_db, cfg)
         } else {
-            buff_scale(skill_db, buff_name, cfg)
+            let from_support = self
+                .support_buffs
+                .contains(&format!("{}:{buff_name}", meta.effect_type));
+            buff_scale(player_db, skill_db, cfg, buff_name, !from_support)
         };
         if meta.effect_type == "Aura" {
             self.debuffs.add_aura_copy(buff_name, &m, skill_db, cfg);
@@ -241,6 +224,7 @@ fn record_skill_category(
     reason = "passes precomputed skill DB, stats, and globals without re-evaluating stat_map"
 )]
 fn apply_global_skill_effects(
+    player_db: &ModDB<'_>,
     active: &GemEffect<'_>,
     types: &BTreeSet<String>,
     skill_db: &ModDB<'_>,
@@ -254,7 +238,7 @@ fn apply_global_skill_effects(
     let any_global = !active_globals.is_empty();
     for (m, meta) in active_globals {
         if !(meta.effect_type == "Aura" && cannot_affect_self) {
-            pass.push_entry(active, skill_db, cfg, m, &meta);
+            pass.push_entry(active, player_db, skill_db, cfg, m, &meta);
         }
     }
     if types.contains("Aura") && !cannot_affect_self && !types.contains("AuraAffectsEnemies") {
@@ -270,7 +254,7 @@ fn apply_global_skill_effects(
             stack_limit_var: None,
         };
         for m in extra_effects {
-            pass.push_entry(active, skill_db, cfg, m, &extra_meta);
+            pass.push_entry(active, player_db, skill_db, cfg, m, &extra_meta);
         }
     }
     // Fallback for minimal synthetic unit tests whose skills omit `stat_map`.
@@ -345,6 +329,14 @@ fn skill_effects(
         cannot_affect_self,
         pass,
     );
+    pass.support_buffs = support_globals
+        .iter()
+        .filter(|(_, meta)| condition_holds(&skill_db, &cfg, meta.mod_cond.as_deref()))
+        .map(|(_, meta)| {
+            let name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
+            format!("{}:{name}", meta.effect_type)
+        })
+        .collect();
     if active.enable_global {
         let extra_effects = if effective_types.contains("Aura")
             && !cannot_affect_self
@@ -355,6 +347,7 @@ fn skill_effects(
             Vec::new()
         };
         apply_global_skill_effects(
+            &env.db,
             &active,
             &effective_types,
             &skill_db,
@@ -368,7 +361,7 @@ fn skill_effects(
     }
     for (m, meta) in support_globals {
         if !(meta.effect_type == "Aura" && cannot_affect_self) {
-            pass.push_entry(&active, &skill_db, &cfg, m, &meta);
+            pass.push_entry(&active, &env.db, &skill_db, &cfg, m, &meta);
         }
     }
     let source = CurseSource {
