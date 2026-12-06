@@ -4,6 +4,7 @@ mod accuracy;
 mod ailments;
 mod attributes;
 mod auras;
+mod block_luck;
 mod critical_strikes;
 mod culling;
 mod kill_recovery;
@@ -18,6 +19,7 @@ pub(super) use accuracy::ACCURACY_SPECIALS;
 pub(super) use ailments::AILMENT_SPECIALS;
 pub(super) use attributes::ATTRIBUTE_SPECIALS;
 pub(super) use auras::AURA_SPECIALS;
+pub(super) use block_luck::BLOCK_LUCK_SPECIALS;
 pub(super) use critical_strikes::CRITICAL_STRIKE_SPECIALS;
 pub(super) use culling::CULLING_SPECIALS;
 pub(super) use kill_recovery::KILL_RECOVERY_SPECIALS;
@@ -39,7 +41,7 @@ pub(in crate::mod_parser) fn capitalized_words(name: &str) -> impl Iterator<Item
 }
 
 /// Every whole-line special table, in lookup order.
-pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 12] = [
+pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 13] = [
     UTILITY_SPECIALS,
     ACCURACY_SPECIALS,
     AILMENT_SPECIALS,
@@ -52,4 +54,5 @@ pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 12] = [
     CULLING_SPECIALS,
     AURA_SPECIALS,
     KILL_RECOVERY_SPECIALS,
+    BLOCK_LUCK_SPECIALS,
 ];

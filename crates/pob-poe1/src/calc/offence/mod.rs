@@ -293,6 +293,10 @@ fn calculate_skill(
     }
     let mut db = skill.mod_db(env);
     let cfg = skill.config();
+    // Upstream copies the keystone state for attacks only (`CalcOffence.lua:2029`).
+    if skill.is_attack() && db.flag(&["PreciseTechnique"], &cfg) {
+        out.set_flag("PreciseTechnique", true);
+    }
     let timing = hit_pass(env, skill, &mut db, &cfg, out);
     let off_hand = skill.off_hand_pass(env);
     if let Some(off_skill) = &off_hand {

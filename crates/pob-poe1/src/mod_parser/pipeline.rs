@@ -10,7 +10,7 @@ use super::form::{DamageScope, FormKind, FormMatch, scan_form};
 use super::names::{DAMAGE_NAMES, DEFENCE_NAMES, RESOURCE_NAMES, UTILITY_NAMES};
 use super::normalize::normalize;
 use super::real_mods::REAL_NAMES;
-use super::recovery_names::RECOVERY_NAMES;
+use super::recovery_names::{MINION_LIMIT_NAMES, RECOVERY_NAMES};
 use super::scan::{Scanned, scan};
 use super::spec::{AuraWrap, FlagEntry, NameEntry, TagSpec};
 use super::special;
@@ -42,6 +42,7 @@ fn scan_name(line: &str) -> Option<Scanned<'static, NameEntry>> {
     [
         RESOURCE_NAMES,
         RECOVERY_NAMES,
+        MINION_LIMIT_NAMES,
         DEFENCE_NAMES,
         UTILITY_NAMES,
         DAMAGE_NAMES,

@@ -42,8 +42,6 @@ pub(in crate::mod_parser) static CONDITION_TAGS: &[F] = &[
     F::flag("if you have energy shield").tags(&[T::Cond("HaveEnergyShield")]),
     F::flag("if you have frozen an enemy recently").tags(&[T::Cond("FrozenEnemyRecently")]),
     F::flag("if you have hit an enemy recently").tags(&[T::Cond("HitRecently")]),
-    F::flag("if you have hit with your main hand weapon recently")
-        .tags(&[T::Cond("HitRecentlyWithWeapon")]),
     F::flag("if you have ignited an enemy recently").tags(&[T::Cond("IgnitedEnemyRecently")]),
     F::flag("if you have killed an enemy affected by your damage over time recently")
         .tags(&[T::Cond("KilledAffectedByDotRecently")]),
@@ -269,11 +267,6 @@ pub(in crate::mod_parser) static CONDITION_TAGS: &[F] = &[
     F::flag("while you do not have resolute technique")
         .tags(&[T::NotCond("HaveResoluteTechnique")]),
     F::flag("while your ward is broken").tags(&[T::NotCond("UnbrokenWard")]),
-    F::flag("with chaos damage").tags(&[T::Cond("ChaosHasDamage")]),
-    F::flag("with cold damage").tags(&[T::Cond("ColdHasDamage")]),
-    F::flag("with fire damage").tags(&[T::Cond("FireHasDamage")]),
-    F::flag("with lightning damage").tags(&[T::Cond("LightningHasDamage")]),
-    F::flag("with physical damage").tags(&[T::Cond("PhysicalHasDamage")]),
     F::flag("with shields").tags(&[T::Cond("UsingShield")]),
     F::flag("you inflict on bleeding enemies").tags(&[T::EnemyCond("Bleeding")]),
     F::flag("you inflict on chilled enemies").tags(&[T::EnemyCond("Chilled")]),

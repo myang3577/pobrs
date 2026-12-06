@@ -3,7 +3,7 @@
 
 use pob_core::mod_db::{ModTag, ModType};
 
-use crate::support::{assert_mod, names, single, tags};
+use crate::support::{assert_mod, names, parse_complete, single, tags};
 
 #[test]
 fn recent_attack_grants_block_to_allies_through_an_aura() {
@@ -75,4 +75,32 @@ fn energy_shield_on_block_scales_with_armour() {
         t,
         ModTag::PercentStat(tag) if tag.stat == "Armour" && tag.percent == Some(2.0)
     )));
+}
+
+#[test]
+fn lucky_and_unlucky_block_lines_set_the_attack_and_spell_flags() {
+    assert_eq!(
+        names("Chance to Block is Unlucky"),
+        [
+            "BlockChanceIsUnlucky",
+            "ProjectileBlockChanceIsUnlucky",
+            "SpellBlockChanceIsUnlucky",
+            "SpellProjectileBlockChanceIsUnlucky",
+        ]
+    );
+    assert_eq!(
+        names("Chance to Block Spell Damage is Lucky"),
+        [
+            "SpellBlockChanceIsLucky",
+            "SpellProjectileBlockChanceIsLucky"
+        ]
+    );
+    let recent = "Chance to Block Attack or Spell Damage is Lucky if you've Blocked Recently";
+    let parsed = parse_complete(recent).mods;
+    assert_eq!(parsed.len(), 4);
+    assert!(
+        parsed
+            .iter()
+            .all(|m| m.tags.contains(&ModTag::condition("BlockedRecently")))
+    );
 }

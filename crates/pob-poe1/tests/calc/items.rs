@@ -327,3 +327,42 @@ fn socket_colour_quality_always_applies_with_the_item_flag() -> TestResult {
     assert_eq!(determination_armour(flagged)?, 125.0);
     Ok(())
 }
+
+/// Life of a build with a Cabalist Regalia that converts its energy shield to life.
+fn converted_life(title: &str, rarity: &str) -> Result<f64, Box<dyn std::error::Error>> {
+    let armour = json!({
+        "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
+        "energy_shield_min": 75, "energy_shield_max": 88, "ward_min": 0, "ward_max": 0,
+        "block_chance": 0, "movement_penalty": 3
+    });
+    let mut value = serde_json::to_value(data()?)?;
+    let bases = value["bases"].as_array_mut().ok_or("missing bases")?;
+    bases.push(base_json(
+        "Cabalist Regalia",
+        "Body Armour",
+        &armour,
+        &Value::Null,
+    ));
+    let bundle: GameDataBundle = serde_json::from_value(value)?;
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: format!(
+            "Rarity: {rarity}\n{title}\nCabalist Regalia\nImplicits: 0\n\
+             Gain Maximum Life instead of Maximum Energy Shield from Equipped Armour Items"
+        ),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    Ok(eval_bundle(&spec, &[START_NODE], &bundle, true)?.stat("Life"))
+}
+
+#[test]
+fn the_apostate_has_no_energy_shield_to_convert() -> TestResult {
+    let rare = converted_life("Test Robe", "RARE")?;
+    let unique = converted_life("The Apostate", "UNIQUE")?;
+    // Upstream removes the base energy shield of The Apostate (`Item.lua:2653`).
+    assert!(rare > unique, "{rare} vs {unique}");
+    Ok(())
+}

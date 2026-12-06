@@ -1,4 +1,5 @@
-//! Names for recovery, leech caps, regeneration, and recoup (`modNameList` in `ModParser.lua`).
+//! Names for recovery, leech caps, regeneration, recoup, and summoned minion limits (`modNameList`
+//! in `ModParser.lua`).
 
 use super::spec::NameEntry as N;
 
@@ -106,4 +107,62 @@ pub(super) static RECOVERY_NAMES: &[N] = &[
         &["LifeRecoup", "EnergyShieldRecoup", "ManaRecoup"],
     ),
     N::new("recovery from recoup", &["RecoupRecoveryAmount"]),
+];
+
+/// Names for the maximum number of summoned minions of each kind.
+pub(super) static MINION_LIMIT_NAMES: &[N] = &[
+    N::new("maximum number of skeletons", &["ActiveSkeletonLimit"]),
+    N::new(
+        "maximum number of summoned skeletons",
+        &["ActiveSkeletonLimit"],
+    ),
+    N::new("maximum number of zombies", &["ActiveZombieLimit"]),
+    N::new("maximum number of raised zombies", &["ActiveZombieLimit"]),
+    N::new("maximum number of spectres", &["ActiveSpectreLimit"]),
+    N::new("maximum number of raised spectres", &["ActiveSpectreLimit"]),
+    N::new("maximum number of golems", &["ActiveGolemLimit"]),
+    N::new("maximum number of summoned golems", &["ActiveGolemLimit"]),
+    N::new(
+        "maximum number of animated weapons",
+        &["ActiveAnimatedWeaponLimit"],
+    ),
+    N::new(
+        "maximum number of summoned raging spirits",
+        &["ActiveRagingSpiritLimit"],
+    ),
+    N::new(
+        "maximum number of raging spirits",
+        &["ActiveRagingSpiritLimit"],
+    ),
+    N::new("maximum number of raised spiders", &["ActiveSpiderLimit"]),
+    N::new("maximum number of summoned reapers", &["ActiveReaperLimit"]),
+    N::new(
+        "maximum number of summoned phantasms",
+        &["ActivePhantasmLimit"],
+    ),
+    N::new(
+        "maximum number of summoned holy relics",
+        &["ActiveHolyRelicLimit"],
+    ),
+    N::new(
+        "maximum number of sentinels of absolution",
+        &["ActiveSentinelOfAbsolutionLimit"],
+    ),
+    N::new(
+        "maximum number of sentinels of dominance",
+        &["ActiveSentinelOfDominanceLimit"],
+    ),
+    N::new(
+        "maximum number of sentinels of purity",
+        &["ActiveSentinelOfPurityLimit"],
+    ),
+    N::new(
+        "maximum number of summoned spectral wolves",
+        &["ActiveWolfLimit"],
+    ),
+    N::new(
+        "maximum number of living lightning",
+        &["ActiveLivingLightningLimit"],
+    ),
+    N::new("number of zombies allowed", &["ActiveZombieLimit"]),
 ];

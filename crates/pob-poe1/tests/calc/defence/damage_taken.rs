@@ -268,3 +268,26 @@ fn fortify_adds_buff_on_self_and_preserves_negative_over_20() -> TestResult {
     check_near(fort.stat("LifeRegen"), plain.stat("LifeRegen") + 16.0);
     Ok(())
 }
+
+#[test]
+fn damage_taken_from_blinded_enemies_reads_the_enemy_condition() -> TestResult {
+    let run_with_config = |config: &'static [&'static str]| {
+        let spec = Spec {
+            nodes: &[2],
+            config,
+            ..Spec::default()
+        };
+        let node = Node(
+            2,
+            "Blind Taken",
+            "notable",
+            &["20% reduced Damage taken from Blinded Enemies"],
+        );
+        run_with_constants(&spec, &[START_NODE, node])
+    };
+    let blinded = run_with_config(&[r#"<Input name="conditionEnemyBlinded" boolean="true"/>"#])?;
+    assert_close(blinded.stat("PhysicalTakenHitMult"), 0.8);
+    let not_blinded = run_with_config(&[])?;
+    assert_close(not_blinded.stat("PhysicalTakenHitMult"), 1.0);
+    Ok(())
+}

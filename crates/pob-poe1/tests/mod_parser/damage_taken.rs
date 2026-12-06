@@ -1,7 +1,7 @@
 //! Damage taken lines: armour and resistance of Lightning damage, and the `Nearby Enemies have`
 //! prefix.
 
-use pob_core::mod_db::ModType::{Base, List};
+use pob_core::mod_db::ModType::{Base, List, More};
 
 use crate::support::{assert_mod, parse_complete};
 
@@ -28,4 +28,14 @@ fn nearby_enemies_have_wraps_the_modifier_for_the_enemy() {
     assert_eq!(result.mods.len(), 1);
     assert_eq!(result.mods[0].name, "EnemyModifier");
     assert_eq!(result.mods[0].mod_type, List);
+}
+
+#[test]
+fn unaffected_by_ailment_lines_remove_the_effect_on_the_player() {
+    assert_mod("Unaffected by Ignite", "SelfIgniteEffect", More, -100.0);
+    assert_mod("Unaffected by Shock", "SelfShockEffect", More, -100.0);
+    let both = parse_complete(
+        "Unaffected by Ignite or Shock if Maximum Life and Maximum Mana are within 500",
+    );
+    assert_eq!(both.mods.len(), 2);
 }
