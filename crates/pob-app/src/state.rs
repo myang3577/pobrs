@@ -37,7 +37,10 @@ use history::History;
 pub use items::{ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch};
 pub use jewels::is_jewel_text;
 use passive::NodePowerCache;
-pub use passive::{NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat};
+pub use passive::{
+    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat,
+    node_power_workers,
+};
 pub use sets::{SetKind, set_display_title};
 
 use crate::evaluate::active_spec;

@@ -2,6 +2,8 @@
 
 use std::fmt::Write as _;
 
+use pob_app::node_power_workers;
+
 use super::node_power::{NodePowerBench, next_stat};
 use super::summary::{Summary, format_ms, ms_per_item, per_second, summary_row};
 use super::{BenchOptions, GameBench};
@@ -128,9 +130,10 @@ fn sweep_table(games: &[GameBench]) -> String {
 
 fn node_power_tables(options: &BenchOptions, games: &[GameBench]) -> String {
     let parallelism = std::thread::available_parallelism().map_or(1, usize::from);
+    let workers = node_power_workers();
     let mut out = format!(
         "\n## Node power heatmap (ms)\n\nStat: {:?}. Stat switch: {:?}. Hardware parallelism: \
-         {parallelism}. Weapon set 0 of each real build.\n\n\
+         {parallelism}. Node power workers: {workers}. Weapon set 0 of each real build.\n\n\
          | Game | Builds | Candidates | Slowest build | Slowest uncached |\n\
          |---|---:|---:|---|---:|\n",
         options.power_stat,
