@@ -18,6 +18,8 @@ impl AdoptedLegacyGroups {
         &self,
         reservations: &mut Vec<GroupSpiritReservation>,
     ) {
+        // A granted group that merged into an adopted legacy group keeps an inactive zero row.
+        // The row of the adopted group holds the reservation.
         let mut aligned: Vec<_> = (0..self.original_group_count)
             .map(|group_index| GroupSpiritReservation {
                 group_index,

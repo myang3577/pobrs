@@ -1,22 +1,14 @@
 //! Variant and mod roll metadata in the parser's saved item order.
 
 use pob_core::build_xml::ModRange;
-use pob_core::item_variant::VariantSelection;
+use pob_core::item_variant::{VariantOption, VariantSelection};
+use serde::{Deserialize, Serialize};
 
-use super::Item;
 use super::range::has_range;
-
-/// A named item variant, with its saved selection ID.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VariantOption {
-    /// ID in the relevant variant list, starting at 1.
-    pub id: u32,
-    /// Name from the item text.
-    pub label: String,
-}
+use super::{Item, LineFlag};
 
 /// Effective roll of an item modifier with a numeric range.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RollableModLine {
     /// One-based ID in `<ModRange>` order, including fixed and inactive lines in the count.
     pub line_id: usize,
@@ -29,7 +21,7 @@ pub struct RollableModLine {
 }
 
 /// Variant selections and rollable modifiers of a parsed `PoE` 2 item.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ItemControlMeta {
     /// Available primary variant options.
     pub variant_options: Vec<VariantOption>,
@@ -45,7 +37,8 @@ pub struct ItemControlMeta {
     pub has_alt_variant: [bool; 5],
     /// Effective alternate selections, in the same order as `has_alt_variant`.
     pub selected_variant_alt: [Option<u32>; 5],
-    /// Rollable modifiers in saved ID order.
+    /// Rollable modifiers that are active for the selection and not disabled, in saved ID order
+    /// (`rangeLineList`).
     pub rollable_mods: Vec<RollableModLine>,
 }
 
@@ -65,6 +58,7 @@ impl Item {
     pub fn apply_mod_ranges(&mut self, ranges: &[ModRange]) {
         let mut lists = mod_range_lists!(self, &mut);
         for range in ranges {
+            self.mod_ranges.insert(range.id, range.range);
             let Ok(id) = usize::try_from(range.id) else {
                 continue;
             };
@@ -72,7 +66,6 @@ impl Item {
                 && let Some(line) = lists.iter_mut().flat_map(|list| list.iter_mut()).nth(index)
             {
                 line.range = Some(range.range);
-                line.uses_legacy_mod_range = true;
             }
         }
     }
@@ -82,18 +75,21 @@ impl Item {
     pub fn control_meta(&self) -> ItemControlMeta {
         let rollable_mods = (1..)
             .zip(mod_range_lists!(self, &).into_iter().flatten())
-            .filter(|(_, line)| has_range(&line.line))
+            .filter(|(_, line)| {
+                !line.has(LineFlag::Disabled) && self.is_line_active(line) && has_range(&line.line)
+            })
             .map(|(line_id, line)| RollableModLine {
                 line_id,
                 text: line.line.clone(),
                 range: line.effective_range(),
-                uses_legacy_mod_range: line.uses_legacy_mod_range,
+                uses_legacy_mod_range: u32::try_from(line_id)
+                    .is_ok_and(|id| self.mod_ranges.contains_key(&id)),
             })
             .collect();
         ItemControlMeta {
-            variant_options: variant_options(&self.variants),
+            variant_options: VariantOption::list(&self.variants),
             selected_variant: self.selected_variant,
-            base_variant_options: variant_options(&self.base_variants),
+            base_variant_options: VariantOption::list(&self.base_variants),
             selected_base: self.selected_base,
             variant_selection: self.variant_selection.clone(),
             has_alt_variant: self.has_alt_variant,
@@ -101,14 +97,4 @@ impl Item {
             rollable_mods,
         }
     }
-}
-
-fn variant_options(labels: &[String]) -> Vec<VariantOption> {
-    (1..)
-        .zip(labels)
-        .map(|(id, label)| VariantOption {
-            id,
-            label: label.clone(),
-        })
-        .collect()
 }

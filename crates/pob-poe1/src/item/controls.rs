@@ -1,20 +1,11 @@
 //! Variant and mod roll metadata in the parser's saved item order.
 
 use pob_core::build_xml::ModRange;
-use pob_core::item_variant::VariantSelection;
+use pob_core::item_variant::{VariantOption, VariantSelection};
 use serde::{Deserialize, Serialize};
 
 use super::scan::has_range_pair;
 use super::{DEFAULT_ITEM_AFFIX_QUALITY, ParsedItem};
-
-/// One primary variant from the item's `Variant:` lines.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VariantOption {
-    /// One-based variant ID.
-    pub id: u32,
-    /// Name from the item text.
-    pub label: String,
-}
 
 /// Effective roll of an item modifier with a numeric range.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,7 +37,8 @@ pub struct ItemControlMeta {
     pub selected_variant_alt: [Option<u32>; 5],
     /// Version and group selections, including whether the item uses them.
     pub variant_selection: VariantSelection,
-    /// Rollable modifiers in saved ID order.
+    /// Rollable modifiers that are active for the selection and not disabled, in saved ID order
+    /// (`rangeLineList`).
     pub rollable_mods: Vec<RollableModLine>,
 }
 
@@ -95,7 +87,11 @@ impl ParsedItem {
             .into_iter()
             .flatten()
             .enumerate()
-            .filter(|(_, line)| has_range_pair(&line.text))
+            .filter(|(_, line)| {
+                !line.tags.disabled
+                    && self.mod_line_active(&line.tags)
+                    && has_range_pair(&line.text)
+            })
             .map(|(index, line)| {
                 let line_id = index + 1;
                 let tags = &line.tags;
@@ -110,15 +106,8 @@ impl ParsedItem {
                 }
             })
             .collect();
-        let variant_options = (1..)
-            .zip(&self.variant_list)
-            .map(|(id, label)| VariantOption {
-                id,
-                label: label.clone(),
-            })
-            .collect();
         ItemControlMeta {
-            variant_options,
+            variant_options: VariantOption::list(&self.variant_list),
             selected_variant: self.selected_variant,
             has_alt_variant: self.has_alt_variant,
             allow_duplicate_variants: self.allow_duplicate_variants,

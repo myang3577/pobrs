@@ -19,6 +19,29 @@ pub struct VariantSelection {
     pub groups: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>>,
 }
 
+/// A named item variant, with its saved selection ID.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VariantOption {
+    /// ID in the relevant variant list, starting at 1.
+    pub id: u32,
+    /// Name from the item text.
+    pub label: String,
+}
+
+impl VariantOption {
+    /// Returns one option per label, with IDs from 1 in list order.
+    #[must_use]
+    pub fn list(labels: &[String]) -> Vec<Self> {
+        (1..)
+            .zip(labels)
+            .map(|(id, label)| Self {
+                id,
+                label: label.clone(),
+            })
+            .collect()
+    }
+}
+
 /// Returns true when `id` is a 1-based index into a list of `len` entries.
 fn in_list(id: u32, len: usize) -> bool {
     usize::try_from(id).is_ok_and(|id| id >= 1 && id <= len)

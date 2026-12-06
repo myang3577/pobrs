@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 
 /// Spirit reserved by one skill group in the active skill set.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct GroupSpiritReservation {
     /// Zero-based index in the input active skill set.
     pub group_index: usize,
@@ -13,19 +13,11 @@ pub struct GroupSpiritReservation {
     pub flat: f64,
     /// Percentage of maximum Spirit reserved, before aggregate rounding and capping.
     pub percent: f64,
-    /// Whether this group contributes to reservation in the active equipment set.
-    pub enabled: bool,
-}
-
-impl From<GroupSpiritReservation> for Value {
-    fn from(entry: GroupSpiritReservation) -> Self {
-        json!({
-            "group_index": entry.group_index,
-            "flat": entry.flat,
-            "percent": entry.percent,
-            "enabled": entry.enabled,
-        })
-    }
+    /// Whether this group reserves Spirit in this calculation. This is not the group `enabled`
+    /// attribute: an enabled group is inactive when its weapon-swap slot is not in use, and a
+    /// granted group is inactive when an adopted legacy group took its place. Inactive rows have
+    /// zero `flat` and `percent`.
+    pub active: bool,
 }
 
 /// Calculated stats, keyed by the upstream `mainOutput` stat name.
