@@ -32,3 +32,26 @@ fn hit_time_override_sets_hit_speed_and_total_dps() -> Result<(), String> {
     assert!((dps - average * 2.0).abs() < 1e-6, "{dps} {average}");
     Ok(())
 }
+
+#[test]
+fn channelled_hit_time_scales_the_interval_without_changing_action_speed() -> Result<(), String> {
+    let skill = skill_with_stat_map(
+        "ChannelledTest",
+        Some(1.0),
+        &["Channel", "Spell", "Damage"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_fire", "value": 100.0 },
+            { "key": "max_fire", "value": 100.0 },
+            { "key": "channel_multiplier", "value": 1.33 }
+        ]),
+        &json!({ "channel_multiplier": crate::common::map_entry(
+            "SkillData", "LIST", Some("channelPercentOfAttackTime"), 0
+        ) }),
+    );
+    let out = crate::common::eval_simple(&json!([skill]), &gem_slot("ChannelledTest", false), "")?;
+    assert_eq!(num(&out, "Speed")?, 1.0);
+    assert_eq!(num(&out, "HitTime")?, 1.33);
+    assert!((num(&out, "TotalDPS")? * 1.33 - num(&out, "AverageDamage")?).abs() < 1e-9);
+    Ok(())
+}

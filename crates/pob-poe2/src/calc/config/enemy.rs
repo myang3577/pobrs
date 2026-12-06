@@ -170,9 +170,8 @@ fn apply_enemy_scalars(env: &mut Env) {
         env.enemy_db
             .add_mod(Mod::number("BlockChance", ModType::Base, val).with_source("Config"));
     }
-    if let Some(dist) = env.config.number("enemyDistance") {
-        env.db.state.set_multiplier("enemyDistance", dist);
-    }
+    let distance = env.config.number("enemyDistance").unwrap_or(20.0);
+    env.db.state.set_multiplier("enemyDistance", distance);
     for name in ["ShockStacks", "ChillStacks"] {
         if let Some(stacks) = env.config.number(name) {
             env.enemy_db.state.set_multiplier(name, stacks);

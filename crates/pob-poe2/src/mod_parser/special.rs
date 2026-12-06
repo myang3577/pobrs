@@ -42,6 +42,10 @@ enum Special {
 /// Fixed wordings, in lower case.
 static SPECIALS: &[(&str, Special)] = &[
     (
+        "ignore warcry cooldowns",
+        Special::OverrideSkillType("CooldownRecovery", "Warcry"),
+    ),
+    (
         "convert #% of maximum energy shield to maximum mana",
         Special::Base(&["EnergyShieldConvertToMana"]),
     ),
@@ -392,7 +396,8 @@ pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
             unparsed_remainder: None,
         });
     }
-    parse_taken_as(lower)
+    super::defence::parse_bloodbarrier(lower)
+        .or_else(|| super::defence::parse_taken_as(lower))
         .or_else(|| super::tables::ignite_sources::parse_presence_ignite(lower))
         .or_else(|| super::special_extra::parse_real_build_line(lower))
 }
@@ -406,45 +411,6 @@ pub(super) fn damage_type_name(word: &str) -> Option<&'static str> {
         "chaos" => Some("Chaos"),
         _ => None,
     }
-}
-
-fn parse_taken_as(lower: &str) -> Option<ParseResult> {
-    let (num_str, rest) = lower.split_once("% of ")?;
-    let amount: f64 = num_str.parse().ok()?;
-    let (src_word, tail) = rest.split_once(" damage ")?;
-    let src = damage_type_name(src_word)?;
-    let (from_hits, after_taken) = if let Some(s) = tail.strip_prefix("from hits taken as ") {
-        (true, s)
-    } else {
-        let s = tail.strip_prefix("taken as ")?;
-        (false, s)
-    };
-    let kind = if from_hits {
-        "DamageFromHitsTakenAs"
-    } else {
-        "DamageTakenAs"
-    };
-    if after_taken == "damage of a random element" {
-        let share = amount / 3.0;
-        let mods = ["Fire", "Cold", "Lightning"]
-            .into_iter()
-            .map(|dst| Mod::number(&format!("{src}{kind}{dst}"), ModType::Base, share))
-            .collect();
-        return Some(ParseResult {
-            mods,
-            unparsed_remainder: None,
-        });
-    }
-    let dst_word = after_taken.strip_suffix(" damage").unwrap_or(after_taken);
-    let dst = damage_type_name(dst_word)?;
-    Some(ParseResult {
-        mods: vec![Mod::number(
-            &format!("{src}{kind}{dst}"),
-            ModType::Base,
-            amount,
-        )],
-        unparsed_remainder: None,
-    })
 }
 
 /// Parses a line with a fixed wording. Returns `None` for other lines.

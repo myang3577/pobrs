@@ -1,18 +1,19 @@
 //! Generic skill `DoT`, culling, combined DPS, and ailment output aggregation (`CalcOffence.lua`).
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
-use super::super::damage::{Enemy, TYPES, is_elemental};
+use super::super::damage::Enemy;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::super::skill::{SkillSetup, totems};
 use super::HandResult;
 use super::ailments::{
     AilmentEnv, BLEED_SPEC, DOT_DPS_CAP, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC,
-    calc_damaging_ailment, dmg_dot_keyword, enemy_dot_eff_mult, flat_ailment_chances, mod_mult,
-    resolve_dmg_type, threshold_ailment_chances,
+    calc_damaging_ailment, flat_ailment_chances, mod_mult, resolve_dmg_type,
+    threshold_ailment_chances,
 };
+use super::extra::{SkillDot, generic_skill_dot};
 use super::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
 
 /// Aggregated offence output of one skill (used for both main skill output and `FullDPS`).
@@ -30,6 +31,7 @@ pub(super) struct SkillSummary {
     pub poison_dps: f64,
     /// Caustic ground DPS converted from Poison.
     pub caustic_ground_dps: f64,
+    pub corrupting_blood_dps: f64,
     /// Generic skill `DoT` DPS (`TotalDot`).
     pub total_dot: f64,
     /// Whether the skill's own generic `DoT` stacks across casts/attacks.
@@ -54,127 +56,6 @@ pub(super) struct DotPassInputs<'a> {
     pub cull_mult: f64,
     /// Culling strike threshold in percent (`CullPercent`).
     pub cull_percent: f64,
-}
-
-fn eval_dot_type(
-    idx: usize,
-    kind: &str,
-    dot_cfg: &EvalConfig,
-    dot_taken_cfg: &EvalConfig,
-    inputs: &DotPassInputs<'_>,
-) -> Option<f64> {
-    if inputs.db.flag(&[&format!("DealNo{kind}")], inputs.cfg) {
-        return None;
-    }
-    let base_val = inputs
-        .setup
-        .data
-        .get(&format!("{kind}Dot"))
-        .copied()
-        .unwrap_or(0.0);
-    if base_val <= 0.0 {
-        return None;
-    }
-    let mut type_cfg = dot_cfg.clone();
-    type_cfg.keyword_flags |= dmg_dot_keyword(idx);
-    let eff_mult = enemy_dot_eff_mult(inputs.enemy, dot_taken_cfg, idx);
-    let mut dmg_keys = vec!["Damage".to_owned(), format!("{kind}Damage")];
-    if is_elemental(idx) {
-        dmg_keys.push("ElementalDamage".to_owned());
-    }
-    let dmg_strs: Vec<&str> = dmg_keys.iter().map(String::as_str).collect();
-    let scale = mod_mult(inputs.db, &type_cfg, &dmg_strs);
-    let mult_key = format!("{kind}DotMultiplier");
-    let dot_mult = match inputs.db.override_val(&["DotMultiplier"], &type_cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ => inputs
-            .db
-            .sum(ModType::Base, &["DotMultiplier", &mult_key], &type_cfg),
-    };
-    let aura = if inputs.setup.types.contains("Aura") {
-        mod_mult(inputs.db, &type_cfg, &["AuraEffect"])
-            * mod_mult(inputs.db, inputs.cfg, &["Magnitude"])
-    } else {
-        1.0
-    };
-    Some(base_val * scale * (1.0 + dot_mult / 100.0) * aura * eff_mult)
-}
-
-fn build_dot_configs(inputs: &DotPassInputs<'_>) -> (EvalConfig, EvalConfig) {
-    let mut dot_cfg = inputs.cfg.clone();
-    let mut strip = ModFlags::NONE;
-    for (flag, key) in [
-        (ModFlags::AREA, "dotIsArea"),
-        (ModFlags::PROJECTILE, "dotIsProjectile"),
-        (ModFlags::SPELL, "dotIsSpell"),
-        (ModFlags::ATTACK, "dotIsAttack"),
-        (ModFlags::HIT, "dotIsHit"),
-    ] {
-        if inputs.setup.data.get(key).copied().unwrap_or(0.0) == 0.0 {
-            strip |= flag;
-        }
-    }
-    dot_cfg.flags = ModFlags::from_bits(dot_cfg.flags.bits() & !strip.bits()) | ModFlags::DOT;
-    dot_cfg.keyword_flags =
-        KeywordFlags::from_bits(dot_cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());
-    let mut dot_taken_cfg = dot_cfg.clone();
-    dot_taken_cfg.flags = ModFlags::from_bits(dot_taken_cfg.flags.bits() & !ModFlags::SPELL.bits());
-    (dot_cfg, dot_taken_cfg)
-}
-
-fn generic_skill_dot(
-    inputs: &DotPassInputs<'_>,
-    debuff_dur_mult: f64,
-    out: &mut Option<&mut CalcOutput>,
-) -> f64 {
-    let dot_cap = inputs
-        .constants
-        .and_then(|c| c.misc_constants.get("DotDpsCap").copied())
-        .unwrap_or(DOT_DPS_CAP);
-    let (dot_cfg, dot_taken_cfg) = build_dot_configs(inputs);
-    let mut total_instance = 0.0;
-    for (idx, kind) in TYPES.iter().enumerate() {
-        let Some(total) = eval_dot_type(idx, kind, &dot_cfg, &dot_taken_cfg, inputs) else {
-            continue;
-        };
-        total_instance = (total_instance + total).min(dot_cap);
-        if let Some(o) = out.as_deref_mut() {
-            o.set(&format!("{kind}Dot"), total);
-        }
-    }
-    let can_stack = inputs.db.flag(&["DotCanStack"], inputs.cfg);
-    let speed = inputs.passes.first().map_or(0.0, |p| p.speed);
-    let dps_mult = inputs.passes.first().map_or(1.0, |p| p.dps_multiplier);
-    let base_dur = inputs.setup.data.get("duration").copied().unwrap_or(0.0)
-        + inputs
-            .db
-            .sum(ModType::Base, &["Duration", "PrimaryDuration"], inputs.cfg);
-    let dur_mod = mod_mult(
-        inputs.db,
-        inputs.cfg,
-        &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
-    );
-    let tick_rate = inputs.env.misc("ServerTickRate", super::SERVER_TICK_RATE);
-    let duration = if base_dur > 0.0 {
-        let mut dur = base_dur * dur_mod;
-        if inputs.setup.data.get("debuff").copied().unwrap_or(0.0) != 0.0 {
-            dur *= debuff_dur_mult;
-        }
-        (dur * tick_rate).ceil() / tick_rate
-    } else {
-        0.0
-    };
-    let total_dot = if can_stack {
-        (total_instance * speed * duration * dps_mult).min(dot_cap)
-    } else {
-        total_instance
-    };
-    if let Some(o) = out.as_deref_mut() {
-        o.set("TotalDotInstance", total_instance);
-        o.set("TotalDot", total_dot);
-        o.set("TotalDotCalcSection", total_dot);
-    }
-    total_dot
 }
 
 fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut) {
@@ -414,7 +295,7 @@ fn resolve_ailment_dps(best: Option<&DamagingAilmentOut>, sum_dps: f64, dot_cap:
 fn record_combined_outputs(
     inputs: &DotPassInputs<'_>,
     acc: &CollectedAilments,
-    total_dot: f64,
+    skill_dot: &SkillDot,
     dot_cap: f64,
     out: Option<&mut CalcOutput>,
 ) -> SkillSummary {
@@ -423,9 +304,14 @@ fn record_combined_outputs(
     let ignite_dps = resolve_ailment_dps(acc.best_ignite.as_ref(), acc.sum_ignite_dps, dot_cap);
     let burning_ground_dps = acc.best_ignite.as_ref().map_or(0.0, |d| d.ground_dps);
     let caustic_ground_dps = acc.best_poison.as_ref().map_or(0.0, |d| d.ground_dps);
-    let total_dot_dps =
-        (total_dot + bleed_dps + poison_dps + ignite_dps + burning_ground_dps + caustic_ground_dps)
-            .min(dot_cap);
+    let total_dot_dps = (skill_dot.total
+        + skill_dot.corrupting_blood
+        + bleed_dps
+        + poison_dps
+        + ignite_dps
+        + burning_ground_dps
+        + caustic_ground_dps)
+        .min(dot_cap);
     let base_dps = if inputs.show_average {
         inputs.average_damage
     } else {
@@ -480,8 +366,9 @@ fn record_combined_outputs(
         burning_ground_dps,
         poison_dps,
         caustic_ground_dps,
-        total_dot,
-        dot_can_stack: inputs.db.flag(&["DotCanStack"], inputs.cfg),
+        corrupting_blood_dps: skill_dot.corrupting_blood,
+        total_dot: skill_dot.total,
+        dot_can_stack: skill_dot.can_stack,
         cull_multiplier: inputs.cull_mult,
     }
 }
@@ -537,5 +424,5 @@ pub(super) fn calculate_ailments_and_dots(
     if let Some(o) = out.as_deref_mut() {
         non_dmg.emit(o, inputs.passes.len());
     }
-    record_combined_outputs(inputs, &acc, total_dot, dot_cap, out)
+    record_combined_outputs(inputs, &acc, &total_dot, dot_cap, out)
 }

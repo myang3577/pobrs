@@ -155,6 +155,11 @@ pub(super) fn record(
     }
     .max(0.0);
     out.set("DurationMod", duration_mod);
+    if setup.types.contains("IceCrystal") {
+        let crystal_life = db.sum(ModType::Base, &["IceCrystalLifeBase"], cfg)
+            * calc_mod(db, cfg, &["IceCrystalLife"]);
+        out.set("IceCrystalLife", crystal_life);
+    }
     record_effect_mods(db, cfg, setup, out);
     let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
     let debuff_mult = 1.0

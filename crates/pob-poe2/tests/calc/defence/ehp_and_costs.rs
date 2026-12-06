@@ -21,6 +21,21 @@ fn eval_with_mods(mods: &[&str], cfg: &str) -> Result<CalcOutput, String> {
 }
 
 #[test]
+fn runic_ward_increases_the_number_of_damaging_hits_survived() -> Result<(), String> {
+    let base = eval_with_mods(&["+100 to maximum Life"], "")?;
+    let warded = eval_with_mods(
+        &[
+            "+100 to maximum Life",
+            "Gain 50% of maximum Life as extra maximum Runic Ward",
+        ],
+        "",
+    )?;
+    assert!(num(&warded, "Ward")? > 0.0);
+    assert!(num(&warded, "NumberOfDamagingHits")? > num(&base, "NumberOfDamagingHits")?);
+    Ok(())
+}
+
+#[test]
 fn calc_output_filters_non_finite_and_ci_omits_chaos_dot_ehp() -> Result<(), String> {
     let mut out = CalcOutput::default();
     out.set("Finite", 42.0);

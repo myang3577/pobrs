@@ -69,11 +69,16 @@ fn prepare_skill_setup<'a>(
         base_cfg.clone(),
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
-    let level_bonus = base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset;
+    let level_bonus = if main.gem.is_none() && base_setup.types.contains("SkillGrantedBySupport") {
+        default_offset
+    } else {
+        base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset
+    };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
     setup.apply_scalars(&base_db);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
+    full_dps::apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }
@@ -193,7 +198,7 @@ fn evaluate_skill(
     constants: Option<&GameConstantsBundle>,
     action_speed: f64,
     mut out: Option<&mut CalcOutput>,
-) -> SkillSummary {
+) -> (SkillSummary, u32) {
     let unarmed = unarmed_weapon(env, constants);
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (mut base_db, setup, level) =
@@ -220,7 +225,7 @@ fn evaluate_skill(
         if let Some(o) = out.as_deref_mut() {
             o.set("CombinedDPS", 0.0);
         }
-        return SkillSummary::default();
+        return (SkillSummary::default(), level);
     }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
 
@@ -291,7 +296,7 @@ fn evaluate_skill(
         cull_mult,
         cull_percent,
     };
-    calculate_ailments_and_dots(&dot_inputs, out)
+    (calculate_ailments_and_dots(&dot_inputs, out), level)
 }
 
 /// Calculates main skill offence and `FullDPS` across included skill groups.

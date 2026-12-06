@@ -29,3 +29,17 @@ fn dazed_enemy_takes_fifty_percent_more_heavy_stun_buildup() -> Result<(), Strin
     assert!((dazed / plain - 1.5).abs() < 1e-9, "{plain} vs {dazed}");
     Ok(())
 }
+
+#[test]
+fn stun_buildup_applies_at_the_distance_limit() -> Result<(), String> {
+    let modifier = r#"<Input name="customMods" string="30% increased Stun Buildup against enemies within 2 metres"/>"#;
+    let nearby = heavy_stun_buildup(&format!(
+        r#"{modifier}<Input name="enemyDistance" number="20"/>"#
+    ))?;
+    let distant = heavy_stun_buildup(&format!(
+        r#"{modifier}<Input name="enemyDistance" number="21"/>"#
+    ))?;
+    assert!((nearby - distant * 1.3).abs() < 1e-9);
+    assert!(distant > 0.0);
+    Ok(())
+}

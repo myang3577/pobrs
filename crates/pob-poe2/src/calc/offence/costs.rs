@@ -417,4 +417,10 @@ pub(super) fn calculate(input: &CostInput, out: &mut CalcOutput) {
         0.0
     };
     out.set("ManaCostPayablePool", unreserved + shield);
+    for resource in ["Rage", "Ward"] {
+        let cost = out.number(&format!("{resource}Cost")).unwrap_or(0.0);
+        if cost > out.number(resource).unwrap_or(0.0) && out.number(resource).is_some() {
+            out.set_flag(&format!("{resource}CostWarning"), true);
+        }
+    }
 }

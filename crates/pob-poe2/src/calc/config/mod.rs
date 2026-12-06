@@ -67,6 +67,10 @@ pub(super) struct ConfigView {
     strings: HashMap<String, String>,
 }
 
+fn uses_count_placeholder(name: &str) -> bool {
+    name.starts_with("multiplier") || name == "conditionCorruptingCryStages"
+}
+
 impl ConfigView {
     /// Reads the inputs of `set`.
     pub(super) fn new(set: Option<&ConfigSet>) -> Self {
@@ -92,7 +96,7 @@ impl ConfigView {
         // A zero or missing count input applies its non-zero placeholder (`ConfigTab.lua:1186`).
         for input in set.into_iter().flat_map(|set| &set.placeholders) {
             if let ConfigInput::Number { name, value } = input
-                && name.starts_with("multiplier")
+                && uses_count_placeholder(name)
                 && *value != 0.0
             {
                 let entry = view.numbers.entry(name.clone()).or_insert(*value);

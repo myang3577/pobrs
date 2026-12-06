@@ -24,6 +24,7 @@ pub(in crate::mod_parser) static PER_STAT: &[(&str, &str)] = &[
     ("intelligence", "Int"),
     ("evasion rating", "Evasion"),
     ("armour", "Armour"),
+    ("chance to block", "BlockChance"),
     ("summoned totem in your presence", "TotemsSummoned"),
     ("summoned totem", "TotemsSummoned"),
     ("totem", "TotemsSummoned"),
@@ -34,6 +35,7 @@ pub(in crate::mod_parser) static PER_STAT: &[(&str, &str)] = &[
 /// Phrases that restrict a mod to a skill keyword (`modFlagList` upstream).
 pub(in crate::mod_parser) static KEYWORDS: &[(&str, KeywordFlags)] = &[
     ("with attacks", KeywordFlags::ATTACK),
+    ("with warcries", KeywordFlags::WARCRY),
     ("with attack skills", KeywordFlags::ATTACK),
     ("for attacks", KeywordFlags::ATTACK),
     ("with spells", KeywordFlags::SPELL),

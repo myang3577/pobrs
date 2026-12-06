@@ -9,6 +9,7 @@ pub(super) struct HitState {
     pub es: f64,
     pub mana: f64,
     pub life: f64,
+    pub ward: f64,
     pub life_loss: LifeLoss,
 }
 
@@ -18,8 +19,17 @@ impl HitState {
             es: pools.shield,
             mana: pools.mana,
             life: pools.life,
+            ward: pools.ward,
             life_loss: LifeLoss::default(),
         }
+    }
+
+    pub(super) fn gain(&mut self, pools: PoolInfo, gain: [f64; 4], count: f64, cap: f64) {
+        let [life, mana, shield, ward] = gain;
+        self.life = (self.life + life * count).min(pools.life * cap);
+        self.mana = (self.mana + mana * count).min(pools.mana * cap);
+        self.es = (self.es + shield * count).min(pools.shield * cap);
+        self.ward = (self.ward + ward * count).min(pools.ward * cap);
     }
 }
 
@@ -82,7 +92,7 @@ fn absorb_energy_shield(
     rem - take
 }
 
-/// Takes the damage that life takes with the prevention of life loss, one life point first.
+/// Spends life down to one, then Ward, then the last life point.
 fn absorb_life(state: &mut HitState, mut rem: f64, life_loss: Option<LifeLossRule>) -> f64 {
     let mut overkill = 0.0;
     if let Some(rule) = life_loss {
@@ -94,6 +104,9 @@ fn absorb_life(state: &mut HitState, mut rem: f64, life_loss: Option<LifeLossRul
         let take = rem.min(state.life - 1.0);
         state.life -= take;
         rem -= take;
+        let ward_taken = rem.min(state.ward);
+        state.ward -= ward_taken;
+        rem -= ward_taken;
         if rem > 0.0 {
             let take = rem.min(state.life);
             state.life -= take;
@@ -163,7 +176,7 @@ pub(super) fn reduce_pools_one_hit(
         .life_loss
         .map_or(state.life, |rule| rule.hit_pool(state.life));
     let hit_pool_remaining =
-        (life_pool + left.es.unwrap_or(0.0) + left.mana.unwrap_or(0.0)).floor();
+        (life_pool + left.es.unwrap_or(0.0) + left.mana.unwrap_or(0.0) + state.ward).floor();
     HitOutcome {
         overkill,
         hit_pool_remaining,

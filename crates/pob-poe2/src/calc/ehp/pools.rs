@@ -1,6 +1,6 @@
 //! Hit pools, maximum hit taken, and multi-hit pool depletion (`CalcDefence.lua`).
 
-use pob_core::mod_db::ModStore;
+use pob_core::mod_db::{ModStore, ModType};
 
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
@@ -14,6 +14,7 @@ pub(super) struct PoolInfo {
     pub life: f64,
     pub mana: f64,
     pub shield: f64,
+    pub ward: f64,
     pub chaos_double: f64,
     /// `EternalLife`: the bypassed part of damage that Energy Shield absorbs is prevented.
     pub eternal_life: bool,
@@ -45,10 +46,16 @@ pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
     } else {
         2.0
     };
+    let ward = if env.db.sum(ModType::Base, &["WardBypass"], &c) == 0.0 {
+        number(out, "Ward")
+    } else {
+        0.0
+    };
     PoolInfo {
         life,
         mana,
         shield,
+        ward,
         chaos_double,
         eternal_life: env.db.flag(&["EternalLife"], &c),
         life_loss: LifeLossRule::from_output(env, out),
@@ -246,6 +253,7 @@ struct HitParams {
     max_damage: f64,
     max_iterations: usize,
     speed_up: f64,
+    gain_on_hit: Option<[f64; 4]>,
 }
 
 fn next_accel_mult(
@@ -289,6 +297,23 @@ fn discard_rounding_remainder(state: &mut HitState) {
     }
 }
 
+fn simulate_hit(
+    state: &mut HitState,
+    params: &HitParams,
+    taken: &[f64; TYPE_COUNT],
+    hit_count: f64,
+) -> f64 {
+    if let Some(gain) = params.gain_on_hit.filter(|_| hit_count > 1.0) {
+        state.gain(params.pools, gain, hit_count - 1.0, hit_count);
+    }
+    let outcome = reduce_pools_one_hit(state, params.pools, taken, &params.mom, &params.bypass);
+    discard_rounding_remainder(state);
+    if let Some(gain) = params.gain_on_hit.filter(|_| state.life > 0.0) {
+        state.gain(params.pools, gain, 1.0, 1.0);
+    }
+    outcome.overkill
+}
+
 fn hits_to_die_rec(
     params: &HitParams,
     taken: &[f64; TYPE_COUNT],
@@ -301,6 +326,9 @@ fn hits_to_die_rec(
         return f64::INFINITY;
     }
     let mut state = HitState::new(params.pools);
+    if cycles > 1.0 {
+        state.ward = 0.0;
+    }
     let mut num_hits = 0.0;
     let mut iter_mult = 1.0;
     let mut cycles_ran = false;
@@ -311,15 +339,7 @@ fn hits_to_die_rec(
         if let Some(totals) = totals.as_deref_mut() {
             totals.add_hit(&hit_dmg);
         }
-        last_overkill = reduce_pools_one_hit(
-            &mut state,
-            params.pools,
-            &hit_dmg,
-            &params.mom,
-            &params.bypass,
-        )
-        .overkill;
-        discard_rounding_remainder(&mut state);
+        last_overkill = simulate_hit(&mut state, params, &hit_dmg, iter_mult * cycles);
         if state.life > 0.0 && total_in >= params.max_damage {
             return f64::INFINITY;
         }
@@ -354,20 +374,21 @@ pub(super) fn number_of_hits_to_die(
     pools: PoolInfo,
     taken: &[f64; TYPE_COUNT],
 ) -> f64 {
-    hits_to_die(env, out, pools, taken, None)
+    hits_to_die(env, out, pools, taken, [0.0; 4], None)
 }
 
-/// Like [`number_of_hits_to_die`], and adds the damage of every simulated hit to
+/// Counts mitigated hits with resource gain. When tracking is enabled, adds each hit to
 /// `totals.recoupable` (`TrackRecoupable` upstream) and the life loss over time to
 /// `totals.life_loss` (`TrackLifeLossOverTime`). Tracking limits the speed-up to 4.
-pub(super) fn number_of_hits_to_die_tracked(
+pub(super) fn mitigated_hits_to_die(
     env: &Env,
     out: &CalcOutput,
     pools: PoolInfo,
     taken: &[f64; TYPE_COUNT],
-    totals: &mut HitTotals,
+    gain_on_hit: [f64; 4],
+    totals: Option<&mut HitTotals>,
 ) -> f64 {
-    hits_to_die(env, out, pools, taken, Some(totals))
+    hits_to_die(env, out, pools, taken, gain_on_hit, totals)
 }
 
 fn hits_to_die(
@@ -375,6 +396,7 @@ fn hits_to_die(
     out: &CalcOutput,
     pools: PoolInfo,
     taken: &[f64; TYPE_COUNT],
+    gain_on_hit: [f64; 4],
     totals: Option<&mut HitTotals>,
 ) -> f64 {
     let total_dmg: f64 = taken.iter().sum();
@@ -393,17 +415,22 @@ fn hits_to_die(
     let max_iterations = env
         .misc("ehpCalcMaxIterationsToCalc", 50.0)
         .clamp(1.0, 1000.0) as usize;
+    let gain_on_hit = gain_on_hit
+        .iter()
+        .any(|gain| gain.abs() > 0.0)
+        .then_some(gain_on_hit);
     let params = HitParams {
         pools,
         mom,
         bypass,
         max_damage: env.misc("ehpCalcMaxDamage", 1e8),
         max_iterations,
-        speed_up: if totals.is_some() || pools.life_loss.is_some() {
+        speed_up: if totals.is_some() || pools.life_loss.is_some() || gain_on_hit.is_some() {
             4.0
         } else {
             env.misc("ehpCalcSpeedUp", 8.0).max(1.0)
         },
+        gain_on_hit,
     };
     let mut iterations = 0;
     hits_to_die_rec(&params, taken, 1.0, &mut iterations, totals)

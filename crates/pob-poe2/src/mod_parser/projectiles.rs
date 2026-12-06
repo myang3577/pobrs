@@ -227,19 +227,33 @@ fn parse_nearby_enemy_projectiles(lower: &str) -> Option<ParseResult> {
         let (num, tail) = rest.split_once("% increased critical damage bonus against ")?;
         (("CritMultiplier", num), KeywordFlags::NONE, tail)
     };
-    let metres = rest.strip_prefix("enemies within ")?.strip_suffix('m')?;
-    let tag = ModTag::MultiplierThreshold(MultiplierThresholdTag {
-        var: "enemyDistance".to_owned(),
-        threshold: Some(metres.parse::<f64>().ok()? * 10.0),
-        upper: true,
-        ..MultiplierThresholdTag::default()
-    });
+    let tag = nearby_enemy_distance(rest)?;
     Some(parsed(vec![
         Mod::number(stat.0, ModType::Inc, stat.1.parse().ok()?)
             .with_flags(ModFlags::PROJECTILE)
             .with_keyword_flags(keywords)
             .with_tag(tag),
     ]))
+}
+
+fn nearby_enemy_distance(rest: &str) -> Option<ModTag> {
+    let distance = rest.strip_prefix("enemies within ")?;
+    let metres = [" metres", " metre", "m"]
+        .into_iter()
+        .find_map(|suffix| distance.strip_suffix(suffix))?;
+    Some(ModTag::MultiplierThreshold(MultiplierThresholdTag {
+        var: "enemyDistance".to_owned(),
+        threshold: Some(metres.trim().parse::<f64>().ok()? * 10.0),
+        upper: true,
+        ..MultiplierThresholdTag::default()
+    }))
+}
+
+pub(super) fn take_nearby_enemy_distance(line: &mut String) -> Option<ModTag> {
+    let (stem, rest) = line.rsplit_once(" against ")?;
+    let tag = nearby_enemy_distance(rest)?;
+    line.truncate(stem.len());
+    Some(tag)
 }
 
 /// Parses the lines of this module. Returns `None` for other lines.

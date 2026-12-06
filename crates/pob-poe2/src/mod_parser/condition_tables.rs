@@ -112,6 +112,7 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("while on low mana", "LowMana", false),
     ("while not on low mana", "LowMana", true),
     ("while not on full life", "FullLife", true),
+    ("when not on full life", "FullLife", true),
     ("while at maximum rage", "HaveMaximumRage", false),
     ("while you have a minion", "HaveMinion", false),
     (
