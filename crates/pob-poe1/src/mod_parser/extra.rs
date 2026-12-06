@@ -337,13 +337,6 @@ pub(super) static EXTRA: &[(&str, Build)] = &[
     ("socketed gems are supported by level # *", extra_support),
     ("has # abyssal socket", abyssal_sockets),
     ("has # abyssal sockets", abyssal_sockets),
-    ("* has #% increased aura effect", |c| {
-        let skill = c.texts.first().map_or("", String::as_str).trim();
-        if skill.is_empty() {
-            return Vec::new();
-        }
-        vec![Mod::number("AuraEffect", ModType::Inc, num(c)).with_tag(ModTag::skill_name(&[skill]))]
-    }),
     (
         "#% increased effect of jewel socket passive skills containing corrupted magic jewels",
         |c| {

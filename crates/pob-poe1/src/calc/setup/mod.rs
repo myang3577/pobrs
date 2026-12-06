@@ -317,8 +317,25 @@ fn add_granted_keystones(
     }
 }
 
+fn apply_nearby_multiplier(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, name: &str, value: f64) {
+    if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {
+        db.add_mod(
+            Mod::number("Multiplier:NearbyEnemies", ModType::Base, value).with_source("Config"),
+        );
+    }
+    if name == "NearbyRareOrUniqueEnemies" {
+        db.state
+            .set_condition("AtMostOneNearbyRareOrUniqueEnemy", value <= 1.0);
+        if value >= 1.0 {
+            enemy_db
+                .state
+                .set_condition("NearbyRareOrUniqueEnemy", true);
+        }
+    }
+}
+
 /// Sets the `multiplier*` config inputs (`ConfigOptions.lua`).
-fn apply_config_multipliers(db: &mut ModDB<'_>, config: &Config) {
+fn apply_config_multipliers(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.multipliers() {
         let key = match name {
             "Rage" => "RageStack",
@@ -326,11 +343,7 @@ fn apply_config_multipliers(db: &mut ModDB<'_>, config: &Config) {
             "Channelling" => "ChannellingTime",
             other => other,
         };
-        if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {
-            db.add_mod(
-                Mod::number("Multiplier:NearbyEnemies", ModType::Base, value).with_source("Config"),
-            );
-        }
+        apply_nearby_multiplier(db, enemy_db, name, value);
         if name != "NearbyEnemies" {
             db.state.set_multiplier(key, value);
         }
@@ -358,13 +371,19 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     ) {
         enemy_db.state.set_condition("RareOrUnique", true);
     }
+    // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.
+    if enemy_db.state.conditions.get("RareOrUnique") == Some(&true) {
+        enemy_db
+            .state
+            .set_condition("NearbyRareOrUniqueEnemy", true);
+    }
     // Calculations run in combat mode (`CalcSetup.lua:133`).
     db.state.set_condition("Combat", true);
     // The default buff mode is effective DPS (`CalcSetup.lua:131`).
     db.state.set_condition("Effective", true);
     enemy_db.state.set_condition("Effective", true);
     apply_config_buff_flags(db, config);
-    apply_config_multipliers(db, config);
+    apply_config_multipliers(db, enemy_db, config);
     enemy_config::add_covered_in_effects(db, config);
     enemy_config::add_enemy_multipliers(enemy_db, config);
     config_mods::apply(db, enemy_db, config);

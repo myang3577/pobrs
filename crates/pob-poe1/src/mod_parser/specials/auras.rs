@@ -21,9 +21,27 @@ fn golem_buff_effect(c: &Captures) -> Vec<Mod> {
     vec![Mod::number("BuffEffect", ModType::Inc, num(c)).with_tag(skill)]
 }
 
+/// Skill-specific increased/reduced modifier (`ModParser.lua` skill prefix + stat).
+fn skill_named_inc(c: &Captures, stat: &str, sign: f64) -> Vec<Mod> {
+    let skill = c.texts.first().map_or("", String::as_str).trim();
+    if skill.is_empty() {
+        return Vec::new();
+    }
+    vec![Mod::number(stat, ModType::Inc, sign * num(c)).with_tag(ModTag::skill_name(&[skill]))]
+}
+
 /// Non-curse auras on enemies scale `DebuffEffect`. Only Death Aura reads `AuraEffect`
 /// (`ModParser.lua:4177`).
 pub(in crate::mod_parser) const AURA_SPECIALS: &[(&str, Build)] = &[
+    ("* has #% increased aura effect", |c| {
+        skill_named_inc(c, "AuraEffect", 1.0)
+    }),
+    ("* has #% increased mana reservation efficiency", |c| {
+        skill_named_inc(c, "ManaReservationEfficiency", 1.0)
+    }),
+    ("* has #% reduced mana reservation efficiency", |c| {
+        skill_named_inc(c, "ManaReservationEfficiency", -1.0)
+    }),
     ("auras from your skills can only affect you", |_| {
         vec![Mod::flag("SelfAurasOnlyAffectYou")]
     }),

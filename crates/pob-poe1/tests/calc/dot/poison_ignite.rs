@@ -275,3 +275,98 @@ fn dot_damage_uses_enemy_damage_taken_modifiers() -> TestResult {
     assert!((dps(&shocked)? / plain - 1.5).abs() < 1e-6);
     Ok(())
 }
+
+#[test]
+fn ignite_dot_multi_weights_hit_and_crit_ignite_chances() -> TestResult {
+    let mut bundle = data()?;
+    let consts = constants()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "FirePulse",
+            "spell_minimum_base_fire_damage",
+            [100.0, 100.0],
+            "FireMin",
+        ),
+    )?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "FirePulse")
+        .ok_or("missing FirePulse")?;
+    skill.stat_sets[0]
+        .base_mods
+        .push(serde_json::from_value(json!({
+            "name": "FireMax",
+            "mod_type": "BASE",
+            "value": 100.0,
+            "flags": 0,
+            "keyword_flags": 0,
+            "tags": []
+        }))?);
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                 <Gem nameSpec=\"FirePulse\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                 </Skill>";
+    let resist = r#"<Input name="enemyFireResist" number="0"/>"#;
+
+    // With 0% ignite on hit and 100% ignite on crit, every ignite comes from a crit, so
+    // `IgniteDotMulti` equals `CritIgniteDotMulti` (1.5).
+    let crit_only = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            groups: group,
+            config: &[resist],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert!((crit_only.stat("CritIgniteDotMulti") - 1.5).abs() < 1e-6);
+    assert!((crit_only.stat("IgniteDotMulti") - 1.5).abs() < 1e-6);
+
+    // With 50% ignite on hit and <100% crit chance, `IgniteDotMulti` sits between 1.0 and 1.5.
+    let node = Node(2, "IgniteChance", "notable", &["50% chance to Ignite"]);
+    let mixed = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            groups: group,
+            config: &[resist],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    let multi = mixed.stat("IgniteDotMulti");
+    assert!(
+        multi > 1.0 && multi < 1.5,
+        "expected weighted multi in (1.0, 1.5), got {multi}"
+    );
+
+    // Without ignite base damage (`base_dps == 0`), `IgniteDotMulti` stays at non-crit `hit_multi`.
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "ColdPulse",
+            "spell_minimum_base_cold_damage",
+            [100.0, 100.0],
+            "ColdMin",
+        ),
+    )?;
+    let cold_group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                      <Gem nameSpec=\"ColdPulse\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                      </Skill>";
+    let no_ignite_dmg = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            groups: cold_group,
+            config: &[resist],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert!((no_ignite_dmg.stat("CritIgniteDotMulti") - 1.5).abs() < 1e-6);
+    assert!((no_ignite_dmg.stat("IgniteDotMulti") - 1.0).abs() < 1e-6);
+    Ok(())
+}

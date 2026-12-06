@@ -404,6 +404,22 @@ static DYNAMIC: &[(&str, Builder)] = &[
     ("for each nearby enemy, up to a maximum of #%", |c| {
         mult_limit("NearbyEnemies", c)
     }),
+    ("for each of your mines detonated recently, up to #%", |c| {
+        mult_limit("MineDetonatedRecently", c)
+    }),
+    (
+        "for each mine detonated recently, up to #% per second",
+        |c| mult_limit("MineDetonatedRecently", c),
+    ),
+    ("for each mine detonated recently, up to #%", |c| {
+        mult_limit("MineDetonatedRecently", c)
+    }),
+    ("per mine detonated recently, up to #% per second", |c| {
+        mult_limit("MineDetonatedRecently", c)
+    }),
+    ("per mine detonated recently, up to #%", |c| {
+        mult_limit("MineDetonatedRecently", c)
+    }),
     (
         "per second you've been stationary, up to a maximum of #%",
         |c| mult_limit("StationarySeconds", c),

@@ -1,7 +1,7 @@
 //! Whole-line specials for attribute bonuses, Intensity limits, support effects, Malediction,
 //! damage taken as another type, and enemy debuffs from ailments (`ModParser.lua:3806, 4430-4436`).
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, PerStatTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, MultiplierTag, PerStatTag};
 
 use super::super::extra::title;
 use super::super::pipeline::wrap_aura_mod;
@@ -42,6 +42,29 @@ fn enemy_condition(var: &str) -> ModTag {
         var: Some(var.to_owned()),
         neg: false,
     }
+}
+
+/// Each active mine applies increased damage taken or reduced damage dealt to nearby enemies
+/// (`ModParser.lua:4481-4482`, plus 3.30 `within # metres` wording).
+fn mine_nearby_enemy_mod(c: &Captures, stat: &str, sign: f64, limit_idx: usize) -> Vec<Mod> {
+    let per_mine = num(c);
+    let cap = c.nums.get(limit_idx).copied().unwrap_or(0.0);
+    let tag = if sign >= 0.0 {
+        ModTag::Multiplier(MultiplierTag {
+            var: "ActiveMineCount".to_owned(),
+            limit: Some(cap),
+            limit_total: true,
+            ..MultiplierTag::default()
+        })
+    } else {
+        ModTag::Multiplier(MultiplierTag {
+            var: "ActiveMineCount".to_owned(),
+            limit: (per_mine > 0.0).then_some(cap / per_mine),
+            ..MultiplierTag::default()
+        })
+    };
+    let inner = Mod::number(stat, ModType::Inc, sign * per_mine).with_tag(tag);
+    vec![wrap_aura_mod(inner, "EnemyModifier", false, Vec::new())]
 }
 
 /// Enemies that you ignite take increased damage (`EnemyModifier` of `DamageTaken`).
@@ -289,5 +312,21 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
     (
         "spells which can gain intensity have +# to maximum intensity",
         intensity_limit,
+    ),
+    (
+        "each mine applies #% increased damage taken to enemies near it, up to #%",
+        |c| mine_nearby_enemy_mod(c, "DamageTaken", 1.0, 1),
+    ),
+    (
+        "each mine applies #% increased damage taken to enemies within # metres, up to #%",
+        |c| mine_nearby_enemy_mod(c, "DamageTaken", 1.0, 2),
+    ),
+    (
+        "each mine applies #% reduced damage dealt to enemies near it, up to #%",
+        |c| mine_nearby_enemy_mod(c, "Damage", -1.0, 1),
+    ),
+    (
+        "each mine applies #% reduced damage dealt to enemies within # metres, up to #%",
+        |c| mine_nearby_enemy_mod(c, "Damage", -1.0, 2),
     ),
 ];

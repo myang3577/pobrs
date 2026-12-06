@@ -419,9 +419,10 @@ pub(super) fn calculate(
     calc_aura_and_reservation(skill, db, cfg, out);
     let impale_mod = modifier(db, cfg, &["ImpaleDuration"]).max(0.0);
     out.set("ImpaleDurationMod", impale_mod);
+    let debuff_mult = super::timing::debuff_duration_mult(env, cfg);
     out.set(
         "ImpaleDuration",
-        (8.0 * impale_mod * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE,
+        (8.0 * impale_mod * SERVER_TICK_RATE * debuff_mult).ceil() / SERVER_TICK_RATE,
     );
     let totem_mod = modifier(db, cfg, &["TotemDuration"]).max(0.0);
     out.set("TotemDurationMod", totem_mod);

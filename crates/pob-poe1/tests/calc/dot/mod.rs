@@ -206,5 +206,41 @@ fn pure_dot_skill_does_not_deal_hit_damage_from_added_flat() -> TestResult {
     assert_eq!(out.stat("AverageHit"), 0.0);
     assert_eq!(out.stat("TotalDPS"), 0.0);
     assert!((out.stat("TotalDot") - 100.0).abs() < 1e-6);
+    assert!((out.stat("ChaosDot") - 100.0).abs() < 1e-6);
+    assert!((out.stat("ChaosDotEffMult") - 1.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn physical_skill_dot_emits_physical_dot_and_eff_mult() -> TestResult {
+    let mut bundle = data()?;
+    let mut consts = constants()?;
+    add_dot_spell(
+        &mut bundle,
+        &mut consts,
+        "ExsanguinateTest",
+        &["Spell", "DamageOverTime", "Physical"],
+        "base_physical_damage_to_deal_per_minute",
+        &[],
+    )?;
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                 <Gem nameSpec=\"ExsanguinateTest\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                 </Skill>";
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            groups: group,
+            config: &[
+                r#"<Input name="conditionEnemyShocked" boolean="true"/>"#,
+                r#"<Input name="conditionShockEffect" number="20"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &[Node(START, "Marauder", "class_start", &[])],
+    )?;
+    assert!((out.stat("PhysicalDotEffMult") - 1.2).abs() < 1e-6);
+    assert!((out.stat("PhysicalDot") - 120.0).abs() < 1e-6);
+    assert!((out.stat("TotalDot") - 120.0).abs() < 1e-6);
     Ok(())
 }
