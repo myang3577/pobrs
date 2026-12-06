@@ -1,4 +1,4 @@
-// Structural diff of two mock builds. It follows the Rust `compare_builds` rules and order.
+// Structural diff of two mock builds or tree specs. Follows the Rust `compare` rules and order.
 /* oxlint-disable unicorn/no-null */
 
 // Zero, one, and 1-based positions read clearer as literals; short ternaries keep helpers flat.
@@ -20,23 +20,42 @@ import type {
   WeaponSetDiff,
 } from "../../types";
 import { diffItems, kindOf, sortedUnion } from "./compare-items";
+import { getSetSnapshots, readSnapshot } from "./snapshots";
+
+interface TreeState {
+  readonly allocated: readonly number[];
+  readonly masteries: BuildView["mastery_effects"];
+  readonly weaponSet1: readonly number[];
+  readonly weaponSet2: readonly number[];
+  readonly className: string | null;
+  readonly ascendClassName: string | null;
+}
 
 function nodeChanges(
   base: readonly number[],
   target: readonly number[],
-): { readonly added: readonly number[]; readonly removed: readonly number[] } {
+): {
+  readonly added: readonly number[];
+  readonly removed: readonly number[];
+  readonly shared: number;
+} {
   const baseSet = new Set(base);
   const targetSet = new Set(target);
   return {
-    added: target.filter((node) => !baseSet.has(node)).toSorted((left, right) => left - right),
-    removed: base.filter((node) => !targetSet.has(node)).toSorted((left, right) => left - right),
+    added: [...targetSet]
+      .filter((node) => !baseSet.has(node))
+      .toSorted((left, right) => left - right),
+    removed: [...baseSet]
+      .filter((node) => !targetSet.has(node))
+      .toSorted((left, right) => left - right),
+    shared: [...baseSet].filter((node) => targetSet.has(node)).length,
   };
 }
 
-function weaponSetDiffs(base: BuildView, target: BuildView): readonly WeaponSetDiff[] {
+function weaponSetDiffs(base: TreeState, target: TreeState): readonly WeaponSetDiff[] {
   const sets = [
-    { base: base.weapon_set1_nodes, set_number: 1, target: target.weapon_set1_nodes },
-    { base: base.weapon_set2_nodes, set_number: 2, target: target.weapon_set2_nodes },
+    { base: base.weaponSet1, set_number: 1, target: target.weaponSet1 },
+    { base: base.weaponSet2, set_number: 2, target: target.weaponSet2 },
   ];
   return sets.flatMap((set) => {
     const { added, removed } = nodeChanges(set.base, set.target);
@@ -57,10 +76,13 @@ function masteryPairs(
     .toSorted(([left], [right]) => left - right);
 }
 
-function changedMasteries(base: BuildView, target: BuildView): readonly MasteryChange[] {
-  return Object.entries(base.mastery_effects)
+function changedMasteries(
+  base: BuildView["mastery_effects"],
+  target: BuildView["mastery_effects"],
+): readonly MasteryChange[] {
+  return Object.entries(base)
     .flatMap(([node, from]) => {
-      const to = target.mastery_effects[node];
+      const to = target[node];
       return to === undefined || to === from
         ? []
         : [{ from_effect: from, node_id: Number(node), to_effect: to }];
@@ -68,20 +90,60 @@ function changedMasteries(base: BuildView, target: BuildView): readonly MasteryC
     .toSorted((left, right) => left.node_id - right.node_id);
 }
 
-function diffTree(base: BuildView, target: BuildView): TreeSpecDiff {
-  const { added, removed } = nodeChanges(base.allocated_nodes, target.allocated_nodes);
-  const targetNodes = new Set(target.allocated_nodes);
+function activeTreeState(build: BuildView): TreeState {
   return {
-    added_masteries: masteryPairs(target.mastery_effects, base.mastery_effects),
+    allocated: build.allocated_nodes,
+    ascendClassName: build.ascend_class_name,
+    className: build.class_name,
+    masteries: build.mastery_effects,
+    weaponSet1: build.weapon_set1_nodes,
+    weaponSet2: build.weapon_set2_nodes,
+  };
+}
+
+function specStateOf(build: BuildView, specIndex: number): TreeState {
+  if (!build.tree_specs.some((spec) => spec.id === specIndex)) {
+    throw new Error(`tree spec ${specIndex} not found`);
+  }
+  if (specIndex === build.active_spec) {
+    return activeTreeState(build);
+  }
+  const snap = readSnapshot(getSetSnapshots(build), "tree_spec", specIndex);
+  if (snap.kind !== "tree_spec") {
+    throw new Error(`tree spec ${specIndex} not found`);
+  }
+  return {
+    allocated: snap.data.allocated_nodes,
+    ascendClassName: build.ascend_class_name,
+    className: build.class_name,
+    masteries: snap.data.mastery_effects,
+    weaponSet1: snap.data.weapon_set1_nodes,
+    weaponSet2: snap.data.weapon_set2_nodes,
+  };
+}
+
+function diffTreeState(base: TreeState, target: TreeState): TreeSpecDiff {
+  const { added, removed, shared } = nodeChanges(base.allocated, target.allocated);
+  return {
+    added_masteries: masteryPairs(target.masteries, base.masteries),
     added_nodes: added,
-    ascendancy_changed: base.ascend_class_name !== target.ascend_class_name,
-    changed_masteries: changedMasteries(base, target),
-    class_changed: base.class_name !== target.class_name,
-    removed_masteries: masteryPairs(base.mastery_effects, target.mastery_effects),
+    ascendancy_changed: base.ascendClassName !== target.ascendClassName,
+    changed_masteries: changedMasteries(base.masteries, target.masteries),
+    class_changed: base.className !== target.className,
+    removed_masteries: masteryPairs(base.masteries, target.masteries),
     removed_nodes: removed,
-    shared_node_count: base.allocated_nodes.filter((node) => targetNodes.has(node)).length,
+    shared_node_count: shared,
     weapon_set_diffs: weaponSetDiffs(base, target),
   };
+}
+
+/** Deterministic mock tree spec comparison mirroring `AppState::compare_tree_specs`. */
+function mockCompareTreeSpecs(
+  build: BuildView,
+  baseSpecIndex: number,
+  targetSpecIndex: number,
+): TreeSpecDiff {
+  return diffTreeState(specStateOf(build, baseSpecIndex), specStateOf(build, targetSpecIndex));
 }
 
 function diffGem(name: string, from: GemView | undefined, to: GemView | undefined): GemDiff[] {
@@ -214,10 +276,10 @@ function diffBuilds(base: BuildView, target: BuildView): BuildDiff {
     same_game: base.game === target.game,
     skills: diffSkills(base, target),
     stats: diffStats(base, target),
-    tree: diffTree(base, target),
+    tree: diffTreeState(activeTreeState(base), activeTreeState(target)),
     use_second_weapon_set_base: base.use_second_weapon_set,
     use_second_weapon_set_target: target.use_second_weapon_set,
   };
 }
 
-export { diffBuilds };
+export { diffBuilds, mockCompareTreeSpecs };

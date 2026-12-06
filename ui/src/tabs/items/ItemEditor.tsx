@@ -39,6 +39,7 @@ function ItemEditor({
   controls,
   tree,
   listBaseItems,
+  rankAnoints,
   runesCatalog = NO_RUNES,
   controlHandlers,
   craftOpen,
@@ -62,12 +63,14 @@ function ItemEditor({
           {controls !== undefined && controlHandlers !== undefined && (
             <ItemControls
               game={game}
+              buildRevision={buildRevision}
               loaded={loaded}
               itemId={item.id}
               controls={controls}
               craftState={item.craft_state}
               tree={tree}
               listBaseItems={listBaseItems}
+              rankAnoints={rankAnoints}
               runesCatalog={runesCatalog}
               disabled={saving}
               craftOpen={craftOpen}

@@ -59,7 +59,6 @@ interface TreeCanvasProps {
   readonly buildRevision?: number | undefined;
   /** Called with the id of a node that the user clicks. */
   readonly onToggleNode: (nodeId: number, weaponSet: AllocMode) => unknown;
-  /** Called with the unallocated nodes of the path to an unallocated node, when it has several. */
   readonly onAllocatePath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown)
     | undefined;
@@ -72,6 +71,7 @@ interface TreeCanvasProps {
     | undefined;
   /** Calculates the power heatmap. Without it the tree has no power selector. */
   readonly computeNodePower?: IpcClient["computeNodePower"] | undefined;
+  readonly specCompare?: TreeDrawing["specCompare"] | undefined;
 }
 
 interface TreeInteraction {
@@ -185,6 +185,7 @@ function useTreeInteraction(
     power: power.colors,
     refund,
     size,
+    specCompare: props.specCompare,
     tree,
     view,
     weaponSet1: weaponSet1Nodes,

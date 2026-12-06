@@ -1803,3 +1803,85 @@ button.danger {
   align-items: center;
   gap: 0.4rem;
 }
+
+.anoint-ranked-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.anoint-option-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.anoint-recipe {
+  display: inline-block;
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+
+.anoint-option-stats {
+  font-size: 0.8rem;
+}
+
+.tree-spec-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.tree-url-tool {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.tree-url-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.tree-url-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.tree-url-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+  min-width: 18rem;
+}
+
+.tree-compare-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tree-compare-legend {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.compare-added {
+  color: #3fd07a;
+}
+
+.compare-removed {
+  color: #f97316;
+}

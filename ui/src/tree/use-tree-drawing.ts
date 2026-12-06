@@ -9,6 +9,7 @@ import type { Size, ViewTransform } from "./tree-geometry";
 import { useEffect, useMemo } from "react";
 import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
+import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
 import { drawTree } from "./draw/tree-draw";
 
@@ -29,6 +30,8 @@ interface TreeDrawing {
   readonly path: readonly number[];
   /** Allocated nodes that would be refunded on hovering an allocated node. */
   readonly refund?: readonly number[] | undefined;
+  /** Nodes differing between the active spec and a compared spec. */
+  readonly specCompare?: SpecCompareOverlay | undefined;
   /** The power heatmap ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
   readonly weaponSet1: readonly number[];
@@ -44,7 +47,16 @@ function useTreeDrawing(
 ): void {
   const { tree, allocated, matches, currentMatchId, hoverId, game, jewelRadii, path, view, size } =
     drawing;
-  const { annotations, clusterSockets, weaponSet1, weaponSet2, refund, power, focusedId } = drawing;
+  const {
+    annotations,
+    clusterSockets,
+    weaponSet1,
+    weaponSet2,
+    refund,
+    power,
+    focusedId,
+    specCompare,
+  } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
@@ -80,6 +92,7 @@ function useTreeDrawing(
       power,
       refund: refundSet,
       size,
+      specCompare,
       view,
       weaponSets,
     });
@@ -100,6 +113,7 @@ function useTreeDrawing(
     pathSet,
     power,
     refundSet,
+    specCompare,
     weaponSets,
     view,
     size,

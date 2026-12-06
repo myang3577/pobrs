@@ -130,5 +130,5 @@ function useUniqueRanking(
   return rankingStateOf(activeSlot, query !== debouncedQuery || finished?.key !== key, finished);
 }
 
-export { useUniqueRanking };
+export { useDebouncedValue, useUniqueRanking };
 export type { RankUniquesFn };

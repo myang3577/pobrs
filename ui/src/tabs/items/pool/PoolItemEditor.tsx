@@ -31,11 +31,13 @@ interface PoolItemEditorProps extends ItemEditContext {
 
 /** Inline editor for a build item or tree jewel by ID, with crafting and variant controls. */
 function PoolItemEditor({
+  buildRevision,
   game,
   loaded = false,
   item,
   tree,
   listBaseItems,
+  rankAnoints,
   runesCatalog = NO_RUNES,
   controlHandlers,
   craftOpen,
@@ -68,12 +70,14 @@ function PoolItemEditor({
         {controlHandlers !== undefined && (
           <ItemControls
             game={game}
+            buildRevision={buildRevision}
             loaded={loaded}
             itemId={item.id}
             controls={item.controls}
             craftState={item.craft_state}
             tree={tree}
             listBaseItems={listBaseItems}
+            rankAnoints={rankAnoints}
             runesCatalog={runesCatalog}
             disabled={saving}
             lockedReason={lockedReasonOf(unchanged)}

@@ -108,6 +108,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       listBaseItems={workbench.listBaseItems}
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}
+      rankAnoints={workbench.rankAnoints}
       rankUniquesForSlot={workbench.rankUniquesForSlot}
     />
   ),
@@ -168,6 +169,9 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       onPreviewNode={workbench.edits.handlePreviewNode}
       onPreviewPath={workbench.edits.handlePreviewNodes}
       computeNodePower={workbench.computeNodePower}
+      exportActiveTreeUrl={workbench.exportActiveTreeUrl}
+      onImportTreeUrl={workbench.edits.handleImportTreeUrl}
+      compareTreeSpecs={workbench.compareTreeSpecs}
     />
   ),
 };

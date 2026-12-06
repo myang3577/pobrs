@@ -1,5 +1,23 @@
-import type { NodePowerEntry, NodePowerResult, PowerStat } from "../types";
-import { expectArray, expectNumber, expectRecord, invalidResponse } from "./primitives";
+// Tauri payloads serialize Rust Option::None as JSON null.
+
+import type {
+  AnointRankEntry,
+  AnointRankResult,
+  NodePowerEntry,
+  NodePowerResult,
+  PowerStat,
+} from "../types";
+import {
+  expectArray,
+  expectBoolean,
+  expectNullableNumber,
+  expectNullableString,
+  expectNumber,
+  expectRecord,
+  expectString,
+  invalidResponse,
+  parseStringArray,
+} from "./primitives";
 
 const POWER_STATS: ReadonlySet<string> = new Set<PowerStat>([
   "combined_dps",
@@ -14,6 +32,14 @@ function isPowerStat(value: unknown): value is PowerStat {
   return typeof value === "string" && POWER_STATS.has(value);
 }
 
+function parsePowerStat(obj: Readonly<Record<string, unknown>>, command: string): PowerStat {
+  const { stat } = obj;
+  if (!isPowerStat(stat)) {
+    throw invalidResponse(command, "expected 'stat' to be a power stat");
+  }
+  return stat;
+}
+
 function parseNodePowerEntry(value: unknown, command: string, index: number): NodePowerEntry {
   const obj = expectRecord(value, command, `entries[${index}]`);
   return {
@@ -25,18 +51,46 @@ function parseNodePowerEntry(value: unknown, command: string, index: number): No
 
 function parseNodePowerResult(value: unknown, command: string): NodePowerResult {
   const obj = expectRecord(value, command, "response");
-  const { stat } = obj;
-  if (!isPowerStat(stat)) {
-    throw invalidResponse(command, "expected 'stat' to be a power stat");
-  }
   return {
     baseline_value: expectNumber(obj, "baseline_value", command),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
       parseNodePowerEntry(entry, command, idx),
     ),
     max_abs_delta: expectNumber(obj, "max_abs_delta", command),
-    stat,
+    stat: parsePowerStat(obj, command),
   };
 }
 
-export { parseNodePowerResult };
+function parseAnointRankEntry(value: unknown, command: string, index: number): AnointRankEntry {
+  const obj = expectRecord(value, command, `entries[${index}]`);
+  return {
+    delta: expectNumber(obj, "delta", command),
+    name: expectString(obj, "name", command),
+    node_id: expectNumber(obj, "node_id", command),
+    recipe: parseStringArray(obj, "recipe", command),
+    relative_delta: expectNullableNumber(obj, "relative_delta", command),
+    stats: parseStringArray(obj, "stats", command),
+  };
+}
+
+function parseAnointRankResult(value: unknown, command: string): AnointRankResult {
+  const obj = expectRecord(value, command, "response");
+  return {
+    baseline_value: expectNumber(obj, "baseline_value", command),
+    current_anoint: expectNullableString(obj, "current_anoint", command),
+    entries: expectArray(obj, "entries", command).map((entry, idx) =>
+      parseAnointRankEntry(entry, command, idx),
+    ),
+    stat: parsePowerStat(obj, command),
+    used_recipe_filter: expectBoolean(obj, "used_recipe_filter", command),
+  };
+}
+
+function parseTreeUrl(value: unknown, command: string): string {
+  if (typeof value !== "string") {
+    throw invalidResponse(command, "expected a tree URL string");
+  }
+  return value;
+}
+
+export { parseAnointRankResult, parseNodePowerResult, parseTreeUrl };

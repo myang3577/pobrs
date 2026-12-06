@@ -1,0 +1,49 @@
+// Inline handlers are idiomatic React.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+
+// Props carry readonly tree notable arrays.
+
+import type { AnointOption } from "../tree-notables";
+import type { JSX } from "react";
+import { formatRecipeLabel } from "./use-anoint-ranking";
+
+const EMPTY_LENGTH = 0;
+
+interface ManualAnointListProps {
+  readonly matches: readonly AnointOption[];
+  readonly disabled: boolean;
+  readonly onSelect: (name: string) => void;
+}
+
+/** Search-filtered list of passive tree notables for manual anoint selection. */
+function ManualAnointList({ matches, disabled, onSelect }: ManualAnointListProps): JSX.Element {
+  return (
+    <ul className="craft-picker-list" aria-label="Anoint notable options">
+      {matches.map((node) => (
+        <li key={node.id}>
+          <button
+            type="button"
+            className="craft-picker-option"
+            disabled={disabled}
+            onClick={() => {
+              onSelect(node.name);
+            }}
+          >
+            <strong>{node.name}</strong>
+            {node.recipe !== undefined && node.recipe.length > EMPTY_LENGTH && (
+              <span className="anoint-recipe" aria-label="Anoint recipe">
+                {" "}
+                {formatRecipeLabel(node.recipe)}
+              </span>
+            )}
+            {node.stats.length > EMPTY_LENGTH && (
+              <span className="muted"> — {node.stats.join("; ")}</span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export { ManualAnointList };

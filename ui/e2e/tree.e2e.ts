@@ -215,3 +215,44 @@ test("manages Tree Spec CRUD with independent per-spec allocations", async ({ pa
     renameTo: "Leveling",
   });
 });
+
+test("exports and re-imports a passive skill tree URL in TreeTab", async ({ page }) => {
+  await openBuildOnTab(page, "Tree");
+  await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
+
+  await page.getByRole("button", { name: "Tree URL" }).click();
+  const popover = page.getByRole("region", { name: "Tree URL tools" });
+  const exportedInput = popover.getByLabel("Exported tree URL");
+  await expect(exportedInput).toHaveValue(/pathofexile\.com\/passive-skill-tree\//u);
+  const exportedUrl = await exportedInput.inputValue();
+
+  await popover.getByRole("button", { name: "Copy Tree URL" }).click();
+  await expect(popover.getByRole("button", { name: "Copied" })).toBeVisible();
+
+  await searchAndClickTreeNode(page, "keystone", "keystone 6");
+  await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeHidden();
+
+  await popover.getByLabel("Import tree URL").fill("https://example.com/not-a-tree");
+  await popover.getByRole("button", { name: "Import" }).click();
+  await expect(popover.getByRole("alert")).toContainText("invalid passive skill tree URL");
+
+  await popover.getByLabel("Import tree URL").fill(exportedUrl);
+  await popover.getByRole("button", { name: "Import" }).click();
+  await expect(popover.getByRole("status")).toContainText("Imported passive tree URL.");
+  await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
+});
+
+test("compares two Tree Specs and displays the +N / -M compare legend", async ({ page }) => {
+  await openBuildOnTab(page, "Tree");
+
+  const compareSelect = page.getByLabel("Compare spec");
+  await compareSelect.selectOption("2");
+  await expect(page.getByLabel("Spec compare summary")).toHaveText("+0 / -3 nodes");
+  await expect(isCanvasPainted(page.getByLabel("Passive tree"))).resolves.toBe(true);
+
+  await page.getByRole("combobox", { name: /^Tree Spec/u }).selectOption("2");
+  await expect(page.getByLabel("Spec compare summary")).toBeHidden();
+
+  await compareSelect.selectOption("1");
+  await expect(page.getByLabel("Spec compare summary")).toHaveText("+3 / -0 nodes");
+});

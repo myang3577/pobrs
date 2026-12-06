@@ -226,4 +226,4 @@ function mockNodePower(
   return { baseline_value: baseline?.before ?? 0, entries, max_abs_delta, stat };
 }
 
-export { allocateNodes, mockNodePower, toggleNode };
+export { POWER_STAT_KEYS, allocateNodes, mockNodePower, toggleNode };

@@ -1,9 +1,34 @@
-//! Tauri commands for passive tree node allocation, previews, and mastery selection.
+//! Tauri commands for passive tree allocation, previews, anoint ranking, tree URLs, and spec
+//! comparison.
 
-use pob_app::{NodeDiffPreview, NodePowerResult, PowerStat};
+use pob_app::{
+    AnointRankResult, AppError, NodeDiffPreview, NodePowerResult, PowerStat, TreeSpecDiff,
+};
 use tauri::State;
 
-use crate::{BuildView, DesktopState, run_blocking};
+use crate::{BuildView, DesktopState, run_blocking, view_with_output};
+
+fn filter_anoint_result(mut result: AnointRankResult, query: Option<&str>) -> AnointRankResult {
+    let Some(needle) = query
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_lowercase)
+    else {
+        return result;
+    };
+    result.entries.retain(|entry| {
+        entry.name.to_lowercase().contains(&needle)
+            || entry
+                .stats
+                .iter()
+                .any(|stat| stat.to_lowercase().contains(&needle))
+            || entry
+                .recipe
+                .iter()
+                .any(|oil| oil.to_lowercase().contains(&needle))
+    });
+    result
+}
 
 impl DesktopState {
     pub(crate) fn toggle_passive_node(
@@ -72,6 +97,54 @@ impl DesktopState {
         effect_id: Option<u32>,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.set_mastery_effect(node_id, effect_id))
+    }
+
+    /// Returns the cached anoint ranking, or computes and caches it. The state lock is held only
+    /// to read the cache, copy the build, and store the result.
+    pub(crate) fn rank_anoints(
+        &self,
+        stat: PowerStat,
+        query: Option<&str>,
+    ) -> Result<AnointRankResult, String> {
+        let snapshot = {
+            let mut state = self.lock()?;
+            if let Some(hit) = state
+                .cached_anoint_ranking(stat, query)
+                .map_err(|err| err.to_string())?
+            {
+                return Ok(hit);
+            }
+            state
+                .anoint_ranking_snapshot()
+                .map_err(|err| err.to_string())?
+        };
+        let batch = snapshot
+            .compute_batch(stat)
+            .map_err(|err| err.to_string())?;
+        self.lock()?.store_anoint_ranking(&batch);
+        Ok(filter_anoint_result(batch.into_result(stat), query))
+    }
+
+    pub(crate) fn export_active_tree_url(&self) -> Result<String, String> {
+        self.lock()?
+            .export_active_tree_url()
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn import_tree_url(&self, url: &str) -> Result<BuildView, String> {
+        let mut state = self.lock()?;
+        let output = state.import_tree_url(url).map_err(|err| err.to_string())?;
+        view_with_output(&state, Some(output)).ok_or_else(|| AppError::NoActiveBuild.to_string())
+    }
+
+    pub(crate) fn compare_tree_specs(
+        &self,
+        base_spec_index: u32,
+        target_spec_index: u32,
+    ) -> Result<TreeSpecDiff, String> {
+        self.lock()?
+            .compare_tree_specs(base_spec_index, target_spec_index)
+            .map_err(|err| err.to_string())
     }
 }
 
@@ -143,6 +216,45 @@ pub(crate) async fn set_mastery_effect(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.set_mastery_effect(node_id, effect_id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn rank_anoints(
+    stat: PowerStat,
+    query: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<AnointRankResult, String> {
+    run_blocking(state, move |desktop| {
+        desktop.rank_anoints(stat, query.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn export_active_tree_url(
+    state: State<'_, DesktopState>,
+) -> Result<String, String> {
+    run_blocking(state, DesktopState::export_active_tree_url).await
+}
+
+#[tauri::command]
+pub(crate) async fn import_tree_url(
+    url: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.import_tree_url(&url)).await
+}
+
+#[tauri::command]
+pub(crate) async fn compare_tree_specs(
+    base_spec_index: u32,
+    target_spec_index: u32,
+    state: State<'_, DesktopState>,
+) -> Result<TreeSpecDiff, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compare_tree_specs(base_spec_index, target_spec_index)
     })
     .await
 }

@@ -8,17 +8,34 @@ import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
 import type { Size, ViewTransform } from "../tree-geometry";
 import type { TreeGraphView, TreeNodeView } from "../../backend/types";
 
+/** Pre-indexed sets of added and removed node IDs drawn on the passive tree canvas. */
+interface SpecCompareOverlay {
+  readonly addedNodes: ReadonlySet<number>;
+  readonly removedNodes: ReadonlySet<number>;
+}
+
 const REFUND_COLOR = "#ff4d4f";
 const REFUND_EDGE_WIDTH = 3;
 const REFUND_RING_GAP = 4;
 const REFUND_RING_WIDTH = 2.5;
 const MIN_DRAW_RADIUS = 1.5;
 
+const COMPARE_COLORS = {
+  added: "#3fd07a",
+  removed: "#f97316",
+} as const;
+const COMPARE_RING_GAP = 6;
+const COMPARE_MIN_RADIUS = 8;
+const COMPARE_RING_WIDTH = 2.5;
+const COMPARE_ADDED_DASH: readonly number[] = [5, 3];
+const COMPARE_REMOVED_DASH: readonly number[] = [];
+
 interface RefundDrawState {
   readonly graph: TreeGraphView;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
   readonly refund?: ReadonlySet<number> | undefined;
+  readonly specCompare?: SpecCompareOverlay | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -116,4 +133,71 @@ function drawRefundNodes(ctx: CanvasRenderingContext2D, state: RefundDrawState):
   }
 }
 
-export { REFUND_COLOR, drawRefundNodes };
+interface CompareRingGroup {
+  readonly ids: ReadonlySet<number>;
+  readonly color: string;
+  readonly dash: readonly number[];
+}
+
+function drawCompareNode(
+  ctx: CanvasRenderingContext2D,
+  state: Pick<RefundDrawState, "nodeById" | "size" | "view">,
+  id: number,
+): void {
+  const node = state.nodeById.get(id);
+  if (node === undefined) {
+    return;
+  }
+  const center = project(state.view, node);
+  const radius = Math.max(
+    COMPARE_MIN_RADIUS,
+    NODE_RADIUS[node.kind] * state.view.scale + COMPARE_RING_GAP,
+  );
+  if (!isOffscreen(center, radius, state.size)) {
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawCompareGroup(
+  ctx: CanvasRenderingContext2D,
+  state: Pick<RefundDrawState, "nodeById" | "size" | "view">,
+  group: CompareRingGroup,
+): void {
+  if (group.ids.size === 0) {
+    return;
+  }
+  ctx.save();
+  ctx.strokeStyle = group.color;
+  ctx.lineWidth = COMPARE_RING_WIDTH;
+  ctx.setLineDash([...group.dash]);
+  for (const id of group.ids) {
+    drawCompareNode(ctx, state, id);
+  }
+  ctx.restore();
+}
+
+/** Highlights nodes differing between the active spec and a compared spec. */
+function drawSpecCompare(
+  ctx: CanvasRenderingContext2D,
+  state: Pick<RefundDrawState, "nodeById" | "size" | "specCompare" | "view">,
+): void {
+  const { specCompare } = state;
+  if (specCompare === undefined) {
+    return;
+  }
+  drawCompareGroup(ctx, state, {
+    color: COMPARE_COLORS.added,
+    dash: COMPARE_ADDED_DASH,
+    ids: specCompare.addedNodes,
+  });
+  drawCompareGroup(ctx, state, {
+    color: COMPARE_COLORS.removed,
+    dash: COMPARE_REMOVED_DASH,
+    ids: specCompare.removedNodes,
+  });
+}
+
+export { COMPARE_COLORS, REFUND_COLOR, drawRefundNodes, drawSpecCompare };
+export type { SpecCompareOverlay };

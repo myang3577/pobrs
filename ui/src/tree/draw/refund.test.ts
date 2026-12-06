@@ -7,7 +7,7 @@
 // Mock canvas context methods are plain functions in tests.
 /* oxlint-disable typescript/no-unsafe-type-assertion */
 
-import { REFUND_COLOR, drawRefundNodes } from "./refund";
+import { COMPARE_COLORS, REFUND_COLOR, drawRefundNodes, drawSpecCompare } from "./refund";
 import type { TreeGraphView, TreeNodeView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 
@@ -41,20 +41,33 @@ function makeCtx(): {
   readonly ctx: CanvasRenderingContext2D;
   readonly arcs: ReturnType<typeof vi.fn<() => void>>;
   readonly strokes: ReturnType<typeof vi.fn<() => void>>;
+  readonly dashes: ReturnType<typeof vi.fn<(segments: readonly number[]) => void>>;
+  readonly strokeColors: string[];
 } {
   const arcs = vi.fn<() => void>();
-  const strokes = vi.fn<() => void>();
+  const strokeColors: string[] = [];
+  const dashes = vi.fn<(segments: readonly number[]) => void>();
   const noop = vi.fn<() => void>();
-  const ctx = {
+  const ctxObj = {
     arc: arcs,
     beginPath: noop,
     lineWidth: 0,
     restore: noop,
     save: noop,
-    stroke: strokes,
+    setLineDash: dashes,
+    stroke: vi.fn<() => void>(),
     strokeStyle: "",
-  } as unknown as CanvasRenderingContext2D;
-  return { arcs, ctx, strokes };
+  };
+  ctxObj.stroke.mockImplementation(() => {
+    strokeColors.push(ctxObj.strokeStyle);
+  });
+  return {
+    arcs,
+    ctx: ctxObj as unknown as CanvasRenderingContext2D,
+    dashes,
+    strokeColors,
+    strokes: ctxObj.stroke,
+  };
 }
 
 describe(drawRefundNodes, () => {
@@ -91,5 +104,30 @@ describe(drawRefundNodes, () => {
     expect(strokes).toHaveBeenCalledTimes(3);
     expect(ctx.strokeStyle).toBe(REFUND_COLOR);
     vi.unstubAllGlobals();
+  });
+
+  it("draws green dashed rings for added nodes and amber rings for removed nodes", () => {
+    const { arcs, ctx, dashes, strokeColors } = makeCtx();
+    drawSpecCompare(ctx, {
+      nodeById,
+      size: base.size,
+      specCompare: { addedNodes: new Set([2]), removedNodes: new Set([3]) },
+      view: base.view,
+    });
+    expect(arcs).toHaveBeenCalledTimes(2);
+    expect(strokeColors).toStrictEqual([COMPARE_COLORS.added, COMPARE_COLORS.removed]);
+    expect(dashes.mock.calls).toStrictEqual([[[5, 3]], [[]]]);
+  });
+
+  it("skips spec compare drawing when overlay is absent or empty", () => {
+    const { arcs, ctx } = makeCtx();
+    drawSpecCompare(ctx, { nodeById, size: base.size, specCompare: undefined, view: base.view });
+    drawSpecCompare(ctx, {
+      nodeById,
+      size: base.size,
+      specCompare: { addedNodes: new Set(), removedNodes: new Set() },
+      view: base.view,
+    });
+    expect(arcs).not.toHaveBeenCalled();
   });
 });
