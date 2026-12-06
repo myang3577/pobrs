@@ -1,6 +1,8 @@
 //! Armour, ailment threshold, and resistance defence wordings (`ModParser.lua:2667-2683`).
 
-use pob_core::mod_db::{Mod, ModTag, ModType, PercentStatTag};
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{Mod, ModTag, ModType, ModValue, PercentStatTag};
 
 use super::ParseResult;
 use super::special::damage_type_name;
@@ -251,7 +253,9 @@ pub(super) fn parse_taken_as(lower: &str) -> Option<ParseResult> {
     })
 }
 
-/// Reads the granted skill damage and duration from the Bloodbarrier modifier.
+/// Reads the Bloodbarrier modifier: the `ExtraSkill` grant, as upstream
+/// (`ModParser.lua:3681-3686`), and the damage and duration of the granted skill. The calculation
+/// reads the skill of a saved `Item:` socket group, so the grant does not add a second skill.
 pub(super) fn parse_bloodbarrier(lower: &str) -> Option<ParseResult> {
     let text = lower.strip_prefix("inflict corrupted blood for ")?;
     let (duration, damage) = text.split_once(" seconds on block, dealing ")?;
@@ -261,6 +265,19 @@ pub(super) fn parse_bloodbarrier(lower: &str) -> Option<ParseResult> {
     };
     Some(ParseResult {
         mods: vec![
+            Mod::new(
+                "ExtraSkill",
+                ModType::List,
+                ModValue::ListEntry(BTreeMap::from([
+                    (
+                        "skillId".to_owned(),
+                        ModValue::Text("BloodbarrierPlayer".to_owned()),
+                    ),
+                    ("level".to_owned(), ModValue::Number(1.0)),
+                    ("noSupports".to_owned(), ModValue::Bool(true)),
+                    ("name".to_owned(), ModValue::Text("Bloodbarrier".to_owned())),
+                ])),
+            ),
             Mod::number("PrimaryDuration", ModType::Base, duration.parse().ok()?)
                 .with_tag(skill.clone()),
             Mod::number("PhysicalDot", ModType::Base, percent.parse().ok()?)

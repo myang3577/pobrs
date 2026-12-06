@@ -2,7 +2,7 @@
 //! (`CalcPerform.lua:1411` and `2195-2216`, `CalcOffence.lua:3482-3512` and `3730-3767`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -11,10 +11,9 @@ use super::super::{PassContext, prepare_skill_setup, skill_cfg, unarmed_weapon};
 use super::mod_mult_full;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
+use crate::calc::skill::SkillSetup;
 use crate::calc::{defence, skill};
 
-/// Base time of a warcry in seconds (`CalcSetup.lua:64`).
-pub(in crate::calc::offence) const WARCRY_CAST_TIME: f64 = 0.8;
 /// Skill types of a skill that no warcry exerts (`CalcOffence.lua:3458`).
 const NEVER_EXERTED_TYPES: [&str; 4] = [
     "NeverExertable",
@@ -22,6 +21,40 @@ const NEVER_EXERTED_TYPES: [&str; 4] = [
     "OtherThingUsesSkill",
     "Retaliation",
 ];
+
+/// `1 / WarcryCastTime` of a warcry scaled by its warcry speed.
+fn base_cast_speed(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    mod_mult_full(db, cfg, &["WarcrySpeed"]) / db.sum(ModType::Base, &["WarcryCastTime"], cfg)
+}
+
+/// Whether a warcry takes no time to use.
+fn is_instant(db: &dyn ModStore, cfg: &EvalConfig, setup: &SkillSetup) -> bool {
+    db.flag(&["InstantWarcry"], cfg) || setup.data.contains_key("SupportedByAutoexertion")
+}
+
+fn cast_time(cast_speed: f64, instant: bool, action_speed: f64, tick_rate: f64) -> f64 {
+    if instant {
+        0.0
+    } else {
+        1.0 / (cast_speed * action_speed).min(tick_rate)
+    }
+}
+
+/// The cast time of a warcry (`calcWarcryCastTime`, `CalcOffence.lua:435-443`).
+pub(in crate::calc::offence) fn warcry_cast_time(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+    action_speed: f64,
+    tick_rate: f64,
+) -> f64 {
+    cast_time(
+        base_cast_speed(db, cfg),
+        is_instant(db, cfg, setup),
+        action_speed,
+        tick_rate,
+    )
+}
 
 /// The timing of an enabled warcry. It does not depend on the attack that it exerts.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,11 +70,12 @@ pub(in crate::calc) struct WarcryTiming {
 impl WarcryTiming {
     /// The cast time of the warcry at an action speed (`calcWarcryCastTime`).
     fn cast_time(&self, ctx: &PassContext<'_>) -> f64 {
-        if self.instant {
-            0.0
-        } else {
-            1.0 / (self.cast_speed * ctx.action_speed).min(ctx.tick_rate)
-        }
+        cast_time(
+            self.cast_speed,
+            self.instant,
+            ctx.action_speed,
+            ctx.tick_rate,
+        )
     }
 
     /// Percent of attacks that the warcry exerts: its exerted attacks per attack rate against its
@@ -117,9 +151,8 @@ fn find_warcry<T>(
             let timing = WarcryTiming {
                 duration,
                 cooldown: compute_cooldown(&db, &cfg, &setup, level_def, tick_rate).unwrap_or(0.0),
-                cast_speed: mod_mult_full(&db, &cfg, &["WarcrySpeed"]) / WARCRY_CAST_TIME,
-                instant: db.flag(&["InstantWarcry"], &cfg)
-                    || setup.data.contains_key("SupportedByAutoexertion"),
+                cast_speed: base_cast_speed(&db, &cfg),
+                instant: is_instant(&db, &cfg, &setup),
                 stored_uses,
             };
             return Some(build(timing, &db, &cfg));
@@ -328,6 +361,40 @@ impl ExertedAttacks {
             );
             out.set("ExertedAttackMaxHitEffect", self.average_damage);
             out.set_flag("ExertedAttackUptimeRatioCalculated", true);
+        }
+    }
+}
+
+/// Copies the warcry `Damage` modifiers to a skill whose stats say that they apply to it
+/// (`CalcOffence.lua:960-967`). It also sets the Corrupted Cry stage multiplier from the
+/// `conditionCorruptingCryStages` config (`ConfigOptions.lua:338-341`).
+pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
+    env: &Env,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+) {
+    if !db.flag(&["WarcryDamageAppliesToSkill"], cfg) {
+        return;
+    }
+    let stacks = env
+        .config
+        .number("conditionCorruptingCryStages")
+        .unwrap_or(10.0);
+    db.state
+        .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
+    let warcry_cfg = EvalConfig {
+        keyword_flags: KeywordFlags::WARCRY,
+        ..EvalConfig::default()
+    };
+    for kind in [ModType::Inc, ModType::More] {
+        for entry in db.tabulate(Some(kind), &["Damage"], &warcry_cfg) {
+            let mut modifier = entry.source_mod;
+            if modifier.keyword_flags.contains(KeywordFlags::WARCRY) {
+                modifier.keyword_flags = KeywordFlags::from_bits(
+                    modifier.keyword_flags.bits() & !KeywordFlags::WARCRY.bits(),
+                );
+                db.add_mod(modifier);
+            }
         }
     }
 }

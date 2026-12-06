@@ -31,6 +31,7 @@ pub(super) struct SkillSummary {
     pub poison_dps: f64,
     /// Caustic ground DPS converted from Poison.
     pub caustic_ground_dps: f64,
+    /// Corrupting Blood DPS of a skill with `dotIsCorruptingBlood`. Full DPS takes the highest.
     pub corrupting_blood_dps: f64,
     /// Generic skill `DoT` DPS (`TotalDot`).
     pub total_dot: f64,

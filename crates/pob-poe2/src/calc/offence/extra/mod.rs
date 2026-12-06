@@ -4,6 +4,7 @@
 mod ailment_chances;
 mod area;
 mod buildup;
+mod hit_time;
 mod projectiles;
 mod skill_dot;
 mod speed_conversions;
@@ -11,11 +12,14 @@ mod spell_hit;
 mod warcry;
 mod weapon;
 
+pub(super) use hit_time::{HitTimingInput, apply_channel_hit_time, hit_rate, hit_timing};
 pub(super) use skill_dot::{SkillDot, generic_skill_dot};
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
-pub(super) use warcry::{ExertedAttacks, WARCRY_CAST_TIME, exerted_attacks};
+pub(super) use warcry::{
+    ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, warcry_cast_time,
+};
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::weapon_disabled;
 

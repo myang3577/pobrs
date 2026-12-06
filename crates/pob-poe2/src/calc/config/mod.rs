@@ -17,6 +17,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, Mod
 use pob_data_gen::constants::GameConstantsBundle;
 
 pub(super) use self::charges::calculate as calculate_charges;
+pub(in crate::calc) use self::enemy::DEFAULT_ENEMY_DISTANCE;
 pub(super) use self::enemy::shock_stack_count;
 pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
 pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};

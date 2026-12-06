@@ -26,7 +26,10 @@ use crate::mod_parser::with_requirement_types;
 
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
 pub(super) use self::extra::{Warcries, warcries};
-use self::extra::{apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage};
+use self::extra::{
+    apply_cast_speed_to_projectile_speed, apply_channel_hit_time, apply_corrupted_cry_mods,
+    apply_projectile_speed_to_bow_damage,
+};
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
@@ -80,9 +83,10 @@ fn prepare_skill_setup<'a>(
         setup.data.insert("totemLevel".to_owned(), level);
     }
     setup.apply_scalars(&base_db);
+    apply_channel_hit_time(&main.skill.id, &mut setup);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
-    full_dps::apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
+    apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }

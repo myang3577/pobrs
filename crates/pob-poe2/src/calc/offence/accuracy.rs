@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
+use super::super::config::DEFAULT_ENEMY_DISTANCE;
 use super::super::setup::Env;
 
 /// Hit chance evaluation outputs for one weapon/spell pass.
@@ -62,7 +63,7 @@ pub(super) fn attack_hit_chance(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) 
             .multipliers
             .get("enemyDistance")
             .copied()
-            .unwrap_or(20.0);
+            .unwrap_or(DEFAULT_ENEMY_DISTANCE);
         let start = env.misc("AccuracyFalloffStart", 20.0);
         let end = env.misc("AccuracyFalloffEnd", 90.0);
         let dist_clamped = dist.clamp(start, end);
