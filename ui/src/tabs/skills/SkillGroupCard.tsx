@@ -13,6 +13,7 @@ import type {
   GemOption,
   SkillGroupView,
   UpdateGemInput,
+  UpdateSkillGroupInput,
 } from "../../backend/types";
 import { AddGemForm } from "./AddGemForm";
 import type { GameList } from "../use-game-list";
@@ -20,6 +21,7 @@ import { GemRow } from "./GemRow";
 import { ImbuedSupportField } from "./ImbuedSupportField";
 import type { JSX } from "react";
 import type { SetGemSkillPart } from "./GemRow";
+import { SkillGroupControls } from "./controls/SkillGroupControls";
 import { statusBadge } from "../../status-badge";
 import { withKeys } from "../with-keys";
 
@@ -42,6 +44,7 @@ interface SkillGroupCardProps {
     imbuedSupport: string | null,
   ) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
+  readonly onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
@@ -60,6 +63,7 @@ function SkillGroupCard({
   onSetFullDps,
   onSetImbuedSupport,
   onRemoveGroup,
+  onUpdateGroup,
   onAddGem,
   onRemoveGem,
   onUpdateGem,
@@ -107,7 +111,15 @@ function SkillGroupCard({
           </button>
         </div>
       </div>
-      <p className="muted">Slot: {group.slot ?? "None"}</p>
+      <SkillGroupControls
+        key={`label:${group.label ?? ""}`}
+        group={group}
+        groupIndex={groupIndex}
+        groupTitle={title}
+        game={game}
+        gemCatalog={gems.items}
+        onUpdateGroup={onUpdateGroup}
+      />
       {game === "poe1" && group.slot !== null && group.source === null && (
         <ImbuedSupportField
           groupIndex={groupIndex}

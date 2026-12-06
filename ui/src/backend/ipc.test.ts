@@ -46,9 +46,11 @@ const VALID_IMPORT = {
 const VALID_SKILL_GROUP = {
   enabled: true,
   gems: [],
+  group_count: null,
   imbued_support: null,
   include_in_full_dps: false,
   label: null,
+  main_active_skill: 1,
   slot: null,
   source: null,
 };
@@ -298,8 +300,8 @@ describe("ipc client", () => {
       ["add_skill_group", { label: "Aura", slot: "Helmet" }],
       ["remove_skill_group", { groupIndex: 1 }],
       ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
-      ["update_gem", { gemIndex: 1, groupIndex: 0, level: 21 }],
-      ["update_gem", { gemIndex: 1, groupIndex: 0, quality: 10 }],
+      ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { level: 21 } }],
+      ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { quality: 10 } }],
       ["set_gem_skill_part", { gemIndex: 1, groupIndex: 0, skillPart: 2 }],
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
       ["set_imbued_support", { groupIndex: 0, imbuedSupport: "Arrogance" }],
@@ -508,7 +510,9 @@ describe("ipc client", () => {
       name_spec: "Tornado Shot",
       part_count: 3,
       quality: 0,
+      skill_mine_count: null,
       skill_part: 2,
+      skill_stage_count: null,
     };
     invoke.mockResolvedValueOnce(viewWithGem(gem));
     const view = await client.getBuildView();

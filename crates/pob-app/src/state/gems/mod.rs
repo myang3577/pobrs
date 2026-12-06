@@ -1,0 +1,181 @@
+//! Gem list and skill/gem calculation edits.
+
+mod edits;
+#[cfg(test)]
+mod edits_tests;
+#[cfg(test)]
+mod tests;
+
+pub use edits::{GemUpdate, PatchField, SkillGroupUpdate};
+
+use pob_core::Game;
+use pob_core::build_xml::GemSpec;
+use pob_data_gen::game_data::{GameDataBundle, GemDef};
+use serde::{Deserialize, Serialize};
+
+use super::AppState;
+use super::edit::{active_skill_set_ref, not_found, skill_group_mut};
+use crate::AppError;
+
+/// Highest gem level that the gem forms accept.
+const MAX_FORM_LEVEL: u32 = 40;
+
+/// A gem that a user can pick to add to a skill group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GemOption {
+    /// Display name, for example `Fireball`. It is the name that the add gem command takes.
+    pub name: String,
+    /// Upstream gem id. Gems can share a name, so the add gem command resolves the gem by id.
+    pub gem_id: String,
+    /// Id of the skill that the gem grants.
+    pub skill_id: String,
+    /// True for support gems.
+    pub is_support: bool,
+    /// Gem color from the highest attribute requirement: `str`, `dex`, `int`, or `none` when
+    /// there is no highest requirement.
+    pub color: String,
+    /// Level that a new gem starts with: the natural maximum level, within the form limits.
+    pub default_level: u32,
+    /// Sorted gem tags.
+    pub tags: Vec<String>,
+}
+
+/// The gem that the user picked, by name and optional ids.
+#[derive(Debug, Clone, Copy)]
+pub struct GemPick<'a> {
+    /// Display name of the gem.
+    pub name: &'a str,
+    /// Upstream gem id from the gem browser.
+    pub gem_id: Option<&'a str>,
+    /// Id of the granted skill from the gem browser.
+    pub skill_id: Option<&'a str>,
+}
+
+impl<'a> GemPick<'a> {
+    /// A pick by name only.
+    #[must_use]
+    pub const fn named(name: &'a str) -> Self {
+        Self {
+            name,
+            gem_id: None,
+            skill_id: None,
+        }
+    }
+}
+
+/// Returns the gem color of the attribute requirement weights.
+fn gem_color(def: &GemDef) -> &'static str {
+    let (str, dex, int) = (def.req_str, def.req_dex, def.req_int);
+    if str > dex && str > int {
+        "str"
+    } else if dex > str && dex > int {
+        "dex"
+    } else if int > str && int > dex {
+        "int"
+    } else {
+        "none"
+    }
+}
+
+impl GemOption {
+    fn from_def(def: &GemDef) -> Self {
+        Self {
+            name: def.name.clone(),
+            gem_id: def.id.clone(),
+            skill_id: def.granted_effect_id.clone(),
+            is_support: def.is_support,
+            color: gem_color(def).to_owned(),
+            default_level: def.natural_max_level.clamp(1, MAX_FORM_LEVEL),
+            tags: def.tags.clone(),
+        }
+    }
+}
+
+/// The number of parts of the skill that a gem grants. Zero when the skill has no parts or the
+/// skill is not in the game data.
+#[must_use]
+pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
+    gem.skill_id
+        .as_deref()
+        .and_then(|id| data.skill_by_id(id))
+        .or_else(|| {
+            let gem_def = gem
+                .gem_id
+                .as_deref()
+                .and_then(|id| data.gem_by_id(id))
+                .or_else(|| data.gem_by_name(&gem.name_spec))?;
+            data.skill_for_gem(gem_def)
+        })
+        .map_or(0, |skill| skill.part_count)
+}
+
+impl AppState {
+    /// Lists the gems of a game, sorted by name, then active before support, then skill id.
+    /// Gems with the same name and kind appear once. The list is empty when no data of the game
+    /// is loaded.
+    #[must_use]
+    pub fn list_gems(&self, game: Game) -> Vec<GemOption> {
+        let Some(bundle) = self.bundle(game) else {
+            return Vec::new();
+        };
+        let mut options: Vec<GemOption> =
+            bundle.data.gems.iter().map(GemOption::from_def).collect();
+        options.sort_by(|a, b| {
+            (&a.name, a.is_support, &a.skill_id).cmp(&(&b.name, b.is_support, &b.skill_id))
+        });
+        options.dedup_by(|b, a| a.name == b.name && a.is_support == b.is_support);
+        options
+    }
+
+    /// Sets the skill part of a gem of a skill group of the active skill set. Parts are 1-based.
+    /// The part is limited to `1..=max(part count, 1)` of the skill when the game data is loaded.
+    /// A skill without parts accepts part 1 only.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the part is zero or more than the part count of
+    /// the skill, or the group or gem does not exist.
+    pub fn set_gem_skill_part(
+        &mut self,
+        group_index: usize,
+        gem_index: usize,
+        skill_part: u32,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            let gem = active_skill_set_ref(doc)
+                .and_then(|set| set.groups.get(group_index))
+                .and_then(|group| group.gems.get(gem_index))
+                .ok_or_else(|| {
+                    not_found(format_args!("gem {gem_index} of skill group {group_index}"))
+                })?;
+            let max_part = state
+                .bundle(doc.game)
+                .map(|bundle| gem_part_count(&bundle.data, gem).max(1));
+            if skill_part == 0 || max_part.is_some_and(|max| skill_part > max) {
+                return Err(AppError::InvalidInput(format!(
+                    "skill part {skill_part} is not in 1..={}",
+                    max_part.unwrap_or(skill_part)
+                )));
+            }
+            let group = skill_group_mut(state.active_build_mut()?, group_index)?;
+            group.gems[gem_index].skill_part = Some(skill_part);
+            Ok(())
+        })
+    }
+
+    /// The `(gem id, skill id)` of a gem. The gem id wins, then the skill id, then the name,
+    /// because two gems can share one name, such as an active and a support gem.
+    pub(super) fn resolve_gem(&self, game: Game, pick: &GemPick<'_>) -> Option<(String, String)> {
+        let data = &self.bundle(game)?.data;
+        let def = pick
+            .gem_id
+            .and_then(|id| data.gem_by_id(id))
+            .or_else(|| {
+                let id = pick.skill_id?;
+                data.gems.iter().find(|gem| gem.granted_effect_id == id)
+            })
+            .or_else(|| data.gem_by_name(pick.name))?;
+        Some((def.id.clone(), def.granted_effect_id.clone()))
+    }
+}

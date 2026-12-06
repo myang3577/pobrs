@@ -9,7 +9,8 @@
 
 import type { JSX, SyntheticEvent } from "react";
 import type { Game } from "../../backend/types";
-import { slotsForGame } from "../../header/game-metadata";
+import { SlotSelect } from "../items/SlotSelect";
+import { socketableSlotsForGame } from "../../header/game-metadata";
 import { useState } from "react";
 
 interface AddSkillGroupFormProps {
@@ -37,7 +38,7 @@ function resolveOptionalSlot(slots: readonly string[], current: string): string 
 function AddSkillGroupForm({ game, canEdit, onAddGroup }: AddSkillGroupFormProps): JSX.Element {
   const [label, setLabel] = useState("");
   const [slot, setSlot] = useState("");
-  const slots = slotsForGame(game);
+  const slots = socketableSlotsForGame(game);
   const effectiveSlot = resolveOptionalSlot(slots, slot);
 
   async function handleSubmit(event: SyntheticEvent): Promise<void> {
@@ -71,24 +72,15 @@ function AddSkillGroupForm({ game, canEdit, onAddGroup }: AddSkillGroupFormProps
           }}
         />
       </label>
-      <label>
-        Socket slot
-        <select
-          aria-label="New group slot"
-          value={effectiveSlot}
-          disabled={!canEdit}
-          onChange={(event) => {
-            setSlot(event.target.value);
-          }}
-        >
-          <option value="">None</option>
-          {slots.map((entry) => (
-            <option key={entry} value={entry}>
-              {entry}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SlotSelect
+        label="Socket slot"
+        ariaLabel="New group slot"
+        emptyLabel="None"
+        value={effectiveSlot}
+        slots={slots}
+        disabled={!canEdit}
+        onChange={setSlot}
+      />
       <button type="submit" disabled={!canEdit}>
         + Add Skill Group
       </button>

@@ -11,21 +11,36 @@ interface SlotSelectProps {
   readonly value: string;
   readonly disabled: boolean;
   readonly onChange: (slot: string) => void;
+  readonly label?: string;
+  readonly ariaLabel?: string;
+  readonly className?: string;
+  /** When set, prepends an empty-value option with this label (for example `"None"`). */
+  readonly emptyLabel?: string;
 }
 
-/** The equipment slot to equip an item into. */
-function SlotSelect({ slots, value, disabled, onChange }: SlotSelectProps): JSX.Element {
+/** Equipment slot selector shared by item and skill group forms. */
+function SlotSelect({
+  slots,
+  value,
+  disabled,
+  onChange,
+  label = "Slot",
+  ariaLabel = "Item slot",
+  className,
+  emptyLabel,
+}: SlotSelectProps): JSX.Element {
   return (
-    <label>
-      Slot
+    <label className={className}>
+      {label}{" "}
       <select
-        aria-label="Item slot"
+        aria-label={ariaLabel}
         value={value}
         disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value);
         }}
       >
+        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
         {slots.map((entry) => (
           <option key={entry} value={entry}>
             {entry}

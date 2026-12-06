@@ -182,8 +182,10 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     skills: [
       {
         enabled: true,
+        group_count: null,
         imbued_support: null,
         include_in_full_dps: false,
+        main_active_skill: 1,
         slot: "Weapon 1",
         source: null,
         label: "Main",
@@ -194,7 +196,9 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
             quality: 20,
             enabled: true,
             count: 1,
+            skill_mine_count: null,
             skill_part: null,
+            skill_stage_count: null,
             part_count: 0,
           },
           {
@@ -203,7 +207,9 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
             quality: 0,
             enabled: false,
             count: 1,
+            skill_mine_count: null,
             skill_part: null,
+            skill_stage_count: null,
             part_count: 0,
           },
         ],

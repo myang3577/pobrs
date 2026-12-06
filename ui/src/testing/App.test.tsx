@@ -123,7 +123,7 @@ describe("workbench", () => {
 
     openTab("Skills");
     expect(screen.getByText("Melee Physical Damage")).toBeInstanceOf(HTMLElement);
-    expect(screen.getByText("Slot: Weapon 1")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByLabelText<HTMLSelectElement>("Slot of Main").value).toBe("Weapon 1");
     openTab("Items");
     expect(screen.getByLabelText("Item text").textContent).toContain("+10 to Strength");
     openTab("Config");

@@ -36,7 +36,9 @@ const UNSET_LEVEL_GEM: GemView = {
   name_spec: "Frostblink",
   part_count: 0,
   quality: 0,
+  skill_mine_count: null,
   skill_part: null,
+  skill_stage_count: null,
 };
 
 function renderPreset(boss: string | undefined): HTMLSelectElement {
@@ -194,9 +196,11 @@ describe("gem and item editing", () => {
           ...base.skills[0],
           enabled: true,
           gems: [UNSET_LEVEL_GEM],
+          group_count: null,
           imbued_support: null,
           include_in_full_dps: false,
           label: null,
+          main_active_skill: 1,
           slot: null,
           source: null,
         },

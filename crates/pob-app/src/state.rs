@@ -28,7 +28,7 @@ mod sets;
 mod sets_tests;
 
 pub use base_items::{BaseItemOption, UniqueItemOption};
-pub use gems::{GemOption, GemPick, gem_part_count};
+pub use gems::{GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate, gem_part_count};
 use history::History;
 pub use jewels::is_jewel_text;
 

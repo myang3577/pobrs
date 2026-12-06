@@ -25,7 +25,9 @@ const TORNADO: GemView = {
   name_spec: "Tornado Shot",
   part_count: 3,
   quality: 0,
+  skill_mine_count: null,
   skill_part: null,
+  skill_stage_count: null,
 };
 
 function renderRow(gem: Readonly<GemView>): ReturnType<typeof vi.fn<() => Promise<boolean>>> {

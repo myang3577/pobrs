@@ -17,9 +17,11 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
   return {
     enabled: true,
     gems: [],
+    group_count: null,
     imbued_support: imbuedSupport,
     include_in_full_dps: false,
     label: null,
+    main_active_skill: 1,
     slot,
     source: null,
   };
@@ -93,6 +95,7 @@ function renderCard(view: SkillGroupView): void {
       onSetFullDps={action}
       onSetImbuedSupport={action}
       onRemoveGroup={action}
+      onUpdateGroup={action}
       onAddGem={action}
       onRemoveGem={action}
       onUpdateGem={action}

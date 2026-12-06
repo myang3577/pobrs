@@ -110,7 +110,9 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
     name_spec: expectString(obj, "name_spec", command),
     part_count: expectNumber(obj, "part_count", command),
     quality: expectNullableNumber(obj, "quality", command),
+    skill_mine_count: expectNullableNumber(obj, "skill_mine_count", command),
     skill_part: expectNullableNumber(obj, "skill_part", command),
+    skill_stage_count: expectNullableNumber(obj, "skill_stage_count", command),
   };
 }
 
@@ -122,9 +124,11 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
   return {
     enabled: expectBoolean(obj, "enabled", command),
     gems,
+    group_count: expectNullableNumber(obj, "group_count", command),
     imbued_support: expectNullableString(obj, "imbued_support", command),
     include_in_full_dps: expectBoolean(obj, "include_in_full_dps", command),
     label: expectNullableString(obj, "label", command),
+    main_active_skill: expectNumber(obj, "main_active_skill", command),
     slot: expectNullableString(obj, "slot", command),
     source: expectNullableString(obj, "source", command),
   };

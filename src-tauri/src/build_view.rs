@@ -33,6 +33,10 @@ pub struct GemView {
     /// Number of parts of the skill that the gem grants. Zero when the skill has no parts or the
     /// game data is not loaded.
     pub part_count: u32,
+    /// Active mine count (`skillMineCount`).
+    pub skill_mine_count: Option<u32>,
+    /// Active stage count for multi-stage skills (`skillStageCount`).
+    pub skill_stage_count: Option<u32>,
 }
 
 /// A skill group of the active skill set.
@@ -51,6 +55,10 @@ pub struct SkillGroupView {
     /// Source of a generated group, for example `Item:10:Name`. Item groups cannot have an imbued
     /// support.
     pub source: Option<String>,
+    /// Socket-group skill count override (`groupCount`).
+    pub group_count: Option<u32>,
+    /// 1-based index of the main active skill in the group.
+    pub main_active_skill: u32,
     /// Gems in file order.
     pub gems: Vec<GemView>,
 }
@@ -173,6 +181,8 @@ fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
         count: gem.count,
         skill_part: gem.skill_part,
         part_count: data.map_or(0, |data| gem_part_count(data, gem)),
+        skill_mine_count: gem.skill_mine_count,
+        skill_stage_count: gem.skill_stage_count,
     }
 }
 
@@ -184,6 +194,8 @@ fn skill_group_view(group: &SkillGroup, data: Option<&GameDataBundle>) -> SkillG
         label: group.label.clone(),
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
+        group_count: group.group_count,
+        main_active_skill: group.main_active_skill,
         gems: group.gems.iter().map(|gem| gem_view(gem, data)).collect(),
     }
 }
