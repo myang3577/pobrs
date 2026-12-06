@@ -1,7 +1,7 @@
 //! Quality of gems in sockets of a matching colour (`getMatchingSocketQuality`,
 //! `CalcSetup.lua:19-31`).
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 
@@ -72,7 +72,7 @@ pub(in crate::calc) fn bonus(
     if !sockets.is_empty() && db.flag(&["SocketAlwaysMatches"], &cfg) {
         return MATCHING_SOCKET_QUALITY;
     }
-    let Some(color) = gem_for(data, spec).and_then(gem_color) else {
+    let Some(color) = super::gems::resolve_gem(data, spec).and_then(gem_color) else {
         return 0;
     };
     let socket = sockets.get(socket_offset(doc, group) + gem_index);
@@ -81,12 +81,4 @@ pub(in crate::calc) fn bonus(
     } else {
         0
     }
-}
-
-/// Gem definition of a gem spec.
-fn gem_for<'a>(data: &'a GameDataBundle, spec: &GemSpec) -> Option<&'a GemDef> {
-    spec.gem_id
-        .as_deref()
-        .and_then(|id| data.gem_by_id(id))
-        .or_else(|| data.gem_by_name(&spec.name_spec))
 }

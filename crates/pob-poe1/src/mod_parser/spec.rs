@@ -22,6 +22,8 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const ATTACK: u32 = 1;
     /// Spell skills.
     pub(in crate::mod_parser) const SPELL: u32 = 2;
+    /// Projectile skills.
+    pub(in crate::mod_parser) const PROJECTILE: u32 = 3;
     /// Triggered skills.
     pub(in crate::mod_parser) const TRIGGERED: u32 = 37;
     /// Aura skills.

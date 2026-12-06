@@ -53,7 +53,6 @@ fn reserve_one(
 pub(super) fn reservation(
     gem: &GemEffect<'_>,
     types: &BTreeSet<String>,
-    supports: &[GemEffect<'_>],
     skill_db: &dyn ModStore,
     cfg: &EvalConfig,
 ) -> [Reserved; 2] {
@@ -63,12 +62,7 @@ pub(super) fn reservation(
     if types.contains("ReservationBecomesCost") || types.contains("ZeroReservation") {
         return [Reserved::default(); 2];
     }
-    let support_mult = supports
-        .iter()
-        .filter_map(|s| s.level_def()?.mana_multiplier)
-        .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
-    let db_mult = skill_db.more(&["SupportManaMultiplier"], cfg);
-    let multiplier = support_cost_multiplier(support_mult * db_mult);
+    let multiplier = support_cost_multiplier(skill_db.more(&["SupportManaMultiplier"], cfg));
     // `SkillData` overrides the gem level, even with 0 (Eternal Blessing).
     let get = |key: &str| {
         skill_data_num(skill_db, cfg, key)
@@ -125,7 +119,6 @@ pub(in crate::calc) fn compute_skill_reservation(
     skill_db: &mut ModDB<'_>,
     active: &GemEffect<'_>,
     effective_types: &BTreeSet<String>,
-    linked: &[GemEffect<'_>],
     cfg: &EvalConfig,
     stats: &BTreeMap<String, f64>,
     max_pools: [f64; 2],
@@ -134,7 +127,7 @@ pub(in crate::calc) fn compute_skill_reservation(
     let no_res_stat =
         has_stat("base_skill_no_reservation") || has_stat("aura_skill_no_reservation");
     let skill_reserved = if effective_types.contains("HasReservation") && !no_res_stat {
-        reservation(active, effective_types, linked, skill_db, cfg)
+        reservation(active, effective_types, skill_db, cfg)
     } else {
         [Reserved::default(); 2]
     };

@@ -88,3 +88,53 @@ fn life_cost_scales_added_chaos_damage_when_affordable() -> TestResult {
     assert!((out.stat("ChaosMaxBase") - (cost * 0.5).floor()).abs() < 1e-9);
     Ok(())
 }
+
+#[test]
+fn support_mana_multiplier_floors_store_product_before_cost_floor() -> TestResult {
+    use std::fmt::Write;
+
+    let mut bundle = data()?;
+    let mut active = crate::calc::skill_fixtures::empty_skill("CostSkill", false, &["Attack"], &[]);
+    active["levels"][0]["cost"] = serde_json::json!({"Mana": 11.0});
+    bundle.gems.push(serde_json::from_value(
+        crate::calc::fixtures::make_gem_def("CostSkill", false),
+    )?);
+    bundle.skills.push(serde_json::from_value(active)?);
+    let mut gems_xml = String::from(
+        r#"<Gem nameSpec="CostSkill" skillId="CostSkill" level="1" quality="0" enabled="true" count="1"/>"#,
+    );
+    // Product 1.20 * 1.50 * 1.30 * 1.20 * 1.50 * 1.50 = 6.317999999999999 in f64:
+    // high-precision store floor gives 6.3179, then 11 * 6.3179 = 69.4969.
+    for (idx, mult) in [20.0, 50.0, 30.0, 20.0, 50.0, 50.0].into_iter().enumerate() {
+        let id = format!("CostSupport{idx}");
+        let mut support = crate::calc::skill_fixtures::empty_skill(&id, true, &[], &["Attack"]);
+        support["levels"][0]["mana_multiplier"] = serde_json::json!(mult);
+        bundle.gems.push(serde_json::from_value(
+            crate::calc::fixtures::make_gem_def(&id, true),
+        )?);
+        bundle.skills.push(serde_json::from_value(support)?);
+        let _ = write!(
+            gems_xml,
+            r#"<Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="true" count="1"/>"#
+        );
+    }
+    let bundle: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let group = format!(r#"<Skill enabled="true" mainActiveSkill="1" slot="">{gems_xml}</Skill>"#);
+    let out = eval_bundle(
+        &Spec {
+            groups: &group,
+            ..Spec::default()
+        },
+        &[START_NODE],
+        &bundle,
+        true,
+    )?;
+    assert!(
+        (out.stat("ManaCostRaw") - 69.4969).abs() < 1e-9,
+        "got {}",
+        out.stat("ManaCostRaw")
+    );
+    assert_eq!(out.stat("ManaCost"), 69.0);
+    Ok(())
+}

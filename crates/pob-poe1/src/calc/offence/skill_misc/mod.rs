@@ -306,7 +306,7 @@ fn calc_aura_and_reservation(
         out.set("AuraEffectMod", modifier(db, cfg, names));
     }
     if skill.has_type("HasReservation") && !skill.has_type("ReservationBecomesCost") {
-        let support_mult = skill.support_mana_multiplier(db, cfg);
+        let support_mult = MainSkill::support_mana_multiplier(db, cfg);
         for pool in ["Life", "Mana"] {
             let val = reservation_mod_for(db, cfg, pool, support_mult);
             out.set(&format!("{pool}ReservedMod"), val);

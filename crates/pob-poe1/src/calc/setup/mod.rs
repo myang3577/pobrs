@@ -3,6 +3,7 @@
 pub(super) mod boss_skill;
 mod config_mods;
 mod enemy_config;
+mod full_dps_store;
 mod items;
 mod radius;
 mod radius_funcs;
@@ -39,9 +40,14 @@ use items as setup_items;
 use radius::RadiusJewels;
 use timeless::Conquests;
 
+pub(super) use full_dps_store::FullDpsPlayerStore;
+
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
     pub(super) db: ModDB<'static>,
+    /// Setup-cached player modifiers (`CalcSetup.lua:602-699`), kept with empty state so the Full
+    /// DPS pass can layer runtime modifiers on top of it as a separate `MORE` rounding boundary.
+    pub(super) cached_db: ModDB<'static>,
     pub(super) enemy_db: ModDB<'static>,
     pub(super) config: Config,
     pub(super) enemy_level: u32,
@@ -61,6 +67,11 @@ impl Env<'_> {
     /// Returns the item in a slot.
     pub(super) fn item(&self, slot: &str) -> Option<&SlotItem> {
         self.gear.iter().find(|item| item.slot == slot)
+    }
+
+    /// Returns a two-layer player modifier view for the Full DPS (`CALCULATOR`) pass.
+    pub(super) fn full_dps_player_store(&self) -> FullDpsPlayerStore<'_> {
+        FullDpsPlayerStore::new(&self.db, &self.cached_db)
     }
 }
 
@@ -419,6 +430,47 @@ fn adorned_jewel_effect(item_entries: &[(SlotItem, ParsedItem, Vec<Mod>)]) -> f6
         .sum()
 }
 
+/// Builds the setup-cached player modifier prefix (`CalcSetup.lua:602-699`): base constants,
+/// bandit, pantheons, custom modifiers, and config inputs.
+fn build_cached_player_db(
+    doc: &BuildDocument,
+    class: &TreeClass,
+    level: u32,
+    config: &Config,
+    constants: Option<&GameConstantsBundle>,
+    enemy_db: &mut ModDB<'_>,
+) -> ModDB<'static> {
+    let mut cached = ModDB::new();
+    // Keep 4-digit flooring for `SupportManaMultiplier` even when constants are omitted in tests.
+    cached
+        .state
+        .set_high_precision_mod("SupportManaMultiplier", ModType::More, 4);
+    if let Some(bundle) = constants {
+        // Unknown mod types in the bundle only lose precision, so a failure is not fatal.
+        let _ = bundle.register_high_precision_mods(&mut cached.state);
+    }
+    constants::seed(
+        &mut cached,
+        [class.base_str, class.base_dex, class.base_int],
+        level,
+        config,
+    );
+    let bandit = config
+        .text("bandit")
+        .or(doc.meta.bandit.as_deref())
+        .unwrap_or("None");
+    constants::add_bandit(&mut cached, bandit);
+    constants::add_pantheons(
+        &mut cached,
+        config,
+        doc.meta.pantheon_major_god.as_deref(),
+        doc.meta.pantheon_minor_god.as_deref(),
+    );
+    add_custom_mods(&mut cached, config);
+    apply_config(&mut cached, enemy_db, config);
+    cached
+}
+
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -433,30 +485,13 @@ pub(super) fn build_env<'a>(
     let class = find_class(tree, spec, doc)?;
     let level = doc.meta.level.clamp(1, 100);
     let config = Config::from_document(doc);
-    let mut db = ModDB::new();
     let mut enemy_db = ModDB::new();
     enemy_config::add_condition_effects(&mut enemy_db);
-    if let Some(bundle) = constants {
-        // Unknown mod types in the bundle only lose precision, so a failure is not fatal.
-        let _ = bundle.register_high_precision_mods(&mut db.state);
-    }
-    constants::seed(
-        &mut db,
-        [class.base_str, class.base_dex, class.base_int],
-        level,
-        &config,
-    );
-    let bandit = config
-        .text("bandit")
-        .or(doc.meta.bandit.as_deref())
-        .unwrap_or("None");
-    constants::add_bandit(&mut db, bandit);
-    constants::add_pantheons(
-        &mut db,
-        &config,
-        doc.meta.pantheon_major_god.as_deref(),
-        doc.meta.pantheon_minor_god.as_deref(),
-    );
+    let mut cached_db =
+        build_cached_player_db(doc, class, level, &config, constants, &mut enemy_db);
+    let mut db = ModDB::new();
+    db.state = std::mem::take(&mut cached_db.state);
+    db.add_db(&cached_db);
     let options = ParseOptions {
         bases: gear::item_bases(data),
         ..ParseOptions::default()
@@ -497,8 +532,6 @@ pub(super) fn build_env<'a>(
         items.push(slot_item);
     }
     weapon_conditions::apply(&mut db, &items);
-    add_custom_mods(&mut db, &config);
-    apply_config(&mut db, &mut enemy_db, &config);
     let enemy_level = enemy::level(&config, level, constants);
     add_pinnacle_boss(&mut db, constants, &config);
     config_mods::add_infinite_warcry_power(&mut db);
@@ -506,6 +539,7 @@ pub(super) fn build_env<'a>(
     let enemy = boss_skill::setup(&mut db, &mut enemy_db, &config, enemy_level, constants);
     Ok(Env {
         db,
+        cached_db,
         enemy_db,
         config,
         enemy_level,

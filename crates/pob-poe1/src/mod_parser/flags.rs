@@ -127,6 +127,7 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("with chaos damage").tags(&[TagSpec::Cond("ChaosHasDamage")]),
     F::flag("with ailments").flags(AILMENT),
     F::flag("for ailments").flags(AILMENT),
+    F::flag("for poison").keywords(KeywordFlags::POISON.bits() | KeywordFlags::MATCH_ALL.bits()),
     F::flag("warcry").keywords(KW_WARCRY),
     F::flag("against you").aura(AuraWrap::EnemyModifier),
     F::flag("area").flags(AREA),

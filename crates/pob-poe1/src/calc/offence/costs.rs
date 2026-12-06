@@ -228,7 +228,7 @@ pub(super) fn calculate(
 ) {
     let ctx = Ctx { db, cfg };
     if !ctx.flag("HasNoCost") {
-        let support_mult = skill.support_mana_multiplier(db, cfg);
+        let support_mult = MainSkill::support_mana_multiplier(db, cfg);
         let hybrid_life = ctx.sum(&["HybridManaAndLifeCost_Life"]) / 100.0;
         let costs = ctx.base_costs(skill, support_mult);
         for (r, c) in ORDER.iter().zip(&costs) {

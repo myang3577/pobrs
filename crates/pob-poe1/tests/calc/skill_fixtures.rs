@@ -73,3 +73,33 @@ pub(in crate::calc) fn bundle_with_types(
     }
     Ok(bundle)
 }
+
+/// Adds a `Divine Life Flask` base item (2400 base life) to `bundle`.
+pub(in crate::calc) fn add_divine_life_flask(
+    bundle: &mut GameDataBundle,
+) -> Result<(), serde_json::Error> {
+    let mut flask_base = crate::base_json("Divine Life Flask", "Flask", &Value::Null, &Value::Null);
+    flask_base["flask"] = json!({
+        "life": 2400.0,
+        "mana": 0.0,
+        "duration": 3.5,
+        "charges_used": 15.0,
+        "charges_max": 45.0,
+        "buff": []
+    });
+    bundle.bases.push(serde_json::from_value(flask_base)?);
+    Ok(())
+}
+
+/// Minimal single-level skill or support with empty stat sets.
+pub(in crate::calc) fn empty_skill(
+    id: &str,
+    is_support: bool,
+    skill_types: &[&str],
+    require_skill_types: &[&str],
+) -> Value {
+    let mut skill = test_attack_skill(id, skill_types, &[], &[]);
+    skill["is_support"] = json!(is_support);
+    skill["require_skill_types"] = json!(require_skill_types);
+    skill
+}

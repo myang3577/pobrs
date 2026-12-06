@@ -35,14 +35,22 @@ pub(in crate::calc) struct ActiveFlaskRecovery {
     recovery: FlaskRecovery,
 }
 
+/// Pre-condition flask charge generation snapshot (`CalcPerform.lua:1653-1674`).
+#[derive(Clone, Copy, Default)]
+pub(in crate::calc) struct FlaskChargeGen {
+    pub(in crate::calc) total: f64,
+    pub(in crate::calc) life: f64,
+    pub(in crate::calc) mana: f64,
+    pub(in crate::calc) utility: f64,
+}
+
 /// Pre-buff flask globals, active recovery flasks, and active tinctures
-/// (`CalcPerform.lua:1642, 1650-1651, 1910-1912, 3219`).
+/// (`CalcPerform.lua:1642, 1650-1651, 1653-1674, 1910-1912, 3219`).
 pub(in crate::calc) struct PendingFlaskRecoveries {
     player_inc: f64,
     duration_inc: f64,
     total_rate_inc: f64,
-    /// Active flasks excluding tinctures (`CalcSetup.lua:1061-1083`, `CalcPerform.lua:1657`).
-    pub(in crate::calc) active_flask_count: usize,
+    pub(in crate::calc) charge_gen: FlaskChargeGen,
     flasks: Vec<ActiveFlaskRecovery>,
     tinctures: PendingTinctures,
 }
@@ -330,6 +338,24 @@ fn resolve_active_flasks(db: &ModDB<'_>, pending: &[PendingFlask]) -> Vec<bool> 
     active
 }
 
+fn snapshot_charge_gen(
+    db: &ModDB<'_>,
+    active_flask_count: usize,
+    cfg: &EvalConfig,
+) -> FlaskChargeGen {
+    let base = |name: &str| db.sum(ModType::Base, &[name], cfg);
+    let empty = 5_usize.saturating_sub(active_flask_count);
+    let per_empty =
+        base("FlaskChargesGeneratedPerEmptyFlask") * f64::from(u32::try_from(empty).unwrap_or(5));
+    let total = base("FlaskChargesGenerated") + per_empty;
+    FlaskChargeGen {
+        total,
+        life: total + base("LifeFlaskChargesGenerated"),
+        mana: total + base("ManaFlaskChargesGenerated"),
+        utility: total + base("UtilityFlaskChargesGenerated"),
+    }
+}
+
 fn set_active_conditions(db: &mut ModDB<'_>, pending: &[PendingFlask]) {
     if !pending.is_empty() {
         db.state.set_condition("UsingFlask", true);
@@ -389,7 +415,7 @@ pub(in crate::calc) fn apply(
         limit: 1.0 + db.sum(ModType::Base, &["TinctureLimit"], &default_cfg),
         items: active_tinctures.into_iter().map(|(_, item)| item).collect(),
     };
-    let active_flask_count = pending.len();
+    let charge_gen = snapshot_charge_gen(db, pending.len(), &default_cfg);
     set_active_conditions(db, &pending);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     let mut flasks = Vec::new();
@@ -415,7 +441,7 @@ pub(in crate::calc) fn apply(
         player_inc,
         duration_inc,
         total_rate_inc,
-        active_flask_count,
+        charge_gen,
         flasks,
         tinctures,
     }

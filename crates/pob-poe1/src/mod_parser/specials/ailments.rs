@@ -1,6 +1,8 @@
 //! Whole-line specials for damaging ailment stacking, base duration, and fire-only damage.
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, StatThresholdTag};
+use pob_core::mod_db::{
+    KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag, StatThresholdTag,
+};
 
 use super::super::{
     pipeline::wrap_aura_mod,
@@ -199,7 +201,55 @@ fn damage_can_ailment(c: &Captures, verb: &str) -> Vec<Mod> {
     ))]
 }
 
+/// Follow-Through (`ModParser.lua:2690-2695`).
+fn follow_through(c: &Captures) -> Vec<Mod> {
+    let mut m = Mod::number("Damage", ModType::Inc, num(c))
+        .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
+        .with_tag(ModTag::PerStat(PerStatTag {
+            stat: "ChainRemaining".to_owned(),
+            ..PerStatTag::default()
+        }))
+        .with_tag(ModTag::SkillType {
+            skill_type: skill_type::PROJECTILE,
+            neg: false,
+        });
+    if let Some(&limit) = c.nums.get(1) {
+        m = m.with_tag(ModTag::GlobalLimit {
+            limit,
+            key: "FollowThrough".to_owned(),
+        });
+    }
+    vec![m]
+}
+
+/// Master Toxicist (`ModParser.lua:3014`).
+fn poison_chance_more_during_flask(c: &Captures) -> Vec<Mod> {
+    let chance = num(c);
+    let more = c.nums.get(1).copied().unwrap_or(0.0);
+    vec![
+        Mod::number("Damage", ModType::More, more * chance / 100.0)
+            .with_keyword_flags(KeywordFlags::POISON)
+            .with_tag(ModTag::condition("UsingFlask")),
+    ]
+}
+
 pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
+    (
+        "projectiles deal #% increased damage with hits and ailments for each remaining chain, up to a maximum of #%",
+        follow_through,
+    ),
+    (
+        "projectiles deal #% increased damage with hits and ailments for each remaining chain, up to #%",
+        follow_through,
+    ),
+    (
+        "poisons you inflict during any flask effect have #% chance to deal #% more damage",
+        poison_chance_more_during_flask,
+    ),
+    (
+        "#% chance to inflict an additional poison on the same target when you inflict poison",
+        |c| vec![Mod::number("AdditionalPoisonChance", ModType::Base, num(c))],
+    ),
     ("attacks with this weapon deal double damage", |_| {
         weapon_double_damage(false)
     }),

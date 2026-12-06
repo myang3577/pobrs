@@ -137,3 +137,53 @@ fn armour_energy_shield_converts_to_life() -> TestResult {
     assert!(converted.stat("Life") > base.stat("Life"));
     Ok(())
 }
+
+#[test]
+fn ryslatha_charge_generation_snapshots_before_active_life_flask_condition() -> TestResult {
+    let mut bundle = data()?;
+    crate::calc::skill_fixtures::add_divine_life_flask(&mut bundle)?;
+    let bundle: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Divine Life Flask", &[]),
+    }];
+    let out = crate::calc::fixtures::eval_bundle(
+        &Spec {
+            gear: &gear,
+            config: &[r#"<Input name="pantheonMinorGod" string="Ryslatha"/>"#],
+            ..Spec::default()
+        },
+        &[START_NODE],
+        &bundle,
+        false,
+    )?;
+    // Active life flask sets `UsingLifeFlask` after flask charge generation is snapshotted, so
+    // Soul of Ryslatha's 3/3 = 1.0/s still counts toward `LifeFlaskChargeGen`.
+    assert_close(out.stat("LifeFlaskChargeGen"), 1.0);
+    Ok(())
+}
+
+#[test]
+fn petrified_blood_ceils_cumulative_prevention_after_each_drain_step() -> TestResult {
+    // 100 life, 40% prevented below half (50), 31-damage hits: per-step ceilings accumulate
+    // 0 -> ceil(4.8)=5 -> ceil(5+12.4)=18 -> ceil(18+15.33)=34 (a single final ceil gives 33).
+    let mods = [
+        ("Life", "OVERRIDE", json!(100.0)),
+        ("LifeLossBelowHalfPrevented", "BASE", json!(40.0)),
+        ("LifeLossBelowHalfLost", "BASE", json!(73.0)),
+    ];
+    let config = [
+        r#"<Input name="enemyDamageType" string="Physical"/>"#,
+        r#"<Input name="enemyPhysicalHitDamage" number="31"/>"#,
+        r#"<Input name="enemyCritChance" number="0"/>"#,
+    ];
+    let out = with_mods(&mods, &config)?;
+    assert_close(out.stat("LifeBelowHalfLossLostOverTime"), 34.0);
+    assert_close(out.stat("LifeLossLostMax"), 34.0 * 0.73 / 4.0);
+    assert_close(
+        out.stat("netLifeRecoupAndLossLostOverTimeMax"),
+        -(34.0 * 0.73 / 4.0),
+    );
+    Ok(())
+}
