@@ -39,8 +39,24 @@ function applyButton(): HTMLButtonElement {
   return button;
 }
 
+function itemSetValue(): string {
+  const picker = screen.getByRole("combobox", { name: "Item Set" });
+  if (!(picker instanceof HTMLSelectElement)) {
+    throw new TypeError("Item Set is not a select");
+  }
+  return picker.value;
+}
+
+function readJsonKey(key: string): unknown {
+  const raw = localStorage.getItem(key);
+  if (raw === null) {
+    return null;
+  }
+  return JSON.parse(raw);
+}
+
 function storedPresets(): unknown {
-  return JSON.parse(String(localStorage.getItem(STORAGE_KEY)));
+  return readJsonKey(STORAGE_KEY);
 }
 
 /** Renders the modal for the demo build, which has two sets of each kind. */
@@ -196,12 +212,19 @@ describe("loadout modal", () => {
 
     const shrunk = withBuild(build, { active_item_set: 1, item_sets: build.item_sets.slice(0, 1) });
     rerender(<LoadoutModal build={shrunk} onApply={onApply} onClose={onClose} />);
-    expect(screen.getByRole("combobox", { name: "Item Set" })).toHaveProperty("value", "1");
-    expect(applyButton().disabled).toBe(true);
+    const afterShrink = { disabled: applyButton().disabled, value: itemSetValue() };
+
+    // Restoring set 2 later must not resurrect the stale draft ID.
+    rerender(<LoadoutModal build={build} onApply={onApply} onClose={onClose} />);
+    const afterRestore = { disabled: applyButton().disabled, value: itemSetValue() };
 
     const emptySets = withBuild(shrunk, { item_sets: [] });
     rerender(<LoadoutModal build={emptySets} onApply={onApply} onClose={onClose} />);
-    expect(applyButton().disabled).toBe(true);
+    expect({ afterRestore, afterShrink, emptyDisabled: applyButton().disabled }).toStrictEqual({
+      afterRestore: { disabled: true, value: "1" },
+      afterShrink: { disabled: true, value: "1" },
+      emptyDisabled: true,
+    });
   });
 
   it("filters malformed presets, deduplicates names, and blocks blank form submission", async () => {

@@ -226,13 +226,45 @@ impl CraftText {
             })
     }
 
-    /// True when the `PoE` 1 parser applies an advanced copy header to a line at `position`.
-    fn under_header(&self, position: usize) -> bool {
+    /// Returns active modifier lines paired with any governing advanced-copy header `(line, text)`.
+    pub(super) fn affix_match_lines(&self) -> Vec<(TaggedModLine, Option<(usize, String)>)> {
+        self.sources
+            .iter()
+            .filter_map(|source| {
+                let start = self.index_of_original(source.lines.start)?;
+                let line = self.current_mod_at(source, start)?;
+                let header = self
+                    .header_above(start)
+                    .map(|(index, text)| (index, text.to_owned()));
+                Some((line, header))
+            })
+            .collect()
+    }
+
+    fn header_above(&self, position: usize) -> Option<(usize, &str)> {
         (self.identity.body..position)
             .rev()
-            .map(|index| self.text_at(index))
-            .find(|text| text.starts_with("{ ") || *text == SEPARATOR)
-            .is_some_and(|text| text != SEPARATOR)
+            .map(|index| (index, self.text_at(index)))
+            .find(|&(_, text)| text.starts_with("{ ") || text == SEPARATOR)
+            .filter(|&(_, text)| text != SEPARATOR)
+    }
+
+    fn current_mod_at(&self, source: &Source, start: usize) -> Option<TaggedModLine> {
+        source.roll_id?;
+        let raw = self.lines.get(start)?.text.trim();
+        let mut line = tagged_mod_from_raw(raw, source.implicit);
+        for orig in source.lines.start + 1..source.lines.end {
+            if let Some(pos) = self.index_of_original(orig) {
+                line.text.push(' ');
+                line.text.push_str(self.lines[pos].text.trim());
+            }
+        }
+        Some(line)
+    }
+
+    /// True when the `PoE` 1 parser applies an advanced copy header to a line at `position`.
+    fn under_header(&self, position: usize) -> bool {
+        self.header_above(position).is_some()
     }
 
     fn replace_anoint(&mut self, game: Game, notable: Option<&str>) -> bool {
@@ -431,9 +463,7 @@ fn parsed_sources(
     }
 }
 
-fn mod_at(lines: &[TextLine], source: &Source) -> Option<TaggedModLine> {
-    source.roll_id?;
-    let raw = lines.get(source.lines.start)?.text.trim();
+fn tagged_mod_from_raw(raw: &str, implicit: bool) -> TaggedModLine {
     let parsed = parse_mod_line(raw);
     let tag = [
         (LineFlag::Enchant, "enchant"),
@@ -442,20 +472,22 @@ fn mod_at(lines: &[TextLine], source: &Source) -> Option<TaggedModLine> {
     ]
     .into_iter()
     .find_map(|(flag, tag)| parsed.has(flag).then_some(tag))
-    .unwrap_or(if source.implicit {
-        "implicit"
-    } else {
-        "explicit"
-    });
-    let mut text = parsed.line;
-    for line in &lines[source.lines.start + 1..source.lines.end] {
-        text.push(' ');
-        text.push_str(line.text.trim());
-    }
-    Some(TaggedModLine {
+    .unwrap_or(if implicit { "implicit" } else { "explicit" });
+    TaggedModLine {
         tag: tag.to_owned(),
-        text,
-    })
+        text: parsed.line,
+    }
+}
+
+fn mod_at(lines: &[TextLine], source: &Source) -> Option<TaggedModLine> {
+    source.roll_id?;
+    let raw = lines.get(source.lines.start)?.text.trim();
+    let mut line = tagged_mod_from_raw(raw, source.implicit);
+    for extra in &lines[source.lines.start + 1..source.lines.end] {
+        line.text.push(' ');
+        line.text.push_str(extra.text.trim());
+    }
+    Some(line)
 }
 
 fn anointed_node(text: &str) -> Option<&str> {

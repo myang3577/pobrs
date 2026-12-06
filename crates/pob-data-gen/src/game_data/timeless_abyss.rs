@@ -5,7 +5,7 @@
 //! Zorath (type 11) groups it by passive and also selects one passive in every ascendancy.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use super::timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex};
 
@@ -145,6 +145,62 @@ fn read_modification(
     Some((parts, offset))
 }
 
+/// Byte range of one block's seed records, with its seed offsets indexed lazily on first lookup.
+#[derive(Debug)]
+struct SeedBlock {
+    start_offset: usize,
+    offsets: OnceLock<Vec<u32>>,
+}
+
+impl SeedBlock {
+    fn new(start_offset: usize) -> Self {
+        Self {
+            start_offset,
+            offsets: OnceLock::new(),
+        }
+    }
+
+    fn seed_offset(
+        &self,
+        data: &[u8],
+        seed_count: usize,
+        seed_index: usize,
+        skip: fn(&[u8], usize) -> Option<usize>,
+    ) -> Option<usize> {
+        let offsets = self.offsets.get_or_init(|| {
+            index_seeds(data, self.start_offset, seed_count, skip).unwrap_or_default()
+        });
+        offsets.get(seed_index).map(|&offset| offset as usize)
+    }
+}
+
+fn skip_seeds(
+    data: &[u8],
+    mut offset: usize,
+    seed_count: usize,
+    skip: fn(&[u8], usize) -> Option<usize>,
+) -> Option<usize> {
+    for _ in 0..seed_count {
+        u32::try_from(offset).ok()?;
+        offset = skip(data, offset)?;
+    }
+    Some(offset)
+}
+
+fn index_seeds(
+    data: &[u8],
+    mut offset: usize,
+    seed_count: usize,
+    skip: fn(&[u8], usize) -> Option<usize>,
+) -> Option<Vec<u32>> {
+    let mut offsets = Vec::with_capacity(seed_count);
+    for _ in 0..seed_count {
+        offsets.push(u32::try_from(offset).ok()?);
+        offset = skip(data, offset)?;
+    }
+    Some(offsets)
+}
+
 /// A parsed Abyss lookup table with the offsets of its blocks.
 #[derive(Debug)]
 pub(super) struct AbyssTable {
@@ -155,10 +211,10 @@ pub(super) struct AbyssTable {
     seed_max: u32,
     seed_step: u32,
     seed_count: usize,
-    /// Byte offset of each seed record for each socket or passive (indexed by seed offset).
-    blocks: HashMap<u32, Vec<u32>>,
-    /// Byte offset of each seed record by ascendancy name (Zorath only).
-    ascendancies: HashMap<String, Vec<u32>>,
+    /// Block start offset and lazily-built seed record offsets per socket or passive.
+    blocks: HashMap<u32, SeedBlock>,
+    /// Block start offset and lazily-built seed record offsets by ascendancy name (Zorath only).
+    ascendancies: HashMap<String, SeedBlock>,
 }
 
 impl AbyssTable {
@@ -202,7 +258,7 @@ impl AbyssTable {
         Some(table)
     }
 
-    /// Reads `count` two-byte block ids at `offset`, then indexes the blocks of seed records.
+    /// Reads `count` two-byte block ids at `offset`, recording each block's starting offset.
     /// Returns the offset after the last block.
     fn read_blocks(
         &mut self,
@@ -216,8 +272,8 @@ impl AbyssTable {
             .collect::<Option<Vec<u32>>>()?;
         let mut offset = offset + count * 2;
         for id in ids {
-            let (offsets, next) = self.index_seeds(data, offset, skip)?;
-            self.blocks.insert(id, offsets);
+            let next = skip_seeds(data, offset, self.seed_count, skip)?;
+            self.blocks.insert(id, SeedBlock::new(offset));
             offset = next;
         }
         Some(offset)
@@ -235,25 +291,11 @@ impl AbyssTable {
             let name = std::str::from_utf8(data.get(offset + 1..name_end)?)
                 .ok()?
                 .to_owned();
-            let (offsets, next) = self.index_seeds(data, name_end, skip_ascendancy_record)?;
-            self.ascendancies.insert(name, offsets);
+            let next = skip_seeds(data, name_end, self.seed_count, skip_ascendancy_record)?;
+            self.ascendancies.insert(name, SeedBlock::new(name_end));
             offset = next;
         }
         Some(())
-    }
-
-    fn index_seeds(
-        &self,
-        data: &[u8],
-        mut offset: usize,
-        skip: fn(&[u8], usize) -> Option<usize>,
-    ) -> Option<(Vec<u32>, usize)> {
-        let mut offsets = Vec::with_capacity(self.seed_count);
-        for _ in 0..self.seed_count {
-            offsets.push(u32::try_from(offset).ok()?);
-            offset = skip(data, offset)?;
-        }
-        Some((offsets, offset))
     }
 
     /// Lowest seed, highest seed, and the step between seeds.
@@ -277,9 +319,14 @@ impl AbyssTable {
         if self.by_passive {
             return None;
         }
-        let offsets = self.blocks.get(&socket)?;
-        let mut offset = *offsets.get(self.seed_index(seed)?)? as usize;
         let data = self.data.as_slice();
+        let block = self.blocks.get(&socket)?;
+        let mut offset = block.seed_offset(
+            data,
+            self.seed_count,
+            self.seed_index(seed)?,
+            skip_socket_record,
+        )?;
         let mut result = AbyssModifications::new();
         offset += 1;
         for _ in 0..byte(data, offset - 1)? {
@@ -303,18 +350,25 @@ impl AbyssTable {
             if !self.by_passive {
                 return None;
             }
-            let offsets = self.blocks.get(&node)?;
-            let offset = *offsets.get(self.seed_index(seed)?)? as usize;
+            let block = self.blocks.get(&node)?;
+            let offset = block.seed_offset(
+                &self.data,
+                self.seed_count,
+                self.seed_index(seed)?,
+                skip_modification,
+            )?;
             read_modification(&self.data, offset, global).map(|(parts, _)| parts)
         };
         read().unwrap_or_default()
     }
 
-    fn read_ascendancy_offsets(&self, offsets: &[u32], seed_index: usize) -> Vec<u32> {
-        let Some(offset) = offsets.get(seed_index).map(|&offset| offset as usize) else {
+    fn read_ascendancy_block(&self, block: &SeedBlock, seed_index: usize) -> Vec<u32> {
+        let data = self.data.as_slice();
+        let Some(offset) =
+            block.seed_offset(data, self.seed_count, seed_index, skip_ascendancy_record)
+        else {
             return Vec::new();
         };
-        let data = self.data.as_slice();
         let count = byte(data, offset).unwrap_or_default();
         (0..count)
             .filter_map(|position| u16_at(data, offset + 1 + position * 2))
@@ -328,7 +382,7 @@ impl AbyssTable {
         };
         self.ascendancies
             .values()
-            .flat_map(|offsets| self.read_ascendancy_offsets(offsets, seed_index))
+            .flat_map(|block| self.read_ascendancy_block(block, seed_index))
             .collect()
     }
 
@@ -339,8 +393,8 @@ impl AbyssTable {
         };
         self.ascendancies
             .get(ascendancy)
-            .map_or_else(Vec::new, |offsets| {
-                self.read_ascendancy_offsets(offsets, seed_index)
+            .map_or_else(Vec::new, |block| {
+                self.read_ascendancy_block(block, seed_index)
             })
     }
 }
@@ -418,5 +472,69 @@ impl AbyssLut {
             result.insert(node, self.table.passive(seed, node, &global));
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn abyn_fixture() -> Arc<Vec<u8>> {
+        // ABYN header: version 1, jewel_type ZORATH (11), seeds 10..=12 step 1 (3 seeds), 2 nodes.
+        let mut data = Vec::new();
+        data.extend_from_slice(b"ABYN");
+        data.push(1);
+        data.push(ZORATH);
+        data.extend_from_slice(&10u16.to_le_bytes());
+        data.extend_from_slice(&12u16.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.extend_from_slice(&2u16.to_le_bytes());
+        // Node ids: 100 and 200.
+        data.extend_from_slice(&100u16.to_le_bytes());
+        data.extend_from_slice(&200u16.to_le_bytes());
+        // Node 100: seed 10 (0 parts), seed 11 (1 part: kind 2, id 5, 1 roll = 7),
+        // seed 12 (0 parts).
+        data.push(0);
+        data.extend_from_slice(&[1, 2, 5, 1]);
+        data.extend_from_slice(&7u16.to_le_bytes());
+        data.push(0);
+        // Node 200: 3 empty seeds.
+        data.extend_from_slice(&[0, 0, 0]);
+        // ASCS: 1 ascendancy ("Asc"), 3 seeds picking passives [301], [302], [303].
+        data.extend_from_slice(b"ASCS");
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.push(3);
+        data.extend_from_slice(b"Asc");
+        for node_id in [301u16, 302, 303] {
+            data.push(1);
+            data.extend_from_slice(&node_id.to_le_bytes());
+        }
+        Arc::new(data)
+    }
+
+    #[test]
+    fn zorath_indexes_blocks_and_ascendancies_lazily_on_first_lookup() -> Result<(), &'static str> {
+        let table = AbyssTable::parse(ZORATH, &abyn_fixture()).ok_or("fixture should parse")?;
+        assert!(table.blocks[&100].offsets.get().is_none());
+        assert!(table.blocks[&200].offsets.get().is_none());
+        assert!(table.ascendancies["Asc"].offsets.get().is_none());
+
+        let parts = table.passive(11, 100, &|id| id);
+        assert_eq!(
+            parts,
+            vec![AbyssComponent {
+                kind: 2,
+                id: 5,
+                rolls: vec![7],
+            }]
+        );
+        assert!(table.blocks[&100].offsets.get().is_some());
+        assert!(table.blocks[&200].offsets.get().is_none());
+        assert!(table.ascendancies["Asc"].offsets.get().is_none());
+
+        assert_eq!(table.ascendancy_passives(12), vec![303]);
+        assert!(table.ascendancies["Asc"].offsets.get().is_some());
+        assert!(table.blocks[&200].offsets.get().is_none());
+        Ok(())
     }
 }

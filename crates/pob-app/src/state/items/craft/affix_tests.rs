@@ -72,7 +72,12 @@ fn poe1_affixes() -> Value {
     ])
 }
 
-fn load_affix_data(state: &mut AppState, game: Game, bases: Value, affixes: Value) -> TestResult {
+pub(super) fn load_affix_data(
+    state: &mut AppState,
+    game: Game,
+    bases: Value,
+    affixes: Value,
+) -> TestResult {
     let mut bundle = state.bundle(game).cloned().ok_or("missing bundle")?;
     let mut raw_bundle = serde_json::to_value(&bundle.data)?;
     raw_bundle["bases"] = bases;
@@ -181,7 +186,7 @@ fn affix_query_filters_by_level_source_search_and_limit() -> TestResult {
     Ok(())
 }
 
-fn apply_id(state: &mut AppState, affix_id: &str) -> Result<(), AppError> {
+pub(super) fn apply_id(state: &mut AppState, affix_id: &str) -> Result<(), AppError> {
     state.apply_item_affix(
         1,
         &ApplyAffixRequest {

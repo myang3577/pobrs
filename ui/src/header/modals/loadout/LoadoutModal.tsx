@@ -5,10 +5,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, LoadoutSelection } from "../../../backend/types";
+import type { Dispatch, JSX, SetStateAction } from "react";
 import {
   LOADOUT_KEYS,
   activeSets,
   changesAnything,
+  legacyPresetStorageKey,
   pickSets,
   presetFits,
   presetStorageKey,
@@ -19,7 +21,6 @@ import {
 } from "./loadout-presets";
 import type { LoadoutKey, LoadoutPreset, LoadoutSets } from "./loadout-presets";
 import { useRef, useState } from "react";
-import type { JSX } from "react";
 import { Modal } from "../Modal";
 import { PresetList } from "./PresetList";
 
@@ -71,15 +72,32 @@ function renderPickers({ build, draft, disabled, onChange }: SetPickersProps): J
   );
 }
 
-/** Tree spec, item set, skill set, and config set pickers that switch in one undoable step. */
-function LoadoutModal({ build, onApply, onClose }: LoadoutModalProps): JSX.Element {
+function setsEqual(left: LoadoutSets, right: LoadoutSets): boolean {
+  return LOADOUT_KEYS.every((key) => left[key] === right[key]);
+}
+
+function useReconciledDraft(
+  build: BuildView,
+): readonly [LoadoutSets, Dispatch<SetStateAction<LoadoutSets>>] {
   const [draftState, setDraftState] = useState<LoadoutSets>(() => activeSets(build));
   const draft = reconcileDraft(build, draftState);
+  if (!setsEqual(draft, draftState)) {
+    setDraftState(draft);
+  }
+  return [draft, setDraftState];
+}
+
+/** Tree spec, item set, skill set, and config set pickers that switch in one undoable step. */
+function LoadoutModal({ build, onApply, onClose }: LoadoutModalProps): JSX.Element {
+  const [draft, setDraftState] = useReconciledDraft(build);
   const [busy, setBusy] = useState(false);
   const [applyError, setApplyError] = useState("");
   // A ref blocks a second click before React renders the disabled button.
   const busyRef = useRef(false);
-  const { presets, remove, save } = useLoadoutPresets(presetStorageKey(build));
+  const { presets, remove, save } = useLoadoutPresets(
+    presetStorageKey(build),
+    legacyPresetStorageKey(build),
+  );
 
   async function commitSelection(
     cleanSets: LoadoutSets,

@@ -117,14 +117,22 @@ function DiffTabs({ diff, name }: DiffTabsProps): JSX.Element {
           );
         })}
       </div>
-      <div
-        id={panelId(section)}
-        role="tabpanel"
-        aria-labelledby={tabId(section)}
-        className="compare-panel"
-      >
-        <DiffSection diff={diff} name={name} section={section} />
-      </div>
+      {SECTIONS.map((candidate) => {
+        const selected = section === candidate;
+        return (
+          <div
+            key={candidate}
+            id={panelId(candidate)}
+            role="tabpanel"
+            aria-labelledby={tabId(candidate)}
+            hidden={!selected}
+            tabIndex={selected ? 0 : undefined}
+            className="compare-panel"
+          >
+            {selected && <DiffSection diff={diff} name={name} section={candidate} />}
+          </div>
+        );
+      })}
     </>
   );
 }

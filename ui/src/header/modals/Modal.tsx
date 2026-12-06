@@ -14,17 +14,19 @@ interface ModalProps {
 }
 
 const FOCUSABLE_SELECTOR = [
-  "button:not(:disabled)",
+  'button:not(:disabled):not([tabindex="-1"])',
   'a[href]:not([tabindex="-1"])',
-  'input:not(:disabled):not([type="hidden"])',
-  "select:not(:disabled)",
-  "summary",
-  "textarea:not(:disabled)",
+  'input:not(:disabled):not([type="hidden"]):not([tabindex="-1"])',
+  'select:not(:disabled):not([tabindex="-1"])',
+  'summary:not([tabindex="-1"])',
+  'textarea:not(:disabled):not([tabindex="-1"])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 
 function focusablesIn(container: HTMLElement): readonly HTMLElement[] {
-  return [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+  return [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+    (element) => element.tabIndex >= 0 && element.closest("[hidden]") === null,
+  );
 }
 
 function focusEdge(event: KeyboardEvent, target: HTMLElement | undefined): void {
