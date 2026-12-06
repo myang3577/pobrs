@@ -3,24 +3,19 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use serde_json::json;
 
-use super::NodePowerCache;
 use super::cluster_tests::{CLUSTER_XML, cluster_bundle};
 use super::node_power::{
-    MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS, NodePowerCacheKey, PowerSlots,
-    finite_stat,
+    MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS, finite_stat,
 };
-use super::node_power_cache::NODE_POWER_CACHE_CAPACITY;
 use super::tests::{TestResult, test_bundle, test_class, test_node};
-use crate::{
-    AppError, AppState, GameBundle, NodePowerResult, PowerStat, SetKind, UnifiedCalcOutput,
-};
+use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput};
 
 /// First node of a chain from the start that ends with a notable past the path limit.
 const CHAIN_START: u32 = 20;
 
 /// `PoE` 1 tree: 1 (start) - 2 (life) - 3 (life notable), 1 - 4 (keystone), 1 - 5 (mastery),
 /// 6 (unreachable notable), and 1 - 20 - ... - a notable past the path limit.
-fn poe1_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+pub(super) fn poe1_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let chain_end = CHAIN_START + u32::try_from(MAX_POWER_PATH_POINTS)?;
     let mut nodes = vec![
         test_node(1, "Start", "class_start", &[2, 4, 5, CHAIN_START], &[]),
@@ -44,10 +39,10 @@ fn poe1_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
 }
 
 /// Level 20 Marauder with only the start node allocated.
-const POE1_XML: &str = "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
+pub(super) const POE1_XML: &str = "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
     <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>";
 
-fn poe1_state() -> Result<AppState, Box<dyn std::error::Error>> {
+pub(super) fn poe1_state() -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(poe1_bundle()?);
     state.import_build(POE1_XML)?;
@@ -214,8 +209,9 @@ fn weapon_set_power_routes_around_unallocated_jewel_sockets() -> TestResult {
     assert!(expected > 0.0);
     assert!((set1.entries[0].delta - expected).abs() < 1e-9);
 
-    // Main mode cannot anchor on the Set 1 hub.
+    // Main mode cannot anchor on the Set 1 hub, so no candidate is evaluated.
     assert_eq!(snapshot.candidate_paths(0)?, [] as [Vec<u32>; 0]);
+    assert_eq!(snapshot.compute(PowerStat::Life, 0)?.entries, Vec::new());
     Ok(())
 }
 
@@ -349,147 +345,5 @@ fn missing_baseline_calculates_only_the_requested_stat() -> TestResult {
     for stat in [PowerStat::Life, PowerStat::Es, PowerStat::Ehp] {
         assert_eq!(state.cached_node_power(stat, 0)?, None, "{stat:?}");
     }
-    Ok(())
-}
-
-#[test]
-fn power_cache_serves_every_stat_after_one_computation() -> TestResult {
-    let mut state = poe1_state()?;
-    assert_eq!(state.cached_node_power(PowerStat::Life, 0)?, None);
-
-    let life = state.compute_node_power(PowerStat::Life, 0)?;
-
-    let snapshot = state.node_power_snapshot()?;
-    for stat in PowerStat::ALL {
-        assert_eq!(
-            state.cached_node_power(stat, 0)?,
-            Some(snapshot.compute(stat, 0)?),
-            "{stat:?}"
-        );
-    }
-    assert_eq!(state.compute_node_power(PowerStat::Life, 0)?, life);
-    assert!(state.cached_node_power(PowerStat::Life, 1).is_err());
-    Ok(())
-}
-
-/// Edit of a test build.
-type BuildChange = fn(&mut AppState) -> Result<(), AppError>;
-
-fn is_cached(state: &mut AppState) -> Result<bool, AppError> {
-    Ok(state.cached_node_power(PowerStat::Life, 0)?.is_some())
-}
-
-/// Fills the cache, runs `change`, and returns whether the cache still has the result.
-fn cached_after(state: &mut AppState, change: BuildChange) -> Result<bool, AppError> {
-    state.compute_node_power(PowerStat::Life, 0)?;
-    change(state)?;
-    is_cached(state)
-}
-
-#[test]
-fn every_build_change_invalidates_the_power_cache() -> TestResult {
-    let mut state = poe1_state()?;
-    let changes: [BuildChange; 9] = [
-        |s| s.toggle_passive_node(2, 0).map(drop),
-        |s| s.set_config_bool("conditionFullLife".to_owned(), true),
-        |s| s.add_skill_group(None, None),
-        |s| s.create_set(SetKind::TreeSpec, None, true).map(drop),
-        |s| s.undo(),
-        |s| s.redo(),
-        |s| {
-            poe1_bundle()
-                .map(|bundle| s.load_bundle(bundle))
-                .map_err(|e| AppError::InvalidInput(e.to_string()))
-        },
-        |s| s.new_build(Game::Poe1),
-        |s| s.import_build(POE1_XML).map(drop),
-    ];
-    for (index, change) in changes.into_iter().enumerate() {
-        assert!(!cached_after(&mut state, change)?, "change {index}");
-    }
-    Ok(())
-}
-
-#[test]
-fn unchanged_builds_keep_the_power_cache() -> TestResult {
-    let mut state = poe1_state()?;
-    state.set_config_bool("conditionFullLife".to_owned(), true)?;
-    state.compute_node_power(PowerStat::Life, 0)?;
-
-    assert!(state.toggle_passive_node(99, 0).is_err());
-    state.set_config_bool("conditionFullLife".to_owned(), true)?;
-    state.switch_game(Game::Poe2);
-    state.switch_game(Game::Poe1);
-    state.mark_saved("saved");
-    let snapshot = state.save_snapshot()?;
-    assert!(state.mark_saved_snapshot("saved", &snapshot));
-    state.forget_saved_name("saved");
-
-    assert!(is_cached(&mut state)?);
-    Ok(())
-}
-
-#[test]
-fn stale_power_batches_are_not_cached() -> TestResult {
-    let mut state = poe1_state()?;
-    let old_batch = state
-        .node_power_snapshot()?
-        .compute_batch(PowerStat::Life, 0)?;
-    state.toggle_passive_node(2, 0)?;
-
-    state.store_node_power(&old_batch);
-    assert!(!is_cached(&mut state)?);
-
-    let fresh = state.compute_node_power(PowerStat::Life, 0)?;
-    assert_ne!(old_batch.result(PowerStat::Life), Some(&fresh));
-    state.store_node_power(&old_batch);
-    assert_eq!(state.cached_node_power(PowerStat::Life, 0)?, Some(fresh));
-    assert_eq!(
-        state.node_power_cache.get(&old_batch.key, PowerStat::Life),
-        None
-    );
-    Ok(())
-}
-
-fn cache_key(revision: u64) -> NodePowerCacheKey {
-    NodePowerCacheKey {
-        build_generation: 1,
-        revision,
-        tree_version: "test".to_owned(),
-        weapon_set: 0,
-    }
-}
-
-fn slots_with(stat: PowerStat) -> PowerSlots {
-    let mut slots = PowerSlots::default();
-    slots[stat.index()] = Some(NodePowerResult {
-        stat,
-        entries: Vec::new(),
-        max_abs_delta: 0.0,
-    });
-    slots
-}
-
-#[test]
-fn power_cache_keeps_the_most_recently_used_buckets() -> TestResult {
-    let capacity = u64::try_from(NODE_POWER_CACHE_CAPACITY)?;
-    let mut cache = NodePowerCache::new();
-    for revision in 0..capacity {
-        cache.put(cache_key(revision), &slots_with(PowerStat::Life));
-    }
-    // Reading bucket 0 makes bucket 1 the least recently used.
-    assert!(cache.get(&cache_key(0), PowerStat::Life).is_some());
-    cache.put(cache_key(capacity), &slots_with(PowerStat::Life));
-
-    assert!(cache.get(&cache_key(1), PowerStat::Life).is_none());
-    for revision in (0..=capacity).filter(|&revision| revision != 1) {
-        assert!(cache.get(&cache_key(revision), PowerStat::Life).is_some());
-    }
-
-    // A second store of a key adds its stats to the bucket.
-    assert!(cache.get(&cache_key(0), PowerStat::Dps).is_none());
-    cache.put(cache_key(0), &slots_with(PowerStat::Dps));
-    assert!(cache.get(&cache_key(0), PowerStat::Dps).is_some());
-    assert!(cache.get(&cache_key(0), PowerStat::Life).is_some());
     Ok(())
 }

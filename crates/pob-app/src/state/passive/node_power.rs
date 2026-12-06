@@ -28,6 +28,15 @@ pub(super) const MAX_POWER_CANDIDATES: usize = 256;
 /// Most worker threads that one request uses.
 pub(super) const MAX_POWER_WORKERS: usize = 16;
 
+/// Worker threads that one node power request uses on this host: the hardware parallelism, at
+/// most [`MAX_POWER_WORKERS`].
+#[must_use]
+pub fn node_power_workers() -> usize {
+    thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(MAX_POWER_WORKERS)
+}
+
 /// Stat that the node power heatmap compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -356,10 +365,7 @@ impl NodePowerSnapshot {
         stat: PowerStat,
         weapon_set: u32,
     ) -> Result<NodePowerBatch, AppError> {
-        let workers = thread::available_parallelism()
-            .map_or(1, usize::from)
-            .min(MAX_POWER_WORKERS);
-        self.compute_batch_on(stat, weapon_set, workers)
+        self.compute_batch_on(stat, weapon_set, node_power_workers())
     }
 
     /// [`NodePowerSnapshot::compute_batch`] on at most `workers` threads.
@@ -417,30 +423,32 @@ impl NodePowerSnapshot {
         weapon_set: u32,
         workers: usize,
     ) -> Vec<PathRow> {
+        if paths.is_empty() {
+            return Vec::new();
+        }
         let workers = workers.min(paths.len()).max(1);
         let next = AtomicUsize::new(0);
-        let mut rows: Vec<PathRow> = thread::scope(|scope| {
-            let handles: Vec<_> = (0..workers)
-                .map(|_| {
-                    scope.spawn(|| {
-                        // One copy per worker. Each path changes only the active spec.
-                        let mut doc = self.doc.clone();
-                        let mut rows = Vec::new();
-                        while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
-                            rows.extend(
-                                self.evaluate_path(&mut doc, base_spec, tree, path, weapon_set),
-                            );
-                        }
-                        rows
-                    })
-                })
-                .collect();
-            handles
-                .into_iter()
-                .filter_map(|handle| handle.join().ok())
-                .flatten()
-                .collect()
-        });
+        let work = || {
+            // One copy per worker. Each path changes only the active spec.
+            let mut doc = self.doc.clone();
+            let mut rows = Vec::new();
+            while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+                rows.extend(self.evaluate_path(&mut doc, base_spec, tree, path, weapon_set));
+            }
+            rows
+        };
+        let mut rows: Vec<PathRow> = if workers == 1 {
+            work()
+        } else {
+            thread::scope(|scope| {
+                let handles: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
+                handles
+                    .into_iter()
+                    .filter_map(|handle| handle.join().ok())
+                    .flatten()
+                    .collect()
+            })
+        };
         rows.sort_by_key(|row| row.node_id);
         rows
     }

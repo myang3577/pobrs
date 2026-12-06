@@ -14,6 +14,8 @@ mod class_switch_tests;
 #[cfg(test)]
 mod cluster_tests;
 #[cfg(test)]
+mod node_power_cache_tests;
+#[cfg(test)]
 mod node_power_tests;
 #[cfg(test)]
 mod tests;
@@ -29,6 +31,7 @@ pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub use node_power::{
     NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat,
+    node_power_workers,
 };
 pub(super) use node_power_cache::NodePowerCache;
 use weapon_sets::{

@@ -2,14 +2,14 @@
 
 use std::time::Instant;
 
-use pob_app::{AppError, AppState, GameBundle, PowerStat};
+use pob_app::{AppError, AppState, GameBundle, NodePowerResult, PowerStat};
 
 use super::load::{CorpusBuild, Failed, elapsed_ms};
 use super::summary::Summary;
 
 /// Node power timing of one game. Times are in milliseconds.
 pub(super) struct NodePowerBench {
-    /// Builds that computed, and so count in the summaries.
+    /// Builds that evaluated their candidates, and so count in the summaries.
     pub(super) builds: usize,
     /// Smallest and largest candidate count of the builds.
     pub(super) candidates: Option<(usize, usize)>,
@@ -19,11 +19,11 @@ pub(super) struct NodePowerBench {
     pub(super) cold: Option<Summary>,
     /// `NodePowerSnapshot::compute_batch` passes, which never use the cache.
     pub(super) warm: Option<Summary>,
-    /// `AppState::compute_node_power` of the measured stat again.
+    /// `AppState::cached_node_power` hits of the measured stat.
     pub(super) cached: Option<Summary>,
-    /// `AppState::compute_node_power` of [`next_stat`] after the measured stat.
+    /// `AppState::cached_node_power` hits of [`next_stat`] after the measured stat.
     pub(super) switched: Option<Summary>,
-    /// Builds that failed, as `(id, message)`.
+    /// Builds that failed or have no finite baseline of the measured stat, as `(id, reason)`.
     pub(super) skipped: Vec<Failed>,
 }
 
@@ -45,37 +45,57 @@ struct BuildTimes {
     switched: Vec<f64>,
 }
 
-fn timed<T>(run: impl FnOnce() -> Result<T, AppError>) -> Result<f64, AppError> {
+fn timed<T, E>(run: impl FnOnce() -> Result<T, E>) -> Result<f64, E> {
     let start = Instant::now();
     run()?;
     Ok(elapsed_ms(start))
 }
 
-/// Imports the build into `state` and times its node power for weapon set 0.
+/// Cached node power of `stat` for weapon set 0. A miss is an error, so a cached figure never
+/// includes a computation.
+fn cache_hit(state: &mut AppState, stat: PowerStat) -> Result<NodePowerResult, String> {
+    state
+        .cached_node_power(stat, 0)
+        .map_err(|err| err.to_string())?
+        .ok_or_else(|| format!("{stat:?} node power is not cached"))
+}
+
+/// Imports the build into `state` and times its node power for weapon set 0. A build without a
+/// finite baseline of `stat` evaluates no candidate, so it is skipped.
 fn time_build(
     state: &mut AppState,
-    build: &CorpusBuild,
+    xml: &str,
     stat: PowerStat,
     iterations: usize,
-) -> Result<BuildTimes, AppError> {
-    state.import_build(&build.xml)?;
-    let cold = timed(|| state.compute_node_power(stat, 0))?;
-    let snapshot = state.node_power_snapshot()?;
+) -> Result<BuildTimes, String> {
+    let app = |err: AppError| err.to_string();
+    state.import_build(xml).map_err(app)?;
+    let cold = timed(|| state.compute_node_power(stat, 0)).map_err(app)?;
+    // The batch holds every stat only when the baseline of `stat` is finite.
+    if state
+        .cached_node_power(next_stat(stat), 0)
+        .map_err(app)?
+        .is_none()
+    {
+        return Err(format!("missing finite baseline for {stat:?}"));
+    }
+    let snapshot = state.node_power_snapshot().map_err(app)?;
     let warm = (0..iterations)
         .map(|_| timed(|| snapshot.compute_batch(stat, 0)))
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<_, _>>()
+        .map_err(app)?;
     let cached = (0..iterations)
-        .map(|_| timed(|| state.compute_node_power(stat, 0)))
+        .map(|_| timed(|| cache_hit(state, stat)))
         .collect::<Result<_, _>>()?;
     let switched = (0..iterations)
         .map(|_| {
             // A same-stat hit first, so each switch starts from the measured stat.
-            state.compute_node_power(stat, 0)?;
-            timed(|| state.compute_node_power(next_stat(stat), 0))
+            cache_hit(state, stat)?;
+            timed(|| cache_hit(state, next_stat(stat)))
         })
         .collect::<Result<_, _>>()?;
     Ok(BuildTimes {
-        candidates: snapshot.candidate_count(0)?,
+        candidates: snapshot.candidate_count(0).map_err(app)?,
         cold,
         warm,
         cached,
@@ -95,9 +115,9 @@ pub(super) fn run_node_power(
     let mut skipped = Vec::new();
     let mut times = Vec::new();
     for build in builds {
-        match time_build(&mut state, build, stat, iterations) {
+        match time_build(&mut state, &build.xml, stat, iterations) {
             Ok(build_times) => times.push((build.id.clone(), build_times)),
-            Err(err) => skipped.push((build.id.clone(), err.to_string())),
+            Err(reason) => skipped.push((build.id.clone(), reason)),
         }
     }
     summarize(&times, skipped)
@@ -130,7 +150,96 @@ fn summarize(times: &[(String, BuildTimes)], skipped: Vec<Failed>) -> NodePowerB
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
+    use pob_core::Game;
+    use pob_core::build_xml::BuildDocument;
+    use pob_data_gen::tree::PassiveTreeData;
+    use serde_json::{Value, json};
+
     use super::*;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    /// Level 20 Marauder with only the start node allocated and no skill, so no `TotalDPS`.
+    const XML: &str = "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>";
+
+    fn tree_node(id: u32, kind: &str, out: &[u32], stats: &[&str]) -> Value {
+        json!({
+            "id": id, "name": kind, "kind": kind, "ascendancy_name": null,
+            "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+            "out_edges": out, "in_edges": [], "stats": stats, "grant_passive_points": 0
+        })
+    }
+
+    /// `PoE` 1 bundle: start node 1 next to life notable 2, and no skill data.
+    fn life_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+        let tree: PassiveTreeData = serde_json::from_value(json!({
+            "game": Game::Poe1, "tree_version": "test", "upstream_commit": "test",
+            "classes": [{"id": 1, "name": "Marauder", "base_str": 15, "base_dex": 15,
+                         "base_int": 15, "start_node": 1, "ascendancies": []}],
+            "groups": [], "mastery_effects": {},
+            "nodes": [
+                tree_node(1, "class_start", &[2], &[]),
+                tree_node(2, "notable", &[], &["+30 to maximum Life"]),
+            ],
+        }))?;
+        Ok(GameBundle {
+            game: Game::Poe1,
+            trees: BTreeMap::from([("test".to_owned(), tree.clone())]),
+            tree,
+            data: serde_json::from_value(json!({
+                "game": Game::Poe1, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
+            }))?,
+            constants: None,
+        })
+    }
+
+    #[test]
+    fn builds_without_a_finite_baseline_are_skipped() -> TestResult {
+        let build = CorpusBuild {
+            id: "bare".to_owned(),
+            xml: XML.to_owned(),
+            doc: BuildDocument::parse(XML)?,
+        };
+        let bundle = life_bundle()?;
+
+        let dps = run_node_power(&[&build], &bundle, PowerStat::Dps, 2);
+        assert_eq!(dps.builds, 0);
+        assert_eq!(
+            dps.skipped,
+            vec![(
+                "bare".to_owned(),
+                "missing finite baseline for Dps".to_owned()
+            )]
+        );
+        assert!(dps.cold.is_none() && dps.cached.is_none() && dps.switched.is_none());
+
+        let life = run_node_power(&[&build], &bundle, PowerStat::Life, 2);
+        assert_eq!(life.builds, 1);
+        assert_eq!(life.skipped, Vec::<Failed>::new());
+        assert_eq!(life.candidates, Some((1, 1)));
+        assert_eq!(life.cached.map(|s| s.count), Some(2));
+        assert_eq!(life.switched.map(|s| s.count), Some(2));
+        Ok(())
+    }
+
+    #[test]
+    fn cache_misses_fail_without_computing() -> TestResult {
+        let mut state = AppState::new();
+        state.load_bundle(life_bundle()?);
+        state.import_build(XML)?;
+
+        assert!(cache_hit(&mut state, PowerStat::Life).is_err());
+        assert_eq!(state.cached_node_power(PowerStat::Life, 0)?, None);
+
+        // A missing baseline caches only the requested stat, so the switch misses.
+        state.compute_node_power(PowerStat::Dps, 0)?;
+        assert!(cache_hit(&mut state, PowerStat::Dps).is_ok());
+        assert!(cache_hit(&mut state, next_stat(PowerStat::Dps)).is_err());
+        Ok(())
+    }
 
     #[test]
     fn next_stat_cycles_through_every_stat() {
