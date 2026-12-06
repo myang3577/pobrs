@@ -179,36 +179,47 @@ impl DesktopState {
         Ok(self.desktop_status(status))
     }
 
-    /// Loads the game data in `dir` and remembers the directory for the next launch.
-    pub(crate) fn load_game_data(&self, game: Game, dir: &Path) -> Result<DesktopStatus, String> {
+    fn load_bundle_into_session(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {
         // Load before locking: reading the data files is slow.
         let bundle = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
-        let status = {
-            let mut state = self.lock()?;
-            state.load_bundle(bundle);
-            state.status()
-        };
+        let mut state = self.lock()?;
+        state.load_bundle(bundle);
+        Ok(state.status())
+    }
+
+    /// Loads the game data in `dir` and remembers the directory for the next launch.
+    pub(crate) fn load_game_data(&self, game: Game, dir: &Path) -> Result<DesktopStatus, String> {
+        let status = self.load_bundle_into_session(game, dir)?;
         // The data is loaded. A settings file that cannot be written must not fail the load.
         self.settings.remember_data_dir(game, dir).ok();
         self.settings.set_restore_error(game, None);
         Ok(self.desktop_status(status))
     }
 
-    /// Loads the data directories that earlier launches remembered. Directories that moved or
-    /// went bad are skipped, so the app always starts. The status reports each skipped directory.
-    pub(crate) fn restore_data_dirs(&self) {
+    /// Loads the data directories that earlier launches remembered, falling back to
+    /// `bundled_data_dir` for any game without a saved user override.
+    ///
+    /// Remembered directories that moved or went bad are skipped and recorded in `restore_errors`.
+    /// Bundled fallback loads do not overwrite `settings.json` and do not record restore errors
+    /// when `bundled_data_dir` is absent or lacks data for a game.
+    pub(crate) fn restore_data_dirs(&self, bundled_data_dir: Option<&Path>) {
         let settings = self.settings.snapshot();
         for game in [Game::Poe1, Game::Poe2] {
-            let Some(dir) = settings.data_dir(game) else {
+            if let Some(dir) = settings.data_dir(game) {
+                if let Err(message) = self.load_game_data(game, Path::new(dir)) {
+                    let error = RestoreError {
+                        game,
+                        dir: dir.to_owned(),
+                        message,
+                    };
+                    self.settings.set_restore_error(game, Some(error));
+                }
                 continue;
-            };
-            if let Err(message) = self.load_game_data(game, Path::new(dir)) {
-                let error = RestoreError {
-                    game,
-                    dir: dir.to_owned(),
-                    message,
-                };
-                self.settings.set_restore_error(game, Some(error));
+            }
+            if let Some(bundled) = bundled_data_dir
+                && bundled.join(format!("game-data-{game}.json")).is_file()
+            {
+                let _ = self.load_bundle_into_session(game, bundled);
             }
         }
     }

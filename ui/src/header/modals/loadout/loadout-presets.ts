@@ -23,6 +23,7 @@ type LoadoutKey = keyof LoadoutSets;
 const LOADOUT_KEYS: readonly LoadoutKey[] = ["tree_spec", "item_set", "skill_set", "config_set"];
 const MIN_SET_ID = 1;
 const STORAGE_PREFIX = "pobrs.loadoutPresets";
+const LEGACY_UNNAMED_KEY = "Untitled";
 
 /** Storage key of the presets of a build, separating saved names from unsaved builds. */
 function presetStorageKey(build: BuildView): string {
@@ -30,6 +31,14 @@ function presetStorageKey(build: BuildView): string {
     return `${STORAGE_PREFIX}.${build.game}.unsaved`;
   }
   return `${STORAGE_PREFIX}.${build.game}.saved.${build.active_build_name}`;
+}
+
+/** Legacy storage key for a named saved build before saved and unsaved namespaces split. */
+function legacyPresetStorageKey(build: BuildView): string | null {
+  if (build.active_build_name === null || build.active_build_name === LEGACY_UNNAMED_KEY) {
+    return null;
+  }
+  return `${STORAGE_PREFIX}.${build.game}.${build.active_build_name}`;
 }
 
 function activeSets(build: BuildView): LoadoutSets {
@@ -136,19 +145,6 @@ function deduplicatePresets(entries: readonly unknown[]): readonly LoadoutPreset
   return valid;
 }
 
-/** The saved presets. Malformed entries are dropped and duplicate names keep the first entry. */
-function readPresets(key: string): readonly LoadoutPreset[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return deduplicatePresets(parsed);
-  } catch {
-    return [];
-  }
-}
-
 /** Stores the presets. Returns `false` when the storage is full or not available. */
 function writePresets(key: string, presets: readonly LoadoutPreset[]): boolean {
   try {
@@ -156,6 +152,43 @@ function writePresets(key: string, presets: readonly LoadoutPreset[]): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+function parsePresetList(raw: string): readonly LoadoutPreset[] {
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+  return deduplicatePresets(parsed);
+}
+
+function readLegacyPresets(key: string, legacyKey: string): readonly LoadoutPreset[] {
+  const legacyRaw = localStorage.getItem(legacyKey);
+  if (legacyRaw === null) {
+    return [];
+  }
+  const migrated = parsePresetList(legacyRaw);
+  const [first] = migrated;
+  if (first !== undefined && writePresets(key, migrated)) {
+    localStorage.removeItem(legacyKey);
+  }
+  return migrated;
+}
+
+/** The saved presets. Malformed entries are dropped and duplicate names keep the first entry. */
+function readPresets(key: string, legacyKey: string | null): readonly LoadoutPreset[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      return parsePresetList(raw);
+    }
+    if (legacyKey === null) {
+      return [];
+    }
+    return readLegacyPresets(key, legacyKey);
+  } catch {
+    return [];
   }
 }
 
@@ -172,11 +205,14 @@ interface LoadoutPresets {
 }
 
 /** The presets stored under `key`. A change of `key` reads the presets of the other build once. */
-function useLoadoutPresets(key: string): LoadoutPresets {
-  const [stored, setStored] = useState<StoredPresets>(() => ({ key, presets: readPresets(key) }));
+function useLoadoutPresets(key: string, legacyKey: string | null): LoadoutPresets {
+  const [stored, setStored] = useState<StoredPresets>(() => ({
+    key,
+    presets: readPresets(key, legacyKey),
+  }));
   let { presets } = stored;
   if (stored.key !== key) {
-    presets = readPresets(key);
+    presets = readPresets(key, legacyKey);
     setStored({ key, presets });
   }
   function store(next: readonly LoadoutPreset[]): boolean {
@@ -208,6 +244,7 @@ export {
   LOADOUT_KEYS,
   activeSets,
   changesAnything,
+  legacyPresetStorageKey,
   pickSets,
   presetFits,
   presetStorageKey,

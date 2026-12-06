@@ -131,7 +131,7 @@ fn startup_restore_loads_remembered_directories() -> TestResult {
     temp.remember_both_games()?;
 
     let second = temp.state();
-    second.restore_data_dirs();
+    second.restore_data_dirs(None);
 
     assert_eq!(
         second.status()?.status.loaded_games,
@@ -147,7 +147,7 @@ fn startup_restore_ignores_moved_directories() -> TestResult {
     std::fs::remove_dir_all(temp.0.join("poe1"))?;
 
     let second = temp.state();
-    second.restore_data_dirs();
+    second.restore_data_dirs(None);
 
     let status = second.status()?;
     assert_eq!(status.status.loaded_games, vec![Game::Poe2]);
@@ -167,7 +167,7 @@ fn startup_restore_reports_failed_directories_until_a_load_works() -> TestResult
 
     let second = temp.state();
     assert_eq!(second.status()?.restore_errors, []);
-    second.restore_data_dirs();
+    second.restore_data_dirs(None);
 
     let errors = second.status()?.restore_errors;
     assert_eq!(errors.len(), 1, "only the moved directory fails");
@@ -236,6 +236,85 @@ fn invalid_settings_file_gives_defaults() -> TestResult {
 
     let store = SettingsStore::open(temp.settings_file());
     assert_eq!(store.snapshot().data_dir(Game::Poe1), None);
-    temp.state().restore_data_dirs();
+    temp.state().restore_data_dirs(None);
+    Ok(())
+}
+
+#[test]
+fn startup_restore_loads_bundled_data_without_mutating_settings() -> TestResult {
+    let temp = TempDir::new("bundled_autoload")?;
+    temp.write_game_data(Game::Poe1, "bundled")?;
+    temp.write_game_data(Game::Poe2, "bundled")?;
+    let bundled = temp.0.join("bundled");
+
+    let state = temp.state();
+    state.restore_data_dirs(Some(&bundled));
+
+    let status = state.status()?;
+    assert_eq!(status.status.loaded_games, vec![Game::Poe1, Game::Poe2]);
+    assert_eq!(status.poe1_data_dir, None);
+    assert_eq!(status.poe2_data_dir, None);
+    assert_eq!(status.restore_errors, []);
+    assert!(
+        !temp.settings_file().exists(),
+        "bundled fallback must not create or mutate settings.json"
+    );
+    Ok(())
+}
+
+#[test]
+fn saved_user_data_dir_takes_precedence_over_bundled_data() -> TestResult {
+    let temp = TempDir::new("user_override")?;
+    temp.write_game_data(Game::Poe1, "user_poe1")?;
+    temp.write_game_data(Game::Poe1, "bundled")?;
+    temp.write_game_data(Game::Poe2, "bundled")?;
+    let user_poe1 = temp.0.join("user_poe1");
+    let bundled = temp.0.join("bundled");
+
+    let first = temp.state();
+    first.load_game_data(Game::Poe1, &user_poe1)?;
+
+    // Valid user override for PoE 1 wins; PoE 2 falls back to bundled data.
+    let second = temp.state();
+    second.restore_data_dirs(Some(&bundled));
+    let status = second.status()?;
+    assert_eq!(status.status.loaded_games, vec![Game::Poe1, Game::Poe2]);
+    assert_eq!(status.poe1_data_dir.as_deref(), user_poe1.to_str());
+    assert_eq!(status.poe2_data_dir, None);
+    assert_eq!(status.restore_errors, []);
+
+    // Removed user override records a restore error instead of silently masking it with bundled.
+    std::fs::remove_dir_all(&user_poe1)?;
+    let third = temp.state();
+    third.restore_data_dirs(Some(&bundled));
+    let status = third.status()?;
+    assert_eq!(status.status.loaded_games, vec![Game::Poe2]);
+    assert_eq!(status.restore_errors.len(), 1);
+    assert_eq!(status.restore_errors[0].game, Game::Poe1);
+    assert_eq!(
+        Some(status.restore_errors[0].dir.as_str()),
+        user_poe1.to_str()
+    );
+    Ok(())
+}
+
+#[test]
+fn missing_or_empty_bundled_data_dir_starts_cleanly() -> TestResult {
+    let temp = TempDir::new("empty_bundled")?;
+    let empty = temp.0.join("empty_bundled");
+    std::fs::create_dir_all(&empty)?;
+
+    let with_empty = temp.state();
+    with_empty.restore_data_dirs(Some(&empty));
+    let empty_status = with_empty.status()?;
+    assert_eq!(empty_status.status.loaded_games, []);
+    assert_eq!(empty_status.restore_errors, []);
+
+    let missing = temp.0.join("does_not_exist");
+    let with_missing = temp.state();
+    with_missing.restore_data_dirs(Some(&missing));
+    let missing_status = with_missing.status()?;
+    assert_eq!(missing_status.status.loaded_games, []);
+    assert_eq!(missing_status.restore_errors, []);
     Ok(())
 }

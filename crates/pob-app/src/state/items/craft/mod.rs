@@ -2,6 +2,8 @@
 
 mod affix_apply;
 mod affix_match;
+#[cfg(test)]
+mod affix_match_tests;
 mod affix_pool;
 #[cfg(test)]
 mod affix_tests;

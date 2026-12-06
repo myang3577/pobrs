@@ -145,7 +145,8 @@ impl AppState {
                 editor.properties.rarity.as_str()
             };
 
-            let (max_prefixes, max_suffixes) = affix_slot_limits(effective_rarity, &base.item_type);
+            let (max_prefixes, max_suffixes) =
+                affix_slot_limits(game, effective_rarity, base, editor.properties.corrupted);
 
             if let Some(index) = request.replace_mod_index {
                 let remove = ItemCraftPatch {
@@ -155,14 +156,7 @@ impl AppState {
                 editor.edit_mods(game, &remove, None)?;
             }
 
-            let remaining_mods: Vec<TaggedModLine> = editor
-                .properties
-                .mods
-                .iter()
-                .enumerate()
-                .filter(|&(idx, _)| request.replace_mod_index != Some(idx))
-                .map(|(_, line)| line.clone())
-                .collect();
+            let remaining_mods = editor.affix_match_lines();
             let candidates = rollable_affix_candidates(data, base, sources, &tags);
             let existing = analyze_existing_mods(&remaining_mods, &candidates);
             validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;

@@ -7,9 +7,10 @@ use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundl
 use serde::{Deserialize, Serialize};
 
 use super::super::controls::find_item_ref;
+use super::ItemCraftState;
 use super::affix_match::{affix_group_key, affix_slot_limits, analyze_existing_mods};
 use super::identity::resolve_base;
-use super::{ItemCraftState, item_craft_state_with_data};
+use super::text::CraftText;
 use crate::{AppError, AppState};
 
 /// Default maximum number of affix groups returned by [`AppState::available_item_affixes`].
@@ -442,7 +443,8 @@ impl AppState {
             .ok_or(AppError::BundleNotLoaded(doc.game))?;
         let raw = find_item_ref(doc, item_id)?;
         let data = &bundle.data;
-        let craft = item_craft_state_with_data(doc.game, raw, Some(data));
+        let editor = CraftText::new(doc.game, raw, Some(data));
+        let craft = &editor.properties;
         let base = resolve_base(&craft.base_name, data).ok_or_else(|| {
             AppError::InvalidInput(format!(
                 "unknown base item '{}' for affix lookup",
@@ -450,7 +452,7 @@ impl AppState {
             ))
         })?;
         let sources = allowed_sources_for_base(doc.game, base);
-        let tags = effective_item_tags(doc.game, base, &craft, &raw.text, data);
+        let tags = effective_item_tags(doc.game, base, craft, &raw.text, data);
         let search = query
             .search
             .as_deref()
@@ -459,7 +461,8 @@ impl AppState {
             .map(str::to_ascii_lowercase);
 
         let all_candidates = rollable_affix_candidates(data, base, sources, &tags);
-        let existing = analyze_existing_mods(&craft.mods, &all_candidates);
+        let mod_lines = editor.affix_match_lines();
+        let existing = analyze_existing_mods(&mod_lines, &all_candidates);
 
         let matched: Vec<(&ItemAffixDef, u32)> = data
             .item_affixes
@@ -476,7 +479,8 @@ impl AppState {
         let limit = query.limit.unwrap_or(DEFAULT_AFFIX_GROUP_LIMIT);
         let truncated = total_groups > limit;
         groups.truncate(limit);
-        let (max_prefixes, max_suffixes) = affix_slot_limits(&craft.rarity, &base.item_type);
+        let (max_prefixes, max_suffixes) =
+            affix_slot_limits(doc.game, &craft.rarity, base, craft.corrupted);
 
         Ok(ItemAffixPool {
             item_id,
