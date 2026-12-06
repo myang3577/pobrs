@@ -155,10 +155,10 @@ pub(super) struct AbyssTable {
     seed_max: u32,
     seed_step: u32,
     seed_count: usize,
-    /// Offset of the first seed record of each socket or passive.
-    blocks: HashMap<u32, usize>,
-    /// Offset of the first seed record of each ascendancy (Zorath only).
-    ascendancies: Vec<usize>,
+    /// Byte offset of each seed record for each socket or passive (indexed by seed offset).
+    blocks: HashMap<u32, Vec<u32>>,
+    /// Byte offset of each seed record for each ascendancy (Zorath only).
+    ascendancies: Vec<Vec<u32>>,
 }
 
 impl AbyssTable {
@@ -188,6 +188,8 @@ impl AbyssTable {
         match format {
             b"ABYS" => {
                 let count = byte(bytes, 12)?;
+                // Byte 13 stores `abyssSize`; validate that the full 14-byte header is present.
+                let _abyss_size = byte(bytes, 13)?;
                 table.read_blocks(bytes, 14, count, skip_socket_record)?;
             }
             b"ABYN" => {
@@ -200,8 +202,8 @@ impl AbyssTable {
         Some(table)
     }
 
-    /// Reads `count` two-byte block ids at `offset`, then the blocks of seed records. Returns
-    /// the offset after the last block.
+    /// Reads `count` two-byte block ids at `offset`, then indexes the blocks of seed records.
+    /// Returns the offset after the last block.
     fn read_blocks(
         &mut self,
         data: &[u8],
@@ -214,8 +216,9 @@ impl AbyssTable {
             .collect::<Option<Vec<u32>>>()?;
         let mut offset = offset + count * 2;
         for id in ids {
-            self.blocks.insert(id, offset);
-            offset = self.skip_seeds(data, offset, skip)?;
+            let (offsets, next) = self.index_seeds(data, offset, skip)?;
+            self.blocks.insert(id, offsets);
+            offset = next;
         }
         Some(offset)
     }
@@ -229,19 +232,25 @@ impl AbyssTable {
         for _ in 0..count {
             // The ascendancy name comes first. A lookup reads every ascendancy.
             offset += byte(data, offset)? + 1;
-            self.ascendancies.push(offset);
-            offset = self.skip_seeds(data, offset, skip_ascendancy_record)?;
+            let (offsets, next) = self.index_seeds(data, offset, skip_ascendancy_record)?;
+            self.ascendancies.push(offsets);
+            offset = next;
         }
         Some(())
     }
 
-    fn skip_seeds(
+    fn index_seeds(
         &self,
         data: &[u8],
-        offset: usize,
+        mut offset: usize,
         skip: fn(&[u8], usize) -> Option<usize>,
-    ) -> Option<usize> {
-        (0..self.seed_count).try_fold(offset, |offset, _| skip(data, offset))
+    ) -> Option<(Vec<u32>, usize)> {
+        let mut offsets = Vec::with_capacity(self.seed_count);
+        for _ in 0..self.seed_count {
+            offsets.push(u32::try_from(offset).ok()?);
+            offset = skip(data, offset)?;
+        }
+        Some((offsets, offset))
     }
 
     /// Lowest seed, highest seed, and the step between seeds.
@@ -255,16 +264,6 @@ impl AbyssTable {
             .then(|| (offset / self.seed_step) as usize)
     }
 
-    /// Offset of the record of a seed in the block at `start`.
-    fn record(
-        &self,
-        start: usize,
-        seed_index: usize,
-        skip: fn(&[u8], usize) -> Option<usize>,
-    ) -> Option<usize> {
-        (0..seed_index).try_fold(start, |offset, _| skip(&self.data, offset))
-    }
-
     /// Modifications that a socketed Tecrod, Ulaman, Kurgal, or Amanamu jewel makes.
     pub(super) fn socket(
         &self,
@@ -275,8 +274,8 @@ impl AbyssTable {
         if self.by_passive {
             return None;
         }
-        let start = *self.blocks.get(&socket)?;
-        let mut offset = self.record(start, self.seed_index(seed)?, skip_socket_record)?;
+        let offsets = self.blocks.get(&socket)?;
+        let mut offset = *offsets.get(self.seed_index(seed)?)? as usize;
         let data = self.data.as_slice();
         let mut result = AbyssModifications::new();
         offset += 1;
@@ -301,8 +300,8 @@ impl AbyssTable {
             if !self.by_passive {
                 return None;
             }
-            let start = *self.blocks.get(&node)?;
-            let offset = self.record(start, self.seed_index(seed)?, skip_modification)?;
+            let offsets = self.blocks.get(&node)?;
+            let offset = *offsets.get(self.seed_index(seed)?)? as usize;
             read_modification(&self.data, offset, global).map(|(parts, _)| parts)
         };
         read().unwrap_or_default()
@@ -316,7 +315,7 @@ impl AbyssTable {
         let data = self.data.as_slice();
         self.ascendancies
             .iter()
-            .filter_map(|start| self.record(*start, seed_index, skip_ascendancy_record))
+            .filter_map(|offsets| offsets.get(seed_index).map(|&offset| offset as usize))
             .flat_map(|offset| {
                 let count = byte(data, offset).unwrap_or_default();
                 (0..count).filter_map(move |position| u16_at(data, offset + 1 + position * 2))
