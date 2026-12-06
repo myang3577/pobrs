@@ -78,6 +78,14 @@ impl CraftText {
         self.lines.get(index).map_or("", |line| line.text.trim())
     }
 
+    pub(super) fn item_class(&self) -> Option<&str> {
+        self.lines
+            .iter()
+            .take(self.identity.body.max(1))
+            .find_map(|line| line.text.trim().strip_prefix("Item Class:"))
+            .map(str::trim)
+    }
+
     pub(super) fn item_jewel_sockets(&self) -> u32 {
         let count = self
             .lines
@@ -179,10 +187,20 @@ impl CraftText {
     }
 
     fn remove_source(&mut self, range: &Range<usize>) {
+        let first = self
+            .lines
+            .iter()
+            .position(|line| line.original_index.is_some_and(|i| range.contains(&i)));
         self.lines.retain(|line| {
             line.original_index
                 .is_none_or(|index| !range.contains(&index))
         });
+        if let Some(mut index) = first {
+            while index > self.identity.body && self.text_at(index - 1).starts_with("{ ") {
+                index -= 1;
+                self.lines.remove(index);
+            }
+        }
     }
 
     fn replace_anoint(&mut self, game: Game, notable: Option<&str>) -> bool {
@@ -248,20 +266,21 @@ impl CraftText {
     fn before_advanced_header(&self, position: usize) -> usize {
         let mut start = position;
         for index in (self.identity.body..position).rev() {
-            let text = self.text_at(index);
-            if text == "--------" || is_property(text) {
+            if !self.text_at(index).starts_with("{ ") {
                 break;
             }
-            if text.starts_with("{ ") {
-                start = index;
-            }
+            start = index;
         }
         start
     }
 
     fn update_implicit_header(&mut self, count: usize) {
-        let position = self
+        let mut position = self
             .before_advanced_header(self.first_mod().unwrap_or_else(|| self.mod_position(true)));
+        while position > self.identity.body && matches!(self.text_at(position - 1), "" | "--------")
+        {
+            position -= 1;
+        }
         let existing = (self.identity.body..self.lines.len())
             .find(|&index| self.text_at(index).starts_with(IMPLICIT_HEADER));
         let text = format!("{IMPLICIT_HEADER} {count}");
@@ -270,6 +289,9 @@ impl CraftText {
         } else {
             if let Some(existing) = existing {
                 self.lines.remove(existing);
+                if existing < position {
+                    position -= 1;
+                }
             }
             self.insert(position, text);
         }

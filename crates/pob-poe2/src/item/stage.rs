@@ -18,6 +18,7 @@ pub(super) struct StageTracker {
     stage: Stage,
     check_section: bool,
     found_implicit: bool,
+    found_explicit: bool,
 }
 
 impl StageTracker {
@@ -26,6 +27,7 @@ impl StageTracker {
             stage: Stage::FindImplicit,
             check_section: false,
             found_implicit: false,
+            found_explicit: false,
         }
     }
 
@@ -41,23 +43,37 @@ impl StageTracker {
         }
         self.check_section = false;
         self.stage = match self.stage {
-            Stage::Implicit if self.found_implicit => Stage::Explicit,
+            Stage::Implicit if self.found_implicit => {
+                self.found_explicit = true;
+                Stage::Explicit
+            }
             Stage::Implicit => Stage::FindExplicit,
-            Stage::Explicit => Stage::Done,
+            Stage::Explicit if self.found_explicit => Stage::Done,
+            Stage::Explicit => {
+                self.found_explicit = true;
+                Stage::Explicit
+            }
             Stage::FindImplicit
                 if item_level_seen
                     && !line.contains(" (implicit)")
                     && !line.contains(" (enchant)") =>
             {
+                self.found_explicit = true;
                 Stage::Explicit
             }
             other => other,
         };
     }
 
-    /// An `Implicit: N` spec, a `Prefixes:` line, or an unknown `Name: value` line.
+    /// An `Implicit: N` spec enters the explicit stage without marking an explicit section seen.
+    pub(super) const fn on_implicit_count(&mut self) {
+        self.stage = Stage::Explicit;
+    }
+
+    /// A `Prefixes:` line or an unknown `Name: value` line.
     pub(super) const fn on_explicit_marker(&mut self) {
         self.stage = Stage::Explicit;
+        self.found_explicit = true;
     }
 
     /// A line flagged as implicit, enchant, or rune.
@@ -70,7 +86,10 @@ impl StageTracker {
     pub(super) const fn on_parsed_line(&mut self) {
         self.stage = match self.stage {
             Stage::FindImplicit => Stage::Implicit,
-            Stage::FindExplicit => Stage::Explicit,
+            Stage::FindExplicit => {
+                self.found_explicit = true;
+                Stage::Explicit
+            }
             other => other,
         };
     }

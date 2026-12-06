@@ -186,11 +186,12 @@ impl UniqueRankingSnapshot {
             baseline_value: 0.0,
             entries: Vec::new(),
         };
-        let resolved = stat
-            .keys()
-            .iter()
-            .find_map(|&key| baseline.stat(key).map(|v| (key, v)));
-        let Some((key, before)) = resolved.filter(|(_, v)| v.is_finite()) else {
+        let Some((key, before)) = stat.keys().iter().find_map(|&key| {
+            baseline
+                .stat(key)
+                .filter(|v| v.is_finite())
+                .map(|v| (key, v))
+        }) else {
             return Ok(result);
         };
         let id = next_item_id(&self.doc);

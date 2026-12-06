@@ -13,6 +13,7 @@ pub(super) struct Identity {
     pub(super) name: String,
     pub(super) base: String,
     pub(super) synthesised_prefix: bool,
+    pub(super) unidentified: bool,
 }
 
 impl Identity {
@@ -34,7 +35,8 @@ impl Identity {
             .map(|(index, _)| index);
         lines.next_if(|(_, line)| *line == "--------");
         let name = lines.next();
-        let title = named(rarity) && !text.lines().any(|line| line.trim() == "Unidentified");
+        let unidentified = text.lines().any(|line| line.trim() == "Unidentified");
+        let title = named(rarity) && !unidentified;
         let base = if title {
             lines.next_if(|(_, line)| {
                 *line != "--------" && !is_property(line) && !line.starts_with(['{', '+', '-', '('])
@@ -52,6 +54,7 @@ impl Identity {
             base_line: base.map(|(index, _)| index),
             body,
             synthesised_prefix: base.is_some_and(|(_, text)| text.starts_with("Synthesised ")),
+            unidentified,
             name: name.map_or("", |(_, value)| value).to_owned(),
             base: resolved
                 .or(base.map(|(_, value)| value))
@@ -73,6 +76,37 @@ fn checked_base(base: &str) -> Result<&str, AppError> {
     Ok(base)
 }
 
+fn checked_rarity(rarity: Option<&str>) -> Result<Option<String>, AppError> {
+    let Some(text) = rarity else { return Ok(None) };
+    let upper = text.trim().to_ascii_uppercase();
+    if !matches!(upper.as_str(), "NORMAL" | "MAGIC" | "RARE" | "UNIQUE") {
+        return Err(invalid("rarity must be NORMAL, MAGIC, RARE, or UNIQUE"));
+    }
+    Ok(Some(upper))
+}
+
+fn format_name_line(
+    has_title: bool,
+    was_named: bool,
+    effective_rarity: &str,
+    old_name: &str,
+    old_base: &str,
+    title: &str,
+    base: &str,
+) -> String {
+    if has_title {
+        title.to_owned()
+    } else if !was_named
+        && effective_rarity == "MAGIC"
+        && !old_base.is_empty()
+        && old_name.contains(old_base)
+    {
+        old_name.replacen(old_base, base, 1)
+    } else {
+        base.to_owned()
+    }
+}
+
 impl CraftText {
     pub(super) fn edit_identity(&mut self, patch: &ItemCraftPatch) -> Result<(), AppError> {
         if patch.synthesised == Some(false) {
@@ -81,26 +115,19 @@ impl CraftText {
         if patch.rarity.is_none() && patch.name.is_none() && patch.base_name.is_none() {
             return Ok(());
         }
-        let rarity = patch
-            .rarity
-            .as_ref()
-            .map(|text| text.trim().to_ascii_uppercase());
-        if rarity
-            .as_deref()
-            .is_some_and(|rarity| !matches!(rarity, "NORMAL" | "MAGIC" | "RARE" | "UNIQUE"))
-        {
-            return Err(invalid("rarity must be NORMAL, MAGIC, RARE, or UNIQUE"));
-        }
-        let was_named = named(&self.properties.rarity);
-        let has_title = named(rarity.as_deref().unwrap_or(&self.properties.rarity));
+        let rarity = checked_rarity(patch.rarity.as_deref())?;
+        let effective_rarity = rarity.as_deref().unwrap_or(&self.properties.rarity);
+        let was_named = named(&self.properties.rarity) && !self.identity.unidentified;
+        let has_title = named(effective_rarity) && !self.identity.unidentified;
         if patch.name.is_some() && !has_title {
-            return Err(invalid("a custom title requires a rare or unique item"));
+            return Err(invalid(
+                "a custom title requires an identified rare or unique item",
+            ));
         }
         let name_line = self
             .identity
             .name_line
             .ok_or_else(|| invalid("item has no name line"))?;
-        let old_name = self.properties.name.as_str();
         let base = patch
             .base_name
             .as_deref()
@@ -112,19 +139,17 @@ impl CraftText {
             .as_deref()
             .map(checked_text)
             .transpose()?
-            .unwrap_or(old_name);
+            .unwrap_or(&self.properties.name);
         let base_line = self.identity.base_line.filter(|&line| line != name_line);
-        let new_name = if has_title {
-            title.to_owned()
-        } else if !was_named
-            && rarity.as_deref().unwrap_or(&self.properties.rarity) == "MAGIC"
-            && !self.properties.base_name.is_empty()
-            && old_name.contains(&self.properties.base_name)
-        {
-            old_name.replacen(&self.properties.base_name, base, 1)
-        } else {
-            base.to_owned()
-        };
+        let new_name = format_name_line(
+            has_title,
+            was_named,
+            effective_rarity,
+            &self.properties.name,
+            &self.properties.base_name,
+            title,
+            base,
+        );
         let new_base = (has_title && !base.is_empty()).then(|| base.to_owned());
         self.replace_identity(name_line, new_name);
         match (base_line, new_base) {

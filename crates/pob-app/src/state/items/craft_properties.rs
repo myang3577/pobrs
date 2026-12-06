@@ -1,7 +1,7 @@
 //! Item identity, properties, and validation for structured crafting.
 
 use pob_core::Game;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use pob_poe1::item::{ItemInfluence, ParsedItem};
 use pob_poe2::item::{Item, ItemState};
 
@@ -222,6 +222,7 @@ impl CraftText {
         &mut self,
         game: Game,
         patch: &ItemCraftPatch,
+        data: Option<&GameDataBundle>,
     ) -> Result<(), AppError> {
         if let Some(value) = patch.quality {
             if value > 30 {
@@ -242,7 +243,7 @@ impl CraftText {
             let lines = checked_influences(influences)?;
             self.set_properties(is_influence, lines);
         }
-        self.edit_catalyst(patch)?;
+        self.edit_catalyst(patch, data)?;
         Ok(())
     }
 
@@ -266,9 +267,10 @@ impl CraftText {
                 corrupted.then(|| line.to_owned()),
             );
         }
+        let header_rewritten = patch.base_name.is_some() || patch.rarity.is_some();
         let synthesised = patch
             .synthesised
-            .or_else(|| (patch.base_name.is_some() && self.properties.synthesised).then_some(true));
+            .or_else(|| (header_rewritten && self.properties.synthesised).then_some(true));
         for (value, name) in [(patch.mirrored, "Mirrored"), (synthesised, SYNTHESISED)] {
             if let Some(value) = value {
                 self.set_properties(|line| line == name, value.then(|| name.to_owned()));
@@ -277,7 +279,11 @@ impl CraftText {
         Ok(())
     }
 
-    fn edit_catalyst(&mut self, patch: &ItemCraftPatch) -> Result<(), AppError> {
+    fn edit_catalyst(
+        &mut self,
+        patch: &ItemCraftPatch,
+        data: Option<&GameDataBundle>,
+    ) -> Result<(), AppError> {
         if patch.catalyst.is_none() && patch.catalyst_quality.is_none() {
             return Ok(());
         }
@@ -285,17 +291,16 @@ impl CraftText {
             Some(catalyst) => catalyst.as_deref(),
             None => self.properties.catalyst.as_deref(),
         };
-        let base = patch
+        let base_name = patch
             .base_name
             .as_deref()
-            .unwrap_or(&self.properties.base_name)
-            .to_ascii_lowercase();
-        let jewellery = ["ring", "amulet", "belt", "talisman"]
-            .into_iter()
-            .any(|kind| {
-                base.split(|c: char| !c.is_ascii_alphabetic())
-                    .any(|word| word == kind)
-            });
+            .unwrap_or(&self.properties.base_name);
+        let item_class = patch
+            .base_name
+            .is_none()
+            .then(|| self.item_class())
+            .flatten();
+        let jewellery = is_jewellery_base(base_name, item_class, data);
         if (catalyst.is_some() || patch.catalyst_quality.is_some()) && !jewellery {
             return Err(invalid("catalysts require a jewellery base"));
         }
@@ -326,6 +331,49 @@ impl CraftText {
         );
         Ok(())
     }
+}
+
+fn resolve_base<'a>(base_name: &str, data: &'a GameDataBundle) -> Option<&'a BaseItemDef> {
+    let trimmed = base_name.trim();
+    let stripped = trimmed.strip_prefix("Synthesised ").unwrap_or(trimmed);
+    let stripped = stripped.strip_prefix("Superior ").unwrap_or(stripped);
+    data.bases
+        .iter()
+        .find(|base| base.name.eq_ignore_ascii_case(stripped))
+        .or_else(|| {
+            data.bases
+                .iter()
+                .filter(|base| stripped.contains(&base.name))
+                .max_by_key(|base| base.name.len())
+        })
+}
+
+fn is_jewellery_base(
+    base_name: &str,
+    item_class: Option<&str>,
+    data: Option<&GameDataBundle>,
+) -> bool {
+    if let Some(base) = data.and_then(|data| resolve_base(base_name, data)) {
+        return matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
+    }
+    if item_class.is_some_and(|class| {
+        matches!(
+            class.to_ascii_lowercase().as_str(),
+            "rings" | "amulets" | "belts" | "ring" | "amulet" | "belt"
+        )
+    }) {
+        return true;
+    }
+    let lower = base_name.to_ascii_lowercase();
+    [
+        "ring", "amulet", "belt", "talisman", "vise", "sash", "obi", "hoop",
+    ]
+    .into_iter()
+    .any(|kind| {
+        lower
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .any(|word| word == kind)
+    })
 }
 
 fn is_influence(line: &str) -> bool {
