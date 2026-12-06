@@ -10,7 +10,7 @@ mod crit;
 mod cull;
 mod damage;
 mod dot;
-mod hit_misc;
+mod hit;
 mod leech;
 mod mitigation;
 pub(super) mod skill;
@@ -21,9 +21,9 @@ mod weapon_types;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
+use self::hit::breakdown::{SkillStage, capture_skill};
+use self::hit::hit_pass::{SERVER_TICK_RATE, hit_pass, speed};
 use self::skill::{MainSkill, SkillActor};
-use self::skill_misc::breakdown::{SkillStage, capture_skill};
-use self::skill_misc::hit_pass::{SERVER_TICK_RATE, hit_pass, speed};
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
 use super::modlib;
 use super::output::Poe1CalcOutput;
@@ -286,7 +286,7 @@ fn calculate_skill_with(
     }
     costs::per_second(skill, &db, &cfg, timing.repeats, timing.cooldown, out);
     let total_dps = out.stat("TotalDPS");
-    hit_misc::calculate(env, skill, &db, &cfg, out);
+    hit::misc::calculate(env, skill, &db, &cfg, out);
     let mut hands = vec![leech::Hand {
         skill,
         db: &db,

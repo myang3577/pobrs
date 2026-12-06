@@ -11,7 +11,7 @@ mod extra;
 mod full_dps;
 pub(super) use full_dps::skill_setup_and_level;
 mod hands;
-mod hit_stats;
+mod hit;
 mod mechanics;
 mod non_damaging;
 mod outputs;
@@ -26,7 +26,6 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use crate::mod_parser::with_gem_types;
 
-use self::extra::evaluate::{evaluate_skill, evaluate_skill_with};
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_channel_hit_time, apply_corrupted_cry_mods,
@@ -34,6 +33,7 @@ use self::extra::{
 };
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext};
+use self::hit::evaluate::{SkillEvaluationOutput, evaluate_skill};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
 use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
 use super::items::Weapon;
@@ -370,7 +370,7 @@ fn publish_totems_summoned(
     enemy.set_multiplier("TotemsSummoned", summoned.max(current));
 }
 
-pub(super) fn calculate<const BREAKDOWN: bool>(
+pub(super) fn calculate(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
@@ -379,24 +379,23 @@ pub(super) fn calculate<const BREAKDOWN: bool>(
     breakdown: Option<&mut StatBreakdown>,
 ) {
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
+    let full_dps_requested = breakdown.is_none();
     if let Some(main) = resolve_main_skill(env, doc, data) {
-        let slot = main_group_slot(doc, &main);
-        if BREAKDOWN {
-            evaluate_skill_with::<true>(
-                env,
-                &main,
-                slot,
-                data,
-                constants,
-                action_speed,
-                (Some(out), breakdown.map(|b| (doc, b))),
-            );
-        } else {
-            evaluate_skill(env, &main, slot, data, constants, action_speed, Some(out));
-        }
+        evaluate_skill(
+            env,
+            &main,
+            main_group_slot(doc, &main),
+            data,
+            constants,
+            action_speed,
+            SkillEvaluationOutput {
+                stats: Some(out),
+                breakdown: breakdown.map(|b| (doc, b)),
+            },
+        );
     }
 
-    if !BREAKDOWN {
+    if full_dps_requested {
         let (full_dps, full_dot_dps) = compute_full_dps(env, doc, data, constants, action_speed);
         out.set("FullDPS", full_dps);
         out.set("FullDotDPS", full_dot_dps);

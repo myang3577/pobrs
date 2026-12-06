@@ -3,12 +3,12 @@
 mod breakdown;
 mod consumables;
 mod gear;
-
-pub(super) use breakdown::breakdown_item_source;
+mod lines;
 mod local_mods;
 mod rune_infer;
 mod runes;
 
+pub(super) use breakdown::breakdown_item_source;
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
@@ -20,7 +20,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 use std::collections::BTreeMap;
 
-use super::lines::parse_per_socket;
+use self::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag};

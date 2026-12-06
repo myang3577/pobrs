@@ -5,13 +5,13 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
+use super::breakdown::defence as breakdown;
 use super::conversion::{self, Resource};
 use super::output::CalcOutput;
 use super::setup::Env;
 
 mod armour_items;
 mod block;
-pub(super) mod breakdown;
 pub(super) mod reservation;
 
 /// Lowest resistance (`data.misc.ResistFloor`).
@@ -93,7 +93,7 @@ pub(super) fn warcry_power(env: &Env) -> f64 {
 }
 
 /// Runs the setup stage of the player: attributes, pools, resistances, and defences.
-pub(super) fn calculate<const BREAKDOWN: bool>(
+pub(super) fn calculate(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
@@ -101,7 +101,7 @@ pub(super) fn calculate<const BREAKDOWN: bool>(
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
-    attributes::<BREAKDOWN>(env, out, breakdown.as_deref_mut());
+    attributes(env, out, breakdown.as_deref_mut());
     armour_items::item_armour_stats(env, out);
     super::ehp::emit_pre_defence_gear(env, out);
     let (_, empty_charms) = charm_limits(env);
@@ -109,26 +109,26 @@ pub(super) fn calculate<const BREAKDOWN: bool>(
     let warcry = warcry_power(env);
     env.db.state.set_multiplier("WarcryPower", warcry);
     // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
-    pools::<false>(env, out, None);
+    pools(env, out, None);
     let converted = conversion::convert(env);
-    pools::<BREAKDOWN>(env, out, breakdown.as_deref_mut());
+    pools(env, out, breakdown.as_deref_mut());
     // Upstream reserves right after the pools, so that `Low<Pool>` applies to later stages.
     reservation::calculate(env, doc, data, constants, out);
-    resistances::<BREAKDOWN>(env, out, breakdown.as_deref_mut());
-    energy_shield_armour_evasion::<BREAKDOWN>(env, doc, out, &converted, breakdown.as_deref_mut());
-    if BREAKDOWN && let Some(b) = breakdown.as_deref_mut() {
+    resistances(env, out, breakdown.as_deref_mut());
+    energy_shield_armour_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
+    if let Some(b) = breakdown.as_deref_mut() {
         breakdown::capture_block(b, env, doc);
     }
     block::block(env, out);
     env.db
         .state
         .set_stat("BlockChance", out.number("BlockChance").unwrap_or(0.0));
-    if BREAKDOWN && let Some(b) = breakdown.as_deref_mut() {
+    if let Some(b) = breakdown.as_deref_mut() {
         breakdown::capture_movement(b, env);
     }
     movement(env, out);
     super::config::apply_arcane_surge(env);
-    if BREAKDOWN && let Some(b) = breakdown.filter(|b| b.stat_key == "Ward") {
+    if let Some(b) = breakdown.filter(|b| b.stat_key == "Ward") {
         breakdown::capture_rating(b, env, doc, &converted);
     }
     ward(env, out, &converted);
@@ -162,13 +162,13 @@ fn ward(env: &Env, out: &mut CalcOutput, converted: &[Resource]) {
     out.set("Gear:Ward", gear_ward);
 }
 
-fn attributes<const BREAKDOWN: bool>(
+fn attributes(
     env: &mut Env,
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
     for stat in ["Str", "Dex", "Int"] {
-        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == stat) {
+        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == stat) {
             b.add_scaled(&env.db, &[stat], &cfg());
             b.add_query(&env.db, ModType::Override, &[stat], &cfg());
         }
@@ -230,14 +230,14 @@ fn attributes<const BREAKDOWN: bool>(
 }
 
 /// Life, mana, and spirit (`calcs.doActorLifeManaSpirit`).
-fn pools<const BREAKDOWN: bool>(
+fn pools(
     env: &mut Env,
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
     for res in ["Life", "Mana", "Spirit"] {
         let c = cfg();
-        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
+        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
             breakdown::capture_pool(b, env, res, &c);
         }
         let base = env.db.sum(ModType::Base, &[res], &c);
@@ -285,7 +285,7 @@ fn pools<const BREAKDOWN: bool>(
 }
 
 /// Resistances and their maximums.
-fn resistances<const BREAKDOWN: bool>(
+fn resistances(
     env: &Env,
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
@@ -305,7 +305,7 @@ fn resistances<const BREAKDOWN: bool>(
         } else {
             vec![&max_key]
         };
-        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == names[0]) {
+        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == names[0]) {
             b.add_scaled(&env.db, &names, &c);
             b.add_query(&env.db, ModType::Override, &names, &c);
             b.add_entries(&env.db, ModType::Base, &max_names, &c);
@@ -384,7 +384,7 @@ fn totem_resistances(env: &Env, out: &mut CalcOutput, elem: &str, elemental: boo
 
 /// Energy shield, armour, and evasion: `(base * inc * more)` of each slot and the global part,
 /// plus the total base.
-fn energy_shield_armour_evasion<const BREAKDOWN: bool>(
+fn energy_shield_armour_evasion(
     env: &mut Env,
     doc: &BuildDocument,
     out: &mut CalcOutput,
@@ -401,7 +401,7 @@ fn energy_shield_armour_evasion<const BREAKDOWN: bool>(
         let Some(res) = conversion::find(converted, name) else {
             continue;
         };
-        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == name) {
+        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == name) {
             breakdown::capture_rating(b, env, doc, converted);
         }
         let raw = scaled_converted_defence(env, res, mod_names, mod_names, &c);

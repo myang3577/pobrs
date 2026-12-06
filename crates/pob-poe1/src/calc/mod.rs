@@ -7,7 +7,6 @@
 //! and the iterative `TotalEHP` pools (only life, energy
 //! shield, and mind over matter are modelled).
 
-#[path = "cluster/breakdown.rs"]
 mod breakdown;
 mod buffs;
 mod cluster;
@@ -22,9 +21,10 @@ mod offence;
 mod output;
 mod setup;
 mod shrines;
-mod weapon;
 
-pub use breakdown::stat_breakdown;
+use gear::weapon;
+
+pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, is_child_expansion_socket,
 };

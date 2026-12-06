@@ -136,7 +136,7 @@ fn apply_custom_mods(env: &mut Env) {
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with('/'))
     {
-        env.add_line(line, "Config");
+        env.add_line(line, "Config:Custom");
     }
 }
 

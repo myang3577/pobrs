@@ -9,7 +9,7 @@ use super::dot::{
     DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_skill_dot, dot_effective_mult,
     dot_multiplier, finalize_combined_dps,
 };
-use super::hit_misc::{Chances, read_chances};
+use super::hit::misc::{Chances, read_chances};
 use super::skill::MainSkill;
 use super::timing;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};

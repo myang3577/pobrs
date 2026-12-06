@@ -2,7 +2,9 @@
 
 use pob_core::mod_db::{ModDB, ModStore, ModType};
 
-use super::{CombinedHandStats, HandResult, burst, costs, extra, hit_stats, skill_stats};
+use super::{
+    CombinedHandStats, HandResult, burst, costs, extra, hit::stats as hit_stats, skill_stats,
+};
 use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;

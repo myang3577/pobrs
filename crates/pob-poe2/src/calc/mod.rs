@@ -5,6 +5,7 @@
 //! character setup, attributes, life, mana, spirit, defences, and the core offence stats of the
 //! main skill. Stats that need unported upstream features are absent from the output.
 
+mod breakdown;
 mod buffs;
 mod config;
 mod conversion;
@@ -12,7 +13,6 @@ mod damage;
 mod defence;
 mod ehp;
 mod items;
-mod lines;
 mod offence;
 mod output;
 mod setup;
@@ -27,7 +27,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
-pub use defence::breakdown::stat_breakdown;
+pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use output::{CalcOutput, CalcResult};
 pub use skill::group_active_skill_names;
 pub(crate) use skill::skill_type_id;
@@ -77,10 +77,10 @@ fn calculate(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
 ) -> CalcResult {
-    calculate_with::<false>(doc, tree, data, constants, None)
+    calculate_with(doc, tree, data, constants, None)
 }
 
-fn calculate_with<const BREAKDOWN: bool>(
+fn calculate_with(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
@@ -118,7 +118,7 @@ fn calculate_with<const BREAKDOWN: bool>(
     offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     env.warcries = offence::warcries(&env, doc, data, constants);
     config::calculate_charges(&mut env, &mut out, false);
-    defence::calculate::<BREAKDOWN>(
+    defence::calculate(
         &mut env,
         doc,
         data,
@@ -134,11 +134,11 @@ fn calculate_with<const BREAKDOWN: bool>(
     ehp::emit_misc_defence(&env, &mut out);
     if let Some(constants) = constants {
         ehp::calculate(&env, constants, &mut out);
-        if BREAKDOWN && let Some(breakdown) = breakdown.as_deref_mut() {
-            defence::breakdown::capture_deflection(breakdown, &env);
+        if let Some(breakdown) = breakdown.as_deref_mut() {
+            breakdown::defence::capture_deflection(breakdown, &env);
         }
     }
-    offence::calculate::<BREAKDOWN>(&env, doc, data, constants, &mut out, breakdown);
+    offence::calculate(&env, doc, data, constants, &mut out, breakdown);
     CalcResult {
         output: out,
         warnings: env.warnings,

@@ -1,17 +1,19 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
+pub(super) mod weapon;
+
 use std::collections::HashMap;
 
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
 use pob_core::mod_db::{Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
+use self::weapon::WeaponData;
 use super::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
-use super::weapon::{self, WeaponData};
 use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
     apply_range,

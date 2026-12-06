@@ -245,7 +245,7 @@ fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeS
 /// cannot fully read are ignored.
 fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
     for line in config.custom_mods() {
-        let result = parse_line(&line).with_source("Custom");
+        let result = parse_line(&line).with_source("Config:Custom");
         if result.is_complete() {
             for m in result.mods {
                 db.add_mod(m);

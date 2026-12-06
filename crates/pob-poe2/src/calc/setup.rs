@@ -367,7 +367,10 @@ fn active_config(doc: &BuildDocument) -> Option<&ConfigSet> {
 }
 
 /// Finds the class by name, then by class ID.
-fn resolve_class<'a>(doc: &BuildDocument, tree_data: &'a PassiveTreeData) -> Option<&'a TreeClass> {
+pub(super) fn resolve_class<'a>(
+    doc: &BuildDocument,
+    tree_data: &'a PassiveTreeData,
+) -> Option<&'a TreeClass> {
     let spec = doc
         .specs
         .get(usize::try_from(doc.active_spec).ok()?.checked_sub(1)?)

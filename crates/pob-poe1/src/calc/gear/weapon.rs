@@ -3,35 +3,36 @@
 use pob_core::mod_db::{Mod, ModFlags, ModType};
 use pob_data_gen::game_data::WeaponStats;
 
-use super::modlib::round;
+use super::super::modlib::round;
 
 /// Damage types in `dmgTypeList` order.
-pub(super) const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
+pub(in crate::calc) const DAMAGE_TYPES: [&str; 5] =
+    ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 
 /// Returns `true` for the elemental damage types.
-pub(super) fn is_elemental(kind: &str) -> bool {
+pub(in crate::calc) fn is_elemental(kind: &str) -> bool {
     matches!(kind, "Lightning" | "Cold" | "Fire")
 }
 
 /// Local weapon values after item modifiers.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct WeaponData {
+pub(in crate::calc) struct WeaponData {
     /// Base item type, for example `One Handed Sword`.
-    pub(super) item_type: String,
+    pub(in crate::calc) item_type: String,
     /// Minimum and maximum damage for each of [`DAMAGE_TYPES`].
-    pub(super) damage: [(f64, f64); 5],
+    pub(in crate::calc) damage: [(f64, f64); 5],
     /// Attacks per second.
-    pub(super) attack_rate: f64,
+    pub(in crate::calc) attack_rate: f64,
     /// Critical strike chance in percent.
-    pub(super) crit_chance: f64,
+    pub(in crate::calc) crit_chance: f64,
     /// Base weapon reach (`range`), if present.
-    pub(super) range: Option<f64>,
+    pub(in crate::calc) range: Option<f64>,
     /// Whether the weapon counts as every one handed melee weapon type (`countsAsAll1H`).
-    pub(super) counts_as_all_1h: bool,
+    pub(in crate::calc) counts_as_all_1h: bool,
 }
 
 /// Weapon type flag, two-handedness, and melee use of a base item type (`weaponTypeInfo`).
-pub(super) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
+pub(in crate::calc) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
     let (flag, one_hand, melee) = match item_type {
         "Bow" => (ModFlags::BOW, false, false),
         "Claw" => (ModFlags::CLAW, true, true),
@@ -51,7 +52,7 @@ pub(super) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
 
 /// Two one handed weapons of different classes (`WieldingDifferentWeaponTypes`). GGG treats
 /// thrusting one handed swords as one handed swords.
-pub(super) fn wields_different_one_handed(
+pub(in crate::calc) fn wields_different_one_handed(
     main: Option<&WeaponData>,
     off: Option<&WeaponData>,
 ) -> bool {
@@ -74,10 +75,10 @@ fn local(mods: &[Mod], name: &str, mod_type: ModType, flags: ModFlags) -> f64 {
 }
 
 /// Flag that a weapon sets for itself, as `WeaponData` `countsAsAll1H` upstream.
-pub(super) const COUNTS_AS_ALL_1H: &str = "CountAsAllOneHandedMeleeWeapons";
+pub(in crate::calc) const COUNTS_AS_ALL_1H: &str = "CountAsAllOneHandedMeleeWeapons";
 
 /// Returns true for modifiers that only change the weapon itself.
-pub(super) fn is_local(m: &Mod) -> bool {
+pub(in crate::calc) fn is_local(m: &Mod) -> bool {
     if !m.tags.is_empty() || !m.keyword_flags.is_empty() {
         return false;
     }
@@ -105,7 +106,12 @@ pub(super) fn is_local(m: &Mod) -> bool {
 }
 
 /// Builds the weapon data from the base item, quality, and local modifiers.
-pub(super) fn build(item_type: &str, base: &WeaponStats, quality: f64, mods: &[Mod]) -> WeaponData {
+pub(in crate::calc) fn build(
+    item_type: &str,
+    base: &WeaponStats,
+    quality: f64,
+    mods: &[Mod],
+) -> WeaponData {
     let alternate_quality = |name: &str, per: f64| {
         (quality / per * local(mods, name, ModType::Inc, ModFlags::NONE)).floor()
     };

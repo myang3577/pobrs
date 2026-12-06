@@ -9,7 +9,7 @@ use super::super::skill::{self, MainSkill, SkillSetup};
 use super::dot::SkillSummary;
 use super::extra::minion_actor;
 use super::mechanics::unarmed_weapon;
-use super::{evaluate_skill, prepare_skill_setup};
+use super::{SkillEvaluationOutput, evaluate_skill, prepare_skill_setup};
 
 /// Setup and effective level of an active skill, as [`compute_full_dps`] evaluates it.
 pub(in crate::calc) fn skill_setup_and_level(
@@ -81,8 +81,15 @@ pub(super) fn compute_full_dps(
                     .group_count
                     .unwrap_or_else(|| skill_entry.gem.map_or(1, |gem| gem.count.max(1))),
             );
-            let (summary, level) =
-                evaluate_skill(env, &skill_entry, slot, data, constants, action_speed, None);
+            let (summary, level) = evaluate_skill(
+                env,
+                &skill_entry,
+                slot,
+                data,
+                constants,
+                action_speed,
+                SkillEvaluationOutput::default(),
+            );
             totals.add(&summary, count);
             for granted in granted_skills(&skill_entry, level, data) {
                 if seen_granted.iter().any(|(gem, id)| {
@@ -154,7 +161,7 @@ fn add_granted(
         data,
         constants,
         action_speed,
-        None,
+        SkillEvaluationOutput::default(),
     );
     if granted.main.skill.id.starts_with("TriggeredCorruptingCry") {
         totals.corrupting_blood = totals.corrupting_blood.max(summary.corrupting_blood_dps);
@@ -190,7 +197,7 @@ fn minion_summary(
         data,
         Some(constants),
         1.0,
-        None,
+        SkillEvaluationOutput::default(),
     );
     // Upstream adds minion `TotalDot` with `dotScale = 1` (`Calcs.lua:372`).
     summary.dot_can_stack = false;
