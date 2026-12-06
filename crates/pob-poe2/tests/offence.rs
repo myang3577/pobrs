@@ -228,6 +228,8 @@ fn life_reserve_percent_per_spirit_moves_spirit_to_life() -> Result<(), String> 
     let life = out.number("Life").ok_or("no Life")?;
     let reserved = (life * 15.0 / 100.0).ceil();
     assert_eq!(out.number("SpiritReserved"), Some(0.0));
+    assert_eq!(out.group_spirit_reservations[0].flat, 0.0);
+    assert_eq!(out.group_spirit_reservations[0].percent, 0.0);
     assert_eq!(out.number("LifeReserved"), Some(reserved));
     assert_eq!(out.number("LifeUnreserved"), Some(life - reserved));
     assert_eq!(out.number("ManaReserved"), Some(0.0));

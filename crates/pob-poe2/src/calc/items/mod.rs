@@ -18,6 +18,7 @@ use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
+pub use runes::{compatible_runes, resolved_runes};
 use std::collections::BTreeMap;
 
 use self::lines::parse_per_socket;

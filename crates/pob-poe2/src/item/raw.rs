@@ -1,9 +1,9 @@
 //! Items from build XML (`ItemsTab:Load`): variant attributes and `<ModRange>` elements.
 
-use pob_core::build_xml::{ModRange, RawItem};
+use pob_core::build_xml::RawItem;
 
+use super::Item;
 use super::parse::parse_item_seeded;
-use super::{Item, ModLine};
 
 impl Item {
     /// Parses a build XML item. The `variant` and `variantAlt*` attributes seed the selection,
@@ -29,25 +29,5 @@ impl Item {
         let mut item = parse_item_seeded(&raw.text, seed);
         item.apply_mod_ranges(&raw.mod_ranges);
         item
-    }
-
-    /// Applies legacy `<ModRange>` values. Ids count the enchant, implicit, and explicit lines in
-    /// that order. Rune lines are not counted, as upstream does.
-    pub fn apply_mod_ranges(&mut self, ranges: &[ModRange]) {
-        for range in ranges {
-            let mut id = usize::try_from(range.id).unwrap_or(0);
-            let lists: [&mut Vec<ModLine>; 3] = [
-                &mut self.enchant_lines,
-                &mut self.implicit_lines,
-                &mut self.explicit_lines,
-            ];
-            for list in lists {
-                if id >= 1 && id <= list.len() {
-                    list[id - 1].range = Some(range.range);
-                    break;
-                }
-                id = id.saturating_sub(list.len());
-            }
-        }
     }
 }

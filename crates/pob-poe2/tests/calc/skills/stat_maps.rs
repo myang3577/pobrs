@@ -377,6 +377,15 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
     // Secondary: 10% = 20. Total = 83.
     assert_eq!(out.number("Spirit"), Some(200.0));
     assert_eq!(out.number("SpiritReserved"), Some(83.0));
+    assert_eq!(
+        out.group_spirit_reservations,
+        [pob_poe2::calc::GroupSpiritReservation {
+            group_index: 0,
+            flat: 63.0,
+            percent: 10.0,
+            enabled: true,
+        }]
+    );
     Ok(())
 }
 

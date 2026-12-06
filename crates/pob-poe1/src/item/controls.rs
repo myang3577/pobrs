@@ -1,0 +1,130 @@
+//! Variant and mod roll metadata in the parser's saved item order.
+
+use pob_core::build_xml::ModRange;
+use pob_core::item_variant::VariantSelection;
+use serde::{Deserialize, Serialize};
+
+use super::scan::has_range_pair;
+use super::{DEFAULT_ITEM_AFFIX_QUALITY, ParsedItem};
+
+/// One primary variant from the item's `Variant:` lines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VariantOption {
+    /// One-based variant ID.
+    pub id: u32,
+    /// Name from the item text.
+    pub label: String,
+}
+
+/// Effective roll of an item modifier with a numeric range.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RollableModLine {
+    /// One-based ID in `<ModRange>` order, including fixed and inactive lines in the count.
+    pub line_id: usize,
+    /// Parsed modifier text with numeric bounds intact.
+    pub text: String,
+    /// Effective roll position.
+    pub range: f64,
+    /// Whether a legacy `<ModRange>` supplied the effective roll.
+    pub uses_legacy_mod_range: bool,
+    /// Whether the roll came from a value written as `value(min-max)` in the item text.
+    pub range_from_value: bool,
+}
+
+/// Variant selections and rollable modifiers of a parsed `PoE` 1 item.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ItemControlMeta {
+    /// Available primary variant options.
+    pub variant_options: Vec<VariantOption>,
+    /// Effective primary selection after parsing XML attributes and item text.
+    pub selected_variant: Option<u32>,
+    /// Enabled alternate selections, from `Has Alt Variant` to `Has Alt Variant Five`.
+    pub has_alt_variant: [bool; 5],
+    /// Whether the same variant can be selected more than once.
+    pub allow_duplicate_variants: bool,
+    /// Effective alternate selections, in the same order as `has_alt_variant`.
+    pub selected_variant_alt: [Option<u32>; 5],
+    /// Version and group selections, including whether the item uses them.
+    pub variant_selection: VariantSelection,
+    /// Rollable modifiers in saved ID order.
+    pub rollable_mods: Vec<RollableModLine>,
+}
+
+macro_rules! mod_range_lists {
+    ($item:ident, $($borrow:tt)*) => {
+        [
+            $($borrow)* $item.buff_mods,
+            $($borrow)* $item.enchants,
+            $($borrow)* $item.scourge_mods,
+            $($borrow)* $item.implicit_mods,
+            $($borrow)* $item.explicit_mods,
+            $($borrow)* $item.crucible_mods,
+        ]
+    };
+}
+
+impl ParsedItem {
+    /// Applies legacy `<ModRange>` values in buff, enchant, scourge, implicit, explicit, crucible
+    /// order (`ItemsTab:Load`). The parser does not generate enchant lines from the base.
+    pub fn apply_mod_ranges(&mut self, ranges: &[ModRange]) {
+        let mut lists = mod_range_lists!(self, &mut);
+        // More entries than lines means the saved ids no longer match. Keep the text ranges.
+        if ranges.len() > lists.iter().map(|lines| lines.len()).sum::<usize>() {
+            return;
+        }
+        for range in ranges {
+            self.mod_ranges.insert(range.id, range.range);
+            let mut id = usize::try_from(range.id).unwrap_or(0);
+            for list in &mut lists {
+                if id >= 1 && id <= list.len() {
+                    let tags = &mut list[id - 1].tags;
+                    if !tags.range_from_value {
+                        tags.range = Some(range.range);
+                    }
+                    break;
+                }
+                id = id.saturating_sub(list.len());
+            }
+        }
+    }
+
+    /// Returns item control metadata with the effective variant selections and modifier rolls.
+    #[must_use]
+    pub fn control_meta(&self) -> ItemControlMeta {
+        let rollable_mods = mod_range_lists!(self, &)
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .filter(|(_, line)| has_range_pair(&line.text))
+            .map(|(index, line)| {
+                let line_id = index + 1;
+                let tags = &line.tags;
+                let has_legacy_range =
+                    u32::try_from(line_id).is_ok_and(|id| self.mod_ranges.contains_key(&id));
+                RollableModLine {
+                    line_id,
+                    text: line.text.clone(),
+                    range: tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY),
+                    uses_legacy_mod_range: has_legacy_range && !tags.range_from_value,
+                    range_from_value: tags.range_from_value,
+                }
+            })
+            .collect();
+        let variant_options = (1..)
+            .zip(&self.variant_list)
+            .map(|(id, label)| VariantOption {
+                id,
+                label: label.clone(),
+            })
+            .collect();
+        ItemControlMeta {
+            variant_options,
+            selected_variant: self.selected_variant,
+            has_alt_variant: self.has_alt_variant,
+            allow_duplicate_variants: self.allow_duplicate_variants,
+            selected_variant_alt: self.selected_variant_alt,
+            variant_selection: self.variant_selection.clone(),
+            rollable_mods,
+        }
+    }
+}

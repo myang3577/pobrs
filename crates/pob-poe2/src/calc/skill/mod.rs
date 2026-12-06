@@ -565,17 +565,25 @@ pub(super) fn build(
 
 /// Enabled skill groups in the active skill set whose equipment slot is currently active.
 pub(super) fn active_groups(doc: &BuildDocument) -> Vec<&SkillGroup> {
-    let Some(set) = active_skill_set(doc) else {
-        return Vec::new();
-    };
-    let second_set = active_item_set(doc).is_some_and(|s| s.use_second_weapon_set);
-    set.groups
-        .iter()
-        .filter(|g| {
-            g.enabled
-                && g.slot
-                    .as_deref()
-                    .is_none_or(|slot| items::slot_in_use(slot, second_set))
-        })
+    groups_with_activity(doc)
+        .filter_map(|(group, active)| active.then_some(group))
         .collect()
+}
+
+/// Skill groups in active-set order and whether they participate in the calculation.
+pub(super) fn groups_with_activity(
+    doc: &BuildDocument,
+) -> impl Iterator<Item = (&SkillGroup, bool)> {
+    let second_set = active_item_set(doc).is_some_and(|s| s.use_second_weapon_set);
+    active_skill_set(doc)
+        .into_iter()
+        .flat_map(|set| &set.groups)
+        .map(move |group| {
+            let active = group.enabled
+                && group
+                    .slot
+                    .as_deref()
+                    .is_none_or(|slot| items::slot_in_use(slot, second_set));
+            (group, active)
+        })
 }

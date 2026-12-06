@@ -28,7 +28,8 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
-pub use output::{CalcOutput, CalcResult};
+pub use items::{compatible_runes, resolved_runes};
+pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use skill::group_active_skill_names;
 pub(crate) use skill::skill_type_id;
 
@@ -89,7 +90,7 @@ fn calculate_with(
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let adopted = skill::with_adopted_legacy_groups(doc, data);
-    let doc = adopted.as_ref().unwrap_or(doc);
+    let doc = adopted.as_ref().map_or(doc, |adopted| &adopted.doc);
     let mut env = setup::build_env(doc, tree, data, constants);
     // Adoption resets the gem quality, so the global quality bonus must come after it.
     let quality = env
@@ -126,6 +127,9 @@ fn calculate_with(
         &mut out,
         breakdown.as_deref_mut(),
     );
+    if let Some(adopted) = &adopted {
+        adopted.align_reservations(&mut out.group_spirit_reservations);
+    }
     config::calculate_charges(&mut env, &mut out, true);
     skill::minions::add_companion_life(&mut env, doc, data, constants);
     ehp::calculate_recovery(&env, &mut out);
