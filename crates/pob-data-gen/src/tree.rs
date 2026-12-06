@@ -174,6 +174,15 @@ pub struct TreeNode {
     /// Background effect art drawn behind an allocated mastery or cluster (`PoE 1` and `PoE 2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_effect_image: Option<String>,
+    /// Reminder lines shown under the stats in the node tooltip (upstream `reminderText`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reminder_text: Vec<String>,
+    /// Flavour lines shown at the end of the node tooltip (upstream `flavourText`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flavour_text: Vec<String>,
+    /// `PoE 2` node that other allocated nodes must unlock (upstream `unlockConstraint`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unlock_constraint: bool,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

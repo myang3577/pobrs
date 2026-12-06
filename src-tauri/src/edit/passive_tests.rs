@@ -15,6 +15,7 @@ use pob_data_gen::game_data::{
 
 use crate::DesktopState;
 use crate::build_view::tree_annotations_tests::positioned_bundle;
+use crate::edit_tests::mastery_test_bundle;
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -81,6 +82,49 @@ fn toggle_passive_node_updates_allocation_and_stats() -> TestResult {
             .is_err_and(|e| e.contains("99"))
     );
     assert!(state.toggle_passive_node(2, 1).is_err());
+    Ok(())
+}
+
+#[test]
+fn preview_mastery_effect_reports_deltas_without_changing_the_build() -> TestResult {
+    let state = test_state();
+    state.lock()?.load_bundle(mastery_test_bundle()?);
+    state.import_build(
+        "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
+         <Spec classId=\"1\" nodes=\"1,2,4\" masteryEffects=\"{4,102}\"/></Tree></PathOfBuilding>",
+    )?;
+    let before = state.build_view()?.ok_or("missing build view")?;
+
+    let preview = state.preview_mastery_effect(4, 101)?;
+    assert_eq!((preview.node_id, preview.allocated), (4, true));
+    let life = preview
+        .deltas
+        .iter()
+        .find(|delta| delta.stat == "Life")
+        .ok_or("missing Life delta")?;
+    // The swap adds +50 Life and removes +30 Strength (+15 Life).
+    assert!((life.delta - 35.0).abs() < 1e-6, "{life:?}");
+
+    let after = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(after.mastery_effects.get(&4), Some(&102));
+    assert_eq!(after.stats, before.stats);
+    assert!(!after.session.can_undo);
+
+    assert!(
+        state
+            .preview_mastery_effect(99, 101)
+            .is_err_and(|e| e.contains("99"))
+    );
+    assert!(
+        state
+            .preview_mastery_effect(2, 101)
+            .is_err_and(|e| e.contains("mastery"))
+    );
+    assert!(
+        state
+            .preview_mastery_effect(4, 999)
+            .is_err_and(|e| e.contains("999"))
+    );
     Ok(())
 }
 

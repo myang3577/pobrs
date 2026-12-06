@@ -298,9 +298,9 @@ fn desktop_new_build_starts_clean_build_for_each_game() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResult {
-    let state = loaded_state()?;
+/// `PoE 1` test bundle with mastery node 4 (linked to node 2) that offers effects 101
+/// (`+50 to maximum Life`) and 102 (`+30 to Strength`).
+pub(crate) fn mastery_test_bundle() -> Result<pob_app::GameBundle, Box<dyn std::error::Error>> {
     let mut bundle = test_bundle_internal(Game::Poe1)?;
     let mut raw_tree = serde_json::to_value(&bundle.tree)?;
     raw_tree["mastery_effects"] = json!({
@@ -319,7 +319,13 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
     let mastery_tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(raw_tree)?;
     bundle.trees.insert("test".to_owned(), mastery_tree.clone());
     bundle.tree = mastery_tree;
-    state.lock()?.load_bundle(bundle);
+    Ok(bundle)
+}
+
+#[test]
+fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResult {
+    let state = loaded_state()?;
+    state.lock()?.load_bundle(mastery_test_bundle()?);
 
     let graph = state
         .tree_viewport_data(Game::Poe1)?

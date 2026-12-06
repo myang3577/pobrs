@@ -29,6 +29,16 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
+    pub(crate) fn preview_mastery_effect(
+        &self,
+        node_id: u32,
+        effect_id: u32,
+    ) -> Result<NodeDiffPreview, String> {
+        self.lock()?
+            .preview_mastery_effect(node_id, effect_id)
+            .map_err(|err| err.to_string())
+    }
+
     pub(crate) fn allocate_passive_nodes(
         &self,
         node_ids: &[u32],
@@ -181,6 +191,18 @@ pub(crate) async fn preview_node_toggle(
 ) -> Result<NodeDiffPreview, String> {
     run_blocking(state, move |desktop| {
         desktop.preview_node_toggle(node_id, weapon_set)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn preview_mastery_effect(
+    node_id: u32,
+    effect_id: u32,
+    state: State<'_, DesktopState>,
+) -> Result<NodeDiffPreview, String> {
+    run_blocking(state, move |desktop| {
+        desktop.preview_mastery_effect(node_id, effect_id)
     })
     .await
 }

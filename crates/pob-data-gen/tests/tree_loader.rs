@@ -111,6 +111,45 @@ fn recipe_defaults_to_empty_and_round_trips() -> Result<(), String> {
 }
 
 #[test]
+fn tooltip_text_and_unlock_constraint_default_to_empty_and_round_trip() -> Result<(), String> {
+    let legacy = load(FIXTURE)?;
+    let node = legacy.node(3).ok_or("missing node 3")?;
+    assert_eq!(node.reminder_text, [] as [String; 0]);
+    assert_eq!(node.flavour_text, [] as [String; 0]);
+    assert!(!node.unlock_constraint);
+    let json = serde_json::to_value(node).map_err(|err| err.to_string())?;
+    assert!(json.get("reminder_text").is_none());
+    assert!(json.get("flavour_text").is_none());
+    assert!(json.get("unlock_constraint").is_none());
+
+    let with_text = FIXTURE.replace(
+        r#""stats": ["Does a thing"], "grant_passive_points": 0}"#,
+        r#""stats": ["Does a thing"], "grant_passive_points": 0,
+         "reminder_text": ["(Recently refers to the past 4 seconds)"],
+         "flavour_text": ["Why should I dodge blows", "that I do not fear?"],
+         "unlock_constraint": true}"#,
+    );
+    let tree = load(&with_text)?;
+    let node = tree.node(3).ok_or("missing node 3")?;
+    assert_eq!(
+        node.reminder_text,
+        ["(Recently refers to the past 4 seconds)"]
+    );
+    assert_eq!(
+        node.flavour_text,
+        ["Why should I dodge blows", "that I do not fear?"]
+    );
+    assert!(node.unlock_constraint);
+    let json = serde_json::to_value(node).map_err(|err| err.to_string())?;
+    assert_eq!(
+        json["flavour_text"],
+        serde_json::json!(["Why should I dodge blows", "that I do not fear?"])
+    );
+    assert_eq!(json["unlock_constraint"], serde_json::json!(true));
+    Ok(())
+}
+
+#[test]
 fn alternate_ascendancies_default_to_empty_and_round_trip() -> Result<(), String> {
     let base = load(FIXTURE)?;
     assert_eq!(

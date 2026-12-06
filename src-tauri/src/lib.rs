@@ -210,6 +210,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::passive::preview_node_toggle,
             edit::passive::allocate_passive_nodes,
             edit::passive::set_mastery_effect,
+            edit::passive::preview_mastery_effect,
             edit::jewels::set_tree_jewel,
             edit::passive::preview_nodes_allocation,
             edit::passive::compute_node_power,
@@ -290,7 +291,7 @@ pub fn run() -> Result<(), tauri::Error> {
 #[cfg(test)]
 mod base_items_tests;
 #[cfg(test)]
-mod edit_tests;
+pub(crate) mod edit_tests;
 
 #[cfg(test)]
 mod tests {

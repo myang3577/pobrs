@@ -305,5 +305,6 @@ pub(crate) fn export_poe1_assets(
         gem_icons: BTreeMap::new(),
         gem_backgrounds: BTreeMap::new(),
         skill_icons: BTreeMap::new(),
+        export_hash: None,
     })
 }

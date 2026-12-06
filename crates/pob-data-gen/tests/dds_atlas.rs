@@ -207,6 +207,7 @@ fn manifest_json_round_trips() -> Result<(), String> {
             "ArcPlayer".to_owned(),
             "Art/2DArt/SkillIcons/SorceressArc.dds".to_owned(),
         )]),
+        export_hash: Some("0123456789abcdef".to_owned()),
     };
     let json = serde_json::to_string(&sample).map_err(|err| err.to_string())?;
     let decoded: GameAssetManifest = serde_json::from_str(&json).map_err(|err| err.to_string())?;

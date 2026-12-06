@@ -335,5 +335,6 @@ pub(crate) fn export_poe2_assets(
         gem_icons,
         gem_backgrounds,
         skill_icons,
+        export_hash: None,
     })
 }

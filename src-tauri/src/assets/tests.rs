@@ -107,6 +107,7 @@ fn sample_manifest(game: Game, commit: &str) -> GameAssetManifest {
         gem_icons: BTreeMap::new(),
         gem_backgrounds: BTreeMap::new(),
         skill_icons: BTreeMap::new(),
+        export_hash: None,
     }
 }
 

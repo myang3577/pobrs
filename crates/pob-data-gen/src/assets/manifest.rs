@@ -69,6 +69,10 @@ pub struct GameAssetManifest {
     /// (`PoE 2`; empty for `PoE 1`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub skill_icons: BTreeMap<String, String>,
+    /// Content hash of this export (16 hex characters). It changes when exported files change,
+    /// also for the same [`Self::upstream_commit`]. `None` for manifests that predate it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_hash: Option<String>,
 }
 
 impl GameAssetManifest {
