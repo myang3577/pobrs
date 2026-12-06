@@ -13,7 +13,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
 
-use crate::{AppError, GameBundle, gem_part_count, group_active_skill_gems, group_active_skills};
+use crate::{AppError, GameBundle, group_active_skill_options};
 
 /// Calculated `mainOutput` stats of one build, for either game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -423,6 +423,10 @@ fn invalid(message: String) -> AppError {
     AppError::InvalidInput(message)
 }
 
+fn clamped_index(raw: u32, len: usize) -> usize {
+    usize::try_from(raw).unwrap_or(1).clamp(1, len) - 1
+}
+
 /// Applies the active skill and skill part of `target` to the group that it inspects.
 fn apply_group_target(
     game: Game,
@@ -430,32 +434,31 @@ fn apply_group_target(
     group: &mut SkillGroup,
     target: &CalcsSkillTarget,
 ) -> Result<(), AppError> {
-    let data = Some(&bundle.data);
-    if let Some(active) = target.active_skill {
-        let count = group_active_skills(game, data, group).len();
-        if active == 0 || usize::try_from(active).map_or(true, |a| a > count) {
-            return Err(invalid(format!(
-                "active skill {active} is not in 1..={count}"
-            )));
-        }
+    let options = group_active_skill_options(game, Some(&bundle.data), group);
+    let selected = if let Some(active) = target.active_skill {
+        let count = options.len();
+        let index = usize::try_from(active)
+            .ok()
+            .and_then(|v| v.checked_sub(1))
+            .filter(|&i| i < count)
+            .ok_or_else(|| invalid(format!("active skill {active} is not in 1..={count}")))?;
         group.main_active_skill = active;
-    }
+        Some(index)
+    } else {
+        (!options.is_empty()).then(|| clamped_index(group.main_active_skill, options.len()))
+    };
     let Some(part) = target.skill_part else {
         return Ok(());
     };
-    let gem_index = usize::try_from(group.main_active_skill.max(1) - 1)
-        .ok()
-        .and_then(|skill| {
-            group_active_skill_gems(game, data, group)
-                .get(skill)
-                .copied()
-        })
+    let option = selected
+        .and_then(|i| options.get(i))
         .ok_or_else(|| invalid("the skill group has no active skill".to_owned()))?;
+    let gem_idx = option.gem_index;
     let gem = group
         .gems
-        .get_mut(gem_index)
-        .ok_or_else(|| invalid(format!("gem {gem_index} is not in the skill group")))?;
-    let max_part = gem_part_count(&bundle.data, gem).max(1);
+        .get_mut(gem_idx)
+        .ok_or_else(|| invalid(format!("gem {gem_idx} is not in the skill group")))?;
+    let max_part = option.part_count.max(1);
     if part == 0 || part > max_part {
         return Err(invalid(format!(
             "skill part {part} is not in 1..={max_part}"
@@ -484,10 +487,17 @@ fn targeted_doc<'a>(
         .skill_sets
         .get_mut(set_index)
         .map_or(&mut [][..], |set| set.groups.as_mut_slice());
-    let group_index = target.group_index.unwrap_or_else(|| {
-        usize::try_from(copy.meta.main_socket_group.max(1) - 1).unwrap_or(usize::MAX)
-    });
     let group_count = groups.len();
+    let group_index = target.group_index.unwrap_or_else(|| {
+        if copy.game == Game::Poe1 && group_count > 0 {
+            clamped_index(copy.meta.main_socket_group, group_count)
+        } else {
+            usize::try_from(copy.meta.main_socket_group)
+                .ok()
+                .and_then(|pos| pos.checked_sub(1))
+                .unwrap_or(usize::MAX)
+        }
+    });
     let group = groups.get_mut(group_index).ok_or_else(|| {
         invalid(format!(
             "skill group {group_index} is not in 0..{group_count}"

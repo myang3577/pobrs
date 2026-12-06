@@ -113,4 +113,19 @@ describe("breakdown and Calcs inspection validators", () => {
       "warnings",
     );
   });
+
+  it("rejects Full DPS rows with negative, fractional, or unsafe group_index values", () => {
+    for (const badIndex of [-0.5, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.POSITIVE_INFINITY]) {
+      const row = { ...ROW, group_index: badIndex };
+      expect(() =>
+        parseCalcsInspectView({ ...INSPECTION, full_dps_skills: [row] }, "inspect_calcs"),
+      ).toThrow("expected 'group_index' to be a non-negative safe integer");
+    }
+    expect(
+      parseCalcsInspectView(
+        { ...INSPECTION, full_dps_skills: [{ ...ROW, group_index: 0 }] },
+        "inspect_calcs",
+      ).full_dps_skills[0]?.group_index,
+    ).toBe(0);
+  });
 });

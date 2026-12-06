@@ -1,9 +1,6 @@
 //! Skill group and gem view types for the desktop UI.
 
-use pob_app::{
-    GroupSpiritReservation, gem_is_support, gem_part_count, group_active_skill_gems,
-    group_active_skills,
-};
+use pob_app::{GroupSpiritReservation, gem_is_support, gem_part_count, group_active_skill_options};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
@@ -61,6 +58,8 @@ pub struct SkillGroupView {
     pub active_skills: Vec<String>,
     /// Index in `gems` of the gem that grants each entry of `active_skills`.
     pub active_skill_gems: Vec<usize>,
+    /// Number of parts of each entry of `active_skills`.
+    pub active_skill_part_counts: Vec<u32>,
     /// Gems in file order.
     pub gems: Vec<GemView>,
     /// Flat Spirit reserved by this group (`PoE` 2 only; `None` for `PoE` 1 or unevaluated builds).
@@ -106,6 +105,7 @@ fn skill_group_view(
         } else {
             (None, None, None)
         };
+    let options = group_active_skill_options(game, data, group);
     SkillGroupView {
         enabled: group.enabled,
         include_in_full_dps: group.include_in_full_dps,
@@ -115,8 +115,9 @@ fn skill_group_view(
         source: group.source.clone(),
         group_count: group.group_count,
         main_active_skill: group.main_active_skill,
-        active_skills: group_active_skills(game, data, group),
-        active_skill_gems: group_active_skill_gems(game, data, group),
+        active_skills: options.iter().map(|opt| opt.name.clone()).collect(),
+        active_skill_gems: options.iter().map(|opt| opt.gem_index).collect(),
+        active_skill_part_counts: options.iter().map(|opt| opt.part_count).collect(),
         gems: group.gems.iter().map(|gem| gem_view(gem, data)).collect(),
         spirit_reserved_flat,
         spirit_reserved_percent,

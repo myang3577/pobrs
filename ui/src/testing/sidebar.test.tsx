@@ -11,7 +11,7 @@ import {
   renderLoadedPoe1,
   statValues,
 } from "./test-support";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { BuildView } from "../backend/types";
 import { Sidebar } from "../sidebar/Sidebar";
@@ -133,6 +133,25 @@ function rowButtons(): (readonly [string, boolean])[] {
   ]);
 }
 
+async function setupAlternateCalcsSkill(): Promise<Awaited<ReturnType<typeof renderLoadedPoe1>>> {
+  const client = await renderLoadedPoe1();
+  await client.addSkillGroup("Spells", "Body Armour");
+  await client.addGem({
+    gemId: "Gems/Fireball",
+    groupIndex: 1,
+    level: 20,
+    nameSpec: "Fireball",
+    quality: 0,
+    skillId: "Fireball",
+  });
+  openTab("Skills");
+  fireEvent.change(screen.getByLabelText("New group label"), { target: { value: "Extra" } });
+  fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
+  await screen.findByLabelText("Enable skill group Extra");
+  openTab("Calcs");
+  return client;
+}
+
 describe("sidebar stat breakdown navigation", () => {
   it("makes exactly the rows of stats with a breakdown clickable", async () => {
     const client = await renderLoadedPoe1();
@@ -165,5 +184,25 @@ describe("sidebar stat breakdown navigation", () => {
     expect(sidebarButton("Armour").getAttribute("aria-pressed")).toBe("false");
     openTab("Calcs");
     await expect(breakdownTitle()).resolves.toBe("Armour");
+  });
+
+  it("resets Calcs to Main Skill when clicking a sidebar stat while inspecting another group", async () => {
+    const client = await setupAlternateCalcsSkill();
+    const picker = screen.getByLabelText<HTMLSelectElement>("Calcs skill group");
+    fireEvent.change(picker, { target: { value: "1" } });
+    await vi.waitFor(() => {
+      const card = screen.getByRole("region", { name: "Skill Offence card" });
+      expect(card.textContent).not.toContain("125,430.5");
+    });
+
+    const spy = vi.spyOn(client, "getStatBreakdown");
+    fireEvent.click(sidebarButton("Total DPS"));
+
+    expect(picker.value).toBe("main");
+    await expect(breakdownTitle()).resolves.toBe("Total DPS (TotalDPS)");
+    expect(spy).toHaveBeenCalledWith("TotalDPS", undefined);
+    expect(screen.getByRole("region", { name: "Stat Breakdown" }).textContent).toContain(
+      "125,430.5",
+    );
   });
 });

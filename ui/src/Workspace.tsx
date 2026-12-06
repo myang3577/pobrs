@@ -33,6 +33,8 @@ interface WorkspaceProps {
   readonly onImportFile: (path: string) => void;
   /** Stat whose breakdown the Calcs tab shows. */
   readonly calcsStat: string | undefined;
+  /** Increments when sidebar navigation should reset Calcs back to Main Skill. */
+  readonly calcsTargetReset?: number | undefined;
   readonly onCalcsStatChange: (stat?: string) => void;
 }
 
@@ -54,7 +56,7 @@ function evaluatedTreeAnnotations(
 }
 
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
-  Calcs: ({ build, baseline, workbench, calcsStat, onCalcsStatChange }) => (
+  Calcs: ({ build, baseline, workbench, calcsStat, calcsTargetReset, onCalcsStatChange }) => (
     <CalcsTab
       key={workbench.buildGeneration}
       build={build}
@@ -63,6 +65,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       getStatBreakdown={workbench.getStatBreakdown}
       inspectCalcs={workbench.inspectCalcs}
       selectedStat={calcsStat}
+      targetResetCount={calcsTargetReset}
       onSelectedStatChange={onCalcsStatChange}
     />
   ),

@@ -118,6 +118,17 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
   };
 }
 
+function optionalNumberArray(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): { readonly active_skill_part_counts?: readonly number[] } {
+  if (obj[key] === undefined) {
+    return {};
+  }
+  return { active_skill_part_counts: parseNumberArray(obj, key, command) };
+}
+
 function parseSkillGroupView(value: unknown, command: string, index: number): SkillGroupView {
   const obj = expectRecord(value, command, `skills[${index}]`);
   const gems = expectArray(obj, "gems", command).map((gem, gemIndex) =>
@@ -125,6 +136,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
   );
   return {
     active_skill_gems: parseNumberArray(obj, "active_skill_gems", command),
+    ...optionalNumberArray(obj, "active_skill_part_counts", command),
     active_skills: parseStringArray(obj, "active_skills", command),
     enabled: expectBoolean(obj, "enabled", command),
     gems,

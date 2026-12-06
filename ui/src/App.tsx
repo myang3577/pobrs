@@ -38,11 +38,16 @@ function shownStat(tab: Tab, stat: string | undefined): string | undefined {
   return stat;
 }
 
+const INITIAL_RESET = 0;
+const RESET_STEP = 1;
+
 /** The selected tab and the stat whose breakdown the Calcs tab shows. */
 function useWorkspaceTab(): {
   readonly tab: Tab;
   readonly setTab: (tab: Tab) => void;
   readonly calcsStat: string | undefined;
+  /** Increments when the sidebar opens a stat breakdown so Calcs resets to Main Skill. */
+  readonly calcsTargetReset: number;
   /** Selects a stat. Without a stat, it closes the breakdown. */
   readonly selectCalcsStat: (stat?: string) => void;
   /** Opens the breakdown of a stat in the Calcs tab. */
@@ -52,15 +57,17 @@ function useWorkspaceTab(): {
 } {
   const [tab, setTab] = useState<Tab>("Import");
   const [calcsStat, setCalcsStat] = useState<string>();
+  const [calcsTargetReset, setCalcsTargetReset] = useState(INITIAL_RESET);
   const selectCalcsStat = useCallback((stat?: string) => {
     setCalcsStat(stat);
   }, []);
   const inspectStat = useCallback((stat: string) => {
     setCalcsStat(stat);
+    setCalcsTargetReset((count) => count + RESET_STEP);
     setTab("Calcs");
   }, []);
   const sidebarStat = shownStat(tab, calcsStat);
-  return { calcsStat, inspectStat, selectCalcsStat, setTab, sidebarStat, tab };
+  return { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab };
 }
 
 /** Root desktop workbench for PoE 1 and PoE 2. */
@@ -71,7 +78,8 @@ function App({ client }: AppProps): JSX.Element {
   const build = buildOfGame(workbench.build, game);
   const comparison = useBaselineComparison(game);
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
-  const { calcsStat, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } = useWorkspaceTab();
+  const { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } =
+    useWorkspaceTab();
 
   return (
     <div className="app-shell">
@@ -135,6 +143,7 @@ function App({ client }: AppProps): JSX.Element {
             baseline={comparison.baseline?.stats}
             workbench={workbench}
             calcsStat={calcsStat}
+            calcsTargetReset={calcsTargetReset}
             onCalcsStatChange={selectCalcsStat}
             onImport={(input) => {
               guard.request(() => {

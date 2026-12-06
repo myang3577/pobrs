@@ -1,16 +1,26 @@
 // Test fixtures and sequential interaction steps read clearer inline.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
+import type { BuildView, CalcsInspectView, StatBreakdown } from "../../backend/types";
 import {
   CalcsTabHarness,
   POE1_XML,
   POE2_XML,
   createDeferred,
   evaluatedBuild,
+  stubInspection,
 } from "../../testing/test-support";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { StatBreakdown } from "../../backend/types";
+
+async function twoGroupPoe1Build(): Promise<BuildView> {
+  const base = await evaluatedBuild(POE1_XML);
+  const [main] = base.skills;
+  if (main === undefined) {
+    throw new Error("missing demo skill group");
+  }
+  return { ...base, skills: [main, { ...main, label: "Spells" }] };
+}
 
 function makeBreakdown(statKey: string, value: number, source: string): StatBreakdown {
   return {
@@ -119,5 +129,46 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
       <CalcsTabHarness build={poe2} buildRevision={3} getStatBreakdown={getStatBreakdown} />,
     );
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
+  });
+
+  it("shows loading instead of the previous target breakdown when switching back to Main Skill", async () => {
+    const build = await twoGroupPoe1Build();
+    const mainBreakdownGate = createDeferred<StatBreakdown | undefined>();
+    const getStatBreakdown = vi
+      .fn<(stat: string, target?: unknown) => Promise<StatBreakdown | undefined>>()
+      .mockResolvedValueOnce(makeBreakdown("TotalDPS", 3141, "Skill:Alternate"))
+      .mockImplementationOnce(async () => mainBreakdownGate.promise);
+    const inspectCalcs = vi
+      .fn<() => Promise<CalcsInspectView>>()
+      .mockResolvedValue(stubInspection(build, 3141));
+
+    render(
+      <CalcsTabHarness
+        build={build}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        inspectCalcs={inspectCalcs}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value: "1" } });
+    const offence = await screen.findByRole("region", { name: "Skill Offence card" });
+    await vi.waitFor(() => {
+      expect(offence.textContent).toContain("3,141.0");
+    });
+
+    fireEvent.click(within(offence).getByRole("button", { name: "Total DPS" }));
+    const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
+    await expect(panel.findByText("Skill:Alternate")).resolves.toBeInstanceOf(HTMLElement);
+
+    fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value: "main" } });
+    expect([
+      panel.getByText("Loading modifier breakdown…").textContent,
+      panel.queryByText("Skill:Alternate"),
+      panel.queryByText("Updating…"),
+    ]).toStrictEqual(["Loading modifier breakdown…", null, null]);
+
+    mainBreakdownGate.resolve(makeBreakdown("TotalDPS", 125_430.5, "Skill:Main"));
+    await expect(panel.findByText("Skill:Main")).resolves.toBeInstanceOf(HTMLElement);
   });
 });

@@ -31,9 +31,10 @@ mod sets_tests;
 pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
 use gems::SupportRankingCache;
 pub use gems::{
-    GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate, SupportRankEntry, SupportRankStat,
-    SupportRankingBatch, SupportRankingResult, SupportRankingSnapshot, gem_is_support,
-    gem_part_count, group_active_skill_gems, group_active_skills, support_ranking_workers,
+    ActiveSkillOption, GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate,
+    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
+    SupportRankingSnapshot, gem_is_support, gem_part_count, group_active_skill_gems,
+    group_active_skill_options, group_active_skills, support_ranking_workers,
 };
 use history::History;
 pub use items::{

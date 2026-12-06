@@ -178,6 +178,18 @@ function stubRanker(game: Game): SupportRanker {
   return { buildRevision: 0, game, rank: createMockClient().rankSupportGems };
 }
 
+/** A stubbed Calcs inspection response with an overridden `TotalDPS`. */
+function stubInspection(build: BuildView, totalDps: number): CalcsInspectView {
+  return {
+    flags: build.flags,
+    full_dps_skills: build.full_dps_skills,
+    non_finite_stats: build.non_finite_stats,
+    stats: { ...build.stats, TotalDPS: totalDps },
+    strings: build.strings,
+    warnings: build.warnings,
+  };
+}
+
 export {
   CalcsTabHarness,
   POE1_XML,
@@ -195,6 +207,7 @@ export {
   renderApp,
   renderLoadedPoe1,
   statValues,
+  stubInspection,
   stubRanker,
   submitImport,
 };
