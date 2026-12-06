@@ -14,6 +14,7 @@ import type {
   Game,
   IpcClient,
   PickRequest,
+  RankSupportGemsInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -39,6 +40,7 @@ import {
 import type { Invoke } from "./ipc-commands";
 import { createMockClient } from "./mock-backend";
 import { parseRuneOptions } from "./validate/items";
+import { parseSupportRankingResult } from "./validate/support-ranking";
 
 interface TauriGlobal {
   readonly __TAURI_INTERNALS__?: { readonly invoke: Invoke };
@@ -63,6 +65,7 @@ type EditCommands = Omit<
   | "listRunes"
   | "listUniques"
   | "loadGameData"
+  | "rankSupportGems"
   | "switchGame"
 >;
 
@@ -176,6 +179,11 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
+    rankSupportGems: async ({ groupIndex, level, quality, stat }: RankSupportGemsInput) =>
+      parseSupportRankingResult(
+        await invoke("rank_support_gems", { groupIndex, level, quality, stat }),
+        "rank_support_gems",
+      ),
     switchGame: async (game: Game) =>
       parseAppStatus(await invoke("switch_game", { game }), "switch_game"),
     ...createEditCommands(invoke),

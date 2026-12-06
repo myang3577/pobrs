@@ -5,11 +5,19 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
 import { BASE_STATS, GAME_STATS, demoTree } from "../mock-demo";
-import type { BuildImportSummary, BuildView, Game, IpcClient, PickRequest } from "../types";
+import type {
+  BuildImportSummary,
+  BuildView,
+  Game,
+  IpcClient,
+  PickRequest,
+  RankSupportGemsInput,
+  SupportRankingResult,
+} from "../types";
 import { mockBaseItems, mockUniques } from "./base-items";
+import { mockGems, mockSupportRanking } from "./gems";
 import { GAME_LABELS } from "../../game-labels";
 import type { MockHistory } from "../mock-saved";
-import { mockGems } from "./gems";
 import { mockRunes } from "./item-controls";
 import { recalculate } from "../mock-stats";
 import { savedBuild } from "../mock-saved";
@@ -24,6 +32,7 @@ type NativeMockCommands = Pick<
   | "listRunes"
   | "listUniques"
   | "pickPath"
+  | "rankSupportGems"
 >;
 
 interface NativeMockContext {
@@ -69,6 +78,17 @@ function evaluateSaved(context: NativeMockContext, name: string): BuildView {
   };
 }
 
+function rankSupports(
+  context: NativeMockContext,
+  input: RankSupportGemsInput,
+): SupportRankingResult {
+  const build = context.requireBuild();
+  if (!context.loaded.has(build.game)) {
+    throw new Error(`no game data loaded for ${build.game}`);
+  }
+  return mockSupportRanking(build, input);
+}
+
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
   return {
     evaluateSavedBuild: async (name: string) => evaluateSaved(context, name),
@@ -90,6 +110,7 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
     listRunes: async (game: Game) => (context.loaded.has(game) ? mockRunes(game) : []),
     listUniques: async (game: Game) => (context.loaded.has(game) ? mockUniques(game) : []),
     pickPath: async (request: PickRequest) => mockPickPath(request),
+    rankSupportGems: async (input: RankSupportGemsInput) => rankSupports(context, input),
   };
 }
 

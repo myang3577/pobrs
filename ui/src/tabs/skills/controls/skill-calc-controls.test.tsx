@@ -20,6 +20,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { GemRow } from "../GemRow";
 import { SkillGroupCard } from "../SkillGroupCard";
 import { socketableSlots } from "../../../header/game-metadata";
+import { stubRanker } from "../../../testing/test-support";
 
 function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
   return {
@@ -103,6 +104,7 @@ function renderGroupCard(
       groupIndex={0}
       game="poe1"
       gems={READY_CATALOG}
+      ranker={stubRanker("poe1")}
       slotImbuedElsewhere={false}
       onToggleGroup={noop}
       onToggleGem={noop}

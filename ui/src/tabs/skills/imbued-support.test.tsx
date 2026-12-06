@@ -12,6 +12,7 @@ import { ImbuedSupportField } from "./ImbuedSupportField";
 import { SkillGroupCard } from "./SkillGroupCard";
 import type { SkillGroupView } from "../../backend/types";
 import { hasImbuedElsewhere } from "./imbued-slot";
+import { stubRanker } from "../../testing/test-support";
 
 function group(slot: string | null, imbuedSupport: string | null): SkillGroupView {
   return {
@@ -93,6 +94,7 @@ function renderCard(view: SkillGroupView): void {
       groupIndex={0}
       game="poe1"
       gems={NO_GEMS}
+      ranker={stubRanker("poe1")}
       slotImbuedElsewhere={false}
       onToggleGroup={action}
       onToggleGem={action}

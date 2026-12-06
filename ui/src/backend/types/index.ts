@@ -1,7 +1,8 @@
-// The types of the IPC contract stay in one file, so that the client and its mock share them.
+// The types of the IPC contract, shared by the client and its mock.
 /* oxlint-disable eslint/max-lines */
 
-import type { PassiveTreeAnnotations } from "./tree-annotations";
+import type { GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
+import type { PassiveTreeAnnotations } from "../tree-annotations";
 
 /** Supported Path of Exile game variants. */
 type Game = "poe1" | "poe2";
@@ -131,20 +132,6 @@ interface UniqueItemOption {
   readonly item_type: string;
   readonly default_slot: string | null;
   readonly raw: string;
-}
-
-/** Attribute color of a gem. `none` means no single highest requirement. */
-type GemColor = "dex" | "int" | "none" | "str";
-
-/** A gem that the gem browser offers. `default_level` is the level that a new gem starts at. */
-interface GemOption {
-  readonly name: string;
-  readonly gem_id: string;
-  readonly skill_id: string;
-  readonly is_support: boolean;
-  readonly color: GemColor;
-  readonly default_level: number;
-  readonly tags: readonly string[];
 }
 
 /** Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot. */
@@ -534,6 +521,8 @@ interface IpcClient {
   ) => Promise<NodeDiffPreview>;
   /** The stat change of allocating each reachable notable and keystone with its path. */
   computeNodePower: (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
+  /** The stat change of adding each compatible support gem to a skill group. */
+  rankSupportGems: (input: RankSupportGemsInput) => Promise<SupportRankingResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
@@ -629,8 +618,6 @@ export type {
   ConfigView,
   CustomModBlockView,
   DuplicateSetInput,
-  GemColor,
-  GemOption,
   ExportedBuild,
   Game,
   GameInfo,
@@ -669,3 +656,11 @@ export type {
   UpdateSkillGroupInput,
   VariantOption,
 };
+export type {
+  GemColor,
+  GemOption,
+  RankSupportGemsInput,
+  SupportRankEntry,
+  SupportRankStat,
+  SupportRankingResult,
+} from "./gems";

@@ -10,6 +10,9 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
+// Each test renders once, so inline prop objects cost nothing.
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
+
 import type {
   BuildItemView,
   BuildView,
@@ -174,6 +177,7 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       gems={NO_GEMS}
       group={group}
       groupIndex={0}
+      ranker={{ buildRevision: 0, game, rank: createMockClient().rankSupportGems }}
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}

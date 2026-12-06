@@ -102,7 +102,7 @@ describe("gem browser", () => {
   it("filters by kind", async () => {
     await openBrowser();
     choose("Gem kind for Main", "support");
-    expect(gemNames()).toHaveLength(3);
+    expect(gemNames()).toHaveLength(mockGems("poe1").filter((gem) => gem.is_support).length);
     expect(gemNames().every((text) => text.includes("Support"))).toBe(true);
   });
 

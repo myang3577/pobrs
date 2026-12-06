@@ -28,18 +28,28 @@ function filterLabel(value: ColorFilter | GemKind): string {
   return labels[value];
 }
 
-/** The gems whose name or a tag contains the query, of the kind and color of the filter. */
-function filterGems(gems: readonly GemOption[], filter: GemFilter): readonly GemOption[] {
+/** Whether the name or a tag of the gem contains the query and the gem has the filter color. */
+function matchesSearch(
+  gem: Pick<GemOption, "color" | "name" | "tags">,
+  filter: Pick<GemFilter, "color" | "query">,
+): boolean {
   const needle = filter.query.trim().toLowerCase();
-  return gems.filter(
-    (gem) =>
-      (filter.kind === "all" || gem.is_support === (filter.kind === "support")) &&
-      (filter.color === "all" || gem.color === filter.color) &&
-      (needle === "" ||
-        gem.name.toLowerCase().includes(needle) ||
-        gem.tags.some((tag) => tag.toLowerCase().includes(needle))),
+  return (
+    (filter.color === "all" || gem.color === filter.color) &&
+    (needle === "" ||
+      gem.name.toLowerCase().includes(needle) ||
+      gem.tags.some((tag) => tag.toLowerCase().includes(needle)))
   );
 }
 
-export { COLOR_FILTERS, KIND_FILTERS, filterGems, filterLabel };
+/** The gems whose name or a tag contains the query, of the kind and color of the filter. */
+function filterGems(gems: readonly GemOption[], filter: GemFilter): readonly GemOption[] {
+  return gems.filter(
+    (gem) =>
+      (filter.kind === "all" || gem.is_support === (filter.kind === "support")) &&
+      matchesSearch(gem, filter),
+  );
+}
+
+export { COLOR_FILTERS, KIND_FILTERS, filterGems, filterLabel, matchesSearch };
 export type { GemFilter };

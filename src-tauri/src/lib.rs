@@ -170,6 +170,7 @@ pub fn run() -> Result<(), tauri::Error> {
             base_items::list_uniques,
             base_items::list_runes,
             gems::list_gems,
+            gems::rank_support_gems,
             edit::passive::toggle_passive_node,
             edit::passive::preview_node_toggle,
             edit::passive::allocate_passive_nodes,
