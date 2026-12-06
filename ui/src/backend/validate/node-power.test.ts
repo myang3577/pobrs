@@ -1,4 +1,4 @@
-// Weapon sets and deltas read clearer as literals.
+// Weapon sets, deltas, and IPC null payloads read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
@@ -6,9 +6,10 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoBuild, demoTree } from "../mock-demo";
+import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./node-power";
 import { createIpcClient } from "../ipc";
 import { mockNodePower } from "../mock-edits";
-import { parseNodePowerResult } from "./node-power";
+import { parseTreeSpecDiff } from "./compare";
 
 const COMMAND = "compute_node_power";
 const VALID = {
@@ -78,5 +79,102 @@ describe("mock node power", () => {
       stat: "combined_dps",
     });
     expect(mockNodePower(build, "full_dps", context).baseline_value).toBe(0);
+  });
+});
+
+const VALID_ANOINT_RANK = {
+  baseline_value: 4000,
+  current_anoint: "Beef",
+  entries: [
+    {
+      delta: 120,
+      name: "Savagery",
+      node_id: 101,
+      recipe: ["CrimsonOil", "BlackOil", "VioletOil"],
+      relative_delta: 0.03,
+      stats: ["+1 to Maximum Frenzy Charges"],
+    },
+  ],
+  stat: "combined_dps",
+  used_recipe_filter: true,
+};
+
+const VALID_SPEC_DIFF = {
+  added_masteries: [[9, 901]],
+  added_nodes: [5, 6],
+  ascendancy_changed: false,
+  changed_masteries: [{ from_effect: 901, node_id: 9, to_effect: 902 }],
+  class_changed: false,
+  removed_masteries: [],
+  removed_nodes: [3],
+  shared_node_count: 2,
+  weapon_set_diffs: [{ added_nodes: [5], removed_nodes: [], set_number: 1 }],
+};
+
+describe("anoint ranking, tree URL, and spec compare IPC", () => {
+  it("calls rank_anoints, export_active_tree_url, import_tree_url, and compare_tree_specs", async () => {
+    const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
+    const build = demoBuild("poe1", true);
+    invoke
+      .mockResolvedValueOnce(VALID_ANOINT_RANK)
+      .mockResolvedValueOnce("https://www.pathofexile.com/passive-skill-tree/abc")
+      .mockResolvedValueOnce(build)
+      .mockResolvedValueOnce(VALID_SPEC_DIFF);
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+
+    const client = createIpcClient();
+    await expect(
+      client.rankAnoints({ query: "savage", stat: "combined_dps" }),
+    ).resolves.toStrictEqual(VALID_ANOINT_RANK);
+    await expect(client.exportActiveTreeUrl()).resolves.toBe(
+      "https://www.pathofexile.com/passive-skill-tree/abc",
+    );
+    await expect(
+      client.importTreeUrl("https://www.pathofexile.com/passive-skill-tree/abc"),
+    ).resolves.toStrictEqual(build);
+    await expect(client.compareTreeSpecs(1, 2)).resolves.toStrictEqual(VALID_SPEC_DIFF);
+
+    expect(invoke.mock.calls).toStrictEqual([
+      ["rank_anoints", { query: "savage", stat: "combined_dps" }],
+      ["export_active_tree_url"],
+      ["import_tree_url", { url: "https://www.pathofexile.com/passive-skill-tree/abc" }],
+      ["compare_tree_specs", { baseSpecIndex: 1, targetSpecIndex: 2 }],
+    ]);
+  });
+
+  it("rejects malformed anoint ranking, spec diff, and tree URL responses", () => {
+    expect(() =>
+      parseAnointRankResult({ ...VALID_ANOINT_RANK, stat: "invalid" }, "rank_anoints"),
+    ).toThrow("power stat");
+    expect(() => parseTreeUrl(123, "export_active_tree_url")).toThrow("tree URL string");
+    expect(() =>
+      parseTreeSpecDiff({ ...VALID_SPEC_DIFF, added_masteries: [[1]] }, "compare_tree_specs"),
+    ).toThrow("[node, effect] pair");
+  });
+
+  it("ranks anoints and diffs specs in the mock backend", async () => {
+    const mock = createIpcClient();
+    await mock.loadGameData("poe1", "/data");
+    await mock.importBuild("<PathOfBuilding/>");
+
+    const ranked = await mock.rankAnoints({ query: "crimson", stat: "combined_dps" });
+    expect(ranked.entries.map((entry) => entry.name)).toContain("Savagery");
+
+    const diff = await mock.compareTreeSpecs(1, 2);
+    expect(diff.removed_nodes).toStrictEqual([2, 3, 4]);
+    expect(diff.shared_node_count).toBe(1);
+  });
+
+  it("round-trips passive tree URLs in the mock backend", async () => {
+    const mock = createIpcClient();
+    await mock.loadGameData("poe1", "/data");
+    await mock.importBuild("<PathOfBuilding/>");
+
+    const url = await mock.exportActiveTreeUrl();
+    expect(url).toContain("pathofexile.com/passive-skill-tree/");
+    await mock.togglePassiveNode(4, 0);
+    const imported = await mock.importTreeUrl(url);
+    expect(imported.allocated_nodes).toStrictEqual([1, 2, 3, 4]);
+    await expect(mock.importTreeUrl("not a url")).rejects.toThrow("invalid passive skill tree URL");
   });
 });

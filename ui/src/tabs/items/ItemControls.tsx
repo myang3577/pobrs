@@ -1,11 +1,13 @@
 // Props carry readonly control metadata, craft state, and rune catalogs.
 
 import type {
+  AnointRankResult,
   BaseItemOption,
   Game,
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,
+  RankAnointsInput,
   RuneOption,
   TreeGraphView,
   VariantSlot,
@@ -38,9 +40,11 @@ interface ItemControlHandlers {
 
 /** Shared crafting catalog and control props forwarded to equipped and pool item editors. */
 interface ItemEditContext {
+  readonly buildRevision?: number | undefined;
   readonly loaded?: boolean | undefined;
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
+  readonly rankAnoints?: ((input: RankAnointsInput) => Promise<AnointRankResult>) | undefined;
   readonly runesCatalog?: readonly RuneOption[] | undefined;
   readonly controlHandlers?: ItemControlHandlers | undefined;
   readonly craftOpen?: boolean | undefined;
@@ -49,12 +53,14 @@ interface ItemEditContext {
 
 interface ItemControlsProps {
   readonly game: Game;
+  readonly buildRevision?: number | undefined;
   readonly loaded?: boolean | undefined;
   readonly itemId: number;
   readonly controls: ItemControlsMeta;
   readonly craftState?: ItemCraftState | undefined;
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
+  readonly rankAnoints?: ((input: RankAnointsInput) => Promise<AnointRankResult>) | undefined;
   readonly runesCatalog: readonly RuneOption[];
   readonly disabled?: boolean | undefined;
   /** Why the controls are disabled. It shows above them and disables them. */
@@ -84,12 +90,14 @@ function hasAnyControls(game: Game, controls: ItemControlsMeta, hasCraft: boolea
 /** Shared item crafting workbench, variant, mod-range roll, and `PoE` 2 rune socket controls. */
 function ItemControls({
   game,
+  buildRevision,
   loaded = false,
   itemId,
   controls,
   craftState,
   tree,
   listBaseItems,
+  rankAnoints,
   runesCatalog,
   disabled: disabledProp = false,
   lockedReason,
@@ -120,10 +128,12 @@ function ItemControls({
         <ItemCraftWorkbench
           game={game}
           loaded={loaded}
+          buildRevision={buildRevision}
           itemId={itemId}
           craftState={craftState}
           tree={tree}
           listBaseItems={listBaseItems}
+          rankAnoints={rankAnoints}
           disabled={disabled}
           open={craftOpen}
           onOpenChange={onCraftOpenChange}

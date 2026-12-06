@@ -1,5 +1,5 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
+/* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
 import type {
   AllocMode,
@@ -8,14 +8,16 @@ import type {
   ItemCraftPatch,
   PickRequest,
   PowerStat,
+  RankAnointsInput,
   VariantSlot,
 } from "./types";
+import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
 import {
   parseItemDiffPreview,
   parseNodeDiffPreview,
-  parseNodePowerResult,
   parseOptionalPath,
 } from "./validate/build-view";
+import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -25,9 +27,13 @@ type EditCommand = (command: string, args: Record<string, unknown>) => Promise<B
 type PassiveCommands = Pick<
   IpcClient,
   | "allocatePassiveNodes"
+  | "compareTreeSpecs"
   | "computeNodePower"
+  | "exportActiveTreeUrl"
+  | "importTreeUrl"
   | "previewNodeToggle"
   | "previewNodesAllocation"
+  | "rankAnoints"
   | "togglePassiveNode"
 >;
 
@@ -35,11 +41,19 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
   return {
     allocatePassiveNodes: async (nodeIds: readonly number[], weaponSet: AllocMode) =>
       edit("allocate_passive_nodes", { nodeIds, weaponSet }),
+    compareTreeSpecs: async (baseSpecIndex: number, targetSpecIndex: number) =>
+      parseTreeSpecDiff(
+        await invoke("compare_tree_specs", { baseSpecIndex, targetSpecIndex }),
+        "compare_tree_specs",
+      ),
     computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
       parseNodePowerResult(
         await invoke("compute_node_power", { stat, weaponSet }),
         "compute_node_power",
       ),
+    exportActiveTreeUrl: async () =>
+      parseTreeUrl(await invoke("export_active_tree_url"), "export_active_tree_url"),
+    importTreeUrl: async (url: string) => edit("import_tree_url", { url }),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
         await invoke("preview_node_toggle", { nodeId, weaponSet }),
@@ -49,6 +63,11 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
       parseNodeDiffPreview(
         await invoke("preview_nodes_allocation", { nodeIds, weaponSet }),
         "preview_nodes_allocation",
+      ),
+    rankAnoints: async ({ query, stat }: RankAnointsInput) =>
+      parseAnointRankResult(
+        await invoke("rank_anoints", { query: query ?? null, stat }),
+        "rank_anoints",
       ),
     togglePassiveNode: async (nodeId: number, weaponSet: AllocMode) =>
       edit("toggle_passive_node", { nodeId, weaponSet }),

@@ -4,6 +4,7 @@ interface AnointOption {
   readonly id: number;
   readonly name: string;
   readonly stats: readonly string[];
+  readonly recipe?: readonly string[] | undefined;
 }
 
 function isAnointableNotable(node: TreeNodeView): boolean {
@@ -42,7 +43,13 @@ function treeNotablesOf(tree: TreeGraphView | undefined): readonly AnointOption[
   for (const node of notableCandidatesOf(tree.nodes)) {
     const key = node.name.toLowerCase();
     if (!byKey.has(key)) {
-      byKey.set(key, { id: node.id, name: node.name, stats: node.stats });
+      byKey.set(key, {
+        id: node.id,
+        name: node.name,
+        ...(node.recipe !== undefined &&
+          node.recipe.length > EMPTY_LENGTH && { recipe: node.recipe }),
+        stats: node.stats,
+      });
     }
   }
   return [...byKey.values()].toSorted((left, right) => left.name.localeCompare(right.name));

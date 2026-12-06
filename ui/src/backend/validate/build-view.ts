@@ -294,4 +294,3 @@ export {
 export { parseOptionalPath, parseSavedBuildNames } from "./primitives";
 export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
 export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";
-export { parseNodePowerResult } from "./node-power";

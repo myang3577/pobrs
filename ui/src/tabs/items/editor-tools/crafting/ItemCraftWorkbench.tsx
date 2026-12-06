@@ -18,31 +18,46 @@ import { CatalystInfluenceControls } from "./CatalystInfluenceControls";
 import { CustomModBuilder } from "./CustomModBuilder";
 import { IdentityFlagsSection } from "./IdentityFlagsSection";
 import type { JSX } from "react";
+import type { RankAnointsFn } from "./anoint/use-anoint-ranking";
 import { treeNotablesOf } from "./tree-notables";
 
 interface ItemCraftWorkbenchProps {
   readonly game: Game;
   readonly loaded: boolean;
+  readonly buildRevision?: number | undefined;
   readonly itemId: number;
   readonly craftState: ItemCraftState;
   readonly notables?: readonly AnointOption[] | undefined;
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
+  readonly rankAnoints?: RankAnointsFn | undefined;
   readonly disabled: boolean;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
   readonly onUpdateCraft: (itemId: number, patch: ItemCraftPatch) => Promise<boolean>;
 }
 
+function rankAnointsWhenLoaded(
+  loaded: boolean,
+  rankAnoints: RankAnointsFn | undefined,
+): RankAnointsFn | undefined {
+  if (!loaded) {
+    return undefined;
+  }
+  return rankAnoints;
+}
+
 /** Collapsible structured crafting workbench for equipped and pool items. */
 function ItemCraftWorkbench({
   game,
   loaded,
+  buildRevision,
   itemId,
   craftState,
   notables,
   tree,
   listBaseItems,
+  rankAnoints,
   disabled,
   open: controlledOpen,
   onOpenChange,
@@ -92,6 +107,8 @@ function ItemCraftWorkbench({
             <AnointPicker
               anoint={craftState.anoint}
               notables={resolvedNotables}
+              buildRevision={buildRevision}
+              rankAnoints={rankAnointsWhenLoaded(loaded, rankAnoints)}
               disabled={disabled}
               onChange={async (notable) => applyPatch({ anoint: notable })}
             />

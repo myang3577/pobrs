@@ -1,29 +1,36 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
   ClusterGraphView,
   JewelItemView,
+  NamedSetSummary,
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
 import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
+import type { CompareTreeSpecsFn } from "./overlay/tools/use-spec-compare";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
 import type { PassiveTreeAnnotations } from "../backend/tree-annotations";
-import { SetSelector } from "../tabs/sets/SetSelector";
-import type { SetSelectorProps } from "../tabs/sets/SetSelector";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
+import { TreeSpecBar } from "./overlay/tools/TreeSpecBar";
+import type { TreeSpecHandlers } from "./overlay/tools/TreeSpecBar";
 import { indexAnnotations } from "./draw/annotations";
 import { socketRadii } from "./draw/jewel-radius";
 import { useMemo } from "react";
+import { useSpecCompare } from "./overlay/tools/use-spec-compare";
 
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
+const NO_SPECS: readonly NamedSetSummary[] = [];
+const DEFAULT_SPEC_INDEX = 1;
+const INITIAL_VERSION = 0;
 
 interface TreeTabProps extends Omit<
   TreeCanvasProps,
-  "annotations" | "clusterSockets" | "tree" | "jewelRadii"
+  "annotations" | "clusterSockets" | "tree" | "jewelRadii" | "specCompare"
 > {
   readonly tree: TreeGraphView | undefined;
   /**
@@ -38,40 +45,28 @@ interface TreeTabProps extends Omit<
   readonly jewelItems?: readonly JewelItemView[] | undefined;
   readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
   /** Tree spec selector above the tree. Hidden when omitted. */
-  readonly specs?: Pick<SetSelectorProps, "active" | "sets"> & {
-    readonly handleSelect: SetSelectorProps["onSelect"];
-    readonly handleCreate: SetSelectorProps["onCreate"];
-    readonly handleDuplicate: SetSelectorProps["onDuplicate"];
-    readonly handleRename: SetSelectorProps["onRename"];
-    readonly handleDelete: SetSelectorProps["onDelete"];
-  };
+  readonly specs?: TreeSpecHandlers | undefined;
+  readonly exportActiveTreeUrl?: (() => Promise<string>) | undefined;
+  readonly onImportTreeUrl?: ((url: string) => Promise<string | undefined>) | undefined;
+  readonly compareTreeSpecs?: CompareTreeSpecsFn | undefined;
+}
+
+function compareWhenSupported(
+  compareTreeSpecs: CompareTreeSpecsFn | undefined,
+  state: ReturnType<typeof useSpecCompare>,
+): ReturnType<typeof useSpecCompare> | undefined {
+  if (compareTreeSpecs === undefined) {
+    return undefined;
+  }
+  return state;
 }
 
 /** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
-function TreeTab({
-  tree,
-  clusterGraph,
-  game,
-  specs,
-  jewelSockets = NO_SOCKETS,
-  jewelItems = NO_JEWELS,
-  treeAnnotations,
-  onSetTreeJewel,
-  allocated,
-  allocationCounts,
-  masteryEffects,
-  weaponSet1Nodes,
-  weaponSet2Nodes,
-  hasBuild,
-  buildGeneration,
-  buildRevision,
-  onToggleNode,
-  onAllocatePath,
-  onSetMasteryEffect,
-  onPreviewNode,
-  onPreviewPath,
-  computeNodePower,
-}: TreeTabProps): JSX.Element {
+function TreeTab(props: TreeTabProps): JSX.Element {
+  const { clusterGraph, compareTreeSpecs, game, hasBuild, onSetTreeJewel, specs, tree } = props;
+  const { treeAnnotations } = props;
+  const jewelSockets = props.jewelSockets ?? NO_SOCKETS;
+  const jewelItems = props.jewelItems ?? NO_JEWELS;
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
   const jewelRadii = useMemo(
     () =>
@@ -89,21 +84,23 @@ function TreeTab({
     }
     return mergeClusterGraph(tree, clusterGraph);
   }, [tree, clusterGraph]);
+  const specCompare = useSpecCompare({
+    activeSpec: specs?.active ?? DEFAULT_SPEC_INDEX,
+    buildGeneration: props.buildGeneration ?? INITIAL_VERSION,
+    buildRevision: props.buildRevision ?? INITIAL_VERSION,
+    compareTreeSpecs,
+    sets: specs?.sets ?? NO_SPECS,
+  });
   return (
     <section aria-label="Tree" className="tab-panel">
-      {specs !== undefined && (
-        <SetSelector
-          kind="tree_spec"
-          label="Tree Spec"
-          sets={specs.sets}
-          active={specs.active}
-          onSelect={specs.handleSelect}
-          onCreate={specs.handleCreate}
-          onDuplicate={specs.handleDuplicate}
-          onRename={specs.handleRename}
-          onDelete={specs.handleDelete}
-        />
-      )}
+      <TreeSpecBar
+        specs={specs}
+        hasBuild={hasBuild}
+        buildRevision={props.buildRevision ?? INITIAL_VERSION}
+        compare={compareWhenSupported(compareTreeSpecs, specCompare)}
+        exportActiveTreeUrl={props.exportActiveTreeUrl}
+        onImportTreeUrl={props.onImportTreeUrl}
+      />
       {hasBuild && onSetTreeJewel !== undefined && (
         <JewelSockets sockets={jewelSockets} items={jewelItems} onSetJewel={onSetTreeJewel} />
       )}
@@ -116,24 +113,25 @@ function TreeTab({
         <TreeCanvas
           key={`${tree.version}:${tree.nodes.length}`}
           tree={mergedTree}
-          allocated={allocated}
-          allocationCounts={allocationCounts}
-          masteryEffects={masteryEffects}
+          allocated={props.allocated}
+          allocationCounts={props.allocationCounts}
+          masteryEffects={props.masteryEffects}
           game={game}
           jewelRadii={jewelRadii}
           clusterSockets={clusterSockets}
           annotations={annotations}
-          weaponSet1Nodes={weaponSet1Nodes}
-          weaponSet2Nodes={weaponSet2Nodes}
+          weaponSet1Nodes={props.weaponSet1Nodes}
+          weaponSet2Nodes={props.weaponSet2Nodes}
           hasBuild={hasBuild}
-          buildGeneration={buildGeneration}
-          buildRevision={buildRevision}
-          onToggleNode={onToggleNode}
-          onAllocatePath={onAllocatePath}
-          onSetMasteryEffect={onSetMasteryEffect}
-          onPreviewNode={onPreviewNode}
-          onPreviewPath={onPreviewPath}
-          computeNodePower={computeNodePower}
+          buildGeneration={props.buildGeneration}
+          buildRevision={props.buildRevision}
+          onToggleNode={props.onToggleNode}
+          onAllocatePath={props.onAllocatePath}
+          onSetMasteryEffect={props.onSetMasteryEffect}
+          onPreviewNode={props.onPreviewNode}
+          onPreviewPath={props.onPreviewPath}
+          computeNodePower={props.computeNodePower}
+          specCompare={specCompare.overlay}
         />
       )}
     </section>

@@ -16,12 +16,13 @@ import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../
 import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import { drawPowerFocus, drawPowerRings } from "./node-power";
+import { drawRefundNodes, drawSpecCompare } from "./refund";
 import type { AnnotationDrawState } from "./annotations";
 import type { JewelRingState } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
+import type { SpecCompareOverlay } from "./refund";
 import type { WeaponSetNodes } from "./weapon-sets";
 import { drawAnnotations } from "./annotations";
-import { drawRefundNodes } from "./refund";
 import { isEdgeVisible } from "./edge-cull";
 
 const COLORS = {
@@ -62,6 +63,8 @@ interface DrawState extends AnnotationDrawState, JewelRingState {
   readonly pathStart: number | undefined;
   /** Allocated nodes that will be refunded if the hovered node is unallocated. */
   readonly refund?: ReadonlySet<number> | undefined;
+  /** Nodes differing between the active spec and a compared spec. */
+  readonly specCompare?: SpecCompareOverlay | undefined;
   /** The power heatmap ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
   /** The node that a power report row focused. */
@@ -210,9 +213,8 @@ function paintNode(
   disc: { center: Point; radius: number },
 ): void {
   const { center, radius } = disc;
-  const marked = state.path.has(node.id) || state.allocated.has(node.id);
   let drawn = radius;
-  if (marked) {
+  if (state.path.has(node.id) || state.allocated.has(node.id)) {
     drawn *= ALLOCATED_GROWTH;
   }
   paintNodeFrame(ctx, node.kind, { center, radius: drawn }, nodeStyle(state, node));
@@ -224,7 +226,6 @@ function paintNode(
   }
 }
 
-/** The ring of a search match, at a minimum size and with a glow. */
 function drawMatchRing(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNodeView): void {
   const center = project(state.view, node);
   const radius = Math.max(
@@ -275,6 +276,15 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   drawJewelRings(ctx, jewelRings(state), state.nodeById, state.view, state.size);
 }
 
+function drawOverlays(ctx: CanvasRenderingContext2D, state: DrawState): void {
+  drawAnnotations(ctx, state);
+  drawPowerRings(ctx, state);
+  drawSpecCompare(ctx, state);
+  drawRefundNodes(ctx, state);
+  drawMatches(ctx, state);
+  drawPowerFocus(ctx, state);
+}
+
 /** Draws the tree. The context origin is the top-left corner of the canvas, in CSS pixels. */
 function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   ctx.fillStyle = COLORS.background;
@@ -283,11 +293,7 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
   }
-  drawAnnotations(ctx, state);
-  drawPowerRings(ctx, state);
-  drawRefundNodes(ctx, state);
-  drawMatches(ctx, state);
-  drawPowerFocus(ctx, state);
+  drawOverlays(ctx, state);
 }
 
 export { COLORS, KIND_COLORS, drawTree };

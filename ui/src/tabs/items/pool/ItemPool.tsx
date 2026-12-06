@@ -178,41 +178,39 @@ function wrapRowAction<Args extends readonly unknown[]>(
   };
 }
 
-/** Unequipped item and tree jewel pool with equip, duplicate, craft/edit, and hover preview. */
-function ItemPool({
-  buildRevision = INITIAL_REVISION,
-  game,
-  loaded = false,
-  allItems,
-  jewelSockets,
-  tree,
-  listBaseItems,
-  runesCatalog,
-  controlHandlers,
-  canEdit,
-  onAddItem,
-  onUpdateItemById,
-  onDeleteItem,
-  onEquipPoolItem,
-  onDuplicatePoolItem,
-  onPreviewEquip,
-}: ItemPoolProps): JSX.Element {
-  const [filter, setFilter] = useState<PoolFilter>("unequipped");
-  const [craftOpen, setCraftOpen] = useState(false);
-  const { runExclusive, saving: busy } = useExclusiveEdit();
+function usePoolView(
+  props: ItemPoolProps,
+  filter: PoolFilter,
+): {
+  readonly actions: PoolActions;
+  readonly hoverDiff: ReturnType<typeof useItemDiffPreview>;
+  readonly slots: readonly string[];
+  readonly socketedIds: ReadonlySet<number>;
+  readonly visible: readonly BuildItemView[];
+} {
+  const { allItems, canEdit, game, jewelSockets, onDeleteItem, onPreviewEquip } = props;
   const slots = poolSlotsForGame(game);
   const socketedIds = collectSocketedIds(jewelSockets);
   const visible = allItems.filter((item) => matchesPoolFilter(item, filter, socketedIds));
   const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
   const hoverDiff = useItemDiffPreview(previewHandlerWhenEditable(canEdit, onPreviewEquip), {
     rawText: actions.hoveredItem?.raw,
-    revision: buildRevision,
+    revision: props.buildRevision ?? INITIAL_REVISION,
     slot: inferPoolPreviewSlot(actions.hoveredItem, {
       game,
       occupiedSlots: collectOccupiedSlots(allItems),
       slots,
     }),
   });
+  return { actions, hoverDiff, slots, socketedIds, visible };
+}
+
+/** Unequipped item and tree jewel pool with equip, duplicate, craft/edit, and hover preview. */
+function ItemPool(props: ItemPoolProps): JSX.Element {
+  const [filter, setFilter] = useState<PoolFilter>("unequipped");
+  const [craftOpen, setCraftOpen] = useState(false);
+  const { runExclusive, saving: busy } = useExclusiveEdit();
+  const { actions, hoverDiff, slots, socketedIds, visible } = usePoolView(props, filter);
 
   return (
     <section aria-label="Item and jewel pool" className="item-pool">
@@ -233,7 +231,7 @@ function ItemPool({
           ))}
         </div>
       </div>
-      <AddPoolItemForm game={game} disabled={!canEdit} onAddItem={onAddItem} />
+      <AddPoolItemForm game={props.game} disabled={!props.canEdit} onAddItem={props.onAddItem} />
       {visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
       <CardLayout
         raw={previewWhenIdle(actions.editingItem, actions.hoveredItem)}
@@ -246,14 +244,14 @@ function ItemPool({
               key={item.id}
               item={item}
               slots={slots}
-              canEdit={canEdit && !busy}
+              canEdit={props.canEdit && !busy}
               confirming={actions.confirmDeleteId === item.id}
               socketedIds={socketedIds}
               onHover={actions.handleHover}
               onHoverEnd={actions.handleHoverEnd}
               onEdit={actions.handleEdit}
-              onEquipToSlot={wrapRowAction(onEquipPoolItem, runExclusive)}
-              onDuplicate={wrapRowAction(onDuplicatePoolItem, runExclusive)}
+              onEquipToSlot={wrapRowAction(props.onEquipPoolItem, runExclusive)}
+              onDuplicate={wrapRowAction(props.onDuplicatePoolItem, runExclusive)}
               onRequestDelete={actions.handleRequestDelete}
               onConfirmDelete={actions.handleConfirmDelete}
               onCancelDelete={actions.handleCancelDelete}
@@ -264,17 +262,19 @@ function ItemPool({
       {actions.editingItem !== undefined && (
         <PoolItemEditor
           key={`${actions.editingItem.id}:${actions.editingItem.raw}`}
-          game={game}
-          loaded={loaded}
-          item={actions.editingItem}
-          tree={tree}
-          listBaseItems={listBaseItems}
-          runesCatalog={runesCatalog}
-          controlHandlers={controlHandlers}
+          buildRevision={props.buildRevision ?? INITIAL_REVISION}
+          controlHandlers={props.controlHandlers}
           craftOpen={craftOpen}
-          onCraftOpenChange={setCraftOpen}
-          onSave={onUpdateItemById}
+          game={props.game}
+          item={actions.editingItem}
+          listBaseItems={props.listBaseItems}
+          loaded={props.loaded ?? false}
           onClose={actions.handleCloseEditor}
+          onCraftOpenChange={setCraftOpen}
+          onSave={props.onUpdateItemById}
+          rankAnoints={props.rankAnoints}
+          runesCatalog={props.runesCatalog}
+          tree={props.tree}
         />
       )}
     </section>

@@ -42,7 +42,10 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
 }
 
 /// Builds the UI view of the active build using an already-calculated output.
-fn view_with_output(state: &AppState, output: Option<UnifiedCalcOutput>) -> Option<BuildView> {
+pub(crate) fn view_with_output(
+    state: &AppState,
+    output: Option<UnifiedCalcOutput>,
+) -> Option<BuildView> {
     let doc = state.active_build()?;
     Some(build_view::build_view(
         doc,
@@ -135,12 +138,7 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
     run_blocking(state, DesktopState::build_view).await
 }
 
-/// Starts the Tauri desktop runtime.
-///
-/// # Errors
-///
-/// Returns an error if Tauri fails to initialize or run the application window.
-pub fn run() -> Result<(), tauri::Error> {
+fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(close_guard::CloseGuard::default())
@@ -148,14 +146,22 @@ pub fn run() -> Result<(), tauri::Error> {
         .on_menu_event(|app, event| close_guard::handle_menu_event(app, &event));
     #[cfg(target_os = "macos")]
     let builder = builder.menu(close_guard::guarded_menu);
-    builder
-        .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
-            let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
-            state.restore_data_dirs();
-            app.manage(state);
-            Ok(())
-        })
+    builder.setup(|app| {
+        let data_dir = app.path().app_data_dir()?;
+        let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
+        state.restore_data_dirs();
+        app.manage(state);
+        Ok(())
+    })
+}
+
+/// Starts the Tauri desktop runtime.
+///
+/// # Errors
+///
+/// Returns an error if Tauri fails to initialize or run the application window.
+pub fn run() -> Result<(), tauri::Error> {
+    desktop_builder()
         .invoke_handler(tauri::generate_handler![
             get_app_status,
             switch_game,
@@ -178,6 +184,10 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::jewels::set_tree_jewel,
             edit::passive::preview_nodes_allocation,
             edit::passive::compute_node_power,
+            edit::passive::rank_anoints,
+            edit::passive::export_active_tree_url,
+            edit::passive::import_tree_url,
+            edit::passive::compare_tree_specs,
             edit::new_build,
             edit::set_build_header,
             edit::set_character_choices,

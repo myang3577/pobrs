@@ -11,6 +11,7 @@ import type {
   IpcClient,
   PickRequest,
   PowerStat,
+  RankAnointsInput,
   RankSupportGemsInput,
   RankUniquesInput,
   TreeGraphView,
@@ -31,7 +32,9 @@ import { useTabDrafts } from "./use-tab-drafts";
 
 type WorkbenchQueries = Pick<
   IpcClient,
+  | "compareTreeSpecs"
   | "computeNodePower"
+  | "exportActiveTreeUrl"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listBaseItems"
@@ -39,6 +42,7 @@ type WorkbenchQueries = Pick<
   | "listRunes"
   | "listUniques"
   | "pickPath"
+  | "rankAnoints"
   | "rankSupportGems"
   | "rankUniquesForSlot"
 >;
@@ -143,8 +147,11 @@ function importOutcome(summary: BuildImportSummary): {
 
 function createQueries(client: IpcClient): WorkbenchQueries {
   return {
+    compareTreeSpecs: async (baseSpecIndex: number, targetSpecIndex: number) =>
+      client.compareTreeSpecs(baseSpecIndex, targetSpecIndex),
     computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
       client.computeNodePower(stat, weaponSet),
+    exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
     getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
       client.getStatBreakdown(stat, target),
     inspectCalcs: async (target: CalcsSkillTarget) => client.inspectCalcs(target),
@@ -153,6 +160,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listRunes: async (target: Game) => client.listRunes(target),
     listUniques: async (target: Game) => client.listUniques(target),
     pickPath: async (request: PickRequest) => client.pickPath(request),
+    rankAnoints: async (input: RankAnointsInput) => client.rankAnoints(input),
     rankSupportGems: async (input: RankSupportGemsInput) => client.rankSupportGems(input),
     rankUniquesForSlot: async (input: RankUniquesInput) => client.rankUniquesForSlot(input),
   };

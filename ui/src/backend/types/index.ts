@@ -1,6 +1,7 @@
 // The types of the IPC contract, shared by the client and its mock.
 /* oxlint-disable eslint/max-lines */
 
+import type { AnointRankResult, RankAnointsInput } from "./tree";
 import type {
   BaseItemOption,
   BuildItemView,
@@ -20,7 +21,7 @@ import type {
   CalcsSkillTarget,
   FullDpsSkillRow,
 } from "./calcs";
-import type { BuildDiff, LoadoutSelection } from "./compare";
+import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
 import type { GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 
@@ -468,6 +469,14 @@ interface IpcClient {
   ) => Promise<NodeDiffPreview>;
   /** The stat change of allocating each reachable notable and keystone with its path. */
   computeNodePower: (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
+  /** Ranks eligible direct-notable anoints or instills by stat delta. */
+  rankAnoints: (input: RankAnointsInput) => Promise<AnointRankResult>;
+  /** Encodes the active passive tree spec into an official passive skill tree URL. */
+  exportActiveTreeUrl: () => Promise<string>;
+  /** Replaces the active passive tree spec from an official passive skill tree URL. */
+  importTreeUrl: (url: string) => Promise<BuildView>;
+  /** Compares two passive tree specs of the active build by 1-based position. */
+  compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
   /** The stat change of adding each compatible support gem to a skill group. */
   rankSupportGems: (input: RankSupportGemsInput) => Promise<SupportRankingResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
@@ -656,3 +665,4 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
+export type { AnointRankEntry, AnointRankResult, RankAnointsInput } from "./tree";

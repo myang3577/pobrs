@@ -153,6 +153,35 @@ test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint
   await expect(workbench.getByRole("button", { name: "Clear anoint" })).toBeVisible();
 });
 
+test("ranks anoints by impact in AnointPicker and applies the top notable", async ({ page }) => {
+  await openBuildOnTab(page, "Items");
+
+  await equipCustomItem(
+    page,
+    "Amulet",
+    "Rarity: RARE\nAmber Charm\nCitrine Amulet\n+20 to Strength",
+  );
+  await page.getByRole("button", { name: "Craft item" }).click();
+  const workbench = page.getByLabel("Item crafting workbench");
+
+  await workbench.getByRole("checkbox", { name: "Rank anoints by impact" }).check();
+  const rankedList = workbench.getByRole("list", { name: "Ranked anoint options" });
+  await expect(rankedList).toBeVisible();
+  await expect(rankedList.getByLabel("Anoint recipe").first()).toContainText(
+    "Crimson • Black • Violet",
+  );
+  await expect(rankedList.getByLabel("Anoint impact delta").first()).toBeVisible();
+
+  await workbench.getByLabel("Anoint rank stat").selectOption("life");
+  await expect(rankedList.getByRole("button").first()).toContainText("Discipline and Training");
+  await rankedList.getByRole("button").first().click();
+
+  await expect(workbench.getByRole("button", { name: "Clear anoint" })).toBeVisible();
+  await expect(page.getByLabel("Item text", { exact: true })).toContainText(
+    "Allocates Discipline and Training",
+  );
+});
+
 test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Variant", async ({
   page,
 }) => {

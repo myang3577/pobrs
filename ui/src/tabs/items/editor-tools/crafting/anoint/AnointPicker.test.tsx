@@ -1,0 +1,183 @@
+// Test fixtures mirror Rust Option<T> null payloads and IPC numbers.
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
+
+import type { AnointRankResult, RankAnointsInput } from "../../../../../backend/types";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AnointOption } from "../tree-notables";
+import { AnointPicker } from "../AnointPicker";
+import { createDeferred } from "../../../../../testing/test-support";
+
+const NOTABLES: readonly AnointOption[] = [
+  {
+    id: 101,
+    name: "Savagery",
+    recipe: ["CrimsonOil", "BlackOil", "VioletOil"],
+    stats: ["+1 to Maximum Frenzy Charges"],
+  },
+  {
+    id: 104,
+    name: "Beef",
+    recipe: ["AmberOil", "AmberOil", "VerdantOil"],
+    stats: ["+30 to Strength"],
+  },
+];
+
+function makeResult(overrides: Partial<AnointRankResult> = {}): AnointRankResult {
+  return {
+    baseline_value: 100_000,
+    current_anoint: null,
+    entries: [
+      {
+        delta: 14_200,
+        name: "Savagery",
+        node_id: 101,
+        recipe: ["CrimsonOil", "BlackOil", "VioletOil"],
+        relative_delta: 0.142,
+        stats: ["+1 to Maximum Frenzy Charges"],
+      },
+      {
+        delta: 3200,
+        name: "Beef",
+        node_id: 104,
+        recipe: ["AmberOil", "VerdantOil", "AzureOil"],
+        relative_delta: 0.032,
+        stats: ["+30 to Strength"],
+      },
+    ],
+    stat: "combined_dps",
+    used_recipe_filter: true,
+    ...overrides,
+  };
+}
+
+function renderPicker(rankAnoints: (input: RankAnointsInput) => Promise<AnointRankResult>): {
+  readonly onChange: ReturnType<typeof vi.fn<(notable: string | null) => Promise<boolean>>>;
+} {
+  const onChange = vi.fn<(notable: string | null) => Promise<boolean>>().mockResolvedValue(true);
+  render(
+    <AnointPicker
+      anoint={null}
+      notables={NOTABLES}
+      buildRevision={1}
+      rankAnoints={rankAnoints}
+      disabled={false}
+      onChange={onChange}
+    />,
+  );
+  return { onChange };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe(AnointPicker, () => {
+  it("ranks anoints opt-in and renders oil recipe chips and delta badges", async () => {
+    const rankAnoints = vi
+      .fn<(input: RankAnointsInput) => Promise<AnointRankResult>>()
+      .mockResolvedValueOnce(makeResult());
+    renderPicker(rankAnoints);
+
+    expect(rankAnoints).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
+    const list = await screen.findByRole("list", { name: "Ranked anoint options" });
+    expect(rankAnoints).toHaveBeenCalledWith({ query: null, stat: "combined_dps" });
+    expect(within(list).getByText("Crimson • Black • Violet")).toBeDefined();
+    expect(within(list).getByText("Amber • Verdant • Azure")).toBeDefined();
+    expect(within(list).getByText("+14.2k (+14.2%)")).toBeDefined();
+  });
+
+  it("switches ranking metric, formats emotion recipes, and applies clicked notable", async () => {
+    const rankAnoints = vi
+      .fn<(input: RankAnointsInput) => Promise<AnointRankResult>>()
+      .mockResolvedValueOnce(makeResult())
+      .mockResolvedValueOnce(
+        makeResult({
+          entries: [
+            {
+              delta: 360,
+              name: "High Alert",
+              node_id: 201,
+              recipe: ["Paranoia", "Greed", "Envy"],
+              relative_delta: 0.09,
+              stats: ["25% increased Evasion Rating"],
+            },
+          ],
+          stat: "life",
+        }),
+      );
+    const { onChange } = renderPicker(rankAnoints);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
+    await screen.findByRole("list", { name: "Ranked anoint options" });
+
+    fireEvent.change(screen.getByLabelText("Anoint rank stat"), { target: { value: "life" } });
+    await expect(screen.findByText("Paranoia • Greed • Envy")).resolves.toBeDefined();
+    expect(screen.getByText("+360 (+9.0%)")).toBeDefined();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /High Alert/u }));
+      await Promise.resolve();
+    });
+    expect(onChange).toHaveBeenCalledWith("High Alert");
+  });
+
+  it("debounces query filtering and ignores stale out-of-order responses", async () => {
+    vi.useFakeTimers();
+    const first = createDeferred<AnointRankResult>();
+    const secondResult = makeResult({
+      entries: [
+        {
+          delta: 420,
+          name: "Discipline and Training",
+          node_id: 102,
+          recipe: ["ClearOil", "TealOil", "CrimsonOil"],
+          relative_delta: 0.1,
+          stats: ["+30 to maximum Life"],
+        },
+      ],
+      stat: "life",
+    });
+    const rankAnoints = vi
+      .fn<(input: RankAnointsInput) => Promise<AnointRankResult>>()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(secondResult);
+    renderPicker(rankAnoints);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
+    expect(rankAnoints).toHaveBeenCalledWith({ query: null, stat: "combined_dps" });
+
+    fireEvent.change(screen.getByLabelText("Search anoint notable"), {
+      target: { value: "disc" },
+    });
+    fireEvent.change(screen.getByLabelText("Search anoint notable"), {
+      target: { value: "discipline" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+
+    expect(rankAnoints).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Discipline and Training")).toBeDefined();
+
+    await act(async () => {
+      first.resolve(makeResult());
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Discipline and Training")).toBeDefined();
+    expect(screen.queryByText("Savagery")).toBeNull();
+  });
+
+  it("surfaces ranking errors inline", async () => {
+    const rankAnoints = vi
+      .fn<(input: RankAnointsInput) => Promise<AnointRankResult>>()
+      .mockRejectedValue(new Error("no passive tree spec"));
+    renderPicker(rankAnoints);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("no passive tree spec");
+  });
+});

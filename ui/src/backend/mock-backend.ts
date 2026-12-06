@@ -1,13 +1,6 @@
 // Demo fixtures mirror the JSON that the Rust commands return, including null and field order.
 /* oxlint-disable eslint/no-ternary, eslint/sort-keys, unicorn/no-null */
-
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
-
-// The mock implements the async IpcClient interface without waiting.
-/* oxlint-disable typescript/require-await */
+/* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
 import type { AppStatus, BuildImportSummary, BuildView, Game, IpcClient } from "./types";
 import {
@@ -45,7 +38,11 @@ import {
   withFlags,
 } from "./mock-saved";
 import { buildForTarget, createSkillMockCommands, mockInspectCalcs } from "./mock-build/skills";
-import { copySetSnapshots, createSetMockCommands } from "./mock-build/sets";
+import {
+  copySetSnapshots,
+  createSetMockCommands,
+  createTreeToolsMockCommands,
+} from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
 import {
   previewItemDiff,
@@ -171,11 +168,40 @@ function loadedPreviewContext(state: MockState): {
   };
 }
 
-/**
- * In-memory backend for a plain browser and for tests. It does not parse real builds: imports of
- * its own exports restore the embedded mock payload, and other valid XML selects the demo build
- * of the root tag's game. The Rust backend owns the real XML and share code codec.
- */
+function createSavedMockCommands(
+  state: MockState,
+): Pick<
+  IpcClient,
+  | "deleteSavedBuild"
+  | "listSavedBuilds"
+  | "loadSavedBuild"
+  | "redoBuild"
+  | "saveBuild"
+  | "undoBuild"
+> {
+  return {
+    deleteSavedBuild: async (name) => {
+      const names = deleteSavedBuild(state.history, name);
+      if (state.build !== undefined) {
+        state.build = withFlags(state.history, state.build);
+      }
+      return names;
+    },
+    listSavedBuilds: async () => savedNames(state.history),
+    loadSavedBuild: async (name) =>
+      startBuild(state, savedBuild(state.history, name), validSavedName(name)),
+    redoBuild: async () => stepBuild(state, "redo"),
+    saveBuild: async (name) => {
+      const build = requireBuild(state);
+      const names = saveBuild(state.history, build, name);
+      state.build = withFlags(state.history, build);
+      return names;
+    },
+    undoBuild: async () => stepBuild(state, "undo"),
+  };
+}
+
+/** In-memory backend for a plain browser and tests. Rust owns the real XML and share code codec. */
 function createMockClient(): IpcClient {
   const state: MockState = {
     activeGame: "poe1",
@@ -202,6 +228,11 @@ function createMockClient(): IpcClient {
     }),
     ...createSetMockCommands(edit),
     ...createSkillMockCommands((fn) => applyEdit(state, fn)),
+    ...createTreeToolsMockCommands({
+      edit,
+      loadedContext: () => loadedPreviewContext(state),
+      requireBuild: () => requireBuild(state),
+    }),
     allocatePassiveNodes: async (nodeIds, weaponSet) =>
       edit((build) => allocateNodes(build, nodeIds, { tree: demoTree(build.game), weaponSet })),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
@@ -250,24 +281,7 @@ function createMockClient(): IpcClient {
       edit((build) => toggleNode(build, nodeId, { tree: demoTree(build.game), weaponSet })),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
-    deleteSavedBuild: async (name) => {
-      const names = deleteSavedBuild(state.history, name);
-      if (state.build !== undefined) {
-        state.build = withFlags(state.history, state.build);
-      }
-      return names;
-    },
-    listSavedBuilds: async () => savedNames(state.history),
-    loadSavedBuild: async (name) =>
-      startBuild(state, savedBuild(state.history, name), validSavedName(name)),
-    redoBuild: async () => stepBuild(state, "redo"),
-    saveBuild: async (name) => {
-      const build = requireBuild(state);
-      const names = saveBuild(state.history, build, name);
-      state.build = withFlags(state.history, build);
-      return names;
-    },
-    undoBuild: async () => stepBuild(state, "undo"),
+    ...createSavedMockCommands(state),
     switchGame: async (game) => {
       state.activeGame = game;
       return statusOf(state);

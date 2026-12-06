@@ -206,4 +206,4 @@ function parseBuildDiff(value: unknown, command: string): BuildDiff {
   };
 }
 
-export { parseBuildDiff };
+export { parseBuildDiff, parseTreeSpecDiff };

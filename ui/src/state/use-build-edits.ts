@@ -45,6 +45,7 @@ interface BuildEdits extends ItemEdits {
   ) => Promise<boolean>;
   readonly handleDeleteSet: (kind: SetKind, setId: number) => Promise<boolean>;
   readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
+  readonly handleImportTreeUrl: (url: string) => Promise<string | undefined>;
   readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
@@ -119,6 +120,7 @@ function currentExport(
 
 interface EditRunnerState {
   readonly edit: (action: () => Promise<BuildView>) => Promise<boolean>;
+  readonly editWithError: (action: () => Promise<BuildView>) => Promise<string | undefined>;
   readonly exportBuild: () => Promise<ExportedBuild | undefined>;
   readonly exported: ExportedBuild | undefined;
 }
@@ -182,13 +184,31 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
     [client, queue, run, setNotice],
   );
 
-  return { edit, exportBuild, exported: currentExport(entry, build) };
+  const editWithError = useCallback(
+    async (action: () => Promise<BuildView>): Promise<string | undefined> => {
+      try {
+        await queue.enqueue(async () => {
+          const next = await action();
+          latestBuildRef.current = next;
+          setBuild(next);
+          setError("");
+          setNotice("");
+        });
+        return undefined;
+      } catch (error) {
+        return errorMessage(error);
+      }
+    },
+    [queue, setBuild, setError, setNotice],
+  );
+
+  return { edit, editWithError, exportBuild, exported: currentExport(entry, build) };
 }
 
 /** Runs the edit commands of the backend and shows their result or error. */
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client } = context;
-  const { edit, exportBuild, exported } = useEditRunner(context);
+  const { edit, editWithError, exportBuild, exported } = useEditRunner(context);
 
   return useMemo(
     () => ({
@@ -205,6 +225,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
       handleDuplicateSet: async (input) => edit(async () => client.duplicateSet(input)),
       handleExport: async () => (await exportBuild()) !== undefined,
+      handleImportTreeUrl: async (url) => editWithError(async () => client.importTreeUrl(url)),
       handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
       handlePreviewNodes: async (nodeIds, weaponSet) =>
         client.previewNodesAllocation(nodeIds, weaponSet),
@@ -251,7 +272,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
       handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),
     }),
-    [client, edit, exportBuild, exported],
+    [client, edit, editWithError, exportBuild, exported],
   );
 }
 
