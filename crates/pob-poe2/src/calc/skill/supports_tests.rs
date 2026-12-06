@@ -110,9 +110,9 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
         &'static [&'static str],
         &'static [&'static str],
     );
-    let rows: [Row; 9] = [
+    let rows: [Row; 10] = [
         ("Strike", false, &["Attack", "Melee"], &[], &[], &[]),
-        ("Spark", false, &["Spell", "Projectile"], &[], &[], &[]),
+        ("Spark", false, &["Spell"], &[], &[], &[]),
         (
             "SkeletonArmy",
             false,
@@ -129,10 +129,18 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
             true,
             &[],
             &["Spell"],
-            &["UsedByTotem"],
+            &["UsedByTotem", "Projectile"],
             &[],
         ),
         ("TotemPowerSupport", true, &[], &["UsedByTotem"], &[], &[]),
+        (
+            "ProjectilePowerSupport",
+            true,
+            &[],
+            &["Projectile"],
+            &[],
+            &[],
+        ),
         ("BoneSupport", true, &[], &["Melee"], &[], &[]),
     ];
     let mut skills = Vec::new();
@@ -210,7 +218,7 @@ fn attack_and_spell_skills_take_matching_supports() -> Result<(), String> {
 fn linked_supports_add_skill_types_before_the_check() -> Result<(), String> {
     assert_eq!(
         compatible_with(&["Spark", "BallistaSupport"], 0)?,
-        ["TotemPowerSupport"]
+        ["ProjectilePowerSupport", "TotemPowerSupport"]
     );
     assert_eq!(
         compatible_with(&["Spark", "!BallistaSupport"], 0)?,
@@ -240,26 +248,35 @@ fn socketed_supports_and_missing_groups_are_excluded() -> Result<(), String> {
 }
 
 #[test]
-fn legacy_item_granted_group_uses_adopted_group_supports() -> Result<(), String> {
+fn legacy_item_group_uses_plain_group_supports_without_offering_disabled_duplicates()
+-> Result<(), String> {
     let data = compatibility_data()?;
-    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
-        <Skills>\
-        <Skill enabled=\"true\">\
-            <Gem nameSpec=\"Spark\" skillId=\"Spark\" level=\"1\" enabled=\"true\"/>\
-            <Gem nameSpec=\"BallistaSupport\" skillId=\"BallistaSupport\" enabled=\"true\"/>\
-        </Skill>\
-        <Skill enabled=\"true\" source=\"Item:1:Staff\" slot=\"Weapon 1\">\
-            <Gem nameSpec=\"Spark\" skillId=\"Spark\" level=\"1\" enabled=\"true\"/>\
-        </Skill>\
-        </Skills></PathOfBuilding2>";
+    let xml = r#"<PathOfBuilding2><Build level="1" className="Ranger" mainSocketGroup="3"/>
+        <Skills>
+        <Skill enabled="true" source="Item:1:Staff" slot="Weapon 1">
+            <Gem nameSpec="Spark" skillId="Spark" level="1" enabled="true"/>
+        </Skill>
+        <Skill enabled="true">
+            <Gem nameSpec="Strike" skillId="Strike" level="1" enabled="true"/>
+        </Skill>
+        <Skill enabled="true">
+            <Gem nameSpec="Spark" skillId="Spark" level="1" enabled="true"/>
+            <Gem nameSpec="BallistaSupport" skillId="BallistaSupport" enabled="true"/>
+            <Gem nameSpec="ProjectilePowerSupport" skillId="ProjectilePowerSupport" enabled="false"/>
+        </Skill>
+        </Skills></PathOfBuilding2>"#;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    assert_eq!(
-        super::compatible_support_skill_ids(&doc, 1, &data),
-        ["TotemPowerSupport"]
-    );
     assert_eq!(
         super::compatible_support_skill_ids(&doc, 0, &data),
         ["TotemPowerSupport"]
+    );
+    assert_eq!(
+        super::compatible_support_skill_ids(&doc, 2, &data),
+        ["ProjectilePowerSupport", "TotemPowerSupport"]
+    );
+    assert_eq!(
+        super::compatible_support_skill_ids(&doc, 1, &data),
+        ["BoneSupport", "BruteSupport"]
     );
     Ok(())
 }

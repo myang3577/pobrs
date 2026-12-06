@@ -1,7 +1,5 @@
 //! Adoption of socket groups that predate item-granted skill groups (`CalcSetup.lua:1880-1960`).
 
-use std::collections::BTreeSet;
-
 use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
@@ -11,10 +9,16 @@ use crate::calc::output::GroupSpiritReservation;
 pub(in crate::calc) struct AdoptedLegacyGroups {
     pub(in crate::calc) doc: BuildDocument,
     original_indices: Vec<usize>,
-    original_group_count: usize,
+    group_indices: Vec<usize>,
 }
 
 impl AdoptedLegacyGroups {
+    /// Returns the resulting index and whether this group merged into another group.
+    pub(super) fn map_group_index(&self, original_index: usize) -> (usize, bool) {
+        let index = self.group_indices[original_index];
+        (index, self.original_indices[index] != original_index)
+    }
+
     pub(in crate::calc) fn align_full_dps_rows(&self, rows: &mut [FullDpsSkillRow]) {
         for row in rows {
             row.group_index = self.original_indices[row.group_index];
@@ -27,7 +31,7 @@ impl AdoptedLegacyGroups {
     ) {
         // A granted group that merged into an adopted legacy group keeps an inactive zero row.
         // The row of the adopted group holds the reservation.
-        let mut aligned: Vec<_> = (0..self.original_group_count)
+        let mut aligned: Vec<_> = (0..self.group_indices.len())
             .map(|group_index| GroupSpiritReservation {
                 group_index,
                 ..GroupSpiritReservation::default()
@@ -38,6 +42,30 @@ impl AdoptedLegacyGroups {
             aligned[original_index] = entry;
         }
         *reservations = aligned;
+    }
+
+    fn merge_groups(&mut self, set_index: usize, granted_index: usize, legacy_index: usize) {
+        let remap = |index| {
+            let index = if index == granted_index {
+                legacy_index
+            } else {
+                index
+            };
+            index - usize::from(index > granted_index)
+        };
+        let groups = &mut self.doc.skill_sets[set_index].groups;
+        let granted = groups.remove(granted_index);
+        merge_granted_group(&mut groups[remap(legacy_index)], &granted);
+        self.original_indices.remove(granted_index);
+        for index in &mut self.group_indices {
+            *index = remap(*index);
+        }
+        if let Some(main) = usize::try_from(self.doc.meta.main_socket_group)
+            .ok()
+            .and_then(|main| main.checked_sub(1))
+        {
+            self.doc.meta.main_socket_group = u32::try_from(remap(main) + 1).unwrap_or(1);
+        }
     }
 }
 
@@ -54,7 +82,6 @@ fn normalized_level(data: &GameDataBundle, skill_id: &str, level: u32) -> u32 {
 fn find_legacy_group(
     groups: &[SkillGroup],
     granted: &SkillGroup,
-    adopted: &BTreeSet<usize>,
     data: &GameDataBundle,
 ) -> Option<usize> {
     let gem = granted.gems.first()?;
@@ -62,9 +89,8 @@ fn find_legacy_group(
     let normalized = gem
         .level
         .map(|level| normalized_level(data, skill_id, level));
-    groups.iter().enumerate().position(|(index, group)| {
+    groups.iter().position(|group| {
         group.source.is_none()
-            && !adopted.contains(&index)
             && group.gems.first().is_some_and(|first| {
                 first.skill_id.as_ref() == Some(skill_id)
                     && (first.level == gem.level || first.level == normalized)
@@ -90,7 +116,6 @@ pub(in crate::calc) fn with_adopted_legacy_groups(
         .iter()
         .position(|set| set.id == doc.active_skill_set)
         .or_else(|| (!doc.skill_sets.is_empty()).then_some(0))?;
-    let mut adopted = BTreeSet::new();
     let mut granted_index = 0;
     let original_group_count = doc.skill_sets[set_index].groups.len();
     loop {
@@ -105,35 +130,18 @@ pub(in crate::calc) fn with_adopted_legacy_groups(
                 .as_deref()
                 .is_some_and(|source| source.starts_with("Item:"));
         let Some(legacy_index) = is_item_group
-            .then(|| find_legacy_group(groups, granted, &adopted, data))
+            .then(|| find_legacy_group(groups, granted, data))
             .flatten()
         else {
             granted_index += 1;
             continue;
         };
-        let granted = granted.clone();
         let target = result.get_or_insert_with(|| AdoptedLegacyGroups {
             doc: doc.clone(),
             original_indices: (0..original_group_count).collect(),
-            original_group_count,
+            group_indices: (0..original_group_count).collect(),
         });
-        let groups = &mut target.doc.skill_sets[set_index].groups;
-        merge_granted_group(&mut groups[legacy_index], &granted);
-        groups.remove(granted_index);
-        target.original_indices.remove(granted_index);
-        let shift = |index: usize| index - usize::from(index > granted_index);
-        let main = usize::try_from(target.doc.meta.main_socket_group)
-            .ok()
-            .and_then(|main| main.checked_sub(1));
-        let main = match main {
-            Some(main) if main == granted_index => Some(legacy_index),
-            other => other,
-        };
-        if let Some(main) = main {
-            target.doc.meta.main_socket_group = u32::try_from(shift(main) + 1).unwrap_or(1);
-        }
-        adopted = adopted.iter().map(|index| shift(*index)).collect();
-        adopted.insert(shift(legacy_index));
+        target.merge_groups(set_index, granted_index, legacy_index);
     }
     result
 }
@@ -214,6 +222,9 @@ mod tests {
         assert_eq!(groups[0].gems[0].quality, Some(0));
         assert_eq!(groups.len(), 2);
         assert!(groups[1].slot.is_none());
+        assert_eq!(adopted.map_group_index(0), (0, false));
+        assert_eq!(adopted.map_group_index(1), (0, true));
+        assert_eq!(adopted.map_group_index(2), (1, false));
         Ok(())
     }
 

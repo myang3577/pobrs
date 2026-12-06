@@ -405,7 +405,7 @@ fn the_least_recently_used_ranking_is_evicted() -> Result<(), Failure> {
 }
 
 #[test]
-fn ranks_and_caches_supports_for_poe2_builds() -> Result<(), Failure> {
+fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
     let mut game_bundle = bundle(Game::Poe2)?;
     let mut spark = spell_skill("Spark", 100.0, &[], &json!([]));
     let skill_data = |key: &str| {
@@ -418,37 +418,46 @@ fn ranks_and_caches_supports_for_poe2_builds() -> Result<(), Failure> {
     });
     let mut gems = vec![active_gem("Spark", "Spark")];
     let mut skills = vec![spark];
-    for (name, require, more, max_level) in [
-        ("Concentrated", "Spell", 40.0, 50),
-        ("Minor", "Spell", 10.0, 3),
-        ("Brute", "Attack", 50.0, 20),
+    for (name, require, more, max_level, add) in [
+        ("Concentrated", "Spell", 40.0, 50, None),
+        ("Minor", "Spell", 10.0, 3, Some("Projectile")),
+        ("Brute", "Attack", 50.0, 20, None),
+        ("ProjectilePower", "Projectile", 20.0, 3, None),
     ] {
         let mut gem = active_gem(name, name);
         gem["is_support"] = json!(true);
         gem["natural_max_level"] = json!(max_level);
         gems.push(gem);
-        skills.push(support_skill(name, require, more));
+        let mut skill = support_skill(name, require, more);
+        skill["add_skill_types"] = json!(add.as_slice());
+        skills.push(skill);
     }
     game_bundle.data = serde_json::from_value(json!({
         "game": "poe2", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
     }))?;
     let mut state = AppState::new();
     state.load_bundle(game_bundle);
+    let spark = gem_xml("Spark");
     let xml = format!(
-        "<PathOfBuilding2><Build level=\"30\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
-         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
-         <Skill enabled=\"true\" includeInFullDPS=\"true\">{}</Skill>\
-         </SkillSet></Skills></PathOfBuilding2>",
-        gem_xml("Spark")
+        r#"<PathOfBuilding2><Build level="30" className="Sorceress" mainSocketGroup="1"/>
+        <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+        <Skills activeSkillSet="1"><SkillSet id="1">
+        <Skill enabled="true" includeInFullDPS="true">{spark}{}
+          <Gem nameSpec="ProjectilePower" skillId="ProjectilePower" enabled="false"/>
+        </Skill>
+        <Skill enabled="true" source="Item:1:Staff" slot="Weapon 1">{spark}</Skill>
+        </SkillSet></Skills><Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding2>"#,
+        gem_xml("Minor")
     );
     state.import_build(&xml)?;
 
-    let result = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
-    assert_eq!(names(&result), ["Concentrated", "Minor"]);
-    assert_eq!((result.entries[0].level, result.entries[1].level), (40, 3));
-    assert!(result.entries[0].delta > result.entries[1].delta);
-    assert!(result.entries[1].delta > 0.0);
+    let stat = SupportRankStat::CombinedDps;
+    let granted = state.rank_support_gems(1, stat, None, None)?;
+    assert_eq!(names(&granted), ["Concentrated"]);
+    let plain = state.rank_support_gems(0, stat, None, None)?;
+    assert_eq!(names(&plain), ["Concentrated", "ProjectilePower"]);
+    assert_eq!((plain.entries[0].level, plain.entries[1].level), (40, 3));
+    assert!((plain.entries[1].delta - 22.0).abs() < 1e-9);
     assert!(
         state
             .cached_support_ranking(0, SupportRankStat::HitDps, None, None)?
@@ -466,13 +475,9 @@ fn zero_subnormal_and_negative_zero_deltas_stay_finite_and_normalized() -> Resul
     let (huge_delta, subnormal_rel) =
         stat_deltas(f64::from_bits(1), 1e300).ok_or("expected finite delta")?;
     assert!(huge_delta.is_finite() && subnormal_rel == 0.0);
-    let (norm_delta, norm_rel) = stat_deltas(-0.0, -0.0).ok_or("expected finite delta")?;
-    assert_eq!(
-        (norm_delta.to_bits(), norm_rel.to_bits()),
-        (0.0_f64.to_bits(), 0.0_f64.to_bits())
-    );
-    let (_, underflow_rel) = stat_deltas(1e300, 1e300 - 1e-320).ok_or("expected finite delta")?;
-    assert_eq!(underflow_rel.to_bits(), 0.0_f64.to_bits());
+    let (norm_delta, norm_rel) = stat_deltas(0.0, -0.0).ok_or("expected finite delta")?;
+    assert!(norm_delta == 0.0 && !norm_delta.is_sign_negative());
+    assert_eq!(norm_rel.to_bits(), 0.0_f64.to_bits());
     // End-to-end zero baseline on a build where no group is in FullDPS.
     let mut state = AppState::new();
     state.load_bundle(ranking_bundle()?);

@@ -351,70 +351,49 @@ impl SupportTarget {
     }
 }
 
-/// Resolves `(adopted_doc, mapped_group_index)` after adopting legacy item-granted groups,
-/// matching `evaluate_build`. Returns `None` when `group_index` is out of range.
-fn adopt_for_group(
-    doc: &BuildDocument,
-    group_index: usize,
-    data: &GameDataBundle,
-) -> Option<(Option<BuildDocument>, usize)> {
-    let groups = active_skill_set(doc)?.groups.as_slice();
-    if group_index >= groups.len() {
-        return None;
-    }
-    let main_matches = usize::try_from(doc.meta.main_socket_group)
-        .ok()
-        .and_then(|main| main.checked_sub(1))
-        == Some(group_index);
-    let adopted = if main_matches {
-        super::with_adopted_legacy_groups(doc, data)
-    } else {
-        // Check without cloning first; only clone when the build actually has a legacy group.
-        super::with_adopted_legacy_groups(doc, data).and_then(|_| {
-            let mut target = doc.clone();
-            target.meta.main_socket_group = u32::try_from(group_index + 1).ok()?;
-            super::with_adopted_legacy_groups(&target, data)
-        })
-    };
-    let Some(adopted) = adopted else {
-        return Some((None, group_index));
-    };
-    let mapped = usize::try_from(adopted.doc.meta.main_socket_group)
-        .ok()
-        .and_then(|main| main.checked_sub(1))?;
-    Some((Some(adopted.doc), mapped))
-}
-
 /// Skill ids of the support gems that can support a skill of socket group `group_index` of the
 /// active skill set and are not in the group yet, sorted and without duplicates.
 ///
 /// A support qualifies when it can support an active skill of the group, or a skill of a minion
 /// that an active skill summons, with the skill types after the enabled supports of the group
 /// are linked. Supports that an enabled gem of the group grants are excluded. Legacy item-granted
-/// groups are adopted first so the check sees the same merged supports as `evaluate_build`. The
-/// list is empty when the group does not exist or has no enabled active skill.
+/// groups are adopted first so the check sees the same merged supports as `evaluate_build`.
+/// For a group that merges into a plain group, skill ids already in the merged group are
+/// excluded even when disabled. The list is empty when the group does not exist or has no
+/// enabled active skill.
 #[must_use]
 pub fn compatible_support_skill_ids(
     doc: &BuildDocument,
     group_index: usize,
     data: &GameDataBundle,
 ) -> Vec<String> {
-    let Some((adopted, mapped_index)) = adopt_for_group(doc, group_index, data) else {
+    if group_index >= active_skill_set(doc).map_or(0, |set| set.groups.len()) {
         return Vec::new();
-    };
-    let effective_doc = adopted.as_ref().unwrap_or(doc);
-    let groups = active_skill_set(effective_doc).map_or(&[][..], |set| set.groups.as_slice());
-    let Some(group) = groups.get(mapped_index) else {
+    }
+    let adopted = super::with_adopted_legacy_groups(doc, data);
+    let (effective_doc, mapped_index, merged) =
+        adopted
+            .as_ref()
+            .map_or((doc, group_index, false), |adopted| {
+                let (index, merged) = adopted.map_group_index(group_index);
+                (&adopted.doc, index, merged)
+            });
+    let Some(group) = active_skill_set(effective_doc).and_then(|set| set.groups.get(mapped_index))
+    else {
         return Vec::new();
     };
     let targets = support_targets(group, data);
     if targets.is_empty() {
         return Vec::new();
     }
-    let socketed: BTreeSet<&str> = support_candidates(&group.gems, data)
+    let mut socketed: BTreeSet<&str> = support_candidates(&group.gems, data)
         .into_iter()
         .map(|(support, _)| support.id.as_str())
         .collect();
+    if merged {
+        // The merge drops duplicate skill ids, including disabled gems.
+        socketed.extend(group.gems.iter().filter_map(|gem| gem.skill_id.as_deref()));
+    }
     let ids: BTreeSet<&str> = data
         .gems
         .iter()
