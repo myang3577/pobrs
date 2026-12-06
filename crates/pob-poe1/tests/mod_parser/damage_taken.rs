@@ -121,3 +121,8 @@ fn certain_non_damaging_ailment_lines() {
         assert_eq!(m.tags, [ModTag::condition(aura)]);
     }
 }
+
+#[test]
+fn maximum_effect_of_shock_adds_to_the_shock_limit() {
+    assert_mod("+40% to Maximum Effect of Shock", "ShockMax", Base, 40.0);
+}

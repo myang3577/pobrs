@@ -1,6 +1,6 @@
 //! Item defences, resistances, and defensive keystones.
 
-use crate::{Gear, Node, Spec, TestResult, item, run};
+use crate::{Gear, Node, Spec, TestResult, item, run, run_with_constants};
 
 use crate::calc::fixtures::START_NODE;
 
@@ -99,6 +99,40 @@ fn resistances_cap_and_report_overcap() -> TestResult {
     assert_eq!(out.stat("FireResistTotal"), 90.0);
     assert_eq!(out.stat("FireResistOverCap"), 15.0);
     assert_eq!(out.stat("ColdResistOverCap"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn missing_resistance_stops_at_the_resistance_floor() -> TestResult {
+    let input = "<Input number=\"0\" name=\"resistancePenalty\"/>";
+    let spec = Spec {
+        nodes: &[2],
+        config: &[input],
+        ..Spec::default()
+    };
+    let curse = Node(2, "Fire Curse", "normal", &["-250% to Fire Resistance"]);
+    let out = run(&spec, &[START_NODE, curse])?;
+    assert_eq!(out.stat("FireResistTotal"), -250.0);
+    assert_eq!(out.stat("FireResist"), -200.0);
+    assert_eq!(out.stat("MissingFireResist"), 275.0);
+    Ok(())
+}
+
+#[test]
+fn blind_above_the_maximum_effect_leaves_the_minimum_enemy_hit_chance() -> TestResult {
+    let spec = Spec {
+        nodes: &[2],
+        config: &[r#"<Input name="conditionEnemyBlinded" boolean="true"/>"#],
+        ..Spec::default()
+    };
+    let evade = |lines: &'static [&'static str]| {
+        run_with_constants(&spec, &[START_NODE, Node(2, "Blind", "notable", lines)])
+            .map(|out| out.stat("MeleeEvadeChance"))
+    };
+    assert!(evade(&["+500 to Evasion Rating"])? < 95.0);
+    // The Blind accuracy multiplier stops at zero, so the enemy keeps its 5% minimum hit chance.
+    let strong = evade(&["+500 to Evasion Rating", "500% increased Blind Effect"])?;
+    assert_eq!(strong, 95.0);
     Ok(())
 }
 

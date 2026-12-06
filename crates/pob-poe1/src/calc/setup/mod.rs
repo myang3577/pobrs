@@ -317,6 +317,30 @@ fn add_granted_keystones(
     }
 }
 
+/// Sets the `multiplier*` config inputs (`ConfigOptions.lua`).
+fn apply_config_multipliers(db: &mut ModDB<'_>, config: &Config) {
+    for (name, value) in config.multipliers() {
+        let key = match name {
+            "Rage" => "RageStack",
+            "SoulEater" => "SoulEaterStack",
+            "Channelling" => "ChannellingTime",
+            other => other,
+        };
+        if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {
+            db.add_mod(
+                Mod::number("Multiplier:NearbyEnemies", ModType::Base, value).with_source("Config"),
+            );
+        }
+        if name != "NearbyEnemies" {
+            db.state.set_multiplier(key, value);
+        }
+        // `implyCond = "Channelling"` (`ConfigOptions.lua:1297`).
+        if name == "Channelling" && value > 0.0 {
+            db.state.set_condition("Channelling", true);
+        }
+    }
+}
+
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
         db.state.set_condition(name, value);
@@ -340,22 +364,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     db.state.set_condition("Effective", true);
     enemy_db.state.set_condition("Effective", true);
     apply_config_buff_flags(db, config);
-    for (name, value) in config.multipliers() {
-        let key = match name {
-            "Rage" => "RageStack",
-            "SoulEater" => "SoulEaterStack",
-            "Channelling" => "ChannellingTime",
-            other => other,
-        };
-        if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {
-            db.add_mod(
-                Mod::number("Multiplier:NearbyEnemies", ModType::Base, value).with_source("Config"),
-            );
-        }
-        if name != "NearbyEnemies" {
-            db.state.set_multiplier(key, value);
-        }
-    }
+    apply_config_multipliers(db, config);
     enemy_config::add_covered_in_effects(db, config);
     enemy_config::add_enemy_multipliers(enemy_db, config);
     config_mods::apply(db, enemy_db, config);

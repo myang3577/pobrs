@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, assert_close, eval, group, make_gem_def, make_spell_skill,
-    make_spell_support, mapping_entry, set_skill_data, with_skills,
+    make_spell_support, set_skill_data, with_skills,
 };
 use crate::{Spec, TestResult, build_xml, constants, data, tree};
 
@@ -99,61 +99,6 @@ fn single_part_skill_has_no_part() -> TestResult {
 }
 
 #[test]
-fn lycia_scales_self_cast_channelling_by_pact_uptime() -> TestResult {
-    let mut channel = SkillSpec::spell("Channel", "channel_damage", [100.0, 100.0], "FireMax");
-    channel.types = &["Spell", "Damage", "Channel"];
-    let pact = SkillSpec::spell(
-        "PactOfLycia",
-        "pact_casts",
-        [3.0, 3.0],
-        "LyciaEmpoweredSpells",
-    );
-    let mut bundle = with_skills(&[channel, pact])?;
-    let pact = bundle.skills.last_mut().ok_or("missing Lycia skill")?;
-    pact.levels[0].cooldown = Some(5.0);
-    pact.levels[0].stored_uses = Some(1);
-    let damage = mapping_entry(
-        "LyciaPactDamage",
-        "LIST",
-        &json!({"mod": {"name": "Damage", "mod_type": "MORE", "value": 40,
-            "flags": 0, "keyword_flags": 0, "tags": []}}),
-        0,
-        &json!([]),
-    )?;
-    pact.stat_sets[0]
-        .stat_map
-        .get_mut("pact_casts")
-        .ok_or("missing pact stat")?
-        .mods
-        .extend(damage.mods);
-
-    let plain = group(&["Channel"]);
-    let enabled = format!("{plain}{}", group(&["PactOfLycia"]));
-    let zero_resist = r#"<Input name="enemyFireResist" number="0"/>"#;
-    let normal = eval(&bundle, &plain, &[START_NODE], &[zero_resist])?;
-    let average = eval(&bundle, &enabled, &[START_NODE], &[zero_resist])?;
-    let maximum = eval(
-        &bundle,
-        &enabled,
-        &[START_NODE],
-        &[zero_resist, r#"<Input name="pactMode" string="MAX"/>"#],
-    )?;
-    assert!(!normal.stats.contains_key("LyciaEmpoweredCount"));
-    assert_eq!(average.stat("LyciaEmpoweredCount"), 3.0);
-    let uptime = 3.0 / (average.stat("PactOfLyciaCooldown") + 1.0);
-    assert_close(average.stat("LyciaUpTimeRatio"), uptime * 100.0);
-    assert_eq!(
-        average.stat("FireHitAverage"),
-        (100.0 * (1.0 + 0.4 * uptime)).round() / 2.0
-    );
-    assert_eq!(
-        maximum.stat("FireHitAverage"),
-        normal.stat("FireHitAverage") * 1.4
-    );
-    Ok(())
-}
-
-#[test]
 fn spark_maximum_hits_follow_duration() -> TestResult {
     let spark = SkillSpec::spell("SparkAltX", "spark_damage", [100.0, 100.0], "LightningMax");
     let mut bundle = with_skills(&[spark])?;
@@ -170,5 +115,41 @@ fn spark_maximum_hits_follow_duration() -> TestResult {
     assert_eq!(maximum.stat("SkillDPSMultiplier"), 4.0);
     assert_close(maximum.stat("AverageHit"), baseline.stat("AverageHit"));
     assert_close(maximum.stat("TotalDPS"), baseline.stat("TotalDPS") * 4.0);
+    Ok(())
+}
+
+#[test]
+fn eccentric_tendrils_average_normal_and_stronger_pulses() -> TestResult {
+    let id = "LightningTendrilsAltX";
+    let tendrils = SkillSpec::spell(id, "tendrils_damage", [100.0, 100.0], "LightningMax");
+    let mut bundle = with_skills(&[tendrils])?;
+    let skill = bundle.skills.last_mut().ok_or("missing Tendrils skill")?;
+    skill.part_count = 3;
+    let data = |key: &str, value: f64| {
+        json!({"name": "SkillData", "mod_type": "LIST", "value": {"key": key, "value": value},
+            "flags": 0, "keyword_flags": 0, "tags": []})
+    };
+    skill.base_mods = serde_json::from_value(json!([
+        data("pulseInterval", 5.0),
+        data("pulseDamage", 500.0)
+    ]))?;
+    let part =
+        |n: u32| group(&[id]).replace("count=\"1\"", &format!("count=\"1\" skillPart=\"{n}\""));
+    let [average, normal, stronger] =
+        [part(1), part(2), part(3)].map(|groups| eval(&bundle, &groups, &[START_NODE], &[]));
+    let (average, normal, stronger) = (average?, normal?, stronger?);
+    // Part 2 keeps four normal pulses of five, part 3 keeps the fifth, stronger pulse.
+    assert_close(normal.stat("TotalDPS"), stronger.stat("TotalDPS") * 4.0);
+    assert_close(normal.stat("AverageHit"), stronger.stat("AverageHit"));
+    // Part 1 averages the pulses: four normal hits and one guaranteed critical hit for 500% more.
+    let (pre, chance, multi) = (
+        average.stat("PreEffectiveCritChance") / 100.0,
+        average.stat("CritChance") / 100.0,
+        average.stat("CritMultiplier"),
+    );
+    let more =
+        (4.0 * (1.0 + pre * (multi - 1.0)) + 6.0 * multi) / (5.0 * (1.0 + chance * (multi - 1.0)));
+    let ratio = average.stat("AverageHit") / normal.stat("AverageHit");
+    assert!((ratio - more).abs() < 0.01, "expected {more}, got {ratio}");
     Ok(())
 }

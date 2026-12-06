@@ -203,6 +203,19 @@ pub(super) fn skill_data_num(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &st
         .next_back()
 }
 
+/// Scales the cap of a `limit_total` tag of a converted modifier (`calcLib.getConvertedModTags`).
+pub(super) fn scale_limit_tag(tag: &mut ModTag, multiplier: f64) {
+    let (limit, limit_total) = match tag {
+        ModTag::Multiplier(t) => (&mut t.limit, t.limit_total),
+        ModTag::PerStat(t) => (&mut t.limit, t.limit_total),
+        ModTag::PercentStat(t) => (&mut t.limit, t.limit_total),
+        _ => return,
+    };
+    if limit_total && let Some(cap) = limit {
+        *cap *= multiplier;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;

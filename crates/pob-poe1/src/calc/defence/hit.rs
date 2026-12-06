@@ -71,7 +71,9 @@ fn blind_multiplier(env: &Env<'_>, cfg: &EvalConfig) -> f64 {
         .config
         .input_number("overrideBuffBlinded")
         .map_or(effect, |v| v / 100.0);
-    1.0 + (-20.0 * effect.min(cap)).floor() / 100.0
+    // Above +400% effect the multiplier is negative. Upstream then gets a negative accuracy, which
+    // `calcs.hitChance` treats like zero accuracy.
+    (1.0 + (-20.0 * effect.min(cap)).floor() / 100.0).max(0.0)
 }
 
 fn unlucky_roll(val: f64, worst_of: Option<f64>) -> f64 {

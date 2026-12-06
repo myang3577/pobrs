@@ -1,0 +1,134 @@
+//! Pact of Lycia and Pact of Beidat empowerment of eligible spells (`CalcOffence.lua:2920`).
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+
+use super::super::SERVER_TICK_RATE;
+use super::super::skill::MainSkill;
+use super::super::timing;
+use super::{chain_max, enabled_skills, is_chaining, stored_cooldown_uses};
+use crate::calc::modlib::modifier;
+use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
+
+fn eligible_pact(skill: &MainSkill<'_>, pact: &str) -> bool {
+    if !skill.has_type("Spell") || skill.has_type("Brand") || skill.has_type("Vaal") {
+        return false;
+    }
+    match pact {
+        "PactOfLycia" => {
+            skill.has_type("Channel") && !skill.is_ground_skill() && !skill.has_type("Triggered")
+        }
+        "PactOfBeidat" => {
+            !skill.has_type("Channel")
+                && (skill.is_projectile() || skill.has_type("Cascadable") || is_chaining(skill))
+        }
+        _ => false,
+    }
+}
+
+/// Empowers eligible spells with an enabled pact. Runs after the projectile count, because Pact
+/// of Beidat adds to it.
+pub(in crate::calc::offence) fn apply_pacts(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    for (id, key) in [("PactOfLycia", "Lycia"), ("PactOfBeidat", "Beidat")] {
+        if eligible_pact(skill, id)
+            && let Some((pact, _)) = enabled_skills(env).find(|(pact, _)| pact.skill.id == id)
+        {
+            apply_pact(env, (skill, &pact), key, db, cfg, out);
+        }
+    }
+}
+
+fn apply_pact(
+    env: &Env<'_>,
+    (skill, pact): (&MainSkill<'_>, &MainSkill<'_>),
+    key: &str,
+    db: &mut ModDB<'_>,
+    skill_cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let pact_db = pact.mod_db(env);
+    let cfg = pact.config();
+    let Some(cooldown) = timing::calc_cooldown(pact, &pact_db, &cfg) else {
+        return;
+    };
+    let cast_rate =
+        modifier(&pact_db, &cfg, &["Speed"]) * out.stat("ActionSpeedMod") / pact.base_time(env);
+    let cast_time = 1.0 / cast_rate.min(SERVER_TICK_RATE);
+    let count = pact_db.sum(ModType::Base, &[&format!("{key}EmpoweredSpells")], &cfg);
+    let stored = stored_cooldown_uses(pact, &pact_db, &cfg);
+    let use_rate = out.stat("Speed") / out.stat("Repeats");
+    let uptime = if use_rate == 0.0 {
+        1.0
+    } else {
+        ((count / use_rate / (cooldown + cast_time)).min(1.0) * stored).min(1.0)
+    };
+    let effect = if env.config.text("pactMode") == Some("MAX") {
+        1.0
+    } else {
+        uptime
+    };
+    out.set_flag("CreatePactOffensiveCalcSection", true);
+    out.set_flag(&format!("PactOf{key}Calculated"), true);
+    out.set(&format!("PactOf{key}Cooldown"), cooldown);
+    out.set(&format!("PactOf{key}CastTime"), cast_time);
+    out.set(&format!("{key}EmpoweredCount"), count);
+    out.set(&format!("{key}UpTimeRatio"), uptime * 100.0);
+    let values = pact_db.list(&[&format!("{key}PactDamage")], &cfg);
+    if let Some(ModValue::ListEntry(entry)) = values.first()
+        && let Some(ModValue::Text(json)) = entry.get("mod")
+        && let Ok(mut damage) = serde_json::from_str::<Mod>(json)
+        && let ModValue::Number(value) = &mut damage.value
+    {
+        *value *= effect;
+        db.add_mod(damage.with_source(&pact.skill.name));
+    }
+    if key == "Beidat" {
+        let pact_sum = |name: &str| pact_db.sum(ModType::Base, &[name], &cfg) * effect;
+        let coverage = BeidatCoverage {
+            projectiles: pact_sum("BeidatAdditionalProjectiles"),
+            beam_chains: pact_sum("BeidatAdditionalBeamChains"),
+            cascades: pact_sum("BeidatAdditionalCascades"),
+        };
+        apply_beidat_coverage(skill, db, skill_cfg, &coverage, out);
+    }
+}
+
+/// Pact of Beidat coverage bonuses, already scaled by the pact uptime.
+struct BeidatCoverage {
+    projectiles: f64,
+    beam_chains: f64,
+    cascades: f64,
+}
+
+/// Adds the Pact of Beidat projectiles, beam chains, and cascades (`CalcOffence.lua:2971`).
+/// `calc_chaining` adds `BeidatAdditionalBeamChains` to `ChainMax`.
+fn apply_beidat_coverage(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    coverage: &BeidatCoverage,
+    out: &mut Poe1CalcOutput,
+) {
+    if skill.is_projectile() && !db.flag(&["NoAdditionalProjectiles", "SingleProjectile"], cfg) {
+        out.set("BeidatAdditionalProjectiles", coverage.projectiles);
+        out.set(
+            "ProjectileCount",
+            out.stat("ProjectileCount") + coverage.projectiles,
+        );
+    }
+    if !skill.is_projectile() && chain_max(skill, db, cfg).is_some() {
+        out.set(
+            "BeidatAdditionalBeamChains",
+            coverage.beam_chains * db.more(&["ChainCountMax"], cfg),
+        );
+    }
+    if skill.has_type("Cascadable") {
+        out.set("BeidatAdditionalCascades", coverage.cascades);
+    }
+}

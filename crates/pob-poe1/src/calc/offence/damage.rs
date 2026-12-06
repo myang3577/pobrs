@@ -8,7 +8,7 @@ use super::mitigation;
 use super::skill::MainSkill;
 use super::skill_misc;
 use crate::calc::{
-    modlib::{modifier, round, skill_data_num},
+    modlib::{modifier, round, scale_limit_tag, skill_data_num},
     output::Poe1CalcOutput,
     setup::Env,
     weapon::DAMAGE_TYPES,
@@ -27,11 +27,11 @@ pub(super) fn prepare_hit(
     crit: &Crit,
     out: &mut Poe1CalcOutput,
 ) {
-    skill_misc::apply_pacts(env, skill, db, out);
     if skill.is_projectile() {
         skill_misc::calc_projectile(env, skill, db, cfg, out);
         tornado_shot_overlap(skill, db, cfg, out);
     }
+    skill_misc::apply_pacts(env, skill, db, cfg, out);
     crit::apply_pulse_damage(db, skill, cfg, crit);
     apply_damage_conversions(env, db, cfg);
 }
@@ -44,6 +44,21 @@ fn tornado_shot_overlap(
 ) {
     if skill.skill.id != "TornadoShot" || cfg.skill_part != Some(2) {
         return;
+    }
+    if let Some(more) = secondary_projectile_more(db, cfg, out) {
+        db.add_mod(Mod::number("DPS", ModType::More, more));
+    }
+}
+
+/// `DPS` more multiplier of the Tornado Shot secondary projectiles (`act_dex.lua:16054`).
+/// `None` when projectiles can return.
+fn secondary_projectile_more(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> Option<f64> {
+    if out.stat("ReturnChance") != 0.0 {
+        return None;
     }
     let secondary = db.sum(ModType::Base, &["tornadoShotSecondaryProjectiles"], cfg);
     let hit_chance = skill_data_num(db, cfg, "tornadoShotSecondaryHitChance")
@@ -64,11 +79,7 @@ fn tornado_shot_overlap(
     } else {
         out.stat("ProjectileCount")
     };
-    db.add_mod(Mod::number(
-        "DPS",
-        ModType::More,
-        hit_chance * (primary + out.stat("SplitCount")),
-    ));
+    Some(hit_chance * (primary + out.stat("SplitCount")))
 }
 
 fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig) {
@@ -88,24 +99,32 @@ fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig)
         }
     }
     if cfg.flags.contains(ModFlags::ATTACK) && db.flag(&["SpellDamageAppliesToAttacks"], cfg) {
-        let ratio = db
-            .max_val(&["ImprovedSpellDamageAppliesToAttacks"], cfg)
-            .unwrap_or(100.0)
-            / 100.0;
-        let spell = EvalConfig {
-            flags: ModFlags::SPELL,
-            ..EvalConfig::default()
-        };
-        for entry in db.tabulate(Some(ModType::Inc), &["Damage"], &spell) {
-            let mut modifier = entry.source_mod;
-            if modifier.flags.contains(ModFlags::SPELL) {
-                modifier.flags =
-                    ModFlags::from_bits(modifier.flags.bits() & !ModFlags::SPELL.bits())
-                        | ModFlags::ATTACK;
-                if let pob_core::mod_db::ModValue::Number(value) = &mut modifier.value {
-                    *value *= ratio;
-                    db.add_mod(modifier);
+        spell_damage_applies_to_attacks(db, cfg);
+    }
+}
+
+/// Converts increased spell damage to attack damage (Crown of Eyes, Kinetic Bolt, Arcane Might,
+/// `CalcOffence.lua:655`).
+fn spell_damage_applies_to_attacks(db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    let ratio = db
+        .max_val(&["ImprovedSpellDamageAppliesToAttacks"], cfg)
+        .unwrap_or(100.0)
+        / 100.0;
+    let spell = EvalConfig {
+        flags: ModFlags::SPELL,
+        ..EvalConfig::default()
+    };
+    for entry in db.tabulate(Some(ModType::Inc), &["Damage"], &spell) {
+        let mut modifier = entry.source_mod;
+        if modifier.flags.contains(ModFlags::SPELL) {
+            modifier.flags = ModFlags::from_bits(modifier.flags.bits() & !ModFlags::SPELL.bits())
+                | ModFlags::ATTACK;
+            if let pob_core::mod_db::ModValue::Number(value) = &mut modifier.value {
+                *value *= ratio;
+                for tag in &mut modifier.tags {
+                    scale_limit_tag(tag, ratio);
                 }
+                db.add_mod(modifier);
             }
         }
     }
@@ -414,4 +433,62 @@ pub(super) fn average_hit(
         phys_raw_crit * chance + phys_raw_hit * (1.0 - chance),
     );
     hit_total * (1.0 - chance) + crit_total * chance
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{
+        EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag,
+    };
+
+    use super::{secondary_projectile_more, spell_damage_applies_to_attacks};
+    use crate::calc::output::Poe1CalcOutput;
+
+    #[test]
+    fn tornado_shot_secondary_projectiles_overlap_only_without_returning() {
+        let mut db = ModDB::new();
+        db.add_mod(Mod::number(
+            "tornadoShotSecondaryProjectiles",
+            ModType::Base,
+            3.0,
+        ));
+        let mut out = Poe1CalcOutput::default();
+        out.set("ProjectileCount", 2.0);
+        out.set("SplitCount", 1.0);
+        let cfg = EvalConfig::default();
+        // 20% hit chance per secondary projectile, for each of 2 projectiles and 1 split.
+        assert_eq!(secondary_projectile_more(&db, &cfg, &out), Some(180.0));
+        out.set("ReturnChance", 50.0);
+        assert_eq!(secondary_projectile_more(&db, &cfg, &out), None);
+    }
+
+    #[test]
+    fn converted_spell_damage_scales_the_total_limit() {
+        let mut db = ModDB::new();
+        db.add_mod(Mod::flag("SpellDamageAppliesToAttacks"));
+        db.add_mod(Mod::number(
+            "ImprovedSpellDamageAppliesToAttacks",
+            ModType::Max,
+            150.0,
+        ));
+        // 10% per stack, up to 20% in total.
+        db.add_mod(
+            Mod::number("Damage", ModType::Inc, 10.0)
+                .with_flags(ModFlags::SPELL)
+                .with_tag(ModTag::Multiplier(MultiplierTag {
+                    var: "Stack".to_owned(),
+                    limit: Some(20.0),
+                    limit_total: true,
+                    ..MultiplierTag::default()
+                })),
+        );
+        db.state.set_multiplier("Stack", 10.0);
+        let attack = EvalConfig {
+            flags: ModFlags::ATTACK,
+            ..EvalConfig::default()
+        };
+        spell_damage_applies_to_attacks(&mut db, &attack);
+        // 150% of the value and of the limit: 15% per stack, up to 30%.
+        assert_eq!(db.sum(ModType::Inc, &["Damage"], &attack), 30.0);
+    }
 }

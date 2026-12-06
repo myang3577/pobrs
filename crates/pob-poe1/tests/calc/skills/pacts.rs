@@ -1,0 +1,160 @@
+//! Pact of Lycia and Pact of Beidat empowerment of eligible spells.
+
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe1::calc::Poe1CalcOutput;
+use serde_json::{Value, json};
+
+use crate::TestResult;
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, assert_close, eval, group, mapping_entry, with_skills,
+};
+
+const ZERO_RESIST: &str = r#"<Input name="enemyFireResist" number="0"/>"#;
+const MAX_PACT: &str = r#"<Input name="pactMode" string="MAX"/>"#;
+
+/// The spell `target` and the pact `pact_id` with three empowered spells, a 5 second cooldown,
+/// and the extra modifiers `mods` (name, type, value).
+fn pact_bundle(
+    target: SkillSpec<'_>,
+    pact_id: &str,
+    mods: &[(&str, &str, Value)],
+) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    let key = pact_id.trim_start_matches("PactOf");
+    let empowered = format!("{key}EmpoweredSpells");
+    let pact = SkillSpec::spell(pact_id, "pact_casts", [3.0, 3.0], &empowered);
+    let mut bundle = with_skills(&[target, pact])?;
+    let pact = bundle.skills.last_mut().ok_or("missing pact skill")?;
+    pact.levels[0].cooldown = Some(5.0);
+    pact.levels[0].stored_uses = Some(1);
+    let stat = pact.stat_sets[0]
+        .stat_map
+        .get_mut("pact_casts")
+        .ok_or("missing pact stat")?;
+    for (name, mod_type, value) in mods {
+        stat.mods
+            .extend(mapping_entry(name, mod_type, value, 0, &json!([]))?.mods);
+    }
+    Ok(bundle)
+}
+
+/// Outputs of the main skill `id` without the pact, with the average pact effect, and with the
+/// maximum pact effect.
+fn pact_outputs(
+    bundle: &GameDataBundle,
+    id: &str,
+    pact_id: &str,
+) -> Result<[Poe1CalcOutput; 3], Box<dyn std::error::Error>> {
+    let plain = group(&[id]);
+    let enabled = format!("{plain}{}", group(&[pact_id]));
+    Ok([
+        eval(bundle, &plain, &[START_NODE], &[ZERO_RESIST])?,
+        eval(bundle, &enabled, &[START_NODE], &[ZERO_RESIST])?,
+        eval(bundle, &enabled, &[START_NODE], &[ZERO_RESIST, MAX_PACT])?,
+    ])
+}
+
+#[test]
+fn lycia_scales_self_cast_channelling_by_pact_uptime() -> TestResult {
+    let mut channel = SkillSpec::spell("Channel", "channel_damage", [100.0, 100.0], "FireMax");
+    channel.types = &["Spell", "Damage", "Channel"];
+    let damage = json!({"mod": {"name": "Damage", "mod_type": "MORE", "value": 40,
+        "flags": 0, "keyword_flags": 0, "tags": []}});
+    let bundle = pact_bundle(
+        channel,
+        "PactOfLycia",
+        &[("LyciaPactDamage", "LIST", damage)],
+    )?;
+    let [normal, average, maximum] = pact_outputs(&bundle, "Channel", "PactOfLycia")?;
+    assert!(!normal.stats.contains_key("LyciaEmpoweredCount"));
+    assert_eq!(average.stat("LyciaEmpoweredCount"), 3.0);
+    let uptime = 3.0 / (average.stat("PactOfLyciaCooldown") + 1.0);
+    assert_close(average.stat("LyciaUpTimeRatio"), uptime * 100.0);
+    assert_eq!(
+        average.stat("FireHitAverage"),
+        (100.0 * (1.0 + 0.4 * uptime)).round() / 2.0
+    );
+    assert_eq!(
+        maximum.stat("FireHitAverage"),
+        normal.stat("FireHitAverage") * 1.4
+    );
+    Ok(())
+}
+
+/// Pact of Beidat with 2 projectiles, 2 beam chains, and 1 cascade.
+fn beidat_bundle(target: SkillSpec<'_>) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    pact_bundle(
+        target,
+        "PactOfBeidat",
+        &[
+            ("BeidatAdditionalProjectiles", "BASE", json!(2)),
+            ("BeidatAdditionalBeamChains", "BASE", json!(2)),
+            ("BeidatAdditionalCascades", "BASE", json!(1)),
+        ],
+    )
+}
+
+fn beidat_spell<'a>(id: &'a str, types: &'a [&'a str]) -> SkillSpec<'a> {
+    SkillSpec {
+        types,
+        ..SkillSpec::spell(id, "spell_damage", [100.0, 100.0], "FireMax")
+    }
+}
+
+#[test]
+fn beidat_adds_projectiles_after_the_projectile_count() -> TestResult {
+    let bundle = beidat_bundle(beidat_spell("Bolt", &["Spell", "Damage", "Projectile"]))?;
+    let [normal, average, maximum] = pact_outputs(&bundle, "Bolt", "PactOfBeidat")?;
+    let uptime = average.stat("BeidatUpTimeRatio") / 100.0;
+    assert!(uptime > 0.0 && uptime < 1.0);
+    assert_close(
+        average.stat("ProjectileCount"),
+        normal.stat("ProjectileCount") + 2.0 * uptime,
+    );
+    assert_eq!(maximum.stat("BeidatAdditionalProjectiles"), 2.0);
+    assert_eq!(
+        maximum.stat("ProjectileCount"),
+        normal.stat("ProjectileCount") + 2.0
+    );
+    // Projectile chains are not beam chains, and the spell does not cascade.
+    assert_eq!(maximum.stat("ChainMax"), normal.stat("ChainMax"));
+    assert!(!maximum.stats.contains_key("BeidatAdditionalBeamChains"));
+    assert!(!maximum.stats.contains_key("BeidatAdditionalCascades"));
+    Ok(())
+}
+
+#[test]
+fn beidat_adds_beam_chains_to_non_projectile_chaining_spells() -> TestResult {
+    let bundle = beidat_bundle(beidat_spell("Beam", &["Spell", "Damage", "Chains"]))?;
+    let [normal, average, maximum] = pact_outputs(&bundle, "Beam", "PactOfBeidat")?;
+    let uptime = average.stat("BeidatUpTimeRatio") / 100.0;
+    assert_close(
+        average.stat("ChainMax"),
+        normal.stat("ChainMax") + 2.0 * uptime,
+    );
+    assert_eq!(maximum.stat("ChainMax"), normal.stat("ChainMax") + 2.0);
+    assert_eq!(
+        maximum.stat("ChainRemaining"),
+        normal.stat("ChainRemaining") + 2.0
+    );
+    assert_eq!(
+        maximum.stat("ProjectileCount"),
+        normal.stat("ProjectileCount")
+    );
+    Ok(())
+}
+
+#[test]
+fn beidat_adds_cascades_to_cascadable_spells() -> TestResult {
+    let bundle = beidat_bundle(beidat_spell(
+        "Tremor",
+        &["Spell", "Damage", "Area", "Cascadable"],
+    ))?;
+    let [normal, average, maximum] = pact_outputs(&bundle, "Tremor", "PactOfBeidat")?;
+    assert!(!normal.stats.contains_key("BeidatAdditionalCascades"));
+    assert_close(
+        average.stat("BeidatAdditionalCascades"),
+        average.stat("BeidatUpTimeRatio") / 100.0,
+    );
+    assert_eq!(maximum.stat("BeidatAdditionalCascades"), 1.0);
+    Ok(())
+}

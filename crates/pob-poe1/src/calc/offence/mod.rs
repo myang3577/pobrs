@@ -193,7 +193,10 @@ fn hit_pass(
     }
     // Skill modifiers can scale with the chain count (`PerStat` of `ChainMax`).
     if let Some(chain_max) = skill_misc::chain_max(skill, db, cfg) {
-        db.state.stats.insert("ChainMax".to_owned(), chain_max);
+        let beidat = out.stat("BeidatAdditionalBeamChains");
+        db.state
+            .stats
+            .insert("ChainMax".to_owned(), chain_max + beidat);
     }
     let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);
     let average = average_hit * out.stat("HitChance") / 100.0;

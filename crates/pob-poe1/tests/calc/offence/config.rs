@@ -287,3 +287,27 @@ fn hits_always_stun_enables_the_mace_mastery_culling_strike() -> TestResult {
     assert_eq!(cull(&[stunning])?, 10.0);
     Ok(())
 }
+
+#[test]
+fn channelling_time_implies_channelling() -> TestResult {
+    let strength = |config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes: &[2],
+            config,
+            ..Spec::default()
+        };
+        let node = Node(
+            2,
+            "Channeller",
+            "notable",
+            &["+100 to Strength while Channelling"],
+        );
+        Ok(run(&spec, &[START_NODE, node])?.stat("Str"))
+    };
+    let base = strength(&[])?;
+    let channelling = r#"<Input name="multiplierChannelling" number="2"/>"#;
+    assert_eq!(strength(&[channelling])?, base + 100.0);
+    let zero = r#"<Input name="multiplierChannelling" number="0"/>"#;
+    assert_eq!(strength(&[zero])?, base);
+    Ok(())
+}

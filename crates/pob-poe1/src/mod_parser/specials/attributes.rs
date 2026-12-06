@@ -107,9 +107,10 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
             let [damage, div, limit] = c.nums.as_slice() else {
                 return Vec::new();
             };
+            // Replica Nebulis sceptres share one cap (`ModParser.lua:1544`).
             vec![
-                Mod::number("ElementalDamage", ModType::Inc, *damage).with_tag(ModTag::PerStat(
-                    PerStatTag {
+                Mod::number("ElementalDamage", ModType::Inc, *damage)
+                    .with_tag(ModTag::PerStat(PerStatTag {
                         stat_list: [
                             "MissingFireResist",
                             "MissingColdResist",
@@ -118,11 +119,12 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
                         .map(str::to_owned)
                         .to_vec(),
                         div: Some(*div),
-                        limit: Some(*limit),
-                        limit_total: true,
                         ..PerStatTag::default()
-                    },
-                )),
+                    }))
+                    .with_tag(ModTag::GlobalLimit {
+                        limit: *limit,
+                        key: "ReplicaNebulisCold".to_owned(),
+                    }),
             ]
         },
     ),
