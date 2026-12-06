@@ -207,7 +207,7 @@ fn rakiata_invert_res_and_parser_mods() -> Result<(), String> {
     let plain = eval_fixture(
         &tree,
         &constants,
-        (&empty, &empty, &json!([skill_plain])),
+        (&empty, &empty, &json!([skill_plain.clone()])),
         "",
         &gem_slot("FireSpell", true),
         cfg,
@@ -222,5 +222,14 @@ fn rakiata_invert_res_and_parser_mods() -> Result<(), String> {
     )?;
     assert!((num(&plain, "AverageHit")? - 50.0).abs() < 1e-6);
     assert!((num(&inverted, "AverageHit")? - 150.0).abs() < 1e-6);
+    let partial = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([skill_plain])),
+        "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nTest\nRing\nHits have 15% chance to treat Enemy Monster Elemental Resistance values as inverted</Item><ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items>",
+        &gem_slot("FireSpell", true),
+        cfg,
+    )?;
+    assert!((num(&partial, "AverageHit")? - 65.0).abs() < 1e-6);
     Ok(())
 }

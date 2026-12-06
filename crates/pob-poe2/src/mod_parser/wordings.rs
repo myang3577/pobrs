@@ -14,6 +14,19 @@ fn parsed(mods: Vec<Mod>) -> ParseResult {
     }
 }
 
+fn parse_resistance_inversion(lower: &str) -> Option<ParseResult> {
+    let chance: f64 = lower
+        .strip_prefix("hits have ")?
+        .strip_suffix("% chance to treat enemy monster elemental resistance values as inverted")?
+        .parse()
+        .ok()?;
+    Some(parsed(vec![Mod::number(
+        "HitsInvertEleResChance",
+        ModType::Base,
+        chance / 100.0,
+    )]))
+}
+
 /// Parses the lines that let chills stack or raise the damage an enemy takes.
 fn parse_chill_effect(lower: &str) -> Option<ParseResult> {
     Some(parsed(match lower {
@@ -513,6 +526,7 @@ fn parse_arcane_surge_on_crit(lower: &str) -> Option<ParseResult> {
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
     parse_chill_effect(lower)
+        .or_else(|| parse_resistance_inversion(lower))
         .or_else(|| super::defence::parse_surrounded_minimum(lower))
         .or_else(|| parse_arcane_surge_on_crit(lower))
         .or_else(|| parse_close_range_accuracy(lower))
