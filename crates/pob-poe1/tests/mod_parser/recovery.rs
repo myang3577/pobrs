@@ -245,11 +245,20 @@ fn parses_totem_trap_mine_and_brand_stats() {
 
 #[test]
 fn accuracy_equal_to_an_attribute_scales_with_the_attribute() {
-    for (line, stat) in [
-        ("Gain Accuracy Rating equal to your Intelligence", "Int"),
-        ("Gain Accuracy Rating equal to your Strength", "Str"),
+    for (line, stat, factor) in [
+        (
+            "Gain Accuracy Rating equal to your Intelligence",
+            "Int",
+            1.0,
+        ),
+        ("Gain Accuracy Rating equal to your Strength", "Str", 1.0),
+        (
+            "Gain Accuracy Rating equal to twice your Strength",
+            "Str",
+            2.0,
+        ),
     ] {
-        let m = assert_mod(line, "Accuracy", ModType::Base, 1.0);
+        let m = assert_mod(line, "Accuracy", ModType::Base, factor);
         assert!(
             m.tags
                 .iter()
@@ -303,6 +312,34 @@ fn flask_immunity_lines_need_an_active_flask() {
     let m = single("Grants Immunity to Bleeding for 9 seconds if used while Bleeding");
     assert_eq!(m.name, "BleedImmune");
     assert!(matches!(&m.tags[0], ModTag::Condition { var, .. } if var == "UsingFlask"));
+}
+
+#[test]
+fn wise_oak_lines_follow_the_lowest_and_highest_uncapped_resistance() {
+    let mut db = ModDB::new();
+    for line in [
+        "During Effect, 6% reduced Damage taken of each Element for which your Uncapped \
+         Elemental Resistance is lowest",
+        "During Effect, Damage Penetrates 8% Resistance of each Element for which your \
+         Uncapped Elemental Resistance is highest",
+    ] {
+        db.add_list(&parse_complete(line).mods);
+    }
+    for (stat, value) in [
+        ("LightningResistTotal", 73.0),
+        ("ColdResistTotal", 115.0),
+        ("FireResistTotal", 166.0),
+    ] {
+        db.state.set_stat(stat, value);
+    }
+    let cfg = EvalConfig::default();
+    let sum = |mod_type, name| db.sum(mod_type, &[name], &cfg);
+    assert_eq!(sum(ModType::Inc, "LightningDamageTaken"), -6.0);
+    assert_eq!(sum(ModType::Inc, "ColdDamageTaken"), 0.0);
+    assert_eq!(sum(ModType::Inc, "FireDamageTaken"), 0.0);
+    assert_eq!(sum(ModType::Base, "FirePenetration"), 8.0);
+    assert_eq!(sum(ModType::Base, "ColdPenetration"), 0.0);
+    assert_eq!(sum(ModType::Base, "LightningPenetration"), 0.0);
 }
 
 #[test]

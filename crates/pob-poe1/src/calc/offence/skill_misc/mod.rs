@@ -34,10 +34,7 @@ pub(super) fn stored_cooldown_uses(
     db: &dyn ModStore,
     cfg: &EvalConfig,
 ) -> f64 {
-    skill
-        .level
-        .and_then(|level| level.stored_uses)
-        .map_or(1.0, f64::from)
+    skill.stored_uses().map_or(1.0, f64::from)
         + db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg)
 }
 

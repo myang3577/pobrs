@@ -177,11 +177,13 @@ fn stat_threshold_lower_and_upper() {
         stat: "Str".into(),
         threshold: 100.0,
         upper: false,
+        threshold_stat: None,
     });
     let upper = ModTag::StatThreshold(StatThresholdTag {
         stat: "Str".into(),
         threshold: 100.0,
         upper: true,
+        threshold_stat: None,
     });
     let mut db = db_with(&[
         base("L", 1.0).with_tag(lower),
@@ -196,6 +198,26 @@ fn stat_threshold_lower_and_upper() {
     assert!(close(db.sum(ModType::Base, &["U"], &cfg), 1.0));
     db.state.set_stat("Str", 101.0);
     assert!(close(db.sum(ModType::Base, &["U"], &cfg), 0.0));
+}
+
+#[test]
+fn stat_threshold_compares_against_another_stat() {
+    let lowest = ModTag::StatThreshold(StatThresholdTag {
+        stat: "LightningResistTotal".into(),
+        threshold: 0.0,
+        upper: true,
+        threshold_stat: Some("ColdResistTotal".into()),
+    });
+    let mut db = db_with(&[base("X", 1.0).with_tag(lowest)]);
+    let cfg = EvalConfig::default();
+    db.state.set_stat("ColdResistTotal", 100.0);
+    db.state.set_stat("LightningResistTotal", 120.0);
+    assert!(close(db.sum(ModType::Base, &["X"], &cfg), 0.0));
+    // A tie passes.
+    db.state.set_stat("LightningResistTotal", 100.0);
+    assert!(close(db.sum(ModType::Base, &["X"], &cfg), 1.0));
+    db.state.set_stat("LightningResistTotal", 73.0);
+    assert!(close(db.sum(ModType::Base, &["X"], &cfg), 1.0));
 }
 
 #[test]

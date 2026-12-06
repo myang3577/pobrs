@@ -37,10 +37,14 @@ pub(crate) fn actor_condition(
 /// Checks `StatThreshold`.
 pub(crate) fn stat_threshold(ctx: &dyn ModStore, tag: &StatThresholdTag, cfg: &EvalConfig) -> bool {
     let stat = query::get_stat(ctx, &tag.stat, cfg);
+    let threshold = tag
+        .threshold_stat
+        .as_deref()
+        .map_or(tag.threshold, |name| query::get_stat(ctx, name, cfg));
     if tag.upper {
-        stat <= tag.threshold
+        stat <= threshold
     } else {
-        stat >= tag.threshold
+        stat >= threshold
     }
 }
 

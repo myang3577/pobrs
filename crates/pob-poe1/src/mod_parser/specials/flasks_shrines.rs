@@ -1,6 +1,6 @@
 //! Whole-line specials for flask charge generation and shrine buffs.
 
-use pob_core::mod_db::{Mod, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType, StatThresholdTag};
 
 use super::super::scan::Captures;
 use super::super::special::num;
@@ -184,6 +184,66 @@ pub(in crate::mod_parser) static FLASK_IMMUNITY_SPECIALS: &[(&str, Build)] = &[
     (
         "grants immunity to shock for # seconds if used while shocked",
         |_| immune_while_using_flask("ShockImmune"),
+    ),
+];
+
+const ELEMENTS: [&str; 3] = ["Lightning", "Cold", "Fire"];
+
+/// One modifier per element, active when the element's uncapped resistance is the lowest
+/// (`upper`) or highest of the three. Ties pass (`ModParser.lua:5231-5240`).
+fn per_extreme_resist(stat_suffix: &str, mod_type: ModType, value: f64, upper: bool) -> Vec<Mod> {
+    ELEMENTS
+        .iter()
+        .map(|element| {
+            let stat = format!("{element}ResistTotal");
+            ELEMENTS.iter().filter(|other| *other != element).fold(
+                Mod::number(&format!("{element}{stat_suffix}"), mod_type, value),
+                |m, other| {
+                    m.with_tag(ModTag::StatThreshold(StatThresholdTag {
+                        stat: stat.clone(),
+                        threshold: 0.0,
+                        upper,
+                        threshold_stat: Some(format!("{other}ResistTotal")),
+                    }))
+                },
+            )
+        })
+        .collect()
+}
+
+fn lowest_resist_damage_taken(c: &Captures) -> Vec<Mod> {
+    per_extreme_resist("DamageTaken", ModType::Inc, -num(c), true)
+}
+
+fn highest_resist_penetration(c: &Captures) -> Vec<Mod> {
+    per_extreme_resist("Penetration", ModType::Base, num(c), false)
+}
+
+/// The Wise Oak lines that depend on the lowest or highest uncapped elemental resistance.
+pub(in crate::mod_parser) static FLASK_RESIST_SPECIALS: &[(&str, Build)] = &[
+    (
+        "during effect, #% reduced damage taken of each element for which your uncapped elemental resistance is lowest",
+        lowest_resist_damage_taken,
+    ),
+    (
+        "during flask effect, #% reduced damage taken of each element for which your uncapped elemental resistance is lowest",
+        lowest_resist_damage_taken,
+    ),
+    (
+        "during effect, damage penetrates #% resistance of each element for which your uncapped elemental resistance is highest",
+        highest_resist_penetration,
+    ),
+    (
+        "during flask effect, damage penetrates #% resistance of each element for which your uncapped elemental resistance is highest",
+        highest_resist_penetration,
+    ),
+    (
+        "during effect, damage penetrates #% of resistance of each element for which your uncapped elemental resistance is highest",
+        highest_resist_penetration,
+    ),
+    (
+        "during flask effect, damage penetrates #% of resistance of each element for which your uncapped elemental resistance is highest",
+        highest_resist_penetration,
     ),
 ];
 

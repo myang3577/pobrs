@@ -64,6 +64,7 @@ fn armour_es_matching_slots(value: f64) -> Vec<Mod> {
                 stat: format!("{stat}{slot}"),
                 threshold: 1.0,
                 upper: false,
+                threshold_stat: None,
             }));
         }
     }

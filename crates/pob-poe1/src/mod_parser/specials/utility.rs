@@ -489,11 +489,11 @@ pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
         "skills gain added chaos damage equal to #% of life cost, if life cost is not higher than the maximum you could spend",
         |c| {
             let threshold = ModTag::StatThreshold(StatThresholdTag {
-                // `LifeUnreserved - LifeCost`, set by the skill pass (`StatThreshold` has no
-                // `thresholdStat`).
+                // `LifeUnreserved - LifeCost`, set by the skill pass.
                 stat: "LifeUnreservedAfterCost".to_owned(),
                 threshold: 0.0,
                 upper: false,
+                threshold_stat: None,
             });
             added_chaos_of("LifeCost", num(c), true, &[threshold])
         },

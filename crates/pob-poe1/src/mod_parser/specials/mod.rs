@@ -22,7 +22,9 @@ pub(super) use auras::AURA_SPECIALS;
 pub(super) use block_luck::BLOCK_LUCK_SPECIALS;
 pub(super) use critical_strikes::CRITICAL_STRIKE_SPECIALS;
 pub(super) use culling::CULLING_SPECIALS;
-pub(super) use flasks_shrines::{FLASK_CHARGE_SPECIALS, FLASK_IMMUNITY_SPECIALS, SHRINE_SPECIALS};
+pub(super) use flasks_shrines::{
+    FLASK_CHARGE_SPECIALS, FLASK_IMMUNITY_SPECIALS, FLASK_RESIST_SPECIALS, SHRINE_SPECIALS,
+};
 pub(super) use kill_recovery::KILL_RECOVERY_SPECIALS;
 pub(super) use leech::LEECH_SPECIALS;
 pub(super) use projectiles::PROJECTILE_SPECIALS;
@@ -41,7 +43,7 @@ pub(in crate::mod_parser) fn capitalized_words(name: &str) -> impl Iterator<Item
 }
 
 /// Every whole-line special table, in lookup order.
-pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 15] = [
+pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 16] = [
     UTILITY_SPECIALS,
     ACCURACY_SPECIALS,
     AILMENT_SPECIALS,
@@ -52,6 +54,7 @@ pub(super) const SPECIAL_TABLES: [&[(&str, super::special::Build)]; 15] = [
     SHRINE_SPECIALS,
     FLASK_CHARGE_SPECIALS,
     FLASK_IMMUNITY_SPECIALS,
+    FLASK_RESIST_SPECIALS,
     SUPPORT_SPECIALS,
     CULLING_SPECIALS,
     AURA_SPECIALS,

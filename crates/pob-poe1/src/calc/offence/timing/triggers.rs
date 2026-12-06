@@ -120,6 +120,7 @@ pub(in super::super) fn trigger_rate(
     if let Some(support) = skill.trigger_support() {
         return match support.skill.name.as_str() {
             "Automation" => automation_trigger(env, skill, support, db, cfg, out),
+            "Cast when Damage Taken" => cwdt_trigger(skill, support, db, cfg, out),
             "Arcanist Brand" => arcanist_brand_trigger(env, skill, db, cfg, out),
             "Manaforged Arrows" => manaforged_arrows_trigger(env, skill, support, db, cfg, out),
             _ => None,
@@ -163,6 +164,42 @@ fn automation_trigger(
         ..support.clone()
     };
     let trigger_cd = trigger.level_def()?.cooldown.unwrap_or(0.0);
+    global_trigger(skill, trigger_cd, db, cfg, out)
+}
+
+/// Cast when Damage Taken triggers a spell every support cooldown after enough damage taken
+/// (`CalcTriggers.lua:1203-1217`). Skills without `triggeredByDamageTaken` are not triggered.
+fn cwdt_trigger(
+    skill: &MainSkill<'_>,
+    support: &GemEffect<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) -> Option<f64> {
+    let base = skill_data_num(db, cfg, "triggeredByDamageTaken")?;
+    // Upstream evaluates the threshold modifier with a nil skill config.
+    let threshold = modifier(db, &EvalConfig::default(), &["CWDTThreshold"]);
+    out.set("CWDTThreshold", base * threshold);
+    let trigger_cd = support.level_def()?.cooldown.unwrap_or(0.0);
+    global_trigger(skill, trigger_cd, db, cfg, out)
+}
+
+/// Cooldown of the triggered skill itself (`skillData.cooldown`).
+fn own_cooldown(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    skill_data_num(db, cfg, "cooldown")
+        .or_else(|| skill.level.and_then(|l| l.cooldown))
+        .unwrap_or(0.0)
+}
+
+/// Trigger keys of a skill with no source skill (`globalTrigger`, `CalcTriggers.lua:600-690`):
+/// the skill triggers every cooldown of the trigger or of the skill, whichever is longer.
+fn global_trigger(
+    skill: &MainSkill<'_>,
+    trigger_cd: f64,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) -> Option<f64> {
     let recovery = modifier(db, cfg, &["CooldownRecovery"]);
     if recovery <= 0.0 {
         return None;
@@ -174,7 +211,7 @@ fn automation_trigger(
         tick_round(value)
     } else {
         let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
-        let own = skill.level.and_then(|l| l.cooldown).unwrap_or(0.0);
+        let own = own_cooldown(skill, db, cfg);
         tick_round(trigger_cd / recovery).max(tick_round((own + added) / recovery))
     };
     if action <= 0.0 {
@@ -339,21 +376,34 @@ fn arcanist_brand_trigger(
     Some(rate)
 }
 
-/// Returns the `(speed, mana_cost_raw)` of a bow attack that can trigger Manaforged Arrows.
+/// True when another trigger, a totem, or a disabled skill uses the skill, so it cannot trigger
+/// Manaforged Arrows (`isTriggered`, `CalcTriggers.lua:97, 425`).
+fn is_excluded_source(cand: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
+    !cand.enabled
+        || cand.trigger_support().is_some()
+        || skill_data_flag(db, cfg, "triggered")
+        || skill_data_flag(db, cfg, "triggeredByManaforged")
+        || cand.has_type("SummonsTotem")
+        || cand.has_type("OtherThingUsesSkill")
+}
+
+/// Returns the `(hit_rate, mana_cost_raw)` of a bow attack that can trigger Manaforged Arrows.
 fn manaforged_source_rate(
     env: &Env<'_>,
     cand: &MainSkill<'_>,
-    action_speed: f64,
+    pools: &Poe1CalcOutput,
 ) -> Option<(f64, f64)> {
     let cand_cfg = cand.config();
     if !cand.has_type("Attack") || !cand_cfg.flags.contains(ModFlags::BOW) {
         return None;
     }
     let mut cand_db = cand.mod_db(env);
-    if skill_data_flag(&cand_db, &cand_cfg, "triggeredByManaforged") {
+    if is_excluded_source(cand, &cand_db, &cand_cfg) {
         return None;
     }
     let mut scratch = Poe1CalcOutput::default();
+    super::super::seed_offence_pools(&mut scratch, pools);
+    let action_speed = pools.stat("ActionSpeedMod").max(f64::EPSILON);
     let cand_timing = super::calculate(env, cand, &mut cand_db, &cand_cfg, &mut scratch);
     let (cand_speed, _, _) = super::super::speed(
         &cand_db,
@@ -364,16 +414,18 @@ fn manaforged_source_rate(
         None,
         &cand_timing,
     );
+    let hit_rate = super::hit_time_override(cand, &cand_db, &cand_cfg)
+        .map_or(cand_speed, |over| 1.0 / over.hit_time);
     costs::calculate(cand, &cand_db, &cand_cfg, &mut scratch);
-    Some((cand_speed, scratch.stat("ManaCostRaw")))
+    Some((hit_rate, scratch.stat("ManaCostRaw")))
 }
 
-/// Finds the fastest non-Manaforged bow attack skill and returns its `(speed, mana_cost_raw)`
+/// Finds the fastest non-Manaforged bow attack skill and returns its `(hit_rate, mana_cost_raw)`
 /// (`CalcTriggers.lua:1406-1410`).
 fn best_manaforged_source(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
-    action_speed: f64,
+    pools: &Poe1CalcOutput,
 ) -> Option<(f64, f64)> {
     let set = gems::active_skill_set(env.doc)?;
     let use_second = gems::use_second_weapon_set(env.doc);
@@ -388,7 +440,7 @@ fn best_manaforged_source(
         .filter(|g| g.enabled && gems::slot_in_active_set(g.slot.as_deref(), use_second))
         .flat_map(|group| MainSkill::resolve_group_all(env, group))
         .filter(|(cand, _)| !is_self(cand))
-        .filter_map(|(cand, _)| manaforged_source_rate(env, &cand, action_speed))
+        .filter_map(|(cand, _)| manaforged_source_rate(env, &cand, pools))
         .fold(None, |best: Option<(f64, f64)>, cand| {
             if best.is_none_or(|(best_speed, _)| cand.0 > best_speed) {
                 Some(cand)
@@ -407,8 +459,7 @@ fn manaforged_arrows_trigger(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) -> Option<f64> {
-    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
-    let (source_speed, source_cost) = best_manaforged_source(env, skill, action_speed)?;
+    let (source_speed, source_cost) = best_manaforged_source(env, skill, out)?;
     let triggered_cost = out.stat("ManaCostRaw");
     let threshold = skill_data_num(db, cfg, "ManaForgedArrowsPercentThreshold")?;
     let effective_rate = if triggered_cost > 0.0 {
@@ -423,12 +474,15 @@ fn manaforged_arrows_trigger(
 
     let icdr = modifier(db, cfg, &["CooldownRecovery"]).max(f64::EPSILON);
     let trigger_cd = support.level_def().and_then(|l| l.cooldown).unwrap_or(0.0);
-    let triggered_cd = skill.level.and_then(|l| l.cooldown).unwrap_or(0.0)
-        + db.sum(ModType::Base, &["CooldownRecovery"], cfg);
+    let triggered_cd =
+        own_cooldown(skill, db, cfg) + db.sum(ModType::Base, &["CooldownRecovery"], cfg);
     let overridden = db
         .override_val(&["CooldownRecovery"], cfg)
         .and_then(|v| v.as_number());
-    let action_cd = overridden.unwrap_or_else(|| (trigger_cd / icdr).max(triggered_cd / icdr));
+    // The rotation never goes below the trigger cooldown (`CalcTriggers.lua:115`).
+    let action_cd = overridden
+        .unwrap_or(triggered_cd / icdr)
+        .max(trigger_cd / icdr);
     let cap_cd = overridden.map_or_else(
         || tick_round(trigger_cd / icdr).max(tick_round(triggered_cd / icdr)),
         tick_round,

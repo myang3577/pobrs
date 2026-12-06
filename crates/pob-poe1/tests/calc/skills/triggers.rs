@@ -3,7 +3,8 @@
 use crate::{TestResult, data};
 
 use crate::calc::fixtures::{
-    SkillSpec, add_skill, assert_close, eval_groups, set_skill_data, spell_group, ticks,
+    SkillSpec, add_skill, assert_close, assert_global_trigger, eval_groups, set_skill_data,
+    spell_group, ticks,
 };
 use serde_json::json;
 
@@ -154,21 +155,7 @@ fn automation_support_triggers_at_the_longer_cooldown() -> TestResult {
     let bundle = automation_bundle(4.0, 100.0)?;
     let out = eval_groups(GROUP, &bundle, true)?;
     // The support doubles cooldown recovery: 4 / 2 = 2 seconds against 0.6 / 2 = 0.3 seconds.
-    let action = ticks(2.0);
-    for (key, value) in [
-        ("TriggerRateCap", 1.0 / action),
-        ("EffectiveSourceRate", 1.0 / action),
-        ("SkillTriggerRate", 1.0 / action),
-        ("Speed", 1.0 / action),
-        ("TriggerTime", action),
-        ("Time", action),
-    ] {
-        assert!(
-            (out.stat(key) - value).abs() < 1e-9,
-            "{key}: {} != {value}",
-            out.stat(key)
-        );
-    }
+    assert_global_trigger(&out, ticks(2.0));
     Ok(())
 }
 

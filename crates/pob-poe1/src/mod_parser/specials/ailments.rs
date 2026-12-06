@@ -154,6 +154,7 @@ fn unaffected_by_ignite_or_shock(c: &Captures) -> Vec<Mod> {
         stat: "MaximumLifeManaDifference".to_owned(),
         threshold: num(c),
         upper: true,
+        threshold_stat: None,
     });
     ["Ignite", "Shock"]
         .into_iter()

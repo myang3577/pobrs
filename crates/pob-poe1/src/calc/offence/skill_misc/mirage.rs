@@ -17,6 +17,8 @@ pub(in super::super) struct MirageSummary {
     pub(in super::super) total_dps: f64,
     pub(in super::super) summary: AilmentSummary,
     pub(in super::super) burning_ground_dps: f64,
+    /// Single-stack poison DPS of one mirage (`PoisonDPS`, not `TotalPoisonDPS`).
+    pub(in super::super) poison_dps: f64,
 }
 
 impl MirageSummary {
@@ -67,6 +69,7 @@ pub(in super::super) fn calculate(
         total_dps,
         summary,
         burning_ground_dps: mirage_out.stat("BurningGroundDPS"),
+        poison_dps: mirage_out.stat("PoisonDPS"),
     })
 }
 
@@ -82,6 +85,7 @@ pub(in super::super) fn apply(
     let count = mirage.count;
     let mut mirage_dps = mirage.total_dps * count;
     let mut combined_add = mirage.total_dps * count;
+    out.set("MirageBurningGroundDPS", mirage.burning_ground_dps);
 
     if mirage.summary.ignite_dps > summary.ignite_dps {
         mirage_dps += mirage.summary.ignite_dps;
@@ -93,8 +97,8 @@ pub(in super::super) fn apply(
         out.set("BleedDPS", 0.0);
         summary.bleed_dps = 0.0;
     }
-    if mirage.summary.total_poison_dps > 0.0 {
-        let poison = mirage.summary.total_poison_dps * count;
+    if mirage.poison_dps > 0.0 {
+        let poison = mirage.poison_dps * count;
         mirage_dps += poison;
         combined_add += poison;
     }

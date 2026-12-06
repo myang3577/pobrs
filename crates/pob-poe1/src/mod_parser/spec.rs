@@ -191,6 +191,7 @@ fn threshold_tag(stat: &str, threshold: f64, upper: bool) -> ModTag {
         stat: stat.to_owned(),
         threshold,
         upper,
+        threshold_stat: None,
     })
 }
 
