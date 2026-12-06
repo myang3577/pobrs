@@ -4,7 +4,7 @@ use serde_json::json;
 
 use crate::{Gear, Node, Spec, TestResult, aura_gem, base_json, constants, data, item, run};
 
-use crate::calc::fixtures::{START_NODE, eval_main, make_spell_skill};
+use crate::calc::fixtures::{START_NODE, eval_main, make_spell_skill, rusted_sword};
 
 #[test]
 fn attack_skill_speed_crit_and_damage() -> TestResult {
@@ -138,20 +138,24 @@ fn weapon_flags_do_not_leak_to_spells_and_cover_1h_unarmed() -> TestResult {
     Ok(())
 }
 
+/// Evaluates the main attack with a `Rusted Sword` that deals 15 physical damage.
+fn sword_attack(
+    config: &[&str],
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let gear = rusted_sword();
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        config,
+        ..Spec::default()
+    };
+    run(&spec, &[START_NODE])
+}
+
 #[test]
 fn lucky_critical_strike_chance_rolls_twice() -> TestResult {
-    let gear = [Gear {
-        slot: "Weapon 1",
-        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
-    }];
     let crit = |config: &[&str]| -> Result<(f64, f64), Box<dyn std::error::Error>> {
-        let spec = Spec {
-            gear: &gear,
-            skill: true,
-            config,
-            ..Spec::default()
-        };
-        let out = run(&spec, &[START_NODE])?;
+        let out = sword_attack(config)?;
         Ok((out.stat("PreEffectiveCritChance"), out.stat("CritChance")))
     };
     let (plain_pre, plain) = crit(&[])?;
@@ -408,5 +412,24 @@ fn skill_modifiers_scale_with_the_chain_count() -> TestResult {
     // 10% increased Damage for each of the 2 chains.
     let ratio = out.stat("FireHitAverage") / plain.stat("FireHitAverage");
     assert!((ratio - 1.2).abs() < 1e-9, "ratio {ratio}");
+    Ok(())
+}
+
+#[test]
+fn a_skill_with_critical_strike_chance_counts_as_having_crit_in_the_past_8_seconds() -> TestResult {
+    let hit = |mods: &str| -> Result<(f64, f64), Box<dyn std::error::Error>> {
+        let input = format!(r#"<Input name="customMods" string="{mods}"/>"#);
+        let out = sword_attack(&[&input])?;
+        Ok((out.stat("CritChance"), out.stat("PhysicalHitAverage")))
+    };
+    let conditional =
+        "100% increased Physical Damage if you've dealt a Critical Strike in the past 8 seconds";
+    let plain = sword_attack(&[])?.stat("PhysicalHitAverage");
+    let (chance, boosted) = hit(conditional)?;
+    assert!(chance > 0.0);
+    assert!(boosted > plain * 1.5);
+    let (chance, never) = hit(&format!("Never deal Critical Strikes&#10;{conditional}"))?;
+    assert_eq!(chance, 0.0);
+    assert_eq!(never, plain);
     Ok(())
 }

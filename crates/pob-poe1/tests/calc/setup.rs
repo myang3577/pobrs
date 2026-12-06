@@ -204,3 +204,33 @@ fn a_hitting_main_skill_implies_hit_recently_but_not_killed_recently() -> TestRe
     assert_eq!(out.stat("Dex"), plain.stat("Dex") + 30.0);
     Ok(())
 }
+
+const AVATAR: Node = Node(2, "Avatar of Fire", "keystone", &[]);
+
+#[test]
+fn a_keystone_granted_by_config_and_the_tree_applies_once() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let fire_average =
+        |nodes: &[u32], config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+            let spec = Spec {
+                gear: &gear,
+                skill: true,
+                nodes,
+                config,
+                ..Spec::default()
+            };
+            Ok(run(&spec, &[START_NODE, AVATAR])?.stat("FireHitAverage"))
+        };
+    let granted = r#"<Input name="conditionHaveVulconus" boolean="true"/>"#;
+    let resist = r#"<Input name="enemyFireResist" number="0"/>"#;
+    let tree_only = fire_average(&[2], &[resist])?;
+    let config_only = fire_average(&[], &[granted, resist])?;
+    assert!(tree_only > 0.0);
+    assert_eq!(config_only, tree_only);
+    // A second 50% conversion would turn all physical damage into fire.
+    assert_eq!(fire_average(&[2], &[granted, resist])?, tree_only);
+    Ok(())
+}

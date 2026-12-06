@@ -31,6 +31,7 @@ use super::enemy;
 use super::error::CalcError;
 use super::gear::{self, SlotItem};
 use crate::item::ParseOptions;
+use crate::item::ParsedItem;
 use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
 use items as setup_items;
 use radius::RadiusJewels;
@@ -288,9 +289,21 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
-/// Adds the modifiers of keystones that config checks grant (`mergeKeystones`).
-fn add_granted_keystones(db: &mut ModDB<'_>, config: &Config) {
-    for keystone in config.granted_keystones() {
+/// Adds the modifiers of keystones that config checks grant (`mergeKeystones`). A keystone that
+/// the tree already allocates is applied once (`env.keystonesAdded`).
+fn add_granted_keystones(
+    db: &mut ModDB<'_>,
+    config: &Config,
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+) {
+    let allocated = |keystone: &str| {
+        spec.nodes
+            .iter()
+            .filter_map(|id| tree.node(*id))
+            .any(|node| node.kind == NodeKind::Keystone && node.name == keystone)
+    };
+    for keystone in config.granted_keystones().filter(|name| !allocated(name)) {
         let mods = parse_keystone(keystone).map(|result| result.with_source("Config").mods);
         mods.unwrap_or_default()
             .into_iter()
@@ -300,7 +313,6 @@ fn add_granted_keystones(db: &mut ModDB<'_>, config: &Config) {
 
 /// Config inputs that add modifiers instead of state (`ConfigOptions.lua` `apply`).
 fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
-    add_granted_keystones(db, config);
     let delirious_damage = config.delirious().1;
     if delirious_damage > 0.0 {
         enemy_db.add_mod(
@@ -412,6 +424,16 @@ fn add_pinnacle_boss(db: &mut ModDB<'_>, constants: Option<&GameConstantsBundle>
     }
 }
 
+/// Increased effect of corrupted magic jewels (`Adorned`) from all equipped items.
+fn adorned_jewel_effect(item_entries: &[(SlotItem, ParsedItem, Vec<Mod>)]) -> f64 {
+    item_entries
+        .iter()
+        .flat_map(|(_, _, mods)| mods)
+        .filter(|m| m.name == "CorruptedMagicJewelEffect" && m.mod_type == ModType::Inc)
+        .filter_map(|m| m.value.as_number())
+        .sum()
+}
+
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -471,14 +493,10 @@ pub(super) fn build_env<'a>(
     let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits, &granted);
     let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
+    add_granted_keystones(&mut db, &config, tree, spec);
     add_masteries(&mut db, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
-    let adorned_inc: f64 = item_entries
-        .iter()
-        .flat_map(|(_, _, mods)| mods)
-        .filter(|m| m.name == "CorruptedMagicJewelEffect" && m.mod_type == ModType::Inc)
-        .filter_map(|m| m.value.as_number())
-        .sum();
+    let adorned_inc = adorned_jewel_effect(&item_entries);
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);

@@ -7,8 +7,17 @@ use serde_json::{Value, json};
 use std::fmt::Write;
 
 use crate::{
-    Node, START, Spec, TestResult, aura_gem, base_json, build_xml, constants, data, stat_set, tree,
+    Gear, Node, START, Spec, TestResult, aura_gem, base_json, build_xml, constants, data, item,
+    stat_set, tree,
 };
+
+/// A `Rusted Sword` in the main hand that deals 15 physical damage.
+pub(in crate::calc) fn rusted_sword() -> [Gear; 1] {
+    [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }]
+}
 
 pub(in crate::calc) fn mapping_entry(
     name: &str,

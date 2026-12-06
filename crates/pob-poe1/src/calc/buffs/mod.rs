@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::setup::Env;
@@ -71,24 +71,35 @@ fn decode_aura_entry(val: &ModValue) -> Option<(Mod, bool, bool)> {
 /// Adds the `EnemyModifier` modifiers of the player to the enemy (`CalcPerform.lua`).
 pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
-    let mods: Vec<Mod> = env
-        .db
+    // Enemy conditions such as `Ignited` gate the modifiers, so the player store sees the enemy.
+    let mut player = ModDB::with_parent(&env.db);
+    player
+        .state
+        .actors
+        .insert("enemy".to_owned(), &env.enemy_db);
+    let mods: Vec<Mod> = player
         .list(&["EnemyModifier"], &cfg)
         .iter()
         .filter_map(|val| decode_aura_entry(val).map(|(m, _, _)| m))
         .collect();
-    for m in mods {
-        env.enemy_db.add_mod(m);
-    }
-    for (effect, damage_taken, source) in [
+    let effects: Vec<(f64, &str, &str)> = [
         ("CoveredInAshEffect", "FireDamageTaken", "Covered in Ash"),
         (
             "CoveredInFrostEffect",
             "ColdDamageTaken",
             "Covered in Frost",
         ),
-    ] {
-        let effect = env.db.sum(ModType::Base, &[effect], &cfg);
+    ]
+    .into_iter()
+    .map(|(effect, damage_taken, source)| {
+        let effect = player.sum(ModType::Base, &[effect], &cfg);
+        (effect, damage_taken, source)
+    })
+    .collect();
+    for m in mods {
+        env.enemy_db.add_mod(m);
+    }
+    for (effect, damage_taken, source) in effects {
         if effect > 0.0 {
             env.enemy_db.add_mod(
                 Mod::number(damage_taken, ModType::Inc, effect.min(20.0)).with_source(source),

@@ -39,3 +39,25 @@ fn unaffected_by_ailment_lines_remove_the_effect_on_the_player() {
     );
     assert_eq!(both.mods.len(), 2);
 }
+
+#[test]
+fn two_damage_types_from_hits_taken_as_a_third() {
+    let result = pob_poe1::mod_parser::parse_mod(
+        "100% of Cold and Lightning Damage from Hits taken as Fire Damage",
+    );
+    assert!(result.is_complete());
+    let names: Vec<_> = result.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "ColdDamageFromHitsTakenAsFire",
+            "LightningDamageFromHitsTakenAsFire"
+        ]
+    );
+    assert!(
+        result
+            .mods
+            .iter()
+            .all(|m| m.value.as_number() == Some(100.0))
+    );
+}

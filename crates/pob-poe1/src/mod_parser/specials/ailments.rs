@@ -71,6 +71,31 @@ fn inflict_exposure(c: &Captures) -> Vec<Mod> {
     ]
 }
 
+/// `Exposure you inflict applies an extra #% to the affected Resistance` (`ModParser.lua:2719`).
+fn extra_exposure(c: &Captures) -> Vec<Mod> {
+    vec![Mod::number("ExtraExposure", ModType::Base, -num(c))]
+}
+
+/// `<Element> Exposure you inflict applies an extra #% to <Element> Resistance`
+/// (`ModParser.lua:4408-4410`).
+fn extra_element_exposure(c: &Captures) -> Vec<Mod> {
+    let element = c.texts.first().map_or("", String::as_str);
+    let mut chars = element.chars();
+    let title: String = chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    });
+    vec![Mod::number(
+        &format!("Extra{title}Exposure"),
+        ModType::Base,
+        -num(c),
+    )]
+}
+
+/// `Exposure you inflict applies at least -#% to the affected Resistance` (`ModParser.lua:4411`).
+fn minimum_exposure(c: &Captures) -> Vec<Mod> {
+    vec![Mod::number("ExposureMin", ModType::Override, -num(c))]
+}
+
 /// The enemy is blinded while the player has hit recently.
 fn blind_enemies_on_hit(_: &Captures) -> Vec<Mod> {
     vec![wrap_aura_mod(
@@ -164,6 +189,18 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
     (
         "inflict @ exposure on hit, applying -#% to @ resistance",
         inflict_exposure,
+    ),
+    (
+        "exposure you inflict applies an extra -#% to the affected resistance",
+        extra_exposure,
+    ),
+    (
+        "@ exposure you inflict applies an extra -#% to @ resistance",
+        extra_element_exposure,
+    ),
+    (
+        "exposure you inflict applies at least -#% to the affected resistance",
+        minimum_exposure,
     ),
     ("all damage can ignite", all_damage_can_ignite),
     ("all damage with hits can ignite", all_damage_can_ignite),
