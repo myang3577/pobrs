@@ -7,7 +7,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::ANY_ATTRIBUTE;
 use super::geometry::{TreeGeometry, fixed_radius_index};
-use crate::calc::items::{jewel_lines, jewel_radius_label};
+use crate::calc::items::{enabled_lines, jewel_radius_label};
 
 /// Stat that conquered attribute nodes grant (`PassiveSpec.lua:1781`).
 const ABYSS_ATTRIBUTE_LINE: &str = "+3 to Tribute";
@@ -194,11 +194,50 @@ fn radius_index(label: &str, lines: &[RadiusLine]) -> Option<usize> {
     })
 }
 
-/// One jewel in an allocated socket that has a radius.
-struct RadiusJewel {
-    socket: u32,
-    nodes: HashSet<u32>,
+/// One jewel in an active socket that has a radius.
+pub(super) struct RadiusJewel {
+    pub(super) socket: u32,
+    pub(super) item_id: u32,
+    /// Index of the radius, see [`super::geometry::ring`].
+    pub(super) radius: usize,
+    pub(super) nodes: HashSet<u32>,
     lines: Vec<RadiusLine>,
+}
+
+/// Returns the jewels in active sockets that have a radius, in socket order.
+pub(super) fn socketed_radii(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    active: &BTreeSet<u32>,
+) -> Vec<RadiusJewel> {
+    let mut geometry = None;
+    let mut jewels = Vec::new();
+    for (&socket, &item_id) in &spec.sockets {
+        let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
+            continue;
+        };
+        if !active.contains(&socket) {
+            continue;
+        }
+        let lines: Vec<RadiusLine> = enabled_lines(raw)
+            .iter()
+            .filter_map(|text| RadiusLine::parse(text))
+            .collect();
+        let Some(radius) = jewel_radius_label(raw).and_then(|label| radius_index(&label, &lines))
+        else {
+            continue;
+        };
+        let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+        jewels.push(RadiusJewel {
+            socket,
+            item_id,
+            radius,
+            nodes: geometry.nodes_in_radius(tree, socket, radius),
+            lines,
+        });
+    }
+    jewels
 }
 
 /// What the radius jewels change on one node.
@@ -216,39 +255,15 @@ pub(super) struct NodeEffects {
 pub(super) struct RadiusJewels(Vec<RadiusJewel>);
 
 impl RadiusJewels {
-    /// Collects the jewels in allocated sockets that have a radius and at least one radius line.
+    /// Collects the jewels in active sockets that have a radius and at least one radius line.
     pub(super) fn collect(
         doc: &BuildDocument,
         spec: &TreeSpec,
         tree: &PassiveTreeData,
         active: &BTreeSet<u32>,
     ) -> Self {
-        let mut geometry = None;
-        let mut jewels = Vec::new();
-        for (&socket, &item_id) in &spec.sockets {
-            let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
-                continue;
-            };
-            if !active.contains(&socket) {
-                continue;
-            }
-            let lines: Vec<RadiusLine> = jewel_lines(raw)
-                .iter()
-                .filter_map(|text| RadiusLine::parse(text))
-                .collect();
-            let radius = jewel_radius_label(raw)
-                .filter(|_| !lines.is_empty())
-                .and_then(|label| radius_index(&label, &lines));
-            let Some(radius) = radius else {
-                continue;
-            };
-            let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
-            jewels.push(RadiusJewel {
-                socket,
-                nodes: geometry.nodes_in_radius(tree, socket, radius),
-                lines,
-            });
-        }
+        let mut jewels = socketed_radii(doc, spec, tree, active);
+        jewels.retain(|jewel| !jewel.lines.is_empty());
         Self(jewels)
     }
 

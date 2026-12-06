@@ -32,6 +32,7 @@ pub use items::{compatible_runes, resolved_runes};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use skill::group_active_skill_names;
 pub(crate) use skill::skill_type_id;
+pub use tree::passive_tree_annotations;
 
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;

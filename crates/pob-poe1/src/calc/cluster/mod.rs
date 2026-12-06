@@ -17,8 +17,8 @@ use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
-pub(super) use self::anoints::granted_nodes;
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
+pub(super) use self::anoints::{granted_nodes, granted_with_sources};
 use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 pub use self::graph::SubgraphLinks;
 pub(super) use self::graph::{subgraph_links, subgraph_neighbors};

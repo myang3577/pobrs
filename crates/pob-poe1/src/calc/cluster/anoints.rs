@@ -70,6 +70,19 @@ pub(in crate::calc) fn granted_nodes<'a, 'i>(
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
 ) -> Vec<&'a TreeNode> {
+    granted_with_sources(tree, class_name, items)
+        .into_iter()
+        .map(|(node, _)| node)
+        .collect()
+}
+
+/// Like [`granted_nodes`], with the name of the item that allocates each node. The ascendancy
+/// notable of a Forbidden pair names both jewels: `<Flesh> + <Flame>`.
+pub(in crate::calc) fn granted_with_sources<'a, 'i>(
+    tree: &'a PassiveTreeData,
+    class_name: &str,
+    items: impl IntoIterator<Item = &'i ParsedItem>,
+) -> Vec<(&'a TreeNode, String)> {
     granted_from_items(&index_tree_nodes(tree), class_name, items)
 }
 
@@ -101,47 +114,49 @@ fn allocations(parsed: &ParsedItem) -> Vec<Allocation> {
         .collect()
 }
 
-/// Names and required class of one side of a Forbidden pair.
+/// Names, required class, and item name of one side of a Forbidden pair.
 #[derive(Default)]
 struct ForbiddenSide<'a> {
     names: BTreeSet<String>,
     class: Option<&'a str>,
+    item: &'a str,
 }
 
 fn granted_from_items<'a, 'i>(
     nodes: &NodeIndex<'a>,
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
-) -> Vec<&'a TreeNode> {
+) -> Vec<(&'a TreeNode, String)> {
     let (mut flesh, mut flame) = (ForbiddenSide::default(), ForbiddenSide::default());
     let mut granted = Vec::new();
     for parsed in items {
         let class = parsed.class_restriction.as_deref();
         for allocation in allocations(parsed) {
-            match allocation {
-                Allocation::Flesh(name) => {
-                    flesh.names.insert(name);
-                    flesh.class = class;
-                }
-                Allocation::Flame(name) => {
-                    flame.names.insert(name);
-                    flame.class = class;
-                }
-                Allocation::Anoint(name) => granted.extend(
-                    nodes
+            let (side, name) = match allocation {
+                Allocation::Flesh(name) => (&mut flesh, name),
+                Allocation::Flame(name) => (&mut flame, name),
+                Allocation::Anoint(name) => {
+                    let node = nodes
                         .regular
                         .get(&name)
-                        .or_else(|| nodes.ascendancy.get(&name)),
-                ),
-            }
+                        .or_else(|| nodes.ascendancy.get(&name));
+                    granted.extend(node.map(|node| (*node, parsed.name.clone())));
+                    continue;
+                }
+            };
+            side.names.insert(name);
+            side.class = class;
+            side.item = &parsed.name;
         }
     }
     if flesh.class == Some(class_name) && flame.class == Some(class_name) {
+        let source = format!("{} + {}", flesh.item, flame.item);
         granted.extend(
             flesh
                 .names
                 .intersection(&flame.names)
-                .filter_map(|name| nodes.ascendancy.get(name)),
+                .filter_map(|name| nodes.ascendancy.get(name))
+                .map(|node| (*node, source.clone())),
         );
     }
     granted

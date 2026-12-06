@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 
-use super::super::cluster::is_child_expansion_socket;
+use crate::calc::cluster::is_child_expansion_socket;
 
 /// Orbit radii of the tree. Orbit 0 is the group centre.
 const ORBIT_RADII: [f64; 7] = [0.0, 82.0, 162.0, 335.0, 493.0, 662.0, 846.0];
@@ -25,11 +25,34 @@ const JEWEL_RADII: [(&str, f64, f64); 5] = [
     ("Massive", 0.0, 2880.0),
 ];
 
-/// Returns the ring of a fixed jewel radius label. Variable radii are not supported.
-fn ring_for_label(label: &str) -> Option<(f64, f64)> {
+/// Variable rings: size name, inner, and outer radius (`data.jewelRadii["3_16"]` 6 to 10).
+const VARIABLE_RINGS: [(&str, f64, f64); 5] = [
+    ("small", 960.0, 1320.0),
+    ("medium", 1320.0, 1680.0),
+    ("large", 1680.0, 2040.0),
+    ("very large", 2040.0, 2400.0),
+    ("massive", 2400.0, 2880.0),
+];
+
+/// Returns the inner and outer radius of a jewel. A fixed label names its ring. A `Variable`
+/// jewel takes the ring of its `Only affects Passives in <size> Ring` line (`ModParser.lua:5338`).
+pub(super) fn jewel_ring(label: &str, lines: &[String]) -> Option<(f64, f64)> {
+    let label = label.trim();
+    if label == "Variable" {
+        return lines.iter().rev().find_map(|line| {
+            let lower = line.trim().to_lowercase();
+            let size = lower
+                .strip_prefix("only affects passives in ")?
+                .strip_suffix(" ring")?;
+            VARIABLE_RINGS
+                .iter()
+                .find(|(name, _, _)| *name == size)
+                .map(|&(_, inner, outer)| (inner, outer))
+        });
+    }
     JEWEL_RADII
         .iter()
-        .find(|(name, _, _)| *name == label.trim())
+        .find(|(name, _, _)| *name == label)
         .map(|&(_, inner, outer)| (inner, outer))
 }
 
@@ -66,18 +89,16 @@ impl TreeGeometry {
         Self { positions }
     }
 
-    /// Ids of the nodes inside the radius ring of a socket. The socket itself, masteries, and
-    /// nodes without a position are never inside a radius. Sockets inside a cluster jewel have
-    /// no radius (upstream builds no node list for them).
+    /// Ids of the nodes inside a radius ring (see [`jewel_ring`]) of a socket. The socket
+    /// itself, masteries, and nodes without a position are never inside a radius. Sockets inside
+    /// a cluster jewel have no radius (upstream builds no node list for them).
     pub(super) fn nodes_in_radius(
         &self,
         tree: &PassiveTreeData,
         socket: u32,
-        label: &str,
+        (inner, outer): (f64, f64),
     ) -> HashSet<u32> {
-        let (Some(&(sx, sy)), Some((inner, outer))) =
-            (self.positions.get(&socket), ring_for_label(label))
-        else {
+        let Some(&(sx, sy)) = self.positions.get(&socket) else {
             return HashSet::new();
         };
         if is_child_expansion_socket(socket) {

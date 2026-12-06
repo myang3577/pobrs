@@ -7,10 +7,10 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{Mod, ModType, ModValue, StoreState};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::super::gear;
-use super::super::modlib::scale_mod_with;
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
-use super::radius_geometry::TreeGeometry;
+use super::radius_geometry::{TreeGeometry, jewel_ring};
+use crate::calc::gear;
+use crate::calc::modlib::scale_mod_with;
 use crate::item::ParseOptions;
 
 /// One radius function of a jewel socketed in the tree.
@@ -26,13 +26,13 @@ struct Entry {
 
 /// Radius functions of all jewels in the tree.
 #[derive(Default)]
-pub(super) struct RadiusJewels {
+pub(in crate::calc::setup) struct RadiusJewels {
     entries: Vec<Entry>,
 }
 
 impl RadiusJewels {
     /// Collects the radius functions of the jewels socketed in allocated jewel sockets.
-    pub(super) fn collect(
+    pub(in crate::calc::setup) fn collect(
         doc: &BuildDocument,
         spec: &TreeSpec,
         tree: &PassiveTreeData,
@@ -45,14 +45,16 @@ impl RadiusJewels {
         let jewels = gear::socketed_jewels(doc, spec, options, ignore_jewel_limits);
         let granted = granted_lines(tree, spec, granted_nodes);
         for (socket, parsed) in &jewels {
-            let funcs = parse_lines(&gear::active_item_lines(parsed));
-            if let Some(label) = parsed
+            let lines = gear::active_item_lines(parsed);
+            let funcs = parse_lines(&lines);
+            if let Some(ring) = parsed
                 .jewel_radius_label
                 .as_deref()
                 .filter(|_| !funcs.is_empty())
+                .and_then(|label| jewel_ring(label, &lines))
             {
                 let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
-                let nodes = geometry.nodes_in_radius(tree, *socket, label);
+                let nodes = geometry.nodes_in_radius(tree, *socket, ring);
                 entries.extend(funcs.into_iter().map(|func| Entry {
                     func,
                     source: format!("Tree:{socket}"),
@@ -66,10 +68,12 @@ impl RadiusJewels {
             }
             for (label, func) in &granted {
                 let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+                let nodes = jewel_ring(label, &[])
+                    .map_or_default(|ring| geometry.nodes_in_radius(tree, *socket, ring));
                 entries.push(Entry {
                     func: func.clone(),
                     source: format!("Tree:{socket}"),
-                    nodes: geometry.nodes_in_radius(tree, *socket, label),
+                    nodes,
                     total: 0.0,
                     bonuses: Vec::new(),
                 });
@@ -80,7 +84,10 @@ impl RadiusJewels {
 
     /// Ids of the unallocated nodes that need a modifier list because a jewel in range counts
     /// or changes them (`extraRadiusNodeList`).
-    pub(super) fn extra_nodes(&self, is_allocated: impl Fn(u32) -> bool) -> Vec<u32> {
+    pub(in crate::calc::setup) fn extra_nodes(
+        &self,
+        is_allocated: impl Fn(u32) -> bool,
+    ) -> Vec<u32> {
         let mut ids: Vec<u32> = self
             .entries
             .iter()
@@ -95,7 +102,7 @@ impl RadiusJewels {
     }
 
     /// Applies the radius functions to the modifiers of one node.
-    pub(super) fn apply_node(
+    pub(in crate::calc::setup) fn apply_node(
         &mut self,
         node: &TreeNode,
         base: Vec<Mod>,
@@ -180,7 +187,7 @@ impl RadiusJewels {
     }
 
     /// Returns the modifiers that the jewels add after all nodes were counted.
-    pub(super) fn finish(self) -> Vec<Mod> {
+    pub(in crate::calc::setup) fn finish(self) -> Vec<Mod> {
         let mut mods = Vec::new();
         for entry in self.entries {
             match entry.func {

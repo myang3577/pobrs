@@ -168,22 +168,32 @@ fn find_combination(group: &[GroupedRune], target: &[f64], max_runes: usize) -> 
 pub(super) struct AugmentTypes {
     broad: Option<&'static str>,
     specific: String,
+    /// More item types for soul cores only (`socketedSoulCoreTypes`).
+    soul_cores: Vec<String>,
 }
 
 impl AugmentTypes {
     pub(super) fn slots<'a>(&self, rune: &'a RuneDef) -> impl Iterator<Item = &'a RuneSlotMods> {
         rune.slots.iter().filter(move |slot| {
-            self.broad == Some(slot.slot.as_str()) || slot.slot == self.specific
+            self.broad == Some(slot.slot.as_str())
+                || slot.slot == self.specific
+                || (slot.kind == "SoulCore" && self.soul_cores.contains(&slot.slot))
         })
     }
 }
 
-/// Rune item types of a base (`GetSocketedAugmentTypes`).
-pub(super) fn augment_types(base: &BaseItemDef, type_override: Option<String>) -> AugmentTypes {
+/// Rune item types of a base (`GetSocketedAugmentTypes`), with the soul core types that the
+/// lines of the item add.
+pub(super) fn augment_types(
+    base: &BaseItemDef,
+    type_override: Option<String>,
+    soul_cores: Vec<String>,
+) -> AugmentTypes {
     if let Some(specific) = type_override {
         return AugmentTypes {
             broad: Some("armour"),
             specific,
+            soul_cores,
         };
     }
     let has_tag = |tag: &str| base.tags.iter().any(|t| t == tag);
@@ -203,7 +213,11 @@ pub(super) fn augment_types(base: &BaseItemDef, type_override: Option<String>) -
         Some("evasion") if item_type == "shield" => "buckler".to_owned(),
         _ => item_type,
     };
-    AugmentTypes { broad, specific }
+    AugmentTypes {
+        broad,
+        specific,
+        soul_cores,
+    }
 }
 
 /// Values of one rune line with the effect modifier of the item applied.

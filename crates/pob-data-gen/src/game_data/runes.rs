@@ -14,6 +14,18 @@ pub struct RuneSlotMods {
     /// Modifier lines that apply when bonded modifiers are active.
     #[serde(default)]
     pub bonded: Vec<String>,
+    /// Whether the rune can go in a unique or relic item (`canSocketInUniqueItems`).
+    #[serde(default = "allowed_by_default")]
+    pub can_socket_in_unique_items: bool,
+    /// Whether the rune can go in a ring, amulet, or belt (`canSocketInJewellery`).
+    #[serde(default = "allowed_by_default")]
+    pub can_socket_in_jewellery: bool,
+}
+
+/// Bundles exported before the socket rules existed read as allowed. This keeps the rune list of
+/// such a bundle as it was. The parser writes the real value for each slot.
+const fn allowed_by_default() -> bool {
+    true
 }
 
 /// A rune or soul core and its modifier lines per item type.
@@ -39,6 +51,11 @@ fn quoted_line(line: &str) -> Option<&str> {
     let end = inner.rfind('"')?;
     // Lua escapes are not used in `ModRunes.lua`. Other keys such as `statOrder` start unquoted.
     (!inner[..end].contains('\\')).then(|| &inner[..end])
+}
+
+/// Reads a Lua boolean value such as `true,`. Upstream leaves out keys that are false.
+fn is_true(value: &str) -> bool {
+    value.trim_end_matches(',').trim() == "true"
 }
 
 /// Returns the key of a table opener such as `["Desert Rune"] = {`.
@@ -75,6 +92,8 @@ fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
             kind: String::new(),
             lines: Vec::new(),
             bonded: Vec::new(),
+            can_socket_in_unique_items: false,
+            can_socket_in_jewellery: false,
         });
         return Ok(Scope::Slot);
     }
@@ -91,6 +110,10 @@ fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
         kind.trim_end_matches([',', '"']).clone_into(&mut slot.kind);
     } else if let Some(mod_line) = quoted_line(line) {
         slot.lines.push(mod_line.to_owned());
+    } else if let Some(value) = line.strip_prefix("canSocketInUniqueItems = ") {
+        slot.can_socket_in_unique_items = is_true(value);
+    } else if let Some(value) = line.strip_prefix("canSocketInJewellery = ") {
+        slot.can_socket_in_jewellery = is_true(value);
     } else if line.starts_with("bonded = {") {
         return Ok(Scope::Bonded);
     } else if line.starts_with('}') {

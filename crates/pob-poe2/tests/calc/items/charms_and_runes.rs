@@ -106,6 +106,21 @@ fn summon_skill_still_needs_a_shield() -> Result<(), String> {
     Ok(())
 }
 
+/// An item base without weapon or armour stats.
+pub(crate) fn plain_base(name: &str, item_type: &str, tags: &[&str]) -> Value {
+    json!({
+        "name": name, "item_type": item_type, "tags": tags,
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
+    })
+}
+
+/// Armour stats of a base with 1 energy shield and no other defence.
+pub(crate) fn energy_shield_armour() -> Value {
+    json!({ "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
+        "energy_shield_min": 1, "energy_shield_max": 1, "ward_min": 0, "ward_max": 0,
+        "block_chance": 0, "movement_penalty": 0 })
+}
+
 pub(crate) fn rune_data(bases: &Value, extra_runes: &[Value]) -> Value {
     let mut runes = vec![json!({
         "name": "Perfect Mind Rune",
@@ -173,24 +188,16 @@ fn rune_metadata_resolves_empty_explicit_and_inferred_sockets() -> Result<(), St
 
 #[test]
 fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), String> {
-    let base = |name, item_type, tags: &[&str]| {
-        json!({
-            "name": name, "item_type": item_type, "tags": tags,
-            "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
-        })
-    };
-    let armour = json!({ "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
-        "energy_shield_min": 1, "energy_shield_max": 1, "ward_min": 0, "ward_max": 0,
-        "block_chance": 0, "movement_penalty": 0 });
-    let mut body = base("Silk Robe", "Body Armour", &["armour"]);
+    let armour = energy_shield_armour();
+    let mut body = plain_base("Silk Robe", "Body Armour", &["armour"]);
     body["armour"] = armour.clone();
-    let mut focus = base("Antler Focus", "Focus", &["armour", "focus"]);
+    let mut focus = plain_base("Antler Focus", "Focus", &["armour", "focus"]);
     focus["armour"] = armour;
     let sword = weapon_base("Broadsword", "One Handed Sword", 1.0, 5.0, 1.2, None);
-    let mut buckler = base("Leather Buckler", "Shield", &["armour", "shield"]);
+    let mut buckler = plain_base("Leather Buckler", "Shield", &["armour", "shield"]);
     buckler["sub_type"] = json!("Evasion");
     buckler["armour"] = body["armour"].clone();
-    let wand = base("Withered Wand", "Wand", &["wand"]);
+    let wand = plain_base("Withered Wand", "Wand", &["wand"]);
     let slots = [
         "weapon",
         "armour",

@@ -1,0 +1,58 @@
+//! Passive tree annotations that items and jewels add to the tree view of both games.
+
+use serde::{Deserialize, Serialize};
+
+/// A notable or keystone that an item allocates by name (`Allocates <name>`): a `PoE` 1 anoint,
+/// Forbidden Flame and Flesh pair, or a `PoE` 2 instilled amulet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnointedNode {
+    /// Id of the allocated node.
+    pub node_id: u32,
+    /// Name of the allocated node.
+    pub name: String,
+    /// Name of the item that allocates the node.
+    pub source: String,
+}
+
+/// A passive node that a timeless jewel in range changes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessNodeAnnotation {
+    /// Id of the changed node.
+    pub node_id: u32,
+    /// Name of the node in the tree data.
+    pub original_name: String,
+    /// Name of the node after the change. Equal to `original_name` when stats are only added.
+    pub display_name: String,
+    /// Stat lines that replace or add to the stats of the node.
+    pub stats: Vec<String>,
+    /// True when `stats` replace the stats of the node, false when they add to them.
+    pub replaced: bool,
+    /// Name of the timeless jewel.
+    pub jewel_name: String,
+}
+
+/// The radius of a jewel in an allocated tree socket.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JewelRadiusHighlight {
+    /// Node id of the jewel socket.
+    pub socket_id: u32,
+    /// Name of the jewel.
+    pub item_name: String,
+    /// Inner distance of the radius ring from the socket, in tree units.
+    pub inner_radius: f64,
+    /// Outer distance of the radius ring from the socket, in tree units.
+    pub outer_radius: f64,
+    /// Ids of the nodes inside the ring, in ascending order.
+    pub affected_nodes: Vec<u32>,
+}
+
+/// All annotations of the active passive tree of a build.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PassiveTreeAnnotations {
+    /// Nodes that items allocate by name.
+    pub anointed_nodes: Vec<AnointedNode>,
+    /// Nodes that timeless jewels change.
+    pub timeless_nodes: Vec<TimelessNodeAnnotation>,
+    /// Radii of the jewels in allocated sockets.
+    pub jewel_radii: Vec<JewelRadiusHighlight>,
+}
