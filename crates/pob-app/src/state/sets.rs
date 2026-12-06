@@ -2,7 +2,7 @@
 //! swap.
 
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec};
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -98,8 +98,9 @@ fn require_id<T>(
     }
 }
 
-/// Resolves the displayed title of a set, matching `set_views`.
-fn display_title(title: Option<&str>, id: u32, prefix: &str) -> String {
+/// Resolves the displayed title of a set or tree spec.
+#[must_use]
+pub fn set_display_title(title: Option<&str>, id: u32, prefix: &str) -> String {
     match title.map(str::trim).filter(|t| !t.is_empty()) {
         Some(trimmed) => trimmed.to_owned(),
         None if id == 1 => "Default".to_owned(),
@@ -110,7 +111,7 @@ fn display_title(title: Option<&str>, id: u32, prefix: &str) -> String {
 /// Computes the title of a duplicated set from an optional custom title or `"<Title> (Copy)"`.
 fn copy_title(existing: Option<&str>, id: u32, prefix: &str, custom: Option<String>) -> String {
     trim_non_empty(custom)
-        .unwrap_or_else(|| format!("{} (Copy)", display_title(existing, id, prefix)))
+        .unwrap_or_else(|| format!("{} (Copy)", set_display_title(existing, id, prefix)))
 }
 
 fn require_title(title: String) -> Result<String, AppError> {
@@ -190,7 +191,9 @@ fn delete_id_set<T: NamedSet>(
         )));
     }
     sets.remove(pos);
-    if *active == set_id || !sets.iter().any(|set| set.id() == *active) {
+    if *active == set_id {
+        *active = sets[pos.saturating_sub(1)].id();
+    } else if !sets.iter().any(|set| set.id() == *active) {
         *active = sets[0].id();
     }
     Ok(())
@@ -204,30 +207,56 @@ fn spec_pos(specs: &[TreeSpec], spec_index: u32) -> Result<usize, AppError> {
         .ok_or_else(|| not_found(format!("tree spec {spec_index}")))
 }
 
+fn spec_start_nodes(
+    tree: &PassiveTreeData,
+    class_id: Option<u32>,
+    ascend_class_id: Option<u32>,
+) -> Vec<u32> {
+    let Some(class) = tree.classes.iter().find(|class| Some(class.id) == class_id) else {
+        return Vec::new();
+    };
+    let mut nodes: Vec<u32> = class.start_node.into_iter().collect();
+    if let Some(asc) = ascend_class_id.and_then(|id| {
+        class
+            .ascendancies
+            .get(usize::try_from(id).ok()?.checked_sub(1)?)
+    }) && let Some(node) = tree.nodes.iter().find(|node| {
+        node.kind == NodeKind::AscendancyStart
+            && node
+                .ascendancy_name
+                .as_deref()
+                .is_some_and(|name| name == asc.name || name == asc.id)
+    }) && !nodes.contains(&node.id)
+    {
+        nodes.push(node.id);
+    }
+    nodes
+}
+
 fn new_tree_spec(
     doc: &BuildDocument,
     bundle: Option<&GameBundle>,
     title: Option<String>,
 ) -> TreeSpec {
     let current = active_spec(doc);
-    let tree_version = current
-        .and_then(|spec| spec.tree_version.clone())
-        .or_else(|| bundle.map(|b| b.tree.tree_version.clone()));
+    let tree_version = bundle
+        .map(|b| b.tree.tree_version.clone())
+        .or_else(|| current.and_then(|spec| spec.tree_version.clone()));
     let class_id = current.and_then(|spec| spec.class_id);
-    let start_node = bundle.and_then(|b| {
+    let ascend_class_id = current.and_then(|spec| spec.ascend_class_id);
+    let nodes = bundle.map_or_else(Vec::new, |b| {
         let tree = b.tree_for_version(tree_version.as_deref());
-        tree.classes
-            .iter()
-            .find(|class| Some(class.id) == class_id)
-            .and_then(|class| class.start_node)
+        spec_start_nodes(tree, class_id, ascend_class_id)
     });
     TreeSpec {
         title: trim_non_empty(title),
         tree_version,
         class_id,
-        ascend_class_id: Some(0),
+        ascend_class_id,
+        secondary_ascend_class_id: current.map_or(0, |spec| spec.secondary_ascend_class_id),
         class_internal_id: current.and_then(|spec| spec.class_internal_id),
-        nodes: start_node.into_iter().collect(),
+        ascendancy_internal_id: current.and_then(|spec| spec.ascendancy_internal_id.clone()),
+        nodes,
         ..TreeSpec::default()
     }
 }
@@ -255,7 +284,7 @@ fn delete_tree_spec(doc: &mut BuildDocument, spec_index: u32) -> Result<bool, Ap
     }
     doc.specs.remove(pos);
     if doc.active_spec == spec_index {
-        doc.active_spec = 1;
+        doc.active_spec = spec_index.saturating_sub(1).max(1);
         return Ok(true);
     }
     if doc.active_spec > spec_index {
@@ -511,7 +540,7 @@ impl AppState {
     }
 
     /// Deletes a set or tree spec. Rejects deleting the last remaining entry. When deleting the
-    /// active entry, falls back to the first remaining entry.
+    /// active entry, activates the previous remaining entry (or the first when deleting index 0).
     ///
     /// # Errors
     ///

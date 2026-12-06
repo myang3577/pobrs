@@ -4,16 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  AppStatus,
-  BaseItemOption,
-  BuildView,
-  Game,
-  GemOption,
-  IpcClient,
-  TreeGraphView,
-  UniqueItemOption,
-} from "../backend/types";
+import type { AppStatus, BuildView, Game, IpcClient, TreeGraphView } from "../backend/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Banners } from "./use-banners";
 import type { BuildEdits } from "./use-build-edits";
@@ -26,7 +17,12 @@ import { useBanners } from "./use-banners";
 import { useBuildEdits } from "./use-build-edits";
 import { useSavedBuilds } from "./use-saved-builds";
 
-interface Workbench {
+type WorkbenchQueries = Pick<
+  IpcClient,
+  "getStatBreakdown" | "listBaseItems" | "listGems" | "listUniques"
+>;
+
+interface Workbench extends WorkbenchQueries {
   readonly status: AppStatus | undefined;
   readonly build: BuildView | undefined;
   readonly buildRevision: number;
@@ -39,12 +35,6 @@ interface Workbench {
   readonly notice: string;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
-  /** The visible base items of a game. Empty when its data is not loaded. */
-  readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
-  /** The unique items of a game. Empty when its data is not loaded. */
-  readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
-  /** The gems of a game. Empty when its data is not loaded. */
-  readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (input: string) => Promise<void>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
@@ -184,21 +174,25 @@ function evaluationText(evaluated: boolean): string {
   return "not calculated: load game data";
 }
 
+function createQueries(client: IpcClient): WorkbenchQueries {
+  return {
+    getStatBreakdown: async (stat: string) => client.getStatBreakdown(stat),
+    listBaseItems: async (target: Game) => client.listBaseItems(target),
+    listGems: async (target: Game) => client.listGems(target),
+    listUniques: async (target: Game) => client.listUniques(target),
+  };
+}
+
+type WorkbenchActions = Omit<
+  Workbench,
+  "build" | "buildGeneration" | "buildRevision" | "edits" | "error" | "notice" | "status" | "tree"
+>;
+
 function useActions(
   client: IpcClient,
   queue: MutationQueue,
   banners: Pick<Banners, "run" | "runOrThrow">,
-): Pick<
-  Workbench,
-  | "handleImport"
-  | "handleLoadData"
-  | "handleNewBuild"
-  | "handleSwitchGame"
-  | "listBaseItems"
-  | "listGems"
-  | "listUniques"
-  | "savedBuilds"
-> {
+): WorkbenchActions {
   const { run, runOrThrow } = banners;
   const handleSwitchGame = useCallback(
     async (game: Game) => {
@@ -247,18 +241,14 @@ function useActions(
     },
     [client, run],
   );
-  const listBaseItems = useCallback(async (target: Game) => client.listBaseItems(target), [client]);
-  const listUniques = useCallback(async (target: Game) => client.listUniques(target), [client]);
-  const listGems = useCallback(async (target: Game) => client.listGems(target), [client]);
+  const queries = useMemo(() => createQueries(client), [client]);
   const savedBuilds = useSavedBuilds(client, queue, runOrThrow);
   return {
+    ...queries,
     handleImport,
     handleLoadData,
     handleNewBuild,
     handleSwitchGame,
-    listBaseItems,
-    listGems,
-    listUniques,
     savedBuilds,
   };
 }

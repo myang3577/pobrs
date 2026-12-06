@@ -284,3 +284,62 @@ fn active_spec_index_is_one_based_and_falls_back_to_first() -> TestResult {
     assert!(active_spec(&doc).is_none());
     Ok(())
 }
+
+#[test]
+fn stat_breakdown_surfaces_tree_item_and_config_sources_for_both_games() -> TestResult {
+    assert!(supported_breakdown_stats(Game::Poe1).contains(&"SpellBlockChance"));
+    assert!(!supported_breakdown_stats(Game::Poe1).contains(&"Spirit"));
+    assert!(supported_breakdown_stats(Game::Poe2).contains(&"Spirit"));
+    assert!(!supported_breakdown_stats(Game::Poe2).contains(&"SpellBlockChance"));
+
+    for (game, root, class) in [
+        (Game::Poe1, "PathOfBuilding", "Marauder"),
+        (Game::Poe2, "PathOfBuilding2", "Sorceress"),
+    ] {
+        let doc = import_build_input(&format!(
+            "<{root}><Build level=\"10\" className=\"{class}\" mainSocketGroup=\"1\"/>\
+             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+             <Items activeItemSet=\"1\">\
+               <Item id=\"1\">Rarity: RARE\nDoom Bite\nIron Ring\n+15 to Strength</Item>\
+               <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet>\
+             </Items>\
+             <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">\
+               <Input name=\"customMods\" string=\"+25 to Strength\"/>\
+             </ConfigSet></Config></{root}>"
+        ))?;
+        let game_bundle = bundle(game)?;
+        let out = evaluate_build(&doc, &game_bundle)?;
+        let breakdown = stat_breakdown(&doc, &game_bundle, "Str")?.ok_or("missing Str")?;
+
+        assert_eq!(breakdown.stat_key, "Str");
+        assert_eq!(Some(breakdown.final_value), out.stat("Str"));
+        assert!(
+            breakdown
+                .entries
+                .iter()
+                .any(|e| e.source.starts_with("Tree:"))
+        );
+        assert!(
+            breakdown
+                .entries
+                .iter()
+                .any(|e| e.source.starts_with("Item:"))
+        );
+        assert!(
+            breakdown
+                .entries
+                .iter()
+                .any(|e| e.source.contains("Config") || e.source.contains("Custom")),
+            "expected config source in {:?}",
+            breakdown.entries
+        );
+        assert_eq!(stat_breakdown(&doc, &game_bundle, "UnsupportedStat")?, None);
+    }
+
+    let doc = import_build_input(&xml(Game::Poe1))?;
+    assert!(matches!(
+        stat_breakdown(&doc, &bundle(Game::Poe2)?, "Life"),
+        Err(AppError::GameMismatch { .. })
+    ));
+    Ok(())
+}

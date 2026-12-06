@@ -35,6 +35,16 @@ async function deleteActiveAndExpect(label: string, expectedCount: number): Prom
   });
 }
 
+async function createThirdSet(tab: string, label: string): Promise<IpcClient> {
+  const client = await openWithBuild(tab);
+  fireEvent.click(screen.getByRole("button", { name: `New ${label}` }));
+  await vi.waitFor(() => {
+    expect(optionTexts(label)).toHaveLength(3);
+  });
+  expect(select(label).value).toBe("3");
+  return client;
+}
+
 describe("set selectors", () => {
   it.each([
     ["Tree", "Tree Spec", "active_spec"],
@@ -67,13 +77,7 @@ describe("set selectors", () => {
   ] as const)(
     "creates, copies, renames, deletes, guards last set, and undoes on %s",
     async (tab, label) => {
-      await openWithBuild(tab);
-
-      fireEvent.click(screen.getByRole("button", { name: `New ${label}` }));
-      await vi.waitFor(() => {
-        expect(optionTexts(label)).toHaveLength(3);
-      });
-      expect(select(label).value).toBe("3");
+      await createThirdSet(tab, label);
 
       fireEvent.click(screen.getByRole("button", { name: `Copy ${label}` }));
       await vi.waitFor(() => {
@@ -128,6 +132,22 @@ describe("set selectors", () => {
     fireEvent.click(swapped);
     await screen.findByRole("button", { name: "Weapon Set I" });
   });
+
+  it.each([
+    ["Tree", "Tree Spec", "active_spec"],
+    ["Items", "Item Set", "active_item_set"],
+    ["Skills", "Skill Set", "active_skill_set"],
+    ["Config", "Config Set", "active_config_set"],
+  ] as const)(
+    "activates the previous middle set when deleting the active third %s set",
+    async (tab, label, field) => {
+      const client = await createThirdSet(tab, label);
+
+      await deleteActiveAndExpect(label, 2);
+      expect(select(label).value).toBe("2");
+      await expect(currentBuild(client)).resolves.toMatchObject({ [field]: 2 });
+    },
+  );
 
   it("rejects an unknown set in the mock backend", async () => {
     const client = await openWithBuild("Items");

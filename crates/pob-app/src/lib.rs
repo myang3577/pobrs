@@ -13,14 +13,16 @@ pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
     AllocationCounts, ItemDiffPreview, NodeDiffPreview, StatDelta, UnifiedCalcOutput, active_spec,
-    active_spec_index, allocation_counts, evaluate_build,
+    active_spec_index, allocation_counts, evaluate_build, stat_breakdown,
+    supported_breakdown_stats,
 };
 pub use import::{BuildSummary, import_build_input};
+pub use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
     AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, GemUpdate, PatchField,
     SetKind, SkillGroupUpdate, UniqueItemOption, gem_is_support, gem_part_count,
-    group_active_skills, is_jewel_text,
+    group_active_skills, is_jewel_text, set_display_title,
 };
 
 #[cfg(test)]

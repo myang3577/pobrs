@@ -26,6 +26,7 @@ import {
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalBuildView,
+  parseOptionalStatBreakdown,
   parseOptionalTreeGraphView,
   parseSavedBuildNames,
 } from "./validators";
@@ -208,6 +209,11 @@ function createTauriClient(invoke: Invoke): IpcClient {
     getAppStatus: async () => parseAppStatus(await invoke("get_app_status"), "get_app_status"),
     getBuildView: async () =>
       parseOptionalBuildView(await invoke("get_build_view"), "get_build_view"),
+    getStatBreakdown: async (stat: string) =>
+      parseOptionalStatBreakdown(
+        await invoke("get_stat_breakdown", { stat }),
+        "get_stat_breakdown",
+      ),
     getTreeViewportData: async (game: Game) =>
       parseOptionalTreeGraphView(
         await invoke("get_tree_viewport_data", { game }),

@@ -122,7 +122,7 @@ function slotsForGame(game: Game): readonly string[] {
 }
 
 /** Equipment slots that can hold socketed skill groups (excludes flasks, charms, and grafts). */
-function socketableSlotsForGame(_game: Game): readonly string[] {
+function socketableSlots(): readonly string[] {
   return SOCKETABLE_SLOTS;
 }
 
@@ -158,6 +158,6 @@ export {
   POE1_MAJOR_GODS,
   POE1_MINOR_GODS,
   slotsForGame,
-  socketableSlotsForGame,
+  socketableSlots,
 };
 export type { ChoiceOption };

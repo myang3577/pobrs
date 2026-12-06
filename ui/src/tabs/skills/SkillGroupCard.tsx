@@ -116,7 +116,6 @@ function SkillGroupCard({
         group={group}
         groupIndex={groupIndex}
         groupTitle={title}
-        game={game}
         onUpdateGroup={onUpdateGroup}
       />
       {game === "poe1" && group.slot !== null && group.source === null && (

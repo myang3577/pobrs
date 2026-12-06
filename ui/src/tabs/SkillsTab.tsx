@@ -43,11 +43,7 @@ function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JS
         onRename={edits.handleRenameSet}
         onDelete={edits.handleDeleteSet}
       />
-      <AddSkillGroupForm
-        game={game}
-        canEdit={build !== undefined}
-        onAddGroup={edits.handleAddSkillGroup}
-      />
+      <AddSkillGroupForm canEdit={build !== undefined} onAddGroup={edits.handleAddSkillGroup} />
       {groups.length === 0 && <p className="muted">No skills.</p>}
       {withKeys(groups, (group) => group.slot ?? "none").map(({ key, item }, groupIndex) => (
         <SkillGroupCard

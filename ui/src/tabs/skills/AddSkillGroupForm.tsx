@@ -8,13 +8,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX, SyntheticEvent } from "react";
-import type { Game } from "../../backend/types";
 import { SlotSelect } from "../items/SlotSelect";
-import { socketableSlotsForGame } from "../../header/game-metadata";
+import { socketableSlots } from "../../header/game-metadata";
 import { useState } from "react";
 
 interface AddSkillGroupFormProps {
-  readonly game: Game;
   readonly canEdit: boolean;
   readonly onAddGroup: (label: string | null, slot: string | null) => Promise<boolean>;
 }
@@ -35,10 +33,10 @@ function resolveOptionalSlot(slots: readonly string[], current: string): string 
 }
 
 /** Inline form to append a new skill group to the active skill set. */
-function AddSkillGroupForm({ game, canEdit, onAddGroup }: AddSkillGroupFormProps): JSX.Element {
+function AddSkillGroupForm({ canEdit, onAddGroup }: AddSkillGroupFormProps): JSX.Element {
   const [label, setLabel] = useState("");
   const [slot, setSlot] = useState("");
-  const slots = socketableSlotsForGame(game);
+  const slots = socketableSlots();
   const effectiveSlot = resolveOptionalSlot(slots, slot);
 
   async function handleSubmit(event: SyntheticEvent): Promise<void> {

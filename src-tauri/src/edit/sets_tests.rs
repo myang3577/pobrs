@@ -103,7 +103,7 @@ fn desktop_set_crud_creates_duplicates_renames_deletes_and_undoes() -> TestResul
 
     let deleted = state.delete_set(SetKind::SkillSet, 3)?;
     assert_eq!(deleted.sets.skill_sets.len(), 2);
-    assert_eq!(deleted.sets.active_skill_set, 1);
+    assert_eq!(deleted.sets.active_skill_set, 2);
 
     // Deleting down to one set succeeds; deleting the last remaining set fails.
     let one_left = state.delete_set(SetKind::ConfigSet, 2)?;

@@ -34,7 +34,14 @@ function isGameLoaded({ status }: Workbench): boolean {
 }
 
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
-  Calcs: ({ build, baseline }) => <CalcsTab build={build} baseline={baseline} />,
+  Calcs: ({ build, baseline, workbench }) => (
+    <CalcsTab
+      build={build}
+      baseline={baseline}
+      buildRevision={workbench.buildRevision}
+      getStatBreakdown={workbench.getStatBreakdown}
+    />
+  ),
   Config: ({ build, workbench }) => (
     <ConfigTab key={workbench.buildGeneration} build={build} edits={workbench.edits} />
   ),

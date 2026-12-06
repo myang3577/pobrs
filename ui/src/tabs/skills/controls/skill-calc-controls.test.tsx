@@ -19,7 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { GemRow } from "../GemRow";
 import { SkillGroupCard } from "../SkillGroupCard";
-import { socketableSlotsForGame } from "../../../header/game-metadata";
+import { socketableSlots } from "../../../header/game-metadata";
 
 function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
   return {
@@ -139,21 +139,13 @@ function renderGemRow(
 
 const NON_SOCKETABLE_SLOT = /^(?:Flask|Charm|Graft)/u;
 
-describe(socketableSlotsForGame, () => {
-  it("lists socketable PoE 1 slots including weapon swaps and Ring 3", () => {
-    const poe1 = socketableSlotsForGame("poe1");
-    expect(poe1).toStrictEqual(
+describe(socketableSlots, () => {
+  it("lists socketable slots including weapon swaps and Ring 3 without consumables", () => {
+    const slots = socketableSlots();
+    expect(slots).toStrictEqual(
       expect.arrayContaining(["Weapon 1 Swap", "Weapon 2 Swap", "Ring 3", "Belt"]),
     );
-    expect(poe1.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
-  });
-
-  it("lists socketable PoE 2 slots including Ring 3 and excluding charms/flasks", () => {
-    const poe2 = socketableSlotsForGame("poe2");
-    expect(poe2).toStrictEqual(
-      expect.arrayContaining(["Weapon 1 Swap", "Weapon 2 Swap", "Ring 3"]),
-    );
-    expect(poe2.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
+    expect(slots.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
   });
 });
 

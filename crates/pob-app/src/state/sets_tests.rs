@@ -137,7 +137,20 @@ fn class_bundle() -> Result<crate::GameBundle, Box<dyn std::error::Error>> {
             class(1, "Marauder", &["Juggernaut", "Berserker"]),
             class(2, "Ranger", &["Deadeye", "Pathfinder"])
         ],
-        "nodes": []
+        "nodes": [
+            {
+                "id": 1, "name": "Marauder Start", "kind": "class_start",
+                "ascendancy_name": null, "class_start_index": 1, "group_id": null,
+                "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
+                "stats": [], "grant_passive_points": 0
+            },
+            {
+                "id": 101, "name": "Juggernaut", "kind": "ascendancy_start",
+                "ascendancy_name": "Juggernaut", "class_start_index": null, "group_id": null,
+                "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
+                "stats": [], "grant_passive_points": 0
+            }
+        ]
     }))
 }
 
@@ -334,6 +347,94 @@ fn deleting_earlier_tree_spec_preserves_active_spec_and_deleting_active_syncs_cl
     // Deleting active spec 1 falls back to the remaining spec (Ranger/None).
     state.delete_set(SetKind::TreeSpec, 1)?;
     assert_eq!(doc(&state)?.active_spec, 1);
+    assert_eq!(names(&state)?, (Some("Ranger"), None));
+    Ok(())
+}
+
+#[test]
+fn deleting_active_third_set_activates_previous_middle_set() -> TestResult {
+    let mut state = state_with(SETS_XML)?;
+    let spec3 = state.create_set(SetKind::TreeSpec, Some("Third".to_owned()), true)?;
+    let item3 = state.create_set(SetKind::ItemSet, Some("Third".to_owned()), true)?;
+    let skill3 = state.create_set(SetKind::SkillSet, Some("Third".to_owned()), true)?;
+    let cfg3 = state.create_set(SetKind::ConfigSet, Some("Third".to_owned()), true)?;
+    assert_eq!((spec3, item3, skill3, cfg3), (3, 4, 6, 3));
+
+    state.delete_set(SetKind::TreeSpec, spec3)?;
+    state.delete_set(SetKind::ItemSet, item3)?;
+    state.delete_set(SetKind::SkillSet, skill3)?;
+    state.delete_set(SetKind::ConfigSet, cfg3)?;
+
+    let after = doc(&state)?;
+    assert_eq!(
+        (
+            after.active_spec,
+            after.active_item_set,
+            after.active_skill_set,
+            after.active_config_set
+        ),
+        (2, 3, 5, 2)
+    );
+    Ok(())
+}
+
+#[test]
+fn new_tree_spec_uses_latest_version_and_preserves_ascendancy() -> TestResult {
+    let xml = r#"<PathOfBuilding>
+      <Build level="80" className="Marauder" ascendClassName="Juggernaut"/>
+      <Tree activeSpec="1">
+        <Spec classId="1" ascendClassId="1" secondaryAscendClassId="2"
+              ascendancyInternalId="Marauder1" treeVersion="3_25" nodes="1,101"/>
+      </Tree>
+    </PathOfBuilding>"#;
+    let mut state = state_with(xml)?;
+    state.load_bundle(class_bundle()?);
+
+    let new_id = state.create_set(SetKind::TreeSpec, Some("Latest".to_owned()), true)?;
+    assert_eq!(new_id, 2);
+    assert_eq!(names(&state)?, (Some("Marauder"), Some("Juggernaut")));
+
+    let spec = &doc(&state)?.specs[1];
+    assert_eq!(spec.tree_version.as_deref(), Some("3_30"));
+    assert_eq!(spec.class_id, Some(1));
+    assert_eq!(spec.ascend_class_id, Some(1));
+    assert_eq!(spec.secondary_ascend_class_id, 2);
+    assert_eq!(spec.ascendancy_internal_id.as_deref(), Some("Marauder1"));
+    assert_eq!(spec.nodes, vec![1, 101]);
+    Ok(())
+}
+
+#[test]
+fn tree_spec_create_and_delete_undo_and_redo_restore_active_and_names() -> TestResult {
+    let mut state = class_state_on_spec_two()?;
+
+    let created = state.create_set(SetKind::TreeSpec, Some("Boss".to_owned()), true)?;
+    assert_eq!(created, 4);
+    assert_eq!(doc(&state)?.active_spec, 4);
+    assert_eq!(names(&state)?, (Some("Ranger"), Some("Pathfinder")));
+
+    state.undo()?;
+    assert_eq!(doc(&state)?.specs.len(), 3);
+    assert_eq!(doc(&state)?.active_spec, 2);
+    assert_eq!(names(&state)?, (Some("Ranger"), Some("Pathfinder")));
+
+    state.redo()?;
+    assert_eq!(doc(&state)?.specs.len(), 4);
+    assert_eq!(doc(&state)?.active_spec, 4);
+
+    // Delete active spec 4 -> activates previous spec 3 (Ranger/None); undo restores spec 4.
+    state.delete_set(SetKind::TreeSpec, 4)?;
+    assert_eq!(doc(&state)?.active_spec, 3);
+    assert_eq!(names(&state)?, (Some("Ranger"), None));
+
+    state.undo()?;
+    assert_eq!(doc(&state)?.specs.len(), 4);
+    assert_eq!(doc(&state)?.active_spec, 4);
+    assert_eq!(names(&state)?, (Some("Ranger"), Some("Pathfinder")));
+
+    state.redo()?;
+    assert_eq!(doc(&state)?.specs.len(), 3);
+    assert_eq!(doc(&state)?.active_spec, 3);
     assert_eq!(names(&state)?, (Some("Ranger"), None));
     Ok(())
 }

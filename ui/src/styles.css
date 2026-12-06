@@ -1170,3 +1170,146 @@ button.danger {
 .shortcuts-list dd {
   margin: 0;
 }
+
+.stat-select-btn {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px dashed var(--accent);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.stat-select-btn:hover,
+.stat-select-btn[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.stat-row[data-selected="true"],
+.stat-inspector tr[data-selected="true"] {
+  background: rgba(212, 175, 55, 0.12);
+}
+
+.stat-breakdown-panel {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+
+.breakdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.breakdown-header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--accent);
+}
+
+.breakdown-key {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.breakdown-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.breakdown-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.breakdown-metric dt {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.breakdown-metric dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.breakdown-final dd {
+  color: var(--accent);
+}
+
+.breakdown-group {
+  margin-top: 0.75rem;
+}
+
+.breakdown-group h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.breakdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.breakdown-table th,
+.breakdown-table td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.breakdown-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.breakdown-source {
+  color: var(--muted);
+}
+
+.breakdown-badge {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.breakdown-badge[data-mod-type="BASE"] {
+  color: #93c5fd;
+}
+
+.breakdown-badge[data-mod-type="INC"] {
+  color: #86efac;
+}
+
+.breakdown-badge[data-mod-type="MORE"] {
+  color: #fcd34d;
+}
+
+.breakdown-badge[data-mod-type="OVERRIDE"] {
+  color: #fca5a5;
+}

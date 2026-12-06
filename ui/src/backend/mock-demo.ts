@@ -12,10 +12,12 @@ import type {
   BuildView,
   Game,
   MasteryEffectView,
+  StatBreakdown,
   StatMap,
   TreeGraphView,
   TreeNodeKind,
 } from "./types";
+import { mockStatBreakdown, supportedBreakdownStatsForGame } from "./mock-build/breakdown";
 import { recalculate } from "./mock-stats";
 
 const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
@@ -244,6 +246,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     non_finite_stats: {},
     stats: evaluated ? stats : {},
     strings: evaluated ? { MainSkillName: "Cleave" } : {},
+    supported_breakdown_stats: supportedBreakdownStatsForGame(game),
     warnings: [],
     weapon_set1_nodes: [],
     weapon_set2_nodes: [],
@@ -274,4 +277,24 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }
 
-export { BASE_STATS, GAME_STATS, TREE_VERSIONS, blankBuild, demoBuild, demoTree };
+/** Returns a demo stat breakdown when the active build's game data is loaded. */
+function demoStatBreakdown(
+  build: BuildView | undefined,
+  loaded: ReadonlySet<Game>,
+  stat: string,
+): StatBreakdown | undefined {
+  if (build === undefined || !loaded.has(build.game)) {
+    return undefined;
+  }
+  return mockStatBreakdown(build, stat);
+}
+
+export {
+  BASE_STATS,
+  GAME_STATS,
+  TREE_VERSIONS,
+  blankBuild,
+  demoBuild,
+  demoStatBreakdown,
+  demoTree,
+};
