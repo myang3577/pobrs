@@ -1,12 +1,15 @@
 //! Start-node migration and pruning when the character class or ascendancy changes.
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+use pob_core::tree_url::DecodedTreeUrl;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::cluster::neighbors_with_clusters;
 use super::weapon_sets::{reachable_allocated_with, remove_from_weapon_sets};
 use super::{root_nodes, root_nodes_for};
+use crate::AppError;
 use crate::evaluate::active_spec;
 
 /// Previous class and ascendancy captured before header updates are applied.
@@ -173,4 +176,127 @@ pub(in crate::state) fn migrate_class_nodes(
         spec.mastery_effects
             .retain(|(mastery, _)| !removed.contains(mastery));
     }
+}
+
+/// Validated class, node, and mastery updates prepared from a decoded passive tree URL.
+pub(super) struct DecodedSpecUpdate {
+    pub(super) class_name: Option<String>,
+    pub(super) ascend_class_name: Option<String>,
+    pub(super) nodes: Vec<u32>,
+    pub(super) mastery_effects: Vec<(u32, u32)>,
+}
+
+/// Resolves class, ascendancy, start nodes, and valid node IDs from `decoded` against `tree`.
+fn resolve_tree_class_and_nodes(
+    decoded: &DecodedTreeUrl,
+    tree: &PassiveTreeData,
+) -> Result<(String, Option<String>, Vec<u32>), AppError> {
+    let cls = tree
+        .classes
+        .iter()
+        .find(|c| c.id == u32::from(decoded.class_id))
+        .ok_or_else(|| {
+            AppError::InvalidInput(format!("unknown class ID {} in tree URL", decoded.class_id))
+        })?;
+    let ascend_name = resolve_ascendancy_name(cls, decoded.ascend_class_id)?;
+    let mut nodes = Vec::new();
+    push_unique(&mut nodes, cls.start_node);
+    let asc_start = ascend_name
+        .as_deref()
+        .and_then(|name| ascendancy_start_node(tree, name));
+    push_unique(&mut nodes, asc_start);
+    for &id in &decoded.nodes {
+        if tree.node(id).is_some() {
+            push_unique(&mut nodes, Some(id));
+        }
+    }
+    for &id in &decoded.cluster_nodes {
+        push_unique(&mut nodes, Some(id));
+    }
+    Ok((cls.name.clone(), ascend_name, nodes))
+}
+
+fn resolve_ascendancy_name(
+    cls: &TreeClass,
+    ascend_class_id: u8,
+) -> Result<Option<String>, AppError> {
+    if ascend_class_id == 0 {
+        return Ok(None);
+    }
+    let idx = usize::from(ascend_class_id - 1);
+    let asc = cls.ascendancies.get(idx).ok_or_else(|| {
+        AppError::InvalidInput(format!(
+            "unknown ascendancy ID {ascend_class_id} for class '{}'",
+            cls.name
+        ))
+    })?;
+    Ok(Some(asc.name.clone()))
+}
+
+fn mastery_effect_is_valid(tree: Option<&PassiveTreeData>, node_id: u32, effect_id: u32) -> bool {
+    let Some(node) = tree.and_then(|t| t.node(node_id)) else {
+        return true;
+    };
+    node.kind == NodeKind::Mastery
+        && (node.mastery_effect_ids.is_empty() || node.mastery_effect_ids.contains(&effect_id))
+}
+
+fn filter_decoded_masteries(
+    raw_effects: &[(u32, u32)],
+    nodes: &[u32],
+    tree: Option<&PassiveTreeData>,
+) -> Vec<(u32, u32)> {
+    let mut mastery_effects: Vec<(u32, u32)> = Vec::new();
+    for &(node_id, effect_id) in raw_effects {
+        if !nodes.contains(&node_id) || !mastery_effect_is_valid(tree, node_id, effect_id) {
+            continue;
+        }
+        mastery_effects.retain(|&(existing, _)| existing != node_id);
+        mastery_effects.push((node_id, effect_id));
+    }
+    mastery_effects
+}
+
+/// Validates `decoded` against `tree` (when loaded) and resolves start nodes, class names,
+/// allocated nodes, and mastery selections.
+pub(super) fn resolve_decoded_tree_url(
+    decoded: &DecodedTreeUrl,
+    tree: Option<&PassiveTreeData>,
+) -> Result<DecodedSpecUpdate, AppError> {
+    let (class_name, ascend_class_name, nodes) = match tree {
+        Some(tree) => {
+            let (cls, asc, resolved_nodes) = resolve_tree_class_and_nodes(decoded, tree)?;
+            (Some(cls), asc, resolved_nodes)
+        }
+        None => (None, None, decoded.all_nodes()),
+    };
+    let mastery_effects = filter_decoded_masteries(&decoded.mastery_effects, &nodes, tree);
+
+    Ok(DecodedSpecUpdate {
+        class_name,
+        ascend_class_name,
+        nodes,
+        mastery_effects,
+    })
+}
+
+/// Applies a validated [`DecodedSpecUpdate`] to `spec`.
+pub(super) fn apply_decoded_spec_update(
+    game: Game,
+    spec: &mut TreeSpec,
+    decoded: &DecodedTreeUrl,
+    update: DecodedSpecUpdate,
+    tree: Option<&PassiveTreeData>,
+) {
+    spec.class_id = Some(u32::from(decoded.class_id));
+    spec.ascend_class_id = Some(u32::from(decoded.ascend_class_id));
+    spec.secondary_ascend_class_id = u32::from(decoded.secondary_ascend_class_id);
+    if game == Game::Poe2 {
+        spec.class_internal_id = Some(u32::from(decoded.class_id));
+        spec.ascendancy_internal_id = None;
+    }
+    spec.nodes = update.nodes;
+    spec.mastery_effects = update.mastery_effects;
+    spec.weapon_sets.clear();
+    spec.url = crate::export::encode_spec_url(game, spec, tree).ok();
 }

@@ -74,6 +74,14 @@ pub(super) fn doc(state: &AppState) -> Result<&BuildDocument, AppError> {
     state.active_build().ok_or(AppError::NoActiveBuild)
 }
 
+pub(super) fn expected_export(state: &AppState) -> Result<BuildDocument, AppError> {
+    let active = doc(state)?;
+    Ok(export::prepared_export_document(
+        active,
+        state.bundle(active.game),
+    ))
+}
+
 #[test]
 fn toggles_passive_node_in_active_spec_only() -> TestResult {
     let mut state = state_with(RICH_XML)?;
@@ -255,7 +263,7 @@ fn sets_text_config_inputs_by_updating_or_appending() -> TestResult {
     assert!(xml.contains("string=\"+1 &quot;a&quot; &amp; &lt;b&gt;\n+2\""));
     assert!(!xml.contains("&#10;"));
     let reparsed = BuildDocument::parse(&xml)?;
-    assert_eq!(reparsed, *doc(&state)?);
+    assert_eq!(reparsed, expected_export(&state)?);
     assert!(matches!(
         state.set_config_text(" ", "x"),
         Err(AppError::InvalidInput(_))
@@ -377,10 +385,12 @@ fn edits_and_exports_need_an_active_build() {
 fn exported_xml_round_trips_through_parse() -> TestResult {
     for xml in [RICH_XML, MINIMAL_XML] {
         let state = state_with(xml)?;
+        let raw_xml = export::build_to_xml(doc(&state)?);
+        assert_eq!(BuildDocument::parse(&raw_xml)?, *doc(&state)?, "{raw_xml}");
         let exported = state.export_build_xml()?;
         assert_eq!(
             BuildDocument::parse(&exported)?,
-            *doc(&state)?,
+            expected_export(&state)?,
             "{exported}"
         );
     }
@@ -451,7 +461,7 @@ fn exported_xml_round_trips_custom_modifier_blocks() -> TestResult {
     assert!(exported.contains("<CustomModifierBlock title=\"Off\" enabled=\"false\">"));
     assert_eq!(
         BuildDocument::parse(&exported)?,
-        *doc(&state)?,
+        expected_export(&state)?,
         "{exported}"
     );
     Ok(())
@@ -466,7 +476,7 @@ fn exported_xml_keeps_edits() -> TestResult {
     state.update_notes("Edited".to_owned())?;
 
     let reparsed = BuildDocument::parse(&state.export_build_xml()?)?;
-    assert_eq!(reparsed, *doc(&state)?);
+    assert_eq!(reparsed, expected_export(&state)?);
     assert!(reparsed.specs[1].nodes.contains(&20));
     assert_eq!(reparsed.notes.as_deref(), Some("Edited"));
     Ok(())
@@ -480,7 +490,7 @@ fn share_code_decodes_to_the_exported_xml_and_imports_back() -> TestResult {
 
     let mut other = AppState::new();
     other.import_build(&code)?;
-    assert_eq!(doc(&other)?, doc(&state)?);
+    assert_eq!(*doc(&other)?, expected_export(&state)?);
     Ok(())
 }
 
@@ -506,6 +516,6 @@ fn exported_xml_round_trips_stat_set_indexes() -> TestResult {
         exported.contains("<StatSetIndex grantedEffect=\"BloodHuntPlayer\" index=\"2\"/>"),
         "{exported}"
     );
-    assert_eq!(BuildDocument::parse(&exported)?, *doc(&state)?);
+    assert_eq!(BuildDocument::parse(&exported)?, expected_export(&state)?);
     Ok(())
 }

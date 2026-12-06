@@ -6,8 +6,10 @@ pub mod codec;
 pub mod item_variant;
 pub mod mod_db;
 pub mod tree_annotations;
+pub mod tree_url;
 
 pub use breakdown::{BreakdownComponent, BreakdownUnit, FullDpsSkillRow};
+pub use tree_url::{DecodedTreeUrl, TreeUrlError, decode_tree_url, encode_tree_url};
 
 use std::fmt;
 use std::str::FromStr;

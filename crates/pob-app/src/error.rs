@@ -5,6 +5,7 @@ use std::fmt;
 use pob_core::Game;
 use pob_core::build_xml::BuildXmlError;
 use pob_core::codec::CodecError;
+use pob_core::tree_url::TreeUrlError;
 
 /// Reason an application operation failed.
 #[derive(Debug)]
@@ -13,6 +14,8 @@ pub enum AppError {
     ShareCode(CodecError),
     /// The build XML cannot be parsed.
     BuildXml(BuildXmlError),
+    /// A passive skill tree URL cannot be encoded or decoded.
+    TreeUrl(TreeUrlError),
     /// A game data file cannot be loaded.
     Bundle(String),
     /// No game bundle is loaded for the game of the build.
@@ -41,6 +44,7 @@ impl fmt::Display for AppError {
         match self {
             Self::ShareCode(err) => write!(f, "invalid share code: {err}"),
             Self::BuildXml(err) => write!(f, "invalid build XML: {err}"),
+            Self::TreeUrl(err) => write!(f, "invalid passive tree URL: {err}"),
             Self::Bundle(message) => write!(f, "cannot load game data: {message}"),
             Self::BundleNotLoaded(game) => write!(f, "no game data loaded for {game}"),
             Self::GameMismatch { build, bundle } => {
@@ -63,6 +67,7 @@ impl std::error::Error for AppError {
         match self {
             Self::ShareCode(err) => Some(err),
             Self::BuildXml(err) => Some(err),
+            Self::TreeUrl(err) => Some(err),
             _ => None,
         }
     }
@@ -71,5 +76,11 @@ impl std::error::Error for AppError {
 impl From<BuildXmlError> for AppError {
     fn from(err: BuildXmlError) -> Self {
         Self::BuildXml(err)
+    }
+}
+
+impl From<TreeUrlError> for AppError {
+    fn from(err: TreeUrlError) -> Self {
+        Self::TreeUrl(err)
     }
 }

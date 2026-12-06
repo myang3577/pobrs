@@ -6,7 +6,7 @@ use pob_core::codec::encode_share_code;
 
 use super::AppState;
 use super::gems::GemPick;
-use crate::export::build_to_xml;
+use crate::export::{build_to_xml, prepared_export_document};
 use crate::{AppError, GameBundle};
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
@@ -428,13 +428,16 @@ impl AppState {
         })
     }
 
-    /// Writes the active build as `PoB` XML. `BuildDocument::parse` reads it back.
+    /// Writes the active build as `PoB` XML with refreshed `<Spec><URL>` links and `<PlayerStat>`
+    /// entries. `BuildDocument::parse` reads it back.
     ///
     /// # Errors
     ///
     /// Returns an error if no build is imported.
     pub fn export_build_xml(&self) -> Result<String, AppError> {
-        Ok(build_to_xml(self.active_build_ref()?))
+        let doc = self.active_build_ref()?;
+        let export_doc = prepared_export_document(doc, self.bundle(doc.game));
+        Ok(build_to_xml(&export_doc))
     }
 
     /// Writes the active build as a `PoB` share code.
