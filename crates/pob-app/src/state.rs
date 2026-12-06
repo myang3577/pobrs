@@ -392,6 +392,17 @@ impl AppState {
         });
     }
 
+    /// Returns the stored calculation of the active build when it matches the current state.
+    #[must_use]
+    pub fn cached_active_output(&self) -> Option<UnifiedCalcOutput> {
+        self.active_output
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .filter(|cached| self.is_current(cached.build_generation, cached.revision))
+            .map(|cached| cached.output.clone())
+    }
+
     /// Calculates the active build. Returns the stored calculation when the build did not change
     /// after it. `None` when the game data of the build is not loaded.
     ///
@@ -405,14 +416,7 @@ impl AppState {
         let Some(bundle) = self.bundle(doc.game) else {
             return Ok(None);
         };
-        let cached = self
-            .active_output
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            .filter(|cached| self.is_current(cached.build_generation, cached.revision))
-            .map(|cached| cached.output.clone());
-        if let Some(output) = cached {
+        if let Some(output) = self.cached_active_output() {
             return Ok(Some(output));
         }
         let output = evaluate_build(doc, bundle)?;

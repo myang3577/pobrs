@@ -245,3 +245,34 @@ fn rejects_comparing_builds_of_different_games() -> TestResult {
     assert!(matches!(result, Err(AppError::InvalidInput(_))));
     Ok(())
 }
+
+#[test]
+fn compare_with_document_populates_and_reuses_cached_active_output() -> TestResult {
+    let mut state = AppState::new();
+    state.import_build(&loadout_xml(Game::Poe1))?;
+    state.load_bundle(bundle(Game::Poe1)?);
+    assert!(
+        state.cached_active_output().is_none(),
+        "loading game data after import leaves active output uncached"
+    );
+
+    let mut target = doc(&state)?.clone();
+    target.active_spec = 2;
+    let target_eval = evaluate_build(&target, &bundle(Game::Poe1)?)?;
+
+    let structural = state.compare_with_document(&target, None)?;
+    assert_eq!(structural.stats, [] as [pob_core::compare::StatDelta; 0]);
+    assert!(
+        state.cached_active_output().is_none(),
+        "structural diff does not trigger active build evaluation"
+    );
+
+    let first = state.compare_with_document(&target, Some(&target_eval))?;
+    assert!(
+        state.cached_active_output().is_some(),
+        "stat diff caches active output via evaluate_active_build"
+    );
+    let second = state.compare_with_document(&target, Some(&target_eval))?;
+    assert_eq!(first, second);
+    Ok(())
+}

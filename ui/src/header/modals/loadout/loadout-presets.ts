@@ -21,12 +21,15 @@ interface LoadoutPreset extends LoadoutSets {
 type LoadoutKey = keyof LoadoutSets;
 
 const LOADOUT_KEYS: readonly LoadoutKey[] = ["tree_spec", "item_set", "skill_set", "config_set"];
-
+const MIN_SET_ID = 1;
 const STORAGE_PREFIX = "pobrs.loadoutPresets";
 
-/** Storage key of the presets of a build: one list per game and saved build name. */
+/** Storage key of the presets of a build, separating saved names from unsaved builds. */
 function presetStorageKey(build: BuildView): string {
-  return `${STORAGE_PREFIX}.${build.game}.${build.active_build_name ?? "Untitled"}`;
+  if (build.active_build_name === null) {
+    return `${STORAGE_PREFIX}.${build.game}.unsaved`;
+  }
+  return `${STORAGE_PREFIX}.${build.game}.saved.${build.active_build_name}`;
 }
 
 function activeSets(build: BuildView): LoadoutSets {
@@ -35,6 +38,16 @@ function activeSets(build: BuildView): LoadoutSets {
     item_set: build.active_item_set,
     skill_set: build.active_skill_set,
     tree_spec: build.active_spec,
+  };
+}
+
+/** Strips any extra fields (such as a preset `name`) down to the four set IDs. */
+function pickSets(sets: LoadoutSets): LoadoutSets {
+  return {
+    config_set: sets.config_set,
+    item_set: sets.item_set,
+    skill_set: sets.skill_set,
+    tree_spec: sets.tree_spec,
   };
 }
 
@@ -47,6 +60,23 @@ function setsOf(build: BuildView, key: LoadoutKey): BuildView["tree_specs"] {
     tree_spec: build.tree_specs,
   };
   return lists[key];
+}
+
+/** Replaces any set ID in `draft` that no longer exists in `build` with the active set ID. */
+function reconcileDraft(build: BuildView, draft: LoadoutSets): LoadoutSets {
+  const active = activeSets(build);
+  function clamp(key: LoadoutKey): number {
+    if (setsOf(build, key).some((set) => set.id === draft[key])) {
+      return draft[key];
+    }
+    return active[key];
+  }
+  return {
+    config_set: clamp("config_set"),
+    item_set: clamp("item_set"),
+    skill_set: clamp("skill_set"),
+    tree_spec: clamp("tree_spec"),
+  };
 }
 
 /** Whether every set of the preset exists in the build. */
@@ -75,24 +105,45 @@ function changesAnything(selection: LoadoutSelection): boolean {
   return LOADOUT_KEYS.some((key) => selection[key] !== null);
 }
 
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= MIN_SET_ID;
+}
+
 function isPreset(value: unknown): value is LoadoutPreset {
   if (typeof value !== "object" || value === null) {
     return false;
   }
+  const name: unknown = Reflect.get(value, "name");
   return (
-    typeof Reflect.get(value, "name") === "string" &&
-    LOADOUT_KEYS.every((key) => Number.isInteger(Reflect.get(value, key)))
+    typeof name === "string" &&
+    name.trim() !== "" &&
+    LOADOUT_KEYS.every((key) => isPositiveInt(Reflect.get(value, key)))
   );
 }
 
-/** The saved presets. Storage that fails or holds malformed data reads as no presets. */
+function deduplicatePresets(entries: readonly unknown[]): readonly LoadoutPreset[] {
+  const seen = new Set<string>();
+  const valid: LoadoutPreset[] = [];
+  for (const entry of entries) {
+    if (isPreset(entry)) {
+      const trimmed = entry.name.trim();
+      if (!seen.has(trimmed)) {
+        seen.add(trimmed);
+        valid.push({ ...pickSets(entry), name: trimmed });
+      }
+    }
+  }
+  return valid;
+}
+
+/** The saved presets. Malformed entries are dropped and duplicate names keep the first entry. */
 function readPresets(key: string): readonly LoadoutPreset[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     if (!Array.isArray(parsed)) {
       return [];
     }
-    return parsed.filter((entry): entry is LoadoutPreset => isPreset(entry));
+    return deduplicatePresets(parsed);
   } catch {
     return [];
   }
@@ -120,12 +171,13 @@ interface LoadoutPresets {
   readonly remove: (name: string) => boolean;
 }
 
-/** The presets stored under `key`. A change of `key` reads the presets of the other build. */
+/** The presets stored under `key`. A change of `key` reads the presets of the other build once. */
 function useLoadoutPresets(key: string): LoadoutPresets {
   const [stored, setStored] = useState<StoredPresets>(() => ({ key, presets: readPresets(key) }));
   let { presets } = stored;
   if (stored.key !== key) {
     presets = readPresets(key);
+    setStored({ key, presets });
   }
   function store(next: readonly LoadoutPreset[]): boolean {
     if (!writePresets(key, next)) {
@@ -137,12 +189,18 @@ function useLoadoutPresets(key: string): LoadoutPresets {
   return {
     presets,
     remove: (name) => store(presets.filter((preset) => preset.name !== name)),
-    save: (name, sets) =>
-      store(
-        [...presets.filter((preset) => preset.name !== name), { ...sets, name }].toSorted(
-          (left, right) => left.name.localeCompare(right.name),
-        ),
-      ),
+    save: (name, sets) => {
+      const trimmed = name.trim();
+      if (trimmed === "") {
+        return false;
+      }
+      return store(
+        [
+          ...presets.filter((preset) => preset.name !== trimmed),
+          { ...pickSets(sets), name: trimmed },
+        ].toSorted((left, right) => left.name.localeCompare(right.name)),
+      );
+    },
   };
 }
 
@@ -150,8 +208,10 @@ export {
   LOADOUT_KEYS,
   activeSets,
   changesAnything,
+  pickSets,
   presetFits,
   presetStorageKey,
+  reconcileDraft,
   selectionTo,
   setsOf,
   useLoadoutPresets,

@@ -10,6 +10,18 @@
 
 import type { BuildView, DiffKind, ItemDiffSummary, ItemSlotDiff } from "../../types";
 
+const NAMED_RARITIES: ReadonlySet<string> = new Set(["RARE", "RELIC", "UNIQUE"]);
+const ITEM_SEPARATOR = "--------";
+const HEADER_KEY_RE = /^[A-Za-z0-9 ()]+$/u;
+
+/** Codepoint order matching Rust `BTreeSet` / `sort_unstable`. */
+function compareCodepoints(left: string, right: string): number {
+  if (left < right) {
+    return -1;
+  }
+  return left > right ? 1 : 0;
+}
+
 /** The kind of an entry in the base, the target, or both. `undefined` when in neither. */
 function kindOf(inBase: boolean, inTarget: boolean): DiffKind | undefined {
   if (inBase && inTarget) {
@@ -21,9 +33,9 @@ function kindOf(inBase: boolean, inTarget: boolean): DiffKind | undefined {
   return inTarget ? "added" : undefined;
 }
 
-/** The keys of both sides, sorted. */
+/** The keys of both sides, sorted in codepoint lexicographic order. */
 function sortedUnion(base: Iterable<string>, target: Iterable<string>): readonly string[] {
-  return [...new Set([...base, ...target])].toSorted((left, right) => left.localeCompare(right));
+  return [...new Set([...base, ...target])].toSorted(compareCodepoints);
 }
 
 /** An item in a slot, with its text for the change check. */
@@ -49,6 +61,53 @@ function slotItems(build: BuildView): ReadonlyMap<string, SlotItem> {
   return slots;
 }
 
+function isItemHeaderOrSeparator(line: string): boolean {
+  if (line === ITEM_SEPARATOR || line.startsWith("{")) {
+    return true;
+  }
+  const colon = line.indexOf(":");
+  return colon > 0 && HEADER_KEY_RE.test(line.slice(0, colon));
+}
+
+function parseHeaderLines(lines: readonly string[]): {
+  readonly rarity: string | null;
+  readonly bodyStart: number;
+} {
+  let index = 0;
+  let rarity: string | null = null;
+  const firstLine = lines[index];
+  if (firstLine?.startsWith("Rarity:") === true) {
+    rarity = firstLine.slice("Rarity:".length).trim().toUpperCase();
+    index += 1;
+  }
+  while (lines[index] === ITEM_SEPARATOR) {
+    index += 1;
+  }
+  return { bodyStart: index, rarity };
+}
+
+function resolveBaseName(candidate: string | undefined, name: string | null): string | null {
+  return candidate !== undefined && !isItemHeaderOrSeparator(candidate) ? candidate : name;
+}
+
+function itemIdentity(raw: string): {
+  readonly rarity: string | null;
+  readonly name: string | null;
+  readonly baseName: string | null;
+} {
+  const rawLines = raw.split(/\r?\n/u).map((line) => line.trim());
+  const unidentified = rawLines.includes("Unidentified");
+  const lines = rawLines.filter((line) => line !== "" && !line.startsWith("Item Class:"));
+  const { bodyStart, rarity } = parseHeaderLines(lines);
+  const name = lines[bodyStart] ?? null;
+  const hasBaseLine = !unidentified && rarity !== null && NAMED_RARITIES.has(rarity);
+  return {
+    baseName: resolveBaseName(hasBaseLine ? lines[bodyStart + 1] : undefined, name),
+    name,
+    rarity,
+  };
+}
+
 function itemSummary(
   item: SlotItem | undefined,
   other: SlotItem | undefined,
@@ -56,14 +115,13 @@ function itemSummary(
   if (item === undefined) {
     return null;
   }
-  const lines = item.raw.split("\n").map((line) => line.trim());
-  const rarity = lines[0]?.replace(/^Rarity: /u, "") ?? null;
+  const { rarity, name, baseName } = itemIdentity(item.raw);
   return {
-    base_name: lines[2] ?? null,
+    base_name: baseName,
     item_id: item.id,
-    name: item.title,
+    name,
     rarity,
-    raw_text_changed: other !== undefined && other.raw !== item.raw,
+    raw_text_changed: item.raw !== other?.raw,
   };
 }
 

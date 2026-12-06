@@ -63,9 +63,13 @@ function flagText(value: boolean | null): string {
   return "No";
 }
 
-function itemMarkers(summary: ItemDiffSummary, active: boolean | null): readonly string[] {
+function itemMarkers(
+  summary: ItemDiffSummary,
+  active: boolean | null,
+  showModified: boolean,
+): readonly string[] {
   const markers: string[] = [];
-  if (summary.raw_text_changed) {
+  if (showModified && summary.raw_text_changed) {
     markers.push("modified");
   }
   if (active === false) {
@@ -75,12 +79,16 @@ function itemMarkers(summary: ItemDiffSummary, active: boolean | null): readonly
 }
 
 /** Item name, or its base, with markers for changed item text or an inactive slot. */
-function itemText(summary: ItemDiffSummary | null, active: boolean | null): string {
+function itemText(
+  summary: ItemDiffSummary | null,
+  active: boolean | null,
+  showModified: boolean,
+): string {
   if (summary === null) {
     return MISSING;
   }
   const title = summary.name ?? summary.base_name ?? `Item ${summary.item_id}`;
-  const markers = itemMarkers(summary, active);
+  const markers = itemMarkers(summary, active, showModified);
   if (markers.length === 0) {
     return title;
   }
@@ -89,6 +97,7 @@ function itemText(summary: ItemDiffSummary | null, active: boolean | null): stri
 
 /** A table of diff rows. `kind` colors a row. */
 interface DiffTableData {
+  readonly emptyMessage: string;
   readonly label: string;
   readonly headers: readonly string[];
   readonly rows: readonly {
@@ -100,7 +109,8 @@ interface DiffTableData {
 
 function statsTable(diff: BuildDiff, name: string): DiffTableData {
   return {
-    headers: ["Stat", "Current", name, "Change", "%"],
+    emptyMessage: "No stat differences",
+    headers: ["Stat", "Current", name, "Change (Saved − Current)", "%"],
     label: "Stat differences",
     rows: diff.stats.map((stat) => ({
       cells: [
@@ -118,14 +128,15 @@ function statsTable(diff: BuildDiff, name: string): DiffTableData {
 
 function itemsTable(diff: BuildDiff, name: string): DiffTableData {
   return {
+    emptyMessage: "No structural differences",
     headers: ["Slot", "Change", "Current", name],
     label: "Item differences",
     rows: diff.items.map((item) => ({
       cells: [
         item.slot,
         KIND_LABELS[item.kind],
-        itemText(item.base_summary, item.base_active),
-        itemText(item.target_summary, item.target_active),
+        itemText(item.base_summary, item.base_active, false),
+        itemText(item.target_summary, item.target_active, item.kind === "changed"),
       ],
       key: item.slot,
       kind: item.kind,
@@ -135,6 +146,7 @@ function itemsTable(diff: BuildDiff, name: string): DiffTableData {
 
 function configTable(diff: BuildDiff, name: string): DiffTableData {
   return {
+    emptyMessage: "No structural differences",
     headers: ["Option", "Change", "Current", name],
     label: "Config differences",
     rows: diff.config.map((input) => ({

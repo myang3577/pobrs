@@ -97,17 +97,43 @@ impl DesktopState {
     }
 
     /// Compares the active build, as the base, with a saved build, as the target. It does not
-    /// modify the active build, history, or dirty state. The saved build is read, parsed, and
-    /// calculated outside the state lock.
+    /// modify the active build, history, or dirty state. Both builds are evaluated and compared
+    /// outside the state lock, reusing any cached calculation of the active build.
     pub(crate) fn compare_saved_build(&self, name: &str) -> Result<BuildDiff, String> {
         if self.lock()?.active_build().is_none() {
             return Err(AppError::NoActiveBuild.to_string());
         }
-        let (doc, bundle) = self.saved_build_with_bundle(name.trim())?;
-        let output = evaluate_build(&doc, &bundle).map_err(|err| err.to_string())?;
-        self.lock()?
-            .compare_with_document(&doc, Some(&output))
-            .map_err(|err| err.to_string())
+        let name = name.trim();
+        let xml = self.builds.load(name).map_err(|err| err.to_string())?;
+        let target_doc = import_build_input(&xml).map_err(|err| err.to_string())?;
+        let (base_doc, cached_base_output, bundle) = {
+            let state = self.lock()?;
+            let base_doc = state
+                .active_build()
+                .cloned()
+                .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
+            if target_doc.game != base_doc.game {
+                return Err(format!(
+                    "{name} is a {} build. Switch game to compare.",
+                    game_label(target_doc.game)
+                ));
+            }
+            let bundle = state.bundle_shared(target_doc.game).ok_or_else(|| {
+                format!("load {} game data to compare", game_label(target_doc.game))
+            })?;
+            (base_doc, state.cached_active_output(), bundle)
+        };
+        let target_output = evaluate_build(&target_doc, &bundle).map_err(|err| err.to_string())?;
+        let base_output = match cached_base_output {
+            Some(output) => output,
+            None => evaluate_build(&base_doc, &bundle).map_err(|err| err.to_string())?,
+        };
+        Ok(pob_core::compare::compare_builds(
+            &base_doc,
+            &target_doc,
+            Some(&base_output.stats),
+            Some(&target_output.stats),
+        ))
     }
 
     /// Deletes a saved build. Returns the names of the remaining saved builds.
