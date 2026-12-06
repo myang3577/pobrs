@@ -191,6 +191,18 @@ impl RuneScaling {
         lines
     }
 
+    /// Scale applied to parsed percent-of-stat rune modifiers.
+    pub(super) fn mod_scale(&self, line: &ModLine) -> f64 {
+        if line.has(LineFlag::Rune)
+            && !line.has(LineFlag::Unscalable)
+            && is_percent_of_stat(&line.line)
+        {
+            1.0 + self.effects.modifier(line.augment_kind.as_deref())
+        } else {
+            1.0
+        }
+    }
+
     /// Text of one line. Rune lines scale with the effect of socketed items of their type.
     /// Lines of the form `equal to N% of <stat>` keep their percentage: upstream scales the mod
     /// value of one, not the percentage in the stat tag (`ModStore.lua:82`).

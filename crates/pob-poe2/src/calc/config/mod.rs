@@ -89,13 +89,16 @@ impl ConfigView {
                 }
             }
         }
-        // A count option without an input applies its non-zero placeholder (`ConfigTab.lua:1186`).
+        // A zero or missing count input applies its non-zero placeholder (`ConfigTab.lua:1186`).
         for input in set.into_iter().flat_map(|set| &set.placeholders) {
             if let ConfigInput::Number { name, value } = input
                 && name.starts_with("multiplier")
                 && *value != 0.0
             {
-                view.numbers.entry(name.clone()).or_insert(*value);
+                let entry = view.numbers.entry(name.clone()).or_insert(*value);
+                if *entry == 0.0 {
+                    *entry = *value;
+                }
             }
         }
         if let Some(text) = set.and_then(ConfigSet::effective_custom_mods) {

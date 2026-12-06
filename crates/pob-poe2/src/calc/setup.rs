@@ -277,7 +277,17 @@ fn count_motes(def: &GemDef, motes: &mut [u32; 3]) {
 /// (`CalcPerform.lua:1399-1407`).
 fn fired_skill_types(doc: &BuildDocument, data: &GameDataBundle) -> [f64; 2] {
     let mut kinds: [BTreeSet<&str>; 2] = [BTreeSet::new(), BTreeSet::new()];
-    for group in skill::active_groups(doc) {
+    let Some(set) = skill::active_skill_set(doc) else {
+        return [0.0; 2];
+    };
+    let main_idx = usize::try_from(doc.meta.main_socket_group)
+        .ok()
+        .and_then(|v| v.checked_sub(1));
+    let active = skill::active_groups(doc);
+    for (idx, group) in set.groups.iter().enumerate() {
+        if Some(idx) != main_idx && !active.iter().any(|g| std::ptr::eq(*g, group)) {
+            continue;
+        }
         for entry in skill::group_active_skills(group, data) {
             for (set, kind) in kinds.iter_mut().zip(["CrossbowAmmoSkill", "Grenade"]) {
                 if entry.skill.skill_types.iter().any(|t| t == kind) {

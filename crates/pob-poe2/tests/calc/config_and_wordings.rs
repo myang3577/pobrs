@@ -177,13 +177,14 @@ fn sigil_of_power_stages_default_to_one_and_keep_an_explicit_zero() -> Result<()
 fn grenade_hit(config: &str) -> Result<f64, String> {
     let mut skill = fire_spell("GrenadeSpell", 100.0, 100.0);
     skill["skill_types"] = json!(["Spell", "Damage", "Fire", "Grenade"]);
-    let out = eval_build(
-        &json!([skill]),
-        &json!([]),
-        "",
-        &gem_slot("GrenadeSpell", false),
-        config,
-    )?;
+    let mut other = fire_spell("OtherGrenade", 100.0, 100.0);
+    other["skill_types"] = json!(["Spell", "Damage", "Fire", "Grenade"]);
+    let groups = format!(
+        "{}{}",
+        gem_slot("GrenadeSpell", false),
+        gem_slot("OtherGrenade", false)
+    );
+    let out = eval_build(&json!([skill, other]), &json!([]), "", &groups, config)?;
     num(&out, "AverageHit")
 }
 
@@ -193,13 +194,63 @@ fn extra_damage_per_grenade_type_uses_the_placeholder_count_and_the_grenade_type
     let line = "Gain 100% of Damage as Extra Fire Damage for every different Grenade fired in the past 8 seconds";
     let custom = format!(r#"<Input name="customMods" string="{line}"/>"#);
     let plain = grenade_hit("")?;
-    // Without a count input, the placeholder of one applies. One grenade skill limits it to one.
-    let placeholder = r#"<Placeholder name="multiplierDifferentGrenadeFired" number="3"/>"#;
+    // The placeholder applies when no input exists.
+    let placeholder = r#"<Placeholder name="multiplierDifferentGrenadeFired" number="1"/>"#;
     let gained = grenade_hit(&format!("{custom}{placeholder}"))?;
     assert!((gained / plain - 2.0).abs() < 1e-9, "{plain} vs {gained}");
     // An input takes precedence over the placeholder.
-    let input = r#"<Input name="multiplierDifferentGrenadeFired" number="1"/>"#;
+    let input = r#"<Input name="multiplierDifferentGrenadeFired" number="2"/>"#;
     let given = grenade_hit(&format!("{custom}{placeholder}{input}"))?;
-    assert!((given / plain - 2.0).abs() < 1e-9, "{plain} vs {given}");
+    assert!((given / plain - 3.0).abs() < 1e-9, "{plain} vs {given}");
+    let zero = r#"<Input name="multiplierDifferentGrenadeFired" number="0"/>"#;
+    let fallback = grenade_hit(&format!("{custom}{placeholder}{zero}"))?;
+    assert!((fallback - gained).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn disabled_main_group_counts_fired_skill_types() -> Result<(), String> {
+    for (kind, line, input) in [
+        (
+            "Grenade",
+            "Gain 100% of Damage as Extra Fire Damage for every different Grenade fired in the past 8 seconds",
+            "multiplierDifferentGrenadeFired",
+        ),
+        (
+            "CrossbowAmmoSkill",
+            "Gain 100% of Damage as Extra Fire Damage for each type of ammunition fired in the past 8 seconds",
+            "multiplierDifferentAmmoFired",
+        ),
+    ] {
+        let mut skill = fire_spell("FiredSpell", 100.0, 100.0);
+        skill["skill_types"] = json!(["Spell", "Damage", "Fire", kind]);
+        let config = format!(
+            r#"<Input name="customMods" string="{line}"/><Input name="{input}" number="1"/>"#
+        );
+        let calc = |enabled: bool| -> Result<f64, String> {
+            let group = gem_slot("FiredSpell", false).replacen(
+                "enabled=\"true\"",
+                &format!("enabled=\"{enabled}\""),
+                1,
+            );
+            let out = eval_build(&json!([skill]), &json!([]), "", &group, &config)?;
+            num(&out, "AverageHit")
+        };
+        let enabled = calc(true)?;
+        let disabled = calc(false)?;
+        assert!(enabled > 50.0, "{kind}: {enabled}");
+        assert!(
+            (enabled - disabled).abs() < 1e-9,
+            "{kind}: {enabled} vs {disabled}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn mana_regeneration_increases_apply_to_rage_regeneration() -> Result<(), String> {
+    let config = r#"<Input name="customMods" string="Increases and Reductions to Mana Regeneration Rate also apply to Rage Regeneration Rate&#10;123% increased Mana Regeneration Rate"/>"#;
+    let out = eval_build(&json!([]), &json!([]), "", "", config)?;
+    assert_eq!(num(&out, "RageRegenInc")?, 123.0);
     Ok(())
 }

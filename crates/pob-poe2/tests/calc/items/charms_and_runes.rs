@@ -189,20 +189,25 @@ fn percent_of_stat_rune_lines_keep_their_percentage() -> Result<(), String> {
             "Gain additional Stun Threshold equal to 10% of maximum Energy Shield"
         ] }]
     });
-    let threshold = |rune_lines: &str, runes: &str| -> Result<(f64, f64), String> {
+    let threshold = |rune_lines: &str, runes: &str, effect: &str| -> Result<(f64, f64), String> {
         let item = wand_text(
             runes,
             &format!("{rune_lines}+100 to maximum Energy Shield\n"),
         );
+        let item = item.replace("100% increased effect of Socketed Runes", effect);
         let out = eval_wand_with(&item, std::slice::from_ref(&stone))?;
         Ok((num(&out, "StunThreshold")?, num(&out, "EnergyShield")?))
     };
-    let (without, _) = threshold("", "")?;
+    let (without, _) = threshold("", "", "200% increased effect of Socketed Runes")?;
     let line =
         "{enchant}{rune}Gain additional Stun Threshold equal to 10% of maximum Energy Shield\n";
-    let (with, energy_shield) = threshold(line, "Rune: Test Stone Rune\n")?;
-    // The 100% effect of socketed runes scales the mod value of one, not the percentage.
+    let (with, energy_shield) = threshold(
+        line,
+        "Rune: Test Stone Rune\n",
+        "200% increased effect of Socketed Runes",
+    )?;
+    // The 200% effect scales the mod value of one to three.
     assert!(energy_shield > 0.0);
-    assert!(((with - without) / energy_shield - 0.1).abs() < 1e-9);
+    assert!(((with - without) / energy_shield - 0.3).abs() < 1e-9);
     Ok(())
 }
