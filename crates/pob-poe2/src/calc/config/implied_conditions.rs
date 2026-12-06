@@ -43,6 +43,7 @@ const IMPLIED: &[(&str, &[&str])] = &[
     (
         "UsedDashRecently",
         &[
+            "CastDashRecently",
             "UsedTravelSkillRecently",
             "UsedMovementSkillRecently",
             "UsedSkillRecently",
@@ -64,9 +65,21 @@ pub(super) fn implied_conditions(name: &str) -> &'static [&'static str] {
         .map_or(&[], |(_, implied)| implied)
 }
 
+/// Enemy conditions that the checkbox `conditionEnemy<name>` sets besides its own.
+pub(super) fn enemy_implied_conditions(name: &str) -> &'static [&'static str] {
+    match name {
+        "Shocked" => &["ShockedConfig"],
+        "Electrocuted" | "Frozen" | "Pinned" => &["Immobilised"],
+        "HeavyStunned" => &["Stunned", "Immobilised"],
+        "OnShockedGround" => &["Shocked"],
+        "Ignited" => &["Burning"],
+        _ => &[],
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::implied_conditions;
+    use super::{enemy_implied_conditions, implied_conditions};
 
     #[test]
     fn crit_recently_implies_the_skill_and_eight_second_conditions() {
@@ -75,5 +88,20 @@ mod tests {
             ["SkillCritRecently", "CritInPast8Sec"]
         );
         assert_eq!(implied_conditions("Unrelated").first(), None);
+    }
+
+    #[test]
+    fn dash_checkbox_implies_the_cast_dash_condition() {
+        assert!(implied_conditions("UsedDashRecently").contains(&"CastDashRecently"));
+    }
+
+    #[test]
+    fn enemy_immobilising_conditions_imply_immobilised() {
+        assert_eq!(
+            enemy_implied_conditions("HeavyStunned"),
+            ["Stunned", "Immobilised"]
+        );
+        assert_eq!(enemy_implied_conditions("Pinned"), ["Immobilised"]);
+        assert_eq!(enemy_implied_conditions("Frozen"), ["Immobilised"]);
     }
 }

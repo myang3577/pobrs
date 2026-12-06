@@ -124,6 +124,7 @@ fn make_skill(
             ..SkillLevelDef::default()
         }],
         quality_stats,
+        alt_quality_stats: Vec::new(),
         stat_sets,
         base_mods: Vec::new(),
         plus_version_of: None,

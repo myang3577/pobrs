@@ -436,6 +436,7 @@ local function encode_skill(id, skill)
 		{ "exclude_skill_types", skill_type_list(skill.excludeSkillTypes) },
 		{ "levels", encode_levels(skill.levels or {}, encode_skill_level) },
 		{ "quality_stats", array(skill.qualityStats or {}, encode_quality_stat) },
+		{ "alt_quality_stats", array(skill.altQualityStats or {}, encode_quality_stat) },
 		{ "stat_sets", encode_stat_sets(skill) },
 		{ "base_mods", base_mods_json(skill) },
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },

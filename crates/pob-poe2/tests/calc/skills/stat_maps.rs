@@ -205,6 +205,7 @@ fn active_skill(
         exclude_skill_types: Vec::new(),
         levels,
         quality_stats: Vec::new(),
+        alt_quality_stats: Vec::new(),
         stat_sets,
         base_mods: Vec::new(),
         plus_version_of: None,

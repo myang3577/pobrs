@@ -15,6 +15,9 @@ const SKILLS: &str = r#"{
        {"stat": "base_skill_area_of_effect_+%", "per_quality": 2.5, "stat_set_indexes": []},
        {"stat": "active_skill_base_radius_+", "per_quality": 0.2, "stat_set_indexes": [0, 1]}
      ],
+     "alt_quality_stats": [
+       {"stat": "skill_detonation_time_+%", "per_quality": -2, "stat_set_indexes": []}
+     ],
      "stat_sets": [{
        "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
        "stat_keys": ["armour_stat", "flag_stat"], "constant_stats": [],
@@ -62,6 +65,25 @@ fn loads_quality_stats() {
     assert!((skill.quality_stats[0].per_quality - 2.5).abs() < f64::EPSILON);
     assert_eq!(skill.quality_stats[0].stat_set_indexes, [] as [u32; 0]);
     assert_eq!(skill.quality_stats[1].stat_set_indexes, vec![0, 1]);
+}
+
+#[test]
+fn loads_alt_quality_stats_and_defaults_them_to_empty() {
+    let Ok(data) = load(SKILLS) else {
+        return;
+    };
+    let alt = data.skills.iter().find(|s| s.id == "Determination");
+    assert_eq!(
+        alt.map(|s| s.alt_quality_stats.len()),
+        Some(1),
+        "alt quality stats of the skill"
+    );
+    assert_eq!(
+        alt.map(|s| s.alt_quality_stats[0].stat.as_str()),
+        Some("skill_detonation_time_+%")
+    );
+    let plain = data.skills.iter().find(|s| s.id == "Plain");
+    assert_eq!(plain.map(|s| s.alt_quality_stats.len()), Some(0));
 }
 
 #[test]

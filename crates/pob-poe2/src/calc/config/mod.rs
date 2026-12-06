@@ -214,14 +214,8 @@ fn apply_enemy_conditions(env: &mut Env) {
         if !value {
             continue;
         }
-        let implied = match name.as_str() {
-            "Shocked" => Some("ShockedConfig"),
-            "Electrocuted" => Some("Immobilised"),
-            "OnShockedGround" => Some("Shocked"),
-            "Ignited" => Some("Burning"),
-            _ => None,
-        };
-        if let Some(cond) = implied {
+        let implied = implied_conditions::enemy_implied_conditions(&name);
+        for cond in implied {
             env.enemy_db.state.set_condition(cond, true);
         }
     }

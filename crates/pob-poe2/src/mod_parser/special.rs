@@ -108,6 +108,10 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Flags(&["CanUseBonded"]),
     ),
     (
+        "gem quality grants socketed skills an additional effect",
+        Special::Flags(&["GemlingQuality"]),
+    ),
+    (
         "maximum life becomes 1, immune to chaos damage",
         Special::MoreAndFlags(&[("ChaosDamageTaken", -100.0)], &["ChaosInoculation"]),
     ),
