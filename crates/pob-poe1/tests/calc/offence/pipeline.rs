@@ -363,3 +363,117 @@ fn energy_shield_protects_mana_flag_on_gemless_builds() -> TestResult {
     assert_eq!(with_eb.flags.get("EnergyShieldProtectsMana"), Some(&true));
     Ok(())
 }
+
+#[test]
+fn iron_will_with_crown_of_eyes_does_not_double_dip_strength_melee_damage() -> TestResult {
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Iron Will",
+            "keystone",
+            &["Strength's Damage bonus applies to all Spell Damage as well"],
+        ),
+        Node(
+            3,
+            "Crown of Eyes",
+            "notable",
+            &["Attacks have 150% Arcane Might"],
+        ),
+        Node(4, "Strength Only", "notable", &["+68 to Strength"]),
+    ];
+    let gear = sword();
+    let base = run_with_constants(
+        &Spec {
+            nodes: &[4],
+            gear: &gear,
+            skill: true,
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    // 100 Str = +20% melee phys. With Iron Will + 150% Arcane Might: 30% (not 20% + 30%).
+    let combined = run_with_constants(
+        &Spec {
+            nodes: &[2, 3, 4],
+            gear: &gear,
+            skill: true,
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    assert_eq!(base.stat("Str"), 100.0);
+    assert_eq!(combined.stat("Str"), 100.0);
+    assert_ratio(
+        combined.stat("PhysicalHitAverage"),
+        base.stat("PhysicalHitAverage"),
+        1.30 / 1.20,
+    );
+    Ok(())
+}
+
+#[test]
+fn weapon_double_damage_to_chilled_enemies_applies_to_that_hand() -> TestResult {
+    let double_mod = "Attacks with this Weapon deal Double Damage to Chilled Enemies";
+    let main_only = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &[double_mod]),
+    }];
+    let chilled = r#"<Input name="conditionEnemyChilled" boolean="true"/>"#;
+    let unchilled = run_with_constants(
+        &Spec {
+            gear: &main_only,
+            skill: true,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    let vs_chilled = run_with_constants(
+        &Spec {
+            gear: &main_only,
+            skill: true,
+            config: &[chilled],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_ratio(
+        vs_chilled.stat("AverageDamage"),
+        unchilled.stat("AverageDamage"),
+        2.0,
+    );
+    // Placed on the off-hand weapon, it doubles off-hand hits (1.5x average across both hands).
+    let off_hand_only = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &[]),
+        },
+        Gear {
+            slot: "Weapon 2",
+            text: item("Rusted Sword", &[double_mod]),
+        },
+    ];
+    let dual_unchilled = run_with_constants(
+        &Spec {
+            gear: &off_hand_only,
+            skill: true,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    let dual_chilled = run_with_constants(
+        &Spec {
+            gear: &off_hand_only,
+            skill: true,
+            config: &[chilled],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_ratio(
+        dual_chilled.stat("AverageDamage"),
+        dual_unchilled.stat("AverageDamage"),
+        1.5,
+    );
+    Ok(())
+}

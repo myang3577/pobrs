@@ -11,7 +11,14 @@ pub(in crate::calc) fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
         _ => return mods,
     };
     mods.into_iter()
-        .map(|m| {
+        .map(|mut m| {
+            for tag in &mut m.tags {
+                if let ModTag::Condition { var, .. } = tag
+                    && var == "{Hand}Attack"
+                {
+                    condition.clone_into(var);
+                }
+            }
             let is_hand_accuracy = m.name == "Accuracy"
                 && m.flags.is_empty()
                 && m.keyword_flags.is_empty()

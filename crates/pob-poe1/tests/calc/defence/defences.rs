@@ -224,3 +224,25 @@ fn blood_magic_removes_mana() -> TestResult {
     assert_eq!(out.stat("Mana"), 0.0);
     Ok(())
 }
+
+#[test]
+fn against_you_attack_damage_mod_raises_enemy_physical_damage() -> TestResult {
+    let base = run_with_constants(&Spec::default(), &[START_NODE])?;
+    let mod_node = Node(
+        6,
+        "EnemyPhys",
+        "notable",
+        &["Adds 3 to 9 Physical Damage to Attacks against you"],
+    );
+    let boosted = run_with_constants(
+        &Spec {
+            nodes: &[6],
+            ..Spec::default()
+        },
+        &[START_NODE, mod_node],
+    )?;
+    let diff = boosted.stat("totalEnemyDamageIn") - base.stat("totalEnemyDamageIn");
+    assert!((diff - 6.0).abs() < 1e-6, "diff={diff}");
+    assert!(boosted.stat("PhysicalEnemyDamage") > base.stat("PhysicalEnemyDamage"));
+    Ok(())
+}

@@ -42,6 +42,8 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const TRAPPED: u32 = 33;
     /// Channelling skills.
     pub(in crate::mod_parser) const CHANNEL: u32 = 48;
+    /// Melee skills.
+    pub(in crate::mod_parser) const MELEE: u32 = 20;
     /// Melee single-target strike skills.
     pub(in crate::mod_parser) const MELEE_SINGLE_TARGET: u32 = 21;
     /// Vaal skills.

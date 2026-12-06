@@ -2,7 +2,7 @@
 //! power, loot, flask and tincture effects, reservation efficiency, passive tree increases,
 //! current ailment effects, and the enemy skill time.
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
@@ -271,7 +271,10 @@ pub(super) fn record_enemy_damage(
 
     let mut enemy_dmg = [0.0; 5];
     let mut total_enemy_in = 0.0;
-    let cfg = EvalConfig::default();
+    let cfg = EvalConfig {
+        keyword_flags: KeywordFlags::from_bits(!KeywordFlags::MATCH_ALL.bits()),
+        ..EvalConfig::default()
+    };
     let phys_raw = env.enemy.damage("Physical").unwrap_or(0.0)
         + (env
             .enemy_db

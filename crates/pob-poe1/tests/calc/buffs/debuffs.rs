@@ -18,7 +18,7 @@ fn enemy_consecrated_ground_scales_tree_and_active_flask_damage_taken() -> TestR
         "notable",
         &[
             "Consecrated Ground you create applies 15% increased Damage taken to Enemies",
-            "+25% Effect of Consecrated Ground you create",
+            "25% increased Effect of Consecrated Ground you create",
         ],
     );
     let gear = [

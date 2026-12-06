@@ -24,6 +24,8 @@ pub(in crate::calc) struct GlobalEffectMeta {
     pub(in crate::calc) stack_var: Option<String>,
     pub(in crate::calc) stack_limit: Option<f64>,
     pub(in crate::calc) stack_limit_var: Option<String>,
+    pub(in crate::calc) div: Option<f64>,
+    pub(in crate::calc) limit: Option<f64>,
 }
 
 impl GlobalEffectMeta {
@@ -55,6 +57,8 @@ impl GlobalEffectMeta {
             stack_var: str_field(tag, "effectStackVar"),
             stack_limit: f64_field(tag, "effectStackLimit"),
             stack_limit_var: str_field(tag, "effectStackLimitVar"),
+            div: f64_field(tag, "div"),
+            limit: f64_field(tag, "limit"),
         })
     }
 }

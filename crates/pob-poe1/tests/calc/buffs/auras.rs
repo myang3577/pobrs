@@ -274,3 +274,81 @@ fn evade_chance_uses_enemy_accuracy() -> TestResult {
     assert_eq!(out.stat("ProjectileEvadeChance"), 54.0);
     Ok(())
 }
+
+#[test]
+fn warcry_global_effect_scales_by_power_buff_effect_and_uptime() -> TestResult {
+    use serde_json::{Value, json};
+
+    use crate::calc::fixtures::{SkillSpec, add_skill, assert_close, eval_bundle, spell_group};
+
+    let mut bundle = crate::data()?;
+    let warcry = SkillSpec {
+        id: "EnduringCry",
+        is_support: false,
+        types: &["Buff", "Duration", "Warcry", "Cooldown"],
+        req: &[],
+        add: &[],
+        excl: &[],
+        stat_key: "enduring_regen",
+        vals: [2.0, 2.0],
+        mod_name: "LifeRegenPercent",
+        mod_type: "BASE",
+        mod_val: Value::Null,
+        kw_flags: 0,
+        tags: json!([{"type": "GlobalEffect", "effectType": "Warcry", "div": 5, "limit": 25}]),
+    };
+    add_skill(&mut bundle, &warcry)?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "EnduringCry")
+        .ok_or("missing warcry")?;
+    skill.name = "Enduring Cry".to_owned();
+    skill.levels[0].cooldown = Some(8.0);
+    skill.base_mods = serde_json::from_value(json!([{
+        "name": "SkillData", "mod_type": "LIST",
+        "value": {"key": "duration", "value": 4.0},
+        "flags": 0, "keyword_flags": 0, "tags": []
+    }]))?;
+
+    let buff_effect = Node(
+        7,
+        "WarcryBuff",
+        "notable",
+        &[
+            "30% increased Warcry Buff Effect",
+            "Warcries have infinite Power",
+        ],
+    );
+    let groups = spell_group("EnduringCry", 1);
+    let nodes = [START_NODE, buff_effect];
+
+    // Infinite power caps at limit 25 -> floor(25 / 5) = 5; uptime = 4 / 8 = 0.5;
+    // 2% * 5 * 1.30 * 0.5 = 6.5%.
+    let avg = eval_bundle(
+        &Spec {
+            nodes: &[7],
+            groups: &groups,
+            ..Spec::default()
+        },
+        &nodes,
+        &bundle,
+        true,
+    )?;
+    assert_close(avg.stat("LifeRegenPercent"), 6.5);
+
+    // With warcryMode="MAX", uptime is 1.0 -> 2% * 5 * 1.30 = 13.0%.
+    let max_hit = eval_bundle(
+        &Spec {
+            nodes: &[7],
+            groups: &groups,
+            config: &[r#"<Input name="warcryMode" string="MAX"/>"#],
+            ..Spec::default()
+        },
+        &nodes,
+        &bundle,
+        true,
+    )?;
+    assert_close(max_hit.stat("LifeRegenPercent"), 13.0);
+    Ok(())
+}

@@ -92,7 +92,4 @@ pub(in crate::mod_parser) const AURA_SPECIALS: &[(&str, Build)] = &[
         "consecrated ground created during effect applies #% increased damage taken to enemies",
         |c| consecrated_ground_damage_taken(c, vec![ModTag::condition("UsingFlask")]),
     ),
-    ("$% effect of consecrated ground you create", |c| {
-        vec![Mod::number("ConsecratedGroundEffect", ModType::Inc, num(c))]
-    }),
 ];

@@ -2,20 +2,21 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
 use super::debuffs::DebuffPass;
 use super::gems::buff_effect::{
-    TotemAuras, aura_scale, buff_scale, build_skill_buff_setup, is_synthetic_buff, skill_cfg,
+    ActiveSkillMeta, TotemAuras, aura_scale, buff_scale, build_skill_buff_setup, is_synthetic_buff,
+    skill_cfg, warcry_scale,
 };
 use super::gems::guardian::Guardian;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
-use crate::calc::modlib::{self, scale_mod_in_place, scale_value, skill_data_flag};
+use crate::calc::modlib::{scale_mod_with, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -24,8 +25,8 @@ fn condition_holds(skill_db: &ModDB<'_>, cfg: &EvalConfig, cond: Option<&str>) -
     cond.is_none_or(|name| skill_db.flag(&[&format!("Condition:{name}")], cfg))
 }
 
-fn scale_buff_mod(mut m: Mod, scale: f64) -> Mod {
-    scale_mod_in_place(&mut m, scale);
+fn scale_buff_mod(mut m: Mod, scale: f64, state: &StoreState) -> Mod {
+    scale_mod_with(&mut m, scale, state);
     m
 }
 
@@ -38,9 +39,7 @@ struct BuffPass {
     auras_self: BTreeSet<String>,
     guards: BTreeMap<String, Vec<Mod>>,
     guard_order: Vec<String>,
-    hex_doom_limit: Option<f64>,
-    minion_limits: BTreeMap<&'static str, f64>,
-    has_bonechill: bool,
+    skill_meta: ActiveSkillMeta,
     /// Buffs of the current skill that a support gem creates before the skill (`Buff:<name>`).
     support_buffs: BTreeSet<String>,
     ailment_sources: AilmentSources,
@@ -64,9 +63,7 @@ impl BuffPass {
             auras_self: BTreeSet::new(),
             guards: BTreeMap::new(),
             guard_order: Vec::new(),
-            hex_doom_limit: None,
-            minion_limits: BTreeMap::new(),
-            has_bonechill: false,
+            skill_meta: ActiveSkillMeta::default(),
             support_buffs: BTreeSet::new(),
             ailment_sources: AilmentSources::default(),
             curses: CursePass::default(),
@@ -78,6 +75,11 @@ impl BuffPass {
     }
 
     fn record_affected_by(&mut self, effect_type: &str, name: &str) {
+        if effect_type == "Warcry" {
+            let clean = name.replace(" Cry", "").replace("'s", "").replace(' ', "");
+            self.conditions.push(format!("AffectedBy{clean}"));
+            return;
+        }
         let clean = name.replace(' ', "");
         self.conditions.push(format!("AffectedBy{clean}"));
         if effect_type == "Aura" {
@@ -105,6 +107,7 @@ impl BuffPass {
     /// Scale of a buff modifier by the effect of the skill (`unscalable` modifiers keep 1).
     fn effect_scale(
         &self,
+        active: &GemEffect<'_>,
         player_db: &ModDB<'_>,
         skill_db: &ModDB<'_>,
         cfg: &EvalConfig,
@@ -115,12 +118,35 @@ impl BuffPass {
             1.0
         } else if meta.effect_type == "Aura" {
             aura_scale(skill_db, cfg)
+        } else if meta.effect_type == "Warcry" {
+            warcry_scale(player_db, skill_db, active, cfg, meta)
         } else {
             let from_support = self
                 .support_buffs
                 .contains(&format!("{}:{buff_name}", meta.effect_type));
             buff_scale(player_db, skill_db, cfg, buff_name, !from_support)
         }
+    }
+
+    fn blocked_for_player(
+        meta: &GlobalEffectMeta,
+        m: &Mod,
+        source: &str,
+        player_db: &ModDB<'_>,
+        skill_db: &ModDB<'_>,
+        cfg: &EvalConfig,
+    ) -> bool {
+        // Upstream checks `applyNotPlayer`/`buffNotPlayer` for Buff, Guard, and Warcry
+        // (`CalcPerform.lua:2417,2449,2489`); the Aura branch ignores them.
+        if matches!(meta.effect_type.as_str(), "Buff" | "Guard" | "Warcry")
+            && meta.skips_player(m, source, skill_db, cfg)
+        {
+            return true;
+        }
+        let global = EvalConfig::default();
+        meta.effect_type == "Warcry"
+            && (skill_db.flag(&["CannotShareWarcryBuffs"], &global)
+                || player_db.flag(&["CannotGainWarcryBuffs"], &global))
     }
 
     fn push_entry(
@@ -142,11 +168,9 @@ impl BuffPass {
         }
         if !matches!(
             meta.effect_type.as_str(),
-            "Aura" | "Buff" | "Guard" | "Curse" | "Debuff" | "AuraDebuff"
-        ) {
-            return;
-        }
-        if !condition_holds(skill_db, cfg, meta.effect_cond.as_deref()) {
+            "Aura" | "Buff" | "Guard" | "Warcry" | "Curse" | "Debuff" | "AuraDebuff"
+        ) || !condition_holds(skill_db, cfg, meta.effect_cond.as_deref())
+        {
             return;
         }
         let buff_name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
@@ -158,11 +182,7 @@ impl BuffPass {
             self.debuffs.add(buff_name, m, meta, skill_db, cfg);
             return;
         }
-        // Upstream checks `applyNotPlayer`/`buffNotPlayer` only for Buff and Guard
-        // (`CalcPerform.lua:2417,2449`); the Aura branch ignores them.
-        if matches!(meta.effect_type.as_str(), "Buff" | "Guard")
-            && meta.skips_player(&m, &source, skill_db, cfg)
-        {
+        if Self::blocked_for_player(meta, &m, &source, player_db, skill_db, cfg) {
             return;
         }
         if meta.effect_type == "Aura" {
@@ -174,8 +194,8 @@ impl BuffPass {
                 return;
             }
         }
-        let scale = self.effect_scale(player_db, skill_db, cfg, meta, buff_name);
-        let scaled = scale_buff_mod(m, scale);
+        let scale = self.effect_scale(active, player_db, skill_db, cfg, meta, buff_name);
+        let scaled = scale_buff_mod(m, scale, &player_db.state);
         if meta.effect_type == "Guard" {
             let name = buff_name.to_owned();
             if !self.guards.contains_key(&name) {
@@ -286,7 +306,8 @@ fn skill_effects(
         stats,
         max_pools,
     );
-    record_active_skill_meta(&env.db, &effective_types, skill_db, &cfg, pass);
+    pass.skill_meta
+        .record(&env.db, &effective_types, skill_db, &cfg);
     ailment_sources::collect(
         &mut pass.ailment_sources,
         &active,
@@ -412,14 +433,14 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
             .state
             .set_multiplier("ActiveMineCount", prev.max(pass.active_mine_count));
     }
-    if let Some(limit) = pass.hex_doom_limit {
+    if let Some(limit) = pass.skill_meta.hex_doom_limit {
         out.set("HexDoomLimit", limit);
     }
-    for (key, limit) in pass.minion_limits {
+    for (key, limit) in pass.skill_meta.minion_limits {
         out.set(key, limit);
         env.db.state.set_stat(key, limit);
     }
-    if pass.has_bonechill {
+    if pass.skill_meta.has_bonechill {
         out.set_flag("HasBonechill", true);
     }
     if !pass.auras_self.is_empty() {
@@ -456,49 +477,6 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     // After the buffs, so that chilling areas benefit from them (`CalcPerform.lua:3477`).
     for m in pass.ailment_sources.chill_overrides(&env.db) {
         env.db.add_mod(m);
-    }
-}
-
-fn record_active_skill_meta(
-    player_db: &ModDB<'_>,
-    types: &BTreeSet<String>,
-    skill_db: &ModDB<'_>,
-    cfg: &EvalConfig,
-    pass: &mut BuffPass,
-) {
-    if types.contains("Hex")
-        && types.contains("AppliesCurse")
-        && !types.contains("TotemCastsWhenNotDetached")
-    {
-        let max_doom = skill_db.sum(ModType::Base, &["MaxDoom"], cfg);
-        pass.hex_doom_limit = Some(pass.hex_doom_limit.map_or(max_doom, |v| v.max(max_doom)));
-    }
-    for (applies, key) in [
-        (types.contains("Golem"), "ActiveGolemLimit"),
-        (
-            types.contains("CreatesSentinelMinion") && types.contains("Herald"),
-            "ActiveSentinelOfPurityLimit",
-        ),
-    ] {
-        if applies {
-            let count = player_db
-                .override_val(&[key], cfg)
-                .and_then(|v| v.as_number())
-                .unwrap_or_else(|| {
-                    modlib::value(skill_db, cfg, key) * skill_db.more(&["ActiveMinionLimit"], cfg)
-                })
-                .floor();
-            pass.minion_limits
-                .entry(key)
-                .and_modify(|v| *v = v.max(count))
-                .or_insert(count);
-        }
-    }
-    let can_chill = types.contains("ChillingArea")
-        || types.contains("NonHitChill")
-        || !skill_db.flag(&["CannotChill"], cfg);
-    if skill_data_flag(skill_db, cfg, "supportBonechill") && can_chill {
-        pass.has_bonechill = true;
     }
 }
 
