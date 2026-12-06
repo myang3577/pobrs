@@ -90,6 +90,7 @@ fn attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             );
         }
         let melee = (str / 5.0).floor();
+        env.db.state.set_stat("StrDmgBonus", melee);
         add_bonus(
             env,
             Mod::number("PhysicalDamage", ModType::Inc, melee).with_flags(ModFlags::MELEE),

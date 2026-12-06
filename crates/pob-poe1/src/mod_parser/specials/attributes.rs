@@ -49,20 +49,11 @@ fn enemy_condition(var: &str) -> ModTag {
 fn mine_nearby_enemy_mod(c: &Captures, stat: &str, sign: f64, limit_idx: usize) -> Vec<Mod> {
     let per_mine = num(c);
     let cap = c.nums.get(limit_idx).copied().unwrap_or(0.0);
-    let tag = if sign >= 0.0 {
-        ModTag::Multiplier(MultiplierTag {
-            var: "ActiveMineCount".to_owned(),
-            limit: Some(cap),
-            limit_total: true,
-            ..MultiplierTag::default()
-        })
-    } else {
-        ModTag::Multiplier(MultiplierTag {
-            var: "ActiveMineCount".to_owned(),
-            limit: (per_mine > 0.0).then_some(cap / per_mine),
-            ..MultiplierTag::default()
-        })
-    };
+    let tag = ModTag::Multiplier(MultiplierTag {
+        var: "ActiveMineCount".to_owned(),
+        limit: (per_mine > 0.0).then_some(cap / per_mine),
+        ..MultiplierTag::default()
+    });
     let inner = Mod::number(stat, ModType::Inc, sign * per_mine).with_tag(tag);
     vec![wrap_aura_mod(inner, "EnemyModifier", false, Vec::new())]
 }
@@ -209,6 +200,15 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
                 ModType::Base,
                 num(c) / 100.0,
             )]
+        },
+    ),
+    (
+        "your hits treat cold resistance as #% higher than actual value",
+        |c| {
+            vec![
+                Mod::number("ColdPenetration", ModType::Base, -num(c))
+                    .with_keyword_flags(KeywordFlags::HIT),
+            ]
         },
     ),
     (

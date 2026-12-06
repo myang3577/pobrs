@@ -211,6 +211,9 @@ pub(super) fn trigger_rate(
     out.set("EffectiveSourceRate", cap);
     out.set("SkillTriggerRate", rate);
     out.set("Speed", rate);
+    if rate > 0.0 {
+        out.set("Time", 1.0 / rate);
+    }
     Some(rate)
 }
 
@@ -424,6 +427,9 @@ pub(super) fn calculate(
         out.set("SkillDPSMultiplier", hits);
     }
     calc_area(skill, db, cfg, out);
+    if skill.has_type("Hex") || skill.has_type("Mark") {
+        out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
+    }
     let cooldown = calc_cooldown(skill, db, cfg);
     if let Some(cooldown) = cooldown {
         out.set("Cooldown", cooldown);

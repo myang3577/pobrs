@@ -6,11 +6,33 @@ use serde_json::json;
 
 use crate::{Gear, Node, Spec, TestResult, item, run_with_constants};
 
-use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_groups};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, eval_groups,
+};
 
 const SPELL: &str = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
     <Gem nameSpec="PlainSpell" skillId="PlainSpell" level="1" quality="0" enabled="true" count="1"/>
 </Skill>"#;
+
+#[test]
+fn main_hex_reports_its_curse_effect_modifier() -> TestResult {
+    let bundle = bundle_with_hexes(&[("TestHex", 10.0)])?;
+    let group = hex_group("TestHex", "");
+    let node = Node(
+        2,
+        "Curse Effect",
+        "notable",
+        &["25% increased Effect of your Curses"],
+    );
+    let spec = Spec {
+        groups: &group,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let out = eval_bundle(&spec, &[START_NODE, node], &bundle, true)?;
+    assert_close(out.stat("CurseEffectMod"), 1.25);
+    Ok(())
+}
 
 fn hex_group(id: &str, slot: &str) -> String {
     format!(
@@ -105,7 +127,7 @@ fn snipers_mark_increases_projectile_hit_damage() -> TestResult {
         }
         let plain = eval_groups(SPELL, &bundle, true)?;
         let with_mark = eval_groups(&marked, &bundle, true)?;
-        crate::calc::fixtures::assert_close(
+        assert_close(
             with_mark.stat("AverageHit") / plain.stat("AverageHit"),
             ratio,
         );

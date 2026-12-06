@@ -336,11 +336,15 @@ fn total_pool_for_type(i: usize, kind: &str, mom_pool: f64, spec: &PoolSpec) -> 
 }
 
 /// Life that damage can take before the player dies (`LifeRecoverable`).
-fn life_recoverable(env: &Env<'_>, out: &Poe1CalcOutput) -> f64 {
+fn life_recoverable(env: &Env<'_>, out: &mut Poe1CalcOutput) -> f64 {
     let life = out.stat("Life");
     let life_unreserved = out.stats.get("LifeUnreserved").copied().unwrap_or(life);
     let mut recoverable = if env.config.flag("conditionLowLife") {
-        (life * out.stat("LowLifePercentage") / 100.0).min(life_unreserved)
+        let cap = life * out.stat("LowLifePercentage") / 100.0;
+        if cap < life_unreserved {
+            out.set_flag("CappingLife", true);
+        }
+        cap.min(life_unreserved)
     } else {
         life_unreserved
     };

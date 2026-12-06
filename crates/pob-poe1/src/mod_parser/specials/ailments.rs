@@ -330,6 +330,14 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
         },
     ),
     (
+        "every second, inflict withered on enemies within # metres for # seconds",
+        |_| vec![Mod::flag("Condition:CanWither")],
+    ),
+    (
+        "every second, inflict withered on nearby enemies for # seconds",
+        |_| vec![Mod::flag("Condition:CanWither")],
+    ),
+    (
         "all damage from critical strikes can apply lightning ailments during effect",
         |_| {
             ["Physical", "Cold", "Fire", "Chaos"]

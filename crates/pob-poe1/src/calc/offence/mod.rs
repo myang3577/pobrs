@@ -387,7 +387,7 @@ fn calculate_skill(
     skill_misc::calculate(env, skill, &db, &cfg, last_average, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     if off_hand.is_some() {
-        zero_unset_combined_stats(out, ailments::show_average(skill, &db, &cfg));
+        zero_unset_combined_stats(out, ailments::show_average(skill, &db, &cfg, out));
     }
     (total_dps, summary)
 }

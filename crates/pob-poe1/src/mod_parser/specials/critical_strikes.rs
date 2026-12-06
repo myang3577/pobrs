@@ -80,4 +80,22 @@ pub(in crate::mod_parser) static CRITICAL_STRIKE_SPECIALS: &[(&str, Build)] = &[
             ]
         },
     ),
+    (
+        "critical strikes ignore enemy monster elemental resistances",
+        |_| {
+            vec![
+                Mod::flag("IgnoreElementalResistances")
+                    .with_tag(ModTag::condition("CriticalStrike")),
+            ]
+        },
+    ),
+    (
+        "non-critical strikes penetrate #% of enemy elemental resistances",
+        |c| {
+            vec![
+                Mod::number("ElementalPenetration", ModType::Base, num(c))
+                    .with_tag(ModTag::not_condition("CriticalStrike")),
+            ]
+        },
+    ),
 ];

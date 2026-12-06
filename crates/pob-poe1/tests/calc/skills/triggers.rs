@@ -2,7 +2,10 @@
 
 use crate::{TestResult, data};
 
-use crate::calc::fixtures::{SkillSpec, add_skill, eval_groups, spell_group, ticks};
+use crate::calc::fixtures::{
+    SkillSpec, add_skill, assert_close, eval_groups, set_skill_data, spell_group, ticks,
+};
+use serde_json::json;
 
 #[test]
 fn second_granted_effect_is_the_second_active_skill() -> TestResult {
@@ -41,17 +44,22 @@ fn cooldown_spell_output(
     for level in &mut skill.levels {
         level.cooldown = Some(1.0);
     }
+    if name == "Tempest Shield" {
+        skill.cast_time = Some(0.0);
+        set_skill_data(&mut bundle, name, "showAverage", &json!(true))?;
+    }
     eval_groups(&spell_group(name, 1), &bundle, true)
 }
 
 #[test]
-fn tempest_shield_trigger_rate_is_the_cap_and_replaces_speed() -> TestResult {
+fn tempest_shield_uses_trigger_timing_and_dps() -> TestResult {
     let out = cooldown_spell_output("Tempest Shield")?;
     // A cooldown of 1 second rounds up to 31 server ticks of 0.033 seconds.
     let cooldown = 31.0 * 0.033;
     for (key, value) in [
         ("Cooldown", cooldown),
         ("TriggerTime", cooldown),
+        ("Time", cooldown),
         ("TriggerRateCap", 1.0 / cooldown),
         ("EffectiveSourceRate", 1.0 / cooldown),
         ("SkillTriggerRate", 1.0 / cooldown),
@@ -63,6 +71,8 @@ fn tempest_shield_trigger_rate_is_the_cap_and_replaces_speed() -> TestResult {
             out.stat(key)
         );
     }
+    assert!(out.stat("AverageDamage") > 0.0);
+    assert_close(out.stat("CombinedAvg"), out.stat("TotalDPS"));
     Ok(())
 }
 

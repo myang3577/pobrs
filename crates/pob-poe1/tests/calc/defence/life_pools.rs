@@ -60,6 +60,19 @@ fn low_and_full_life_percentages_read_base_modifiers() -> TestResult {
     assert_close(out.stat("FullLifePercentage"), 90.0);
     // The recoverable life while on low life uses the threshold and not a fixed half.
     assert_close(out.stat("LifeRecoverable"), out.stat("Life") * 0.35);
+    assert_eq!(out.flags.get("CappingLife"), Some(&true));
+    assert!(!default.flags.contains_key("CappingLife"));
+    Ok(())
+}
+
+#[test]
+fn reservation_below_the_low_life_threshold_sets_no_cap_flag() -> TestResult {
+    let out = with_mods(
+        &[("ExtraLifeReserved", "BASE", json!(60.0))],
+        &[r#"<Input name="conditionLowLife" boolean="true"/>"#],
+    )?;
+    assert_close(out.stat("LifeRecoverable"), out.stat("LifeUnreserved"));
+    assert!(!out.flags.contains_key("CappingLife"));
     Ok(())
 }
 

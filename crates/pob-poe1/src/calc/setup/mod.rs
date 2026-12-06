@@ -19,7 +19,7 @@ use std::collections::HashSet;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, StoreState};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, StoreState};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -356,13 +356,20 @@ fn apply_config_multipliers(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config
 
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
-        db.state.set_condition(name, value);
+        if !value {
+            db.state.set_condition(name, false);
+            continue;
+        }
+        if name == "Stationary" {
+            continue;
+        }
+        db.add_mod(Mod::flag(&format!("Condition:{name}")).with_source("Config"));
         if let Some(enemy_cond) = name.strip_prefix("Enemy") {
-            enemy_db.state.set_condition(enemy_cond, value);
+            enemy_db.add_mod(Mod::flag(&format!("Condition:{enemy_cond}")).with_source("Config"));
         }
     }
     if config.stationary_seconds() > 0.0 {
-        db.state.set_condition("Stationary", true);
+        db.add_mod(Mod::flag("Condition:Stationary").with_source("Config"));
     }
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
     if matches!(
@@ -372,7 +379,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
         enemy_db.state.set_condition("RareOrUnique", true);
     }
     // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.
-    if enemy_db.state.conditions.get("RareOrUnique") == Some(&true) {
+    if enemy_db.get_condition("RareOrUnique", &EvalConfig::default()) {
         enemy_db
             .state
             .set_condition("NearbyRareOrUniqueEnemy", true);

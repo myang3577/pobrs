@@ -1,6 +1,6 @@
-//! Damage taken lines: armour and resistance of Lightning damage, and the `Nearby Enemies have`
-//! prefix.
+//! Damage taken, resistance, ailment, and mine modifiers, plus skill-specific aura modifiers.
 
+use pob_core::mod_db::KeywordFlags;
 use pob_core::mod_db::ModType::{Base, Inc, List, More};
 use pob_core::mod_db::{Mod, ModTag, ModValue, MultiplierTag};
 
@@ -48,7 +48,7 @@ fn nearby_enemies_have_wraps_the_modifier_for_the_enemy() {
     assert_eq!(result.mods[0].mod_type, List);
 }
 
-fn parse_single_enemy_mod(line: &str) -> Result<Mod, Box<dyn std::error::Error>> {
+fn parse_enemy_mod(line: &str, tags: &[ModTag]) -> Result<Mod, Box<dyn std::error::Error>> {
     let result = parse_complete(line);
     let [outer] = result.mods.as_slice() else {
         return Err(format!("expected one enemy modifier for {line}").into());
@@ -57,7 +57,7 @@ fn parse_single_enemy_mod(line: &str) -> Result<Mod, Box<dyn std::error::Error>>
         (outer.name.as_str(), outer.mod_type),
         ("EnemyModifier", List)
     );
-    assert_eq!(outer.tags, [] as [ModTag; 0]);
+    assert_eq!(outer.tags, tags);
     let ModValue::ListEntry(entry) = &outer.value else {
         return Err("expected an enemy modifier entry".into());
     };
@@ -65,6 +65,92 @@ fn parse_single_enemy_mod(line: &str) -> Result<Mod, Box<dyn std::error::Error>>
         return Err("expected a wrapped modifier".into());
     };
     Ok(serde_json::from_str(inner)?)
+}
+
+fn parse_single_enemy_mod(line: &str) -> Result<Mod, Box<dyn std::error::Error>> {
+    parse_enemy_mod(line, &[])
+}
+
+#[test]
+fn consecrated_ground_enemy_modifiers() -> Result<(), Box<dyn std::error::Error>> {
+    let ground = "Consecrated Ground you create applies 15% increased Damage taken to Enemies";
+    let flask =
+        "Consecrated Ground created during Effect applies 10% increased Damage taken to Enemies";
+    for (line, inner) in [
+        (ground, parse_single_enemy_mod(ground)?),
+        (
+            flask,
+            parse_enemy_mod(flask, &[ModTag::condition("UsingFlask")])?,
+        ),
+    ] {
+        assert_eq!(inner.name, "DamageTakenConsecratedGround", "{line}");
+        assert_eq!(inner.mod_type, Inc);
+        assert_eq!(inner.tags, [ModTag::condition("OnConsecratedGround")]);
+        assert_eq!(
+            inner.value.as_number(),
+            Some(if line == ground { 15.0 } else { 10.0 })
+        );
+    }
+    for line in [
+        "+25% Effect of Consecrated Ground you create",
+        "25% increased Effect of Consecrated Ground you create",
+    ] {
+        assert_mod(line, "ConsecratedGroundEffect", Inc, 25.0);
+    }
+    Ok(())
+}
+
+#[test]
+fn inevitable_judgement_splits_critical_and_non_critical_resistance_modifiers() {
+    let ignore =
+        crate::support::single("Critical Strikes ignore Enemy Monster Elemental Resistances");
+    assert_eq!(ignore.name, "IgnoreElementalResistances");
+    assert_eq!(ignore.mod_type, pob_core::mod_db::ModType::Flag);
+    assert_eq!(ignore.tags, [ModTag::condition("CriticalStrike")]);
+    let penetration = assert_mod(
+        "Non-Critical Strikes penetrate 10% of Enemy Elemental Resistances",
+        "ElementalPenetration",
+        Base,
+        10.0,
+    );
+    assert_eq!(penetration.tags, [ModTag::not_condition("CriticalStrike")]);
+}
+
+#[test]
+fn hits_treat_cold_resistance_as_higher() {
+    let m = assert_mod(
+        "Your Hits treat Cold Resistance as 10% higher than actual value",
+        "ColdPenetration",
+        Base,
+        -10.0,
+    );
+    assert_eq!(m.keyword_flags, KeywordFlags::HIT);
+}
+
+#[test]
+fn the_taming_checks_each_enemy_ailment() {
+    let mods = parse_complete("40% increased Elemental Damage with Hits and Ailments for each type of Elemental Ailment on Enemy").mods;
+    let ailments = [
+        "Frozen", "Chilled", "Ignited", "Shocked", "Scorched", "Brittle", "Sapped",
+    ];
+    assert_eq!(mods.len(), ailments.len());
+    for (modifier, ailment) in mods.into_iter().zip(ailments) {
+        assert_eq!(modifier.name, "ElementalDamage");
+        assert_eq!(modifier.mod_type, Inc);
+        assert_eq!(modifier.value.as_number(), Some(40.0));
+        assert_eq!(
+            modifier.keyword_flags,
+            KeywordFlags::HIT | KeywordFlags::AILMENT
+        );
+        assert_eq!(
+            modifier.tags,
+            [ModTag::ActorCondition {
+                actor: Some("enemy".to_owned()),
+                var: Some(ailment.to_owned()),
+                neg: false,
+            }]
+        );
+    }
 }
 
 #[test]
@@ -266,8 +352,7 @@ fn each_mine_applies_damage_taken_to_nearby_enemies() -> Result<(), Box<dyn std:
             inner.tags,
             [ModTag::Multiplier(MultiplierTag {
                 var: "ActiveMineCount".to_owned(),
-                limit: Some(10.0),
-                limit_total: true,
+                limit: Some(5.0),
                 ..MultiplierTag::default()
             })],
             "{line}"
