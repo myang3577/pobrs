@@ -7,14 +7,13 @@
 import type {
   AllocMode,
   BuildView,
-  NodeDiffPreview,
   NodePowerEntry,
   NodePowerResult,
   PowerStat,
+  StatMap,
   TreeGraphView,
-  TreeNodeView,
 } from "../types";
-import { shortestPathToAllocated } from "../../tree/path/tree-path";
+import { powerCandidatePaths } from "../../tree/path/power-candidates";
 import { unallocateNodeWithSets } from "../mock-prune";
 
 interface PassiveEditContext {
@@ -130,48 +129,62 @@ const POWER_STAT_KEYS: Readonly<Record<PowerStat, string>> = {
 interface NodePowerContext {
   readonly tree: TreeGraphView;
   readonly weaponSet: AllocMode;
-  /** The stat preview of allocating a path, as `previewNodesAllocation` returns it. */
-  readonly preview: (path: readonly number[]) => NodeDiffPreview;
+  /** The stats after allocating a path on a copy of the build. */
+  readonly evaluate: (path: readonly number[]) => StatMap;
 }
 
-/** The path to an unallocated notable or keystone, or `undefined` for other nodes. */
-function candidatePath(
-  build: BuildView,
-  node: Readonly<TreeNodeView>,
+/** A finite stat, or `undefined` when it is missing or not finite. */
+function finiteStat(stats: StatMap, key: string): number | undefined {
+  const value = stats[key];
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  return undefined;
+}
+
+/** The stat change of allocating `path`. It is empty when the stat is not finite after it. */
+function powerEntry(
   context: NodePowerContext,
-): readonly number[] | undefined {
-  const allocated = new Set(build.allocated_nodes);
-  if ((node.kind !== "notable" && node.kind !== "keystone") || node.ascendancy) {
-    return undefined;
+  baseline: { readonly before: number; readonly key: string },
+  path: readonly number[],
+): NodePowerEntry[] {
+  const after = finiteStat(context.evaluate(path), baseline.key);
+  const nodeId = path.at(-1);
+  if (after === undefined || nodeId === undefined) {
+    return [];
   }
-  const sets = {
-    mode: context.weaponSet,
-    set1: new Set(build.weapon_set1_nodes),
-    set2: new Set(build.weapon_set2_nodes),
-  };
-  const { edges, nodes } = context.tree;
-  const path = shortestPathToAllocated(node.id, allocated, nodes, edges, sets);
-  if (path === undefined || path.length === 0) {
-    return undefined;
-  }
-  return path;
+  return [{ delta: after - baseline.before, node_id: nodeId, points: path.length }];
 }
 
-/** The mock heatmap: the path preview delta of each candidate, like the desktop backend. */
+/** Entries sorted by node ID. Without a finite baseline stat there are none. */
+function powerEntries(
+  build: BuildView,
+  key: string,
+  context: NodePowerContext,
+): readonly NodePowerEntry[] {
+  const before = finiteStat(build.stats, key);
+  if (before === undefined) {
+    return [];
+  }
+  const request = {
+    allocated: build.allocated_nodes,
+    set1: build.weapon_set1_nodes,
+    set2: build.weapon_set2_nodes,
+    tree: context.tree,
+    weaponSet: context.weaponSet,
+  };
+  return powerCandidatePaths(request)
+    .flatMap((path) => powerEntry(context, { before, key }, path))
+    .toSorted((left, right) => left.node_id - right.node_id);
+}
+
+/** The mock heatmap: the stat change of each candidate path, like the desktop backend. */
 function mockNodePower(
   build: BuildView,
   stat: PowerStat,
   context: NodePowerContext,
 ): NodePowerResult {
-  const entries: NodePowerEntry[] = [];
-  for (const node of context.tree.nodes) {
-    const path = candidatePath(build, node, context);
-    if (path !== undefined) {
-      const { deltas } = context.preview(path);
-      const delta = deltas.find((entry) => entry.stat === POWER_STAT_KEYS[stat])?.delta ?? 0;
-      entries.push({ delta, node_id: node.id, points: path.length });
-    }
-  }
+  const entries = powerEntries(build, POWER_STAT_KEYS[stat], context);
   const max_abs_delta = Math.max(0, ...entries.map((entry) => Math.abs(entry.delta)));
   return { entries, max_abs_delta, stat };
 }

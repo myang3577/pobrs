@@ -296,4 +296,4 @@ function shortestPathToAllocated(
   return searchPath(graph, allocated, targetId, sets);
 }
 
-export { shortestPathToAllocated };
+export { adjacencyOf, shortestPathToAllocated, staysMainOf };

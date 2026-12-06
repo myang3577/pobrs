@@ -38,7 +38,7 @@ pub(super) fn node_weapon_set(spec: &TreeSpec, node_id: u32) -> u32 {
 }
 
 /// Ascendancy, keystone, jewel socket, and start nodes stay in the main tree (`PassiveSpec.lua`).
-fn stays_main(tree: Option<&PassiveTreeData>, node_id: u32) -> bool {
+pub(super) fn stays_main(tree: Option<&PassiveTreeData>, node_id: u32) -> bool {
     tree.and_then(|t| t.node(node_id)).is_some_and(|node| {
         node.ascendancy_name.is_some()
             || matches!(

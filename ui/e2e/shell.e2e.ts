@@ -4,10 +4,20 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { clickCenter, isCanvasPainted, openLoadedBuild, readText, saveBuildAs } from "./support";
+import {
+  clickCenteredNode,
+  isCanvasPainted,
+  openLoadedBuild,
+  readText,
+  saveBuildAs,
+} from "./support";
 import { expect, test } from "@playwright/test";
 
 const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
+
+/** Item sets of the sample build, and the count after one more set. */
+const SAMPLE_ITEM_SETS = 2;
+const ITEM_SETS_WITH_NEW = 3;
 
 test("boots with mock shell, tabs, and Browse picker fills data dir", async ({ page }) => {
   await page.goto("/");
@@ -86,7 +96,7 @@ test("renders Canvas 2D passive tree, allocates via search, undoes/redoes, and o
   const pointsBefore = await readText(page.locator(".tree-points"));
   await page.getByPlaceholder("Search nodes by name or stat...").fill("keystone");
   await page.getByRole("button", { name: "Next" }).click();
-  await clickCenter(canvas);
+  await clickCenteredNode(canvas, "keystone 6");
 
   await expect(page.locator(".tree-points")).not.toHaveText(pointsBefore);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
@@ -104,4 +114,54 @@ test("renders Canvas 2D passive tree, allocates via search, undoes/redoes, and o
   const panel = page.getByRole("region", { name: "Stat Breakdown" });
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Tree:Heart of the Warrior");
+});
+
+test("switches the power heatmap and navigates the tree with the keyboard", async ({ page }) => {
+  await openLoadedBuild(page);
+  await page.getByRole("tab", { name: "Tree" }).click();
+  const canvas = page.getByLabel("Passive tree");
+  await expect(canvas).toBeVisible();
+
+  // A select inside its label also takes the option texts in its accessible name.
+  const power = page.getByRole("combobox", { name: /^Power/u });
+  const legend = page.getByRole("list", { name: "Power legend" });
+  await power.selectOption("DPS");
+  await expect(legend).toBeVisible();
+  await expect(page.getByText("Calculating power…")).toBeHidden();
+  await expect(page.getByText(/Power failed/u)).toBeHidden();
+  await power.selectOption("Off");
+  await expect(legend).toBeHidden();
+
+  const search = page.getByLabel("Search nodes");
+  await canvas.focus();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("keystone");
+  await expect(search).toHaveValue("keystone");
+  await canvas.focus();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(canvas).toBeFocused();
+});
+
+test("creates, renames, and deletes an item set", async ({ page }) => {
+  await openLoadedBuild(page);
+  await page.getByRole("tab", { name: "Items" }).click();
+  const sets = page.getByRole("combobox", { name: /^Item Set/u });
+  const options = sets.locator("option");
+  await expect(options).toHaveCount(SAMPLE_ITEM_SETS);
+
+  await page.getByRole("button", { name: "New Item Set" }).click();
+  await expect(options).toHaveCount(ITEM_SETS_WITH_NEW);
+  await expect(sets).toHaveValue(String(ITEM_SETS_WITH_NEW));
+
+  await page.getByRole("button", { name: "Rename Item Set" }).click();
+  await page.getByLabel("New title for Item Set").fill("Endgame");
+  await page.getByRole("button", { exact: true, name: "Save" }).click();
+  await expect(options.last()).toHaveText("Endgame");
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete Item Set" }).click();
+  await expect(options).toHaveCount(SAMPLE_ITEM_SETS);
+  await expect(sets).not.toContainText("Endgame");
 });

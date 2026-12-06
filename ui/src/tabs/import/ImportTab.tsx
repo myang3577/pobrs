@@ -35,6 +35,8 @@ interface ImportTabProps {
 interface ImportFileActions {
   /** Message of the last failed file dialog. Empty when none failed. */
   readonly pickError: string;
+  /** Hides the dialog error, so it does not stay next to the result of a later action. */
+  readonly clearPickError: () => void;
   /** Opens a native dialog. A failure shows an error and resolves to `undefined`. */
   readonly pickPath: (request: PickRequest) => Promise<string | undefined>;
   readonly handleOpenXmlFile: () => Promise<void>;
@@ -68,7 +70,10 @@ function useImportFiles(files: ImportFiles): ImportFileActions {
       await files.onExportFile(path);
     }
   }
-  return { handleOpenXmlFile, handleSaveXmlFile, pickError, pickPath };
+  function clearPickError(): void {
+    setPickError("");
+  }
+  return { clearPickError, handleOpenXmlFile, handleSaveXmlFile, pickError, pickPath };
 }
 
 /** Build import and game data loading. */
@@ -84,7 +89,8 @@ function ImportTab({
   onLoadData,
 }: ImportTabProps): JSX.Element {
   const [input, setInput] = useState("");
-  const { pickError, pickPath, handleOpenXmlFile, handleSaveXmlFile } = useImportFiles(files);
+  const { clearPickError, pickError, pickPath, handleOpenXmlFile, handleSaveXmlFile } =
+    useImportFiles(files);
 
   return (
     <section aria-label="Import" className="tab-panel">
@@ -108,6 +114,7 @@ function ImportTab({
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          clearPickError();
           onImport(input);
         }}
       >
@@ -139,7 +146,10 @@ function ImportTab({
       <ExportSection
         hasBuild={build !== undefined}
         exported={exported}
-        onExport={onExport}
+        onExport={async () => {
+          clearPickError();
+          return onExport();
+        }}
         onSaveXmlFile={handleSaveXmlFile}
       />
       <h2>Game data</h2>
@@ -156,7 +166,10 @@ function ImportTab({
               title: `Select ${GAME_LABELS[game]} data directory`,
             })
           }
-          onLoadData={onLoadData}
+          onLoadData={async (dataGame, dir) => {
+            clearPickError();
+            await onLoadData(dataGame, dir);
+          }}
         />
       ))}
     </section>

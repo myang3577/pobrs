@@ -11,15 +11,32 @@ use crate::DesktopState;
 const QUIT_MENU_ID: &str = "guarded-quit";
 
 /// Records that the user chose to discard unsaved changes, so the close or exit that follows
-/// does not prompt again.
+/// does not prompt again, and whether the discard prompt is open.
 #[derive(Debug, Default)]
 pub(crate) struct CloseGuard {
     discard_confirmed: AtomicBool,
+    prompt_open: AtomicBool,
 }
 
 impl CloseGuard {
     fn confirm_discard(&self) {
         self.discard_confirmed.store(true, Ordering::SeqCst);
+    }
+
+    /// Marks the discard prompt open. Returns `false` when it is already open, so a second close
+    /// or quit request does not show a second prompt.
+    fn open_prompt(&self) -> bool {
+        self.prompt_open
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    }
+
+    /// Records the answer of the open discard prompt.
+    fn close_prompt(&self, confirmed: bool) {
+        if confirmed {
+            self.confirm_discard();
+        }
+        self.prompt_open.store(false, Ordering::SeqCst);
     }
 
     /// Returns whether closing or quitting must ask the user first.
@@ -35,8 +52,15 @@ fn must_prompt(app: &AppHandle) -> bool {
         .is_some_and(|guard| guard.must_prompt(state.as_deref()))
 }
 
-/// Asks the user to discard unsaved changes. `on_discard` runs only when they confirm.
+/// Asks the user to discard unsaved changes. `on_discard` runs only when they confirm. Nothing
+/// happens while the prompt is already open.
 fn prompt_discard(app: &AppHandle, on_discard: impl FnOnce(&AppHandle) + Send + 'static) {
+    if !app
+        .try_state::<CloseGuard>()
+        .is_some_and(|guard| guard.open_prompt())
+    {
+        return;
+    }
     let handle = app.clone();
     let mut dialog = app
         .dialog()
@@ -51,10 +75,10 @@ fn prompt_discard(app: &AppHandle, on_discard: impl FnOnce(&AppHandle) + Send + 
         dialog = dialog.parent(&window);
     }
     dialog.show(move |confirmed| {
+        if let Some(guard) = handle.try_state::<CloseGuard>() {
+            guard.close_prompt(confirmed);
+        }
         if confirmed {
-            if let Some(guard) = handle.try_state::<CloseGuard>() {
-                guard.confirm_discard();
-            }
             on_discard(&handle);
         }
     });
@@ -152,5 +176,28 @@ mod tests {
             "the confirmed exit does not prompt again"
         );
         Ok(())
+    }
+
+    #[test]
+    fn opens_one_discard_prompt_at_a_time() {
+        let guard = CloseGuard::default();
+        assert!(guard.open_prompt());
+        assert!(
+            !guard.open_prompt(),
+            "a second request while open shows no prompt"
+        );
+
+        guard.close_prompt(false);
+        assert!(
+            guard.open_prompt(),
+            "cancel lets the next request prompt again"
+        );
+        guard.close_prompt(true);
+        assert!(!guard.must_prompt(None));
+        assert!(
+            guard
+                .discard_confirmed
+                .load(std::sync::atomic::Ordering::SeqCst)
+        );
     }
 }

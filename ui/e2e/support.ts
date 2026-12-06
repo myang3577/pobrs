@@ -45,13 +45,24 @@ async function isCanvasPainted(canvas: Locator): Promise<boolean> {
   });
 }
 
-/** Clicks the center of `locator`, throwing if it has no rendered bounding box. */
-async function clickCenter(locator: Locator): Promise<void> {
-  const box = await locator.boundingBox();
+/**
+ * Clicks the node at the center of the tree canvas. It first waits until hovering there shows
+ * the tooltip of `name`, so the click does not depend on when the view finishes centering.
+ */
+async function clickCenteredNode(canvas: Locator, name: string): Promise<void> {
+  const box = await canvas.boundingBox();
   if (box === null) {
-    throw new Error("expected locator to have a visible bounding box");
+    throw new Error("expected the canvas to have a visible bounding box");
   }
-  await locator.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  const position = { x: box.width / 2, y: box.height / 2 };
+  const page = canvas.page();
+  await expect(async () => {
+    // Move away first, so each attempt sends a new mouse move to the center.
+    await page.mouse.move(box.x, box.y);
+    await canvas.hover({ position });
+    await expect(page.getByRole("tooltip")).toContainText(name, { timeout: 1000 });
+  }).toPass();
+  await canvas.click({ position });
 }
 
 /** Reads non-null text content of a locator. */
@@ -59,4 +70,4 @@ async function readText(locator: Locator): Promise<string> {
   return (await locator.textContent()) ?? "";
 }
 
-export { clickCenter, isCanvasPainted, openLoadedBuild, readText, saveBuildAs };
+export { clickCenteredNode, isCanvasPainted, openLoadedBuild, readText, saveBuildAs };

@@ -42,7 +42,8 @@ flowchart TD
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
 - **`crates/pob-app`**: Unified application state managing active game context (`Poe1` or `Poe2`),
-  open builds, seamless game switching, build import/export, and summary view models.
+  open builds, seamless game switching, build import/export, undo history, passive tree editing,
+  node power, and summary view models.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
   versioned internal data bundles.
@@ -61,15 +62,24 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   only small synthetic fixtures for unit and smoke tests.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 
-## Roadmap Phases
+## Implementation Status
 
-1. **Phase 0 (Scaffolding)**: Architecture/parity docs, Cargo workspace, Tauri + React/TS/Vite
-   shell, Dockerized Lua golden capture, and `pob-parity` diff engine.
-2. **Phase 1 (Core Data and Codecs)**: Share-code + XML codec, `pob-data-gen` schema and loader for
-   PoE 1 (`3_30`) and PoE 2 (`0_5`), `ModDB` core, and expanded `pobrs-parity` corpus.
-3. **Phase 2 (PoE 1 and PoE 2 Engine Parity)**: Passive spec, item parser, mod parser, skill setup,
-   offence/defence/ailment/trigger/minion calcs, migrated `spec/` unit tests, and parity closure.
-4. **Phase 3 (Desktop UI Parity)**: Canvas/WebGL passive tree renderer, skills/items/calcs/config
-   tabs, breakdown/compare views, and Vitest + Playwright UI tests.
-5. **Phase 4 (Deferred External Integrations)**: GGG OAuth character import, live trade search with
-   rate limiting, historical passive tree versions, and auto-updater.
+Implemented:
+
+- **Core data and codecs**: Share-code and XML codec, `pob-data-gen` bundles for PoE 1 (`3_30`)
+  and PoE 2 (`0_5`), the `ModDB` core, and the `pob-parity` diff engine.
+- **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
+  offence and defence calculations, checked against upstream PoB output. See
+  [Parity Verification](parity.md) for the current numbers and known gaps.
+- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has
+  Import, Tree, Skills, Items, Calcs, Config, and Notes tabs, saved builds, undo and redo, and
+  comparison against a saved build.
+- **Passive tree**: Canvas 2D renderer with search and keyboard navigation, PoE 1 cluster jewel
+  subgraphs, PoE 2 weapon-set allocation, a node power heatmap, and anoint and timeless jewel
+  annotations.
+- **UI tests**: Vitest component tests and Playwright end-to-end tests against the mock backend.
+
+Deferred:
+
+- GGG OAuth character import, live trade search with rate limiting, historical passive tree
+  versions, and an auto-updater.

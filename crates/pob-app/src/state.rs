@@ -69,6 +69,16 @@ pub struct BuildImport {
     pub output: Option<UnifiedCalcOutput>,
 }
 
+/// Copy of the active build that a save writes outside the state lock.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SaveSnapshot {
+    /// Build XML of the snapshot.
+    pub xml: String,
+    doc: BuildDocument,
+    /// Build replacement count when the snapshot was taken.
+    generation: u64,
+}
+
 /// Top-level application state holding both games.
 #[derive(Debug)]
 pub struct AppState {
@@ -80,6 +90,8 @@ pub struct AppState {
     build: Option<(BuildDocument, BuildSummary)>,
     build_name: Option<String>,
     history: History,
+    /// Count of active build replacements. A save of a replaced build must not label the new one.
+    build_generation: u64,
 }
 
 impl Default for AppState {
@@ -101,6 +113,7 @@ impl AppState {
             build: None,
             build_name: None,
             history: History::new(),
+            build_generation: 0,
         }
     }
 
@@ -170,11 +183,35 @@ impl AppState {
         }
     }
 
-    /// Records that `doc`, a snapshot of the active build, was saved as `name`. The active build
-    /// stays dirty when it changed after the snapshot.
-    pub fn mark_saved_snapshot(&mut self, name: &str, doc: &BuildDocument) {
+    /// Copies the active build and its XML for a save outside the state lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported.
+    pub fn save_snapshot(&self) -> Result<SaveSnapshot, AppError> {
+        let doc = self
+            .active_build()
+            .cloned()
+            .ok_or(AppError::NoActiveBuild)?;
+        Ok(SaveSnapshot {
+            xml: self.export_build_xml()?,
+            doc,
+            generation: self.build_generation,
+        })
+    }
+
+    /// Records that `snapshot` of the active build was saved as `name`. The active build stays
+    /// dirty when it changed after the snapshot.
+    ///
+    /// Returns `false` and changes nothing when the active build was replaced after the
+    /// snapshot.
+    pub fn mark_saved_snapshot(&mut self, name: &str, snapshot: &SaveSnapshot) -> bool {
+        if snapshot.generation != self.build_generation {
+            return false;
+        }
         self.build_name = Some(name.to_owned());
-        self.history.mark_clean(doc);
+        self.history.mark_clean(&snapshot.doc);
+        true
     }
 
     /// Removes the saved name `name` from the active build after its saved copy is deleted. The
@@ -219,12 +256,19 @@ impl AppState {
             .map(|bundle| evaluate_build(&doc, bundle))
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
+        self.replace_build(doc, summary.clone());
+        Ok(BuildImport { summary, output })
+    }
+
+    /// Makes `doc` the clean active build without a saved name or undo history, and switches to
+    /// its game.
+    fn replace_build(&mut self, doc: BuildDocument, summary: BuildSummary) {
         self.active_game = doc.game;
         self.build_name = None;
         self.history.clear();
         self.history.mark_clean(&doc);
-        self.build = Some((doc, summary.clone()));
-        Ok(BuildImport { summary, output })
+        self.build = Some((doc, summary));
+        self.build_generation = self.build_generation.wrapping_add(1);
     }
 
     /// Returns the current application status snapshot.

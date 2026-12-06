@@ -512,13 +512,33 @@ fn tracks_dirty_state_and_active_build_name_across_edits_saves_and_resets() -> T
 #[test]
 fn saved_snapshot_keeps_later_edits_dirty() -> TestResult {
     let mut state = state_with(BUILD)?;
-    let snapshot = state.active_build().cloned().ok_or("missing build")?;
+    let snapshot = state.save_snapshot()?;
     state.toggle_passive_node(2, 0)?;
 
-    state.mark_saved_snapshot("snap", &snapshot);
+    assert!(state.mark_saved_snapshot("snap", &snapshot));
     assert!(state.is_dirty(), "an edit after the snapshot stays unsaved");
     assert_eq!(state.active_build_name(), Some("snap"));
     state.undo()?;
+    assert!(!state.is_dirty());
+    Ok(())
+}
+
+#[test]
+fn saved_snapshot_does_not_label_a_replacement_build() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    let imported = state.save_snapshot()?;
+    state.new_build(Game::Poe1)?;
+    state.toggle_passive_node(2, 0)?;
+    let dirty = state.is_dirty();
+
+    assert!(!state.mark_saved_snapshot("old", &imported));
+    assert_eq!(state.active_build_name(), None);
+    assert_eq!(state.is_dirty(), dirty);
+
+    let created = state.save_snapshot()?;
+    state.import_build(BUILD)?;
+    assert!(!state.mark_saved_snapshot("new", &created));
+    assert_eq!(state.active_build_name(), None);
     assert!(!state.is_dirty());
     Ok(())
 }

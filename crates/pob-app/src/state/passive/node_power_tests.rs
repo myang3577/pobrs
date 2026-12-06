@@ -4,7 +4,7 @@ use pob_core::Game;
 use serde_json::json;
 
 use super::cluster_tests::{CLUSTER_XML, cluster_bundle};
-use super::node_power::{MAX_POWER_PATH_POINTS, finite_stat};
+use super::node_power::{MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, finite_stat};
 use super::tests::{TestResult, test_bundle, test_class, test_node};
 use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput};
 
@@ -122,20 +122,18 @@ fn missing_and_non_finite_stats_have_no_value() {
     );
 }
 
-/// `PoE` 2 tree: 1 (start) - 2 - 3 - 12 (keystone), and 1 - 7 (keystone).
-fn poe2_state(nodes: &str, weapon_sets: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+/// `PoE` 2 state with a Sorceress start at node 1, `tree` nodes, and allocated `nodes`.
+fn poe2_state_with(
+    tree: &[serde_json::Value],
+    nodes: &str,
+    weapon_sets: &str,
+) -> Result<AppState, Box<dyn std::error::Error>> {
     let bundle = test_bundle(
         Game::Poe2,
         "test",
         &[test_class(1, "Sorceress", 1, &[])],
         &json!([]),
-        &[
-            test_node(1, "Start", "class_start", &[2, 7], &[]),
-            test_node(2, "Hub", "normal", &[3], &["+5 to Intelligence"]),
-            test_node(3, "Top", "normal", &[12], &["+5 to Intelligence"]),
-            test_node(7, "Keystone", "keystone", &[], &[]),
-            test_node(12, "Remote Keystone", "keystone", &[], &[]),
-        ],
+        tree,
     )?;
     let mut state = AppState::new();
     state.load_bundle(bundle);
@@ -145,6 +143,18 @@ fn poe2_state(nodes: &str, weapon_sets: &str) -> Result<AppState, Box<dyn std::e
          </Tree></PathOfBuilding2>"
     ))?;
     Ok(state)
+}
+
+/// `PoE` 2 tree: 1 (start) - 2 - 3 - 12 (keystone), and 1 - 7 (keystone).
+fn poe2_state(nodes: &str, weapon_sets: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    let tree = [
+        test_node(1, "Start", "class_start", &[2, 7], &[]),
+        test_node(2, "Hub", "normal", &[3], &["+5 to Intelligence"]),
+        test_node(3, "Top", "normal", &[12], &["+5 to Intelligence"]),
+        test_node(7, "Keystone", "keystone", &[], &[]),
+        test_node(12, "Remote Keystone", "keystone", &[], &[]),
+    ];
+    poe2_state_with(&tree, nodes, weapon_sets)
 }
 
 #[test]
@@ -157,14 +167,87 @@ fn weapon_set_power_uses_the_weapon_set_allocation_rules() -> TestResult {
     assert_eq!(entry_ids(&main), vec![7]);
     assert_eq!(snapshot.candidate_paths(0)?, vec![vec![7]]);
 
-    // In Set 1 a keystone must reach a main anchor on the main graph, so 12 stays excluded.
+    // In Set 1 a keystone must reach a main anchor on the main graph, so 12 is no candidate.
     let set1 = snapshot.compute(PowerStat::Life, 1)?;
     assert_eq!(entry_ids(&set1), vec![7]);
-    assert_eq!(snapshot.candidate_paths(1)?, vec![vec![7], vec![12]]);
+    assert_eq!(snapshot.candidate_paths(1)?, vec![vec![7]]);
     let keystone = &set1.entries[0];
     let expected = preview_delta(&state, &[7], 1, "Life");
     assert!((keystone.delta - expected).abs() < 1e-9);
     assert!(!state.can_undo());
+    Ok(())
+}
+
+/// `PoE` 2 tree: 1 (start) - 2 (Set 1) - 3 (jewel socket) - 4 (notable), and the longer route
+/// 2 - 5 - 6 - 4 around the socket.
+fn poe2_socket_state() -> Result<AppState, Box<dyn std::error::Error>> {
+    let tree = [
+        test_node(1, "Start", "class_start", &[2], &[]),
+        test_node(2, "Hub", "normal", &[3, 5], &["+5 to Intelligence"]),
+        test_node(3, "Socket", "jewel_socket", &[4], &[]),
+        test_node(4, "Notable", "notable", &[], &["+30 to maximum Life"]),
+        test_node(5, "Detour A", "normal", &[6], &[]),
+        test_node(6, "Detour B", "normal", &[4], &[]),
+    ];
+    poe2_state_with(&tree, "1,2", "<WeaponSet1 nodes=\"2\"/>")
+}
+
+#[test]
+fn weapon_set_power_routes_around_unallocated_jewel_sockets() -> TestResult {
+    let state = poe2_socket_state()?;
+    let snapshot = state.node_power_snapshot()?;
+
+    // The socket must stay on the main tree, so the Set 1 path goes around it.
+    assert_eq!(snapshot.candidate_paths(1)?, vec![vec![5, 6, 4]]);
+    let set1 = snapshot.compute(PowerStat::Life, 1)?;
+    assert_eq!(entry_ids(&set1), vec![4]);
+    assert_eq!(set1.entries[0].points, 3);
+    let expected = preview_delta(&state, &[5, 6, 4], 1, "Life");
+    assert!(expected > 0.0);
+    assert!((set1.entries[0].delta - expected).abs() < 1e-9);
+
+    // Main mode cannot anchor on the Set 1 hub.
+    assert_eq!(snapshot.candidate_paths(0)?, [] as [Vec<u32>; 0]);
+    Ok(())
+}
+
+/// First ID of the notables next to the start in the candidate limit tree.
+const NEAR_NOTABLE_START: u32 = 1000;
+
+#[test]
+fn candidate_limit_keeps_the_nearest_candidates() -> TestResult {
+    let near_end = NEAR_NOTABLE_START + u32::try_from(MAX_POWER_CANDIDATES)?;
+    let mut start_edges = vec![2];
+    start_edges.extend(NEAR_NOTABLE_START..near_end);
+    let mut nodes = vec![
+        test_node(1, "Start", "class_start", &start_edges, &[]),
+        test_node(2, "Path", "normal", &[3], &[]),
+        test_node(3, "Far Notable", "notable", &[], &[]),
+    ];
+    nodes.extend(
+        (NEAR_NOTABLE_START..near_end).map(|id| test_node(id, "Near", "notable", &[], &[])),
+    );
+    let mut state = AppState::new();
+    state.load_bundle(test_bundle(
+        Game::Poe1,
+        "test",
+        &[test_class(1, "Marauder", 1, &[])],
+        &json!([]),
+        &nodes,
+    )?);
+    state.import_build(
+        "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
+    )?;
+
+    let paths = state.node_power_snapshot()?.candidate_paths(0)?;
+
+    assert_eq!(paths.len(), MAX_POWER_CANDIDATES);
+    assert!(paths.iter().all(|path| path.len() == 1));
+    assert!(
+        !paths.iter().any(|path| path.contains(&3)),
+        "far notable is cut"
+    );
     Ok(())
 }
 
