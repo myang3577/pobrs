@@ -8,7 +8,13 @@ use pob_data_gen::game_data::{GameDataBundle, MinionDef};
 
 use super::super::offence::skill_setup_and_level;
 use super::super::setup::Env;
+use super::super::stat_map;
 use super::{SkillSetup, active_groups, group_active_skills, skill_type_id};
+
+/// Fixed innate modifiers of `minion` (`Data/Minions.lua`, `CalcPerform.lua:1094-1096`).
+pub(in crate::calc) fn innate_mods(minion: &MinionDef) -> Vec<Mod> {
+    stat_map::convert_static_mods(&minion.mod_list, "Minion")
+}
 
 /// Level of the minions that a skill of level `skill_level` summons, between 1 and 100.
 #[expect(
@@ -29,11 +35,17 @@ pub(in crate::calc) fn minion_level(
     level.unwrap_or(1.0).clamp(1.0, 100.0) as u32
 }
 
-/// Decodes one `MinionModifier` list entry of the player into the modifier it gives.
-fn list_entry_mod(value: &ModValue) -> Option<Mod> {
+/// Decodes one `MinionModifier` list entry into the modifier it gives for `minion_id`
+/// (`CalcPerform.lua:1162-1165`).
+fn list_entry_mod(value: &ModValue, minion_id: &str) -> Option<Mod> {
     let ModValue::ListEntry(outer) = value else {
         return None;
     };
+    if let Some(ModValue::Text(wanted)) = outer.get("type")
+        && wanted != minion_id
+    {
+        return None;
+    }
     let inner = match outer.get("mod")? {
         ModValue::Text(json) => return serde_json::from_str(json).ok(),
         ModValue::ListEntry(inner) => inner,
@@ -52,20 +64,23 @@ fn list_entry_mod(value: &ModValue) -> Option<Mod> {
     Some(m)
 }
 
-/// Modifiers that the player and the skill give to the minions of the skill
+/// Modifiers that the player and the skill give to the minion `minion_id` of the skill
 /// (`addMinionModifiers`).
-pub(in crate::calc) fn minion_modifiers(env: &Env, setup: &SkillSetup) -> Vec<Mod> {
+pub(in crate::calc) fn minion_modifiers(
+    env: &Env,
+    minion_id: &str,
+    setup: &SkillSetup,
+) -> Vec<Mod> {
     let cfg = EvalConfig {
         skill_types: setup.types.iter().map(|t| skill_type_id(t)).collect(),
         ..EvalConfig::default()
     };
-    let player = env
-        .db
-        .tabulate(Some(ModType::List), &["MinionModifier"], &cfg);
-    player
+    let mut db = env.with_enemy();
+    db.add_list(&setup.mods);
+    db.add_list(&setup.minion_mods);
+    db.tabulate(Some(ModType::List), &["MinionModifier"], &cfg)
         .iter()
-        .filter_map(|entry| list_entry_mod(&entry.value))
-        .chain(setup.minion_mods.iter().cloned())
+        .filter_map(|entry| list_entry_mod(&entry.value, minion_id))
         .collect()
 }
 
@@ -90,6 +105,7 @@ pub(in crate::calc) fn minion_life(
             share * 100.0,
         ));
     }
+    db.add_list(&innate_mods(minion));
     db.add_list(mods);
     let cfg = EvalConfig::default();
     if let Some(ModValue::Number(value)) = db.override_val(&["Life"], &cfg) {
@@ -140,12 +156,10 @@ pub(in crate::calc) fn add_companion_life(
     let mut total = 0.0;
     for group in active_groups(doc) {
         for entry in group_active_skills(group, data) {
-            let Some(minion) = entry
-                .skill
-                .minion_list
-                .first()
-                .and_then(|id| data.minions.get(id))
-            else {
+            let Some(minion_id) = entry.skill.minion_list.first() else {
+                continue;
+            };
+            let Some(minion) = data.minions.get(minion_id) else {
                 continue;
             };
             let (setup, level) =
@@ -153,11 +167,88 @@ pub(in crate::calc) fn add_companion_life(
             if !setup.types.contains("Companion") || setup.types.contains("MinionsAreUndamagable") {
                 continue;
             }
-            let mods = minion_modifiers(env, &setup);
+            let mods = minion_modifiers(env, minion_id, &setup);
             let level = minion_level(&setup, level, constants);
             total += minion_life(minion, level, &mods, constants);
         }
     }
     env.db
         .add_mod(Mod::number("TotalCompanionLife", ModType::Base, total).with_source("Companions"));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use pob_core::mod_db::{Mod, ModStore, ModType, ModValue};
+    use pob_data_gen::constants::GameConstantsBundle;
+    use pob_data_gen::game_data::MinionDef;
+    use serde_json::json;
+
+    use super::{minion_life, minion_modifiers};
+    use crate::calc::setup::Env;
+    use crate::calc::skill::SkillSetup;
+
+    #[test]
+    fn minion_life_applies_innate_mod_list() -> Result<(), String> {
+        let constants: GameConstantsBundle = serde_json::from_value(json!({
+            "game": "poe2",
+            "upstream_commit": "t",
+            "character_constants": {},
+            "monster_constants": {},
+            "game_constants": {},
+            "misc_constants": {},
+            "monster_tables": { "monsterAllyLifeTable": [500.0] },
+            "skill_stat_map": {}
+        }))
+        .map_err(|e| e.to_string())?;
+        let minion: MinionDef = serde_json::from_value(json!({
+            "name": "Living Lightning",
+            "life": 1.0,
+            "damage": 1.0,
+            "attack_time": 1.0,
+            "mod_list": [
+                {"name": "Life", "mod_type": "OVERRIDE", "value": 1.0, "flags": 0, "keyword_flags": 0, "tags": []}
+            ]
+        }))
+        .map_err(|e| e.to_string())?;
+        assert_eq!(minion_life(&minion, 1, &[], &constants), 1.0);
+        Ok(())
+    }
+
+    #[test]
+    fn minion_modifiers_filters_entries_by_minion_type() -> Result<(), String> {
+        let mut env = Env::default();
+        let make_entry =
+            |name: &str, value: f64, minion_type: Option<&str>| -> Result<Mod, String> {
+                let json = serde_json::to_string(&Mod::number(name, ModType::Inc, value))
+                    .map_err(|e| e.to_string())?;
+                let mut map = BTreeMap::from([("mod".to_owned(), ModValue::Text(json))]);
+                if let Some(kind) = minion_type {
+                    map.insert("type".to_owned(), ModValue::Text(kind.to_owned()));
+                }
+                Ok(Mod::new(
+                    "MinionModifier",
+                    ModType::List,
+                    ModValue::ListEntry(map),
+                ))
+            };
+        env.db
+            .add_mod(make_entry("Life", 20.0, Some("RaisedSkeleton"))?);
+        env.db.add_mod(make_entry("Damage", 15.0, None)?);
+        let setup = SkillSetup::default();
+
+        let skeleton_names: Vec<String> = minion_modifiers(&env, "RaisedSkeleton", &setup)
+            .into_iter()
+            .map(|m| m.name)
+            .collect();
+        assert_eq!(skeleton_names, vec!["Life", "Damage"]);
+
+        let wolf_names: Vec<String> = minion_modifiers(&env, "TestWolf", &setup)
+            .into_iter()
+            .map(|m| m.name)
+            .collect();
+        assert_eq!(wolf_names, vec!["Damage"]);
+        Ok(())
+    }
 }

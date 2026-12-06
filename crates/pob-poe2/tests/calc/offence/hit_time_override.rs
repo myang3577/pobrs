@@ -4,20 +4,28 @@ use crate::common::builders::num;
 use crate::common::{eval_build, gem_slot, skill_with_stat_map};
 use serde_json::json;
 
-#[test]
-fn hit_time_override_sets_hit_speed_and_total_dps() -> Result<(), String> {
-    let skill = skill_with_stat_map(
-        "StormTest",
+fn fire_spell_with_extra(
+    id: &str,
+    extra: (&str, f64),
+    stat_map: &serde_json::Value,
+) -> serde_json::Value {
+    skill_with_stat_map(
+        id,
         Some(1.0),
         &["Spell", "Damage", "Fire"],
         &["spell", "hit"],
         &json!([
             { "key": "min_fire", "value": 100.0 },
             { "key": "max_fire", "value": 100.0 },
-            { "key": "hit_time", "value": 0.5 }
+            { "key": extra.0, "value": extra.1 }
         ]),
-        &json!({}),
-    );
+        stat_map,
+    )
+}
+
+#[test]
+fn hit_time_override_sets_hit_speed_and_total_dps() -> Result<(), String> {
+    let skill = fire_spell_with_extra("StormTest", ("hit_time", 0.5), &json!({}));
     let out = eval_build(
         &json!([skill]),
         &json!([]),
@@ -80,5 +88,23 @@ fn other_skills_with_a_channel_percent_keep_speed_based_dps() -> Result<(), Stri
             "{id}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn time_override_returns_before_cooldown_and_server_tick_rate_clamps() -> Result<(), String> {
+    let mut skill = fire_spell_with_extra(
+        "FastOverrideTest",
+        ("fixed_time", 0.02),
+        &json!({ "fixed_time": crate::common::map_entry(
+            "SkillData", "LIST", Some("timeOverride"), 0
+        ) }),
+    );
+    // Cooldown (0.5s -> 2/s) and ServerTickRate (~30.303/s) would both cap 1 / 0.02 = 50/s.
+    skill["levels"][0]["cooldown"] = json!(0.5);
+    let out =
+        crate::common::eval_simple(&json!([skill]), &gem_slot("FastOverrideTest", false), "")?;
+    assert!((num(&out, "Speed")? - 50.0).abs() < 1e-9);
+    assert!(out.number("Cooldown").is_none());
     Ok(())
 }

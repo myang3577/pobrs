@@ -1,0 +1,315 @@
+//! Converts `PoE` 2 `SkillStatMap` and per-skill `statMap` templates into `ModDB` modifiers.
+
+mod tags;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue};
+use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping, StatModTemplate};
+use pob_data_gen::game_data::StatSetDef;
+use serde_json::Value;
+
+use super::skill::{GlobalMod, SkillSetup};
+use tags::{build_tags_for, flag_field};
+pub(super) use tags::{names, text};
+
+struct GlobalEffectInfo {
+    effect_type: String,
+    effect_name: String,
+    effect_cond: Option<String>,
+    unscalable: bool,
+    apply_not_player: bool,
+}
+
+fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<GlobalEffectInfo> {
+    let tag = template
+        .tags
+        .iter()
+        .find(|t| t.tag_type == "GlobalEffect")?;
+    let effect_type = text(tag, "effectType")?.to_owned();
+    let effect_name = text(tag, "effectName").unwrap_or(owner).to_owned();
+    let effect_cond = text(tag, "effectCond").map(str::to_owned);
+    let unscalable = flag_field(tag, "unscalable");
+    let apply_not_player = flag_field(tag, "applyNotPlayer");
+    Some(GlobalEffectInfo {
+        effect_type,
+        effect_name,
+        effect_cond,
+        unscalable,
+        apply_not_player,
+    })
+}
+
+fn make_mod(
+    name: &str,
+    kind: ModType,
+    value: ModValue,
+    source: &str,
+    template: &StatModTemplate,
+    tags: Vec<ModTag>,
+) -> Mod {
+    let mut m = Mod::new(name, kind, value).with_source(source);
+    m.flags = ModFlags::from_bits(u64::from(template.flags));
+    m.keyword_flags = KeywordFlags::from_bits(u64::from(template.keyword_flags));
+    m.tags = tags;
+    m
+}
+
+fn convert_mod_val(kind: ModType, tpl_val: &Value, value: f64) -> Option<ModValue> {
+    match tpl_val {
+        Value::Null if kind == ModType::Flag => Some(ModValue::Bool(value != 0.0)),
+        Value::Null => Some(ModValue::Number(value)),
+        Value::Number(n) if kind == ModType::Flag => {
+            Some(ModValue::Bool(n.as_f64().unwrap_or(0.0) != 0.0))
+        }
+        Value::Number(n) => Some(ModValue::Number(n.as_f64().unwrap_or(0.0))),
+        Value::Bool(b) => Some(ModValue::Bool(*b)),
+        _ => None,
+    }
+}
+
+/// Converts fixed modifier templates (such as `MinionDef.mod_list`) into `ModDB` modifiers.
+pub(super) fn convert_static_mods(templates: &[StatModTemplate], source: &str) -> Vec<Mod> {
+    let empty_types = BTreeSet::new();
+    templates
+        .iter()
+        .filter_map(|tpl| {
+            let kind = ModType::from_pob_name(&tpl.mod_type).filter(|&k| k != ModType::List)?;
+            let mod_val = convert_mod_val(kind, &tpl.value, 0.0)?;
+            let tags = build_tags_for(tpl, &empty_types, false)?;
+            Some(make_mod(&tpl.name, kind, mod_val, source, tpl, tags))
+        })
+        .collect()
+}
+
+/// Destination for modifiers converted from one skill stat set.
+pub(super) struct Sink<'a> {
+    pub owner_name: &'a str,
+    pub source: &'a str,
+    pub types: &'a BTreeSet<String>,
+    pub collect_globals: bool,
+    pub only_globals: bool,
+    pub is_active_skill: bool,
+    pub selected_globals: BTreeSet<String>,
+    pub setup: &'a mut SkillSetup,
+}
+
+impl Sink<'_> {
+    fn allow_global(&mut self, stat_key: Option<&str>, is_global: bool) -> bool {
+        if self.only_globals && !is_global {
+            return false;
+        }
+        if is_global && !self.collect_globals {
+            return false;
+        }
+        if let Some(key) = stat_key
+            && is_global
+        {
+            if !self.only_globals {
+                self.selected_globals.insert(key.to_owned());
+            } else if self.selected_globals.contains(key) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn push_global(
+        &mut self,
+        info: GlobalEffectInfo,
+        template: &StatModTemplate,
+        kind: ModType,
+        mod_val: ModValue,
+        mut tags: Vec<ModTag>,
+        scalar: Option<String>,
+    ) {
+        if info.unscalable {
+            tags.push(ModTag::Unscalable);
+        }
+        tags.push(ModTag::GlobalEffect {
+            effect_type: info.effect_type.clone(),
+            effect_name: info.effect_name.clone(),
+        });
+        let modifier = make_mod(&template.name, kind, mod_val, self.source, template, tags);
+        self.setup.global_mods.push(GlobalMod {
+            effect_type: info.effect_type,
+            effect_name: info.effect_name,
+            effect_cond: info.effect_cond,
+            apply_not_player: info.apply_not_player,
+            from_active_skill: self.is_active_skill,
+            modifier,
+            scalar,
+        });
+    }
+
+    fn add_template(&mut self, stat_key: Option<&str>, template: &StatModTemplate, value: f64) {
+        let global = extract_global_effect(template, self.owner_name);
+        if !self.allow_global(stat_key, global.is_some()) {
+            return;
+        }
+        if template.mod_type == "LIST" {
+            match template.name.as_str() {
+                "SkillData" => return self.add_skill_data(template, value),
+                "SupportedGemProperty" => return,
+                "MinionModifier" => return self.add_minion_template(template, value, global),
+                _ => {}
+            }
+        }
+        let kind = if template.mod_type == "CHANCE" {
+            ModType::Base
+        } else {
+            let Some(kind) =
+                ModType::from_pob_name(&template.mod_type).filter(|&k| k != ModType::List)
+            else {
+                return;
+            };
+            kind
+        };
+        let scalar = template
+            .tags
+            .iter()
+            .find_map(|tag| text(tag, "scalar"))
+            .map(str::to_owned);
+        let Some(tags) = self.build_tags(template, global.is_some()) else {
+            return;
+        };
+        let Some(mod_val) = convert_mod_val(kind, &template.value, value) else {
+            return;
+        };
+        if let Some(info) = global {
+            self.push_global(info, template, kind, mod_val, tags, scalar);
+            return;
+        }
+        let m = make_mod(&template.name, kind, mod_val, self.source, template, tags);
+        if let Some(name) = scalar {
+            self.setup.scaled_mods.push((self.setup.mods.len(), name));
+        }
+        self.setup.mods.push(m);
+    }
+
+    /// Converts a `MinionModifier` list entry (`CalcPerform.lua` `addMinionModifiers`).
+    fn add_minion_template(
+        &mut self,
+        template: &StatModTemplate,
+        value: f64,
+        global: Option<GlobalEffectInfo>,
+    ) {
+        let Some(outer_tags) = self.build_tags(template, global.is_some()) else {
+            return;
+        };
+        let Some(Ok(inner)) = template
+            .value
+            .get("mod")
+            .cloned()
+            .map(serde_json::from_value::<StatModTemplate>)
+        else {
+            return;
+        };
+        let Some(kind) = ModType::from_pob_name(&inner.mod_type).filter(|&k| k != ModType::List)
+        else {
+            return;
+        };
+        let Some(mod_val) = convert_mod_val(kind, &inner.value, value) else {
+            return;
+        };
+        let Some(inner_tags) = self.build_tags(&inner, false) else {
+            return;
+        };
+        let inner_mod = make_mod(&inner.name, kind, mod_val, self.source, &inner, inner_tags);
+        let Ok(json) = serde_json::to_string(&inner_mod) else {
+            return;
+        };
+        let mut entry = BTreeMap::from([("mod".to_owned(), ModValue::Text(json))]);
+        if let Some(minion_type) = template.value.get("type").and_then(Value::as_str) {
+            entry.insert("type".to_owned(), ModValue::Text(minion_type.to_owned()));
+        }
+        let mod_val = ModValue::ListEntry(entry);
+        if let Some(info) = global {
+            self.push_global(info, template, ModType::List, mod_val, outer_tags, None);
+        } else {
+            let m = make_mod(
+                &template.name,
+                ModType::List,
+                mod_val,
+                self.source,
+                template,
+                outer_tags,
+            );
+            self.setup.minion_mods.push(m);
+        }
+    }
+
+    fn build_tags(&self, template: &StatModTemplate, is_global: bool) -> Option<Vec<ModTag>> {
+        build_tags_for(template, self.types, is_global)
+    }
+
+    fn add_skill_data(&mut self, template: &StatModTemplate, value: f64) {
+        if self.build_tags(template, false).is_none() {
+            return;
+        }
+        if let Some(key) = template.value.get("key").and_then(Value::as_str) {
+            let fixed = match template.value.get("value") {
+                Some(Value::Bool(b)) => Some(if *b { 1.0 } else { 0.0 }),
+                Some(v) => v.as_f64(),
+                None => None,
+            };
+            let multiplier = template
+                .tags
+                .iter()
+                .filter(|tag| tag.tag_type == "Multiplier")
+                .find_map(|tag| text(tag, "var"));
+            if let Some(var) = multiplier {
+                self.setup
+                    .scaled_data
+                    .push((key.to_owned(), var.to_owned()));
+            }
+            self.setup
+                .data
+                .insert(key.to_owned(), fixed.unwrap_or(value));
+        }
+    }
+
+    fn add_stat(&mut self, stat_key: &str, mapping: &SkillStatMapping, stat_value: f64) {
+        if stat_value != 0.0
+            && !self.only_globals
+            && let Some(flag) = &mapping.skill_flag
+        {
+            self.setup.skill_flags.insert(flag.clone());
+        }
+        let value = mapping.scaled_value(stat_value);
+        for template in &mapping.mods {
+            self.add_template(Some(stat_key), template, value);
+        }
+        for group in &mapping.groups {
+            let value = group.scaled_value(stat_value);
+            for template in &group.mods {
+                self.add_template(Some(stat_key), template, value);
+            }
+        }
+    }
+}
+
+/// Adds the mapped modifiers of `stats`. The stat set's `stat_map` overrides the shared map.
+pub(super) fn merge_stats(
+    set: &StatSetDef,
+    stats: &BTreeMap<String, f64>,
+    constants: Option<&GameConstantsBundle>,
+    sink: &mut Sink<'_>,
+) {
+    for (stat, value) in stats {
+        let mapping = set
+            .stat_map
+            .get(stat)
+            .or_else(|| constants.and_then(|c| c.skill_stat(stat)));
+        if let Some(mapping) = mapping {
+            sink.add_stat(stat, mapping, *value);
+        }
+    }
+}
+
+/// Adds the `baseMods` of `set` (`mod_list:AddList(set.baseMods)`, `CalcActiveSkill.lua:126`).
+pub(super) fn merge_base_mods(set: &StatSetDef, sink: &mut Sink<'_>) {
+    for template in &set.base_mods {
+        sink.add_template(None, template, 0.0);
+    }
+}

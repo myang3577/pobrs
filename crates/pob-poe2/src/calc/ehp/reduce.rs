@@ -39,6 +39,9 @@ impl HitState {
 pub(super) struct HitOutcome {
     pub overkill: f64,
     pub hit_pool_remaining: f64,
+    /// Damage remaining after companion absorption, which feeds player recoup
+    /// (`CalcDefence.lua:542-553`).
+    pub recoupable: [f64; TYPE_COUNT],
 }
 
 /// Energy Shield multiplier and bypass share applying to one damage type.
@@ -201,5 +204,6 @@ pub(super) fn reduce_pools_one_hit(
     HitOutcome {
         overkill,
         hit_pool_remaining,
+        recoupable: taken,
     }
 }
