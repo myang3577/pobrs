@@ -158,16 +158,25 @@ fn unarmed_fallback_attack_has_no_gem_level() -> Result<(), String> {
 }
 
 /// Average hit of a spell with 10% increased damage per summoned minion, in a group with the
-/// Living Lightning support gem.
-fn living_lightning_hit(enable_global2: &str) -> Result<(f64, Option<f64>), String> {
+/// Living Lightning support gem. `has_global_effect` adds a `GlobalEffect` modifier to the summon.
+fn living_lightning_hit(
+    enable_global2: &str,
+    has_global_effect: bool,
+) -> Result<(f64, Option<f64>), String> {
     let mut per_minion = base_mod("Damage", "INC", 10.0);
     per_minion["tags"] = json!([{ "type": "Multiplier", "var": "SummonedMinion" }]);
     let mut bolt = fire_spell("Bolt", 100.0, 100.0);
     bolt["stat_sets"][0]["base_mods"] = json!([per_minion]);
+    let mut summon_mods = vec![base_mod("ActiveLivingLightningLimit", "BASE", 5.0)];
+    if has_global_effect {
+        let mut buff = base_mod("Life", "BASE", 0.0);
+        buff["tags"] = json!([{ "type": "GlobalEffect", "effectType": "Buff" }]);
+        summon_mods.push(buff);
+    }
     let lightning = skill_with_mods(
         "TriggeredLivingLightningPlayer",
         &["Spell", "Minion", "Triggered"],
-        &[base_mod("ActiveLivingLightningLimit", "BASE", 5.0)],
+        &summon_mods,
     );
     let mut living_lightning = gem(
         "SupportLivingLightningPlayer",
@@ -203,11 +212,28 @@ fn living_lightning_summons_without_the_global_effect_toggle() -> Result<(), Str
     // The summon has no global effect, so `enableGlobal2` does not gate it.
     for toggle in ["", r#" enableGlobal2="false""#, r#" enableGlobal2="true""#] {
         assert_eq!(
-            living_lightning_hit(toggle)?,
+            living_lightning_hit(toggle, false)?,
             (150.0, Some(5.0)),
             "{toggle}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn global_effect_toggle_disables_an_effect_with_a_global_effect() -> Result<(), String> {
+    // `CalcSetup.lua:2268`: the second granted effect has a global effect, so `enableGlobal2`
+    // gates it. A disabled summon adds no minions, so the hit has no per-minion bonus.
+    // `enableGlobal2` defaults to false in the build XML.
+    for toggle in ["", r#" enableGlobal2="false""#] {
+        assert_eq!(
+            living_lightning_hit(toggle, true)?,
+            (100.0, None),
+            "{toggle}"
+        );
+    }
+    let enabled = living_lightning_hit(r#" enableGlobal2="true""#, true)?;
+    assert_eq!(enabled, (150.0, Some(5.0)));
     Ok(())
 }
 
