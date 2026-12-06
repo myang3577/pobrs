@@ -3,7 +3,11 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BuildView, TreeGraphView, TreeJewelSocketView } from "../types";
+import type { BuildView, TreeGraphView, TreeJewelSocketView, TreeNodeView } from "../types";
+import type { JewelRadius } from "../../tree/draw/jewel-radius";
+import type { JewelRadiusHighlight } from "../tree-annotations";
+import { clusterSocketIds } from "../../tree/path/merge-cluster-graph";
+import { socketRadii } from "../../tree/draw/jewel-radius";
 
 /** Keeps one socket entry per allocated jewel socket node and drops the other entries. */
 function syncJewelSockets(build: BuildView, tree?: TreeGraphView): BuildView {
@@ -60,4 +64,57 @@ function socketedJewelTexts(build: BuildView): readonly string[] {
   });
 }
 
-export { setTreeJewel, socketedJewelTexts, syncJewelSockets };
+/** The nodes inside the ring around the socket, in ascending order, like the engine. */
+function nodesInRing(
+  nodes: readonly TreeNodeView[],
+  socket: TreeNodeView,
+  radius: JewelRadius,
+): readonly number[] {
+  return nodes
+    .filter((node) => {
+      const distance = Math.hypot(node.x - socket.x, node.y - socket.y);
+      return (
+        node.id !== socket.id &&
+        node.kind !== "mastery" &&
+        radius.inner <= distance &&
+        distance <= radius.outer
+      );
+    })
+    .map((node) => node.id)
+    .toSorted((left, right) => left - right);
+}
+
+/**
+ * The rings of the radius jewels in the sockets, like the engine gives them for an evaluated build.
+ * Cluster jewel child sockets give no ring. Empty without game data.
+ */
+function jewelRadiusHighlights(
+  build: BuildView,
+  tree?: TreeGraphView,
+): readonly JewelRadiusHighlight[] {
+  const nodes = tree?.nodes ?? [];
+  const radii = socketRadii(build.game, {
+    clusterSockets: clusterSocketIds(build.cluster_graph),
+    items: build.jewel_items,
+    sockets: build.jewel_sockets,
+  });
+  return [...radii].flatMap((ring: readonly [number, JewelRadius]) => {
+    const [socketId, radius] = ring;
+    const socket = nodes.find((node) => node.id === socketId);
+    if (socket === undefined) {
+      return [];
+    }
+    const title = build.jewel_sockets.find((entry) => entry.node_id === socketId)?.item_title;
+    return [
+      {
+        affected_nodes: nodesInRing(nodes, socket, radius),
+        inner_radius: radius.inner,
+        item_name: title ?? "",
+        outer_radius: radius.outer,
+        socket_id: socketId,
+      },
+    ];
+  });
+}
+
+export { jewelRadiusHighlights, setTreeJewel, socketedJewelTexts, syncJewelSockets };

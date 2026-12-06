@@ -120,6 +120,21 @@ fn evaluate_saved_build_is_read_only_and_checks_bundle_and_name() -> TestResult 
 }
 
 #[test]
+fn evaluate_saved_build_trims_the_name() -> TestResult {
+    let dir = TempDir::new("compare_trim")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(POE2_BUILD)?;
+    state.save_build("SavedPoe2")?;
+    state.import_build(BUILD_A)?;
+
+    assert_eq!(
+        state.evaluate_saved_build("  SavedPoe2\t"),
+        Err("SavedPoe2 is a PoE 2 build. Switch game to compare.".to_owned())
+    );
+    Ok(())
+}
+
+#[test]
 fn deleting_the_active_saved_build_makes_the_build_unsaved() -> TestResult {
     let dir = TempDir::new("delete_active")?;
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));

@@ -1,5 +1,6 @@
 //! Native confirmation guard when closing a window or quitting with unsaved build changes.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Manager, RunEvent, Window, WindowEvent};
@@ -10,38 +11,58 @@ use crate::DesktopState;
 /// Menu item ID of the guarded Quit item that replaces the default macOS Quit item.
 const QUIT_MENU_ID: &str = "guarded-quit";
 
-/// Records that the user chose to discard unsaved changes, so the close or exit that follows
-/// does not prompt again, and whether the discard prompt is open.
 #[derive(Debug, Default)]
-pub(crate) struct CloseGuard {
+struct GuardFlags {
     discard_confirmed: AtomicBool,
     prompt_open: AtomicBool,
 }
 
-impl CloseGuard {
-    fn confirm_discard(&self) {
-        self.discard_confirmed.store(true, Ordering::SeqCst);
-    }
+/// Records that the user chose to discard unsaved changes, so the close or exit that follows
+/// does not prompt again, and whether the discard prompt is open.
+#[derive(Debug, Default)]
+pub(crate) struct CloseGuard {
+    flags: Arc<GuardFlags>,
+}
 
-    /// Marks the discard prompt open. Returns `false` when it is already open, so a second close
-    /// or quit request does not show a second prompt.
-    fn open_prompt(&self) -> bool {
-        self.prompt_open
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .is_ok()
-    }
+/// The open discard prompt. Dropping it closes the prompt, so a dialog that drops its callback
+/// without a call does not block closing and quitting for good.
+#[derive(Debug)]
+struct PromptLease {
+    flags: Arc<GuardFlags>,
+}
 
-    /// Records the answer of the open discard prompt.
-    fn close_prompt(&self, confirmed: bool) {
+impl PromptLease {
+    /// Records the answer of the prompt and closes it.
+    fn close(self, confirmed: bool) {
         if confirmed {
-            self.confirm_discard();
+            self.flags.discard_confirmed.store(true, Ordering::SeqCst);
         }
-        self.prompt_open.store(false, Ordering::SeqCst);
+    }
+}
+
+impl Drop for PromptLease {
+    fn drop(&mut self) {
+        self.flags.prompt_open.store(false, Ordering::SeqCst);
+    }
+}
+
+impl CloseGuard {
+    /// Marks the discard prompt open. Returns `None` when it is already open, so a second close
+    /// or quit request does not show a second prompt.
+    fn open_prompt(&self) -> Option<PromptLease> {
+        self.flags
+            .prompt_open
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .ok()
+            .map(|_| PromptLease {
+                flags: Arc::clone(&self.flags),
+            })
     }
 
     /// Returns whether closing or quitting must ask the user first.
     pub(crate) fn must_prompt(&self, state: Option<&DesktopState>) -> bool {
-        !self.discard_confirmed.load(Ordering::SeqCst) && state.is_some_and(DesktopState::is_dirty)
+        !self.flags.discard_confirmed.load(Ordering::SeqCst)
+            && state.is_some_and(DesktopState::is_dirty)
     }
 }
 
@@ -55,12 +76,12 @@ fn must_prompt(app: &AppHandle) -> bool {
 /// Asks the user to discard unsaved changes. `on_discard` runs only when they confirm. Nothing
 /// happens while the prompt is already open.
 fn prompt_discard(app: &AppHandle, on_discard: impl FnOnce(&AppHandle) + Send + 'static) {
-    if !app
+    let Some(lease) = app
         .try_state::<CloseGuard>()
-        .is_some_and(|guard| guard.open_prompt())
-    {
+        .and_then(|guard| guard.open_prompt())
+    else {
         return;
-    }
+    };
     let handle = app.clone();
     let mut dialog = app
         .dialog()
@@ -75,9 +96,7 @@ fn prompt_discard(app: &AppHandle, on_discard: impl FnOnce(&AppHandle) + Send + 
         dialog = dialog.parent(&window);
     }
     dialog.show(move |confirmed| {
-        if let Some(guard) = handle.try_state::<CloseGuard>() {
-            guard.close_prompt(confirmed);
-        }
+        lease.close(confirmed);
         if confirmed {
             on_discard(&handle);
         }
@@ -153,6 +172,8 @@ pub(crate) fn handle_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent)
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::Ordering;
+
     use super::CloseGuard;
     use crate::tests::loaded_state;
 
@@ -170,7 +191,7 @@ mod tests {
         state.update_notes("Unsaved".to_owned())?;
         assert!(guard.must_prompt(Some(&state)));
 
-        guard.confirm_discard();
+        guard.open_prompt().ok_or("prompt open")?.close(true);
         assert!(
             !guard.must_prompt(Some(&state)),
             "the confirmed exit does not prompt again"
@@ -179,25 +200,40 @@ mod tests {
     }
 
     #[test]
-    fn opens_one_discard_prompt_at_a_time() {
+    fn opens_one_discard_prompt_at_a_time() -> Result<(), String> {
         let guard = CloseGuard::default();
-        assert!(guard.open_prompt());
+        let lease = guard.open_prompt().ok_or("first prompt")?;
         assert!(
-            !guard.open_prompt(),
+            guard.open_prompt().is_none(),
             "a second request while open shows no prompt"
         );
 
-        guard.close_prompt(false);
-        assert!(
-            guard.open_prompt(),
-            "cancel lets the next request prompt again"
-        );
-        guard.close_prompt(true);
+        lease.close(false);
+        assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
+        let lease = guard.open_prompt().ok_or("prompt after cancel")?;
+        lease.close(true);
         assert!(!guard.must_prompt(None));
+        assert!(guard.flags.discard_confirmed.load(Ordering::SeqCst));
+        assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
+        Ok(())
+    }
+
+    #[test]
+    fn dropping_an_unanswered_prompt_closes_it() -> Result<(), String> {
+        let guard = CloseGuard::default();
+        let lease = guard.open_prompt().ok_or("first prompt")?;
+        assert!(guard.flags.prompt_open.load(Ordering::SeqCst));
+
+        drop(lease);
+        assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
         assert!(
-            guard
-                .discard_confirmed
-                .load(std::sync::atomic::Ordering::SeqCst)
+            !guard.flags.discard_confirmed.load(Ordering::SeqCst),
+            "a dropped prompt does not discard"
         );
+        assert!(
+            guard.open_prompt().is_some(),
+            "the next request prompts again"
+        );
+        Ok(())
     }
 }

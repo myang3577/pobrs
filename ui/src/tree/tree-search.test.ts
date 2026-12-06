@@ -70,6 +70,7 @@ describe("tree node search", () => {
     const graph: TreeGraphView = { edges: [], nodes: NODES, version: "t" };
     drawTree(canvas.context, {
       allocated: new Set(),
+      clusterSockets: new Set(),
       currentMatchId: 2,
       game: "poe1",
       graph,

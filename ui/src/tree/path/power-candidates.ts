@@ -53,13 +53,20 @@ function nodeSet(request: PowerCandidateRequest, id: number): AllocMode {
   return 0;
 }
 
-/** Allocated nodes that a new path can start from. Main mode does not use weapon-set nodes. */
+/**
+ * Allocated nodes that a new path can start from, in ascending order like the desktop backend.
+ * Main mode does not use weapon-set nodes. Masteries and nodes outside the tree are left out.
+ */
 function anchors(
   request: PowerCandidateRequest,
   nodes: ReadonlyMap<number, TreeNodeView>,
 ): PowerStep[] {
-  return request.allocated
-    .filter((id) => nodes.get(id)?.kind !== "mastery")
+  return [...new Set(request.allocated)]
+    .filter((id) => {
+      const kind = nodes.get(id)?.kind;
+      return kind !== undefined && kind !== "mastery";
+    })
+    .toSorted((left, right) => left - right)
     .map((id): PowerStep => ({ depth: 0, id, onMain: nodeSet(request, id) === 0 }))
     .filter((step) => step.onMain || nodeSet(request, step.id) === request.weaponSet);
 }

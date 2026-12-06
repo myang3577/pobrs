@@ -12,8 +12,10 @@
 import type { AllocMode, NodePowerResult, PowerStat } from "../../backend/types";
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { createDeferred, openTab, renderLoadedPoe1 } from "../../testing/test-support";
+import { demoBuild, demoTree } from "../../backend/mock-demo";
 import { describe, expect, it, vi } from "vitest";
 import { NodePowerControl } from "./NodePowerControl";
+import { mockNodePower } from "../../backend/mock-edits";
 import { useNodePower } from "./use-node-power";
 
 type Compute = (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
@@ -204,5 +206,20 @@ describe("tree power heatmap in the app", () => {
       max_abs_delta: 20,
       stat: "life",
     });
+  });
+
+  it("rejects a weapon set on PoE 1 in the mock backend even without candidates", () => {
+    const tree = demoTree("poe1");
+    const context = { evaluate: () => ({}), tree, weaponSet: 1 } as const;
+    // Without a finite baseline stat there are no candidates to evaluate.
+    const build = { ...demoBuild("poe1", true), stats: {} };
+    expect(mockNodePower(build, "life", { ...context, weaponSet: 0 })).toStrictEqual({
+      entries: [],
+      max_abs_delta: 0,
+      stat: "life",
+    });
+    expect(() => mockNodePower(build, "life", context)).toThrow(
+      "weapon set passive allocation is only supported for PoE 2",
+    );
   });
 });

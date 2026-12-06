@@ -17,8 +17,8 @@ import type {
 } from "./types";
 import { allocateNodes, toggleNode } from "./mock-build/passive";
 import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
+import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
-import { syncJewelSockets } from "./mock-build/jewels";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -133,6 +133,10 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
       MovementSpeedMod: (baseStats["MovementSpeedMod"] ?? 1) + bandit.speed,
       Str: (baseStats["Str"] ?? 0) + (mods.str - DEMO_ITEM_STR),
       TotalDPS: dps,
+    },
+    tree_annotations: {
+      ...build.tree_annotations,
+      jewel_radii: jewelRadiusHighlights(build, tree),
     },
   };
 }

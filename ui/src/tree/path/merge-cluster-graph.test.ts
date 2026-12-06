@@ -5,8 +5,8 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { ClusterGraphView, TreeGraphView, TreeNodeView } from "../../backend/types";
+import { clusterSocketIds, mergeClusterGraph } from "./merge-cluster-graph";
 import { describe, expect, it } from "vitest";
-import { mergeClusterGraph } from "./merge-cluster-graph";
 
 function makeNode(id: number, x: number, kind: TreeNodeView["kind"] = "normal"): TreeNodeView {
   return {
@@ -59,5 +59,17 @@ describe(mergeClusterGraph, () => {
       [2491, 65_536],
       [65_536, 10_532],
     ]);
+  });
+});
+
+describe(clusterSocketIds, () => {
+  it("lists the mounted child sockets of the cluster graph, with their static tree IDs", () => {
+    const cluster: ClusterGraphView = {
+      edges: [],
+      nodes: [makeNode(65_536, 200, "normal"), makeNode(10_532, 300, "socket")],
+    };
+    expect([...clusterSocketIds(cluster)]).toStrictEqual([10_532]);
+    expect(clusterSocketIds(cluster).has(2491)).toBe(false);
+    expect(clusterSocketIds().size).toBe(0);
   });
 });

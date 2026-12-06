@@ -50,6 +50,7 @@ impl DesktopState {
 
     /// Evaluates a saved build without modifying the active build, history, or dirty state.
     pub(crate) fn evaluate_saved_build(&self, name: &str) -> Result<BuildView, String> {
+        let name = name.trim();
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let doc = import_build_input(&xml).map_err(|err| err.to_string())?;
         let state = self.lock()?;

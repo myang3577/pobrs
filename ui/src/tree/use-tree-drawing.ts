@@ -20,6 +20,8 @@ interface TreeDrawing {
   readonly hoverId: number | undefined;
   readonly game: Game;
   readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
+  /** The mounted `PoE` 1 cluster jewel child sockets. */
+  readonly clusterSockets: ReadonlySet<number>;
   readonly annotations?: TreeAnnotationIndex | undefined;
   /** The unallocated nodes of the previewed path, from the allocated side to the target. */
   readonly path: readonly number[];
@@ -40,7 +42,7 @@ function useTreeDrawing(
 ): void {
   const { tree, allocated, matches, currentMatchId, hoverId, game, jewelRadii, path, view, size } =
     drawing;
-  const { annotations, weaponSet1, weaponSet2, refund, power } = drawing;
+  const { annotations, clusterSockets, weaponSet1, weaponSet2, refund, power } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
@@ -62,6 +64,7 @@ function useTreeDrawing(
     drawTree(ctx, {
       allocated: allocatedSet,
       annotations,
+      clusterSockets,
       currentMatchId,
       game,
       graph: tree,
@@ -80,6 +83,7 @@ function useTreeDrawing(
   }, [
     annotations,
     canvasRef,
+    clusterSockets,
     tree,
     nodeById,
     allocatedSet,
