@@ -2,7 +2,7 @@
 
 use crate::common::builders::num;
 use crate::common::{eval_build, fire_spell, skill_def};
-use pob_poe2::calc::GroupSpiritReservation;
+use pob_poe2::calc::{CalcOutput, GroupSpiritReservation};
 use serde_json::{Value, json};
 
 const SPIRIT: &str = "+200 to Spirit";
@@ -138,20 +138,20 @@ fn group_spirit_totals_apply_efficiency_and_round_after_summing_percentages() ->
     let entries = out.group_spirit_reservations.as_slice();
     assert_eq!(entries.len(), 4);
     assert_eq!(
-        Value::from(entries[0]),
+        serde_json::to_value(entries[0]).map_err(|e| e.to_string())?,
         json!({
-            "group_index": 0, "flat": 10.0, "percent": 1.1, "enabled": true
+            "group_index": 0, "flat": 10.0, "percent": 1.1, "active": true
         })
     );
     for (group_index, entry) in entries.iter().enumerate() {
-        let enabled = matches!(group_index, 0 | 3);
+        let active = matches!(group_index, 0 | 3);
         assert_eq!(
             *entry,
             GroupSpiritReservation {
                 group_index,
-                enabled,
-                flat: if enabled { 10.0 } else { 0.0 },
-                percent: if enabled { 1.1 } else { 0.0 },
+                active,
+                flat: if active { 10.0 } else { 0.0 },
+                percent: if active { 1.1 } else { 0.0 },
             }
         );
     }
@@ -168,36 +168,55 @@ fn group_spirit_totals_apply_efficiency_and_round_after_summing_percentages() ->
     Ok(())
 }
 
-#[test]
-fn merged_granted_group_keeps_the_input_indices() -> Result<(), String> {
+/// Evaluates a plain reserving group followed by `granted` copies of an item-granted group with
+/// the same skill in `slot`.
+fn merged_group_output(slot: &str, granted: usize) -> Result<CalcOutput, String> {
     let skill = reserving_skill(&[], &json!({ "spiritReservationFlat": 12.0 }));
     let group = skill_block(1, None);
     let generated = group.replacen(
         "<Skill ",
-        "<Skill slot=\"Weapon 1\" source=\"Item:1:Test\" ",
+        &format!("<Skill slot=\"{slot}\" source=\"Item:1:Test\" "),
         1,
     );
-    let skills = format!("{group}{generated}{generated}");
-    let out = eval_build(
+    let skills = format!("{group}{}", generated.repeat(granted));
+    eval_build(
         &json!([skill]),
         &json!([]),
         "",
         &skills,
         &custom_mods(&[SPIRIT]),
-    )?;
+    )
+}
+
+/// Inactive zero row for `group_index`.
+fn inactive_row(group_index: usize) -> GroupSpiritReservation {
+    GroupSpiritReservation {
+        group_index,
+        ..GroupSpiritReservation::default()
+    }
+}
+
+#[test]
+fn merged_granted_group_keeps_the_input_indices() -> Result<(), String> {
+    let out = merged_group_output("Weapon 1", 2)?;
     let entries = out.group_spirit_reservations.as_slice();
     assert_eq!(entries.len(), 3);
     assert_eq!(entries[0].flat, 12.0);
-    assert_eq!(
-        entries[1],
-        GroupSpiritReservation {
-            group_index: 1,
-            ..GroupSpiritReservation::default()
-        }
-    );
+    assert_eq!(entries[1], inactive_row(1));
     assert_eq!(entries[2].group_index, 2);
     assert_eq!(entries[2].flat, 12.0);
     assert_eq!(num(&out, "SpiritReserved")?, 24.0);
+    Ok(())
+}
+
+#[test]
+fn merged_group_in_inactive_swap_slot_reserves_nothing() -> Result<(), String> {
+    let out = merged_group_output("Weapon 1 Swap", 1)?;
+    assert_eq!(
+        out.group_spirit_reservations,
+        [inactive_row(0), inactive_row(1)]
+    );
+    assert_eq!(num(&out, "SpiritReserved")?, 0.0);
     Ok(())
 }
 

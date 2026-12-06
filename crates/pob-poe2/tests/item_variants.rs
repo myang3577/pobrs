@@ -212,3 +212,58 @@ fn control_rolls_use_poe2_mod_range_ids_and_skip_rune_lines() {
     assert_eq!(rolls[1].range, 0.5);
     assert!(!rolls[1].uses_legacy_mod_range);
 }
+
+/// Saved IDs of the rollable lines.
+fn rollable_line_ids(text: &str) -> Vec<usize> {
+    let rolls = parse_item(text).control_meta().rollable_mods;
+    rolls.iter().map(|line| line.line_id).collect()
+}
+
+#[test]
+fn control_rolls_keep_ids_of_inactive_and_disabled_lines() {
+    let variants = "Rarity: Unique\nTest Ring\nRuby Ring\nVariant: Old\nVariant: New\n\
+                    Selected Variant: 2\n{variant:1}{range:0.2}+(10-20) to maximum Life\n\
+                    {variant:2}+(30-40) to maximum Life\n+(5-10) to Dexterity (disabled)\n\
+                    +(1-5) to Intelligence";
+    assert_eq!(rollable_line_ids(variants), [2, 4]);
+    let old = variants.replace("Selected Variant: 2", "Selected Variant: 1");
+    assert_eq!(rollable_line_ids(&old), [1, 4]);
+    let groups = "Rarity: Unique\nTest Ring\nRuby Ring\nVersion: Old\nVersion: New\n\
+                  Variant: A\nVariant: B\nSelected Version: 2\n+(1-2) to Strength\n\
+                  {variant:1}{group:1}+(3-4) to Armour\n{variant:2}{group:1}+(5-6) to Armour\n\
+                  {group:2}{variant:1}+(7-8) to Evasion\n{group:2}{variant:2}+(9-10) to Evasion";
+    assert_eq!(rollable_line_ids(groups), [1, 2, 5]);
+}
+
+#[test]
+fn mod_ranges_ignore_zero_and_out_of_range_ids() {
+    let raw = RawItem {
+        mod_ranges: vec![
+            ModRange { id: 0, range: 0.0 },
+            ModRange { id: 3, range: 1.0 },
+        ],
+        ..raw_item("Rarity: Rare\nName\nJade Amulet\n+(10-20) to Strength\n+(5-9) to Dexterity")
+    };
+    let item = Item::from_raw_item(&raw);
+    assert_eq!(item.explicit_lines[0].range, None);
+    assert_eq!(item.explicit_lines[1].range, None);
+    let rolls = item.control_meta().rollable_mods;
+    assert_eq!(rolls.len(), 2);
+    assert!(rolls.iter().all(|line| !line.uses_legacy_mod_range));
+}
+
+#[test]
+fn selected_alt_variant_text_overrides_the_attribute() {
+    let raw = RawItem {
+        variant: Some(1),
+        variant_alt: Some(3),
+        ..raw_item(
+            "Rarity: Unique\nTest Necklace\nJade Amulet\nVariant: a\nVariant: b\nVariant: c\n\
+             Selected Alt Variant: 2\n{variant:1}+1 to Strength\n{variant:2}+2 to Strength\n\
+             {variant:3}+3 to Strength",
+        )
+    };
+    let item = Item::from_raw_item(&raw);
+    assert_eq!(item.control_meta().selected_variant_alt[0], Some(2));
+    assert_eq!(active(&item), ["+1 to Strength", "+2 to Strength"]);
+}

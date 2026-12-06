@@ -246,13 +246,13 @@ fn reserve_groups(
     let mut total = Reserved::default();
     out.group_spirit_reservations = skill::groups_with_activity(doc)
         .enumerate()
-        .map(|(group_index, (group, enabled))| {
+        .map(|(group_index, (group, active))| {
             let mut entry = GroupSpiritReservation {
                 group_index,
-                enabled,
+                active,
                 ..GroupSpiritReservation::default()
             };
-            if enabled {
+            if active {
                 let reserved = group_reserved(env, group, data, constants);
                 total.add(&reserved);
                 entry.flat = reserved.flat[SPIRIT];

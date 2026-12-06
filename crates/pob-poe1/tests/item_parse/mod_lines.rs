@@ -328,3 +328,45 @@ fn variant_groups_select_distinct_variants() {
     assert!(item.mod_line_active(&item.explicit_mods[0].tags));
     assert!(!item.mod_line_active(&item.explicit_mods[1].tags));
 }
+
+/// Saved IDs and texts of the rollable lines.
+fn rollable_ids(item: &ParsedItem) -> Vec<(usize, String)> {
+    item.control_meta()
+        .rollable_mods
+        .into_iter()
+        .map(|line| (line.line_id, line.text))
+        .collect()
+}
+
+#[test]
+fn control_rolls_skip_inactive_and_disabled_lines_but_keep_their_ids() {
+    let text = "Variant: A\nVariant: B\nSelected Variant: 1\n{variant:1}+(10-20) to Strength\n\
+                {variant:2}+(30-40) to Strength\n{disabled}+(5-10) to Dexterity\n\
+                +(1-5) to Intelligence";
+    let first = [
+        (1, "+(10-20) to Strength".to_owned()),
+        (4, "+(1-5) to Intelligence".to_owned()),
+    ];
+    assert_eq!(rollable_ids(&parse(text)), first);
+    let second = parse(&text.replace("Selected Variant: 1", "Selected Variant: 2"));
+    assert_eq!(
+        rollable_ids(&second)[0],
+        (2, "+(30-40) to Strength".to_owned())
+    );
+}
+
+#[test]
+fn control_rolls_follow_variant_group_selection() {
+    let item = parse(
+        "Version: Old\nVersion: New\nVariant: A\nVariant: B\nSelected Version: 2\n\
+         {variant:1}{group:1}+(1-2) to Strength\n{variant:2}{group:1}+(3-4) to Strength\n\
+         {variant:1}{group:2}+(5-6) to Strength\n{variant:2}{group:2}+(7-8) to Strength",
+    );
+    assert_eq!(
+        rollable_ids(&item),
+        [
+            (1, "+(1-2) to Strength".to_owned()),
+            (4, "+(7-8) to Strength".to_owned()),
+        ]
+    );
+}

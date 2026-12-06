@@ -383,7 +383,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
             group_index: 0,
             flat: 63.0,
             percent: 10.0,
-            enabled: true,
+            active: true,
         }]
     );
     Ok(())

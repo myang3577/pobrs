@@ -13,13 +13,14 @@ mod spec;
 mod stage;
 mod variant;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::item_variant::VariantSelection;
 
-pub use controls::{ItemControlMeta, RollableModLine, VariantOption};
+pub use controls::{ItemControlMeta, RollableModLine};
 pub use line::{LineFlag, ModLine, parse_id_list, parse_mod_line};
 pub use parse::parse_item;
+pub use pob_core::item_variant::VariantOption;
 pub use range::apply_range;
 pub use spec::{parse_spec, spec_damage_pairs, spec_number};
 
@@ -196,6 +197,8 @@ pub struct Item {
     pub implicit_lines: Vec<ModLine>,
     /// Explicit lines.
     pub explicit_lines: Vec<ModLine>,
+    /// Legacy roll positions, keyed by mod line ID (1-based `<ModRange id>`).
+    pub mod_ranges: BTreeMap<u32, f64>,
 }
 
 impl Item {

@@ -65,8 +65,6 @@ pub struct ModLine {
     pub line: String,
     /// Roll position from `{range:...}`, from 0 to 1.
     pub range: Option<f64>,
-    /// Whether a legacy `<ModRange>` overwrote the roll position.
-    pub uses_legacy_mod_range: bool,
     /// Corrupted roll position from `{corruptedRange:...}`.
     pub corrupted_range: Option<f64>,
     /// Flags from `{flag}` and ` (flag)` markers.

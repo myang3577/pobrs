@@ -187,14 +187,26 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
     let mut focus = base("Antler Focus", "Focus", &["armour", "focus"]);
     focus["armour"] = armour;
     let sword = weapon_base("Broadsword", "One Handed Sword", 1.0, 5.0, 1.2, None);
+    let mut buckler = base("Leather Buckler", "Shield", &["armour", "shield"]);
+    buckler["sub_type"] = json!("Evasion");
+    buckler["armour"] = body["armour"].clone();
     let wand = base("Withered Wand", "Wand", &["wand"]);
-    let runes = ["weapon", "armour", "body armour", "caster", "focus"].map(|slot| {
+    let slots = [
+        "weapon",
+        "armour",
+        "body armour",
+        "caster",
+        "focus",
+        "buckler",
+        "shield",
+    ];
+    let runes = slots.map(|slot| {
         json!({
             "name": slot, "slots": [{ "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
         })
     });
-    let data = serde_json::from_value(rune_data(&json!([sword, body, focus, wand]), &runes))
-        .map_err(|e| e.to_string())?;
+    let bases = json!([sword, body, focus, buckler, wand]);
+    let data = serde_json::from_value(rune_data(&bases, &runes)).map_err(|e| e.to_string())?;
     let compatible = |base| {
         let item = parse_item(&format!("Rarity: Normal\n{base}\nSockets: S"));
         compatible_runes(&item, &data)
@@ -212,7 +224,11 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
         ),
         ["armour", "focus"],
     );
+    assert_eq!(compatible("Leather Buckler"), ["armour", "buckler"]);
     assert_eq!(compatible("Unknown Base"), Vec::<&str>::new());
+    // A known rune that does not fit the slot keeps its name.
+    let misfit = parse_item("Rarity: Normal\nWithered Wand\nSockets: S\nRune: weapon");
+    assert_eq!(resolved_runes(&misfit, &data), [Some("weapon".to_owned())]);
     Ok(())
 }
 

@@ -39,6 +39,11 @@ fn type_override(item: &Item) -> Option<String> {
 
 /// Returns the rune definitions that grant modifiers on this item's base type.
 /// Includes both the broad and specific slot types and any override on the item.
+///
+/// This is only the slot rule of the calculation. It does not apply the other filters of upstream
+/// `GetValidRunesForItem` (`SocketedRunesOnly`, `SocketedSoulCoresOnly`,
+/// `canSocketInUniqueItems`, `canSocketInJewellery`, and `socketedSoulCoreTypes`), because
+/// [`RuneDef`] has no data for them. The list can thus contain runes that upstream does not offer.
 #[must_use]
 pub fn compatible_runes<'a>(item: &Item, data: &'a GameDataBundle) -> Vec<&'a RuneDef> {
     let Some(base) = find_base(data, item) else {
@@ -53,6 +58,10 @@ pub fn compatible_runes<'a>(item: &Item, data: &'a GameDataBundle) -> Vec<&'a Ru
 
 /// Returns one entry per rune socket, with `None` for an empty socket.
 /// Explicit names take precedence over inferred runes, even if absent from the catalog.
+///
+/// Upstream `UpdateRuneControls` resets a name that is not in the valid rune list of the item to
+/// `None`. This function keeps the name, including a known rune that does not fit the slot. The
+/// calculation adds no lines for such a socket.
 #[must_use]
 pub fn resolved_runes(item: &Item, data: &GameDataBundle) -> Vec<Option<String>> {
     let sockets = usize::try_from(item.sockets).unwrap_or(0);
