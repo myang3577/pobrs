@@ -328,43 +328,6 @@ fn add_granted_keystones(
     }
 }
 
-fn apply_nearby_multiplier(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, name: &str, value: f64) {
-    if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {
-        db.add_mod(
-            Mod::number("Multiplier:NearbyEnemies", ModType::Base, value).with_source("Config"),
-        );
-    }
-    if name == "NearbyRareOrUniqueEnemies" {
-        db.state
-            .set_condition("AtMostOneNearbyRareOrUniqueEnemy", value <= 1.0);
-        if value >= 1.0 {
-            enemy_db
-                .state
-                .set_condition("NearbyRareOrUniqueEnemy", true);
-        }
-    }
-}
-
-/// Sets the `multiplier*` config inputs (`ConfigOptions.lua`).
-fn apply_config_multipliers(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
-    for (name, value) in config.multipliers() {
-        let key = match name {
-            "Rage" => "RageStack",
-            "SoulEater" => "SoulEaterStack",
-            "Channelling" => "ChannellingTime",
-            other => other,
-        };
-        apply_nearby_multiplier(db, enemy_db, name, value);
-        if name != "NearbyEnemies" {
-            db.state.set_multiplier(key, value);
-        }
-        // `implyCond = "Channelling"` (`ConfigOptions.lua:1297`).
-        if name == "Channelling" && value > 0.0 {
-            db.state.set_condition("Channelling", true);
-        }
-    }
-}
-
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
         if !value || name == "Stationary" {
@@ -397,7 +360,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     db.state.set_condition("Effective", true);
     enemy_db.state.set_condition("Effective", true);
     apply_config_buff_flags(db, config);
-    apply_config_multipliers(db, enemy_db, config);
+    config_mods::apply_multipliers(db, enemy_db, config);
     enemy_config::add_covered_in_effects(db, config);
     enemy_config::add_enemy_multipliers(enemy_db, config);
     config_mods::apply(db, enemy_db, config);

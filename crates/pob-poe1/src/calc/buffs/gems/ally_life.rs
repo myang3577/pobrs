@@ -137,7 +137,7 @@ fn eval_minion_limit(
 }
 
 fn count_active_minions(
-    env: &Env<'_>,
+    env: &mut Env<'_>,
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
     counts: &mut BTreeMap<String, MinionCounts>,
@@ -161,7 +161,9 @@ fn count_active_minions(
         let limit_stat = minion_limit_stat(minion_id);
         let count = limit_stat.map_or(1.0, |stat| {
             let c = eval_minion_limit(env, active, group, stat);
-            out.set(stat, c.max(out.stat(stat)));
+            let max_c = c.max(out.stat(stat));
+            out.set(stat, max_c);
+            env.db.state.set_stat(stat, max_c);
             c
         });
         let key =

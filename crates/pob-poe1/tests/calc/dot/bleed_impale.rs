@@ -224,3 +224,58 @@ fn impale_duration_scales_with_enemy_debuff_expiration() -> TestResult {
     assert!((cursed.stat("ImpaleDuration") - (16.0 * tick).ceil() / tick).abs() < 1e-6);
     Ok(())
 }
+
+#[test]
+fn dual_wielding_combines_impale_stored_hit_avg_across_both_hands() -> TestResult {
+    let nodes = [
+        START_NODE,
+        Node(2, "NoCrit", "notable", &["Never deal Critical Strikes"]),
+    ];
+    let mh_text = item(
+        "Rusted Sword",
+        &["Quality: 0", "Adds 100 to 100 Physical Damage"],
+    );
+    let oh_text = item("Rusted Sword", &["Quality: 0"]);
+    let mh_only = [Gear {
+        slot: "Weapon 1",
+        text: mh_text.clone(),
+    }];
+    let oh_only_gear = [Gear {
+        slot: "Weapon 1",
+        text: oh_text.clone(),
+    }];
+    let dual = [
+        Gear {
+            slot: "Weapon 1",
+            text: mh_text,
+        },
+        Gear {
+            slot: "Weapon 2",
+            text: oh_text,
+        },
+    ];
+    let run = |gear: &[Gear]| {
+        run_with_constants(
+            &Spec {
+                gear,
+                skill: true,
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let single = run(&mh_only)?;
+    let oh_only = run(&oh_only_gear)?;
+    let both = run(&dual)?;
+    let expected = f64::midpoint(
+        single.stat("impaleStoredHitAvg"),
+        oh_only.stat("impaleStoredHitAvg"),
+    );
+    assert!(
+        (both.stat("impaleStoredHitAvg") - expected).abs() < 1.0,
+        "expected {expected}, got {}",
+        both.stat("impaleStoredHitAvg")
+    );
+    Ok(())
+}

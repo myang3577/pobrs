@@ -255,6 +255,15 @@ fn combine_hands(
     let average = if double_hits { total } else { total / 2.0 };
     out.set("AverageDamage", average);
     out.set("TotalDPS", average * speed);
+    let impale_total = out.stat("impaleStoredHitAvg") + off.stat("impaleStoredHitAvg");
+    out.set(
+        "impaleStoredHitAvg",
+        if double_hits {
+            impale_total
+        } else {
+            impale_total / 2.0
+        },
+    );
 }
 
 /// Secondary stats that upstream `combineStat` sets for a skill that hits with both weapons.
@@ -315,7 +324,12 @@ fn calculate_skill(
     if !skill.enabled {
         return (0.0, AilmentSummary::default());
     }
-    let mut db = skill.mod_db_with_parent(env, player_db);
+    // Mirror upstream `skillModList = new("ModList", baseSkillModList)` (`CalcPerform.lua:1320`)
+    // so dynamic offence `MORE` modifiers (such as repeat bonuses) round separately from base
+    // gem/support `MORE` modifiers.
+    let base_db = skill.mod_db_with_parent(env, player_db);
+    let mut db = ModDB::with_parent(&base_db);
+    db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     let mut cfg = skill.config();
     cfg.distance = skill.skill_distance(env);
     // Upstream copies the keystone state for attacks only (`CalcOffence.lua:2029`).
@@ -324,10 +338,13 @@ fn calculate_skill(
     }
     let timing = hit_pass(env, skill, &mut db, &cfg, out);
     let off_hand = skill.off_hand_pass(env);
+    let off_base_db = off_hand
+        .as_ref()
+        .map(|s| s.mod_db_with_parent(env, player_db));
     let mut main_hit = None;
     let mut off_pass = None;
     let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
-    if let Some(off_skill) = &off_hand {
+    if let (Some(off_skill), Some(off_base)) = (&off_hand, &off_base_db) {
         main_hit = Some(out.clone());
         let mut off = Poe1CalcOutput::default();
         // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
@@ -340,7 +357,11 @@ fn calculate_skill(
         ] {
             off.set(key, out.stat(key));
         }
-        let mut off_db = off_skill.mod_db_with_parent(env, player_db);
+        let mut off_db = ModDB::with_parent(off_base);
+        off_db
+            .state
+            .actors
+            .insert("enemy".to_owned(), &env.enemy_db);
         if db
             .state
             .conditions

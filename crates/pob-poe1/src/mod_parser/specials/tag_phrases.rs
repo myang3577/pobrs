@@ -362,6 +362,7 @@ pub(in crate::mod_parser) static MULTIPLIER_TAGS: &[F] = &[
     F::flag("per mana burn").tags(&[T::Mult("ManaBurnStacks")]),
     F::flag("per mana burn on you").tags(&[T::Mult("ManaBurnStacks")]),
     F::flag("per maximum power charge").tags(&[T::Mult("PowerChargeMax")]),
+    F::flag("per minion from your non-vaal skills").tags(&[T::Mult("NonVaalSummonedMinion")]),
     F::flag("per minion").tags(&[T::Mult("SummonedMinion")]),
     F::flag("per poison on you").tags(&[T::Mult("PoisonStack")]),
     F::flag("per rage while you are not losing rage").tags(&[T::Mult("Rage")]),

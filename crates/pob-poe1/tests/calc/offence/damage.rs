@@ -391,6 +391,23 @@ fn base_mod_radius_gives_the_area_of_effect_radius() -> TestResult {
     Ok(())
 }
 
+fn append_last_skill_mods(
+    bundle: &mut GameDataBundle,
+    stat_key: &str,
+    mods: &[(&str, &str, i32)],
+) -> TestResult {
+    let stat = bundle
+        .skills
+        .last_mut()
+        .and_then(|skill| skill.stat_sets[0].stat_map.get_mut(stat_key))
+        .ok_or("missing skill stat")?;
+    for &(name, mod_type, value) in mods {
+        stat.mods
+            .extend(mapping_entry(name, mod_type, &json!(value), 0, &json!([]))?.mods);
+    }
+    Ok(())
+}
+
 #[test]
 fn spell_repeats_give_burst_damage_and_area_per_repeat() -> TestResult {
     let echo = SkillSpec {
@@ -398,18 +415,14 @@ fn spell_repeats_give_burst_damage_and_area_per_repeat() -> TestResult {
         ..SkillSpec::spell("EchoBolt", "echo_damage", [100.0, 100.0], "FireMax")
     };
     let mut bundle = with_skills(&[echo])?;
-    let stat = bundle
-        .skills
-        .last_mut()
-        .and_then(|skill| skill.stat_sets[0].stat_map.get_mut("echo_damage"))
-        .ok_or("missing echo stat")?;
-    for (name, mod_type, value) in [
-        ("RepeatCount", "BASE", 2),
-        ("RepeatPerRepeatAreaOfEffect", "INC", 10),
-    ] {
-        stat.mods
-            .extend(mapping_entry(name, mod_type, &json!(value), 0, &json!([]))?.mods);
-    }
+    append_last_skill_mods(
+        &mut bundle,
+        "echo_damage",
+        &[
+            ("RepeatCount", "BASE", 2),
+            ("RepeatPerRepeatAreaOfEffect", "INC", 10),
+        ],
+    )?;
     let out = eval(&bundle, &group(&["EchoBolt"]), &[START_NODE], &[])?;
     assert_eq!(out.stat("Repeats"), 3.0);
     assert_eq!(out.stat("AverageBurstHits"), 3.0);
@@ -442,5 +455,33 @@ fn original_sin_converts_elemental_damage_and_overrides_chaos_resistance() -> Te
     assert_eq!(converted.stat("FireHitAverage"), 0.0);
     assert_eq!(converted.stat("ChaosHitAverage"), 30.0);
     assert_eq!(out.stat("ChaosHitAverage"), 50.0);
+    Ok(())
+}
+
+#[test]
+fn dynamic_repeat_more_damage_rounds_separately_from_base_support_more() -> TestResult {
+    let bolt = SkillSpec::spell("RepeatBolt", "repeat_dmg", [1000.0, 1000.0], "FireMax");
+    let mut bundle = with_skills(&[bolt])?;
+    append_last_skill_mods(
+        &mut bundle,
+        "repeat_dmg",
+        &[
+            ("RepeatCount", "BASE", 3),
+            ("Damage", "MORE", -20),
+            ("RepeatOneDamage", "MORE", 22),
+            ("RepeatTwoDamage", "MORE", 44),
+            ("RepeatThreeDamage", "MORE", 66),
+        ],
+    )?;
+    let out = eval(
+        &bundle,
+        &group(&["RepeatBolt"]),
+        &[START_NODE],
+        &[r#"<Input name="enemyFireResist" number="0"/>"#],
+    )?;
+    // Base -20% (0.80) and repeat average +33% (1.33) live in separate ModStore levels so the
+    // product stays 0.80 * 1.33 = 1.064 rather than rounding to 1.06.
+    // Base range is 0..=1000 -> avg 500 * 1.064 = 532 (not 530).
+    assert_eq!(out.stat("FireHitAverage"), 532.0);
     Ok(())
 }
