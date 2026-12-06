@@ -5,6 +5,7 @@ use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
 use super::burst;
+use super::extra::{ExertedAttacks, exerted_attacks};
 use super::mechanics::{
     ReloadStats, SpeedInput, base_damage, compute_cooldown, crossbow_reload, eval_crit,
     is_self_cast, round_to, speed,
@@ -43,6 +44,7 @@ pub(super) struct HandResult {
     pub reload: Option<ReloadStats>,
     pub base_dmg: Damage,
     pub summed_dmg: Damage,
+    pub exerted: Option<ExertedAttacks>,
 }
 
 pub(super) struct PassContext<'a> {
@@ -164,6 +166,40 @@ fn hit_time_override(setup: &SkillSetup) -> Option<f64> {
     .filter(|time| *time > 0.0)
 }
 
+/// Base, summed, and mitigated hit damage of a pass. The exerted attacks add their modifiers.
+fn evaluate_hit_damage(
+    ctx: &PassContext<'_>,
+    cfg: &EvalConfig,
+    weapon: Option<&Weapon>,
+    exerted: Option<&ExertedAttacks>,
+    crit_multiplier: f64,
+) -> (Damage, Damage, HitPass) {
+    let skill_base = base_damage(
+        ctx.db,
+        cfg,
+        ctx.setup,
+        ctx.level_def.and_then(|l| l.base_multiplier),
+        weapon,
+    );
+    let mut dmg_db = ModDB::with_parent(ctx.db);
+    for m in exerted.into_iter().flat_map(ExertedAttacks::mods) {
+        dmg_db.add_mod(m);
+    }
+    let physical_mode = ctx.env.config.text("physMode").unwrap_or("AVERAGE");
+    let tables = damage::tables(&dmg_db, cfg, physical_mode);
+    let summed = damage::summed(&skill_base, &tables);
+    let modified = damage::modified(&dmg_db, cfg, &summed);
+    let hits = damage::evaluate_hits(
+        &dmg_db,
+        cfg,
+        ctx.enemy,
+        &modified,
+        crit_multiplier,
+        ctx.is_trap_or_mine,
+    );
+    (skill_base, summed, hits)
+}
+
 pub(super) fn eval_hand_pass(
     ctx: &PassContext<'_>,
     weapon: Option<&Weapon>,
@@ -211,28 +247,9 @@ pub(super) fn eval_hand_pass(
     let acc_hit_chance = hit_res.acc_hit;
     let hit_chance = hit_res.hit_chance;
 
-    let skill_base = base_damage(
-        ctx.db,
-        &cfg,
-        ctx.setup,
-        ctx.level_def.and_then(|l| l.base_multiplier),
-        weapon,
-    );
-    let tables = damage::tables(
-        ctx.db,
-        &cfg,
-        ctx.env.config.text("physMode").unwrap_or("AVERAGE"),
-    );
-    let summed = damage::summed(&skill_base, &tables);
-    let modified = damage::modified(ctx.db, &cfg, &summed);
-    let hits = damage::evaluate_hits(
-        ctx.db,
-        &cfg,
-        ctx.enemy,
-        &modified,
-        crit_multiplier,
-        ctx.is_trap_or_mine,
-    );
+    let exerted = exerted_attacks(ctx, &cfg, spd);
+    let (skill_base, summed, hits) =
+        evaluate_hit_damage(ctx, &cfg, weapon, exerted.as_ref(), crit_multiplier);
     let average_hit = hits.crit_mitigated * crit_chance / 100.0
         + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
     let average_damage = average_hit * hit_chance / 100.0;
@@ -265,6 +282,7 @@ pub(super) fn eval_hand_pass(
         reload,
         base_dmg: skill_base,
         summed_dmg: summed,
+        exerted,
     }
 }
 

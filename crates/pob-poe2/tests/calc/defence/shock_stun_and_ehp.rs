@@ -119,12 +119,25 @@ fn record_stun_guards_negative_100_recovery() -> Result<(), String> {
     Ok(())
 }
 
-/// Applies enemy `StunRecovery` = -100% through a `GlobalEffect` skill mod of `effect_type`.
-fn enemy_stun_duration(effect_type: &str) -> Result<f64, String> {
+/// Applies enemy `StunRecovery` through a `GlobalEffect` skill mod of `effect_type`. The skill
+/// also carries the extra `skill_mods` (not tagged), such as `Magnitude`.
+fn enemy_stun_duration_with(
+    effect_type: &str,
+    recovery: f64,
+    skill_mods: &[(&str, f64)],
+) -> Result<f64, String> {
     let empty = json!([]);
     let debuff_tag = json!([{ "type": "GlobalEffect", "effectType": effect_type, "effectName": "StunRecovDebuff" }]);
-    let debuff_mods = json!([mod_json("StunRecovery", "INC", &json!(-100.0), &debuff_tag)]);
-    let (tree, constants) = tree_and_constants(&[("enemy_stun_recov", debuff_mods)])?;
+    let mut debuff_mods = vec![mod_json(
+        "StunRecovery",
+        "INC",
+        &json!(recovery),
+        &debuff_tag,
+    )];
+    for (name, value) in skill_mods {
+        debuff_mods.push(mod_json(name, "INC", &json!(value), &empty));
+    }
+    let (tree, constants) = tree_and_constants(&[("enemy_stun_recov", json!(debuff_mods))])?;
     let debuff = stat_buff_skill(
         "StunDebuff",
         "enemy_stun_recov",
@@ -145,6 +158,27 @@ fn enemy_stun_duration(effect_type: &str) -> Result<f64, String> {
     )?;
     assert!(out.numbers.values().all(|v| v.is_finite()));
     num(&out, "EnemyStunDuration")
+}
+
+/// Applies enemy `StunRecovery` = -100% through a `GlobalEffect` skill mod of `effect_type`.
+fn enemy_stun_duration(effect_type: &str) -> Result<f64, String> {
+    enemy_stun_duration_with(effect_type, -100.0, &[])
+}
+
+#[test]
+fn enemy_debuff_scales_with_magnitude_and_its_named_magnitude() -> Result<(), String> {
+    let plain = enemy_stun_duration_with("Debuff", -50.0, &[])?;
+    assert!(plain > 0.0, "{plain}");
+    for name in ["Magnitude", "StunRecovDebuffMagnitude"] {
+        assert_eq!(
+            enemy_stun_duration_with("Debuff", -50.0, &[(name, 100.0)])?,
+            0.0
+        );
+    }
+    // Another debuff's magnitude does not apply.
+    let other = enemy_stun_duration_with("Debuff", -50.0, &[("OtherDebuffMagnitude", 100.0)])?;
+    assert_eq!(other, plain);
+    Ok(())
 }
 
 #[test]

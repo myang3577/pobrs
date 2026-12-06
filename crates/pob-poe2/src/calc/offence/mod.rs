@@ -25,6 +25,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use crate::mod_parser::with_requirement_types;
 
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
+pub(super) use self::extra::{InfernalCry, infernal_cry};
 use self::extra::{apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage};
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
@@ -139,11 +140,26 @@ fn is_trap_or_mine(setup: &SkillSetup) -> bool {
         || setup.types.contains("Mine")
 }
 
-/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill. A skill with a fixed time
-/// between hits shows DPS (`CalcOffence.lua:3011`).
+/// Whether the skill takes its speed from the normal attack or cast time. A fixed time override,
+/// a fixed cast time, and a trigger time or rate replace it (`CalcOffence.lua:2850-2868`).
+fn has_normal_speed(setup: &SkillSetup) -> bool {
+    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
+    !(flag("timeOverride")
+        || flag("fixedCastTime")
+        || flag("triggered") && (flag("triggerTime") || flag("triggerRate")))
+}
+
+/// Whether a fixed time between hits hides the average. It applies in the normal speed branch only
+/// (`CalcOffence.lua:3011`).
+fn fixed_hit_time_hides_average(setup: &SkillSetup) -> bool {
+    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
+    has_normal_speed(setup) && (flag("hitTimeOverride") || flag("maxHitRatePerEnemy"))
+}
+
+/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill.
 fn average_flags(setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
     let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
-    let fixed_hit_time = flag("hitTimeOverride") || flag("maxHitRatePerEnemy");
+    let fixed_hit_time = fixed_hit_time_hides_average(setup);
     (
         flag("combinesHitsWhenDualWielding"),
         flag("showAverage")
@@ -475,4 +491,45 @@ pub(super) fn calculate(
     let (full_dps, full_dot_dps) = compute_full_dps(env, doc, data, constants, action_speed);
     out.set("FullDPS", full_dps);
     out.set("FullDotDPS", full_dot_dps);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SkillSetup, fixed_hit_time_hides_average};
+
+    fn setup(data: &[(&str, f64)]) -> SkillSetup {
+        SkillSetup {
+            data: data.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect(),
+            ..SkillSetup::default()
+        }
+    }
+
+    #[test]
+    fn hit_time_hides_average_only_in_normal_speed_branch() {
+        assert!(fixed_hit_time_hides_average(&setup(&[(
+            "hitTimeOverride",
+            0.5
+        )])));
+        assert!(fixed_hit_time_hides_average(&setup(&[(
+            "maxHitRatePerEnemy",
+            0.5
+        )])));
+        assert!(!fixed_hit_time_hides_average(&setup(&[])));
+        for speed_override in [
+            &[("hitTimeOverride", 0.5), ("timeOverride", 1.0)][..],
+            &[("hitTimeOverride", 0.5), ("fixedCastTime", 1.0)],
+            &[
+                ("hitTimeOverride", 0.5),
+                ("triggered", 1.0),
+                ("triggerRate", 2.0),
+            ],
+            &[
+                ("maxHitRatePerEnemy", 0.5),
+                ("triggered", 1.0),
+                ("triggerTime", 2.0),
+            ],
+        ] {
+            assert!(!fixed_hit_time_hides_average(&setup(speed_override)));
+        }
+    }
 }

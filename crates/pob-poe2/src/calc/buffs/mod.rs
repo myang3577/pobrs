@@ -363,8 +363,13 @@ fn apply_enemy_debuff(
             * skill_db.more(&names, cfg)
             * magnitude
     } else {
+        // `<Name>Magnitude` scales only the debuff of that name (`CalcPerform.lua:2477-2482`).
+        let specific = format!("{}Magnitude", gm.effect_name.replace(' ', ""));
         (1.0 + skill_db.sum(ModType::Inc, &["DebuffEffect"], cfg) / 100.0)
             * skill_db.more(&["DebuffEffect"], cfg)
+            * magnitude
+            * (1.0 + skill_db.sum(ModType::Inc, &[specific.as_str()], cfg) / 100.0)
+            * skill_db.more(&[specific.as_str()], cfg)
     };
     let scaled = scale_one(env, gm.modifier, mult.max(0.0));
     let entry = collector.debuffs.entry(gm.effect_name).or_default();

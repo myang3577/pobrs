@@ -12,6 +12,7 @@ use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 use super::config::ConfigView;
 use super::items::{self, Gear};
+use super::offence::InfernalCry;
 use super::skill;
 use super::{MAX_LEVEL, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
@@ -78,6 +79,8 @@ pub(super) struct Env {
     pub gem_reqs: Vec<GemRequirement>,
     /// Aggregate support gem attribute requirements (`[str, dex, int]`).
     pub support_gem_reqs: [f64; 3],
+    /// The enabled Infernal Cry that exerts melee attacks.
+    pub infernal_cry: Option<InfernalCry>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
@@ -151,6 +154,7 @@ pub(super) fn build_env(
         skill_exposure_effect: BTreeMap::new(),
         gem_reqs: Vec::new(),
         support_gem_reqs: [0.0; 3],
+        infernal_cry: None,
         warnings: Vec::new(),
         class_id: None,
         loot_rarity_inc: 0.0,

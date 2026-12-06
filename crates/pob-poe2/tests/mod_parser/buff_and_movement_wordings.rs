@@ -1,7 +1,7 @@
 //! Parser tests for Arcane Surge and skill movement penalty wordings.
 
 use super::single;
-use pob_core::mod_db::{ModFlags, ModTag, ModType, ModValue};
+use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, ModType, ModValue};
 
 #[test]
 fn arcane_surge_can_grant_life_regeneration_instead_of_mana_regeneration() {
@@ -57,4 +57,13 @@ fn triggered_skill_recently_condition_accepts_both_phrasings() {
             "{line}"
         );
     }
+}
+
+#[test]
+fn warcry_speed_applies_to_warcry_skills_only() {
+    let parsed = single("19% increased Warcry Speed");
+    assert_eq!(parsed.name, "WarcrySpeed");
+    assert_eq!(parsed.mod_type, ModType::Inc);
+    assert_eq!(parsed.value, ModValue::Number(19.0));
+    assert_eq!(parsed.keyword_flags, KeywordFlags::WARCRY);
 }

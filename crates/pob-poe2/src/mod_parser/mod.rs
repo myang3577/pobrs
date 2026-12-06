@@ -303,8 +303,8 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         });
         line = rest;
     }
-    if let Some((tag, rest)) = take_per_stat(&line) {
-        tags.push(ModTag::PerStat(tag));
+    if let Some((per_tags, rest)) = take_per_stat(&line) {
+        tags.extend(per_tags);
         line = rest;
     }
     if let Some((tag, rest)) = take_per_multiplier(&line) {
@@ -398,8 +398,9 @@ fn take_affected_by(line: &str) -> Option<(String, String)> {
     Some((format!("AffectedBy{name}"), line.get(..start)?.to_owned()))
 }
 
-/// Reads `per [N] [maximum] <stat>` or `for each of your <stat>` and returns the tag and rest.
-fn take_per_stat(line: &str) -> Option<(PerStatTag, String)> {
+/// Reads `per [N] [maximum] <stat>` or `for each of your <stat>` and returns the tags and rest. A
+/// stat of the shield slot needs a shield (`ModParser.lua:1638-1641`).
+fn take_per_stat(line: &str) -> Option<(Vec<ModTag>, String)> {
     let (start, after) = if let Some(pos) = line.find(" per ") {
         (pos, line.get(pos + 5..)?)
     } else {
@@ -413,6 +414,15 @@ fn take_per_stat(line: &str) -> Option<(PerStatTag, String)> {
         _ => (None, after),
     };
     let after = after.strip_prefix("maximum ").unwrap_or(after);
+    if let Some((stat_list, tail)) = defence::per_shield_item(after) {
+        let tag = PerStatTag {
+            stat_list,
+            div,
+            ..PerStatTag::default()
+        };
+        let tags = vec![ModTag::PerStat(tag), ModTag::condition("UsingShield")];
+        return Some((tags, format!("{} {tail}", line.get(..start)?)));
+    }
     let (name, tail) = defence::per_equipped_item(after).or_else(|| {
         PER_STAT
             .iter()
@@ -423,7 +433,10 @@ fn take_per_stat(line: &str) -> Option<(PerStatTag, String)> {
         div,
         ..PerStatTag::default()
     };
-    Some((tag, format!("{} {tail}", line.get(..start)?)))
+    Some((
+        vec![ModTag::PerStat(tag)],
+        format!("{} {tail}", line.get(..start)?),
+    ))
 }
 
 /// Reads multiplier-based `per ...` phrases such as `per socketed grand spectrum`.

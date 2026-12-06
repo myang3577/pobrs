@@ -147,6 +147,30 @@ pub(super) fn per_equipped_item(after: &str) -> Option<(String, &str)> {
     Some((format!("{kind}On{slot}"), tail))
 }
 
+/// Reads `[item] <defence> on [equipped] shield` after a `per #` and returns the stats of the
+/// shield slot (`ArmourOnWeapon 2`) and the rest of the line (`ModParser.lua:1638-1641`).
+pub(super) fn per_shield_item(after: &str) -> Option<(Vec<String>, &str)> {
+    let after = after.strip_prefix("item ").unwrap_or(after);
+    let (kinds, rest) = [
+        ("armour and evasion", &["Armour", "Evasion"][..]),
+        ("armour or evasion", &["Armour", "Evasion"]),
+        ("armour", &["Armour"]),
+        ("evasion", &["Evasion"]),
+        ("energy shield", &["EnergyShield"]),
+    ]
+    .into_iter()
+    .find_map(|(text, kinds)| Some((kinds, after.strip_prefix(text)?)))?;
+    let rest = rest.strip_prefix(" rating").unwrap_or(rest);
+    let rest = rest.strip_prefix(" on ")?;
+    let rest = rest.strip_prefix("equipped ").unwrap_or(rest);
+    let tail = rest.strip_prefix("shield")?;
+    let stats = kinds
+        .iter()
+        .map(|kind| format!("{kind}OnWeapon 2"))
+        .collect();
+    Some((stats, tail))
+}
+
 /// Parses `require # fewer enemies to be surrounded` (`ModParser.lua:4694`).
 pub(super) fn parse_surrounded_minimum(lower: &str) -> Option<ParseResult> {
     let count = lower
@@ -170,6 +194,23 @@ fn parse_ailment_immunity(lower: &str) -> Option<ParseResult> {
     })
 }
 
+/// Parses `leech life #% faster|slower` (`ModParser.lua:2418-2419`).
+fn parse_leech_life_speed(lower: &str) -> Option<ParseResult> {
+    let rest = lower.strip_prefix("leech life ")?;
+    let (num, sign) = rest
+        .strip_suffix("% faster")
+        .map(|num| (num, 1.0))
+        .or_else(|| rest.strip_suffix("% slower").map(|num| (num, -1.0)))?;
+    Some(ParseResult {
+        mods: vec![Mod::number(
+            "LifeLeechRate",
+            ModType::Inc,
+            sign * num.parse::<f64>().ok()?,
+        )],
+        unparsed_remainder: None,
+    })
+}
+
 /// Dispatches all defence-specific line parsers.
 pub(super) fn parse_defence_line(lower: &str) -> Option<ParseResult> {
     parse_defend_with_armour(lower)
@@ -178,4 +219,5 @@ pub(super) fn parse_defence_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_extra_ailment_threshold(lower))
         .or_else(|| parse_ignore_non_negative_resistance(lower))
         .or_else(|| parse_ailment_immunity(lower))
+        .or_else(|| parse_leech_life_speed(lower))
 }
