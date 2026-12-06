@@ -293,6 +293,15 @@ fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Conf
             Mod::number("Damage", ModType::Inc, delirious_damage).with_source("Delirious"),
         );
     }
+    // The mace mastery culling strike needs always-stunning hits (`ConfigOptions.lua:1724`).
+    if config.flag("conditionHitsAlwaysStun") {
+        db.add_mod(
+            Mod::number("CullPercent", ModType::Max, 10.0)
+                .with_source("Config")
+                .with_tag(ModTag::condition("Combat"))
+                .with_tag(ModTag::condition("maceMasteryStunCullSpecced")),
+        );
+    }
     if config.text("bloodSandStance") == Some("SAND") {
         db.add_mod(Mod::flag("Condition:SandStance").with_source("Config"));
     }

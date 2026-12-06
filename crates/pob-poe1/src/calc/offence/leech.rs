@@ -37,10 +37,35 @@ const RESOURCES: [Resource; 3] = [
 const LIFE: usize = 0;
 const ENERGY_SHIELD: usize = 1;
 
-/// Skill-wide inputs of the leech calculation.
+/// One weapon pass of the main skill.
+pub(super) struct Hand<'a> {
+    pub(super) skill: &'a MainSkill<'a>,
+    pub(super) db: &'a dyn ModStore,
+    pub(super) cfg: &'a EvalConfig,
+    /// Hit stats of the pass before the hands combine. `None` uses the skill output.
+    pub(super) hit: Option<&'a Poe1CalcOutput>,
+}
+
+/// Per-hand stats that upstream `combineStat` adds up for a skill that hits with both weapons.
+const COMBINED_NAMES: [&str; 8] = [
+    "LeechDuration",
+    "LeechInstances",
+    "LeechInstant",
+    "LeechInstantRate",
+    "LeechInstantProportion",
+    "OnHit",
+    "OnHitRate",
+    "OnKill",
+];
+
+/// Inputs of the leech calculation of one hand.
 struct Leech<'a> {
     env: &'a Env<'a>,
     db: &'a dyn ModStore,
+    /// Hit stats of this hand.
+    hit: &'a Poe1CalcOutput,
+    /// Output of the whole skill: pools, leech caps, and the combined hit rate.
+    out: &'a Poe1CalcOutput,
     /// Skill query context of a non-critical hit (`cfg.skillCond.CriticalStrike` is `false`
     /// after the last pass upstream).
     cfg: EvalConfig,
@@ -55,6 +80,7 @@ struct Leech<'a> {
 #[derive(Clone, Copy, Default)]
 struct Rates {
     instant: f64,
+    instant_rate: f64,
     duration: f64,
     instances: f64,
     instance_rate: f64,
@@ -121,7 +147,8 @@ impl Leech<'_> {
     }
 
     /// Leech of every resource for one hit pass, capped per instance.
-    fn pass_totals(&self, crit: bool, out: &Poe1CalcOutput) -> [f64; 3] {
+    fn pass_totals(&self, crit: bool) -> [f64; 3] {
+        let (hit, out) = (self.hit, self.out);
         let cfg = self.pass_cfg(crit);
         let key = if crit { "CritAverage" } else { "HitAverage" };
         let mut totals = [0.0; 3];
@@ -132,7 +159,7 @@ impl Leech<'_> {
             for kind in DAMAGE_TYPES {
                 let percent = self.percent(&cfg, r, kind);
                 if percent > 0.0 {
-                    totals[i] += out.stat(&format!("{kind}{key}")) * percent / 100.0;
+                    totals[i] += hit.stat(&format!("{kind}{key}")) * percent / 100.0;
                 }
             }
         }
@@ -153,12 +180,12 @@ impl Leech<'_> {
 
     /// Leech per use, weighted by the critical strike chance. Ghost Reaver life leech is
     /// returned separately so that it can become energy shield leech.
-    fn leech_per_use(&self, out: &Poe1CalcOutput) -> ([f64; 3], f64) {
-        let crit = out.stat("CritChance") / 100.0;
+    fn leech_per_use(&self) -> ([f64; 3], f64) {
+        let crit = self.hit.stat("CritChance") / 100.0;
         let mut leech = [0.0; 3];
         let mut ghost_life = 0.0;
         for (is_crit, portion) in [(true, crit), (false, 1.0 - crit)] {
-            let totals = self.pass_totals(is_crit, out);
+            let totals = self.pass_totals(is_crit);
             for (sum, total) in leech.iter_mut().zip(totals) {
                 *sum += total * portion;
             }
@@ -201,9 +228,9 @@ fn split_instant(
     instant
 }
 
-/// Sets the on-hit and on-kill stats and the gain rate of each resource.
-fn gains(leech: &Leech<'_>, hit_rate: f64, rates: [f64; 3], out: &mut Poe1CalcOutput) {
-    for (r, rate) in RESOURCES.iter().zip(rates) {
+/// Sets the on-hit and on-kill stats of each resource.
+fn on_hit_and_kill(leech: &Leech<'_>, hit_rate: f64, out: &mut Poe1CalcOutput) {
+    for r in &RESOURCES {
         let n = r.name;
         let cannot = leech.flag(&leech.cfg, &format!("CannotGain{n}"))
             || (n == "Life" && leech.flag(&leech.cfg, "CannotRecoverLifeOutsideLeech"));
@@ -226,8 +253,75 @@ fn gains(leech: &Leech<'_>, hit_rate: f64, rates: [f64; 3], out: &mut Poe1CalcOu
         out.set(&format!("{n}OnHit"), on_hit);
         out.set(&format!("{n}OnHitRate"), on_hit * hit_rate);
         out.set(&format!("{n}OnKill"), on_kill);
-        out.set(&format!("{n}LeechGainRate"), rate + on_hit * hit_rate);
     }
+}
+
+/// Leech, on-hit, and on-kill stats of one hand. `out` is the output of the whole skill.
+fn hand_stats(env: &Env<'_>, hand: &Hand<'_>, out: &Poe1CalcOutput) -> Poe1CalcOutput {
+    let hit = hand.hit.unwrap_or(out);
+    let leech = Leech {
+        env,
+        db: hand.db,
+        hit,
+        out,
+        cfg: {
+            let mut cfg = hand.cfg.clone();
+            cfg.conditions.insert("CriticalStrike".to_owned(), false);
+            cfg
+        },
+        ghost_reaver: hand.db.flag(&["GhostReaver"], &EvalConfig::default()),
+        ground: hand.skill.is_ground_skill(),
+    };
+    let hit_rate = hit.stat("HitChance") / 100.0
+        * timing::hit_rate(out)
+        * timing::dps_multiplier(hand.db, hand.cfg);
+    let (mut amounts, ghost_life) = leech.leech_per_use();
+    let mut stats = Poe1CalcOutput::default();
+    let mut instant = [0.0; 3];
+    instant[LIFE] = split_instant(&leech, &RESOURCES[LIFE], &mut amounts[LIFE], &mut stats);
+    if leech.ghost_reaver && ghost_life > 0.0 {
+        amounts[ENERGY_SHIELD] += ghost_life;
+        amounts[LIFE] = 0.0;
+        instant[LIFE] = 0.0;
+        stats.set("LifeLeech", 0.0);
+        stats.set("LifeLeechInstant", 0.0);
+    }
+    for i in [ENERGY_SHIELD, 2] {
+        instant[i] = split_instant(&leech, &RESOURCES[i], &mut amounts[i], &mut stats);
+    }
+    for (i, r) in RESOURCES.iter().enumerate() {
+        let pool = out.stat(r.name);
+        let duration = if pool == 0.0 {
+            0.0
+        } else {
+            amounts[i] / pool / LEECH_RATE_BASE
+        };
+        stats.set(&format!("{}LeechDuration", r.name), duration);
+        stats.set(&format!("{}LeechInstances", r.name), duration * hit_rate);
+        stats.set(
+            &format!("{}LeechInstantRate", r.name),
+            instant[i] * hit_rate,
+        );
+    }
+    on_hit_and_kill(&leech, hit_rate, &mut stats);
+    stats
+}
+
+/// Adds up the stats of both hands (`combineStat` mode `DPS`), halved unless the skill hits with
+/// both weapons at once. The per-use leech amount is not combined upstream.
+fn combine_hands(hands: Vec<Poe1CalcOutput>, double_hits: bool) -> Poe1CalcOutput {
+    let [main, off] = hands.as_slice() else {
+        return hands.into_iter().next().unwrap_or_default();
+    };
+    let mut combined = Poe1CalcOutput::default();
+    for r in &RESOURCES {
+        for name in COMBINED_NAMES {
+            let key = format!("{}{name}", r.name);
+            let total = main.stat(&key) + off.stat(&key);
+            combined.set(&key, if double_hits { total } else { total / 2.0 });
+        }
+    }
+    combined
 }
 
 /// Gradual leech rate and leech recovered per hit before the leech caps.
@@ -241,87 +335,64 @@ fn gradual(rates: &[Rates; 3]) -> ([f64; 3], [f64; 3]) {
     (rate, per_hit)
 }
 
-/// Sets the leech, on-hit, and on-kill stats. Needs the hit stats of the main skill in `out`.
+/// Sets the leech, on-hit, and on-kill stats. Needs the hit stats of the skill in `out`. `hands`
+/// holds the main hand first and the off hand second when the skill hits with both weapons.
 pub(super) fn calculate(
     env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
+    hands: &[Hand<'_>],
+    double_hits: bool,
     out: &mut Poe1CalcOutput,
 ) {
-    let leech = Leech {
-        env,
-        db,
-        cfg: {
-            let mut cfg = cfg.clone();
-            cfg.conditions.insert("CriticalStrike".to_owned(), false);
-            cfg
-        },
-        ghost_reaver: db.flag(&["GhostReaver"], &EvalConfig::default()),
-        ground: skill.is_ground_skill(),
+    let per_hand: Vec<_> = hands.iter().map(|h| hand_stats(env, h, out)).collect();
+    let stats = combine_hands(per_hand, double_hits);
+    let Some(main) = hands.first() else {
+        return;
     };
-    let hit_rate = out.stat("HitChance") / 100.0 * timing::hit_rate(out);
-    let (mut amounts, ghost_life) = leech.leech_per_use(out);
-    let mut instant = [0.0; 3];
-    instant[LIFE] = split_instant(&leech, &RESOURCES[LIFE], &mut amounts[LIFE], out);
-    if leech.ghost_reaver && ghost_life > 0.0 {
-        amounts[ENERGY_SHIELD] += ghost_life;
-        amounts[LIFE] = 0.0;
-        instant[LIFE] = 0.0;
-        out.set("LifeLeech", 0.0);
-        out.set("LifeLeechInstant", 0.0);
-    }
-    for i in [ENERGY_SHIELD, 2] {
-        instant[i] = split_instant(&leech, &RESOURCES[i], &mut amounts[i], out);
-    }
     let mut rates = [Rates::default(); 3];
     for (i, r) in RESOURCES.iter().enumerate() {
         let pool = out.stat(r.name);
-        let duration = if pool == 0.0 {
-            0.0
-        } else {
-            amounts[i] / pool / LEECH_RATE_BASE
-        };
         rates[i] = Rates {
-            instant: instant[i],
-            duration,
-            instances: duration * hit_rate,
+            instant: stats.stat(&format!("{}LeechInstant", r.name)),
+            instant_rate: stats.stat(&format!("{}LeechInstantRate", r.name)),
+            duration: stats.stat(&format!("{}LeechDuration", r.name)),
+            instances: stats.stat(&format!("{}LeechInstances", r.name)),
             instance_rate: pool
                 * LEECH_RATE_BASE
-                * modifier(db, cfg, &[&format!("{}LeechRate", r.name)]),
+                * modifier(main.db, main.cfg, &[&format!("{}LeechRate", r.name)]),
         };
     }
-    finish(&leech, &mut rates, hit_rate, out);
+    out.stats.extend(stats.stats);
+    finish(main.db, &mut rates, out);
 }
 
 /// Applies Immortal Ambition and the instant-only life leech, then sets the final leech rates.
-fn finish(leech: &Leech<'_>, rates: &mut [Rates; 3], hit_rate: f64, out: &mut Poe1CalcOutput) {
+fn finish(db: &dyn ModStore, rates: &mut [Rates; 3], out: &mut Poe1CalcOutput) {
+    let global_flag = |name: &str| db.flag(&[name], &EvalConfig::default());
     let (mut rate, mut per_hit) = gradual(rates);
-    if leech.global_flag("ImmortalAmbition") {
+    if global_flag("ImmortalAmbition") {
         rate[ENERGY_SHIELD] += rate[LIFE];
         per_hit[ENERGY_SHIELD] += per_hit[LIFE];
         rate[LIFE] = 0.0;
         per_hit[LIFE] = 0.0;
     }
-    if leech.global_flag("UnaffectedByNonInstantLifeLeech") {
+    if global_flag("UnaffectedByNonInstantLifeLeech") {
         rate[LIFE] = 0.0;
         per_hit[LIFE] = 0.0;
         rates[LIFE].instances = 0.0;
     }
-    let mut finals = [0.0; 3];
     for (i, r) in RESOURCES.iter().enumerate() {
         let n = r.name;
         let max_rate = out.stat(&format!("Max{n}LeechRate"));
         let recovery = out.stat(&format!("{n}RecoveryRateMod"));
-        let instant_rate = rates[i].instant * hit_rate;
-        finals[i] = instant_rate + rate[i].min(max_rate) * recovery;
+        let leech_rate = rates[i].instant_rate + rate[i].min(max_rate) * recovery;
         let gain = rates[i].instant + per_hit[i].min(max_rate) * rates[i].duration * recovery;
-        out.set(&format!("{n}LeechDuration"), rates[i].duration);
         out.set(&format!("{n}LeechInstances"), rates[i].instances);
-        out.set(&format!("{n}LeechInstantRate"), instant_rate);
         out.set(&format!("{n}LeechInstanceRate"), rates[i].instance_rate);
-        out.set(&format!("{n}LeechRate"), finals[i]);
+        out.set(&format!("{n}LeechRate"), leech_rate);
         out.set(&format!("{n}LeechPerHit"), gain);
+        out.set(
+            &format!("{n}LeechGainRate"),
+            leech_rate + out.stat(&format!("{n}OnHitRate")),
+        );
     }
-    gains(leech, hit_rate, finals, out);
 }

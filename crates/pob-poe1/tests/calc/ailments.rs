@@ -478,3 +478,17 @@ fn ailment_without_any_chance_sets_no_duration_or_effect() -> TestResult {
     assert!(!out.stats.contains_key("ShockEffectMod"));
     Ok(())
 }
+
+#[test]
+fn only_critical_strikes_inflict_ailments_when_non_critical_strikes_cannot() -> TestResult {
+    let base = eval_fire_sword_ignite(&["20% chance to Ignite"])?;
+    assert_eq!(base.stat("IgniteChanceOnHit"), 20.0);
+    let only_crit = eval_fire_sword_ignite(&[
+        "20% chance to Ignite",
+        "Non-Critical Strikes cannot inflict Ailments",
+    ])?;
+    assert_eq!(only_crit.stat("IgniteChanceOnHit"), 0.0);
+    assert_eq!(only_crit.stat("IgniteChanceOnCrit"), 100.0);
+    assert_eq!(only_crit.stat("ShockChanceOnHit"), 0.0);
+    Ok(())
+}

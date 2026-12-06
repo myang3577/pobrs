@@ -74,16 +74,13 @@ fn proj_delta(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     }
 }
 
-fn calc_chaining(
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) {
-    if db.flag(&["CannotChain", "NoAdditionalChains"], cfg) {
-        out.text
-            .insert("ChainMaxString".to_owned(), "Cannot chain".to_owned());
-        return;
+/// Maximum chains of a chaining skill, or `None` when the skill cannot chain
+/// (`CalcOffence.lua:1074`).
+pub(super) fn chain_max(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<f64> {
+    if !(skill.has_type("Chains") || skill.is_projectile())
+        || db.flag(&["CannotChain", "NoAdditionalChains"], cfg)
+    {
+        return None;
     }
     let names: &[&str] = if skill.is_projectile() {
         &["ChainCountMax"]
@@ -94,7 +91,20 @@ fn calc_chaining(
     if db.flag(&["AdditionalProjectilesAddChainsInstead"], cfg) {
         chain_max += proj_delta(db, cfg);
     }
-    chain_max *= db.more(&["ChainCountMax"], cfg);
+    Some(chain_max * db.more(&["ChainCountMax"], cfg))
+}
+
+fn calc_chaining(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let Some(chain_max) = chain_max(skill, db, cfg) else {
+        out.text
+            .insert("ChainMaxString".to_owned(), "Cannot chain".to_owned());
+        return;
+    };
     out.set("ChainMax", chain_max);
     out.set("ChainMaxString", chain_max);
     let chain = chain_max.min(db.sum(ModType::Base, &["ChainCount"], cfg));

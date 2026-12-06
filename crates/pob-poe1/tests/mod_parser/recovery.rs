@@ -199,3 +199,48 @@ fn leech_recovery_rate_lines_increase_the_leech_rate() {
         20.0,
     );
 }
+
+#[test]
+fn parses_totem_trap_mine_and_brand_stats() {
+    let cases: &[(&str, &str, f64)] = &[
+        ("30% increased Totem Duration", "TotemDuration", 30.0),
+        (
+            "15% increased Totem Placement speed",
+            "TotemPlacementSpeed",
+            15.0,
+        ),
+        ("20% increased Totem Life", "TotemLife", 20.0),
+        (
+            "10% increased Trap Throwing Speed",
+            "TrapThrowingSpeed",
+            10.0,
+        ),
+        ("10% increased Trap Duration", "TrapDuration", 10.0),
+        ("10% increased Mine Laying Speed", "MineLayingSpeed", 10.0),
+        ("10% increased Mine Duration", "MineDuration", 10.0),
+        (
+            "10% increased Brand Activation Frequency",
+            "BrandActivationFrequency",
+            10.0,
+        ),
+    ];
+    for (line, name, value) in cases {
+        assert_mod(line, name, ModType::Inc, *value);
+    }
+}
+
+#[test]
+fn accuracy_equal_to_an_attribute_scales_with_the_attribute() {
+    for (line, stat) in [
+        ("Gain Accuracy Rating equal to your Intelligence", "Int"),
+        ("Gain Accuracy Rating equal to your Strength", "Str"),
+    ] {
+        let m = assert_mod(line, "Accuracy", ModType::Base, 1.0);
+        assert!(
+            m.tags
+                .iter()
+                .any(|t| matches!(t, pob_core::mod_db::ModTag::PerStat(p) if p.stat == stat)),
+            "{line}"
+        );
+    }
+}
