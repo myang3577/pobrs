@@ -211,22 +211,24 @@ function parseUniqueItemOptions(value: unknown, command: string): readonly Uniqu
 
 const GEM_COLORS: readonly GemColor[] = ["dex", "int", "none", "str"];
 
+function parseGemColor(obj: JsonObject, command: string): GemColor {
+  const color = GEM_COLORS.find((candidate) => candidate === obj["color"]);
+  if (color === undefined) {
+    throw invalidResponse(command, "expected 'color' to be str, dex, int, or none");
+  }
+  return color;
+}
+
 function parseGemOptions(value: unknown, command: string): readonly GemOption[] {
-  return expectRecords(value, command, "gem").map((obj) => {
-    const color = GEM_COLORS.find((candidate) => candidate === obj["color"]);
-    if (color === undefined) {
-      throw invalidResponse(command, "expected 'color' to be str, dex, int, or none");
-    }
-    return {
-      color,
-      default_level: expectNumber(obj, "default_level", command),
-      gem_id: expectString(obj, "gem_id", command),
-      is_support: expectBoolean(obj, "is_support", command),
-      name: expectString(obj, "name", command),
-      skill_id: expectString(obj, "skill_id", command),
-      tags: parseStringArray(obj, "tags", command),
-    };
-  });
+  return expectRecords(value, command, "gem").map((obj) => ({
+    color: parseGemColor(obj, command),
+    default_level: expectNumber(obj, "default_level", command),
+    gem_id: expectString(obj, "gem_id", command),
+    is_support: expectBoolean(obj, "is_support", command),
+    name: expectString(obj, "name", command),
+    skill_id: expectString(obj, "skill_id", command),
+    tags: parseStringArray(obj, "tags", command),
+  }));
 }
 
 /** Validates an optional file/directory path returned by a native dialog plugin command. */
@@ -264,6 +266,7 @@ export {
   parseBaseItemOptions,
   parseBooleanMap,
   parseGameValue,
+  parseGemColor,
   parseGemOptions,
   parseNumberArray,
   parseNumberMap,

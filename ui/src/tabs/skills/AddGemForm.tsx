@@ -7,17 +7,19 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AddGemInput, GemOption } from "../../backend/types";
+import type { AddGemInput, GemOption, SupportRankEntry } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
 import type { GameList } from "../use-game-list";
 import { GemNumberField } from "./GemNumberField";
 import { GemPicker } from "./GemPicker";
+import type { SupportRanker } from "./ranking/format-rank";
 import { useState } from "react";
 
 interface AddGemFormProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly gems: GameList<GemOption>;
+  readonly ranker: SupportRanker;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
 }
 
@@ -44,11 +46,30 @@ function pickedIds(
   return { gemId: picked.gem_id, skillId: picked.skill_id };
 }
 
+/** The add gem input of a ranked support, at the level and quality of its evaluation. */
+function rankedInput(groupIndex: number, entry: SupportRankEntry): AddGemInput {
+  return {
+    gemId: entry.gem_id,
+    groupIndex,
+    level: entry.level,
+    nameSpec: entry.name,
+    quality: entry.quality,
+    skillId: entry.skill_id,
+  };
+}
+
 /**
  * Inline form to add a gem with level and quality to a skill group. Browse Gems opens a list of
- * the gems of the game. Choosing a gem fills the name and level.
+ * the gems of the game. Choosing a gem fills the name and level. Choosing a ranked support adds
+ * it at once.
  */
-function AddGemForm({ groupIndex, groupTitle, gems, onAddGem }: AddGemFormProps): JSX.Element {
+function AddGemForm({
+  groupIndex,
+  groupTitle,
+  gems,
+  ranker,
+  onAddGem,
+}: AddGemFormProps): JSX.Element {
   const [name, setName] = useState("");
   // The gem chosen in the browser. Gems can share a name, so the ids tell which one to add.
   const [picked, setPicked] = useState<GemOption>();
@@ -125,12 +146,17 @@ function AddGemForm({ groupIndex, groupTitle, gems, onAddGem }: AddGemFormProps)
       </form>
       {browsing && (
         <GemPicker
+          groupIndex={groupIndex}
           groupTitle={groupTitle}
           gems={gems}
+          ranker={ranker}
           onPick={(gem) => {
             setName(gem.name);
             setPicked(gem);
             setLevel(String(gem.default_level));
+          }}
+          onAddRanked={(entry) => {
+            void onAddGem(rankedInput(groupIndex, entry));
           }}
         />
       )}

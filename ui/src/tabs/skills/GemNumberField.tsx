@@ -11,6 +11,8 @@ interface GemNumberFieldProps {
   readonly label: string;
   readonly min: number;
   readonly max: number;
+  /** Hint text of an empty box, such as the default value. */
+  readonly placeholder?: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
 }
@@ -21,6 +23,7 @@ function GemNumberField({
   label,
   min,
   max,
+  placeholder,
   value,
   onChange,
 }: GemNumberFieldProps): JSX.Element {
@@ -32,6 +35,7 @@ function GemNumberField({
         min={min}
         max={max}
         aria-label={label}
+        placeholder={placeholder}
         value={value}
         onChange={(event) => {
           onChange(event.target.value);

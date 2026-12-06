@@ -165,3 +165,21 @@ test("creates, renames, and deletes an item set", async ({ page }) => {
   await expect(options).toHaveCount(SAMPLE_ITEM_SETS);
   await expect(sets).not.toContainText("Endgame");
 });
+
+test("ranks supports by impact and adds the top support to the group", async ({ page }) => {
+  await openLoadedBuild(page);
+  await page.getByRole("tab", { name: "Skills" }).click();
+  await page.getByRole("button", { name: "Browse gems for Main" }).click();
+  await page.getByRole("checkbox", { name: "Rank supports for Main" }).check();
+  await page.getByLabel("Rank metric for Main").selectOption("Hit DPS");
+  await expect(page.getByText(/^Baseline Hit DPS: /u)).toBeVisible();
+
+  const list = page.getByRole("list", { name: "Ranked supports for Main" });
+  const top = list.getByRole("button").first();
+  await expect(top).toContainText(/[+-]\d+\.\d%/u);
+  const text = await readText(top);
+  const [name = ""] = text.split(" Lv ");
+  await top.click();
+  await expect(page.getByLabel(`Enable gem ${name}`, { exact: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: new RegExp(`^${name} Lv `, "u") })).toBeHidden();
+});

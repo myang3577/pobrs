@@ -3,9 +3,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, IpcClient } from "../backend/types";
+import type { BuildView, Game, IpcClient } from "../backend/types";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../App";
+import type { SupportRanker } from "../tabs/skills/ranking/format-rank";
 import { createElement } from "react";
 import { createMockClient } from "../backend/mock-backend";
 import { fitTransform } from "../tree/tree-geometry";
@@ -145,6 +146,14 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
   };
 }
 
+/**
+ * A support ranker for components that a test renders without ranking. Its mock client has no
+ * build, so each request fails.
+ */
+function stubRanker(game: Game): SupportRanker {
+  return { buildRevision: 0, game, rank: createMockClient().rankSupportGems };
+}
+
 export {
   POE1_XML,
   POE2_XML,
@@ -161,5 +170,6 @@ export {
   renderApp,
   renderLoadedPoe1,
   statValues,
+  stubRanker,
   submitImport,
 };

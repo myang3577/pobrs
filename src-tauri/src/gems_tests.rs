@@ -1,5 +1,6 @@
-//! Tests for the gem list command.
+//! Tests for the gem list and support gem ranking commands.
 
+use pob_app::{GemPick, SupportRankStat, SupportRankingResult};
 use pob_core::Game;
 use serde_json::json;
 
@@ -42,5 +43,154 @@ fn lists_sorted_gems_of_the_requested_game() -> TestResult {
         ]
     );
     assert_eq!(state.list_gems(Game::Poe2)?, []);
+    Ok(())
+}
+
+/// Spell skill that deals `damage` fire damage, or a support skill for spells with `more`
+/// percent more damage.
+fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_json::Value {
+    let (keys, values, stat_map) = support_more.map_or_else(
+        || {
+            (
+                json!([
+                    "spell_minimum_base_fire_damage",
+                    "spell_maximum_base_fire_damage"
+                ]),
+                json!([damage, damage]),
+                json!({}),
+            )
+        },
+        |more| {
+            let mods = json!([{"name": "Damage", "mod_type": "MORE", "value": null, "flags": 0,
+                               "keyword_flags": 0, "tags": []}]);
+            (
+                json!(["support_more_damage"]),
+                json!([more]),
+                json!({"support_more_damage": {"groups": [], "mods": mods}}),
+            )
+        },
+    );
+    let is_support = support_more.is_some();
+    let level = json!({"cost": {}, "reservation": {}, "level": 1, "level_requirement": 1,
+                       "cooldown": null, "stored_uses": null, "crit_chance": 0.0,
+                       "base_multiplier": null, "attack_speed_multiplier": null,
+                       "damage_effectiveness": 1.0});
+    let stat_set = json!({"stat_keys": keys, "stat_map": stat_map, "constant_stats": [],
+                          "levels": [{"level": 1, "values": values}], "label": null,
+                          "base_effectiveness": null, "incremental_effectiveness": null});
+    json!({
+        "id": id, "name": id, "is_support": is_support, "cast_time": 1.0, "part_count": 0,
+        "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
+        "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },
+        "base_mods": [], "exclude_skill_types": [], "add_skill_types": [],
+        "levels": [level], "stat_sets": [stat_set],
+    })
+}
+
+fn ranking_gem(name: &str, is_support: bool) -> serde_json::Value {
+    let mut gem = gem(name, is_support, 100);
+    gem["granted_effect_id"] = json!(name);
+    gem["natural_max_level"] = json!(5);
+    gem
+}
+
+const RANKING_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="1"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" includeInFullDPS="true">
+<Gem nameSpec="Firebolt" skillId="Firebolt" level="1" quality="0" enabled="true" count="1"/>
+</Skill></SkillSet></Skills>
+<Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding>"#;
+
+/// State with a `Firebolt` spell group and three spell supports.
+fn ranking_state() -> Result<crate::DesktopState, Box<dyn std::error::Error>> {
+    let state = test_state();
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    bundle.data = serde_json::from_value(json!({
+        "game": "poe1", "upstream_commit": "test", "bases": [],
+        "gems": [ranking_gem("Firebolt", false), ranking_gem("Controlled", true),
+                 ranking_gem("Added", true), ranking_gem("Weaken", true)],
+        "skills": [skill("Firebolt", 100.0, None), skill("Controlled", 0.0, Some(50.0)),
+                   skill("Added", 0.0, Some(20.0)), skill("Weaken", 0.0, Some(-10.0))],
+    }))?;
+    state.lock()?.load_bundle(bundle);
+    state.import_build(RANKING_XML)?;
+    Ok(state)
+}
+
+fn cached(
+    state: &crate::DesktopState,
+    stat: SupportRankStat,
+) -> Result<Option<SupportRankingResult>, String> {
+    state
+        .lock()?
+        .cached_support_ranking(0, stat, None, None)
+        .map_err(|err| err.to_string())
+}
+
+#[test]
+fn support_ranking_serializes_entries_by_descending_delta() -> TestResult {
+    let state = ranking_state()?;
+    let result = state.rank_support_gems(0, SupportRankStat::CombinedDps, Some(3), Some(10))?;
+
+    let json = serde_json::to_value(&result)?;
+    assert_eq!(json["group_index"], 0);
+    assert_eq!(json["stat"], "combined_dps");
+    assert!(result.baseline_value > 0.0);
+    let names: Vec<&str> = result.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Controlled", "Added", "Weaken"]);
+    let first = &json["entries"][0];
+    assert_eq!(first["skill_id"], "Controlled");
+    assert_eq!(first["gem_id"], "Gems/Controlled");
+    assert_eq!(
+        (first["level"].as_u64(), first["quality"].as_u64()),
+        (Some(3), Some(10))
+    );
+    let top = &result.entries[0];
+    assert!((top.relative_delta - top.delta / result.baseline_value).abs() < 1e-12);
+    assert!(result.entries[2].delta < 0.0);
+
+    assert!(
+        state
+            .rank_support_gems(1, SupportRankStat::Ehp, None, None)
+            .is_err()
+    );
+    assert!(
+        state
+            .rank_support_gems(0, SupportRankStat::Ehp, Some(0), None)
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn support_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
+    let state = ranking_state()?;
+    assert_eq!(cached(&state, SupportRankStat::CombinedDps)?, None);
+
+    let dps = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
+    assert_eq!(
+        cached(&state, SupportRankStat::CombinedDps)?,
+        Some(dps.clone())
+    );
+    assert_eq!(
+        state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?,
+        dps
+    );
+    let hit = cached(&state, SupportRankStat::HitDps)?.ok_or("hit DPS is not cached")?;
+    assert_eq!(
+        state.rank_support_gems(0, SupportRankStat::HitDps, None, None)?,
+        hit
+    );
+
+    state.add_gem(0, &GemPick::named("Controlled"), 5, 0)?;
+    assert_eq!(cached(&state, SupportRankStat::CombinedDps)?, None);
+    let after = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
+    let names: Vec<&str> = after.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Added", "Weaken"],
+        "a socketed support is no candidate"
+    );
+    assert_eq!(cached(&state, SupportRankStat::CombinedDps)?, Some(after));
     Ok(())
 }

@@ -15,12 +15,13 @@ import type {
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../../backend/types";
+import type { ComponentProps, JSX } from "react";
 import { AddGemForm } from "./AddGemForm";
 import type { GameList } from "../use-game-list";
 import { GemRow } from "./GemRow";
 import { ImbuedSupportField } from "./ImbuedSupportField";
-import type { JSX } from "react";
 import type { SetGemSkillPart } from "./GemRow";
+import { SkillGroupActions } from "./controls/SkillGroupActions";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
 import { statusBadge } from "../../status-badge";
 import { withKeys } from "../with-keys";
@@ -73,6 +74,7 @@ interface SkillGroupCardProps {
   readonly groupIndex: number;
   readonly game: Game;
   readonly gems: GameList<GemOption>;
+  readonly ranker: ComponentProps<typeof AddGemForm>["ranker"];
   /** Whether another group in the same slot already holds an imbued support. */
   readonly slotImbuedElsewhere: boolean;
   readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
@@ -96,6 +98,7 @@ function SkillGroupCard({
   groupIndex,
   game,
   gems,
+  ranker,
   slotImbuedElsewhere,
   onToggleGroup,
   onToggleGem,
@@ -129,28 +132,13 @@ function SkillGroupCard({
           <span className={`badge ${badge.className}`}>{badge.label}</span>
           {spirit !== undefined && <span className={spirit.className}>{spirit.label}</span>}
         </h3>
-        <div className="skill-group-actions">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={group.include_in_full_dps}
-              aria-label={`Include ${title} in Full DPS`}
-              onChange={(event) => {
-                void onSetFullDps(groupIndex, event.target.checked);
-              }}
-            />
-            Include in Full DPS
-          </label>
-          <button
-            type="button"
-            aria-label={`Delete skill group ${title}`}
-            onClick={() => {
-              void onRemoveGroup(groupIndex);
-            }}
-          >
-            Delete Group
-          </button>
-        </div>
+        <SkillGroupActions
+          groupIndex={groupIndex}
+          groupTitle={title}
+          includeInFullDps={group.include_in_full_dps}
+          onSetFullDps={onSetFullDps}
+          onRemoveGroup={onRemoveGroup}
+        />
       </div>
       <SkillGroupControls
         key={`label:${group.label ?? ""}`}
@@ -184,7 +172,13 @@ function SkillGroupCard({
           />
         ))}
       </ul>
-      <AddGemForm groupIndex={groupIndex} groupTitle={title} gems={gems} onAddGem={onAddGem} />
+      <AddGemForm
+        groupIndex={groupIndex}
+        groupTitle={title}
+        gems={gems}
+        ranker={ranker}
+        onAddGem={onAddGem}
+      />
     </article>
   );
 }

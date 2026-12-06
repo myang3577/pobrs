@@ -1,7 +1,19 @@
 // Demo fixtures mirror the JSON that the Rust commands return, including field order.
 /* oxlint-disable eslint/sort-keys */
 
-import type { Game, GemColor, GemOption } from "../types";
+// Demo effects, levels, and qualities read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import type {
+  BuildView,
+  Game,
+  GemColor,
+  GemOption,
+  RankSupportGemsInput,
+  SupportRankEntry,
+  SupportRankStat,
+  SupportRankingResult,
+} from "../types";
 
 function active(name: string, color: GemColor, tags: readonly string[]): GemOption {
   return {
@@ -35,6 +47,8 @@ const POE1_GEMS: readonly GemOption[] = [
   support("Added Fire Damage Support", "int", ["support", "fire"]),
   support("Melee Physical Damage Support", "str", ["support", "melee"]),
   support("Faster Attacks Support", "dex", ["support", "attack"]),
+  support("Awakened Added Fire Damage Support", "int", ["support", "fire", "awakened"]),
+  support("Enlighten Support", "int", ["support", "exceptional"]),
 ];
 
 const POE2_GEMS: readonly GemOption[] = [
@@ -45,6 +59,7 @@ const POE2_GEMS: readonly GemOption[] = [
   support("Chain I", "none", ["support", "chaining"]),
   support("Fire Infusion", "int", ["support", "fire"]),
   support("Rapid Attacks I", "dex", ["support", "attack"]),
+  support("Heirloom Flame", "str", ["support", "fire", "lineage"]),
 ];
 
 /** Sample gems, sorted like the Rust command: name, then active before support. */
@@ -59,4 +74,104 @@ function mockGems(game: Game): readonly GemOption[] {
   );
 }
 
-export { mockGems };
+/** Calculation output keys of each stat. The first key that the build has gives the value. */
+const RANK_STAT_KEYS: Readonly<Record<SupportRankStat, readonly string[]>> = {
+  combined_dps: ["CombinedDPS", "TotalDPS"],
+  hit_dps: ["TotalDPS"],
+  full_dps: ["FullDPS"],
+  ehp: ["TotalEHP"],
+  max_hit: ["SecondMinimalMaximumHitTaken", "PhysicalMaximumHitTaken"],
+};
+
+const MAX_RANK_LEVEL = 40;
+const MAX_RANK_QUALITY = 30;
+
+/** A fixed effect of each support on each stat: -6% to +30% damage, -2% to +2% defence. */
+function mockEffect(gem: GemOption, stat: SupportRankStat): number {
+  const seed = new TextEncoder().encode(gem.name).reduce((sum, byte) => sum + byte, 0);
+  if (stat === "ehp" || stat === "max_hit") {
+    return ((seed % 5) - 2) / 100;
+  }
+  return ((seed % 37) - 6) / 100;
+}
+
+function checkOverrides(input: RankSupportGemsInput): void {
+  const { level, quality } = input;
+  if (level !== null && (!Number.isInteger(level) || level < 1 || level > MAX_RANK_LEVEL)) {
+    throw new Error(`gem level ${level} is not in 1..=${MAX_RANK_LEVEL}`);
+  }
+  if (
+    quality !== null &&
+    (!Number.isInteger(quality) || quality < 0 || quality > MAX_RANK_QUALITY)
+  ) {
+    throw new Error(`gem quality ${quality} is not in 0..=${MAX_RANK_QUALITY}`);
+  }
+}
+
+function rankEntry(
+  gem: GemOption,
+  input: RankSupportGemsInput,
+  baseline: number,
+): SupportRankEntry {
+  const level = input.level ?? gem.default_level;
+  const quality = input.quality ?? 0;
+  const scale = (level / gem.default_level) * (1 + quality / 100);
+  const relative = mockEffect(gem, input.stat) * scale;
+  const delta = baseline * relative;
+  return {
+    gem_id: gem.gem_id,
+    skill_id: gem.skill_id,
+    name: gem.name,
+    color: gem.color,
+    level,
+    quality,
+    tags: gem.tags,
+    delta,
+    relative_delta: Math.max(0, Math.sign(baseline)) * relative,
+  };
+}
+
+function baselineOf(build: BuildView, stat: SupportRankStat): number | undefined {
+  return RANK_STAT_KEYS[stat]
+    .map((key) => build.stats[key])
+    .find((value): value is number => typeof value === "number" && Number.isFinite(value));
+}
+
+/** The supports of the game that the group does not hold yet, by name or name spec. */
+function candidateSupports(build: BuildView, groupIndex: number): readonly GemOption[] {
+  const group = build.skills[groupIndex];
+  if (group === undefined) {
+    throw new Error(`skill group ${groupIndex} not found`);
+  }
+  const socketed = new Set(group.gems.map((gem) => gem.name_spec));
+  return mockGems(build.game).filter(
+    (gem) =>
+      gem.is_support &&
+      !socketed.has(gem.name) &&
+      !socketed.has(gem.name.replace(/ Support$/u, "")),
+  );
+}
+
+/**
+ * Demo support ranking: every support that the group does not hold yet, with a fixed effect per
+ * gem and stat. It checks its input like the Rust command.
+ */
+function mockSupportRanking(build: BuildView, input: RankSupportGemsInput): SupportRankingResult {
+  checkOverrides(input);
+  const candidates = candidateSupports(build, input.groupIndex);
+  const baseline = baselineOf(build, input.stat);
+  let entries: readonly SupportRankEntry[] = [];
+  if (baseline !== undefined) {
+    entries = candidates
+      .map((gem) => rankEntry(gem, input, baseline))
+      .toSorted((left, right) => right.delta - left.delta || left.name.localeCompare(right.name));
+  }
+  return {
+    group_index: input.groupIndex,
+    stat: input.stat,
+    baseline_value: baseline ?? 0,
+    entries,
+  };
+}
+
+export { mockGems, mockSupportRanking };

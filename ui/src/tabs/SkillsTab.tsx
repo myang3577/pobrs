@@ -8,6 +8,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, Game, GemOption } from "../backend/types";
+import type { RankSupportGems, SupportRanker } from "./skills/ranking/format-rank";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
@@ -15,6 +16,7 @@ import { SetSelector } from "./sets/SetSelector";
 import { SkillGroupCard } from "./skills/SkillGroupCard";
 import { hasImbuedElsewhere } from "./skills/imbued-slot";
 import { useGameList } from "./use-game-list";
+import { useMemo } from "react";
 import { withKeys } from "./with-keys";
 
 interface SkillsTabProps {
@@ -24,12 +26,27 @@ interface SkillsTabProps {
   readonly loaded: boolean;
   readonly edits: BuildEdits;
   readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
+  readonly rankSupportGems: RankSupportGems;
+  /** Changes with each build edit. */
+  readonly buildRevision: number;
 }
 
 /** Skill groups of the active skill set with add/delete group, Full DPS, and add gem controls. */
-function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JSX.Element {
+function SkillsTab({
+  build,
+  game,
+  loaded,
+  edits,
+  listGems,
+  rankSupportGems,
+  buildRevision,
+}: SkillsTabProps): JSX.Element {
   const groups = build?.skills ?? [];
   const gems = useGameList(listGems, game, { enabled: build !== undefined, loaded });
+  const ranker = useMemo<SupportRanker>(
+    () => ({ buildRevision, game, rank: rankSupportGems }),
+    [buildRevision, game, rankSupportGems],
+  );
   return (
     <section aria-label="Skills" className="tab-panel">
       <SetSelector
@@ -51,6 +68,7 @@ function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JS
           group={item}
           groupIndex={groupIndex}
           gems={gems}
+          ranker={ranker}
           slotImbuedElsewhere={hasImbuedElsewhere(groups, groupIndex)}
           onToggleGroup={edits.handleToggleGroup}
           onToggleGem={edits.handleToggleGem}
