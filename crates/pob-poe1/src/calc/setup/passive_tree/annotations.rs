@@ -1,6 +1,8 @@
 //! Annotations of the active passive tree: anointed nodes, timeless jewel changes, and jewel
 //! radii.
 
+use std::collections::BTreeSet;
+
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations};
 use pob_data_gen::game_data::GameDataBundle;
@@ -34,8 +36,11 @@ pub fn passive_tree_annotations(
     let items = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
     let anointed_nodes = find_class(tree, spec, doc).map_or_default(|class| {
         let parsed = items.iter().map(|(_, parsed, _)| parsed);
+        let mut seen = BTreeSet::new();
+        // Like the calculation, a node that more than one line grants counts once.
         cluster::granted_with_sources(tree, &class.name, parsed)
             .into_iter()
+            .filter(|(node, _)| seen.insert(node.id))
             .map(|(node, source)| AnointedNode {
                 node_id: node.id,
                 name: node.name.clone(),
@@ -51,7 +56,7 @@ pub fn passive_tree_annotations(
     }
 }
 
-/// Radius rings of the jewels in allocated sockets, in socket order.
+/// Radius rings of the jewels in allocated sockets that have a radius, in socket order.
 fn jewel_radii(
     doc: &BuildDocument,
     spec: &TreeSpec,
@@ -64,6 +69,7 @@ fn jewel_radii(
     jewels.sort_by_key(|(socket, _)| *socket);
     jewels
         .into_iter()
+        .filter(|(socket, _)| geometry.has_radius(*socket))
         .filter_map(|(socket, parsed)| {
             let lines = gear::active_item_lines(&parsed);
             let ring = jewel_ring(parsed.jewel_radius_label.as_deref()?, &lines)?;

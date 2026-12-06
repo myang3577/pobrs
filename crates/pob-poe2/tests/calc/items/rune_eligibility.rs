@@ -18,7 +18,11 @@ fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewellery: bool) -> Va
 fn eligibility_data() -> Result<GameDataBundle, String> {
     let mut robe = plain_base("Silk Robe", "Body Armour", &["armour"]);
     robe["armour"] = energy_shield_armour();
-    let bases = json!([robe, plain_base("Gold Ring", "Ring", &["ring"])]);
+    let bases = json!([
+        robe,
+        plain_base("Gold Ring", "Ring", &["ring"]),
+        plain_base("Heavy Belt", "Belt", &["belt"]),
+    ]);
     let runes = [
         rune("Iron Rune", "armour", "Rune", false, false),
         rune("Unique Rune", "armour", "Rune", true, false),
@@ -92,5 +96,70 @@ fn soul_core_types_of_an_item_add_soul_cores_only() -> Result<(), String> {
          This item gains bonuses from Socketed Soul Cores as though it was also a Helmet",
     );
     assert_eq!(offered, ["Unique Rune", "Armour Core", "Helmet Core"]);
+    Ok(())
+}
+
+#[test]
+fn both_kind_restrictions_keep_soul_cores() -> Result<(), String> {
+    let data = eligibility_data()?;
+    let offered = offered(
+        &data,
+        "Rarity: Rare\nDoom Shell\nSilk Robe\nSockets: S\n\
+         Only Runes can be Socketed in this item\n\
+         Only Soul Cores can be Socketed in this item",
+    );
+    assert_eq!(offered, ["Armour Core"]);
+    Ok(())
+}
+
+#[test]
+fn jewellery_with_a_type_override_still_needs_jewellery_runes() -> Result<(), String> {
+    let data = eligibility_data()?;
+    // The override makes the belt an armour helmet, but `Iron Rune` and `Unique Rune` do not
+    // allow jewellery.
+    let offered = offered(
+        &data,
+        "Rarity: Rare\nDoom Strap\nHeavy Belt\nSockets: S\n\
+         This item gains bonuses from Socketed Items as though it was a Helmet",
+    );
+    assert_eq!(offered, ["Armour Core", "Helmet Core", "Helmet Rune"]);
+    Ok(())
+}
+
+#[test]
+fn later_type_override_replaces_an_earlier_one() -> Result<(), String> {
+    let data = eligibility_data()?;
+    let offered = offered(
+        &data,
+        "Rarity: Rare\nDoom Shell\nSilk Robe\nSockets: S\n\
+         This item gains bonuses from Socketed Items as though it was a Ring\n\
+         This item gains bonuses from Socketed Items as though it was a Helmet",
+    );
+    assert_eq!(
+        offered,
+        [
+            "Iron Rune",
+            "Unique Rune",
+            "Armour Core",
+            "Helmet Core",
+            "Helmet Rune"
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn disabled_restriction_and_type_lines_are_ignored() -> Result<(), String> {
+    let data = eligibility_data()?;
+    let plain = offered(&data, "Rarity: Rare\nDoom Shell\nSilk Robe\nSockets: S");
+    for line in [
+        "Only Soul Cores can be Socketed in this item",
+        "Only Runes can be Socketed in this item",
+        "This item gains bonuses from Socketed Items as though it was a Helmet",
+        "This item gains bonuses from Socketed Soul Cores as though it was also a Helmet",
+    ] {
+        let text = format!("Rarity: Rare\nDoom Shell\nSilk Robe\nSockets: S\n{{disabled}}{line}");
+        assert_eq!(offered(&data, &text), plain, "{line}");
+    }
     Ok(())
 }

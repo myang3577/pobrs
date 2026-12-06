@@ -7,6 +7,7 @@ mod lines;
 mod local_mods;
 mod rune_infer;
 mod runes;
+mod slots;
 
 pub(super) use breakdown::breakdown_item_source;
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
@@ -14,11 +15,12 @@ use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
 use local_mods::{is_local_item_mod, needs_hand_condition};
-use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};
+use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub use runes::{compatible_runes, resolved_runes};
+pub(super) use slots::{item_socketed_jewel, slot_in_use};
 use std::collections::BTreeMap;
 
 use self::lines::parse_per_socket;
@@ -26,17 +28,6 @@ use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag};
 use crate::mod_parser::parse_mod_with_source;
-
-/// Returns whether a slot counts for the active weapon set.
-pub(super) fn slot_in_use(name: &str, second_set: bool) -> bool {
-    if name.contains("Jewel Socket") || name.starts_with("Flask") || name.starts_with("Charm") {
-        return false;
-    }
-    if name.ends_with("Swap") {
-        return second_set;
-    }
-    !(second_set && matches!(name, "Weapon 1" | "Weapon 2"))
-}
 
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
@@ -95,7 +86,9 @@ pub(super) fn apply_items(
     .unwrap_or(0);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
-        apply_item_socketed_jewel(env, doc, set, slot);
+        if let Some(jewel) = item_socketed_jewel(doc, set, slot) {
+            apply_jewel(env, doc, jewel);
+        }
         if !slot_in_use(&slot.name, set.use_second_weapon_set) {
             continue;
         }
@@ -135,35 +128,6 @@ pub(super) fn finalize_bonded_items(
         }
         let base = find_base(data, &item.item);
         finalize_item(env, &item.slot, &item.item, base, &item.ctx, &item.locals);
-    }
-}
-
-/// Applies the jewel of a `<slot> Jewel Socket <n>` slot if the item in the parent slot has at
-/// least `n` jewel sockets (`CalcSetup.lua:1445-1453`). Jewels in the sockets of an item of the
-/// inactive weapon set do not apply (`ItemsTab.lua:219-223`, `CalcSetup.lua:1255`).
-fn apply_item_socketed_jewel(
-    env: &mut Env,
-    doc: &BuildDocument,
-    set: &ItemSet,
-    slot: &SlotAssignment,
-) {
-    let Some((parent, number)) = slot.name.split_once(" Jewel Socket ") else {
-        return;
-    };
-    let Ok(number) = number.parse::<u32>() else {
-        return;
-    };
-    if !slot_in_use(parent, set.use_second_weapon_set) {
-        return;
-    }
-    let parent_sockets = set
-        .slots
-        .iter()
-        .find(|s| s.name == parent)
-        .and_then(|s| doc.items.iter().find(|i| i.id == s.item_id))
-        .map_or(0, |raw| read_item(raw).jewel_sockets);
-    if number <= parent_sockets {
-        apply_jewel(env, doc, slot.item_id);
     }
 }
 

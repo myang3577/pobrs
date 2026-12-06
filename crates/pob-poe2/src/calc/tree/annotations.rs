@@ -10,7 +10,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use super::geometry::ring;
 use super::radius::socketed_radii;
 use super::{active_spec, allocated_node, inactive_weapon_set_nodes};
-use crate::calc::items::{allocated_name, enabled_lines, slot_in_use};
+use crate::calc::items::{allocated_name, enabled_lines, item_socketed_jewel, slot_in_use};
 use crate::calc::setup::active_item_set;
 use crate::item::Item;
 
@@ -46,7 +46,8 @@ fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
     doc.items.iter().find(|item| item.id == id)
 }
 
-/// Nodes that `Allocates <name>` lines of the used items allocate, in item order.
+/// Nodes that `Allocates <name>` lines of the used items allocate, in item order. A node that
+/// more than one line allocates is listed once, with the first source, like in the calculation.
 fn anointed_nodes(
     doc: &BuildDocument,
     spec: &TreeSpec,
@@ -54,22 +55,24 @@ fn anointed_nodes(
     active: &BTreeSet<u32>,
 ) -> Vec<AnointedNode> {
     let gear = active_item_set(doc).into_iter().flat_map(|set| {
-        set.slots
-            .iter()
-            .filter(|slot| slot.item_id != 0 && slot_in_use(&slot.name, set.use_second_weapon_set))
-            .map(|slot| slot.item_id)
+        set.slots.iter().filter_map(|slot| {
+            let used = slot.item_id != 0 && slot_in_use(&slot.name, set.use_second_weapon_set);
+            item_socketed_jewel(doc, set, slot).or(used.then_some(slot.item_id))
+        })
     });
     let jewels = spec
         .sockets
         .iter()
         .filter(|(socket, _)| active.contains(socket))
         .map(|(_, item_id)| *item_id);
+    let mut seen = BTreeSet::new();
     let mut anointed = Vec::new();
     for raw in gear.chain(jewels).filter_map(|id| find_item(doc, id)) {
         let lines = enabled_lines(raw);
         let nodes: Vec<_> = lines
             .iter()
             .filter_map(|text| allocated_node(tree, allocated_name(text)?))
+            .filter(|node| seen.insert(node.id))
             .collect();
         if nodes.is_empty() {
             continue;

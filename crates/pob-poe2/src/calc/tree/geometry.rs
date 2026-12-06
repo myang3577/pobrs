@@ -83,6 +83,11 @@ impl TreeGeometry {
         Self { at }
     }
 
+    /// Whether a node has a position in the tree.
+    pub(super) fn has_position(&self, node: u32) -> bool {
+        self.at.contains_key(&node)
+    }
+
     /// Ids of the nodes inside a jewel radius of a socket. `radius` indexes [`RADII`]. The socket
     /// itself, masteries, and nodes without a position are never inside a radius. Unknown
     /// indexes give no nodes.

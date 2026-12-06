@@ -26,9 +26,17 @@ pub(super) struct RuneScaling {
     rebuilt: Option<Vec<ModLine>>,
 }
 
+/// Active lines of an item that are not turned off (`Item.lua:2770`).
+fn enabled_mod_lines(item: &Item) -> impl Iterator<Item = &ModLine> {
+    item.active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled))
+}
+
 /// Item types that the lines of an item add (`Item.lua:1279-1280`): the override of
 /// `This item gains bonuses from Socketed Items as though it was a <type>` and each type of
-/// `... from Socketed Soul Cores as though it was also a <type>`.
+/// `... from Socketed Soul Cores as though it was also a <type>`. A later override replaces an
+/// earlier one (`Item.lua:2780`).
 fn item_types(base: &BaseItemDef, item: &Item) -> AugmentTypes {
     const OVERRIDE: &str = "this item gains bonuses from socketed items as though it was ";
     const SOUL_CORE: &str =
@@ -40,10 +48,10 @@ fn item_types(base: &BaseItemDef, item: &Item) -> AugmentTypes {
     };
     let mut type_override = None;
     let mut soul_cores = Vec::new();
-    for line in item.active_lines() {
+    for line in enabled_mod_lines(item) {
         let lower = line.text().to_lowercase();
         if let Some(rest) = lower.strip_prefix(OVERRIDE) {
-            type_override.get_or_insert_with(|| named(rest));
+            type_override = Some(named(rest));
         } else if let Some(rest) = lower.strip_prefix(SOUL_CORE) {
             soul_cores.push(named(rest));
         }
@@ -54,9 +62,7 @@ fn item_types(base: &BaseItemDef, item: &Item) -> AugmentTypes {
 /// The only augment kind that the sockets of an item take (`SocketedSoulCoresOnly` and
 /// `SocketedRunesOnly`). The soul core rule wins.
 fn only_kind(item: &Item) -> Option<&'static str> {
-    let lines: Vec<String> = item
-        .active_lines()
-        .iter()
+    let lines: Vec<String> = enabled_mod_lines(item)
         .map(|line| line.text().to_lowercase())
         .collect();
     let has = |text: &str| lines.iter().any(|line| line.trim() == text);
