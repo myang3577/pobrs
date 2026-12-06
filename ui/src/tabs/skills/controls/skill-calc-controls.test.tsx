@@ -44,6 +44,7 @@ function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
 function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
   return {
     active_skill_gems: [0, 1],
+    active_skill_part_counts: [0, 0],
     active_skills: ["Fireball", "Arc"],
     enabled: true,
     gems: [

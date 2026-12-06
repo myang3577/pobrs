@@ -127,7 +127,7 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
       CombinedDPS: dps + (build.stats["TotalDotDPS"] ?? 0),
       Evasion: (baseStats["Evasion"] ?? 0) + mods.evasion,
       FireResist: (baseStats["FireResist"] ?? 0) + bandit.resist + mods.fireResist,
-      FullDPS: fullDpsTotal(fullDpsSkills, dps),
+      FullDPS: fullDpsTotal(fullDpsSkills),
       Life: life,
       LifeUnreserved: life - LIFE_RESERVED,
       LightningResist: (baseStats["LightningResist"] ?? 0) + bandit.resist + mods.lightningResist,

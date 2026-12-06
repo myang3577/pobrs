@@ -42,6 +42,21 @@ const UNSET_LEVEL_GEM: GemView = {
   skill_stage_count: null,
 };
 
+function buildWithUnsetGem(base: BuildView): BuildView {
+  const [firstGroup] = base.skills;
+  if (firstGroup === undefined) {
+    throw new Error("missing demo group");
+  }
+  const group = {
+    ...firstGroup,
+    active_skill_gems: [0],
+    active_skill_part_counts: [0],
+    active_skills: ["Frostblink"],
+    gems: [UNSET_LEVEL_GEM],
+  };
+  return { ...base, skills: [group] };
+}
+
 function renderPreset(boss: string | undefined): HTMLSelectElement {
   render(
     <EnemyPreset
@@ -192,28 +207,11 @@ describe("gem and item editing", () => {
         quality: 20,
       });
     });
-    const buildWithUnset: BuildView = {
-      ...base,
-      skills: [
-        {
-          active_skill_gems: [0],
-          active_skills: ["Frostblink"],
-          enabled: true,
-          gems: [UNSET_LEVEL_GEM],
-          group_count: null,
-          imbued_support: null,
-          include_in_full_dps: false,
-          label: null,
-          main_active_skill: 1,
-          slot: null,
-          source: null,
-          spirit_reservation_active: null,
-          spirit_reserved_flat: null,
-          spirit_reserved_percent: null,
-        },
-      ],
-    };
-    const updatedUnset = updateGem(buildWithUnset, { gemIndex: 0, groupIndex: 0, quality: 20 });
+    const updatedUnset = updateGem(buildWithUnsetGem(base), {
+      gemIndex: 0,
+      groupIndex: 0,
+      quality: 20,
+    });
     expect(updatedUnset.skills[0]?.gems[0]?.level).toBeNull();
     expect(updatedUnset.skills[0]?.gems[0]?.quality).toBe(20);
   });

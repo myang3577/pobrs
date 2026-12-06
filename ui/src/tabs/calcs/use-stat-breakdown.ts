@@ -215,7 +215,7 @@ function useStatBreakdown({
     selectedStat,
     onSelectedStatChange,
   );
-  // Depend on the game only: the Calcs view replaces the build object when an inspection loads.
+  // Depend on game and buildRevision so new build references at the same revision do not refetch.
   const game = build?.game;
   const query = useMemo(
     () => buildQuery(activeStat, game, { buildRevision, target }),

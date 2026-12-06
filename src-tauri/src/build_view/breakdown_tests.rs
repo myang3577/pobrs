@@ -302,3 +302,76 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
     assert!(state.inspect_calcs(&explicit_bad_active).is_err());
     Ok(())
 }
+
+fn poe2_spell(id: &str, damage: f64, part_count: u32) -> serde_json::Value {
+    let mut entry = skill(id, damage, None);
+    entry["part_count"] = json!(part_count);
+    let data_mod = |key: &str| {
+        json!({
+            "mods": [{
+                "name": "SkillData", "mod_type": "LIST", "value": { "key": key },
+                "flags": 0, "keyword_flags": 0, "tags": []
+            }],
+            "groups": [], "div": null, "mult": null,
+            "value": null, "base": null, "skill_flag": null
+        })
+    };
+    entry["stat_sets"][0]["base_flags"] = json!(["spell", "hit"]);
+    entry["stat_sets"][0]["stat_map"] = json!({
+        "spell_minimum_base_fire_damage": data_mod("FireMin"),
+        "spell_maximum_base_fire_damage": data_mod("FireMax"),
+    });
+    entry
+}
+
+#[test]
+fn poe2_adopted_granted_group_preserves_explicit_active_skill_and_part_target() -> TestResult {
+    let mut bundle = test_bundle_internal(Game::Poe2)?;
+    bundle.tree.classes[0].name = "Sorceress".to_owned();
+    let mut raw = serde_json::to_value(&bundle.data)?;
+    raw["skills"] = json!([
+        poe2_spell("Sigil", 50.0, 0),
+        poe2_spell("LegacySpell", 100.0, 0),
+        poe2_spell("GrantedSpell", 300.0, 2),
+    ]);
+    bundle.data = serde_json::from_value(raw)?;
+    let state = test_state();
+    state.lock()?.load_bundle(bundle);
+    state.import_build(
+        r#"<PathOfBuilding2><Build level="30" className="Sorceress" mainSocketGroup="1"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1">
+  <Skill enabled="true" mainActiveSkill="2">
+    <Gem skillId="Sigil" nameSpec="Sigil" level="1"/>
+    <Gem skillId="LegacySpell" nameSpec="LegacySpell" level="1"/>
+  </Skill>
+  <Skill enabled="true" slot="Weapon 1" source="Item:1:Staff">
+    <Gem skillId="Sigil" nameSpec="Sigil" level="1"/>
+    <Gem skillId="GrantedSpell" nameSpec="GrantedSpell" level="1"/>
+  </Skill>
+</SkillSet></Skills></PathOfBuilding2>"#,
+    )?;
+    let main_dps = state
+        .build_view()?
+        .ok_or("missing build view")?
+        .stats
+        .get("TotalDPS")
+        .copied()
+        .ok_or("missing TotalDPS")?;
+    let target = CalcsSkillTarget {
+        group_index: Some(1),
+        active_skill: Some(2),
+        skill_part: Some(2),
+    };
+    let inspected_dps = state
+        .inspect_calcs(&target)?
+        .stats
+        .get("TotalDPS")
+        .copied()
+        .ok_or("missing inspected TotalDPS")?;
+    assert!(
+        inspected_dps > main_dps * 2.0,
+        "expected GrantedSpell DPS > 2x LegacySpell DPS, got {inspected_dps} vs {main_dps}"
+    );
+    Ok(())
+}

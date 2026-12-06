@@ -17,6 +17,7 @@ import { stubRanker } from "../../testing/test-support";
 function group(slot: string | null, imbuedSupport: string | null): SkillGroupView {
   return {
     active_skill_gems: [],
+    active_skill_part_counts: [],
     active_skills: [],
     enabled: true,
     gems: [],

@@ -9,12 +9,14 @@ import type {
 } from "../../../backend/types";
 
 interface GroupFingerprint {
+  readonly activeSkillSet: number;
+  readonly activeSkills: readonly string[];
   readonly game: Game;
+  readonly gemSignatures: readonly string[];
+  readonly groupCount: number;
   readonly label: string | null;
   readonly slot: string | null;
   readonly source: string | null;
-  readonly activeSkills: readonly string[];
-  readonly gemNames: readonly string[];
 }
 
 interface StoredSelection {
@@ -38,11 +40,17 @@ function sameStrings(left: readonly string[], right: readonly string[]): boolean
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-function fingerprintOf(game: Game, group: SkillGroupView): GroupFingerprint {
+function gemSignature(gem: GemView): string {
+  return `${gem.name_spec}\0${gem.level ?? ""}\0${gem.quality ?? ""}\0${gem.enabled}`;
+}
+
+function fingerprintOf(build: BuildView, group: SkillGroupView): GroupFingerprint {
   return {
+    activeSkillSet: build.active_skill_set,
     activeSkills: group.active_skills,
-    game,
-    gemNames: group.gems.map((gem) => gem.name_spec),
+    game: build.game,
+    gemSignatures: group.gems.map(gemSignature),
+    groupCount: build.skills.length,
     label: group.label,
     slot: group.slot,
     source: group.source,
@@ -50,20 +58,19 @@ function fingerprintOf(game: Game, group: SkillGroupView): GroupFingerprint {
 }
 
 function matchesGroupIdentity(
-  game: Game,
+  build: BuildView,
   group: SkillGroupView,
   fingerprint: GroupFingerprint,
 ): boolean {
   return (
-    game === fingerprint.game &&
+    build.game === fingerprint.game &&
+    build.active_skill_set === fingerprint.activeSkillSet &&
+    build.skills.length === fingerprint.groupCount &&
     group.label === fingerprint.label &&
     group.slot === fingerprint.slot &&
     group.source === fingerprint.source &&
     sameStrings(group.active_skills, fingerprint.activeSkills) &&
-    sameStrings(
-      group.gems.map((gem) => gem.name_spec),
-      fingerprint.gemNames,
-    )
+    sameStrings(group.gems.map(gemSignature), fingerprint.gemSignatures)
   );
 }
 
@@ -83,10 +90,11 @@ function activeSkillMaxPart(group: SkillGroupView, target: CalcsSkillTarget): nu
   const index =
     (target.active_skill ?? Math.min(Math.max(group.main_active_skill, FIRST), count)) - FIRST;
   const gem = gemForActiveIndex(group, index);
-  if (gem === undefined) {
+  const partCount = group.active_skill_part_counts[index];
+  if (gem === undefined || partCount === undefined) {
     return undefined;
   }
-  return Math.max(group.active_skill_part_counts?.[index] ?? gem.part_count, FIRST);
+  return Math.max(partCount, FIRST);
 }
 
 function isTargetInBounds(group: SkillGroupView, target: CalcsSkillTarget): boolean {
@@ -114,7 +122,7 @@ function isSelectionValid(
     return false;
   }
   const group = build.skills[groupIndex];
-  if (group === undefined || !matchesGroupIdentity(build.game, group, selection.fingerprint)) {
+  if (group === undefined || !matchesGroupIdentity(build, group, selection.fingerprint)) {
     return false;
   }
   return isTargetInBounds(group, selection.target);
@@ -132,7 +140,7 @@ function createSelection(
   if (group === undefined) {
     return undefined;
   }
-  return { fingerprint: fingerprintOf(build.game, group), resetCount, target };
+  return { fingerprint: fingerprintOf(build, group), resetCount, target };
 }
 
 export { calcsTargetKey, createSelection, isSelectionValid };

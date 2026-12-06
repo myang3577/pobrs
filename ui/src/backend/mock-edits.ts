@@ -135,6 +135,7 @@ function initialSpiritFields(
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const nextGroup: SkillGroupView = {
     active_skill_gems: [],
+    active_skill_part_counts: [],
     active_skills: [],
     enabled: true,
     gems: [],

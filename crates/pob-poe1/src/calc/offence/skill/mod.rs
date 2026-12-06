@@ -31,8 +31,8 @@ const ONE_HANDED_MELEE: [&str; 5] = [
 mod active_list;
 mod copies;
 
-pub use active_list::group_active_skill_names;
 pub(in crate::calc) use active_list::group_active_skills;
+pub use active_list::{group_active_skill_entries, group_active_skill_names};
 
 /// The actor that uses a skill.
 #[derive(Clone, Copy, PartialEq, Eq)]

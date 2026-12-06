@@ -98,10 +98,11 @@ function activeSkillPartInfo(
   }
   const index = active - FIRST;
   const gem = gemAtActiveIndex(group, index);
-  if (gem === undefined) {
+  const partCount = group.active_skill_part_counts[index];
+  if (gem === undefined || partCount === undefined) {
     return undefined;
   }
-  return { gem, partCount: group.active_skill_part_counts?.[index] ?? gem.part_count };
+  return { gem, partCount };
 }
 
 function renderActiveSkillSelect({
