@@ -243,7 +243,9 @@ mod tests {
 
     #[test]
     fn next_stat_cycles_through_every_stat() {
-        assert_eq!(next_stat(PowerStat::Dps), PowerStat::Life);
+        assert_eq!(next_stat(PowerStat::Dps), PowerStat::CombinedDps);
+        assert_eq!(next_stat(PowerStat::CombinedDps), PowerStat::FullDps);
+        assert_eq!(next_stat(PowerStat::FullDps), PowerStat::Life);
         assert_eq!(next_stat(PowerStat::Life), PowerStat::Es);
         assert_eq!(next_stat(PowerStat::Es), PowerStat::Ehp);
         assert_eq!(next_stat(PowerStat::Ehp), PowerStat::Dps);

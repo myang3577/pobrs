@@ -17,6 +17,8 @@ interface TreeDrawing {
   readonly allocated: readonly number[];
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId: number | undefined;
+  /** The node that a power report row focused. */
+  readonly focusedId?: number | undefined;
   readonly hoverId: number | undefined;
   readonly game: Game;
   readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
@@ -42,7 +44,7 @@ function useTreeDrawing(
 ): void {
   const { tree, allocated, matches, currentMatchId, hoverId, game, jewelRadii, path, view, size } =
     drawing;
-  const { annotations, clusterSockets, weaponSet1, weaponSet2, refund, power } = drawing;
+  const { annotations, clusterSockets, weaponSet1, weaponSet2, refund, power, focusedId } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
@@ -66,6 +68,7 @@ function useTreeDrawing(
       annotations,
       clusterSockets,
       currentMatchId,
+      focusedId,
       game,
       graph: tree,
       hoverId,
@@ -89,6 +92,7 @@ function useTreeDrawing(
     allocatedSet,
     matches,
     currentMatchId,
+    focusedId,
     hoverId,
     game,
     jewelRadii,

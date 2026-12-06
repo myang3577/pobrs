@@ -1,4 +1,5 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
 
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
@@ -103,6 +104,27 @@ describe("tree tooltip annotations", () => {
   });
 });
 
+/** The overlay over `HOVER` with a power heatmap that has one candidate, `nodeId`. */
+function powerOverlay(nodeId: number): ReturnType<typeof createElement> {
+  return createElement(TreeOverlay, {
+    containerSize: { height: 600, width: 800 },
+    hover: HOVER,
+    masteryEffects: {},
+    onCloseMastery: noop,
+    onSetMasteryEffect: undefined,
+    onUnallocateMastery: noop,
+    pathLength: 4,
+    power: {
+      baseline_value: 200,
+      entries: [{ delta: 20, node_id: nodeId, points: 4 }],
+      max_abs_delta: 20,
+      stat: "full_dps",
+    },
+    preview: undefined,
+    selectedMastery: undefined,
+  });
+}
+
 describe(TreeOverlay, () => {
   it("passes the annotations of the hovered node to the tooltip", () => {
     const annotations = indexAnnotations({
@@ -125,6 +147,15 @@ describe(TreeOverlay, () => {
       }),
     );
     expect(screen.getByRole("tooltip").textContent).toContain("Granted by: Glyph Charm");
+  });
+
+  it("shows the total, per-point, and percent power of a hovered candidate", () => {
+    const { rerender } = render(powerOverlay(HOVER.node.id));
+    const text = screen.getByRole("tooltip").textContent;
+    rerender(powerOverlay(HOVER.node.id + 1));
+
+    expect(text).toContain("Power (Full DPS):Total: +20Per point: +5 (4 pts)Gain: +10.0%");
+    expect(screen.getByRole("tooltip").textContent).not.toContain("Power (");
   });
 });
 

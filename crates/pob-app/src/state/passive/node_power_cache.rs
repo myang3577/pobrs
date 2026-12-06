@@ -1,6 +1,6 @@
 //! Bounded cache of node power results for the current build state.
 
-use super::node_power::{NodePowerBatch, NodePowerCacheKey};
+use super::node_power_types::{NodePowerBatch, NodePowerCacheKey};
 use super::weapon_sets::validate_weapon_set;
 use crate::evaluate::active_spec;
 use crate::state::EvalCache;
@@ -8,7 +8,8 @@ use crate::state::edit::not_found;
 use crate::{AppError, AppState, NodePowerResult, PowerStat};
 
 /// Node power results by key, least recently used first.
-pub(in crate::state) type NodePowerCache = EvalCache<NodePowerCacheKey, NodePowerResult, 4>;
+pub(in crate::state) type NodePowerCache =
+    EvalCache<NodePowerCacheKey, NodePowerResult, { PowerStat::ALL.len() }>;
 
 impl AppState {
     /// Key of the current build state for `weapon_set`.

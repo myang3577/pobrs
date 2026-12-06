@@ -15,12 +15,12 @@ import type { Point, ViewTransform } from "../tree-geometry";
 import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
+import { drawPowerFocus, drawPowerRings } from "./node-power";
 import type { AnnotationDrawState } from "./annotations";
 import type { JewelRingState } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { WeaponSetNodes } from "./weapon-sets";
 import { drawAnnotations } from "./annotations";
-import { drawPowerRings } from "./node-power";
 import { drawRefundNodes } from "./refund";
 import { isEdgeVisible } from "./edge-cull";
 
@@ -64,6 +64,8 @@ interface DrawState extends AnnotationDrawState, JewelRingState {
   readonly refund?: ReadonlySet<number> | undefined;
   /** The power heatmap ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
+  /** The node that a power report row focused. */
+  readonly focusedId?: number | undefined;
   /** The nodes of weapon set 1 and 2. Their allocated edges and nodes draw in set colors. */
   readonly weaponSets?: WeaponSetNodes | undefined;
 }
@@ -285,6 +287,7 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   drawPowerRings(ctx, state);
   drawRefundNodes(ctx, state);
   drawMatches(ctx, state);
+  drawPowerFocus(ctx, state);
 }
 
 export { COLORS, KIND_COLORS, drawTree };

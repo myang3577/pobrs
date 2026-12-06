@@ -9,10 +9,12 @@
 
 import { COLORS, drawTree } from "./draw/tree-draw";
 import type { TreeGraphView, TreeNodeView } from "../backend/types";
+import { act, renderHook } from "@testing-library/react";
 import { centerOn, project } from "./tree-geometry";
 import { describe, expect, it } from "vitest";
 import { findMatchingNodes } from "./tree-search";
 import { installFakeCanvas } from "../testing/fake-canvas";
+import { useTreeSearch } from "./use-tree-search";
 
 function node(id: number, name: string, stats: string[]): TreeNodeView {
   return {
@@ -58,6 +60,28 @@ describe("tree node search", () => {
     expect(ids("  , ")).toStrictEqual([]);
   });
 
+  it("steps forward and back through the matches and wraps around", () => {
+    const selected: number[] = [];
+    const { result } = renderHook(() =>
+      useTreeSearch(NODES, {
+        onSelect: (match) => {
+          selected.push(match.id);
+        },
+      }),
+    );
+    act(() => {
+      result.current.handleQuery("e");
+    });
+    for (const step of ["handlePrev", "handleNext", "handlePrev"] as const) {
+      act(() => {
+        result.current[step]();
+      });
+    }
+
+    expect(selected).toStrictEqual([3, 1, 3]);
+    expect(result.current.currentId).toBe(3);
+  });
+
   it("centers the view on a node and keeps the zoom", () => {
     const view = { offsetX: 7, offsetY: -3, scale: 0.5 };
     const centered = centerOn(view, WALKER, { height: 600, width: 800 });
@@ -92,5 +116,98 @@ describe("tree node search", () => {
     const current = canvas.rings.filter((ring) => ring.color === COLORS.matchCurrent);
     expect(current).toHaveLength(1);
     expect(current[0]?.x).toBe(2);
+  });
+});
+
+const TYPED = [
+  { ...node(1, "Small", []), kind: "normal" },
+  { ...node(2, "Notable", []), kind: "notable" },
+  { ...node(3, "Keystone", []), kind: "keystone" },
+  { ...node(4, "Mastery", []), kind: "mastery" },
+  { ...node(5, "Socket", []), kind: "socket" },
+  { ...node(65_537, "Cluster", []), kind: "notable" },
+  { ...node(6, "is:odd", []), kind: "start" },
+  {
+    ...node(7, "Life Mastery", []),
+    kind: "mastery",
+    mastery_effects: [{ id: 1, stats: ["Regenerate 2% of Life per second while moving"] }],
+  },
+] as const satisfies readonly TreeNodeView[];
+
+const TIMELESS = new Map([
+  [
+    3,
+    {
+      display_name: "Ritual of Might",
+      jewel_name: "Lethal Pride",
+      node_id: 3,
+      original_name: "Iron Reflexes",
+      replaced: true,
+      stats: ["+20 to Strength"],
+    },
+  ],
+]);
+
+function typedIds(query: string): number[] {
+  return findMatchingNodes(TYPED, query).map((match) => match.id);
+}
+
+function contextIds(query: string): number[] {
+  const context = { allocated: new Set([1, 3]), timeless: TIMELESS };
+  return findMatchingNodes(NODES, query, context).map((match) => match.id);
+}
+
+describe("structured tree node search", () => {
+  it.each([
+    ["-fire", [1, 3]],
+    ["!fire -life", [3]],
+    ["damage -walker, armour", [3]],
+    ["-", []],
+    [String.raw`/^\d+% increased/`, [2]],
+    ["/heart|iron/", [1, 3]],
+    ["/of oak/", [1]],
+    ["-/life/", [2, 3]],
+    ["/[/", []],
+    ["name:fire", [2]],
+    ["stat:walker", []],
+    ["stat:/^converts/", [3]],
+    ["NAME:heart -stat:armour", [1]],
+    ["name: fire", [2]],
+  ])("matches %j by negation, regex, and field", (query, expected) => {
+    expect(ids(query)).toStrictEqual(expected);
+  });
+
+  it("matches an invalid regex as text", () => {
+    const odd = [node(4, "Odd [ Name", [])];
+    expect(findMatchingNodes(odd, "/[/").map((match) => match.id)).toStrictEqual([4]);
+  });
+
+  it.each([
+    ["is:small", [1]],
+    ["is:NOTABLE", [2, 65_537]],
+    ["is:keystone, is:mastery", [3, 4, 7]],
+    ["is:socket", [5]],
+    ["is:cluster", [65_537]],
+    ["is:notable -is:cluster", [2]],
+    ["is:odd", [6]],
+    ["while moving", [7]],
+  ])("matches %j by node type, unknown flag text, or mastery effect", (query, expected) => {
+    expect(typedIds(query)).toStrictEqual(expected);
+  });
+
+  it.each([
+    ["is:allocated", [1, 3]],
+    ["is:unallocated", [2]],
+    ["!is:allocated fire", [2]],
+    ["stat:strength", [3]],
+    ["name:ritual", [3]],
+    ["name:reflexes", [3]],
+  ])("matches %j by allocation state and timeless jewel changes", (query, expected) => {
+    expect(contextIds(query)).toStrictEqual(expected);
+  });
+
+  it("needs a context for allocation state and timeless jewel changes", () => {
+    expect(ids("is:allocated")).toStrictEqual([]);
+    expect(ids("strength")).toStrictEqual([]);
   });
 });

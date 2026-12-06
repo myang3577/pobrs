@@ -9,8 +9,11 @@ use std::sync::Arc;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
-use serde::{Deserialize, Serialize};
 
+use super::node_power_types::{
+    NodePowerBatch, NodePowerCacheKey, NodePowerEntry, NodePowerResult, PowerSlots, PowerStat,
+    PowerValues,
+};
 use super::weapon_sets::{node_weapon_set, stays_main, validate_weapon_set};
 use super::{apply_nodes_allocation, cluster_subgraphs_for, neighbors_with_clusters, root_nodes};
 use crate::evaluate::{active_spec, available_workers, evaluate_parallel};
@@ -27,122 +30,10 @@ pub(super) const MAX_POWER_CANDIDATES: usize = 256;
 pub(super) const MAX_POWER_WORKERS: usize = 16;
 
 /// Worker threads that one node power request uses on this host: the hardware parallelism, at
-/// most [`MAX_POWER_WORKERS`].
+/// most `MAX_POWER_WORKERS`.
 #[must_use]
 pub fn node_power_workers() -> usize {
     available_workers(MAX_POWER_WORKERS)
-}
-
-/// Stat that the node power heatmap compares.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PowerStat {
-    /// Total damage per second (`TotalDPS`).
-    Dps,
-    /// Maximum life (`Life`).
-    Life,
-    /// Maximum energy shield (`EnergyShield`).
-    Es,
-    /// Total effective hit pool (`TotalEHP`).
-    Ehp,
-}
-
-impl PowerStat {
-    /// Returns the calculation output key of the stat.
-    #[must_use]
-    pub const fn output_key(self) -> &'static str {
-        match self {
-            Self::Dps => "TotalDPS",
-            Self::Life => "Life",
-            Self::Es => "EnergyShield",
-            Self::Ehp => "TotalEHP",
-        }
-    }
-
-    /// Every stat, in [`PowerStat::index`] order.
-    pub const ALL: [Self; 4] = [Self::Dps, Self::Life, Self::Es, Self::Ehp];
-
-    /// Position of the stat in [`PowerStat::ALL`].
-    pub(super) const fn index(self) -> usize {
-        match self {
-            Self::Dps => 0,
-            Self::Life => 1,
-            Self::Es => 2,
-            Self::Ehp => 3,
-        }
-    }
-}
-
-/// Stat change of allocating one candidate node and its path.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct NodePowerEntry {
-    /// Candidate notable or keystone node ID.
-    pub node_id: u32,
-    /// Finite stat change `after - before` of allocating the complete path.
-    pub delta: f64,
-    /// Passive points that the path needs, including the candidate.
-    pub points: usize,
-}
-
-/// Node power of every reachable candidate with a finite delta.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct NodePowerResult {
-    /// Compared stat.
-    pub stat: PowerStat,
-    /// Entries sorted by node ID. Candidates without a finite delta are absent.
-    pub entries: Vec<NodePowerEntry>,
-    /// Largest absolute delta of the entries, or `0` when there are none.
-    pub max_abs_delta: f64,
-}
-
-impl NodePowerResult {
-    fn from_entries(stat: PowerStat, entries: Vec<NodePowerEntry>) -> Self {
-        let max_abs_delta = entries
-            .iter()
-            .map(|entry| entry.delta.abs())
-            .fold(0.0, f64::max);
-        Self {
-            stat,
-            entries,
-            max_abs_delta,
-        }
-    }
-}
-
-/// Result of each stat, in [`PowerStat::index`] order. `None` when the stat was not calculated.
-pub(super) type PowerSlots = [Option<NodePowerResult>; 4];
-
-/// Build state, tree version, and weapon set that a node power result belongs to.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::state) struct NodePowerCacheKey {
-    pub(super) build_generation: u64,
-    pub(super) revision: u64,
-    pub(super) tree_version: String,
-    pub(super) weapon_set: u32,
-}
-
-/// Node power of one request. It holds all four stats when the requested stat has a finite
-/// baseline, and only the requested stat otherwise.
-#[derive(Debug, Clone)]
-pub struct NodePowerBatch {
-    pub(super) key: NodePowerCacheKey,
-    pub(super) results: PowerSlots,
-}
-
-impl NodePowerBatch {
-    /// Returns the result of `stat`, if the batch calculated it.
-    #[must_use]
-    pub fn result(&self, stat: PowerStat) -> Option<&NodePowerResult> {
-        self.results[stat.index()].as_ref()
-    }
-
-    /// Takes the result of `stat`. A stat that the batch did not calculate has no entries.
-    #[must_use]
-    pub fn into_result(mut self, stat: PowerStat) -> NodePowerResult {
-        self.results[stat.index()]
-            .take()
-            .unwrap_or_else(|| NodePowerResult::from_entries(stat, Vec::new()))
-    }
 }
 
 /// Copy of the active build and its game data. It lets the evaluation run without the state.
@@ -350,7 +241,7 @@ impl NodePowerSnapshot {
     }
 
     /// Like [`NodePowerSnapshot::compute`], but when the baseline of `stat` is finite it also
-    /// returns the other three stats from the same candidate evaluations.
+    /// returns the other stats from the same candidate evaluations.
     ///
     /// # Errors
     ///
@@ -380,11 +271,11 @@ impl NodePowerSnapshot {
             weapon_set,
         };
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
-        let baselines = PowerStat::ALL.map(|each| finite_stat(&baseline, each.output_key()));
+        let baselines = PowerStat::values(&baseline);
         let mut results = PowerSlots::default();
         if baselines[stat.index()].is_none() {
             // The other stats are not evaluated, so they stay uncalculated.
-            results[stat.index()] = Some(NodePowerResult::from_entries(stat, Vec::new()));
+            results[stat.index()] = Some(NodePowerResult::from_entries(stat, None, Vec::new()));
             return Ok(NodePowerBatch { key, results });
         }
         let rows = self.evaluate_paths(base_spec, tree, &paths, weapon_set, workers);
@@ -404,7 +295,7 @@ impl NodePowerSnapshot {
                     })
                     .collect()
             });
-            *slot = Some(NodePowerResult::from_entries(each, entries));
+            *slot = Some(NodePowerResult::from_entries(each, before, entries));
         }
         Ok(NodePowerBatch { key, results })
     }
@@ -446,7 +337,7 @@ impl NodePowerSnapshot {
         Some(PathRow {
             node_id,
             points: path.len(),
-            after: PowerStat::ALL.map(|stat| finite_stat(&after, stat.output_key())),
+            after: PowerStat::values(&after),
         })
     }
 }
@@ -455,6 +346,6 @@ impl NodePowerSnapshot {
 struct PathRow {
     node_id: u32,
     points: usize,
-    /// Finite value of each stat, in [`PowerStat::index`] order.
-    after: [Option<f64>; 4],
+    /// Finite value of each stat, in `PowerStat::ALL` order.
+    after: PowerValues,
 }

@@ -1,8 +1,15 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocMode, NodeDiffPreview, TreeGraphView, TreeNodeView } from "../../backend/types";
-import { useCallback, useMemo } from "react";
+import type {
+  AllocMode,
+  Game,
+  NodeDiffPreview,
+  TreeGraphView,
+  TreeNodeView,
+} from "../../backend/types";
+import { useCallback, useMemo, useState } from "react";
+import { MAIN_WEAPON_SET } from "../../backend/ipc";
 import { shortestPathToAllocated } from "./tree-path";
 import { useNodeDiff } from "../overlay/use-node-diff";
 
@@ -136,7 +143,16 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
   return { path, preview, refund };
 }
 
-export { countUnallocatedNodes, useNodePath, usePathPreview };
+/** The allocation mode and its setter. Only `PoE` 2 has weapon sets, so `PoE` 1 stays main. */
+function useAllocMode(game: Game): readonly [AllocMode, (mode: AllocMode) => void] {
+  const [selected, setSelected] = useState<AllocMode>(MAIN_WEAPON_SET);
+  if (game === "poe2") {
+    return [selected, setSelected];
+  }
+  return [MAIN_WEAPON_SET, setSelected];
+}
+
+export { countUnallocatedNodes, useAllocMode, useNodePath, usePathPreview };
 export { MAIN_WEAPON_SET } from "../../backend/ipc";
 export { useMasterySelection } from "../overlay/use-mastery-selection";
-export { useNodePower } from "../toolbar/use-node-power";
+export { usePowerWithReport } from "../overlay/use-power-report";

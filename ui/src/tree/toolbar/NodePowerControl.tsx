@@ -6,6 +6,7 @@
 
 import type { JSX } from "react";
 import { POWER_COLORS } from "../draw/node-power";
+import type { PowerMode } from "../draw/node-power";
 import type { PowerStat } from "../../backend/types";
 
 /** The heatmap stat, its request state, and the action that selects another stat. */
@@ -14,12 +15,20 @@ interface NodePowerState {
   readonly onStat: (stat: PowerStat | undefined) => void;
   readonly loading: boolean;
   readonly error: string;
+  /** Whether the rings score the total delta or the delta per passive point. */
+  readonly mode: PowerMode;
+  readonly onMode: (mode: PowerMode) => void;
+  /** Whether the power report drawer is open. */
+  readonly reportOpen: boolean;
+  readonly onReport: (open: boolean) => void;
 }
 
 const OFF = "off";
 
 const STAT_OPTIONS: readonly { readonly value: PowerStat; readonly label: string }[] = [
   { label: "DPS", value: "dps" },
+  { label: "Combined DPS", value: "combined_dps" },
+  { label: "Full DPS", value: "full_dps" },
   { label: "Life", value: "life" },
   { label: "ES", value: "es" },
   { label: "EHP", value: "ehp" },
@@ -31,7 +40,17 @@ const LEGEND = [
   { label: "Positive", style: { background: POWER_COLORS.positive } },
 ] as const;
 
-/** Selects the heatmap stat, and shows its legend and request state. */
+function modeOf(perPoint: boolean): PowerMode {
+  if (perPoint) {
+    return "per_point";
+  }
+  return "total";
+}
+
+/**
+ * Selects the heatmap stat and its per-point mode, opens the power report, and shows the legend
+ * and request state.
+ */
 function NodePowerControl({ power }: { readonly power: NodePowerState }): JSX.Element {
   const { stat, loading, error } = power;
   return (
@@ -52,6 +71,27 @@ function NodePowerControl({ power }: { readonly power: NodePowerState }): JSX.El
           ))}
         </select>
       </label>
+      {stat !== undefined && (
+        <label title="Score each candidate by its delta divided by its path points">
+          <input
+            type="checkbox"
+            checked={power.mode === "per_point"}
+            onChange={(event) => {
+              power.onMode(modeOf(event.target.checked));
+            }}
+          />
+          Per point
+        </label>
+      )}
+      <button
+        type="button"
+        aria-pressed={power.reportOpen}
+        onClick={() => {
+          power.onReport(!power.reportOpen);
+        }}
+      >
+        Power Report
+      </button>
       {stat !== undefined && (
         <ul className="power-legend" aria-label="Power legend">
           {LEGEND.map((entry) => (

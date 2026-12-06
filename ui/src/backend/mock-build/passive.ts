@@ -118,12 +118,17 @@ function allocateNodes(
   return { ...build, allocated_nodes: [...build.allocated_nodes, ...added], ...sets };
 }
 
-/** The calculation output key of each power stat, as in the desktop backend. */
-const POWER_STAT_KEYS: Readonly<Record<PowerStat, string>> = {
-  dps: "TotalDPS",
-  ehp: "TotalEHP",
-  es: "EnergyShield",
-  life: "Life",
+/**
+ * The calculation output keys of each power stat, as in the desktop backend. The first finite
+ * key wins: combined DPS falls back to total DPS.
+ */
+const POWER_STAT_KEYS: Readonly<Record<PowerStat, readonly string[]>> = {
+  combined_dps: ["CombinedDPS", "TotalDPS"],
+  dps: ["TotalDPS"],
+  ehp: ["TotalEHP"],
+  es: ["EnergyShield"],
+  full_dps: ["FullDPS"],
+  life: ["Life"],
 };
 
 interface NodePowerContext {
@@ -133,11 +138,13 @@ interface NodePowerContext {
   readonly evaluate: (path: readonly number[]) => StatMap;
 }
 
-/** A finite stat, or `undefined` when it is missing or not finite. */
-function finiteStat(stats: StatMap, key: string): number | undefined {
-  const value = stats[key];
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
+/** The first finite stat of `keys`, or `undefined` when none is finite. */
+function finiteStat(stats: StatMap, keys: readonly string[]): number | undefined {
+  for (const key of keys) {
+    const value = stats[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value;
+    }
   }
   return undefined;
 }
@@ -145,10 +152,10 @@ function finiteStat(stats: StatMap, key: string): number | undefined {
 /** The stat change of allocating `path`. It is empty when the stat is not finite after it. */
 function powerEntry(
   context: NodePowerContext,
-  baseline: { readonly before: number; readonly key: string },
+  baseline: { readonly before: number; readonly keys: readonly string[] },
   path: readonly number[],
 ): NodePowerEntry[] {
-  const after = finiteStat(context.evaluate(path), baseline.key);
+  const after = finiteStat(context.evaluate(path), baseline.keys);
   const nodeId = path.at(-1);
   if (after === undefined || nodeId === undefined) {
     return [];
@@ -159,10 +166,10 @@ function powerEntry(
 /** Entries sorted by node ID. Without a finite baseline stat there are none. */
 function powerEntries(
   build: BuildView,
-  key: string,
+  baseline: { readonly before: number | undefined; readonly keys: readonly string[] },
   context: NodePowerContext,
 ): readonly NodePowerEntry[] {
-  const before = finiteStat(build.stats, key);
+  const { before, keys } = baseline;
   if (before === undefined) {
     return [];
   }
@@ -174,7 +181,7 @@ function powerEntries(
     weaponSet: context.weaponSet,
   };
   return powerCandidatePaths(request)
-    .flatMap((path) => powerEntry(context, { before, key }, path))
+    .flatMap((path) => powerEntry(context, { before, keys }, path))
     .toSorted((left, right) => left.node_id - right.node_id);
 }
 
@@ -186,9 +193,11 @@ function mockNodePower(
 ): NodePowerResult {
   // Like the desktop backend, an invalid weapon set fails even without candidates.
   validateWeaponSet(build.game, context.weaponSet);
-  const entries = powerEntries(build, POWER_STAT_KEYS[stat], context);
+  const keys = POWER_STAT_KEYS[stat];
+  const before = finiteStat(build.stats, keys);
+  const entries = powerEntries(build, { before, keys }, context);
   const max_abs_delta = Math.max(0, ...entries.map((entry) => Math.abs(entry.delta)));
-  return { entries, max_abs_delta, stat };
+  return { baseline_value: before ?? 0, entries, max_abs_delta, stat };
 }
 
 export { allocateNodes, mockNodePower, toggleNode };

@@ -129,6 +129,14 @@ test("switches the power heatmap and navigates the tree with the keyboard", asyn
   await expect(legend).toBeVisible();
   await expect(page.getByText("Calculating power…")).toBeHidden();
   await expect(page.getByText(/Power failed/u)).toBeHidden();
+  await power.selectOption("Life");
+  await page.getByLabel("Per point").check();
+  await page.getByRole("button", { name: "Power Report" }).click();
+  const report = page.getByRole("complementary", { name: "Power report" });
+  await report.getByRole("row").getByRole("button").first().click();
+  await expect(report.locator("tr[aria-current='true']")).toBeVisible();
+  await report.getByRole("button", { name: "Close power report" }).click();
+  await expect(report).toBeHidden();
   await power.selectOption("Off");
   await expect(legend).toBeHidden();
 
@@ -136,8 +144,11 @@ test("switches the power heatmap and navigates the tree with the keyboard", asyn
   await canvas.focus();
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
-  await page.keyboard.type("keystone");
-  await expect(search).toHaveValue("keystone");
+  await page.keyboard.type("is:keystone -is:allocated");
+  await expect(page.getByText(/· [1-9]\d* matches/u)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Enter");
+  await expect(search).toHaveValue("is:keystone -is:allocated");
   await canvas.focus();
   await page.keyboard.press("Escape");
   await expect(search).toHaveValue("");
