@@ -2,7 +2,8 @@
 
 use std::fmt::Write as _;
 
-use super::summary::{format_ms, ms_per_item, per_second, summary_row};
+use super::node_power::{NodePowerBench, next_stat};
+use super::summary::{Summary, format_ms, ms_per_item, per_second, summary_row};
 use super::{BenchOptions, GameBench};
 
 fn game_label(game: pob_core::Game) -> &'static str {
@@ -29,6 +30,9 @@ pub(super) fn render_markdown(options: &BenchOptions, games: &[GameBench]) -> St
     out.push_str(&recalc_table(games));
     out.push_str(&batch_table(games));
     out.push_str(&sweep_table(games));
+    if options.node_power {
+        out.push_str(&node_power_tables(options, games));
+    }
     out.push_str(&skipped_list(games));
     out
 }
@@ -60,7 +64,7 @@ fn recalc_table(games: &[GameBench]) -> String {
     for g in games {
         match &g.recalc {
             Some(summary) => {
-                let _ = writeln!(out, "{}", summary_row(game_label(g.game), summary));
+                let _ = writeln!(out, "{}", summary_row(game_label(g.game), summary, 2));
             }
             None => {
                 let _ = writeln!(out, "| {} | 0 | - | - | - | - | - |", game_label(g.game));
@@ -122,12 +126,85 @@ fn sweep_table(games: &[GameBench]) -> String {
     out
 }
 
+fn node_power_tables(options: &BenchOptions, games: &[GameBench]) -> String {
+    let parallelism = std::thread::available_parallelism().map_or(1, usize::from);
+    let mut out = format!(
+        "\n## Node power heatmap (ms)\n\nStat: {:?}. Stat switch: {:?}. Hardware parallelism: \
+         {parallelism}. Weapon set 0 of each real build.\n\n\
+         | Game | Builds | Candidates | Slowest build | Slowest uncached |\n\
+         |---|---:|---:|---|---:|\n",
+        options.power_stat,
+        next_stat(options.power_stat),
+    );
+    let benches = || {
+        games
+            .iter()
+            .filter_map(|g| Some((game_label(g.game), g.node_power.as_ref()?)))
+    };
+    for (label, bench) in benches() {
+        let candidates = bench
+            .candidates
+            .map_or_else(|| "-".to_owned(), |(min, max)| format!("{min}-{max}"));
+        let (slowest, slowest_ms) = bench.slowest.as_ref().map_or_else(
+            || ("-".to_owned(), "-".to_owned()),
+            |(id, ms)| (format!("`{id}`"), format_ms(*ms)),
+        );
+        let _ = writeln!(
+            out,
+            "| {label} | {} | {candidates} | {slowest} | {slowest_ms} |",
+            bench.builds
+        );
+    }
+    out.push_str(
+        "\n| Game and pass | Samples | Min | p50 | Mean | p95 | Max |\n\
+         |---|---:|---:|---:|---:|---:|---:|\n",
+    );
+    for (label, bench) in benches() {
+        out.push_str(&node_power_rows(label, bench));
+    }
+    out
+}
+
+fn node_power_rows(label: &str, bench: &NodePowerBench) -> String {
+    let passes: [(&str, Option<&Summary>); 4] = [
+        ("uncached cold", bench.cold.as_ref()),
+        ("uncached warm", bench.warm.as_ref()),
+        ("cached same stat", bench.cached.as_ref()),
+        ("cached stat switch", bench.switched.as_ref()),
+    ];
+    let mut out = String::new();
+    for (pass, summary) in passes {
+        let name = format!("{label} {pass}");
+        let _ = match summary {
+            Some(summary) => writeln!(out, "{}", summary_row(&name, summary, 3)),
+            None => writeln!(out, "| {name} | 0 | - | - | - | - | - |"),
+        };
+    }
+    out
+}
+
 fn skipped_list(games: &[GameBench]) -> String {
     let mut out = String::new();
-    for g in games.iter().filter(|g| !g.skipped.is_empty()) {
-        let _ = write!(out, "\n## Skipped {} builds\n\n", game_label(g.game));
-        for (id, message) in &g.skipped {
-            let _ = writeln!(out, "- `{id}`: {message}");
+    for g in games {
+        let power_skipped = g
+            .node_power
+            .as_ref()
+            .map_or(&[][..], |bench| &bench.skipped);
+        if !g.skipped.is_empty() {
+            let _ = write!(out, "\n## Skipped {} builds\n\n", game_label(g.game));
+            for (id, message) in &g.skipped {
+                let _ = writeln!(out, "- `{id}`: {message}");
+            }
+        }
+        if !power_skipped.is_empty() {
+            let _ = write!(
+                out,
+                "\n## Skipped {} node power builds\n\n",
+                game_label(g.game)
+            );
+            for (id, message) in power_skipped {
+                let _ = writeln!(out, "- `{id}`: {message}");
+            }
         }
     }
     out

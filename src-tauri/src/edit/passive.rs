@@ -42,19 +42,28 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
-    /// Computes the node power heatmap. The state lock is held only to copy the build.
+    /// Returns the cached node power heatmap, or computes and caches it. The state lock is held
+    /// only to read the cache, copy the build, and store the result.
     pub(crate) fn compute_node_power(
         &self,
         stat: PowerStat,
         weapon_set: u32,
     ) -> Result<NodePowerResult, String> {
-        let snapshot = self
-            .lock()?
-            .node_power_snapshot()
+        let snapshot = {
+            let mut state = self.lock()?;
+            if let Some(hit) = state
+                .cached_node_power(stat, weapon_set)
+                .map_err(|err| err.to_string())?
+            {
+                return Ok(hit);
+            }
+            state.node_power_snapshot().map_err(|err| err.to_string())?
+        };
+        let batch = snapshot
+            .compute_batch(stat, weapon_set)
             .map_err(|err| err.to_string())?;
-        snapshot
-            .compute(stat, weapon_set)
-            .map_err(|err| err.to_string())
+        self.lock()?.store_node_power(&batch);
+        Ok(batch.into_result(stat))
     }
 
     pub(crate) fn set_mastery_effect(

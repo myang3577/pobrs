@@ -67,6 +67,7 @@ impl AppState {
                 if let Some((doc, _)) = before.filter(|_| changed) {
                     push_bounded(&mut self.history.undo, doc);
                     self.history.redo.clear();
+                    self.invalidate_node_power();
                 }
                 Ok(value)
             }
@@ -121,6 +122,7 @@ impl AppState {
             .ok_or_else(|| AppError::InvalidInput(format!("nothing to {what}")))?;
         push_bounded(to, std::mem::replace(current, snapshot));
         *summary = BuildSummary::from_document(current);
+        self.invalidate_node_power();
         Ok(())
     }
 }

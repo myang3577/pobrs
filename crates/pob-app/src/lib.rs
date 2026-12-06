@@ -28,10 +28,10 @@ pub use pob_poe1::calc::{
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
     AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, GemUpdate,
-    ItemControlsMeta, ItemRollableMod, NodePowerEntry, NodePowerResult, NodePowerSnapshot,
-    PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind, SkillGroupUpdate,
-    UniqueItemOption, gem_is_support, gem_part_count, group_active_skills, is_jewel_text,
-    item_controls_meta, item_controls_meta_batch, set_display_title,
+    ItemControlsMeta, ItemRollableMod, NodePowerBatch, NodePowerEntry, NodePowerResult,
+    NodePowerSnapshot, PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind,
+    SkillGroupUpdate, UniqueItemOption, gem_is_support, gem_part_count, group_active_skills,
+    is_jewel_text, item_controls_meta, item_controls_meta_batch, set_display_title,
 };
 
 #[cfg(test)]

@@ -36,7 +36,8 @@ pub use gems::{
 use history::History;
 pub use items::{ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch};
 pub use jewels::is_jewel_text;
-pub use passive::{NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat};
+use passive::NodePowerCache;
+pub use passive::{NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat};
 pub use sets::{SetKind, set_display_title};
 
 use crate::evaluate::active_spec;
@@ -92,6 +93,10 @@ pub struct AppState {
     history: History,
     /// Count of active build replacements. A save of a replaced build must not label the new one.
     build_generation: u64,
+    /// Count of active build and game data changes. A node power result of an older revision is
+    /// stale.
+    revision: u64,
+    node_power_cache: NodePowerCache,
 }
 
 impl Default for AppState {
@@ -114,6 +119,8 @@ impl AppState {
             build_name: None,
             history: History::new(),
             build_generation: 0,
+            revision: 0,
+            node_power_cache: NodePowerCache::new(),
         }
     }
 
@@ -135,6 +142,7 @@ impl AppState {
             Game::Poe1 => self.poe1_bundle = Some(Arc::new(bundle)),
             Game::Poe2 => self.poe2_bundle = Some(Arc::new(bundle)),
         }
+        self.invalidate_node_power();
     }
 
     /// Returns the loaded bundle of a game.
@@ -269,6 +277,13 @@ impl AppState {
         self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
         self.build_generation = self.build_generation.wrapping_add(1);
+        self.invalidate_node_power();
+    }
+
+    /// Makes cached and in-flight node power results stale after the build or its data changed.
+    fn invalidate_node_power(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
+        self.node_power_cache.clear();
     }
 
     /// Returns the current application status snapshot.

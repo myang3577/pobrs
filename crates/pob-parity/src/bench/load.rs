@@ -71,6 +71,8 @@ pub(super) fn load_bundle(game: Game, dir: &Path) -> Result<(GameBundle, LoadTim
 pub(super) struct CorpusBuild {
     /// File stem of the build XML.
     pub(super) id: String,
+    /// Build XML.
+    pub(super) xml: String,
     /// Parsed build.
     pub(super) doc: BuildDocument,
 }
@@ -88,9 +90,12 @@ pub(super) fn read_builds(root: &Path) -> Result<(Vec<CorpusBuild>, Vec<Failed>)
             .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
         let parsed = fs::read_to_string(&path)
             .map_err(|err| err.to_string())
-            .and_then(|xml| BuildDocument::parse(&xml).map_err(|err| err.to_string()));
+            .and_then(|xml| {
+                let doc = BuildDocument::parse(&xml).map_err(|err| err.to_string())?;
+                Ok((xml, doc))
+            });
         match parsed {
-            Ok(doc) => builds.push(CorpusBuild { id, doc }),
+            Ok((xml, doc)) => builds.push(CorpusBuild { id, xml, doc }),
             Err(message) => failed.push((id, message)),
         }
     }
