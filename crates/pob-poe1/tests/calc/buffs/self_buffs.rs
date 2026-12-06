@@ -3,7 +3,7 @@
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
-use crate::{Node, Spec, TestResult, data};
+use crate::{Gear, Node, Spec, TestResult, base_json, data};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval, eval_bundle, group,
@@ -94,5 +94,57 @@ fn vaal_skill_without_global_effect_stays_active_when_global_is_off() -> TestRes
     let enabled = dps(r#"enableGlobal1="true""#)?;
     assert!(enabled > 0.0);
     assert_eq!(dps(r#"enableGlobal1="false""#)?, enabled);
+    Ok(())
+}
+
+#[test]
+fn aura_conditioned_flask_recovery_applies_after_auras() -> TestResult {
+    let mut bundle = data()?;
+    enable_determination_stat_map(&mut bundle)?;
+    let mut flask = base_json(
+        "Test Life Flask",
+        "Flask",
+        &serde_json::Value::Null,
+        &serde_json::Value::Null,
+    );
+    flask["flask"] = json!({
+        "life": 100.0, "mana": 0.0, "duration": 4.0,
+        "charges_used": 10.0, "charges_max": 20.0, "buff": []
+    });
+    bundle.bases.push(serde_json::from_value(flask)?);
+    let node = Node(
+        2,
+        "FlaskWatcher",
+        "notable",
+        &[
+            "Life Flask effects are not removed when Unreserved Life is Filled",
+            "100% increased Life Recovery from Flasks while affected by Determination",
+        ],
+    );
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: "Rarity: NORMAL\nTest Life Flask".to_owned(),
+    }];
+    let nodes = [START_NODE, node];
+    let base_spec = Spec {
+        nodes: &[2],
+        gear: &gear,
+        ..Spec::default()
+    };
+    let without_aura = eval_bundle(&base_spec, &nodes, &bundle, true)?.stat("LifeRegenRecovery");
+    let with_aura = eval_bundle(
+        &Spec {
+            groups: DETERMINATION,
+            ..base_spec
+        },
+        &nodes,
+        &bundle,
+        true,
+    )?
+    .stat("LifeRegenRecovery");
+    assert!(
+        (with_aura - without_aura - 25.0).abs() < 1e-6,
+        "{without_aura} -> {with_aura}"
+    );
     Ok(())
 }

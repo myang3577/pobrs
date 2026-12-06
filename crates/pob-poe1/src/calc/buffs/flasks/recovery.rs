@@ -119,7 +119,7 @@ fn recovery_mods(
         return Vec::new();
     }
     let mut instant = recovery.instant_perc;
-    if db.flag(&["Condition:LowLife"], &cfg) {
+    if db.get_condition("LowLife", &cfg) {
         instant += recovery.instant_low_life_perc;
     }
     instant += db.sum(
@@ -202,5 +202,20 @@ mod tests {
         db.add_mod(Mod::flag("LifeFlaskEffectNotRemoved"));
         let mods = recovery_mods(&db, &recovery, "Life", "Flask", 0.0);
         assert_eq!(mods[0].value.as_number(), Some(0.0));
+    }
+
+    #[test]
+    fn low_life_config_condition_adds_low_life_instant_recovery() {
+        let local = [Mod::number(
+            "FlaskLowLifeInstantRecovery",
+            ModType::Base,
+            50.0,
+        )];
+        let recovery = flask_recovery(&life_flask(), 0.0, &local);
+        let mut db = ModDB::new();
+        db.add_mod(Mod::flag("LifeFlaskEffectNotRemoved"));
+        db.state.set_condition("LowLife", true);
+        let mods = recovery_mods(&db, &recovery, "Life", "Flask", 0.0);
+        assert_eq!(mods[0].value.as_number(), Some(12.5));
     }
 }
