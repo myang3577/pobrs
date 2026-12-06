@@ -124,6 +124,7 @@ pub(super) fn calculate(
     }
     block::block(
         env,
+        doc,
         out,
         breakdown
             .as_deref_mut()

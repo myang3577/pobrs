@@ -21,8 +21,13 @@ struct FullDpsSums {
     impale: f64,
     dot: f64,
     best_dot: [(f64, usize); 3],
-    rows: Vec<FullDpsSkillRow>,
+    rows: Vec<SkillDamage>,
     max_cull: f64,
+}
+
+struct SkillDamage {
+    row: FullDpsSkillRow,
+    poison: f64,
 }
 
 impl FullDpsSums {
@@ -37,13 +42,15 @@ impl FullDpsSums {
     ) {
         let [count, dot_count] = counts;
         self.hit += hit_dps * count;
-        self.poison += summary.total_poison_dps * count;
+        let poison = summary.total_poison_dps * count;
+        self.poison += poison;
         self.impale += summary.impale_dps * count;
         self.dot += summary.total_dot * dot_count;
         self.max_cull = self.max_cull.max(summary.cull_multiplier);
         let row = &mut self.rows[row_index];
-        row.hit_dps += (hit_dps + summary.impale_dps) * count;
-        row.dot_dps += summary.total_dot * dot_count + summary.total_poison_dps * count;
+        row.row.hit_dps += (hit_dps + summary.impale_dps) * count;
+        row.row.dot_dps += summary.total_dot * dot_count;
+        row.poison += poison;
         for (best, value) in
             self.best_dot
                 .iter_mut()
@@ -54,16 +61,31 @@ impl FullDpsSums {
     }
 
     /// Records the aggregate and distributes non-stacking damage to its source.
-    fn finish(mut self, out: &mut Poe1CalcOutput) {
+    fn finish(self, out: &mut Poe1CalcOutput) {
         let [bleed, ignite, burning] = self.best_dot.map(|(dps, _)| dps);
-        let total_dot =
-            (self.dot + self.poison.min(DOT_DPS_CAP) + bleed + ignite + burning).min(DOT_DPS_CAP);
+        let capped_poison = self.poison.min(DOT_DPS_CAP);
+        let total_dot = (self.dot + capped_poison + bleed + ignite + burning).min(DOT_DPS_CAP);
+        let poison_scale = if self.poison > DOT_DPS_CAP {
+            capped_poison / self.poison
+        } else {
+            1.0
+        };
         let cull = self.max_cull.max(1.0);
         let full_dps = (self.hit + self.impale + total_dot) * cull;
-        FullDpsSkillRow::finish(&mut self.rows, &self.best_dot, total_dot, cull, full_dps);
+        let mut rows: Vec<_> = self
+            .rows
+            .into_iter()
+            .map(|SkillDamage { mut row, poison }| {
+                if poison.is_finite() {
+                    row.dot_dps += poison * poison_scale;
+                }
+                row
+            })
+            .collect();
+        FullDpsSkillRow::finish(&mut rows, &self.best_dot, total_dot, cull, full_dps);
         out.set("FullDPS", full_dps);
         out.set("FullDotDPS", total_dot);
-        out.full_dps_skills = self.rows;
+        out.full_dps_skills = rows;
     }
 }
 
@@ -109,8 +131,10 @@ fn add_skill(
     out: &Poe1CalcOutput,
 ) {
     let row_index = sums.rows.len();
-    sums.rows
-        .push(FullDpsSkillRow::new(index, label, &skill.skill.name, count));
+    sums.rows.push(SkillDamage {
+        row: FullDpsSkillRow::new(index, label, &skill.skill.name, count),
+        poison: 0.0,
+    });
     let mut scratch = Poe1CalcOutput::default();
     seed_offence_pools(&mut scratch, out);
     let (total_dps, summary, mirage) = calculate_skill(env, player_db, skill, &mut scratch);
@@ -137,5 +161,44 @@ fn add_skill(
             [m_count, m_dot],
             row_index,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        AilmentSummary, DOT_DPS_CAP, FullDpsSkillRow, FullDpsSums, Poe1CalcOutput, SkillDamage,
+    };
+
+    #[test]
+    fn full_dps_caps_poison_before_scaling_all_damage_over_time() -> Result<(), &'static str> {
+        let mut sums = FullDpsSums::default();
+        for (index, name) in ["Poison", "Ignite"].into_iter().enumerate() {
+            sums.rows.push(SkillDamage {
+                row: FullDpsSkillRow::new(index, name, name, 1.0),
+                poison: 0.0,
+            });
+        }
+        let poison = AilmentSummary {
+            total_poison_dps: DOT_DPS_CAP,
+            ..AilmentSummary::default()
+        };
+        let ignite = AilmentSummary {
+            ignite_dps: DOT_DPS_CAP,
+            ..AilmentSummary::default()
+        };
+        sums.add(0.0, &poison, 0.0, [3.0, 1.0], 0);
+        sums.add(0.0, &ignite, 0.0, [1.0, 1.0], 1);
+        let mut out = Poe1CalcOutput::default();
+        sums.finish(&mut out);
+        let [poison, ignite] = out.full_dps_skills.as_slice() else {
+            return Err("expected poison and ignite rows");
+        };
+        assert!((out.stat("FullDotDPS") - DOT_DPS_CAP).abs() < 1e-6);
+        for row in [poison, ignite] {
+            assert!((row.dot_dps - DOT_DPS_CAP / 2.0).abs() < 1e-6);
+            assert!((row.share_percent - 50.0).abs() < 1e-6);
+        }
+        Ok(())
     }
 }

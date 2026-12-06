@@ -38,7 +38,7 @@ pub(in crate::calc::offence) fn capture_skill(
             b.add_scaled(db, &["Accuracy"], cfg);
         }
         SkillStage::Accuracy(inputs) if matches!(key, "AccuracyHitChance" | "HitChance") => {
-            capture_accuracy(b, skill, db, cfg, inputs);
+            capture_accuracy(b, env, skill, db, cfg, inputs);
         }
         SkillStage::AverageHit(out) if key == "AverageHit" && !skill.is_off_hand() => {
             let total = |suffix| {
@@ -70,6 +70,7 @@ pub(in crate::calc::offence) fn capture_skill(
 
 fn capture_accuracy(
     b: &mut StatBreakdown,
+    env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -88,6 +89,7 @@ fn capture_accuracy(
             b.add_entries(db, kind, names, cfg);
         }
         b.add_scaling_entries(db, &["HitChance"], cfg);
+        b.add_base_entry("Evasion", evasion, "Enemy");
         b.add_components(&[
             (&hand("Accuracy against enemy"), inputs.versus, Number),
             (&hand("Enemy evasion"), evasion, Number),
@@ -100,6 +102,7 @@ fn capture_accuracy(
         Percent,
     )]);
     if b.stat_key == "HitChance" {
+        b.add_base_entry("BlockChance", env.enemy.block, "Enemy");
         b.add_entries(db, ModType::Base, &["reduceEnemyBlock"], cfg);
         b.add_components(&[(&hand("Enemy block chance"), inputs.enemy_block, Percent)]);
     }

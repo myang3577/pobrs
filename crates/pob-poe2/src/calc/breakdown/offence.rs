@@ -35,6 +35,7 @@ pub(in crate::calc) fn capture_combined(
 pub(in crate::calc) fn capture_ailment(
     b: &mut StatBreakdown,
     db: &dyn ModStore,
+    enemy_db: &dyn ModStore,
     cfg: &EvalConfig,
     ailment: &DamagingAilmentOut,
     other_passes: Option<(f64, f64)>,
@@ -61,7 +62,13 @@ pub(in crate::calc) fn capture_ailment(
             ("Other stacking pass DPS", dps, PerSecond),
         ]);
     }
-    let name = b.stat_key.trim_end_matches("DPS");
+    let name = b.stat_key.trim_end_matches("DPS").to_owned();
     b.add_entries(db, ModType::Base, &[&format!("{name}Chance")], cfg);
+    b.add_scaling_entries(
+        db,
+        &[&format!("{name}Faster"), &format!("{name}Slower")],
+        cfg,
+    );
+    b.add_entries(enemy_db, ModType::Inc, &[&format!("Self{name}Faster")], cfg);
     b.add_scaling_entries(db, &["AilmentMagnitude", "AilmentEffect"], &ailment.dot_cfg);
 }

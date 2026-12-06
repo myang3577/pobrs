@@ -88,8 +88,13 @@ pub fn stat_breakdown(
     } else {
         super::defence::calculate_with(&mut env, &mut out, Some(&mut breakdown));
     }
-    Ok(out.stats.get(stat_key).map(|&value| {
-        breakdown.final_value = value;
-        breakdown
-    }))
+    Ok(out
+        .stats
+        .get(stat_key)
+        .copied()
+        .filter(|value| value.is_finite())
+        .map(|value| {
+            breakdown.final_value = value;
+            breakdown
+        }))
 }

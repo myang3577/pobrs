@@ -485,7 +485,15 @@ fn capture_breakdown(
                 };
                 let other_passes = (best.can_stack && pass_count > 1)
                     .then_some((weight, stacked - best.dps * weight));
-                breakdown::capture_ailment(b, inputs.db, inputs.cfg, best, other_passes, cap);
+                breakdown::capture_ailment(
+                    b,
+                    inputs.db,
+                    &inputs.env.enemy_db,
+                    inputs.cfg,
+                    best,
+                    other_passes,
+                    cap,
+                );
             }
         }
         _ => {}

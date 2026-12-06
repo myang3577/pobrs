@@ -261,3 +261,79 @@ pub(super) fn calculate_with(
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Mod, ModStore, ModType, Poe1CalcOutput, StatBreakdown, calculate_with};
+    use crate::calc::setup::build_env;
+    use crate::calc::setup::test_env::{empty_env, empty_inputs};
+
+    #[test]
+    fn composite_defences_keep_overrides_as_intermediate_inputs()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (doc, tree, data) = empty_inputs()?;
+        let constants = serde_json::from_value(serde_json::json!({
+            "game": "poe1", "upstream_commit": "", "character_constants": {},
+            "game_constants": {}, "monster_constants": {}, "skill_stat_map": {},
+            "monster_tables": {"monsterDamageTable": vec![100.0; 85]}
+        }))?;
+        for (stat, name, value) in [
+            ("EffectiveMovementSpeedMod", "MovementSpeed", 1.5),
+            ("MovementSpeedMod", "MovementSpeed", 1.5),
+            ("PhysicalDamageReduction", "PhysicalDamageReduction", 20.0),
+            ("EnergyShieldRecharge", "EnergyShieldRecharge", 0.25),
+            ("LifeRecharge", "EnergyShieldRecharge", 0.25),
+        ] {
+            let mut env = build_env(&doc, &tree, &data, Some(&constants))?;
+            for (key, kind, amount) in [
+                (name, ModType::Override, value),
+                ("Armour", ModType::Base, 1000.0),
+                ("EnergyShield", ModType::Base, 100.0),
+                ("ActionSpeed", ModType::Inc, 20.0),
+            ] {
+                env.db.add_mod(Mod::number(key, kind, amount));
+            }
+            if stat == "LifeRecharge" {
+                env.db
+                    .add_mod(Mod::flag("EnergyShieldRechargeAppliesToLife"));
+            }
+            let mut out = Poe1CalcOutput::default();
+            let mut b = StatBreakdown::new(stat);
+            calculate_with(&mut env, &mut out, Some(&mut b));
+            let direct = stat == "MovementSpeedMod";
+            assert_eq!(b.override_value, direct.then_some(value), "{stat}");
+            assert!(
+                b.entries.iter().any(|row| row.mod_type == ModType::Override
+                    && row.mod_name == name
+                    && row.primary == direct),
+                "{stat}"
+            );
+            if direct {
+                assert_eq!(out.stats.get(stat), Some(&value));
+            } else {
+                assert!(out.stat(stat) > value, "{stat}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn redirected_regeneration_increase_is_a_supporting_entry()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (doc, tree, data) = empty_inputs()?;
+        let mut env = empty_env(&doc, &tree, &data)?;
+        env.db.add_mod(Mod::flag("LifeRegenToEnergyShieldRegen"));
+        env.db
+            .add_mod(Mod::number("LifeRegen", ModType::Base, 10.0));
+        env.db.add_mod(Mod::number("LifeRegen", ModType::Inc, 50.0));
+        let mut out = Poe1CalcOutput::default();
+        let mut b = StatBreakdown::new("LifeRegen");
+        calculate_with(&mut env, &mut out, Some(&mut b));
+        assert_eq!(out.stats.get("LifeRegen"), Some(&10.0));
+        assert_eq!(b.inc_total.to_bits(), 0.0f64.to_bits());
+        assert!(b.entries.iter().any(|row| row.mod_name == "LifeRegen"
+            && row.mod_type == ModType::Inc
+            && !row.primary));
+        Ok(())
+    }
+}

@@ -27,7 +27,6 @@ use self::pools::{
     PoolInfo, max_hit_for_type, mitigated_hits_to_die, number_of_hits_to_die, pools_info,
 };
 pub(super) use self::recovery::{ES_RECHARGE_BASE, calculate as calculate_recovery};
-use super::breakdown::defence as breakdown;
 use super::output::CalcOutput;
 use super::setup::Env;
 
@@ -358,27 +357,8 @@ pub(super) fn calculate(
         mits[dst] = m;
     }
 
-    if let Some(b) = detail
-        .as_deref_mut()
-        .filter(|b| b.stat_key == "PhysicalDamageReduction")
-    {
-        let m = mits[0];
-        let armour_dr = armour_reduction(m.applied_armour, converted[0]).min(m.max_reduction);
-        breakdown::capture_physical_reduction(
-            b,
-            env,
-            (
-                m.applied_armour,
-                converted[0],
-                armour_dr,
-                m.flat_reduction,
-                m.overwhelm,
-                m.max_reduction,
-            ),
-        );
-    }
     taken::taken_multipliers(env, out);
-    taken::taken_hits(env, out, &converted);
+    taken::taken_hits(env, out, &converted, detail.as_deref_mut());
     hitpool::calculate(env, out);
     misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);

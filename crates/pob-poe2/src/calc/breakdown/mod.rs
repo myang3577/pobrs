@@ -114,8 +114,12 @@ pub fn stat_breakdown(
         Some(&mut breakdown),
     );
     offence::capture_output(&mut breakdown, &result.output);
-    Ok(result.output.number(stat_key).map(|value| {
-        breakdown.final_value = value;
-        breakdown
-    }))
+    Ok(result
+        .output
+        .number(stat_key)
+        .filter(|value| value.is_finite())
+        .map(|value| {
+            breakdown.final_value = value;
+            breakdown
+        }))
 }
