@@ -46,3 +46,40 @@ fn ally_presence_lines_become_ally_auras() -> Result<(), String> {
     assert_eq!(inner.value, ModValue::Number(64.0));
     Ok(())
 }
+
+#[test]
+fn minion_take_lines_append_the_taken_suffix() -> Result<(), String> {
+    let (list, inner, _) = wrapped("Minions take 20% increased Damage")?;
+    assert_eq!(list, "MinionModifier");
+    assert_eq!(
+        (inner.name.as_str(), inner.mod_type),
+        ("DamageTaken", ModType::Inc)
+    );
+    assert_eq!(inner.value, ModValue::Number(20.0));
+
+    let (_, reduced, _) = wrapped("Minions take 15% reduced Damage")?;
+    assert_eq!(
+        (reduced.name.as_str(), reduced.mod_type),
+        ("DamageTaken", ModType::Inc)
+    );
+    assert_eq!(reduced.value, ModValue::Number(-15.0));
+    Ok(())
+}
+
+#[test]
+fn ally_presence_lines_hoist_parsed_tags_onto_the_outer_extra_aura() -> Result<(), String> {
+    let (list, inner, outer_tags) =
+        wrapped("Allies in your Presence deal 20% increased Damage while on Full Life")?;
+    assert_eq!(list, "ExtraAura");
+    assert_eq!(inner.tags, [] as [ModTag; 0]);
+    assert_eq!(outer_tags, vec![ModTag::condition("FullLife")]);
+
+    let (_, per_inner, per_outer) =
+        wrapped("Allies in your Presence deal 10% increased Damage per 100 Intelligence")?;
+    assert_eq!(per_inner.tags, [] as [ModTag; 0]);
+    assert!(
+        matches!(per_outer.as_slice(), [ModTag::PerStat(tag)] if tag.stat == "Int" && tag.div == Some(100.0)),
+        "{per_outer:?}"
+    );
+    Ok(())
+}

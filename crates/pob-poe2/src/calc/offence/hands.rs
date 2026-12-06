@@ -115,8 +115,9 @@ fn eval_hand_speed(
         cfg,
     );
     if let Some(time) = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0) {
-        // A fixed time replaces the attack or cast time (`CalcOffence.lua:2851-2853`).
-        spd = 1.0 / time;
+        // A fixed time replaces the attack or cast time without cooldown, tick-rate, or reload
+        // clamping (`CalcOffence.lua:2851-2853, 3005-3048`).
+        return (1.0 / time, None, None);
     }
     if cfg.base_flags.contains("warcry") {
         // Upstream applies the action speed in `calcWarcryCastTime` and again to self-cast

@@ -28,15 +28,32 @@ pub(super) fn parse_minion_prefix(lower: &str) -> Option<ParseResult> {
             Some(companion),
         )
     };
-    let rest = ["have ", "has ", "deal ", "take ", "cause ", "gain "]
-        .iter()
-        .find_map(|verb| rest.strip_prefix(verb))
-        .unwrap_or(rest);
+    let (rest, suffix) = if let Some(rest) = rest.strip_prefix("take ") {
+        (rest, Some("Taken"))
+    } else {
+        let rest = ["have ", "has ", "deal ", "cause ", "gain "]
+            .iter()
+            .find_map(|verb| rest.strip_prefix(verb))
+            .unwrap_or(rest);
+        (rest, None)
+    };
     let mut result = build_mods(parse_form(rest)?);
     if result.mods.is_empty() {
         return None;
     }
     for m in &mut result.mods {
+        if let Some(suffix) = suffix
+            && !m.name.ends_with(suffix)
+        {
+            m.name.push_str(suffix);
+        }
+        // `ExtraAura` evaluates parsed conditions and multipliers on the player
+        // (`ModParser.lua:7023-7029`).
+        let hoisted = if list == "ExtraAura" {
+            std::mem::take(&mut m.tags)
+        } else {
+            Vec::new()
+        };
         let json = ModValue::Text(serde_json::to_string(m).ok()?);
         let mut entry = BTreeMap::from([("mod".to_owned(), json)]);
         if list == "ExtraAura" {
@@ -44,6 +61,7 @@ pub(super) fn parse_minion_prefix(lower: &str) -> Option<ParseResult> {
         }
         let mut outer = Mod::new(list, ModType::List, ModValue::ListEntry(entry));
         outer.tags.extend(tag.clone());
+        outer.tags.extend(hoisted);
         *m = outer;
     }
     Some(result)

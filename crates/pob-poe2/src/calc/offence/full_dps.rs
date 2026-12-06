@@ -1,6 +1,6 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -74,6 +74,7 @@ pub(super) fn compute_full_dps(
             continue;
         }
         let slot = group.slot.as_deref();
+        let mut seen_granted: Vec<(&GemSpec, &str)> = Vec::new();
         for skill_entry in skill::group_active_skills(group, data) {
             let count = skill_entry
                 .gem
@@ -82,6 +83,12 @@ pub(super) fn compute_full_dps(
                 evaluate_skill(env, &skill_entry, slot, data, constants, action_speed, None);
             totals.add(&summary, count);
             for granted in granted_skills(&skill_entry, level, data) {
+                if seen_granted.iter().any(|(gem, id)| {
+                    std::ptr::eq(*gem, granted.support_gem) && *id == granted.main.skill.id
+                }) {
+                    continue;
+                }
+                seen_granted.push((granted.support_gem, &granted.main.skill.id));
                 add_granted(
                     &mut totals,
                     env,
@@ -107,52 +114,67 @@ pub(super) fn compute_full_dps(
     (full_dps, full_dot)
 }
 
+/// One active skill granted by a support gem instance in a socket group.
+struct GrantedSkill<'a> {
+    main: MainSkill<'a>,
+    support_gem: &'a GemSpec,
+}
+
 /// Adds a skill that a linked support grants. Only the Corrupting Blood of a Corrupted Cry
-/// counts, and a skill that summons a minion adds the hit DPS of the minion.
+/// counts, and a skill that summons a minion merges the minion summary with the support gem's
+/// count (`Calcs.lua:173-201, 362-373`).
 fn add_granted(
     totals: &mut FullDpsTotals,
     env: &Env,
-    granted: &MainSkill<'_>,
+    granted: &GrantedSkill<'_>,
     slot: Option<&str>,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     action_speed: f64,
 ) {
-    if !granted.skill.minion_list.is_empty() {
-        totals.hit_dps += minion_dps(env, granted, slot, data, constants);
+    let count = f64::from(granted.support_gem.count.max(1));
+    if !granted.main.skill.minion_list.is_empty() {
+        if let Some(summary) = minion_summary(env, &granted.main, slot, data, constants) {
+            totals.add(&summary, count);
+        }
         return;
     }
-    let (summary, _) = evaluate_skill(env, granted, slot, data, constants, action_speed, None);
-    if granted.skill.id.starts_with("TriggeredCorruptingCry") {
+    let (summary, _) = evaluate_skill(
+        env,
+        &granted.main,
+        slot,
+        data,
+        constants,
+        action_speed,
+        None,
+    );
+    if granted.main.skill.id.starts_with("TriggeredCorruptingCry") {
         totals.corrupting_blood = totals.corrupting_blood.max(summary.corrupting_blood_dps);
     } else {
-        totals.add(&summary, 1.0);
+        totals.add(&summary, count);
     }
 }
 
-/// Hit DPS of the minion that a support-granted skill summons. The minion uses its first skill
-/// at the minion level of the granted skill (`Calcs.lua:362-373`).
-fn minion_dps(
+/// Offence summary of the minion that a support-granted skill summons. The minion uses its first
+/// skill linked with compatible supports from the socket group at the minion level of the granted
+/// skill (`CalcActiveSkill.lua:1180`, `Calcs.lua:362-373`).
+fn minion_summary(
     env: &Env,
     granted: &MainSkill<'_>,
     slot: Option<&str>,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
-) -> f64 {
-    let Some(constants) = constants else {
-        return 0.0;
-    };
+) -> Option<SkillSummary> {
+    let constants = constants?;
     let (setup, level) = skill_setup_and_level(env, granted, slot, data, Some(constants));
-    let Some(actor) = minion_actor(env, granted.skill, &setup, level, data, constants) else {
-        return 0.0;
-    };
+    let actor = minion_actor(env, granted.skill, &setup, level, data, constants)?;
     let minion_skill = MainSkill {
         skill: actor.skill,
         gem: None,
         default_level: 1,
-        group_gems: &[],
+        group_gems: granted.group_gems,
     };
-    let (summary, _) = evaluate_skill(
+    let (mut summary, _) = evaluate_skill(
         &actor.env,
         &minion_skill,
         None,
@@ -161,7 +183,9 @@ fn minion_dps(
         1.0,
         None,
     );
-    summary.total_dps
+    // Upstream adds minion `TotalDot` with `dotScale = 1` (`Calcs.lua:372`).
+    summary.dot_can_stack = false;
+    Some(summary)
 }
 
 /// Active skills that the linked supports of a skill grant, for example the Corrupted Cry of
@@ -172,21 +196,28 @@ fn granted_skills<'a>(
     main: &MainSkill<'a>,
     level: u32,
     data: &'a GameDataBundle,
-) -> Vec<MainSkill<'a>> {
+) -> Vec<GrantedSkill<'a>> {
     let mut types = main.skill.skill_types.iter().cloned().collect();
     let supports = skill::link_supports(main.group_gems, data, &mut types);
     let group_gems = main.group_gems;
     supports
         .into_iter()
-        .filter_map(|(_, support)| skill::gem_def(data, support))
-        .flat_map(|gem| gem.additional_granted_effect_ids.iter())
-        .filter_map(|id| data.skill_by_id(id))
-        .filter(|effect| !effect.is_support)
-        .map(|skill| MainSkill {
-            skill,
-            gem: None,
-            group_gems,
-            default_level: level,
+        .filter_map(|(_, support_gem)| Some((support_gem, skill::gem_def(data, support_gem)?)))
+        .flat_map(|(support_gem, gem)| {
+            gem.additional_granted_effect_ids
+                .iter()
+                .map(move |id| (support_gem, id))
+        })
+        .filter_map(|(support_gem, id)| Some((support_gem, data.skill_by_id(id)?)))
+        .filter(|(_, effect)| !effect.is_support)
+        .map(|(support_gem, skill)| GrantedSkill {
+            main: MainSkill {
+                skill,
+                gem: None,
+                group_gems,
+                default_level: level,
+            },
+            support_gem,
         })
         .collect()
 }

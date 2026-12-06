@@ -83,3 +83,38 @@ fn companion_takes_its_share_of_hits_while_its_life_lasts() -> Result<(), String
     assert!(num(&out, "TotalEHP")? > num(&base, "TotalEHP")?);
     Ok(())
 }
+
+#[test]
+fn companion_absorbed_damage_is_excluded_from_player_recoup() -> Result<(), String> {
+    let recoup_cfg = r#"<Input name="customMods" string="20% of Damage taken Recouped as Life"/>"#;
+    let slots = |supported: bool| {
+        let support = if supported {
+            r#"<Gem nameSpec="SupportRequitalTest" skillId="SupportRequitalTest" level="1" enabled="true"/>"#
+        } else {
+            ""
+        };
+        format!(
+            r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="WolfTest" skillId="WolfTest" level="1" enabled="true"/>{support}</Skill>"#
+        )
+    };
+    let base = eval_build_with_data(&companion_data(), "", &slots(false), recoup_cfg)?;
+    let with_companion = eval_build_with_data(&companion_data(), "", &slots(true), recoup_cfg)?;
+    // On a single lethal hit, the companion absorbs 10% before the player, so player recoupable
+    // damage is 90% of the unshielded hit (`CalcDefence.lua:542-553`).
+    let base_recoupable = num(&base, "PhysicalRecoupableDamageTaken")?;
+    let companion_recoupable = num(&with_companion, "PhysicalRecoupableDamageTaken")?;
+    assert!(
+        (companion_recoupable - base_recoupable * 0.9).abs() < 1e-6,
+        "base={base_recoupable} companion={companion_recoupable}"
+    );
+    // Across all damage types, the companion absorbs its full 140 life pool before dying, so
+    // 20% life recoup drops by exactly 140 * 0.2 = 28.
+    let base_recovery = num(&base, "TotalLifeRecoupRecovery")?;
+    let companion_recovery = num(&with_companion, "TotalLifeRecoupRecovery")?;
+    let companion_life = num(&with_companion, "TotalCompanionLife")?;
+    assert!(
+        ((base_recovery - companion_recovery) - companion_life * 0.2).abs() < 1e-6,
+        "base={base_recovery} companion={companion_recovery} life={companion_life}"
+    );
+    Ok(())
+}

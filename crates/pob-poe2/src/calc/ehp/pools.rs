@@ -315,7 +315,7 @@ fn simulate_hit(
     params: &HitParams,
     taken: &[f64; TYPE_COUNT],
     hit_count: f64,
-) -> f64 {
+) -> (f64, [f64; TYPE_COUNT]) {
     if let Some(gain) = params.gain_on_hit.filter(|_| hit_count > 1.0) {
         state.gain(params.pools, gain, hit_count - 1.0, hit_count);
     }
@@ -324,7 +324,7 @@ fn simulate_hit(
     if let Some(gain) = params.gain_on_hit.filter(|_| state.life > 0.0) {
         state.gain(params.pools, gain, 1.0, 1.0);
     }
-    outcome.overkill
+    (outcome.overkill, outcome.recoupable)
 }
 
 fn hits_to_die_rec(
@@ -349,10 +349,11 @@ fn hits_to_die_rec(
     while state.life > 0.0 && *iterations < params.max_iterations {
         *iterations += 1;
         let hit_dmg = taken.map(|d| d * iter_mult);
+        let (overkill, recoupable) = simulate_hit(&mut state, params, &hit_dmg, iter_mult * cycles);
         if let Some(totals) = totals.as_deref_mut() {
-            totals.add_hit(&hit_dmg);
+            totals.add_hit(&recoupable);
         }
-        last_overkill = simulate_hit(&mut state, params, &hit_dmg, iter_mult * cycles);
+        last_overkill = overkill;
         if state.life > 0.0 && total_in >= params.max_damage {
             return f64::INFINITY;
         }
