@@ -103,6 +103,10 @@ pub struct TreeNode {
     /// [`PassiveTreeData::mastery_effect_stats`]. Empty for other nodes and for `PoE 2`.
     #[serde(default)]
     pub mastery_effect_ids: Vec<u32>,
+    /// `PoE 1` Ascendant choice node (`isMultipleChoiceOption`). Items can grant it by name
+    /// (`PassiveTree.lua:624-626`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multiple_choice_option: bool,
     /// Replacements for a switchable `PoE 2` node, keyed by class or ascendancy name
     /// (`PassiveSpec.lua:1518`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

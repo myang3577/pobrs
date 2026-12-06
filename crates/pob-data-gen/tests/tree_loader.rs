@@ -25,7 +25,8 @@ const FIXTURE: &str = r#"{
      "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
     {"id": 2, "name": "Small", "kind": "normal", "ascendancy_name": null,
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
-     "out_edges": [], "in_edges": [1, 3], "stats": ["+10 to Strength"], "grant_passive_points": 0},
+     "out_edges": [], "in_edges": [1, 3], "stats": ["+10 to Strength"], "grant_passive_points": 0,
+     "multiple_choice_option": true},
     {"id": 3, "name": "Big", "kind": "keystone", "ascendancy_name": null,
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [2], "in_edges": [], "stats": ["Does a thing"], "grant_passive_points": 0},
@@ -64,6 +65,21 @@ fn loads_fixture_and_looks_up_nodes() {
         Some(vec!["+10 to Strength".to_owned()])
     );
     assert!(tree.node(999).is_none());
+}
+
+#[test]
+fn multiple_choice_option_defaults_to_false_and_round_trips() {
+    let Ok(tree) = load(FIXTURE) else {
+        return;
+    };
+    let choice = |tree: &PassiveTreeData, id| tree.node(id).map(|n| n.multiple_choice_option);
+    assert_eq!(choice(&tree, 2), Some(true));
+    assert_eq!(choice(&tree, 3), Some(false));
+    let Ok(json) = serde_json::to_value(&tree.nodes) else {
+        return;
+    };
+    assert_eq!(json[1]["multiple_choice_option"], true);
+    assert!(json[2].get("multiple_choice_option").is_none());
 }
 
 #[test]

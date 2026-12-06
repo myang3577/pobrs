@@ -61,8 +61,9 @@ pub(super) fn add_covered_in_effects(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
-/// Adds enemy config inputs: physical damage reduction (`ConfigOptions.lua:2276`) and the
-/// Withered stack count (`multiplierWitheredStackCount`).
+/// Adds enemy config inputs: physical damage reduction (`ConfigOptions.lua:2276`), the
+/// Withered stack count (`multiplierWitheredStackCount`), and the seconds the enemy has been in
+/// your presence (`ConfigOptions.lua:1824`).
 pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
     if config.flag("conditionEnemyOnProfaneGround") {
         for (name, value) in [("CurseEffectOnSelf", 10.0), ("SelfCritChance", 100.0)] {
@@ -77,5 +78,10 @@ pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
     }
     if let Some(stacks) = config.input_number("multiplierWitheredStackCount") {
         enemy_db.state.set_multiplier("WitheredStack", stacks);
+    }
+    if let Some(seconds) = config.input_number("enemyMultiplierEnemyPresenceSeconds") {
+        enemy_db
+            .state
+            .set_multiplier("EnemyPresenceSeconds", seconds);
     }
 }

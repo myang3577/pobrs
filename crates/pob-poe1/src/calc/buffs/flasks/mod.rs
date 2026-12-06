@@ -14,7 +14,7 @@ use self::recovery::{FlaskRecovery, flask_recovery};
 use self::tincture::PendingTinctures;
 use super::merge_mods;
 use crate::calc::gear;
-use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::modlib::scale_mod_with;
 use crate::item::{ItemRarity, ParseOptions, ParsedItem};
 use crate::mod_parser::parse_stat_lines;
 
@@ -110,10 +110,11 @@ fn mod_params_key(mods: &[Mod]) -> String {
     key
 }
 
-fn scale_mods(mods: Vec<Mod>, scale: f64) -> Vec<Mod> {
+/// Scales with the high-precision places of `db` (`ModStore:ScaleAddMod`).
+fn scale_mods(mods: Vec<Mod>, scale: f64, db: &ModDB<'_>) -> Vec<Mod> {
     mods.into_iter()
         .map(|mut m| {
-            scale_mod_in_place(&mut m, scale);
+            scale_mod_with(&mut m, scale, &db.state);
             m
         })
         .collect()
@@ -278,7 +279,7 @@ fn merge_flask(
         merge_mods(
             merged,
             format!("buff:{}", flask.base_name),
-            scale_mods(flask.buff_mods, scale),
+            scale_mods(flask.buff_mods, scale, db),
         );
     }
     if !flask.global.is_empty() {
@@ -287,7 +288,7 @@ fn merge_flask(
         } else {
             format!("item:{}", mod_params_key(&flask.global))
         };
-        merge_mods(merged, item_key, scale_mods(flask.global, scale));
+        merge_mods(merged, item_key, scale_mods(flask.global, scale, db));
     }
 }
 

@@ -286,6 +286,11 @@ fn skill_effects(
     let (linked, effective_types) = gems::link_supports(supports, active.skill);
     let cfg = skill_cfg(active, &effective_types, slot);
     let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
+    // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
+    if setup.skill_db.flag(&["DisableSkill"], &cfg) && !setup.skill_db.flag(&["EnableSkill"], &cfg)
+    {
+        return [Reserved::default(); 2];
+    }
     if let Some(mines) = setup.active_mine_count {
         pass.active_mine_count = pass.active_mine_count.max(mines);
     }

@@ -341,3 +341,43 @@ fn channelling_time_implies_channelling() -> TestResult {
     assert_eq!(strength(&[zero])?, base);
     Ok(())
 }
+
+#[test]
+fn enemy_presence_seconds_scale_war_of_attrition() -> TestResult {
+    const ATTRITION: Node = Node(
+        2,
+        "War of Attrition",
+        "notable",
+        &[
+            "Deal 1% more Damage with Hits and Ailments to Rare and Unique Enemies for each \
+             second they've ever been in your Presence, up to a maximum of 100%",
+        ],
+    );
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 100 to 100 Fire Damage"],
+        ),
+    }];
+    let boss = r#"<Input name="enemyIsBoss" string="Boss"/>"#;
+    let presence = r#"<Input name="enemyMultiplierEnemyPresenceSeconds" number="20"/>"#;
+    let capped = r#"<Input name="enemyMultiplierEnemyPresenceSeconds" number="150"/>"#;
+    let mut hits = Vec::new();
+    for config in [&[boss][..], &[boss, presence], &[boss, capped]] {
+        let spec = Spec {
+            config,
+            nodes: &[2],
+            skill: true,
+            gear: &gear,
+            ..Spec::default()
+        };
+        hits.push(run(&spec, &[START_NODE, ATTRITION])?.stat("FireHitAverage"));
+    }
+    let [base, presence_hit, capped_hit] = hits.as_slice() else {
+        return Err("expected three hits".into());
+    };
+    assert_close(presence_hit / base, 1.2);
+    assert_close(capped_hit / base, 2.0);
+    Ok(())
+}

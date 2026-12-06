@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 
-use super::{PendingFlask, clamped_count, is_local_mod, merge_mods, mod_params_key};
-use crate::calc::modlib::scale_mod_with;
+use super::{PendingFlask, clamped_count, is_local_mod, merge_mods, mod_params_key, scale_mods};
 use crate::item::ItemRarity;
 use crate::mod_parser::spec::{WEAPON_MELEE, WEAPON_RANGED};
 
@@ -26,15 +25,6 @@ pub(super) fn is_tincture_local(m: &Mod) -> bool {
         ("CooldownRecovery", ModType::Inc),
     ];
     is_local_mod(m, &LOCAL)
-}
-
-fn scale_mods(mods: Vec<Mod>, scale: f64, db: &ModDB<'_>) -> Vec<Mod> {
-    mods.into_iter()
-        .map(|mut m| {
-            scale_mod_with(&mut m, scale, &db.state);
-            m
-        })
-        .collect()
 }
 
 fn merge_tincture(

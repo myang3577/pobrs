@@ -1,8 +1,10 @@
 //! Lines that set skill, offering, and attribute flags.
 
-use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, PerStatTag};
+use pob_core::mod_db::{
+    KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, PerStatTag,
+};
 
-use crate::support::{assert_mod, single};
+use crate::support::{assert_mod, parse_complete, single};
 
 #[test]
 fn skill_subjects_parse_projectiles_chain_and_ranged_attack_crit() {
@@ -341,7 +343,7 @@ fn per_socket_colour_lines_use_the_slot_socket_multiplier() {
         ("White", "WhiteSocketIn{SlotName}"),
     ] {
         let line = format!("Adds 1 to 10 Lightning Damage to Attacks per {colour} Socket");
-        let mods = crate::support::parse_complete(&line).mods;
+        let mods = parse_complete(&line).mods;
         assert!(
             mods.iter().all(|m| m.tags.iter().any(|t| matches!(
                 t,
@@ -350,4 +352,73 @@ fn per_socket_colour_lines_use_the_slot_socket_multiplier() {
             "line: {line}"
         );
     }
+}
+
+#[test]
+fn disabled_skill_lines_set_disable_and_enable_flags() {
+    let mods = parse_complete("Aura Skills other than Purity of Fire are Disabled").mods;
+    assert_eq!(mods.len(), 2, "{mods:?}");
+    let [disable, enable] = mods.as_slice() else {
+        return;
+    };
+    assert_eq!(disable.name, "DisableSkill");
+    assert!(disable.tags.iter().any(|t| matches!(
+        t,
+        ModTag::SkillType {
+            skill_type: 39,
+            neg: false
+        }
+    )));
+    assert!(disable.tags.iter().any(|t| matches!(
+        t,
+        ModTag::SkillType {
+            skill_type: 36,
+            neg: true
+        }
+    )));
+    assert_eq!(enable.name, "EnableSkill");
+    assert!(matches!(
+        enable.tags.as_slice(),
+        [ModTag::SkillName(tag)] if tag.skill_names == ["purity of fire"]
+    ));
+    let warcry = single("Your Warcries are disabled");
+    assert_eq!(warcry.name, "DisableSkill");
+    assert!(matches!(
+        warcry.tags.as_slice(),
+        [ModTag::SkillType {
+            skill_type: 63,
+            neg: false
+        }]
+    ));
+}
+
+#[test]
+fn skill_named_curse_effect_lines_tag_the_curse() {
+    for (line, mod_type, value) in [
+        ("50% less Punishment Curse Effect", ModType::More, -50.0),
+        ("20% increased Punishment Curse Effect", ModType::Inc, 20.0),
+    ] {
+        let m = assert_mod(line, "CurseEffect", mod_type, value);
+        assert!(
+            matches!(m.tags.as_slice(), [ModTag::SkillName(tag)] if tag.skill_names == ["punishment"]),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn war_of_attrition_scales_with_enemy_presence_seconds() {
+    let m = assert_mod(
+        "Deal 1% more Damage with Hits and Ailments to Rare and Unique Enemies for each second \
+         they've ever been in your Presence, up to a maximum of 100%",
+        "Damage",
+        ModType::More,
+        1.0,
+    );
+    assert_eq!(m.keyword_flags, KeywordFlags::HIT | KeywordFlags::AILMENT);
+    assert!(m.tags.iter().any(|t| matches!(
+        t,
+        ModTag::Multiplier(MultiplierTag { var, actor: Some(actor), limit: Some(limit), .. })
+            if var == "EnemyPresenceSeconds" && actor == "enemy" && (*limit - 100.0).abs() < 1e-9
+    )));
 }

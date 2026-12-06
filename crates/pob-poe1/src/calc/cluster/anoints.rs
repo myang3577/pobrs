@@ -19,7 +19,7 @@ pub(super) fn index_tree_nodes(tree: &PassiveTreeData) -> NodeIndex<'_> {
     let mut regular: HashMap<String, &TreeNode> = HashMap::new();
     let mut ascendancy: HashMap<String, &TreeNode> = HashMap::new();
     for node in &tree.nodes {
-        if !matches!(node.kind, NodeKind::Notable | NodeKind::Keystone) {
+        if !matches!(node.kind, NodeKind::Notable | NodeKind::Keystone) && !named_ascendancy(node) {
             continue;
         }
         let key = node.name.to_ascii_lowercase();
@@ -33,6 +33,25 @@ pub(super) fn index_tree_nodes(tree: &PassiveTreeData) -> NodeIndex<'_> {
         regular,
         ascendancy,
     }
+}
+
+/// Normal ascendancy nodes that items can allocate by name: Ascendant choice nodes and the
+/// named Ascendant nodes that are not attribute or passive point nodes (`PassiveTree.lua:624`).
+fn named_ascendancy(node: &TreeNode) -> bool {
+    if node.kind != NodeKind::Normal {
+        return false;
+    }
+    let Some(ascendancy) = node.ascendancy_name.as_deref() else {
+        return false;
+    };
+    if matches!(ascendancy, "Reliquarian" | "Luminary") {
+        return false;
+    }
+    node.multiple_choice_option
+        || (ascendancy == "Ascendant"
+            && !["Dexterity", "Intelligence", "Strength", "Passive"]
+                .iter()
+                .any(|word| node.name.contains(word)))
 }
 
 pub(super) fn add_node_stats(db: &mut ModDB<'static>, source: &str, stats: &[String], scale: f64) {

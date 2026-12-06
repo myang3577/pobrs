@@ -163,6 +163,11 @@ local function encode_mastery_effects(effects)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
+-- Ascendant choice nodes (`isMultipleChoiceOption`) can be granted by name (`PassiveTree.lua:624`).
+local function encode_multiple_choice(node)
+	return node.isMultipleChoiceOption and ',"multiple_choice_option":true' or ""
+end
+
 -- Switchable nodes (PoE 2) list the stats that replace the node for a class or ascendancy.
 -- Options without stats keep the node stats, so they are not exported.
 local function encode_options(node)
@@ -196,7 +201,7 @@ local function encode_node(id, node, out_ids, in_ids)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -210,6 +215,7 @@ local function encode_node(id, node, out_ids, in_ids)
 		array(node.stats or {}, str),
 		num(node.grantedPassivePoints or 0),
 		array(mastery_effect_ids(node), num),
+		encode_multiple_choice(node),
 		encode_options(node)
 	)
 end
