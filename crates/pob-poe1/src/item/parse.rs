@@ -103,49 +103,6 @@ impl ParsedItem {
         item.apply_mod_ranges(&raw.mod_ranges);
         item
     }
-
-    /// Applies legacy `<ModRange>` values. IDs count mod lines in buff, enchant, scourge, implicit,
-    /// explicit, crucible order (`ItemsTab:Load`). Upstream also counts enchant lines added from
-    /// the base as zero, but the parser does not generate those lines.
-    pub fn apply_mod_ranges(&mut self, ranges: &[pob_core::build_xml::ModRange]) {
-        let total: usize = [
-            &self.buff_mods,
-            &self.enchants,
-            &self.scourge_mods,
-            &self.implicit_mods,
-            &self.explicit_mods,
-            &self.crucible_mods,
-        ]
-        .iter()
-        .map(|list| list.len())
-        .sum();
-        // More entries than lines means the saved ids no longer match. Keep the text ranges.
-        if ranges.len() > total {
-            return;
-        }
-        for range in ranges {
-            self.mod_ranges.insert(range.id, range.range);
-            let mut id = usize::try_from(range.id).unwrap_or(0);
-            let lists = [
-                &mut self.buff_mods,
-                &mut self.enchants,
-                &mut self.scourge_mods,
-                &mut self.implicit_mods,
-                &mut self.explicit_mods,
-                &mut self.crucible_mods,
-            ];
-            for list in lists {
-                if id >= 1 && id <= list.len() {
-                    let tags = &mut list[id - 1].tags;
-                    if !tags.range_from_value {
-                        tags.range = Some(range.range);
-                    }
-                    break;
-                }
-                id = id.saturating_sub(list.len());
-            }
-        }
-    }
 }
 
 impl<'a> Parser<'a> {

@@ -4,12 +4,15 @@
 //! lists no runes, it infers them from lines that were copied from the game. The effect of
 //! socketed items then applies once, to the rebuilt lines.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef};
 
+use super::find_base;
 use super::rune_infer::{
-    BONDED_PREFIX, SocketedEffects, add_values, augment_types, group_runes, infer_runes, line_parts,
+    AugmentTypes, BONDED_PREFIX, SocketedEffects, add_values, augment_types, group_runes,
+    infer_runes, line_parts,
 };
 use crate::item::{Item, LineFlag, ModLine, apply_range};
 
@@ -31,6 +34,54 @@ fn type_override(item: &Item) -> Option<String> {
         let rest = lower.strip_prefix(PREFIX)?;
         let rest = rest.strip_prefix('a').unwrap_or(rest);
         Some(rest.strip_prefix(' ').unwrap_or(rest).to_owned())
+    })
+}
+
+/// Returns the rune definitions that grant modifiers on this item's base type.
+/// Includes both the broad and specific slot types and any override on the item.
+#[must_use]
+pub fn compatible_runes<'a>(item: &Item, data: &'a GameDataBundle) -> Vec<&'a RuneDef> {
+    let Some(base) = find_base(data, item) else {
+        return Vec::new();
+    };
+    let types = augment_types(base, type_override(item));
+    data.runes
+        .iter()
+        .filter(|rune| types.slots(rune).next().is_some())
+        .collect()
+}
+
+/// Returns one entry per rune socket, with `None` for an empty socket.
+/// Explicit names take precedence over inferred runes, even if absent from the catalog.
+#[must_use]
+pub fn resolved_runes(item: &Item, data: &GameDataBundle) -> Vec<Option<String>> {
+    let sockets = usize::try_from(item.sockets).unwrap_or(0);
+    if sockets == 0 {
+        return Vec::new();
+    }
+    let types = find_base(data, item).map(|base| augment_types(base, type_override(item)));
+    let effects = SocketedEffects::of_item(item);
+    let names = rune_names(item, data, types.as_ref(), &effects);
+    let mut resolved: Vec<_> = names
+        .iter()
+        .take(sockets)
+        .map(|name| (name != "None").then(|| name.clone()))
+        .collect();
+    resolved.resize(sockets, None);
+    resolved
+}
+
+fn rune_names<'a>(
+    item: &'a Item,
+    data: &GameDataBundle,
+    types: Option<&AugmentTypes>,
+    effects: &SocketedEffects,
+) -> Cow<'a, [String]> {
+    if !item.runes.is_empty() {
+        return Cow::Borrowed(&item.runes);
+    }
+    types.map_or(Cow::Borrowed(&[]), |types| {
+        Cow::Owned(infer_runes(item, &group_runes(data, types, effects)))
     })
 }
 
@@ -81,10 +132,9 @@ struct Rebuilt {
 fn rebuild_lines(
     names: &[String],
     item: &Item,
-    base: &BaseItemDef,
+    types: &AugmentTypes,
     data: &GameDataBundle,
 ) -> Vec<ModLine> {
-    let (broad, specific) = augment_types(base, type_override(item).as_deref());
     let mut disabled = disabled_counts(item);
     let mut rebuilt: Vec<Rebuilt> = Vec::new();
     let sockets = usize::try_from(item.sockets).unwrap_or(0);
@@ -92,11 +142,7 @@ fn rebuild_lines(
         let Some(rune) = data.runes.iter().find(|r| &r.name == name) else {
             continue;
         };
-        let slots = rune
-            .slots
-            .iter()
-            .filter(|s| broad == Some(s.slot.as_str()) || s.slot == specific);
-        for slot in slots {
+        for slot in types.slots(rune) {
             let bonded = slot.bonded.iter().map(|l| format!("{BONDED_PREFIX}{l}"));
             for line in slot.lines.iter().cloned().chain(bonded) {
                 let (stripped, values) = line_parts(&line);
@@ -156,19 +202,14 @@ impl RuneScaling {
         let rebuilt = matching
             .filter(|(_, data)| !data.runes.is_empty())
             .and_then(|(base, data)| {
-                let names = if item.runes.is_empty() {
-                    let over = type_override(item);
-                    infer_runes(item, &group_runes(data, base, &effects, over.as_deref()))
-                } else if item
-                    .runes
-                    .iter()
-                    .all(|n| n == "None" || data.runes.iter().any(|r| &r.name == n))
-                {
-                    item.runes.clone()
-                } else {
-                    return None;
-                };
-                (!names.is_empty()).then(|| rebuild_lines(&names, item, base, data))
+                let types = augment_types(base, type_override(item));
+                let names = rune_names(item, data, Some(&types), &effects);
+                let rebuild = !names.is_empty()
+                    && (item.runes.is_empty()
+                        || names
+                            .iter()
+                            .all(|n| n == "None" || data.runes.iter().any(|r| &r.name == n)));
+                rebuild.then(|| rebuild_lines(&names, item, &types, data))
             });
         Self { effects, rebuilt }
     }

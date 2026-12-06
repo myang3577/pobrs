@@ -2,6 +2,7 @@
 
 use crate::common::builders::num;
 use crate::common::{eval_build, fire_spell, skill_def};
+use pob_poe2::calc::GroupSpiritReservation;
 use serde_json::{Value, json};
 
 const SPIRIT: &str = "+200 to Spirit";
@@ -110,6 +111,93 @@ fn meta_skill_reservation_efficiency_applies_to_meta_skills_only() -> Result<(),
     assert_eq!(spirit_reserved(&meta, 1, &[SPIRIT, line])?, 50.0);
     let plain = reserving_skill(&[], &reservation);
     assert_eq!(spirit_reserved(&plain, 1, &[SPIRIT, line])?, 60.0);
+    Ok(())
+}
+
+#[test]
+fn group_spirit_totals_apply_efficiency_and_round_after_summing_percentages() -> Result<(), String>
+{
+    let skill = reserving_skill(
+        &["Meta"],
+        &json!({ "spiritReservationFlat": 12.0, "spiritReservationPercent": 1.32 }),
+    );
+    let group = skill_block(1, None);
+    let inactive = group.replacen("enabled=\"true\"", "enabled=\"false\"", 1);
+    let swap = group.replacen("<Skill ", "<Skill slot=\"Weapon 1 Swap\" ", 1);
+    let skills = format!("{group}{inactive}{swap}{group}");
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &skills,
+        &custom_mods(&[
+            SPIRIT,
+            "Meta Skills have 20% increased Reservation Efficiency",
+        ]),
+    )?;
+    let entries = out.group_spirit_reservations.as_slice();
+    assert_eq!(entries.len(), 4);
+    assert_eq!(
+        Value::from(entries[0]),
+        json!({
+            "group_index": 0, "flat": 10.0, "percent": 1.1, "enabled": true
+        })
+    );
+    for (group_index, entry) in entries.iter().enumerate() {
+        let enabled = matches!(group_index, 0 | 3);
+        assert_eq!(
+            *entry,
+            GroupSpiritReservation {
+                group_index,
+                enabled,
+                flat: if enabled { 10.0 } else { 0.0 },
+                percent: if enabled { 1.1 } else { 0.0 },
+            }
+        );
+    }
+    let spirit = num(&out, "Spirit")?;
+    let flat: f64 = entries.iter().map(|group| group.flat).sum();
+    let percent: f64 = entries.iter().map(|group| group.percent).sum();
+    let reserved = flat + (spirit * percent / 100.0).ceil();
+    assert_eq!(reserved, 27.0);
+    assert_eq!(num(&out, "SpiritReserved")?, reserved);
+    assert_eq!(
+        num(&out, "SpiritReservedPercent")?,
+        reserved / spirit * 100.0
+    );
+    Ok(())
+}
+
+#[test]
+fn merged_granted_group_keeps_the_input_indices() -> Result<(), String> {
+    let skill = reserving_skill(&[], &json!({ "spiritReservationFlat": 12.0 }));
+    let group = skill_block(1, None);
+    let generated = group.replacen(
+        "<Skill ",
+        "<Skill slot=\"Weapon 1\" source=\"Item:1:Test\" ",
+        1,
+    );
+    let skills = format!("{group}{generated}{generated}");
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &skills,
+        &custom_mods(&[SPIRIT]),
+    )?;
+    let entries = out.group_spirit_reservations.as_slice();
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[0].flat, 12.0);
+    assert_eq!(
+        entries[1],
+        GroupSpiritReservation {
+            group_index: 1,
+            ..GroupSpiritReservation::default()
+        }
+    );
+    assert_eq!(entries[2].group_index, 2);
+    assert_eq!(entries[2].flat, 12.0);
+    assert_eq!(num(&out, "SpiritReserved")?, 24.0);
     Ok(())
 }
 

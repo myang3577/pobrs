@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef, RuneSlotMods};
 
 use crate::item::{Item, LineFlag, apply_range};
 
@@ -165,13 +165,26 @@ fn find_combination(group: &[GroupedRune], target: &[f64], max_runes: usize) -> 
     search.best.map(|(_, counts)| counts)
 }
 
+pub(super) struct AugmentTypes {
+    broad: Option<&'static str>,
+    specific: String,
+}
+
+impl AugmentTypes {
+    pub(super) fn slots<'a>(&self, rune: &'a RuneDef) -> impl Iterator<Item = &'a RuneSlotMods> {
+        rune.slots.iter().filter(move |slot| {
+            self.broad == Some(slot.slot.as_str()) || slot.slot == self.specific
+        })
+    }
+}
+
 /// Rune item types of a base (`GetSocketedAugmentTypes`).
-pub(super) fn augment_types(
-    base: &BaseItemDef,
-    type_override: Option<&str>,
-) -> (Option<&'static str>, String) {
-    if let Some(over) = type_override {
-        return (Some("armour"), over.to_owned());
+pub(super) fn augment_types(base: &BaseItemDef, type_override: Option<String>) -> AugmentTypes {
+    if let Some(specific) = type_override {
+        return AugmentTypes {
+            broad: Some("armour"),
+            specific,
+        };
     }
     let has_tag = |tag: &str| base.tags.iter().any(|t| t == tag);
     let broad = if base.weapon.is_some() {
@@ -190,7 +203,7 @@ pub(super) fn augment_types(
         Some("evasion") if item_type == "shield" => "buckler".to_owned(),
         _ => item_type,
     };
-    (broad, specific)
+    AugmentTypes { broad, specific }
 }
 
 /// Values of one rune line with the effect modifier of the item applied.
@@ -215,18 +228,14 @@ fn by_values_descending(a: &GroupedRune, b: &GroupedRune) -> std::cmp::Ordering 
 /// out. Values include the effect modifiers of the item.
 pub(super) fn group_runes(
     data: &GameDataBundle,
-    base: &BaseItemDef,
+    types: &AugmentTypes,
     effects: &SocketedEffects,
-    type_override: Option<&str>,
 ) -> HashMap<String, Vec<GroupedRune>> {
-    let (broad, specific) = augment_types(base, type_override);
     let mut grouped: HashMap<String, Vec<GroupedRune>> = HashMap::new();
-    let fitting = data.runes.iter().flat_map(|rune| {
-        rune.slots
-            .iter()
-            .filter(|s| broad == Some(s.slot.as_str()) || s.slot == specific)
-            .map(move |slot| (rune, slot))
-    });
+    let fitting = data
+        .runes
+        .iter()
+        .flat_map(|rune| types.slots(rune).map(move |slot| (rune, slot)));
     for (rune, slot) in fitting {
         let modifier = effects.modifier(Some(&slot.kind));
         for line in &slot.lines {

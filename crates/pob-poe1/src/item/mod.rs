@@ -5,6 +5,7 @@
 
 mod base;
 mod bases;
+mod controls;
 mod finish;
 mod magnitude;
 mod modline;
@@ -18,6 +19,7 @@ mod types;
 mod variant;
 
 pub use bases::{ItemBase, ItemBases};
+pub use controls::{ItemControlMeta, RollableModLine, VariantOption};
 pub use parse::ParseOptions;
 pub use pob_core::item_variant::VariantSelection;
 pub use tools::{

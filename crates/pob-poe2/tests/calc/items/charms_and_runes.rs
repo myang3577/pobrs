@@ -1,9 +1,12 @@
 //! Charm buffs, summon skill shield needs, and rune lines.
 
-use crate::common::builders::{life_flask, num};
+use crate::common::builders::{life_flask, num, weapon_base};
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_poe2::calc::{
+    CalcOutput, calculate_build_with_constants, compatible_runes, resolved_runes,
+};
+use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
 const TREE: &str = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
@@ -143,6 +146,74 @@ fn wand_text(runes: &str, rune_lines: &str) -> String {
         "Rarity: UNIQUE\nRune Wand\nWithered Wand\nSockets: S S S\n{runes}LevelReq: 1\n{}: 2\n{rune_lines}100% increased effect of Socketed Runes",
         concat!("Implicit", "s")
     )
+}
+
+#[test]
+fn rune_metadata_resolves_empty_explicit_and_inferred_sockets() -> Result<(), String> {
+    let wand = json!({ "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false });
+    let data = serde_json::from_value(rune_data(&json!([wand]), &[])).map_err(|e| e.to_string())?;
+    let sockets = |runes, lines| resolved_runes(&parse_item(&wand_text(runes, lines)), &data);
+    let unsocketed = parse_item("Rarity: Normal\nWithered Wand\nRune: Perfect Mind Rune");
+    assert_eq!(
+        resolved_runes(&unsocketed, &data),
+        Vec::<Option<String>>::new()
+    );
+    assert_eq!(sockets("", ""), [None, None, None]);
+    let imported = "{enchant}{rune}+20% to Fire Resistance\n";
+    let mind = Some("Perfect Mind Rune".to_owned());
+    assert_eq!(sockets("", imported), [mind.clone(), None, None]);
+    assert_eq!(
+        sockets("Rune: None\nRune: Perfect Mind Rune\n", imported),
+        [None, mind, None],
+    );
+    assert_eq!(sockets("Rune: None\n", imported), [None, None, None]);
+    Ok(())
+}
+
+#[test]
+fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), String> {
+    let base = |name, item_type, tags: &[&str]| {
+        json!({
+            "name": name, "item_type": item_type, "tags": tags,
+            "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
+        })
+    };
+    let armour = json!({ "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
+        "energy_shield_min": 1, "energy_shield_max": 1, "ward_min": 0, "ward_max": 0,
+        "block_chance": 0, "movement_penalty": 0 });
+    let mut body = base("Silk Robe", "Body Armour", &["armour"]);
+    body["armour"] = armour.clone();
+    let mut focus = base("Antler Focus", "Focus", &["armour", "focus"]);
+    focus["armour"] = armour;
+    let sword = weapon_base("Broadsword", "One Handed Sword", 1.0, 5.0, 1.2, None);
+    let wand = base("Withered Wand", "Wand", &["wand"]);
+    let runes = ["weapon", "armour", "body armour", "caster", "focus"].map(|slot| {
+        json!({
+            "name": slot, "slots": [{ "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
+        })
+    });
+    let data = serde_json::from_value(rune_data(&json!([sword, body, focus, wand]), &runes))
+        .map_err(|e| e.to_string())?;
+    let compatible = |base| {
+        let item = parse_item(&format!("Rarity: Normal\n{base}\nSockets: S"));
+        compatible_runes(&item, &data)
+            .into_iter()
+            .map(|rune| rune.name.as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(compatible("Broadsword"), ["weapon"]);
+    assert_eq!(compatible("Silk Robe"), ["armour", "body armour"]);
+    assert_eq!(compatible("Antler Focus"), ["armour", "focus"]);
+    assert_eq!(compatible("Withered Wand"), ["Perfect Mind Rune", "caster"]);
+    assert_eq!(
+        compatible(
+            "Withered Wand\nThis item gains bonuses from Socketed Items as though it was a Focus"
+        ),
+        ["armour", "focus"],
+    );
+    assert_eq!(compatible("Unknown Base"), Vec::<&str>::new());
+    Ok(())
 }
 
 pub(crate) fn fire(out: &CalcOutput) -> Result<f64, String> {

@@ -65,6 +65,8 @@ pub struct ModLine {
     pub line: String,
     /// Roll position from `{range:...}`, from 0 to 1.
     pub range: Option<f64>,
+    /// Whether a legacy `<ModRange>` overwrote the roll position.
+    pub uses_legacy_mod_range: bool,
     /// Corrupted roll position from `{corruptedRange:...}`.
     pub corrupted_range: Option<f64>,
     /// Flags from `{flag}` and ` (flag)` markers.
@@ -95,7 +97,11 @@ impl ModLine {
     /// A line without a `{range:...}` tag uses the default roll of 0.5.
     #[must_use]
     pub fn text(&self) -> String {
-        apply_range(&self.line, self.range.unwrap_or(DEFAULT_RANGE), 1.0)
+        apply_range(&self.line, self.effective_range(), 1.0)
+    }
+
+    pub(super) fn effective_range(&self) -> f64 {
+        self.range.unwrap_or(DEFAULT_RANGE)
     }
 }
 

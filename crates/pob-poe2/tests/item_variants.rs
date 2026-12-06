@@ -71,6 +71,7 @@ fn variant_groups_select_distinct_variants() {
     );
     let selection = &item.variant_selection;
     assert!(item.uses_versioned_or_grouped_variants());
+    assert_eq!(&item.control_meta().variant_selection, selection);
     let chosen: Vec<_> = selection.group_selections.iter().collect();
     assert_eq!(chosen, [(&1, &1), (&2, &2)]);
     assert_eq!(selection.selected_version, Some(2));
@@ -145,6 +146,19 @@ fn from_raw_item_applies_variant_attributes() {
     };
     let item = Item::from_raw_item(&raw);
     assert_eq!(active(&item), ["+1 to Strength", "+3 to Strength"]);
+    assert_eq!(item.control_meta().selected_variant, Some(1));
+    let overridden = RawItem {
+        text: raw
+            .text
+            .replace("Variant: c\n", "Variant: c\nSelected Variant: 2\n"),
+        ..raw.clone()
+    };
+    let controls = Item::from_raw_item(&overridden).control_meta();
+    assert_eq!(controls.selected_variant, Some(2));
+    assert!(controls.has_alt_variant[0]);
+    assert_eq!(controls.selected_variant_alt[0], Some(3));
+    assert_eq!(controls.variant_options[1].id, 2);
+    assert_eq!(controls.variant_options[1].label, "b");
     // Without a `variantAlt` attribute the alternate stays off.
     let plain = Item::from_raw_item(&RawItem {
         variant_alt: None,
@@ -174,4 +188,27 @@ fn from_raw_item_applies_mod_ranges_in_list_order() {
     assert_eq!(item.explicit_lines[1].range, Some(0.25));
     assert_eq!(item.implicit_lines[0].text(), "+5 to Dexterity");
     assert_eq!(item.explicit_lines[0].text(), "+20 to Strength");
+}
+
+#[test]
+fn control_rolls_use_poe2_mod_range_ids_and_skip_rune_lines() {
+    let raw = RawItem {
+        mod_ranges: vec![ModRange { id: 2, range: 0.25 }],
+        ..raw_item(
+            "Rarity: Unique\nTest Necklace\nJade Amulet\n{enchant}+10 to Strength\n\
+             {rune}+(5-10) to Dexterity\n{implicit}{range:0.5}+(10-20) to Intelligence\n\
+             {range:0.5}+(10-20) to maximum Life",
+        )
+    };
+    let item = Item::from_raw_item(&raw);
+    assert_eq!(item.rune_lines.len(), 1);
+    let rolls = item.control_meta().rollable_mods;
+    assert_eq!(rolls.len(), 2);
+    assert_eq!(rolls[0].line_id, 2);
+    assert_eq!(rolls[0].text, "+(10-20) to Intelligence");
+    assert_eq!(rolls[0].range, 0.25);
+    assert!(rolls[0].uses_legacy_mod_range);
+    assert_eq!(rolls[1].line_id, 3);
+    assert_eq!(rolls[1].range, 0.5);
+    assert!(!rolls[1].uses_legacy_mod_range);
 }

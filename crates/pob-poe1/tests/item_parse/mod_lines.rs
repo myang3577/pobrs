@@ -218,11 +218,62 @@ fn mod_ranges_apply_in_list_order() {
     assert_eq!(item.implicit_mods[0].tags.range, Some(0.1));
     assert_eq!(item.explicit_mods[0].tags.range, Some(0.2));
     assert_eq!(item.explicit_mods[1].tags.range, Some(0.3));
+    let controls = item.control_meta();
+    assert_eq!(
+        controls
+            .rollable_mods
+            .iter()
+            .map(|line| line.line_id)
+            .collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
+    assert!(
+        controls
+            .rollable_mods
+            .iter()
+            .all(|line| line.uses_legacy_mod_range)
+    );
     // More ranges than lines means the ids are stale. Keep text ranges.
     let mut stale = raw_item.clone();
     stale.mod_ranges.push(ModRange { id: 4, range: 0.9 });
     let item = ParsedItem::from_raw_item(&stale, &ParseOptions::default());
     assert_eq!(item.explicit_mods[0].tags.range, Some(0.5));
+    assert!(!item.control_meta().rollable_mods[1].uses_legacy_mod_range);
+}
+
+#[test]
+fn control_rolls_use_poe1_mod_range_ids_and_effective_ranges() {
+    use pob_core::build_xml::ModRange;
+    let mut item = parse(
+        "{crucible}+(5-10) to Dexterity\n{implicit}{range:0.5}+(10-20) to Strength\n\
+         {scourge}+5 to Intelligence\n{enchant}+(10-20) to maximum Life\n+12(10-20) to maximum Mana",
+    );
+    assert_eq!(item.control_meta().rollable_mods[1].range, 0.5);
+    item.apply_mod_ranges(&[
+        ModRange { id: 3, range: 0.75 },
+        ModRange { id: 4, range: 1.0 },
+    ]);
+    let controls = item.control_meta();
+    let ids_and_text: Vec<_> = controls
+        .rollable_mods
+        .iter()
+        .map(|line| (line.line_id, line.text.as_str()))
+        .collect();
+    assert_eq!(
+        ids_and_text,
+        [
+            (1, "+(10-20) to maximum Life"),
+            (3, "+(10-20) to Strength"),
+            (4, "+(10-20) to maximum Mana"),
+            (5, "+(5-10) to Dexterity"),
+        ]
+    );
+    let rolls = &controls.rollable_mods;
+    assert_eq!(rolls[1].range, 0.75);
+    assert!(rolls[1].uses_legacy_mod_range);
+    assert_eq!(rolls[2].range, 0.2);
+    assert!(rolls[2].range_from_value);
+    assert!(!rolls[2].uses_legacy_mod_range);
 }
 
 #[test]
@@ -236,16 +287,28 @@ fn raw_item_attributes_seed_variants() {
         variant_alt3: None,
         variant_alt4: None,
         variant_alt5: None,
-        text: raw(
-            "Variant: a\nVariant: b\n{variant:2}+8 to Strength",
-            "Plate Vest",
-        ),
+        text: "Rarity: Unique\nName\nPlate Vest\nVariant: a\nVariant: b\n{variant:2}+8 to Strength"
+            .to_owned(),
         mod_ranges: Vec::new(),
     };
     let item = ParsedItem::from_raw_item(&raw_item, &ParseOptions::default());
     assert_eq!(item.selected_variant, Some(2));
     assert_eq!(item.selected_variant_alt[0], Some(1));
     assert!(item.mod_line_active(&item.explicit_mods[0].tags));
+    assert_eq!(item.control_meta().selected_variant, Some(2));
+
+    let overridden = RawItem {
+        text: raw_item
+            .text
+            .replace("Variant: b\n", "Variant: b\nSelected Variant: 1\n"),
+        ..raw_item
+    };
+    let controls = ParsedItem::from_raw_item(&overridden, &ParseOptions::default()).control_meta();
+    assert_eq!(controls.selected_variant, Some(1));
+    assert!(controls.has_alt_variant[0]);
+    assert_eq!(controls.selected_variant_alt[0], Some(1));
+    assert_eq!(controls.variant_options[1].id, 2);
+    assert_eq!(controls.variant_options[1].label, "b");
 }
 
 #[test]
@@ -257,6 +320,7 @@ fn variant_groups_select_distinct_variants() {
     );
     let selection = &item.variant_selection;
     assert!(selection.uses_variant_groups);
+    assert_eq!(&item.control_meta().variant_selection, selection);
     assert_eq!(selection.selected_version, Some(2));
     assert_eq!(selection.group_selections.get(&1), Some(&1));
     assert_eq!(selection.group_selections.get(&2), Some(&2));

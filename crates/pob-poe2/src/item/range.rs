@@ -80,6 +80,14 @@ fn find_ranges(line: &str) -> Vec<RangeMatch> {
     found
 }
 
+pub(super) fn has_range(line: &str) -> bool {
+    let bytes = line.as_bytes();
+    bytes
+        .iter()
+        .enumerate()
+        .any(|(index, &byte)| byte == b'(' && parse_range_at(bytes, index).is_some())
+}
+
 /// Formats a number like Lua `tostring`: no trailing `.0`, at most 10 decimals.
 fn fmt_num(value: f64) -> String {
     let rounded = (value * 1e10).round() / 1e10;

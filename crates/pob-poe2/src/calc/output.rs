@@ -2,6 +2,32 @@
 
 use std::collections::BTreeMap;
 
+use serde_json::{Value, json};
+
+/// Spirit reserved by one skill group in the active skill set.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct GroupSpiritReservation {
+    /// Zero-based index in the input active skill set.
+    pub group_index: usize,
+    /// Flat Spirit reserved, before the total is capped at maximum Spirit.
+    pub flat: f64,
+    /// Percentage of maximum Spirit reserved, before aggregate rounding and capping.
+    pub percent: f64,
+    /// Whether this group contributes to reservation in the active equipment set.
+    pub enabled: bool,
+}
+
+impl From<GroupSpiritReservation> for Value {
+    fn from(entry: GroupSpiritReservation) -> Self {
+        json!({
+            "group_index": entry.group_index,
+            "flat": entry.flat,
+            "percent": entry.percent,
+            "enabled": entry.enabled,
+        })
+    }
+}
+
 /// Calculated stats, keyed by the upstream `mainOutput` stat name.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CalcOutput {
@@ -11,6 +37,8 @@ pub struct CalcOutput {
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
+    /// Spirit reservation by active-set skill group, in group order.
+    pub group_spirit_reservations: Vec<GroupSpiritReservation>,
 }
 
 impl CalcOutput {

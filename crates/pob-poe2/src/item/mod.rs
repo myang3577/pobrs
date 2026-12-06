@@ -4,6 +4,7 @@
 //! game data, so it cannot resolve magic item bases or rebuild rune lines, and it does not port
 //! advanced copy (`{ Prefix Modifier ... }`) headers.
 
+mod controls;
 mod line;
 mod parse;
 mod range;
@@ -16,6 +17,7 @@ use std::collections::BTreeSet;
 
 use pob_core::item_variant::VariantSelection;
 
+pub use controls::{ItemControlMeta, RollableModLine, VariantOption};
 pub use line::{LineFlag, ModLine, parse_id_list, parse_mod_line};
 pub use parse::parse_item;
 pub use range::apply_range;

@@ -8,7 +8,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use crate::calc::buffs::{build_skill_for_group, granted_effects, skill_cfg};
-use crate::calc::output::CalcOutput;
+use crate::calc::output::{CalcOutput, GroupSpiritReservation};
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, SkillSetup};
 
@@ -236,6 +236,34 @@ fn group_reserved(
     total
 }
 
+fn reserve_groups(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    out: &mut CalcOutput,
+) -> Reserved {
+    let mut total = Reserved::default();
+    out.group_spirit_reservations = skill::groups_with_activity(doc)
+        .enumerate()
+        .map(|(group_index, (group, enabled))| {
+            let mut entry = GroupSpiritReservation {
+                group_index,
+                enabled,
+                ..GroupSpiritReservation::default()
+            };
+            if enabled {
+                let reserved = group_reserved(env, group, data, constants);
+                total.add(&reserved);
+                entry.flat = reserved.flat[SPIRIT];
+                entry.percent = reserved.percent[SPIRIT];
+            }
+            entry
+        })
+        .collect();
+    total
+}
+
 /// Sets `Life`, `Mana`, and `Spirit` reserved and unreserved outputs, and the `Low<Pool>`
 /// conditions (`doActorLifeManaSpiritReservation`, `CalcDefence.lua:347-350`).
 pub(in crate::calc) fn calculate(
@@ -245,10 +273,7 @@ pub(in crate::calc) fn calculate(
     constants: Option<&GameConstantsBundle>,
     out: &mut CalcOutput,
 ) {
-    let mut total = Reserved::default();
-    for group in skill::active_groups(doc) {
-        total.add(&group_reserved(env, group, data, constants));
-    }
+    let total = reserve_groups(env, doc, data, constants, out);
     let cfg = EvalConfig::default();
     let threshold = env.misc("LowPoolThreshold", 0.35);
     for (i, pool) in POOLS.iter().enumerate() {
