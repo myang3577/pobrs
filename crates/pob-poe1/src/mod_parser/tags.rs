@@ -444,6 +444,10 @@ static DYNAMIC: &[(&str, Builder)] = &[
             },
         ]
     }),
+    ("per minion, up to a maximum of #%", |c| {
+        mult_limit("SummonedMinion", c)
+    }),
+    ("per minion, up to #%", |c| mult_limit("SummonedMinion", c)),
     ("per # player levels", per_level_div),
     (
         "for each # total mana you have spent recently, up to #%",

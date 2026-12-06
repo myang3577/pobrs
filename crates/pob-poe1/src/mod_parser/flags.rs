@@ -191,7 +191,6 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("nearby allies deal ").aura(AuraWrap::OnlyAllies),
     F::flag("minions have ").aura(AuraWrap::MinionModifier),
     F::flag("minions deal ").aura(AuraWrap::MinionModifier),
-    F::flag("minions gain ").aura(AuraWrap::MinionModifier),
     F::flag("minions ").aura(AuraWrap::MinionModifier),
     F::flag("golems have ")
         .aura(AuraWrap::MinionModifier)
