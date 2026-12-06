@@ -11,6 +11,14 @@ use super::items::active_item_set_mut;
 use crate::evaluate::active_spec;
 use crate::{AppError, BuildSummary, GameBundle};
 
+mod loadout;
+#[cfg(test)]
+mod loadout_tests;
+#[cfg(test)]
+mod tests;
+
+pub use loadout::LoadoutSelection;
+
 /// Which set collection of a build a set-management operation targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

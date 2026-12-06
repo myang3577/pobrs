@@ -444,6 +444,16 @@ impl ConfigInput {
             Self::Bool { name, .. } | Self::Number { name, .. } | Self::Text { name, .. } => name,
         }
     }
+
+    /// Returns the value as text: `true` or `false`, the number, or the string.
+    #[must_use]
+    pub fn value_text(&self) -> String {
+        match self {
+            Self::Bool { value, .. } => value.to_string(),
+            Self::Number { value, .. } => value.to_string(),
+            Self::Text { value, .. } => value.clone(),
+        }
+    }
 }
 
 impl BuildDocument {
