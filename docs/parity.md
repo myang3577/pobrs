@@ -100,71 +100,118 @@ tools/bench/compare_luajit.sh --corpus <pobrs-parity> --data <data_dir> \
   --pob1 <PathOfBuilding> --pob2 <PathOfBuilding-PoE2> --iterations 5 --sweep-nodes 50
 ```
 
-Method:
+The data directory must include recipe-bearing tree exports for the build versions and the PoE 1
+timeless LUT files. Use `tools/data-gen/export_tree.sh` to refresh trees with missing recipes.
 
-- LuaJIT runs `tools/bench/bench_pob_lua.lua` in the `pobrs-lua-parity` Docker image (a Linux VM
-  on macOS). `pobrs` runs natively. The script needs macOS for `/usr/bin/time -l`.
-- Peak memory of `pobrs` comes from `/usr/bin/time -l`. Peak memory of LuaJIT is `VmHWM` inside the
-  container, because `/usr/bin/time -l` on the host would measure the Docker client.
-- `pobrs` runs only the builds that LuaJIT loads. Each engine runs 1 warmup pass, then the
-  measured passes, then the node sweep, in one process per game.
-- Cold startup of LuaJIT is the load of `HeadlessWrapper.lua` (game data and passive tree). For
-  `pobrs` it is the load of the whole data bundle.
-- `pobrs` `evaluate_build` rebuilds everything from the parsed build, so the closest LuaJIT row is
-  `loadBuildFromXML`, which also parses the XML. The warm `calcs.buildOutput` rows reuse caches of
-  the loaded build, as the upstream UI does. The single-build rows below compare these calls.
-- The batch throughput rows are not like for like. Upstream LuaJIT loads each build from XML
-  (`loadBuildFromXML`) in every pass. `pobrs` evaluates builds that it already parsed. Read the
-  ratio as the speed of recalculating loaded builds, not as the speed of opening build files.
-- The node sweep of LuaJIT is the hover preview of `PassiveTreeView.lua`: the misc calculator with
-  `addNodes`. The sweep of `pobrs` is a full calculation with one more allocated node. Both sweep
-  the first nodes that are not allocated on the build with the most allocated nodes. The node order
-  can differ.
+- LuaJIT runs in the `pobrs-lua-parity` Docker image on a Linux VM. `pobrs` runs natively on macOS.
+  The full-suite peak RSS comes from `VmHWM` inside the container and `/usr/bin/time -l` on the host.
+- Each engine warms up on the same real builds before sampling the core calculations. Startup
+  measures the headless wrapper load in LuaJIT and the whole exported game bundle load in `pobrs`.
+  Batch throughput compares LuaJIT opening each XML file with `pobrs` evaluating parsed builds.
+  The warm LuaJIT MAIN and MAIN + CALCS rows reuse the loaded build.
+- Each sweep runs once on the build with the most allocated nodes. LuaJIT uses the misc
+  calculator with one added node. `pobrs` times the original full `evaluate_build` sweep and the
+  desktop single-node preview command with the active-build baseline in `EvalCache`. The hover
+  timing covers the backend calculation and stat diff. The two engines shared 49 of 50 sweep
+  targets in PoE 1 and 47 of 50 in PoE 2.
+- Node power measures reachable unallocated notables and keystones within 10 points, up to 256
+  candidates. Each engine uses its own allocation paths. The anoint and instill finder evaluates
+  eligible recipe-bearing notables by replacing or adding an anoint on the equipped amulet.
+  Both rankings use Combined DPS. The `pobrs` wall times include snapshot creation, all worker
+  evaluations, and publishing the results to `EvalCache`. The comparison uses time per candidate.
+- The timeless finder scans the same socket, Large radius, seed range, and single passive filter
+  in both engines. The first pass starts with an empty LUT cache and includes reading the table
+  and inflating it when compressed. Warm passes reuse the loaded LUT. The two rankings and
+  the warm seed scans report mean wall time across the measured passes.
 
-Results (Apple M5 Pro, 5 iterations, 50 sweep nodes, upstream pins `c93b63b494cb` and
-`7d3ed1c5d3b7`, `pobrs` at `3cfe6d9`). A speedup above 1x means `pobrs` is
-better. The batch throughput rows compare LuaJIT with XML loading against `pobrs` without it.
+The results below use an Apple M5 Pro with 15 logical CPUs, five measured passes, and 50 sweep
+nodes per game. A speedup above 1x favors `pobrs`. The full-suite memory figures include the
+interactive workloads. The earlier suite ended after the sweep.
 
-| Metric (PoE 1, 18 builds)     | Upstream LuaJIT | `pobrs` release | `pobrs` speedup |
-| ----------------------------- | --------------: | --------------: | --------------: |
-| Cold startup / data load (ms) |         1539.13 |           34.86 |           44.2x |
-| Batch throughput (builds/s)   |             3.3 |           227.9 |           68.8x |
-| Passive node sweep (ms/node)  |            2.52 |            9.36 |          0.269x |
-| Peak RSS (MiB)                |          1544.0 |           173.9 |           8.88x |
+**Before (`3cfe6d9`) and after.** The earlier PoE 1 sweep took 9.36 ms/node for full `pobrs`
+recalculation and 2.52 ms/node for the LuaJIT preview. The current run records the same full
+recalculation metric at 3.6430 ms/node and the `EvalCache`-backed desktop hover at 3.5990 ms/node.
+The current LuaJIT preview took 2.7907 ms/node. The suite now measures the parallel node power,
+anoint and instill rankings, and timeless seed searches.
 
-| Metric (PoE 2, 20 builds)     | Upstream LuaJIT | `pobrs` release | `pobrs` speedup |
-| ----------------------------- | --------------: | --------------: | --------------: |
-| Cold startup / data load (ms) |         1196.87 |           25.68 |           46.6x |
-| Batch throughput (builds/s)   |             4.6 |           857.3 |            185x |
-| Passive node sweep (ms/node)  |            6.67 |            1.38 |           4.84x |
-| Peak RSS (MiB)                |          1642.2 |            60.0 |           27.4x |
+### PoE 1
 
-Single-build recalculation, in milliseconds:
+Upstream commit `c93b63b494cb`. The suite measured 18 builds. The interactive build
+was `pobbin_86IjfvmTtUUY` on tree `3_29`.
 
-| Game  | Engine and call                                     | Samples |    Min |    p50 |   Mean |    p95 |     Max |
-| ----- | --------------------------------------------------- | ------: | -----: | -----: | -----: | -----: | ------: |
-| PoE 1 | LuaJIT `loadBuildFromXML` (full, from XML)          |      90 | 145.73 | 237.05 | 301.71 | 700.65 | 1158.49 |
-| PoE 1 | LuaJIT `calcs.buildOutput` MAIN (warm)              |      90 |   2.48 |   8.00 |   9.84 |  20.07 |   55.46 |
-| PoE 1 | LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm) |      90 |   7.30 |  21.18 |  25.65 |  66.46 |  130.81 |
-| PoE 1 | `pobrs` `evaluate_build` (full, from parsed build)  |      90 |   0.82 |   3.15 |   4.39 |  14.25 |   15.59 |
-| PoE 2 | LuaJIT `loadBuildFromXML` (full, from XML)          |     100 |  55.39 | 172.73 | 215.50 | 551.44 |  776.48 |
-| PoE 2 | LuaJIT `calcs.buildOutput` MAIN (warm)              |     100 |   2.51 |   7.94 |  10.81 |  23.78 |   49.63 |
-| PoE 2 | LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm) |     100 |   5.96 |  19.09 |  28.44 |  75.92 |  156.42 |
-| PoE 2 | `pobrs` `evaluate_build` (full, from parsed build)  |     100 |   0.39 |   1.21 |   1.17 |   1.51 |    1.60 |
+#### PoE 1 core engine
 
-Release binary sizes: `pobrs-desktop` 16.9 MiB, `pob-parity` 5.5 MiB.
+| Metric                        | Upstream LuaJIT | pobrs release | pobrs speedup |
+| ----------------------------- | --------------: | ------------: | ------------: |
+| Cold startup / data load (ms) |         1726.91 |         33.59 |         51.4x |
+| Batch throughput (builds/s)   |             2.9 |         319.2 |          112x |
+| Full-suite peak RSS (MiB)     |          1984.9 |         409.1 |         4.85x |
 
-Findings:
+| Single-build recalculation (ms)                      | Samples |    Min |    p50 |   Mean |    p95 |     Max |
+| ---------------------------------------------------- | ------: | -----: | -----: | -----: | -----: | ------: |
+| LuaJIT `loadBuildFromXML` (full, from XML)           |      90 | 146.59 | 271.79 | 350.62 | 913.59 | 2519.96 |
+| LuaJIT `calcs.buildOutput` MAIN (warm, build loaded) |      90 |   2.60 |   8.29 |  10.71 |  27.12 |   55.38 |
+| LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm)  |      90 |   6.83 |  21.13 |  26.80 |  56.67 |   96.42 |
+| pobrs `evaluate_build` (full, from parsed build)     |      90 |   1.10 |   3.22 |   3.13 |   3.91 |    4.25 |
 
-- `pobrs` starts 44 to 47 times faster and uses 9 to 27 times less peak memory.
-- A full `pobrs` calculation from the parsed build is faster than the warm LuaJIT
-  `calcs.buildOutput` call in both games: p50 3.15 ms against 8.00 ms (PoE 1, 2.5 times) and
-  1.21 ms against 7.94 ms (PoE 2, 6.6 times). It is 75 and 143 times faster than the full
-  `loadBuildFromXML` (p50 237.05 ms and 172.73 ms).
-- The PoE 2 passive node sweep is 4.84 times faster than the upstream preview.
-- The PoE 1 passive node sweep is the remaining gap: 9.36 ms per node against 2.52 ms per node
-  in the upstream preview (0.269x). The sweep of `pobrs` runs a full calculation for each node,
-  and the upstream preview uses the misc calculator.
+#### PoE 1 interactive workloads
+
+| Workload                          | LuaJIT nodes | LuaJIT ms | LuaJIT ms/node | pobrs nodes | pobrs ms | pobrs ms/node | Per-node speedup |
+| --------------------------------- | -----------: | --------: | -------------: | ----------: | -------: | ------------: | ---------------: |
+| Hover vs full-recalculation sweep |           50 |    139.53 |         2.7907 |          50 |   182.15 |        3.6430 |           0.766x |
+| Hover sweep                       |           50 |    139.53 |         2.7907 |          50 |   179.95 |        3.5990 |           0.775x |
+| Node power heatmap                |          256 |    509.26 |         1.9893 |         256 |   110.70 |        0.4324 |             4.6x |
+| Anoint finder                     |          458 |   1220.03 |         2.6638 |         458 |   183.23 |        0.4001 |            6.66x |
+
+##### Timeless Jewel Seed Finder
+
+Both engines used allocated socket `6230`. Cold includes LUT load. Warm uses preloaded data.
+
+| Search               | Seeds per engine | LuaJIT ms | LuaJIT seeds/s | pobrs ms | pobrs seeds/s | Speedup |
+| -------------------- | ---------------: | --------: | -------------: | -------: | ------------: | ------: |
+| Lethal Pride cold    |             8001 |     21.32 |         375216 |    18.20 |        439609 |   1.17x |
+| Lethal Pride warm    |             8001 |      3.61 |        2216343 |     5.80 |       1378847 |  0.622x |
+| Glorious Vanity cold |             7901 |    264.25 |          29899 |   159.84 |         49431 |   1.65x |
+| Glorious Vanity warm |             7901 |    173.20 |          45618 |    31.75 |        248845 |   5.46x |
+
+Both engines matched 3,557 seeds for `karui_notable_add_double_damage` and 2,613 seeds for
+`vaal_notable_fire_damage_1`.
+
+### PoE 2
+
+Upstream commit `7d3ed1c5d3b7`. The suite measured 20 builds. The interactive build
+was `pobbin_vqrRJJWMme4D` on tree `0_5`.
+
+#### PoE 2 core engine
+
+| Metric                        | Upstream LuaJIT | pobrs release | pobrs speedup |
+| ----------------------------- | --------------: | ------------: | ------------: |
+| Cold startup / data load (ms) |         1287.67 |         30.76 |         41.9x |
+| Batch throughput (builds/s)   |             3.6 |         604.3 |          170x |
+| Full-suite peak RSS (MiB)     |          1879.7 |         119.6 |         15.7x |
+
+| Single-build recalculation (ms)                      | Samples |   Min |    p50 |   Mean |    p95 |     Max |
+| ---------------------------------------------------- | ------: | ----: | -----: | -----: | -----: | ------: |
+| LuaJIT `loadBuildFromXML` (full, from XML)           |     100 | 68.34 | 206.27 | 280.70 | 829.26 | 1132.45 |
+| LuaJIT `calcs.buildOutput` MAIN (warm, build loaded) |     100 |  3.17 |  10.57 |  14.50 |  27.08 |  112.91 |
+| LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm)  |     100 |  6.99 |  24.22 |  39.60 | 112.02 |  302.34 |
+| pobrs `evaluate_build` (full, from parsed build)     |     100 |  0.48 |   1.71 |   1.65 |   2.37 |    3.08 |
+
+#### PoE 2 interactive workloads
+
+| Workload                          | LuaJIT nodes | LuaJIT ms | LuaJIT ms/node | pobrs nodes | pobrs ms | pobrs ms/node | Per-node speedup |
+| --------------------------------- | -----------: | --------: | -------------: | ----------: | -------: | ------------: | ---------------: |
+| Hover vs full-recalculation sweep |           50 |    599.39 |        11.9877 |          50 |    84.90 |        1.6980 |            7.06x |
+| Hover sweep                       |           50 |    599.39 |        11.9877 |          50 |    82.80 |        1.6560 |            7.24x |
+| Node power heatmap                |          256 |   2307.72 |         9.0145 |         256 |    56.38 |        0.2202 |            40.9x |
+| Instill finder                    |          846 |   8456.86 |         9.9963 |         850 |   163.67 |        0.1926 |            51.9x |
+
+### Release binary size
+
+| Binary          | Size (MiB) |
+| --------------- | ---------: |
+| `pob-parity`    |        8.2 |
+| `pobrs-desktop` |       22.3 |
 
 ## Known Gaps
 

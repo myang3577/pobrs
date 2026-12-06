@@ -310,7 +310,7 @@ impl AppState {
             .then(|| cluster_subgraphs_for(doc, tree))
             .flatten();
         validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
-        let before = evaluate_build(doc, bundle)?;
+        let before = self.evaluate_cached_output(doc, bundle)?;
         let toggled = toggled_spec(doc, Some(tree), subgraphs.as_ref(), node_id, weapon_set)?;
         let mut preview_doc = doc.clone();
         *active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))? =
@@ -385,7 +385,7 @@ impl AppState {
         for &id in node_ids {
             validate_node_target(Some(tree), subgraphs.as_ref(), id)?;
         }
-        let before = evaluate_build(doc, bundle)?;
+        let before = self.evaluate_cached_output(doc, bundle)?;
         let mut preview_doc = doc.clone();
         let spec =
             active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;

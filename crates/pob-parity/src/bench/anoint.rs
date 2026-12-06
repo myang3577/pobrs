@@ -1,0 +1,32 @@
+//! Desktop anoint and instill ranking over the recipe-bearing notables of one build.
+
+use pob_app::{AppState, PowerStat};
+
+use super::summary::{Workload, measure_passes};
+
+pub(super) fn run_anoint(state: &mut AppState, iterations: usize) -> Result<Workload, String> {
+    let stat = PowerStat::CombinedDps;
+    let candidates = state
+        .anoint_ranking_snapshot()
+        .and_then(|snapshot| snapshot.candidate_count(None))
+        .map_err(|err| err.to_string())?;
+    let mut compute = || {
+        let batch = state
+            .anoint_ranking_snapshot()
+            .and_then(|snapshot| snapshot.compute_batch(stat))
+            .map_err(|err| err.to_string())?;
+        let result = batch
+            .result(stat)
+            .ok_or_else(|| "missing CombinedDps anoint ranking".to_owned())?;
+        if !result.used_recipe_filter {
+            return Err("anoint recipes missing; regenerate the exported passive tree".to_owned());
+        }
+        if result.entries.is_empty() {
+            return Err("anoint ranking returned no CombinedDps entries".to_owned());
+        }
+        state.store_anoint_ranking(&batch);
+        Ok(())
+    };
+    compute()?;
+    measure_passes(candidates, iterations, compute)
+}

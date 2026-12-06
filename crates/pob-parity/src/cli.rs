@@ -18,7 +18,7 @@ const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synt
     [--markdown <file>] [--fail-under <percent>] \
     | diff --corpus <dir> --data <dir> --build <build_id> [--game poe1|poe2] [--filter <substring>] [--synthetic] \
     | bench --corpus <dir> --data <dir> [--game poe1|poe2|all] [--iterations <N>] [--sweep-nodes <M>] \
-    [--include-synthetic] [--node-power] [--power-stat dps|combined_dps|full_dps|life|es|ehp]]";
+    [--include-synthetic] [--interactive] [--node-power] +    [--power-stat dps|combined_dps|full_dps|life|es|ehp]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -272,12 +272,14 @@ fn parse_bench_args(args: &[OsString]) -> Result<BenchOptions, String> {
     let mut iterations = DEFAULT_ITERATIONS;
     let mut sweep_nodes = DEFAULT_SWEEP_NODES;
     let (mut include_synthetic, mut node_power) = (false, false);
+    let mut interactive = false;
     let mut power_stat = PowerStat::Dps;
     parse_flags(
         args,
         &mut [
             ("--include-synthetic", &mut include_synthetic),
             ("--node-power", &mut node_power),
+            ("--interactive", &mut interactive),
         ],
         (&mut corpus, &mut data),
         |flag, value| {
@@ -303,6 +305,7 @@ fn parse_bench_args(args: &[OsString]) -> Result<BenchOptions, String> {
         sweep_nodes,
         include_synthetic,
         node_power,
+        interactive,
         power_stat,
     })
 }
@@ -327,6 +330,7 @@ mod tests {
         assert_eq!(options.games, [Game::Poe1, Game::Poe2]);
         assert!(!options.include_synthetic);
         assert!(!options.node_power);
+        assert!(!options.interactive);
         assert_eq!(options.power_stat, PowerStat::Dps);
         Ok(())
     }
@@ -346,6 +350,7 @@ mod tests {
             "0",
             "--include-synthetic",
             "--node-power",
+            "--interactive",
             "--power-stat",
             "ehp",
         ]))?;
@@ -354,6 +359,7 @@ mod tests {
         assert_eq!(options.sweep_nodes, 0);
         assert!(options.include_synthetic);
         assert!(options.node_power);
+        assert!(options.interactive);
         assert_eq!(options.power_stat, PowerStat::Ehp);
         Ok(())
     }

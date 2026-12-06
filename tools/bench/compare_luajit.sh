@@ -113,11 +113,11 @@ lua_val() {
   awk -F'\t' -v key="$2" '$1 == "BENCH" && $2 == key { print $3 }' "$WORK/lua-$1.txt"
 }
 
-# Cell `col` (1-based, after the label) of the first row of a table of the `pobrs` report.
+# Cell `col` (1-based, after the game label), optionally matching a workload in column 1.
 pobrs_cell() {
-  awk -F'|' -v heading="$2" -v col="$3" '
+  awk -F'|' -v heading="$2" -v col="$3" -v workload="${4:-}" '
     /^## / { in_section = index($0, heading) > 0; next }
-    in_section && /^\| PoE/ {
+    in_section && /^\| PoE/ && (workload == "" || $3 == " " workload " ") {
       cell = $(col + 2)
       gsub(/^ +| +$/, "", cell)
       print cell
@@ -168,8 +168,34 @@ run_pobrs() {
     ln -s "$CORPUS/$game/builds/$id.xml" "$corpus/$game/builds/$id.xml"
   done
   /usr/bin/time -l "$REPO_ROOT/target/release/pob-parity" bench --corpus "$corpus" --data "$DATA" \
-    --game "$game" --iterations "$ITERATIONS" --sweep-nodes "$SWEEP_NODES" \
+    --game "$game" --iterations "$ITERATIONS" --sweep-nodes "$SWEEP_NODES" --interactive \
     >"$WORK/pobrs-$game.md" 2>"$WORK/pobrs-$game.time"
+}
+
+same_value() {
+  if [[ -z "$2" || "$2" != "$3" ]]; then
+    printf 'ERROR: %s differs (LuaJIT %s, pobrs %s)\n' "$1" "$2" "$3" >&2
+    return 1
+  fi
+}
+
+check_comparison() {
+  local game="$1" jewel prefix
+  same_value "$game build count" "$(num "$(lua_val "$game" builds)" 0)" \
+    "$(pobrs_cell "$game" "Batch throughput" 1)"
+  same_value "$game interactive build" "$(lua_val "$game" interactive_build)" \
+    "$(pobrs_cell "$game" "Interactive workloads" 2 "Node power heatmap")"
+  if [[ "$game" == poe1 ]]; then
+    same_value "timeless socket" "$(num "$(lua_val "$game" timeless_socket)" 0)" \
+      "$(pobrs_cell "$game" "Timeless seed finder" 2 "Lethal Pride cold")"
+    for jewel in "Lethal Pride" "Glorious Vanity"; do
+      if [[ "$jewel" == "Lethal Pride" ]]; then prefix=timeless_lp; else prefix=timeless_gv; fi
+      same_value "$jewel seeds" "$(num "$(lua_val "$game" "${prefix}_seeds")" 0)" \
+        "$(pobrs_cell "$game" "Timeless seed finder" 4 "$jewel cold")"
+      same_value "$jewel filter" "$(printf '`%s`' "$(lua_val "$game" "${prefix}_mod")")" \
+        "$(pobrs_cell "$game" "Timeless seed finder" 3 "$jewel cold")"
+    done
+  fi
 }
 
 stat_row() {
@@ -189,33 +215,26 @@ pobrs_stat_row() {
     "${cells[@]}"
 }
 
-report_game() {
+report_core() {
   local game="$1" commit="$2" label rss_lua rss_pobrs
   label="$(awk -v g="$game" 'BEGIN { print (g == "poe1") ? "PoE 1" : "PoE 2" }')"
   rss_lua="$(awk -v kb="$(lua_val "$game" peak_rss_kb)" 'BEGIN { print kb / 1024 }')"
   rss_pobrs="$(awk '/maximum resident set size/ { print $1 / 1048576 }' "$WORK/pobrs-$game.time")"
-  local startup_lua startup_pobrs batch_lua batch_pobrs sweep_lua sweep_pobrs
+  local startup_lua startup_pobrs batch_lua batch_pobrs
   startup_lua="$(lua_val "$game" startup_ms)"
   startup_pobrs="$(pobrs_cell "$game" "Cold data load" 4)"
   batch_lua="$(awk -v n="$(lua_val "$game" builds)" -v ms="$(lua_val "$game" pass_ms)" \
     'BEGIN { print n * 1000 / ms }')"
   batch_pobrs="$(pobrs_cell "$game" "Batch throughput" 3)"
-  sweep_lua="$(awk -v n="$(lua_val "$game" sweep_nodes)" -v ms="$(lua_val "$game" sweep_ms)" \
-    'BEGIN { print ms / n }')"
-  sweep_pobrs="$(pobrs_cell "$game" "preview sweep" 4)"
-
-  printf '\n## %s\n\nUpstream commit `%s`. Builds measured: LuaJIT %s, pobrs %s. Sweep build: `%s` (LuaJIT), `%s` (pobrs).\n' \
-    "$label" "${commit:0:12}" "$(num "$(lua_val "$game" builds)" 0)" \
-    "$(pobrs_cell "$game" "Batch throughput" 1)" "$(lua_val "$game" sweep_build)" \
-    "$(pobrs_cell "$game" "preview sweep" 1)"
+  printf '\n## %s\n\nUpstream commit `%s`. Builds measured: %s. Interactive build: `%s`.\n\n### Core engine\n' \
+    "$label" "${commit:0:12}" "$(pobrs_cell "$game" "Batch throughput" 1)" \
+    "$(lua_val "$game" interactive_build)"
   printf '\n| Metric | Upstream LuaJIT | pobrs release | pobrs speedup |\n|---|---:|---:|---:|\n'
   printf '| Cold startup / data load (ms) | %s | %s | %s |\n' "$(num "$startup_lua")" \
     "$startup_pobrs" "$(ratio "$startup_lua" "$startup_pobrs")"
   printf '| Batch throughput (builds/s) | %s | %s | %s |\n' "$(num "$batch_lua" 1)" \
     "$batch_pobrs" "$(ratio "$batch_pobrs" "$batch_lua")"
-  printf '| Passive node sweep (ms/node) | %s | %s | %s |\n' "$(num "$sweep_lua")" \
-    "$sweep_pobrs" "$(ratio "$sweep_lua" "$sweep_pobrs")"
-  printf '| Peak RSS (MiB) | %s | %s | %s |\n' "$(num "$rss_lua" 1)" "$(num "$rss_pobrs" 1)" \
+  printf '| Full-suite peak RSS (MiB) | %s | %s | %s |\n' "$(num "$rss_lua" 1)" "$(num "$rss_pobrs" 1)" \
     "$(ratio "$rss_lua" "$rss_pobrs")"
   printf '\n| Single-build recalculation (ms) | Samples | Min | p50 | Mean | p95 | Max |\n'
   printf '|---|---:|---:|---:|---:|---:|---:|\n'
@@ -223,6 +242,70 @@ report_game() {
   stat_row 'LuaJIT `calcs.buildOutput` MAIN (warm, build loaded)' main "$game"
   stat_row 'LuaJIT `calcsTab:BuildOutput()` MAIN + CALCS (warm)' build_output "$game"
   pobrs_stat_row "$game"
+}
+
+unit_rate() {
+  awk -v a="$1" -v b="$2" 'BEGIN { if (b > 0) printf "%.4f", a / b; else print "-" }'
+}
+
+interactive_row() {
+  local label="$1" lua_nodes="$2" lua_ms="$3" rust_nodes="$4" rust_ms="$5" lua_rate rust_rate
+  lua_rate="$(unit_rate "$lua_ms" "$lua_nodes")"
+  rust_rate="$(unit_rate "$rust_ms" "$rust_nodes")"
+  printf '| %s | %s | %s | %s | %s | %s | %s | %s |\n' "$label" \
+    "$(num "$lua_nodes" 0)" "$(num "$lua_ms")" "$lua_rate" "$rust_nodes" "$rust_ms" "$rust_rate" \
+    "$(ratio "$lua_rate" "$rust_rate")"
+}
+
+report_interactive() {
+  local game="$1" heading label prefix
+  printf '\n### Interactive workloads\n\n'
+  printf '| Workload | LuaJIT nodes | LuaJIT ms | LuaJIT ms/node | pobrs nodes | pobrs ms | pobrs ms/node | Per-node speedup |\n'
+  printf '|---|---:|---:|---:|---:|---:|---:|---:|\n'
+  for heading in "Passive node preview sweep" "Desktop hover sweep"; do
+    if [[ "$heading" == "Desktop hover sweep" ]]; then
+      label="Hover sweep"
+    else
+      label="Hover vs full-recalculation sweep"
+    fi
+    interactive_row "$label" "$(lua_val "$game" sweep_nodes)" "$(lua_val "$game" sweep_ms)" \
+      "$(pobrs_cell "$game" "$heading" 2)" "$(pobrs_cell "$game" "$heading" 3)"
+  done
+  for label in "Node power heatmap" "Anoint finder"; do
+    if [[ "$label" == "Node power heatmap" ]]; then prefix=node_power; else prefix=anoint; fi
+    interactive_row "$label" "$(lua_val "$game" "${prefix}_nodes")" "$(lua_val "$game" "${prefix}_ms")" \
+      "$(pobrs_cell "$game" "Interactive workloads" 3 "$label")" \
+      "$(pobrs_cell "$game" "Interactive workloads" 4 "$label")"
+  done
+}
+
+report_timeless() {
+  local game=poe1 jewel prefix pass label suffix seeds lua_ms rust_ms
+  printf '\n#### Timeless Jewel Seed Finder\n\n'
+  printf 'Socket %s. Cold includes LUT load. Warm uses preloaded data.\n\n' \
+    "$(pobrs_cell "$game" "Timeless seed finder" 2 "Lethal Pride cold")"
+  printf '| Search | Seeds per engine | LuaJIT ms | LuaJIT seeds/s | pobrs ms | pobrs seeds/s | Speedup |\n'
+  printf '|---|---:|---:|---:|---:|---:|---:|\n'
+  for jewel in "Lethal Pride" "Glorious Vanity"; do
+    if [[ "$jewel" == "Lethal Pride" ]]; then prefix=timeless_lp; else prefix=timeless_gv; fi
+    for pass in cold warm; do
+      label="$jewel $pass"
+      if [[ "$pass" == cold ]]; then suffix=_cold; else suffix=""; fi
+      seeds="$(pobrs_cell "$game" "Timeless seed finder" 4 "$label")"
+      lua_ms="$(lua_val "$game" "${prefix}${suffix}_ms")"
+      rust_ms="$(pobrs_cell "$game" "Timeless seed finder" 6 "$label")"
+      printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$label" "$seeds" "$(num "$lua_ms")" \
+        "$(num "$(unit_rate "$((seeds * 1000))" "$lua_ms")" 0)" "$rust_ms" \
+        "$(pobrs_cell "$game" "Timeless seed finder" 7 "$label")" "$(ratio "$lua_ms" "$rust_ms")"
+    done
+  done
+  printf '\n'
+  for jewel in "Lethal Pride" "Glorious Vanity"; do
+    if [[ "$jewel" == "Lethal Pride" ]]; then prefix=timeless_lp; else prefix=timeless_gv; fi
+    printf '%s filter `%s` matched %s seeds in LuaJIT and %s in pobrs.\n' "$jewel" \
+      "$(lua_val "$game" "${prefix}_mod")" "$(num "$(lua_val "$game" "${prefix}_matches")" 0)" \
+      "$(pobrs_cell "$game" "Timeless seed finder" 5 "$jewel cold")"
+  done
 }
 
 report_sizes() {
@@ -259,7 +342,12 @@ for game in "${GAMES[@]}"; do
   run_lua "$game" "$repo" "$CORPUS/$game/builds"
   echo "Running pobrs $game ..." >&2
   run_pobrs "$game"
-  REPORT+=$'\n'"$(report_game "$game" "$commit")"
+  check_comparison "$game"
+  REPORT+=$'\n'"$(report_core "$game" "$commit")"
+  REPORT+=$'\n'"$(report_interactive "$game")"
+  if [[ "$game" == poe1 ]]; then
+    REPORT+=$'\n'"$(report_timeless)"
+  fi
 done
 REPORT+=$'\n'"$(report_sizes)"
 printf '%s\n' "$REPORT"

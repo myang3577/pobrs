@@ -194,10 +194,9 @@ emit_summary("build_output", build_output)
 
 -- Preview sweep: the hover preview of PassiveTreeView adds one node to the misc calculator.
 local function sweep()
-	if not heaviest or sweep_limit == 0 then
+	if sweep_limit == 0 then
 		return
 	end
-	load_build(heaviest)
 	local calc_func = build.calcsTab:GetMiscCalculator()
 	local candidates = {}
 	for id, node in pairs(build.spec.nodes) do
@@ -218,7 +217,14 @@ local function sweep()
 	emit("sweep_nodes", done)
 	emit("sweep_ms", now_ms() - start)
 end
+assert(heaviest, "no valid real builds")
+assert(load_build(heaviest), "heaviest build failed to reload")
 sweep()
+emit("interactive_build", heaviest.id)
+dofile("/tools/bench_interactive.lua").run(build, game, now_ms, emit, iterations)
+if game == "poe1" then
+	dofile("/tools/bench_timeless.lua").run(build, now_ms, emit, iterations)
+end
 
 emit("peak_rss_kb", peak_rss_kb())
 io.flush()
