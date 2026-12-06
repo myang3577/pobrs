@@ -431,12 +431,17 @@ impl AppState {
     /// Writes the active build as `PoB` XML with refreshed `<Spec><URL>` links and `<PlayerStat>`
     /// entries. `BuildDocument::parse` reads it back.
     ///
+    /// The stats come from [`Self::evaluate_active_build`], which reuses the last calculation of
+    /// the unchanged build. Without game data, the imported stats stay. When the calculation
+    /// fails, the XML has no `<PlayerStat>` entries.
+    ///
     /// # Errors
     ///
     /// Returns an error if no build is imported.
     pub fn export_build_xml(&self) -> Result<String, AppError> {
         let doc = self.active_build_ref()?;
-        let export_doc = prepared_export_document(doc, self.bundle(doc.game));
+        let export_doc =
+            prepared_export_document(doc, self.bundle(doc.game), self.evaluate_active_build());
         Ok(build_to_xml(&export_doc))
     }
 

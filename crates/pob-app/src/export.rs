@@ -8,10 +8,11 @@ use pob_core::build_xml::{
     SkillSet, TreeSpec,
 };
 use pob_core::tree_url::{TreeUrlError, encode_tree_url_excluding};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::PassiveTreeData;
 
 use crate::element::Element;
-use crate::{GameBundle, UnifiedCalcOutput, evaluate_build};
+use crate::state::is_start_node;
+use crate::{AppError, GameBundle, UnifiedCalcOutput};
 
 /// Standard `PoB` `<PlayerStat>` keys refreshed on XML and share-code export.
 const EXPORT_PLAYER_STATS: &[&str] = &[
@@ -99,12 +100,6 @@ const EXPORT_PLAYER_STATS: &[&str] = &[
     "ActiveMinionLimit",
 ];
 
-/// Returns whether `id` is a class or ascendancy start node in `tree`.
-pub(crate) fn is_start_node(tree: &PassiveTreeData, id: u32) -> bool {
-    tree.node(id)
-        .is_some_and(|node| matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart))
-}
-
 /// Encodes `spec` into an official passive tree URL, omitting start nodes when `tree` is loaded.
 pub(crate) fn encode_spec_url(
     game: Game,
@@ -137,9 +132,14 @@ fn export_player_stats(output: &UnifiedCalcOutput) -> BTreeMap<String, String> {
 
 /// Returns a cloned build document with refreshed `<Spec><URL>` links and `<Build><PlayerStat>`
 /// values for export.
+///
+/// `evaluation` is the calculation of `doc`: `Ok(None)` when its game data is not loaded, which
+/// keeps the imported `<PlayerStat>` values. A failed calculation clears them, so that stale
+/// values are not exported as current.
 pub(crate) fn prepared_export_document(
     doc: &BuildDocument,
     bundle: Option<&GameBundle>,
+    evaluation: Result<Option<UnifiedCalcOutput>, AppError>,
 ) -> BuildDocument {
     let mut export_doc = doc.clone();
     for spec in &mut export_doc.specs {
@@ -148,10 +148,10 @@ pub(crate) fn prepared_export_document(
             spec.url = Some(url);
         }
     }
-    if let Some(bundle) = bundle
-        && let Ok(output) = evaluate_build(&export_doc, bundle)
-    {
-        export_doc.meta.player_stats = export_player_stats(&output);
+    match evaluation {
+        Ok(Some(output)) => export_doc.meta.player_stats = export_player_stats(&output),
+        Ok(None) => {}
+        Err(_) => export_doc.meta.player_stats.clear(),
     }
     export_doc
 }

@@ -66,7 +66,7 @@ pub struct DecodedTreeUrl {
     pub class_id: u8,
     /// Primary ascendancy class ID (`0..=3`).
     pub ascend_class_id: u8,
-    /// Secondary ascendancy class ID (`0..=63`).
+    /// Secondary ascendancy class ID (`0..=63`). Upstream reads only 2 bits (`0..=3`).
     pub secondary_ascend_class_id: u8,
     /// Allocated regular passive node IDs (`< 65_536`).
     pub nodes: Vec<u32>,
@@ -74,20 +74,6 @@ pub struct DecodedTreeUrl {
     pub cluster_nodes: Vec<u32>,
     /// Selected mastery effects as `(node_id, effect_id)` pairs.
     pub mastery_effects: Vec<(u32, u32)>,
-}
-
-impl DecodedTreeUrl {
-    /// Returns all allocated regular and cluster node IDs with duplicates removed in order.
-    #[must_use]
-    pub fn all_nodes(&self) -> Vec<u32> {
-        let mut seen = BTreeSet::new();
-        self.nodes
-            .iter()
-            .chain(self.cluster_nodes.iter())
-            .copied()
-            .filter(|id| seen.insert(*id))
-            .collect()
-    }
 }
 
 /// Error returned when encoding or decoding an official passive tree URL.
@@ -195,27 +181,14 @@ fn decode_payload_bytes(payload: &str) -> Result<Vec<u8>, TreeUrlError> {
         .map_err(TreeUrlError::InvalidBase64)
 }
 
-/// Reads a big-endian `u16` slice into `u32` IDs, adding `offset` to each entry.
-fn read_u16_ids(
-    slice: &[u8],
-    offset: u32,
-    section: &'static str,
-    total_len: usize,
-) -> Result<Vec<u32>, TreeUrlError> {
-    if !slice.len().is_multiple_of(2) {
-        return Err(TreeUrlError::Truncated {
-            section,
-            expected: total_len + 1,
-            actual: total_len,
-        });
-    }
+/// Reads a big-endian `u16` slice into `u32` IDs, adding `offset` to each entry. A trailing odd
+/// byte is ignored, as upstream `AllocateDecodedNodes` does (`for i = 1, #nodes - 1, 2`).
+fn read_u16_ids(slice: &[u8], offset: u32) -> Vec<u32> {
     let (chunks, _) = slice.as_chunks::<2>();
-    let mut ids = Vec::with_capacity(chunks.len());
-    for &chunk in chunks {
-        let raw = u16::from_be_bytes(chunk);
-        ids.push(u32::from(raw) + offset);
-    }
-    Ok(ids)
+    chunks
+        .iter()
+        .map(|&chunk| u32::from(u16::from_be_bytes(chunk)) + offset)
+        .collect()
 }
 
 /// Reads a `u8`-counted big-endian `u16` section starting at `cursor`.
@@ -238,8 +211,7 @@ fn read_counted_u16_section(
         expected: end,
         actual: bytes.len(),
     })?;
-    let ids = read_u16_ids(slice, offset, body_section, bytes.len())?;
-    Ok((ids, end))
+    Ok((read_u16_ids(slice, offset), end))
 }
 
 /// Reads the version 6 mastery section: `u8` count followed by `(effect_id: u16, node_id: u16)`
@@ -291,6 +263,9 @@ pub fn decode_tree_url(game: Game, url: &str) -> Result<DecodedTreeUrl, TreeUrlE
         return Err(TreeUrlError::UnsupportedVersion(version));
     }
     let class_id = bytes[4];
+    // Upstream decodes the secondary ID as `rshift(band(b, 12), 2)` (2 bits), but its `EncodeURL`
+    // writes `secondary << 2` without a mask, and `3_30` has more than 3 bloodlines. All 6 upper
+    // bits are read so that IDs above 3 round-trip.
     let (ascend_class_id, secondary_ascend_class_id) = if version >= 4 {
         (bytes[5] & 0b0011, bytes[5] >> 2)
     } else {
@@ -299,7 +274,7 @@ pub fn decode_tree_url(game: Game, url: &str) -> Result<DecodedTreeUrl, TreeUrlE
 
     let (nodes, cluster_nodes, mastery_effects) = match version {
         0..=3 => {
-            let nodes = read_u16_ids(&bytes[6..], 0, "nodes", bytes.len())?;
+            let nodes = read_u16_ids(&bytes[6..], 0);
             (nodes, Vec::new(), Vec::new())
         }
         4 => {
@@ -310,7 +285,7 @@ pub fn decode_tree_url(game: Game, url: &str) -> Result<DecodedTreeUrl, TreeUrlE
                     actual: bytes.len(),
                 });
             }
-            let nodes = read_u16_ids(&bytes[7..], 0, "nodes", bytes.len())?;
+            let nodes = read_u16_ids(&bytes[7..], 0);
             (nodes, Vec::new(), Vec::new())
         }
         5 => {

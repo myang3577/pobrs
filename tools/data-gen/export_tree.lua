@@ -296,6 +296,26 @@ local function encode_class(key, class, start_by_index, start_by_name)
 	)
 end
 
+-- PoE 1 bloodlines. The URL secondary ascendancy ID is the Lua key. Bloodline nodes name the
+-- upstream `id` in `ascendancyName`.
+local function encode_alternate_ascendancy(key, asc, graph_nodes)
+	local start
+	for _, id in ipairs(sorted_ids(graph_nodes)) do
+		local node = graph_nodes[id]
+		if node.isAscendancyStart and node.ascendancyName == asc.id then
+			start = id
+			break
+		end
+	end
+	return string.format(
+		'{"id":%s,"upstream_id":%s,"name":%s,"start_node":%s}',
+		num(key),
+		str(asc.id),
+		str(asc.name),
+		opt_num(start)
+	)
+end
+
 local function encode_group(id, group, graph_nodes)
 	local members = {}
 	for _, raw_id in ipairs(group.nodes or {}) do
@@ -349,6 +369,13 @@ write_section(file, "classes", sorted_ids(data.classes), data.classes, function(
 	return encode_class(key, class, start_by_index, start_by_name)
 end)
 file:write(",\n")
+if data.alternate_ascendancies ~= nil then
+	local alternates = data.alternate_ascendancies
+	write_section(file, "alternate_ascendancies", sorted_ids(alternates), alternates, function(key, asc)
+		return encode_alternate_ascendancy(key, asc, graph_nodes)
+	end)
+	file:write(",\n")
+end
 write_section(file, "groups", sorted_ids(data.groups), data.groups, function(id, group)
 	return encode_group(id, group, graph_nodes)
 end)

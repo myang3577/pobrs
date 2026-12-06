@@ -44,7 +44,7 @@ impl fmt::Display for AppError {
         match self {
             Self::ShareCode(err) => write!(f, "invalid share code: {err}"),
             Self::BuildXml(err) => write!(f, "invalid build XML: {err}"),
-            Self::TreeUrl(err) => write!(f, "invalid passive tree URL: {err}"),
+            Self::TreeUrl(err) => write!(f, "passive tree URL: {err}"),
             Self::Bundle(message) => write!(f, "cannot load game data: {message}"),
             Self::BundleNotLoaded(game) => write!(f, "no game data loaded for {game}"),
             Self::GameMismatch { build, bundle } => {

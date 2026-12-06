@@ -59,7 +59,8 @@ fn validate_selection(doc: &BuildDocument, selection: LoadoutSelection) -> Resul
 }
 
 impl AppState {
-    /// Calculates the active build. `None` when the game data of the build is not loaded.
+    /// Calculates the active build without the stored calculation, for use inside an edit.
+    /// `None` when the game data of the build is not loaded.
     fn evaluate_active(&self) -> Result<Option<UnifiedCalcOutput>, AppError> {
         let doc = self.active_build_ref()?;
         self.bundle(doc.game)
@@ -82,7 +83,7 @@ impl AppState {
         let doc = self.active_build_ref()?;
         validate_selection(doc, selection)?;
         let spec_changed = selection.tree_spec.is_some_and(|id| id != doc.active_spec);
-        self.recorded(|state| {
+        let output = self.recorded(|state| {
             let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
             doc.active_spec = selection.tree_spec.unwrap_or(doc.active_spec);
             doc.active_item_set = selection.item_set.unwrap_or(doc.active_item_set);
@@ -94,7 +95,11 @@ impl AppState {
                 *summary = BuildSummary::from_document(doc);
             }
             state.evaluate_active()
-        })
+        })?;
+        if let Some(output) = &output {
+            self.store_active_output(output);
+        }
+        Ok(output)
     }
 
     /// Compares two tree specs of the active build by their 1-based positions.

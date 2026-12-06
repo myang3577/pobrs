@@ -30,10 +30,6 @@ fn round_trips_poe1_v6_with_nodes_clusters_and_masteries() -> TestResult {
     assert_eq!(decoded.cluster_nodes, vec![65_538, 65_552]);
     // Mastery 999 is not allocated in `nodes`, so only allocated mastery 55_348 is emitted.
     assert_eq!(decoded.mastery_effects, vec![(55_348, 39_154)]);
-    assert_eq!(
-        decoded.all_nodes(),
-        vec![1_461, 26_725, 55_348, 65_538, 65_552]
-    );
     Ok(())
 }
 
@@ -195,6 +191,34 @@ fn caps_regular_nodes_at_255_and_skips_unencodable_ids() -> TestResult {
     assert_eq!(decoded.nodes.first(), Some(&1));
     assert_eq!(decoded.nodes.last(), Some(&255));
     assert_eq!(decoded.cluster_nodes, [] as [u32; 0]);
+    Ok(())
+}
+
+#[test]
+fn ignores_trailing_odd_byte_in_legacy_node_lists() -> TestResult {
+    // Upstream `AllocateDecodedNodes` reads pairs up to `#nodes - 1` and drops the last odd byte.
+    let v3 = decode_tree_url(
+        Game::Poe1,
+        &URL_SAFE.encode([0, 0, 0, 3, 4, 1, 0x01, 0x02, 0x10]),
+    )?;
+    assert_eq!(v3.nodes, vec![0x0102]);
+    let v4 = decode_tree_url(
+        Game::Poe1,
+        &URL_SAFE.encode([0, 0, 0, 4, 3, 0, 0, 0x00, 0x2A, 7]),
+    )?;
+    assert_eq!(v4.nodes, vec![42]);
+    let v4_single = decode_tree_url(Game::Poe1, &URL_SAFE.encode([0, 0, 0, 4, 3, 0, 0, 9]))?;
+    assert_eq!(v4_single.nodes, [] as [u32; 0]);
+    Ok(())
+}
+
+#[test]
+fn decodes_secondary_ascendancy_ids_above_upstream_two_bit_mask() -> TestResult {
+    // Intentional divergence: upstream masks with `band(b, 12)`, so ID 5 would read back as 1.
+    let bytes = [0, 0, 0, 6, 1, (5 << 2) | 2, 0, 0, 0];
+    let decoded = decode_tree_url(Game::Poe1, &URL_SAFE.encode(bytes))?;
+    assert_eq!(decoded.ascend_class_id, 2);
+    assert_eq!(decoded.secondary_ascend_class_id, 5);
     Ok(())
 }
 
