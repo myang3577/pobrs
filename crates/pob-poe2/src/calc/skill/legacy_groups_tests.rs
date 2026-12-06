@@ -248,6 +248,31 @@ fn calcs_target_on_the_granted_group_selects_its_skill_on_the_legacy_group() -> 
 }
 
 #[test]
+fn calcs_target_turns_on_a_disabled_non_first_legacy_gem() -> Result<(), String> {
+    // The legacy group has a disabled copy of GrantedExtra, which the merge does not enable.
+    let xml = SELECTION_BUILD.replacen(
+        r#"<Gem skillId="LegacyExtra" nameSpec="Legacy Extra" level="14"/>"#,
+        r#"<Gem skillId="LegacyExtra" nameSpec="Legacy Extra" level="14"/>
+      <Gem skillId="GrantedExtra" nameSpec="Granted Extra" level="14" enabled="false"/>"#,
+        1,
+    );
+    let kept = adopt(&xml, false)?;
+    let group = &kept.skill_sets[0].groups[0];
+    assert_eq!(group.gems.len(), 3);
+    assert_eq!(group.gems[2].skill_id.as_deref(), Some("GrantedExtra"));
+    assert!(!group.gems[2].enabled);
+    assert_eq!(group.main_active_skill, 2);
+
+    let targeted = adopt(&xml, true)?;
+    let group = &targeted.skill_sets[0].groups[0];
+    assert_eq!(group.gems.len(), 3);
+    assert!(group.gems[2].enabled);
+    assert_eq!(group.gems[2].skill_part, Some(2));
+    assert_eq!(group.main_active_skill, 3);
+    Ok(())
+}
+
+#[test]
 fn granted_gem_matches_by_gem_id_skill_id_or_name_like_upstream() -> Result<(), String> {
     // The legacy copy of GrantedExtra has the gem ID only, and the granted gem has both IDs.
     let mixed = SELECTION_BUILD

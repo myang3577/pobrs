@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use pob_core::Game;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAlternateAscendancy};
 
 /// Class start 1 links to 2, and 3 links to 2. Nodes 10 and 11 form a disconnected island.
 const FIXTURE: &str = r#"{
@@ -107,6 +107,46 @@ fn recipe_defaults_to_empty_and_round_trips() -> Result<(), String> {
         serde_json::json!(["AmberOil", "VerdantOil", "AzureOil"])
     );
     assert!(json[2].get("recipe").is_none());
+    Ok(())
+}
+
+#[test]
+fn alternate_ascendancies_default_to_empty_and_round_trip() -> Result<(), String> {
+    let base = load(FIXTURE)?;
+    assert_eq!(
+        base.alternate_ascendancies,
+        Vec::<TreeAlternateAscendancy>::new()
+    );
+    assert!(base.alternate_ascendancy(5).is_none());
+    let json = serde_json::to_value(&base).map_err(|err| err.to_string())?;
+    assert!(json.get("alternate_ascendancies").is_none());
+
+    // Same shape as `tools/data-gen/export_tree.lua`; a bloodline can lack a start node.
+    let mut raw: serde_json::Value = serde_json::from_str(FIXTURE).map_err(|e| e.to_string())?;
+    raw["alternate_ascendancies"] = serde_json::json!([
+        {"id": 5, "upstream_id": "Oshabi", "name": "Oshabi Bloodline", "start_node": 11},
+        {"id": 7, "upstream_id": "Farrul", "name": "Farrul Bloodline", "start_node": null}
+    ]);
+    let tree: PassiveTreeData = serde_json::from_value(raw).map_err(|e| e.to_string())?;
+    assert_eq!(
+        tree.alternate_ascendancy(5),
+        Some(&TreeAlternateAscendancy {
+            id: 5,
+            upstream_id: "Oshabi".to_owned(),
+            name: "Oshabi Bloodline".to_owned(),
+            start_node: Some(11),
+        })
+    );
+    assert_eq!(
+        tree.alternate_ascendancy(7).map(|asc| asc.start_node),
+        Some(None)
+    );
+    assert!(tree.alternate_ascendancy(6).is_none());
+
+    let json = serde_json::to_value(&tree).map_err(|err| err.to_string())?;
+    assert_eq!(json["alternate_ascendancies"][0]["upstream_id"], "Oshabi");
+    let reloaded: PassiveTreeData = serde_json::from_value(json).map_err(|e| e.to_string())?;
+    assert_eq!(reloaded, tree);
     Ok(())
 }
 

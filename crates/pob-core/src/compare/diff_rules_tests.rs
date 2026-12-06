@@ -2,7 +2,9 @@
 
 use super::tests::{BASE_XML, config_rows, parse, spec};
 use super::*;
-use crate::build_xml::{BuildDocument, BuildXmlError, ConfigInput, GemSpec, SlotAssignment};
+use crate::build_xml::{
+    BuildDocument, BuildXmlError, ConfigInput, GemSpec, SkillGroup, SlotAssignment,
+};
 
 fn text_input(name: &str, value: &str) -> ConfigInput {
     ConfigInput::Text {
@@ -140,19 +142,36 @@ fn duplicate_named_gems_pair_exact_matches_first() -> Result<(), BuildXmlError> 
 }
 
 #[test]
-fn reordering_distinct_gems_emits_no_skill_group_diff() -> Result<(), BuildXmlError> {
+fn skill_group_diff_ignores_label_and_gem_order_but_keeps_settings() -> Result<(), BuildXmlError> {
     let base = parse(BASE_XML)?;
-    let mut target = base.clone();
-    target.skill_sets[0].groups[0].gems.reverse();
-    assert_eq!(compare_builds(&base, &target, None, None).skills, []);
+    let mut reordered = base.clone();
+    reordered.skill_sets[0].groups[0].gems.reverse();
+    assert_eq!(compare_builds(&base, &reordered, None, None).skills, []);
 
-    target.skill_sets[0].groups[0].label = Some("Renamed".to_owned());
-    assert_eq!(compare_builds(&base, &target, None, None).skills, []);
+    reordered.skill_sets[0].groups[0].label = Some("Renamed".to_owned());
+    assert_eq!(compare_builds(&base, &reordered, None, None).skills, []);
 
-    target.skill_sets[0].groups[0].enabled = false;
-    let diff = compare_builds(&base, &target, None, None);
-    assert_eq!(diff.skills.len(), 1);
-    assert_eq!(diff.skills[0].kind, DiffKind::Changed);
+    // Every other group field affects calculations, so it keeps a `Changed` row.
+    let edits: [fn(&mut SkillGroup); 6] = [
+        |group| group.enabled = false,
+        |group| group.imbued_support = Some("Added Fire Damage".to_owned()),
+        |group| group.slot = Some("Weapon 1 Swap".to_owned()),
+        |group| group.main_active_skill += 1,
+        |group| group.group_count = Some(3),
+        |group| group.source = Some("Item:10:Skull Call".to_owned()),
+    ];
+    for edit in edits {
+        let mut target = reordered.clone();
+        edit(&mut target.skill_sets[0].groups[0]);
+        let diff = compare_builds(&base, &target, None, None);
+        assert_eq!(diff.skills.len(), 1);
+        assert_eq!(diff.skills[0].kind, DiffKind::Changed);
+        assert_eq!(diff.skills[0].gem_diffs, []);
+    }
+
+    let mut disabled = reordered;
+    disabled.skill_sets[0].groups[0].enabled = false;
+    let diff = compare_builds(&base, &disabled, None, None);
     assert_eq!(
         (diff.skills[0].base_enabled, diff.skills[0].target_enabled),
         (Some(true), Some(false))
