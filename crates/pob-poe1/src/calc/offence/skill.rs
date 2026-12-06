@@ -165,6 +165,7 @@ fn build_active_skill<'a>(
             skill_part: gems::gem_skill_part(skill, spec),
             skill_mine_count: spec.skill_mine_count,
             skill_stage_count: spec.skill_stage_count,
+            skill_minion_item_set: spec.skill_minion_item_set,
         },
         supports,
     };
@@ -236,6 +237,7 @@ impl<'a> MainSkill<'a> {
                 skill_part: None,
                 skill_mine_count: None,
                 skill_stage_count: None,
+                skill_minion_item_set: None,
             },
             supports,
         };

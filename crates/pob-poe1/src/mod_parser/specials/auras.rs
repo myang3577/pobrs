@@ -1,6 +1,6 @@
 //! Whole-line specials for aura effects, reservation, and Consecrated Ground.
 
-use pob_core::mod_db::{Mod, ModTag, ModType, SkillNameTag};
+use pob_core::mod_db::{Mod, ModTag, ModType, PerStatTag, SkillNameTag};
 
 use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
@@ -91,5 +91,57 @@ pub(in crate::mod_parser) const AURA_SPECIALS: &[(&str, Build)] = &[
     (
         "consecrated ground created during effect applies #% increased damage taken to enemies",
         |c| consecrated_ground_damage_taken(c, vec![ModTag::condition("UsingFlask")]),
+    ),
+    (
+        "#% of damage from hits is taken from your sentinel of radiance's life before you",
+        |c| {
+            vec![Mod::number(
+                "takenFromRadianceSentinelBeforeYou",
+                ModType::Base,
+                num(c),
+            )]
+        },
+    ),
+    (
+        "#% of damage from hits is taken from your spectres' life before you",
+        |c| {
+            vec![Mod::number(
+                "takenFromSpectresBeforeYou",
+                ModType::Base,
+                num(c),
+            )]
+        },
+    ),
+    (
+        "#% of damage from hits is taken from your raised spectres' life before you",
+        |c| {
+            vec![Mod::number(
+                "takenFromSpectresBeforeYou",
+                ModType::Base,
+                num(c),
+            )]
+        },
+    ),
+    (
+        "#% of damage from hits is taken from your nearest totem's life before you",
+        |c| {
+            vec![
+                Mod::number("takenFromTotemsBeforeYou", ModType::Base, num(c))
+                    .with_tag(ModTag::condition("HaveTotem")),
+            ]
+        },
+    ),
+    (
+        "#% of damage from hits is taken from void spawns' life before you per void spawn",
+        |c| {
+            vec![
+                Mod::number("takenFromVoidSpawnBeforeYou", ModType::Base, num(c)).with_tag(
+                    ModTag::PerStat(PerStatTag {
+                        stat: "ActiveVoidSpawnLimit".to_owned(),
+                        ..PerStatTag::default()
+                    }),
+                ),
+            ]
+        },
     ),
 ];

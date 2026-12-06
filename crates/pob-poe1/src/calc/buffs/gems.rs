@@ -7,6 +7,8 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 
+pub(in crate::calc) mod ally_life;
+pub(in crate::calc) mod ally_pools;
 pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
 mod properties;
@@ -35,6 +37,7 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) skill_part: Option<u32>,
     pub(in crate::calc) skill_mine_count: Option<u32>,
     pub(in crate::calc) skill_stage_count: Option<u32>,
+    pub(in crate::calc) skill_minion_item_set: Option<u32>,
 }
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
@@ -340,6 +343,7 @@ fn collect_group<'a>(
                 skill_part: gem_skill_part(skill, spec),
                 skill_mine_count: spec.skill_mine_count,
                 skill_stage_count: spec.skill_stage_count,
+                skill_minion_item_set: spec.skill_minion_item_set,
             });
         }
     }

@@ -307,6 +307,19 @@ pub(super) fn wrap_aura_mod(
     m
 }
 
+/// Sets `actor = "enemy"` on a tag that carries an actor field (`ModParser.lua:7113-7116`).
+fn set_tag_actor_enemy(tag: &mut ModTag) {
+    let enemy = || Some("enemy".to_owned());
+    match tag {
+        ModTag::ActorCondition { actor, .. } => *actor = enemy(),
+        ModTag::Multiplier(t) => t.actor = enemy(),
+        ModTag::PerStat(t) => t.actor = enemy(),
+        ModTag::PercentStat(t) => t.actor = enemy(),
+        ModTag::MultiplierThreshold(t) => t.actor = enemy(),
+        _ => {}
+    }
+}
+
 fn build(parts: &Parts) -> Vec<Mod> {
     let mod_type = parts.mod_type.unwrap_or(ModType::Base);
     let mut mods = Vec::new();
@@ -342,6 +355,27 @@ fn build(parts: &Parts) -> Vec<Mod> {
                 AuraWrap::EnemyModifier => {
                     m.tags = [parts.name_tags.clone(), outer_tags].concat();
                     mods.push(wrap_aura_mod(m, "EnemyModifier", false, Vec::new()));
+                }
+                AuraWrap::EnemyModifierActorEnemy => {
+                    m.tags = [parts.name_tags.clone(), outer_tags].concat();
+                    if let Some(first) = m.tags.first_mut() {
+                        set_tag_actor_enemy(first);
+                    }
+                    mods.push(wrap_aura_mod(m, "EnemyModifier", false, Vec::new()));
+                }
+                AuraWrap::MinionModifier => {
+                    m.tags = [
+                        parts.name_tags.clone(),
+                        parts.flag_tags.clone(),
+                        parts.scan_tags.clone(),
+                    ]
+                    .concat();
+                    mods.push(wrap_aura_mod(
+                        m,
+                        "MinionModifier",
+                        false,
+                        parts.pre_tags.clone(),
+                    ));
                 }
                 AuraWrap::SocketedSkill => {
                     m.tags = [parts.name_tags.clone(), outer_tags].concat();

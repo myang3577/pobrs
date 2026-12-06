@@ -21,6 +21,7 @@ mod calc {
         pub(super) mod tinctures;
     }
     mod defence {
+        mod ally_pools;
         mod block;
         mod boss_skills;
         mod damage_taken;

@@ -270,7 +270,8 @@ fn list_entry_value(
     value: f64,
 ) -> Option<ModValue> {
     if let Some(inner) = obj.get("mod") {
-        return nested_mod_entry(inner, value);
+        let minion_type = obj.get("type").and_then(|v| v.as_str());
+        return nested_mod_entry(inner, value, minion_type);
     }
     let mut entry = BTreeMap::new();
     for (k, v) in obj {
@@ -291,16 +292,35 @@ fn list_entry_value(
 
 /// Decodes a `{"mod": {...}}` `LIST` entry (`MinionModifier`, `EnemyModifier`, ...). The inner
 /// modifier is stored as JSON text next to its scaled value.
-fn nested_mod_entry(inner: &serde_json::Value, value: f64) -> Option<ModValue> {
+fn nested_mod_entry(
+    inner: &serde_json::Value,
+    value: f64,
+    minion_type: Option<&str>,
+) -> Option<ModValue> {
     let template: StatModTemplate = serde_json::from_value(inner.clone()).ok()?;
     let (nested, _) = template_mod(&template, value)?;
-    Some(ModValue::ListEntry(BTreeMap::from([
+    let mut map = BTreeMap::from([
         (
             "mod".to_owned(),
             ModValue::Text(serde_json::to_string(&nested).ok()?),
         ),
         ("value".to_owned(), nested.value),
-    ])))
+    ]);
+    if let Some(kind) = minion_type {
+        map.insert("type".to_owned(), ModValue::Text(kind.to_owned()));
+    }
+    Some(ModValue::ListEntry(map))
+}
+
+/// Converts static `StatModTemplate` entries (such as a minion's innate `mod_list`).
+pub(in crate::calc) fn convert_static_mods(
+    templates: &[StatModTemplate],
+    source: &str,
+) -> Vec<Mod> {
+    templates
+        .iter()
+        .filter_map(|t| template_mod(t, 0.0).map(|(m, _)| m.with_source(source)))
+        .collect()
 }
 
 fn apply_template_tag(m: &mut Mod, tag: &StatTag) -> Option<()> {

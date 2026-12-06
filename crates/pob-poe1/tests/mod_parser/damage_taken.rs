@@ -435,6 +435,20 @@ fn melee_skills_pre_flag_and_warcry_buff_effect_parse_cleanly() {
     assert_eq!(warcry.keyword_flags, KeywordFlags::WARCRY);
 }
 
+fn unwrap_enemy_mod(outer: &Mod) -> Result<Mod, Box<dyn std::error::Error>> {
+    assert_eq!(
+        (outer.name.as_str(), outer.mod_type),
+        ("EnemyModifier", List)
+    );
+    let ModValue::ListEntry(entry) = &outer.value else {
+        return Err("expected enemy modifier entry".into());
+    };
+    let Some(ModValue::Text(raw)) = entry.get("mod") else {
+        return Err("expected wrapped modifier".into());
+    };
+    Ok(serde_json::from_str(raw)?)
+}
+
 #[test]
 fn against_you_wraps_added_attack_damage_as_enemy_modifiers()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -445,21 +459,21 @@ fn against_you_wraps_added_attack_damage_as_enemy_modifiers()
         .iter()
         .zip([("PhysicalMin", 3.0), ("PhysicalMax", 9.0)])
     {
-        assert_eq!(
-            (outer.name.as_str(), outer.mod_type),
-            ("EnemyModifier", List)
-        );
-        let ModValue::ListEntry(entry) = &outer.value else {
-            return Err("expected enemy modifier entry".into());
-        };
-        let Some(ModValue::Text(raw)) = entry.get("mod") else {
-            return Err("expected wrapped modifier".into());
-        };
-        let inner: Mod = serde_json::from_str(raw)?;
+        let inner = unwrap_enemy_mod(outer)?;
         assert_eq!((inner.name.as_str(), inner.mod_type), (name, Base));
         assert_eq!(inner.value.as_number(), Some(value));
         assert_eq!(inner.keyword_flags, KeywordFlags::ATTACK);
     }
+    let tagged = crate::support::single("10% increased Damage per Power Charge against you");
+    let inner = unwrap_enemy_mod(&tagged)?;
+    assert_eq!(
+        inner.tags,
+        vec![ModTag::Multiplier(MultiplierTag {
+            var: "PowerCharge".to_owned(),
+            actor: Some("enemy".to_owned()),
+            ..MultiplierTag::default()
+        })]
+    );
     Ok(())
 }
 
@@ -472,6 +486,9 @@ fn damage_can_ailment_and_enemies_within_metres_rewrite_parse() {
         (cannot.name.as_str(), cannot.mod_type),
         ("ColdCannotChill", Flag)
     );
+    let elem_shock = parse_complete("Your Elemental Damage can Shock");
+    let names: Vec<&str> = elem_shock.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, vec!["ColdCanShock", "FireCanShock"]);
     let wither = crate::support::single(
         "Every second, inflict Withered on Enemies within 6 metres for 15 seconds",
     );

@@ -198,6 +198,11 @@ pub(super) enum AuraWrap {
     ExtraAuraEffect,
     /// `applyToEnemy`: the modifier applies to the enemy (`EnemyModifier`).
     EnemyModifier,
+    /// `applyToEnemy` + `actorEnemy`: applies to the enemy and tags its first inner tag with
+    /// `actor = "enemy"` (`ModParser.lua:7113-7117`).
+    EnemyModifierActorEnemy,
+    /// `addToMinion`: the modifier applies to the player's minions (`MinionModifier`).
+    MinionModifier,
     /// `addToSkill`: the modifier applies to the skills socketed in the item (`ExtraSkillMod`).
     SocketedSkill,
     /// `addToSkill` for socketed gems with a keyword, such as `socketed spells have`.

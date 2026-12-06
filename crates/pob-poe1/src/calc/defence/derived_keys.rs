@@ -188,8 +188,15 @@ fn enemy_crit_chance(env: &Env<'_>, cfg_evade: f64) -> f64 {
     (env.enemy.crit_chance * (1.0 + inc / 100.0) * (1.0 - cfg_evade / 100.0)).clamp(0.0, 100.0)
 }
 
+fn enemy_cfg() -> EvalConfig {
+    EvalConfig {
+        keyword_flags: KeywordFlags::from_bits(!KeywordFlags::MATCH_ALL.bits()),
+        ..EvalConfig::default()
+    }
+}
+
 fn physical_conversion(db: &dyn ModStore, skill_bonus: f64) -> (f64, [f64; 5]) {
-    let cfg = EvalConfig::default();
+    let cfg = enemy_cfg();
     let mut skill = [0.0; 5];
     let mut other = [0.0; 5];
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
@@ -257,10 +264,7 @@ pub(super) fn record_enemy_damage(
 
     let mut enemy_dmg = [0.0; 5];
     let mut total_enemy_in = 0.0;
-    let cfg = EvalConfig {
-        keyword_flags: KeywordFlags::from_bits(!KeywordFlags::MATCH_ALL.bits()),
-        ..EvalConfig::default()
-    };
+    let cfg = enemy_cfg();
     let phys_raw = env.enemy.damage("Physical").unwrap_or(0.0)
         + (env
             .enemy_db
@@ -330,5 +334,16 @@ mod conversion_tests {
         assert!((converted[2] - 0.9).abs() < 1e-9);
         assert!((converted[3] - 0.4).abs() < 1e-9);
         assert!((converted[4] - 0.2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn physical_conversion_matches_keyword_flagged_enemy_mods() {
+        let mut db = ModDB::new();
+        db.add_mod(
+            Mod::number("PhysicalDamageGainAsFire", ModType::Base, 25.0)
+                .with_keyword_flags(super::KeywordFlags::ATTACK),
+        );
+        let (_, converted) = physical_conversion(&db, 1.0);
+        assert!((converted[3] - 0.25).abs() < 1e-9);
     }
 }

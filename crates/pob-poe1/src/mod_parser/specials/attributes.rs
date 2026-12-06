@@ -342,4 +342,7 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
         "each mine applies #% reduced damage dealt to enemies within # metres, up to #%",
         |c| mine_nearby_enemy_mod(c, "Damage", -1.0, 2),
     ),
+    ("strength provides no bonus to maximum life", |_| {
+        vec![Mod::flag("NoStrBonusToLife")]
+    }),
 ];

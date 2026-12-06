@@ -109,22 +109,35 @@ fn slot_item<'a>(doc: &'a BuildDocument, set: &ItemSet, slot: &str) -> Option<&'
     doc.items.iter().find(|item| item.id == assigned.item_id)
 }
 
+/// Collects the item modifiers of the Guardian item set `set_id` (falling back to the first
+/// item set, matching `CalcActiveSkill.lua:779-782`).
+pub(in crate::calc) fn item_set_mods(
+    env: &Env<'_>,
+    set_id: Option<u32>,
+) -> Vec<pob_core::mod_db::Mod> {
+    let Some(set) = item_set(env.doc, set_id) else {
+        return Vec::new();
+    };
+    let options = ParseOptions {
+        bases: gear::item_bases(env.data),
+        ..ParseOptions::default()
+    };
+    let mut out = Vec::new();
+    for slot in GUARDIAN_SLOTS {
+        if let Some(raw) = slot_item(env.doc, set, slot) {
+            let (_, _, mods) = gear::process(slot, raw, env.data, &options);
+            out.extend(mods);
+        }
+    }
+    out
+}
+
 impl Guardian {
     /// Collects the item modifiers of the first enabled Animate Guardian, if the build has one.
     pub(in crate::calc) fn find(env: &Env<'_>) -> Option<Self> {
         let gem = find_gem(env)?;
-        let set = item_set(env.doc, gem.skill_minion_item_set)?;
-        let options = ParseOptions {
-            bases: gear::item_bases(env.data),
-            ..ParseOptions::default()
-        };
         let mut db = ModDB::new();
-        for slot in GUARDIAN_SLOTS {
-            if let Some(raw) = slot_item(env.doc, set, slot) {
-                let (_, _, mods) = gear::process(slot, raw, env.data, &options);
-                db.add_list(&mods);
-            }
-        }
+        db.add_list(&item_set_mods(env, gem.skill_minion_item_set));
         Some(Self { db })
     }
 
