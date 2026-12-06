@@ -7,9 +7,14 @@
 
 use pob_core::build_xml::{BuildDocument, GemSpec, ItemSet, RawItem, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::SkillDef;
 
-use super::{active_skill_set, resolve_gem_skills, slot_in_active_set, use_second_weapon_set};
+use super::buff_effect::skill_type_cfg;
+use super::{
+    active_skill_set, effective_slot, gem_skill_part, group_supports, link_supports,
+    slot_in_active_set, use_second_weapon_set,
+};
+use crate::calc::buffs::auras::skill_disabled;
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
@@ -35,53 +40,60 @@ pub(in crate::calc) struct Guardian {
     db: ModDB<'static>,
 }
 
-fn is_guardian(data: &GameDataBundle, spec: &GemSpec) -> bool {
-    resolve_gem_skills(data, spec)
-        .iter()
-        .any(|(skill, _)| !skill.is_support && GUARDIAN_SKILLS.contains(&skill.id.as_str()))
+/// True when `skill` is a Guardian that `DisableSkill` does not disable
+/// (`activeSkill.skillFlags.disable`).
+fn usable(env: &Env<'_>, group: &SkillGroup, spec: &GemSpec, skill: &SkillDef) -> bool {
+    if !GUARDIAN_SKILLS.contains(&skill.id.as_str()) {
+        return false;
+    }
+    let supports = group_supports(env.doc, env.data, &env.db, group);
+    let types = link_supports(&supports, skill).1;
+    let slot = group.slot.as_deref().map(effective_slot);
+    let cfg = skill_type_cfg(skill, gem_skill_part(skill, spec), &types, slot.as_deref());
+    !skill_disabled(&env.db, &cfg, group.source.is_some(), &types)
 }
 
-/// Finds the first enabled Guardian, or the main skill when it is a Guardian
+/// Finds the main skill when it is a usable Guardian, else the first usable Guardian
 /// (`not guardian or activeSkill == env.player.mainSkill`).
 fn find_gem<'a>(env: &Env<'a>) -> Option<&'a GemSpec> {
     let doc = env.doc;
     let set = active_skill_set(doc)?;
     let use_second = use_second_weapon_set(doc);
-    let guardians = |index: usize| {
-        set.groups[index]
-            .gems
-            .iter()
-            .filter(|spec| spec.enabled && is_guardian(env.data, spec))
-    };
     let main = usize::try_from(doc.meta.main_socket_group)
         .unwrap_or(1)
         .clamp(1, set.groups.len().max(1))
         - 1;
-    // The main group is processed even when it is disabled or in the inactive weapon set
-    // (`CalcSetup.lua:1826,1963`).
-    let processed = |index: usize| {
-        let group = &set.groups[index];
-        index == main || (group.enabled && slot_in_active_set(group.slot.as_deref(), use_second))
-    };
     if let Some(group) = set.groups.get(main)
-        && let Some(spec) = main_guardian(env.data, group)
+        && let Some(spec) = main_guardian(env, group)
     {
         return Some(spec);
     }
-    (0..set.groups.len())
-        .filter(|&index| processed(index))
-        .find_map(|index| guardians(index).next())
+    // The main group is processed even when it is disabled or in the inactive weapon set
+    // (`CalcSetup.lua:1826,1963`).
+    set.groups
+        .iter()
+        .enumerate()
+        .filter(|&(index, group)| {
+            index == main
+                || (group.enabled && slot_in_active_set(group.slot.as_deref(), use_second))
+        })
+        .find_map(|(_, group)| {
+            group_active_skills(env.data, group)
+                .into_iter()
+                .find(|&(spec, skill)| usable(env, group, spec, skill))
+                .map(|(spec, _)| spec)
+        })
 }
 
-/// Returns the selected active skill's gem when that skill is a Guardian.
-fn main_guardian<'a>(data: &'a GameDataBundle, group: &'a SkillGroup) -> Option<&'a GemSpec> {
-    let actives = group_active_skills(data, group);
+/// Returns the selected active skill's gem when that skill is a usable Guardian.
+fn main_guardian<'a>(env: &Env<'a>, group: &'a SkillGroup) -> Option<&'a GemSpec> {
+    let actives = group_active_skills(env.data, group);
     let pick = usize::try_from(group.main_active_skill)
         .unwrap_or(1)
         .clamp(1, actives.len().max(1))
         - 1;
     let &(spec, skill) = actives.get(pick)?;
-    GUARDIAN_SKILLS.contains(&skill.id.as_str()).then_some(spec)
+    usable(env, group, spec, skill).then_some(spec)
 }
 
 /// The item set of the Guardian, or the first item set when none is selected.

@@ -168,27 +168,21 @@ pub(super) fn apply_exposures(env: &mut Env<'_>) {
     }
 }
 
-/// Sets the impale stacks on the enemy to the maximum when the config is blank, and caps them
-/// at the maximum otherwise (`CalcPerform.lua:3483-3491`).
+/// Adds the configured impale stacks on the enemy, capped at the maximum, or the maximum when
+/// the config is blank (`CalcPerform.lua:3483-3491`). The capped value replaces the configured
+/// value, like `ReplaceMod`, so a huge configured count cannot cancel the cap.
 pub(super) fn normalize_impale_stacks(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
-    let name = ["Multiplier:ImpaleStacks"];
     let extra_chance = env
         .db
         .sum(ModType::Base, &["ImpaleAdditionalDurationChance"], &cfg);
     let max = env.db.sum(ModType::Base, &["ImpaleStacksMax"], &cfg) * (1.0 + extra_chance / 100.0);
-    let value = if env.enemy_db.has_mod(ModType::Base, &name, &cfg) {
-        let configured = env.enemy_db.sum(ModType::Base, &name, &cfg);
-        if configured <= max {
-            return;
-        }
-        // `ModDB` cannot replace a modifier, so an offset brings the sum down to the maximum.
-        max - configured
-    } else {
-        max
-    };
+    let stacks = env
+        .config
+        .number("multiplierImpalesOnEnemy")
+        .map_or(max, |configured| configured.min(max));
     env.enemy_db.add_mod(
-        Mod::number(name[0], ModType::Base, value)
+        Mod::number("Multiplier:ImpaleStacks", ModType::Base, stacks)
             .with_source("Config")
             .with_tag(ModTag::condition("Combat")),
     );

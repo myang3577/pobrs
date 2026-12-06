@@ -79,26 +79,15 @@ pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
                 .with_source("EnemyConfig"),
         );
     }
-    for (stacks, name, condition) in [
-        (
-            config.count("multiplierWitheredStackCount"),
-            "Multiplier:WitheredStack",
-            "Effective",
-        ),
-        (
-            config.number("multiplierImpalesOnEnemy"),
-            "Multiplier:ImpaleStacks",
-            "Combat",
-        ),
-    ] {
-        if let Some(stacks) = stacks {
-            enemy_db.add_mod(
-                Mod::number(name, ModType::Base, stacks)
-                    .with_source("Config")
-                    .with_tag(ModTag::condition(condition)),
-            );
-        }
+    if let Some(stacks) = config.count("multiplierWitheredStackCount") {
+        enemy_db.add_mod(
+            Mod::number("Multiplier:WitheredStack", ModType::Base, stacks)
+                .with_source("Config")
+                .with_tag(ModTag::condition("Effective")),
+        );
     }
+    // The buff pass adds `multiplierImpalesOnEnemy` when it knows the cap
+    // (`normalize_impale_stacks`).
     if let Some(seconds) = config.input_number("enemyMultiplierEnemyPresenceSeconds") {
         enemy_db
             .state

@@ -6,7 +6,7 @@ use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants, group_activ
 use serde_json::json;
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill};
-use crate::{TestResult, data, item, tree};
+use crate::{Node, TestResult, data, item, tree};
 
 /// Item set 1 is empty. Item set 2 holds the body armour.
 const BODY_ARMOUR_IN_SECOND_SET: &str =
@@ -41,9 +41,20 @@ fn guardian_build(
     active_set: u32,
     sets: &str,
 ) -> Result<BuildDocument, Box<dyn std::error::Error>> {
+    guardian_build_with_nodes(group, lines, active_set, sets, "")
+}
+
+/// Like `guardian_build`, with the passive tree nodes `nodes` allocated.
+fn guardian_build_with_nodes(
+    group: &str,
+    lines: &[&str],
+    active_set: u32,
+    sets: &str,
+    nodes: &str,
+) -> Result<BuildDocument, Box<dyn std::error::Error>> {
     let xml = format!(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\"/></Tree>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{group}</SkillSet></Skills>\
          <Items activeItemSet=\"{active_set}\"><Item id=\"1\">{}</Item>\
          {sets}</Items><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding>",
@@ -179,22 +190,39 @@ fn guardian_item_per_socket_colour_auras_count_the_item_sockets() -> TestResult 
     Ok(())
 }
 
+const GUARDIAN_IN_SET_2: &str =
+    r#"<Gem nameSpec="AnimateGuardian" enabled="true" skillMinionItemSet="2"/>"#;
+
+/// Life that the Guardian aura gives the player with `group` and the allocated `nodes`.
+fn aura_gain(group: &str, nodes: &str) -> Result<f64, Box<dyn std::error::Error>> {
+    let bundle = serde_json::from_value(serde_json::to_value(guardian_data()?)?)?;
+    let tree = tree(&[
+        START_NODE,
+        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
+    ])?;
+    let life = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let doc = guardian_build_with_nodes(group, lines, 1, BODY_ARMOUR_IN_SECOND_SET, nodes)?;
+        Ok(calculate_build_with_constants(&doc, &tree, &bundle, None)?.stat("Life"))
+    };
+    Ok(life(AURA)? - life(&[])?)
+}
+
 #[test]
 fn guardian_in_a_disabled_main_group_still_grants_its_aura() -> TestResult {
-    let gem = r#"<Gem nameSpec="AnimateGuardian" enabled="true" skillMinionItemSet="2"/>"#;
-    let bundle = serde_json::from_value(serde_json::to_value(guardian_data()?)?)?;
-    let tree = tree(&[START_NODE])?;
-    let gain = |group: &str| -> Result<f64, Box<dyn std::error::Error>> {
-        let life = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
-            let doc = guardian_build(group, lines, 1, BODY_ARMOUR_IN_SECOND_SET)?;
-            Ok(calculate_build_with_constants(&doc, &tree, &bundle, None)?.stat("Life"))
-        };
-        Ok(life(AURA)? - life(&[])?)
-    };
     // `mainSocketGroup` is 1: the disabled main group is processed, a disabled other group is not.
-    let main = format!(r#"<Skill enabled="false">{gem}</Skill>"#);
-    assert_eq!(gain(&main)?, 25.0);
-    let other = format!(r#"<Skill enabled="true"/><Skill enabled="false">{gem}</Skill>"#);
-    assert_eq!(gain(&other)?, 0.0);
+    let main = format!(r#"<Skill enabled="false">{GUARDIAN_IN_SET_2}</Skill>"#);
+    assert_eq!(aura_gain(&main, "")?, 25.0);
+    let other =
+        format!(r#"<Skill enabled="true"/><Skill enabled="false">{GUARDIAN_IN_SET_2}</Skill>"#);
+    assert_eq!(aura_gain(&other, "")?, 0.0);
+    Ok(())
+}
+
+#[test]
+fn disabled_spells_disable_the_guardian_in_the_main_group() -> TestResult {
+    let main = format!(r#"<Skill enabled="false">{GUARDIAN_IN_SET_2}</Skill>"#);
+    assert_eq!(aura_gain(&main, "2")?, 0.0);
+    let enabled = format!(r#"<Skill enabled="true">{GUARDIAN_IN_SET_2}</Skill>"#);
+    assert_eq!(aura_gain(&enabled, "2")?, 0.0);
     Ok(())
 }

@@ -244,32 +244,36 @@ pub(super) fn group_active_skills<'a>(
     group: &'a SkillGroup,
     data: &'a GameDataBundle,
 ) -> impl Iterator<Item = MainSkill<'a>> {
+    group_active_gems(group, data).map(|(gem, skill)| MainSkill {
+        skill,
+        gem: Some(gem),
+        default_level: 1,
+        group_gems: &group.gems,
+        summon_types: None,
+    })
+}
+
+/// Enabled gems of a socket group that grant an active (non-support) skill.
+fn group_active_gems<'a>(
+    group: &'a SkillGroup,
+    data: &'a GameDataBundle,
+) -> impl Iterator<Item = (&'a GemSpec, &'a SkillDef)> {
     group
         .gems
         .iter()
         .filter(|gem| gem.enabled)
-        .filter_map(|gem| {
-            let skill = gem_skill(data, gem).filter(|s| !s.is_support)?;
-            Some(MainSkill {
-                skill,
-                gem: Some(gem),
-                default_level: 1,
-                group_gems: &group.gems,
-                summon_types: None,
-            })
-        })
+        .filter_map(|gem| Some((gem, gem_skill(data, gem).filter(|s| !s.is_support)?)))
 }
 
 /// Returns display names of enabled active skills in `group`, in `main_active_skill` index order.
 #[must_use]
 pub fn group_active_skill_names(data: &GameDataBundle, group: &SkillGroup) -> Vec<String> {
-    group_active_skills(group, data)
-        .map(|main| {
-            if main.skill.name.is_empty() {
-                main.gem
-                    .map_or_else(String::new, |gem| gem.name_spec.clone())
+    group_active_gems(group, data)
+        .map(|(gem, skill)| {
+            if skill.name.is_empty() {
+                gem.name_spec.clone()
             } else {
-                main.skill.name.clone()
+                skill.name.clone()
             }
         })
         .collect()
