@@ -228,7 +228,7 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
         0.0
     };
     out.set("CurrentShock", cur_shock);
-    if shocked && flag(env, "ShockCanStack") {
+    if flag(env, "ShockCanStack") {
         out.set("ShockStackCount", shock_stack_count(env, &cfg()));
     }
 }

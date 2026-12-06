@@ -107,3 +107,42 @@ fn main_buff_skill_still_emits_secondary_offence_outputs() -> Result<(), String>
     assert!(num(&out, "EnemyStunDuration")? > 0.0);
     Ok(())
 }
+
+/// Armour of a build whose buff group sits in `slot`, with the given item set attributes.
+fn armour_with_buff_in_slot(slot: &str, item_set_attrs: &str) -> Result<f64, String> {
+    let empty = json!([]);
+    let mods = json!([mod_json(
+        "Armour",
+        "BASE",
+        &json!(500.0),
+        &buff_tag("SetBuff")
+    )]);
+    let (tree, constants) = tree_and_constants(&[("set_buff", mods)])?;
+    let buff = stat_buff_skill("SetBuff", "set_buff", &constants.skill_stat_map["set_buff"]);
+    let items = format!(r#"<Items activeItemSet="1"><ItemSet id="1" {item_set_attrs}/></Items>"#);
+    let skills = format!(
+        r#"{}<Skill enabled="true" slot="{slot}"><Gem nameSpec="SetBuff" skillId="SetBuff" level="1" enabled="true" enableGlobal1="true"/></Skill>"#,
+        gem_slot("Idle", false)
+    );
+    let idle = fire_spell("Idle", 1.0, 2.0);
+    let out = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([idle, buff])),
+        &items,
+        &skills,
+        "",
+    )?;
+    num(&out, "Armour")
+}
+
+#[test]
+fn buff_of_the_other_weapon_set_applies_while_that_set_is_not_in_use() -> Result<(), String> {
+    let other = armour_with_buff_in_slot("Weapon 1 Swap", "")?;
+    let in_use = armour_with_buff_in_slot("Weapon 1", "")?;
+    assert_eq!(other, in_use);
+    assert!(other >= 500.0, "{other}");
+    let swapped = armour_with_buff_in_slot("Weapon 1 Swap", r#"useSecondWeaponSet="true""#)?;
+    assert_eq!(swapped, other);
+    Ok(())
+}

@@ -1,6 +1,8 @@
 //! Phrase tables for `PoE` 2 modifier names, flags, and conditions (`modNameList`,
 //! `modFlagList`, and `modTagList` upstream).
 
+pub(super) mod ignite_sources;
+
 use pob_core::mod_db::{KeywordFlags, ModFlags};
 
 /// Stat names and flags that a name phrase maps to.

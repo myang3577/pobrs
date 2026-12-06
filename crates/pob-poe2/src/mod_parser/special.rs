@@ -388,7 +388,9 @@ pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
             unparsed_remainder: None,
         });
     }
-    parse_taken_as(lower).or_else(|| super::special_extra::parse_real_build_line(lower))
+    parse_taken_as(lower)
+        .or_else(|| super::tables::ignite_sources::parse_presence_ignite(lower))
+        .or_else(|| super::special_extra::parse_real_build_line(lower))
 }
 
 pub(super) fn damage_type_name(word: &str) -> Option<&'static str> {

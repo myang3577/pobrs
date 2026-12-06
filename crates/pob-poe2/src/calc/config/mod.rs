@@ -7,6 +7,7 @@ mod enemy;
 mod enemy_modifiers;
 mod exposure;
 mod flasks;
+mod implied_conditions;
 mod mageblood;
 
 use std::collections::HashMap;
@@ -280,8 +281,14 @@ fn apply_conditions(env: &mut Env) {
     // Upstream stores the checkboxes as `Condition:<Name>` flags of source `Config`, so a source
     // filter such as the `Spec:*` outputs does not see them but still sees runtime conditions.
     for (name, _) in conditions.into_iter().filter(|(_, value)| *value) {
-        env.db
-            .add_mod(Mod::flag(&format!("Condition:{name}")).with_source("Config"));
+        for condition in std::iter::once(name.as_str()).chain(
+            implied_conditions::implied_conditions(&name)
+                .iter()
+                .copied(),
+        ) {
+            env.db
+                .add_mod(Mod::flag(&format!("Condition:{condition}")).with_source("Config"));
+        }
     }
     let multipliers: Vec<(String, f64)> = env
         .config
