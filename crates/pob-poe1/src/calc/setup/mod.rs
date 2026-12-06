@@ -38,8 +38,8 @@ use items as setup_items;
 use passive_tree::{Conquests, RadiusJewels};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, passive_tree_annotations, timeless_jewel_kind,
-    timeless_jewel_kinds, timeless_radius_nodes,
+    TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
+    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 
 pub(super) use full_dps_store::FullDpsPlayerStore;

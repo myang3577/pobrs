@@ -34,8 +34,8 @@ pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
 pub use output::Poe1CalcOutput;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, passive_tree_annotations, timeless_jewel_kind,
-    timeless_jewel_kinds, timeless_radius_nodes,
+    TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
+    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 
 use pob_core::build_xml::BuildDocument;

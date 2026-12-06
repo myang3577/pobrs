@@ -7,13 +7,16 @@ mod types;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod validation_tests;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use pob_poe1::calc::{
-    TimelessJewelKind, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
+    TimelessJewelKind, TreeGeometry, is_child_expansion_socket, timeless_jewel_kind,
+    timeless_jewel_kinds, timeless_radius_nodes_with,
 };
 
 pub use search::TimelessSeedSearchSnapshot;
@@ -158,9 +161,15 @@ fn jewel_kind(jewel_type: u8) -> Result<&'static TimelessJewelKind, AppError> {
 
 fn validate_socket(tree: &PassiveTreeData, socket: u32) -> Result<(), AppError> {
     match tree.node(socket) {
-        Some(node) if node.kind == NodeKind::JewelSocket => Ok(()),
+        Some(node)
+            if node.kind == NodeKind::JewelSocket
+                && node.ascendancy_name.is_none()
+                && !is_child_expansion_socket(socket) =>
+        {
+            Ok(())
+        }
         Some(_) => Err(AppError::InvalidInput(format!(
-            "node {socket} is not a jewel socket"
+            "node {socket} is not a base-tree jewel socket"
         ))),
         None => Err(not_found(format_args!("passive node {socket}"))),
     }
@@ -210,16 +219,42 @@ fn jewel_type_option(kind: &TimelessJewelKind, data: &GameDataBundle) -> Timeles
     }
 }
 
-/// The jewel sockets of the tree outside the ascendancies, in node id order.
+/// Nearest keystone in Large radius, falling back to upstream area names for base-tree sockets
+/// without a keystone in radius (`TreeTab.lua:1328-1344`).
+fn socket_area_name<'a>(
+    geometry: &TreeGeometry,
+    socket_id: u32,
+    radius: &[&'a TreeNode],
+) -> Option<&'a str> {
+    let nearest = radius
+        .iter()
+        .filter(|node| node.kind == NodeKind::Keystone)
+        .filter_map(|node| Some((geometry.distance_squared(socket_id, node.id)?, node)))
+        .min_by(|(da, a), (db, b)| da.total_cmp(db).then_with(|| a.id.cmp(&b.id)))
+        .map(|(_, node)| node.name.as_str());
+    nearest.or(match socket_id {
+        26725 => Some("Marauder"),
+        54127 => Some("Duelist"),
+        7960 => Some("Templar/Witch"),
+        _ => None,
+    })
+}
+
+/// Base-tree jewel sockets outside ascendancies and cluster subgraphs, in node id order.
 fn socket_options(context: &FinderContext<'_>) -> Vec<TimelessSocketOption> {
     let tree = context.tree;
+    let geometry = TreeGeometry::new(tree);
     let allocated = |id: u32| context.spec.nodes.contains(&id);
     let mut sockets: Vec<_> = tree
         .nodes
         .iter()
-        .filter(|node| node.kind == NodeKind::JewelSocket && node.ascendancy_name.is_none())
+        .filter(|node| {
+            node.kind == NodeKind::JewelSocket
+                && node.ascendancy_name.is_none()
+                && !is_child_expansion_socket(node.id)
+        })
         .map(|socket| {
-            let radius: Vec<_> = timeless_radius_nodes(tree, socket.id)
+            let radius: Vec<_> = timeless_radius_nodes_with(&geometry, tree, socket.id)
                 .into_iter()
                 .filter_map(|id| tree.node(id))
                 .collect();
@@ -228,11 +263,11 @@ fn socket_options(context: &FinderContext<'_>) -> Vec<TimelessSocketOption> {
                 .filter(|node| node.kind == NodeKind::Notable)
                 .map(|node| node.id)
                 .collect();
-            let keystone = radius.iter().find(|node| node.kind == NodeKind::Keystone);
+            let area = socket_area_name(&geometry, socket.id, &radius);
             TimelessSocketOption {
                 node_id: socket.id,
-                label: match keystone {
-                    Some(keystone) => format!("Jewel Socket {} ({})", socket.id, keystone.name),
+                label: match area {
+                    Some(area) => format!("Jewel Socket {} ({area})", socket.id),
                     None => format!("Jewel Socket {}", socket.id),
                 },
                 allocated: allocated(socket.id),

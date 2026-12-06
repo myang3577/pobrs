@@ -14,11 +14,12 @@ mod timeless_scan;
 
 pub use annotations::passive_tree_annotations;
 pub(super) use radius::RadiusJewels;
+pub use radius_geometry::TreeGeometry;
 pub(super) use timeless::Conquests;
 pub use timeless_catalog::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, timeless_jewel_kind, timeless_jewel_kinds,
 };
 pub use timeless_scan::{
     TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan,
-    timeless_radius_nodes,
+    timeless_radius_nodes, timeless_radius_nodes_with,
 };

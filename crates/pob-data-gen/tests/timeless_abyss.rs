@@ -217,3 +217,25 @@ fn truncated_13_byte_abys_header_is_rejected() -> TestResult {
     assert_eq!(bundle.timeless.seed_range(7), None);
     Ok(())
 }
+
+#[test]
+fn abyss_lut_filters_zorath_ascendancy_passives() -> TestResult {
+    let (bundle, dir) = load("zorath-asc-filter")?;
+    fs::write(dir.join("AbyssZorath.bin"), zorath_table())?;
+    let lut = bundle.abyss_lut(11).ok_or("no Zorath lut")?;
+    let path_only = AbyssModifications::from([(50, vec![component(2, 5, &[5])])]);
+    let with_asc = AbyssModifications::from([(50, vec![component(2, 5, &[5])]), (60, Vec::new())]);
+    assert_eq!(
+        lut.lookup_for_ascendancy(&bundle.timeless_index, 1, 0, &[50], Some("Ascendant")),
+        with_asc
+    );
+    assert_eq!(
+        lut.lookup_for_ascendancy(&bundle.timeless_index, 1, 0, &[50], Some("Chieftain")),
+        path_only
+    );
+    assert_eq!(
+        lut.lookup_for_ascendancy(&bundle.timeless_index, 1, 0, &[50], None),
+        path_only
+    );
+    Ok(())
+}

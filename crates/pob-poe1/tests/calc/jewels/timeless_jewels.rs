@@ -223,7 +223,7 @@ const VANITY_SIZES: usize = 2 * VANITY_SEEDS;
 
 /// Test data for Might and Legacy of the Vaal: additions 1 and 22 roll Intelligence, addition 2
 /// rolls Strength. Seed 105 of Glorious Vanity is the one the tests fill in.
-fn vaal_data(dir: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+pub(super) fn vaal_data(dir: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = timeless_data(Some(dir))?;
     let rolled = |id: usize, line: &str| legion_node(&format!("add_{id}"), &[line], Some(("k", 0)));
     bundle.legion.nodes.extend([

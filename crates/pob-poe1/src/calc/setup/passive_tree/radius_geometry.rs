@@ -72,14 +72,15 @@ fn orbit_angle(orbit: usize, index: u32) -> Option<f64> {
     Some(degrees.to_radians())
 }
 
-/// Positions of the nodes of one tree.
-pub(super) struct TreeGeometry {
+/// Positions of the nodes of one passive tree.
+pub struct TreeGeometry {
     positions: HashMap<u32, (f64, f64)>,
 }
 
 impl TreeGeometry {
     /// Computes the position of every node that belongs to a group.
-    pub(super) fn new(tree: &PassiveTreeData) -> Self {
+    #[must_use]
+    pub fn new(tree: &PassiveTreeData) -> Self {
         let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
         let positions = tree
             .nodes
@@ -87,6 +88,14 @@ impl TreeGeometry {
             .filter_map(|node| Some((node.id, position(node, &groups)?)))
             .collect();
         Self { positions }
+    }
+
+    /// Squared Euclidean distance between two positioned nodes.
+    #[must_use]
+    pub fn distance_squared(&self, a: u32, b: u32) -> Option<f64> {
+        let &(ax, ay) = self.positions.get(&a)?;
+        let &(bx, by) = self.positions.get(&b)?;
+        Some((ax - bx).powi(2) + (ay - by).powi(2))
     }
 
     /// Whether a socket has a radius: it has a position and is not inside a cluster jewel

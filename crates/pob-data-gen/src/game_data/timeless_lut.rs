@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use flate2::read::ZlibDecoder;
 
 use super::timeless::TimelessIndex;
-use super::timeless_abyss::{AbyssModifications, AbyssTable, ZORATH, abyss_table_name};
+use super::timeless_abyss::{AbyssLut, AbyssModifications, AbyssTable, abyss_table_name};
 
 /// Glorious Vanity: the only table with data for every passive and variable entry sizes.
 const GLORIOUS_VANITY: u8 = 1;
@@ -177,6 +177,13 @@ impl TimelessLuts {
         legion_seed_range(jewel_type).or_else(|| Some(self.abyss_table(jewel_type)?.seed_range()))
     }
 
+    /// Returns a read-only handle to the parsed Abyss lookup table of `jewel_type`, loading it
+    /// once on first use. Calling lookup methods on the handle avoids locking the cache.
+    #[must_use]
+    pub fn abyss_lut(&self, jewel_type: u8) -> Option<AbyssLut> {
+        Some(AbyssLut::new(jewel_type, self.abyss_table(jewel_type)?))
+    }
+
     /// Returns the passives that an Abyss jewel (types 7 to 11) in `socket` modifies
     /// (`readAbyssJewelLUT`). Zorath reads the passives of `path`, the allocated path from the
     /// socket to the class start, and the passive it selects in every ascendancy. The result is
@@ -190,22 +197,10 @@ impl TimelessLuts {
         socket: u32,
         path: &[u32],
     ) -> AbyssModifications {
-        let Some(table) = self.abyss_table(jewel_type) else {
-            return AbyssModifications::new();
-        };
-        let global = |local| index.global_id(jewel_type, local);
-        if jewel_type != ZORATH {
-            return table.socket(seed, socket, &global).unwrap_or_default();
-        }
-        let mut result: AbyssModifications = path
-            .iter()
-            .map(|&node| (node, table.passive(seed, node, &global)))
-            .filter(|(_, parts)| !parts.is_empty())
-            .collect();
-        for node in table.ascendancy_passives(seed) {
-            result.insert(node, table.passive(seed, node, &global));
-        }
-        result
+        self.abyss_lut(jewel_type)
+            .map_or_else(AbyssModifications::new, |lut| {
+                lut.lookup(index, seed, socket, path)
+            })
     }
 
     /// Returns the raw table entry of a passive, or an empty list when the seed or passive is
@@ -240,8 +235,9 @@ impl TimelessLuts {
                 offset,
             );
         }
-        row.table
-            .get(row.start + offset)
+        row.start
+            .checked_add(offset)
+            .and_then(|pos| row.table.get(pos))
             .map_or_else(Vec::new, |b| vec![*b])
     }
 
@@ -253,11 +249,12 @@ impl TimelessLuts {
         if jewel_type != GLORIOUS_VANITY && node.index > index.size_notable {
             return None;
         }
-        let seed_count = (seed_max - seed_min + 1) as usize;
+        let seed_count = usize::try_from(seed_max.checked_sub(seed_min)?.checked_add(1)?).ok()?;
+        let start = usize::try_from(node.index).ok()?.checked_mul(seed_count)?;
         Some(NodeRow {
             table: self.table(jewel_type, name)?,
             node_index: node.index,
-            start: node.index as usize * seed_count,
+            start,
             seed_min,
             seed_count,
         })
@@ -277,22 +274,28 @@ impl TimelessLuts {
             return Vec::new();
         };
         let table = &row.table;
-        let Some(cells) = table.get(row.start..row.start + row.seed_count) else {
+        let Some(cells) = row
+            .start
+            .checked_add(row.seed_count)
+            .and_then(|end| table.get(row.start..end))
+        else {
             return Vec::new();
         };
         if jewel_type != GLORIOUS_VANITY {
             return cells.iter().map(|b| vec![*b]).collect();
         }
-        let mut start = vanity_data_start(index, row.node_index, row.seed_count);
-        cells
-            .iter()
-            .map(|&length| {
-                let end = start + usize::from(length);
-                let entry = table.get(start..end).map_or_else(Vec::new, <[u8]>::to_vec);
-                start = end;
-                entry
-            })
-            .collect()
+        let Some(mut start) = vanity_data_start(index, row.node_index, row.seed_count) else {
+            return Vec::new();
+        };
+        let mut entries = Vec::with_capacity(cells.len());
+        for &length in cells {
+            let Some(end) = start.checked_add(usize::from(length)) else {
+                return Vec::new();
+            };
+            entries.push(table.get(start..end).map_or_else(Vec::new, <[u8]>::to_vec));
+            start = end;
+        }
+        entries
     }
 }
 
@@ -311,14 +314,18 @@ struct NodeRow {
 
 /// Offset of the first Glorious Vanity entry of a passive: after the size bytes of all passives
 /// and the entries of the passives with a lower index.
-fn vanity_data_start(index: &TimelessIndex, node_index: u32, seed_count: usize) -> usize {
-    let earlier_nodes: usize = index
+fn vanity_data_start(index: &TimelessIndex, node_index: u32, seed_count: usize) -> Option<usize> {
+    let earlier_nodes = index
         .nodes
         .iter()
         .filter(|node| node.index < node_index)
-        .map(|node| node.size as usize)
-        .sum();
-    index.size as usize * seed_count + earlier_nodes
+        .try_fold(0_usize, |acc, node| {
+            acc.checked_add(usize::try_from(node.size).ok()?)
+        })?;
+    usize::try_from(index.size)
+        .ok()?
+        .checked_mul(seed_count)?
+        .checked_add(earlier_nodes)
 }
 
 /// Glorious Vanity layout: one size byte per passive and seed, then the entries of the seeds of
@@ -331,14 +338,29 @@ fn vanity_entry(
     seed_count: usize,
     offset: usize,
 ) -> Vec<u8> {
-    let Some(sizes) = table.get(row..row + seed_count) else {
+    let Some(sizes) = row
+        .checked_add(seed_count)
+        .and_then(|end| table.get(row..end))
+    else {
         return Vec::new();
     };
-    let earlier_seeds: usize = sizes[..offset].iter().map(|&b| usize::from(b)).sum();
-    let length = usize::from(sizes[offset]);
-    let start = vanity_data_start(index, node_index, seed_count) + earlier_seeds;
-    table
-        .get(start..start + length)
+    let (Some(prefix), Some(&length)) = (sizes.get(..offset), sizes.get(offset)) else {
+        return Vec::new();
+    };
+    let Some(earlier_seeds) = prefix
+        .iter()
+        .try_fold(0_usize, |acc, &b| acc.checked_add(usize::from(b)))
+    else {
+        return Vec::new();
+    };
+    let Some(start) = vanity_data_start(index, node_index, seed_count)
+        .and_then(|base| base.checked_add(earlier_seeds))
+    else {
+        return Vec::new();
+    };
+    start
+        .checked_add(usize::from(length))
+        .and_then(|end| table.get(start..end))
         .map_or_else(Vec::new, <[u8]>::to_vec)
 }
 

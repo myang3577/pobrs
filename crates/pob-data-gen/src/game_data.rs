@@ -30,7 +30,9 @@ pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
-pub use timeless_abyss::{AbyssComponent, AbyssModifications, TIMELESS_ADDITIONS, ZORATH};
+pub use timeless_abyss::{
+    AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH,
+};
 pub use timeless_lut::TimelessLuts;
 pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
 
@@ -258,6 +260,12 @@ impl GameDataBundle {
             *value = self.timeless_index.global_id(jewel_type, *value);
         }
         values
+    }
+
+    /// Returns a read-only handle to the loaded Abyss lookup table of `jewel_type`.
+    #[must_use]
+    pub fn abyss_lut(&self, jewel_type: u8) -> Option<AbyssLut> {
+        self.timeless.abyss_lut(jewel_type)
     }
 
     /// Returns the passives that an Abyss timeless jewel in `socket` modifies, see

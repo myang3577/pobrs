@@ -107,3 +107,31 @@ fn reads_glorious_vanity_entries_of_variable_length() -> Result<(), Box<dyn std:
     assert_eq!(bundle.timeless_lookup(1, 102, 6), [] as [u32; 0]);
     Ok(())
 }
+
+#[test]
+fn checked_offsets_return_empty_on_overflowing_index() -> Result<(), Box<dyn std::error::Error>> {
+    use pob_data_gen::game_data::{TimelessIndex, TimelessNodeIndex};
+    let (mut bundle, dir) = load("overflow")?;
+    fs::write(dir.join("GloriousVanity.bin"), vec![0; 7901])?;
+    bundle.timeless_index = TimelessIndex {
+        size: u32::MAX,
+        size_notable: u32::MAX,
+        nodes: vec![
+            TimelessNodeIndex {
+                id: 5,
+                index: 0,
+                size: u32::MAX,
+            },
+            TimelessNodeIndex {
+                id: 6,
+                index: u32::MAX,
+                size: u32::MAX,
+            },
+        ],
+        local_to_global: Vec::new(),
+    };
+    assert_eq!(bundle.timeless_lookup(1, 100, 6), [] as [u32; 0]);
+    assert_eq!(bundle.timeless_node_lookups(1, 6), [] as [Vec<u32>; 0]);
+    assert_eq!(bundle.timeless_lookup(1, 100, 5), [] as [u32; 0]);
+    Ok(())
+}
