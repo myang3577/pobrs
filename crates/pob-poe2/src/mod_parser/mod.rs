@@ -15,7 +15,6 @@ mod on_kill;
 mod projectiles;
 mod scan;
 mod special;
-mod special_extra;
 mod tables;
 mod wordings;
 

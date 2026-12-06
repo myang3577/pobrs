@@ -1,5 +1,8 @@
 //! Lines with fixed wording that name their own mods (`specialModList` upstream).
 
+mod extra;
+mod minion;
+
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue};
@@ -399,7 +402,7 @@ pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
     super::defence::parse_bloodbarrier(lower)
         .or_else(|| super::defence::parse_taken_as(lower))
         .or_else(|| super::tables::ignite_sources::parse_presence_ignite(lower))
-        .or_else(|| super::special_extra::parse_real_build_line(lower))
+        .or_else(|| extra::parse_real_build_line(lower))
 }
 
 pub(super) fn damage_type_name(word: &str) -> Option<&'static str> {

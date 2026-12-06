@@ -1,7 +1,7 @@
 //! Duration, totem duration, armour break, and default warcry outputs of the main skill
 //! (`CalcOffence.lua:557` and `1996-2141`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
 use super::SERVER_TICK_RATE;
 use crate::calc::output::CalcOutput;
@@ -120,6 +120,30 @@ fn record_effect_mods(
     }
 }
 
+/// Base time for a minion to revive, `global_resummon_time_ms` in seconds (`Data.lua:281`).
+const MINION_REVIVAL_TIME_BASE: f64 = 7.5;
+
+/// Emits the revival time of the minions of a skill whose minions revive
+/// (`CalcOffence.lua:1614-1617`). `default_base` is `data.misc.MinionRevivalTimeBase`.
+fn record_minion_revival(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    default_base: f64,
+    out: &mut CalcOutput,
+) {
+    if !db.flag(&["RevivingMinion"], cfg) {
+        return;
+    }
+    let base = match db.override_val(&["BaseReviveTime"], cfg) {
+        Some(ModValue::Number(seconds)) => seconds,
+        _ => default_base,
+    };
+    out.set(
+        "MinionRevivalSpeed",
+        base / calc_mod(db, cfg, &["MinionRevivalSpeed"]),
+    );
+}
+
 /// Emits the skill stats that depend only on the skill modifiers.
 pub(super) fn record(
     env: &Env,
@@ -161,6 +185,8 @@ pub(super) fn record(
         out.set("IceCrystalLife", crystal_life);
     }
     record_effect_mods(db, cfg, setup, out);
+    let revival_base = env.misc("MinionRevivalTimeBase", MINION_REVIVAL_TIME_BASE);
+    record_minion_revival(db, cfg, revival_base, out);
     let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
     let debuff_mult = 1.0
         / calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"])
@@ -203,5 +229,36 @@ pub(super) fn record(
         if out.number(name).is_none() {
             out.set(name, value);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+
+    use super::record_minion_revival;
+    use crate::calc::output::CalcOutput;
+
+    fn revival(mods: &[Mod]) -> Option<f64> {
+        let mut db = ModDB::new();
+        db.add_list(mods);
+        let mut out = CalcOutput::default();
+        record_minion_revival(&db, &EvalConfig::default(), 7.5, &mut out);
+        out.number("MinionRevivalSpeed")
+    }
+
+    #[test]
+    fn minion_revival_time_divides_the_base_by_the_revival_speed() {
+        let faster = Mod::number("MinionRevivalSpeed", ModType::Inc, 25.0);
+        assert_eq!(
+            revival(&[Mod::flag("RevivingMinion"), faster.clone()]),
+            Some(6.0)
+        );
+        let own_base = Mod::new("BaseReviveTime", ModType::Override, ModValue::Number(5.0));
+        assert_eq!(
+            revival(&[Mod::flag("RevivingMinion"), own_base, faster.clone()]),
+            Some(4.0)
+        );
+        assert_eq!(revival(&[faster]), None);
     }
 }
