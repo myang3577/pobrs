@@ -3,31 +3,71 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::types::{ConfigInputDiff, DiffKind, StatDelta};
-use crate::build_xml::{BuildDocument, BuildMeta};
+use crate::build_xml::{BuildDocument, ConfigInput, ConfigSet};
 
 /// Config input name of the custom modifier text.
 const CUSTOM_MODS_KEY: &str = "customMods";
 
-/// Character choices of the `<Build>` element, by XML attribute name, in display order.
-fn character_choices(meta: &BuildMeta) -> [(&'static str, Option<&str>); 5] {
+/// Character choices that can appear in both `<Build>` attributes and `<ConfigSet>` inputs.
+const CHARACTER_CHOICE_KEYS: &[&str] = &["bandit", "pantheonMajorGod", "pantheonMinorGod"];
+
+/// Returns the active config set, falling back to the first set.
+fn active_config_set(doc: &BuildDocument) -> Option<&ConfigSet> {
+    super::active_set(&doc.config_sets, doc.active_config_set, |set| set.id)
+}
+
+/// Resolves a character choice with engine precedence: active `ConfigSet` text input first,
+/// falling back to the `<Build>` attribute. Empty values and `"None"` mean no choice.
+fn resolve_choice<'a>(
+    set: Option<&'a ConfigSet>,
+    key: &str,
+    meta_value: Option<&'a str>,
+) -> Option<&'a str> {
+    let config_text = set.and_then(|set| {
+        set.inputs.iter().rev().find_map(|input| match input {
+            ConfigInput::Text { name, value } if name == key => Some(value.as_str()),
+            _ => None,
+        })
+    });
+    config_text
+        .or(meta_value)
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && *value != "None")
+}
+
+/// Character choices of a build, by XML attribute name, in display order.
+fn character_choices(doc: &BuildDocument) -> [(&'static str, Option<&str>); 5] {
+    let set = active_config_set(doc);
     [
-        ("className", meta.class_name.as_deref()),
-        ("ascendClassName", meta.ascend_class_name.as_deref()),
-        ("bandit", meta.bandit.as_deref()),
-        ("pantheonMajorGod", meta.pantheon_major_god.as_deref()),
-        ("pantheonMinorGod", meta.pantheon_minor_god.as_deref()),
+        ("className", doc.meta.class_name.as_deref()),
+        ("ascendClassName", doc.meta.ascend_class_name.as_deref()),
+        (
+            "bandit",
+            resolve_choice(set, "bandit", doc.meta.bandit.as_deref()),
+        ),
+        (
+            "pantheonMajorGod",
+            resolve_choice(
+                set,
+                "pantheonMajorGod",
+                doc.meta.pantheon_major_god.as_deref(),
+            ),
+        ),
+        (
+            "pantheonMinorGod",
+            resolve_choice(
+                set,
+                "pantheonMinorGod",
+                doc.meta.pantheon_minor_god.as_deref(),
+            ),
+        ),
     ]
 }
 
-/// Values of the active config set by option name. The custom modifier text is the text that
-/// calculations use.
+/// Values of the active config set by option name. Character choices are resolved separately, and
+/// the custom modifier text is the text that calculations use.
 fn config_values(doc: &BuildDocument) -> BTreeMap<String, String> {
-    let Some(set) = doc
-        .config_sets
-        .iter()
-        .find(|set| set.id == doc.active_config_set)
-        .or_else(|| doc.config_sets.first())
-    else {
+    let Some(set) = active_config_set(doc) else {
         return BTreeMap::new();
     };
     let mut values: BTreeMap<String, String> = set
@@ -35,6 +75,9 @@ fn config_values(doc: &BuildDocument) -> BTreeMap<String, String> {
         .iter()
         .map(|input| (input.name().to_owned(), input.value_text()))
         .collect();
+    for key in CHARACTER_CHOICE_KEYS {
+        values.remove(*key);
+    }
     values.remove(CUSTOM_MODS_KEY);
     if let Some(mods) = set.effective_custom_mods().filter(|mods| !mods.is_empty()) {
         values.insert(CUSTOM_MODS_KEY.to_owned(), mods);
@@ -56,9 +99,9 @@ fn value_diff(key: &str, base: Option<&str>, target: Option<&str>) -> Option<Con
 
 /// Compares character choices, then the options of the active config sets by name.
 pub(super) fn config_diffs(base: &BuildDocument, target: &BuildDocument) -> Vec<ConfigInputDiff> {
-    let choices = character_choices(&base.meta)
+    let choices = character_choices(base)
         .into_iter()
-        .zip(character_choices(&target.meta))
+        .zip(character_choices(target))
         .filter_map(|((key, a), (_, b))| value_diff(key, a, b));
     let base_values = config_values(base);
     let target_values = config_values(target);

@@ -28,6 +28,13 @@ fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
         .or_else(|| doc.specs.first())
 }
 
+/// Returns the set with `active_id`, falling back to the first set as the engines do.
+fn active_set<T>(sets: &[T], active_id: u32, id_of: fn(&T) -> u32) -> Option<&T> {
+    sets.iter()
+        .find(|set| id_of(set) == active_id)
+        .or_else(|| sets.first())
+}
+
 /// Compares the active sets of two builds and, when both are given, their numeric stats.
 ///
 /// The result lists what `target` changes relative to `base`. A build without a tree spec
@@ -53,6 +60,8 @@ pub fn compare_builds(
         same_game: base.game == target.game,
         level_base: base.meta.level,
         level_target: target.meta.level,
+        use_second_weapon_set_base: items_skills::use_second_weapon_set(base),
+        use_second_weapon_set_target: items_skills::use_second_weapon_set(target),
         tree,
         items: items_skills::item_slot_diffs(base, target),
         skills: items_skills::skill_group_diffs(base, target),
@@ -61,5 +70,7 @@ pub fn compare_builds(
     }
 }
 
+#[cfg(test)]
+mod diff_rules_tests;
 #[cfg(test)]
 mod tests;

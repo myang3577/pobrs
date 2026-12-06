@@ -75,7 +75,8 @@ pub fn compare_tree_specs(base: &TreeSpec, target: &TreeSpec) -> TreeSpecDiff {
         shared_node_count,
         weapon_set_diffs: weapon_set_diffs(&base.weapon_sets, &target.weapon_sets),
         class_changed: base.class_id != target.class_id,
-        ascendancy_changed: base.ascend_class_id != target.ascend_class_id
+        ascendancy_changed: base.ascend_class_id.unwrap_or(0)
+            != target.ascend_class_id.unwrap_or(0)
             || base.secondary_ascend_class_id != target.secondary_ascend_class_id,
         ..TreeSpecDiff::default()
     };
