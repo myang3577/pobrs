@@ -69,16 +69,18 @@ pub(super) fn ms_per_item(count: usize, total_ms: f64) -> f64 {
     }
 }
 
-/// One Markdown table row of a summary: `| label | n | min | p50 | mean | p95 | max |`.
-pub(super) fn summary_row(label: &str, summary: &Summary) -> String {
+/// One Markdown table row of a summary: `| label | n | min | p50 | mean | p95 | max |`, with
+/// `decimals` decimals.
+pub(super) fn summary_row(label: &str, summary: &Summary, decimals: usize) -> String {
+    let ms = |value: f64| format!("{value:.decimals$}");
     format!(
         "| {label} | {} | {} | {} | {} | {} | {} |",
         summary.count,
-        format_ms(summary.min),
-        format_ms(summary.p50),
-        format_ms(summary.mean),
-        format_ms(summary.p95),
-        format_ms(summary.max),
+        ms(summary.min),
+        ms(summary.p50),
+        ms(summary.mean),
+        ms(summary.p95),
+        ms(summary.max),
     )
 }
 
@@ -136,8 +138,12 @@ mod tests {
             max: 2.5,
         };
         assert_eq!(
-            summary_row("PoE 1", &summary),
+            summary_row("PoE 1", &summary, 2),
             "| PoE 1 | 3 | 0.50 | 1.00 | 1.25 | 2.00 | 2.50 |"
+        );
+        assert_eq!(
+            summary_row("PoE 1", &summary, 3),
+            "| PoE 1 | 3 | 0.500 | 1.000 | 1.250 | 2.000 | 2.500 |"
         );
     }
 }

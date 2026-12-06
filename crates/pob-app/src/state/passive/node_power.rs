@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -23,6 +24,9 @@ pub(super) const MAX_POWER_PATH_POINTS: usize = 10;
 
 /// Most candidates that one request evaluates. The nearest candidates come first.
 pub(super) const MAX_POWER_CANDIDATES: usize = 256;
+
+/// Most worker threads that one request uses.
+pub(super) const MAX_POWER_WORKERS: usize = 16;
 
 /// Stat that the node power heatmap compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +53,19 @@ impl PowerStat {
             Self::Ehp => "TotalEHP",
         }
     }
+
+    /// Every stat, in [`PowerStat::index`] order.
+    pub const ALL: [Self; 4] = [Self::Dps, Self::Life, Self::Es, Self::Ehp];
+
+    /// Position of the stat in [`PowerStat::ALL`].
+    pub(super) const fn index(self) -> usize {
+        match self {
+            Self::Dps => 0,
+            Self::Life => 1,
+            Self::Es => 2,
+            Self::Ehp => 3,
+        }
+    }
 }
 
 /// Stat change of allocating one candidate node and its path.
@@ -73,11 +90,63 @@ pub struct NodePowerResult {
     pub max_abs_delta: f64,
 }
 
+impl NodePowerResult {
+    fn from_entries(stat: PowerStat, entries: Vec<NodePowerEntry>) -> Self {
+        let max_abs_delta = entries
+            .iter()
+            .map(|entry| entry.delta.abs())
+            .fold(0.0, f64::max);
+        Self {
+            stat,
+            entries,
+            max_abs_delta,
+        }
+    }
+}
+
+/// Result of each stat, in [`PowerStat::index`] order. `None` when the stat was not calculated.
+pub(super) type PowerSlots = [Option<NodePowerResult>; 4];
+
+/// Build state, tree version, and weapon set that a node power result belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct NodePowerCacheKey {
+    pub(super) build_generation: u64,
+    pub(super) revision: u64,
+    pub(super) tree_version: String,
+    pub(super) weapon_set: u32,
+}
+
+/// Node power of one request. It holds all four stats when the requested stat has a finite
+/// baseline, and only the requested stat otherwise.
+#[derive(Debug, Clone)]
+pub struct NodePowerBatch {
+    pub(super) key: NodePowerCacheKey,
+    pub(super) results: PowerSlots,
+}
+
+impl NodePowerBatch {
+    /// Returns the result of `stat`, if the batch calculated it.
+    #[must_use]
+    pub fn result(&self, stat: PowerStat) -> Option<&NodePowerResult> {
+        self.results[stat.index()].as_ref()
+    }
+
+    /// Takes the result of `stat`. A stat that the batch did not calculate has no entries.
+    #[must_use]
+    pub fn into_result(mut self, stat: PowerStat) -> NodePowerResult {
+        self.results[stat.index()]
+            .take()
+            .unwrap_or_else(|| NodePowerResult::from_entries(stat, Vec::new()))
+    }
+}
+
 /// Copy of the active build and its game data. It lets the evaluation run without the state.
 #[derive(Debug, Clone)]
 pub struct NodePowerSnapshot {
     doc: BuildDocument,
     bundle: Arc<GameBundle>,
+    build_generation: u64,
+    revision: u64,
 }
 
 impl AppState {
@@ -91,7 +160,12 @@ impl AppState {
         let bundle = self
             .bundle_shared(doc.game)
             .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        Ok(NodePowerSnapshot { doc, bundle })
+        Ok(NodePowerSnapshot {
+            doc,
+            bundle,
+            build_generation: self.build_generation,
+            revision: self.revision,
+        })
     }
 }
 
@@ -248,7 +322,16 @@ impl NodePowerSnapshot {
         Ok(candidate_paths(&graph, spec, weapon_set))
     }
 
-    /// Evaluates the allocation path of every candidate on a copy of the build.
+    /// Number of candidates that a request for `weapon_set` evaluates.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `weapon_set` is invalid or the build has no passive spec.
+    pub fn candidate_count(&self, weapon_set: u32) -> Result<usize, AppError> {
+        Ok(self.candidate_paths(weapon_set)?.len())
+    }
+
+    /// Evaluates the allocation path of every candidate on a copy of the build for `stat`.
     ///
     /// The baseline is calculated once. Candidates whose path is not valid for `weapon_set`, or
     /// whose stat is missing or not finite, have no entry. The state and history stay unchanged.
@@ -258,44 +341,97 @@ impl NodePowerSnapshot {
     /// Returns an error if `weapon_set` is invalid, the build has no passive spec, or the
     /// baseline calculation fails.
     pub fn compute(&self, stat: PowerStat, weapon_set: u32) -> Result<NodePowerResult, AppError> {
-        let paths = self.candidate_paths(weapon_set)?;
-        let (_, tree) = self.spec_and_tree()?;
-        let key = stat.output_key();
-        let baseline = finite_stat(&evaluate_build(&self.doc, &self.bundle)?, key);
-        let entries = baseline.map_or_else(Vec::new, |before| {
-            self.evaluate_paths(tree, &paths, weapon_set, |after| {
-                finite_stat(after, key).map(|value| value - before)
-            })
-        });
-        let max_abs_delta = entries
-            .iter()
-            .map(|entry| entry.delta.abs())
-            .fold(0.0, f64::max);
-        Ok(NodePowerResult {
-            stat,
-            entries,
-            max_abs_delta,
-        })
+        Ok(self.compute_batch(stat, weapon_set)?.into_result(stat))
     }
 
-    /// Evaluates paths on worker threads. Results are sorted by node ID.
+    /// Like [`NodePowerSnapshot::compute`], but when the baseline of `stat` is finite it also
+    /// returns the other three stats from the same candidate evaluations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `weapon_set` is invalid, the build has no passive spec, or the
+    /// baseline calculation fails.
+    pub fn compute_batch(
+        &self,
+        stat: PowerStat,
+        weapon_set: u32,
+    ) -> Result<NodePowerBatch, AppError> {
+        let workers = thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(MAX_POWER_WORKERS);
+        self.compute_batch_on(stat, weapon_set, workers)
+    }
+
+    /// [`NodePowerSnapshot::compute_batch`] on at most `workers` threads.
+    pub(super) fn compute_batch_on(
+        &self,
+        stat: PowerStat,
+        weapon_set: u32,
+        workers: usize,
+    ) -> Result<NodePowerBatch, AppError> {
+        let paths = self.candidate_paths(weapon_set)?;
+        let (base_spec, tree) = self.spec_and_tree()?;
+        let key = NodePowerCacheKey {
+            build_generation: self.build_generation,
+            revision: self.revision,
+            tree_version: tree.tree_version.clone(),
+            weapon_set,
+        };
+        let baseline = evaluate_build(&self.doc, &self.bundle)?;
+        let baselines = PowerStat::ALL.map(|each| finite_stat(&baseline, each.output_key()));
+        let mut results = PowerSlots::default();
+        if baselines[stat.index()].is_none() {
+            // The other stats are not evaluated, so they stay uncalculated.
+            results[stat.index()] = Some(NodePowerResult::from_entries(stat, Vec::new()));
+            return Ok(NodePowerBatch { key, results });
+        }
+        let rows = self.evaluate_paths(base_spec, tree, &paths, weapon_set, workers);
+        for (slot, (each, before)) in results
+            .iter_mut()
+            .zip(PowerStat::ALL.into_iter().zip(baselines))
+        {
+            let entries = before.map_or_else(Vec::new, |before| {
+                rows.iter()
+                    .filter_map(|row| {
+                        let delta = row.after[each.index()]? - before;
+                        delta.is_finite().then_some(NodePowerEntry {
+                            node_id: row.node_id,
+                            delta,
+                            points: row.points,
+                        })
+                    })
+                    .collect()
+            });
+            *slot = Some(NodePowerResult::from_entries(each, entries));
+        }
+        Ok(NodePowerBatch { key, results })
+    }
+
+    /// Evaluates paths on up to `workers` threads that take the next path when they are free.
+    /// Rows are sorted by node ID, so the result does not depend on the thread count.
     fn evaluate_paths(
         &self,
+        base_spec: &TreeSpec,
         tree: &PassiveTreeData,
         paths: &[Vec<u32>],
         weapon_set: u32,
-        delta: impl Fn(&crate::UnifiedCalcOutput) -> Option<f64> + Sync,
-    ) -> Vec<NodePowerEntry> {
-        let workers = thread::available_parallelism().map_or(1, usize::from);
-        let chunk = paths.len().div_ceil(workers).max(1);
-        let mut entries: Vec<NodePowerEntry> = thread::scope(|scope| {
-            let handles: Vec<_> = paths
-                .chunks(chunk)
-                .map(|part| {
+        workers: usize,
+    ) -> Vec<PathRow> {
+        let workers = workers.min(paths.len()).max(1);
+        let next = AtomicUsize::new(0);
+        let mut rows: Vec<PathRow> = thread::scope(|scope| {
+            let handles: Vec<_> = (0..workers)
+                .map(|_| {
                     scope.spawn(|| {
-                        part.iter()
-                            .filter_map(|path| self.evaluate_path(tree, path, weapon_set, &delta))
-                            .collect::<Vec<_>>()
+                        // One copy per worker. Each path changes only the active spec.
+                        let mut doc = self.doc.clone();
+                        let mut rows = Vec::new();
+                        while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+                            rows.extend(
+                                self.evaluate_path(&mut doc, base_spec, tree, path, weapon_set),
+                            );
+                        }
+                        rows
                     })
                 })
                 .collect();
@@ -305,26 +441,35 @@ impl NodePowerSnapshot {
                 .flatten()
                 .collect()
         });
-        entries.sort_by_key(|entry| entry.node_id);
-        entries
+        rows.sort_by_key(|row| row.node_id);
+        rows
     }
 
     fn evaluate_path(
         &self,
+        doc: &mut BuildDocument,
+        base_spec: &TreeSpec,
         tree: &PassiveTreeData,
         path: &[u32],
         weapon_set: u32,
-        delta: &impl Fn(&crate::UnifiedCalcOutput) -> Option<f64>,
-    ) -> Option<NodePowerEntry> {
+    ) -> Option<PathRow> {
         let node_id = *path.last()?;
-        let mut doc = self.doc.clone();
-        apply_nodes_allocation(active_spec_mut(&mut doc)?, Some(tree), path, weapon_set).ok()?;
-        let after = evaluate_build(&doc, &self.bundle).ok()?;
-        let delta = delta(&after).filter(|value| value.is_finite())?;
-        Some(NodePowerEntry {
+        let spec = active_spec_mut(doc)?;
+        *spec = base_spec.clone();
+        apply_nodes_allocation(spec, Some(tree), path, weapon_set).ok()?;
+        let after = evaluate_build(doc, &self.bundle).ok()?;
+        Some(PathRow {
             node_id,
-            delta,
             points: path.len(),
+            after: PowerStat::ALL.map(|stat| finite_stat(&after, stat.output_key())),
         })
     }
+}
+
+/// Stats of the build after one candidate path is allocated.
+struct PathRow {
+    node_id: u32,
+    points: usize,
+    /// Finite value of each stat, in [`PowerStat::index`] order.
+    after: [Option<f64>; 4],
 }

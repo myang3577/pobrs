@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use pob_app::PowerStat;
 use pob_core::Game;
 
 use crate::bench::{BenchOptions, run_bench};
@@ -17,7 +18,7 @@ const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synt
     [--markdown <file>] [--fail-under <percent>] \
     | diff --corpus <dir> --data <dir> --build <build_id> [--game poe1|poe2] [--filter <substring>] [--synthetic] \
     | bench --corpus <dir> --data <dir> [--game poe1|poe2|all] [--iterations <N>] [--sweep-nodes <M>] \
-    [--include-synthetic]]";
+    [--include-synthetic] [--node-power] [--power-stat dps|life|es|ehp]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -250,15 +251,31 @@ fn parse_count(flag: &str, text: &str) -> Result<usize, String> {
         .map_err(|_| format!("invalid {flag} value '{text}': expected a whole number"))
 }
 
+fn parse_power_stat(text: &str) -> Result<PowerStat, String> {
+    match text {
+        "dps" => Ok(PowerStat::Dps),
+        "life" => Ok(PowerStat::Life),
+        "es" => Ok(PowerStat::Es),
+        "ehp" => Ok(PowerStat::Ehp),
+        _ => Err(format!(
+            "invalid --power-stat value '{text}': expected dps, life, es, or ehp"
+        )),
+    }
+}
+
 fn parse_bench_args(args: &[OsString]) -> Result<BenchOptions, String> {
     let (mut corpus, mut data) = (None, None);
     let mut games = vec![Game::Poe1, Game::Poe2];
     let mut iterations = DEFAULT_ITERATIONS;
     let mut sweep_nodes = DEFAULT_SWEEP_NODES;
-    let mut include_synthetic = false;
+    let (mut include_synthetic, mut node_power) = (false, false);
+    let mut power_stat = PowerStat::Dps;
     parse_flags(
         args,
-        &mut [("--include-synthetic", &mut include_synthetic)],
+        &mut [
+            ("--include-synthetic", &mut include_synthetic),
+            ("--node-power", &mut node_power),
+        ],
         (&mut corpus, &mut data),
         |flag, value| {
             let text = value.to_string_lossy();
@@ -266,6 +283,7 @@ fn parse_bench_args(args: &[OsString]) -> Result<BenchOptions, String> {
                 "--game" => games = parse_games(&text)?,
                 "--iterations" => iterations = parse_count(flag, &text)?,
                 "--sweep-nodes" => sweep_nodes = parse_count(flag, &text)?,
+                "--power-stat" => power_stat = parse_power_stat(&text)?,
                 _ => return Err(unknown_argument(flag)),
             }
             Ok(())
@@ -281,6 +299,8 @@ fn parse_bench_args(args: &[OsString]) -> Result<BenchOptions, String> {
         iterations,
         sweep_nodes,
         include_synthetic,
+        node_power,
+        power_stat,
     })
 }
 
@@ -303,6 +323,8 @@ mod tests {
         assert_eq!(options.sweep_nodes, 100);
         assert_eq!(options.games, [Game::Poe1, Game::Poe2]);
         assert!(!options.include_synthetic);
+        assert!(!options.node_power);
+        assert_eq!(options.power_stat, PowerStat::Dps);
         Ok(())
     }
 
@@ -320,11 +342,37 @@ mod tests {
             "--sweep-nodes",
             "0",
             "--include-synthetic",
+            "--node-power",
+            "--power-stat",
+            "ehp",
         ]))?;
         assert_eq!(options.games, [Game::Poe2]);
         assert_eq!(options.iterations, 3);
         assert_eq!(options.sweep_nodes, 0);
         assert!(options.include_synthetic);
+        assert!(options.node_power);
+        assert_eq!(options.power_stat, PowerStat::Ehp);
+        Ok(())
+    }
+
+    #[test]
+    fn bench_args_read_every_power_stat() -> Result<(), String> {
+        for (text, stat) in [
+            ("dps", PowerStat::Dps),
+            ("life", PowerStat::Life),
+            ("es", PowerStat::Es),
+            ("ehp", PowerStat::Ehp),
+        ] {
+            let options = parse_bench_args(&args(&[
+                "--corpus",
+                "c",
+                "--data",
+                "d",
+                "--power-stat",
+                text,
+            ]))?;
+            assert_eq!(options.power_stat, stat);
+        }
         Ok(())
     }
 
@@ -336,6 +384,9 @@ mod tests {
         assert!(with(&["--iterations", "many"]).is_err());
         assert!(with(&["--sweep-nodes", "-1"]).is_err());
         assert!(with(&["--bogus", "1"]).is_err());
+        assert!(with(&["--power-stat", "mana"]).is_err());
+        assert!(with(&["--power-stat", "DPS"]).is_err());
+        assert!(with(&["--power-stat"]).is_err());
         assert!(parse_bench_args(&args(&["--corpus", "c"])).is_err());
     }
 }

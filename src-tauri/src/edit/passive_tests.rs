@@ -1,5 +1,6 @@
 //! Tests for desktop passive tree viewport, toggle, weapon-set, and refund preview commands.
 
+use pob_app::{NodePowerResult, PowerStat};
 use pob_core::Game;
 
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
@@ -109,10 +110,31 @@ fn node_power_matches_the_path_preview_without_changing_the_build() -> TestResul
     assert!((power.entries[0].delta - expected).abs() < 1e-9);
     assert_eq!(power.entries[0].points, 1);
     assert_eq!(state.build_view()?, before);
-    assert!(
+    assert!(state.compute_node_power(PowerStat::Dps, 1).is_err());
+    Ok(())
+}
+
+#[test]
+fn node_power_is_cached_for_every_stat_until_the_build_changes() -> TestResult {
+    let state = loaded_state()?;
+    let cached = |stat| -> Result<Option<NodePowerResult>, String> {
         state
-            .compute_node_power(pob_app::PowerStat::Dps, 1)
-            .is_err()
-    );
+            .lock()?
+            .cached_node_power(stat, 0)
+            .map_err(|err| err.to_string())
+    };
+    assert_eq!(cached(PowerStat::Life)?, None);
+
+    let life = state.compute_node_power(PowerStat::Life, 0)?;
+    assert_eq!(cached(PowerStat::Life)?, Some(life.clone()));
+    assert_eq!(state.compute_node_power(PowerStat::Life, 0)?, life);
+    let es = cached(PowerStat::Es)?.ok_or("energy shield is not cached")?;
+    assert_eq!(state.compute_node_power(PowerStat::Es, 0)?, es);
+
+    state.toggle_passive_node(2, 0)?;
+    assert_eq!(cached(PowerStat::Life)?, None);
+    let after = state.compute_node_power(PowerStat::Life, 0)?;
+    assert_ne!(after, life, "the allocated node is no candidate");
+    assert_eq!(cached(PowerStat::Life)?, Some(after));
     Ok(())
 }

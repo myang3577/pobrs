@@ -1,10 +1,11 @@
 //! Timing benchmark of the calculation engines on the parity corpus.
 //!
 //! It uses `std::time::Instant` only. Timing covers game data loading, the full calculation of
-//! each build, and the calculation of a build with one more passive node. Parsing of the build
-//! XML is not timed.
+//! each build, the calculation of a build with one more passive node, and optionally the node
+//! power heatmap. Parsing of the build XML is not timed.
 
 mod load;
+mod node_power;
 mod render;
 mod summary;
 mod sweep;
@@ -12,10 +13,11 @@ mod sweep;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use pob_app::{GameBundle, evaluate_build};
+use pob_app::{GameBundle, PowerStat, evaluate_build};
 use pob_core::Game;
 
 use load::{CorpusBuild, Failed, LoadTimes, elapsed_ms, load_bundle, read_builds};
+use node_power::{NodePowerBench, run_node_power};
 use summary::Summary;
 use sweep::{SweepResult, run_sweep};
 
@@ -34,6 +36,10 @@ pub struct BenchOptions {
     pub sweep_nodes: usize,
     /// Also measure the builds in `<corpus>/synthetic/<game>`.
     pub include_synthetic: bool,
+    /// Also measure the node power heatmap of the real builds.
+    pub node_power: bool,
+    /// Stat of the node power measurement.
+    pub power_stat: PowerStat,
 }
 
 /// Measurements of one game.
@@ -48,6 +54,8 @@ struct GameBench {
     pass_ms: f64,
     /// Preview sweep of the heaviest real build.
     sweep: Option<SweepResult>,
+    /// Node power heatmap of the real builds, when requested.
+    node_power: Option<NodePowerBench>,
     /// Builds that were left out, as `(id, message)`.
     skipped: Vec<Failed>,
 }
@@ -118,6 +126,9 @@ fn bench_game(game: Game, options: &BenchOptions) -> Result<GameBench, String> {
         builds: valid.len(),
         pass_ms,
         sweep: run_sweep(&real_valid, &bundle, options.sweep_nodes),
+        node_power: options
+            .node_power
+            .then(|| run_node_power(&real_valid, &bundle, options.power_stat, options.iterations)),
         skipped,
     })
 }
