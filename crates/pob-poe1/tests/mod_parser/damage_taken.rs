@@ -42,14 +42,7 @@ fn ailment_gates_enemy_physical_damage_conversion() -> Result<(), Box<dyn std::e
         };
         assert_eq!(outer.name, "EnemyModifier");
         assert_eq!(outer.mod_type, List);
-        assert_eq!(
-            outer.tags,
-            [ModTag::ActorCondition {
-                actor: Some("enemy".to_owned()),
-                var: Some(condition.to_owned()),
-                neg: false,
-            }],
-        );
+        assert_eq!(outer.tags, [] as [ModTag; 0]);
         let ModValue::ListEntry(entry) = &outer.value else {
             return Err("expected an enemy modifier entry".into());
         };
@@ -60,6 +53,8 @@ fn ailment_gates_enemy_physical_damage_conversion() -> Result<(), Box<dyn std::e
         assert_eq!(inner.name, format!("PhysicalDamageConvertTo{kind}"));
         assert_eq!(inner.mod_type, Base);
         assert_eq!(inner.value.as_number(), Some(amount));
+        // The enemy evaluates its own condition, so skill-applied ailments also count.
+        assert_eq!(inner.tags, [ModTag::condition(condition)]);
     }
     Ok(())
 }
@@ -94,4 +89,35 @@ fn two_damage_types_from_hits_taken_as_a_third() {
             .iter()
             .all(|m| m.value.as_number() == Some(100.0))
     );
+}
+
+#[test]
+fn certain_non_damaging_ailment_lines() {
+    let block = assert_mod(
+        "Scorch Enemies in Close Range when you Block",
+        "EnemyScorchChance",
+        Base,
+        100.0,
+    );
+    assert_eq!(block.tags, [] as [ModTag; 0]);
+    for (line, name, aura) in [
+        (
+            "Always Scorch while affected by Anger",
+            "EnemyScorchChance",
+            "AffectedByAnger",
+        ),
+        (
+            "Always inflict Brittle while affected by Hatred",
+            "EnemyBrittleChance",
+            "AffectedByHatred",
+        ),
+        (
+            "Always Sap while affected by Wrath",
+            "EnemySapChance",
+            "AffectedByWrath",
+        ),
+    ] {
+        let m = assert_mod(line, name, Base, 100.0);
+        assert_eq!(m.tags, [ModTag::condition(aura)]);
+    }
 }

@@ -1,6 +1,6 @@
 //! Recovery rates, leech caps, regeneration, energy shield recharge, and recoup (`CalcDefence`).
 
-use pob_core::mod_db::{Mod, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
 use super::pools::DAMAGE_TYPES;
 use super::{cfg, flag};
@@ -13,16 +13,24 @@ const RECOUP_TYPES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
 const ES_RECHARGE_BASE: f64 = 2000.0 / 60.0 / 100.0;
 const RECHARGE_DELAY: f64 = 2.0;
 
+/// The player store with the enemy linked, so recovery can depend on the enemy, such as
+/// `while a Rare or Unique Enemy is Nearby`.
+fn player_with_enemy<'e>(env: &'e Env<'_>) -> ModDB<'e> {
+    let mut db = ModDB::with_parent(&env.db);
+    db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
+    db
+}
+
 fn base_sum(env: &Env<'_>, name: &str) -> f64 {
-    env.db.sum(ModType::Base, &[name], &cfg())
+    player_with_enemy(env).sum(ModType::Base, &[name], &cfg())
 }
 
 fn inc_sum(env: &Env<'_>, name: &str) -> f64 {
-    env.db.sum(ModType::Inc, &[name], &cfg())
+    player_with_enemy(env).sum(ModType::Inc, &[name], &cfg())
 }
 
 fn more(env: &Env<'_>, name: &str) -> f64 {
-    env.db.more(&[name], &cfg())
+    player_with_enemy(env).more(&[name], &cfg())
 }
 
 fn misc_const(env: &Env<'_>, name: &str, default: f64) -> f64 {

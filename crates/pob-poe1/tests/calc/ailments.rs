@@ -266,7 +266,7 @@ fn configured_shock_is_capped_and_raises_damage_taken_by_the_enemy() -> TestResu
     Ok(())
 }
 
-fn skitterbot_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+pub(in crate::calc) fn skitterbot_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     for (id, types) in [
         ("Summon Skitterbots", &["Aura", "Spell"][..]),

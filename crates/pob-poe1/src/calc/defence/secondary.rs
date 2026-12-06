@@ -204,7 +204,12 @@ fn spell_suppression(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) 
     let supp_effect =
         (supp_effect_base + env.db.sum(ModType::Base, &["SpellSuppressionEffect"], cfg)).max(0.0);
     let unexciting = flag(env, "Unexciting");
-    let eff_supp = apply_block_luck(supp_chance, suppression_rolls(env, cfg), unexciting);
+    let eff_base = if env.enemy_db.flag(&["CannotBeSuppressed"], cfg) {
+        0.0
+    } else {
+        supp_chance
+    };
+    let eff_supp = apply_block_luck(eff_base, suppression_rolls(env, cfg), unexciting);
     out.set("SpellSuppressionChance", supp_chance);
     out.set(
         "SpellSuppressionChanceOverCap",
@@ -241,10 +246,15 @@ fn dodge_and_avoidance(
         .and_then(|v| v.as_number())
         .unwrap_or_else(|| env.db.sum(ModType::Base, &["SpellDodgeChanceMax"], cfg));
     let spell_dodge = spell_dodge_base.min(spell_dodge_max).max(0.0);
+    let dodge_factor = if env.enemy_db.flag(&["CannotBeDodged"], cfg) {
+        0.0
+    } else {
+        1.0
+    };
     out.set("AttackDodgeChance", atk_dodge);
-    out.set("EffectiveAttackDodgeChance", atk_dodge);
+    out.set("EffectiveAttackDodgeChance", atk_dodge * dodge_factor);
     out.set("SpellDodgeChance", spell_dodge);
-    out.set("EffectiveSpellDodgeChance", spell_dodge);
+    out.set("EffectiveSpellDodgeChance", spell_dodge * dodge_factor);
 
     let avoid_cap = env
         .constants

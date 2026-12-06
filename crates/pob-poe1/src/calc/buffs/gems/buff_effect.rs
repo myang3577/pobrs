@@ -84,7 +84,7 @@ pub(in crate::calc::buffs) fn buff_scale(
     ((1.0 + inc / 100.0) * store.more(&BUFF_EFFECT[..2], &store_cfg)).max(0.0)
 }
 
-/// Resistance bonuses that active auras grant to the main skill's totem.
+/// Defence and resistance bonuses that active auras grant to the main skill's totem.
 pub(in crate::calc::buffs) struct TotemAuras {
     enabled: bool,
     mods: BTreeMap<String, Vec<Mod>>,
@@ -105,7 +105,9 @@ impl TotemAuras {
         }
     }
 
-    pub(in crate::calc::buffs) fn add_resistance(
+    /// Copies an aura modifier to the totem when it grants armour, evasion, energy shield, or a
+    /// resistance (`CalcPerform.lua:2629`).
+    pub(in crate::calc::buffs) fn add(
         &mut self,
         name: &str,
         m: &Mod,
@@ -113,7 +115,10 @@ impl TotemAuras {
         db: &dyn ModStore,
         cfg: &EvalConfig,
     ) {
-        if !self.enabled || !(m.name.ends_with("Resist") || m.name.ends_with("ResistMax")) {
+        let copied = matches!(m.name.as_str(), "Armour" | "Evasion" | "EnergyShield")
+            || m.name.ends_with("Resist")
+            || m.name.ends_with("ResistMax");
+        if !self.enabled || !copied {
             return;
         }
         let mut totem_mod = m.clone();
@@ -134,9 +139,48 @@ impl TotemAuras {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
-    use super::buff_scale;
+    use super::{TotemAuras, buff_scale};
+
+    #[test]
+    fn totems_receive_defence_and_resistance_auras_with_aura_effect() {
+        let mut totem = TotemAuras {
+            enabled: true,
+            mods: BTreeMap::new(),
+        };
+        let skill = db(&[("AuraEffect", ModType::Inc, 50.0)]);
+        let cfg = EvalConfig::default();
+        for (aura, name) in [
+            ("Determination", "Armour"),
+            ("Grace", "Evasion"),
+            ("Discipline", "EnergyShield"),
+            ("Purity of Fire", "FireResist"),
+            ("Purity of Fire", "FireResistMax"),
+            ("Haste", "Speed"),
+        ] {
+            let m = Mod::number(name, ModType::Base, 100.0);
+            totem.add(aura, &m, false, &skill, &cfg);
+        }
+        let mut player = ModDB::new();
+        totem.apply(&mut player);
+        for name in [
+            "Armour",
+            "Evasion",
+            "EnergyShield",
+            "FireResist",
+            "FireResistMax",
+        ] {
+            let totem_name = format!("Totem{name}");
+            assert_eq!(
+                player.sum(ModType::Base, &[totem_name.as_str()], &cfg),
+                150.0
+            );
+        }
+        assert_eq!(player.sum(ModType::Base, &["TotemSpeed"], &cfg), 0.0);
+    }
 
     fn db(mods: &[(&str, ModType, f64)]) -> ModDB<'static> {
         let mut db = ModDB::new();

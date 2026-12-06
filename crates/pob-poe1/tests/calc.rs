@@ -21,6 +21,7 @@ mod calc {
     }
     mod defence {
         mod block;
+        mod boss_skills;
         mod damage_taken;
         mod defences;
         mod life_pools;

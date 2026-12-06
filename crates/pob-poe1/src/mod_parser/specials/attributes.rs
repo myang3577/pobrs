@@ -1,7 +1,7 @@
 //! Whole-line specials for attribute bonuses, Intensity limits, support effects, Malediction,
 //! damage taken as another type, and enemy debuffs from ailments (`ModParser.lua:3806, 4430-4436`).
 
-use pob_core::mod_db::{Mod, ModTag, ModType, PerStatTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, PerStatTag};
 
 use super::super::extra::title;
 use super::super::pipeline::wrap_aura_mod;
@@ -55,17 +55,15 @@ fn ignited_enemies_take_damage(c: &Captures) -> Vec<Mod> {
     )]
 }
 
+/// The enemy evaluates `condition` itself, so skill-applied ailments also enable the conversion.
 fn enemy_physical_conversion(c: &Captures, damage_type: &str, condition: &str) -> Vec<Mod> {
-    vec![wrap_aura_mod(
-        Mod::number(
-            &format!("PhysicalDamageConvertTo{damage_type}"),
-            ModType::Base,
-            num(c),
-        ),
-        "EnemyModifier",
-        false,
-        vec![enemy_condition(condition)],
-    )]
+    let inner = Mod::number(
+        &format!("PhysicalDamageConvertTo{damage_type}"),
+        ModType::Base,
+        num(c),
+    )
+    .with_tag(ModTag::condition(condition));
+    vec![wrap_aura_mod(inner, "EnemyModifier", false, Vec::new())]
 }
 
 /// Covers enemies in ash or frost (`CoveredInAshEffect`, `CoveredInFrostEffect`). The effect is a
@@ -186,14 +184,14 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
     (
         "you and your totems regenerate #% of life per second for each summoned totem",
         |c| {
-            vec![
-                Mod::number("LifeRegenPercent", ModType::Base, num(c)).with_tag(ModTag::PerStat(
-                    PerStatTag {
-                        stat: "TotemsSummoned".to_owned(),
-                        ..PerStatTag::default()
-                    },
-                )),
-            ]
+            let regen = Mod::number("LifeRegenPercent", ModType::Base, num(c)).with_tag(
+                ModTag::PerStat(PerStatTag {
+                    stat: "TotemsSummoned".to_owned(),
+                    ..PerStatTag::default()
+                }),
+            );
+            let totem = regen.clone().with_keyword_flags(KeywordFlags::TOTEM);
+            vec![regen, totem]
         },
     ),
     ("warcries have infinite power", |_| {

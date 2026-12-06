@@ -208,7 +208,10 @@ fn set_ailment_timing(
     let dur_mod = (1.0 + inc / 100.0)
         * db.more(&player_duration, cfg)
         * env.enemy_db.more(&enemy_duration, &enemy_cfg);
-    out.set(&format!("{ailment}Duration"), base_dur * dur_mod);
+    out.set(
+        &format!("{ailment}Duration"),
+        base_dur * dur_mod * super::timing::debuff_duration_mult(env, cfg),
+    );
     let eff_mod = modifier(db, cfg, &[&format!("Enemy{ailment}Effect")])
         * modifier(
             &env.enemy_db,

@@ -158,7 +158,29 @@ fn unaffected_by_ignite_or_shock(c: &Captures) -> Vec<Mod> {
         .collect()
 }
 
+/// Certain chance to inflict a non-damaging ailment, optionally while affected by an aura
+/// (`ModParser.lua:3841, 3910-3912`).
+fn always_inflict(ailment: &str, aura: Option<&str>) -> Vec<Mod> {
+    let mut m = Mod::number(&format!("Enemy{ailment}Chance"), ModType::Base, 100.0);
+    if let Some(aura) = aura {
+        m = m.with_tag(ModTag::condition(&format!("AffectedBy{aura}")));
+    }
+    vec![m]
+}
+
 pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
+    ("scorch enemies in close range when you block", |_| {
+        always_inflict("Scorch", None)
+    }),
+    ("always scorch while affected by anger", |_| {
+        always_inflict("Scorch", Some("Anger"))
+    }),
+    ("always inflict brittle while affected by hatred", |_| {
+        always_inflict("Brittle", Some("Hatred"))
+    }),
+    ("always sap while affected by wrath", |_| {
+        always_inflict("Sap", Some("Wrath"))
+    }),
     (
         "modifiers to chance to suppress spell damage also apply to chance to avoid elemental ailments at #% of their value",
         |c| {

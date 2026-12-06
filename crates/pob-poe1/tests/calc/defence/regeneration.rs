@@ -217,3 +217,29 @@ fn debuff_expiration_scales_durations() -> TestResult {
     assert_close(out.stat("DebuffExpirationModifier"), 10_000.0 / 150.0);
     Ok(())
 }
+
+#[test]
+fn energy_shield_regeneration_can_depend_on_a_unique_enemy() -> TestResult {
+    const NEARBY_REGEN: Node = Node(
+        2,
+        "Nearby Regen",
+        "notable",
+        &[
+            "+1000 to maximum Energy Shield",
+            "Regenerate 150 Energy Shield per second while a Rare or Unique Enemy is Nearby",
+        ],
+    );
+    for (tier, regen) in [("Pinnacle", 150.0), ("None", 0.0)] {
+        let config = format!(r#"<Input name="enemyIsBoss" string="{tier}"/>"#);
+        let out = run_with_constants(
+            &Spec {
+                nodes: &[2],
+                config: &[&config],
+                ..Spec::default()
+            },
+            &[START_NODE, NEARBY_REGEN],
+        )?;
+        assert_close(out.stat("EnergyShieldRegen"), regen);
+    }
+    Ok(())
+}

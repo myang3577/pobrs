@@ -452,6 +452,13 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("FullDotDPS", 0.0);
     if let Some(skill) = MainSkill::resolve(env) {
         calculate_skill(env, &skill, out);
+        // Upstream sets it with the skill cost warnings (`Calcs.lua:425`); only `true` is kept.
+        if env
+            .db
+            .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default())
+        {
+            out.set_flag("EnergyShieldProtectsMana", true);
+        }
     }
     let (full, dot) = full_dps(env, out);
     out.set("FullDPS", full);

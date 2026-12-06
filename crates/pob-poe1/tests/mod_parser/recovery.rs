@@ -320,3 +320,42 @@ fn flask_effect_not_removed_lines_set_the_flask_kind_flag() {
         assert_eq!(names(line), [name], "line: {line}");
     }
 }
+
+#[test]
+fn summoned_totem_regeneration_applies_to_you_and_your_totems() {
+    let mods = parse_complete(
+        "You and your Totems Regenerate 0.5% of Life per second for each Summoned Totem",
+    )
+    .mods;
+    assert_eq!(mods.len(), 2);
+    for m in &mods {
+        assert_eq!(m.name, "LifeRegenPercent");
+        assert_eq!(m.mod_type, ModType::Base);
+        assert_eq!(m.value.as_number(), Some(0.5));
+        assert!(
+            matches!(&m.tags[..], [ModTag::PerStat(tag)] if tag.stat == "TotemsSummoned"),
+            "tags: {:?}",
+            m.tags
+        );
+    }
+    let flags: Vec<KeywordFlags> = mods.iter().map(|m| m.keyword_flags).collect();
+    assert_eq!(flags, [KeywordFlags::NONE, KeywordFlags::TOTEM]);
+}
+
+#[test]
+fn energy_shield_regeneration_while_a_rare_or_unique_enemy_is_nearby() {
+    let m = assert_mod(
+        "Regenerate 150 Energy Shield per second while a Rare or Unique Enemy is Nearby",
+        "EnergyShieldRegen",
+        ModType::Base,
+        150.0,
+    );
+    assert_eq!(
+        m.tags,
+        [ModTag::ActorCondition {
+            actor: Some("enemy".to_owned()),
+            var: Some("RareOrUnique".to_owned()),
+            neg: false,
+        }]
+    );
+}

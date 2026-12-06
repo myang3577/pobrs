@@ -220,6 +220,9 @@ pub(in crate::mod_parser) static CONDITION_TAGS: &[F] = &[
     F::flag("against marked enemy").tags(&[T::EnemyCond("Marked")]),
     F::flag("against rare and unique enemies").tags(&[T::EnemyCond("RareOrUnique")]),
     F::flag("against stunned enemies").tags(&[T::EnemyCond("Stunned")]),
+    // Upstream also accepts `NearbyRareOrUniqueEnemy`; `ActorCondition` holds one variable.
+    F::flag("while a rare or unique enemy is nearby").tags(&[T::EnemyCond("RareOrUnique")]),
+    F::flag("while there is a rare or unique enemy nearby").tags(&[T::EnemyCond("RareOrUnique")]),
     F::flag("against taunted enemies").tags(&[T::EnemyCond("Taunted")]),
     F::flag("at close range").tags(&[T::Cond("AtCloseRange")]),
     F::flag("during effect of any life flask").tags(&[T::Cond("UsingLifeFlask")]),
