@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-use super::graph::{SubgraphLinks, link, link_placement, socket_node_id};
+use super::graph::{SubgraphLinks, link, link_placement, socket_node_id, subgraph_neighbors};
 use super::small_passives::small_passive_name;
 use super::sockets::{EXPANSION_SOCKETS, ExpansionSocket, orbit_offset};
 use super::{
@@ -14,8 +14,9 @@ use super::{
 };
 use super::{place, subgraph_ids};
 use crate::calc::config::Config;
-use crate::calc::setup::{active_spec, jewel_entries};
-use crate::item::{ItemBase, ParseOptions, ParsedItem, apply_value_scalar};
+use crate::calc::gear;
+use crate::calc::setup::active_spec;
+use crate::item::{ItemBase, ParseOptions, apply_value_scalar};
 
 /// A passive in a mounted cluster jewel, including its child sockets.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,16 @@ pub struct ClusterSubgraphs {
     pub links: SubgraphLinks,
 }
 
+impl ClusterSubgraphs {
+    /// Returns neighbors in the base tree and mounted subgraphs.
+    ///
+    /// Only subgraph links can connect to sockets inside a cluster jewel.
+    #[must_use]
+    pub fn neighbors_for(&self, tree: &PassiveTreeData, node_id: u32) -> Vec<u32> {
+        subgraph_neighbors(tree, &self.links, node_id)
+    }
+}
+
 /// Builds the subgraphs for cluster jewels mounted in allocated sockets in the active tree spec.
 #[must_use]
 pub fn cluster_subgraphs(doc: &BuildDocument, tree: &PassiveTreeData) -> ClusterSubgraphs {
@@ -65,10 +76,12 @@ pub fn cluster_subgraphs(doc: &BuildDocument, tree: &PassiveTreeData) -> Cluster
         });
     }
     let ignore_jewel_limits = Config::from_document(doc).flag("ignoreJewelLimits");
-    let entries = jewel_entries(doc, spec, tree, &options, ignore_jewel_limits)
-        .filter(|(slot, _)| slot.starts_with("Jewel "))
-        .map(|(slot, raw)| (slot, ParsedItem::from_raw_item(raw, &options)));
-    let clusters = cluster_specs(entries);
+    let clusters = cluster_specs(gear::socketed_jewels(
+        doc,
+        spec,
+        &options,
+        ignore_jewel_limits,
+    ));
     if clusters.is_empty() {
         return subgraphs;
     }
@@ -99,6 +112,9 @@ impl LayoutContext<'_> {
         let Some(cluster) = self.clusters.get(&socket.id) else {
             return;
         };
+        if cluster.layout.size_index > socket.size {
+            return;
+        }
         let Some(group_id) = self.tree.node(socket.proxy).and_then(|node| node.group_id) else {
             return;
         };
@@ -223,7 +239,6 @@ impl Geometry {
 fn translate_orbit_index(index: u32, total: u32, slots: u32) -> u32 {
     match (total, slots) {
         (12, 16) => [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15][index as usize],
-        (6, 16) => [0, 3, 5, 8, 11, 13][index as usize],
         _ => index,
     }
 }
@@ -239,29 +254,38 @@ fn scaled_stat(stat: &str, scale: f64) -> String {
         .as_bytes()
         .windows(3)
         .any(|bytes| bytes[0].is_ascii_digit() && bytes[1] == b'.' && bytes[2].is_ascii_digit());
-    let precision =
-        if stat.contains("Leeched as") || stat.starts_with("Regenerate ") && stat.contains('%') {
-            Some(2)
-        } else if fractional || stat.starts_with("Regenerate ") {
-            Some(1)
-        } else {
-            None
-        };
+    let regenerates = stat.contains("Regenerate ");
+    let precision = if stat.contains("Leeched as") || regenerates && stat.contains('%') {
+        Some(2)
+    } else if fractional || regenerates {
+        Some(1)
+    } else {
+        None
+    };
     apply_value_scalar(stat, scale, None, numbers, precision)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::translate_orbit_index;
+    use super::scaled_stat;
 
     #[test]
-    fn translates_six_slots_to_sixteen_or_keeps_matching_orbits() {
+    fn scaled_stat_keeps_two_decimal_places_for_percent_regeneration() {
         assert_eq!(
-            (0..6)
-                .map(|i| translate_orbit_index(i, 6, 16))
-                .collect::<Vec<_>>(),
-            [0, 3, 5, 8, 11, 13]
+            scaled_stat("Minions Regenerate 0.15% of Life per Second", 1.25),
+            "Minions Regenerate 0.18% of Life per Second"
         );
-        assert_eq!(translate_orbit_index(5, 6, 6), 5);
+        assert_eq!(
+            scaled_stat("Regenerate 0.25% of Life per Second", 1.25),
+            "Regenerate 0.31% of Life per Second"
+        );
+    }
+
+    #[test]
+    fn scaled_stat_scales_both_ends_of_added_damage_range() {
+        assert_eq!(
+            scaled_stat("Adds 4 to 10 Fire Damage to Attacks", 1.25),
+            "Adds 5 to 12 Fire Damage to Attacks"
+        );
     }
 }

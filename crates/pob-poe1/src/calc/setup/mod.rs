@@ -21,7 +21,7 @@ pub(super) use items::socket_color_mods;
 use std::collections::HashSet;
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, NodeOverride, RawItem, TreeSpec};
+use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, StoreState};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
@@ -450,21 +450,6 @@ fn build_cached_player_db(
     cached
 }
 
-/// Selects equipped item entries, including jewels from the allocated tree sockets.
-pub(crate) fn jewel_entries<'a>(
-    doc: &'a BuildDocument,
-    spec: &TreeSpec,
-    tree: &PassiveTreeData,
-    options: &ParseOptions,
-    ignore_jewel_limits: bool,
-) -> impl Iterator<Item = (String, &'a RawItem)> + use<'a> {
-    // The extra ring slot comes from the tree, so it is known before the items are processed.
-    let allow_ring3 = tree_allows_third_ring(tree, spec);
-    gear::equipped(doc, spec, options, ignore_jewel_limits)
-        .into_iter()
-        .filter(move |(slot, _)| allow_ring3 || slot != "Ring 3")
-}
-
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -491,7 +476,10 @@ pub(super) fn build_env<'a>(
         ..ParseOptions::default()
     };
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
-    let mut item_entries: Vec<_> = jewel_entries(doc, spec, tree, &options, ignore_jewel_limits)
+    let allow_ring3 = tree_allows_third_ring(tree, spec);
+    let mut item_entries: Vec<_> = gear::equipped(doc, spec, &options, ignore_jewel_limits)
+        .into_iter()
+        .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
         .map(|(slot, raw)| gear::process(&slot, raw, data, &options))
         .collect();
     item_entries = gear::filter_abyssal(item_entries);

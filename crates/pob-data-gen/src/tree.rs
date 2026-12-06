@@ -265,22 +265,24 @@ impl PassiveTreeData {
     /// not walk through non-root [`NodeKind::ClassStart`] nodes.
     #[must_use]
     pub fn validate_allocated_from_roots(&self, roots: &[u32], allocated: &[u32]) -> Vec<u32> {
-        self.validate_allocated_from_roots_with(roots, allocated, |_| &[])
+        self.validate_allocated_from_roots_with(roots, allocated, |id| self.neighbors(id))
     }
 
-    /// Returns the sorted ids of allocated nodes connected to a root through tree or extra edges.
+    /// Returns the sorted ids of allocated nodes connected to a root through the supplied edges.
     ///
-    /// The roots must be tree nodes. Extra neighbors can include ids absent from the tree, and
-    /// traversal follows extra edges through those ids when they are allocated.
+    /// The callback supplies all neighbors and may include allocated ids absent from the tree.
+    /// Roots must be tree nodes. The same mastery and class start rules apply as in
+    /// [`Self::validate_allocated_from_roots`].
     #[must_use]
-    pub fn validate_allocated_from_roots_with<'a, F>(
+    pub fn validate_allocated_from_roots_with<F, I>(
         &self,
         roots: &[u32],
         allocated: &[u32],
-        extra_neighbors: F,
+        neighbors: F,
     ) -> Vec<u32>
     where
-        F: Fn(u32) -> &'a [u32],
+        F: Fn(u32) -> I,
+        I: IntoIterator<Item = u32>,
     {
         let allocated_set: HashSet<u32> = allocated.iter().copied().collect();
         let root_set: HashSet<u32> = roots
@@ -300,8 +302,7 @@ impl PassiveTreeData {
             {
                 continue;
             }
-            let neighbors = self.neighbors(current).into_iter();
-            for next in neighbors.chain(extra_neighbors(current).iter().copied()) {
+            for next in neighbors(current) {
                 if allocated_set.contains(&next) && visited.insert(next) {
                     queue.push_back(next);
                 }

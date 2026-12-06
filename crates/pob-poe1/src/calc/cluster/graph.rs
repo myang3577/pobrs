@@ -3,14 +3,32 @@
 use std::collections::{BTreeMap, HashMap};
 
 use pob_core::mod_db::Mod;
+use pob_data_gen::tree::PassiveTreeData;
 
-use super::sockets::{ExpansionSocket, expansion_socket};
+use super::sockets::{ExpansionSocket, expansion_socket, is_child_expansion_socket};
 use super::{ClusterSpec, Placement, equipped_cluster_specs, place, subgraph_ids};
 use crate::calc::gear::SlotItem;
 use crate::item::ParsedItem;
 
 /// Neighbours of each subgraph node and of the socket that holds each cluster jewel.
 pub type SubgraphLinks = HashMap<u32, Vec<u32>>;
+
+pub(in crate::calc) fn subgraph_neighbors(
+    tree: &PassiveTreeData,
+    links: &SubgraphLinks,
+    id: u32,
+) -> Vec<u32> {
+    let tree_edges = tree
+        .node(id)
+        .filter(|_| !is_child_expansion_socket(id))
+        .into_iter()
+        .flat_map(|node| node.out_edges.iter().chain(&node.in_edges))
+        .copied()
+        .filter(|&other| !is_child_expansion_socket(other));
+    tree_edges
+        .chain(links.get(&id).into_iter().flatten().copied())
+        .collect()
+}
 
 pub(super) fn link(links: &mut SubgraphLinks, a: u32, b: u32) {
     links.entry(a).or_default().push(b);
@@ -43,6 +61,9 @@ fn link_subgraph(
     let Some(cluster) = clusters.get(&socket_id) else {
         return;
     };
+    if cluster.layout.size_index > exp.size {
+        return;
+    }
     let (id_with_exp, subgraph_id) = subgraph_ids(cluster, exp, base_id);
     if cluster.keystone.is_some() {
         link(links, subgraph_id, socket_id);
@@ -124,6 +145,18 @@ mod tests {
         assert!(links[&65760].contains(&2491));
         assert!(links[&65760].contains(&65766));
         assert!(links[&2491].contains(&65760));
+        Ok(())
+    }
+
+    #[test]
+    fn oversized_cluster_does_not_add_links_to_its_socket() -> Result<(), &'static str> {
+        let exp = expansion_socket(29712).ok_or("missing medium socket")?;
+        let mut cluster = ClusterSpec::new(&LARGE_LAYOUT);
+        cluster.node_count = Some(3);
+        let clusters = HashMap::from([(exp.id, cluster)]);
+        let mut links = SubgraphLinks::new();
+        link_subgraph(&clusters, &mut links, exp.id, exp, 0x10000);
+        assert_eq!(links, SubgraphLinks::new());
         Ok(())
     }
 }

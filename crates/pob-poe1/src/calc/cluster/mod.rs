@@ -21,7 +21,7 @@ pub(super) use self::anoints::granted_nodes;
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 pub use self::graph::SubgraphLinks;
-pub(super) use self::graph::subgraph_links;
+pub(super) use self::graph::{subgraph_links, subgraph_neighbors};
 pub use self::layout::{ClusterNode, ClusterSubgraphs, cluster_subgraphs};
 pub use self::sockets::is_child_expansion_socket;
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
@@ -401,6 +401,9 @@ fn apply_subgraph(
     let Some(cluster) = ctx.clusters.get(&socket_id) else {
         return;
     };
+    if cluster.layout.size_index > exp.size {
+        return;
+    }
     let (id_with_exp, subgraph_id) = subgraph_ids(cluster, exp, base_id);
     if let Some(keystone) = &cluster.keystone {
         if ctx.alloc_nodes.contains(&subgraph_id)
@@ -443,21 +446,21 @@ fn apply_subgraph(
 
 /// The cluster jewels in the sockets, by socket node id.
 fn cluster_specs(
-    entries: impl IntoIterator<Item = (impl AsRef<str>, impl Borrow<ParsedItem>)>,
+    entries: impl IntoIterator<Item = (u32, impl Borrow<ParsedItem>)>,
 ) -> HashMap<u32, ClusterSpec> {
     entries
         .into_iter()
-        .filter_map(|(slot, parsed)| {
-            let socket_id = slot.as_ref().strip_prefix("Jewel ")?.parse().ok()?;
-            Some((socket_id, parse_cluster_spec(parsed.borrow())?))
-        })
+        .filter_map(|(socket, parsed)| Some((socket, parse_cluster_spec(parsed.borrow())?)))
         .collect()
 }
 
 fn equipped_cluster_specs(
     entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
 ) -> HashMap<u32, ClusterSpec> {
-    cluster_specs(entries.iter().map(|(slot, parsed, _)| (&slot.slot, parsed)))
+    cluster_specs(entries.iter().filter_map(|(slot, parsed, _)| {
+        let socket = slot.slot.strip_prefix("Jewel ")?.parse().ok()?;
+        Some((socket, parsed))
+    }))
 }
 
 /// Applies cluster jewel subgraph nodes (`node_id >= 65536`) and item anoints

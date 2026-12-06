@@ -8,7 +8,7 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
 use crate::calc::buffs::gems::resolve_gem_skills;
-use crate::calc::cluster::{SubgraphLinks, is_child_expansion_socket, subgraph_links};
+use crate::calc::cluster::{SubgraphLinks, subgraph_links, subgraph_neighbors};
 use crate::calc::gear::SlotItem;
 use crate::item::{ItemInfluence, ItemRarity, ParsedItem, SocketColor};
 
@@ -313,21 +313,6 @@ pub(in crate::calc) fn socket_color_mods(slot: &str, parsed: &ParsedItem) -> Vec
     .collect()
 }
 
-/// Nodes next to `id`: the tree edges and the links of the cluster jewel subgraphs. The tree
-/// has no edges for the sockets inside a cluster jewel, because the subgraph replaces them.
-fn neighbors(tree: &PassiveTreeData, links: &SubgraphLinks, id: u32) -> Vec<u32> {
-    let tree_edges = tree
-        .node(id)
-        .filter(|_| !is_child_expansion_socket(id))
-        .into_iter()
-        .flat_map(|node| node.out_edges.iter().chain(&node.in_edges))
-        .copied()
-        .filter(|&other| !is_child_expansion_socket(other));
-    tree_edges
-        .chain(links.get(&id).into_iter().flatten().copied())
-        .collect()
-}
-
 /// Number of allocated nodes between a jewel socket and the class start
 /// (`PassiveSpec.lua:SetNodeDistanceToClassStart`).
 fn distance_to_class_start(
@@ -351,7 +336,7 @@ fn distance_to_class_start(
     let mut queue = VecDeque::from([root_id]);
     while let Some(id) = queue.pop_front() {
         let next_dist = dist[&id] + 1;
-        for neighbor in neighbors(tree, links, id) {
+        for neighbor in subgraph_neighbors(tree, links, id) {
             if neighbor == start_id {
                 return Some(next_dist.saturating_sub(1));
             }

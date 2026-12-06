@@ -8,7 +8,7 @@ pub(super) struct ExpansionSocket {
     pub(super) index: u32,
     pub(super) parent: u32,
     /// Position proxy node id from the passive tree.
-    pub proxy: u32,
+    pub(super) proxy: u32,
 }
 
 /// All 42 cluster jewel expansion sockets sorted by `id`.
