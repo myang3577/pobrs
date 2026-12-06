@@ -4,9 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { useRef, useState } from "react";
 import type { ConfigValue } from "../../../backend/types";
 import type { JSX } from "react";
-import { useState } from "react";
 
 type NewOptionType = ConfigValue["type"];
 
@@ -57,29 +57,91 @@ function inputModeOf(type: NewOptionType): "decimal" | "text" {
   return "text";
 }
 
-/** Adds any PoB config input by key, for options that have no dedicated control. */
-function AddConfigOptionForm({ disabled, onAdd }: AddConfigOptionFormProps): JSX.Element {
+interface NewOptionFields {
+  readonly name: string;
+  readonly type: NewOptionType;
+  readonly raw: string;
+  readonly error: string;
+  /** Whether an add runs. The fields stay locked until it ends. */
+  readonly submitting: boolean;
+  readonly setName: (name: string) => void;
+  readonly setType: (type: NewOptionType) => void;
+  readonly setRaw: (raw: string) => void;
+  readonly submit: () => Promise<void>;
+}
+
+/** The fields of the add form. An edit clears the validation error. One add runs at a time. */
+function useNewOptionFields(
+  onAdd: (name: string, value: ConfigValue) => Promise<boolean>,
+): NewOptionFields {
   const [name, setName] = useState("");
   const [type, setType] = useState<NewOptionType>("bool");
   const [raw, setRaw] = useState(initialValueOf("bool"));
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  // Blocks a second submit before the re-render that locks the fields.
+  const submittingRef = useRef(false);
+
+  async function add(value: ConfigValue): Promise<void> {
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      if (await onAdd(name.trim(), value)) {
+        setName("");
+        setRaw(initialValueOf(value.type));
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }
 
   async function submit(): Promise<void> {
+    if (submittingRef.current) {
+      return;
+    }
     const parsed = parseNewOption(name, type, raw);
     if ("error" in parsed) {
       setError(parsed.error);
       return;
     }
     setError("");
-    if (await onAdd(name.trim(), parsed)) {
-      setName("");
-      setRaw(initialValueOf(type));
-    }
+    await add(parsed);
   }
+
+  return {
+    error,
+    name,
+    raw,
+    setName: (next) => {
+      setError("");
+      setName(next);
+    },
+    setRaw: (next) => {
+      setError("");
+      setRaw(next);
+    },
+    setType: (next) => {
+      setError("");
+      setType(next);
+      setRaw(initialValueOf(next));
+    },
+    submit,
+    submitting,
+    type,
+  };
+}
+
+/** Adds any PoB config input by key, for options that have no dedicated control. */
+function AddConfigOptionForm({ disabled, onAdd }: AddConfigOptionFormProps): JSX.Element {
+  const { name, type, raw, error, submitting, setName, setType, setRaw, submit } =
+    useNewOptionFields(onAdd);
+  const locked = disabled || submitting;
 
   return (
     <form
       aria-label="Add config option"
+      aria-busy={submitting}
       className="form-row"
       onSubmit={(event) => {
         event.preventDefault();
@@ -91,7 +153,7 @@ function AddConfigOptionForm({ disabled, onAdd }: AddConfigOptionFormProps): JSX
         <input
           type="text"
           value={name}
-          disabled={disabled}
+          disabled={locked}
           onChange={(event) => {
             setName(event.target.value);
           }}
@@ -101,12 +163,11 @@ function AddConfigOptionForm({ disabled, onAdd }: AddConfigOptionFormProps): JSX
         Type
         <select
           value={type}
-          disabled={disabled}
+          disabled={locked}
           onChange={(event) => {
             const next = TYPE_LABELS.find((entry) => entry.type === event.target.value)?.type;
             if (next !== undefined) {
               setType(next);
-              setRaw(initialValueOf(next));
             }
           }}
         >
@@ -122,7 +183,7 @@ function AddConfigOptionForm({ disabled, onAdd }: AddConfigOptionFormProps): JSX
         {type === "bool" && (
           <select
             value={raw}
-            disabled={disabled}
+            disabled={locked}
             onChange={(event) => {
               setRaw(event.target.value);
             }}
@@ -136,14 +197,14 @@ function AddConfigOptionForm({ disabled, onAdd }: AddConfigOptionFormProps): JSX
             type="text"
             inputMode={inputModeOf(type)}
             value={raw}
-            disabled={disabled}
+            disabled={locked}
             onChange={(event) => {
               setRaw(event.target.value);
             }}
           />
         )}
       </label>
-      <button type="submit" disabled={disabled}>
+      <button type="submit" disabled={locked}>
         Add
       </button>
       {error !== "" && (

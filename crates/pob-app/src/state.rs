@@ -33,8 +33,8 @@ use gems::SupportRankingCache;
 pub use gems::{
     ActiveSkillOption, GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate,
     SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
-    SupportRankingSnapshot, gem_is_support, gem_part_count, group_active_skill_options,
-    group_active_skills, support_ranking_workers,
+    SupportRankingSnapshot, gem_is_persistent_buff, gem_is_support, gem_part_count,
+    group_active_skill_options, group_active_skills, support_ranking_workers,
 };
 use history::History;
 pub use items::{

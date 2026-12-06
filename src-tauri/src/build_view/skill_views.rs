@@ -1,6 +1,9 @@
 //! Skill group and gem view types for the desktop UI.
 
-use pob_app::{GroupSpiritReservation, gem_is_support, gem_part_count, group_active_skill_options};
+use pob_app::{
+    GroupSpiritReservation, gem_is_persistent_buff, gem_is_support, gem_part_count,
+    group_active_skill_options,
+};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
@@ -70,6 +73,11 @@ pub struct SkillGroupView {
     /// Whether this group actively reserves Spirit in the calculation (`PoE` 2 only; `None` for
     /// `PoE` 1 or unevaluated builds).
     pub spirit_reservation_active: Option<bool>,
+    /// Whether an enabled gem of the group grants an aura, herald, banner, stance, guard,
+    /// reserving, or Spirit buff skill, from the game data. It does not depend on
+    /// [`Self::enabled`], so a disabled buff group stays listed as a buff. `false` when the game
+    /// data is not loaded.
+    pub is_persistent_buff: bool,
 }
 
 fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
@@ -122,6 +130,12 @@ fn skill_group_view(
         spirit_reserved_flat,
         spirit_reserved_percent,
         spirit_reservation_active,
+        is_persistent_buff: data.is_some_and(|data| {
+            group
+                .gems
+                .iter()
+                .any(|gem| gem.enabled && gem_is_persistent_buff(data, gem))
+        }),
     }
 }
 

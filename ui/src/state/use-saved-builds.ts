@@ -15,8 +15,11 @@ interface SavedBuilds {
   readonly list: () => Promise<readonly string[]>;
   /** Saves the active build and refreshes the view. Resolves to the names of all saved builds. */
   readonly save: (name: string) => Promise<readonly string[]>;
-  /** Like `save`, but a failure sets the workbench error banner instead of rejecting. */
-  readonly saveWithBanner: (name: string) => Promise<void>;
+  /**
+   * Like `save`, but a failure sets the workbench error banner instead of rejecting. Resolves to
+   * whether the build was saved.
+   */
+  readonly saveWithBanner: (name: string) => Promise<boolean>;
   /** Resolves to the names of the remaining saved builds. */
   readonly remove: (name: string) => Promise<readonly string[]>;
   /** Makes a saved build the active build. Rejects with the error when it fails. */
@@ -71,12 +74,16 @@ function useSavedBuilds(
         setVersion((prev) => prev + 1);
         return names;
       },
-      saveWithBanner: async (name) =>
-        run(async () => {
+      saveWithBanner: async (name) => {
+        let saved = false;
+        await run(async () => {
           await client.saveBuild(name);
+          saved = true;
           setVersion((prev) => prev + 1);
           return { notice: `Saved build "${name}".` };
-        }),
+        });
+        return saved;
+      },
       version,
     }),
     [client, run, runOrThrow, version],

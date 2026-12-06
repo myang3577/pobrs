@@ -27,9 +27,18 @@ function choiceLabel(choice: string): string {
   return choice.split(/\n\t?/u).join(" / ");
 }
 
+/** The saved choice of a quest. No input or an empty one is no choice, as in the engine. */
+function savedChoice(values: ReadonlyMap<string, string>, name: string): string {
+  const saved = values.get(name);
+  if (saved === undefined || saved === "") {
+    return NO_CHOICE;
+  }
+  return saved;
+}
+
 /** The reward choices of a quest. A saved value that is not a known choice gets its own option. */
-function choiceOptions(choices: readonly string[], saved: string | undefined): readonly string[] {
-  if (saved === undefined || saved === NO_CHOICE || choices.includes(saved)) {
+function choiceOptions(choices: readonly string[], saved: string): readonly string[] {
+  if (saved === NO_CHOICE || choices.includes(saved)) {
     return choices;
   }
   return [...choices, saved];
@@ -69,7 +78,7 @@ function QuestRewards({
         <label key={quest.name}>
           {quest.label}
           <select
-            value={values.get(quest.name) ?? NO_CHOICE}
+            value={savedChoice(values, quest.name)}
             onChange={(event) => {
               const next = event.target.value;
               if (next === NO_CHOICE) {
@@ -80,7 +89,7 @@ function QuestRewards({
             }}
           >
             <option value={NO_CHOICE}>None</option>
-            {choiceOptions(quest.choices, values.get(quest.name)).map((choice) => (
+            {choiceOptions(quest.choices, savedChoice(values, quest.name)).map((choice) => (
               <option key={choice} value={choice}>
                 {choiceLabel(choice)}
               </option>

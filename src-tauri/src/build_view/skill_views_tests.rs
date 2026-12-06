@@ -286,3 +286,98 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
     assert_eq!(evaluated.skills[1].spirit_reservation_active, Some(false));
     Ok(())
 }
+
+fn typed_skill(
+    id: &str,
+    is_support: bool,
+    skill_types: &[&str],
+    add_skill_types: &[&str],
+) -> serde_json::Value {
+    let mut skill = skill_entry(id, id, is_support);
+    skill["skill_types"] = json!(skill_types);
+    skill["add_skill_types"] = json!(add_skill_types);
+    skill
+}
+
+fn buff_data(game: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    Ok(serde_json::from_value(json!({
+        "game": game,
+        "upstream_commit": "test",
+        "bases": [],
+        "gems": [
+            gem_entry("Gems/Archmage", "Archmage", "Archmage", None, false),
+            gem_entry("Gems/Spark", "Spark", "Spark", None, false),
+            gem_entry("Gems/Grace", "Vaal Grace", "VaalGrace", Some("Grace"), false),
+            gem_entry("Gems/Blasphemy", "Blasphemy Support", "SupportBlasphemy", None, true),
+            gem_entry("Gems/Locus", "Locus Mine Support", "SupportLocusMine", None, true)
+        ],
+        "skills": [
+            typed_skill("Archmage", false, &["Buff", "HasReservation", "Persistent"], &[]),
+            typed_skill("Spark", false, &["Spell", "Projectile", "Lightning"], &[]),
+            typed_skill("VaalGrace", false, &["Spell", "Vaal"], &[]),
+            typed_skill("Grace", false, &["Aura", "Buff"], &[]),
+            typed_skill("SupportBlasphemy", true, &[], &["HasReservation", "Aura"]),
+            typed_skill("SupportLocusMine", true, &[], &["RemoteMined", "HasReservation"])
+        ]
+    }))?)
+}
+
+fn buff_flags(
+    root: &str,
+    game: &str,
+    groups: &str,
+) -> Result<Vec<bool>, Box<dyn std::error::Error>> {
+    let xml = format!(
+        "<{root}><Build level=\"20\" className=\"Witch\" mainSocketGroup=\"1\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{groups}</SkillSet></Skills></{root}>"
+    );
+    let view = view_for_xml(&xml, &buff_data(game)?)?;
+    Ok(view
+        .skills
+        .iter()
+        .map(|group| group.is_persistent_buff)
+        .collect())
+}
+
+#[test]
+fn poe2_spirit_buff_stays_a_persistent_buff_when_disabled_and_damage_skills_do_not() -> TestResult {
+    let flags = buff_flags(
+        "PathOfBuilding2",
+        "poe2",
+        "<Skill enabled=\"true\"><Gem nameSpec=\"Archmage\" enabled=\"true\"/></Skill>\
+         <Skill enabled=\"false\"><Gem nameSpec=\"Archmage\" enabled=\"true\"/></Skill>\
+         <Skill enabled=\"true\"><Gem nameSpec=\"Spark\" enabled=\"true\"/></Skill>\
+         <Skill enabled=\"true\"><Gem nameSpec=\"Archmage\" enabled=\"false\"/></Skill>",
+    )?;
+    assert_eq!(flags, vec![true, true, false, false]);
+    Ok(())
+}
+
+#[test]
+fn poe1_vaal_auras_and_blasphemy_are_persistent_buffs_but_mine_supports_are_not() -> TestResult {
+    let flags = buff_flags(
+        "PathOfBuilding",
+        "poe1",
+        "<Skill enabled=\"true\"><Gem nameSpec=\"Vaal Grace\" enabled=\"true\"/></Skill>\
+         <Skill enabled=\"true\"><Gem nameSpec=\"Spark\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Blasphemy Support\" enabled=\"true\"/></Skill>\
+         <Skill enabled=\"true\"><Gem nameSpec=\"Spark\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Locus Mine Support\" enabled=\"true\"/></Skill>",
+    )?;
+    assert_eq!(flags, vec![true, true, false]);
+    let unloaded = build_view(
+        &BuildDocument::parse(
+            "<PathOfBuilding><Build level=\"1\" className=\"Witch\"/>\
+             <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
+             <Gem nameSpec=\"Grace\" enabled=\"true\"/></Skill></SkillSet></Skills>\
+             </PathOfBuilding>",
+        )?,
+        None,
+        None,
+        None,
+        AllocationCounts::default(),
+        SessionView::default(),
+    );
+    assert!(!unloaded.skills[0].is_persistent_buff);
+    Ok(())
+}
