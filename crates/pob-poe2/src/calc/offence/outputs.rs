@@ -47,7 +47,7 @@ fn record_hand_outputs(
         o.set("HitSpeed", speed);
         o.set("HitTime", time);
     }
-    if let Some(cd) = passes[0].cooldown {
+    if let Some(cd) = passes[0].skill_cooldown {
         o.set("Cooldown", cd);
     }
     o.set(
@@ -106,7 +106,7 @@ fn record_burst_and_costs(
         cfg: &passes[0].cfg,
         gem_cost: level_def.map(|l| &l.cost),
         speed: comb.speed,
-        cooldown: passes[0].cooldown,
+        cooldown: passes[0].skill_cooldown,
         totem: setup.skill_flags.contains("totem"),
     };
     costs::calculate(&cost_input, o);
@@ -218,7 +218,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
 
 fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     let cfg = &inp.passes[0].cfg;
-    if let Some(cd) = inp.passes[0].cooldown {
+    if let Some(cd) = inp.passes[0].skill_cooldown {
         let no_cd = inp
             .db
             .sum(ModType::Base, &["CooldownChanceNotConsume"], cfg)

@@ -100,6 +100,7 @@ pub(in crate::calc::offence) fn minion_actor<'a>(
     let level = minion_level(setup, skill_level, constants);
     let mut db = ModDB::new();
     db.state.actors.insert("parent".to_owned(), &env.db);
+    db.state.actors.insert("player".to_owned(), &env.db);
     db.state.set_multiplier("Level", f64::from(level));
     db.add_list(&base_mods(minion, constants));
     db.add_list(&innate_mods(minion));
@@ -112,11 +113,11 @@ pub(in crate::calc::offence) fn minion_actor<'a>(
             &cfg,
         );
         let more = db.more(&["BuffEffectOnSelf", "AuraEffectOnSelf"], &cfg);
-        let auras: Vec<Mod> = env
-            .db
+        let aura_db = env.with_enemy();
+        let auras: Vec<Mod> = aura_db
             .tabulate(Some(ModType::List), &["ExtraAura"], &cfg)
             .into_iter()
-            .filter_map(|entry| list_entry_mod(&env.db, entry.source_mod, &cfg, minion_id))
+            .filter_map(|entry| list_entry_mod(&aura_db, entry.source_mod, &cfg, minion_id))
             .collect();
         db.scale_add_list(&auras, (1.0 + inc / 100.0) * more);
     }
@@ -298,6 +299,62 @@ mod tests {
         let blocked = minion_actor(&env, &data.skills[0], &setup, 1, &data, &constants)
             .ok_or("expected minion actor")?;
         assert_eq!(blocked.env.db.sum(ModType::Inc, &["Damage"], &cfg), 0.0);
+        Ok(())
+    }
+
+    #[test]
+    fn extra_aura_evaluates_enemy_conditions_and_player_actor_alias() -> Result<(), String> {
+        let data = minion_data(&json!([]))?;
+        let constants = constants_with_damage_table(&[10.0])?;
+        let mut env = Env::default();
+        env.db.state.set_stat("Int", 200.0);
+
+        let enemy_aura =
+            Mod::number("Damage", ModType::Inc, 30.0).with_tag(ModTag::ActorCondition {
+                actor: Some("enemy".to_owned()),
+                var: Some("Shocked".to_owned()),
+                neg: false,
+            });
+        let aura_json = serde_json::to_string(&Mod::number("Damage", ModType::Inc, 30.0))
+            .map_err(|e| e.to_string())?;
+        let mut aura_entry = Mod::new(
+            "ExtraAura",
+            ModType::List,
+            ModValue::ListEntry(BTreeMap::from([(
+                "mod".to_owned(),
+                ModValue::Text(aura_json),
+            )])),
+        );
+        aura_entry.tags = enemy_aura.tags;
+        env.db.add_mod(aura_entry);
+
+        let player_scaled =
+            Mod::number("Damage", ModType::Inc, 10.0).with_tag(ModTag::PerStat(PerStatTag {
+                stat: "Int".to_owned(),
+                actor: Some("player".to_owned()),
+                div: Some(100.0),
+                ..PerStatTag::default()
+            }));
+        let scaled_json = serde_json::to_string(&player_scaled).map_err(|e| e.to_string())?;
+        env.db.add_mod(Mod::new(
+            "MinionModifier",
+            ModType::List,
+            ModValue::ListEntry(BTreeMap::from([(
+                "mod".to_owned(),
+                ModValue::Text(scaled_json),
+            )])),
+        ));
+
+        let setup = SkillSetup::default();
+        let cfg = EvalConfig::default();
+        let unshocked = minion_actor(&env, &data.skills[0], &setup, 1, &data, &constants)
+            .ok_or("expected minion actor")?;
+        assert_eq!(unshocked.env.db.sum(ModType::Inc, &["Damage"], &cfg), 20.0);
+
+        env.enemy_db.state.set_condition("Shocked", true);
+        let shocked = minion_actor(&env, &data.skills[0], &setup, 1, &data, &constants)
+            .ok_or("expected minion actor")?;
+        assert_eq!(shocked.env.db.sum(ModType::Inc, &["Damage"], &cfg), 50.0);
         Ok(())
     }
 }

@@ -35,6 +35,9 @@ pub(super) struct HandResult {
     pub hit_time_override: Option<f64>,
     /// What the hit timing depends on, to time the combined hands again.
     pub timing_input: HitTimingInput,
+    /// Global skill cooldown (`output.Cooldown`) reported and used by costs.
+    pub skill_cooldown: Option<f64>,
+    /// Per-pass cooldown (`pass.output.Cooldown`), `None` for attacks under `timeOverride`.
     pub cooldown: Option<f64>,
     pub crit_chance: f64,
     pub crit_multiplier: f64,
@@ -94,15 +97,30 @@ pub(super) struct CombinedHandStats {
     pub dps_multiplier: f64,
 }
 
+struct HandSpeed {
+    speed: f64,
+    skill_cooldown: Option<f64>,
+    pass_cooldown: Option<f64>,
+    reload: Option<ReloadStats>,
+}
+
 fn eval_hand_speed(
     ctx: &PassContext<'_>,
     cfg: &EvalConfig,
     weapon: Option<&Weapon>,
-) -> (f64, Option<f64>, Option<ReloadStats>) {
+    is_attack: bool,
+) -> HandSpeed {
     let cooldown = compute_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate);
     if let Some(time) = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0) {
-        // The override keeps the reported cooldown and bypasses speed clamps.
-        return (1.0 / time, cooldown, None);
+        // Upstream computes `globalOutput.Cooldown` before the pass loop, while `timeOverride`
+        // skips the normal speed branch. Attacks use a separate pass output, so their pass
+        // cooldown stays `None`, whereas spells share `globalOutput`.
+        return HandSpeed {
+            speed: 1.0 / time,
+            skill_cooldown: cooldown,
+            pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
+            reload: None,
+        };
     }
     let repeats = 1.0 + ctx.db.sum(ModType::Base, &["RepeatCount"], cfg);
     let mut spd = speed(
@@ -144,7 +162,12 @@ fn eval_hand_speed(
             spd = r.effective_bolt_count / total;
         }
     }
-    (spd, cooldown, reload)
+    HandSpeed {
+        speed: spd,
+        skill_cooldown: cooldown,
+        pass_cooldown: cooldown,
+        reload,
+    }
 }
 
 /// The `DPS` multiplier of a hand: skill data, `DPS` more modifiers, seals, and grenades that
@@ -223,7 +246,10 @@ pub(super) fn eval_hand_pass(
         ctx.group_slot.map(str::to_owned),
     );
     let is_attack = cfg.flags.contains(ModFlags::ATTACK);
-    let (spd, cooldown, reload) = eval_hand_speed(ctx, &cfg, weapon);
+    let hand_speed = eval_hand_speed(ctx, &cfg, weapon, is_attack);
+    let spd = hand_speed.speed;
+    let cooldown = hand_speed.pass_cooldown;
+    let reload = hand_speed.reload;
     let time = if spd > 0.0 { 1.0 / spd } else { 0.0 };
 
     let hit_res = if is_attack {
@@ -290,6 +316,7 @@ pub(super) fn eval_hand_pass(
         hit_speed: timing.map(|t| t.speed),
         hit_time_override: timing.map(|t| t.time),
         timing_input,
+        skill_cooldown: hand_speed.skill_cooldown,
         cooldown,
         crit_chance,
         crit_multiplier,
