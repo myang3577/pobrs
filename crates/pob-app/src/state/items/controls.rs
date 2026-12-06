@@ -122,6 +122,40 @@ fn explicit_runes(item: &Poe2Item) -> Vec<Option<String>> {
     runes
 }
 
+/// Checks that the rune `name` exists and fits `item`.
+fn check_rune(item: &Poe2Item, data: Option<&GameDataBundle>, name: &str) -> Result<(), AppError> {
+    let data = data.ok_or(AppError::BundleNotLoaded(Game::Poe2))?;
+    if !data.runes.iter().any(|rune| rune.name == name) {
+        return Err(AppError::InvalidInput(format!("unknown rune '{name}'")));
+    }
+    if !compatible_runes(item, data)
+        .iter()
+        .any(|rune| rune.name == name)
+    {
+        return Err(AppError::InvalidInput(format!(
+            "rune '{name}' is not compatible with this item"
+        )));
+    }
+    Ok(())
+}
+
+/// The rune of each socket of `item` before an edit.
+///
+/// Without explicit `Rune:` lines the runes come from inference, which needs the bundle. Explicit
+/// lines written without it would hide the inferred runes of the other sockets.
+fn current_runes(
+    item: &Poe2Item,
+    data: Option<&GameDataBundle>,
+) -> Result<Vec<Option<String>>, AppError> {
+    match data {
+        Some(bundle) => Ok(resolved_runes(item, bundle)),
+        None if item.runes.is_empty() => Err(AppError::InvalidInput(
+            "load PoE 2 game data before editing inferred runes".to_owned(),
+        )),
+        None => Ok(explicit_runes(item)),
+    }
+}
+
 pub(super) fn poe2_controls_meta(raw: &RawItem, data: Option<&GameDataBundle>) -> ItemControlsMeta {
     let parsed = Poe2Item::from_raw_item(raw);
     let meta = parsed.control_meta();
@@ -215,8 +249,8 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error if no build is active, the build is not `PoE` 2, `item_id` is missing,
-    /// `socket_index` is out of range, game data is missing for a named rune, or the rune is
-    /// unknown or incompatible with the item.
+    /// `socket_index` is out of range, game data is missing for a named rune or for an item
+    /// without explicit `Rune:` lines, or the rune is unknown or incompatible with the item.
     pub fn set_item_rune(
         &mut self,
         item_id: u32,
@@ -243,23 +277,9 @@ impl AppState {
                 .filter(|name| !name.is_empty() && name != "None");
             let data = state.bundle(Game::Poe2).map(|bundle| &bundle.data);
             if let Some(name) = normalized.as_deref() {
-                let data = data.ok_or(AppError::BundleNotLoaded(Game::Poe2))?;
-                if !data.runes.iter().any(|rune| rune.name == name) {
-                    return Err(AppError::InvalidInput(format!("unknown rune '{name}'")));
-                }
-                if !compatible_runes(&parsed, data)
-                    .iter()
-                    .any(|rune| rune.name == name)
-                {
-                    return Err(AppError::InvalidInput(format!(
-                        "rune '{name}' is not compatible with this item"
-                    )));
-                }
+                check_rune(&parsed, data, name)?;
             }
-            let mut runes = data.map_or_else(
-                || explicit_runes(&parsed),
-                |bundle| resolved_runes(&parsed, bundle),
-            );
+            let mut runes = current_runes(&parsed, data)?;
             if let Some(slot) = runes.get_mut(socket_index) {
                 *slot = normalized;
             }

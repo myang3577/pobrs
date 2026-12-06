@@ -5,11 +5,13 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { describe, expect, it } from "vitest";
 import { fixedRadii, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radius";
 import type { FakeCanvas } from "../../testing/fake-canvas";
+import type { JewelRadius } from "./jewel-radius";
 import { drawTree } from "./tree-draw";
 import { installFakeCanvas } from "../../testing/fake-canvas";
 
@@ -84,8 +86,27 @@ describe(socketRadii, () => {
       { id: 7, raw: "Radius: Medium", title: "A" },
       { id: 8, raw: "no radius", title: "B" },
     ];
-    expect([...socketRadii("poe1", sockets, items)]).toStrictEqual([[1, 1440]]);
-    expect([...socketRadii("poe2", sockets, items)]).toStrictEqual([[1, 1380]]);
+    expect([...socketRadii("poe1", sockets, items)]).toStrictEqual([
+      [1, { inner: 0, outer: 1440 }],
+    ]);
+    expect([...socketRadii("poe2", sockets, items)]).toStrictEqual([
+      [1, { inner: 0, outer: 1380 }],
+    ]);
+  });
+
+  it("prefers the rings of the engine, which know variable radii", () => {
+    const sockets = [{ item_id: 7, item_title: "A", node_id: 1, node_name: "Socket" }];
+    const items = [{ id: 7, raw: "Radius: Variable", title: "A" }];
+    const highlight = {
+      affected_nodes: [3],
+      inner_radius: 1320,
+      item_name: "Thread of Hope",
+      outer_radius: 1680,
+      socket_id: 1,
+    };
+    expect([...socketRadii("poe1", sockets, items, [highlight])]).toStrictEqual([
+      [1, { inner: 1320, outer: 1680 }],
+    ]);
   });
 });
 
@@ -94,7 +115,7 @@ describe(jewelRings, () => {
     expect(fixedRadii("poe1")).toStrictEqual([960, 1440, 1800, 2400, 2880]);
     expect(fixedRadii("poe2")).toStrictEqual([1200, 1380, 1560, 1800]);
     expect(jewelRings("poe1", BY_ID, new Map(), 1)).toStrictEqual(
-      fixedRadii("poe1").map((radius) => ({ hovered: true, nodeId: 1, radius })),
+      fixedRadii("poe1").map((outer) => ({ hovered: true, inner: 0, nodeId: 1, outer })),
     );
     expect(jewelRings("poe2", BY_ID, new Map(), 1)).toHaveLength(4);
   });
@@ -104,15 +125,15 @@ describe(jewelRings, () => {
       "poe1",
       BY_ID,
       new Map([
-        [1, 960],
-        [2, 2400],
+        [1, { inner: 0, outer: 960 }],
+        [2, { inner: 1320, outer: 2400 }],
       ]),
       1,
     );
     expect(rings).toStrictEqual([
-      ...fixedRadii("poe1").map((radius) => ({ hovered: true, nodeId: 1, radius })),
-      { hovered: false, nodeId: 1, radius: 960 },
-      { hovered: false, nodeId: 2, radius: 2400 },
+      ...fixedRadii("poe1").map((outer) => ({ hovered: true, inner: 0, nodeId: 1, outer })),
+      { hovered: false, inner: 0, nodeId: 1, outer: 960 },
+      { hovered: false, inner: 1320, nodeId: 2, outer: 2400 },
     ]);
   });
 
@@ -121,7 +142,11 @@ describe(jewelRings, () => {
   });
 });
 
-function draw(scale: number, hoverId?: number): FakeCanvas["rings"] {
+function draw(
+  scale: number,
+  hoverId?: number,
+  jewelRadii: ReadonlyMap<number, JewelRadius> = new Map(),
+): FakeCanvas["rings"] {
   const canvas = installFakeCanvas();
   const graph: TreeGraphView = { edges: [], nodes: NODES, version: "t" };
   drawTree(canvas.context, {
@@ -129,7 +154,7 @@ function draw(scale: number, hoverId?: number): FakeCanvas["rings"] {
     game: "poe1",
     graph,
     hoverId,
-    jewelRadii: new Map(),
+    jewelRadii,
     matches: new Set(),
     nodeById: BY_ID,
     path: new Set(),
@@ -151,6 +176,12 @@ describe("jewel ring drawing", () => {
       [200, 240],
       [200, 288],
     ]);
+  });
+
+  it("strokes both edges of a ring that does not start at the socket", () => {
+    const rings = draw(0.1, undefined, new Map([[2, { inner: 1320, outer: 1680 }]]));
+    expect(rings.map((ring) => [ring.x, ring.radius])).toContainEqual([300, 168]);
+    expect(rings.map((ring) => [ring.x, ring.radius])).toContainEqual([300, 132]);
   });
 
   it("draws no radius ring without a hovered socket", () => {

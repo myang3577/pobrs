@@ -14,11 +14,14 @@ pub use error::AppError;
 pub use evaluate::{
     AllocationCounts, GroupSpiritReservation, ItemDiffPreview, NodeDiffPreview, StatDelta,
     UnifiedCalcOutput, active_spec, active_spec_index, allocation_counts, evaluate_build,
-    stat_breakdown, supported_breakdown_stats,
+    passive_tree_annotations, stat_breakdown, supported_breakdown_stats,
 };
 pub use import::{BuildSummary, import_build_input};
 pub use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
 pub use pob_core::item_variant::VariantOption;
+pub use pob_core::tree_annotations::{
+    AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
+};
 pub use pob_poe1::calc::{
     ClusterNode, ClusterSubgraphs, cluster_subgraphs, is_child_expansion_socket,
 };

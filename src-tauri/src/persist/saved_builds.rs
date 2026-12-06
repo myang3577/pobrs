@@ -79,7 +79,7 @@ impl DesktopState {
         Ok(build_view::build_view(
             &doc,
             Some(tree),
-            Some(&bundle.data),
+            Some(bundle),
             Some(output),
             counts,
             SessionView::default(),

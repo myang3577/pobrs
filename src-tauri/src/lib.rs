@@ -47,7 +47,7 @@ fn view_with_output(state: &AppState, output: Option<UnifiedCalcOutput>) -> Opti
     Some(build_view::build_view(
         doc,
         state.active_tree(),
-        state.bundle(doc.game).map(|bundle| &bundle.data),
+        state.bundle(doc.game),
         output,
         state.allocation_counts(),
         SessionView::of(state),

@@ -11,7 +11,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { CalcsTab } from "../CalcsTab";
 import { StatBreakdownPanel } from "./StatBreakdownPanel";
 import { createMockClient } from "../../backend/mock-backend";
-import { parseOptionalStatBreakdown } from "../../backend/validators";
+import { parseOptionalStatBreakdown } from "../../backend/validate/build-view";
 
 const CI_BREAKDOWN: StatBreakdown = {
   base_total: 0,

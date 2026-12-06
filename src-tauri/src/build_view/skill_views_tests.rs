@@ -61,10 +61,12 @@ fn poe1_vaal_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
 
 fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn std::error::Error>> {
     let doc = BuildDocument::parse(xml)?;
+    let mut bundle = test_bundle_internal(doc.game)?;
+    bundle.data = data.clone();
     Ok(build_view(
         &doc,
         None,
-        Some(data),
+        Some(&bundle),
         None,
         AllocationCounts::default(),
         SessionView::default(),

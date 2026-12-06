@@ -5,8 +5,112 @@
 
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
+import { TreeOverlay } from "./TreeOverlay";
 import { TreeTooltip } from "./TreeTooltip";
 import { createElement } from "react";
+import { indexAnnotations } from "../draw/annotations";
+
+const HOVER = {
+  node: {
+    ascendancy: false,
+    ascendancy_name: null,
+    id: 2,
+    kind: "notable",
+    mastery_effects: [],
+    name: "Heavy Buffer",
+    stats: ["+10 to Strength"],
+    x: 0,
+    y: 0,
+  },
+  point: { x: 10, y: 10 },
+} as const;
+
+const TIMELESS_CHANGE: TimelessNodeAnnotation = {
+  display_name: "Ritual of Might",
+  jewel_name: "Lethal Pride",
+  node_id: 2,
+  original_name: "Heavy Buffer",
+  replaced: true,
+  stats: ["+20 to Strength", "4% increased Attack Damage"],
+};
+
+function renderTimeless(timeless: TimelessNodeAnnotation): void {
+  render(
+    createElement(TreeTooltip, {
+      containerSize: { height: 600, width: 800 },
+      hover: HOVER,
+      pathLength: 0,
+      preview: undefined,
+      timeless,
+    }),
+  );
+}
+
+function noop(): void {
+  // The overlay test does not use the mastery handlers.
+}
+
+describe("tree tooltip annotations", () => {
+  it("names the item that anoints or instills the node", () => {
+    render(
+      createElement(TreeTooltip, {
+        anointed: { name: "Heavy Buffer", node_id: 2, source: "Glyph Charm, Onyx Amulet" },
+        containerSize: { height: 600, width: 800 },
+        hover: HOVER,
+        pathLength: 0,
+        preview: undefined,
+      }),
+    );
+    expect(screen.getByText("Granted by: Glyph Charm, Onyx Amulet")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("shows the timeless jewel, the changed name, and the replaced stats", () => {
+    renderTimeless(TIMELESS_CHANGE);
+    const text = screen.getByRole("tooltip").textContent;
+    expect(text).toContain("Timeless jewel: Lethal Pride");
+    expect(text).toContain("Becomes: Ritual of Might");
+    expect(text).toContain("Replaced stats:+20 to Strength4% increased Attack Damage");
+    expect(text).not.toContain("Granted by");
+  });
+
+  it("shows added stats without a new name", () => {
+    renderTimeless({
+      ...TIMELESS_CHANGE,
+      display_name: "Heavy Buffer",
+      replaced: false,
+      stats: ["+5"],
+    });
+    const text = screen.getByRole("tooltip").textContent;
+    expect(text).toContain("Added stats:+5");
+    expect(text).not.toContain("Becomes");
+  });
+});
+
+describe(TreeOverlay, () => {
+  it("passes the annotations of the hovered node to the tooltip", () => {
+    const annotations = indexAnnotations({
+      anointed_nodes: [{ name: "Heavy Buffer", node_id: 2, source: "Glyph Charm" }],
+      jewel_radii: [],
+      timeless_nodes: [],
+    });
+    render(
+      createElement(TreeOverlay, {
+        annotations,
+        containerSize: { height: 600, width: 800 },
+        hover: HOVER,
+        masteryEffects: {},
+        onCloseMastery: noop,
+        onSetMasteryEffect: undefined,
+        onUnallocateMastery: noop,
+        pathLength: 0,
+        preview: undefined,
+        selectedMastery: undefined,
+      }),
+    );
+    expect(screen.getByRole("tooltip").textContent).toContain("Granted by: Glyph Charm");
+  });
+});
 
 describe(TreeTooltip, () => {
   it("formats MovementSpeedMod as a percentage", () => {

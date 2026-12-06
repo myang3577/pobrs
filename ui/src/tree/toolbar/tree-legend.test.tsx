@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { Game } from "../../backend/types";
 import { TreeToolbar } from "./TreeToolbar";
 import { createElement } from "react";
 
@@ -11,10 +12,11 @@ function noop(): void {
   // The tests do not use the handlers.
 }
 
-function renderToolbar(): void {
+function renderToolbar(game?: Game): void {
   render(
     createElement(TreeToolbar, {
       allocated: [],
+      game,
       matchCount: 0,
       nodes: [],
       onClear: noop,
@@ -44,11 +46,21 @@ describe("tree legend", () => {
       "Notable",
       "Mastery",
       "Jewel socket",
+      "Anointed",
+      "Timeless jewel change",
     ]);
     const colors = [...legend.querySelectorAll<HTMLElement>(".legend-swatch")].map(
       (swatch) => swatch.dataset["color"],
     );
     expect(colors).toStrictEqual(["#e8b84a", "#e86a4a", "#4ad69d", "#4fd8eb"]);
+  });
+
+  it("names the item-allocated halo by game in its own color", () => {
+    renderToolbar("poe2");
+    const legend = screen.getByRole("list", { name: "Tree legend" });
+    const instilled = within(legend).getByText("Instilled");
+    expect(instilled.querySelector("circle")?.getAttribute("stroke")).toBe("#2ec4b6");
+    expect(within(legend).queryByText("Anointed")).toBeNull();
   });
 
   it("toggles with the Legend button", () => {

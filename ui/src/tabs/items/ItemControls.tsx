@@ -26,6 +26,8 @@ interface ItemControlsProps {
   readonly controls: ItemControlsMeta;
   readonly runesCatalog: readonly RuneOption[];
   readonly disabled?: boolean | undefined;
+  /** Why the controls are disabled. It shows above them and disables them. */
+  readonly lockedReason?: string | undefined;
   readonly handlers: ItemControlHandlers;
 }
 
@@ -47,15 +49,22 @@ function ItemControls({
   itemId,
   controls,
   runesCatalog,
-  disabled = false,
+  disabled: disabledProp = false,
+  lockedReason,
   handlers,
 }: ItemControlsProps): JSX.Element | undefined {
   if (!hasAnyControls(game, controls)) {
     return undefined;
   }
+  const disabled = disabledProp || lockedReason !== undefined;
   const { handleSetItemModRange, handleSetItemRune, handleSetItemVariant } = handlers;
   return (
     <section className="item-controls" aria-label="Item controls">
+      {lockedReason !== undefined && (
+        <p className="muted item-controls-locked" role="status">
+          {lockedReason}
+        </p>
+      )}
       {game === "poe2" && (
         <RuneSocketControls
           itemId={itemId}

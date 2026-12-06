@@ -13,6 +13,7 @@
 import type { TreeGraphView, TreeNodeView } from "../../backend/types";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { ANNOTATION_COLORS } from "../../tree/draw/annotations";
 import { COLORS } from "../../tree/draw/tree-draw";
 import type { FakeCanvas } from "../fake-canvas";
 import { TreeTab } from "../../tree/TreeTab";
@@ -170,5 +171,28 @@ describe("tree toolbar fit allocated", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fit allocated" }));
 
     expect(matchRing(canvas).x).toBeCloseTo(fit.x);
+  });
+});
+
+describe("tree annotations", () => {
+  it("draws the halo of an anointed node that the build view reports", () => {
+    const canvas = installFakeCanvas();
+    render(
+      createElement(TreeTab, {
+        allocated: [4],
+        buildRevision: 0,
+        game: "poe1",
+        hasBuild: true,
+        onPreviewNode: undefined,
+        onToggleNode: noop,
+        tree: TREE,
+        treeAnnotations: {
+          anointed_nodes: [{ name: "Node 2", node_id: 2, source: "Glyph Charm" }],
+          jewel_radii: [],
+          timeless_nodes: [],
+        },
+      }),
+    );
+    expect(canvas.rings.some((ring) => ring.color === ANNOTATION_COLORS.anointed)).toBe(true);
   });
 });

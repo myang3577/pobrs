@@ -13,6 +13,16 @@ import { RawItemEditForm } from "../editor-tools/RawItemEditForm";
 
 const NO_RUNES: readonly RuneOption[] = [];
 
+/** A structured edit refreshes the item text, which would discard unsaved raw text edits. */
+const DIRTY_DRAFT_REASON = "Save or discard raw text edits before using structured controls";
+
+function lockedReasonOf(unchanged: boolean): string | undefined {
+  if (unchanged) {
+    return undefined;
+  }
+  return DIRTY_DRAFT_REASON;
+}
+
 interface PoolItemEditorProps {
   readonly game: Game;
   readonly item: BuildItemView;
@@ -34,6 +44,7 @@ function PoolItemEditor({
   const [draft, setDraft] = useState(item.raw);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const unchanged = draft.trim() === item.raw.trim();
 
   async function save(text: string): Promise<void> {
     if (savingRef.current) {
@@ -61,6 +72,7 @@ function PoolItemEditor({
             controls={item.controls}
             runesCatalog={runesCatalog}
             disabled={saving}
+            lockedReason={lockedReasonOf(unchanged)}
             handlers={controlHandlers}
           />
         )}
@@ -69,7 +81,7 @@ function PoolItemEditor({
           textareaLabel="Edit pool item text"
           saveLabel="Save pool item"
           draft={draft}
-          unchanged={draft.trim() === item.raw.trim()}
+          unchanged={unchanged}
           saving={saving}
           onDraftChange={setDraft}
           onSubmit={() => {

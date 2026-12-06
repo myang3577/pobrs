@@ -111,7 +111,7 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
           {query.trim() !== "" && ` · ${matchCount} matches`}
         </span>
       </div>
-      {legendOpen && <TreeLegend />}
+      {legendOpen && <TreeLegend game={props.game ?? "poe1"} />}
     </>
   );
 }

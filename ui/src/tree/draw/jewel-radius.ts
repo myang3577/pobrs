@@ -10,6 +10,7 @@
 import type { Game, JewelItemView, TreeJewelSocketView, TreeNodeView } from "../../backend/types";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 import { isOffscreen, project } from "../tree-geometry";
+import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
 
 /** Fixed jewel radii by size name, in tree units. Upstream `Data.lua` `jewelRadii`. */
 const JEWEL_RADII: Readonly<Record<Game, Readonly<Record<string, number>>>> = {
@@ -27,10 +28,14 @@ const RING_COLORS = {
   socketedFill: "rgba(232, 184, 74, 0.05)",
 } as const;
 
-interface JewelRing {
+/** A jewel radius ring, in tree units. `inner` is 0 for a full disc. */
+interface JewelRadius {
+  readonly inner: number;
+  readonly outer: number;
+}
+
+interface JewelRing extends JewelRadius {
   readonly nodeId: number;
-  /** Radius in tree units. */
-  readonly radius: number;
   readonly hovered: boolean;
 }
 
@@ -48,19 +53,30 @@ function jewelRadiusOf(game: Game, raw: string): number | undefined {
   return JEWEL_RADII[game][size];
 }
 
-/** The radius of the jewel in each socket, by socket node ID. Sockets without one are left out. */
+/**
+ * The radius of the jewel in each socket, by socket node ID. Sockets without one are left out. The
+ * rings that the engine reports win over the radius in the jewel text: only they know variable
+ * rings, such as Thread of Hope.
+ */
 function socketRadii(
   game: Game,
   sockets: readonly TreeJewelSocketView[],
   items: readonly JewelItemView[],
-): ReadonlyMap<number, number> {
-  const radii = new Map<number, number>();
+  highlights: readonly JewelRadiusHighlight[] = [],
+): ReadonlyMap<number, JewelRadius> {
+  const radii = new Map<number, JewelRadius>();
   for (const socket of sockets) {
     const raw = items.find((item) => item.id === socket.item_id)?.raw;
     const radius = jewelRadiusOf(game, raw ?? "");
     if (radius !== undefined) {
-      radii.set(socket.node_id, radius);
+      radii.set(socket.node_id, { inner: 0, outer: radius });
     }
+  }
+  for (const highlight of highlights) {
+    radii.set(highlight.socket_id, {
+      inner: highlight.inner_radius,
+      outer: highlight.outer_radius,
+    });
   }
   return radii;
 }
@@ -73,17 +89,17 @@ function socketRadii(
 function jewelRings(
   game: Game,
   nodeById: ReadonlyMap<number, TreeNodeView>,
-  radii: ReadonlyMap<number, number>,
+  radii: ReadonlyMap<number, JewelRadius>,
   hoverId: number | undefined,
 ): readonly JewelRing[] {
   const rings: JewelRing[] = [];
   if (hoverId !== undefined && nodeById.get(hoverId)?.kind === "socket") {
-    for (const radius of fixedRadii(game)) {
-      rings.push({ hovered: true, nodeId: hoverId, radius });
+    for (const outer of fixedRadii(game)) {
+      rings.push({ hovered: true, inner: 0, nodeId: hoverId, outer });
     }
   }
   for (const [nodeId, radius] of radii) {
-    rings.push({ hovered: false, nodeId, radius });
+    rings.push({ hovered: false, nodeId, ...radius });
   }
   return rings;
 }
@@ -95,19 +111,42 @@ function ringStyle(hovered: boolean): { readonly fill: string; readonly stroke: 
   return { fill: RING_COLORS.socketedFill, stroke: RING_COLORS.socketed };
 }
 
+function strokeCircle(ctx: CanvasRenderingContext2D, center: Point, radius: number): void {
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function fillRing(
+  ctx: CanvasRenderingContext2D,
+  center: Point,
+  radius: JewelRadius,
+  fill: string,
+): void {
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius.outer, 0, Math.PI * 2);
+  if (radius.inner > 0) {
+    ctx.moveTo(center.x + radius.inner, center.y);
+    ctx.arc(center.x, center.y, radius.inner, 0, Math.PI * 2, true);
+  }
+  ctx.fillStyle = fill;
+  ctx.fill("evenodd");
+}
+
+/** Fills the ring between the radii and strokes its edges. `radius` is in pixels. */
 function drawRing(
   ctx: CanvasRenderingContext2D,
   center: Point,
-  radius: number,
+  radius: JewelRadius,
   hovered: boolean,
 ): void {
   const style = ringStyle(hovered);
-  ctx.beginPath();
-  ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = style.fill;
+  fillRing(ctx, center, radius, style.fill);
   ctx.strokeStyle = style.stroke;
-  ctx.fill();
-  ctx.stroke();
+  strokeCircle(ctx, center, radius.outer);
+  if (radius.inner > 0) {
+    strokeCircle(ctx, center, radius.inner);
+  }
 }
 
 /** Draws the rings under the nodes. Rings that are out of reach of the canvas are skipped. */
@@ -122,10 +161,10 @@ function drawJewelRings(
   ctx.lineWidth = 1.5;
   for (const ring of rings) {
     const node = nodeById.get(ring.nodeId);
-    const radius = ring.radius * view.scale;
+    const radius = { inner: ring.inner * view.scale, outer: ring.outer * view.scale };
     if (node !== undefined) {
       const center = project(view, node);
-      if (!isOffscreen(center, radius, size)) {
+      if (!isOffscreen(center, radius.outer, size)) {
         drawRing(ctx, center, radius, ring.hovered);
       }
     }
@@ -134,3 +173,4 @@ function drawJewelRings(
 }
 
 export { drawJewelRings, fixedRadii, jewelRadiusOf, jewelRings, socketRadii };
+export type { JewelRadius };

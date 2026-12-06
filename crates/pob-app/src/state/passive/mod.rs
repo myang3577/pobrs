@@ -7,6 +7,8 @@ mod node_power;
 mod weapon_sets;
 
 #[cfg(test)]
+mod annotations_tests;
+#[cfg(test)]
 mod class_switch_tests;
 #[cfg(test)]
 mod cluster_tests;

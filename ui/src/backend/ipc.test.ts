@@ -93,6 +93,7 @@ const VALID_BUILD_VIEW = {
   stats: { Life: 100 },
   strings: {},
   supported_breakdown_stats: ["Life"],
+  tree_annotations: { anointed_nodes: [], jewel_radii: [], timeless_nodes: [] },
   tree_specs: [{ id: 1, title: "Default" }],
   use_second_weapon_set: false,
   warnings: [],

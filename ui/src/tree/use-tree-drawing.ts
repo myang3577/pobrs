@@ -7,7 +7,9 @@
 import type { Game, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
 import { useEffect, useMemo } from "react";
+import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
+import type { TreeAnnotationIndex } from "./draw/annotations";
 import { drawTree } from "./draw/tree-draw";
 
 interface TreeDrawing {
@@ -17,7 +19,8 @@ interface TreeDrawing {
   readonly currentMatchId: number | undefined;
   readonly hoverId: number | undefined;
   readonly game: Game;
-  readonly jewelRadii: ReadonlyMap<number, number>;
+  readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
+  readonly annotations?: TreeAnnotationIndex | undefined;
   /** The unallocated nodes of the previewed path, from the allocated side to the target. */
   readonly path: readonly number[];
   /** Allocated nodes that would be refunded on hovering an allocated node. */
@@ -37,7 +40,7 @@ function useTreeDrawing(
 ): void {
   const { tree, allocated, matches, currentMatchId, hoverId, game, jewelRadii, path, view, size } =
     drawing;
-  const { weaponSet1, weaponSet2, refund, power } = drawing;
+  const { annotations, weaponSet1, weaponSet2, refund, power } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
@@ -58,6 +61,7 @@ function useTreeDrawing(
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawTree(ctx, {
       allocated: allocatedSet,
+      annotations,
       currentMatchId,
       game,
       graph: tree,
@@ -74,6 +78,7 @@ function useTreeDrawing(
       weaponSets,
     });
   }, [
+    annotations,
     canvasRef,
     tree,
     nodeById,
@@ -94,3 +99,4 @@ function useTreeDrawing(
 }
 
 export { useTreeDrawing };
+export type { TreeDrawing };

@@ -114,6 +114,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       weaponSet2Nodes={build?.weapon_set2_nodes}
       jewelSockets={build?.jewel_sockets}
       jewelItems={build?.jewel_items}
+      treeAnnotations={build?.tree_annotations}
       onSetTreeJewel={(nodeId, itemId) => {
         void workbench.edits.handleSetTreeJewel(nodeId, itemId);
       }}

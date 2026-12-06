@@ -1,7 +1,9 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+import { ANNOTATION_COLORS, allocatedByItemColor } from "../draw/annotations";
 import { COLORS, KIND_COLORS } from "../draw/tree-draw";
+import type { Game } from "../../backend/types";
 import type { JSX } from "react";
 import { WEAPON_SET_COLORS } from "../draw/weapon-sets";
 
@@ -22,7 +24,12 @@ const LINE_SWATCHES: readonly LineSwatch[] = [
   lineSwatch("Path preview", COLORS.path),
 ];
 
-const SHAPE_SWATCHES: readonly { readonly label: string; readonly shape: JSX.Element }[] = [
+interface ShapeSwatch {
+  readonly label: string;
+  readonly shape: JSX.Element;
+}
+
+const SHAPE_SWATCHES: readonly ShapeSwatch[] = [
   {
     label: "Keystone",
     shape: <polygon points="8,1 15,8 8,15 1,8" fill="none" stroke={KIND_COLORS.keystone} />,
@@ -56,8 +63,44 @@ const SHAPE_SWATCHES: readonly { readonly label: string; readonly shape: JSX.Ele
   },
 ];
 
-/** Compact key of the colors and node shapes that the passive tree uses. */
-function TreeLegend(): JSX.Element {
+/** The halos of nodes that items allocate and that timeless jewels change. */
+function annotationSwatches(game: Game): readonly ShapeSwatch[] {
+  let label = "Anointed";
+  if (game === "poe2") {
+    label = "Instilled";
+  }
+  return [
+    {
+      label,
+      shape: (
+        <>
+          <circle cx="8" cy="8" r="6.5" fill="none" stroke={allocatedByItemColor(game)} />
+          <circle cx="8" cy="8" r="3" fill={KIND_COLORS.notable} />
+        </>
+      ),
+    },
+    {
+      label: "Timeless jewel change",
+      shape: (
+        <>
+          <circle
+            cx="8"
+            cy="8"
+            r="6"
+            fill="none"
+            stroke={ANNOTATION_COLORS.timeless}
+            strokeDasharray="2 2"
+          />
+          <circle cx="12.5" cy="3.5" r="2" fill={ANNOTATION_COLORS.timelessBadge} />
+        </>
+      ),
+    },
+  ];
+}
+
+/** Compact key of the colors, node shapes, and annotation halos that the passive tree uses. */
+function TreeLegend({ game }: { readonly game: Game }): JSX.Element {
+  const shapes = [...SHAPE_SWATCHES, ...annotationSwatches(game)];
   return (
     <ul aria-label="Tree legend" className="tree-legend">
       {LINE_SWATCHES.map(({ color, label, style }) => (
@@ -66,7 +109,7 @@ function TreeLegend(): JSX.Element {
           {label}
         </li>
       ))}
-      {SHAPE_SWATCHES.map(({ label, shape }) => (
+      {shapes.map(({ label, shape }) => (
         <li key={label}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" strokeWidth="1.5">
             {shape}

@@ -2,10 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{AllocationCounts, UnifiedCalcOutput, active_spec, supported_breakdown_stats};
+use pob_app::{
+    AllocationCounts, GameBundle, PassiveTreeAnnotations, UnifiedCalcOutput, active_spec,
+    passive_tree_annotations, supported_breakdown_stats,
+};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
@@ -32,6 +34,8 @@ pub(crate) mod set_views;
 pub(crate) mod skill_views;
 #[cfg(test)]
 mod skill_views_tests;
+#[cfg(test)]
+mod tree_annotations_tests;
 
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -97,6 +101,9 @@ pub struct BuildView {
     pub jewel_items: Vec<JewelItemView>,
     /// Build-specific positioned cluster jewel subgraphs (`PoE` 1 only; empty for `PoE` 2).
     pub cluster_graph: ClusterGraphView,
+    /// Anointed and instilled nodes, timeless jewel changes, and jewel radii of the active tree.
+    /// Empty when no game data is loaded.
+    pub tree_annotations: PassiveTreeAnnotations,
     /// Tree specs, item sets, skill sets, config sets, and their active IDs.
     #[serde(flatten)]
     pub sets: SetViews,
@@ -185,17 +192,18 @@ pub(crate) fn split_stats(
 }
 
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
-/// `data` are `None` when the game data is not loaded.
+/// `bundle` are `None` when the game data is not loaded.
 #[must_use]
 pub(crate) fn build_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
-    data: Option<&GameDataBundle>,
+    bundle: Option<&GameBundle>,
     output: Option<UnifiedCalcOutput>,
     allocation_counts: AllocationCounts,
     session: SessionView,
 ) -> BuildView {
     let evaluated = output.is_some();
+    let data = bundle.map(|bundle| &bundle.data);
     let (stats, non_finite_stats, flags, strings, warnings, group_spirit) =
         output.map_or_else(Default::default, |out| {
             let (stats, non_finite_stats) = split_stats(out.stats);
@@ -254,6 +262,7 @@ pub(crate) fn build_view(
         jewel_sockets: jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
         cluster_graph: cluster_graph_view(doc, tree),
+        tree_annotations: bundle.map_or_default(|bundle| passive_tree_annotations(doc, bundle)),
         sets: set_views(doc),
         session,
     }

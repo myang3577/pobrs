@@ -177,6 +177,52 @@ fn clearing_inferred_poe2_rune_writes_explicit_none_and_prevents_resurrection() 
     Ok(())
 }
 
+const POE2_TWO_INFERRED_RUNES_XML: &str = "\
+<PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
+<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n\
+Storm Shroud\n\
+Expert Hexer's Robe\n\
+Item Level: 75\n\
+Sockets: S S\n\
+Implicits: 2\n\
+{rune}+12% to Fire Resistance\n\
+{rune}+12% to Lightning Resistance\n\
+</Item><ItemSet id=\"1\"><Slot name=\"Body Armour\" itemId=\"1\"/></ItemSet></Items>\
+</PathOfBuilding2>";
+
+#[test]
+fn clearing_an_inferred_rune_without_game_data_is_rejected_and_keeps_other_runes() -> TestResult {
+    let mut state = AppState::new();
+    state.import_build(POE2_TWO_INFERRED_RUNES_XML)?;
+    let before = state.active_build().ok_or("missing")?.items[0].text.clone();
+
+    let result = state.set_item_rune(1, 0, None);
+    assert!(
+        matches!(&result, Err(AppError::InvalidInput(msg)) if msg.contains("load PoE 2 game data")),
+        "{result:?}"
+    );
+    assert_eq!(state.active_build().ok_or("missing")?.items[0].text, before);
+
+    state.load_bundle(poe2_rune_bundle()?);
+    let item = &state.active_build().ok_or("missing")?.items[0];
+    let data = &state.bundle(Game::Poe2).ok_or("bundle")?.data;
+    let meta = item_controls_meta(Game::Poe2, item, Some(data));
+    assert_eq!(
+        meta.runes,
+        vec![
+            Some("Desert Rune".to_owned()),
+            Some("Storm Rune".to_owned())
+        ]
+    );
+
+    state.set_item_rune(1, 0, None)?;
+    let item = &state.active_build().ok_or("missing")?.items[0];
+    let data = &state.bundle(Game::Poe2).ok_or("bundle")?.data;
+    let cleared = item_controls_meta(Game::Poe2, item, Some(data));
+    assert_eq!(cleared.runes, vec![None, Some("Storm Rune".to_owned())]);
+    Ok(())
+}
+
 #[test]
 fn variant_edit_updates_xml_and_text_preserves_alts_and_rejects_groups() -> TestResult {
     let mut state = AppState::new();

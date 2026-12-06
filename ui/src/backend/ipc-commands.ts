@@ -7,7 +7,7 @@ import {
   parseNodeDiffPreview,
   parseNodePowerResult,
   parseOptionalPath,
-} from "./validators";
+} from "./validate/build-view";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
