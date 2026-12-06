@@ -1,5 +1,5 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
+/* oxlint-disable eslint/max-lines, typescript/prefer-readonly-parameter-types */
 
 import type {
   AffixQuery,
@@ -62,6 +62,8 @@ interface Workbench extends WorkbenchQueries {
   readonly buildGeneration: number;
   readonly tree: TreeGraphView | undefined;
   readonly assetManifest: GameAssetManifest | undefined;
+  /** Increments when game data reloads so asset URLs and sheet caches refresh. */
+  readonly assetRevision: number;
   /** Message of the last failed action. Empty when none failed. */
   readonly error: string;
   /** Message of the last successful action. Empty when none succeeded. */
@@ -184,6 +186,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
 type WorkbenchActions = Omit<
   Workbench,
   | "assetManifest"
+  | "assetRevision"
   | "build"
   | "buildGeneration"
   | "buildRevision"
@@ -198,6 +201,7 @@ type WorkbenchActions = Omit<
 function useActions(
   client: IpcClient,
   banners: Pick<Banners, "run" | "runOrThrow">,
+  invalidateAssets: (game: Game) => void,
 ): WorkbenchActions {
   const { run } = banners;
   const handleSwitchGame = useCallback(
@@ -234,10 +238,11 @@ function useActions(
     async (game: Game, dir: string) => {
       await run(async () => {
         await client.loadGameData(game, dir);
+        invalidateAssets(game);
         return { notice: `Loaded ${GAME_LABELS[game]} game data.`, treeGame: game };
       });
     },
-    [client, run],
+    [client, invalidateAssets, run],
   );
   const handleNewBuild = useCallback(
     async (game: Game) => {
@@ -270,7 +275,16 @@ function useActions(
 /** Holds the backend state of the workbench and the actions that change it. */
 function useWorkbench(client: IpcClient): Workbench {
   const queue = useMemo(() => createMutationQueue(), []);
-  const { assetManifest, build, buildRevision, refresh, setBuild, status } = useSnapshot(client);
+  const {
+    assetManifest,
+    assetRevision,
+    build,
+    buildRevision,
+    invalidateAssets,
+    refresh,
+    setBuild,
+    status,
+  } = useSnapshot(client);
   const banners = useBanners(queue, refresh);
   const { buildGeneration, error, notice, setError, setNotice, treeRevision } = banners;
   const game = status?.active_game;
@@ -279,11 +293,12 @@ function useWorkbench(client: IpcClient): Workbench {
     { client, game, loaded, revision: treeRevision, treeVersion: build?.tree_version ?? undefined },
     setError,
   );
-  const actions = useActions(client, banners);
+  const actions = useActions(client, banners, invalidateAssets);
   const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
   return {
     ...actions,
     assetManifest,
+    assetRevision,
     build,
     buildGeneration,
     buildRevision,
@@ -298,3 +313,4 @@ function useWorkbench(client: IpcClient): Workbench {
 
 export { useWorkbench };
 export type { Workbench };
+export type { BuildView, Game, IpcClient } from "../backend/types";

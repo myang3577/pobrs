@@ -9,16 +9,23 @@ import { useMemo } from "react";
 interface AssetManifestProviderProps {
   readonly game: Game;
   readonly manifest: GameAssetManifest | undefined;
+  readonly assetRevision?: number | undefined;
   readonly children?: ReactNode | undefined;
 }
+
+const INITIAL_REVISION = 0;
 
 /** Provides the active game and optional exported visual asset manifest to all UI panels. */
 function AssetManifestProvider({
   game,
   manifest,
+  assetRevision = INITIAL_REVISION,
   children,
 }: AssetManifestProviderProps): JSX.Element {
-  const value = useMemo<AssetManifestContextValue>(() => ({ game, manifest }), [game, manifest]);
+  const value = useMemo<AssetManifestContextValue>(
+    () => ({ assetRevision, game, manifest }),
+    [assetRevision, game, manifest],
+  );
   return <AssetManifestContext.Provider value={value}>{children}</AssetManifestContext.Provider>;
 }
 

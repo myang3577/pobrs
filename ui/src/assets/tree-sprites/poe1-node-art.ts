@@ -6,7 +6,7 @@
 
 import type { FrameState, NodeArt, NodeArtInput } from "./node-art";
 import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../backend/types";
-import { categoryWith, frameSuffix, itemLines, refIn } from "./node-art";
+import { categoryWith, containsWholePhrase, frameSuffix, itemHeaderLines, refIn } from "./node-art";
 import type { SpriteRef } from "./sprite-art";
 
 /** Class art of each `PoE` 1 class start node, by upstream node name (`classArt` upstream). */
@@ -20,22 +20,28 @@ const START_ART: Readonly<Record<string, string>> = {
   WITCH: "centerwitch",
 };
 
-/** Socket art by jewel base, as upstream `GetJewelSocketOverlay`. */
-const JEWEL_SOCKETS: readonly (readonly [RegExp, string])[] = [
-  [/^Crimson Jewel$/u, "JewelSocketActiveRed"],
-  [/^Viridian Jewel$/u, "JewelSocketActiveGreen"],
-  [/^Cobalt Jewel$/u, "JewelSocketActiveBlue"],
-  [/^Prismatic Jewel$/u, "JewelSocketActivePrismatic"],
-  [/^Timeless Jewel$/u, "JewelSocketActiveLegion"],
-  [/^(?:Murderous|Searching|Hypnotic|Ghastly) Eye Jewel$/u, "JewelSocketActiveAbyss"],
+/** Cluster jewel bases (longest first). Cluster jewels always use alternate art. */
+const CLUSTER_SOCKET_BASES: readonly (readonly [string, string])[] = [
+  ["Medium Cluster Jewel", "JewelSocketActiveAltBlue"],
+  ["Large Cluster Jewel", "JewelSocketActiveAltPurple"],
+  ["Small Cluster Jewel", "JewelSocketActiveAltRed"],
 ];
 
-/** Cluster jewels always use the alternate art. */
-const CLUSTER_SOCKETS: readonly (readonly [RegExp, string])[] = [
-  [/^Large Cluster Jewel$/u, "JewelSocketActiveAltPurple"],
-  [/^Medium Cluster Jewel$/u, "JewelSocketActiveAltBlue"],
-  [/^Small Cluster Jewel$/u, "JewelSocketActiveAltRed"],
+/** Basic, Abyss, and Timeless jewel bases (longest first), as upstream `GetJewelSocketOverlay`. */
+const JEWEL_SOCKET_BASES: readonly (readonly [string, string])[] = [
+  ["Murderous Eye Jewel", "JewelSocketActiveAbyss"],
+  ["Searching Eye Jewel", "JewelSocketActiveAbyss"],
+  ["Hypnotic Eye Jewel", "JewelSocketActiveAbyss"],
+  ["Ghastly Eye Jewel", "JewelSocketActiveAbyss"],
+  ["Prismatic Jewel", "JewelSocketActivePrismatic"],
+  ["Viridian Jewel", "JewelSocketActiveGreen"],
+  ["Timeless Jewel", "JewelSocketActiveLegion"],
+  ["Crimson Jewel", "JewelSocketActiveRed"],
+  ["Cobalt Jewel", "JewelSocketActiveBlue"],
 ];
+
+/** Ranger's `Warden` uses standard ascendancy frames even when a bloodline has `ClassesWarden`. */
+const STANDARD_ASCENDANCY_FRAMES = new Set(["warden"]);
 
 /** The ascendancy art categories: the `*Bloodline` sheets, then `ascendancy`. */
 function ascendancyCategories(manifest: GameAssetManifest): readonly string[] {
@@ -51,10 +57,13 @@ function classesKey(ascendancy: string): string {
 }
 
 /**
- * The category of the art of the ascendancy: the bloodline sheet that has its `Classes<Name>`
- * sprite, else `ascendancy`.
+ * The category of the node frames of the ascendancy: the bloodline sheet that has its
+ * `Classes<Name>` sprite (excluding `Warden`, which uses standard frames), else `ascendancy`.
  */
 function ascendancyCategory(manifest: GameAssetManifest, ascendancy: string): string {
+  if (STANDARD_ASCENDANCY_FRAMES.has(ascendancy.trim().toLowerCase())) {
+    return "ascendancy";
+  }
   const categories = ascendancyCategories(manifest);
   return categoryWith(manifest, categories, classesKey(ascendancy)) ?? "ascendancy";
 }
@@ -69,20 +78,38 @@ function poe1AscendancyArt(manifest: GameAssetManifest, ascendancy: string): Spr
   return { category, key };
 }
 
-/** The socket art of the jewel in `text`. Basic jewels in cluster sockets use the alternate art. */
-function poe1JewelSocket(text: string, clusterSocket: boolean): string | undefined {
-  const lines = itemLines(text);
-  for (const [pattern, key] of CLUSTER_SOCKETS) {
-    if (lines.some((line) => pattern.test(line))) {
+function matchSocketBase(
+  lines: readonly string[],
+  bases: readonly (readonly [string, string])[],
+): string | undefined {
+  for (const [base, key] of bases) {
+    if (lines.includes(base)) {
       return key;
     }
   }
-  for (const [pattern, key] of JEWEL_SOCKETS) {
-    if (lines.some((line) => pattern.test(line))) {
-      return clusterSocket ? `${key}Alt` : key;
+  for (const [base, key] of bases) {
+    if (lines.some((line) => containsWholePhrase(line, base))) {
+      return key;
     }
   }
   return undefined;
+}
+
+/**
+ * The socket art of the jewel in `text` (matching header lines for normal, magic, rare, unique,
+ * and Synthesised jewels). Basic jewels in expansion or cluster sockets use alternate art.
+ */
+function poe1JewelSocket(text: string, useAltArt: boolean): string | undefined {
+  const lines = itemHeaderLines(text);
+  const cluster = matchSocketBase(lines, CLUSTER_SOCKET_BASES);
+  if (cluster !== undefined) {
+    return cluster;
+  }
+  const baseKey = matchSocketBase(lines, JEWEL_SOCKET_BASES);
+  if (baseKey === undefined) {
+    return undefined;
+  }
+  return useAltArt ? `${baseKey}Alt` : baseKey;
 }
 
 function startArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
@@ -97,8 +124,9 @@ function startArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
 }
 
 function socketArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
-  const { state, clusterSocket } = input;
-  const frameKey = clusterSocket
+  const { node, state, clusterSocket } = input;
+  const useAltSocket = node.is_expansion_socket === true || clusterSocket;
+  const frameKey = useAltSocket
     ? {
         alloc: "JewelSocketAltActive",
         path: "JewelSocketAltCanAllocate",
@@ -107,7 +135,7 @@ function socketArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
     : `JewelFrame${frameSuffix(state, "Unallocated")}`;
   const jewel =
     input.allocated && input.jewel !== undefined
-      ? refIn(manifest, "jewel", poe1JewelSocket(input.jewel, clusterSocket))
+      ? refIn(manifest, "jewel", poe1JewelSocket(input.jewel, useAltSocket))
       : undefined;
   return { clipIcon: false, frame: refIn(manifest, "frame", frameKey), jewel };
 }

@@ -4,6 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
+import type { BuildView, Game, IpcClient } from "./state/use-workbench";
 import { TABS, Workspace } from "./Workspace";
 import { useCallback, useMemo, useState } from "react";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
@@ -12,22 +13,18 @@ import { Header } from "./header/Header";
 import type { JSX } from "react";
 import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
-import type { Workbench } from "./state/use-workbench";
 import { createIpcClient } from "./backend/ipc";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useWorkbench } from "./state/use-workbench";
 
-type AppGame = NonNullable<Workbench["status"]>["active_game"];
-type AppClient = ReturnType<typeof createIpcClient>;
-
 interface AppProps {
   /** Backend client. Defaults to the Tauri backend, or the in-memory mock outside Tauri. */
-  readonly client?: AppClient;
+  readonly client?: IpcClient;
 }
 
 /** The build of the active game. `undefined` when the imported build is of the other game. */
-function buildOfGame(build: Workbench["build"], game: AppGame): Workbench["build"] {
+function buildOfGame(build: BuildView | undefined, game: Game): BuildView | undefined {
   if (build?.game === game) {
     return build;
   }
@@ -106,7 +103,11 @@ function App({ client }: AppProps): JSX.Element {
     useWorkspaceTab();
 
   return (
-    <AssetManifestProvider game={game} manifest={workbench.assetManifest}>
+    <AssetManifestProvider
+      game={game}
+      manifest={workbench.assetManifest}
+      assetRevision={workbench.assetRevision}
+    >
       <div className="app-shell">
         <Header
           status={workbench.status}

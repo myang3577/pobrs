@@ -1,4 +1,5 @@
-import type { Game, GameAssetManifest, SpriteRect } from "../../../backend/types";
+import type { GameAssetManifest, SpriteRect } from "../../../backend/types";
+import type { AssetManifestContextValue } from "./asset-context-state";
 import { resolveUiIconUrl } from "./asset-context-state";
 
 type ResolvedOilArt =
@@ -29,14 +30,13 @@ function findCaseInsensitiveKey(
 }
 
 function findOilUiIconUrl(
-  game: Game,
+  assets: AssetManifestContextValue,
   manifest: GameAssetManifest,
   rawName: string,
 ): string | undefined {
   const trimmed = rawName.trim();
   const pascal = toPascalOilKey(trimmed);
-  const direct =
-    resolveUiIconUrl(game, manifest, trimmed) ?? resolveUiIconUrl(game, manifest, pascal);
+  const direct = resolveUiIconUrl(assets, trimmed) ?? resolveUiIconUrl(assets, pascal);
   if (direct !== undefined) {
     return direct;
   }
@@ -44,7 +44,7 @@ function findOilUiIconUrl(
   if (matched === undefined) {
     return undefined;
   }
-  return resolveUiIconUrl(game, manifest, matched);
+  return resolveUiIconUrl(assets, matched);
 }
 
 function findCaseInsensitiveRect(
@@ -73,14 +73,14 @@ function findEmotionSprite(manifest: GameAssetManifest, rawName: string): Sprite
  * sprite rect) from a recipe ingredient name.
  */
 function resolveOilArt(
-  game: Game,
-  manifest: GameAssetManifest | undefined,
+  assets: AssetManifestContextValue,
   rawName: string,
 ): ResolvedOilArt | undefined {
+  const { manifest } = assets;
   if (manifest === undefined || rawName.trim() === "") {
     return undefined;
   }
-  const uiUrl = findOilUiIconUrl(game, manifest, rawName);
+  const uiUrl = findOilUiIconUrl(assets, manifest, rawName);
   if (uiUrl !== undefined) {
     return { kind: "image", url: uiUrl };
   }

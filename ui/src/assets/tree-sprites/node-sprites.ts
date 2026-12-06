@@ -12,6 +12,7 @@ import type { Game, TreeNodeKind } from "../../backend/types";
 import type { NodeArt, NodeArtInput } from "./node-art";
 import type { Point, Size } from "../../tree/tree-geometry";
 import {
+  TAU,
   artSize,
   drawArt,
   drawArtInCircle,
@@ -30,6 +31,12 @@ const SPRITE_NODE_RADII: Readonly<Record<Game, Readonly<Record<TreeNodeKind, num
   poe1: { keystone: 80, mastery: 44, normal: 40, notable: 56, socket: 56, start: 40 },
   poe2: { keystone: 96, mastery: 46, normal: 46, notable: 66, socket: 62, start: 40 },
 };
+
+/** Subtle dark disc painted inside iconless skill frames (for example `PoE` 1 cluster smalls). */
+const EMPTY_SKILL_DISC_FILL = "#161a22";
+const EMPTY_SKILL_DISC_RATIO = 0.36;
+
+type SpriteDrawOutcome = "drawn" | "fallback" | "hidden";
 
 /** The sprites of the node for the game of `sprites`. */
 function nodeArt(sprites: TreeSprites, input: NodeArtInput): NodeArt {
@@ -69,8 +76,7 @@ interface ReadyArt {
 }
 
 /** The placed art of the node. Undefined when it has none, or a sheet of it still loads. */
-function readyArt(sprites: TreeSprites, input: NodeArtInput, scale: number): ReadyArt | undefined {
-  const art = nodeArt(sprites, input);
+function readyArt(sprites: TreeSprites, art: NodeArt, scale: number): ReadyArt | undefined {
   if (isPending(sprites, art.icon) || isPending(sprites, art.frame)) {
     return undefined;
   }
@@ -92,9 +98,34 @@ function drawPlaced(
   }
 }
 
+function drawEmptySkillDisc(ctx: CanvasRenderingContext2D, frame: Placed, center: Point): void {
+  const radius = Math.min(frame.size.width, frame.size.height) * EMPTY_SKILL_DISC_RATIO;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius, 0, TAU);
+  ctx.fillStyle = EMPTY_SKILL_DISC_FILL;
+  ctx.fill();
+  ctx.restore();
+}
+
+function paintReadyNode(ctx: CanvasRenderingContext2D, ready: ReadyArt, center: Point): void {
+  const { icon } = ready;
+  if (icon !== undefined && ready.clipIcon) {
+    drawArtInCircle(ctx, icon.art, center, Math.min(icon.size.width, icon.size.height) / 2);
+  } else if (icon !== undefined) {
+    drawPlaced(ctx, icon, center);
+  } else if (ready.clipIcon && ready.frame !== undefined) {
+    drawEmptySkillDisc(ctx, ready.frame, center);
+  }
+  drawPlaced(ctx, ready.frame, center);
+  drawPlaced(ctx, ready.jewel, center);
+}
+
 /**
- * Draws the icon, the frame, and the socketed jewel of a node. Returns false, and draws nothing,
- * when the node has no art or a sheet of its art still loads: the caller then draws the plain node.
+ * Draws the icon, the frame, and the socketed jewel of a node.
+ *
+ * Returns `"hidden"` when the node intentionally renders nothing in sprite mode (such as `PoE` 2
+ * class start nodes), `"fallback"` when art is missing or still loading, or `"drawn"`.
  */
 function drawSpriteNode(
   ctx: CanvasRenderingContext2D,
@@ -102,20 +133,17 @@ function drawSpriteNode(
   input: NodeArtInput,
   center: Point,
   scale: number,
-): boolean {
-  const ready = readyArt(sprites, input, scale);
+): SpriteDrawOutcome {
+  const art = nodeArt(sprites, input);
+  if (art.hidden === true) {
+    return "hidden";
+  }
+  const ready = readyArt(sprites, art, scale);
   if (ready === undefined) {
-    return false;
+    return "fallback";
   }
-  const { icon } = ready;
-  if (icon !== undefined && ready.clipIcon) {
-    drawArtInCircle(ctx, icon.art, center, Math.min(icon.size.width, icon.size.height) / 2);
-  } else {
-    drawPlaced(ctx, icon, center);
-  }
-  drawPlaced(ctx, ready.frame, center);
-  drawPlaced(ctx, ready.jewel, center);
-  return true;
+  paintReadyNode(ctx, ready, center);
+  return "drawn";
 }
 
 /**

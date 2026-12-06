@@ -7,11 +7,11 @@ interface RaritySeparatorProps {
 
 /** Renders a PoE rarity separator bar when present in `manifest.ui_icons`. */
 function RaritySeparator({ iconKey }: RaritySeparatorProps): JSX.Element | undefined {
-  const { game, manifest } = useAssetManifest();
+  const assets = useAssetManifest();
   if (iconKey === undefined) {
     return undefined;
   }
-  const url = resolveUiIconUrl(game, manifest, iconKey);
+  const url = resolveUiIconUrl(assets, iconKey);
   if (url === undefined) {
     return undefined;
   }

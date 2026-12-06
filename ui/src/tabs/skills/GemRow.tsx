@@ -47,10 +47,21 @@ function GemRow({
   const [hovered, setHovered] = useState(false);
   const level = gem.level ?? GEM_LEVEL_MIN;
   const quality = gem.quality ?? GEM_QUALITY_MIN;
+  const skillId = gem.skill_id ?? undefined;
   const base = { gemIndex, groupIndex };
   return (
     <li className={statusBadge(gem.enabled, "", "").className}>
-      <label className="check">
+      {/* Visual hover preview is mirrored by keyboard focus on the checkbox inside. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <label
+        className="check"
+        onMouseEnter={() => {
+          setHovered(true);
+        }}
+        onMouseLeave={() => {
+          setHovered(false);
+        }}
+      >
         <input
           type="checkbox"
           checked={gem.enabled}
@@ -65,7 +76,7 @@ function GemRow({
             setHovered(false);
           }}
         />{" "}
-        <GemIcon nameSpec={gem.name_spec} />
+        <GemIcon nameSpec={gem.name_spec} skillId={skillId} />
         <span>{gem.name_spec}</span>
       </label>{" "}
       <span className="gem-fields">
@@ -109,7 +120,7 @@ function GemRow({
       >
         Remove
       </button>
-      {hovered && <GemHoverPreview nameSpec={gem.name_spec} />}
+      {hovered && <GemHoverPreview nameSpec={gem.name_spec} skillId={skillId} />}
     </li>
   );
 }

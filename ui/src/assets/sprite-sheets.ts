@@ -1,3 +1,6 @@
+// Internal cache maps and entries are mutated inside this module only.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import type { Game } from "../backend/types";
 import { assetUrl } from "./asset-url";
 
@@ -16,10 +19,14 @@ interface SpriteSheetCache {
    * The loaded sheet at `sheetPath` under `assets/{game}/`. Starts the load on the first request.
    * Undefined while the sheet loads, after it fails, or where the environment has no `Image`.
    */
-  readonly get: (game: Game, sheetPath: string) => HTMLImageElement | undefined;
+  readonly get: (game: Game, sheetPath: string, version?: string) => HTMLImageElement | undefined;
   /** The loaded standalone image at `relPath`, such as a `ui_icons` value. */
-  readonly getUiImage: (game: Game, relPath: string) => HTMLImageElement | undefined;
-  readonly status: (game: Game, sheetPath: string) => SheetStatus | undefined;
+  readonly getUiImage: (
+    game: Game,
+    relPath: string,
+    version?: string,
+  ) => HTMLImageElement | undefined;
+  readonly status: (game: Game, sheetPath: string, version?: string) => SheetStatus | undefined;
   /** Increments each time the listeners are told that sheets became ready. */
   readonly version: () => number;
   /** Calls `listener` after sheets become ready. Returns the unsubscribe function. */
@@ -39,67 +46,97 @@ function scheduleFrame(task: () => void): void {
 
 const NEXT = 1;
 
-function sheetKey(game: Game, path: string): string {
-  return `${game}/${path}`;
+function sheetKey(game: Game, path: string, version = ""): string {
+  return `${game}:${version}:${path}`;
+}
+
+interface CacheState {
+  entries: Map<string, SheetEntry>;
+  readonly activeVersions: Map<Game, string>;
+  readonly listeners: Set<SheetListener>;
+  pending: boolean;
+  generation: number;
+  version: number;
+}
+
+function flushNotifications(state: CacheState, scheduled: number): void {
+  if (scheduled !== state.generation) {
+    return;
+  }
+  state.pending = false;
+  state.version += NEXT;
+  for (const listener of state.listeners) {
+    listener();
+  }
+}
+
+function notifyCache(state: CacheState): void {
+  if (state.pending) {
+    return;
+  }
+  state.pending = true;
+  const scheduled = state.generation;
+  scheduleFrame(() => {
+    flushNotifications(state, scheduled);
+  });
+}
+
+function evictGameEntries(state: CacheState, game: Game, nextVersion: string): void {
+  const previous = state.activeVersions.get(game);
+  if (previous === nextVersion) {
+    return;
+  }
+  state.activeVersions.set(game, nextVersion);
+  if (previous === undefined) {
+    return;
+  }
+  const prefix = `${game}:`;
+  for (const key of state.entries.keys()) {
+    if (key.startsWith(prefix)) {
+      state.entries.delete(key);
+    }
+  }
+}
+
+function startSheetLoad(state: CacheState, key: string, url: string): SheetEntry | undefined {
+  if (typeof Image === "undefined") {
+    return undefined;
+  }
+  const owner = state.entries;
+  const entry: SheetEntry = { image: new Image(), status: "loading" };
+  entry.image.decoding = "async";
+  entry.image.addEventListener("load", () => {
+    entry.status = "ready";
+    if (owner === state.entries && state.entries.get(key) === entry) {
+      notifyCache(state);
+    }
+  });
+  entry.image.addEventListener("error", () => {
+    // A failed sheet stays failed for this version so the draw loop does not spin.
+    entry.status = "failed";
+  });
+  state.entries.set(key, entry);
+  entry.image.src = url;
+  return entry;
 }
 
 /** Creates a cache. Ready notifications are batched into one call per animation frame. */
 function createSpriteSheetCache(): SpriteSheetCache {
-  let entries = new Map<string, SheetEntry>();
-  const listeners = new Set<SheetListener>();
-  let pending = false;
-  let generation = 0;
-  let version = 0;
+  const state: CacheState = {
+    activeVersions: new Map(),
+    entries: new Map(),
+    generation: 0,
+    listeners: new Set(),
+    pending: false,
+    version: 0,
+  };
 
-  function notify(): void {
-    if (pending) {
-      return;
-    }
-    pending = true;
-    const scheduled = generation;
-    scheduleFrame(() => {
-      if (scheduled !== generation) {
-        return;
-      }
-      pending = false;
-      version += NEXT;
-      for (const listener of listeners) {
-        listener();
-      }
-    });
-  }
-
-  // The load handlers set the status of the entry, so it is mutable.
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types
-  function watch(entry: SheetEntry): void {
-    const owner = entries;
-    entry.image.addEventListener("load", () => {
-      entry.status = "ready";
-      if (owner === entries) {
-        notify();
-      }
-    });
-    entry.image.addEventListener("error", () => {
-      // A failed sheet stays failed, so the draw loop never retries it.
-      entry.status = "failed";
-    });
-  }
-
-  function load(key: string, url: string): SheetEntry | undefined {
-    if (typeof Image === "undefined") {
-      return undefined;
-    }
-    const entry: SheetEntry = { image: new Image(), status: "loading" };
-    entry.image.decoding = "async";
-    watch(entry);
-    entries.set(key, entry);
-    entry.image.src = url;
-    return entry;
-  }
-
-  function get(game: Game, sheetPath: string): HTMLImageElement | undefined {
-    const key = sheetKey(game, sheetPath);
-    const entry = entries.get(key) ?? load(key, assetUrl(game, sheetPath));
+  function get(game: Game, sheetPath: string, assetRev?: string): HTMLImageElement | undefined {
+    const normalizedVersion = assetRev ?? "";
+    evictGameEntries(state, game, normalizedVersion);
+    const key = sheetKey(game, sheetPath, normalizedVersion);
+    const entry =
+      state.entries.get(key) ?? startSheetLoad(state, key, assetUrl(game, sheetPath, assetRev));
     if (entry?.status === "ready") {
       return entry.image;
     }
@@ -108,20 +145,22 @@ function createSpriteSheetCache(): SpriteSheetCache {
 
   return {
     clear: (): void => {
-      entries = new Map();
-      pending = false;
-      generation += NEXT;
+      state.entries = new Map();
+      state.activeVersions.clear();
+      state.pending = false;
+      state.generation += NEXT;
     },
     get,
     getUiImage: get,
-    status: (game, sheetPath) => entries.get(sheetKey(game, sheetPath))?.status,
+    status: (game, sheetPath, assetRev) =>
+      state.entries.get(sheetKey(game, sheetPath, assetRev))?.status,
     subscribe: (listener) => {
-      listeners.add(listener);
+      state.listeners.add(listener);
       return (): void => {
-        listeners.delete(listener);
+        state.listeners.delete(listener);
       };
     },
-    version: () => version,
+    version: () => state.version,
   };
 }
 

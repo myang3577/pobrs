@@ -1,5 +1,5 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
-/* oxlint-disable unicorn/no-null */
+/* oxlint-disable eslint/max-lines, unicorn/no-null */
 
 import type {
   AllocationCounts,
@@ -103,8 +103,20 @@ function parseBuildImportSummary(value: unknown, command: string): BuildImportSu
   };
 }
 
+function parseOptionalNullableString(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): string | null | undefined {
+  if (obj[key] === undefined) {
+    return undefined;
+  }
+  return expectNullableString(obj, key, command);
+}
+
 function parseGemView(value: unknown, command: string, index: number): GemView {
   const obj = expectRecord(value, command, `gem[${index}]`);
+  const skillId = parseOptionalNullableString(obj, "skill_id", command);
   return {
     count: expectNumber(obj, "count", command),
     enabled: expectBoolean(obj, "enabled", command),
@@ -113,6 +125,7 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
     name_spec: expectString(obj, "name_spec", command),
     part_count: expectNumber(obj, "part_count", command),
     quality: expectNullableNumber(obj, "quality", command),
+    ...(skillId !== undefined && { skill_id: skillId }),
     skill_mine_count: expectNullableNumber(obj, "skill_mine_count", command),
     skill_part: expectNullableNumber(obj, "skill_part", command),
     skill_stage_count: expectNullableNumber(obj, "skill_stage_count", command),

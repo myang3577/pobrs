@@ -16,6 +16,7 @@ import {
   zoomAt,
 } from "./tree-geometry";
 import { describe, expect, it } from "vitest";
+import { SPRITE_NODE_RADII } from "../assets/tree-sprites/node-sprites";
 
 function node(id: number, x: number, y: number): TreeNodeView {
   return {
@@ -76,6 +77,14 @@ describe("tree geometry", () => {
     const closeNodes = [node(1, 0, 0), node(2, 10, 0)];
     expect(findNodeAt(closeNodes, view, { x: 7, y: 0 })?.id).toBe(2);
     expect(findNodeAt(closeNodes, view, { x: 3, y: 0 })?.id).toBe(1);
+  });
+
+  it("hits the outer ring of a sprite-sized node when sprite radii are active", () => {
+    const view = { offsetX: 0, offsetY: 0, scale: 1 };
+    const single = [node(1, 0, 0)];
+    // Distance 30 exceeds plain normal radius (18) but is inside PoE 1 sprite radius (40).
+    expect(findNodeAt(single, view, { x: 30, y: 0 })).toBeUndefined();
+    expect(findNodeAt(single, view, { x: 30, y: 0 }, SPRITE_NODE_RADII.poe1)?.id).toBe(1);
   });
 
   it("clamps tooltip coordinates inside the container bounding box", () => {

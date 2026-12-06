@@ -18,8 +18,8 @@ function slotImageClass(className: string | undefined): string {
 
 /** Renders a subtle equipment slot silhouette icon (`aria-hidden="true"`), or nothing if absent. */
 function SlotIcon({ slot, item, className }: SlotIconProps): JSX.Element | undefined {
-  const { game, manifest } = useAssetManifest();
-  const url = resolveSlotIconUrl(game, manifest, { item, slot });
+  const assets = useAssetManifest();
+  const url = resolveSlotIconUrl(assets, { item, slot });
   if (url === undefined) {
     return undefined;
   }

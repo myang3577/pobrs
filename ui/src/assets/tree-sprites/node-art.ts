@@ -29,6 +29,8 @@ interface NodeArt {
   readonly frame?: SpriteRef | undefined;
   /** The jewel in the socket, drawn above the frame. */
   readonly jewel?: SpriteRef | undefined;
+  /** True when the node intentionally renders nothing in sprite mode (for example PoE 2 start). */
+  readonly hidden?: boolean | undefined;
 }
 
 /** Upstream frame suffixes by state: `Allocated`, `CanAllocate`, and `Unallocated` or `Normal`. */
@@ -71,10 +73,66 @@ function sized(ref: SpriteRef | undefined, radius: number): SpriteRef | undefine
   return { ...ref, radius };
 }
 
-/** The lines of an item text, trimmed. */
-function itemLines(text: string): readonly string[] {
-  return text.split(/\r?\n/u).map((line) => line.trim());
+const SEPARATOR_LINE = /^-{4,}$/u;
+const HEADER_META_LINE = /^(?:Item Class|Rarity):/iu;
+const METADATA_LINE = /^[A-Za-z][A-Za-z ]*:/u;
+const WORD_CHAR = /[A-Za-z0-9]/u;
+const NOT_FOUND = -1;
+const NEXT_INDEX = 1;
+const START_INDEX = 0;
+
+function isHeaderTerminator(line: string): boolean {
+  return SEPARATOR_LINE.test(line) || (METADATA_LINE.test(line) && !HEADER_META_LINE.test(line));
 }
 
-export { categoryWith, frameSuffix, itemLines, refIn, sized };
+/** Non-empty title/base header lines of an item, before the first separator or metadata line. */
+function itemHeaderLines(text: string): readonly string[] {
+  const header: string[] = [];
+  for (const raw of text.split(/\r?\n/u)) {
+    const line = raw.trim();
+    if (isHeaderTerminator(line)) {
+      break;
+    }
+    if (line !== "" && !HEADER_META_LINE.test(line)) {
+      header.push(line);
+    }
+  }
+  return header;
+}
+
+function isWordBoundary(char: string | undefined): boolean {
+  return char === undefined || !WORD_CHAR.test(char);
+}
+
+function charBefore(line: string, idx: number): string | undefined {
+  if (idx > START_INDEX) {
+    return line[idx - NEXT_INDEX];
+  }
+  return undefined;
+}
+
+function hasPhraseBounds(line: string, idx: number, length: number): boolean {
+  return isWordBoundary(charBefore(line, idx)) && isWordBoundary(line[idx + length]);
+}
+
+function findBoundedPhrase(line: string, phrase: string, from: number): boolean {
+  const idx = line.indexOf(phrase, from);
+  if (idx === NOT_FOUND) {
+    return false;
+  }
+  if (hasPhraseBounds(line, idx, phrase.length)) {
+    return true;
+  }
+  return findBoundedPhrase(line, phrase, idx + NEXT_INDEX);
+}
+
+/** Returns true when `line` contains `phrase` bounded by non-alphanumeric characters or ends. */
+function containsWholePhrase(line: string, phrase: string): boolean {
+  if (phrase === "") {
+    return false;
+  }
+  return findBoundedPhrase(line, phrase, START_INDEX);
+}
+
+export { categoryWith, containsWholePhrase, frameSuffix, itemHeaderLines, refIn, sized };
 export type { FrameState, NodeArt, NodeArtInput };

@@ -1,5 +1,6 @@
-import type { Game, GameAssetManifest } from "../../../backend/types";
+import type { AssetManifestContextValue } from "./asset-context-state";
 import { assetUrl } from "../../asset-url";
+import { contextAssetVersion } from "./asset-context-state";
 
 const EMPTY_ASCENDANCIES = new Set(["", "none", "unascended"]);
 
@@ -49,10 +50,10 @@ function lookupPortraitPath(
  * `manifest.ascendancy_portraits`.
  */
 function resolvePortraitUrl(
-  game: Game,
-  manifest: GameAssetManifest | undefined,
+  assets: AssetManifestContextValue,
   names: PortraitNames,
 ): string | undefined {
+  const { manifest } = assets;
   if (manifest === undefined) {
     return undefined;
   }
@@ -62,7 +63,7 @@ function resolvePortraitUrl(
   if (relativePath === undefined) {
     return undefined;
   }
-  return assetUrl(game, relativePath);
+  return assetUrl(assets.game, relativePath, contextAssetVersion(assets));
 }
 
 export { resolvePortraitUrl };

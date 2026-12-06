@@ -1,8 +1,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, GameAssetManifest } from "../../backend/types";
 import { resolveOilArt, shortIngredientName } from "./resolvers/oil-art";
+import type { AssetManifestContextValue } from "./resolvers/asset-context-state";
 import { Fragment } from "react";
 import type { JSX } from "react";
 import { SpriteIcon } from "./SpriteIcon";
@@ -18,11 +18,10 @@ interface OilRecipeChipsProps {
 }
 
 function renderOilIcon(
-  game: Game,
-  manifest: GameAssetManifest | undefined,
+  assets: AssetManifestContextValue,
   options: { readonly raw: string; readonly size: number },
 ): JSX.Element | undefined {
-  const art = resolveOilArt(game, manifest, options.raw);
+  const art = resolveOilArt(assets, options.raw);
   if (art === undefined) {
     return undefined;
   }
@@ -39,7 +38,12 @@ function renderOilIcon(
     );
   }
   return (
-    <SpriteIcon game={game} rect={art.rect} width={options.size} className="oil-recipe-icon" />
+    <SpriteIcon
+      game={assets.game}
+      rect={art.rect}
+      width={options.size}
+      className="oil-recipe-icon"
+    />
   );
 }
 
@@ -51,13 +55,13 @@ function OilRecipeChips({
   recipe,
   iconSize = DEFAULT_OIL_ICON_SIZE,
 }: OilRecipeChipsProps): JSX.Element {
-  const { game, manifest } = useAssetManifest();
+  const assets = useAssetManifest();
   return (
     <>
       {withKeys(recipe, (raw) => raw).map((entry, index) => (
         <Fragment key={entry.key}>
           {index > FIRST_INDEX && " • "}
-          {renderOilIcon(game, manifest, { raw: entry.item, size: iconSize })}
+          {renderOilIcon(assets, { raw: entry.item, size: iconSize })}
           {shortIngredientName(entry.item)}
         </Fragment>
       ))}

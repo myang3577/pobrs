@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AppStatus, BuildView, GameAssetManifest, IpcClient } from "../backend/types";
+import type { AppStatus, BuildView, Game, GameAssetManifest, IpcClient } from "../backend/types";
 import { useCallback, useRef, useState } from "react";
 import { errorMessage } from "../backend/ipc";
 import { useGameAssetManifest } from "../assets/use-asset-manifest";
@@ -46,9 +46,44 @@ async function fetchSnapshot(
   return { buildResult, statusResult };
 }
 
+function dataDirOf(status: AppStatus | undefined, game: Game): string {
+  if (game === "poe1") {
+    return status?.poe1_data_dir ?? "";
+  }
+  return status?.poe2_data_dir ?? "";
+}
+
+function useAssetSnapshot(
+  client: IpcClient,
+  status: AppStatus | undefined,
+): {
+  readonly assetManifest: GameAssetManifest | undefined;
+  readonly assetRevision: number;
+  readonly invalidateAssets: (game: Game) => void;
+} {
+  const [revisions, setRevisions] = useState<Readonly<Record<Game, number>>>({
+    poe1: 0,
+    poe2: 0,
+  });
+  const invalidateAssets = useCallback((game: Game) => {
+    setRevisions((prev) => ({ ...prev, [game]: prev[game] + 1 }));
+  }, []);
+  const activeGame = status?.active_game ?? "poe1";
+  const loaded = status !== undefined && status.loaded_games.includes(activeGame);
+  const assetRevision = revisions[activeGame];
+  const assetManifest = useGameAssetManifest(client, {
+    game: activeGame,
+    loaded,
+    revision: `${assetRevision}:${dataDirOf(status, activeGame)}`,
+  });
+  return { assetManifest, assetRevision, invalidateAssets };
+}
+
 /** Backend status, active build, and asset manifest. `refresh` reloads with stale protection. */
 function useSnapshot(client: IpcClient): {
   assetManifest: GameAssetManifest | undefined;
+  assetRevision: number;
+  invalidateAssets: (game: Game) => void;
   status: AppStatus | undefined;
   build: BuildView | undefined;
   buildRevision: number;
@@ -79,10 +114,8 @@ function useSnapshot(client: IpcClient): {
     },
     [client, updateBuild],
   );
-  const activeGame = status?.active_game ?? "poe1";
-  const loaded = status !== undefined && status.loaded_games.includes(activeGame);
-  const assetManifest = useGameAssetManifest(client, activeGame, loaded);
-  return { assetManifest, build, buildRevision, refresh, setBuild: updateBuild, status };
+  const assets = useAssetSnapshot(client, status);
+  return { ...assets, build, buildRevision, refresh, setBuild: updateBuild, status };
 }
 
 export { useSnapshot };

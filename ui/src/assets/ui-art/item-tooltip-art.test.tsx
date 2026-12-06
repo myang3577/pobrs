@@ -54,6 +54,7 @@ const POE2_MANIFEST: GameAssetManifest = {
     runicitemsheaderraremiddle: "ui/runicitemsheaderraremiddle.png",
     runicitemsheaderrareright: "ui/runicitemsheaderrareright.png",
     vaalitemicon: "ui/vaalitemicon.png",
+    veileditemsymbol: "ui/veileditemsymbol.png",
   },
   upstream_commit: "def456",
 };
@@ -70,14 +71,13 @@ const SHAPER_ELDER_ITEM = [
   "+90 to maximum Life",
 ].join("\n");
 
-const FRACTURED_VAAL_POE2_ITEM = [
+const RUNIC_DESECRATED_MUTATED_POE2_ITEM = [
   "Rarity: RARE",
   "Runic Edge",
-  "Broad Greatsword",
-  "Runic Item",
-  "Fractured Item",
+  "Runeforged Broad Greatsword",
   "Implicits: 0",
-  "{fractured}+100% increased Physical Damage",
+  "{desecrated}+100% increased Physical Damage",
+  "{mutated}+30% to Fire Resistance",
   "Corrupted",
 ].join("\n");
 
@@ -105,27 +105,41 @@ describe("itemCard visual art", () => {
     const { container } = withManifest("poe1", POE1_MANIFEST, <ItemCard raw={SHAPER_ELDER_ITEM} />);
     expect(screen.getByLabelText("Item card").className).toContain("item-card-art");
     expect(imageSrcs(container, ".poe-three-slice-badge")).toStrictEqual([
-      "pobrs-asset://localhost/poe1/ui/shapericon.png",
-      "pobrs-asset://localhost/poe1/ui/eldericon.png",
+      "pobrs-asset://localhost/poe1/ui/shapericon.png?v=abc123",
+      "pobrs-asset://localhost/poe1/ui/eldericon.png?v=abc123",
     ]);
     expect(imageSrcs(container, ".item-card-sep")[0]).toBe(
-      "pobrs-asset://localhost/poe1/ui/itemsseparatorrare.png",
+      "pobrs-asset://localhost/poe1/ui/itemsseparatorrare.png?v=abc123",
     );
   });
 
-  it("renders PoE 2 runic header with fractured and Vaal icons", () => {
+  it("renders PoE 2 runic header with Desecrated and Mutated icons from authentic item text", () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
-      <ItemCard raw={FRACTURED_VAAL_POE2_ITEM} />,
+      <ItemCard raw={RUNIC_DESECRATED_MUTATED_POE2_ITEM} />,
     );
     expect(imageSrcs(container, ".poe-three-slice-left")).toStrictEqual([
-      "pobrs-asset://localhost/poe2/ui/runicitemsheaderrareleft.png",
+      "pobrs-asset://localhost/poe2/ui/runicitemsheaderrareleft.png?v=def456",
     ]);
     expect(imageSrcs(container, ".poe-three-slice-badge")).toStrictEqual([
-      "pobrs-asset://localhost/poe2/ui/fractureditemsymbol.png",
-      "pobrs-asset://localhost/poe2/ui/vaalitemicon.png",
+      "pobrs-asset://localhost/poe2/ui/veileditemsymbol.png?v=def456",
+      "pobrs-asset://localhost/poe2/ui/vaalitemicon.png?v=def456",
     ]);
+  });
+
+  it("requires all three header slices before enabling item-card-art layout", () => {
+    const partialManifest: GameAssetManifest = {
+      ...POE1_MANIFEST,
+      ui_icons: { itemsheaderrareleft: "ui/itemsheaderrareleft.png" },
+    };
+    const { container } = withManifest(
+      "poe1",
+      partialManifest,
+      <ItemCard raw={SHAPER_ELDER_ITEM} />,
+    );
+    expect(screen.getByLabelText("Item card").className).not.toContain("item-card-art");
+    expect(container.querySelector(".poe-three-slice")).toBeNull();
   });
 
   it("falls back cleanly to CSS header without manifest", () => {
@@ -149,7 +163,7 @@ describe("treeTooltip and oil recipe UI art", () => {
       />,
     );
     expect(imageSrcs(container, ".poe-three-slice-left")[0]).toContain(
-      "notablepassiveheaderleft.png",
+      "notablepassiveheaderleft.png?v=abc123",
     );
     const recipeEl = screen.getByLabelText("Anoint recipe");
     expect(recipeEl.textContent).toBe("Crimson • Black • Violet");

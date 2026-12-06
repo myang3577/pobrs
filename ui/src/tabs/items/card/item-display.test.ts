@@ -178,6 +178,52 @@ describe(parseItemDisplay, () => {
   });
 });
 
+describe("upstream item badge and header markers", () => {
+  it("detects PoE 2 runic base names, Desecrated, and Mutated markers", () => {
+    const poe2Runic = parseItemDisplay(
+      [
+        "Rarity: RARE",
+        "Grim Knuckle",
+        "Runeforged Titan Mitts",
+        "Implicits: 0",
+        "{desecrated}+40 to maximum Life",
+        "{mutated}+20% to Fire Resistance",
+        "Desecrated Suffix",
+      ].join("\n"),
+    );
+    expect(poe2Runic.isRunic).toBe(true);
+    expect(poe2Runic.badgeMarkers).toStrictEqual(["Desecrated", "Mutated"]);
+    expect(texts(poe2Runic.explicits)).toStrictEqual([
+      "+40 to maximum Life",
+      "+20% to Fire Resistance",
+    ]);
+  });
+
+  it("detects PoE 1 Foil variants, Foulborn, Replica, Vestigial, and Veiled lines", () => {
+    const poe1Foil = parseItemDisplay(
+      [
+        "Rarity: UNIQUE",
+        "Foulborn Replica Eternity Shroud",
+        "Vestigial Blood Raiment",
+        "Foil Unique (Celestial Topaz)",
+        "Shaper Item",
+        "Implicits: 0",
+        "{vestigial}+10 to Intelligence",
+        "Veiled Prefix",
+      ].join("\n"),
+    );
+    expect([poe1Foil.artRarity, poe1Foil.isRunic]).toStrictEqual(["FOIL", false]);
+    expect(poe1Foil.badgeMarkers).toStrictEqual([
+      "Shaper",
+      "Experimented",
+      "Foulborn",
+      "Vestigial",
+      "Veiled",
+    ]);
+    expect(texts(poe1Foil.explicits)).toStrictEqual(["+10 to Intelligence"]);
+  });
+});
+
 describe("catalyst descriptor mapping", () => {
   it("maps Quality (X Modifiers) descriptor lines to actual Catalyst names", () => {
     const cases: readonly (readonly [string, string])[] = [

@@ -43,6 +43,9 @@ interface Scene {
   readonly nodes: readonly TreeNodeView[];
   readonly graph?: Partial<TreeGraphView>;
   readonly allocated?: readonly number[];
+  readonly hoverId?: number | undefined;
+  readonly className?: string | null | undefined;
+  readonly ascendancyName?: string | null | undefined;
   readonly sprites?: TreeSprites | undefined;
   readonly scale?: number;
   readonly game?: Game;
@@ -54,10 +57,12 @@ function draw(scene: Scene): RecordingCanvas {
   const graph: TreeGraphView = { edges: [], nodes: scene.nodes, version: "t", ...scene.graph };
   drawTree(canvas.context, {
     allocated: new Set(scene.allocated),
+    ascendancyName: scene.ascendancyName,
+    className: scene.className,
     clusterSockets: new Set(),
     game: scene.game ?? "poe1",
     graph,
-    hoverId: undefined,
+    hoverId: scene.hoverId,
     jewelRadii: scene.jewelRadii ?? new Map(),
     matches: new Set(),
     nodeById: new Map(scene.nodes.map((node) => [node.id, node])),
@@ -130,6 +135,26 @@ describe("sprite nodes", () => {
     expect(sheetsOf(canvas)[0]).toBe("tree/mastery-active-effect-3.png");
     expect(sheetsOf(canvas)).toContain("tree/mastery-active-selected-3.png");
   });
+
+  it("fills a dark disc inside iconless skill frames so cluster small passives do not look hollow", () => {
+    const clusterSmall = treeNode(3, { kind: "normal" });
+    const canvas = draw({ allocated: [3], nodes: [clusterSmall], sprites: loadedSprites(POE1) });
+    expect(sheetsOf(canvas)).toStrictEqual(["tree/frame-3.png"]);
+    expect(canvas.fills).toContain("#161a22");
+  });
+
+  it("omits fallback geometric dot for hidden PoE 2 class start nodes", () => {
+    const manifest: GameAssetManifest = manifestOf("poe2", poe2Sprites());
+    const classStart = treeNode(1, { kind: "start", name: "SIX" });
+    const canvas = draw({
+      allocated: [1],
+      game: "poe2",
+      nodes: [classStart],
+      sprites: loadedSprites(manifest),
+    });
+    expect(canvas.images).toHaveLength(0);
+    expect(canvas.fills).toHaveLength(0);
+  });
 });
 
 describe("tree backgrounds", () => {
@@ -192,17 +217,64 @@ describe("tree backgrounds", () => {
     });
     const sheets = sheetsOf(canvas).filter((sheet) => sheet.includes("ascendancy-background"));
     expect(sheets).toStrictEqual([
-      "tree/ascendancy-background_1500_1500.png",
+      "tree/ascendancy-background_pathfinder.png",
       "tree/ascendancy-background_4008_4008.png",
-      "tree/ascendancy-background_1500_1500.png",
+      "tree/ascendancy-background_pathfinder.png",
     ]);
     const [classArt] = canvas.images;
     expect(classArt?.dw).toBeCloseTo(3000 * 0.1);
   });
+
+  it("matches unascended PoE 2 Monk and Warrior class backgrounds directly by className", () => {
+    const manifest: GameAssetManifest = manifestOf("poe2", poe2Sprites());
+    const base = { height: 1500, width: 1500, x: 0, y: 0 };
+    const graph = {
+      class_backgrounds: [
+        { ...base, class_name: "Monk", image: "ClassesMonk" },
+        { ...base, class_name: "Warrior", image: "ClassesWarrior" },
+      ],
+    };
+    const monkCanvas = draw({
+      allocated: [1],
+      className: "Monk",
+      game: "poe2",
+      graph,
+      nodes: [treeNode(1, { kind: "start", name: "SIX" })],
+      scale: 0.1,
+      sprites: loadedSprites(manifest),
+    });
+    expect(sheetsOf(monkCanvas)).toStrictEqual([
+      "tree/ascendancy-background_monk.png",
+      "tree/ascendancy-background_4008_4008.png",
+    ]);
+
+    const warriorCanvas = draw({
+      allocated: [2],
+      className: "Warrior",
+      game: "poe2",
+      graph,
+      nodes: [treeNode(2, { kind: "start", name: "MARAUDER" })],
+      scale: 0.1,
+      sprites: loadedSprites(manifest),
+    });
+    expect(sheetsOf(warriorCanvas)).toStrictEqual([
+      "tree/ascendancy-background_warrior.png",
+      "tree/ascendancy-background_4008_4008.png",
+    ]);
+  });
+
+  it("prefers standalone ui_icons Background2 over tree_sprites.background when present", () => {
+    const withUiBg: GameAssetManifest = {
+      ...POE1,
+      ui_icons: { ...POE1.ui_icons, Background2: "ui/tree/Background2.png" },
+    };
+    const canvas = draw({ nodes: [], sprites: loadedSprites(withUiBg) });
+    expect(canvas.patterns).toStrictEqual(["ui/tree/Background2.png"]);
+  });
 });
 
 describe("jewel ring art", () => {
-  it("draws the shaded ring art of a socketed jewel", () => {
+  it("draws the shaded ring art of a socketed jewel and skips hovered empty sockets", () => {
     const socket = treeNode(1, { kind: "socket" });
     const canvas = draw({
       jewelRadii: new Map([[1, { inner: 400, outer: 800 }]]),
@@ -214,5 +286,12 @@ describe("jewel ring art", () => {
     expect(sheets).toContain("ui/ShadedInnerRing.png");
     const outer = canvas.images.find((call) => call.src === "ui/ShadedOuterRing.png");
     expect(outer?.dw).toBeCloseTo(800 * 0.5 * 2);
+
+    const hoveredEmpty = draw({
+      hoverId: 1,
+      nodes: [socket],
+      sprites: loadedSprites(POE1),
+    });
+    expect(sheetsOf(hoveredEmpty)).not.toContain("ui/ShadedOuterRing.png");
   });
 });

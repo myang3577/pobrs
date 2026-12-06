@@ -17,15 +17,15 @@ function GemIcon({
   skillId,
   size = DEFAULT_GEM_ICON_SIZE,
 }: GemIconProps): JSX.Element | undefined {
-  const { game, manifest } = useAssetManifest();
-  const rect = resolveGemIcon(manifest, nameSpec, skillId);
+  const assets = useAssetManifest();
+  const rect = resolveGemIcon(assets.manifest, nameSpec, skillId);
   if (rect === undefined) {
     return undefined;
   }
-  const frameUrl = resolveUiIconUrl(game, manifest, "skillpanelskilliconframe");
+  const frameUrl = resolveUiIconUrl(assets, "skillpanelskilliconframe");
   return (
     <span className="gem-art-tile" aria-hidden="true">
-      <SpriteIcon game={game} rect={rect} width={size} className="gem-art-sprite" />
+      <SpriteIcon game={assets.game} rect={rect} width={size} className="gem-art-sprite" />
       {frameUrl !== undefined && (
         <img className="gem-art-frame" src={frameUrl} width={size} height={size} alt="" />
       )}

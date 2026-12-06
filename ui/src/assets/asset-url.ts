@@ -1,34 +1,96 @@
-import type { Game } from "../backend/types";
+import type { Game, GameAssetManifest } from "../backend/types";
 
+const ASSET_PROTOCOL = "pobrs-asset";
 const MAC_LINUX_ORIGIN = "pobrs-asset://localhost";
 const WINDOWS_ORIGIN = "http://pobrs-asset.localhost";
+const INITIAL_REVISION = 0;
 
-function isWindowsHost(userAgent?: string): boolean {
-  if (userAgent !== undefined) {
-    return userAgent.includes("Windows");
+function convertTauriAssetUrl(filePath: string): string | undefined {
+  const internals: unknown = Reflect.get(globalThis, "__TAURI_INTERNALS__");
+  if (typeof internals !== "object" || internals === null) {
+    return undefined;
   }
+  const fn: unknown = Reflect.get(internals, "convertFileSrc");
+  if (typeof fn !== "function") {
+    return undefined;
+  }
+  const converted: unknown = Reflect.apply(fn, internals, [filePath, ASSET_PROTOCOL]);
+  if (typeof converted === "string") {
+    return converted;
+  }
+  return undefined;
+}
+
+function isWindowsHost(): boolean {
   if (typeof navigator === "undefined") {
     return false;
   }
   return navigator.userAgent.includes("Windows");
 }
 
-/**
- * Builds the `pobrs-asset://` custom protocol URL for an exported game visual asset.
- *
- * Uses `http://pobrs-asset.localhost/{game}/{path}` on Windows WebView2 and
- * `pobrs-asset://localhost/{game}/{path}` on macOS and Linux, percent-encoding each path segment
- * while preserving `/` separators.
- */
-function assetUrl(game: Game, relativePath: string, userAgent?: string): string {
+function fallbackAssetUrl(game: Game, relativePath: string): string {
   const encodedPath = relativePath
     .split("/")
     .map((segment) => encodeURIComponent(segment))
     .join("/");
-  if (isWindowsHost(userAgent)) {
+  if (isWindowsHost()) {
     return `${WINDOWS_ORIGIN}/${game}/${encodedPath}`;
   }
   return `${MAC_LINUX_ORIGIN}/${game}/${encodedPath}`;
 }
 
-export { assetUrl };
+function baseAssetUrl(game: Game, relativePath: string): string {
+  const converted = convertTauriAssetUrl(`${game}/${relativePath}`);
+  if (converted !== undefined) {
+    // Tauri's convertFileSrc percent-encodes path separators as %2F; restore `/` so the
+    // `pobrs-asset` protocol handler splits `{game}/{relativePath}` cleanly.
+    return converted.replaceAll(/%2f/giu, "/");
+  }
+  return fallbackAssetUrl(game, relativePath);
+}
+
+function appendVersion(url: string, version: string | undefined): string {
+  if (version === undefined || version === "") {
+    return url;
+  }
+  if (url.includes("?")) {
+    return `${url}&v=${encodeURIComponent(version)}`;
+  }
+  return `${url}?v=${encodeURIComponent(version)}`;
+}
+
+/**
+ * Builds the `pobrs-asset://` custom protocol URL for an exported game visual asset.
+ *
+ * Uses Tauri's runtime `convertFileSrc` when available, falling back to
+ * `http://pobrs-asset.localhost/{game}/{path}` on Windows WebView2 and
+ * `pobrs-asset://localhost/{game}/{path}` on macOS and Linux. Appends `?v=` when `version` is set.
+ */
+function assetUrl(game: Game, relativePath: string, version?: string): string {
+  return appendVersion(baseAssetUrl(game, relativePath), version);
+}
+
+/**
+ * Computes a cache-busting version token from the manifest commit and optional reload revision.
+ *
+ * Returns `upstream_commit` on initial load, `{commit}-{revision}` after an in-session data reload,
+ * or `undefined` when neither is present.
+ */
+function assetVersion(
+  manifest: GameAssetManifest | undefined,
+  revision = INITIAL_REVISION,
+): string | undefined {
+  const commit = manifest?.upstream_commit ?? "";
+  if (revision > INITIAL_REVISION) {
+    if (commit !== "") {
+      return `${commit}-${revision}`;
+    }
+    return String(revision);
+  }
+  if (commit !== "") {
+    return commit;
+  }
+  return undefined;
+}
+
+export { assetUrl, assetVersion };

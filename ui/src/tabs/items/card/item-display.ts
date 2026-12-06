@@ -27,9 +27,9 @@ interface ItemDisplay {
   readonly rarity: ItemRarity;
   /** Visual header rarity tier (distinguishes Foil/Relic and Gem from Normal/Unique). */
   readonly artRarity: ItemArtRarity;
-  /** True when the item carries Runic/Expedition markers for PoE 2 runic header art. */
+  /** True when the item base carries PoE 2 `Runeforged`/`Runemastered` naming. */
   readonly isRunic: boolean;
-  /** Ordered influence and special badge markers (Shaper, Fractured, Veiled, Vaal, etc.). */
+  /** Ordered influence and special badge markers (Shaper, Fractured, Veiled, Desecrated, etc.). */
   readonly badgeMarkers: readonly string[];
   readonly name: string;
   /** The base type line. Magic and Normal items have one name line only. */
@@ -54,7 +54,6 @@ interface Draft {
   influences: string[];
   specialBadges: string[];
   isFoil: boolean;
-  isRunic: boolean;
   catalystName: string | undefined;
   catalystQuality: string | undefined;
   runes: string[];
@@ -88,13 +87,22 @@ const CATALYST_BY_DESCRIPTOR: Readonly<Record<string, string>> = {
   speed: "Accelerating",
   suffix: "Dextral",
 };
-// Standalone influence marker lines of PoB item text.
+// Standalone influence and marker lines of upstream PoB item text.
 const INFLUENCE_LINE =
   /^(?<name>Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds|Synthesised) Item$/u;
-const SPECIAL_BADGE_LINE =
-  /^(?<name>Fractured|Veiled|Desecrated|Foulborn|Breach|Experimented|Vestigial|Mutated)(?: Item)?$/iu;
-const RUNIC_LINE = /^Runic(?: Item)?$/iu;
-const FOIL_LINE = /^Foil(?: Unique)?$/iu;
+const FRACTURED_LINE = /^Fractured Item$/iu;
+const VEILED_AFFIX_LINE = /^Veiled (?:Prefix|Suffix)$/iu;
+const DESECRATED_AFFIX_LINE = /^Desecrated (?:Prefix|Suffix)$/iu;
+const FOIL_LINE = /^Foil Unique(?: \(.+\))?$/iu;
+const RUNIC_BASE_NAME = /\b(?:Runeforged|Runemastered)\b/u;
+const FOULBORN_TITLE = /^Foulborn /iu;
+const VESTIGIAL_PREFIX = /^Vestigial /iu;
+const MOD_BADGE_TAGS: readonly (readonly [string, string])[] = [
+  ["{desecrated}", "Desecrated"],
+  ["{mutated}", "Mutated"],
+  ["{veiled}", "Veiled"],
+  ["{vestigial}", "Vestigial"],
+];
 const FLAG_LINES = new Set(["Corrupted", "Mirrored", "Split", "Twice Corrupted", "Unidentified"]);
 const PROPERTY_KEYS = new Set([
   "Armour",
@@ -209,14 +217,27 @@ function addSpecialBadge(draft: Draft, badge: string): void {
   }
 }
 
+function recordModBadges(draft: Draft, line: string, tags: string): void {
+  const lowerTags = tags.toLowerCase();
+  for (const [tag, badge] of MOD_BADGE_TAGS) {
+    if (lowerTags.includes(tag)) {
+      addSpecialBadge(draft, badge);
+    }
+  }
+  if (/\(veiled\)\s*$/iu.test(line)) {
+    addSpecialBadge(draft, "Veiled");
+  }
+  if (/\(desecrated\)\s*$/iu.test(line)) {
+    addSpecialBadge(draft, "Desecrated");
+  }
+}
+
 function addMod(draft: Draft, line: string): void {
   const tags = TAGS.exec(line)?.[0] ?? "";
   const variants = VARIANT_TAG.exec(tags)?.groups?.["list"]?.split(",").map(Number);
   const implicit = draft.implicitCount > 0;
   draft.implicitCount = Math.max(0, draft.implicitCount - 1);
-  if (tags.includes("{veiled}") || /\(veiled\)\s*$/iu.test(line)) {
-    addSpecialBadge(draft, "Veiled");
-  }
+  recordModBadges(draft, line, tags);
   const text = line.slice(tags.length).replace(MOD_SUFFIX, "").trim();
   if (text !== "") {
     draft.mods.push({ kind: modKind(line, tags, implicit), text, variants });
@@ -330,9 +351,16 @@ function addInfluenceHeader(draft: Draft, line: string): boolean {
   return true;
 }
 
-function addHeaderModeLine(draft: Draft, line: string): boolean {
-  if (RUNIC_LINE.test(line)) {
-    draft.isRunic = true;
+const SPECIAL_MARKER_LINES: readonly (readonly [RegExp, string])[] = [
+  [FRACTURED_LINE, "Fractured"],
+  [VEILED_AFFIX_LINE, "Veiled"],
+  [DESECRATED_AFFIX_LINE, "Desecrated"],
+];
+
+function addSpecialMarkerLine(draft: Draft, line: string): boolean {
+  const matched = SPECIAL_MARKER_LINES.find(([pattern]) => pattern.test(line));
+  if (matched !== undefined) {
+    addSpecialBadge(draft, matched[1]);
     return true;
   }
   if (FOIL_LINE.test(line)) {
@@ -340,15 +368,6 @@ function addHeaderModeLine(draft: Draft, line: string): boolean {
     return true;
   }
   return false;
-}
-
-function addSpecialMarkerLine(draft: Draft, line: string): boolean {
-  const special = SPECIAL_BADGE_LINE.exec(line)?.groups?.["name"];
-  if (special !== undefined) {
-    addSpecialBadge(draft, special);
-    return true;
-  }
-  return addHeaderModeLine(draft, line);
 }
 
 function addStandaloneHeader(draft: Draft, line: string): boolean {
@@ -420,15 +439,22 @@ function parseHeader(raw: string): Header {
   };
 }
 
+function addTitleBadges(draft: Draft, name: string, baseType: string | undefined): void {
+  if (name.includes("Replica")) {
+    addSpecialBadge(draft, "Experimented");
+  }
+  if (FOULBORN_TITLE.test(name)) {
+    addSpecialBadge(draft, "Foulborn");
+  }
+  if (VESTIGIAL_PREFIX.test(baseType ?? name)) {
+    addSpecialBadge(draft, "Vestigial");
+  }
+}
+
 function collectBadgeMarkers(draft: Draft, mods: readonly DraftMod[]): readonly string[] {
   const markers: string[] = [...draft.influences, ...draft.specialBadges];
   if (mods.some((mod) => mod.kind === "fractured") && !markers.includes("Fractured")) {
     markers.push("Fractured");
-  }
-  for (const flag of draft.flags) {
-    if ((flag === "Corrupted" || flag === "Twice Corrupted") && !markers.includes(flag)) {
-      markers.push(flag);
-    }
   }
   return markers;
 }
@@ -454,7 +480,6 @@ function parseItemDisplay(raw: string): ItemDisplay {
     implicitCount: 0,
     influences: [],
     isFoil: false,
-    isRunic: false,
     mods: [],
     properties: [],
     requirements: [],
@@ -463,6 +488,7 @@ function parseItemDisplay(raw: string): ItemDisplay {
     specialBadges: [],
     variantCount: 0,
   };
+  addTitleBadges(draft, name, baseType);
   for (const line of body) {
     addLine(draft, line);
   }
@@ -477,7 +503,7 @@ function parseItemDisplay(raw: string): ItemDisplay {
     flags: draft.flags,
     implicits: mods.filter((mod) => mod.kind === "implicit"),
     influences: draft.influences,
-    isRunic: draft.isRunic,
+    isRunic: RUNIC_BASE_NAME.test(baseType ?? name),
     name,
     properties: draft.properties,
     rarity,

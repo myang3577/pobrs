@@ -77,6 +77,7 @@ function poe1Sprites(): SpriteTable {
     trialmasterBloodline: {
       AscendancyFrameSmallAllocated: rect("tree/bloodline-3.webp", 39),
       ClassesTrialmaster: rect("tree/bloodline-3.webp", 498),
+      ClassesWarden: rect("tree/bloodline-3.webp", 498),
     },
   };
 }
@@ -87,8 +88,10 @@ function poe2Sprites(): SpriteTable {
   return {
     ascendancyBackground: {
       BGTree: rect("tree/ascendancy-background_4008_4008.png", 1000),
-      ClassesPathfinder: rect("tree/ascendancy-background_1500_1500.png", 375),
+      ClassesMonk: rect("tree/ascendancy-background_monk.png", 375),
+      ClassesPathfinder: rect("tree/ascendancy-background_pathfinder.png", 375),
       ClassesRanger: rect("tree/ascendancy-background_1500_1500.png", 375),
+      ClassesWarrior: rect("tree/ascendancy-background_warrior.png", 375),
     },
     groupBackground: {
       AscendancyMiddle: rect("tree/group-background_100_100.png", 90),
@@ -101,6 +104,8 @@ function poe2Sprites(): SpriteTable {
     jewelSockets: {
       Megalomaniac: rect("tree/jewel-sockets_160_164.png", 151),
       Ruby: rect("tree/jewel-sockets_160_164.png", 151),
+      Sapphire: rect("tree/jewel-sockets_160_164.png", 151),
+      "Time-Lost Sapphire": rect("tree/jewel-sockets_160_164.png", 151),
     },
     skills: { [icon]: rect("tree/skills_128_128.png", 128) },
     skillsDisabled: { [icon]: rect("tree/skills-disabled_128_128.png", 128) },
@@ -161,13 +166,15 @@ interface RecordingCanvas {
   readonly images: DrawImageCall[];
   readonly clips: number[];
   readonly patterns: string[];
+  readonly fills: string[];
 }
 
-/** A context that records `drawImage`, clips, and patterns. Other calls do nothing. */
+/** A context that records `drawImage`, clips, patterns, and fills. Other calls do nothing. */
 function recordingCanvas(): RecordingCanvas {
   const images: DrawImageCall[] = [];
   const clips: number[] = [];
   const patterns: string[] = [];
+  const fills: string[] = [];
   const flips: number[] = [1];
   const state: Record<string | symbol, unknown> = {};
   const calls: Record<string, (...args: never[]) => unknown> = {
@@ -180,6 +187,11 @@ function recordingCanvas(): RecordingCanvas {
       const [sx = 0, sy = 0, sw = 0, sh = 0, dx = 0, dy = 0, dw = 0, dh = 0] =
         args.length === 8 ? args : [0, 0, 0, 0, ...args];
       images.push({ dh, dw, dx, dy, flipY: flips.at(-1) ?? 1, sh, src: image.src, sw, sx, sy });
+    },
+    fill: () => {
+      if (typeof state["fillStyle"] === "string") {
+        fills.push(state["fillStyle"]);
+      }
     },
     restore: () => flips.pop(),
     save: () => flips.push(flips.at(-1) ?? 1),
@@ -200,7 +212,7 @@ function recordingCanvas(): RecordingCanvas {
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
-  return { clips, context, images, patterns };
+  return { clips, context, fills, images, patterns };
 }
 
 function treeNode(id: number, overrides: Partial<TreeNodeView> = {}): TreeNodeView {

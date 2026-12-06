@@ -219,10 +219,6 @@
   pointer-events: none;
 }
 
-.gem-picker-wrapper {
-  position: relative;
-}
-
 .gem-hover-preview {
   position: relative;
   display: inline-block;

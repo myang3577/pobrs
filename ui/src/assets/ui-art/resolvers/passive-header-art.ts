@@ -1,9 +1,9 @@
-// Passive header art keys mirror upstream PoB 1 / PoE 2 tooltip asset names.
+// Passive header art keys mirror upstream PoB 1 / PoE 2 Tooltip.lua asset names.
 
 import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../../backend/types";
 import type { ThreeSliceKeys } from "./item-art";
 
-const PASSIVE_HEADER_HEIGHT = 36;
+const PASSIVE_HEADER_HEIGHT = 38;
 
 const KIND_PREFIXES: Readonly<Record<TreeNodeKind, readonly string[]>> = {
   keystone: ["keystonepassiveheader"],
@@ -13,6 +13,18 @@ const KIND_PREFIXES: Readonly<Record<TreeNodeKind, readonly string[]>> = {
   socket: ["jewelpassiveheader"],
   start: ["normalpassiveheader"],
 };
+
+const ORACLE_KIND_PREFIXES: Readonly<Partial<Record<TreeNodeKind, readonly string[]>>> = {
+  keystone: ["oraclekeystonepassiveheader", "keystonepassiveheader"],
+  normal: ["oraclenormalpassiveheader", "normalpassiveheader"],
+  notable: ["oraclenotablepassiveheader", "notablepassiveheader"],
+};
+
+interface PassiveHeaderOptions {
+  readonly allocatedMastery?: boolean | undefined;
+  /** Selects PoE 2 `oracle*passiveheader*` headers for Oracle-constrained nodes when present. */
+  readonly oracle?: boolean | undefined;
+}
 
 function makeSliceKeys(prefix: string): ThreeSliceKeys {
   return {
@@ -34,14 +46,37 @@ function hasSliceSet(manifest: GameAssetManifest | undefined, prefix: string): b
   );
 }
 
-function candidatePrefixes(node: TreeNodeView, allocatedMastery: boolean): readonly string[] {
+function candidatePrefixes(
+  node: TreeNodeView,
+  allocatedMastery: boolean,
+  oracle: boolean,
+): readonly string[] {
   if (node.kind === "mastery" && allocatedMastery) {
     return ["masteryheaderallocated", "masteryheaderunallocated", "notablepassiveheader"];
   }
   if (node.kind !== "mastery" && (node.ascendancy || node.ascendancy_name !== null)) {
     return ["ascendancypassiveheader", "notablepassiveheader"];
   }
+  if (oracle) {
+    const oraclePrefixes = ORACLE_KIND_PREFIXES[node.kind];
+    if (oraclePrefixes !== undefined) {
+      return oraclePrefixes;
+    }
+  }
   return KIND_PREFIXES[node.kind];
+}
+
+function normalizeOptions(options: boolean | PassiveHeaderOptions): {
+  readonly allocatedMastery: boolean;
+  readonly oracle: boolean;
+} {
+  if (typeof options === "boolean") {
+    return { allocatedMastery: options, oracle: false };
+  }
+  return {
+    allocatedMastery: options.allocatedMastery ?? false,
+    oracle: options.oracle ?? false,
+  };
 }
 
 /**
@@ -52,9 +87,10 @@ function candidatePrefixes(node: TreeNodeView, allocatedMastery: boolean): reado
 function resolvePassiveHeaderKeys(
   manifest: GameAssetManifest | undefined,
   node: TreeNodeView,
-  allocatedMastery = false,
+  options: boolean | PassiveHeaderOptions = false,
 ): ThreeSliceKeys | undefined {
-  for (const prefix of candidatePrefixes(node, allocatedMastery)) {
+  const { allocatedMastery, oracle } = normalizeOptions(options);
+  for (const prefix of candidatePrefixes(node, allocatedMastery, oracle)) {
     if (hasSliceSet(manifest, prefix)) {
       return makeSliceKeys(prefix);
     }

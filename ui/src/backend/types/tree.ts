@@ -30,6 +30,8 @@ interface TreeNodeView {
   readonly active_icon?: string | undefined;
   /** Background effect art drawn behind an allocated mastery or cluster. */
   readonly active_effect_image?: string | undefined;
+  /** Whether a `PoE` 1 jewel socket is an outer-rim or child expansion socket. */
+  readonly is_expansion_socket?: boolean | undefined;
 }
 
 /** Decorative background art drawn behind a passive tree group (`PoE` 1). */

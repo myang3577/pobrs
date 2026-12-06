@@ -5,56 +5,16 @@
 
 import type { GameAssetManifest, SpriteRect } from "../../../backend/types";
 
-const SLICE_START = 0;
-
-interface GemSpriteIndex {
+interface ExactAtlasIndex {
   readonly byLowerKey: ReadonlyMap<string, SpriteRect>;
   readonly byNormKey: ReadonlyMap<string, SpriteRect>;
-  readonly byBasename: ReadonlyMap<string, SpriteRect>;
-  readonly byStem: ReadonlyMap<string, SpriteRect>;
 }
 
-interface MutableIndex {
-  readonly byLowerKey: Map<string, SpriteRect>;
-  readonly byNormKey: Map<string, SpriteRect>;
-  readonly byBasename: Map<string, SpriteRect>;
-  readonly byStem: Map<string, SpriteRect>;
-}
-
-const INDEX_CACHE = new WeakMap<Readonly<Record<string, SpriteRect>>, GemSpriteIndex>();
-
-const LEADING_PREFIXES: readonly string[] = [
-  "sorceress",
-  "mercenary",
-  "huntress",
-  "marauder",
-  "warrior",
-  "templar",
-  "duelist",
-  "support",
-  "ranger",
-  "shadow",
-  "brute",
-  "druid",
-  "witch",
-  "monk",
-  "merc",
-  "icon",
-];
-
-const TRAILING_SUFFIXES: readonly string[] = [
-  "supportgem",
-  "weaponskill",
-  "skillicon",
-  "player",
-  "skill",
-  "icon",
-  "gem",
-];
+const ATLAS_INDEX_CACHE = new WeakMap<Readonly<Record<string, SpriteRect>>, ExactAtlasIndex>();
 
 const ROMAN_SUFFIX = /\s+(?:I|II|III|IV|V)$/u;
 
-function normalizeToken(raw: string): string {
+function normalizeFullKey(raw: string): string {
   return raw.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "");
 }
 
@@ -62,105 +22,101 @@ function stripRomanTier(raw: string): string {
   return raw.trim().replace(ROMAN_SUFFIX, "").trim();
 }
 
-function keyBasename(key: string): string {
-  const segment = key.split("/").pop() ?? key;
-  const stem = segment.replace(/\.(?:dds|png|jpg|webp)$/iu, "");
-  return normalizeToken(stem);
-}
-
-function stripLeadingPrefix(token: string): string {
-  for (const prefix of LEADING_PREFIXES) {
-    if (token.startsWith(prefix) && token.length > prefix.length) {
-      return token.slice(prefix.length);
+function createAtlasIndex(atlas: Readonly<Record<string, SpriteRect>>): ExactAtlasIndex {
+  const byLowerKey = new Map<string, SpriteRect>();
+  const byNormKey = new Map<string, SpriteRect>();
+  for (const [key, rect] of Object.entries(atlas)) {
+    byLowerKey.set(key.toLowerCase(), rect);
+    const norm = normalizeFullKey(key);
+    if (norm !== "" && !byNormKey.has(norm)) {
+      byNormKey.set(norm, rect);
     }
   }
-  return token;
+  return { byLowerKey, byNormKey };
 }
 
-function stripTrailingSuffix(token: string): string {
-  for (const suffix of TRAILING_SUFFIXES) {
-    if (token.endsWith(suffix) && token.length > suffix.length) {
-      return token.slice(SLICE_START, token.length - suffix.length);
-    }
-  }
-  return token;
-}
-
-function stripAffixes(token: string): string {
-  return stripTrailingSuffix(stripLeadingPrefix(token));
-}
-
-function isLegacyIconPath(key: string): boolean {
-  const segment = key.split("/").pop() ?? key;
-  return segment.toLowerCase().startsWith("icon");
-}
-
-function insertIndexEntry(target: MutableIndex, key: string, rect: SpriteRect): void {
-  target.byLowerKey.set(key.toLowerCase(), rect);
-  const normKey = normalizeToken(key);
-  if (normKey !== "" && !target.byNormKey.has(normKey)) {
-    target.byNormKey.set(normKey, rect);
-  }
-  const base = keyBasename(key);
-  if (base !== "" && !target.byBasename.has(base)) {
-    target.byBasename.set(base, rect);
-  }
-  const stem = stripAffixes(base);
-  if (stem !== "" && (!target.byStem.has(stem) || !isLegacyIconPath(key))) {
-    target.byStem.set(stem, rect);
-  }
-}
-
-function buildIndex(entries: Readonly<Record<string, SpriteRect>>): GemSpriteIndex {
-  const cached = INDEX_CACHE.get(entries);
+function buildAtlasIndex(atlas: Readonly<Record<string, SpriteRect>>): ExactAtlasIndex {
+  const cached = ATLAS_INDEX_CACHE.get(atlas);
   if (cached !== undefined) {
     return cached;
   }
-  const index: MutableIndex = {
-    byBasename: new Map(),
-    byLowerKey: new Map(),
-    byNormKey: new Map(),
-    byStem: new Map(),
-  };
-  for (const [key, rect] of Object.entries(entries)) {
-    insertIndexEntry(index, key, rect);
-  }
-  INDEX_CACHE.set(entries, index);
-  return index;
+  const built = createAtlasIndex(atlas);
+  ATLAS_INDEX_CACHE.set(atlas, built);
+  return built;
 }
 
-function pushUnique(list: string[], value: string): void {
-  if (value !== "" && !list.includes(value)) {
-    list.push(value);
-  }
-}
-
-function addNameVariants(tokens: string[], name: string): void {
-  const norm = normalizeToken(name);
-  pushUnique(tokens, norm);
-  pushUnique(tokens, `${norm}player`);
-  pushUnique(tokens, `support${norm}`);
-  pushUnique(tokens, `support${norm}player`);
-}
-
-function candidateTokens(nameSpec: string, skillId?: string): readonly string[] {
-  const tokens: string[] = [];
-  if (skillId !== undefined && skillId !== "") {
-    const normId = normalizeToken(skillId);
-    pushUnique(tokens, normId);
-    pushUnique(tokens, stripAffixes(normId));
-  }
-  addNameVariants(tokens, nameSpec);
-  addNameVariants(tokens, stripRomanTier(nameSpec));
-  return tokens;
-}
-
-function lookupInMap(
-  map: ReadonlyMap<string, SpriteRect>,
-  tokens: readonly string[],
+function lookupExactKey(
+  atlas: Readonly<Record<string, SpriteRect>>,
+  index: ExactAtlasIndex,
+  key: string | undefined,
 ): SpriteRect | undefined {
-  for (const token of tokens) {
-    const hit = map.get(token);
+  if (key === undefined || key === "") {
+    return undefined;
+  }
+  return atlas[key] ?? index.byLowerKey.get(key.toLowerCase());
+}
+
+function findMappedIconKey(
+  skillIcons: Readonly<Record<string, string>>,
+  skillId: string,
+): string | undefined {
+  const direct = skillIcons[skillId];
+  if (direct !== undefined) {
+    return direct;
+  }
+  const lowerId = skillId.toLowerCase();
+  const matched = Object.entries(skillIcons).find(([id]) => id.toLowerCase() === lowerId);
+  if (matched === undefined) {
+    return undefined;
+  }
+  const [, iconKey] = matched;
+  return iconKey;
+}
+
+function lookupSkillIconMapping(
+  manifest: GameAssetManifest,
+  index: ExactAtlasIndex,
+  skillId: string | undefined,
+): SpriteRect | undefined {
+  if (skillId === undefined || skillId === "" || manifest.skill_icons === undefined) {
+    return undefined;
+  }
+  return lookupExactKey(
+    manifest.gem_icons,
+    index,
+    findMappedIconKey(manifest.skill_icons, skillId),
+  );
+}
+
+function addFullNameCandidates(candidates: string[], raw: string): void {
+  const norm = normalizeFullKey(raw);
+  for (const token of [norm, `${norm}player`]) {
+    if (token !== "" && !candidates.includes(token)) {
+      candidates.push(token);
+    }
+  }
+}
+
+function safeNormalizedCandidates(nameSpec: string, skillId?: string): readonly string[] {
+  const candidates: string[] = [];
+  if (skillId !== undefined && skillId !== "") {
+    const normId = normalizeFullKey(skillId);
+    if (normId !== "") {
+      candidates.push(normId);
+    }
+  }
+  addFullNameCandidates(candidates, nameSpec);
+  addFullNameCandidates(candidates, stripRomanTier(nameSpec));
+  return candidates;
+}
+
+function lookupNormalizedFullKey(
+  index: ExactAtlasIndex,
+  nameSpec: string,
+  skillId?: string,
+): SpriteRect | undefined {
+  for (const token of safeNormalizedCandidates(nameSpec, skillId)) {
+    const hit = index.byNormKey.get(token);
     if (hit !== undefined) {
       return hit;
     }
@@ -168,62 +124,44 @@ function lookupInMap(
   return undefined;
 }
 
-interface GemLookupQuery {
-  readonly nameSpec: string;
-  readonly skillId: string | undefined;
-}
-
-function directLookup(
-  atlas: Readonly<Record<string, SpriteRect>>,
-  index: GemSpriteIndex,
-  query: GemLookupQuery,
-): SpriteRect | undefined {
-  if (query.skillId !== undefined) {
-    const hit = atlas[query.skillId] ?? index.byLowerKey.get(query.skillId.toLowerCase());
-    if (hit !== undefined) {
-      return hit;
-    }
-  }
-  return atlas[query.nameSpec] ?? index.byLowerKey.get(query.nameSpec.toLowerCase());
-}
-
-function resolveFromAtlas(
-  atlas: Readonly<Record<string, SpriteRect>> | undefined,
-  nameSpec: string,
-  skillId?: string,
-): SpriteRect | undefined {
-  if (atlas === undefined) {
-    return undefined;
-  }
-  const index = buildIndex(atlas);
-  const direct = directLookup(atlas, index, { nameSpec, skillId });
-  if (direct !== undefined) {
-    return direct;
-  }
-  const tokens = candidateTokens(nameSpec, skillId);
-  return (
-    lookupInMap(index.byNormKey, tokens) ??
-    lookupInMap(index.byBasename, tokens) ??
-    lookupInMap(index.byStem, tokens)
-  );
-}
-
-/** Resolves a PoE 2 gem icon `SpriteRect` by `skillId` or `nameSpec`. */
+/**
+ * Resolves a PoE 2 gem icon `SpriteRect` via `manifest.skill_icons[skillId]` first, then safe
+ * exact `skillId` or full-key matches in `manifest.gem_icons` (no fuzzy basename/prefix matching).
+ */
 function resolveGemIcon(
   manifest: GameAssetManifest | undefined,
   nameSpec: string,
   skillId?: string,
 ): SpriteRect | undefined {
-  return resolveFromAtlas(manifest?.gem_icons, nameSpec, skillId);
+  if (manifest === undefined) {
+    return undefined;
+  }
+  const atlas = manifest.gem_icons;
+  const index = buildAtlasIndex(atlas);
+  return (
+    lookupSkillIconMapping(manifest, index, skillId) ??
+    lookupExactKey(atlas, index, skillId) ??
+    lookupExactKey(atlas, index, nameSpec) ??
+    lookupNormalizedFullKey(index, nameSpec, skillId)
+  );
 }
 
-/** Resolves a PoE 2 gem hover background `SpriteRect` by `skillId` or `nameSpec`. */
+/** Resolves a PoE 2 gem hover background `SpriteRect` by exact `skillId` or normalized name. */
 function resolveGemBackground(
   manifest: GameAssetManifest | undefined,
   nameSpec: string,
   skillId?: string,
 ): SpriteRect | undefined {
-  return resolveFromAtlas(manifest?.gem_backgrounds, nameSpec, skillId);
+  if (manifest === undefined) {
+    return undefined;
+  }
+  const atlas = manifest.gem_backgrounds;
+  const index = buildAtlasIndex(atlas);
+  return (
+    lookupExactKey(atlas, index, skillId) ??
+    lookupExactKey(atlas, index, nameSpec) ??
+    lookupNormalizedFullKey(index, nameSpec, skillId)
+  );
 }
 
 export { resolveGemBackground, resolveGemIcon };

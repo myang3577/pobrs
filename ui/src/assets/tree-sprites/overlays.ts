@@ -28,7 +28,7 @@ interface RingArt {
 const RING_TURN = 0.7;
 /** Upstream draws the inner ring a little outside the inner radius. */
 const INNER_RING_GROWTH = 1.06;
-const RING_ALPHA = { hovered: 0.9, socketed: 0.6 } as const;
+const SOCKETED_RING_ALPHA = 0.6;
 
 /** A shaded ring image with its flipped copy. */
 interface RingImages {
@@ -107,7 +107,7 @@ function drawRingArt(
   }
 }
 
-/** Draws the textured jewel radius ring art under the crisp ring outlines. */
+/** Draws the textured jewel radius ring art for socketed jewels under the crisp ring outlines. */
 function drawJewelRingArt(
   ctx: CanvasRenderingContext2D,
   sprites: TreeSprites,
@@ -116,12 +116,15 @@ function drawJewelRingArt(
   size: Size,
 ): void {
   ctx.save();
+  ctx.globalAlpha = SOCKETED_RING_ALPHA;
   for (const ring of rings) {
-    const node = nodes.nodeById.get(ring.nodeId);
-    const center = node === undefined ? undefined : project(nodes.view, node);
-    if (center !== undefined && !isOffscreen(center, ring.outer * nodes.view.scale, size)) {
-      ctx.globalAlpha = ring.hovered ? RING_ALPHA.hovered : RING_ALPHA.socketed;
-      drawRingArt(ctx, sprites, ring, center, nodes.view.scale);
+    // Hovered empty sockets show crisp outline rings only, avoiding stacked shaded textures.
+    if (!ring.hovered) {
+      const node = nodes.nodeById.get(ring.nodeId);
+      const center = node === undefined ? undefined : project(nodes.view, node);
+      if (center !== undefined && !isOffscreen(center, ring.outer * nodes.view.scale, size)) {
+        drawRingArt(ctx, sprites, ring, center, nodes.view.scale);
+      }
     }
   }
   ctx.restore();

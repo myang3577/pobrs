@@ -87,6 +87,17 @@ function parseOptionalSpriteRectMap(
   return parseSpriteRectMap(obj[key], command, key);
 }
 
+function parseOptionalStringMap(
+  obj: JsonObject,
+  key: string,
+  command: string,
+): Readonly<Record<string, string>> {
+  if (obj[key] === undefined || obj[key] === null) {
+    return {};
+  }
+  return parseStringMap(obj, key, command);
+}
+
 function parseTreeSprites(
   obj: JsonObject,
   command: string,
@@ -125,6 +136,7 @@ function parseGameAssetManifest(value: unknown, command: string): GameAssetManif
     game: parseGameValue(obj["game"], command, "game"),
     gem_backgrounds: parseOptionalSpriteRectMap(obj, "gem_backgrounds", command),
     gem_icons: parseOptionalSpriteRectMap(obj, "gem_icons", command),
+    skill_icons: parseOptionalStringMap(obj, "skill_icons", command),
     tree_sprites: parseTreeSprites(obj, command),
     tree_version: expectString(obj, "tree_version", command),
     ui_icons: parseStringMap(obj, "ui_icons", command),

@@ -5,7 +5,7 @@
 
 import type { FrameState, NodeArt, NodeArtInput } from "./node-art";
 import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../backend/types";
-import { frameSuffix, itemLines, refIn, sized } from "./node-art";
+import { containsWholePhrase, frameSuffix, itemHeaderLines, refIn, sized } from "./node-art";
 import type { SpriteRef } from "./sprite-art";
 
 /** The frames of `PoE` 2 are in the `groupBackground` atlas, as upstream `tree.lua` has them. */
@@ -41,10 +41,20 @@ function targetSize(node: TreeNodeView): TargetSize {
   return TARGET_SIZES[node.kind];
 }
 
-/** The `jewelSockets` key of the jewel in `text`: the first line that is a unique name or base. */
+/**
+ * The `jewelSockets` key of the jewel in `text`: checks exact unique/base header lines first, then
+ * matches base-type names inside title lines (longest key first, for example `Time-Lost Sapphire`
+ * before `Sapphire`).
+ */
 function poe2JewelSocket(manifest: GameAssetManifest, text: string): string | undefined {
   const sockets = manifest.tree_sprites["jewelSockets"] ?? {};
-  return itemLines(text).find((line) => sockets[line] !== undefined);
+  const lines = itemHeaderLines(text);
+  const exact = lines.find((line) => sockets[line] !== undefined);
+  if (exact !== undefined) {
+    return exact;
+  }
+  const keysByLength = Object.keys(sockets).toSorted((left, right) => right.length - left.length);
+  return keysByLength.find((key) => lines.some((line) => containsWholePhrase(line, key)));
 }
 
 const GENERIC_FRAMES: Readonly<Partial<Record<TreeNodeKind, (state: FrameState) => string>>> = {
@@ -111,6 +121,9 @@ function poe2Effect(manifest: GameAssetManifest, input: NodeArtInput): SpriteRef
 
 /** The `PoE` 2 sprites of a node, as upstream `PassiveTreeView.lua` picks them. */
 function poe2NodeArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
+  if (input.node.kind === "start" && input.node.ascendancy_name === null) {
+    return { clipIcon: false, hidden: true };
+  }
   return {
     clipIcon: input.node.kind !== "mastery",
     effect: poe2Effect(manifest, input),

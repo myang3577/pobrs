@@ -35,6 +35,10 @@ interface SpritePassState extends JewelRingState {
   readonly sprites?: TreeSprites | undefined;
   /** The item text of the jewel in each socket, by node ID. It picks the socket art. */
   readonly socketJewels?: ReadonlyMap<number, string> | undefined;
+  /** Active build base class name (used for `PoE` 2 center class art). */
+  readonly className?: string | null | undefined;
+  /** Active build ascendancy name (used for `PoE` 2 center ascendancy art). */
+  readonly ascendancyName?: string | null | undefined;
   /** Ring radii by node kind, in tree units. `NODE_RADIUS` when absent; larger for sprites. */
   readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
   readonly view: ViewTransform;
@@ -48,7 +52,8 @@ interface RingColors {
 }
 
 /** A class start's art reaches well past its ring radius, in tree units. */
-const START_ART_REACH = 280;
+const START_ART_REACH = 340;
+const NODE_CULL_MARGIN = 1.8;
 const RING_GAP = 3;
 const RING_WIDTH = 2;
 const CONQUERED_SHARE = 0.9;
@@ -164,7 +169,7 @@ function reachOf(node: TreeNodeView, radius: number, scale: number): number {
   if (node.kind === "start") {
     return Math.max(radius, START_ART_REACH * scale);
   }
-  return radius * 1.5;
+  return radius * NODE_CULL_MARGIN;
 }
 
 /** The path and hover rings around a sprite node. */
@@ -193,6 +198,27 @@ function paintSpriteRings(
   paintPathAndHover(ctx, state, node, { ...ring, radius: ring.radius + RING_GAP });
 }
 
+function drawVisibleSpriteNode(
+  ctx: CanvasRenderingContext2D,
+  state: SpritePassState,
+  sprites: TreeSprites,
+  node: TreeNodeView,
+  colors: RingColors,
+): boolean {
+  const { center, radius } = spriteDisc(state, node, sprites);
+  if (isOffscreen(center, reachOf(node, radius, state.view.scale), state.size)) {
+    return true;
+  }
+  const outcome = drawSpriteNode(ctx, sprites, nodeArtInput(state, node), center, state.view.scale);
+  if (outcome === "fallback") {
+    return false;
+  }
+  if (outcome === "drawn") {
+    paintSpriteRings(ctx, state, node, { center, colors, radius });
+  }
+  return true;
+}
+
 /**
  * Draws the node as sprites, with its rings. Returns false when the node has no art ready, or
  * below the level of detail: the caller then draws the plain node.
@@ -207,15 +233,7 @@ function drawSpriteNodeOf(
   if (sprites === undefined) {
     return false;
   }
-  const { center, radius } = spriteDisc(state, node, sprites);
-  if (isOffscreen(center, reachOf(node, radius, state.view.scale), state.size)) {
-    return true;
-  }
-  if (!drawSpriteNode(ctx, sprites, nodeArtInput(state, node), center, state.view.scale)) {
-    return false;
-  }
-  paintSpriteRings(ctx, state, node, { center, colors, radius });
-  return true;
+  return drawVisibleSpriteNode(ctx, state, sprites, node, colors);
 }
 
 export { beginTreeFrame, drawJewelLayer, drawSpriteNodeOf };
