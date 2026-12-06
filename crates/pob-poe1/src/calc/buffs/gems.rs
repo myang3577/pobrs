@@ -67,8 +67,8 @@ pub(in crate::calc) fn skill_keywords(
         ("Brand", KeywordFlags::BRAND),
         ("Totem", KeywordFlags::TOTEM),
         ("SummonsTotem", KeywordFlags::TOTEM),
-        ("Trap", KeywordFlags::TRAP),
-        ("Mine", KeywordFlags::MINE),
+        ("Trapped", KeywordFlags::TRAP),
+        ("RemoteMined", KeywordFlags::MINE),
         ("Damage", KeywordFlags::HIT),
     ];
     let is_attack = types.contains("Attack");

@@ -9,6 +9,7 @@ use super::merge_mods;
 use crate::calc::modlib::{scale_mod_in_place, skill_data_num};
 use crate::calc::setup::Env;
 
+const ENEMY_AURA_EFFECT: [&str; 2] = ["AuraEffect", "BuffEffect"];
 const AURA_DEBUFF_EFFECT: [&str; 3] = ["AuraEffect", "BuffEffect", "DebuffEffect"];
 
 /// Debuff modifiers collected from skills, merged by debuff name.
@@ -16,6 +17,8 @@ const AURA_DEBUFF_EFFECT: [&str; 3] = ["AuraEffect", "BuffEffect", "DebuffEffect
 pub(super) struct DebuffPass {
     merged: BTreeMap<String, Vec<Mod>>,
     names: BTreeSet<String>,
+    /// `AurasAffectEnemies` of the player (`CalcPerform.lua:2601`).
+    auras_affect_enemies: bool,
 }
 
 /// Number of stacks of a debuff, and whether a stack source (`effectStackVar` or `SkillData`
@@ -51,6 +54,13 @@ fn effect_scale(skill_db: &dyn ModStore, cfg: &EvalConfig, effect_type: &str) ->
 }
 
 impl DebuffPass {
+    pub(super) fn new(auras_affect_enemies: bool) -> Self {
+        Self {
+            auras_affect_enemies,
+            ..Self::default()
+        }
+    }
+
     /// Adds one modifier of the debuff `name`, scaled by the debuff effect and stack count.
     pub(super) fn add(
         &mut self,
@@ -78,6 +88,26 @@ impl DebuffPass {
             ));
         }
         merge_mods(&mut self.merged, name.to_owned(), mods);
+    }
+
+    /// Adds a copy of a player aura modifier for the enemy when `AurasAffectEnemies` is set.
+    /// The enemy gets the aura effect, not the effect on self.
+    pub(super) fn add_aura_copy(
+        &mut self,
+        name: &str,
+        m: &Mod,
+        skill_db: &dyn ModStore,
+        cfg: &EvalConfig,
+    ) {
+        if !self.auras_affect_enemies || skill_db.flag(&["SelfAurasAffectYouAndLinkedTarget"], cfg)
+        {
+            return;
+        }
+        let mut m = m.clone();
+        let inc = skill_db.sum(ModType::Inc, &ENEMY_AURA_EFFECT, cfg);
+        let scale = (1.0 + inc / 100.0) * skill_db.more(&ENEMY_AURA_EFFECT, cfg);
+        scale_mod_in_place(&mut m, scale);
+        merge_mods(&mut self.merged, name.to_owned(), vec![m]);
     }
 
     /// Adds the debuffs to the enemy and sets the `AffectedBy` conditions on both actors.

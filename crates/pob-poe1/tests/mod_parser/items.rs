@@ -18,3 +18,13 @@ fn socket_colour_quality_line_sets_the_always_matches_flag() {
     assert_eq!(m.name, "SocketAlwaysMatches");
     assert_eq!(m.mod_type, ModType::Flag);
 }
+
+#[test]
+fn ring_slot_prefix_limits_the_line_to_that_ring() {
+    let left = single("Left ring slot: +300 to maximum Energy Shield");
+    assert_eq!(left.name, "EnergyShield");
+    assert!(left.tags.contains(&ModTag::SlotNumber { num: 1 }));
+    let right = single("Right ring slot: +250 to maximum Mana");
+    assert_eq!(right.name, "Mana");
+    assert!(right.tags.contains(&ModTag::SlotNumber { num: 2 }));
+}

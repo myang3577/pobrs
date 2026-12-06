@@ -416,10 +416,11 @@ pub(super) fn finalize_combined_dps(
     ignite_dps: f64,
     impale_dps: f64,
     total_dot: f64,
+    hit_speed: f64,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
     let total_dot_dps = (total_dot + total_poison_dps + ignite_dps + bleed_dps).min(DOT_DPS_CAP);
-    let cull = super::cull::multiplier(db, cfg, out);
+    let cull = super::cull::multiplier(db, cfg, out, hit_speed);
     let plain_dps = total_dps + impale_dps + total_dot_dps;
     let show_avg = skill_data_flag(db, cfg, "showAverage");
     let base_dps = if show_avg {

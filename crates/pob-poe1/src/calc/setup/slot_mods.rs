@@ -1,0 +1,94 @@
+//! Slot-specific changes of item modifiers: hand conditions, socketed-in slots, and slot numbers.
+
+use pob_core::mod_db::{Mod, ModTag, SocketedInTag};
+
+/// Weapon accuracy and weapon-local attack scaling only apply to that hand (`MainHandAttack`,
+/// `OffHandAttack`).
+pub(in crate::calc) fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
+    let condition = match slot {
+        "Weapon 1" => "MainHandAttack",
+        "Weapon 2" => "OffHandAttack",
+        _ => return mods,
+    };
+    mods.into_iter()
+        .map(|m| {
+            let is_hand_accuracy = m.name == "Accuracy"
+                && m.flags.is_empty()
+                && m.keyword_flags.is_empty()
+                && m.tags.is_empty();
+            let is_hand_attack_percent = m.tags.iter().any(|t| matches!(t, ModTag::PercentStat(_)))
+                && m.tags.iter().any(|t| {
+                    matches!(
+                        t,
+                        ModTag::SkillType {
+                            skill_type: 1,
+                            neg: false
+                        }
+                    )
+                });
+            if is_hand_accuracy || is_hand_attack_percent {
+                m.with_tag(ModTag::condition(condition))
+            } else {
+                m
+            }
+        })
+        .collect()
+}
+
+pub(in crate::calc) fn fill_socketed_in(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
+    mods.into_iter()
+        .map(|mut m| {
+            for tag in &mut m.tags {
+                if let ModTag::SocketedIn(SocketedInTag { slot_name, .. }) = tag
+                    && slot_name.is_none()
+                {
+                    *slot_name = Some(slot.to_owned());
+                } else if let ModTag::Multiplier(mult) = tag
+                    && mult.var == "QualityOn{SlotName}"
+                {
+                    mult.var = format!("QualityOn{slot}");
+                }
+            }
+            // Local to the item: `getMatchingSocketQuality` reads it for the gems of this slot.
+            if m.name == "SocketAlwaysMatches" {
+                m.tags.push(ModTag::SlotName {
+                    slot_name: slot.to_owned(),
+                    neg: false,
+                });
+            }
+            m
+        })
+        .collect()
+}
+
+/// Drops the modifiers that name another slot number (`BuildModListForSlotNum`): "Left ring slot:"
+/// lines only apply in `Ring 1` and "Right ring slot:" lines only in `Ring 2`.
+pub(in crate::calc) fn keep_slot_number(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
+    let slot_num = if slot.ends_with(" 2") { 2 } else { 1 };
+    mods.into_iter()
+        .filter(|m| {
+            m.tags
+                .iter()
+                .all(|tag| !matches!(tag, ModTag::SlotNumber { num } if *num != slot_num))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::ModType;
+
+    use super::*;
+
+    #[test]
+    fn slot_number_lines_apply_only_in_their_ring() {
+        let left = Mod::number("EnergyShield", ModType::Base, 300.0)
+            .with_tag(ModTag::SlotNumber { num: 1 });
+        let plain = Mod::number("Life", ModType::Base, 10.0);
+        let mods = vec![left, plain];
+        assert_eq!(keep_slot_number("Ring 1", mods.clone()).len(), 2);
+        let right_ring = keep_slot_number("Ring 2", mods);
+        assert_eq!(right_ring.len(), 1);
+        assert_eq!(right_ring[0].name, "Life");
+    }
+}

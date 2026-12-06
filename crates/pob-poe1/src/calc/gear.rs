@@ -3,13 +3,14 @@
 use std::collections::HashMap;
 
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue, SocketedInTag};
+use pob_core::mod_db::{Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 use super::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::round;
+use super::setup::slot_mods;
 use super::weapon::{self, WeaponData};
 use crate::item::{
     DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
@@ -369,65 +370,6 @@ fn armour_defences(
     }
 }
 
-/// Weapon accuracy and weapon-local attack scaling only apply to that hand (`MainHandAttack`,
-/// `OffHandAttack`).
-fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
-    let condition = match slot {
-        "Weapon 1" => "MainHandAttack",
-        "Weapon 2" => "OffHandAttack",
-        _ => return mods,
-    };
-    mods.into_iter()
-        .map(|m| {
-            let is_hand_accuracy = m.name == "Accuracy"
-                && m.flags.is_empty()
-                && m.keyword_flags.is_empty()
-                && m.tags.is_empty();
-            let is_hand_attack_percent = m.tags.iter().any(|t| matches!(t, ModTag::PercentStat(_)))
-                && m.tags.iter().any(|t| {
-                    matches!(
-                        t,
-                        ModTag::SkillType {
-                            skill_type: 1,
-                            neg: false
-                        }
-                    )
-                });
-            if is_hand_accuracy || is_hand_attack_percent {
-                m.with_tag(ModTag::condition(condition))
-            } else {
-                m
-            }
-        })
-        .collect()
-}
-
-fn fill_socketed_in(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
-    mods.into_iter()
-        .map(|mut m| {
-            for tag in &mut m.tags {
-                if let ModTag::SocketedIn(SocketedInTag { slot_name, .. }) = tag
-                    && slot_name.is_none()
-                {
-                    *slot_name = Some(slot.to_owned());
-                } else if let ModTag::Multiplier(mult) = tag
-                    && mult.var == "QualityOn{SlotName}"
-                {
-                    mult.var = format!("QualityOn{slot}");
-                }
-            }
-            // Local to the item: `getMatchingSocketQuality` reads it for the gems of this slot.
-            if m.name == "SocketAlwaysMatches" {
-                m.tags.push(ModTag::SlotName {
-                    slot_name: slot.to_owned(),
-                    neg: false,
-                });
-            }
-            m
-        })
-        .collect()
-}
-
 /// Parses `<Parent> Abyssal Socket <N>` into `(parent, 1-based index)`.
 pub(super) fn abyssal_parent(slot: &str) -> Option<(&str, u32)> {
     let (parent, num) = slot.split_once(" Abyssal Socket ")?;
@@ -493,7 +435,10 @@ pub(super) fn process(
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let source = format!("Item:{}:{}", raw.id, parsed.name);
-    let mods = fill_socketed_in(slot, item_mods_for(&parsed, &source));
+    let mods = slot_mods::keep_slot_number(
+        slot,
+        slot_mods::fill_socketed_in(slot, item_mods_for(&parsed, &source)),
+    );
     let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
     let req = item_requirements(&parsed, &local_req);
     let abyssal_sockets = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
@@ -524,7 +469,7 @@ pub(super) fn process(
         let (local, global): (Vec<_>, Vec<_>) = mods.into_iter().partition(weapon::is_local);
         let quality = f64::from(parsed.quality.unwrap_or(0));
         slot_item.weapon = Some(weapon::build(&item_type, stats, quality, &local));
-        hand_conditions(slot, global)
+        slot_mods::hand_conditions(slot, global)
     } else {
         mods
     };

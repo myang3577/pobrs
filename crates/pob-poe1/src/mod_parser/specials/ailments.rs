@@ -96,6 +96,19 @@ fn unaffected_by_ignite_or_shock(c: &Captures) -> Vec<Mod> {
 
 pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
     (
+        "modifiers to chance to suppress spell damage also apply to chance to avoid elemental ailments at #% of their value",
+        |c| {
+            vec![
+                Mod::number(
+                    "SpellSuppressionAppliesToAilmentAvoidancePercent",
+                    ModType::Base,
+                    num(c),
+                ),
+                Mod::flag("SpellSuppressionAppliesToAilmentAvoidance"),
+            ]
+        },
+    ),
+    (
         "you can inflict an additional ignite on an enemy",
         additional_ignite,
     ),

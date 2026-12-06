@@ -399,9 +399,6 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
         "aura buffs from skills have #% increased effect on you for each herald affecting you, up to #%",
         |c| purposeful_harbinger(num(c), c.nums.get(1).copied()),
     ),
-    ("auras from your skills can only affect you", |_| {
-        vec![Mod::flag("SelfAurasOnlyAffectYou")]
-    }),
     (
         "aura skills have #% more aura effect per #% of maximum mana they reserve",
         |c| {

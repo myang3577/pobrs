@@ -147,6 +147,8 @@ pub(super) static PRE_FLAG_SUBJECTS: &[(&str, u64)] = &[
 
 /// Prefix phrases that need no verb (`preFlagList`).
 pub(super) static PRE_FLAGS: &[F] = &[
+    F::flag("left ring slot: ").tags(&[TagSpec::SlotNumber(1)]),
+    F::flag("right ring slot: ").tags(&[TagSpec::SlotNumber(2)]),
     F::flag("attack damage ").flags(ATTACK),
     F::flag("hits deal ").keywords(KW_HIT),
     F::flag("melee weapon damage").flags(WEAPON_MELEE),

@@ -353,7 +353,7 @@ pub(super) fn calculate(
     let total_dps = out.stat("TotalDPS");
     let hit_chance = out.stat("HitChance");
     let crit_chance = out.stat("CritChance");
-    let speed = timing::hit_rate(out) * timing::dps_multiplier(db, cfg);
+    let speed = timing::hit_rate(out) * timing::dps_multiplier(skill, db, cfg);
     let impale_stored = out.stat("impaleStoredHitAvg");
 
     let table = ConversionTable::build(db, cfg);
@@ -397,6 +397,7 @@ pub(super) fn calculate(
         ignite_dps,
         impale_dps,
         total_dot,
+        speed,
         out,
     );
 

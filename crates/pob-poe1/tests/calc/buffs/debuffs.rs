@@ -262,3 +262,36 @@ fn self_auras_only_affect_you_removes_the_aura_debuff() -> TestResult {
     assert_close(ratio, 1.0);
     Ok(())
 }
+
+const AURAS_AFFECT_ENEMIES: Node = Node(
+    4,
+    "AurasAffectEnemies",
+    "notable",
+    &["Auras from your Skills which affect Allies also affect Enemies"],
+);
+
+fn aura_buff() -> SkillSpec<'static> {
+    let tags = json!([{"type": "GlobalEffect", "effectType": "Aura"}]);
+    debuff_spec(tags, &["Aura", "Spell"])
+}
+
+#[test]
+fn auras_affect_enemies_copies_the_scaled_aura_to_the_enemy() -> TestResult {
+    let without = debuff_ratio(
+        &mut data()?,
+        &aura_buff(),
+        None,
+        &[START_NODE, AURA_EFFECT],
+        &[],
+    )?;
+    assert_close(without, 1.0);
+    let with = debuff_ratio(
+        &mut data()?,
+        &aura_buff(),
+        None,
+        &[START_NODE, AURA_EFFECT, AURAS_AFFECT_ENEMIES],
+        &[],
+    )?;
+    assert_close(with, 1.12);
+    Ok(())
+}

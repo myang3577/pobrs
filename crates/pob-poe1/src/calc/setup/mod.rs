@@ -7,6 +7,7 @@ mod radius_funcs;
 mod radius_geometry;
 mod radius_resist;
 mod radius_tables;
+pub(super) mod slot_mods;
 #[cfg(test)]
 pub(super) mod test_env;
 mod timeless;

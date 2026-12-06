@@ -2,16 +2,19 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore};
 
-use super::timing;
 use crate::calc::output::Poe1CalcOutput;
 
 /// Highest cull percent that keeps `CullMultiplier` finite.
 const MAX_CULL_PERCENT: f64 = 99.99;
 
 /// Sets `CullPercent` and returns `CullMultiplier` (`CalcOffence.lua:3344`).
-pub(super) fn multiplier(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) -> f64 {
-    let hit_rate =
-        out.stat("HitChance") / 100.0 * timing::hit_rate(out) * timing::dps_multiplier(db, cfg);
+pub(super) fn multiplier(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+    hit_speed: f64,
+) -> f64 {
+    let hit_rate = out.stat("HitChance") / 100.0 * hit_speed;
     let mut critical = db.max_val(&["CriticalCullPercent"], cfg).unwrap_or(0.0);
     if critical > 0.0 {
         // Clamp so a crit chance above 100% cannot make the power base negative.
@@ -44,7 +47,7 @@ mod tests {
     fn multiplier_with(name: &str, value: f64, crit_chance: f64) -> f64 {
         let mut db = ModDB::new();
         db.add_mod(Mod::number(name, ModType::Max, value));
-        multiplier(&db, &EvalConfig::default(), &mut output(crit_chance))
+        multiplier(&db, &EvalConfig::default(), &mut output(crit_chance), 1.0)
     }
 
     #[test]
@@ -68,12 +71,11 @@ mod tests {
     }
 
     #[test]
-    fn hit_speed_replaces_speed_in_the_critical_cull_rate() {
+    fn hit_speed_scales_the_critical_cull_rate() {
         let mut db = ModDB::new();
         db.add_mod(Mod::number("CriticalCullPercent", ModType::Max, 20.0));
         let mut out = output(50.0);
-        out.set("HitSpeed", 4.0);
-        let with_hit_speed = multiplier(&db, &EvalConfig::default(), &mut out);
+        let with_hit_speed = multiplier(&db, &EvalConfig::default(), &mut out, 4.0);
         let with_speed = multiplier_with("CriticalCullPercent", 20.0, 50.0);
         assert!(with_hit_speed > with_speed);
     }
