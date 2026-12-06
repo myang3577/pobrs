@@ -19,6 +19,12 @@ use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill};
 
+#[derive(Default)]
+pub(in crate::calc::offence) struct SkillEvaluationOutput<'a> {
+    pub stats: Option<&'a mut CalcOutput>,
+    pub breakdown: Option<(&'a BuildDocument, &'a mut StatBreakdown)>,
+}
+
 pub(in crate::calc::offence) fn evaluate_skill(
     env: &Env,
     main: &MainSkill<'_>,
@@ -26,30 +32,10 @@ pub(in crate::calc::offence) fn evaluate_skill(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     action_speed: f64,
-    out: Option<&mut CalcOutput>,
-) -> (SkillSummary, u32) {
-    evaluate_skill_with::<false>(
-        env,
-        main,
-        group_slot,
-        data,
-        constants,
-        action_speed,
-        (out, None),
-    )
-}
-
-pub(in crate::calc::offence) fn evaluate_skill_with<const BREAKDOWN: bool>(
-    env: &Env,
-    main: &MainSkill<'_>,
-    group_slot: Option<&str>,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-    action_speed: f64,
-    (mut out, breakdown): (
-        Option<&mut CalcOutput>,
-        Option<(&BuildDocument, &mut StatBreakdown)>,
-    ),
+    SkillEvaluationOutput {
+        stats: mut out,
+        breakdown,
+    }: SkillEvaluationOutput<'_>,
 ) -> (SkillSummary, u32) {
     let unarmed = unarmed_weapon(env, constants);
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
@@ -94,7 +80,7 @@ pub(in crate::calc::offence) fn evaluate_skill_with<const BREAKDOWN: bool>(
         is_trap_or_mine: is_trap_or_mine(&setup),
     };
     let passes = build_hand_passes(&pass_ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    if BREAKDOWN && let Some((doc, breakdown)) = breakdown {
+    if let Some((doc, breakdown)) = breakdown {
         breakdown::capture(
             breakdown,
             doc,

@@ -4,28 +4,57 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use crate::calc::{Poe1CalcOutput, Poe1GameData, defence, offence, setup};
+use crate::calc::{CalcError, Poe1CalcOutput, Poe1GameData, defence, offence, setup};
+
+/// Calculated stats for which the breakdown API can report modifiers.
+pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
+    "Str",
+    "Dex",
+    "Int",
+    "Life",
+    "Mana",
+    "EnergyShield",
+    "Armour",
+    "Evasion",
+    "Ward",
+    "FireResist",
+    "ColdResist",
+    "LightningResist",
+    "ChaosResist",
+    "BlockChance",
+    "SpellBlockChance",
+    "SpellSuppressionChance",
+    "MovementSpeedMod",
+    "Speed",
+    "CritChance",
+    "CritMultiplier",
+    "Accuracy",
+    "AverageDamage",
+    "TotalDPS",
+];
 
 /// Calculates the modifier breakdown for a supported `mainOutput` stat.
 ///
-/// Returns `None` if the build cannot be evaluated or the stat has no numeric output.
-#[must_use]
+/// Returns `Ok(None)` for an unsupported stat or an absent numeric output.
+///
+/// # Errors
+///
+/// Returns the calculation setup error if a supported stat cannot be evaluated.
 pub fn stat_breakdown(
     build: &BuildDocument,
     data: &Poe1GameData<'_>,
     stat_key: &str,
-) -> Option<StatBreakdown> {
-    let offence_stat = matches!(
-        stat_key,
-        "Speed" | "CritChance" | "CritMultiplier" | "Accuracy" | "AverageDamage" | "TotalDPS"
-    );
-    if !offence_stat && !is_defence_stat(stat_key) {
-        return None;
+) -> Result<Option<StatBreakdown>, CalcError> {
+    if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
+        return Ok(None);
     }
-    let mut env = setup::build_env(build, data.tree, data.data, data.constants).ok()?;
+    let mut env = setup::build_env(build, data.tree, data.data, data.constants)?;
     let mut out = Poe1CalcOutput::default();
     let mut breakdown = StatBreakdown::new(stat_key);
-    if offence_stat {
+    if matches!(
+        stat_key,
+        "Speed" | "CritChance" | "CritMultiplier" | "Accuracy" | "AverageDamage" | "TotalDPS"
+    ) {
         defence::calculate(&mut env, &mut out);
         offence::breakdown(&env, &mut out, &mut breakdown);
     } else {
@@ -33,43 +62,20 @@ pub fn stat_breakdown(
             capture_defence(&mut breakdown, stat_key, stage, env);
         });
     }
-    breakdown.final_value = *out.stats.get(stat_key)?;
-    for entry in &mut breakdown.entries {
-        if entry.source == "Custom" {
-            "Config:Custom".clone_into(&mut entry.source);
-        }
-    }
-    Some(breakdown)
-}
-
-fn is_defence_stat(key: &str) -> bool {
-    matches!(
-        key,
-        "Str"
-            | "Dex"
-            | "Int"
-            | "Life"
-            | "Mana"
-            | "EnergyShield"
-            | "Armour"
-            | "Evasion"
-            | "Ward"
-            | "FireResist"
-            | "ColdResist"
-            | "LightningResist"
-            | "ChaosResist"
-            | "BlockChance"
-            | "SpellBlockChance"
-            | "SpellSuppressionChance"
-            | "MovementSpeedMod"
-    )
+    Ok(out.stats.get(stat_key).map(|&value| {
+        breakdown.final_value = value;
+        breakdown
+    }))
 }
 
 pub(super) enum DefenceStage<'a> {
     Attribute(&'a str),
     Pools,
     Resistance(&'a [&'a str], &'a [&'a str]),
-    Primary,
+    Primary {
+        armour_conversion: f64,
+        es_conversion: f64,
+    },
     AttackBlock,
     SpellBlock,
     Suppression,
@@ -86,6 +92,9 @@ fn capture_defence(
     let db = &env.db;
     match (key, stage) {
         (_, DefenceStage::Attribute(name)) if key == name => b.add_scaled(db, &[name], &cfg),
+        ("Life", DefenceStage::Pools) if db.flag(&["ChaosInoculation"], &cfg) => {
+            b.set_override("Life", 1.0, "Chaos Inoculation");
+        }
         ("Life" | "Mana", DefenceStage::Pools) => {
             b.add_scaled(db, &[key], &cfg);
             let conversion = if key == "Life" {
@@ -102,8 +111,20 @@ fn capture_defence(
             b.add_entries(db, ModType::Base, caps, &cfg);
             b.add_entries(db, ModType::Override, &caps[..1], &cfg);
         }
-        ("EnergyShield" | "Armour" | "Evasion" | "Ward", DefenceStage::Primary) => {
+        (
+            "EnergyShield" | "Armour" | "Evasion" | "Ward",
+            DefenceStage::Primary {
+                armour_conversion,
+                es_conversion,
+            },
+        ) => {
             defence::primary_breakdown(b, env, key);
+            let converted = match key {
+                "Armour" => armour_conversion,
+                "EnergyShield" => es_conversion,
+                _ => 0.0,
+            };
+            b.add_post_scaling(key, converted, "Conversion");
         }
         ("BlockChance" | "SpellBlockChance", DefenceStage::AttackBlock) => {
             if key == "BlockChance" || db.flag(&["SpellBlockChanceIsBlockChance"], &cfg) {

@@ -1,34 +1,21 @@
 //! Breakdown sources and calculated values for a build with an equipped weapon.
 
-use pob_poe2::calc::{Poe2GameData, calculate_build_with_constants, stat_breakdown};
-use serde_json::json;
+use pob_core::breakdown::StatBreakdown;
+use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::ModType;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe2::calc::{
+    CalcError, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build_with_constants,
+    stat_breakdown,
+};
+use serde_json::{Value, json};
 
 use crate::common::builders::{mapped_skill, weapon_base};
-use crate::common::standard_constants;
+use crate::common::{gem_slot, global_mod_skill, standard_constants};
 use crate::{NO_QUESTS, build, data, tree};
 
-const OTHER_NUMERIC_STATS: &[&str] = &[
-    "Str",
-    "Dex",
-    "Int",
-    "Mana",
-    "EnergyShield",
-    "Armour",
-    "Evasion",
-    "ColdResist",
-    "LightningResist",
-    "ChaosResist",
-    "BlockChance",
-    "MovementSpeedMod",
-    "Speed",
-    "CritChance",
-    "CritMultiplier",
-    "Accuracy",
-    "TotalDPS",
-];
-
 #[test]
-fn breakdown_uses_player_and_main_skill_modifiers() -> Result<(), String> {
+fn breakdown_uses_player_and_main_skill_modifiers() -> TestResult {
     let mut tree = tree()?;
     let node = tree
         .nodes
@@ -86,19 +73,35 @@ Implicits: 0
         constants: Some(&constants),
     };
     let result = calculate_build_with_constants(&doc, &tree, &data, &constants);
-    for &key in OTHER_NUMERIC_STATS {
-        let detail = stat_breakdown(&doc, &input, key).ok_or(key)?;
+    for &key in SUPPORTED_BREAKDOWN_STATS {
+        let detail = required_breakdown(&doc, &input, key)?;
         assert_eq!(result.output.number(key), Some(detail.final_value), "{key}");
     }
+    assert_sources(&doc, &input)?;
+    let deflect = required_breakdown(&doc, &input, "DeflectChance")?;
+    assert!(
+        deflect
+            .entries
+            .iter()
+            .any(|entry| entry.source == "Config:Custom"
+                && entry.mod_name == "EvasionGainAsDeflection"
+                && Some(entry.value) == Some(50.0))
+    );
+    Ok(())
+}
+
+fn assert_sources(doc: &BuildDocument, data: &Poe2GameData<'_>) -> TestResult {
     for (key, expected) in [
         ("Spirit", [30.0, 10.0, 5.0]),
         ("Life", [10.0, 9.0, 7.0]),
         ("FireResist", [30.0, 17.0, 40.0]),
         ("AverageDamage", [12.0, 7.0, 15.0]),
     ] {
-        let detail = stat_breakdown(&doc, &input, key).ok_or(key)?;
-        assert_eq!(result.output.number(key), Some(detail.final_value), "{key}");
-        for (prefix, value) in ["Tree:", "Item:", "Config"].into_iter().zip(expected) {
+        let detail = required_breakdown(doc, data, key)?;
+        for (prefix, value) in ["Tree:", "Item:", "Config:Custom"]
+            .into_iter()
+            .zip(expected)
+        {
             assert!(
                 detail
                     .entries
@@ -115,13 +118,130 @@ Implicits: 0
                 .all(|entry| Some(entry.value) != Some(95.0))
         );
     }
-    let deflect = stat_breakdown(&doc, &input, "DeflectChance").ok_or("missing deflection")?;
-    assert_eq!(
-        result.output.number("DeflectChance"),
-        Some(deflect.final_value)
+    Ok(())
+}
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn required_breakdown(
+    doc: &BuildDocument,
+    data: &Poe2GameData<'_>,
+    key: &str,
+) -> Result<StatBreakdown, Box<dyn std::error::Error>> {
+    stat_breakdown(doc, data, key)?.ok_or_else(|| format!("missing {key}").into())
+}
+
+fn data_with_skill(skill: Value) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = serde_json::to_value(data()?)?;
+    bundle["skills"] = Value::Array(vec![skill]);
+    Ok(serde_json::from_value(bundle)?)
+}
+
+fn set_skill(doc: &mut BuildDocument, id: &str, global: bool) -> TestResult {
+    let group = gem_slot(id, global);
+    let skill_xml = format!("<PathOfBuilding2><Build/><Skills>{group}</Skills></PathOfBuilding2>");
+    doc.skill_sets = BuildDocument::parse(&skill_xml)?.skill_sets;
+    Ok(())
+}
+
+#[test]
+fn rating_separates_per_slot_bases_and_post_scaling_modifiers() -> TestResult {
+    let tree = tree()?;
+    let skill = global_mod_skill(
+        "ShieldBuff",
+        &["Spell"],
+        ("flat_shield", 1.0),
+        ("EnergyShieldTotal", "BASE", Some(40.0)),
+        ("Buff", "Shield Buff"),
     );
-    assert!(deflect.entries.iter().any(|entry| entry.source == "Config"
-        && entry.mod_name == "EvasionGainAsDeflection"
-        && Some(entry.value) == Some(50.0)));
+    let data = data_with_skill(skill)?;
+    let mut doc = crate::with_robe("1,12", "", "")?;
+    set_skill(&mut doc, "ShieldBuff", true)?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let shield = required_breakdown(&doc, &input, "EnergyShield")?;
+    assert_eq!(shield.base_total, 100.0);
+    assert_eq!(shield.inc_total, 0.0);
+    assert_eq!(shield.post_scaling_total, 40.0);
+    assert_eq!(shield.final_value, 190.0);
+    for (name, value, primary) in [
+        ("EnergyShield", 100.0, true),
+        ("EnergyShield", 50.0, false),
+        ("EnergyShieldTotal", 40.0, false),
+    ] {
+        assert!(
+            shield.entries.iter().any(|row| row.mod_name == name
+                && Some(row.value) == Some(value)
+                && row.primary == primary),
+            "{shield:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn critical_chance_uses_the_base_override_before_scaling() -> TestResult {
+    let tree = tree()?;
+    let mut skill = mapped_skill(
+        "PracticeSpell",
+        Some(1.0),
+        &["Spell"],
+        &["spell", "hit"],
+        &json!([]),
+        &json!({}),
+    );
+    skill["levels"][0]["crit_chance"] = json!(5.0);
+    let data = data_with_skill(skill)?;
+    let config = r#"<Input name="customMods" string="Base Critical Hit Chance for Spells is 20%&#10;50% increased Critical Hit Chance"/>"#;
+    let mut doc = build(1, "1", "", "", config)?;
+    set_skill(&mut doc, "PracticeSpell", false)?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let crit = required_breakdown(&doc, &input, "CritChance")?;
+    assert_eq!(crit.base_total, 20.0);
+    assert_eq!(crit.inc_total, 50.0);
+    assert_eq!(crit.override_value, None);
+    assert_eq!(crit.final_value, 30.0);
+    assert!(crit.entries.iter().any(|row| row.primary
+        && row.source == "Config:Custom"
+        && row.mod_name == "CritChanceBase"));
+    Ok(())
+}
+
+#[test]
+fn cannot_have_energy_shield_explains_zero_and_invalid_class_is_an_error() -> TestResult {
+    let config = r#"<Input name="customMods" string="+100 to maximum Energy Shield&#10;Cannot have Energy Shield"/>"#;
+    let mut doc = build(1, "1", "", "", config)?;
+    let tree = tree()?;
+    let data = data()?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let shield = required_breakdown(&doc, &input, "EnergyShield")?;
+    assert_eq!(shield.final_value, 0.0);
+    assert_eq!(shield.override_value, Some(0.0));
+    assert!(
+        shield
+            .entries
+            .iter()
+            .any(|row| row.mod_type == ModType::Override
+                && row.source == "Cannot have Energy Shield"
+                && row.primary)
+    );
+    assert_eq!(stat_breakdown(&doc, &input, "Unsupported"), Ok(None));
+    doc.meta.class_name = None;
+    doc.specs.clear();
+    assert_eq!(
+        stat_breakdown(&doc, &input, "EnergyShield"),
+        Err(CalcError::UnknownClass)
+    );
     Ok(())
 }

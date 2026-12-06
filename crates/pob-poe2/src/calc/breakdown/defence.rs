@@ -1,69 +1,14 @@
-//! Opt-in breakdowns for the main skill and player defences.
+//! Numeric modifier contributors to player defences.
 
-use pob_core::Game;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use crate::calc::Poe2GameData;
 use crate::calc::conversion::{self, Resource};
 use crate::calc::items;
 use crate::calc::setup::Env;
 
-/// Calculates the modifier breakdown of a supported `PoE` 2 `mainOutput` stat.
-///
-/// Returns `None` for another game, an unsupported stat, or an absent numeric output.
-#[must_use]
-pub fn stat_breakdown(
-    build: &BuildDocument,
-    data: &Poe2GameData<'_>,
-    stat_key: &str,
-) -> Option<StatBreakdown> {
-    if build.game != Game::Poe2 || !supported(stat_key) {
-        return None;
-    }
-    let mut breakdown = StatBreakdown::new(stat_key);
-    let result = super::super::calculate_with::<true>(
-        build,
-        data.tree,
-        data.data,
-        data.constants,
-        Some(&mut breakdown),
-    );
-    breakdown.final_value = result.output.number(stat_key)?;
-    Some(breakdown)
-}
-
-fn supported(key: &str) -> bool {
-    matches!(
-        key,
-        "Str"
-            | "Dex"
-            | "Int"
-            | "Life"
-            | "Mana"
-            | "Spirit"
-            | "EnergyShield"
-            | "Armour"
-            | "Evasion"
-            | "Ward"
-            | "FireResist"
-            | "ColdResist"
-            | "LightningResist"
-            | "ChaosResist"
-            | "BlockChance"
-            | "DeflectChance"
-            | "MovementSpeedMod"
-            | "Speed"
-            | "CritChance"
-            | "CritMultiplier"
-            | "Accuracy"
-            | "AverageDamage"
-            | "TotalDPS"
-    )
-}
-
-pub(super) fn capture_pool(b: &mut StatBreakdown, env: &Env, key: &str, cfg: &EvalConfig) {
+pub(in crate::calc) fn capture_pool(b: &mut StatBreakdown, env: &Env, key: &str, cfg: &EvalConfig) {
     let db = &env.db;
     b.add_scaled(db, &[key], cfg);
     b.add_query(db, ModType::Override, &[key], cfg);
@@ -105,7 +50,7 @@ pub(in crate::calc) fn capture_deflection(b: &mut StatBreakdown, env: &Env) {
     }
 }
 
-pub(super) fn capture_rating(
+pub(in crate::calc) fn capture_rating(
     b: &mut StatBreakdown,
     env: &Env,
     doc: &BuildDocument,
@@ -123,12 +68,17 @@ pub(super) fn capture_rating(
     };
     let db = &env.db;
     let cfg = EvalConfig::default();
+    if key == "EnergyShield" && db.flag(&["CannotHaveES"], &cfg) {
+        b.set_override(key, 0.0, "Cannot have Energy Shield");
+        return;
+    }
     let more = conversion::mod_names(key);
     let mut inc = more.to_vec();
     if key == "Ward" && db.flag(&["EnergyShieldToWard"], &cfg) {
         inc.push("EnergyShield");
     }
-    b.add_query(db, ModType::Base, more, &cfg);
+    b.add_entries(db, ModType::Base, more, &cfg);
+    b.add_base(key, resource.global, "Global");
     b.add_query(db, ModType::Inc, &inc, &cfg);
     b.add_query(db, ModType::More, more, &cfg);
     if key == "EnergyShield" {
@@ -136,7 +86,8 @@ pub(super) fn capture_rating(
     } else {
         b.add_entries(db, ModType::Override, more, &cfg);
     }
-    b.add_query(db, ModType::Base, &[&format!("{key}Total")], &cfg);
+    b.add_entries(db, ModType::Base, &[&format!("{key}Total")], &cfg);
+    b.post_scaling_total = resource.total;
     for (slot, &value) in env.gear.slots.iter().zip(&resource.per_slot) {
         if value == 0.0 {
             continue;
@@ -149,7 +100,6 @@ pub(super) fn capture_rating(
         b.add_entries(db, ModType::Inc, &inc, &slot_cfg);
         b.add_entries(db, ModType::More, more, &slot_cfg);
     }
-    b.base_total = resource.global + resource.total + resource.per_slot.iter().sum::<f64>();
     let conversion = ["Life", "Mana", "Armour", "Evasion", "EnergyShield", "Ward"];
     for from in conversion.into_iter().filter(|from| *from != key) {
         b.add_entries(
@@ -164,7 +114,7 @@ pub(super) fn capture_rating(
     }
 }
 
-pub(super) fn capture_block(b: &mut StatBreakdown, env: &Env, doc: &BuildDocument) {
+pub(in crate::calc) fn capture_block(b: &mut StatBreakdown, env: &Env, doc: &BuildDocument) {
     if b.stat_key != "BlockChance" {
         return;
     }
@@ -191,7 +141,7 @@ pub(super) fn capture_block(b: &mut StatBreakdown, env: &Env, doc: &BuildDocumen
     b.add_entries(db, ModType::Override, &["BlockChanceMax"], &cfg);
 }
 
-pub(super) fn capture_movement(b: &mut StatBreakdown, env: &Env) {
+pub(in crate::calc) fn capture_movement(b: &mut StatBreakdown, env: &Env) {
     if b.stat_key == "MovementSpeedMod" {
         let cfg = EvalConfig::default();
         b.add_base("MovementSpeed", 1.0, "Base");

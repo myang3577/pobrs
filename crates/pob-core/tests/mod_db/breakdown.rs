@@ -97,19 +97,19 @@ fn numeric_types_use_independent_limits_and_override_precedence() -> Result<(), 
     let rows: Vec<_> = breakdown
         .entries
         .iter()
-        .map(|row| (row.mod_type.as_str(), row.value))
+        .map(|row| (row.mod_type, row.value))
         .collect();
     assert_eq!(
         rows,
         [
-            ("Base", 16.0),
-            ("Base", 4.0),
-            ("Inc", 18.0),
-            ("Inc", 2.0),
-            ("Inc", 9.0),
-            ("More", 8.0),
-            ("More", 24.9),
-            ("Override", 0.0)
+            (ModType::Base, 16.0),
+            (ModType::Base, 4.0),
+            (ModType::Inc, 18.0),
+            (ModType::Inc, 2.0),
+            (ModType::Inc, 9.0),
+            (ModType::More, 8.0),
+            (ModType::More, 24.9),
+            (ModType::Override, 0.0)
         ]
     );
     let encoded = serde_json::to_string(&breakdown)?;
@@ -136,14 +136,47 @@ fn bounds_report_the_values_used_by_min_and_max() {
     let values: Vec<_> = breakdown
         .entries
         .iter()
-        .map(|row| (row.mod_type.as_str(), Some(row.value)))
+        .map(|row| (row.mod_type, Some(row.value)))
         .collect();
     assert_eq!(
         values,
         [
-            ("Min", db.min_val(&["Cap"], &cfg)),
-            ("Max", db.max_val(&["Cap"], &cfg))
+            (ModType::Min, db.min_val(&["Cap"], &cfg)),
+            (ModType::Max, db.max_val(&["Cap"], &cfg))
         ]
     );
-    assert_eq!(values, [("Min", Some(-2.0)), ("Max", Some(6.0))]);
+    assert_eq!(
+        values,
+        [(ModType::Min, Some(-2.0)), (ModType::Max, Some(6.0))]
+    );
+}
+
+#[test]
+fn supporting_rows_do_not_shadow_primary_rows() {
+    let mut db = ModDB::new();
+    let modifier = Mod::number("Speed", ModType::Inc, 10.0).with_source("Tree:Agility");
+    db.add_list(&[modifier.clone(), modifier]);
+    let cfg = EvalConfig::default();
+    let mut breakdown = StatBreakdown::new("Speed");
+    breakdown.add_entries(&db, ModType::Inc, &["Speed"], &cfg);
+    breakdown.add_query(&db, ModType::Inc, &["Speed"], &cfg);
+    breakdown.add_entries(&db, ModType::Inc, &["Speed"], &cfg);
+    let primary: Vec<_> = breakdown
+        .entries
+        .iter()
+        .filter(|entry| entry.primary)
+        .collect();
+    assert_eq!(primary.len(), 2);
+    assert_eq!(
+        primary.iter().map(|entry| entry.value).sum::<f64>(),
+        breakdown.inc_total
+    );
+    assert_eq!(
+        breakdown
+            .entries
+            .iter()
+            .filter(|entry| !entry.primary)
+            .count(),
+        2
+    );
 }

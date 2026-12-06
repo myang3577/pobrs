@@ -131,15 +131,38 @@ fn capture_crit(
         return;
     }
     if b.stat_key == "CritChance" {
+        let fixed = db
+            .override_val(&["CritChance"], cfg)
+            .and_then(|v| v.as_number());
+        let primary = first && fixed.is_none();
         if first {
-            capture_crit_base(b, ctx, cfg, weapon, source);
+            capture_crit_base(b, ctx, &db, (weapon, source), cfg, primary);
         }
         for kind in [ModType::Base, ModType::Inc, ModType::More] {
-            add(b, &db, kind, &["CritChance"], cfg, first);
-            add(b, enemy, kind, &["SelfCritChance"], cfg, first);
+            add(b, &db, kind, &["CritChance"], cfg, primary);
+            add(b, enemy, kind, &["SelfCritChance"], cfg, primary);
         }
-        add(b, &db, ModType::Override, &["CritChance"], cfg, first);
-        b.add_entries(&db, ModType::Override, &["CritChanceBase"], cfg);
+        let base_applies = fixed.is_some_and(|n| (n - 100.0).abs() >= f64::EPSILON)
+            && db
+                .override_val(&["CritChanceBase"], cfg)
+                .and_then(|v| v.as_number())
+                .is_some();
+        add(
+            b,
+            &db,
+            ModType::Override,
+            &["CritChance"],
+            cfg,
+            first && !base_applies,
+        );
+        add(
+            b,
+            &db,
+            ModType::Override,
+            &["CritChanceBase"],
+            cfg,
+            first && base_applies,
+        );
         b.add_entries(&db, ModType::Base, &["CritChanceCap"], cfg);
     } else if !db.flag(&["NoCritMultiplier"], cfg) {
         for kind in [
@@ -159,18 +182,43 @@ fn capture_crit(
 fn capture_crit_base(
     b: &mut StatBreakdown,
     ctx: &PassContext<'_>,
+    db: &dyn ModStore,
+    (weapon, source): (Option<&Weapon>, &str),
     cfg: &EvalConfig,
-    weapon: Option<&Weapon>,
-    source: &str,
+    primary: bool,
 ) {
-    if let Some(inherent) = ctx.skill_crit_chance() {
+    let base = db
+        .tabulate_numeric(ModType::Override, &["CritChanceBase"], cfg)
+        .into_iter()
+        .next()
+        .and_then(|entry| Some((entry.value.as_number()?, entry.source_mod.source)));
+    if primary && let Some((value, source)) = base {
         b.add_base(
+            "CritChanceBase",
+            value,
+            source.as_deref().unwrap_or("Unknown"),
+        );
+        return;
+    }
+    let record = if primary {
+        StatBreakdown::add_base
+    } else {
+        StatBreakdown::add_base_entry
+    };
+    if let Some(inherent) = ctx.skill_crit_chance() {
+        record(
+            b,
             "CritChance",
             inherent,
             &format!("Skill:{}", ctx.main.skill.name),
         );
     } else if cfg.flags.contains(ModFlags::ATTACK) {
-        b.add_base("CritChance", weapon.map_or(0.0, |w| w.crit_chance), source);
+        record(
+            b,
+            "CritChance",
+            weapon.map_or(0.0, |w| w.crit_chance),
+            source,
+        );
     }
 }
 

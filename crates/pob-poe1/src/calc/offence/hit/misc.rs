@@ -4,8 +4,8 @@
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
-use super::damage::{base_range, double_triple};
-use super::skill::MainSkill;
+use super::super::damage::{base_range, double_triple};
+use super::super::skill::MainSkill;
 use crate::calc::modlib::{modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -76,7 +76,7 @@ fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut
     out.set("EnemyStunDuration", stun_dur);
 }
 
-pub(super) fn calculate(
+pub(in crate::calc::offence) fn calculate(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
@@ -210,7 +210,7 @@ fn set_ailment_timing(
         * env.enemy_db.more(&enemy_duration, &enemy_cfg);
     out.set(
         &format!("{ailment}Duration"),
-        base_dur * dur_mod * super::timing::debuff_duration_mult(env, cfg),
+        base_dur * dur_mod * super::super::timing::debuff_duration_mult(env, cfg),
     );
     let eff_mod = modifier(db, cfg, &[&format!("Enemy{ailment}Effect")])
         * modifier(
@@ -282,16 +282,16 @@ fn ailment_chances(
 
 /// Ailment chances on hit and on critical strike of the main skill.
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Chances {
-    pub(super) bleed_hit: f64,
-    pub(super) bleed_crit: f64,
-    pub(super) poison_hit: f64,
-    pub(super) poison_crit: f64,
-    pub(super) chaos_poison: f64,
-    pub(super) ignite_hit: f64,
-    pub(super) ignite_crit: f64,
-    pub(super) impale_hit: f64,
-    pub(super) impale_crit: f64,
+pub(in crate::calc::offence) struct Chances {
+    pub(in crate::calc::offence) bleed_hit: f64,
+    pub(in crate::calc::offence) bleed_crit: f64,
+    pub(in crate::calc::offence) poison_hit: f64,
+    pub(in crate::calc::offence) poison_crit: f64,
+    pub(in crate::calc::offence) chaos_poison: f64,
+    pub(in crate::calc::offence) ignite_hit: f64,
+    pub(in crate::calc::offence) ignite_crit: f64,
+    pub(in crate::calc::offence) impale_hit: f64,
+    pub(in crate::calc::offence) impale_crit: f64,
 }
 
 fn chance_pair(
@@ -331,7 +331,7 @@ fn ignite_chance_pair(
     (on_hit, on_crit)
 }
 
-pub(super) fn read_chances(
+pub(in crate::calc::offence) fn read_chances(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,

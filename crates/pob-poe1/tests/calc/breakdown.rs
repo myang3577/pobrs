@@ -1,31 +1,12 @@
 //! Breakdown sources and their agreement with the main calculation.
 
-use pob_poe1::calc::{Poe1GameData, calculate_build_with_constants, stat_breakdown};
+use pob_core::mod_db::ModType;
+use pob_poe1::calc::{
+    Poe1GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build_with_constants, stat_breakdown,
+};
 
 use crate::calc::fixtures::START_NODE;
 use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, item, tree};
-
-const OTHER_NUMERIC_STATS: &[&str] = &[
-    "Dex",
-    "Int",
-    "Mana",
-    "EnergyShield",
-    "Armour",
-    "Evasion",
-    "Ward",
-    "ColdResist",
-    "LightningResist",
-    "ChaosResist",
-    "BlockChance",
-    "SpellBlockChance",
-    "SpellSuppressionChance",
-    "MovementSpeedMod",
-    "Speed",
-    "CritChance",
-    "CritMultiplier",
-    "Accuracy",
-    "AverageDamage",
-];
 
 #[test]
 fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult {
@@ -79,8 +60,8 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
         constants: Some(&constants),
     };
     let out = calculate_build_with_constants(&build, &tree, &data, Some(&constants))?;
-    for &key in OTHER_NUMERIC_STATS {
-        let detail = stat_breakdown(&build, &input, key).ok_or(key)?;
+    for &key in SUPPORTED_BREAKDOWN_STATS {
+        let detail = stat_breakdown(&build, &input, key)?.ok_or(key)?;
         assert_eq!(out.stats.get(key), Some(&detail.final_value), "{key}");
     }
     for (key, expected) in [
@@ -89,7 +70,7 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
         ("FireResist", [30.0, 18.0, 40.0]),
         ("TotalDPS", [12.0, 7.0, 5.0]),
     ] {
-        let breakdown = stat_breakdown(&build, &input, key).ok_or(key)?;
+        let breakdown = stat_breakdown(&build, &input, key)?.ok_or(key)?;
         assert_eq!(Some(&breakdown.final_value), out.stats.get(key), "{key}");
         for (source, value) in ["Tree:Might", "Item:", "Config:Custom"]
             .into_iter()
@@ -110,7 +91,7 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
                     .entries
                     .iter()
                     .any(|e| e.source == "Skill:Brutality"
-                        && e.mod_type == "More"
+                        && e.mod_type == ModType::More
                         && Some(e.value) == Some(30.0))
             );
             assert!(
@@ -121,6 +102,155 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
             );
         }
     }
-    assert!(stat_breakdown(&build, &input, "Invalid").is_none());
+    assert!(stat_breakdown(&build, &input, "Invalid")?.is_none());
+    Ok(())
+}
+
+#[test]
+fn iron_reflexes_scales_native_armour_and_converted_evasion_separately() -> TestResult {
+    let iron_reflexes = Node(
+        2,
+        "Iron Reflexes",
+        "keystone",
+        &["Converts all Evasion Rating to Armour. Dexterity provides no bonus to Evasion Rating"],
+    );
+    let combined = Node(
+        3,
+        "Combined Defences",
+        "normal",
+        &[
+            "+100 to Armour and Evasion Rating",
+            "50% increased Evasion Rating",
+            "20% more Evasion Rating",
+        ],
+    );
+    let document = build_xml(&Spec {
+        nodes: &[2, 3],
+        ..Spec::default()
+    })?;
+    let tree = tree(&[START_NODE, iron_reflexes, combined])?;
+    let data = data()?;
+    let input = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let out = calculate_build_with_constants(&document, &tree, &data, None)?;
+    let armour = stat_breakdown(&document, &input, "Armour")?.ok_or("missing Armour")?;
+    assert_eq!(armour.base_total, 215.0);
+    assert_eq!(armour.inc_total, 0.0);
+    assert_eq!(armour.more_mult, 1.0);
+    assert!((armour.post_scaling_total - 92.0).abs() < 1e-9);
+    let scaled = armour.base_total * (1.0 + armour.inc_total / 100.0) * armour.more_mult;
+    assert_eq!(
+        armour.final_value,
+        (scaled + armour.post_scaling_total).round()
+    );
+    assert_eq!(armour.final_value, out.stat("Armour"));
+    assert!(
+        armour
+            .entries
+            .iter()
+            .any(|row| row.mod_name == "Evasion" && row.mod_type == ModType::Inc && !row.primary)
+    );
+    let evasion = stat_breakdown(&document, &input, "Evasion")?.ok_or("missing Evasion")?;
+    assert_eq!(
+        (evasion.base_total, evasion.inc_total, evasion.more_mult),
+        (0.0, 0.0, 1.0)
+    );
+    assert_eq!(evasion.override_value, Some(0.0));
+    assert_eq!(evasion.final_value, 0.0);
+    assert!(
+        evasion
+            .entries
+            .iter()
+            .any(|row| row.source == "Iron Reflexes" && row.primary)
+    );
+    Ok(())
+}
+
+#[test]
+fn chaos_inoculation_overrides_life_and_missing_spec_is_an_error() -> TestResult {
+    let ci = Node(
+        2,
+        "Chaos Inoculation",
+        "keystone",
+        &["Maximum Life becomes 1, Immune to Chaos Damage"],
+    );
+    let mut document = build_xml(&Spec {
+        nodes: &[2],
+        ..Spec::default()
+    })?;
+    let tree = tree(&[START_NODE, ci])?;
+    let data = data()?;
+    let input = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let life = stat_breakdown(&document, &input, "Life")?.ok_or("missing Life")?;
+    assert_eq!(life.final_value, 1.0);
+    assert_eq!(life.override_value, Some(1.0));
+    assert_eq!(life.base_total, 0.0);
+    assert!(
+        life.entries
+            .iter()
+            .any(|row| row.source == "Chaos Inoculation" && row.primary)
+    );
+    document.specs.clear();
+    assert_eq!(
+        stat_breakdown(&document, &input, "Life"),
+        Err(pob_poe1::calc::CalcError::NoTreeSpec)
+    );
+    Ok(())
+}
+
+#[test]
+fn dual_wielded_speed_totals_use_the_main_hand() -> TestResult {
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &[]).replace("Test Item", "Main Hand"),
+        },
+        Gear {
+            slot: "Weapon 2",
+            text: item("Rusted Sword", &["20% increased Attack Speed"])
+                .replace("Test Item", "Off Hand"),
+        },
+    ];
+    let document = build_xml(&Spec {
+        gear: &gear,
+        skill: true,
+        ..Spec::default()
+    })?;
+    let tree = tree(&[START_NODE])?;
+    let data = data()?;
+    let constants = constants()?;
+    let input = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: Some(&constants),
+    };
+    let detail = stat_breakdown(&document, &input, "Speed")?.ok_or("missing Speed")?;
+    let rate = |source: &str, primary| {
+        detail
+            .entries
+            .iter()
+            .find(|row| {
+                row.source.starts_with(source)
+                    && row.mod_type == ModType::Base
+                    && row.primary == primary
+            })
+            .map(|row| row.value)
+    };
+    let main = rate("Item:Main Hand", true)
+        .ok_or_else(|| format!("missing main hand speed: {detail:?}"))?;
+    let off = rate("Item:Off Hand", false)
+        .ok_or_else(|| format!("missing off hand speed: {detail:?}"))?;
+    assert_eq!(detail.base_total, main);
+    assert!(off > main);
+    let scaled =
+        2.0 / (main.recip() + off.recip()) * (1.0 + detail.inc_total / 100.0) * detail.more_mult;
+    assert!((detail.final_value - scaled).abs() < 1e-9);
     Ok(())
 }

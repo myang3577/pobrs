@@ -6,7 +6,7 @@ use super::ailments::{
     HitState, ailment_roll_avg, dot_cfg_for, duration_base, source_range, stacks_with_override,
     weight_ailment, weighted_ignite_dot_multi,
 };
-use super::{damage::TYPE_FLAGS, hit_misc::Chances, mitigation, skill::MainSkill};
+use super::{damage::TYPE_FLAGS, hit::misc::Chances, mitigation, skill::MainSkill};
 use crate::calc::{
     modlib::{modifier, skill_data_flag},
     output::Poe1CalcOutput,

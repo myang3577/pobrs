@@ -17,6 +17,8 @@ pub struct StatBreakdown {
     pub inc_total: f64,
     /// Product of the primary more factors, with the calculation's query rounding.
     pub more_mult: f64,
+    /// Flat amount added after applying the primary scaling.
+    pub post_scaling_total: f64,
     /// Numeric override selected for the primary value, if any.
     pub override_value: Option<f64>,
     /// Primary modifiers and inputs to separate calculation steps, such as caps.
@@ -28,12 +30,14 @@ pub struct StatBreakdown {
 pub struct BreakdownEntry {
     /// Name used by the calculator, such as `ElementalResist`.
     pub mod_name: String,
-    /// Modifier kind: `Base`, `Inc`, `More`, `Override`, `Min`, or `Max`.
-    pub mod_type: String,
+    /// Kind of numeric modifier.
+    pub mod_type: ModType,
     /// Value in modifier units, after evaluating its tags.
     pub value: f64,
     /// Modifier source label, such as `Tree:Heart of the Warrior`.
     pub source: String,
+    /// Whether this row contributes to the primary totals or override.
+    pub primary: bool,
 }
 
 impl StatBreakdown {
@@ -46,6 +50,7 @@ impl StatBreakdown {
             base_total: 0.0,
             inc_total: 0.0,
             more_mult: 1.0,
+            post_scaling_total: 0.0,
             override_value: None,
             entries: Vec::new(),
         }
@@ -96,7 +101,11 @@ impl StatBreakdown {
             }
             _ => {}
         }
-        self.add_entries(db, kind, names, cfg);
+        let primary = matches!(
+            kind,
+            ModType::Base | ModType::Inc | ModType::More | ModType::Override
+        );
+        self.record_query(db, kind, names, cfg, primary);
     }
 
     /// Adds the evaluated modifiers of another query without changing the primary totals.
@@ -107,15 +116,17 @@ impl StatBreakdown {
         names: &[&str],
         cfg: &EvalConfig,
     ) {
-        let label = match kind {
-            ModType::Base => "Base",
-            ModType::Inc => "Inc",
-            ModType::More => "More",
-            ModType::Override => "Override",
-            ModType::Min => "Min",
-            ModType::Max => "Max",
-            ModType::Flag | ModType::List => return,
-        };
+        self.record_query(db, kind, names, cfg, false);
+    }
+
+    fn record_query(
+        &mut self,
+        db: &dyn ModStore,
+        kind: ModType,
+        names: &[&str],
+        cfg: &EvalConfig,
+        primary: bool,
+    ) {
         let previous = self.entries.len();
         let mut next = Vec::new();
         for entry in db.tabulate_numeric(kind, names, cfg) {
@@ -124,12 +135,13 @@ impl StatBreakdown {
             };
             let row = BreakdownEntry {
                 mod_name: entry.source_mod.name,
-                mod_type: label.to_owned(),
+                mod_type: kind,
                 value,
                 source: entry
                     .source_mod
                     .source
                     .unwrap_or_else(|| "Unknown".to_owned()),
+                primary,
             };
             next.push(row);
         }
@@ -148,18 +160,44 @@ impl StatBreakdown {
     /// Adds a flat value supplied outside the modifier database, such as an item defence.
     pub fn add_base(&mut self, name: &str, value: f64, source: &str) {
         self.base_total += value;
-        self.add_base_entry(name, value, source);
+        if value != 0.0 {
+            self.record_value(name, ModType::Base, value, source, true);
+        }
     }
 
     /// Appends a flat value from a separate step or weapon pass.
     pub fn add_base_entry(&mut self, name: &str, value: f64, source: &str) {
         if value != 0.0 {
-            self.entries.push(BreakdownEntry {
-                mod_name: name.to_owned(),
-                mod_type: "Base".to_owned(),
-                value,
-                source: source.to_owned(),
-            });
+            self.record_value(name, ModType::Base, value, source, false);
         }
+    }
+
+    /// Adds an amount from a separate calculation step after primary scaling.
+    pub fn add_post_scaling(&mut self, name: &str, value: f64, source: &str) {
+        self.post_scaling_total += value;
+        self.add_base_entry(name, value, source);
+    }
+
+    /// Records a rule that replaces the primary value.
+    pub fn set_override(&mut self, name: &str, value: f64, source: &str) {
+        self.override_value = Some(value);
+        self.record_value(name, ModType::Override, value, source, true);
+    }
+
+    fn record_value(
+        &mut self,
+        name: &str,
+        mod_type: ModType,
+        value: f64,
+        source: &str,
+        primary: bool,
+    ) {
+        self.entries.push(BreakdownEntry {
+            mod_name: name.to_owned(),
+            mod_type,
+            value,
+            source: source.to_owned(),
+            primary,
+        });
     }
 }

@@ -3,7 +3,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
-use super::{CombinedHandStats, HandResult};
+use super::super::{CombinedHandStats, HandResult};
 use crate::calc::damage::{TYPES, is_elemental};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -14,7 +14,7 @@ const RESOURCES: [&str; 3] = ["Life", "EnergyShield", "Mana"];
 const LEECH_RATE_BASE: f64 = 0.02;
 
 /// Inputs of the hit stats of one skill.
-pub(super) struct HitStatsInput<'a> {
+pub(in crate::calc::offence) struct HitStatsInput<'a> {
     pub env: &'a Env<'a>,
     pub db: &'a dyn ModStore,
     pub setup: &'a SkillSetup,
@@ -433,7 +433,7 @@ fn record_crit(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
 }
 
 /// Emits per-type hit stats, leech, gain on hit and on kill, and crit companions.
-pub(super) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
+pub(in crate::calc::offence) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
     record_types(inp, out);
     record_leech(inp, out);
     record_crit(inp, out);
