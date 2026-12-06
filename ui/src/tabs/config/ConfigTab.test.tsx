@@ -205,3 +205,68 @@ describe("config tab parity controls", () => {
     ]);
   });
 });
+
+function configValue(
+  build: { readonly config: readonly { name: string; value: string }[] },
+  name: string,
+): string | undefined {
+  return build.config.find((entry) => entry.name === name)?.value;
+}
+
+describe("config tab quest choices and drafts", () => {
+  it("sets and clears PoE 2 quest reward choices with exact mod texts", async () => {
+    const client = await openConfigTab("PoE 2");
+    const removeSpy = vi.spyOn(client, "removeConfigInput");
+    const quests = screen.getByRole("group", { name: "Campaign quests" });
+    expect(within(quests).getAllByRole("combobox")).toHaveLength(8);
+    const medallion = within(quests).getByLabelText<HTMLSelectElement>(/Medallion/u);
+    expect(medallion.value).toBe("None");
+
+    fireEvent.change(medallion, {
+      target: { value: "30% increased Charm Charges Gained\n\t+1 Charm Slot" },
+    });
+    await vi.waitFor(async () => {
+      expect(
+        configValue(await currentBuild(client), "questAct 2Valley of the TitansMedallion"),
+      ).toBe("30% increased Charm Charges Gained\n\t+1 Charm Slot");
+    });
+    expect(within(medallion).getByRole("option", { selected: true }).textContent).toBe(
+      "30% increased Charm Charges Gained / +1 Charm Slot",
+    );
+
+    fireEvent.change(within(quests).getByLabelText(/Medallion/u), { target: { value: "None" } });
+    await vi.waitFor(async () => {
+      expect(
+        configValue(await currentBuild(client), "questAct 2Valley of the TitansMedallion"),
+      ).toBeUndefined();
+    });
+    expect(removeSpy).toHaveBeenCalledWith("questAct 2Valley of the TitansMedallion");
+  });
+
+  it("keeps an unsaved custom modifier draft across tab switches until it is applied", async () => {
+    const client = await openConfigTab("PoE 1");
+    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+      target: { value: "+7 to Strength" },
+    });
+    expect(screen.getByText("Unsaved draft")).toBeInstanceOf(HTMLElement);
+
+    openTab("Tree");
+    openTab("Config");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe(
+      "+7 to Strength",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Apply modifiers" }));
+    await expectBlocks(client, [{ enabled: true, text: "+7 to Strength", title: "Default" }]);
+    expect(screen.queryByText("Unsaved draft")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+      target: { value: "+8 to Strength" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe("");
+    });
+    expect(screen.queryByText("Unsaved draft")).toBeNull();
+  });
+});

@@ -112,7 +112,7 @@ function App({ client }: AppProps): JSX.Element {
           game={game}
           build={build}
           baseline={comparison.baseline?.stats}
-          onToggleFlask={workbench.edits.handleToggleFlask}
+          toggles={workbench.edits}
           onInspectStat={inspectStat}
           inspectedStat={sidebarStat}
         />

@@ -70,7 +70,13 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     />
   ),
   Config: ({ build, workbench }) => (
-    <ConfigTab key={workbench.buildGeneration} build={build} edits={workbench.edits} />
+    <ConfigTab
+      key={workbench.buildGeneration}
+      build={build}
+      edits={workbench.edits}
+      buildGeneration={workbench.buildGeneration}
+      drafts={workbench.drafts}
+    />
   ),
   Import: ({ build, workbench, onImport, onImportFile }) => (
     <ImportTab
@@ -106,7 +112,13 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     />
   ),
   Notes: ({ build, workbench }) => (
-    <NotesTab key={workbench.buildGeneration} build={build} edits={workbench.edits} />
+    <NotesTab
+      key={workbench.buildGeneration}
+      build={build}
+      edits={workbench.edits}
+      buildGeneration={workbench.buildGeneration}
+      drafts={workbench.drafts}
+    />
   ),
   Skills: ({ build, workbench }) => (
     <SkillsTab

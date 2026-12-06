@@ -37,6 +37,12 @@ async function saveAs(dialog: HTMLElement, name: string): Promise<void> {
   await within(dialog).findByText(name.trim());
 }
 
+/** Deletes a saved build with the Delete and Confirm delete buttons. */
+async function deleteSaved(dialog: HTMLElement, name: string): Promise<void> {
+  fireEvent.click(await within(dialog).findByRole("button", { name: `Delete ${name}` }));
+  fireEvent.click(within(dialog).getByRole("button", { name: `Confirm delete ${name}` }));
+}
+
 /** Imports a build, saves its notes, and saves the build as `name`. */
 async function saveBuildWithNotes(client: IpcClient, name: string): Promise<void> {
   await importBuild(POE1_XML);
@@ -86,17 +92,6 @@ describe("saved builds modal", () => {
     await screen.findByText('Loaded saved build "My build".');
     await expect(currentNotes(client)).resolves.toBe("Saved notes");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(true);
-  });
-
-  it("deletes a saved build", async () => {
-    const client = await renderApp();
-    await saveBuildWithNotes(client, "My build");
-    const dialog = await openBuilds();
-
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Delete My build" }));
-
-    await within(dialog).findByText("No saved builds.");
-    await expect(client.listSavedBuilds()).resolves.toStrictEqual([]);
   });
 
   it("loads a build of the other game and switches to it", async () => {
@@ -183,7 +178,7 @@ describe("saved builds modal failures and races", () => {
       name: "Load My build",
     });
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete My build" }));
+    await deleteSaved(dialog, "My build");
 
     await vi.waitFor(() => {
       expect(load.disabled).toBe(true);
@@ -290,8 +285,9 @@ describe("dirty badge and unsaved-changes guard", () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "Alpha");
     const dialog = await openBuilds();
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Delete Alpha" }));
+    await deleteSaved(dialog, "Alpha");
     await within(dialog).findByText("No saved builds.");
+    await expect(client.listSavedBuilds()).resolves.toStrictEqual([]);
     closeBuilds(dialog);
 
     await screen.findByText("Unsaved changes");

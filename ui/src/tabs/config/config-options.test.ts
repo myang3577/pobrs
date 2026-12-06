@@ -1,9 +1,12 @@
 // Counts read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
 
 import {
   CONFIG_OPTIONS,
+  POE2_QUEST_CHOICES,
   POE2_QUEST_OPTIONS,
   dedicatedInputsFor,
+  matchesConfigQuery,
   optionsFor,
 } from "./config-options";
 import { describe, expect, it } from "vitest";
@@ -18,6 +21,30 @@ const EXPECTED_POE2_QUEST_KEYS = [
   "questAct 4Eye of HinekoraSilent Hall",
   "questInterlude 2Khari CrossingMolten Shrine",
   "questInterlude 3Kriar VillageLythara",
+];
+
+/** `QUEST_CHOICE_KEYS` of `pob-poe2`, in order. */
+const QUEST_CHOICE_KEYS = [
+  "questAct 2Valley of the TitansMedallion",
+  "questAct 3Venom CryptsVenom Draught",
+  "questAct 4Eye of HinekoraTribal Medicine",
+  "questAct 4Halls Of The DeadTawhoa's Test",
+  "questAct 4Halls Of The DeadTasalio's Test",
+  "questAct 4Halls Of The DeadNgamahu's Test",
+  "questAct 4Abandoned PrisonGoddess of Justice",
+  "questInterlude 2QimahSeven Pillars",
+];
+
+/** Exact `Options` texts of upstream `QuestRewards.lua`, one of each quest. */
+const UPSTREAM_SAMPLES = [
+  "30% increased Charm Effect Duration\n\t+1 Charm Slot",
+  "30% increased Elemental Ailment Threshold",
+  "+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of Evasion Rating\n\t12% faster start of Energy Shield Recharge",
+  "+5% to Lightning Resistance",
+  "+5 to Intelligence",
+  "+5% to Fire Resistance",
+  "30% increased Mana Recovery from Flasks",
+  "20% increased Presence Area Of Effect",
 ];
 
 describe("config options catalog", () => {
@@ -67,5 +94,44 @@ describe("config options catalog", () => {
     expect(EXPECTED_POE2_QUEST_KEYS.every((key) => poe2Dedicated.has(key))).toBe(true);
     expect(EXPECTED_POE2_QUEST_KEYS.some((key) => poe1Dedicated.has(key))).toBe(false);
     expect([poe1Dedicated.has("bandit"), poe2Dedicated.has("bandit")]).toStrictEqual([true, false]);
+  });
+
+  it("lists the eight PoE 2 quests with a choice under the engine keys", () => {
+    expect(POE2_QUEST_CHOICES.map((quest) => quest.name)).toStrictEqual(QUEST_CHOICE_KEYS);
+    const poe2Dedicated = dedicatedInputsFor("poe2");
+    expect(QUEST_CHOICE_KEYS.every((key) => poe2Dedicated.has(key))).toBe(true);
+    expect(QUEST_CHOICE_KEYS.some((key) => dedicatedInputsFor("poe1").has(key))).toBe(false);
+  });
+
+  it("keeps the exact upstream reward texts of each quest choice", () => {
+    expect(POE2_QUEST_CHOICES.map((quest) => quest.choices.length)).toStrictEqual([
+      2, 3, 2, 2, 2, 2, 2, 7,
+    ]);
+    expect(
+      POE2_QUEST_CHOICES.map((quest) =>
+        quest.choices.find((choice) => UPSTREAM_SAMPLES.includes(choice)),
+      ),
+    ).toStrictEqual(UPSTREAM_SAMPLES);
+    const lines = POE2_QUEST_CHOICES.flatMap((quest) =>
+      quest.choices.flatMap((choice) => choice.split("\n\t")),
+    );
+    expect(lines.map((line) => line.trim())).toStrictEqual(lines);
+    expect(lines).not.toContain("");
+    expect(lines.slice(-7)).toStrictEqual([
+      "5% increased Experience Gain",
+      "-5% to all Elemental Resistances",
+      "3% reduced Movement Speed",
+      "15% reduced Global Armour, Evasion and Energy Shield",
+      "20% reduced Presence Area Of Effect",
+      "12% reduced Cooldown Recovery Rate",
+      "5% reduced Attributes",
+    ]);
+  });
+
+  it("matches search queries case-insensitively against any text", () => {
+    expect(matchesConfigQuery("", "Rage")).toBe(true);
+    expect(matchesConfigQuery("  rAgE ", "Rage")).toBe(true);
+    expect(matchesConfigQuery("frenzy", "Rage", "multiplierRage")).toBe(false);
+    expect(matchesConfigQuery("multiplier", "Rage", "multiplierRage")).toBe(true);
   });
 });

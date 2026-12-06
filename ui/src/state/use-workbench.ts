@@ -20,12 +20,14 @@ import type { Banners } from "./use-banners";
 import type { BuildEdits } from "./use-build-edits";
 import { GAME_LABELS } from "../game-labels";
 import type { SavedBuilds } from "./use-saved-builds";
+import type { TabDrafts } from "./use-tab-drafts";
 import { createMutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
 import { useBanners } from "./use-banners";
 import { useBuildEdits } from "./use-build-edits";
 import { useSavedBuilds } from "./use-saved-builds";
 import { useSnapshot } from "./use-snapshot";
+import { useTabDrafts } from "./use-tab-drafts";
 
 type WorkbenchQueries = Pick<
   IpcClient,
@@ -54,6 +56,8 @@ interface Workbench extends WorkbenchQueries {
   readonly notice: string;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
+  /** Unsaved Notes and Custom Modifiers drafts that outlive a tab switch. */
+  readonly drafts: TabDrafts;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (input: string) => Promise<void>;
   readonly handleImportFile: (path: string) => Promise<void>;
@@ -156,7 +160,15 @@ function createQueries(client: IpcClient): WorkbenchQueries {
 
 type WorkbenchActions = Omit<
   Workbench,
-  "build" | "buildGeneration" | "buildRevision" | "edits" | "error" | "notice" | "status" | "tree"
+  | "build"
+  | "buildGeneration"
+  | "buildRevision"
+  | "drafts"
+  | "edits"
+  | "error"
+  | "notice"
+  | "status"
+  | "tree"
 >;
 
 function useActions(
@@ -250,6 +262,7 @@ function useWorkbench(client: IpcClient): Workbench {
     build,
     buildGeneration,
     buildRevision,
+    drafts: useTabDrafts(),
     edits,
     error,
     notice,

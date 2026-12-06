@@ -7,18 +7,19 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { KeyedModBlock as DraftBlock, TabDrafts } from "../../state/use-tab-drafts";
 import type { CustomModBlockView } from "../../backend/types";
 import type { JSX } from "react";
-import { useState } from "react";
-
-interface DraftBlock extends CustomModBlockView {
-  readonly key: number;
-}
+import { useKeptDraft } from "../../state/use-tab-drafts";
 
 interface CustomModifiersProps {
   /** Saved custom modifier blocks of the build. The parent sets a new `key` when they change. */
   readonly saved: readonly CustomModBlockView[];
   readonly disabled: boolean;
+  /** Keeps the unsaved blocks when a tab switch unmounts the editor. */
+  readonly draftSlot: TabDrafts["customMods"];
+  /** Build generation, config set, and saved blocks. A draft of another scope is stale. */
+  readonly draftScope: string;
   readonly onApply: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
 }
 
@@ -79,25 +80,29 @@ function blockLabelOf(block: DraftBlock, index: number): string {
 }
 
 /** Multi-block custom modifier editor that preserves untouched block titles, flags, and order. */
-function CustomModifiers({ saved, disabled, onApply }: CustomModifiersProps): JSX.Element {
-  const [draft, setDraft] = useState<readonly DraftBlock[]>(() => initialDraft(saved));
-  const [nextKey, setNextKey] = useState(() => Math.max(saved.length, 1));
+function CustomModifiers({
+  saved,
+  disabled,
+  draftSlot,
+  draftScope,
+  onApply,
+}: CustomModifiersProps): JSX.Element {
+  const [draft, setDraft] = useKeptDraft(draftSlot, draftScope, () => initialDraft(saved));
   const payload = toPayload(draft);
   const dirty = !blocksEqual(payload, toPayload(initialDraft(saved)));
 
   function handleUpdate(index: number, patch: Partial<CustomModBlockView>): void {
-    setDraft((prev) => updateAt(prev, index, patch));
+    setDraft(updateAt(draft, index, patch));
   }
 
   function handleRemove(index: number): void {
-    setDraft((prev) => prev.filter((_block, currentIndex) => currentIndex !== index));
+    setDraft(draft.filter((_block, currentIndex) => currentIndex !== index));
   }
 
   function handleAdd(): void {
     const title = `Block ${draft.length + 1}`;
-    const key = nextKey;
-    setNextKey((prev) => prev + 1);
-    setDraft((prev) => [...prev, { enabled: true, key, text: "", title }]);
+    const key = Math.max(0, ...draft.map((block) => block.key)) + 1;
+    setDraft([...draft, { enabled: true, key, text: "", title }]);
   }
 
   return (
@@ -169,6 +174,11 @@ function CustomModifiers({ saved, disabled, onApply }: CustomModifiersProps): JS
         >
           Apply modifiers
         </button>
+        {dirty && (
+          <span className="badge warn" role="status">
+            Unsaved draft
+          </span>
+        )}
       </div>
     </fieldset>
   );

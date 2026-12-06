@@ -222,6 +222,8 @@ describe(CustomModifiers, () => {
     render(
       createElement(CustomModifiers, {
         disabled: false,
+        draftScope: "1",
+        draftSlot: { read: vi.fn<() => undefined>(), write: vi.fn<() => void>() },
         onApply,
         saved: [{ enabled: true, text: "", title: "Default" }],
       }),

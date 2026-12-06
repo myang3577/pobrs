@@ -12,6 +12,7 @@ import { Modal } from "./modals/Modal";
 const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] = [
   { action: "Undo", combo: "Ctrl/Cmd+Z" },
   { action: "Redo", combo: "Ctrl/Cmd+Shift+Z or Ctrl+Y" },
+  { action: "Save the build, or name it in Saved builds", combo: "Ctrl/Cmd+S" },
   { action: "Close a dialog", combo: "Escape" },
   { action: "Show or hide this list", combo: "?" },
   { action: "Pan the passive tree", combo: "Drag" },

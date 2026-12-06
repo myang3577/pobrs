@@ -206,3 +206,31 @@ describe("sidebar stat breakdown navigation", () => {
     );
   });
 });
+
+describe("sidebar persistent buff toggles", () => {
+  it("recalculates the build when a buff group is toggled in the app", async () => {
+    const client = await renderLoadedPoe1();
+    await client.addSkillGroup("Heralds", null);
+    await client.addGem({
+      gemId: "Gems/HeraldOfAsh",
+      groupIndex: 1,
+      level: 20,
+      nameSpec: "Herald of Ash",
+      quality: 0,
+      skillId: "HeraldOfAsh",
+    });
+    // A UI edit refreshes the build view with the new group.
+    openTab("Config");
+    fireEvent.click(screen.getByLabelText("Onslaught"));
+    const toggle = await screen.findByLabelText<HTMLInputElement>("Toggle Heralds");
+    expect(toggle.checked).toBe(true);
+
+    fireEvent.click(toggle);
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.skills.map((entry) => entry.enabled)).toStrictEqual([true, false]);
+      expect(screen.getByLabelText<HTMLInputElement>("Toggle Heralds").checked).toBe(false);
+    });
+  });
+});

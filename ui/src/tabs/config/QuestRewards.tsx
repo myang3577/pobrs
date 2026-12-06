@@ -4,27 +4,60 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { ConfigValue, ConfigView } from "../../backend/types";
+import type { ConfigValue } from "../../backend/types";
 import type { JSX } from "react";
-import { POE2_QUEST_OPTIONS } from "./config-options";
+import { visibleQuests } from "./general/config-search";
+
+/** The select value of a quest without a chosen reward. Upstream stores no input for it. */
+const NO_CHOICE = "None";
+const NONE_VISIBLE = 0;
 
 interface QuestRewardsProps {
-  readonly config: readonly ConfigView[];
+  /** Saved config values by input name. */
+  readonly values: ReadonlyMap<string, string>;
   readonly disabled: boolean;
+  /** Search query of the Config tab. Only matching quests show. */
+  readonly query: string;
   readonly onChange: (name: string, value: ConfigValue) => Promise<boolean>;
+  readonly onRemove: (name: string) => Promise<boolean>;
 }
 
-/** PoE 2 campaign quest rewards. The engine treats any value other than `false` as enabled. */
-function QuestRewards({ config, disabled, onChange }: QuestRewardsProps): JSX.Element {
-  const byName = new Map(config.map((input) => [input.name, input.value]));
+/** One line of text for a reward choice with more than one mod line. */
+function choiceLabel(choice: string): string {
+  return choice.split(/\n\t?/u).join(" / ");
+}
+
+/** The reward choices of a quest. A saved value that is not a known choice gets its own option. */
+function choiceOptions(choices: readonly string[], saved: string | undefined): readonly string[] {
+  if (saved === undefined || saved === NO_CHOICE || choices.includes(saved)) {
+    return choices;
+  }
+  return [...choices, saved];
+}
+
+/**
+ * PoE 2 campaign quest rewards. The engine treats any value other than `false` as enabled for a
+ * fixed reward, and applies the text of the chosen reward for a quest with a choice.
+ */
+function QuestRewards({
+  values,
+  disabled,
+  query,
+  onChange,
+  onRemove,
+}: QuestRewardsProps): JSX.Element | undefined {
+  const { rewards, choices } = visibleQuests(query);
+  if (rewards.length + choices.length === NONE_VISIBLE) {
+    return undefined;
+  }
   return (
     <fieldset className="config-group" disabled={disabled}>
       <legend>Campaign quests</legend>
-      {POE2_QUEST_OPTIONS.map(({ label, name }) => (
+      {rewards.map(({ label, name }) => (
         <label key={name} className="check">
           <input
             type="checkbox"
-            checked={byName.get(name) !== "false"}
+            checked={values.get(name) !== "false"}
             onChange={(event) => {
               void onChange(name, { type: "bool", value: event.target.checked });
             }}
@@ -32,8 +65,32 @@ function QuestRewards({ config, disabled, onChange }: QuestRewardsProps): JSX.El
           {label}
         </label>
       ))}
+      {choices.map((quest) => (
+        <label key={quest.name}>
+          {quest.label}
+          <select
+            value={values.get(quest.name) ?? NO_CHOICE}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (next === NO_CHOICE) {
+                void onRemove(quest.name);
+              } else {
+                void onChange(quest.name, { type: "text", value: next });
+              }
+            }}
+          >
+            <option value={NO_CHOICE}>None</option>
+            {choiceOptions(quest.choices, values.get(quest.name)).map((choice) => (
+              <option key={choice} value={choice}>
+                {choiceLabel(choice)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
     </fieldset>
   );
 }
 
 export { QuestRewards };
+export type { QuestRewardsProps };

@@ -5,16 +5,22 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX } from "react";
-import { useState } from "react";
+import type { TabDrafts } from "../../state/use-tab-drafts";
+import { useKeptDraft } from "../../state/use-tab-drafts";
 
 interface NotesEditorProps {
   readonly saved: string;
+  /** Keeps the unsaved text when a tab switch unmounts the editor. */
+  readonly draftSlot: TabDrafts["notes"];
+  /** Build generation and saved notes. A draft of another scope is stale. */
+  readonly draftScope: string;
   readonly onSave: (notes: string) => Promise<boolean>;
 }
 
 /** Text area with a Save button. The parent sets a new `key` when the saved notes change. */
-function NotesEditor({ saved, onSave }: NotesEditorProps): JSX.Element {
-  const [draft, setDraft] = useState(saved);
+function NotesEditor({ saved, draftSlot, draftScope, onSave }: NotesEditorProps): JSX.Element {
+  const [draft, setDraft] = useKeptDraft(draftSlot, draftScope, () => saved);
+  const dirty = draft !== saved;
   return (
     <form
       onSubmit={(event) => {
@@ -32,9 +38,16 @@ function NotesEditor({ saved, onSave }: NotesEditorProps): JSX.Element {
           }}
         />
       </label>
-      <button type="submit" disabled={draft === saved}>
-        Save notes
-      </button>
+      <div className="form-row">
+        <button type="submit" disabled={!dirty}>
+          Save notes
+        </button>
+        {dirty && (
+          <span className="badge warn" role="status">
+            Unsaved draft
+          </span>
+        )}
+      </div>
     </form>
   );
 }
