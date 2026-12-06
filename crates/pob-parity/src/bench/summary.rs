@@ -1,5 +1,34 @@
 //! Summary statistics and number formatting of the benchmark.
 
+use std::time::Instant;
+
+use super::load::elapsed_ms;
+
+/// Mean wall time of a workload with a fixed number of candidates per pass.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Workload {
+    pub(super) count: usize,
+    pub(super) mean_ms: f64,
+}
+
+/// Times each pass in full. The first failed pass invalidates the measurement.
+pub(super) fn measure_passes(
+    count: usize,
+    iterations: usize,
+    mut run: impl FnMut() -> Result<(), String>,
+) -> Result<Workload, String> {
+    let mut total = 0.0;
+    for _ in 0..iterations {
+        let start = Instant::now();
+        run()?;
+        total += elapsed_ms(start);
+    }
+    Ok(Workload {
+        count,
+        mean_ms: total / count_to_f64(iterations.max(1)),
+    })
+}
+
 /// Latency summary of a set of samples, in milliseconds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Summary {
@@ -123,6 +152,23 @@ mod tests {
         assert!(per_second(5, 0.0).abs() < f64::EPSILON);
         assert!((ms_per_item(50, 125.0) - 2.5).abs() < 1e-9);
         assert!(ms_per_item(0, 125.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn workload_measures_each_pass_and_preserves_candidate_count() -> Result<(), String> {
+        let mut passes = 0;
+        let workload = measure_passes(256, 3, || {
+            passes += 1;
+            Ok(())
+        })?;
+        assert_eq!(passes, 3);
+        assert_eq!(workload.count, 256);
+        assert!(workload.mean_ms.is_finite());
+        assert_eq!(
+            measure_passes(256, 3, || Err("candidate failed".to_owned())),
+            Err("candidate failed".to_owned())
+        );
+        Ok(())
     }
 
     #[test]

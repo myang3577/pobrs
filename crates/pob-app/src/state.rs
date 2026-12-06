@@ -119,15 +119,7 @@ pub struct AppState {
     support_ranking_cache: SupportRankingCache,
     /// Last calculation of the active build. Exports reuse it, so that they do not calculate the
     /// build again while the caller holds the state lock.
-    active_output: Mutex<Option<CachedOutput>>,
-}
-
-/// Calculation of the active build at one build generation and revision.
-#[derive(Debug)]
-struct CachedOutput {
-    build_generation: u64,
-    revision: u64,
-    output: UnifiedCalcOutput,
+    active_output: Mutex<EvalCache<(), Arc<UnifiedCalcOutput>, 1>>,
 }
 
 /// Most buckets of an evaluation cache. One bucket holds the results of one key.
@@ -209,7 +201,7 @@ impl AppState {
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
             support_ranking_cache: SupportRankingCache::new(),
-            active_output: Mutex::new(None),
+            active_output: Mutex::new(EvalCache::new()),
         }
     }
 
@@ -379,22 +371,18 @@ impl AppState {
         self.node_power_cache.clear();
         self.anoint_ranking_cache.clear();
         self.support_ranking_cache.clear();
-        *self
-            .active_output
+        self.active_output
             .get_mut()
-            .unwrap_or_else(PoisonError::into_inner) = None;
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// Records `output` as the calculation of the active build in its current state.
     fn store_active_output(&self, output: &UnifiedCalcOutput) {
-        *self
-            .active_output
+        self.active_output
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(CachedOutput {
-            build_generation: self.build_generation,
-            revision: self.revision,
-            output: output.clone(),
-        });
+            .unwrap_or_else(PoisonError::into_inner)
+            .put((), &[Some(Arc::new(output.clone()))]);
     }
 
     /// Returns the stored calculation of the active build when it matches the current state.
@@ -403,9 +391,8 @@ impl AppState {
         self.active_output
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            .filter(|cached| self.is_current(cached.build_generation, cached.revision))
-            .map(|cached| cached.output.clone())
+            .get(&(), 0)
+            .map(|output| (*output).clone())
     }
 
     /// Calculates the active build. Returns the stored calculation when the build did not change
@@ -421,12 +408,20 @@ impl AppState {
         let Some(bundle) = self.bundle(doc.game) else {
             return Ok(None);
         };
+        self.evaluate_cached_output(doc, bundle).map(Some)
+    }
+
+    fn evaluate_cached_output(
+        &self,
+        doc: &BuildDocument,
+        bundle: &GameBundle,
+    ) -> Result<UnifiedCalcOutput, AppError> {
         if let Some(output) = self.cached_active_output() {
-            return Ok(Some(output));
+            return Ok(output);
         }
         let output = evaluate_build(doc, bundle)?;
         self.store_active_output(&output);
-        Ok(Some(output))
+        Ok(output)
     }
 
     /// Whether a result of `build_generation` and `revision` belongs to the current build state.

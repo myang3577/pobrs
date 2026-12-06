@@ -6,6 +6,7 @@ use pob_app::node_power_workers;
 
 use super::node_power::{NodePowerBench, next_stat};
 use super::summary::{Summary, format_ms, ms_per_item, per_second, summary_row};
+use super::sweep::{SweepResult, SweepTiming};
 use super::{BenchOptions, GameBench};
 
 fn game_label(game: pob_core::Game) -> &'static str {
@@ -31,7 +32,15 @@ pub(super) fn render_markdown(options: &BenchOptions, games: &[GameBench]) -> St
     out.push_str(&load_table(games));
     out.push_str(&recalc_table(games));
     out.push_str(&batch_table(games));
-    out.push_str(&sweep_table(games));
+    out.push_str(&sweep_table(games, "Passive node preview sweep", |sweep| {
+        &sweep.full
+    }));
+    out.push_str(&sweep_table(games, "Desktop hover sweep", |sweep| {
+        &sweep.hover
+    }));
+    if options.interactive {
+        out.push_str(&interactive_tables(games));
+    }
     if options.node_power {
         out.push_str(&node_power_tables(options, games));
     }
@@ -102,26 +111,94 @@ fn batch_table(games: &[GameBench]) -> String {
     out
 }
 
-fn sweep_table(games: &[GameBench]) -> String {
-    let mut out = String::from(
-        "\n## Passive node preview sweep\n\n\
+fn sweep_table(
+    games: &[GameBench],
+    heading: &str,
+    timing: fn(&SweepResult) -> &SweepTiming,
+) -> String {
+    let mut out = format!(
+        "\n## {heading}\n\n\
          | Game | Build | Nodes | Total ms | ms/node |\n|---|---|---:|---:|---:|\n",
     );
     for g in games {
         match &g.sweep {
             Some(sweep) => {
+                let timing = timing(sweep);
                 let _ = writeln!(
                     out,
                     "| {} | {} | {} | {} | {} |",
                     game_label(g.game),
                     sweep.build_id,
-                    sweep.nodes,
-                    format_ms(sweep.total_ms),
-                    format_ms(ms_per_item(sweep.nodes, sweep.total_ms)),
+                    timing.nodes,
+                    format_ms(timing.total_ms),
+                    format_ms(ms_per_item(timing.nodes, timing.total_ms)),
                 );
             }
             None => {
                 let _ = writeln!(out, "| {} | - | 0 | - | - |", game_label(g.game));
+            }
+        }
+    }
+    out
+}
+
+fn interactive_tables(games: &[GameBench]) -> String {
+    let mut out = String::from(
+        "\n## Interactive workloads\n\n\
+         CombinedDps, weapon set 0. Mean wall time includes snapshot, batch and cache update.\n\n\
+         | Game | Workload | Build | Candidates | Mean ms | ms/candidate |\n\
+         |---|---|---|---:|---:|---:|\n",
+    );
+    for (label, bench) in games.iter().filter_map(|g| {
+        g.interactive
+            .as_ref()
+            .map(|bench| (game_label(g.game), bench))
+    }) {
+        for (name, timing) in [
+            ("Node power heatmap", bench.heatmap),
+            ("Anoint finder", bench.anoint),
+        ] {
+            let _ = writeln!(
+                out,
+                "| {label} | {name} | {} | {} | {} | {:.4} |",
+                bench.build_id,
+                timing.count,
+                format_ms(timing.mean_ms),
+                ms_per_item(timing.count, timing.mean_ms),
+            );
+        }
+    }
+    out.push_str(&timeless_table(games));
+    out
+}
+
+fn timeless_table(games: &[GameBench]) -> String {
+    let mut out = String::new();
+    for bench in games.iter().filter_map(|g| g.interactive.as_ref()) {
+        let Some(timeless) = &bench.timeless else {
+            continue;
+        };
+        let _ = write!(
+            out,
+            "\n## Timeless seed finder\n\n\
+             Build `{}`, socket {}, Large radius. Cold includes LUT load. Warm uses a preloaded LUT.\n\n\
+             | Game | Search | Socket | Mod ID | Seeds | Matches | Wall ms | Seeds/sec |\n\
+             |---|---|---:|---|---:|---:|---:|---:|\n",
+            bench.build_id, timeless.socket,
+        );
+        for search in &timeless.searches {
+            for (pass, timing) in [("cold", search.cold), ("warm", search.warm)] {
+                let _ = writeln!(
+                    out,
+                    "| PoE 1 | {} {pass} | {} | `{}` | {} | {} | {} | {:.0} |",
+                    search.jewel,
+                    timeless.socket,
+                    search.mod_id,
+                    timing.count,
+                    search.matches,
+                    format_ms(timing.mean_ms),
+                    per_second(timing.count, timing.mean_ms),
+                );
             }
         }
     }
@@ -211,4 +288,80 @@ fn skipped_list(games: &[GameBench]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::Game;
+
+    use super::super::InteractiveBench;
+    use super::super::load::LoadTimes;
+    use super::super::summary::Workload;
+    use super::super::timeless::{SeedBench, TimelessBench};
+    use super::*;
+
+    #[test]
+    fn renders_sweep_and_interactive_units() {
+        let workload = Workload {
+            count: 256,
+            mean_ms: 128.0,
+        };
+        let games = [GameBench {
+            game: Game::Poe1,
+            load: LoadTimes {
+                game_data: 0.0,
+                tree: 0.0,
+                constants: None,
+                bundle: 0.0,
+            },
+            recalc: None,
+            builds: 1,
+            pass_ms: 1.0,
+            sweep: Some(SweepResult {
+                build_id: "heavy".to_owned(),
+                full: SweepTiming {
+                    nodes: 50,
+                    total_ms: 200.0,
+                },
+                hover: SweepTiming {
+                    nodes: 50,
+                    total_ms: 100.0,
+                },
+            }),
+            node_power: None,
+            interactive: Some(InteractiveBench {
+                build_id: "heavy".to_owned(),
+                heatmap: workload,
+                anoint: workload,
+                timeless: Some(TimelessBench {
+                    socket: 26725,
+                    searches: vec![SeedBench {
+                        jewel: "Lethal Pride",
+                        mod_id: "test_mod",
+                        matches: 1,
+                        cold: Workload {
+                            count: 8001,
+                            mean_ms: 1000.0,
+                        },
+                        warm: Workload {
+                            count: 8001,
+                            mean_ms: 500.0,
+                        },
+                    }],
+                }),
+            }),
+            skipped: Vec::new(),
+        }];
+        let hover = sweep_table(&games, "Desktop hover sweep", |sweep| &sweep.hover);
+        assert!(hover.contains("| PoE 1 | heavy | 50 | 100.00 | 2.00 |"));
+        let report = interactive_tables(&games);
+        for row in [
+            "| PoE 1 | Node power heatmap | heavy | 256 | 128.00 | 0.5000 |",
+            "| PoE 1 | Anoint finder | heavy | 256 | 128.00 | 0.5000 |",
+            "| PoE 1 | Lethal Pride cold | 26725 | `test_mod` | 8001 | 1 | 1000.00 | 8001 |",
+            "| PoE 1 | Lethal Pride warm | 26725 | `test_mod` | 8001 | 1 | 500.00 | 16002 |",
+        ] {
+            assert!(report.contains(row));
+        }
+    }
 }

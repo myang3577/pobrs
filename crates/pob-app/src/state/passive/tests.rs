@@ -115,3 +115,29 @@ fn preview_allocation_reports_empty_removed_nodes() -> TestResult {
     assert_eq!(path.removed_nodes, Vec::<u32>::new());
     Ok(())
 }
+
+#[test]
+fn passive_preview_reuses_the_current_build_output_after_edits() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(chain_bundle()?);
+    state.import_build(
+        "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         </PathOfBuilding>",
+    )?;
+    let before = state
+        .cached_active_output()
+        .ok_or("import did not cache output")?;
+    state.preview_node_toggle(4, 0)?;
+    assert_eq!(state.cached_active_output(), Some(before.clone()));
+
+    state.allocate_passive_nodes(&[2, 3, 4], 0)?;
+    assert!(state.cached_active_output().is_none());
+    state.preview_nodes_allocation(&[4], 0)?;
+    let after = state
+        .cached_active_output()
+        .ok_or("preview did not cache output")?;
+    assert_ne!(before, after);
+    assert_eq!(state.evaluate_active_build()?, Some(after));
+    Ok(())
+}

@@ -5,7 +5,32 @@ use std::time::Instant;
 use pob_app::{AppError, AppState, GameBundle, NodePowerResult, PowerStat};
 
 use super::load::{CorpusBuild, Failed, elapsed_ms};
-use super::summary::Summary;
+use super::summary::{Summary, Workload, measure_passes};
+
+/// Times a new desktop heatmap request, including publishing the batch to the result cache.
+pub(super) fn run_heatmap(state: &mut AppState, iterations: usize) -> Result<Workload, String> {
+    let stat = PowerStat::CombinedDps;
+    let candidates = state
+        .node_power_snapshot()
+        .and_then(|snapshot| snapshot.candidate_count(0))
+        .map_err(|err| err.to_string())?;
+    let mut compute = || {
+        let batch = state
+            .node_power_snapshot()
+            .and_then(|snapshot| snapshot.compute_batch(stat, 0))
+            .map_err(|err| err.to_string())?;
+        if batch
+            .result(stat)
+            .is_none_or(|result| result.entries.is_empty())
+        {
+            return Err("heatmap returned no CombinedDps entries".to_owned());
+        }
+        state.store_node_power(&batch);
+        Ok(())
+    };
+    compute()?;
+    measure_passes(candidates, iterations, compute)
+}
 
 /// Node power timing of one game. Times are in milliseconds.
 pub(super) struct NodePowerBench {

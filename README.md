@@ -30,11 +30,13 @@ loading each build from XML with `pobrs` evaluating already parsed builds. See
 
 | Metric                                       | PoE 1 speedup | PoE 2 speedup |
 | -------------------------------------------- | ------------: | ------------: |
-| Cold startup / data load                     |         44.2x |         46.6x |
-| Batch throughput (XML load vs parsed builds) |         68.8x |          185x |
-| Full calculation p50 (vs warm `buildOutput`) |         2.54x |         6.56x |
-| Passive node sweep (ms/node)                 |        0.269x |         4.84x |
-| Peak memory                                  |         8.88x |         27.4x |
+| Cold startup / data load                     |         51.4x |         41.9x |
+| Batch throughput (XML load vs parsed builds) |          112x |          170x |
+| Full calculation p50 (vs warm `buildOutput`) |         2.57x |         6.18x |
+| Desktop hover (ms/node)                      |        0.775x |         7.24x |
+| Node power heatmap (ms/node)                 |          4.6x |         40.9x |
+| Anoint / instill finder (ms/notable)         |         6.66x |         51.9x |
+| Full-suite peak memory                       |         4.85x |         15.7x |
 
 ## Documentation
 

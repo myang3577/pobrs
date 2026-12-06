@@ -1,25 +1,27 @@
 //! Timing benchmark of the calculation engines on the parity corpus.
 //!
-//! It uses `std::time::Instant` only. Timing covers game data loading, the full calculation of
-//! each build, the calculation of a build with one more passive node, and optionally the node
-//! power heatmap. Parsing of the build XML is not timed.
+//! Timing covers data loading, full build calculation, and desktop interactive calculations.
+//! Build XML parsing is outside the timed calls.
 
+mod anoint;
 mod load;
 mod node_power;
 mod render;
 mod summary;
 mod sweep;
+mod timeless;
 
 use std::path::PathBuf;
 use std::time::Instant;
 
-use pob_app::{GameBundle, PowerStat, evaluate_build};
+use pob_app::{AppState, GameBundle, PowerStat, evaluate_build};
 use pob_core::Game;
 
 use load::{CorpusBuild, Failed, LoadTimes, elapsed_ms, load_bundle, read_builds};
-use node_power::{NodePowerBench, run_node_power};
-use summary::Summary;
-use sweep::{SweepResult, run_sweep};
+use node_power::{NodePowerBench, run_heatmap, run_node_power};
+use summary::{Summary, Workload};
+use sweep::{SweepResult, heaviest, run_sweep};
+use timeless::{TimelessBench, run_timeless};
 
 /// Inputs of [`run_bench`].
 #[derive(Debug, Clone)]
@@ -38,6 +40,8 @@ pub struct BenchOptions {
     pub include_synthetic: bool,
     /// Also measure the node power heatmap of the real builds.
     pub node_power: bool,
+    /// Measure full desktop ranking and seed searches on the heaviest real build.
+    pub interactive: bool,
     /// Stat of the node power measurement.
     pub power_stat: PowerStat,
 }
@@ -56,15 +60,23 @@ struct GameBench {
     sweep: Option<SweepResult>,
     /// Node power heatmap of the real builds, when requested.
     node_power: Option<NodePowerBench>,
+    interactive: Option<InteractiveBench>,
     /// Builds that were left out, as `(id, message)`.
     skipped: Vec<Failed>,
+}
+
+struct InteractiveBench {
+    build_id: String,
+    heatmap: Workload,
+    anoint: Workload,
+    timeless: Option<TimelessBench>,
 }
 
 /// Measures every selected game and renders the Markdown report.
 ///
 /// # Errors
 ///
-/// Returns a message if a game bundle or a corpus directory cannot be read.
+/// Returns a message if inputs cannot be read or an interactive workload fails.
 pub fn run_bench(options: &BenchOptions) -> Result<String, String> {
     let games = options
         .games
@@ -119,18 +131,53 @@ fn bench_game(game: Game, options: &BenchOptions) -> Result<GameBench, String> {
         }
     }
     let (samples, pass_ms) = measure_passes(&valid, &bundle, options.iterations);
+    let (sweep, interactive) = match heaviest(&real_valid) {
+        Some(build) if options.sweep_nodes > 0 || options.interactive => {
+            preview_build(build, &bundle, options)
+                .map_err(|err| format!("{game} benchmark of {} failed: {err}", build.id))?
+        }
+        _ if options.interactive => return Err(format!("no valid real {game} build")),
+        _ => (None, None),
+    };
     Ok(GameBench {
         game,
         load,
         recalc: Summary::from_samples(&samples),
         builds: valid.len(),
         pass_ms,
-        sweep: run_sweep(&real_valid, &bundle, options.sweep_nodes),
+        sweep,
         node_power: options
             .node_power
             .then(|| run_node_power(&real_valid, &bundle, options.power_stat, options.iterations)),
+        interactive,
         skipped,
     })
+}
+
+fn preview_build(
+    build: &CorpusBuild,
+    bundle: &GameBundle,
+    options: &BenchOptions,
+) -> Result<(Option<SweepResult>, Option<InteractiveBench>), String> {
+    let mut state = AppState::new();
+    state.load_bundle(bundle.clone());
+    state
+        .import_build(&build.xml)
+        .map_err(|err| err.to_string())?;
+    let sweep = run_sweep(build, bundle, &state, options.sweep_nodes);
+    let interactive = if options.interactive {
+        Some(InteractiveBench {
+            build_id: build.id.clone(),
+            heatmap: run_heatmap(&mut state, options.iterations)?,
+            anoint: anoint::run_anoint(&mut state, options.iterations)?,
+            timeless: (bundle.game == Game::Poe1)
+                .then(|| run_timeless(build, bundle, options.iterations))
+                .transpose()?,
+        })
+    } else {
+        None
+    };
+    Ok((sweep, interactive))
 }
 
 /// Runs `iterations` passes over the builds. It returns the time of every calculation and the
