@@ -190,3 +190,54 @@ describe(TreeTooltip, () => {
     expect(screen.getByRole("tooltip").textContent).toContain("+4% Movement Speed");
   });
 });
+
+const MASTERY_HOVER = {
+  node: {
+    ascendancy: false,
+    ascendancy_name: null,
+    id: 50,
+    kind: "mastery" as const,
+    mastery_effects: [
+      { id: 101, stats: ["+50 to maximum Life"] },
+      { id: 102, stats: ["10% increased maximum Life", "10% reduced Life Recovery rate"] },
+    ],
+    name: "Life Mastery",
+    stats: [],
+    x: 0,
+    y: 0,
+  },
+  point: { x: 10, y: 10 },
+};
+
+function renderMasteryOverlay(masteryEffects: Readonly<Record<string, number>>): string {
+  render(
+    createElement(TreeOverlay, {
+      containerSize: { height: 600, width: 800 },
+      hover: MASTERY_HOVER,
+      masteryEffects,
+      onCloseMastery: noop,
+      onSetMasteryEffect: undefined,
+      onUnallocateMastery: noop,
+      pathLength: 0,
+      preview: undefined,
+      selectedMastery: undefined,
+    }),
+  );
+  return screen.getByRole("tooltip").textContent;
+}
+
+describe("mastery hover tooltip", () => {
+  it("lists available mastery options and hides effects taken elsewhere", () => {
+    const text = renderMasteryOverlay({ "99": 101 });
+    expect(text).toContain("Available Mastery options:");
+    expect(text).toContain("10% increased maximum Life");
+    expect(text).not.toContain("+50 to maximum Life");
+  });
+
+  it("shows only the active mastery once a choice is allocated on the node", () => {
+    const text = renderMasteryOverlay({ "50": 101 });
+    expect(text).toContain("Active mastery:");
+    expect(text).toContain("+50 to maximum Life");
+    expect(text).not.toContain("Available Mastery options:");
+  });
+});

@@ -2,10 +2,10 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { AnointedNode, TimelessNodeAnnotation } from "../../backend/tree-annotations";
+import type { MasteryEffectView, NodeDiffPreview } from "../../backend/types";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Hover } from "../use-tree-pointer";
 import type { JSX } from "react";
-import type { NodeDiffPreview } from "../../backend/types";
 import type { NodePowerDetail } from "./PowerDetails";
 import { OilRecipeChips } from "../../assets/ui-art/OilRecipeChips";
 import { PassiveTooltipHeader } from "../../assets/ui-art/PassiveTooltipHeader";
@@ -24,6 +24,8 @@ interface TreeTooltipProps {
   readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
   readonly masteryEffectStats?: readonly string[] | undefined;
+  /** Mastery effect IDs already allocated on other mastery nodes of the active spec. */
+  readonly takenMasteryEffectIds?: readonly number[] | undefined;
   /** The item that allocates the node: an anoint or an instill. */
   readonly anointed?: AnointedNode | undefined;
   /** The change of a timeless jewel in range. */
@@ -57,15 +59,34 @@ function renderRecipeSection(recipe: readonly string[] | undefined): JSX.Element
   );
 }
 
-function renderMasterySection(stats: readonly string[] | undefined): JSX.Element | undefined {
-  if (stats === undefined || stats.length === 0) {
+function renderMasterySection(
+  stats: readonly string[] | undefined,
+  effects: readonly MasteryEffectView[],
+  takenEffectIds: readonly number[] | undefined,
+): JSX.Element | undefined {
+  if (stats !== undefined && stats.length > 0) {
+    return (
+      <div className="tree-diff">
+        <div className="muted">Active mastery:</div>
+        {stats.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+      </div>
+    );
+  }
+  const available = effects.filter((effect) => takenEffectIds?.includes(effect.id) !== true);
+  if (available.length === 0) {
     return undefined;
   }
   return (
     <div className="tree-diff">
-      <div className="muted">Active mastery:</div>
-      {stats.map((line) => (
-        <div key={line}>{line}</div>
+      <div className="muted">Available Mastery options:</div>
+      {available.map((effect) => (
+        <div key={effect.id} className="tree-mastery-option">
+          {effect.stats.map((line) => (
+            <div key={`${effect.id}:${line}`}>{line}</div>
+          ))}
+        </div>
       ))}
     </div>
   );
@@ -90,6 +111,7 @@ function TreeTooltip({
   pathLength,
   preview,
   masteryEffectStats,
+  takenMasteryEffectIds,
   anointed,
   timeless,
   power,
@@ -108,7 +130,16 @@ function TreeTooltip({
         return next;
       });
     }
-  }, [hover.node.id, pathLength, preview, anointed, timeless, power]);
+  }, [
+    hover.node.id,
+    pathLength,
+    preview,
+    masteryEffectStats,
+    takenMasteryEffectIds,
+    anointed,
+    timeless,
+    power,
+  ]);
 
   const pos = clampTooltipPosition(hover.point, tipSize, containerSize);
   const allocatedMastery = masteryEffectStats !== undefined && masteryEffectStats.length > 0;
@@ -125,7 +156,11 @@ function TreeTooltip({
           <div className="tree-annotation-source">Granted by: {anointed.source}</div>
         )}
         {timeless !== undefined && <TimelessDetails change={timeless} />}
-        {renderMasterySection(masteryEffectStats)}
+        {renderMasterySection(
+          masteryEffectStats,
+          hover.node.mastery_effects,
+          takenMasteryEffectIds,
+        )}
         {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
         {power !== undefined && <PowerDetails power={power} />}
         {renderPreviewSection(preview)}

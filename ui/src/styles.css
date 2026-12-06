@@ -855,6 +855,12 @@ td {
   font-size: 0.85rem;
 }
 
+.tree-mastery-option + .tree-mastery-option {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--border);
+}
+
 .tree-annotation-source {
   margin-top: 0.25rem;
   color: #ff9f1c;
