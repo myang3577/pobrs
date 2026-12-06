@@ -343,6 +343,34 @@ fn apply_curse_global(
     merge_mod(map.entry(gm.effect_name).or_default(), scaled);
 }
 
+/// Scales a debuff that affects the enemy. An aura debuff also scales with the aura effect and
+/// does not apply when auras only affect the player (`CalcPerform.lua:2422-2470`).
+fn apply_enemy_debuff(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    gm: GlobalMod,
+    collector: &mut BuffCollector,
+) {
+    let magnitude = (1.0 + skill_db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0)
+        * skill_db.more(&["Magnitude"], cfg);
+    let mult = if gm.effect_type == "AuraDebuff" {
+        if env.db.flag(&["SelfAurasOnlyAffectYou"], cfg) {
+            return;
+        }
+        let names = ["AuraEffect", "BuffEffect", "DebuffEffect"];
+        (1.0 + skill_db.sum(ModType::Inc, &names, cfg) / 100.0)
+            * skill_db.more(&names, cfg)
+            * magnitude
+    } else {
+        (1.0 + skill_db.sum(ModType::Inc, &["DebuffEffect"], cfg) / 100.0)
+            * skill_db.more(&["DebuffEffect"], cfg)
+    };
+    let scaled = scale_one(env, gm.modifier, mult.max(0.0));
+    let entry = collector.debuffs.entry(gm.effect_name).or_default();
+    merge_mod(entry, scaled);
+}
+
 fn apply_global_mod(
     env: &Env,
     skill_db: &ModDB<'_>,
@@ -386,13 +414,7 @@ fn apply_global_mod(
             }
         }
         "Curse" => apply_curse_global(env, skill_db, cfg, types, gm, collector),
-        "Debuff" => {
-            let mult = (1.0 + skill_db.sum(ModType::Inc, &["DebuffEffect"], cfg) / 100.0)
-                * skill_db.more(&["DebuffEffect"], cfg);
-            let scaled = scale_one(env, gm.modifier, mult.max(0.0));
-            let entry = collector.debuffs.entry(gm.effect_name).or_default();
-            merge_mod(entry, scaled);
-        }
+        "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
         _ => {}
     }
 }

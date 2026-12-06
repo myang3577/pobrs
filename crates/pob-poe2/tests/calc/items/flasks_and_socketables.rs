@@ -49,8 +49,11 @@ fn socketed_effect_is_scoped_by_augment_kind() -> Result<(), String> {
     assert_eq!(fire_rune, fire_base + 10.0);
     assert_eq!(cold_rune, cold_base);
     // The general effect scales both.
-    let (fire_all, cold_all) = eval("100% increased effect of Socketed Items")?;
+    let (fire_all, cold_all) = eval("100% increased effect of Socketed Augment Items")?;
     assert_eq!((fire_all, cold_all), (fire_base + 10.0, cold_base + 10.0));
+    // Upstream does not parse the in-game wording `effect of Socketed Items`, so it scales nothing.
+    let (fire_game, cold_game) = eval("100% increased effect of Socketed Items")?;
+    assert_eq!((fire_game, cold_game), (fire_base, cold_base));
     Ok(())
 }
 

@@ -400,7 +400,7 @@ Implicit: 0
     Ok(())
 }
 
-/// Rune lines scale with `increased effect of Socketed Items`. Other lines do not.
+/// Rune lines scale with `increased effect of Socketed Augment Items`. Other lines do not.
 #[test]
 fn socketed_item_effect_scales_rune_lines_only() -> Result<(), String> {
     let robe = r#"<Item id="1">
@@ -412,7 +412,7 @@ Rune: Greater Iron Rune
 Implicits: 2
 {enchant}{rune}+10 to Strength
 {enchant}+7 to Dexterity
-100% increased effect of Socketed Items
+100% increased effect of Socketed Augment Items
 </Item>"#;
     let slots = r#"<ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSet>"#;
     let out = run(&build(1, "1", "", &format!("{robe}{slots}"), NO_QUESTS)?)?;

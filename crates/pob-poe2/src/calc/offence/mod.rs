@@ -139,12 +139,17 @@ fn is_trap_or_mine(setup: &SkillSetup) -> bool {
         || setup.types.contains("Mine")
 }
 
-/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill.
+/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill. A skill with a fixed time
+/// between hits shows DPS (`CalcOffence.lua:3011`).
 fn average_flags(setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
     let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
+    let fixed_hit_time = flag("hitTimeOverride") || flag("maxHitRatePerEnemy");
     (
         flag("combinesHitsWhenDualWielding"),
-        flag("showAverage") && first.reload.is_none() && first.cooldown.is_none(),
+        flag("showAverage")
+            && first.reload.is_none()
+            && first.cooldown.is_none()
+            && !fixed_hit_time,
     )
 }
 

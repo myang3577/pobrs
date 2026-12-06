@@ -1,7 +1,7 @@
 //! Infers the socketed runes of an item from its rune lines (`Item.lua:1385-1620`).
 //!
-//! Lines copied from the game already include `increased effect of Socketed Items`. The lines of
-//! the inferred runes are rebuilt from the rune tables, so the effect applies once.
+//! The lines of the inferred runes are rebuilt from the rune tables, so the effect of socketed
+//! items applies once. The wording `increased effect of Socketed Items` has no modifier upstream.
 
 use std::collections::HashMap;
 
@@ -41,9 +41,7 @@ impl SocketedEffects {
             let Ok(value) = number.trim().parse::<f64>() else {
                 continue;
             };
-            if rest.ends_with("effect of Socketed Items")
-                || rest.ends_with("effect of Socketed Augment Items")
-            {
+            if rest.ends_with("effect of Socketed Augment Items") {
                 effects.augment += value * sign;
             } else if rest.ends_with("effect of Socketed Runes") {
                 effects.rune += value * sign;

@@ -115,31 +115,41 @@ fn record_stun_guards_negative_100_recovery() -> Result<(), String> {
         assert!(out.numbers.values().all(|v| v.is_finite()));
     }
 
-    // Apply enemy StunRecovery = -100% via a GlobalEffect Debuff skill mod.
-    let debuff_tag = json!([{ "type": "GlobalEffect", "effectType": "Debuff", "effectName": "StunRecovDebuff" }]);
+    assert_eq!(enemy_stun_duration("Debuff")?, 0.0);
+    Ok(())
+}
+
+/// Applies enemy `StunRecovery` = -100% through a `GlobalEffect` skill mod of `effect_type`.
+fn enemy_stun_duration(effect_type: &str) -> Result<f64, String> {
+    let empty = json!([]);
+    let debuff_tag = json!([{ "type": "GlobalEffect", "effectType": effect_type, "effectName": "StunRecovDebuff" }]);
     let debuff_mods = json!([mod_json("StunRecovery", "INC", &json!(-100.0), &debuff_tag)]);
-    let (tree2, constants2) = tree_and_constants(&[("enemy_stun_recov", debuff_mods)])?;
+    let (tree, constants) = tree_and_constants(&[("enemy_stun_recov", debuff_mods)])?;
     let debuff = stat_buff_skill(
         "StunDebuff",
         "enemy_stun_recov",
-        &constants2.skill_stat_map["enemy_stun_recov"],
+        &constants.skill_stat_map["enemy_stun_recov"],
     );
-    let hit_skill = hit_spell_def();
     let slots = format!(
         "{}{}",
         gem_slot("HitSpell", false),
         gem_slot("StunDebuff", true)
     );
     let out = eval_fixture(
-        &tree2,
-        &constants2,
-        (&empty, &empty, &json!([hit_skill, debuff])),
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([hit_spell_def(), debuff])),
         "",
         &slots,
         r#"<Input name="enemyIsBoss" string="None"/>"#,
     )?;
-    assert_eq!(num(&out, "EnemyStunDuration")?, 0.0);
     assert!(out.numbers.values().all(|v| v.is_finite()));
+    num(&out, "EnemyStunDuration")
+}
+
+#[test]
+fn aura_debuff_applies_to_the_enemy() -> Result<(), String> {
+    assert_eq!(enemy_stun_duration("AuraDebuff")?, 0.0);
     Ok(())
 }
 

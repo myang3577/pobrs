@@ -38,9 +38,10 @@ fn find_legacy_group(
 
 /// Lets a plain group that holds the same skill and level as an item-granted group take over the
 /// item slot of that group, as upstream does when it generates the granted groups. The
-/// duplicate granted group is disabled, its extra gems move to the adopted group, and the adopted
+/// duplicate granted group is removed, its extra gems move to the adopted group, and the adopted
 /// group becomes the main group when the granted group was the main group
-/// (`CalcSetup.lua:1904-1909`).
+/// (`CalcSetup.lua:1904-1909`, `:2081-2101`). The main group keeps pointing at the same group
+/// when a removed group precedes it.
 ///
 /// Returns `None` when no group changes.
 pub(in crate::calc) fn with_adopted_legacy_groups(
@@ -54,7 +55,12 @@ pub(in crate::calc) fn with_adopted_legacy_groups(
         .position(|set| set.id == doc.active_skill_set)
         .or_else(|| (!doc.skill_sets.is_empty()).then_some(0))?;
     let mut adopted = BTreeSet::new();
-    for granted_index in 0..doc.skill_sets[set_index].groups.len() {
+    let mut granted_index = 0;
+    while granted_index
+        < adopted_doc.as_ref().unwrap_or(doc).skill_sets[set_index]
+            .groups
+            .len()
+    {
         let current = adopted_doc.as_ref().unwrap_or(doc);
         let groups = &current.skill_sets[set_index].groups;
         let granted = &groups[granted_index];
@@ -63,40 +69,55 @@ pub(in crate::calc) fn with_adopted_legacy_groups(
                 .source
                 .as_deref()
                 .is_some_and(|source| source.starts_with("Item:"));
-        if !is_item_group {
-            continue;
-        }
-        let Some(legacy_index) = find_legacy_group(groups, granted, &adopted, data) else {
+        let Some(legacy_index) = is_item_group
+            .then(|| find_legacy_group(groups, granted, &adopted, data))
+            .flatten()
+        else {
+            granted_index += 1;
             continue;
         };
-        adopted.insert(legacy_index);
         let granted = granted.clone();
         let target = adopted_doc.get_or_insert_with(|| doc.clone());
-        if usize::try_from(target.meta.main_socket_group).ok() == Some(granted_index + 1) {
-            target.meta.main_socket_group = u32::try_from(legacy_index + 1).unwrap_or(1);
-        }
         let groups = &mut target.skill_sets[set_index].groups;
-        groups[granted_index].enabled = false;
-        let legacy = &mut groups[legacy_index];
-        legacy.source.clone_from(&granted.source);
-        legacy.slot.clone_from(&granted.slot);
-        for extra in granted.gems.iter().skip(1) {
-            if !legacy.gems.iter().any(|gem| gem.skill_id == extra.skill_id) {
-                legacy.gems.push(extra.clone());
-            }
+        merge_granted_group(&mut groups[legacy_index], &granted);
+        groups.remove(granted_index);
+        let shift = |index: usize| index - usize::from(index > granted_index);
+        let main = usize::try_from(target.meta.main_socket_group)
+            .ok()
+            .and_then(|main| main.checked_sub(1));
+        let main = match main {
+            Some(main) if main == granted_index => Some(legacy_index),
+            other => other,
+        };
+        if let Some(main) = main {
+            target.meta.main_socket_group = u32::try_from(shift(main) + 1).unwrap_or(1);
         }
-        if let (Some(first), Some(source_gem)) = (legacy.gems.first_mut(), granted.gems.first()) {
-            first.level = source_gem.level;
-            first.quality = Some(0);
-            first.enabled = true;
-            first.count = 1;
-            first.corrupted = false;
-            first.corrupt_level = 0;
-            first.enable_global1 = true;
-            first.enable_global2 = true;
-        }
+        adopted = adopted.iter().map(|index| shift(*index)).collect();
+        adopted.insert(shift(legacy_index));
     }
     adopted_doc
+}
+
+/// Gives the plain group the item slot, the extra gems, and the active gem settings of the
+/// granted group.
+fn merge_granted_group(legacy: &mut SkillGroup, granted: &SkillGroup) {
+    legacy.source.clone_from(&granted.source);
+    legacy.slot.clone_from(&granted.slot);
+    for extra in granted.gems.iter().skip(1) {
+        if !legacy.gems.iter().any(|gem| gem.skill_id == extra.skill_id) {
+            legacy.gems.push(extra.clone());
+        }
+    }
+    if let (Some(first), Some(source_gem)) = (legacy.gems.first_mut(), granted.gems.first()) {
+        first.level = source_gem.level;
+        first.quality = Some(0);
+        first.enabled = true;
+        first.count = 1;
+        first.corrupted = false;
+        first.corrupt_level = 0;
+        first.enable_global1 = true;
+        first.enable_global2 = true;
+    }
 }
 
 #[cfg(test)]
@@ -151,8 +172,8 @@ mod tests {
         assert_eq!(groups[0].source.as_deref(), Some("Item:10:Skull Call"));
         assert_eq!(groups[0].gems.len(), 2);
         assert_eq!(groups[0].gems[0].quality, Some(0));
-        assert!(!groups[1].enabled);
-        assert!(groups[2].slot.is_none());
+        assert_eq!(groups.len(), 2);
+        assert!(groups[1].slot.is_none());
         Ok(())
     }
 
@@ -162,6 +183,18 @@ mod tests {
         assert_eq!(doc.meta.main_socket_group, 2);
         let adopted = with_adopted_legacy_groups(&doc, &data(20)?).ok_or("no group adopted")?;
         assert_eq!(adopted.meta.main_socket_group, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn removed_granted_group_shifts_a_later_main_group() -> Result<(), String> {
+        let xml = BUILD
+            .replace("mainSocketGroup=\"2\"", "mainSocketGroup=\"3\"")
+            .replace("</SkillSet>", "<Skill enabled=\"true\"/></SkillSet>");
+        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        let adopted = with_adopted_legacy_groups(&doc, &data(20)?).ok_or("no group adopted")?;
+        assert_eq!(adopted.skill_sets[0].groups.len(), 3);
+        assert_eq!(adopted.meta.main_socket_group, 2);
         Ok(())
     }
 

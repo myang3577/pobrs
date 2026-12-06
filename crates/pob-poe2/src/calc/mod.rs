@@ -63,10 +63,11 @@ fn calculate(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
 ) -> CalcResult {
-    let mut env = setup::build_env(doc, tree, data, constants);
-    // Adoption resets the gem quality, so the global quality bonus must come after it.
+    // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let adopted = skill::with_adopted_legacy_groups(doc, data);
     let doc = adopted.as_ref().unwrap_or(doc);
+    let mut env = setup::build_env(doc, tree, data, constants);
+    // Adoption resets the gem quality, so the global quality bonus must come after it.
     let quality = env
         .db
         .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default());
