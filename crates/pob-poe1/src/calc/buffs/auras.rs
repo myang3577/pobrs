@@ -179,7 +179,7 @@ impl BuffPass {
             self.debuffs
                 .add_aura_copy(buff_name, &m, meta.unscalable, player_db, skill_db, cfg);
             self.totem_auras
-                .add_resistance(buff_name, &m, meta.unscalable, skill_db, cfg);
+                .add(buff_name, &m, meta.unscalable, skill_db, cfg);
             if self.aura_cannot_affect_self {
                 return;
             }

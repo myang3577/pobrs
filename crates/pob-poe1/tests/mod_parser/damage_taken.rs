@@ -42,14 +42,7 @@ fn ailment_gates_enemy_physical_damage_conversion() -> Result<(), Box<dyn std::e
         };
         assert_eq!(outer.name, "EnemyModifier");
         assert_eq!(outer.mod_type, List);
-        assert_eq!(
-            outer.tags,
-            [ModTag::ActorCondition {
-                actor: Some("enemy".to_owned()),
-                var: Some(condition.to_owned()),
-                neg: false,
-            }],
-        );
+        assert_eq!(outer.tags, [] as [ModTag; 0]);
         let ModValue::ListEntry(entry) = &outer.value else {
             return Err("expected an enemy modifier entry".into());
         };
@@ -60,6 +53,8 @@ fn ailment_gates_enemy_physical_damage_conversion() -> Result<(), Box<dyn std::e
         assert_eq!(inner.name, format!("PhysicalDamageConvertTo{kind}"));
         assert_eq!(inner.mod_type, Base);
         assert_eq!(inner.value.as_number(), Some(amount));
+        // The enemy evaluates its own condition, so skill-applied ailments also count.
+        assert_eq!(inner.tags, [ModTag::condition(condition)]);
     }
     Ok(())
 }

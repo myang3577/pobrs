@@ -7,18 +7,18 @@ use crate::calc::fixtures::{
 };
 use crate::{Gear, Node, START, Spec, TestResult, constants, data, item};
 
-#[test]
-fn curse_modifiers_extend_ignite_and_are_additive_for_chill() -> TestResult {
+/// Ignite and Chill durations under a curse whose single stat sets `mod_name`.
+fn cursed_ailment_durations(
+    stat: &str,
+    mod_name: &str,
+    mod_type: &str,
+    value: f64,
+) -> Result<(f64, f64), Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     let consts = constants()?;
-    let mut curse = SkillSpec::spell(
-        "LongCurse",
-        "enemy_ailment_duration",
-        [20.0; 2],
-        "SelfElementalAilmentDuration",
-    );
+    let mut curse = SkillSpec::spell("TestCurse", stat, [value; 2], mod_name);
     curse.types = &["Spell", "Hex", "AppliesCurse"];
-    curse.mod_type = "INC";
+    curse.mod_type = mod_type;
     curse.tags = json!([{"type": "GlobalEffect", "effectType": "Curse"}]);
     add_skill(&mut bundle, &curse)?;
     let gear = [Gear {
@@ -44,13 +44,34 @@ fn curse_modifiers_extend_ignite_and_are_additive_for_chill() -> TestResult {
             gear: &gear,
             skill: true,
             nodes: &[2],
-            groups: r#"<Skill enabled="true"><Gem nameSpec="LongCurse" level="1" enabled="true" enableGlobal1="true"/></Skill>"#,
+            groups: r#"<Skill enabled="true"><Gem nameSpec="TestCurse" level="1" enabled="true" enableGlobal1="true"/></Skill>"#,
             ..Spec::default()
         },
         &[START_NODE, node],
     )?;
-    assert_close(out.stat("IgniteDuration"), 4.0 * 1.17 * 1.2);
-    assert_close(out.stat("ChillDuration"), 2.0 * 1.37);
+    Ok((out.stat("IgniteDuration"), out.stat("ChillDuration")))
+}
+
+#[test]
+fn curse_modifiers_extend_ignite_and_are_additive_for_chill() -> TestResult {
+    let (ignite, chill) = cursed_ailment_durations(
+        "enemy_ailment_duration",
+        "SelfElementalAilmentDuration",
+        "INC",
+        20.0,
+    )?;
+    assert_close(ignite, 4.0 * 1.17 * 1.2);
+    assert_close(chill, 2.0 * 1.37);
+    Ok(())
+}
+
+#[test]
+fn slower_debuff_expiration_extends_ignite_and_chill() -> TestResult {
+    // Temporal Chains makes debuffs on the enemy expire 40% slower.
+    let (ignite, chill) =
+        cursed_ailment_durations("buff_time_passed_-%", "BuffExpireFaster", "MORE", -40.0)?;
+    assert_close(ignite, 4.0 * 1.17 / 0.6);
+    assert_close(chill, 2.0 * 1.17 / 0.6);
     Ok(())
 }
 

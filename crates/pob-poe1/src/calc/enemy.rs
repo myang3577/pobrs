@@ -215,7 +215,7 @@ impl Enemy {
                 |p| {
                     Some(p.damage(
                         config,
-                        table_value(constants, "monsterDamageTable", enemy_level).unwrap_or(0.0),
+                        table_value(constants, "monsterDamageTable", enemy_level),
                     ))
                 },
             ),

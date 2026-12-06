@@ -406,9 +406,61 @@ fn calc_build_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("TotalNetRegen", net_life + net_mana + net_es);
 }
 
-/// Runs post-EHP recoup, prevented life loss over time, and build degen / net regen stages.
+/// Adds the configured enemy damage over time to `TotalDegen` and the comprehensive net regen.
+fn calc_enemy_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    if env.enemy.damage_type != "DamageOverTime" {
+        return;
+    }
+    let shift = dot_shift_table(env);
+    let mut enemy_degen = [0.0; 5];
+    let mut has_enemy_degen = [false; 5];
+    for (from_i, from) in DAMAGE_TYPES.iter().enumerate() {
+        let base_val = env.enemy.damage(from).unwrap_or(0.0);
+        if base_val <= 0.0 {
+            continue;
+        }
+        for (to_i, to) in DAMAGE_TYPES.iter().enumerate() {
+            let pct = shift[from_i][to_i];
+            if pct > 0.0 {
+                enemy_degen[to_i] +=
+                    base_val * (pct / 100.0) * out.stat(&format!("{to}TakenDotMult"));
+                has_enemy_degen[to_i] = true;
+            }
+        }
+    }
+    let total_enemy_degen: f64 = enemy_degen.iter().sum();
+    if total_enemy_degen == 0.0 {
+        return;
+    }
+    let mut type_degen = [0.0; 5];
+    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
+        if has_enemy_degen[i] {
+            out.set(&format!("{kind}EnemyDegen"), enemy_degen[i]);
+        }
+        type_degen[i] = out.stat(&format!("{kind}BuildDegen")) + enemy_degen[i];
+    }
+    out.set(
+        "TotalDegen",
+        out.stat("TotalBuildDegen") + total_enemy_degen,
+    );
+    let (life_drain, mana_drain, shield_drain) =
+        degen_pool_split(env, out, &type_degen, type_degen.map(|d| d != 0.0));
+    let life = out.stat("LifeRegenRecovery") + out.stat("LifeRecoupRecoveryAvg")
+        - life_drain
+        - out.stat("LifeLossLostAvg");
+    let mana = out.stat("ManaRegenRecovery") + out.stat("ManaRecoupRecoveryAvg") - mana_drain;
+    let shield = out.stat("EnergyShieldRegenRecovery") + out.stat("EnergyShieldRecoupRecoveryAvg")
+        - shield_drain;
+    out.set("ComprehensiveNetLifeRegen", life);
+    out.set("ComprehensiveNetManaRegen", mana);
+    out.set("ComprehensiveNetEnergyShieldRegen", shield);
+    out.set("ComprehensiveTotalNetRegen", life + mana + shield);
+}
+
+/// Runs post-EHP recoup, prevented life loss over time, and build and enemy degen stages.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     calc_recoup(env, out);
     calc_prevented_life_loss(env, out);
     calc_build_degen(env, out);
+    calc_enemy_degen(env, out);
 }

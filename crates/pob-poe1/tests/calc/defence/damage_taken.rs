@@ -4,6 +4,7 @@ use serde_json::json;
 
 use crate::{Node, START, Spec, TestResult, constants, data, run, run_with_constants};
 
+use crate::calc::ailments::skitterbot_bundle;
 use crate::calc::fixtures::{
     START_NODE, add_flag_aura, assert_close, check_near, eval_bundle, eval_main, run_with_mods,
     with_mods,
@@ -135,6 +136,34 @@ fn shaper_of_flames_converts_enemy_damage_only_while_ignited() -> TestResult {
         assert_close(out.stat("FireEnemyDamage"), fire);
         assert_close(out.stat("totalEnemyDamageIn"), 1100.0);
         assert_close(out.stat("totalEnemyDamage"), total);
+    }
+    Ok(())
+}
+
+#[test]
+fn pyroshock_clasp_converts_enemy_damage_while_skills_shock_the_enemy() -> TestResult {
+    const CLASP: Node = Node(
+        2,
+        "Pyroshock Clasp",
+        "notable",
+        &["Enemies Shocked by you have 40% of Physical Damage they deal Converted to Lightning"],
+    );
+    let bots = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Summon Skitterbots\" \
+                skillId=\"Summon Skitterbots\" level=\"1\" quality=\"0\" enabled=\"true\" \
+                count=\"1\"/></Skill>";
+    for (groups, physical, lightning) in [("", 1000.0, 0.0), (bots, 600.0, 400.0)] {
+        let spec = Spec {
+            nodes: &[2],
+            groups,
+            config: &[
+                r#"<Input name="enemyPhysicalDamage" number="1000"/>"#,
+                r#"<Input name="enemyCritChance" number="0"/>"#,
+            ],
+            ..Spec::default()
+        };
+        let out = eval_bundle(&spec, &[START_NODE, CLASP], &skitterbot_bundle()?, true)?;
+        assert_close(out.stat("PhysicalEnemyDamage"), physical);
+        assert_close(out.stat("LightningEnemyDamage"), lightning);
     }
     Ok(())
 }

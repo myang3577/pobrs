@@ -169,7 +169,8 @@ fn calc_bleed(
     .max(0.0);
     let duration = duration_base(db, "BleedDurationBase", BLEED_DURATION_BASE, &crit_dot_cfg)
         * dur_mod
-        / rate_mod;
+        / rate_mod
+        * timing::debuff_duration_mult(env, cfg);
     out.set("BleedStacksMax", max_stacks);
     out.set("BleedDuration", duration);
 
@@ -287,7 +288,8 @@ fn calc_poison(
         POISON_DURATION_BASE,
         &crit_dot_cfg,
     ) * dur_mod
-        / rate_mod;
+        / rate_mod
+        * timing::debuff_duration_mult(env, cfg);
     out.set("PoisonDuration", duration);
 
     let chaos_has_dmg = out.stat("ChaosHitAverage") > 0.0;

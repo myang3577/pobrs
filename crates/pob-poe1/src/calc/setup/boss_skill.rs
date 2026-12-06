@@ -16,7 +16,17 @@ pub(in crate::calc) struct BossSkill {
     penetration: Option<(&'static str, f64)>,
     damage_multiplier: f64,
     additional_stats: &'static [(&'static str, f64)],
+    /// Enemy flags that let the skill bypass player avoidance and mitigation.
+    bypass_flags: &'static [&'static str],
 }
+
+const UNAVOIDABLE_SPELL: &[&str] = &["CannotBeBlocked", "CannotBeDodged", "CannotBeSuppressed"];
+const UNAVOIDABLE_SLAM: &[&str] = &[
+    "CannotBeBlocked",
+    "CannotBeDodged",
+    "CannotBeEvaded",
+    "CannotBeSuppressed",
+];
 
 impl BossSkill {
     fn from_config(config: &Config) -> Option<Self> {
@@ -56,6 +66,7 @@ impl BossSkill {
             },
             "Shaper Slam" => Self {
                 crit_chance: 0.0,
+                bypass_flags: if uber { UNAVOIDABLE_SLAM } else { &[] },
                 ..Self::new(
                     "Melee",
                     if uber { 1_755.0 } else { 3_510.0 },
@@ -96,6 +107,7 @@ impl BossSkill {
             },
             "Exarch Ball" => Self {
                 crit_chance: 0.0,
+                bypass_flags: UNAVOIDABLE_SPELL,
                 ..Self::new(
                     "Spell",
                     1_000.0,
@@ -116,6 +128,7 @@ impl BossSkill {
                 )
             },
             "Maven Memory Game" => Self {
+                bypass_flags: UNAVOIDABLE_SPELL,
                 additional_stats: &[
                     ("PhysicalDamageSkillConvertToCold", 100.0),
                     ("PhysicalDamageSkillConvertToFire", 100.0),
@@ -144,25 +157,31 @@ impl BossSkill {
             penetration: None,
             damage_multiplier: 1.0,
             additional_stats: &[],
+            bypass_flags: &[],
         }
     }
 
-    pub(in crate::calc) fn damage(&self, config: &Config, base: f64) -> [f64; 5] {
+    /// Resolves the incoming damage per type from the monster damage table `base`.
+    ///
+    /// Without the table, the saved placeholders hold the preset damage.
+    pub(in crate::calc) fn damage(&self, config: &Config, base: Option<f64>) -> [f64; 5] {
         let roll = config
             .number("enemyDamageRollRange")
             .unwrap_or(70.0)
             .clamp(0.0, 100.0);
         DAMAGE_TYPES.map(|kind| {
-            config
-                .input_number(&format!("enemy{kind}Damage"))
-                .unwrap_or_else(|| {
-                    self.damage
-                        .iter()
-                        .find(|&&(name, _, _)| name == kind)
-                        .map_or(0.0, |&(_, min, step)| {
-                            round(base * (min + roll * step) * self.damage_multiplier)
-                        })
-                })
+            let name = format!("enemy{kind}Damage");
+            let Some(base) = base else {
+                return config.number(&name).unwrap_or(0.0);
+            };
+            config.input_number(&name).unwrap_or_else(|| {
+                self.damage
+                    .iter()
+                    .find(|&&(name, _, _)| name == kind)
+                    .map_or(0.0, |&(_, min, step)| {
+                        round(base * (min + roll * step) * self.damage_multiplier)
+                    })
+            })
         })
     }
 
@@ -178,6 +197,9 @@ impl BossSkill {
             enemy_db.add_mod(
                 Mod::number(name, ModType::Base, amount).with_source("BossSkillAdditionalData"),
             );
+        }
+        for &name in self.bypass_flags {
+            enemy_db.add_mod(Mod::flag(name).with_source("BossSkillAdditionalData"));
         }
         if config.text("presetBossSkills") == Some("Atziri Flameblast")
             && matches!(
@@ -205,4 +227,29 @@ pub(super) fn setup(
         skill.add_mods(db, enemy_db, config);
     }
     Enemy::from_config_with_constants(config, level, constants, preset.as_ref())
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::BuildDocument;
+
+    use super::{BossSkill, Config};
+
+    #[test]
+    fn damage_keeps_saved_placeholders_without_the_monster_damage_table()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build level="90" className="Witch"/><Config><ConfigSet id="1">
+            <Input name="presetBossSkills" string="Eater Beam"/>
+            <Placeholder name="enemyLightningDamage" number="5000"/>
+            </ConfigSet></Config></PathOfBuilding>"#,
+        )?;
+        let config = Config::from_document(&doc);
+        let skill = BossSkill::from_config(&config).ok_or("missing preset")?;
+        // The saved placeholder wins only when the table is missing; 70% roll gives 2920.
+        assert_eq!(skill.damage(&config, None), [0.0, 5000.0, 0.0, 0.0, 0.0]);
+        let [_, lightning, ..] = skill.damage(&config, Some(100.0));
+        assert!((lightning - 2920.0).abs() < f64::EPSILON);
+        Ok(())
+    }
 }

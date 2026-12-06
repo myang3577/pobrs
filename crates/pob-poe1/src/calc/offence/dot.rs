@@ -334,6 +334,7 @@ fn ignite_duration(env: &Env<'_>, db: &dyn ModStore, dot_cfg: &EvalConfig, rate_
         )
         .max(0.0)
         / rate_mod
+        * super::timing::debuff_duration_mult(env, dot_cfg)
 }
 
 fn record_ignite_burning_ground(

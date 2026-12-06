@@ -294,11 +294,19 @@ fn compute_incoming_hits(
     (total_enemy_in, taken_hits, info)
 }
 
-fn ehp_mitigation_factors(cat: &str, out: &Poe1CalcOutput) -> (f64, f64, f64) {
-    let block_chance = match cat {
-        "Melee" | "Untyped" => out.stat("EffectiveBlockChance") / 100.0,
-        "Average" => out.stat("EffectiveAverageBlockChance") / 100.0,
-        _ => out.stat(&format!("Effective{cat}BlockChance")) / 100.0,
+fn ehp_mitigation_factors(
+    cat: &str,
+    cannot_be_blocked: bool,
+    out: &Poe1CalcOutput,
+) -> (f64, f64, f64) {
+    let block_chance = if cannot_be_blocked {
+        0.0
+    } else {
+        match cat {
+            "Melee" | "Untyped" => out.stat("EffectiveBlockChance") / 100.0,
+            "Average" => out.stat("EffectiveAverageBlockChance") / 100.0,
+            _ => out.stat(&format!("Effective{cat}BlockChance")) / 100.0,
+        }
     };
     let block_effect = 1.0 - block_chance * (out.stat("BlockEffect") / 100.0);
     let mut suppress_chance = match cat {
@@ -393,7 +401,8 @@ fn compute_ehp(
     let track_recoup = out.stat("anyRecoup") > 0.0;
     let track_loss = spec.prevented_total > 0.0;
     let num_damaging = number_of_hits_to_die(taken_hits, spec, track_loss).num_hits;
-    let factors = ehp_mitigation_factors(cat, out);
+    let cannot_be_blocked = env.enemy_db.flag(&["CannotBeBlocked"], &cfg());
+    let factors = ehp_mitigation_factors(cat, cannot_be_blocked, out);
     let (mitigated, dmg_chance) = apply_ehp_avoidance(env, out, taken_hits, factors);
     let limit_mit = track_recoup || track_loss;
     let mit_drain = ((dmg_chance - 100.0).abs() > f64::EPSILON || limit_mit)
