@@ -108,9 +108,21 @@ impl Parser<'_> {
 
     fn spec_variant(&mut self, name: &str, value: &str) -> bool {
         let item = &mut self.item;
+        if let Some(slot) = alt_variant_slot(name, "Has Alt Variant") {
+            item.has_alt_variant[slot] = true;
+            return true;
+        }
         if let Some(slot) = alt_variant_slot(name, "Alt Variant") {
             item.has_alt_variant[slot] = true;
-            item.selected_variant_alt[slot] = spec_to_u32(value);
+            if let Some(id) = spec_to_u32(value) {
+                item.selected_variant_alt[slot] = Some(id);
+            }
+            return true;
+        }
+        if let Some(slot) = alt_variant_slot(name, "Selected Alt Variant") {
+            if let Some(id) = spec_to_u32(value) {
+                item.selected_variant_alt[slot] = Some(id);
+            }
             return true;
         }
         match name {
@@ -119,11 +131,6 @@ impl Parser<'_> {
                 item.variant_selection.uses_variant_groups = true;
             }
             "Variant" => item.variant_list.push(variant_name(value)),
-            "Has Alt Variant" => item.has_alt_variant[0] = true,
-            "Has Alt Variant Two" => item.has_alt_variant[1] = true,
-            "Has Alt Variant Three" => item.has_alt_variant[2] = true,
-            "Has Alt Variant Four" => item.has_alt_variant[3] = true,
-            "Has Alt Variant Five" => item.has_alt_variant[4] = true,
             "Selected Version" => {
                 item.variant_selection.selected_version = spec_to_u32(value);
                 item.variant_selection.uses_variant_groups = true;
@@ -137,20 +144,10 @@ impl Parser<'_> {
                 }
             }
             "Selected Variant" => item.selected_variant = spec_to_u32(value),
-            "Selected Alt Variant" => item.selected_variant_alt[0] = spec_to_u32(value),
-            "Selected Alt Variant Two" => item.selected_variant_alt[1] = spec_to_u32(value),
-            "Selected Alt Variant Three" => item.selected_variant_alt[2] = spec_to_u32(value),
-            "Selected Alt Variant Four" => item.selected_variant_alt[3] = spec_to_u32(value),
-            "Selected Alt Variant Five" => item.selected_variant_alt[4] = spec_to_u32(value),
             "Allow Duplicate Variants" => item.allow_duplicate_variants = value == "true",
             // Old Watcher's Eye builds wrote a second line that must be skipped.
             "Has Variants" | "Selected Variants" => self.pos += 1,
-            _ => {
-                let Some(slot) = alt_variant_slot(name, "Selected Alt Variant") else {
-                    return false;
-                };
-                item.selected_variant_alt[slot] = spec_to_u32(value);
-            }
+            _ => return false,
         }
         true
     }
@@ -350,10 +347,10 @@ fn parse_affix(value: &str) -> ItemAffix {
 pub(super) fn alt_variant_slot(name: &str, prefix: &str) -> Option<usize> {
     match name.strip_prefix(prefix)? {
         "" => Some(0),
-        " 2" => Some(1),
-        " 3" => Some(2),
-        " 4" => Some(3),
-        " 5" => Some(4),
+        " 2" | " Two" => Some(1),
+        " 3" | " Three" => Some(2),
+        " 4" | " Four" => Some(3),
+        " 5" | " Five" => Some(4),
         _ => None,
     }
 }

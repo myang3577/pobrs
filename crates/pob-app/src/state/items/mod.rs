@@ -1,5 +1,7 @@
 //! Item slot, flask, preview, and item pool edits of the active build.
 
+#[cfg(test)]
+mod alt_variant_tests;
 mod control_rewrite;
 mod controls;
 #[cfg(test)]

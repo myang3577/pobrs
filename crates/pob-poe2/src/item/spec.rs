@@ -7,7 +7,8 @@
 #[must_use]
 pub fn parse_spec(line: &str) -> Option<(&str, &str)> {
     if let Some((name, value)) = line.split_once(':')
-        && ["Alt Variant", "Selected Alt Variant"]
+        && !value.trim().is_empty()
+        && ["Has Alt Variant", "Alt Variant", "Selected Alt Variant"]
             .iter()
             .any(|prefix| {
                 name.strip_prefix(prefix)

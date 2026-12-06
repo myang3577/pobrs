@@ -84,7 +84,9 @@ pub(super) fn rewrite_alt_selection(item: &mut RawItem, slot: VariantSlot, id: u
             else {
                 return;
             };
-            *attr = Some(id);
+            if !group {
+                *attr = Some(id);
+            }
             (key, "Variant:", number)
         }
         VariantSlot::Primary => return,
@@ -134,11 +136,17 @@ fn selector_key<'a>(line: &'a str, key: &str, number: u8, group: bool) -> Option
 
 fn alt_alias(name: &str, number: u8) -> bool {
     match number {
-        0 => false,
         1 => name == "Alt Variant",
-        _ => ["Alt Variant ", "Selected Alt Variant "]
-            .iter()
-            .any(|prefix| name.strip_prefix(prefix).and_then(|n| n.parse().ok()) == Some(number)),
+        2..=5 => {
+            let word = ["Two", "Three", "Four", "Five"][usize::from(number - 2)];
+            ["Alt Variant ", "Selected Alt Variant "]
+                .iter()
+                .any(|prefix| {
+                    name.strip_prefix(prefix)
+                        .is_some_and(|suffix| suffix == word || suffix.parse() == Ok(number))
+                })
+        }
+        _ => false,
     }
 }
 

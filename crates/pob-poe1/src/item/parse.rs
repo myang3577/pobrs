@@ -277,14 +277,16 @@ impl<'a> Parser<'a> {
             self.advance_section(&line);
         }
         let spec = split_spec(&line);
+        let mut is_implicit_count = false;
         if let Some((name, value)) = &spec {
             self.handle_spec(name, value);
+            is_implicit_count = name == "Implicit\u{73}";
         }
         if line == "Prefixes:" {
             self.found_explicit = true;
             self.stage = Stage::Explicit;
         }
-        if spec.is_none() || self.found_explicit || self.found_implicit {
+        if !is_implicit_count && (spec.is_none() || self.found_explicit || self.found_implicit) {
             self.handle_mod_line(&line);
         }
     }
@@ -300,7 +302,13 @@ impl<'a> Parser<'a> {
                     self.stage = Stage::FindExplicit;
                 }
             }
-            Stage::Explicit => self.stage = Stage::Done,
+            Stage::Explicit => {
+                if self.found_explicit {
+                    self.stage = Stage::Done;
+                } else {
+                    self.found_explicit = true;
+                }
+            }
             Stage::FindImplicit
                 if self.item.item_level.is_some()
                     && !line.contains(" (implicit)")
@@ -385,7 +393,8 @@ fn has_named_modifier(header: &Header) -> bool {
 /// Splits `Name: value` property lines (`^([%a %(%)]+:?): (.+)$` or `^(Requires %a+) (.+)$`).
 pub(super) fn split_spec(line: &str) -> Option<(String, String)> {
     if let Some((name, value)) = line.split_once(':')
-        && ["Alt Variant", "Selected Alt Variant"]
+        && !value.trim().is_empty()
+        && ["Has Alt Variant", "Alt Variant", "Selected Alt Variant"]
             .into_iter()
             .any(|prefix| super::spec::alt_variant_slot(name, prefix).is_some())
     {

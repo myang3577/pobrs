@@ -2,6 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -128,7 +129,11 @@ fn resolve_anoint<'a>(
     let Some(tree) = tree else { return Ok(notable) };
     tree.nodes
         .iter()
-        .find(|node| node.kind == NodeKind::Notable && node.name.eq_ignore_ascii_case(notable))
+        .find(|node| {
+            node.kind == NodeKind::Notable
+                && node.ascendancy_name.is_none()
+                && node.name.eq_ignore_ascii_case(notable)
+        })
         .map(|node| node.name.as_str())
         .ok_or_else(|| invalid(format!("unknown notable '{notable}'")))
 }
@@ -154,11 +159,12 @@ fn apply_patch(
     game: Game,
     editor: &mut CraftText,
     patch: &ItemCraftPatch,
+    data: Option<&GameDataBundle>,
     tree: Option<&PassiveTreeData>,
 ) -> Result<(), AppError> {
     validate_game(game, patch)?;
     editor.edit_identity(patch)?;
-    editor.edit_properties(game, patch)?;
+    editor.edit_properties(game, patch, data)?;
     let anoint = patch
         .anoint
         .as_ref()
@@ -194,7 +200,7 @@ impl AppState {
             let game = doc.game;
             let data = state.bundle(game).map(|bundle| &bundle.data);
             let mut editor = CraftText::new(game, raw, data);
-            apply_patch(game, &mut editor, &patch, state.active_tree())?;
+            apply_patch(game, &mut editor, &patch, data, state.active_tree())?;
             let updated = editor.finish(game, raw, data);
             let changed_base = patch.base_name.is_some();
             let unsocket = changed_base && !is_jewel_text(&updated.text);

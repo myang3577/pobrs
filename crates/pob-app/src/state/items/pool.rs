@@ -76,6 +76,9 @@ pub(super) fn slot_accepts_unique(game: Game, slot: &str, item: &UniqueItemDef) 
         }
         "Ring 1" | "Ring 2" | "Ring 3" => item_type == "Ring",
         "Graft 1" | "Graft 2" => item_type == "Graft",
+        "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2" if game == Game::Poe2 => {
+            item_type == "Transcendent Limb"
+        }
         "Flask 1" | "Flask 2" if game == Game::Poe2 => {
             item_type == "Flask"
                 && item.base_name.ends_with(if slot == "Flask 1" {

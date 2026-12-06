@@ -121,9 +121,11 @@ impl<'a> Parser<'a, '_> {
             return;
         };
         self.pos += 1;
+        let unidentified = self.lines.contains(&"Unidentified");
         self.item.base_name = match self.item.rarity {
             Rarity::Normal => Some(name.clone()),
             Rarity::Magic => None,
+            _ if unidentified => Some(name.clone()),
             _ => self.take_base_line(),
         };
         self.item.name = name;
@@ -199,7 +201,7 @@ impl<'a> Parser<'a, '_> {
                 self.stage.on_separator();
                 true
             }
-            "Requirements:" => true,
+            "Requirements:" | "Unidentified" => true,
             _ => return false,
         };
         true
@@ -248,7 +250,7 @@ impl<'a> Parser<'a, '_> {
                 item.states.insert(ItemState::Crafted);
             }
             IMPLICIT_COUNT_SPEC => {
-                self.stage.on_explicit_marker();
+                self.stage.on_implicit_count();
                 self.implicit_count = Some(spec_number(value).map_or(0, to_usize));
             }
             "Prefix" => item.prefixes.push(parse_affix(value)),
@@ -325,9 +327,13 @@ impl<'a> Parser<'a, '_> {
             item.has_alt_variant[i] = true;
         } else if let Some(i) = alt_index("Alt Variant") {
             item.has_alt_variant[i] = true;
-            item.selected_variant_alt[i] = spec_number(value).map(to_u32);
+            if let Some(id) = spec_number(value).map(to_u32) {
+                item.selected_variant_alt[i] = Some(id);
+            }
         } else if let Some(i) = alt_index("Selected Alt Variant") {
-            item.selected_variant_alt[i] = spec_number(value).map(to_u32);
+            if let Some(id) = spec_number(value).map(to_u32) {
+                item.selected_variant_alt[i] = Some(id);
+            }
         } else {
             return false;
         }

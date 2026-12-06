@@ -33,9 +33,25 @@ fn craft_build(game: Game, text: &str) -> Result<AppState, Box<dyn std::error::E
              "out_edges": [], "in_edges": [], "grant_passive_points": 0},
             {"id": 15, "name": "Heavy Buffer", "kind": "notable", "stats": ["+100 to maximum Life"],
              "out_edges": [], "in_edges": [], "grant_passive_points": 0},
+            {"id": 16, "name": "Unstoppable", "kind": "notable", "ascendancy_name": "Juggernaut",
+             "stats": ["+50 to maximum Life"], "out_edges": [], "in_edges": [],
+             "grant_passive_points": 0},
         ],
     }))?);
     Ok(state)
+}
+
+fn apply(state: &mut AppState, edit: impl FnOnce(&mut ItemCraftPatch)) -> Result<(), AppError> {
+    let mut patch = ItemCraftPatch::default();
+    edit(&mut patch);
+    state.update_item_craft(1, patch)
+}
+
+fn load_bases(state: &mut AppState, bases: serde_json::Value) -> TestResult {
+    let mut bundle = state.bundle(Game::Poe1).cloned().ok_or("missing bundle")?;
+    bundle.data.bases = serde_json::from_value(bases)?;
+    state.load_bundle(bundle);
+    Ok(())
 }
 
 fn tag(tag: &str, text: &str) -> TaggedModLine {
@@ -314,29 +330,191 @@ fn craft_removal_indexes_match_metadata_with_loaded_flask_bases() -> TestResult 
         Game::Poe1,
         "Rarity: MAGIC\nGranite Flask\nImplicits: 0\n+1500 to Armour\n+5 to Strength",
     )?;
-    let mut bundle = state.bundle(Game::Poe1).cloned().ok_or("missing bundle")?;
-    bundle.data.bases = serde_json::from_value(json!([{
-        "name": "Granite Flask", "item_type": "Flask", "req_level": 1,
-        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["flask"],
-        "flask": {"life": 0, "mana": 0, "duration": 5, "charges_used": 1, "charges_max": 5,
-                  "buff": ["+1500 to Armour"]}
-    }]))?;
-    state.load_bundle(bundle);
+    load_bases(
+        &mut state,
+        json!([{
+            "name": "Granite Flask", "item_type": "Flask", "req_level": 1,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["flask"],
+            "flask": {"life": 0, "mana": 0, "duration": 5, "charges_used": 1, "charges_max": 5,
+                      "buff": ["+1500 to Armour"]}
+        }]),
+    )?;
     let metadata = item_craft_state(Game::Poe1, raw(&state)?);
     let index = metadata
         .mods
         .iter()
         .position(|line| line.text == "+5 to Strength")
         .ok_or("missing strength line")?;
-    state.update_item_craft(
-        1,
-        ItemCraftPatch {
-            remove_mod_index: Some(index),
-            ..ItemCraftPatch::default()
-        },
-    )?;
+    apply(&mut state, |p| p.remove_mod_index = Some(index))?;
     let text = &raw(&state)?.text;
     assert!(text.contains("+1500 to Armour"));
     assert!(!text.contains("+5 to Strength"));
+    Ok(())
+}
+
+#[test]
+fn poe1_ingame_copied_item_keeps_implicits_header_before_separator() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nIron Beads\nGold Amulet\nItem Level: 60\n--------\n+30 to maximum Life",
+    )?;
+    apply(&mut state, |p| {
+        p.anoint = Some(Some("Heavy Buffer".into()));
+        p.add_mod = Some(tag("explicit", "+15 to Strength"));
+    })?;
+    let updated = raw(&state)?;
+    assert!(
+        updated
+            .text
+            .contains("Item Level: 60\nImplicits: 1\n--------\n")
+    );
+    let parsed = pob_poe1::item::ParsedItem::parse(&updated.text);
+    assert_eq!((parsed.enchants.len(), parsed.explicit_mods.len()), (1, 2));
+    assert!(
+        !parsed
+            .explicit_mods
+            .iter()
+            .any(|m| m.text.contains("Implicits"))
+    );
+    assert_anoint(&state, true)?;
+    let meta = item_craft_state(Game::Poe1, updated);
+    assert_eq!(meta.anoint.as_deref(), Some("Heavy Buffer"));
+    let str_idx = meta
+        .mods
+        .iter()
+        .position(|m| m.text == "+15 to Strength")
+        .ok_or("missing strength mod")?;
+    apply(&mut state, |p| {
+        p.anoint = Some(None);
+        p.remove_mod_index = Some(str_idx);
+    })?;
+    let after = raw(&state)?;
+    assert!(
+        after
+            .text
+            .contains("Item Level: 60\nImplicits: 0\n--------\n")
+    );
+    let parsed_after = pob_poe1::item::ParsedItem::parse(&after.text);
+    assert!(parsed_after.enchants.is_empty() && parsed_after.implicit_mods.is_empty());
+    assert_eq!(parsed_after.explicit_mods.len(), 1);
+    assert_eq!(parsed_after.explicit_mods[0].text, "+30 to maximum Life");
+    Ok(())
+}
+
+#[test]
+fn advanced_copy_keeps_explicit_section_and_drops_orphaned_headers() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nIron Beads\nGold Amulet\nImplicits: 1\n\
+         { Implicit Modifier - Life }\n+20 to maximum Life (implicit)\n\
+         { Prefix Modifier \"Virile\" - Life }\n+75 to maximum Life\n\
+         { Master Crafted Suffix Modifier \"of the Bear\" }\n+15 to Strength (crafted)",
+    )?;
+    apply(&mut state, |p| {
+        p.add_mod = Some(tag("explicit", "+10 to Dexterity"));
+    })?;
+    let parsed = pob_poe1::item::ParsedItem::parse(&raw(&state)?.text);
+    assert_eq!(
+        (parsed.implicit_mods.len(), parsed.explicit_mods.len()),
+        (1, 3)
+    );
+    assert!(raw(&state)?.text.contains("Implicits: 1"));
+
+    let meta = item_craft_state(Game::Poe1, raw(&state)?);
+    let crafted_idx = meta
+        .mods
+        .iter()
+        .position(|m| m.text == "+15 to Strength")
+        .ok_or("missing crafted mod")?;
+    apply(&mut state, |p| p.remove_mod_index = Some(crafted_idx))?;
+    let after = raw(&state)?;
+    assert!(!after.text.contains("Master Crafted"));
+    let dex = pob_poe1::item::ParsedItem::parse(&after.text)
+        .explicit_mods
+        .into_iter()
+        .find(|m| m.text == "+10 to Dexterity")
+        .ok_or("missing dex mod")?;
+    assert!(!dex.tags.crafted);
+    Ok(())
+}
+
+#[test]
+fn catalyst_accepts_jewellery_bases_and_anoint_rejects_ascendancy() -> TestResult {
+    for (game, text) in [
+        (Game::Poe1, "Rarity: RARE\nVise\nStygian Vise\nImplicits: 0"),
+        (Game::Poe2, "Rarity: RARE\nBeads\nGold Amulet\nImplicits: 0"),
+    ] {
+        let mut state = craft_build(game, text)?;
+        assert!(matches!(
+            apply(&mut state, |p| p.anoint = Some(Some("Unstoppable".into()))),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    let mut state = craft_build(Game::Poe1, "Rarity: RARE\nVise\nStygian Vise\nImplicits: 0")?;
+    apply(&mut state, |p| {
+        p.catalyst = Some(Some("Fertile".into()));
+        p.catalyst_quality = Some(20);
+    })?;
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&state)?)
+            .catalyst
+            .as_deref(),
+        Some("Fertile")
+    );
+    load_bases(
+        &mut state,
+        json!([
+            {"name": "Stygian Vise", "item_type": "Belt", "req_level": 1,
+             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["belt"]},
+            {"name": "Plate Vest", "item_type": "Body Armour", "req_level": 1,
+             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["armour"]}
+        ]),
+    )?;
+    apply(&mut state, |p| p.catalyst = Some(Some("Intrinsic".into())))?;
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&state)?)
+            .catalyst
+            .as_deref(),
+        Some("Intrinsic")
+    );
+    assert!(matches!(
+        apply(&mut state, |p| {
+            p.base_name = Some("Plate Vest".into());
+            p.catalyst = Some(Some("Fertile".into()));
+        }),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn unidentified_base_swap_and_synthesised_rarity_downgrade() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut state = craft_build(game, "Rarity: UNIQUE\nLeather Belt\nUnidentified")?;
+        assert!(matches!(
+            apply(&mut state, |p| p.name = Some("Custom".into())),
+            Err(AppError::InvalidInput(_))
+        ));
+        apply(&mut state, |p| p.base_name = Some("Heavy Belt".into()))?;
+        assert_eq!(
+            raw(&state)?.text,
+            "Rarity: UNIQUE\nHeavy Belt\nUnidentified"
+        );
+    }
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nIron Beads\nSynthesised Gold Amulet\nImplicits: 1\n+10 to Strength",
+    )?;
+    load_bases(
+        &mut state,
+        json!([{
+            "name": "Gold Amulet", "item_type": "Amulet", "req_level": 8,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["amulet"]
+        }]),
+    )?;
+    apply(&mut state, |p| p.rarity = Some("NORMAL".into()))?;
+    let downgraded = raw(&state)?;
+    assert!(downgraded.text.contains("Synthesised Item"));
+    assert!(item_craft_state(Game::Poe1, downgraded).synthesised);
     Ok(())
 }

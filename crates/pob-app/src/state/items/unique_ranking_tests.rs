@@ -103,3 +103,21 @@ fn ranking_caps_candidates_by_name_before_evaluating_tied_deltas() -> TestResult
     );
     Ok(())
 }
+
+#[test]
+fn poe2_limb_slot_accepts_transcendent_limb_uniques() -> TestResult {
+    let mut state = state_with(
+        "<PathOfBuilding2><Build level=\"40\" className=\"Sorceress\"/>\
+         <Tree><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
+    )?;
+    let mut bundle = bundle(Game::Poe2)?;
+    bundle.data.uniques = vec![
+        unique("Vaal Arm", "Transcendent Limb", "Gilded Limb", 60),
+        unique("Wrong Ring", "Ring", "Gold Ring", 100),
+    ];
+    state.load_bundle(bundle);
+    let result = state.rank_uniques_for_slot("Arm 1", None, None, ItemRankStat::Life)?;
+    let names: Vec<_> = result.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Vaal Arm"]);
+    Ok(())
+}
