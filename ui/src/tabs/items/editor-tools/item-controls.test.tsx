@@ -346,7 +346,7 @@ const STRUCTURED_CONTROLS = [
   "Roll for +(40-80) to maximum Life",
 ] as const;
 
-function renderPoolEditor(): {
+function renderPoolEditor(handlers: ItemControlHandlers = makeHandlers().handlers): {
   readonly onSave: ReturnType<typeof vi.fn<(itemId: number, rawText: string) => Promise<boolean>>>;
   readonly onClose: ReturnType<typeof vi.fn<() => void>>;
 } {
@@ -358,7 +358,7 @@ function renderPoolEditor(): {
       game="poe2"
       item={POOL_ITEM}
       runesCatalog={SAMPLE_RUNES}
-      controlHandlers={makeHandlers().handlers}
+      controlHandlers={handlers}
       onSave={onSave}
       onClose={onClose}
     />,
@@ -395,6 +395,28 @@ describe(PoolItemEditor, () => {
     fireEvent.change(poolDraft(), { target: { value: CONTROL_ITEM_TEXT } });
     expect(controlsDisabled()).toStrictEqual([false, false, false]);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("locks the raw text while a structured edit is in flight", async () => {
+    const { handlers, handleSetItemVariant } = makeHandlers();
+    const pending: { resolve?: (applied: boolean) => void } = {};
+    handleSetItemVariant.mockReturnValue(
+      // oxlint-disable-next-line promise/avoid-new
+      new Promise<boolean>((resolve) => {
+        pending.resolve = resolve;
+      }),
+    );
+    renderPoolEditor(handlers);
+    fireEvent.change(screen.getByLabelText("Primary item variant"), { target: { value: "2" } });
+    expect(handleSetItemVariant).toHaveBeenCalledExactlyOnceWith(7, 2);
+    expect(poolDraft().disabled).toBe(true);
+    expect(controlsDisabled()).toStrictEqual([true, true, true]);
+    await act(async () => {
+      pending.resolve?.(false);
+      await Promise.resolve();
+    });
+    expect(poolDraft().disabled).toBe(false);
+    expect(controlsDisabled()).toStrictEqual([false, false, false]);
   });
 
   it("saves the draft and closes the editor", async () => {

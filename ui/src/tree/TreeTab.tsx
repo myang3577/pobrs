@@ -23,7 +23,10 @@ const NO_JEWELS: readonly JewelItemView[] = [];
 
 interface TreeTabProps extends Omit<TreeCanvasProps, "annotations" | "tree" | "jewelRadii"> {
   readonly tree: TreeGraphView | undefined;
-  /** Item and jewel annotations of the active tree. Absent or empty without game data. */
+  /**
+   * Item and jewel annotations of the active tree. Absent when the engine did not evaluate the
+   * build: the jewel rings then come from the jewel text.
+   */
   readonly treeAnnotations?: PassiveTreeAnnotations | undefined;
   /** Positioned cluster jewel nodes and edges for the active `PoE` 1 build. */
   readonly clusterGraph?: ClusterGraphView | undefined;

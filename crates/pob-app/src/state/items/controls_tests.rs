@@ -396,3 +396,39 @@ fn evaluate_carries_poe2_group_spirit_reservations_and_none_for_poe1() -> TestRe
     assert!(!spirit[1].active);
     Ok(())
 }
+
+/// The two-rune robe with explicit `Rune:` lines, which need no game data to read.
+fn poe2_explicit_runes_xml() -> String {
+    POE2_TWO_INFERRED_RUNES_XML.replace(
+        "Implicits: 2",
+        "Rune: Desert Rune\nRune: Storm Rune\nImplicits: 2",
+    )
+}
+
+#[test]
+fn clearing_an_explicit_rune_without_game_data_keeps_other_runes() -> TestResult {
+    let mut state = AppState::new();
+    state.import_build(&poe2_explicit_runes_xml())?;
+
+    state.set_item_rune(1, 0, None)?;
+    let item = &state.active_build().ok_or("missing")?.items[0];
+    assert!(item.text.contains("Rune: None"), "{}", item.text);
+    let meta = item_controls_meta(Game::Poe2, item, None);
+    assert_eq!(meta.runes, vec![None, Some("Storm Rune".to_owned())]);
+    Ok(())
+}
+
+#[test]
+fn setting_a_named_rune_without_game_data_is_rejected() -> TestResult {
+    let mut state = AppState::new();
+    state.import_build(&poe2_explicit_runes_xml())?;
+    let before = state.active_build().ok_or("missing")?.items[0].text.clone();
+
+    let result = state.set_item_rune(1, 0, Some("Storm Rune".to_owned()));
+    assert!(
+        matches!(result, Err(AppError::BundleNotLoaded(Game::Poe2))),
+        "{result:?}"
+    );
+    assert_eq!(state.active_build().ok_or("missing")?.items[0].text, before);
+    Ok(())
+}

@@ -49,4 +49,21 @@ describe("tree annotation validation", () => {
     expect(() => parse({ ...ANNOTATIONS, jewel_radii: [radius] })).toThrow("outer_radius");
     expect(() => parse({ ...ANNOTATIONS, jewel_radii: "none" })).toThrow("jewel_radii");
   });
+
+  it.each([
+    ["a negative inner radius", -1, 960],
+    ["a zero outer radius", 0, 0],
+    ["a negative outer radius", 0, -960],
+    ["an inner radius past the outer radius", 1680, 1320],
+  ])("rejects a jewel ring with %s", (_label, inner, outer) => {
+    const radius = { ...ANNOTATIONS.jewel_radii[0], inner_radius: inner, outer_radius: outer };
+    expect(() => parse({ ...ANNOTATIONS, jewel_radii: [radius] })).toThrow(
+      "tree_annotations.jewel_radii[0]",
+    );
+  });
+
+  it("reads a jewel ring that does not start at the socket", () => {
+    const radius = { ...ANNOTATIONS.jewel_radii[0], inner_radius: 1320, outer_radius: 1680 };
+    expect(parse({ ...ANNOTATIONS, jewel_radii: [radius] }).jewel_radii).toStrictEqual([radius]);
+  });
 });

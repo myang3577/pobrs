@@ -74,6 +74,22 @@ describe("tree tooltip annotations", () => {
     expect(text).not.toContain("Granted by");
   });
 
+  it("shows None for a replacement without stats", () => {
+    // Elegant Hubris turns small passives into Price of Glory, which has no stats.
+    renderTimeless({
+      ...TIMELESS_CHANGE,
+      display_name: "Price of Glory",
+      jewel_name: "Elegant Hubris",
+      stats: [],
+    });
+    expect(screen.getByRole("tooltip").textContent).toContain("Replaced stats:None");
+  });
+
+  it("shows duplicate stat lines once each", () => {
+    renderTimeless({ ...TIMELESS_CHANGE, stats: ["+5", "+5"] });
+    expect(screen.getAllByText("+5").map((row) => row.textContent)).toStrictEqual(["+5", "+5"]);
+  });
+
   it("shows added stats without a new name", () => {
     renderTimeless({
       ...TIMELESS_CHANGE,

@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
 
 // Props carry readonly control metadata and rune catalogs.
 
@@ -46,20 +46,37 @@ function PoolItemEditor({
   const savingRef = useRef(false);
   const unchanged = draft.trim() === item.raw.trim();
 
-  async function save(text: string): Promise<void> {
+  /** Runs one edit at a time. The raw text and the structured controls wait while it runs. */
+  async function exclusive(edit: () => Promise<boolean>): Promise<boolean> {
     if (savingRef.current) {
-      return;
+      return false;
     }
     savingRef.current = true;
     setSaving(true);
     try {
-      if (await onSave(item.id, text)) {
-        onClose();
-      }
+      return await edit();
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
+  }
+
+  async function save(text: string): Promise<void> {
+    if (await exclusive(async () => onSave(item.id, text))) {
+      onClose();
+    }
+  }
+
+  // A structured edit refreshes the item text, which would discard raw text typed meanwhile.
+  function structured<Args extends readonly unknown[]>(
+    edit: (...args: Args) => Promise<boolean>,
+  ): (...args: Args) => Promise<boolean> {
+    return async (...args) => {
+      if (!unchanged) {
+        return false;
+      }
+      return exclusive(async () => edit(...args));
+    };
   }
 
   return (
@@ -73,7 +90,11 @@ function PoolItemEditor({
             runesCatalog={runesCatalog}
             disabled={saving}
             lockedReason={lockedReasonOf(unchanged)}
-            handlers={controlHandlers}
+            handlers={{
+              handleSetItemModRange: structured(controlHandlers.handleSetItemModRange),
+              handleSetItemRune: structured(controlHandlers.handleSetItemRune),
+              handleSetItemVariant: structured(controlHandlers.handleSetItemVariant),
+            }}
           />
         )}
         <RawItemEditForm
