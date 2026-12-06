@@ -58,16 +58,26 @@ fn first_skill(caps: &Captures) -> Option<&str> {
         .filter(|s| !s.is_empty())
 }
 
+/// Words that occur in attack modifier clauses but in no skill name, such as
+/// `Attacks have 25% chance to Maim on Hit`.
+const NON_SKILL_WORDS: [&str; 10] = [
+    "chance", "deal", "gain", "grant", "grants", "has", "have", "inflict", "this", "with",
+];
+
+/// Upstream `triggerExtraSkill` accepts only known skill names (`ModParser.lua:2078`). The
+/// parser has no skill list, so it rejects captures that cannot be a skill name.
+fn is_skill_name(name: &str) -> bool {
+    !name.contains(|c: char| c.is_ascii_digit() || c == '%')
+        && !name
+            .split_whitespace()
+            .any(|word| NON_SKILL_WORDS.contains(&word))
+}
+
 /// Triggered/curse-on-hit skills that cannot be supported (`ModParser.lua:3437-3474`).
 fn no_supports_extra_skill(caps: &Captures) -> Vec<Mod> {
     // `Trigger Level N <Skill> on ...` accepts supports (`ModParser.lua:3404-3429`).
     first_skill(caps)
-        .filter(|name| {
-            !name.starts_with("level ")
-                && !name.starts_with("with ")
-                && !name.starts_with("this weapon")
-                && !name.contains(" inflict ")
-        })
+        .filter(|name| is_skill_name(name))
         .map_or_default(|name| vec![no_supports_skill_mod(name)])
 }
 

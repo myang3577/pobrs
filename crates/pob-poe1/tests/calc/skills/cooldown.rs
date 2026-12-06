@@ -2,7 +2,9 @@
 
 use serde_json::{Value, json};
 
-use crate::{Node, Spec, TestResult, data, run_with_constants};
+use pob_poe1::calc::Poe1CalcOutput;
+
+use crate::{Gear, Node, Spec, TestResult, data, run_with_constants};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, check_near, eval_bundle, group, rusted_sword, with_skills,
@@ -134,12 +136,19 @@ fn cooldown_rounds_overrides_and_skips_rounding_for_multi_use() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn frozen_sweep_uses_legion_cooldown_and_stored_uses() -> TestResult {
+/// Frozen Sweep (part 2) and Frozen Legion in socket groups of `slot`, with a sword in that slot.
+/// `legion_flag` is a flag that the Frozen Legion gem grants itself.
+fn frozen_sweep(
+    slot: &'static str,
+    second_weapon_set: bool,
+    legion_flag: &str,
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let mut sweep = SkillSpec::spell("FrozenSweep", "sweep_stat", [1.0, 1.0], "ColdMax");
     sweep.types = &["Attack", "Melee", "Cold", "NonRepeatable"];
-    let mut legion = SkillSpec::spell("FrozenLegion", "legion_stat", [1.0, 1.0], "Dummy");
+    let mut legion = SkillSpec::spell("FrozenLegion", "legion_stat", [1.0, 1.0], legion_flag);
     legion.types = &["Spell", "Cooldown"];
+    legion.mod_type = "FLAG";
+    legion.mod_val = json!(true);
     let mut bundle = with_skills(&[sweep, legion])?;
     let sweep = bundle
         .skills
@@ -157,29 +166,47 @@ fn frozen_sweep_uses_legion_cooldown_and_stored_uses() -> TestResult {
         .ok_or("missing weapon")?;
     "One Handed Axe".clone_into(&mut base.item_type);
 
-    let sweep = group(&["FrozenSweep"]).replace("count=\"1\"", "count=\"1\" skillPart=\"2\"");
-    let groups = format!("{sweep}{}", group(&["FrozenLegion"]));
+    let in_slot = |id: &str| group(&[id]).replace("slot=\"\"", &format!("slot=\"{slot}\""));
+    let sweep = in_slot("FrozenSweep").replace("count=\"1\"", "count=\"1\" skillPart=\"2\"");
+    let groups = format!("{sweep}{}", in_slot("FrozenLegion"));
     let warcry = Node(
         2,
         "Infinite Power",
         "notable",
         &["Warcries have infinite Power"],
     );
-    let out = eval_bundle(
+    let [sword] = rusted_sword();
+    eval_bundle(
         &Spec {
-            gear: &rusted_sword(),
+            gear: &[Gear { slot, ..sword }],
             nodes: &[2],
             groups: &groups,
+            second_weapon_set,
             ..Spec::default()
         },
         &[START_NODE, warcry],
         &bundle,
         true,
-    )?;
+    )
+}
+
+#[test]
+fn frozen_sweep_uses_legion_cooldown_and_stored_uses() -> TestResult {
     let cooldown = (0.6_f64 / 0.033).ceil() * 0.033;
-    check_near(out.stat("HitTime"), cooldown);
-    check_near(out.stat("HitSpeed"), 1.0 / cooldown);
-    assert_eq!(out.stat("AverageBurstHits"), 6.0);
-    assert_eq!(out.stat("WarcryPower"), 999_999.0);
+    for (slot, second_weapon_set) in [("Weapon 1", false), ("Weapon 1 Swap", true)] {
+        let out = frozen_sweep(slot, second_weapon_set, "Dummy")?;
+        check_near(out.stat("HitTime"), cooldown);
+        check_near(out.stat("HitSpeed"), 1.0 / cooldown);
+        assert_eq!(out.stat("AverageBurstHits"), 6.0, "{slot}");
+        assert_eq!(out.stat("WarcryPower"), 999_999.0);
+    }
+    Ok(())
+}
+
+#[test]
+fn frozen_sweep_ignores_a_disabled_legion() -> TestResult {
+    let out = frozen_sweep("Weapon 1", false, "DisableSkill")?;
+    assert_ne!(out.stat("AverageBurstHits"), 6.0);
+    assert!(!out.stats.contains_key("HitTime"));
     Ok(())
 }

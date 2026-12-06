@@ -226,10 +226,8 @@ pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
                 base * modifier(&env.db, &cfg, &resist).max(0.0)
             })
             .trunc();
-        out.set(
-            &format!("{element}Resist"),
-            total.min(max).max(RESIST_FLOOR),
-        );
+        let resist_final = total.min(max).max(RESIST_FLOOR);
+        out.set(&format!("{element}Resist"), resist_final);
         resist_over_time(env, element, total, max, out);
         totem_resist(env, element, out);
         out.set(&format!("{element}ResistTotal"), total);
@@ -242,16 +240,15 @@ pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             .set_stat(&format!("{element}ResistOverCap"), (total - max).max(0.0));
         out.set(
             &format!("{element}ResistOver75"),
-            (total.min(max) - 75.0).max(0.0),
+            (resist_final - 75.0).max(0.0),
         );
         out.set(&format!("{element}ResistMax"), max);
         let missing = format!("Missing{element}Resist");
-        let value = (max - total.min(max)).max(0.0);
+        let value = (max - resist_final).max(0.0);
         out.set(&missing, value);
         env.db.state.set_stat(&missing, value);
-        env.db.state.set_stat(
-            &format!("{element}Resist"),
-            out.stat(&format!("{element}Resist")),
-        );
+        env.db
+            .state
+            .set_stat(&format!("{element}Resist"), resist_final);
     }
 }

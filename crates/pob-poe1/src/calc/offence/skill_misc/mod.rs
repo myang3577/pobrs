@@ -1,31 +1,18 @@
 //! Skill outputs without a hit calculation: burst, warcry, impale and totem durations,
 //! projectile/chain/pierce/fork/split counts, melee range, aura/reservation mods, and limits.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
-use super::timing;
 use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-fn eligible_pact(skill: &MainSkill<'_>, pact: &str) -> bool {
-    if !skill.has_type("Spell") || skill.has_type("Brand") || skill.has_type("Vaal") {
-        return false;
-    }
-    match pact {
-        "PactOfLycia" => {
-            skill.has_type("Channel") && !skill.is_ground_skill() && !skill.has_type("Triggered")
-        }
-        "PactOfBeidat" => {
-            !skill.has_type("Channel")
-                && (skill.is_projectile() || skill.has_type("Cascadable") || is_chaining(skill))
-        }
-        _ => false,
-    }
-}
+mod pacts;
+
+pub(super) use pacts::apply_pacts;
 
 fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
@@ -38,72 +25,7 @@ fn enabled_skills<'a, 'e>(
         .flat_map(move |group| MainSkill::resolve_group_all(env, group))
 }
 
-/// Empowers eligible spells with an enabled pact (`CalcOffence.lua`).
-pub(super) fn apply_pacts(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &mut ModDB<'_>,
-    out: &mut Poe1CalcOutput,
-) {
-    for (id, key) in [("PactOfLycia", "Lycia"), ("PactOfBeidat", "Beidat")] {
-        if eligible_pact(skill, id)
-            && let Some((pact, _)) = enabled_skills(env).find(|(pact, _)| pact.skill.id == id)
-        {
-            apply_pact(env, skill, &pact, key, db, out);
-        }
-    }
-}
-
-fn apply_pact(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    pact: &MainSkill<'_>,
-    key: &str,
-    db: &mut ModDB<'_>,
-    out: &mut Poe1CalcOutput,
-) {
-    let pact_db = pact.mod_db(env);
-    let cfg = pact.config();
-    let Some(cooldown) = timing::calc_cooldown(pact, &pact_db, &cfg) else {
-        return;
-    };
-    let cast_rate =
-        modifier(&pact_db, &cfg, &["Speed"]) * out.stat("ActionSpeedMod") / pact.base_time(env);
-    let cast_time = 1.0 / cast_rate.min(SERVER_TICK_RATE);
-    let count = pact_db.sum(ModType::Base, &[&format!("{key}EmpoweredSpells")], &cfg);
-    let stored = stored_cooldown_uses(pact, &pact_db, &cfg);
-    let use_rate = out.stat("Speed") / out.stat("Repeats");
-    let uptime = if use_rate == 0.0 {
-        1.0
-    } else {
-        ((count / use_rate / (cooldown + cast_time)).min(1.0) * stored).min(1.0)
-    };
-    let effect = if env.config.text("pactMode") == Some("MAX") {
-        1.0
-    } else {
-        uptime
-    };
-    out.set_flag("CreatePactOffensiveCalcSection", true);
-    out.set_flag(&format!("PactOf{key}Calculated"), true);
-    out.set(&format!("PactOf{key}Cooldown"), cooldown);
-    out.set(&format!("PactOf{key}CastTime"), cast_time);
-    out.set(&format!("{key}EmpoweredCount"), count);
-    out.set(&format!("{key}UpTimeRatio"), uptime * 100.0);
-    let values = pact_db.list(&[&format!("{key}PactDamage")], &cfg);
-    if let Some(ModValue::ListEntry(entry)) = values.first()
-        && let Some(ModValue::Text(json)) = entry.get("mod")
-        && let Ok(mut damage) = serde_json::from_str::<Mod>(json)
-        && let ModValue::Number(value) = &mut damage.value
-    {
-        *value *= effect;
-        db.add_mod(damage.with_source(&pact.skill.name));
-    }
-    if key == "Beidat" && skill.has_type("Cascadable") {
-        let cascades = pact_db.sum(ModType::Base, &["BeidatAdditionalCascades"], &cfg);
-        out.set("BeidatAdditionalCascades", cascades * effect);
-    }
-}
-
+/// Stored uses of a cooldown skill, including `AdditionalCooldownUses`.
 pub(super) fn stored_cooldown_uses(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
@@ -198,7 +120,7 @@ fn proj_delta(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
 }
 
 /// `skillFlags.chaining`: chaining skills and projectile skills.
-fn is_chaining(skill: &MainSkill<'_>) -> bool {
+pub(super) fn is_chaining(skill: &MainSkill<'_>) -> bool {
     skill.has_type("Chains") || skill.is_projectile()
 }
 
@@ -231,9 +153,11 @@ fn calc_chaining(
             .insert("ChainMaxString".to_owned(), "Cannot chain".to_owned());
         return;
     };
+    let chain = chain_max.min(db.sum(ModType::Base, &["ChainCount"], cfg));
+    // Pact of Beidat adds chains after `Chain` is capped (`CalcOffence.lua:2979`).
+    let chain_max = chain_max + out.stat("BeidatAdditionalBeamChains");
     out.set("ChainMax", chain_max);
     out.set("ChainMaxString", chain_max);
-    let chain = chain_max.min(db.sum(ModType::Base, &["ChainCount"], cfg));
     out.set("Chain", chain);
     out.set("ChainRemaining", (chain_max - chain).max(0.0));
 }

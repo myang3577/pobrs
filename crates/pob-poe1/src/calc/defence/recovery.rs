@@ -4,7 +4,7 @@ use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
 use super::pools::DAMAGE_TYPES;
 use super::{cfg, flag};
-use crate::calc::modlib::{modifier, round, value};
+use crate::calc::modlib::{modifier, round, scale_limit_tag, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -58,18 +58,6 @@ const REGEN_CONVERSIONS: [(&str, &str, &str); 2] = [
         "ManaRegenAppliesToEnergyShieldRecharge",
     ),
 ];
-
-fn scale_limit_tag(tag: &mut ModTag, multiplier: f64) {
-    let (limit, limit_total) = match tag {
-        ModTag::Multiplier(t) => (&mut t.limit, t.limit_total),
-        ModTag::PerStat(t) => (&mut t.limit, t.limit_total),
-        ModTag::PercentStat(t) => (&mut t.limit, t.limit_total),
-        _ => return,
-    };
-    if limit_total && let Some(cap) = limit {
-        *cap *= multiplier;
-    }
-}
 
 /// Adds the increased modifiers of `sources` to `target`, scaled by `multiplier`.
 fn add_converted_inc(env: &mut Env<'_>, sources: &[&str], target: &str, multiplier: f64) {

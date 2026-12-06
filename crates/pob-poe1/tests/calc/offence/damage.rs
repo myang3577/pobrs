@@ -76,6 +76,34 @@ fn prototype_uses_player_resistance_and_nebulis_caps_missing_resistance_damage()
 }
 
 #[test]
+fn dual_wielded_nebulis_sceptres_share_the_missing_resistance_cap() -> TestResult {
+    let nebulis = |slot| Gear {
+        slot,
+        text: item(
+            "Rusted Sword",
+            &[
+                "Quality: 0",
+                "Adds 100 to 100 Lightning Damage",
+                "10% increased Elemental Damage per 1% Missing Fire, Cold, or Lightning Resistance, up to a maximum of 450%",
+            ],
+        ),
+    };
+    let out = run_with_constants(
+        &Spec {
+            gear: &[nebulis("Weapon 1"), nebulis("Weapon 2")],
+            skill: true,
+            config: &[r#"<Input name="enemyLightningResist" number="0"/>"#],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    // 135% missing resistance gives 1350% per sceptre, but both share one 450% cap.
+    assert_eq!(out.stat("MissingLightningResist"), 135.0);
+    assert_close(out.stat("LightningHitAverage"), 100.0 * 5.5);
+    Ok(())
+}
+
+#[test]
 fn profane_ground_increases_chance_to_crit_the_enemy() -> TestResult {
     let strike = SkillSpec::spell("Bolt", "bolt_damage", [50.0, 50.0], "FireMax");
     let bundle = with_skills(&[strike])?;
@@ -360,5 +388,59 @@ fn base_mod_radius_gives_the_area_of_effect_radius() -> TestResult {
     set_skill_data(&mut bundle, "RadiusSpell", "radius", &json!(40))?;
     let out = eval(&bundle, &group(&["RadiusSpell"]), &[START_NODE], &[])?;
     assert_eq!(out.stat("AreaOfEffectRadius"), 40.0);
+    Ok(())
+}
+
+#[test]
+fn spell_repeats_give_burst_damage_and_area_per_repeat() -> TestResult {
+    let echo = SkillSpec {
+        types: &["Spell", "Damage", "Area"],
+        ..SkillSpec::spell("EchoBolt", "echo_damage", [100.0, 100.0], "FireMax")
+    };
+    let mut bundle = with_skills(&[echo])?;
+    let stat = bundle
+        .skills
+        .last_mut()
+        .and_then(|skill| skill.stat_sets[0].stat_map.get_mut("echo_damage"))
+        .ok_or("missing echo stat")?;
+    for (name, mod_type, value) in [
+        ("RepeatCount", "BASE", 2),
+        ("RepeatPerRepeatAreaOfEffect", "INC", 10),
+    ] {
+        stat.mods
+            .extend(mapping_entry(name, mod_type, &json!(value), 0, &json!([]))?.mods);
+    }
+    let out = eval(&bundle, &group(&["EchoBolt"]), &[START_NODE], &[])?;
+    assert_eq!(out.stat("Repeats"), 3.0);
+    assert_eq!(out.stat("AverageBurstHits"), 3.0);
+    assert_close(
+        out.stat("AverageBurstDamage"),
+        out.stat("AverageDamage") * 3.0,
+    );
+    // The average repeat has one earlier repeat: 10% increased area of effect.
+    assert_close(out.stat("AreaOfEffectMod"), 1.1);
+    Ok(())
+}
+
+const CONVERT: &str = "All Elemental Damage Converted to Chaos Damage";
+
+#[test]
+fn original_sin_converts_elemental_damage_and_overrides_chaos_resistance() -> TestResult {
+    let bolt = SkillSpec::spell("SinBolt", "sin_damage", [100.0, 100.0], "FireMax");
+    let bundle = with_skills(&[bolt])?;
+    let sin = |lines: &'static [&'static str]| Node(2, "Original Sin", "notable", lines);
+    let config = [
+        r#"<Input name="enemyFireResist" number="50"/>"#,
+        r#"<Input name="enemyChaosResist" number="40"/>"#,
+    ];
+    let groups = group(&["SinBolt"]);
+    let plain = eval(&bundle, &groups, &[START_NODE], &config)?;
+    let converted = eval(&bundle, &groups, &[START_NODE, sin(&[CONVERT])], &config)?;
+    let lines = &[CONVERT, "Nearby Enemies' Chaos Resistance is 0"];
+    let out = eval(&bundle, &groups, &[START_NODE, sin(lines)], &config)?;
+    assert_eq!(plain.stat("FireHitAverage"), 25.0);
+    assert_eq!(converted.stat("FireHitAverage"), 0.0);
+    assert_eq!(converted.stat("ChaosHitAverage"), 30.0);
+    assert_eq!(out.stat("ChaosHitAverage"), 50.0);
     Ok(())
 }

@@ -130,8 +130,12 @@ fn item_trigger_forms_do_not_inherit_supports() {
 
 #[test]
 fn attack_modifiers_do_not_grant_triggered_skills() {
-    let mods =
-        pob_poe1::mod_parser::parse_mod("Attacks with this weapon inflict Hallowing Flame on Hit")
-            .mods;
-    assert!(mods.iter().all(|m| m.name != "ExtraSkill"));
+    for line in [
+        "Attacks with this weapon inflict Hallowing Flame on Hit",
+        "Attacks with Axes or Swords grant 1 Rage on Hit",
+        "Attacks have 25% chance to Maim on Hit",
+    ] {
+        let mods = pob_poe1::mod_parser::parse_mod(line).mods;
+        assert!(mods.iter().all(|m| m.name != "ExtraSkill"), "{line}");
+    }
 }

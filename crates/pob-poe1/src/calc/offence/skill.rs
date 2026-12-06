@@ -68,10 +68,14 @@ pub(super) fn frozen_sweep_timing(
     let Some(set) = gems::active_skill_set(env.doc) else {
         return;
     };
+    let use_second = gems::use_second_weapon_set(env.doc);
     let Some((parent, _)) = set
         .groups
         .iter()
-        .filter(|group| group.slot == cfg.slot_name)
+        .filter(|group| {
+            gems::slot_in_active_set(group.slot.as_deref(), use_second)
+                && group.slot.as_deref().map(gems::effective_slot) == cfg.slot_name
+        })
         .flat_map(|group| MainSkill::resolve_group_all(env, group))
         .find(|(candidate, _)| candidate.skill.id == parent_id)
     else {
@@ -79,6 +83,11 @@ pub(super) fn frozen_sweep_timing(
     };
     let parent_db = parent.mod_db(env);
     let parent_cfg = parent.config();
+    if parent_db.flag(&["DisableSkill"], &parent_cfg)
+        && !parent_db.flag(&["EnableSkill"], &parent_cfg)
+    {
+        return;
+    }
     let Some(cooldown) = timing::raw_cooldown(&parent, &parent_db, &parent_cfg) else {
         return;
     };

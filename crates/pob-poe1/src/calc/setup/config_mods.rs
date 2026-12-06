@@ -103,3 +103,47 @@ pub(super) fn add_infinite_warcry_power(db: &mut ModDB<'_>) {
         db.state.set_multiplier("WarcryPower", 999_999.0);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::BuildDocument;
+    use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+
+    use super::add_skill_multipliers;
+    use crate::calc::config::Config;
+
+    fn multiplier(config_set: &str, name: &str) -> Result<f64, Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(&format!(
+            "<PathOfBuilding><Build className=\"Witch\"/><Config><ConfigSet id=\"1\">\
+             {config_set}</ConfigSet></Config></PathOfBuilding>"
+        ))?;
+        let mut db = ModDB::new();
+        add_skill_multipliers(&mut db, &Config::from_document(&doc));
+        Ok(db.sum(ModType::Base, &[name], &EvalConfig::default()))
+    }
+
+    #[test]
+    fn unholy_resonance_count_is_clamped() -> Result<(), Box<dyn std::error::Error>> {
+        let count = |value: &str| {
+            multiplier(
+                &format!(r#"<Input name="configUnholyResonanceCount" number="{value}"/>"#),
+                "Multiplier:UnholyResonanceCount",
+            )
+        };
+        assert_eq!(count("30")?, 30.0);
+        assert_eq!(count("80")?, 50.0);
+        assert_eq!(count("-5")?, 0.0);
+        Ok(())
+    }
+
+    #[test]
+    fn sigil_of_power_stages_fall_back_to_the_placeholder() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let stages = |config_set: &str| multiplier(config_set, "Multiplier:SigilOfPowerStage");
+        let placeholder = r#"<Placeholder name="sigilOfPowerStages" number="3"/>"#;
+        assert_eq!(stages(placeholder)?, 3.0);
+        let input = r#"<Input name="sigilOfPowerStages" number="0"/>"#;
+        assert_eq!(stages(&format!("{placeholder}{input}"))?, 0.0);
+        Ok(())
+    }
+}
