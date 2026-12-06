@@ -14,8 +14,10 @@ import {
   renderApp,
 } from "./test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { CustomModifiers } from "../tabs/config/CustomModifiers";
 import type { IpcClient } from "../backend/types";
+import { createElement } from "react";
 
 const CUSTOM_MODS = "+100 to maximum Life\n50% increased Fire Damage";
 
@@ -211,5 +213,20 @@ describe("config tab", () => {
 
     expect(screen.queryByLabelText("Bandit quest")).toBeNull();
     expect(screen.queryByLabelText("Major God")).toBeNull();
+  });
+});
+
+describe(CustomModifiers, () => {
+  it("keeps Apply disabled for an unchanged empty Default custom modifier block", () => {
+    const onApply = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    render(
+      createElement(CustomModifiers, {
+        disabled: false,
+        onApply,
+        saved: [{ enabled: true, text: "", title: "Default" }],
+      }),
+    );
+    const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply modifiers" });
+    expect(apply.disabled).toBe(true);
   });
 });

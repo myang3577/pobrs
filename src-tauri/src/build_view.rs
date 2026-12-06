@@ -12,6 +12,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
+use self::cluster_view::{ClusterGraphView, cluster_graph_view};
 #[cfg(test)]
 pub(crate) use self::config_views::ConfigKind;
 pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
@@ -23,6 +24,7 @@ use self::set_views::{SetViews, set_views};
 pub(crate) mod breakdown;
 #[cfg(test)]
 mod breakdown_tests;
+pub(crate) mod cluster_view;
 pub(crate) mod config_views;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
@@ -157,6 +159,8 @@ pub struct BuildView {
     pub jewel_sockets: Vec<TreeJewelSocketView>,
     /// Jewel items of the build, for the jewel socket choices.
     pub jewel_items: Vec<JewelItemView>,
+    /// Build-specific positioned cluster jewel subgraphs (`PoE` 1 only; empty for `PoE` 2).
+    pub cluster_graph: ClusterGraphView,
     /// Tree specs, item sets, skill sets, config sets, and their active IDs.
     #[serde(flatten)]
     pub sets: SetViews,
@@ -388,6 +392,7 @@ pub(crate) fn build_view(
         weapon_set2_nodes: weapon_set_nodes(doc, 2),
         jewel_sockets: jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
+        cluster_graph: cluster_graph_view(doc, tree),
         sets: set_views(doc),
         can_undo,
         can_redo,

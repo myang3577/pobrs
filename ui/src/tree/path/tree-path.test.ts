@@ -101,3 +101,39 @@ describe(shortestPathToAllocated, () => {
     expect(pathTo(1, [1])).toStrictEqual([]);
   });
 });
+
+describe("weapon-set pathing", () => {
+  it("isolates Set 1 and Set 2 paths and promotes weapon-set branches in Main mode", () => {
+    // Chain 1(main) - 2(set1) - 3(set1) - 4(target).
+    const set1Only = new Set([2, 3]);
+    const empty = new Set<number>();
+
+    // Set 1 can continue directly from Set 1 anchor node 3.
+    expect(
+      shortestPathToAllocated(4, new Set([1, 2, 3]), NODES, EDGES, {
+        mode: 1,
+        set1: set1Only,
+        set2: empty,
+      }),
+    ).toStrictEqual([4]);
+
+    // Set 2 cannot anchor on or cross Set 1 nodes [2, 3]; only main node 1 is valid, and no
+    // Unallocated route connects 1 to 4 without crossing blocked mastery/start or set1 nodes.
+    expect(
+      shortestPathToAllocated(4, new Set([1, 2, 3]), NODES, EDGES, {
+        mode: 2,
+        set1: set1Only,
+        set2: empty,
+      }),
+    ).toBeUndefined();
+
+    // Main mode promotes the Set 1 branch [2, 3] along with target 4.
+    expect(
+      shortestPathToAllocated(4, new Set([1, 2, 3]), NODES, EDGES, {
+        mode: 0,
+        set1: set1Only,
+        set2: empty,
+      }),
+    ).toStrictEqual([2, 3, 4]);
+  });
+});

@@ -1,12 +1,18 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { JewelItemView, TreeGraphView, TreeJewelSocketView } from "../backend/types";
+import type {
+  ClusterGraphView,
+  JewelItemView,
+  TreeGraphView,
+  TreeJewelSocketView,
+} from "../backend/types";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
 import { SetSelector } from "../tabs/sets/SetSelector";
 import type { SetSelectorProps } from "../tabs/sets/SetSelector";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
+import { mergeClusterGraph } from "./path/merge-cluster-graph";
 import { socketRadii } from "./draw/jewel-radius";
 import { useMemo } from "react";
 
@@ -15,6 +21,8 @@ const NO_JEWELS: readonly JewelItemView[] = [];
 
 interface TreeTabProps extends Omit<TreeCanvasProps, "tree" | "jewelRadii"> {
   readonly tree: TreeGraphView | undefined;
+  /** Positioned cluster jewel nodes and edges for the active `PoE` 1 build. */
+  readonly clusterGraph?: ClusterGraphView | undefined;
   /** Allocated jewel sockets of the active spec. */
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
   readonly jewelItems?: readonly JewelItemView[] | undefined;
@@ -32,6 +40,7 @@ interface TreeTabProps extends Omit<TreeCanvasProps, "tree" | "jewelRadii"> {
 /** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
 function TreeTab({
   tree,
+  clusterGraph,
   game,
   specs,
   jewelSockets = NO_SOCKETS,
@@ -55,6 +64,12 @@ function TreeTab({
     () => socketRadii(game, jewelSockets, jewelItems),
     [game, jewelSockets, jewelItems],
   );
+  const mergedTree = useMemo((): TreeGraphView | undefined => {
+    if (tree === undefined) {
+      return undefined;
+    }
+    return mergeClusterGraph(tree, clusterGraph);
+  }, [tree, clusterGraph]);
   return (
     <section aria-label="Tree" className="tab-panel">
       {specs !== undefined && (
@@ -78,10 +93,10 @@ function TreeTab({
           Load game data for the active game (Import tab) to view its passive tree.
         </p>
       )}
-      {tree !== undefined && (
+      {tree !== undefined && mergedTree !== undefined && (
         <TreeCanvas
           key={`${tree.version}:${tree.nodes.length}`}
-          tree={tree}
+          tree={mergedTree}
           allocated={allocated}
           allocationCounts={allocationCounts}
           masteryEffects={masteryEffects}

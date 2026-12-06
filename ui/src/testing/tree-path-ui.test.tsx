@@ -9,11 +9,12 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { NodeDiffPreview, TreeGraphView } from "../backend/types";
+import type { AllocMode, Game, NodeDiffPreview, TreeGraphView } from "../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COLORS } from "../tree/draw/tree-draw";
 import type { FakeCanvas } from "./fake-canvas";
+import { REFUND_COLOR } from "../tree/draw/refund";
 import { TreeTab } from "../tree/TreeTab";
 import { createElement } from "react";
 import { fitTransform } from "../tree/tree-geometry";
@@ -44,6 +45,7 @@ const PREVIEW: NodeDiffPreview = {
   allocated: true,
   deltas: [{ after: 130, before: 100, delta: 30, stat: "Life" }],
   node_id: 3,
+  removed_nodes: [],
 };
 
 function pointOf(id: number, tree: TreeGraphView = TREE): { clientX: number; clientY: number } {
@@ -104,27 +106,32 @@ afterEach(() => {
 
 interface Rendered {
   readonly canvas: FakeCanvas;
-  readonly allocatePath: ReturnType<typeof vi.fn<(nodeIds: readonly number[]) => void>>;
-  readonly toggleNode: ReturnType<typeof vi.fn<(nodeId: number) => void>>;
-  readonly previewNode: ReturnType<typeof vi.fn<(nodeId: number) => Promise<NodeDiffPreview>>>;
+  readonly allocatePath: ReturnType<
+    typeof vi.fn<(nodeIds: readonly number[], weaponSet?: AllocMode) => void>
+  >;
+  readonly toggleNode: ReturnType<typeof vi.fn<(nodeId: number, weaponSet?: AllocMode) => void>>;
+  readonly previewNode: ReturnType<
+    typeof vi.fn<(nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>>
+  >;
   readonly previewPath: ReturnType<
-    typeof vi.fn<(nodeIds: readonly number[]) => Promise<NodeDiffPreview>>
+    typeof vi.fn<(nodeIds: readonly number[], weaponSet?: AllocMode) => Promise<NodeDiffPreview>>
   >;
 }
 
-function renderTree(): Rendered {
+function renderTree(game: Game = "poe1", allocated: readonly number[] = [1]): Rendered {
   const canvas = installFakeCanvas();
-  const allocatePath = vi.fn<(nodeIds: readonly number[]) => void>();
-  const toggleNode = vi.fn<(nodeId: number) => void>();
-  const previewNode = vi.fn<(nodeId: number) => Promise<NodeDiffPreview>>();
-  const previewPath = vi.fn<(nodeIds: readonly number[]) => Promise<NodeDiffPreview>>();
+  const allocatePath = vi.fn<(nodeIds: readonly number[], weaponSet?: AllocMode) => void>();
+  const toggleNode = vi.fn<(nodeId: number, weaponSet?: AllocMode) => void>();
+  const previewNode = vi.fn<(nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>>();
+  const previewPath =
+    vi.fn<(nodeIds: readonly number[], weaponSet?: AllocMode) => Promise<NodeDiffPreview>>();
   previewNode.mockResolvedValue({ ...PREVIEW, node_id: 2 });
   previewPath.mockResolvedValue(PREVIEW);
   render(
     createElement(TreeTab, {
-      allocated: [1],
+      allocated,
       buildRevision: 0,
-      game: "poe1",
+      game,
       hasBuild: true,
       onAllocatePath: allocatePath,
       onPreviewNode: previewNode,
@@ -151,7 +158,7 @@ describe("tree path allocation", () => {
     const rings = canvas.rings.filter((ring) => ring.color === COLORS.path);
     expect(rings.length).toBeGreaterThanOrEqual(2);
     await vi.waitFor(() => {
-      expect(previewPath).toHaveBeenCalledWith([2, 3]);
+      expect(previewPath).toHaveBeenCalledWith([2, 3], 0);
     });
     await expect(screen.findByText("+30 Life")).resolves.toBeInstanceOf(HTMLElement);
     expect(screen.getByText("Allocate:")).toBeInstanceOf(HTMLElement);
@@ -163,7 +170,7 @@ describe("tree path allocation", () => {
 
     expect(screen.getByRole("tooltip").textContent).toContain("Path: 1 point");
     await vi.waitFor(() => {
-      expect(previewNode).toHaveBeenCalledWith(2);
+      expect(previewNode).toHaveBeenCalledWith(2, 0);
     });
     expect(previewPath).not.toHaveBeenCalled();
   });
@@ -171,7 +178,7 @@ describe("tree path allocation", () => {
   it("allocates the whole path with one click", () => {
     const { allocatePath, toggleNode } = renderTree();
     click(4);
-    expect(allocatePath).toHaveBeenCalledExactlyOnceWith([2, 3, 4]);
+    expect(allocatePath).toHaveBeenCalledExactlyOnceWith([2, 3, 4], 0);
     expect(toggleNode).not.toHaveBeenCalled();
   });
 
@@ -179,8 +186,45 @@ describe("tree path allocation", () => {
     const { allocatePath, toggleNode } = renderTree();
     click(2);
     click(1);
-    expect(toggleNode.mock.calls).toStrictEqual([[2], [1]]);
+    expect(toggleNode.mock.calls).toStrictEqual([
+      [2, 0],
+      [1, 0],
+    ]);
     expect(allocatePath).not.toHaveBeenCalled();
+  });
+
+  it("shows PoE 2 weapon-set toggle and passes selected allocMode to clicks and previews", async () => {
+    const { allocatePath, previewPath, toggleNode } = renderTree("poe2");
+    const set1Button = screen.getByRole("button", { name: "Set 1" });
+    const set2Button = screen.getByRole("button", { name: "Set 2" });
+    expect(set1Button.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(set1Button);
+    expect(set1Button.getAttribute("aria-pressed")).toBe("true");
+    click(2);
+    expect(toggleNode).toHaveBeenCalledWith(2, 1);
+
+    fireEvent.click(set2Button);
+    fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(3));
+    await vi.waitFor(() => {
+      expect(previewPath).toHaveBeenCalledWith([2, 3], 2);
+    });
+    click(4);
+    expect(allocatePath).toHaveBeenCalledWith([2, 3, 4], 2);
+  });
+
+  it("highlights all nodes returned in removed_nodes when hovering an allocated node", async () => {
+    const { canvas, previewNode } = renderTree("poe1", [1, 2, 3]);
+    previewNode.mockResolvedValue({
+      allocated: false,
+      deltas: [{ after: 100, before: 130, delta: -30, stat: "Life" }],
+      node_id: 2,
+      removed_nodes: [2, 3],
+    });
+    fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(2));
+    await vi.waitFor(() => {
+      expect(canvas.rings.filter((ring) => ring.color === REFUND_COLOR)).toHaveLength(2);
+    });
   });
 
   it("shows no path length for an allocated node", () => {

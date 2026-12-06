@@ -33,7 +33,7 @@ fn undo_and_redo_return_views_with_history_flags() -> TestResult {
     let start = state.build_view()?.ok_or("missing view")?;
     assert!(!start.can_undo && !start.can_redo);
 
-    let edited = state.toggle_passive_node(3)?;
+    let edited = state.toggle_passive_node(3, 0)?;
     assert!(edited.can_undo && !edited.can_redo);
     let edited = state.update_notes("changed".to_owned())?;
     assert_eq!(edited.notes, "changed");
@@ -49,7 +49,7 @@ fn undo_and_redo_return_views_with_history_flags() -> TestResult {
 
     let redone = state.redo_build()?;
     assert_eq!(redone.allocated_nodes, vec![1, 2, 3]);
-    let branched = state.toggle_passive_node(2)?;
+    let branched = state.toggle_passive_node(2, 0)?;
     assert!(!branched.can_redo);
     assert!(state.redo_build().is_err());
     Ok(())
@@ -58,7 +58,7 @@ fn undo_and_redo_return_views_with_history_flags() -> TestResult {
 #[test]
 fn failed_edit_does_not_change_history() -> TestResult {
     let state = loaded_state()?;
-    assert!(state.toggle_passive_node(99).is_err());
+    assert!(state.toggle_passive_node(99, 0).is_err());
     assert!(!state.build_view()?.ok_or("missing view")?.can_undo);
     Ok(())
 }
@@ -71,14 +71,14 @@ fn saved_builds_round_trip_and_clear_history() -> TestResult {
     assert!(state.save_build("empty").is_err());
 
     let loaded = loaded_state()?;
-    loaded.toggle_passive_node(3)?;
+    loaded.toggle_passive_node(3, 0)?;
     let xml = loaded.export_build()?.xml;
     state.import_build(&xml)?;
     state.update_notes("saved notes".to_owned())?;
     assert_eq!(state.save_build("My build")?, vec!["My build"]);
     assert_eq!(state.list_saved_builds()?, vec!["My build"]);
 
-    state.toggle_passive_node(2)?;
+    state.toggle_passive_node(2, 0)?;
     let view = state.load_saved_build("My build")?;
     assert_eq!(view.notes, "saved notes");
     assert_eq!(view.allocated_nodes, vec![1, 2, 3]);

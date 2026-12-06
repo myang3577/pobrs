@@ -83,7 +83,7 @@ function CustomModifiers({ saved, disabled, onApply }: CustomModifiersProps): JS
   const [draft, setDraft] = useState<readonly DraftBlock[]>(() => initialDraft(saved));
   const [nextKey, setNextKey] = useState(() => Math.max(saved.length, 1));
   const payload = toPayload(draft);
-  const dirty = !blocksEqual(payload, saved);
+  const dirty = !blocksEqual(payload, toPayload(initialDraft(saved)));
 
   function handleUpdate(index: number, patch: Partial<CustomModBlockView>): void {
     setDraft((prev) => updateAt(prev, index, patch));

@@ -3,6 +3,7 @@
 
 import type {
   AddGemInput,
+  AllocMode,
   BuildView,
   ConfigValue,
   CustomModBlockView,
@@ -23,8 +24,14 @@ import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
 interface BuildEdits {
-  readonly handleAllocateNodes: (nodeIds: readonly number[]) => Promise<boolean>;
-  readonly handlePreviewNodes: (nodeIds: readonly number[]) => Promise<NodeDiffPreview>;
+  readonly handleAllocateNodes: (
+    nodeIds: readonly number[],
+    weaponSet?: AllocMode,
+  ) => Promise<boolean>;
+  readonly handlePreviewNodes: (
+    nodeIds: readonly number[],
+    weaponSet?: AllocMode,
+  ) => Promise<NodeDiffPreview>;
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
@@ -40,7 +47,7 @@ interface BuildEdits {
   readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
-  readonly handlePreviewNode: (nodeId: number) => Promise<NodeDiffPreview>;
+  readonly handlePreviewNode: (nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>;
   readonly handlePreviewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
@@ -68,7 +75,7 @@ interface BuildEdits {
     groupIndex: number,
     imbuedSupport: string | null,
   ) => Promise<boolean>;
-  readonly handleToggleNode: (nodeId: number) => Promise<boolean>;
+  readonly handleToggleNode: (nodeId: number, weaponSet?: AllocMode) => Promise<boolean>;
   readonly handleToggleFlask: (slot: string) => Promise<boolean>;
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
@@ -183,6 +190,8 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
   return { edit, exportBuild, exported: currentExport(entry, build) };
 }
 
+const MAIN_WEAPON_SET: AllocMode = 0;
+
 /** Runs the edit commands of the backend and shows their result or error. */
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client } = context;
@@ -196,8 +205,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
       handleAddSkillGroup: async (label, slot) =>
         edit(async () => client.addSkillGroup(label, slot)),
-      handleAllocateNodes: async (nodeIds) =>
-        edit(async () => client.allocatePassiveNodes(nodeIds)),
+      handleAllocateNodes: async (nodeIds, weaponSet = MAIN_WEAPON_SET) =>
+        edit(async () => client.allocatePassiveNodes(nodeIds, weaponSet)),
       handleCreateSet: async (kind, title, activate) =>
         edit(async () => client.createSet(kind, title, activate)),
       handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
@@ -207,8 +216,10 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.equipCustomItem(slot, rawText)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
-      handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
-      handlePreviewNodes: async (nodeIds) => client.previewNodesAllocation(nodeIds),
+      handlePreviewNode: async (nodeId, weaponSet = MAIN_WEAPON_SET) =>
+        client.previewNodeToggle(nodeId, weaponSet),
+      handlePreviewNodes: async (nodeIds, weaponSet = MAIN_WEAPON_SET) =>
+        client.previewNodesAllocation(nodeIds, weaponSet),
       handlePreviewUpdateItemText: async (slot, rawText) =>
         client.previewUpdateItemText(slot, rawText),
       handleRedo: async () => edit(async () => client.redoBuild()),
@@ -248,7 +259,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.toggleGem(groupIndex, gemIndex)),
       handleToggleGroup: async (groupIndex) =>
         edit(async () => client.toggleSkillGroup(groupIndex)),
-      handleToggleNode: async (nodeId) => edit(async () => client.togglePassiveNode(nodeId)),
+      handleToggleNode: async (nodeId, weaponSet = MAIN_WEAPON_SET) =>
+        edit(async () => client.togglePassiveNode(nodeId, weaponSet)),
       handleUndo: async () => edit(async () => client.undoBuild()),
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),

@@ -102,6 +102,8 @@ pub struct NodeDiffPreview {
     pub allocated: bool,
     /// Non-zero changes across key headline stats.
     pub deltas: Vec<StatDelta>,
+    /// Node IDs removed when unallocating `node_id` (empty on allocation).
+    pub removed_nodes: Vec<u32>,
 }
 
 /// Non-mutating stat preview for equipping an item into a slot.
@@ -152,6 +154,7 @@ pub(crate) fn diff_stat_deltas(
 pub(crate) fn diff_outputs(
     node_id: u32,
     allocated: bool,
+    removed_nodes: Vec<u32>,
     before: &UnifiedCalcOutput,
     after: &UnifiedCalcOutput,
 ) -> NodeDiffPreview {
@@ -159,6 +162,7 @@ pub(crate) fn diff_outputs(
         node_id,
         allocated,
         deltas: diff_stat_deltas(before, after),
+        removed_nodes,
     }
 }
 

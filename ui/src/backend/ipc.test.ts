@@ -69,6 +69,7 @@ const VALID_BUILD_VIEW = {
   can_redo: false,
   can_undo: true,
   class_name: "Marauder",
+  cluster_graph: { edges: [], nodes: [] },
   config: [],
   config_sets: [{ id: 1, title: "Default" }],
   custom_mod_blocks: [],
@@ -140,6 +141,7 @@ const VALID_PREVIEW = {
   allocated: true,
   deltas: [{ after: 110, before: 100, delta: 10, stat: "Life" }],
   node_id: 2,
+  removed_nodes: [],
 };
 
 function responseFor(command: string): unknown {
@@ -226,13 +228,13 @@ describe("ipc client", () => {
     const invoke = installInvoke();
     const client = createIpcClient();
 
-    await client.togglePassiveNode(42);
-    await client.previewNodeToggle(42);
-    await client.allocatePassiveNodes([7, 8, 42]);
+    await client.togglePassiveNode(42, 1);
+    await client.previewNodeToggle(42, 1);
+    await client.allocatePassiveNodes([7, 8, 42], 2);
     await client.setMasteryEffect(10, 101);
     await client.setTreeJewel(7, 3);
     await client.setTreeJewel(7, null);
-    await client.previewNodesAllocation([7, 8, 42]);
+    await client.previewNodesAllocation([7, 8, 42], 2);
     await client.newBuild("poe2");
     await client.setBuildHeader({
       ascendancyName: "Occultist",
@@ -276,13 +278,13 @@ describe("ipc client", () => {
     await client.deleteSavedBuild("alpha");
 
     expect(invoke.mock.calls).toStrictEqual([
-      ["toggle_passive_node", { nodeId: 42 }],
-      ["preview_node_toggle", { nodeId: 42 }],
-      ["allocate_passive_nodes", { nodeIds: [7, 8, 42] }],
+      ["toggle_passive_node", { nodeId: 42, weaponSet: 1 }],
+      ["preview_node_toggle", { nodeId: 42, weaponSet: 1 }],
+      ["allocate_passive_nodes", { nodeIds: [7, 8, 42], weaponSet: 2 }],
       ["set_mastery_effect", { effectId: 101, nodeId: 10 }],
       ["set_tree_jewel", { itemId: 3, nodeId: 7 }],
       ["set_tree_jewel", { itemId: null, nodeId: 7 }],
-      ["preview_nodes_allocation", { nodeIds: [7, 8, 42] }],
+      ["preview_nodes_allocation", { nodeIds: [7, 8, 42], weaponSet: 2 }],
       ["new_build", { game: "poe2" }],
       [
         "set_build_header",

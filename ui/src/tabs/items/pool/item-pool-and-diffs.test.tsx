@@ -16,8 +16,8 @@ import {
   openTab,
   renderApp,
 } from "../../../testing/test-support";
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IpcClient } from "../../../backend/types";
 
 function xmlFor(game: "PoE 1" | "PoE 2"): string {
@@ -56,6 +56,10 @@ async function openUniqueList(): Promise<HTMLElement> {
   return screen.findByRole("list", { name: "Unique items" });
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("item diff previews, swap slots, and jewel/item pool", () => {
   it("shows stat-diff preview badges when hovering a unique in UniqueBrowser", async () => {
     await openItemsTab("PoE 1");
@@ -65,7 +69,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     fireEvent.mouseEnter(headhunter);
     const diffBox = await screen.findByLabelText("Item stat diff preview");
     expect(diffBox.textContent).toContain("Equip in Belt");
-    expect(diffBox.textContent).toContain("+48 Str");
+    expect(diffBox.textContent).toContain("+48 Strength");
     expect(diffBox.textContent).toContain("+33 Life");
   });
 
@@ -80,7 +84,11 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     await screen.findByLabelText("Item stat diff preview");
     previewSpy.mockClear();
 
+    vi.useFakeTimers();
     fireEvent.mouseEnter(jewel);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
     expect(screen.queryByLabelText("Item stat diff preview")).toBeNull();
     expect(previewSpy).not.toHaveBeenCalled();
   });
@@ -94,7 +102,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
 
     const diffBox = await screen.findByLabelText("Item stat diff preview");
     expect(diffBox.textContent).toContain("Equip in Ring 1");
-    expect(diffBox.textContent).toContain("+40 FireResist");
+    expect(diffBox.textContent).toContain("+40 Fire Resistance");
   });
 
   it("shows no flask buff preview when editing an inactive Flask 1 in ItemEditor", async () => {

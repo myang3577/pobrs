@@ -1,15 +1,12 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
-import type { NodeDiffPreview, StatDelta } from "../../backend/types";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Hover } from "../use-tree-pointer";
 import type { JSX } from "react";
+import type { NodeDiffPreview } from "../../backend/types";
 import type { Size } from "../tree-geometry";
+import { StatDeltaList } from "../../stats/StatDeltaList";
 import { clampTooltipPosition } from "../tree-geometry";
 
 const FALLBACK_TIP_SIZE: Size = { height: 120, width: 280 };
@@ -21,31 +18,6 @@ interface TreeTooltipProps {
   readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
   readonly masteryEffectStats?: readonly string[] | undefined;
-}
-
-function formatNumber(value: number): string {
-  let sign = "";
-  if (value > 0) {
-    sign = "+";
-  }
-  if (Number.isInteger(value)) {
-    return `${sign}${value.toLocaleString("en-US")}`;
-  }
-  return `${sign}${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}`;
-}
-
-function formatDelta(entry: StatDelta): string {
-  if (entry.stat === "MovementSpeedMod") {
-    return `${formatNumber(entry.delta * 100)}%`;
-  }
-  return formatNumber(entry.delta);
-}
-
-function deltaClass(entry: StatDelta): string {
-  if (entry.delta > 0) {
-    return "diff-pos";
-  }
-  return "diff-neg";
 }
 
 function pathLabel(length: number): string {
@@ -107,11 +79,7 @@ function TreeTooltip({
       {preview !== undefined && preview.deltas.length > 0 && (
         <div className="tree-diff">
           <div className="muted">{actionLabel(preview.allocated)}:</div>
-          {preview.deltas.map((entry) => (
-            <div key={entry.stat} className={deltaClass(entry)}>
-              {formatDelta(entry)} {entry.stat}
-            </div>
-          ))}
+          <StatDeltaList deltas={preview.deltas} />
         </div>
       )}
     </div>

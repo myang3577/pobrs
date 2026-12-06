@@ -18,6 +18,9 @@ pub use evaluate::{
 };
 pub use import::{BuildSummary, import_build_input};
 pub use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
+pub use pob_poe1::calc::{
+    ClusterNode, ClusterSubgraphs, cluster_subgraphs, is_child_expansion_socket,
+};
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
     AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, GemUpdate, PatchField,

@@ -262,7 +262,7 @@ fn previews_node_toggle_without_mutating_build() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     state.load_bundle(tests::bundle(Game::Poe1)?);
 
-    let alloc = state.preview_node_toggle(2)?;
+    let alloc = state.preview_node_toggle(2, 0)?;
     assert!(alloc.allocated);
     assert_eq!(alloc.node_id, 2);
     assert!(
@@ -279,8 +279,8 @@ fn previews_node_toggle_without_mutating_build() -> TestResult {
     );
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1]);
 
-    state.toggle_passive_node(2)?;
-    let unalloc = state.preview_node_toggle(2)?;
+    state.toggle_passive_node(2, 0)?;
+    let unalloc = state.preview_node_toggle(2, 0)?;
     assert!(!unalloc.allocated);
     assert!(
         unalloc
@@ -296,12 +296,12 @@ fn previews_node_toggle_without_mutating_build() -> TestResult {
 fn preview_node_toggle_validates_bundle_and_node() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     assert!(matches!(
-        state.preview_node_toggle(2),
+        state.preview_node_toggle(2, 0),
         Err(AppError::BundleNotLoaded(Game::Poe1))
     ));
     state.load_bundle(tests::bundle(Game::Poe1)?);
     assert!(matches!(
-        state.preview_node_toggle(999),
+        state.preview_node_toggle(999, 0),
         Err(AppError::NotFound(_))
     ));
     Ok(())
@@ -409,7 +409,7 @@ fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
         strings: BTreeMap::new(),
         warnings: Vec::new(),
     };
-    let diff = evaluate::diff_outputs(2, true, &before, &after);
+    let diff = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
     assert!(diff.deltas.iter().any(|d| d.stat == "Life"));
     assert!(
         !diff.deltas.iter().any(|d| d.stat == "TotalEHP"),
@@ -417,12 +417,12 @@ fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
     );
 
     after.stats.insert("TotalEHP".to_owned(), f64::INFINITY);
-    let diff_inf = evaluate::diff_outputs(2, true, &before, &after);
+    let diff_inf = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
     assert!(!diff_inf.deltas.iter().any(|d| d.stat == "TotalEHP"));
 
     before.stats.insert("TotalEHP".to_owned(), 40_000.0);
     after.stats.insert("TotalEHP".to_owned(), 50_000.0);
-    let diff_finite = evaluate::diff_outputs(2, true, &before, &after);
+    let diff_finite = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
     assert!(
         diff_finite
             .deltas
@@ -436,14 +436,14 @@ fn allocates_passive_nodes_idempotently_and_rejects_unknown_ids_before_mutating(
     let mut state = state_with(POE1_BUILD)?;
     state.load_bundle(tests::bundle(Game::Poe1)?);
 
-    state.allocate_passive_nodes(&[1, 2, 2])?;
+    state.allocate_passive_nodes(&[1, 2, 2], 0)?;
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2]);
-    state.allocate_passive_nodes(&[2])?;
+    state.allocate_passive_nodes(&[2], 0)?;
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1, 2]);
 
-    state.toggle_passive_node(2)?;
+    state.toggle_passive_node(2, 0)?;
     assert!(matches!(
-        state.allocate_passive_nodes(&[2, 999]),
+        state.allocate_passive_nodes(&[2, 999], 0),
         Err(AppError::NotFound(_))
     ));
     assert_eq!(
@@ -458,12 +458,12 @@ fn allocates_passive_nodes_idempotently_and_rejects_unknown_ids_before_mutating(
 fn previews_nodes_allocation_without_mutating_build() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     assert!(matches!(
-        state.preview_nodes_allocation(&[1, 2]),
+        state.preview_nodes_allocation(&[1, 2], 0),
         Err(AppError::BundleNotLoaded(Game::Poe1))
     ));
     state.load_bundle(tests::bundle(Game::Poe1)?);
 
-    let preview = state.preview_nodes_allocation(&[1, 2])?;
+    let preview = state.preview_nodes_allocation(&[1, 2], 0)?;
     assert!(preview.allocated);
     assert_eq!(preview.node_id, 2);
     assert!(
@@ -475,11 +475,11 @@ fn previews_nodes_allocation_without_mutating_build() -> TestResult {
     assert_eq!(doc(&state)?.specs[0].nodes, vec![1]);
 
     assert!(matches!(
-        state.preview_nodes_allocation(&[]),
+        state.preview_nodes_allocation(&[], 0),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
-        state.preview_nodes_allocation(&[2, 999]),
+        state.preview_nodes_allocation(&[2, 999], 0),
         Err(AppError::NotFound(_))
     ));
     Ok(())
@@ -530,7 +530,7 @@ fn new_build_uses_loaded_tree_version_and_class_id() -> TestResult {
     assert_eq!(spec.tree_version.as_deref(), Some("3_30"));
     assert_eq!(spec.class_id, Some(1));
     assert_eq!(spec.nodes, vec![1], "the class start node is allocated");
-    let preview = state.preview_nodes_allocation(&[2])?;
+    let preview = state.preview_nodes_allocation(&[2], 0)?;
     assert!(preview.deltas.iter().any(|d| d.stat == "Str"));
     Ok(())
 }

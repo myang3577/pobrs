@@ -49,7 +49,7 @@ fn desktop_header_and_main_skill_edits_return_updated_view() -> TestResult {
 #[test]
 fn desktop_item_and_node_preview_commands_work() -> TestResult {
     let state = loaded_state()?;
-    let preview = state.preview_node_toggle(3)?;
+    let preview = state.preview_node_toggle(3, 0)?;
     assert!(preview.allocated);
     assert_eq!(
         state.build_view()?.ok_or("missing view")?.allocated_nodes,
@@ -260,8 +260,8 @@ fn text_config_payload_deserializes_from_ui_json() -> TestResult {
 #[test]
 fn desktop_allocates_and_previews_node_paths() -> TestResult {
     let state = loaded_state()?;
-    state.toggle_passive_node(2)?;
-    let preview = state.preview_nodes_allocation(&[2, 3])?;
+    state.toggle_passive_node(2, 0)?;
+    let preview = state.preview_nodes_allocation(&[2, 3], 0)?;
     assert!(preview.allocated);
     assert_eq!(preview.node_id, 3);
     assert!(preview.deltas.iter().any(|delta| delta.stat == "Str"));
@@ -270,10 +270,10 @@ fn desktop_allocates_and_previews_node_paths() -> TestResult {
         vec![1]
     );
 
-    let view = state.allocate_passive_nodes(&[2, 3])?;
+    let view = state.allocate_passive_nodes(&[2, 3], 0)?;
     assert_eq!(view.allocated_nodes, vec![1, 2, 3]);
-    assert!(state.allocate_passive_nodes(&[2, 99]).is_err());
-    assert!(state.preview_nodes_allocation(&[]).is_err());
+    assert!(state.allocate_passive_nodes(&[2, 99], 0).is_err());
+    assert!(state.preview_nodes_allocation(&[], 0).is_err());
     let after = state.build_view()?.ok_or("missing view")?;
     assert_eq!(after.allocated_nodes, vec![1, 2, 3]);
     Ok(())

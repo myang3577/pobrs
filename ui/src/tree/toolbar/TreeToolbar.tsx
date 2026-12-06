@@ -7,14 +7,18 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocationCounts, TreeNodeView } from "../../backend/types";
+import type { AllocMode, AllocationCounts, Game, TreeNodeView } from "../../backend/types";
 import { useMemo, useState } from "react";
+import { AllocModeToggle } from "./AllocModeToggle";
 import type { JSX } from "react";
 import { PointSummary } from "./PointSummary";
 import { TreeLegend } from "./TreeLegend";
 import { countAllocation } from "./allocation-counts";
 
 interface TreeToolbarProps {
+  readonly game?: Game | undefined;
+  readonly allocMode?: AllocMode | undefined;
+  readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
   readonly query: string;
   readonly nodes: readonly TreeNodeView[];
   readonly allocated: readonly number[];
@@ -86,6 +90,13 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
           weaponSet1={props.weaponSet1Nodes?.length ?? 0}
           weaponSet2={props.weaponSet2Nodes?.length ?? 0}
         />
+        {props.game !== undefined && props.onAllocMode !== undefined && (
+          <AllocModeToggle
+            game={props.game}
+            allocMode={props.allocMode ?? 0}
+            onChange={props.onAllocMode}
+          />
+        )}
         <span className="muted">
           {nodes.length} nodes · {counts.total} allocated
           {query.trim() !== "" && ` · ${matchCount} matches`}

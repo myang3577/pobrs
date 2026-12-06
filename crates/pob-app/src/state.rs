@@ -21,7 +21,7 @@ mod jewels;
 #[cfg(test)]
 mod jewels_tests;
 mod new_build;
-mod passive_path;
+mod passive;
 mod sets;
 #[cfg(test)]
 mod sets_tests;

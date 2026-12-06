@@ -257,6 +257,8 @@ interface BuildView {
   readonly jewel_sockets: readonly TreeJewelSocketView[];
   /** Jewel items of the build. */
   readonly jewel_items: readonly JewelItemView[];
+  /** Positioned cluster jewel nodes and edges for `PoE` 1 builds (empty for `PoE` 2). */
+  readonly cluster_graph: ClusterGraphView;
   readonly tree_specs: readonly NamedSetSummary[];
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;
@@ -319,6 +321,16 @@ interface TreeArcView {
   readonly radius: number;
 }
 
+/** Passive tree allocation mode: `0` = main tree, `1` = weapon set 1, `2` = weapon set 2. */
+// oxlint-disable-next-line eslint/no-magic-numbers
+type AllocMode = 0 | 1 | 2;
+
+/** Positioned cluster jewel subgraph nodes and straight edges for the active `PoE` 1 build. */
+interface ClusterGraphView {
+  readonly nodes: readonly TreeNodeView[];
+  readonly edges: readonly (readonly [number, number])[];
+}
+
 /** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
 interface TreeGraphView {
   readonly version: string;
@@ -341,6 +353,7 @@ interface NodeDiffPreview {
   readonly node_id: number;
   readonly allocated: boolean;
   readonly deltas: readonly StatDelta[];
+  readonly removed_nodes: readonly number[];
 }
 
 /** Non-mutating stat preview for equipping an item into a slot. */
@@ -423,16 +436,19 @@ interface IpcClient {
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
-  togglePassiveNode: (nodeId: number) => Promise<BuildView>;
-  previewNodeToggle: (nodeId: number) => Promise<NodeDiffPreview>;
+  togglePassiveNode: (nodeId: number, weaponSet?: AllocMode) => Promise<BuildView>;
+  previewNodeToggle: (nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>;
   /** Allocates all nodes in the active spec. Allocated nodes stay. */
-  allocatePassiveNodes: (nodeIds: readonly number[]) => Promise<BuildView>;
+  allocatePassiveNodes: (nodeIds: readonly number[], weaponSet?: AllocMode) => Promise<BuildView>;
   /** Sets or clears the active mastery effect of an allocated mastery node. */
   setMasteryEffect: (nodeId: number, effectId: number | null) => Promise<BuildView>;
   /** Sockets a jewel item into an allocated jewel socket, or empties the socket with `null`. */
   setTreeJewel: (nodeId: number, itemId: number | null) => Promise<BuildView>;
   /** The combined stat change of allocating all nodes. The last ID is the target. */
-  previewNodesAllocation: (nodeIds: readonly number[]) => Promise<NodeDiffPreview>;
+  previewNodesAllocation: (
+    nodeIds: readonly number[],
+    weaponSet?: AllocMode,
+  ) => Promise<NodeDiffPreview>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
@@ -498,6 +514,7 @@ interface IpcClient {
 
 export type {
   AddGemInput,
+  AllocMode,
   AllocationCounts,
   AppStatus,
   BaseItemOption,
@@ -507,6 +524,7 @@ export type {
   BuildItemView,
   BuildSummary,
   BuildView,
+  ClusterGraphView,
   ConfigKind,
   ConfigValue,
   ConfigView,

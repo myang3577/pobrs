@@ -146,7 +146,7 @@ describe("passive tree mastery effect selector", () => {
     fireEvent.mouseUp(canvas, { ...masteryPoint, button: 0 });
 
     await vi.waitFor(() => {
-      expect(toggleSpy.mock.calls).toStrictEqual([[9]]);
+      expect(toggleSpy.mock.calls).toStrictEqual([[9, 0]]);
     });
     await screen.findByRole("alert");
     expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();

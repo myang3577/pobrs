@@ -1,14 +1,13 @@
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { NodeDiffPreview, TreeGraphView, TreeNodeView } from "../../backend/types";
+import type { AllocMode, NodeDiffPreview, TreeGraphView, TreeNodeView } from "../../backend/types";
 import { useCallback, useMemo } from "react";
 import { shortestPathToAllocated } from "./tree-path";
 import { useNodeDiff } from "../overlay/use-node-diff";
 
 /** A path of this length or more needs `allocate_passive_nodes`. A shorter one is a toggle. */
 const MIN_MULTI_NODE_PATH = 2;
+const MAIN_ALLOC_MODE: AllocMode = 0;
 const NO_PATH: readonly number[] = [];
 
 /** The path to a node. `undefined` when no valid path exists. */
@@ -17,8 +16,13 @@ type PathTo = (nodeId: number) => readonly number[] | undefined;
 interface NodePathOptions {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
-  readonly onToggleNode: (nodeId: number) => unknown;
-  readonly onAllocatePath: ((nodeIds: readonly number[]) => unknown) | undefined;
+  readonly allocMode?: AllocMode | undefined;
+  readonly weaponSet1?: readonly number[] | undefined;
+  readonly weaponSet2?: readonly number[] | undefined;
+  readonly onToggleNode: (nodeId: number, weaponSet?: AllocMode) => unknown;
+  readonly onAllocatePath:
+    | ((nodeIds: readonly number[], weaponSet?: AllocMode) => unknown)
+    | undefined;
 }
 
 interface NodePath {
@@ -29,11 +33,23 @@ interface NodePath {
 
 /** The shortest path from the allocated nodes to a node, and the click that follows it. */
 function useNodePath(options: NodePathOptions): NodePath {
-  const { tree, allocated, onToggleNode, onAllocatePath } = options;
+  const {
+    tree,
+    allocated,
+    allocMode = MAIN_ALLOC_MODE,
+    weaponSet1 = NO_PATH,
+    weaponSet2 = NO_PATH,
+    onToggleNode,
+    onAllocatePath,
+  } = options;
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  const weaponSets = useMemo(
+    () => ({ mode: allocMode, set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
+    [allocMode, weaponSet1, weaponSet2],
+  );
   const pathTo = useCallback<PathTo>(
-    (nodeId) => shortestPathToAllocated(nodeId, allocatedSet, tree.nodes, tree.edges),
-    [allocatedSet, tree],
+    (nodeId) => shortestPathToAllocated(nodeId, allocatedSet, tree.nodes, tree.edges, weaponSets),
+    [allocatedSet, tree, weaponSets],
   );
   const handleNodeClick = useCallback(
     (nodeId: number): unknown => {
@@ -42,11 +58,11 @@ function useNodePath(options: NodePathOptions): NodePath {
         return undefined;
       }
       if (clicked.length >= MIN_MULTI_NODE_PATH && onAllocatePath !== undefined) {
-        return onAllocatePath(clicked);
+        return onAllocatePath(clicked, allocMode);
       }
-      return onToggleNode(nodeId);
+      return onToggleNode(nodeId, allocMode);
     },
-    [onAllocatePath, onToggleNode, pathTo],
+    [allocMode, onAllocatePath, onToggleNode, pathTo],
   );
   return { handleNodeClick, pathTo };
 }
@@ -55,22 +71,36 @@ interface PathPreviewOptions {
   readonly pathTo: PathTo;
   readonly hoverId: number | undefined;
   readonly hoverKind?: TreeNodeView["kind"] | undefined;
+  readonly allocMode?: AllocMode | undefined;
   readonly hasBuild: boolean;
   readonly revision: string;
-  readonly onPreviewNode: ((nodeId: number) => Promise<NodeDiffPreview>) | undefined;
-  readonly onPreviewPath: ((nodeIds: readonly number[]) => Promise<NodeDiffPreview>) | undefined;
+  readonly onPreviewNode:
+    | ((nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>)
+    | undefined;
+  readonly onPreviewPath:
+    | ((nodeIds: readonly number[], weaponSet?: AllocMode) => Promise<NodeDiffPreview>)
+    | undefined;
 }
 
 interface PathPreview {
-  /** The unallocated nodes of the path to the hovered node. Empty for an allocated node. */
+  /** Unallocated/promoted nodes of the hovered path. Empty for an allocated node. */
   readonly path: readonly number[];
+  /** Node IDs that would be refunded when hovering an allocated node. */
+  readonly refund: readonly number[];
   /** The stat change of the hovered node, after the debounce. */
   readonly preview: NodeDiffPreview | undefined;
 }
 
-/** The path to the hovered node and the stat change of allocating it. */
+/** The path to the hovered node, the refund preview nodes, and the stat diff. */
 function usePathPreview(options: PathPreviewOptions): PathPreview {
-  const { hoverId, hoverKind, onPreviewNode, onPreviewPath, pathTo } = options;
+  const {
+    allocMode = MAIN_ALLOC_MODE,
+    hoverId,
+    hoverKind,
+    onPreviewNode,
+    onPreviewPath,
+    pathTo,
+  } = options;
   const targetPath = useMemo((): readonly number[] | undefined => {
     if (hoverId === undefined) {
       return undefined;
@@ -87,20 +117,24 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
       return undefined;
     }
     if (targetPath.length >= MIN_MULTI_NODE_PATH && onPreviewPath !== undefined) {
-      return async () => onPreviewPath(targetPath);
+      return async () => onPreviewPath(targetPath, allocMode);
     }
     if (onPreviewNode === undefined) {
       return undefined;
     }
-    return async () => onPreviewNode(hoverId);
-  }, [hoverId, hoverKind, onPreviewNode, onPreviewPath, targetPath]);
+    return async () => onPreviewNode(hoverId, allocMode);
+  }, [allocMode, hoverId, hoverKind, onPreviewNode, onPreviewPath, targetPath]);
   const preview = useNodeDiff({
     canPreview: options.hasBuild,
     hoveredNodeId: hoverId,
     load,
     revision: options.revision,
   });
-  return { path, preview };
+  let refund = NO_PATH;
+  if (preview !== undefined && !preview.allocated) {
+    refund = preview.removed_nodes;
+  }
+  return { path, preview, refund };
 }
 
 export { useNodePath, usePathPreview };
