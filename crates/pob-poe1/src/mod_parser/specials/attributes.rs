@@ -124,6 +124,19 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
             .and_then(|kind| damage_type(kind))
             .map_or_default(|kind| vec![Mod::flag(&format!("Enemy{kind}ResistEqualToYours"))])
     }),
+    ("elemental resistances cannot be penetrated", |_| {
+        ["Fire", "Cold", "Lightning"]
+            .map(|kind| Mod::flag(&format!("EnemyCannotPen{kind}Resistance")))
+            .to_vec()
+    }),
+    ("@ resistance cannot be penetrated", |c| {
+        c.texts.first().map_or_default(|res| {
+            vec![Mod::flag(&format!(
+                "EnemyCannotPen{}Resistance",
+                title(res)
+            ))]
+        })
+    }),
     (
         "#% increased elemental damage per #% missing fire, cold, or lightning resistance, up to a maximum of #%",
         |c| {

@@ -73,8 +73,46 @@ fn disabled_group_has_no_effect() -> TestResult {
 }
 
 #[test]
+fn enabled_herald_of_purity_reports_its_sentinel_limit() -> TestResult {
+    use crate::calc::fixtures::{SkillSpec, eval, group, with_skills};
+
+    let bundle = with_skills(&[SkillSpec {
+        types: &["Spell", "Herald", "CreatesSentinelMinion"],
+        ..SkillSpec::spell(
+            "HeraldOfPurity",
+            "base_number_of_champions_of_light_allowed",
+            [4.0, 4.0],
+            "ActiveSentinelOfPurityLimit",
+        )
+    }])?;
+    let enabled = group(&["HeraldOfPurity"]);
+    let disabled = enabled.replacen("enabled=\"true\"", "enabled=\"false\"", 1);
+    let key = "ActiveSentinelOfPurityLimit";
+    assert_eq!(eval(&bundle, &enabled, &[START_NODE], &[])?.stat(key), 4.0);
+    assert!(
+        !eval(&bundle, &disabled, &[START_NODE], &[])?
+            .stats
+            .contains_key(key)
+    );
+    Ok(())
+}
+
+#[test]
 fn aura_effect_scales_buff() -> TestResult {
     let out = run(&aura_spec(DETERMINATION, &[2]), &[START_NODE, AURA_EFFECT])?;
+    assert_eq!(out.stat("Armour"), 125.0);
+    Ok(())
+}
+
+#[test]
+fn aura_effect_can_scale_with_the_auras_mana_reservation() -> TestResult {
+    let node = Node(
+        2,
+        "Supreme Ego",
+        "keystone",
+        &["Aura Skills have 1% more Aura Effect per 2% of maximum Mana they Reserve"],
+    );
+    let out = run(&aura_spec(DETERMINATION, &[2]), &[START_NODE, node])?;
     assert_eq!(out.stat("Armour"), 125.0);
     Ok(())
 }

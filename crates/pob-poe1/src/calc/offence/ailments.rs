@@ -219,6 +219,9 @@ fn calc_bleed(
     }
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
+    out.set("BleedStackPotential", potential);
+    out.set("BleedRollAverage", roll_avg);
+    out.set("BleedStacks", stacks);
     out.set("BleedEffMult", eff_mult);
     let dps =
         (base_dps * effect_mod * rate_mod * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);

@@ -41,6 +41,7 @@ const KW_TRAP: u64 = KeywordFlags::TRAP.bits();
 
 const AURA_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::AURA)];
 const HERALD_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::HERALD)];
+const RANGED_ATTACK_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::RANGED_ATTACK)];
 const TRIGGERED_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::TRIGGERED)];
 
 /// Phrases that restrict a modifier to a damage mode or weapon (`modFlagList`).
@@ -83,6 +84,7 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("with two handed weapons").flags(WEAPON_2H | HIT),
     F::flag("with two handed melee weapons").flags(WEAPON_2H | WEAPON_MELEE | HIT),
     F::flag("with ranged weapons").flags(WEAPON_RANGED | HIT),
+    F::flag("with weapons").flags(ModFlags::WEAPON.bits()),
     F::flag("spell").flags(SPELL),
     F::flag("for spells").flags(SPELL),
     F::flag("for spell damage").flags(SPELL),
@@ -142,6 +144,7 @@ pub(super) static PRE_FLAG_SUBJECTS: &[(&str, u64)] = &[
     ("mace or sceptre attacks ", MACE),
     ("attacks with melee weapons ", WEAPON_MELEE),
     ("attacks with ranged weapons ", WEAPON_RANGED),
+    ("attacks ", ATTACK),
     ("spells ", SPELL),
 ];
 
@@ -178,6 +181,14 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("nearby allies deal ").aura(AuraWrap::OnlyAllies),
     F::flag("skills that have dealt a critical strike in the past 8 seconds deal ")
         .tags(&[TagSpec::Cond("CritInPast8Sec")]),
+    F::flag("projectile attack skills have ").tags(RANGED_ATTACK_SKILL),
+    F::flag("projectile attack skills deal ").tags(RANGED_ATTACK_SKILL),
+    F::flag("aura skills have ").tags(AURA_SKILL),
+    F::flag("aura skills deal ").tags(AURA_SKILL),
+    F::flag("skills fire "),
+    F::flag("skills have "),
+    F::flag("skills deal "),
+    F::flag("skills gain "),
 ];
 
 /// Prefix phrases that set keyword flags, each followed by `have ` or `deal `.

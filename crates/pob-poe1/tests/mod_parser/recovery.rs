@@ -22,6 +22,20 @@ fn ghost_reaver_doubles_the_energy_shield_leech_cap() {
 }
 
 #[test]
+fn doubled_es_leech_instance_cap_has_a_shared_limit() {
+    let modifier = assert_mod(
+        "Maximum Recovery per Energy Shield Leech is Doubled",
+        "MaxEnergyShieldLeechInstance",
+        ModType::More,
+        100.0,
+    );
+    assert!(matches!(
+        modifier.tags.as_slice(),
+        [ModTag::GlobalLimit { limit: 100.0, .. }]
+    ));
+}
+
+#[test]
 fn eternal_youth_moves_recharge_to_life_and_halves_life_recovery() {
     let db = keystone_db("Eternal Youth");
     let cfg = EvalConfig::default();

@@ -1,8 +1,36 @@
 //! Lines that set skill, offering, and attribute flags.
 
-use pob_core::mod_db::{ModType, ModValue};
+use pob_core::mod_db::{ModFlags, ModTag, ModType, ModValue};
 
-use crate::support::single;
+use crate::support::{assert_mod, single};
+
+#[test]
+fn skill_subjects_parse_projectiles_chain_and_ranged_attack_crit() {
+    assert_mod(
+        "Skills fire 2 additional Projectiles",
+        "ProjectileCount",
+        ModType::Base,
+        2.0,
+    );
+    for line in ["Skills Chain +1 times", "Skills Chain +1 time"] {
+        assert_mod(line, "ChainCountMax", ModType::Base, 1.0);
+    }
+    let crit = assert_mod(
+        "Projectile Attack Skills have 50% increased Critical Strike Chance",
+        "CritChance",
+        ModType::Inc,
+        50.0,
+    );
+    assert_eq!(crit.flags, ModFlags::NONE);
+    assert!(matches!(
+        crit.tags.as_slice(),
+        [ModTag::SkillType { skill_type: 41, .. }]
+    ));
+    assert_eq!(
+        single("Increases and Reductions to Projectile Speed also apply to Damage with Bows").name,
+        "ProjectileSpeedAppliesToBowDamage"
+    );
+}
 
 #[test]
 fn offerings_also_affect_you_lines_clear_buff_not_player() {
@@ -27,7 +55,7 @@ fn offerings_also_affect_you_lines_clear_buff_not_player() {
         assert!(
             m.tags.iter().any(|t| matches!(
                 t,
-                pob_core::mod_db::ModTag::SkillName(tag) if tag.skill_names == skills
+                ModTag::SkillName(tag) if tag.skill_names == skills
             )),
             "{line}"
         );
@@ -89,6 +117,6 @@ fn skills_socketed_in_a_slot_are_supported_by_a_gem() {
     ));
     assert!(m.tags.iter().any(|t| matches!(
         t,
-        pob_core::mod_db::ModTag::SocketedIn(tag) if tag.slot_name.as_deref() == Some("Helmet")
+        ModTag::SocketedIn(tag) if tag.slot_name.as_deref() == Some("Helmet")
     )));
 }

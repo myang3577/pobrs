@@ -97,12 +97,8 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         .and_then(|v| v.as_number())
         .unwrap_or(default_stacks)
         .min(max_stacks);
-    let dur_inc = env.db.sum(ModType::Inc, &["FortifyDuration"], &c);
-    let dur_base = env
-        .db
-        .override_val(&["FortifyDuration"], &c)
-        .and_then(|v| v.as_number())
-        .unwrap_or(BASE_FORTIFY_DURATION);
+    let (dur_inc, dur_override) = super::super::offence::main_skill_fortify_duration(env);
+    let dur_base = dur_override.unwrap_or(BASE_FORTIFY_DURATION);
     out.set("MaximumFortification", max_stacks);
     out.set("MinimumFortification", min_stacks);
     out.set("RemovableFortification", stacks - min_stacks);

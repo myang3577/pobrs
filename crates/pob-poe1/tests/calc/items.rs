@@ -271,11 +271,80 @@ fn tincture_does_not_apply_as_a_flask() -> TestResult {
             gear: &gear,
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &data()?, true)?.stat("Armour"))
+        Ok(eval_bundle(&spec, &[START_NODE], &tincture_bundle()?, true)?.stat("Armour"))
     };
     let flask = armour("Granite Flask")?;
     let tincture = armour("Ashbark Tincture")?;
     assert!(flask > tincture + 499.0, "{flask} vs {tincture}");
+    Ok(())
+}
+
+fn tincture_bundle() -> Result<GameDataBundle, serde_json::Error> {
+    let mut bundle = data()?;
+    for name in ["Ashbark Tincture", "Prismatic Tincture"] {
+        let mut base = base_json(name, "Tincture", &Value::Null, &Value::Null);
+        base["tincture"] = json!({"mana_burn": 1.0, "cooldown": 8.0});
+        bundle.bases.push(serde_json::from_value(base)?);
+    }
+    Ok(bundle)
+}
+
+#[test]
+fn tinctures_scale_mods_in_slot_order_and_require_mana_burn() -> TestResult {
+    use crate::calc::fixtures::group;
+
+    let gear = [
+        Gear {
+            slot: "Flask 2",
+            text: item("Prismatic Tincture", &["+80 to Armour"]).replacen("RARE", "UNIQUE", 1),
+        },
+        Gear {
+            slot: "Flask 1",
+            text: item(
+                "Ashbark Tincture",
+                &["Quality: +20%", "22% increased Effect", "+100 to Armour"],
+            ),
+        },
+        Gear {
+            slot: "Ring 1",
+            text: item(
+                "Coral Ring",
+                &["+10 to Armour while you have a Tincture active"],
+            ),
+        },
+    ];
+    let measure = |nodes: &[Node], groups: &str, bundle: &_| {
+        let ids: Vec<u32> = nodes.iter().skip(1).map(|node| node.0).collect();
+        let spec = Spec {
+            gear: &gear,
+            nodes: &ids,
+            groups,
+            ..Spec::default()
+        };
+        eval_bundle(&spec, nodes, bundle, true).map(|out| out.stat("Armour"))
+    };
+    let mut bundle = tincture_bundle()?;
+    let limit = Node(
+        2,
+        "Extra Tincture",
+        "notable",
+        &["You can have an additional Tincture active"],
+    );
+    assert_eq!(measure(&[START_NODE], "", &bundle)?, 156.0);
+    assert_eq!(measure(&[START_NODE, limit], "", &bundle)?, 236.0);
+    let aura = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "Determination")
+        .ok_or("missing aura")?;
+    aura.levels[0]
+        .reservation
+        .insert("manaReservationPercent".to_owned(), 100.0);
+    aura.stat_sets[0].levels[0].values[0] = 0.0;
+    assert_eq!(
+        measure(&[START_NODE], &group(&["Determination"]), &bundle)?,
+        0.0
+    );
     Ok(())
 }
 

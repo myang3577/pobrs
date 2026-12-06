@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::mod_db::{Mod, ModTag, ModType, ModValue, SocketedInTag};
 
-use super::super::scan::Captures;
+use super::super::scan::{Captures, match_template};
 use super::super::special::num;
 use super::capitalized_words;
 
@@ -59,9 +59,9 @@ fn first_skill(caps: &Captures) -> Option<&str> {
 }
 
 /// Words that occur in attack modifier clauses but in no skill name, such as
-/// `Attacks have 25% chance to Maim on Hit`.
-const NON_SKILL_WORDS: [&str; 10] = [
-    "chance", "deal", "gain", "grant", "grants", "has", "have", "inflict", "this", "with",
+/// `Attacks have 25% chance to Maim on Hit` or `Attacks always Maim on Hit`.
+const NON_SKILL_WORDS: [&str; 11] = [
+    "always", "chance", "deal", "gain", "grant", "grants", "has", "have", "inflict", "this", "with",
 ];
 
 /// Upstream `triggerExtraSkill` accepts only known skill names (`ModParser.lua:2078`). The
@@ -73,12 +73,18 @@ fn is_skill_name(name: &str) -> bool {
             .any(|word| NON_SKILL_WORDS.contains(&word))
 }
 
-/// Triggered/curse-on-hit skills that cannot be supported (`ModParser.lua:3437-3474`).
-fn no_supports_extra_skill(caps: &Captures) -> Vec<Mod> {
+/// Triggered/curse-on-hit skills that cannot be supported (`ModParser.lua:3437-3474`). Returns
+/// `None` when the captured name is not a skill so generic parsing can still handle the line.
+pub(in crate::mod_parser) fn lookup_trigger(line: &str) -> Option<Vec<Mod>> {
     // `Trigger Level N <Skill> on ...` accepts supports (`ModParser.lua:3404-3429`).
-    first_skill(caps)
-        .filter(|name| is_skill_name(name))
-        .map_or_default(|name| vec![no_supports_skill_mod(name)])
+    TRIGGER_SPECIALS.iter().find_map(|template| {
+        let (caps, used) = match_template(line, template)?;
+        if used != line.len() {
+            return None;
+        }
+        let name = first_skill(&caps).filter(|name| is_skill_name(name))?;
+        Some(vec![no_supports_skill_mod(name)])
+    })
 }
 
 fn curse_on_hit_level(caps: &Captures) -> Vec<Mod> {
@@ -146,61 +152,34 @@ pub(in crate::mod_parser) static SUPPORT_SPECIALS: &[(&str, Build)] = &[
     ),
     ("curse enemies with level # * on @", curse_on_hit_level),
     ("curse enemies with * on @", curse_on_hit_level),
-    ("cast * on @", no_supports_extra_skill),
-    ("casts * on @", no_supports_extra_skill),
-    ("attack with * on @", no_supports_extra_skill),
-    ("attacks with * on @", no_supports_extra_skill),
-    ("attack * on @", no_supports_extra_skill),
-    ("attacks * on @", no_supports_extra_skill),
-    ("cast * when hit", no_supports_extra_skill),
-    ("casts * when hit", no_supports_extra_skill),
-    ("attack with * when hit", no_supports_extra_skill),
-    ("attacks with * when hit", no_supports_extra_skill),
-    ("attack * when hit", no_supports_extra_skill),
-    ("attacks * when hit", no_supports_extra_skill),
-    (
-        "cast * when your skills or minions kill",
-        no_supports_extra_skill,
-    ),
-    (
-        "casts * when your skills or minions kill",
-        no_supports_extra_skill,
-    ),
-    (
-        "attack with * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
-    (
-        "attacks with * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
-    (
-        "attack * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
-    (
-        "attacks * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
-    ("trigger * on critical strike", no_supports_extra_skill),
-    ("trigger * on @", no_supports_extra_skill),
-    ("triggers * on @", no_supports_extra_skill),
-    ("trigger * when hit", no_supports_extra_skill),
-    ("triggers * when hit", no_supports_extra_skill),
-    (
-        "trigger * when your skills or minions kill",
-        no_supports_extra_skill,
-    ),
-    (
-        "triggers * when your skills or minions kill",
-        no_supports_extra_skill,
-    ),
-    (
-        "trigger * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
-    (
-        "triggers * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
+];
+
+static TRIGGER_SPECIALS: &[&str] = &[
+    "cast * on @",
+    "casts * on @",
+    "attack with * on @",
+    "attacks with * on @",
+    "attack * on @",
+    "attacks * on @",
+    "cast * when hit",
+    "casts * when hit",
+    "attack with * when hit",
+    "attacks with * when hit",
+    "attack * when hit",
+    "attacks * when hit",
+    "cast * when your skills or minions kill",
+    "casts * when your skills or minions kill",
+    "attack with * when you take a critical strike",
+    "attacks with * when you take a critical strike",
+    "attack * when you take a critical strike",
+    "attacks * when you take a critical strike",
+    "trigger * on critical strike",
+    "trigger * on @",
+    "triggers * on @",
+    "trigger * when hit",
+    "triggers * when hit",
+    "trigger * when your skills or minions kill",
+    "triggers * when your skills or minions kill",
+    "trigger * when you take a critical strike",
+    "triggers * when you take a critical strike",
 ];

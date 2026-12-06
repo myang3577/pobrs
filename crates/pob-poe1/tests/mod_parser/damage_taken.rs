@@ -24,6 +24,23 @@ fn lightning_resistance_does_not_affect_lightning_damage_taken() {
 }
 
 #[test]
+fn cannot_penetrate_resistance_sets_flags_for_the_named_damage_types() {
+    use crate::support::{names, single};
+
+    assert_eq!(
+        names("Elemental Resistances cannot be Penetrated"),
+        [
+            "EnemyCannotPenFireResistance",
+            "EnemyCannotPenColdResistance",
+            "EnemyCannotPenLightningResistance"
+        ]
+    );
+    let chaos = single("Chaos Resistance cannot be Penetrated");
+    assert_eq!(chaos.name, "EnemyCannotPenChaosResistance");
+    assert_eq!(chaos.mod_type, pob_core::mod_db::ModType::Flag);
+}
+
+#[test]
 fn nearby_enemies_have_wraps_the_modifier_for_the_enemy() {
     let result = parse_complete("Nearby Enemies have 18% increased Effect of Curses on them");
     assert_eq!(result.mods.len(), 1);

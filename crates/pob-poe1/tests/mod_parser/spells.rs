@@ -134,8 +134,21 @@ fn attack_modifiers_do_not_grant_triggered_skills() {
         "Attacks with this weapon inflict Hallowing Flame on Hit",
         "Attacks with Axes or Swords grant 1 Rage on Hit",
         "Attacks have 25% chance to Maim on Hit",
+        "Attacks always Maim on Hit",
     ] {
         let mods = pob_poe1::mod_parser::parse_mod(line).mods;
         assert!(mods.iter().all(|m| m.name != "ExtraSkill"), "{line}");
+    }
+}
+
+#[test]
+fn rejected_trigger_phrases_fall_through_to_attack_ailment_chance() {
+    for (ailment, stat) in [
+        ("Poison", "PoisonChance"),
+        ("Cause Bleeding", "BleedChance"),
+    ] {
+        let line = format!("Attacks have 25% chance to {ailment} on Hit");
+        let modifier = assert_mod(&line, stat, Base, 25.0);
+        assert!(modifier.flags.contains(pob_core::mod_db::ModFlags::ATTACK));
     }
 }

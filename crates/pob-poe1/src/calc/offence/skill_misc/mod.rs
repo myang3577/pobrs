@@ -121,12 +121,12 @@ fn proj_delta(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
 
 /// `skillFlags.chaining`: chaining skills and projectile skills.
 pub(super) fn is_chaining(skill: &MainSkill<'_>) -> bool {
-    skill.has_type("Chains") || skill.is_projectile()
+    skill.has_type("Chains") || skill.has_base_flag("chaining") || skill.is_projectile()
 }
 
 /// Maximum chains of a chaining skill, or `None` when the skill cannot chain
 /// (`CalcOffence.lua:1074`).
-pub(super) fn chain_max(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<f64> {
+fn chain_max(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<f64> {
     if !is_chaining(skill) || db.flag(&["CannotChain", "NoAdditionalChains"], cfg) {
         return None;
     }
@@ -142,7 +142,7 @@ pub(super) fn chain_max(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConf
     Some(chain_max * db.more(&["ChainCountMax"], cfg))
 }
 
-fn calc_chaining(
+pub(super) fn calc_chaining(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -154,8 +154,6 @@ fn calc_chaining(
         return;
     };
     let chain = chain_max.min(db.sum(ModType::Base, &["ChainCount"], cfg));
-    // Pact of Beidat adds chains after `Chain` is capped (`CalcOffence.lua:2979`).
-    let chain_max = chain_max + out.stat("BeidatAdditionalBeamChains");
     out.set("ChainMax", chain_max);
     out.set("ChainMaxString", chain_max);
     out.set("Chain", chain);
@@ -333,9 +331,9 @@ fn calculate_burst(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    average: f64,
     out: &mut Poe1CalcOutput,
 ) {
-    let average = out.stat("AverageDamage");
     let hits = out
         .stats
         .get("AverageBurstHits")
@@ -370,9 +368,10 @@ pub(super) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    last_average: f64,
     out: &mut Poe1CalcOutput,
 ) {
-    calculate_burst(skill, db, cfg, out);
+    calculate_burst(skill, db, cfg, last_average, out);
     for name in [
         "AilmentWarcryEffect",
         "OffensiveWarcryEffect",
@@ -398,9 +397,6 @@ pub(super) fn calculate(
         {
             out.set(key, val);
         }
-    }
-    if is_chaining(skill) {
-        calc_chaining(skill, db, cfg, out);
     }
     if skill.is_melee() && skill.has_type("MeleeSingleTarget") {
         let mut range = 100.0_f64.min(weapon_range_for(skill, db, cfg));

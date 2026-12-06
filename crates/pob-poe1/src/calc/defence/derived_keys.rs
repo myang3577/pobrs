@@ -98,7 +98,7 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let base = |name: &str| sum(env, ModType::Base, &[name], &cfg);
     let used = gear::flasks(env.doc)
         .into_iter()
-        .filter(|(_, active)| *active)
+        .filter(|(_, slot)| slot.active)
         .count();
     let empty = 5_usize.saturating_sub(used);
     let per_empty =

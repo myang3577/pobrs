@@ -26,6 +26,8 @@ pub(super) mod skill_type {
     pub(in crate::mod_parser) const TRIGGERED: u32 = 37;
     /// Aura skills.
     pub(in crate::mod_parser) const AURA: u32 = 39;
+    /// Projectile attack skills (`SkillType.RangedAttack`).
+    pub(in crate::mod_parser) const RANGED_ATTACK: u32 = 41;
     /// Golem skills.
     pub(in crate::mod_parser) const GOLEM: u32 = 51;
     /// Herald skills.

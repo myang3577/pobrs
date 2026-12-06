@@ -25,6 +25,16 @@ pub(in crate::mod_parser) static PROJECTILE_SPECIALS: &[(&str, Build)] = &[
             ]
         },
     ),
+    ("skills chain +# times", |c| {
+        vec![Mod::number("ChainCountMax", ModType::Base, num(c))]
+    }),
+    ("skills chain +1 time", |_| {
+        vec![Mod::number("ChainCountMax", ModType::Base, 1.0)]
+    }),
+    (
+        "increases and reductions to projectile speed also apply to damage with bows",
+        |_| vec![Mod::flag("ProjectileSpeedAppliesToBowDamage")],
+    ),
     ("skills fire an additional projectile", |_| {
         projectiles(1.0, ModFlags::NONE, KeywordFlags::NONE)
     }),

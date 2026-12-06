@@ -211,6 +211,11 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     enemy_ailments::apply(env, out);
     recoup_degen::fortify_and_rage(env, out);
     reservation::output_reservation(env, reserved, out);
+    super::buffs::flasks::apply_tinctures(
+        &mut env.db,
+        &env.flask_recoveries,
+        out.stat("ManaUnreserved"),
+    );
     primary::calculate(env, out);
     secondary::blocking(env, out);
     // The `CanGain` conditions and recovery stats must exist before the later stages read them.

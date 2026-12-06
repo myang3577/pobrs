@@ -51,7 +51,7 @@ struct BuffPass {
     guards: BTreeMap<String, Vec<Mod>>,
     guard_order: Vec<String>,
     hex_doom_limit: Option<f64>,
-    active_golem_limit: Option<f64>,
+    minion_limits: BTreeMap<&'static str, f64>,
     has_bonechill: bool,
     /// Buffs of the current skill that a support gem creates before the skill (`Buff:<name>`).
     support_buffs: BTreeSet<String>,
@@ -76,7 +76,7 @@ impl BuffPass {
             guards: BTreeMap::new(),
             guard_order: Vec::new(),
             hex_doom_limit: None,
-            active_golem_limit: None,
+            minion_limits: BTreeMap::new(),
             has_bonechill: false,
             support_buffs: BTreeSet::new(),
             ailment_sources: AilmentSources::default(),
@@ -423,8 +423,8 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     if let Some(limit) = pass.hex_doom_limit {
         out.set("HexDoomLimit", limit);
     }
-    if let Some(limit) = pass.active_golem_limit {
-        out.set("ActiveGolemLimit", limit);
+    for (key, limit) in pass.minion_limits {
+        out.set(key, limit);
     }
     if pass.has_bonechill {
         out.set_flag("HasBonechill", true);
@@ -480,16 +480,27 @@ fn record_active_skill_meta(
         let max_doom = skill_db.sum(ModType::Base, &["MaxDoom"], cfg);
         pass.hex_doom_limit = Some(pass.hex_doom_limit.map_or(max_doom, |v| v.max(max_doom)));
     }
-    if types.contains("Golem") {
-        let count = player_db
-            .override_val(&["ActiveGolemLimit"], cfg)
-            .and_then(|v| v.as_number())
-            .unwrap_or_else(|| {
-                skill_db.sum(ModType::Base, &["ActiveGolemLimit"], cfg)
-                    * skill_db.more(&["ActiveMinionLimit"], cfg)
-            })
-            .floor();
-        pass.active_golem_limit = Some(pass.active_golem_limit.map_or(count, |v| v.max(count)));
+    for (applies, key) in [
+        (types.contains("Golem"), "ActiveGolemLimit"),
+        (
+            types.contains("CreatesSentinelMinion") && types.contains("Herald"),
+            "ActiveSentinelOfPurityLimit",
+        ),
+    ] {
+        if applies {
+            let count = player_db
+                .override_val(&[key], cfg)
+                .and_then(|v| v.as_number())
+                .unwrap_or_else(|| {
+                    skill_db.sum(ModType::Base, &[key], cfg)
+                        * skill_db.more(&["ActiveMinionLimit"], cfg)
+                })
+                .floor();
+            pass.minion_limits
+                .entry(key)
+                .and_modify(|v| *v = v.max(count))
+                .or_insert(count);
+        }
     }
     let can_chill = types.contains("ChillingArea")
         || types.contains("NonHitChill")

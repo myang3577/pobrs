@@ -27,11 +27,20 @@ pub(super) fn prepare_hit(
     crit: &Crit,
     out: &mut Poe1CalcOutput,
 ) {
+    if skill_misc::is_chaining(skill) {
+        skill_misc::calc_chaining(skill, db, cfg, out);
+    }
     if skill.is_projectile() {
         skill_misc::calc_projectile(env, skill, db, cfg, out);
         tornado_shot_overlap(skill, db, cfg, out);
     }
     skill_misc::apply_pacts(env, skill, db, cfg, out);
+    // Skill modifiers (e.g. Arc `PerStat("ChainRemaining")`) read chain stats before hit damage.
+    if out.stats.contains_key("ChainMax") {
+        for stat in ["ChainMax", "Chain", "ChainRemaining"] {
+            db.state.stats.insert(stat.to_owned(), out.stat(stat));
+        }
+    }
     crit::apply_pulse_damage(db, skill, cfg, crit);
     apply_damage_conversions(env, db, cfg);
 }
@@ -100,6 +109,14 @@ fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig)
     }
     if cfg.flags.contains(ModFlags::ATTACK) && db.flag(&["SpellDamageAppliesToAttacks"], cfg) {
         spell_damage_applies_to_attacks(db, cfg);
+    }
+    if db.flag(&["ProjectileSpeedAppliesToBowDamage"], &global) {
+        for entry in db.tabulate(Some(ModType::Inc), &["ProjectileSpeed"], &global) {
+            let mut modifier = entry.source_mod;
+            "Damage".clone_into(&mut modifier.name);
+            modifier.flags = ModFlags::BOW | ModFlags::HIT;
+            db.add_mod(modifier);
+        }
     }
 }
 
@@ -280,21 +297,37 @@ fn type_average(
     index: usize,
     crit_mult: Option<f64>,
     hit_scale: f64,
-) -> (f64, f64, f64, f64, bool) {
+) -> (f64, f64, f64, f64, f64, bool) {
     let kind = DAMAGE_TYPES[index];
     let (min, max) = calc.damage(index, 0, false);
     let kept = calc.table.kept[index];
     let scale = kept * crit_mult.unwrap_or(1.0) * hit_scale;
     let (raw_min, raw_max) = (min * scale, max * scale);
-    let raw_avg = f64::midpoint(raw_min, raw_max);
+    let (chance, rolls, luck_rolls) = damage_rolls(calc.db, calc.cfg, kind, crit_mult.is_some());
+    let not_lucky = f64::midpoint(raw_min, raw_max);
+    let raw_avg = if chance >= 0.0 {
+        let lucky = (raw_min + (luck_rolls - 1.0) * raw_max) / luck_rolls;
+        not_lucky * (1.0 - chance) + lucky * chance
+    } else {
+        let unlucky = ((luck_rolls - 1.0) * raw_min + raw_max) / luck_rolls;
+        let abs = chance.abs();
+        not_lucky * (1.0 - abs) + unlucky * abs
+    };
     if raw_avg == 0.0 {
-        return (0.0, 0.0, 0.0, 0.0, min != 0.0 || max != 0.0);
+        return (0.0, 0.0, 0.0, 0.0, rolls, min != 0.0 || max != 0.0);
     }
     let mit = mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg);
-    (raw_avg * mit, raw_avg, raw_min * mit, raw_max * mit, true)
+    (
+        raw_avg * mit,
+        raw_avg,
+        raw_min * mit,
+        raw_max * mit,
+        rolls,
+        true,
+    )
 }
 
-fn damage_rolls(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, is_crit: bool) -> f64 {
+fn damage_rolls(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, is_crit: bool) -> (f64, f64, f64) {
     let type_flag = match kind {
         "Lightning" => "LightningLuckHits",
         "Chaos" => "ChaosLuckyHits",
@@ -316,13 +349,16 @@ fn damage_rolls(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, is_crit: bool) 
     if db.flag(&["UnluckyHits"], cfg) {
         chance -= 1.0;
     }
+    let (mut rolls, mut luck_rolls) = (chance, 1.0);
     if db.flag(&["ExtremeLuck"], cfg) {
-        chance *= 2.0;
+        rolls *= 2.0;
+        luck_rolls = 2.0;
     }
     if db.flag(&["Unexciting"], cfg) {
-        chance = 0.0;
+        rolls = 0.0;
+        luck_rolls = 0.0;
     }
-    chance
+    (chance, rolls, luck_rolls + 2.0)
 }
 
 fn is_elemental_kind(kind: &str) -> bool {
@@ -362,13 +398,12 @@ fn eval_hit_pass(
             || base_calc
                 .db
                 .flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &pass_cfg);
-        let (average, raw_avg, min, max, can_deal) = if blocked {
-            (0.0, 0.0, 0.0, 0.0, false)
+        let (average, raw_avg, min, max, rolls, can_deal) = if blocked {
+            (0.0, 0.0, 0.0, 0.0, 0.0, false)
         } else {
             type_average(&calc, env, index, crit_mult, hit_scale)
         };
         if !skill.is_attack() && can_hit && can_deal {
-            let rolls = damage_rolls(base_calc.db, &pass_cfg, kind, crit_mult.is_some());
             out.set("allMult", base_calc.table.kept[index] * hit_scale);
             out.set("DamageRolls", rolls);
             if crit_mult.is_some() {
