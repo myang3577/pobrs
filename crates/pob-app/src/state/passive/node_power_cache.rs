@@ -1,10 +1,9 @@
 //! Bounded cache of node power results for the current build state.
 
 use super::node_power_types::{NodePowerBatch, NodePowerCacheKey};
+use super::spec_and_tree;
 use super::weapon_sets::validate_weapon_set;
-use crate::evaluate::active_spec;
 use crate::state::EvalCache;
-use crate::state::edit::not_found;
 use crate::{AppError, AppState, NodePowerResult, PowerStat};
 
 /// Node power results by key, least recently used first.
@@ -19,14 +18,11 @@ impl AppState {
         let bundle = self
             .bundle(doc.game)
             .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
+        let (_, tree) = spec_and_tree(doc, bundle)?;
         Ok(NodePowerCacheKey {
             build_generation: self.build_generation,
             revision: self.revision,
-            tree_version: bundle
-                .tree_for_version(spec.tree_version.as_deref())
-                .tree_version
-                .clone(),
+            tree_version: tree.tree_version.clone(),
             weapon_set,
         })
     }

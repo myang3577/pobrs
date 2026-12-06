@@ -15,9 +15,12 @@ use super::node_power_types::{
     PowerValues, ResolvedBaselines, normalize_zero, read_resolved,
 };
 use super::weapon_sets::{node_weapon_set, stays_main, validate_weapon_set};
-use super::{apply_nodes_allocation, cluster_subgraphs_for, neighbors_with_clusters, root_nodes};
-use crate::evaluate::{active_spec, available_workers, evaluate_parallel};
-use crate::state::edit::{active_spec_mut, not_found};
+use super::{
+    apply_nodes_allocation, cluster_subgraphs_for, neighbors_with_clusters, root_nodes,
+    spec_and_tree,
+};
+use crate::evaluate::{available_workers, evaluate_parallel};
+use crate::state::edit::active_spec_mut;
 use crate::{AppError, AppState, GameBundle, evaluate_build};
 
 /// Longest allocation path, in points, that a candidate can need. It keeps the evaluation fast.
@@ -196,9 +199,7 @@ pub(super) fn finite_stat(output: &crate::UnifiedCalcOutput, key: &str) -> Optio
 
 impl NodePowerSnapshot {
     fn spec_and_tree(&self) -> Result<(&TreeSpec, &PassiveTreeData), AppError> {
-        let spec = active_spec(&self.doc).ok_or_else(|| not_found("passive tree spec"))?;
-        let tree = self.bundle.tree_for_version(spec.tree_version.as_deref());
-        Ok((spec, tree))
+        spec_and_tree(&self.doc, &self.bundle)
     }
 
     /// Shortest allocation paths to the nearest unallocated notables and keystones for

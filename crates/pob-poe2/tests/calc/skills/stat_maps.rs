@@ -35,6 +35,7 @@ fn tree_node(
         mastery_effect_ids: Vec::new(),
         multiple_choice_option: false,
         options: BTreeMap::new(),
+        recipe: Vec::new(),
     }
 }
 

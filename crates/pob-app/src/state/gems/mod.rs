@@ -2,7 +2,7 @@
 
 mod edits;
 #[cfg(test)]
-mod edits_tests;
+pub(in crate::state) mod edits_tests;
 mod support_ranking;
 mod support_ranking_cache;
 #[cfg(test)]

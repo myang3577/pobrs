@@ -109,6 +109,22 @@ pub fn item_craft_state(game: Game, raw: &RawItem) -> ItemCraftState {
     CraftText::new(game, raw, None).properties
 }
 
+/// Rewrites or clears the `Allocates <Notable>` anoint line on `raw` using the crafting editor.
+pub(in crate::state) fn rewrite_item_anoint(
+    game: Game,
+    raw: &RawItem,
+    data: Option<&GameDataBundle>,
+    notable: Option<&str>,
+) -> RawItem {
+    let mut editor = CraftText::new(game, raw, data);
+    let patch = ItemCraftPatch {
+        anoint: Some(notable.map(str::to_owned)),
+        ..ItemCraftPatch::default()
+    };
+    let _ = editor.edit_mods(game, &patch, notable);
+    editor.finish(game, raw, data)
+}
+
 pub(super) fn invalid(message: impl Into<String>) -> AppError {
     AppError::InvalidInput(message.into())
 }

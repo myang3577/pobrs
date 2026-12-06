@@ -26,6 +26,7 @@ pub use controls::{
     item_controls_meta_batch,
 };
 
+pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state};
 pub use unique_ranking::{
     ItemRankStat, MAX_UNIQUE_RANK_CANDIDATES, UniqueRankEntry, UniqueRankingResult,
@@ -55,6 +56,16 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
         .position(|set| set.id == doc.active_item_set)
         .unwrap_or(0);
     &mut doc.item_sets[index]
+}
+
+/// The active item set, if present.
+pub(in crate::state) fn active_item_set_ref(doc: &BuildDocument) -> Option<&ItemSet> {
+    let index = doc
+        .item_sets
+        .iter()
+        .position(|set| set.id == doc.active_item_set)
+        .unwrap_or(0);
+    doc.item_sets.get(index)
 }
 
 /// The active item set, if present.
@@ -171,7 +182,7 @@ pub(super) fn validate_slot_and_text<'a>(
     Ok((trimmed_slot, trimmed_text))
 }
 
-pub(super) fn next_item_id(doc: &BuildDocument) -> u32 {
+pub(in crate::state) fn next_item_id(doc: &BuildDocument) -> u32 {
     doc.items
         .iter()
         .map(|item| item.id)
@@ -180,7 +191,7 @@ pub(super) fn next_item_id(doc: &BuildDocument) -> u32 {
         .saturating_add(1)
 }
 
-pub(super) fn new_raw_item(id: u32, text: &str) -> RawItem {
+pub(in crate::state) fn new_raw_item(id: u32, text: &str) -> RawItem {
     RawItem {
         id,
         variant: None,
@@ -201,7 +212,7 @@ pub(super) fn equip_item_in_doc(doc: &mut BuildDocument, slot: &str, text: &str)
     next_id
 }
 
-fn assign_item_slot(doc: &mut BuildDocument, slot: &str, item_id: u32) {
+pub(in crate::state) fn assign_item_slot(doc: &mut BuildDocument, slot: &str, item_id: u32) {
     let set = ensure_active_item_set_mut(doc);
     if let Some(existing) = set.slots.iter_mut().find(|s| s.name == slot) {
         existing.item_id = item_id;

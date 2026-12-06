@@ -1,6 +1,7 @@
 //! Passive tree allocation, unallocation, mastery selection, weapon sets, cluster subgraphs, and
 //! class-switch migration.
 
+mod anoint;
 mod class_switch;
 mod cluster;
 mod node_power;
@@ -27,6 +28,11 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
 
+pub(super) use anoint::AnointRankingCache;
+pub use anoint::{
+    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
+    anoint_ranking_workers, rank_anoints,
+};
 pub(super) use class_switch::{OldClassState, migrate_class_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
@@ -185,6 +191,15 @@ pub(super) fn spec_tree<'a>(
     let bundle = state.bundle(doc.game)?;
     let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
     Some(bundle.tree_for_version(spec_version))
+}
+
+pub(super) fn spec_and_tree<'a>(
+    doc: &'a BuildDocument,
+    bundle: &'a crate::GameBundle,
+) -> Result<(&'a TreeSpec, &'a PassiveTreeData), AppError> {
+    let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
+    let tree = bundle.tree_for_version(spec.tree_version.as_deref());
+    Ok((spec, tree))
 }
 
 fn validate_mastery_target(

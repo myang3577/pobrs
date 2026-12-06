@@ -36,6 +36,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         mastery_effect_ids: Vec::new(),
         multiple_choice_option: false,
         options: BTreeMap::new(),
+        recipe: Vec::new(),
     }
 }
 

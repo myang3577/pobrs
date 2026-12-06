@@ -111,6 +111,10 @@ pub struct TreeNode {
     /// (`PassiveSpec.lua:1518`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub options: BTreeMap<String, SwitchOption>,
+    /// Blight oil (`PoE 1`) or Distilled Emotion (`PoE 2`) recipe names for anointing or
+    /// instilling this node. Empty when the node has no recipe or the bundle predates recipes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recipe: Vec<String>,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

@@ -10,7 +10,7 @@ use crate::{AppError, AppState, evaluate_build};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-pub(super) fn spell_skill(
+pub(in crate::state) fn spell_skill(
     id: &str,
     damage: f64,
     extra_types: &[&str],
@@ -52,7 +52,7 @@ pub(super) fn spell_skill(
     })
 }
 
-pub(super) fn active_gem(name: &str, skill_id: &str) -> serde_json::Value {
+pub(in crate::state) fn active_gem(name: &str, skill_id: &str) -> serde_json::Value {
     json!({
         "id": format!("Gems/{name}"),
         "name": name,
