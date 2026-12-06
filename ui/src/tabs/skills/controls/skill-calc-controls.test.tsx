@@ -1,6 +1,9 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
+// Gem indexes in fixtures read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 // Mock backend and IPC payloads use null for Rust Option::None.
 /* oxlint-disable unicorn/no-null */
 
@@ -40,6 +43,7 @@ function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
 
 function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
   return {
+    active_skill_gems: [0, 1],
     active_skills: ["Fireball", "Arc"],
     enabled: true,
     gems: [

@@ -2,10 +2,10 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BreakdownEntry, BuildView, Game, StatBreakdown } from "../types";
+import type { BreakdownComponent, BreakdownEntry, BuildView, Game, StatBreakdown } from "../types";
 
 // Keep these lists aligned with `SUPPORTED_BREAKDOWN_STATS` in
-// `crates/pob-poe1/src/calc/breakdown.rs` and `crates/pob-poe2/src/calc/breakdown.rs`.
+// `crates/pob-poe1/src/calc/breakdown/mod.rs` and `crates/pob-poe2/src/calc/breakdown/mod.rs`.
 const SHARED_BREAKDOWN_STATS: readonly string[] = [
   "Str",
   "Dex",
@@ -28,12 +28,37 @@ const SHARED_BREAKDOWN_STATS: readonly string[] = [
   "Accuracy",
   "AverageDamage",
   "TotalDPS",
+  "HitChance",
+  "AccuracyHitChance",
+  "AverageHit",
+  "CombinedDPS",
+  "FullDPS",
+  "TotalDotDPS",
+  "IgniteDPS",
+  "BleedDPS",
+  "PoisonDPS",
+  "SpellBlockChance",
+  "SpellSuppressionChance",
+  "PhysicalDamageReduction",
+  "MeleeEvadeChance",
+  "EffectiveMovementSpeedMod",
+  "TotalEHP",
+  "PhysicalMaximumHitTaken",
+  "FireMaximumHitTaken",
+  "ColdMaximumHitTaken",
+  "LightningMaximumHitTaken",
+  "ChaosMaximumHitTaken",
+  "LifeRegen",
+  "ManaRegen",
+  "EnergyShieldRegen",
+  "LifeRecharge",
+  "EnergyShieldRecharge",
 ];
 
 const POE1_BREAKDOWN_STATS: readonly string[] = [
   ...SHARED_BREAKDOWN_STATS,
-  "SpellBlockChance",
-  "SpellSuppressionChance",
+  "TotalPoisonDPS",
+  "ImpaleDPS",
 ];
 
 const POE2_BREAKDOWN_STATS: readonly string[] = [
@@ -194,6 +219,27 @@ function genericBreakdown(build: BuildView, stat: string, finalValue: number): S
   };
 }
 
+function perSecond(label: string, value: number | null | undefined): BreakdownComponent {
+  return { label, unit: "per_second", value: value ?? 0 };
+}
+
+/** Formula components of the composite stats, as the Rust engines report them. */
+function formulaComponents(build: BuildView, stat: string): readonly BreakdownComponent[] {
+  if (stat === "FullDPS") {
+    return build.full_dps_skills.map((row) => ({
+      ...perSecond(row.skill_name, row.combined_dps),
+      detail: `${row.group_label}: ${row.share_percent.toFixed(1)}%`,
+    }));
+  }
+  if (stat === "CombinedDPS") {
+    return [
+      perSecond("Hit DPS", build.stats["TotalDPS"]),
+      perSecond("Damage over time DPS", build.stats["TotalDotDPS"]),
+    ];
+  }
+  return [];
+}
+
 /** Synthesizes a realistic stat breakdown from the active mock build. */
 function mockStatBreakdown(build: BuildView, stat: string): StatBreakdown | undefined {
   if (!build.evaluated || !build.supported_breakdown_stats.includes(stat)) {
@@ -209,7 +255,7 @@ function mockStatBreakdown(build: BuildView, stat: string): StatBreakdown | unde
   if (stat.endsWith("Resist")) {
     return resistBreakdown(build, stat, value);
   }
-  return genericBreakdown(build, stat, value);
+  return { ...genericBreakdown(build, stat, value), components: formulaComponents(build, stat) };
 }
 
 /** Returns a demo stat breakdown when the active build's game data is loaded. */

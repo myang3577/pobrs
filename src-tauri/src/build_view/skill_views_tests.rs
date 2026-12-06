@@ -269,6 +269,7 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
                 active: false,
             },
         ]),
+        full_dps_skills: Vec::new(),
     };
     let evaluated = build_view(
         &doc,

@@ -90,13 +90,13 @@ describe("flask toggles and gem removal", () => {
 
     const itemsToggle = screen.getByLabelText<HTMLInputElement>("Active Flask 1");
     expect(itemsToggle.checked).toBe(true);
-    expect(screen.getByText("Armour").parentElement?.textContent).toContain("16,700");
+    expect(screen.getByText("Armour").closest(".stat-row")?.textContent).toContain("16,700");
 
     fireEvent.click(itemsToggle);
     await vi.waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(false);
     });
-    expect(screen.getByText("Armour").parentElement?.textContent).toContain("15,200");
+    expect(screen.getByText("Armour").closest(".stat-row")?.textContent).toContain("15,200");
   });
 
   it("toggles equipped flasks from Sidebar and supports undo", async () => {
@@ -111,7 +111,7 @@ describe("flask toggles and gem removal", () => {
       expect(screen.getByLabelText<HTMLInputElement>("Toggle Flask 1").checked).toBe(false);
       expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(false);
     });
-    expect(screen.getByText("Armour").parentElement?.textContent).toContain("15,200");
+    expect(screen.getByText("Armour").closest(".stat-row")?.textContent).toContain("15,200");
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await vi.waitFor(() => {

@@ -1,6 +1,12 @@
 // The types of the IPC contract, shared by the client and its mock.
 /* oxlint-disable eslint/max-lines */
 
+import type {
+  BreakdownComponent,
+  CalcsInspectView,
+  CalcsSkillTarget,
+  FullDpsSkillRow,
+} from "./calcs";
 import type { GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 
@@ -72,6 +78,8 @@ interface StatBreakdown {
   readonly post_scaling_total: number;
   readonly override_value: number | null;
   readonly entries: readonly BreakdownEntry[];
+  /** Inputs and intermediate values of a composite stat formula. */
+  readonly components?: readonly BreakdownComponent[];
 }
 
 interface GemView {
@@ -107,6 +115,8 @@ interface SkillGroupView {
   readonly main_active_skill: number;
   /** Ordered display names of enabled active skills in `main_active_skill` index order. */
   readonly active_skills: readonly string[];
+  /** Index in `gems` of the gem that grants each entry of `active_skills`. */
+  readonly active_skill_gems: readonly number[];
   readonly gems: readonly GemView[];
   /** Flat Spirit reserved (`PoE` 2 only; `null` for `PoE` 1 or unevaluated builds). */
   readonly spirit_reserved_flat: number | null;
@@ -279,6 +289,8 @@ interface BuildView {
   readonly strings: Readonly<Record<string, string>>;
   /** Calculated output stat keys that support modifier breakdowns for this game. */
   readonly supported_breakdown_stats: readonly string[];
+  /** Contributions of the skills included in Full DPS. */
+  readonly full_dps_skills: readonly FullDpsSkillRow[];
   readonly skills: readonly SkillGroupView[];
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
@@ -496,8 +508,13 @@ interface IpcClient {
   importBuild: (input: string) => Promise<BuildImportSummary>;
   loadGameData: (game: Game, dir: string) => Promise<AppStatus>;
   getBuildView: () => Promise<BuildView | undefined>;
-  /** Modifier breakdown for one calculated output stat, or `undefined` when unavailable. */
-  getStatBreakdown: (stat: string) => Promise<StatBreakdown | undefined>;
+  /**
+   * Modifier breakdown for one calculated output stat, or `undefined` when unavailable. A
+   * `target` calculates the stat with another main skill without changing the build.
+   */
+  getStatBreakdown: (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
+  /** Calculates the build with the main skill of `target` without changing the build. */
+  inspectCalcs: (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
   /** The visible base items of the game, sorted by type, required level, and name. */
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
@@ -658,6 +675,13 @@ export type {
   UpdateSkillGroupInput,
   VariantOption,
 };
+export type {
+  BreakdownComponent,
+  BreakdownUnit,
+  CalcsInspectView,
+  CalcsSkillTarget,
+  FullDpsSkillRow,
+} from "./calcs";
 export type {
   GemColor,
   GemOption,

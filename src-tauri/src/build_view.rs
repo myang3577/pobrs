@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use pob_app::{
-    AllocationCounts, GameBundle, PassiveTreeAnnotations, UnifiedCalcOutput, active_spec,
-    passive_tree_annotations, supported_breakdown_stats,
+    AllocationCounts, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, UnifiedCalcOutput,
+    active_spec, passive_tree_annotations, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -71,6 +71,8 @@ pub struct BuildView {
     pub strings: BTreeMap<String, String>,
     /// Calculated output stat keys that support modifier breakdowns for this game.
     pub supported_breakdown_stats: Vec<String>,
+    /// Contributions of the skills included in Full DPS.
+    pub full_dps_skills: Vec<FullDpsSkillRow>,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
     /// Equipped items of the active item set.
@@ -204,8 +206,8 @@ pub(crate) fn build_view(
 ) -> BuildView {
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
-    let (stats, non_finite_stats, flags, strings, warnings, group_spirit) =
-        output.map_or_else(Default::default, |out| {
+    let (stats, non_finite_stats, flags, strings, warnings, group_spirit, full_dps_skills) = output
+        .map_or_else(Default::default, |out| {
             let (stats, non_finite_stats) = split_stats(out.stats);
             (
                 stats,
@@ -214,6 +216,7 @@ pub(crate) fn build_view(
                 out.strings,
                 out.warnings,
                 out.group_spirit_reservations,
+                out.full_dps_skills,
             )
         });
     BuildView {
@@ -247,6 +250,7 @@ pub(crate) fn build_view(
             .iter()
             .map(|&stat| stat.to_owned())
             .collect(),
+        full_dps_skills,
         skills: skills_view(doc, data, group_spirit.as_deref()),
         items: items_view(doc),
         all_items: all_items(doc, data),
@@ -290,6 +294,7 @@ mod tests {
             strings: BTreeMap::new(),
             warnings: Vec::new(),
             group_spirit_reservations: None,
+            full_dps_skills: Vec::new(),
         };
         let view = build_view(
             &doc,

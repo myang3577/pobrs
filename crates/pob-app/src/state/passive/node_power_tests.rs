@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use pob_core::Game;
 use serde_json::json;
 
@@ -106,18 +104,11 @@ fn power_needs_loaded_data_and_a_valid_weapon_set() -> TestResult {
 
 #[test]
 fn missing_and_non_finite_stats_have_no_value() {
-    let output = UnifiedCalcOutput {
-        game: Game::Poe1,
-        stats: BTreeMap::from([
-            ("TotalEHP".to_owned(), f64::NAN),
-            ("Life".to_owned(), f64::INFINITY),
-            ("TotalDPS".to_owned(), 12.5),
-        ]),
-        flags: BTreeMap::new(),
-        strings: BTreeMap::new(),
-        warnings: Vec::new(),
-        group_spirit_reservations: None,
-    };
+    let output = UnifiedCalcOutput::poe1_stats([
+        ("TotalEHP", f64::NAN),
+        ("Life", f64::INFINITY),
+        ("TotalDPS", 12.5),
+    ]);
     assert_eq!(finite_stat(&output, PowerStat::Ehp.output_key()), None);
     assert_eq!(finite_stat(&output, PowerStat::Life.output_key()), None);
     assert_eq!(finite_stat(&output, PowerStat::Es.output_key()), None);
@@ -134,18 +125,11 @@ fn missing_and_non_finite_stats_have_no_value() {
 
 #[test]
 fn combined_dps_prefers_its_own_output() {
-    let output = UnifiedCalcOutput {
-        game: Game::Poe1,
-        stats: BTreeMap::from([
-            ("TotalDPS".to_owned(), 12.5),
-            ("CombinedDPS".to_owned(), 20.0),
-            ("FullDPS".to_owned(), 30.0),
-        ]),
-        flags: BTreeMap::new(),
-        strings: BTreeMap::new(),
-        warnings: Vec::new(),
-        group_spirit_reservations: None,
-    };
+    let output = UnifiedCalcOutput::poe1_stats([
+        ("TotalDPS", 12.5),
+        ("CombinedDPS", 20.0),
+        ("FullDPS", 30.0),
+    ]);
     assert_eq!(PowerStat::CombinedDps.value(&output), Some(20.0));
     assert_eq!(PowerStat::FullDps.value(&output), Some(30.0));
 }

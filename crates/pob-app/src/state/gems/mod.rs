@@ -164,6 +164,25 @@ pub fn group_active_skills(
     }
 }
 
+/// Returns the index in `group.gems` of the gem that grants each entry of
+/// [`group_active_skills`], in the same order.
+#[must_use]
+pub fn group_active_skill_gems(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    group: &SkillGroup,
+) -> Vec<usize> {
+    // A gem can grant more than one active skill, so count the skills of each gem alone.
+    let mut single = group.clone();
+    let mut gem_indexes = Vec::new();
+    for (index, gem) in group.gems.iter().enumerate() {
+        single.gems = vec![gem.clone()];
+        let count = group_active_skills(game, data, &single).len();
+        gem_indexes.extend(std::iter::repeat_n(index, count));
+    }
+    gem_indexes
+}
+
 impl AppState {
     /// Lists the gems of a game, sorted by name, then active before support, then skill id.
     /// Gems with the same name and kind appear once. The list is empty when no data of the game

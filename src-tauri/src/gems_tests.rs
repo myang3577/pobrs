@@ -48,7 +48,7 @@ fn lists_sorted_gems_of_the_requested_game() -> TestResult {
 
 /// Spell skill that deals `damage` fire damage, or a support skill for spells with `more`
 /// percent more damage.
-fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_json::Value {
+pub(crate) fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_json::Value {
     let (keys, values, stat_map) = support_more.map_or_else(
         || {
             (
@@ -87,34 +87,62 @@ fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_json::Value 
     })
 }
 
-fn ranking_gem(name: &str, is_support: bool) -> serde_json::Value {
+pub(crate) fn ranking_gem(name: &str, is_support: bool) -> serde_json::Value {
     let mut gem = gem(name, is_support, 100);
     gem["granted_effect_id"] = json!(name);
     gem["natural_max_level"] = json!(5);
     gem
 }
 
-const RANKING_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="1"/>
+/// `PoE` 1 state with the `gems` and `skills` game data and a build whose skill groups in Full
+/// DPS each hold one level 1 gem of `group_skills`. The enemy has no fire resistance.
+pub(crate) fn spell_state(
+    gems: &serde_json::Value,
+    skills: &serde_json::Value,
+    group_skills: &[&str],
+) -> Result<crate::DesktopState, Box<dyn std::error::Error>> {
+    let groups = group_skills
+        .iter()
+        .map(|id| {
+            format!(
+                r#"<Skill enabled="true" includeInFullDPS="true"><Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="true" count="1"/></Skill>"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let xml = format!(
+        r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="1"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
-<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" includeInFullDPS="true">
-<Gem nameSpec="Firebolt" skillId="Firebolt" level="1" quality="0" enabled="true" count="1"/>
-</Skill></SkillSet></Skills>
-<Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding>"#;
-
-/// State with a `Firebolt` spell group and three spell supports.
-fn ranking_state() -> Result<crate::DesktopState, Box<dyn std::error::Error>> {
+<Skills activeSkillSet="1"><SkillSet id="1">{groups}</SkillSet></Skills>
+<Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding>"#
+    );
     let state = test_state();
     let mut bundle = test_bundle_internal(Game::Poe1)?;
     bundle.data = serde_json::from_value(json!({
-        "game": "poe1", "upstream_commit": "test", "bases": [],
-        "gems": [ranking_gem("Firebolt", false), ranking_gem("Controlled", true),
-                 ranking_gem("Added", true), ranking_gem("Weaken", true)],
-        "skills": [skill("Firebolt", 100.0, None), skill("Controlled", 0.0, Some(50.0)),
-                   skill("Added", 0.0, Some(20.0)), skill("Weaken", 0.0, Some(-10.0))],
+        "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
     }))?;
     state.lock()?.load_bundle(bundle);
-    state.import_build(RANKING_XML)?;
+    state.import_build(&xml)?;
     Ok(state)
+}
+
+/// State with a `Firebolt` spell group and three spell supports.
+fn ranking_state() -> Result<crate::DesktopState, Box<dyn std::error::Error>> {
+    spell_state(
+        &json!([
+            ranking_gem("Firebolt", false),
+            ranking_gem("Controlled", true),
+            ranking_gem("Added", true),
+            ranking_gem("Weaken", true)
+        ]),
+        &json!([
+            skill("Firebolt", 100.0, None),
+            skill("Controlled", 0.0, Some(50.0)),
+            skill("Added", 0.0, Some(20.0)),
+            skill("Weaken", 0.0, Some(-10.0))
+        ]),
+        &["Firebolt"],
+    )
 }
 
 fn cached(

@@ -196,7 +196,7 @@ describe("gem and item editing", () => {
       ...base,
       skills: [
         {
-          ...base.skills[0],
+          active_skill_gems: [0],
           active_skills: ["Frostblink"],
           enabled: true,
           gems: [UNSET_LEVEL_GEM],

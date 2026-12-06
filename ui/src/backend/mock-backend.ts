@@ -45,6 +45,7 @@ import {
   validSavedName,
   withFlags,
 } from "./mock-saved";
+import { buildForTarget, createSkillMockCommands, mockInspectCalcs } from "./mock-build/skills";
 import {
   previewItemDiff,
   previewNodeDiff,
@@ -55,7 +56,6 @@ import {
 import { createItemMockCommands } from "./mock-build/items";
 import { createNativeMockCommands } from "./mock-build/native";
 import { createSetMockCommands } from "./mock-build/sets";
-import { createSkillMockCommands } from "./mock-build/skills";
 import { demoStatBreakdown } from "./mock-build/breakdown";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
@@ -226,9 +226,11 @@ function createMockClient(): IpcClient {
     },
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
-    getStatBreakdown: async (stat) => demoStatBreakdown(state.build, state.loaded, stat),
+    getStatBreakdown: async (stat, target) =>
+      demoStatBreakdown(buildForTarget(state.build, state.loaded, target), state.loaded, stat),
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
+    inspectCalcs: async (target) => mockInspectCalcs(state.build, state.loaded, target),
     exportBuild: async () => exportOf(requireBuild(state)),
     previewNodeToggle: async (nodeId, weaponSet) => {
       const { baseStats, build, tree } = loadedPreviewContext(state);

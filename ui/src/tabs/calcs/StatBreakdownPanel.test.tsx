@@ -5,10 +5,15 @@
 /* oxlint-disable unicorn/no-null */
 
 import type { BuildView, StatBreakdown } from "../../backend/types";
-import { POE1_XML, POE2_XML, currentBuild, evaluatedBuild } from "../../testing/test-support";
+import {
+  CalcsTabHarness,
+  POE1_XML,
+  POE2_XML,
+  currentBuild,
+  evaluatedBuild,
+} from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { CalcsTab } from "../CalcsTab";
 import { StatBreakdownPanel } from "./StatBreakdownPanel";
 import { createMockClient } from "../../backend/mock-backend";
 import { parseOptionalStatBreakdown } from "../../backend/validate/build-view";
@@ -54,7 +59,7 @@ async function loadedMockBuild(xml: string): Promise<{
 describe("calcs stat breakdown", () => {
   it("opens breakdown from a calc card row with Base/Inc/More summary and sources", async () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE1_XML);
-    render(<CalcsTab build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
+    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
 
     const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
     const lifeButton = defence.getByRole("button", { name: "Life" });
@@ -72,7 +77,7 @@ describe("calcs stat breakdown", () => {
 
   it("opens breakdown from StatInspector, shows supporting rows, and closes cleanly", async () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE1_XML);
-    render(<CalcsTab build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
+    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
 
     const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
     expect([
@@ -127,7 +132,7 @@ describe("calcs stat breakdown", () => {
       });
 
     const { rerender } = render(
-      <CalcsTab build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
+      <CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
     );
     const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
     fireEvent.click(defence.getByRole("button", { name: "Life" }));
@@ -136,7 +141,7 @@ describe("calcs stat breakdown", () => {
     await expect(panel.findByText("+100")).resolves.toBeInstanceOf(HTMLElement);
 
     rerender(
-      <CalcsTab
+      <CalcsTabHarness
         build={buildWithLife(build, 250)}
         buildRevision={2}
         getStatBreakdown={getStatBreakdown}
@@ -149,7 +154,7 @@ describe("calcs stat breakdown", () => {
 
   it("highlights PoE 2 supported breakdown stats accurately", async () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE2_XML);
-    render(<CalcsTab build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
+    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
 
     const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
     fireEvent.click(defence.getByRole("button", { name: "Spirit" }));

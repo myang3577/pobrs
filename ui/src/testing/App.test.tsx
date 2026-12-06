@@ -93,8 +93,8 @@ describe("workbench", () => {
 
     const fire = await screen.findByText("Fire Resistance");
     expect(fire.closest(".stat-row")?.textContent).toContain("75% (+12%)");
-    expect(screen.getByText("Crit Multiplier").parentElement?.textContent).toContain("250%");
-    expect(screen.getByText("Life").parentElement?.textContent).toContain("4,210");
+    expect(screen.getByText("Crit Multiplier").closest(".stat-row")?.textContent).toContain("250%");
+    expect(screen.getByText("Life").closest(".stat-row")?.textContent).toContain("4,210");
   });
 
   it("hides the build of the other game", async () => {

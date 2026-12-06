@@ -30,7 +30,8 @@ const PANEL_NAME = "Mastery effects for mastery 9";
 async function waitForStat(label: string, expected: string): Promise<void> {
   await vi.waitFor(() => {
     // The tree Power selector also has stat options.
-    const text = screen.getByText(label, { ignore: "option" }).parentElement?.textContent ?? "";
+    const text =
+      screen.getByText(label, { ignore: "option" }).closest(".stat-row")?.textContent ?? "";
     expect(text).toContain(expected);
   });
 }

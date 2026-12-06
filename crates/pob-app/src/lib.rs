@@ -12,12 +12,15 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, GroupSpiritReservation, ItemDiffPreview, NodeDiffPreview, StatDelta,
-    UnifiedCalcOutput, active_spec, active_spec_index, allocation_counts, evaluate_build,
-    passive_tree_annotations, stat_breakdown, supported_breakdown_stats,
+    AllocationCounts, CalcsSkillTarget, GroupSpiritReservation, ItemDiffPreview, NodeDiffPreview,
+    StatDelta, UnifiedCalcOutput, active_spec, active_spec_index, allocation_counts,
+    evaluate_build, evaluate_calcs_target, passive_tree_annotations, stat_breakdown,
+    stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use import::{BuildSummary, import_build_input};
-pub use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
+pub use pob_core::breakdown::{
+    BreakdownComponent, BreakdownEntry, BreakdownUnit, FullDpsSkillRow, StatBreakdown,
+};
 pub use pob_core::item_variant::VariantOption;
 pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
@@ -33,9 +36,9 @@ pub use state::{
     PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind, SkillGroupUpdate,
     SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, TaggedModLine, UniqueItemOption, UniqueRankEntry, UniqueRankingResult,
-    UniqueRankingSnapshot, VariantSlot, gem_is_support, gem_part_count, group_active_skills,
-    is_jewel_text, item_controls_meta, item_controls_meta_batch, item_craft_state,
-    node_power_workers, set_display_title, support_ranking_workers,
+    UniqueRankingSnapshot, VariantSlot, gem_is_support, gem_part_count, group_active_skill_gems,
+    group_active_skills, is_jewel_text, item_controls_meta, item_controls_meta_batch,
+    item_craft_state, node_power_workers, set_display_title, support_ranking_workers,
 };
 
 #[cfg(test)]

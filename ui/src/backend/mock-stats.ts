@@ -19,6 +19,7 @@ import { allocateNodes, toggleNode } from "./mock-build/passive";
 import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
+import { mockFullDpsSkills } from "./mock-build/skills";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -119,6 +120,7 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
   return {
     ...build,
     allocation_counts: counts,
+    full_dps_skills: mockFullDpsSkills(build, dps),
     stats: {
       ...build.stats,
       Armour: (baseStats["Armour"] ?? 0) + mods.armour,

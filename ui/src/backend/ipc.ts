@@ -8,6 +8,7 @@ import type {
   AddGemInput,
   AllocMode,
   BuildView,
+  CalcsSkillTarget,
   ConfigValue,
   CustomModBlockView,
   DuplicateSetInput,
@@ -26,6 +27,7 @@ import {
   parseAppStatus,
   parseBuildImportSummary,
   parseBuildView,
+  parseCalcsInspectView,
   parseExportedBuild,
   parseOptionalBuildView,
   parseOptionalStatBreakdown,
@@ -59,6 +61,7 @@ type EditCommands = Omit<
   | "getStatBreakdown"
   | "getTreeViewportData"
   | "importBuild"
+  | "inspectCalcs"
   | "isMock"
   | "listBaseItems"
   | "listGems"
@@ -156,9 +159,9 @@ function createTauriClient(invoke: Invoke): IpcClient {
     getAppStatus: async () => parseAppStatus(await invoke("get_app_status"), "get_app_status"),
     getBuildView: async () =>
       parseOptionalBuildView(await invoke("get_build_view"), "get_build_view"),
-    getStatBreakdown: async (stat: string) =>
+    getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
       parseOptionalStatBreakdown(
-        await invoke("get_stat_breakdown", { stat }),
+        await invoke("get_stat_breakdown", { stat, target }),
         "get_stat_breakdown",
       ),
     getTreeViewportData: async (game: Game) =>
@@ -168,6 +171,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       ),
     importBuild: async (input: string) =>
       parseBuildImportSummary(await invoke("import_build", { input }), "import_build"),
+    inspectCalcs: async (target: CalcsSkillTarget) =>
+      parseCalcsInspectView(await invoke("inspect_calcs", { target }), "inspect_calcs"),
     isMock: false,
     listBaseItems: async (game: Game) =>
       parseBaseItemOptions(await invoke("list_base_items", { game }), "list_base_items"),

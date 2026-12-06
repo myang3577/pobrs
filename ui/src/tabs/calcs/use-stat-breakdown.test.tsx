@@ -1,10 +1,15 @@
 // Test fixtures and sequential interaction steps read clearer inline.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
-import { POE1_XML, POE2_XML, createDeferred, evaluatedBuild } from "../../testing/test-support";
+import {
+  CalcsTabHarness,
+  POE1_XML,
+  POE2_XML,
+  createDeferred,
+  evaluatedBuild,
+} from "../../testing/test-support";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CalcsTab } from "../CalcsTab";
 import type { StatBreakdown } from "../../backend/types";
 
 function makeBreakdown(statKey: string, value: number, source: string): StatBreakdown {
@@ -28,7 +33,7 @@ async function openSpellBlockPanel(
   readonly rerender: ReturnType<typeof render>["rerender"];
 }> {
   const { rerender } = render(
-    <CalcsTab build={poe1} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
+    <CalcsTabHarness build={poe1} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
   );
   const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
   fireEvent.click(defence.getByRole("button", { name: "Spell Block Chance" }));
@@ -46,7 +51,7 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
       .mockImplementationOnce(async () => first.promise)
       .mockImplementationOnce(async () => second.promise);
 
-    render(<CalcsTab build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
+    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
     const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
     fireEvent.click(defence.getByRole("button", { name: "Life" }));
     fireEvent.click(defence.getByRole("button", { name: "Armour" }));
@@ -80,7 +85,9 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
     const panel = within(panelElement);
     await expect(panel.findByText("Tree:Mystic Bulwark")).resolves.toBeInstanceOf(HTMLElement);
 
-    rerender(<CalcsTab build={poe1} buildRevision={2} getStatBreakdown={getStatBreakdown} />);
+    rerender(
+      <CalcsTabHarness build={poe1} buildRevision={2} getStatBreakdown={getStatBreakdown} />,
+    );
     expect([
       panel.getByText("Tree:Mystic Bulwark").textContent,
       panel.getByRole("status").textContent,
@@ -96,13 +103,21 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
     const poe2 = await evaluatedBuild(POE2_XML);
     const getStatBreakdown = vi
       .fn<(stat: string) => Promise<StatBreakdown | undefined>>()
-      .mockResolvedValue(makeBreakdown("SpellBlockChance", 20, "Tree:Mystic Bulwark"));
+      .mockResolvedValue(makeBreakdown("Spirit", 100, "Tree:Spirit"));
+    const { rerender } = render(
+      <CalcsTabHarness build={poe2} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
+    );
+    const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
+    fireEvent.click(defence.getByRole("button", { name: "Spirit" }));
+    await screen.findByRole("region", { name: "Stat Breakdown" });
 
-    const { rerender } = await openSpellBlockPanel(poe1, getStatBreakdown);
-
-    rerender(<CalcsTab build={poe2} buildRevision={2} getStatBreakdown={getStatBreakdown} />);
+    rerender(
+      <CalcsTabHarness build={poe1} buildRevision={2} getStatBreakdown={getStatBreakdown} />,
+    );
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
-    rerender(<CalcsTab build={poe1} buildRevision={3} getStatBreakdown={getStatBreakdown} />);
+    rerender(
+      <CalcsTabHarness build={poe2} buildRevision={3} getStatBreakdown={getStatBreakdown} />,
+    );
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
   });
 });

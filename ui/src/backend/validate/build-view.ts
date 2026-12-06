@@ -14,7 +14,6 @@ import type {
   GemView,
   ItemView,
   NamedSetSummary,
-  NonFiniteKind,
   RestoreError,
   SkillGroupView,
 } from "../types";
@@ -36,6 +35,7 @@ import {
   parseStringArray,
   parseStringMap,
 } from "./primitives";
+import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
 import { parseTreeFields } from "./tree";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
@@ -124,6 +124,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     parseGemView(gem, command, gemIndex),
   );
   return {
+    active_skill_gems: parseNumberArray(obj, "active_skill_gems", command),
     active_skills: parseStringArray(obj, "active_skills", command),
     enabled: expectBoolean(obj, "enabled", command),
     gems,
@@ -187,34 +188,6 @@ function parseSetSummaries(
   });
 }
 
-const NON_FINITE_KINDS: ReadonlySet<unknown> = new Set(["-inf", "inf", "nan"]);
-
-function isNonFiniteKind(value: unknown): value is NonFiniteKind {
-  return NON_FINITE_KINDS.has(value);
-}
-
-/** An older backend sends no `non_finite_stats`. */
-function parseNonFiniteStats(
-  obj: Readonly<Record<string, unknown>>,
-  command: string,
-): Readonly<Record<string, NonFiniteKind>> {
-  if (obj["non_finite_stats"] === undefined) {
-    return {};
-  }
-  const record = expectRecord(obj["non_finite_stats"], command, "'non_finite_stats'");
-  const result: Record<string, NonFiniteKind> = {};
-  for (const [stat, kind] of Object.entries(record)) {
-    if (!isNonFiniteKind(kind)) {
-      throw invalidResponse(
-        command,
-        `expected 'non_finite_stats.${stat}' to be "inf", "-inf", or "nan"`,
-      );
-    }
-    result[stat] = kind;
-  }
-  return result;
-}
-
 function parseBuildView(value: unknown, command: string): BuildView {
   const obj = expectRecord(value, command, "response");
   return {
@@ -236,6 +209,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     config_sets: parseSetSummaries(obj, "config_sets", command),
     evaluated: expectBoolean(obj, "evaluated", command),
     flags: parseBooleanMap(obj, "flags", command),
+    full_dps_skills: parseFullDpsSkillRows(obj, command),
     game: parseGameValue(obj["game"], command, "game"),
     is_dirty: expectBoolean(obj, "is_dirty", command),
     item_sets: parseSetSummaries(obj, "item_sets", command),
@@ -287,6 +261,6 @@ export {
   parseOptionalBuildView,
 };
 export { parseOptionalPath, parseSavedBuildNames } from "./primitives";
-export { parseOptionalStatBreakdown } from "./breakdown";
+export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
 export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";
 export { parseNodePowerResult } from "./node-power";

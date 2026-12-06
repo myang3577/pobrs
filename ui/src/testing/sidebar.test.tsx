@@ -1,9 +1,18 @@
 // Non-finite stats arrive as `null` over IPC.
 /* oxlint-disable unicorn/no-null */
 
-import { POE1_XML, POE2_XML, capState, evaluatedBuild, statValues } from "./test-support";
+import {
+  POE1_XML,
+  POE2_XML,
+  capState,
+  currentBuild,
+  evaluatedBuild,
+  openTab,
+  renderLoadedPoe1,
+  statValues,
+} from "./test-support";
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { BuildView } from "../backend/types";
 import { Sidebar } from "../sidebar/Sidebar";
 import { createElement } from "react";
@@ -96,5 +105,65 @@ describe("sidebar non-finite stats", () => {
     expect(values["Total EHP"]).toBe("∞");
     expect(values["Life"]).toMatch(/^-∞/u);
     expect(values["Mana"]).toMatch(/^NaN/u);
+  });
+});
+
+function sidebarRegion(): HTMLElement {
+  return screen.getByRole("complementary", { name: "Build stats" });
+}
+
+function selectedTab(): string | null {
+  return screen.getByRole("tab", { selected: true }).textContent;
+}
+
+async function breakdownTitle(): Promise<string | null> {
+  const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
+  return within(panel).getByRole("heading", { level: 3 }).textContent;
+}
+
+function sidebarButton(name: string): HTMLElement {
+  return within(sidebarRegion()).getByRole("button", { name });
+}
+
+/** Each sidebar row with whether it is a button. */
+function rowButtons(): (readonly [string, boolean])[] {
+  return [...sidebarRegion().querySelectorAll<HTMLElement>(".stat-row")].map((row) => [
+    row.dataset["stat"] ?? "",
+    row.querySelector("button") !== null,
+  ]);
+}
+
+describe("sidebar stat breakdown navigation", () => {
+  it("makes exactly the rows of stats with a breakdown clickable", async () => {
+    const client = await renderLoadedPoe1();
+    const build = await currentBuild(client);
+    const supported = new Set(build.supported_breakdown_stats);
+    const rows = rowButtons();
+
+    expect(rows).toStrictEqual(rows.map(([stat]) => [stat, supported.has(stat)]));
+    expect(rows.some(([, clickable]) => clickable)).toBe(true);
+  });
+
+  it("opens the Calcs tab with the breakdown of the clicked stat", async () => {
+    await renderLoadedPoe1();
+    openTab("Tree");
+
+    fireEvent.click(sidebarButton("Life"));
+    expect(selectedTab()).toBe("Calcs");
+    await expect(breakdownTitle()).resolves.toBe("Life");
+    expect(sidebarButton("Life").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(sidebarButton("Armour"));
+    await expect(breakdownTitle()).resolves.toBe("Armour");
+  });
+
+  it("keeps the selected stat when the user returns to the Calcs tab", async () => {
+    await renderLoadedPoe1();
+    fireEvent.click(sidebarButton("Armour"));
+    await breakdownTitle();
+
+    openTab("Items");
+    expect(sidebarButton("Armour").getAttribute("aria-pressed")).toBe("false");
+    openTab("Calcs");
+    await expect(breakdownTitle()).resolves.toBe("Armour");
   });
 });
