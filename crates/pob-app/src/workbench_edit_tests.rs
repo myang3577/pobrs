@@ -501,7 +501,10 @@ fn new_build_creates_clean_level_one_build_for_each_game() -> TestResult {
     assert_eq!(fresh.specs[0].class_id, Some(1));
 
     let exported = state.export_build_xml()?;
-    assert_eq!(&BuildDocument::parse(&exported)?, doc(&state)?);
+    assert_eq!(
+        BuildDocument::parse(&exported)?,
+        edit_tests::expected_export(&state)?
+    );
     Ok(())
 }
 

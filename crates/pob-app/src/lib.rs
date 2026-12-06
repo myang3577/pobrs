@@ -25,6 +25,7 @@ pub use pob_core::item_variant::VariantOption;
 pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
 };
+pub use pob_core::tree_url::{DecodedTreeUrl, TreeUrlError, decode_tree_url, encode_tree_url};
 pub use pob_poe1::calc::{
     ClusterNode, ClusterSubgraphs, cluster_subgraphs, is_child_expansion_socket,
 };

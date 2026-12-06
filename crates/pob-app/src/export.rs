@@ -1,12 +1,160 @@
 //! Serializes a build to `PoB` XML. It is the inverse of `BuildDocument::parse`.
 
+use std::collections::BTreeMap;
+
 use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, ItemSet, RawItem, SkillGroup,
     SkillSet, TreeSpec,
 };
+use pob_core::tree_url::{TreeUrlError, encode_tree_url_excluding};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use crate::element::Element;
+use crate::{GameBundle, UnifiedCalcOutput, evaluate_build};
+
+/// Standard `PoB` `<PlayerStat>` keys refreshed on XML and share-code export.
+const EXPORT_PLAYER_STATS: &[&str] = &[
+    "AverageDamage",
+    "AverageHit",
+    "Speed",
+    "PreEffectiveCritChance",
+    "CritChance",
+    "CritMultiplier",
+    "HitChance",
+    "TotalDPS",
+    "TotalDot",
+    "TotalDotDPS",
+    "BleedDPS",
+    "IgniteDPS",
+    "PoisonDPS",
+    "ImpaleDPS",
+    "CullingDPS",
+    "CombinedDPS",
+    "FullDPS",
+    "FullDotDPS",
+    "Str",
+    "Dex",
+    "Int",
+    "ReqStr",
+    "ReqDex",
+    "ReqInt",
+    "TotalEHP",
+    "PhysicalMaximumHitTaken",
+    "FireMaximumHitTaken",
+    "ColdMaximumHitTaken",
+    "LightningMaximumHitTaken",
+    "ChaosMaximumHitTaken",
+    "Life",
+    "LifeUnreserved",
+    "LifeUnreservedPercent",
+    "LifeRegen",
+    "LifeRegenRecovery",
+    "LifeRecharge",
+    "Mana",
+    "ManaUnreserved",
+    "ManaUnreservedPercent",
+    "ManaRegen",
+    "ManaRegenRecovery",
+    "EnergyShield",
+    "EnergyShieldRegen",
+    "EnergyShieldRegenRecovery",
+    "EnergyShieldRecharge",
+    "Ward",
+    "Spirit",
+    "SpiritUnreserved",
+    "SpiritUnreservedPercent",
+    "Rage",
+    "Armour",
+    "PhysicalDamageReduction",
+    "Evasion",
+    "EvadeChance",
+    "MeleeEvadeChance",
+    "ProjectileEvadeChance",
+    "DeflectionRating",
+    "DeflectChance",
+    "BlockChance",
+    "EffectiveBlockChance",
+    "SpellBlockChance",
+    "EffectiveSpellBlockChance",
+    "SpellSuppressionChance",
+    "EffectiveSpellSuppressionChance",
+    "FireResist",
+    "FireResistOverCap",
+    "ColdResist",
+    "ColdResistOverCap",
+    "LightningResist",
+    "LightningResistOverCap",
+    "ChaosResist",
+    "ChaosResistOverCap",
+    "MovementSpeedMod",
+    "EffectiveMovementSpeedMod",
+    "PowerCharges",
+    "PowerChargesMax",
+    "FrenzyCharges",
+    "FrenzyChargesMax",
+    "EnduranceCharges",
+    "EnduranceChargesMax",
+    "ActiveTotemLimit",
+    "ActiveMinionLimit",
+];
+
+/// Returns whether `id` is a class or ascendancy start node in `tree`.
+pub(crate) fn is_start_node(tree: &PassiveTreeData, id: u32) -> bool {
+    tree.node(id)
+        .is_some_and(|node| matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart))
+}
+
+/// Encodes `spec` into an official passive tree URL, omitting start nodes when `tree` is loaded.
+pub(crate) fn encode_spec_url(
+    game: Game,
+    spec: &TreeSpec,
+    tree: Option<&PassiveTreeData>,
+) -> Result<String, TreeUrlError> {
+    let excluded: Vec<u32> = tree.map_or_else(Vec::new, |tree| {
+        spec.nodes
+            .iter()
+            .copied()
+            .filter(|&id| is_start_node(tree, id))
+            .collect()
+    });
+    encode_tree_url_excluding(game, spec, &excluded, None)
+}
+
+/// Extracts finite standard `<PlayerStat>` entries from `output` in deterministic key order.
+fn export_player_stats(output: &UnifiedCalcOutput) -> BTreeMap<String, String> {
+    let mut stats = BTreeMap::new();
+    for &key in EXPORT_PLAYER_STATS {
+        if let Some(value) = output.stat(key)
+            && value.is_finite()
+        {
+            let normalized = if value == 0.0 { 0.0 } else { value };
+            stats.insert(key.to_owned(), normalized.to_string());
+        }
+    }
+    stats
+}
+
+/// Returns a cloned build document with refreshed `<Spec><URL>` links and `<Build><PlayerStat>`
+/// values for export.
+pub(crate) fn prepared_export_document(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+) -> BuildDocument {
+    let mut export_doc = doc.clone();
+    for spec in &mut export_doc.specs {
+        let tree = bundle.map(|b| b.tree_for_version(spec.tree_version.as_deref()));
+        if let Ok(url) = encode_spec_url(export_doc.game, spec, tree) {
+            spec.url = Some(url);
+        }
+    }
+    if let Some(bundle) = bundle
+        && let Ok(output) = evaluate_build(&export_doc, bundle)
+    {
+        export_doc.meta.player_stats = export_player_stats(&output);
+    }
+    export_doc
+}
 
 /// Writes `doc` as `PoB` build XML that parses back to an equal document.
 pub(crate) fn build_to_xml(doc: &BuildDocument) -> String {

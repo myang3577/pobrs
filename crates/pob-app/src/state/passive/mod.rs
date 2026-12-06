@@ -25,6 +25,7 @@ mod tests;
 mod weapon_sets_tests;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::tree_url::decode_tree_url;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
 
@@ -34,6 +35,7 @@ pub use anoint::{
     anoint_ranking_workers, rank_anoints,
 };
 pub(super) use class_switch::{OldClassState, migrate_class_nodes};
+use class_switch::{apply_decoded_spec_update, resolve_decoded_tree_url};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub use node_power::{NodePowerSnapshot, node_power_workers};
@@ -47,7 +49,7 @@ use weapon_sets::{
 use super::AppState;
 use super::edit::{active_spec_mut, not_found};
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec, diff_outputs};
-use crate::{AppError, NodeDiffPreview, evaluate_build};
+use crate::{AppError, BuildSummary, NodeDiffPreview, UnifiedCalcOutput, evaluate_build};
 
 /// Result of toggling a single passive node in a cloned spec.
 struct ToggledSpec {
@@ -65,11 +67,11 @@ pub(super) fn root_nodes_for(
     let class_start = class_id
         .and_then(|id| tree.classes.iter().find(|class| class.id == id))
         .and_then(|class| class.start_node);
-    let allocated_starts = spec.nodes.iter().copied().filter(|&id| {
-        tree.node(id).is_some_and(|node| {
-            matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart)
-        })
-    });
+    let allocated_starts = spec
+        .nodes
+        .iter()
+        .copied()
+        .filter(|&id| crate::export::is_start_node(tree, id));
     class_start.into_iter().chain(allocated_starts).collect()
 }
 
@@ -424,6 +426,62 @@ impl AppState {
             }
             apply_mastery_effect(spec, node_id, effect_id);
             Ok(())
+        })
+    }
+
+    /// Encodes the active passive tree spec into an official passive skill tree URL.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the build has no passive spec, or the spec cannot
+    /// be encoded into a tree URL (for example, missing `class_id`).
+    pub fn export_active_tree_url(&self) -> Result<String, AppError> {
+        let doc = self.active_build_ref()?;
+        let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
+        let tree = self
+            .bundle(doc.game)
+            .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()));
+        Ok(crate::export::encode_spec_url(doc.game, spec, tree)?)
+    }
+
+    /// Replaces the active passive tree spec's class, ascendancy, allocated nodes, masteries, and
+    /// weapon sets from an official passive skill tree URL, records an undo snapshot, and
+    /// re-evaluates the build when game data is loaded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the build has no passive spec, the URL cannot be
+    /// decoded, the class or ascendancy ID is invalid for the loaded tree, or evaluation fails.
+    pub fn import_tree_url(&mut self, url: &str) -> Result<Option<UnifiedCalcOutput>, AppError> {
+        self.recorded(|state| {
+            let doc_ref = state.active_build_ref()?;
+            let game = doc_ref.game;
+            let spec_version = active_spec(doc_ref)
+                .ok_or_else(|| not_found("passive tree spec"))?
+                .tree_version
+                .clone();
+            let decoded = decode_tree_url(game, url)?;
+            let bundle = state.bundle_shared(game);
+            let tree = bundle
+                .as_deref()
+                .map(|b| b.tree_for_version(spec_version.as_deref()));
+            let update = resolve_decoded_tree_url(&decoded, tree)?;
+
+            let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
+            if let Some(class_name) = update.class_name.clone() {
+                doc.meta.class_name = Some(class_name);
+                doc.meta
+                    .ascend_class_name
+                    .clone_from(&update.ascend_class_name);
+            }
+            let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
+            apply_decoded_spec_update(game, spec, &decoded, update, tree);
+            *summary = BuildSummary::from_document(doc);
+
+            bundle
+                .as_deref()
+                .map(|b| evaluate_build(state.active_build_ref()?, b))
+                .transpose()
         })
     }
 }
