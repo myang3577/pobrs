@@ -253,8 +253,8 @@ fn flag_of(out: &Poe1CalcOutput, name: &str) -> bool {
 }
 
 /// Uses per second of the skill for per-second cost (`CalcOffence.lua:5981-5996`).
-/// Traps and mines pay their cost per throw (`TrapThrowingSpeed` or `MineLayingSpeed`), not per
-/// thrown mine/trap (`Speed`), and ignore repeats.
+/// Traps and mines use their cooldown or placement rate. Traps without a cooldown use the normal
+/// skill rate until `TrapThrowingSpeed` is calculated.
 fn per_second_speed(
     skill: &MainSkill<'_>,
     speed: f64,

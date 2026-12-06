@@ -2,8 +2,8 @@
 
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
+use super::cfg;
 use super::pools::DAMAGE_TYPES;
-use super::{cfg, flag};
 use crate::calc::modlib::{modifier, round, scale_limit_tag, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -65,9 +65,7 @@ const REGEN_CONVERSIONS: [(&str, &str, &str); 2] = [
 
 /// Adds the increased modifiers of `sources` to `target`, scaled by `multiplier`.
 fn add_converted_inc(env: &mut Env<'_>, sources: &[&str], target: &str, multiplier: f64) {
-    let converted: Vec<Mod> = env
-        .db
-        .tabulate(Some(ModType::Inc), sources, &cfg())
+    let converted = with_enemy(env, |db| db.tabulate(Some(ModType::Inc), sources, &cfg()))
         .into_iter()
         .filter_map(|entry| {
             let ModValue::Number(value) = entry.source_mod.value else {
@@ -81,7 +79,7 @@ fn add_converted_inc(env: &mut Env<'_>, sources: &[&str], target: &str, multipli
             }
             Some(m)
         })
-        .collect();
+        .collect::<Vec<_>>();
     for m in converted {
         env.db.add_mod(m);
     }
@@ -91,19 +89,20 @@ fn add_converted_inc(env: &mut Env<'_>, sources: &[&str], target: &str, multipli
 /// regeneration and armour to energy shield recharge).
 fn regeneration_conversions(env: &mut Env<'_>) {
     for (source, target, scale) in REGEN_CONVERSIONS {
-        let multiplier = env.db.max_val(&[scale], &cfg()).unwrap_or(0.0) / 100.0;
+        let multiplier = with_enemy(env, |db| db.max_val(&[scale], &cfg())).unwrap_or(0.0) / 100.0;
         if multiplier != 0.0 {
             add_converted_inc(env, &[source], target, multiplier);
         }
     }
-    if flag(env, "ArmourAppliesToEnergyShieldRecharge") {
-        let multiplier = env
-            .db
-            .max_val(&["ImprovedArmourAppliesToEnergyShieldRecharge"], &cfg())
-            .unwrap_or(100.0)
-            / 100.0;
+    let armour_scale = with_enemy(env, |db| {
+        store_flag(db, "ArmourAppliesToEnergyShieldRecharge").then(|| {
+            db.max_val(&["ImprovedArmourAppliesToEnergyShieldRecharge"], &cfg())
+                .unwrap_or(100.0)
+        })
+    });
+    if let Some(armour_scale) = armour_scale {
         let sources = ["Armour", "ArmourAndEvasion", "Defences"];
-        add_converted_inc(env, &sources, "EnergyShieldRecharge", multiplier);
+        add_converted_inc(env, &sources, "EnergyShieldRecharge", armour_scale / 100.0);
     }
 }
 
@@ -112,13 +111,7 @@ fn regeneration_conversions(env: &mut Env<'_>) {
 fn missing_unreserved_life(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let life = out.stat("Life");
     let unreserved = out.stats.get("LifeUnreserved").copied().unwrap_or(life);
-    let petrified = env
-        .db
-        .state
-        .conditions
-        .get("AffectedByPetrifiedBlood")
-        .copied()
-        .unwrap_or(false);
+    let petrified = env.db.get_condition("AffectedByPetrifiedBlood", &cfg());
     let default = if petrified && unreserved > 0.0 {
         let current = unreserved.min(life * out.stat("LowLifePercentage") / 100.0);
         100.0 * (unreserved - current) / unreserved

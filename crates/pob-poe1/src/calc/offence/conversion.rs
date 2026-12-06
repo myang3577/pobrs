@@ -1,8 +1,9 @@
-//! Damage conversion and gain-as-extra (`buildConversionTable` in `CalcOffence.lua`).
+//! Damage conversion, gain-as-extra, and conversion of damage modifiers (`CalcOffence.lua`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 
-use super::super::modlib::round;
+use super::super::modlib::{round, scale_limit_tag};
+use super::super::setup::Env;
 use super::super::weapon::DAMAGE_TYPES;
 
 const ELEMENTAL: [&str; 3] = ["Lightning", "Cold", "Fire"];
@@ -76,5 +77,117 @@ impl ConversionTable {
             table.kept[i] = 1.0 - (converted / 100.0).min(1.0);
         }
         table
+    }
+}
+
+/// Applies damage bonuses and modifier conversions to the skill.
+pub(super) fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    let global = EvalConfig::default();
+    if db.flag(&["IronWill"], &global) {
+        let strength = db.get_stat("StrDmgBonus", &global);
+        db.add_mod(
+            Mod::number("Damage", ModType::Inc, strength)
+                .with_flags(ModFlags::SPELL)
+                .with_source("Strength"),
+        );
+    }
+    let ratio = env
+        .constants
+        .and_then(|c| c.misc_const("Transfiguration"))
+        .unwrap_or(0.3);
+    for (name, stat, flags) in [
+        ("Body", "Life", ModFlags::ATTACK),
+        ("Mind", "Mana", ModFlags::default()),
+        ("Soul", "EnergyShield", ModFlags::SPELL),
+    ] {
+        if db.flag(&[&format!("TransfigurationOf{name}")], &global) {
+            let inc = (db.sum(ModType::Inc, &[stat], &global) * ratio).floor();
+            db.add_mod(Mod::number("Damage", ModType::Inc, inc).with_flags(flags));
+        }
+    }
+    if cfg.flags.contains(ModFlags::ATTACK) && db.flag(&["SpellDamageAppliesToAttacks"], cfg) {
+        spell_damage_applies_to_attacks(db, cfg);
+    }
+    if db.flag(&["ProjectileSpeedAppliesToBowDamage"], &global) {
+        for entry in db.tabulate(Some(ModType::Inc), &["ProjectileSpeed"], &global) {
+            let mut modifier = entry.source_mod;
+            "Damage".clone_into(&mut modifier.name);
+            modifier.flags = ModFlags::BOW | ModFlags::HIT;
+            db.add_mod(modifier);
+        }
+    }
+}
+
+/// Converts increased spell damage to attack damage (Crown of Eyes, Kinetic Bolt, Arcane Might,
+/// `CalcOffence.lua:655`).
+fn spell_damage_applies_to_attacks(db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    let ratio = db
+        .max_val(&["ImprovedSpellDamageAppliesToAttacks"], cfg)
+        .unwrap_or(100.0)
+        / 100.0;
+    let spell = EvalConfig {
+        flags: ModFlags::SPELL,
+        ..EvalConfig::default()
+    };
+    for entry in db.tabulate(Some(ModType::Inc), &["Damage"], &spell) {
+        let mut modifier = entry.source_mod;
+        if modifier.flags.contains(ModFlags::SPELL) {
+            modifier.flags = ModFlags::from_bits(modifier.flags.bits() & !ModFlags::SPELL.bits())
+                | ModFlags::ATTACK;
+            if let pob_core::mod_db::ModValue::Number(value) = &mut modifier.value {
+                *value *= ratio;
+                for tag in &mut modifier.tags {
+                    scale_limit_tag(tag, ratio);
+                }
+                if modifier.source.as_deref() == Some("Strength") {
+                    let strength = db.get_stat("StrDmgBonus", cfg);
+                    db.add_mod(
+                        Mod::number("PhysicalDamage", ModType::Inc, -strength)
+                            .with_flags(ModFlags::MELEE)
+                            .with_source("Strength"),
+                    );
+                }
+                db.add_mod(modifier);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{
+        EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag,
+    };
+
+    use super::spell_damage_applies_to_attacks;
+
+    #[test]
+    fn converted_spell_damage_scales_the_total_limit() {
+        let mut db = ModDB::new();
+        db.add_mod(Mod::flag("SpellDamageAppliesToAttacks"));
+        db.add_mod(Mod::number(
+            "ImprovedSpellDamageAppliesToAttacks",
+            ModType::Max,
+            150.0,
+        ));
+        // 10% per stack, up to 20% in total.
+        db.add_mod(
+            Mod::number("Damage", ModType::Inc, 10.0)
+                .with_flags(ModFlags::SPELL)
+                .with_tag(ModTag::Multiplier(MultiplierTag {
+                    var: "Stack".to_owned(),
+                    limit: Some(20.0),
+                    limit_total: true,
+                    ..MultiplierTag::default()
+                })),
+        );
+        db.state.set_multiplier("Stack", 10.0);
+        let attack = EvalConfig {
+            flags: ModFlags::ATTACK,
+            ..EvalConfig::default()
+        };
+        spell_damage_applies_to_attacks(&mut db, &attack);
+        // 150% of the value and of the limit: 15% per stack, up to 30%.
+        assert_eq!(db.sum(ModType::Inc, &["Damage"], &attack), 30.0);
     }
 }

@@ -3,11 +3,64 @@
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
-use crate::{Node, Spec, TestResult, data};
+use crate::{Gear, Node, Spec, TestResult, data, item, run_with_constants};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, eval_groups, spell_group,
+    START_NODE, SkillSpec, add_skill, assert_close, assert_ratio, eval_bundle, eval_groups,
+    spell_group,
 };
+
+#[test]
+fn enemy_consecrated_ground_scales_tree_and_active_flask_damage_taken() -> TestResult {
+    let node = Node(
+        2,
+        "Consecrated Ground",
+        "notable",
+        &[
+            "Consecrated Ground you create applies 15% increased Damage taken to Enemies",
+            "+25% Effect of Consecrated Ground you create",
+        ],
+    );
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &["Quality: 0"]),
+        },
+        Gear {
+            slot: "Flask 1",
+            text: item(
+                "Granite Flask",
+                &[
+                    "Consecrated Ground created during Effect applies 10% increased Damage taken to Enemies",
+                ],
+            ),
+        },
+    ];
+    let ground = r#"<Input name="conditionEnemyOnConsecratedGround" boolean="true"/>"#;
+    let spec = Spec {
+        nodes: &[2],
+        skill: true,
+        gear: &gear,
+        ..Spec::default()
+    };
+    let nodes = &[START_NODE, node];
+    let baseline = run_with_constants(&spec, nodes)?.stat("PhysicalHitAverage");
+    let spec = Spec {
+        config: &[ground],
+        ..spec
+    };
+    let active = run_with_constants(&spec, nodes)?;
+    let no_flask = run_with_constants(
+        &Spec {
+            gear: &gear[..1],
+            ..spec
+        },
+        nodes,
+    )?;
+    assert_ratio(no_flask.stat("PhysicalHitAverage"), baseline, 1.18);
+    assert_ratio(active.stat("PhysicalHitAverage"), baseline, 1.31);
+    Ok(())
+}
 
 #[test]
 fn debuff_raises_damage_taken_by_the_enemy() -> TestResult {

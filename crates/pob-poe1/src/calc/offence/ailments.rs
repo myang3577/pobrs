@@ -368,9 +368,16 @@ fn calc_poison(
     total_dps
 }
 
-/// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259-1263`).
-/// Cooldown-less traps and mines clear `showAverage` so `CombinedAvg` and `With*DPS` use DPS.
-pub(super) fn show_average(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
+/// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259,2325`).
+pub(super) fn show_average(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> bool {
+    if out.stat("SkillTriggerRate") > 0.0 {
+        return false;
+    }
     let has_cooldown = skill_data_num(db, cfg, "trapCooldown").is_some()
         || skill.level.and_then(|l| l.cooldown).is_some()
         || skill_data_num(db, cfg, "cooldown").is_some();
@@ -426,7 +433,7 @@ pub(super) fn calculate(
         out,
     );
     let total_dot = calc_skill_dot(env, skill, db, cfg, out);
-    let show_avg = show_average(skill, db, cfg);
+    let show_avg = show_average(skill, db, cfg, out);
     let cull = finalize_combined_dps(
         db,
         cfg,

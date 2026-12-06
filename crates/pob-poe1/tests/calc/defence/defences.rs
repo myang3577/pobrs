@@ -4,6 +4,41 @@ use crate::{Gear, Node, Spec, TestResult, item, run, run_with_constants};
 
 use crate::calc::fixtures::START_NODE;
 
+#[test]
+fn configured_stationary_armour_is_excluded_from_tree_increases() -> TestResult {
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: item("Plate Vest", &[]),
+    }];
+    let node = Node(
+        2,
+        "Inexorable",
+        "notable",
+        &[
+            "20% increased Armour",
+            "50% increased Armour while stationary",
+        ],
+    );
+    let nodes = &[START_NODE, node];
+    for stationary in [
+        r#"<Input name="conditionStationary" boolean="true"/>"#,
+        r#"<Input name="conditionStationary" number="1"/>"#,
+    ] {
+        let out = run(
+            &Spec {
+                gear: &gear,
+                nodes: &[2],
+                config: &[stationary],
+                ..Spec::default()
+            },
+            nodes,
+        )?;
+        assert_eq!(out.stat("Armour"), 170.0);
+        assert_eq!(out.stat("Spec:ArmourInc"), 20.0);
+    }
+    Ok(())
+}
+
 const FIRE: Node = Node(2, "Fire Ward", "normal", &["+90% to Fire Resistance"]);
 
 const CI: Node = Node(

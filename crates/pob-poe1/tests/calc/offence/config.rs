@@ -270,6 +270,36 @@ fn withered_stacks_increase_chaos_damage_taken_for_skills_that_wither() -> TestR
 }
 
 #[test]
+fn withering_presence_enables_configured_wither_stacks() -> TestResult {
+    let node = Node(
+        2,
+        "Withering Presence",
+        "notable",
+        &[
+            "Adds 100 to 100 Chaos Damage",
+            "Every second, inflict Withered on Enemies within 6 metres for 15 seconds",
+        ],
+    );
+    let spec = Spec {
+        nodes: &[2],
+        skill: true,
+        ..Spec::default()
+    };
+    let tree = &[START_NODE, node];
+    let baseline = run(&spec, tree)?.stat("ChaosHitAverage");
+    let withered = run(
+        &Spec {
+            config: &[r#"<Input name="multiplierWitheredStackCount" number="15"/>"#],
+            ..spec
+        },
+        tree,
+    )?;
+    assert!(baseline > 0.0);
+    assert_close(withered.stat("ChaosHitAverage"), baseline * 1.9);
+    Ok(())
+}
+
+#[test]
 fn hits_always_stun_enables_the_mace_mastery_culling_strike() -> TestResult {
     let custom =
         r#"<Input name="customMods" string="Hits that stun Enemies have Culling Strike"/>"#;

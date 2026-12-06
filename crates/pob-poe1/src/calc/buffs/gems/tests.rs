@@ -141,6 +141,20 @@ fn gem_level_keywords_match_gem_tags() {
 }
 
 #[test]
+fn aoe_gem_levels_apply_to_area_support_gems() {
+    let support = named("SupportIntensify", "Intensify", true, &[]);
+    let tags = ["area".to_owned(), "support".to_owned()];
+    let mut db = ModDB::new();
+    let parsed = crate::mod_parser::parse_mod("+2 to Level of Socketed AoE Gems");
+    db.add_list(&crate::calc::setup::slot_mods::fill_socketed_in(
+        "Helmet",
+        parsed.mods,
+    ));
+    assert_eq!(gem_level(&db, &support, &tags, Some("Helmet"), 21), 23);
+    assert_eq!(gem_level(&db, &support, &[], Some("Helmet"), 21), 21);
+}
+
+#[test]
 fn trap_and_mine_skill_types_give_trap_and_mine_keywords() {
     let types = |name: &str| BTreeSet::from([name.to_owned()]);
     assert!(skill_keywords(&types("Trapped"), KeywordFlags::NONE).contains(KeywordFlags::TRAP));

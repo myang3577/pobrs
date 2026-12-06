@@ -1,7 +1,8 @@
-//! Whole-line specials for aura effect lines whose upstream mods differ from the generic names.
+//! Whole-line specials for aura effects, reservation, and Consecrated Ground.
 
 use pob_core::mod_db::{Mod, ModTag, ModType, SkillNameTag};
 
+use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
 use super::super::spec::skill_type;
 use super::super::special::{Build, num};
@@ -28,6 +29,12 @@ fn skill_named_inc(c: &Captures, stat: &str, sign: f64) -> Vec<Mod> {
         return Vec::new();
     }
     vec![Mod::number(stat, ModType::Inc, sign * num(c)).with_tag(ModTag::skill_name(&[skill]))]
+}
+
+fn consecrated_ground_damage_taken(c: &Captures, tags: Vec<ModTag>) -> Vec<Mod> {
+    let inner = Mod::number("DamageTakenConsecratedGround", ModType::Inc, num(c))
+        .with_tag(ModTag::condition("OnConsecratedGround"));
+    vec![wrap_aura_mod(inner, "EnemyModifier", false, tags)]
 }
 
 /// Non-curse auras on enemies scale `DebuffEffect`. Only Death Aura reads `AuraEffect`
@@ -77,4 +84,15 @@ pub(in crate::mod_parser) const AURA_SPECIALS: &[(&str, Build)] = &[
             ]
         },
     ),
+    (
+        "consecrated ground you create applies #% increased damage taken to enemies",
+        |c| consecrated_ground_damage_taken(c, Vec::new()),
+    ),
+    (
+        "consecrated ground created during effect applies #% increased damage taken to enemies",
+        |c| consecrated_ground_damage_taken(c, vec![ModTag::condition("UsingFlask")]),
+    ),
+    ("$% effect of consecrated ground you create", |c| {
+        vec![Mod::number("ConsecratedGroundEffect", ModType::Inc, num(c))]
+    }),
 ];

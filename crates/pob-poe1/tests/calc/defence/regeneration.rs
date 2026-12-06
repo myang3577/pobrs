@@ -151,6 +151,41 @@ fn regeneration_conversions_scale_the_source_increases() -> TestResult {
 }
 
 #[test]
+fn regeneration_conversions_see_nearby_rare_enemies() -> TestResult {
+    let node = Node(
+        3,
+        "Recharge",
+        "notable",
+        &[
+            "100% increased Mana Regeneration Rate while a Rare or Unique Enemy is Nearby",
+            "Increases and Reductions to Mana Regeneration Rate also apply to Energy Shield Recharge Rate at 50% of their value",
+        ],
+    );
+    let base = r#"<Input name="enemyIsBoss" string="None"/>"#;
+    let nearby = r#"<Input name="multiplierNearbyRareOrUniqueEnemies" number="1"/>"#;
+    let spec = Spec {
+        nodes: &[2, 3],
+        config: &[base],
+        ..Spec::default()
+    };
+    let nodes = &[START_NODE, ENERGY_SHIELD, node];
+    let plain = run(&spec, nodes)?;
+    let converted = run(
+        &Spec {
+            config: &[base, nearby],
+            ..spec
+        },
+        nodes,
+    )?;
+    assert_ratio(
+        converted.stat("EnergyShieldRecharge"),
+        plain.stat("EnergyShieldRecharge"),
+        1.5,
+    );
+    Ok(())
+}
+
+#[test]
 fn armour_scales_energy_shield_recharge() -> TestResult {
     let run_recharge = |extra: &[(&str, &str, Value)]| {
         let mut mods = vec![("Armour", "INC", json!(100.0))];

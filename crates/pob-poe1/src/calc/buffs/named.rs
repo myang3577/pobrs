@@ -225,18 +225,25 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     apply_consecrated_ground(env);
 }
 
-/// Consecrated Ground regenerates life, adds accuracy, and halves curse effect on the player
-/// (`CalcPerform.lua:820,3243`).
+/// Applies player and enemy Consecrated Ground effects (`CalcPerform.lua:820,3243,3773`).
 fn apply_consecrated_ground(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["ConsecratedGroundEffect"], &cfg) / 100.0;
+    let source = "Consecrated Ground";
+    if env.enemy_db.get_condition("OnConsecratedGround", &cfg) {
+        let taken = env
+            .enemy_db
+            .sum(ModType::Inc, &["DamageTakenConsecratedGround"], &cfg);
+        env.enemy_db.add_mod(
+            Mod::number("DamageTaken", ModType::Inc, (taken * effect).floor()).with_source(source),
+        );
+    }
     if !has_condition(env, "OnConsecratedGround") {
         return;
     }
-    let cfg = EvalConfig::default();
-    let effect = 1.0 + env.db.sum(ModType::Inc, &["ConsecratedGroundEffect"], &cfg) / 100.0;
     let accuracy = env
         .db
         .sum(ModType::Inc, &["ConsecratedGroundAlsoAccuracy"], &cfg);
-    let source = "Consecrated Ground";
     env.db
         .add_mod(Mod::number("LifeRegenPercent", ModType::Base, 5.0 * effect).with_source(source));
     env.db.add_mod(

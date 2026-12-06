@@ -441,12 +441,13 @@ fn gem_property(
             .iter()
             .any(|t| t.eq_ignore_ascii_case(word))
     };
+    let has_tag = |word: &str| tags.iter().any(|tag| tag.eq_ignore_ascii_case(word));
     let word_matches = |word: &str| match word {
         "skill" => !skill.is_support,
         "support" => skill.is_support,
-        "aoe" => has_type("Area"),
+        "aoe" => has_tag("area") || has_type("Area"),
         "elemental" => ["Fire", "Cold", "Lightning"].iter().any(|t| has_type(t)),
-        _ => has_type(word) || tags.iter().any(|tag| tag.eq_ignore_ascii_case(word)),
+        _ => has_type(word) || has_tag(word),
     };
     let name = skill.name.to_lowercase();
     let plain_name = name.strip_prefix("vaal ").unwrap_or(&name);
