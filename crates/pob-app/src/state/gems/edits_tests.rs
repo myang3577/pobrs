@@ -10,7 +10,7 @@ use crate::{AppError, AppState, evaluate_build};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn spell_skill(
+pub(super) fn spell_skill(
     id: &str,
     damage: f64,
     extra_types: &[&str],
@@ -52,7 +52,7 @@ fn spell_skill(
     })
 }
 
-fn active_gem(name: &str, skill_id: &str) -> serde_json::Value {
+pub(super) fn active_gem(name: &str, skill_id: &str) -> serde_json::Value {
     json!({
         "id": format!("Gems/{name}"),
         "name": name,
@@ -66,7 +66,7 @@ fn active_gem(name: &str, skill_id: &str) -> serde_json::Value {
     })
 }
 
-fn skill_xml(groups: &str, zero_fire_res: bool) -> String {
+pub(super) fn skill_xml(groups: &str, zero_fire_res: bool) -> String {
     let cfg = if zero_fire_res {
         r#"<Config><Input name="enemyFireResist" number="0"/></Config>"#
     } else {
@@ -79,7 +79,7 @@ fn skill_xml(groups: &str, zero_fire_res: bool) -> String {
     )
 }
 
-fn eval_stat(state: &AppState, stat: &str) -> Result<f64, Box<dyn std::error::Error>> {
+pub(super) fn eval_stat(state: &AppState, stat: &str) -> Result<f64, Box<dyn std::error::Error>> {
     let build = doc(state)?;
     let bundle = state.bundle(build.game).ok_or("missing bundle")?;
     Ok(evaluate_build(build, bundle)?.stat(stat).unwrap_or(0.0))

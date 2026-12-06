@@ -1,68 +1,14 @@
 //! Bounded cache of node power results for the current build state.
 
-use super::node_power::{NodePowerBatch, NodePowerCacheKey, PowerSlots};
+use super::node_power::{NodePowerBatch, NodePowerCacheKey};
 use super::weapon_sets::validate_weapon_set;
 use crate::evaluate::active_spec;
+use crate::state::EvalCache;
 use crate::state::edit::not_found;
 use crate::{AppError, AppState, NodePowerResult, PowerStat};
 
-/// Most cache buckets. One bucket holds the results of one key.
-pub(super) const NODE_POWER_CACHE_CAPACITY: usize = 8;
-
 /// Node power results by key, least recently used first.
-#[derive(Debug)]
-pub(in crate::state) struct NodePowerCache {
-    entries: Vec<(NodePowerCacheKey, PowerSlots)>,
-}
-
-impl NodePowerCache {
-    pub(in crate::state) const fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
-    }
-
-    pub(in crate::state) fn clear(&mut self) {
-        self.entries.clear();
-    }
-
-    /// Returns a cached result and makes its bucket the most recently used.
-    pub(super) fn get(
-        &mut self,
-        key: &NodePowerCacheKey,
-        stat: PowerStat,
-    ) -> Option<NodePowerResult> {
-        let position = self
-            .entries
-            .iter()
-            .position(|(known, slots)| known == key && slots[stat.index()].is_some())?;
-        let entry = self.entries.remove(position);
-        let result = entry.1[stat.index()].clone();
-        self.entries.push(entry);
-        result
-    }
-
-    /// Adds the calculated stats of `results` to the bucket of `key`. The least recently used
-    /// bucket goes when the cache is full.
-    pub(super) fn put(&mut self, key: NodePowerCacheKey, results: &PowerSlots) {
-        let mut slots = self
-            .entries
-            .iter()
-            .position(|(known, _)| *known == key)
-            .map_or_else(PowerSlots::default, |position| {
-                self.entries.remove(position).1
-            });
-        for (slot, result) in slots.iter_mut().zip(results) {
-            if result.is_some() {
-                slot.clone_from(result);
-            }
-        }
-        if self.entries.len() >= NODE_POWER_CACHE_CAPACITY {
-            self.entries.remove(0);
-        }
-        self.entries.push((key, slots));
-    }
-}
+pub(in crate::state) type NodePowerCache = EvalCache<NodePowerCacheKey, NodePowerResult, 4>;
 
 impl AppState {
     /// Key of the current build state for `weapon_set`.
@@ -96,14 +42,12 @@ impl AppState {
         weapon_set: u32,
     ) -> Result<Option<NodePowerResult>, AppError> {
         let key = self.node_power_key(weapon_set)?;
-        Ok(self.node_power_cache.get(&key, stat))
+        Ok(self.node_power_cache.get(&key, stat.index()))
     }
 
     /// Caches `batch`. A batch of an older build state is ignored.
     pub fn store_node_power(&mut self, batch: &NodePowerBatch) {
-        if batch.key.build_generation == self.build_generation
-            && batch.key.revision == self.revision
-        {
+        if self.is_current(batch.key.build_generation, batch.key.revision) {
             self.node_power_cache.put(batch.key.clone(), &batch.results);
         }
     }

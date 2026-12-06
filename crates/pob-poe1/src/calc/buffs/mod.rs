@@ -21,6 +21,8 @@ pub(super) mod socket_quality;
 pub(super) mod stat_map;
 mod supports;
 
+pub use supports::compatible_support_skill_ids;
+
 /// Returns true when two modifiers target the same stat, type, flags, and tags
 /// (`compareModParams`).
 pub(in crate::calc) fn same_mod_params(a: &Mod, b: &Mod) -> bool {

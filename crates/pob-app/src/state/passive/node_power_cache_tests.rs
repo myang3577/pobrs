@@ -2,9 +2,9 @@ use pob_core::Game;
 
 use super::NodePowerCache;
 use super::node_power::{NodePowerCacheKey, PowerSlots};
-use super::node_power_cache::NODE_POWER_CACHE_CAPACITY;
 use super::node_power_tests::{POE1_XML, poe1_bundle, poe1_state};
 use super::tests::TestResult;
+use crate::state::EVAL_CACHE_CAPACITY;
 use crate::{AppError, AppState, NodePowerResult, PowerStat, SetKind};
 
 #[test]
@@ -100,7 +100,9 @@ fn stale_power_batches_are_not_cached() -> TestResult {
     state.store_node_power(&old_batch);
     assert_eq!(state.cached_node_power(PowerStat::Life, 0)?, Some(fresh));
     assert_eq!(
-        state.node_power_cache.get(&old_batch.key, PowerStat::Life),
+        state
+            .node_power_cache
+            .get(&old_batch.key, PowerStat::Life.index()),
         None
     );
     Ok(())
@@ -126,9 +128,14 @@ fn slots_with(stat: PowerStat) -> PowerSlots {
     slots
 }
 
+/// Whether the cache has the result of `stat` for the key of `revision`.
+fn has(cache: &mut NodePowerCache, revision: u64, stat: PowerStat) -> bool {
+    cache.get(&cache_key(revision), stat.index()).is_some()
+}
+
 /// Full cache of `Life` buckets with revisions `0..capacity`, oldest first, and the capacity.
 fn full_cache() -> Result<(NodePowerCache, u64), std::num::TryFromIntError> {
-    let capacity = u64::try_from(NODE_POWER_CACHE_CAPACITY)?;
+    let capacity = u64::try_from(EVAL_CACHE_CAPACITY)?;
     let mut cache = NodePowerCache::new();
     for revision in 0..capacity {
         cache.put(cache_key(revision), &slots_with(PowerStat::Life));
@@ -140,19 +147,19 @@ fn full_cache() -> Result<(NodePowerCache, u64), std::num::TryFromIntError> {
 fn power_cache_keeps_the_most_recently_used_buckets() -> TestResult {
     let (mut cache, capacity) = full_cache()?;
     // Reading bucket 0 makes bucket 1 the least recently used.
-    assert!(cache.get(&cache_key(0), PowerStat::Life).is_some());
+    assert!(has(&mut cache, 0, PowerStat::Life));
     cache.put(cache_key(capacity), &slots_with(PowerStat::Life));
 
-    assert!(cache.get(&cache_key(1), PowerStat::Life).is_none());
+    assert!(!has(&mut cache, 1, PowerStat::Life));
     for revision in (0..=capacity).filter(|&revision| revision != 1) {
-        assert!(cache.get(&cache_key(revision), PowerStat::Life).is_some());
+        assert!(has(&mut cache, revision, PowerStat::Life));
     }
 
     // A second store of a key adds its stats to the bucket.
-    assert!(cache.get(&cache_key(0), PowerStat::Dps).is_none());
+    assert!(!has(&mut cache, 0, PowerStat::Dps));
     cache.put(cache_key(0), &slots_with(PowerStat::Dps));
-    assert!(cache.get(&cache_key(0), PowerStat::Dps).is_some());
-    assert!(cache.get(&cache_key(0), PowerStat::Life).is_some());
+    assert!(has(&mut cache, 0, PowerStat::Dps));
+    assert!(has(&mut cache, 0, PowerStat::Life));
     Ok(())
 }
 
@@ -179,7 +186,7 @@ fn finite_baseline_adds_every_stat_to_a_missing_baseline_bucket() -> TestResult 
     let dps = state.compute_node_power(PowerStat::Dps, 0)?;
     assert_eq!(state.cached_node_power(PowerStat::Life, 0)?, None);
     // Older buckets make the build bucket the least recently used.
-    let others = u64::try_from(NODE_POWER_CACHE_CAPACITY - 1)?;
+    let others = u64::try_from(EVAL_CACHE_CAPACITY - 1)?;
     for revision in 0..others {
         state
             .node_power_cache
@@ -192,12 +199,7 @@ fn finite_baseline_adds_every_stat_to_a_missing_baseline_bucket() -> TestResult 
         .node_power_cache
         .put(cache_key(others), &slots_with(PowerStat::Life));
 
-    assert!(
-        state
-            .node_power_cache
-            .get(&cache_key(0), PowerStat::Life)
-            .is_none()
-    );
+    assert!(!has(&mut state.node_power_cache, 0, PowerStat::Life));
     assert_eq!(state.cached_node_power(PowerStat::Dps, 0)?, Some(dps));
     assert_eq!(state.cached_node_power(PowerStat::Life, 0)?, Some(life));
     let snapshot = state.node_power_snapshot()?;
@@ -220,10 +222,10 @@ fn merging_into_the_least_recently_used_bucket_makes_it_the_most_recent() -> Tes
     // So the new bucket evicts bucket 1, not bucket 0.
     cache.put(cache_key(capacity), &slots_with(PowerStat::Life));
 
-    assert!(cache.get(&cache_key(1), PowerStat::Life).is_none());
-    assert!(cache.get(&cache_key(0), PowerStat::Dps).is_some());
+    assert!(!has(&mut cache, 1, PowerStat::Life));
+    assert!(has(&mut cache, 0, PowerStat::Dps));
     for revision in (0..=capacity).filter(|&revision| revision != 1) {
-        assert!(cache.get(&cache_key(revision), PowerStat::Life).is_some());
+        assert!(has(&mut cache, revision, PowerStat::Life));
     }
     Ok(())
 }

@@ -8,6 +8,8 @@ pub(super) mod presence;
 mod scalar;
 mod stats;
 mod supports;
+#[cfg(test)]
+mod supports_tests;
 pub(super) mod totems;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +27,7 @@ use super::stat_map::{self, Sink};
 pub(super) use forms::apply_form;
 pub(super) use legacy_groups::with_adopted_legacy_groups;
 pub(super) use stats::instance_stats;
+pub use supports::compatible_support_skill_ids;
 use supports::support_gem_bonuses;
 pub(super) use supports::{
     gem_level, link_supports, with_global_quality, without_granted_corruption,

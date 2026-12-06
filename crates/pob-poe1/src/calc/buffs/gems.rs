@@ -422,7 +422,7 @@ fn eval_type_expr(expr: &[String], active_types: &BTreeSet<String>) -> bool {
     stack.into_iter().any(std::convert::identity)
 }
 
-fn can_support_types(support: &SkillDef, types: &BTreeSet<String>) -> bool {
+pub(in crate::calc) fn can_support_types(support: &SkillDef, types: &BTreeSet<String>) -> bool {
     let excluded = !support.exclude_skill_types.is_empty()
         && eval_type_expr(&support.exclude_skill_types, types);
     let required = support.require_skill_types.is_empty()

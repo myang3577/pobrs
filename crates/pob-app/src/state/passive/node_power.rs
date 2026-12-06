@@ -5,8 +5,6 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
@@ -15,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::weapon_sets::{node_weapon_set, stays_main, validate_weapon_set};
 use super::{apply_nodes_allocation, cluster_subgraphs_for, neighbors_with_clusters, root_nodes};
-use crate::evaluate::active_spec;
+use crate::evaluate::{active_spec, available_workers, evaluate_parallel};
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::{AppError, AppState, GameBundle, evaluate_build};
 
@@ -32,9 +30,7 @@ pub(super) const MAX_POWER_WORKERS: usize = 16;
 /// most [`MAX_POWER_WORKERS`].
 #[must_use]
 pub fn node_power_workers() -> usize {
-    thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(MAX_POWER_WORKERS)
+    available_workers(MAX_POWER_WORKERS)
 }
 
 /// Stat that the node power heatmap compares.
@@ -118,7 +114,7 @@ pub(super) type PowerSlots = [Option<NodePowerResult>; 4];
 
 /// Build state, tree version, and weapon set that a node power result belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct NodePowerCacheKey {
+pub(in crate::state) struct NodePowerCacheKey {
     pub(super) build_generation: u64,
     pub(super) revision: u64,
     pub(super) tree_version: String,
@@ -423,32 +419,13 @@ impl NodePowerSnapshot {
         weapon_set: u32,
         workers: usize,
     ) -> Vec<PathRow> {
-        if paths.is_empty() {
-            return Vec::new();
-        }
-        let workers = workers.min(paths.len()).max(1);
-        let next = AtomicUsize::new(0);
-        let work = || {
-            // One copy per worker. Each path changes only the active spec.
-            let mut doc = self.doc.clone();
-            let mut rows = Vec::new();
-            while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
-                rows.extend(self.evaluate_path(&mut doc, base_spec, tree, path, weapon_set));
-            }
-            rows
-        };
-        let mut rows: Vec<PathRow> = if workers == 1 {
-            work()
-        } else {
-            thread::scope(|scope| {
-                let handles: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
-                handles
-                    .into_iter()
-                    .filter_map(|handle| handle.join().ok())
-                    .flatten()
-                    .collect()
-            })
-        };
+        // One copy per worker. Each path changes only the active spec.
+        let mut rows = evaluate_parallel(
+            paths,
+            workers,
+            || self.doc.clone(),
+            |doc, path| self.evaluate_path(doc, base_spec, tree, path, weapon_set),
+        );
         rows.sort_by_key(|row| row.node_id);
         rows
     }

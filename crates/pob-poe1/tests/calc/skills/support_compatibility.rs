@@ -1,0 +1,200 @@
+//! Support gems that can be added to a socket group (`compatible_support_skill_ids`).
+
+use std::fmt::Write;
+
+use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe1::calc::compatible_support_skill_ids;
+use serde_json::{Value, json};
+
+use crate::TestResult;
+
+/// Granted effect with skill type lists: `[types, require, add, exclude]`.
+fn effect(id: &str, is_support: bool, lists: [&[&str]; 4]) -> Value {
+    let [types, require, add, exclude] = lists;
+    json!({"id": id, "name": id, "is_support": is_support, "cast_time": null,
+           "base_effectiveness": null, "incremental_effectiveness": null,
+           "damage_effectiveness": null, "skill_types": types, "require_skill_types": require,
+           "add_skill_types": add, "exclude_skill_types": exclude, "levels": [],
+           "stat_sets": [{"label": null, "base_effectiveness": null,
+                          "incremental_effectiveness": null, "stat_keys": [],
+                          "constant_stats": [], "levels": []}]})
+}
+
+/// A support gem of the test data: `(id, require, add, exclude)`.
+type Support = (
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
+const SUPPORTS: [Support; 7] = [
+    ("MeleeSupport", &["Attack"], &[], &[]),
+    ("SpellEchoSupport", &["Spell"], &[], &["Totem"]),
+    (
+        "SpellTotemSupport",
+        &["Spell"],
+        &["Totem", "SummonsTotem"],
+        &[],
+    ),
+    ("TotemOnlySupport", &["SummonsTotem"], &[], &[]),
+    ("FireSupport", &["Spell", "Attack", "OR"], &[], &[]),
+    ("AwakenedFireSupport", &["Spell", "Attack", "OR"], &[], &[]),
+    ("MinionSupport", &["Minion"], &[], &[]),
+];
+
+fn data() -> Result<GameDataBundle, serde_json::Error> {
+    let actives: [(&str, &[&str]); 4] = [
+        ("Slam", &["Attack", "Melee"]),
+        ("Fireball", &["Spell", "Projectile"]),
+        ("RaiseZombie", &["Minion", "Spell"]),
+        ("ZombieSlam", &["Attack", "Melee"]),
+    ];
+    let mut skills: Vec<Value> = actives
+        .iter()
+        .map(|(id, types)| effect(id, false, [types, &[], &[], &[]]))
+        .collect();
+    skills.extend(
+        SUPPORTS
+            .iter()
+            .map(|(id, require, add, exclude)| effect(id, true, [&[], require, add, exclude])),
+    );
+    for skill in &mut skills {
+        match skill["id"].as_str() {
+            Some("RaiseZombie") => skill["minion_list"] = json!(["Zombie"]),
+            Some("AwakenedFireSupport") => skill["plus_version_of"] = json!("FireSupport"),
+            _ => {}
+        }
+    }
+    let gems: Vec<Value> = skills
+        .iter()
+        .filter(|skill| skill["id"] != "ZombieSlam")
+        .map(|skill| {
+            json!({"id": format!("Gem{}", skill["id"].as_str().unwrap_or_default()),
+                   "name": skill["id"], "granted_effect_id": skill["id"],
+                   "secondary_granted_effect_id": null, "tags": [], "req_str": 0,
+                   "req_dex": 0, "req_int": 0, "natural_max_level": 20,
+                   "is_support": skill["is_support"]})
+        })
+        .collect();
+    serde_json::from_value(json!({
+        "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
+        "minions": {"Zombie": {"name": "Zombie", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
+                               "skill_list": ["ZombieSlam"]}}
+    }))
+}
+
+/// Socket groups of skill set 1, then a second skill set with one Fireball group.
+fn build(groups: &[&str]) -> Result<BuildDocument, Box<dyn std::error::Error>> {
+    let gem = |name: &str| {
+        let (name, enabled) = name
+            .strip_prefix('-')
+            .map_or((name, true), |rest| (rest, false));
+        format!("<Gem nameSpec=\"{name}\" skillId=\"{name}\" level=\"20\" enabled=\"{enabled}\"/>")
+    };
+    let mut sockets = String::new();
+    for group in groups {
+        let (attrs, gems) = group.split_once('|').unwrap_or(("", group));
+        let gems: String = gems.split(',').map(gem).collect();
+        write!(sockets, "<Skill enabled=\"true\" {attrs}>{gems}</Skill>")?;
+    }
+    let xml = format!(
+        "<PathOfBuilding><Build level=\"90\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{sockets}</SkillSet>\
+         <SkillSet id=\"2\"><Skill enabled=\"true\">{}</Skill></SkillSet></Skills>\
+         </PathOfBuilding>",
+        gem("Fireball")
+    );
+    Ok(BuildDocument::parse(&xml)?)
+}
+
+fn compatible(groups: &[&str], group: usize) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    Ok(compatible_support_skill_ids(
+        &build(groups)?,
+        group,
+        &data()?,
+    ))
+}
+
+#[test]
+fn attack_and_spell_groups_take_matching_supports() -> TestResult {
+    assert_eq!(
+        compatible(&["Slam"], 0)?,
+        ["AwakenedFireSupport", "FireSupport", "MeleeSupport"]
+    );
+    assert_eq!(
+        compatible(&["Fireball"], 0)?,
+        [
+            "AwakenedFireSupport",
+            "FireSupport",
+            "SpellEchoSupport",
+            "SpellTotemSupport"
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn socketed_supports_add_their_skill_types() -> TestResult {
+    // Spell Totem adds `SummonsTotem`, which the totem support needs, and `Totem`, which Spell
+    // Echo excludes.
+    assert_eq!(
+        compatible(&["Fireball,SpellTotemSupport"], 0)?,
+        ["AwakenedFireSupport", "FireSupport", "TotemOnlySupport"]
+    );
+    // A disabled support adds no types and stays a candidate.
+    assert_eq!(
+        compatible(&["Fireball,-SpellTotemSupport"], 0)?,
+        compatible(&["Fireball"], 0)?
+    );
+    Ok(())
+}
+
+#[test]
+fn minion_skills_take_supports_of_their_skill_types() -> TestResult {
+    assert_eq!(
+        compatible(&["RaiseZombie"], 0)?,
+        [
+            "AwakenedFireSupport",
+            "FireSupport",
+            "MeleeSupport",
+            "MinionSupport",
+            "SpellEchoSupport",
+            "SpellTotemSupport"
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn socketed_supports_and_their_awakened_counterparts_are_excluded() -> TestResult {
+    let without_fire = ["MeleeSupport"];
+    assert_eq!(compatible(&["Slam,FireSupport"], 0)?, without_fire);
+    assert_eq!(compatible(&["Slam,AwakenedFireSupport"], 0)?, without_fire);
+    assert_eq!(
+        compatible(&["Slam,MeleeSupport"], 0)?,
+        ["AwakenedFireSupport", "FireSupport"]
+    );
+    Ok(())
+}
+
+#[test]
+fn groups_without_active_skills_or_supports_take_none() -> TestResult {
+    let none: [&str; 0] = [];
+    assert_eq!(compatible(&["MeleeSupport"], 0)?, none);
+    assert_eq!(compatible(&["-Slam"], 0)?, none);
+    assert_eq!(compatible(&["source=\"Explode\"|Slam"], 0)?, none);
+    assert_eq!(compatible(&["Slam"], 1)?, none);
+    Ok(())
+}
+
+#[test]
+fn the_active_skill_set_selects_the_group() -> TestResult {
+    let mut doc = build(&["Slam"])?;
+    doc.active_skill_set = 2;
+    assert!(
+        compatible_support_skill_ids(&doc, 0, &data()?).contains(&"SpellEchoSupport".to_owned())
+    );
+    Ok(())
+}
