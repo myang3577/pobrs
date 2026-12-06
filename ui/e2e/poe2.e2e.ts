@@ -6,11 +6,11 @@
 
 import {
   equipCustomItem,
+  expectSidebarStat,
   isCanvasPainted,
   openLoadedPoe2Build,
   openTab,
   searchAndClickTreeNode,
-  sidebarStatRow,
 } from "./support";
 import { expect, test } from "@playwright/test";
 
@@ -43,8 +43,8 @@ test("switches to PoE 2, loads data, imports build, and edits PoE 2 classes with
 
 test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ page }) => {
   await openLoadedPoe2Build(page);
-  await expect(sidebarStatRow(page, "Spirit")).toContainText("100 (40 unreserved)");
-  await expect(sidebarStatRow(page, "Deflect Chance")).toContainText("12%");
+  await expectSidebarStat(page, "Spirit", "100 (40 unreserved)");
+  await expectSidebarStat(page, "Deflect Chance", "12%");
   await expect(
     page.getByRole("complementary", { name: "Build stats" }).getByText("Spell Block Chance"),
   ).toBeHidden();
@@ -99,20 +99,20 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
   await equipCustomItem(page, "Charm 1", POE2_CHARM_TEXT);
   const consumables = page.getByRole("region", { name: "Active Flasks & Charms" });
   await expect(consumables).toBeVisible();
-  await expect(sidebarStatRow(page, "Armour")).toContainText("15,450");
+  await expectSidebarStat(page, "Armour", "15,450");
 
   await consumables.getByRole("checkbox", { name: "Toggle Charm 1" }).uncheck();
-  await expect(sidebarStatRow(page, "Armour")).toContainText("15,200");
+  await expectSidebarStat(page, "Armour", "15,200");
 
   await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,210");
+  await expectSidebarStat(page, "Life", "4,210");
 
   await page.getByRole("button", { name: "Weapon Set I" }).click();
   await expect(page.getByRole("button", { name: "Weapon Set II" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,290");
+  await expectSidebarStat(page, "Life", "4,290");
 });
 
 test("sockets a PoE 2 Rune and updates Spirit and Item Card", async ({ page }) => {
@@ -121,9 +121,9 @@ test("sockets a PoE 2 Rune and updates Spirit and Item Card", async ({ page }) =
 
   await equipCustomItem(page, "Weapon 1", POE2_RUNE_WEAPON_TEXT);
   await expect(page.getByLabel("Rune sockets")).toBeVisible();
-  await expect(sidebarStatRow(page, "Spirit")).toContainText("100 (40 unreserved)");
+  await expectSidebarStat(page, "Spirit", "100 (40 unreserved)");
 
   await page.getByLabel("Rune socket 1").selectOption("Soul Core of Azcapa");
   await expect(page.getByLabel("Socketed runes")).toContainText("Rune: Soul Core of Azcapa");
-  await expect(sidebarStatRow(page, "Spirit")).toContainText("115 (55 unreserved)");
+  await expectSidebarStat(page, "Spirit", "115 (55 unreserved)");
 });

@@ -74,6 +74,14 @@ function mockGems(game: Game): readonly GemOption[] {
   );
 }
 
+/** Skill part counts of multi-part sample gems. The Rust backend reads them from game data. */
+const PART_COUNTS: ReadonlyMap<string, number> = new Map([["Spectral Throw", 2]]);
+
+/** The skill part count of a sample gem, or 0 when the gem has no selectable parts. */
+function mockGemPartCount(name: string): number {
+  return PART_COUNTS.get(name) ?? 0;
+}
+
 /** Calculation output keys of each stat. The first key that the build has gives the value. */
 const RANK_STAT_KEYS: Readonly<Record<SupportRankStat, readonly string[]>> = {
   combined_dps: ["CombinedDPS", "TotalDPS"],
@@ -174,4 +182,4 @@ function mockSupportRanking(build: BuildView, input: RankSupportGemsInput): Supp
   };
 }
 
-export { mockGems, mockSupportRanking };
+export { mockGemPartCount, mockGems, mockSupportRanking };

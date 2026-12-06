@@ -140,5 +140,11 @@ test("manages Skill Set CRUD with independent per-set groups", async ({ page }) 
   await sets.selectOption("2");
   await expect(page.getByLabel("Enable skill group Bossing")).toBeVisible();
 
-  await exerciseSetCrud(page, "Skill Set", "Mapping");
+  await exerciseSetCrud(page, "Skill Set", {
+    expectSet2: async () => {
+      await expect(page.getByLabel("Enable skill group Bossing")).toBeVisible();
+      await expect(page.getByLabel("Enable skill group Main")).toBeHidden();
+    },
+    renameTo: "Mapping",
+  });
 });

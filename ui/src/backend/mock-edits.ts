@@ -12,8 +12,8 @@ import type {
 } from "./types";
 import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
 import { mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
+import { mockGemPartCount, mockGems } from "./mock-build/gems";
 import type { ChoiceOption } from "../header/game-metadata";
-import { mockGems } from "./mock-build/gems";
 import { updateGemAt } from "./mock-build/gem-edits";
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
@@ -188,10 +188,6 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
     throw new Error("gem name is empty");
   }
   const isSupport = isMockSupport(build.game, input, trimmed);
-  let partCount = 0;
-  if (trimmed === "Spectral Throw") {
-    partCount = 2;
-  }
   return updateGroup(build, input.groupIndex, (group) => {
     const gems = [
       ...group.gems,
@@ -201,7 +197,7 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         is_support: isSupport,
         level: Math.min(40, Math.max(1, Math.round(input.level))),
         name_spec: trimmed,
-        part_count: partCount,
+        part_count: mockGemPartCount(trimmed),
         quality: Math.min(100, Math.max(0, Math.round(input.quality))),
         skill_mine_count: null,
         skill_part: null,

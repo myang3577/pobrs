@@ -172,8 +172,9 @@ function loadedPreviewContext(state: MockState): {
 }
 
 /**
- * In-memory backend for a plain browser and for tests. It returns demo data and does not parse
- * builds: input that starts with `<PathOfBuilding2` selects PoE 2, any other valid input PoE 1.
+ * In-memory backend for a plain browser and for tests. It does not parse real builds: imports of
+ * its own exports restore the embedded mock payload, and other valid XML selects the demo build
+ * of the root tag's game. The Rust backend owns the real XML and share code codec.
  */
 function createMockClient(): IpcClient {
   const state: MockState = {

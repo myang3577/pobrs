@@ -6,12 +6,12 @@
 
 import {
   exerciseSetCrud,
+  expectSidebarStat,
   makeDirtyViaBandit,
   openBuildOnTab,
   openLoadedBuild,
   openTab,
   saveBuildAs,
-  sidebarStatRow,
 } from "./support";
 import { expect, test } from "@playwright/test";
 
@@ -113,7 +113,7 @@ test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page })
   await page.getByLabel("Bandit quest").selectOption("Alira");
   await page.getByLabel("Major God").selectOption({ label: "Soul of the Brine King" });
   await page.getByLabel("Minor God").selectOption({ label: "Soul of Abberath" });
-  await expect(sidebarStatRow(page, "Fire Resistance")).toContainText("90%");
+  await expectSidebarStat(page, "Fire Resistance", "90%");
 
   const powerCharges = page.getByLabel("Use power charges");
   await expect(powerCharges).toBeChecked();
@@ -146,17 +146,17 @@ test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and 
   await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).uncheck();
 
   await page.getByRole("button", { name: "Apply modifiers" }).click();
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,260");
+  await expectSidebarStat(page, "Life", "4,260");
 
   // Enable the second block and re-apply to confirm both blocks sum.
   await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).check();
   await page.getByRole("button", { name: "Apply modifiers" }).click();
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,360");
+  await expectSidebarStat(page, "Life", "4,360");
 
   // Remove the second block and apply.
   await secondBlock.getByRole("button", { name: "Remove Optional Buffs" }).click();
   await page.getByRole("button", { name: "Apply modifiers" }).click();
-  await expect(sidebarStatRow(page, "Life")).toContainText("4,260");
+  await expectSidebarStat(page, "Life", "4,260");
 });
 
 test("manages Config Set CRUD with independent per-set config values", async ({ page }) => {
@@ -176,5 +176,10 @@ test("manages Config Set CRUD with independent per-set config values", async ({ 
   await sets.selectOption("2");
   await expect(enemyLevel).toHaveValue("92");
 
-  await exerciseSetCrud(page, "Config Set", "Uber Boss");
+  await exerciseSetCrud(page, "Config Set", {
+    expectSet2: async () => {
+      await expect(enemyLevel).toHaveValue("92");
+    },
+    renameTo: "Uber Boss",
+  });
 });

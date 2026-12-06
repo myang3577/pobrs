@@ -18,6 +18,7 @@ import {
 } from "./item-pool";
 import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { createItemControlMockCommands } from "./item-control-edits";
+import { forgetPoolItem } from "./sets";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
 import { mockRankUniquesForSlot } from "./base-items";
 import { socketedJewelTexts } from "./jewels";
@@ -344,7 +345,8 @@ function createItemMockCommands(
   return {
     ...createItemControlMockCommands(edit),
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
-    deleteItem: async (itemId) => edit((build) => deleteItem(build, itemId)),
+    deleteItem: async (itemId) =>
+      edit((build) => forgetPoolItem(build, deleteItem(build, itemId), itemId)),
     duplicatePoolItem: async (itemId) => edit((build) => duplicatePoolItem(build, itemId)),
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),

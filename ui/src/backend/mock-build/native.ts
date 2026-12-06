@@ -15,7 +15,7 @@ import type {
   RankSupportGemsInput,
   SupportRankingResult,
 } from "../types";
-import { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./sets";
+import { attachSetSnapshots, copySetSnapshots, getSetSnapshots, parseSetSnapshots } from "./sets";
 import { mockBaseItems, mockUniques } from "./base-items";
 import { mockGems, mockSupportRanking } from "./gems";
 import { GAME_LABELS } from "../../game-labels";
@@ -30,7 +30,8 @@ const MOCK_PAYLOAD_PREFIX = "<!--pobrs-mock:";
 const MOCK_PAYLOAD_PATTERN = /<!--pobrs-mock:(?<data>[A-Za-z0-9+/=]+)-->/u;
 const MINIMUM_SHARE_CODE_LENGTH = 16;
 const VALID_BASE64URL = /^[A-Za-z0-9+/_=-]+$/u;
-const ROOT_TAG_PATTERN = /^<PathOfBuilding2?(?:\s|\/?>)/u;
+// Build files on disk start with an optional `<?xml ...?>` prolog.
+const ROOT_TAG_PATTERN = /^(?:<\?xml[^>]*\?>\s*)?<(?<root>PathOfBuilding2?)(?:\s|\/?>)/u;
 const NON_ASCII = /[^\u0020-\u007E\t\n\r]/gu;
 const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder();
@@ -66,18 +67,10 @@ function escapeXml(text: string): string {
     .replaceAll(NON_ASCII, (char) => `&#x${(char.codePointAt(0) ?? 0).toString(16)};`);
 }
 
-function isSetSnapshots(value: unknown): value is SetSnapshots {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  return (
-    "tree_spec" in value && "item_set" in value && "skill_set" in value && "config_set" in value
-  );
-}
-
 /**
- * Stand-in for the XML and share code that the desktop backend writes, embedding the edited
- * mock build and inactive set snapshots so re-importing preserves edits.
+ * Stand-in for the XML and share code that the desktop backend writes. It embeds the edited
+ * mock build and inactive set snapshots as a JSON payload so re-importing preserves edits. This
+ * is not the real codec: the Rust `pob-app` share code tests are the codec authority.
  */
 function exportOf(build: BuildView): ExportedBuild {
   const root = build.game === "poe2" ? "PathOfBuilding2" : "PathOfBuilding";
@@ -99,15 +92,17 @@ function decodeShareCodeXml(text: string): string {
   if (text.length < MINIMUM_SHARE_CODE_LENGTH || !VALID_BASE64URL.test(text)) {
     throw new Error("input is not build XML or a share code");
   }
+  let decoded = "";
   try {
-    const decoded = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-    if (!ROOT_TAG_PATTERN.test(decoded)) {
-      throw new Error("invalid share code");
-    }
-    return decoded;
+    decoded = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
   } catch {
     throw new Error("invalid share code");
   }
+  // The mock does not inflate real deflate-compressed share codes; they fail this check.
+  if (!ROOT_TAG_PATTERN.test(decoded)) {
+    throw new Error("invalid share code");
+  }
+  return decoded;
 }
 
 function parsePayloadJson(encoded: string): MockExportPayload {
@@ -116,12 +111,12 @@ function parsePayloadJson(encoded: string): MockExportPayload {
     typeof parsed !== "object" ||
     parsed === null ||
     !("build" in parsed) ||
-    !("sets" in parsed) ||
-    !isSetSnapshots(parsed.sets)
+    !("sets" in parsed)
   ) {
     throw new Error("invalid build XML payload");
   }
-  return { build: parseBuildView(parsed.build, "import_build"), sets: parsed.sets };
+  const build = parseBuildView(parsed.build, "import_build");
+  return { build, sets: parseSetSnapshots(parsed.sets, build) };
 }
 
 function parseEmbeddedPayload(xml: string): MockExportPayload | undefined {
@@ -159,15 +154,20 @@ function restorePayload(payload: MockExportPayload, evaluated: boolean): BuildVi
   return copySetSnapshots(restored, recalculate(restored, baseStats, demoTree(game)));
 }
 
-/** Parses build XML or a mock share code into its restored build view. */
+/**
+ * Parses build XML or a mock share code into its restored build view. When the XML embeds a mock
+ * payload, the payload wins and the visible XML attributes and `<Notes>` are ignored. Other valid
+ * XML selects the demo build of the root tag's game.
+ */
 function importMockBuild(input: string, loaded: ReadonlySet<Game>): BuildView {
   const text = input.trim();
   const xml = text.startsWith("<") ? text : decodeShareCodeXml(text);
-  if (!ROOT_TAG_PATTERN.test(xml) || !xml.endsWith(">")) {
+  const root = ROOT_TAG_PATTERN.exec(xml)?.groups?.["root"];
+  if (root === undefined || !xml.endsWith(">")) {
     throw new Error("invalid build XML");
   }
   const payload = parseEmbeddedPayload(xml);
-  const game: Game = payload?.build.game ?? (xml.startsWith("<PathOfBuilding2") ? "poe2" : "poe1");
+  const game: Game = payload?.build.game ?? (root === "PathOfBuilding2" ? "poe2" : "poe1");
   const evaluated = loaded.has(game);
   return payload === undefined ? demoBuild(game, evaluated) : restorePayload(payload, evaluated);
 }

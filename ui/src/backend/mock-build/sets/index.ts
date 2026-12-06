@@ -19,15 +19,14 @@ import {
   applySnapshot,
   attachSetSnapshots,
   captureSnapshot,
-  copySetSnapshots,
   dropSnapshot,
   emptySnapshotOf,
   getSetSnapshots,
   readSnapshot,
   reindexTreeSnapshots,
   storeSnapshot,
-  syncItemsPool,
 } from "./snapshots";
+import { syncItemsPool } from "./pool-sync";
 
 function commitSetUpdate(
   build: BuildView,
@@ -46,10 +45,11 @@ function commitSetUpdate(
     [meta.activeKey]: update.nextActive,
   };
   if (update.activateSnapshot !== undefined) {
-    updated = applySnapshot(updated, update.activateSnapshot, {
-      nextActive: update.nextActive,
-      snapshots: update.snapshots,
-    });
+    updated = applySnapshot(updated, update.activateSnapshot);
+  }
+  if (kind === "item_set") {
+    // Every item set change can add or remove pool references, so `used_in_sets` must follow.
+    updated = syncItemsPool(updated, update.nextActive, update.snapshots.item_set);
   }
   return attachSetSnapshots(updated, update.snapshots);
 }
@@ -128,27 +128,6 @@ function renameSet(
   });
 }
 
-function finishDeleteInactive(
-  build: BuildView,
-  kind: SetKind,
-  update: {
-    readonly nextSets: readonly NamedSetSummary[];
-    readonly nextActive: number;
-    readonly snapshots: SetSnapshots;
-  },
-): BuildView {
-  const updated = commitSetUpdate(build, kind, update);
-  if (kind !== "item_set") {
-    return updated;
-  }
-  const synced = syncItemsPool(
-    updated,
-    { items: updated.items, setId: update.nextActive },
-    update.snapshots.item_set,
-  );
-  return copySetSnapshots(updated, { ...updated, ...synced });
-}
-
 function pruneDeletedSnapshot(build: BuildView, kind: SetKind, setId: number): SetSnapshots {
   const prev = getSetSnapshots(build);
   return SET_META[kind].positional
@@ -177,7 +156,7 @@ function deleteSet(build: BuildView, kind: SetKind, setId: number): BuildView {
         nextSets,
         snapshots: dropSnapshot(pruned, kind, nextActive),
       })
-    : finishDeleteInactive(build, kind, { nextActive, nextSets, snapshots: pruned });
+    : commitSetUpdate(build, kind, { nextActive, nextSets, snapshots: pruned });
 }
 
 function setActiveByKind(build: BuildView, kind: SetKind, id: number): BuildView {
@@ -234,4 +213,6 @@ function createSetMockCommands(
 export { createSetMockCommands };
 export { BLANK_SETS, DEMO_SETS } from "./metadata";
 export { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
+export { forgetPoolItem } from "./pool-sync";
+export { parseSetSnapshots } from "./parse";
 export type { SetSnapshots } from "./snapshots";

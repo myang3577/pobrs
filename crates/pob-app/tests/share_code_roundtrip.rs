@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{AppError, AppState, GameBundle, evaluate_build};
+use pob_app::{AppError, AppState, GameBundle, decode_tree_url, evaluate_build};
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use serde_json::json;
@@ -53,7 +53,7 @@ fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> 
         }],
         "groups": [],
         "nodes": [
-            node_entry(1, "Start", "normal", (&[2], &[]), &[]),
+            node_entry(1, "Start", "class_start", (&[2], &[]), &[]),
             node_entry(2, "Notable Bonus", "notable", (&[], &[1]), &["+40 to maximum Life", bonus_stat]),
         ]
     });
@@ -118,18 +118,21 @@ fn verify_game_roundtrip(game: Game) -> TestResult {
     let reimported_eval = evaluate_build(reimported_doc, &bundle)?;
 
     assert_eq!(imported.summary.game, game);
-    assert!(
-        reimported_doc.meta.player_stats.contains_key("Life"),
-        "expected exported share code to include refreshed PlayerStat entries"
+    let life = original_eval
+        .stat("Life")
+        .ok_or("missing calculated Life before export")?;
+    assert_eq!(
+        reimported_doc.meta.player_stats.get("Life"),
+        Some(&life.to_string()),
+        "expected the exported Life PlayerStat to match the calculated Life"
     );
-    assert!(
-        reimported_doc
-            .specs
-            .first()
-            .and_then(|spec| spec.url.as_ref())
-            .is_some(),
-        "expected exported share code to include refreshed passive tree URL"
-    );
+    let url = reimported_doc
+        .specs
+        .first()
+        .and_then(|spec| spec.url.as_deref())
+        .ok_or("missing exported passive tree URL")?;
+    // The URL lists the allocated nodes without the class start node.
+    assert_eq!(decode_tree_url(game, url)?.nodes, vec![2]);
     let mut normalized = reimported_doc.clone();
     normalized.meta.player_stats.clear();
     for spec in &mut normalized.specs {
@@ -146,10 +149,13 @@ fn verify_game_roundtrip(game: Game) -> TestResult {
 }
 
 #[test]
-fn share_code_roundtrip_preserves_document_and_evaluation_for_both_games() -> TestResult {
-    verify_game_roundtrip(Game::Poe1)?;
-    verify_game_roundtrip(Game::Poe2)?;
-    Ok(())
+fn poe1_share_code_roundtrip_preserves_document_and_evaluation() -> TestResult {
+    verify_game_roundtrip(Game::Poe1)
+}
+
+#[test]
+fn poe2_share_code_roundtrip_preserves_document_and_evaluation() -> TestResult {
+    verify_game_roundtrip(Game::Poe2)
 }
 
 #[test]
