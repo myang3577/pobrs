@@ -15,6 +15,7 @@ import type { BuildView } from "../backend/types";
 import { ConfigNumberInput } from "../tabs/config/ConfigNumberInput";
 import { HeaderSelect } from "./HeaderSelect";
 import type { JSX } from "react";
+import { LoadoutButton } from "./modals/loadout/LoadoutButton";
 
 interface BuildHeaderControlsProps {
   readonly build: BuildView;
@@ -169,6 +170,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
           void edits.handleSetMainSocketGroup(Number(nextGroup));
         }}
       />
+      <LoadoutButton build={build} onApply={edits.handleSwitchLoadout} />
     </div>
   );
 }

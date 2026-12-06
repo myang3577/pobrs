@@ -1,6 +1,6 @@
 //! Tauri commands that switch and manage tree specs, item sets, skill sets, and config sets.
 
-use pob_app::SetKind;
+use pob_app::{LoadoutSelection, SetKind};
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -24,6 +24,11 @@ impl DesktopState {
 
     pub(crate) fn set_active_config_set(&self, set_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.set_active_config_set(set_id))
+    }
+
+    /// Selects the sets of a loadout in one undoable edit.
+    pub(crate) fn switch_loadout(&self, selection: LoadoutSelection) -> Result<BuildView, String> {
+        self.edit(|state| state.switch_loadout(selection))
     }
 
     pub(crate) fn create_set(
@@ -100,6 +105,14 @@ pub(crate) async fn set_active_config_set(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.set_active_config_set(set_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn switch_loadout(
+    selection: LoadoutSelection,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.switch_loadout(selection)).await
 }
 
 #[tauri::command]

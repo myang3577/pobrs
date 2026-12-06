@@ -14,6 +14,7 @@ import type {
   DuplicateSetInput,
   Game,
   IpcClient,
+  LoadoutSelection,
   PickRequest,
   RankSupportGemsInput,
   RankUniquesInput,
@@ -42,6 +43,7 @@ import {
 } from "./validate/primitives";
 import type { Invoke } from "./ipc-commands";
 import { createMockClient } from "./mock-backend";
+import { parseBuildDiff } from "./validate/compare";
 import { parseRuneOptions } from "./validate/items";
 import { parseSupportRankingResult } from "./validate/support-ranking";
 import { parseUniqueRankingResult } from "./validate/item-craft";
@@ -94,6 +96,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
+    compareSavedBuild: async (name: string) =>
+      parseBuildDiff(await invoke("compare_saved_build", { name }), "compare_saved_build"),
     createSet: async (kind: SetKind, title: string | null, activate: boolean) =>
       edit("create_set", { activate, kind, title }),
     deleteSavedBuild: async (name: string) => savedNames("delete_saved_build", { name }),
@@ -144,6 +148,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_tree_jewel", { itemId, nodeId }),
     setWeaponSwap: async (useSecondWeaponSet: boolean) =>
       edit("set_weapon_swap", { useSecondWeaponSet }),
+    switchLoadout: async (selection: LoadoutSelection) => edit("switch_loadout", { selection }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>
       edit("toggle_gem", { gemIndex, groupIndex }),
     toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),

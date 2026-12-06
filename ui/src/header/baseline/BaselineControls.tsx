@@ -6,6 +6,7 @@ import type { BuildView } from "../../backend/types";
 import type { JSX } from "react";
 import { SavedBaselinePicker } from "./SavedBaselinePicker";
 import type { SavedBuilds } from "../../state/use-saved-builds";
+import { ViewDiffButton } from "./ViewDiffButton";
 
 interface BaselineControlsProps {
   readonly build: BuildView;
@@ -14,7 +15,11 @@ interface BaselineControlsProps {
 }
 
 /** Pin Baseline button when idle, or the status chip with Re-pin and Clear when active. */
-function renderBaselineControl(build: BuildView, comparison: BaselineComparison): JSX.Element {
+function renderBaselineControl(
+  build: BuildView,
+  comparison: BaselineComparison,
+  savedBuilds: SavedBuilds,
+): JSX.Element {
   const { baseline, pin, clear } = comparison;
   if (baseline === undefined) {
     return (
@@ -32,6 +37,9 @@ function renderBaselineControl(build: BuildView, comparison: BaselineComparison)
   return (
     <span className="badge baseline-chip" role="group" aria-label="Baseline comparison">
       <span>Comparing vs {baseline.label}</span>
+      {baseline.savedName !== undefined && (
+        <ViewDiffButton name={baseline.savedName} build={build} compare={savedBuilds.compare} />
+      )}
       <button
         type="button"
         title="Pin the current stats as the new baseline"
@@ -52,7 +60,7 @@ function renderBaselineControl(build: BuildView, comparison: BaselineComparison)
 function BaselineControls({ build, comparison, savedBuilds }: BaselineControlsProps): JSX.Element {
   return (
     <>
-      {renderBaselineControl(build, comparison)}
+      {renderBaselineControl(build, comparison, savedBuilds)}
       <SavedBaselinePicker game={build.game} savedBuilds={savedBuilds} comparison={comparison} />
     </>
   );

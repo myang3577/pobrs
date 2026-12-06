@@ -1,9 +1,9 @@
 // Zero is the lowest index, level, and quality.
-/* oxlint-disable eslint/no-magic-numbers */
 
 import type { SupportRankEntry, SupportRankStat, SupportRankingResult } from "../types";
 import {
   expectArray,
+  expectCount,
   expectNumber,
   expectRecord,
   expectString,
@@ -22,15 +22,6 @@ const RANK_STATS: ReadonlySet<string> = new Set<SupportRankStat>([
 
 function isSupportRankStat(value: unknown): value is SupportRankStat {
   return typeof value === "string" && RANK_STATS.has(value);
-}
-
-/** A whole number that is zero or more, such as an index, a gem level, or a quality. */
-function expectCount(obj: Readonly<Record<string, unknown>>, key: string, command: string): number {
-  const value = expectNumber(obj, key, command);
-  if (!Number.isInteger(value) || value < 0) {
-    throw invalidResponse(command, `expected '${key}' to be a non-negative integer`);
-  }
-  return value;
 }
 
 function parseSupportRankEntry(value: unknown, command: string, index: number): SupportRankEntry {

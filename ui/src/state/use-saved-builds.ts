@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Action, Banners } from "./use-banners";
-import type { BuildView, IpcClient } from "../backend/types";
+import type { BuildDiff, BuildView, IpcClient } from "../backend/types";
 import { useMemo, useState } from "react";
 
 /** The builds saved on this computer. */
@@ -28,6 +28,8 @@ interface SavedBuilds {
   readonly loadWithBanner: (name: string) => Promise<void>;
   /** Evaluates a saved build for comparison without modifying the active build. */
   readonly evaluate: (name: string) => Promise<BuildView>;
+  /** Structural diff from the active build to a saved build. Changes nothing. */
+  readonly compare: (name: string) => Promise<BuildDiff>;
 }
 
 function loadAction(client: IpcClient, name: string): Action {
@@ -51,6 +53,7 @@ function useSavedBuilds(
   const [version, setVersion] = useState(0);
   return useMemo(
     () => ({
+      compare: async (name) => client.compareSavedBuild(name),
       evaluate: async (name) => client.evaluateSavedBuild(name),
       list: async () => client.listSavedBuilds(),
       load: async (name) => runOrThrow(loadAction(client, name)),

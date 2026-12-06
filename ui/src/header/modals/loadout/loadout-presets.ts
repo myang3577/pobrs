@@ -1,0 +1,159 @@
+// Named loadout presets of a build, kept in the local storage of the browser or web view.
+
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
+import type { BuildView, LoadoutSelection } from "../../../backend/types";
+import { useState } from "react";
+
+/** Active set IDs for each set kind. Unlike a `LoadoutSelection`, every kind has a value. */
+interface LoadoutSets {
+  readonly tree_spec: number;
+  readonly item_set: number;
+  readonly skill_set: number;
+  readonly config_set: number;
+}
+
+interface LoadoutPreset extends LoadoutSets {
+  readonly name: string;
+}
+
+type LoadoutKey = keyof LoadoutSets;
+
+const LOADOUT_KEYS: readonly LoadoutKey[] = ["tree_spec", "item_set", "skill_set", "config_set"];
+
+const STORAGE_PREFIX = "pobrs.loadoutPresets";
+
+/** Storage key of the presets of a build: one list per game and saved build name. */
+function presetStorageKey(build: BuildView): string {
+  return `${STORAGE_PREFIX}.${build.game}.${build.active_build_name ?? "Untitled"}`;
+}
+
+function activeSets(build: BuildView): LoadoutSets {
+  return {
+    config_set: build.active_config_set,
+    item_set: build.active_item_set,
+    skill_set: build.active_skill_set,
+    tree_spec: build.active_spec,
+  };
+}
+
+/** The sets of a kind in the build, as `[id, title]` options. */
+function setsOf(build: BuildView, key: LoadoutKey): BuildView["tree_specs"] {
+  const lists: Readonly<Record<LoadoutKey, BuildView["tree_specs"]>> = {
+    config_set: build.config_sets,
+    item_set: build.item_sets,
+    skill_set: build.skill_sets,
+    tree_spec: build.tree_specs,
+  };
+  return lists[key];
+}
+
+/** Whether every set of the preset exists in the build. */
+function presetFits(build: BuildView, sets: LoadoutSets): boolean {
+  return LOADOUT_KEYS.every((key) => setsOf(build, key).some((set) => set.id === sets[key]));
+}
+
+/** The selection that changes the active sets to `sets`. `null` keeps a set that is active. */
+function selectionTo(build: BuildView, sets: LoadoutSets): LoadoutSelection {
+  const active = activeSets(build);
+  function pick(key: LoadoutKey): number | null {
+    if (sets[key] === active[key]) {
+      return null;
+    }
+    return sets[key];
+  }
+  return {
+    config_set: pick("config_set"),
+    item_set: pick("item_set"),
+    skill_set: pick("skill_set"),
+    tree_spec: pick("tree_spec"),
+  };
+}
+
+function changesAnything(selection: LoadoutSelection): boolean {
+  return LOADOUT_KEYS.some((key) => selection[key] !== null);
+}
+
+function isPreset(value: unknown): value is LoadoutPreset {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    typeof Reflect.get(value, "name") === "string" &&
+    LOADOUT_KEYS.every((key) => Number.isInteger(Reflect.get(value, key)))
+  );
+}
+
+/** The saved presets. Storage that fails or holds malformed data reads as no presets. */
+function readPresets(key: string): readonly LoadoutPreset[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((entry): entry is LoadoutPreset => isPreset(entry));
+  } catch {
+    return [];
+  }
+}
+
+/** Stores the presets. Returns `false` when the storage is full or not available. */
+function writePresets(key: string, presets: readonly LoadoutPreset[]): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(presets));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface StoredPresets {
+  readonly key: string;
+  readonly presets: readonly LoadoutPreset[];
+}
+
+interface LoadoutPresets {
+  readonly presets: readonly LoadoutPreset[];
+  /** Saves `sets` as the preset `name`, replacing a preset of that name. */
+  readonly save: (name: string, sets: LoadoutSets) => boolean;
+  readonly remove: (name: string) => boolean;
+}
+
+/** The presets stored under `key`. A change of `key` reads the presets of the other build. */
+function useLoadoutPresets(key: string): LoadoutPresets {
+  const [stored, setStored] = useState<StoredPresets>(() => ({ key, presets: readPresets(key) }));
+  let { presets } = stored;
+  if (stored.key !== key) {
+    presets = readPresets(key);
+  }
+  function store(next: readonly LoadoutPreset[]): boolean {
+    if (!writePresets(key, next)) {
+      return false;
+    }
+    setStored({ key, presets: next });
+    return true;
+  }
+  return {
+    presets,
+    remove: (name) => store(presets.filter((preset) => preset.name !== name)),
+    save: (name, sets) =>
+      store(
+        [...presets.filter((preset) => preset.name !== name), { ...sets, name }].toSorted(
+          (left, right) => left.name.localeCompare(right.name),
+        ),
+      ),
+  };
+}
+
+export {
+  LOADOUT_KEYS,
+  activeSets,
+  changesAnything,
+  presetFits,
+  presetStorageKey,
+  selectionTo,
+  setsOf,
+  useLoadoutPresets,
+};
+export type { LoadoutKey, LoadoutPreset, LoadoutSets };

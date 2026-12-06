@@ -10,7 +10,6 @@ import { GAME_LABELS } from "../../game-labels";
 import type { Game } from "../../backend/types";
 import type { JSX } from "react";
 import type { SavedBuilds } from "../../state/use-saved-builds";
-import { baselineLabel } from "../../state/use-baseline-comparison";
 import { errorMessage } from "../../backend/ipc";
 
 interface SavedBaselinePickerProps {
@@ -74,7 +73,7 @@ function SavedBaselinePicker({
         });
         return;
       }
-      comparison.pinBuild(view, `Saved: ${name} · ${baselineLabel(view)}`);
+      comparison.pinSaved(view, name);
     } catch (error_) {
       setErrorState({ game, message: errorMessage(error_) });
     } finally {
