@@ -1,5 +1,7 @@
 //! Bases built from exported `BaseItemDef` values, and `ModRange` ids across base buff lines.
 
+use std::collections::BTreeMap;
+
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, FlaskStats};
 use pob_poe1::item::{ItemBase, ItemBases, ParseOptions, ParsedItem};
@@ -12,6 +14,7 @@ fn def(name: &str, item_type: &str) -> BaseItemDef {
         sub_type: None,
         socket_limit: Some(6),
         tags: Vec::new(),
+        influence_tags: BTreeMap::new(),
         implicit: None,
         implicit_mod_types: Vec::new(),
         spirit: None,

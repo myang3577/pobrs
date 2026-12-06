@@ -3,9 +3,9 @@
 use pob_core::Game;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
-use super::craft::{ItemCraftPatch, checked_text, invalid};
-use super::craft_properties::is_property;
-use super::craft_text::CraftText;
+use super::properties::is_property;
+use super::text::CraftText;
+use super::{ItemCraftPatch, checked_text, invalid};
 use crate::AppError;
 use crate::state::jewels::is_jewel_text;
 
@@ -202,7 +202,7 @@ impl CraftText {
     }
 }
 
-pub(super) fn resolve_base<'a>(
+pub(in crate::state::items) fn resolve_base<'a>(
     base_name: &str,
     data: &'a GameDataBundle,
 ) -> Option<&'a BaseItemDef> {
@@ -220,7 +220,7 @@ pub(super) fn resolve_base<'a>(
         })
 }
 
-pub(super) fn item_class_from_text(text: &str) -> Option<&str> {
+pub(in crate::state::items) fn item_class_from_text(text: &str) -> Option<&str> {
     text.lines()
         .take_while(|line| line.trim() != "--------")
         .find_map(|line| line.trim().strip_prefix("Item Class:"))
@@ -228,7 +228,7 @@ pub(super) fn item_class_from_text(text: &str) -> Option<&str> {
         .filter(|class| !class.is_empty())
 }
 
-pub(super) fn raw_base_name(text: &str) -> String {
+pub(in crate::state::items) fn raw_base_name(text: &str) -> String {
     let rarity = text
         .lines()
         .find_map(|line| line.trim().strip_prefix("Rarity:"))
@@ -368,7 +368,7 @@ fn item_type_from_words(game: Game, base_name: &str) -> Option<&'static str> {
     })
 }
 
-pub(super) fn resolve_item_type(
+pub(in crate::state::items) fn resolve_item_type(
     game: Game,
     base_name: &str,
     item_class: Option<&str>,

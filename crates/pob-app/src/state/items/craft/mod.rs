@@ -1,14 +1,35 @@
 //! Structured edits and metadata for the active build's item text.
 
+mod affix_apply;
+mod affix_pool;
+#[cfg(test)]
+mod affix_tests;
+mod cluster;
+#[cfg(test)]
+mod cluster_tests;
+pub(super) mod identity;
+mod properties;
+#[cfg(test)]
+mod tests;
+mod text;
+
+pub use affix_apply::ApplyAffixRequest;
+pub use affix_pool::{
+    AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
+};
+pub use cluster::{
+    ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
+};
+
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Deserializer, Serialize};
 
+use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
+use self::text::CraftText;
 use super::controls::{find_item_mut, find_item_ref};
-use super::craft_identity::{item_class_from_text, resolve_base, resolve_item_type};
-use super::craft_text::CraftText;
 use crate::{AppError, AppState, is_jewel_text};
 
 /// A modifier and its item text tag.

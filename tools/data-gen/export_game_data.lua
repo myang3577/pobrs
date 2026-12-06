@@ -99,6 +99,14 @@ local function number_map(tbl)
 	return obj(fields)
 end
 
+local function string_map(tbl)
+	local fields = {}
+	for _, key in ipairs(sorted_keys(tbl, is_string_key)) do
+		fields[#fields + 1] = { key, str(tbl[key]) }
+	end
+	return obj(fields)
+end
+
 local function list_dir(dir)
 	local names = {}
 	local pipe = assert(io.popen('ls "' .. dir .. '"'))
@@ -192,6 +200,7 @@ local function encode_base(name, base)
 		{ "sub_type", opt(base.subType, str) },
 		{ "socket_limit", opt(base.socketLimit, num) },
 		{ "tags", array(true_keys(base.tags), str) },
+		{ "influence_tags", base.influenceTags and string_map(base.influenceTags) or nil },
 		{ "implicit", opt(base.implicit, str) },
 		{ "implicit_mod_types", nested_string_array(base.implicitModTypes) },
 		{ "spirit", opt(base.spirit, num) },
@@ -524,6 +533,12 @@ file:write(",\n")
 local skill_count = write_section(file, "skills", skills, encode_skill)
 file:write(",\n")
 local minion_count = write_map_section(file, "minions", minions, encode_minion)
+local affixes_json, clusters_json, affix_count, cluster_count =
+	dofile(script_dir .. "/export_item_mods.lua")(game, src, codec, array)
+file:write(',\n"item_affixes":', affixes_json)
+if clusters_json then
+	file:write(',\n"cluster_jewels":', clusters_json)
+end
 if game == "poe1" then
 	local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array)
 	file:write(',\n"legion":', legion_json, ',\n"timeless_index":', index_json)
@@ -532,12 +547,14 @@ file:write("\n}\n")
 file:close()
 
 io.stderr:write(string.format(
-	"bases=%d gems=%d skills=%d minions=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
+	"bases=%d gems=%d skills=%d minions=%d affixes=%d cluster_jewels=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
 		.. "skills_with_base_mods=%d base_mods=%d level_rows_padded=%d level_rows_truncated=%d typeless_mods_skipped=%d\n",
 	base_count,
 	gem_count,
 	skill_count,
 	minion_count,
+	affix_count,
+	cluster_count,
 	stat_map_skills,
 	stat_map_stats,
 	base_mod_skills,

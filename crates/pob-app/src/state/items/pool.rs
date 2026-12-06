@@ -5,7 +5,9 @@ use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{GameDataBundle, UniqueItemDef};
 
 use super::controls::find_item_ref;
-use super::craft_identity::{item_class_from_text, raw_base_name, resolve_base, resolve_item_type};
+use super::craft::identity::{
+    item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
+};
 use super::{
     apply_item_text_update, assign_item_slot, equip_item_in_doc, is_toggleable_consumable_slot,
     new_raw_item, next_item_id, update_equipped_item_in_doc, validate_item_text,

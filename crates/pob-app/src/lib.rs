@@ -31,17 +31,23 @@ pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
 };
 pub use pob_core::tree_url::{DecodedTreeUrl, TreeUrlError, decode_tree_url, encode_tree_url};
+pub use pob_data_gen::game_data::{
+    AffixSource, AffixType, ClusterJewelDef, ClusterJewelSkillDef, ItemAffixDef,
+};
 pub use pob_poe1::calc::{
     ClusterNode, ClusterSubgraphs, cluster_subgraphs, is_child_expansion_socket,
 };
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
-    ActiveSkillOption, AltVariantControl, AnointRankEntry, AnointRankResult, AnointRankingBatch,
-    AnointRankingSnapshot, AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick,
-    GemUpdate, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankStat, ItemRollableMod,
-    LoadoutSelection, MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry, NodePowerResult,
-    NodePowerSnapshot, PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind,
-    SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
+    ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,
+    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AppState,
+    AppStatus, ApplyAffixRequest, BaseItemOption, BuildImport, ClusterJewelAffixPool,
+    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, GemOption, GemPick, GemUpdate, ItemAffixPool, ItemControlsMeta,
+    ItemCraftPatch, ItemCraftState, ItemRankStat, ItemRollableMod, LoadoutSelection,
+    MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot,
+    PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind, SkillGroupUpdate,
+    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, TaggedModLine, UniqueItemOption, UniqueRankEntry, UniqueRankingResult,
     UniqueRankingSnapshot, VariantSlot, anoint_ranking_workers, compatible_item_slots,
     gem_is_persistent_buff, gem_is_support, gem_part_count, group_active_skill_options,

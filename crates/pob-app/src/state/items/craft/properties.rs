@@ -5,10 +5,10 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemInfluence, ParsedItem};
 use pob_poe2::item::{Item, ItemState};
 
-use super::craft::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
-use super::craft_identity::{Identity, resolve_base};
-use super::craft_text::CraftText;
-use super::is_variant_line;
+use super::super::is_variant_line;
+use super::identity::{Identity, resolve_base};
+use super::text::CraftText;
+use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
 use crate::AppError;
 
 const INFLUENCES: [&str; 8] = [
