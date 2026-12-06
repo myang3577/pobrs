@@ -1,14 +1,14 @@
 //! Item metadata, Kalandra's Touch reflection, and Split Personality distance scaling.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
+use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 use crate::calc::buffs::gems::resolve_gem_skills;
-use crate::calc::cluster::{SubgraphLinks, subgraph_links, subgraph_neighbors};
+use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::gear::SlotItem;
 use crate::item::{ItemInfluence, ItemRarity, ParsedItem, SocketColor};
 
@@ -322,38 +322,9 @@ fn distance_to_class_start(
     class: &TreeClass,
     root_id: u32,
 ) -> Option<u32> {
-    if !alloc.contains(&root_id) {
-        return None;
-    }
-    let start_id = class.start_node.or_else(|| {
-        tree.nodes
-            .iter()
-            .find(|n| n.class_start_index == Some(class.id))
-            .map(|n| n.id)
-    })?;
-    let kind_of = |id: u32| tree.node(id).map(|node| node.kind);
-    let mut dist = HashMap::from([(root_id, 0_u32)]);
-    let mut queue = VecDeque::from([root_id]);
-    while let Some(id) = queue.pop_front() {
-        let next_dist = dist[&id] + 1;
-        for neighbor in subgraph_neighbors(tree, links, id) {
-            if neighbor == start_id {
-                return Some(next_dist.saturating_sub(1));
-            }
-            if alloc.contains(&neighbor)
-                && kind_of(id) != Some(NodeKind::Mastery)
-                && !matches!(
-                    kind_of(neighbor),
-                    Some(NodeKind::ClassStart | NodeKind::AscendancyStart)
-                )
-                && !dist.contains_key(&neighbor)
-            {
-                dist.insert(neighbor, next_dist);
-                queue.push_back(neighbor);
-            }
-        }
-    }
-    None
+    let start_id = class_start_id(tree, class)?;
+    let path = path_to_class_start(tree, links, alloc, start_id, root_id)?;
+    u32::try_from(path.len() - 1).ok()
 }
 
 fn jewel_class_start_inc(mods: &[Mod]) -> Option<f64> {

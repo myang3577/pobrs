@@ -17,7 +17,7 @@ const LETHAL_PRIDE_SEEDS: usize = 8001;
 /// Number of seeds of Glorious Vanity (100 to 8000).
 const VANITY_SEEDS: usize = 7901;
 
-fn legion_node(id: &str, lines: &[&str], stat: Option<(&str, u32)>) -> LegionNodeDef {
+pub(super) fn legion_node(id: &str, lines: &[&str], stat: Option<(&str, u32)>) -> LegionNodeDef {
     LegionNodeDef {
         id: id.to_owned(),
         name: format!("Conquered {id}"),
@@ -56,6 +56,7 @@ pub(super) fn timeless_data(
             legion_node("add_0", &["+1 to Dexterity"], None),
             legion_node("add_1", &["+9 to Intelligence"], None),
         ],
+        ..LegionData::default()
     };
     bundle.timeless_index = TimelessIndex {
         size: 1,
@@ -78,7 +79,7 @@ pub(super) fn timeless_data(
     }
 }
 
-fn write_table(bundle: &GameDataBundle, name: &str, bytes: &[u8]) -> TestResult {
+pub(super) fn write_table(bundle: &GameDataBundle, name: &str, bytes: &[u8]) -> TestResult {
     let dir = bundle.timeless.dir().ok_or("no timeless directory")?;
     fs::write(dir.join(format!("{name}.bin")), bytes)?;
     Ok(())

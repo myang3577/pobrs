@@ -1,0 +1,326 @@
+//! Reader of the Abyss timeless jewel lookup tables
+//! (`Modules/DataAbyssJewelLookUpTableHelper.lua`).
+//!
+//! Tecrod, Ulaman, Kurgal, and Amanamu (jewel types 7 to 10) group their data by jewel socket.
+//! Zorath (type 11) groups it by passive and also selects one passive in every ascendancy.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+use super::timeless::{LegionData, LegionNodeDef, LegionStat};
+
+/// Jewel type of Zorath, the only Abyss table that groups its data by passive.
+pub const ZORATH: u8 = 11;
+
+/// Lookup table ids from this value on substitute a passive (`data.timelessJewelAdditions`).
+pub const TIMELESS_ADDITIONS: u32 = 337;
+
+/// File name stem of the lookup table of an Abyss jewel type.
+pub(super) fn abyss_table_name(jewel_type: u8) -> Option<&'static str> {
+    Some(match jewel_type {
+        7 => "AbyssTecrod",
+        8 => "AbyssUlaman",
+        9 => "AbyssKurgal",
+        10 => "AbyssAmanamu",
+        ZORATH => "AbyssZorath",
+        _ => return None,
+    })
+}
+
+/// One part of the Abyss modification of a passive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AbyssComponent {
+    /// `1` replaces the passive with a Legion passive, `2` adds the stats of a Legion addition.
+    pub kind: u8,
+    /// Global Legion id of the part.
+    pub id: u32,
+    /// Stored rolls of the stats, in stat index order (the stat with index 1 first).
+    pub rolls: Vec<i32>,
+}
+
+impl AbyssComponent {
+    /// Returns the Legion passive of the part, and whether it replaces the passive
+    /// (`resolveAbyssJewelComponent`).
+    #[must_use]
+    pub fn resolve<'a>(&self, legion: &'a LegionData) -> Option<(&'a LegionNodeDef, bool)> {
+        match self.kind {
+            1 => Some((
+                legion
+                    .nodes
+                    .get(self.id.checked_sub(TIMELESS_ADDITIONS)? as usize)?,
+                true,
+            )),
+            2 => Some((legion.additions.get(self.id as usize)?, false)),
+            _ => None,
+        }
+    }
+
+    /// Returns the stored roll of a stat.
+    #[must_use]
+    pub fn roll(&self, stat: &LegionStat) -> Option<i32> {
+        let position = usize::try_from(stat.index).ok()?.checked_sub(1)?;
+        self.rolls.get(position).copied()
+    }
+
+    /// Returns the roll of a stat as the tree search shows it. A negative roll of a stat with a
+    /// positive range is shown positive in its `reduced` wording (`getAbyssJewelComponentRoll`).
+    #[must_use]
+    pub fn display_roll(&self, stat: &LegionStat) -> Option<i32> {
+        let roll = self.roll(stat)?;
+        Some(if roll < 0 && stat.min >= 0.0 {
+            -roll
+        } else {
+            roll
+        })
+    }
+}
+
+/// Modifications of passives by tree passive id.
+pub type AbyssModifications = BTreeMap<u32, Vec<AbyssComponent>>;
+
+fn byte(data: &[u8], offset: usize) -> Option<usize> {
+    data.get(offset).map(|b| usize::from(*b))
+}
+
+fn u16_at(data: &[u8], offset: usize) -> Option<u32> {
+    let bytes = data.get(offset..offset + 2)?;
+    Some(u32::from(bytes[0]) | (u32::from(bytes[1]) << 8))
+}
+
+/// Offset after a modification: its part count, then per part the kind, the local id, the stat
+/// count, and the two-byte rolls.
+fn skip_modification(data: &[u8], offset: usize) -> Option<usize> {
+    let mut offset = offset + 1;
+    for _ in 0..byte(data, offset - 1)? {
+        offset += 3 + byte(data, offset + 2)? * 2;
+    }
+    (offset <= data.len()).then_some(offset)
+}
+
+/// Offset after a socket record: the passive count, then per passive its id and modification.
+fn skip_socket_record(data: &[u8], offset: usize) -> Option<usize> {
+    let mut offset = offset + 1;
+    for _ in 0..byte(data, offset - 1)? {
+        offset = skip_modification(data, offset + 2)?;
+    }
+    Some(offset)
+}
+
+/// Offset after an ascendancy record: the passive count and the two-byte passive ids.
+fn skip_ascendancy_record(data: &[u8], offset: usize) -> Option<usize> {
+    let end = offset + 1 + byte(data, offset)? * 2;
+    (end <= data.len()).then_some(end)
+}
+
+fn read_modification(
+    data: &[u8],
+    offset: usize,
+    global: &dyn Fn(u32) -> u32,
+) -> Option<(Vec<AbyssComponent>, usize)> {
+    let count = byte(data, offset)?;
+    let mut offset = offset + 1;
+    let mut parts = Vec::with_capacity(count);
+    for _ in 0..count {
+        let header = data.get(offset..offset + 3)?;
+        offset += 3;
+        let rolls = (0..usize::from(header[2]))
+            .map(|position| {
+                let roll = u16_at(data, offset + position * 2)?;
+                i32::try_from(roll).ok().map(|roll| {
+                    if roll >= 0x8000 {
+                        roll - 0x1_0000
+                    } else {
+                        roll
+                    }
+                })
+            })
+            .collect::<Option<Vec<i32>>>()?;
+        offset += rolls.len() * 2;
+        parts.push(AbyssComponent {
+            kind: header[0],
+            id: global(u32::from(header[1])),
+            rolls,
+        });
+    }
+    Some((parts, offset))
+}
+
+/// A parsed Abyss lookup table with the offsets of its blocks.
+#[derive(Debug)]
+pub(super) struct AbyssTable {
+    data: Arc<Vec<u8>>,
+    /// True for the `ABYN` format (grouped by passive), false for `ABYS` (grouped by socket).
+    by_passive: bool,
+    seed_min: u32,
+    seed_max: u32,
+    seed_step: u32,
+    seed_count: usize,
+    /// Offset of the first seed record of each socket or passive.
+    blocks: HashMap<u32, usize>,
+    /// Offset of the first seed record of each ascendancy (Zorath only).
+    ascendancies: Vec<usize>,
+}
+
+impl AbyssTable {
+    /// Parses a table (`parseAbyssJewel`). Returns `None` for a bad header or truncated data.
+    pub(super) fn parse(jewel_type: u8, data: &Arc<Vec<u8>>) -> Option<Self> {
+        let bytes = data.as_slice();
+        let format = bytes.get(0..4)?;
+        let (seed_min, seed_max, seed_step) =
+            (u16_at(bytes, 6)?, u16_at(bytes, 8)?, u16_at(bytes, 10)?);
+        if byte(bytes, 4)? != 1
+            || byte(bytes, 5)? != usize::from(jewel_type)
+            || seed_step == 0
+            || seed_max < seed_min
+        {
+            return None;
+        }
+        let mut table = Self {
+            by_passive: format == b"ABYN",
+            seed_min,
+            seed_max,
+            seed_step,
+            seed_count: ((seed_max - seed_min) / seed_step + 1) as usize,
+            blocks: HashMap::new(),
+            ascendancies: Vec::new(),
+            data: Arc::clone(data),
+        };
+        match format {
+            b"ABYS" => {
+                let count = byte(bytes, 12)?;
+                table.read_blocks(bytes, 14, count, skip_socket_record)?;
+            }
+            b"ABYN" => {
+                let count = u16_at(bytes, 12)? as usize;
+                let offset = table.read_blocks(bytes, 14, count, skip_modification)?;
+                table.read_ascendancies(bytes, offset)?;
+            }
+            _ => return None,
+        }
+        Some(table)
+    }
+
+    /// Reads `count` two-byte block ids at `offset`, then the blocks of seed records. Returns
+    /// the offset after the last block.
+    fn read_blocks(
+        &mut self,
+        data: &[u8],
+        offset: usize,
+        count: usize,
+        skip: fn(&[u8], usize) -> Option<usize>,
+    ) -> Option<usize> {
+        let ids = (0..count)
+            .map(|position| u16_at(data, offset + position * 2))
+            .collect::<Option<Vec<u32>>>()?;
+        let mut offset = offset + count * 2;
+        for id in ids {
+            self.blocks.insert(id, offset);
+            offset = self.skip_seeds(data, offset, skip)?;
+        }
+        Some(offset)
+    }
+
+    fn read_ascendancies(&mut self, data: &[u8], offset: usize) -> Option<()> {
+        if data.get(offset..offset + 4)? != b"ASCS" {
+            return None;
+        }
+        let count = u16_at(data, offset + 4)?;
+        let mut offset = offset + 6;
+        for _ in 0..count {
+            // The ascendancy name comes first. A lookup reads every ascendancy.
+            offset += byte(data, offset)? + 1;
+            self.ascendancies.push(offset);
+            offset = self.skip_seeds(data, offset, skip_ascendancy_record)?;
+        }
+        Some(())
+    }
+
+    fn skip_seeds(
+        &self,
+        data: &[u8],
+        offset: usize,
+        skip: fn(&[u8], usize) -> Option<usize>,
+    ) -> Option<usize> {
+        (0..self.seed_count).try_fold(offset, |offset, _| skip(data, offset))
+    }
+
+    /// Lowest seed, highest seed, and the step between seeds.
+    pub(super) fn seed_range(&self) -> (u32, u32, u32) {
+        (self.seed_min, self.seed_max, self.seed_step)
+    }
+
+    fn seed_index(&self, seed: u32) -> Option<usize> {
+        let offset = seed.checked_sub(self.seed_min)?;
+        (seed <= self.seed_max && offset % self.seed_step == 0)
+            .then(|| (offset / self.seed_step) as usize)
+    }
+
+    /// Offset of the record of a seed in the block at `start`.
+    fn record(
+        &self,
+        start: usize,
+        seed_index: usize,
+        skip: fn(&[u8], usize) -> Option<usize>,
+    ) -> Option<usize> {
+        (0..seed_index).try_fold(start, |offset, _| skip(&self.data, offset))
+    }
+
+    /// Modifications that a socketed Tecrod, Ulaman, Kurgal, or Amanamu jewel makes.
+    pub(super) fn socket(
+        &self,
+        seed: u32,
+        socket: u32,
+        global: &dyn Fn(u32) -> u32,
+    ) -> Option<AbyssModifications> {
+        if self.by_passive {
+            return None;
+        }
+        let start = *self.blocks.get(&socket)?;
+        let mut offset = self.record(start, self.seed_index(seed)?, skip_socket_record)?;
+        let data = self.data.as_slice();
+        let mut result = AbyssModifications::new();
+        offset += 1;
+        for _ in 0..byte(data, offset - 1)? {
+            let node = u16_at(data, offset)?;
+            let (parts, next) = read_modification(data, offset + 2, global)?;
+            result.insert(node, parts);
+            offset = next;
+        }
+        Some(result)
+    }
+
+    /// Modification of one passive by a Zorath jewel (`readNode`). Empty when the passive or the
+    /// seed has none.
+    pub(super) fn passive(
+        &self,
+        seed: u32,
+        node: u32,
+        global: &dyn Fn(u32) -> u32,
+    ) -> Vec<AbyssComponent> {
+        let read = || {
+            if !self.by_passive {
+                return None;
+            }
+            let start = *self.blocks.get(&node)?;
+            let offset = self.record(start, self.seed_index(seed)?, skip_modification)?;
+            read_modification(&self.data, offset, global).map(|(parts, _)| parts)
+        };
+        read().unwrap_or_default()
+    }
+
+    /// The passives that a Zorath seed selects in every ascendancy.
+    pub(super) fn ascendancy_passives(&self, seed: u32) -> Vec<u32> {
+        let Some(seed_index) = self.seed_index(seed).filter(|_| self.by_passive) else {
+            return Vec::new();
+        };
+        let data = self.data.as_slice();
+        self.ascendancies
+            .iter()
+            .filter_map(|start| self.record(*start, seed_index, skip_ascendancy_record))
+            .flat_map(|offset| {
+                let count = byte(data, offset).unwrap_or_default();
+                (0..count).filter_map(move |position| u16_at(data, offset + 1 + position * 2))
+            })
+            .collect()
+    }
+}

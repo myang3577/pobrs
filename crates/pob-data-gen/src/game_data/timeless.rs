@@ -1,6 +1,8 @@
 //! Legion (timeless jewel) passive tables from `Data/TimelessJewelData` and the node index of the
 //! lookup tables.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// Value range of one stat of a Legion passive (`stats[key]` in `LegionPassives.lua`).
@@ -50,9 +52,33 @@ pub struct LegionData {
     /// Additional stats that a jewel gives to a passive.
     #[serde(default)]
     pub additions: Vec<LegionNodeDef>,
+    /// Display names of the Abyss notable additions by their first stat id
+    /// (`AbyssNotableNames.lua`). Only `PoE` 1 has them.
+    #[serde(default)]
+    pub abyss_notable_names: BTreeMap<String, String>,
 }
 
 impl LegionData {
+    /// Gives names to the Abyss notable additions, which the game only calls `Notable N`. The
+    /// name comes from the first stat, else the first stat line (`PassiveTree.lua:771-777`).
+    #[must_use]
+    pub fn with_abyss_notable_names(mut self) -> Self {
+        for addition in &mut self.additions {
+            if !is_numbered_abyss_notable(addition) {
+                continue;
+            }
+            let name = addition
+                .sorted_stats
+                .first()
+                .and_then(|stat| self.abyss_notable_names.get(stat))
+                .or_else(|| addition.stat_lines.first());
+            if let Some(name) = name {
+                addition.name.clone_from(name);
+            }
+        }
+        self
+    }
+
     /// Returns the substitute passive with the given id.
     #[must_use]
     pub fn node_by_id(&self, id: &str) -> Option<&LegionNodeDef> {
@@ -83,7 +109,7 @@ pub struct TimelessIndex {
     /// All indexed passives.
     #[serde(default)]
     pub nodes: Vec<TimelessNodeIndex>,
-    /// For the jewel types 1 to 6, pairs of local and global substitute ids.
+    /// For the jewel types 1 to 11, pairs of local and global substitute ids.
     #[serde(default)]
     pub local_to_global: Vec<Vec<[u32; 2]>>,
 }
@@ -104,4 +130,18 @@ impl TimelessIndex {
             .and_then(|pairs| pairs.iter().find(|pair| pair[0] == local))
             .map_or(local, |pair| pair[1])
     }
+}
+
+/// True for an addition with an `abyss_<kind>_notable_<n>` id and a `Notable <n>` name.
+fn is_numbered_abyss_notable(def: &LegionNodeDef) -> bool {
+    let numbered = |text: &str, prefix: &str| {
+        text.strip_prefix(prefix)
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let id_number = def
+        .id
+        .strip_prefix("abyss_")
+        .and_then(|rest| rest.rsplit_once("_notable_"))
+        .is_some_and(|(kind, n)| !kind.is_empty() && numbered(n, ""));
+    id_number && numbered(&def.name, "Notable ")
 }

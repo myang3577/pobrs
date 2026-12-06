@@ -1,9 +1,9 @@
 //! Links between the nodes of cluster jewel subgraphs (`PassiveSpec.lua:BuildSubgraph`).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use pob_core::mod_db::Mod;
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
 use super::sockets::{ExpansionSocket, expansion_socket, is_child_expansion_socket};
 use super::{ClusterSpec, Placement, equipped_cluster_specs, place, subgraph_ids};
@@ -28,6 +28,60 @@ pub(in crate::calc) fn subgraph_neighbors(
     tree_edges
         .chain(links.get(&id).into_iter().flatten().copied())
         .collect()
+}
+
+/// Node id of the start of a class.
+pub(in crate::calc) fn class_start_id(tree: &PassiveTreeData, class: &TreeClass) -> Option<u32> {
+    class.start_node.or_else(|| {
+        tree.nodes
+            .iter()
+            .find(|n| n.class_start_index == Some(class.id))
+            .map(|n| n.id)
+    })
+}
+
+/// Shortest path of allocated nodes from `root` to the class start (`GetShortestPathToClassStart`
+/// in `PassiveSpec.lua`). The path starts with `root` and ends with the node next to the start.
+/// It is `None` when `root` is not allocated or no allocated path exists.
+pub(in crate::calc) fn path_to_class_start(
+    tree: &PassiveTreeData,
+    links: &SubgraphLinks,
+    alloc: &HashSet<u32>,
+    start_id: u32,
+    root_id: u32,
+) -> Option<Vec<u32>> {
+    if !alloc.contains(&root_id) {
+        return None;
+    }
+    let kind_of = |id: u32| tree.node(id).map(|node| node.kind);
+    let mut parents = HashMap::from([(root_id, root_id)]);
+    let mut queue = VecDeque::from([root_id]);
+    while let Some(id) = queue.pop_front() {
+        for neighbor in subgraph_neighbors(tree, links, id) {
+            if neighbor == start_id {
+                let mut path = vec![id];
+                let mut current = id;
+                while current != root_id {
+                    current = *parents.get(&current)?;
+                    path.push(current);
+                }
+                path.reverse();
+                return Some(path);
+            }
+            if alloc.contains(&neighbor)
+                && kind_of(id) != Some(NodeKind::Mastery)
+                && !matches!(
+                    kind_of(neighbor),
+                    Some(NodeKind::ClassStart | NodeKind::AscendancyStart)
+                )
+                && !parents.contains_key(&neighbor)
+            {
+                parents.insert(neighbor, id);
+                queue.push_back(neighbor);
+            }
+        }
+    }
+    None
 }
 
 pub(super) fn link(links: &mut SubgraphLinks, a: u32, b: u32) {

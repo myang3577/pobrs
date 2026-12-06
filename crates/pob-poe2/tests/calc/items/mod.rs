@@ -9,5 +9,6 @@ pub(crate) mod offhand_conditions;
 pub(crate) mod radius_jewels;
 pub(crate) mod rune_eligibility;
 pub(crate) mod socketed_jewels;
+pub(crate) mod timeless_jewels;
 pub(crate) mod tree_annotations;
 pub(crate) mod unique_items_and_weapons;

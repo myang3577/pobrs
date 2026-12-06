@@ -34,6 +34,7 @@ mod calc {
     mod jewels {
         mod radius_effects;
         mod radius_jewels;
+        mod timeless_abyss_jewels;
         mod timeless_jewels;
         mod tree_annotations;
     }

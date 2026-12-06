@@ -539,9 +539,11 @@ file:write(',\n"item_affixes":', affixes_json)
 if clusters_json then
 	file:write(',\n"cluster_jewels":', clusters_json)
 end
-if game == "poe1" then
-	local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array)
-	file:write(',\n"legion":', legion_json, ',\n"timeless_index":', index_json)
+-- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.
+local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array, game == "poe1")
+file:write(',\n"legion":', legion_json)
+if index_json then
+	file:write(',\n"timeless_index":', index_json)
 end
 file:write("\n}\n")
 file:close()

@@ -1,4 +1,4 @@
-//! Radius jewels, conquered keystones, and corrupted gem conditions.
+//! Radius jewels and corrupted gem conditions.
 
 use serde_json::{Value, json};
 
@@ -77,28 +77,6 @@ fn variable_ring_has_an_inner_radius() -> Result<(), String> {
     Ok(())
 }
 
-const CONQUEST: &str = "Glorifying the defilement of 1000 souls in tribute to Amanamu\nPassives in radius are Conquered by the Abyssals";
-
-#[test]
-fn abyss_conquest_replaces_keystones() -> Result<(), String> {
-    let nodes = [(3, "Some Keystone", "keystone", "+10 to Strength", 100.0)];
-    assert_eq!(strength(&nodes, "", "Small")?, 17.0);
-    assert_eq!(strength(&nodes, CONQUEST, "Small")?, 7.0);
-    Ok(())
-}
-
-const KALGUUR: &str = "Remembrancing 1765 songworthy deeds by the line of Vorana\nPassives in radius are Conquered by the Kalguur";
-
-#[test]
-fn kalguur_conquest_replaces_only_keystones() -> Result<(), String> {
-    let keystone = [(3, "Some Keystone", "keystone", "+10 to Strength", 100.0)];
-    let plain = [(3, "Plain", "normal", "+10 to Strength", 100.0)];
-    assert_eq!(strength(&keystone, KALGUUR, "Small")?, 7.0);
-    // Unlike the abyss, the Kalguur leave small nodes alone (`PassiveSpec.lua:1706-1713`).
-    assert_eq!(strength(&plain, KALGUUR, "Small")?, 17.0);
-    Ok(())
-}
-
 #[test]
 fn maximum_life_is_one_overrides_life() {
     use pob_core::mod_db::ModType;
@@ -108,16 +86,6 @@ fn maximum_life_is_one_overrides_life() {
     assert!(result.is_complete());
     assert_eq!(result.mods[0].name, "Life");
     assert_eq!(result.mods[0].mod_type, ModType::Override);
-}
-
-#[test]
-fn abyss_conquest_tests_the_node_name_for_attributes() -> Result<(), String> {
-    let named = [(3, "Strength", "normal", "+10 to Strength", 100.0)];
-    let other = [(3, "Plain", "normal", "+10 to Strength", 100.0)];
-    // Attribute nodes keep their stats and gain `+3 to Tribute`. Others are replaced.
-    assert_eq!(strength(&named, CONQUEST, "Small")?, 17.0);
-    assert_eq!(strength(&other, CONQUEST, "Small")?, 7.0);
-    Ok(())
 }
 
 fn corrupted_hit(boost: &Value, gem_attrs: &str) -> Result<f64, String> {

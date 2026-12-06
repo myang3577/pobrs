@@ -185,7 +185,7 @@ pub(super) fn build_env(
             .push("class not found in the passive tree".to_owned());
     }
     seed_base(&mut env, class, constants);
-    tree::apply_tree(&mut env, doc, tree_data);
+    tree::apply_tree(&mut env, doc, tree_data, data);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
@@ -359,7 +359,7 @@ pub(super) fn active_item_set(doc: &BuildDocument) -> Option<&ItemSet> {
         .or_else(|| doc.item_sets.first())
 }
 
-fn active_config(doc: &BuildDocument) -> Option<&ConfigSet> {
+pub(super) fn active_config(doc: &BuildDocument) -> Option<&ConfigSet> {
     doc.config_sets
         .iter()
         .find(|set| set.id == doc.active_config_set)
