@@ -516,11 +516,15 @@ fn apply_mod_body(
         return;
     }
     let lower = body.to_lowercase();
-    for mut m in result.mods {
-        if let ModValue::Number(value) = &mut m.value
-            && (scale - 1.0).abs() > f64::EPSILON
+    for m in result.mods {
+        // Upstream keeps the original modifier and adds a second one scaled by the effect
+        // (`Item.lua:2831`). `PercentStat` rounds each of them up separately.
+        let mut extra = m.clone();
+        if let ModValue::Number(value) = &mut extra.value
+            && scale.abs() > f64::EPSILON
         {
             *value = ((*value * scale * 100.0 + 0.5).floor() / 100.0).trunc();
+            route_weapon_or_global(env, ctx, extra, locals, &lower);
         }
         route_weapon_or_global(env, ctx, m, locals, &lower);
     }

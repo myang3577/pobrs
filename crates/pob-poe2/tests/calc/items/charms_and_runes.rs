@@ -181,33 +181,70 @@ fn unknown_rune_lines_ignore_typed_effect() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn percent_of_stat_rune_lines_keep_their_percentage() -> Result<(), String> {
+/// Stun threshold and energy shield of a wand with a test stone rune that grants `percent` of
+/// maximum energy shield as stun threshold, and `es` flat energy shield. `socketed` sockets the
+/// rune and applies the 200% effect.
+fn stone_threshold(percent: u32, es: u32, socketed: bool) -> Result<(f64, f64), String> {
+    let line =
+        format!("Gain additional Stun Threshold equal to {percent}% of maximum Energy Shield");
     let stone = json!({
         "name": "Test Stone Rune",
-        "slots": [{ "slot": "wand", "kind": "Rune", "bonded": [], "lines": [
-            "Gain additional Stun Threshold equal to 10% of maximum Energy Shield"
-        ] }]
+        "slots": [{ "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
     });
-    let threshold = |rune_lines: &str, runes: &str, effect: &str| -> Result<(f64, f64), String> {
-        let item = wand_text(
-            runes,
-            &format!("{rune_lines}+100 to maximum Energy Shield\n"),
-        );
-        let item = item.replace("100% increased effect of Socketed Runes", effect);
-        let out = eval_wand_with(&item, std::slice::from_ref(&stone))?;
-        Ok((num(&out, "StunThreshold")?, num(&out, "EnergyShield")?))
+    let (rune_lines, runes) = if socketed {
+        (
+            format!("{{enchant}}{{rune}}{line}\n"),
+            "Rune: Test Stone Rune\n",
+        )
+    } else {
+        (String::new(), "")
     };
-    let (without, _) = threshold("", "", "200% increased effect of Socketed Runes")?;
-    let line =
-        "{enchant}{rune}Gain additional Stun Threshold equal to 10% of maximum Energy Shield\n";
-    let (with, energy_shield) = threshold(
-        line,
-        "Rune: Test Stone Rune\n",
+    let item = wand_text(
+        runes,
+        &format!("{rune_lines}+{es} to maximum Energy Shield\n"),
+    )
+    .replace(
+        "100% increased effect of Socketed Runes",
         "200% increased effect of Socketed Runes",
-    )?;
-    // The 200% effect scales the mod value of one to three.
+    );
+    let out = eval_wand_with(&item, std::slice::from_ref(&stone))?;
+    Ok((num(&out, "StunThreshold")?, num(&out, "EnergyShield")?))
+}
+
+#[test]
+fn percent_of_stat_rune_lines_keep_their_percentage() -> Result<(), String> {
+    let (without, _) = stone_threshold(10, 100, false)?;
+    let (with, energy_shield) = stone_threshold(10, 100, true)?;
+    // The 200% effect adds a second modifier of three times the value of one.
     assert!(energy_shield > 0.0);
     assert!(((with - without) / energy_shield - 0.3).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn percent_of_stat_rune_modifiers_round_up_separately() -> Result<(), String> {
+    let (without, _) = stone_threshold(12, 111, false)?;
+    let (with, energy_shield) = stone_threshold(12, 111, true)?;
+    // The base (12%) and scaled (24%) modifiers each round up: 14 + 27, not one 36% modifier.
+    let expected = (energy_shield * 0.12).ceil() + (energy_shield * 0.24).ceil();
+    assert_eq!(with - without, expected);
+    assert_ne!(expected, (energy_shield * 0.36).ceil());
+    Ok(())
+}
+
+#[test]
+fn consumable_mana_regeneration_applies_to_rage_regeneration() -> Result<(), String> {
+    let bases = json!([belt(), silver_charm(), life_flask()]);
+    let config = r#"<Input name="customMods" string="Increases and Reductions to Mana Regeneration Rate also apply to Rage Regeneration Rate"/>"#;
+    let rage_regen = |active| -> Result<f64, String> {
+        let items = charm_items(active, "20% increased Mana Regeneration Rate");
+        num(
+            &eval_build(&json!([]), &bases, &items, "", config)?,
+            "RageRegenInc",
+        )
+    };
+    // `CalcPerform.lua:2026` copies the increases after the consumable buffs (`:1858`).
+    assert_eq!(rage_regen(true)?, 20.0);
+    assert_eq!(rage_regen(false)?, 0.0);
     Ok(())
 }
