@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{Mod, ModType, ModValue, StoreState};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
@@ -11,7 +11,7 @@ use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_with;
-use crate::item::ParseOptions;
+use crate::item::ParsedItem;
 
 /// One radius function of a jewel socketed in the tree.
 struct Entry {
@@ -31,20 +31,18 @@ pub(in crate::calc::setup) struct RadiusJewels {
 }
 
 impl RadiusJewels {
-    /// Collects the radius functions of the jewels socketed in allocated jewel sockets.
+    /// Collects the radius functions of `jewels`, the jewels in allocated tree sockets with the
+    /// node id of the socket.
     pub(in crate::calc::setup) fn collect(
-        doc: &BuildDocument,
+        jewels: &[(u32, &ParsedItem)],
         spec: &TreeSpec,
         tree: &PassiveTreeData,
-        options: &ParseOptions,
-        ignore_jewel_limits: bool,
         granted_nodes: &[&TreeNode],
     ) -> Self {
         let mut geometry = None;
         let mut entries = Vec::new();
-        let jewels = gear::socketed_jewels(doc, spec, options, ignore_jewel_limits);
         let granted = granted_lines(tree, spec, granted_nodes);
-        for (socket, parsed) in &jewels {
+        for &(socket, parsed) in jewels {
             let lines = gear::active_item_lines(parsed);
             let funcs = parse_lines(&lines);
             if let Some(ring) = parsed
@@ -54,7 +52,7 @@ impl RadiusJewels {
                 .and_then(|label| jewel_ring(label, &lines))
             {
                 let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
-                let nodes = geometry.nodes_in_radius(tree, *socket, ring);
+                let nodes = geometry.nodes_in_radius(tree, socket, ring);
                 entries.extend(funcs.into_iter().map(|func| Entry {
                     func,
                     source: format!("Tree:{socket}"),
@@ -69,7 +67,7 @@ impl RadiusJewels {
             for (label, func) in &granted {
                 let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
                 let nodes = jewel_ring(label, &[])
-                    .map_or_default(|ring| geometry.nodes_in_radius(tree, *socket, ring));
+                    .map_or_default(|ring| geometry.nodes_in_radius(tree, socket, ring));
                 entries.push(Entry {
                     func: func.clone(),
                     source: format!("Tree:{socket}"),

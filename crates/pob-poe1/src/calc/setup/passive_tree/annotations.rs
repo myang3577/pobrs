@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::BuildDocument;
 use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -13,7 +13,7 @@ use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
 use crate::calc::config::Config;
 use crate::calc::{cluster, gear};
-use crate::item::ParseOptions;
+use crate::item::{ParseOptions, ParsedItem};
 
 /// Returns the annotations of the active passive tree of a `PoE` 1 build.
 ///
@@ -48,30 +48,24 @@ pub fn passive_tree_annotations(
             })
             .collect()
     });
-    let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
+    let jewels = gear::jewels_from_entries(&items);
+    let conquests = Conquests::collect(&jewels, tree);
     PassiveTreeAnnotations {
         anointed_nodes,
         timeless_nodes: conquests.annotations(data, tree, spec),
-        jewel_radii: jewel_radii(doc, spec, tree, &options, ignore_jewel_limits),
+        jewel_radii: jewel_radii(&jewels, tree),
     }
 }
 
-/// Radius rings of the jewels in allocated sockets that have a radius, in socket order.
-fn jewel_radii(
-    doc: &BuildDocument,
-    spec: &TreeSpec,
-    tree: &PassiveTreeData,
-    options: &ParseOptions,
-    ignore_jewel_limits: bool,
-) -> Vec<JewelRadiusHighlight> {
+/// Radius rings of the `jewels` in allocated sockets that have a radius. The jewels come in
+/// socket order.
+fn jewel_radii(jewels: &[(u32, &ParsedItem)], tree: &PassiveTreeData) -> Vec<JewelRadiusHighlight> {
     let geometry = TreeGeometry::new(tree);
-    let mut jewels = gear::socketed_jewels(doc, spec, options, ignore_jewel_limits);
-    jewels.sort_by_key(|(socket, _)| *socket);
     jewels
-        .into_iter()
+        .iter()
         .filter(|(socket, _)| geometry.has_radius(*socket))
-        .filter_map(|(socket, parsed)| {
-            let lines = gear::active_item_lines(&parsed);
+        .filter_map(|&(socket, parsed)| {
+            let lines = gear::active_item_lines(parsed);
             let ring = jewel_ring(parsed.jewel_radius_label.as_deref()?, &lines)?;
             let mut affected_nodes: Vec<u32> = geometry
                 .nodes_in_radius(tree, socket, ring)
@@ -80,7 +74,7 @@ fn jewel_radii(
             affected_nodes.sort_unstable();
             Some(JewelRadiusHighlight {
                 socket_id: socket,
-                item_name: parsed.name,
+                item_name: parsed.name.clone(),
                 inner_radius: ring.0,
                 outer_radius: ring.1,
                 affected_nodes,

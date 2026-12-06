@@ -71,7 +71,7 @@ pub fn parse_keystone(name: &str) -> Option<ParseResult> {
         .find(|(keystone, _)| keystone.eq_ignore_ascii_case(name))?;
     let mut result = ParseResult::default();
     for line in *lines {
-        let parsed = parse_mod(line);
+        let parsed = parse_line(line);
         result.mods.extend(parsed.mods);
         result.unparsed_remainder = match (result.unparsed_remainder, parsed.unparsed_remainder) {
             (Some(a), Some(b)) => Some(format!("{a}; {b}")),
