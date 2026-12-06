@@ -173,6 +173,7 @@ fn minion_summary(
         gem: None,
         default_level: 1,
         group_gems: granted.group_gems,
+        summon_types: Some(&setup.types),
     };
     let (mut summary, _) = evaluate_skill(
         &actor.env,
@@ -216,6 +217,7 @@ fn granted_skills<'a>(
                 gem: None,
                 group_gems,
                 default_level: level,
+                summon_types: None,
             },
             support_gem,
         })

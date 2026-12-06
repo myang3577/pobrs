@@ -99,7 +99,7 @@ pub(super) fn add_config_mods(env: &mut Env) {
 }
 
 struct Charges<'a> {
-    env: &'a Env,
+    env: &'a Env<'a>,
     cfg: EvalConfig,
 }
 

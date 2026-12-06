@@ -35,7 +35,7 @@ fn minion_data(increased_damage: f64) -> Value {
     let zap = skill_def(
         "TestZap",
         Some(1.0),
-        &["Attack", "Lightning"],
+        &["Attack", "Melee", "Lightning"],
         &["attack", "hit"],
         &json!([]),
     );
@@ -50,7 +50,7 @@ fn minion_data(increased_damage: f64) -> Value {
         "skills": [fire_spell("CastTest", 10.0, 10.0), support, summon, zap],
         "gems": gems,
         "minions": { "TestZapper": {
-            "name": "Test Zapper", "life": 1.0, "damage": 1.0, "damage_spread": 0.5,
+            "name": "Test Zapper", "life": 1.0, "damage": 2.0, "damage_spread": 0.5,
             "attack_time": 1.0, "base_damage_ignores_attack_speed": true,
             "skill_list": ["TestZap"]
         } }
@@ -136,11 +136,15 @@ fn support_granted_minion_scales_with_count_and_deduplicates_multi_active_groups
     Ok(())
 }
 
+const SUMMON_GROUP: &str = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true">
+    <Gem nameSpec="CastTest" skillId="CastTest" level="1" enabled="true"/>
+    <Gem nameSpec="SupportLivingTest" skillId="SupportLivingTest" level="1" enabled="true"/>
+</Skill>"#;
+
 #[test]
-fn linked_supports_global_minion_buffs_and_minion_cull_apply_to_full_dps() -> Result<(), String> {
+fn minion_support_exclusions_use_the_summoning_skill_types() -> Result<(), String> {
     let mut data = minion_data(0.0);
-    // Support targeting only the minion's `Attack` + `Lightning` skill (`TestZap`), not `CastTest`.
-    let mut attack_sup = skill_with_stat_map(
+    let mut compatible = skill_with_stat_map(
         "SupportMinionAttackBoost",
         None,
         &[],
@@ -154,59 +158,80 @@ fn linked_supports_global_minion_buffs_and_minion_cull_apply_to_full_dps() -> Re
             "cull_pct": crate::common::map_entry("CullPercent", "OVERRIDE", None, 0)
         }),
     );
-    attack_sup["is_support"] = json!(true);
-    attack_sup["require_skill_types"] = json!(["Attack"]);
-    // Global buff skill granting a `MinionModifier` (like Sacrifice's
-    // `sacrifice_minion_life_granted_+%`).
+    compatible["is_support"] = json!(true);
+    compatible["require_skill_types"] = json!(["Attack", "Melee", "AND"]);
+    let mut clash = compatible.clone();
+    clash["id"] = json!("SupportClashPlayer");
+    clash["exclude_skill_types"] = json!(["Minion", "UsedByTotem", "SummonsTotem"]);
+    let skills = data["skills"].as_array_mut().ok_or("expected skills")?;
+    skills.extend([compatible, clash]);
+
+    let spell_dps = full_dps(false, 0.0)?;
+    let plain_minion = full_dps(true, 0.0)? - spell_dps;
+    let with_support = |support: &str| {
+        let gem = format!(r#"<Gem skillId="{support}" level="1" enabled="true"/>"#);
+        let slots = SUMMON_GROUP.replace("</Skill>", &format!("{gem}</Skill>"));
+        num(&eval_build_with_data(&data, "", &slots, "")?, "FullDPS")
+    };
+
+    assert!((with_support("SupportClashPlayer")? - (spell_dps + plain_minion)).abs() < 1e-6);
+    let expected = (spell_dps + plain_minion * 2.0) / 0.8;
+    assert!((with_support("SupportMinionAttackBoost")? - expected).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn ally_aura_uses_the_players_intelligence() -> Result<(), String> {
+    let config = r#"<Input name="customMods" string="+285 to Intelligence&#10;Allies in your Presence deal 10% increased Damage per 100 Intelligence"/>"#;
+    let out = eval_build_with_data(&minion_data(0.0), "", SUMMON_GROUP, config)?;
+    assert_eq!(num(&out, "Int")?, 300.0);
+    let spell_dps = full_dps(false, 0.0)?;
+    let plain_minion = full_dps(true, 0.0)? - spell_dps;
+    let buffed_minion = num(&out, "FullDPS")? - spell_dps;
+    assert!(
+        (buffed_minion - plain_minion * 1.3).abs() < 1e-6,
+        "minion DPS with aura: {buffed_minion}, base: {plain_minion}"
+    );
+    Ok(())
+}
+
+#[test]
+fn buff_effect_scales_global_minion_modifiers() -> Result<(), String> {
+    let mut data = minion_data(0.0);
+    // Sacrifice grants its minion modifiers through a global Buff list entry.
     let mut buff = skill_with_stat_map(
         "MinionBuffTest",
         Some(0.0),
         &["Buff"],
         &[],
-        &json!([{ "key": "buff_minion_dmg", "value": 100.0 }]),
-        &json!({ "buff_minion_dmg": minion_entry("Damage", "INC") }),
+        &json!([
+            { "key": "buff_minion_dmg", "value": 100.0 },
+            { "key": "buff_effect", "value": 50.0 }
+        ]),
+        &json!({
+            "buff_minion_dmg": minion_entry("Damage", "INC"),
+            "buff_effect": crate::common::map_entry("BuffEffect", "INC", None, 0)
+        }),
     );
     buff["stat_sets"][0]["stat_map"]["buff_minion_dmg"]["mods"][0]["tags"] =
         json!([{ "type": "GlobalEffect", "effectType": "Buff" }]);
-    if let Some(skills) = data["skills"].as_array_mut() {
-        skills.push(attack_sup);
-        skills.push(buff);
-    }
+    data["skills"]
+        .as_array_mut()
+        .ok_or("expected skills")?
+        .push(buff);
 
+    let buffed_slots = format!(
+        r#"{SUMMON_GROUP}<Skill enabled="true">
+            <Gem nameSpec="MinionBuffTest" skillId="MinionBuffTest" level="1" enabled="true"/>
+        </Skill>"#
+    );
     let spell_dps = full_dps(false, 0.0)?;
     let plain_minion = full_dps(true, 0.0)? - spell_dps;
-
-    // Adding the `Attack` support doubles minion hits and merges its 20% cull (1.25x FullDPS).
-    let supported_slots = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true">
-        <Gem nameSpec="CastTest" skillId="CastTest" level="1" enabled="true"/>
-        <Gem nameSpec="SupportLivingTest" skillId="SupportLivingTest" level="1" enabled="true"/>
-        <Gem nameSpec="SupportMinionAttackBoost" skillId="SupportMinionAttackBoost" level="1" enabled="true"/>
-    </Skill>"#;
-    let supported_full = num(
-        &eval_build_with_data(&data, "", supported_slots, "")?,
-        "FullDPS",
-    )?;
-    let expected_supported = (spell_dps + plain_minion * 2.0) * (1.0 / 0.8);
+    let out = eval_build_with_data(&data, "", &buffed_slots, "")?;
+    let buffed_minion = num(&out, "FullDPS")? - spell_dps;
     assert!(
-        (supported_full - expected_supported).abs() < 1e-6,
-        "{supported_full} {expected_supported}"
-    );
-
-    // Adding the global `MinionModifier` buff doubles the minion's damage across socket groups.
-    let buffed_slots = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true">
-        <Gem nameSpec="CastTest" skillId="CastTest" level="1" enabled="true"/>
-        <Gem nameSpec="SupportLivingTest" skillId="SupportLivingTest" level="1" enabled="true"/>
-    </Skill>
-    <Skill mainActiveSkill="1" enabled="true">
-        <Gem nameSpec="MinionBuffTest" skillId="MinionBuffTest" level="1" enabled="true"/>
-    </Skill>"#;
-    let buffed_minion = num(
-        &eval_build_with_data(&data, "", buffed_slots, "")?,
-        "FullDPS",
-    )? - spell_dps;
-    assert!(
-        (buffed_minion - plain_minion * 2.0).abs() < 1e-6,
-        "{buffed_minion} {plain_minion}"
+        (buffed_minion - plain_minion * 2.5).abs() < 1e-6,
+        "minion DPS with buff: {buffed_minion}, base: {plain_minion}"
     );
     Ok(())
 }

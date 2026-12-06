@@ -53,9 +53,9 @@ pub(super) struct GemRequirement {
 
 /// The state that the calculation steps share.
 #[derive(Debug, Default)]
-pub(super) struct Env {
+pub(super) struct Env<'a> {
     /// Player modifiers.
-    pub db: ModDB<'static>,
+    pub db: ModDB<'a>,
     /// Enemy modifiers (`enemyDB` upstream).
     pub enemy_db: ModDB<'static>,
     /// Character level, clamped to `1..=100`.
@@ -96,7 +96,7 @@ pub(super) struct Env {
     pub(super) game_constants: BTreeMap<String, f64>,
 }
 
-impl Env {
+impl Env<'_> {
     /// Returns a child `ModDB` that resolves `actor = "enemy"` against `self.enemy_db`.
     pub(super) fn with_enemy(&self) -> ModDB<'_> {
         let mut db = ModDB::with_parent(&self.db);
@@ -149,7 +149,7 @@ pub(super) fn build_env(
     tree_data: &PassiveTreeData,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
-) -> Env {
+) -> Env<'static> {
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
     let config_set = active_config(doc);
     let view = ConfigView::new(config_set);

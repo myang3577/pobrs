@@ -44,7 +44,7 @@ use super::skill::{self, MainSkill, SkillSetup};
 const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
 
 fn prepare_skill_setup<'a>(
-    env: &'a Env,
+    env: &'a Env<'a>,
     main: &MainSkill<'_>,
     main_weapon: &Weapon,
     group_slot: Option<&str>,

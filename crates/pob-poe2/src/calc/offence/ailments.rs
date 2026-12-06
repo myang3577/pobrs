@@ -71,7 +71,7 @@ pub(super) struct DamagingAilmentOut {
 
 #[derive(Clone, Copy)]
 pub(super) struct AilmentEnv<'a> {
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     pub db: &'a dyn ModStore,
     pub enemy: &'a Enemy<'a>,
     pub enemy_threshold: f64,

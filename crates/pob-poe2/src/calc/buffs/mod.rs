@@ -210,8 +210,8 @@ pub(super) fn build_skill_for_group(
 /// The environment that applies a buff, and the one whose gear sets the level of the skill.
 #[derive(Clone, Copy)]
 struct BuffEnvs<'a> {
-    apply: &'a Env,
-    level: &'a Env,
+    apply: &'a Env<'a>,
+    level: &'a Env<'a>,
 }
 
 fn build_skill_in_envs(
@@ -239,6 +239,7 @@ fn build_skill_in_envs(
         skill::BuildOptions {
             collect_globals,
             include_alt_quality: env.gemling_quality(),
+            summon_types: None,
         },
     );
     setup.apply_scalars(&env.db);

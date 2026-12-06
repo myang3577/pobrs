@@ -39,6 +39,8 @@ pub(super) struct MainSkill<'a> {
     pub default_level: u32,
     /// Gems of the socket group, which can link supports. Empty for the default attack.
     pub group_gems: &'a [GemSpec],
+    /// Types of the summoning skill when this skill belongs to a minion.
+    pub summon_types: Option<&'a BTreeSet<String>>,
 }
 
 impl MainSkill<'_> {
@@ -139,6 +141,7 @@ pub(super) fn default_attack<'a>(
         gem: None,
         default_level,
         group_gems: &[],
+        summon_types: None,
     })
 }
 
@@ -252,6 +255,7 @@ pub(super) fn group_active_skills<'a>(
                 gem: Some(gem),
                 default_level: 1,
                 group_gems: &group.gems,
+                summon_types: None,
             })
         })
 }
@@ -329,16 +333,18 @@ struct EntryMergeCtx<'a> {
     base: f64,
     types: &'a BTreeSet<String>,
     constants: Option<&'a GameConstantsBundle>,
-    options: BuildOptions,
+    options: BuildOptions<'a>,
 }
 
 /// Switches of a skill build.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::calc) struct BuildOptions {
+pub(in crate::calc) struct BuildOptions<'a> {
     /// Collect the global stat mods of the entries.
     pub collect_globals: bool,
     /// Apply the alternate quality stats (`GemlingQuality`).
     pub include_alt_quality: bool,
+    /// Types that govern support compatibility for a minion's skill.
+    pub summon_types: Option<&'a BTreeSet<String>>,
 }
 
 fn merge_entry_stat_sets(
@@ -430,7 +436,7 @@ pub(super) fn build_skill(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     env_level_bonus: f64,
-    options: BuildOptions,
+    options: BuildOptions<'_>,
 ) -> SkillSetup {
     let active_set_idx = selected_stat_set_index(skill, gem);
     let mut setup = SkillSetup {
@@ -450,7 +456,11 @@ pub(super) fn build_skill(
                 .copied()
         })
         .unwrap_or(1.0);
-    let linked = link_supports(group_gems, data, &mut setup.types);
+    let linked = if let Some(types) = options.summon_types {
+        supports::link_minion_supports(group_gems, data, types, &mut setup.types)
+    } else {
+        link_supports(group_gems, data, &mut setup.types)
+    };
     for (support, _) in &linked {
         setup.supports.push(support.name.clone());
     }
@@ -529,6 +539,7 @@ pub(super) fn build(
         BuildOptions {
             collect_globals: false,
             include_alt_quality,
+            summon_types: main.summon_types,
         },
     )
 }

@@ -15,7 +15,7 @@ const LEECH_RATE_BASE: f64 = 0.02;
 
 /// Inputs of the hit stats of one skill.
 pub(super) struct HitStatsInput<'a> {
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     pub db: &'a dyn ModStore,
     pub setup: &'a SkillSetup,
     pub passes: &'a [HandResult],

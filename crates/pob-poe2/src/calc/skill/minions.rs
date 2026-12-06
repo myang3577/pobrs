@@ -35,10 +35,15 @@ pub(in crate::calc) fn minion_level(
     level.unwrap_or(1.0).clamp(1.0, 100.0) as u32
 }
 
-/// Decodes one `MinionModifier` list entry into the modifier it gives for `minion_id`
-/// (`CalcPerform.lua:1162-1165`).
-fn list_entry_mod(value: &ModValue, minion_id: &str) -> Option<Mod> {
-    let ModValue::ListEntry(outer) = value else {
+/// Extracts the modifier a player list entry gives to the minion and applies outer tags
+/// to its value (`ModStore.lua:490-707`).
+pub(in crate::calc) fn list_entry_mod(
+    db: &dyn ModStore,
+    mut entry: Mod,
+    cfg: &EvalConfig,
+    minion_id: &str,
+) -> Option<Mod> {
+    let ModValue::ListEntry(outer) = &entry.value else {
         return None;
     };
     if let Some(ModValue::Text(wanted)) = outer.get("type")
@@ -46,7 +51,16 @@ fn list_entry_mod(value: &ModValue, minion_id: &str) -> Option<Mod> {
     {
         return None;
     }
-    let inner = match outer.get("mod")? {
+    let mut inner = decode_list_mod(outer.get("mod")?)?;
+    if !entry.tags.is_empty() {
+        entry.value = inner.value;
+        inner.value = db.eval_mod(&entry, cfg)?;
+    }
+    Some(inner)
+}
+
+fn decode_list_mod(value: &ModValue) -> Option<Mod> {
+    let inner = match value {
         ModValue::Text(json) => return serde_json::from_str(json).ok(),
         ModValue::ListEntry(inner) => inner,
         _ => return None,
@@ -79,8 +93,8 @@ pub(in crate::calc) fn minion_modifiers(
     db.add_list(&setup.mods);
     db.add_list(&setup.minion_mods);
     db.tabulate(Some(ModType::List), &["MinionModifier"], &cfg)
-        .iter()
-        .filter_map(|entry| list_entry_mod(&entry.value, minion_id))
+        .into_iter()
+        .filter_map(|entry| list_entry_mod(&db, entry.source_mod, &cfg, minion_id))
         .collect()
 }
 

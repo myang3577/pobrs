@@ -114,7 +114,7 @@ fn record_burst_and_costs(
 
 /// Inputs of the outputs of the main skill.
 pub(super) struct SkillOutputs<'a> {
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     pub db: &'a ModDB<'a>,
     pub main: &'a MainSkill<'a>,
     pub setup: &'a SkillSetup,
