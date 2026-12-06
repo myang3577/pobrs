@@ -127,6 +127,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       }}
       onPreviewNode={workbench.edits.handlePreviewNode}
       onPreviewPath={workbench.edits.handlePreviewNodes}
+      computeNodePower={workbench.computeNodePower}
     />
   ),
 };

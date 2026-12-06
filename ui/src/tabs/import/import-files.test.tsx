@@ -116,4 +116,21 @@ describe("import tab native file pickers", () => {
       ],
     ]);
   });
+
+  it("shows an error instead of rejecting when a file dialog fails", async () => {
+    const client = await renderApp();
+    vi.spyOn(client, "pickPath").mockRejectedValue(new Error("dialog unavailable"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Browse PoE 1 data directory" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("The file dialog failed: dialog unavailable");
+
+    fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
+    await vi.waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(
+        "The file dialog failed: dialog unavailable",
+      );
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("PoE 1 data directory").value).toBe("");
+  });
 });

@@ -110,8 +110,33 @@ fn evaluate_saved_build_is_read_only_and_checks_bundle_and_name() -> TestResult 
     assert_eq!(active.session.active_build_name.as_deref(), Some("Working"));
 
     assert!(state.evaluate_saved_build("missing").is_err());
-    let missing_bundle = state.evaluate_saved_build("SavedPoe2");
-    assert!(missing_bundle.is_err_and(|msg| msg.contains("PoE 2")));
+    // A build of the other game is rejected before its missing game data is reported.
+    let cross_game = state.evaluate_saved_build("SavedPoe2");
+    assert_eq!(
+        cross_game,
+        Err("SavedPoe2 is a PoE 2 build. Switch game to compare.".to_owned())
+    );
+    Ok(())
+}
+
+#[test]
+fn deleting_the_active_saved_build_makes_the_build_unsaved() -> TestResult {
+    let dir = TempDir::new("delete_active")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(BUILD_A)?;
+    state.save_build("Alpha")?;
+    state.save_build("Beta")?;
+
+    assert_eq!(state.delete_saved_build("Alpha")?, vec!["Beta".to_owned()]);
+    let kept = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(kept.session.active_build_name.as_deref(), Some("Beta"));
+    assert!(!kept.session.is_dirty);
+
+    assert_eq!(state.delete_saved_build("Beta")?, Vec::<String>::new());
+    let view = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(view.session.active_build_name, None);
+    assert!(view.session.is_dirty);
+    assert!(state.is_dirty());
     Ok(())
 }
 

@@ -20,15 +20,25 @@ impl DesktopState {
     }
 
     /// Saves the active build under `name`. Returns the names of all saved builds.
+    ///
+    /// The exported document becomes the clean state, so an edit made while the file is written
+    /// stays unsaved.
     pub(crate) fn save_build(&self, name: &str) -> Result<Vec<String>, String> {
-        let xml = self
-            .lock()?
-            .export_build_xml()
-            .map_err(|err| err.to_string())?;
+        let (doc, xml) = {
+            let state = self.lock()?;
+            let doc = state
+                .active_build()
+                .cloned()
+                .ok_or_else(|| pob_app::AppError::NoActiveBuild.to_string())?;
+            (
+                doc,
+                state.export_build_xml().map_err(|err| err.to_string())?,
+            )
+        };
         self.builds
             .save(name, &xml)
             .map_err(|err| err.to_string())?;
-        self.lock()?.mark_saved(name);
+        self.lock()?.mark_saved_snapshot(name, &doc);
         self.list_saved_builds()
     }
 
@@ -47,6 +57,15 @@ impl DesktopState {
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let doc = import_build_input(&xml).map_err(|err| err.to_string())?;
         let state = self.lock()?;
+        let active_game = state
+            .active_build()
+            .map_or_else(|| state.active_game(), |active| active.game);
+        if doc.game != active_game {
+            return Err(format!(
+                "{name} is a {} build. Switch game to compare.",
+                game_label(doc.game)
+            ));
+        }
         let Some(bundle) = state.bundle(doc.game) else {
             return Err(format!(
                 "load {} game data to compare",
@@ -68,8 +87,11 @@ impl DesktopState {
     }
 
     /// Deletes a saved build. Returns the names of the remaining saved builds.
+    ///
+    /// When it is the active build, the active build has no saved name and becomes unsaved.
     pub(crate) fn delete_saved_build(&self, name: &str) -> Result<Vec<String>, String> {
         self.builds.delete(name).map_err(|err| err.to_string())?;
+        self.lock()?.forget_saved_name(name);
         self.list_saved_builds()
     }
 }

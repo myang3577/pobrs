@@ -27,6 +27,8 @@ type NativeMockCommands = Pick<
 >;
 
 interface NativeMockContext {
+  /** The game of the active build, or the active game when no build is imported. */
+  readonly activeGame: () => Game;
   readonly history: MockHistory;
   readonly loaded: ReadonlySet<Game>;
   readonly requireBuild: () => BuildView;
@@ -45,6 +47,9 @@ function mockPickPath(request: PickRequest): string {
 
 function evaluateSaved(context: NativeMockContext, name: string): BuildView {
   const saved = savedBuild(context.history, name);
+  if (saved.game !== context.activeGame()) {
+    throw new Error(`${name} is a ${GAME_LABELS[saved.game]} build. Switch game to compare.`);
+  }
   if (!context.loaded.has(saved.game)) {
     throw new Error(`load ${GAME_LABELS[saved.game]} game data to compare`);
   }
@@ -88,21 +93,4 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
   };
 }
 
-type SkillMockCommands = Pick<
-  IpcClient,
-  | "addGem"
-  | "addSkillGroup"
-  | "removeGem"
-  | "removeSkillGroup"
-  | "setGemSkillPart"
-  | "setImbuedSupport"
-  | "setMainSocketGroup"
-  | "setSkillGroupFullDps"
-  | "toggleGem"
-  | "toggleSkillGroup"
-  | "updateGem"
-  | "updateSkillGroup"
->;
-
 export { createNativeMockCommands };
-export type { SkillMockCommands };

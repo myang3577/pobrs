@@ -4,7 +4,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocMode, BuildView, TreeGraphView } from "../types";
+import type {
+  AllocMode,
+  BuildView,
+  NodeDiffPreview,
+  NodePowerEntry,
+  NodePowerResult,
+  PowerStat,
+  TreeGraphView,
+  TreeNodeView,
+} from "../types";
+import { shortestPathToAllocated } from "../../tree/path/tree-path";
 import { unallocateNodeWithSets } from "../mock-prune";
 
 interface PassiveEditContext {
@@ -109,4 +119,61 @@ function allocateNodes(
   return { ...build, allocated_nodes: [...build.allocated_nodes, ...added], ...sets };
 }
 
-export { allocateNodes, toggleNode };
+/** The calculation output key of each power stat, as in the desktop backend. */
+const POWER_STAT_KEYS: Readonly<Record<PowerStat, string>> = {
+  dps: "TotalDPS",
+  ehp: "TotalEHP",
+  es: "EnergyShield",
+  life: "Life",
+};
+
+interface NodePowerContext {
+  readonly tree: TreeGraphView;
+  readonly weaponSet: AllocMode;
+  /** The stat preview of allocating a path, as `previewNodesAllocation` returns it. */
+  readonly preview: (path: readonly number[]) => NodeDiffPreview;
+}
+
+/** The path to an unallocated notable or keystone, or `undefined` for other nodes. */
+function candidatePath(
+  build: BuildView,
+  node: Readonly<TreeNodeView>,
+  context: NodePowerContext,
+): readonly number[] | undefined {
+  const allocated = new Set(build.allocated_nodes);
+  if ((node.kind !== "notable" && node.kind !== "keystone") || node.ascendancy) {
+    return undefined;
+  }
+  const sets = {
+    mode: context.weaponSet,
+    set1: new Set(build.weapon_set1_nodes),
+    set2: new Set(build.weapon_set2_nodes),
+  };
+  const { edges, nodes } = context.tree;
+  const path = shortestPathToAllocated(node.id, allocated, nodes, edges, sets);
+  if (path === undefined || path.length === 0) {
+    return undefined;
+  }
+  return path;
+}
+
+/** The mock heatmap: the path preview delta of each candidate, like the desktop backend. */
+function mockNodePower(
+  build: BuildView,
+  stat: PowerStat,
+  context: NodePowerContext,
+): NodePowerResult {
+  const entries: NodePowerEntry[] = [];
+  for (const node of context.tree.nodes) {
+    const path = candidatePath(build, node, context);
+    if (path !== undefined) {
+      const { deltas } = context.preview(path);
+      const delta = deltas.find((entry) => entry.stat === POWER_STAT_KEYS[stat])?.delta ?? 0;
+      entries.push({ delta, node_id: node.id, points: path.length });
+    }
+  }
+  const max_abs_delta = Math.max(0, ...entries.map((entry) => Math.abs(entry.delta)));
+  return { entries, max_abs_delta, stat };
+}
+
+export { allocateNodes, mockNodePower, toggleNode };

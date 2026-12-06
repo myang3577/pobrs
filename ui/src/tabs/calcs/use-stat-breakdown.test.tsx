@@ -2,8 +2,8 @@
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
 import { POE1_XML, POE2_XML, createDeferred, evaluatedBuild } from "../../testing/test-support";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
 import { CalcsTab } from "../CalcsTab";
 import type { StatBreakdown } from "../../backend/types";
 
@@ -57,7 +57,11 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
 
     // Resolve the earlier Life request after Armour has already rendered.
     first.resolve(makeBreakdown("Life", 100, "Stale:Life"));
-    await Promise.resolve();
+    // Flush the stale response and every state update it could cause before asserting.
+    await act(async () => {
+      await first.promise;
+    });
+    expect(getStatBreakdown).toHaveBeenCalledTimes(2);
     expect([
       panel.getByText("Item:Plate").textContent,
       panel.queryByText("Stale:Life"),

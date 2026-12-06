@@ -4,10 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Action, Banners } from "./use-banners";
 import type { BuildView, IpcClient } from "../backend/types";
 import { useMemo, useState } from "react";
-import type { Action } from "./use-banners";
-import type { MutationQueue } from "./mutation-queue";
 
 /** The builds saved on this computer. */
 interface SavedBuilds {
@@ -20,33 +19,44 @@ interface SavedBuilds {
   readonly remove: (name: string) => Promise<readonly string[]>;
   /** Makes a saved build the active build. Rejects with the error when it fails. */
   readonly load: (name: string) => Promise<void>;
+  /** Like `load`, but a failure sets the workbench error banner instead of rejecting. */
+  readonly loadWithBanner: (name: string) => Promise<void>;
   /** Evaluates a saved build for comparison without modifying the active build. */
   readonly evaluate: (name: string) => Promise<BuildView>;
+}
+
+function loadAction(client: IpcClient, name: string): Action {
+  return async () => {
+    const view = await client.loadSavedBuild(name);
+    return {
+      build: view,
+      notice: `Loaded saved build "${name}".`,
+      replacesBuild: true,
+      treeGame: view.game,
+    };
+  };
 }
 
 /** The actions on the builds saved on this computer. */
 function useSavedBuilds(
   client: IpcClient,
-  queue: MutationQueue,
-  runOrThrow: (action: Action) => Promise<void>,
+  banners: Pick<Banners, "run" | "runOrThrow">,
 ): SavedBuilds {
+  const { run, runOrThrow } = banners;
   const [version, setVersion] = useState(0);
   return useMemo(
     () => ({
       evaluate: async (name) => client.evaluateSavedBuild(name),
       list: async () => client.listSavedBuilds(),
-      load: async (name) =>
-        runOrThrow(async () => {
-          const view = await client.loadSavedBuild(name);
-          return {
-            build: view,
-            notice: `Loaded saved build "${name}".`,
-            replacesBuild: true,
-            treeGame: view.game,
-          };
-        }),
+      load: async (name) => runOrThrow(loadAction(client, name)),
+      loadWithBanner: async (name) => run(loadAction(client, name)),
       remove: async (name) => {
-        const names = await queue.enqueue(async () => client.deleteSavedBuild(name));
+        let names: readonly string[] = [];
+        // Deleting the active saved build makes it unsaved, so the build view refreshes too.
+        await runOrThrow(async () => {
+          names = await client.deleteSavedBuild(name);
+          return { notice: `Deleted saved build "${name}".` };
+        });
         setVersion((prev) => prev + 1);
         return names;
       },
@@ -61,7 +71,7 @@ function useSavedBuilds(
       },
       version,
     }),
-    [client, queue, runOrThrow, version],
+    [client, run, runOrThrow, version],
   );
 }
 

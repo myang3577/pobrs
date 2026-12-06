@@ -409,6 +409,25 @@ interface NodeDiffPreview {
   readonly removed_nodes: readonly number[];
 }
 
+/** Stat that the passive tree power heatmap compares. */
+type PowerStat = "dps" | "life" | "es" | "ehp";
+
+/** Stat change of allocating one candidate node and the path to it. */
+interface NodePowerEntry {
+  readonly node_id: number;
+  /** Finite change of the stat when the complete path is allocated. */
+  readonly delta: number;
+  /** Passive points that the path needs, including the candidate. */
+  readonly points: number;
+}
+
+/** Power of every reachable notable and keystone. Nodes without a finite delta are absent. */
+interface NodePowerResult {
+  readonly stat: PowerStat;
+  readonly entries: readonly NodePowerEntry[];
+  readonly max_abs_delta: number;
+}
+
 /** Non-mutating stat preview for equipping an item into a slot. */
 interface ItemDiffPreview {
   readonly slot: string;
@@ -510,6 +529,8 @@ interface IpcClient {
     nodeIds: readonly number[],
     weaponSet: AllocMode,
   ) => Promise<NodeDiffPreview>;
+  /** The stat change of allocating each reachable notable and keystone with its path. */
+  computeNodePower: (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
@@ -620,8 +641,11 @@ export type {
   MasteryEffectView,
   NamedSetSummary,
   NodeDiffPreview,
+  NodePowerEntry,
+  NodePowerResult,
   NonFiniteKind,
   PickRequest,
+  PowerStat,
   SetBuildHeaderInput,
   RestoreError,
   RuneOption,

@@ -8,17 +8,20 @@ import type {
   AllocMode,
   AllocationCounts,
   Game,
+  IpcClient,
   NodeDiffPreview,
   TreeGraphView,
 } from "../backend/types";
-import type { JSX, RefObject } from "react";
+import type { JSX, KeyboardEvent, RefObject } from "react";
 import {
   MAIN_WEAPON_SET,
   countUnallocatedNodes,
   useMasterySelection,
   useNodePath,
+  useNodePower,
   usePathPreview,
 } from "./path/use-tree-path";
+import { TREE_KEY_HELP, handleTreeKey, useTreeView } from "./toolbar/use-tree-view";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
@@ -26,7 +29,6 @@ import { useCanvasSize } from "./use-canvas-size";
 import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreePointer } from "./use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
-import { useTreeView } from "./toolbar/use-tree-view";
 
 const DEFAULT_BUILD_REVISION = 0;
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
@@ -61,6 +63,8 @@ interface TreeCanvasProps {
   readonly onPreviewPath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
+  /** Calculates the power heatmap. Without it the tree has no power selector. */
+  readonly computeNodePower?: IpcClient["computeNodePower"] | undefined;
 }
 
 interface TreeInteraction {
@@ -69,6 +73,7 @@ interface TreeInteraction {
   readonly controls: {
     readonly handleCenterOn: (node: { readonly x: number; readonly y: number }) => void;
     readonly handleFitAllocated: () => void;
+    readonly handlePan: (dx: number, dy: number) => void;
     readonly handleReset: () => void;
     readonly handleZoomIn: () => void;
     readonly handleZoomOut: () => void;
@@ -76,6 +81,7 @@ interface TreeInteraction {
   readonly mastery: ReturnType<typeof useMasterySelection>;
   readonly pathLength: number;
   readonly pointer: ReturnType<typeof useTreePointer>;
+  readonly power: ReturnType<typeof useNodePower>;
   readonly preview: NodeDiffPreview | undefined;
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
@@ -134,6 +140,13 @@ function useTreeInteraction(
   });
   const hoverId = pointer.hover?.node.id;
   const allocatedKey = useMemo(() => allocated.join(","), [allocated]);
+  const revision = `${buildRevision}:${allocatedKey}:${allocMode}`;
+  const power = useNodePower({
+    allocMode,
+    compute: props.computeNodePower,
+    enabled: hasBuild,
+    revision,
+  });
   const { path, preview, refund } = usePathPreview({
     allocMode,
     hasBuild,
@@ -142,7 +155,7 @@ function useTreeInteraction(
     onPreviewNode,
     onPreviewPath,
     pathTo,
-    revision: `${buildRevision}:${allocatedKey}:${allocMode}`,
+    revision,
   });
   useTreeDrawing(canvasRef, {
     allocated,
@@ -152,6 +165,7 @@ function useTreeInteraction(
     jewelRadii,
     matches: search.matches,
     path,
+    power: power.colors,
     refund,
     size,
     tree,
@@ -165,6 +179,7 @@ function useTreeInteraction(
     mastery,
     pathLength: countUnallocatedNodes(path, allocatedSet),
     pointer,
+    power,
     preview,
     search,
     setAllocMode: setSelectedAllocMode,
@@ -181,8 +196,31 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
   const { tree, allocated, allocationCounts, masteryEffects = EMPTY_MASTERY_EFFECTS } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { allocMode, controls, mastery, pathLength, pointer, preview, search, setAllocMode, size } =
-    useTreeInteraction(props, stageRef, canvasRef);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const interaction = useTreeInteraction(props, stageRef, canvasRef);
+  const { allocMode, controls, mastery, pathLength, pointer, power, preview, search, size } =
+    interaction;
+  const { setAllocMode } = interaction;
+  const { handleClear } = search;
+  const { handleCloseMastery } = mastery;
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLCanvasElement>) => {
+      handleTreeKey(event, {
+        onEscape: () => {
+          handleClear();
+          handleCloseMastery();
+        },
+        onFocusSearch: () => {
+          searchRef.current?.focus();
+        },
+        onPan: controls.handlePan,
+        onReset: controls.handleReset,
+        onZoomIn: controls.handleZoomIn,
+        onZoomOut: controls.handleZoomOut,
+      });
+    },
+    [controls, handleClear, handleCloseMastery],
+  );
   const { handleNext } = search;
   const { handleCenterOn } = controls;
   const handleCenterNext = useCallback(() => {
@@ -198,6 +236,8 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         allocMode={allocMode}
         onAllocMode={setAllocMode}
         query={search.query}
+        searchInputRef={searchRef}
+        power={power.control}
         nodes={tree.nodes}
         allocated={allocated}
         allocationCounts={allocationCounts}
@@ -216,7 +256,11 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         <canvas
           ref={canvasRef}
           aria-label="Passive tree"
+          aria-description={TREE_KEY_HELP}
           className="tree-canvas"
+          tabIndex={0}
+          title={TREE_KEY_HELP}
+          onKeyDown={handleKeyDown}
           {...pointer.handlers}
         />
         <TreeOverlay

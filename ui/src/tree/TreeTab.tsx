@@ -59,6 +59,7 @@ function TreeTab({
   onSetMasteryEffect,
   onPreviewNode,
   onPreviewPath,
+  computeNodePower,
 }: TreeTabProps): JSX.Element {
   const jewelRadii = useMemo(
     () => socketRadii(game, jewelSockets, jewelItems),
@@ -112,6 +113,7 @@ function TreeTab({
           onSetMasteryEffect={onSetMasteryEffect}
           onPreviewNode={onPreviewNode}
           onPreviewPath={onPreviewPath}
+          computeNodePower={computeNodePower}
         />
       )}
     </section>

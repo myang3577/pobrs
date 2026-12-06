@@ -216,6 +216,14 @@ async function dirtyNotes(text: string): Promise<void> {
   await screen.findByText("Unsaved changes");
 }
 
+/** Loads a saved build of a dirty build and confirms Discard changes. */
+async function discardAndLoad(name: string): Promise<void> {
+  const buildsDialog = await openBuilds();
+  fireEvent.click(await within(buildsDialog).findByRole("button", { name: `Load ${name}` }));
+  const loadDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(loadDialog).getByRole("button", { name: "Discard changes" }));
+}
+
 describe("dirty badge and unsaved-changes guard", () => {
   it("shows Unsaved changes after an edit and clears it with the saved name on Save", async () => {
     await renderApp();
@@ -254,11 +262,7 @@ describe("dirty badge and unsaved-changes guard", () => {
     fireEvent.click(within(importDialog).getByRole("button", { name: "Cancel" }));
     await expect(currentNotes(client)).resolves.toBe("Dirty change");
 
-    // Guarded Load saved build: Cancel keeps dirty notes, Discard loads Alpha.
-    const buildsDialog = await openBuilds();
-    fireEvent.click(await within(buildsDialog).findByRole("button", { name: "Load Alpha" }));
-    const loadDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
-    fireEvent.click(within(loadDialog).getByRole("button", { name: "Discard changes" }));
+    await discardAndLoad("Alpha");
     await vi.waitFor(async () => {
       await expect(currentNotes(client)).resolves.toBe("Saved notes");
       expect(screen.queryByText("Unsaved changes")).toBeNull();
@@ -268,5 +272,29 @@ describe("dirty badge and unsaved-changes guard", () => {
     submitImport(POE2_XML);
     expect(screen.queryByRole("dialog")).toBeNull();
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
+  });
+
+  it("shows the error banner when a guarded load fails after Discard changes", async () => {
+    const client = await renderApp();
+    await saveBuildWithNotes(client, "Alpha");
+    await dirtyNotes("Dirty change");
+    vi.spyOn(client, "loadSavedBuild").mockRejectedValue(new Error("corrupt build file"));
+    await discardAndLoad("Alpha");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("corrupt build file");
+    await expect(currentNotes(client)).resolves.toBe("Dirty change");
+  });
+
+  it("marks the build unsaved when its active saved build is deleted", async () => {
+    const client = await renderApp();
+    await saveBuildWithNotes(client, "Alpha");
+    const dialog = await openBuilds();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Delete Alpha" }));
+    await within(dialog).findByText("No saved builds.");
+    closeBuilds(dialog);
+
+    await screen.findByText("Unsaved changes");
+    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
   });
 });

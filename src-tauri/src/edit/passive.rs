@@ -1,6 +1,6 @@
 //! Tauri commands for passive tree node allocation, previews, and mastery selection.
 
-use pob_app::NodeDiffPreview;
+use pob_app::{NodeDiffPreview, NodePowerResult, PowerStat};
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -39,6 +39,21 @@ impl DesktopState {
     ) -> Result<NodeDiffPreview, String> {
         self.lock()?
             .preview_nodes_allocation(node_ids, weapon_set)
+            .map_err(|err| err.to_string())
+    }
+
+    /// Computes the node power heatmap. The state lock is held only to copy the build.
+    pub(crate) fn compute_node_power(
+        &self,
+        stat: PowerStat,
+        weapon_set: u32,
+    ) -> Result<NodePowerResult, String> {
+        let snapshot = self
+            .lock()?
+            .node_power_snapshot()
+            .map_err(|err| err.to_string())?;
+        snapshot
+            .compute(stat, weapon_set)
             .map_err(|err| err.to_string())
     }
 
@@ -95,6 +110,18 @@ pub(crate) async fn preview_nodes_allocation(
 ) -> Result<NodeDiffPreview, String> {
     run_blocking(state, move |desktop| {
         desktop.preview_nodes_allocation(&node_ids, weapon_set)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn compute_node_power(
+    stat: PowerStat,
+    weapon_set: u32,
+    state: State<'_, DesktopState>,
+) -> Result<NodePowerResult, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compute_node_power(stat, weapon_set)
     })
     .await
 }

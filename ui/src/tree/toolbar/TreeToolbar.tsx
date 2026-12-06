@@ -8,9 +8,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AllocMode, AllocationCounts, Game, TreeNodeView } from "../../backend/types";
+import type { JSX, RefObject } from "react";
 import { useMemo, useState } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
-import type { JSX } from "react";
+import { NodePowerControl } from "./NodePowerControl";
+import type { NodePowerState } from "./NodePowerControl";
 import { PointSummary } from "./PointSummary";
 import { TreeLegend } from "./TreeLegend";
 import { countAllocation } from "./allocation-counts";
@@ -20,6 +22,10 @@ interface TreeToolbarProps {
   readonly allocMode?: AllocMode | undefined;
   readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
   readonly query: string;
+  /** The search input, so the canvas keyboard shortcut `/` can focus it. */
+  readonly searchInputRef?: RefObject<HTMLInputElement | null> | undefined;
+  /** The power heatmap selector. Absent when the tree has no build to compare. */
+  readonly power?: NodePowerState | undefined;
   readonly nodes: readonly TreeNodeView[];
   readonly allocated: readonly number[];
   readonly allocationCounts?: AllocationCounts | undefined;
@@ -42,6 +48,7 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
   const fallback = useMemo(() => countAllocation(nodes, allocated), [nodes, allocated]);
   const counts = allocationCounts ?? { ...fallback, total: allocated.length };
   const { onQuery, onClear, onNext, onReset, onFitAllocated, onZoomIn, onZoomOut } = props;
+  const { searchInputRef, power } = props;
   const [legendOpen, setLegendOpen] = useState(true);
   return (
     <>
@@ -49,6 +56,7 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
         <label>
           Search nodes
           <input
+            ref={searchInputRef}
             type="search"
             placeholder="Search nodes by name or stat..."
             value={query}
@@ -97,6 +105,7 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
             onChange={props.onAllocMode}
           />
         )}
+        {power !== undefined && <NodePowerControl power={power} />}
         <span className="muted">
           {nodes.length} nodes · {counts.total} allocated
           {query.trim() !== "" && ` · ${matchCount} matches`}

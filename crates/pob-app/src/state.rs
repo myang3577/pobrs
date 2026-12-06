@@ -1,5 +1,7 @@
 //! Application state: loaded game bundles, active game, and active build.
 
+use std::sync::Arc;
+
 use pob_core::build_xml::BuildDocument;
 use pob_core::{Game, GameInfo};
 use pob_data_gen::tree::PassiveTreeData;
@@ -34,6 +36,7 @@ pub use gems::{
 use history::History;
 pub use items::{ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch};
 pub use jewels::is_jewel_text;
+pub use passive::{NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat};
 pub use sets::{SetKind, set_display_title};
 
 use crate::evaluate::active_spec;
@@ -72,8 +75,8 @@ pub struct AppState {
     active_game: Game,
     poe1: Poe1Engine,
     poe2: Poe2Engine,
-    poe1_bundle: Option<GameBundle>,
-    poe2_bundle: Option<GameBundle>,
+    poe1_bundle: Option<Arc<GameBundle>>,
+    poe2_bundle: Option<Arc<GameBundle>>,
     build: Option<(BuildDocument, BuildSummary)>,
     build_name: Option<String>,
     history: History,
@@ -116,17 +119,26 @@ impl AppState {
     /// Stores a game bundle. It replaces the bundle of the same game.
     pub fn load_bundle(&mut self, bundle: GameBundle) {
         match bundle.game {
-            Game::Poe1 => self.poe1_bundle = Some(bundle),
-            Game::Poe2 => self.poe2_bundle = Some(bundle),
+            Game::Poe1 => self.poe1_bundle = Some(Arc::new(bundle)),
+            Game::Poe2 => self.poe2_bundle = Some(Arc::new(bundle)),
         }
     }
 
     /// Returns the loaded bundle of a game.
     #[must_use]
-    pub const fn bundle(&self, game: Game) -> Option<&GameBundle> {
+    pub fn bundle(&self, game: Game) -> Option<&GameBundle> {
         match game {
-            Game::Poe1 => self.poe1_bundle.as_ref(),
-            Game::Poe2 => self.poe2_bundle.as_ref(),
+            Game::Poe1 => self.poe1_bundle.as_deref(),
+            Game::Poe2 => self.poe2_bundle.as_deref(),
+        }
+    }
+
+    /// Returns a shared handle to the loaded bundle of a game, for work outside the state lock.
+    #[must_use]
+    pub fn bundle_shared(&self, game: Game) -> Option<Arc<GameBundle>> {
+        match game {
+            Game::Poe1 => self.poe1_bundle.clone(),
+            Game::Poe2 => self.poe2_bundle.clone(),
         }
     }
 
@@ -155,6 +167,22 @@ impl AppState {
         self.build_name = Some(name.to_owned());
         if let Some((doc, _)) = &self.build {
             self.history.mark_clean(doc);
+        }
+    }
+
+    /// Records that `doc`, a snapshot of the active build, was saved as `name`. The active build
+    /// stays dirty when it changed after the snapshot.
+    pub fn mark_saved_snapshot(&mut self, name: &str, doc: &BuildDocument) {
+        self.build_name = Some(name.to_owned());
+        self.history.mark_clean(doc);
+    }
+
+    /// Removes the saved name `name` from the active build after its saved copy is deleted. The
+    /// active build then has no clean state and is dirty.
+    pub fn forget_saved_name(&mut self, name: &str) {
+        if self.build_name.as_deref() == Some(name) {
+            self.build_name = None;
+            self.history.clear_clean();
         }
     }
 

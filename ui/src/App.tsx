@@ -30,18 +30,6 @@ function buildOfGame(build: BuildView | undefined, game: Game): BuildView | unde
   return undefined;
 }
 
-/** Loads a saved build, letting `runOrThrow` surface failures in the workbench error banner. */
-async function loadSavedWithBanner(
-  load: (name: string) => Promise<void>,
-  name: string,
-): Promise<void> {
-  try {
-    await load(name);
-  } catch {
-    // Error message is already stored by `runOrThrow`.
-  }
-}
-
 /** Root desktop workbench for PoE 1 and PoE 2. */
 function App({ client }: AppProps): JSX.Element {
   const backend = useMemo(() => client ?? createIpcClient(), [client]);
@@ -74,7 +62,7 @@ function App({ client }: AppProps): JSX.Element {
         }}
         onGuardedLoad={(name) => {
           guard.request(() => {
-            void loadSavedWithBanner(workbench.savedBuilds.load, name);
+            void workbench.savedBuilds.loadWithBanner(name);
           });
         }}
       />

@@ -3,12 +3,15 @@
 
 mod class_switch;
 mod cluster;
+mod node_power;
 mod weapon_sets;
 
 #[cfg(test)]
 mod class_switch_tests;
 #[cfg(test)]
 mod cluster_tests;
+#[cfg(test)]
+mod node_power_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -21,6 +24,7 @@ use pob_poe1::calc::ClusterSubgraphs;
 pub(super) use class_switch::{OldClassState, migrate_class_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
+pub use node_power::{NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat};
 use weapon_sets::{
     assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
     validate_weapon_set,

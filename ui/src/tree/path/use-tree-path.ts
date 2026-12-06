@@ -139,3 +139,4 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
 export { countUnallocatedNodes, useNodePath, usePathPreview };
 export { MAIN_WEAPON_SET } from "../../backend/ipc";
 export { useMasterySelection } from "../overlay/use-mastery-selection";
+export { useNodePower } from "../toolbar/use-node-power";

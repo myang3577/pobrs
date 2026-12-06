@@ -22,6 +22,8 @@ interface TreeDrawing {
   readonly path: readonly number[];
   /** Allocated nodes that would be refunded on hovering an allocated node. */
   readonly refund?: readonly number[] | undefined;
+  /** The power heatmap ring color of each candidate node. */
+  readonly power?: ReadonlyMap<number, string> | undefined;
   readonly weaponSet1: readonly number[];
   readonly weaponSet2: readonly number[];
   readonly view: ViewTransform;
@@ -35,7 +37,7 @@ function useTreeDrawing(
 ): void {
   const { tree, allocated, matches, currentMatchId, hoverId, game, jewelRadii, path, view, size } =
     drawing;
-  const { weaponSet1, weaponSet2, refund } = drawing;
+  const { weaponSet1, weaponSet2, refund, power } = drawing;
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
@@ -65,6 +67,7 @@ function useTreeDrawing(
       nodeById,
       path: pathSet,
       pathStart: path[0],
+      power,
       refund: refundSet,
       size,
       view,
@@ -82,6 +85,7 @@ function useTreeDrawing(
     jewelRadii,
     path,
     pathSet,
+    power,
     refundSet,
     weaponSets,
     view,

@@ -23,7 +23,7 @@ fn grouped_node(
 
 /// Minimal `PoE` 1 tree with start (1) -> bridge (2) -> large socket (2491), proxy (28650) in
 /// group 7, and child expansion socket (10532) whose raw base edge must be ignored.
-fn cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+pub(super) fn cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     test_bundle(
         Game::Poe1,
         "3_30",
@@ -46,7 +46,7 @@ fn cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     )
 }
 
-const CLUSTER_XML: &str = "\
+pub(super) const CLUSTER_XML: &str = "\
 <PathOfBuilding><Build level=\"40\" className=\"Marauder\"/>\
 <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2,2491\">\
 <Sockets><Socket nodeId=\"2491\" itemId=\"1\"/></Sockets></Spec></Tree>\

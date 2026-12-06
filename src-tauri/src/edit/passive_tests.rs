@@ -89,3 +89,30 @@ fn desktop_poe2_weapon_set_allocation_updates_view() -> TestResult {
     assert_eq!(promoted.weapon_set1_nodes, Vec::<u32>::new());
     Ok(())
 }
+
+#[test]
+fn node_power_matches_the_path_preview_without_changing_the_build() -> TestResult {
+    let state = loaded_state()?;
+    state.toggle_passive_node(2, 0)?;
+    let before = state.build_view()?;
+
+    let power = state.compute_node_power(serde_json::from_str("\"life\"")?, 0)?;
+
+    let ids: Vec<u32> = power.entries.iter().map(|entry| entry.node_id).collect();
+    assert_eq!(ids, vec![2]);
+    let preview = state.preview_nodes_allocation(&[2], 0)?;
+    let expected = preview
+        .deltas
+        .iter()
+        .find(|delta| delta.stat == "Life")
+        .map_or(0.0, |delta| delta.delta);
+    assert!((power.entries[0].delta - expected).abs() < 1e-9);
+    assert_eq!(power.entries[0].points, 1);
+    assert_eq!(state.build_view()?, before);
+    assert!(
+        state
+            .compute_node_power(pob_app::PowerStat::Dps, 1)
+            .is_err()
+    );
+    Ok(())
+}
