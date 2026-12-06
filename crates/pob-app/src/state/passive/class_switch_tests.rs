@@ -317,15 +317,77 @@ fn tree_url_import_drops_unknown_nodes_and_invalid_mastery_effects() -> TestResu
     Ok(())
 }
 
-#[test]
-fn tree_url_import_keeps_only_mounted_cluster_nodes() -> TestResult {
+/// Returns a cluster build with the entrance node of the jewel on socket 2491 allocated.
+fn allocated_cluster_state() -> Result<(AppState, u32), Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(cluster_bundle()?);
     state.import_build(CLUSTER_XML)?;
     let (_, entrance) = mounted_entrance(&state)?;
+    state.toggle_passive_node(entrance, 0)?;
+    Ok((state, entrance))
+}
+
+#[test]
+fn tree_url_import_mounts_cluster_nodes_on_newly_allocated_sockets() -> TestResult {
+    let (mut state, entrance) = allocated_cluster_state()?;
+    let url = state.export_active_tree_url()?;
+
+    // Unallocating socket 2491 unmounts its jewel before the import allocates it again.
+    assert!(!state.toggle_passive_node(2491, 0)?);
+    assert_eq!(sorted_spec_nodes(&state)?, vec![1, 2]);
+    state.import_tree_url(&url)?;
+    assert_eq!(sorted_spec_nodes(&state)?, vec![1, 2, 2491, entrance]);
+    assert_eq!(state.export_active_tree_url()?, url);
+
+    assert!(!state.toggle_passive_node(2491, 0)?);
     let phantom = 65_536 + 0xFFFF;
     let spec = import_marauder_url(&mut state, vec![2, 2491, entrance, phantom], Vec::new())?;
     assert_eq!(spec.nodes, vec![1, 2, 2491, entrance]);
+    Ok(())
+}
+
+#[test]
+fn tree_url_import_drops_cluster_nodes_of_unallocated_sockets() -> TestResult {
+    let (mut state, entrance) = allocated_cluster_state()?;
+    let spec = import_marauder_url(&mut state, vec![2, entrance], Vec::new())?;
+    assert_eq!(spec.nodes, vec![1, 2]);
+    Ok(())
+}
+
+#[test]
+fn poe2_tree_url_import_clears_secondary_ascendancy() -> TestResult {
+    let bundle = test_bundle_with_masteries(
+        Game::Poe2,
+        "test",
+        &[test_class(1, "Sorceress", 1, &["Stormweaver"])],
+        &json!([]),
+        &[
+            test_node(1, "Int Start", "class_start", &[2], &[]),
+            test_node(2, "Int Hub", "normal", &[], &["+5 to Intelligence"]),
+            asc_node(10, "Stormweaver", "ascendancy_start", "Stormweaver", &[]),
+        ],
+        &json!({}),
+    )?;
+    let mut state = AppState::new();
+    state.load_bundle(bundle);
+    state.import_build(
+        "<PathOfBuilding2><Build level=\"30\" className=\"Sorceress\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
+    )?;
+    let url_spec = TreeSpec {
+        class_id: Some(1),
+        ascend_class_id: Some(1),
+        secondary_ascend_class_id: 5,
+        nodes: vec![2],
+        ..TreeSpec::default()
+    };
+    state.import_tree_url(&encode_tree_url(Game::Poe2, &url_spec, None)?)?;
+
+    let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("spec")?;
+    assert_eq!(spec.secondary_ascend_class_id, 0);
+    assert_eq!(spec.nodes, vec![1, 10, 2]);
+    let exported = decode_tree_url(Game::Poe2, &state.export_active_tree_url()?)?;
+    assert_eq!(exported.secondary_ascend_class_id, 0);
     Ok(())
 }
 

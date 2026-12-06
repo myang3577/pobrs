@@ -257,6 +257,31 @@ fn group_label(group: &SkillGroup, index: usize) -> String {
         .map_or_else(|| format!("Group {index}"), str::to_owned)
 }
 
+/// Group fields that affect calculations, so every field except `label` and `gems`. The full
+/// destructure makes a new `SkillGroup` field a compile error here.
+fn group_settings(group: &SkillGroup) -> impl PartialEq + '_ {
+    let SkillGroup {
+        slot,
+        enabled,
+        label: _,
+        source,
+        imbued_support,
+        main_active_skill,
+        include_in_full_dps,
+        group_count,
+        gems: _,
+    } = group;
+    (
+        slot,
+        enabled,
+        source,
+        imbued_support,
+        main_active_skill,
+        include_in_full_dps,
+        group_count,
+    )
+}
+
 fn group_diff(
     index: usize,
     base: Option<&SkillGroup>,
@@ -271,11 +296,12 @@ fn group_diff(
         base.map_or(&[], |group| group.gems.as_slice()),
         target.map_or(&[], |group| group.gems.as_slice()),
     );
-    if kind == DiffKind::Changed
-        && base_enabled == target_enabled
-        && base_full_dps == target_full_dps
-        && gem_diffs.is_empty()
-    {
+    // A label change or a gem reorder alone does not change calculations.
+    let settings_changed = matches!(
+        (base, target),
+        (Some(a), Some(b)) if group_settings(a) != group_settings(b)
+    );
+    if kind == DiffKind::Changed && !settings_changed && gem_diffs.is_empty() {
         return None;
     }
     Some(SkillGroupDiff {

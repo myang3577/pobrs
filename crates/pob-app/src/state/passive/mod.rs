@@ -36,7 +36,9 @@ pub use anoint::{
 };
 pub(crate) use class_switch::is_start_node;
 pub(super) use class_switch::{OldClassState, migrate_class_nodes};
-use class_switch::{apply_decoded_spec_update, resolve_decoded_tree_url};
+use class_switch::{
+    apply_decoded_spec_update, finish_decoded_spec_update, resolve_decoded_tree_url,
+};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub use node_power::{NodePowerSnapshot, node_power_workers};
@@ -467,8 +469,7 @@ impl AppState {
                 .clone();
             let decoded = decode_tree_url(game, url)?;
             let tree = bundle.tree_for_version(spec_version.as_deref());
-            let subgraphs = cluster_subgraphs_for(doc_ref, tree);
-            let update = resolve_decoded_tree_url(&decoded, tree, subgraphs.as_ref())?;
+            let update = resolve_decoded_tree_url(&decoded, tree)?;
 
             let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
             doc.meta.class_name = Some(update.class_name.clone());
@@ -476,7 +477,11 @@ impl AppState {
                 .ascend_class_name
                 .clone_from(&update.ascend_class_name);
             let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
-            apply_decoded_spec_update(game, spec, &decoded, update, tree);
+            apply_decoded_spec_update(game, spec, &decoded, update);
+            // Cluster jewels mount only on allocated sockets, so use the updated regular nodes.
+            let subgraphs = cluster_subgraphs_for(doc, tree);
+            let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
+            finish_decoded_spec_update(game, spec, &decoded, tree, subgraphs.as_ref());
             *summary = BuildSummary::from_document(doc);
             evaluate_build(state.active_build_ref()?, &bundle)
         })?;

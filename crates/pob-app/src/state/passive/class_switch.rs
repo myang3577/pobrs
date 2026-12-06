@@ -185,23 +185,19 @@ pub(crate) fn is_start_node(tree: &PassiveTreeData, id: u32) -> bool {
         .is_some_and(|node| matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart))
 }
 
-/// Validated class, node, and mastery updates prepared from a decoded passive tree URL.
+/// Validated class and regular node updates prepared from a decoded passive tree URL.
 pub(super) struct DecodedSpecUpdate {
     pub(super) class_name: String,
     pub(super) ascend_class_name: Option<String>,
-    pub(super) nodes: Vec<u32>,
-    pub(super) mastery_effects: Vec<(u32, u32)>,
+    nodes: Vec<u32>,
 }
 
-/// Resolves class, ascendancy, start nodes, and valid node IDs from `decoded` against `tree`.
-///
-/// Like upstream `DecodeURL`, a cluster node ID is kept only when a mounted cluster jewel
-/// generates it.
-fn resolve_tree_class_and_nodes(
+/// Validates the class, ascendancy, and secondary ascendancy of `decoded` against `tree`, and
+/// resolves start nodes and valid regular node IDs.
+pub(super) fn resolve_decoded_tree_url(
     decoded: &DecodedTreeUrl,
     tree: &PassiveTreeData,
-    subgraphs: Option<&ClusterSubgraphs>,
-) -> Result<(String, Option<String>, Vec<u32>), AppError> {
+) -> Result<DecodedSpecUpdate, AppError> {
     let cls = tree
         .classes
         .iter()
@@ -225,12 +221,11 @@ fn resolve_tree_class_and_nodes(
             push_unique(&mut nodes, Some(id));
         }
     }
-    for &id in &decoded.cluster_nodes {
-        if subgraphs.is_some_and(|mounted| mounted.nodes.iter().any(|node| node.id == id)) {
-            push_unique(&mut nodes, Some(id));
-        }
-    }
-    Ok((cls.name.clone(), ascend_name, nodes))
+    Ok(DecodedSpecUpdate {
+        class_name: cls.name.clone(),
+        ascend_class_name: ascend_name,
+        nodes,
+    })
 }
 
 /// Returns the start node of secondary ascendancy `id`, like upstream
@@ -291,41 +286,47 @@ fn filter_decoded_masteries(
     mastery_effects
 }
 
-/// Validates `decoded` against `tree` and the mounted cluster `subgraphs`, and resolves start
-/// nodes, class names, allocated nodes, and mastery selections.
-pub(super) fn resolve_decoded_tree_url(
-    decoded: &DecodedTreeUrl,
-    tree: &PassiveTreeData,
-    subgraphs: Option<&ClusterSubgraphs>,
-) -> Result<DecodedSpecUpdate, AppError> {
-    let (class_name, ascend_class_name, nodes) =
-        resolve_tree_class_and_nodes(decoded, tree, subgraphs)?;
-    let mastery_effects = filter_decoded_masteries(&decoded.mastery_effects, &nodes, tree);
-    Ok(DecodedSpecUpdate {
-        class_name,
-        ascend_class_name,
-        nodes,
-        mastery_effects,
-    })
-}
-
-/// Applies a validated [`DecodedSpecUpdate`] to `spec`.
+/// Applies the validated class and regular nodes of a [`DecodedSpecUpdate`] to `spec`.
+///
+/// `PoE` 2 has no secondary ascendancies, so like upstream `SelectSecondaryAscendClass` its
+/// secondary ascendancy ID stays 0.
 pub(super) fn apply_decoded_spec_update(
     game: Game,
     spec: &mut TreeSpec,
     decoded: &DecodedTreeUrl,
     update: DecodedSpecUpdate,
-    tree: &PassiveTreeData,
 ) {
     spec.class_id = Some(u32::from(decoded.class_id));
     spec.ascend_class_id = Some(u32::from(decoded.ascend_class_id));
-    spec.secondary_ascend_class_id = u32::from(decoded.secondary_ascend_class_id);
+    spec.secondary_ascend_class_id = match game {
+        Game::Poe1 => u32::from(decoded.secondary_ascend_class_id),
+        Game::Poe2 => 0,
+    };
     if game == Game::Poe2 {
         spec.class_internal_id = Some(u32::from(decoded.class_id));
         spec.ascendancy_internal_id = None;
     }
     spec.nodes = update.nodes;
-    spec.mastery_effects = update.mastery_effects;
+    spec.mastery_effects.clear();
     spec.weapon_sets.clear();
+}
+
+/// Adds the cluster nodes and mastery selections of `decoded` to `spec` and refreshes its URL.
+///
+/// Call after [`apply_decoded_spec_update`]: like upstream `DecodeURL`, a cluster node ID is kept
+/// only when a cluster jewel mounted on the newly allocated sockets (`subgraphs`) generates it.
+pub(super) fn finish_decoded_spec_update(
+    game: Game,
+    spec: &mut TreeSpec,
+    decoded: &DecodedTreeUrl,
+    tree: &PassiveTreeData,
+    subgraphs: Option<&ClusterSubgraphs>,
+) {
+    for &id in &decoded.cluster_nodes {
+        if subgraphs.is_some_and(|mounted| mounted.nodes.iter().any(|node| node.id == id)) {
+            push_unique(&mut spec.nodes, Some(id));
+        }
+    }
+    spec.mastery_effects = filter_decoded_masteries(&decoded.mastery_effects, &spec.nodes, tree);
     spec.url = crate::export::encode_spec_url(game, spec, Some(tree)).ok();
 }
