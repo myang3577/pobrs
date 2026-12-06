@@ -1,7 +1,7 @@
 //! Skill group and gem view types for the desktop UI.
 
 use pob_app::{
-    GroupSpiritReservation, gem_is_persistent_buff, gem_is_support, gem_part_count,
+    GroupSpiritReservation, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
     group_active_skill_options,
 };
 use pob_core::Game;
@@ -35,6 +35,10 @@ pub struct GemView {
     pub skill_stage_count: Option<u32>,
     /// Whether the gem is a support gem.
     pub is_support: bool,
+    /// Granted effect id of the resolved skill (for example `"FireballPlayer"`). `None` when the
+    /// game data is not loaded or does not contain the skill.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_id: Option<String>,
 }
 
 /// A skill group of the active skill set.
@@ -92,6 +96,9 @@ fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
         skill_mine_count: gem.skill_mine_count,
         skill_stage_count: gem.skill_stage_count,
         is_support: gem_is_support(data, gem),
+        skill_id: data
+            .and_then(|data| gem_skill(data, gem))
+            .map(|skill| skill.id.clone()),
     }
 }
 

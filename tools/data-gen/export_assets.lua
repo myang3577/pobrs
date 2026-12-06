@@ -167,6 +167,38 @@ local function load_optional(path)
 	return dofile(path)
 end
 
+-- Granted effect files whose `skills[id].icon` paths key into the PoE 2 gem icon atlases.
+local POE2_SKILL_FILES = { "act_dex", "act_int", "act_str", "sup_dex", "sup_int", "sup_str", "other", "minion" }
+
+local function encode_poe2_skill_icons()
+	-- Global.lua defines the numeric `SkillType` table that skill files read at load time. It
+	-- only calls `copyTable` while loading.
+	function copyTable(tbl)
+		local copy = {}
+		for key, value in pairs(tbl) do
+			copy[key] = value
+		end
+		return copy
+	end
+	dofile(pob_src .. "/Data/Global.lua")
+	-- Mod constructors are only needed for stat maps, which this export ignores.
+	local function stub()
+		return {}
+	end
+	local skills = {}
+	for _, name in ipairs(POE2_SKILL_FILES) do
+		dofile(pob_src .. "/Data/Skills/" .. name .. ".lua")(skills, stub, stub, stub)
+	end
+	local parts = {}
+	for _, id in ipairs(sorted_keys(skills)) do
+		local icon = skills[id].icon
+		if type(icon) == "string" and icon ~= "" then
+			parts[#parts + 1] = str(id) .. ":" .. str(icon)
+		end
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
 local file = assert(io.open(out_path, "w"))
 file:write(
 	string.format(
@@ -195,6 +227,7 @@ else
 	file:write(',"tree_assets":', encode_poe2_tree_assets(tree_data.assets))
 	file:write(',"skill_dds_coords":', encode_dds_coords_map(skill_assets.ddsCoords))
 	file:write(',"ui_dds_coords":', encode_dds_coords_map(ui_assets.ddsCoords))
+	file:write(',"skill_icons":', encode_poe2_skill_icons())
 end
 
 file:write("}\n")

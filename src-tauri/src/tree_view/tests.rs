@@ -98,6 +98,30 @@ fn hides_poe1_child_expansion_sockets_from_static_graph() -> TestResult {
 }
 
 #[test]
+fn flags_only_poe1_outer_expansion_sockets() -> TestResult {
+    let mut tree = tree_with(
+        &[node(1, Some(7), 0, None), node(2491, Some(7), 1, None)],
+        &[[1, 2491]],
+    )?;
+    let poe1_json = serde_json::to_value(tree_graph_view(&tree))?;
+    let poe1_nodes = poe1_json["nodes"].as_array().ok_or("missing nodes")?;
+    let flag = |nodes: &[serde_json::Value], id: u32| {
+        nodes
+            .iter()
+            .find(|n| n["id"] == id)
+            .map(|n| n.get("is_expansion_socket").cloned())
+    };
+    assert_eq!(flag(poe1_nodes, 2491), Some(Some(json!(true))));
+    assert_eq!(flag(poe1_nodes, 1), Some(None));
+
+    tree.game = Game::Poe2;
+    let poe2_json = serde_json::to_value(tree_graph_view(&tree))?;
+    let poe2_nodes = poe2_json["nodes"].as_array().ok_or("missing nodes")?;
+    assert_eq!(flag(poe2_nodes, 2491), Some(None));
+    Ok(())
+}
+
+#[test]
 fn omits_empty_visual_metadata_in_json() -> TestResult {
     let minimal = tree_with(&[node(1, Some(7), 0, None)], &[])?;
     let minimal_graph = tree_graph_view(&minimal);

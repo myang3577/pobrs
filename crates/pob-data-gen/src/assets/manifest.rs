@@ -65,6 +65,10 @@ pub struct GameAssetManifest {
     /// Skill gem hover background art sprite rectangles (`PoE 2`; empty for `PoE 1`).
     #[serde(default)]
     pub gem_backgrounds: BTreeMap<String, SpriteRect>,
+    /// Granted effect id (for example `"FireballPlayer"`) to its exact key in [`Self::gem_icons`]
+    /// (`PoE 2`; empty for `PoE 1`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub skill_icons: BTreeMap<String, String>,
 }
 
 impl GameAssetManifest {

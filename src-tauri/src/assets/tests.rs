@@ -106,6 +106,7 @@ fn sample_manifest(game: Game, commit: &str) -> GameAssetManifest {
         )]),
         gem_icons: BTreeMap::new(),
         gem_backgrounds: BTreeMap::new(),
+        skill_icons: BTreeMap::new(),
     }
 }
 
@@ -288,6 +289,28 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
         .ok_or("expected manifest for dir_a")?;
     assert_eq!(reloaded.upstream_commit, "commit-a");
     assert!(!Arc::ptr_eq(&first, &reloaded));
+    Ok(())
+}
+
+#[test]
+fn manifest_for_another_game_is_rejected() -> TestResult {
+    let temp = AssetFixture::new("misplaced_manifest")?;
+    let data_dir = temp.write_game_data(Game::Poe1, "data")?;
+    let misplaced = sample_manifest(Game::Poe2, "poe2-commit");
+    write_asset(
+        &data_dir,
+        Game::Poe1,
+        "manifest.json",
+        &serde_json::to_vec(&misplaced)?,
+    )?;
+    let state = temp.state();
+    state.load_game_data(Game::Poe1, &data_dir)?;
+
+    let err = state
+        .game_asset_manifest(Game::Poe1)
+        .err()
+        .ok_or("expected a game mismatch error")?;
+    assert!(err.contains("belongs to poe2, expected poe1"), "{err}");
     Ok(())
 }
 

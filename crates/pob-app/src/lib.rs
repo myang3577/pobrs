@@ -35,7 +35,8 @@ pub use pob_data_gen::game_data::{
     AffixSource, AffixType, ClusterJewelDef, ClusterJewelSkillDef, ItemAffixDef,
 };
 pub use pob_poe1::calc::{
-    ClusterNode, ClusterSubgraphs, cluster_subgraphs, is_child_expansion_socket,
+    ClusterNode, ClusterSubgraphs, cluster_subgraphs, expansion_socket_max_size,
+    is_child_expansion_socket,
 };
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
@@ -53,7 +54,7 @@ pub use state::{
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption, UniqueRankEntry,
     UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, anoint_ranking_workers,
-    compatible_item_slots, gem_is_persistent_buff, gem_is_support, gem_part_count,
+    compatible_item_slots, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
     group_active_skill_options, group_active_skills, is_jewel_text, item_controls_meta,
     item_controls_meta_batch, item_craft_state, item_craft_state_with_data, node_power_workers,
     rank_anoints, set_display_title, support_ranking_workers,
