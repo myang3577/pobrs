@@ -23,6 +23,10 @@ fn tree_node(
         id,
         name: name.to_owned(),
         kind,
+        icon: None,
+        inactive_icon: None,
+        active_icon: None,
+        active_effect_image: None,
         stats,
         in_edges,
         out_edges: Vec::new(),
@@ -68,6 +72,7 @@ fn run_build(
             base_str: 7,
             base_dex: 7,
             base_int: 15,
+            background: None,
         }],
     }))
     .map_err(|e| e.to_string())?;

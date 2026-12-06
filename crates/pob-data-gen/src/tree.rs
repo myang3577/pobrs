@@ -29,17 +29,45 @@ pub enum NodeKind {
     AscendancyStart,
 }
 
-/// An ascendancy that belongs to a [`TreeClass`].
+/// Decorative background art drawn behind a passive tree group (`PoE 1`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupBackground {
+    /// Upstream background image key (for example `PSGroupBackground3`).
+    pub image: String,
+    /// True when the sprite represents half of a symmetric background that is mirrored.
+    #[serde(default)]
+    pub is_half_image: bool,
+}
+
+/// Positioned background art for a base class or ascendancy (`PoE 2`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AscendancyBackground {
+    /// World-space X coordinate on the passive tree canvas.
+    pub x: f64,
+    /// World-space Y coordinate on the passive tree canvas.
+    pub y: f64,
+    /// World-space width on the passive tree canvas.
+    pub width: f64,
+    /// World-space height on the passive tree canvas.
+    pub height: f64,
+    /// Upstream sprite identifier (for example `ClassesStormweaver`).
+    pub image: String,
+}
+
+/// An ascendancy that belongs to a [`TreeClass`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TreeAscendancy {
     /// Upstream ascendancy identifier.
     pub id: String,
     /// Display name.
     pub name: String,
+    /// Optional ascendancy background placement on the tree canvas (`PoE 2`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<AscendancyBackground>,
 }
 
 /// A base character class.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TreeClass {
     /// Class id. `PoE 1`: 0-based `classStartIndex`. `PoE 2`: upstream `class.integerId`.
     pub id: u32,
@@ -55,6 +83,9 @@ pub struct TreeClass {
     pub start_node: Option<u32>,
     /// Ascendancies of this class.
     pub ascendancies: Vec<TreeAscendancy>,
+    /// Optional class background placement on the tree canvas (`PoE 2`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<AscendancyBackground>,
 }
 
 /// A secondary ascendancy (`PoE 1` bloodline) that any class can select.
@@ -83,6 +114,9 @@ pub struct TreeGroup {
     pub orbits: Vec<u32>,
     /// Ids of the nodes in the group.
     pub nodes: Vec<u32>,
+    /// Optional decorative background art drawn behind the group (`PoE 1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<GroupBackground>,
 }
 
 /// A passive tree node.
@@ -128,6 +162,18 @@ pub struct TreeNode {
     /// instilling this node. Empty when the node has no recipe or the bundle predates recipes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recipe: Vec<String>,
+    /// Node icon path from upstream `tree.lua` (for example `Art/2DArt/SkillIcons/passives/...`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Inactive mastery icon path when present (`PoE 1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inactive_icon: Option<String>,
+    /// Active mastery icon path when present (`PoE 1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_icon: Option<String>,
+    /// Background effect art drawn behind an allocated mastery or cluster (`PoE 1` and `PoE 2`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_effect_image: Option<String>,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

@@ -37,6 +37,10 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         multiple_choice_option: false,
         options: BTreeMap::new(),
         recipe: Vec::new(),
+        icon: None,
+        inactive_icon: None,
+        active_icon: None,
+        active_effect_image: None,
     }
 }
 

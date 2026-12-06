@@ -246,3 +246,83 @@ fn from_path_reports_read_and_parse_errors() {
     assert!(PassiveTreeData::from_path(&bad).is_err());
     assert!(PassiveTreeData::from_path(&dir.join("missing.json")).is_err());
 }
+
+#[test]
+fn visual_fields_default_to_none_and_round_trip_when_present() -> Result<(), String> {
+    let legacy = load(FIXTURE)?;
+    assert_eq!(legacy.groups[0].background, None);
+    assert_eq!(legacy.classes[0].background, None);
+    assert_eq!(legacy.classes[0].ascendancies[0].background, None);
+    assert_eq!(legacy.nodes[0].icon, None);
+    assert_eq!(legacy.nodes[0].inactive_icon, None);
+    assert_eq!(legacy.nodes[0].active_icon, None);
+    assert_eq!(legacy.nodes[0].active_effect_image, None);
+
+    let with_visuals = r#"{
+      "game": "poe2",
+      "tree_version": "0_5",
+      "upstream_commit": "test",
+      "classes": [{
+        "id": 8,
+        "name": "Monk",
+        "base_str": 7,
+        "base_dex": 11,
+        "base_int": 11,
+        "start_node": 1,
+        "background": { "x": 0.0, "y": 0.0, "width": 1500.0, "height": 1500.0, "image": "ClassesMonk" },
+        "ascendancies": [{
+          "id": "Invoker",
+          "name": "Invoker",
+          "background": { "x": 13476.5, "y": -7731.4, "width": 1500.0, "height": 1500.0, "image": "ClassesInvoker" }
+        }]
+      }],
+      "groups": [{
+        "id": 1,
+        "x": 10.0,
+        "y": 20.0,
+        "orbits": [0],
+        "nodes": [1],
+        "background": { "image": "PSGroupBackground3", "is_half_image": true }
+      }],
+      "nodes": [{
+        "id": 1,
+        "name": "Start",
+        "kind": "class_start",
+        "ascendancy_name": null,
+        "class_start_index": null,
+        "group_id": 1,
+        "orbit": 0,
+        "orbit_index": 0,
+        "out_edges": [],
+        "in_edges": [],
+        "stats": [],
+        "grant_passive_points": 0,
+        "icon": "Art/2DArt/SkillIcons/passives/Test.dds",
+        "inactive_icon": "Art/2DArt/SkillIcons/passives/Inactive.png",
+        "active_icon": "Art/2DArt/SkillIcons/passives/Active.png",
+        "active_effect_image": "Art/2DArt/UIImages/MasteryPattern.png"
+      }]
+    }"#;
+    let parsed = load(with_visuals)?;
+    let group_bg = parsed.groups[0]
+        .background
+        .as_ref()
+        .ok_or("missing group background")?;
+    assert_eq!(group_bg.image, "PSGroupBackground3");
+    assert!(group_bg.is_half_image);
+    let asc_bg = parsed.classes[0].ascendancies[0]
+        .background
+        .as_ref()
+        .ok_or("missing ascendancy background")?;
+    assert_eq!(asc_bg.image, "ClassesInvoker");
+    assert!((asc_bg.width - 1500.0).abs() < f64::EPSILON);
+    assert_eq!(
+        parsed.nodes[0].icon.as_deref(),
+        Some("Art/2DArt/SkillIcons/passives/Test.dds")
+    );
+    assert_eq!(
+        parsed.nodes[0].active_effect_image.as_deref(),
+        Some("Art/2DArt/UIImages/MasteryPattern.png")
+    );
+    Ok(())
+}
