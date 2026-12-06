@@ -70,6 +70,17 @@ function parseOptionalString(obj: JsonObject, key: string, command: string): str
   return val;
 }
 
+function parseOptionalBoolean(obj: JsonObject, key: string, command: string): boolean | undefined {
+  const val = obj[key];
+  if (val === undefined || val === null) {
+    return undefined;
+  }
+  if (typeof val !== "boolean") {
+    throw invalidResponse(command, `expected '${key}' to be a boolean`);
+  }
+  return val;
+}
+
 function parseTreeNodeView(value: unknown, command: string, index: number): TreeNodeView {
   const obj = expectRecord(value, command, `nodes[${index}]`);
   const recipe = parseOptionalStringArray(obj, "recipe", command);
@@ -77,6 +88,7 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
   const inactiveIcon = parseOptionalString(obj, "inactive_icon", command);
   const activeIcon = parseOptionalString(obj, "active_icon", command);
   const activeEffectImage = parseOptionalString(obj, "active_effect_image", command);
+  const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
   return {
     ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
     ...(activeIcon !== undefined && { active_icon: activeIcon }),
@@ -85,6 +97,7 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
     ...(icon !== undefined && { icon }),
     id: expectNumber(obj, "id", command),
     ...(inactiveIcon !== undefined && { inactive_icon: inactiveIcon }),
+    ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
     kind: parseTreeNodeKind(obj["kind"], command, index),
     mastery_effects: expectArray(obj, "mastery_effects", command).map((effect, effectIdx) =>
       parseMasteryEffectView(effect, command, `nodes[${index}].mastery_effects[${effectIdx}]`),

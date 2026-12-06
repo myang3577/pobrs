@@ -5,13 +5,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
+  hasAllHeaderSlices,
   resolveItemFlankingBadges,
   resolveItemHeaderArt,
 } from "../../../assets/ui-art/resolvers/item-art";
-import {
-  resolveUiIconUrl,
-  useAssetManifest,
-} from "../../../assets/ui-art/resolvers/asset-context-state";
 import { ItemDiffBadges } from "../pool/ItemDiffBadges";
 import type { JSX } from "react";
 import { ModBlock } from "./ModBlock";
@@ -19,6 +16,7 @@ import { RaritySeparator } from "../../../assets/ui-art/RaritySeparator";
 import type { StatDelta } from "../../../backend/types";
 import { ThreeSliceHeader } from "../../../assets/ui-art/ThreeSliceHeader";
 import { parseItemDisplay } from "./item-display";
+import { useAssetManifest } from "../../../assets/ui-art/resolvers/asset-context-state";
 import { useMemo } from "react";
 import { withKeys } from "../../with-keys";
 
@@ -123,17 +121,17 @@ function renderFlagsSection(
 
 /** A PoB style item card: rarity colored header, influences, catalyst, stats, runes, and mods. */
 function ItemCard({ raw, label = "Item card", deltas, diffSlot }: ItemCardProps): JSX.Element {
-  const { game, manifest } = useAssetManifest();
+  const assets = useAssetManifest();
   const item = useMemo(() => parseItemDisplay(raw), [raw]);
   const art = useMemo(
-    () => resolveItemHeaderArt(manifest, { isRunic: item.isRunic, rarity: item.artRarity }),
-    [item.artRarity, item.isRunic, manifest],
+    () => resolveItemHeaderArt(assets.manifest, { isRunic: item.isRunic, rarity: item.artRarity }),
+    [assets.manifest, item.artRarity, item.isRunic],
   );
   const badges = useMemo(
-    () => resolveItemFlankingBadges(game, manifest, item.badgeMarkers),
-    [game, item.badgeMarkers, manifest],
+    () => resolveItemFlankingBadges(assets, item.badgeMarkers),
+    [assets, item.badgeMarkers],
   );
-  const hasHeaderArt = resolveUiIconUrl(game, manifest, art.headerKeys.left) !== undefined;
+  const hasHeaderArt = hasAllHeaderSlices(assets, art.headerKeys);
   return (
     <article
       className={cardClassName(item.rarity, item.artRarity === "FOIL", hasHeaderArt)}

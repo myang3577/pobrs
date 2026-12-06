@@ -1,13 +1,15 @@
 import type { Game, GameAssetManifest } from "../../../backend/types";
+import { assetUrl, assetVersion } from "../../asset-url";
 import { createContext, useContext } from "react";
-import { assetUrl } from "../../asset-url";
 
 interface AssetManifestContextValue {
   readonly game: Game;
   readonly manifest: GameAssetManifest | undefined;
+  readonly assetRevision?: number | undefined;
 }
 
 const DEFAULT_CONTEXT: AssetManifestContextValue = {
+  assetRevision: 0,
   game: "poe1",
   manifest: undefined,
 };
@@ -19,18 +21,19 @@ function useAssetManifest(): AssetManifestContextValue {
   return useContext(AssetManifestContext);
 }
 
-/** Resolves a standalone `ui_icons` key to its `pobrs-asset://` URL, or `undefined` if absent. */
-function resolveUiIconUrl(
-  game: Game,
-  manifest: GameAssetManifest | undefined,
-  key: string,
-): string | undefined {
-  const relativePath = manifest?.ui_icons[key];
+/** Computes the active version token for an `AssetManifestContextValue`. */
+function contextAssetVersion(assets: AssetManifestContextValue): string | undefined {
+  return assetVersion(assets.manifest, assets.assetRevision);
+}
+
+/** Resolves a standalone `ui_icons` key to its versioned `pobrs-asset://` URL, or `undefined`. */
+function resolveUiIconUrl(assets: AssetManifestContextValue, key: string): string | undefined {
+  const relativePath = assets.manifest?.ui_icons[key];
   if (relativePath === undefined || relativePath === "") {
     return undefined;
   }
-  return assetUrl(game, relativePath);
+  return assetUrl(assets.game, relativePath, contextAssetVersion(assets));
 }
 
-export { AssetManifestContext, resolveUiIconUrl, useAssetManifest };
+export { AssetManifestContext, contextAssetVersion, resolveUiIconUrl, useAssetManifest };
 export type { AssetManifestContextValue };

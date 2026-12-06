@@ -32,6 +32,7 @@ const VALID_MANIFEST: GameAssetManifest = {
   game: "poe1",
   gem_backgrounds: { ArcPlayer: { h: 48, sheet: "gems/bg-0.webp", w: 48, x: 0, y: 0 } },
   gem_icons: { ArcPlayer: { h: 32, sheet: "gems/icons-0.png", w: 32, x: 32, y: 0 } },
+  skill_icons: { ArcPlayer: "Art/2DArt/SkillIcons/SorceressArc.dds" },
   tree_sprites: {
     normalActive: { "Art/2DArt/SkillIcons/passives/life.png": VALID_RECT },
   },
@@ -68,6 +69,7 @@ describe(parseGameAssetManifest, () => {
       extra_images: [],
       gem_backgrounds: {},
       gem_icons: {},
+      skill_icons: {},
     });
   });
 
@@ -94,6 +96,9 @@ describe(parseGameAssetManifest, () => {
     expect(() =>
       parseGameAssetManifest({ ...VALID_MANIFEST, ui_icons: { bad: 42 } }, COMMAND),
     ).toThrow("expected 'ui_icons.bad'");
+    expect(() =>
+      parseGameAssetManifest({ ...VALID_MANIFEST, skill_icons: { ArcPlayer: 42 } }, COMMAND),
+    ).toThrow("expected 'skill_icons.ArcPlayer'");
     expect(() =>
       parseGameAssetManifest(
         { ...VALID_MANIFEST, extra_images: [{ image: "a.png", x: Number.NaN, y: 0 }] },

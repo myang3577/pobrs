@@ -131,6 +131,8 @@ interface GemView {
   readonly skill_stage_count: number | null;
   /** Whether the gem is a support gem. */
   readonly is_support: boolean;
+  /** Resolved granted skill ID (for example `"ArcPlayer"` in `PoE` 2). */
+  readonly skill_id?: string | null | undefined;
 }
 
 interface SkillGroupView {

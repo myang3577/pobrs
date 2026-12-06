@@ -11,7 +11,15 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Art, TreeSprites } from "./sprite-art";
-import { artSize, drawArt, drawHalfArt, isBoxOffscreen, scaleSize, spriteArt } from "./sprite-art";
+import {
+  artSize,
+  drawArt,
+  drawHalfArt,
+  isBoxOffscreen,
+  scaleSize,
+  spriteArt,
+  uiImage,
+} from "./sprite-art";
 import { drawPoe1ClassArt, drawPoe2ClassArt } from "./class-art";
 import type { BackgroundState } from "./class-art";
 import type { TreeGroupBackgroundView } from "../../backend/types";
@@ -22,11 +30,40 @@ const TILE_SCALE = 3.325;
 /** A smaller tile is noise, so the plain background color shows instead. */
 const MIN_TILE_PX = 6;
 
-function tileArt(sprites: TreeSprites): Art | undefined {
-  return (
+interface TileSource {
+  readonly image: HTMLImageElement;
+  /** Width of the source image in pixels. */
+  readonly width: number;
+  /** World width of one tile in tree units. */
+  readonly worldWidth: number;
+}
+
+function spriteTileSource(sprites: TreeSprites): TileSource | undefined {
+  const art =
     spriteArt(sprites, { category: "background", key: "Background2" }) ??
-    spriteArt(sprites, { category: "background", key: "Background1" })
-  );
+    spriteArt(sprites, { category: "background", key: "Background1" });
+  if (art === undefined) {
+    return undefined;
+  }
+  const { image, rect } = art;
+  const whole =
+    rect.x === 0 && rect.y === 0 && image.naturalWidth === rect.w && image.naturalHeight === rect.h;
+  if (!whole || rect.w <= 0) {
+    return undefined;
+  }
+  return { image, width: rect.w, worldWidth: (rect.orig_w ?? rect.w) * TILE_SCALE };
+}
+
+function tileSource(sprites: TreeSprites): TileSource | undefined {
+  const standalone = uiImage(sprites, "Background2");
+  if (standalone !== undefined && standalone.naturalWidth > 0 && standalone.naturalHeight > 0) {
+    return {
+      image: standalone,
+      width: standalone.naturalWidth,
+      worldWidth: standalone.naturalWidth * TILE_SCALE,
+    };
+  }
+  return spriteTileSource(sprites);
 }
 
 /** Scales the pattern by `ratio` and pins it to the tree origin, so it pans with the tree. */
@@ -44,17 +81,15 @@ function alignPattern(
 /** The repeating pattern of the tile. A pattern repeats the whole image: the sheet is the tile. */
 function tilePattern(
   ctx: CanvasRenderingContext2D,
-  art: Art,
+  source: TileSource,
   state: BackgroundState,
 ): CanvasPattern | undefined {
-  const { rect, image } = art;
-  const tile = rect.w * TILE_SCALE * state.view.scale;
-  const whole = rect.x === 0 && rect.y === 0 && image.naturalWidth === rect.w;
-  if (tile < MIN_TILE_PX || !whole) {
+  const tile = source.worldWidth * state.view.scale;
+  if (tile < MIN_TILE_PX) {
     return undefined;
   }
-  const pattern = ctx.createPattern(image, "repeat") ?? undefined;
-  alignPattern(pattern, tile / rect.w, state);
+  const pattern = ctx.createPattern(source.image, "repeat") ?? undefined;
+  alignPattern(pattern, tile / source.width, state);
   return pattern;
 }
 
@@ -64,8 +99,8 @@ function drawTile(
   sprites: TreeSprites,
   state: BackgroundState,
 ): void {
-  const art = tileArt(sprites);
-  const pattern = art === undefined ? undefined : tilePattern(ctx, art, state);
+  const source = tileSource(sprites);
+  const pattern = source === undefined ? undefined : tilePattern(ctx, source, state);
   if (pattern !== undefined) {
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, state.size.width, state.size.height);
@@ -79,7 +114,10 @@ function drawGroupBackground(
   group: TreeGroupBackgroundView,
   state: BackgroundState,
 ): void {
-  const art = spriteArt(sprites, { category: "groupBackground", key: group.image });
+  const art: Art | undefined = spriteArt(sprites, {
+    category: "groupBackground",
+    key: group.image,
+  });
   if (art === undefined) {
     return;
   }

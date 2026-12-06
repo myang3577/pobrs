@@ -1,4 +1,4 @@
-import type { Game, GameAssetManifest } from "../../../backend/types";
+import type { AssetManifestContextValue } from "./asset-context-state";
 import { resolveUiIconUrl } from "./asset-context-state";
 
 const HINT_START_LINE = 0;
@@ -102,14 +102,13 @@ function resolveSlotIconCandidates(slot: string, item?: SlotItemHint): readonly 
   return [];
 }
 
-/** Resolves the best available `pobrs-asset://` silhouette icon URL for an equipment slot. */
+/** Resolves the best available versioned `pobrs-asset://` silhouette icon URL for a slot. */
 function resolveSlotIconUrl(
-  game: Game,
-  manifest: GameAssetManifest | undefined,
+  assets: AssetManifestContextValue,
   lookup: SlotLookupInput,
 ): string | undefined {
   for (const key of resolveSlotIconCandidates(lookup.slot, lookup.item)) {
-    const url = resolveUiIconUrl(game, manifest, key);
+    const url = resolveUiIconUrl(assets, key);
     if (url !== undefined) {
       return url;
     }

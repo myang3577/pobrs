@@ -45,13 +45,13 @@ function threeSliceClass(className: string | undefined): string {
 }
 
 function buildMidStyle(
-  slices: SliceUrls | undefined,
+  middleUrl: string | undefined,
   height: number | undefined,
 ): CSSProperties | undefined {
-  if (slices === undefined) {
+  if (middleUrl === undefined) {
     return undefined;
   }
-  return { backgroundImage: `url("${slices.middle}")`, minHeight: height };
+  return { backgroundImage: `url("${middleUrl}")`, minHeight: height };
 }
 
 /**
@@ -66,9 +66,11 @@ function ThreeSliceHeader({
   rightIconUrl,
   children,
 }: ThreeSliceHeaderProps): JSX.Element {
-  const { game, manifest } = useAssetManifest();
-  const slices = resolveSliceUrls(keys, (key) => resolveUiIconUrl(game, manifest, key));
-  const midStyle = useMemo(() => buildMidStyle(slices, keys?.height), [keys?.height, slices]);
+  const assets = useAssetManifest();
+  const slices = resolveSliceUrls(keys, (key) => resolveUiIconUrl(assets, key));
+  const middleUrl = slices?.middle;
+  const minHeight = keys?.height;
+  const midStyle = useMemo(() => buildMidStyle(middleUrl, minHeight), [middleUrl, minHeight]);
 
   if (slices === undefined) {
     return <header className={className}>{children}</header>;

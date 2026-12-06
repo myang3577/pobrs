@@ -94,13 +94,35 @@ describe("sprite sheet cache", () => {
     expect(calls).toBe(1);
   });
 
-  it("never retries a failed sheet", () => {
+  it("never retries a failed sheet for the same version, but refetches when version changes", () => {
     const cache = createSpriteSheetCache();
-    cache.get("poe2", "tree/missing.png");
-    onlyImage().fire("error");
-    expect(cache.status("poe2", "tree/missing.png")).toBe("failed");
-    expect(cache.get("poe2", "tree/missing.png")).toBeUndefined();
+    let notifications = 0;
+    cache.subscribe(() => {
+      notifications += 1;
+    });
+    cache.get("poe2", "tree/missing.png", "v1");
+    const first = onlyImage();
+    expect(first.src).toBe("pobrs-asset://localhost/poe2/tree/missing.png?v=v1");
+    first.fire("error");
+    expect(cache.status("poe2", "tree/missing.png", "v1")).toBe("failed");
+    expect(cache.get("poe2", "tree/missing.png", "v1")).toBeUndefined();
     expect(FakeImage.created).toHaveLength(1);
+
+    // A reloaded manifest bumps the version, evicting old entries and retrying failed sheets.
+    expect(cache.get("poe2", "tree/missing.png", "v2")).toBeUndefined();
+    expect(FakeImage.created).toHaveLength(2);
+    const [, second] = FakeImage.created;
+    expect(second?.src).toBe("pobrs-asset://localhost/poe2/tree/missing.png?v=v2");
+    expect(cache.status("poe2", "tree/missing.png", "v1")).toBeUndefined();
+    // Stale load completion on evicted v1 image does not notify.
+    first.fire("load");
+    runFrames();
+    expect(notifications).toBe(0);
+
+    second?.fire("load");
+    runFrames();
+    expect(notifications).toBe(1);
+    expect(cache.get("poe2", "tree/missing.png", "v2")).toBe(second);
   });
 
   it("keeps the sheets of each game apart", () => {

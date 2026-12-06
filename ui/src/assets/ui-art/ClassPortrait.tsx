@@ -12,8 +12,8 @@ function ClassPortrait({
   ascendClassName,
   className,
 }: ClassPortraitProps): JSX.Element | undefined {
-  const { game, manifest } = useAssetManifest();
-  const url = resolvePortraitUrl(game, manifest, { ascendClassName, className });
+  const assets = useAssetManifest();
+  const url = resolvePortraitUrl(assets, { ascendClassName, className });
   if (url === undefined) {
     return undefined;
   }

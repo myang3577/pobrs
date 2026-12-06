@@ -6,9 +6,9 @@
 
 import type { Dispatch, MouseEvent as ReactMouseEvent, RefObject, SetStateAction } from "react";
 import type { Point, ViewTransform } from "./tree-geometry";
+import type { TreeNodeKind, TreeNodeView } from "../backend/types";
 import { findNodeAt, panBy, zoomAt } from "./tree-geometry";
 import { useEffect, useRef, useState } from "react";
-import type { TreeNodeView } from "../backend/types";
 
 interface Hover {
   readonly node: TreeNodeView;
@@ -69,6 +69,8 @@ function isClick(from: Point, to: Point): boolean {
 interface TreePointerOptions {
   readonly canvasRef: RefObject<HTMLCanvasElement | null>;
   readonly nodes: readonly TreeNodeView[];
+  /** Active node hit radii in tree units (sprite radii when sprites draw, else `NODE_RADIUS`). */
+  readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
   readonly fit: ViewTransform;
   readonly view: ViewTransform;
   readonly setView: Dispatch<SetStateAction<ViewTransform | undefined>>;
@@ -115,6 +117,7 @@ function attachWheelZoom({
 function useTreePointer({
   canvasRef,
   nodes,
+  nodeRadii,
   fit,
   view,
   setView,
@@ -151,7 +154,7 @@ function useTreePointer({
       setHover(undefined);
       return;
     }
-    const node = findNodeAt(nodes, view, point);
+    const node = findNodeAt(nodes, view, point, nodeRadii);
     setHover(node && { node, point });
   }
 
@@ -167,7 +170,7 @@ function useTreePointer({
     if (from === undefined || !isClick(from, point)) {
       return;
     }
-    const node = findNodeAt(nodes, view, point);
+    const node = findNodeAt(nodes, view, point, nodeRadii);
     if (node !== undefined) {
       onNodeClick(node.id);
     }

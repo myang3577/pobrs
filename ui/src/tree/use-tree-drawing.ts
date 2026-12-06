@@ -50,14 +50,15 @@ interface TreeDrawing {
 function useTreeSprites(
   game: Game,
   manifest: GameAssetManifest | undefined,
+  version: string | undefined,
 ): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
   const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
   const sprites = useMemo((): TreeSprites | undefined => {
     if (manifest?.game !== game) {
       return undefined;
     }
-    return { game, image: (path) => spriteSheets.get(game, path), manifest };
-  }, [game, manifest]);
+    return { game, image: (path) => spriteSheets.get(game, path, version), manifest };
+  }, [game, manifest, version]);
   return { sheetVersion, sprites };
 }
 
@@ -78,8 +79,9 @@ function useTreeDrawing(
     focusedId,
     specCompare,
   } = drawing;
-  const { manifest, socketJewels } = useContext(TreeArtContext);
-  const { sprites, sheetVersion } = useTreeSprites(game, manifest);
+  const { ascendancyName, assetVersion, className, manifest, socketJewels } =
+    useContext(TreeArtContext);
+  const { sprites, sheetVersion } = useTreeSprites(game, manifest, assetVersion);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
@@ -101,6 +103,8 @@ function useTreeDrawing(
     drawTree(ctx, {
       allocated: allocatedSet,
       annotations,
+      ascendancyName,
+      className,
       clusterSockets,
       currentMatchId,
       focusedId,
@@ -123,7 +127,9 @@ function useTreeDrawing(
     });
   }, [
     annotations,
+    ascendancyName,
     canvasRef,
+    className,
     clusterSockets,
     tree,
     nodeById,
@@ -150,4 +156,5 @@ function useTreeDrawing(
 }
 
 export { useTreeDrawing };
+export { useTreeNodeRadii } from "../assets/tree-sprites/tree-art";
 export type { TreeDrawing };

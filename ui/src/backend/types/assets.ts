@@ -37,6 +37,8 @@ interface GameAssetManifest {
   readonly ascendancy_portraits: Readonly<Record<string, string>>;
   readonly gem_icons: Readonly<Record<string, SpriteRect>>;
   readonly gem_backgrounds: Readonly<Record<string, SpriteRect>>;
+  /** Maps `PoE` 2 `grantedEffectId` to its exact key in `gem_icons`. */
+  readonly skill_icons?: Readonly<Record<string, string>> | undefined;
 }
 
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect };

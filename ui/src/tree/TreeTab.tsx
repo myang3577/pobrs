@@ -53,6 +53,12 @@ interface TreeTabProps extends Omit<
   readonly timelessFinder?: TreeSpecBarProps["timelessFinder"];
   /** The visual assets of the game. Nodes draw as sprites with it, as plain shapes without. */
   readonly assetManifest?: GameAssetManifest | undefined;
+  /** Increments on data reload so sheet URLs and caches refresh. */
+  readonly assetRevision?: number | undefined;
+  /** Active build base class name (used to select `PoE` 2 class wheel art). */
+  readonly className?: string | null | undefined;
+  /** Active build ascendancy name (used to select `PoE` 2 ascendancy center art). */
+  readonly ascendancyName?: string | null | undefined;
 }
 
 function compareWhenSupported(
@@ -86,7 +92,14 @@ function TreeTab(props: TreeTabProps): JSX.Element {
     treeAnnotations?.jewel_radii,
   );
   const annotations = useMemo(() => indexAnnotations(treeAnnotations), [treeAnnotations]);
-  const art = useTreeArt(props.assetManifest, jewelSockets, jewelItems);
+  const art = useTreeArt({
+    ascendancyName: props.ascendancyName,
+    assetRevision: props.assetRevision,
+    className: props.className,
+    items: jewelItems,
+    manifest: props.assetManifest,
+    sockets: jewelSockets,
+  });
   const mergedTree = useMemo((): TreeGraphView | undefined => {
     if (tree === undefined) {
       return undefined;

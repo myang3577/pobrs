@@ -66,6 +66,7 @@ describe(parseOptionalTreeGraphView, () => {
             ascendancy_name: "Invoker",
             icon: "Art/icon.png",
             inactive_icon: "Art/inactive.png",
+            is_expansion_socket: true,
           },
         ],
         version: "0_5",
@@ -80,6 +81,7 @@ describe(parseOptionalTreeGraphView, () => {
       ascendancy_name: "Invoker",
       icon: "Art/icon.png",
       inactive_icon: "Art/inactive.png",
+      is_expansion_socket: true,
     });
   });
 
@@ -90,6 +92,12 @@ describe(parseOptionalTreeGraphView, () => {
         COMMAND,
       ),
     ).toThrow("expected 'icon'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, is_expansion_socket: "yes" }], version: "3_30" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'is_expansion_socket'");
     expect(() =>
       parseOptionalTreeGraphView(
         {

@@ -24,11 +24,11 @@ import {
 } from "./path/use-tree-path";
 import { TREE_KEY_HELP, handleTreeKey, useTreeView } from "./toolbar/use-tree-view";
 import { useCallback, useMemo, useRef } from "react";
+import { useTreeDrawing, useTreeNodeRadii } from "./use-tree-drawing";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
 import { useCanvasSize } from "./use-canvas-size";
-import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreePointer } from "./use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
 
@@ -116,22 +116,21 @@ function useTreeInteraction(
     buildGeneration,
     buildRevision = DEFAULT_BUILD_REVISION,
     clusterSockets = NO_CLUSTER_SOCKETS,
-    hasBuild,
     game,
+    hasBuild,
     jewelRadii = NO_JEWEL_RADII,
     tree,
     weaponSet1Nodes = NO_NODES,
     weaponSet2Nodes = NO_NODES,
   } = props;
-  const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
   const [allocMode, setSelectedAllocMode] = useAllocMode(game);
   const size = useCanvasSize(stageRef);
   const { fit, view, setView, ...controls } = useTreeView(tree.nodes, allocated, size);
   const { allocatedSet, handleNodeClick, pathTo } = useNodePath({
     allocMode,
     allocated,
-    onAllocatePath,
-    onToggleNode,
+    onAllocatePath: props.onAllocatePath,
+    onToggleNode: props.onToggleNode,
     tree,
     weaponSet1: weaponSet1Nodes,
     weaponSet2: weaponSet2Nodes,
@@ -142,13 +141,14 @@ function useTreeInteraction(
     buildGeneration,
     hasBuild,
     onPathNodeClick: handleNodeClick,
-    onToggleNode: (nodeId) => onToggleNode(nodeId, MAIN_WEAPON_SET),
+    onToggleNode: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
     pathTo,
     tree,
   });
   const pointer = useTreePointer({
     canvasRef,
     fit,
+    nodeRadii: useTreeNodeRadii(game, view.scale),
     nodes: tree.nodes,
     onNodeClick: mastery.handleCanvasNodeClick,
     setView,
@@ -166,8 +166,8 @@ function useTreeInteraction(
     hasBuild,
     hoverId,
     hoverKind: pointer.hover?.node.kind,
-    onPreviewNode,
-    onPreviewPath,
+    onPreviewNode: props.onPreviewNode,
+    onPreviewPath: props.onPreviewPath,
     pathTo,
     revision,
   });

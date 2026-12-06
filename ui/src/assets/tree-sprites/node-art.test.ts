@@ -4,7 +4,7 @@
 import type { FrameState, NodeArtInput } from "./node-art";
 import { describe, expect, it } from "vitest";
 import { manifestOf, poe1Sprites, poe2Sprites, treeNode } from "./sprite-fixtures";
-import { poe1JewelSocket, poe1NodeArt } from "./poe1-node-art";
+import { poe1AscendancyArt, poe1JewelSocket, poe1NodeArt } from "./poe1-node-art";
 import { poe2JewelSocket, poe2NodeArt } from "./poe2-node-art";
 import type { TreeNodeView } from "../../backend/types";
 
@@ -71,6 +71,13 @@ describe("poE 1 node art", () => {
     expect(poe1NodeArt(POE1, input(trialmaster, "alloc")).frame?.category).toBe(
       "trialmasterBloodline",
     );
+    // Ranger's Warden uses standard ascendancy node frames even though bloodline has ClassesWarden.
+    const warden = treeNode(12, { ascendancy: true, ascendancy_name: "Warden", icon: ICON });
+    expect(poe1NodeArt(POE1, input(warden, "alloc")).frame?.category).toBe("ascendancy");
+    expect(poe1AscendancyArt(POE1, "Warden")).toStrictEqual({
+      category: "trialmasterBloodline",
+      key: "ClassesWarden",
+    });
   });
 
   it("picks the mastery icon of each state and the effect of an allocated mastery", () => {
@@ -110,14 +117,41 @@ describe("poE 1 node art", () => {
       POE1,
       input(socket, "alloc", { clusterSocket: true, jewel: "Crimson Jewel" }),
     );
-    expect(cluster.frame?.key).toBe("JewelSocketAltActive");
-    expect(cluster.jewel?.key).toBe("JewelSocketActiveRedAlt");
+    expect([cluster.frame?.key, cluster.jewel?.key]).toStrictEqual([
+      "JewelSocketAltActive",
+      "JewelSocketActiveRedAlt",
+    ]);
+
+    const expansionSocket = treeNode(13, { is_expansion_socket: true, kind: "socket" });
+    const expansion = poe1NodeArt(
+      POE1,
+      input(expansionSocket, "alloc", { jewel: "Crimson Jewel" }),
+    );
+    expect([expansion.frame?.key, expansion.jewel?.key]).toStrictEqual([
+      "JewelSocketAltActive",
+      "JewelSocketActiveRedAlt",
+    ]);
   });
 
-  it("maps jewel bases to the upstream socket art", () => {
-    expect(poe1JewelSocket("Timeless Jewel", false)).toBe("JewelSocketActiveLegion");
-    expect(poe1JewelSocket("Murderous Eye Jewel", false)).toBe("JewelSocketActiveAbyss");
-    expect(poe1JewelSocket("Large Cluster Jewel", true)).toBe("JewelSocketActiveAltPurple");
+  it("maps jewel bases including magic and Synthesised headers to the upstream socket art", () => {
+    expect([
+      poe1JewelSocket("Timeless Jewel", false),
+      poe1JewelSocket("Murderous Eye Jewel", false),
+      poe1JewelSocket("Large Cluster Jewel", true),
+    ]).toStrictEqual([
+      "JewelSocketActiveLegion",
+      "JewelSocketActiveAbyss",
+      "JewelSocketActiveAltPurple",
+    ]);
+    expect(
+      poe1JewelSocket("Rarity: MAGIC\nVivid Crimson Jewel of Focus\n--------\nCobalt Jewel", false),
+    ).toBe("JewelSocketActiveRed");
+    expect(
+      poe1JewelSocket(
+        "Rarity: RARE\nDoom Eye\nSynthesised Searching Eye Jewel\nImplicits: 1",
+        false,
+      ),
+    ).toBe("JewelSocketActiveAbyss");
     expect(poe1JewelSocket("Ruby", false)).toBeUndefined();
   });
 
@@ -163,10 +197,13 @@ describe("poE 2 node art", () => {
     const start = treeNode(4, { ascendancy_name: "Pathfinder", kind: "start" });
     expect(poe2NodeArt(POE2, input(start, "alloc")).frame?.key).toBe("AscendancyMiddle");
     const classStart = treeNode(5, { kind: "start" });
-    expect(poe2NodeArt(POE2, input(classStart, "alloc")).frame).toBeUndefined();
+    expect(poe2NodeArt(POE2, input(classStart, "alloc"))).toStrictEqual({
+      clipIcon: false,
+      hidden: true,
+    });
   });
 
-  it("shows the socketed jewel by unique name, else by base", () => {
+  it("shows the socketed jewel by exact unique name first, then longest base name in header", () => {
     const socket = treeNode(6, { kind: "socket" });
     const unique = poe2NodeArt(POE2, input(socket, "alloc", { jewel: "Megalomaniac\nDiamond" }));
     expect(unique).toMatchObject({
@@ -174,6 +211,12 @@ describe("poE 2 node art", () => {
       jewel: { category: "jewelSockets", key: "Megalomaniac" },
     });
     expect(poe2JewelSocket(POE2, "Rarity: Rare\nGlyph Hope\nRuby")).toBe("Ruby");
+    expect(
+      poe2JewelSocket(
+        POE2,
+        "Rarity: MAGIC\nShimmering Time-Lost Sapphire of the Clouds\n--------\nRuby mod",
+      ),
+    ).toBe("Time-Lost Sapphire");
     expect(poe2JewelSocket(POE2, "Emerald")).toBeUndefined();
   });
 });

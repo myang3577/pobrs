@@ -1,5 +1,5 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/max-params, eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
@@ -140,20 +140,25 @@ function project(view: ViewTransform, node: Point): Point {
   return { x: node.x * view.scale + view.offsetX, y: node.y * view.scale + view.offsetY };
 }
 
-function reachOf(node: TreeNodeView, scale: number): number {
-  return Math.max(NODE_RADIUS[node.kind], MIN_GRAB_PX / scale);
+function reachOf(
+  node: TreeNodeView,
+  scale: number,
+  nodeRadii: Readonly<Record<TreeNodeKind, number>> = NODE_RADIUS,
+): number {
+  return Math.max(nodeRadii[node.kind], MIN_GRAB_PX / scale);
 }
 
 function nearestNode(
   nodes: readonly TreeNodeView[],
   world: Point,
   scale: number,
+  nodeRadii: Readonly<Record<TreeNodeKind, number>>,
 ): TreeNodeView | undefined {
   let bestDistance = Number.POSITIVE_INFINITY;
   let bestIndex = -1;
   for (const [index, node] of nodes.entries()) {
     const distance = Math.hypot(node.x - world.x, node.y - world.y);
-    if (distance <= reachOf(node, scale) && distance < bestDistance) {
+    if (distance <= reachOf(node, scale, nodeRadii) && distance < bestDistance) {
       bestDistance = distance;
       bestIndex = index;
     }
@@ -169,11 +174,13 @@ function findNodeAt(
   nodes: readonly TreeNodeView[],
   view: ViewTransform,
   point: Point,
+  nodeRadii: Readonly<Record<TreeNodeKind, number>> = NODE_RADIUS,
 ): TreeNodeView | undefined {
   return nearestNode(
     nodes,
     { x: (point.x - view.offsetX) / view.scale, y: (point.y - view.offsetY) / view.scale },
     view.scale,
+    nodeRadii,
   );
 }
 
