@@ -27,24 +27,34 @@ fn custom_mods(lines: &[&str]) -> String {
     )
 }
 
-fn skill_block(count: u32) -> String {
+fn skill_block(count: u32, group_count: Option<u32>) -> String {
+    let group_count = group_count.map_or_else(String::new, |n| format!(r#" groupCount="{n}""#));
     format!(
-        r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="ReserveSkill" skillId="ReserveSkill" level="1" count="{count}" enabled="true"/></Skill>"#
+        r#"<Skill mainActiveSkill="1" enabled="true"{group_count}><Gem nameSpec="ReserveSkill" skillId="ReserveSkill" level="1" count="{count}" enabled="true"/></Skill>"#
     )
 }
 
-fn spirit_reserved(skill: &Value, count: u32, lines: &[&str]) -> Result<f64, String> {
+fn spirit_reserved_in_group(
+    skill: &Value,
+    count: u32,
+    group_count: Option<u32>,
+    lines: &[&str],
+) -> Result<f64, String> {
     let config = custom_mods(lines);
     num(
         &eval_build(
             &json!([skill]),
             &json!([]),
             "",
-            &skill_block(count),
+            &skill_block(count, group_count),
             &config,
         )?,
         "SpiritReserved",
     )
+}
+
+fn spirit_reserved(skill: &Value, count: u32, lines: &[&str]) -> Result<f64, String> {
+    spirit_reserved_in_group(skill, count, None, lines)
 }
 
 #[test]
@@ -61,6 +71,34 @@ fn ancestral_bond_makes_totems_reserve_spirit_per_totem() -> Result<(), String> 
     let bond = "Totems reserve 75 Spirit each";
     assert_eq!(spirit_reserved(&totem, 3, &[SPIRIT, bond])?, 225.0);
     assert_eq!(spirit_reserved(&totem, 3, &[SPIRIT])?, 0.0);
+    Ok(())
+}
+
+#[test]
+fn group_count_overrides_gem_count_for_multiple_reservation() -> Result<(), String> {
+    let totem = skill_def("ReserveSkill", None, &["SummonsTotem"], &[], &json!([]));
+    let lines = [SPIRIT, "Totems reserve 75 Spirit each"];
+    // `groupCount` wins over the gem count, including zero.
+    assert_eq!(spirit_reserved_in_group(&totem, 1, Some(3), &lines)?, 225.0);
+    assert_eq!(spirit_reserved_in_group(&totem, 2, Some(0), &lines)?, 0.0);
+    assert_eq!(spirit_reserved_in_group(&totem, 2, None, &lines)?, 150.0);
+
+    let minions = reserving_skill(
+        &["MultipleReservation"],
+        &json!({ "spiritReservationFlat": 30.0 }),
+    );
+    assert_eq!(
+        spirit_reserved_in_group(&minions, 1, Some(3), &[SPIRIT])?,
+        90.0
+    );
+    assert_eq!(
+        spirit_reserved_in_group(&minions, 2, Some(0), &[SPIRIT])?,
+        0.0
+    );
+    assert_eq!(
+        spirit_reserved_in_group(&minions, 2, None, &[SPIRIT])?,
+        60.0
+    );
     Ok(())
 }
 
@@ -90,7 +128,7 @@ fn persistent_buffs_less_reservation_needs_both_types() -> Result<(), String> {
 fn hitting_main_skill_enables_hit_recently_conditions() -> Result<(), String> {
     let line = "50% increased Evasion Rating if you have Hit an Enemy Recently";
     let evasion = |skill: Value, lines: &[&str]| -> Result<f64, String> {
-        let block = skill_block(1).replace("ReserveSkill", "HitSkill");
+        let block = skill_block(1, None).replace("ReserveSkill", "HitSkill");
         let config = custom_mods(lines);
         num(
             &eval_build(&json!([skill]), &json!([]), "", &block, &config)?,
