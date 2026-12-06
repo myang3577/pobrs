@@ -32,6 +32,13 @@ fn table_info(jewel_type: u8) -> Option<(&'static str, u32, u32)> {
     })
 }
 
+/// File name stem of the lookup table of a jewel type.
+fn table_name(jewel_type: u8) -> Option<&'static str> {
+    table_info(jewel_type)
+        .map(|(name, ..)| name)
+        .or_else(|| abyss_table_name(jewel_type))
+}
+
 /// Item seed range of a Legion jewel type: the table range, with the step of 20 of Elegant
 /// Hubris.
 fn legion_seed_range(jewel_type: u8) -> Option<(u32, u32, u32)> {
@@ -142,6 +149,26 @@ impl TimelessLuts {
         })
     }
 
+    /// Returns whether the files of the lookup table of a jewel type exist. It does not read
+    /// them.
+    #[must_use]
+    pub fn has_table(&self, jewel_type: u8) -> bool {
+        let (Some(dir), Some(name)) = (self.dir.as_deref(), table_name(jewel_type)) else {
+            return false;
+        };
+        dir.join(format!("{name}.bin")).is_file() || !compressed_pieces(dir, name).is_empty()
+    }
+
+    /// Loads the lookup table of a jewel type unless it is loaded. Returns whether the table is
+    /// available.
+    #[must_use]
+    pub fn load(&self, jewel_type: u8) -> bool {
+        match table_info(jewel_type) {
+            Some((name, ..)) => self.table(jewel_type, name).is_some(),
+            None => self.abyss_table(jewel_type).is_some(),
+        }
+    }
+
     /// Returns the item seed range of a jewel type as `(min, max, step)`. Elegant Hubris has
     /// a step of 20. The Abyss jewel types read their range from the table header, so they have
     /// no range when the table is not available.
@@ -192,30 +219,106 @@ impl TimelessLuts {
         seed: u32,
         node_id: u32,
     ) -> Vec<u8> {
-        let Some((name, seed_min, seed_max)) = table_info(jewel_type) else {
+        let Some(row) = self.node_row(index, jewel_type, node_id) else {
             return Vec::new();
         };
         let seed = if jewel_type == 5 { seed / 20 } else { seed };
-        if !(seed_min..=seed_max).contains(&seed) {
-            return Vec::new();
-        }
-        let Some(node) = index.node(node_id) else {
-            return Vec::new();
-        };
-        let Some(table) = self.table(jewel_type, name) else {
+        let Some(offset) = seed
+            .checked_sub(row.seed_min)
+            .map(|offset| offset as usize)
+            .filter(|offset| *offset < row.seed_count)
+        else {
             return Vec::new();
         };
-        let seed_count = (seed_max - seed_min + 1) as usize;
-        let row = node.index as usize * seed_count;
-        let offset = (seed - seed_min) as usize;
         if jewel_type == GLORIOUS_VANITY {
-            return vanity_entry(&table, index, node.index, row, seed_count, offset);
+            return vanity_entry(
+                &row.table,
+                index,
+                row.node_index,
+                row.start,
+                row.seed_count,
+                offset,
+            );
         }
-        if node.index > index.size_notable {
-            return Vec::new();
-        }
-        table.get(row + offset).map_or_else(Vec::new, |b| vec![*b])
+        row.table
+            .get(row.start + offset)
+            .map_or_else(Vec::new, |b| vec![*b])
     }
+
+    /// The row of a passive in a Legion table, or `None` when the passive or the table is not
+    /// available. The tables other than Glorious Vanity only hold notables.
+    fn node_row(&self, index: &TimelessIndex, jewel_type: u8, node_id: u32) -> Option<NodeRow> {
+        let (name, seed_min, seed_max) = table_info(jewel_type)?;
+        let node = index.node(node_id)?;
+        if jewel_type != GLORIOUS_VANITY && node.index > index.size_notable {
+            return None;
+        }
+        let seed_count = (seed_max - seed_min + 1) as usize;
+        Some(NodeRow {
+            table: self.table(jewel_type, name)?,
+            node_index: node.index,
+            start: node.index as usize * seed_count,
+            seed_min,
+            seed_count,
+        })
+    }
+
+    /// Returns the raw entries of a passive for every seed of a Legion table (types 1 to 6), in
+    /// table seed order, see [`Self::lookup`]. It reads the table once, so a seed scan does not
+    /// look up each seed. The list is empty when the passive or the table is not available.
+    #[must_use]
+    pub fn node_entries(
+        &self,
+        index: &TimelessIndex,
+        jewel_type: u8,
+        node_id: u32,
+    ) -> Vec<Vec<u8>> {
+        let Some(row) = self.node_row(index, jewel_type, node_id) else {
+            return Vec::new();
+        };
+        let table = &row.table;
+        let Some(cells) = table.get(row.start..row.start + row.seed_count) else {
+            return Vec::new();
+        };
+        if jewel_type != GLORIOUS_VANITY {
+            return cells.iter().map(|b| vec![*b]).collect();
+        }
+        let mut start = vanity_data_start(index, row.node_index, row.seed_count);
+        cells
+            .iter()
+            .map(|&length| {
+                let end = start + usize::from(length);
+                let entry = table.get(start..end).map_or_else(Vec::new, <[u8]>::to_vec);
+                start = end;
+                entry
+            })
+            .collect()
+    }
+}
+
+/// The row of one passive in a Legion table: one cell per seed.
+struct NodeRow {
+    table: Arc<Vec<u8>>,
+    /// Position of the passive in the table.
+    node_index: u32,
+    /// Offset of the first cell.
+    start: usize,
+    /// Lowest table seed.
+    seed_min: u32,
+    /// Number of table seeds.
+    seed_count: usize,
+}
+
+/// Offset of the first Glorious Vanity entry of a passive: after the size bytes of all passives
+/// and the entries of the passives with a lower index.
+fn vanity_data_start(index: &TimelessIndex, node_index: u32, seed_count: usize) -> usize {
+    let earlier_nodes: usize = index
+        .nodes
+        .iter()
+        .filter(|node| node.index < node_index)
+        .map(|node| node.size as usize)
+        .sum();
+    index.size as usize * seed_count + earlier_nodes
 }
 
 /// Glorious Vanity layout: one size byte per passive and seed, then the entries of the seeds of
@@ -228,19 +331,12 @@ fn vanity_entry(
     seed_count: usize,
     offset: usize,
 ) -> Vec<u8> {
-    let sizes_len = index.size as usize * seed_count;
-    let earlier_nodes: usize = index
-        .nodes
-        .iter()
-        .filter(|node| node.index < node_index)
-        .map(|node| node.size as usize)
-        .sum();
     let Some(sizes) = table.get(row..row + seed_count) else {
         return Vec::new();
     };
     let earlier_seeds: usize = sizes[..offset].iter().map(|&b| usize::from(b)).sum();
     let length = usize::from(sizes[offset]);
-    let start = sizes_len + earlier_nodes + earlier_seeds;
+    let start = vanity_data_start(index, node_index, seed_count) + earlier_seeds;
     table
         .get(start..start + length)
         .map_or_else(Vec::new, <[u8]>::to_vec)
@@ -306,6 +402,49 @@ mod tests {
         assert_eq!(read_table(&dir, "T"), Some(vec![1]));
         fs::remove_file(dir.join("T.bin"))?;
         assert_eq!(read_table(&dir, "T"), Some(vec![3, 3]));
+        Ok(())
+    }
+
+    #[test]
+    fn node_entries_match_the_lookup_of_every_seed() -> std::io::Result<()> {
+        use super::super::timeless::TimelessNodeIndex;
+        let dir = temp_dir("entries")?;
+        let luts = TimelessLuts::new(dir.clone());
+        assert!(!luts.has_table(GLORIOUS_VANITY));
+        let index = TimelessIndex {
+            size: 2,
+            size_notable: 1,
+            nodes: vec![
+                TimelessNodeIndex {
+                    id: 5,
+                    index: 0,
+                    size: 3,
+                },
+                TimelessNodeIndex {
+                    id: 6,
+                    index: 1,
+                    size: 4,
+                },
+            ],
+            local_to_global: Vec::new(),
+        };
+        // Sizes of passive 5, sizes of passive 6, then the data of passive 5 and passive 6.
+        let seeds = 7901;
+        let mut table = vec![0; seeds * 2];
+        table[3] = 3;
+        table[seeds] = 2;
+        table[seeds + 7900] = 2;
+        table.extend([1, 2, 3, 4, 5, 6, 7]);
+        fs::write(dir.join("GloriousVanity.bin"), &table)?;
+        assert!(luts.has_table(GLORIOUS_VANITY) && luts.load(GLORIOUS_VANITY));
+        for node in [5, 6] {
+            let entries = luts.node_entries(&index, GLORIOUS_VANITY, node);
+            assert_eq!(entries.len(), seeds);
+            for (seed, entry) in (100..).zip(&entries) {
+                assert_eq!(*entry, luts.lookup(&index, GLORIOUS_VANITY, seed, node));
+            }
+        }
+        assert_eq!(luts.node_entries(&index, GLORIOUS_VANITY, 6)[7900], [6, 7]);
         Ok(())
     }
 

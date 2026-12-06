@@ -1,7 +1,19 @@
-//! Jewels in the passive tree sockets of the active spec.
+//! Jewels in the passive tree sockets of the active spec, and the timeless jewel seed finder.
+
+mod timeless_finder;
+
+#[cfg(test)]
+mod tests;
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+
+pub use timeless_finder::{
+    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
+    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    TimelessSeedSearchSnapshot, TimelessSocketOption,
+};
 
 use super::AppState;
 use super::edit::{active_spec_mut, not_found};

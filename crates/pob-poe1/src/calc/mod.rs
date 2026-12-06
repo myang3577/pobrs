@@ -32,7 +32,11 @@ pub use cluster::{
 pub use error::{CalcError, CalcResult};
 pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
 pub use output::Poe1CalcOutput;
-pub use setup::passive_tree_annotations;
+pub use setup::{
+    TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
+    TimelessSeedNode, TimelessSeedScan, passive_tree_annotations, timeless_jewel_kind,
+    timeless_jewel_kinds, timeless_radius_nodes,
+};
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstantsBundle;
