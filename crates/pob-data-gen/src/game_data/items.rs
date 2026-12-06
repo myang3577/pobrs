@@ -1,5 +1,7 @@
 //! Base item types of a game data bundle.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// Weapon base statistics. Absent damage types are `0`.
@@ -104,6 +106,9 @@ pub struct BaseItemDef {
     pub socket_limit: Option<u32>,
     /// Sorted item tags.
     pub tags: Vec<String>,
+    /// `PoE` 1 influence tag map (for example `shaper -> ring_shaper`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub influence_tags: BTreeMap<String, String>,
     /// Implicit modifier text. Lines are separated by `\n`.
     pub implicit: Option<String>,
     /// Mod tags of each implicit line, used by catalyst scaling. One list per implicit line.

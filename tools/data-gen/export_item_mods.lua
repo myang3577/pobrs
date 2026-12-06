@@ -1,0 +1,195 @@
+-- Encodes item affix pools (`ModExplicit`, `ModMaster`, `ModJewel*`, `ModFlask`, `ModCharm`)
+-- and PoE 1 cluster jewel definitions (`ClusterJewels.lua`) as JSON fragments for the game data
+-- bundle. Returns a function `(game, src, codec, array) -> affixes_json, clusters_json, counts`.
+
+local AFFIX_TYPES = {
+	Prefix = "prefix",
+	Suffix = "suffix",
+	Corrupted = "corrupted",
+	Implicit = "implicit",
+	Enchant = "enchant",
+}
+
+local POE1_MOD_SOURCES = {
+	{ source = "explicit", file = "ModExplicit.lua", keyed = true },
+	{ source = "master", file = "ModMaster.lua", keyed = false },
+	{ source = "jewel", file = "ModJewel.lua", keyed = true },
+	{ source = "abyss_jewel", file = "ModJewelAbyss.lua", keyed = true },
+	{ source = "cluster_jewel", file = "ModJewelCluster.lua", keyed = true },
+	{ source = "flask", file = "ModFlask.lua", keyed = true },
+}
+
+local POE2_MOD_SOURCES = {
+	{ source = "explicit", file = "ModItem.lua", keyed = true },
+	{ source = "jewel", file = "ModJewel.lua", keyed = true },
+	{ source = "flask", file = "ModFlask.lua", keyed = true },
+	{ source = "charm", file = "ModCharm.lua", keyed = true },
+}
+
+local CLUSTER_LIMITS = {
+	Small = { max_notables = 1, max_sockets = 0 },
+	Medium = { max_notables = 2, max_sockets = 1 },
+	Large = { max_notables = 3, max_sockets = 2 },
+}
+
+local function sorted_string_keys(tbl, predicate)
+	local keys = {}
+	for key, value in pairs(tbl or {}) do
+		if type(key) == "string" and (predicate == nil or predicate(value)) then
+			keys[#keys + 1] = key
+		end
+	end
+	table.sort(keys)
+	return keys
+end
+
+local function is_true(value)
+	return value == true
+end
+
+local function has_positive_weight(vals)
+	for _, value in ipairs(vals or {}) do
+		if type(value) == "number" and value > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+local function extract_lines(mod)
+	local lines = {}
+	for i = 1, #mod do
+		if type(mod[i]) == "string" then
+			lines[#lines + 1] = mod[i]
+		end
+	end
+	return lines
+end
+
+local function encode_obj(fields, str)
+	local parts = {}
+	for _, field in ipairs(fields) do
+		if field[2] ~= nil then
+			parts[#parts + 1] = str(field[1]) .. ":" .. field[2]
+		end
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function encode_affix(id, source, mod, codec, array)
+	local affix_type = AFFIX_TYPES[mod.type]
+	if not affix_type then
+		return nil
+	end
+	local lines = extract_lines(mod)
+	if #lines == 0 then
+		return nil
+	end
+	local allowed_types = sorted_string_keys(mod.types, is_true)
+	local weight_keys = mod.weightKey or {}
+	local weight_vals = mod.weightVal or {}
+	if #allowed_types == 0 and not has_positive_weight(weight_vals) then
+		return nil
+	end
+	local mult_keys = mod.weightMultiplierKey or {}
+	local mult_vals = mod.weightMultiplierVal or {}
+	local str, num = codec.str, codec.num
+	return encode_obj({
+		{ "id", str(id) },
+		{ "affix_type", str(affix_type) },
+		{ "source", str(source) },
+		{ "affix_name", str(mod.affix or "") },
+		{ "lines", array(lines, str) },
+		{ "level", num(mod.level or 1) },
+		{ "group", str(mod.group or "") },
+		{ "mod_tags", array(mod.modTags or {}, str) },
+		{ "weight_keys", array(weight_keys, str) },
+		{ "weight_vals", array(weight_vals, num) },
+		{ "weight_multiplier_keys", #mult_keys > 0 and array(mult_keys, str) or nil },
+		{ "weight_multiplier_vals", #mult_vals > 0 and array(mult_vals, num) or nil },
+		{ "allowed_types", #allowed_types > 0 and array(allowed_types, str) or nil },
+	}, str)
+end
+
+local function export_affixes(game, src, codec, array)
+	local specs = game == "poe1" and POE1_MOD_SOURCES or POE2_MOD_SOURCES
+	local encoded = {}
+	local seen_ids = {}
+	for _, spec in ipairs(specs) do
+		local tbl = dofile(src .. "/Data/" .. spec.file)
+		if spec.keyed then
+			for _, key in ipairs(sorted_string_keys(tbl)) do
+				local id = seen_ids[key] and (spec.source .. ":" .. key) or key
+				local entry = encode_affix(id, spec.source, tbl[key], codec, array)
+				if entry then
+					seen_ids[id] = true
+					encoded[#encoded + 1] = entry
+				end
+			end
+		else
+			for index, mod in ipairs(tbl) do
+				local id = spec.source .. "_" .. tostring(index)
+				local entry = encode_affix(id, spec.source, mod, codec, array)
+				if entry then
+					seen_ids[id] = true
+					encoded[#encoded + 1] = entry
+				end
+			end
+		end
+	end
+	return "[\n" .. table.concat(encoded, ",\n") .. "\n]", #encoded
+end
+
+local function encode_cluster_skill(id, skill, codec, array)
+	local str = codec.str
+	return encode_obj({
+		{ "id", str(id) },
+		{ "name", str(skill.name or id) },
+		{ "tag", str(skill.tag or id) },
+		{ "stats", array(skill.stats or {}, str) },
+		{ "enchant", array(skill.enchant or {}, str) },
+	}, str)
+end
+
+local function export_cluster_jewels(src, codec, array)
+	local data = dofile(src .. "/Data/ClusterJewels.lua")
+	local base_names = sorted_string_keys(data.jewels)
+	table.sort(base_names, function(a, b)
+		local sa = (data.jewels[a].sizeIndex or 0)
+		local sb = (data.jewels[b].sizeIndex or 0)
+		if sa ~= sb then
+			return sa < sb
+		end
+		return a < b
+	end)
+	local str, num = codec.str, codec.num
+	local encoded = {}
+	for _, base_name in ipairs(base_names) do
+		local jewel = data.jewels[base_name]
+		local limits = CLUSTER_LIMITS[jewel.size] or { max_notables = 1, max_sockets = 0 }
+		local skill_ids = sorted_string_keys(jewel.skills)
+		local skills = {}
+		for i, skill_id in ipairs(skill_ids) do
+			skills[i] = encode_cluster_skill(skill_id, jewel.skills[skill_id], codec, array)
+		end
+		encoded[#encoded + 1] = encode_obj({
+			{ "base_name", str(base_name) },
+			{ "size", str(jewel.size) },
+			{ "min_nodes", num(jewel.minNodes) },
+			{ "max_nodes", num(jewel.maxNodes) },
+			{ "max_notables", num(limits.max_notables) },
+			{ "max_sockets", num(limits.max_sockets) },
+			{ "skills", "[" .. table.concat(skills, ",") .. "]" },
+		}, str)
+	end
+	return "[\n" .. table.concat(encoded, ",\n") .. "\n]", #encoded
+end
+
+return function(game, src, codec, array)
+	local affixes_json, affix_count = export_affixes(game, src, codec, array)
+	local clusters_json, cluster_count = nil, 0
+	if game == "poe1" then
+		clusters_json, cluster_count = export_cluster_jewels(src, codec, array)
+	end
+	return affixes_json, clusters_json, affix_count, cluster_count
+end

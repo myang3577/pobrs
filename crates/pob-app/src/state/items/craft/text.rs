@@ -8,9 +8,9 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemBases, ParseOptions, ParsedItem};
 use pob_poe2::item::{Item, LineFlag, parse_mod_line};
 
-use super::craft::{ItemCraftPatch, ItemCraftState, TaggedModLine, checked_text, invalid};
-use super::craft_identity::Identity;
-use super::craft_properties::{ParsedProperties, is_property};
+use super::identity::Identity;
+use super::properties::{ParsedProperties, is_property};
+use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, checked_text, invalid};
 use crate::AppError;
 
 const IMPLICIT_HEADER: &str = concat!("Implicit", "s:");

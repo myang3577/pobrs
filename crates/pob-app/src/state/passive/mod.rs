@@ -14,7 +14,7 @@ mod annotations_tests;
 #[cfg(test)]
 mod class_switch_tests;
 #[cfg(test)]
-mod cluster_tests;
+pub(in crate::state) mod cluster_tests;
 #[cfg(test)]
 mod node_power_cache_tests;
 #[cfg(test)]

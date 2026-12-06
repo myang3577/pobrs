@@ -7,11 +7,6 @@ mod controls;
 #[cfg(test)]
 mod controls_tests;
 mod craft;
-mod craft_identity;
-mod craft_properties;
-#[cfg(test)]
-mod craft_tests;
-mod craft_text;
 mod pool;
 #[cfg(test)]
 mod pool_tests;
@@ -28,7 +23,10 @@ pub use controls::{
 
 pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
-    ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state, item_craft_state_with_data,
+    AffixGroupOption, AffixQuery, AffixTierOption, ApplyAffixRequest, ClusterJewelAffixPool,
+    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool, ItemCraftPatch, ItemCraftState, TaggedModLine,
+    item_craft_state, item_craft_state_with_data,
 };
 pub use pool::compatible_item_slots;
 pub use unique_ranking::{

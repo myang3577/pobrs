@@ -74,7 +74,7 @@ pub fn is_jewel_text(text: &str) -> bool {
 ///
 /// Cluster jewel sockets are synthetic nodes that the tree data does not list, so they pass when
 /// the node is allocated.
-fn validate_socket_node(
+pub(super) fn validate_socket_node(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
     node_id: u32,

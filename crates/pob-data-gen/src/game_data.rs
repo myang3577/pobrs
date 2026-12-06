@@ -3,6 +3,8 @@
 //! The JSON bundle is produced by `tools/data-gen/export_game_data.sh` from pinned upstream `PoB`
 //! data.
 
+mod affixes;
+mod cluster_jewels;
 mod items;
 mod minions;
 mod runes;
@@ -18,6 +20,8 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+pub use affixes::{AffixSource, AffixType, ItemAffixDef};
+pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
 pub use minions::MinionDef;
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
@@ -42,6 +46,10 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     #[serde(default)]
     uniques: Vec<UniqueItemDef>,
+    #[serde(default)]
+    item_affixes: Vec<ItemAffixDef>,
+    #[serde(default)]
+    cluster_jewels: Vec<ClusterJewelDef>,
     #[serde(default)]
     legion: LegionData,
     #[serde(default)]
@@ -71,6 +79,12 @@ pub struct GameDataBundle {
     /// Unique items as item text. Empty when the bundle has no unique data.
     #[serde(default)]
     pub uniques: Vec<UniqueItemDef>,
+    /// Rollable and craftable item affixes. Empty when the bundle has no affix data.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub item_affixes: Vec<ItemAffixDef>,
+    /// `PoE` 1 cluster jewel definitions. Empty for `PoE` 2 or when omitted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cluster_jewels: Vec<ClusterJewelDef>,
     /// Timeless jewel passives. Empty when the bundle has no Legion data.
     #[serde(default)]
     pub legion: LegionData,
@@ -89,6 +103,8 @@ pub struct GameDataBundle {
     gem_id_index: HashMap<String, usize>,
     #[serde(skip)]
     skill_index: HashMap<String, usize>,
+    #[serde(skip)]
+    affix_index: HashMap<String, usize>,
 }
 
 /// Maps each key to its position. Returns an error naming the first duplicate key.
@@ -147,6 +163,10 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         let base_index = index_unique("base item", raw.bases.iter().map(|b| b.name.as_str()))?;
         let gem_id_index = index_unique("gem id", raw.gems.iter().map(|g| g.id.as_str()))?;
         let skill_index = index_unique("skill id", raw.skills.iter().map(|s| s.id.as_str()))?;
+        let affix_index = index_unique(
+            "affix id",
+            raw.item_affixes.iter().map(|affix| affix.id.as_str()),
+        )?;
         check_skills(&raw.skills)?;
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
@@ -159,6 +179,8 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             minions: raw.minions,
             runes: raw.runes,
             uniques: raw.uniques,
+            item_affixes: raw.item_affixes,
+            cluster_jewels: raw.cluster_jewels,
             legion: raw.legion,
             timeless_index: raw.timeless_index,
             timeless: TimelessLuts::default(),
@@ -166,6 +188,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             gem_name_index,
             gem_id_index,
             skill_index,
+            affix_index,
         })
     }
 }
@@ -250,5 +273,21 @@ impl GameDataBundle {
     #[must_use]
     pub fn skill_for_gem(&self, gem: &GemDef) -> Option<&SkillDef> {
         self.skill_by_id(&gem.granted_effect_id)
+    }
+
+    /// Returns the item affix definition with the given id.
+    #[must_use]
+    pub fn affix_by_id(&self, id: &str) -> Option<&ItemAffixDef> {
+        self.affix_index
+            .get(id)
+            .and_then(|&i| self.item_affixes.get(i))
+    }
+
+    /// Returns the `PoE` 1 cluster jewel definition for the given base name.
+    #[must_use]
+    pub fn cluster_jewel_by_base(&self, base_name: &str) -> Option<&ClusterJewelDef> {
+        self.cluster_jewels
+            .iter()
+            .find(|jewel| jewel.base_name.eq_ignore_ascii_case(base_name))
     }
 }

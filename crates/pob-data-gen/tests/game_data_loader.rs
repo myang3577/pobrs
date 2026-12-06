@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use pob_core::Game;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{AffixSource, AffixType, GameDataBundle};
 
 const FIXTURE: &str = r#"{
   "game": "poe1",
@@ -316,4 +316,73 @@ fn older_bundles_default_the_new_fields() {
     let base = data.base_by_name("Rusted Sword");
     assert_eq!(base.map(|b| b.implicit_mod_types.len()), Some(0));
     assert_eq!(base.and_then(|b| b.spirit.or(b.quality)), None);
+    assert_eq!(
+        data.item_affixes,
+        [] as [pob_data_gen::game_data::ItemAffixDef; 0]
+    );
+    assert_eq!(
+        data.cluster_jewels,
+        [] as [pob_data_gen::game_data::ClusterJewelDef; 0]
+    );
+}
+
+#[test]
+fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() {
+    let json = r#"{
+      "game": "poe1",
+      "upstream_commit": "abc123",
+      "bases": [],
+      "gems": [],
+      "skills": [],
+      "item_affixes": [
+        {"id": "Strength1", "affix_type": "suffix", "source": "explicit",
+         "affix_name": "of the Brute", "lines": ["+(8-12) to Strength"],
+         "level": 1, "group": "Strength", "mod_tags": ["attribute"],
+         "weight_keys": ["ring", "default"], "weight_vals": [1000, 0]},
+        {"id": "master_1", "affix_type": "prefix", "source": "master",
+         "affix_name": "Upgraded", "lines": ["+(15-25) to maximum Life"],
+         "level": 15, "group": "IncreasedLife", "mod_tags": ["resource", "life"],
+         "weight_keys": [], "weight_vals": [], "allowed_types": ["Ring"]}
+      ],
+      "cluster_jewels": [
+        {"base_name": "Medium Cluster Jewel", "size": "Medium",
+         "min_nodes": 4, "max_nodes": 6, "max_notables": 2, "max_sockets": 1,
+         "skills": [
+           {"id": "affliction_fire_damage_over_time_multiplier",
+            "name": "Fire Damage over Time Multiplier",
+            "tag": "affliction_fire_damage_over_time_multiplier",
+            "stats": ["+4% to Fire Damage over Time Multiplier"],
+            "enchant": ["Added Small Passive Skills grant: +4% to Fire Damage over Time Multiplier"]}
+         ]}
+      ]
+    }"#;
+    let Ok(data) = load(json) else {
+        return;
+    };
+    let strength = data.affix_by_id("Strength1");
+    assert_eq!(strength.map(|a| a.affix_type), Some(AffixType::Suffix));
+    assert_eq!(strength.map(|a| a.source), Some(AffixSource::Explicit));
+    let master = data.affix_by_id("master_1");
+    assert_eq!(
+        master.map(|a| a.allowed_types.as_slice()),
+        Some(&["Ring".to_owned()][..])
+    );
+    let medium = data.cluster_jewel_by_base("Medium Cluster Jewel");
+    assert_eq!(
+        medium.map(|c| (c.min_nodes, c.max_nodes, c.max_notables)),
+        Some((4, 6, 2))
+    );
+
+    let dup_json = r#"{
+      "game": "poe1", "upstream_commit": "abc", "bases": [], "gems": [], "skills": [],
+      "item_affixes": [
+        {"id": "Dup", "affix_type": "prefix", "source": "explicit", "affix_name": "",
+         "lines": ["+1 to Life"], "level": 1, "group": "Life", "mod_tags": [],
+         "weight_keys": ["default"], "weight_vals": [100]},
+        {"id": "Dup", "affix_type": "suffix", "source": "explicit", "affix_name": "",
+         "lines": ["+2 to Life"], "level": 1, "group": "Life", "mod_tags": [],
+         "weight_keys": ["default"], "weight_vals": [100]}
+      ]
+    }"#;
+    assert!(load_err(dup_json).contains("duplicate affix id"));
 }
