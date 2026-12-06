@@ -83,3 +83,13 @@ fn ally_presence_lines_hoist_parsed_tags_onto_the_outer_extra_aura() -> Result<(
     );
     Ok(())
 }
+
+#[test]
+fn minion_revival_speed_is_a_player_modifier() {
+    let result = parse_mod("Minions Revive 25% faster");
+    assert_eq!(result.unparsed_remainder, None);
+    assert_eq!(
+        result.mods,
+        vec![Mod::number("MinionRevivalSpeed", ModType::Inc, 25.0)]
+    );
+}

@@ -371,6 +371,37 @@ fn publish_totems_summoned(
     enemy.set_multiplier("TotemsSummoned", summoned.max(current));
 }
 
+/// `LifeCost` of each skill of the active groups, except the curses that Blasphemy triggers
+/// (`Calcs.lua:533-561`). Each skill is calculated only when the iterator reaches it.
+fn other_life_costs<'a>(
+    env: &'a Env<'a>,
+    doc: &'a BuildDocument,
+    data: &'a GameDataBundle,
+    constants: Option<&'a GameConstantsBundle>,
+    action_speed: f64,
+) -> impl Iterator<Item = f64> + 'a {
+    skill::groups_with_activity(doc)
+        .filter(|(_, active)| *active)
+        .flat_map(move |(group, _)| {
+            skill::group_active_skills(group, data).map(|main| (main, group.slot.as_deref()))
+        })
+        .filter(move |(main, _)| {
+            let mut types = main.skill.skill_types.iter().cloned().collect();
+            !skill::link_supports(main.group_gems, data, &mut types)
+                .iter()
+                .any(|(support, _)| support.id == "SupportBlasphemyPlayer")
+        })
+        .map(move |(main, slot)| {
+            let mut scratch = CalcOutput::default();
+            let stats = SkillEvaluationOutput {
+                stats: Some(&mut scratch),
+                breakdown: None,
+            };
+            evaluate_skill(env, &main, slot, data, constants, action_speed, stats);
+            scratch.number("LifeCost").unwrap_or(0.0)
+        })
+}
+
 pub(super) fn calculate(
     env: &Env,
     doc: &BuildDocument,
@@ -394,6 +425,11 @@ pub(super) fn calculate(
                 breakdown: breakdown.map(|b| (doc, b)),
             },
         );
+        if env.db.flag(&["EternalLife"], &EvalConfig::default()) {
+            let main_cost = out.number("LifeCost").unwrap_or(0.0);
+            let others = other_life_costs(env, doc, data, constants, action_speed);
+            costs::record_eternal_life_warning(std::iter::once(main_cost).chain(others), out);
+        }
     }
 
     if full_dps_requested {

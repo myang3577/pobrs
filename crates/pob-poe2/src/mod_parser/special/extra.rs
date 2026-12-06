@@ -4,13 +4,13 @@ use pob_core::mod_db::{
     Mod, ModFlags, ModTag, ModType, MultiplierThresholdTag, PerStatTag, PercentStatTag,
 };
 
-use super::ParseResult;
-use super::condition_tables::ENEMY_CONDITIONS;
-use super::condition_tables::take_fired_types;
-use super::special::damage_type_name;
+use super::super::ParseResult;
+use super::super::condition_tables::ENEMY_CONDITIONS;
+use super::super::condition_tables::take_fired_types;
+use super::damage_type_name;
 use crate::calc::skill_type_id;
 
-fn parsed(mods: Vec<Mod>) -> ParseResult {
+pub(super) fn parsed(mods: Vec<Mod>) -> ParseResult {
     ParseResult {
         mods,
         unparsed_remainder: None,
@@ -18,7 +18,7 @@ fn parsed(mods: Vec<Mod>) -> ParseResult {
 }
 
 /// Reads a finite number such as `+30`, `30` or `30%`.
-fn number(text: &str) -> Option<f64> {
+pub(super) fn number(text: &str) -> Option<f64> {
     text.trim_start_matches('+')
         .trim_end_matches('%')
         .parse::<f64>()
@@ -465,7 +465,7 @@ fn parse_support_gem_threshold(lower: &str) -> Option<ParseResult> {
 /// Parses `you and allies in your presence have <mod>` by delegating the inner mod text.
 fn parse_you_and_allies_presence(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("you and allies in your presence have ")?;
-    let res = super::parse_mod(rest);
+    let res = super::super::parse_mod(rest);
     res.is_complete().then_some(res)
 }
 
@@ -518,22 +518,6 @@ fn parse_cooldown_not_consume(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
-/// Parses `#% increased/reduced Minion Duration` (`ModParser.lua:648`).
-fn parse_minion_duration(lower: &str) -> Option<ParseResult> {
-    let (value, sign) = if let Some(v) = lower.strip_suffix(" increased minion duration") {
-        (v, 1.0)
-    } else {
-        (lower.strip_suffix(" reduced minion duration")?, -1.0)
-    };
-    let amount = number(value)? * sign;
-    Some(parsed(vec![
-        Mod::number("Duration", ModType::Inc, amount).with_tag(ModTag::SkillType {
-            skill_type: skill_type_id("CreatesMinion"),
-            neg: false,
-        }),
-    ]))
-}
-
 /// Parses the lines of the real-build parser gaps. Returns `None` for other lines.
 pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
     parse_gain_as_extra(lower)
@@ -547,7 +531,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_leech(lower))
         .or_else(|| parse_instant_leech(lower))
         .or_else(|| parse_gain_on_event(lower))
-        .or_else(|| super::on_kill::parse_percent_on_kill(lower))
+        .or_else(|| super::super::on_kill::parse_percent_on_kill(lower))
         .or_else(|| parse_crimson_power(lower))
         .or_else(|| parse_life_to_mana_regen(lower))
         .or_else(|| parse_life_loss_prevented(lower))
@@ -559,10 +543,10 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_you_and_allies_presence(lower))
         .or_else(|| parse_str_req_armour(lower))
         .or_else(|| parse_cooldown_not_consume(lower))
-        .or_else(|| parse_minion_duration(lower))
-        .or_else(|| super::wordings::parse_wording(lower))
-        .or_else(|| super::cost::parse_cost_wording(lower))
-        .or_else(|| super::projectiles::parse_projectile_line(lower))
+        .or_else(|| super::minion::parse_minion_line(lower))
+        .or_else(|| super::super::wordings::parse_wording(lower))
+        .or_else(|| super::super::cost::parse_cost_wording(lower))
+        .or_else(|| super::super::projectiles::parse_projectile_line(lower))
         .or_else(|| parse_curse_limit(lower))
-        .or_else(|| super::defence::parse_defence_line(lower))
+        .or_else(|| super::super::defence::parse_defence_line(lower))
 }

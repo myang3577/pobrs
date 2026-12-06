@@ -75,15 +75,18 @@ the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity
 | -------------------- | -----: | -------------------------------------------------------------- |
 | `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched)          |
 | `poe2-synthetic`     |     16 | 100.0% (10,581 exact, 350 in tolerance, 0 mismatched)          |
-| `poe2` (real builds) |     20 | 99.6% (15,016 exact, 424 in tolerance, 55 mismatched)          |
+| `poe2` (real builds) |     20 | 99.6% (15,018 exact, 424 in tolerance, 55 mismatched)          |
 | `poe1` (real builds) |     19 | 94.7% (100.0% over the 18 builds that have a non-empty golden) |
 
 One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
 not a calculation gap. The 100.0% value excludes that build. PoE 1 has 12,740 exact keys, 332 keys
 in tolerance, 0 mismatched keys, and 0 unimplemented keys; all 18 non-empty real PoE 1 builds
-reach 100.0% (0 mismatched, 0 unimplemented). PoE 2 has 15,016 exact keys, 424 keys in tolerance,
-55 mismatched keys, and 3 unimplemented keys; all 20 real PoE 2 builds reach 95.5% or more, and 16
+reach 100.0% (0 mismatched, 0 unimplemented). PoE 2 has 15,018 exact keys, 424 keys in tolerance,
+55 mismatched keys, and 1 unimplemented key; all 20 real PoE 2 builds reach 95.6% or more, and 16
 reach 100.0% (0 mismatched, 0 unimplemented).
+
+The remaining PoE 2 differences are not calculation gaps. See
+[PoE 2 Golden Capture Divergences](#poe-2-golden-capture-divergences).
 
 ## Benchmark
 
@@ -169,6 +172,33 @@ Findings:
   Upstream builds the uniques of these files in code, for example Watcher's Eye, Forbidden Flame and
   Forbidden Flesh, and Impossible Escape. The unique browser does not list them. A unique whose base
   item is not in the data bundle is skipped, like upstream `Main.lua` does.
+
+## PoE 2 Golden Capture Divergences
+
+`tools/parity/capture.lua` loads all builds of a game in one LuaJIT process. Upstream state from
+one build changes the output of a later build. A capture of the build alone (`capture.lua` with
+only that XML in the input directory) gives different values for three real PoE 2 builds:
+
+| Build                 | Keys | Example                                   | Alone matches `pobrs` |
+| --------------------- | ---: | ----------------------------------------- | --------------------- |
+| `pobbin_RPEDNm2Cy5Vy` |   18 | `DurationMod` 2.25 in golden, 2.29 alone  | Yes                   |
+| `pobbin_vqrRJJWMme4D` |    2 | `FireResistTotal` 84 in golden, 86 alone  | Yes                   |
+| `pobbin_wS-S5R5EYZfC` |   34 | `EnergyShield` 7688 in golden, 7838 alone | Yes                   |
+
+- `pobbin_wS-S5R5EYZfC` gives the golden values when `pobbin_vqrRJJWMme4D` is captured before it
+  in the same process.
+- To fix the goldens, capture each build in a new LuaJIT process.
+
+The PoE 2 tree files `tree-poe2-0_3.json` and `tree-poe2-0_4.json` must come from the current
+`export_tree.lua`. Older exports do not have the switchable node `options`. Then a `0_4` build
+such as `pobbin_Gzc3q_zSVl34` gets the base node stats instead of the class option, for example
+`Principal Infusion` instead of `Entropy` for a Witch (`DurationMod` 1.75 instead of 1.93).
+
+With per-build captures and current tree exports, the 20 real PoE 2 builds have 15,061 exact keys,
+436 keys in tolerance, 0 mismatched keys, and 1 unimplemented key. The unimplemented key is
+`ActiveSkeletonLimit` of `pobbin_wS-S5R5EYZfC`. Upstream writes the limit output of every skill
+whose minion data has a `limit` (`CalcPerform.lua:1347-1349`), and the exported minion data does
+not include `limit` yet.
 
 ## Item Parser Divergences
 
