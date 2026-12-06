@@ -115,6 +115,7 @@ function addItem(build: BuildView, rawText: string): BuildView {
     is_jewel: isMockJewelText(trimmed),
     raw: trimmed,
     title: itemTitleFromRaw(trimmed),
+    used_in_sets: [],
   };
   const all_items = [...build.all_items, nextEntry];
   return { ...build, all_items, jewel_items: syncJewelItems(all_items) };

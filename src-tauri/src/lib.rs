@@ -182,6 +182,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::unequip_slot,
             edit::toggle_flask,
             edit::items::preview_equip_item,
+            edit::items::preview_update_item_text,
             edit::items::add_item,
             edit::items::update_item_by_id,
             edit::items::delete_item,
@@ -196,7 +197,9 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::set_imbued_support,
             edit::toggle_skill_group,
             edit::toggle_gem,
-            edit::set_config_input,
+            edit::config::set_config_input,
+            edit::config::remove_config_input,
+            edit::config::set_custom_modifier_blocks,
             edit::update_notes,
             edit::undo_build,
             edit::redo_build,
@@ -225,7 +228,6 @@ mod tests {
     use pob_app::GameBundle;
 
     use super::*;
-    use crate::build_view::ConfigKind;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -466,59 +468,6 @@ mod tests {
         assert!(!gem.skills[0].gems[0].enabled);
         assert!(state.toggle_gem(0, 5).is_err());
         assert!(state.toggle_skill_group(5).is_err());
-        Ok(())
-    }
-
-    #[test]
-    fn set_config_input_updates_and_appends_inputs() -> TestResult {
-        let state = loaded_state()?;
-        let view = state.set_config_input(
-            "usePowerCharges".to_owned(),
-            ConfigValuePayload::Bool { value: false },
-        )?;
-        let view = state
-            .set_config_input(
-                "enemyLevel".to_owned(),
-                ConfigValuePayload::Number { value: 84.0 },
-            )
-            .map(|new| (view, new))?;
-        let config = |view: &BuildView| -> Vec<(String, ConfigKind, String)> {
-            view.config
-                .iter()
-                .map(|c| (c.name.clone(), c.kind, c.value.clone()))
-                .collect()
-        };
-        assert_eq!(
-            config(&view.0)[1],
-            (
-                "usePowerCharges".to_owned(),
-                ConfigKind::Bool,
-                "false".to_owned()
-            )
-        );
-        assert_eq!(
-            config(&view.1)[2],
-            ("enemyLevel".to_owned(), ConfigKind::Number, "84".to_owned())
-        );
-        assert!(
-            state
-                .set_config_input(
-                    "x".to_owned(),
-                    ConfigValuePayload::Number { value: f64::NAN }
-                )
-                .is_err()
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn config_payload_deserializes_from_ui_json() -> TestResult {
-        let bool_value: ConfigValuePayload =
-            serde_json::from_value(json!({"type": "bool", "value": true}))?;
-        let number: ConfigValuePayload =
-            serde_json::from_value(json!({"type": "number", "value": 2.5}))?;
-        assert_eq!(bool_value, ConfigValuePayload::Bool { value: true });
-        assert_eq!(number, ConfigValuePayload::Number { value: 2.5 });
         Ok(())
     }
 

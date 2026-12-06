@@ -7,15 +7,20 @@ use pob_app::{
     group_active_skills,
 };
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ConfigInput, GemSpec, SkillGroup, TreeSpec};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
+#[cfg(test)]
+pub(crate) use self::config_views::ConfigKind;
+pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
+use self::config_views::{active_config_text, config_view, custom_mod_blocks_view};
 use self::item_views::{BuildItemView, all_items};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 use self::set_views::{SetViews, set_views};
 
+pub(crate) mod config_views;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod set_views;
@@ -87,29 +92,6 @@ pub struct ItemView {
     pub active: bool,
 }
 
-/// Value type of a config input.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ConfigKind {
-    /// A boolean option.
-    Bool,
-    /// A number option.
-    Number,
-    /// A text option.
-    Text,
-}
-
-/// A saved config input of the active config set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ConfigView {
-    /// Option name.
-    pub name: String,
-    /// Value type.
-    pub kind: ConfigKind,
-    /// Value as text.
-    pub value: String,
-}
-
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BuildView {
@@ -150,6 +132,8 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Config inputs.
     pub config: Vec<ConfigView>,
+    /// Custom modifier blocks of the active config set.
+    pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
     pub notes: String,
     /// Passive tree version of the active spec. The UI reloads the tree when it changes.
@@ -250,55 +234,6 @@ fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
         .collect()
 }
 
-/// The config input that holds the custom modifier lines.
-const CUSTOM_MODS: &str = "customMods";
-
-fn config_kind(input: &ConfigInput) -> ConfigKind {
-    match input {
-        ConfigInput::Bool { .. } => ConfigKind::Bool,
-        ConfigInput::Number { .. } => ConfigKind::Number,
-        ConfigInput::Text { .. } => ConfigKind::Text,
-    }
-}
-
-fn config_value(input: &ConfigInput) -> String {
-    match input {
-        ConfigInput::Bool { value, .. } => value.to_string(),
-        ConfigInput::Number { value, .. } => value.to_string(),
-        ConfigInput::Text { value, .. } => value.clone(),
-    }
-}
-
-fn config_view(doc: &BuildDocument) -> Vec<ConfigView> {
-    active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id).map_or_default(|set| {
-        let mut views: Vec<ConfigView> = set
-            .inputs
-            .iter()
-            .map(|input| ConfigView {
-                name: input.name().to_owned(),
-                kind: config_kind(input),
-                value: config_value(input),
-            })
-            .collect();
-        // Calculations read the custom modifier blocks, not the legacy input, so show them.
-        if let Some(text) = set.effective_custom_mods() {
-            let view = ConfigView {
-                name: CUSTOM_MODS.to_owned(),
-                kind: ConfigKind::Text,
-                value: text,
-            };
-            match views
-                .iter_mut()
-                .find(|existing| existing.name == CUSTOM_MODS)
-            {
-                Some(existing) => *existing = view,
-                None => views.push(view),
-            }
-        }
-        views
-    })
-}
-
 fn skills_view(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<SkillGroupView> {
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
         set.groups
@@ -328,15 +263,6 @@ fn weapon_set_nodes(doc: &BuildDocument, set: u32) -> Vec<u32> {
 
 fn mastery_effects(doc: &BuildDocument) -> BTreeMap<u32, u32> {
     active_tree_spec(doc).map_or_default(|spec| spec.mastery_effects.iter().copied().collect())
-}
-
-fn active_config_text(doc: &BuildDocument, input_name: &str) -> Option<String> {
-    active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id).and_then(|set| {
-        set.inputs.iter().find_map(|input| match input {
-            ConfigInput::Text { name, value } if name == input_name => Some(value.clone()),
-            _ => None,
-        })
-    })
 }
 
 /// The kind of a stat value that is not finite.
@@ -443,6 +369,7 @@ pub(crate) fn build_view(
         items: items_view(doc),
         all_items: all_items(doc),
         config: config_view(doc),
+        custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
         allocated_nodes: allocated_nodes(doc),

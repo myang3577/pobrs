@@ -22,21 +22,21 @@ import { useItemDiffPreview } from "../pool/use-item-diff-preview";
 const MAX_SHOWN = 100;
 
 interface UniqueItemPickerProps {
+  readonly buildRevision: number;
   readonly uniques: GameList<UniqueItemOption>;
-  /** Slot to preview into when a unique has no default slot. */
-  readonly fallbackSlot?: string | undefined;
   /** Non-mutating stat-diff preview handler for hovering or focusing a unique. */
-  readonly onPreviewEquip?: PreviewEquipFn | undefined;
+  readonly onPreviewEquip: PreviewEquipFn | undefined;
   /** Called with the item text and the default slot of the chosen unique. */
   readonly onPick: (rawText: string, slot: string | null) => void;
 }
 
 /**
- * Searchable list of unique items. Choosing one fills in its item text; hover previews stat diff.
+ * Searchable list of unique items. Choosing one fills in its item text; hover previews stat diff
+ * for uniques that have a default equipment slot.
  */
 function UniqueItemPicker({
+  buildRevision,
   uniques,
-  fallbackSlot,
   onPreviewEquip,
   onPick,
 }: UniqueItemPickerProps): JSX.Element {
@@ -48,8 +48,12 @@ function UniqueItemPicker({
     () => filterUniques(uniques.items, query, itemType),
     [uniques, query, itemType],
   );
-  const previewSlot = preview?.default_slot ?? fallbackSlot;
-  const diff = useItemDiffPreview(onPreviewEquip, previewSlot, preview?.raw);
+  const previewSlot = preview?.default_slot ?? undefined;
+  const diff = useItemDiffPreview(onPreviewEquip, {
+    rawText: preview?.raw,
+    revision: buildRevision,
+    slot: previewSlot,
+  });
   return (
     <div className="base-item-picker">
       <div className="form-row">

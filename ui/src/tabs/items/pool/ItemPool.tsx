@@ -1,8 +1,6 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Tauri payloads use null for Option::None.
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -10,12 +8,13 @@ import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/
 import { AddPoolItemForm } from "./AddPoolItemForm";
 import type { JSX } from "react";
 import { PoolItemEditor } from "./PoolItemEditor";
+import { PoolItemRow } from "./PoolItemRow";
 import { useState } from "react";
 
 type PoolFilter = "all" | "jewels" | "unequipped";
 
 const FILTER_OPTIONS: readonly { readonly id: PoolFilter; readonly label: string }[] = [
-  { id: "unequipped", label: "Unequipped & Jewels" },
+  { id: "unequipped", label: "Unequipped" },
   { id: "jewels", label: "Jewels" },
   { id: "all", label: "All Items" },
 ];
@@ -30,6 +29,8 @@ interface ItemPoolProps {
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
 }
 
+const EMPTY_LENGTH = 0;
+
 function matchesFilter(item: BuildItemView, filter: PoolFilter): boolean {
   if (filter === "jewels") {
     return item.is_jewel;
@@ -40,17 +41,9 @@ function matchesFilter(item: BuildItemView, filter: PoolFilter): boolean {
   return true;
 }
 
-function statusLabelOf(item: BuildItemView, socketedIds: ReadonlySet<number>): string {
-  if (item.equipped_slot !== null) {
-    return `Equipped: ${item.equipped_slot}`;
-  }
-  if (socketedIds.has(item.id)) {
-    return "Socketed";
-  }
-  return "Unequipped";
+function isItemInUse(item: BuildItemView, socketedIds: ReadonlySet<number>): boolean {
+  return item.used_in_sets.length > EMPTY_LENGTH || socketedIds.has(item.id);
 }
-
-const EMPTY_LENGTH = 0;
 
 function collectSocketedIds(jewelSockets: readonly TreeJewelSocketView[]): ReadonlySet<number> {
   const ids = new Set<number>();
@@ -60,6 +53,72 @@ function collectSocketedIds(jewelSockets: readonly TreeJewelSocketView[]): Reado
     }
   }
   return ids;
+}
+
+interface PoolActions {
+  readonly confirmDeleteId: number | undefined;
+  readonly editingItem: BuildItemView | undefined;
+  readonly handleCancelDelete: () => void;
+  readonly handleCloseEditor: () => void;
+  readonly handleConfirmDelete: (itemId: number) => void;
+  readonly handleEdit: (itemId: number) => void;
+  readonly handleRequestDelete: (item: BuildItemView) => void;
+}
+
+function resolveIfPresent(
+  allItems: readonly BuildItemView[],
+  id: number | undefined,
+): number | undefined {
+  if (id === undefined || !allItems.some((item) => item.id === id)) {
+    return undefined;
+  }
+  return id;
+}
+
+function usePoolActions(
+  allItems: readonly BuildItemView[],
+  socketedIds: ReadonlySet<number>,
+  onDeleteItem: (itemId: number) => Promise<boolean>,
+): PoolActions {
+  const [editingId, setEditingId] = useState<number>();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number>();
+  const [trackedItems, setTrackedItems] = useState(allItems);
+
+  if (trackedItems !== allItems) {
+    setTrackedItems(allItems);
+    setEditingId(resolveIfPresent(allItems, editingId));
+    setConfirmDeleteId(resolveIfPresent(allItems, confirmDeleteId));
+  }
+
+  function performDelete(itemId: number): void {
+    if (editingId === itemId) {
+      setEditingId(undefined);
+    }
+    setConfirmDeleteId(undefined);
+    void onDeleteItem(itemId);
+  }
+
+  function handleRequestDelete(item: BuildItemView): void {
+    if (isItemInUse(item, socketedIds)) {
+      setConfirmDeleteId(item.id);
+      return;
+    }
+    performDelete(item.id);
+  }
+
+  return {
+    confirmDeleteId,
+    editingItem: allItems.find((item) => item.id === editingId),
+    handleCancelDelete: () => {
+      setConfirmDeleteId(undefined);
+    },
+    handleCloseEditor: () => {
+      setEditingId(undefined);
+    },
+    handleConfirmDelete: performDelete,
+    handleEdit: setEditingId,
+    handleRequestDelete,
+  };
 }
 
 /** Unequipped item and tree jewel pool with create, edit-by-ID, and delete controls. */
@@ -73,10 +132,9 @@ function ItemPool({
   onDeleteItem,
 }: ItemPoolProps): JSX.Element {
   const [filter, setFilter] = useState<PoolFilter>("unequipped");
-  const [editingId, setEditingId] = useState<number>();
   const socketedIds = collectSocketedIds(jewelSockets);
   const visible = allItems.filter((item) => matchesFilter(item, filter));
-  const editingItem = allItems.find((item) => item.id === editingId);
+  const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
 
   return (
     <section aria-label="Item and jewel pool" className="item-pool">
@@ -101,45 +159,25 @@ function ItemPool({
       {visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
       <ul className="item-pool-list" aria-label="Pool items">
         {visible.map((item) => (
-          <li key={item.id} className="item-pool-row">
-            <div className="item-pool-info">
-              <strong>{item.title}</strong>
-              <span className="item-pool-badge">{statusLabelOf(item, socketedIds)}</span>
-              {item.is_jewel && <span className="item-pool-badge">Jewel</span>}
-            </div>
-            <div className="form-row">
-              <button
-                type="button"
-                disabled={!canEdit}
-                aria-label={`Edit ${item.title}`}
-                onClick={() => {
-                  setEditingId(item.id);
-                }}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                disabled={!canEdit}
-                aria-label={`Delete ${item.title}`}
-                onClick={() => {
-                  void onDeleteItem(item.id);
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </li>
+          <PoolItemRow
+            key={item.id}
+            item={item}
+            canEdit={canEdit}
+            confirming={actions.confirmDeleteId === item.id}
+            socketedIds={socketedIds}
+            onEdit={actions.handleEdit}
+            onRequestDelete={actions.handleRequestDelete}
+            onConfirmDelete={actions.handleConfirmDelete}
+            onCancelDelete={actions.handleCancelDelete}
+          />
         ))}
       </ul>
-      {editingItem !== undefined && (
+      {actions.editingItem !== undefined && (
         <PoolItemEditor
-          key={`${editingItem.id}:${editingItem.raw}`}
-          item={editingItem}
+          key={`${actions.editingItem.id}:${actions.editingItem.raw}`}
+          item={actions.editingItem}
           onSave={onUpdateItemById}
-          onClose={() => {
-            setEditingId(undefined);
-          }}
+          onClose={actions.handleCloseEditor}
         />
       )}
     </section>

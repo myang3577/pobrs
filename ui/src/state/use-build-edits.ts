@@ -5,6 +5,7 @@ import type {
   AddGemInput,
   BuildView,
   ConfigValue,
+  CustomModBlockView,
   DuplicateSetInput,
   ExportedBuild,
   IpcClient,
@@ -40,6 +41,7 @@ interface BuildEdits {
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handlePreviewNode: (nodeId: number) => Promise<NodeDiffPreview>;
+  readonly handlePreviewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleRenameSet: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
@@ -76,6 +78,8 @@ interface BuildEdits {
   readonly handleUpdateItemText: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
+  readonly handleRemoveConfig: (name: string) => Promise<boolean>;
+  readonly handleSetCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
   readonly handleSaveNotes: (notes: string) => Promise<boolean>;
   readonly handleExport: () => Promise<boolean>;
   /** Exports the build. Resolves to the export, or `undefined` when it failed. */
@@ -205,7 +209,10 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
       handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
       handlePreviewNodes: async (nodeIds) => client.previewNodesAllocation(nodeIds),
+      handlePreviewUpdateItemText: async (slot, rawText) =>
+        client.previewUpdateItemText(slot, rawText),
       handleRedo: async () => edit(async () => client.redoBuild()),
+      handleRemoveConfig: async (name) => edit(async () => client.removeConfigInput(name)),
       handleRemoveGem: async (groupIndex, gemIndex) =>
         edit(async () => client.removeGem(groupIndex, gemIndex)),
       handleRemoveSkillGroup: async (groupIndex) =>
@@ -221,6 +228,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetCharacterChoices: async (input) =>
         edit(async () => client.setCharacterChoices(input)),
       handleSetConfig: async (name, value) => edit(async () => client.setConfigInput(name, value)),
+      handleSetCustomModBlocks: async (blocks) =>
+        edit(async () => client.setCustomModBlocks(blocks)),
       handleSetGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
         edit(async () => client.setGemSkillPart(groupIndex, gemIndex, skillPart)),
       handleSetImbuedSupport: async (groupIndex, imbuedSupport) =>

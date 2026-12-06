@@ -1,0 +1,81 @@
+//! Tauri commands for config input and custom modifier block edits.
+
+use pob_core::build_xml::CustomModifierBlock;
+use serde::Deserialize;
+use tauri::State;
+
+use crate::{BuildView, DesktopState, run_blocking};
+
+/// A config value sent by the UI.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ConfigValuePayload {
+    /// A boolean option.
+    Bool {
+        /// New value.
+        value: bool,
+    },
+    /// A number option.
+    Number {
+        /// New value.
+        value: f64,
+    },
+    /// A text option, such as the enemy boss tier.
+    Text {
+        /// New value.
+        value: String,
+    },
+}
+
+impl DesktopState {
+    pub(crate) fn set_config_input(
+        &self,
+        name: String,
+        value: ConfigValuePayload,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| match value {
+            ConfigValuePayload::Bool { value } => state.set_config_bool(name, value),
+            ConfigValuePayload::Number { value } => state.set_config_number(name, value),
+            ConfigValuePayload::Text { value } => state.set_config_text(&name, &value),
+        })
+    }
+
+    pub(crate) fn remove_config_input(&self, name: &str) -> Result<BuildView, String> {
+        self.edit(|state| state.remove_config_input(name))
+    }
+
+    pub(crate) fn set_custom_modifier_blocks(
+        &self,
+        blocks: Vec<CustomModifierBlock>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_custom_modifier_blocks(blocks))
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn set_config_input(
+    name: String,
+    value: ConfigValuePayload,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.set_config_input(name, value)).await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_config_input(
+    name: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.remove_config_input(&name)).await
+}
+
+#[tauri::command]
+pub(crate) async fn set_custom_modifier_blocks(
+    blocks: Vec<CustomModifierBlock>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_custom_modifier_blocks(blocks)
+    })
+    .await
+}

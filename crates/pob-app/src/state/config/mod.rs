@@ -1,0 +1,104 @@
+//! Config input and custom modifier block edits of the active build.
+
+mod custom_mods;
+mod remove;
+#[cfg(test)]
+mod tests;
+
+use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet};
+
+use super::AppState;
+use crate::AppError;
+
+/// The legacy config input name that holds custom modifier lines.
+pub(super) const CUSTOM_MODS_INPUT: &str = "customMods";
+
+/// The active config set, if the build has at least one.
+pub(super) fn existing_active_config_set_mut(doc: &mut BuildDocument) -> Option<&mut ConfigSet> {
+    let index = doc
+        .config_sets
+        .iter()
+        .position(|set| set.id == doc.active_config_set)
+        .unwrap_or(0);
+    doc.config_sets.get_mut(index)
+}
+
+/// The active config set. It creates an empty set when the build has none.
+pub(super) fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
+    if doc.config_sets.is_empty() {
+        doc.config_sets.push(ConfigSet {
+            id: doc.active_config_set,
+            title: None,
+            inputs: Vec::new(),
+            placeholders: Vec::new(),
+            custom_modifier_blocks: Vec::new(),
+        });
+    }
+    let index = doc
+        .config_sets
+        .iter()
+        .position(|set| set.id == doc.active_config_set)
+        .unwrap_or(0);
+    &mut doc.config_sets[index]
+}
+
+impl AppState {
+    /// Sets a boolean config input of the active config set. It adds the input when it is new.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or the name is empty.
+    pub fn set_config_bool(&mut self, name: String, value: bool) -> Result<(), AppError> {
+        self.recorded(|state| state.set_config_input(ConfigInput::Bool { name, value }))
+    }
+
+    /// Sets a number config input of the active config set. It adds the input when it is new.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the name is empty, or the value is not finite.
+    pub fn set_config_number(&mut self, name: String, value: f64) -> Result<(), AppError> {
+        self.recorded(|state| {
+            if !value.is_finite() {
+                return Err(AppError::InvalidInput(format!(
+                    "config value '{name}' must be a finite number"
+                )));
+            }
+            state.set_config_input(ConfigInput::Number { name, value })
+        })
+    }
+
+    /// Sets a text config input of the active config set. It adds the input when it is new.
+    ///
+    /// Rejects `customMods`; edit custom modifier blocks through
+    /// [`Self::set_custom_modifier_blocks`] instead so multi-block metadata stays intact.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the name is empty, or `name` is `customMods`.
+    pub fn set_config_text(&mut self, name: &str, value: &str) -> Result<(), AppError> {
+        self.recorded(|state| {
+            if name.trim() == CUSTOM_MODS_INPUT {
+                return Err(AppError::InvalidInput(
+                    "edit custom modifiers through custom modifier blocks".to_owned(),
+                ));
+            }
+            state.set_config_input(ConfigInput::Text {
+                name: name.to_owned(),
+                value: value.to_owned(),
+            })
+        })
+    }
+
+    fn set_config_input(&mut self, input: ConfigInput) -> Result<(), AppError> {
+        if input.name().trim().is_empty() {
+            return Err(AppError::InvalidInput("config name is empty".to_owned()));
+        }
+        let set = active_config_set_mut(self.active_build_mut()?);
+        match set.inputs.iter_mut().find(|old| old.name() == input.name()) {
+            Some(old) => *old = input,
+            None => set.inputs.push(input),
+        }
+        Ok(())
+    }
+}

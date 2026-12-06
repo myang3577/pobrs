@@ -14,7 +14,7 @@ import type {
   TreeGraphView,
   TreeNodeView,
 } from "./types";
-import { equipCustomItem, extraModBonuses } from "./mock-build/items";
+import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { syncJewelSockets } from "./mock-build/jewels";
 import { unallocateNode } from "./mock-prune";
@@ -245,14 +245,17 @@ interface PreviewContext {
   readonly tree: TreeGraphView;
 }
 
-function previewEquipItem(
+function previewItemDiff(
   build: BuildView,
-  target: { readonly rawText: string; readonly slot: string },
+  target: { readonly mode: "equip" | "update"; readonly rawText: string; readonly slot: string },
   context: PreviewContext,
 ): ItemDiffPreview {
   const before = recalculate(build, context.baseStats, context.tree);
-  const equipped = equipCustomItem(build, target.slot, target.rawText);
-  const after = recalculate(equipped, context.baseStats, context.tree);
+  let nextBuild = equipCustomItem(build, target.slot, target.rawText);
+  if (target.mode === "update") {
+    nextBuild = updateItemText(build, target.slot, target.rawText);
+  }
+  const after = recalculate(nextBuild, context.baseStats, context.tree);
   return { deltas: deltasBetween(before, after), slot: target.slot.trim() };
 }
 
@@ -284,7 +287,7 @@ function previewNodesAllocation(
 
 export {
   allocateNodes,
-  previewEquipItem,
+  previewItemDiff,
   previewNodeDiff,
   previewNodesAllocation,
   recalculate,

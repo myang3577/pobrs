@@ -71,6 +71,7 @@ const VALID_BUILD_VIEW = {
   class_name: "Marauder",
   config: [],
   config_sets: [{ id: 1, title: "Default" }],
+  custom_mod_blocks: [],
   evaluated: true,
   flags: {},
   game: "poe1",

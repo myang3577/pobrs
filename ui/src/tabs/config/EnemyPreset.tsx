@@ -22,10 +22,11 @@ interface EnemyPresetProps {
   readonly level: string | undefined;
   readonly disabled: boolean;
   readonly onChange: (name: string, value: ConfigValue) => Promise<boolean>;
+  readonly onRemove: (name: string) => Promise<boolean>;
 }
 
-/** Boss tier and level of the enemy. */
-function EnemyPreset({ boss, level, disabled, onChange }: EnemyPresetProps): JSX.Element {
+/** Boss tier and clearable level of the enemy. */
+function EnemyPreset({ boss, level, disabled, onChange, onRemove }: EnemyPresetProps): JSX.Element {
   const savedLevel = level ?? "";
   const tier = normalizeBossTier(boss);
   return (
@@ -56,6 +57,7 @@ function EnemyPreset({ boss, level, disabled, onChange }: EnemyPresetProps): JSX
           max={ENEMY_LEVEL_MAX}
           integer
           onCommit={async (value) => onChange(ENEMY_LEVEL_INPUT, { type: "number", value })}
+          onClear={async () => onRemove(ENEMY_LEVEL_INPUT)}
         />
       </div>
     </fieldset>

@@ -8,6 +8,7 @@ import type {
   AddGemInput,
   BuildView,
   ConfigValue,
+  CustomModBlockView,
   DuplicateSetInput,
   Game,
   IpcClient,
@@ -66,7 +67,9 @@ type EditCommands = Pick<
   | "previewEquipItem"
   | "previewNodesAllocation"
   | "previewNodeToggle"
+  | "previewUpdateItemText"
   | "redoBuild"
+  | "removeConfigInput"
   | "removeGem"
   | "removeSkillGroup"
   | "renameSet"
@@ -78,6 +81,7 @@ type EditCommands = Pick<
   | "setBuildHeader"
   | "setCharacterChoices"
   | "setConfigInput"
+  | "setCustomModBlocks"
   | "setGemSkillPart"
   | "setImbuedSupport"
   | "setMainSocketGroup"
@@ -141,7 +145,13 @@ function createEditCommands(invoke: Invoke): EditCommands {
         await invoke("preview_nodes_allocation", { nodeIds }),
         "preview_nodes_allocation",
       ),
+    previewUpdateItemText: async (slot: string, rawText: string) =>
+      parseItemDiffPreview(
+        await invoke("preview_update_item_text", { rawText, slot }),
+        "preview_update_item_text",
+      ),
     redoBuild: async () => edit("redo_build", {}),
+    removeConfigInput: async (name: string) => edit("remove_config_input", { name }),
     removeGem: async (groupIndex: number, gemIndex: number) =>
       edit("remove_gem", { gemIndex, groupIndex }),
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
@@ -157,6 +167,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_character_choices", { ...input }),
     setConfigInput: async (name: string, value: ConfigValue) =>
       edit("set_config_input", { name, value }),
+    setCustomModBlocks: async (blocks: readonly CustomModBlockView[]) =>
+      edit("set_custom_modifier_blocks", { blocks }),
     setGemSkillPart: async (groupIndex: number, gemIndex: number, skillPart: number) =>
       edit("set_gem_skill_part", { gemIndex, groupIndex, skillPart }),
     setImbuedSupport: async (groupIndex: number, imbuedSupport: string | null) =>

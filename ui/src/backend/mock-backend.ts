@@ -23,10 +23,12 @@ import {
   addGem,
   addSkillGroup,
   exportOf,
+  removeConfig,
   removeGem,
   removeSkillGroup,
   setCharacterChoices,
   setConfig,
+  setCustomModBlocks,
   setGemSkillPart,
   setHeader,
   setImbuedSupport,
@@ -39,7 +41,7 @@ import {
 } from "./mock-edits";
 import {
   allocateNodes,
-  previewEquipItem,
+  previewItemDiff,
   previewNodeDiff,
   previewNodesAllocation,
   recalculate,
@@ -245,7 +247,11 @@ function createMockClient(): IpcClient {
     },
     previewEquipItem: async (slot, rawText) => {
       const { baseStats, build, tree } = loadedPreviewContext(state);
-      return previewEquipItem(build, { rawText, slot }, { baseStats, tree });
+      return previewItemDiff(build, { mode: "equip", rawText, slot }, { baseStats, tree });
+    },
+    previewUpdateItemText: async (slot, rawText) => {
+      const { baseStats, build, tree } = loadedPreviewContext(state);
+      return previewItemDiff(build, { mode: "update", rawText, slot }, { baseStats, tree });
     },
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
@@ -259,9 +265,11 @@ function createMockClient(): IpcClient {
       const { baseStats, build, tree } = loadedPreviewContext(state);
       return previewNodeDiff(build, nodeId, { baseStats, tree });
     },
+    removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
     setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
+    setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
     setMasteryEffect: async (nodeId, effectId) =>
       edit((build) => setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game))),
     setTreeJewel: async (nodeId, itemId) => edit((build) => setTreeJewel(build, nodeId, itemId)),

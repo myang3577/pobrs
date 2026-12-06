@@ -11,6 +11,7 @@ mod base_items;
 mod character_choices;
 #[cfg(test)]
 mod character_choices_tests;
+mod config;
 mod edit;
 mod gems;
 mod header;

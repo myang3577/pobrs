@@ -112,7 +112,12 @@ describe("config tab", () => {
     });
     expect(apply.disabled).toBe(false);
     fireEvent.click(apply);
-    await expectConfig(client, "customMods", CUSTOM_MODS);
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.custom_mod_blocks).toStrictEqual([
+        { enabled: true, text: CUSTOM_MODS, title: "Default" },
+      ]);
+    });
     await vi.waitFor(() => {
       expect(sidebar.getByText("Life").parentElement?.textContent).toContain("4,310");
     });

@@ -39,7 +39,7 @@ function editText(): HTMLTextAreaElement {
 }
 
 function openEditor(onSave = vi.fn<Save>().mockResolvedValue(true)): typeof onSave {
-  render(createElement(ItemEditor, { item: RING, onSave }));
+  render(createElement(ItemEditor, { buildRevision: 0, item: RING, onPreview: undefined, onSave }));
   fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
   return onSave;
 }

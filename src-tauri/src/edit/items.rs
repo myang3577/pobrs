@@ -16,6 +16,16 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
+    pub(crate) fn preview_update_item_text(
+        &self,
+        slot: &str,
+        raw_text: &str,
+    ) -> Result<ItemDiffPreview, String> {
+        self.lock()?
+            .preview_update_item_text(slot, raw_text)
+            .map_err(|err| err.to_string())
+    }
+
     pub(crate) fn add_item(&self, raw_text: &str) -> Result<BuildView, String> {
         self.edit(|state| state.add_item(raw_text))
     }
@@ -41,6 +51,18 @@ pub(crate) async fn preview_equip_item(
 ) -> Result<ItemDiffPreview, String> {
     run_blocking(state, move |desktop| {
         desktop.preview_equip_item(&slot, &raw_text)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn preview_update_item_text(
+    slot: String,
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<ItemDiffPreview, String> {
+    run_blocking(state, move |desktop| {
+        desktop.preview_update_item_text(&slot, &raw_text)
     })
     .await
 }

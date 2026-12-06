@@ -199,6 +199,25 @@ pub(super) fn apply_item_text_update(item: &mut RawItem, trimmed_text: &str) {
     trimmed_text.clone_into(&mut item.text);
 }
 
+pub(super) fn update_equipped_item_in_doc(
+    doc: &mut BuildDocument,
+    slot: &str,
+    trimmed_text: &str,
+) -> Result<(), AppError> {
+    let item_id = active_item_set_mut(doc)
+        .and_then(|set| set.slots.iter().find(|s| s.name == slot))
+        .map(|s| s.item_id)
+        .filter(|&id| id != 0)
+        .ok_or_else(|| not_found(format_args!("equipped item in slot {slot}")))?;
+    let item = doc
+        .items
+        .iter_mut()
+        .find(|item| item.id == item_id)
+        .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
+    apply_item_text_update(item, trimmed_text);
+    Ok(())
+}
+
 impl AppState {
     /// Adds a custom item from raw text and equips it into `slot` in the active item set.
     ///
@@ -227,18 +246,7 @@ impl AppState {
         self.recorded(|state| {
             let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
             let doc = state.active_build_mut()?;
-            let item_id = active_item_set_mut(doc)
-                .and_then(|set| set.slots.iter().find(|s| s.name == trimmed_slot))
-                .map(|s| s.item_id)
-                .filter(|&id| id != 0)
-                .ok_or_else(|| not_found(format_args!("equipped item in slot {trimmed_slot}")))?;
-            let item = doc
-                .items
-                .iter_mut()
-                .find(|item| item.id == item_id)
-                .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
-            apply_item_text_update(item, trimmed_text);
-            Ok(())
+            update_equipped_item_in_doc(doc, trimmed_slot, trimmed_text)
         })
     }
 

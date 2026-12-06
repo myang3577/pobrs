@@ -3,6 +3,7 @@
 import type {
   BuildItemView,
   BuildView,
+  CustomModBlockView,
   ItemDiffPreview,
   JewelItemView,
   MasteryEffectView,
@@ -198,20 +199,44 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
       is_jewel: expectBoolean(obj, "is_jewel", command),
       raw: expectString(obj, "raw", command),
       title: expectString(obj, "title", command),
+      used_in_sets: parseOptionalNumberArray(obj, "used_in_sets", command),
     };
   });
 }
 
-/** The item pool, jewel, and weapon set fields of a build view. */
+function parseCustomModBlocks(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly CustomModBlockView[] {
+  if (obj["custom_mod_blocks"] === undefined) {
+    return [];
+  }
+  return expectArray(obj, "custom_mod_blocks", command).map((entry, index) => {
+    const block = expectRecord(entry, command, `custom_mod_blocks[${index}]`);
+    return {
+      enabled: expectBoolean(block, "enabled", command),
+      text: expectString(block, "text", command),
+      title: expectString(block, "title", command),
+    };
+  });
+}
+
+/** The item pool, custom modifier blocks, jewel, and weapon set fields of a build view. */
 function parseTreeFields(
   obj: Readonly<Record<string, unknown>>,
   command: string,
 ): Pick<
   BuildView,
-  "all_items" | "jewel_items" | "jewel_sockets" | "weapon_set1_nodes" | "weapon_set2_nodes"
+  | "all_items"
+  | "custom_mod_blocks"
+  | "jewel_items"
+  | "jewel_sockets"
+  | "weapon_set1_nodes"
+  | "weapon_set2_nodes"
 > {
   return {
     all_items: parseAllItems(obj, command),
+    custom_mod_blocks: parseCustomModBlocks(obj, command),
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, command),
     weapon_set1_nodes: parseOptionalNumberArray(obj, "weapon_set1_nodes", command),

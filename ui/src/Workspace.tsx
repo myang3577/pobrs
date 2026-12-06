@@ -54,6 +54,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     <ItemsTab
       key={workbench.buildGeneration}
       build={build}
+      buildRevision={workbench.buildRevision}
       game={workbench.status?.active_game ?? "poe1"}
       loaded={isGameLoaded(workbench)}
       edits={workbench.edits}

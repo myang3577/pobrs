@@ -1,0 +1,144 @@
+// Test bodies read as one sequence of hook state transitions.
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ItemDiffPreview } from "../../../backend/types";
+import type { PreviewEquipFn } from "./use-item-diff-preview";
+import { createDeferred } from "../../../testing/test-support";
+import { useItemDiffPreview } from "./use-item-diff-preview";
+
+type PreviewDeferred = ReturnType<typeof createDeferred<ItemDiffPreview>>;
+
+function previewOf(slot: string, lifeDelta: number): ItemDiffPreview {
+  return {
+    deltas: [{ after: 100 + lifeDelta, before: 100, delta: lifeDelta, stat: "Life" }],
+    slot,
+  };
+}
+
+function createDeferredPair(): {
+  readonly first: PreviewDeferred;
+  readonly fn: ReturnType<typeof vi.fn<PreviewEquipFn>>;
+  readonly second: PreviewDeferred;
+} {
+  const first = createDeferred<ItemDiffPreview>();
+  const second = createDeferred<ItemDiffPreview>();
+  const fn = vi
+    .fn<PreviewEquipFn>()
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise);
+  return { first, fn, second };
+}
+
+async function advanceDebounce(): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(160);
+  });
+}
+
+async function flushMicrotasks(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe(useItemDiffPreview, () => {
+  it("drops late responses from an older build revision and runs a fresh preview", async () => {
+    vi.useFakeTimers();
+    const { first, fn, second } = createDeferredPair();
+
+    const { result, rerender } = renderHook(
+      ({ revision }) =>
+        useItemDiffPreview(fn, { rawText: "Rarity: RARE\nBelt", revision, slot: "Belt" }),
+      { initialProps: { revision: 1 } },
+    );
+
+    await advanceDebounce();
+    expect(fn).toHaveBeenCalledExactlyOnceWith("Belt", "Rarity: RARE\nBelt");
+
+    rerender({ revision: 2 });
+    expect(result.current).toBeUndefined();
+
+    first.resolve(previewOf("Belt", 50));
+    await flushMicrotasks();
+    expect(result.current).toBeUndefined();
+
+    await advanceDebounce();
+    expect(fn).toHaveBeenCalledTimes(2);
+
+    second.resolve(previewOf("Belt", 80));
+    await flushMicrotasks();
+    expect(result.current).toStrictEqual(previewOf("Belt", 80));
+  });
+
+  it("ignores out-of-order responses when inputs change before resolution", async () => {
+    vi.useFakeTimers();
+    const { first, fn, second } = createDeferredPair();
+
+    const { result, rerender } = renderHook(
+      ({ rawText }) => useItemDiffPreview(fn, { rawText, revision: 1, slot: "Ring 1" }),
+      { initialProps: { rawText: "Rarity: RARE\nRing A" } },
+    );
+
+    await advanceDebounce();
+    rerender({ rawText: "Rarity: RARE\nRing B" });
+    await advanceDebounce();
+
+    second.resolve(previewOf("Ring 1", 30));
+    await flushMicrotasks();
+    expect(result.current).toStrictEqual(previewOf("Ring 1", 30));
+
+    first.resolve(previewOf("Ring 1", 99));
+    await flushMicrotasks();
+    expect(result.current).toStrictEqual(previewOf("Ring 1", 30));
+  });
+
+  it("clears the preview when a request fails", async () => {
+    vi.useFakeTimers();
+    const fn = vi
+      .fn<PreviewEquipFn>()
+      .mockResolvedValueOnce(previewOf("Belt", 40))
+      .mockRejectedValueOnce(new Error("no game data"));
+
+    const { result, rerender } = renderHook(
+      ({ rawText }) => useItemDiffPreview(fn, { rawText, revision: 1, slot: "Belt" }),
+      { initialProps: { rawText: "Rarity: RARE\nBelt A" } },
+    );
+
+    await advanceDebounce();
+    expect(result.current).toStrictEqual(previewOf("Belt", 40));
+
+    rerender({ rawText: "Rarity: RARE\nBelt B" });
+    await advanceDebounce();
+    expect(result.current).toBeUndefined();
+  });
+
+  it("does not invoke preview when disabled or inputs are blank", async () => {
+    vi.useFakeTimers();
+    const fn = vi.fn<PreviewEquipFn>().mockResolvedValue(previewOf("Belt", 10));
+
+    const disabled = renderHook(() =>
+      useItemDiffPreview(undefined, { rawText: "Rarity: NORMAL", revision: 1, slot: "Belt" }),
+    );
+    const blankSlot = renderHook(() =>
+      useItemDiffPreview(fn, { rawText: "Rarity: NORMAL", revision: 1, slot: "   " }),
+    );
+    const blankRaw = renderHook(() =>
+      useItemDiffPreview(fn, { rawText: "   ", revision: 1, slot: "Belt" }),
+    );
+
+    await advanceDebounce();
+    expect(fn).not.toHaveBeenCalled();
+    expect(disabled.result.current).toBeUndefined();
+    expect(blankSlot.result.current).toBeUndefined();
+    expect(blankRaw.result.current).toBeUndefined();
+  });
+});

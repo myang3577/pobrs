@@ -12,9 +12,10 @@ import { RawItemEditForm } from "./editor-tools/RawItemEditForm";
 import { useItemDiffPreview } from "./pool/use-item-diff-preview";
 
 interface ItemEditorProps {
+  readonly buildRevision: number;
   readonly item: ItemView;
   readonly onSave: (slot: string, rawText: string) => Promise<boolean>;
-  readonly onPreview?: PreviewEquipFn | undefined;
+  readonly onPreview: PreviewEquipFn | undefined;
 }
 
 function previewTextOf(draft: string | undefined, unchanged: boolean): string | undefined {
@@ -25,12 +26,16 @@ function previewTextOf(draft: string | undefined, unchanged: boolean): string | 
 }
 
 /** Raw item text of a slot. Edit shows a text field, live stat-diff badges, and Save. */
-function ItemEditor({ item, onSave, onPreview }: ItemEditorProps): JSX.Element {
+function ItemEditor({ buildRevision, item, onSave, onPreview }: ItemEditorProps): JSX.Element {
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const unchanged = draft !== undefined && draft.trim() === item.raw.trim();
-  const diff = useItemDiffPreview(onPreview, item.slot, previewTextOf(draft, unchanged));
+  const diff = useItemDiffPreview(onPreview, {
+    rawText: previewTextOf(draft, unchanged),
+    revision: buildRevision,
+    slot: item.slot,
+  });
 
   if (draft === undefined) {
     return (

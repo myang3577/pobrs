@@ -1,10 +1,7 @@
 //! Edits of the active build and its export.
 
 use pob_core::Game;
-use pob_core::build_xml::{
-    BuildDocument, ConfigInput, ConfigSet, CustomModifierBlock, GemSpec, SkillGroup, SkillSet,
-    TreeSpec,
-};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, TreeSpec};
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
@@ -13,9 +10,6 @@ use super::passive_path::toggled_spec;
 use crate::evaluate::{active_spec, diff_outputs};
 use crate::export::build_to_xml;
 use crate::{AppError, GameBundle, NodeDiffPreview, evaluate_build};
-
-/// The config input that holds the custom modifier lines.
-const CUSTOM_MODS_INPUT: &str = "customMods";
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
 pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> {
@@ -174,25 +168,6 @@ fn ensure_active_skill_set_mut(doc: &mut BuildDocument) -> &mut SkillSet {
         .position(|set| set.id == doc.active_skill_set)
         .unwrap_or(0);
     &mut doc.skill_sets[index]
-}
-
-/// The active config set. It creates an empty set when the build has none.
-fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
-    if doc.config_sets.is_empty() {
-        doc.config_sets.push(ConfigSet {
-            id: doc.active_config_set,
-            title: None,
-            inputs: Vec::new(),
-            placeholders: Vec::new(),
-            custom_modifier_blocks: Vec::new(),
-        });
-    }
-    let index = doc
-        .config_sets
-        .iter()
-        .position(|set| set.id == doc.active_config_set)
-        .unwrap_or(0);
-    &mut doc.config_sets[index]
 }
 
 pub(super) fn not_found(what: impl std::fmt::Display) -> AppError {
@@ -499,75 +474,6 @@ impl AppState {
             skill_group_mut(state.active_build_mut()?, group_index)?.imbued_support = name;
             Ok(())
         })
-    }
-
-    /// Sets a boolean config input of the active config set. It adds the input when it is new.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported or the name is empty.
-    pub fn set_config_bool(&mut self, name: String, value: bool) -> Result<(), AppError> {
-        self.recorded(|state| state.set_config_input(ConfigInput::Bool { name, value }))
-    }
-
-    /// Sets a number config input of the active config set. It adds the input when it is new.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the name is empty, or the value is not finite.
-    pub fn set_config_number(&mut self, name: String, value: f64) -> Result<(), AppError> {
-        self.recorded(|state| {
-            if !value.is_finite() {
-                return Err(AppError::InvalidInput(format!(
-                    "config value '{name}' must be a finite number"
-                )));
-            }
-            state.set_config_input(ConfigInput::Number { name, value })
-        })
-    }
-
-    /// Sets a text config input of the active config set. It adds the input when it is new.
-    ///
-    /// Calculations read `customMods` through [`ConfigSet::effective_custom_mods`]. Enabled
-    /// custom modifier blocks take priority over the input. So an edit of `customMods` replaces
-    /// them: the edited text is the full custom modifier text. Disabled blocks stay.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported or the name is empty.
-    pub fn set_config_text(&mut self, name: &str, value: &str) -> Result<(), AppError> {
-        self.recorded(|state| {
-            state.set_config_input(ConfigInput::Text {
-                name: name.to_owned(),
-                value: value.to_owned(),
-            })?;
-            if name == CUSTOM_MODS_INPUT {
-                let blocks =
-                    &mut active_config_set_mut(state.active_build_mut()?).custom_modifier_blocks;
-                blocks.retain(|block| !block.enabled);
-                // A set with blocks ignores the input, so the edited text needs an enabled block.
-                if !value.is_empty() {
-                    blocks.push(CustomModifierBlock {
-                        title: "Default".to_owned(),
-                        enabled: true,
-                        text: value.to_owned(),
-                    });
-                }
-            }
-            Ok(())
-        })
-    }
-
-    fn set_config_input(&mut self, input: ConfigInput) -> Result<(), AppError> {
-        if input.name().trim().is_empty() {
-            return Err(AppError::InvalidInput("config name is empty".to_owned()));
-        }
-        let set = active_config_set_mut(self.active_build_mut()?);
-        match set.inputs.iter_mut().find(|old| old.name() == input.name()) {
-            Some(old) => *old = input,
-            None => set.inputs.push(input),
-        }
-        Ok(())
     }
 
     /// Replaces the notes of the active build. Blank notes remove them.
