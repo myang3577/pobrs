@@ -28,13 +28,37 @@ interface InspectedGroup {
 
 const MAIN_SKILL = "main";
 const FIRST = 1;
+const NONE = 0;
+
+/** Effective 1-based active skill index: explicit override validated strictly, omitted clamped. */
+function resolvedActiveSkill(group: SkillGroupView, target?: CalcsSkillTarget): number | undefined {
+  const count = group.active_skills.length;
+  if (count === NONE) {
+    return undefined;
+  }
+  const explicit = target?.active_skill;
+  if (explicit !== undefined) {
+    if (explicit < FIRST || explicit > count) {
+      return undefined;
+    }
+    return explicit;
+  }
+  return Math.min(Math.max(group.main_active_skill, FIRST), count);
+}
 
 function groupName(group: SkillGroupView): string {
   if (group.label !== null && group.label !== "") {
     return group.label;
   }
+  const active = resolvedActiveSkill(group);
+  if (active !== undefined) {
+    const activeName = group.active_skills[active - FIRST];
+    if (activeName !== undefined) {
+      return activeName;
+    }
+  }
   const [firstGem] = group.gems;
-  return group.active_skills[group.main_active_skill - FIRST] ?? firstGem?.name_spec ?? "Empty";
+  return firstGem?.name_spec ?? "Empty";
 }
 
 function groupOptionLabel(group: SkillGroupView, index: number): string {
@@ -50,14 +74,34 @@ function oneBased(count: number): readonly number[] {
   return Array.from({ length: count }, (_unused, index) => index + FIRST);
 }
 
-/** The gem that grants the active skill of `target` in `group`. */
-function activeGem(group: SkillGroupView, target: CalcsSkillTarget): GemView | undefined {
-  const active = target.active_skill ?? group.main_active_skill;
-  const gemIndex = group.active_skill_gems[active - FIRST];
+interface ActiveSkillPartInfo {
+  readonly gem: GemView;
+  readonly partCount: number;
+}
+
+function gemAtActiveIndex(group: SkillGroupView, index: number): GemView | undefined {
+  const gemIndex = group.active_skill_gems[index];
   if (gemIndex === undefined) {
     return undefined;
   }
   return group.gems[gemIndex];
+}
+
+/** The gem and skill-specific part count for the active skill of `target` in `group`. */
+function activeSkillPartInfo(
+  group: SkillGroupView,
+  target: CalcsSkillTarget,
+): ActiveSkillPartInfo | undefined {
+  const active = resolvedActiveSkill(group, target);
+  if (active === undefined) {
+    return undefined;
+  }
+  const index = active - FIRST;
+  const gem = gemAtActiveIndex(group, index);
+  if (gem === undefined) {
+    return undefined;
+  }
+  return { gem, partCount: group.active_skill_part_counts?.[index] ?? gem.part_count };
 }
 
 function renderActiveSkillSelect({
@@ -71,7 +115,7 @@ function renderActiveSkillSelect({
       Active skill{" "}
       <select
         aria-label="Calcs active skill"
-        value={target.active_skill ?? group.main_active_skill}
+        value={resolvedActiveSkill(group, target) ?? FIRST}
         onChange={(event) => {
           onChange({ active_skill: Number(event.target.value), group_index: groupIndex });
         }}
@@ -87,7 +131,7 @@ function renderActiveSkillSelect({
 }
 
 function renderSkillPartSelect(
-  gem: GemView,
+  { gem, partCount }: ActiveSkillPartInfo,
   { target, onChange }: Pick<InspectedGroup, "onChange" | "target">,
 ): JSX.Element {
   const selected = target.skill_part ?? gem.skill_part ?? FIRST;
@@ -96,12 +140,12 @@ function renderSkillPartSelect(
       Skill part{" "}
       <select
         aria-label="Calcs skill part"
-        value={Math.min(Math.max(selected, FIRST), gem.part_count)}
+        value={Math.min(Math.max(selected, FIRST), partCount)}
         onChange={(event) => {
           onChange({ ...target, skill_part: Number(event.target.value) });
         }}
       >
-        {oneBased(gem.part_count).map((part) => (
+        {oneBased(partCount).map((part) => (
           <option key={part} value={part}>
             Part {part}
           </option>
@@ -112,11 +156,11 @@ function renderSkillPartSelect(
 }
 
 function renderTargetSelects(inspected: InspectedGroup): JSX.Element {
-  const gem = activeGem(inspected.group, inspected.target);
+  const info = activeSkillPartInfo(inspected.group, inspected.target);
   return (
     <>
       {inspected.group.active_skills.length > FIRST && renderActiveSkillSelect(inspected)}
-      {gem !== undefined && gem.part_count > FIRST && renderSkillPartSelect(gem, inspected)}
+      {info !== undefined && info.partCount > FIRST && renderSkillPartSelect(info, inspected)}
     </>
   );
 }

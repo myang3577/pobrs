@@ -4,6 +4,7 @@
 import type { BuildView, CalcsSkillTarget, Game, StatBreakdown } from "../../backend/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StatSelection } from "../../stats/StatRows";
+import { calcsTargetKey } from "./inspect/inspect-target";
 import { errorMessage } from "../../backend/ipc";
 
 /** Backend query for the breakdown of one stat, with an optional skill to calculate it with. */
@@ -35,6 +36,7 @@ interface ActiveBreakdownQuery {
   readonly stat: string;
   readonly game: Game;
   readonly target: CalcsSkillTarget | undefined;
+  readonly targetKey: string;
 }
 
 interface LoadedBreakdown extends ActiveBreakdownQuery {
@@ -70,11 +72,13 @@ function buildQuery(
   if (activeStat === undefined || game === undefined) {
     return undefined;
   }
+  const targetKey = calcsTargetKey(target);
   return {
     game,
-    key: `${activeStat}@${buildRevision}:${game}:${JSON.stringify(target ?? {})}`,
+    key: `${activeStat}@${buildRevision}:${game}:${targetKey}`,
     stat: activeStat,
     target,
+    targetKey,
   };
 }
 
@@ -82,7 +86,12 @@ function previousBreakdownForStat(
   loaded: LoadedBreakdown | undefined,
   query: ActiveBreakdownQuery,
 ): StatBreakdown | undefined {
-  if (loaded !== undefined && loaded.stat === query.stat && loaded.game === query.game) {
+  if (
+    loaded !== undefined &&
+    loaded.stat === query.stat &&
+    loaded.game === query.game &&
+    loaded.targetKey === query.targetKey
+  ) {
     return loaded.breakdown;
   }
   return undefined;

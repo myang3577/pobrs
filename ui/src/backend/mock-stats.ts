@@ -17,9 +17,9 @@ import type {
 } from "./types";
 import { allocateNodes, toggleNode } from "./mock-build/passive";
 import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
+import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
-import { mockFullDpsSkills } from "./mock-build/skills";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -79,16 +79,6 @@ function banditBonuses(bandit: string | null): { life: number; resist: number; s
   return { life: 0, resist: 0, speed: 0 };
 }
 
-function fullDpsBonus(build: BuildView): number {
-  let bonus = 0;
-  for (const group of build.skills) {
-    if (group.enabled && group.include_in_full_dps) {
-      bonus += group.gems.filter((gem) => gem.enabled).length * 25_000;
-    }
-  }
-  return bonus;
-}
-
 function computeCounts(
   allocated: readonly number[],
   fallback: AllocationCounts,
@@ -98,6 +88,14 @@ function computeCounts(
     return fallback;
   }
   return { ...countAllocation(tree.nodes, allocated), total: new Set(allocated).size };
+}
+
+function updatedStrings(build: BuildView): Readonly<Record<string, string>> {
+  const resolved = mainSkillName(build);
+  if (resolved === undefined) {
+    return build.strings;
+  }
+  return { ...build.strings, MainSkillName: resolved };
 }
 
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
@@ -116,19 +114,20 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
     (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL +
     mods.life +
     bandit.life;
+  const fullDpsSkills = mockFullDpsSkills(build, dps);
 
   return {
     ...build,
     allocation_counts: counts,
-    full_dps_skills: mockFullDpsSkills(build, dps),
+    full_dps_skills: fullDpsSkills,
     stats: {
       ...build.stats,
       Armour: (baseStats["Armour"] ?? 0) + mods.armour,
       ColdResist: (baseStats["ColdResist"] ?? 0) + bandit.resist + mods.coldResist,
-      CombinedDPS: dps + fullDpsBonus(build),
+      CombinedDPS: dps + (build.stats["TotalDotDPS"] ?? 0),
       Evasion: (baseStats["Evasion"] ?? 0) + mods.evasion,
       FireResist: (baseStats["FireResist"] ?? 0) + bandit.resist + mods.fireResist,
-      FullDPS: dps + fullDpsBonus(build),
+      FullDPS: fullDpsTotal(fullDpsSkills, dps),
       Life: life,
       LifeUnreserved: life - LIFE_RESERVED,
       LightningResist: (baseStats["LightningResist"] ?? 0) + bandit.resist + mods.lightningResist,
@@ -136,6 +135,7 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
       Str: (baseStats["Str"] ?? 0) + (mods.str - DEMO_ITEM_STR),
       TotalDPS: dps,
     },
+    strings: updatedStrings(build),
     tree_annotations: {
       ...build.tree_annotations,
       jewel_radii: jewelRadiusHighlights(build, tree),

@@ -193,3 +193,112 @@ fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
     assert!(test_state().inspect_calcs(&MAIN).is_err());
     Ok(())
 }
+
+fn dual_effect_part_state(
+    main_socket_group: u32,
+    main_active_skill: u32,
+) -> Result<DesktopState, Box<dyn std::error::Error>> {
+    let mut gem = ranking_gem("Frozen Legion", false);
+    gem["granted_effect_id"] = json!("FrozenLegion");
+    gem["secondary_granted_effect_id"] = json!("FrozenSweep");
+    let mut primary = skill("FrozenLegion", 100.0, None);
+    primary["name"] = json!("Frozen Legion");
+    primary["part_count"] = json!(0);
+    let mut secondary = skill("FrozenSweep", 200.0, None);
+    secondary["name"] = json!("Frozen Sweep");
+    secondary["part_count"] = json!(2);
+
+    let xml = format!(
+        r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="{main_socket_group}"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1">
+<Skill enabled="true" mainActiveSkill="{main_active_skill}">
+<Gem nameSpec="Frozen Legion" gemId="Gems/Frozen Legion" skillId="FrozenLegion" level="1" quality="0" enabled="true" count="1"/>
+</Skill>
+</SkillSet></Skills>
+<Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding>"#
+    );
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    let mut raw = serde_json::to_value(&bundle.data)?;
+    raw["gems"] = json!([gem]);
+    raw["skills"] = json!([primary, secondary]);
+    bundle.data = serde_json::from_value(raw)?;
+    let state = test_state();
+    state.lock()?.load_bundle(bundle);
+    state.import_build(&xml)?;
+    Ok(state)
+}
+
+#[test]
+fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
+    let state = dual_effect_part_state(1, 1)?;
+    let view = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(
+        view.skills[0].active_skills,
+        vec!["Frozen Legion", "Frozen Sweep"]
+    );
+    assert_eq!(view.skills[0].active_skill_gems, vec![0, 0]);
+    assert_eq!(view.skills[0].active_skill_part_counts, vec![0, 2]);
+
+    let secondary_part_2 = CalcsSkillTarget {
+        group_index: Some(0),
+        active_skill: Some(2),
+        skill_part: Some(2),
+    };
+    assert!(state.inspect_calcs(&secondary_part_2).is_ok());
+    assert!(
+        state
+            .stat_breakdown("TotalDPS", &secondary_part_2)?
+            .is_some()
+    );
+
+    let primary_part_2 = CalcsSkillTarget {
+        group_index: Some(0),
+        active_skill: Some(1),
+        skill_part: Some(2),
+    };
+    let secondary_part_3 = CalcsSkillTarget {
+        group_index: Some(0),
+        active_skill: Some(2),
+        skill_part: Some(3),
+    };
+    assert!(state.inspect_calcs(&primary_part_2).is_err());
+    assert!(state.stat_breakdown("TotalDPS", &primary_part_2).is_err());
+    assert!(state.inspect_calcs(&secondary_part_3).is_err());
+    Ok(())
+}
+
+#[test]
+fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_strict() -> TestResult {
+    // Stored mainSocketGroup=5 and mainActiveSkill=4 exceed the single group and 2 active skills.
+    // Clamping selects group 0 and active skill 2 (Frozen Sweep, 2 parts).
+    let state = dual_effect_part_state(5, 4)?;
+    let part_only = CalcsSkillTarget {
+        group_index: None,
+        active_skill: None,
+        skill_part: Some(2),
+    };
+    assert!(state.inspect_calcs(&part_only).is_ok());
+    assert!(state.stat_breakdown("TotalDPS", &part_only)?.is_some());
+
+    let group_and_part = CalcsSkillTarget {
+        group_index: Some(0),
+        active_skill: None,
+        skill_part: Some(2),
+    };
+    assert!(state.inspect_calcs(&group_and_part).is_ok());
+
+    let explicit_bad_group = CalcsSkillTarget {
+        group_index: Some(4),
+        active_skill: None,
+        skill_part: Some(2),
+    };
+    let explicit_bad_active = CalcsSkillTarget {
+        group_index: Some(0),
+        active_skill: Some(4),
+        skill_part: Some(2),
+    };
+    assert!(state.inspect_calcs(&explicit_bad_group).is_err());
+    assert!(state.inspect_calcs(&explicit_bad_active).is_err());
+    Ok(())
+}

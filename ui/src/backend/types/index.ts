@@ -117,6 +117,8 @@ interface SkillGroupView {
   readonly active_skills: readonly string[];
   /** Index in `gems` of the gem that grants each entry of `active_skills`. */
   readonly active_skill_gems: readonly number[];
+  /** Number of parts of each entry of `active_skills`. */
+  readonly active_skill_part_counts?: readonly number[];
   readonly gems: readonly GemView[];
   /** Flat Spirit reserved (`PoE` 2 only; `null` for `PoE` 1 or unevaluated builds). */
   readonly spirit_reserved_flat: number | null;

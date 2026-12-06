@@ -113,13 +113,27 @@ function parseBreakdownComponent(
   };
 }
 
+const MIN_INDEX = 0;
+
+function expectNonNegativeSafeInteger(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): number {
+  const value = obj[key];
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < MIN_INDEX) {
+    throw invalidResponse(command, `expected '${key}' to be a non-negative safe integer`);
+  }
+  return value;
+}
+
 function parseFullDpsSkillRow(value: unknown, command: string, index: number): FullDpsSkillRow {
   const obj = expectRecord(value, command, `full_dps_skills[${index}]`);
   return {
     combined_dps: expectNumber(obj, "combined_dps", command),
     count: expectNumber(obj, "count", command),
     dot_dps: expectNumber(obj, "dot_dps", command),
-    group_index: expectNumber(obj, "group_index", command),
+    group_index: expectNonNegativeSafeInteger(obj, "group_index", command),
     group_label: expectString(obj, "group_label", command),
     hit_dps: expectNumber(obj, "hit_dps", command),
     share_percent: expectNumber(obj, "share_percent", command),

@@ -23,6 +23,8 @@ interface CalcsTabProps {
   readonly inspectCalcs: IpcClient["inspectCalcs"];
   /** Stat whose breakdown is open. */
   readonly selectedStat: string | undefined;
+  /** Increments when external navigation (e.g. Sidebar) resets Calcs to Main Skill. */
+  readonly targetResetCount?: number | undefined;
   /** Selects a stat. Without a stat, it closes the breakdown. */
   readonly onSelectedStatChange: (stat?: string) => void;
 }
@@ -34,18 +36,20 @@ function CalcsTab({
   getStatBreakdown,
   inspectCalcs,
   selectedStat,
+  targetResetCount,
   onSelectedStatChange,
 }: CalcsTabProps): JSX.Element {
-  const inspected = useCalcsInspect({ build, buildRevision, inspectCalcs });
+  const inspected = useCalcsInspect({ build, buildRevision, inspectCalcs, targetResetCount });
   const { setTarget } = inspected;
   const { closeBreakdown, selection, state } = useStatBreakdown({
-    build: inspected.build,
+    build,
     buildRevision,
     getStatBreakdown,
     onSelectedStatChange,
     selectedStat,
     target: inspected.target,
   });
+  const showInspected = build === undefined || inspected.build !== undefined;
   return (
     <section aria-label="Calcs" className="tab-panel">
       {build?.evaluated === true && (
@@ -66,7 +70,9 @@ function CalcsTab({
           onClose={closeBreakdown}
         />
       )}
-      <InspectedCalcs build={inspected.build} baseline={baseline} selection={selection} />
+      {showInspected && (
+        <InspectedCalcs build={inspected.build} baseline={baseline} selection={selection} />
+      )}
     </section>
   );
 }
