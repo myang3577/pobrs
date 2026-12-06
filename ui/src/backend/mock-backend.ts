@@ -41,6 +41,7 @@ import { buildForTarget, createSkillMockCommands, mockInspectCalcs } from "./moc
 import {
   copySetSnapshots,
   createSetMockCommands,
+  createTimelessMockCommands,
   createTreeToolsMockCommands,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
@@ -213,12 +214,17 @@ function createMockClient(): IpcClient {
   function edit(fn: (build: BuildView) => BuildView): BuildView {
     return applyEdit(state, fn);
   }
+  const treeTools = {
+    edit,
+    loadedContext: (): ReturnType<typeof loadedPreviewContext> => loadedPreviewContext(state),
+    requireBuild: (): BuildView => requireBuild(state),
+  };
   return {
     isMock: true,
     ...createItemMockCommands(edit, {
       activeGame: () => state.build?.game ?? state.activeGame,
       loaded: state.loaded,
-      loadedContext: () => loadedPreviewContext(state),
+      loadedContext: treeTools.loadedContext,
       recalculate,
     }),
     ...createNativeMockCommands({
@@ -226,15 +232,12 @@ function createMockClient(): IpcClient {
       history: state.history,
       importBuild: (input) => importInto(state, input),
       loaded: state.loaded,
-      requireBuild: () => requireBuild(state),
+      requireBuild: treeTools.requireBuild,
     }),
     ...createSetMockCommands(edit),
     ...createSkillMockCommands((fn) => applyEdit(state, fn)),
-    ...createTreeToolsMockCommands({
-      edit,
-      loadedContext: () => loadedPreviewContext(state),
-      requireBuild: () => requireBuild(state),
-    }),
+    ...createTreeToolsMockCommands(treeTools),
+    ...createTimelessMockCommands(treeTools),
     allocatePassiveNodes: async (nodeIds, weaponSet) =>
       edit((build) => allocateNodes(build, nodeIds, { tree: demoTree(build.game), weaponSet })),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),

@@ -1,8 +1,10 @@
 //! Tauri commands for passive tree allocation, previews, anoint ranking, tree URLs, and spec
-//! comparison.
+//! comparison, and timeless jewel search.
 
 use pob_app::{
-    AnointRankResult, AppError, NodeDiffPreview, NodePowerResult, PowerStat, TreeSpecDiff,
+    AnointRankResult, AppError, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerResult,
+    PowerStat, TimelessFinderCatalog, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    TimelessSeedSearchSnapshot, TreeSpecDiff,
 };
 use tauri::State;
 
@@ -124,6 +126,39 @@ impl DesktopState {
             .compare_tree_specs(base_spec_index, target_spec_index)
             .map_err(|err| err.to_string())
     }
+
+    pub(crate) fn timeless_finder_catalog(
+        &self,
+        jewel_type: u8,
+    ) -> Result<TimelessFinderCatalog, String> {
+        self.lock()?
+            .timeless_finder_catalog(jewel_type)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn timeless_search_snapshot(
+        &self,
+        request: &TimelessSeedSearchRequest,
+    ) -> Result<TimelessSeedSearchSnapshot, String> {
+        self.lock()?
+            .timeless_search_snapshot(request)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn find_timeless_seeds(
+        &self,
+        request: &TimelessSeedSearchRequest,
+    ) -> Result<TimelessSeedSearchResult, String> {
+        let snapshot = self.timeless_search_snapshot(request)?;
+        snapshot.run().map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn apply_timeless_seed(
+        &self,
+        request: &ApplyTimelessSeedRequest,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.apply_timeless_seed(request))
+    }
 }
 
 #[tauri::command]
@@ -235,4 +270,31 @@ pub(crate) async fn compare_tree_specs(
         desktop.compare_tree_specs(base_spec_index, target_spec_index)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn timeless_finder_catalog(
+    jewel_type: u8,
+    state: State<'_, DesktopState>,
+) -> Result<TimelessFinderCatalog, String> {
+    run_blocking(state, move |desktop| {
+        desktop.timeless_finder_catalog(jewel_type)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn find_timeless_seeds(
+    request: TimelessSeedSearchRequest,
+    state: State<'_, DesktopState>,
+) -> Result<TimelessSeedSearchResult, String> {
+    run_blocking(state, move |desktop| desktop.find_timeless_seeds(&request)).await
+}
+
+#[tauri::command]
+pub(crate) async fn apply_timeless_seed(
+    request: ApplyTimelessSeedRequest,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.apply_timeless_seed(&request)).await
 }

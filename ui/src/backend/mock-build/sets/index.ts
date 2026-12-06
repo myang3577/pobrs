@@ -239,6 +239,7 @@ function createSetMockCommands(
 export { createSetMockCommands };
 export { diffBuilds } from "./compare";
 export { createTreeToolsMockCommands } from "./tree-tools";
+export { createTimelessMockCommands } from "./timeless";
 export { BLANK_SETS, DEMO_SETS } from "./metadata";
 export { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
 export { forgetPoolItem } from "./pool-sync";

@@ -35,7 +35,7 @@ pub(crate) mod skill_views;
 #[cfg(test)]
 mod skill_views_tests;
 #[cfg(test)]
-mod tree_annotations_tests;
+pub(crate) mod tree_annotations_tests;
 
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq, Serialize)]

@@ -1,3 +1,6 @@
+// The demo calculation and its previews share their stat definitions.
+/* oxlint-disable eslint/max-lines */
+
 // Demo fixtures mirror the JSON that the Rust commands return, including null and field order.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -20,6 +23,7 @@ import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/i
 import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
+import { mockTimelessAnnotations } from "./mock-build/sets/timeless";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -146,6 +150,7 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
     tree_annotations: {
       ...build.tree_annotations,
       jewel_radii: jewelRadiusHighlights(build, tree),
+      timeless_nodes: mockTimelessAnnotations(build, tree),
     },
   };
 }

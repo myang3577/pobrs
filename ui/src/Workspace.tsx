@@ -175,6 +175,11 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       exportActiveTreeUrl={workbench.exportActiveTreeUrl}
       onImportTreeUrl={workbench.edits.handleImportTreeUrl}
       compareTreeSpecs={workbench.compareTreeSpecs}
+      timelessFinder={{
+        findTimelessSeeds: workbench.findTimelessSeeds,
+        onApply: workbench.edits.handleApplyTimelessSeed,
+        timelessFinderCatalog: workbench.timelessFinderCatalog,
+      }}
     />
   ),
 };

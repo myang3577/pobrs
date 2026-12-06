@@ -1,5 +1,6 @@
 // E2E tests use Playwright's test/expect API with mutable page handles.
-/* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
+/* oxlint-disable eslint/max-lines, eslint/max-statements */
+/* oxlint-disable vitest/prefer-importing-vitest-globals */
 
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -11,8 +12,10 @@ import {
   expectSidebarStat,
   isCanvasPainted,
   openBuildOnTab,
+  openLoadedPoe2Build,
   openTab,
   readText,
+  saveBuildAs,
   searchAndClickTreeNode,
 } from "./support";
 import { expect, test } from "@playwright/test";
@@ -257,4 +260,55 @@ test("compares two Tree Specs and displays the +N / -M compare legend", async ({
 
   await compareSelect.selectOption("1");
   await expect(page.getByLabel("Spec compare summary")).toHaveText("+3 / -0 nodes");
+});
+
+test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ page }) => {
+  await openBuildOnTab(page, "Tree");
+  await searchAndClickTreeNode(page, "socket", "socket 8");
+  await saveBuildAs(page, "Timeless finder test");
+  const socket = page.getByRole("combobox", { name: /^Jewel in socket /u });
+  await expect(socket).toHaveValue("");
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+
+  await page.getByRole("button", { name: "Find Timeless Jewel" }).click();
+  const finder = page.getByRole("dialog", { name: "Timeless Jewel Seed Finder" });
+  await finder.getByLabel("Jewel Type").selectOption({ label: "Lethal Pride" });
+  await finder.getByLabel("Conqueror").selectOption({ label: "Kaom (Strength of Blood)" });
+  await finder.getByLabel("Jewel Socket").selectOption("8");
+  await finder.getByLabel("Desired Stats / Notables").fill("chance to deal Double Damage");
+  await finder.getByRole("button", { name: /5% chance to deal Double Damage/u }).click();
+  await finder.getByRole("button", { name: "Search Seeds" }).click();
+
+  await expect(finder.getByRole("status")).toHaveText(
+    "Scanned 4 seeds · 2 matches (showing top 2)",
+  );
+  const results = finder.getByRole("table", { name: "Ranked seeds" });
+  await expect(results.getByRole("rowheader")).toHaveText(["10500", "12000"]);
+  const topSeed = results.getByRole("row", { name: /^10500/u });
+  await topSeed.getByText("1 match").click();
+  await expect(topSeed.getByText("notable 4 → Double Damage")).toBeVisible();
+  await expect(topSeed.getByText("5% chance to deal Double Damage")).toBeVisible();
+  await topSeed.getByRole("button", { name: "Apply Seed" }).click();
+
+  await expect(finder).toBeHidden();
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await expect(socket.locator("option:checked")).toHaveText("Lethal Pride — Timeless Jewel");
+  await openTab(page, "Items");
+  const pool = page.getByRole("region", { name: "Item and jewel pool" });
+  await pool.getByRole("button", { name: "Jewels" }).click();
+  await expect(pool).toContainText("Lethal Pride");
+  await undo.click();
+  await expect(pool).not.toContainText("Lethal Pride");
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await openTab(page, "Tree");
+  await expect(socket).toHaveValue("");
+});
+
+test("hides the Timeless Jewel Seed Finder in PoE 2", async ({ page }) => {
+  await openLoadedPoe2Build(page);
+  await openTab(page, "Tree");
+  await expect(page.getByLabel("Passive tree")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find Timeless Jewel" })).toBeHidden();
 });

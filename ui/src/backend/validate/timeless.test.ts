@@ -1,0 +1,200 @@
+// Test cases use full IPC payloads with numeric fixture ids and nulls.
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, eslint/no-ternary */
+/* oxlint-disable vitest/max-expects */
+
+import type { Game, IpcClient, TimelessSeedSearchRequest } from "../types";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./timeless";
+import type { Invoke } from "../ipc-commands";
+import { createIpcClient } from "../ipc";
+import { createMockClient } from "../mock-backend";
+
+const CATALOG = "timeless_finder_catalog";
+const SEARCH = "find_timeless_seeds";
+const APPLY = "apply_timeless_seed";
+const LETHAL_PRIDE = 2;
+const SOCKET = 8;
+const REQUEST: TimelessSeedSearchRequest = {
+  filters: [{ min_count: 1, mod_id: "karui_notable_double_damage", weight: 2.5 }],
+  jewel_type: LETHAL_PRIDE,
+  socket_node_id: SOCKET,
+};
+const APPLY_REQUEST = {
+  conqueror: "Kaom",
+  jewel_type: LETHAL_PRIDE,
+  replace_existing: true,
+  seed: 10_500,
+  socket_node_id: SOCKET,
+};
+
+async function loadedMock(game: Game = "poe1"): Promise<IpcClient> {
+  const client = createMockClient();
+  await client.loadGameData(game, "/data");
+  await client.importBuild(game === "poe1" ? "<PathOfBuilding/>" : "<PathOfBuilding2/>");
+  return client;
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
+});
+
+describe("timeless finder IPC", () => {
+  it("passes command arguments and parses a catalog, search result, and updated build", async () => {
+    const mock = await loadedMock();
+    await mock.togglePassiveNode(SOCKET, 0);
+    const catalog = await mock.timelessFinderCatalog(LETHAL_PRIDE);
+    const search = await mock.findTimelessSeeds(REQUEST);
+    const build = await mock.applyTimelessSeed(APPLY_REQUEST);
+    const invoke = vi.fn<Invoke>();
+    invoke
+      .mockResolvedValueOnce(catalog)
+      .mockResolvedValueOnce(search)
+      .mockResolvedValueOnce(build);
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+
+    const client = createIpcClient();
+    await expect(client.timelessFinderCatalog(LETHAL_PRIDE)).resolves.toStrictEqual(catalog);
+    await expect(client.findTimelessSeeds(REQUEST)).resolves.toStrictEqual(search);
+    await expect(client.applyTimelessSeed(APPLY_REQUEST)).resolves.toStrictEqual(build);
+    expect(invoke.mock.calls).toStrictEqual([
+      [CATALOG, { jewelType: LETHAL_PRIDE }],
+      [SEARCH, { request: REQUEST }],
+      [APPLY, { request: APPLY_REQUEST }],
+    ]);
+  });
+
+  it("rejects missing nullable values and malformed nested catalog fields", async () => {
+    const mock = await loadedMock();
+    const catalog = await mock.timelessFinderCatalog(LETHAL_PRIDE);
+    expect(() =>
+      parseTimelessFinderCatalog(
+        {
+          ...catalog,
+          sockets: [{ ...catalog.sockets[0], current_jewel: undefined }],
+        },
+        CATALOG,
+      ),
+    ).toThrow("current_jewel");
+    expect(() =>
+      parseTimelessFinderCatalog(
+        {
+          ...catalog,
+          jewel_types: [{ ...catalog.jewel_types[0], seed_step: 0 }],
+        },
+        CATALOG,
+      ),
+    ).toThrow("seed_step");
+    expect(() =>
+      parseTimelessFinderCatalog(
+        {
+          ...catalog,
+          searchable_mods: [{ ...catalog.searchable_mods[0], stat_lines: [5] }],
+        },
+        CATALOG,
+      ),
+    ).toThrow("stat_lines");
+  });
+
+  it("rejects non-finite scores and invalid counts and matched nodes", async () => {
+    const mock = await loadedMock();
+    const search = await mock.findTimelessSeeds(REQUEST);
+    const [row] = search.results;
+    expect(() =>
+      parseTimelessSeedSearchResult(
+        {
+          ...search,
+          results: [{ ...row, total_score: Number.POSITIVE_INFINITY }],
+        },
+        SEARCH,
+      ),
+    ).toThrow("total_score");
+    expect(() =>
+      parseTimelessSeedSearchResult(
+        {
+          ...search,
+          results: [{ ...row, matched_count: 1.5 }],
+        },
+        SEARCH,
+      ),
+    ).toThrow("matched_count");
+    expect(() =>
+      parseTimelessSeedSearchResult(
+        {
+          ...search,
+          results: [{ ...row, matches: [{ ...row?.matches[0], allocated: "yes" }] }],
+        },
+        SEARCH,
+      ),
+    ).toThrow("allocated");
+  });
+});
+
+describe("timeless finder browser backend", () => {
+  it("ranks scores and ties, limits results, and respects minimum counts", async () => {
+    const mock = await loadedMock();
+    const result = await mock.findTimelessSeeds({
+      ...REQUEST,
+      filters: [
+        ...REQUEST.filters.map((filter) => ({ ...filter, min_count: 0 })),
+        { mod_id: "karui_notable_strength", weight: 4 },
+      ],
+    });
+    expect(result.results.map(({ seed, total_score }) => [seed, total_score])).toStrictEqual([
+      [10_000, 4],
+      [10_500, 2.5],
+      [12_000, 2.5],
+    ]);
+    const capped = await mock.findTimelessSeeds({ ...REQUEST, max_results: 1 });
+    expect(capped.total_matches).toBe(2);
+    expect(capped.results.map(({ seed }) => seed)).toStrictEqual([10_500]);
+    const strict = await mock.findTimelessSeeds({
+      ...REQUEST,
+      filters: [{ min_count: 2, mod_id: "karui_notable_double_damage" }],
+    });
+    expect(strict.results).toStrictEqual([]);
+  });
+
+  it("counts only allocated hits without changing which passives roll the mod", async () => {
+    const mock = await loadedMock();
+    const request = {
+      ...REQUEST,
+      filters: [{ mod_id: "vaal_notable_life" }],
+      jewel_type: 1,
+    };
+    const all = await mock.findTimelessSeeds(request);
+    expect(all.results.some((row) => row.matches.some((node) => !node.allocated))).toBe(true);
+    const allocated = await mock.findTimelessSeeds({ ...request, allocated_only: true });
+    expect(allocated.results.length).toBeGreaterThan(0);
+    expect(allocated.results.flatMap((row) => row.matches).every((node) => node.allocated)).toBe(
+      true,
+    );
+  });
+
+  it("adds a pool item for an unallocated socket and replaces a socketed jewel in place", async () => {
+    const mock = await loadedMock();
+    const pooled = await mock.applyTimelessSeed(APPLY_REQUEST);
+    expect(pooled.jewel_sockets).toStrictEqual([]);
+    expect(pooled.all_items.at(-1)?.raw).toContain(
+      "Commanded leadership over 10500 warriors under Kaom",
+    );
+    await mock.undoBuild();
+    await mock.togglePassiveNode(SOCKET, 0);
+    const socketed = await mock.applyTimelessSeed(APPLY_REQUEST);
+    const replaced = await mock.applyTimelessSeed({ ...APPLY_REQUEST, seed: 12_000 });
+    expect(replaced.all_items).toHaveLength(socketed.all_items.length);
+    expect(replaced.jewel_sockets).toStrictEqual(socketed.jewel_sockets);
+    expect(replaced.tree_annotations.timeless_nodes[0]?.stats).toStrictEqual([
+      "5% chance to deal Double Damage",
+    ]);
+    const catalog = await mock.timelessFinderCatalog(LETHAL_PRIDE);
+    expect(catalog.sockets[0]?.current_jewel).toBe("Lethal Pride");
+    await expect(mock.undoBuild()).resolves.toStrictEqual({ ...socketed, can_redo: true });
+  });
+
+  it("rejects all finder commands in PoE 2", async () => {
+    const mock = await loadedMock("poe2");
+    await expect(mock.timelessFinderCatalog(LETHAL_PRIDE)).rejects.toThrow("Path of Exile 1");
+    await expect(mock.findTimelessSeeds(REQUEST)).rejects.toThrow("Path of Exile 1");
+    await expect(mock.applyTimelessSeed(APPLY_REQUEST)).rejects.toThrow("Path of Exile 1");
+  });
+});

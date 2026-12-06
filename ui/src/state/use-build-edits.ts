@@ -4,6 +4,7 @@
 import type {
   AddGemInput,
   AllocMode,
+  ApplyTimelessSeedRequest,
   BuildView,
   ConfigValue,
   CustomModBlockView,
@@ -38,6 +39,9 @@ interface BuildEdits extends ItemEdits {
   readonly exported: ExportedBuild | undefined;
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<boolean>;
+  readonly handleApplyTimelessSeed: (
+    request: ApplyTimelessSeedRequest,
+  ) => Promise<string | undefined>;
   readonly handleCreateSet: (
     kind: SetKind,
     title: string | null,
@@ -220,6 +224,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.addSkillGroup(label, slot)),
       handleAllocateNodes: async (nodeIds, weaponSet) =>
         edit(async () => client.allocatePassiveNodes(nodeIds, weaponSet)),
+      handleApplyTimelessSeed: async (request) =>
+        editWithError(async () => client.applyTimelessSeed(request)),
       handleCreateSet: async (kind, title, activate) =>
         edit(async () => client.createSet(kind, title, activate)),
       handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),

@@ -39,6 +39,7 @@ type WorkbenchQueries = Pick<
   | "compareTreeSpecs"
   | "computeNodePower"
   | "exportActiveTreeUrl"
+  | "findTimelessSeeds"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listBaseItems"
@@ -49,6 +50,7 @@ type WorkbenchQueries = Pick<
   | "rankAnoints"
   | "rankSupportGems"
   | "rankUniquesForSlot"
+  | "timelessFinderCatalog"
 >;
 
 interface Workbench extends WorkbenchQueries {
@@ -161,6 +163,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
       client.computeNodePower(stat, weaponSet),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
+    findTimelessSeeds: async (request) => client.findTimelessSeeds(request),
     getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
       client.getStatBreakdown(stat, target),
     inspectCalcs: async (target: CalcsSkillTarget) => client.inspectCalcs(target),
@@ -172,6 +175,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     rankAnoints: async (input: RankAnointsInput) => client.rankAnoints(input),
     rankSupportGems: async (input: RankSupportGemsInput) => client.rankSupportGems(input),
     rankUniquesForSlot: async (input: RankUniquesInput) => client.rankUniquesForSlot(input),
+    timelessFinderCatalog: async (jewelType) => client.timelessFinderCatalog(jewelType),
   };
 }
 

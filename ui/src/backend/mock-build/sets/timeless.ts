@@ -1,0 +1,333 @@
+// The mock implements the async IPC contract with fixed seed and node data.
+/* oxlint-disable eslint/no-magic-numbers, typescript/require-await, unicorn/no-null */
+
+// Small conditional values keep fixture records readable.
+/* oxlint-disable eslint/no-ternary, eslint/max-lines */
+
+import type {
+  ApplyTimelessSeedRequest,
+  BuildView,
+  IpcClient,
+  TimelessFinderCatalog,
+  TimelessMatchedNode,
+  TimelessModFilter,
+  TimelessSeedMatch,
+  TimelessSeedSearchRequest,
+  TimelessSeedSearchResult,
+  TreeGraphView,
+  TreeNodeView,
+} from "../../types";
+import {
+  FIXTURE_ROLLS,
+  TIMELESS_JEWELS,
+  itemText,
+  requireConqueror,
+  seedMod,
+  validateSeed,
+} from "./timeless-jewels";
+import { addItem, nextItemId, updateItemById } from "../item-pool";
+import type { MockTimelessJewel } from "./timeless-jewels";
+import type { TimelessNodeAnnotation } from "../../tree-annotations";
+import { jewelRadiusOf } from "../../../tree/draw/jewel-radius";
+import { setTreeJewel } from "../jewels";
+
+type TimelessMockCommands = Pick<
+  IpcClient,
+  "applyTimelessSeed" | "findTimelessSeeds" | "timelessFinderCatalog"
+>;
+
+interface FinderContext {
+  readonly build: BuildView;
+  readonly tree: TreeGraphView;
+}
+
+interface MockContext {
+  readonly requireBuild: () => BuildView;
+  readonly loadedContext: () => FinderContext;
+  readonly edit: (change: (build: BuildView) => BuildView) => BuildView;
+}
+
+const LARGE_RADIUS = jewelRadiusOf("poe1", "Radius: Large") ?? 1800;
+const DEFAULT_MAX_RESULTS = 50;
+const MAX_RESULTS = 200;
+
+function requireJewel(id: number): MockTimelessJewel {
+  const jewel = TIMELESS_JEWELS.find((entry) => entry.id === id);
+  if (jewel === undefined) {
+    throw new Error(`timeless jewel type ${id} is not 1 to 11`);
+  }
+  return jewel;
+}
+
+function requireSocket(tree: TreeGraphView, id: number): TreeNodeView {
+  const node = tree.nodes.find((entry) => entry.id === id);
+  if (node?.kind !== "socket") {
+    throw new Error(`node ${id} is not a jewel socket`);
+  }
+  return node;
+}
+
+function nodesInRadius(tree: TreeGraphView, socket: TreeNodeView): readonly TreeNodeView[] {
+  return tree.nodes.filter(
+    (node) => Math.hypot(node.x - socket.x, node.y - socket.y) <= LARGE_RADIUS,
+  );
+}
+
+function socketOptions({ build, tree }: FinderContext): TimelessFinderCatalog["sockets"] {
+  const allocated = new Set(build.allocated_nodes);
+  return tree.nodes
+    .filter((node) => node.kind === "socket")
+    .map((socket) => {
+      const inRadius = nodesInRadius(tree, socket);
+      const notables = inRadius.filter((node) => node.kind === "notable");
+      const keystone = inRadius.find((node) => node.kind === "keystone");
+      const current = build.jewel_sockets.find((entry) => entry.node_id === socket.id);
+      const currentJewel = build.jewel_items.find((entry) => entry.id === current?.item_id);
+      return {
+        allocated: allocated.has(socket.id),
+        allocated_notables_in_radius: notables.filter((node) => allocated.has(node.id)).length,
+        current_jewel: currentJewel?.title.split(" — ")[0] ?? null,
+        label: `Jewel Socket ${socket.id}${keystone === undefined ? "" : ` (${keystone.name})`}`,
+        node_id: socket.id,
+        notables_in_radius: notables.length,
+      };
+    });
+}
+
+function catalog(context: FinderContext, id: number): TimelessFinderCatalog {
+  const selected = requireJewel(id);
+  return {
+    jewel_types: TIMELESS_JEWELS.map(
+      ({ base: _base, faction: _faction, seed_text: _seed, mods: _mods, ...jewel }) => jewel,
+    ),
+    searchable_mods: selected.mods.toSorted((left, right) => left.name.localeCompare(right.name)),
+    sockets: socketOptions(context),
+  };
+}
+
+function candidateNodes(
+  tree: TreeGraphView,
+  socket: TreeNodeView,
+  jewel: MockTimelessJewel,
+): readonly TreeNodeView[] {
+  return nodesInRadius(tree, socket).filter(
+    (node) => node.kind === "notable" || (jewel.id === 1 && node.kind === "normal"),
+  );
+}
+
+function searchFilters(
+  jewel: MockTimelessJewel,
+  filters: readonly TimelessModFilter[],
+): readonly Required<TimelessModFilter>[] {
+  if (filters.length === 0) {
+    throw new Error("a timeless jewel search needs at least one filter");
+  }
+  const seen = new Set<string>();
+  return filters.map(({ min_count = 0, mod_id, weight = 1 }) => {
+    if (
+      !Number.isFinite(weight) ||
+      weight < 0 ||
+      !Number.isSafeInteger(min_count) ||
+      min_count < 0
+    ) {
+      throw new Error(`invalid weight or minimum count for ${mod_id}`);
+    }
+    if (!jewel.mods.some((mod) => mod.id === mod_id) || seen.has(mod_id)) {
+      throw new Error(`unknown or repeated filter ${mod_id}`);
+    }
+    seen.add(mod_id);
+    return { min_count, mod_id, weight };
+  });
+}
+
+function scoredSeed(
+  scan: { readonly jewel: MockTimelessJewel; readonly seed: number },
+  nodes: readonly {
+    readonly node: TreeNodeView;
+    readonly allocated: boolean;
+    readonly index: number;
+  }[],
+  filters: readonly Required<TimelessModFilter>[],
+): TimelessSeedMatch | undefined {
+  const matches = nodes.flatMap(({ allocated, index, node }): readonly TimelessMatchedNode[] => {
+    const mod = seedMod(scan.jewel, scan.seed, index);
+    const filter = filters.find((entry) => entry.mod_id === mod?.id);
+    if (mod === undefined || filter === undefined) {
+      return [];
+    }
+    return [
+      {
+        allocated,
+        is_replacement: mod.is_replacement,
+        mod_id: mod.id,
+        mod_name: mod.name,
+        node_id: node.id,
+        original_name: node.name,
+        stat_lines: mod.stat_lines,
+        weight: filter.weight,
+      },
+    ];
+  });
+  const enough = filters.every(
+    ({ mod_id, min_count }) =>
+      matches.filter((match) => match.mod_id === mod_id).length >= min_count,
+  );
+  if (matches.length === 0 || !enough) {
+    return undefined;
+  }
+  return {
+    matched_count: matches.length,
+    matches,
+    seed: scan.seed,
+    total_score: matches.reduce((total, match) => total + match.weight, 0),
+  };
+}
+
+function compareSeeds(left: TimelessSeedMatch, right: TimelessSeedMatch): number {
+  return (
+    right.total_score - left.total_score ||
+    right.matched_count - left.matched_count ||
+    left.seed - right.seed
+  );
+}
+
+function scanSeeds(
+  context: FinderContext,
+  {
+    filters,
+    jewel,
+    socket,
+    request,
+  }: {
+    readonly filters: readonly Required<TimelessModFilter>[];
+    readonly jewel: MockTimelessJewel;
+    readonly socket: TreeNodeView;
+    readonly request: TimelessSeedSearchRequest;
+  },
+): TimelessSeedSearchResult {
+  const allocated = new Set(context.build.allocated_nodes);
+  const nodes = candidateNodes(context.tree, socket, jewel)
+    .map((node, index) => ({ allocated: allocated.has(node.id), index, node }))
+    .filter(
+      (entry: Readonly<{ allocated: boolean }>) =>
+        request.allocated_only !== true || entry.allocated,
+    );
+  const seeds = [...FIXTURE_ROLLS.keys()].map(
+    (offset) => jewel.seed_min + offset * jewel.seed_step,
+  );
+  const matches = seeds.flatMap((seed) => {
+    const result = scoredSeed({ jewel, seed }, nodes, filters);
+    return result === undefined ? [] : [result];
+  });
+  const limit = Math.max(1, Math.min(MAX_RESULTS, request.max_results ?? DEFAULT_MAX_RESULTS));
+  return {
+    jewel_type: jewel.id,
+    results: matches.toSorted(compareSeeds).slice(0, limit),
+    seeds_scanned: seeds.length,
+    socket_node_id: socket.id,
+    total_matches: matches.length,
+  };
+}
+
+function search(
+  context: FinderContext,
+  request: TimelessSeedSearchRequest,
+): TimelessSeedSearchResult {
+  const jewel = requireJewel(request.jewel_type);
+  const socket = requireSocket(context.tree, request.socket_node_id);
+  const filters = searchFilters(jewel, request.filters);
+  if (typeof request.conqueror === "string") {
+    requireConqueror(jewel, request.conqueror);
+  }
+  if (!jewel.conquerors.some((conqueror) => conqueror.lut_available)) {
+    throw new Error(`Lookup table missing for ${jewel.name}`);
+  }
+  return scanSeeds(context, { filters, jewel, request, socket });
+}
+
+function existingJewel(
+  build: BuildView,
+  jewel: MockTimelessJewel,
+  socket: number,
+): number | undefined {
+  const held = build.jewel_sockets.find((entry) => entry.node_id === socket)?.item_id;
+  const existing = build.jewel_items.find((item) => item.id === held);
+  if (existing?.title.split(" — ")[0] === jewel.item_name) {
+    return existing.id;
+  }
+  return undefined;
+}
+
+function applySeed({ build, tree }: FinderContext, request: ApplyTimelessSeedRequest): BuildView {
+  const jewel = requireJewel(request.jewel_type);
+  const socket = requireSocket(tree, request.socket_node_id);
+  const name = requireConqueror(jewel, request.conqueror);
+  const { seed } = request;
+  validateSeed(jewel, seed);
+  const existing =
+    request.replace_existing === true ? existingJewel(build, jewel, socket.id) : undefined;
+  const raw = itemText(jewel, seed, name);
+  const itemId = existing ?? nextItemId(build.all_items);
+  const next = existing === undefined ? addItem(build, raw) : updateItemById(build, itemId, raw);
+  return build.allocated_nodes.includes(socket.id) ? setTreeJewel(next, socket.id, itemId) : next;
+}
+
+function socketAnnotations(
+  build: BuildView,
+  tree: TreeGraphView,
+): readonly TimelessNodeAnnotation[] {
+  return build.jewel_sockets.flatMap(({ item_id, node_id }) => {
+    const item = build.jewel_items.find((entry) => entry.id === item_id);
+    const name = item?.title.split(" — ")[0];
+    const jewel = TIMELESS_JEWELS.find((entry) => entry.item_name === name);
+    const socket = tree.nodes.find((node) => node.id === node_id);
+    if (item === undefined || jewel === undefined || socket === undefined) {
+      return [];
+    }
+    const [prefix] = jewel.seed_text;
+    const seedLine = item.raw.split("\n").find((line) => line.startsWith(prefix)) ?? "";
+    const seed = Number(seedLine.slice(prefix.length).split(" ", 1)[0]);
+    return candidateNodes(tree, socket, jewel).flatMap((node, index) => {
+      const mod = seedMod(jewel, seed, index);
+      if (mod === undefined) {
+        return [];
+      }
+      return [
+        {
+          display_name: mod.is_replacement ? mod.name : node.name,
+          jewel_name: jewel.item_name,
+          node_id: node.id,
+          original_name: node.name,
+          replaced: mod.is_replacement,
+          stats: mod.stat_lines,
+        },
+      ];
+    });
+  });
+}
+
+function mockTimelessAnnotations(
+  build: BuildView,
+  tree?: TreeGraphView,
+): readonly TimelessNodeAnnotation[] {
+  return build.game === "poe1" && tree !== undefined ? socketAnnotations(build, tree) : [];
+}
+
+function createTimelessMockCommands(context: MockContext): TimelessMockCommands {
+  function loadedPoe1(): FinderContext {
+    if (context.requireBuild().game !== "poe1") {
+      throw new Error("the timeless jewel finder needs a Path of Exile 1 build");
+    }
+    return context.loadedContext();
+  }
+  return {
+    applyTimelessSeed: async (request) => {
+      const { tree } = loadedPoe1();
+      return context.edit((build) => applySeed({ build, tree }, request));
+    },
+    findTimelessSeeds: async (request) => search(loadedPoe1(), request),
+    timelessFinderCatalog: async (id) => catalog(loadedPoe1(), id),
+  };
+}
+
+export { createTimelessMockCommands, mockTimelessAnnotations };
