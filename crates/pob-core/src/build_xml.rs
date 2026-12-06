@@ -232,6 +232,9 @@ pub struct SkillGroup {
     pub main_active_skill: u32,
     /// Whether the group counts toward Full DPS.
     pub include_in_full_dps: bool,
+    /// Socket-group skill count override (`groupCount`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_count: Option<u32>,
     /// Gems in file order.
     pub gems: Vec<GemSpec>,
 }
@@ -277,6 +280,12 @@ pub struct GemSpec {
     /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`, `PoE` 1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_minion_item_set: Option<u32>,
+    /// Active mine count (`skillMineCount`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_mine_count: Option<u32>,
+    /// Active stage count for multi-stage skills (`skillStageCount`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_stage_count: Option<u32>,
     /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
     #[serde(default)]
     pub stat_set_indexes: BTreeMap<String, u32>,

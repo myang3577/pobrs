@@ -3,11 +3,78 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
+use pob_data_gen::constants::GameConstantsBundle;
 
-use super::{GemEffect, skill_keywords, type_ids_of};
+use super::{
+    GemEffect, GlobalEffectMeta, add_mine_modifiers, add_stage_modifiers, level_stats,
+    skill_keywords, stat_map_entries, support_gem_bonus, type_ids_of,
+};
 use crate::calc::buffs::merge_mods;
-use crate::calc::modlib::{modifier, scale_mod_in_place};
+use crate::calc::modlib::{self, modifier, scale_mod_in_place};
 use crate::calc::setup::Env;
+
+/// Skill modifier store and collected global entries for one active skill in the buff pass.
+pub(in crate::calc::buffs) struct SkillBuffSetup<'a> {
+    pub(in crate::calc::buffs) active: GemEffect<'a>,
+    pub(in crate::calc::buffs) skill_db: ModDB<'a>,
+    pub(in crate::calc::buffs) stats: BTreeMap<String, f64>,
+    pub(in crate::calc::buffs) active_globals: Vec<(Mod, GlobalEffectMeta)>,
+    pub(in crate::calc::buffs) support_globals: Vec<(Mod, GlobalEffectMeta)>,
+    pub(in crate::calc::buffs) active_mine_count: Option<f64>,
+}
+
+fn insert_skill_entries(
+    skill_db: &mut ModDB<'_>,
+    entries: Vec<(Mod, Option<GlobalEffectMeta>)>,
+    globals: &mut Vec<(Mod, GlobalEffectMeta)>,
+) {
+    for (m, meta) in entries {
+        if let Some(meta) = meta {
+            globals.push((m, meta));
+        } else {
+            skill_db.add_mod(m);
+        }
+    }
+}
+
+/// Builds the skill modifier store for an active skill and its linked supports in the buff pass.
+pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
+    env: &'a Env<'a>,
+    active: &GemEffect<'a>,
+    linked: &[GemEffect<'a>],
+    effective_types: &BTreeSet<String>,
+    cfg: &EvalConfig,
+    constants: Option<&GameConstantsBundle>,
+) -> SkillBuffSetup<'a> {
+    let mut active = active.clone();
+    let mut skill_db = ModDB::with_parent(&env.db);
+    let mut support_globals = Vec::new();
+    for support in linked {
+        let stats = level_stats(support, constants);
+        let source = format!("Skill:{}", support.skill.name);
+        let entries = stat_map_entries(support.skill, &stats, constants, &source);
+        insert_skill_entries(&mut skill_db, entries, &mut support_globals);
+    }
+    active.level += support_gem_bonus(&skill_db, cfg, "level");
+    active.quality += support_gem_bonus(&skill_db, cfg, "quality");
+    let stats = level_stats(&active, constants);
+    let active_source = format!("Skill:{}", active.skill.name);
+    let active_entries = stat_map_entries(active.skill, &stats, constants, &active_source);
+    let mut active_globals = Vec::new();
+    insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
+    modlib::add_extra_skill_mods(&mut skill_db, cfg);
+    let active_mine_count =
+        add_mine_modifiers(&mut skill_db, effective_types, active.skill_mine_count);
+    add_stage_modifiers(&mut skill_db, active.skill, cfg, active.skill_stage_count);
+    SkillBuffSetup {
+        active,
+        skill_db,
+        stats,
+        active_globals,
+        support_globals,
+        active_mine_count,
+    }
+}
 
 /// True when a skill emits an implicit self-buff entry in the aura pass.
 pub(in crate::calc::buffs) fn is_synthetic_buff(

@@ -41,6 +41,8 @@ pub(in crate::calc) struct PendingFlaskRecoveries {
     player_inc: f64,
     duration_inc: f64,
     total_rate_inc: f64,
+    /// Active flasks excluding tinctures (`CalcSetup.lua:1061-1083`, `CalcPerform.lua:1657`).
+    pub(in crate::calc) active_flask_count: usize,
     flasks: Vec<ActiveFlaskRecovery>,
     tinctures: PendingTinctures,
 }
@@ -182,7 +184,11 @@ fn collect_flask(
         "FlaskEffect"
     };
     let (local, global) = mods.into_iter().partition::<Vec<Mod>, _>(|m| {
-        (m.name == effect_name || m.name == "LocalEffect") && m.tags.is_empty()
+        (m.name == effect_name || m.name == "LocalEffect")
+            && m.mod_type == ModType::Inc
+            && m.flags.is_empty()
+            && m.keyword_flags.is_empty()
+            && m.tags.is_empty()
     });
     // `calcLocal` removes the modifiers it reads from the flask/tincture item (`Item.lua:2227`).
     let global: Vec<Mod> = global
@@ -380,6 +386,13 @@ pub(in crate::calc) fn apply(
     let magic_utility_inc = db.sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg);
     let duration_inc = db.sum(ModType::Inc, &["FlaskDuration"], &default_cfg);
     let total_rate_inc = db.sum(ModType::Inc, &["FlaskRecoveryRate"], &default_cfg);
+    let tinctures = PendingTinctures {
+        effect_inc: db.sum(ModType::Inc, &["TinctureEffect"], &player_cfg),
+        magic_effect_inc: db.sum(ModType::Inc, &["MagicTinctureEffect"], &player_cfg),
+        limit: 1.0 + db.sum(ModType::Base, &["TinctureLimit"], &default_cfg),
+        items: active_tinctures.into_iter().map(|(_, item)| item).collect(),
+    };
+    let active_flask_count = pending.len();
     set_active_conditions(db, &pending);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     let mut flasks = Vec::new();
@@ -401,16 +414,11 @@ pub(in crate::calc) fn apply(
             db.add_mod(m);
         }
     }
-    let tinctures = PendingTinctures {
-        effect_inc: db.sum(ModType::Inc, &["TinctureEffect"], &player_cfg),
-        magic_effect_inc: db.sum(ModType::Inc, &["MagicTinctureEffect"], &player_cfg),
-        limit: 1.0 + db.sum(ModType::Base, &["TinctureLimit"], &default_cfg),
-        items: active_tinctures.into_iter().map(|(_, item)| item).collect(),
-    };
     PendingFlaskRecoveries {
         player_inc,
         duration_inc,
         total_rate_inc,
+        active_flask_count,
         flasks,
         tinctures,
     }

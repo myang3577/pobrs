@@ -72,11 +72,11 @@ fn disabled_group_has_no_effect() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn enabled_herald_of_purity_reports_its_sentinel_limit() -> TestResult {
-    use crate::calc::fixtures::{SkillSpec, eval, group, with_skills};
+fn herald_of_purity_bundle()
+-> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    use crate::calc::fixtures::{SkillSpec, with_skills};
 
-    let bundle = with_skills(&[SkillSpec {
+    with_skills(&[SkillSpec {
         types: &["Spell", "Herald", "CreatesSentinelMinion"],
         ..SkillSpec::spell(
             "HeraldOfPurity",
@@ -84,7 +84,14 @@ fn enabled_herald_of_purity_reports_its_sentinel_limit() -> TestResult {
             [4.0, 4.0],
             "ActiveSentinelOfPurityLimit",
         )
-    }])?;
+    }])
+}
+
+#[test]
+fn enabled_herald_of_purity_reports_its_sentinel_limit() -> TestResult {
+    use crate::calc::fixtures::{eval, group};
+
+    let bundle = herald_of_purity_bundle()?;
     let enabled = group(&["HeraldOfPurity"]);
     let disabled = enabled.replacen("enabled=\"true\"", "enabled=\"false\"", 1);
     let key = "ActiveSentinelOfPurityLimit";
@@ -94,6 +101,29 @@ fn enabled_herald_of_purity_reports_its_sentinel_limit() -> TestResult {
             .stats
             .contains_key(key)
     );
+    Ok(())
+}
+
+#[test]
+fn sentinel_limit_scales_with_inc_more_and_feeds_per_stat() -> TestResult {
+    use crate::calc::fixtures::{eval, group};
+
+    let bundle = herald_of_purity_bundle()?;
+    let enabled = group(&["HeraldOfPurity"]);
+    // 4 base * (1 + 50% INC) * 2.0 MORE = 12 sentinels; +10 Armour per sentinel = +120 Armour.
+    let node = Node(
+        2,
+        "Purity Scaling",
+        "notable",
+        &[
+            "50% increased Maximum number of Sentinels of Purity",
+            "100% more Maximum number of Sentinels of Purity",
+            "+10 to Armour per Summoned Sentinel of Purity",
+        ],
+    );
+    let out = eval(&bundle, &enabled, &[START_NODE, node], &[])?;
+    assert_eq!(out.stat("ActiveSentinelOfPurityLimit"), 12.0);
+    assert_eq!(out.stat("Armour"), 120.0);
     Ok(())
 }
 

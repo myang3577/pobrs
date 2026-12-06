@@ -110,6 +110,33 @@ fn support_granted_minion_scales_with_count_and_deduplicates_multi_active_groups
         "{count_three} {one_minion}"
     );
 
+    // `groupCount="3"` on the socket group overrides gem `count="1"` for both the active skill
+    // and its support-granted minion (`CalcDefence.lua:152`, `Calcs.lua:362`).
+    let group_spell_only = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true" groupCount="3">
+        <Gem nameSpec="CastTest" skillId="CastTest" level="1" count="1" enabled="true"/>
+    </Skill>"#;
+    let group_count_slots = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true" groupCount="3">
+        <Gem nameSpec="CastTest" skillId="CastTest" level="1" count="1" enabled="true"/>
+        <Gem nameSpec="SupportLivingTest" skillId="SupportLivingTest" level="1" count="1" enabled="true"/>
+    </Skill>"#;
+    let spell_three = num(
+        &eval_build_with_data(&data, "", group_spell_only, "")?,
+        "FullDPS",
+    )?;
+    let group_three = num(
+        &eval_build_with_data(&data, "", group_count_slots, "")?,
+        "FullDPS",
+    )?;
+    let minion_three = group_three - spell_three;
+    assert!(
+        spell_three > single_spell * 2.5,
+        "{spell_three} {single_spell}"
+    );
+    assert!(
+        (minion_three - one_minion * 3.0).abs() < 1e-9,
+        "{minion_three} {one_minion}"
+    );
+
     // A multi-active socket group counts the support-granted minion once per support gem instance.
     let two_spells_only = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true">
         <Gem nameSpec="CastTest" skillId="CastTest" level="1" enabled="true"/>

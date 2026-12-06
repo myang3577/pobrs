@@ -76,9 +76,11 @@ pub(super) fn compute_full_dps(
         let slot = group.slot.as_deref();
         let mut seen_granted: Vec<(&GemSpec, &str)> = Vec::new();
         for skill_entry in skill::group_active_skills(group, data) {
-            let count = skill_entry
-                .gem
-                .map_or(1.0, |gem| f64::from(gem.count.max(1)));
+            let count = f64::from(
+                group
+                    .group_count
+                    .unwrap_or_else(|| skill_entry.gem.map_or(1, |gem| gem.count.max(1))),
+            );
             let (summary, level) =
                 evaluate_skill(env, &skill_entry, slot, data, constants, action_speed, None);
             totals.add(&summary, count);
@@ -93,6 +95,7 @@ pub(super) fn compute_full_dps(
                     &mut totals,
                     env,
                     &granted,
+                    group.group_count,
                     slot,
                     data,
                     constants,
@@ -123,16 +126,21 @@ struct GrantedSkill<'a> {
 /// Adds a skill that a linked support grants. Only the Corrupting Blood of a Corrupted Cry
 /// counts, and a skill that summons a minion merges the minion summary with the support gem's
 /// count (`Calcs.lua:173-201, 362-373`).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "mirrors the Full DPS evaluation loop inputs for a support-granted skill"
+)]
 fn add_granted(
     totals: &mut FullDpsTotals,
     env: &Env,
     granted: &GrantedSkill<'_>,
+    group_count: Option<u32>,
     slot: Option<&str>,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     action_speed: f64,
 ) {
-    let count = f64::from(granted.support_gem.count.max(1));
+    let count = f64::from(group_count.unwrap_or_else(|| granted.support_gem.count.max(1)));
     if !granted.main.skill.minion_list.is_empty() {
         if let Some(summary) = minion_summary(env, &granted.main, slot, data, constants) {
             totals.add(&summary, count);

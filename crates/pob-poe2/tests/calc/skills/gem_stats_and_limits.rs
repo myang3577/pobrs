@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
-use crate::common::builders::num;
+use crate::common::builders::{num, weapon_base};
 use crate::common::{eval_build, eval_build_with_gems, fire_spell, gem_slot, skill_def};
 use crate::skills::skill_base_mods::base_mod;
 
@@ -362,5 +362,70 @@ fn detonating_arrow_channels_and_hits_once_per_stage() -> Result<(), String> {
     assert_eq!(detonating_arrow_times(0.0)?, (1.0, 1.0));
     assert_eq!(detonating_arrow_times(2.0)?, (3.0, 3.0));
     assert_eq!(detonating_arrow_times(9.0)?, (5.0, 5.0));
+    Ok(())
+}
+
+#[test]
+fn detonating_arrow_respects_saved_stage_count_and_attack_hit_speed() -> Result<(), String> {
+    let mut arrow = skill_with_mods(
+        "DetonatingArrowPlayer",
+        &["Channel", "Attack", "Projectile", "Damage"],
+        &[
+            base_mod("Multiplier:DetonatingArrowMaxStages", "BASE", 4.0),
+            json!({
+                "name": "DamageGainAsFire",
+                "mod_type": "BASE",
+                "value": 100.0,
+                "flags": 0,
+                "keyword_flags": 0,
+                "tags": [{"type": "Multiplier", "var": "DetonatingArrowStage"}]
+            }),
+        ],
+    );
+    arrow["name"] = json!("Detonating Arrow");
+    arrow["stat_sets"][0]["base_flags"] = json!(["attack", "projectile", "channelRelease"]);
+    arrow["stat_sets"][0]["constant_stats"] = json!([]);
+    arrow["levels"][0]["cooldown"] = json!(1.0);
+    let bases = json!([weapon_base("Short Bow", "Bow", 100.0, 5.0, 1.0, None)]);
+    let items = r#"<Items activeItemSet="1"><Item id="1">
+Rarity: NORMAL
+Short Bow
+Physical Damage: 100-100
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.00
+</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>"#;
+    let config = r#"<Input name="enemyFireResist" number="0"/>
+        <Input name="enemyArmour" number="0"/>
+        <Input name="enemyEvasion" number="0"/>"#;
+    let eval_stage = |attr: &str| -> Result<pob_poe2::calc::CalcOutput, String> {
+        let slot = format!(
+            r#"<Skill mainActiveSkill="1" enabled="true">
+                <Gem nameSpec="DetonatingArrowPlayer" skillId="DetonatingArrowPlayer" level="1" enabled="true"{attr}/>
+            </Skill>"#
+        );
+        eval_build(&json!([arrow]), &bases, items, &slot, config)
+    };
+
+    let one = eval_stage("")?;
+    let four = eval_stage(r#" skillStageCount="4""#)?;
+    let clamped = eval_stage(r#" skillStageCount="9""#)?;
+    let time = num(&one, "Time")?;
+    let cd = num(&one, "Cooldown")?;
+    assert!((num(&one, "ChannelTime")? - time).abs() < 1e-9);
+    assert!((num(&one, "HitTime")? - time).abs() < 1e-9);
+    assert!((num(&one, "HitSpeed")? - 1.0 / (time + cd)).abs() < 1e-9);
+    assert!((num(&four, "ChannelTime")? - 4.0 * time).abs() < 1e-9);
+    assert!((num(&four, "HitTime")? - 4.0 * time).abs() < 1e-9);
+    // Attack hit speed adds cooldown (`CalcOffence.lua:3260`).
+    assert!((num(&four, "HitSpeed")? - 1.0 / (4.0 * time + cd)).abs() < 1e-9);
+    // Stage 1: 100 phys + 100 fire = 200; stage 4: 100 phys + 400 fire = 500 (2.5x).
+    assert!(
+        (num(&four, "AverageHit")? - num(&one, "AverageHit")? * 2.5).abs() < 1e-6,
+        "four={} one={}",
+        num(&four, "AverageHit")?,
+        num(&one, "AverageHit")?
+    );
+    assert_eq!(num(&clamped, "HitTime")?, num(&four, "HitTime")?);
+    assert_eq!(num(&clamped, "AverageHit")?, num(&four, "AverageHit")?);
     Ok(())
 }

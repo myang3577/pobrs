@@ -279,15 +279,7 @@ fn tincture_does_not_apply_as_a_flask() -> TestResult {
     Ok(())
 }
 
-fn tincture_bundle() -> Result<GameDataBundle, serde_json::Error> {
-    let mut bundle = data()?;
-    for name in ["Ashbark Tincture", "Prismatic Tincture"] {
-        let mut base = base_json(name, "Tincture", &Value::Null, &Value::Null);
-        base["tincture"] = json!({"mana_burn": 1.0, "cooldown": 8.0});
-        bundle.bases.push(serde_json::from_value(base)?);
-    }
-    Ok(bundle)
-}
+use super::buffs::tinctures::tincture_bundle;
 
 #[test]
 fn tinctures_scale_mods_in_slot_order_and_require_mana_burn() -> TestResult {

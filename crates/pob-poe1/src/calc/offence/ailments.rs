@@ -197,9 +197,19 @@ fn calc_bleed(
 
     let cc = state.crit_chance / 100.0;
     let bleed_prob = (chances.bleed_hit * (1.0 - cc) + chances.bleed_crit * cc) / 100.0;
-    let stacks = state.hit_chance / 100.0 * bleed_prob * duration * state.speed.max(0.0);
-    let stacks = stacks_with_override(db, "BleedStackPotentialOverride", stacks, cfg);
-    let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
+    let bleed_stacks = state.hit_chance / 100.0 * bleed_prob * duration * state.speed.max(0.0);
+    let override_potential = db
+        .override_val(&["BleedStackPotentialOverride"], cfg)
+        .and_then(|v| v.as_number())
+        .map(|v| v / max_stacks);
+    let potential = override_potential.unwrap_or(bleed_stacks / max_stacks);
+    let roll_avg = if potential > 1.0 {
+        (bleed_stacks - (max_stacks - 1.0) / 2.0) / (bleed_stacks + 1.0) * 100.0
+    } else {
+        50.0
+    };
+    out.set("BleedStackPotential", potential);
+    out.set("BleedRollAverage", roll_avg);
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
 
     let hit_avg = bleed_side_avg(db, &hit_dot_cfg, state, roll_avg, true);
@@ -219,12 +229,10 @@ fn calc_bleed(
     }
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
-    out.set("BleedStackPotential", potential);
-    out.set("BleedRollAverage", roll_avg);
-    out.set("BleedStacks", stacks);
+    out.set("BleedStacks", bleed_stacks);
     out.set("BleedEffMult", eff_mult);
-    let dps =
-        (base_dps * effect_mod * rate_mod * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);
+    let dps = (base_dps * effect_mod * rate_mod * bleed_stacks.min(max_stacks) * eff_mult)
+        .min(DOT_DPS_CAP);
     out.set("BleedDPS", dps);
     out.set("BleedDamage", dps * duration);
     dps

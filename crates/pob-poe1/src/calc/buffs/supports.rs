@@ -19,6 +19,8 @@ fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
         quality: 0,
         enable_global: true,
         skill_part: None,
+        skill_mine_count: None,
+        skill_stage_count: None,
     }
 }
 
@@ -247,6 +249,8 @@ fn own_supports<'a>(
                     + socket_quality::bonus(doc, data, db, group, index),
                 enable_global,
                 skill_part: None,
+                skill_mine_count: None,
+                skill_stage_count: None,
             };
             add_best_support(&mut list, effect);
         }

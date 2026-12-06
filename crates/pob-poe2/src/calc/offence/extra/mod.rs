@@ -14,7 +14,7 @@ mod warcry;
 mod weapon;
 
 pub(super) use hit_time::{
-    HitTiming, HitTimingInput, apply_channel_hit_time, hit_rate, hit_timing,
+    HitTiming, HitTimingInput, apply_channel_hit_time, apply_stage_modifiers, hit_rate, hit_timing,
 };
 pub(super) use minion::minion_actor;
 pub(super) use skill_dot::{SkillDot, generic_skill_dot};

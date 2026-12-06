@@ -163,6 +163,8 @@ fn build_active_skill<'a>(
             quality: gem_quality,
             enable_global: spec.enable_global1,
             skill_part: gems::gem_skill_part(skill, spec),
+            skill_mine_count: spec.skill_mine_count,
+            skill_stage_count: spec.skill_stage_count,
         },
         supports,
     };
@@ -232,6 +234,8 @@ impl<'a> MainSkill<'a> {
                 quality: 0,
                 enable_global: true,
                 skill_part: None,
+                skill_mine_count: None,
+                skill_stage_count: None,
             },
             supports,
         };
@@ -254,7 +258,8 @@ impl<'a> MainSkill<'a> {
             .into_iter()
             .filter_map(|(spec, gem)| {
                 let skill = build_active_skill(env, group, spec, gem, &candidates);
-                skill.enabled.then(|| (skill, spec.count.max(1)))
+                let count = group.group_count.unwrap_or_else(|| spec.count.max(1));
+                skill.enabled.then_some((skill, count))
             })
             .collect()
     }
@@ -283,7 +288,8 @@ impl<'a> MainSkill<'a> {
         }
         let cfg = self.config();
         modlib::add_extra_skill_mods(&mut db, &cfg);
-        gems::add_stage_modifiers(&mut db, self.skill, &cfg);
+        gems::add_mine_modifiers(&mut db, &self.skill_types, self.effect.skill_mine_count);
+        gems::add_stage_modifiers(&mut db, self.skill, &cfg, self.effect.skill_stage_count);
         if db.flag(&["Cruelty"], &cfg) {
             let effect = env.config.input_number("overrideCruelty").unwrap_or(40.0);
             db.state.set_multiplier("Cruelty", effect.clamp(0.0, 40.0));

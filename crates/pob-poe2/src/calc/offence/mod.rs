@@ -29,7 +29,7 @@ use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_m
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_channel_hit_time, apply_corrupted_cry_mods,
-    apply_projectile_speed_to_bow_damage,
+    apply_projectile_speed_to_bow_damage, apply_stage_modifiers,
 };
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
@@ -94,32 +94,7 @@ fn prepare_skill_setup<'a>(
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }
-    let skill_tag = main.skill.name.replace(' ', "");
-    let max_stages = base_db.sum(
-        ModType::Base,
-        &[&format!("Multiplier:{skill_tag}MaxStages")],
-        &base_cfg,
-    );
-    if max_stages > 0.0 {
-        let min_stage = base_db.sum(
-            ModType::Base,
-            &[&format!("Multiplier:{skill_tag}MinimumStage")],
-            &base_cfg,
-        );
-        let stage = (1.0 + min_stage).max(1.0).min(max_stages);
-        base_db
-            .state
-            .set_multiplier(&format!("{skill_tag}Stage"), stage);
-        base_db.state.set_multiplier(
-            &format!("{skill_tag}StageAfterFirst"),
-            (stage - 1.0).clamp(0.0, (max_stages - 1.0).max(0.0)),
-        );
-        // The `preDamageFunc` of the skill (`act_dex.lua:1186`).
-        if main.skill.id == "DetonatingArrowPlayer" {
-            setup.data.insert("hitTimeMultiplier".to_owned(), stage);
-            setup.data.insert("channelTimeMultiplier".to_owned(), stage);
-        }
-    }
+    apply_stage_modifiers(main, &mut base_db, &base_cfg, &mut setup);
     apply_crossbow_ammo_mods(
         main,
         data,
