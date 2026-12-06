@@ -294,6 +294,10 @@ pub(in crate::mod_parser) static MULTIPLIER_TAGS: &[F] = &[
         .tags(&[T::Mult("EmptyRedSocketsInAnySlot")]),
     F::flag("for each empty white socket on any equipped item")
         .tags(&[T::Mult("EmptyWhiteSocketsInAnySlot")]),
+    F::flag("per red socket").tags(&[T::Mult("RedSocketIn{SlotName}")]),
+    F::flag("per green socket").tags(&[T::Mult("GreenSocketIn{SlotName}")]),
+    F::flag("per blue socket").tags(&[T::Mult("BlueSocketIn{SlotName}")]),
+    F::flag("per white socket").tags(&[T::Mult("WhiteSocketIn{SlotName}")]),
     F::flag("for each enemy pierced").tags(&[T::PerStat("PiercedCount")]),
     F::flag("for each equipped corrupted item").tags(&[T::Mult("CorruptedItem")]),
     F::flag("for each equipped magic item").tags(&[T::Mult("MagicItem")]),

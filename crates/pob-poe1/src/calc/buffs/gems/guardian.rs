@@ -6,14 +6,14 @@
 //! calculation does not read `ScorchOverride`, so the conversion has no effect today.
 
 use pob_core::build_xml::{BuildDocument, GemSpec, ItemSet, RawItem};
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::{active_skill_set, resolve_gem_skills, slot_in_active_set, use_second_weapon_set};
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
-use crate::calc::setup::Env;
+use crate::calc::setup::{Env, socket_color_mods};
 use crate::item::ParseOptions;
 
 /// Granted effects that animate the equipment of an item set (`minionList = AnimatedArmour`).
@@ -111,10 +111,7 @@ fn slot_item<'a>(doc: &'a BuildDocument, set: &ItemSet, slot: &str) -> Option<&'
 
 /// Collects the item modifiers of the Guardian item set `set_id` (falling back to the first
 /// item set, matching `CalcActiveSkill.lua:779-782`).
-pub(in crate::calc) fn item_set_mods(
-    env: &Env<'_>,
-    set_id: Option<u32>,
-) -> Vec<pob_core::mod_db::Mod> {
+pub(in crate::calc) fn item_set_mods(env: &Env<'_>, set_id: Option<u32>) -> Vec<Mod> {
     let Some(set) = item_set(env.doc, set_id) else {
         return Vec::new();
     };
@@ -125,8 +122,9 @@ pub(in crate::calc) fn item_set_mods(
     let mut out = Vec::new();
     for slot in GUARDIAN_SLOTS {
         if let Some(raw) = slot_item(env.doc, set, slot) {
-            let (_, _, mods) = gear::process(slot, raw, env.data, &options);
+            let (_, parsed, mods) = gear::process(slot, raw, env.data, &options);
             out.extend(mods);
+            out.extend(socket_color_mods(slot, &parsed));
         }
     }
     out

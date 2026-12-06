@@ -30,7 +30,6 @@ fn totem_life_mult(skill_id: &str) -> f64 {
 fn totem_level(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> u32 {
     if let Some(level) = skill_data_num(db, cfg, "totemLevel") {
         let clamped = level.clamp(1.0, f64::from(u32::MAX)).round();
-        // SAFETY: clamped to non-negative integer range representable in u32.
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
@@ -54,7 +53,7 @@ pub(in super::super) fn calculate(
     if !skill.has_type("SummonsTotem") {
         return None;
     }
-    let is_ballista = skill.has_base_flag("ballista") || skill.has_type("Ballista");
+    let is_ballista = skill.has_base_flag("ballista");
     let time_stat = if is_ballista {
         "BallistaPlacementTime"
     } else {

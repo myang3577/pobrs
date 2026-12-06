@@ -73,6 +73,7 @@ pub(in crate::mod_parser) const KILL_RECOVERY_SPECIALS: &[(&str, Build)] = &[
     ("lose #% of life on kill", |c| {
         on_kill("LifeOnKill", "Life", -1.0, &Extra::None, c)
     }),
+    // Flask kill recovery lines (`ModParser.lua:5243-5245`).
     (
         "recover #% of life when you kill an enemy during effect",
         |c| on_kill("LifeOnKill", "Life", 1.0, &Extra::UsingFlask, c),

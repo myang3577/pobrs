@@ -37,11 +37,13 @@ mod calc {
     }
     mod offence {
         mod config;
+        mod cost_warnings;
         mod costs_leech;
         mod cull;
         mod damage;
         mod life_cost;
         mod mines;
+        mod mirage;
         mod pipeline;
         mod recent_conditions;
         mod skill_stats;

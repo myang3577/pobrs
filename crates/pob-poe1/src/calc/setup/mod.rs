@@ -16,6 +16,8 @@ pub(super) mod test_env;
 mod timeless;
 mod weapon_conditions;
 
+pub(super) use items::socket_color_mods;
+
 use std::collections::HashSet;
 
 use pob_core::Game;

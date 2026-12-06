@@ -264,28 +264,10 @@ pub(super) fn record_socketed_gems(
             .flat_map(|g| &g.sockets)
             .filter(|c| !matches!(c, SocketColor::A | SocketColor::D))
             .count();
-        for (color, name) in [
-            (SocketColor::R, "Red"),
-            (SocketColor::G, "Green"),
-            (SocketColor::B, "Blue"),
-            (SocketColor::W, "White"),
-        ] {
-            let count = parsed
-                .sockets
-                .iter()
-                .flat_map(|g| &g.sockets)
-                .filter(|&&c| c == color)
-                .count();
-            // Upstream adds these as item modifiers (`Item.lua:2287`), so queries that filter
-            // by source, such as the passive tree sums, do not see them.
-            db.add_mod(
-                Mod::number(
-                    &format!("Multiplier:{name}SocketIn{slot}"),
-                    ModType::Base,
-                    f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
-                )
-                .with_source("Item Sockets"),
-            );
+        // Upstream adds these as item modifiers (`Item.lua:2287`), so queries that filter by
+        // source, such as the passive tree sums, do not see them.
+        for m in socket_color_mods(slot, parsed) {
+            db.add_mod(m);
         }
         let gems: usize = set
             .groups
@@ -301,6 +283,34 @@ pub(super) fn record_socketed_gems(
             f64::from(u32::try_from(gems.min(sockets)).unwrap_or(u32::MAX)),
         );
     }
+}
+
+/// `Multiplier:<Color>SocketIn<slot>` modifiers of an item's sockets (`Item.lua:2287-2300`).
+pub(in crate::calc) fn socket_color_mods(slot: &str, parsed: &ParsedItem) -> Vec<Mod> {
+    [
+        (SocketColor::R, "Red"),
+        (SocketColor::G, "Green"),
+        (SocketColor::B, "Blue"),
+        (SocketColor::W, "White"),
+    ]
+    .into_iter()
+    .filter_map(|(color, name)| {
+        let count = parsed
+            .sockets
+            .iter()
+            .flat_map(|g| &g.sockets)
+            .filter(|&&c| c == color)
+            .count();
+        (count > 0).then(|| {
+            Mod::number(
+                &format!("Multiplier:{name}SocketIn{slot}"),
+                ModType::Base,
+                f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
+            )
+            .with_source("Item Sockets")
+        })
+    })
+    .collect()
 }
 
 /// Nodes next to `id`: the tree edges and the links of the cluster jewel subgraphs. The tree

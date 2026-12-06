@@ -369,3 +369,37 @@ fn arcanist_brand_triggers_with_triggerbots_brand_speed_and_eye_of_winter_ramp()
     assert_close(with_bots.stat("TotalDPS"), no_bots.stat("TotalDPS") * 2.0);
     Ok(())
 }
+
+#[test]
+fn arcanist_brand_only_rotates_skills_from_its_own_socket_group() -> TestResult {
+    use crate::calc::fixtures::{START_NODE, eval_main};
+    use crate::{Node, Spec};
+
+    let (bundle, consts) = arcanist_brand_bundle()?;
+    let brand_group = r#"<Skill enabled="true" mainActiveSkill="2" slot="Body Armour"><Gem nameSpec="Arcanist Brand" skillId="BrandSupport" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="EyeOfWinter" skillId="EyeOfWinter" level="1" quality="0" enabled="true" count="1"/></Skill>"#;
+    // A second brand group in the same slot must not join the first group's rotation.
+    let groups = format!("{brand_group}{brand_group}");
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "BrandSpeed",
+            "notable",
+            &["50% increased Cast Speed with Brand Skills"],
+        ),
+    ];
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            groups: &groups,
+            config: &[r#"<Input name="projectileDistance" number="30"/>"#],
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    assert_close(out.stat("EffectiveSourceRate"), 1.5);
+    assert_close(out.stat("SkillTriggerRate"), 1.5 * 1.001);
+    Ok(())
+}

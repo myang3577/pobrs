@@ -37,6 +37,8 @@ pub(in super::super) struct MainSkill<'a> {
     skill_types: BTreeSet<String>,
     /// Socket group slot name.
     slot: Option<String>,
+    /// Source socket group (`None` for the synthetic default attack).
+    group: Option<&'a SkillGroup>,
     /// Tags of the active gem, for `SocketedIn` keywords such as `spell`.
     gem_keywords: BTreeSet<String>,
     /// Whether the skill is the `Melee` default attack, not a gem of the build.
@@ -75,7 +77,7 @@ fn group_parts<'a>(
 
 fn build_active_skill<'a>(
     env: &Env<'a>,
-    group: &SkillGroup,
+    group: &'a SkillGroup,
     spec: &GemSpec,
     skill: &'a SkillDef,
     candidates: &[GemEffect<'a>],
@@ -101,6 +103,7 @@ fn build_active_skill<'a>(
         weapon: main_hand(env),
         skill_types,
         slot: slot.map(str::to_owned),
+        group: Some(group),
         gem_keywords: tags.iter().cloned().collect(),
         is_default_attack: false,
         enabled: true,
@@ -173,6 +176,7 @@ impl<'a> MainSkill<'a> {
             weapon: main_hand(env),
             skill_types,
             slot: None,
+            group: None,
             gem_keywords: BTreeSet::new(),
             is_default_attack: true,
             enabled: true,
@@ -196,6 +200,11 @@ impl<'a> MainSkill<'a> {
     /// Whether a linked support gem has the skill id `support_id`.
     pub(super) fn is_supported_by(&self, support_id: &str) -> bool {
         self.supports.iter().any(|s| s.skill.id == support_id)
+    }
+
+    /// The source socket group of this skill, if it came from one.
+    pub(super) fn group(&self) -> Option<&'a SkillGroup> {
+        self.group
     }
 
     /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
@@ -324,11 +333,6 @@ impl<'a> MainSkill<'a> {
 
     pub(super) fn has_type(&self, name: &str) -> bool {
         self.skill_types.contains(name)
-    }
-
-    /// Socket group slot name of the skill.
-    pub(super) fn slot(&self) -> Option<&str> {
-        self.slot.as_deref()
     }
 
     /// True when the skill's first stat set has the base flag (`baseFlags`).
