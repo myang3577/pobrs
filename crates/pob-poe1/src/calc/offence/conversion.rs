@@ -24,7 +24,7 @@ fn sum(db: &dyn ModStore, cfg: &EvalConfig, names: &[String]) -> f64 {
 }
 
 /// Names of the modifiers that convert (`ConvertTo`) or gain (`GainAs`) damage.
-fn names(source: &str, dest: &str, verb: &str) -> Vec<String> {
+pub(super) fn names(source: &str, dest: &str, verb: &str) -> Vec<String> {
     let mut list = vec![format!("{source}Damage{verb}{dest}")];
     if ELEMENTAL.contains(&source) {
         list.push(format!("ElementalDamage{verb}{dest}"));

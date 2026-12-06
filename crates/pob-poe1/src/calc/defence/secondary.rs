@@ -3,6 +3,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::{cfg, flag};
+use crate::calc::breakdown::DefenceStage;
 use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -291,7 +292,11 @@ fn dodge_and_avoidance(
 }
 
 /// Sets block, spell block, dodge, avoidance, and spell suppression chances.
-pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn blocking(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    capture: &mut impl FnMut(DefenceStage<'_>, &Env<'_>),
+) {
     let cfg = cfg();
     let cap = block_cap(env);
     let max = env
@@ -310,10 +315,12 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         .filter_map(|slot| env.item(slot)?.defences)
         .map(|d| d.block)
         .sum();
+    capture(DefenceStage::AttackBlock, env);
     let block = attack_block(env, max, shield);
     // Spell block can scale with the overcapped attack block.
     env.db.state.set_stat("BlockChanceOverCap", block.over_cap);
     env.db.state.set_stat("BlockChance", block.chance);
+    capture(DefenceStage::SpellBlock, env);
     let spell = spell_block(env, spell_max, &block);
     let proj_inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
     let proj_more = env.db.more(&["BlockChance"], &cfg);
@@ -359,6 +366,7 @@ pub(super) fn blocking(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         [block_chance, proj_block, spell.chance, spell_proj_block],
         out,
     );
+    capture(DefenceStage::Suppression, env);
     let base_suppress = spell_suppression(env, &cfg, out);
     dodge_and_avoidance(env, &cfg, base_suppress, out);
 }

@@ -17,10 +17,13 @@ mod secondary;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
+use super::breakdown::DefenceStage;
 use super::buffs::{auras, enemy_ailments, gems, reservation};
 use super::modlib::{self, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
+
+pub(super) use primary::primary_breakdown;
 
 const ATTRIBUTES: [&str; 3] = ["Str", "Dex", "Int"];
 
@@ -62,8 +65,13 @@ fn attribute_conditions(env: &mut Env<'_>, out: &Poe1CalcOutput) {
 }
 
 /// Calculates attributes and adds their inherent bonuses (`doActorAttribsConditions`).
-fn attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+fn attributes(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    capture: &mut impl FnMut(DefenceStage<'_>, &Env<'_>),
+) {
     for name in ATTRIBUTES {
+        capture(DefenceStage::Attribute(name), env);
         let value = round(modlib::value(&env.db, &cfg(), name)).max(0.0);
         out.set(name, value);
         env.db.state.set_stat(name, value);
@@ -182,6 +190,14 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// Runs the attribute, pool, defence, and regeneration stages.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    calculate_with(env, out, |_, _| {});
+}
+
+pub(super) fn calculate_with(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    mut capture: impl FnMut(DefenceStage<'_>, &Env<'_>),
+) {
     charges::add_config_mods(env);
     for condition in super::offence::main_skill_conditions(env) {
         env.db.state.set_condition(condition, true);
@@ -200,13 +216,14 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     super::shrines::apply(env);
     charges::calculate(env, out, false);
     primary::armour_es_to_life(env);
-    attributes(env, out);
+    attributes(env, out, &mut capture);
     life_and_mana(env, out);
     let groups = gems::enabled_groups(env.doc, env.data, &env.db);
     gems::ally_life::count_summoned_minions(env, &groups, out);
     let reserved = auras::apply(env, &groups, env.constants, out);
     super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
-    resistances::resistances(env, out);
+    resistances::resistances(env, out, &mut capture);
+    capture(DefenceStage::Pools, env);
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.
     charges::calculate(env, out, true);
@@ -218,10 +235,11 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         &env.flask_recoveries,
         out.stat("ManaUnreserved"),
     );
-    primary::calculate(env, out);
-    secondary::blocking(env, out);
+    primary::calculate(env, out, &mut capture);
+    secondary::blocking(env, out, &mut capture);
     // The `CanGain` conditions and recovery stats must exist before the later stages read them.
     recovery::calculate(env, out);
+    capture(DefenceStage::Movement, env);
     secondary::misc(env, out);
     avoidance::calculate(env, out);
     gems::ally_life::apply_ally_life_pools(env, &groups, out);

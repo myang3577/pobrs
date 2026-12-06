@@ -11,6 +11,7 @@ use super::setup::Env;
 
 mod armour_items;
 mod block;
+pub(super) mod breakdown;
 pub(super) mod reservation;
 
 /// Lowest resistance (`data.misc.ResistFloor`).
@@ -92,14 +93,15 @@ pub(super) fn warcry_power(env: &Env) -> f64 {
 }
 
 /// Runs the setup stage of the player: attributes, pools, resistances, and defences.
-pub(super) fn calculate(
+pub(super) fn calculate<const BREAKDOWN: bool>(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     out: &mut CalcOutput,
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
-    attributes(env, out);
+    attributes::<BREAKDOWN>(env, out, breakdown.as_deref_mut());
     armour_items::item_armour_stats(env, out);
     super::ehp::emit_pre_defence_gear(env, out);
     let (_, empty_charms) = charm_limits(env);
@@ -107,19 +109,28 @@ pub(super) fn calculate(
     let warcry = warcry_power(env);
     env.db.state.set_multiplier("WarcryPower", warcry);
     // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
-    pools(env, out);
+    pools::<false>(env, out, None);
     let converted = conversion::convert(env);
-    pools(env, out);
+    pools::<BREAKDOWN>(env, out, breakdown.as_deref_mut());
     // Upstream reserves right after the pools, so that `Low<Pool>` applies to later stages.
     reservation::calculate(env, doc, data, constants, out);
-    resistances(env, out);
-    energy_shield_armour_evasion(env, out, &converted);
+    resistances::<BREAKDOWN>(env, out, breakdown.as_deref_mut());
+    energy_shield_armour_evasion::<BREAKDOWN>(env, doc, out, &converted, breakdown.as_deref_mut());
+    if BREAKDOWN && let Some(b) = breakdown.as_deref_mut() {
+        breakdown::capture_block(b, env, doc);
+    }
     block::block(env, out);
     env.db
         .state
         .set_stat("BlockChance", out.number("BlockChance").unwrap_or(0.0));
+    if BREAKDOWN && let Some(b) = breakdown.as_deref_mut() {
+        breakdown::capture_movement(b, env);
+    }
     movement(env, out);
     super::config::apply_arcane_surge(env);
+    if BREAKDOWN && let Some(b) = breakdown.filter(|b| b.stat_key == "Ward") {
+        breakdown::capture_rating(b, env, doc, &converted);
+    }
     ward(env, out, &converted);
 }
 
@@ -151,8 +162,16 @@ fn ward(env: &Env, out: &mut CalcOutput, converted: &[Resource]) {
     out.set("Gear:Ward", gear_ward);
 }
 
-fn attributes(env: &mut Env, out: &mut CalcOutput) {
+fn attributes<const BREAKDOWN: bool>(
+    env: &mut Env,
+    out: &mut CalcOutput,
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+) {
     for stat in ["Str", "Dex", "Int"] {
+        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == stat) {
+            b.add_scaled(&env.db, &[stat], &cfg());
+            b.add_query(&env.db, ModType::Override, &[stat], &cfg());
+        }
         let value = round(val(env, &[stat])).max(0.0);
         out.set(stat, value);
         env.db.state.set_stat(stat, value);
@@ -211,9 +230,16 @@ fn attributes(env: &mut Env, out: &mut CalcOutput) {
 }
 
 /// Life, mana, and spirit (`calcs.doActorLifeManaSpirit`).
-fn pools(env: &mut Env, out: &mut CalcOutput) {
+fn pools<const BREAKDOWN: bool>(
+    env: &mut Env,
+    out: &mut CalcOutput,
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+) {
     for res in ["Life", "Mana", "Spirit"] {
         let c = cfg();
+        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
+            breakdown::capture_pool(b, env, res, &c);
+        }
         let base = env.db.sum(ModType::Base, &[res], &c);
         let extra = env.db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
         let total = env.db.sum(ModType::Base, &[&format!("{res}Total")], &c);
@@ -259,7 +285,11 @@ fn pools(env: &mut Env, out: &mut CalcOutput) {
 }
 
 /// Resistances and their maximums.
-fn resistances(env: &Env, out: &mut CalcOutput) {
+fn resistances<const BREAKDOWN: bool>(
+    env: &Env,
+    out: &mut CalcOutput,
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+) {
     let c = cfg();
     out.set("PhysicalResist", 0.0);
     for (elem, elemental) in RESISTS {
@@ -275,6 +305,12 @@ fn resistances(env: &Env, out: &mut CalcOutput) {
         } else {
             vec![&max_key]
         };
+        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == names[0]) {
+            b.add_scaled(&env.db, &names, &c);
+            b.add_query(&env.db, ModType::Override, &names, &c);
+            b.add_entries(&env.db, ModType::Base, &max_names, &c);
+            b.add_entries(&env.db, ModType::Override, &[&max_key], &c);
+        }
         let total = match env.db.override_val(&names, &c) {
             Some(ModValue::Number(n)) => n,
             _ => env.db.sum(ModType::Base, &names, &c) * modifier(env, &names).max(0.0),
@@ -348,7 +384,13 @@ fn totem_resistances(env: &Env, out: &mut CalcOutput, elem: &str, elemental: boo
 
 /// Energy shield, armour, and evasion: `(base * inc * more)` of each slot and the global part,
 /// plus the total base.
-fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: &[Resource]) {
+fn energy_shield_armour_evasion<const BREAKDOWN: bool>(
+    env: &mut Env,
+    doc: &BuildDocument,
+    out: &mut CalcOutput,
+    converted: &[Resource],
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+) {
     let c = cfg();
     let defences = [
         ("Armour", &["Armour", "ArmourAndEvasion", "Defences"][..]),
@@ -359,6 +401,9 @@ fn energy_shield_armour_evasion(env: &mut Env, out: &mut CalcOutput, converted: 
         let Some(res) = conversion::find(converted, name) else {
             continue;
         };
+        if BREAKDOWN && let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == name) {
+            breakdown::capture_rating(b, env, doc, converted);
+        }
         let raw = scaled_converted_defence(env, res, mod_names, mod_names, &c);
         let gear: f64 = env
             .gear

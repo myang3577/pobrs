@@ -2,6 +2,7 @@
 
 mod calc {
     mod ailments;
+    mod breakdown;
     mod charges;
     mod clusters;
     mod dot;

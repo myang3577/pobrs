@@ -1,5 +1,6 @@
 //! Deterministic synthetic `PoE` 2 builds for the calculation pipeline.
 
+mod breakdown;
 #[path = "../common/mod.rs"]
 mod common;
 mod config_and_wordings;

@@ -12,7 +12,9 @@ use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
+pub(super) mod breakdown;
 pub(super) mod full_dps;
+pub(super) mod hit_pass;
 mod minion;
 pub(super) mod mirage;
 mod pacts;

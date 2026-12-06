@@ -209,20 +209,7 @@ pub(super) fn base_damage(
         .unwrap_or(1.0);
     let mut base = [(0.0, 0.0); 5];
     for (index, kind) in TYPES.iter().enumerate() {
-        let (low, high) = if attack {
-            weapon
-                .and_then(|w| w.damage.get(WEAPON_INDEX[index]).copied())
-                .unwrap_or((0.0, 0.0))
-        } else {
-            let read = |suffix: &str| {
-                setup
-                    .data
-                    .get(&format!("{kind}{suffix}"))
-                    .copied()
-                    .unwrap_or(0.0)
-            };
-            (read("Min"), read("Max"))
-        };
+        let (low, high) = inherent_damage(setup, attack, weapon, index);
         let added = [format!("Added{kind}Damage"), "AddedDamage".to_owned()];
         let added = [added[0].as_str(), added[1].as_str()];
         let added_scale = (1.0 + db.sum(ModType::Inc, &added, cfg) / 100.0) * db.more(&added, cfg);
@@ -234,6 +221,29 @@ pub(super) fn base_damage(
         );
     }
     base
+}
+
+pub(super) fn inherent_damage(
+    setup: &SkillSetup,
+    attack: bool,
+    weapon: Option<&Weapon>,
+    index: usize,
+) -> (f64, f64) {
+    if attack {
+        weapon
+            .and_then(|w| w.damage.get(WEAPON_INDEX[index]).copied())
+            .unwrap_or((0.0, 0.0))
+    } else {
+        let kind = TYPES[index];
+        let read = |suffix: &str| {
+            setup
+                .data
+                .get(&format!("{kind}{suffix}"))
+                .copied()
+                .unwrap_or(0.0)
+        };
+        (read("Min"), read("Max"))
+    }
 }
 
 pub(super) fn build_enemy<'a>(
