@@ -9,7 +9,9 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde_json::Value;
 
 use super::super::stat_map;
-use super::{SkillSetup, gem_def, gem_skill, instance_stats};
+use super::{
+    SkillSetup, active_skill_set, gem_def, gem_skill, group_active_skills, instance_stats,
+};
 
 /// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
 fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) -> bool {
@@ -337,104 +339,88 @@ pub(in crate::calc) fn with_global_quality(
     Some(boosted)
 }
 
-#[cfg(test)]
-mod tests {
-    use std::collections::BTreeMap;
+/// Skill types that the exclusions and the requirements of a support check against.
+struct SupportTarget {
+    exclude_types: BTreeSet<String>,
+    require_types: BTreeSet<String>,
+}
 
-    use pob_core::build_xml::{BuildDocument, GemSpec};
-    use pob_core::mod_db::ModValue;
+impl SupportTarget {
+    fn accepts(&self, support: &SkillDef) -> bool {
+        can_support_types(support, &self.exclude_types, &self.require_types)
+    }
+}
 
-    use super::{SkillSetup, add_corruption_mods, without_granted_corruption};
-    use crate::calc::skill::instance_stats;
+/// Skill ids of the support gems that can support a skill of socket group `group_index` of the
+/// active skill set and are not in the group yet, sorted and without duplicates.
+///
+/// A support qualifies when it can support an active skill of the group, or a skill of a minion
+/// that an active skill summons, with the skill types after the enabled supports of the group
+/// are linked. Supports that an enabled gem of the group grants are excluded. The list is empty
+/// when the group does not exist or has no enabled active skill.
+#[must_use]
+pub fn compatible_support_skill_ids(
+    doc: &BuildDocument,
+    group_index: usize,
+    data: &GameDataBundle,
+) -> Vec<String> {
+    let groups = active_skill_set(doc).map_or(&[][..], |set| set.groups.as_slice());
+    let Some(group) = groups.get(group_index) else {
+        return Vec::new();
+    };
+    let targets = support_targets(group, data);
+    let socketed: BTreeSet<&str> = support_candidates(&group.gems, data)
+        .into_iter()
+        .map(|(support, _)| support.id.as_str())
+        .collect();
+    let ids: BTreeSet<&str> = data
+        .gems
+        .iter()
+        .filter_map(|gem| data.skill_for_gem(gem).filter(|_| gem.is_support))
+        .filter(|support| support.is_support && !socketed.contains(support.id.as_str()))
+        .filter(|support| targets.iter().any(|target| target.accepts(support)))
+        .map(|support| support.id.as_str())
+        .collect();
+    ids.into_iter().map(str::to_owned).collect()
+}
 
-    fn gem(corrupted: bool, corrupt_level: i32) -> GemSpec {
-        GemSpec {
-            name_spec: "Spark".to_owned(),
-            skill_id: None,
-            gem_id: None,
-            variant_id: None,
-            level: Some(1),
-            corrupt_level,
-            corrupted,
-            quality: None,
-            quality_id: None,
-            enabled: true,
-            count: 1,
-            enable_global1: true,
-            enable_global2: true,
-            skill_part: None,
-            skill_minion_item_set: None,
-            skill_mine_count: None,
-            skill_stage_count: None,
-            stat_set_indexes: BTreeMap::new(),
+/// Skills of the minions that `summon` creates.
+fn minion_skills<'a>(data: &'a GameDataBundle, summon: &SkillDef) -> Vec<&'a SkillDef> {
+    let mut skills = Vec::new();
+    for minion in summon
+        .minion_list
+        .iter()
+        .filter_map(|id| data.minions.get(id))
+    {
+        skills.extend(
+            minion
+                .skill_list
+                .iter()
+                .filter_map(|id| data.skill_by_id(id)),
+        );
+    }
+    skills
+}
+
+/// Effective skill types of each enabled active skill of a group and of each skill of the
+/// minions that they summon, after the enabled supports of the group are linked.
+fn support_targets(group: &SkillGroup, data: &GameDataBundle) -> Vec<SupportTarget> {
+    let mut targets = Vec::new();
+    for active in group_active_skills(group, data) {
+        let mut types: BTreeSet<String> = active.skill.skill_types.iter().cloned().collect();
+        link_supports(&group.gems, data, &mut types);
+        for minion_skill in minion_skills(data, active.skill) {
+            let mut minion_types = minion_skill.skill_types.iter().cloned().collect();
+            link_minion_supports(&group.gems, data, &types, &mut minion_types);
+            targets.push(SupportTarget {
+                exclude_types: types.clone(),
+                require_types: types.union(&minion_types).cloned().collect(),
+            });
         }
+        targets.push(SupportTarget {
+            exclude_types: types.clone(),
+            require_types: types,
+        });
     }
-
-    #[test]
-    fn corrupted_gem_adds_corruption_level_and_condition() {
-        let mut setup = SkillSetup::default();
-        add_corruption_mods(&gem(true, -1), &mut setup);
-        assert!(setup.gem_corrupted);
-        assert_eq!(setup.mods.len(), 1);
-        let entry = &setup.mods[0];
-        assert_eq!(entry.name, "GemCorruptionLevel");
-        assert_eq!(entry.value, ModValue::Number(-1.0));
-        assert_eq!(entry.source.as_deref(), Some("Corruption"));
-    }
-
-    #[test]
-    fn uncorrupted_gem_adds_nothing() {
-        let mut setup = SkillSetup::default();
-        add_corruption_mods(&gem(false, 1), &mut setup);
-        assert!(!setup.gem_corrupted);
-        assert_eq!(setup.mods, [] as [pob_core::mod_db::Mod; 0]);
-    }
-
-    #[test]
-    fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
-        let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\"/>\
-            <Skills>\
-            <Skill enabled=\"true\" source=\"Item:3:Test Ring\"><Gem nameSpec=\"A\" skillId=\"A\" corrupted=\"true\"/></Skill>\
-            <Skill enabled=\"true\" source=\"Tree:123\"><Gem nameSpec=\"B\" skillId=\"B\" corrupted=\"true\"/></Skill>\
-            <Skill enabled=\"true\"><Gem nameSpec=\"C\" skillId=\"C\" corrupted=\"true\"/></Skill>\
-            <Skill enabled=\"true\" source=\"Default Attack\"><Gem nameSpec=\"D\" skillId=\"D\" corrupted=\"true\" corruptLevel=\"1\"/></Skill>\
-            </Skills></PathOfBuilding2>";
-        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let fixed = without_granted_corruption(&doc).ok_or("expected a copy")?;
-        let groups = &fixed.skill_sets[0].groups;
-        let corrupted: Vec<bool> = groups.iter().map(|g| g.gems[0].corrupted).collect();
-        assert_eq!(corrupted, [false, false, true, false]);
-        // The corruption level of a granted gem no longer raises its level (`gem_level`).
-        let levels: Vec<i32> = groups.iter().map(|g| g.gems[0].corrupt_level).collect();
-        assert_eq!(levels, [0, 0, 0, 0]);
-        Ok(())
-    }
-
-    #[test]
-    fn alt_quality_stats_join_the_quality_stats_of_the_skill() -> Result<(), String> {
-        let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_str(
-            r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[
-            {"id":"ClusterGrenade","name":"Cluster Grenade","is_support":false,"levels":[],
-             "skill_types":[],"require_skill_types":[],"add_skill_types":[],
-             "exclude_skill_types":[],
-             "quality_stats":[{"stat":"base_stat","per_quality":0.5,"stat_set_indexes":[]}],
-             "alt_quality_stats":[{"stat":"skill_detonation_time_+%","per_quality":-2,
-                                   "stat_set_indexes":[]}],
-             "stat_sets":[{"label":null,"base_effectiveness":null,
-                           "incremental_effectiveness":null,"stat_keys":[],
-                           "constant_stats":[],"levels":[]}]}]}"#,
-        )
-        .map_err(|e| e.to_string())?;
-        let skill = &data.skills[0];
-        let stats = |include_alt_quality: bool| {
-            instance_stats(skill, &skill.stat_sets[0], 1, 20, include_alt_quality, 1.0)
-        };
-        let plain = stats(false);
-        assert_eq!(plain.get("skill_detonation_time_+%"), None);
-        assert_eq!(plain.get("base_stat"), Some(&10.0));
-        let gemling = stats(true);
-        assert_eq!(gemling.get("skill_detonation_time_+%"), Some(&-40.0));
-        assert_eq!(gemling.get("base_stat"), Some(&10.0));
-        Ok(())
-    }
+    targets
 }

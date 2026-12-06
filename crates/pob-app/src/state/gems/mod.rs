@@ -1,12 +1,21 @@
-//! Gem list and skill/gem calculation edits.
+//! Gem list, skill/gem calculation edits, and support gem ranking.
 
 mod edits;
 #[cfg(test)]
 mod edits_tests;
+mod support_ranking;
+mod support_ranking_cache;
+#[cfg(test)]
+mod support_ranking_tests;
 #[cfg(test)]
 mod tests;
 
 pub use edits::{GemUpdate, PatchField, SkillGroupUpdate};
+pub use support_ranking::{
+    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
+    SupportRankingSnapshot, support_ranking_workers,
+};
+pub(super) use support_ranking_cache::SupportRankingCache;
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};

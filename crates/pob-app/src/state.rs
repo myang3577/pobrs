@@ -29,9 +29,11 @@ mod sets;
 mod sets_tests;
 
 pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
+use gems::SupportRankingCache;
 pub use gems::{
-    GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate, gem_is_support, gem_part_count,
-    group_active_skills,
+    GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate, SupportRankEntry, SupportRankStat,
+    SupportRankingBatch, SupportRankingResult, SupportRankingSnapshot, gem_is_support,
+    gem_part_count, group_active_skills, support_ranking_workers,
 };
 use history::History;
 pub use items::{ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch};
@@ -96,10 +98,66 @@ pub struct AppState {
     history: History,
     /// Count of active build replacements. A save of a replaced build must not label the new one.
     build_generation: u64,
-    /// Count of active build and game data changes. A node power result of an older revision is
-    /// stale.
+    /// Count of active build and game data changes. A node power or support ranking result of
+    /// an older revision is stale.
     revision: u64,
     node_power_cache: NodePowerCache,
+    support_ranking_cache: SupportRankingCache,
+}
+
+/// Most buckets of an evaluation cache. One bucket holds the results of one key.
+const EVAL_CACHE_CAPACITY: usize = 8;
+
+/// Bounded cache of evaluation results by key, least recently used first. A bucket holds one
+/// result slot for each of the `N` stats of its key.
+#[derive(Debug)]
+struct EvalCache<K, R, const N: usize> {
+    entries: Vec<(K, [Option<R>; N])>,
+}
+
+impl<K: PartialEq, R: Clone, const N: usize> EvalCache<K, R, N> {
+    const fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+        }
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    /// Returns the cached result in `slot` and makes its bucket the most recently used.
+    fn get(&mut self, key: &K, slot: usize) -> Option<R> {
+        let position = self.entries.iter().position(|(known, slots)| {
+            known == key && slots.get(slot).is_some_and(Option::is_some)
+        })?;
+        let entry = self.entries.remove(position);
+        let result = entry.1.get(slot).cloned().flatten();
+        self.entries.push(entry);
+        result
+    }
+
+    /// Adds the calculated slots of `results` to the bucket of `key` and makes it the most
+    /// recently used. The least recently used bucket goes when the cache is full.
+    fn put(&mut self, key: K, results: &[Option<R>; N]) {
+        let mut slots = self
+            .entries
+            .iter()
+            .position(|(known, _)| *known == key)
+            .map_or_else(
+                || std::array::from_fn(|_| None),
+                |position| self.entries.remove(position).1,
+            );
+        for (slot, result) in slots.iter_mut().zip(results) {
+            if result.is_some() {
+                slot.clone_from(result);
+            }
+        }
+        if self.entries.len() >= EVAL_CACHE_CAPACITY {
+            self.entries.remove(0);
+        }
+        self.entries.push((key, slots));
+    }
 }
 
 impl Default for AppState {
@@ -124,6 +182,7 @@ impl AppState {
             build_generation: 0,
             revision: 0,
             node_power_cache: NodePowerCache::new(),
+            support_ranking_cache: SupportRankingCache::new(),
         }
     }
 
@@ -145,7 +204,7 @@ impl AppState {
             Game::Poe1 => self.poe1_bundle = Some(Arc::new(bundle)),
             Game::Poe2 => self.poe2_bundle = Some(Arc::new(bundle)),
         }
-        self.invalidate_node_power();
+        self.invalidate_eval_caches();
     }
 
     /// Returns the loaded bundle of a game.
@@ -280,13 +339,20 @@ impl AppState {
         self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
         self.build_generation = self.build_generation.wrapping_add(1);
-        self.invalidate_node_power();
+        self.invalidate_eval_caches();
     }
 
-    /// Makes cached and in-flight node power results stale after the build or its data changed.
-    fn invalidate_node_power(&mut self) {
+    /// Makes cached and in-flight node power and support ranking results stale after the build
+    /// or its data changed.
+    fn invalidate_eval_caches(&mut self) {
         self.revision = self.revision.wrapping_add(1);
         self.node_power_cache.clear();
+        self.support_ranking_cache.clear();
+    }
+
+    /// Whether a result of `build_generation` and `revision` belongs to the current build state.
+    const fn is_current(&self, build_generation: u64, revision: u64) -> bool {
+        build_generation == self.build_generation && revision == self.revision
     }
 
     /// Returns the current application status snapshot.

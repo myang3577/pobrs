@@ -25,6 +25,7 @@ mod shrines;
 use gear::weapon;
 
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
+pub use buffs::compatible_support_skill_ids;
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, is_child_expansion_socket,
 };

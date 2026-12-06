@@ -1,13 +1,16 @@
 //! Support effects of a socket group: item `ExtraSupport` entries, the imbued support, and the
 //! socketed support gems, deduplicated as upstream does.
 
+use std::collections::BTreeSet;
+
 use pob_core::build_xml::{BuildDocument, SkillGroup};
-use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
-    GemEffect, active_skill_set, effective_slot, gem_level, gem_tags, quality_bonus,
-    resolve_gem_skills, slot_in_active_set, use_second_weapon_set,
+    GemEffect, active_skill_set, can_support_types, effective_slot, gem_level, gem_tags,
+    has_global_effect, link_supports, quality_bonus, resolve_gem_skills, slot_in_active_set,
+    use_second_weapon_set,
 };
 use super::socket_quality;
 
@@ -258,4 +261,107 @@ fn own_supports<'a>(
         }
     }
     list
+}
+
+/// Skill ids of the support gems that can support a skill of socket group `group_index` of the
+/// active skill set and are not in the group yet, sorted and without duplicates.
+///
+/// A support qualifies when it can support an active skill of the group, or a skill of a minion
+/// that an active skill summons, with the skill types after the enabled supports of the group
+/// are linked. Supports that the group has enabled, and the base or `plusVersionOf` (Awakened)
+/// counterparts of them, are excluded. The list is empty when the group does not exist, has no
+/// enabled active skill, or takes no supports.
+#[must_use]
+pub fn compatible_support_skill_ids(
+    doc: &BuildDocument,
+    group_index: usize,
+    data: &GameDataBundle,
+) -> Vec<String> {
+    let Some(group) = active_skill_set(doc).and_then(|set| set.groups.get(group_index)) else {
+        return Vec::new();
+    };
+    // Item modifiers need the full calculation environment, so `ExtraSupport` entries and the
+    // item `noSupports` flags of `ExtraSkill` entries do not apply here.
+    let db = ModDB::new();
+    if group_no_supports(data, &db, group) {
+        return Vec::new();
+    }
+    let linked = group_supports(doc, data, &db, group);
+    let type_sets = supported_type_sets(data, group, &linked);
+    if type_sets.is_empty() {
+        return Vec::new();
+    }
+    let socketed = socketed_supports(data, group);
+    let mut ids: Vec<&str> = data
+        .gems
+        .iter()
+        .filter(|gem| gem.is_support)
+        .filter_map(|gem| data.skill_for_gem(gem))
+        .filter(|skill| skill.is_support && !collides_with_any(skill, &socketed))
+        .filter(|skill| {
+            type_sets
+                .iter()
+                .any(|types| can_support_types(skill, types))
+        })
+        .map(|skill| skill.id.as_str())
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.into_iter().map(str::to_owned).collect()
+}
+
+/// Enabled active skills of a group, as the calculation collects them.
+fn enabled_active_skills<'a>(data: &'a GameDataBundle, group: &SkillGroup) -> Vec<&'a SkillDef> {
+    group
+        .gems
+        .iter()
+        .filter(|spec| spec.enabled)
+        .flat_map(|spec| resolve_gem_skills(data, spec))
+        .filter(|(skill, global)| !skill.is_support && (*global || !has_global_effect(skill)))
+        .map(|(skill, _)| skill)
+        .collect()
+}
+
+/// Effective skill types of each active skill of a group and of each skill of the minions that
+/// they summon, after `linked` supports add their types.
+fn supported_type_sets(
+    data: &GameDataBundle,
+    group: &SkillGroup,
+    linked: &[GemEffect<'_>],
+) -> Vec<BTreeSet<String>> {
+    let actives = enabled_active_skills(data, group);
+    let minion_skills = actives
+        .iter()
+        .flat_map(|skill| &skill.minion_list)
+        .filter_map(|id| data.minions.get(id))
+        .flat_map(|minion| &minion.skill_list)
+        .filter_map(|id| data.skill_by_id(id));
+    actives
+        .iter()
+        .copied()
+        .chain(minion_skills)
+        .map(|skill| link_supports(linked, skill).1)
+        .collect()
+}
+
+/// Support skills of the enabled gems of a group.
+fn socketed_supports<'a>(data: &'a GameDataBundle, group: &SkillGroup) -> Vec<&'a SkillDef> {
+    group
+        .gems
+        .iter()
+        .filter(|spec| spec.enabled)
+        .flat_map(|spec| resolve_gem_skills(data, spec))
+        .map(|(skill, _)| skill)
+        .filter(|skill| skill.is_support)
+        .collect()
+}
+
+/// True when `support` is one of `others`, or the base or plus version of one of them, so that
+/// [`add_best_support`] would keep only one of the two.
+fn collides_with_any(support: &SkillDef, others: &[&SkillDef]) -> bool {
+    others.iter().any(|other| {
+        other.id == support.id
+            || support.plus_version_of.as_deref() == Some(other.id.as_str())
+            || other.plus_version_of.as_deref() == Some(support.id.as_str())
+    })
 }
