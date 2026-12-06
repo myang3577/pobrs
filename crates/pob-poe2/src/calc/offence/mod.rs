@@ -192,7 +192,7 @@ fn average_flags(setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
         flag("combinesHitsWhenDualWielding"),
         flag("showAverage")
             && first.reload.is_none()
-            && first.cooldown.is_none()
+            && (!has_normal_speed(setup) || first.cooldown.is_none())
             && !fixed_hit_time,
     )
 }

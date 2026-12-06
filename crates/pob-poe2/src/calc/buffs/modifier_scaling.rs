@@ -67,3 +67,70 @@ pub(in crate::calc) fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
     }
     dest.push(candidate);
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
+
+    use super::scale_in;
+
+    fn minion_list_mod(inner: &Mod, outer_tags: Vec<ModTag>) -> Result<Mod, String> {
+        let json = serde_json::to_string(inner).map_err(|e| e.to_string())?;
+        let mut m = Mod::new(
+            "MinionModifier",
+            ModType::List,
+            ModValue::ListEntry(BTreeMap::from([("mod".to_owned(), ModValue::Text(json))])),
+        );
+        m.tags = outer_tags;
+        Ok(m)
+    }
+
+    fn inner_mod(scaled: &Mod) -> Result<Mod, String> {
+        let ModValue::ListEntry(fields) = &scaled.value else {
+            return Err("expected list entry".to_owned());
+        };
+        let Some(ModValue::Text(json)) = fields.get("mod") else {
+            return Err("expected serialized inner mod".to_owned());
+        };
+        serde_json::from_str(json).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn scale_minion_mod_respects_unscalable_and_inner_precision() -> Result<(), String> {
+        let mut parent = ModDB::new();
+        parent
+            .state
+            .set_high_precision_mod("CritChance", ModType::Inc, 3);
+
+        // Outer `Unscalable` keeps the inner value untouched.
+        let inner = Mod::number("Damage", ModType::Inc, 10.0);
+        let outer_unscalable = minion_list_mod(&inner, vec![ModTag::Unscalable])?;
+        let scaled = scale_in(&parent, outer_unscalable, 1.5);
+        assert_eq!(inner_mod(&scaled)?.value, ModValue::Number(10.0));
+
+        // Inner `Unscalable` is ignored during numeric scaling and restored on the result.
+        let inner_unscalable =
+            Mod::number("Damage", ModType::Inc, 10.0).with_tag(ModTag::Unscalable);
+        let scaled = scale_in(
+            &parent,
+            minion_list_mod(&inner_unscalable, Vec::new())?,
+            1.5,
+        );
+        let out = inner_mod(&scaled)?;
+        assert_eq!(out.value, ModValue::Number(15.0));
+        assert_eq!(out.tags, vec![ModTag::Unscalable]);
+
+        // Fractional inner stat defaults to 1 decimal place (floor), while high-precision stat
+        // keeps the configured decimal places from `parent`.
+        let fractional = Mod::number("LifeRegenPercent", ModType::Base, 1.5);
+        let scaled_frac = scale_in(&parent, minion_list_mod(&fractional, Vec::new())?, 1.25);
+        assert_eq!(inner_mod(&scaled_frac)?.value, ModValue::Number(1.8));
+
+        let high_prec = Mod::number("CritChance", ModType::Inc, 10.125);
+        let scaled_hp = scale_in(&parent, minion_list_mod(&high_prec, Vec::new())?, 1.25);
+        assert_eq!(inner_mod(&scaled_hp)?.value, ModValue::Number(12.656));
+        Ok(())
+    }
+}
