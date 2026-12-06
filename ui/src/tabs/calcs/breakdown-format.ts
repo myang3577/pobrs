@@ -1,7 +1,7 @@
 // Precision and threshold constants read clearer as numeric literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { BreakdownEntry, BreakdownModType } from "../../backend/types";
+import type { BreakdownEntry, BreakdownModType, BreakdownUnit } from "../../backend/types";
 import { STAT } from "../../stats/stat-catalog";
 import type { StatRow } from "../../stats/stat-row";
 import { formatStat } from "../../stats/format";
@@ -71,6 +71,20 @@ function formatMoreMult(moreMult: number): string {
   return `×${moreMult.toLocaleString(LOCALE, { maximumFractionDigits: 3 })}`;
 }
 
+/** Formats a stat formula component value in its display unit. */
+function formatComponentValue(unit: BreakdownUnit, value: number): string {
+  if (unit === "percent") {
+    return `${formatPlainNumber(value)}%`;
+  }
+  if (unit === "multiplier") {
+    return formatMoreMult(value);
+  }
+  if (unit === "per_second") {
+    return `${formatPlainNumber(value)}/s`;
+  }
+  return formatPlainNumber(value);
+}
+
 interface PartitionedEntries {
   readonly primary: readonly BreakdownEntry[];
   readonly secondary: readonly BreakdownEntry[];
@@ -94,6 +108,7 @@ export {
   MOD_TYPE_LABEL,
   breakdownStatLabel,
   formatBreakdownFinal,
+  formatComponentValue,
   formatEntryValue,
   formatMoreMult,
   formatPlainNumber,

@@ -103,7 +103,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     await vi.waitFor(() => {
       expect(screen.getByLabelText("Item text").textContent).toContain("Titan Sash");
     });
-    expect(screen.getByText("Life").parentElement?.textContent).toContain("4,300");
+    expect(screen.getByText("Life").closest(".stat-row")?.textContent).toContain("4,300");
 
     fireEvent.click(screen.getByRole("button", { name: "Unequip Belt" }));
     await vi.waitFor(async () => {
@@ -111,7 +111,7 @@ describe("workbench items, skills, header, and tree polish", () => {
       expect(build.items.some((item) => item.slot === "Belt")).toBe(false);
     });
     await vi.waitFor(() => {
-      expect(screen.getByText("Life").parentElement?.textContent).toContain("4,210");
+      expect(screen.getByText("Life").closest(".stat-row")?.textContent).toContain("4,210");
     });
   });
 

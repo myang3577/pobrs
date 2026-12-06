@@ -391,26 +391,8 @@ fn set_build_header_updates_poe2_internal_ids_and_syncs_fallback_bandit() -> Tes
 
 #[test]
 fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
-    use std::collections::BTreeMap;
-    let mut before = UnifiedCalcOutput {
-        game: Game::Poe1,
-        stats: BTreeMap::from([
-            ("Life".to_owned(), 1000.0),
-            ("TotalEHP".to_owned(), 50_000.0),
-        ]),
-        flags: BTreeMap::new(),
-        strings: BTreeMap::new(),
-        warnings: Vec::new(),
-        group_spirit_reservations: None,
-    };
-    let mut after = UnifiedCalcOutput {
-        game: Game::Poe1,
-        stats: BTreeMap::from([("Life".to_owned(), 1100.0)]),
-        flags: BTreeMap::new(),
-        strings: BTreeMap::new(),
-        warnings: Vec::new(),
-        group_spirit_reservations: None,
-    };
+    let mut before = UnifiedCalcOutput::poe1_stats([("Life", 1000.0), ("TotalEHP", 50_000.0)]);
+    let mut after = UnifiedCalcOutput::poe1_stats([("Life", 1100.0)]);
     let diff = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
     assert!(diff.deltas.iter().any(|d| d.stat == "Life"));
     assert!(

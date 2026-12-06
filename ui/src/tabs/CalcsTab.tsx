@@ -1,17 +1,16 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-array-as-prop */
-
-import type { BuildView, StatBreakdown } from "../backend/types";
+import type { BuildView, IpcClient } from "../backend/types";
 import type { BaselineStats } from "../stats/stat-delta";
-import { CalcCards } from "./calcs/CalcCards";
+import { CalcsSkillBar } from "./calcs/inspect/CalcsSkillBar";
+import { InspectedCalcs } from "./calcs/inspect/InspectedCalcs";
 import type { JSX } from "react";
 import { StatBreakdownPanel } from "./calcs/StatBreakdownPanel";
-import { StatInspector } from "./calcs/StatInspector";
-import { WarningList } from "./WarningList";
-import { mergedStats } from "../stats/merged-stats";
+import { useCalcsInspect } from "./calcs/inspect/use-calcs-inspect";
 import { useStatBreakdown } from "./calcs/use-stat-breakdown";
 
-/** Breakdown cards of the main skill, the calculation warnings, and the inspector of all stats. */
+/**
+ * Breakdown cards of the main skill or another selected skill, the calculation warnings, and the
+ * inspector of all stats.
+ */
 interface CalcsTabProps {
   readonly build: BuildView | undefined;
   /** Stats of the pinned comparison baseline. Stats that differ show the change. */
@@ -19,7 +18,13 @@ interface CalcsTabProps {
   /** Monotonic revision counter that refreshes any open stat breakdown after edits. */
   readonly buildRevision: number;
   /** Backend query for opt-in modifier breakdowns. */
-  readonly getStatBreakdown: (stat: string) => Promise<StatBreakdown | undefined>;
+  readonly getStatBreakdown: IpcClient["getStatBreakdown"];
+  /** Backend query that calculates the build with another main skill. */
+  readonly inspectCalcs: IpcClient["inspectCalcs"];
+  /** Stat whose breakdown is open. */
+  readonly selectedStat: string | undefined;
+  /** Selects a stat. Without a stat, it closes the breakdown. */
+  readonly onSelectedStatChange: (stat?: string) => void;
 }
 
 function CalcsTab({
@@ -27,33 +32,41 @@ function CalcsTab({
   baseline,
   buildRevision,
   getStatBreakdown,
+  inspectCalcs,
+  selectedStat,
+  onSelectedStatChange,
 }: CalcsTabProps): JSX.Element {
-  const { closeBreakdown, selectedStat, selection, state } = useStatBreakdown({
-    build,
+  const inspected = useCalcsInspect({ build, buildRevision, inspectCalcs });
+  const { setTarget } = inspected;
+  const { closeBreakdown, selection, state } = useStatBreakdown({
+    build: inspected.build,
     buildRevision,
     getStatBreakdown,
+    onSelectedStatChange,
+    selectedStat,
+    target: inspected.target,
   });
   return (
     <section aria-label="Calcs" className="tab-panel">
-      {selectedStat !== undefined && (
+      {build?.evaluated === true && (
+        <CalcsSkillBar
+          skills={build.skills}
+          target={inspected.target}
+          status={inspected.status}
+          error={inspected.error}
+          onChange={setTarget}
+        />
+      )}
+      {selection.selectedStat !== undefined && (
         <StatBreakdownPanel
-          statKey={selectedStat}
+          statKey={selection.selectedStat}
           status={state.status}
           breakdown={state.breakdown}
           error={state.error}
           onClose={closeBreakdown}
         />
       )}
-      {build !== undefined && (
-        <CalcCards
-          game={build.game}
-          stats={mergedStats(build)}
-          baseline={baseline}
-          selection={selection}
-        />
-      )}
-      <WarningList warnings={build?.warnings ?? []} />
-      <StatInspector build={build} baseline={baseline} selection={selection} />
+      <InspectedCalcs build={inspected.build} baseline={baseline} selection={selection} />
     </section>
   );
 }

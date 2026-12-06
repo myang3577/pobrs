@@ -1,23 +1,84 @@
 // Null values mirror Rust Option<T> IPC parameters; count limits read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
-import type { BuildView, GemView, SkillGroupView, UpdateSkillGroupInput } from "../types";
+import type { BuildView, Game, GemView, SkillGroupView, UpdateSkillGroupInput } from "../types";
 
 const VAAL_PREFIX = "Vaal ";
 
-/** Computes ordered enabled active skill names for the mock backend (including Vaal pair). */
-function mockActiveSkills(gems: readonly GemView[]): readonly string[] {
+/**
+ * Computes ordered enabled active skill names for the mock backend (including Vaal pair), and
+ * the index of the gem that grants each one.
+ */
+function mockActiveSkills(
+  gems: readonly GemView[],
+): Pick<SkillGroupView, "active_skill_gems" | "active_skills"> {
   const names: string[] = [];
-  for (const gem of gems) {
+  const gemIndexes: number[] = [];
+  for (const [index, gem] of gems.entries()) {
     if (gem.enabled && !gem.is_support) {
       if (gem.name_spec.startsWith(VAAL_PREFIX)) {
         names.push(gem.name_spec, gem.name_spec.slice(VAAL_PREFIX.length));
+        gemIndexes.push(index, index);
       } else {
         names.push(gem.name_spec);
+        gemIndexes.push(index);
       }
     }
   }
-  return names;
+  return { active_skill_gems: gemIndexes, active_skills: names };
+}
+
+function demoGem(nameSpec: string, isSupport: boolean, quality: number): GemView {
+  return {
+    count: 1,
+    enabled: !isSupport,
+    is_support: isSupport,
+    level: 20,
+    name_spec: nameSpec,
+    part_count: 0,
+    quality,
+    skill_mine_count: null,
+    skill_part: null,
+    skill_stage_count: null,
+  };
+}
+
+/** Spirit reservation fields of a demo group. Only an evaluated PoE 2 build reserves Spirit. */
+function demoSpirit(
+  game: Game,
+  evaluated: boolean,
+): Pick<
+  SkillGroupView,
+  "spirit_reservation_active" | "spirit_reserved_flat" | "spirit_reserved_percent"
+> {
+  if (game !== "poe2" || !evaluated) {
+    return {
+      spirit_reservation_active: null,
+      spirit_reserved_flat: null,
+      spirit_reserved_percent: null,
+    };
+  }
+  return { spirit_reservation_active: true, spirit_reserved_flat: 30, spirit_reserved_percent: 0 };
+}
+
+/** The Cleave group of the demo build. */
+function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupView[] {
+  const gems = [demoGem("Cleave", false, 20), demoGem("Melee Physical Damage", true, 0)];
+  return [
+    {
+      ...mockActiveSkills(gems),
+      ...demoSpirit(game, evaluated),
+      enabled: true,
+      gems,
+      group_count: null,
+      imbued_support: null,
+      include_in_full_dps: false,
+      label: "Main",
+      main_active_skill: 1,
+      slot: "Weapon 1",
+      source: null,
+    },
+  ];
 }
 
 function updateGroup(
@@ -168,4 +229,4 @@ function setImbuedSupport(
   });
 }
 
-export { mockActiveSkills, setImbuedSupport, updateGroup, updateSkillGroup };
+export { demoSkillGroups, mockActiveSkills, setImbuedSupport, updateGroup, updateSkillGroup };

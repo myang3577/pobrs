@@ -1,6 +1,7 @@
 // Zero check for post-scaling total reads clearer as a numeric literal.
 /* oxlint-disable eslint/no-magic-numbers */
 
+import type { BreakdownComponent, StatBreakdown } from "../../backend/types";
 import {
   breakdownStatLabel,
   formatBreakdownFinal,
@@ -10,8 +11,10 @@ import {
   partitionEntries,
 } from "./breakdown-format";
 import { BreakdownTable } from "./BreakdownTable";
+import { ComponentsTable } from "./ComponentsTable";
 import type { JSX } from "react";
-import type { StatBreakdown } from "../../backend/types";
+
+const NO_COMPONENTS: readonly BreakdownComponent[] = [];
 
 interface StatBreakdownPanelProps {
   readonly statKey: string;
@@ -81,14 +84,16 @@ function renderBody(props: StatBreakdownPanelProps): JSX.Element {
     return <p className="muted">No modifier breakdown available for {props.statKey}.</p>;
   }
   const { primary, secondary } = partitionEntries(props.breakdown.entries);
+  const components = props.breakdown.components ?? NO_COMPONENTS;
   return (
     <>
       {renderSummary(props.statKey, props.breakdown)}
+      {components.length > 0 && <ComponentsTable components={components} />}
       {primary.length > 0 && <BreakdownTable title="Primary contributors" entries={primary} />}
       {secondary.length > 0 && (
         <BreakdownTable title="Supporting contributors" entries={secondary} />
       )}
-      {primary.length === 0 && secondary.length === 0 && (
+      {primary.length === 0 && secondary.length === 0 && components.length === 0 && (
         <p className="muted">No modifier entries recorded.</p>
       )}
     </>

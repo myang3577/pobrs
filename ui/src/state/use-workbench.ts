@@ -6,6 +6,7 @@ import type {
   AppStatus,
   BuildImportSummary,
   BuildView,
+  CalcsSkillTarget,
   Game,
   IpcClient,
   PickRequest,
@@ -29,6 +30,7 @@ type WorkbenchQueries = Pick<
   IpcClient,
   | "computeNodePower"
   | "getStatBreakdown"
+  | "inspectCalcs"
   | "listBaseItems"
   | "listGems"
   | "listRunes"
@@ -137,7 +139,9 @@ function createQueries(client: IpcClient): WorkbenchQueries {
   return {
     computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
       client.computeNodePower(stat, weaponSet),
-    getStatBreakdown: async (stat: string) => client.getStatBreakdown(stat),
+    getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
+      client.getStatBreakdown(stat, target),
+    inspectCalcs: async (target: CalcsSkillTarget) => client.inspectCalcs(target),
     listBaseItems: async (target: Game) => client.listBaseItems(target),
     listGems: async (target: Game) => client.listGems(target),
     listRunes: async (target: Game) => client.listRunes(target),

@@ -1442,6 +1442,27 @@ button.danger {
   background: rgba(212, 175, 55, 0.12);
 }
 
+.calcs-skill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.calcs-skill-bar .error {
+  margin: 0;
+}
+
+.full-dps-skills {
+  margin-bottom: 1rem;
+}
+
+.full-dps-skills summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 .stat-breakdown-panel {
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;

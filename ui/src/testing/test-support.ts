@@ -3,11 +3,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, Game, IpcClient } from "../backend/types";
+import type { BuildView, CalcsInspectView, Game, IpcClient } from "../backend/types";
+import { createElement, useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../App";
+import { CalcsTab } from "../tabs/CalcsTab";
+import type { CalcsTabProps } from "../tabs/CalcsTab";
+import type { JSX } from "react";
 import type { SupportRanker } from "../tabs/skills/ranking/format-rank";
-import { createElement } from "react";
 import { createMockClient } from "../backend/mock-backend";
 import { fitTransform } from "../tree/tree-geometry";
 
@@ -35,6 +38,27 @@ function createDeferred<TValue>(): Deferred<TValue> {
     holder.fail?.(reason);
   }
   return { promise, reject: fail, resolve: finish };
+}
+
+type CalcsTabHarnessProps = Omit<
+  CalcsTabProps,
+  "inspectCalcs" | "onSelectedStatChange" | "selectedStat"
+> & { readonly inspectCalcs?: CalcsTabProps["inspectCalcs"] };
+
+async function noInspection(): Promise<CalcsInspectView> {
+  await Promise.resolve();
+  throw new Error("this test does not calculate other skills");
+}
+
+/** The Calcs tab with the selected stat state that the app owns. */
+function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
+  const [selectedStat, setSelectedStat] = useState<string>();
+  return createElement(CalcsTab, {
+    inspectCalcs: noInspection,
+    ...props,
+    onSelectedStatChange: setSelectedStat,
+    selectedStat,
+  });
 }
 
 async function renderApp(): Promise<IpcClient> {
@@ -155,6 +179,7 @@ function stubRanker(game: Game): SupportRanker {
 }
 
 export {
+  CalcsTabHarness,
   POE1_XML,
   POE2_XML,
   capState,

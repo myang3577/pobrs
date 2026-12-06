@@ -134,6 +134,7 @@ function initialSpiritFields(
 
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const nextGroup: SkillGroupView = {
+    active_skill_gems: [],
     active_skills: [],
     enabled: true,
     gems: [],
@@ -203,7 +204,7 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         skill_stage_count: null,
       },
     ];
-    return { ...group, active_skills: mockActiveSkills(gems), gems };
+    return { ...group, ...mockActiveSkills(gems), gems };
   });
 }
 
@@ -229,7 +230,7 @@ function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
   }));
   return updateGroup(toggled, groupIndex, (group) => ({
     ...group,
-    active_skills: mockActiveSkills(group.gems),
+    ...mockActiveSkills(group.gems),
   }));
 }
 
@@ -239,7 +240,7 @@ function removeGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
       throw new Error(`gem ${gemIndex} of skill group ${groupIndex} not found in the active build`);
     }
     const gems = group.gems.filter((_gem, index) => index !== gemIndex);
-    return { ...group, active_skills: mockActiveSkills(gems), gems };
+    return { ...group, ...mockActiveSkills(gems), gems };
   });
 }
 

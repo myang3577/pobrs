@@ -1,7 +1,13 @@
-import { POE1_XML, POE2_XML, evaluatedBuild, inspectorStatNames, statValues } from "./test-support";
+import {
+  CalcsTabHarness,
+  POE1_XML,
+  POE2_XML,
+  evaluatedBuild,
+  inspectorStatNames,
+  statValues,
+} from "./test-support";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { CalcsTab } from "../tabs/CalcsTab";
 import { createElement } from "react";
 import { snapshotStats } from "../state/use-baseline-comparison";
 
@@ -13,7 +19,7 @@ async function noBreakdown(): Promise<undefined> {
 
 async function renderCalcs(xml: string): Promise<void> {
   render(
-    createElement(CalcsTab, {
+    createElement(CalcsTabHarness, {
       build: await evaluatedBuild(xml),
       buildRevision: INITIAL_REVISION,
       getStatBreakdown: noBreakdown,
@@ -93,7 +99,7 @@ describe("calcs tab", () => {
 
   it("shows no cards without a build", () => {
     render(
-      createElement(CalcsTab, {
+      createElement(CalcsTabHarness, {
         build: undefined,
         buildRevision: INITIAL_REVISION,
         getStatBreakdown: noBreakdown,
@@ -112,7 +118,7 @@ describe("calcs tab non-finite stats", () => {
     const { TotalEHP: _finite, ...rest } = build.stats;
     const infinite = { ...build, non_finite_stats: { TotalEHP: "inf" }, stats: rest } as const;
     render(
-      createElement(CalcsTab, {
+      createElement(CalcsTabHarness, {
         baseline,
         build: infinite,
         buildRevision: INITIAL_REVISION,

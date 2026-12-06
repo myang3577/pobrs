@@ -31,6 +31,9 @@ interface WorkspaceProps {
   readonly onImport: (input: string) => void;
   /** Guarded XML file build import handler. */
   readonly onImportFile: (path: string) => void;
+  /** Stat whose breakdown the Calcs tab shows. */
+  readonly calcsStat: string | undefined;
+  readonly onCalcsStatChange: (stat?: string) => void;
 }
 
 function isGameLoaded({ status }: Workbench): boolean {
@@ -51,13 +54,16 @@ function evaluatedTreeAnnotations(
 }
 
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
-  Calcs: ({ build, baseline, workbench }) => (
+  Calcs: ({ build, baseline, workbench, calcsStat, onCalcsStatChange }) => (
     <CalcsTab
       key={workbench.buildGeneration}
       build={build}
       baseline={baseline}
       buildRevision={workbench.buildRevision}
       getStatBreakdown={workbench.getStatBreakdown}
+      inspectCalcs={workbench.inspectCalcs}
+      selectedStat={calcsStat}
+      onSelectedStatChange={onCalcsStatChange}
     />
   ),
   Config: ({ build, workbench }) => (

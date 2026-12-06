@@ -165,6 +165,7 @@ pub fn run() -> Result<(), tauri::Error> {
             load_game_data,
             get_build_view,
             build_view::breakdown::get_stat_breakdown,
+            build_view::breakdown::inspect_calcs,
             tree_view::get_tree_viewport_data,
             base_items::list_base_items,
             base_items::list_uniques,

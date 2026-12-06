@@ -16,6 +16,7 @@ import type {
   TreeGraphView,
   TreeNodeKind,
 } from "./types";
+import { demoSkillGroups } from "./mock-build/skill-groups";
 import { parseMockItemControls } from "./mock-build/item-controls";
 import { recalculate } from "./mock-stats";
 import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
@@ -219,48 +220,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     notes: "Demo build notes.\nPassive points: 120",
     pantheon_major: null,
     pantheon_minor: null,
-    skills: [
-      {
-        active_skills: ["Cleave"],
-        enabled: true,
-        group_count: null,
-        imbued_support: null,
-        include_in_full_dps: false,
-        main_active_skill: 1,
-        slot: "Weapon 1",
-        source: null,
-        spirit_reservation_active: game === "poe2" && evaluated ? true : null,
-        spirit_reserved_flat: game === "poe2" && evaluated ? 30 : null,
-        spirit_reserved_percent: game === "poe2" && evaluated ? 0 : null,
-        label: "Main",
-        gems: [
-          {
-            name_spec: "Cleave",
-            level: 20,
-            quality: 20,
-            enabled: true,
-            is_support: false,
-            count: 1,
-            skill_mine_count: null,
-            skill_part: null,
-            skill_stage_count: null,
-            part_count: 0,
-          },
-          {
-            name_spec: "Melee Physical Damage",
-            level: 20,
-            quality: 0,
-            enabled: false,
-            is_support: true,
-            count: 1,
-            skill_mine_count: null,
-            skill_part: null,
-            skill_stage_count: null,
-            part_count: 0,
-          },
-        ],
-      },
-    ],
+    skills: demoSkillGroups(game, evaluated),
+    full_dps_skills: [],
     non_finite_stats: {},
     stats: evaluated ? stats : {},
     strings: evaluated ? { MainSkillName: "Cleave" } : {},

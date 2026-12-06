@@ -44,6 +44,7 @@ const VALID_IMPORT = {
 };
 
 const VALID_SKILL_GROUP = {
+  active_skill_gems: [],
   active_skills: [],
   enabled: true,
   gems: [],
@@ -76,6 +77,7 @@ const VALID_BUILD_VIEW = {
   custom_mod_blocks: [],
   evaluated: true,
   flags: {},
+  full_dps_skills: [],
   game: "poe1",
   is_dirty: false,
   item_sets: [{ id: 1, title: "Default" }],

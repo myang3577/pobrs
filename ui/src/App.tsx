@@ -6,7 +6,7 @@
 
 import type { BuildView, Game, IpcClient } from "./backend/types";
 import { TABS, Workspace } from "./Workspace";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
@@ -30,15 +30,48 @@ function buildOfGame(build: BuildView | undefined, game: Game): BuildView | unde
   return undefined;
 }
 
+/** The sidebar marks the stat of the open breakdown only while the Calcs tab shows it. */
+function shownStat(tab: Tab, stat: string | undefined): string | undefined {
+  if (tab !== "Calcs") {
+    return undefined;
+  }
+  return stat;
+}
+
+/** The selected tab and the stat whose breakdown the Calcs tab shows. */
+function useWorkspaceTab(): {
+  readonly tab: Tab;
+  readonly setTab: (tab: Tab) => void;
+  readonly calcsStat: string | undefined;
+  /** Selects a stat. Without a stat, it closes the breakdown. */
+  readonly selectCalcsStat: (stat?: string) => void;
+  /** Opens the breakdown of a stat in the Calcs tab. */
+  readonly inspectStat: (stat: string) => void;
+  /** Stat that the sidebar marks as open. */
+  readonly sidebarStat: string | undefined;
+} {
+  const [tab, setTab] = useState<Tab>("Import");
+  const [calcsStat, setCalcsStat] = useState<string>();
+  const selectCalcsStat = useCallback((stat?: string) => {
+    setCalcsStat(stat);
+  }, []);
+  const inspectStat = useCallback((stat: string) => {
+    setCalcsStat(stat);
+    setTab("Calcs");
+  }, []);
+  const sidebarStat = shownStat(tab, calcsStat);
+  return { calcsStat, inspectStat, selectCalcsStat, setTab, sidebarStat, tab };
+}
+
 /** Root desktop workbench for PoE 1 and PoE 2. */
 function App({ client }: AppProps): JSX.Element {
   const backend = useMemo(() => client ?? createIpcClient(), [client]);
   const workbench = useWorkbench(backend);
-  const [tab, setTab] = useState<Tab>("Import");
   const game = workbench.status?.active_game ?? "poe1";
   const build = buildOfGame(workbench.build, game);
   const comparison = useBaselineComparison(game);
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
+  const { calcsStat, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } = useWorkspaceTab();
 
   return (
     <div className="app-shell">
@@ -72,6 +105,8 @@ function App({ client }: AppProps): JSX.Element {
           build={build}
           baseline={comparison.baseline?.stats}
           onToggleFlask={workbench.edits.handleToggleFlask}
+          onInspectStat={inspectStat}
+          inspectedStat={sidebarStat}
         />
         <main className="workspace">
           <div role="tablist" aria-label="Workspace tabs" className="tabs">
@@ -99,6 +134,8 @@ function App({ client }: AppProps): JSX.Element {
             build={build}
             baseline={comparison.baseline?.stats}
             workbench={workbench}
+            calcsStat={calcsStat}
+            onCalcsStatChange={selectCalcsStat}
             onImport={(input) => {
               guard.request(() => {
                 void workbench.handleImport(input);

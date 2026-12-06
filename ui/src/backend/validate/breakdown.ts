@@ -1,14 +1,28 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
-import type { BreakdownEntry, BreakdownModType, StatBreakdown } from "../types";
+import type {
+  BreakdownComponent,
+  BreakdownEntry,
+  BreakdownModType,
+  BreakdownUnit,
+  CalcsInspectView,
+  FullDpsSkillRow,
+  NonFiniteKind,
+  StatBreakdown,
+} from "../types";
 import {
   expectArray,
   expectBoolean,
   expectNullableNumber,
+  expectNullableString,
   expectNumber,
   expectRecord,
   expectString,
   invalidResponse,
+  parseBooleanMap,
+  parseStatMap,
+  parseStringArray,
+  parseStringMap,
 } from "./primitives";
 
 const BREAKDOWN_MOD_TYPES: ReadonlySet<unknown> = new Set([
@@ -21,6 +35,17 @@ const BREAKDOWN_MOD_TYPES: ReadonlySet<unknown> = new Set([
   "MORE",
   "OVERRIDE",
 ]);
+
+const BREAKDOWN_UNITS: ReadonlySet<unknown> = new Set([
+  "multiplier",
+  "number",
+  "per_second",
+  "percent",
+]);
+
+function isBreakdownUnit(value: unknown): value is BreakdownUnit {
+  return BREAKDOWN_UNITS.has(value);
+}
 
 function isBreakdownModType(value: unknown): value is BreakdownModType {
   return BREAKDOWN_MOD_TYPES.has(value);
@@ -41,6 +66,102 @@ function parseBreakdownEntry(value: unknown, command: string, index: number): Br
   };
 }
 
+const NON_FINITE_KINDS: ReadonlySet<unknown> = new Set(["-inf", "inf", "nan"]);
+
+function isNonFiniteKind(value: unknown): value is NonFiniteKind {
+  return NON_FINITE_KINDS.has(value);
+}
+
+/** An older backend sends no `non_finite_stats`. */
+/** Validates the `non_finite_stats` of a build view or Calcs inspection. */
+function parseNonFiniteStats(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): Readonly<Record<string, NonFiniteKind>> {
+  if (obj["non_finite_stats"] === undefined) {
+    return {};
+  }
+  const record = expectRecord(obj["non_finite_stats"], command, "'non_finite_stats'");
+  const result: Record<string, NonFiniteKind> = {};
+  for (const [stat, kind] of Object.entries(record)) {
+    if (!isNonFiniteKind(kind)) {
+      throw invalidResponse(
+        command,
+        `expected 'non_finite_stats.${stat}' to be "inf", "-inf", or "nan"`,
+      );
+    }
+    result[stat] = kind;
+  }
+  return result;
+}
+
+function parseBreakdownComponent(
+  value: unknown,
+  command: string,
+  index: number,
+): BreakdownComponent {
+  const obj = expectRecord(value, command, `components[${index}]`);
+  const { unit } = obj;
+  if (!isBreakdownUnit(unit)) {
+    throw invalidResponse(command, `expected 'components[${index}].unit' to be a valid unit`);
+  }
+  return {
+    detail: expectNullableString(obj, "detail", command) ?? undefined,
+    label: expectString(obj, "label", command),
+    unit,
+    value: expectNumber(obj, "value", command),
+  };
+}
+
+function parseFullDpsSkillRow(value: unknown, command: string, index: number): FullDpsSkillRow {
+  const obj = expectRecord(value, command, `full_dps_skills[${index}]`);
+  return {
+    combined_dps: expectNumber(obj, "combined_dps", command),
+    count: expectNumber(obj, "count", command),
+    dot_dps: expectNumber(obj, "dot_dps", command),
+    group_index: expectNumber(obj, "group_index", command),
+    group_label: expectString(obj, "group_label", command),
+    hit_dps: expectNumber(obj, "hit_dps", command),
+    share_percent: expectNumber(obj, "share_percent", command),
+    skill_name: expectString(obj, "skill_name", command),
+  };
+}
+
+/** Validates the `full_dps_skills` rows of a build view or Calcs inspection. */
+function parseFullDpsSkillRows(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly FullDpsSkillRow[] {
+  return expectArray(obj, "full_dps_skills", command).map((row, idx) =>
+    parseFullDpsSkillRow(row, command, idx),
+  );
+}
+
+/** Validates the `CalcsInspectView` returned by `inspect_calcs`. */
+function parseCalcsInspectView(value: unknown, command: string): CalcsInspectView {
+  const obj = expectRecord(value, command, "response");
+  return {
+    flags: parseBooleanMap(obj, "flags", command),
+    full_dps_skills: parseFullDpsSkillRows(obj, command),
+    non_finite_stats: parseNonFiniteStats(obj, command),
+    stats: parseStatMap(obj, "stats", command),
+    strings: parseStringMap(obj, "strings", command),
+    warnings: parseStringArray(obj, "warnings", command),
+  };
+}
+
+function parseComponents(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly BreakdownComponent[] {
+  if (obj["components"] === undefined) {
+    return [];
+  }
+  return expectArray(obj, "components", command).map((component, idx) =>
+    parseBreakdownComponent(component, command, idx),
+  );
+}
+
 /** Validates an optional `StatBreakdown` returned by `get_stat_breakdown`. */
 function parseOptionalStatBreakdown(value: unknown, command: string): StatBreakdown | undefined {
   if (value === null || value === undefined) {
@@ -49,6 +170,7 @@ function parseOptionalStatBreakdown(value: unknown, command: string): StatBreakd
   const obj = expectRecord(value, command, "response");
   return {
     base_total: expectNumber(obj, "base_total", command),
+    components: parseComponents(obj, command),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
       parseBreakdownEntry(entry, command, idx),
     ),
@@ -61,4 +183,9 @@ function parseOptionalStatBreakdown(value: unknown, command: string): StatBreakd
   };
 }
 
-export { parseOptionalStatBreakdown };
+export {
+  parseCalcsInspectView,
+  parseFullDpsSkillRows,
+  parseNonFiniteStats,
+  parseOptionalStatBreakdown,
+};

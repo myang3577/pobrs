@@ -13,8 +13,10 @@ import { GAME_LABELS } from "../game-labels";
 import type { JSX } from "react";
 import { SIDEBAR_SECTIONS } from "./sidebar-sections";
 import { StatRows } from "../stats/StatRows";
+import type { StatSelection } from "../stats/StatRows";
 import { isToggleableConsumableSlot } from "../header/game-metadata";
 import { mergedStats } from "../stats/merged-stats";
+import { useMemo } from "react";
 import { visibleRows } from "../stats/stat-row";
 
 interface SidebarProps {
@@ -24,6 +26,42 @@ interface SidebarProps {
   /** Stats of the pinned comparison baseline. Rows that differ show the change. */
   readonly baseline?: BaselineStats | undefined;
   readonly onToggleFlask?: (slot: string) => Promise<boolean>;
+  /** Opens the breakdown of a stat. Rows of stats with a breakdown are buttons. */
+  readonly onInspectStat?: ((stat: string) => void) | undefined;
+  /** Stat whose breakdown is open. */
+  readonly inspectedStat?: string | undefined;
+}
+
+const NO_STATS: ReadonlySet<string> = new Set();
+
+function breakdownStats(build: BuildView | undefined): ReadonlySet<string> {
+  if (build?.evaluated !== true) {
+    return NO_STATS;
+  }
+  return new Set(build.supported_breakdown_stats);
+}
+
+function sidebarSelection(
+  onInspectStat: ((stat: string) => void) | undefined,
+  selectableStats: ReadonlySet<string>,
+  inspectedStat: string | undefined,
+): StatSelection | undefined {
+  if (onInspectStat === undefined) {
+    return undefined;
+  }
+  return { onSelectStat: onInspectStat, selectableStats, selectedStat: inspectedStat };
+}
+
+function useSidebarSelection(
+  build: BuildView | undefined,
+  onInspectStat: ((stat: string) => void) | undefined,
+  inspectedStat: string | undefined,
+): StatSelection | undefined {
+  const selectableStats = useMemo(() => breakdownStats(build), [build]);
+  return useMemo(
+    () => sidebarSelection(onInspectStat, selectableStats, inspectedStat),
+    [inspectedStat, onInspectStat, selectableStats],
+  );
 }
 
 function emptyMessage(game: Game, build: BuildView | undefined): string {
@@ -41,7 +79,15 @@ function consumablesLabel(game: Game): string {
 }
 
 /** PoB-style stat sidebar with optional active flask and charm toggles when equipped. */
-function Sidebar({ game, build, baseline, onToggleFlask }: SidebarProps): JSX.Element {
+function Sidebar({
+  game,
+  build,
+  baseline,
+  onToggleFlask,
+  onInspectStat,
+  inspectedStat,
+}: SidebarProps): JSX.Element {
+  const selection = useSidebarSelection(build, onInspectStat, inspectedStat);
   const stats = mergedStats(build ?? { non_finite_stats: {}, stats: {} });
   const activeGame = build?.game ?? game;
   const consumables = (build?.items ?? []).filter((item) =>
@@ -84,7 +130,7 @@ function Sidebar({ game, build, baseline, onToggleFlask }: SidebarProps): JSX.El
       {groups.map(({ group, rows }) => (
         <section key={group.title} aria-label={group.title} className="stat-group">
           <h3>{group.title}</h3>
-          <StatRows rows={rows} stats={stats} baseline={baseline} />
+          <StatRows rows={rows} stats={stats} baseline={baseline} selection={selection} />
         </section>
       ))}
     </aside>

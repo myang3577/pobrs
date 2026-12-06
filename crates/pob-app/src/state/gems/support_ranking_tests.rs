@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use pob_core::Game;
 use serde_json::{Value, json};
 
@@ -497,16 +495,10 @@ fn zero_subnormal_and_negative_zero_deltas_stay_finite_and_normalized() -> Resul
 
 #[test]
 fn fallback_stat_keys_stay_locked_to_the_baseline_key() {
-    let output = |pairs: &[(&str, f64)]| UnifiedCalcOutput {
-        game: Game::Poe1,
-        stats: pairs
-            .iter()
-            .map(|(k, v)| ((*k).to_owned(), *v))
-            .collect::<BTreeMap<_, _>>(),
-        flags: BTreeMap::new(),
-        strings: BTreeMap::new(),
-        warnings: Vec::new(),
-        group_spirit_reservations: None,
+    let output = |pairs: &[(&str, f64)]| {
+        let mut out = UnifiedCalcOutput::poe1_stats([]);
+        out.stats = pairs.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect();
+        out
     };
     // Baseline uses fallback keys (`PhysicalMaximumHitTaken`, `TotalDPS`). Candidates that add
     // primary keys still read the locked fallback keys.
