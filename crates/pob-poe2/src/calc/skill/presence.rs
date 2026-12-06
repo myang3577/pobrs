@@ -6,8 +6,20 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModVal
 
 use crate::calc::setup::Env;
 
-/// Highest limit of each minion type that an enabled skill summons.
-pub(in crate::calc) type MinionLimits = BTreeMap<&'static str, f64>;
+/// Limits of the minion types that enabled skills summon.
+#[derive(Debug, Default)]
+pub(in crate::calc) struct MinionLimits {
+    /// Limit of the first skill of each type, which the minion counts use.
+    counted: BTreeMap<&'static str, f64>,
+    /// Highest limit of each type, which the player output shows (`CalcPerform.lua:1349`).
+    output: BTreeMap<&'static str, f64>,
+}
+
+/// Minion skills whose limit stat has no base modifier, so the limit is zero (`Minions.lua`).
+const SKILLS_WITHOUT_LIMIT_MODIFIER: [(&str, &str); 2] = [
+    ("WolfPackPlayer", "WolfLimit"),
+    ("WolfPounceSummonWolfPlayer", "WolfLimit"),
+];
 
 /// Minion limit stats of `Minions.lua` (`minionData.limit`).
 const MINION_LIMITS: [&str; 10] = [
@@ -24,9 +36,11 @@ const MINION_LIMITS: [&str; 10] = [
 ];
 
 /// Records the minion limit of a skill that summons minions (`CalcPerform.lua:1351-1353`). The
-/// first skill of each limit type wins, as upstream counts each type once.
+/// first skill of each limit type counts for the minion multipliers, as upstream counts each
+/// type once.
 pub(in crate::calc) fn collect_minion_limits(
     player_db: &ModDB<'_>,
+    skill_id: &str,
     skill_mods: &[Mod],
     skill_db: &ModDB<'_>,
     cfg: &EvalConfig,
@@ -36,7 +50,8 @@ pub(in crate::calc) fn collect_minion_limits(
     let mut own = ModDB::new();
     own.add_list(skill_mods);
     for name in MINION_LIMITS {
-        if limits.contains_key(name) || own.sum(ModType::Base, &[name], cfg) == 0.0 {
+        let without_modifier = SKILLS_WITHOUT_LIMIT_MODIFIER.contains(&(skill_id, name));
+        if !without_modifier && own.sum(ModType::Base, &[name], cfg) == 0.0 {
             continue;
         }
         let base = skill_db.sum(ModType::Base, &[name], cfg);
@@ -48,7 +63,10 @@ pub(in crate::calc) fn collect_minion_limits(
                 * skill_db.more(&[name], cfg);
             scaled * skill_db.more(&["ActiveMinionLimit"], cfg)
         };
-        limits.insert(name, limit.floor());
+        let limit = limit.floor();
+        let shown = limits.output.entry(name).or_insert(0.0);
+        *shown = shown.max(base).max(limit);
+        limits.counted.entry(name).or_insert(limit);
     }
 }
 
@@ -60,7 +78,8 @@ fn combat_mod(name: &str, mod_type: ModType, value: f64) -> Mod {
 /// `multiplierSummonedMinion` and `multiplierMinionsInPresence` options override the counts
 /// (`ConfigOptions.lua:1041-1045`).
 pub(in crate::calc) fn apply_minion_limits(env: &mut Env, limits: MinionLimits) {
-    for limit in limits.into_values() {
+    env.minion_limits = limits.output;
+    for limit in limits.counted.into_values() {
         env.db.add_list(&[
             combat_mod("Multiplier:SummonedMinion", ModType::Base, limit),
             combat_mod("Multiplier:MinionPresenceCount", ModType::Base, limit),
@@ -131,9 +150,10 @@ mod tests {
         player_db.add_list(player);
         let mut skill_db = ModDB::with_parent(&player_db);
         skill_db.add_list(skill);
-        let mut limits = MinionLimits::new();
+        let mut limits = MinionLimits::default();
         collect_minion_limits(
             &player_db,
+            "SummonZombiePlayer",
             skill,
             &skill_db,
             &EvalConfig::default(),
@@ -145,8 +165,8 @@ mod tests {
     #[test]
     fn a_global_player_limit_does_not_make_a_skill_a_summoner() {
         let limit = [Mod::number("ActiveZombieLimit", ModType::Base, 3.0)];
-        assert!(limits_of(&limit, &[]).is_empty());
+        assert!(limits_of(&limit, &[]).counted.is_empty());
         let summoner = limits_of(&[], &limit);
-        assert_eq!(summoner.get("ActiveZombieLimit"), Some(&3.0));
+        assert_eq!(summoner.counted.get("ActiveZombieLimit"), Some(&3.0));
     }
 }

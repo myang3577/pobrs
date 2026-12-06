@@ -130,7 +130,29 @@ pub(super) struct SkillOutputs<'a> {
 }
 
 /// Writes every output of the main skill that comes before the ailment and `DoT` stats.
+/// Gem level and quality of the main skill (`CalcPerform.lua:3652`).
+fn record_gem_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    o.set_flag("GemHasLevel", true);
+    o.set("GemLevel", f64::from(inp.level).max(1.0));
+    let quality =
+        inp.main.gem.and_then(|gem| gem.quality).unwrap_or(0) + inp.setup.support_quality_bonus;
+    o.set("GemQuality", f64::from(quality));
+}
+
+/// Time and speed of a channelled skill (`CalcOffence.lua:3225`).
+fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let Some(multiplier) = inp.setup.data.get("channelTimeMultiplier") else {
+        return;
+    };
+    let min_time = inp.setup.data.get("minChannelTime").copied().unwrap_or(0.0);
+    let speed = inp.comb.speed;
+    o.set("ChannelTime", (multiplier / speed).max(min_time));
+    o.set("ChannelSpeed", speed);
+}
+
 pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    record_gem_stats(inp, o);
+    record_channel_stats(inp, o);
     record_hand_outputs(o, inp.db, inp.passes, inp.comb, inp.is_attack);
     record_cooldown_uses_and_detonation(inp, o);
     record_burst_and_costs(

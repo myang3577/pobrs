@@ -9,10 +9,10 @@ mod exposure;
 mod flasks;
 mod implied_conditions;
 mod mageblood;
+#[cfg(test)]
+mod placeholder_tests;
+mod view;
 
-use std::collections::HashMap;
-
-use pob_core::build_xml::{ConfigInput, ConfigSet};
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
@@ -20,6 +20,7 @@ pub(super) use self::charges::calculate as calculate_charges;
 pub(super) use self::enemy::shock_stack_count;
 pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
 pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
+pub(in crate::calc) use self::view::ConfigView;
 use super::setup::Env;
 
 /// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).
@@ -58,74 +59,6 @@ const DEFAULT_QUESTS: &[(&str, &str)] = &[
     ),
     ("questInterlude 3Kriar VillageLythara", "+40 to Spirit"),
 ];
-
-/// Typed lookup of the inputs of one config set.
-#[derive(Debug, Default)]
-pub(super) struct ConfigView {
-    numbers: HashMap<String, f64>,
-    bools: HashMap<String, bool>,
-    strings: HashMap<String, String>,
-}
-
-fn uses_count_placeholder(name: &str) -> bool {
-    name.starts_with("multiplier") || name == "conditionCorruptingCryStages"
-}
-
-impl ConfigView {
-    /// Reads the inputs of `set`.
-    pub(super) fn new(set: Option<&ConfigSet>) -> Self {
-        let mut view = Self::default();
-        for input in set.into_iter().flat_map(|set| &set.inputs) {
-            match input {
-                ConfigInput::Number { name, value } => {
-                    view.numbers.insert(name.clone(), *value);
-                }
-                ConfigInput::Bool { name, value } => {
-                    view.bools.insert(name.clone(), *value);
-                }
-                ConfigInput::Text { name, value } => {
-                    let normalized = if name == "enemyIsBoss" {
-                        normalize_boss_tier(value).to_owned()
-                    } else {
-                        value.clone()
-                    };
-                    view.strings.insert(name.clone(), normalized);
-                }
-            }
-        }
-        // A zero or missing count input applies its non-zero placeholder (`ConfigTab.lua:1186`).
-        for input in set.into_iter().flat_map(|set| &set.placeholders) {
-            if let ConfigInput::Number { name, value } = input
-                && uses_count_placeholder(name)
-                && *value != 0.0
-            {
-                let entry = view.numbers.entry(name.clone()).or_insert(*value);
-                if *entry == 0.0 {
-                    *entry = *value;
-                }
-            }
-        }
-        if let Some(text) = set.and_then(ConfigSet::effective_custom_mods) {
-            view.strings.insert("customMods".to_owned(), text);
-        }
-        view
-    }
-
-    /// Returns a number input.
-    pub(super) fn number(&self, name: &str) -> Option<f64> {
-        self.numbers.get(name).copied()
-    }
-
-    /// Returns a boolean input. A missing input is `None`.
-    pub(super) fn flag(&self, name: &str) -> Option<bool> {
-        self.bools.get(name).copied()
-    }
-
-    /// Returns a text input.
-    pub(super) fn text(&self, name: &str) -> Option<&str> {
-        self.strings.get(name).map(String::as_str)
-    }
-}
 
 /// Applies the config inputs (quests, custom mods, conditions, enemy defaults, and charges).
 pub(super) fn apply_config(env: &mut Env, constants: Option<&GameConstantsBundle>) {

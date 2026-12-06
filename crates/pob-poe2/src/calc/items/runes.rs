@@ -191,15 +191,16 @@ impl RuneScaling {
         lines
     }
 
-    /// Scale applied to parsed percent-of-stat rune modifiers.
+    /// Effect of socketed items that scales a second copy of a parsed percent-of-stat rune
+    /// modifier. Other lines have no second copy (`0.0`).
     pub(super) fn mod_scale(&self, line: &ModLine) -> f64 {
         if line.has(LineFlag::Rune)
             && !line.has(LineFlag::Unscalable)
             && is_percent_of_stat(&line.line)
         {
-            1.0 + self.effects.modifier(line.augment_kind.as_deref())
+            self.effects.modifier(line.augment_kind.as_deref())
         } else {
-            1.0
+            0.0
         }
     }
 

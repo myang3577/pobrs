@@ -81,6 +81,8 @@ pub(super) struct Env {
     pub support_gem_reqs: [f64; 3],
     /// The enabled warcries that exert the attacks of the main skill.
     pub warcries: Warcries,
+    /// Highest limit of each minion type that an enabled skill summons.
+    pub minion_limits: BTreeMap<&'static str, f64>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
@@ -165,6 +167,7 @@ pub(super) fn build_env(
         gem_reqs: Vec::new(),
         support_gem_reqs: [0.0; 3],
         warcries: Warcries::default(),
+        minion_limits: BTreeMap::new(),
         warnings: Vec::new(),
         class_id: None,
         loot_rarity_inc: 0.0,

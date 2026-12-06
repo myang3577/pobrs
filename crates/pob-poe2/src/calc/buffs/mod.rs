@@ -293,6 +293,7 @@ fn collect_skill(
     skill_db.add_list(&setup.mods);
     presence::collect_minion_limits(
         &env.db,
+        &effect.id,
         &setup.mods,
         &skill_db,
         &cfg,

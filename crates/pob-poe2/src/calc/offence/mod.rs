@@ -75,6 +75,10 @@ fn prepare_skill_setup<'a>(
         base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset
     };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
+    if setup.skill_flags.contains("totem") {
+        let level = skill::totems::totem_level(main, data, constants, &base_db, level_bonus);
+        setup.data.insert("totemLevel".to_owned(), level);
+    }
     setup.apply_scalars(&base_db);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
@@ -102,6 +106,11 @@ fn prepare_skill_setup<'a>(
             &format!("{skill_tag}StageAfterFirst"),
             (stage - 1.0).clamp(0.0, (max_stages - 1.0).max(0.0)),
         );
+        // The `preDamageFunc` of the skill (`act_dex.lua:1186`).
+        if main.skill.id == "DetonatingArrowPlayer" {
+            setup.data.insert("hitTimeMultiplier".to_owned(), stage);
+            setup.data.insert("channelTimeMultiplier".to_owned(), stage);
+        }
     }
     apply_crossbow_ammo_mods(
         main,
@@ -257,7 +266,7 @@ fn evaluate_skill(
 
     // The totem placement speed sets the cost per second of totem skills.
     if let Some(o) = out.as_deref_mut().filter(|_| is_totem) {
-        skill::totems::record(env, &base_db, &passes[0].cfg, o);
+        skill::totems::record(o, env, &base_db, &passes[0].cfg, (main, &setup), constants);
     }
 
     if let Some(o) = out.as_deref_mut() {

@@ -79,8 +79,8 @@ fn calculate(
     // (`CalcPerform.lua:1869` before `2048`).
     offence::apply_main_skill_form(&mut env, doc, data, constants);
     ehp::apply_proximity_conditions(&mut env);
-    apply_mana_regen_to_rage(&mut env);
     config::apply_consumable_buffs(&mut env);
+    apply_mana_regen_to_rage(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
     // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
@@ -88,6 +88,9 @@ fn calculate(
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
+    for (name, limit) in &env.minion_limits {
+        out.set(name, *limit);
+    }
     offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     env.warcries = offence::warcries(&env, doc, data, constants);
     config::calculate_charges(&mut env, &mut out, false);
@@ -106,7 +109,8 @@ fn calculate(
     }
 }
 
-/// Copies mana regeneration modifiers before buffs are applied (`CalcPerform.lua:2026`).
+/// Copies mana regeneration modifiers before buffs are applied (`CalcPerform.lua:2026`). Flask
+/// buffs come first (`:1858`).
 fn apply_mana_regen_to_rage(env: &mut setup::Env) {
     let cfg = EvalConfig::default();
     if !env.db.flag(&["ManaRegenAppliesToRageRegen"], &cfg) {
