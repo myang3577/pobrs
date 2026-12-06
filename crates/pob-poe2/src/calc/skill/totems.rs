@@ -5,8 +5,12 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-use super::SkillSetup;
-use crate::calc::buffs::{merge_mod, scale_in};
+use super::{MainSkill, SkillSetup, gem_def, gem_level, gem_skill, link_supports};
+use crate::calc::buffs::{merge_mod, scale_in, skill_cfg};
+use crate::mod_parser::with_requirement_types;
+use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::game_data::GameDataBundle;
+use std::collections::BTreeSet;
 
 /// `calcLib.mod` of one stat: increased and more modifiers as one factor.
 fn stat_factor(db: &dyn ModStore, cfg: &EvalConfig, stat: &str) -> f64 {
@@ -59,13 +63,99 @@ pub(in crate::calc) fn publish_summoned(
     is_totem
 }
 
+/// Level of the totem monster of a totem skill (`CalcActiveSkill.lua:358,671`). The level of the
+/// gem that makes the skill a totem skill, with the gem levels of items, selects the monster
+/// level. Defaults to 1.
+pub(in crate::calc) fn totem_level(
+    main: &MainSkill<'_>,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    db: &ModDB<'_>,
+    item_levels: f64,
+) -> f64 {
+    let own = ["SummonsTotem", "UsedByTotem"]
+        .iter()
+        .any(|kind| main.skill.skill_types.iter().any(|t| t == kind));
+    let level = if own {
+        Some(gem_level(main.skill, main.gem, item_levels))
+    } else {
+        let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
+        link_supports(main.group_gems, data, &mut types)
+            .into_iter()
+            .find(|(support, _)| support.add_skill_types.iter().any(|t| t == "UsedByTotem"))
+            .map(|(support, gem)| {
+                // The support belongs to a meta gem, which takes the gem levels of items. The
+                // types that the other supports add count as well, as for any skill of the
+                // group, and the spell and attack tags of the meta gem count as skill types.
+                let source = gem_skill(data, gem).unwrap_or(support);
+                let mut types: BTreeSet<String> = source.skill_types.iter().cloned().collect();
+                link_supports(main.group_gems, data, &mut types);
+                let tags = gem_def(data, gem).map_or(&[][..], |def| def.tags.as_slice());
+                types.extend(
+                    [("spell", "Spell"), ("attack", "Attack")]
+                        .into_iter()
+                        .filter(|(tag, _)| tags.iter().any(|t| t == tag))
+                        .map(|(_, kind)| kind.to_owned()),
+                );
+                let cfg = with_requirement_types(skill_cfg(source, &types), gem_def(data, gem));
+                gem_level(
+                    support,
+                    Some(gem),
+                    db.sum(ModType::Base, &["GemLevel"], &cfg),
+                )
+            })
+    };
+    level
+        .and_then(|level| constants?.monster_stat_at_level("minionLevelTable", level))
+        .unwrap_or(1.0)
+}
+
+/// What the life of a totem depends on.
+struct TotemLife<'a> {
+    /// ID of the main skill.
+    skill_id: &'a str,
+    /// `skillData.totemLevel`.
+    level: Option<f64>,
+    /// Game constants with the monster life tables.
+    constants: Option<&'a GameConstantsBundle>,
+}
+
+impl TotemLife<'_> {
+    /// Base life of the totem monster, scaled by the life multiplier of its totem type
+    /// (`data.totemLifeMult`), rounded down.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "The monster level is a small positive whole number."
+    )]
+    fn base(&self) -> Option<f64> {
+        let level = self.level?.round() as u32;
+        let life = self
+            .constants?
+            .monster_stat_at_level("monsterAllyLifeTable", level)?;
+        let multiplier = if self.skill_id == "AncestralWarriorTotemPlayer" {
+            1.2
+        } else {
+            1.0
+        };
+        Some((life * multiplier).floor())
+    }
+}
+
 /// Writes the totem outputs of a totem skill.
 pub(in crate::calc) fn record(
+    out: &mut CalcOutput,
     env: &Env,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    out: &mut CalcOutput,
+    (main, setup): (&MainSkill<'_>, &SkillSetup),
+    constants: Option<&GameConstantsBundle>,
 ) {
+    let life = TotemLife {
+        skill_id: &main.skill.id,
+        level: setup.data.get("totemLevel").copied(),
+        constants,
+    };
     let base_time = db.sum(ModType::Base, &["TotemPlacementTime"], cfg);
     let speed = if base_time > 0.0 {
         stat_factor(db, cfg, "TotemPlacementSpeed") / base_time
@@ -79,7 +169,11 @@ pub(in crate::calc) fn record(
     }
     out.set("ActiveTotemLimit", active_limit(db, cfg));
     out.set("TotemsSummoned", summoned(env, db, cfg));
-    out.set("TotemLifeMod", stat_factor(db, cfg, "TotemLife"));
+    let life_mod = stat_factor(db, cfg, "TotemLife");
+    out.set("TotemLifeMod", life_mod);
+    if let Some(base) = life.base() {
+        out.set("TotemLife", (base * life_mod).round());
+    }
     for (key, stat) in [
         ("TotemEnergyShield", "TotemEnergyShield"),
         ("TotemBlockChance", "TotemBlockChance"),

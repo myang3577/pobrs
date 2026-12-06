@@ -88,6 +88,9 @@ fn calculate(
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree);
     let mut out = CalcOutput::default();
+    for (name, limit) in &env.minion_limits {
+        out.set(name, *limit);
+    }
     offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     env.warcries = offence::warcries(&env, doc, data, constants);
     config::calculate_charges(&mut env, &mut out, false);

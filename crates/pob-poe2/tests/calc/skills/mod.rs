@@ -3,6 +3,7 @@
 pub(crate) mod aura_effect;
 pub(crate) mod charges;
 pub(crate) mod costs_and_buffs;
+pub(crate) mod gem_stats_and_limits;
 pub(crate) mod heralds_and_quivers;
 pub(crate) mod presence_and_conditions;
 pub(crate) mod remnant_effect;

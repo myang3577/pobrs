@@ -74,6 +74,9 @@ fn life_pools(env: &Env, out: &mut CalcOutput) -> f64 {
     let mut recoverable = unreserved;
     if low {
         recoverable = (life * number(out, "LowLifePercentage") / 100.0).min(unreserved);
+        if recoverable < unreserved {
+            out.set_flag("CappingLife", true);
+        }
     }
     if flag(env, "DamageInsteadReservesLife") {
         recoverable = number(out, "LifeCancellableReservation") / 100.0 * life;
