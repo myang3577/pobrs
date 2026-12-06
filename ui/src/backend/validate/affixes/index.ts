@@ -1,0 +1,192 @@
+// Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+
+import type {
+  AffixGroupOption,
+  AffixSource,
+  AffixTierOption,
+  AffixType,
+  ClusterJewelAffixPool,
+  ClusterJewelCatalog,
+  ClusterJewelDef,
+  ClusterJewelNotableOption,
+  ClusterJewelSkillDef,
+  ItemAffixPool,
+} from "../../types";
+import {
+  expectArray,
+  expectBoolean,
+  expectNullableNumber,
+  expectNumber,
+  expectRecord,
+  expectString,
+  invalidResponse,
+  parseStringArray,
+} from "../primitives";
+
+const AFFIX_TYPES: ReadonlySet<string> = new Set<AffixType>([
+  "corrupted",
+  "enchant",
+  "implicit",
+  "prefix",
+  "suffix",
+]);
+
+const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
+  "abyss_jewel",
+  "charm",
+  "cluster_jewel",
+  "explicit",
+  "flask",
+  "jewel",
+  "master",
+]);
+
+function isAffixType(value: unknown): value is AffixType {
+  return typeof value === "string" && AFFIX_TYPES.has(value);
+}
+
+function isAffixSource(value: unknown): value is AffixSource {
+  return typeof value === "string" && AFFIX_SOURCES.has(value);
+}
+
+function expectAffixType(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): AffixType {
+  const raw = obj[key];
+  if (!isAffixType(raw)) {
+    throw invalidResponse(command, `expected '${key}' to be an affix type`);
+  }
+  return raw;
+}
+
+function expectAffixSource(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): AffixSource {
+  const raw = obj[key];
+  if (!isAffixSource(raw)) {
+    throw invalidResponse(command, `expected '${key}' to be an affix source`);
+  }
+  return raw;
+}
+
+function parseAffixTier(value: unknown, command: string, field: string): AffixTierOption {
+  const obj = expectRecord(value, command, field);
+  return {
+    affix_name: expectString(obj, "affix_name", command),
+    id: expectString(obj, "id", command),
+    level: expectNumber(obj, "level", command),
+    lines: parseStringArray(obj, "lines", command),
+    weight: expectNumber(obj, "weight", command),
+  };
+}
+
+function parseAffixGroup(value: unknown, command: string, field: string): AffixGroupOption {
+  const obj = expectRecord(value, command, field);
+  return {
+    affix_type: expectAffixType(obj, "affix_type", command),
+    display_label: expectString(obj, "display_label", command),
+    group: expectString(obj, "group", command),
+    mod_tags: parseStringArray(obj, "mod_tags", command),
+    source: expectAffixSource(obj, "source", command),
+    tiers: expectArray(obj, "tiers", command).map((entry, idx) =>
+      parseAffixTier(entry, command, `${field}.tiers[${idx}]`),
+    ),
+  };
+}
+
+/** Validates the response of `available_item_affixes`. */
+function parseItemAffixPool(value: unknown, command: string): ItemAffixPool {
+  const obj = expectRecord(value, command, "response");
+  return {
+    active_groups: parseStringArray(obj, "active_groups", command),
+    base_name: expectString(obj, "base_name", command),
+    groups: expectArray(obj, "groups", command).map((entry, idx) =>
+      parseAffixGroup(entry, command, `groups[${idx}]`),
+    ),
+    item_id: expectNumber(obj, "item_id", command),
+    item_level: expectNullableNumber(obj, "item_level", command),
+    max_prefixes: expectNumber(obj, "max_prefixes", command),
+    max_suffixes: expectNumber(obj, "max_suffixes", command),
+    prefix_count: expectNumber(obj, "prefix_count", command),
+    suffix_count: expectNumber(obj, "suffix_count", command),
+    total_groups: expectNumber(obj, "total_groups", command),
+    truncated: expectBoolean(obj, "truncated", command),
+  };
+}
+
+function parseClusterSkill(value: unknown, command: string, field: string): ClusterJewelSkillDef {
+  const obj = expectRecord(value, command, field);
+  return {
+    enchant: parseStringArray(obj, "enchant", command),
+    id: expectString(obj, "id", command),
+    name: expectString(obj, "name", command),
+    stats: parseStringArray(obj, "stats", command),
+    tag: expectString(obj, "tag", command),
+  };
+}
+
+function parseClusterJewelDef(value: unknown, command: string, field: string): ClusterJewelDef {
+  const obj = expectRecord(value, command, field);
+  return {
+    base_name: expectString(obj, "base_name", command),
+    max_nodes: expectNumber(obj, "max_nodes", command),
+    max_notables: expectNumber(obj, "max_notables", command),
+    max_sockets: expectNumber(obj, "max_sockets", command),
+    min_nodes: expectNumber(obj, "min_nodes", command),
+    size: expectString(obj, "size", command),
+    skills: expectArray(obj, "skills", command).map((entry, idx) =>
+      parseClusterSkill(entry, command, `${field}.skills[${idx}]`),
+    ),
+  };
+}
+
+/** Validates the response of `cluster_jewel_catalog`. */
+function parseClusterJewelCatalog(value: unknown, command: string): ClusterJewelCatalog {
+  const obj = expectRecord(value, command, "response");
+  return {
+    jewels: expectArray(obj, "jewels", command).map((entry, idx) =>
+      parseClusterJewelDef(entry, command, `jewels[${idx}]`),
+    ),
+  };
+}
+
+function parseClusterNotable(
+  value: unknown,
+  command: string,
+  field: string,
+): ClusterJewelNotableOption {
+  const obj = expectRecord(value, command, field);
+  return {
+    affix_type: expectAffixType(obj, "affix_type", command),
+    id: expectString(obj, "id", command),
+    level: expectNumber(obj, "level", command),
+    mod_tags: parseStringArray(obj, "mod_tags", command),
+    name: expectString(obj, "name", command),
+    weight: expectNumber(obj, "weight", command),
+  };
+}
+
+/** Validates the response of `cluster_jewel_affixes`. */
+function parseClusterJewelAffixPool(value: unknown, command: string): ClusterJewelAffixPool {
+  const obj = expectRecord(value, command, "response");
+  return {
+    base_name: expectString(obj, "base_name", command),
+    notables: expectArray(obj, "notables", command).map((entry, idx) =>
+      parseClusterNotable(entry, command, `notables[${idx}]`),
+    ),
+    prefixes: expectArray(obj, "prefixes", command).map((entry, idx) =>
+      parseAffixGroup(entry, command, `prefixes[${idx}]`),
+    ),
+    skill_id: expectString(obj, "skill_id", command),
+    skill_name: expectString(obj, "skill_name", command),
+    suffixes: expectArray(obj, "suffixes", command).map((entry, idx) =>
+      parseAffixGroup(entry, command, `suffixes[${idx}]`),
+    ),
+  };
+}
+
+export { parseClusterJewelAffixPool, parseClusterJewelCatalog, parseItemAffixPool };

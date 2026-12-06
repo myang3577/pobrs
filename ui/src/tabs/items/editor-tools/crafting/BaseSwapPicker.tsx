@@ -8,7 +8,7 @@ import type { BaseItemOption, Game } from "../../../../backend/types";
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
 import { PickerNotice } from "../../PickerNotice";
-import { filterBases } from "../../base-items";
+import { filterBases } from "../../base-picker/base-items";
 import { useGameList } from "../../../use-game-list";
 
 const MAX_BASE_RESULTS = 25;

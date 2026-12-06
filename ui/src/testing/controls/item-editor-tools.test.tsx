@@ -12,7 +12,7 @@ import { POE1_XML, currentBuild, importBuild, loadData, openTab } from "../test-
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { App } from "../../App";
-import { BaseItemPicker } from "../../tabs/items/BaseItemPicker";
+import { BaseItemPicker } from "../../tabs/items/base-picker/BaseItemPicker";
 import type { GameList } from "../../tabs/use-game-list";
 import { ItemEditor } from "../../tabs/items/ItemEditor";
 import { createElement } from "react";

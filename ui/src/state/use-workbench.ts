@@ -2,6 +2,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
+  AffixQuery,
   AllocMode,
   AppStatus,
   BuildImportSummary,
@@ -32,6 +33,9 @@ import { useTabDrafts } from "./use-tab-drafts";
 
 type WorkbenchQueries = Pick<
   IpcClient,
+  | "availableItemAffixes"
+  | "clusterJewelAffixes"
+  | "clusterJewelCatalog"
   | "compareTreeSpecs"
   | "computeNodePower"
   | "exportActiveTreeUrl"
@@ -147,6 +151,11 @@ function importOutcome(summary: BuildImportSummary): {
 
 function createQueries(client: IpcClient): WorkbenchQueries {
   return {
+    availableItemAffixes: async (itemId: number, query?: AffixQuery) =>
+      client.availableItemAffixes(itemId, query),
+    clusterJewelAffixes: async (baseName: string, skillId: string) =>
+      client.clusterJewelAffixes(baseName, skillId),
+    clusterJewelCatalog: async () => client.clusterJewelCatalog(),
     compareTreeSpecs: async (baseSpecIndex: number, targetSpecIndex: number) =>
       client.compareTreeSpecs(baseSpecIndex, targetSpecIndex),
     computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>

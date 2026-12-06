@@ -1,10 +1,17 @@
-// E2E tests use Playwright's test/expect API with mutable page handles.
-/* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
+// E2E tests use Playwright's test/expect API and cover the full Items tab.
+/* oxlint-disable eslint/max-lines, eslint/max-statements, vitest/prefer-importing-vitest-globals */
 
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { equipCustomItem, exerciseSetCrud, expectSidebarStat, openBuildOnTab } from "./support";
+import {
+  equipCustomItem,
+  exerciseSetCrud,
+  expectSidebarStat,
+  openBuildOnTab,
+  openLoadedPoe2Build,
+  openTab,
+} from "./support";
 import { expect, test } from "@playwright/test";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";
@@ -264,4 +271,85 @@ test("toggles Flasks and runs Item Set CRUD with independent per-set equipment",
     },
     renameTo: "Endgame",
   });
+});
+
+test("adds a structured affix tier from AffixPicker, updates counts, and reverts via Undo", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Items");
+
+  await page.getByRole("button", { name: "Craft item" }).click();
+  const workbench = page.getByLabel("Item crafting workbench");
+  await workbench.getByRole("button", { name: "Add Affix" }).click();
+
+  const counts = workbench.getByLabel("Affix slot counts");
+  await expect(counts).toContainText("Prefixes 0 / 3");
+  await expect(counts).toContainText("Suffixes 1 / 3");
+
+  await workbench.getByLabel("Affix type").selectOption("prefix");
+  await workbench.getByLabel("Search affixes").fill("life");
+
+  const list = workbench.getByRole("list", { name: "Available affixes" });
+  await expect(list).toContainText("+(100-109) to maximum Life");
+  await workbench.getByLabel("Tier for +(100-109) to maximum Life").selectOption("IncreasedLife8");
+  await workbench.getByRole("button", { name: "Add +(100-109) to maximum Life" }).click();
+
+  await expect(workbench.getByRole("list", { name: "Item modifiers" })).toContainText(
+    "+(70-79) to maximum Life",
+  );
+  await expect(page.getByLabel("Item text", { exact: true })).toContainText(
+    "+(70-79) to maximum Life",
+  );
+  await expect(counts).toContainText("Prefixes 1 / 3");
+  await expect(counts).toContainText("Suffixes 1 / 3");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByLabel("Item text", { exact: true })).not.toContainText(
+    "+(70-79) to maximum Life",
+  );
+  await expect(counts).toContainText("Prefixes 0 / 3");
+});
+
+test("crafts a PoE 1 Cluster Jewel into the Item Pool and hides the crafter in PoE 2", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Items");
+
+  await page.getByRole("button", { name: "Craft Cluster Jewel" }).click();
+  const dialog = page.getByRole("dialog", { name: "Craft Cluster Jewel" });
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel("Cluster jewel size").selectOption("Large Cluster Jewel");
+  await dialog
+    .getByLabel("Enchantment skill", { exact: true })
+    .selectOption("affliction_physical_damage");
+
+  const notables = dialog.getByRole("list", { name: "Cluster jewel notables" });
+  await notables.getByRole("button", { name: /Force Multiplier/u }).click();
+  await notables.getByRole("button", { name: /Furious Assault/u }).click();
+  await dialog.getByLabel("Jewel sockets").selectOption("2");
+  await dialog.getByLabel("Cluster jewel name").fill("Dusk Shard");
+  await dialog.getByRole("button", { name: "Craft Cluster Jewel" }).click();
+
+  await expect(dialog).toBeHidden();
+  const pool = page.getByRole("region", { name: "Item and jewel pool" });
+  const craftedButton = pool.getByRole("button", {
+    exact: true,
+    name: "Dusk Shard — Large Cluster Jewel",
+  });
+  await expect(craftedButton).toBeVisible();
+  await pool.getByRole("button", { name: "Edit Dusk Shard — Large Cluster Jewel" }).click();
+
+  const poolText = pool.getByLabel("Edit pool item text");
+  await expect(poolText).toHaveValue(/Adds 8 Passive Skills/u);
+  await expect(poolText).toHaveValue(/2 Added Passive Skills are Jewel Sockets/u);
+  await expect(poolText).toHaveValue(
+    /Added Small Passive Skills grant: 12% increased Physical Damage/u,
+  );
+  await expect(poolText).toHaveValue(/1 Added Passive Skill is Force Multiplier/u);
+  await expect(poolText).toHaveValue(/1 Added Passive Skill is Furious Assault/u);
+
+  await openLoadedPoe2Build(page);
+  await openTab(page, "Items");
+  await expect(page.getByRole("button", { name: "Craft Cluster Jewel" })).toBeHidden();
 });

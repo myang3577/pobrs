@@ -7,10 +7,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type {
+  AffixQuery,
   AnointRankResult,
   BaseItemOption,
   BuildView,
+  ClusterJewelAffixPool,
+  ClusterJewelCatalog,
   Game,
+  ItemAffixPool,
   RankAnointsInput,
   RankUniquesInput,
   RuneOption,
@@ -37,6 +41,13 @@ interface ItemsTabProps {
   readonly loaded: boolean;
   readonly tree?: TreeGraphView | undefined;
   readonly edits: BuildEdits;
+  readonly availableItemAffixes?:
+    | ((itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>)
+    | undefined;
+  readonly clusterJewelCatalog?: (() => Promise<ClusterJewelCatalog>) | undefined;
+  readonly clusterJewelAffixes?:
+    | ((baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>)
+    | undefined;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
@@ -62,72 +73,127 @@ function selectedSlotState(
   return { allItems, items, selected, selectedBuildItem };
 }
 
-/** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
-function ItemsTab({
-  build,
-  buildRevision,
-  game,
-  loaded,
-  tree,
-  edits,
-  listBaseItems,
-  listRunes,
-  listUniques,
-  rankAnoints,
-  rankUniquesForSlot,
-}: ItemsTabProps): JSX.Element {
-  const activeGame = build?.game ?? game;
+function clusterCrafterProps(
+  catalog: (() => Promise<ClusterJewelCatalog>) | undefined,
+  affixes: ((baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>) | undefined,
+  handleCraftClusterJewel: BuildEdits["handleCraftClusterJewel"],
+):
+  | {
+      readonly clusterJewelAffixes: (
+        baseName: string,
+        skillId: string,
+      ) => Promise<ClusterJewelAffixPool>;
+      readonly clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
+      readonly handleCraftClusterJewel: BuildEdits["handleCraftClusterJewel"];
+    }
+  | undefined {
+  if (catalog === undefined || affixes === undefined) {
+    return undefined;
+  }
+  return {
+    clusterJewelAffixes: affixes,
+    clusterJewelCatalog: catalog,
+    handleCraftClusterJewel,
+  };
+}
+
+interface ItemsTabState {
+  readonly activeGame: Game;
+  readonly affixOpen: boolean;
+  readonly allItems: BuildView["all_items"];
+  readonly anointRankSettings: ReturnType<typeof useAnointRankSettings>;
+  readonly clusterCrafter: ReturnType<typeof clusterCrafterProps>;
+  readonly craftOpen: boolean;
+  readonly items: BuildView["items"];
+  readonly runes: readonly RuneOption[];
+  readonly selected: BuildView["items"][number] | undefined;
+  readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
+  readonly handleAffixOpenChange: (open: boolean) => void;
+  readonly handleCraftOpenChange: (open: boolean) => void;
+  readonly handleSelectSlot: (slot: string) => void;
+}
+
+function useItemsTabState(props: ItemsTabProps): ItemsTabState {
+  const activeGame = props.build?.game ?? props.game;
   const [slot, setSlot] = useState("");
   const [craftOpen, setCraftOpen] = useState(false);
+  const [affixOpen, setAffixOpen] = useState(false);
   const anointRankSettings = useAnointRankSettings();
-  const { allItems, items, selected, selectedBuildItem } = selectedSlotState(build, slot);
-  const runes = useGameList(listRunes, activeGame, {
-    enabled: build !== undefined && activeGame === "poe2",
-    loaded,
+  const selection = selectedSlotState(props.build, slot);
+  const clusterCrafter = clusterCrafterProps(
+    props.clusterJewelCatalog,
+    props.clusterJewelAffixes,
+    props.edits.handleCraftClusterJewel,
+  );
+  const runes = useGameList(props.listRunes, activeGame, {
+    enabled: props.build !== undefined && activeGame === "poe2",
+    loaded: props.loaded,
   });
+  return {
+    ...selection,
+    activeGame,
+    affixOpen,
+    anointRankSettings,
+    clusterCrafter,
+    craftOpen,
+    handleAffixOpenChange: setAffixOpen,
+    handleCraftOpenChange: setCraftOpen,
+    handleSelectSlot: setSlot,
+    runes: runes.items,
+  };
+}
+
+/** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
+function ItemsTab(props: ItemsTabProps): JSX.Element {
+  const { build, buildRevision, edits, listBaseItems, listUniques, loaded, rankUniquesForSlot } =
+    props;
+  const view = useItemsTabState(props);
   return (
     <section aria-label="Items" className="tab-panel">
       <ItemSetControls build={build} edits={edits} />
       <EquipCustomItemForm
         buildRevision={buildRevision}
-        game={activeGame}
+        game={view.activeGame}
         loaded={loaded}
         listBaseItems={listBaseItems}
         listUniques={listUniques}
         canEdit={build !== undefined}
         onEquip={edits.handleEquipCustomItem}
         onAddToPool={edits.handleAddItem}
-        onEquipped={setSlot}
+        onEquipped={view.handleSelectSlot}
         onPreviewEquip={edits.handlePreviewEquipItem}
         onRankUniques={rankUniquesForSlot}
       />
-      {items.length === 0 && <p className="muted">No items equipped.</p>}
+      {view.items.length === 0 && <p className="muted">No items equipped.</p>}
       <div className="items-panel">
         <EquippedItemNavigator
-          game={activeGame}
-          items={items}
-          selected={selected}
+          game={view.activeGame}
+          items={view.items}
+          selected={view.selected}
           useSecondWeaponSet={build?.use_second_weapon_set ?? false}
-          onSelect={setSlot}
+          onSelect={view.handleSelectSlot}
           onToggleFlask={edits.handleToggleFlask}
           onUnequip={edits.handleUnequipSlot}
         />
-        {selected !== undefined && (
+        {view.selected !== undefined && (
           <ItemEditor
-            key={`${selected.slot}:${selected.raw}`}
+            key={`${view.selected.slot}:${view.selected.raw}`}
             buildRevision={buildRevision}
-            game={activeGame}
+            game={view.activeGame}
             loaded={loaded}
-            item={selected}
-            controls={selectedBuildItem?.controls}
-            tree={tree}
+            item={view.selected}
+            controls={view.selectedBuildItem?.controls}
+            tree={props.tree}
             listBaseItems={listBaseItems}
-            rankAnoints={rankAnoints}
-            anointRankSettings={anointRankSettings}
-            runesCatalog={runes.items}
+            availableItemAffixes={props.availableItemAffixes}
+            rankAnoints={props.rankAnoints}
+            anointRankSettings={view.anointRankSettings}
+            runesCatalog={view.runes}
             controlHandlers={edits}
-            craftOpen={craftOpen}
-            onCraftOpenChange={setCraftOpen}
+            craftOpen={view.craftOpen}
+            onCraftOpenChange={view.handleCraftOpenChange}
+            affixOpen={view.affixOpen}
+            onAffixOpenChange={view.handleAffixOpenChange}
             onSave={edits.handleUpdateItemText}
             onPreview={edits.handlePreviewUpdateItemText}
           />
@@ -135,17 +201,19 @@ function ItemsTab({
       </div>
       <ItemPool
         buildRevision={buildRevision}
-        game={activeGame}
+        game={view.activeGame}
         loaded={loaded}
-        allItems={allItems}
+        allItems={view.allItems}
         jewelSockets={build?.jewel_sockets ?? []}
-        tree={tree}
+        tree={props.tree}
         listBaseItems={listBaseItems}
-        rankAnoints={rankAnoints}
-        anointRankSettings={anointRankSettings}
-        runesCatalog={runes.items}
+        availableItemAffixes={props.availableItemAffixes}
+        rankAnoints={props.rankAnoints}
+        anointRankSettings={view.anointRankSettings}
+        runesCatalog={view.runes}
         controlHandlers={edits}
         canEdit={build !== undefined}
+        clusterCrafter={view.clusterCrafter}
         onAddItem={edits.handleAddItem}
         onUpdateItemById={edits.handleUpdateItemById}
         onDeleteItem={edits.handleDeleteItem}

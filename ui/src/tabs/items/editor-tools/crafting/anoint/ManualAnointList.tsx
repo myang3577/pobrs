@@ -3,7 +3,7 @@
 
 // Props carry readonly tree notable arrays.
 
-import type { AnointOption } from "../tree-notables";
+import type { AnointOption } from "./tree-notables";
 import type { JSX } from "react";
 import { formatRecipeLabel } from "./use-anoint-ranking";
 

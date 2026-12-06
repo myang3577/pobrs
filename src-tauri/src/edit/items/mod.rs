@@ -1,5 +1,11 @@
 //! Tauri commands for non-mutating item equip previews and item/jewel pool CRUD.
 
+pub(crate) mod affixes;
+#[cfg(test)]
+mod affixes_tests;
+#[cfg(test)]
+mod tests;
+
 use pob_app::{ItemCraftPatch, ItemDiffPreview, VariantSlot};
 use tauri::State;
 

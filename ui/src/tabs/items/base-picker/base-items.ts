@@ -1,4 +1,4 @@
-import type { BaseItemOption } from "../../backend/types";
+import type { BaseItemOption } from "../../../backend/types";
 
 // Upstream crafting offers no Unique: a blank unique has no mods.
 type Rarity = "Magic" | "Normal" | "Rare";

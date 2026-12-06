@@ -4,6 +4,7 @@
 // Props carry readonly craft state and catalog arrays.
 
 import type {
+  ApplyAffixRequest,
   BaseItemOption,
   Game,
   ItemCraftPatch,
@@ -11,15 +12,17 @@ import type {
   TreeGraphView,
 } from "../../../../backend/types";
 import { useMemo, useState } from "react";
-import type { AnointOption } from "./tree-notables";
-import { AnointPicker } from "./AnointPicker";
+import { AffixPicker } from "./affix/AffixPicker";
+import type { AnointOption } from "./anoint/tree-notables";
+import { AnointPicker } from "./anoint/AnointPicker";
 import type { AnointRanking } from "./anoint/anoint-rank-settings";
+import type { AvailableAffixesFn } from "./affix/AffixPicker";
 import { BaseSwapPicker } from "./BaseSwapPicker";
 import { CatalystInfluenceControls } from "./CatalystInfluenceControls";
 import { CustomModBuilder } from "./CustomModBuilder";
 import { IdentityFlagsSection } from "./IdentityFlagsSection";
 import type { JSX } from "react";
-import { treeNotablesOf } from "./tree-notables";
+import { treeNotablesOf } from "./anoint/tree-notables";
 
 interface ItemCraftWorkbenchProps {
   readonly game: Game;
@@ -34,8 +37,16 @@ interface ItemCraftWorkbenchProps {
   readonly disabled: boolean;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
+  readonly affixOpen?: boolean | undefined;
+  readonly onAffixOpenChange?: ((open: boolean) => void) | undefined;
+  readonly availableItemAffixes?: AvailableAffixesFn | undefined;
+  readonly onApplyAffix?:
+    | ((itemId: number, request: ApplyAffixRequest) => Promise<boolean>)
+    | undefined;
   readonly onUpdateCraft: (itemId: number, patch: ItemCraftPatch) => Promise<boolean>;
 }
+
+const INITIAL_REVISION = 0;
 
 function anointRankingWhenLoaded(
   loaded: boolean,
@@ -61,6 +72,10 @@ function ItemCraftWorkbench({
   disabled,
   open: controlledOpen,
   onOpenChange,
+  affixOpen,
+  onAffixOpenChange,
+  availableItemAffixes,
+  onApplyAffix,
   onUpdateCraft,
 }: ItemCraftWorkbenchProps): JSX.Element {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -120,6 +135,20 @@ function ItemCraftWorkbench({
             disabled={disabled}
             onPatch={applyPatch}
           />
+          {availableItemAffixes !== undefined && onApplyAffix !== undefined && (
+            <AffixPicker
+              game={game}
+              loaded={loaded}
+              buildRevision={buildRevision ?? INITIAL_REVISION}
+              itemId={itemId}
+              craftState={craftState}
+              disabled={disabled}
+              open={affixOpen}
+              onOpenChange={onAffixOpenChange}
+              availableItemAffixes={availableItemAffixes}
+              onApplyAffix={onApplyAffix}
+            />
+          )}
           <CustomModBuilder mods={craftState.mods} disabled={disabled} onPatch={applyPatch} />
         </div>
       )}

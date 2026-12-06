@@ -8,9 +8,9 @@
 /* oxlint-disable eslint/max-statements */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseItemCraftState, parseUniqueRankingResult } from "./item-craft";
-import { createIpcClient } from "../ipc";
-import { createMockClient } from "../mock-backend";
+import { parseItemCraftState, parseUniqueRankingResult } from "./index";
+import { createIpcClient } from "../../ipc";
+import { createMockClient } from "../../mock-backend";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");

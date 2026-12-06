@@ -45,6 +45,7 @@ function guardControlHandlers(
   run: (edit: () => Promise<boolean>) => Promise<boolean>,
 ): ItemControlHandlers {
   return {
+    handleApplyItemAffix: wrapOptional(handlers.handleApplyItemAffix, run),
     handleSetItemModRange: async (...args) =>
       run(async () => handlers.handleSetItemModRange(...args)),
     handleSetItemRune: async (...args) => run(async () => handlers.handleSetItemRune(...args)),

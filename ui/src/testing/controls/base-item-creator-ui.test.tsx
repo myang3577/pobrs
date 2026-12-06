@@ -10,7 +10,7 @@ import type { BaseItemOption, IpcClient } from "../../backend/types";
 import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { itemTemplate } from "../../tabs/items/base-items";
+import { itemTemplate } from "../../tabs/items/base-picker/base-items";
 import { mockBaseItems } from "../../backend/mock-build/base-items";
 
 function bases(): HTMLElement {

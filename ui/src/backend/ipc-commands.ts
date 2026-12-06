@@ -2,8 +2,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
 import type {
+  AffixQuery,
   AllocMode,
+  ApplyAffixRequest,
   BuildView,
+  ClusterJewelCraftSpec,
   IpcClient,
   ItemCraftPatch,
   PickRequest,
@@ -12,6 +15,11 @@ import type {
   VariantSlot,
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
+import {
+  parseClusterJewelAffixPool,
+  parseClusterJewelCatalog,
+  parseItemAffixPool,
+} from "./validate/affixes";
 import {
   parseItemDiffPreview,
   parseNodeDiffPreview,
@@ -97,6 +105,11 @@ async function invokeDialog(invoke: Invoke, request: PickRequest): Promise<strin
 type ItemCommands = Pick<
   IpcClient,
   | "addItem"
+  | "applyItemAffix"
+  | "availableItemAffixes"
+  | "clusterJewelAffixes"
+  | "clusterJewelCatalog"
+  | "craftClusterJewel"
   | "deleteItem"
   | "duplicatePoolItem"
   | "equipCustomItem"
@@ -117,6 +130,21 @@ type ItemCommands = Pick<
 function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
   return {
     addItem: async (rawText: string) => edit("add_item", { rawText }),
+    applyItemAffix: async (itemId: number, request: ApplyAffixRequest) =>
+      edit("apply_item_affix", { itemId, request }),
+    availableItemAffixes: async (itemId: number, query: AffixQuery = {}) =>
+      parseItemAffixPool(
+        await invoke("available_item_affixes", { itemId, query }),
+        "available_item_affixes",
+      ),
+    clusterJewelAffixes: async (baseName: string, skillId: string) =>
+      parseClusterJewelAffixPool(
+        await invoke("cluster_jewel_affixes", { baseName, skillId }),
+        "cluster_jewel_affixes",
+      ),
+    clusterJewelCatalog: async () =>
+      parseClusterJewelCatalog(await invoke("cluster_jewel_catalog"), "cluster_jewel_catalog"),
+    craftClusterJewel: async (spec: ClusterJewelCraftSpec) => edit("craft_cluster_jewel", { spec }),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
     duplicatePoolItem: async (itemId: number) => edit("duplicate_pool_item", { itemId }),
     equipCustomItem: async (slot: string, rawText: string) =>

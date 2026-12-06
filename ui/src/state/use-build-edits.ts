@@ -212,7 +212,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
 
   return useMemo(
     () => ({
-      ...createItemEdits(client, edit),
+      ...createItemEdits(client, edit, editWithError),
       exportBuild,
       exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
