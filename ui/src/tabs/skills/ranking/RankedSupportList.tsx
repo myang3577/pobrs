@@ -22,6 +22,8 @@ interface RankedSupportListProps {
   readonly groupTitle: string;
   readonly options: RankOptions;
   readonly filter: GemFilter;
+  /** Whether a ranked support is being added. */
+  readonly adding: boolean;
   /** Adds the support to the group at the level and quality of its evaluation. */
   readonly onAdd: (entry: SupportRankEntry) => void;
 }
@@ -33,14 +35,17 @@ function RankedSupportList({
   groupTitle,
   options,
   filter,
+  adding,
   onAdd,
 }: RankedSupportListProps): JSX.Element {
   const ranking = useSupportRanking(ranker, rankInput(groupIndex, options));
   const { result } = ranking;
   const shown = useMemo(
-    () => filterRanked(result?.entries ?? [], filter, options.special),
-    [filter, options.special, result],
+    () =>
+      filterRanked(result?.entries ?? [], filter, { game: ranker.game, special: options.special }),
+    [filter, options.special, ranker.game, result],
   );
+  const showRelative = result !== undefined && result.baseline_value > 0;
   return (
     <>
       {ranking.loading && (
@@ -57,9 +62,20 @@ function RankedSupportList({
       {result !== undefined && shown.length === 0 && <p className="muted">No matching supports.</p>}
       <ul className="gem-list" aria-label={`Ranked supports for ${groupTitle}`}>
         {shown.slice(0, MAX_SHOWN).map((entry) => (
-          <RankedSupportRow key={entry.skill_id} entry={entry} onAdd={onAdd} />
+          <RankedSupportRow
+            key={entry.skill_id}
+            entry={entry}
+            showRelative={showRelative}
+            adding={adding}
+            onAdd={onAdd}
+          />
         ))}
       </ul>
+      {shown.length > MAX_SHOWN && (
+        <p className="muted">
+          Showing {MAX_SHOWN} of {shown.length} supports. Refine the search.
+        </p>
+      )}
     </>
   );
 }

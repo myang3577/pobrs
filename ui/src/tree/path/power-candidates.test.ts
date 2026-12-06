@@ -4,8 +4,10 @@
 // Node IDs, path lengths, and candidate limits read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { StatMap, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { demoBuild, demoTree } from "../../backend/mock-demo";
 import { describe, expect, it } from "vitest";
+import { mockNodePower } from "../../backend/mock-edits";
 import { powerCandidatePaths } from "./power-candidates";
 
 function node(id: number, kind: TreeNodeKind): TreeNodeView {
@@ -118,5 +120,26 @@ describe("power candidate paths", () => {
     const request = { allocated: [2, 99, 1, 2, 1], set1: [], set2: [], tree: graph };
 
     expect(powerCandidatePaths({ ...request, weaponSet: 0 })).toStrictEqual([[3], [4]]);
+  });
+});
+
+/** The combined DPS entries of the mock backend with `before` and `after` stats. */
+function combinedDpsEntries(before: StatMap, after: StatMap): unknown {
+  const build = { ...demoBuild("poe1", true), stats: before };
+  const context = { evaluate: () => after, tree: demoTree("poe1"), weaponSet: 0 } as const;
+  return mockNodePower(build, "combined_dps", context).entries;
+}
+
+describe("mock node power", () => {
+  it("reads candidates only from the combined DPS key that the baseline resolved", () => {
+    // Keystone 6 is the only candidate of the demo build.
+    const fallback = combinedDpsEntries({ TotalDPS: 100 }, { CombinedDPS: 500, TotalDPS: 110 });
+    const primary = combinedDpsEntries({ CombinedDPS: 200, TotalDPS: 100 }, { TotalDPS: 110 });
+    expect([fallback, primary]).toStrictEqual([[{ delta: 10, node_id: 6, points: 2 }], []]);
+  });
+
+  it("does not fall back when the baseline combined DPS is not finite", () => {
+    const entries = combinedDpsEntries({ CombinedDPS: null, TotalDPS: 100 }, { TotalDPS: 110 });
+    expect(entries).toStrictEqual([]);
   });
 });

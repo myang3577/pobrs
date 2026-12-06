@@ -112,4 +112,14 @@ describe(useSupportRanking, () => {
       result: undefined,
     });
   });
+
+  it("ignores a response that settles after the ranking unmounts", async () => {
+    const { hook, pending } = renderRanking({ buildRevision: 1, input: DPS_INPUT });
+    const before = hook.result.current;
+    hook.unmount();
+
+    await settle(pending[0], ranking("combined_dps", 100));
+    expect(hook.result.current).toBe(before);
+    expect(before).toStrictEqual({ error: "", loading: true, result: undefined });
+  });
 });

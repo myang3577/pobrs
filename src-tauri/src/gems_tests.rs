@@ -1,6 +1,6 @@
 //! Tests for the gem list and support gem ranking commands.
 
-use pob_app::{GemPick, SupportRankStat, SupportRankingResult};
+use pob_app::{AppError, GemPick, SupportRankStat, SupportRankingResult};
 use pob_core::Game;
 use serde_json::json;
 
@@ -186,6 +186,43 @@ fn support_ranking_serializes_entries_by_descending_delta() -> TestResult {
         state
             .rank_support_gems(0, SupportRankStat::Ehp, Some(0), None)
             .is_err()
+    );
+    assert!(
+        state
+            .rank_support_gems(0, SupportRankStat::Ehp, None, Some(31))
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn support_ranking_needs_the_game_data_of_the_build() -> TestResult {
+    let state = test_state();
+    state.import_build(
+        r#"<PathOfBuilding><Build level="1" className="Marauder"/>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"/></SkillSet></Skills>
+</PathOfBuilding>"#,
+    )?;
+    assert_eq!(
+        state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None),
+        Err(AppError::BundleNotLoaded(Game::Poe1).to_string())
+    );
+    Ok(())
+}
+
+#[test]
+fn support_ranking_of_an_older_build_state_is_not_cached() -> TestResult {
+    let state = ranking_state()?;
+    let snapshot = state.lock()?.support_ranking_snapshot(0, None, None)?;
+    let batch = snapshot.compute_batch(SupportRankStat::CombinedDps)?;
+
+    state.add_gem(0, &GemPick::named("Controlled"), 5, 0)?;
+    let current = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
+    state.lock()?.store_support_ranking(&batch);
+    assert_eq!(
+        cached(&state, SupportRankStat::CombinedDps)?,
+        Some(current),
+        "the stale batch neither replaces nor evicts the current ranking"
     );
     Ok(())
 }

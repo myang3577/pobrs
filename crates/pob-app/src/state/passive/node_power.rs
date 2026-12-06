@@ -12,7 +12,7 @@ use pob_poe1::calc::ClusterSubgraphs;
 
 use super::node_power_types::{
     NodePowerBatch, NodePowerCacheKey, NodePowerEntry, NodePowerResult, PowerSlots, PowerStat,
-    PowerValues,
+    PowerValues, ResolvedBaselines, normalize_zero, read_resolved,
 };
 use super::weapon_sets::{node_weapon_set, stays_main, validate_weapon_set};
 use super::{apply_nodes_allocation, cluster_subgraphs_for, neighbors_with_clusters, root_nodes};
@@ -271,14 +271,15 @@ impl NodePowerSnapshot {
             weapon_set,
         };
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
-        let baselines = PowerStat::values(&baseline);
+        let resolved = PowerStat::resolve_all(&baseline);
         let mut results = PowerSlots::default();
-        if baselines[stat.index()].is_none() {
+        if resolved[stat.index()].is_none() {
             // The other stats are not evaluated, so they stay uncalculated.
             results[stat.index()] = Some(NodePowerResult::from_entries(stat, None, Vec::new()));
             return Ok(NodePowerBatch { key, results });
         }
-        let rows = self.evaluate_paths(base_spec, tree, &paths, weapon_set, workers);
+        let rows = self.evaluate_paths(base_spec, tree, &paths, weapon_set, &resolved, workers);
+        let baselines = resolved.map(|resolved| resolved.map(|(_, value)| value));
         for (slot, (each, before)) in results
             .iter_mut()
             .zip(PowerStat::ALL.into_iter().zip(baselines))
@@ -286,7 +287,7 @@ impl NodePowerSnapshot {
             let entries = before.map_or_else(Vec::new, |before| {
                 rows.iter()
                     .filter_map(|row| {
-                        let delta = row.after[each.index()]? - before;
+                        let delta = normalize_zero(row.after[each.index()]? - before);
                         delta.is_finite().then_some(NodePowerEntry {
                             node_id: row.node_id,
                             delta,
@@ -308,6 +309,7 @@ impl NodePowerSnapshot {
         tree: &PassiveTreeData,
         paths: &[Vec<u32>],
         weapon_set: u32,
+        baselines: &ResolvedBaselines,
         workers: usize,
     ) -> Vec<PathRow> {
         // One copy per worker. Each path changes only the active spec.
@@ -315,7 +317,7 @@ impl NodePowerSnapshot {
             paths,
             workers,
             || self.doc.clone(),
-            |doc, path| self.evaluate_path(doc, base_spec, tree, path, weapon_set),
+            |doc, path| self.evaluate_path(doc, base_spec, tree, path, weapon_set, baselines),
         );
         rows.sort_by_key(|row| row.node_id);
         rows
@@ -328,6 +330,7 @@ impl NodePowerSnapshot {
         tree: &PassiveTreeData,
         path: &[u32],
         weapon_set: u32,
+        baselines: &ResolvedBaselines,
     ) -> Option<PathRow> {
         let node_id = *path.last()?;
         let spec = active_spec_mut(doc)?;
@@ -337,7 +340,7 @@ impl NodePowerSnapshot {
         Some(PathRow {
             node_id,
             points: path.len(),
-            after: PowerStat::values(&after),
+            after: read_resolved(&after, baselines),
         })
     }
 }

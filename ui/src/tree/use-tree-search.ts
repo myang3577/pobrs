@@ -50,11 +50,11 @@ function useTreeSearch(
   nodes: readonly TreeNodeView[],
   options: TreeSearchOptions = {},
 ): TreeSearch {
-  const { allocated, timeless, onSelect } = options;
+  const { allocated, clusterSockets, timeless, onSelect } = options;
   const [state, setState] = useState(EMPTY_SEARCH);
   const found = useMemo(
-    () => findMatchingNodes(nodes, state.query, { allocated, timeless }),
-    [allocated, nodes, state.query, timeless],
+    () => findMatchingNodes(nodes, state.query, { allocated, clusterSockets, timeless }),
+    [allocated, clusterSockets, nodes, state.query, timeless],
   );
   const matches = useMemo(() => new Set(found.map((node) => node.id)), [found]);
   const handleQuery = useCallback((query: string) => {

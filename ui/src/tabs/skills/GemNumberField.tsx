@@ -15,6 +15,8 @@ interface GemNumberFieldProps {
   readonly placeholder?: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
+  /** Called on blur and on Enter. Without it, each change is final. */
+  readonly onCommit?: () => void;
 }
 
 /** Small labeled number box of the add gem form. */
@@ -26,6 +28,7 @@ function GemNumberField({
   placeholder,
   value,
   onChange,
+  onCommit,
 }: GemNumberFieldProps): JSX.Element {
   return (
     <label className="inline-num">
@@ -40,9 +43,16 @@ function GemNumberField({
         onChange={(event) => {
           onChange(event.target.value);
         }}
+        onBlur={onCommit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            onCommit?.();
+          }
+        }}
       />
     </label>
   );
 }
 
 export { GemNumberField };
+export type { GemNumberFieldProps };

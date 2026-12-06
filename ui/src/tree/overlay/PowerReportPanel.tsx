@@ -15,16 +15,41 @@ import { RankedNodeRow } from "./RankedNodeRow";
 
 const SORTS: readonly PowerReportSort[] = ["per_point", "total", "points"];
 
+/** A message of the drawer and its ARIA role. */
+interface ReportNotice {
+  readonly text: string;
+  readonly role: "alert" | "status" | undefined;
+}
+
+/** The message of a drawer without rows, or `undefined` when it has rows. */
+function reportNotice(report: PowerReportState, hasRows: boolean): ReportNotice | undefined {
+  const { stat, loading, error, result } = report;
+  if (stat === undefined) {
+    return { role: undefined, text: "Select a power stat to rank the candidates." };
+  }
+  if (loading) {
+    return { role: "status", text: "Ranking candidates…" };
+  }
+  if (error !== "") {
+    return { role: "alert", text: `Power report failed: ${error}` };
+  }
+  if (result !== undefined && !hasRows) {
+    return { role: undefined, text: "No reachable candidate raises this stat." };
+  }
+  return undefined;
+}
+
 /** Drawer that ranks the candidates of the power heatmap. A row click centers its node. */
 function PowerReportPanel({ report }: { readonly report: PowerReportState }): JSX.Element {
   const [sort, setSort] = useState<PowerReportSort>("per_point");
-  const { result, nodeById, focusedId, onClose } = report;
+  const { result, nodeById, focusedId, onClose, stat } = report;
   const rows = useMemo(() => powerReportRows(result, nodeById, sort), [result, nodeById, sort]);
+  const notice = reportNotice(report, rows.length > 0);
   return (
     <aside className="power-report" aria-label="Power report">
       <header>
         <strong>Power Report</strong>
-        {result !== undefined && <span className="muted">{POWER_STAT_LABELS[result.stat]}</span>}
+        {stat !== undefined && <span className="muted">{POWER_STAT_LABELS[stat]}</span>}
         <label className="power-report-sort">
           Sort by
           <select
@@ -44,9 +69,10 @@ function PowerReportPanel({ report }: { readonly report: PowerReportState }): JS
           ×
         </button>
       </header>
-      {result === undefined && <p className="muted">Select a power stat to rank the candidates.</p>}
-      {result !== undefined && rows.length === 0 && (
-        <p className="muted">No reachable candidate raises this stat.</p>
+      {notice !== undefined && (
+        <p className="muted" role={notice.role}>
+          {notice.text}
+        </p>
       )}
       {rows.length > 0 && (
         <table>

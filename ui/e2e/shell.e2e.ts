@@ -177,6 +177,11 @@ test("creates, renames, and deletes an item set", async ({ page }) => {
   await expect(sets).not.toContainText("Endgame");
 });
 
+/** `text` with its regex metacharacters escaped, so a gem name matches literally. */
+function escapeRegExp(text: string): string {
+  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
+}
+
 test("ranks supports by impact and adds the top support to the group", async ({ page }) => {
   await openLoadedBuild(page);
   await page.getByRole("tab", { name: "Skills" }).click();
@@ -192,5 +197,6 @@ test("ranks supports by impact and adds the top support to the group", async ({ 
   const [name = ""] = text.split(" Lv ");
   await top.click();
   await expect(page.getByLabel(`Enable gem ${name}`, { exact: true })).toBeVisible();
-  await expect(list.getByRole("button", { name: new RegExp(`^${name} Lv `, "u") })).toBeHidden();
+  const added = new RegExp(`^${escapeRegExp(name)} Lv `, "u");
+  await expect(list.getByRole("button", { name: added })).toBeHidden();
 });

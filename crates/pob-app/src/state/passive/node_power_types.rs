@@ -11,8 +11,8 @@ use crate::UnifiedCalcOutput;
 pub enum PowerStat {
     /// Total damage per second (`TotalDPS`).
     Dps,
-    /// Combined damage per second (`CombinedDPS`), or `TotalDPS` when the output has no
-    /// `CombinedDPS`.
+    /// Combined damage per second (`CombinedDPS`), or `TotalDPS` when the baseline output has no
+    /// `CombinedDPS`. Candidates read the key that the baseline resolved.
     CombinedDps,
     /// Damage per second of every skill in the full DPS list (`FullDPS`).
     FullDps,
@@ -60,19 +60,36 @@ impl PowerStat {
         }
     }
 
-    /// Finite value of the stat in `output`, or `None`.
-    pub(super) fn value(self, output: &UnifiedCalcOutput) -> Option<f64> {
-        let value = finite_stat(output, self.output_key());
-        if self == Self::CombinedDps {
-            return value.or_else(|| finite_stat(output, Self::Dps.output_key()));
-        }
-        value
+    /// Key and finite value of the stat in `output`, or `None` when it is missing or not finite.
+    ///
+    /// Combined DPS reads `TotalDPS` only when `CombinedDPS` is missing, so a present but
+    /// non-finite `CombinedDPS` does not fall back.
+    pub(super) fn resolve(self, output: &UnifiedCalcOutput) -> Option<(&'static str, f64)> {
+        let key = match self {
+            Self::CombinedDps if output.stat(self.output_key()).is_none() => Self::Dps.output_key(),
+            _ => self.output_key(),
+        };
+        finite_stat(output, key).map(|value| (key, normalize_zero(value)))
     }
 
-    /// Finite value of every stat in `output`, in `PowerStat::ALL` order.
-    pub(super) fn values(output: &UnifiedCalcOutput) -> PowerValues {
-        Self::ALL.map(|stat| stat.value(output))
+    /// Resolved key and finite value of every stat in `output`, in `PowerStat::ALL` order.
+    pub(super) fn resolve_all(output: &UnifiedCalcOutput) -> ResolvedBaselines {
+        Self::ALL.map(|stat| stat.resolve(output))
     }
+}
+
+/// Reads each stat from `output` with the exact key resolved on the baseline, so a candidate
+/// never subtracts a fallback key from a different baseline key.
+pub(super) fn read_resolved(
+    output: &UnifiedCalcOutput,
+    baselines: &ResolvedBaselines,
+) -> PowerValues {
+    baselines.map(|resolved| finite_stat(output, resolved?.0))
+}
+
+/// Normalizes `-0.0` to `+0.0` so JSON output and sorting treat zero consistently.
+pub(super) fn normalize_zero(value: f64) -> f64 {
+    if value == 0.0 { 0.0 } else { value }
 }
 
 /// Number of stats in `PowerStat::ALL`.
@@ -80,6 +97,9 @@ const POWER_STAT_COUNT: usize = 6;
 
 /// Finite value of each stat, in `PowerStat::ALL` order.
 pub(super) type PowerValues = [Option<f64>; POWER_STAT_COUNT];
+
+/// Resolved output key and finite baseline value of each stat, in `PowerStat::ALL` order.
+pub(super) type ResolvedBaselines = [Option<(&'static str, f64)>; POWER_STAT_COUNT];
 
 /// Stat change of allocating one candidate node and its path.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -117,7 +137,7 @@ impl NodePowerResult {
             .fold(0.0, f64::max);
         Self {
             stat,
-            baseline_value: baseline.unwrap_or(0.0),
+            baseline_value: baseline.map_or(0.0, normalize_zero),
             entries,
             max_abs_delta,
         }

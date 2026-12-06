@@ -11,11 +11,26 @@ import type { JSX } from "react";
 interface GemFilterControlsProps {
   readonly groupTitle: string;
   readonly filter: GemFilter;
+  /** Whether the list shows ranked supports. The kind is then fixed to supports. */
+  readonly rankingSupports: boolean;
   readonly onChange: (filter: GemFilter) => void;
 }
 
+/** The kind that the list shows. Ranked supports are always supports. */
+function shownKind(filter: GemFilter, rankingSupports: boolean): GemFilter["kind"] {
+  if (rankingSupports) {
+    return "support";
+  }
+  return filter.kind;
+}
+
 /** Search box, kind list, and color list of the gem browser. */
-function GemFilterControls({ groupTitle, filter, onChange }: GemFilterControlsProps): JSX.Element {
+function GemFilterControls({
+  groupTitle,
+  filter,
+  rankingSupports,
+  onChange,
+}: GemFilterControlsProps): JSX.Element {
   return (
     <div className="form-row">
       <input
@@ -29,7 +44,8 @@ function GemFilterControls({ groupTitle, filter, onChange }: GemFilterControlsPr
       />
       <select
         aria-label={`Gem kind for ${groupTitle}`}
-        value={filter.kind}
+        value={shownKind(filter, rankingSupports)}
+        disabled={rankingSupports}
         onChange={(event) => {
           const kind = KIND_FILTERS.find((entry) => entry === event.target.value);
           onChange({ ...filter, kind: kind ?? "all" });

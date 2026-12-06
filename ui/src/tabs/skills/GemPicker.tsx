@@ -29,6 +29,8 @@ interface GemPickerProps {
   readonly gems: GameList<GemOption>;
   readonly ranker: SupportRanker;
   readonly onPick: (gem: GemOption) => void;
+  /** Whether a ranked support is being added. */
+  readonly addingRanked: boolean;
   /** Adds a ranked support to the group at the level and quality of its evaluation. */
   readonly onAddRanked: (entry: SupportRankEntry) => void;
 }
@@ -50,6 +52,7 @@ function GemPicker({
   gems,
   ranker,
   onPick,
+  addingRanked,
   onAddRanked,
 }: GemPickerProps): JSX.Element {
   const [filter, setFilter] = useState(INITIAL_FILTER);
@@ -59,7 +62,12 @@ function GemPicker({
   const listed = !rankOptions.enabled;
   return (
     <div className="gem-picker">
-      <GemFilterControls groupTitle={groupTitle} filter={filter} onChange={setFilter} />
+      <GemFilterControls
+        groupTitle={groupTitle}
+        filter={filter}
+        rankingSupports={rankOptions.enabled}
+        onChange={setFilter}
+      />
       <SupportRankControls
         game={ranker.game}
         groupTitle={groupTitle}
@@ -73,6 +81,7 @@ function GemPicker({
           groupTitle={groupTitle}
           options={rankOptions}
           filter={filter}
+          adding={addingRanked}
           onAdd={onAddRanked}
         />
       )}
