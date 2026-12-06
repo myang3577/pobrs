@@ -102,9 +102,20 @@ fn time_override_returns_before_cooldown_and_server_tick_rate_clamps() -> Result
     );
     // Cooldown (0.5s -> 2/s) and ServerTickRate (~30.303/s) would both cap 1 / 0.02 = 50/s.
     skill["levels"][0]["cooldown"] = json!(0.5);
-    let out =
-        crate::common::eval_simple(&json!([skill]), &gem_slot("FastOverrideTest", false), "")?;
+    skill["skill_types"]
+        .as_array_mut()
+        .ok_or("expected skill types")?
+        .push(json!("Cooldown"));
+    let config = r#"<Input name="cooldownMode" string="AVERAGE"/>
+        <Input name="customMods" string="Skills have 25% chance to not consume a Cooldown when used"/>"#;
+    let out = crate::common::eval_simple(
+        &json!([skill]),
+        &gem_slot("FastOverrideTest", false),
+        config,
+    )?;
     assert!((num(&out, "Speed")? - 50.0).abs() < 1e-9);
-    assert!(out.number("Cooldown").is_none());
+    let cooldown = (0.5_f64 / 0.033).ceil() * 0.033;
+    assert!((num(&out, "Cooldown")? - cooldown).abs() < 1e-9);
+    assert!((num(&out, "EffectiveCooldown")? - cooldown * 0.75).abs() < 1e-9);
     Ok(())
 }

@@ -43,7 +43,7 @@ pub(super) struct SkillSummary {
 
 /// Inputs from hit passes needed to calculate ailments, `DoTs`, and `CombinedDPS`.
 pub(super) struct DotPassInputs<'a> {
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     pub db: &'a dyn ModStore,
     pub cfg: &'a EvalConfig,
     pub setup: &'a SkillSetup,

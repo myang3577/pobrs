@@ -95,6 +95,7 @@ pub(super) fn apply_crossbow_ammo_mods(
             skill::BuildOptions {
                 collect_globals: false,
                 include_alt_quality,
+                summon_types: None,
             },
         );
         for m in ammo_setup.mods {
@@ -235,7 +236,10 @@ pub(super) fn base_damage(
     base
 }
 
-pub(super) fn build_enemy<'a>(env: &'a Env, constants: Option<&GameConstantsBundle>) -> Enemy<'a> {
+pub(super) fn build_enemy<'a>(
+    env: &'a Env<'a>,
+    constants: Option<&GameConstantsBundle>,
+) -> Enemy<'a> {
     let cfg = EvalConfig::default();
     let armour = match env.enemy_db.override_val(&["Armour"], &cfg) {
         Some(ModValue::Number(n)) => n,

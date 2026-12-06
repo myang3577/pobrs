@@ -53,7 +53,7 @@ pub(super) struct HandResult {
 }
 
 pub(super) struct PassContext<'a> {
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     pub db: &'a ModDB<'a>,
     pub main: &'a MainSkill<'a>,
     pub setup: &'a SkillSetup,
@@ -99,6 +99,11 @@ fn eval_hand_speed(
     cfg: &EvalConfig,
     weapon: Option<&Weapon>,
 ) -> (f64, Option<f64>, Option<ReloadStats>) {
+    let cooldown = compute_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate);
+    if let Some(time) = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0) {
+        // The override keeps the reported cooldown and bypasses speed clamps.
+        return (1.0 / time, cooldown, None);
+    }
     let repeats = 1.0 + ctx.db.sum(ModType::Base, &["RepeatCount"], cfg);
     let mut spd = speed(
         &SpeedInput {
@@ -114,11 +119,6 @@ fn eval_hand_speed(
         ctx.db,
         cfg,
     );
-    if let Some(time) = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0) {
-        // A fixed time replaces the attack or cast time without cooldown, tick-rate, or reload
-        // clamping (`CalcOffence.lua:2851-2853, 3005-3048`).
-        return (1.0 / time, None, None);
-    }
     if cfg.base_flags.contains("warcry") {
         // Upstream applies the action speed in `calcWarcryCastTime` and again to self-cast
         // skills (`CalcOffence.lua:2977-2986`).
@@ -127,7 +127,6 @@ fn eval_hand_speed(
             spd *= ctx.action_speed;
         }
     }
-    let cooldown = compute_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate);
     if let Some(cd) = cooldown
         && !ctx.db.flag(&["CooldownDoesNotLimitSkillSpeed"], cfg)
     {

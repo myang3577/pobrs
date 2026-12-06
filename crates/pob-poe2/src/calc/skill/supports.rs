@@ -42,13 +42,21 @@ fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) 
 /// Returns whether `support` can support a skill with `types`
 /// (`canGrantedEffectSupportActiveSkill`).
 pub(super) fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool {
+    can_support_types(support, types, types)
+}
+
+fn can_support_types(
+    support: &SkillDef,
+    active_types: &BTreeSet<String>,
+    require_types: &BTreeSet<String>,
+) -> bool {
     if !support.exclude_skill_types.is_empty()
-        && does_type_expression_match(&support.exclude_skill_types, types)
+        && does_type_expression_match(&support.exclude_skill_types, active_types)
     {
         return false;
     }
     support.require_skill_types.is_empty()
-        || does_type_expression_match(&support.require_skill_types, types)
+        || does_type_expression_match(&support.require_skill_types, require_types)
 }
 
 /// Support effects of a gem. Meta gems also grant their additional support effects to the
@@ -69,17 +77,43 @@ fn support_effects<'a>(
         .collect()
 }
 
+fn support_candidates<'a>(
+    group_gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    group_gems
+        .iter()
+        .filter(|g| g.enabled)
+        .flat_map(|g| support_effects(data, g))
+        .collect()
+}
+
+/// Links a minion's supports using the summoning skill for exclusions. Requirements can also
+/// match minion skill types (`CalcTools.lua:121-133`).
+pub(super) fn link_minion_supports<'a>(
+    group_gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+    summon_types: &BTreeSet<String>,
+    types: &mut BTreeSet<String>,
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    let require_types = summon_types.union(types).cloned().collect();
+    let mut candidates = support_candidates(group_gems, data);
+    candidates.retain(|(support, _)| can_support_types(support, summon_types, &require_types));
+    types.extend(
+        candidates
+            .iter()
+            .flat_map(|(support, _)| support.add_skill_types.iter().cloned()),
+    );
+    candidates
+}
+
 /// Links compatible supports from `group_gems` in a fixpoint loop and updates `types`.
 pub(in crate::calc) fn link_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
     types: &mut BTreeSet<String>,
 ) -> Vec<(&'a SkillDef, &'a GemSpec)> {
-    let candidates: Vec<_> = group_gems
-        .iter()
-        .filter(|g| g.enabled)
-        .flat_map(|g| support_effects(data, g))
-        .collect();
+    let candidates = support_candidates(group_gems, data);
     let mut added = vec![false; candidates.len()];
     loop {
         let mut progress = false;

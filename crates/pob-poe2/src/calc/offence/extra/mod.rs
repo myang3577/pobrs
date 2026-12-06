@@ -38,7 +38,7 @@ use crate::calc::skill::SkillSetup;
 
 /// Inputs for emitting secondary offence outputs.
 pub(super) struct ExtraOffenceInput<'a> {
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     pub db: &'a ModDB<'a>,
     pub setup: &'a SkillSetup,
     pub skill_id: &'a str,
