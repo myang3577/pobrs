@@ -85,6 +85,8 @@ struct BuffPass {
     ailment_sources: AilmentSources,
     curses: CursePass,
     debuffs: DebuffPass,
+    /// `auraCannotAffectSelf` of the skill being processed.
+    aura_cannot_affect_self: bool,
 }
 
 impl BuffPass {
@@ -104,6 +106,7 @@ impl BuffPass {
             ailment_sources: AilmentSources::default(),
             curses: CursePass::default(),
             debuffs: DebuffPass::new(auras_affect_enemies),
+            aura_cannot_affect_self: false,
         }
     }
 
@@ -129,6 +132,27 @@ impl BuffPass {
     ) {
         if meta.effect_type == "Buff" && skill_data_flag(skill_db, cfg, "thisIsNotABuff") {
             self.not_buff.insert(key.to_owned());
+        }
+    }
+
+    /// Scale of a buff modifier by the effect of the skill (`unscalable` modifiers keep 1).
+    fn effect_scale(
+        &self,
+        player_db: &ModDB<'_>,
+        skill_db: &ModDB<'_>,
+        cfg: &EvalConfig,
+        meta: &GlobalEffectMeta,
+        buff_name: &str,
+    ) -> f64 {
+        if meta.unscalable {
+            1.0
+        } else if meta.effect_type == "Aura" {
+            aura_scale(skill_db, cfg)
+        } else {
+            let from_support = self
+                .support_buffs
+                .contains(&format!("{}:{buff_name}", meta.effect_type));
+            buff_scale(player_db, skill_db, cfg, buff_name, !from_support)
         }
     }
 
@@ -174,19 +198,14 @@ impl BuffPass {
         {
             return;
         }
-        let scale = if meta.unscalable {
-            1.0
-        } else if meta.effect_type == "Aura" {
-            aura_scale(skill_db, cfg)
-        } else {
-            let from_support = self
-                .support_buffs
-                .contains(&format!("{}:{buff_name}", meta.effect_type));
-            buff_scale(player_db, skill_db, cfg, buff_name, !from_support)
-        };
         if meta.effect_type == "Aura" {
-            self.debuffs.add_aura_copy(buff_name, &m, skill_db, cfg);
+            self.debuffs
+                .add_aura_copy(buff_name, &m, meta.unscalable, player_db, skill_db, cfg);
+            if self.aura_cannot_affect_self {
+                return;
+            }
         }
+        let scale = self.effect_scale(player_db, skill_db, cfg, meta, buff_name);
         let scaled = scale_buff_mod(m, scale);
         if meta.effect_type == "Guard" {
             let name = buff_name.to_owned();
@@ -237,21 +256,12 @@ fn apply_global_skill_effects(
 ) {
     let any_global = !active_globals.is_empty();
     for (m, meta) in active_globals {
-        if !(meta.effect_type == "Aura" && cannot_affect_self) {
-            pass.push_entry(active, player_db, skill_db, cfg, m, &meta);
-        }
+        pass.push_entry(active, player_db, skill_db, cfg, m, &meta);
     }
-    if types.contains("Aura") && !cannot_affect_self && !types.contains("AuraAffectsEnemies") {
+    if types.contains("Aura") && !types.contains("AuraAffectsEnemies") {
         let extra_meta = GlobalEffectMeta {
             effect_type: "Aura".to_owned(),
-            effect_name: None,
-            effect_cond: None,
-            mod_cond: None,
-            unscalable: false,
-            apply_not_player: false,
-            stack_var: None,
-            stack_limit: None,
-            stack_limit_var: None,
+            ..GlobalEffectMeta::default()
         };
         for m in extra_effects {
             pass.push_entry(active, player_db, skill_db, cfg, m, &extra_meta);
@@ -304,6 +314,7 @@ fn skill_effects(
     insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
     modlib::add_extra_skill_mods(&mut skill_db, &cfg);
     let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
+    pass.aura_cannot_affect_self = cannot_affect_self;
     let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
     let skill_reserved = compute_skill_reservation(
         &mut skill_db,
@@ -339,7 +350,6 @@ fn skill_effects(
         .collect();
     if active.enable_global {
         let extra_effects = if effective_types.contains("Aura")
-            && !cannot_affect_self
             && !effective_types.contains("AuraAffectsEnemies")
         {
             super::extra_aura_effect_mods(env, &cfg)
@@ -360,9 +370,7 @@ fn skill_effects(
         );
     }
     for (m, meta) in support_globals {
-        if !(meta.effect_type == "Aura" && cannot_affect_self) {
-            pass.push_entry(&active, &env.db, &skill_db, &cfg, m, &meta);
-        }
+        pass.push_entry(&active, &env.db, &skill_db, &cfg, m, &meta);
     }
     let source = CurseSource {
         types: &effective_types,
@@ -450,6 +458,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     pass.ailment_sources.commit(env);
     curses::apply(env, pass.curses, out);
     pass.debuffs.apply(env);
+    super::apply_exposures(env);
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
     // (`CalcPerform.lua:3445`).
     let buff_count = pass

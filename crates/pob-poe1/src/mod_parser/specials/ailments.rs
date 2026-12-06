@@ -32,6 +32,45 @@ fn base_ailment_duration(c: &Captures) -> Vec<Mod> {
     vec![Mod::number(name, ModType::Override, num(c))]
 }
 
+/// Physical, lightning, cold, and chaos damage can ignite (`ModParser.lua:2849-2860`).
+fn all_damage_can_ignite(_: &Captures) -> Vec<Mod> {
+    ["Physical", "Cold", "Lightning", "Chaos"]
+        .iter()
+        .map(|kind| Mod::flag(&format!("{kind}CanIgnite")))
+        .collect()
+}
+
+/// `Inflict <element> Exposure on Hit, applying -#% to <element> Resistance`: the enemy gets the
+/// lowest exposure it has (`ModParser.lua:4392`).
+fn inflict_exposure(c: &Captures) -> Vec<Mod> {
+    let title = |word: Option<&String>| {
+        let word = word.map_or("", String::as_str);
+        let mut chars = word.chars();
+        chars.next().map_or_else(String::new, |first| {
+            first.to_uppercase().chain(chars).collect()
+        })
+    };
+    let effective = || ModTag::condition("Effective");
+    vec![
+        Mod::number(
+            &format!("{}ExposureChance", title(c.texts.first())),
+            ModType::Base,
+            100.0,
+        )
+        .with_tag(effective()),
+        wrap_aura_mod(
+            Mod::number(
+                &format!("{}Exposure", title(c.texts.get(1))),
+                ModType::Base,
+                -num(c),
+            ),
+            "EnemyModifier",
+            false,
+            vec![effective()],
+        ),
+    ]
+}
+
 /// The enemy is blinded while the player has hit recently.
 fn blind_enemies_on_hit(_: &Captures) -> Vec<Mod> {
     vec![wrap_aura_mod(
@@ -119,6 +158,15 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
     ("base @ duration is # second", base_ailment_duration),
     ("base @ duration is # seconds", base_ailment_duration),
     ("cannot deal non-@ damage", deals_only),
+    ("you can apply an additional curse", |_| {
+        vec![Mod::number("EnemyCurseLimit", ModType::Base, 1.0)]
+    }),
+    (
+        "inflict @ exposure on hit, applying -#% to @ resistance",
+        inflict_exposure,
+    ),
+    ("all damage can ignite", all_damage_can_ignite),
+    ("all damage with hits can ignite", all_damage_can_ignite),
     ("blind enemies on hit", blind_enemies_on_hit),
     ("#% increased blind effect", blind_effect),
     (

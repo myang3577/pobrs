@@ -90,23 +90,35 @@ impl DebuffPass {
         merge_mods(&mut self.merged, name.to_owned(), mods);
     }
 
-    /// Adds a copy of a player aura modifier for the enemy when `AurasAffectEnemies` is set.
-    /// The enemy gets the aura effect, not the effect on self.
+    /// Adds a copy of a player aura modifier for the enemy when `AurasAffectEnemies` is set
+    /// (`CalcPerform.lua:2576-2614`). The enemy gets the aura effect, not the effect on self.
+    /// `unscalable` modifiers are not scaled (`ModStore.lua:56-65`).
     pub(super) fn add_aura_copy(
         &mut self,
         name: &str,
         m: &Mod,
+        unscalable: bool,
+        player_db: &dyn ModStore,
         skill_db: &dyn ModStore,
         cfg: &EvalConfig,
     ) {
-        if !self.auras_affect_enemies || skill_db.flag(&["SelfAurasAffectYouAndLinkedTarget"], cfg)
+        let default_cfg = EvalConfig::default();
+        let blocked = ["SelfAurasCannotAffectAllies", "SelfAurasOnlyAffectYou"]
+            .iter()
+            .chain(&["SelfAuraSkillsCannotAffectAllies"])
+            .any(|flag| player_db.flag(&[flag], &default_cfg));
+        if !self.auras_affect_enemies
+            || blocked
+            || skill_db.flag(&["SelfAurasAffectYouAndLinkedTarget"], cfg)
         {
             return;
         }
         let mut m = m.clone();
-        let inc = skill_db.sum(ModType::Inc, &ENEMY_AURA_EFFECT, cfg);
-        let scale = (1.0 + inc / 100.0) * skill_db.more(&ENEMY_AURA_EFFECT, cfg);
-        scale_mod_in_place(&mut m, scale);
+        if !unscalable {
+            let inc = skill_db.sum(ModType::Inc, &ENEMY_AURA_EFFECT, cfg);
+            let scale = (1.0 + inc / 100.0) * skill_db.more(&ENEMY_AURA_EFFECT, cfg);
+            scale_mod_in_place(&mut m, scale);
+        }
         merge_mods(&mut self.merged, name.to_owned(), vec![m]);
     }
 

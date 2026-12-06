@@ -7,7 +7,7 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
     GemEffect, active_skill_set, effective_slot, gem_tags, level_bonus, quality_bonus,
-    resolve_gem_skills,
+    resolve_gem_skills, slot_in_active_set, use_second_weapon_set,
 };
 use super::socket_quality;
 
@@ -147,9 +147,34 @@ pub(in crate::calc) fn add_best_support<'a>(list: &mut Vec<GemEffect<'a>>, effec
     }
 }
 
-/// Support effects of a socket group in upstream order: `ExtraSupport` entries, the imbued
-/// support, then the socketed gems. Each goes through [`add_best_support`].
+/// Support effects that apply to the skills of a socket group. A skill granted by an item also
+/// takes the supports of every other enabled group in the same slot (`CalcSetup.lua:1883-1901`).
 pub(in crate::calc) fn group_supports<'a>(
+    doc: &BuildDocument,
+    data: &'a GameDataBundle,
+    db: &dyn ModStore,
+    group: &SkillGroup,
+) -> Vec<GemEffect<'a>> {
+    let mut list = own_supports(doc, data, db, group);
+    let (Some(slot), Some(_)) = (group.slot.as_deref(), group.source.as_deref()) else {
+        return list;
+    };
+    let slot = effective_slot(slot);
+    let use_second = use_second_weapon_set(doc);
+    for other in active_skill_set(doc).iter().flat_map(|set| &set.groups) {
+        let same_slot = other.slot.as_deref().map(effective_slot).as_deref() == Some(slot.as_str());
+        if same_slot && other.enabled && slot_in_active_set(other.slot.as_deref(), use_second) {
+            for effect in own_supports(doc, data, db, other) {
+                add_best_support(&mut list, effect);
+            }
+        }
+    }
+    list
+}
+
+/// Support effects of the gems of one socket group in upstream order: `ExtraSupport` entries,
+/// the imbued support, then the socketed gems. Each goes through [`add_best_support`].
+fn own_supports<'a>(
     doc: &BuildDocument,
     data: &'a GameDataBundle,
     db: &dyn ModStore,

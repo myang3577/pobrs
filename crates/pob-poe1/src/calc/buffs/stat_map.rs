@@ -13,7 +13,7 @@ use super::skill_types::skill_type_id;
 use crate::calc::modlib::skill_data_flag;
 
 /// Metadata of a `GlobalEffect` tag used by `auras.rs` to route and scale buffs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(in crate::calc) struct GlobalEffectMeta {
     pub(in crate::calc) effect_type: String,
     pub(in crate::calc) effect_name: Option<String>,

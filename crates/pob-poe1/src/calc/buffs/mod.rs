@@ -104,6 +104,55 @@ pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
     }
 }
 
+/// Lowers enemy resistances by the strongest (most negative) exposure of each element
+/// (`CalcPerform.lua:3739`).
+pub(super) fn apply_exposures(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    for element in ["Fire", "Cold", "Lightning"] {
+        let hit_by = format!("HitBy{element}Damage");
+        let removed = env.db.flag(&["ElementalEquilibrium"], &cfg)
+            && env.enemy_db.get_condition(&hit_by, &cfg);
+        let name = format!("{element}Exposure");
+        let strongest = env
+            .enemy_db
+            .tabulate(Some(ModType::Base), &[&name], &cfg)
+            .iter()
+            .filter_map(|tab| tab.value.as_number())
+            .reduce(f64::min);
+        let Some(strongest) = strongest.filter(|_| !removed) else {
+            continue;
+        };
+        let extra = env.db.sum(
+            ModType::Base,
+            &["ExtraExposure", &format!("Extra{element}Exposure")],
+            &cfg,
+        );
+        let inc = env.db.sum(
+            ModType::Inc,
+            &["ExposureEffect", &format!("{element}ExposureEffect")],
+            &cfg,
+        );
+        let mut value = strongest + extra;
+        if inc != 0.0 {
+            value *= 1.0 + inc / 100.0;
+        }
+        if let Some(floor) = env
+            .db
+            .override_val(&["ExposureMin"], &cfg)
+            .and_then(|v| v.as_number())
+        {
+            value = value.min(floor);
+        }
+        env.enemy_db.add_mod(
+            Mod::number(&format!("{element}Resist"), ModType::Base, value).with_source("Exposure"),
+        );
+        env.enemy_db
+            .state
+            .set_condition(&format!("Has{element}Exposure"), true);
+        env.db.state.set_condition("AppliedExposureRecently", true);
+    }
+}
+
 /// Scale of buffs and auras on the player (`BuffEffectOnSelf`, `AuraEffectOnSelf`).
 fn buff_effect_scale(env: &Env<'_>) -> f64 {
     let cfg = EvalConfig::default();

@@ -253,15 +253,18 @@ pub(super) fn calc_skill_dot(
     total.min(DOT_DPS_CAP)
 }
 
+/// Damage type index with the minimum and maximum ignite source damage of that type.
+type IgniteRanges = Vec<(usize, f64, f64)>;
+
 fn ignite_source_sum(
     db: &dyn ModStore,
     dot_cfg: &EvalConfig,
     cfg: &EvalConfig,
     state: &HitState<'_>,
-) -> (f64, f64, Option<(f64, f64)>) {
+) -> (f64, f64, IgniteRanges) {
     let mut total_min = 0.0;
     let mut total_max = 0.0;
-    let mut fire_range = None;
+    let mut ranges = Vec::new();
     for (idx, can_flag, cannot_flag, extra) in [
         (3usize, None, Some("FireCannotIgnite"), 0u8),
         (0usize, Some("PhysicalCanIgnite"), None, TYPE_FLAGS[3]),
@@ -280,14 +283,12 @@ fn ignite_source_sum(
             )
         {
             let (min, max) = source_range(db, dot_cfg, state, idx, extra);
-            if idx == 3 {
-                fire_range = Some((min, max));
-            }
+            ranges.push((idx, min, max));
             total_min += min;
             total_max += max;
         }
     }
-    (total_min, total_max, fire_range)
+    (total_min, total_max, ranges)
 }
 
 fn ignite_side(
@@ -297,11 +298,11 @@ fn ignite_side(
     state: &HitState<'_>,
     roll_avg: f64,
     force_non_crit: bool,
-) -> (f64, f64, f64, f64, Option<(f64, f64)>) {
-    let (min, max, fire) = ignite_source_sum(db, dot_cfg, cfg, state);
+) -> (f64, f64, f64, f64, IgniteRanges) {
+    let (min, max, ranges) = ignite_source_sum(db, dot_cfg, cfg, state);
     let multi = dot_multiplier(db, dot_cfg, "FireDotMultiplier", force_non_crit);
     let avg = (min + (max - min) * roll_avg / 100.0) * multi;
-    (avg, multi, min, max, fire)
+    (avg, multi, min, max, ranges)
 }
 
 pub(super) fn calc_ignite(
@@ -365,16 +366,16 @@ pub(super) fn calc_ignite(
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
 
     let (hit_avg, hit_multi, _, _, _) = ignite_side(db, &hit_dot_cfg, cfg, state, roll_avg, true);
-    let (crit_avg, crit_multi, total_min, total_max, fire_range) =
+    let (crit_avg, crit_multi, total_min, total_max, ranges) =
         ignite_side(db, &crit_dot_cfg, cfg, state, roll_avg, never_crit);
     if !is_attack {
         out.set("IgniteDotMulti", hit_multi);
         out.set("CritIgniteDotMulti", crit_multi);
         out.set("IgniteTotalMin", total_min);
         out.set("IgniteTotalMax", total_max);
-        if let Some((f_min, f_max)) = fire_range {
-            out.set("IgniteFireMin", f_min);
-            out.set("IgniteFireMax", f_max);
+        for (idx, min, max) in ranges {
+            out.set(&format!("Ignite{}Min", DAMAGE_TYPES[idx]), min);
+            out.set(&format!("Ignite{}Max", DAMAGE_TYPES[idx]), max);
         }
     }
     let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(potential.max(1.0)));

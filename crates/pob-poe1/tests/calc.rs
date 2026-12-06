@@ -51,6 +51,7 @@ mod calc {
         mod main_skill;
         mod skill_parts;
         mod skill_types;
+        mod slot_supports;
         mod soul_eater;
         mod triggers;
         mod weapon_swap;

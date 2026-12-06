@@ -260,11 +260,14 @@ fn add_beyond_limit(slots: &mut Vec<Curse>, curse: Curse, socketed_limit: usize)
 }
 
 /// Puts the slotted curses on the enemy.
-pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
+pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &mut Poe1CalcOutput) {
+    // Conditions such as `AffectedByMalevolence` only hold after the buffs.
+    let limit = curse_limit(&env.db, out);
+    out.set("EnemyCurseLimit", limit);
     if pass.curses.is_empty() {
         return;
     }
-    let limit = curse_limit(&env.db, out).max(0.0).floor();
+    let limit = limit.max(0.0).floor();
     let socketed = 1.0
         + env.db.sum(
             ModType::Base,
