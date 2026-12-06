@@ -260,5 +260,13 @@ mod tests {
             Some(4.0)
         );
         assert_eq!(revival(&[faster]), None);
+
+        let slower_more = Mod::number("MinionRevivalSpeed", ModType::More, -50.0);
+        assert_eq!(
+            revival(&[Mod::flag("RevivingMinion"), slower_more]),
+            Some(15.0)
+        );
+        let zero_speed = Mod::number("MinionRevivalSpeed", ModType::Inc, -100.0);
+        assert_eq!(revival(&[Mod::flag("RevivingMinion"), zero_speed]), None);
     }
 }

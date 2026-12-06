@@ -19,7 +19,7 @@ mod skill_cfg;
 mod skill_stats;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
@@ -371,34 +371,42 @@ fn publish_totems_summoned(
     enemy.set_multiplier("TotemsSummoned", summoned.max(current));
 }
 
-/// `LifeCost` of each skill of the active groups, except the curses that Blasphemy triggers
-/// (`Calcs.lua:533-561`). Each skill is calculated only when the iterator reaches it.
+/// Whether `skill` is triggered by Blasphemy, which upstream skips when checking
+/// `EternalLifeWarning` (`Calcs.lua:543`).
+fn is_blasphemy_triggered(skill: &MainSkill<'_>, data: &GameDataBundle) -> bool {
+    let mut types = skill.skill.skill_types.iter().cloned().collect();
+    skill::link_supports(skill.group_gems, data, &mut types)
+        .iter()
+        .any(|(support, _)| support.id == "SupportBlasphemyPlayer")
+}
+
+/// `LifeCost` of each active skill other than `main_gem`, skipping Blasphemy-triggered curses and
+/// skills that emit no cost output (`Calcs.lua:533-561`). Calculated lazily as iterated.
 fn other_life_costs<'a>(
     env: &'a Env<'a>,
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
     constants: Option<&'a GameConstantsBundle>,
     action_speed: f64,
+    main_gem: Option<&'a GemSpec>,
 ) -> impl Iterator<Item = f64> + 'a {
     skill::groups_with_activity(doc)
         .filter(|(_, active)| *active)
         .flat_map(move |(group, _)| {
-            skill::group_active_skills(group, data).map(|main| (main, group.slot.as_deref()))
+            skill::group_active_skills(group, data).map(|skill| (skill, group.slot.as_deref()))
         })
-        .filter(move |(main, _)| {
-            let mut types = main.skill.skill_types.iter().cloned().collect();
-            !skill::link_supports(main.group_gems, data, &mut types)
-                .iter()
-                .any(|(support, _)| support.id == "SupportBlasphemyPlayer")
+        .filter(move |(skill, _)| {
+            let is_main = matches!((skill.gem, main_gem), (Some(a), Some(b)) if std::ptr::eq(a, b));
+            !is_main && !is_blasphemy_triggered(skill, data)
         })
-        .map(move |(main, slot)| {
+        .filter_map(move |(skill, slot)| {
             let mut scratch = CalcOutput::default();
             let stats = SkillEvaluationOutput {
                 stats: Some(&mut scratch),
                 breakdown: None,
             };
-            evaluate_skill(env, &main, slot, data, constants, action_speed, stats);
-            scratch.number("LifeCost").unwrap_or(0.0)
+            evaluate_skill(env, &skill, slot, data, constants, action_speed, stats);
+            scratch.number("LifeCost")
         })
 }
 
@@ -426,9 +434,11 @@ pub(super) fn calculate(
             },
         );
         if env.db.flag(&["EternalLife"], &EvalConfig::default()) {
-            let main_cost = out.number("LifeCost").unwrap_or(0.0);
-            let others = other_life_costs(env, doc, data, constants, action_speed);
-            costs::record_eternal_life_warning(std::iter::once(main_cost).chain(others), out);
+            let main_cost = (!is_blasphemy_triggered(&main, data))
+                .then(|| out.number("LifeCost"))
+                .flatten();
+            let others = other_life_costs(env, doc, data, constants, action_speed, main.gem);
+            costs::record_eternal_life_warning(main_cost.into_iter().chain(others), out);
         }
     }
 

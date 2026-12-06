@@ -85,7 +85,8 @@ reach 100.0% (0 mismatched, 0 unimplemented). PoE 2 has 15,018 exact keys, 424 k
 55 mismatched keys, and 1 unimplemented key; all 20 real PoE 2 builds reach 95.6% or more, and 16
 reach 100.0% (0 mismatched, 0 unimplemented).
 
-The remaining PoE 2 differences are not calculation gaps. See
+The 55 mismatched PoE 2 keys are golden-capture and tree-export divergences, not calculation gaps;
+1 key (`ActiveSkeletonLimit`) remains unimplemented. See
 [PoE 2 Golden Capture Divergences](#poe-2-golden-capture-divergences).
 
 ## Benchmark
