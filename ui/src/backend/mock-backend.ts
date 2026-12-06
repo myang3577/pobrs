@@ -16,6 +16,7 @@ import {
   TREE_VERSIONS,
   blankBuild,
   demoBuild,
+  demoStatBreakdown,
   demoTree,
 } from "./mock-demo";
 import type { Direction, MockHistory } from "./mock-saved";
@@ -255,6 +256,7 @@ function createMockClient(): IpcClient {
     },
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
+    getStatBreakdown: async (stat) => demoStatBreakdown(state.build, state.loaded, stat),
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
     listBaseItems: async (game) => (state.loaded.has(game) ? mockBaseItems(game) : []),

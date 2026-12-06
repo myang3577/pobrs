@@ -157,3 +157,69 @@ fn poe2_resolves_active_skills_and_marks_unsuffixed_supports() -> TestResult {
     assert!(view.skills[0].gems[1].is_support);
     Ok(())
 }
+
+#[test]
+fn vaal_global_effect_respects_enable_global1_false_and_skips_disabled_gems() -> TestResult {
+    let mut vaal_grace = skill_entry("VaalGrace", "Vaal Grace", false);
+    vaal_grace["base_mods"] = json!([{
+        "name": "EvadeChance",
+        "mod_type": "BASE",
+        "value": 15,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [{"type": "GlobalEffect", "effectType": "Aura"}]
+    }]);
+    let data: GameDataBundle = serde_json::from_value(json!({
+        "game": "poe1",
+        "upstream_commit": "test",
+        "bases": [],
+        "gems": [
+            gem_entry("Gems/VaalGrace", "Vaal Grace", "VaalGrace", Some("Grace"), false),
+            gem_entry("Gems/Arc", "Arc", "Arc", None, false)
+        ],
+        "skills": [
+            vaal_grace,
+            skill_entry("Grace", "Grace", false),
+            skill_entry("Arc", "Arc", false)
+        ]
+    }))?;
+    let view = view_for_xml(
+        "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
+         <Gem nameSpec=\"Vaal Grace\" gemId=\"Gems/VaalGrace\" skillId=\"VaalGrace\" \
+              enabled=\"true\" enableGlobal1=\"false\" enableGlobal2=\"true\"/>\
+         <Gem nameSpec=\"Arc\" gemId=\"Gems/Arc\" skillId=\"Arc\" enabled=\"false\"/>\
+         </Skill></SkillSet></Skills></PathOfBuilding>",
+        &data,
+    )?;
+    assert_eq!(
+        view.skills[0].active_skills,
+        vec!["Grace"],
+        "enableGlobal1=false hides Vaal Grace and enabled=false hides Arc"
+    );
+    Ok(())
+}
+
+#[test]
+fn unloaded_data_falls_back_to_enabled_non_support_gem_names() -> TestResult {
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
+         <Gem nameSpec=\"Cleave\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Disabled Skill\" enabled=\"false\"/>\
+         <Gem nameSpec=\"Brutality Support\" enabled=\"true\"/>\
+         </Skill></SkillSet></Skills></PathOfBuilding>",
+    )?;
+    let view = build_view(
+        &doc,
+        None,
+        None,
+        None,
+        AllocationCounts::default(),
+        false,
+        false,
+    );
+    assert_eq!(view.skills[0].active_skills, vec!["Cleave"]);
+    assert!(view.skills[0].gems[2].is_support);
+    Ok(())
+}

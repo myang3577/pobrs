@@ -38,22 +38,17 @@ describe("add gem form", () => {
 });
 
 describe("add skill group form", () => {
-  it("lists socketable slots including Ring 3 in both PoE 1 and PoE 2", async () => {
+  it("lists socketable slots including weapon swaps and Ring 3", async () => {
     const onAddGroup = vi.fn<() => Promise<boolean>>(async () => true);
-    const { rerender } = render(
-      createElement(AddSkillGroupForm, { canEdit: true, game: "poe2", onAddGroup }),
-    );
+    render(createElement(AddSkillGroupForm, { canEdit: true, onAddGroup }));
 
     const slotSelect = screen.getByLabelText<HTMLSelectElement>("New group slot");
-    const poe2Options = [...slotSelect.options].map((option) => option.value);
-    expect(poe2Options).toContain("Weapon 1 Swap");
-    expect(poe2Options).toContain("Ring 3");
-    expect(poe2Options).not.toContain("Charm 1");
+    const options = [...slotSelect.options].map((option) => option.value);
+    expect(options).toContain("Weapon 1 Swap");
+    expect(options).toContain("Ring 3");
+    expect(options).not.toContain("Charm 1");
+    expect(options).not.toContain("Flask 1");
     fireEvent.change(slotSelect, { target: { value: "Ring 3" } });
-
-    // PoE 1 also supports Ring 3 in socketable slots (matching upstream SkillsTab).
-    rerender(createElement(AddSkillGroupForm, { canEdit: true, game: "poe1", onAddGroup }));
-    expect(slotSelect.value).toBe("Ring 3");
     fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
     await vi.waitFor(() => {
       expect(onAddGroup).toHaveBeenCalledWith(null, "Ring 3");

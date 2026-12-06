@@ -33,7 +33,7 @@ pub use gems::{
 };
 use history::History;
 pub use jewels::is_jewel_text;
-pub use sets::SetKind;
+pub use sets::{SetKind, set_display_title};
 
 use crate::evaluate::active_spec;
 use crate::{

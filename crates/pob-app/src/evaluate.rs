@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
+use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Serialize};
@@ -226,6 +227,20 @@ pub fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
     active_spec_index(doc).and_then(|i| doc.specs.get(i))
 }
 
+fn resolve_eval_tree<'a>(
+    doc: &BuildDocument,
+    bundle: &'a GameBundle,
+) -> Result<&'a PassiveTreeData, AppError> {
+    if doc.game != bundle.game {
+        return Err(AppError::GameMismatch {
+            build: doc.game,
+            bundle: bundle.game,
+        });
+    }
+    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+    Ok(bundle.tree_for_version(spec_version))
+}
+
 /// Calculates a build with the engine of its game.
 ///
 /// # Errors
@@ -236,14 +251,7 @@ pub fn evaluate_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    if doc.game != bundle.game {
-        return Err(AppError::GameMismatch {
-            build: doc.game,
-            bundle: bundle.game,
-        });
-    }
-    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    let tree = bundle.tree_for_version(spec_version);
+    let tree = resolve_eval_tree(doc, bundle)?;
     match doc.game {
         Game::Poe1 => {
             let out = pob_poe1::calc::calculate_build_with_constants(
@@ -278,6 +286,51 @@ pub fn evaluate_build(
                 strings: result.output.strings,
                 warnings: result.warnings,
             })
+        }
+    }
+}
+
+/// Returns the calculated output stat keys that support modifier breakdowns for `game`.
+#[must_use]
+pub const fn supported_breakdown_stats(game: Game) -> &'static [&'static str] {
+    match game {
+        Game::Poe1 => pob_poe1::calc::SUPPORTED_BREAKDOWN_STATS,
+        Game::Poe2 => pob_poe2::calc::SUPPORTED_BREAKDOWN_STATS,
+    }
+}
+
+/// Calculates the modifier breakdown of one `mainOutput` stat for `doc`.
+///
+/// Returns `Ok(None)` when `stat` is unsupported or absent from the calculation output.
+///
+/// # Errors
+///
+/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`, and
+/// [`AppError::Calc`] when the engine rejects the build.
+pub fn stat_breakdown(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    stat: &str,
+) -> Result<Option<StatBreakdown>, AppError> {
+    let tree = resolve_eval_tree(doc, bundle)?;
+    match doc.game {
+        Game::Poe1 => {
+            let data = pob_poe1::calc::Poe1GameData {
+                tree,
+                data: &bundle.data,
+                constants: bundle.constants.as_ref(),
+            };
+            pob_poe1::calc::stat_breakdown(doc, &data, stat)
+                .map_err(|err| AppError::Calc(err.to_string()))
+        }
+        Game::Poe2 => {
+            let data = pob_poe2::calc::Poe2GameData {
+                tree,
+                data: &bundle.data,
+                constants: bundle.constants.as_ref(),
+            };
+            pob_poe2::calc::stat_breakdown(doc, &data, stat)
+                .map_err(|err| AppError::Calc(err.to_string()))
         }
     }
 }

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_app::{
     AllocationCounts, UnifiedCalcOutput, active_spec, gem_is_support, gem_part_count,
-    group_active_skills,
+    group_active_skills, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, TreeSpec};
@@ -20,6 +20,9 @@ use self::item_views::{BuildItemView, all_items};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 use self::set_views::{SetViews, set_views};
 
+pub(crate) mod breakdown;
+#[cfg(test)]
+mod breakdown_tests;
 pub(crate) mod config_views;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
@@ -124,6 +127,8 @@ pub struct BuildView {
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
+    /// Calculated output stat keys that support modifier breakdowns for this game.
+    pub supported_breakdown_stats: Vec<String>,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
     /// Equipped items of the active item set.
@@ -365,6 +370,10 @@ pub(crate) fn build_view(
         non_finite_stats,
         flags,
         strings,
+        supported_breakdown_stats: supported_breakdown_stats(doc.game)
+            .iter()
+            .map(|&stat| stat.to_owned())
+            .collect(),
         skills: skills_view(doc, data),
         items: items_view(doc),
         all_items: all_items(doc),

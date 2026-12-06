@@ -1,7 +1,8 @@
-// Fixtures mirror the JSON that the Rust commands return, including null for Option::None.
-/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary, eslint/sort-keys, unicorn/no-null */
+// Fixtures mirror the JSON that the Rust commands return, including null and field order.
+/* oxlint-disable eslint/sort-keys, unicorn/no-null */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+// Indexes and 1-based set IDs read clearer as literals; short ternaries keep set helpers flat.
+/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary */
 
 // The mock implements the async IpcClient interface without waiting.
 /* oxlint-disable typescript/require-await */
@@ -190,23 +191,42 @@ function reindexSpecs(filtered: readonly NamedSetSummary[]): readonly NamedSetSu
   return reindexed;
 }
 
+function resolveIdPostDelete(
+  filtered: readonly NamedSetSummary[],
+  ids: {
+    readonly currentActive: number;
+    readonly deletedId: number;
+    readonly deletedIndex: number;
+  },
+): number {
+  if (ids.currentActive === ids.deletedId) {
+    return filtered[Math.max(0, ids.deletedIndex - 1)]?.id ?? 1;
+  }
+  if (!filtered.some((set) => set.id === ids.currentActive)) {
+    return filtered[0]?.id ?? 1;
+  }
+  return ids.currentActive;
+}
+
 function resolvePostDelete(
   meta: SetMeta,
   filtered: readonly NamedSetSummary[],
-  ids: { readonly currentActive: number; readonly deletedId: number },
+  ids: {
+    readonly currentActive: number;
+    readonly deletedId: number;
+    readonly deletedIndex: number;
+  },
 ): { readonly nextSets: readonly NamedSetSummary[]; readonly nextActive: number } {
   if (meta.positional) {
     let nextActive = ids.currentActive;
     if (ids.currentActive === ids.deletedId) {
-      nextActive = 1;
+      nextActive = Math.max(1, ids.deletedId - 1);
     } else if (ids.currentActive > ids.deletedId) {
       nextActive = ids.currentActive - 1;
     }
     return { nextActive, nextSets: reindexSpecs(filtered) };
   }
-  const nextActive =
-    ids.currentActive === ids.deletedId ? (filtered[0]?.id ?? 1) : ids.currentActive;
-  return { nextActive, nextSets: filtered };
+  return { nextActive: resolveIdPostDelete(filtered, ids), nextSets: filtered };
 }
 
 function deleteSet(build: BuildView, kind: SetKind, setId: number): BuildView {
@@ -216,11 +236,16 @@ function deleteSet(build: BuildView, kind: SetKind, setId: number): BuildView {
   if (sets.length <= 1) {
     throw new Error(`cannot delete the last ${meta.label}`);
   }
+  const deletedIndex = sets.findIndex((set) => set.id === setId);
   const filtered = sets.filter((set) => set.id !== setId);
   return withUpdatedSet(
     build,
     kind,
-    resolvePostDelete(meta, filtered, { currentActive: build[meta.activeKey], deletedId: setId }),
+    resolvePostDelete(meta, filtered, {
+      currentActive: build[meta.activeKey],
+      deletedId: setId,
+      deletedIndex,
+    }),
   );
 }
 

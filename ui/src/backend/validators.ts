@@ -295,3 +295,4 @@ export {
   parseNodeDiffPreview,
   parseOptionalTreeGraphView,
 } from "./tree-validators";
+export { parseOptionalStatBreakdown } from "./validator-primitives";

@@ -47,6 +47,30 @@ type StatMap = Readonly<Record<string, number | null>>;
 /** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
 type NonFiniteKind = "-inf" | "inf" | "nan";
 
+/** Kind of numeric modifier in a stat breakdown, matching Rust `ModType`. */
+type BreakdownModType = "BASE" | "FLAG" | "INC" | "LIST" | "MAX" | "MIN" | "MORE" | "OVERRIDE";
+
+/** One evaluated modifier contributor or inherent base value in a stat breakdown. */
+interface BreakdownEntry {
+  readonly mod_name: string;
+  readonly mod_type: BreakdownModType;
+  readonly value: number;
+  readonly source: string;
+  readonly primary: boolean;
+}
+
+/** Modifier contributors and calculated totals for one output stat. */
+interface StatBreakdown {
+  readonly stat_key: string;
+  readonly final_value: number;
+  readonly base_total: number;
+  readonly inc_total: number;
+  readonly more_mult: number;
+  readonly post_scaling_total: number;
+  readonly override_value: number | null;
+  readonly entries: readonly BreakdownEntry[];
+}
+
 interface GemView {
   readonly name_spec: string;
   readonly level: number | null;
@@ -213,6 +237,8 @@ interface BuildView {
   readonly non_finite_stats: Readonly<Record<string, NonFiniteKind>>;
   readonly flags: Readonly<Record<string, boolean>>;
   readonly strings: Readonly<Record<string, string>>;
+  /** Calculated output stat keys that support modifier breakdowns for this game. */
+  readonly supported_breakdown_stats: readonly string[];
   readonly skills: readonly SkillGroupView[];
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
@@ -387,6 +413,8 @@ interface IpcClient {
   importBuild: (input: string) => Promise<BuildImportSummary>;
   loadGameData: (game: Game, dir: string) => Promise<AppStatus>;
   getBuildView: () => Promise<BuildView | undefined>;
+  /** Modifier breakdown for one calculated output stat, or `undefined` when unavailable. */
+  getStatBreakdown: (stat: string) => Promise<StatBreakdown | undefined>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
   /** The visible base items of the game, sorted by type, required level, and name. */
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
@@ -473,6 +501,8 @@ export type {
   AllocationCounts,
   AppStatus,
   BaseItemOption,
+  BreakdownEntry,
+  BreakdownModType,
   BuildImportSummary,
   BuildItemView,
   BuildSummary,
@@ -501,6 +531,7 @@ export type {
   SetCharacterChoicesInput,
   SetKind,
   SkillGroupView,
+  StatBreakdown,
   StatDelta,
   StatMap,
   TreeArcView,

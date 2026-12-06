@@ -11,6 +11,7 @@ import type { BuildView } from "../../backend/types";
 import { DeltaBadge } from "../../stats/DeltaBadge";
 import type { JSX } from "react";
 import { SortHeader } from "./SortHeader";
+import type { StatSelection } from "../../stats/StatRows";
 import { useState } from "react";
 
 const COLUMNS: readonly { key: SortKey; label: string }[] = [
@@ -19,14 +20,43 @@ const COLUMNS: readonly { key: SortKey; label: string }[] = [
   { key: "value", label: "Value" },
 ];
 
-/** Searchable, sortable table of every calculated stat, flag, and string. */
-function StatInspector({
-  build,
-  baseline,
-}: {
+interface StatInspectorProps {
   readonly build: BuildView | undefined;
   readonly baseline?: BaselineStats | undefined;
-}): JSX.Element {
+  readonly selection?: StatSelection | undefined;
+}
+
+function flagAttr(active: boolean): "true" | undefined {
+  if (active) {
+    return "true";
+  }
+  return undefined;
+}
+
+function renderNameCell(
+  name: string,
+  selectable: boolean,
+  selection: StatSelection | undefined,
+): JSX.Element | string {
+  if (!selectable || selection === undefined) {
+    return name;
+  }
+  return (
+    <button
+      type="button"
+      className="stat-select-btn"
+      aria-pressed={selection.selectedStat === name}
+      onClick={() => {
+        selection.onSelectStat(name);
+      }}
+    >
+      {name}
+    </button>
+  );
+}
+
+/** Searchable, sortable table of every calculated stat, flag, and string. */
+function StatInspector({ build, baseline, selection }: StatInspectorProps): JSX.Element {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortState>({ descending: false, key: "name" });
   const [changedOnly, setChangedOnly] = useState(false);
@@ -84,14 +114,27 @@ function StatInspector({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.type}:${row.name}`}>
-              <td>{row.name}</td>
-              <td>{row.type}</td>
-              <td>{row.value}</td>
-              {comparing && <td>{row.delta !== undefined && <DeltaBadge delta={row.delta} />}</td>}
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const selectable =
+              row.type === "number" &&
+              selection !== undefined &&
+              selection.selectableStats.has(row.name);
+            const selected = selectable && selection.selectedStat === row.name;
+            return (
+              <tr
+                key={`${row.type}:${row.name}`}
+                data-selectable={flagAttr(selectable)}
+                data-selected={flagAttr(selected)}
+              >
+                <td>{renderNameCell(row.name, selectable, selection)}</td>
+                <td>{row.type}</td>
+                <td>{row.value}</td>
+                {comparing && (
+                  <td>{row.delta !== undefined && <DeltaBadge delta={row.delta} />}</td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </section>

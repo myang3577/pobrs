@@ -36,19 +36,9 @@ pub struct SetViews {
 }
 
 fn summary(id: u32, title: Option<&str>, kind: &str) -> NamedSetSummary {
-    let title = title.map(str::trim).filter(|title| !title.is_empty());
     NamedSetSummary {
         id,
-        title: title.map_or_else(
-            || {
-                if id == 1 {
-                    "Default".to_owned()
-                } else {
-                    format!("{kind} {id}")
-                }
-            },
-            str::to_owned,
-        ),
+        title: pob_app::set_display_title(title, id, kind),
     }
 }
 

@@ -9,6 +9,7 @@ import type { BaselineStats } from "../../stats/stat-delta";
 import type { CalcCard } from "./calc-cards";
 import type { JSX } from "react";
 import { StatRows } from "../../stats/StatRows";
+import type { StatSelection } from "../../stats/StatRows";
 import { visibleRows } from "../../stats/stat-row";
 
 interface CalcCardViewProps {
@@ -16,10 +17,11 @@ interface CalcCardViewProps {
   readonly game: Game;
   readonly stats: StatMap;
   readonly baseline?: BaselineStats | undefined;
+  readonly selection?: StatSelection | undefined;
 }
 
 /** One card. A section that has no values for the build stays hidden. */
-function CalcCardView({ card, game, stats, baseline }: CalcCardViewProps): JSX.Element {
+function CalcCardView({ card, game, stats, baseline, selection }: CalcCardViewProps): JSX.Element {
   const sections = card.sections
     .map((section) => ({ ...section, rows: visibleRows(section.rows, game, stats) }))
     .filter(({ rows }) => rows.length > 0);
@@ -30,7 +32,7 @@ function CalcCardView({ card, game, stats, baseline }: CalcCardViewProps): JSX.E
       {sections.map(({ rows, title }) => (
         <section key={title} aria-label={`${card.title}: ${title}`}>
           <h4>{title}</h4>
-          <StatRows rows={rows} stats={stats} baseline={baseline} />
+          <StatRows rows={rows} stats={stats} baseline={baseline} selection={selection} />
         </section>
       ))}
     </section>
