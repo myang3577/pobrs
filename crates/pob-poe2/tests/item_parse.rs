@@ -264,3 +264,48 @@ fn does_not_join_a_line_that_parses_alone() {
     let item = rare("+10% to Fire Resistance\n+5% to Cold Resistance");
     assert_eq!(item.explicit_lines.len(), 2);
 }
+
+fn lines(lines: &[pob_poe2::item::ModLine]) -> Vec<&str> {
+    lines.iter().map(|line| line.line.as_str()).collect()
+}
+
+#[test]
+fn implicit_count_before_separator_is_not_a_mod() {
+    let item = parse_item(
+        "Rarity: Rare\nIron Beads\nGold Amulet\nItem Level: 60\n@IMPL_COUNT@: 1\n--------\n\
+         +12 to Dexterity\n--------\n+30 to maximum Life\n--------\nFlavour.\n",
+    );
+    assert_eq!(lines(&item.implicit_lines), ["+12 to Dexterity"]);
+    assert_eq!(lines(&item.explicit_lines), ["+30 to maximum Life"]);
+}
+
+#[test]
+fn keeps_unparsed_lines_in_first_section_after_implicit_count() {
+    let item = parse_item(
+        "Rarity: Rare\nIron Beads\nGold Amulet\nItem Level: 60\n@IMPL_COUNT@: 0\n--------\n\
+         +30 to maximum Life\nSome unsupported modifier text\n--------\nFlavour.\n",
+    );
+    assert_eq!(
+        lines(&item.explicit_lines),
+        ["+30 to maximum Life", "Some unsupported modifier text"]
+    );
+}
+
+#[test]
+fn drops_flavour_after_explicit_mods_without_separator_before_them() {
+    let item = parse_item(
+        "Rarity: Rare\nIron Beads\nGold Amulet\nItem Level: 60\n@IMPL_COUNT@: 0\n\
+         +75 to maximum Life\n--------\n\"Flavour line\"",
+    );
+    assert_eq!(lines(&item.explicit_lines), ["+75 to maximum Life"]);
+}
+
+#[test]
+fn unidentified_line_is_not_a_mod() {
+    let item = parse_item(
+        "Item Class: Rings\nRarity: Rare\nIron Ring\n--------\nItem Level: 80\n--------\n\
+         Unidentified\n",
+    );
+    assert_eq!(item.base_name.as_deref(), Some("Iron Ring"));
+    assert!(item.implicit_lines.is_empty() && item.explicit_lines.is_empty());
+}

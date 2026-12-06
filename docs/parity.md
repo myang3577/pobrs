@@ -169,3 +169,20 @@ Findings:
   Upstream builds the uniques of these files in code, for example Watcher's Eye, Forbidden Flame and
   Forbidden Flesh, and Impossible Escape. The unique browser does not list them. A unique whose base
   item is not in the data bundle is skipped, like upstream `Main.lua` does.
+
+## Item Parser Divergences
+
+Both item parsers differ from upstream `Item.lua` in these ways. The differences let the item
+crafting editor write in-game text that reads back the same way.
+
+- **`Implicits: N` spec**: It is never stored as a modifier line. Upstream stores it as an
+  unparsed modifier line when the parser has already found implicit or explicit lines.
+- **First separator after `Implicits: N`**: The spec enters the explicit stage. Upstream moves to
+  the done stage at the next `--------`. `pobrs` keeps the explicit stage for that first section,
+  so unparsed modifier lines after `Implicits: N` / `--------` stay explicit lines. The next
+  separator after a section with explicit lines ends the item, as in upstream.
+- **`Unidentified`**: It is an item state line, not a modifier line. Upstream keeps it as an
+  unparsed modifier line in the implicit or explicit stage.
+- **Advanced copy headers**: The editor writes `{ Modifier }` before a new modifier that would
+  otherwise follow a `{ ... }` group. This header sets no flags or tags, so the new line does not
+  get the crafted, fractured, implicit, or tag values of the group above it.

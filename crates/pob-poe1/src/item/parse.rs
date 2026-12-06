@@ -225,7 +225,8 @@ impl<'a> Parser<'a> {
             "Split" => self.item.split = true,
             "Mirrored" => self.item.mirrored = true,
             "Corrupted" => self.item.corrupted = true,
-            "Requirements:" => {}
+            // `Unidentified` is an item state line, not modifier text.
+            "Requirements:" | "Unidentified" => {}
             _ if line.contains("Foil Unique") => self.item.foil_type = Some(foil_type(line)),
             _ => {
                 if let Some(influence) = ItemInfluence::from_item_line(line) {

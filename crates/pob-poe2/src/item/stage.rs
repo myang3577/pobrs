@@ -86,7 +86,7 @@ impl StageTracker {
     pub(super) const fn on_parsed_line(&mut self) {
         self.stage = match self.stage {
             Stage::FindImplicit => Stage::Implicit,
-            Stage::FindExplicit => {
+            Stage::FindExplicit | Stage::Explicit => {
                 self.found_explicit = true;
                 Stage::Explicit
             }
