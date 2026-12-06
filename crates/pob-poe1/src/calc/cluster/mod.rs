@@ -6,8 +6,11 @@
 mod anoints;
 mod data;
 mod graph;
+mod layout;
+mod small_passives;
 mod sockets;
 
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::TreeSpec;
@@ -17,7 +20,10 @@ use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 pub(super) use self::anoints::granted_nodes;
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
-pub(super) use self::graph::{SubgraphLinks, subgraph_links};
+pub use self::graph::SubgraphLinks;
+pub(super) use self::graph::subgraph_links;
+pub use self::layout::{ClusterNode, ClusterSubgraphs, cluster_subgraphs};
+pub use self::sockets::is_child_expansion_socket;
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
 use super::gear::{SlotItem, active_item_lines};
 use crate::item::ParsedItem;
@@ -25,6 +31,7 @@ use crate::item::ParsedItem;
 #[derive(Debug, Clone, Copy)]
 struct ClusterLayout {
     size_index: u32,
+    total_indices: u32,
     small_indices: &'static [u32],
     notable_indices: &'static [u32],
     socket_indices: &'static [u32],
@@ -32,6 +39,7 @@ struct ClusterLayout {
 
 const SMALL_LAYOUT: ClusterLayout = ClusterLayout {
     size_index: 0,
+    total_indices: 6,
     small_indices: &[0, 4, 2],
     notable_indices: &[4],
     socket_indices: &[4],
@@ -39,6 +47,7 @@ const SMALL_LAYOUT: ClusterLayout = ClusterLayout {
 
 const MEDIUM_LAYOUT: ClusterLayout = ClusterLayout {
     size_index: 1,
+    total_indices: 12,
     small_indices: &[0, 6, 8, 4, 10, 2],
     notable_indices: &[6, 10, 2, 0],
     socket_indices: &[6],
@@ -46,10 +55,17 @@ const MEDIUM_LAYOUT: ClusterLayout = ClusterLayout {
 
 const LARGE_LAYOUT: ClusterLayout = ClusterLayout {
     size_index: 2,
+    total_indices: 12,
     small_indices: &[0, 4, 6, 8, 10, 2, 7, 5, 9, 3, 11, 1],
     notable_indices: &[6, 4, 8, 10, 2],
     socket_indices: &[4, 8, 6],
 };
+
+const CLUSTER_BASES: &[(&str, &ClusterLayout)] = &[
+    ("Small Cluster Jewel", &SMALL_LAYOUT),
+    ("Medium Cluster Jewel", &MEDIUM_LAYOUT),
+    ("Large Cluster Jewel", &LARGE_LAYOUT),
+];
 
 #[derive(Debug)]
 struct ClusterSpec {
@@ -80,6 +96,14 @@ impl ClusterSpec {
             added_mods: Vec::new(),
         }
     }
+
+    fn small_scale(&self) -> f64 {
+        (1.0 + self.inc_effect / 100.0).max(0.0)
+    }
+
+    fn small_lines(&self) -> impl Iterator<Item = &String> {
+        self.small_stats.iter().chain(&self.added_mods)
+    }
 }
 
 /// Returns `true` when `item` is a Small, Medium, or Large Cluster Jewel.
@@ -97,12 +121,10 @@ pub(in crate::calc) fn is_descriptor_line(raw: &str) -> bool {
 }
 
 fn layout_for_item(item: &ParsedItem) -> Option<&'static ClusterLayout> {
-    match item.base_name.as_deref()? {
-        "Small Cluster Jewel" => Some(&SMALL_LAYOUT),
-        "Medium Cluster Jewel" => Some(&MEDIUM_LAYOUT),
-        "Large Cluster Jewel" => Some(&LARGE_LAYOUT),
-        _ => None,
-    }
+    let base = item.base_name.as_deref()?;
+    CLUSTER_BASES
+        .iter()
+        .find_map(|&(name, layout)| (base == name).then_some(layout))
 }
 
 fn parse_prefix_u32(lower: &str, prefix: &str, suffixes: &[&str]) -> Option<u32> {
@@ -189,12 +211,6 @@ fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec) -> bool {
         return true;
     }
     false
-}
-
-/// Returns `true` for a tree socket that sits inside a cluster jewel (a medium or small
-/// expansion socket). Upstream builds no radius node list for these sockets.
-pub(super) fn is_child_expansion_socket(socket_id: u32) -> bool {
-    expansion_socket(socket_id).is_some_and(|socket| socket.parent != 0)
 }
 
 pub(super) fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
@@ -404,9 +420,8 @@ fn apply_subgraph(
         &placed.notable_indices,
     );
 
-    let small_scale = (1.0 + cluster.inc_effect / 100.0).max(0.0);
-    let mut small_lines = cluster.small_stats.clone();
-    small_lines.extend(cluster.added_mods.iter().cloned());
+    let small_scale = cluster.small_scale();
+    let small_lines: Vec<_> = cluster.small_lines().cloned().collect();
     for node_idx in &placed.small_indices {
         let node_id = subgraph_id | node_idx;
         if ctx.alloc_nodes.contains(&node_id) {
@@ -427,14 +442,22 @@ fn apply_subgraph(
 }
 
 /// The cluster jewels in the sockets, by socket node id.
-fn cluster_specs(entries: &[(SlotItem, ParsedItem, Vec<Mod>)]) -> HashMap<u32, ClusterSpec> {
+fn cluster_specs(
+    entries: impl IntoIterator<Item = (impl AsRef<str>, impl Borrow<ParsedItem>)>,
+) -> HashMap<u32, ClusterSpec> {
     entries
-        .iter()
-        .filter_map(|(slot, parsed, _)| {
-            let socket_id = slot.slot.strip_prefix("Jewel ")?.parse().ok()?;
-            Some((socket_id, parse_cluster_spec(parsed)?))
+        .into_iter()
+        .filter_map(|(slot, parsed)| {
+            let socket_id = slot.as_ref().strip_prefix("Jewel ")?.parse().ok()?;
+            Some((socket_id, parse_cluster_spec(parsed.borrow())?))
         })
         .collect()
+}
+
+fn equipped_cluster_specs(
+    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) -> HashMap<u32, ClusterSpec> {
+    cluster_specs(entries.iter().map(|(slot, parsed, _)| (&slot.slot, parsed)))
 }
 
 /// Applies cluster jewel subgraph nodes (`node_id >= 65536`) and item anoints
@@ -449,7 +472,7 @@ pub(super) fn apply(
     let alloc_nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
     let nodes = index_tree_nodes(tree);
 
-    let clusters = cluster_specs(entries);
+    let clusters = equipped_cluster_specs(entries);
     if !clusters.is_empty() {
         let ctx = SubgraphCtx {
             alloc_nodes: &alloc_nodes,

@@ -5,14 +5,14 @@ use std::collections::{BTreeMap, HashMap};
 use pob_core::mod_db::Mod;
 
 use super::sockets::{ExpansionSocket, expansion_socket};
-use super::{ClusterSpec, cluster_specs, place, subgraph_ids};
+use super::{ClusterSpec, Placement, equipped_cluster_specs, place, subgraph_ids};
 use crate::calc::gear::SlotItem;
 use crate::item::ParsedItem;
 
 /// Neighbours of each subgraph node and of the socket that holds each cluster jewel.
-pub(in crate::calc) type SubgraphLinks = HashMap<u32, Vec<u32>>;
+pub type SubgraphLinks = HashMap<u32, Vec<u32>>;
 
-fn link(links: &mut SubgraphLinks, a: u32, b: u32) {
+pub(super) fn link(links: &mut SubgraphLinks, a: u32, b: u32) {
     links.entry(a).or_default().push(b);
     links.entry(b).or_default().push(a);
 }
@@ -21,7 +21,7 @@ fn link(links: &mut SubgraphLinks, a: u32, b: u32) {
 pub(in crate::calc) fn subgraph_links(
     entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
 ) -> SubgraphLinks {
-    let clusters = cluster_specs(entries);
+    let clusters = equipped_cluster_specs(entries);
     let mut links = SubgraphLinks::new();
     for &socket_id in clusters.keys() {
         if let Some(exp) = expansion_socket(socket_id)
@@ -49,6 +49,29 @@ fn link_subgraph(
         return;
     }
     let placed = place(cluster, socket_id);
+    link_placement(
+        links,
+        socket_id,
+        subgraph_id,
+        cluster.layout.size_index,
+        &placed,
+    );
+    for child in placed.sockets.iter().filter_map(|(_, child)| *child) {
+        link_subgraph(clusters, links, child.id, child, id_with_exp);
+    }
+}
+
+pub(super) fn socket_node_id(subgraph_id: u32, index: u32, socket: Option<ExpansionSocket>) -> u32 {
+    socket.map_or(subgraph_id | index, |socket| socket.id)
+}
+
+pub(super) fn link_placement(
+    links: &mut SubgraphLinks,
+    socket_id: u32,
+    subgraph_id: u32,
+    size_index: u32,
+    placed: &Placement,
+) {
     // The ring order is the order of the template indices.
     let mut ring: BTreeMap<u32, u32> = placed
         .notable_indices
@@ -57,7 +80,7 @@ fn link_subgraph(
         .map(|&idx| (idx, subgraph_id | idx))
         .collect();
     for &(idx, child) in &placed.sockets {
-        ring.insert(idx, child.map_or(subgraph_id | idx, |child| child.id));
+        ring.insert(idx, socket_node_id(subgraph_id, idx, child));
     }
     let ids: Vec<u32> = ring.values().copied().collect();
     for pair in ids.windows(2) {
@@ -66,15 +89,12 @@ fn link_subgraph(
     // Only the small cluster is a chain. The others close the ring.
     if let (Some(&first), Some(&last)) = (ids.first(), ids.last())
         && first != last
-        && cluster.layout.size_index != 0
+        && size_index != 0
     {
         link(links, first, last);
     }
     if let Some(&entrance) = ring.get(&0) {
         link(links, entrance, socket_id);
-    }
-    for child in placed.sockets.iter().filter_map(|(_, child)| *child) {
-        link_subgraph(clusters, links, child.id, child, id_with_exp);
     }
 }
 

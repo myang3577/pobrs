@@ -265,6 +265,23 @@ impl PassiveTreeData {
     /// not walk through non-root [`NodeKind::ClassStart`] nodes.
     #[must_use]
     pub fn validate_allocated_from_roots(&self, roots: &[u32], allocated: &[u32]) -> Vec<u32> {
+        self.validate_allocated_from_roots_with(roots, allocated, |_| &[])
+    }
+
+    /// Returns the sorted ids of allocated nodes connected to a root through tree or extra edges.
+    ///
+    /// The roots must be tree nodes. Extra neighbors can include ids absent from the tree, and
+    /// traversal follows extra edges through those ids when they are allocated.
+    #[must_use]
+    pub fn validate_allocated_from_roots_with<'a, F>(
+        &self,
+        roots: &[u32],
+        allocated: &[u32],
+        extra_neighbors: F,
+    ) -> Vec<u32>
+    where
+        F: Fn(u32) -> &'a [u32],
+    {
         let allocated_set: HashSet<u32> = allocated.iter().copied().collect();
         let root_set: HashSet<u32> = roots
             .iter()
@@ -277,16 +294,14 @@ impl PassiveTreeData {
         let mut visited: HashSet<u32> = root_set.clone();
         let mut queue: VecDeque<u32> = root_set.iter().copied().collect();
         while let Some(current) = queue.pop_front() {
-            let Some(current_node) = self.node(current) else {
-                continue;
-            };
-            if current_node.kind == NodeKind::Mastery {
-                continue;
-            }
-            if current_node.kind == NodeKind::ClassStart && !root_set.contains(&current) {
+            let kind = self.node(current).map(|node| node.kind);
+            if kind == Some(NodeKind::Mastery)
+                || (kind == Some(NodeKind::ClassStart) && !root_set.contains(&current))
+            {
                 continue;
             }
-            for next in self.neighbors(current) {
+            let neighbors = self.neighbors(current).into_iter();
+            for next in neighbors.chain(extra_neighbors(current).iter().copied()) {
                 if allocated_set.contains(&next) && visited.insert(next) {
                     queue.push_back(next);
                 }
