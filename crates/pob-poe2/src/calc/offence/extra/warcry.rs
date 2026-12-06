@@ -376,10 +376,7 @@ pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
     if !db.flag(&["WarcryDamageAppliesToSkill"], cfg) {
         return;
     }
-    let stacks = env
-        .config
-        .number("conditionCorruptingCryStages")
-        .unwrap_or(10.0);
+    let stacks = corrupting_cry_stages(env.config.number("conditionCorruptingCryStages"));
     db.state
         .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
     let warcry_cfg = EvalConfig {
@@ -399,9 +396,15 @@ pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
     }
 }
 
+/// Corrupted Cry stages from the `conditionCorruptingCryStages` config. It is a `count` input,
+/// so 0 also uses the placeholder 10 (`ConfigTab.lua:1184-1188`).
+fn corrupting_cry_stages(config: Option<f64>) -> f64 {
+    config.filter(|&stages| stages != 0.0).unwrap_or(10.0)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ActiveCry, ExertedAttacks, InfernalCry, WarcryTiming};
+    use super::{ActiveCry, ExertedAttacks, InfernalCry, WarcryTiming, corrupting_cry_stages};
     use pob_core::mod_db::{ModFlags, ModValue};
 
     fn timing() -> WarcryTiming {
@@ -420,6 +423,13 @@ mod tests {
             empowered_count: 2.0,
             extra_fire_percent: 40.0,
         }
+    }
+
+    #[test]
+    fn corrupting_cry_stages_use_the_placeholder_when_unset_or_zero() {
+        assert_eq!(corrupting_cry_stages(None), 10.0);
+        assert_eq!(corrupting_cry_stages(Some(0.0)), 10.0);
+        assert_eq!(corrupting_cry_stages(Some(4.0)), 4.0);
     }
 
     #[test]

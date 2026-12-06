@@ -4,13 +4,14 @@
 //! data.
 
 mod items;
+mod minions;
 mod runes;
 mod skills;
 mod timeless;
 mod timeless_lut;
 mod uniques;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -18,6 +19,7 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
+pub use minions::MinionDef;
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
@@ -34,6 +36,8 @@ struct RawGameDataBundle {
     bases: Vec<BaseItemDef>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
+    #[serde(default)]
+    minions: BTreeMap<String, MinionDef>,
     #[serde(default)]
     runes: Vec<RuneDef>,
     #[serde(default)]
@@ -58,6 +62,9 @@ pub struct GameDataBundle {
     pub gems: Vec<GemDef>,
     /// All granted effects.
     pub skills: Vec<SkillDef>,
+    /// Minion types by upstream id. Empty when the bundle has no minion data.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub minions: BTreeMap<String, MinionDef>,
     /// Runes and soul cores with their modifier lines. Empty when the bundle has no rune data.
     #[serde(default)]
     pub runes: Vec<RuneDef>,
@@ -149,6 +156,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             bases: raw.bases,
             gems: raw.gems,
             skills: raw.skills,
+            minions: raw.minions,
             runes: raw.runes,
             uniques: raw.uniques,
             legion: raw.legion,

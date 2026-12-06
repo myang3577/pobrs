@@ -5,6 +5,7 @@ mod ailment_chances;
 mod area;
 mod buildup;
 mod hit_time;
+mod minion;
 mod projectiles;
 mod skill_dot;
 mod speed_conversions;
@@ -12,7 +13,10 @@ mod spell_hit;
 mod warcry;
 mod weapon;
 
-pub(super) use hit_time::{HitTimingInput, apply_channel_hit_time, hit_rate, hit_timing};
+pub(super) use hit_time::{
+    HitTiming, HitTimingInput, apply_channel_hit_time, hit_rate, hit_timing,
+};
+pub(super) use minion::minion_actor;
 pub(super) use skill_dot::{SkillDot, generic_skill_dot};
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,

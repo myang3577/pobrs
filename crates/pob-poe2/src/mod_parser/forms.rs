@@ -1,7 +1,53 @@
 //! Modifier forms: the leading wording that fixes the value and the mod type (`formList`
-//! upstream).
+//! upstream), and the leading wording that gives the modifier to minions or allies.
 
-use pob_core::mod_db::KeywordFlags;
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, ModValue};
+
+use super::{ParseResult, build_mods};
+use crate::calc::skill_type_id;
+
+/// Wraps the modifiers of a `Minions have ...` or `Companions have ...` line in `MinionModifier`
+/// lists (`ModParser.lua:1232-1233`, `1278-1279`, and `7031-7042`), and the modifiers of an
+/// `Allies in your Presence have ...` line in `ExtraAura` lists that only affect allies
+/// (`ModParser.lua:1419-1420` and `7020-7030`). The inner modifier is stored as JSON text.
+pub(super) fn parse_minion_prefix(lower: &str) -> Option<ParseResult> {
+    let (rest, list, tag) = if let Some(rest) = lower.strip_prefix("allies in your presence ") {
+        (rest, "ExtraAura", None)
+    } else if let Some(rest) = lower.strip_prefix("minions ") {
+        (rest, "MinionModifier", None)
+    } else {
+        let companion = ModTag::SkillType {
+            skill_type: skill_type_id("CreatesCompanion"),
+            neg: false,
+        };
+        (
+            lower.strip_prefix("companions ")?,
+            "MinionModifier",
+            Some(companion),
+        )
+    };
+    let rest = ["have ", "has ", "deal ", "take ", "cause ", "gain "]
+        .iter()
+        .find_map(|verb| rest.strip_prefix(verb))
+        .unwrap_or(rest);
+    let mut result = build_mods(parse_form(rest)?);
+    if result.mods.is_empty() {
+        return None;
+    }
+    for m in &mut result.mods {
+        let json = ModValue::Text(serde_json::to_string(m).ok()?);
+        let mut entry = BTreeMap::from([("mod".to_owned(), json)]);
+        if list == "ExtraAura" {
+            entry.insert("onlyAllies".to_owned(), ModValue::Bool(true));
+        }
+        let mut outer = Mod::new(list, ModType::List, ModValue::ListEntry(entry));
+        outer.tags.extend(tag.clone());
+        *m = outer;
+    }
+    Some(result)
+}
 
 /// Damage types of added-damage lines.
 const DAMAGE_TYPES: &[(&str, &str)] = &[

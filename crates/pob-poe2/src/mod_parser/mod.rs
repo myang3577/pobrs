@@ -27,7 +27,7 @@ use pob_core::mod_db::{
 use ailment_and_charge_names::{AILMENT_NAMES, FLASK_CHARGE_NAMES};
 pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
-use forms::{Form, Parsed, parse_form};
+use forms::{Form, Parsed, parse_form, parse_minion_prefix};
 use gem_level::parse_gem_level_line;
 pub(crate) use gem_level::with_gem_types;
 use scan::{scan, scan_tables, squash};
@@ -135,6 +135,9 @@ fn parse_uncached(line: &str) -> ParseResult {
         return result;
     }
     if let Some(result) = parse_scoped_prefix(&lower) {
+        return result;
+    }
+    if let Some(result) = parse_minion_prefix(&lower) {
         return result;
     }
     let Some(parsed) = parse_form(&lower) else {

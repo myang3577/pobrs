@@ -20,6 +20,15 @@ pub(super) struct PoolInfo {
     pub eternal_life: bool,
     /// Life loss that is taken over time instead. `None` when the character prevents none.
     pub life_loss: Option<LifeLossRule>,
+    /// Companions that take a part of each hit before the player.
+    pub companion: AllyPool,
+}
+
+/// Ally that takes `percent` of each hit before the player until it loses `life`.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct AllyPool {
+    pub life: f64,
+    pub percent: f64,
 }
 
 pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
@@ -59,6 +68,10 @@ pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
         chaos_double,
         eternal_life: env.db.flag(&["EternalLife"], &c),
         life_loss: LifeLossRule::from_output(env, out),
+        companion: AllyPool {
+            life: number(out, "TotalCompanionLife"),
+            percent: number(out, "CompanionAllyDamageMitigation") / 100.0,
+        },
     }
 }
 

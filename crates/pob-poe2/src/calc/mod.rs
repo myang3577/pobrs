@@ -96,6 +96,7 @@ fn calculate(
     config::calculate_charges(&mut env, &mut out, false);
     defence::calculate(&mut env, doc, data, constants, &mut out);
     config::calculate_charges(&mut env, &mut out, true);
+    skill::minions::add_companion_life(&mut env, doc, data, constants);
     ehp::calculate_recovery(&env, &mut out);
     ehp::calculate_reservations(&env, &mut out);
     ehp::calculate_life_recoverable(&env, &mut out);

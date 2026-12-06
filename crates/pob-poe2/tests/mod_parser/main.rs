@@ -9,6 +9,7 @@ mod distance_ramp_wordings;
 mod flask_charge_wordings;
 mod gem_level_and_totem_wordings;
 mod leech_wordings;
+mod minion_and_ally_wordings;
 mod reservation_wordings;
 mod warcry_and_distance_wordings;
 

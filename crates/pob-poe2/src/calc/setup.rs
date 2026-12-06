@@ -52,7 +52,7 @@ pub(super) struct GemRequirement {
 }
 
 /// The state that the calculation steps share.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(super) struct Env {
     /// Player modifiers.
     pub db: ModDB<'static>,
@@ -91,9 +91,9 @@ pub(super) struct Env {
     /// merges them (`CalcPerform.lua:1450`).
     pub loot_rarity_inc: f64,
     /// `data.misc` constants. Empty when the caller gave no constants.
-    misc: BTreeMap<String, f64>,
+    pub(super) misc: BTreeMap<String, f64>,
     /// `data.gameConstants` constants. Empty when the caller gave no constants.
-    game_constants: BTreeMap<String, f64>,
+    pub(super) game_constants: BTreeMap<String, f64>,
 }
 
 impl Env {

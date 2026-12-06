@@ -11,4 +11,5 @@ pub(crate) mod reservation;
 pub(crate) mod skill_base_mods;
 pub(crate) mod speed_and_cost_conversions;
 pub(crate) mod stat_maps;
+pub(crate) mod support_granted_minions;
 pub(crate) mod triggered_skills_and_status;

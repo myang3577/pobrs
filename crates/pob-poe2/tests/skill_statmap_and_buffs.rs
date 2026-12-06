@@ -129,6 +129,7 @@ fn make_skill(
         base_mods: Vec::new(),
         plus_version_of: None,
         part_count: 0,
+        minion_list: Vec::new(),
     }
 }
 

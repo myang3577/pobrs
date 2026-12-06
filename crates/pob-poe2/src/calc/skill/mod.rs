@@ -3,6 +3,7 @@
 
 mod forms;
 mod legacy_groups;
+pub(super) mod minions;
 pub(super) mod presence;
 mod scalar;
 mod stats;
@@ -166,6 +167,10 @@ pub(super) struct SkillSetup {
     pub gem_corrupted: bool,
     /// Indexes into `mods` and the `scalar` stat map name that scales each value.
     pub scaled_mods: Vec<(usize, String)>,
+    /// Modifiers that `MinionModifier` stats give to the minions of the skill.
+    pub minion_mods: Vec<Mod>,
+    /// `data` keys whose value a `Multiplier` tag scales, with the multiplier name.
+    pub scaled_data: Vec<(String, String)>,
 }
 
 /// One converted modifier tagged with a `GlobalEffect`.

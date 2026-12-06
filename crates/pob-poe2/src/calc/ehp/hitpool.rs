@@ -303,11 +303,17 @@ fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
         sum(env, "takenFromRadianceSentinelBeforeYou"),
     );
     let from_deflected = sum(env, "TakenFromCompanionBeforeYouFromDeflected");
-    out.set(
-        "CompanionAllyDamageMitigation",
-        sum(env, "TakenFromCompanionBeforeYou")
-            + from_deflected * out.number("DeflectChance").unwrap_or(0.0) / 100.0,
-    );
+    let companion = sum(env, "TakenFromCompanionBeforeYou")
+        + from_deflected * out.number("DeflectChance").unwrap_or(0.0) / 100.0;
+    out.set("CompanionAllyDamageMitigation", companion);
+    if companion != 0.0 {
+        let life = env
+            .db
+            .override_val(&["TotalCompanionLife"], &cfg())
+            .and_then(|v| v.as_number())
+            .unwrap_or_else(|| sum(env, "TotalCompanionLife"));
+        out.set("TotalCompanionLife", life);
+    }
     let soul_link = sum(env, "TakenFromParentESBeforeYou");
     out.set(
         "SoulLinkMitigation",
@@ -346,15 +352,25 @@ fn add_hit_pool_buffers(
     if guard_rate > 0.0 {
         let guard_absorb =
             number(out, "sharedGuardAbsorb") + number(out, &format!("{name}GuardAbsorb"));
-        if guard_rate >= PERCENT_CAP {
-            hit_pool += guard_absorb;
-        } else {
-            let frac = guard_rate / 100.0;
-            let protected = guard_absorb / frac * (1.0 - frac);
-            hit_pool = (hit_pool - protected).max(0.0) + hit_pool.min(protected) / (1.0 - frac);
-        }
+        hit_pool = add_shared_buffer(hit_pool, guard_absorb, guard_rate);
+    }
+    let companion_life = number(out, "TotalCompanionLife");
+    if companion_life > 0.0 {
+        let rate = number(out, "CompanionAllyDamageMitigation");
+        hit_pool = add_shared_buffer(hit_pool, companion_life, rate);
     }
     hit_pool
+}
+
+/// Adds a buffer that takes `rate` percent of each hit until it loses `absorb`
+/// (`CalcDefence.lua:3642-3694`).
+fn add_shared_buffer(hit_pool: f64, absorb: f64, rate: f64) -> f64 {
+    if rate >= PERCENT_CAP {
+        return hit_pool + absorb;
+    }
+    let frac = rate / 100.0;
+    let protected = absorb / frac * (1.0 - frac);
+    (hit_pool - protected).max(0.0) + hit_pool.min(protected) / (1.0 - frac)
 }
 
 /// Adds energy shield contribution to a life/MoM pool according to bypass and `EternalLife`.
