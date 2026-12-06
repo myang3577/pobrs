@@ -6,6 +6,7 @@ import type {
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
+import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
 import type { PassiveTreeAnnotations } from "../backend/tree-annotations";
@@ -14,14 +15,16 @@ import type { SetSelectorProps } from "../tabs/sets/SetSelector";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
 import { indexAnnotations } from "./draw/annotations";
-import { mergeClusterGraph } from "./path/merge-cluster-graph";
 import { socketRadii } from "./draw/jewel-radius";
 import { useMemo } from "react";
 
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
 
-interface TreeTabProps extends Omit<TreeCanvasProps, "annotations" | "tree" | "jewelRadii"> {
+interface TreeTabProps extends Omit<
+  TreeCanvasProps,
+  "annotations" | "clusterSockets" | "tree" | "jewelRadii"
+> {
   readonly tree: TreeGraphView | undefined;
   /**
    * Item and jewel annotations of the active tree. Absent when the engine did not evaluate the
@@ -69,9 +72,15 @@ function TreeTab({
   onPreviewPath,
   computeNodePower,
 }: TreeTabProps): JSX.Element {
+  const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
   const jewelRadii = useMemo(
-    () => socketRadii(game, jewelSockets, jewelItems, treeAnnotations?.jewel_radii),
-    [game, jewelSockets, jewelItems, treeAnnotations],
+    () =>
+      socketRadii(
+        game,
+        { clusterSockets, items: jewelItems, sockets: jewelSockets },
+        treeAnnotations?.jewel_radii,
+      ),
+    [game, clusterSockets, jewelSockets, jewelItems, treeAnnotations],
   );
   const annotations = useMemo(() => indexAnnotations(treeAnnotations), [treeAnnotations]);
   const mergedTree = useMemo((): TreeGraphView | undefined => {
@@ -112,6 +121,7 @@ function TreeTab({
           masteryEffects={masteryEffects}
           game={game}
           jewelRadii={jewelRadii}
+          clusterSockets={clusterSockets}
           annotations={annotations}
           weaponSet1Nodes={weaponSet1Nodes}
           weaponSet2Nodes={weaponSet2Nodes}

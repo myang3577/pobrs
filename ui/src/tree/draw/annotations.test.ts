@@ -61,6 +61,7 @@ function draw(game: Game, hoverId?: number): FakeCanvas["rings"] {
   drawTree(canvas.context, {
     allocated: new Set(),
     annotations: indexAnnotations(ANNOTATIONS),
+    clusterSockets: new Set(),
     game,
     graph,
     hoverId,

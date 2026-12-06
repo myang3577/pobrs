@@ -35,6 +35,7 @@ const DEFAULT_BUILD_REVISION = 0;
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
 const NO_NODES: readonly number[] = [];
 const NO_JEWEL_RADII: TreeDrawing["jewelRadii"] = new Map();
+const NO_CLUSTER_SOCKETS: TreeDrawing["clusterSockets"] = new Set();
 
 interface TreeCanvasProps {
   readonly tree: TreeGraphView;
@@ -44,6 +45,8 @@ interface TreeCanvasProps {
   readonly game: Game;
   /** The radius of the jewel in each socket node, by node ID. Hovered sockets draw it as a ring. */
   readonly jewelRadii?: TreeDrawing["jewelRadii"] | undefined;
+  /** The mounted `PoE` 1 cluster jewel child sockets. A hover on one draws no jewel rings. */
+  readonly clusterSockets?: TreeDrawing["clusterSockets"] | undefined;
   /** Item and jewel annotations by node ID. They draw as halos and show in the tooltip. */
   readonly annotations?: TreeDrawing["annotations"];
   /** Nodes allocated for weapon set 1. They draw in the set 1 color. `PoE` 2 only. */
@@ -90,6 +93,15 @@ interface TreeInteraction {
   readonly size: { readonly width: number; readonly height: number };
 }
 
+/** The allocation mode and its setter. Only `PoE` 2 has weapon sets, so `PoE` 1 stays main. */
+function useAllocMode(game: Game): readonly [AllocMode, (mode: AllocMode) => void] {
+  const [selected, setSelected] = useState<AllocMode>(MAIN_WEAPON_SET);
+  if (game === "poe2") {
+    return [selected, setSelected];
+  }
+  return [MAIN_WEAPON_SET, setSelected];
+}
+
 function useTreeInteraction(
   props: TreeCanvasProps,
   stageRef: RefObject<HTMLDivElement | null>,
@@ -99,6 +111,7 @@ function useTreeInteraction(
     allocated,
     buildGeneration,
     buildRevision = DEFAULT_BUILD_REVISION,
+    clusterSockets = NO_CLUSTER_SOCKETS,
     hasBuild,
     game,
     jewelRadii = NO_JEWEL_RADII,
@@ -107,11 +120,7 @@ function useTreeInteraction(
     weaponSet2Nodes = NO_NODES,
   } = props;
   const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
-  const [selectedAllocMode, setSelectedAllocMode] = useState<AllocMode>(MAIN_WEAPON_SET);
-  let allocMode: AllocMode = MAIN_WEAPON_SET;
-  if (game === "poe2") {
-    allocMode = selectedAllocMode;
-  }
+  const [allocMode, setSelectedAllocMode] = useAllocMode(game);
   const size = useCanvasSize(stageRef);
   const { fit, view, setView, ...controls } = useTreeView(tree.nodes, allocated, size);
   const search = useTreeSearch(tree.nodes);
@@ -163,6 +172,7 @@ function useTreeInteraction(
   useTreeDrawing(canvasRef, {
     allocated,
     annotations: props.annotations,
+    clusterSockets,
     currentMatchId: search.currentId,
     game,
     hoverId,

@@ -24,6 +24,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 import { JewelSockets } from "../../tree/JewelSockets";
 import { createElement } from "react";
+import { createMockClient } from "../../backend/mock-backend";
 
 type SetJewel = (nodeId: number, itemId: number | null) => void;
 
@@ -136,5 +137,36 @@ describe("tree tab jewel sockets", () => {
       await expect(socketedId(client)).resolves.toBeNull();
     });
     await expect(statOf(client, "Armour")).resolves.toBe(baseArmour);
+  });
+});
+
+describe("mock jewel radius annotations", () => {
+  it("rings a radius jewel that an evaluated build sockets", async () => {
+    const client = createMockClient();
+    await client.loadGameData("poe1", "/data");
+    await client.importBuild(POE1_XML);
+    await client.allocatePassiveNodes([5, 6, 7, 8], 0);
+    const added = await client.addItem(
+      "Rarity: UNIQUE\nLioneye's Fall\nViridian Jewel\nRadius: Medium\n+1 to Strength",
+    );
+    expect(added.evaluated).toBe(true);
+    expect(added.tree_annotations.jewel_radii).toStrictEqual([]);
+    const jewelId = Math.max(...added.jewel_items.map((item) => item.id));
+    const socketed = await client.setTreeJewel(8, jewelId);
+    const titles = added.jewel_items
+      .filter((item) => item.id === jewelId)
+      .map((item) => item.title);
+    expect(socketed.tree_annotations.jewel_radii).toStrictEqual([
+      {
+        affected_nodes: [1, 2, 3, 4, 5, 6, 7],
+        inner_radius: 0,
+        item_name: titles.join(""),
+        outer_radius: 1440,
+        socket_id: 8,
+      },
+    ]);
+    expect(titles.join("")).toContain("Lioneye's Fall");
+    const unsocketed = await client.setTreeJewel(8, null);
+    expect(unsocketed.tree_annotations.jewel_radii).toStrictEqual([]);
   });
 });

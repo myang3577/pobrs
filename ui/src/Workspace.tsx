@@ -67,6 +67,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     <ImportTab
       status={workbench.status}
       build={build}
+      buildGeneration={workbench.buildGeneration}
       error={workbench.error}
       notice={workbench.notice}
       exported={workbench.edits.exported}

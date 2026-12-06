@@ -23,6 +23,8 @@ interface ImportFiles {
 interface ImportTabProps {
   readonly status: AppStatus | undefined;
   readonly build: BuildView | undefined;
+  /** Grows each time a new, imported, or loaded build replaces the active build. */
+  readonly buildGeneration: number;
   readonly error: string;
   readonly notice: string;
   readonly exported: ExportedBuild | undefined;
@@ -43,9 +45,17 @@ interface ImportFileActions {
   readonly handleSaveXmlFile: () => Promise<void>;
 }
 
-/** The file dialog actions of the Import tab. Dialog failures show an error banner. */
-function useImportFiles(files: ImportFiles): ImportFileActions {
+/**
+ * The file dialog actions of the Import tab. Dialog failures show an error banner until the next
+ * action of the tab, or until `buildKey` changes: a top-bar action replaced the build or game.
+ */
+function useImportFiles(files: ImportFiles, buildKey: string): ImportFileActions {
   const [pickError, setPickError] = useState("");
+  const [errorBuildKey, setErrorBuildKey] = useState(buildKey);
+  if (errorBuildKey !== buildKey) {
+    setErrorBuildKey(buildKey);
+    setPickError("");
+  }
 
   async function pickPath(request: PickRequest): Promise<string | undefined> {
     setPickError("");
@@ -80,6 +90,7 @@ function useImportFiles(files: ImportFiles): ImportFileActions {
 function ImportTab({
   status,
   build,
+  buildGeneration,
   error,
   notice,
   exported,
@@ -90,7 +101,7 @@ function ImportTab({
 }: ImportTabProps): JSX.Element {
   const [input, setInput] = useState("");
   const { clearPickError, pickError, pickPath, handleOpenXmlFile, handleSaveXmlFile } =
-    useImportFiles(files);
+    useImportFiles(files, `${buildGeneration}:${status?.active_game ?? ""}`);
 
   return (
     <section aria-label="Import" className="tab-panel">

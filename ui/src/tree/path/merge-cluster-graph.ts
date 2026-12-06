@@ -47,4 +47,15 @@ function mergeClusterGraph(tree: TreeGraphView, cluster?: ClusterGraphView): Tre
   return { ...tree, edges: collector.edges, nodes };
 }
 
-export { mergeClusterGraph };
+/**
+ * The mounted `PoE` 1 cluster jewel child sockets. Every socket of the cluster graph is one: the
+ * outer expansion sockets are in the static tree, and the static tree view leaves out the child
+ * sockets that have no mounted cluster jewel.
+ */
+function clusterSocketIds(cluster?: ClusterGraphView): ReadonlySet<number> {
+  return new Set(
+    (cluster?.nodes ?? []).filter((node) => node.kind === "socket").map((node) => node.id),
+  );
+}
+
+export { clusterSocketIds, mergeClusterGraph };

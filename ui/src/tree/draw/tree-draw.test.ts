@@ -53,6 +53,7 @@ function draw(
   };
   drawTree(canvas.context, {
     allocated: new Set(),
+    clusterSockets: new Set(),
     game: "poe1",
     graph,
     hoverId: undefined,

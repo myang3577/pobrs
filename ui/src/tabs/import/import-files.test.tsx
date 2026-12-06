@@ -153,4 +153,24 @@ describe("import tab native file pickers", () => {
     await screen.findByText("Loaded PoE 1 game data.");
     expect(screen.queryByText("The file dialog failed: dialog unavailable")).toBeNull();
   });
+
+  it("clears a file dialog error when a top-bar action switches the game or build", async () => {
+    const client = await renderApp();
+    const failure = "The file dialog failed: dialog unavailable";
+    async function failPick(): Promise<void> {
+      vi.spyOn(client, "pickPath").mockRejectedValueOnce(new Error("dialog unavailable"));
+      fireEvent.click(screen.getByRole("button", { name: "Browse PoE 1 data directory" }));
+      await screen.findByText(failure);
+    }
+
+    await failPick();
+    fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
+    await screen.findByRole("button", { name: "PoE 2", pressed: true });
+    expect(screen.queryByText(failure)).toBeNull();
+
+    await failPick();
+    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await screen.findByText("Started a new PoE 2 build.");
+    expect(screen.queryByText(failure)).toBeNull();
+  });
 });

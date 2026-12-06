@@ -7,15 +7,15 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { Game, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { JewelRadius, JewelRingState } from "./jewel-radius";
 import { describe, expect, it } from "vitest";
 import { fixedRadii, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radius";
 import type { FakeCanvas } from "../../testing/fake-canvas";
-import type { JewelRadius } from "./jewel-radius";
 import { drawTree } from "./tree-draw";
 import { installFakeCanvas } from "../../testing/fake-canvas";
 
-function node(id: number, kind: TreeNodeKind): TreeNodeView {
+function node(id: number, kind: TreeNodeKind, x = id * 1000): TreeNodeView {
   return {
     ascendancy: false,
     ascendancy_name: null,
@@ -24,7 +24,7 @@ function node(id: number, kind: TreeNodeKind): TreeNodeView {
     mastery_effects: [],
     name: `Node ${id}`,
     stats: [],
-    x: id * 1000,
+    x,
     y: 0,
   };
 }
@@ -32,10 +32,25 @@ function node(id: number, kind: TreeNodeKind): TreeNodeView {
 const SOCKET = node(1, "socket");
 const OTHER_SOCKET = node(2, "socket");
 const NOTABLE = node(3, "notable");
-/** A `PoE` 1 cluster jewel child socket. Cluster node IDs start at 65536. */
-const CLUSTER_SOCKET = node(65_537, "socket");
-const NODES = [SOCKET, OTHER_SOCKET, NOTABLE, CLUSTER_SOCKET];
+/** A real `PoE` 1 outer cluster jewel socket of the static tree. */
+const OUTER_SOCKET = node(2491, "socket", 4000);
+/** A real `PoE` 1 child socket under `OUTER_SOCKET`. It keeps its static tree ID below 65536. */
+const CHILD_SOCKET = node(10_532, "socket", 5000);
+/** A synthetic `PoE` 1 child socket ID, for a socket without a static tree node. */
+const SYNTHETIC_SOCKET = node(65_537, "socket", 6000);
+const NODES = [SOCKET, OTHER_SOCKET, NOTABLE, OUTER_SOCKET, CHILD_SOCKET, SYNTHETIC_SOCKET];
 const BY_ID = new Map(NODES.map((item) => [item.id, item]));
+/** The mounted child sockets, as `clusterSocketIds` gives them from the cluster graph. */
+const CLUSTER_SOCKETS: ReadonlySet<number> = new Set([CHILD_SOCKET.id]);
+const NO_CLUSTER_SOCKETS: ReadonlySet<number> = new Set();
+
+function ringState(
+  game: Game,
+  clusterSockets: ReadonlySet<number>,
+  hoverId: number,
+): JewelRingState {
+  return { clusterSockets, game, hoverId, jewelRadii: new Map(), nodeById: BY_ID };
+}
 
 const LIONEYE = "Rarity: UNIQUE\nLioneye's Fall\nImperial Bow\nRadius: Medium\n+1";
 const INTUITIVE_LEAP = "Rarity: UNIQUE\nIntuitive Leap\nViridian Jewel\nRadius: Small\n+1";
@@ -88,18 +103,22 @@ describe(socketRadii, () => {
       { id: 7, raw: "Radius: Medium", title: "A" },
       { id: 8, raw: "no radius", title: "B" },
     ];
-    expect([...socketRadii("poe1", sockets, items)]).toStrictEqual([
-      [1, { inner: 0, outer: 1440 }],
-    ]);
-    expect([...socketRadii("poe2", sockets, items)]).toStrictEqual([
-      [1, { inner: 0, outer: 1380 }],
-    ]);
+    const jewels = { clusterSockets: NO_CLUSTER_SOCKETS, items, sockets };
+    expect([...socketRadii("poe1", jewels)]).toStrictEqual([[1, { inner: 0, outer: 1440 }]]);
+    expect([...socketRadii("poe2", jewels)]).toStrictEqual([[1, { inner: 0, outer: 1380 }]]);
   });
 
   it("gives no ring from the jewel text in a PoE 1 cluster child socket", () => {
-    const sockets = [{ item_id: 7, item_title: "A", node_id: 65_537, node_name: "Socket" }];
+    const sockets = [
+      { item_id: 7, item_title: "A", node_id: OUTER_SOCKET.id, node_name: "Socket" },
+      { item_id: 7, item_title: "A", node_id: CHILD_SOCKET.id, node_name: "Socket" },
+      { item_id: 7, item_title: "A", node_id: SYNTHETIC_SOCKET.id, node_name: "Socket" },
+    ];
     const items = [{ id: 7, raw: "Radius: Medium", title: "A" }];
-    expect([...socketRadii("poe1", sockets, items)]).toStrictEqual([]);
+    const jewels = { clusterSockets: CLUSTER_SOCKETS, items, sockets };
+    expect([...socketRadii("poe1", jewels)]).toStrictEqual([
+      [OUTER_SOCKET.id, { inner: 0, outer: 1440 }],
+    ]);
   });
 
   it("prefers the rings of the engine, which know variable radii", () => {
@@ -112,7 +131,8 @@ describe(socketRadii, () => {
       outer_radius: 1680,
       socket_id: 1,
     };
-    expect([...socketRadii("poe1", sockets, items, [highlight])]).toStrictEqual([
+    const jewels = { clusterSockets: NO_CLUSTER_SOCKETS, items, sockets };
+    expect([...socketRadii("poe1", jewels, [highlight])]).toStrictEqual([
       [1, { inner: 1320, outer: 1680 }],
     ]);
   });
@@ -123,7 +143,7 @@ describe(socketRadii, () => {
     const sockets = [
       { item_id: 7, item_title: "A", node_id: 1, node_name: "Socket" },
       { item_id: 8, item_title: "B", node_id: 2, node_name: "Socket" },
-      { item_id: 9, item_title: "C", node_id: 65_537, node_name: "Socket" },
+      { item_id: 9, item_title: "C", node_id: CHILD_SOCKET.id, node_name: "Socket" },
       { item_id: 10, item_title: "D", node_id: 4, node_name: "Socket" },
     ];
     const items = [
@@ -139,10 +159,11 @@ describe(socketRadii, () => {
       outer_radius: 1440,
       socket_id: 1,
     };
-    expect([...socketRadii("poe1", sockets, items, [highlight])]).toStrictEqual([
+    const jewels = { clusterSockets: CLUSTER_SOCKETS, items, sockets };
+    expect([...socketRadii("poe1", jewels, [highlight])]).toStrictEqual([
       [1, { inner: 0, outer: 1440 }],
     ]);
-    expect([...socketRadii("poe2", sockets, items, [])]).toStrictEqual([]);
+    expect([...socketRadii("poe2", jewels, [])]).toStrictEqual([]);
   });
 });
 
@@ -150,22 +171,20 @@ describe(jewelRings, () => {
   it("draws every fixed ring on a hovered socket without a jewel radius", () => {
     expect(fixedRadii("poe1")).toStrictEqual([960, 1440, 1800, 2400, 2880]);
     expect(fixedRadii("poe2")).toStrictEqual([1200, 1380, 1560, 1800]);
-    expect(jewelRings("poe1", BY_ID, new Map(), 1)).toStrictEqual(
+    expect(jewelRings(ringState("poe1", NO_CLUSTER_SOCKETS, 1))).toStrictEqual(
       fixedRadii("poe1").map((outer) => ({ hovered: true, inner: 0, nodeId: 1, outer })),
     );
-    expect(jewelRings("poe2", BY_ID, new Map(), 1)).toHaveLength(4);
+    expect(jewelRings(ringState("poe2", NO_CLUSTER_SOCKETS, 1))).toHaveLength(4);
   });
 
   it("draws the jewel ring of a hovered socket over the fixed rings and keeps other jewel rings", () => {
-    const rings = jewelRings(
-      "poe1",
-      BY_ID,
-      new Map([
+    const rings = jewelRings({
+      ...ringState("poe1", NO_CLUSTER_SOCKETS, 1),
+      jewelRadii: new Map([
         [1, { inner: 0, outer: 960 }],
         [2, { inner: 1320, outer: 2400 }],
       ]),
-      1,
-    );
+    });
     expect(rings).toStrictEqual([
       ...fixedRadii("poe1").map((outer) => ({ hovered: true, inner: 0, nodeId: 1, outer })),
       { hovered: false, inner: 0, nodeId: 1, outer: 960 },
@@ -174,11 +193,13 @@ describe(jewelRings, () => {
   });
 
   it("draws nothing for a hovered node that is not a socket", () => {
-    expect(jewelRings("poe1", BY_ID, new Map(), 3)).toStrictEqual([]);
+    expect(jewelRings(ringState("poe1", NO_CLUSTER_SOCKETS, 3))).toStrictEqual([]);
   });
 
   it("draws no fixed rings on a hovered PoE 1 cluster child socket", () => {
-    expect(jewelRings("poe1", BY_ID, new Map(), CLUSTER_SOCKET.id)).toStrictEqual([]);
+    expect(jewelRings(ringState("poe1", CLUSTER_SOCKETS, CHILD_SOCKET.id))).toStrictEqual([]);
+    expect(jewelRings(ringState("poe1", CLUSTER_SOCKETS, SYNTHETIC_SOCKET.id))).toStrictEqual([]);
+    expect(jewelRings(ringState("poe1", CLUSTER_SOCKETS, OUTER_SOCKET.id))).toHaveLength(5);
   });
 });
 
@@ -191,6 +212,7 @@ function draw(
   const graph: TreeGraphView = { edges: [], nodes: NODES, version: "t" };
   drawTree(canvas.context, {
     allocated: new Set(),
+    clusterSockets: CLUSTER_SOCKETS,
     game: "poe1",
     graph,
     hoverId,
@@ -203,6 +225,13 @@ function draw(
     view: { offsetX: 100, offsetY: 300, scale },
   });
   return canvas.rings;
+}
+
+/** The center and radius of each fixed size ring drawn at scale 0.1. */
+function fixedRings(hoverId: number): readonly (readonly [number, number])[] {
+  return draw(0.1, hoverId)
+    .filter((ring) => ring.radius >= 96)
+    .map((ring) => [ring.x, ring.radius]);
 }
 
 describe("jewel ring drawing", () => {
@@ -226,6 +255,14 @@ describe("jewel ring drawing", () => {
 
   it("draws no radius ring without a hovered socket", () => {
     expect(draw(0.1).filter((ring) => ring.radius === 144)).toStrictEqual([]);
+  });
+
+  it("draws hover rings on an outer cluster socket but not on its mounted child socket", () => {
+    // The outer socket is at 100 + 4000 * 0.1 = 500 px, the child socket at 600 px.
+    expect(fixedRings(OUTER_SOCKET.id)).toStrictEqual(
+      [96, 144, 180, 240, 288].map((radius) => [500, radius]),
+    );
+    expect(fixedRings(CHILD_SOCKET.id)).toStrictEqual([]);
   });
 
   it("skips a ring without a positive outer radius", () => {

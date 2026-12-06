@@ -16,7 +16,7 @@ import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../
 import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { AnnotationDrawState } from "./annotations";
-import type { JewelRadius } from "./jewel-radius";
+import type { JewelRingState } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { WeaponSetNodes } from "./weapon-sets";
 import { drawAnnotations } from "./annotations";
@@ -51,13 +51,11 @@ const MIN_MATCH_RING_RADIUS = 7;
 const MATCH_RING_GAP = 4;
 const MATCH_GLOW = 10;
 
-interface DrawState extends AnnotationDrawState {
+interface DrawState extends AnnotationDrawState, JewelRingState {
   readonly graph: TreeGraphView;
   readonly allocated: ReadonlySet<number>;
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId?: number | undefined;
-  /** The radius of the jewel in each socket node, by node ID. */
-  readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
   /** The unallocated nodes of the previewed path. */
   readonly path: ReadonlySet<number>;
   /** The first node of the path. It is next to an allocated node. */
@@ -272,8 +270,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   strokePath(ctx, edges.preview, COLORS.path, 3);
   const active = activeAscendancies(state.allocated, state.nodeById);
   drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes, active), state.view, state.size);
-  const rings = jewelRings(state.game, state.nodeById, state.jewelRadii, state.hoverId);
-  drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
+  drawJewelRings(ctx, jewelRings(state), state.nodeById, state.view, state.size);
 }
 
 /** Draws the tree. The context origin is the top-left corner of the canvas, in CSS pixels. */

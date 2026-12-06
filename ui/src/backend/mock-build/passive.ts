@@ -184,6 +184,8 @@ function mockNodePower(
   stat: PowerStat,
   context: NodePowerContext,
 ): NodePowerResult {
+  // Like the desktop backend, an invalid weapon set fails even without candidates.
+  validateWeaponSet(build.game, context.weaponSet);
   const entries = powerEntries(build, POWER_STAT_KEYS[stat], context);
   const max_abs_delta = Math.max(0, ...entries.map((entry) => Math.abs(entry.delta)));
   return { entries, max_abs_delta, stat };

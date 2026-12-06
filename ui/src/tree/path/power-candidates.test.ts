@@ -105,4 +105,18 @@ describe("power candidate paths", () => {
 
     expect(powerCandidatePaths(mainRequest(graph))).toStrictEqual([near.slice(1)]);
   });
+
+  it("starts from each known allocated node once, in ascending order", () => {
+    // 1 (start) - 3 (notable), and 2 - 4 (notable). 99 is not in the tree.
+    const graph = tree(
+      [node(1, "start"), node(2, "normal"), node(3, "notable"), node(4, "notable")],
+      [
+        [1, 3],
+        [2, 4],
+      ],
+    );
+    const request = { allocated: [2, 99, 1, 2, 1], set1: [], set2: [], tree: graph };
+
+    expect(powerCandidatePaths({ ...request, weaponSet: 0 })).toStrictEqual([[3], [4]]);
+  });
 });
