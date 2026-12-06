@@ -1,8 +1,6 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
 import { deltaDirection, formatRelativeDelta, formatSignedDelta } from "./format-rank";
 import type { JSX } from "react";
 import type { SupportRankEntry } from "../../../backend/types";
@@ -24,7 +22,8 @@ function RankedSupportRow({
   adding,
   onAdd,
 }: RankedSupportRowProps): JSX.Element {
-  const direction = deltaDirection(entry.delta);
+  const relativeText = formatRelativeDelta(entry.relative_delta);
+  const deltaText = formatSignedDelta(entry.delta);
   return (
     <li>
       <button
@@ -41,13 +40,13 @@ function RankedSupportRow({
         </span>{" "}
         {showRelative && (
           <>
-            <span className="badge stat-delta" data-direction={direction}>
-              {formatRelativeDelta(entry.relative_delta)}
+            <span className="badge stat-delta" data-direction={deltaDirection(relativeText)}>
+              {relativeText}
             </span>{" "}
           </>
         )}
-        <span className="badge stat-delta" data-direction={direction}>
-          {formatSignedDelta(entry.delta)}
+        <span className="badge stat-delta" data-direction={deltaDirection(deltaText)}>
+          {deltaText}
         </span>
       </button>
     </li>

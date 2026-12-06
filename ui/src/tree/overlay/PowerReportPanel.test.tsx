@@ -106,7 +106,7 @@ describe("power report rows", () => {
     expect(noBaseline?.relative).toBeUndefined();
     expect(formatGain(noBaseline?.relative)).toBe("—");
     expect(relativeGain(1e10, 1e-320)).toBeUndefined();
-    expect([formatGain(-0.0004), formatSignedDelta(-0.04)]).toStrictEqual(["+0.0%", "+0"]);
+    expect([formatGain(-0.0004), formatSignedDelta(-0.04)]).toStrictEqual(["0.0%", "0"]);
   });
 });
 

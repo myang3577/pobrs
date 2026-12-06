@@ -15,9 +15,9 @@
 
 import { INITIAL_RANK_OPTIONS, formatRelativeDelta, formatSignedDelta } from "./format-rank";
 import type { IpcClient, RankSupportGemsInput } from "../../../backend/types";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
 import { SupportRankControls } from "./SupportRankControls";
 import { mockSupportRanking } from "../../../backend/mock-build/gems";
 
@@ -127,8 +127,11 @@ describe("support ranking", () => {
     fireEvent.change(level, { target: { value: "3" } });
     fireEvent.blur(level);
     const quality = screen.getByLabelText("Ranked gem quality for Main");
+    quality.focus();
     fireEvent.change(quality, { target: { value: "45" } });
     fireEvent.keyDown(quality, { key: "Enter" });
+    expect(document.activeElement).toBe(quality);
+    expect(quality).toHaveProperty("value", "30");
     await screen.findAllByRole("button", { name: /Lv 3 Q 30/u });
     expect(rank).toHaveBeenLastCalledWith({ ...DEFAULT_INPUT, level: 3, quality: 30 });
 
@@ -148,27 +151,33 @@ describe("support ranking", () => {
     });
   });
 
-  it("requests one ranking when a typed level is committed", async () => {
+  it("keeps focus, clamps overrides, and commits once on Enter then blur", async () => {
     const client = await openRanking();
     const rank = vi.spyOn(client, "rankSupportGems");
     const level = screen.getByLabelText("Ranked gem level for Main");
+    level.focus();
     fireEvent.change(level, { target: { value: "2" } });
-    fireEvent.change(level, { target: { value: "20" } });
+    fireEvent.change(level, { target: { value: "99" } });
     expect(rank).not.toHaveBeenCalled();
 
     fireEvent.keyDown(level, { key: "Enter" });
+    expect(screen.getByLabelText("Ranked gem level for Main")).toBe(level);
+    expect(document.activeElement).toBe(level);
+    expect(level).toHaveProperty("value", "40");
     fireEvent.blur(level);
-    await screen.findAllByRole("button", { name: /Lv 20 Q 0/u });
-    expect(rank).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_INPUT, level: 20 });
+    await screen.findAllByRole("button", { name: /Lv 40 Q 0/u });
+    expect(rank).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_INPUT, level: 40 });
   });
 
-  it("adds a ranked support once on a double click", async () => {
+  it("adds a ranked support once on a same-frame double click", async () => {
     const client = await openRanking();
     const addGem = vi.spyOn(client, "addGem");
     const row = screen.getByRole("button", { name: /^Faster Attacks Support/u });
-    fireEvent.click(row);
+    act(() => {
+      row.click();
+      row.click();
+    });
     expect(row).toHaveProperty("disabled", true);
-    fireEvent.click(row);
     await vi.waitFor(() => {
       expect(rankedNames()).not.toContain("Faster Attacks Support");
     });

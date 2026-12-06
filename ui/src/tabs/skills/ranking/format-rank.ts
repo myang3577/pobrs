@@ -94,6 +94,15 @@ function parseOverride(raw: string, min: number, max: number): number | null {
   return Math.min(max, Math.max(min, value));
 }
 
+/** The clamped whole-number string in `[min, max]`, or `""` when `raw` is empty or invalid. */
+function normalizeOverride(raw: string, min: number, max: number): string {
+  const parsed = parseOverride(raw, min, max);
+  if (parsed === null) {
+    return "";
+  }
+  return String(parsed);
+}
+
 /** The ranking request of the options for a group. */
 function rankInput(groupIndex: number, options: RankOptions): RankSupportGemsInput {
   return {
@@ -127,14 +136,23 @@ function compactMagnitude(magnitude: number): string {
   return `${scaled.toFixed(1)}${suffix}`;
 }
 
-/** Whether `value` shows as `shown` with a minus. A value that shows as zero has none. */
-function showsNegative(value: number, shown: string): boolean {
-  // A text with a suffix is never zero, and `Number` reads it as `NaN`.
-  return value < 0 && Number(shown) !== 0;
+/** Whether the unsigned formatted number `shown` rounds to zero. */
+function isDisplayedZero(shown: string): boolean {
+  // A text with a suffix (`1.0k`) is never zero, and `Number` reads it as `NaN`.
+  return Number(shown) === 0;
 }
 
+/** Whether `value` shows as `shown` with a minus. A value that shows as zero has none. */
+function showsNegative(value: number, shown: string): boolean {
+  return value < 0 && !isDisplayedZero(shown);
+}
+
+/** Sign prefix for a formatted delta. Values that round to zero carry no sign. */
 function signOf(value: number, shown: string): string {
-  if (showsNegative(value, shown)) {
+  if (isDisplayedZero(shown)) {
+    return "";
+  }
+  if (value < 0) {
     return "-";
   }
   return "+";
@@ -152,7 +170,7 @@ function formatCompact(value: number): string {
   return text;
 }
 
-/** The signed absolute change: `+142.3k`, `-1.2k`, `+0`. */
+/** The signed absolute change: `+142.3k`, `-1.2k`, `0`. */
 function formatSignedDelta(delta: number): string {
   if (!Number.isFinite(delta)) {
     return NOT_FINITE;
@@ -161,7 +179,7 @@ function formatSignedDelta(delta: number): string {
   return `${signOf(delta, text)}${text}`;
 }
 
-/** The signed relative change in percent with one decimal: `+12.5%`, `-3.0%`, `+0.0%`. */
+/** The signed relative change in percent with one decimal: `+12.5%`, `-3.0%`, `0.0%`. */
 function formatRelativeDelta(relative: number): string {
   const percent = relative * 100;
   if (!Number.isFinite(percent)) {
@@ -171,12 +189,12 @@ function formatRelativeDelta(relative: number): string {
   return `${signOf(percent, text)}${text}%`;
 }
 
-/** Badge direction of a change, as in the stat delta badges. */
-function deltaDirection(delta: number): "negative" | "neutral" | "positive" {
-  if (delta > 0) {
+/** Badge direction of a formatted delta: positive for `+`, negative for `-`, else neutral. */
+function deltaDirection(formatted: string): "negative" | "neutral" | "positive" {
+  if (formatted.startsWith("+")) {
     return "positive";
   }
-  if (delta < 0) {
+  if (formatted.startsWith("-")) {
     return "negative";
   }
   return "neutral";
@@ -211,6 +229,7 @@ export {
   formatCompact,
   formatRelativeDelta,
   formatSignedDelta,
+  normalizeOverride,
   rankInput,
 };
 export type { RankOptions, RankSupportGems, SpecialTag, SupportRanker };
