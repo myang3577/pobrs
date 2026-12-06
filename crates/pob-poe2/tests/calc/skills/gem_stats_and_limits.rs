@@ -1,9 +1,53 @@
-//! Gem level and quality, minion limits, totem life, and low life outputs.
+//! Gem level and quality, minion limits, totem life, channel timing, and low life outputs.
 
-use serde_json::json;
+use std::fmt::Write as _;
 
-use crate::common::{eval_build, fire_spell, gem_slot, skill_def};
+use serde_json::{Value, json};
+
+use crate::common::builders::num;
+use crate::common::{eval_build, eval_build_with_gems, fire_spell, gem_slot, skill_def};
 use crate::skills::skill_base_mods::base_mod;
+
+const NO_RESIST: &str =
+    r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyFireResist" number="0"/>"#;
+
+/// Gem data that grants `granted` and the `additional` effects.
+fn gem(granted: &str, additional: &[&str], tags: &[&str]) -> Value {
+    json!({
+        "id": format!("G/{granted}"), "name": granted, "granted_effect_id": granted,
+        "is_support": false, "natural_max_level": 20, "req_str": 0, "req_dex": 0,
+        "req_int": 0, "additional_granted_effect_ids": additional,
+        "secondary_granted_effect_id": null, "tags": tags
+    })
+}
+
+/// Skill whose own base modifiers are `mods`.
+fn skill_with_mods(id: &str, types: &[&str], mods: &[Value]) -> Value {
+    let mut skill = skill_def(id, Some(1.0), types, &["spell"], &json!([]));
+    skill["stat_sets"][0]["base_mods"] = json!(mods);
+    skill
+}
+
+/// Support whose skill types are added to the skills it supports.
+fn support(id: &str, add_types: &[&str]) -> Value {
+    let mut skill = skill_def(id, None, &[], &[], &json!([]));
+    skill["is_support"] = json!(true);
+    skill["add_skill_types"] = json!(add_types);
+    skill
+}
+
+/// Enabled main socket group of `gems`, each an id with extra gem attributes.
+fn group(gems: &[(&str, &str)]) -> String {
+    let mut block = String::from(r#"<Skill mainActiveSkill="1" enabled="true">"#);
+    for (id, extra) in gems {
+        let _ = write!(
+            block,
+            r#"<Gem nameSpec="{id}" skillId="{id}" level="1" enabled="true"{extra}/>"#
+        );
+    }
+    block.push_str("</Skill>");
+    block
+}
 
 #[test]
 fn main_skill_reports_gem_level_and_quality() -> Result<(), String> {
@@ -42,6 +86,10 @@ fn low_life_caps_recoverable_life() -> Result<(), String> {
     assert_eq!(capped.flag("CappingLife"), Some(true));
     let normal = eval_build(&json!([]), &json!([]), "", "", "")?;
     assert_eq!(normal.flag("CappingLife"), None);
+    // The recoverable life does not need the game constants.
+    let without_constants = crate::run(&crate::build(1, "1", "", "", low)?)?;
+    assert_eq!(without_constants.flag("CappingLife"), Some(true));
+    assert!(without_constants.number("LifeRecoverable").is_some());
     Ok(())
 }
 
@@ -90,5 +138,203 @@ fn totem_life_scales_the_ally_life_of_the_totem_level() -> Result<(), String> {
     // Level 1 ally life is 100. The Ancestral Warrior Totem has 20% more life.
     assert_eq!(totem_life("TotemTest")?, Some(150.0));
     assert_eq!(totem_life("AncestralWarriorTotemPlayer")?, Some(180.0));
+    Ok(())
+}
+
+#[test]
+fn unarmed_fallback_attack_has_no_gem_level() -> Result<(), String> {
+    let unarmed = skill_def(
+        "MeleeUnarmedPlayer",
+        Some(1.0),
+        &["Attack"],
+        &["attack"],
+        &json!([]),
+    );
+    let out = eval_build(&json!([unarmed]), &json!([]), "", "", "")?;
+    assert_eq!(out.flag("GemHasLevel"), None);
+    assert_eq!(out.number("GemLevel"), None);
+    assert_eq!(out.number("GemQuality"), None);
+    Ok(())
+}
+
+/// Average hit of a spell with 10% increased damage per summoned minion, in a group with the
+/// Living Lightning support gem.
+fn living_lightning_hit(enable_global2: &str) -> Result<(f64, Option<f64>), String> {
+    let mut per_minion = base_mod("Damage", "INC", 10.0);
+    per_minion["tags"] = json!([{ "type": "Multiplier", "var": "SummonedMinion" }]);
+    let mut bolt = fire_spell("Bolt", 100.0, 100.0);
+    bolt["stat_sets"][0]["base_mods"] = json!([per_minion]);
+    let lightning = skill_with_mods(
+        "TriggeredLivingLightningPlayer",
+        &["Spell", "Minion", "Triggered"],
+        &[base_mod("ActiveLivingLightningLimit", "BASE", 5.0)],
+    );
+    let mut living_lightning = gem(
+        "SupportLivingLightningPlayer",
+        &["TriggeredLivingLightningPlayer"],
+        &["support"],
+    );
+    living_lightning["is_support"] = json!(true);
+    let skills = json!([
+        bolt,
+        support("SupportLivingLightningPlayer", &[]),
+        lightning
+    ]);
+    let slots = group(&[
+        ("Bolt", ""),
+        ("SupportLivingLightningPlayer", enable_global2),
+    ]);
+    let out = eval_build_with_gems(
+        &skills,
+        &json!([living_lightning]),
+        &json!([]),
+        "",
+        &slots,
+        NO_RESIST,
+    )?;
+    Ok((
+        num(&out, "AverageHit")?,
+        out.number("ActiveLivingLightningLimit"),
+    ))
+}
+
+#[test]
+fn living_lightning_summons_without_the_global_effect_toggle() -> Result<(), String> {
+    // The summon has no global effect, so `enableGlobal2` does not gate it.
+    for toggle in ["", r#" enableGlobal2="false""#, r#" enableGlobal2="true""#] {
+        assert_eq!(
+            living_lightning_hit(toggle)?,
+            (150.0, Some(5.0)),
+            "{toggle}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn raging_spirit_skill_reports_its_minion_limit() -> Result<(), String> {
+    let spirits = skill_with_mods(
+        "RagingSpiritTest",
+        &["Spell", "Minion"],
+        &[base_mod("ActiveRagingSpiritLimit", "BASE", 4.0)],
+    );
+    let out = eval_build(
+        &json!([spirits]),
+        &json!([]),
+        "",
+        &gem_slot("RagingSpiritTest", false),
+        "",
+    )?;
+    assert_eq!(out.number("ActiveRagingSpiritLimit"), Some(4.0));
+    Ok(())
+}
+
+#[test]
+fn only_wolf_summons_report_a_wolf_limit_without_a_modifier() -> Result<(), String> {
+    let wolf_limit = |id: &str| -> Result<Option<f64>, String> {
+        let skill = skill_def(id, Some(1.0), &["Spell"], &["spell"], &json!([]));
+        let out = eval_build(&json!([skill]), &json!([]), "", &gem_slot(id, false), "")?;
+        Ok(out.number("WolfLimit"))
+    };
+    assert_eq!(wolf_limit("WolfPounceSummonWolfPlayer")?, Some(0.0));
+    assert_eq!(wolf_limit("NotAWolfSkill")?, None);
+    Ok(())
+}
+
+/// Totem life and gem level of the main skill of `slots`, with `custom` modifiers.
+fn totem_outputs(
+    skills: &Value,
+    gems: &Value,
+    slots: &str,
+    custom: &str,
+) -> Result<(f64, f64), String> {
+    let config = format!(r#"<Input name="customMods" string="{custom}"/>"#);
+    let out = eval_build_with_gems(skills, gems, &json!([]), "", slots, &config)?;
+    Ok((num(&out, "TotemLife")?, num(&out, "GemLevel")?))
+}
+
+#[test]
+fn skill_in_ancestral_warrior_totem_uses_its_life_multiplier() -> Result<(), String> {
+    let totem = skill_with_mods(
+        "AncestralWarriorTotemPlayer",
+        &["SummonsTotem", "Meta"],
+        &[],
+    );
+    let slam = skill_with_mods("SlamTest", &["Attack", "Melee", "Area"], &[]);
+    let skills = json!([
+        slam,
+        totem,
+        support("SupportAncestralWarriorTotemPlayer", &["UsedByTotem"])
+    ]);
+    let gems = json!([gem(
+        "AncestralWarriorTotemPlayer",
+        &["SupportAncestralWarriorTotemPlayer"],
+        &["totem", "meta"]
+    )]);
+    let slots = group(&[("SlamTest", ""), ("AncestralWarriorTotemPlayer", "")]);
+    // Level 1 ally life is 100, with 20% more for the Ancestral Warrior Totem type.
+    assert_eq!(totem_outputs(&skills, &gems, &slots, "")?.0, 120.0);
+    Ok(())
+}
+
+#[test]
+fn spell_totem_takes_spell_skill_levels_from_its_gem_tag() -> Result<(), String> {
+    // Spell Totem has no `Spell` skill type, but its gem has the `spell` tag.
+    let mut totem = skill_with_mods("SummonSpellTotemTest", &["SummonsTotem", "Meta"], &[]);
+    totem["stat_sets"][0]["base_flags"] = json!(["spell", "totem"]);
+    totem["levels"] = json!([
+        { "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} },
+        { "level": 2, "level_requirement": 1, "cost": {}, "reservation": {} }
+    ]);
+    totem["stat_sets"][0]["levels"] = json!([
+        { "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] },
+        { "level": 2, "actor_level": 2.0, "stat_interpolation": [], "values": [] }
+    ]);
+    let gems = json!([gem(
+        "SummonSpellTotemTest",
+        &[],
+        &["spell", "totem", "meta"]
+    )]);
+    let slots = group(&[("SummonSpellTotemTest", "")]);
+    let skills = json!([totem]);
+    assert_eq!(totem_outputs(&skills, &gems, &slots, "")?, (100.0, 1.0));
+    let spell_levels = "+1 to Level of all Spell Skills";
+    // The second gem level selects the second monster level, which has 200 ally life.
+    assert_eq!(
+        totem_outputs(&skills, &gems, &slots, spell_levels)?,
+        (200.0, 2.0)
+    );
+    Ok(())
+}
+
+/// Channel and hit time of Detonating Arrow with a minimum stage of `minimum`.
+fn detonating_arrow_times(minimum: f64) -> Result<(f64, f64), String> {
+    let mut arrow = skill_with_mods(
+        "DetonatingArrowPlayer",
+        &["Channel", "Spell", "Damage"],
+        &[
+            base_mod("Multiplier:DetonatingArrowMaxStages", "BASE", 5.0),
+            base_mod("Multiplier:DetonatingArrowMinimumStage", "BASE", minimum),
+        ],
+    );
+    arrow["name"] = json!("Detonating Arrow");
+    arrow["stat_sets"][0]["constant_stats"] =
+        json!([{ "key": "min_fire", "value": 10.0 }, { "key": "max_fire", "value": 10.0 }]);
+    let out = eval_build(
+        &json!([arrow]),
+        &json!([]),
+        "",
+        &gem_slot("DetonatingArrowPlayer", false),
+        "",
+    )?;
+    Ok((num(&out, "ChannelTime")?, num(&out, "HitTime")?))
+}
+
+#[test]
+fn detonating_arrow_channels_and_hits_once_per_stage() -> Result<(), String> {
+    // The one second cast time repeats for each stage, from the minimum stage plus one.
+    assert_eq!(detonating_arrow_times(0.0)?, (1.0, 1.0));
+    assert_eq!(detonating_arrow_times(2.0)?, (3.0, 3.0));
+    assert_eq!(detonating_arrow_times(9.0)?, (5.0, 5.0));
     Ok(())
 }

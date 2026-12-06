@@ -130,8 +130,12 @@ pub(super) struct SkillOutputs<'a> {
 }
 
 /// Writes every output of the main skill that comes before the ailment and `DoT` stats.
-/// Gem level and quality of the main skill (`CalcPerform.lua:3652`).
+/// Gem level and quality of the main skill (`CalcPerform.lua:3652`). Upstream needs a source
+/// gem instance, which the unarmed fallback attack does not have.
 fn record_gem_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    if !inp.main.has_source() {
+        return;
+    }
     o.set_flag("GemHasLevel", true);
     o.set("GemLevel", f64::from(inp.level).max(1.0));
     let quality =

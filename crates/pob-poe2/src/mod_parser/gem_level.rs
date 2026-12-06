@@ -16,12 +16,17 @@ fn requirement_type(attribute: &str) -> Option<&'static str> {
     })
 }
 
-/// Adds the pseudo skill types of the attributes the gem requires. Upstream matches a gem
-/// when its requirement weight is above 1.
-pub(crate) fn with_requirement_types(mut cfg: EvalConfig, gem: Option<&GemDef>) -> EvalConfig {
+/// Adds what a gem level line can match on the gem itself (`calcLib.gemIsType`,
+/// `CalcTools.lua:136`): the keyword of each gem tag, such as the `spell` tag of Spell Totem, and
+/// the pseudo skill types of the attributes the gem requires. Upstream matches a requirement
+/// when its weight is above 1.
+pub(crate) fn with_gem_types(mut cfg: EvalConfig, gem: Option<&GemDef>) -> EvalConfig {
     let Some(gem) = gem else {
         return cfg;
     };
+    for keyword in gem.tags.iter().filter_map(|tag| level_keyword(tag)) {
+        cfg.keyword_flags |= keyword;
+    }
     let weights = [
         (gem.req_str, "strength"),
         (gem.req_dex, "dexterity"),
@@ -156,8 +161,7 @@ mod tests {
 
     #[test]
     fn requirement_types_need_a_weight_above_one() -> Result<(), String> {
-        let types =
-            |def: &GemDef| with_requirement_types(EvalConfig::default(), Some(def)).skill_types;
+        let types = |def: &GemDef| with_gem_types(EvalConfig::default(), Some(def)).skill_types;
         let dex = skill_type_id("GemRequiresDexterity");
         let int = skill_type_id("GemRequiresIntelligence");
         let mixed = types(&gem(0, 100, 1)?);
@@ -165,7 +169,7 @@ mod tests {
         assert!(!mixed.contains(&int));
         assert!(types(&gem(0, 0, 0)?).is_empty());
         assert!(
-            with_requirement_types(EvalConfig::default(), None)
+            with_gem_types(EvalConfig::default(), None)
                 .skill_types
                 .is_empty()
         );

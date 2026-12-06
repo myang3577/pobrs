@@ -29,7 +29,7 @@ pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
 use forms::{Form, Parsed, parse_form};
 use gem_level::parse_gem_level_line;
-pub(crate) use gem_level::with_requirement_types;
+pub(crate) use gem_level::with_gem_types;
 use scan::{scan, scan_tables, squash};
 use special::parse_special_line;
 use tables::{KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS, WEAPON_MOD_FLAGS};

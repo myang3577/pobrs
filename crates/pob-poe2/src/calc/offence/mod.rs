@@ -22,7 +22,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
-use crate::mod_parser::with_requirement_types;
+use crate::mod_parser::with_gem_types;
 
 use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
 pub(super) use self::extra::{Warcries, warcries};
@@ -68,7 +68,7 @@ fn prepare_skill_setup<'a>(
     } else {
         0.0
     };
-    let level_cfg = with_requirement_types(
+    let level_cfg = with_gem_types(
         base_cfg.clone(),
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
@@ -79,8 +79,11 @@ fn prepare_skill_setup<'a>(
     };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
     if setup.skill_flags.contains("totem") {
-        let level = skill::totems::totem_level(main, data, constants, &base_db, level_bonus);
-        setup.data.insert("totemLevel".to_owned(), level);
+        let totem = skill::totems::totem_monster(main, data, constants, &base_db, level_bonus);
+        setup.data.insert("totemLevel".to_owned(), totem.level);
+        setup
+            .data
+            .insert("totemLifeMult".to_owned(), totem.life_mult);
     }
     setup.apply_scalars(&base_db);
     apply_channel_hit_time(&main.skill.id, &mut setup);
@@ -270,7 +273,7 @@ fn evaluate_skill(
 
     // The totem placement speed sets the cost per second of totem skills.
     if let Some(o) = out.as_deref_mut().filter(|_| is_totem) {
-        skill::totems::record(o, env, &base_db, &passes[0].cfg, (main, &setup), constants);
+        skill::totems::record(o, env, &base_db, &passes[0].cfg, &setup, constants);
     }
 
     if let Some(o) = out.as_deref_mut() {

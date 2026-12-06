@@ -98,6 +98,7 @@ fn calculate(
     config::calculate_charges(&mut env, &mut out, true);
     ehp::calculate_recovery(&env, &mut out);
     ehp::calculate_reservations(&env, &mut out);
+    ehp::calculate_life_recoverable(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);
     if let Some(constants) = constants {
         ehp::calculate(&env, constants, &mut out);

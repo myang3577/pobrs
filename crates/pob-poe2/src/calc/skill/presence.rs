@@ -63,10 +63,13 @@ pub(in crate::calc) fn collect_minion_limits(
                 * skill_db.more(&[name], cfg);
             scaled * skill_db.more(&["ActiveMinionLimit"], cfg)
         };
-        let limit = limit.floor();
+        // `CalcPerform.lua:1343-1349`: the unscoped base sum is published before the limit, and
+        // the first skill of the type counts the published value.
+        let unscoped_base = skill_db.sum(ModType::Base, &[name], &EvalConfig::default());
+        let first = limit.floor().max(unscoped_base);
         let shown = limits.output.entry(name).or_insert(0.0);
-        *shown = shown.max(base).max(limit);
-        limits.counted.entry(name).or_insert(limit);
+        *shown = shown.max(first);
+        limits.counted.entry(name).or_insert(first);
     }
 }
 
@@ -160,6 +163,26 @@ mod tests {
             &mut limits,
         );
         limits
+    }
+
+    #[test]
+    fn an_override_below_the_base_counts_the_base() {
+        let base = [Mod::number("ActiveRagingSpiritLimit", ModType::Base, 10.0)];
+        let low = [Mod::number(
+            "ActiveRagingSpiritLimit",
+            ModType::Override,
+            3.0,
+        )];
+        let limits = limits_of(&low, &base);
+        assert_eq!(limits.counted.get("ActiveRagingSpiritLimit"), Some(&10.0));
+        assert_eq!(limits.output.get("ActiveRagingSpiritLimit"), Some(&10.0));
+        let high = [Mod::number(
+            "ActiveRagingSpiritLimit",
+            ModType::Override,
+            14.0,
+        )];
+        let limits = limits_of(&high, &base);
+        assert_eq!(limits.counted.get("ActiveRagingSpiritLimit"), Some(&14.0));
     }
 
     #[test]

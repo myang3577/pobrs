@@ -66,23 +66,34 @@ pub(super) fn life_hit_pool(
     (life - half).max(0.0) / denom + below_pool
 }
 
-/// Recoverable life and the life hit pool with life loss prevention (possibly infinite).
-fn life_pools(env: &Env, out: &mut CalcOutput) -> f64 {
-    let low = env.config.flag("conditionLowLife") == Some(true);
+/// Recoverable life (`CalcDefence.lua:2862-2875`). The low life config caps it at the low life
+/// threshold, then Dissolution of the Flesh replaces it with the cancellable reservation.
+pub(in crate::calc) fn life_recoverable(env: &Env, out: &mut CalcOutput) {
+    let low_life = env.config.flag("conditionLowLife") == Some(true);
+    set_life_recoverable(out, low_life, flag(env, "DamageInsteadReservesLife"));
+}
+
+fn set_life_recoverable(out: &mut CalcOutput, low_life: bool, damage_reserves_life: bool) {
     let unreserved = number(out, "LifeUnreserved");
     let life = number(out, "Life");
     let mut recoverable = unreserved;
-    if low {
+    if low_life {
         recoverable = (life * number(out, "LowLifePercentage") / 100.0).min(unreserved);
         if recoverable < unreserved {
             out.set_flag("CappingLife", true);
         }
     }
-    if flag(env, "DamageInsteadReservesLife") {
+    if damage_reserves_life {
         recoverable = number(out, "LifeCancellableReservation") / 100.0 * life;
     }
-    recoverable = recoverable.max(1.0);
-    out.set("LifeRecoverable", recoverable);
+    out.set("LifeRecoverable", recoverable.max(1.0));
+}
+
+/// The life hit pool with life loss prevention (possibly infinite).
+fn life_pools(env: &Env, out: &mut CalcOutput) -> f64 {
+    let low = env.config.flag("conditionLowLife") == Some(true);
+    let life = number(out, "Life");
+    let recoverable = number(out, "LifeRecoverable");
     let prevented = sum(env, "LifeLossPrevented").min(PERCENT_CAP);
     let below_half = sum(env, "LifeLossBelowHalfPrevented");
     let prevented_below_half = (1.0 - prevented / 100.0) * below_half;
@@ -406,4 +417,51 @@ pub(in crate::calc) fn calculate(env: &Env, out: &mut CalcOutput) {
     out.set_flag("ehpSectionAnySpecificTypes", specific);
     mitigation_sources(env, out);
     total_pools(env, out, &mom_hits);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::set_life_recoverable;
+    use crate::calc::output::CalcOutput;
+
+    /// Outputs of 1000 life with `unreserved` unreserved life and a 35% low life threshold.
+    fn life(unreserved: f64) -> CalcOutput {
+        let mut out = CalcOutput::default();
+        out.set("Life", 1000.0);
+        out.set("LifeUnreserved", unreserved);
+        out.set("LowLifePercentage", 35.0);
+        out.set("LifeCancellableReservation", 80.0);
+        out
+    }
+
+    #[test]
+    fn low_life_caps_unreserved_life_above_the_threshold() {
+        let mut out = life(1000.0);
+        set_life_recoverable(&mut out, true, false);
+        assert_eq!(out.number("LifeRecoverable"), Some(350.0));
+        assert_eq!(out.flag("CappingLife"), Some(true));
+    }
+
+    #[test]
+    fn reservation_at_or_below_the_threshold_does_not_cap() {
+        for unreserved in [350.0, 200.0] {
+            let mut out = life(unreserved);
+            set_life_recoverable(&mut out, true, false);
+            assert_eq!(out.number("LifeRecoverable"), Some(unreserved));
+            assert_eq!(out.flag("CappingLife"), None, "{unreserved}");
+        }
+    }
+
+    #[test]
+    fn dissolution_of_the_flesh_replaces_the_capped_life() {
+        // Upstream sets `CappingLife` before Dissolution of the Flesh replaces the value.
+        let mut out = life(1000.0);
+        set_life_recoverable(&mut out, true, true);
+        assert_eq!(out.number("LifeRecoverable"), Some(800.0));
+        assert_eq!(out.flag("CappingLife"), Some(true));
+        let mut out = life(1000.0);
+        set_life_recoverable(&mut out, false, true);
+        assert_eq!(out.number("LifeRecoverable"), Some(800.0));
+        assert_eq!(out.flag("CappingLife"), None);
+    }
 }
