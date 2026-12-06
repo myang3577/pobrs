@@ -415,3 +415,25 @@ fn automatic_flask_condition_does_not_scale_its_own_effect() -> TestResult {
     assert_eq!(out.stat("Armour"), 1500.0);
     Ok(())
 }
+
+#[test]
+fn magic_utility_flask_effect_uses_pre_flask_conditions() -> TestResult {
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: "Rarity: MAGIC\nGranite Flask\nItem Level: 80\nImplicits: 0\n".to_owned(),
+    }];
+    let effect = r#"<Input name="customMods" string="Magic Utility Flasks applied to you have 100% increased Effect while using a Flask"/>"#;
+    let using = r#"<Input name="conditionUsingFlask" boolean="true"/>"#;
+    for (config, armour) in [(&[effect][..], 1500.0), (&[effect, using][..], 3000.0)] {
+        let out = run(
+            &Spec {
+                gear: &gear,
+                config,
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )?;
+        assert_eq!(out.stat("Armour"), armour);
+    }
+    Ok(())
+}

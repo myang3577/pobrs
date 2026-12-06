@@ -319,9 +319,18 @@ impl Enemy {
 
     /// Resistance to a damage type, within the floor and the maximum (`calcResistForType`), with
     /// extra resistance from enemy modifiers such as Scorch and curses.
-    pub(super) fn resist_with(&self, kind: &str, floor: f64, extra: f64) -> f64 {
+    pub(super) fn resist_with(
+        &self,
+        kind: &str,
+        floor: f64,
+        fixed: Option<f64>,
+        extra: f64,
+    ) -> f64 {
         let i = Self::index(kind);
-        (self.resist[i] + extra).min(self.max_resist[i]).max(floor)
+        fixed
+            .unwrap_or(self.resist[i] + extra)
+            .min(self.max_resist[i])
+            .max(floor)
     }
 }
 

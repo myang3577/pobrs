@@ -4,7 +4,9 @@ use serde_json::{Value, json};
 
 use crate::{Node, Spec, TestResult, data, run_with_constants};
 
-use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, check_near, eval_bundle};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, check_near, eval_bundle, group, rusted_sword, with_skills,
+};
 
 fn eval_cooldown_skill(
     id: &str,
@@ -129,5 +131,55 @@ fn cooldown_rounds_overrides_and_skips_rounding_for_multi_use() -> TestResult {
         &[START_NODE, extra_use],
     )?;
     check_near(cd_extra, 0.5);
+    Ok(())
+}
+
+#[test]
+fn frozen_sweep_uses_legion_cooldown_and_stored_uses() -> TestResult {
+    let mut sweep = SkillSpec::spell("FrozenSweep", "sweep_stat", [1.0, 1.0], "ColdMax");
+    sweep.types = &["Attack", "Melee", "Cold", "NonRepeatable"];
+    let mut legion = SkillSpec::spell("FrozenLegion", "legion_stat", [1.0, 1.0], "Dummy");
+    legion.types = &["Spell", "Cooldown"];
+    let mut bundle = with_skills(&[sweep, legion])?;
+    let sweep = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "FrozenSweep")
+        .ok_or("missing sweep")?;
+    sweep.part_count = 2;
+    let legion = bundle.skills.last_mut().ok_or("missing legion")?;
+    legion.levels[0].cooldown = Some(0.6);
+    legion.levels[0].stored_uses = Some(6);
+    let base = bundle
+        .bases
+        .iter_mut()
+        .find(|base| base.name == "Rusted Sword")
+        .ok_or("missing weapon")?;
+    "One Handed Axe".clone_into(&mut base.item_type);
+
+    let sweep = group(&["FrozenSweep"]).replace("count=\"1\"", "count=\"1\" skillPart=\"2\"");
+    let groups = format!("{sweep}{}", group(&["FrozenLegion"]));
+    let warcry = Node(
+        2,
+        "Infinite Power",
+        "notable",
+        &["Warcries have infinite Power"],
+    );
+    let out = eval_bundle(
+        &Spec {
+            gear: &rusted_sword(),
+            nodes: &[2],
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE, warcry],
+        &bundle,
+        true,
+    )?;
+    let cooldown = (0.6_f64 / 0.033).ceil() * 0.033;
+    check_near(out.stat("HitTime"), cooldown);
+    check_near(out.stat("HitSpeed"), 1.0 / cooldown);
+    assert_eq!(out.stat("AverageBurstHits"), 6.0);
+    assert_eq!(out.stat("WarcryPower"), 999_999.0);
     Ok(())
 }

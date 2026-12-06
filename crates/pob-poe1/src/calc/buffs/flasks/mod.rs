@@ -344,10 +344,10 @@ pub(in crate::calc) fn apply(
         ..EvalConfig::default()
     };
     let player_inc = db.sum(ModType::Inc, &["FlaskEffect"], &player_cfg);
+    let magic_utility_inc = db.sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg);
     let duration_inc = db.sum(ModType::Inc, &["FlaskDuration"], &default_cfg);
     let total_rate_inc = db.sum(ModType::Inc, &["FlaskRecoveryRate"], &default_cfg);
     set_active_conditions(db, &pending);
-    let magic_utility_inc = db.sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     let mut flasks = Vec::new();
     for flask in pending {

@@ -1,18 +1,115 @@
 //! Hit damage of the main skill (`calcDamage` and the hit loop of `CalcOffence.lua`).
 
-use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 
 use super::conversion::ConversionTable;
+use super::crit::{self, Crit};
 use super::mitigation;
 use super::skill::MainSkill;
-use crate::calc::modlib::{modifier, round};
-use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::Env;
-use crate::calc::weapon::DAMAGE_TYPES;
+use super::skill_misc;
+use crate::calc::{
+    modlib::{modifier, round, skill_data_num},
+    output::Poe1CalcOutput,
+    setup::Env,
+    weapon::DAMAGE_TYPES,
+};
 
 /// Type flags of `dmgTypeFlags` in the order of [`DAMAGE_TYPES`].
 pub(super) const TYPE_FLAGS: [u8; 5] = [0x01, 0x02, 0x04, 0x08, 0x10];
 const ELEMENTAL_FLAGS: u8 = 0x0E;
+
+/// Applies modifiers that depend on the skill's rate, projectiles, or critical strikes.
+pub(super) fn prepare_hit(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    crit: &Crit,
+    out: &mut Poe1CalcOutput,
+) {
+    skill_misc::apply_pacts(env, skill, db, out);
+    if skill.is_projectile() {
+        skill_misc::calc_projectile(env, skill, db, cfg, out);
+        tornado_shot_overlap(skill, db, cfg, out);
+    }
+    crit::apply_pulse_damage(db, skill, cfg, crit);
+    apply_damage_conversions(env, db, cfg);
+}
+
+fn tornado_shot_overlap(
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) {
+    if skill.skill.id != "TornadoShot" || cfg.skill_part != Some(2) {
+        return;
+    }
+    let secondary = db.sum(ModType::Base, &["tornadoShotSecondaryProjectiles"], cfg);
+    let hit_chance = skill_data_num(db, cfg, "tornadoShotSecondaryHitChance")
+        .unwrap_or(20.0 * secondary)
+        .clamp(0.0, 100.0);
+    let sequential = db.flag(&["SequentialProjectiles"], cfg)
+        && !db.flag(
+            &[
+                "OneShotProj",
+                "NoAdditionalProjectiles",
+                "SingleProjectile",
+                "TriggeredBySnipe",
+            ],
+            cfg,
+        );
+    let primary = if sequential {
+        1.0
+    } else {
+        out.stat("ProjectileCount")
+    };
+    db.add_mod(Mod::number(
+        "DPS",
+        ModType::More,
+        hit_chance * (primary + out.stat("SplitCount")),
+    ));
+}
+
+fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    let ratio = env
+        .constants
+        .and_then(|c| c.misc_const("Transfiguration"))
+        .unwrap_or(0.3);
+    let global = EvalConfig::default();
+    for (name, stat, flags) in [
+        ("Body", "Life", ModFlags::ATTACK),
+        ("Mind", "Mana", ModFlags::default()),
+        ("Soul", "EnergyShield", ModFlags::SPELL),
+    ] {
+        if db.flag(&[&format!("TransfigurationOf{name}")], &global) {
+            let inc = (db.sum(ModType::Inc, &[stat], &global) * ratio).floor();
+            db.add_mod(Mod::number("Damage", ModType::Inc, inc).with_flags(flags));
+        }
+    }
+    if cfg.flags.contains(ModFlags::ATTACK) && db.flag(&["SpellDamageAppliesToAttacks"], cfg) {
+        let ratio = db
+            .max_val(&["ImprovedSpellDamageAppliesToAttacks"], cfg)
+            .unwrap_or(100.0)
+            / 100.0;
+        let spell = EvalConfig {
+            flags: ModFlags::SPELL,
+            ..EvalConfig::default()
+        };
+        for entry in db.tabulate(Some(ModType::Inc), &["Damage"], &spell) {
+            let mut modifier = entry.source_mod;
+            if modifier.flags.contains(ModFlags::SPELL) {
+                modifier.flags =
+                    ModFlags::from_bits(modifier.flags.bits() & !ModFlags::SPELL.bits())
+                        | ModFlags::ATTACK;
+                if let pob_core::mod_db::ModValue::Number(value) = &mut modifier.value {
+                    *value *= ratio;
+                    db.add_mod(modifier);
+                }
+            }
+        }
+    }
+}
 
 /// Spell base damage from the skill stats (`spell_minimum_base_*_damage`).
 fn spell_base(skill: &MainSkill<'_>, env: &Env<'_>, kind: &str) -> (f64, f64) {

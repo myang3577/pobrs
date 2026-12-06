@@ -1,9 +1,9 @@
 //! Critical strike chance and multiplier of the main skill (`CalcOffence.lua` "`CritChance`" and
 //! "`CritMultiplier`" sections).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 
-use super::super::modlib::round;
+use super::super::modlib::{round, skill_data_num};
 use super::super::setup::Env;
 use super::MainSkill;
 
@@ -18,6 +18,54 @@ pub(super) struct Crit {
     /// to 100%.
     pub(super) chance: f64,
     pub(super) multiplier: f64,
+}
+
+/// Lightning Tendrils of Eccentricity averages normal pulses with guaranteed critical pulses.
+pub(super) fn apply_pulse_damage(
+    db: &mut ModDB<'_>,
+    skill: &MainSkill<'_>,
+    cfg: &EvalConfig,
+    crit: &Crit,
+) {
+    if skill.skill.id != "LightningTendrilsAltX" {
+        return;
+    }
+    let Some(interval) =
+        skill_data_num(db, cfg, "pulseInterval").filter(|&interval| interval > 0.0)
+    else {
+        return;
+    };
+    if matches!(cfg.skill_part, Some(2 | 3)) {
+        let pulses = if cfg.skill_part == Some(2) {
+            interval - 1.0
+        } else {
+            1.0
+        };
+        db.add_mod(Mod::number(
+            "DPS",
+            ModType::More,
+            (pulses / interval - 1.0) * 100.0,
+        ));
+        return;
+    }
+    let Some(damage) = skill_data_num(db, cfg, "pulseDamage") else {
+        return;
+    };
+    let extra = crit.multiplier - 1.0;
+    let normal = (interval - 1.0) * (1.0 + crit.pre_effective / 100.0 * extra);
+    let strong = (1.0 + damage / 100.0) * crit.multiplier;
+    let effective = interval * (1.0 + crit.chance / 100.0 * extra);
+    if effective > 0.0 {
+        db.add_mod(
+            Mod::number(
+                "Damage",
+                ModType::More,
+                100.0 * ((normal + strong) / effective - 1.0),
+            )
+            .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
+            .with_source("Average Pulse Damage"),
+        );
+    }
 }
 
 /// Applies `CritChanceLucky`, `BifurcateCrit`, and `EveryNUseCrit` to the critical strike chance

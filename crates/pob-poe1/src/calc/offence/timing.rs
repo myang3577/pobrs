@@ -116,11 +116,10 @@ fn calc_area(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &m
     }
 }
 
-fn calc_cooldown(
+pub(super) fn raw_cooldown(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
 ) -> Option<f64> {
     let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
     let base = skill.level.and_then(|l| l.cooldown);
@@ -130,16 +129,22 @@ fn calc_cooldown(
     let overridden = db
         .override_val(&["CooldownRecovery"], cfg)
         .and_then(|v| v.as_number());
-    let raw = if let Some(val) = overridden {
-        val
-    } else {
+    Some(overridden.unwrap_or_else(|| {
         let recovery = modifier(db, cfg, &["CooldownRecovery"]);
         if recovery <= 0.0 {
-            out.set("Cooldown", f64::INFINITY);
-            return Some(f64::INFINITY);
+            f64::INFINITY
+        } else {
+            (base.unwrap_or_default() + added) / recovery
         }
-        (base.unwrap_or(0.0) + added) / recovery
-    };
+    }))
+}
+
+pub(super) fn calc_cooldown(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> Option<f64> {
+    let raw = raw_cooldown(skill, db, cfg)?;
     let has_stored_uses = skill
         .level
         .and_then(|l| l.stored_uses)
@@ -149,9 +154,8 @@ fn calc_cooldown(
     let value = if has_stored_uses {
         raw
     } else {
-        (raw * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
+        tick_round(raw)
     };
-    out.set("Cooldown", value);
     Some(value)
 }
 
@@ -164,7 +168,7 @@ const SELF_TRIGGERED: [&str; 2] = ["Automation", "Tempest Shield"];
 const NEVER_TRIGGERED: &str = "Automation";
 
 /// Rounds a duration up to the next server tick.
-fn tick_round(seconds: f64) -> f64 {
+pub(super) fn tick_round(seconds: f64) -> f64 {
     (seconds * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
 }
 
@@ -370,6 +374,19 @@ fn apply_repeat_damage_mods(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig,
         &mut added,
     );
     collect_repeat_indexed(db, cfg, mode, repeats, more_total, &mut added);
+    let per_repeat = if mode == "AVERAGE" {
+        (repeats - 1.0) / 2.0
+    } else {
+        repeats - 1.0
+    };
+    for entry in db.tabulate(Some(ModType::Inc), &["RepeatPerRepeatAreaOfEffect"], cfg) {
+        let mut area = entry.source_mod;
+        "AreaOfEffect".clone_into(&mut area.name);
+        if let pob_core::mod_db::ModValue::Number(value) = &mut area.value {
+            *value *= per_repeat;
+            added.push(area);
+        }
+    }
     for m in added {
         db.add_mod(m);
     }
@@ -394,8 +411,18 @@ pub(super) fn calculate(
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
     calc_duration(env, skill, db, cfg, out);
+    if cfg.skill_part == Some(2)
+        && matches!(skill.skill.id.as_str(), "Spark" | "SparkAltX" | "SparkAltY")
+    {
+        let hits = 1.0 + (out.stat("Duration") / 0.66).floor();
+        db.add_mod(Mod::number("DPS", ModType::More, (hits - 1.0) * 100.0));
+        out.set("SkillDPSMultiplier", hits);
+    }
     calc_area(skill, db, cfg, out);
-    let cooldown = calc_cooldown(skill, db, cfg, out);
+    let cooldown = calc_cooldown(skill, db, cfg);
+    if let Some(cooldown) = cooldown {
+        out.set("Cooldown", cooldown);
+    }
     if let Some(base_uses) = skill.level.and_then(|l| l.stored_uses) {
         let additional = db.sum(
             ModType::Base,

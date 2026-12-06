@@ -1,25 +1,126 @@
 //! Skill outputs without a hit calculation: burst, warcry, impale and totem durations,
 //! projectile/chain/pierce/fork/split counts, melee range, aura/reservation mods, and limits.
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
+use super::timing;
 use crate::calc::buffs::gems;
-use crate::calc::modlib::{modifier, skill_data_flag};
+use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+
+fn eligible_pact(skill: &MainSkill<'_>, pact: &str) -> bool {
+    if !skill.has_type("Spell") || skill.has_type("Brand") || skill.has_type("Vaal") {
+        return false;
+    }
+    match pact {
+        "PactOfLycia" => {
+            skill.has_type("Channel") && !skill.is_ground_skill() && !skill.has_type("Triggered")
+        }
+        "PactOfBeidat" => {
+            !skill.has_type("Channel")
+                && (skill.is_projectile() || skill.has_type("Cascadable") || is_chaining(skill))
+        }
+        _ => false,
+    }
+}
+
+fn enabled_skills<'a, 'e>(
+    env: &'e Env<'a>,
+) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e> {
+    let use_second = gems::use_second_weapon_set(env.doc);
+    gems::active_skill_set(env.doc)
+        .into_iter()
+        .flat_map(|set| &set.groups)
+        .filter(move |group| gems::slot_in_active_set(group.slot.as_deref(), use_second))
+        .flat_map(move |group| MainSkill::resolve_group_all(env, group))
+}
+
+/// Empowers eligible spells with an enabled pact (`CalcOffence.lua`).
+pub(super) fn apply_pacts(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    out: &mut Poe1CalcOutput,
+) {
+    for (id, key) in [("PactOfLycia", "Lycia"), ("PactOfBeidat", "Beidat")] {
+        if eligible_pact(skill, id)
+            && let Some((pact, _)) = enabled_skills(env).find(|(pact, _)| pact.skill.id == id)
+        {
+            apply_pact(env, skill, &pact, key, db, out);
+        }
+    }
+}
+
+fn apply_pact(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    pact: &MainSkill<'_>,
+    key: &str,
+    db: &mut ModDB<'_>,
+    out: &mut Poe1CalcOutput,
+) {
+    let pact_db = pact.mod_db(env);
+    let cfg = pact.config();
+    let Some(cooldown) = timing::calc_cooldown(pact, &pact_db, &cfg) else {
+        return;
+    };
+    let cast_rate =
+        modifier(&pact_db, &cfg, &["Speed"]) * out.stat("ActionSpeedMod") / pact.base_time(env);
+    let cast_time = 1.0 / cast_rate.min(SERVER_TICK_RATE);
+    let count = pact_db.sum(ModType::Base, &[&format!("{key}EmpoweredSpells")], &cfg);
+    let stored = stored_cooldown_uses(pact, &pact_db, &cfg);
+    let use_rate = out.stat("Speed") / out.stat("Repeats");
+    let uptime = if use_rate == 0.0 {
+        1.0
+    } else {
+        ((count / use_rate / (cooldown + cast_time)).min(1.0) * stored).min(1.0)
+    };
+    let effect = if env.config.text("pactMode") == Some("MAX") {
+        1.0
+    } else {
+        uptime
+    };
+    out.set_flag("CreatePactOffensiveCalcSection", true);
+    out.set_flag(&format!("PactOf{key}Calculated"), true);
+    out.set(&format!("PactOf{key}Cooldown"), cooldown);
+    out.set(&format!("PactOf{key}CastTime"), cast_time);
+    out.set(&format!("{key}EmpoweredCount"), count);
+    out.set(&format!("{key}UpTimeRatio"), uptime * 100.0);
+    let values = pact_db.list(&[&format!("{key}PactDamage")], &cfg);
+    if let Some(ModValue::ListEntry(entry)) = values.first()
+        && let Some(ModValue::Text(json)) = entry.get("mod")
+        && let Ok(mut damage) = serde_json::from_str::<Mod>(json)
+        && let ModValue::Number(value) = &mut damage.value
+    {
+        *value *= effect;
+        db.add_mod(damage.with_source(&pact.skill.name));
+    }
+    if key == "Beidat" && skill.has_type("Cascadable") {
+        let cascades = pact_db.sum(ModType::Base, &["BeidatAdditionalCascades"], &cfg);
+        out.set("BeidatAdditionalCascades", cascades * effect);
+    }
+}
+
+pub(super) fn stored_cooldown_uses(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> f64 {
+    skill
+        .level
+        .and_then(|level| level.stored_uses)
+        .map_or(1.0, f64::from)
+        + db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg)
+}
 
 /// The `ActiveBrand` multiplier: the configured number of active Brands, capped by the largest
 /// Brand limit of the Brand skills (`CalcPerform.lua:1397`). `None` without a Brand skill.
 pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
     let configured = env.config.input_number("ActiveBrands").unwrap_or(0.0);
-    let set = gems::active_skill_set(env.doc)?;
-    let use_second = gems::use_second_weapon_set(env.doc);
-    set.groups
-        .iter()
-        .filter(|group| gems::slot_in_active_set(group.slot.as_deref(), use_second))
-        .flat_map(|group| MainSkill::resolve_group_all(env, group))
+    enabled_skills(env)
         .filter(|(skill, _)| skill.has_type("Brand"))
         .map(|(skill, _)| {
             let limit =
@@ -35,16 +136,7 @@ pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
 /// totem (`CalcPerform.lua:1410`). The limit is the one of the main skill. `None` without a
 /// totem skill.
 pub(in crate::calc) fn totems_summoned(env: &Env<'_>) -> Option<(f64, f64)> {
-    let set = gems::active_skill_set(env.doc)?;
-    let use_second = gems::use_second_weapon_set(env.doc);
-    let has_totem = set
-        .groups
-        .iter()
-        .filter(|group| {
-            group.enabled && gems::slot_in_active_set(group.slot.as_deref(), use_second)
-        })
-        .flat_map(|group| MainSkill::resolve_group_all(env, group))
-        .any(|(skill, _)| skill.has_type("SummonsTotem"));
+    let has_totem = enabled_skills(env).any(|(skill, _)| skill.has_type("SummonsTotem"));
     if !has_totem {
         return None;
     }
@@ -224,7 +316,7 @@ fn calc_pierce(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe
     out.set("PiercedCount", pierced);
 }
 
-fn calc_projectile(
+pub(super) fn calc_projectile(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
@@ -313,6 +405,41 @@ fn weapon_range_for(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) 
     }
 }
 
+fn calculate_burst(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let average = out.stat("AverageDamage");
+    let hits = out
+        .stats
+        .get("AverageBurstHits")
+        .copied()
+        .or_else(|| skill_data_num(db, cfg, "averageBurstHits"))
+        .unwrap_or_else(|| {
+            if skill.is_attack() {
+                1.0
+            } else {
+                out.stat("Repeats")
+            }
+        });
+    out.set("AverageBurstHits", hits);
+    let penalty = if db.flag(&["HasSeals"], cfg)
+        && skill.has_type("CanRapidFire")
+        && !db.flag(&["NoRepeatBonuses"], cfg)
+    {
+        modifier(db, cfg, &["SealRepeatPenalty"])
+    } else {
+        1.0
+    };
+    out.set(
+        "AverageBurstDamage",
+        average * (1.0 + (hits - 1.0) * penalty),
+    );
+    out.set_flag("ShowBurst", hits > 1.0);
+}
+
 /// Sets burst, warcry, projectile/range, aura/reservation, duration, and limit stats.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -321,10 +448,7 @@ pub(super) fn calculate(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
-    let average = out.stat("AverageDamage");
-    out.set("AverageBurstHits", 1.0);
-    out.set("AverageBurstDamage", average);
-    out.set_flag("ShowBurst", false);
+    calculate_burst(skill, db, cfg, out);
     for name in [
         "AilmentWarcryEffect",
         "OffensiveWarcryEffect",
@@ -353,9 +477,6 @@ pub(super) fn calculate(
     }
     if is_chaining(skill) {
         calc_chaining(skill, db, cfg, out);
-    }
-    if skill.is_projectile() {
-        calc_projectile(env, skill, db, cfg, out);
     }
     if skill.is_melee() && skill.has_type("MeleeSingleTarget") {
         let mut range = 100.0_f64.min(weapon_range_for(skill, db, cfg));

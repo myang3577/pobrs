@@ -43,6 +43,53 @@ fn enemy_penetration_is_not_granted_to_player() -> TestResult {
 }
 
 #[test]
+fn prototype_uses_player_resistance_and_nebulis_caps_missing_resistance_damage() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 100 to 100 Lightning Damage"],
+        ),
+    }];
+    let node = Node(
+        2,
+        "Resistance",
+        "notable",
+        &[
+            "Nearby Enemies have Lightning Resistance equal to yours",
+            "10% increased Elemental Damage per 1% Missing Fire, Cold, or Lightning Resistance, up to a maximum of 450%",
+        ],
+    );
+    let out = run_with_constants(
+        &Spec {
+            gear: &gear,
+            skill: true,
+            nodes: &[2],
+            config: &[r#"<Input name="enemyLightningResist" number="50"/>"#],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert_eq!(out.stat("LightningResist"), -60.0);
+    assert_close(out.stat("LightningHitAverage"), 100.0 * 5.5 * 1.6);
+    Ok(())
+}
+
+#[test]
+fn profane_ground_increases_chance_to_crit_the_enemy() -> TestResult {
+    let strike = SkillSpec::spell("Bolt", "bolt_damage", [50.0, 50.0], "FireMax");
+    let bundle = with_skills(&[strike])?;
+    let out = eval(
+        &bundle,
+        &group(&["Bolt"]),
+        &[START_NODE],
+        &[r#"<Input name="conditionEnemyOnProfaneGround" boolean="true"/>"#],
+    )?;
+    assert_eq!(out.stat("CritChance"), 12.0);
+    Ok(())
+}
+
+#[test]
 fn double_and_triple_damage_parse_cleanly() {
     for (line, expected_name, expected_val) in [
         (

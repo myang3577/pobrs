@@ -344,6 +344,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
         let key = match name {
             "Rage" => "RageStack",
             "SoulEater" => "SoulEaterStack",
+            "Channelling" => "ChannellingTime",
             other => other,
         };
         if name == "NearbyEnemies" || name == "NearbyRareOrUniqueEnemies" {

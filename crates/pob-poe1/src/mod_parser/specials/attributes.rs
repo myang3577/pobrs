@@ -7,6 +7,7 @@ use super::super::extra::title;
 use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
 use super::super::special::num;
+use super::super::tables::damage_type;
 
 type Build = fn(&Captures) -> Vec<Mod>;
 
@@ -88,6 +89,78 @@ fn two_types_from_hits_taken_as(c: &Captures) -> Vec<Mod> {
 }
 
 pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
+    ("channelling skills deal #% increased damage", |c| {
+        vec![
+            Mod::number("Damage", ModType::Inc, num(c)).with_tag(ModTag::SkillType {
+                skill_type: super::super::spec::skill_type::CHANNEL,
+                neg: false,
+            }),
+        ]
+    }),
+    ("nearby enemies have @ resistance equal to yours", |c| {
+        c.texts
+            .first()
+            .and_then(|kind| damage_type(kind))
+            .map_or_default(|kind| vec![Mod::flag(&format!("Enemy{kind}ResistEqualToYours"))])
+    }),
+    (
+        "#% increased elemental damage per #% missing fire, cold, or lightning resistance, up to a maximum of #%",
+        |c| {
+            let [damage, div, limit] = c.nums.as_slice() else {
+                return Vec::new();
+            };
+            vec![
+                Mod::number("ElementalDamage", ModType::Inc, *damage).with_tag(ModTag::PerStat(
+                    PerStatTag {
+                        stat_list: [
+                            "MissingFireResist",
+                            "MissingColdResist",
+                            "MissingLightningResist",
+                        ]
+                        .map(str::to_owned)
+                        .to_vec(),
+                        div: Some(*div),
+                        limit: Some(*limit),
+                        limit_total: true,
+                        ..PerStatTag::default()
+                    },
+                )),
+            ]
+        },
+    ),
+    ("transfiguration of body", |_| {
+        vec![Mod::flag("TransfigurationOfBody")]
+    }),
+    ("transfiguration of mind", |_| {
+        vec![Mod::flag("TransfigurationOfMind")]
+    }),
+    ("transfiguration of soul", |_| {
+        vec![Mod::flag("TransfigurationOfSoul")]
+    }),
+    ("all elemental damage converted to chaos damage", |_| {
+        ["Fire", "Cold", "Lightning"]
+            .map(|kind| Mod::number(&format!("{kind}DamageConvertToChaos"), ModType::Base, 100.0))
+            .to_vec()
+    }),
+    ("nearby enemies' chaos resistance is #", |c| {
+        let resistance = Mod::number("ChaosResist", ModType::Override, num(c));
+        vec![wrap_aura_mod(
+            resistance,
+            "EnemyModifier",
+            false,
+            Vec::new(),
+        )]
+    }),
+    ("attacks have #% arcane might", |c| {
+        vec![
+            Mod::flag("SpellDamageAppliesToAttacks"),
+            Mod::number("ImprovedSpellDamageAppliesToAttacks", ModType::Max, num(c)),
+        ]
+    }),
+    (
+        "warcries grant # rage per # power if you have less than # rage",
+        |_| vec![Mod::flag("Condition:CanGainRage")],
+    ),
     (
         "arcane surge also grants #% more spell damage to you",
         |c| vec![Mod::number("ArcaneSurgeDamage", ModType::Max, num(c))],

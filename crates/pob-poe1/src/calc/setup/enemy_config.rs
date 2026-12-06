@@ -64,6 +64,11 @@ pub(super) fn add_covered_in_effects(db: &mut ModDB<'_>, config: &Config) {
 /// Adds enemy config inputs: physical damage reduction (`ConfigOptions.lua:2276`) and the
 /// Withered stack count (`multiplierWitheredStackCount`).
 pub(super) fn add_enemy_multipliers(enemy_db: &mut ModDB<'_>, config: &Config) {
+    if config.flag("conditionEnemyOnProfaneGround") {
+        for (name, value) in [("CurseEffectOnSelf", 10.0), ("SelfCritChance", 100.0)] {
+            enemy_db.add_mod(Mod::number(name, ModType::Inc, value).with_source("Profane Ground"));
+        }
+    }
     if let Some(reduction) = config.number("enemyPhysicalReduction") {
         enemy_db.add_mod(
             Mod::number("PhysicalDamageReduction", ModType::Base, reduction)

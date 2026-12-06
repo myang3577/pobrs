@@ -186,6 +186,7 @@ fn hit_pass(
     let crit_mult = crit.multiplier;
     out.set("CritChance", crit_chance);
     out.set("CritMultiplier", crit_mult);
+    damage::prepare_hit(env, skill, db, cfg, &crit, out);
     // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).
     if crit_chance != 0.0 {
         db.state.set_condition("CritInPast8Sec", true);
@@ -202,6 +203,7 @@ fn hit_pass(
         out.set("HitTime", over.hit_time);
         out.set("HitSpeed", 1.0 / over.hit_time);
     }
+    skill::frozen_sweep_timing(env, skill, cfg, out);
     let hit_speed = out.stats.get("HitSpeed").copied().unwrap_or(skill_speed);
     out.set(
         "TotalDPS",

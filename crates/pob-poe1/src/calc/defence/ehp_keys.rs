@@ -84,10 +84,10 @@ pub(super) fn record_hit(env: &Env<'_>, rec: &HitRecord<'_>, out: &mut Poe1CalcO
 }
 
 /// `(1 + inc / 100) * more` over `names`, floored at zero.
-fn taken_mult(env: &Env<'_>, cfg: &EvalConfig, names: &[String]) -> f64 {
+fn taken_mult(db: &dyn ModStore, cfg: &EvalConfig, names: &[String]) -> f64 {
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let inc = env.db.sum(ModType::Inc, &names, cfg);
-    ((1.0 + inc / 100.0) * env.db.more(&names, cfg)).max(0.0)
+    let inc = db.sum(ModType::Inc, &names, cfg);
+    ((1.0 + inc / 100.0) * db.more(&names, cfg)).max(0.0)
 }
 
 fn taken_names(kind: &str, scopes: &[&str]) -> Vec<String> {
@@ -105,6 +105,8 @@ fn taken_names(kind: &str, scopes: &[&str]) -> Vec<String> {
 /// Sets `<Type>TakenReflect` and `<Type>TakenDotMult`.
 pub(super) fn record_taken_multipliers(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
+    let mut db = ModDB::with_parent(&env.db);
+    db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     out.set_flag("AnyTakenReflect", false);
     for kind in DAMAGE_TYPES {
         let mut reflect = taken_names(kind, &["Taken", "TakenWhenHit"]);
@@ -115,7 +117,7 @@ pub(super) fn record_taken_multipliers(env: &Env<'_>, out: &mut Poe1CalcOutput) 
         }
         out.set(
             &format!("{kind}TakenReflect"),
-            taken_mult(env, &cfg, &reflect),
+            taken_mult(&db, &cfg, &reflect),
         );
 
         let resist = if flag(env, &format!("SelfIgnore{kind}Resistance")) {
@@ -133,7 +135,7 @@ pub(super) fn record_taken_multipliers(env: &Env<'_>, out: &mut Poe1CalcOutput) 
             out.stat(&format!("Base{kind}DamageReduction"))
         };
         let dot = taken_names(kind, &["Taken", "TakenOverTime"]);
-        let mult = (1.0 - resist / 100.0) * (1.0 - reduction / 100.0) * taken_mult(env, &cfg, &dot);
+        let mult = (1.0 - resist / 100.0) * (1.0 - reduction / 100.0) * taken_mult(&db, &cfg, &dot);
         out.set(&format!("{kind}TakenDotMult"), mult.max(0.0));
     }
 }
@@ -256,7 +258,7 @@ fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutp
 }
 
 /// Allies and effects that take damage before the player.
-fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let category = env.enemy.damage_type.as_str();
     for (name, redirect, melee_only) in [
         ("Minion", "takenFromMinionBeforeYou", false),
@@ -316,7 +318,6 @@ pub(super) fn record_pools(
     record_bypass(env, spec, out);
     record_mind_over_matter(env, spec, mom, out);
     record_guard_and_aegis(env, spec, out);
-    record_allies(env, out);
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let pool = mom.effective_life[i];
         let total = if spec.es_bypass[i] < 100.0 && !spec.eb_protects_mana {

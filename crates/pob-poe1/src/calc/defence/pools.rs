@@ -62,6 +62,8 @@ pub(super) struct PoolSpec {
     pub(super) shared_guard_rate: f64,
     pub(super) typed_guard: [f64; 5],
     pub(super) typed_guard_rate: [f64; 5],
+    pub(super) frost_shield_life: f64,
+    pub(super) frost_shield_mitigation: f64,
 }
 
 pub(super) fn build_shift_table(env: &Env<'_>) -> [[f64; 5]; 5] {
@@ -326,7 +328,11 @@ fn total_pool_for_type(i: usize, kind: &str, mom_pool: f64, spec: &PoolSpec) -> 
         0.0
     };
     pool += spec.typed_aegis[i].max(spec.shared_aegis).max(ele_aegis);
-    apply_guard_pool(pool, i, spec)
+    apply_bypass_buffer(
+        apply_guard_pool(pool, i, spec),
+        spec.frost_shield_life,
+        100.0 - spec.frost_shield_mitigation,
+    )
 }
 
 /// Life that damage can take before the player dies (`LifeRecoverable`).
@@ -425,6 +431,8 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         shared_guard_rate,
         typed_guard,
         typed_guard_rate,
+        frost_shield_life: out.stat("FrostShieldLife").max(0.0),
+        frost_shield_mitigation: out.stat("FrostShieldDamageMitigation").clamp(0.0, 100.0),
     };
     let mut total_hit_pools = [0.0; 5];
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
