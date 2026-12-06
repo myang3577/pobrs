@@ -22,6 +22,33 @@ interface TreeNodeView {
   readonly mastery_effects: readonly MasteryEffectView[];
   /** Oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or instilling. */
   readonly recipe?: readonly string[] | undefined;
+  /** Node icon path from upstream `tree.lua`. */
+  readonly icon?: string | undefined;
+  /** Inactive mastery icon path when present (`PoE` 1). */
+  readonly inactive_icon?: string | undefined;
+  /** Active mastery icon path when present (`PoE` 1). */
+  readonly active_icon?: string | undefined;
+  /** Background effect art drawn behind an allocated mastery or cluster. */
+  readonly active_effect_image?: string | undefined;
+}
+
+/** Decorative background art drawn behind a passive tree group (`PoE` 1). */
+interface TreeGroupBackgroundView {
+  readonly x: number;
+  readonly y: number;
+  readonly image: string;
+  readonly is_half_image: boolean;
+}
+
+/** Positioned background art for a base class or ascendancy (`PoE` 2). */
+interface TreeClassBackgroundView {
+  readonly class_name: string;
+  readonly ascendancy_name?: string | undefined;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly image: string;
 }
 
 /**
@@ -53,6 +80,10 @@ interface TreeGraphView {
   readonly edges: readonly (readonly [number, number])[];
   /** The edges that draw as orbit arcs. Absent when no edge does. */
   readonly arcs?: readonly TreeArcView[];
+  /** Decorative group backgrounds (`PoE` 1). Absent when empty. */
+  readonly group_backgrounds?: readonly TreeGroupBackgroundView[];
+  /** Positioned class and ascendancy backgrounds (`PoE` 2). Absent when empty. */
+  readonly class_backgrounds?: readonly TreeClassBackgroundView[];
 }
 
 /** Stat that the passive tree power heatmap compares. */
@@ -112,7 +143,9 @@ export type {
   PowerStat,
   RankAnointsInput,
   TreeArcView,
+  TreeClassBackgroundView,
   TreeGraphView,
+  TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
 };

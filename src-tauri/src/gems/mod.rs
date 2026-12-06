@@ -1,5 +1,8 @@
 //! Tauri commands for the skill gem browser: the gem list and the support gem ranking.
 
+#[cfg(test)]
+pub(crate) mod tests;
+
 use pob_app::{GemOption, SupportRankStat, SupportRankingResult};
 use pob_core::Game;
 use tauri::State;

@@ -5,7 +5,7 @@ use pob_core::Game;
 use serde_json::json;
 
 use crate::DesktopState;
-use crate::gems_tests::{ranking_gem, skill, spell_state};
+use crate::gems::tests::{ranking_gem, skill, spell_state};
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

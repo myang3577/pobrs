@@ -4,9 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AppStatus, BuildView, IpcClient } from "../backend/types";
+import type { AppStatus, BuildView, GameAssetManifest, IpcClient } from "../backend/types";
 import { useCallback, useRef, useState } from "react";
 import { errorMessage } from "../backend/ipc";
+import { useGameAssetManifest } from "../assets/use-asset-manifest";
 
 function requireFulfilled<TValue>(result: PromiseSettledResult<TValue>): TValue {
   if (result.status === "rejected") {
@@ -45,8 +46,9 @@ async function fetchSnapshot(
   return { buildResult, statusResult };
 }
 
-/** Backend status and active build. `refresh` reloads both with stale-response protection. */
+/** Backend status, active build, and asset manifest. `refresh` reloads with stale protection. */
 function useSnapshot(client: IpcClient): {
+  assetManifest: GameAssetManifest | undefined;
   status: AppStatus | undefined;
   build: BuildView | undefined;
   buildRevision: number;
@@ -77,7 +79,10 @@ function useSnapshot(client: IpcClient): {
     },
     [client, updateBuild],
   );
-  return { build, buildRevision, refresh, setBuild: updateBuild, status };
+  const activeGame = status?.active_game ?? "poe1";
+  const loaded = status !== undefined && status.loaded_games.includes(activeGame);
+  const assetManifest = useGameAssetManifest(client, activeGame, loaded);
+  return { assetManifest, build, buildRevision, refresh, setBuild: updateBuild, status };
 }
 
 export { useSnapshot };

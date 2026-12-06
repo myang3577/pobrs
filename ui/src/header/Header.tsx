@@ -5,7 +5,7 @@
 /* oxlint-disable unicorn/no-null */
 
 import type { AppStatus, BuildSummary, BuildView, ExportedBuild, Game } from "../backend/types";
-import { GAMES, GAME_LABELS } from "../game-labels";
+import { GAMES, GAME_LABELS } from "../shared/game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./BuildHeaderControls";
 import { BuildsModal } from "./modals/BuildsModal";
@@ -14,7 +14,7 @@ import { HeaderActions } from "./HeaderActions";
 import type { HeaderActionsProps } from "./HeaderActions";
 import type { JSX } from "react";
 import type { SavedBuilds } from "../state/use-saved-builds";
-import { statusBadge } from "../status-badge";
+import { statusBadge } from "../shared/status-badge";
 import { useState } from "react";
 
 interface HeaderProps {

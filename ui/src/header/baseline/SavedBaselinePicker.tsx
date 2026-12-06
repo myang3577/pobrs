@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import type { BaselineComparison } from "../../state/use-baseline-comparison";
-import { GAME_LABELS } from "../../game-labels";
+import { GAME_LABELS } from "../../shared/game-labels";
 import type { Game } from "../../backend/types";
 import type { JSX } from "react";
 import type { SavedBuilds } from "../../state/use-saved-builds";

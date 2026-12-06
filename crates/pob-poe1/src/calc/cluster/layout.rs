@@ -29,6 +29,8 @@ pub struct ClusterNode {
     pub kind: NodeKind,
     /// Display lines with the jewel's small passive effect applied where applicable.
     pub stats: Vec<String>,
+    /// Optional upstream icon path for notables, keystones, or child sockets.
+    pub icon: Option<String>,
     /// Tree group that supplies the origin of this subgraph.
     pub group_id: u32,
     /// Orbit within the group.
@@ -136,6 +138,7 @@ impl LayoutContext<'_> {
                 name: name.clone(),
                 kind: NodeKind::Keystone,
                 stats: self.stats(name),
+                icon: self.icon(name),
                 group_id,
                 orbit: 0,
                 orbit_index: 1,
@@ -165,6 +168,7 @@ impl LayoutContext<'_> {
                 small_name.to_owned(),
                 NodeKind::Normal,
                 small_stats.clone(),
+                None,
             )
         }));
         out.nodes
@@ -180,22 +184,23 @@ impl LayoutContext<'_> {
                             name.clone(),
                             NodeKind::Notable,
                             self.stats(name),
+                            self.icon(name),
                         )
                     }),
             );
         out.nodes
             .extend(placed.sockets.iter().map(|&(index, child)| {
                 let id = socket_node_id(subgraph_id, index, child);
-                let name = self
-                    .tree
-                    .node(id)
-                    .map_or("Jewel Socket", |node| node.name.as_str());
+                let tree_node = self.tree.node(id);
+                let name = tree_node.map_or("Jewel Socket", |node| node.name.as_str());
+                let icon = tree_node.and_then(|node| node.icon.clone());
                 geometry.node(
                     id,
                     index,
                     name.to_owned(),
                     NodeKind::JewelSocket,
                     Vec::new(),
+                    icon,
                 )
             }));
         link_placement(
@@ -216,6 +221,13 @@ impl LayoutContext<'_> {
             .get(&name.to_ascii_lowercase())
             .map_or_else(Vec::new, |node| node.stats.clone())
     }
+
+    fn icon(&self, name: &str) -> Option<String> {
+        self.nodes
+            .regular
+            .get(&name.to_ascii_lowercase())
+            .and_then(|node| node.icon.clone())
+    }
 }
 
 struct Geometry {
@@ -232,6 +244,7 @@ impl Geometry {
         name: String,
         kind: NodeKind,
         stats: Vec<String>,
+        icon: Option<String>,
     ) -> ClusterNode {
         let total = self.layout.total_indices;
         let slots = if self.layout.size_index == 0 { 6 } else { 16 };
@@ -240,6 +253,7 @@ impl Geometry {
             name,
             kind,
             stats,
+            icon,
             group_id: self.group_id,
             orbit: self.layout.size_index + 1,
             orbit_index: translate_orbit_index((index + self.offset) % total, total, slots),

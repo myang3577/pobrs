@@ -9,7 +9,7 @@
 
 import type { BuildView, Game } from "../backend/types";
 import type { BaselineStats } from "../stats/stat-delta";
-import { GAME_LABELS } from "../game-labels";
+import { GAME_LABELS } from "../shared/game-labels";
 import type { JSX } from "react";
 import { PersistentBuffs } from "./PersistentBuffs";
 import { SIDEBAR_SECTIONS } from "./sidebar-sections";

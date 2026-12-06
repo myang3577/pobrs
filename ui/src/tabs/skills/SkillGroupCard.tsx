@@ -23,7 +23,7 @@ import { ImbuedSupportField } from "./ImbuedSupportField";
 import type { SetGemSkillPart } from "./GemRow";
 import { SkillGroupActions } from "./controls/SkillGroupActions";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
-import { statusBadge } from "../../status-badge";
+import { statusBadge } from "../../shared/status-badge";
 import { withKeys } from "../with-keys";
 
 function groupTitle(group: SkillGroupView): string {

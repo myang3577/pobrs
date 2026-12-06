@@ -2,12 +2,17 @@
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, eslint/no-ternary */
 /* oxlint-disable unicorn/no-null, vitest/max-expects */
 
-import type { Game, IpcClient, TimelessFinderCatalog, TimelessSeedSearchRequest } from "../types";
+import type {
+  Game,
+  IpcClient,
+  TimelessFinderCatalog,
+  TimelessSeedSearchRequest,
+} from "../../types";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./timeless";
-import type { Invoke } from "../ipc-commands";
-import { createIpcClient } from "../ipc";
-import { createMockClient } from "../mock-backend";
+import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from ".";
+import type { Invoke } from "../../ipc-commands";
+import { createIpcClient } from "../../ipc";
+import { createMockClient } from "../../mock-backend";
 
 const CATALOG = "timeless_finder_catalog";
 const SEARCH = "find_timeless_seeds";

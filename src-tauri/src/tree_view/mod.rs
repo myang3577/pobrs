@@ -1,5 +1,8 @@
 //! Compact passive tree graph for the UI canvas.
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -88,6 +91,7 @@ pub struct TreeNodeView {
     /// Whether the node belongs to an ascendancy.
     pub ascendancy: bool,
     /// Name of the ascendancy that the node belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ascendancy_name: Option<String>,
     /// Stat lines.
     pub stats: Vec<String>,
@@ -97,6 +101,51 @@ pub struct TreeNodeView {
     /// instilling this node. Empty when the node has no recipe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recipe: Vec<String>,
+    /// Node icon path from upstream `tree.lua`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Inactive mastery icon path when present (`PoE` 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inactive_icon: Option<String>,
+    /// Active mastery icon path when present (`PoE` 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_icon: Option<String>,
+    /// Background effect art drawn behind an allocated mastery or cluster.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_effect_image: Option<String>,
+}
+
+/// Decorative background art drawn behind a passive tree group (`PoE` 1).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TreeGroupBackgroundView {
+    /// World-space X coordinate of the group centre.
+    pub x: f64,
+    /// World-space Y coordinate of the group centre.
+    pub y: f64,
+    /// Upstream background image key (for example `PSGroupBackground3`).
+    pub image: String,
+    /// True when the sprite represents half of a symmetric background that is mirrored.
+    pub is_half_image: bool,
+}
+
+/// Positioned background art for a base class or ascendancy (`PoE` 2).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TreeClassBackgroundView {
+    /// Base class display name.
+    pub class_name: String,
+    /// Ascendancy display name, or `None` for a base class background.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ascendancy_name: Option<String>,
+    /// World-space X coordinate on the tree canvas.
+    pub x: f64,
+    /// World-space Y coordinate on the tree canvas.
+    pub y: f64,
+    /// World-space width on the tree canvas.
+    pub width: f64,
+    /// World-space height on the tree canvas.
+    pub height: f64,
+    /// Upstream sprite identifier (for example `ClassesStormweaver`).
+    pub image: String,
 }
 
 /// A circular arc that draws an edge between two nodes of the same group and orbit. The arc
@@ -126,6 +175,12 @@ pub struct TreeGraphView {
     pub edges: Vec<[u32; 2]>,
     /// Edges that draw as orbit arcs. Each one matches an entry of `edges`.
     pub arcs: Vec<TreeArcView>,
+    /// Decorative group backgrounds (`PoE` 1). Empty when absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group_backgrounds: Vec<TreeGroupBackgroundView>,
+    /// Positioned class and ascendancy backgrounds (`PoE` 2). Empty when absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub class_backgrounds: Vec<TreeClassBackgroundView>,
 }
 
 fn orbit_angle(slots: u32, index: u32) -> f64 {
@@ -196,10 +251,42 @@ fn edge_arc(
     })
 }
 
+fn collect_class_backgrounds(tree: &PassiveTreeData) -> Vec<TreeClassBackgroundView> {
+    let mut backgrounds = Vec::new();
+    for class in &tree.classes {
+        if let Some(bg) = &class.background {
+            backgrounds.push(TreeClassBackgroundView {
+                class_name: class.name.clone(),
+                ascendancy_name: None,
+                x: bg.x,
+                y: bg.y,
+                width: bg.width,
+                height: bg.height,
+                image: bg.image.clone(),
+            });
+        }
+        for asc in &class.ascendancies {
+            if let Some(bg) = &asc.background {
+                backgrounds.push(TreeClassBackgroundView {
+                    class_name: class.name.clone(),
+                    ascendancy_name: Some(asc.name.clone()),
+                    x: bg.x,
+                    y: bg.y,
+                    width: bg.width,
+                    height: bg.height,
+                    image: bg.image.clone(),
+                });
+            }
+        }
+    }
+    backgrounds
+}
+
 /// Builds the graph. Nodes without a group (proxy nodes) are left out, with their edges.
 #[must_use]
 pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
     let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
+    let mut visible_groups: HashSet<u32> = HashSet::new();
     let nodes: Vec<TreeNodeView> = tree
         .nodes
         .iter()
@@ -207,7 +294,9 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
             if tree.game == Game::Poe1 && is_child_expansion_socket(node.id) {
                 return None;
             }
-            let group = groups.get(&node.group_id?)?;
+            let group_id = node.group_id?;
+            let group = groups.get(&group_id)?;
+            visible_groups.insert(group_id);
             let (x, y) = node_position(tree.game, group, node);
             let mastery_effects = node
                 .mastery_effect_ids
@@ -231,6 +320,10 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 stats: node.stats.clone(),
                 mastery_effects,
                 recipe: node.recipe.clone(),
+                icon: node.icon.clone(),
+                inactive_icon: node.inactive_icon.clone(),
+                active_icon: node.active_icon.clone(),
+                active_effect_image: node.active_effect_image.clone(),
             })
         })
         .collect();
@@ -254,11 +347,28 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         .iter()
         .filter_map(|[a, b]| edge_arc(tree.game, &groups, by_id.get(a)?, by_id.get(b)?))
         .collect();
+    let group_backgrounds = tree
+        .groups
+        .iter()
+        .filter(|group| visible_groups.contains(&group.id))
+        .filter_map(|group| {
+            let bg = group.background.as_ref()?;
+            Some(TreeGroupBackgroundView {
+                x: group.x,
+                y: group.y,
+                image: bg.image.clone(),
+                is_half_image: bg.is_half_image,
+            })
+        })
+        .collect();
+    let class_backgrounds = collect_class_backgrounds(tree);
     TreeGraphView {
         version: tree.tree_version.clone(),
         nodes,
         edges,
         arcs,
+        group_backgrounds,
+        class_backgrounds,
     }
 }
 
@@ -285,109 +395,4 @@ pub(crate) async fn get_tree_viewport_data(
     state: State<'_, DesktopState>,
 ) -> Result<Option<TreeGraphView>, String> {
     run_blocking(state, move |desktop| desktop.tree_viewport_data(game)).await
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    fn node(
-        id: u32,
-        group: Option<u32>,
-        orbit: u32,
-        ascendancy: Option<&str>,
-    ) -> serde_json::Value {
-        json!({
-            "id": id, "name": format!("N{id}"), "kind": "normal",
-            "ascendancy_name": ascendancy, "class_start_index": null,
-            "group_id": group, "orbit": group.map(|_| orbit), "orbit_index": 0,
-            "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
-        })
-    }
-
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-    fn tree_with(
-        nodes: &[serde_json::Value],
-        edges: &[[u32; 2]],
-    ) -> Result<PassiveTreeData, serde_json::Error> {
-        let mut nodes = nodes.to_vec();
-        for [from, to] in edges {
-            for entry in &mut nodes {
-                if entry["id"] == *from {
-                    entry["out_edges"] = json!([to]);
-                }
-                if entry["id"] == *to {
-                    entry["in_edges"] = json!([from]);
-                }
-            }
-        }
-        serde_json::from_value(json!({
-            "game": "poe1", "tree_version": "test", "upstream_commit": "test",
-            "classes": [],
-            "groups": [
-                {"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 2], "nodes": []},
-                {"id": 8, "x": 900.0, "y": 900.0, "orbits": [0, 2], "nodes": []}
-            ],
-            "nodes": nodes
-        }))
-    }
-
-    #[test]
-    fn same_group_and_orbit_edges_become_arcs_around_the_group_centre() -> TestResult {
-        let tree = tree_with(
-            &[node(2, Some(7), 2, None), node(1, Some(7), 2, None)],
-            &[[2, 1]],
-        )?;
-        let graph = tree_graph_view(&tree);
-        assert_eq!(graph.edges, vec![[1, 2]]);
-        assert_eq!(
-            graph.arcs,
-            vec![TreeArcView {
-                from: 1,
-                to: 2,
-                x: 100.0,
-                y: 200.0,
-                radius: 162.0
-            }]
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn straight_edges_have_no_arc() -> TestResult {
-        let tree = tree_with(
-            &[
-                node(1, Some(7), 2, None),
-                node(2, Some(8), 2, None),
-                node(3, Some(7), 0, None),
-                node(4, Some(7), 0, None),
-                node(5, Some(7), 2, Some("Juggernaut")),
-            ],
-            &[[1, 2], [3, 4], [1, 5]],
-        )?;
-        let graph = tree_graph_view(&tree);
-        assert_eq!(graph.edges.len(), 3);
-        assert!(graph.arcs.is_empty(), "{:?}", graph.arcs);
-        Ok(())
-    }
-
-    #[test]
-    fn hides_poe1_child_expansion_sockets_from_static_graph() -> TestResult {
-        let tree = tree_with(
-            &[
-                node(1, Some(7), 0, None),
-                node(2491, Some(7), 1, None),
-                node(10532, Some(7), 2, None),
-            ],
-            &[[1, 2491], [2491, 10532]],
-        )?;
-        let graph = tree_graph_view(&tree);
-        let ids: Vec<u32> = graph.nodes.iter().map(|n| n.id).collect();
-        assert_eq!(ids, vec![1, 2491]);
-        assert_eq!(graph.edges, vec![[1, 2491]]);
-        Ok(())
-    }
 }

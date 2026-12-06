@@ -7,14 +7,9 @@ import type {
   CustomModBlockView,
   ItemDiffPreview,
   JewelItemView,
-  MasteryEffectView,
   NodeDiffPreview,
   StatDelta,
-  TreeArcView,
-  TreeGraphView,
   TreeJewelSocketView,
-  TreeNodeKind,
-  TreeNodeView,
 } from "../../types";
 import {
   expectArray,
@@ -24,122 +19,15 @@ import {
   expectNumber,
   expectRecord,
   expectString,
-  invalidResponse,
   parseNumberArray,
   parseStringArray,
 } from "../primitives";
+import { parseEdge, parseTreeNodeView } from "./graph";
 import { parseItemControlsMeta } from "../items";
 import { parseItemCraftState } from "../item-craft";
 import { parseTreeAnnotations } from "./tree-annotations";
 
 type JsonObject = Readonly<Record<string, unknown>>;
-
-const EDGE_TUPLE_LEN = 2;
-const EDGE_FROM_INDEX = 0;
-const EDGE_TO_INDEX = 1;
-
-function parseTreeNodeKind(value: unknown, command: string, index: number): TreeNodeKind {
-  if (
-    value === "normal" ||
-    value === "notable" ||
-    value === "keystone" ||
-    value === "mastery" ||
-    value === "socket" ||
-    value === "start"
-  ) {
-    return value;
-  }
-  throw invalidResponse(command, `expected 'nodes[${index}].kind' to be a valid node kind`);
-}
-
-function parseMasteryEffectView(value: unknown, command: string, field: string): MasteryEffectView {
-  const obj = expectRecord(value, command, field);
-  return {
-    id: expectNumber(obj, "id", command),
-    stats: parseStringArray(obj, "stats", command),
-  };
-}
-
-function parseOptionalStringArray(
-  obj: Readonly<Record<string, unknown>>,
-  key: string,
-  command: string,
-): readonly string[] | undefined {
-  if (obj[key] === undefined) {
-    return undefined;
-  }
-  return parseStringArray(obj, key, command);
-}
-
-function parseTreeNodeView(value: unknown, command: string, index: number): TreeNodeView {
-  const obj = expectRecord(value, command, `nodes[${index}]`);
-  const recipe = parseOptionalStringArray(obj, "recipe", command);
-  return {
-    ascendancy: expectBoolean(obj, "ascendancy", command),
-    ascendancy_name: expectNullableString(obj, "ascendancy_name", command),
-    id: expectNumber(obj, "id", command),
-    kind: parseTreeNodeKind(obj["kind"], command, index),
-    mastery_effects: expectArray(obj, "mastery_effects", command).map((effect, effectIdx) =>
-      parseMasteryEffectView(effect, command, `nodes[${index}].mastery_effects[${effectIdx}]`),
-    ),
-    name: expectString(obj, "name", command),
-    ...(recipe !== undefined && { recipe }),
-    stats: parseStringArray(obj, "stats", command),
-    x: expectNumber(obj, "x", command),
-    y: expectNumber(obj, "y", command),
-  };
-}
-
-function parseEdge(value: unknown, command: string, index: number): readonly [number, number] {
-  if (!Array.isArray(value) || value.length !== EDGE_TUPLE_LEN) {
-    throw invalidResponse(command, `expected 'edges[${index}]' to be a 2-element tuple`);
-  }
-  const from: unknown = value[EDGE_FROM_INDEX];
-  const to: unknown = value[EDGE_TO_INDEX];
-  if (
-    typeof from !== "number" ||
-    !Number.isFinite(from) ||
-    typeof to !== "number" ||
-    !Number.isFinite(to)
-  ) {
-    throw invalidResponse(command, `expected 'edges[${index}]' elements to be finite numbers`);
-  }
-  return [from, to];
-}
-
-function parseTreeArc(value: unknown, command: string, index: number): TreeArcView {
-  const obj = expectRecord(value, command, `arcs[${index}]`);
-  return {
-    from: expectNumber(obj, "from", command),
-    radius: expectNumber(obj, "radius", command),
-    to: expectNumber(obj, "to", command),
-    x: expectNumber(obj, "x", command),
-    y: expectNumber(obj, "y", command),
-  };
-}
-
-function parseArcs(obj: JsonObject, command: string): readonly TreeArcView[] {
-  if (obj["arcs"] === undefined) {
-    return [];
-  }
-  return expectArray(obj, "arcs", command).map((arc, idx) => parseTreeArc(arc, command, idx));
-}
-
-function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const obj = expectRecord(value, command, "response");
-  return {
-    // An older backend sends no arcs. Its edges draw as straight lines.
-    arcs: parseArcs(obj, command),
-    edges: expectArray(obj, "edges", command).map((edge, idx) => parseEdge(edge, command, idx)),
-    nodes: expectArray(obj, "nodes", command).map((node, idx) =>
-      parseTreeNodeView(node, command, idx),
-    ),
-    version: expectString(obj, "version", command),
-  };
-}
 
 function parseStatDelta(value: unknown, command: string, index: number): StatDelta {
   const obj = expectRecord(value, command, `deltas[${index}]`);
@@ -283,4 +171,5 @@ function parseTreeFields(
   };
 }
 
-export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView, parseTreeFields };
+export { parseItemDiffPreview, parseNodeDiffPreview, parseTreeFields };
+export { parseOptionalTreeGraphView } from "./graph";

@@ -1,4 +1,4 @@
-import type { Game } from "./backend/types";
+import type { Game } from "../backend/types";
 
 /** Display names of the games. */
 const GAME_LABELS: Readonly<Record<Game, string>> = {
