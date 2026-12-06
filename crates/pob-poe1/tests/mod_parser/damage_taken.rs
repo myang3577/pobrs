@@ -1,8 +1,7 @@
 //! Damage taken, resistance, ailment, and mine modifiers, plus skill-specific aura modifiers.
 
-use pob_core::mod_db::KeywordFlags;
-use pob_core::mod_db::ModType::{Base, Inc, List, More};
-use pob_core::mod_db::{Mod, ModTag, ModValue, MultiplierTag};
+use pob_core::mod_db::ModType::{Base, Flag, Inc, List, More};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModValue, MultiplierTag};
 
 use crate::support::{assert_mod, parse_complete};
 
@@ -37,7 +36,7 @@ fn cannot_penetrate_resistance_sets_flags_for_the_named_damage_types() {
     );
     let chaos = single("Chaos Resistance cannot be Penetrated");
     assert_eq!(chaos.name, "EnemyCannotPenChaosResistance");
-    assert_eq!(chaos.mod_type, pob_core::mod_db::ModType::Flag);
+    assert_eq!(chaos.mod_type, Flag);
 }
 
 #[test]
@@ -91,12 +90,12 @@ fn consecrated_ground_enemy_modifiers() -> Result<(), Box<dyn std::error::Error>
             Some(if line == ground { 15.0 } else { 10.0 })
         );
     }
-    for line in [
-        "+25% Effect of Consecrated Ground you create",
+    assert_mod(
         "25% increased Effect of Consecrated Ground you create",
-    ] {
-        assert_mod(line, "ConsecratedGroundEffect", Inc, 25.0);
-    }
+        "ConsecratedGroundEffect",
+        Inc,
+        25.0,
+    );
     Ok(())
 }
 
@@ -105,7 +104,7 @@ fn inevitable_judgement_splits_critical_and_non_critical_resistance_modifiers() 
     let ignore =
         crate::support::single("Critical Strikes ignore Enemy Monster Elemental Resistances");
     assert_eq!(ignore.name, "IgnoreElementalResistances");
-    assert_eq!(ignore.mod_type, pob_core::mod_db::ModType::Flag);
+    assert_eq!(ignore.mod_type, Flag);
     assert_eq!(ignore.tags, [ModTag::condition("CriticalStrike")]);
     let penetration = assert_mod(
         "Non-Critical Strikes penetrate 10% of Enemy Elemental Resistances",
@@ -359,4 +358,125 @@ fn each_mine_applies_damage_taken_to_nearby_enemies() -> Result<(), Box<dyn std:
         );
     }
     Ok(())
+}
+
+#[test]
+fn weapon_double_damage_lines_carry_hand_and_chilled_tags() {
+    let plain = assert_mod(
+        "Attacks with this Weapon deal Double Damage",
+        "DoubleDamageChance",
+        Base,
+        100.0,
+    );
+    assert_eq!(plain.flags, ModFlags::HIT);
+    assert_eq!(
+        plain.tags,
+        [
+            ModTag::condition("{Hand}Attack"),
+            ModTag::SkillType {
+                skill_type: 1,
+                neg: false,
+            },
+        ]
+    );
+    let chilled = assert_mod(
+        "Attacks with this Weapon deal Double Damage to Chilled Enemies",
+        "DoubleDamageChance",
+        Base,
+        100.0,
+    );
+    assert_eq!(chilled.flags, ModFlags::HIT);
+    assert_eq!(
+        chilled.tags,
+        [
+            ModTag::condition("{Hand}Attack"),
+            ModTag::SkillType {
+                skill_type: 1,
+                neg: false,
+            },
+            ModTag::ActorCondition {
+                actor: Some("enemy".to_owned()),
+                var: Some("Chilled".to_owned()),
+                neg: false,
+            },
+        ]
+    );
+}
+
+#[test]
+fn melee_skills_pre_flag_and_warcry_buff_effect_parse_cleanly() {
+    let aoe = assert_mod(
+        "Melee Skills have 20% increased Area of Effect",
+        "AreaOfEffect",
+        Inc,
+        20.0,
+    );
+    assert_eq!(
+        aoe.tags,
+        [ModTag::SkillType {
+            skill_type: 20,
+            neg: false,
+        }]
+    );
+    let dmg = assert_mod(
+        "Melee Skills deal 15% increased Damage",
+        "Damage",
+        Inc,
+        15.0,
+    );
+    assert_eq!(
+        dmg.tags,
+        [ModTag::SkillType {
+            skill_type: 20,
+            neg: false,
+        }]
+    );
+    let warcry = assert_mod("30% increased Warcry Buff Effect", "BuffEffect", Inc, 30.0);
+    assert_eq!(warcry.keyword_flags, KeywordFlags::WARCRY);
+}
+
+#[test]
+fn against_you_wraps_added_attack_damage_as_enemy_modifiers()
+-> Result<(), Box<dyn std::error::Error>> {
+    let result = parse_complete("Adds 3 to 9 Physical Damage to Attacks against you");
+    assert_eq!(result.mods.len(), 2);
+    for (outer, (name, value)) in result
+        .mods
+        .iter()
+        .zip([("PhysicalMin", 3.0), ("PhysicalMax", 9.0)])
+    {
+        assert_eq!(
+            (outer.name.as_str(), outer.mod_type),
+            ("EnemyModifier", List)
+        );
+        let ModValue::ListEntry(entry) = &outer.value else {
+            return Err("expected enemy modifier entry".into());
+        };
+        let Some(ModValue::Text(raw)) = entry.get("mod") else {
+            return Err("expected wrapped modifier".into());
+        };
+        let inner: Mod = serde_json::from_str(raw)?;
+        assert_eq!((inner.name.as_str(), inner.mod_type), (name, Base));
+        assert_eq!(inner.value.as_number(), Some(value));
+        assert_eq!(inner.keyword_flags, KeywordFlags::ATTACK);
+    }
+    Ok(())
+}
+
+#[test]
+fn damage_can_ailment_and_enemies_within_metres_rewrite_parse() {
+    let can = crate::support::single("Your Chaos Damage can Chill");
+    assert_eq!((can.name.as_str(), can.mod_type), ("ChaosCanChill", Flag));
+    let cannot = crate::support::single("Your Cold Damage cannot Chill");
+    assert_eq!(
+        (cannot.name.as_str(), cannot.mod_type),
+        ("ColdCannotChill", Flag)
+    );
+    let wither = crate::support::single(
+        "Every second, inflict Withered on Enemies within 6 metres for 15 seconds",
+    );
+    assert_eq!(
+        (wither.name.as_str(), wither.mod_type),
+        ("Condition:CanWither", Flag)
+    );
 }

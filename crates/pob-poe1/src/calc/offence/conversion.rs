@@ -140,6 +140,7 @@ fn spell_damage_applies_to_attacks(db: &mut ModDB<'_>, cfg: &EvalConfig) {
                     scale_limit_tag(tag, ratio);
                 }
                 if modifier.source.as_deref() == Some("Strength") {
+                    // Local negation stands in for upstream `ReplaceMod` on the parent store.
                     let strength = db.get_stat("StrDmgBonus", cfg);
                     db.add_mod(
                         Mod::number("PhysicalDamage", ModType::Inc, -strength)

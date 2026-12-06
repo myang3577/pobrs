@@ -38,9 +38,11 @@ const KW_MINE: u64 = KeywordFlags::MINE.bits();
 const KW_BRAND: u64 = KeywordFlags::BRAND.bits();
 const KW_TOTEM: u64 = KeywordFlags::TOTEM.bits();
 const KW_TRAP: u64 = KeywordFlags::TRAP.bits();
+const KW_WARCRY: u64 = KeywordFlags::WARCRY.bits();
 
 const AURA_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::AURA)];
 const HERALD_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::HERALD)];
+const MELEE_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::MELEE)];
 const RANGED_ATTACK_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::RANGED_ATTACK)];
 const TRIGGERED_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::TRIGGERED)];
 
@@ -125,6 +127,8 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("with chaos damage").tags(&[TagSpec::Cond("ChaosHasDamage")]),
     F::flag("with ailments").flags(AILMENT),
     F::flag("for ailments").flags(AILMENT),
+    F::flag("warcry").keywords(KW_WARCRY),
+    F::flag("against you").aura(AuraWrap::EnemyModifier),
     F::flag("area").flags(AREA),
     F::flag("projectile").flags(PROJECTILE),
 ];
@@ -185,6 +189,8 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("projectile attack skills deal ").tags(RANGED_ATTACK_SKILL),
     F::flag("aura skills have ").tags(AURA_SKILL),
     F::flag("aura skills deal ").tags(AURA_SKILL),
+    F::flag("melee skills have ").tags(MELEE_SKILL),
+    F::flag("melee skills deal ").tags(MELEE_SKILL),
     F::flag("skills fire "),
     F::flag("skills have "),
     F::flag("skills deal "),

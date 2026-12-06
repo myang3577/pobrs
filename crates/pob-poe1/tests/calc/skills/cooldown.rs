@@ -210,3 +210,48 @@ fn frozen_sweep_ignores_a_disabled_legion() -> TestResult {
     assert!(!out.stats.contains_key("HitTime"));
     Ok(())
 }
+
+#[test]
+fn frozen_sweep_clears_show_average_so_combined_uses_total_dps() -> TestResult {
+    let mut sweep = SkillSpec::spell("FrozenSweep", "sweep_stat", [1.0, 1.0], "ColdMax");
+    sweep.types = &["Attack", "Melee", "Cold", "NonRepeatable"];
+    let mut legion = SkillSpec::spell("FrozenLegion", "legion_stat", [1.0, 1.0], "Dummy");
+    legion.types = &["Spell", "Cooldown"];
+    let mut bundle = with_skills(&[sweep, legion])?;
+    let sweep_def = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "FrozenSweep")
+        .ok_or("missing sweep")?;
+    sweep_def.part_count = 2;
+    sweep_def.base_mods = serde_json::from_value(json!([{
+        "name": "SkillData", "mod_type": "LIST",
+        "value": {"key": "showAverage", "value": true},
+        "flags": 0, "keyword_flags": 0, "tags": []
+    }]))?;
+    let legion_def = bundle.skills.last_mut().ok_or("missing legion")?;
+    legion_def.levels[0].cooldown = Some(0.6);
+    legion_def.levels[0].stored_uses = Some(6);
+    let base = bundle
+        .bases
+        .iter_mut()
+        .find(|b| b.name == "Rusted Sword")
+        .ok_or("missing weapon")?;
+    "One Handed Axe".clone_into(&mut base.item_type);
+    let in_slot = |id: &str| group(&[id]).replace("slot=\"\"", "slot=\"Weapon 1\"");
+    let sweep_grp = in_slot("FrozenSweep").replace("count=\"1\"", "count=\"1\" skillPart=\"2\"");
+    let groups = format!("{sweep_grp}{}", in_slot("FrozenLegion"));
+    let out = eval_bundle(
+        &Spec {
+            gear: &rusted_sword(),
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE],
+        &bundle,
+        true,
+    )?;
+    check_near(out.stat("CombinedDPS"), out.stat("TotalDPS"));
+    check_near(out.stat("CombinedAvg"), out.stat("TotalDPS"));
+    Ok(())
+}

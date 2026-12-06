@@ -30,6 +30,10 @@ pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Confi
             config.flag("flameWallAddedDamage"),
             "Condition:FlameWallAddedDamage",
         ),
+        (
+            config.text("warcryMode") == Some("MAX"),
+            "Condition:WarcryMaxHit",
+        ),
     ] {
         if enabled {
             db.add_mod(Mod::flag(flag).with_source("Config"));

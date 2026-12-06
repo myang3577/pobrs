@@ -46,8 +46,8 @@ fn flasks_apply_after_custom_mods_weapon_conditions_and_config() -> TestResult {
     // 1500 * (1 + 0.20 + 0.30) = 2250 Armour.
     assert_eq!(out.stat("Armour"), 2250.0);
 
-    // Explicit conditionUsingFlask = false keeps UsingFlask disabled despite active flask.
-    let disabled_flask = Spec {
+    // Unchecked conditionUsingFlask does not disable an active flask (`ConfigOptions.lua:1121`).
+    let active_flask = Spec {
         gear: &[Gear {
             slot: "Flask 1",
             text: item("Granite Flask", &["+25% to Fire Resistance"]),
@@ -58,8 +58,12 @@ fn flasks_apply_after_custom_mods_weapon_conditions_and_config() -> TestResult {
         ],
         ..Spec::default()
     };
-    let no_cond = run(&disabled_flask, &[START_NODE])?;
-    assert_eq!(no_cond.stat("FireResist"), -60.0 + 25.0);
+    assert_eq!(run(&active_flask, &[START_NODE])?.stat("FireResist"), -5.0);
+    let no_flask = Spec {
+        gear: &[],
+        ..active_flask
+    };
+    assert_eq!(run(&no_flask, &[START_NODE])?.stat("FireResist"), -60.0);
     Ok(())
 }
 

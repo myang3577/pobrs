@@ -356,11 +356,7 @@ fn apply_config_multipliers(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config
 
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
-        if !value {
-            db.state.set_condition(name, false);
-            continue;
-        }
-        if name == "Stationary" {
+        if !value || name == "Stationary" {
             continue;
         }
         db.add_mod(Mod::flag(&format!("Condition:{name}")).with_source("Config"));

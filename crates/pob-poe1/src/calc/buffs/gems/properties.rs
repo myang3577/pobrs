@@ -24,7 +24,9 @@ fn gem_property(
     let word_matches = |word: &str| match word {
         "skill" => !skill.is_support,
         "support" => skill.is_support,
-        "aoe" => has_tag("area") || has_type("Area"),
+        "aoe" => has_tag("area"),
+        "non-exceptional" => !has_tag("exceptional"),
+        "non-vaal" => !has_tag("vaal"),
         "elemental" => ["Fire", "Cold", "Lightning"].iter().any(|t| has_type(t)),
         _ => has_type(word) || has_tag(word),
     };

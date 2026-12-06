@@ -10,7 +10,7 @@ use super::{
     skill_keywords, stat_map_entries, support_gem_bonus, type_ids_of,
 };
 use crate::calc::buffs::merge_mods;
-use crate::calc::modlib::{self, modifier, scale_mod_in_place};
+use crate::calc::modlib::{self, modifier, scale_mod_in_place, skill_data_flag, skill_data_num};
 use crate::calc::setup::Env;
 
 /// Skill modifier store and collected global entries for one active skill in the buff pass.
@@ -149,6 +149,127 @@ pub(in crate::calc::buffs) fn buff_scale(
     let inc = store.sum(ModType::Inc, &BUFF_EFFECT, &store_cfg)
         + skill_db.sum(ModType::Inc, &[specific.as_str()], &store_cfg);
     ((1.0 + inc / 100.0) * store.more(&BUFF_EFFECT[..2], &store_cfg)).max(0.0)
+}
+
+/// Warcry buff multiplier (`CalcPerform.lua:2476-2500`): `BuffEffect`, power bonus
+/// (`floor(min(warcryPower, limit) / div)`), and duration-to-cooldown uptime.
+pub(in crate::calc::buffs) fn warcry_scale(
+    player_db: &ModDB<'_>,
+    skill_db: &ModDB<'_>,
+    active: &GemEffect<'_>,
+    cfg: &EvalConfig,
+    meta: &GlobalEffectMeta,
+) -> f64 {
+    let global = EvalConfig::default();
+    let warcry_power = player_db
+        .override_val(&["WarcryPower"], &global)
+        .and_then(|v| v.as_number())
+        .unwrap_or_else(|| {
+            let base = player_db.sum(ModType::Base, &["WarcryPower"], &global);
+            let inc = player_db.sum(ModType::Inc, &["WarcryPower"], &global);
+            let min_power = player_db.sum(ModType::Base, &["MinimumWarcryPower"], &global);
+            (base * (1.0 + inc / 100.0)).max(min_power)
+        });
+    let power_bonus = match meta.div {
+        Some(div) if div > 0.0 => {
+            let capped = meta.limit.map_or(warcry_power, |lim| warcry_power.min(lim));
+            (capped / div).floor()
+        }
+        _ => 1.0,
+    };
+    let uptime = warcry_uptime(player_db, skill_db, active, cfg);
+    let inc = skill_db.sum(ModType::Inc, &BUFF_EFFECT, cfg);
+    let more = skill_db.more(&BUFF_EFFECT[..2], cfg);
+    ((1.0 + inc / 100.0) * more).max(0.0) * power_bonus * uptime
+}
+
+fn warcry_uptime(
+    player_db: &ModDB<'_>,
+    skill_db: &ModDB<'_>,
+    active: &GemEffect<'_>,
+    cfg: &EvalConfig,
+) -> f64 {
+    if player_db.flag(&["Condition:WarcryMaxHit"], &EvalConfig::default()) {
+        return 1.0;
+    }
+    let duration_mod = modifier(skill_db, cfg, &["Duration", "PrimaryDuration"]).max(0.0);
+    let duration_base = skill_data_num(skill_db, cfg, "duration").unwrap_or(0.0)
+        + skill_db.sum(ModType::Base, &["Duration", "PrimaryDuration"], cfg);
+    let full_duration = duration_base * duration_mod;
+    let base_cooldown = skill_data_num(skill_db, cfg, "cooldown")
+        .or_else(|| active.level_def().and_then(|l| l.cooldown))
+        .unwrap_or(0.0);
+    let actual_cooldown = skill_db
+        .override_val(&["CooldownRecovery"], cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or_else(|| {
+            let added = skill_db.sum(ModType::Base, &["CooldownRecovery"], cfg);
+            let recovery = modifier(skill_db, cfg, &["CooldownRecovery"]);
+            if recovery <= 0.0 {
+                f64::INFINITY
+            } else {
+                (base_cooldown + added) / recovery
+            }
+        });
+    if actual_cooldown <= 0.0 {
+        1.0
+    } else {
+        (full_duration / actual_cooldown).clamp(0.0, 1.0)
+    }
+}
+
+/// Active-skill metadata collected during the buff pass (`HexDoomLimit`, minion limits, Bonechill).
+#[derive(Default)]
+pub(in crate::calc::buffs) struct ActiveSkillMeta {
+    pub(in crate::calc::buffs) hex_doom_limit: Option<f64>,
+    pub(in crate::calc::buffs) minion_limits: BTreeMap<&'static str, f64>,
+    pub(in crate::calc::buffs) has_bonechill: bool,
+}
+
+impl ActiveSkillMeta {
+    pub(in crate::calc::buffs) fn record(
+        &mut self,
+        player_db: &ModDB<'_>,
+        types: &BTreeSet<String>,
+        skill_db: &ModDB<'_>,
+        cfg: &EvalConfig,
+    ) {
+        if types.contains("Hex")
+            && types.contains("AppliesCurse")
+            && !types.contains("TotemCastsWhenNotDetached")
+        {
+            let max_doom = skill_db.sum(ModType::Base, &["MaxDoom"], cfg);
+            self.hex_doom_limit = Some(self.hex_doom_limit.map_or(max_doom, |v| v.max(max_doom)));
+        }
+        for (applies, key) in [
+            (types.contains("Golem"), "ActiveGolemLimit"),
+            (
+                types.contains("CreatesSentinelMinion") && types.contains("Herald"),
+                "ActiveSentinelOfPurityLimit",
+            ),
+        ] {
+            if applies {
+                let count = player_db
+                    .override_val(&[key], cfg)
+                    .and_then(|v| v.as_number())
+                    .unwrap_or_else(|| {
+                        modlib::value(skill_db, cfg, key)
+                            * skill_db.more(&["ActiveMinionLimit"], cfg)
+                    })
+                    .floor();
+                self.minion_limits
+                    .entry(key)
+                    .and_modify(|v| *v = v.max(count))
+                    .or_insert(count);
+            }
+        }
+        let can_chill = types.contains("ChillingArea")
+            || types.contains("NonHitChill")
+            || !skill_db.flag(&["CannotChill"], cfg);
+        if skill_data_flag(skill_db, cfg, "supportBonechill") && can_chill {
+            self.has_bonechill = true;
+        }
+    }
 }
 
 /// Defence and resistance bonuses that active auras grant to the main skill's totem.

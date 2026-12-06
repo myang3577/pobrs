@@ -102,11 +102,10 @@ fn rewrite_within_metres(line: &str) -> Option<String> {
         .strip_prefix(" metres")
         .or_else(|| after[num_len..].strip_prefix(" metre"))?;
     let prefix = line[..idx].trim_end();
-    if let Some(head) = prefix.strip_suffix("allies") {
-        return Some(format!("{head}nearby allies{unit}"));
-    }
-    if let Some(head) = prefix.strip_suffix("enemy") {
-        return Some(format!("{head}nearby enemy{unit}"));
+    for noun in ["allies", "enemies", "enemy"] {
+        if let Some(head) = prefix.strip_suffix(noun) {
+            return Some(format!("{head}nearby {noun}{unit}"));
+        }
     }
     None
 }
@@ -147,9 +146,6 @@ fn consume_pre_flags(parts: &mut Parts, line: &mut String) {
         *line = line[used..].to_owned();
     } else if let Some(s) = scan(line, PRE_FLAGS, true) {
         apply_flag(parts, s.entry, true);
-        if s.entry.aura != AuraWrap::None {
-            parts.aura = s.entry.aura;
-        }
         *line = s.rest;
     }
 }
@@ -184,7 +180,9 @@ fn parse_generic(mut line: String) -> ParseResult {
         let Some(s) = scan(&line, MOD_FLAGS, false) else {
             break;
         };
-        flagged = true;
+        if s.entry.flags != 0 || s.entry.keywords != 0 || !s.entry.tags.is_empty() {
+            flagged = true;
+        }
         apply_flag(&mut parts, s.entry, false);
         line = s.rest;
     }
@@ -214,6 +212,9 @@ fn damage_keywords(scope: DamageScope) -> u64 {
 fn apply_flag(parts: &mut Parts, entry: &FlagEntry, pre: bool) {
     parts.flags |= entry.flags;
     parts.keywords |= entry.keywords;
+    if entry.aura != AuraWrap::None && parts.aura == AuraWrap::None {
+        parts.aura = entry.aura;
+    }
     let tags = tags_of(entry.tags);
     if pre {
         parts.pre_tags.extend(tags);

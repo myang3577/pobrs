@@ -143,6 +143,7 @@ fn gem_level_keywords_match_gem_tags() {
 #[test]
 fn aoe_gem_levels_apply_to_area_support_gems() {
     let support = named("SupportIntensify", "Intensify", true, &[]);
+    let area_type_only = named("AreaTypeOnly", "Area Type Only", true, &["Area"]);
     let tags = ["area".to_owned(), "support".to_owned()];
     let mut db = ModDB::new();
     let parsed = crate::mod_parser::parse_mod("+2 to Level of Socketed AoE Gems");
@@ -152,6 +153,43 @@ fn aoe_gem_levels_apply_to_area_support_gems() {
     ));
     assert_eq!(gem_level(&db, &support, &tags, Some("Helmet"), 21), 23);
     assert_eq!(gem_level(&db, &support, &[], Some("Helmet"), 21), 21);
+    assert_eq!(gem_level(&db, &area_type_only, &[], Some("Helmet"), 21), 21);
+}
+
+#[test]
+fn non_exceptional_and_non_vaal_gem_keywords_check_gem_tags() {
+    let support = named("SupportCritDmg", "Increased Critical Damage", true, &[]);
+    let active = named("Fireball", "Fireball", false, &["Spell"]);
+    let mut db = ModDB::new();
+    db.add_list(
+        &crate::mod_parser::parse_mod("+1 to Level of all non-Exceptional Support Gems").mods,
+    );
+    db.add_list(&crate::mod_parser::parse_mod("+2 to Level of all non-Vaal Skill Gems").mods);
+    assert_eq!(
+        gem_level(&db, &support, &["support".to_owned()], None, 20),
+        21
+    );
+    assert_eq!(
+        gem_level(
+            &db,
+            &support,
+            &["support".to_owned(), "exceptional".to_owned()],
+            None,
+            4
+        ),
+        4
+    );
+    assert_eq!(gem_level(&db, &active, &["spell".to_owned()], None, 20), 22);
+    assert_eq!(
+        gem_level(
+            &db,
+            &active,
+            &["spell".to_owned(), "vaal".to_owned()],
+            None,
+            20
+        ),
+        20
+    );
 }
 
 #[test]

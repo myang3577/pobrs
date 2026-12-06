@@ -332,10 +332,7 @@ fn resolve_active_flasks(db: &ModDB<'_>, pending: &[PendingFlask]) -> Vec<bool> 
 
 fn set_active_conditions(db: &mut ModDB<'_>, pending: &[PendingFlask]) {
     if !pending.is_empty() {
-        db.state
-            .conditions
-            .entry("UsingFlask".to_owned())
-            .or_insert(true);
+        db.state.set_condition("UsingFlask", true);
     }
     for f in pending {
         if !f.clean_base.is_empty() {

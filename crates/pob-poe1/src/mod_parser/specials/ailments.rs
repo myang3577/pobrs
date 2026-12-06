@@ -1,10 +1,20 @@
 //! Whole-line specials for damaging ailment stacking, base duration, and fire-only damage.
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, StatThresholdTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, StatThresholdTag};
 
-use super::super::pipeline::wrap_aura_mod;
-use super::super::scan::Captures;
-use super::super::special::{Build, deals_only, num};
+use super::super::{
+    pipeline::wrap_aura_mod,
+    scan::Captures,
+    spec::skill_type,
+    special::{Build, deals_only, num},
+};
+
+fn title_word(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
 
 fn additional_ignite(_: &Captures) -> Vec<Mod> {
     vec![
@@ -43,13 +53,7 @@ fn all_damage_can_ignite(_: &Captures) -> Vec<Mod> {
 /// `Inflict <element> Exposure on Hit, applying -#% to <element> Resistance`: the enemy gets the
 /// lowest exposure it has (`ModParser.lua:4392`).
 fn inflict_exposure(c: &Captures) -> Vec<Mod> {
-    let title = |word: Option<&String>| {
-        let word = word.map_or("", String::as_str);
-        let mut chars = word.chars();
-        chars.next().map_or_else(String::new, |first| {
-            first.to_uppercase().chain(chars).collect()
-        })
-    };
+    let title = |word: Option<&String>| title_word(word.map_or("", String::as_str));
     let effective = || ModTag::condition("Effective");
     vec![
         Mod::number(
@@ -79,11 +83,7 @@ fn extra_exposure(c: &Captures) -> Vec<Mod> {
 /// `<Element> Exposure you inflict applies an extra #% to <Element> Resistance`
 /// (`ModParser.lua:4408-4410`).
 fn extra_element_exposure(c: &Captures) -> Vec<Mod> {
-    let element = c.texts.first().map_or("", String::as_str);
-    let mut chars = element.chars();
-    let title: String = chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    });
+    let title = title_word(c.texts.first().map_or("", String::as_str));
     vec![Mod::number(
         &format!("Extra{title}Exposure"),
         ModType::Base,
@@ -168,7 +168,49 @@ fn always_inflict(ailment: &str, aura: Option<&str>) -> Vec<Mod> {
     vec![m]
 }
 
+/// `Attacks with this Weapon deal Double Damage` (`ModParser.lua:3210, 3224`).
+fn weapon_double_damage(chilled_enemy: bool) -> Vec<Mod> {
+    let mut m = Mod::number("DoubleDamageChance", ModType::Base, 100.0)
+        .with_flags(ModFlags::HIT)
+        .with_tag(ModTag::condition("{Hand}Attack"))
+        .with_tag(ModTag::SkillType {
+            skill_type: skill_type::ATTACK,
+            neg: false,
+        });
+    if chilled_enemy {
+        m = m.with_tag(ModTag::ActorCondition {
+            actor: Some("enemy".to_owned()),
+            var: Some("Chilled".to_owned()),
+            neg: false,
+        });
+    }
+    vec![m]
+}
+
+/// `Your <Element> Damage can/cannot <Ailment>` (`ModParser.lua:3706-3711`).
+fn damage_can_ailment(c: &Captures, verb: &str) -> Vec<Mod> {
+    let (Some(element), Some(ailment)) = (c.texts.first(), c.texts.get(1)) else {
+        return Vec::new();
+    };
+    vec![Mod::flag(&format!(
+        "{}{verb}{}",
+        title_word(element),
+        title_word(ailment)
+    ))]
+}
+
 pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
+    ("attacks with this weapon deal double damage", |_| {
+        weapon_double_damage(false)
+    }),
+    (
+        "attacks with this weapon deal double damage to chilled enemies",
+        |_| weapon_double_damage(true),
+    ),
+    ("your @ damage can @", |c| damage_can_ailment(c, "Can")),
+    ("your @ damage cannot @", |c| {
+        damage_can_ailment(c, "Cannot")
+    }),
     ("scorch enemies in close range when you block", |_| {
         always_inflict("Scorch", None)
     }),
@@ -248,14 +290,7 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
         blind_effect,
     ),
     ("nearby enemies are blinded", blinded_nearby_enemies),
-    (
-        "enemies within # metres are blinded",
-        blinded_nearby_enemies,
-    ),
-    (
-        "enemies within # metres are scorched",
-        scorched_nearby_enemies,
-    ),
+    ("nearby enemies are scorched", scorched_nearby_enemies),
     ("unaffected by ignite", |_| unaffected("Ignite", Vec::new())),
     (
         "unaffected by ignite or shock if maximum life and maximum mana are within #",
@@ -328,10 +363,6 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
             })
             .collect()
         },
-    ),
-    (
-        "every second, inflict withered on enemies within # metres for # seconds",
-        |_| vec![Mod::flag("Condition:CanWither")],
     ),
     (
         "every second, inflict withered on nearby enemies for # seconds",

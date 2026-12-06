@@ -383,7 +383,9 @@ pub(super) fn show_average(
     cfg: &EvalConfig,
     out: &Poe1CalcOutput,
 ) -> bool {
-    if out.stat("SkillTriggerRate") > 0.0 {
+    if out.stat("SkillTriggerRate") > 0.0
+        || matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX")
+    {
         return false;
     }
     let has_cooldown = skill_data_num(db, cfg, "trapCooldown").is_some()
