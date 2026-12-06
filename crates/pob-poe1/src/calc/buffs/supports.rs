@@ -6,7 +6,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
-    GemEffect, active_skill_set, effective_slot, gem_tags, level_bonus, quality_bonus,
+    GemEffect, active_skill_set, effective_slot, gem_level, gem_tags, quality_bonus,
     resolve_gem_skills, slot_in_active_set, use_second_weapon_set,
 };
 use super::socket_quality;
@@ -18,6 +18,7 @@ fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
         level,
         quality: 0,
         enable_global: true,
+        skill_part: None,
     }
 }
 
@@ -240,11 +241,12 @@ fn own_supports<'a>(
         {
             let effect = GemEffect {
                 skill,
-                level: spec.level.unwrap_or(1) + level_bonus(db, skill, tags, slot),
+                level: gem_level(db, skill, tags, slot, spec.level.unwrap_or(1)),
                 quality: spec.quality.unwrap_or(0)
                     + quality_bonus(db, skill, tags, slot)
                     + socket_quality::bonus(doc, data, db, group, index),
                 enable_global,
+                skill_part: None,
             };
             add_best_support(&mut list, effect);
         }

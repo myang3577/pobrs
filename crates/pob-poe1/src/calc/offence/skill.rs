@@ -45,8 +45,6 @@ pub(in super::super) struct MainSkill<'a> {
     pub(super) enabled: bool,
     /// True for the off hand pass of a dual wielded attack (`OffHandAttack`).
     off_hand: bool,
-    /// Selected part of a multi-part skill (`skillPart`). `None` for single-part skills.
-    skill_part: Option<u32>,
     /// The active gem at its effective level.
     effect: GemEffect<'a>,
     /// Support gems of the socket group that can link to the skill.
@@ -75,12 +73,6 @@ fn group_parts<'a>(
     (actives, candidates)
 }
 
-/// The selected part of a multi-part skill, clamped to the part count (`CalcActiveSkill.lua:282`).
-/// Upstream leaves `skillPart` unset for skills with fewer than two parts.
-fn selected_part(skill: &SkillDef, spec: &GemSpec) -> Option<u32> {
-    (skill.part_count > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count))
-}
-
 fn build_active_skill<'a>(
     env: &Env<'a>,
     group: &SkillGroup,
@@ -91,7 +83,7 @@ fn build_active_skill<'a>(
     let effective = group.slot.as_deref().map(gems::effective_slot);
     let slot = effective.as_deref();
     let tags = gems::gem_tags(env.data, spec);
-    let gem_level = spec.level.unwrap_or(1) + gems::level_bonus(&env.db, skill, tags, slot);
+    let gem_level = gems::gem_level(&env.db, skill, tags, slot, spec.level.unwrap_or(1));
     let socket_quality = group
         .gems
         .iter()
@@ -113,12 +105,12 @@ fn build_active_skill<'a>(
         is_default_attack: false,
         enabled: true,
         off_hand: false,
-        skill_part: selected_part(skill, spec),
         effect: GemEffect {
             skill,
             level: gem_level,
             quality: gem_quality,
             enable_global: spec.enable_global1,
+            skill_part: gems::gem_skill_part(skill, spec),
         },
         supports,
     };
@@ -182,12 +174,12 @@ impl<'a> MainSkill<'a> {
             is_default_attack: true,
             enabled: true,
             off_hand: false,
-            skill_part: None,
             effect: GemEffect {
                 skill,
                 level: 1,
                 quality: 0,
                 enable_global: true,
+                skill_part: None,
             },
             supports,
         };
@@ -237,7 +229,13 @@ impl<'a> MainSkill<'a> {
                 db.add_mod(m);
             }
         }
-        modlib::add_extra_skill_mods(&mut db, &self.config());
+        let cfg = self.config();
+        modlib::add_extra_skill_mods(&mut db, &cfg);
+        gems::add_stage_modifiers(&mut db, self.skill, &cfg);
+        if db.flag(&["Cruelty"], &cfg) {
+            let effect = env.config.input_number("overrideCruelty").unwrap_or(40.0);
+            db.state.set_multiplier("Cruelty", effect.clamp(0.0, 40.0));
+        }
         db
     }
 
@@ -415,7 +413,7 @@ impl<'a> MainSkill<'a> {
             skill_id: Some(self.skill.id.clone()),
             slot_name: self.slot.clone(),
             gem_keywords: self.gem_keywords.clone(),
-            skill_part: self.skill_part,
+            skill_part: self.effect.skill_part,
             ..EvalConfig::default()
         }
     }

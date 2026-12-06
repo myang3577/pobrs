@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModValue};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
@@ -29,6 +29,35 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) level: u32,
     pub(in crate::calc) quality: u32,
     pub(in crate::calc) enable_global: bool,
+    pub(in crate::calc) skill_part: Option<u32>,
+}
+
+/// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
+pub(in crate::calc) fn gem_skill_part(skill: &SkillDef, spec: &GemSpec) -> Option<u32> {
+    (skill.part_count > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count))
+}
+
+/// `PoB` uses the maximum stage count when there is no manual stage count.
+pub(in crate::calc) fn add_stage_modifiers(db: &mut ModDB<'_>, skill: &SkillDef, cfg: &EvalConfig) {
+    let name = skill.name.replace(' ', "");
+    let max_stages = if cfg.skill_part == Some(2)
+        && matches!(skill.id.as_str(), "ScorchingRay" | "ScorchingRayAltX")
+    {
+        8.0
+    } else {
+        db.sum(
+            ModType::Base,
+            &[&format!("Multiplier:{name}MaxStages")],
+            cfg,
+        )
+    };
+    if max_stages > 0.0 {
+        db.state.set_multiplier(&format!("{name}Stage"), max_stages);
+        db.state.set_multiplier(
+            &format!("{name}StageAfterFirst"),
+            (max_stages - 1.0).max(0.0),
+        );
+    }
 }
 
 impl<'a> GemEffect<'a> {
@@ -199,11 +228,12 @@ fn collect_group<'a>(
             }
             out.actives.push(GemEffect {
                 skill,
-                level: spec.level.unwrap_or(1) + level_bonus(db, skill, tags, slot),
+                level: gem_level(db, skill, tags, slot, spec.level.unwrap_or(1)),
                 quality: spec.quality.unwrap_or(0)
                     + quality_bonus(db, skill, tags, slot)
                     + socket_quality,
                 enable_global: global_enabled,
+                skill_part: gem_skill_part(skill, spec),
             });
         }
     }
@@ -396,8 +426,7 @@ pub(in crate::calc) fn level_stats(
 
 #[expect(
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "gem property bonuses are small and clamped to zero"
+    reason = "gem property shifts are small signed values"
 )]
 fn gem_property(
     db: &dyn ModStore,
@@ -405,7 +434,7 @@ fn gem_property(
     tags: &[String],
     slot: Option<&str>,
     key: &str,
-) -> u32 {
+) -> i32 {
     let has_type = |word: &str| {
         skill
             .skill_types
@@ -465,17 +494,19 @@ fn gem_property(
         .filter(|entry| matches!(entry.get("keyword"), Some(ModValue::Text(k)) if matches(k)))
         .filter_map(|entry| entry.get("value")?.as_number())
         .sum();
-    total.max(0.0).round() as u32
+    total.round() as i32
 }
 
-/// Extra gem levels from `GemProperty` modifiers such as "+1 to Level of all Spell Skill Gems".
-pub(in crate::calc) fn level_bonus(
+/// Gem level after applying `GemProperty` modifiers such as "+1 to Level of all Spell Skill Gems".
+pub(in crate::calc) fn gem_level(
     db: &dyn ModStore,
     skill: &SkillDef,
     tags: &[String],
     slot: Option<&str>,
+    base: u32,
 ) -> u32 {
-    gem_property(db, skill, tags, slot, "level")
+    base.saturating_add_signed(gem_property(db, skill, tags, slot, "level"))
+        .max(1)
 }
 
 /// Extra gem quality from `GemProperty` modifiers.
@@ -485,7 +516,7 @@ pub(in crate::calc) fn quality_bonus(
     tags: &[String],
     slot: Option<&str>,
 ) -> u32 {
-    gem_property(db, skill, tags, slot, "quality")
+    u32::try_from(gem_property(db, skill, tags, slot, "quality")).unwrap_or(0)
 }
 
 #[expect(

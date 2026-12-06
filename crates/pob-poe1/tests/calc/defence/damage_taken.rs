@@ -75,6 +75,71 @@ fn zero_damage_never_stuns() -> TestResult {
 }
 
 #[test]
+fn sirus_meteor_preset_converts_physical_damage_as_spell_damage() -> TestResult {
+    let config = [
+        r#"<Input name="presetBossSkills" string="Sirus Meteor"/>"#,
+        r#"<Input name="enemyDamageType" string="DamageOverTime"/>"#,
+        r#"<Input name="enemyDamageRollRange" number="0"/>"#,
+        r#"<Input name="enemyCritChance" number="0"/>"#,
+    ];
+    let mut consts = constants()?;
+    consts.monster_tables.insert(
+        "monsterPhysConversionMultiTable".to_owned(),
+        vec![20.0; 100],
+    );
+    let out = eval_main(
+        &data()?,
+        &consts,
+        &Spec {
+            config: &config,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    // The level table gives 100 base damage, and the minimum Meteor roll gives 2818.
+    assert_close(out.stat("PhysicalEnemyDamage"), 704.5);
+    assert_close(out.stat("ChaosEnemyDamage"), 704.5);
+    assert_close(out.stat("FireEnemyDamage"), 845.4);
+    assert_close(out.stat("LightningEnemyDamage"), 845.4);
+    Ok(())
+}
+
+#[test]
+fn shaper_of_flames_converts_enemy_damage_only_while_ignited() -> TestResult {
+    const SHAPER: Node = Node(
+        2,
+        "Shaper of Flames",
+        "notable",
+        &["Enemies Ignited by you have 40% of Physical Damage they deal Converted to Fire"],
+    );
+    for (ignited, physical, fire, total) in [
+        ("false", 1000.0, 200.0, 1200.0),
+        ("true", 600.0, 1000.0, 1600.0),
+    ] {
+        let condition = format!(r#"<Input name="conditionEnemyIgnited" boolean="{ignited}"/>"#);
+        let out = run_with_constants(
+            &Spec {
+                nodes: &[2],
+                config: &[
+                    &condition,
+                    r#"<Input name="enemyPhysicalDamage" number="1000"/>"#,
+                    r#"<Input name="enemyFireDamage" number="100"/>"#,
+                    r#"<Input name="enemyCritChance" number="0"/>"#,
+                    r#"<Input name="customMods" string="Nearby Enemies have 100% increased Fire Damage"/>"#,
+                ],
+                ..Spec::default()
+            },
+            &[START_NODE, SHAPER],
+        )?;
+        assert_close(out.stat("PhysicalEnemyDamage"), physical);
+        assert_close(out.stat("FireEnemyDamage"), fire);
+        assert_close(out.stat("totalEnemyDamageIn"), 1100.0);
+        assert_close(out.stat("totalEnemyDamage"), total);
+    }
+    Ok(())
+}
+
+#[test]
 fn reflected_damage_taken_uses_the_upstream_names() -> TestResult {
     let all = with_mods(&[("ReflectedDamageTaken", "INC", json!(50.0))], &[])?;
     for kind in ["Physical", "Fire", "Chaos"] {

@@ -299,6 +299,24 @@ fn nested_mod_entry(inner: &serde_json::Value, value: f64) -> Option<ModValue> {
     ])))
 }
 
+fn apply_template_tag(m: &mut Mod, tag: &StatTag) -> Option<()> {
+    // A negated skill-type list excludes a skill if any listed type matches.
+    if tag.tag_type == "SkillType" && bool_field(tag, "neg") {
+        let types = str_list(tag, "skillTypeList");
+        if !types.is_empty() {
+            for skill_type in types {
+                m.tags.push(ModTag::SkillType {
+                    skill_type: skill_type_id(&skill_type)?,
+                    neg: true,
+                });
+            }
+            return Some(());
+        }
+    }
+    m.tags.push(convert_tag(tag)?);
+    Some(())
+}
+
 fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<GlobalEffectMeta>)> {
     let kind = ModType::from_pob_name(&template.mod_type)
         .or_else(|| (template.mod_type == "CHANCE").then_some(ModType::Base))?;
@@ -324,7 +342,7 @@ fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<G
         if let Some(meta) = GlobalEffectMeta::from_tag(tag) {
             global = Some(meta);
         }
-        converted = converted.with_tag(convert_tag(tag)?);
+        apply_template_tag(&mut converted, tag)?;
     }
     Some((converted, global))
 }

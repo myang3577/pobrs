@@ -11,8 +11,6 @@ use super::cfg;
 use super::pools::{DAMAGE_TYPES, enemy_converted_damage_mult, enemy_damage_mult};
 use crate::calc::enemy;
 
-/// Default enemy attack or cast time in milliseconds (`enemySpeed`).
-const DEFAULT_ENEMY_SPEED: f64 = 700.0;
 fn player_cfg() -> EvalConfig {
     EvalConfig {
         actor: Some("player".to_owned()),
@@ -132,10 +130,7 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 /// `enemySkillTime` and `EHPSurvivalTime` (`CalcDefence.lua:2993`). Needs `TotalNumberOfHits`.
 pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
-    let speed = env
-        .config
-        .number("enemySpeed")
-        .unwrap_or(DEFAULT_ENEMY_SPEED);
+    let speed = env.enemy.skill_time_ms;
     let speed_inc = env.enemy_db.sum(ModType::Inc, &["Speed"], &cfg);
     let action_speed = action_speed_mod(env);
     let speed_scale = 1.0 + speed_inc / 100.0;

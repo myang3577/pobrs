@@ -190,23 +190,24 @@ fn set_ailment_timing(
     if base_dur <= 0.0 {
         return;
     }
-    let dur_mod = modifier(
-        db,
-        cfg,
-        &[
-            &format!("Enemy{ailment}Duration"),
-            "EnemyElementalAilmentDuration",
-            "EnemyAilmentDuration",
-        ],
-    ) * modifier(
-        &env.enemy_db,
-        &EvalConfig::default(),
-        &[
-            &format!("Self{ailment}Duration"),
-            "SelfElementalAilmentDuration",
-            "SelfAilmentDuration",
-        ],
-    );
+    let enemy_mod = format!("Enemy{ailment}Duration");
+    let self_mod = format!("Self{ailment}Duration");
+    let player_duration = [
+        enemy_mod.as_str(),
+        "EnemyElementalAilmentDuration",
+        "EnemyAilmentDuration",
+    ];
+    let enemy_duration = [
+        self_mod.as_str(),
+        "SelfElementalAilmentDuration",
+        "SelfAilmentDuration",
+    ];
+    let enemy_cfg = EvalConfig::default();
+    let inc = db.sum(ModType::Inc, &player_duration, cfg)
+        + env.enemy_db.sum(ModType::Inc, &enemy_duration, &enemy_cfg);
+    let dur_mod = (1.0 + inc / 100.0)
+        * db.more(&player_duration, cfg)
+        * env.enemy_db.more(&enemy_duration, &enemy_cfg);
     out.set(&format!("{ailment}Duration"), base_dur * dur_mod);
     let eff_mod = modifier(db, cfg, &[&format!("Enemy{ailment}Effect")])
         * modifier(

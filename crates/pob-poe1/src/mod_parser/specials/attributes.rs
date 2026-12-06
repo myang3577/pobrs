@@ -1,7 +1,7 @@
 //! Whole-line specials for attribute bonuses, Intensity limits, support effects, Malediction,
 //! damage taken as another type, and enemy debuffs from ailments (`ModParser.lua:3806, 4430-4436`).
 
-use pob_core::mod_db::{Mod, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModTag, ModType, PerStatTag};
 
 use super::super::extra::title;
 use super::super::pipeline::wrap_aura_mod;
@@ -54,12 +54,16 @@ fn ignited_enemies_take_damage(c: &Captures) -> Vec<Mod> {
     )]
 }
 
-fn ignited_enemies_convert_physical(c: &Captures) -> Vec<Mod> {
+fn enemy_physical_conversion(c: &Captures, damage_type: &str, condition: &str) -> Vec<Mod> {
     vec![wrap_aura_mod(
-        Mod::number("PhysicalDamageConvertToFire", ModType::Base, num(c)),
+        Mod::number(
+            &format!("PhysicalDamageConvertTo{damage_type}"),
+            ModType::Base,
+            num(c),
+        ),
         "EnemyModifier",
         false,
-        vec![enemy_condition("Ignited")],
+        vec![enemy_condition(condition)],
     )]
 }
 
@@ -85,8 +89,50 @@ fn two_types_from_hits_taken_as(c: &Captures) -> Vec<Mod> {
 
 pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
     (
+        "arcane surge also grants #% more spell damage to you",
+        |c| vec![Mod::number("ArcaneSurgeDamage", ModType::Max, num(c))],
+    ),
+    (
+        "hits have #% chance to treat enemy monster elemental resistance values as inverted",
+        |c| {
+            vec![Mod::number(
+                "HitsInvertEleResChance",
+                ModType::Base,
+                num(c) / 100.0,
+            )]
+        },
+    ),
+    (
+        "each totem applies #% increased damage taken to enemies within # metres",
+        |c| {
+            let mod_ = Mod::number("DamageTaken", ModType::Inc, num(c))
+                .with_tag(ModTag::multiplier("TotemsSummoned"));
+            vec![wrap_aura_mod(mod_, "EnemyModifier", false, Vec::new())]
+        },
+    ),
+    (
+        "you and your totems regenerate #% of life per second for each summoned totem",
+        |c| {
+            vec![
+                Mod::number("LifeRegenPercent", ModType::Base, num(c)).with_tag(ModTag::PerStat(
+                    PerStatTag {
+                        stat: "TotemsSummoned".to_owned(),
+                        ..PerStatTag::default()
+                    },
+                )),
+            ]
+        },
+    ),
+    ("warcries have infinite power", |_| {
+        vec![Mod::flag("WarcryInfinitePower")]
+    }),
+    (
         "enemies ignited by you have #% of physical damage they deal converted to fire",
-        ignited_enemies_convert_physical,
+        |c| enemy_physical_conversion(c, "Fire", "Ignited"),
+    ),
+    (
+        "enemies shocked by you have #% of physical damage they deal converted to lightning",
+        |c| enemy_physical_conversion(c, "Lightning", "Shocked"),
     ),
     ("gain no inherent bonuses from attributes", |_| {
         vec![Mod::flag("NoAttributeBonuses")]

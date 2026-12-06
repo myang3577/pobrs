@@ -371,7 +371,7 @@ fn calculate_skill(
     (total_dps, summary)
 }
 
-fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
+fn full_dps(env: &Env<'_>, out: &Poe1CalcOutput) -> (f64, f64) {
     let set = env
         .doc
         .skill_sets
@@ -379,7 +379,7 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
         .find(|s| s.id == env.doc.active_skill_set)
         .or_else(|| env.doc.skill_sets.first());
     let Some(set) = set else {
-        return 0.0;
+        return (0.0, 0.0);
     };
     let mut hit_sum = 0.0;
     let mut poison_sum = 0.0;
@@ -387,8 +387,8 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
     let mut dot_sum = 0.0;
     let mut max_bleed = 0.0_f64;
     let mut max_ignite = 0.0_f64;
+    let mut max_burning_ground = 0.0_f64;
     let mut max_cull = 1.0_f64;
-    let mut any = false;
     let use_second = gems::use_second_weapon_set(env.doc);
     for group in &set.groups {
         if !group.enabled
@@ -398,10 +398,16 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
             continue;
         }
         for (skill, count) in MainSkill::resolve_group_all(env, group) {
-            any = true;
             let count = f64::from(count.max(1));
             let mut scratch = Poe1CalcOutput::default();
-            scratch.set("ActionSpeedMod", action_speed);
+            for key in [
+                "ActionSpeedMod",
+                "LifeUnreserved",
+                "ManaUnreserved",
+                "EnergyShield",
+            ] {
+                scratch.set(key, out.stat(key));
+            }
             let (total_dps, summary) = calculate_skill(env, &skill, &mut scratch);
             hit_sum += total_dps * count;
             poison_sum += summary.total_poison_dps * count;
@@ -411,21 +417,24 @@ fn full_dps(env: &Env<'_>, action_speed: f64) -> f64 {
             max_cull = max_cull.max(summary.cull_multiplier);
             max_bleed = max_bleed.max(summary.bleed_dps);
             max_ignite = max_ignite.max(summary.ignite_dps);
+            max_burning_ground = max_burning_ground.max(scratch.stat("BurningGroundDPS"));
         }
     }
-    if any {
-        let total_dot =
-            (dot_sum + poison_sum.min(DOT_DPS_CAP) + max_bleed + max_ignite).min(DOT_DPS_CAP);
-        (hit_sum + impale_sum + total_dot) * max_cull
-    } else {
-        0.0
-    }
+    let total_dot =
+        (dot_sum + poison_sum.min(DOT_DPS_CAP) + max_bleed + max_ignite + max_burning_ground)
+            .min(DOT_DPS_CAP);
+    ((hit_sum + impale_sum + total_dot) * max_cull, total_dot)
 }
 
 /// Returns true when the support gem with `support_id` supports the main skill
 /// (`skillModList:Flag(nil, "SupportedBy...")`).
 pub(super) fn main_skill_supported_by(env: &Env<'_>, support_id: &str) -> bool {
     MainSkill::resolve(env).is_some_and(|main| main.is_supported_by(support_id))
+}
+
+/// Whether the selected skill is used by a totem.
+pub(super) fn main_skill_is_totem(env: &Env<'_>) -> bool {
+    MainSkill::resolve(env).is_some_and(|main| main.has_type("SummonsTotem"))
 }
 
 /// Conditions that the main skill implies in combat, such as `AttackedRecently`.
@@ -436,14 +445,15 @@ pub(super) fn main_skill_conditions(env: &Env<'_>) -> Vec<&'static str> {
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
     // Upstream initialises these to zero, so a missing or disabled main skill keeps them.
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);
     if let Some(skill) = MainSkill::resolve(env) {
         calculate_skill(env, &skill, out);
     }
-    out.set("FullDPS", full_dps(env, action_speed));
+    let (full, dot) = full_dps(env, out);
+    out.set("FullDPS", full);
+    out.set("FullDotDPS", dot);
 }
 
 #[cfg(test)]

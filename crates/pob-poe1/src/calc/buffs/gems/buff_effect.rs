@@ -1,6 +1,50 @@
 //! Effect multipliers of auras and skill buffs (`CalcPerform.lua:2415`).
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use std::collections::{BTreeMap, BTreeSet};
+
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
+
+use super::{GemEffect, skill_keywords, type_ids_of};
+use crate::calc::buffs::merge_mods;
+use crate::calc::modlib::{modifier, scale_mod_in_place};
+use crate::calc::setup::Env;
+
+/// True when a skill emits an implicit self-buff entry in the aura pass.
+pub(in crate::calc::buffs) fn is_synthetic_buff(
+    gem: &GemEffect<'_>,
+    types: &BTreeSet<String>,
+) -> bool {
+    let id = &gem.skill.id;
+    !id.starts_with("Vaal")
+        && !id.starts_with("Azmeri")
+        && (types.contains("Aura")
+            || types.contains("Herald")
+            || gem.skill.name == "Tempest Shield")
+}
+
+/// Evaluation config for a skill during the buff and reservation pass.
+pub(in crate::calc::buffs) fn skill_cfg(
+    gem: &GemEffect<'_>,
+    types: &BTreeSet<String>,
+    slot: Option<&str>,
+) -> EvalConfig {
+    let base_kw = if types.contains("Attack") {
+        KeywordFlags::ATTACK | KeywordFlags::HIT
+    } else if types.contains("Spell") {
+        KeywordFlags::SPELL
+    } else {
+        KeywordFlags::NONE
+    };
+    EvalConfig {
+        keyword_flags: skill_keywords(types, base_kw),
+        skill_name: Some(gem.skill.name.clone()),
+        skill_id: Some(gem.skill.id.clone()),
+        skill_part: gem.skill_part,
+        skill_types: type_ids_of(types),
+        slot_name: slot.map(str::to_owned),
+        ..EvalConfig::default()
+    }
+}
 
 const AURA_EFFECT: [&str; 6] = [
     "AuraEffect",
@@ -38,6 +82,54 @@ pub(in crate::calc::buffs) fn buff_scale(
     let inc = store.sum(ModType::Inc, &BUFF_EFFECT, &store_cfg)
         + skill_db.sum(ModType::Inc, &[specific.as_str()], &store_cfg);
     ((1.0 + inc / 100.0) * store.more(&BUFF_EFFECT[..2], &store_cfg)).max(0.0)
+}
+
+/// Resistance bonuses that active auras grant to the main skill's totem.
+pub(in crate::calc::buffs) struct TotemAuras {
+    enabled: bool,
+    mods: BTreeMap<String, Vec<Mod>>,
+}
+
+impl TotemAuras {
+    pub(in crate::calc::buffs) fn new(env: &Env<'_>) -> Self {
+        let enabled = !env.db.flag(
+            &[
+                "SelfAurasCannotAffectAllies",
+                "SelfAuraSkillsCannotAffectAllies",
+            ],
+            &EvalConfig::default(),
+        ) && crate::calc::offence::main_skill_is_totem(env);
+        Self {
+            enabled,
+            mods: BTreeMap::new(),
+        }
+    }
+
+    pub(in crate::calc::buffs) fn add_resistance(
+        &mut self,
+        name: &str,
+        m: &Mod,
+        unscalable: bool,
+        db: &dyn ModStore,
+        cfg: &EvalConfig,
+    ) {
+        if !self.enabled || !(m.name.ends_with("Resist") || m.name.ends_with("ResistMax")) {
+            return;
+        }
+        let mut totem_mod = m.clone();
+        totem_mod.name = format!("Totem{}", m.name);
+        if !unscalable {
+            let scale = modifier(db, cfg, &["AuraEffect", "BuffEffect", "AuraBuffEffect"]);
+            scale_mod_in_place(&mut totem_mod, scale.max(0.0));
+        }
+        merge_mods(&mut self.mods, name.to_owned(), vec![totem_mod]);
+    }
+
+    pub(in crate::calc::buffs) fn apply(self, db: &mut ModDB<'_>) {
+        for m in self.mods.into_values().flatten() {
+            db.add_mod(m);
+        }
+    }
 }
 
 #[cfg(test)]

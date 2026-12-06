@@ -100,33 +100,35 @@ fn named_buffs_onslaught_flag_and_arcane_surge_damage() -> TestResult {
     )?;
     let carrier = bundle.skills.last_mut().ok_or("missing BuffCarrier")?;
     let ss = &mut carrier.stat_sets[0];
-    ss.stat_keys.extend([
-        "grant_onslaught".to_owned(),
-        "grant_arcane_surge_damage".to_owned(),
-    ]);
-    ss.levels[0].stat_interpolation = vec![1, 1, 1];
-    ss.levels[0].values = vec![100.0, 1.0, 20.0];
+    ss.stat_keys.push("grant_onslaught".to_owned());
+    ss.levels[0].stat_interpolation = vec![1, 1];
+    ss.levels[0].values = vec![100.0, 1.0];
     let global_db = json!([{"type": "GlobalEffect", "effectType": "GlobalDB"}]);
     ss.stat_map.insert(
         "grant_onslaught".to_owned(),
         mapping_entry("Onslaught", "FLAG", &json!(true), 0, &global_db)?,
     );
-    ss.stat_map.insert(
-        "grant_arcane_surge_damage".to_owned(),
-        mapping_entry("ArcaneSurgeDamage", "MAX", &Value::Null, 0, &global_db)?,
+    let arcane_blessing = Node(
+        2,
+        "Arcane Blessing",
+        "notable",
+        &[
+            "Arcane Surge also grants 20% more Spell Damage to you",
+            "90% increased Effect of Arcane Surge on you",
+        ],
     );
-
     let spec = Spec {
         config: &[r#"<Input name="buffArcaneSurge" boolean="true"/>"#],
+        nodes: &[2],
         groups: r#"<Skill enabled="true" mainActiveSkill="1" slot="">
             <Gem nameSpec="BuffCarrier" skillId="BuffCarrier" level="1" quality="0" enabled="true" count="1"/>
         </Skill>"#,
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE], &bundle, false)?;
+    let out = eval_bundle(&spec, &[START_NODE, arcane_blessing], &bundle, false)?;
     assert!((out.stat("MovementSpeedMod") - 1.2).abs() < 1e-6);
-    assert!((out.stat("Speed") - 1.4).abs() < 1e-6);
-    assert!((out.stat("FireHitAverage") - 120.0).abs() < 1e-6);
+    assert!((out.stat("Speed") - 1.58).abs() < 1e-6);
+    assert!((out.stat("FireHitAverage") - 138.0).abs() < 1e-6);
     Ok(())
 }
 

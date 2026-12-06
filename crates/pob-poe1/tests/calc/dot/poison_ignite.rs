@@ -2,8 +2,120 @@
 
 use serde_json::json;
 
-use crate::calc::fixtures::{START_NODE, add_flag_aura, eval_main};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_flag_aura, add_skill, assert_close, eval_main,
+};
 use crate::{Gear, Node, START, Spec, TestResult, constants, data, item};
+
+#[test]
+fn curse_modifiers_extend_ignite_and_are_additive_for_chill() -> TestResult {
+    let mut bundle = data()?;
+    let consts = constants()?;
+    let mut curse = SkillSpec::spell(
+        "LongCurse",
+        "enemy_ailment_duration",
+        [20.0; 2],
+        "SelfElementalAilmentDuration",
+    );
+    curse.types = &["Spell", "Hex", "AppliesCurse"];
+    curse.mod_type = "INC";
+    curse.tags = json!([{"type": "GlobalEffect", "effectType": "Curse"}]);
+    add_skill(&mut bundle, &curse)?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Adds 100 to 100 Fire Damage", "Adds 100 to 100 Cold Damage"],
+        ),
+    }];
+    let node = Node(
+        2,
+        "Ailment Duration",
+        "notable",
+        &[
+            "Your Hits always Ignite",
+            "17% increased Duration of Ailments on Enemies",
+        ],
+    );
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &gear,
+            skill: true,
+            nodes: &[2],
+            groups: r#"<Skill enabled="true"><Gem nameSpec="LongCurse" level="1" enabled="true" enableGlobal1="true"/></Skill>"#,
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert_close(out.stat("IgniteDuration"), 4.0 * 1.17 * 1.2);
+    assert_close(out.stat("ChillDuration"), 2.0 * 1.37);
+    Ok(())
+}
+
+#[test]
+fn cruelty_scales_ailment_source_damage_without_scaling_the_hit() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "IgniteSpell",
+            "spell_minimum_base_fire_damage",
+            [100.0; 2],
+            "FireMin",
+        ),
+    )?;
+    let mut cruelty = SkillSpec::support(
+        "Cruelty",
+        &["Spell"],
+        "has_cruelty",
+        [1.0; 2],
+        "Damage",
+        "MORE",
+    );
+    cruelty.tags = json!([{"type": "Multiplier", "var": "Cruelty"}]);
+    add_skill(&mut bundle, &cruelty)?;
+    let support = bundle.skills.last_mut().ok_or("missing support")?;
+    support.stat_sets[0]
+        .stat_map
+        .get_mut("has_cruelty")
+        .ok_or("missing damage")?
+        .mods[0]
+        .flags = 8;
+    support.base_mods = serde_json::from_value(json!([{
+        "name": "Cruelty", "mod_type": "FLAG", "value": true, "flags": 0, "keyword_flags": 0,
+        "tags": [{"type": "SkillType", "neg": true, "skillTypeList": ["SummonsTotem", "Trapped", "RemoteMined"]}]
+    }]))?;
+    let ignite = Node(2, "Ignite", "notable", &["Your Hits always Ignite"]);
+    let nodes = [START_NODE, ignite];
+    let consts = constants()?;
+    let run = |cfg: &[&str]| {
+        eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                nodes: &[2],
+                config: cfg,
+                groups: r#"<Skill enabled="true" mainActiveSkill="1">
+                <Gem nameSpec="IgniteSpell" level="1" enabled="true" enableGlobal1="true"/>
+                <Gem nameSpec="Cruelty" level="1" enabled="true" enableGlobal1="true"/>
+            </Skill>"#,
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let base = run(&[r#"<Input name="overrideCruelty" number="0"/>"#])?;
+    let cruel = run(&[])?;
+    assert_close(cruel.stat("AverageHit"), base.stat("AverageHit"));
+    assert_close(
+        cruel.stat("IgniteFireMin"),
+        base.stat("IgniteFireMin") * 1.4,
+    );
+    assert_close(cruel.stat("IgniteDPS"), base.stat("IgniteDPS") * 1.4);
+    Ok(())
+}
 
 #[test]
 fn chaos_poison_chance_zero_chaos_and_dot_cap() -> TestResult {

@@ -2,6 +2,7 @@
 //! prefix.
 
 use pob_core::mod_db::ModType::{Base, List, More};
+use pob_core::mod_db::{Mod, ModTag, ModValue};
 
 use crate::support::{assert_mod, parse_complete};
 
@@ -31,14 +32,36 @@ fn nearby_enemies_have_wraps_the_modifier_for_the_enemy() {
 }
 
 #[test]
-fn ignited_enemies_convert_physical_damage_to_fire() {
-    let result = parse_complete(
-        "Enemies Ignited by you have 40% of Physical Damage they deal Converted to Fire",
-    );
-    assert_eq!(result.mods.len(), 1);
-    assert_eq!(result.mods[0].name, "EnemyModifier");
-    assert_eq!(result.mods[0].mod_type, List);
-    assert_ne!(result.mods[0].tags, [] as [pob_core::mod_db::ModTag; 0]);
+fn ailment_gates_enemy_physical_damage_conversion() -> Result<(), Box<dyn std::error::Error>> {
+    for (condition, kind, amount) in [("Ignited", "Fire", 40.0), ("Shocked", "Lightning", 30.0)] {
+        let result = parse_complete(&format!(
+            "Enemies {condition} by you have {amount}% of Physical Damage they deal Converted to {kind}"
+        ));
+        let [outer] = result.mods.as_slice() else {
+            return Err("expected one enemy modifier".into());
+        };
+        assert_eq!(outer.name, "EnemyModifier");
+        assert_eq!(outer.mod_type, List);
+        assert_eq!(
+            outer.tags,
+            [ModTag::ActorCondition {
+                actor: Some("enemy".to_owned()),
+                var: Some(condition.to_owned()),
+                neg: false,
+            }],
+        );
+        let ModValue::ListEntry(entry) = &outer.value else {
+            return Err("expected an enemy modifier entry".into());
+        };
+        let Some(ModValue::Text(inner)) = entry.get("mod") else {
+            return Err("expected a wrapped modifier".into());
+        };
+        let inner: Mod = serde_json::from_str(inner)?;
+        assert_eq!(inner.name, format!("PhysicalDamageConvertTo{kind}"));
+        assert_eq!(inner.mod_type, Base);
+        assert_eq!(inner.value.as_number(), Some(amount));
+    }
+    Ok(())
 }
 
 #[test]
