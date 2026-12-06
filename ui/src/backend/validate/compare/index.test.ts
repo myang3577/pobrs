@@ -110,6 +110,44 @@ describe("build compare IPC", () => {
       "expected 'added_masteries[0]' to be a [node, effect] pair",
     ],
     [
+      withDiff({ tree: { ...TREE, added_masteries: [[-1, 5]] } }),
+      "expected 'added_masteries[0]' to be a [node, effect] pair",
+    ],
+    [
+      withDiff({ tree: { ...TREE, added_masteries: [[10, 1.5]] } }),
+      "expected 'added_masteries[0]' to be a [node, effect] pair",
+    ],
+    [
+      withDiff({ tree: { ...TREE, removed_masteries: [[Number.NaN, 5]] } }),
+      "expected 'removed_masteries[0]' to be a [node, effect] pair",
+    ],
+    [
+      withDiff({ tree: { ...TREE, removed_masteries: [[10, Number.POSITIVE_INFINITY]] } }),
+      "expected 'removed_masteries[0]' to be a [node, effect] pair",
+    ],
+    [
+      withDiff({ skills: [{ ...DIFF.skills[0], gem_diffs: [{ ...GEM, base_level: -1 }] }] }),
+      "expected 'base_level' to be a non-negative integer or null",
+    ],
+    [
+      withDiff({ skills: [{ ...DIFF.skills[0], gem_diffs: [{ ...GEM, target_level: 19.5 }] }] }),
+      "expected 'target_level' to be a non-negative integer or null",
+    ],
+    [
+      withDiff({
+        skills: [{ ...DIFF.skills[0], gem_diffs: [{ ...GEM, base_quality: Number.NaN }] }],
+      }),
+      "expected 'base_quality' to be a non-negative integer or null",
+    ],
+    [
+      withDiff({
+        skills: [
+          { ...DIFF.skills[0], gem_diffs: [{ ...GEM, target_quality: Number.POSITIVE_INFINITY }] },
+        ],
+      }),
+      "expected 'target_quality' to be a non-negative integer or null",
+    ],
+    [
       withDiff({ items: [{ ...ITEM, kind: "moved" }] }),
       "expected 'kind' to be added, removed, or changed",
     ],

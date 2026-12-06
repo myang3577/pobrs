@@ -12,15 +12,13 @@ import type {
   BuildStatDelta,
   BuildView,
   ConfigInputDiff,
-  GemDiff,
-  GemView,
   MasteryChange,
-  SkillGroupDiff,
   TreeSpecDiff,
   WeaponSetDiff,
 } from "../../types";
 import { diffItems, kindOf, sortedUnion } from "./compare-items";
 import { getSetSnapshots, readSnapshot } from "./snapshots";
+import { diffSkills } from "./compare-skills";
 
 interface TreeState {
   readonly allocated: readonly number[];
@@ -146,72 +144,51 @@ function mockCompareTreeSpecs(
   return diffTreeState(specStateOf(build, baseSpecIndex), specStateOf(build, targetSpecIndex));
 }
 
-function diffGem(name: string, from: GemView | undefined, to: GemView | undefined): GemDiff[] {
-  const kind = kindOf(from !== undefined, to !== undefined);
-  const same =
-    from?.level === to?.level && from?.quality === to?.quality && from?.enabled === to?.enabled;
-  if (kind === undefined || same) {
-    return [];
+const CUSTOM_MODS_KEY = "customMods";
+const CHARACTER_CHOICE_KEYS: ReadonlySet<string> = new Set([
+  "bandit",
+  "pantheonMajorGod",
+  "pantheonMinorGod",
+]);
+const CHARACTER_CHOICE_ORDER: readonly string[] = [
+  "className",
+  "ascendClassName",
+  "bandit",
+  "pantheonMajorGod",
+  "pantheonMinorGod",
+];
+
+function effectiveCustomMods(build: BuildView): string | undefined {
+  const blocks = build.custom_mod_blocks;
+  const singleEmpty = blocks.length === 1 && blocks[0]?.text === "";
+  if (blocks.length === 0 || singleEmpty) {
+    const legacy = build.config.find(
+      (input) => input.kind === "text" && input.name === CUSTOM_MODS_KEY,
+    )?.value;
+    if (legacy !== undefined && legacy !== "") {
+      return legacy;
+    }
+    return undefined;
   }
-  return [
-    {
-      base_enabled: from?.enabled ?? null,
-      base_level: from?.level ?? null,
-      base_quality: from?.quality ?? null,
-      kind,
-      name,
-      target_enabled: to?.enabled ?? null,
-      target_level: to?.level ?? null,
-      target_quality: to?.quality ?? null,
-    },
-  ];
-}
-
-type Group = BuildView["skills"][number];
-
-function diffGems(from: Group | undefined, to: Group | undefined): readonly GemDiff[] {
-  const fromGems = new Map(from?.gems.map((gem) => [gem.name_spec, gem]));
-  const toGems = new Map(to?.gems.map((gem) => [gem.name_spec, gem]));
-  const names = [...new Set([...fromGems.keys(), ...toGems.keys()])];
-  return names.flatMap((name) => diffGem(name, fromGems.get(name), toGems.get(name)));
-}
-
-function diffGroup(
-  index: number,
-  from: Group | undefined,
-  to: Group | undefined,
-): SkillGroupDiff[] {
-  const kind = kindOf(from !== undefined, to !== undefined);
-  const gemDiffs = diffGems(from, to);
-  const sameFlags =
-    from?.enabled === to?.enabled && from?.include_in_full_dps === to?.include_in_full_dps;
-  if (kind === undefined || (kind === "changed" && sameFlags && gemDiffs.length === 0)) {
-    return [];
-  }
-  const group = from ?? to;
-  return [
-    {
-      base_enabled: from?.enabled ?? null,
-      base_full_dps: from?.include_in_full_dps ?? null,
-      gem_diffs: gemDiffs,
-      index: index + 1,
-      kind,
-      label: group?.label ?? group?.gems[0]?.name_spec ?? `Group ${index + 1}`,
-      target_enabled: to?.enabled ?? null,
-      target_full_dps: to?.include_in_full_dps ?? null,
-    },
-  ];
-}
-
-function diffSkills(base: BuildView, target: BuildView): readonly SkillGroupDiff[] {
-  const count = Math.max(base.skills.length, target.skills.length);
-  return Array.from({ length: count }, (_entry, index) =>
-    diffGroup(index, base.skills[index], target.skills[index]),
-  ).flat();
+  const joined = blocks
+    .filter((block) => block.enabled && block.text !== "")
+    .map((block) => block.text)
+    .join("\n");
+  return joined === "" ? undefined : joined;
 }
 
 function configValues(build: BuildView): ReadonlyMap<string, string> {
-  return new Map(build.config.map((input) => [input.name, input.value]));
+  const values = new Map<string, string>();
+  for (const input of build.config) {
+    if (!CHARACTER_CHOICE_KEYS.has(input.name) && input.name !== CUSTOM_MODS_KEY) {
+      values.set(input.name, input.value);
+    }
+  }
+  const mods = effectiveCustomMods(build);
+  if (mods !== undefined) {
+    values.set(CUSTOM_MODS_KEY, mods);
+  }
+  return values;
 }
 
 function diffValues(
@@ -230,40 +207,77 @@ function diffValues(
   });
 }
 
+function resolveChoice(
+  build: BuildView,
+  key: string,
+  metaValue: string | null,
+): string | undefined {
+  const configText = build.config.findLast(
+    (input) => input.kind === "text" && input.name === key,
+  )?.value;
+  const trimmed = (configText ?? metaValue)?.trim();
+  if (trimmed === undefined || trimmed === "" || trimmed === "None") {
+    return undefined;
+  }
+  return trimmed;
+}
+
 function choiceValues(build: BuildView): ReadonlyMap<string, string> {
-  const choices: [string, string | null][] = [
-    ["bandit", build.bandit],
-    ["pantheonMajorGod", build.pantheon_major],
-    ["pantheonMinorGod", build.pantheon_minor],
+  const choices: [string, string | undefined][] = [
+    ["className", build.class_name ?? undefined],
+    ["ascendClassName", build.ascend_class_name ?? undefined],
+    ["bandit", resolveChoice(build, "bandit", build.bandit)],
+    ["pantheonMajorGod", resolveChoice(build, "pantheonMajorGod", build.pantheon_major)],
+    ["pantheonMinorGod", resolveChoice(build, "pantheonMinorGod", build.pantheon_minor)],
   ];
-  return new Map(choices.flatMap(([key, value]) => (value === null ? [] : [[key, value]])));
+  return new Map(choices.flatMap(([key, value]) => (value === undefined ? [] : [[key, value]])));
 }
 
 function diffConfig(base: BuildView, target: BuildView): readonly ConfigInputDiff[] {
   const baseConfig = configValues(base);
   const targetConfig = configValues(target);
   return [
-    ...diffValues(
-      ["bandit", "pantheonMajorGod", "pantheonMinorGod"],
-      choiceValues(base),
-      choiceValues(target),
-    ),
+    ...diffValues(CHARACTER_CHOICE_ORDER, choiceValues(base), choiceValues(target)),
     ...diffValues(sortedUnion(baseConfig.keys(), targetConfig.keys()), baseConfig, targetConfig),
   ];
 }
 
+function normalizeZero(value: number): number {
+  return value + 0;
+}
+
+function statDeltaEntry(
+  key: string,
+  rawBase: number | null | undefined,
+  rawTarget: number | null | undefined,
+): readonly BuildStatDelta[] {
+  // A `null` stat is not finite. The diff has finite stats only.
+  if (rawBase === null || rawTarget === null) {
+    return [];
+  }
+  const from = rawBase ?? 0;
+  const to = rawTarget ?? 0;
+  const delta = normalizeZero(to - from);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || delta === 0 || !Number.isFinite(delta)) {
+    return [];
+  }
+  const ratio = delta / from;
+  const relative = from > 0 && Number.isFinite(ratio) ? normalizeZero(ratio) : null;
+  return [
+    {
+      base_value: normalizeZero(from),
+      delta,
+      key,
+      relative_delta: relative,
+      target_value: normalizeZero(to),
+    },
+  ];
+}
+
 function diffStats(base: BuildView, target: BuildView): readonly BuildStatDelta[] {
-  return sortedUnion(Object.keys(base.stats), Object.keys(target.stats)).flatMap((key) => {
-    const from = base.stats[key] ?? 0;
-    const to = target.stats[key] ?? 0;
-    const delta = to - from;
-    // A `null` stat is not finite. The diff has finite stats only.
-    if (base.stats[key] === null || target.stats[key] === null || delta === 0) {
-      return [];
-    }
-    const relative = from > 0 ? delta / from : null;
-    return [{ base_value: from, delta, key, relative_delta: relative, target_value: to }];
-  });
+  return sortedUnion(Object.keys(base.stats), Object.keys(target.stats)).flatMap((key) =>
+    statDeltaEntry(key, base.stats[key], target.stats[key]),
+  );
 }
 
 /** Structural and stat differences from `base`, the active build, to `target`. */

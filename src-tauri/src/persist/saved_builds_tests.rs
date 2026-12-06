@@ -242,16 +242,48 @@ fn compare_saved_build_diffs_against_the_active_build_without_changing_it() -> T
     Ok(())
 }
 
-#[test]
-fn compare_saved_build_needs_the_game_data() -> TestResult {
-    let dir = TempDir::new("structural_compare_data")?;
+fn setup_saved_b(label: &str) -> Result<(TempDir, DesktopState), Box<dyn std::error::Error>> {
+    let dir = TempDir::new(label)?;
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_B)?;
     state.save_build("SavedB")?;
     state.import_build(BUILD_A)?;
+    Ok((dir, state))
+}
+
+#[test]
+fn compare_saved_build_needs_the_game_data() -> TestResult {
+    let (_dir, state) = setup_saved_b("structural_compare_data")?;
     assert_eq!(
         state.compare_saved_build("SavedB"),
         Err("load PoE 1 game data to compare".to_owned())
     );
+    Ok(())
+}
+
+#[test]
+fn compare_saved_build_matches_with_uncached_and_cached_active_output() -> TestResult {
+    let (_dir, state) = setup_saved_b("structural_compare_cache")?;
+    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+    assert!(state.lock()?.cached_active_output().is_none());
+
+    let uncached_diff = state.compare_saved_build("SavedB")?;
+    assert_ne!(uncached_diff.stats, [] as [pob_app::BuildStatDelta; 0]);
+
+    // Populate the active output cache, then compare again.
+    let cached_output = state.lock()?.evaluate_active_build()?;
+    assert!(cached_output.is_some());
+    assert!(state.lock()?.cached_active_output().is_some());
+
+    let cached_diff = state.compare_saved_build("SavedB")?;
+    assert_eq!(uncached_diff, cached_diff);
+
+    // Compare directly via AppState::compare_with_document to verify exact parity.
+    let target_doc = pob_app::import_build_input(BUILD_B)?;
+    let target_output = pob_app::evaluate_build(&target_doc, &test_bundle_internal(Game::Poe1)?)?;
+    let direct_diff = state
+        .lock()?
+        .compare_with_document(&target_doc, Some(&target_output))?;
+    assert_eq!(cached_diff, direct_diff);
     Ok(())
 }

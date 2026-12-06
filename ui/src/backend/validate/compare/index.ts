@@ -32,6 +32,7 @@ import {
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
+const MIN_COUNT = 0;
 const PAIR_LENGTH = 2;
 
 const DIFF_KINDS: ReadonlySet<string> = new Set<DiffKind>(["added", "changed", "removed"]);
@@ -65,6 +66,21 @@ function parseList<Entry>(
   );
 }
 
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= MIN_COUNT;
+}
+
+function expectNullableCount(obj: JsonObject, key: string, command: string): number | null {
+  const val = obj[key];
+  if (val === null || val === undefined) {
+    return null;
+  }
+  if (!isNonNegativeInt(val)) {
+    throw invalidResponse(command, `expected '${key}' to be a non-negative integer or null`);
+  }
+  return val;
+}
+
 function parseMasteryPairs(
   obj: JsonObject,
   key: string,
@@ -80,7 +96,7 @@ function parseMasteryPairs(
     }
     const pair: readonly unknown[] = entry;
     const [node, effect] = pair;
-    if (typeof node !== "number" || typeof effect !== "number") {
+    if (!isNonNegativeInt(node) || !isNonNegativeInt(effect)) {
       throw invalid;
     }
     return [node, effect] as const;
@@ -147,13 +163,13 @@ function parseItemSlotDiff(obj: JsonObject, command: string): ItemSlotDiff {
 function parseGemDiff(obj: JsonObject, command: string): GemDiff {
   return {
     base_enabled: expectNullableBoolean(obj, "base_enabled", command),
-    base_level: expectNullableNumber(obj, "base_level", command),
-    base_quality: expectNullableNumber(obj, "base_quality", command),
+    base_level: expectNullableCount(obj, "base_level", command),
+    base_quality: expectNullableCount(obj, "base_quality", command),
     kind: expectKind(obj, command),
     name: expectString(obj, "name", command),
     target_enabled: expectNullableBoolean(obj, "target_enabled", command),
-    target_level: expectNullableNumber(obj, "target_level", command),
-    target_quality: expectNullableNumber(obj, "target_quality", command),
+    target_level: expectNullableCount(obj, "target_level", command),
+    target_quality: expectNullableCount(obj, "target_quality", command),
   };
 }
 

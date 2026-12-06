@@ -7,11 +7,11 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BuildDiff, ItemDiffSummary } from "../../../backend/types";
 import { POE1_XML, createDeferred, evaluatedBuild } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { BuildCompareModal } from "./BuildCompareModal";
-import type { BuildDiff } from "../../../backend/types";
 
 const EMPTY_TREE: BuildDiff["tree"] = {
   added_masteries: [],
@@ -39,7 +39,7 @@ const DIFF: BuildDiff = {
         item_id: 1,
         name: "Doom Bite",
         rarity: "RARE",
-        raw_text_changed: false,
+        raw_text_changed: true,
       },
     },
   ],
@@ -86,6 +86,16 @@ type Compare = (name: string) => Promise<BuildDiff>;
 function openSection(name: RegExp): HTMLElement {
   fireEvent.click(screen.getByRole("tab", { name }));
   return screen.getByRole("tabpanel");
+}
+
+function rareSummary(itemId: number, name: string, baseName: string): ItemDiffSummary {
+  return {
+    base_name: baseName,
+    item_id: itemId,
+    name,
+    rarity: "RARE",
+    raw_text_changed: true,
+  };
 }
 
 function cellTexts(panel: HTMLElement): readonly string[] {
@@ -181,7 +191,103 @@ describe("build compare modal", () => {
     first.resolve(DIFF);
     const stats = await screen.findByRole("tab", { name: /^Stats/u });
     expect(stats.textContent).toBe("Stats (0)");
-    expect(screen.getByRole("tabpanel").textContent).toBe("No structural differences");
+    expect(screen.getByRole("tabpanel").textContent).toBe("No stat differences");
     expect(screen.getByRole("dialog", { name: "Compare with Beta" })).toBeInstanceOf(HTMLElement);
+  });
+
+  it("shows directional stats header and omits modified marker on added and removed items", async () => {
+    const itemsDiff: BuildDiff = {
+      ...DIFF,
+      items: [
+        ...DIFF.items,
+        {
+          base_active: true,
+          base_summary: rareSummary(2, "Viper Cord", "Leather Belt"),
+          kind: "removed",
+          slot: "Belt",
+          target_active: null,
+          target_summary: null,
+        },
+        {
+          base_active: true,
+          base_summary: rareSummary(3, "Sol Torc", "Onyx Amulet"),
+          kind: "changed",
+          slot: "Amulet",
+          target_active: true,
+          target_summary: rareSummary(4, "Sol Torc", "Onyx Amulet"),
+        },
+      ],
+    };
+    await renderDiff(itemsDiff);
+
+    const headers = within(screen.getByRole("tabpanel"))
+      .getAllByRole("columnheader")
+      .map((header) => header.textContent);
+    expect(headers).toStrictEqual(["Stat", "Current", "Alpha", "Change (Saved − Current)", "%"]);
+    expect(cellTexts(openSection(/^Items/u))).toStrictEqual([
+      "Ring 1",
+      "Added",
+      "—",
+      "Doom Bite",
+      "Belt",
+      "Removed",
+      "Viper Cord",
+      "—",
+      "Amulet",
+      "Changed",
+      "Sol Torc",
+      "Sol Torc (modified)",
+    ]);
+  });
+
+  it("renders duplicate gem names in one skill group without key warnings", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockReturnValue();
+    try {
+      const duplicateGemsDiff: BuildDiff = {
+        ...DIFF,
+        skills: [
+          {
+            base_enabled: true,
+            base_full_dps: false,
+            gem_diffs: [
+              {
+                base_enabled: true,
+                base_level: 19,
+                base_quality: 0,
+                kind: "changed",
+                name: "Spell Echo",
+                target_enabled: true,
+                target_level: 20,
+                target_quality: 0,
+              },
+              {
+                base_enabled: null,
+                base_level: null,
+                base_quality: null,
+                kind: "added",
+                name: "Spell Echo",
+                target_enabled: true,
+                target_level: 20,
+                target_quality: 20,
+              },
+            ],
+            index: 1,
+            kind: "changed",
+            label: "Spark",
+            target_enabled: true,
+            target_full_dps: false,
+          },
+        ],
+      };
+      await renderDiff(duplicateGemsDiff);
+      const items = within(openSection(/^Skills/u))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
+      expect(items.some((text) => text.includes("Spell Echo: Changed · Lv 19 → 20"))).toBe(true);
+      expect(items.some((text) => text.includes("Spell Echo: Added"))).toBe(true);
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

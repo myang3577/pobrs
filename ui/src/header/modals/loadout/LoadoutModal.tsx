@@ -9,8 +9,10 @@ import {
   LOADOUT_KEYS,
   activeSets,
   changesAnything,
+  pickSets,
   presetFits,
   presetStorageKey,
+  reconcileDraft,
   selectionTo,
   setsOf,
   useLoadoutPresets,
@@ -71,27 +73,40 @@ function renderPickers({ build, draft, disabled, onChange }: SetPickersProps): J
 
 /** Tree spec, item set, skill set, and config set pickers that switch in one undoable step. */
 function LoadoutModal({ build, onApply, onClose }: LoadoutModalProps): JSX.Element {
-  const [draft, setDraft] = useState<LoadoutSets>(() => activeSets(build));
+  const [draftState, setDraftState] = useState<LoadoutSets>(() => activeSets(build));
+  const draft = reconcileDraft(build, draftState);
   const [busy, setBusy] = useState(false);
+  const [applyError, setApplyError] = useState("");
   // A ref blocks a second click before React renders the disabled button.
   const busyRef = useRef(false);
   const { presets, remove, save } = useLoadoutPresets(presetStorageKey(build));
 
-  async function apply(sets: LoadoutSets): Promise<void> {
-    const selection = selectionTo(build, sets);
-    if (busyRef.current || !changesAnything(selection)) {
-      return;
-    }
+  async function commitSelection(
+    cleanSets: LoadoutSets,
+    selection: LoadoutSelection,
+  ): Promise<void> {
     busyRef.current = true;
     setBusy(true);
+    setApplyError("");
     try {
       if (await onApply(selection)) {
-        setDraft(sets);
+        setDraftState(cleanSets);
+      } else {
+        setApplyError("Could not apply the loadout.");
       }
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
+  }
+
+  async function apply(sets: LoadoutSets): Promise<void> {
+    const cleanSets = pickSets(sets);
+    const selection = selectionTo(build, cleanSets);
+    if (busyRef.current || !presetFits(build, cleanSets) || !changesAnything(selection)) {
+      return;
+    }
+    await commitSelection(cleanSets, selection);
   }
 
   function blockedReason(preset: LoadoutPreset): string | undefined {
@@ -111,13 +126,16 @@ function LoadoutModal({ build, onApply, onClose }: LoadoutModalProps): JSX.Eleme
         disabled: busy,
         draft,
         onChange: (key, id) => {
-          setDraft((prev) => ({ ...prev, [key]: id }));
+          setApplyError("");
+          setDraftState((prev) => ({ ...reconcileDraft(build, prev), [key]: id }));
         },
       })}
       <div className="modal-actions">
         <button
           type="button"
-          disabled={busy || !changesAnything(selectionTo(build, draft))}
+          disabled={
+            busy || !presetFits(build, draft) || !changesAnything(selectionTo(build, draft))
+          }
           onClick={() => {
             void apply(draft);
           }}
@@ -125,6 +143,11 @@ function LoadoutModal({ build, onApply, onClose }: LoadoutModalProps): JSX.Eleme
           Apply Loadout
         </button>
       </div>
+      {applyError !== "" && (
+        <p role="alert" className="banner error">
+          {applyError}
+        </p>
+      )}
       <PresetList
         presets={presets}
         draft={draft}

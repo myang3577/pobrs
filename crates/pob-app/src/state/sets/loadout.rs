@@ -122,7 +122,7 @@ impl AppState {
             )));
         }
         let base_eval = match target_eval {
-            Some(_) => self.evaluate_active()?,
+            Some(_) => self.evaluate_active_build()?,
             None => None,
         };
         Ok(compare_builds(

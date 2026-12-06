@@ -1,18 +1,31 @@
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
+import type { BuildView, LoadoutSelection } from "../../../backend/types";
 import { POE1_XML, createDeferred, evaluatedBuild } from "../../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { LoadoutModal } from "./LoadoutModal";
-import type { LoadoutSelection } from "../../../backend/types";
 
-const STORAGE_KEY = "pobrs.loadoutPresets.poe1.Untitled";
+const STORAGE_KEY = "pobrs.loadoutPresets.poe1.unsaved";
+const SAVED_UNTITLED_KEY = "pobrs.loadoutPresets.poe1.saved.Untitled";
 
 type Apply = (selection: LoadoutSelection) => Promise<boolean>;
+
+function withBuild(build: BuildView, patch: Partial<BuildView>): BuildView {
+  return { ...build, ...patch };
+}
+
+function presetForm(): HTMLFormElement {
+  const form = screen.getByRole("textbox", { name: "Preset name" }).closest("form");
+  if (form === null) {
+    throw new Error("expected preset form");
+  }
+  return form;
+}
 
 function pick(label: string, value: string): void {
   fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value } });
@@ -72,6 +85,7 @@ describe("loadout modal", () => {
     await vi.waitFor(() => {
       expect(applyButton().disabled).toBe(false);
     });
+    expect(screen.getByRole("alert").textContent).toBe("Could not apply the loadout.");
     expect(onApply).toHaveBeenCalledExactlyOnceWith({
       config_set: null,
       item_set: 2,
@@ -103,6 +117,7 @@ describe("loadout modal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete preset Bossing" }));
     expect(screen.getByText("No saved presets.")).toBeInstanceOf(HTMLElement);
+    expect(screen.queryByRole("list")).toBeNull();
     expect(storedPresets()).toStrictEqual([]);
   });
 
@@ -129,5 +144,92 @@ describe("loadout modal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save Preset" }));
     expect(screen.getByRole("alert").textContent).toBe("Could not store the loadout presets.");
     expect(screen.queryByText("Mapping")).toBeNull();
+  });
+
+  it("isolates unsaved builds from a saved build named Untitled without re-reading storage", async () => {
+    const unsaved = await evaluatedBuild(POE1_XML);
+    const savedUntitled = withBuild(unsaved, { active_build_name: "Untitled" });
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { config_set: 1, item_set: 2, name: "DraftSet", skill_set: 1, tree_spec: 1 },
+      ]),
+    );
+    localStorage.setItem(
+      SAVED_UNTITLED_KEY,
+      JSON.stringify([
+        { config_set: 2, item_set: 1, name: "SavedSet", skill_set: 1, tree_spec: 1 },
+      ]),
+    );
+
+    const onApply = vi.fn<Apply>().mockResolvedValue(true);
+    const onClose = vi.fn<() => void>();
+    const { rerender } = render(
+      <LoadoutModal build={unsaved} onApply={onApply} onClose={onClose} />,
+    );
+    expect({
+      draftVisible: screen.queryByText("DraftSet") !== null,
+      savedVisible: screen.queryByText("SavedSet") !== null,
+    }).toStrictEqual({ draftVisible: true, savedVisible: false });
+
+    const getItemSpy = vi.spyOn(Storage.prototype, "getItem");
+    rerender(<LoadoutModal build={savedUntitled} onApply={onApply} onClose={onClose} />);
+    expect({
+      draftVisible: screen.queryByText("DraftSet") !== null,
+      savedVisible: screen.queryByText("SavedSet") !== null,
+    }).toStrictEqual({ draftVisible: false, savedVisible: true });
+    expect(getItemSpy).toHaveBeenCalledExactlyOnceWith(SAVED_UNTITLED_KEY);
+
+    rerender(<LoadoutModal build={savedUntitled} onApply={onApply} onClose={onClose} />);
+    expect(getItemSpy).toHaveBeenCalledExactlyOnceWith(SAVED_UNTITLED_KEY);
+    getItemSpy.mockRestore();
+  });
+
+  it("clamps stale draft IDs when the build updates and disables apply when sets do not fit", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const onApply = vi.fn<Apply>().mockResolvedValue(true);
+    const onClose = vi.fn<() => void>();
+    const { rerender } = render(<LoadoutModal build={build} onApply={onApply} onClose={onClose} />);
+
+    pick("Item Set", "2");
+    expect(applyButton().disabled).toBe(false);
+
+    const shrunk = withBuild(build, { active_item_set: 1, item_sets: build.item_sets.slice(0, 1) });
+    rerender(<LoadoutModal build={shrunk} onApply={onApply} onClose={onClose} />);
+    expect(screen.getByRole("combobox", { name: "Item Set" })).toHaveProperty("value", "1");
+    expect(applyButton().disabled).toBe(true);
+
+    const emptySets = withBuild(shrunk, { item_sets: [] });
+    rerender(<LoadoutModal build={emptySets} onApply={onApply} onClose={onClose} />);
+    expect(applyButton().disabled).toBe(true);
+  });
+
+  it("filters malformed presets, deduplicates names, and blocks blank form submission", async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { config_set: 1, item_set: 1, name: "   ", skill_set: 1, tree_spec: 1 },
+        { config_set: 1, item_set: 0, name: "ZeroId", skill_set: 1, tree_spec: 1 },
+        { config_set: 1, item_set: 1, name: "NegId", skill_set: -1, tree_spec: 1 },
+        { config_set: 1, item_set: 2, name: " Mapping ", skill_set: 1, tree_spec: 1 },
+        { config_set: 2, item_set: 1, name: "Mapping", skill_set: 2, tree_spec: 2 },
+      ]),
+    );
+    const onApply = vi.fn<Apply>().mockResolvedValue(true);
+    await renderModal(onApply);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect({
+      mappingVisible: screen.queryByText("Mapping") !== null,
+      negVisible: screen.queryByText("NegId") !== null,
+      zeroVisible: screen.queryByText("ZeroId") !== null,
+    }).toStrictEqual({ mappingVisible: true, negVisible: false, zeroVisible: false });
+
+    const input = screen.getByRole("textbox", { name: "Preset name" });
+    fireEvent.change(input, { target: { value: "   " } });
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    fireEvent.submit(presetForm());
+    expect(setItemSpy).not.toHaveBeenCalled();
+    setItemSpy.mockRestore();
   });
 });

@@ -16,9 +16,9 @@ import type { JSX } from "react";
 
 const NO_DIFFERENCES = <p className="muted">No structural differences</p>;
 
-function renderTable({ label, headers, rows }: DiffTableData): JSX.Element {
+function renderTable({ emptyMessage, label, headers, rows }: DiffTableData): JSX.Element {
   if (rows.length === 0) {
-    return NO_DIFFERENCES;
+    return <p className="muted">{emptyMessage}</p>;
   }
   return (
     <table className="compare-table" aria-label={label}>
@@ -74,8 +74,10 @@ function renderGroup(group: SkillGroupDiff): JSX.Element {
       {flags !== "" && <div>{flags}</div>}
       {group.gem_diffs.length > 0 && (
         <ul>
-          {group.gem_diffs.map((gem) => (
-            <li key={gem.name} data-kind={gem.kind}>
+          {group.gem_diffs.map((gem, index) => (
+            // Duplicate gem names in one socket group are valid and ordered deterministically.
+            // oxlint-disable-next-line react/no-array-index-key
+            <li key={`${gem.name}-${index}`} data-kind={gem.kind}>
               {gemText(gem)}
             </li>
           ))}

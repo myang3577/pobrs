@@ -48,40 +48,45 @@ function PresetList({
     <section className="loadout-presets" aria-label="Loadout presets">
       <h3>Presets</h3>
       {presets.length === 0 && <p className="muted">No saved presets.</p>}
-      <ul>
-        {presets.map((preset) => {
-          const reason = blockedReason(preset);
-          return (
-            <li key={preset.name}>
-              <span>{preset.name}</span>
-              <button
-                type="button"
-                aria-label={`Apply preset ${preset.name}`}
-                title={reason}
-                disabled={busy || reason !== undefined}
-                onClick={() => {
-                  onApply(preset);
-                }}
-              >
-                Apply
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete preset ${preset.name}`}
-                onClick={() => {
-                  setError(storageMessage(onRemove(preset.name)));
-                }}
-              >
-                Delete
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {presets.length > 0 && (
+        <ul>
+          {presets.map((preset) => {
+            const reason = blockedReason(preset);
+            return (
+              <li key={preset.name}>
+                <span>{preset.name}</span>
+                <button
+                  type="button"
+                  aria-label={`Apply preset ${preset.name}`}
+                  title={reason}
+                  disabled={busy || reason !== undefined}
+                  onClick={() => {
+                    onApply(preset);
+                  }}
+                >
+                  Apply
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete preset ${preset.name}`}
+                  onClick={() => {
+                    setError(storageMessage(onRemove(preset.name)));
+                  }}
+                >
+                  Delete
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <form
         className="loadout-preset-form"
         onSubmit={(event) => {
           event.preventDefault();
+          if (trimmed === "") {
+            return;
+          }
           const saved = onSave(trimmed, draft);
           if (saved) {
             setName("");
