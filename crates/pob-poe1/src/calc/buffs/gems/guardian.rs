@@ -53,22 +53,23 @@ fn find_gem<'a>(env: &Env<'a>) -> Option<&'a GemSpec> {
             .iter()
             .filter(|spec| spec.enabled && is_guardian(env.data, spec))
     };
-    let enabled = |index: usize| {
-        let group = &set.groups[index];
-        group.enabled && slot_in_active_set(group.slot.as_deref(), use_second)
-    };
     let main = usize::try_from(doc.meta.main_socket_group)
         .unwrap_or(1)
         .clamp(1, set.groups.len().max(1))
         - 1;
+    // The main group is processed even when it is disabled or in the inactive weapon set
+    // (`CalcSetup.lua:1826,1963`).
+    let processed = |index: usize| {
+        let group = &set.groups[index];
+        index == main || (group.enabled && slot_in_active_set(group.slot.as_deref(), use_second))
+    };
     if let Some(group) = set.groups.get(main)
-        && enabled(main)
         && let Some(spec) = main_guardian(env.data, group)
     {
         return Some(spec);
     }
     (0..set.groups.len())
-        .filter(|&index| enabled(index))
+        .filter(|&index| processed(index))
         .find_map(|index| guardians(index).next())
 }
 

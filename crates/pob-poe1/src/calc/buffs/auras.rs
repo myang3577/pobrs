@@ -499,6 +499,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     for m in pass.ailment_sources.chill_overrides(&env.db) {
         env.db.add_mod(m);
     }
+    super::normalize_impale_stacks(env);
 }
 
 /// Applies active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).

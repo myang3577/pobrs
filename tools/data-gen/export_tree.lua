@@ -90,13 +90,26 @@ local function declared_out(node)
 	return ids
 end
 
-local function build_edges(nodes)
+-- Proxy nodes and every node in a proxy group (unmounted cluster jewel sockets) are not on the
+-- base tree, matching upstream `PassiveTree.lua` and `PassiveTreeView.lua`.
+local function is_proxy(node, groups)
+	return node.isProxy == true
+		or (node.group ~= nil and groups[node.group] ~= nil and groups[node.group].isProxy == true)
+end
+
+local function build_edges(nodes, groups)
 	local out_edges, in_edges = {}, {}
 	for id in pairs(nodes) do
 		out_edges[id], in_edges[id] = {}, {}
 	end
 	local function link(from, to)
-		if from ~= to and nodes[from] and nodes[to] and not nodes[from].isProxy and not nodes[to].isProxy then
+		if
+			from ~= to
+			and nodes[from]
+			and nodes[to]
+			and not is_proxy(nodes[from], groups)
+			and not is_proxy(nodes[to], groups)
+		then
 			out_edges[from][to] = true
 			in_edges[to][from] = true
 		end
@@ -197,7 +210,7 @@ local function encode_options(node)
 	return ',"options":{' .. table.concat(parts, ",") .. "}"
 end
 
-local function encode_node(id, node, out_ids, in_ids)
+local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
@@ -207,7 +220,7 @@ local function encode_node(id, node, out_ids, in_ids)
 		str(node_kind(node)),
 		opt_str(node.ascendancyName),
 		opt_num(node.classStartIndex),
-		opt_num(not node.isProxy and node.group or nil),
+		opt_num(not is_proxy(node, groups) and node.group or nil),
 		opt_num(node.orbit),
 		opt_num(node.orbitIndex),
 		array(sorted_set(out_ids), num),
@@ -294,7 +307,7 @@ for id, node in pairs(data.nodes) do
 	end
 end
 local mastery_effects = collect_mastery_effects(graph_nodes)
-local out_edges, in_edges = build_edges(graph_nodes)
+local out_edges, in_edges = build_edges(graph_nodes, data.groups)
 local start_by_index, start_by_name = class_start_nodes(graph_nodes)
 
 local function write_section(file, name, ids, source, encode)
@@ -323,7 +336,7 @@ write_section(file, "groups", sorted_ids(data.groups), data.groups, function(id,
 end)
 file:write(",\n")
 write_section(file, "nodes", sorted_ids(graph_nodes), graph_nodes, function(id, node)
-	return encode_node(id, node, out_edges[id], in_edges[id])
+	return encode_node(id, node, out_edges[id], in_edges[id], data.groups)
 end)
 file:write(',\n"mastery_effects":', encode_mastery_effects(mastery_effects), "\n}\n")
 file:close()

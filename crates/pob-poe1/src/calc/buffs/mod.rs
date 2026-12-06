@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
 use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::setup::Env;
@@ -166,6 +166,32 @@ pub(super) fn apply_exposures(env: &mut Env<'_>) {
             .set_condition(&format!("Has{element}Exposure"), true);
         env.db.state.set_condition("AppliedExposureRecently", true);
     }
+}
+
+/// Sets the impale stacks on the enemy to the maximum when the config is blank, and caps them
+/// at the maximum otherwise (`CalcPerform.lua:3483-3491`).
+pub(super) fn normalize_impale_stacks(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    let name = ["Multiplier:ImpaleStacks"];
+    let extra_chance = env
+        .db
+        .sum(ModType::Base, &["ImpaleAdditionalDurationChance"], &cfg);
+    let max = env.db.sum(ModType::Base, &["ImpaleStacksMax"], &cfg) * (1.0 + extra_chance / 100.0);
+    let value = if env.enemy_db.has_mod(ModType::Base, &name, &cfg) {
+        let configured = env.enemy_db.sum(ModType::Base, &name, &cfg);
+        if configured <= max {
+            return;
+        }
+        // `ModDB` cannot replace a modifier, so an offset brings the sum down to the maximum.
+        max - configured
+    } else {
+        max
+    };
+    env.enemy_db.add_mod(
+        Mod::number(name[0], ModType::Base, value)
+            .with_source("Config")
+            .with_tag(ModTag::condition("Combat")),
+    );
 }
 
 /// Scale of buffs and auras on the player (`BuffEffectOnSelf`, `AuraEffectOnSelf`).

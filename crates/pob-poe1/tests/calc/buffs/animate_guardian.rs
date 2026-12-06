@@ -178,3 +178,23 @@ fn guardian_item_per_socket_colour_auras_count_the_item_sockets() -> TestResult 
     assert_eq!(per_blue - base, 20.0);
     Ok(())
 }
+
+#[test]
+fn guardian_in_a_disabled_main_group_still_grants_its_aura() -> TestResult {
+    let gem = r#"<Gem nameSpec="AnimateGuardian" enabled="true" skillMinionItemSet="2"/>"#;
+    let bundle = serde_json::from_value(serde_json::to_value(guardian_data()?)?)?;
+    let tree = tree(&[START_NODE])?;
+    let gain = |group: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let life = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+            let doc = guardian_build(group, lines, 1, BODY_ARMOUR_IN_SECOND_SET)?;
+            Ok(calculate_build_with_constants(&doc, &tree, &bundle, None)?.stat("Life"))
+        };
+        Ok(life(AURA)? - life(&[])?)
+    };
+    // `mainSocketGroup` is 1: the disabled main group is processed, a disabled other group is not.
+    let main = format!(r#"<Skill enabled="false">{gem}</Skill>"#);
+    assert_eq!(gain(&main)?, 25.0);
+    let other = format!(r#"<Skill enabled="true"/><Skill enabled="false">{gem}</Skill>"#);
+    assert_eq!(gain(&other)?, 0.0);
+    Ok(())
+}

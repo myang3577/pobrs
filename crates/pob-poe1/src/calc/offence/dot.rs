@@ -124,13 +124,11 @@ pub(super) fn calc_impale(
     let impale_prob = (input.on_hit / 100.0 * (1.0 - cc) + input.on_crit / 100.0 * cc).min(1.0);
     let max_stacks = db.sum(ModType::Base, &["ImpaleStacksMax"], cfg)
         * (1.0 + db.sum(ModType::Base, &["ImpaleAdditionalDurationChance"], cfg) / 100.0);
-    let impale_stacks = &["Multiplier:ImpaleStacks"];
-    let stacks = if env.enemy_db.has_mod(ModType::Base, impale_stacks, cfg) {
-        let configured = env.enemy_db.sum(ModType::Base, impale_stacks, cfg);
-        configured.min(max_stacks)
-    } else {
-        max_stacks
-    };
+    // The buff pass sets the default and the cap on the enemy (`normalize_impale_stacks`).
+    let stacks = env
+        .enemy_db
+        .sum(ModType::Base, &["Multiplier:ImpaleStacks"], cfg)
+        .min(max_stacks);
     let bleed_bonus = db.sum(ModType::Inc, &["ImpaleEffectOnBleed"], cfg)
         * (db.sum(ModType::Base, &["BleedChance"], cfg) / 100.0).min(1.0);
     let eff_inc = 1.0 + (db.sum(ModType::Inc, &["ImpaleEffect"], cfg) + bleed_bonus) / 100.0;
