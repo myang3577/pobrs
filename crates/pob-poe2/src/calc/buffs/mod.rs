@@ -1,5 +1,6 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
+mod granted_effects;
 mod modifier_scaling;
 mod other_weapon_set;
 
@@ -11,8 +12,9 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
 
-use crate::mod_parser::with_requirement_types;
+use crate::mod_parser::with_gem_types;
 
+pub(super) use granted_effects::granted_effects;
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 
 use super::config;
@@ -181,25 +183,6 @@ fn tree_granted_groups(
     (granted, replaced)
 }
 
-pub(super) fn granted_effects<'a>(
-    data: &'a GameDataBundle,
-    gem: &GemSpec,
-) -> Vec<(&'a SkillDef, bool)> {
-    let Some(primary) = skill::gem_skill(data, gem) else {
-        return Vec::new();
-    };
-    let mut list = vec![(primary, gem.enable_global1)];
-    if let Some(def) = skill::gem_def(data, gem) {
-        for (idx, id) in def.additional_granted_effect_ids.iter().enumerate() {
-            if let Some(extra) = data.skill_by_id(id) {
-                let enabled = if idx == 0 { gem.enable_global2 } else { true };
-                list.push((extra, enabled));
-            }
-        }
-    }
-    list
-}
-
 pub(super) fn build_skill_for_group(
     env: &Env,
     effect: &SkillDef,
@@ -244,7 +227,7 @@ fn build_skill_in_envs(
     let mut base_types: BTreeSet<String> = effect.skill_types.iter().cloned().collect();
     let _ = skill::link_supports(group_gems, data, &mut base_types);
     let base_cfg = skill_cfg(effect, &base_types);
-    let level_cfg = with_requirement_types(base_cfg, skill::gem_def(data, gem));
+    let level_cfg = with_gem_types(base_cfg, skill::gem_def(data, gem));
     let level_bonus = envs.level.db.sum(ModType::Base, &["GemLevel"], &level_cfg);
     let mut setup = skill::build_skill(
         effect,

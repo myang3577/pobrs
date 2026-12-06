@@ -14,17 +14,22 @@ pub(in crate::calc) struct ConfigView {
     pub(super) strings: HashMap<String, String>,
 }
 
+/// `count` and `countAllowZero` options (`ConfigOptions.lua`) whose inputs and placeholders
+/// the view resolves.
 fn uses_count_placeholder(name: &str) -> bool {
-    name.starts_with("multiplier") || name == "conditionCorruptingCryStages"
+    name.starts_with("multiplier")
+        || name == "conditionCorruptingCryStages"
+        || ALLOW_ZERO_COUNTS.contains(&name)
 }
 
 /// `countAllowZero` inputs keep an explicit zero (`ConfigOptions.lua`).
-const ALLOW_ZERO_COUNTS: [&str; 5] = [
+const ALLOW_ZERO_COUNTS: [&str; 6] = [
     "multiplierBoltsReloadedPer6Seconds",
     "multiplierBoltsReloadedPer8Seconds",
     "multiplierImpalesOnEnemy",
     "multiplierNearbyRareOrUniqueEnemies",
     "multiplierWitheredStackCountSelf",
+    "sigilOfPowerStages",
 ];
 
 impl ConfigView {
@@ -56,19 +61,19 @@ impl ConfigView {
         view
     }
 
-    /// Applies the placeholder of a missing input when it is non-zero. A zero `count` input
-    /// takes it as well, but a zero `countAllowZero` input stays (`ConfigTab.lua:1183`).
+    /// Resolves `count` options like `ConfigTab.lua:1183-1187`: a zero `count` input or
+    /// placeholder does not apply, and a `countAllowZero` input or placeholder applies as is. A
+    /// missing or skipped input takes the placeholder.
     fn apply_placeholders(&mut self, set: Option<&ConfigSet>) {
+        let applies = |name: &str, value: f64| value != 0.0 || ALLOW_ZERO_COUNTS.contains(&name);
+        self.numbers
+            .retain(|name, value| !uses_count_placeholder(name) || applies(name, *value));
         for input in set.into_iter().flat_map(|set| &set.placeholders) {
             let ConfigInput::Number { name, value } = input else {
                 continue;
             };
-            if !uses_count_placeholder(name) || *value == 0.0 {
-                continue;
-            }
-            let entry = self.numbers.entry(name.clone()).or_insert(*value);
-            if *entry == 0.0 && !ALLOW_ZERO_COUNTS.contains(&name.as_str()) {
-                *entry = *value;
+            if uses_count_placeholder(name) && applies(name, *value) {
+                self.numbers.entry(name.clone()).or_insert(*value);
             }
         }
     }

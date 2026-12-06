@@ -18,6 +18,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
 pub(in crate::calc) use self::extra::emit_pre_defence_gear;
+pub(super) use self::hitpool::life_recoverable as calculate_life_recoverable;
 pub(super) use self::hitpool::reservations as calculate_reservations;
 use self::life_loss::{HitTotals, record_life_loss, record_net_life};
 pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defence};

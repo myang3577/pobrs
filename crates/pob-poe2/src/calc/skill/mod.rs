@@ -40,6 +40,15 @@ pub(super) struct MainSkill<'a> {
     pub group_gems: &'a [GemSpec],
 }
 
+impl MainSkill<'_> {
+    /// True when the skill comes from a gem instance (upstream `srcInstance`). The weapon default
+    /// attacks come from the `Default Attack` socket group (`CalcSetup.lua:1848`); only the
+    /// unarmed fallback has no source (`CalcSetup.lua:2450`).
+    pub(super) fn has_source(&self) -> bool {
+        self.gem.is_some() || self.skill.id != DEFAULT_ATTACK
+    }
+}
+
 /// Skill types that map directly to [`KeywordFlags`].
 const SKILL_KEYWORDS: [(&str, KeywordFlags); 13] = [
     ("Physical", KeywordFlags::PHYSICAL),

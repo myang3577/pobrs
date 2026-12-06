@@ -302,7 +302,7 @@ fn apply_named_buff_flags(env: &mut Env) {
             env.db.state.set_multiplier(mult, value);
         }
     }
-    // `ConfigTab.lua:1184-1187`: the stage count defaults to one when unset.
+    // `ConfigOptions.lua:599`: the default placeholder is one stage.
     let sigil_stages = env.config.number("sigilOfPowerStages").unwrap_or(1.0);
     env.db
         .state
