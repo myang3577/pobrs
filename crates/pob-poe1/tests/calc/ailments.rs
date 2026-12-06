@@ -454,3 +454,27 @@ fn ignite_base_duration_stacks_and_potential_override_follow_modifiers() -> Test
     assert_eq!(out.stat("IgniteStackPotential"), 1.5);
     Ok(())
 }
+
+#[test]
+fn ailment_without_any_chance_sets_no_duration_or_effect() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 100 to 100 Lightning Damage"],
+        ),
+    }];
+    let node = Node(2, "Calm", "notable", &["Never deal Critical Strikes"]);
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let out = run_with_constants(&spec, &[START_NODE, node])?;
+    assert_eq!(out.stat("ShockChance"), 0.0);
+    // Upstream divides by the zero chance, which makes the damage NaN.
+    assert!(!out.stats.contains_key("ShockDuration"));
+    assert!(!out.stats.contains_key("ShockEffectMod"));
+    Ok(())
+}

@@ -13,6 +13,14 @@ fn additional_ignite(_: &Captures) -> Vec<Mod> {
     ]
 }
 
+/// Flask lines that grant immunity during the flask effect.
+fn flask_immune(kinds: &[&str]) -> Vec<Mod> {
+    kinds
+        .iter()
+        .map(|kind| Mod::flag(&format!("{kind}Immune")).with_tag(ModTag::condition("UsingFlask")))
+        .collect()
+}
+
 /// Base duration of an ailment with a fixed base duration (`ModParser.lua:3785`).
 fn base_ailment_duration(c: &Captures) -> Vec<Mod> {
     let name = match c.texts.first().map(String::as_str) {
@@ -138,4 +146,33 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
         unaffected("Brittle", Vec::new())
     }),
     ("unaffected by sap", |_| unaffected("Sap", Vec::new())),
+    ("immunity to freeze and chill during effect", |_| {
+        flask_immune(&["Freeze", "Chill"])
+    }),
+    ("immunity to freeze and chill during flask effect", |_| {
+        flask_immune(&["Freeze", "Chill"])
+    }),
+    ("immunity to shock during effect", |_| {
+        flask_immune(&["Shock"])
+    }),
+    ("immunity to poison during effect", |_| {
+        flask_immune(&["Poison"])
+    }),
+    ("immunity to ignite during effect", |_| {
+        flask_immune(&["Ignite"])
+    }),
+    ("immunity to bleeding during effect", |_| {
+        flask_immune(&["Bleed"])
+    }),
+    (
+        "immunity to bleeding and corrupted blood during effect",
+        |_| flask_immune(&["Bleed", "CorruptedBlood"]),
+    ),
+    (
+        "immunity to bleeding and corrupted blood during flask effect",
+        |_| flask_immune(&["Bleed", "CorruptedBlood"]),
+    ),
+    ("immunity to curses during effect", |_| {
+        flask_immune(&["Curse"])
+    }),
 ];

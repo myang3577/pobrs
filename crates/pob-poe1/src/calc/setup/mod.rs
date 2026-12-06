@@ -10,12 +10,13 @@ mod radius_tables;
 #[cfg(test)]
 pub(super) mod test_env;
 mod timeless;
+mod weapon_conditions;
 
 use std::collections::HashSet;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModFlags, ModStore, ModTag, ModType, StoreState};
+use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, StoreState};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -28,7 +29,6 @@ use super::constants;
 use super::enemy;
 use super::error::CalcError;
 use super::gear::{self, SlotItem};
-use super::weapon;
 use crate::item::ParseOptions;
 use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
 use items as setup_items;
@@ -155,17 +155,14 @@ fn add_nodes(
 /// Adds the stats of the selected mastery effects of allocated mastery nodes.
 fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
     for (node_id, effect_id) in &spec.mastery_effects {
-        let Some(node) = spec
-            .nodes
-            .contains(node_id)
-            .then(|| tree.node(*node_id))
-            .flatten()
-        else {
+        // A Runegraft or tattoo override replaces the selected effect text.
+        let overridden = spec.overrides.iter().any(|over| over.node_id == *node_id);
+        let node = spec.nodes.contains(node_id).then(|| tree.node(*node_id));
+        let (Some(Some(node)), false) = (node, overridden) else {
             continue;
         };
-        let source = format!("Tree:{}", node.name);
         if let Some(stats) = tree.mastery_effect_stats(*effect_id) {
-            add_lines(db, stats, &source);
+            add_lines(db, stats, &format!("Tree:{}", node.name));
         }
     }
 }
@@ -377,56 +374,6 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
-fn weapon_conditions(db: &mut ModDB<'_>, gear: &[SlotItem]) {
-    let slot = |name: &str| gear.iter().find(|item| item.slot == name);
-    let main = slot("Weapon 1").and_then(|item| item.weapon.as_ref());
-    let off = slot("Weapon 2");
-    let shield = off.is_some_and(|item| item.item_type == "Shield");
-    db.state.set_condition("UsingShield", shield);
-    db.state.set_condition("OffHandIsEmpty", off.is_none());
-    db.state.set_condition("Unarmed", main.is_none());
-    if let Some((flag, one_hand, melee)) = main.and_then(|w| weapon::type_info(&w.item_type)) {
-        db.state
-            .set_condition(&format!("Using{}", flag_name(flag)), true);
-        db.state.set_condition("UsingMeleeWeapon", melee);
-        db.state.set_condition(
-            if one_hand {
-                "UsingOneHandedWeapon"
-            } else {
-                "UsingTwoHandedWeapon"
-            },
-            true,
-        );
-        let dual = off.is_some_and(|item| item.weapon.is_some());
-        db.state.set_condition("DualWielding", dual);
-    }
-    let off_weapon = off.and_then(|item| item.weapon.as_ref());
-    let counts_as_all = [main, off_weapon]
-        .into_iter()
-        .flatten()
-        .any(|w| w.counts_as_all_1h);
-    db.state.set_condition(
-        "WieldingDifferentWeaponTypes",
-        counts_as_all || weapon::wields_different_one_handed(main, off_weapon),
-    );
-}
-
-fn flag_name(flag: ModFlags) -> &'static str {
-    [
-        (ModFlags::AXE, "Axe"),
-        (ModFlags::BOW, "Bow"),
-        (ModFlags::CLAW, "Claw"),
-        (ModFlags::DAGGER, "Dagger"),
-        (ModFlags::MACE, "Mace"),
-        (ModFlags::STAFF, "Staff"),
-        (ModFlags::SWORD, "Sword"),
-        (ModFlags::WAND, "Wand"),
-    ]
-    .into_iter()
-    .find_map(|(f, name)| (f == flag).then_some(name))
-    .unwrap_or("Unarmed")
-}
-
 /// Pinnacle bosses give a high warcry power.
 fn add_pinnacle_boss(db: &mut ModDB<'_>, constants: Option<&GameConstantsBundle>, config: &Config) {
     if constants
@@ -511,6 +458,7 @@ pub(super) fn build_env<'a>(
     setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, tree, spec, &item_entries, &granted);
     setup_items::record_item_metadata(&mut db, &item_entries);
+    setup_items::record_gem_game_ids(&mut db, data);
     setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
@@ -519,7 +467,7 @@ pub(super) fn build_env<'a>(
         }
         items.push(slot_item);
     }
-    weapon_conditions(&mut db, &items);
+    weapon_conditions::apply(&mut db, &items);
     add_custom_mods(&mut db, &config);
     apply_config(&mut db, &mut enemy_db, &config);
     let enemy_level = enemy::level(&config, level, constants);

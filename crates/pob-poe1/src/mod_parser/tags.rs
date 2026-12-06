@@ -312,6 +312,17 @@ fn mult_limit(var: &str, caps: &Captures) -> Vec<ModTag> {
     })]
 }
 
+/// "for each # total mana (you have) spent recently[, up to #%]"; the first number is the divisor.
+fn mana_spent_recently(caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::Multiplier(MultiplierTag {
+        var: "ManaSpentRecently".to_owned(),
+        div: caps.nums.first().copied(),
+        limit: caps.nums.get(1).copied(),
+        limit_total: caps.nums.len() > 1,
+        ..MultiplierTag::default()
+    })]
+}
+
 fn mult_at_least(var: &str, caps: &Captures) -> Vec<ModTag> {
     vec![ModTag::MultiplierThreshold(MultiplierThresholdTag {
         var: var.to_owned(),
@@ -403,6 +414,16 @@ static DYNAMIC: &[(&str, Builder)] = &[
         ]
     }),
     ("per # player levels", per_level_div),
+    (
+        "for each # total mana you have spent recently, up to #%",
+        mana_spent_recently,
+    ),
+    ("per # mana spent recently, up to #%", mana_spent_recently),
+    (
+        "for each # total mana you have spent recently",
+        mana_spent_recently,
+    ),
+    ("for each # total mana spent recently", mana_spent_recently),
     ("if you have at least # life masteries allocated", |c| {
         mult_at_least("AllocatedLifeMastery", c)
     }),

@@ -89,13 +89,6 @@ fn additional_strike_target(c: &Captures) -> Vec<Mod> {
     ]
 }
 
-fn flask_immune(names: &[&str]) -> Vec<Mod> {
-    names
-        .iter()
-        .map(|name| Mod::flag(name).with_tag(ModTag::condition("UsingFlask")))
-        .collect()
-}
-
 /// Rage gain lines only enable rage (`Condition:CanGainRage`).
 fn can_gain_rage(_: &Captures) -> Vec<Mod> {
     vec![Mod::flag("Condition:CanGainRage")]
@@ -423,27 +416,6 @@ pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
         "non-vaal strike skills target # additional nearby enemy",
         additional_strike_target,
     ),
-    ("immunity to freeze and chill during effect", |_| {
-        flask_immune(&["FreezeImmune", "ChillImmune"])
-    }),
-    ("immunity to freeze and chill during flask effect", |_| {
-        flask_immune(&["FreezeImmune", "ChillImmune"])
-    }),
-    ("immunity to shock during effect", |_| {
-        flask_immune(&["ShockImmune"])
-    }),
-    ("immunity to poison during effect", |_| {
-        flask_immune(&["PoisonImmune"])
-    }),
-    ("immunity to ignite during effect", |_| {
-        flask_immune(&["IgniteImmune"])
-    }),
-    ("immunity to bleeding during effect", |_| {
-        flask_immune(&["BleedImmune"])
-    }),
-    ("immunity to curses during effect", |_| {
-        flask_immune(&["CurseImmune"])
-    }),
     ("you cannot be cursed with silence", |_| {
         vec![Mod::flag("SilenceImmune")]
     }),
