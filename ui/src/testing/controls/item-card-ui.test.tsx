@@ -42,4 +42,36 @@ describe("item card", () => {
     fireEvent.mouseLeave(slot);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
+
+  it("renders influence badges, catalyst header, and socketed runes on the live item card", async () => {
+    await renderApp();
+    await loadData("PoE 1");
+    await importBuild(POE1_XML);
+    openTab("Items");
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
+    fireEvent.change(screen.getByLabelText("Edit item text"), {
+      target: {
+        value: [
+          "Rarity: RARE",
+          "Doom Bite",
+          "Steel Ring",
+          "Shaper Item",
+          "Catalyst: Prismatic",
+          "CatalystQuality: 20",
+          "Rune: Desert Rune",
+          "Implicits: 0",
+          "+40 to maximum Life",
+        ].join("\n"),
+      },
+    });
+    const card = screen.getByLabelText("Item card");
+    expect(within(card).getByLabelText("Item influences").textContent).toContain("Shaper");
+    expect(within(card).getByLabelText("Item stats").textContent).toContain(
+      "Catalyst: Prismatic (+20%)",
+    );
+    expect(within(card).getByLabelText("Socketed runes").textContent).toContain(
+      "Rune: Desert Rune",
+    );
+  });
 });

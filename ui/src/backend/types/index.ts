@@ -2,6 +2,19 @@
 /* oxlint-disable eslint/max-lines */
 
 import type {
+  BaseItemOption,
+  BuildItemView,
+  ItemCraftPatch,
+  ItemView,
+  JewelItemView,
+  RankUniquesInput,
+  RuneOption,
+  TreeJewelSocketView,
+  UniqueItemOption,
+  UniqueRankingResult,
+  VariantSlot,
+} from "./items";
+import type {
   BreakdownComponent,
   CalcsInspectView,
   CalcsSkillTarget,
@@ -128,89 +141,6 @@ interface SkillGroupView {
   readonly spirit_reservation_active: boolean | null;
 }
 
-/** A base item that the item creator offers. `default_slot` is null for items without a slot. */
-interface BaseItemOption {
-  readonly name: string;
-  readonly item_type: string;
-  readonly sub_type: string | null;
-  readonly req_level: number;
-  readonly default_slot: string | null;
-}
-
-/** A unique item that the unique browser offers. `raw` is the item text, ready to equip. */
-interface UniqueItemOption {
-  readonly name: string;
-  readonly base_name: string;
-  readonly item_type: string;
-  readonly default_slot: string | null;
-  readonly raw: string;
-}
-
-/** Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot. */
-interface RuneSlotOption {
-  readonly slot: string;
-  readonly kind: string;
-  readonly lines: readonly string[];
-  readonly bonded: readonly string[];
-}
-
-/** A `PoE` 2 rune or soul core available for socketing. */
-interface RuneOption {
-  readonly name: string;
-  readonly slots: readonly RuneSlotOption[];
-}
-
-/** A named item variant option with its 1-based saved selection ID. */
-interface VariantOption {
-  readonly id: number;
-  readonly label: string;
-}
-
-/** Effective roll of an active item modifier with a numeric range. */
-interface ItemRollableMod {
-  readonly line_id: number;
-  readonly text: string;
-  readonly range: number;
-  readonly uses_legacy_mod_range: boolean;
-  readonly range_from_value: boolean;
-}
-
-/** Variant, mod roll, and `PoE` 2 rune socket metadata for one build item. */
-interface ItemControlsMeta {
-  readonly variant_options: readonly VariantOption[];
-  readonly selected_variant: number | null;
-  readonly uses_variant_groups: boolean;
-  readonly has_alt_variants: boolean;
-  readonly has_base_variants: boolean;
-  readonly rollable_mods: readonly ItemRollableMod[];
-  readonly rune_sockets: number;
-  readonly runes: readonly (string | null)[];
-  readonly compatible_runes: readonly string[];
-}
-
-interface ItemView {
-  readonly id: number;
-  readonly active: boolean;
-  readonly raw: string;
-  readonly slot: string;
-  readonly title: string;
-}
-
-/** Any item in the build, equipped in an active slot or stored in the unequipped pool. */
-interface BuildItemView {
-  readonly id: number;
-  readonly title: string;
-  readonly raw: string;
-  /** Equipped slot name in the active item set, or `null` when unequipped. */
-  readonly equipped_slot: string | null;
-  /** IDs of all item sets that reference this item in any slot. */
-  readonly used_in_sets: readonly number[];
-  /** Whether the item is a jewel that can be socketed into a passive tree socket. */
-  readonly is_jewel: boolean;
-  /** Variant, mod roll, and `PoE` 2 rune socket metadata for this item. */
-  readonly controls: ItemControlsMeta;
-}
-
 type ConfigKind = "bool" | "number" | "text";
 
 interface ConfigView {
@@ -253,21 +183,6 @@ interface NamedSetSummary {
   /** Set ID. For tree specs, the 1-based position. */
   readonly id: number;
   readonly title: string;
-}
-
-/** A jewel socket of the active tree spec and the jewel in it. */
-interface TreeJewelSocketView {
-  readonly node_id: number;
-  readonly node_name: string;
-  readonly item_id: number | null;
-  readonly item_title: string | null;
-}
-
-/** A jewel item of the build. */
-interface JewelItemView {
-  readonly id: number;
-  readonly title: string;
-  readonly raw: string;
 }
 
 /** Everything the UI shows about the active build. */
@@ -522,6 +437,8 @@ interface IpcClient {
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   /** The unique items of the game, sorted by name. Empty when its data is not loaded. */
   listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
+  /** Ranks catalog uniques by stat impact when equipped in a target slot. */
+  rankUniquesForSlot: (input: RankUniquesInput) => Promise<UniqueRankingResult>;
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
@@ -578,8 +495,16 @@ interface IpcClient {
   setItemRune: (itemId: number, socketIndex: number, runeName: string | null) => Promise<BuildView>;
   /** Sets the primary variant selection (1-based ID) of `itemId`. */
   setItemVariant: (itemId: number, variant: number) => Promise<BuildView>;
+  /** Sets a primary, alternate (1..5), or `PoE` 2 base variant selection of `itemId`. */
+  setItemVariantSlot: (itemId: number, slot: VariantSlot, variantId: number) => Promise<BuildView>;
   /** Sets the roll value in `[0, 1]` for active rollable modifier `lineId` of `itemId`. */
   setItemModRange: (itemId: number, lineId: number, value: number) => Promise<BuildView>;
+  /** Applies a structured crafting patch to an equipped or pool item by ID. */
+  updateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<BuildView>;
+  /** Equips an existing pool item into `slot` of the active item set. */
+  equipPoolItem: (itemId: number, slot: string) => Promise<BuildView>;
+  /** Duplicates an item in the build as a new unequipped pool item. */
+  duplicatePoolItem: (itemId: number) => Promise<BuildView>;
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
@@ -626,11 +551,9 @@ export type {
   AllocMode,
   AllocationCounts,
   AppStatus,
-  BaseItemOption,
   BreakdownEntry,
   BreakdownModType,
   BuildImportSummary,
-  BuildItemView,
   BuildSummary,
   BuildView,
   ClusterGraphView,
@@ -644,11 +567,7 @@ export type {
   GameInfo,
   GemView,
   IpcClient,
-  ItemControlsMeta,
   ItemDiffPreview,
-  ItemRollableMod,
-  ItemView,
-  JewelItemView,
   MasteryEffectView,
   NamedSetSummary,
   NodeDiffPreview,
@@ -657,10 +576,8 @@ export type {
   NonFiniteKind,
   PickRequest,
   PowerStat,
-  SetBuildHeaderInput,
   RestoreError,
-  RuneOption,
-  RuneSlotOption,
+  SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
   SkillGroupView,
@@ -669,13 +586,10 @@ export type {
   StatMap,
   TreeArcView,
   TreeGraphView,
-  TreeJewelSocketView,
   TreeNodeKind,
   TreeNodeView,
-  UniqueItemOption,
   UpdateGemInput,
   UpdateSkillGroupInput,
-  VariantOption,
 };
 export type {
   BreakdownComponent,
@@ -692,3 +606,26 @@ export type {
   SupportRankStat,
   SupportRankingResult,
 } from "./gems";
+export type {
+  AltVariantControl,
+  BaseItemOption,
+  BuildItemView,
+  ItemControlsMeta,
+  ItemCraftPatch,
+  ItemCraftState,
+  ItemRankStat,
+  ItemRollableMod,
+  ItemView,
+  JewelItemView,
+  ModLineTag,
+  RankUniquesInput,
+  RuneOption,
+  RuneSlotOption,
+  TaggedModLine,
+  TreeJewelSocketView,
+  UniqueItemOption,
+  UniqueRankEntry,
+  UniqueRankingResult,
+  VariantOption,
+  VariantSlot,
+} from "./items";

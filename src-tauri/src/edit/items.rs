@@ -1,6 +1,6 @@
 //! Tauri commands for non-mutating item equip previews and item/jewel pool CRUD.
 
-use pob_app::ItemDiffPreview;
+use pob_app::{ItemCraftPatch, ItemDiffPreview, VariantSlot};
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -62,6 +62,31 @@ impl DesktopState {
         value: f64,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.set_item_mod_range(item_id, line_id, value))
+    }
+
+    pub(crate) fn update_item_craft(
+        &self,
+        item_id: u32,
+        patch: ItemCraftPatch,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.update_item_craft(item_id, patch))
+    }
+
+    pub(crate) fn set_item_variant_slot(
+        &self,
+        item_id: u32,
+        slot: VariantSlot,
+        variant_id: u32,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_item_variant_slot(item_id, slot, variant_id))
+    }
+
+    pub(crate) fn equip_pool_item(&self, item_id: u32, slot: &str) -> Result<BuildView, String> {
+        self.edit(|state| state.equip_pool_item(item_id, slot))
+    }
+
+    pub(crate) fn duplicate_pool_item(&self, item_id: u32) -> Result<BuildView, String> {
+        self.edit(|state| state.duplicate_pool_item(item_id))
     }
 }
 
@@ -153,4 +178,49 @@ pub(crate) async fn set_item_mod_range(
         desktop.set_item_mod_range(item_id, line_id, value)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn update_item_craft(
+    item_id: u32,
+    patch: ItemCraftPatch,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.update_item_craft(item_id, patch)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_item_variant_slot(
+    item_id: u32,
+    slot: VariantSlot,
+    variant_id: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_item_variant_slot(item_id, slot, variant_id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn equip_pool_item(
+    item_id: u32,
+    slot: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.equip_pool_item(item_id, &slot)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn duplicate_pool_item(
+    item_id: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.duplicate_pool_item(item_id)).await
 }

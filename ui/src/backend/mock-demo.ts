@@ -16,8 +16,8 @@ import type {
   TreeGraphView,
   TreeNodeKind,
 } from "./types";
+import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { demoSkillGroups } from "./mock-build/skill-groups";
-import { parseMockItemControls } from "./mock-build/item-controls";
 import { recalculate } from "./mock-stats";
 import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
 
@@ -151,6 +151,7 @@ function demoAllItems(game: Game): BuildView["all_items"] {
   return [
     {
       controls: parseMockItemControls(game, ringRaw),
+      craft_state: parseMockItemCraftState(game, ringRaw),
       equipped_slot: "Ring 1",
       id: 1,
       is_jewel: false,
@@ -160,6 +161,7 @@ function demoAllItems(game: Game): BuildView["all_items"] {
     },
     ...DEMO_JEWELS.map((jewel) => ({
       controls: parseMockItemControls(game, jewel.raw),
+      craft_state: parseMockItemCraftState(game, jewel.raw),
       equipped_slot: null,
       id: jewel.id,
       is_jewel: true,
@@ -212,6 +214,10 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         title: "Doom Bite — Steel Ring",
         raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
         active: true,
+        craft_state: parseMockItemCraftState(
+          game,
+          "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
+        ),
       },
     ],
     level: 90,

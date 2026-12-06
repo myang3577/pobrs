@@ -4,7 +4,7 @@
 // Props carry readonly variant option arrays.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { ItemControlsMeta } from "../../../backend/types";
+import type { AltVariantControl, ItemControlsMeta, VariantSlot } from "../../../backend/types";
 import type { JSX } from "react";
 
 interface VariantControlProps {
@@ -12,6 +12,9 @@ interface VariantControlProps {
   readonly controls: ItemControlsMeta;
   readonly disabled: boolean;
   readonly onSetVariant: (itemId: number, variant: number) => Promise<boolean>;
+  readonly onSetVariantSlot?:
+    | ((itemId: number, slot: VariantSlot, variantId: number) => Promise<boolean>)
+    | undefined;
 }
 
 function selectedValueOf(selected: number | null): string {
@@ -21,65 +24,120 @@ function selectedValueOf(selected: number | null): string {
   return String(selected);
 }
 
-/** Primary item variant selector, with notices for grouped, versioned, or alternate variants. */
-function VariantControl({
-  itemId,
-  controls,
-  disabled,
-  onSetVariant,
-}: VariantControlProps): JSX.Element | undefined {
-  if (
-    controls.variant_options.length === 0 &&
-    !controls.uses_variant_groups &&
-    !controls.has_base_variants
-  ) {
-    return undefined;
+function altLabelOf(slot: number, grouped: boolean): string {
+  if (grouped) {
+    return `Variant Group ${slot}`;
   }
-  if (controls.uses_variant_groups) {
-    return (
-      <div className="item-control-section" aria-label="Item variants">
-        <div className="item-control-title">Variant</div>
-        <p className="muted item-control-hint">
-          Uses versioned or grouped variants. Edit the raw item text to change version or group
-          selections.
-        </p>
-      </div>
-    );
+  if (slot === 1) {
+    return "Alt Variant";
+  }
+  return `Alt Variant ${slot}`;
+}
+
+interface VariantSelectSpec {
+  readonly key: string;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly selected: number | null;
+  readonly options: AltVariantControl["options"];
+  readonly disabled: boolean;
+  readonly onSelect: (variantId: number) => void;
+}
+
+function altSelectorsOf(props: VariantControlProps): readonly VariantSelectSpec[] {
+  const { controls, disabled, itemId, onSetVariantSlot } = props;
+  return controls.alt_variants
+    .filter((alt) => alt.options.length > 0)
+    .map((alt) => {
+      const label = altLabelOf(alt.slot, controls.uses_variant_groups);
+      return {
+        ariaLabel: label,
+        disabled: disabled || onSetVariantSlot === undefined,
+        key: `alt-${alt.slot}`,
+        label,
+        onSelect: (next) => {
+          void onSetVariantSlot?.(itemId, { alt: alt.slot }, next);
+        },
+        options: alt.options,
+        selected: alt.selected,
+      };
+    });
+}
+
+function collectSelectors(props: VariantControlProps): readonly VariantSelectSpec[] {
+  const { controls, disabled, itemId, onSetVariant, onSetVariantSlot } = props;
+  const rows: VariantSelectSpec[] = [];
+  if (!controls.uses_variant_groups && controls.variant_options.length > 0) {
+    rows.push({
+      ariaLabel: "Primary item variant",
+      disabled,
+      key: "primary",
+      label: "Variant",
+      onSelect: (next) => {
+        void onSetVariant(itemId, next);
+      },
+      options: controls.variant_options,
+      selected: controls.selected_variant,
+    });
+  }
+  rows.push(...altSelectorsOf(props));
+  if (controls.base_variant !== null && controls.base_variant.options.length > 0) {
+    rows.push({
+      ariaLabel: "Base item variant",
+      disabled: disabled || onSetVariantSlot === undefined,
+      key: "base",
+      label: "Base Variant",
+      onSelect: (next) => {
+        void onSetVariantSlot?.(itemId, "base", next);
+      },
+      options: controls.base_variant.options,
+      selected: controls.base_variant.selected,
+    });
+  }
+  return rows;
+}
+
+/** Primary, alternate (1..5), grouped, and `PoE` 2 base item variant selectors. */
+function VariantControl(props: VariantControlProps): JSX.Element | undefined {
+  const selectors = collectSelectors(props);
+  const showGroupedFallback = props.controls.uses_variant_groups && selectors.length === 0;
+  if (selectors.length === 0 && !showGroupedFallback) {
+    return undefined;
   }
   return (
     <div className="item-control-section" aria-label="Item variants">
-      {controls.variant_options.length > 0 && (
-        <label className="item-control-row">
-          <span>Variant</span>
+      {showGroupedFallback && (
+        <>
+          <div className="item-control-title">Variant</div>
+          <p className="muted item-control-hint">
+            Uses versioned or grouped variants. Edit the raw item text to change version or group
+            selections.
+          </p>
+        </>
+      )}
+      {selectors.map((spec) => (
+        <label key={spec.key} className="item-control-row">
+          <span>{spec.label}</span>
           <select
-            aria-label="Primary item variant"
-            value={selectedValueOf(controls.selected_variant)}
-            disabled={disabled}
+            aria-label={spec.ariaLabel}
+            value={selectedValueOf(spec.selected)}
+            disabled={spec.disabled}
             onChange={(event) => {
               const next = Math.trunc(Number(event.target.value));
               if (Number.isFinite(next)) {
-                void onSetVariant(itemId, next);
+                spec.onSelect(next);
               }
             }}
           >
-            {controls.variant_options.map((opt) => (
+            {spec.selected === null && <option value="">—</option>}
+            {spec.options.map((opt) => (
               <option key={opt.id} value={String(opt.id)}>
                 {opt.label}
               </option>
             ))}
           </select>
         </label>
-      )}
-      {controls.has_alt_variants && (
-        <p className="muted item-control-hint">
-          Alternate variant selections are preserved when switching the primary variant.
-        </p>
-      )}
-      {controls.has_base_variants && (
-        <p className="muted item-control-hint">
-          Base variants are preserved; edit raw item text to change Selected Base Variant.
-        </p>
-      )}
+      ))}
     </div>
   );
 }

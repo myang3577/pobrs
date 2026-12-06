@@ -1,25 +1,21 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Props carry readonly control metadata and rune catalogs.
-
 import type { Game, ItemControlsMeta, ItemView, RuneOption } from "../../backend/types";
 import { useRef, useState } from "react";
 import { CardLayout } from "./card/CardLayout";
-import type { ItemControlHandlers } from "./ItemControls";
 import { ItemControls } from "./ItemControls";
+import type { ItemEditContext } from "./ItemControls";
 import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import { RawItemEditForm } from "./editor-tools/RawItemEditForm";
 import { useItemDiffPreview } from "./pool/use-item-diff-preview";
 
-interface ItemEditorProps {
+interface ItemEditorProps extends ItemEditContext {
   readonly buildRevision: number;
   readonly game: Game;
   readonly item: ItemView;
   readonly controls?: ItemControlsMeta | undefined;
-  readonly runesCatalog?: readonly RuneOption[] | undefined;
-  readonly controlHandlers?: ItemControlHandlers | undefined;
   readonly onSave: (slot: string, rawText: string) => Promise<boolean>;
   readonly onPreview: PreviewEquipFn | undefined;
 }
@@ -37,10 +33,15 @@ function previewTextOf(draft: string | undefined, unchanged: boolean): string | 
 function ItemEditor({
   buildRevision,
   game,
+  loaded = false,
   item,
   controls,
+  tree,
+  listBaseItems,
   runesCatalog = NO_RUNES,
   controlHandlers,
+  craftOpen,
+  onCraftOpenChange,
   onSave,
   onPreview,
 }: ItemEditorProps): JSX.Element {
@@ -61,9 +62,15 @@ function ItemEditor({
           {controls !== undefined && controlHandlers !== undefined && (
             <ItemControls
               game={game}
+              loaded={loaded}
               itemId={item.id}
               controls={controls}
+              craftState={item.craft_state}
+              tree={tree}
+              listBaseItems={listBaseItems}
               runesCatalog={runesCatalog}
+              craftOpen={craftOpen}
+              onCraftOpenChange={onCraftOpenChange}
               handlers={controlHandlers}
             />
           )}

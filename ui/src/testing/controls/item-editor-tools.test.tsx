@@ -1,5 +1,5 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
@@ -19,10 +19,27 @@ import { createElement } from "react";
 import { createMockClient } from "../../backend/mock-backend";
 import { useGameList } from "../../tabs/use-game-list";
 
+const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
 const RING: ItemView = {
   active: true,
+  craft_state: {
+    anoint: null,
+    base_name: "Steel Ring",
+    catalyst: null,
+    catalyst_quality: null,
+    corrupted: false,
+    influences: [],
+    mirrored: false,
+    mods: [],
+    name: "Doom Bite",
+    quality: null,
+    rarity: "RARE",
+    sockets: "",
+    synthesised: false,
+    twice_corrupted: false,
+  },
   id: 1,
-  raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
+  raw: RING_RAW,
   slot: "Ring 1",
   title: "Doom Bite",
 };

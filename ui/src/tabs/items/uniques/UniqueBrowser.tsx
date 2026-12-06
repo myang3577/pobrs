@@ -5,21 +5,17 @@
 
 import type { Game, UniqueItemOption } from "../../../backend/types";
 import type { JSX } from "react";
-import type { PreviewEquipFn } from "../pool/use-item-diff-preview";
 import { UniqueItemPicker } from "./UniqueItemPicker";
+import type { UniquePickerActions } from "./UniqueItemPicker";
 import { useGameList } from "../../use-game-list";
 import { useState } from "react";
 
-interface UniqueBrowserProps {
+interface UniqueBrowserProps extends UniquePickerActions {
   readonly buildRevision: number;
   readonly game: Game;
   readonly loaded: boolean;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   readonly disabled: boolean;
-  /** Non-mutating stat-diff preview handler for hovering or focusing a unique. */
-  readonly onPreviewEquip: PreviewEquipFn | undefined;
-  /** Called with the item text and the default slot of the chosen unique. */
-  readonly onPick: (rawText: string, slot: string | null) => void;
 }
 
 /** Toggle button and unique item picker. The unique items load when the picker opens. */
@@ -31,6 +27,9 @@ function UniqueBrowser({
   disabled,
   onPreviewEquip,
   onPick,
+  onDirectEquip,
+  onAddToPool,
+  onRankUniques,
 }: UniqueBrowserProps): JSX.Element {
   const [open, setOpen] = useState(false);
   const uniques = useGameList(listUniques, game, { enabled: open, loaded });
@@ -49,9 +48,13 @@ function UniqueBrowser({
       {open && (
         <UniqueItemPicker
           buildRevision={buildRevision}
+          game={game}
           uniques={uniques}
           onPreviewEquip={onPreviewEquip}
           onPick={onPick}
+          onDirectEquip={onDirectEquip}
+          onAddToPool={onAddToPool}
+          onRankUniques={onRankUniques}
         />
       )}
     </>

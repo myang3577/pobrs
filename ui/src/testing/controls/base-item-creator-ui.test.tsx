@@ -19,8 +19,8 @@ function bases(): HTMLElement {
 
 function baseButtons(): string[] {
   return within(bases())
-    .queryAllByRole("button")
-    .map((button) => button.textContent ?? "");
+    .queryAllByRole("listitem")
+    .map((item) => within(item).getAllByRole("button")[0]?.textContent ?? "");
 }
 
 async function openCreator(): Promise<IpcClient> {
@@ -99,6 +99,24 @@ describe("base item creator", () => {
     await openCreator();
     fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "zzz" } });
     expect(screen.getByText("No matching bases.")).toBeDefined();
+  });
+
+  it("supports direct Equip and + Pool on base item rows", async () => {
+    const client = await openCreator();
+    fireEvent.change(screen.getByLabelText("Search base items"), {
+      target: { value: "Opal Ring" },
+    });
+    fireEvent.click(within(bases()).getByRole("button", { name: "Add to item pool" }));
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.all_items.some((entry) => entry.title.includes("Opal Ring"))).toBe(true);
+    });
+
+    fireEvent.click(within(bases()).getByRole("button", { name: "Direct equip to Ring 1" }));
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.items.find((entry) => entry.slot === "Ring 1")?.raw).toContain("Opal Ring");
+    });
   });
 });
 

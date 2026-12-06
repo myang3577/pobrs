@@ -1,6 +1,8 @@
 //! Equipped and pool item views for the desktop UI, including variant, roll, and rune metadata.
 
-use pob_app::{ItemControlsMeta, is_jewel_text, item_controls_meta_batch};
+use pob_app::{
+    ItemControlsMeta, ItemCraftState, is_jewel_text, item_controls_meta_batch, item_craft_state,
+};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use serde::Serialize;
@@ -20,6 +22,8 @@ pub struct ItemView {
     pub raw: String,
     /// Whether the slot is marked active (for example, a flask slot).
     pub active: bool,
+    /// Structured crafting state parsed from the item text.
+    pub craft_state: ItemCraftState,
 }
 
 /// Any item in the build document, whether equipped in an active slot or unequipped in the pool.
@@ -39,6 +43,8 @@ pub struct BuildItemView {
     pub is_jewel: bool,
     /// Variant, rollable modifier, and `PoE` 2 rune socket metadata for this item.
     pub controls: ItemControlsMeta,
+    /// Structured crafting state parsed from the item text.
+    pub craft_state: ItemCraftState,
 }
 
 /// Returns the item name lines, stripping `Item Class:`, `Rarity:`, and section separators.
@@ -69,6 +75,7 @@ pub(super) fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
                 title: item_title(&item.text),
                 raw: item.text.clone(),
                 active: slot.active,
+                craft_state: item_craft_state(doc.game, item),
             })
         })
         .collect()
@@ -103,6 +110,7 @@ pub(super) fn all_items(doc: &BuildDocument, data: Option<&GameDataBundle>) -> V
                 used_in_sets,
                 is_jewel: is_jewel_text(&item.text),
                 controls,
+                craft_state: item_craft_state(doc.game, item),
             }
         })
         .collect()

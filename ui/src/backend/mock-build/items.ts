@@ -1,22 +1,25 @@
 // The demo edits mirror the Rust commands, including their error text.
-/* oxlint-disable typescript/require-await, unicorn/no-null */
+/* oxlint-disable eslint/max-lines, typescript/require-await, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView, BuildView, IpcClient, TreeGraphView } from "../types";
+import type { BuildItemView, BuildView, Game, IpcClient, StatMap, TreeGraphView } from "../types";
 import {
   addItem,
   deleteItem,
+  duplicatePoolItem,
+  equipPoolItem,
   isMockJewelText,
   itemTitleFromRaw,
   nextItemId,
   syncJewelItems,
   updateItemById,
 } from "./item-pool";
+import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { createItemControlMockCommands } from "./item-control-edits";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
-import { parseMockItemControls } from "./item-controls";
+import { mockRankUniquesForSlot } from "./base-items";
 import { socketedJewelTexts } from "./jewels";
 
 function upsertBy<TEntry>(
@@ -37,6 +40,7 @@ function upsertBy<TEntry>(
 
 function buildItemEntry(input: {
   readonly active?: boolean;
+  readonly game: Game;
   readonly id: number;
   readonly rawText: string;
   readonly slot: string;
@@ -48,6 +52,7 @@ function buildItemEntry(input: {
   }
   return {
     active: input.active ?? true,
+    craft_state: parseMockItemCraftState(input.game, trimmedText),
     id: input.id,
     raw: trimmedText,
     slot: trimmedSlot,
@@ -68,7 +73,7 @@ function unequipSlotEntry(item: BuildItemView, slot: string, activeSet: number):
 
 function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
   const id = nextItemId(build.all_items);
-  const nextItem = buildItemEntry({ id, rawText, slot });
+  const nextItem = buildItemEntry({ game: build.game, id, rawText, slot });
   const unequippedPrev = build.all_items.map((item) =>
     unequipSlotEntry(item, nextItem.slot, build.active_item_set),
   );
@@ -76,6 +81,7 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
     ...unequippedPrev,
     {
       controls: parseMockItemControls(build.game, nextItem.raw),
+      craft_state: nextItem.craft_state,
       equipped_slot: nextItem.slot,
       id,
       is_jewel: isMockJewelText(nextItem.raw),
@@ -98,7 +104,13 @@ function updateItemText(build: BuildView, slot: string, rawText: string): BuildV
   if (existing === undefined) {
     throw new Error(`equipped item in slot ${trimmedSlot} not found in the active build`);
   }
-  const nextItem = buildItemEntry({ active: existing.active, id: existing.id, rawText, slot });
+  const nextItem = buildItemEntry({
+    active: existing.active,
+    game: build.game,
+    id: existing.id,
+    rawText,
+    slot,
+  });
   const all_items = build.all_items.map((item) => {
     if (item.equipped_slot !== nextItem.slot) {
       return item;
@@ -106,6 +118,7 @@ function updateItemText(build: BuildView, slot: string, rawText: string): BuildV
     return {
       ...item,
       controls: parseMockItemControls(build.game, nextItem.raw),
+      craft_state: nextItem.craft_state,
       is_jewel: isMockJewelText(nextItem.raw),
       raw: nextItem.raw,
       title: nextItem.title,
@@ -268,12 +281,24 @@ function extraModBonuses(build: BuildView, tree?: TreeGraphView): ExtraModBonuse
   };
 }
 
+interface ItemRankContext {
+  readonly loadedContext: () => {
+    readonly baseStats: StatMap;
+    readonly build: BuildView;
+    readonly tree: TreeGraphView;
+  };
+  readonly recalculate: (build: BuildView, baseStats: StatMap, tree: TreeGraphView) => BuildView;
+}
+
 type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
   Pick<
     IpcClient,
     | "addItem"
     | "deleteItem"
+    | "duplicatePoolItem"
     | "equipCustomItem"
+    | "equipPoolItem"
+    | "rankUniquesForSlot"
     | "toggleFlask"
     | "unequipSlot"
     | "updateItemById"
@@ -282,13 +307,25 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
 
 function createItemMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
+  ranking: ItemRankContext,
 ): ItemMockCommands {
   return {
     ...createItemControlMockCommands(edit),
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
     deleteItem: async (itemId) => edit((build) => deleteItem(build, itemId)),
+    duplicatePoolItem: async (itemId) => edit((build) => duplicatePoolItem(build, itemId)),
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),
+    equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
+    rankUniquesForSlot: async (input) => {
+      const { baseStats, build, tree } = ranking.loadedContext();
+      return mockRankUniquesForSlot(
+        build,
+        input,
+        (slot, raw) =>
+          ranking.recalculate(equipCustomItem(build, slot, raw), baseStats, tree).stats,
+      );
+    },
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
     updateItemById: async (itemId, rawText) =>

@@ -6,18 +6,15 @@
 
 import type { BuildItemView } from "../../../backend/types";
 import type { JSX } from "react";
+import { PoolRowActions } from "./PoolRowActions";
+import type { PoolRowActionsProps } from "./PoolRowActions";
+import { PreviewButton } from "../card/PreviewButton";
 
 const EMPTY_LENGTH = 0;
 
-interface PoolItemRowProps {
-  readonly item: BuildItemView;
-  readonly canEdit: boolean;
-  readonly confirming: boolean;
+interface PoolItemRowProps extends PoolRowActionsProps {
   readonly socketedIds: ReadonlySet<number>;
-  readonly onEdit: (itemId: number) => void;
-  readonly onRequestDelete: (item: BuildItemView) => void;
-  readonly onConfirmDelete: (itemId: number) => void;
-  readonly onCancelDelete: () => void;
+  readonly onHover?: ((item: BuildItemView) => void) | undefined;
 }
 
 function statusLabelOf(item: BuildItemView, socketedIds: ReadonlySet<number>): string {
@@ -40,13 +37,17 @@ function setsBadgeOf(item: BuildItemView): string | undefined {
   return undefined;
 }
 
-/** One item or jewel row in the item pool with status badges and inline delete confirmation. */
+/** One item or jewel row in the pool with equip, duplicate, hover preview, and delete actions. */
 function PoolItemRow({
   item,
+  slots,
   canEdit,
   confirming,
   socketedIds,
+  onHover,
   onEdit,
+  onEquipToSlot,
+  onDuplicate,
   onRequestDelete,
   onConfirmDelete,
   onCancelDelete,
@@ -55,52 +56,31 @@ function PoolItemRow({
   return (
     <li className="item-pool-row">
       <div className="item-pool-info">
-        <strong>{item.title}</strong>
+        <PreviewButton
+          label={item.title}
+          onPick={() => {
+            onEdit(item.id);
+          }}
+          onPreview={() => {
+            onHover?.(item);
+          }}
+        />
         <span className="item-pool-badge">{statusLabelOf(item, socketedIds)}</span>
         {setsBadge !== undefined && <span className="item-pool-badge">{setsBadge}</span>}
         {item.is_jewel && <span className="item-pool-badge">Jewel</span>}
       </div>
-      <div className="form-row">
-        <button
-          type="button"
-          disabled={!canEdit}
-          aria-label={`Edit ${item.title}`}
-          onClick={() => {
-            onEdit(item.id);
-          }}
-        >
-          Edit
-        </button>
-        {confirming && (
-          <>
-            <button
-              type="button"
-              disabled={!canEdit}
-              aria-label={`Confirm delete ${item.title}`}
-              onClick={() => {
-                onConfirmDelete(item.id);
-              }}
-            >
-              Confirm delete
-            </button>
-            <button type="button" onClick={onCancelDelete}>
-              Cancel
-            </button>
-          </>
-        )}
-        {!confirming && (
-          <button
-            type="button"
-            disabled={!canEdit}
-            aria-label={`Delete ${item.title}`}
-            onClick={() => {
-              onRequestDelete(item);
-            }}
-          >
-            Delete
-          </button>
-        )}
-      </div>
+      <PoolRowActions
+        item={item}
+        slots={slots}
+        canEdit={canEdit}
+        confirming={confirming}
+        onEdit={onEdit}
+        onEquipToSlot={onEquipToSlot}
+        onDuplicate={onDuplicate}
+        onRequestDelete={onRequestDelete}
+        onConfirmDelete={onConfirmDelete}
+        onCancelDelete={onCancelDelete}
+      />
     </li>
   );
 }

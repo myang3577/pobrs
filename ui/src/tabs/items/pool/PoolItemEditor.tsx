@@ -1,13 +1,11 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
 
-// Props carry readonly control metadata and rune catalogs.
-
 import type { BuildItemView, Game, RuneOption } from "../../../backend/types";
 import { useRef, useState } from "react";
 import { CardLayout } from "../card/CardLayout";
-import type { ItemControlHandlers } from "../ItemControls";
 import { ItemControls } from "../ItemControls";
+import type { ItemEditContext } from "../ItemControls";
 import type { JSX } from "react";
 import { RawItemEditForm } from "../editor-tools/RawItemEditForm";
 
@@ -23,21 +21,24 @@ function lockedReasonOf(unchanged: boolean): string | undefined {
   return DIRTY_DRAFT_REASON;
 }
 
-interface PoolItemEditorProps {
+interface PoolItemEditorProps extends ItemEditContext {
   readonly game: Game;
   readonly item: BuildItemView;
-  readonly runesCatalog?: readonly RuneOption[] | undefined;
-  readonly controlHandlers?: ItemControlHandlers | undefined;
   readonly onSave: (itemId: number, rawText: string) => Promise<boolean>;
   readonly onClose: () => void;
 }
 
-/** Inline editor for any build item or tree jewel by ID, with variant/roll/rune controls. */
+/** Inline editor for a build item or tree jewel by ID, with crafting and variant controls. */
 function PoolItemEditor({
   game,
+  loaded = false,
   item,
+  tree,
+  listBaseItems,
   runesCatalog = NO_RUNES,
   controlHandlers,
+  craftOpen,
+  onCraftOpenChange,
   onSave,
   onClose,
 }: PoolItemEditorProps): JSX.Element {
@@ -46,7 +47,6 @@ function PoolItemEditor({
   const savingRef = useRef(false);
   const unchanged = draft.trim() === item.raw.trim();
 
-  /** Runs one edit at a time. The raw text and the structured controls wait while it runs. */
   async function exclusive(edit: () => Promise<boolean>): Promise<boolean> {
     if (savingRef.current) {
       return false;
@@ -67,7 +67,6 @@ function PoolItemEditor({
     }
   }
 
-  // A structured edit refreshes the item text, which would discard raw text typed meanwhile.
   function structured<Args extends readonly unknown[]>(
     edit: (...args: Args) => Promise<boolean>,
   ): (...args: Args) => Promise<boolean> {
@@ -79,21 +78,40 @@ function PoolItemEditor({
     };
   }
 
+  function optionalStructured<Args extends readonly unknown[]>(
+    edit: ((...args: Args) => Promise<boolean>) | undefined,
+  ): ((...args: Args) => Promise<boolean>) | undefined {
+    if (edit === undefined) {
+      return undefined;
+    }
+    return structured(edit);
+  }
+
   return (
     <CardLayout raw={draft}>
       <div className="item-editor">
         {controlHandlers !== undefined && (
           <ItemControls
             game={game}
+            loaded={loaded}
             itemId={item.id}
             controls={item.controls}
+            craftState={item.craft_state}
+            tree={tree}
+            listBaseItems={listBaseItems}
             runesCatalog={runesCatalog}
             disabled={saving}
             lockedReason={lockedReasonOf(unchanged)}
+            craftOpen={craftOpen}
+            onCraftOpenChange={onCraftOpenChange}
             handlers={{
               handleSetItemModRange: structured(controlHandlers.handleSetItemModRange),
               handleSetItemRune: structured(controlHandlers.handleSetItemRune),
               handleSetItemVariant: structured(controlHandlers.handleSetItemVariant),
+              handleSetItemVariantSlot: optionalStructured(
+                controlHandlers.handleSetItemVariantSlot,
+              ),
+              handleUpdateItemCraft: optionalStructured(controlHandlers.handleUpdateItemCraft),
             }}
           />
         )}

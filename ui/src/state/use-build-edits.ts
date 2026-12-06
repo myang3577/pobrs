@@ -10,7 +10,6 @@ import type {
   DuplicateSetInput,
   ExportedBuild,
   IpcClient,
-  ItemDiffPreview,
   NodeDiffPreview,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
@@ -19,11 +18,13 @@ import type {
   UpdateSkillGroupInput,
 } from "../backend/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ItemEdits } from "./item-edits";
 import type { MutationQueue } from "./mutation-queue";
+import { createItemEdits } from "./item-edits";
 import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
-interface BuildEdits {
+interface BuildEdits extends ItemEdits {
   readonly handleAllocateNodes: (
     nodeIds: readonly number[],
     weaponSet: AllocMode,
@@ -35,20 +36,15 @@ interface BuildEdits {
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
-  readonly handleAddItem: (rawText: string) => Promise<boolean>;
   readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<boolean>;
   readonly handleCreateSet: (
     kind: SetKind,
     title: string | null,
     activate: boolean,
   ) => Promise<boolean>;
-  readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
   readonly handleDeleteSet: (kind: SetKind, setId: number) => Promise<boolean>;
   readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
-  readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
-  readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
-  readonly handlePreviewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleRenameSet: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
@@ -75,26 +71,11 @@ interface BuildEdits {
     groupIndex: number,
     imbuedSupport: string | null,
   ) => Promise<boolean>;
-  readonly handleSetItemModRange: (
-    itemId: number,
-    lineId: number,
-    value: number,
-  ) => Promise<boolean>;
-  readonly handleSetItemRune: (
-    itemId: number,
-    socketIndex: number,
-    runeName: string | null,
-  ) => Promise<boolean>;
-  readonly handleSetItemVariant: (itemId: number, variant: number) => Promise<boolean>;
   readonly handleToggleNode: (nodeId: number, weaponSet: AllocMode) => Promise<boolean>;
-  readonly handleToggleFlask: (slot: string) => Promise<boolean>;
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
   readonly handleUpdateSkillGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
-  readonly handleUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
-  readonly handleUpdateItemText: (slot: string, rawText: string) => Promise<boolean>;
-  readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleRemoveConfig: (name: string) => Promise<boolean>;
   readonly handleSetCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
@@ -208,28 +189,22 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
 
   return useMemo(
     () => ({
+      ...createItemEdits(client, edit),
       exportBuild,
       exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
-      handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
       handleAddSkillGroup: async (label, slot) =>
         edit(async () => client.addSkillGroup(label, slot)),
       handleAllocateNodes: async (nodeIds, weaponSet) =>
         edit(async () => client.allocatePassiveNodes(nodeIds, weaponSet)),
       handleCreateSet: async (kind, title, activate) =>
         edit(async () => client.createSet(kind, title, activate)),
-      handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
       handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
       handleDuplicateSet: async (input) => edit(async () => client.duplicateSet(input)),
-      handleEquipCustomItem: async (slot, rawText) =>
-        edit(async () => client.equipCustomItem(slot, rawText)),
       handleExport: async () => (await exportBuild()) !== undefined,
-      handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
       handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
       handlePreviewNodes: async (nodeIds, weaponSet) =>
         client.previewNodesAllocation(nodeIds, weaponSet),
-      handlePreviewUpdateItemText: async (slot, rawText) =>
-        client.previewUpdateItemText(slot, rawText),
       handleRedo: async () => edit(async () => client.redoBuild()),
       handleRemoveConfig: async (name) => edit(async () => client.removeConfigInput(name)),
       handleRemoveGem: async (groupIndex, gemIndex) =>
@@ -253,12 +228,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setGemSkillPart(groupIndex, gemIndex, skillPart)),
       handleSetImbuedSupport: async (groupIndex, imbuedSupport) =>
         edit(async () => client.setImbuedSupport(groupIndex, imbuedSupport)),
-      handleSetItemModRange: async (itemId, lineId, value) =>
-        edit(async () => client.setItemModRange(itemId, lineId, value)),
-      handleSetItemRune: async (itemId, socketIndex, runeName) =>
-        edit(async () => client.setItemRune(itemId, socketIndex, runeName)),
-      handleSetItemVariant: async (itemId, variant) =>
-        edit(async () => client.setItemVariant(itemId, variant)),
       handleSetMainSocketGroup: async (mainSocketGroup) =>
         edit(async () => client.setMainSocketGroup(mainSocketGroup)),
       handleSetMasteryEffect: async (nodeId, effectId) =>
@@ -268,7 +237,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetTreeJewel: async (nodeId, itemId) =>
         edit(async () => client.setTreeJewel(nodeId, itemId)),
       handleSetWeaponSwap: async (useSecond) => edit(async () => client.setWeaponSwap(useSecond)),
-      handleToggleFlask: async (slot) => edit(async () => client.toggleFlask(slot)),
       handleToggleGem: async (groupIndex, gemIndex) =>
         edit(async () => client.toggleGem(groupIndex, gemIndex)),
       handleToggleGroup: async (groupIndex) =>
@@ -276,12 +244,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleToggleNode: async (nodeId, weaponSet) =>
         edit(async () => client.togglePassiveNode(nodeId, weaponSet)),
       handleUndo: async () => edit(async () => client.undoBuild()),
-      handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
-      handleUpdateItemById: async (itemId, rawText) =>
-        edit(async () => client.updateItemById(itemId, rawText)),
-      handleUpdateItemText: async (slot, rawText) =>
-        edit(async () => client.updateItemText(slot, rawText)),
       handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),
     }),
     [client, edit, exportBuild, exported],

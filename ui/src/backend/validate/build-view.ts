@@ -36,6 +36,7 @@ import {
   parseStringMap,
 } from "./primitives";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
+import { parseItemCraftState } from "./item-craft";
 import { parseTreeFields } from "./tree";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
@@ -173,6 +174,7 @@ function parseItemView(value: unknown, command: string, index: number): ItemView
   const obj = expectRecord(value, command, `items[${index}]`);
   return {
     active: expectBoolean(obj, "active", command),
+    craft_state: parseItemCraftState(obj["craft_state"], command, `items[${index}].craft_state`),
     id: expectNumber(obj, "id", command),
     raw: expectString(obj, "raw", command),
     slot: expectString(obj, "slot", command),

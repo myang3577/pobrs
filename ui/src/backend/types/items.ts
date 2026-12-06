@@ -1,0 +1,214 @@
+// Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+
+/** A base item that the item creator offers. `default_slot` is null for items without a slot. */
+interface BaseItemOption {
+  readonly name: string;
+  readonly item_type: string;
+  readonly sub_type: string | null;
+  readonly req_level: number;
+  readonly default_slot: string | null;
+}
+
+/** A unique item that the unique browser offers. `raw` is the item text, ready to equip. */
+interface UniqueItemOption {
+  readonly name: string;
+  readonly base_name: string;
+  readonly item_type: string;
+  readonly default_slot: string | null;
+  readonly raw: string;
+}
+
+/** Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot. */
+interface RuneSlotOption {
+  readonly slot: string;
+  readonly kind: string;
+  readonly lines: readonly string[];
+  readonly bonded: readonly string[];
+}
+
+/** A `PoE` 2 rune or soul core available for socketing. */
+interface RuneOption {
+  readonly name: string;
+  readonly slots: readonly RuneSlotOption[];
+}
+
+/** A named item variant option with its 1-based saved selection ID. */
+interface VariantOption {
+  readonly id: number;
+  readonly label: string;
+}
+
+/** Effective roll of an active item modifier with a numeric range. */
+interface ItemRollableMod {
+  readonly line_id: number;
+  readonly text: string;
+  readonly range: number;
+  readonly uses_legacy_mod_range: boolean;
+  readonly range_from_value: boolean;
+}
+
+/** One alternate (1..5) or `PoE` 2 base (0) variant selector. */
+interface AltVariantControl {
+  readonly slot: number;
+  readonly selected: number | null;
+  readonly options: readonly VariantOption[];
+}
+
+/** Variant, mod roll, and `PoE` 2 rune socket metadata for one build item. */
+interface ItemControlsMeta {
+  readonly variant_options: readonly VariantOption[];
+  readonly selected_variant: number | null;
+  readonly uses_variant_groups: boolean;
+  readonly has_alt_variants: boolean;
+  readonly has_base_variants: boolean;
+  readonly alt_variants: readonly AltVariantControl[];
+  readonly base_variant: AltVariantControl | null;
+  readonly rollable_mods: readonly ItemRollableMod[];
+  readonly rune_sockets: number;
+  readonly runes: readonly (string | null)[];
+  readonly compatible_runes: readonly string[];
+}
+
+/** Modifier tag supported by structured item crafting. */
+type ModLineTag = "crafted" | "enchant" | "explicit" | "fractured" | "implicit";
+
+/** One modifier and its item text tag. */
+interface TaggedModLine {
+  readonly tag: string;
+  readonly text: string;
+}
+
+/** Current item properties and modifiers for the structured crafting editor. */
+interface ItemCraftState {
+  readonly rarity: string;
+  readonly name: string;
+  readonly base_name: string;
+  readonly quality: number | null;
+  readonly corrupted: boolean;
+  readonly twice_corrupted: boolean;
+  readonly mirrored: boolean;
+  readonly anoint: string | null;
+  readonly catalyst: string | null;
+  readonly catalyst_quality: number | null;
+  readonly influences: readonly string[];
+  readonly synthesised: boolean;
+  readonly sockets: string;
+  readonly mods: readonly TaggedModLine[];
+}
+
+/** Partial crafting update sent to `update_item_craft`. Omitted fields stay unchanged. */
+interface ItemCraftPatch {
+  readonly rarity?: string;
+  readonly name?: string;
+  readonly base_name?: string;
+  readonly quality?: number;
+  readonly corrupted?: boolean;
+  readonly twice_corrupted?: boolean;
+  readonly mirrored?: boolean;
+  readonly anoint?: string | null;
+  readonly catalyst?: string | null;
+  readonly catalyst_quality?: number;
+  readonly influences?: readonly string[];
+  readonly synthesised?: boolean;
+  readonly sockets?: string;
+  readonly add_mod?: TaggedModLine;
+  readonly remove_mod_index?: number;
+}
+
+/** Equipped item in a slot of the active item set. */
+interface ItemView {
+  readonly id: number;
+  readonly active: boolean;
+  readonly raw: string;
+  readonly slot: string;
+  readonly title: string;
+  readonly craft_state: ItemCraftState;
+}
+
+/** Any item in the build, equipped in an active slot or stored in the unequipped pool. */
+interface BuildItemView {
+  readonly id: number;
+  readonly title: string;
+  readonly raw: string;
+  /** Equipped slot name in the active item set, or `null` when unequipped. */
+  readonly equipped_slot: string | null;
+  /** IDs of all item sets that reference this item in any slot. */
+  readonly used_in_sets: readonly number[];
+  /** Whether the item is a jewel that can be socketed into a passive tree socket. */
+  readonly is_jewel: boolean;
+  /** Variant, mod roll, and `PoE` 2 rune socket metadata for this item. */
+  readonly controls: ItemControlsMeta;
+  /** Structured crafting properties and removable modifiers parsed from item text. */
+  readonly craft_state: ItemCraftState;
+}
+
+/** A jewel socket of the active tree spec and the jewel in it. */
+interface TreeJewelSocketView {
+  readonly node_id: number;
+  readonly node_name: string;
+  readonly item_id: number | null;
+  readonly item_title: string | null;
+}
+
+/** A jewel item of the build. */
+interface JewelItemView {
+  readonly id: number;
+  readonly title: string;
+  readonly raw: string;
+}
+
+/** Variant selector targeted by `set_item_variant_slot`. */
+type VariantSlot = "base" | "primary" | { readonly alt: number };
+
+/** Stat compared when ranking catalog uniques for a slot. */
+type ItemRankStat = "combined_dps" | "ehp" | "es" | "full_dps" | "life";
+
+/** Stat change from equipping one catalog unique into a slot. */
+interface UniqueRankEntry {
+  readonly name: string;
+  readonly base_name: string;
+  readonly item_type: string;
+  readonly raw: string;
+  readonly delta: number;
+  readonly relative_delta: number;
+}
+
+/** Unique item ranking for one equipment slot and stat. */
+interface UniqueRankingResult {
+  readonly slot: string;
+  readonly stat: ItemRankStat;
+  readonly baseline_value: number;
+  readonly entries: readonly UniqueRankEntry[];
+}
+
+/** Parameters for `rankUniquesForSlot`. */
+interface RankUniquesInput {
+  readonly slot: string;
+  readonly stat: ItemRankStat;
+  readonly itemType?: string | null;
+  readonly query?: string | null;
+}
+
+export type {
+  AltVariantControl,
+  BaseItemOption,
+  BuildItemView,
+  ItemControlsMeta,
+  ItemCraftPatch,
+  ItemCraftState,
+  ItemRankStat,
+  ItemRollableMod,
+  ItemView,
+  JewelItemView,
+  ModLineTag,
+  RankUniquesInput,
+  RuneOption,
+  RuneSlotOption,
+  TaggedModLine,
+  TreeJewelSocketView,
+  UniqueItemOption,
+  UniqueRankEntry,
+  UniqueRankingResult,
+  VariantOption,
+  VariantSlot,
+};
