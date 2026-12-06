@@ -49,22 +49,26 @@ fn eternal_life_energy_shield_absorbs_bypassed_damage() -> Result<(), String> {
     Ok(())
 }
 
+fn support_skill(id: &str, name: &str, mana_multiplier: f64) -> serde_json::Value {
+    json!({
+        "id": id, "name": name, "is_support": true, "cast_time": null,
+        "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
+        "skill_types": [], "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [{ "level": 1, "level_requirement": 1, "mana_multiplier": mana_multiplier, "cost": {}, "reservation": {} }],
+        "stat_sets": [{
+            "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
+            "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
+        }]
+    })
+}
+
 #[test]
 fn support_mana_multiplier_raises_skill_cost() -> Result<(), String> {
     let empty = json!([]);
     let (tree, constants) = tree_and_constants(&[])?;
     let mut skill = fire_spell("CostSpell", 100.0, 100.0);
     skill["levels"][0]["cost"] = json!({ "Mana": 20.0 });
-    let support = json!({
-        "id": "CostSupport", "name": "CostSupport", "is_support": true, "cast_time": null,
-        "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
-        "skill_types": [], "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "mana_multiplier": 50.0, "cost": {}, "reservation": {} }],
-        "stat_sets": [{
-            "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
-            "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
-        }]
-    });
+    let support = support_skill("CostSupport", "CostSupport", 50.0);
     let skills_xml = r#"<Skill mainActiveSkill="1" enabled="true">
         <Gem nameSpec="CostSpell" skillId="CostSpell" level="1" enabled="true"/>
         <Gem nameSpec="CostSupport" skillId="CostSupport" level="1" enabled="true"/></Skill>"#;
@@ -144,5 +148,105 @@ fn buff_of_the_other_weapon_set_applies_while_that_set_is_not_in_use() -> Result
     assert!(other >= 500.0, "{other}");
     let swapped = armour_with_buff_in_slot("Weapon 1 Swap", r#"useSecondWeaponSet="true""#)?;
     assert_eq!(swapped, other);
+    Ok(())
+}
+
+fn eternal_life_warning_fixture(
+    with_eternal_life: bool,
+    skills_xml: &str,
+) -> Result<Option<bool>, String> {
+    let empty = json!([]);
+    let tag = buff_tag("EternalFlag");
+    let mods = if with_eternal_life {
+        json!([mod_json("EternalLife", "FLAG", &json!(true), &tag)])
+    } else {
+        json!([])
+    };
+    let (tree, constants) = tree_and_constants(&[("eternal_flag", mods)])?;
+    let buff = stat_buff_skill(
+        "EternalFlag",
+        "eternal_flag",
+        &constants.skill_stat_map["eternal_flag"],
+    );
+    let mut main_free = fire_spell("MainFree", 10.0, 20.0);
+    main_free["levels"][0]["cost"] = json!({ "Mana": 10.0 });
+    let mut life_spell = fire_spell("LifeSpell", 10.0, 20.0);
+    life_spell["levels"][0]["cost"] = json!({ "Life": 25.0 });
+    let blasphemy = support_skill("SupportBlasphemyPlayer", "Blasphemy", 0.0);
+    let full_skills = format!(
+        r#"{skills_xml}<Skill enabled="true"><Gem nameSpec="EternalFlag" skillId="EternalFlag" level="1" enabled="true" enableGlobal1="true"/></Skill>"#
+    );
+    let out = eval_fixture(
+        &tree,
+        &constants,
+        (
+            &empty,
+            &empty,
+            &json!([main_free, life_spell, blasphemy, buff]),
+        ),
+        "",
+        &full_skills,
+        ES_MOD,
+    )?;
+    Ok(out.flag("EternalLifeWarning"))
+}
+
+fn skill_group_xml(is_main: bool, gems: &[(&str, &str)]) -> String {
+    use std::fmt::Write as _;
+
+    let attr = if is_main {
+        r#" mainActiveSkill="1""#
+    } else {
+        ""
+    };
+    let mut body = String::new();
+    for (name, id) in gems {
+        let _ = write!(
+            body,
+            r#"<Gem nameSpec="{name}" skillId="{id}" level="1" enabled="true"/>"#
+        );
+    }
+    format!(r#"<Skill{attr} enabled="true">{body}</Skill>"#)
+}
+
+#[test]
+fn eternal_life_warning_checks_non_main_skills_and_skips_blasphemy() -> Result<(), String> {
+    let main_free = skill_group_xml(true, &[("MainFree", "MainFree")]);
+    let secondary_life = format!(
+        "{main_free}{}",
+        skill_group_xml(false, &[("LifeSpell", "LifeSpell")])
+    );
+    assert_eq!(eternal_life_warning_fixture(false, &secondary_life)?, None);
+    assert_eq!(
+        eternal_life_warning_fixture(true, &secondary_life)?,
+        Some(true)
+    );
+
+    let blasphemy_secondary = format!(
+        "{main_free}{}",
+        skill_group_xml(
+            false,
+            &[
+                ("LifeSpell", "LifeSpell"),
+                ("Blasphemy", "SupportBlasphemyPlayer"),
+            ],
+        )
+    );
+    assert_eq!(
+        eternal_life_warning_fixture(true, &blasphemy_secondary)?,
+        Some(false)
+    );
+
+    let blasphemy_main = skill_group_xml(
+        true,
+        &[
+            ("LifeSpell", "LifeSpell"),
+            ("Blasphemy", "SupportBlasphemyPlayer"),
+        ],
+    );
+    assert_eq!(
+        eternal_life_warning_fixture(true, &blasphemy_main)?,
+        Some(false)
+    );
     Ok(())
 }
