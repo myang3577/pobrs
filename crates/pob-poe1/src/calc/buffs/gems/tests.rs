@@ -42,7 +42,27 @@ fn named(id: &str, name: &str, is_support: bool, types: &[&str]) -> SkillDef {
 fn level_bonus_of(line: &str, def: &SkillDef) -> u32 {
     let mut db = ModDB::new();
     db.add_list(&crate::mod_parser::parse_mod(line).mods);
-    level_bonus(&db, def, &[], None)
+    gem_level(&db, def, &[], None, 1) - 1
+}
+
+#[test]
+fn socketed_support_level_penalty_respects_the_slot_and_minimum_level() {
+    let support = named("SupportCruelty", "Cruelty", true, &[]);
+    let active = named("Fireball", "Fireball", false, &[]);
+    let mut db = ModDB::new();
+    for mut m in crate::mod_parser::parse_mod("-2 to Level of Socketed Support Gems").mods {
+        m.tags = vec![pob_core::mod_db::ModTag::SocketedIn(
+            pob_core::mod_db::SocketedInTag {
+                slot_name: Some("Helmet".to_owned()),
+                ..pob_core::mod_db::SocketedInTag::default()
+            },
+        )];
+        db.add_mod(m);
+    }
+    assert_eq!(gem_level(&db, &support, &[], Some("Helmet"), 20), 18);
+    assert_eq!(gem_level(&db, &support, &[], Some("Helmet"), 1), 1);
+    assert_eq!(gem_level(&db, &support, &[], Some("Gloves"), 20), 20);
+    assert_eq!(gem_level(&db, &active, &[], Some("Helmet"), 20), 20);
 }
 
 #[test]
@@ -115,9 +135,9 @@ fn gem_level_keywords_match_gem_tags() {
     let tags = ["critical".to_owned(), "support".to_owned()];
     let mut db = ModDB::new();
     db.add_list(&crate::mod_parser::parse_mod(line).mods);
-    assert_eq!(level_bonus(&db, &support, &tags, None), 3);
-    assert_eq!(level_bonus(&db, &support, &[], None), 0);
-    assert_eq!(level_bonus(&db, &active, &tags, None), 0);
+    assert_eq!(gem_level(&db, &support, &tags, None, 1) - 1, 3);
+    assert_eq!(gem_level(&db, &support, &[], None, 1) - 1, 0);
+    assert_eq!(gem_level(&db, &active, &tags, None, 1) - 1, 0);
 }
 
 #[test]

@@ -97,6 +97,20 @@ fn can_gain_rage(_: &Captures) -> Vec<Mod> {
 /// Template and builder pairs. A template must match the whole normalized line.
 pub(in crate::mod_parser) static UTILITY_SPECIALS: &[(&str, Build)] = &[
     (
+        "recover #% of life when you block attack damage while wielding a staff",
+        |c| {
+            vec![
+                Mod::number("LifeOnBlock", ModType::Base, 1.0)
+                    .with_tag(ModTag::PercentStat(PercentStatTag {
+                        stat: "Life".to_owned(),
+                        percent: Some(num(c)),
+                        ..PercentStatTag::default()
+                    }))
+                    .with_tag(ModTag::condition("UsingStaff")),
+            ]
+        },
+    ),
+    (
         "can have up to # additional remote mine placed at a time",
         |c| vec![Mod::number("ActiveMineLimit", ModType::Base, num(c))],
     ),

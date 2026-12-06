@@ -2,9 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType};
 
-use super::gems::GlobalEffectMeta;
+use super::gems::{GemEffect, GlobalEffectMeta};
 use super::merge_mods;
 use crate::calc::modlib::{scale_mod_in_place, skill_data_num};
 use crate::calc::setup::Env;
@@ -17,6 +17,7 @@ const AURA_DEBUFF_EFFECT: [&str; 3] = ["AuraEffect", "BuffEffect", "DebuffEffect
 pub(super) struct DebuffPass {
     merged: BTreeMap<String, Vec<Mod>>,
     names: BTreeSet<String>,
+    combustion: Option<f64>,
     /// `AurasAffectEnemies` of the player (`CalcPerform.lua:2601`).
     auras_affect_enemies: bool,
 }
@@ -125,8 +126,32 @@ impl DebuffPass {
         merge_mods(&mut self.merged, name.to_owned(), vec![m]);
     }
 
+    /// Keeps the first eligible Combustion debuff in active skill order.
+    pub(super) fn collect_combustion(
+        &mut self,
+        types: &BTreeSet<String>,
+        supports: &[GemEffect<'_>],
+        db: &dyn ModStore,
+        cfg: &EvalConfig,
+    ) {
+        if self.combustion.is_none()
+            && (types.contains("Attack") || types.contains("Damage"))
+            && supports.iter().any(|s| s.skill.id == "SupportCombustion")
+            && !db.flag(&["CannotIgnite"], cfg)
+        {
+            self.combustion = Some(db.sum(ModType::Base, &["CombustionFireResist"], cfg));
+        }
+    }
+
     /// Adds the debuffs to the enemy and sets the `AffectedBy` conditions on both actors.
     pub(super) fn apply(self, env: &mut Env<'_>) {
+        if let Some(resistance) = self.combustion {
+            env.enemy_db.add_mod(
+                Mod::number("FireResist", ModType::Base, resistance)
+                    .with_source("Combustion")
+                    .with_tag(ModTag::condition("Ignited")),
+            );
+        }
         for name in self.names {
             let cond = format!("AffectedBy{name}");
             env.enemy_db.state.set_condition(&cond, true);

@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
 use super::debuffs::DebuffPass;
-use super::gems::buff_effect::{aura_scale, buff_scale};
+use super::gems::buff_effect::{TotemAuras, aura_scale, buff_scale, is_synthetic_buff, skill_cfg};
 use super::gems::guardian::Guardian;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
@@ -16,33 +16,6 @@ use super::reservation::{Reserved, compute_skill_reservation, output_reservation
 use crate::calc::modlib::{self, scale_mod_in_place, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-
-fn is_synthetic_buff(gem: &GemEffect<'_>, types: &BTreeSet<String>) -> bool {
-    let id = &gem.skill.id;
-    !id.starts_with("Vaal")
-        && !id.starts_with("Azmeri")
-        && (types.contains("Aura")
-            || types.contains("Herald")
-            || gem.skill.name == "Tempest Shield")
-}
-
-fn skill_cfg(gem: &GemEffect<'_>, types: &BTreeSet<String>, slot: Option<&str>) -> EvalConfig {
-    let base_kw = if types.contains("Attack") {
-        KeywordFlags::ATTACK | KeywordFlags::HIT
-    } else if types.contains("Spell") {
-        KeywordFlags::SPELL
-    } else {
-        KeywordFlags::NONE
-    };
-    EvalConfig {
-        keyword_flags: gems::skill_keywords(types, base_kw),
-        skill_name: Some(gem.skill.name.clone()),
-        skill_id: Some(gem.skill.id.clone()),
-        skill_types: gems::type_ids_of(types),
-        slot_name: slot.map(str::to_owned),
-        ..EvalConfig::default()
-    }
-}
 
 fn insert_skill_entries(
     skill_db: &mut ModDB<'_>,
@@ -87,10 +60,13 @@ struct BuffPass {
     debuffs: DebuffPass,
     /// `auraCannotAffectSelf` of the skill being processed.
     aura_cannot_affect_self: bool,
+    totem_auras: TotemAuras,
 }
 
 impl BuffPass {
-    fn new(auras_affect_enemies: bool) -> Self {
+    fn new(env: &Env<'_>) -> Self {
+        let cfg = EvalConfig::default();
+        let auras_affect_enemies = env.db.flag(&["AurasAffectEnemies"], &cfg);
         Self {
             merged: BTreeMap::new(),
             not_buff: BTreeSet::new(),
@@ -107,6 +83,7 @@ impl BuffPass {
             curses: CursePass::default(),
             debuffs: DebuffPass::new(auras_affect_enemies),
             aura_cannot_affect_self: false,
+            totem_auras: TotemAuras::new(env),
         }
     }
 
@@ -201,6 +178,8 @@ impl BuffPass {
         if meta.effect_type == "Aura" {
             self.debuffs
                 .add_aura_copy(buff_name, &m, meta.unscalable, player_db, skill_db, cfg);
+            self.totem_auras
+                .add_resistance(buff_name, &m, meta.unscalable, skill_db, cfg);
             if self.aura_cannot_affect_self {
                 return;
             }
@@ -313,6 +292,9 @@ fn skill_effects(
     let mut active_globals = Vec::new();
     insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
     modlib::add_extra_skill_mods(&mut skill_db, &cfg);
+    gems::add_stage_modifiers(&mut skill_db, active.skill, &cfg);
+    pass.debuffs
+        .collect_combustion(&effective_types, &linked, &skill_db, &cfg);
     let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
     pass.aura_cannot_affect_self = cannot_affect_self;
     let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
@@ -392,7 +374,7 @@ pub(in crate::calc) fn apply(
     out: &mut Poe1CalcOutput,
 ) -> [Reserved; 2] {
     let mut totals = [Reserved::default(); 2];
-    let mut pass = BuffPass::new(env.db.flag(&["AurasAffectEnemies"], &EvalConfig::default()));
+    let mut pass = BuffPass::new(env);
     let active_heralds: BTreeSet<&str> = groups
         .iter()
         .flat_map(|g| g.actives.iter().map(|a| (a, &g.supports)))
@@ -448,17 +430,14 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
         out.set_flag("HasBonechill", true);
     }
     if !pass.auras_self.is_empty() {
-        env.db.state.set_multiplier(
-            "AuraAffectingSelf",
-            f64::from(u32::try_from(pass.auras_self.len()).unwrap_or(u32::MAX)),
-        );
+        let count = f64::from(u32::try_from(pass.auras_self.len()).unwrap_or(u32::MAX));
+        env.db.state.set_multiplier("AuraAffectingSelf", count);
     }
-    for m in pass.global_db {
-        env.db.add_mod(m);
-    }
+    pass.global_db.into_iter().for_each(|m| env.db.add_mod(m));
     pass.ailment_sources.commit(env);
     curses::apply(env, pass.curses, out);
     pass.debuffs.apply(env);
+    pass.totem_auras.apply(&mut env.db);
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
     // (`CalcPerform.lua:3445`).
     let buff_count = pass
@@ -467,17 +446,20 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
         .filter(|k| !pass.not_buff.contains(*k))
         .count();
     if buff_count > 0 {
-        let prev = env.db.state.multipliers.get("BuffOnSelf").copied();
-        env.db.state.set_multiplier(
-            "BuffOnSelf",
-            prev.unwrap_or(0.0) + f64::from(u32::try_from(buff_count).unwrap_or(u32::MAX)),
-        );
+        let prev = env
+            .db
+            .state
+            .multipliers
+            .get("BuffOnSelf")
+            .copied()
+            .unwrap_or(0.0);
+        let added = f64::from(u32::try_from(buff_count).unwrap_or(u32::MAX));
+        env.db.state.set_multiplier("BuffOnSelf", prev + added);
     }
-    for mods in pass.merged.into_values() {
-        for m in mods {
-            env.db.add_mod(m);
-        }
-    }
+    pass.merged
+        .into_values()
+        .flatten()
+        .for_each(|m| env.db.add_mod(m));
     // After the buffs, so that chilling areas benefit from them (`CalcPerform.lua:3477`).
     for m in pass.ailment_sources.chill_overrides(&env.db) {
         env.db.add_mod(m);

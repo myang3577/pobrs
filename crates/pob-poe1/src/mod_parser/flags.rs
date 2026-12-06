@@ -151,6 +151,12 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("right ring slot: ").tags(&[TagSpec::SlotNumber(2)]),
     F::flag("attack damage ").flags(ATTACK),
     F::flag("hits deal ").keywords(KW_HIT),
+    F::flag("spells cast by totems have ")
+        .flags(SPELL)
+        .keywords(KW_TOTEM),
+    F::flag("attacks used by totems have ")
+        .flags(ATTACK)
+        .keywords(KW_TOTEM),
     F::flag("melee weapon damage").flags(WEAPON_MELEE),
     F::flag("deal "),
     F::flag("auras from your skills grant ").aura(AuraWrap::ExtraAuraEffect),

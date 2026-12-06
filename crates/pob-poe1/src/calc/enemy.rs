@@ -4,6 +4,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 use super::config::Config;
 use super::modlib::round;
+use super::setup::boss_skill::BossSkill;
 use super::weapon::DAMAGE_TYPES;
 
 /// Fallback for `data.misc.MaxEnemyLevel`.
@@ -75,6 +76,8 @@ pub(super) struct Enemy {
     pub(super) physical_overwhelm: f64,
     /// Enemy damage category (`Average`, `Melee`, `Projectile`, `Spell`, `SpellProjectile`, ...).
     pub(super) damage_type: String,
+    /// Enemy attack or cast time in milliseconds.
+    pub(super) skill_time_ms: f64,
     /// Multiplier to damage taken by the enemy (e.g. `0.3` for Uber Pinnacle Boss).
     pub(super) damage_taken_mult: f64,
     resist: [f64; 4],
@@ -180,10 +183,16 @@ impl Enemy {
         config: &Config,
         enemy_level: u32,
         constants: Option<&GameConstantsBundle>,
+        preset: Option<&BossSkill>,
     ) -> Self {
         let boss_tier = config.text("enemyIsBoss").unwrap_or("Pinnacle");
         let defaults = BossDefaults::from_constants(boss_tier, enemy_level, constants);
-        let crit_chance = config.number("enemyCritChance").unwrap_or(5.0);
+        let crit_chance = config.input_number("enemyCritChance").unwrap_or_else(|| {
+            preset.map_or_else(
+                || config.number("enemyCritChance").unwrap_or(5.0),
+                |p| p.crit_chance,
+            )
+        });
         let crit_damage = config.number("enemyCritDamage").unwrap_or_else(|| {
             constants
                 .and_then(|c| {
@@ -201,14 +210,31 @@ impl Enemy {
                 .number("enemyEvasion")
                 .unwrap_or_else(|| defaults.as_ref().map_or(0.0, |d| d.evasion)),
             block: config.number("enemyBlockChance").unwrap_or(0.0),
-            damage: Self::damage_from(config, defaults.as_ref(), enemy_level, constants),
+            damage: preset.map_or_else(
+                || Self::damage_from(config, defaults.as_ref(), enemy_level, constants),
+                |p| {
+                    Some(p.damage(
+                        config,
+                        table_value(constants, "monsterDamageTable", enemy_level).unwrap_or(0.0),
+                    ))
+                },
+            ),
             crit_chance,
             crit_damage,
-            physical_overwhelm: config.number("enemyPhysicalOverwhelm").unwrap_or(0.0),
-            damage_type: config
-                .text("enemyDamageType")
-                .unwrap_or("Average")
+            physical_overwhelm: if preset.is_some() {
+                config.input_number("enemyPhysicalOverwhelm").unwrap_or(0.0)
+            } else {
+                config.number("enemyPhysicalOverwhelm").unwrap_or(0.0)
+            },
+            damage_type: preset
+                .map_or_else(
+                    || config.text("enemyDamageType").unwrap_or("Average"),
+                    |p| p.damage_type,
+                )
                 .to_owned(),
+            skill_time_ms: config.input_number("enemySpeed").unwrap_or_else(|| {
+                preset.map_or_else(|| config.number("enemySpeed").unwrap_or(700.0), |p| p.speed)
+            }),
             damage_taken_mult: defaults.as_ref().map_or(1.0, |d| d.damage_taken_mult)
                 * config.delirious().0,
             ..Self::default()
@@ -227,7 +253,15 @@ impl Enemy {
                     .clamp(ENEMY_MAX_RESIST, MAX_RESIST_CAP)
             };
             let def_pen = defaults.as_ref().map_or(0.0, |d| d.player_pen[i]);
-            enemy.player_pen[i] = config.number(&format!("enemy{kind}Pen")).unwrap_or(def_pen);
+            let pen_input = format!("enemy{kind}Pen");
+            enemy.player_pen[i] = preset.map_or_else(
+                || config.number(&pen_input).unwrap_or(def_pen),
+                |p| {
+                    config
+                        .input_number(&pen_input)
+                        .unwrap_or_else(|| p.penetration(kind))
+                },
+            );
         }
         let _ = defaults.map(|d| d.level);
         enemy

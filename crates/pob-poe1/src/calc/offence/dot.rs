@@ -55,7 +55,16 @@ const RESIST_FLOOR: f64 = -200.0;
 const PDR_CAP: f64 = 75.0;
 
 pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
-    let taken = mitigation::dot_damage_taken(env, cfg, kind);
+    dot_effective_mult_with_taken_cfg(env, cfg, cfg, kind)
+}
+
+fn dot_effective_mult_with_taken_cfg(
+    env: &Env<'_>,
+    resist_cfg: &EvalConfig,
+    taken_cfg: &EvalConfig,
+    kind: &str,
+) -> f64 {
+    let taken = mitigation::dot_damage_taken(env, taken_cfg, kind);
     if kind == "Physical" {
         let cap = env
             .constants
@@ -78,7 +87,7 @@ pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) ->
     let resist = env.enemy.resist_with(
         kind,
         floor,
-        mitigation::enemy_resist_modifiers(env, cfg, kind),
+        mitigation::enemy_resist_modifiers(env, resist_cfg, kind),
     );
     (1.0 - resist / 100.0) * env.enemy.damage_taken_mult * taken
 }
@@ -198,6 +207,9 @@ pub(super) fn calc_skill_dot(
     let base_kw = KeywordFlags::from_bits(cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());
     let mut dot_cfg = cfg.clone();
     dot_cfg.flags = skill_dot_flags(skill, db, cfg);
+    let mut taken_cfg = dot_cfg.clone();
+    taken_cfg.flags = ModFlags::from_bits(taken_cfg.flags.bits() & !ModFlags::SPELL.bits());
+    taken_cfg.keyword_flags = base_kw;
     let mut total = 0.0;
     for (kind, stat_key, kw_dot, multi_name) in [
         (
@@ -248,7 +260,8 @@ pub(super) fn calc_skill_dot(
         let inc = 1.0 + db.sum(ModType::Inc, dmg_names, &dot_cfg) / 100.0;
         let more = db.more(dmg_names, &dot_cfg);
         let dot_multi = dot_multiplier(db, &dot_cfg, multi_name, true);
-        total += base_dps * inc * more * dot_multi * dot_effective_mult(env, &dot_cfg, kind);
+        let effective = dot_effective_mult_with_taken_cfg(env, &dot_cfg, &taken_cfg, kind);
+        total += base_dps * inc * more * dot_multi * effective;
     }
     total.min(DOT_DPS_CAP)
 }
@@ -305,6 +318,56 @@ fn ignite_side(
     (avg, multi, min, max, ranges)
 }
 
+fn ignite_duration(env: &Env<'_>, db: &dyn ModStore, dot_cfg: &EvalConfig, rate_mod: f64) -> f64 {
+    let dur_mod = modifier(
+        db,
+        dot_cfg,
+        &[
+            "EnemyIgniteDuration",
+            "EnemyAilmentDuration",
+            "EnemyElementalAilmentDuration",
+            "DamagingAilmentDuration",
+        ],
+    )
+    .max(0.0);
+    duration_base(db, "IgniteDurationBase", IGNITE_DURATION_BASE, dot_cfg)
+        * dur_mod
+        * modifier(
+            &env.enemy_db,
+            &EvalConfig::default(),
+            &[
+                "SelfIgniteDuration",
+                "SelfAilmentDuration",
+                "SelfElementalAilmentDuration",
+            ],
+        )
+        .max(0.0)
+        / rate_mod
+}
+
+fn record_ignite_burning_ground(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    per_stack: f64,
+    out: &mut Poe1CalcOutput,
+) {
+    let ground = ["IgniteDpsAsBurningGround"];
+    let no_skill = EvalConfig::default();
+    let ground_percent = db
+        .max_val(&ground, &no_skill)
+        .unwrap_or(0.0)
+        .max(env.enemy_db.max_val(&ground, &no_skill).unwrap_or(0.0));
+    if ground_percent > 0.0 {
+        let fire_effective = dot_effective_mult(env, cfg, "Fire");
+        out.set(
+            "BurningGroundDPS",
+            (per_stack * fire_effective * ground_percent / 100.0).min(DOT_DPS_CAP),
+        );
+        out.set_flag("BurningGroundFromIgnite", true);
+    }
+}
+
 pub(super) fn calc_ignite(
     env: &Env<'_>,
     is_attack: bool,
@@ -325,24 +388,7 @@ pub(super) fn calc_ignite(
     let rate_mod = (modifier(db, cfg, &["IgniteBurnFaster"])
         / modifier(db, cfg, &["IgniteBurnSlower"]).max(f64::EPSILON))
     .max(f64::EPSILON);
-    let dur_mod = modifier(
-        db,
-        &crit_dot_cfg,
-        &[
-            "EnemyIgniteDuration",
-            "EnemyAilmentDuration",
-            "EnemyElementalAilmentDuration",
-            "DamagingAilmentDuration",
-        ],
-    )
-    .max(0.0);
-    let duration = duration_base(
-        db,
-        "IgniteDurationBase",
-        IGNITE_DURATION_BASE,
-        &crit_dot_cfg,
-    ) * dur_mod
-        / rate_mod;
+    let duration = ignite_duration(env, db, &crit_dot_cfg, rate_mod);
     let max_stacks = if db.flag(&["IgniteCanStack"], cfg) {
         db.override_val(&["IgniteStacks"], cfg)
             .and_then(|v| v.as_number())
@@ -395,10 +441,14 @@ pub(super) fn calc_ignite(
     let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, eff_kind);
     out.set("IgniteEffMult", eff_mult);
-    let dps =
-        (base_dps * effect_mod * rate_mod * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);
+    let per_stack = base_dps * effect_mod * rate_mod;
+    let dps = (per_stack * stacks.min(max_stacks) * eff_mult).min(DOT_DPS_CAP);
     out.set("IgniteDPS", dps);
     out.set("IgniteDamage", dps * duration);
+    if db.flag(&["IgniteCanStack"], cfg) {
+        out.set("TotalIgniteDPS", dps);
+    }
+    record_ignite_burning_ground(env, db, &crit_dot_cfg, per_stack, out);
     dps
 }
 
@@ -420,7 +470,9 @@ pub(super) fn finalize_combined_dps(
     hit_speed: f64,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
-    let total_dot_dps = (total_dot + total_poison_dps + ignite_dps + bleed_dps).min(DOT_DPS_CAP);
+    let total_dot_dps =
+        (total_dot + total_poison_dps + ignite_dps + bleed_dps + out.stat("BurningGroundDPS"))
+            .min(DOT_DPS_CAP);
     let cull = super::cull::multiplier(db, cfg, out, hit_speed);
     let plain_dps = total_dps + impale_dps + total_dot_dps;
     let show_avg = skill_data_flag(db, cfg, "showAverage");
@@ -436,33 +488,13 @@ pub(super) fn finalize_combined_dps(
             poison_avg + out.stat("IgniteDamage") + out.stat("BleedDamage") + impale_dps;
     }
 
-    out.set(
-        "WithBleedDPS",
-        base_dps
-            + if show_avg {
-                out.stat("BleedDamage")
-            } else {
-                bleed_dps
-            },
-    );
-    out.set(
-        "WithIgniteDPS",
-        base_dps
-            + if show_avg {
-                out.stat("IgniteDamage")
-            } else {
-                ignite_dps
-            },
-    );
-    out.set(
-        "WithPoisonDPS",
-        base_dps
-            + if show_avg {
-                poison_avg
-            } else {
-                total_poison_dps
-            },
-    );
+    for (key, avg_val, dps_val) in [
+        ("WithBleedDPS", out.stat("BleedDamage"), bleed_dps),
+        ("WithIgniteDPS", out.stat("IgniteDamage"), ignite_dps),
+        ("WithPoisonDPS", poison_avg, total_poison_dps),
+    ] {
+        out.set(key, base_dps + if show_avg { avg_val } else { dps_val });
+    }
     out.set("TotalDot", total_dot);
     if total_dot > 0.0 {
         out.set("WithDotDPS", base_dps + total_dot);

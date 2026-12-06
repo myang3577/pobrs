@@ -1,5 +1,7 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
+pub(super) mod boss_skill;
+mod config_mods;
 mod enemy_config;
 mod items;
 mod radius;
@@ -315,59 +317,6 @@ fn add_granted_keystones(
     }
 }
 
-/// Config inputs that add modifiers instead of state (`ConfigOptions.lua` `apply`).
-fn apply_config_mods(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
-    let delirious_damage = config.delirious().1;
-    if delirious_damage > 0.0 {
-        enemy_db.add_mod(
-            Mod::number("Damage", ModType::Inc, delirious_damage).with_source("Delirious"),
-        );
-    }
-    // The mace mastery culling strike needs always-stunning hits (`ConfigOptions.lua:1724`).
-    if config.flag("conditionHitsAlwaysStun") {
-        db.add_mod(
-            Mod::number("CullPercent", ModType::Max, 10.0)
-                .with_source("Config")
-                .with_tag(ModTag::condition("Combat"))
-                .with_tag(ModTag::condition("maceMasteryStunCullSpecced")),
-        );
-    }
-    if config.text("bloodSandStance") == Some("SAND") {
-        db.add_mod(Mod::flag("Condition:SandStance").with_source("Config"));
-    }
-    for (input, multiplier, cap) in [
-        ("intensifyIntensity", "Multiplier:Intensity", f64::INFINITY),
-        ("OverloadedIntensity", "Multiplier:OverloadedIntensity", 3.0),
-    ] {
-        if let Some(count) = config.input_number(input) {
-            db.add_mod(
-                Mod::number(multiplier, ModType::Base, count.min(cap)).with_source("Config"),
-            );
-        }
-    }
-    for (input, name) in [
-        ("overrideBleedStackPotential", "BleedStackPotentialOverride"),
-        (
-            "overrideIgniteStackPotential",
-            "IgniteStackPotentialOverride",
-        ),
-    ] {
-        if let Some(potential) = config.input_number(input)
-            && potential > 0.0
-        {
-            db.add_mod(Mod::number(name, ModType::Override, potential).with_source("Config"));
-        }
-    }
-    if let Some(stacks) = config.number("aspectOfTheSpiderWebStacks") {
-        if let Some(m) = crate::calc::modlib::spider_web_stacks_mod(stacks) {
-            db.add_mod(m);
-        }
-        if stacks > 0.0 {
-            db.state.set_condition("AspectOfTheSpiderActive", true);
-        }
-    }
-}
-
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
         db.state.set_condition(name, value);
@@ -408,7 +357,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     }
     enemy_config::add_covered_in_effects(db, config);
     enemy_config::add_enemy_multipliers(enemy_db, config);
-    apply_config_mods(db, enemy_db, config);
+    config_mods::apply(db, enemy_db, config);
     match config.text("repeatMode").unwrap_or("AVERAGE") {
         "FINAL" | "FINAL_DPS" => db.state.set_condition("alwaysFinalRepeat", true),
         "NONE" => {}
@@ -520,8 +469,9 @@ pub(super) fn build_env<'a>(
     apply_config(&mut db, &mut enemy_db, &config);
     let enemy_level = enemy::level(&config, level, constants);
     add_pinnacle_boss(&mut db, constants, &config);
+    config_mods::add_infinite_warcry_power(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
-    let enemy = enemy::Enemy::from_config_with_constants(&config, enemy_level, constants);
+    let enemy = boss_skill::setup(&mut db, &mut enemy_db, &config, enemy_level, constants);
     Ok(Env {
         db,
         enemy_db,
