@@ -226,30 +226,38 @@ fn add_combat_mult(env: &mut Env<'_>, name: &str, value: f64) {
     );
 }
 
+fn resolve_minion_level(env: &Env<'_>, setup: &SkillBuffSetup<'_>, cfg: &EvalConfig) -> u32 {
+    let level_req = setup.active.level_def().map_or(1, |l| l.level_requirement);
+    minion_level(env, &setup.skill_db, cfg, level_req, &setup.stats)
+}
+
+/// Level of the minion of a summoning skill with `skill_db` (`CalcActiveSkill.lua:754-758`).
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "minion level is clamped to 1..=100"
 )]
-fn resolve_minion_level(env: &Env<'_>, setup: &SkillBuffSetup<'_>, cfg: &EvalConfig) -> u32 {
-    if skill_data_flag(&setup.skill_db, cfg, "minionLevelIsEnemyLevel") {
+pub(in crate::calc) fn minion_level(
+    env: &Env<'_>,
+    skill_db: &dyn ModStore,
+    cfg: &EvalConfig,
+    level_req: u32,
+    stats: &BTreeMap<String, f64>,
+) -> u32 {
+    if skill_data_flag(skill_db, cfg, "minionLevelIsEnemyLevel") {
         return env.enemy_level.clamp(1, 100);
     }
-    let level_req = setup.active.level_def().map_or(1, |l| l.level_requirement);
-    let fallback = skill_data_num(&setup.skill_db, cfg, "minionLevel")
+    let fallback = skill_data_num(skill_db, cfg, "minionLevel")
         .map_or(level_req, |v| v.clamp(1.0, 100.0) as u32);
-    if let Some(&cap) = setup
-        .stats
-        .get("minion_actor_level_is_user_level_up_to_maximum")
-    {
+    if let Some(&cap) = stats.get("minion_actor_level_is_user_level_up_to_maximum") {
         let char_lvl = f64::from(env.doc.meta.level);
         return char_lvl.min(cap).clamp(1.0, 100.0) as u32;
     }
-    if let Some(cap) = skill_data_num(&setup.skill_db, cfg, "minionLevelIsPlayerLevel") {
+    if let Some(cap) = skill_data_num(skill_db, cfg, "minionLevelIsPlayerLevel") {
         let char_lvl = f64::from(env.doc.meta.level);
         return char_lvl.min(cap).clamp(1.0, 100.0) as u32;
     }
-    if skill_data_flag(&setup.skill_db, cfg, "minionLevelIsPlayerLevel") {
+    if skill_data_flag(skill_db, cfg, "minionLevelIsPlayerLevel") {
         return env.doc.meta.level.clamp(1, 100);
     }
     fallback.clamp(1, 100)
@@ -280,9 +288,11 @@ fn unpack_minion_modifier(
     Some(inner)
 }
 
-fn collect_minion_modifiers(
+/// Modifiers of `MinionModifier` lists in `skill_db` for the minion `minion_id`
+/// (`addMinionModifiers`, `CalcPerform.lua:1270-1276`).
+pub(in crate::calc) fn collect_minion_modifiers(
     env: &Env<'_>,
-    skill_db: &ModDB<'_>,
+    skill_db: &dyn ModStore,
     cfg: &EvalConfig,
     minion_id: &str,
 ) -> Vec<Mod> {

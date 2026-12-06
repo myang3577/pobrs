@@ -29,6 +29,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::buffs::enemy_ailments::SkillAilments;
 use super::buffs::flasks;
+use super::buffs::gems::minion_buffs::MinionBuff;
 use super::cluster;
 use super::config::Config;
 use super::constants;
@@ -63,6 +64,8 @@ pub(super) struct Env<'a> {
     pub(super) skill_ailments: SkillAilments,
     /// Active life and mana flasks applied after buffs and auras (`CalcPerform.lua:3219`).
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
+    /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
+    pub(super) minion_buffs: Vec<MinionBuff>,
 }
 
 impl Env<'_> {
@@ -527,5 +530,6 @@ pub(super) fn build_env<'a>(
         constants,
         skill_ailments: SkillAilments::default(),
         flask_recoveries,
+        minion_buffs: Vec::new(),
     })
 }

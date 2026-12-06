@@ -46,6 +46,7 @@ pub(in crate::calc) struct FlaskChargeGen {
 
 /// Pre-buff flask globals, active recovery flasks, and active tinctures
 /// (`CalcPerform.lua:1642, 1650-1651, 1653-1674, 1910-1912, 3219`).
+#[derive(Default)]
 pub(in crate::calc) struct PendingFlaskRecoveries {
     player_inc: f64,
     duration_inc: f64,

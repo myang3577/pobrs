@@ -1,9 +1,11 @@
-//! `FullDPS` and `FullDotDPS` across the skills included in Full DPS (`Calcs.lua:240-330`).
+//! `FullDPS` and `FullDotDPS` across the skills included in Full DPS, with the minions of
+//! summoning skills (`Calcs.lua:176-330`).
 
 use super::super::ailments::AilmentSummary;
 use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
 use super::super::{calculate_skill, seed_offence_pools};
+use super::minion;
 use crate::calc::buffs::gems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -76,6 +78,10 @@ pub(in super::super) fn calculate(env: &Env<'_>, out: &Poe1CalcOutput) -> (f64, 
             let dot_count = if summary.dot_can_stack { count } else { 1.0 };
             let burning_ground = scratch.stat("BurningGroundDPS");
             sums.add(total_dps, &summary, burning_ground, [count, dot_count]);
+            // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
+            if let Some((minion_dps, minion_summary)) = minion::calculate(env, &player_db, &skill) {
+                sums.add(minion_dps, &minion_summary, 0.0, [count, 1.0]);
+            }
             if let Some(m) = mirage {
                 let m_count = m.count * count;
                 let m_dot = m.dot_count(&summary, m_count);

@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 use super::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use super::buffs::same_mod_params;
 use super::cluster;
-use super::modlib::round;
+use super::modlib::{self, round};
 use super::setup::slot_mods;
 use super::weapon::{self, WeaponData};
 use crate::item::{
@@ -189,7 +189,15 @@ pub(super) fn item_mods_for(item: &ParsedItem, source: &str) -> Vec<Mod> {
         .into_iter()
         .filter(|(text, _)| !(is_cluster && cluster::is_descriptor_line(text)))
         .collect();
-    parse_tagged_lines(&entries, source, JoinMode::Item)
+    let mut mods = parse_tagged_lines(&entries, source, JoinMode::Item);
+    // Each Grand Spectrum counts itself for the player and the minions (`Item.lua:2501-2504`).
+    if item.name.contains("Grand Spectrum") {
+        let spectrum =
+            Mod::number("Multiplier:GrandSpectrum", ModType::Base, 1.0).with_source(&item.name);
+        mods.push(modlib::minion_modifier(spectrum.clone(), &item.name));
+        mods.push(spectrum);
+    }
+    mods
 }
 
 /// Names of modifiers that only change the defences of an armour piece.

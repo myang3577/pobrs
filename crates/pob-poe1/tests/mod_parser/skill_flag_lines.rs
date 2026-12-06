@@ -422,3 +422,46 @@ fn war_of_attrition_scales_with_enemy_presence_seconds() {
             if var == "EnemyPresenceSeconds" && actor == "enemy" && (*limit - 100.0).abs() < 1e-9
     )));
 }
+
+#[test]
+fn minion_weapon_and_unique_lines_wrap_as_minion_modifiers()
+-> Result<(), Box<dyn std::error::Error>> {
+    for (line, name) in [
+        (
+            "Minions' Base Attack Critical Strike Chance is equal to the Critical Strike Chance of your Main Hand Weapon",
+            "AttackCritIsEqualToParentMainHand",
+        ),
+        (
+            "Minions have 5% chance to deal Double Damage while they are on Full Life",
+            "DoubleDamageChance",
+        ),
+        (
+            "Minions have a 12% chance to Impale on Hit with Attacks",
+            "ImpaleChance",
+        ),
+        (
+            "Minions have 50% increased Critical Strike Chance per Maximum Power Charge you have",
+            "CritChance",
+        ),
+    ] {
+        assert_eq!(unwrap_minion_mod(&single(line))?.name, name, "{line}");
+    }
+    let crit = unwrap_minion_mod(&single(
+        "Minions have 50% increased Critical Strike Chance per Maximum Power Charge you have",
+    ))?;
+    assert!(matches!(&crit.tags[0], ModTag::Multiplier(tag)
+        if tag.var == "PowerChargeMax" && tag.actor.as_deref() == Some("parent")));
+    let attack_time = single(
+        "Non-Spectre Minions' Base Attack time is equal to the Attack time of your Main Hand Weapon",
+    );
+    assert_eq!(
+        attack_time.name,
+        "NonSpectreMinionsUseParentMainHandAttackTime"
+    );
+    let whispers = parse_complete(
+        "Minions can hear the whispers for 5 seconds after they deal a Critical Strike",
+    );
+    assert_eq!(whispers.mods.len(), 3);
+    assert!(whispers.mods.iter().all(|m| m.name == "ExtraSkillMod"));
+    Ok(())
+}

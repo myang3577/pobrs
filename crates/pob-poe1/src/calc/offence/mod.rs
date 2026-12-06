@@ -22,7 +22,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
 use self::crit::{Crit, crit};
-use self::skill::MainSkill;
+use self::skill::{MainSkill, SkillActor};
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
 use super::modlib::{self, hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;
@@ -366,6 +366,26 @@ fn calculate_skill(
     calculate_skill_with_mods(env, player_db, skill, &[], false, out)
 }
 
+/// The store that offence adds dynamic modifiers to. Minion skills keep one store, since
+/// upstream only rebuilds the player's skill store (`CalcPerform.lua:1320`).
+fn offence_db<'b>(
+    skill: &MainSkill<'_>,
+    base_db: &'b ModDB<'b>,
+    player_db: &'b dyn ModStore,
+) -> ModDB<'b> {
+    if skill.actor == SkillActor::Minion {
+        let mut single = ModDB::with_parent(player_db);
+        single.add_db(base_db);
+        single
+            .state
+            .multipliers
+            .clone_from(&base_db.state.multipliers);
+        single
+    } else {
+        ModDB::with_parent(base_db)
+    }
+}
+
 fn calculate_skill_with_mods(
     env: &Env<'_>,
     player_db: &dyn ModStore,
@@ -395,7 +415,7 @@ fn calculate_skill_with_mods(
     if is_mirage {
         base_db.state.set_condition("usedByMirage", true);
     }
-    let mut db = ModDB::with_parent(&base_db);
+    let mut db = offence_db(skill, &base_db, player_db);
     for m in extra_mods {
         db.add_mod(m.clone());
     }

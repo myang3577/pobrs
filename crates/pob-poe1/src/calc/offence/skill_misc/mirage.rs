@@ -60,10 +60,11 @@ pub(in super::super) fn calculate(
         Mod::flag("HasNoCost").with_source("Used by mirage"),
     ];
 
+    let copy = skill.mirage_copy(env);
     let mut mirage_out = Poe1CalcOutput::default();
     seed_offence_pools(&mut mirage_out, out);
     let (total_dps, summary, _) =
-        calculate_skill_with_mods(env, player_db, skill, &extra_mods, true, &mut mirage_out);
+        calculate_skill_with_mods(env, player_db, &copy, &extra_mods, true, &mut mirage_out);
     Some(MirageSummary {
         count,
         total_dps,

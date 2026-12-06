@@ -20,6 +20,8 @@ pub(in crate::calc) struct GlobalEffectMeta {
     pub(in crate::calc) effect_cond: Option<String>,
     pub(in crate::calc) mod_cond: Option<String>,
     pub(in crate::calc) apply_not_player: bool,
+    /// The buff also affects the player's minions (`applyMinions`).
+    pub(in crate::calc) apply_minions: bool,
     pub(in crate::calc) unscalable: bool,
     pub(in crate::calc) stack_var: Option<String>,
     pub(in crate::calc) stack_limit: Option<f64>,
@@ -53,6 +55,7 @@ impl GlobalEffectMeta {
             effect_cond: str_field(tag, "effectCond"),
             mod_cond: str_field(tag, "modCond"),
             apply_not_player: bool_field(tag, "applyNotPlayer"),
+            apply_minions: bool_field(tag, "applyMinions"),
             unscalable: bool_field(tag, "unscalable"),
             stack_var: str_field(tag, "effectStackVar"),
             stack_limit: f64_field(tag, "effectStackLimit"),

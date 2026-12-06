@@ -9,6 +9,7 @@ use crate::item::ItemRarity;
 use crate::mod_parser::spec::{WEAPON_MELEE, WEAPON_RANGED};
 
 /// Active tincture data and pre-reservation tincture totals (`CalcPerform.lua:1910-1912`).
+#[derive(Default)]
 pub(super) struct PendingTinctures {
     pub(super) effect_inc: f64,
     pub(super) magic_effect_inc: f64,

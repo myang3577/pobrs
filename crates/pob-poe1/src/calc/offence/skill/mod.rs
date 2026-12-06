@@ -27,6 +27,17 @@ const ONE_HANDED_MELEE: [&str; 5] = [
     "One Handed Sword",
 ];
 
+mod copies;
+
+/// The actor that uses a skill.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in super::super) enum SkillActor {
+    /// The player.
+    Player,
+    /// A minion of the player (`activeSkill.minion` actor skills).
+    Minion,
+}
+
 /// The skill that the build calculates.
 #[derive(Clone)]
 pub(in super::super) struct MainSkill<'a> {
@@ -43,12 +54,17 @@ pub(in super::super) struct MainSkill<'a> {
     gem_keywords: BTreeSet<String>,
     /// Whether the skill is the `Melee` default attack, not a gem of the build.
     pub(super) is_default_attack: bool,
+    /// The actor that uses the skill.
+    pub(super) actor: SkillActor,
     /// False when the main skill's required weapon/shield is missing (`skillFlags.disable`).
     pub(super) enabled: bool,
     /// True for the off hand pass of a dual wielded attack (`OffHandAttack`).
     off_hand: bool,
     /// The active gem at its effective level.
     effect: GemEffect<'a>,
+    /// Level and quality of the gem itself, without item, socket, and support bonuses
+    /// (`srcInstance.level`, `srcInstance.quality`).
+    own_level_quality: (u32, u32),
     /// Support gems of the socket group that can link to the skill.
     supports: Vec<GemEffect<'a>>,
 }
@@ -106,6 +122,7 @@ fn build_active_skill<'a>(
         group: Some(group),
         gem_keywords: tags.iter().cloned().collect(),
         is_default_attack: false,
+        actor: SkillActor::Player,
         enabled: true,
         off_hand: false,
         effect: GemEffect {
@@ -118,6 +135,7 @@ fn build_active_skill<'a>(
             skill_stage_count: spec.skill_stage_count,
             skill_minion_item_set: spec.skill_minion_item_set,
         },
+        own_level_quality: (spec.level.unwrap_or(1), spec.quality.unwrap_or(0)),
         supports,
     };
     let cfg = main.config();
@@ -179,6 +197,7 @@ impl<'a> MainSkill<'a> {
             group: None,
             gem_keywords: BTreeSet::new(),
             is_default_attack: true,
+            actor: SkillActor::Player,
             enabled: true,
             off_hand: false,
             effect: GemEffect {
@@ -191,6 +210,7 @@ impl<'a> MainSkill<'a> {
                 skill_stage_count: None,
                 skill_minion_item_set: None,
             },
+            own_level_quality: (1, 0),
             supports,
         };
         main.level = main.effect.level_def();

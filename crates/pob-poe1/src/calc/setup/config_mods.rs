@@ -3,6 +3,7 @@
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
 use crate::calc::config::Config;
+use crate::calc::modlib;
 
 /// Config inputs that add modifiers instead of state (`ConfigOptions.lua` `apply`).
 pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
@@ -44,6 +45,7 @@ pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Confi
         }
     }
     add_skill_multipliers(db, config);
+    add_minion_config(db, config);
     if let Some(count) = config.input_number("witchhuntersPyreBurningDebuffs") {
         db.state.set_multiplier(
             "WitchhuntersPyreAdditionalBurningDebuff",
@@ -164,7 +166,7 @@ fn add_skill_multipliers(db: &mut ModDB<'_>, config: &Config) {
 
 fn add_spider_web(db: &mut ModDB<'_>, config: &Config) {
     if let Some(stacks) = config.number("aspectOfTheSpiderWebStacks") {
-        if let Some(m) = crate::calc::modlib::spider_web_stacks_mod(stacks) {
+        if let Some(m) = modlib::spider_web_stacks_mod(stacks) {
             db.add_mod(m);
         }
         if stacks > 0.0 {
@@ -177,6 +179,58 @@ pub(super) fn add_infinite_warcry_power(db: &mut ModDB<'_>) {
     if db.flag(&["WarcryInfinitePower"], &EvalConfig::default()) {
         db.add_mod(Mod::number("WarcryPower", ModType::Override, 999_999.0));
         db.state.set_multiplier("WarcryPower", 999_999.0);
+    }
+}
+
+/// Minion config inputs, added as `MinionModifier` lists
+/// (`ConfigOptions.lua:203-208, 452-456, 999-1016, 1039-1041`).
+fn add_minion_config(db: &mut ModDB<'_>, config: &Config) {
+    let combat = || ModTag::condition("Combat");
+    let mut inner: Vec<Mod> = Vec::new();
+    for (input, name) in [
+        ("minionsConditionFullLife", "Condition:FullLife"),
+        ("minionsConditionLowLife", "Condition:LowLife"),
+    ] {
+        if config.flag(input) {
+            inner.push(Mod::flag(name).with_source("Config"));
+        }
+    }
+    if config.flag("minionBuffOnslaught") {
+        inner.push(
+            Mod::flag("Condition:Onslaught")
+                .with_source("Config")
+                .with_tag(combat()),
+        );
+    }
+    for charge in ["Power", "Frenzy", "Endurance"] {
+        if !config.flag(&format!("minionsUse{charge}Charges")) {
+            continue;
+        }
+        inner.push(
+            Mod::flag(&format!("Use{charge}Charges"))
+                .with_source("Config")
+                .with_tag(combat()),
+        );
+        if let Some(count) = config.input_number(&format!("minionsOverride{charge}Charges")) {
+            inner.push(
+                Mod::number(&format!("{charge}Charges"), ModType::Override, count)
+                    .with_source("Config")
+                    .with_tag(combat()),
+            );
+        }
+    }
+    if config.flag("feedingFrenzyFeedingFrenzyActive") {
+        db.add_mod(Mod::flag("Condition:FeedingFrenzyActive").with_source("Config"));
+        for (name, mod_type) in [
+            ("Damage", ModType::More),
+            ("MovementSpeed", ModType::Inc),
+            ("Speed", ModType::Inc),
+        ] {
+            inner.push(Mod::number(name, mod_type, 10.0).with_source("Feeding Frenzy"));
+        }
+    }
+    for m in inner {
+        db.add_mod(modlib::minion_modifier(m, "Config"));
     }
 }
 

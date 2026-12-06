@@ -127,14 +127,7 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
     );
     seed_dual_wield(db);
     db.add_mod(
-        Mod::number("Damage", ModType::More, 200.0)
-            .with_source(SOURCE)
-            .with_keyword_flags(KeywordFlags::BLEED)
-            .with_tag(ModTag::ActorCondition {
-                actor: Some("enemy".to_owned()),
-                var: Some("Moving".to_owned()),
-                neg: false,
-            })
+        moving_enemy_bleed_damage()
             .with_tag(ModTag::not_condition("NoExtraBleedDamageToMovingEnemy")),
     );
     db.add_mod(
@@ -147,6 +140,18 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
             .with_source(SOURCE)
             .with_tag(ModTag::not_condition("PrideMaxEffect")),
     );
+}
+
+/// Bleeding deals more damage to a moving enemy (`CalcSetup.lua`, `CalcPerform.lua:1233`).
+pub(super) fn moving_enemy_bleed_damage() -> Mod {
+    Mod::number("Damage", ModType::More, 200.0)
+        .with_source(SOURCE)
+        .with_keyword_flags(KeywordFlags::BLEED)
+        .with_tag(ModTag::ActorCondition {
+            actor: Some("enemy".to_owned()),
+            var: Some("Moving".to_owned()),
+            neg: false,
+        })
 }
 
 fn seed_dual_wield(db: &mut ModDB<'_>) {
