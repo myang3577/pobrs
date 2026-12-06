@@ -112,14 +112,26 @@ fn item_trigger_forms_do_not_inherit_supports() {
         "Attacks with Fireball on Hit",
         "Cast Fireball when Hit",
         "Attack with Fireball when Hit",
+        "Attacks with Fireball when Hit",
         "Cast Fireball when your Skills or Minions Kill",
         "Attack with Fireball when you take a Critical Strike",
+        "Attacks with Fireball when you take a Critical Strike",
     ] {
         let m = super::support::single(line);
         assert_eq!(m.name, "ExtraSkill", "{line}");
         assert!(
-            matches!(m.value, ModValue::ListEntry(entry) if entry.get("noSupports") == Some(&ModValue::Bool(true))),
+            matches!(m.value, ModValue::ListEntry(entry)
+                if entry.get("noSupports") == Some(&ModValue::Bool(true))
+                    && matches!(entry.get("skillName"), Some(ModValue::Text(name)) if name == "fireball")),
             "{line}"
         );
     }
+}
+
+#[test]
+fn attack_modifiers_do_not_grant_triggered_skills() {
+    let mods =
+        pob_poe1::mod_parser::parse_mod("Attacks with this weapon inflict Hallowing Flame on Hit")
+            .mods;
+    assert!(mods.iter().all(|m| m.name != "ExtraSkill"));
 }

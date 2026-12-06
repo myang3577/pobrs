@@ -110,7 +110,7 @@ pub(super) fn dot_damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f
 }
 
 /// Enemy resistance from modifiers, such as Scorch (`ElementalResist`) and curses.
-pub(super) fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     let own = format!("{kind}Resist");
     if ELEMENTAL.contains(&kind) {
         env.enemy_db
@@ -118,6 +118,29 @@ pub(super) fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str
     } else {
         env.enemy_db.sum(ModType::Base, &[&own], cfg)
     }
+}
+
+/// Enemy resistance after overrides, player resistance substitution, and curses.
+pub(super) fn enemy_resistance(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+    let floor = env
+        .constants
+        .and_then(|c| c.misc_const("ResistFloor"))
+        .unwrap_or(RESIST_FLOOR);
+    let name = format!("{kind}Resist");
+    let fixed = env
+        .enemy_db
+        .override_val(&[&name], cfg)
+        .and_then(|v| v.as_number())
+        .or_else(|| {
+            env.db
+                .flag(
+                    &[&format!("Enemy{kind}ResistEqualToYours")],
+                    &EvalConfig::default(),
+                )
+                .then(|| env.db.get_stat(&name, &EvalConfig::default()))
+        });
+    env.enemy
+        .resist_with(kind, floor, fixed, enemy_resist_modifiers(env, cfg, kind))
 }
 
 /// Damage multiplier of the enemy defences for a hit of `average` damage of one type.
@@ -133,12 +156,7 @@ pub(super) fn multiplier(
             * env.enemy.damage_taken_mult
             * damage_taken(env, cfg, kind);
     }
-    let floor = env
-        .constants
-        .and_then(|bundle| bundle.misc_const("ResistFloor"))
-        .unwrap_or(RESIST_FLOOR);
-    let extra = enemy_resist_modifiers(env, cfg, kind);
-    let resist = env.enemy.resist_with(kind, floor, extra);
+    let resist = enemy_resistance(env, cfg, kind);
     let invert_chance = if ELEMENTAL.contains(&kind) {
         db.sum(
             ModType::Base,

@@ -205,6 +205,9 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
     ("all damage can ignite", all_damage_can_ignite),
     ("all damage with hits can ignite", all_damage_can_ignite),
     ("blind enemies on hit", blind_enemies_on_hit),
+    ("$% to maximum effect of shock", |c| {
+        vec![Mod::number("ShockMax", ModType::Base, num(c))]
+    }),
     ("#% increased blind effect", blind_effect),
     (
         "#% increased effect of blind from melee weapons",

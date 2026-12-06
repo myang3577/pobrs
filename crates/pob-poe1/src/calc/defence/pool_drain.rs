@@ -25,6 +25,7 @@ struct PoolState {
     guard_typed: [f64; 5],
     ward: f64,
     ward_active_chance: f64,
+    frost_shield: f64,
     es: f64,
     mana: f64,
     life: f64,
@@ -45,6 +46,7 @@ impl PoolState {
             guard_typed: spec.typed_guard,
             ward: spec.ward,
             ward_active_chance: if spec.ward > 0.0 { 1.0 } else { 0.0 },
+            frost_shield: spec.frost_shield_life,
             es: spec.es_cap,
             mana: spec.mana_unreserved,
             life: spec.life_recoverable,
@@ -339,6 +341,9 @@ fn reduce_pools_by_damage(
     let mut ctx = init_mom_es_remaining(spec, &state, damages);
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         if let Some(rem) = ctx.damages[i] {
+            let redirected = (rem * spec.frost_shield_mitigation / 100.0).min(state.frost_shield);
+            state.frost_shield = (state.frost_shield - redirected).floor();
+            let rem = rem - redirected;
             state.recoupable[i] += rem;
             drain_type_damage(i, kind, rem, spec, &mut state, &mut ctx);
         }
@@ -487,4 +492,29 @@ pub(super) fn number_of_hits_to_die(
 pub(super) fn pool_overkill(damages: [f64; 5], spec: &PoolSpec) -> f64 {
     let state = reduce_pools_by_damage(None, damages, spec);
     state.overkill - state.hit_pool_remaining
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::pools::build_pools;
+    use super::*;
+    use crate::calc::output::Poe1CalcOutput;
+    use crate::calc::setup::test_env::{empty_env, empty_inputs};
+
+    #[test]
+    fn frost_shield_is_shared_across_damage_types_and_hits()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (doc, tree, data) = empty_inputs()?;
+        let env = empty_env(&doc, &tree, &data)?;
+        let mut output = Poe1CalcOutput::default();
+        output.set("Life", 100.0);
+        output.set("FrostShieldLife", 50.0);
+        output.set("FrostShieldDamageMitigation", 50.0);
+        let (spec, pools) = build_pools(&env, &mut output);
+        assert_eq!(pools, [150.0; 5]);
+        let hits = number_of_hits_to_die([20.0, 0.0, 0.0, 0.0, 30.0], &spec, true);
+        assert_eq!(hits.num_hits, 3.0);
+        assert_eq!(hits.recoupable, [40.0, 0.0, 0.0, 0.0, 60.0]);
+        Ok(())
+    }
 }

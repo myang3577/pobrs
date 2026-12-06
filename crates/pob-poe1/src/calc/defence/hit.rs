@@ -23,7 +23,9 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         return;
     };
     let cfg = cfg();
-    let (evade, melee, projectile) = if flag(env, "CannotEvade") {
+    let (evade, melee, projectile) = if flag(env, "CannotEvade")
+        || env.enemy_db.flag(&["CannotBeEvaded"], &cfg)
+    {
         (0.0, 0.0, 0.0)
     } else if flag(env, "AlwaysEvade") {
         (100.0, 100.0, 100.0)
@@ -33,15 +35,20 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
             .constants
             .and_then(|c| c.misc_const("EvadeChanceCap"))
             .unwrap_or(EVADE_CHANCE_CAP);
-        let acc = round(accuracy);
-        let plain = 100.0 - (hit_chance(out.stat("Evasion"), acc) - flat);
+        let blind = blind_multiplier(env, &cfg);
+        let acc = round(
+            (accuracy + env.enemy_db.sum(ModType::Base, &["Accuracy"], &cfg))
+                * modifier(&env.enemy_db, &cfg, &["Accuracy"])
+                * blind,
+        );
+        let enemy_hit = modifier(&env.enemy_db, &cfg, &["HitChance"]);
+        let base = |evasion| 100.0 - (hit_chance(evasion, acc) - flat) * enemy_hit;
         let chance = |stat: &str, extra: &str| {
             let evasion = round(out.stat("Evasion") * modifier(&env.db, &cfg, &[stat])).max(0.0);
-            let base = 100.0 - (hit_chance(evasion, acc) - flat);
-            (base * modifier(&env.db, &cfg, &["EvadeChance", extra])).clamp(0.0, max)
+            (base(evasion) * modifier(&env.db, &cfg, &["EvadeChance", extra])).clamp(0.0, max)
         };
         (
-            plain,
+            base(out.stat("Evasion")),
             chance("MeleeEvasion", "MeleeEvadeChance"),
             chance("ProjectileEvasion", "ProjectileEvadeChance"),
         )
@@ -52,6 +59,19 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set_flag("noSplitEvade", !split);
     out.set("EvadeChance", if split { evade } else { melee });
     out.set("AverageEvadeChance", (melee + projectile) / 4.0);
+}
+
+fn blind_multiplier(env: &Env<'_>, cfg: &EvalConfig) -> f64 {
+    let db = &env.enemy_db;
+    if !db.flag(&["Blind"], cfg) || db.flag(&["CannotBeBlinded", "UnaffectedByBlind"], cfg) {
+        return 1.0;
+    }
+    let effect = 1.0 + db.sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], cfg) / 100.0;
+    let cap = env
+        .config
+        .input_number("overrideBuffBlinded")
+        .map_or(effect, |v| v / 100.0);
+    1.0 + (-20.0 * effect.min(cap)).floor() / 100.0
 }
 
 fn unlucky_roll(val: f64, worst_of: Option<f64>) -> f64 {
@@ -413,6 +433,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let (total_enemy_in, taken_hits, mut info) =
         compute_incoming_hits(env, out, &shift_table, cfg_evade);
     ehp_keys::record_stun(env, out);
+    ehp_keys::record_allies(env, out);
     let (spec, total_pools) = build_pools(env, out);
     for (i, pool) in total_pools.into_iter().enumerate() {
         info[i].total_hit_pool = pool;

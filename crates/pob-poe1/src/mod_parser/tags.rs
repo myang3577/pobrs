@@ -139,6 +139,7 @@ pub(super) static TAGS: &[F] = &[
     F::flag("while wielding a one handed weapon").tags(&[T::Cond("UsingOneHandedWeapon")]),
     F::flag("while wielding a two handed weapon").tags(&[T::Cond("UsingTwoHandedWeapon")]),
     F::flag("while using a flask").tags(&[T::Cond("UsingFlask")]),
+    F::flag("with channelling skills").tags(&[T::Skill(skill_type::CHANNEL)]),
     F::flag("while stationary").tags(&[T::Cond("Stationary")]),
     F::flag("while on low life").tags(&[T::Cond("LowLife")]),
     F::flag("when on low life").tags(&[T::Cond("LowLife")]),

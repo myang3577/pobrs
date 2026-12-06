@@ -62,7 +62,12 @@ fn first_skill(caps: &Captures) -> Option<&str> {
 fn no_supports_extra_skill(caps: &Captures) -> Vec<Mod> {
     // `Trigger Level N <Skill> on ...` accepts supports (`ModParser.lua:3404-3429`).
     first_skill(caps)
-        .filter(|name| !name.starts_with("level "))
+        .filter(|name| {
+            !name.starts_with("level ")
+                && !name.starts_with("with ")
+                && !name.starts_with("this weapon")
+                && !name.contains(" inflict ")
+        })
         .map_or_default(|name| vec![no_supports_skill_mod(name)])
 }
 
@@ -139,10 +144,10 @@ pub(in crate::mod_parser) static SUPPORT_SPECIALS: &[(&str, Build)] = &[
     ("attacks * on @", no_supports_extra_skill),
     ("cast * when hit", no_supports_extra_skill),
     ("casts * when hit", no_supports_extra_skill),
-    ("attack * when hit", no_supports_extra_skill),
-    ("attacks * when hit", no_supports_extra_skill),
     ("attack with * when hit", no_supports_extra_skill),
     ("attacks with * when hit", no_supports_extra_skill),
+    ("attack * when hit", no_supports_extra_skill),
+    ("attacks * when hit", no_supports_extra_skill),
     (
         "cast * when your skills or minions kill",
         no_supports_extra_skill,
@@ -152,19 +157,19 @@ pub(in crate::mod_parser) static SUPPORT_SPECIALS: &[(&str, Build)] = &[
         no_supports_extra_skill,
     ),
     (
-        "attack * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
-    (
-        "attacks * when you take a critical strike",
-        no_supports_extra_skill,
-    ),
-    (
         "attack with * when you take a critical strike",
         no_supports_extra_skill,
     ),
     (
         "attacks with * when you take a critical strike",
+        no_supports_extra_skill,
+    ),
+    (
+        "attack * when you take a critical strike",
+        no_supports_extra_skill,
+    ),
+    (
+        "attacks * when you take a critical strike",
         no_supports_extra_skill,
     ),
     ("trigger * on critical strike", no_supports_extra_skill),

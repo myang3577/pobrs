@@ -245,10 +245,10 @@ pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             (total.min(max) - 75.0).max(0.0),
         );
         out.set(&format!("{element}ResistMax"), max);
-        out.set(
-            &format!("Missing{element}Resist"),
-            (max - total.min(max)).max(0.0),
-        );
+        let missing = format!("Missing{element}Resist");
+        let value = (max - total.min(max)).max(0.0);
+        out.set(&missing, value);
+        env.db.state.set_stat(&missing, value);
         env.db.state.set_stat(
             &format!("{element}Resist"),
             out.stat(&format!("{element}Resist")),

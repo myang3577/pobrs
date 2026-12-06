@@ -60,6 +60,20 @@ fn charges_per_empty_slot(c: &Captures) -> Vec<Mod> {
 }
 
 pub(in crate::mod_parser) static FLASK_CHARGE_SPECIALS: &[(&str, Build)] = &[
+    (
+        "magic utility flasks applied to you have #% increased effect",
+        |c| {
+            vec![
+                Mod::number("MagicUtilityFlaskEffect", ModType::Inc, num(c)).with_tag(
+                    ModTag::ActorCondition {
+                        actor: Some("player".to_owned()),
+                        var: None,
+                        neg: false,
+                    },
+                ),
+            ]
+        },
+    ),
     ("flasks gain # charge every # seconds", flask_charges),
     ("flasks gain # charges every # seconds", flask_charges),
     ("flasks gain a charge every # seconds", flask_charge),

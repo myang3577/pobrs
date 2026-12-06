@@ -35,16 +35,7 @@ pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Confi
             db.add_mod(Mod::flag(flag).with_source("Config"));
         }
     }
-    for (input, multiplier, cap) in [
-        ("intensifyIntensity", "Multiplier:Intensity", f64::INFINITY),
-        ("OverloadedIntensity", "Multiplier:OverloadedIntensity", 3.0),
-    ] {
-        if let Some(count) = config.input_number(input) {
-            db.add_mod(
-                Mod::number(multiplier, ModType::Base, count.min(cap)).with_source("Config"),
-            );
-        }
-    }
+    add_skill_multipliers(db, config);
     if let Some(count) = config.input_number("witchhuntersPyreBurningDebuffs") {
         db.state.set_multiplier(
             "WitchhuntersPyreAdditionalBurningDebuff",
@@ -65,6 +56,34 @@ pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Confi
         }
     }
     add_spider_web(db, config);
+}
+
+fn add_skill_multipliers(db: &mut ModDB<'_>, config: &Config) {
+    for (input, multiplier, cap) in [
+        ("intensifyIntensity", "Multiplier:Intensity", f64::INFINITY),
+        ("OverloadedIntensity", "Multiplier:OverloadedIntensity", 3.0),
+        (
+            "configUnholyResonanceCount",
+            "Multiplier:UnholyResonanceCount",
+            50.0,
+        ),
+        (
+            "sigilOfPowerStages",
+            "Multiplier:SigilOfPowerStage",
+            f64::INFINITY,
+        ),
+    ] {
+        let count = if input == "sigilOfPowerStages" {
+            config.number(input)
+        } else {
+            config.input_number(input)
+        };
+        if let Some(count) = count {
+            db.add_mod(
+                Mod::number(multiplier, ModType::Base, count.clamp(0.0, cap)).with_source("Config"),
+            );
+        }
+    }
 }
 
 fn add_spider_web(db: &mut ModDB<'_>, config: &Config) {

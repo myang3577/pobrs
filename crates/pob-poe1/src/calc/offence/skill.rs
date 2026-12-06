@@ -9,8 +9,10 @@ use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 use super::super::buffs::gems::{self, GemEffect};
 use super::super::buffs::socket_quality;
 use super::super::modlib;
+use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::super::weapon::{self, WeaponData};
+use super::timing;
 use crate::mod_parser::spec::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
 
 /// Unarmed weapon data by class id (`data.unarmedWeaponData`): maximum physical damage.
@@ -49,6 +51,47 @@ pub(in super::super) struct MainSkill<'a> {
     effect: GemEffect<'a>,
     /// Support gems of the socket group that can link to the skill.
     supports: Vec<GemEffect<'a>>,
+}
+
+/// Frozen Sweep hits once per available Frozen Legion cooldown use.
+pub(super) fn frozen_sweep_timing(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let parent_id = match skill.skill.id.as_str() {
+        "FrozenSweep" => "FrozenLegion",
+        "FrozenSweepAltX" => "FrozenLegionAltX",
+        _ => return,
+    };
+    let Some(set) = gems::active_skill_set(env.doc) else {
+        return;
+    };
+    let Some((parent, _)) = set
+        .groups
+        .iter()
+        .filter(|group| group.slot == cfg.slot_name)
+        .flat_map(|group| MainSkill::resolve_group_all(env, group))
+        .find(|(candidate, _)| candidate.skill.id == parent_id)
+    else {
+        return;
+    };
+    let parent_db = parent.mod_db(env);
+    let parent_cfg = parent.config();
+    let Some(cooldown) = timing::raw_cooldown(&parent, &parent_db, &parent_cfg) else {
+        return;
+    };
+    let hit_time = timing::tick_round(cooldown);
+    out.set("Cooldown", hit_time);
+    out.set("HitTime", hit_time);
+    out.set("HitSpeed", 1.0 / hit_time);
+    if cfg.skill_part == Some(2) {
+        out.set(
+            "AverageBurstHits",
+            super::skill_misc::stored_cooldown_uses(&parent, &parent_db, &parent_cfg),
+        );
+    }
 }
 
 fn group_parts<'a>(
