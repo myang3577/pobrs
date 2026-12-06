@@ -1,0 +1,65 @@
+//! Structural comparison of two builds or two passive tree specs.
+//!
+//! The comparison is pure and deterministic: every list has a fixed order, and equal inputs give
+//! an empty diff.
+
+mod config_stats;
+mod items_skills;
+mod tree;
+mod types;
+
+use std::collections::BTreeMap;
+
+pub use config_stats::stat_delta;
+pub use tree::compare_tree_specs;
+pub use types::{
+    BuildDiff, ConfigInputDiff, DiffKind, GemDiff, ItemDiffSummary, ItemSlotDiff, MasteryChange,
+    SkillGroupDiff, StatDelta, TreeSpecDiff, WeaponSetDiff,
+};
+
+use crate::build_xml::{BuildDocument, TreeSpec};
+
+/// Returns the active tree spec: the 1-based `activeSpec` position, else the first spec.
+fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
+    usize::try_from(doc.active_spec)
+        .ok()
+        .and_then(|pos| pos.checked_sub(1))
+        .and_then(|index| doc.specs.get(index))
+        .or_else(|| doc.specs.first())
+}
+
+/// Compares the active sets of two builds and, when both are given, their numeric stats.
+///
+/// The result lists what `target` changes relative to `base`. A build without a tree spec
+/// compares as an empty spec. Builds of different games still compare, with
+/// [`BuildDiff::same_game`] set to `false`.
+#[must_use]
+pub fn compare_builds(
+    base: &BuildDocument,
+    target: &BuildDocument,
+    base_stats: Option<&BTreeMap<String, f64>>,
+    target_stats: Option<&BTreeMap<String, f64>>,
+) -> BuildDiff {
+    let empty = TreeSpec::default();
+    let tree = compare_tree_specs(
+        active_spec(base).unwrap_or(&empty),
+        active_spec(target).unwrap_or(&empty),
+    );
+    let stats = match (base_stats, target_stats) {
+        (Some(base), Some(target)) => config_stats::stat_deltas(base, target),
+        _ => Vec::new(),
+    };
+    BuildDiff {
+        same_game: base.game == target.game,
+        level_base: base.meta.level,
+        level_target: target.meta.level,
+        tree,
+        items: items_skills::item_slot_diffs(base, target),
+        skills: items_skills::skill_group_diffs(base, target),
+        config: config_stats::config_diffs(base, target),
+        stats,
+    }
+}
+
+#[cfg(test)]
+mod tests;

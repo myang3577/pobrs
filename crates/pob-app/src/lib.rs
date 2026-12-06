@@ -21,6 +21,11 @@ pub use import::{BuildSummary, import_build_input};
 pub use pob_core::breakdown::{
     BreakdownComponent, BreakdownEntry, BreakdownUnit, FullDpsSkillRow, StatBreakdown,
 };
+pub use pob_core::compare::{
+    BuildDiff, ConfigInputDiff, DiffKind, GemDiff, ItemDiffSummary, ItemSlotDiff, MasteryChange,
+    SkillGroupDiff, StatDelta as BuildStatDelta, TreeSpecDiff, WeaponSetDiff, compare_builds,
+    compare_tree_specs,
+};
 pub use pob_core::item_variant::VariantOption;
 pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
@@ -34,9 +39,9 @@ pub use state::{
     ActiveSkillOption, AltVariantControl, AnointRankEntry, AnointRankResult, AnointRankingBatch,
     AnointRankingSnapshot, AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick,
     GemUpdate, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankStat, ItemRollableMod,
-    MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot,
-    PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind, SkillGroupUpdate,
-    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
+    LoadoutSelection, MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry, NodePowerResult,
+    NodePowerSnapshot, PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind,
+    SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, TaggedModLine, UniqueItemOption, UniqueRankEntry, UniqueRankingResult,
     UniqueRankingSnapshot, VariantSlot, anoint_ranking_workers, gem_is_support, gem_part_count,
     group_active_skill_options, group_active_skills, is_jewel_text, item_controls_meta,

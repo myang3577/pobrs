@@ -1,0 +1,211 @@
+//! Tests for loadout switching and for tree spec and build comparison.
+
+use pob_core::Game;
+
+use crate::edit_tests::doc;
+use crate::tests::bundle;
+use crate::{AppError, AppState, DiffKind, LoadoutSelection, evaluate_build};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const GAMES: [Game; 2] = [Game::Poe1, Game::Poe2];
+
+/// A build with two of each set. The second spec allocates node 2 and has another class.
+fn loadout_xml(game: Game) -> String {
+    let (root, class, other_class) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder", 3),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress", 8),
+    };
+    format!(
+        r#"<{root}>
+  <Build level="30" className="{class}" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec classId="1" nodes="1"/>
+    <Spec classId="{other_class}" nodes="1,2"/>
+  </Tree>
+  <Skills activeSkillSet="1"><SkillSet id="1"/><SkillSet id="5"/></Skills>
+  <Items activeItemSet="1"><ItemSet id="1"/><ItemSet id="3"/></Items>
+  <Config activeConfigSet="1">
+    <ConfigSet id="1"/>
+    <ConfigSet id="2"><Input name="usePowerCharges" boolean="true"/></ConfigSet>
+  </Config>
+</{root}>"#
+    )
+}
+
+fn loaded_state(game: Game) -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut state = AppState::new();
+    state.load_bundle(bundle(game)?);
+    state.import_build(&loadout_xml(game))?;
+    Ok(state)
+}
+
+const ALL_SETS: LoadoutSelection = LoadoutSelection {
+    tree_spec: Some(2),
+    item_set: Some(3),
+    skill_set: Some(5),
+    config_set: Some(2),
+};
+
+fn active_ids(state: &AppState) -> Result<(u32, u32, u32, u32), AppError> {
+    let doc = doc(state)?;
+    Ok((
+        doc.active_spec,
+        doc.active_item_set,
+        doc.active_skill_set,
+        doc.active_config_set,
+    ))
+}
+
+#[test]
+fn switches_all_sets_in_one_undoable_edit() -> TestResult {
+    for game in GAMES {
+        let mut state = loaded_state(game)?;
+        let class = doc(&state)?.meta.class_name.clone();
+        let output = state.switch_loadout(ALL_SETS)?;
+        assert_eq!(output.map(|out| out.game), Some(game));
+        assert_eq!(active_ids(&state)?, (2, 3, 5, 2));
+        assert_ne!(
+            doc(&state)?.meta.class_name,
+            class,
+            "class follows the spec"
+        );
+        assert!(state.is_dirty());
+
+        state.undo()?;
+        assert_eq!(active_ids(&state)?, (1, 1, 1, 1));
+        assert_eq!(doc(&state)?.meta.class_name, class);
+        assert!(!state.can_undo(), "one switch is one undo entry");
+        assert!(!state.is_dirty());
+        state.redo()?;
+        assert_eq!(active_ids(&state)?, (2, 3, 5, 2));
+    }
+    Ok(())
+}
+
+#[test]
+fn rejects_an_unknown_set_without_partial_changes() -> TestResult {
+    let mut state = loaded_state(Game::Poe1)?;
+    let before = doc(&state)?.clone();
+    let invalid = [
+        LoadoutSelection {
+            tree_spec: Some(0),
+            ..ALL_SETS
+        },
+        LoadoutSelection {
+            tree_spec: Some(3),
+            ..ALL_SETS
+        },
+        LoadoutSelection {
+            item_set: Some(2),
+            ..ALL_SETS
+        },
+        LoadoutSelection {
+            skill_set: Some(2),
+            ..ALL_SETS
+        },
+        LoadoutSelection {
+            config_set: Some(3),
+            ..ALL_SETS
+        },
+    ];
+    for selection in invalid {
+        let result = state.switch_loadout(selection);
+        assert!(
+            matches!(result, Err(AppError::InvalidInput(_))),
+            "{selection:?}"
+        );
+        assert_eq!(doc(&state)?, &before);
+        assert!(!state.can_undo() && !state.is_dirty());
+    }
+    let result = AppState::new().switch_loadout(ALL_SETS);
+    assert!(matches!(result, Err(AppError::NoActiveBuild)));
+    Ok(())
+}
+
+#[test]
+fn unchanged_selection_records_no_edit() -> TestResult {
+    let mut state = loaded_state(Game::Poe2)?;
+    let current = LoadoutSelection {
+        tree_spec: Some(1),
+        item_set: Some(1),
+        skill_set: Some(1),
+        config_set: Some(1),
+    };
+    for selection in [LoadoutSelection::default(), current] {
+        let output = state.switch_loadout(selection)?;
+        assert!(output.is_some(), "the build is still calculated");
+        assert!(!state.can_undo() && !state.is_dirty());
+    }
+    let mut unloaded = AppState::new();
+    unloaded.import_build(&loadout_xml(Game::Poe1))?;
+    assert_eq!(unloaded.switch_loadout(current)?, None);
+    Ok(())
+}
+
+#[test]
+fn compares_tree_specs_of_the_active_build() -> TestResult {
+    for game in GAMES {
+        let state = loaded_state(game)?;
+        let diff = state.compare_tree_specs(1, 2)?;
+        assert_eq!(diff.added_nodes, [2]);
+        assert_eq!(diff.removed_nodes, [] as [u32; 0]);
+        assert_eq!(diff.shared_node_count, 1);
+        assert!(diff.class_changed);
+        assert!(state.compare_tree_specs(2, 2)?.is_empty());
+        for (base, target) in [(0, 1), (1, 3)] {
+            let result = state.compare_tree_specs(base, target);
+            assert!(matches!(result, Err(AppError::NotFound(_))));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn compares_the_active_build_with_another_document() -> TestResult {
+    for game in GAMES {
+        let state = loaded_state(game)?;
+        let mut target = doc(&state)?.clone();
+        target.active_spec = 2;
+        target.active_config_set = 2;
+        let base_eval = evaluate_build(doc(&state)?, &bundle(game)?)?;
+        let target_eval = evaluate_build(&target, &bundle(game)?)?;
+
+        let diff = state.compare_with_document(&target, Some(&target_eval))?;
+        assert!(diff.same_game);
+        assert_eq!(diff.tree.added_nodes, [2]);
+        let keys: Vec<_> = diff
+            .config
+            .iter()
+            .map(|row| (row.key.as_str(), row.kind))
+            .collect();
+        assert_eq!(keys, [("usePowerCharges", DiffKind::Added)]);
+        let strength = diff.stats.iter().find(|row| row.key == "Str");
+        let expected = target_eval.stat("Str").zip(base_eval.stat("Str"));
+        assert_eq!(
+            strength.map(|row| row.delta),
+            expected.map(|(after, before)| after - before)
+        );
+        assert!(strength.is_some_and(|row| row.delta != 0.0));
+
+        let structural = state.compare_with_document(&target, None)?;
+        assert_eq!(structural.stats, [] as [pob_core::compare::StatDelta; 0]);
+        assert_eq!(structural.tree, diff.tree);
+    }
+    Ok(())
+}
+
+#[test]
+fn rejects_comparing_builds_of_different_games() -> TestResult {
+    let state = loaded_state(Game::Poe1)?;
+    let other = loaded_state(Game::Poe2)?;
+    let other_doc = doc(&other)?;
+    let result = state.compare_with_document(other_doc, None);
+    assert!(matches!(result, Err(AppError::InvalidInput(_))));
+
+    let same_game = doc(&state)?.clone();
+    let other_eval = evaluate_build(other_doc, &bundle(Game::Poe2)?)?;
+    let result = state.compare_with_document(&same_game, Some(&other_eval));
+    assert!(matches!(result, Err(AppError::InvalidInput(_))));
+    Ok(())
+}

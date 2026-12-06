@@ -25,8 +25,6 @@ mod jewels_tests;
 mod new_build;
 mod passive;
 mod sets;
-#[cfg(test)]
-mod sets_tests;
 
 pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
 use gems::SupportRankingCache;
@@ -50,7 +48,7 @@ pub use passive::{
     node_power_workers, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
-pub use sets::{SetKind, set_display_title};
+pub use sets::{LoadoutSelection, SetKind, set_display_title};
 
 use crate::evaluate::active_spec;
 use crate::{

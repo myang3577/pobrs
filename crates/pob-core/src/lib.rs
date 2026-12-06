@@ -3,6 +3,7 @@
 pub mod breakdown;
 pub mod build_xml;
 pub mod codec;
+pub mod compare;
 pub mod item_variant;
 pub mod mod_db;
 pub mod tree_annotations;
