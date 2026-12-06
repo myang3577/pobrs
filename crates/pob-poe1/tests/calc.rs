@@ -35,6 +35,7 @@ mod calc {
         mod radius_effects;
         mod radius_jewels;
         mod timeless_jewels;
+        mod tree_annotations;
     }
     mod offence {
         mod config;

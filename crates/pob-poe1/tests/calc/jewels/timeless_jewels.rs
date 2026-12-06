@@ -37,7 +37,9 @@ fn legion_node(id: &str, lines: &[&str], stat: Option<(&str, u32)>) -> LegionNod
 }
 
 /// Game data with test Legion passives. Notable 15 is the only indexed node.
-fn timeless_data(dir: Option<&str>) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+pub(super) fn timeless_data(
+    dir: Option<&str>,
+) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     bundle.legion = LegionData {
         nodes: vec![
@@ -90,7 +92,7 @@ fn scenario(line: &'static str, nodes: &'static [u32]) -> Scenario<'static> {
     }
 }
 
-const LETHAL_PRIDE: &str = "Commanded leadership over 10005 warriors under Kaom";
+pub(super) const LETHAL_PRIDE: &str = "Commanded leadership over 10005 warriors under Kaom";
 
 fn base(line_nodes: &'static [u32]) -> Result<(f64, f64, f64), Box<dyn std::error::Error>> {
     let out = scenario("", line_nodes).run()?;

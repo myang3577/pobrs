@@ -197,9 +197,9 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
             .with_source(&source),
         );
     }
-    for text in jewel_lines(raw) {
-        if let Some(name) = text.trim().strip_prefix("Allocates ") {
-            env.allocates.push(name.trim().to_owned());
+    for text in enabled_lines(raw) {
+        if let Some(name) = allocated_name(&text) {
+            env.allocates.push(name.to_owned());
         } else if RadiusLine::parse(&text).is_none() {
             // Radius lines act on the nodes in the radius, see `calc::tree`.
             env.add_line(&text, &source);
@@ -207,8 +207,14 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
     }
 }
 
-/// Enabled modifier lines of a jewel, with rune scaling applied.
-pub(super) fn jewel_lines(raw: &RawItem) -> Vec<String> {
+/// Name of the notable or keystone that an `Allocates <name>` line allocates.
+pub(super) fn allocated_name(text: &str) -> Option<&str> {
+    text.trim().strip_prefix("Allocates ").map(str::trim)
+}
+
+/// Enabled modifier lines of an item, with rune scaling applied. Rune lines stay as the item
+/// lists them.
+pub(super) fn enabled_lines(raw: &RawItem) -> Vec<String> {
     let item = read_item(raw);
     let scaling = RuneScaling::new(&item, None);
     scaling
@@ -536,8 +542,8 @@ fn apply_mod_body(
 
 /// Reads one non-bonded line of an item. Local mods go to `locals`, others to the database.
 fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals, scale: f64) {
-    if let Some(name) = text.trim().strip_prefix("Allocates ") {
-        env.allocates.push(name.trim().to_owned());
+    if let Some(name) = allocated_name(text) {
+        env.allocates.push(name.to_owned());
         return;
     }
     apply_mod_body(env, ctx, text, text, locals, scale);

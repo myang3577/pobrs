@@ -1,5 +1,6 @@
 //! Passive tree allocation (`PassiveSpec.lua` upstream).
 
+mod annotations;
 mod geometry;
 mod radius;
 
@@ -10,6 +11,7 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
+pub use annotations::passive_tree_annotations;
 use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
 
@@ -222,15 +224,19 @@ fn attribute_line(spec: &TreeSpec, node: u32, line: &str) -> AttributeLine {
     })
 }
 
+/// The regular notable or keystone that an `Allocates <name>` line allocates.
+fn allocated_node<'a>(tree: &'a PassiveTreeData, name: &str) -> Option<&'a TreeNode> {
+    tree.nodes.iter().find(|n| {
+        n.name == name
+            && ((n.kind == NodeKind::Notable && n.ascendancy_name.is_none())
+                || n.kind == NodeKind::Keystone)
+    })
+}
+
 /// Adds the notables and keystones that items allocate by name.
 pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
     for name in std::mem::take(&mut env.allocates) {
-        let node = tree.nodes.iter().find(|n| {
-            n.name == name
-                && ((n.kind == NodeKind::Notable && n.ascendancy_name.is_none())
-                    || n.kind == NodeKind::Keystone)
-        });
-        let Some(node) = node else {
+        let Some(node) = allocated_node(tree, &name) else {
             env.warnings
                 .push(format!("allocated notable {name} is not in the tree"));
             continue;

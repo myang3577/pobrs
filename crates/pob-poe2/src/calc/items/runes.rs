@@ -7,14 +7,14 @@
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef, RuneSlotMods};
 
 use super::find_base;
 use super::rune_infer::{
     AugmentTypes, BONDED_PREFIX, SocketedEffects, add_values, augment_types, group_runes,
     infer_runes, line_parts,
 };
-use crate::item::{Item, LineFlag, ModLine, apply_range};
+use crate::item::{Item, LineFlag, ModLine, Rarity, apply_range};
 
 /// Tolerance for comparing the effect factor with one.
 const EPSILON: f64 = 1e-9;
@@ -26,33 +26,73 @@ pub(super) struct RuneScaling {
     rebuilt: Option<Vec<ModLine>>,
 }
 
-/// The type that `This item gains bonuses from Socketed Items as though it was a <type>` names.
-fn type_override(item: &Item) -> Option<String> {
-    const PREFIX: &str = "this item gains bonuses from socketed items as though it was ";
-    item.active_lines().into_iter().find_map(|line| {
-        let lower = line.text().to_lowercase();
-        let rest = lower.strip_prefix(PREFIX)?;
+/// Item types that the lines of an item add (`Item.lua:1279-1280`): the override of
+/// `This item gains bonuses from Socketed Items as though it was a <type>` and each type of
+/// `... from Socketed Soul Cores as though it was also a <type>`.
+fn item_types(base: &BaseItemDef, item: &Item) -> AugmentTypes {
+    const OVERRIDE: &str = "this item gains bonuses from socketed items as though it was ";
+    const SOUL_CORE: &str =
+        "this item gains bonuses from socketed soul cores as though it was also ";
+    // Upstream reads `a? ?(.+)`, so a leading `a` goes even when it starts the type.
+    let named = |rest: &str| {
         let rest = rest.strip_prefix('a').unwrap_or(rest);
-        Some(rest.strip_prefix(' ').unwrap_or(rest).to_owned())
-    })
+        rest.strip_prefix(' ').unwrap_or(rest).to_owned()
+    };
+    let mut type_override = None;
+    let mut soul_cores = Vec::new();
+    for line in item.active_lines() {
+        let lower = line.text().to_lowercase();
+        if let Some(rest) = lower.strip_prefix(OVERRIDE) {
+            type_override.get_or_insert_with(|| named(rest));
+        } else if let Some(rest) = lower.strip_prefix(SOUL_CORE) {
+            soul_cores.push(named(rest));
+        }
+    }
+    augment_types(base, type_override, soul_cores)
 }
 
-/// Returns the rune definitions that grant modifiers on this item's base type.
-/// Includes both the broad and specific slot types and any override on the item.
+/// The only augment kind that the sockets of an item take (`SocketedSoulCoresOnly` and
+/// `SocketedRunesOnly`). The soul core rule wins.
+fn only_kind(item: &Item) -> Option<&'static str> {
+    let lines: Vec<String> = item
+        .active_lines()
+        .iter()
+        .map(|line| line.text().to_lowercase())
+        .collect();
+    let has = |text: &str| lines.iter().any(|line| line.trim() == text);
+    if has("only soul cores can be socketed in this item") {
+        Some("SoulCore")
+    } else if has("only runes can be socketed in this item") {
+        Some("Rune")
+    } else {
+        None
+    }
+}
+
+/// Returns the runes and soul cores that the socket selector offers for an item
+/// (`GetValidRunesForItem`).
 ///
-/// This is only the slot rule of the calculation. It does not apply the other filters of upstream
-/// `GetValidRunesForItem` (`SocketedRunesOnly`, `SocketedSoulCoresOnly`,
-/// `canSocketInUniqueItems`, `canSocketInJewellery`, and `socketedSoulCoreTypes`), because
-/// [`RuneDef`] has no data for them. The list can thus contain runes that upstream does not offer.
+/// A rune fits when one of its slots matches the broad or specific type of the base, a type
+/// override, or a soul core type of the item. That slot must also allow the item: the augment
+/// kind of a runes-only or soul-cores-only item, `canSocketInUniqueItems` for a unique or relic
+/// item, and `canSocketInJewellery` for a ring, amulet, or belt.
 #[must_use]
 pub fn compatible_runes<'a>(item: &Item, data: &'a GameDataBundle) -> Vec<&'a RuneDef> {
     let Some(base) = find_base(data, item) else {
         return Vec::new();
     };
-    let types = augment_types(base, type_override(item));
+    let types = item_types(base, item);
+    let only = only_kind(item);
+    let unique = matches!(item.rarity, Rarity::Unique | Rarity::Relic);
+    let jewellery = matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
+    let allows = |slot: &RuneSlotMods| {
+        only.is_none_or(|kind| slot.kind == kind)
+            && (!unique || slot.can_socket_in_unique_items)
+            && (!jewellery || slot.can_socket_in_jewellery)
+    };
     data.runes
         .iter()
-        .filter(|rune| types.slots(rune).next().is_some())
+        .filter(|rune| types.slots(rune).any(allows))
         .collect()
 }
 
@@ -68,7 +108,7 @@ pub fn resolved_runes(item: &Item, data: &GameDataBundle) -> Vec<Option<String>>
     if sockets == 0 {
         return Vec::new();
     }
-    let types = find_base(data, item).map(|base| augment_types(base, type_override(item)));
+    let types = find_base(data, item).map(|base| item_types(base, item));
     let effects = SocketedEffects::of_item(item);
     let names = rune_names(item, data, types.as_ref(), &effects);
     let mut resolved: Vec<_> = names
@@ -211,7 +251,7 @@ impl RuneScaling {
         let rebuilt = matching
             .filter(|(_, data)| !data.runes.is_empty())
             .and_then(|(base, data)| {
-                let types = augment_types(base, type_override(item));
+                let types = item_types(base, item);
                 let names = rune_names(item, data, Some(&types), &effects);
                 let rebuild = !names.is_empty()
                     && (item.runes.is_empty()

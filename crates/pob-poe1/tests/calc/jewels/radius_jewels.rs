@@ -1,5 +1,6 @@
 //! Radius jewel effects on passive nodes (`CalcSetup.lua` `buildModListForNode`).
 
+use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
@@ -53,7 +54,7 @@ const NGAMAHU: u32 = 25;
 /// Node 22 belongs to an ascendancy.
 pub(super) const ASCENDANCY_NODE: u32 = 22;
 
-fn tree() -> Result<PassiveTreeData, serde_json::Error> {
+pub(super) fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let node = |&(id, kind, _, stats): &NodeDef| -> Value {
         json!({
             "id": id,
@@ -128,6 +129,16 @@ impl Scenario<'_> {
         &self,
         data: &GameDataBundle,
     ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+        Ok(calculate_build_with_constants(
+            &self.doc()?,
+            &tree()?,
+            data,
+            self.constants,
+        )?)
+    }
+
+    /// Returns the build document of the scenario.
+    pub(super) fn doc(&self) -> Result<BuildDocument, Box<dyn std::error::Error>> {
         let text = format!(
             "Rarity: RARE\nTest Jewel\nCobalt Jewel\nRadius: {}\n{}\nImplicits: 0\n{}",
             self.radius, self.header, self.lines
@@ -163,12 +174,7 @@ impl Scenario<'_> {
             skill: self.skill,
             ..Spec::default()
         };
-        Ok(calculate_build_with_constants(
-            &build_xml(&spec)?,
-            &tree()?,
-            data,
-            self.constants,
-        )?)
+        build_xml(&spec)
     }
 
     /// Returns `(Str, Dex)`.

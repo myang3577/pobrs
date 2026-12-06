@@ -4,11 +4,12 @@ use std::collections::HashMap;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::Mod;
+use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef, LegionStat};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::super::gear;
-use super::radius_geometry::TreeGeometry;
+use super::radius_geometry::{TreeGeometry, jewel_ring};
+use crate::calc::gear;
 use crate::item::ParseOptions;
 use crate::mod_parser::{parse_keystone, parse_stats_strings};
 
@@ -114,30 +115,38 @@ enum Change {
 
 /// Conquered passive nodes by node id.
 #[derive(Default)]
-pub(super) struct Conquests {
-    by_node: HashMap<u32, Conquest>,
+pub(in crate::calc::setup) struct Conquests {
+    /// Index into `jewels` of the jewel that conquers each node.
+    by_node: HashMap<u32, usize>,
+    /// Conquest and item name of each timeless jewel.
+    jewels: Vec<(Conquest, String)>,
 }
 
 impl Conquests {
     /// Finds the nodes in the radius of the timeless jewels in allocated sockets. A node in
     /// the radius of several jewels takes the last one.
-    pub(super) fn collect(
+    pub(in crate::calc::setup) fn collect(
         doc: &BuildDocument,
         spec: &TreeSpec,
         tree: &PassiveTreeData,
         options: &ParseOptions,
         ignore_jewel_limits: bool,
     ) -> Self {
-        let mut by_node = HashMap::new();
+        let mut conquests = Self::default();
         let mut geometry = None;
         for (socket, parsed) in gear::socketed_jewels(doc, spec, options, ignore_jewel_limits) {
-            let Some((conquest, label)) = Conquest::from_lines(&gear::active_item_lines(&parsed))
-                .zip(parsed.jewel_radius_label.as_deref())
-            else {
+            let lines = gear::active_item_lines(&parsed);
+            let ring = parsed
+                .jewel_radius_label
+                .as_deref()
+                .and_then(|label| jewel_ring(label, &lines));
+            let Some((conquest, ring)) = Conquest::from_lines(&lines).zip(ring) else {
                 continue;
             };
+            let index = conquests.jewels.len();
+            conquests.jewels.push((conquest, parsed.name));
             let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
-            for id in geometry.nodes_in_radius(tree, socket, label) {
+            for id in geometry.nodes_in_radius(tree, socket, ring) {
                 // Upstream skips ascendancy nodes, jewel sockets, and class starts
                 // (`PassiveSpec.lua:1194`). The tree model has no blighted or proxy nodes: the
                 // geometry already drops nodes without a group.
@@ -147,43 +156,59 @@ impl Conquests {
                 }) {
                     continue;
                 }
-                by_node.insert(id, conquest.clone());
+                conquests.by_node.insert(id, index);
             }
         }
-        Self { by_node }
+        conquests
+    }
+
+    /// Conquest and jewel name of the timeless jewel that conquers a node.
+    fn jewel_of(&self, id: u32) -> Option<&(Conquest, String)> {
+        self.jewels.get(*self.by_node.get(&id)?)
     }
 
     /// True when a timeless jewel in range conquers the node.
-    pub(super) fn is_conquered(&self, id: u32) -> bool {
+    pub(in crate::calc::setup) fn is_conquered(&self, id: u32) -> bool {
         self.by_node.contains_key(&id)
     }
 
-    pub(super) fn effective_name(&self, data: &GameDataBundle, node: &TreeNode) -> String {
-        self.by_node
-            .get(&node.id)
-            .and_then(|conquest| match change(conquest, data, node, false) {
+    pub(in crate::calc::setup) fn effective_name(
+        &self,
+        data: &GameDataBundle,
+        node: &TreeNode,
+    ) -> String {
+        self.jewel_of(node.id)
+            .and_then(|(conquest, _)| match change(conquest, data, node, false) {
                 Some(Change::Replace(name, _)) => Some(name),
                 _ => None,
             })
             .unwrap_or_else(|| node.name.clone())
     }
 
+    /// How a timeless jewel changes a node. Tattooed and attribute nodes change less.
+    fn node_change(
+        &self,
+        data: &GameDataBundle,
+        node: &TreeNode,
+        is_tattoo: bool,
+    ) -> Option<(Change, &str)> {
+        let (conquest, jewel) = self.jewel_of(node.id)?;
+        let attribute = is_tattoo || ATTRIBUTES.contains(&node.name.as_str());
+        Some((change(conquest, data, node, attribute)?, jewel))
+    }
+
     /// Changes the modifiers of one node when a timeless jewel conquers it. The node can be
     /// unallocated: radius jewels that read nodes in range also see the changed stats.
-    pub(super) fn apply_node(
+    pub(in crate::calc::setup) fn apply_node(
         &self,
         data: &GameDataBundle,
         node: &TreeNode,
         base: Vec<Mod>,
         is_tattoo: bool,
     ) -> Vec<Mod> {
-        let Some(conquest) = self.by_node.get(&node.id) else {
-            return base;
-        };
-        let attribute = is_tattoo || ATTRIBUTES.contains(&node.name.as_str());
-        match change(conquest, data, node, attribute) {
+        match self.node_change(data, node, is_tattoo) {
             None => base,
-            Some(Change::Replace(name, lines)) => {
+            Some((Change::Replace(name, lines), _)) => {
                 let source = format!("Tree:{name}");
                 if node.kind == NodeKind::Keystone
                     && let Some(result) = parse_keystone(&name)
@@ -192,13 +217,43 @@ impl Conquests {
                 }
                 parse_stats_strings(&lines, &source)
             }
-            Some(Change::Add(lines)) => {
+            Some((Change::Add(lines), _)) => {
                 let source = format!("Tree:{}", node.id);
                 let mut mods = base;
                 mods.extend(parse_stats_strings(&lines, &source));
                 mods
             }
         }
+    }
+
+    /// The changes of all conquered nodes, in node id order.
+    pub(super) fn annotations(
+        &self,
+        data: &GameDataBundle,
+        tree: &PassiveTreeData,
+        spec: &TreeSpec,
+    ) -> Vec<TimelessNodeAnnotation> {
+        let mut ids: Vec<u32> = self.by_node.keys().copied().collect();
+        ids.sort_unstable();
+        ids.into_iter()
+            .filter_map(|id| {
+                let node = tree.node(id)?;
+                let is_tattoo = spec.overrides.iter().any(|over| over.node_id == id);
+                let (change, jewel) = self.node_change(data, node, is_tattoo)?;
+                let (display_name, stats, replaced) = match change {
+                    Change::Replace(name, lines) => (name, lines, true),
+                    Change::Add(lines) => (node.name.clone(), lines, false),
+                };
+                Some(TimelessNodeAnnotation {
+                    node_id: id,
+                    original_name: node.name.clone(),
+                    display_name,
+                    stats,
+                    replaced,
+                    jewel_name: jewel.to_owned(),
+                })
+            })
+            .collect()
     }
 }
 

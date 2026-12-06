@@ -45,6 +45,13 @@ pub(super) fn fixed_radius_index(label: &str) -> Option<usize> {
         .position(|&name| name == label)
 }
 
+/// Inner and outer distance in tree units of the jewel radius at an index of [`RADII`], with the
+/// jewel distance multiplier applied.
+pub(super) fn ring(radius: usize) -> Option<(f64, f64)> {
+    let &(inner, outer) = RADII.get(radius)?;
+    Some((inner * DISTANCE_MULTIPLIER, outer * DISTANCE_MULTIPLIER))
+}
+
 /// Position of every node that belongs to a group of one tree.
 pub(super) struct TreeGeometry {
     at: HashMap<u32, (f64, f64)>,
@@ -85,11 +92,9 @@ impl TreeGeometry {
         socket: u32,
         radius: usize,
     ) -> HashSet<u32> {
-        let (Some(&(inner, outer)), Some(&(sx, sy))) = (RADII.get(radius), self.at.get(&socket))
-        else {
+        let (Some((inner, outer)), Some(&(sx, sy))) = (ring(radius), self.at.get(&socket)) else {
             return HashSet::new();
         };
-        let (inner, outer) = (inner * DISTANCE_MULTIPLIER, outer * DISTANCE_MULTIPLIER);
         let within = |&(x, y): &(f64, f64)| {
             let distance = (x - sx).hypot(y - sy);
             (inner..=outer).contains(&distance)

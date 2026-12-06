@@ -1,0 +1,109 @@
+//! Annotations of the active passive tree: instilled notables and jewel radii.
+
+use std::collections::BTreeSet;
+
+use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
+use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::PassiveTreeData;
+
+use super::geometry::ring;
+use super::radius::socketed_radii;
+use super::{active_spec, allocated_node, inactive_weapon_set_nodes};
+use crate::calc::items::{allocated_name, enabled_lines, slot_in_use};
+use crate::calc::setup::active_item_set;
+use crate::item::Item;
+
+/// Returns the annotations of the active passive tree of a `PoE` 2 build.
+///
+/// Anointed nodes come from the gear of the active weapon set and the jewels in active tree
+/// sockets, like in the calculation. Timeless jewel changes are not listed yet. A build without
+/// a tree spec has no annotations.
+#[must_use]
+pub fn passive_tree_annotations(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    _data: &GameDataBundle,
+) -> PassiveTreeAnnotations {
+    let Some(spec) = active_spec(doc) else {
+        return PassiveTreeAnnotations::default();
+    };
+    let skipped = inactive_weapon_set_nodes(doc, spec);
+    let active: BTreeSet<u32> = spec
+        .nodes
+        .iter()
+        .filter(|id| !skipped.contains(id))
+        .copied()
+        .collect();
+    PassiveTreeAnnotations {
+        anointed_nodes: anointed_nodes(doc, spec, tree, &active),
+        timeless_nodes: Vec::new(),
+        jewel_radii: jewel_radii(doc, spec, tree, &active),
+    }
+}
+
+fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
+    doc.items.iter().find(|item| item.id == id)
+}
+
+/// Nodes that `Allocates <name>` lines of the used items allocate, in item order.
+fn anointed_nodes(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    active: &BTreeSet<u32>,
+) -> Vec<AnointedNode> {
+    let gear = active_item_set(doc).into_iter().flat_map(|set| {
+        set.slots
+            .iter()
+            .filter(|slot| slot.item_id != 0 && slot_in_use(&slot.name, set.use_second_weapon_set))
+            .map(|slot| slot.item_id)
+    });
+    let jewels = spec
+        .sockets
+        .iter()
+        .filter(|(socket, _)| active.contains(socket))
+        .map(|(_, item_id)| *item_id);
+    let mut anointed = Vec::new();
+    for raw in gear.chain(jewels).filter_map(|id| find_item(doc, id)) {
+        let lines = enabled_lines(raw);
+        let nodes: Vec<_> = lines
+            .iter()
+            .filter_map(|text| allocated_node(tree, allocated_name(text)?))
+            .collect();
+        if nodes.is_empty() {
+            continue;
+        }
+        let source = Item::from_raw_item(raw).name;
+        anointed.extend(nodes.into_iter().map(|node| AnointedNode {
+            node_id: node.id,
+            name: node.name.clone(),
+            source: source.clone(),
+        }));
+    }
+    anointed
+}
+
+/// Radius rings of the jewels in active sockets, in socket order.
+fn jewel_radii(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    active: &BTreeSet<u32>,
+) -> Vec<JewelRadiusHighlight> {
+    socketed_radii(doc, spec, tree, active)
+        .into_iter()
+        .filter_map(|jewel| {
+            let (inner_radius, outer_radius) = ring(jewel.radius)?;
+            let mut affected_nodes: Vec<u32> = jewel.nodes.into_iter().collect();
+            affected_nodes.sort_unstable();
+            Some(JewelRadiusHighlight {
+                socket_id: jewel.socket,
+                item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?).name,
+                inner_radius,
+                outer_radius,
+                affected_nodes,
+            })
+        })
+        .collect()
+}

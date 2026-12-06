@@ -5,6 +5,7 @@ pub mod build_xml;
 pub mod codec;
 pub mod item_variant;
 pub mod mod_db;
+pub mod tree_annotations;
 
 use std::fmt;
 use std::str::FromStr;

@@ -5,15 +5,10 @@ mod config_mods;
 mod enemy_config;
 mod full_dps_store;
 mod items;
-mod radius;
-mod radius_funcs;
-mod radius_geometry;
-mod radius_resist;
-mod radius_tables;
+mod passive_tree;
 pub(super) mod slot_mods;
 #[cfg(test)]
 pub(super) mod test_env;
-mod timeless;
 mod weapon_conditions;
 
 pub(super) use items::socket_color_mods;
@@ -40,8 +35,8 @@ use crate::item::ParseOptions;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
 use items as setup_items;
-use radius::RadiusJewels;
-use timeless::Conquests;
+pub use passive_tree::passive_tree_annotations;
+use passive_tree::{Conquests, RadiusJewels};
 
 pub(super) use full_dps_store::FullDpsPlayerStore;
 
@@ -451,6 +446,25 @@ fn build_cached_player_db(
     cached
 }
 
+/// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
+/// jewels only in existing sockets.
+fn usable_items(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    options: &ParseOptions,
+    ignore_jewel_limits: bool,
+) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
+    let allow_ring3 = tree_allows_third_ring(tree, spec);
+    let entries = gear::equipped(doc, spec, options, ignore_jewel_limits)
+        .into_iter()
+        .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
+        .map(|(slot, raw)| gear::process(&slot, raw, data, options))
+        .collect();
+    gear::filter_abyssal(entries)
+}
+
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -477,13 +491,7 @@ pub(super) fn build_env<'a>(
         ..ParseOptions::default()
     };
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
-    let allow_ring3 = tree_allows_third_ring(tree, spec);
-    let mut item_entries: Vec<_> = gear::equipped(doc, spec, &options, ignore_jewel_limits)
-        .into_iter()
-        .filter(|(slot, _)| allow_ring3 || slot != "Ring 3")
-        .map(|(slot, raw)| gear::process(&slot, raw, data, &options))
-        .collect();
-    item_entries = gear::filter_abyssal(item_entries);
+    let mut item_entries = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
     let granted = cluster::granted_nodes(
         tree,
         &class.name,
