@@ -341,3 +341,21 @@ fn summoned_totem_regeneration_applies_to_you_and_your_totems() {
     let flags: Vec<KeywordFlags> = mods.iter().map(|m| m.keyword_flags).collect();
     assert_eq!(flags, [KeywordFlags::NONE, KeywordFlags::TOTEM]);
 }
+
+#[test]
+fn energy_shield_regeneration_while_a_rare_or_unique_enemy_is_nearby() {
+    let m = assert_mod(
+        "Regenerate 150 Energy Shield per second while a Rare or Unique Enemy is Nearby",
+        "EnergyShieldRegen",
+        ModType::Base,
+        150.0,
+    );
+    assert_eq!(
+        m.tags,
+        [ModTag::ActorCondition {
+            actor: Some("enemy".to_owned()),
+            var: Some("RareOrUnique".to_owned()),
+            neg: false,
+        }]
+    );
+}

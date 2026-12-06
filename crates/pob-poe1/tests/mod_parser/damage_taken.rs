@@ -90,3 +90,34 @@ fn two_damage_types_from_hits_taken_as_a_third() {
             .all(|m| m.value.as_number() == Some(100.0))
     );
 }
+
+#[test]
+fn certain_non_damaging_ailment_lines() {
+    let block = assert_mod(
+        "Scorch Enemies in Close Range when you Block",
+        "EnemyScorchChance",
+        Base,
+        100.0,
+    );
+    assert_eq!(block.tags, [] as [ModTag; 0]);
+    for (line, name, aura) in [
+        (
+            "Always Scorch while affected by Anger",
+            "EnemyScorchChance",
+            "AffectedByAnger",
+        ),
+        (
+            "Always inflict Brittle while affected by Hatred",
+            "EnemyBrittleChance",
+            "AffectedByHatred",
+        ),
+        (
+            "Always Sap while affected by Wrath",
+            "EnemySapChance",
+            "AffectedByWrath",
+        ),
+    ] {
+        let m = assert_mod(line, name, Base, 100.0);
+        assert_eq!(m.tags, [ModTag::condition(aura)]);
+    }
+}
