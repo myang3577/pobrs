@@ -1,6 +1,6 @@
 //! Base item and unique item lists for the item creator.
 
-use pob_data_gen::game_data::{BaseItemDef, UniqueItemDef};
+use pob_data_gen::game_data::{BaseItemDef, RuneDef, RuneSlotMods, UniqueItemDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -35,6 +35,28 @@ pub struct UniqueItemOption {
     pub default_slot: Option<String>,
     /// Item text that starts with `Rarity: UNIQUE`.
     pub raw: String,
+}
+
+/// Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuneSlotOption {
+    /// Item type the lines apply to, for example `weapon`, `armour`, `caster`, or `boots`.
+    pub slot: String,
+    /// Augment type: `Rune` or `SoulCore`.
+    pub kind: String,
+    /// Modifier lines granted in this slot.
+    pub lines: Vec<String>,
+    /// Modifier lines granted when bonded modifiers are active.
+    pub bonded: Vec<String>,
+}
+
+/// A `PoE` 2 rune or soul core that a user can socket into compatible gear.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuneOption {
+    /// Rune name, for example `Desert Rune`.
+    pub name: String,
+    /// Slot-specific modifier definitions.
+    pub slots: Vec<RuneSlotOption>,
 }
 
 /// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2.
@@ -85,6 +107,26 @@ impl UniqueItemOption {
     }
 }
 
+impl RuneSlotOption {
+    fn from_def(def: &RuneSlotMods) -> Self {
+        Self {
+            slot: def.slot.clone(),
+            kind: def.kind.clone(),
+            lines: def.lines.clone(),
+            bonded: def.bonded.clone(),
+        }
+    }
+}
+
+impl RuneOption {
+    fn from_def(def: &RuneDef) -> Self {
+        Self {
+            name: def.name.clone(),
+            slots: def.slots.iter().map(RuneSlotOption::from_def).collect(),
+        }
+    }
+}
+
 impl AppState {
     /// Lists the visible base items of a game, sorted by item type, required level, and name.
     /// The list is empty when no data of the game is loaded.
@@ -120,6 +162,22 @@ impl AppState {
             .map(UniqueItemOption::from_def)
             .collect();
         options.sort_by(|a, b| (&a.name, &a.base_name).cmp(&(&b.name, &b.base_name)));
+        options
+    }
+
+    /// Lists the `PoE` 2 runes and soul cores, sorted by name. Returns an empty list for `PoE` 1
+    /// or when `PoE` 2 game data is not loaded.
+    #[must_use]
+    pub fn list_runes(&self, game: Game) -> Vec<RuneOption> {
+        if game != Game::Poe2 {
+            return Vec::new();
+        }
+        let Some(bundle) = self.bundle(game) else {
+            return Vec::new();
+        };
+        let mut options: Vec<RuneOption> =
+            bundle.data.runes.iter().map(RuneOption::from_def).collect();
+        options.sort_by(|a, b| a.name.cmp(&b.name));
         options
     }
 }
@@ -219,6 +277,34 @@ mod tests {
             ]
         );
         assert_eq!(options[2].raw, "Rarity: UNIQUE\nHeadhunter\nLeather Belt");
+        Ok(())
+    }
+
+    #[test]
+    fn lists_poe2_runes_sorted_and_returns_empty_for_poe1_or_unloaded() -> TestResult {
+        let mut state = AppState::default();
+        assert_eq!(state.list_runes(Game::Poe2), []);
+        assert_eq!(state.list_runes(Game::Poe1), []);
+
+        let mut poe1 = bundle(Game::Poe1)?;
+        poe1.data.runes = serde_json::from_value(json!([
+            {"name": "Desert Rune", "slots": [{"slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
+        ]))?;
+        state.load_bundle(poe1);
+        assert_eq!(state.list_runes(Game::Poe1), []);
+
+        let mut poe2 = bundle(Game::Poe2)?;
+        poe2.data.runes = serde_json::from_value(json!([
+            {"name": "Iron Rune", "slots": [{"slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
+            {"name": "Desert Rune", "slots": [{"slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
+        ]))?;
+        state.load_bundle(poe2);
+        let runes = state.list_runes(Game::Poe2);
+        assert_eq!(
+            runes.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
+            ["Desert Rune", "Iron Rune"]
+        );
+        assert_eq!(runes[0].slots[0].bonded, ["+1% to Maximum Fire Resistance"]);
         Ok(())
     }
 }

@@ -1,11 +1,13 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+// Props carry readonly control metadata and rune catalogs.
 
+import type { Game, ItemControlsMeta, ItemView, RuneOption } from "../../backend/types";
 import { useRef, useState } from "react";
 import { CardLayout } from "./card/CardLayout";
-import type { ItemView } from "../../backend/types";
+import type { ItemControlHandlers } from "./ItemControls";
+import { ItemControls } from "./ItemControls";
 import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import { RawItemEditForm } from "./editor-tools/RawItemEditForm";
@@ -13,10 +15,16 @@ import { useItemDiffPreview } from "./pool/use-item-diff-preview";
 
 interface ItemEditorProps {
   readonly buildRevision: number;
+  readonly game: Game;
   readonly item: ItemView;
+  readonly controls?: ItemControlsMeta | undefined;
+  readonly runesCatalog?: readonly RuneOption[] | undefined;
+  readonly controlHandlers?: ItemControlHandlers | undefined;
   readonly onSave: (slot: string, rawText: string) => Promise<boolean>;
   readonly onPreview: PreviewEquipFn | undefined;
 }
+
+const NO_RUNES: readonly RuneOption[] = [];
 
 function previewTextOf(draft: string | undefined, unchanged: boolean): string | undefined {
   if (draft === undefined || unchanged) {
@@ -25,8 +33,17 @@ function previewTextOf(draft: string | undefined, unchanged: boolean): string | 
   return draft;
 }
 
-/** Raw item text of a slot. Edit shows a text field, live stat-diff badges, and Save. */
-function ItemEditor({ buildRevision, item, onSave, onPreview }: ItemEditorProps): JSX.Element {
+/** Raw item text and structured controls of an equipped slot, with live stat-diff badges. */
+function ItemEditor({
+  buildRevision,
+  game,
+  item,
+  controls,
+  runesCatalog = NO_RUNES,
+  controlHandlers,
+  onSave,
+  onPreview,
+}: ItemEditorProps): JSX.Element {
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -41,6 +58,15 @@ function ItemEditor({ buildRevision, item, onSave, onPreview }: ItemEditorProps)
     return (
       <CardLayout raw={item.raw}>
         <div className="item-editor">
+          {controls !== undefined && controlHandlers !== undefined && (
+            <ItemControls
+              game={game}
+              itemId={item.id}
+              controls={controls}
+              runesCatalog={runesCatalog}
+              handlers={controlHandlers}
+            />
+          )}
           <pre aria-label="Item text">{item.raw}</pre>
           <button
             type="button"

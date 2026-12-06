@@ -50,7 +50,7 @@ function addSetReachable(
 ): void {
   const allowed = new Set([...sets.mainOnly, ...sets.setNodes]);
   for (const id of linkedToStart(tree, allowed)) {
-    if (sets.setNodes.has(id)) {
+    if (sets.setNodes.has(id) || sets.mainOnly.has(id)) {
       keep.add(id);
     }
   }

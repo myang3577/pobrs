@@ -21,6 +21,7 @@ import { useGameList } from "../../tabs/use-game-list";
 
 const RING: ItemView = {
   active: true,
+  id: 1,
   raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
   slot: "Ring 1",
   title: "Doom Bite",
@@ -39,7 +40,15 @@ function editText(): HTMLTextAreaElement {
 }
 
 function openEditor(onSave = vi.fn<Save>().mockResolvedValue(true)): typeof onSave {
-  render(createElement(ItemEditor, { buildRevision: 0, item: RING, onPreview: undefined, onSave }));
+  render(
+    createElement(ItemEditor, {
+      buildRevision: 0,
+      game: "poe1",
+      item: RING,
+      onPreview: undefined,
+      onSave,
+    }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
   return onSave;
 }

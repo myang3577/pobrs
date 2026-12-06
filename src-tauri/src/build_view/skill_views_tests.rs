@@ -219,5 +219,67 @@ fn unloaded_data_falls_back_to_enabled_non_support_gem_names() -> TestResult {
     );
     assert_eq!(view.skills[0].active_skills, vec!["Cleave"]);
     assert!(view.skills[0].gems[2].is_support);
+    assert_eq!(view.skills[0].spirit_reserved_flat, None);
+    assert_eq!(view.skills[0].spirit_reserved_percent, None);
+    assert_eq!(view.skills[0].spirit_reservation_active, None);
+    Ok(())
+}
+
+#[test]
+fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevaluated() -> TestResult
+{
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
+         <Skill enabled=\"true\" label=\"Aura\"/>\
+         <Skill enabled=\"false\" label=\"Off\"/>\
+         </SkillSet></Skills></PathOfBuilding2>",
+    )?;
+
+    let unevaluated = build_view(
+        &doc,
+        None,
+        None,
+        None,
+        AllocationCounts::default(),
+        SessionView::default(),
+    );
+    assert_eq!(unevaluated.skills[0].spirit_reserved_flat, None);
+    assert_eq!(unevaluated.skills[0].spirit_reservation_active, None);
+
+    let output = pob_app::UnifiedCalcOutput {
+        game: Game::Poe2,
+        stats: std::collections::BTreeMap::new(),
+        flags: std::collections::BTreeMap::new(),
+        strings: std::collections::BTreeMap::new(),
+        warnings: Vec::new(),
+        group_spirit_reservations: Some(vec![
+            pob_app::GroupSpiritReservation {
+                group_index: 0,
+                flat: 30.0,
+                percent: 15.0,
+                active: true,
+            },
+            pob_app::GroupSpiritReservation {
+                group_index: 1,
+                flat: 0.0,
+                percent: 0.0,
+                active: false,
+            },
+        ]),
+    };
+    let evaluated = build_view(
+        &doc,
+        None,
+        None,
+        Some(output),
+        AllocationCounts::default(),
+        SessionView::default(),
+    );
+    assert_eq!(evaluated.skills[0].spirit_reserved_flat, Some(30.0));
+    assert_eq!(evaluated.skills[0].spirit_reserved_percent, Some(15.0));
+    assert_eq!(evaluated.skills[0].spirit_reservation_active, Some(true));
+    assert_eq!(evaluated.skills[1].spirit_reserved_flat, Some(0.0));
+    assert_eq!(evaluated.skills[1].spirit_reservation_active, Some(false));
     Ok(())
 }

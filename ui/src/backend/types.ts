@@ -105,6 +105,12 @@ interface SkillGroupView {
   /** Ordered display names of enabled active skills in `main_active_skill` index order. */
   readonly active_skills: readonly string[];
   readonly gems: readonly GemView[];
+  /** Flat Spirit reserved (`PoE` 2 only; `null` for `PoE` 1 or unevaluated builds). */
+  readonly spirit_reserved_flat: number | null;
+  /** Percent Spirit reserved (`PoE` 2 only; `null` for `PoE` 1 or unevaluated builds). */
+  readonly spirit_reserved_percent: number | null;
+  /** Whether this group reserves Spirit (`PoE` 2 only; `null` for `PoE` 1 or unevaluated). */
+  readonly spirit_reservation_active: boolean | null;
 }
 
 /** A base item that the item creator offers. `default_slot` is null for items without a slot. */
@@ -139,7 +145,50 @@ interface GemOption {
   readonly tags: readonly string[];
 }
 
+/** Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot. */
+interface RuneSlotOption {
+  readonly slot: string;
+  readonly kind: string;
+  readonly lines: readonly string[];
+  readonly bonded: readonly string[];
+}
+
+/** A `PoE` 2 rune or soul core available for socketing. */
+interface RuneOption {
+  readonly name: string;
+  readonly slots: readonly RuneSlotOption[];
+}
+
+/** A named item variant option with its 1-based saved selection ID. */
+interface VariantOption {
+  readonly id: number;
+  readonly label: string;
+}
+
+/** Effective roll of an active item modifier with a numeric range. */
+interface ItemRollableMod {
+  readonly line_id: number;
+  readonly text: string;
+  readonly range: number;
+  readonly uses_legacy_mod_range: boolean;
+  readonly range_from_value: boolean;
+}
+
+/** Variant, mod roll, and `PoE` 2 rune socket metadata for one build item. */
+interface ItemControlsMeta {
+  readonly variant_options: readonly VariantOption[];
+  readonly selected_variant: number | null;
+  readonly uses_variant_groups: boolean;
+  readonly has_alt_variants: boolean;
+  readonly has_base_variants: boolean;
+  readonly rollable_mods: readonly ItemRollableMod[];
+  readonly rune_sockets: number;
+  readonly runes: readonly (string | null)[];
+  readonly compatible_runes: readonly string[];
+}
+
 interface ItemView {
+  readonly id: number;
   readonly active: boolean;
   readonly raw: string;
   readonly slot: string;
@@ -157,6 +206,8 @@ interface BuildItemView {
   readonly used_in_sets: readonly number[];
   /** Whether the item is a jewel that can be socketed into a passive tree socket. */
   readonly is_jewel: boolean;
+  /** Variant, mod roll, and `PoE` 2 rune socket metadata for this item. */
+  readonly controls: ItemControlsMeta;
 }
 
 type ConfigKind = "bool" | "number" | "text";
@@ -441,13 +492,15 @@ interface IpcClient {
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   /** The unique items of the game, sorted by name. Empty when its data is not loaded. */
   listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
+  /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
+  listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
-  togglePassiveNode: (nodeId: number, weaponSet?: AllocMode) => Promise<BuildView>;
-  previewNodeToggle: (nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>;
+  togglePassiveNode: (nodeId: number, weaponSet: AllocMode) => Promise<BuildView>;
+  previewNodeToggle: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   /** Allocates all nodes in the active spec. Allocated nodes stay. */
-  allocatePassiveNodes: (nodeIds: readonly number[], weaponSet?: AllocMode) => Promise<BuildView>;
+  allocatePassiveNodes: (nodeIds: readonly number[], weaponSet: AllocMode) => Promise<BuildView>;
   /** Sets or clears the active mastery effect of an allocated mastery node. */
   setMasteryEffect: (nodeId: number, effectId: number | null) => Promise<BuildView>;
   /** Sockets a jewel item into an allocated jewel socket, or empties the socket with `null`. */
@@ -455,7 +508,7 @@ interface IpcClient {
   /** The combined stat change of allocating all nodes. The last ID is the target. */
   previewNodesAllocation: (
     nodeIds: readonly number[],
-    weaponSet?: AllocMode,
+    weaponSet: AllocMode,
   ) => Promise<NodeDiffPreview>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
@@ -487,6 +540,12 @@ interface IpcClient {
   updateItemById: (itemId: number, rawText: string) => Promise<BuildView>;
   /** Deletes a build item by ID, clearing any slot or jewel socket references. */
   deleteItem: (itemId: number) => Promise<BuildView>;
+  /** Sockets a `PoE` 2 rune into `socketIndex` of `itemId`, or clears the socket with `null`. */
+  setItemRune: (itemId: number, socketIndex: number, runeName: string | null) => Promise<BuildView>;
+  /** Sets the primary variant selection (1-based ID) of `itemId`. */
+  setItemVariant: (itemId: number, variant: number) => Promise<BuildView>;
+  /** Sets the roll value in `[0, 1]` for active rollable modifier `lineId` of `itemId`. */
+  setItemModRange: (itemId: number, lineId: number, value: number) => Promise<BuildView>;
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
@@ -553,7 +612,9 @@ export type {
   GameInfo,
   GemView,
   IpcClient,
+  ItemControlsMeta,
   ItemDiffPreview,
+  ItemRollableMod,
   ItemView,
   JewelItemView,
   MasteryEffectView,
@@ -563,6 +624,8 @@ export type {
   PickRequest,
   SetBuildHeaderInput,
   RestoreError,
+  RuneOption,
+  RuneSlotOption,
   SetCharacterChoicesInput,
   SetKind,
   SkillGroupView,
@@ -577,4 +640,5 @@ export type {
   UniqueItemOption,
   UpdateGemInput,
   UpdateSkillGroupInput,
+  VariantOption,
 };

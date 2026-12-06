@@ -163,3 +163,39 @@ Jade Flask
     );
     Ok(())
 }
+
+#[test]
+fn desktop_item_controls_expose_metadata_and_apply_variant_roll_and_rune_edits() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(
+        "<PathOfBuilding><Build level=\"55\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"7\" variant=\"1\">Rarity: UNIQUE\n\
+         Test Belt\nLeather Belt\nVariant: Fire\nVariant: Cold\nSelected Variant: 1\n\
+         Implicits: 0\n{variant:1}{range:0.5}+(20-40) to maximum Life\n\
+         {variant:2}{range:0.5}+(60-100) to maximum Life</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Belt\" itemId=\"7\"/></ItemSet></Items></PathOfBuilding>",
+    )?;
+
+    let initial = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(initial.items[0].id, 7);
+    assert_eq!(initial.all_items[0].controls.selected_variant, Some(1));
+    assert_eq!(initial.all_items[0].controls.rollable_mods.len(), 1);
+    assert_eq!(initial.all_items[0].controls.rollable_mods[0].line_id, 1);
+
+    let switched = state.set_item_variant(7, 2)?;
+    assert_eq!(switched.all_items[0].controls.selected_variant, Some(2));
+    assert_eq!(switched.all_items[0].controls.rollable_mods[0].line_id, 2);
+
+    let rolled = state.set_item_mod_range(7, 2, 1.0)?;
+    assert!((rolled.all_items[0].controls.rollable_mods[0].range - 1.0).abs() < 1e-6);
+    assert!(state.set_item_rune(7, 0, None).is_err());
+    assert_eq!(
+        state.list_runes(pob_core::Game::Poe1)?,
+        [] as [pob_app::RuneOption; 0]
+    );
+
+    let undone = state.undo_build()?;
+    assert!((undone.all_items[0].controls.rollable_mods[0].range - 0.5).abs() < 1e-6);
+    Ok(())
+}

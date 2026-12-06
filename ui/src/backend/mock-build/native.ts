@@ -10,6 +10,7 @@ import { mockBaseItems, mockUniques } from "./base-items";
 import { GAME_LABELS } from "../../game-labels";
 import type { MockHistory } from "../mock-saved";
 import { mockGems } from "./gems";
+import { mockRunes } from "./item-controls";
 import { recalculate } from "../mock-stats";
 import { savedBuild } from "../mock-saved";
 
@@ -20,6 +21,7 @@ type NativeMockCommands = Pick<
   | "importBuildFile"
   | "listBaseItems"
   | "listGems"
+  | "listRunes"
   | "listUniques"
   | "pickPath"
 >;
@@ -80,6 +82,7 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
     },
     listBaseItems: async (game: Game) => (context.loaded.has(game) ? mockBaseItems(game) : []),
     listGems: async (game: Game) => (context.loaded.has(game) ? mockGems(game) : []),
+    listRunes: async (game: Game) => (context.loaded.has(game) ? mockRunes(game) : []),
     listUniques: async (game: Game) => (context.loaded.has(game) ? mockUniques(game) : []),
     pickPath: async (request: PickRequest) => mockPickPath(request),
   };

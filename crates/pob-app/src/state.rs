@@ -26,12 +26,13 @@ mod sets;
 #[cfg(test)]
 mod sets_tests;
 
-pub use base_items::{BaseItemOption, UniqueItemOption};
+pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
 pub use gems::{
     GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate, gem_is_support, gem_part_count,
     group_active_skills,
 };
 use history::History;
+pub use items::{ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch};
 pub use jewels::is_jewel_text;
 pub use sets::{SetKind, set_display_title};
 

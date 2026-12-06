@@ -207,6 +207,9 @@ describe("gem and item editing", () => {
           main_active_skill: 1,
           slot: null,
           source: null,
+          spirit_reservation_active: null,
+          spirit_reserved_flat: null,
+          spirit_reserved_percent: null,
         },
       ],
     };

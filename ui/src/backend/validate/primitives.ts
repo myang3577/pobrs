@@ -73,6 +73,17 @@ function expectBoolean(obj: JsonObject, key: string, command: string): boolean {
   return val;
 }
 
+function expectNullableBoolean(obj: JsonObject, key: string, command: string): boolean | null {
+  const val = obj[key];
+  if (val === null || val === undefined) {
+    return null;
+  }
+  if (typeof val !== "boolean") {
+    throw invalidResponse(command, `expected '${key}' to be a boolean or null`);
+  }
+  return val;
+}
+
 function expectArray(obj: JsonObject, key: string, command: string): readonly unknown[] {
   const val = obj[key];
   if (!Array.isArray(val)) {
@@ -243,6 +254,7 @@ function parseSavedBuildNames(value: unknown, command: string): readonly string[
 export {
   expectArray,
   expectBoolean,
+  expectNullableBoolean,
   expectNullableNumber,
   expectNullableString,
   expectNumber,

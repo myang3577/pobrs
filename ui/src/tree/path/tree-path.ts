@@ -20,6 +20,7 @@ interface WeaponSetPathOptions {
 interface Graph {
   readonly adjacency: ReadonlyMap<number, readonly number[]>;
   readonly kinds: ReadonlyMap<number, TreeNodeKind>;
+  readonly staysMain: ReadonlySet<number>;
 }
 
 interface Search {
@@ -30,9 +31,12 @@ interface Search {
 
 /** Kinds that a path does not cross: a mastery is a leaf, and a class start has no points. */
 const BLOCKED_KINDS: ReadonlySet<TreeNodeKind> = new Set(["mastery", "start"]);
+/** Node kinds that always stay in the main tree in `PoE` 2 (`PassiveSpec.lua`). */
+const STAYS_MAIN_KINDS: ReadonlySet<TreeNodeKind> = new Set(["keystone", "socket", "start"]);
 
 const adjacencyCache = new WeakMap<Edges, ReadonlyMap<number, readonly number[]>>();
 const kindCache = new WeakMap<readonly TreeNodeView[], ReadonlyMap<number, TreeNodeKind>>();
+const staysMainCache = new WeakMap<readonly TreeNodeView[], ReadonlySet<number>>();
 
 /** Neighbors of each node. The cache lives as long as the edge list. */
 function adjacencyOf(edges: Edges): ReadonlyMap<number, readonly number[]> {
@@ -67,6 +71,17 @@ function kindsOf(nodes: readonly TreeNodeView[]): ReadonlyMap<number, TreeNodeKi
   return kinds;
 }
 
+function staysMainOf(nodes: readonly TreeNodeView[]): ReadonlySet<number> {
+  const cached = staysMainCache.get(nodes);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const mainOnly = nodes.filter((node) => node.ascendancy || STAYS_MAIN_KINDS.has(node.kind));
+  const staysMain = new Set(mainOnly.map((node) => node.id));
+  staysMainCache.set(nodes, staysMain);
+  return staysMain;
+}
+
 function setOf(sets: WeaponSetPathOptions | undefined, id: number): AllocMode {
   if (sets === undefined) {
     return 0;
@@ -86,6 +101,7 @@ function isCompatibleAnchor(
   allocated: ReadonlySet<number>,
   sets: WeaponSetPathOptions | undefined,
   id: number,
+  requireMain: boolean,
 ): boolean {
   if (!allocated.has(id) || graph.kinds.get(id) === "mastery") {
     return false;
@@ -94,7 +110,7 @@ function isCompatibleAnchor(
     return true;
   }
   const nodeSet = setOf(sets, id);
-  return nodeSet === 0 || nodeSet === sets.mode;
+  return nodeSet === 0 || (!requireMain && nodeSet === sets.mode);
 }
 
 function isCrossable(graph: Graph, allocated: ReadonlySet<number>, id: number): boolean {
@@ -169,8 +185,11 @@ function bestAnchor(
   allocated: ReadonlySet<number>,
   sets: WeaponSetPathOptions | undefined,
   neighbors: readonly number[],
+  requireMain: boolean,
 ): number | undefined {
-  const compatible = neighbors.filter((id) => isCompatibleAnchor(graph, allocated, sets, id));
+  const compatible = neighbors.filter((id) =>
+    isCompatibleAnchor(graph, allocated, sets, id, requireMain),
+  );
   return compatible.find((id) => setOf(sets, id) === 0) ?? compatible[0];
 }
 
@@ -193,9 +212,14 @@ function enqueueNeighbors(
   search: Search,
   current: number,
   neighbors: readonly number[],
+  requireMain: boolean,
 ): void {
   for (const id of neighbors) {
-    if (!search.seen.has(id) && isCrossable(graph, allocated, id)) {
+    if (
+      !search.seen.has(id) &&
+      isCrossable(graph, allocated, id) &&
+      (!requireMain || graph.staysMain.has(id))
+    ) {
       search.seen.add(id);
       search.parents.set(id, current);
       search.queue.push(id);
@@ -210,14 +234,16 @@ function searchPath(
   targetId: number,
   sets: WeaponSetPathOptions | undefined,
 ): readonly number[] | undefined {
+  const inSetMode = sets !== undefined && sets.mode > 0;
   const search: Search = { parents: new Map(), queue: [targetId], seen: new Set([targetId]) };
   for (const current of search.queue) {
+    const requireMain = inSetMode && graph.staysMain.has(current);
     const neighbors = graph.adjacency.get(current) ?? [];
-    const anchor = bestAnchor(graph, allocated, sets, neighbors);
+    const anchor = bestAnchor(graph, allocated, sets, neighbors, requireMain);
     if (anchor !== undefined) {
       return withPromotion(graph, allocated, sets, anchor, chainToTarget(search.parents, current));
     }
-    enqueueNeighbors(graph, allocated, search, current, neighbors);
+    enqueueNeighbors(graph, allocated, search, current, neighbors, requireMain);
   }
   return undefined;
 }
@@ -230,7 +256,7 @@ function masteryPath(
   sets: WeaponSetPathOptions | undefined,
 ): readonly number[] | undefined {
   const next = graph.adjacency.get(targetId) ?? [];
-  const anchor = bestAnchor(graph, allocated, sets, next);
+  const anchor = bestAnchor(graph, allocated, sets, next, false);
   if (anchor !== undefined) {
     return withPromotion(graph, allocated, sets, anchor, [targetId]);
   }
@@ -240,7 +266,8 @@ function masteryPath(
 /**
  * The nodes of the shortest path from a compatible allocated node to the target. In `Main` mode
  * (`mode === 0`), anchoring on a weapon-set branch prepends that branch so it is promoted back to
- * main. In `Set 1`/`Set 2` mode, paths anchor only on main nodes and nodes of the active set.
+ * main. In `Set 1`/`Set 2` mode, paths anchor only on main nodes and nodes of the active set, and
+ * main-only nodes (`keystone`, `socket`, `ascendancy`) must reach a main anchor on the main graph.
  *
  * The path is empty when the target is allocated, and `undefined` when no valid route exists.
  */
@@ -254,7 +281,11 @@ function shortestPathToAllocated(
   if (allocated.has(targetId)) {
     return [];
   }
-  const graph: Graph = { adjacency: adjacencyOf(edges), kinds: kindsOf(nodes) };
+  const graph: Graph = {
+    adjacency: adjacencyOf(edges),
+    kinds: kindsOf(nodes),
+    staysMain: staysMainOf(nodes),
+  };
   const kind = graph.kinds.get(targetId);
   if (allocated.size === 0 || kind === undefined || kind === "start") {
     return undefined;

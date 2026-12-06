@@ -6,6 +6,7 @@ use pob_core::Game;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
 
 use crate::{AppError, GameBundle};
@@ -23,6 +24,9 @@ pub struct UnifiedCalcOutput {
     pub strings: BTreeMap<String, String>,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
+    /// Per-group `PoE` 2 Spirit reservation in active skill set order. `None` for `PoE` 1.
+    #[serde(default)]
+    pub group_spirit_reservations: Option<Vec<GroupSpiritReservation>>,
 }
 
 impl UnifiedCalcOutput {
@@ -271,6 +275,7 @@ pub fn evaluate_build(
                 flags: out.flags,
                 strings: out.text,
                 warnings: Vec::new(),
+                group_spirit_reservations: None,
             })
         }
         Game::Poe2 => {
@@ -289,6 +294,7 @@ pub fn evaluate_build(
                 flags: result.output.flags,
                 strings: result.output.strings,
                 warnings: result.warnings,
+                group_spirit_reservations: Some(result.output.group_spirit_reservations),
             })
         }
     }

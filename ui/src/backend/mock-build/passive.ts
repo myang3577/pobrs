@@ -9,7 +9,7 @@ import { unallocateNodeWithSets } from "../mock-prune";
 
 interface PassiveEditContext {
   readonly tree?: TreeGraphView | undefined;
-  readonly weaponSet?: AllocMode | undefined;
+  readonly weaponSet: AllocMode;
 }
 
 function validateWeaponSet(game: BuildView["game"], weaponSet: AllocMode): void {
@@ -58,9 +58,9 @@ function applyWeaponSetOnAdd(
 function toggleNode(
   build: BuildView,
   nodeId: number,
-  context: { readonly tree: TreeGraphView; readonly weaponSet?: AllocMode | undefined },
+  context: { readonly tree: TreeGraphView; readonly weaponSet: AllocMode },
 ): BuildView {
-  const weaponSet = context.weaponSet ?? 0;
+  const { weaponSet } = context;
   validateWeaponSet(build.game, weaponSet);
   if (build.allocated_nodes.includes(nodeId)) {
     const allocated_nodes = unallocateNodeWithSets(build.allocated_nodes, nodeId, {
@@ -93,9 +93,9 @@ function toggleNode(
 function allocateNodes(
   build: BuildView,
   nodeIds: readonly number[],
-  context: PassiveEditContext = {},
+  context: PassiveEditContext,
 ): BuildView {
-  const weaponSet = context.weaponSet ?? 0;
+  const { weaponSet } = context;
   validateWeaponSet(build.game, weaponSet);
   const added = nodeIds.filter(
     (id, index) => !build.allocated_nodes.includes(id) && nodeIds.indexOf(id) === index,

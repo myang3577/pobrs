@@ -16,6 +16,7 @@ mod weapon_sets_tests;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_poe1::calc::ClusterSubgraphs;
 
 pub(super) use class_switch::{OldClassState, migrate_class_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
@@ -27,7 +28,7 @@ use weapon_sets::{
 
 use super::AppState;
 use super::edit::{active_spec_mut, not_found};
-use crate::evaluate::{active_spec, diff_outputs};
+use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec, diff_outputs};
 use crate::{AppError, NodeDiffPreview, evaluate_build};
 
 /// Result of toggling a single passive node in a cloned spec.
@@ -37,10 +38,13 @@ struct ToggledSpec {
     removed: Vec<u32>,
 }
 
-/// Nodes that root the allocated tree: the class start and the allocated start nodes.
-pub(super) fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
-    let class_start = spec
-        .class_id
+/// Nodes that root the allocated tree for `class_id` plus any allocated start nodes.
+pub(super) fn root_nodes_for(
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+    class_id: Option<u32>,
+) -> Vec<u32> {
+    let class_start = class_id
         .and_then(|id| tree.classes.iter().find(|class| class.id == id))
         .and_then(|class| class.start_node);
     let allocated_starts = spec.nodes.iter().copied().filter(|&id| {
@@ -51,14 +55,19 @@ pub(super) fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
     class_start.into_iter().chain(allocated_starts).collect()
 }
 
+/// Nodes that root the allocated tree: the class start and the allocated start nodes.
+pub(super) fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
+    root_nodes_for(tree, spec, spec.class_id)
+}
+
 /// Unallocates `node_id` and the nodes that were linked to a root only through it.
 ///
 /// Returns every removed node ID (`node_id` first, then orphaned nodes in sorted order).
 /// Nodes that were not linked to a root before stay as they are.
 fn unallocate_node(
-    doc: &BuildDocument,
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
+    subgraphs: Option<&ClusterSubgraphs>,
     node_id: u32,
 ) -> Result<Vec<u32>, AppError> {
     let roots = tree.map(|tree| (tree, root_nodes(tree, spec)));
@@ -70,10 +79,9 @@ fn unallocate_node(
             "the class start node cannot be unallocated".to_owned(),
         ));
     }
-    let subgraphs = tree.and_then(|tree| cluster_subgraphs_for(doc, tree));
     let linked_before = roots.as_ref().map(|(tree, roots)| {
         reachable_allocated_with(tree, roots, spec, |id| {
-            neighbors_with_clusters(tree, subgraphs.as_ref(), id)
+            neighbors_with_clusters(tree, subgraphs, id)
         })
     });
     spec.nodes.retain(|&id| id != node_id);
@@ -81,7 +89,7 @@ fn unallocate_node(
     let mut removed = vec![node_id];
     if let (Some((tree, roots)), Some(before)) = (&roots, linked_before) {
         let after = reachable_allocated_with(tree, roots, spec, |id| {
-            neighbors_with_clusters(tree, subgraphs.as_ref(), id)
+            neighbors_with_clusters(tree, subgraphs, id)
         });
         removed.extend(
             before
@@ -98,39 +106,37 @@ fn unallocate_node(
 
 /// Toggles one node. Returns whether it is allocated afterwards and any removed node IDs.
 fn toggle_spec_node(
-    doc: &BuildDocument,
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
+    subgraphs: Option<&ClusterSubgraphs>,
     node_id: u32,
     weapon_set: u32,
 ) -> Result<(bool, Vec<u32>), AppError> {
     if spec.nodes.contains(&node_id) {
-        let removed = unallocate_node(doc, spec, tree, node_id)?;
+        let removed = unallocate_node(spec, tree, subgraphs, node_id)?;
         return Ok((false, removed));
     }
     spec.nodes.push(node_id);
     if weapon_set == 0 {
         promote_branch(spec, tree, &[node_id]);
     } else {
-        assign_weapon_set(spec, tree, &[node_id], weapon_set);
+        assign_weapon_set(spec, tree, &[node_id], weapon_set)?;
     }
     Ok((true, Vec::new()))
 }
 
 /// Computes the active spec of `doc` after toggling a node.
 fn toggled_spec(
-    state: &AppState,
     doc: &BuildDocument,
+    tree: Option<&PassiveTreeData>,
+    subgraphs: Option<&ClusterSubgraphs>,
     node_id: u32,
     weapon_set: u32,
 ) -> Result<ToggledSpec, AppError> {
     let mut spec = active_spec(doc)
         .cloned()
         .ok_or_else(|| not_found("passive tree spec"))?;
-    let tree = state
-        .bundle(doc.game)
-        .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()));
-    let (allocated, removed) = toggle_spec_node(doc, &mut spec, tree, node_id, weapon_set)?;
+    let (allocated, removed) = toggle_spec_node(&mut spec, tree, subgraphs, node_id, weapon_set)?;
     Ok(ToggledSpec {
         spec,
         allocated,
@@ -144,7 +150,7 @@ fn apply_nodes_allocation(
     tree: Option<&PassiveTreeData>,
     node_ids: &[u32],
     weapon_set: u32,
-) {
+) -> Result<(), AppError> {
     let mut new_ids = Vec::new();
     for &id in node_ids {
         if !spec.nodes.contains(&id) {
@@ -155,8 +161,9 @@ fn apply_nodes_allocation(
     if weapon_set == 0 {
         promote_branch(spec, tree, node_ids);
     } else {
-        assign_weapon_set(spec, tree, &new_ids, weapon_set);
+        assign_weapon_set(spec, tree, &new_ids, weapon_set)?;
     }
+    Ok(())
 }
 
 pub(super) fn spec_tree<'a>(
@@ -211,6 +218,19 @@ fn apply_mastery_effect(spec: &mut TreeSpec, node_id: u32, effect_id: Option<u32
     }
 }
 
+fn preview_bundle_and_tree(
+    state: &AppState,
+    weapon_set: u32,
+) -> Result<(&BuildDocument, &crate::GameBundle, &PassiveTreeData), AppError> {
+    let doc = state.active_build_ref()?;
+    validate_weapon_set(doc.game, weapon_set)?;
+    let bundle = state
+        .bundle(doc.game)
+        .ok_or(AppError::BundleNotLoaded(doc.game))?;
+    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+    Ok((doc, bundle, bundle.tree_for_version(spec_version)))
+}
+
 impl AppState {
     /// Allocates a passive node of the active spec, or unallocates it. Returns the new state.
     ///
@@ -226,8 +246,14 @@ impl AppState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             validate_weapon_set(doc.game, weapon_set)?;
-            validate_node_target(state, doc, node_id)?;
-            let toggled = toggled_spec(state, doc, node_id, weapon_set)?;
+            let tree = spec_tree(state, doc);
+            let needs_clusters = node_id >= CLUSTER_NODE_ID_MIN
+                || active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
+            let subgraphs = needs_clusters
+                .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
+                .flatten();
+            validate_node_target(tree, subgraphs.as_ref(), node_id)?;
+            let toggled = toggled_spec(doc, tree, subgraphs.as_ref(), node_id, weapon_set)?;
             *active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))? = toggled.spec;
             Ok(toggled.allocated)
@@ -245,14 +271,15 @@ impl AppState {
         node_id: u32,
         weapon_set: u32,
     ) -> Result<NodeDiffPreview, AppError> {
-        let doc = self.active_build_ref()?;
-        validate_weapon_set(doc.game, weapon_set)?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        validate_node_target(self, doc, node_id)?;
+        let (doc, bundle, tree) = preview_bundle_and_tree(self, weapon_set)?;
+        let needs_clusters = node_id >= CLUSTER_NODE_ID_MIN
+            || active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
+        let subgraphs = needs_clusters
+            .then(|| cluster_subgraphs_for(doc, tree))
+            .flatten();
+        validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
         let before = evaluate_build(doc, bundle)?;
-        let toggled = toggled_spec(self, doc, node_id, weapon_set)?;
+        let toggled = toggled_spec(doc, Some(tree), subgraphs.as_ref(), node_id, weapon_set)?;
         let mut preview_doc = doc.clone();
         *active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))? =
             toggled.spec;
@@ -283,21 +310,20 @@ impl AppState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             validate_weapon_set(doc.game, weapon_set)?;
+            let tree = spec_tree(state, doc);
+            let needs_clusters = node_ids.iter().any(|&id| id >= CLUSTER_NODE_ID_MIN);
+            let subgraphs = needs_clusters
+                .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
+                .flatten();
             for &id in node_ids {
-                validate_node_target(state, doc, id)?;
+                validate_node_target(tree, subgraphs.as_ref(), id)?;
             }
-            let game = doc.game;
-            let spec_version = active_spec(doc)
-                .and_then(|spec| spec.tree_version.as_deref())
-                .map(str::to_owned);
-            let bundle = match game {
-                pob_core::Game::Poe1 => state.poe1_bundle.as_ref(),
-                pob_core::Game::Poe2 => state.poe2_bundle.as_ref(),
-            };
-            let tree = bundle.map(|b| b.tree_for_version(spec_version.as_deref()));
-            let (doc_mut, _) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
-            let spec = active_spec_mut(doc_mut).ok_or_else(|| not_found("passive tree spec"))?;
-            apply_nodes_allocation(spec, tree, node_ids, weapon_set);
+            let mut spec = active_spec(doc)
+                .cloned()
+                .ok_or_else(|| not_found("passive tree spec"))?;
+            apply_nodes_allocation(&mut spec, tree, node_ids, weapon_set)?;
+            *active_spec_mut(state.active_build_mut()?)
+                .ok_or_else(|| not_found("passive tree spec"))? = spec;
             Ok(())
         })
     }
@@ -319,21 +345,19 @@ impl AppState {
         let target = *node_ids
             .last()
             .ok_or_else(|| AppError::InvalidInput("node list is empty".to_owned()))?;
-        let doc = self.active_build_ref()?;
-        validate_weapon_set(doc.game, weapon_set)?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        let (doc, bundle, tree) = preview_bundle_and_tree(self, weapon_set)?;
+        let needs_clusters = node_ids.iter().any(|&id| id >= CLUSTER_NODE_ID_MIN);
+        let subgraphs = needs_clusters
+            .then(|| cluster_subgraphs_for(doc, tree))
+            .flatten();
         for &id in node_ids {
-            validate_node_target(self, doc, id)?;
+            validate_node_target(Some(tree), subgraphs.as_ref(), id)?;
         }
-        let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-        let tree = bundle.tree_for_version(spec_version);
         let before = evaluate_build(doc, bundle)?;
         let mut preview_doc = doc.clone();
         let spec =
             active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
-        apply_nodes_allocation(spec, Some(tree), node_ids, weapon_set);
+        apply_nodes_allocation(spec, Some(tree), node_ids, weapon_set)?;
         let after = evaluate_build(&preview_doc, bundle)?;
         Ok(diff_outputs(target, true, Vec::new(), &before, &after))
     }

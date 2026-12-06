@@ -25,6 +25,9 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
     main_active_skill: 1,
     slot,
     source: null,
+    spirit_reservation_active: null,
+    spirit_reserved_flat: null,
+    spirit_reserved_percent: null,
   };
 }
 

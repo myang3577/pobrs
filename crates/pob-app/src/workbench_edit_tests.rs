@@ -401,6 +401,7 @@ fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
         flags: BTreeMap::new(),
         strings: BTreeMap::new(),
         warnings: Vec::new(),
+        group_spirit_reservations: None,
     };
     let mut after = UnifiedCalcOutput {
         game: Game::Poe1,
@@ -408,6 +409,7 @@ fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
         flags: BTreeMap::new(),
         strings: BTreeMap::new(),
         warnings: Vec::new(),
+        group_spirit_reservations: None,
     };
     let diff = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
     assert!(diff.deltas.iter().any(|d| d.stat == "Life"));

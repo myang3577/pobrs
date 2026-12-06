@@ -26,11 +26,11 @@ import { errorMessage } from "../backend/ipc";
 interface BuildEdits {
   readonly handleAllocateNodes: (
     nodeIds: readonly number[],
-    weaponSet?: AllocMode,
+    weaponSet: AllocMode,
   ) => Promise<boolean>;
   readonly handlePreviewNodes: (
     nodeIds: readonly number[],
-    weaponSet?: AllocMode,
+    weaponSet: AllocMode,
   ) => Promise<NodeDiffPreview>;
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
@@ -47,7 +47,7 @@ interface BuildEdits {
   readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
-  readonly handlePreviewNode: (nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>;
+  readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   readonly handlePreviewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
@@ -75,7 +75,18 @@ interface BuildEdits {
     groupIndex: number,
     imbuedSupport: string | null,
   ) => Promise<boolean>;
-  readonly handleToggleNode: (nodeId: number, weaponSet?: AllocMode) => Promise<boolean>;
+  readonly handleSetItemModRange: (
+    itemId: number,
+    lineId: number,
+    value: number,
+  ) => Promise<boolean>;
+  readonly handleSetItemRune: (
+    itemId: number,
+    socketIndex: number,
+    runeName: string | null,
+  ) => Promise<boolean>;
+  readonly handleSetItemVariant: (itemId: number, variant: number) => Promise<boolean>;
+  readonly handleToggleNode: (nodeId: number, weaponSet: AllocMode) => Promise<boolean>;
   readonly handleToggleFlask: (slot: string) => Promise<boolean>;
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
@@ -190,8 +201,6 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
   return { edit, exportBuild, exported: currentExport(entry, build) };
 }
 
-const MAIN_WEAPON_SET: AllocMode = 0;
-
 /** Runs the edit commands of the backend and shows their result or error. */
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client } = context;
@@ -205,7 +214,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
       handleAddSkillGroup: async (label, slot) =>
         edit(async () => client.addSkillGroup(label, slot)),
-      handleAllocateNodes: async (nodeIds, weaponSet = MAIN_WEAPON_SET) =>
+      handleAllocateNodes: async (nodeIds, weaponSet) =>
         edit(async () => client.allocatePassiveNodes(nodeIds, weaponSet)),
       handleCreateSet: async (kind, title, activate) =>
         edit(async () => client.createSet(kind, title, activate)),
@@ -216,9 +225,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.equipCustomItem(slot, rawText)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
-      handlePreviewNode: async (nodeId, weaponSet = MAIN_WEAPON_SET) =>
-        client.previewNodeToggle(nodeId, weaponSet),
-      handlePreviewNodes: async (nodeIds, weaponSet = MAIN_WEAPON_SET) =>
+      handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
+      handlePreviewNodes: async (nodeIds, weaponSet) =>
         client.previewNodesAllocation(nodeIds, weaponSet),
       handlePreviewUpdateItemText: async (slot, rawText) =>
         client.previewUpdateItemText(slot, rawText),
@@ -245,6 +253,12 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setGemSkillPart(groupIndex, gemIndex, skillPart)),
       handleSetImbuedSupport: async (groupIndex, imbuedSupport) =>
         edit(async () => client.setImbuedSupport(groupIndex, imbuedSupport)),
+      handleSetItemModRange: async (itemId, lineId, value) =>
+        edit(async () => client.setItemModRange(itemId, lineId, value)),
+      handleSetItemRune: async (itemId, socketIndex, runeName) =>
+        edit(async () => client.setItemRune(itemId, socketIndex, runeName)),
+      handleSetItemVariant: async (itemId, variant) =>
+        edit(async () => client.setItemVariant(itemId, variant)),
       handleSetMainSocketGroup: async (mainSocketGroup) =>
         edit(async () => client.setMainSocketGroup(mainSocketGroup)),
       handleSetMasteryEffect: async (nodeId, effectId) =>
@@ -259,7 +273,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.toggleGem(groupIndex, gemIndex)),
       handleToggleGroup: async (groupIndex) =>
         edit(async () => client.toggleSkillGroup(groupIndex)),
-      handleToggleNode: async (nodeId, weaponSet = MAIN_WEAPON_SET) =>
+      handleToggleNode: async (nodeId, weaponSet) =>
         edit(async () => client.togglePassiveNode(nodeId, weaponSet)),
       handleUndo: async () => edit(async () => client.undoBuild()),
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
