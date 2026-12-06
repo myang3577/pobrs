@@ -4,16 +4,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Game, ItemView } from "../../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import type { ItemView } from "../../../backend/types";
+import type { Mock } from "vitest";
 import { PaperDoll } from "./PaperDoll";
 
 function item(slot: string, rarity: string, title: string): ItemView {
   return { active: true, raw: `Rarity: ${rarity}\n${title}\nSteel Ring`, slot, title };
 }
 
-const ITEMS: readonly ItemView[] = [
+const POE1_ITEMS: readonly ItemView[] = [
   item("Weapon 1", "UNIQUE", "Death's Hand"),
   item("Helmet", "RARE", "Doom Crown"),
   item("Ring 1", "MAGIC", "Sapphire Ring of the Whale"),
@@ -23,20 +24,38 @@ const ITEMS: readonly ItemView[] = [
   item("Weapon 1 Swap", "RARE", "Swap Axe"),
 ];
 
-function renderDoll(
-  selected: ItemView | undefined,
-  useSecondWeaponSet: boolean,
-): (slot: string) => void {
+const POE2_ITEMS: readonly ItemView[] = [
+  item("Weapon 1", "UNIQUE", "Quarterstaff"),
+  item("Ring 3", "RARE", "Third Band"),
+  item("Flask 1", "MAGIC", "Ultimate Life Flask"),
+  item("Charm 1", "MAGIC", "Thawing Charm"),
+  item("Weapon 2 Swap", "RARE", "Swap Focus"),
+];
+
+function renderDoll(options: {
+  readonly game?: Game;
+  readonly items?: readonly ItemView[];
+  readonly selected?: ItemView | undefined;
+  readonly useSecondWeaponSet?: boolean;
+}): Mock<(slot: string) => void> {
   const onSelect = vi.fn<(slot: string) => void>();
   render(
     <PaperDoll
-      items={ITEMS}
-      selected={selected}
-      useSecondWeaponSet={useSecondWeaponSet}
+      game={options.game ?? "poe1"}
+      items={options.items ?? POE1_ITEMS}
+      selected={options.selected}
+      useSecondWeaponSet={options.useSecondWeaponSet ?? false}
       onSelect={onSelect}
     />,
   );
   return onSelect;
+}
+
+function buttonLabelsIn(groupName: string): readonly string[] {
+  const group = screen.getByRole("group", { name: groupName });
+  return within(group)
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label") ?? "");
 }
 
 describe(PaperDoll, () => {
@@ -46,33 +65,51 @@ describe(PaperDoll, () => {
     [/^Ring 1: /u, "item-card-magic"],
     [/^Boots: /u, "item-card-normal"],
   ] as const)("colors the slot %s by item rarity", (name, className) => {
-    renderDoll(undefined, false);
+    renderDoll({});
     expect(screen.getByRole("button", { name }).className).toContain(className);
   });
 
-  it("shows empty core slots as dashed buttons", () => {
-    renderDoll(undefined, false);
+  it("renders PoE 1 with 5 flasks, no charms, no Ring 3, and other slots", () => {
+    renderDoll({ game: "poe1" });
     const grid = screen.getByRole("group", { name: "Equipment" });
-    for (const slot of ["Amulet", "Weapon 2", "Ring 2", "Body Armour", "Gloves", "Belt"]) {
-      expect(within(grid).getByText(slot).parentElement?.className).toContain("doll-slot-empty");
-    }
+    expect(within(grid).queryByText("Ring 3")).toBeNull();
+    expect(within(grid).queryByText("Charm 1")).toBeNull();
+    expect(buttonLabelsIn("Flasks")).toStrictEqual([
+      "Flask 1: Divine Life Flask",
+      "Flask 2: empty",
+      "Flask 3: empty",
+      "Flask 4: empty",
+      "Flask 5: empty",
+    ]);
+    expect(buttonLabelsIn("Other slots")).toStrictEqual(["Graft 1: Uulgraft"]);
   });
 
-  it("groups flasks and other slots", () => {
-    renderDoll(undefined, false);
-    const flasks = screen.getByRole("group", { name: "Flasks and charms" });
-    expect(within(flasks).getAllByRole("button")).toHaveLength(1);
-    const others = screen.getByRole("group", { name: "Other slots" });
-    expect(within(others).getByRole("button", { name: "Graft 1: Uulgraft" })).toBeDefined();
+  it("renders PoE 2 with Ring 3, 2 flasks, and 3 charms", () => {
+    renderDoll({ game: "poe2", items: POE2_ITEMS });
+    const grid = screen.getByRole("group", { name: "Equipment" });
+    const ring3 = within(grid).getByRole("button", { name: "Ring 3: Third Band" });
+    expect([ring3.style.gridColumn, ring3.style.gridRow]).toStrictEqual(["4", "2"]);
+    expect(buttonLabelsIn("Flasks and charms")).toStrictEqual([
+      "Flask 1: Ultimate Life Flask",
+      "Flask 2: empty",
+      "Charm 1: Thawing Charm",
+      "Charm 2: empty",
+      "Charm 3: empty",
+    ]);
   });
 
-  it("hides the swap weapons while weapon set I is active", () => {
-    renderDoll(undefined, false);
-    expect(screen.queryByRole("group", { name: "Swap weapons" })).toBeNull();
+  it("shows swap weapons in the weapon swap strip while weapon set I is active", () => {
+    const onSelect = renderDoll({ game: "poe1", useSecondWeaponSet: false });
+    expect(buttonLabelsIn("Weapon swap")).toStrictEqual([
+      "Weapon 1 Swap: Swap Axe",
+      "Weapon 2 Swap: empty",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Weapon 2 Swap: empty" }));
+    expect(onSelect).toHaveBeenCalledWith("Weapon 2 Swap");
   });
 
-  it("shows the swap weapons in the weapon cells while weapon set II is active", () => {
-    renderDoll(undefined, true);
+  it("swaps weapon cells in the grid and moves primary weapons to the swap strip on set II", () => {
+    renderDoll({ game: "poe1", useSecondWeaponSet: true });
     const grid = screen.getByRole("group", { name: "Equipment" });
     const swap = within(grid).getByRole("button", { name: "Weapon 1 Swap: Swap Axe" });
     const empty = within(grid).getByRole("button", { name: "Weapon 2 Swap: empty" });
@@ -80,26 +117,24 @@ describe(PaperDoll, () => {
       ["1", "1"],
       ["4", "1"],
     ]);
-    expect(screen.queryByRole("group", { name: "Swap weapons" })).toBeNull();
+    expect(buttonLabelsIn("Weapon swap")).toStrictEqual([
+      "Weapon 1: Death's Hand",
+      "Weapon 2: empty",
+    ]);
   });
 
-  it("selects an empty slot on click", () => {
-    const onSelect = renderDoll(undefined, false);
-    fireEvent.click(screen.getByRole("button", { name: "Amulet: empty" }));
-    expect(onSelect).toHaveBeenCalledWith("Amulet");
-  });
-
-  it("selects a slot on click and marks the selected slot", () => {
-    const onSelect = renderDoll(ITEMS[1], false);
+  it("selects empty and equipped slots on click", () => {
+    const onSelect = renderDoll({ selected: POE1_ITEMS[1] });
     expect(screen.getByRole("button", { name: /^Helmet: /u }).getAttribute("aria-pressed")).toBe(
       "true",
     );
+    fireEvent.click(screen.getByRole("button", { name: "Amulet: empty" }));
     fireEvent.click(screen.getByRole("button", { name: /^Boots: /u }));
-    expect(onSelect).toHaveBeenCalledWith("Boots");
+    expect(onSelect.mock.calls).toStrictEqual([["Amulet"], ["Boots"]]);
   });
 
   it("shows the item card on hover and hides it on leave", () => {
-    renderDoll(undefined, false);
+    renderDoll({});
     const helmet = screen.getByRole("button", { name: /^Helmet: /u });
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.mouseEnter(helmet);
@@ -111,7 +146,7 @@ describe(PaperDoll, () => {
   });
 
   it("shows the item card on keyboard focus and hides it on blur", () => {
-    renderDoll(undefined, false);
+    renderDoll({});
     const weapon = screen.getByRole("button", { name: /^Weapon 1: /u });
     fireEvent.focus(weapon);
     expect(within(screen.getByRole("tooltip")).getByText("Death's Hand")).toBeDefined();

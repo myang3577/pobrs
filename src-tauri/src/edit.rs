@@ -15,6 +15,9 @@ pub(crate) mod jewels;
 
 #[cfg(test)]
 mod imbued_tests;
+pub(crate) mod items;
+#[cfg(test)]
+mod items_tests;
 #[cfg(test)]
 mod jewels_tests;
 pub(crate) mod sets;

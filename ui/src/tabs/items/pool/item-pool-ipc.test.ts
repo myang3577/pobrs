@@ -1,0 +1,102 @@
+// Indexes, counts, and bounds read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Mock backend and IPC payloads use null for Rust Option::None.
+/* oxlint-disable unicorn/no-null */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseBuildView, parseItemDiffPreview } from "../../../backend/validators";
+import type { BuildView } from "../../../backend/types";
+import { createIpcClient } from "../../../backend/ipc";
+import { createMockClient } from "../../../backend/mock-backend";
+import { demoBuild } from "../../../backend/mock-demo";
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
+});
+
+async function mockIpcResponse(cmd: string, validBuild: BuildView): Promise<unknown> {
+  if (cmd === "preview_equip_item") {
+    return { deltas: [], slot: "Belt" };
+  }
+  return validBuild;
+}
+
+describe("item diff preview and pool CRUD IPC validators and mock backend", () => {
+  it("validates all_items in BuildView payloads", () => {
+    const base = demoBuild("poe1", true);
+    const parsed = parseBuildView(base, "get_build_view");
+    expect(parsed.all_items.map((item) => [item.equipped_slot, item.is_jewel])).toStrictEqual([
+      ["Ring 1", false],
+      [null, true],
+      [null, true],
+    ]);
+
+    const badAllItems = {
+      ...base,
+      all_items: [{ equipped_slot: null, id: "bad", is_jewel: true, raw: "x", title: "x" }],
+    };
+    expect(() => parseBuildView(badAllItems, "get_build_view")).toThrow("id");
+  });
+
+  it("validates ItemDiffPreview payloads", () => {
+    const preview = parseItemDiffPreview(
+      { deltas: [{ after: 150, before: 100, delta: 50, stat: "Life" }], slot: "Belt" },
+      "preview_equip_item",
+    );
+    expect(preview).toStrictEqual({
+      deltas: [{ after: 150, before: 100, delta: 50, stat: "Life" }],
+      slot: "Belt",
+    });
+    expect(() => parseItemDiffPreview({ deltas: [], slot: 123 }, "preview_equip_item")).toThrow(
+      "slot",
+    );
+  });
+
+  it("forwards item preview and pool CRUD commands with camelCase args over Tauri IPC", async () => {
+    const validBuild = demoBuild("poe1", true);
+    const invoke = vi
+      .fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>()
+      .mockImplementation(async (cmd) => mockIpcResponse(cmd, validBuild));
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+
+    await client.previewEquipItem("Belt", "Rarity: NORMAL\nLeather Belt");
+    await client.addItem("Rarity: RARE\nEye\nCobalt Jewel");
+    await client.updateItemById(10, "Rarity: RARE\nEye\nCobalt Jewel\n+20 to Strength");
+    await client.deleteItem(10);
+
+    expect(invoke.mock.calls).toStrictEqual([
+      ["preview_equip_item", { rawText: "Rarity: NORMAL\nLeather Belt", slot: "Belt" }],
+      ["add_item", { rawText: "Rarity: RARE\nEye\nCobalt Jewel" }],
+      [
+        "update_item_by_id",
+        { itemId: 10, rawText: "Rarity: RARE\nEye\nCobalt Jewel\n+20 to Strength" },
+      ],
+      ["delete_item", { itemId: 10 }],
+    ]);
+  });
+
+  it("previews equip diffs without mutating state or undo history in the mock backend", async () => {
+    const client = createMockClient();
+    await client.loadGameData("poe1", "/data");
+    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>");
+    const before = await client.getBuildView();
+
+    const preview = await client.previewEquipItem(
+      "Belt",
+      "Rarity: RARE\nTitan Belt\nLeather Belt\n+75 to maximum Life\n+30 to Strength",
+    );
+    expect(preview.slot).toBe("Belt");
+    expect(preview.deltas.map((entry) => [entry.stat, entry.delta])).toStrictEqual([
+      ["Life", 75],
+      ["Str", 30],
+    ]);
+
+    const after = await client.getBuildView();
+    expect([after, after?.can_undo]).toStrictEqual([before, false]);
+  });
+});

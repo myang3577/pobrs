@@ -1,4 +1,10 @@
-//! Item slot and flask edits of the active build.
+//! Item slot, flask, preview, and item pool edits of the active build.
+
+mod pool;
+#[cfg(test)]
+mod pool_tests;
+#[cfg(test)]
+mod tests;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};
@@ -118,19 +124,79 @@ fn variant_lines_changed(old_text: &str, new_text: &str) -> bool {
     old_variants != new_variants
 }
 
-fn validate_slot_and_text<'a>(
+pub(super) fn validate_item_text(raw_text: &str) -> Result<&str, AppError> {
+    let trimmed_text = raw_text.trim();
+    if trimmed_text.is_empty() {
+        return Err(AppError::InvalidInput("item text is empty".to_owned()));
+    }
+    Ok(trimmed_text)
+}
+
+pub(super) fn validate_slot_and_text<'a>(
     slot: &'a str,
     raw_text: &'a str,
 ) -> Result<(&'a str, &'a str), AppError> {
     let trimmed_slot = slot.trim();
-    let trimmed_text = raw_text.trim();
     if trimmed_slot.is_empty() {
         return Err(AppError::InvalidInput("item slot is empty".to_owned()));
     }
-    if trimmed_text.is_empty() {
-        return Err(AppError::InvalidInput("item text is empty".to_owned()));
-    }
+    let trimmed_text = validate_item_text(raw_text)?;
     Ok((trimmed_slot, trimmed_text))
+}
+
+pub(super) fn next_item_id(doc: &BuildDocument) -> u32 {
+    doc.items
+        .iter()
+        .map(|item| item.id)
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1)
+}
+
+pub(super) fn new_raw_item(id: u32, text: &str) -> RawItem {
+    RawItem {
+        id,
+        variant: None,
+        variant_alt: None,
+        variant_alt2: None,
+        variant_alt3: None,
+        variant_alt4: None,
+        variant_alt5: None,
+        text: text.to_owned(),
+        mod_ranges: Vec::new(),
+    }
+}
+
+pub(super) fn equip_item_in_doc(doc: &mut BuildDocument, slot: &str, text: &str) -> u32 {
+    let next_id = next_item_id(doc);
+    doc.items.push(new_raw_item(next_id, text));
+    let set = ensure_active_item_set_mut(doc);
+    if let Some(existing) = set.slots.iter_mut().find(|s| s.name == slot) {
+        existing.item_id = next_id;
+        existing.active = true;
+    } else {
+        set.slots.push(SlotAssignment {
+            name: slot.to_owned(),
+            item_id: next_id,
+            active: true,
+        });
+    }
+    next_id
+}
+
+pub(super) fn apply_item_text_update(item: &mut RawItem, trimmed_text: &str) {
+    if !mod_line_structure_preserved(&item.text, trimmed_text) {
+        item.mod_ranges.clear();
+    }
+    if variant_lines_changed(&item.text, trimmed_text) {
+        item.variant = None;
+        item.variant_alt = None;
+        item.variant_alt2 = None;
+        item.variant_alt3 = None;
+        item.variant_alt4 = None;
+        item.variant_alt5 = None;
+    }
+    trimmed_text.clone_into(&mut item.text);
 }
 
 impl AppState {
@@ -143,35 +209,7 @@ impl AppState {
         self.recorded(|state| {
             let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
             let doc = state.active_build_mut()?;
-            let next_id = doc
-                .items
-                .iter()
-                .map(|item| item.id)
-                .max()
-                .unwrap_or(0)
-                .saturating_add(1);
-            doc.items.push(RawItem {
-                id: next_id,
-                variant: None,
-                variant_alt: None,
-                variant_alt2: None,
-                variant_alt3: None,
-                variant_alt4: None,
-                variant_alt5: None,
-                text: trimmed_text.to_owned(),
-                mod_ranges: Vec::new(),
-            });
-            let set = ensure_active_item_set_mut(doc);
-            if let Some(existing) = set.slots.iter_mut().find(|s| s.name == trimmed_slot) {
-                existing.item_id = next_id;
-                existing.active = true;
-            } else {
-                set.slots.push(SlotAssignment {
-                    name: trimmed_slot.to_owned(),
-                    item_id: next_id,
-                    active: true,
-                });
-            }
+            equip_item_in_doc(doc, trimmed_slot, trimmed_text);
             Ok(())
         })
     }
@@ -199,18 +237,7 @@ impl AppState {
                 .iter_mut()
                 .find(|item| item.id == item_id)
                 .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
-            if !mod_line_structure_preserved(&item.text, trimmed_text) {
-                item.mod_ranges.clear();
-            }
-            if variant_lines_changed(&item.text, trimmed_text) {
-                item.variant = None;
-                item.variant_alt = None;
-                item.variant_alt2 = None;
-                item.variant_alt3 = None;
-                item.variant_alt4 = None;
-                item.variant_alt5 = None;
-            }
-            trimmed_text.clone_into(&mut item.text);
+            apply_item_text_update(item, trimmed_text);
             Ok(())
         })
     }

@@ -20,6 +20,7 @@ import {
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
+  parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalBuildView,
   parseOptionalTreeGraphView,
@@ -47,14 +48,17 @@ function tauriInvoke(): Invoke | undefined {
 type EditCommands = Pick<
   IpcClient,
   | "addGem"
+  | "addItem"
   | "addSkillGroup"
   | "allocatePassiveNodes"
+  | "deleteItem"
   | "deleteSavedBuild"
   | "equipCustomItem"
   | "exportBuild"
   | "listSavedBuilds"
   | "loadSavedBuild"
   | "newBuild"
+  | "previewEquipItem"
   | "previewNodesAllocation"
   | "previewNodeToggle"
   | "redoBuild"
@@ -82,6 +86,7 @@ type EditCommands = Pick<
   | "undoBuild"
   | "unequipSlot"
   | "updateGem"
+  | "updateItemById"
   | "updateItemText"
   | "updateNotes"
   | "updateSkillGroup"
@@ -100,10 +105,12 @@ function createEditCommands(invoke: Invoke): EditCommands {
   }
   return {
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
+    addItem: async (rawText: string) => edit("add_item", { rawText }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
     allocatePassiveNodes: async (nodeIds: readonly number[]) =>
       edit("allocate_passive_nodes", { nodeIds }),
+    deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
     deleteSavedBuild: async (name: string) => savedNames("delete_saved_build", { name }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),
@@ -112,6 +119,11 @@ function createEditCommands(invoke: Invoke): EditCommands {
       parseSavedBuildNames(await invoke("list_saved_builds"), "list_saved_builds"),
     loadSavedBuild: async (name: string) => edit("load_saved_build", { name }),
     newBuild: async (game: Game) => edit("new_build", { game }),
+    previewEquipItem: async (slot: string, rawText: string) =>
+      parseItemDiffPreview(
+        await invoke("preview_equip_item", { rawText, slot }),
+        "preview_equip_item",
+      ),
     previewNodeToggle: async (nodeId: number) =>
       parseNodeDiffPreview(await invoke("preview_node_toggle", { nodeId }), "preview_node_toggle"),
     previewNodesAllocation: async (nodeIds: readonly number[]) =>
@@ -156,6 +168,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateGem: async ({ gemIndex, groupIndex, ...patch }: UpdateGemInput) =>
       edit("update_gem", { gemIndex, groupIndex, patch }),
+    updateItemById: async (itemId: number, rawText: string) =>
+      edit("update_item_by_id", { itemId, rawText }),
     updateItemText: async (slot: string, rawText: string) =>
       edit("update_item_text", { rawText, slot }),
     updateNotes: async (notes: string) => edit("update_notes", { notes }),

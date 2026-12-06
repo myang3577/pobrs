@@ -9,9 +9,11 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
+use self::item_views::{BuildItemView, all_items};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 use self::set_views::{SetViews, set_views};
 
+pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod set_views;
 
@@ -133,8 +135,10 @@ pub struct BuildView {
     pub strings: BTreeMap<String, String>,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
-    /// Equipped items.
+    /// Equipped items of the active item set.
     pub items: Vec<ItemView>,
+    /// All items in the build (equipped and unequipped), in build order.
+    pub all_items: Vec<BuildItemView>,
     /// Config inputs.
     pub config: Vec<ConfigView>,
     /// Build notes.
@@ -422,6 +426,7 @@ pub(crate) fn build_view(
         strings,
         skills: skills_view(doc, data),
         items: items_view(doc),
+        all_items: all_items(doc),
         config: config_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),

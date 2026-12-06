@@ -7,6 +7,7 @@ import type {
   ConfigValue,
   ExportedBuild,
   IpcClient,
+  ItemDiffPreview,
   NodeDiffPreview,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
@@ -24,8 +25,11 @@ interface BuildEdits {
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
+  readonly handleAddItem: (rawText: string) => Promise<boolean>;
   readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<boolean>;
+  readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
+  readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handlePreviewNode: (nodeId: number) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
@@ -58,6 +62,7 @@ interface BuildEdits {
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
   readonly handleUpdateSkillGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
+  readonly handleUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly handleUpdateItemText: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
@@ -174,13 +179,16 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       exportBuild,
       exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
+      handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
       handleAddSkillGroup: async (label, slot) =>
         edit(async () => client.addSkillGroup(label, slot)),
       handleAllocateNodes: async (nodeIds) =>
         edit(async () => client.allocatePassiveNodes(nodeIds)),
+      handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
       handleEquipCustomItem: async (slot, rawText) =>
         edit(async () => client.equipCustomItem(slot, rawText)),
       handleExport: async () => (await exportBuild()) !== undefined,
+      handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
       handlePreviewNode: async (nodeId) => client.previewNodeToggle(nodeId),
       handlePreviewNodes: async (nodeIds) => client.previewNodesAllocation(nodeIds),
       handleRedo: async () => edit(async () => client.redoBuild()),
@@ -219,6 +227,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleUndo: async () => edit(async () => client.undoBuild()),
       handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
+      handleUpdateItemById: async (itemId, rawText) =>
+        edit(async () => client.updateItemById(itemId, rawText)),
       handleUpdateItemText: async (slot, rawText) =>
         edit(async () => client.updateItemText(slot, rawText)),
       handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),

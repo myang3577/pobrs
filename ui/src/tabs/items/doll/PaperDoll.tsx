@@ -7,14 +7,22 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { CONSUMABLE_SLOT, DOLL_CELLS, cellSlot, isPlacedSlot } from "./doll-layout";
 import type { CSSProperties, JSX } from "react";
+import type { Game, ItemView } from "../../../backend/types";
+import {
+  cellSlot,
+  consumableGroupLabel,
+  consumableSlotsForGame,
+  dollCellsForGame,
+  isPlacedSlot,
+  standbyWeaponSlots,
+} from "./doll-layout";
 import { DollSlot } from "./DollSlot";
 import { ItemCard } from "../card/ItemCard";
-import type { ItemView } from "../../../backend/types";
 import { useState } from "react";
 
 interface PaperDollProps {
+  readonly game: Game;
   readonly items: readonly ItemView[];
   readonly selected: ItemView | undefined;
   /** Whether weapon set II is active. The swap weapons show in the weapon cells then. */
@@ -25,15 +33,22 @@ interface PaperDollProps {
 const NO_STYLE: CSSProperties = {};
 
 /**
- * Equipment grid like the PoB item tab: weapons, armour, and jewellery in place, then flasks and
- * charms. Weapon set II shows the swap weapons in the weapon cells. Hover or focus shows the item
- * card.
+ * Game-aware equipment grid like the PoB item tab: weapons, armour, and jewellery in place,
+ * standby weapon swap slots, and game-specific flasks/charms. Hover or focus shows the item card.
  */
-function PaperDoll({ items, selected, useSecondWeaponSet, onSelect }: PaperDollProps): JSX.Element {
+function PaperDoll({
+  game,
+  items,
+  selected,
+  useSecondWeaponSet,
+  onSelect,
+}: PaperDollProps): JSX.Element {
   const [preview, setPreview] = useState<ItemView>();
   const bySlot = new Map(items.map((item) => [item.slot, item]));
-  const consumables = items.filter((item) => CONSUMABLE_SLOT.test(item.slot));
-  const others = items.filter((item) => !isPlacedSlot(item.slot));
+  const cells = dollCellsForGame(game);
+  const swapSlots = standbyWeaponSlots(useSecondWeaponSet);
+  const consumableSlots = consumableSlotsForGame(game);
+  const others = items.filter((item) => !isPlacedSlot(game, item.slot));
   function renderSlot(slot: string, style: CSSProperties): JSX.Element {
     const item = bySlot.get(slot);
     return (
@@ -54,15 +69,16 @@ function PaperDoll({ items, selected, useSecondWeaponSet, onSelect }: PaperDollP
   return (
     <div className="paper-doll" role="group" aria-label="Equipment">
       <div className="doll-grid">
-        {DOLL_CELLS.map(({ slot, column, row }) =>
+        {cells.map(({ slot, column, row }) =>
           renderSlot(cellSlot(slot, useSecondWeaponSet), { gridColumn: column, gridRow: row }),
         )}
       </div>
-      {consumables.length > 0 && (
-        <div className="doll-strip" role="group" aria-label="Flasks and charms">
-          {consumables.map(({ slot }) => renderSlot(slot, NO_STYLE))}
-        </div>
-      )}
+      <div className="doll-strip" role="group" aria-label="Weapon swap">
+        {swapSlots.map((slot) => renderSlot(slot, NO_STYLE))}
+      </div>
+      <div className="doll-strip" role="group" aria-label={consumableGroupLabel(game)}>
+        {consumableSlots.map((slot) => renderSlot(slot, NO_STYLE))}
+      </div>
       {others.length > 0 && (
         <div className="doll-strip" role="group" aria-label="Other slots">
           {others.map(({ slot }) => renderSlot(slot, NO_STYLE))}

@@ -2,24 +2,36 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { useRef, useState } from "react";
 import { CardLayout } from "./card/CardLayout";
-import { ItemEditorTools } from "./editor-tools/ItemEditorTools";
 import type { ItemView } from "../../backend/types";
 import type { JSX } from "react";
+import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
+import { RawItemEditForm } from "./editor-tools/RawItemEditForm";
+import { useItemDiffPreview } from "./pool/use-item-diff-preview";
 
 interface ItemEditorProps {
   readonly item: ItemView;
   readonly onSave: (slot: string, rawText: string) => Promise<boolean>;
+  readonly onPreview?: PreviewEquipFn | undefined;
 }
 
-/** Raw item text of a slot. Edit shows a text field and Save updates the item text in place. */
-function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
+function previewTextOf(draft: string | undefined, unchanged: boolean): string | undefined {
+  if (draft === undefined || unchanged) {
+    return undefined;
+  }
+  return draft;
+}
+
+/** Raw item text of a slot. Edit shows a text field, live stat-diff badges, and Save. */
+function ItemEditor({ item, onSave, onPreview }: ItemEditorProps): JSX.Element {
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const unchanged = draft !== undefined && draft.trim() === item.raw.trim();
+  const diff = useItemDiffPreview(onPreview, item.slot, previewTextOf(draft, unchanged));
+
   if (draft === undefined) {
     return (
       <CardLayout raw={item.raw}>
@@ -52,42 +64,23 @@ function ItemEditor({ item, onSave }: ItemEditorProps): JSX.Element {
       setSaving(false);
     }
   }
-  const unchanged = draft.trim() === item.raw.trim();
   return (
-    <CardLayout raw={draft}>
-      <form
-        aria-label="Edit item"
-        className="item-editor"
-        onSubmit={(event) => {
-          event.preventDefault();
+    <CardLayout raw={draft} deltas={diff?.deltas} diffSlot={diff?.slot}>
+      <RawItemEditForm
+        formLabel="Edit item"
+        textareaLabel="Edit item text"
+        saveLabel="Save item"
+        draft={draft}
+        unchanged={unchanged}
+        saving={saving}
+        onDraftChange={setDraft}
+        onSubmit={() => {
           void save(draft);
         }}
-      >
-        <ItemEditorTools text={draft} disabled={saving} onChange={setDraft} />
-        <textarea
-          aria-label="Edit item text"
-          rows={12}
-          value={draft}
-          disabled={saving}
-          onChange={(event) => {
-            setDraft(event.target.value);
-          }}
-        />
-        <div className="form-row">
-          <button type="submit" disabled={saving || unchanged || draft.trim() === ""}>
-            Save item
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => {
-              setDraft(undefined);
-            }}
-          >
-            Cancel
-          </button>
-        </div>
-      </form>
+        onCancel={() => {
+          setDraft(undefined);
+        }}
+      />
     </CardLayout>
   );
 }

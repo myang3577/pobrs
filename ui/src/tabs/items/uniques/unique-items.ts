@@ -1,4 +1,4 @@
-import type { UniqueItemOption } from "../../backend/types";
+import type { UniqueItemOption } from "../../../backend/types";
 
 /** All item types of the uniques, sorted and without duplicates. */
 function uniqueTypesOf(uniques: readonly UniqueItemOption[]): readonly string[] {

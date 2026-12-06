@@ -1,10 +1,19 @@
 // The demo edits mirror the Rust commands, including their error text.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable typescript/require-await, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, TreeGraphView } from "../types";
+import type { BuildItemView, BuildView, IpcClient, TreeGraphView } from "../types";
+import {
+  addItem,
+  deleteItem,
+  isMockJewelText,
+  itemTitleFromRaw,
+  nextItemId,
+  syncJewelItems,
+  updateItemById,
+} from "./item-pool";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
 import { socketedJewelTexts } from "./jewels";
 
@@ -24,23 +33,6 @@ function upsertBy<TEntry>(
   return [...list, nextEntry];
 }
 
-function itemTitleFromRaw(raw: string): string {
-  const lines: string[] = [];
-  for (const rawLine of raw.split("\n")) {
-    const line = rawLine.trim();
-    if (line === "--------") {
-      break;
-    }
-    if (line !== "" && !line.startsWith("Item Class:") && !line.startsWith("Rarity:")) {
-      lines.push(line);
-      if (lines.length === 2) {
-        break;
-      }
-    }
-  }
-  return lines.join(" — ") || "Custom Item";
-}
-
 function buildItemEntry(slot: string, rawText: string, active = true): BuildView["items"][number] {
   const trimmedSlot = slot.trim();
   const trimmedText = rawText.trim();
@@ -57,9 +49,28 @@ function buildItemEntry(slot: string, rawText: string, active = true): BuildView
 
 function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
   const nextItem = buildItemEntry(slot, rawText);
+  const id = nextItemId(build.all_items);
+  const unequippedPrev = build.all_items.map((item) => {
+    if (item.equipped_slot === nextItem.slot) {
+      return { ...item, equipped_slot: null };
+    }
+    return item;
+  });
+  const all_items: readonly BuildItemView[] = [
+    ...unequippedPrev,
+    {
+      equipped_slot: nextItem.slot,
+      id,
+      is_jewel: isMockJewelText(nextItem.raw),
+      raw: nextItem.raw,
+      title: nextItem.title,
+    },
+  ];
   return {
     ...build,
+    all_items,
     items: upsertBy(build.items, (item) => item.slot === nextItem.slot, nextItem),
+    jewel_items: syncJewelItems(all_items),
   };
 }
 
@@ -70,9 +81,22 @@ function updateItemText(build: BuildView, slot: string, rawText: string): BuildV
   if (existing === undefined) {
     throw new Error(`equipped item in slot ${nextItem.slot} not found in the active build`);
   }
+  const all_items = build.all_items.map((item) => {
+    if (item.equipped_slot === nextItem.slot) {
+      return {
+        ...item,
+        is_jewel: isMockJewelText(nextItem.raw),
+        raw: nextItem.raw,
+        title: nextItem.title,
+      };
+    }
+    return item;
+  });
   return {
     ...build,
+    all_items,
     items: upsertBy(build.items, (item) => item.slot === nextItem.slot, nextItem),
+    jewel_items: syncJewelItems(all_items),
   };
 }
 
@@ -81,7 +105,17 @@ function unequipSlot(build: BuildView, slot: string): BuildView {
   if (!build.items.some((item) => item.slot === trimmedSlot)) {
     throw new Error(`item slot ${trimmedSlot} not found in the active build`);
   }
-  return { ...build, items: build.items.filter((item) => item.slot !== trimmedSlot) };
+  const all_items = build.all_items.map((item) => {
+    if (item.equipped_slot === trimmedSlot) {
+      return { ...item, equipped_slot: null };
+    }
+    return item;
+  });
+  return {
+    ...build,
+    all_items,
+    items: build.items.filter((item) => item.slot !== trimmedSlot),
+  };
 }
 
 function toggleFlask(build: BuildView, slot: string): BuildView {
@@ -122,25 +156,52 @@ function masteryModLines(build: BuildView, tree?: TreeGraphView): string[] {
   });
 }
 
+function isSlotActiveForCalc(build: BuildView, slot: string, active: boolean): boolean {
+  if (isToggleableConsumableSlot(build.game, slot)) {
+    return active;
+  }
+  if (slot === "Weapon 1" || slot === "Weapon 2") {
+    return !build.use_second_weapon_set;
+  }
+  if (slot === "Weapon 1 Swap" || slot === "Weapon 2 Swap") {
+    return build.use_second_weapon_set;
+  }
+  return true;
+}
+
 /** Modifier lines of the active equipped items, active mastery effects, and `customMods`. */
 function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   const custom = build.config.find((input) => input.name === "customMods")?.value ?? "";
   const masteryLines = masteryModLines(build, tree);
   const activeItemRaw = build.items
-    .filter((item) => !isToggleableConsumableSlot(build.game, item.slot) || item.active)
+    .filter((item) => isSlotActiveForCalc(build, item.slot, item.active))
     .map((item) => item.raw);
   return [...activeItemRaw, ...socketedJewelTexts(build), custom, ...masteryLines].flatMap((text) =>
     text.split("\n"),
   );
 }
 
+const MIDPOINT_DIVISOR = 2;
+const ZERO = 0;
+
+function parseModAmount(line: string, pattern: RegExp): number {
+  const groups = pattern.exec(line.trim())?.groups;
+  if (groups === undefined) {
+    return ZERO;
+  }
+  if (groups["amount"] !== undefined) {
+    return Number(groups["amount"]);
+  }
+  if (groups["min"] !== undefined && groups["max"] !== undefined) {
+    return Math.round((Number(groups["min"]) + Number(groups["max"])) / MIDPOINT_DIVISOR);
+  }
+  return ZERO;
+}
+
 function sumModStat(build: BuildView, pattern: RegExp, tree?: TreeGraphView): number {
   let total = 0;
   for (const line of modLines(build, tree)) {
-    const amount = pattern.exec(line.trim())?.groups?.["amount"];
-    if (amount !== undefined) {
-      total += Number(amount);
-    }
+    total += parseModAmount(line, pattern);
   }
   return total;
 }
@@ -155,16 +216,57 @@ interface ExtraModBonuses {
   readonly str: number;
 }
 
+const VALUE_OR_RANGE = String.raw`(?:\((?<min>\d+)-(?<max>\d+)\)|(?<amount>\d+))`;
+
 function extraModBonuses(build: BuildView, tree?: TreeGraphView): ExtraModBonuses {
   return {
-    armour: sumModStat(build, /^\+(?<amount>\d+)\s+to Armour/u, tree),
-    coldResist: sumModStat(build, /^\+(?<amount>\d+)%\s+to Cold Resistance/u, tree),
-    evasion: sumModStat(build, /^\+(?<amount>\d+)\s+to Evasion Rating/u, tree),
-    fireResist: sumModStat(build, /^\+(?<amount>\d+)%\s+to Fire Resistance/u, tree),
-    life: sumModStat(build, /^\+(?<amount>\d+)\s+to maximum Life/u, tree),
-    lightningResist: sumModStat(build, /^\+(?<amount>\d+)%\s+to Lightning Resistance/u, tree),
-    str: sumModStat(build, /^\+(?<amount>\d+)\s+to Strength/u, tree),
+    armour: sumModStat(build, new RegExp(`^\\+${VALUE_OR_RANGE}\\s+to Armour`, "u"), tree),
+    coldResist: sumModStat(
+      build,
+      new RegExp(`^\\+${VALUE_OR_RANGE}%\\s+to Cold Resistance`, "u"),
+      tree,
+    ),
+    evasion: sumModStat(build, new RegExp(`^\\+${VALUE_OR_RANGE}\\s+to Evasion Rating`, "u"), tree),
+    fireResist: sumModStat(
+      build,
+      new RegExp(`^\\+${VALUE_OR_RANGE}%\\s+to Fire Resistance`, "u"),
+      tree,
+    ),
+    life: sumModStat(build, new RegExp(`^\\+${VALUE_OR_RANGE}\\s+to maximum Life`, "u"), tree),
+    lightningResist: sumModStat(
+      build,
+      new RegExp(`^\\+${VALUE_OR_RANGE}%\\s+to Lightning Resistance`, "u"),
+      tree,
+    ),
+    str: sumModStat(build, new RegExp(`^\\+${VALUE_OR_RANGE}\\s+to Strength`, "u"), tree),
   };
 }
 
-export { equipCustomItem, extraModBonuses, toggleFlask, unequipSlot, updateItemText, upsertBy };
+type ItemMockCommands = Pick<
+  IpcClient,
+  | "addItem"
+  | "deleteItem"
+  | "equipCustomItem"
+  | "toggleFlask"
+  | "unequipSlot"
+  | "updateItemById"
+  | "updateItemText"
+>;
+
+function createItemMockCommands(
+  edit: (fn: (build: BuildView) => BuildView) => BuildView,
+): ItemMockCommands {
+  return {
+    addItem: async (rawText) => edit((build) => addItem(build, rawText)),
+    deleteItem: async (itemId) => edit((build) => deleteItem(build, itemId)),
+    equipCustomItem: async (slot, rawText) =>
+      edit((build) => equipCustomItem(build, slot, rawText)),
+    toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
+    unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
+    updateItemById: async (itemId, rawText) =>
+      edit((build) => updateItemById(build, itemId, rawText)),
+    updateItemText: async (slot, rawText) => edit((build) => updateItemText(build, slot, rawText)),
+  };
+}
+
+export { createItemMockCommands, equipCustomItem, extraModBonuses, updateItemText, upsertBy };

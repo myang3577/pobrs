@@ -39,6 +39,7 @@ import {
 } from "./mock-edits";
 import {
   allocateNodes,
+  previewEquipItem,
   previewNodeDiff,
   previewNodesAllocation,
   recalculate,
@@ -56,7 +57,6 @@ import {
   stepHistory,
   withFlags,
 } from "./mock-saved";
-import { equipCustomItem, toggleFlask, unequipSlot, updateItemText } from "./mock-build/items";
 import { mockBaseItems, mockUniques } from "./mock-build/base-items";
 import {
   setActiveConfigSet,
@@ -65,6 +65,7 @@ import {
   setActiveSpec,
   setWeaponSwap,
 } from "./mock-build/sets";
+import { createItemMockCommands } from "./mock-build/items";
 import { mockGems } from "./mock-build/gems";
 import { setTreeJewel } from "./mock-build/jewels";
 
@@ -181,28 +182,44 @@ type SkillMockCommands = Pick<
 >;
 
 function createSkillMockCommands(state: MockState): SkillMockCommands {
+  function edit(fn: (build: BuildView) => BuildView): BuildView {
+    return applyEdit(state, fn);
+  }
   return {
-    addGem: async (input) => applyEdit(state, (build) => addGem(build, input)),
-    addSkillGroup: async (label, slot) =>
-      applyEdit(state, (build) => addSkillGroup(build, label, slot)),
+    addGem: async (input) => edit((build) => addGem(build, input)),
+    addSkillGroup: async (label, slot) => edit((build) => addSkillGroup(build, label, slot)),
     removeGem: async (groupIndex, gemIndex) =>
-      applyEdit(state, (build) => removeGem(build, groupIndex, gemIndex)),
-    removeSkillGroup: async (groupIndex) =>
-      applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
+      edit((build) => removeGem(build, groupIndex, gemIndex)),
+    removeSkillGroup: async (groupIndex) => edit((build) => removeSkillGroup(build, groupIndex)),
     setGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
-      applyEdit(state, (build) => setGemSkillPart(build, [groupIndex, gemIndex], skillPart)),
+      edit((build) => setGemSkillPart(build, [groupIndex, gemIndex], skillPart)),
     setImbuedSupport: async (groupIndex, imbuedSupport) =>
-      applyEdit(state, (build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
+      edit((build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
     setMainSocketGroup: async (mainSocketGroup) =>
-      applyEdit(state, (build) => setMainSocketGroup(build, mainSocketGroup)),
+      edit((build) => setMainSocketGroup(build, mainSocketGroup)),
     setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
-      applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
+      edit((build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleGem: async (groupIndex, gemIndex) =>
-      applyEdit(state, (build) => toggleGem(build, groupIndex, gemIndex)),
-    toggleSkillGroup: async (groupIndex) =>
-      applyEdit(state, (build) => toggleGroup(build, groupIndex)),
-    updateGem: async (input) => applyEdit(state, (build) => updateGem(build, input)),
-    updateSkillGroup: async (input) => applyEdit(state, (build) => updateSkillGroup(build, input)),
+      edit((build) => toggleGem(build, groupIndex, gemIndex)),
+    toggleSkillGroup: async (groupIndex) => edit((build) => toggleGroup(build, groupIndex)),
+    updateGem: async (input) => edit((build) => updateGem(build, input)),
+    updateSkillGroup: async (input) => edit((build) => updateSkillGroup(build, input)),
+  };
+}
+
+function loadedPreviewContext(state: MockState): {
+  readonly baseStats: Readonly<Record<string, number | null>>;
+  readonly build: BuildView;
+  readonly tree: ReturnType<typeof demoTree>;
+} {
+  const build = requireBuild(state);
+  if (!state.loaded.has(build.game)) {
+    throw new Error(`no game data loaded for ${build.game}`);
+  }
+  return {
+    baseStats: { ...BASE_STATS, ...GAME_STATS[build.game] },
+    build,
+    tree: demoTree(build.game),
   };
 }
 
@@ -218,21 +235,23 @@ function createMockClient(): IpcClient {
     history: createHistory(),
     loaded: new Set(),
   };
+  function edit(fn: (build: BuildView) => BuildView): BuildView {
+    return applyEdit(state, fn);
+  }
   return {
     isMock: true,
+    ...createItemMockCommands(edit),
     ...createSkillMockCommands(state),
-    allocatePassiveNodes: async (nodeIds) =>
-      applyEdit(state, (build) => allocateNodes(build, nodeIds)),
+    allocatePassiveNodes: async (nodeIds) => edit((build) => allocateNodes(build, nodeIds)),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
     previewNodesAllocation: async (nodeIds) => {
-      const build = requireBuild(state);
-      if (!state.loaded.has(build.game)) {
-        throw new Error(`no game data loaded for ${build.game}`);
-      }
-      return previewNodesAllocation(build, nodeIds, { ...BASE_STATS, ...GAME_STATS[build.game] });
+      const { baseStats, build } = loadedPreviewContext(state);
+      return previewNodesAllocation(build, nodeIds, baseStats);
     },
-    equipCustomItem: async (slot, rawText) =>
-      applyEdit(state, (build) => equipCustomItem(build, slot, rawText)),
+    previewEquipItem: async (slot, rawText) => {
+      const { baseStats, build, tree } = loadedPreviewContext(state);
+      return previewEquipItem(build, { rawText, slot }, { baseStats, tree });
+    },
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
@@ -242,42 +261,23 @@ function createMockClient(): IpcClient {
     listGems: async (game) => (state.loaded.has(game) ? mockGems(game) : []),
     exportBuild: async () => exportOf(requireBuild(state)),
     previewNodeToggle: async (nodeId) => {
-      const build = requireBuild(state);
-      if (!state.loaded.has(build.game)) {
-        throw new Error(`no game data loaded for ${build.game}`);
-      }
-      return previewNodeDiff(build, nodeId, {
-        baseStats: { ...BASE_STATS, ...GAME_STATS[build.game] },
-        tree: demoTree(build.game),
-      });
+      const { baseStats, build, tree } = loadedPreviewContext(state);
+      return previewNodeDiff(build, nodeId, { baseStats, tree });
     },
-    setActiveConfigSet: async (setId) =>
-      applyEdit(state, (build) => setActiveConfigSet(build, setId)),
-    setActiveItemSet: async (setId) => applyEdit(state, (build) => setActiveItemSet(build, setId)),
-    setActiveSkillSet: async (setId) =>
-      applyEdit(state, (build) => setActiveSkillSet(build, setId)),
-    setActiveSpec: async (specIndex) =>
-      applyEdit(state, (build) => setActiveSpec(build, specIndex)),
-    setWeaponSwap: async (useSecond) =>
-      applyEdit(state, (build) => setWeaponSwap(build, useSecond)),
-    setBuildHeader: async (input) => applyEdit(state, (build) => setHeader(build, input)),
-    setCharacterChoices: async (input) =>
-      applyEdit(state, (build) => setCharacterChoices(build, input)),
-    setConfigInput: async (name, value) =>
-      applyEdit(state, (build) => setConfig(build, name, value)),
+    setActiveConfigSet: async (setId) => edit((build) => setActiveConfigSet(build, setId)),
+    setActiveItemSet: async (setId) => edit((build) => setActiveItemSet(build, setId)),
+    setActiveSkillSet: async (setId) => edit((build) => setActiveSkillSet(build, setId)),
+    setActiveSpec: async (specIndex) => edit((build) => setActiveSpec(build, specIndex)),
+    setWeaponSwap: async (useSecond) => edit((build) => setWeaponSwap(build, useSecond)),
+    setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
+    setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
+    setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
     setMasteryEffect: async (nodeId, effectId) =>
-      applyEdit(state, (build) =>
-        setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game)),
-      ),
-    setTreeJewel: async (nodeId, itemId) =>
-      applyEdit(state, (build) => setTreeJewel(build, nodeId, itemId)),
-    toggleFlask: async (slot) => applyEdit(state, (build) => toggleFlask(build, slot)),
+      edit((build) => setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game))),
+    setTreeJewel: async (nodeId, itemId) => edit((build) => setTreeJewel(build, nodeId, itemId)),
     togglePassiveNode: async (nodeId) =>
-      applyEdit(state, (build) => toggleNode(build, nodeId, demoTree(build.game))),
-    updateItemText: async (slot, rawText) =>
-      applyEdit(state, (build) => updateItemText(build, slot, rawText)),
-    unequipSlot: async (slot) => applyEdit(state, (build) => unequipSlot(build, slot)),
-    updateNotes: async (notes) => applyEdit(state, (build) => ({ ...build, notes })),
+      edit((build) => toggleNode(build, nodeId, demoTree(build.game))),
+    updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     deleteSavedBuild: async (name) => deleteSavedBuild(state.history, name),
     listSavedBuilds: async () => savedNames(state.history),
@@ -286,7 +286,6 @@ function createMockClient(): IpcClient {
     saveBuild: async (name) => saveBuild(state.history, requireBuild(state), name),
     undoBuild: async () => stepBuild(state, "undo"),
     switchGame: async (game) => {
-      // The build and its history stay as they are.
       state.activeGame = game;
       return statusOf(state);
     },

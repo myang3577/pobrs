@@ -66,6 +66,8 @@ const POE1_MINOR_GODS: readonly ChoiceOption[] = [
 const CORE_SLOTS: readonly string[] = [
   "Weapon 1",
   "Weapon 2",
+  "Weapon 1 Swap",
+  "Weapon 2 Swap",
   "Helmet",
   "Body Armour",
   "Gloves",
@@ -98,22 +100,8 @@ const POE2_SLOTS: readonly string[] = [
   "Flask 2",
 ];
 
-const SOCKETABLE_CORE_SLOTS: readonly string[] = [
-  "Weapon 1",
-  "Weapon 2",
-  "Weapon 1 Swap",
-  "Weapon 2 Swap",
-  "Helmet",
-  "Body Armour",
-  "Gloves",
-  "Boots",
-  "Amulet",
-  "Ring 1",
-  "Ring 2",
-];
-
-const POE1_SOCKETABLE_SLOTS: readonly string[] = [...SOCKETABLE_CORE_SLOTS, "Belt"];
-const POE2_SOCKETABLE_SLOTS: readonly string[] = [...SOCKETABLE_CORE_SLOTS, "Ring 3", "Belt"];
+const POE1_SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Belt"];
+const POE2_SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Ring 3", "Belt"];
 
 function classesForGame(game: Game): readonly ClassMetadata[] {
   if (game === "poe2") {
