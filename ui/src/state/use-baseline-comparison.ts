@@ -6,6 +6,8 @@ import { useState } from "react";
 /** A pinned snapshot of the calculated stats of a build. */
 interface Baseline {
   readonly label: string;
+  /** Name of the saved build that the baseline comes from. `undefined` for the active build. */
+  readonly savedName: string | undefined;
   readonly game: Game;
   readonly stats: BaselineStats;
 }
@@ -15,8 +17,8 @@ interface BaselineComparison {
   readonly baseline: Baseline | undefined;
   /** Pins the calculated stats of the active build, replacing any pinned baseline. */
   readonly pin: (build: BuildView) => void;
-  /** Pins the calculated stats of any build with an optional custom label. */
-  readonly pinBuild: (build: BuildView, label?: string) => void;
+  /** Pins the calculated stats of the saved build `name`. */
+  readonly pinSaved: (build: BuildView, name: string) => void;
   readonly clear: () => void;
 }
 
@@ -45,24 +47,29 @@ function useBaselineComparison(game: Game): BaselineComparison {
   if (pinned !== undefined && pinned.game !== game) {
     setPinned(undefined);
   }
-  function pinBuild(build: BuildView, label?: string): void {
-    setPinned({
-      game: build.game,
-      label: label ?? baselineLabel(build),
-      stats: snapshotStats(build),
-    });
-  }
   return {
     baseline: pinned,
     clear: () => {
       setPinned(undefined);
     },
     pin: (build) => {
-      pinBuild(build);
+      setPinned({
+        game: build.game,
+        label: baselineLabel(build),
+        savedName: undefined,
+        stats: snapshotStats(build),
+      });
     },
-    pinBuild,
+    pinSaved: (build, name) => {
+      setPinned({
+        game: build.game,
+        label: `Saved: ${name} · ${baselineLabel(build)}`,
+        savedName: name,
+        stats: snapshotStats(build),
+      });
+    },
   };
 }
 
-export { baselineLabel, snapshotStats, useBaselineComparison };
+export { snapshotStats, useBaselineComparison };
 export type { BaselineComparison };

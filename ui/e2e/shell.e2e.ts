@@ -17,6 +17,7 @@ import {
   switchGame,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 test("boots with mock shell, tabs, and Browse picker fills data dir", async ({ page }) => {
   await page.goto("/");
@@ -135,6 +136,69 @@ test("compares against a saved build and shows stat deltas", async ({ page }) =>
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
   await expect(sidebar.getByText("+40 (+1%)")).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeVisible();
+});
+
+/** Opens the Loadout modal, selects the second set of each kind, and applies it. */
+async function applySecondLoadout(page: Page): Promise<void> {
+  await page.getByRole("button", { exact: true, name: "Loadout" }).click();
+  const dialog = page.getByRole("dialog", { name: "Loadout" });
+  await dialog.getByRole("combobox", { name: "Tree Spec" }).selectOption("2");
+  await dialog.getByRole("combobox", { name: "Item Set" }).selectOption("2");
+  await dialog.getByRole("combobox", { name: "Skill Set" }).selectOption("2");
+  await dialog.getByRole("combobox", { name: "Config Set" }).selectOption("2");
+  await dialog.getByRole("button", { name: "Apply Loadout" }).click();
+  await expect(dialog.getByRole("button", { name: "Apply Loadout" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Close" }).click();
+}
+
+test("shows the structural diff of a saved build in each section", async ({ page }) => {
+  await openLoadedBuild(page);
+  await saveBuildAs(page, "diff-base");
+  await applySecondLoadout(page);
+
+  await page.getByLabel("Compare against saved build").selectOption("diff-base");
+  await page.getByRole("button", { name: "View diff" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compare with diff-base" });
+  const panel = dialog.getByRole("tabpanel");
+  await expect(dialog.getByRole("table", { name: "Stat differences" })).toBeVisible();
+
+  await dialog.getByRole("tab", { name: /^Tree/u }).click();
+  await expect(panel).toContainText("+3 added: 2, 3, 4");
+  await dialog.getByRole("tab", { name: /^Items/u }).click();
+  await expect(panel.getByRole("row", { name: /Ring 1 Added/u })).toBeVisible();
+  await dialog.getByRole("tab", { name: /^Skills/u }).click();
+  await expect(panel.getByRole("list", { name: "Skill differences" })).toContainText("Added");
+  await dialog.getByRole("tab", { name: /^Config/u }).click();
+  await expect(panel.getByRole("table", { name: "Config differences" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("switches all sets in one undo step and applies a saved loadout preset", async ({ page }) => {
+  await openLoadedBuild(page);
+  await applySecondLoadout(page);
+
+  await page.locator("header h1").click();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await page.getByRole("button", { exact: true, name: "Loadout" }).click();
+  const dialog = page.getByRole("dialog", { name: "Loadout" });
+  await Promise.all(
+    ["Tree Spec", "Item Set", "Skill Set", "Config Set"].map(async (label) =>
+      expect(dialog.getByRole("combobox", { name: label })).toHaveValue("1"),
+    ),
+  );
+
+  await dialog.getByRole("combobox", { name: "Item Set" }).selectOption("2");
+  await dialog.getByRole("combobox", { name: "Skill Set" }).selectOption("2");
+  await dialog.getByRole("textbox", { name: "Preset name" }).fill("Bossing");
+  await dialog.getByRole("button", { name: "Save Preset" }).click();
+  const applyPreset = dialog.getByRole("button", { name: "Apply preset Bossing" });
+  await applyPreset.click();
+  await expect(applyPreset).toBeDisabled();
+  await expect(dialog.getByRole("combobox", { name: "Item Set" })).toHaveValue("2");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 });
 
 test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shortcuts modal", async ({

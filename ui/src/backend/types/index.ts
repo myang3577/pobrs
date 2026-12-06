@@ -20,6 +20,7 @@ import type {
   CalcsSkillTarget,
   FullDpsSkillRow,
 } from "./calcs";
+import type { BuildDiff, LoadoutSelection } from "./compare";
 import type { GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 
@@ -482,6 +483,8 @@ interface IpcClient {
   setWeaponSwap: (useSecondWeaponSet: boolean) => Promise<BuildView>;
   setActiveSkillSet: (setId: number) => Promise<BuildView>;
   setActiveConfigSet: (setId: number) => Promise<BuildView>;
+  /** Selects the tree spec and item, skill, and config sets in one undoable edit. */
+  switchLoadout: (selection: LoadoutSelection) => Promise<BuildView>;
   createSet: (kind: SetKind, title: string | null, activate: boolean) => Promise<BuildView>;
   duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
   renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
@@ -544,6 +547,8 @@ interface IpcClient {
   loadSavedBuild: (name: string) => Promise<BuildView>;
   /** Evaluates a saved build for comparison without modifying the active build or history. */
   evaluateSavedBuild: (name: string) => Promise<BuildView>;
+  /** Structural diff from the active build to a saved build. Changes nothing. */
+  compareSavedBuild: (name: string) => Promise<BuildDiff>;
   /** Deletes a saved build. Returns the names of the remaining saved builds. */
   deleteSavedBuild: (name: string) => Promise<readonly string[]>;
   /** Opens a native OS picker dialog. Returns `undefined` when the user cancels. */
@@ -599,6 +604,20 @@ export type {
   UpdateGemInput,
   UpdateSkillGroupInput,
 };
+export type {
+  BuildDiff,
+  BuildStatDelta,
+  ConfigInputDiff,
+  DiffKind,
+  GemDiff,
+  ItemDiffSummary,
+  ItemSlotDiff,
+  LoadoutSelection,
+  MasteryChange,
+  SkillGroupDiff,
+  TreeSpecDiff,
+  WeaponSetDiff,
+} from "./compare";
 export type {
   BreakdownComponent,
   BreakdownUnit,

@@ -10,6 +10,7 @@ import type {
   BuildView,
   DuplicateSetInput,
   IpcClient,
+  LoadoutSelection,
   NamedSetSummary,
   SetKind,
 } from "../../types";
@@ -176,6 +177,29 @@ function setActiveByKind(build: BuildView, kind: SetKind, id: number): BuildView
   });
 }
 
+const LOADOUT_KINDS: readonly (readonly [SetKind, keyof LoadoutSelection])[] = [
+  ["tree_spec", "tree_spec"],
+  ["item_set", "item_set"],
+  ["skill_set", "skill_set"],
+  ["config_set", "config_set"],
+];
+
+/** Selects all sets of a loadout. Every set is checked before any set changes. */
+function switchLoadout(build: BuildView, selection: LoadoutSelection): BuildView {
+  const picks = LOADOUT_KINDS.flatMap(([kind, key]) => {
+    const id = selection[key];
+    return id === null ? [] : [{ id, kind }];
+  });
+  for (const { id, kind } of picks) {
+    requireSet(SET_META[kind].label, build[SET_META[kind].listKey], id);
+  }
+  let next = build;
+  for (const { id, kind } of picks) {
+    next = setActiveByKind(next, kind, id);
+  }
+  return next;
+}
+
 type SetMockCommands = Pick<
   IpcClient,
   | "createSet"
@@ -187,6 +211,7 @@ type SetMockCommands = Pick<
   | "setActiveSkillSet"
   | "setActiveSpec"
   | "setWeaponSwap"
+  | "switchLoadout"
 >;
 
 function createSetMockCommands(
@@ -207,10 +232,12 @@ function createSetMockCommands(
       edit((build) => setActiveByKind(build, "tree_spec", specIndex)),
     setWeaponSwap: async (useSecond) =>
       edit((build) => ({ ...build, use_second_weapon_set: useSecond })),
+    switchLoadout: async (selection) => edit((build) => switchLoadout(build, selection)),
   };
 }
 
 export { createSetMockCommands };
+export { diffBuilds } from "./compare";
 export { BLANK_SETS, DEMO_SETS } from "./metadata";
 export { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
 export { forgetPoolItem } from "./pool-sync";

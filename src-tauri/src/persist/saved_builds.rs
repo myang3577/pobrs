@@ -1,7 +1,13 @@
 //! Tauri commands for builds saved on this computer.
 
-use pob_app::{active_spec, allocation_counts, evaluate_build, import_build_input};
+use std::sync::Arc;
+
+use pob_app::{
+    AppError, BuildDiff, GameBundle, active_spec, allocation_counts, evaluate_build,
+    import_build_input,
+};
 use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
 use tauri::State;
 
 use crate::build_view::{self, SessionView};
@@ -44,13 +50,16 @@ impl DesktopState {
         let mut state = self.lock()?;
         let import = state.import_build(&xml).map_err(|err| err.to_string())?;
         state.mark_saved(name);
-        view_with_output(&state, import.output)
-            .ok_or_else(|| pob_app::AppError::NoActiveBuild.to_string())
+        view_with_output(&state, import.output).ok_or_else(|| AppError::NoActiveBuild.to_string())
     }
 
-    /// Evaluates a saved build without modifying the active build, history, or dirty state.
-    pub(crate) fn evaluate_saved_build(&self, name: &str) -> Result<BuildView, String> {
-        let name = name.trim();
+    /// Reads and parses a saved build, and returns it with the loaded game data of its game.
+    ///
+    /// Only the game check holds the state lock. A build of another game is an error.
+    fn saved_build_with_bundle(
+        &self,
+        name: &str,
+    ) -> Result<(BuildDocument, Arc<GameBundle>), String> {
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let doc = import_build_input(&xml).map_err(|err| err.to_string())?;
         let state = self.lock()?;
@@ -63,24 +72,42 @@ impl DesktopState {
                 game_label(doc.game)
             ));
         }
-        let Some(bundle) = state.bundle(doc.game) else {
-            return Err(format!(
-                "load {} game data to compare",
-                game_label(doc.game)
-            ));
-        };
-        let output = evaluate_build(&doc, bundle).map_err(|err| err.to_string())?;
+        let bundle = state
+            .bundle_shared(doc.game)
+            .ok_or_else(|| format!("load {} game data to compare", game_label(doc.game)))?;
+        Ok((doc, bundle))
+    }
+
+    /// Evaluates a saved build without modifying the active build, history, or dirty state.
+    /// The calculation runs outside the state lock.
+    pub(crate) fn evaluate_saved_build(&self, name: &str) -> Result<BuildView, String> {
+        let (doc, bundle) = self.saved_build_with_bundle(name.trim())?;
+        let output = evaluate_build(&doc, &bundle).map_err(|err| err.to_string())?;
         let spec_version = active_spec(&doc).and_then(|spec| spec.tree_version.as_deref());
         let tree = bundle.tree_for_version(spec_version);
         let counts = allocation_counts(&doc, Some(tree));
         Ok(build_view::build_view(
             &doc,
             Some(tree),
-            Some(bundle),
+            Some(&bundle),
             Some(output),
             counts,
             SessionView::default(),
         ))
+    }
+
+    /// Compares the active build, as the base, with a saved build, as the target. It does not
+    /// modify the active build, history, or dirty state. The saved build is read, parsed, and
+    /// calculated outside the state lock.
+    pub(crate) fn compare_saved_build(&self, name: &str) -> Result<BuildDiff, String> {
+        if self.lock()?.active_build().is_none() {
+            return Err(AppError::NoActiveBuild.to_string());
+        }
+        let (doc, bundle) = self.saved_build_with_bundle(name.trim())?;
+        let output = evaluate_build(&doc, &bundle).map_err(|err| err.to_string())?;
+        self.lock()?
+            .compare_with_document(&doc, Some(&output))
+            .map_err(|err| err.to_string())
     }
 
     /// Deletes a saved build. Returns the names of the remaining saved builds.
@@ -123,6 +150,14 @@ pub(crate) async fn evaluate_saved_build(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.evaluate_saved_build(&name)).await
+}
+
+#[tauri::command]
+pub(crate) async fn compare_saved_build(
+    name: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildDiff, String> {
+    run_blocking(state, move |desktop| desktop.compare_saved_build(&name)).await
 }
 
 #[tauri::command]

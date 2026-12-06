@@ -1,6 +1,9 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
 
+// Zero is the lowest count.
+/* oxlint-disable eslint/no-magic-numbers */
+
 import type {
   BaseItemOption,
   Game,
@@ -52,6 +55,15 @@ function expectNumber(obj: JsonObject, key: string, command: string): number {
     throw invalidResponse(command, `expected '${key}' to be a finite number`);
   }
   return val;
+}
+
+/** A whole number that is zero or more, such as an index, a node ID, a level, or a quality. */
+function expectCount(obj: JsonObject, key: string, command: string): number {
+  const value = expectNumber(obj, key, command);
+  if (!Number.isInteger(value) || value < 0) {
+    throw invalidResponse(command, `expected '${key}' to be a non-negative integer`);
+  }
+  return value;
 }
 
 function expectNullableNumber(obj: JsonObject, key: string, command: string): number | null {
@@ -256,6 +268,7 @@ function parseSavedBuildNames(value: unknown, command: string): readonly string[
 export {
   expectArray,
   expectBoolean,
+  expectCount,
   expectNullableBoolean,
   expectNullableNumber,
   expectNullableString,

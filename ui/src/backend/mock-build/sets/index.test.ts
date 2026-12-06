@@ -186,3 +186,53 @@ describe("set snapshots across export and history", () => {
     expect(slots(await client.setActiveItemSet(1))).toStrictEqual(["Ring 1"]);
   });
 });
+
+describe("loadout switch and saved build diff", () => {
+  const ALL_SECOND = { config_set: 2, item_set: 2, skill_set: 2, tree_spec: 2 };
+
+  it("switches every set in one undo step", async () => {
+    const client = await demoClient();
+    await withAmuletInSet2(client);
+    const switched = await client.switchLoadout(ALL_SECOND);
+    expect({
+      config: switched.active_config_set,
+      item: switched.active_item_set,
+      skill: switched.active_skill_set,
+      slots: slots(switched),
+      spec: switched.active_spec,
+    }).toStrictEqual({ config: 2, item: 2, skill: 2, slots: ["Amulet"], spec: 2 });
+    const undone = await client.undoBuild();
+    expect([undone.active_spec, undone.active_item_set, undone.active_skill_set]).toStrictEqual([
+      1, 1, 1,
+    ]);
+    expect(undone.active_config_set).toBe(1);
+  });
+
+  it("rejects an unknown set before any set changes", async () => {
+    const client = await demoClient();
+    const before = await client.getBuildView();
+    await expect(
+      client.switchLoadout({ config_set: 9, item_set: 2, skill_set: null, tree_spec: null }),
+    ).rejects.toThrow("config set 9 not found");
+    await expect(client.getBuildView()).resolves.toBe(before);
+  });
+
+  it("diffs the active build against a saved build", async () => {
+    const client = await demoClient();
+    await client.saveBuild("Alpha");
+    await client.switchLoadout(ALL_SECOND);
+    const diff = await client.compareSavedBuild("Alpha");
+    expect({
+      addedNodes: diff.tree.added_nodes,
+      items: diff.items.map((item) => [item.slot, item.kind]),
+      skillKinds: [...new Set(diff.skills.map((group) => group.kind))],
+      statsDiffer: diff.stats.length > 0,
+    }).toStrictEqual({
+      addedNodes: [2, 3, 4],
+      items: [["Ring 1", "added"]],
+      skillKinds: ["added"],
+      statsDiffer: true,
+    });
+    await expect(client.compareSavedBuild("Missing")).rejects.toThrow("not found");
+  });
+});

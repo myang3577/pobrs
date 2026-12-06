@@ -186,6 +186,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::sets::set_weapon_swap,
             edit::sets::set_active_skill_set,
             edit::sets::set_active_config_set,
+            edit::sets::switch_loadout,
             edit::sets::create_set,
             edit::sets::duplicate_set,
             edit::sets::rename_set,
@@ -229,6 +230,7 @@ pub fn run() -> Result<(), tauri::Error> {
             saved_builds::save_build,
             saved_builds::load_saved_build,
             saved_builds::evaluate_saved_build,
+            saved_builds::compare_saved_build,
             saved_builds::delete_saved_build,
             build_files::import_build_file,
             build_files::export_build_file

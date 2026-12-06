@@ -1,6 +1,6 @@
 //! Tests for the desktop commands that switch sets and weapon swap.
 
-use pob_app::SetKind;
+use pob_app::{LoadoutSelection, SetKind};
 
 use crate::tests::loaded_state;
 
@@ -114,5 +114,55 @@ fn desktop_set_crud_creates_duplicates_renames_deletes_and_undoes() -> TestResul
     assert_eq!(undone.sets.config_sets.len(), 2);
     let redone = state.redo_build()?;
     assert_eq!(redone.sets.config_sets.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn switch_loadout_changes_all_sets_in_one_undo_step() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(SETS_XML)?;
+    let before = state.build_view()?.ok_or("missing view")?;
+    assert!(!before.session.can_undo);
+
+    let switched = state.switch_loadout(LoadoutSelection {
+        tree_spec: Some(2),
+        item_set: Some(2),
+        skill_set: Some(2),
+        config_set: Some(2),
+    })?;
+    assert_eq!(switched.sets.active_spec, 2);
+    assert_eq!(switched.sets.active_item_set, 2);
+    assert_eq!(switched.sets.active_skill_set, 2);
+    assert_eq!(switched.sets.active_config_set, 2);
+    assert_eq!(switched.allocated_nodes, vec![1, 2]);
+    assert_eq!(switched.skills.len(), 1);
+    assert!(switched.session.can_undo);
+
+    let undone = state.undo_build()?;
+    assert_eq!(undone.sets.active_spec, 1);
+    assert_eq!(undone.sets.active_item_set, 1);
+    assert_eq!(undone.sets.active_skill_set, 1);
+    assert_eq!(undone.sets.active_config_set, 1);
+    assert!(!undone.session.can_undo);
+    Ok(())
+}
+
+#[test]
+fn switch_loadout_with_an_unknown_set_leaves_the_build_unchanged() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(SETS_XML)?;
+    let error = state.switch_loadout(LoadoutSelection {
+        tree_spec: Some(2),
+        item_set: Some(2),
+        skill_set: None,
+        config_set: Some(9),
+    });
+    assert!(error.is_err_and(|message| message.contains("config set")));
+
+    let view = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(view.sets.active_spec, 1);
+    assert_eq!(view.sets.active_item_set, 1);
+    assert_eq!(view.sets.active_config_set, 1);
+    assert!(!view.session.can_undo);
     Ok(())
 }

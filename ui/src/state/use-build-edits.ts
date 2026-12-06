@@ -10,6 +10,7 @@ import type {
   DuplicateSetInput,
   ExportedBuild,
   IpcClient,
+  LoadoutSelection,
   NodeDiffPreview,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
@@ -53,6 +54,8 @@ interface BuildEdits extends ItemEdits {
   readonly handleSetActiveSkillSet: (setId: number) => Promise<boolean>;
   readonly handleSetActiveSpec: (specIndex: number) => Promise<boolean>;
   readonly handleSetWeaponSwap: (useSecondWeaponSet: boolean) => Promise<boolean>;
+  /** Selects the sets of a loadout in one undoable edit. */
+  readonly handleSwitchLoadout: (selection: LoadoutSelection) => Promise<boolean>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
   readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
@@ -237,6 +240,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetTreeJewel: async (nodeId, itemId) =>
         edit(async () => client.setTreeJewel(nodeId, itemId)),
       handleSetWeaponSwap: async (useSecond) => edit(async () => client.setWeaponSwap(useSecond)),
+      handleSwitchLoadout: async (selection) => edit(async () => client.switchLoadout(selection)),
       handleToggleGem: async (groupIndex, gemIndex) =>
         edit(async () => client.toggleGem(groupIndex, gemIndex)),
       handleToggleGroup: async (groupIndex) =>

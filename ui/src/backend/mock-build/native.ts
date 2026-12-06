@@ -15,7 +15,13 @@ import type {
   RankSupportGemsInput,
   SupportRankingResult,
 } from "../types";
-import { attachSetSnapshots, copySetSnapshots, getSetSnapshots, parseSetSnapshots } from "./sets";
+import {
+  attachSetSnapshots,
+  copySetSnapshots,
+  diffBuilds,
+  getSetSnapshots,
+  parseSetSnapshots,
+} from "./sets";
 import { mockBaseItems, mockUniques } from "./base-items";
 import { mockGems, mockSupportRanking } from "./gems";
 import { GAME_LABELS } from "../../game-labels";
@@ -174,6 +180,7 @@ function importMockBuild(input: string, loaded: ReadonlySet<Game>): BuildView {
 
 type NativeMockCommands = Pick<
   IpcClient,
+  | "compareSavedBuild"
   | "evaluateSavedBuild"
   | "exportBuildFile"
   | "importBuildFile"
@@ -241,6 +248,10 @@ function rankSupports(
 
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
   return {
+    compareSavedBuild: async (name: string) => {
+      const active = context.requireBuild();
+      return diffBuilds(active, evaluateSaved(context, name));
+    },
     evaluateSavedBuild: async (name: string) => evaluateSaved(context, name),
     exportBuildFile: async (path: string) => {
       context.requireBuild();
