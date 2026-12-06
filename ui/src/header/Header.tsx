@@ -1,14 +1,15 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
 
 import type { AppStatus, BuildSummary, BuildView, ExportedBuild, Game } from "../backend/types";
 import { GAMES, GAME_LABELS } from "../game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./BuildHeaderControls";
-import { BuildsModal } from "./BuildsModal";
-import { ExportModal } from "./ExportModal";
+import { BuildsModal } from "./modals/BuildsModal";
+import { ExportModal } from "./modals/ExportModal";
 import { HeaderActions } from "./HeaderActions";
 import type { HeaderActionsProps } from "./HeaderActions";
 import type { JSX } from "react";
@@ -28,6 +29,8 @@ interface HeaderProps {
   readonly onOpenImport: () => void;
   /** Starts a clean build of the active game. */
   readonly onNewBuild: () => void;
+  /** Guarded load callback invoked when loading a saved build over unsaved changes. */
+  readonly onGuardedLoad: (name: string) => void;
 }
 
 /** Build badge text, or an empty string when the build is of another game. */
@@ -55,6 +58,7 @@ function Header({
   onSwitchGame,
   onOpenImport,
   onNewBuild,
+  onGuardedLoad,
 }: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
   const data = statusBadge(status?.loaded_games.includes(game) ?? false, "Loaded", "Not Loaded");
@@ -93,12 +97,20 @@ function Header({
             Mock Data
           </span>
         )}
+        {build !== undefined && (
+          <span className="badge build-name">{build.active_build_name ?? "Untitled"}</span>
+        )}
+        {build?.is_dirty === true && (
+          <span className="badge warn" role="status">
+            Unsaved changes
+          </span>
+        )}
         {badge !== "" && <span className="badge build-badge">{badge}</span>}
         <span className={`badge data-status ${data.className}`}>Game data: {data.label}</span>
         <HeaderActions
-          game={game}
           build={build}
           edits={edits}
+          savedBuilds={savedBuilds}
           comparison={comparison}
           onNewBuild={onNewBuild}
           onOpenBuilds={() => {
@@ -123,6 +135,9 @@ function Header({
         <BuildsModal
           savedBuilds={savedBuilds}
           canSave={build !== undefined}
+          activeBuildName={build?.active_build_name ?? null}
+          isDirty={build?.is_dirty ?? false}
+          onGuardedLoad={onGuardedLoad}
           onClose={() => {
             setBuildsOpen(false);
           }}

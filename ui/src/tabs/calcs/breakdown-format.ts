@@ -8,11 +8,6 @@ import { formatStat } from "../../stats/format";
 
 const LOCALE = "en-US";
 
-const EXTRA_LABELS: Readonly<Record<string, string>> = {
-  Accuracy: "Accuracy",
-  Ward: "Ward",
-};
-
 const STAT_BY_KEY: ReadonlyMap<string, StatRow> = new Map(
   Object.values(STAT).map((entry) => [entry.key, entry]),
 );
@@ -34,7 +29,7 @@ function breakdownStatLabel(statKey: string): string {
   if (fromCatalog !== undefined) {
     return fromCatalog.label;
   }
-  return EXTRA_LABELS[statKey] ?? statKey;
+  return statKey;
 }
 
 /** Formats a numeric value using the stat catalog format when known. */

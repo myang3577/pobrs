@@ -462,3 +462,49 @@ fn imbued_support_is_poe1_only_and_needs_a_build() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn tracks_dirty_state_and_active_build_name_across_edits_saves_and_resets() -> TestResult {
+    let empty = AppState::new();
+    assert!(!empty.is_dirty());
+    assert_eq!(empty.active_build_name(), None);
+
+    let mut state = state_with(BUILD)?;
+    assert!(!state.is_dirty());
+    assert_eq!(state.active_build_name(), None);
+
+    state.toggle_passive_node(2, 0)?;
+    assert!(state.is_dirty());
+
+    state.undo()?;
+    assert!(
+        !state.is_dirty(),
+        "undoing back to clean state clears dirty"
+    );
+
+    state.redo()?;
+    assert!(state.is_dirty(), "redoing past clean state marks dirty");
+
+    state.mark_saved("my-sorc");
+    assert!(!state.is_dirty());
+    assert_eq!(state.active_build_name(), Some("my-sorc"));
+
+    // Undoing before the saved checkpoint is also a change from the saved snapshot.
+    state.undo()?;
+    assert!(state.is_dirty());
+    assert_eq!(state.active_build_name(), Some("my-sorc"));
+    state.redo()?;
+    assert!(!state.is_dirty());
+
+    state.import_build(BUILD)?;
+    assert!(!state.is_dirty());
+    assert_eq!(state.active_build_name(), None);
+
+    state.mark_saved("before-new");
+    state.toggle_passive_node(2, 0)?;
+    assert!(state.is_dirty());
+    state.new_build(Game::Poe1)?;
+    assert!(!state.is_dirty());
+    assert_eq!(state.active_build_name(), None);
+    Ok(())
+}

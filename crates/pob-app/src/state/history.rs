@@ -13,6 +13,7 @@ const HISTORY_LIMIT: usize = 50;
 pub(super) struct History {
     undo: Vec<BuildDocument>,
     redo: Vec<BuildDocument>,
+    clean: Option<BuildDocument>,
 }
 
 impl History {
@@ -20,12 +21,21 @@ impl History {
         Self {
             undo: Vec::new(),
             redo: Vec::new(),
+            clean: None,
         }
     }
 
     pub(super) fn clear(&mut self) {
         self.undo.clear();
         self.redo.clear();
+    }
+
+    pub(super) fn mark_clean(&mut self, doc: &BuildDocument) {
+        self.clean = Some(doc.clone());
+    }
+
+    pub(super) fn is_clean(&self, doc: &BuildDocument) -> bool {
+        self.clean.as_ref() == Some(doc)
     }
 }
 

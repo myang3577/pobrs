@@ -74,6 +74,7 @@ pub struct AppState {
     poe1_bundle: Option<GameBundle>,
     poe2_bundle: Option<GameBundle>,
     build: Option<(BuildDocument, BuildSummary)>,
+    build_name: Option<String>,
     history: History,
 }
 
@@ -94,6 +95,7 @@ impl AppState {
             poe1_bundle: None,
             poe2_bundle: None,
             build: None,
+            build_name: None,
             history: History::new(),
         }
     }
@@ -133,6 +135,28 @@ impl AppState {
         self.build.as_ref().map(|(doc, _)| doc)
     }
 
+    /// Returns the saved name of the active build, if it was loaded from or saved to the store.
+    #[must_use]
+    pub fn active_build_name(&self) -> Option<&str> {
+        self.build_name.as_deref()
+    }
+
+    /// Returns whether the active build differs from its last clean (saved, loaded, or imported)
+    /// state.
+    #[must_use]
+    pub fn is_dirty(&self) -> bool {
+        self.active_build()
+            .is_some_and(|doc| !self.history.is_clean(doc))
+    }
+
+    /// Records that the active build matches the saved build named `name`.
+    pub fn mark_saved(&mut self, name: &str) {
+        self.build_name = Some(name.to_owned());
+        if let Some((doc, _)) = &self.build {
+            self.history.mark_clean(doc);
+        }
+    }
+
     /// Returns passive, ascendancy, and total allocated node counts of the active build.
     #[must_use]
     pub fn allocation_counts(&self) -> AllocationCounts {
@@ -167,7 +191,9 @@ impl AppState {
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
         self.active_game = doc.game;
+        self.build_name = None;
         self.history.clear();
+        self.history.mark_clean(&doc);
         self.build = Some((doc, summary.clone()));
         Ok(BuildImport { summary, output })
     }

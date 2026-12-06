@@ -88,7 +88,7 @@ fn desktop_preview_equip_item_returns_deltas_without_mutating_build() -> TestRes
     let after = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(after.items, before.items);
     assert_eq!(after.all_items, before.all_items);
-    assert!(!after.can_undo);
+    assert!(!after.session.can_undo);
     Ok(())
 }
 

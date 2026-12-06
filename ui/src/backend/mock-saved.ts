@@ -1,5 +1,5 @@
 // Saved builds and history of the in-memory backend. They mirror the Rust rules and errors.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -21,15 +21,29 @@ function isWindowsReserved(name: string): boolean {
   return WINDOWS_RESERVED.test((name.split(".")[0] ?? "").trimEnd());
 }
 
-/** Undo and redo stacks, and the saved builds. */
+/** Stable JSON key of a build excluding session flags (`can_undo`, `can_redo`, `is_dirty`). */
+function buildContentKey(build: BuildView): string {
+  const {
+    active_build_name: _name,
+    can_redo: _redo,
+    can_undo: _undo,
+    is_dirty: _dirty,
+    ...content
+  } = build;
+  return JSON.stringify(content);
+}
+
+/** Undo and redo stacks, dirty checkpoint, active saved name, and the saved builds. */
 interface MockHistory {
   undo: BuildView[];
   redo: BuildView[];
+  cleanKey: string;
+  activeName: string | null;
   readonly saved: Map<string, BuildView>;
 }
 
 function createHistory(): MockHistory {
-  return { redo: [], saved: new Map(), undo: [] };
+  return { activeName: null, cleanKey: "", redo: [], saved: new Map(), undo: [] };
 }
 
 function clearHistory(history: MockHistory): void {
@@ -37,9 +51,21 @@ function clearHistory(history: MockHistory): void {
   history.redo = [];
 }
 
-/** The build with the undo and redo flags of the history. */
+/** Sets the clean checkpoint and saved name of the active build. */
+function markClean(history: MockHistory, build: BuildView, name: string | null): void {
+  history.cleanKey = buildContentKey(build);
+  history.activeName = name;
+}
+
+/** The build with the undo, redo, dirty, and active saved name flags of the history. */
 function withFlags(history: MockHistory, build: BuildView): BuildView {
-  return { ...build, can_redo: history.redo.length > 0, can_undo: history.undo.length > 0 };
+  return {
+    ...build,
+    active_build_name: history.activeName,
+    can_redo: history.redo.length > 0,
+    can_undo: history.undo.length > 0,
+    is_dirty: buildContentKey(build) !== history.cleanKey,
+  };
 }
 
 function pushBounded(stack: BuildView[], build: BuildView): void {
@@ -99,7 +125,9 @@ function savedNames(history: MockHistory): readonly string[] {
 }
 
 function saveBuild(history: MockHistory, build: BuildView, name: string): readonly string[] {
-  history.saved.set(validSavedName(name), build);
+  const trimmed = validSavedName(name);
+  history.saved.set(trimmed, build);
+  markClean(history, build, trimmed);
   return savedNames(history);
 }
 
@@ -119,14 +147,17 @@ function deleteSavedBuild(history: MockHistory, name: string): readonly string[]
 }
 
 export {
+  buildContentKey,
   clearHistory,
   createHistory,
   deleteSavedBuild,
+  markClean,
   recordEdit,
   saveBuild,
   savedBuild,
   savedNames,
   stepHistory,
+  validSavedName,
   withFlags,
 };
 export type { Direction, MockHistory };

@@ -18,6 +18,7 @@ import {
   nodePoint,
   openTab,
   renderApp,
+  submitImport,
 } from "./test-support";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -75,7 +76,9 @@ describe("workbench items, skills, header, and tree polish", () => {
       expect(build.level).toBe(95);
     });
 
-    await importBuild(POE2_XML);
+    submitImport(POE2_XML);
+    fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    await screen.findByRole("button", { name: "PoE 2", pressed: true });
     expect(screen.queryByLabelText("Bandit")).toBeNull();
     fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Monk" } });
     await screen.findByText("Monk · Lv 90");

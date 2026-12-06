@@ -7,7 +7,7 @@
 import { isModalOpen, isTextEditing } from "../state/use-history-shortcuts";
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
-import { Modal } from "./Modal";
+import { Modal } from "./modals/Modal";
 
 const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] = [
   { action: "Undo", combo: "Ctrl/Cmd+Z" },

@@ -270,8 +270,10 @@ interface BuildView {
   readonly active_skill_set: number;
   readonly config_sets: readonly NamedSetSummary[];
   readonly active_config_set: number;
+  readonly active_build_name: string | null;
   readonly can_undo: boolean;
   readonly can_redo: boolean;
+  readonly is_dirty: boolean;
   /** Passive tree version of the active spec. A change means the tree graph must reload. */
   readonly tree_version: string | null;
 }
@@ -417,6 +419,12 @@ interface UpdateSkillGroupInput {
   readonly mainActiveSkill?: number;
 }
 
+/** Request for a native OS directory or XML file picker dialog. */
+interface PickRequest {
+  readonly kind: "directory" | "open-xml" | "save-xml";
+  readonly title: string;
+}
+
 /** Typed client for the Tauri commands. */
 interface IpcClient {
   /** `true` for the in-memory demo backend, which does not run the Rust engine. */
@@ -508,8 +516,16 @@ interface IpcClient {
   saveBuild: (name: string) => Promise<readonly string[]>;
   /** Makes a saved build the active build. It clears the undo history. */
   loadSavedBuild: (name: string) => Promise<BuildView>;
+  /** Evaluates a saved build for comparison without modifying the active build or history. */
+  evaluateSavedBuild: (name: string) => Promise<BuildView>;
   /** Deletes a saved build. Returns the names of the remaining saved builds. */
   deleteSavedBuild: (name: string) => Promise<readonly string[]>;
+  /** Opens a native OS picker dialog. Returns `undefined` when the user cancels. */
+  pickPath: (request: PickRequest) => Promise<string | undefined>;
+  /** Imports a build from an XML or share-code file on disk. */
+  importBuildFile: (path: string) => Promise<BuildImportSummary>;
+  /** Writes the active build XML to a file on disk without marking it as a saved build. */
+  exportBuildFile: (path: string) => Promise<void>;
 }
 
 export type {
@@ -544,6 +560,7 @@ export type {
   NamedSetSummary,
   NodeDiffPreview,
   NonFiniteKind,
+  PickRequest,
   SetBuildHeaderInput,
   RestoreError,
   SetCharacterChoicesInput,

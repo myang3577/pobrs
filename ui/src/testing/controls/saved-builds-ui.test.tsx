@@ -16,6 +16,7 @@ import {
   importBuild,
   openTab,
   renderApp,
+  submitImport,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -59,7 +60,8 @@ describe("saved builds modal", () => {
 
     await saveAs(dialog, "  My build ");
 
-    expect(within(dialog).getByLabelText<HTMLInputElement>("Build name").value).toBe("");
+    expect(within(dialog).getByLabelText<HTMLInputElement>("Build name").value).toBe("My build");
+    await expect(within(dialog).findByText("(active)")).resolves.toBeInstanceOf(HTMLElement);
     await expect(client.listSavedBuilds()).resolves.toStrictEqual(["My build"]);
   });
 
@@ -67,7 +69,6 @@ describe("saved builds modal", () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "My build");
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm new?" }));
     await vi.waitFor(async () => {
       await expect(currentNotes(client)).resolves.toBe("");
     });
@@ -205,5 +206,67 @@ describe("saved builds modal failures and races", () => {
       expect(within(dialog).getByText("Fresh")).toBeInstanceOf(HTMLElement);
     });
     expect(within(dialog).queryByText("No saved builds.")).toBeNull();
+  });
+});
+
+async function dirtyNotes(text: string): Promise<void> {
+  openTab("Notes");
+  fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
+  await screen.findByText("Unsaved changes");
+}
+
+describe("dirty badge and unsaved-changes guard", () => {
+  it("shows Unsaved changes after an edit and clears it with the saved name on Save", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    await dirtyNotes("Draft notes");
+    const dialog = await openBuilds();
+    await saveAs(dialog, "League Starter");
+    closeBuilds(dialog);
+
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Unsaved changes")).toBeNull();
+      expect(screen.getByText("League Starter", { selector: ".build-name" })).toBeInstanceOf(
+        HTMLElement,
+      );
+    });
+
+    const reopened = await openBuilds();
+    expect(within(reopened).getByLabelText<HTMLInputElement>("Build name").value).toBe(
+      "League Starter",
+    );
+    expect(within(reopened).getByText("(active)")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("guards Import and Load saved build when dirty, supporting Cancel and Discard", async () => {
+    const client = await renderApp();
+    await saveBuildWithNotes(client, "Alpha");
+    await dirtyNotes("Dirty change");
+
+    // Guarded Import: Cancel keeps dirty notes, Discard replaces build.
+    submitImport(POE2_XML);
+    const importDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    expect(within(importDialog).getByText(/Alpha/u)).toBeInstanceOf(HTMLElement);
+    fireEvent.click(within(importDialog).getByRole("button", { name: "Cancel" }));
+    await expect(currentNotes(client)).resolves.toBe("Dirty change");
+
+    // Guarded Load saved build: Cancel keeps dirty notes, Discard loads Alpha.
+    const buildsDialog = await openBuilds();
+    fireEvent.click(await within(buildsDialog).findByRole("button", { name: "Load Alpha" }));
+    const loadDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(loadDialog).getByRole("button", { name: "Discard changes" }));
+    await vi.waitFor(async () => {
+      await expect(currentNotes(client)).resolves.toBe("Saved notes");
+      expect(screen.queryByText("Unsaved changes")).toBeNull();
+    });
+
+    // Clean build runs Import without prompting.
+    submitImport(POE2_XML);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await screen.findByRole("button", { name: "PoE 2", pressed: true });
   });
 });

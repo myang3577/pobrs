@@ -10,13 +10,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { Modal } from "./Modal";
-import type { SavedBuilds } from "../state/use-saved-builds";
-import { errorMessage } from "../backend/ipc";
+import type { SavedBuilds } from "../../state/use-saved-builds";
+import { errorMessage } from "../../backend/ipc";
 
 interface BuildsModalProps {
   readonly savedBuilds: SavedBuilds;
   /** Whether a build exists to save. */
   readonly canSave: boolean;
+  /** Active saved build name, or `null` for an untitled build. */
+  readonly activeBuildName: string | null;
+  /** Whether the active build has unsaved changes. */
+  readonly isDirty: boolean;
+  /** Guarded load handler when the active build has unsaved changes. */
+  readonly onGuardedLoad: (name: string) => void;
   readonly onClose: () => void;
 }
 
@@ -73,15 +79,34 @@ function useSavedList(savedBuilds: SavedBuilds): {
 }
 
 /** Saves the active build by name, and loads or deletes saved builds. */
-function BuildsModal({ savedBuilds, canSave, onClose }: BuildsModalProps): JSX.Element {
+function BuildsModal({
+  savedBuilds,
+  canSave,
+  activeBuildName,
+  isDirty,
+  onGuardedLoad,
+  onClose,
+}: BuildsModalProps): JSX.Element {
   const { names, error, busy, setNames, attempt } = useSavedList(savedBuilds);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(activeBuildName ?? "");
   const trimmed = name.trim();
 
   function handleSave(): void {
     void attempt(async () => {
       setNames(await savedBuilds.save(trimmed));
-      setName("");
+      setName(trimmed);
+    });
+  }
+
+  function handleLoad(saved: string): void {
+    if (isDirty) {
+      onClose();
+      onGuardedLoad(saved);
+      return;
+    }
+    void attempt(async () => {
+      await savedBuilds.load(saved);
+      onClose();
     });
   }
 
@@ -118,15 +143,13 @@ function BuildsModal({ savedBuilds, canSave, onClose }: BuildsModalProps): JSX.E
         {names.map((saved) => (
           <li key={saved}>
             <span>{saved}</span>
+            {saved === activeBuildName && <small className="muted">(active)</small>}
             <button
               type="button"
               aria-label={`Load ${saved}`}
               disabled={busy}
               onClick={() => {
-                void attempt(async () => {
-                  await savedBuilds.load(saved);
-                  onClose();
-                });
+                handleLoad(saved);
               }}
             >
               Load

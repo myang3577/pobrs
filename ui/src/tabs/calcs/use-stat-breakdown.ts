@@ -1,7 +1,7 @@
 // Hook options contain functions and BuildView objects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, StatBreakdown } from "../../backend/types";
+import type { BuildView, Game, StatBreakdown } from "../../backend/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StatSelection } from "../../stats/StatRows";
 import { errorMessage } from "../../backend/ipc";
@@ -9,7 +9,7 @@ import { errorMessage } from "../../backend/ipc";
 interface BreakdownRequest {
   readonly build: BuildView | undefined;
   readonly buildRevision: number;
-  readonly getStatBreakdown: ((stat: string) => Promise<StatBreakdown | undefined>) | undefined;
+  readonly getStatBreakdown: (stat: string) => Promise<StatBreakdown | undefined>;
 }
 
 interface BreakdownState {
@@ -18,8 +18,13 @@ interface BreakdownState {
   readonly error: string | undefined;
 }
 
-interface LoadedBreakdown {
+interface ActiveBreakdownQuery {
   readonly key: string;
+  readonly stat: string;
+  readonly game: Game;
+}
+
+interface LoadedBreakdown extends ActiveBreakdownQuery {
   readonly breakdown: StatBreakdown | undefined;
   readonly error: string | undefined;
 }
@@ -43,26 +48,45 @@ function resolveActiveStat(
   return undefined;
 }
 
-function makeRequestKey(
+function buildQuery(
   activeStat: string | undefined,
   build: BuildView | undefined,
   buildRevision: number,
-): string | undefined {
+): ActiveBreakdownQuery | undefined {
   if (activeStat === undefined || build === undefined) {
     return undefined;
   }
-  return `${activeStat}@${buildRevision}:${build.game}`;
+  return {
+    game: build.game,
+    key: `${activeStat}@${buildRevision}:${build.game}`,
+    stat: activeStat,
+  };
+}
+
+function previousBreakdownForStat(
+  loaded: LoadedBreakdown | undefined,
+  query: ActiveBreakdownQuery,
+): StatBreakdown | undefined {
+  if (loaded !== undefined && loaded.stat === query.stat && loaded.game === query.game) {
+    return loaded.breakdown;
+  }
+  return undefined;
 }
 
 function deriveState(
-  requestKey: string | undefined,
+  query: ActiveBreakdownQuery | undefined,
   loaded: LoadedBreakdown | undefined,
 ): BreakdownState {
-  if (requestKey === undefined) {
+  if (query === undefined) {
     return { breakdown: undefined, error: undefined, status: "ready" };
   }
-  if (loaded?.key !== requestKey) {
-    return { breakdown: undefined, error: undefined, status: "loading" };
+  if (loaded?.key !== query.key) {
+    // Keep the previous breakdown visible while refreshing the same stat on edit.
+    return {
+      breakdown: previousBreakdownForStat(loaded, query),
+      error: undefined,
+      status: "loading",
+    };
   }
   if (loaded.error !== undefined) {
     return { breakdown: undefined, error: loaded.error, status: "error" };
@@ -79,15 +103,69 @@ function toggleStat(current: string | undefined, statKey: string): string | unde
 
 async function fetchBreakdownResult(
   fetchBreakdown: (stat: string) => Promise<StatBreakdown | undefined>,
-  stat: string,
-  key: string,
+  query: ActiveBreakdownQuery,
 ): Promise<LoadedBreakdown> {
   try {
-    const breakdown = await fetchBreakdown(stat);
-    return { breakdown, error: undefined, key };
+    const breakdown = await fetchBreakdown(query.stat);
+    return { ...query, breakdown, error: undefined };
   } catch (error) {
-    return { breakdown: undefined, error: errorMessage(error), key };
+    return { ...query, breakdown: undefined, error: errorMessage(error) };
   }
+}
+
+function useBreakdownFetch(
+  query: ActiveBreakdownQuery | undefined,
+  getStatBreakdown: (stat: string) => Promise<StatBreakdown | undefined>,
+): LoadedBreakdown | undefined {
+  const [loaded, setLoaded] = useState<LoadedBreakdown>();
+  useEffect(() => {
+    let current = true;
+    async function load(): Promise<void> {
+      if (query === undefined) {
+        return;
+      }
+      const result = await fetchBreakdownResult(getStatBreakdown, query);
+      if (current) {
+        setLoaded(result);
+      }
+    }
+    void load();
+    return (): void => {
+      current = false;
+    };
+  }, [getStatBreakdown, query]);
+  return loaded;
+}
+
+function selectableOf(build: BuildView | undefined): ReadonlySet<string> {
+  if (build === undefined || !build.evaluated) {
+    return EMPTY_SET;
+  }
+  return new Set(build.supported_breakdown_stats);
+}
+
+function useSelectedStat(build: BuildView | undefined): {
+  readonly activeStat: string | undefined;
+  readonly closeBreakdown: () => void;
+  readonly selection: StatSelection;
+} {
+  const [selectedStat, setSelectedStat] = useState<string>();
+  const selectableStats = useMemo<ReadonlySet<string>>(() => selectableOf(build), [build]);
+  const activeStat = resolveActiveStat(selectedStat, selectableStats);
+  if (selectedStat !== undefined && activeStat === undefined) {
+    setSelectedStat(undefined);
+  }
+  const onSelectStat = useCallback((statKey: string) => {
+    setSelectedStat((current) => toggleStat(current, statKey));
+  }, []);
+  const closeBreakdown = useCallback(() => {
+    setSelectedStat(undefined);
+  }, []);
+  const selection = useMemo<StatSelection>(
+    () => ({ onSelectStat, selectableStats, selectedStat: activeStat }),
+    [activeStat, onSelectStat, selectableStats],
+  );
+  return { activeStat, closeBreakdown, selection };
 }
 
 /**
@@ -99,55 +177,13 @@ function useStatBreakdown({
   buildRevision,
   getStatBreakdown,
 }: BreakdownRequest): StatBreakdownController {
-  const [selectedStat, setSelectedStat] = useState<string>();
-  const [loaded, setLoaded] = useState<LoadedBreakdown>();
-
-  const selectableStats = useMemo<ReadonlySet<string>>(() => {
-    if (build === undefined || !build.evaluated || getStatBreakdown === undefined) {
-      return EMPTY_SET;
-    }
-    return new Set(build.supported_breakdown_stats);
-  }, [build, getStatBreakdown]);
-
-  const activeStat = resolveActiveStat(selectedStat, selectableStats);
-  const requestKey = makeRequestKey(activeStat, build, buildRevision);
-
-  useEffect(() => {
-    let current = true;
-    async function load(): Promise<void> {
-      if (activeStat === undefined || requestKey === undefined || getStatBreakdown === undefined) {
-        return;
-      }
-      const result = await fetchBreakdownResult(getStatBreakdown, activeStat, requestKey);
-      if (current) {
-        setLoaded(result);
-      }
-    }
-    void load();
-    return (): void => {
-      current = false;
-    };
-  }, [activeStat, getStatBreakdown, requestKey]);
-
-  const onSelectStat = useCallback((statKey: string) => {
-    setSelectedStat((current) => toggleStat(current, statKey));
-  }, []);
-
-  const closeBreakdown = useCallback(() => {
-    setSelectedStat(undefined);
-  }, []);
-
-  const selection = useMemo<StatSelection>(
-    () => ({ onSelectStat, selectableStats, selectedStat: activeStat }),
-    [activeStat, onSelectStat, selectableStats],
+  const { activeStat, closeBreakdown, selection } = useSelectedStat(build);
+  const query = useMemo(
+    () => buildQuery(activeStat, build, buildRevision),
+    [activeStat, build, buildRevision],
   );
-
-  return {
-    closeBreakdown,
-    selectedStat: activeStat,
-    selection,
-    state: deriveState(requestKey, loaded),
-  };
+  const loaded = useBreakdownFetch(query, getStatBreakdown);
+  return { closeBreakdown, selectedStat: activeStat, selection, state: deriveState(query, loaded) };
 }
 
 export { useStatBreakdown };

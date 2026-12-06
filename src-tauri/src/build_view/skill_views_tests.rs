@@ -6,7 +6,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
-use super::{BuildView, build_view};
+use super::{BuildView, SessionView, build_view};
 use crate::tests::{test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -67,8 +67,7 @@ fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn s
         Some(data),
         None,
         AllocationCounts::default(),
-        false,
-        false,
+        SessionView::default(),
     ))
 }
 
@@ -216,8 +215,7 @@ fn unloaded_data_falls_back_to_enabled_non_support_gem_names() -> TestResult {
         None,
         None,
         AllocationCounts::default(),
-        false,
-        false,
+        SessionView::default(),
     );
     assert_eq!(view.skills[0].active_skills, vec!["Cleave"]);
     assert!(view.skills[0].gems[2].is_support);

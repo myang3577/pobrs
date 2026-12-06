@@ -20,6 +20,8 @@ key = "bans.skip"
 value = [
   { crate = "base64@0.21.7", reason = "Transitive older major version via swift-rs in Tauri v2." },
   { crate = "getrandom@0.3.4", reason = "Transitive older major version via tauri in Tauri v2." },
+  { crate = "hashbrown@0.12.3", reason = "Transitive older major version via indexmap 1 / schemars 0.8 in tauri-plugin." },
+  { crate = "indexmap@1.9.3", reason = "Transitive older major version via schemars 0.8 in tauri-plugin." },
   { crate = "miniz_oxide@0.8.9", reason = "Transitive older major version via png/flate2 in Tauri v2." },
   { crate = "r-efi@5.3.0", reason = "Transitive older major version via getrandom 0.3 in Tauri v2." },
   { crate = "syn@2.0.119", reason = "Transitive older major version via Tauri v2 proc-macros." },

@@ -31,26 +31,26 @@ impl Drop for TempBuilds {
 fn undo_and_redo_return_views_with_history_flags() -> TestResult {
     let state = loaded_state()?;
     let start = state.build_view()?.ok_or("missing view")?;
-    assert!(!start.can_undo && !start.can_redo);
+    assert!(!start.session.can_undo && !start.session.can_redo);
 
     let edited = state.toggle_passive_node(3, 0)?;
-    assert!(edited.can_undo && !edited.can_redo);
+    assert!(edited.session.can_undo && !edited.session.can_redo);
     let edited = state.update_notes("changed".to_owned())?;
     assert_eq!(edited.notes, "changed");
 
     let undone = state.undo_build()?;
     assert_eq!(undone.notes, "Leveling notes");
     assert_eq!(undone.allocated_nodes, vec![1, 2, 3]);
-    assert!(undone.can_undo && undone.can_redo);
+    assert!(undone.session.can_undo && undone.session.can_redo);
     let undone = state.undo_build()?;
     assert_eq!(undone.allocated_nodes, vec![1, 2]);
-    assert!(!undone.can_undo);
+    assert!(!undone.session.can_undo);
     assert!(state.undo_build().is_err());
 
     let redone = state.redo_build()?;
     assert_eq!(redone.allocated_nodes, vec![1, 2, 3]);
     let branched = state.toggle_passive_node(2, 0)?;
-    assert!(!branched.can_redo);
+    assert!(!branched.session.can_redo);
     assert!(state.redo_build().is_err());
     Ok(())
 }
@@ -59,7 +59,7 @@ fn undo_and_redo_return_views_with_history_flags() -> TestResult {
 fn failed_edit_does_not_change_history() -> TestResult {
     let state = loaded_state()?;
     assert!(state.toggle_passive_node(99, 0).is_err());
-    assert!(!state.build_view()?.ok_or("missing view")?.can_undo);
+    assert!(!state.build_view()?.ok_or("missing view")?.session.can_undo);
     Ok(())
 }
 
@@ -82,7 +82,7 @@ fn saved_builds_round_trip_and_clear_history() -> TestResult {
     let view = state.load_saved_build("My build")?;
     assert_eq!(view.notes, "saved notes");
     assert_eq!(view.allocated_nodes, vec![1, 2, 3]);
-    assert!(!view.can_undo && !view.can_redo);
+    assert!(!view.session.can_undo && !view.session.can_redo);
 
     assert!(state.load_saved_build("missing").is_err());
     assert!(state.load_saved_build("../My build").is_err());

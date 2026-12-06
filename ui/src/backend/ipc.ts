@@ -13,6 +13,7 @@ import type {
   DuplicateSetInput,
   Game,
   IpcClient,
+  PickRequest,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -27,6 +28,7 @@ import {
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalBuildView,
+  parseOptionalPath,
   parseOptionalStatBreakdown,
   parseOptionalTreeGraphView,
   parseSavedBuildNames,
@@ -35,7 +37,7 @@ import {
   parseBaseItemOptions,
   parseGemOptions,
   parseUniqueItemOptions,
-} from "./validator-primitives";
+} from "./validate/primitives";
 import { createMockClient } from "./mock-backend";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -50,58 +52,19 @@ function tauriInvoke(): Invoke | undefined {
   return internals?.invoke;
 }
 
-type EditCommands = Pick<
+type EditCommands = Omit<
   IpcClient,
-  | "addGem"
-  | "addItem"
-  | "addSkillGroup"
-  | "allocatePassiveNodes"
-  | "createSet"
-  | "deleteItem"
-  | "deleteSavedBuild"
-  | "deleteSet"
-  | "duplicateSet"
-  | "equipCustomItem"
-  | "exportBuild"
-  | "listSavedBuilds"
-  | "loadSavedBuild"
-  | "newBuild"
-  | "previewEquipItem"
-  | "previewNodesAllocation"
-  | "previewNodeToggle"
-  | "previewUpdateItemText"
-  | "redoBuild"
-  | "removeConfigInput"
-  | "removeGem"
-  | "removeSkillGroup"
-  | "renameSet"
-  | "saveBuild"
-  | "setActiveConfigSet"
-  | "setActiveItemSet"
-  | "setActiveSkillSet"
-  | "setActiveSpec"
-  | "setBuildHeader"
-  | "setCharacterChoices"
-  | "setConfigInput"
-  | "setCustomModBlocks"
-  | "setGemSkillPart"
-  | "setImbuedSupport"
-  | "setMainSocketGroup"
-  | "setMasteryEffect"
-  | "setWeaponSwap"
-  | "setSkillGroupFullDps"
-  | "setTreeJewel"
-  | "toggleFlask"
-  | "toggleGem"
-  | "togglePassiveNode"
-  | "toggleSkillGroup"
-  | "undoBuild"
-  | "unequipSlot"
-  | "updateGem"
-  | "updateItemById"
-  | "updateItemText"
-  | "updateNotes"
-  | "updateSkillGroup"
+  | "getAppStatus"
+  | "getBuildView"
+  | "getStatBreakdown"
+  | "getTreeViewportData"
+  | "importBuild"
+  | "isMock"
+  | "listBaseItems"
+  | "listGems"
+  | "listUniques"
+  | "loadGameData"
+  | "switchGame"
 >;
 
 const MAIN_WEAPON_SET: AllocMode = 0;
@@ -138,6 +101,26 @@ function createPassiveCommands(
   };
 }
 
+const XML_DIALOG_FILTERS = [{ extensions: ["xml"], name: "Path of Building XML" }];
+
+function openDialogOptions(request: PickRequest): Record<string, unknown> {
+  if (request.kind === "directory") {
+    return { directory: true, multiple: false, title: request.title };
+  }
+  return { directory: false, filters: XML_DIALOG_FILTERS, multiple: false, title: request.title };
+}
+
+async function invokeDialog(invoke: Invoke, request: PickRequest): Promise<string | undefined> {
+  if (request.kind === "save-xml") {
+    const raw = await invoke("plugin:dialog|save", {
+      options: { filters: XML_DIALOG_FILTERS, title: request.title },
+    });
+    return parseOptionalPath(raw, "plugin:dialog|save");
+  }
+  const raw = await invoke("plugin:dialog|open", { options: openDialogOptions(request) });
+  return parseOptionalPath(raw, "plugin:dialog|open");
+}
+
 /** The edit, preview, and export commands. Each edit returns the updated build view. */
 function createEditCommands(invoke: Invoke): EditCommands {
   async function edit(command: string, args: Record<string, unknown>): Promise<BuildView> {
@@ -163,11 +146,18 @@ function createEditCommands(invoke: Invoke): EditCommands {
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),
+    evaluateSavedBuild: async (name: string) => edit("evaluate_saved_build", { name }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
+    exportBuildFile: async (path: string) => {
+      await invoke("export_build_file", { path });
+    },
+    importBuildFile: async (path: string) =>
+      parseBuildImportSummary(await invoke("import_build_file", { path }), "import_build_file"),
     listSavedBuilds: async () =>
       parseSavedBuildNames(await invoke("list_saved_builds"), "list_saved_builds"),
     loadSavedBuild: async (name: string) => edit("load_saved_build", { name }),
     newBuild: async (game: Game) => edit("new_build", { game }),
+    pickPath: async (request: PickRequest) => invokeDialog(invoke, request),
     previewEquipItem: async (slot: string, rawText: string) =>
       parseItemDiffPreview(
         await invoke("preview_equip_item", { rawText, slot }),

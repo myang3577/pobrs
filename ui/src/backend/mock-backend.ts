@@ -16,7 +16,6 @@ import {
   TREE_VERSIONS,
   blankBuild,
   demoBuild,
-  demoStatBreakdown,
   demoTree,
 } from "./mock-demo";
 import type { Direction, MockHistory } from "./mock-saved";
@@ -43,17 +42,19 @@ import {
   updateSkillGroup,
 } from "./mock-edits";
 import {
+  buildContentKey,
   clearHistory,
   createHistory,
   deleteSavedBuild,
+  markClean,
   recordEdit,
   saveBuild,
   savedBuild,
   savedNames,
   stepHistory,
+  validSavedName,
   withFlags,
 } from "./mock-saved";
-import { mockBaseItems, mockUniques } from "./mock-build/base-items";
 import {
   previewItemDiff,
   previewNodeDiff,
@@ -61,9 +62,11 @@ import {
   recalculate,
   setMasteryEffect,
 } from "./mock-stats";
+import type { SkillMockCommands } from "./mock-build/native";
 import { createItemMockCommands } from "./mock-build/items";
+import { createNativeMockCommands } from "./mock-build/native";
 import { createSetMockCommands } from "./mock-build/sets";
-import { mockGems } from "./mock-build/gems";
+import { demoStatBreakdown } from "./mock-build/breakdown";
 import { setTreeJewel } from "./mock-build/jewels";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
@@ -92,7 +95,7 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
   const current = requireBuild(state);
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
   const next = recalculate(edit(current), baseStats, demoTree(current.game));
-  if (JSON.stringify(withFlags(state.history, next)) === JSON.stringify(current)) {
+  if (buildContentKey(next) === buildContentKey(current)) {
     // An edit that changes nothing is not an undo step.
     return current;
   }
@@ -102,8 +105,9 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
 }
 
 /** Makes `build` the active build of its game, with a clean history. */
-function startBuild(state: MockState, build: BuildView): BuildView {
+function startBuild(state: MockState, build: BuildView, name: string | null = null): BuildView {
   clearHistory(state.history);
+  markClean(state.history, build, name);
   state.build = withFlags(state.history, build);
   state.activeGame = build.game;
   return state.build;
@@ -156,27 +160,13 @@ function loadInto(state: MockState, game: Game, dir: string): AppStatus {
   state.loaded.add(game);
   state.dirs.set(game, dir.trim());
   if (state.build?.game === game) {
-    state.build = demoBuild(game, true);
+    const next = demoBuild(game, true);
     clearHistory(state.history);
+    markClean(state.history, next, state.history.activeName);
+    state.build = withFlags(state.history, next);
   }
   return statusOf(state);
 }
-
-type SkillMockCommands = Pick<
-  IpcClient,
-  | "addGem"
-  | "addSkillGroup"
-  | "removeGem"
-  | "removeSkillGroup"
-  | "setGemSkillPart"
-  | "setImbuedSupport"
-  | "setMainSocketGroup"
-  | "setSkillGroupFullDps"
-  | "toggleGem"
-  | "toggleSkillGroup"
-  | "updateGem"
-  | "updateSkillGroup"
->;
 
 function createSkillMockCommands(state: MockState): SkillMockCommands {
   function edit(fn: (build: BuildView) => BuildView): BuildView {
@@ -238,6 +228,12 @@ function createMockClient(): IpcClient {
   return {
     isMock: true,
     ...createItemMockCommands(edit),
+    ...createNativeMockCommands({
+      history: state.history,
+      importBuild: (input) => importInto(state, input),
+      loaded: state.loaded,
+      requireBuild: () => requireBuild(state),
+    }),
     ...createSetMockCommands(edit),
     ...createSkillMockCommands(state),
     allocatePassiveNodes: async (nodeIds, weaponSet) =>
@@ -260,9 +256,6 @@ function createMockClient(): IpcClient {
     getStatBreakdown: async (stat) => demoStatBreakdown(state.build, state.loaded, stat),
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
-    listBaseItems: async (game) => (state.loaded.has(game) ? mockBaseItems(game) : []),
-    listUniques: async (game) => (state.loaded.has(game) ? mockUniques(game) : []),
-    listGems: async (game) => (state.loaded.has(game) ? mockGems(game) : []),
     exportBuild: async () => exportOf(requireBuild(state)),
     previewNodeToggle: async (nodeId, weaponSet) => {
       const { baseStats, build, tree } = loadedPreviewContext(state);
@@ -282,9 +275,15 @@ function createMockClient(): IpcClient {
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     deleteSavedBuild: async (name) => deleteSavedBuild(state.history, name),
     listSavedBuilds: async () => savedNames(state.history),
-    loadSavedBuild: async (name) => startBuild(state, savedBuild(state.history, name)),
+    loadSavedBuild: async (name) =>
+      startBuild(state, savedBuild(state.history, name), validSavedName(name)),
     redoBuild: async () => stepBuild(state, "redo"),
-    saveBuild: async (name) => saveBuild(state.history, requireBuild(state), name),
+    saveBuild: async (name) => {
+      const build = requireBuild(state);
+      const names = saveBuild(state.history, build, name);
+      state.build = withFlags(state.history, build);
+      return names;
+    },
     undoBuild: async () => stepBuild(state, "undo"),
     switchGame: async (game) => {
       state.activeGame = game;

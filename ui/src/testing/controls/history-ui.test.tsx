@@ -205,7 +205,6 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Unsaved draft" } });
 
     fireEvent.click(button("New Build"));
-    fireEvent.click(button("Confirm new?"));
 
     await vi.waitFor(async () => {
       expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toBe("");
@@ -219,7 +218,6 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     openTab("Skills");
     fireEvent.change(screen.getByLabelText("New group label"), { target: { value: "Draft" } });
     fireEvent.click(button("New Build"));
-    fireEvent.click(button("Confirm new?"));
     await vi.waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>("New group label").value).toBe("");
     });
@@ -239,7 +237,6 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     openTab("Skills");
     fireEvent.click(screen.getByLabelText("Enable skill group Main"));
     fireEvent.click(button("New Build"));
-    fireEvent.click(button("Confirm new?"));
     await Promise.resolve();
     expect(newBuild).not.toHaveBeenCalled();
     gate.resolve("go");

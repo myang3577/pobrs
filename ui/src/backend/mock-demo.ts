@@ -12,13 +12,12 @@ import type {
   BuildView,
   Game,
   MasteryEffectView,
-  StatBreakdown,
   StatMap,
   TreeGraphView,
   TreeNodeKind,
 } from "./types";
-import { mockStatBreakdown, supportedBreakdownStatsForGame } from "./mock-build/breakdown";
 import { recalculate } from "./mock-stats";
+import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
 
 const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
 
@@ -170,6 +169,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
   const [className, ascendClassName] = CLASSES[game];
   const stats = { ...BASE_STATS, ...GAME_STATS[game] };
   return {
+    active_build_name: null,
     allocated_nodes: [1, 2, 3, 4],
     allocation_counts: { ascendancy: 0, points: 3, total: 4 },
     ascend_class_name: ascendClassName,
@@ -188,6 +188,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     evaluated,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
     game,
+    is_dirty: false,
     jewel_items: DEMO_JEWELS,
     jewel_sockets: [],
     all_items: demoAllItems(),
@@ -277,24 +278,4 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }
 
-/** Returns a demo stat breakdown when the active build's game data is loaded. */
-function demoStatBreakdown(
-  build: BuildView | undefined,
-  loaded: ReadonlySet<Game>,
-  stat: string,
-): StatBreakdown | undefined {
-  if (build === undefined || !loaded.has(build.game)) {
-    return undefined;
-  }
-  return mockStatBreakdown(build, stat);
-}
-
-export {
-  BASE_STATS,
-  GAME_STATS,
-  TREE_VERSIONS,
-  blankBuild,
-  demoBuild,
-  demoStatBreakdown,
-  demoTree,
-};
+export { BASE_STATS, GAME_STATS, TREE_VERSIONS, blankBuild, demoBuild, demoTree };

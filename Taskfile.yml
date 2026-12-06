@@ -72,6 +72,12 @@ tasks:
       - pnpm --dir ui test
       - cargo test --workspace --locked {{.CLI_ARGS}}
 
+  test:e2e:
+    desc: Run Playwright smoke tests against the built UI (mock backend)
+    cmds:
+      - task: build:ui
+      - pnpm --dir ui e2e
+
   format:
     desc: Build UI dist for Tauri codegen and apply repoctl fixes
     cmds:

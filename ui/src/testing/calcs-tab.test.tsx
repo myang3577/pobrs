@@ -5,8 +5,20 @@ import { CalcsTab } from "../tabs/CalcsTab";
 import { createElement } from "react";
 import { snapshotStats } from "../state/use-baseline-comparison";
 
+const INITIAL_REVISION = 0;
+
+async function noBreakdown(): Promise<undefined> {
+  await Promise.resolve();
+}
+
 async function renderCalcs(xml: string): Promise<void> {
-  render(createElement(CalcsTab, { build: await evaluatedBuild(xml) }));
+  render(
+    createElement(CalcsTab, {
+      build: await evaluatedBuild(xml),
+      buildRevision: INITIAL_REVISION,
+      getStatBreakdown: noBreakdown,
+    }),
+  );
 }
 
 function cardValues(name: string): Record<string, string> {
@@ -80,7 +92,13 @@ describe("calcs tab", () => {
   });
 
   it("shows no cards without a build", () => {
-    render(createElement(CalcsTab, { build: undefined }));
+    render(
+      createElement(CalcsTab, {
+        build: undefined,
+        buildRevision: INITIAL_REVISION,
+        getStatBreakdown: noBreakdown,
+      }),
+    );
 
     expect(screen.queryByRole("region", { name: /card$/u })).toBeNull();
     expect(screen.getByText("0 rows")).toBeInstanceOf(HTMLElement);
@@ -93,7 +111,14 @@ describe("calcs tab non-finite stats", () => {
     const baseline = snapshotStats({ ...build, non_finite_stats: {}, stats: { TotalEHP: 50_000 } });
     const { TotalEHP: _finite, ...rest } = build.stats;
     const infinite = { ...build, non_finite_stats: { TotalEHP: "inf" }, stats: rest } as const;
-    render(createElement(CalcsTab, { baseline, build: infinite }));
+    render(
+      createElement(CalcsTab, {
+        baseline,
+        build: infinite,
+        buildRevision: INITIAL_REVISION,
+        getStatBreakdown: noBreakdown,
+      }),
+    );
 
     expect(cardValues("Survivability and EHP")["Total EHP"]).toBe("∞50,000 → ∞");
   });
