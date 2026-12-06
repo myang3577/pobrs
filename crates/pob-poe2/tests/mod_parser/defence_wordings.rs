@@ -108,3 +108,23 @@ fn majority_support_gem_colour_grants_ailment_immunity_under_a_condition() {
         );
     }
 }
+
+#[test]
+fn light_stun_immunity_and_self_ailment_effect_wordings() {
+    crate::assert_names("Cannot be Light Stunned", &["StunImmune"]);
+    assert_inc(
+        "30% reduced Effect of Chill on you",
+        "SelfChillEffect",
+        -30.0,
+    );
+    assert_inc(
+        "20% increased Effect of Shock on you",
+        "SelfShockEffect",
+        20.0,
+    );
+    assert_inc(
+        "20% reduced Effect of Freeze on you",
+        "SelfFreezeEffect",
+        -20.0,
+    );
+}

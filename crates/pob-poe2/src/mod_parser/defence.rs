@@ -146,3 +146,18 @@ pub(super) fn per_equipped_item(after: &str) -> Option<(String, &str)> {
     .find_map(|(text, slot)| Some((slot, rest.strip_prefix(text)?)))?;
     Some((format!("{kind}On{slot}"), tail))
 }
+
+/// Parses `require # fewer enemies to be surrounded` (`ModParser.lua:4694`).
+pub(super) fn parse_surrounded_minimum(lower: &str) -> Option<ParseResult> {
+    let count = lower
+        .strip_prefix("require ")?
+        .strip_suffix(" fewer enemies to be surrounded")?;
+    Some(ParseResult {
+        mods: vec![Mod::number(
+            "SurroundedMinimum",
+            ModType::Base,
+            -count.parse::<f64>().ok()?,
+        )],
+        unparsed_remainder: None,
+    })
+}

@@ -17,7 +17,7 @@ use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
 pub(in crate::calc) use self::extra::emit_pre_defence_gear;
 pub(super) use self::hitpool::reservations as calculate_reservations;
-pub(super) use self::misc::emit_misc_defence;
+pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defence};
 use self::pools::{
     PoolInfo, max_hit_for_type, number_of_hits_to_die, number_of_hits_to_die_tracked, pools_info,
 };

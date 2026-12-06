@@ -12,6 +12,8 @@ const AVOID_CHANCE_CAP: f64 = 75.0;
 const DAMAGE_REDUCTION_CAP: f64 = 90.0;
 /// Default `data.misc.ServerTickRate`.
 const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
+/// Default `enemyDistance` placeholder (`ConfigOptions.lua:1639`).
+const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
 
 fn sum(env: &Env, names: &[&str]) -> f64 {
     env.db.sum(ModType::Base, names, &cfg())
@@ -308,27 +310,67 @@ fn effects_on_self(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-/// Computes buff radius, metres, and modifier (`calcBuffRadius` in `CalcPerform.lua:203-221`).
-fn calc_buff_radius(env: &Env, out: &mut CalcOutput, key: &str) {
+/// Radii of one buff area: base, scaled by modifiers, and the final floored radius.
+struct BuffRadius {
+    base: f64,
+    scaled: f64,
+    finalized: f64,
+}
+
+fn buff_radius(env: &Env, key: &str) -> BuffRadius {
     let radius_key = format!("{key}Radius");
     let area_key = format!("{key}Area");
-    let mod_key = format!("{key}Mod");
     let c = cfg();
-    let base_radius = env.db.sum(ModType::Base, &[&radius_key], &c);
-    let scaled_radius = match env.db.override_val(&[&radius_key], &c) {
+    let base = env.db.sum(ModType::Base, &[&radius_key], &c);
+    let scaled = match env.db.override_val(&[&radius_key], &c) {
         Some(pob_core::mod_db::ModValue::Number(n)) => n,
-        _ => base_radius * calc_mod(env, &[&radius_key]),
+        _ => base * calc_mod(env, &[&radius_key]),
     };
-    let base_area = std::f64::consts::PI * scaled_radius * scaled_radius;
+    let base_area = std::f64::consts::PI * scaled * scaled;
     let scaled_area = match env.db.override_val(&[&area_key], &c) {
         Some(pob_core::mod_db::ModValue::Number(n)) => n,
         _ => base_area * calc_mod(env, &[&area_key]),
     };
-    let final_radius = (scaled_area / std::f64::consts::PI).max(0.0).sqrt().floor();
-    out.set(&radius_key, final_radius);
-    out.set(&format!("{radius_key}Metres"), final_radius / 10.0);
-    if base_radius != 0.0 && (scaled_radius / base_radius - 1.0).abs() > f64::EPSILON {
-        out.set(&mod_key, scaled_radius / base_radius);
+    BuffRadius {
+        base,
+        scaled,
+        finalized: (scaled_area / std::f64::consts::PI).max(0.0).sqrt().floor(),
+    }
+}
+
+/// Sets the `EnemyInPresence` and `Surrounded` conditions (`CalcPerform.lua:521-527`).
+pub(in crate::calc) fn apply_proximity_conditions(env: &mut Env) {
+    let base_dist = env
+        .db
+        .state
+        .multipliers
+        .get("enemyDistance")
+        .copied()
+        .unwrap_or(DEFAULT_ENEMY_DISTANCE);
+    let distance = (base_dist
+        + env
+            .db
+            .sum(ModType::Base, &["Multiplier:enemyDistance"], &cfg()))
+    .max(0.0);
+    let minimum = env
+        .db
+        .sum(ModType::Base, &["SurroundedMinimum"], &cfg())
+        .max(1.0);
+    let in_presence = buff_radius(env, "Presence").finalized >= distance;
+    let surrounded = minimum <= 1.0 && buff_radius(env, "Surrounded").finalized >= distance;
+    env.db.state.set_condition("EnemyInPresence", in_presence);
+    env.db.state.set_condition("Surrounded", surrounded);
+}
+
+/// Computes buff radius, metres, and modifier (`calcBuffRadius` in `CalcPerform.lua:203-221`).
+fn calc_buff_radius(env: &Env, out: &mut CalcOutput, key: &str) {
+    let radius_key = format!("{key}Radius");
+    let mod_key = format!("{key}Mod");
+    let radius = buff_radius(env, key);
+    out.set(&radius_key, radius.finalized);
+    out.set(&format!("{radius_key}Metres"), radius.finalized / 10.0);
+    if radius.base != 0.0 && (radius.scaled / radius.base - 1.0).abs() > f64::EPSILON {
+        out.set(&mod_key, radius.scaled / radius.base);
     }
 }
 

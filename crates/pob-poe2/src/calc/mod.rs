@@ -77,6 +77,7 @@ fn calculate(
     // The `Shapeshifted` condition must exist before buff effects and gem levels read it
     // (`CalcPerform.lua:1869` before `2048`).
     offence::apply_main_skill_form(&mut env, doc, data, constants);
+    ehp::apply_proximity_conditions(&mut env);
     config::apply_consumable_buffs(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);

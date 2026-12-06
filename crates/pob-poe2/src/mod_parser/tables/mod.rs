@@ -397,6 +397,13 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         "effect of non-damaging ailments on you",
         n(&["SelfChillEffect", "SelfFreezeEffect", "SelfShockEffect"]),
     ),
+    ("effect of chill on you", n(&["SelfChillEffect"])),
+    ("effect of freeze on you", n(&["SelfFreezeEffect"])),
+    ("effect of shock on you", n(&["SelfShockEffect"])),
+    (
+        "effect of chill and shock on you",
+        n(&["SelfChillEffect", "SelfShockEffect"]),
+    ),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
     ("light radius", n(&["LightRadius"])),
     ("electrocute buildup", n(&["EnemyElectrocuteBuildup"])),

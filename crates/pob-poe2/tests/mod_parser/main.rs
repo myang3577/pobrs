@@ -3,6 +3,7 @@
 mod ailment_duration_wordings;
 mod buff_and_movement_wordings;
 mod cost_and_presence_wordings;
+mod damage_gain_wordings;
 mod defence_wordings;
 mod distance_ramp_wordings;
 mod flask_charge_wordings;

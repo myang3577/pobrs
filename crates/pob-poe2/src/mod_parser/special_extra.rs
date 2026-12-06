@@ -5,6 +5,7 @@ use pob_core::mod_db::{
 };
 
 use super::ParseResult;
+use super::condition_tables::ENEMY_CONDITIONS;
 use super::special::damage_type_name;
 use crate::calc::skill_type_id;
 
@@ -24,13 +25,18 @@ fn number(text: &str) -> Option<f64> {
         .filter(|n| n.is_finite())
 }
 
-/// Parses `gain #% of [<type>] damage as extra <type|a random element> damage [while shapeshifted]`
-/// (`ModParser.lua:2900`, `3257`).
+/// Parses `gain #% of [<type>] damage as extra <type|a random element> damage [while shapeshifted
+/// | against <state> enemies]` (`ModParser.lua:2900`, `3257`).
 fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("gain ")?;
     let (rest, shapeshifted) = rest
         .strip_suffix(" while shapeshifted")
         .map_or((rest, false), |stem| (stem, true));
+    let enemy_state = ENEMY_CONDITIONS.iter().find_map(|(phrase, var, _)| {
+        let stem = rest.strip_suffix(*phrase)?.strip_suffix(' ')?;
+        Some((stem, *var))
+    });
+    let rest = enemy_state.map_or(rest, |(stem, _)| stem);
     let (num, rest) = rest.split_once("% of ")?;
     let (source, dest) = rest.split_once(" as extra ")?;
     let name = if dest == "damage of a random element" {
@@ -52,6 +58,13 @@ fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
     let mut gain = Mod::number(&name, ModType::Base, number(num)?);
     if shapeshifted {
         gain = gain.with_tag(ModTag::condition("Shapeshifted"));
+    }
+    if let Some((_, var)) = enemy_state {
+        gain = gain.with_tag(ModTag::ActorCondition {
+            actor: Some("enemy".to_owned()),
+            var: Some(var.to_owned()),
+            neg: false,
+        });
     }
     Some(parsed(vec![gain]))
 }

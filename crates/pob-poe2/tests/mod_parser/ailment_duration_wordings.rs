@@ -51,7 +51,7 @@ fn combined_enemy_ailment_duration_line_names_shock_chill_and_ignite() {
 }
 
 #[test]
-fn shock_chance_wordings_name_the_enemy_shock_chance() {
+fn ailment_chance_wordings_name_shock_freeze_and_generic_chance() {
     assert_inc("12% increased chance to Shock", "EnemyShockChance", 12.0);
     assert_inc("20% increased Freeze Chance", "EnemyFreezeChance", 20.0);
     assert_inc(

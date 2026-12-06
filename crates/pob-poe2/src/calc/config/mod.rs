@@ -16,6 +16,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, Mod
 use pob_data_gen::constants::GameConstantsBundle;
 
 pub(super) use self::charges::calculate as calculate_charges;
+pub(super) use self::enemy::shock_stack_count;
 pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
 pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
 use super::setup::Env;
@@ -96,14 +97,6 @@ impl ConfigView {
     /// Returns a number input.
     pub(super) fn number(&self, name: &str) -> Option<f64> {
         self.numbers.get(name).copied()
-    }
-
-    /// Names of the player `condition<Name>` checkboxes, without the prefix.
-    pub(super) fn condition_names(&self) -> impl Iterator<Item = &str> {
-        self.bools
-            .keys()
-            .filter_map(|name| name.strip_prefix("condition"))
-            .filter(|rest| !rest.starts_with("Enemy"))
     }
 
     /// Returns a boolean input. A missing input is `None`.
@@ -284,8 +277,11 @@ fn apply_conditions(env: &mut Env) {
         .filter_map(|(name, value)| Some((name.strip_prefix("condition")?.to_owned(), *value)))
         .filter(|(rest, _)| !rest.starts_with("Enemy"))
         .collect();
-    for (name, value) in conditions {
-        env.db.state.set_condition(&name, value);
+    // Upstream stores the checkboxes as `Condition:<Name>` flags of source `Config`, so a source
+    // filter such as the `Spec:*` outputs does not see them but still sees runtime conditions.
+    for (name, _) in conditions.into_iter().filter(|(_, value)| *value) {
+        env.db
+            .add_mod(Mod::flag(&format!("Condition:{name}")).with_source("Config"));
     }
     let multipliers: Vec<(String, f64)> = env
         .config

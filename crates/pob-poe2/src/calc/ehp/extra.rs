@@ -4,6 +4,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModTag, ModType, ModValue};
 
 use super::{cfg, modifier, number};
+use crate::calc::config::shock_stack_count;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -66,15 +67,10 @@ fn darkness_and_spec(env: &Env, out: &mut CalcOutput) {
 
     // Upstream `Calcs.lua:583` uses nil cfg for `Spec:LifeInc` and `source = "Tree"` for the rest.
     out.set("Spec:LifeInc", inc(env, "Life"));
-    // Upstream sets the config conditions as `Condition:<Name>` flags of source `Config`. A query
-    // with a source filter does not see them.
+    // The config conditions are `Condition:<Name>` flags of source `Config`. A query with a source
+    // filter does not see them, but it still sees the runtime conditions.
     let tree_cfg = EvalConfig {
         source: Some("Tree".to_owned()),
-        override_conditions: env
-            .config
-            .condition_names()
-            .map(|name| (name.to_owned(), false))
-            .collect(),
         ..EvalConfig::default()
     };
     for (out_key, names) in [
@@ -232,6 +228,9 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
         0.0
     };
     out.set("CurrentShock", cur_shock);
+    if shocked && flag(env, "ShockCanStack") {
+        out.set("ShockStackCount", shock_stack_count(env, &cfg()));
+    }
 }
 
 /// Emits weapon base stats and item/gem attribute requirements before defence calculation.

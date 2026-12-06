@@ -366,6 +366,10 @@ fn radius_and_limit_mods(env: &Env, constants: Option<&GameConstantsBundle>) -> 
         base("PresenceRadius", char_const("base_presence_radius", 40.0)),
         base("SurroundedRadius", env.misc("SurroundedRadiusBase", 30.0)),
         base(
+            "SurroundedMinimum",
+            env.game_const("BaseRequiredEnemiesToBeConsideredSurrounded", 5.0),
+        ),
+        base(
             "ActiveTrapLimit",
             char_const("base_number_of_traps_allowed", 15.0),
         ),

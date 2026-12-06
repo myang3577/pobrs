@@ -159,6 +159,7 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Flags(&["CannotRecoverLifeOutsideLeech", "NoLifeRegen"]),
     ),
     ("cannot be stunned", Special::Flags(&["StunImmune"])),
+    ("cannot be light stunned", Special::Flags(&["StunImmune"])),
     ("culling strike", Special::Flags(&["CanCull"])),
     ("cannot leech life", Special::Flags(&["CannotLeechLife"])),
     (
