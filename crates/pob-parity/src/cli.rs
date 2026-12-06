@@ -18,7 +18,7 @@ const USAGE: &str = "usage: pob-parity [self-check <golden.json> | generate-synt
     [--markdown <file>] [--fail-under <percent>] \
     | diff --corpus <dir> --data <dir> --build <build_id> [--game poe1|poe2] [--filter <substring>] [--synthetic] \
     | bench --corpus <dir> --data <dir> [--game poe1|poe2|all] [--iterations <N>] [--sweep-nodes <M>] \
-    [--include-synthetic] [--node-power] [--power-stat dps|life|es|ehp]]";
+    [--include-synthetic] [--node-power] [--power-stat dps|combined_dps|full_dps|life|es|ehp]]";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -254,11 +254,14 @@ fn parse_count(flag: &str, text: &str) -> Result<usize, String> {
 fn parse_power_stat(text: &str) -> Result<PowerStat, String> {
     match text {
         "dps" => Ok(PowerStat::Dps),
+        "combined_dps" => Ok(PowerStat::CombinedDps),
+        "full_dps" => Ok(PowerStat::FullDps),
         "life" => Ok(PowerStat::Life),
         "es" => Ok(PowerStat::Es),
         "ehp" => Ok(PowerStat::Ehp),
         _ => Err(format!(
-            "invalid --power-stat value '{text}': expected dps, life, es, or ehp"
+            "invalid --power-stat value '{text}': expected dps, combined_dps, full_dps, life, \
+             es, or ehp"
         )),
     }
 }
@@ -359,6 +362,8 @@ mod tests {
     fn bench_args_read_every_power_stat() -> Result<(), String> {
         for (text, stat) in [
             ("dps", PowerStat::Dps),
+            ("combined_dps", PowerStat::CombinedDps),
+            ("full_dps", PowerStat::FullDps),
             ("life", PowerStat::Life),
             ("es", PowerStat::Es),
             ("ehp", PowerStat::Ehp),

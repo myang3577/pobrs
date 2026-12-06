@@ -1,7 +1,14 @@
 import type { NodePowerEntry, NodePowerResult, PowerStat } from "../types";
 import { expectArray, expectNumber, expectRecord, invalidResponse } from "./primitives";
 
-const POWER_STATS: ReadonlySet<string> = new Set<PowerStat>(["dps", "ehp", "es", "life"]);
+const POWER_STATS: ReadonlySet<string> = new Set<PowerStat>([
+  "combined_dps",
+  "dps",
+  "ehp",
+  "es",
+  "full_dps",
+  "life",
+]);
 
 function isPowerStat(value: unknown): value is PowerStat {
   return typeof value === "string" && POWER_STATS.has(value);
@@ -23,6 +30,7 @@ function parseNodePowerResult(value: unknown, command: string): NodePowerResult 
     throw invalidResponse(command, "expected 'stat' to be a power stat");
   }
   return {
+    baseline_value: expectNumber(obj, "baseline_value", command),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
       parseNodePowerEntry(entry, command, idx),
     ),

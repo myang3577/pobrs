@@ -8,7 +8,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AllocMode, AllocationCounts, Game, TreeNodeView } from "../../backend/types";
-import type { JSX, RefObject } from "react";
+import type { JSX, KeyboardEvent, RefObject } from "react";
 import { useMemo, useState } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
 import { NodePowerControl } from "./NodePowerControl";
@@ -36,18 +36,41 @@ interface TreeToolbarProps {
   readonly onQuery: (query: string) => void;
   readonly onClear: () => void;
   readonly onNext: () => void;
+  readonly onPrev: () => void;
   readonly onReset: () => void;
   readonly onFitAllocated: () => void;
   readonly onZoomIn: () => void;
   readonly onZoomOut: () => void;
 }
 
-/** Node search with next and clear, zoom and view reset, allocated points, and tree counts. */
+const SEARCH_HELP =
+  "Words must all match; commas separate alternatives. -word or !word excludes, /regex/ " +
+  "matches a pattern, name: and stat: limit the field, and is:notable, is:keystone, " +
+  "is:mastery, is:socket, is:small, is:cluster, is:allocated, or is:unallocated filter the " +
+  "node. Enter selects the next match and Shift+Enter the previous one.";
+
+/** Enter selects the next match and Shift+Enter the previous one. */
+function handleSearchKey(
+  event: KeyboardEvent<HTMLInputElement>,
+  step: Pick<TreeToolbarProps, "onNext" | "onPrev">,
+): void {
+  if (event.key !== "Enter") {
+    return;
+  }
+  event.preventDefault();
+  if (event.shiftKey) {
+    step.onPrev();
+  } else {
+    step.onNext();
+  }
+}
+
+/** Node search with Prev, Next, and Clear, zoom, view reset, allocated points, and tree counts. */
 function TreeToolbar(props: TreeToolbarProps): JSX.Element {
   const { query, nodes, allocated, allocationCounts, matchCount } = props;
   const fallback = useMemo(() => countAllocation(nodes, allocated), [nodes, allocated]);
   const counts = allocationCounts ?? { ...fallback, total: allocated.length };
-  const { onQuery, onClear, onNext, onReset, onFitAllocated, onZoomIn, onZoomOut } = props;
+  const { onQuery, onClear, onNext, onPrev, onReset, onFitAllocated, onZoomIn, onZoomOut } = props;
   const { searchInputRef, power } = props;
   const [legendOpen, setLegendOpen] = useState(true);
   return (
@@ -59,12 +82,19 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
             ref={searchInputRef}
             type="search"
             placeholder="Search nodes by name or stat..."
+            title={SEARCH_HELP}
             value={query}
             onChange={(event) => {
               onQuery(event.target.value);
             }}
+            onKeyDown={(event) => {
+              handleSearchKey(event, { onNext, onPrev });
+            }}
           />
         </label>
+        <button type="button" disabled={matchCount === 0} onClick={onPrev}>
+          Prev
+        </button>
         <button type="button" disabled={matchCount === 0} onClick={onNext}>
           Next
         </button>
@@ -117,3 +147,4 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
 }
 
 export { TreeToolbar };
+export type { TreeToolbarProps };

@@ -5,10 +5,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
-import type { NodePowerResult, TreeNodeView } from "../../backend/types";
-import type { Size, ViewTransform } from "../tree-geometry";
+import type { NodePowerEntry, NodePowerResult, TreeNodeView } from "../../backend/types";
+import type { Point, Size, ViewTransform } from "../tree-geometry";
 
 type Rgb = readonly [number, number, number];
+
+/** How the heatmap scores a candidate: its total delta, or its delta per passive point. */
+type PowerMode = "per_point" | "total";
 
 /** Ends and center of the diverging scale. Zero has its own neutral color. */
 const POWER_COLORS = {
@@ -22,6 +25,11 @@ const NEUTRAL: Rgb = [184, 190, 201];
 const POSITIVE: Rgb = [63, 208, 122];
 /** Share of the end color for the smallest non-zero delta, so it differs from zero. */
 const MIN_STRENGTH = 0.35;
+/** The ring of the node that a power report row focused. It draws outside a search ring. */
+const FOCUS_COLOR = "#ff4fd8";
+const FOCUS_RING_GAP = 14;
+const MIN_FOCUS_RING_RADIUS = 15;
+const FOCUS_GLOW = 10;
 const POWER_RING_GAP = 6;
 const POWER_RING_WIDTH = 3;
 const MIN_DRAW_RADIUS = 1.5;
@@ -51,13 +59,34 @@ function powerColor(delta: number, maxAbsDelta: number): string | undefined {
   return mix(NEUTRAL, NEGATIVE, strength);
 }
 
-/** The ring color of each node with a finite delta. Other nodes have no ring. */
-function powerColors(result: NodePowerResult | undefined): ReadonlyMap<number, string> {
+/** The score of a candidate in `mode`. A path always costs at least one point. */
+function powerScore(entry: NodePowerEntry, mode: PowerMode): number {
+  if (mode === "per_point") {
+    return entry.delta / Math.max(1, entry.points);
+  }
+  return entry.delta;
+}
+
+/**
+ * The ring color of each node with a finite score in `mode`. Other nodes have no ring. The
+ * scale ends at the largest finite absolute score, so a mode switch needs no new request.
+ */
+function powerColors(
+  result: NodePowerResult | undefined,
+  mode: PowerMode,
+): ReadonlyMap<number, string> {
+  const scores = (result?.entries ?? []).map(
+    (entry) => [entry.node_id, powerScore(entry, mode)] as const,
+  );
+  const maxAbs = Math.max(
+    0,
+    ...scores.map(([, score]) => Math.abs(score)).filter((score) => Number.isFinite(score)),
+  );
   const colors = new Map<number, string>();
-  for (const entry of result?.entries ?? []) {
-    const color = powerColor(entry.delta, result?.max_abs_delta ?? 0);
+  for (const [id, score] of scores) {
+    const color = powerColor(score, maxAbs);
     if (color !== undefined) {
-      colors.set(entry.node_id, color);
+      colors.set(id, color);
     }
   }
   return colors;
@@ -68,6 +97,8 @@ interface PowerDrawState {
   readonly allocated: ReadonlySet<number>;
   /** The ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
+  /** The node that a power report row focused. */
+  readonly focusedId?: number | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -105,4 +136,51 @@ function drawPowerRings(ctx: CanvasRenderingContext2D, state: PowerDrawState): v
   ctx.restore();
 }
 
-export { POWER_COLORS, drawPowerRings, powerColor, powerColors };
+/** The center and radius of the focus ring. `undefined` without a visible focused node. */
+function focusRing(
+  state: PowerDrawState,
+): { readonly center: Point; readonly radius: number } | undefined {
+  const node = state.nodeById.get(state.focusedId ?? Number.NaN);
+  if (node === undefined) {
+    return undefined;
+  }
+  const center = project(state.view, node);
+  const radius = Math.max(
+    MIN_FOCUS_RING_RADIUS,
+    NODE_RADIUS[node.kind] * state.view.scale + FOCUS_RING_GAP,
+  );
+  if (isOffscreen(center, radius, state.size)) {
+    return undefined;
+  }
+  return { center, radius };
+}
+
+/** Draws the focus ring of the node that a power report row focused, above all other rings. */
+function drawPowerFocus(ctx: CanvasRenderingContext2D, state: PowerDrawState): void {
+  const ring = focusRing(state);
+  if (ring === undefined) {
+    return;
+  }
+  ctx.save();
+  Object.assign(ctx, {
+    lineWidth: POWER_RING_WIDTH,
+    shadowBlur: FOCUS_GLOW,
+    shadowColor: FOCUS_COLOR,
+    strokeStyle: FOCUS_COLOR,
+  });
+  ctx.beginPath();
+  ctx.arc(ring.center.x, ring.center.y, ring.radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export {
+  FOCUS_COLOR,
+  POWER_COLORS,
+  drawPowerFocus,
+  drawPowerRings,
+  powerColor,
+  powerColors,
+  powerScore,
+};
+export type { PowerMode };

@@ -223,5 +223,5 @@ function drawJewelRings(
   ctx.restore();
 }
 
-export { drawJewelRings, fixedRadii, jewelRadiusOf, jewelRings, socketRadii };
+export { CLUSTER_NODE_ID_MIN, drawJewelRings, fixedRadii, jewelRadiusOf, jewelRings, socketRadii };
 export type { JewelRadius, JewelRingState };

@@ -7,7 +7,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 // Each test renders once, so inline prop objects cost nothing.
-/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import type { AllocMode, NodePowerResult, PowerStat } from "../../backend/types";
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
@@ -15,7 +14,10 @@ import { createDeferred, openTab, renderLoadedPoe1 } from "../../testing/test-su
 import { demoBuild, demoTree } from "../../backend/mock-demo";
 import { describe, expect, it, vi } from "vitest";
 import { NodePowerControl } from "./NodePowerControl";
+import type { NodePowerState } from "./NodePowerControl";
+import type { PowerMode } from "../draw/node-power";
 import { mockNodePower } from "../../backend/mock-edits";
+import { powerColor } from "../draw/node-power";
 import { useNodePower } from "./use-node-power";
 
 type Compute = (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
@@ -57,16 +59,32 @@ function expectOnlyCurrentApplied(power: PowerHook, staleState: readonly [boolea
 
 function result(nodeId: number, delta: number): NodePowerResult {
   return {
+    baseline_value: 100,
     entries: [{ delta, node_id: nodeId, points: 1 }],
     max_abs_delta: Math.abs(delta),
     stat: "life",
   };
 }
 
+/** Selector props with no-op actions, the total mode, and a closed report. */
+function controlState(overrides: Partial<NodePowerState>): NodePowerState {
+  return {
+    error: "",
+    loading: false,
+    mode: "total",
+    onMode: vi.fn<(mode: PowerMode) => void>(),
+    onReport: vi.fn<(open: boolean) => void>(),
+    onStat: vi.fn<(stat: PowerStat | undefined) => void>(),
+    reportOpen: false,
+    stat: undefined,
+    ...overrides,
+  };
+}
+
 describe("node power selector", () => {
-  it("selects Off, DPS, Life, ES, and EHP", () => {
+  it("selects Off, DPS, Combined DPS, Full DPS, Life, ES, and EHP", () => {
     const onStat = vi.fn<(stat: PowerStat | undefined) => void>();
-    render(<NodePowerControl power={{ error: "", loading: false, onStat, stat: undefined }} />);
+    render(<NodePowerControl power={controlState({ onStat })} />);
     const select = screen.getByLabelText<HTMLSelectElement>("Power");
 
     fireEvent.change(select, { target: { value: "ehp" } });
@@ -75,17 +93,34 @@ describe("node power selector", () => {
     expect([...select.options].map((option) => option.text)).toStrictEqual([
       "Off",
       "DPS",
+      "Combined DPS",
+      "Full DPS",
       "Life",
       "ES",
       "EHP",
     ]);
     expect(onStat.mock.calls).toStrictEqual([["ehp"], [undefined]]);
     expect(screen.queryByRole("list", { name: "Power legend" })).toBeNull();
+    expect(screen.queryByLabelText("Per point")).toBeNull();
+  });
+
+  it("switches the per-point mode and toggles the power report", () => {
+    const power = controlState({ mode: "per_point", reportOpen: true, stat: "life" });
+    render(<NodePowerControl power={power} />);
+    const report = screen.getByRole("button", { name: "Power Report" });
+
+    fireEvent.click(screen.getByLabelText<HTMLInputElement>("Per point"));
+    fireEvent.click(report);
+
+    expect(power.onMode).toHaveBeenCalledWith("total");
+    expect(power.onReport).toHaveBeenCalledWith(false);
+    expect(report.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("labels the legend and shows the request state", () => {
-    const onStat = vi.fn<(stat: PowerStat | undefined) => void>();
-    render(<NodePowerControl power={{ error: "no data", loading: true, onStat, stat: "life" }} />);
+    render(
+      <NodePowerControl power={controlState({ error: "no data", loading: true, stat: "life" })} />,
+    );
     const legend = screen.getByRole("list", { name: "Power legend" });
 
     expect(
@@ -158,6 +193,35 @@ describe("node power requests", () => {
     expectOnlyCurrentApplied(power, staleState);
   });
 
+  it("rescales the rings per point without a new request", async () => {
+    const compute = vi.fn<Compute>().mockResolvedValue({
+      baseline_value: 100,
+      entries: [
+        { delta: 20, node_id: 1, points: 4 },
+        { delta: 10, node_id: 2, points: 1 },
+      ],
+      max_abs_delta: 20,
+      stat: "life",
+    });
+    const { result: power } = renderHook(() =>
+      useNodePower({ allocMode: 0, compute, enabled: true, revision: "r1" }),
+    );
+    await act(async () => {
+      power.current.setStat("life");
+      await Promise.resolve();
+    });
+    const total = power.current.colors;
+    act(() => {
+      power.current.control?.onMode("per_point");
+    });
+
+    expect(compute.mock.calls).toStrictEqual([["life", 0]]);
+    expect(power.current.mode).toBe("per_point");
+    expect(total.get(1)).toBe(powerColor(20, 20));
+    expect(power.current.colors.get(1)).toBe(powerColor(5, 10));
+    expect(power.current.colors.get(2)).toBe(powerColor(10, 10));
+  });
+
   it("reports a failure, clears it when turned off, and hides without a build", async () => {
     const compute = vi.fn<Compute>().mockRejectedValue(new Error("game data is not loaded"));
     const { result: power } = renderHook(() =>
@@ -202,6 +266,8 @@ describe("tree power heatmap in the app", () => {
 
     // Nodes 1 to 4 are allocated. Keystone 6 is two points away; node 8 is a socket.
     await expect(client.computeNodePower("life", 0)).resolves.toStrictEqual({
+      // The life of the demo build.
+      baseline_value: 4210,
       entries: [{ delta: 20, node_id: 6, points: 2 }],
       max_abs_delta: 20,
       stat: "life",
@@ -214,6 +280,7 @@ describe("tree power heatmap in the app", () => {
     // Without a finite baseline stat there are no candidates to evaluate.
     const build = { ...demoBuild("poe1", true), stats: {} };
     expect(mockNodePower(build, "life", { ...context, weaponSet: 0 })).toStrictEqual({
+      baseline_value: 0,
       entries: [],
       max_abs_delta: 0,
       stat: "life",

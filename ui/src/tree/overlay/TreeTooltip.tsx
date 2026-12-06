@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Hover } from "../use-tree-pointer";
 import type { JSX } from "react";
 import type { NodeDiffPreview } from "../../backend/types";
+import type { NodePowerDetail } from "./PowerDetails";
+import { PowerDetails } from "./PowerDetails";
 import type { Size } from "../tree-geometry";
 import { StatDeltaList } from "../../stats/StatDeltaList";
 import { TimelessDetails } from "./TimelessDetails";
@@ -24,6 +26,8 @@ interface TreeTooltipProps {
   readonly anointed?: AnointedNode | undefined;
   /** The change of a timeless jewel in range. */
   readonly timeless?: TimelessNodeAnnotation | undefined;
+  /** The power heatmap entry of a candidate node. */
+  readonly power?: NodePowerDetail | undefined;
 }
 
 function pathLabel(length: number): string {
@@ -49,6 +53,7 @@ function TreeTooltip({
   masteryEffectStats,
   anointed,
   timeless,
+  power,
 }: TreeTooltipProps): JSX.Element {
   const tipRef = useRef<HTMLDivElement>(null);
   const [tipSize, setTipSize] = useState<Size>(FALLBACK_TIP_SIZE);
@@ -64,7 +69,7 @@ function TreeTooltip({
         return next;
       });
     }
-  }, [hover.node.id, pathLength, preview, anointed, timeless]);
+  }, [hover.node.id, pathLength, preview, anointed, timeless, power]);
 
   const pos = clampTooltipPosition(hover.point, tipSize, containerSize);
 
@@ -88,6 +93,7 @@ function TreeTooltip({
         </div>
       )}
       {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
+      {power !== undefined && <PowerDetails power={power} />}
       {preview !== undefined && preview.deltas.length > 0 && (
         <div className="tree-diff">
           <div className="muted">{actionLabel(preview.allocated)}:</div>

@@ -8,7 +8,7 @@ use super::node_power::{
     MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS, finite_stat,
 };
 use super::tests::{TestResult, test_bundle, test_class, test_node};
-use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput};
+use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput, evaluate_build};
 
 /// First node of a chain from the start that ends with a notable past the path limit.
 const CHAIN_START: u32 = 20;
@@ -81,6 +81,8 @@ fn power_deltas_match_path_previews_and_exclude_unreachable_nodes() -> TestResul
     assert!(expected > 0.0);
     assert!((notable.delta - expected).abs() < 1e-9);
     assert!((result.max_abs_delta - expected).abs() < 1e-9);
+    let baseline = evaluate_build(state.active_build().ok_or("no build")?, &poe1_bundle()?)?;
+    assert_eq!(Some(result.baseline_value), baseline.stat("Life"));
     assert_eq!(result.entries[1].points, 1);
     assert!(result.entries[1].delta.abs() < 1e-9);
 
@@ -123,6 +125,29 @@ fn missing_and_non_finite_stats_have_no_value() {
         finite_stat(&output, PowerStat::Dps.output_key()),
         Some(12.5)
     );
+    assert_eq!(
+        PowerStat::values(&output),
+        [Some(12.5), Some(12.5), None, None, None, None],
+        "combined DPS falls back to total DPS"
+    );
+}
+
+#[test]
+fn combined_dps_prefers_its_own_output() {
+    let output = UnifiedCalcOutput {
+        game: Game::Poe1,
+        stats: BTreeMap::from([
+            ("TotalDPS".to_owned(), 12.5),
+            ("CombinedDPS".to_owned(), 20.0),
+            ("FullDPS".to_owned(), 30.0),
+        ]),
+        flags: BTreeMap::new(),
+        strings: BTreeMap::new(),
+        warnings: Vec::new(),
+        group_spirit_reservations: None,
+    };
+    assert_eq!(PowerStat::CombinedDps.value(&output), Some(20.0));
+    assert_eq!(PowerStat::FullDps.value(&output), Some(30.0));
 }
 
 /// `PoE` 2 state with a Sorceress start at node 1, `tree` nodes, and allocated `nodes`.
@@ -341,6 +366,7 @@ fn missing_baseline_calculates_only_the_requested_stat() -> TestResult {
 
     let dps = state.compute_node_power(PowerStat::Dps, 0)?;
     assert_eq!(dps.entries, Vec::new());
+    assert!(dps.baseline_value.abs() < f64::EPSILON);
     assert_eq!(state.cached_node_power(PowerStat::Dps, 0)?, Some(dps));
     for stat in [PowerStat::Life, PowerStat::Es, PowerStat::Ehp] {
         assert_eq!(state.cached_node_power(stat, 0)?, None, "{stat:?}");

@@ -1,8 +1,8 @@
 use pob_core::Game;
 
 use super::NodePowerCache;
-use super::node_power::{NodePowerCacheKey, PowerSlots};
 use super::node_power_tests::{POE1_XML, poe1_bundle, poe1_state};
+use super::node_power_types::{NodePowerCacheKey, PowerSlots};
 use super::tests::TestResult;
 use crate::state::EVAL_CACHE_CAPACITY;
 use crate::{AppError, AppState, NodePowerResult, PowerStat, SetKind};
@@ -122,6 +122,7 @@ fn slots_with(stat: PowerStat) -> PowerSlots {
     let mut slots = PowerSlots::default();
     slots[stat.index()] = Some(NodePowerResult {
         stat,
+        baseline_value: 0.0,
         entries: Vec::new(),
         max_abs_delta: 0.0,
     });

@@ -3,10 +3,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
+import type { NodeDiffPreview, NodePowerResult, TreeNodeView } from "../../backend/types";
 import type { Hover } from "../use-tree-pointer";
 import type { JSX } from "react";
 import { MasterySelector } from "./MasterySelector";
+import type { NodePowerDetail } from "./PowerDetails";
+import { PowerReportPanel } from "./PowerReportPanel";
+import type { PowerReportState } from "./power-report";
 import type { Size } from "../tree-geometry";
 import type { TreeAnnotationIndex } from "../draw/annotations";
 import { TreeTooltip } from "./TreeTooltip";
@@ -17,6 +20,10 @@ interface TreeOverlayProps {
   readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
   readonly annotations?: TreeAnnotationIndex | undefined;
+  /** The active power heatmap. Its candidates show their power in the tooltip. */
+  readonly power?: NodePowerResult | undefined;
+  /** The power report drawer. Hidden when `undefined`. */
+  readonly report?: PowerReportState | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
   readonly selectedMastery: TreeNodeView | undefined;
   readonly onSetMasteryEffect: ((nodeId: number, effectId: number | null) => void) | undefined;
@@ -39,13 +46,26 @@ function hoveredMasteryStats(
   return hoverNode.mastery_effects.find((effect) => effect.id === effectId)?.stats;
 }
 
-/** Tooltip and mastery effect selector rendered above the passive tree canvas. */
+function hoveredPower(
+  hover: Hover | undefined,
+  power: NodePowerResult | undefined,
+): NodePowerDetail | undefined {
+  const entry = power?.entries.find((each) => each.node_id === hover?.node.id);
+  if (power === undefined || entry === undefined) {
+    return undefined;
+  }
+  return { baseline: power.baseline_value, entry, stat: power.stat };
+}
+
+/** Tooltip, mastery effect selector, and power report rendered above the passive tree canvas. */
 function TreeOverlay({
   hover,
   containerSize,
   pathLength,
   preview,
   annotations,
+  power,
+  report,
   masteryEffects,
   selectedMastery,
   onSetMasteryEffect,
@@ -63,8 +83,10 @@ function TreeOverlay({
           anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}
           masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}
+          power={hoveredPower(hover, power)}
         />
       )}
+      {report !== undefined && <PowerReportPanel report={report} />}
       {selectedMastery !== undefined &&
         selectedMastery.kind === "mastery" &&
         onSetMasteryEffect !== undefined && (

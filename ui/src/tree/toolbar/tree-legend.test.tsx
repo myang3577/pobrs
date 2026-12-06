@@ -22,6 +22,7 @@ function renderToolbar(game?: Game): void {
       onClear: noop,
       onFitAllocated: noop,
       onNext: noop,
+      onPrev: noop,
       onQuery: noop,
       onReset: noop,
       onZoomIn: noop,

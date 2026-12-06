@@ -751,6 +751,82 @@ td {
   border-radius: 50%;
 }
 
+.power-report {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: min(440px, 45%);
+  max-height: calc(100% - 1rem);
+  padding: 0.5rem;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.power-report header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.power-report-sort {
+  margin-left: auto;
+}
+
+.power-report table {
+  display: block;
+  overflow-y: auto;
+  border-collapse: collapse;
+}
+
+.power-report th,
+.power-report td {
+  padding: 0.15rem 0.4rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.power-report th:first-child,
+.power-report td:first-child {
+  width: 100%;
+  text-align: left;
+}
+
+.power-report-node {
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.power-report tbody tr:hover,
+.power-report tr[aria-current="true"] {
+  background: var(--panel);
+}
+
+.power-report tr[aria-current="true"] td:first-child {
+  box-shadow: inset 3px 0 #ff4fd8;
+}
+
+.power-report .badge {
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+}
+
+.power-kind-notable {
+  border-color: #4a90d9;
+}
+
+.power-kind-keystone {
+  border-color: #d9534f;
+}
+
 .tree-tooltip {
   position: absolute;
   max-width: 320px;

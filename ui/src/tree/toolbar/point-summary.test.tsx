@@ -3,9 +3,10 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { TreeToolbar } from "./TreeToolbar";
+import type { TreeToolbarProps } from "./TreeToolbar";
 import { createElement } from "react";
 
 function noop(): void {
@@ -17,8 +18,9 @@ function renderToolbar(props: {
   readonly ascendancy: number;
   readonly weaponSet1Nodes?: readonly number[];
   readonly weaponSet2Nodes?: readonly number[];
+  readonly search?: Partial<Pick<TreeToolbarProps, "matchCount" | "onNext" | "onPrev" | "query">>;
 }): void {
-  const { points, ascendancy, weaponSet1Nodes, weaponSet2Nodes } = props;
+  const { points, ascendancy, weaponSet1Nodes, weaponSet2Nodes, search } = props;
   render(
     createElement(TreeToolbar, {
       allocated: [],
@@ -28,6 +30,7 @@ function renderToolbar(props: {
       onClear: noop,
       onFitAllocated: noop,
       onNext: noop,
+      onPrev: noop,
       onQuery: noop,
       onReset: noop,
       onZoomIn: noop,
@@ -35,6 +38,7 @@ function renderToolbar(props: {
       query: "",
       weaponSet1Nodes,
       weaponSet2Nodes,
+      ...search,
     }),
   );
 }
@@ -73,5 +77,37 @@ describe("tree point summary", () => {
   it("shows only the weapon set that has nodes", () => {
     renderToolbar({ ascendancy: 0, points: 5, weaponSet2Nodes: [9] });
     expect(summaryTexts()).toStrictEqual(["Allocated: 5", "Weapon Set 2: 1"]);
+  });
+});
+
+describe("tree search navigation", () => {
+  it("selects the previous and next match with the buttons, Enter, and Shift+Enter", () => {
+    const log: string[] = [];
+    const search = {
+      matchCount: 2,
+      onNext: vi.fn<() => void>(() => {
+        log.push("next");
+      }),
+      onPrev: vi.fn<() => void>(() => {
+        log.push("prev");
+      }),
+      query: "life",
+    };
+    renderToolbar({ ascendancy: 0, points: 0, search });
+    const input = screen.getByLabelText("Search nodes");
+
+    fireEvent.click(screen.getByRole("button", { name: "Prev" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(input, { key: "a" });
+
+    expect(log).toStrictEqual(["prev", "next", "next", "prev"]);
+  });
+
+  it("disables Prev and Next without matches", () => {
+    renderToolbar({ ascendancy: 0, points: 0 });
+    expect(screen.getByRole("button", { name: "Prev" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(true);
   });
 });

@@ -16,13 +16,14 @@ import type { JSX, KeyboardEvent, RefObject } from "react";
 import {
   MAIN_WEAPON_SET,
   countUnallocatedNodes,
+  useAllocMode,
   useMasterySelection,
   useNodePath,
-  useNodePower,
   usePathPreview,
+  usePowerWithReport,
 } from "./path/use-tree-path";
 import { TREE_KEY_HELP, handleTreeKey, useTreeView } from "./toolbar/use-tree-view";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
@@ -87,19 +88,21 @@ interface TreeInteraction {
   readonly mastery: ReturnType<typeof useMasterySelection>;
   readonly pathLength: number;
   readonly pointer: ReturnType<typeof useTreePointer>;
-  readonly power: ReturnType<typeof useNodePower>;
+  readonly power: ReturnType<typeof usePowerWithReport>["power"];
+  readonly report: ReturnType<typeof usePowerWithReport>["report"];
   readonly preview: NodeDiffPreview | undefined;
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
 }
 
-/** The allocation mode and its setter. Only `PoE` 2 has weapon sets, so `PoE` 1 stays main. */
-function useAllocMode(game: Game): readonly [AllocMode, (mode: AllocMode) => void] {
-  const [selected, setSelected] = useState<AllocMode>(MAIN_WEAPON_SET);
-  if (game === "poe2") {
-    return [selected, setSelected];
-  }
-  return [MAIN_WEAPON_SET, setSelected];
+/** Search of the tree nodes, their allocation, and their timeless jewel changes. */
+function useNodeSearch(
+  props: TreeCanvasProps,
+  allocated: ReadonlySet<number>,
+  onSelect: TreeInteraction["controls"]["handleCenterOn"],
+): ReturnType<typeof useTreeSearch> {
+  const timeless = props.annotations?.timeless;
+  return useTreeSearch(props.tree.nodes, { allocated, onSelect, timeless });
 }
 
 function useTreeInteraction(
@@ -123,7 +126,6 @@ function useTreeInteraction(
   const [allocMode, setSelectedAllocMode] = useAllocMode(game);
   const size = useCanvasSize(stageRef);
   const { fit, view, setView, ...controls } = useTreeView(tree.nodes, allocated, size);
-  const search = useTreeSearch(tree.nodes);
   const { allocatedSet, handleNodeClick, pathTo } = useNodePath({
     allocMode,
     allocated,
@@ -133,6 +135,7 @@ function useTreeInteraction(
     weaponSet1: weaponSet1Nodes,
     weaponSet2: weaponSet2Nodes,
   });
+  const search = useNodeSearch(props, allocatedSet, controls.handleCenterOn);
   const mastery = useMasterySelection({
     allocated,
     buildGeneration,
@@ -153,12 +156,10 @@ function useTreeInteraction(
   const hoverId = pointer.hover?.node.id;
   const allocatedKey = useMemo(() => allocated.join(","), [allocated]);
   const revision = `${buildRevision}:${allocatedKey}:${allocMode}`;
-  const power = useNodePower({
-    allocMode,
-    compute: props.computeNodePower,
-    enabled: hasBuild,
-    revision,
-  });
+  const { power, report } = usePowerWithReport(
+    { allocMode, compute: props.computeNodePower, enabled: hasBuild, revision },
+    { onCenter: controls.handleCenterOn, pathTo, tree },
+  );
   const { path, preview, refund } = usePathPreview({
     allocMode,
     hasBuild,
@@ -174,11 +175,12 @@ function useTreeInteraction(
     annotations: props.annotations,
     clusterSockets,
     currentMatchId: search.currentId,
+    focusedId: report.focusedId,
     game,
     hoverId,
     jewelRadii,
     matches: search.matches,
-    path,
+    path: report.previewPath ?? path,
     power: power.colors,
     refund,
     size,
@@ -195,6 +197,7 @@ function useTreeInteraction(
     pointer,
     power,
     preview,
+    report,
     search,
     setAllocMode: setSelectedAllocMode,
     size,
@@ -214,15 +217,17 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
   const interaction = useTreeInteraction(props, stageRef, canvasRef);
   const { allocMode, controls, mastery, pathLength, pointer, power, preview, search, size } =
     interaction;
-  const { setAllocMode } = interaction;
+  const { report, setAllocMode } = interaction;
   const { handleClear } = search;
   const { handleCloseMastery } = mastery;
+  const { clearFocus } = report;
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLCanvasElement>) => {
       handleTreeKey(event, {
         onEscape: () => {
           handleClear();
           handleCloseMastery();
+          clearFocus();
         },
         onFocusSearch: () => {
           searchRef.current?.focus();
@@ -233,16 +238,8 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         onZoomOut: controls.handleZoomOut,
       });
     },
-    [controls, handleClear, handleCloseMastery],
+    [clearFocus, controls, handleClear, handleCloseMastery],
   );
-  const { handleNext } = search;
-  const { handleCenterOn } = controls;
-  const handleCenterNext = useCallback(() => {
-    const target = handleNext();
-    if (target !== undefined) {
-      handleCenterOn(target);
-    }
-  }, [handleNext, handleCenterOn]);
   return (
     <div className="tree-tab">
       <TreeToolbar
@@ -260,7 +257,8 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         matchCount={search.matches.size}
         onQuery={search.handleQuery}
         onClear={search.handleClear}
-        onNext={handleCenterNext}
+        onNext={search.handleNext}
+        onPrev={search.handlePrev}
         onReset={controls.handleReset}
         onFitAllocated={controls.handleFitAllocated}
         onZoomIn={controls.handleZoomIn}
@@ -283,6 +281,8 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           pathLength={pathLength}
           preview={preview}
           annotations={props.annotations}
+          power={power.result}
+          report={report.panel}
           masteryEffects={masteryEffects}
           selectedMastery={mastery.selectedMastery}
           onSetMasteryEffect={props.onSetMasteryEffect}

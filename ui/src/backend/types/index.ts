@@ -400,7 +400,7 @@ interface NodeDiffPreview {
 }
 
 /** Stat that the passive tree power heatmap compares. */
-type PowerStat = "dps" | "life" | "es" | "ehp";
+type PowerStat = "dps" | "combined_dps" | "full_dps" | "life" | "es" | "ehp";
 
 /** Stat change of allocating one candidate node and the path to it. */
 interface NodePowerEntry {
@@ -414,6 +414,8 @@ interface NodePowerEntry {
 /** Power of every reachable notable and keystone. Nodes without a finite delta are absent. */
 interface NodePowerResult {
   readonly stat: PowerStat;
+  /** Finite stat of the build before any allocation, or `0` when it is missing. */
+  readonly baseline_value: number;
   readonly entries: readonly NodePowerEntry[];
   readonly max_abs_delta: number;
 }
