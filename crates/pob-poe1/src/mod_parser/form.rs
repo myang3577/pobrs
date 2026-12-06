@@ -86,6 +86,8 @@ static FORMS: &[(&str, FormKind, bool)] = &[
     ("lose #", K::Lose, true),
     ("~% chance", K::Chance, true),
     ("~% additional chance", K::Chance, true),
+    ("penetrates #% of enemy", K::Pen, false),
+    ("penetrates #% of", K::Pen, false),
     ("penetrates #%", K::Pen, false),
     ("penetrate #%", K::Pen, false),
     ("# * regenerated per second", K::RegenFlat, true),

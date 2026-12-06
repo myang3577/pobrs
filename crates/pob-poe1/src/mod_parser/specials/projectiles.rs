@@ -1,6 +1,6 @@
 //! Whole-line specials for additional projectiles (`ModParser.lua:4504,4668-4681`).
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModType};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
 
 use super::super::scan::Captures;
 use super::super::special::num;
@@ -34,6 +34,30 @@ pub(in crate::mod_parser) static PROJECTILE_SPECIALS: &[(&str, Build)] = &[
     (
         "increases and reductions to projectile speed also apply to damage with bows",
         |_| vec![Mod::flag("ProjectileSpeedAppliesToBowDamage")],
+    ),
+    (
+        "projectiles gain damage as they travel farther, dealing up to #% increased damage with hits to targets",
+        |c| {
+            vec![
+                Mod::number("Damage", ModType::Inc, num(c))
+                    .with_flags(ModFlags::HIT | ModFlags::PROJECTILE)
+                    .with_tag(ModTag::DistanceRamp {
+                        ramp: vec![(35.0, 0.0), (70.0, 1.0)],
+                    }),
+            ]
+        },
+    ),
+    (
+        "projectiles gain damage as they travel farther, dealing up to #% more damage with hits and ailments",
+        |c| {
+            vec![
+                Mod::number("Damage", ModType::More, num(c))
+                    .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
+                    .with_tag(ModTag::DistanceRamp {
+                        ramp: vec![(35.0, 0.0), (70.0, 1.0)],
+                    }),
+            ]
+        },
     ),
     ("skills fire an additional projectile", |_| {
         projectiles(1.0, ModFlags::NONE, KeywordFlags::NONE)

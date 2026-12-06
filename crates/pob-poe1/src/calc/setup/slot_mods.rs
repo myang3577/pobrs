@@ -51,9 +51,9 @@ pub(in crate::calc) fn fill_socketed_in(slot: &str, mods: Vec<Mod>) -> Vec<Mod> 
                 {
                     *slot_name = Some(slot.to_owned());
                 } else if let ModTag::Multiplier(mult) = tag
-                    && mult.var == "QualityOn{SlotName}"
+                    && mult.var.contains("{SlotName}")
                 {
-                    mult.var = format!("QualityOn{slot}");
+                    mult.var = mult.var.replace("{SlotName}", slot);
                 }
             }
             // Local to the item: `getMatchingSocketQuality` reads it for the gems of this slot.

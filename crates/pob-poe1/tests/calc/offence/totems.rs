@@ -140,7 +140,7 @@ fn holy_flame_totem_and_ballista_use_type_multipliers() -> TestResult {
     let ballista = SkillSpec {
         id: "TestBallista",
         is_support: false,
-        types: &["Attack", "RangedAttack", "SummonsTotem", "Ballista"],
+        types: &["Attack", "RangedAttack", "SummonsTotem"],
         req: &[],
         add: &[],
         excl: &[],
@@ -159,6 +159,7 @@ fn holy_flame_totem_and_ballista_use_type_multipliers() -> TestResult {
         .find(|s| s.id == "TestBallista")
         .ok_or("missing TestBallista")?;
     b_skill.levels[0].level_requirement = 70;
+    b_skill.stat_sets[0].base_flags.push("ballista".to_owned());
 
     let holy_out = eval_main(
         &bundle,

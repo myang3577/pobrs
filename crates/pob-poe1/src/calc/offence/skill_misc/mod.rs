@@ -1,5 +1,6 @@
 //! Skill outputs without a hit calculation: burst, warcry, impale and totem durations,
 //! projectile/chain/pierce/fork/split counts, melee range, aura/reservation mods, and limits.
+//! Also Mirage Archer copies of the main skill and the `FullDPS` sum of skill groups.
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
@@ -10,6 +11,8 @@ use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
+pub(super) mod full_dps;
+pub(super) mod mirage;
 mod pacts;
 
 pub(super) use pacts::apply_pacts;

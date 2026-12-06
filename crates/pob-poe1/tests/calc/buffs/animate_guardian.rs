@@ -115,3 +115,18 @@ fn guardian_with_missing_item_set_falls_back_to_the_first_item_set() -> TestResu
     assert_eq!(aura - base, 25.0);
     Ok(())
 }
+
+#[test]
+fn guardian_item_per_socket_colour_auras_count_the_item_sockets() -> TestResult {
+    let gem = "enabled=\"true\" skillMinionItemSet=\"2\"";
+    let base = life(gem, &["Sockets: B-B R"])?;
+    let per_blue = life(
+        gem,
+        &[
+            "Sockets: B-B R",
+            "You and Nearby Allies have +10 to Maximum Life per Blue Socket",
+        ],
+    )?;
+    assert_eq!(per_blue - base, 20.0);
+    Ok(())
+}

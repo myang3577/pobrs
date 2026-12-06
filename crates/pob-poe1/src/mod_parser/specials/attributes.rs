@@ -203,6 +203,25 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
         },
     ),
     (
+        "hits have #% chance to ignore enemy physical damage reduction",
+        |c| {
+            vec![Mod::number(
+                "ChanceToIgnoreEnemyPhysicalDamageReduction",
+                ModType::Base,
+                num(c),
+            )]
+        },
+    ),
+    ("hits ignore enemy physical damage reduction", |_| {
+        vec![Mod::flag("IgnoreEnemyPhysicalDamageReduction")]
+    }),
+    ("cannot take reflected physical damage", |_| {
+        cannot_take_reflected("PhysicalReflectedDamageTaken")
+    }),
+    ("cannot take reflected elemental damage", |_| {
+        cannot_take_reflected("ElementalReflectedDamageTaken")
+    }),
+    (
         "your hits treat cold resistance as #% higher than actual value",
         |c| {
             vec![
@@ -346,3 +365,15 @@ pub(in crate::mod_parser) static ATTRIBUTE_SPECIALS: &[(&str, Build)] = &[
         vec![Mod::flag("NoStrBonusToLife")]
     }),
 ];
+
+/// `MORE -100` reflected damage taken as an unscalable global effect (`ModParser.lua:2720,3060`).
+fn cannot_take_reflected(name: &str) -> Vec<Mod> {
+    vec![
+        Mod::number(name, ModType::More, -100.0)
+            .with_tag(ModTag::GlobalEffect {
+                effect_type: "Global".to_owned(),
+                effect_name: String::new(),
+            })
+            .with_tag(ModTag::Unscalable),
+    ]
+}

@@ -18,14 +18,12 @@ mod skill_misc;
 mod timing;
 mod weapon_types;
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
 use self::crit::{Crit, crit};
-use self::dot::DOT_DPS_CAP;
 use self::skill::MainSkill;
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
-use super::buffs::gems;
 use super::modlib::{self, hit_chance, modifier, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
@@ -161,16 +159,15 @@ fn hit_pass(
         });
     out.set("Speed", skill_speed);
     out.set("Time", time);
-    timing::totems::apply_fire_once(skill, db, cfg, skill_speed, out);
-    let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
-    let skill_speed = trigger.unwrap_or(skill_speed);
-    if !skill.is_attack() {
-        out.set("CastRate", cast_rate);
-    }
+    timing::totems::apply_fire_once(skill, db, cfg, cast_rate, out);
     costs::calculate(skill, db, cfg, out);
-    // Cost-based added damage (`PercentStat` on `LifeCost`) reads these from the skill store.
+    // Cost-based added damage (`PercentStat` on `LifeCost`) and Manaforged Arrows (`ManaCost`)
+    // read these from the skill store.
     let life_cost = out.stat("LifeCost");
     db.state.stats.insert("LifeCost".to_owned(), life_cost);
+    db.state
+        .stats
+        .insert("ManaCost".to_owned(), out.stat("ManaCost"));
     db.state.stats.insert(
         "LifeUnreservedAfterCost".to_owned(),
         out.stat("LifeUnreserved") - life_cost,
@@ -187,6 +184,11 @@ fn hit_pass(
                 0.0
             },
     );
+    let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
+    let skill_speed = trigger.unwrap_or(skill_speed);
+    if !skill.is_attack() {
+        out.set("CastRate", cast_rate);
+    }
     let accuracy_chance = hit(db, skill, env, cfg, out);
     if skill.is_attack() {
         let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);
@@ -308,12 +310,74 @@ fn zero_unset_combined_stats(out: &mut Poe1CalcOutput, show_average: bool) {
     }
 }
 
+fn seed_offence_pools(dst: &mut Poe1CalcOutput, src: &Poe1CalcOutput) {
+    for key in [
+        "ActionSpeedMod",
+        "LifeUnreserved",
+        "ManaUnreserved",
+        "EnergyShield",
+    ] {
+        dst.set(key, src.stat(key));
+    }
+}
+
+/// Runs the off-hand hit pass of a dual-wielded attack on its own output.
+fn off_hand_hit_pass<'a>(
+    env: &'a Env<'_>,
+    off_skill: &MainSkill<'_>,
+    off_base: &'a ModDB<'a>,
+    main_db: &ModDB<'_>,
+    out: &Poe1CalcOutput,
+) -> (Poe1CalcOutput, ModDB<'a>, EvalConfig) {
+    let mut off = Poe1CalcOutput::default();
+    // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
+    // the pools that the cost checks read.
+    seed_offence_pools(&mut off, out);
+    let mut off_db = ModDB::with_parent(off_base);
+    off_db
+        .state
+        .actors
+        .insert("enemy".to_owned(), &env.enemy_db);
+    if main_db
+        .state
+        .conditions
+        .get("CritInPast8Sec")
+        .copied()
+        .unwrap_or(false)
+    {
+        off_db.state.set_condition("CritInPast8Sec", true);
+    }
+    let mut off_cfg = off_skill.config();
+    off_cfg.distance = off_skill.skill_distance(env);
+    hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off);
+    (off, off_db, off_cfg)
+}
+
 fn calculate_skill(
     env: &Env<'_>,
     player_db: &dyn ModStore,
     skill: &MainSkill<'_>,
     out: &mut Poe1CalcOutput,
-) -> (f64, AilmentSummary) {
+) -> (
+    f64,
+    AilmentSummary,
+    Option<skill_misc::mirage::MirageSummary>,
+) {
+    calculate_skill_with_mods(env, player_db, skill, &[], false, out)
+}
+
+fn calculate_skill_with_mods(
+    env: &Env<'_>,
+    player_db: &dyn ModStore,
+    skill: &MainSkill<'_>,
+    extra_mods: &[Mod],
+    is_mirage: bool,
+    out: &mut Poe1CalcOutput,
+) -> (
+    f64,
+    AilmentSummary,
+    Option<skill_misc::mirage::MirageSummary>,
+) {
     if !skill.is_default_attack {
         let (level, quality) = skill.gem_level_and_quality();
         out.set_flag("GemHasLevel", true);
@@ -322,16 +386,27 @@ fn calculate_skill(
         out.set("GemQuality", f64::from(quality));
     }
     if !skill.enabled {
-        return (0.0, AilmentSummary::default());
+        return (0.0, AilmentSummary::default(), None);
     }
     // Mirror upstream `skillModList = new("ModList", baseSkillModList)` (`CalcPerform.lua:1320`)
     // so dynamic offence `MORE` modifiers (such as repeat bonuses) round separately from base
     // gem/support `MORE` modifiers.
-    let base_db = skill.mod_db_with_parent(env, player_db);
+    let mut base_db = skill.mod_db_with_parent(env, player_db);
+    if is_mirage {
+        base_db.state.set_condition("usedByMirage", true);
+    }
     let mut db = ModDB::with_parent(&base_db);
+    for m in extra_mods {
+        db.add_mod(m.clone());
+    }
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     let mut cfg = skill.config();
     cfg.distance = skill.skill_distance(env);
+    let mirage = if is_mirage {
+        None
+    } else {
+        skill_misc::mirage::calculate(env, player_db, skill, &db, &cfg, out)
+    };
     // Upstream copies the keystone state for attacks only (`CalcOffence.lua:2029`).
     if skill.is_attack() && db.flag(&["PreciseTechnique"], &cfg) {
         out.set_flag("PreciseTechnique", true);
@@ -346,34 +421,7 @@ fn calculate_skill(
     let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
     if let (Some(off_skill), Some(off_base)) = (&off_hand, &off_base_db) {
         main_hit = Some(out.clone());
-        let mut off = Poe1CalcOutput::default();
-        // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
-        // the pools that the cost checks read.
-        for key in [
-            "ActionSpeedMod",
-            "LifeUnreserved",
-            "ManaUnreserved",
-            "EnergyShield",
-        ] {
-            off.set(key, out.stat(key));
-        }
-        let mut off_db = ModDB::with_parent(off_base);
-        off_db
-            .state
-            .actors
-            .insert("enemy".to_owned(), &env.enemy_db);
-        if db
-            .state
-            .conditions
-            .get("CritInPast8Sec")
-            .copied()
-            .unwrap_or(false)
-        {
-            off_db.state.set_condition("CritInPast8Sec", true);
-        }
-        let mut off_cfg = off_skill.config();
-        off_cfg.distance = off_skill.skill_distance(env);
-        hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off);
+        let (off, off_db, off_cfg) = off_hand_hit_pass(env, off_skill, off_base, &db, out);
         combine_hands(
             out,
             &off,
@@ -407,67 +455,15 @@ fn calculate_skill(
         |(off, _, _)| off.stat("AverageDamage"),
     );
     skill_misc::calculate(env, skill, &db, &cfg, last_average, out);
-    let summary = ailments::calculate(env, skill, &db, &cfg, off_hand.is_none(), out);
+    let mut summary = ailments::calculate(env, skill, &db, &cfg, off_hand.is_none(), out);
+    let show_avg = ailments::show_average(skill, &db, &cfg, out);
     if off_hand.is_some() {
-        zero_unset_combined_stats(out, ailments::show_average(skill, &db, &cfg, out));
+        zero_unset_combined_stats(out, show_avg);
     }
-    (total_dps, summary)
-}
-
-fn full_dps(env: &Env<'_>, out: &Poe1CalcOutput) -> (f64, f64) {
-    let set = env
-        .doc
-        .skill_sets
-        .iter()
-        .find(|s| s.id == env.doc.active_skill_set)
-        .or_else(|| env.doc.skill_sets.first());
-    let Some(set) = set else {
-        return (0.0, 0.0);
-    };
-    let mut hit_sum = 0.0;
-    let mut poison_sum = 0.0;
-    let mut impale_sum = 0.0;
-    let mut dot_sum = 0.0;
-    let mut max_bleed = 0.0_f64;
-    let mut max_ignite = 0.0_f64;
-    let mut max_burning_ground = 0.0_f64;
-    let mut max_cull = 1.0_f64;
-    let player_db = env.full_dps_player_store();
-    let use_second = gems::use_second_weapon_set(env.doc);
-    for group in &set.groups {
-        if !group.enabled
-            || !group.include_in_full_dps
-            || !gems::slot_in_active_set(group.slot.as_deref(), use_second)
-        {
-            continue;
-        }
-        for (skill, count) in MainSkill::resolve_group_all(env, group) {
-            let count = f64::from(count);
-            let mut scratch = Poe1CalcOutput::default();
-            for key in [
-                "ActionSpeedMod",
-                "LifeUnreserved",
-                "ManaUnreserved",
-                "EnergyShield",
-            ] {
-                scratch.set(key, out.stat(key));
-            }
-            let (total_dps, summary) = calculate_skill(env, &player_db, &skill, &mut scratch);
-            hit_sum += total_dps * count;
-            poison_sum += summary.total_poison_dps * count;
-            impale_sum += summary.impale_dps * count;
-            let dot_count = if summary.dot_can_stack { count } else { 1.0 };
-            dot_sum += summary.total_dot * dot_count;
-            max_cull = max_cull.max(summary.cull_multiplier);
-            max_bleed = max_bleed.max(summary.bleed_dps);
-            max_ignite = max_ignite.max(summary.ignite_dps);
-            max_burning_ground = max_burning_ground.max(scratch.stat("BurningGroundDPS"));
-        }
+    if let Some(ref mirage_sum) = mirage {
+        skill_misc::mirage::apply(mirage_sum, total_dps, &mut summary, show_avg, out);
     }
-    let total_dot =
-        (dot_sum + poison_sum.min(DOT_DPS_CAP) + max_bleed + max_ignite + max_burning_ground)
-            .min(DOT_DPS_CAP);
-    ((hit_sum + impale_sum + total_dot) * max_cull, total_dot)
+    (total_dps, summary, mirage)
 }
 
 /// Returns true when the support gem with `support_id` supports the main skill
@@ -506,18 +502,22 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     // Upstream initialises these to zero, so a missing or disabled main skill keeps them.
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);
-    if let Some(skill) = MainSkill::resolve(env) {
-        calculate_skill(env, &env.db, &skill, out);
+    let main_skill = MainSkill::resolve(env);
+    if let Some(ref skill) = main_skill {
+        calculate_skill(env, &env.db, skill, out);
     }
     // Upstream sets it inside the `activeSkillList` loop (`Calcs.lua:419-425`), which always
     // includes Default Attack even on gemless builds; only `true` is kept.
-    if env
+    let es_protects_mana = env
         .db
-        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default())
-    {
+        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
+    if es_protects_mana {
         out.set_flag("EnergyShieldProtectsMana", true);
     }
-    let (full, dot) = full_dps(env, out);
+    if let Some(ref skill) = main_skill {
+        costs::set_warnings(env, skill, es_protects_mana, out);
+    }
+    let (full, dot) = skill_misc::full_dps::calculate(env, out);
     out.set("FullDPS", full);
     out.set("FullDotDPS", dot);
 }

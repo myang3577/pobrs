@@ -60,13 +60,7 @@ fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> boo
         && !EXCLUDE.iter().any(|t| skill.has_type(t))
 }
 
-fn calc_duration(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) {
+fn calc_duration(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
     let duration_mod = modifier(db, cfg, &["Duration", "PrimaryDuration"]).max(0.0);
     out.set("DurationMod", duration_mod);
     let duration_base = skill_data_num(db, cfg, "duration").unwrap_or(0.0)
@@ -74,7 +68,6 @@ fn calc_duration(
     if duration_base <= 0.0 {
         return;
     }
-    let _ = skill;
     let debuff = skill_data_flag(db, cfg, "debuff");
     let debuff_mult = if debuff {
         debuff_duration_mult(env, cfg)
@@ -289,7 +282,7 @@ pub(super) fn calculate(
         out.set("RepeatCount", repeats);
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
-    calc_duration(env, skill, db, cfg, out);
+    calc_duration(env, db, cfg, out);
     if cfg.skill_part == Some(2)
         && matches!(skill.skill.id.as_str(), "Spark" | "SparkAltX" | "SparkAltY")
     {

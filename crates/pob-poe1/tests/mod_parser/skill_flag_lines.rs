@@ -241,3 +241,113 @@ fn skills_socketed_in_a_slot_are_supported_by_a_gem() {
         ModTag::SocketedIn(tag) if tag.slot_name.as_deref() == Some("Helmet")
     )));
 }
+
+#[test]
+fn elemental_and_chaos_skill_subjects_set_keyword_and_spell_flags() {
+    use pob_core::mod_db::KeywordFlags;
+
+    let chaos = assert_mod(
+        "Chaos Skills have 40% increased Skill Effect Duration",
+        "Duration",
+        ModType::Inc,
+        40.0,
+    );
+    assert_eq!(chaos.keyword_flags, KeywordFlags::CHAOS);
+    assert_eq!(chaos.flags, ModFlags::NONE);
+    // `^lightning spells [hd][ae][va][el] a? ?` also skips the article.
+    let spell = assert_mod(
+        "Lightning Spells have a 10% chance to Shock",
+        "EnemyShockChance",
+        ModType::Base,
+        10.0,
+    );
+    assert_eq!(spell.keyword_flags, KeywordFlags::LIGHTNING);
+    assert!(spell.flags.contains(ModFlags::SPELL));
+}
+
+#[test]
+fn penetrates_of_enemy_resistances_uses_the_penetration_form() {
+    let m = assert_mod(
+        "Attack Damage Penetrates 10% of Enemy Elemental Resistances",
+        "ElementalPenetration",
+        ModType::Base,
+        10.0,
+    );
+    assert_eq!(m.flags, ModFlags::ATTACK);
+}
+
+#[test]
+fn projectile_distance_ramps_scale_damage_with_hits() {
+    use pob_core::mod_db::KeywordFlags;
+
+    let ramp = ModTag::DistanceRamp {
+        ramp: vec![(35.0, 0.0), (70.0, 1.0)],
+    };
+    let inc = assert_mod(
+        "Projectiles gain Damage as they travel farther, dealing up to 50% increased Damage \
+         with Hits to targets",
+        "Damage",
+        ModType::Inc,
+        50.0,
+    );
+    assert_eq!(inc.flags, ModFlags::HIT | ModFlags::PROJECTILE);
+    assert_eq!(inc.tags, std::slice::from_ref(&ramp));
+    let more = assert_mod(
+        "Projectiles gain Damage as they travel farther, dealing up to 30% more Damage with \
+         Hits and Ailments",
+        "Damage",
+        ModType::More,
+        30.0,
+    );
+    assert_eq!(
+        more.keyword_flags,
+        KeywordFlags::HIT | KeywordFlags::AILMENT
+    );
+    assert_eq!(more.tags, [ramp]);
+}
+
+#[test]
+fn physical_damage_reduction_ignore_and_reflect_immunity_lines() {
+    assert_mod(
+        "Hits have 25% chance to ignore Enemy Physical Damage Reduction",
+        "ChanceToIgnoreEnemyPhysicalDamageReduction",
+        ModType::Base,
+        25.0,
+    );
+    let ignore = single("Hits ignore Enemy Physical Damage Reduction");
+    assert_eq!(ignore.name, "IgnoreEnemyPhysicalDamageReduction");
+    assert_eq!(ignore.value, ModValue::Bool(true));
+    for (line, name) in [
+        (
+            "Cannot take Reflected Physical Damage",
+            "PhysicalReflectedDamageTaken",
+        ),
+        (
+            "Cannot take Reflected Elemental Damage",
+            "ElementalReflectedDamageTaken",
+        ),
+    ] {
+        let m = assert_mod(line, name, ModType::More, -100.0);
+        assert!(m.tags.contains(&ModTag::Unscalable), "line: {line}");
+    }
+}
+
+#[test]
+fn per_socket_colour_lines_use_the_slot_socket_multiplier() {
+    for (colour, var) in [
+        ("Red", "RedSocketIn{SlotName}"),
+        ("Green", "GreenSocketIn{SlotName}"),
+        ("Blue", "BlueSocketIn{SlotName}"),
+        ("White", "WhiteSocketIn{SlotName}"),
+    ] {
+        let line = format!("Adds 1 to 10 Lightning Damage to Attacks per {colour} Socket");
+        let mods = crate::support::parse_complete(&line).mods;
+        assert!(
+            mods.iter().all(|m| m.tags.iter().any(|t| matches!(
+                t,
+                ModTag::Multiplier(MultiplierTag { var: v, .. }) if v == var
+            ))),
+            "line: {line}"
+        );
+    }
+}

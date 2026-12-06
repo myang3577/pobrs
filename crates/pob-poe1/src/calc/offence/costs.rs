@@ -345,3 +345,40 @@ pub(super) fn per_second(
         out.set(&key, out.stat(&key) + cost * use_speed * refund);
     }
 }
+
+/// Sets `{Life,Mana,Rage,ES}CostWarning` when the skill's upfront cost exceeds its payable pool
+/// (`Calcs.lua:425-443`).
+pub(super) fn set_warnings(
+    env: &crate::calc::setup::Env<'_>,
+    skill: &MainSkill<'_>,
+    es_protects_mana: bool,
+    out: &mut Poe1CalcOutput,
+) {
+    let db = skill.mod_db(env);
+    let cfg = skill.config();
+    for (pool, raw_pool, cost_key, warn_key) in [
+        ("LifeUnreserved", "Life", "LifeCost", "LifeCostWarning"),
+        ("ManaUnreserved", "Mana", "ManaCost", "ManaCostWarning"),
+        ("Rage", "Rage", "RageCost", "RageCostWarning"),
+        ("EnergyShield", "EnergyShield", "ESCost", "ESCostWarning"),
+    ] {
+        let Some(&cost) = out.stats.get(cost_key) else {
+            continue;
+        };
+        let extra = if es_protects_mana && cost_key == "ManaCost" {
+            out.stat("EnergyShield")
+        } else {
+            0.0
+        };
+        let total_pool = extra + out.stat(pool);
+        if total_pool >= cost {
+            continue;
+        }
+        let res_key = format!("{raw_pool}ReservedPercent");
+        let reserved_add = crate::calc::modlib::skill_data_num(&db, &cfg, &res_key)
+            .map_or(0.0, |pct| (out.stat(raw_pool) * pct / 100.0).ceil());
+        if total_pool + reserved_add < cost {
+            out.set_flag(warn_key, true);
+        }
+    }
+}
