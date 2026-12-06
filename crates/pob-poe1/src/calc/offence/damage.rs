@@ -42,7 +42,40 @@ pub(super) fn prepare_hit(
         }
     }
     crit::apply_pulse_damage(db, skill, cfg, crit);
+    concoction_life_flask_damage(env, skill, db, cfg);
     apply_damage_conversions(env, db, cfg);
+}
+
+/// Adds flat chaos damage from the best equipped life flask for Poisonous Concoction
+/// (`act_dex.lua:17426-17436, 17527-17537`, `CalcOffence.lua:569, 1930`).
+fn concoction_life_flask_damage(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+) {
+    if !matches!(
+        skill.skill.id.as_str(),
+        "PoisonousConcoction" | "PoisonousConcoctionAltX"
+    ) {
+        return;
+    }
+    let multiplier = db.sum(ModType::Base, &["ChaosPerLifeFlaskPercent"], cfg);
+    let recovery = env
+        .db
+        .state
+        .multipliers
+        .get("LifeFlaskRecovery")
+        .copied()
+        .unwrap_or(0.0);
+    let added = recovery * (multiplier / 100.0);
+    if added != 0.0 {
+        for stat in ["ChaosMin", "ChaosMax"] {
+            db.add_mod(
+                Mod::number(stat, ModType::Base, added).with_source("Life Flask charges consumed"),
+            );
+        }
+    }
 }
 
 fn tornado_shot_overlap(

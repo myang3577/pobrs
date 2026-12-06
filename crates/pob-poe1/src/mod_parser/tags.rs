@@ -1,6 +1,8 @@
 //! Condition and multiplier tag tables, following `modTagList` in `ModParser.lua`.
 
-use pob_core::mod_db::{ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag};
+use pob_core::mod_db::{
+    ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag, StatThresholdTag,
+};
 
 use super::scan::{Captures, cut, find_template, scan};
 use super::spec::{AuraWrap, FlagEntry as F, TagSpec as T, skill_type};
@@ -325,6 +327,14 @@ fn mana_spent_recently(caps: &Captures) -> Vec<ModTag> {
     })]
 }
 
+fn stat_at_least(stat: &str, caps: &Captures) -> Vec<ModTag> {
+    vec![ModTag::StatThreshold(StatThresholdTag {
+        stat: stat.to_owned(),
+        threshold: caps.nums.first().copied().unwrap_or_default(),
+        upper: false,
+    })]
+}
+
 fn mult_at_least(var: &str, caps: &Captures) -> Vec<ModTag> {
     vec![ModTag::MultiplierThreshold(MultiplierThresholdTag {
         var: var.to_owned(),
@@ -445,6 +455,24 @@ static DYNAMIC: &[(&str, Builder)] = &[
         mana_spent_recently,
     ),
     ("for each # total mana spent recently", mana_spent_recently),
+    ("if you have at least # strength", |c| {
+        stat_at_least("Str", c)
+    }),
+    ("while you have at least # strength", |c| {
+        stat_at_least("Str", c)
+    }),
+    ("if you have at least # dexterity", |c| {
+        stat_at_least("Dex", c)
+    }),
+    ("while you have at least # dexterity", |c| {
+        stat_at_least("Dex", c)
+    }),
+    ("if you have at least # intelligence", |c| {
+        stat_at_least("Int", c)
+    }),
+    ("while you have at least # intelligence", |c| {
+        stat_at_least("Int", c)
+    }),
     ("if you have at least # life masteries allocated", |c| {
         mult_at_least("AllocatedLifeMastery", c)
     }),

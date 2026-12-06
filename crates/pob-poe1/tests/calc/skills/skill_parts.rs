@@ -153,3 +153,110 @@ fn eccentric_tendrils_average_normal_and_stronger_pulses() -> TestResult {
     assert!((ratio - more).abs() < 0.01, "expected {more}, got {ratio}");
     Ok(())
 }
+
+fn concoction_bundle() -> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>>
+{
+    let mut bundle = data()?;
+    crate::calc::skill_fixtures::add_divine_life_flask(&mut bundle)?;
+    let mut skill = crate::calc::skill_fixtures::test_attack_skill(
+        "PoisonousConcoctionAltX",
+        &[
+            "Attack",
+            "RangedAttack",
+            "Area",
+            "Chaos",
+            "Damage",
+            "Projectile",
+        ],
+        &[
+            "attack_minimum_added_chaos_damage",
+            "attack_maximum_added_chaos_damage",
+            "flask_throw_added_chaos_damage_%_of_flask_life_to_recover",
+        ],
+        &[100.0, 200.0, 20.0],
+    );
+    skill["name"] = json!("Poisonous Concoction of Bouncing");
+    skill["part_count"] = json!(2);
+    skill["levels"][0]["base_multiplier"] = json!(1.0);
+    skill["stat_sets"][0]["constant_stats"] =
+        json!([{"key": "base_chance_to_poison_on_hit_%", "value": 100.0}]);
+    skill["stat_sets"][0]["stat_map"] = json!({
+        "flask_throw_added_chaos_damage_%_of_flask_life_to_recover": {
+            "skill_flag": null, "base": null, "value": null, "mult": null, "div": null,
+            "groups": [],
+            "mods": [{
+                "name": "ChaosPerLifeFlaskPercent",
+                "mod_type": "BASE",
+                "value": null,
+                "flags": 0,
+                "keyword_flags": 0,
+                "tags": [{"type": "SkillPart", "skillPart": 2}]
+            }]
+        }
+    });
+    bundle.gems.push(serde_json::from_value(make_gem_def(
+        "PoisonousConcoctionAltX",
+        false,
+    ))?);
+    bundle.skills.push(serde_json::from_value(skill)?);
+    let mut consts = constants()?;
+    for (stat, name) in [
+        ("attack_minimum_added_chaos_damage", "ChaosMin"),
+        ("attack_maximum_added_chaos_damage", "ChaosMax"),
+        ("base_chance_to_poison_on_hit_%", "PoisonChance"),
+    ] {
+        consts.skill_stat_map.insert(
+            stat.to_owned(),
+            serde_json::from_value(json!({
+                "skill_flag": null, "base": null, "value": null, "mult": null, "div": null,
+                "groups": [],
+                "mods": [{"name": name, "mod_type": "BASE", "value": null, "flags": 0, "keyword_flags": 0, "tags": []}]
+            }))?,
+        );
+    }
+    let bundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    Ok((bundle, consts))
+}
+
+#[test]
+fn concoction_adds_life_flask_chaos_damage_only_on_part_two_with_flask() -> TestResult {
+    let (bundle, consts) = concoction_bundle()?;
+    let flask_gear = [crate::Gear {
+        slot: "Flask 1",
+        text: "Rarity: MAGIC\nDivine Life Flask\nQuality: 20\nImplicits: 0\n65% increased Amount Recovered\n"
+            .to_owned(),
+    }];
+    let eval_part = |part: u32, gear: &[crate::Gear]| -> Result<_, Box<dyn std::error::Error>> {
+        let groups = format!(
+            "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+             <Gem nameSpec=\"PoisonousConcoctionAltX\" skillId=\"PoisonousConcoctionAltX\" \
+             level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" skillPart=\"{part}\"/>\
+             </Skill>"
+        );
+        let doc = build_xml(&Spec {
+            gear,
+            groups: &groups,
+            config: &[r#"<Input name="enemyChaosResist" number="0"/>"#],
+            ..Spec::default()
+        })?;
+        Ok(calculate_build_with_constants(
+            &doc,
+            &tree(&[START_NODE])?,
+            &bundle,
+            Some(&consts),
+        )?)
+    };
+    // Divine Life Flask: 2400 * 1.20 * 1.65 = 4752; 20% = 950.4 added chaos.
+    let part2 = eval_part(2, &flask_gear)?;
+    assert_close(part2.stat("ChaosMinBase"), 100.0 + 950.4);
+    assert_close(part2.stat("ChaosMaxBase"), 200.0 + 950.4);
+    // Part 1 ("No Flask") and absent life flask contribute 0.
+    let part1 = eval_part(1, &flask_gear)?;
+    assert_close(part1.stat("ChaosMinBase"), 100.0);
+    assert_close(part1.stat("ChaosMaxBase"), 200.0);
+    let no_flask = eval_part(2, &[])?;
+    assert_close(no_flask.stat("ChaosMinBase"), 100.0);
+    assert_close(no_flask.stat("ChaosMaxBase"), 200.0);
+    assert!(part2.stat("PoisonDPS") > part1.stat("PoisonDPS"));
+    Ok(())
+}

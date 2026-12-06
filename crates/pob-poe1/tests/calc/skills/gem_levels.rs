@@ -97,3 +97,71 @@ fn socketed_gems_skip_disabled_generated_and_unknown_gems_and_cap_by_sockets() -
     assert_eq!(crit_reduction("", &enabled)?, 100.0);
     Ok(())
 }
+
+#[test]
+fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
+    let mut bundle = data()?;
+    bundle.gems.extend([
+        serde_json::from_value(serde_json::json!({
+            "id": "Metadata/Items/Gems/SkillGemVulnerability",
+            "name": "Vulnerability",
+            "granted_effect_id": "Vulnerability",
+            "secondary_granted_effect_id": null,
+            "tags": ["strength", "curse", "hex"],
+            "req_str": 100, "req_dex": 0, "req_int": 0,
+            "natural_max_level": 20, "is_support": false
+        }))?,
+        serde_json::from_value(serde_json::json!({
+            "id": "Metadata/Items/Gems/SkillGemDespair",
+            "name": "Despair",
+            "granted_effect_id": "Despair",
+            "secondary_granted_effect_id": null,
+            "tags": ["intelligence", "curse", "hex", "chaos"],
+            "req_str": 0, "req_dex": 0, "req_int": 100,
+            "natural_max_level": 20, "is_support": false
+        }))?,
+    ]);
+    for id in ["Vulnerability", "Despair"] {
+        let mut skill = crate::calc::skill_fixtures::empty_skill(
+            id,
+            false,
+            &["Spell", "AppliesCurse", "Hex"],
+            &[],
+        );
+        skill["cast_time"] = serde_json::json!(0.5);
+        bundle.skills.push(serde_json::from_value(skill)?);
+    }
+    let bundle: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let boots = [Gear {
+        slot: "Boots",
+        text: "Rarity: RARE\nTest Boots\nPlate Greaves\nSockets: B\nItem Level: 80\nImplicits: 0\n"
+            .to_owned(),
+    }];
+    let despair = r#"<Skill enabled="true" mainActiveSkill="1" slot="Boots"><Gem gemId="Metadata/Items/Gems/SkillGemVulnerability" nameSpec="Despair" skillId="Despair" variantId="Despair" level="1" quality="20" enabled="true" count="1"/></Skill>"#;
+    let vuln = r#"<Skill enabled="true" mainActiveSkill="1" slot="Boots"><Gem gemId="Metadata/Items/Gems/SkillGemVulnerability" nameSpec="Vulnerability" skillId="Vulnerability" variantId="Vulnerability" level="1" quality="20" enabled="true" count="1"/></Skill>"#;
+    let despair_out = crate::calc::fixtures::eval_bundle(
+        &Spec {
+            gear: &boots,
+            groups: despair,
+            ..Spec::default()
+        },
+        &[START_NODE],
+        &bundle,
+        false,
+    )?;
+    let vuln_out = crate::calc::fixtures::eval_bundle(
+        &Spec {
+            gear: &boots,
+            groups: vuln,
+            ..Spec::default()
+        },
+        &[START_NODE],
+        &bundle,
+        false,
+    )?;
+    // Blue socket matches Despair (+10 quality) despite legacy SkillGemVulnerability gemId.
+    assert_eq!(despair_out.stat("GemQuality"), 30.0);
+    assert_eq!(vuln_out.stat("GemQuality"), 20.0);
+    Ok(())
+}

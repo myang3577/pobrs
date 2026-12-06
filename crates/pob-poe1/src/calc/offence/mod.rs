@@ -303,6 +303,7 @@ fn zero_unset_combined_stats(out: &mut Poe1CalcOutput, show_average: bool) {
 
 fn calculate_skill(
     env: &Env<'_>,
+    player_db: &dyn ModStore,
     skill: &MainSkill<'_>,
     out: &mut Poe1CalcOutput,
 ) -> (f64, AilmentSummary) {
@@ -316,7 +317,7 @@ fn calculate_skill(
     if !skill.enabled {
         return (0.0, AilmentSummary::default());
     }
-    let mut db = skill.mod_db(env);
+    let mut db = skill.mod_db_with_parent(env, player_db);
     let cfg = skill.config();
     // Upstream copies the keystone state for attacks only (`CalcOffence.lua:2029`).
     if skill.is_attack() && db.flag(&["PreciseTechnique"], &cfg) {
@@ -340,7 +341,7 @@ fn calculate_skill(
         ] {
             off.set(key, out.stat(key));
         }
-        let mut off_db = off_skill.mod_db(env);
+        let mut off_db = off_skill.mod_db_with_parent(env, player_db);
         if db
             .state
             .conditions
@@ -410,6 +411,7 @@ fn full_dps(env: &Env<'_>, out: &Poe1CalcOutput) -> (f64, f64) {
     let mut max_ignite = 0.0_f64;
     let mut max_burning_ground = 0.0_f64;
     let mut max_cull = 1.0_f64;
+    let player_db = env.full_dps_player_store();
     let use_second = gems::use_second_weapon_set(env.doc);
     for group in &set.groups {
         if !group.enabled
@@ -419,7 +421,7 @@ fn full_dps(env: &Env<'_>, out: &Poe1CalcOutput) -> (f64, f64) {
             continue;
         }
         for (skill, count) in MainSkill::resolve_group_all(env, group) {
-            let count = f64::from(count.max(1));
+            let count = f64::from(count);
             let mut scratch = Poe1CalcOutput::default();
             for key in [
                 "ActionSpeedMod",
@@ -429,7 +431,7 @@ fn full_dps(env: &Env<'_>, out: &Poe1CalcOutput) -> (f64, f64) {
             ] {
                 scratch.set(key, out.stat(key));
             }
-            let (total_dps, summary) = calculate_skill(env, &skill, &mut scratch);
+            let (total_dps, summary) = calculate_skill(env, &player_db, &skill, &mut scratch);
             hit_sum += total_dps * count;
             poison_sum += summary.total_poison_dps * count;
             impale_sum += summary.impale_dps * count;
@@ -484,7 +486,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);
     if let Some(skill) = MainSkill::resolve(env) {
-        calculate_skill(env, &skill, out);
+        calculate_skill(env, &env.db, &skill, out);
     }
     // Upstream sets it inside the `activeSkillList` loop (`Calcs.lua:419-425`), which always
     // includes Default Attack even on gemless builds; only `true` is kept.

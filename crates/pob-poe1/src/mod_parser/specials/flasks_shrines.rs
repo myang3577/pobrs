@@ -51,6 +51,13 @@ fn low_life_life_flask_charges(c: &Captures) -> Vec<Mod> {
     vec![charges_per_second("LifeFlaskChargesGenerated", c).with_tag(ModTag::condition("LowLife"))]
 }
 
+fn unused_life_flask_charges(c: &Captures) -> Vec<Mod> {
+    vec![
+        charges_per_second("LifeFlaskChargesGenerated", c)
+            .with_tag(ModTag::not_condition("UsingLifeFlask")),
+    ]
+}
+
 fn mana_flask_charges(c: &Captures) -> Vec<Mod> {
     vec![charges_per_second("ManaFlaskChargesGenerated", c)]
 }
@@ -109,6 +116,14 @@ pub(in crate::mod_parser) static FLASK_CHARGE_SPECIALS: &[(&str, Build)] = &[
     (
         "while on low life, life flasks gain # charges every # seconds",
         low_life_life_flask_charges,
+    ),
+    (
+        "life flasks gain # charge every # seconds if you haven't used a life flask recently",
+        unused_life_flask_charges,
+    ),
+    (
+        "life flasks gain # charges every # seconds if you haven't used a life flask recently",
+        unused_life_flask_charges,
     ),
     (
         "mana flasks gain # charge every # seconds",

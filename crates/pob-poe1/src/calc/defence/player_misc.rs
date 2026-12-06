@@ -60,12 +60,7 @@ fn collect_requirements(env: &Env<'_>) -> Vec<[f64; 3]> {
             continue;
         }
         for spec in group.gems.iter().filter(|g| g.enabled) {
-            let Some(gem) = spec
-                .gem_id
-                .as_deref()
-                .and_then(|id| env.data.gem_by_id(id))
-                .or_else(|| env.data.gem_by_name(&spec.name_spec))
-            else {
+            let Some(gem) = crate::calc::buffs::gems::resolve_gem(env.data, spec) else {
                 continue;
             };
             let Some(skill) = env.data.skill_for_gem(gem) else {

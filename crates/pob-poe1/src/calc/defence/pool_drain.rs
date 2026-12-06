@@ -320,6 +320,8 @@ fn finalize_pool_state(
     state.es = state.es.floor();
     state.mana = state.mana.floor();
     state.life = state.life.floor();
+    state.life_loss_over_time = state.life_loss_over_time.ceil();
+    state.life_below_half_loss_over_time = state.life_below_half_loss_over_time.ceil();
     state.overkill = state.overkill.ceil();
 }
 

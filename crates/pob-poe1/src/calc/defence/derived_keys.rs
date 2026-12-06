@@ -94,32 +94,18 @@ fn loot(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 /// Flask effect and charge generation (`CalcPerform.lua:1642`).
 fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
-    let base = |name: &str| sum(env, ModType::Base, &[name], &cfg);
-    let used = env.flask_recoveries.active_flask_count;
-    let empty = 5_usize.saturating_sub(used);
-    let per_empty =
-        base("FlaskChargesGeneratedPerEmptyFlask") * f64::from(u32::try_from(empty).unwrap_or(5));
-    let total = base("FlaskChargesGenerated") + per_empty;
+    let charge_gen = env.flask_recoveries.charge_gen;
     out.set(
         "FlaskEffect",
         sum(env, ModType::Inc, &["FlaskEffect"], &player_cfg()),
     );
-    out.set("FlaskChargeGen", total);
-    out.set(
-        "LifeFlaskChargeGen",
-        total + base("LifeFlaskChargesGenerated"),
-    );
-    out.set(
-        "ManaFlaskChargeGen",
-        total + base("ManaFlaskChargesGenerated"),
-    );
-    out.set(
-        "UtilityFlaskChargeGen",
-        total + base("UtilityFlaskChargesGenerated"),
-    );
+    out.set("FlaskChargeGen", charge_gen.total);
+    out.set("LifeFlaskChargeGen", charge_gen.life);
+    out.set("ManaFlaskChargeGen", charge_gen.mana);
+    out.set("UtilityFlaskChargeGen", charge_gen.utility);
     out.set(
         "FlaskChargeOnCritChance",
-        base("FlaskChargeOnCritChance").min(100.0),
+        sum(env, ModType::Base, &["FlaskChargeOnCritChance"], &cfg).min(100.0),
     );
 }
 

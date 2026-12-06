@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
+use pob_core::mod_db::{KeywordFlags, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_poe1::mod_parser::parse_mod;
 
 #[test]
@@ -354,4 +354,122 @@ fn damage_for_each_herald_affecting_you_scales_with_the_herald_count() {
         assert_eq!((m.name.as_str(), m.mod_type), ("Damage", ModType::Inc));
         assert!(matches!(&m.tags[0], ModTag::Multiplier(tag) if tag.var == "Herald"));
     }
+}
+
+#[test]
+fn follow_through_applies_shared_global_limit_to_hits_and_ailments() {
+    let lines = [
+        "Projectiles deal 20% increased Damage with Hits and Ailments for each remaining Chain, up to a maximum of 100%",
+        "Projectiles deal 15% increased Damage with Hits and Ailments for each remaining Chain, up to 100%",
+    ];
+    let mut db = pob_core::mod_db::ModDB::new();
+    db.state.set_stat("ChainRemaining", 18.0);
+    for line in lines {
+        let m = first_mod(line);
+        assert_eq!((m.name.as_str(), m.mod_type), ("Damage", ModType::Inc));
+        assert_eq!(m.keyword_flags, KeywordFlags::HIT | KeywordFlags::AILMENT);
+        assert!(m.tags.iter().any(|t| {
+            *t == ModTag::GlobalLimit {
+                limit: 100.0,
+                key: "FollowThrough".to_owned(),
+            }
+        }));
+        db.add_mod(m);
+    }
+    let proj_hit = pob_core::mod_db::EvalConfig {
+        keyword_flags: KeywordFlags::HIT,
+        skill_types: [3].into_iter().collect(),
+        ..pob_core::mod_db::EvalConfig::default()
+    };
+    let proj_poison = pob_core::mod_db::EvalConfig {
+        keyword_flags: KeywordFlags::AILMENT | KeywordFlags::POISON,
+        skill_types: [3].into_iter().collect(),
+        ..pob_core::mod_db::EvalConfig::default()
+    };
+    assert_eq!(db.sum(ModType::Inc, &["Damage"], &proj_hit), 100.0);
+    assert_eq!(db.sum(ModType::Inc, &["Damage"], &proj_poison), 100.0);
+    let non_proj = pob_core::mod_db::EvalConfig {
+        keyword_flags: KeywordFlags::HIT,
+        ..pob_core::mod_db::EvalConfig::default()
+    };
+    assert_eq!(db.sum(ModType::Inc, &["Damage"], &non_proj), 0.0);
+}
+
+#[test]
+fn poison_specials_dot_multi_suffix_and_attribute_thresholds() {
+    let toxicist = first_mod(
+        "Poisons you inflict during any Flask Effect have 20% chance to deal 100% more Damage",
+    );
+    assert_eq!(
+        (
+            toxicist.name.as_str(),
+            toxicist.mod_type,
+            toxicist.value.as_number()
+        ),
+        ("Damage", ModType::More, Some(20.0))
+    );
+    assert_eq!(toxicist.keyword_flags, KeywordFlags::POISON);
+    assert_eq!(toxicist.tags, [ModTag::condition("UsingFlask")]);
+
+    let extra_poison = first_mod(
+        "46% chance to inflict an additional Poison on the same Target when you inflict Poison",
+    );
+    assert_eq!(
+        (
+            extra_poison.name.as_str(),
+            extra_poison.mod_type,
+            extra_poison.value.as_number()
+        ),
+        ("AdditionalPoisonChance", ModType::Base, Some(46.0))
+    );
+
+    let dot_multi = first_mod("+5% to Damage over Time Multiplier for Poison per Frenzy Charge");
+    assert_eq!(
+        (
+            dot_multi.name.as_str(),
+            dot_multi.mod_type,
+            dot_multi.value.as_number()
+        ),
+        ("DotMultiplier", ModType::Base, Some(5.0))
+    );
+    assert_eq!(
+        dot_multi.keyword_flags,
+        KeywordFlags::POISON | KeywordFlags::MATCH_ALL
+    );
+
+    let dex_dmg = first_mod("85% increased Damage with Poison if you have at least 300 Dexterity");
+    assert_eq!(
+        (
+            dex_dmg.name.as_str(),
+            dex_dmg.mod_type,
+            dex_dmg.value.as_number()
+        ),
+        ("Damage", ModType::Inc, Some(85.0))
+    );
+    assert_eq!(
+        dex_dmg.tags,
+        [ModTag::StatThreshold(pob_core::mod_db::StatThresholdTag {
+            stat: "Dex".to_owned(),
+            threshold: 300.0,
+            upper: false,
+        })]
+    );
+
+    let int_dur = first_mod("20% increased Poison Duration if you have at least 150 Intelligence");
+    assert_eq!(
+        (
+            int_dur.name.as_str(),
+            int_dur.mod_type,
+            int_dur.value.as_number()
+        ),
+        ("EnemyPoisonDuration", ModType::Inc, Some(20.0))
+    );
+    assert_eq!(
+        int_dur.tags,
+        [ModTag::StatThreshold(pob_core::mod_db::StatThresholdTag {
+            stat: "Int".to_owned(),
+            threshold: 150.0,
+            upper: false,
+        })]
+    );
 }

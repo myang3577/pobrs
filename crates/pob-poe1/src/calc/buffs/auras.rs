@@ -297,15 +297,8 @@ fn skill_effects(
     let cannot_affect_self = skill_data_flag(skill_db, &cfg, "auraCannotAffectSelf");
     pass.aura_cannot_affect_self = cannot_affect_self;
     let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
-    let skill_reserved = compute_skill_reservation(
-        skill_db,
-        &active,
-        &effective_types,
-        &linked,
-        &cfg,
-        stats,
-        max_pools,
-    );
+    let skill_reserved =
+        compute_skill_reservation(skill_db, &active, &effective_types, &cfg, stats, max_pools);
     pass.skill_meta
         .record(&env.db, &effective_types, skill_db, &cfg);
     ailment_sources::collect(

@@ -277,14 +277,22 @@ impl<'a> MainSkill<'a> {
     /// Modifier store of the skill: the player modifiers and the stats of the active gem and the
     /// linked supports (`skillModList`).
     pub(super) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
-        let mut db = ModDB::with_parent(&env.db);
+        self.mod_db_with_parent(env, &env.db)
+    }
+
+    /// Like [`Self::mod_db`], parenting the skill store to `parent` (used by the Full DPS pass to
+    /// preserve the cached-base `MORE` rounding boundary).
+    pub(super) fn mod_db_with_parent<'e>(
+        &self,
+        env: &'e Env<'_>,
+        parent: &'e dyn ModStore,
+    ) -> ModDB<'e> {
+        let mut db = ModDB::with_parent(parent);
         db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
-        for gem in std::iter::once(&self.effect).chain(&self.supports) {
-            let stats = gems::level_stats(gem, env.constants);
-            let source = format!("Skill:{}", gem.skill.name);
-            for m in gems::stat_map_mods(gem.skill, &stats, env.constants, &source) {
-                db.add_mod(m);
-            }
+        add_gem_stat_mods(&mut db, &self.effect, env.constants);
+        for support in &self.supports {
+            add_gem_stat_mods(&mut db, support, env.constants);
+            gems::add_support_mana_multiplier(&mut db, support);
         }
         let cfg = self.config();
         modlib::add_extra_skill_mods(&mut db, &cfg);
@@ -353,13 +361,8 @@ impl<'a> MainSkill<'a> {
     }
 
     /// Product of the support gem cost multipliers, floored at four digits.
-    pub(super) fn support_mana_multiplier(&self, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
-        let supports = self
-            .supports
-            .iter()
-            .filter_map(|s| s.level_def()?.mana_multiplier)
-            .fold(1.0, |acc, m| acc * (1.0 + m / 100.0));
-        modlib::support_cost_multiplier(supports * db.more(&["SupportManaMultiplier"], cfg))
+    pub(super) fn support_mana_multiplier(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+        modlib::support_cost_multiplier(db.more(&["SupportManaMultiplier"], cfg))
     }
 
     /// The linked support gem that triggers the skill (`triggeredBy`).
@@ -527,14 +530,22 @@ impl<'a> MainSkill<'a> {
     }
 }
 
+fn add_gem_stat_mods(
+    db: &mut ModDB<'_>,
+    gem: &GemEffect<'_>,
+    constants: Option<&pob_data_gen::constants::GameConstantsBundle>,
+) {
+    let stats = gems::level_stats(gem, constants);
+    let source = format!("Skill:{}", gem.skill.name);
+    for m in gems::stat_map_mods(gem.skill, &stats, constants, &source) {
+        db.add_mod(m);
+    }
+}
+
 fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConfig) -> (u32, u32) {
     let mut db = ModDB::with_parent(&env.db);
     for support in supports {
-        let stats = gems::level_stats(support, env.constants);
-        let source = format!("Skill:{}", support.skill.name);
-        for m in gems::stat_map_mods(support.skill, &stats, env.constants, &source) {
-            db.add_mod(m);
-        }
+        add_gem_stat_mods(&mut db, support, env.constants);
     }
     (
         gems::support_gem_bonus(&db, cfg, "level"),

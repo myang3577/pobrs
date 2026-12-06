@@ -91,3 +91,11 @@ fn stationary_seconds_line_scales_with_the_seconds_stationary() {
     });
     assert_eq!(tags(line), [expected]);
 }
+
+#[test]
+fn ryslatha_life_flask_charge_generation_gates_on_unused_life_flask() {
+    let line =
+        "Life Flasks gain 3 Charges every 3 seconds if you haven't used a Life Flask Recently";
+    assert_mod(line, "LifeFlaskChargesGenerated", ModType::Base, 1.0);
+    assert_eq!(tags(line), [ModTag::not_condition("UsingLifeFlask")]);
+}

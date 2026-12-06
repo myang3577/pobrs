@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
-use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 
 pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
@@ -175,15 +175,91 @@ pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
         })
 }
 
+fn gem_matches_target(gem: &GemDef, target: &str) -> bool {
+    gem.granted_effect_id.eq_ignore_ascii_case(target)
+        || gem
+            .secondary_granted_effect_id
+            .as_deref()
+            .is_some_and(|sec| sec.eq_ignore_ascii_case(target))
+}
+
+fn gem_matches_spec(gem: &GemDef, spec: &GemSpec) -> bool {
+    if spec.skill_id.is_none() && spec.variant_id.is_none() {
+        return true;
+    }
+    [spec.skill_id.as_deref(), spec.variant_id.as_deref()]
+        .into_iter()
+        .flatten()
+        .any(|target| gem_matches_target(gem, target))
+}
+
+fn find_gem_by_effect<'a>(
+    data: &'a GameDataBundle,
+    target: &str,
+    name_spec: &str,
+) -> Option<&'a GemDef> {
+    let pick = |predicate: fn(&GemDef, &str) -> bool| {
+        let mut iter = data.gems.iter().filter(|g| predicate(g, target));
+        let first = iter.next()?;
+        std::iter::once(first)
+            .chain(iter)
+            .find(|g| g.name.eq_ignore_ascii_case(name_spec))
+            .or(Some(first))
+    };
+    pick(|g, t| g.granted_effect_id.eq_ignore_ascii_case(t)).or_else(|| {
+        pick(|g, t| {
+            g.secondary_granted_effect_id
+                .as_deref()
+                .is_some_and(|sec| sec.eq_ignore_ascii_case(t))
+        })
+    })
+}
+
+/// Resolves the [`GemDef`] for a build gem, honoring variant/skill overrides when `gem_id`
+/// points to a shared or legacy base gem (`SkillsTab.lua:462-486`, `CalcSetup.lua:19-30`).
+pub(in crate::calc) fn resolve_gem<'a>(
+    data: &'a GameDataBundle,
+    spec: &GemSpec,
+) -> Option<&'a GemDef> {
+    let by_id = spec.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
+    if let Some(gem) = by_id
+        && gem_matches_spec(gem, spec)
+    {
+        return Some(gem);
+    }
+    let by_name = data.gem_by_name(&spec.name_spec);
+    if let Some(gem) = by_name
+        && gem_matches_spec(gem, spec)
+    {
+        return Some(gem);
+    }
+    for target in [spec.variant_id.as_deref(), spec.skill_id.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(gem) = find_gem_by_effect(data, target, &spec.name_spec) {
+            return Some(gem);
+        }
+    }
+    by_id.or(by_name)
+}
+
+/// Adds a support gem's level `mana_multiplier` as a local `SupportManaMultiplier MORE`
+/// modifier (`CalcActiveSkill.lua:558-561`).
+pub(in crate::calc) fn add_support_mana_multiplier(db: &mut ModDB<'_>, support: &GemEffect<'_>) {
+    if let Some(mult) = support.level_def().and_then(|l| l.mana_multiplier) {
+        db.add_mod(
+            Mod::number("SupportManaMultiplier", ModType::More, mult)
+                .with_source(&format!("Skill:{}", support.skill.name)),
+        );
+    }
+}
+
 pub(in crate::calc) fn resolve_gem_skills<'a>(
     data: &'a GameDataBundle,
     spec: &GemSpec,
 ) -> Vec<(&'a SkillDef, bool)> {
-    let gem = spec
-        .gem_id
-        .as_deref()
-        .and_then(|id| data.gem_by_id(id))
-        .or_else(|| data.gem_by_name(&spec.name_spec));
+    let gem = resolve_gem(data, spec);
     if let Some(gem) = gem
         && let Some(sec_id) = gem.secondary_granted_effect_id.as_deref()
     {
@@ -221,20 +297,12 @@ pub(in crate::calc) fn active_skill_set(
 
 /// Name of the gem of a socket (`gemData.name`), or the name of the gem spec.
 fn gem_name<'a>(data: &'a GameDataBundle, spec: &'a GemSpec) -> &'a str {
-    spec.gem_id
-        .as_deref()
-        .and_then(|id| data.gem_by_id(id))
-        .or_else(|| data.gem_by_name(&spec.name_spec))
-        .map_or(spec.name_spec.as_str(), |gem| gem.name.as_str())
+    resolve_gem(data, spec).map_or(spec.name_spec.as_str(), |gem| gem.name.as_str())
 }
 
 /// Gem tags of a socket, which `calcLib.gemIsType` matches gem property keywords against.
 pub(in crate::calc) fn gem_tags<'a>(data: &'a GameDataBundle, spec: &GemSpec) -> &'a [String] {
-    spec.gem_id
-        .as_deref()
-        .and_then(|id| data.gem_by_id(id))
-        .or_else(|| data.gem_by_name(&spec.name_spec))
-        .map_or(&[], |gem| gem.tags.as_slice())
+    resolve_gem(data, spec).map_or(&[], |gem| gem.tags.as_slice())
 }
 
 fn collect_group<'a>(
