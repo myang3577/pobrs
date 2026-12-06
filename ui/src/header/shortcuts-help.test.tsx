@@ -18,7 +18,7 @@ describe(ShortcutsHelp, () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
     expect(dialog()?.textContent).toContain("Ctrl/Cmd+Shift+Z or Ctrl+Y");
-    expect(dialog()?.textContent).toContain("Escape");
+    expect(dialog()?.textContent).toMatch(/Ctrl\/Cmd\+S.*Escape/u);
     expect(dialog()?.textContent).toContain("Mouse wheel");
 
     fireEvent.keyDown(document, { key: "Escape" });

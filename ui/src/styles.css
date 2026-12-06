@@ -306,6 +306,18 @@ th button {
   margin: 0;
 }
 
+.stat-group summary {
+  cursor: pointer;
+}
+
+.persistent-buffs-title {
+  display: inline-block;
+}
+
+.config-search input[type="search"] {
+  flex: 1;
+}
+
 .stat-row {
   display: flex;
   justify-content: space-between;

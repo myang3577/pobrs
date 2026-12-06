@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { Modal } from "./Modal";
+import { SavedBuildDeleteButtons } from "./SavedBuildDeleteButtons";
 import type { SavedBuilds } from "../../state/use-saved-builds";
 import { errorMessage } from "../../backend/ipc";
 
@@ -89,6 +90,8 @@ function BuildsModal({
 }: BuildsModalProps): JSX.Element {
   const { names, error, busy, setNames, attempt } = useSavedList(savedBuilds);
   const [name, setName] = useState(activeBuildName ?? "");
+  // The saved build whose Delete waits for confirmation.
+  const [confirming, setConfirming] = useState<string>();
   const trimmed = name.trim();
 
   function handleSave(): void {
@@ -154,18 +157,23 @@ function BuildsModal({
             >
               Load
             </button>
-            <button
-              type="button"
-              aria-label={`Delete ${saved}`}
-              disabled={busy}
-              onClick={() => {
+            <SavedBuildDeleteButtons
+              name={saved}
+              busy={busy}
+              confirming={confirming === saved}
+              onRequest={() => {
+                setConfirming(saved);
+              }}
+              onCancel={() => {
+                setConfirming(undefined);
+              }}
+              onConfirm={() => {
+                setConfirming(undefined);
                 void attempt(async () => {
                   setNames(await savedBuilds.remove(saved));
                 });
               }}
-            >
-              Delete
-            </button>
+            />
           </li>
         ))}
       </ul>

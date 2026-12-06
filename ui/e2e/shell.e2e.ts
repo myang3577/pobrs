@@ -114,7 +114,11 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await expect(page.getByLabel("Build notes")).toHaveValue("Saved PoE 1 notes");
 
   await page.getByRole("button", { name: "Builds" }).click();
-  await dialog.getByRole("button", { name: "Delete sorc-base" }).click();
+  await dialog.getByRole("button", { exact: true, name: "Delete sorc-base" }).click();
+  await dialog.getByRole("button", { name: "Cancel delete sorc-base" }).click();
+  await expect(dialog.getByText("sorc-base")).toBeVisible();
+  await dialog.getByRole("button", { exact: true, name: "Delete sorc-base" }).click();
+  await dialog.getByRole("button", { name: "Confirm delete sorc-base" }).click();
   await expect(dialog.getByText("sorc-base")).toBeHidden();
   await dialog.getByRole("button", { name: "Close" }).click();
 });
@@ -165,6 +169,7 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   const modal = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(modal).toBeVisible();
   await expect(modal).toContainText("Ctrl/Cmd+Z");
+  await expect(modal).toContainText("Ctrl/Cmd+S");
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
 

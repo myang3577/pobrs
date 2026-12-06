@@ -7,6 +7,7 @@ import type { JSX } from "react";
 import { NewBuildButton } from "./NewBuildButton";
 import type { SavedBuilds } from "../state/use-saved-builds";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+import { useSaveShortcut } from "../state/use-save-shortcut";
 
 interface HeaderActionsProps {
   readonly build: BuildView | undefined;
@@ -19,7 +20,29 @@ interface HeaderActionsProps {
   readonly onOpenExport: () => void;
 }
 
-/** Action buttons on the right side of the header bar. */
+/**
+ * Ctrl or Cmd+S action: save a named build under its name, or open Saved builds to name it.
+ * `undefined` without a build.
+ */
+function quickSave(
+  build: BuildView | undefined,
+  savedBuilds: SavedBuilds,
+  onOpenBuilds: () => void,
+): (() => void) | undefined {
+  if (build === undefined) {
+    return undefined;
+  }
+  const name = build.active_build_name;
+  return () => {
+    if (name === null) {
+      onOpenBuilds();
+    } else {
+      void savedBuilds.saveWithBanner(name);
+    }
+  };
+}
+
+/** Action buttons on the right side of the header bar, and the Ctrl or Cmd+S shortcut. */
 function HeaderActions({
   build,
   edits,
@@ -30,6 +53,7 @@ function HeaderActions({
   onOpenImport,
   onOpenExport,
 }: HeaderActionsProps): JSX.Element {
+  useSaveShortcut(quickSave(build, savedBuilds, onOpenBuilds));
   return (
     <div className="header-actions">
       <NewBuildButton onNewBuild={onNewBuild} />
@@ -37,7 +61,7 @@ function HeaderActions({
         <BaselineControls build={build} comparison={comparison} savedBuilds={savedBuilds} />
       )}
       <HistoryButtons build={build} edits={edits} />
-      <button type="button" onClick={onOpenBuilds}>
+      <button type="button" title="Saved builds (Ctrl/Cmd+S saves)" onClick={onOpenBuilds}>
         Builds
       </button>
       <button type="button" onClick={onOpenImport}>

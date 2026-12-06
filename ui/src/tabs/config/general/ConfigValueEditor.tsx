@@ -4,9 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { ConfigValue, ConfigView } from "../../backend/types";
+import type { ConfigValue, ConfigView } from "../../../backend/types";
 import { useRef, useState } from "react";
-import { ConfigNumberInput } from "./ConfigNumberInput";
+import { ConfigNumberInput } from "../ConfigNumberInput";
 import type { JSX } from "react";
 
 interface ConfigValueEditorProps {

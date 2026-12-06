@@ -11,6 +11,7 @@ import type { BuildView, Game } from "../backend/types";
 import type { BaselineStats } from "../stats/stat-delta";
 import { GAME_LABELS } from "../game-labels";
 import type { JSX } from "react";
+import { PersistentBuffs } from "./PersistentBuffs";
 import { SIDEBAR_SECTIONS } from "./sidebar-sections";
 import { StatRows } from "../stats/StatRows";
 import type { StatSelection } from "../stats/StatRows";
@@ -19,13 +20,20 @@ import { mergedStats } from "../stats/merged-stats";
 import { useMemo } from "react";
 import { visibleRows } from "../stats/stat-row";
 
+/** The build edits behind the sidebar toggles. */
+interface SidebarToggles {
+  readonly handleToggleFlask: (slot: string) => Promise<boolean>;
+  readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
+}
+
 interface SidebarProps {
   readonly game: Game;
   /** The build to show. `undefined` when no build of the active game is imported. */
   readonly build: BuildView | undefined;
   /** Stats of the pinned comparison baseline. Rows that differ show the change. */
   readonly baseline?: BaselineStats | undefined;
-  readonly onToggleFlask?: (slot: string) => Promise<boolean>;
+  /** Flask, charm, and skill group toggles. Without them, the toggles are read-only or hidden. */
+  readonly toggles?: SidebarToggles | undefined;
   /** Opens the breakdown of a stat. Rows of stats with a breakdown are buttons. */
   readonly onInspectStat?: ((stat: string) => void) | undefined;
   /** Stat whose breakdown is open. */
@@ -83,7 +91,7 @@ function Sidebar({
   game,
   build,
   baseline,
-  onToggleFlask,
+  toggles,
   onInspectStat,
   inspectedStat,
 }: SidebarProps): JSX.Element {
@@ -111,11 +119,11 @@ function Sidebar({
                   <input
                     type="checkbox"
                     checked={flask.active}
-                    disabled={onToggleFlask === undefined}
+                    disabled={toggles === undefined}
                     aria-label={`Toggle ${flask.slot}`}
                     onChange={() => {
-                      if (onToggleFlask !== undefined) {
-                        void onToggleFlask(flask.slot);
+                      if (toggles !== undefined) {
+                        void toggles.handleToggleFlask(flask.slot);
                       }
                     }}
                   />
@@ -126,6 +134,9 @@ function Sidebar({
             ))}
           </ul>
         </section>
+      )}
+      {build !== undefined && toggles !== undefined && (
+        <PersistentBuffs build={build} onToggleGroup={toggles.handleToggleGroup} />
       )}
       {groups.map(({ group, rows }) => (
         <section key={group.title} aria-label={group.title} className="stat-group">
