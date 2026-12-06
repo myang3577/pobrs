@@ -273,6 +273,22 @@ fn count_motes(def: &GemDef, motes: &mut [u32; 3]) {
     }
 }
 
+/// Counts the different crossbow ammunition and grenade skills of the enabled socket groups
+/// (`CalcPerform.lua:1399-1407`).
+fn fired_skill_types(doc: &BuildDocument, data: &GameDataBundle) -> [f64; 2] {
+    let mut kinds: [BTreeSet<&str>; 2] = [BTreeSet::new(), BTreeSet::new()];
+    for group in skill::active_groups(doc) {
+        for entry in skill::group_active_skills(group, data) {
+            for (set, kind) in kinds.iter_mut().zip(["CrossbowAmmoSkill", "Grenade"]) {
+                if entry.skill.skill_types.iter().any(|t| t == kind) {
+                    set.insert(entry.skill.id.as_str());
+                }
+            }
+        }
+    }
+    kinds.map(|set| f64::from(u32::try_from(set.len()).unwrap_or(u32::MAX)))
+}
+
 fn apply_gem_info(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
     let Some(set) = skill::active_skill_set(doc) else {
         return;
@@ -288,6 +304,9 @@ fn apply_gem_info(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
             record_group_gems(env, data, group, &mut counts, &mut motes);
         }
     }
+    let [ammo, grenades] = fired_skill_types(doc, data);
+    env.db.state.set_multiplier("AmmoTypes", ammo);
+    env.db.state.set_multiplier("GrenadeTypes", grenades);
     for (name, count) in ["Strength", "Dexterity", "Intelligence"].iter().zip(motes) {
         env.db
             .state

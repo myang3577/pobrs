@@ -180,3 +180,29 @@ fn unknown_rune_lines_ignore_typed_effect() -> Result<(), String> {
     assert_eq!(fire(&unknown)?, empty + 7.0);
     Ok(())
 }
+
+#[test]
+fn percent_of_stat_rune_lines_keep_their_percentage() -> Result<(), String> {
+    let stone = json!({
+        "name": "Test Stone Rune",
+        "slots": [{ "slot": "wand", "kind": "Rune", "bonded": [], "lines": [
+            "Gain additional Stun Threshold equal to 10% of maximum Energy Shield"
+        ] }]
+    });
+    let threshold = |rune_lines: &str, runes: &str| -> Result<(f64, f64), String> {
+        let item = wand_text(
+            runes,
+            &format!("{rune_lines}+100 to maximum Energy Shield\n"),
+        );
+        let out = eval_wand_with(&item, std::slice::from_ref(&stone))?;
+        Ok((num(&out, "StunThreshold")?, num(&out, "EnergyShield")?))
+    };
+    let (without, _) = threshold("", "")?;
+    let line =
+        "{enchant}{rune}Gain additional Stun Threshold equal to 10% of maximum Energy Shield\n";
+    let (with, energy_shield) = threshold(line, "Rune: Test Stone Rune\n")?;
+    // The 100% effect of socketed runes scales the mod value of one, not the percentage.
+    assert!(energy_shield > 0.0);
+    assert!(((with - without) / energy_shield - 0.1).abs() < 1e-9);
+    Ok(())
+}

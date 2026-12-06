@@ -46,3 +46,21 @@ fn extra_damage_against_heavy_stunned_and_electrocuted_enemies_requires_the_stat
         );
     }
 }
+
+#[test]
+fn extra_damage_per_fired_grenade_type_is_limited_by_the_grenade_types() {
+    let m = single(
+        "Gain 4% of Damage as Extra Fire Damage for every different Grenade fired in the past 8 seconds",
+    );
+    assert_eq!(m.name, "DamageGainAsFire");
+    assert_eq!(m.mod_type, ModType::Base);
+    let tags: Vec<_> = m
+        .tags
+        .iter()
+        .filter_map(|tag| match tag {
+            ModTag::Multiplier(tag) => Some((tag.var.as_str(), tag.limit_var.as_deref())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tags, [("DifferentGrenadeFired", Some("GrenadeTypes"))]);
+}

@@ -22,3 +22,15 @@ fn chilled_enemy_is_slowed_by_the_debuff_and_its_own_chill_flag() -> Result<(), 
     assert!((time - 0.7 / 0.4).abs() < 1e-9, "time {time}");
     Ok(())
 }
+
+#[test]
+fn enemy_without_action_speed_has_an_infinite_survival_time_that_is_not_stored()
+-> Result<(), String> {
+    // Chill and freeze slows of 130% in total leave no action speed. Infinite outputs are dropped.
+    let config = r#"<Input name="conditionEnemyChilled" boolean="true"/><Input name="conditionEnemyFrozen" boolean="true"/>"#;
+    let out = eval_build(&json!([]), &json!([]), "", "", config)?;
+    assert!(num(&out, "enemySkillTime").is_err());
+    assert!(num(&out, "EHPSurvivalTime").is_err());
+    assert!(num(&out, "TotalEHP")? > 0.0);
+    Ok(())
+}

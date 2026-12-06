@@ -6,6 +6,7 @@ use pob_core::mod_db::{
 
 use super::ParseResult;
 use super::condition_tables::ENEMY_CONDITIONS;
+use super::condition_tables::take_fired_types;
 use super::special::damage_type_name;
 use crate::calc::skill_type_id;
 
@@ -28,6 +29,9 @@ fn number(text: &str) -> Option<f64> {
 /// Parses `gain #% of [<type>] damage as extra <type|a random element> damage [while shapeshifted
 /// | against <state> enemies]` (`ModParser.lua:2900`, `3257`).
 fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
+    let (fired, lower) = take_fired_types(lower).map_or((None, lower.to_owned()), |(tag, rest)| {
+        (Some(tag), rest.trim_end().to_owned())
+    });
     let rest = lower.strip_prefix("gain ")?;
     let (rest, shapeshifted) = rest
         .strip_suffix(" while shapeshifted")
@@ -66,6 +70,7 @@ fn parse_gain_as_extra(lower: &str) -> Option<ParseResult> {
             neg: false,
         });
     }
+    gain.tags.extend(fired);
     Some(parsed(vec![gain]))
 }
 

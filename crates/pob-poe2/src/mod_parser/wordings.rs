@@ -2,9 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{
-    KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, PerStatTag,
-};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, PerStatTag};
 
 use super::ParseResult;
 use crate::calc::skill_type_id;
@@ -537,31 +535,4 @@ pub(super) fn parse_wording(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_group_reservation_efficiency(lower))
         .or_else(|| parse_persistent_buff_reservation(lower))
         .or_else(|| parse_flask_charges(lower))
-}
-
-/// Reads `if you've consumed a(n) <charge> charge recently` and returns its tag and the rest of
-/// the line (`ModParser.lua:1462`).
-pub(super) fn take_consumed_charge(line: &str) -> Option<(ModTag, String)> {
-    ["Power", "Frenzy", "Endurance"]
-        .into_iter()
-        .find_map(|kind| {
-            ["a", "an"].into_iter().find_map(|article| {
-                let phrase = format!(
-                    "if you've consumed {article} {} charge recently",
-                    kind.to_lowercase()
-                );
-                let start = line.find(&phrase)?;
-                let tag = ModTag::Multiplier(MultiplierTag {
-                    var: format!("Removable{kind}Charge"),
-                    limit: Some(1.0),
-                    ..MultiplierTag::default()
-                });
-                let rest = format!(
-                    "{} {}",
-                    line.get(..start)?,
-                    line.get(start + phrase.len()..)?
-                );
-                Some((tag, rest))
-            })
-        })
 }

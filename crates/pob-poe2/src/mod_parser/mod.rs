@@ -311,7 +311,11 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
         tags.push(tag);
         line = rest;
     }
-    if let Some((tag, rest)) = wordings::take_consumed_charge(&line) {
+    if let Some((tag, rest)) = condition_tables::take_consumed_charge(&line) {
+        tags.push(tag);
+        line = rest;
+    }
+    if let Some((tag, rest)) = condition_tables::take_fired_types(&line) {
         tags.push(tag);
         line = rest;
     }

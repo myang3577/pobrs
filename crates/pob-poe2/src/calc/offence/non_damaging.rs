@@ -52,11 +52,15 @@ impl NonDamagingAilments {
     }
 }
 
-/// The pass configuration as upstream leaves it for the non-damaging ailments: the critical
-/// strike condition holds, so modifiers that apply to ailments from critical hits count.
-fn crit_ailment_cfg(cfg: &EvalConfig) -> EvalConfig {
+/// The pass configuration as upstream leaves it for the non-damaging ailments. Upstream's flat
+/// ailment chance loop shares the skill condition table and leaves `CriticalStrike` set when the
+/// skill hits and can bleed or poison; otherwise the last damage pass (non-critical) remains.
+fn crit_ailment_cfg(ctx: &AilmentEnv<'_>, cfg: &EvalConfig) -> EvalConfig {
+    let flat_ailment_possible =
+        ctx.is_hit && !(ctx.db.flag(&["CannotBleed"], cfg) && ctx.db.flag(&["CannotPoison"], cfg));
     let mut cfg = cfg.clone();
-    cfg.conditions.insert("CriticalStrike".to_owned(), true);
+    cfg.conditions
+        .insert("CriticalStrike".to_owned(), flat_ailment_possible);
     cfg
 }
 
@@ -67,7 +71,7 @@ fn non_damaging_duration(
     base_dur: f64,
 ) -> f64 {
     let e_cfg = EvalConfig::default();
-    let cfg = &crit_ailment_cfg(cfg);
+    let cfg = &crit_ailment_cfg(ctx, cfg);
     let p_names = [
         format!("Enemy{ailment}Duration"),
         "EnemyElementalAilmentDuration".to_owned(),
@@ -87,7 +91,7 @@ fn non_damaging_duration(
 }
 
 fn non_damaging_effect_mod(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str) -> f64 {
-    let cfg = &crit_ailment_cfg(cfg);
+    let cfg = &crit_ailment_cfg(ctx, cfg);
     let p_name = format!("Enemy{ailment}Magnitude");
     let e_name = format!("Self{ailment}Magnitude");
     mod_mult(ctx.db, cfg, &[&p_name, "AilmentMagnitude"])
@@ -150,7 +154,7 @@ fn eval_chill_pass(
 ) {
     let cfg = &pass.cfg;
     if setup.types.contains("ChillingArea") || setup.types.contains("NonHitChill") {
-        let crit_cfg = crit_ailment_cfg(cfg);
+        let crit_cfg = crit_ailment_cfg(ctx, cfg);
         let inc_chill = ctx.db.sum(
             ModType::Inc,
             &["EnemyChillMagnitude", "AilmentMagnitude"],
