@@ -82,7 +82,7 @@ pub(in super::super) fn apply(
     summary: &mut AilmentSummary,
     show_avg: bool,
     out: &mut Poe1CalcOutput,
-) {
+) -> f64 {
     let count = mirage.count;
     let mut mirage_dps = mirage.total_dps * count;
     let mut combined_add = mirage.total_dps * count;
@@ -129,4 +129,5 @@ pub(in super::super) fn apply(
     let best_cull = summary.cull_multiplier.max(mirage.summary.cull_multiplier);
     out.set("CullingDPS", plain * (best_cull - 1.0));
     out.set("CombinedDPS", plain * best_cull);
+    combined_add
 }

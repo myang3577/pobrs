@@ -1,0 +1,95 @@
+//! Opt-in breakdown of a player or main skill stat.
+
+use pob_core::breakdown::StatBreakdown;
+use pob_core::build_xml::BuildDocument;
+
+use crate::calc::{CalcError, Poe1CalcOutput, Poe1GameData, setup};
+
+pub(super) mod defence;
+pub(super) mod offence;
+pub(super) mod survivability;
+
+pub(super) use self::defence::{DefenceStage, item_source};
+
+/// Calculated stats for which the breakdown API can report modifiers and formula inputs.
+pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
+    "Str",
+    "Dex",
+    "Int",
+    "Life",
+    "Mana",
+    "EnergyShield",
+    "Armour",
+    "Evasion",
+    "Ward",
+    "FireResist",
+    "ColdResist",
+    "LightningResist",
+    "ChaosResist",
+    "BlockChance",
+    "SpellBlockChance",
+    "SpellSuppressionChance",
+    "MovementSpeedMod",
+    "Speed",
+    "CritChance",
+    "CritMultiplier",
+    "Accuracy",
+    "AverageDamage",
+    "TotalDPS",
+    "HitChance",
+    "AccuracyHitChance",
+    "AverageHit",
+    "CombinedDPS",
+    "FullDPS",
+    "TotalDotDPS",
+    "IgniteDPS",
+    "BleedDPS",
+    "PoisonDPS",
+    "TotalPoisonDPS",
+    "ImpaleDPS",
+    "PhysicalDamageReduction",
+    "MeleeEvadeChance",
+    "EffectiveMovementSpeedMod",
+    "TotalEHP",
+    "PhysicalMaximumHitTaken",
+    "FireMaximumHitTaken",
+    "ColdMaximumHitTaken",
+    "LightningMaximumHitTaken",
+    "ChaosMaximumHitTaken",
+    "LifeRegen",
+    "ManaRegen",
+    "EnergyShieldRegen",
+    "LifeRecharge",
+    "EnergyShieldRecharge",
+];
+
+/// Calculates the modifier breakdown for a supported `mainOutput` stat.
+///
+/// Returns `Ok(None)` for an unsupported stat or an absent numeric output.
+///
+/// # Errors
+///
+/// Returns the calculation setup error if a supported stat cannot be evaluated.
+pub fn stat_breakdown(
+    build: &BuildDocument,
+    data: &Poe1GameData<'_>,
+    stat_key: &str,
+) -> Result<Option<StatBreakdown>, CalcError> {
+    if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
+        return Ok(None);
+    }
+    let mut env = setup::build_env(build, data.tree, data.data, data.constants)?;
+    let mut out = Poe1CalcOutput::default();
+    let mut breakdown = StatBreakdown::new(stat_key);
+    if offence::is_offence(stat_key) {
+        super::defence::calculate(&mut env, &mut out);
+        super::offence::breakdown(&env, &mut out, &mut breakdown);
+        offence::capture_output(&mut breakdown, &out);
+    } else {
+        super::defence::calculate_with(&mut env, &mut out, Some(&mut breakdown));
+    }
+    Ok(out.stats.get(stat_key).map(|&value| {
+        breakdown.final_value = value;
+        breakdown
+    }))
+}

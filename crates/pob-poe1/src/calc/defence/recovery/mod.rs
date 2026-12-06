@@ -1,17 +1,20 @@
 //! Recovery rates, leech caps, regeneration, energy shield recharge, and recoup (`CalcDefence`).
 
+mod recharge;
+
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
+use self::recharge::{energy_shield_recharge, recharge_delay};
 use super::cfg;
 use super::pools::DAMAGE_TYPES;
+use crate::calc::breakdown::survivability as breakdown;
 use crate::calc::modlib::{modifier, round, scale_limit_tag, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 const RESOURCES: [&str; 4] = ["Mana", "Life", "EnergyShield", "Rage"];
 const RECOUP_TYPES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
-const ES_RECHARGE_BASE: f64 = 2000.0 / 60.0 / 100.0;
-const RECHARGE_DELAY: f64 = 2.0;
 
 /// Runs `f` against the player store with the enemy linked, so recovery can depend on enemy
 /// conditions such as `while a Rare or Unique Enemy is Nearby`.
@@ -215,7 +218,12 @@ fn redirect_regen(env: &mut Env<'_>, index: usize, inc: f64) -> f64 {
 }
 
 /// Returns the regeneration per second, or `0` when the resource does not regenerate.
-fn regen_rate(env: &mut Env<'_>, out: &Poe1CalcOutput, index: usize) -> (f64, f64) {
+fn regen_rate(
+    env: &mut Env<'_>,
+    out: &Poe1CalcOutput,
+    index: usize,
+    breakdown: Option<&mut StatBreakdown>,
+) -> (f64, f64) {
     let resource = RESOURCES[index];
     let key = format!("{resource}Regen");
     let (inc, blocked, zealot) = with_enemy(env, |db| {
@@ -227,6 +235,7 @@ fn regen_rate(env: &mut Env<'_>, out: &Poe1CalcOutput, index: usize) -> (f64, f6
         (inc, blocked, zealot)
     });
     if blocked {
+        breakdown::capture_no_regen(breakdown, "Regeneration disabled");
         return (0.0, inc);
     }
     if let Some((base, percent)) = zealot {
@@ -236,13 +245,25 @@ fn regen_rate(env: &mut Env<'_>, out: &Poe1CalcOutput, index: usize) -> (f64, f6
         if percent > 0.0 {
             add_base(env, "EnergyShieldRegenPercent", percent, "Zealot's Oath");
         }
+        breakdown::capture_no_regen(breakdown, "Regeneration redirected to energy shield");
         return (0.0, inc);
     }
     let inc = redirect_regen(env, index, inc);
     let pool = out.stat(resource);
+    let rate_mod = out
+        .stats
+        .get(&format!("{resource}RecoveryRateMod"))
+        .copied()
+        .unwrap_or(1.0);
     let (regen, recover_others) = with_enemy(env, |db| {
-        let base = base_sum(db, &key) + pool * base_sum(db, &format!("{key}Percent")) / 100.0;
-        let regen = base * (1.0 + inc / 100.0) * more(db, &key);
+        let flat = base_sum(db, &key);
+        let percent = base_sum(db, &format!("{key}Percent"));
+        let more = more(db, &key);
+        if let Some(b) = breakdown {
+            breakdown::capture_regen(b, db, (pool, flat, percent, inc, more, rate_mod));
+        }
+        let base = flat + pool * percent / 100.0;
+        let regen = base * (1.0 + inc / 100.0) * more;
         let others: Vec<_> = if regen == 0.0 {
             Vec::new()
         } else {
@@ -262,14 +283,15 @@ fn regen_rate(env: &mut Env<'_>, out: &Poe1CalcOutput, index: usize) -> (f64, f6
             "Regeneration Recovers",
         );
     }
-    let rate_mod = out
-        .stats
-        .get(&format!("{resource}RecoveryRateMod"))
-        .copied();
-    (round(regen * rate_mod.unwrap_or(1.0) * 10.0) / 10.0, inc)
+    (round(regen * rate_mod * 10.0) / 10.0, inc)
 }
 
-fn regeneration_of(env: &mut Env<'_>, out: &mut Poe1CalcOutput, index: usize) {
+fn regeneration_of(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    index: usize,
+    breakdown: Option<&mut StatBreakdown>,
+) {
     let resource = RESOURCES[index];
     let pool = out.stat(resource);
     let rate_mod = out
@@ -277,7 +299,7 @@ fn regeneration_of(env: &mut Env<'_>, out: &mut Poe1CalcOutput, index: usize) {
         .get(&format!("{resource}RecoveryRateMod"))
         .copied()
         .unwrap_or(1.0);
-    let (regen, inc) = regen_rate(env, out, index);
+    let (regen, inc) = regen_rate(env, out, index, breakdown);
     out.set(&format!("{resource}Regen"), regen);
     out.set(&format!("{resource}RegenInc"), inc);
 
@@ -315,53 +337,6 @@ fn regeneration_of(env: &mut Env<'_>, out: &mut Poe1CalcOutput, index: usize) {
         0.0
     };
     out.set(&format!("{resource}RegenPercent"), percent);
-}
-
-/// Recharge delay shortened by the `faster` modifier. A modifier of -100% or less never ends the
-/// delay, which is infinite and so not set.
-fn recharge_delay(env: &Env<'_>, db: &dyn ModStore, constant: &str, faster: &str) -> f64 {
-    let speed = 1.0 + inc_sum(db, faster) / 100.0;
-    if speed <= 0.0 {
-        return f64::INFINITY;
-    }
-    misc_const(env, constant, RECHARGE_DELAY) / speed
-}
-
-fn energy_shield_recharge(env: &Env<'_>, db: &dyn ModStore, out: &mut Poe1CalcOutput) {
-    let to_life = store_flag(db, "EnergyShieldRechargeAppliesToLife")
-        && !store_flag(db, "CannotRecoverLifeOutsideLeech");
-    let to_es = !(store_flag(db, "NoEnergyShieldRecharge")
-        || store_flag(db, "CannotGainEnergyShield")
-        || to_life);
-    out.set_flag("EnergyShieldRechargeAppliesToLife", to_life);
-    out.set_flag("EnergyShieldRechargeAppliesToEnergyShield", to_es);
-    if !(to_life || to_es) {
-        out.set("EnergyShieldRecharge", 0.0);
-        return;
-    }
-    let inc = inc_sum(db, "EnergyShieldRecharge");
-    let more = more(db, "EnergyShieldRecharge");
-    let base = db
-        .override_val(&["EnergyShieldRecharge"], &cfg())
-        .and_then(|v| v.as_number())
-        .unwrap_or_else(|| misc_const(env, "EnergyShieldRechargeBase", ES_RECHARGE_BASE));
-    let (pool, key) = if to_life {
-        (out.stat("Life"), "Life")
-    } else {
-        (out.stat("EnergyShield"), "EnergyShield")
-    };
-    let recharge = pool * base * (1.0 + inc / 100.0) * more;
-    out.set(
-        &format!("{key}Recharge"),
-        round(recharge * out.stat(&format!("{key}RecoveryRateMod"))),
-    );
-    let delay = recharge_delay(
-        env,
-        db,
-        "EnergyShieldRechargeDelay",
-        "EnergyShieldRechargeFaster",
-    );
-    out.set("EnergyShieldRechargeDelay", delay);
 }
 
 /// Copies recoup from `from` to any target recoup types (`Add<A>RecoupTo<B>Recoup`).
@@ -498,7 +473,11 @@ fn recoup(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 }
 
 /// Sets recovery rates, leech caps, regeneration, recharge, recoup, and ward recharge delay.
-pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn calculate(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    mut breakdown: Option<&mut StatBreakdown>,
+) {
     regeneration_conversions(env);
     missing_unreserved_life(env, out);
     let life_leech_percent = with_enemy(env, |db| {
@@ -508,11 +487,19 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     env.db
         .state
         .set_stat("MaxLifeLeechRatePercent", life_leech_percent);
-    for index in 0..RESOURCES.len() {
-        regeneration_of(env, out, index);
+    for (index, resource) in RESOURCES.into_iter().enumerate() {
+        let b = breakdown
+            .as_deref_mut()
+            .filter(|b| b.stat_key.strip_suffix("Regen") == Some(resource));
+        regeneration_of(env, out, index, b);
     }
     with_enemy(env, |db| {
-        energy_shield_recharge(env, db, out);
+        energy_shield_recharge(
+            env,
+            db,
+            out,
+            breakdown.filter(|b| b.stat_key.ends_with("Recharge")),
+        );
         out.set(
             "WardRechargeDelay",
             recharge_delay(env, db, "WardRechargeDelay", "WardRechargeFaster"),

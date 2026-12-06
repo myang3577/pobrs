@@ -21,6 +21,8 @@ mod weapon_types;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
+pub(super) use self::ailments::dot_cfg_for;
+pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hit_pass::{SERVER_TICK_RATE, hit_pass, speed};
 use self::skill::{MainSkill, SkillActor};
@@ -132,7 +134,7 @@ fn off_hand_hit_pass<'a>(
     off_base: &'a ModDB<'a>,
     main_db: &ModDB<'_>,
     out: &Poe1CalcOutput,
-    capture: &mut impl FnMut(SkillStage, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
+    capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> (Poe1CalcOutput, ModDB<'a>, EvalConfig) {
     let mut off = Poe1CalcOutput::default();
     // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
@@ -207,15 +209,17 @@ fn calculate_skill_with_mods(
     AilmentSummary,
     Option<skill_misc::mirage::MirageSummary>,
 ) {
-    calculate_skill_with(
-        env,
-        player_db,
-        skill,
-        extra_mods,
-        is_mirage,
-        out,
-        |_, _, _, _| {},
-    )
+    calculate_skill_with(env, player_db, skill, extra_mods, is_mirage, out, None)
+}
+
+fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
+    if !skill.is_default_attack {
+        let (level, quality) = skill.gem_level_and_quality();
+        out.set_flag("GemHasLevel", true);
+        out.set("GemLevel", f64::from(level));
+        out.set_flag("GemHasQuality", true);
+        out.set("GemQuality", f64::from(quality));
+    }
 }
 
 fn calculate_skill_with(
@@ -225,19 +229,13 @@ fn calculate_skill_with(
     extra_mods: &[Mod],
     is_mirage: bool,
     out: &mut Poe1CalcOutput,
-    mut capture: impl FnMut(SkillStage, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) -> (
     f64,
     AilmentSummary,
     Option<skill_misc::mirage::MirageSummary>,
 ) {
-    if !skill.is_default_attack {
-        let (level, quality) = skill.gem_level_and_quality();
-        out.set_flag("GemHasLevel", true);
-        out.set("GemLevel", f64::from(level));
-        out.set_flag("GemHasQuality", true);
-        out.set("GemQuality", f64::from(quality));
-    }
+    record_gem(skill, out);
     if !skill.enabled {
         return (0.0, AilmentSummary::default(), None);
     }
@@ -264,6 +262,12 @@ fn calculate_skill_with(
     if skill.is_attack() && db.flag(&["PreciseTechnique"], &cfg) {
         out.set_flag("PreciseTechnique", true);
     }
+    let mut capture =
+        |stage: SkillStage<'_>, skill: &MainSkill<'_>, db: &ModDB<'_>, cfg: &EvalConfig| {
+            if let Some(b) = breakdown.as_deref_mut() {
+                capture_skill(b, stage, env, skill, db, cfg);
+            }
+        };
     let timing = hit_pass(env, skill, &mut db, &cfg, out, &mut capture);
     let off_hand = skill.off_hand_pass(env);
     let off_base_db = off_hand
@@ -309,15 +313,69 @@ fn calculate_skill_with(
         |(off, _, _)| off.stat("AverageDamage"),
     );
     skill_misc::calculate(env, skill, &db, &cfg, last_average, out);
-    let mut summary = ailments::calculate(env, skill, &db, &cfg, off_hand.is_none(), out);
-    let show_avg = ailments::show_average(skill, &db, &cfg, out);
-    if off_hand.is_some() {
+    let summary = finish_skill_ailments(
+        env,
+        &hands[0],
+        mirage.as_ref(),
+        (total_dps, off_hand.is_some()),
+        out,
+        breakdown,
+    );
+    (total_dps, summary, mirage)
+}
+
+fn finish_skill_ailments(
+    env: &Env<'_>,
+    primary: &leech::Hand<'_>,
+    mirage: Option<&skill_misc::mirage::MirageSummary>,
+    (total_dps, dual_wield): (f64, bool),
+    out: &mut Poe1CalcOutput,
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+) -> AilmentSummary {
+    let leech::Hand { skill, db, cfg, .. } = *primary;
+    let mut summary = ailments::calculate(
+        env,
+        skill,
+        db,
+        cfg,
+        !dual_wield,
+        out,
+        breakdown.as_deref_mut(),
+    );
+    let show_avg = ailments::show_average(skill, db, cfg, out);
+    if dual_wield {
         zero_unset_combined_stats(out, show_avg);
     }
-    if let Some(ref mirage_sum) = mirage {
-        skill_misc::mirage::apply(mirage_sum, total_dps, &mut summary, show_avg, out);
+    let mirage_dps = mirage.map(|mirage_sum| {
+        skill_misc::mirage::apply(mirage_sum, total_dps, &mut summary, show_avg, out)
+    });
+    if let Some(b) = breakdown {
+        super::breakdown::offence::capture_ailment_modifiers(b, db, cfg);
+        if b.stat_key == "ImpaleDPS" {
+            let rate = timing::hit_rate(out) * timing::dps_multiplier(skill, db, cfg);
+            b.add_components(&[(
+                "Hits per second before accuracy",
+                rate,
+                pob_core::BreakdownUnit::PerSecond,
+            )]);
+        }
+        if b.stat_key == "CombinedDPS" {
+            let affected = mirage.map_or(summary.cull_multiplier, |m| {
+                summary.cull_multiplier.max(m.summary.cull_multiplier)
+            });
+            let dot = if mirage.is_some() && show_avg {
+                0.0
+            } else {
+                out.stat("TotalDotDPS")
+            };
+            super::breakdown::offence::capture_combined(
+                b,
+                (total_dps, summary.impale_dps, dot, affected),
+                mirage_dps,
+            );
+        }
     }
-    (total_dps, summary, mirage)
+    summary
 }
 
 pub(super) fn breakdown(
@@ -325,18 +383,14 @@ pub(super) fn breakdown(
     out: &mut Poe1CalcOutput,
     breakdown: &mut pob_core::breakdown::StatBreakdown,
 ) {
-    if let Some(skill) = MainSkill::resolve(env) {
-        calculate_skill_with(
-            env,
-            &env.db,
-            &skill,
-            &[],
-            false,
-            out,
-            |stage, skill, db, cfg| {
-                capture_skill(breakdown, stage, env, skill, db, cfg);
-            },
-        );
+    out.set("CombinedDPS", 0.0);
+    if breakdown.stat_key == "FullDPS" {
+        skill_misc::full_dps::calculate(env, out);
+    } else if let Some(skill) = MainSkill::resolve(env) {
+        calculate_skill_with(env, &env.db, &skill, &[], false, out, Some(breakdown));
+    }
+    if breakdown.stat_key == "CombinedDPS" && breakdown.components.is_empty() {
+        breakdown.add_components(&[("Skill DPS", 0.0, pob_core::BreakdownUnit::PerSecond)]);
     }
 }
 
@@ -391,9 +445,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     if let Some(ref skill) = main_skill {
         costs::set_warnings(env, skill, es_protects_mana, out);
     }
-    let (full, dot) = skill_misc::full_dps::calculate(env, out);
-    out.set("FullDPS", full);
-    out.set("FullDotDPS", dot);
+    skill_misc::full_dps::calculate(env, out);
 }
 
 #[cfg(test)]

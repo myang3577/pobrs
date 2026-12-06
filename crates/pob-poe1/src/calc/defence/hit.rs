@@ -1,5 +1,7 @@
 //! Evade chance, physical damage reduction, maximum hit taken, and Total EHP (`CalcDefence`).
 
+use pob_core::BreakdownUnit::Percent;
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::ehp_keys::{self, HitRecord, taken_flat_for, taken_mult_for};
@@ -10,6 +12,7 @@ use super::pools::{
     enemy_damage_mult,
 };
 use super::{cfg, flag};
+use crate::calc::breakdown::defence as breakdown;
 use crate::calc::enemy;
 use crate::calc::modlib::{hit_chance, modifier, round};
 use crate::calc::output::Poe1CalcOutput;
@@ -17,7 +20,7 @@ use crate::calc::setup::Env;
 
 const EVADE_CHANCE_CAP: f64 = 95.0;
 
-fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput, mut detail: Option<&mut StatBreakdown>) {
     let Some(accuracy) = enemy::table_value(env.constants, "monsterAccuracyTable", env.enemy_level)
     else {
         return;
@@ -26,8 +29,14 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let (evade, melee, projectile) = if flag(env, "CannotEvade")
         || env.enemy_db.flag(&["CannotBeEvaded"], &cfg)
     {
+        if let Some(b) = detail {
+            b.add_components(&[("Evasion disabled", 0.0, Percent)]);
+        }
         (0.0, 0.0, 0.0)
     } else if flag(env, "AlwaysEvade") {
+        if let Some(b) = detail {
+            b.add_components(&[("Always evade", 100.0, Percent)]);
+        }
         (100.0, 100.0, 100.0)
     } else {
         let flat = env.db.sum(ModType::Base, &["EvadeChance"], &cfg);
@@ -43,9 +52,15 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         );
         let enemy_hit = modifier(&env.enemy_db, &cfg, &["HitChance"]);
         let base = |evasion| 100.0 - (hit_chance(evasion, acc) - flat) * enemy_hit;
-        let chance = |stat: &str, extra: &str| {
+        let mut chance = |stat: &str, extra: &str| {
             let evasion = round(out.stat("Evasion") * modifier(&env.db, &cfg, &[stat])).max(0.0);
-            (base(evasion) * modifier(&env.db, &cfg, &["EvadeChance", extra])).clamp(0.0, max)
+            let factor = modifier(&env.db, &cfg, &["EvadeChance", extra]);
+            if extra == "MeleeEvadeChance"
+                && let Some(b) = detail.as_deref_mut()
+            {
+                breakdown::capture_evasion(b, env, (evasion, acc, flat, enemy_hit, factor, max));
+            }
+            (base(evasion) * factor).clamp(0.0, max)
         };
         (
             base(out.stat("Evasion")),
@@ -402,9 +417,19 @@ fn compute_ehp(
 }
 
 /// Sets evade chances, `PhysicalDamageReduction`, EHP, and the `*MaximumHitTaken` stats.
-pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn calculate(
+    env: &Env<'_>,
+    out: &mut Poe1CalcOutput,
+    mut detail: Option<&mut StatBreakdown>,
+) {
     ehp_keys::record_taken_multipliers(env, out);
-    evade_chances(env, out);
+    evade_chances(
+        env,
+        out,
+        detail
+            .as_deref_mut()
+            .filter(|b| b.stat_key == "MeleeEvadeChance"),
+    );
     if env.constants.is_none() {
         return;
     }
@@ -412,6 +437,30 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let shift_table = build_shift_table(env);
     let (total_enemy_in, taken_hits, mut info) =
         compute_incoming_hits(env, out, &shift_table, cfg_evade);
+    if let Some(b) = detail
+        .as_deref_mut()
+        .filter(|b| b.stat_key == "PhysicalDamageReduction")
+    {
+        let i = info[0];
+        let hit = out.stat("PhysicalTakenDamage") * i.resist_mult;
+        let armour_reduction = if i.eff_applied_armour > 0.0 {
+            round(armour_reduction_f(i.eff_applied_armour, hit)).min(out.stat("DamageReductionMax"))
+        } else {
+            0.0
+        };
+        breakdown::capture_physical_reduction(
+            b,
+            env,
+            out,
+            (
+                i.eff_applied_armour,
+                hit,
+                armour_reduction,
+                i.flat_dr_pct,
+                i.overwhelm_pct,
+            ),
+        );
+    }
     ehp_keys::record_stun(env, out);
     ehp_keys::record_allies(env, out);
     let (spec, total_pools) = build_pools(env, out);
@@ -424,9 +473,11 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let mut min_hit = f64::INFINITY;
     let mut second_min = f64::INFINITY;
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-        let hit = max_hit_for_type(i, &shift_table, &info, &spec, dr_max);
+        let key = format!("{kind}MaximumHitTaken");
+        let row = detail.as_deref_mut().filter(|b| b.stat_key == key);
+        let hit = max_hit_for_type(i, &shift_table, &info, &spec, dr_max, row);
         if hit.is_finite() {
-            out.set(&format!("{kind}MaximumHitTaken"), hit);
+            out.set(&key, hit);
         }
         if hit < min_hit {
             second_min = min_hit;

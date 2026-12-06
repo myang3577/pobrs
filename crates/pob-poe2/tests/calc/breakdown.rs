@@ -11,8 +11,34 @@ use pob_poe2::calc::{
 use serde_json::{Value, json};
 
 use crate::common::builders::{mapped_skill, weapon_base};
-use crate::common::{gem_slot, global_mod_skill, standard_constants};
+use crate::common::{gem_slot, global_mod_skill, map_entry, standard_constants};
 use crate::{NO_QUESTS, build, data, tree};
+
+fn composite_stats() -> &'static [&'static str] {
+    &[
+        "SpellBlockChance",
+        "SpellSuppressionChance",
+        "PhysicalDamageReduction",
+        "MeleeEvadeChance",
+        "EffectiveMovementSpeedMod",
+        "TotalEHP",
+        "PhysicalMaximumHitTaken",
+        "FireMaximumHitTaken",
+        "ColdMaximumHitTaken",
+        "LightningMaximumHitTaken",
+        "ChaosMaximumHitTaken",
+        "LifeRegen",
+        "ManaRegen",
+        "EnergyShieldRegen",
+        "EnergyShieldRecharge",
+        "HitChance",
+        "AccuracyHitChance",
+        "AverageHit",
+        "CombinedDPS",
+        "FullDPS",
+        "TotalDotDPS",
+    ]
+}
 
 #[test]
 fn breakdown_uses_player_and_main_skill_modifiers() -> TestResult {
@@ -74,8 +100,26 @@ Implicits: 0
     };
     let result = calculate_build_with_constants(&doc, &tree, &data, &constants);
     for &key in SUPPORTED_BREAKDOWN_STATS {
+        if matches!(key, "IgniteDPS" | "BleedDPS" | "PoisonDPS" | "LifeRecharge") {
+            let detail = stat_breakdown(&doc, &input, key)?;
+            assert_eq!(
+                result.output.number(key),
+                detail.map(|b| b.final_value),
+                "{key}"
+            );
+            continue;
+        }
         let detail = required_breakdown(&doc, &input, key)?;
         assert_eq!(result.output.number(key), Some(detail.final_value), "{key}");
+        if composite_stats().contains(&key) {
+            assert!(
+                detail
+                    .components
+                    .first()
+                    .is_some_and(|first| !first.label.is_empty()),
+                "{key}"
+            );
+        }
     }
     assert_sources(&doc, &input)?;
     let deflect = required_breakdown(&doc, &input, "DeflectChance")?;
@@ -303,5 +347,64 @@ fn cannot_have_energy_shield_explains_zero_and_invalid_class_is_an_error() -> Te
         stat_breakdown(&doc, &input, "EnergyShield"),
         Err(CalcError::UnknownClass)
     );
+    Ok(())
+}
+
+#[test]
+fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestResult {
+    let stats = [
+        "min_fire",
+        "max_fire",
+        "min_phys",
+        "max_phys",
+        "bleed_chance",
+        "poison_chance",
+    ];
+    let effects = stats.map(|key| json!({"key": key, "value": 100.0}));
+    let spell = mapped_skill(
+        "AilmentHit",
+        Some(1.0),
+        &["Spell", "Damage", "Fire"],
+        &["spell", "hit"],
+        &json!(effects),
+        &json!({
+            "bleed_chance": map_entry("BleedChance", "BASE", None, 0),
+            "poison_chance": map_entry("PoisonChance", "BASE", None, 0),
+        }),
+    );
+    let mut recharge = global_mod_skill(
+        "LifeRecharge",
+        &["Spell"],
+        ("recharge_flag", 1.0),
+        ("EnergyShieldRechargeAppliesToLife", "FLAG", None),
+        ("Buff", "Life Recharge"),
+    );
+    recharge["stat_sets"][0]["stat_map"]["recharge_flag"]["mods"][0]["value"] = json!(true);
+    let mut bundle = serde_json::to_value(data()?)?;
+    bundle["skills"] = json!([spell, recharge]);
+    let data = serde_json::from_value(bundle)?;
+    let tree = tree()?;
+    let constants = standard_constants()?;
+    let mut build = build(1, "1", "", "", r#"<Input name="enemyArmour" number="0"/>"#)?;
+    let groups = format!(
+        "{}{}",
+        gem_slot("AilmentHit", false),
+        gem_slot("LifeRecharge", true)
+    );
+    let skills = BuildDocument::parse(&format!(
+        "<PathOfBuilding2><Build/><Skills>{groups}</Skills></PathOfBuilding2>"
+    ))?;
+    build.skill_sets = skills.skill_sets;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: Some(&constants),
+    };
+    let result = calculate_build_with_constants(&build, &tree, &data, &constants);
+    for key in ["IgniteDPS", "BleedDPS", "PoisonDPS", "LifeRecharge"] {
+        let b = required_breakdown(&build, &input, key)?;
+        assert_eq!(result.output.number(key), Some(b.final_value), "{key}");
+        assert!(!b.components.is_empty(), "{key}");
+    }
     Ok(())
 }

@@ -1,5 +1,8 @@
 //! Hit pools, maximum hit taken, and multi-hit pool depletion (`CalcDefence.lua`).
 
+use pob_core::BreakdownUnit::{Multiplier, Number, Percent};
+use pob_core::breakdown::StatBreakdown;
+
 use pob_core::mod_db::{ModStore, ModType};
 
 use super::super::output::CalcOutput;
@@ -222,8 +225,8 @@ pub(super) fn max_hit_for_type(
     pools: PoolInfo,
     mits: &[Mitigation; TYPE_COUNT],
     shares: &[f64; TYPE_COUNT],
-    src: usize,
-    enemy_damage_mult: f64,
+    (src, enemy_damage_mult): (usize, f64),
+    mut detail: Option<&mut StatBreakdown>,
 ) -> Option<f64> {
     if enemy_damage_mult <= 0.0 {
         return None;
@@ -240,6 +243,32 @@ pub(super) fn max_hit_for_type(
             };
             let (hit, smooth) =
                 solve_part_max_hit(mits[dst], total_hit_pool, share, mits[src].max_reduction);
+            if let Some(b) = detail.as_deref_mut() {
+                let name = TYPE_NAMES[dst];
+                let m = mits[dst];
+                b.add_components(&[
+                    (&format!("{name} hit pool"), total_hit_pool, Number),
+                    (&format!("Damage taken as {name}"), share * 100.0, Percent),
+                    (
+                        &format!("{name} resistance multiplier"),
+                        m.resist_mult,
+                        Multiplier,
+                    ),
+                    (&format!("{name} armour applied"), m.applied_armour, Number),
+                    (
+                        &format!("{name} additional damage reduction"),
+                        m.flat_reduction,
+                        Percent,
+                    ),
+                    (
+                        &format!("{name} damage taken multiplier after reduction"),
+                        m.taken,
+                        Multiplier,
+                    ),
+                    (&format!("{name} overwhelm"), m.overwhelm, Percent),
+                    (&format!("{name} maximum hit before smoothing"), hit, Number),
+                ]);
+            }
             part_min = part_min.min(hit);
             use_smoothing |= smooth;
         }
@@ -252,6 +281,13 @@ pub(super) fn max_hit_for_type(
     } else {
         part_min
     };
+    if let Some(b) = detail {
+        b.add_components(&[
+            ("Damage reduction cap", mits[src].max_reduction, Percent),
+            ("Hit limit before enemy damage multiplier", raw, Number),
+            ("Enemy damage multiplier", enemy_damage_mult, Multiplier),
+        ]);
+    }
     let final_hit = (raw / enemy_damage_mult).round();
     final_hit.is_finite().then_some(final_hit)
 }

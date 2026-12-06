@@ -52,7 +52,7 @@ pub(super) const IGNITE_SPEC: AilmentSpec = AilmentSpec {
 };
 
 #[derive(Debug, Clone, Default)]
-pub(super) struct DamagingAilmentOut {
+pub(in crate::calc) struct DamagingAilmentOut {
     pub chance: f64,
     pub chance_on_hit: f64,
     pub chance_on_crit: f64,
@@ -67,6 +67,11 @@ pub(super) struct DamagingAilmentOut {
     pub magnitude_effect: f64,
     pub can_stack: bool,
     pub ground_dps: f64,
+    pub base_dps: f64,
+    pub effect_mod: f64,
+    pub rate_mod: f64,
+    pub applied_stacks: f64,
+    pub dot_cfg: EvalConfig,
 }
 
 #[derive(Clone, Copy)]
@@ -447,7 +452,8 @@ pub(super) fn calc_damaging_ailment(
     let effect_mod = mod_mult(ctx.db, &dot_cfg, &["AilmentEffect"]);
     let dot_cap = ctx.env.misc("DotDpsCap", DOT_DPS_CAP);
     let unit_dps = base_val * effect_mod * rate_mod * eff_mult;
-    let dps = (unit_dps * stacks.min(max_stacks)).min(dot_cap);
+    let applied_stacks = stacks.min(max_stacks);
+    let dps = (unit_dps * applied_stacks).min(dot_cap);
     let ground_dps = ailment_ground_dps(ctx, cfg, ailment, unit_dps, dot_cap);
 
     Some(DamagingAilmentOut {
@@ -465,6 +471,11 @@ pub(super) fn calc_damaging_ailment(
         magnitude_effect: mag_eff,
         can_stack,
         ground_dps,
+        base_dps: base_val,
+        effect_mod,
+        rate_mod,
+        applied_stacks,
+        dot_cfg,
     })
 }
 

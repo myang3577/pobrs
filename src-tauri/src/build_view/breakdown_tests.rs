@@ -70,5 +70,5 @@ fn stat_breakdown_reads_poe2_sources_and_reports_poe2_supported_stats() -> TestR
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
          </PathOfBuilding2>",
     )?;
-    assert_game_breakdown(&state, "Spirit", "SpellBlockChance", false)
+    assert_game_breakdown(&state, "Spirit", "ImpaleDPS", false)
 }

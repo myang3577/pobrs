@@ -2,7 +2,7 @@
 
 use super::{ZERO_RESIST, dot_bundle, dot_group};
 use crate::calc::fixtures::{START_NODE, eval_main};
-use crate::{Node, Spec, TestResult};
+use crate::{Node, Spec, TestResult, build_xml, tree};
 
 #[test]
 fn lightning_skill_dot_is_calculated() -> TestResult {
@@ -122,5 +122,58 @@ fn full_dps_rounds_cached_and_runtime_more_multipliers_separately() -> TestResul
     assert!((out.stat("CombinedDPS") - 206.0).abs() < 1e-6);
     assert!((out.stat("FullDotDPS") - 206.08).abs() < 1e-6);
     assert!((out.stat("FullDPS") - 206.08).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
+    use pob_poe1::calc::{Poe1GameData, calculate_build_with_constants, stat_breakdown};
+
+    let cull = Node(
+        2,
+        "Cull",
+        "notable",
+        &["Kill Enemies that have 30% or lower Life when Hit by your Skills"],
+    );
+    let (data, constants) = dot_bundle()?;
+    let data = serde_json::from_value(serde_json::to_value(data)?)?;
+    let tree = tree(&[START_NODE, cull])?;
+    let primary = dot_group("", 1).replace("<Skill ", "<Skill label=\"Primary DoT\" ");
+    let groups = format!(
+        "{primary}{}{}",
+        dot_group("Weapon 1 Swap", 7),
+        dot_group("", 3)
+    );
+    let build = build_xml(&Spec {
+        groups: &groups,
+        nodes: &[2],
+        config: &ZERO_RESIST,
+        ..Spec::default()
+    })?;
+    let out = calculate_build_with_constants(&build, &tree, &data, Some(&constants))?;
+    let [first, last] = out.full_dps_skills.as_slice() else {
+        return Err("expected both included skills".into());
+    };
+    assert_eq!((first.group_index, last.group_index), (0, 2));
+    assert_eq!(first.group_label, "Primary DoT");
+    assert_eq!(last.skill_name, "LightningDot");
+    assert_eq!((first.count, last.count), (1.0, 3.0));
+    assert_eq!((first.dot_dps, last.dot_dps), (100.0, 300.0));
+    assert_eq!((first.hit_dps, last.hit_dps), (0.0, 0.0));
+    assert!((first.combined_dps + last.combined_dps - out.stat("FullDPS")).abs() < 1e-6);
+    assert!((first.share_percent - 25.0).abs() < 1e-6);
+    assert!((last.share_percent - 75.0).abs() < 1e-6);
+    let input = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: Some(&constants),
+    };
+    let breakdown = stat_breakdown(&build, &input, "FullDPS")?.ok_or("FullDPS")?;
+    let values: Vec<_> = breakdown
+        .components
+        .iter()
+        .map(|component| component.value)
+        .collect();
+    assert_eq!(values, [first.combined_dps, last.combined_dps]);
     Ok(())
 }

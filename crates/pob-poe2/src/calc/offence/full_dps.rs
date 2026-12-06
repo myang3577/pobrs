@@ -1,9 +1,11 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::FullDpsSkillRow;
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
+use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::super::skill::{self, MainSkill, SkillSetup};
 use super::dot::SkillSummary;
@@ -29,145 +31,155 @@ pub(in crate::calc) fn skill_setup_and_level(
 #[derive(Default)]
 struct FullDpsTotals {
     hit_dps: f64,
-    bleed: f64,
-    ignite: f64,
-    burning: f64,
-    poison: f64,
-    caustic: f64,
-    corrupting_blood: f64,
+    best_dot: [(f64, usize); 6],
+    rows: Vec<FullDpsSkillRow>,
     dot: f64,
     cull: f64,
 }
 
 impl FullDpsTotals {
-    fn add(&mut self, summary: &SkillSummary, count: f64) {
-        self.hit_dps += summary.total_dps * count;
-        self.bleed = self.bleed.max(summary.bleed_dps);
-        self.ignite = self.ignite.max(summary.ignite_dps);
-        self.burning = self.burning.max(summary.burning_ground_dps);
-        self.poison = self.poison.max(summary.poison_dps);
-        self.caustic = self.caustic.max(summary.caustic_ground_dps);
-        self.corrupting_blood = self.corrupting_blood.max(summary.corrupting_blood_dps);
-        self.dot += if summary.dot_can_stack {
-            summary.total_dot * count
+    fn add(&mut self, mut row: FullDpsSkillRow, summary: &SkillSummary) {
+        row.hit_dps = summary.total_dps * row.count;
+        row.dot_dps = if summary.dot_can_stack {
+            summary.total_dot * row.count
         } else {
             summary.total_dot
         };
+        self.hit_dps += row.hit_dps;
+        self.dot += row.dot_dps;
         self.cull = self.cull.max(summary.cull_multiplier);
+        for (best, value) in self.best_dot.iter_mut().zip([
+            summary.bleed_dps,
+            summary.ignite_dps,
+            summary.burning_ground_dps,
+            summary.poison_dps,
+            summary.caustic_ground_dps,
+            summary.corrupting_blood_dps,
+        ]) {
+            FullDpsSkillRow::track_best_dot(best, value, self.rows.len());
+        }
+        self.rows.push(row);
+    }
+
+    fn finish(mut self, env: &Env, out: &mut CalcOutput) {
+        let [bleed, ignite, burning, poison, caustic, corrupting_blood] =
+            self.best_dot.map(|(dps, _)| dps);
+        let dot_cap = env.misc("DotDpsCap", super::ailments::DOT_DPS_CAP);
+        let full_dot = (self.dot + bleed + ignite + burning + poison + caustic + corrupting_blood)
+            .min(dot_cap);
+        let full_dps = (self.hit_dps + full_dot) * self.cull;
+        FullDpsSkillRow::finish(
+            &mut self.rows,
+            &self.best_dot,
+            full_dot,
+            self.cull,
+            full_dps,
+        );
+        out.set("FullDPS", full_dps);
+        out.set("FullDotDPS", full_dot);
+        out.full_dps_skills = self.rows;
     }
 }
 
-/// Computes `(FullDPS, FullDotDPS)` across all skill groups marked `include_in_full_dps`.
+/// Records Full DPS and its skill contributions from groups included in Full DPS.
 pub(super) fn compute_full_dps(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     action_speed: f64,
-) -> (f64, f64) {
+    out: &mut CalcOutput,
+) {
     let mut totals = FullDpsTotals {
         cull: 1.0,
         ..FullDpsTotals::default()
     };
-    for group in skill::active_groups(doc) {
-        if !group.include_in_full_dps {
-            continue;
+    let evaluation = GroupEvaluation {
+        env,
+        data,
+        constants,
+        action_speed,
+    };
+    for (index, (group, active)) in skill::groups_with_activity(doc).enumerate() {
+        if active && group.include_in_full_dps {
+            evaluation.add_group(&mut totals, index, group);
         }
+    }
+    totals.finish(env, out);
+}
+
+struct GroupEvaluation<'a> {
+    env: &'a Env<'a>,
+    data: &'a GameDataBundle,
+    constants: Option<&'a GameConstantsBundle>,
+    action_speed: f64,
+}
+
+impl GroupEvaluation<'_> {
+    fn evaluate(&self, main: &MainSkill<'_>, slot: Option<&str>) -> (SkillSummary, u32) {
+        evaluate_skill(
+            self.env,
+            main,
+            slot,
+            self.data,
+            self.constants,
+            self.action_speed,
+            SkillEvaluationOutput::default(),
+        )
+    }
+
+    fn add_group(&self, totals: &mut FullDpsTotals, index: usize, group: &SkillGroup) {
+        let mut skills = skill::group_active_skills(group, self.data).peekable();
+        let Some(first) = skills.peek() else {
+            return;
+        };
+        let label = FullDpsSkillRow::group_label(group, &first.skill.name);
         let slot = group.slot.as_deref();
+        let row_for = |main: &MainSkill<'_>, gem: Option<&GemSpec>| {
+            let count = group
+                .group_count
+                .unwrap_or_else(|| gem.map_or(1, |gem| gem.count.max(1)));
+            FullDpsSkillRow::new(index, label, &main.skill.name, f64::from(count))
+        };
         let mut seen_granted: Vec<(&GemSpec, &str)> = Vec::new();
-        for skill_entry in skill::group_active_skills(group, data) {
-            let count = f64::from(
-                group
-                    .group_count
-                    .unwrap_or_else(|| skill_entry.gem.map_or(1, |gem| gem.count.max(1))),
-            );
-            let (summary, level) = evaluate_skill(
-                env,
-                &skill_entry,
-                slot,
-                data,
-                constants,
-                action_speed,
-                SkillEvaluationOutput::default(),
-            );
-            totals.add(&summary, count);
-            for granted in granted_skills(&skill_entry, level, data) {
-                if seen_granted.iter().any(|(gem, id)| {
-                    std::ptr::eq(*gem, granted.support_gem) && *id == granted.main.skill.id
-                }) {
+        for entry in skills {
+            let (summary, level) = self.evaluate(&entry, slot);
+            totals.add(row_for(&entry, entry.gem), &summary);
+            for granted in granted_skills(&entry, level, self.data) {
+                let id = granted.main.skill.id.as_str();
+                if seen_granted
+                    .iter()
+                    .any(|(gem, seen)| std::ptr::eq(*gem, granted.support_gem) && *seen == id)
+                {
                     continue;
                 }
-                seen_granted.push((granted.support_gem, &granted.main.skill.id));
-                add_granted(
-                    &mut totals,
-                    env,
-                    &granted,
-                    group.group_count,
-                    slot,
-                    data,
-                    constants,
-                    action_speed,
-                );
+                seen_granted.push((granted.support_gem, id));
+                if let Some(summary) = self.granted_summary(&granted.main, slot) {
+                    totals.add(row_for(&granted.main, Some(granted.support_gem)), &summary);
+                }
             }
         }
     }
-    let dot_cap = env.misc("DotDpsCap", super::ailments::DOT_DPS_CAP);
-    let full_dot = (totals.dot
-        + totals.bleed
-        + totals.ignite
-        + totals.burning
-        + totals.poison
-        + totals.caustic
-        + totals.corrupting_blood)
-        .min(dot_cap);
-    let full_dps = (totals.hit_dps + full_dot) * totals.cull;
-    (full_dps, full_dot)
+
+    fn granted_summary(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<SkillSummary> {
+        if !main.skill.minion_list.is_empty() {
+            return minion_summary(self.env, main, slot, self.data, self.constants);
+        }
+        let (summary, _) = self.evaluate(main, slot);
+        if main.skill.id.starts_with("TriggeredCorruptingCry") {
+            return Some(SkillSummary {
+                corrupting_blood_dps: summary.corrupting_blood_dps,
+                ..SkillSummary::default()
+            });
+        }
+        Some(summary)
+    }
 }
 
 /// One active skill granted by a support gem instance in a socket group.
 struct GrantedSkill<'a> {
     main: MainSkill<'a>,
     support_gem: &'a GemSpec,
-}
-
-/// Adds a skill that a linked support grants. Only the Corrupting Blood of a Corrupted Cry
-/// counts, and a skill that summons a minion merges the minion summary with the support gem's
-/// count (`Calcs.lua:173-201, 362-373`).
-#[expect(
-    clippy::too_many_arguments,
-    reason = "mirrors the Full DPS evaluation loop inputs for a support-granted skill"
-)]
-fn add_granted(
-    totals: &mut FullDpsTotals,
-    env: &Env,
-    granted: &GrantedSkill<'_>,
-    group_count: Option<u32>,
-    slot: Option<&str>,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-    action_speed: f64,
-) {
-    let count = f64::from(group_count.unwrap_or_else(|| granted.support_gem.count.max(1)));
-    if !granted.main.skill.minion_list.is_empty() {
-        if let Some(summary) = minion_summary(env, &granted.main, slot, data, constants) {
-            totals.add(&summary, count);
-        }
-        return;
-    }
-    let (summary, _) = evaluate_skill(
-        env,
-        &granted.main,
-        slot,
-        data,
-        constants,
-        action_speed,
-        SkillEvaluationOutput::default(),
-    );
-    if granted.main.skill.id.starts_with("TriggeredCorruptingCry") {
-        totals.corrupting_blood = totals.corrupting_blood.max(summary.corrupting_blood_dps);
-    } else {
-        totals.add(&summary, count);
-    }
 }
 
 /// Offence summary of the minion that a support-granted skill summons. The minion uses its first

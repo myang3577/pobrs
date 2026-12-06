@@ -134,16 +134,25 @@ fn calculate_with(
     config::calculate_charges(&mut env, &mut out, true);
     skill::minions::add_companion_life(&mut env, doc, data, constants);
     ehp::calculate_recovery(&env, &mut out);
+    if let Some(b) = breakdown.as_deref_mut() {
+        breakdown::survivability::capture_recovery(b, &env, &out);
+    }
     ehp::calculate_reservations(&env, &mut out);
     ehp::calculate_life_recoverable(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);
     if let Some(constants) = constants {
-        ehp::calculate(&env, constants, &mut out);
+        ehp::calculate(&env, constants, &mut out, breakdown.as_deref_mut());
         if let Some(breakdown) = breakdown.as_deref_mut() {
             breakdown::defence::capture_deflection(breakdown, &env);
         }
     }
+    if let Some(b) = breakdown.as_deref_mut() {
+        breakdown::defence::capture_output(b, &out);
+    }
     offence::calculate(&env, doc, data, constants, &mut out, breakdown);
+    if let Some(adopted) = &adopted {
+        adopted.align_full_dps_rows(&mut out.full_dps_skills);
+    }
     CalcResult {
         output: out,
         warnings: env.warnings,

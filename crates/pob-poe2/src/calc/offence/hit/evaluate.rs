@@ -34,7 +34,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
     action_speed: f64,
     SkillEvaluationOutput {
         stats: mut out,
-        breakdown,
+        mut breakdown,
     }: SkillEvaluationOutput<'_>,
 ) -> (SkillSummary, u32) {
     let unarmed = unarmed_weapon(env, constants);
@@ -60,9 +60,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
     // Only skills that a minion uses are exempt (`activeSkill.summonSkill`), and `pobrs` only
     // calculates player skills.
     if requires_shield && !env.gear.has_shield {
-        if let Some(o) = out.as_deref_mut() {
-            o.set("CombinedDPS", 0.0);
-        }
+        record_unusable_skill(out, breakdown);
         return (SkillSummary::default(), level);
     }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
@@ -80,17 +78,17 @@ pub(in crate::calc::offence) fn evaluate_skill(
         is_trap_or_mine: is_trap_or_mine(&setup),
     };
     let passes = build_hand_passes(&pass_ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    if let Some((doc, breakdown)) = breakdown {
+    let (combines_hits, show_average) = average_flags(&setup, &passes[0]);
+    if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,
             doc,
             &pass_ctx,
             &passes,
             main_weapon,
-            shield_attack,
+            (shield_attack, combines_hits),
         );
     }
-    let (combines_hits, show_average) = average_flags(&setup, &passes[0]);
     let comb = hands::combine_hand_passes(&passes, combines_hits, &setup);
     let (cull_percent, cull_mult) = skill_cull(&pass_ctx, &passes[0], &comb, constants);
 
@@ -126,7 +124,26 @@ pub(in crate::calc::offence) fn evaluate_skill(
         cull_mult,
         cull_percent,
     };
-    (calculate_ailments_and_dots(&dot_inputs, out), level)
+    (
+        calculate_ailments_and_dots(&dot_inputs, out, breakdown.map(|(_, b)| b)),
+        level,
+    )
+}
+
+fn record_unusable_skill(
+    out: Option<&mut CalcOutput>,
+    breakdown: Option<(&BuildDocument, &mut StatBreakdown)>,
+) {
+    if let Some(o) = out {
+        o.set("CombinedDPS", 0.0);
+    }
+    if let Some((_, b)) = breakdown.filter(|(_, b)| b.stat_key == "CombinedDPS") {
+        b.add_components(&[(
+            "Skill DPS without required shield",
+            0.0,
+            pob_core::BreakdownUnit::PerSecond,
+        )]);
+    }
 }
 
 fn skill_cull(

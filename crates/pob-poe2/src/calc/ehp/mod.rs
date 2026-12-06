@@ -12,6 +12,7 @@ mod recovery;
 mod reduce;
 mod taken;
 
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
@@ -25,7 +26,8 @@ pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defence};
 use self::pools::{
     PoolInfo, max_hit_for_type, mitigated_hits_to_die, number_of_hits_to_die, pools_info,
 };
-pub(super) use self::recovery::calculate as calculate_recovery;
+pub(super) use self::recovery::{ES_RECHARGE_BASE, calculate as calculate_recovery};
+use super::breakdown::defence as breakdown;
 use super::output::CalcOutput;
 use super::setup::Env;
 
@@ -312,14 +314,20 @@ fn enemy_damage_mult(env: &Env, idx: usize) -> f64 {
 }
 
 /// Sets damage reduction, maximum hit, and effective hit pool.
-pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut CalcOutput) {
+pub(super) fn calculate(
+    env: &Env,
+    constants: &GameConstantsBundle,
+    out: &mut CalcOutput,
+    mut detail: Option<&mut StatBreakdown>,
+) {
     let enemy_acc = enemy_accuracy(env, constants);
     let max_evade = constants
         .game_constants
         .get("DefaultMaxEvadeChancePercent")
         .copied()
         .unwrap_or(95.0);
-    let (configured_evade, configured_not_hit) = evasion(env, enemy_acc, max_evade, out);
+    let (configured_evade, configured_not_hit) =
+        evasion(env, enemy_acc, max_evade, out, detail.as_deref_mut());
     let (deflect_multi, effective_deflect_multi) = deflection(env, enemy_acc, constants, out);
     let crit_effect = enemy_crit(env, configured_evade, out);
 
@@ -350,13 +358,32 @@ pub(super) fn calculate(env: &Env, constants: &GameConstantsBundle, out: &mut Ca
         mits[dst] = m;
     }
 
+    if let Some(b) = detail
+        .as_deref_mut()
+        .filter(|b| b.stat_key == "PhysicalDamageReduction")
+    {
+        let m = mits[0];
+        let armour_dr = armour_reduction(m.applied_armour, converted[0]).min(m.max_reduction);
+        breakdown::capture_physical_reduction(
+            b,
+            env,
+            (
+                m.applied_armour,
+                converted[0],
+                armour_dr,
+                m.flat_reduction,
+                m.overwhelm,
+                m.max_reduction,
+            ),
+        );
+    }
     taken::taken_multipliers(env, out);
     taken::taken_hits(env, out, &converted);
     hitpool::calculate(env, out);
     misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);
     let pools = pools_info(env, out);
-    record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult);
+    record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult, detail);
 
     let taken_hits: [f64; TYPE_COUNT] =
         std::array::from_fn(|idx| number(out, &format!("{}TakenHit", TYPE_NAMES[idx])));
@@ -401,21 +428,23 @@ fn record_maximum_hits(
     mits: &[Mitigation; TYPE_COUNT],
     matrix: &[[f64; TYPE_COUNT]; TYPE_COUNT],
     enemy_dmg_mult: &[f64; TYPE_COUNT],
+    mut detail: Option<&mut StatBreakdown>,
 ) {
     let mut min_hit = f64::INFINITY;
     let mut second_min_hit = f64::INFINITY;
     for src in 0..TYPE_COUNT {
-        let name = TYPE_NAMES[src];
+        let key = format!("{}MaximumHitTaken", TYPE_NAMES[src]);
+        let b = detail.as_deref_mut().filter(|b| b.stat_key == key);
         if let Some(mh) = max_hit_for_type(
             env,
             out,
             pools,
             mits,
             &matrix[src],
-            src,
-            enemy_dmg_mult[src],
+            (src, enemy_dmg_mult[src]),
+            b,
         ) {
-            out.set(&format!("{name}MaximumHitTaken"), mh);
+            out.set(&key, mh);
             if mh < min_hit {
                 second_min_hit = min_hit;
                 min_hit = mh;

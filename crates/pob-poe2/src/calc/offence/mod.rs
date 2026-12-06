@@ -26,6 +26,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use crate::mod_parser::with_gem_types;
 
+pub(super) use self::ailments::DamagingAilmentOut;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_channel_hit_time, apply_corrupted_cry_mods,
@@ -379,7 +380,7 @@ pub(super) fn calculate(
     breakdown: Option<&mut StatBreakdown>,
 ) {
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
-    let full_dps_requested = breakdown.is_none();
+    let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
     if let Some(main) = resolve_main_skill(env, doc, data) {
         evaluate_skill(
             env,
@@ -396,9 +397,7 @@ pub(super) fn calculate(
     }
 
     if full_dps_requested {
-        let (full_dps, full_dot_dps) = compute_full_dps(env, doc, data, constants, action_speed);
-        out.set("FullDPS", full_dps);
-        out.set("FullDotDPS", full_dot_dps);
+        compute_full_dps(env, doc, data, constants, action_speed, out);
     }
 }
 

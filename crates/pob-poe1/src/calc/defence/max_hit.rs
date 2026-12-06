@@ -1,5 +1,8 @@
 //! Maximum hit taken quadratic solver and conversion smoothing (`CalcDefence.lua`).
 
+use pob_core::BreakdownUnit::{Multiplier, Number, Percent};
+use pob_core::breakdown::StatBreakdown;
+
 use super::pool_drain::pool_overkill;
 use super::pools::{HitTypeInfo, PoolSpec, taken_hit_from_damage};
 use crate::calc::modlib::round;
@@ -124,6 +127,7 @@ pub(super) fn max_hit_for_type(
     info: &[HitTypeInfo; 5],
     spec: &PoolSpec,
     dr_max: f64,
+    mut breakdown: Option<&mut StatBreakdown>,
 ) -> f64 {
     let mut part_min = f64::INFINITY;
     let mut use_smoothing = false;
@@ -131,6 +135,36 @@ pub(super) fn max_hit_for_type(
         let t = &info[to_idx];
         if *pct > 0.0 || t.taken_flat != 0.0 {
             let (hit, smooth) = solve_part_max_hit(*pct, t, dr_max);
+            if let Some(b) = breakdown.as_deref_mut() {
+                let kind = super::pools::DAMAGE_TYPES[to_idx];
+                b.add_components(&[
+                    (&format!("{kind} hit pool"), t.total_hit_pool, Number),
+                    (&format!("Damage taken as {kind}"), *pct, Percent),
+                    (
+                        &format!("{kind} resistance multiplier"),
+                        t.resist_mult,
+                        Multiplier,
+                    ),
+                    (
+                        &format!("{kind} armour applied"),
+                        t.eff_applied_armour,
+                        Number,
+                    ),
+                    (
+                        &format!("{kind} additional damage reduction"),
+                        t.flat_dr_pct,
+                        Percent,
+                    ),
+                    (
+                        &format!("{kind} damage taken multiplier after reduction"),
+                        t.after_reduction_taken_mult,
+                        Multiplier,
+                    ),
+                    (&format!("{kind} flat damage taken"), t.taken_flat, Number),
+                    (&format!("{kind} overwhelm"), t.overwhelm_pct, Percent),
+                    (&format!("{kind} maximum hit before smoothing"), hit, Number),
+                ]);
+            }
             part_min = part_min.min(hit);
             use_smoothing |= smooth;
         }
@@ -144,5 +178,16 @@ pub(super) fn max_hit_for_type(
     } else {
         part_min
     };
+    if let Some(b) = breakdown {
+        b.add_components(&[
+            ("Damage reduction cap", dr_max, Percent),
+            (
+                "Hit limit before enemy damage multiplier",
+                final_hit,
+                Number,
+            ),
+            ("Enemy damage multiplier", enemy_mult, Multiplier),
+        ]);
+    }
     round(final_hit / enemy_mult)
 }

@@ -287,10 +287,11 @@ fn active_spec_index_is_one_based_and_falls_back_to_first() -> TestResult {
 
 #[test]
 fn stat_breakdown_surfaces_tree_item_and_config_sources_for_both_games() -> TestResult {
-    assert!(supported_breakdown_stats(Game::Poe1).contains(&"SpellBlockChance"));
+    assert!(supported_breakdown_stats(Game::Poe1).contains(&"ImpaleDPS"));
     assert!(!supported_breakdown_stats(Game::Poe1).contains(&"Spirit"));
     assert!(supported_breakdown_stats(Game::Poe2).contains(&"Spirit"));
-    assert!(!supported_breakdown_stats(Game::Poe2).contains(&"SpellBlockChance"));
+    assert!(supported_breakdown_stats(Game::Poe2).contains(&"SpellBlockChance"));
+    assert!(!supported_breakdown_stats(Game::Poe2).contains(&"ImpaleDPS"));
 
     for (game, root, class) in [
         (Game::Poe1, "PathOfBuilding", "Marauder"),

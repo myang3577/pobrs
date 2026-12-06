@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -14,6 +15,12 @@ pub(in crate::calc) struct AdoptedLegacyGroups {
 }
 
 impl AdoptedLegacyGroups {
+    pub(in crate::calc) fn align_full_dps_rows(&self, rows: &mut [FullDpsSkillRow]) {
+        for row in rows {
+            row.group_index = self.original_indices[row.group_index];
+        }
+    }
+
     pub(in crate::calc) fn align_reservations(
         &self,
         reservations: &mut Vec<GroupSpiritReservation>,

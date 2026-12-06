@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::build_xml::SkillGroup;
 use crate::mod_db::{EvalConfig, ModStore, ModType};
 
 /// Modifier contributors and the calculated value of one output stat.
@@ -23,6 +24,120 @@ pub struct StatBreakdown {
     pub override_value: Option<f64>,
     /// Primary modifiers and inputs to separate calculation steps, such as caps.
     pub entries: Vec<BreakdownEntry>,
+    /// Inputs and intermediate values from the stat formula.
+    #[serde(default)]
+    pub components: Vec<BreakdownComponent>,
+}
+
+/// Display unit for a formula input.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BreakdownUnit {
+    /// Unscaled number.
+    Number,
+    /// Percentage on a scale of 0 to 100.
+    Percent,
+    /// Factor applied by multiplication.
+    Multiplier,
+    /// Rate per second.
+    PerSecond,
+}
+
+/// One input or intermediate value in a stat formula.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct BreakdownComponent {
+    /// Display label.
+    pub label: String,
+    /// Numeric value in the given unit.
+    pub value: f64,
+    /// Display unit.
+    pub unit: BreakdownUnit,
+    /// Context for interpreting the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// Contribution of a skill and its actors to Full DPS.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct FullDpsSkillRow {
+    /// Zero-based index in the input active skill set.
+    pub group_index: usize,
+    /// User label, or the name of the first active skill in the group.
+    pub group_label: String,
+    /// Name of the contributing skill.
+    pub skill_name: String,
+    /// Skill count used in the calculation.
+    pub count: f64,
+    /// Counted hit and impale DPS before culling.
+    pub hit_dps: f64,
+    /// Counted damage over time after the global cap and before culling.
+    pub dot_dps: f64,
+    /// Hit and damage over time DPS with the Full DPS culling multiplier.
+    pub combined_dps: f64,
+    /// Percentage of Full DPS contributed by this skill.
+    pub share_percent: f64,
+}
+
+impl FullDpsSkillRow {
+    /// Starts a row for one skill in an input socket group.
+    #[must_use]
+    pub fn new(group_index: usize, group_label: &str, skill_name: &str, count: f64) -> Self {
+        Self {
+            group_index,
+            group_label: group_label.to_owned(),
+            skill_name: skill_name.to_owned(),
+            count,
+            hit_dps: 0.0,
+            dot_dps: 0.0,
+            combined_dps: 0.0,
+            share_percent: 0.0,
+        }
+    }
+
+    /// Returns the group label used by the rows for a socket group.
+    #[must_use]
+    pub fn group_label<'a>(group: &'a SkillGroup, first_skill: &'a str) -> &'a str {
+        group
+            .label
+            .as_deref()
+            .filter(|label| !label.is_empty())
+            .unwrap_or(first_skill)
+    }
+
+    /// Keeps the strongest contribution of a non-stacking effect and its row index.
+    pub fn track_best_dot(best: &mut (f64, usize), value: f64, row_index: usize) {
+        if value > best.0 {
+            *best = (value, row_index);
+        }
+    }
+
+    /// Credits non-stacking effects once, applies the `DoT` cap, and sets shares.
+    pub fn finish(
+        rows: &mut [Self],
+        best_dot: &[(f64, usize)],
+        full_dot: f64,
+        cull: f64,
+        full_dps: f64,
+    ) {
+        for &(dps, index) in best_dot {
+            if let Some(row) = rows.get_mut(index) {
+                row.dot_dps += dps;
+            }
+        }
+        let uncapped_dot: f64 = rows.iter().map(|row| row.dot_dps).sum();
+        let dot_scale = if uncapped_dot > full_dot && uncapped_dot > 0.0 {
+            full_dot / uncapped_dot
+        } else {
+            1.0
+        };
+        for row in rows {
+            row.dot_dps *= dot_scale;
+            row.combined_dps = (row.hit_dps + row.dot_dps) * cull;
+            if full_dps > 0.0 {
+                row.share_percent = row.combined_dps / full_dps * 100.0;
+            }
+        }
+    }
 }
 
 /// One evaluated numeric modifier or inherent base value.
@@ -53,6 +168,154 @@ impl StatBreakdown {
             post_scaling_total: 0.0,
             override_value: None,
             entries: Vec::new(),
+            components: Vec::new(),
+        }
+    }
+
+    /// Records finite inputs to the stat formula.
+    pub fn add_components(&mut self, values: &[(&str, f64, BreakdownUnit)]) {
+        self.components
+            .extend(values.iter().filter(|(_, value, _)| value.is_finite()).map(
+                |&(label, value, unit)| BreakdownComponent {
+                    label: label.to_owned(),
+                    value,
+                    unit,
+                    detail: None,
+                },
+            ));
+    }
+
+    /// Records formula inputs already present in the calculation output.
+    pub fn add_stat_components(
+        &mut self,
+        get: impl Fn(&str) -> Option<f64>,
+        stats: &[(&str, &str, BreakdownUnit)],
+    ) {
+        for &(stat, label, unit) in stats {
+            if let Some(value) = get(stat) {
+                self.add_components(&[(label, value, unit)]);
+            }
+        }
+    }
+
+    /// Records hit-count inputs to effective hit pool, including recovery and avoidance.
+    pub fn add_ehp_components(&mut self, get: impl Fn(&str) -> Option<f64>) {
+        use BreakdownUnit::{Multiplier, Number, Percent};
+        self.add_stat_components(
+            &get,
+            &[
+                ("totalEnemyDamageIn", "Incoming damage per hit", Number),
+                ("totalTakenHit", "Damage taken per damaging hit", Number),
+                (
+                    "NumberOfDamagingHits",
+                    "Damaging hits the pool can take",
+                    Number,
+                ),
+                (
+                    "ConfiguredDamageChance",
+                    "Configured damage chance",
+                    Percent,
+                ),
+                (
+                    "NumberOfMitigatedDamagingHits",
+                    "Hits survived with mitigation and recovery",
+                    Number,
+                ),
+                ("ConfiguredNotHitChance", "Chance to avoid the hit", Percent),
+                ("TotalNumberOfHits", "Incoming hits survived", Number),
+            ],
+        );
+        if let (Some(incoming), Some(taken)) = (get("totalEnemyDamageIn"), get("totalTakenHit"))
+            && incoming > 0.0
+        {
+            self.add_components(&[("Weighted damage taken", taken / incoming, Multiplier)]);
+        }
+    }
+
+    /// Records the factors applied to base ailment DPS.
+    pub fn add_ailment_dps_components(
+        &mut self,
+        (base, effect, rate, taken, stacks): (f64, f64, f64, f64, f64),
+        cap: f64,
+    ) {
+        use BreakdownUnit::{Multiplier, Number, PerSecond};
+        self.add_components(&[
+            ("Base ailment DPS", base, PerSecond),
+            ("Ailment effect factor", effect, Multiplier),
+            ("Ailment damage rate factor", rate, Multiplier),
+            ("Enemy damage taken factor", taken, Multiplier),
+            ("Applied stacks", stacks, Number),
+            ("DoT cap", cap, PerSecond),
+        ]);
+    }
+
+    /// Records the factors used to calculate regeneration for a resource.
+    pub fn add_regen_components(
+        &mut self,
+        pool: f64,
+        flat: f64,
+        percent: f64,
+        inc: f64,
+        more: f64,
+    ) {
+        use BreakdownUnit::{Multiplier, Number, PerSecond, Percent};
+        self.add_components(&[
+            ("Resource pool", pool, Number),
+            ("Flat regeneration", flat, PerSecond),
+            ("Pool regenerated per second", percent, Percent),
+            ("Increased regeneration", inc, Percent),
+            ("More regeneration factor", more, Multiplier),
+        ]);
+    }
+
+    /// Records the factors used to calculate melee evasion.
+    pub fn add_evasion_components(
+        &mut self,
+        (evasion, accuracy, flat, enemy_hit, factor, cap): (f64, f64, f64, f64, f64, f64),
+    ) {
+        use BreakdownUnit::{Multiplier, Number, Percent};
+        self.add_components(&[
+            ("Melee evasion", evasion, Number),
+            ("Enemy accuracy", accuracy, Number),
+            ("Added evade chance", flat, Percent),
+            ("Enemy hit chance factor", enemy_hit, Multiplier),
+            ("Evade chance factor", factor, Multiplier),
+            ("Evade chance cap", cap, Percent),
+        ]);
+    }
+
+    /// Records movement and action speed inputs to effective movement speed.
+    pub fn add_movement_components(&mut self, get: impl Fn(&str) -> Option<f64>) {
+        self.add_stat_components(
+            get,
+            &[
+                (
+                    "MovementSpeedMod",
+                    "Movement speed",
+                    BreakdownUnit::Multiplier,
+                ),
+                ("ActionSpeedMod", "Action speed", BreakdownUnit::Multiplier),
+            ],
+        );
+    }
+
+    /// Records each skill's contribution to Full DPS.
+    pub fn add_full_dps_components(&mut self, rows: &[FullDpsSkillRow]) {
+        self.components.extend(
+            rows.iter()
+                .filter(|row| row.combined_dps.is_finite())
+                .map(|row| BreakdownComponent {
+                    label: row.skill_name.clone(),
+                    value: row.combined_dps,
+                    unit: BreakdownUnit::PerSecond,
+                    detail: Some(format!(
+                        "{} · Count {} · Hit {:.2} · DoT {:.2} · {:.2}%",
+                        row.group_label, row.count, row.hit_dps, row.dot_dps, row.share_percent,
+                    )),
+                }),
+        );
+        if rows.is_empty() {
+            self.add_components(&[("Included skills", 0.0, BreakdownUnit::Number)]);
         }
     }
 

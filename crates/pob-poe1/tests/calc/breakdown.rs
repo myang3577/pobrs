@@ -1,12 +1,74 @@
 //! Breakdown sources and their agreement with the main calculation.
 
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModType;
 use pob_poe1::calc::{
-    Poe1GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build_with_constants, stat_breakdown,
+    Poe1CalcOutput, Poe1GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build_with_constants,
+    stat_breakdown,
 };
 
 use crate::calc::fixtures::START_NODE;
 use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, item, tree};
+
+fn composite_stats() -> &'static [&'static str] {
+    &[
+        "HitChance",
+        "AccuracyHitChance",
+        "AverageHit",
+        "CombinedDPS",
+        "FullDPS",
+        "TotalDotDPS",
+        "PhysicalDamageReduction",
+        "MeleeEvadeChance",
+        "EffectiveMovementSpeedMod",
+        "TotalEHP",
+        "PhysicalMaximumHitTaken",
+        "FireMaximumHitTaken",
+        "ColdMaximumHitTaken",
+        "LightningMaximumHitTaken",
+        "ChaosMaximumHitTaken",
+        "LifeRegen",
+        "ManaRegen",
+        "EnergyShieldRegen",
+        "EnergyShieldRecharge",
+    ]
+}
+
+fn check_supported_stats(
+    build: &BuildDocument,
+    input: &Poe1GameData<'_>,
+    out: &Poe1CalcOutput,
+) -> TestResult {
+    for &key in SUPPORTED_BREAKDOWN_STATS {
+        let detail = stat_breakdown(build, input, key)?;
+        if matches!(
+            key,
+            "IgniteDPS"
+                | "BleedDPS"
+                | "PoisonDPS"
+                | "TotalPoisonDPS"
+                | "ImpaleDPS"
+                | "LifeRecharge"
+        ) {
+            assert_eq!(
+                detail.map(|b| b.final_value),
+                out.stats.get(key).copied(),
+                "{key}"
+            );
+            continue;
+        }
+        let detail = detail.ok_or(key)?;
+        assert_eq!(out.stats.get(key), Some(&detail.final_value), "{key}");
+        if composite_stats().contains(&key) {
+            assert!(!detail.components.is_empty(), "{key}");
+            assert!(
+                detail.components.iter().all(|row| row.value.is_finite()),
+                "{key}"
+            );
+        }
+    }
+    Ok(())
+}
 
 #[test]
 fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult {
@@ -60,10 +122,7 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
         constants: Some(&constants),
     };
     let out = calculate_build_with_constants(&build, &tree, &data, Some(&constants))?;
-    for &key in SUPPORTED_BREAKDOWN_STATS {
-        let detail = stat_breakdown(&build, &input, key)?.ok_or(key)?;
-        assert_eq!(out.stats.get(key), Some(&detail.final_value), "{key}");
-    }
+    check_supported_stats(&build, &input, &out)?;
     for (key, expected) in [
         ("Str", [10.0, 9.0, 7.0]),
         ("Life", [20.0, 15.0, 11.0]),

@@ -1,10 +1,15 @@
 //! Ignite, shock, chill, impale, and the ailment sources and avoidance.
 
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::Poe1CalcOutput;
+use pob_poe1::calc::{
+    Poe1CalcOutput, Poe1GameData, calculate_build_with_constants, stat_breakdown,
+};
 use serde_json::json;
 
-use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run, run_with_constants};
+use crate::{
+    Gear, Node, START, Spec, TestResult, build_xml, constants, data, item, run, run_with_constants,
+    tree,
+};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_flag_aura, add_skill, aura_spec, eval, eval_bundle, eval_main,
@@ -35,6 +40,7 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
             "100% chance to cause Bleeding on Hit",
             "100% chance to Poison on Hit",
             "100% chance to Impale Enemies on Hit",
+            "Energy Shield Recharge instead applies to Life",
         ],
     );
     let spec = Spec {
@@ -48,7 +54,26 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
         ],
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE, node])?;
+    let doc = build_xml(&spec)?;
+    let constants = constants()?;
+    let input = Poe1GameData {
+        tree: &tree(&[START_NODE, node])?,
+        data: &data()?,
+        constants: Some(&constants),
+    };
+    let out = calculate_build_with_constants(&doc, input.tree, input.data, input.constants)?;
+    for key in [
+        "IgniteDPS",
+        "BleedDPS",
+        "PoisonDPS",
+        "TotalPoisonDPS",
+        "ImpaleDPS",
+        "LifeRecharge",
+    ] {
+        let b = stat_breakdown(&doc, &input, key)?.ok_or(key)?;
+        assert_eq!(out.stats.get(key), Some(&b.final_value), "{key}");
+        assert!(!b.components.is_empty(), "{key}");
+    }
     // Base weapon: 100 phys + 100 fire, 1.5 aps, Resolute Technique (100% hit, 0% crit).
     // Strength grants +6% increased Melee Physical Damage -> PhysicalHitAverage = 106,
     // while DoT ailments (ModFlags::DOT | ModFlags::AILMENT) scale off base 100 physical.
@@ -76,6 +101,14 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
         + out.stat("BleedDPS")
         + out.stat("TotalPoisonDPS");
     assert!((out.stat("CombinedDPS") - expected_combined).abs() < 1e-6);
+    let combined = stat_breakdown(&doc, &input, "CombinedDPS")?.ok_or("CombinedDPS")?;
+    let component_sum: f64 = combined
+        .components
+        .iter()
+        .filter(|component| component.unit == pob_core::BreakdownUnit::PerSecond)
+        .map(|component| component.value)
+        .sum();
+    assert!((component_sum - expected_combined).abs() < 1e-6);
     Ok(())
 }
 
