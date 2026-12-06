@@ -1,5 +1,5 @@
 // Mock affix pools mirror Rust serialization (null for Option::None) and game data literals.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/max-lines, eslint/no-magic-numbers, unicorn/no-null */
 
 import type {
   AffixGroupOption,
@@ -243,6 +243,47 @@ function promoteNormalItem(build: BuildView, item: BuildItemView): BuildView {
   });
 }
 
+function validateAffixSlotAndGroup(
+  group: AffixGroupOption,
+  existing: {
+    readonly activeGroups: readonly string[];
+    readonly prefixes: number;
+    readonly suffixes: number;
+  },
+  limits: readonly [number, number],
+): void {
+  const [maxPrefixes, maxSuffixes] = limits;
+  if (group.affix_type !== "prefix" && group.affix_type !== "suffix") {
+    return;
+  }
+  if (existing.activeGroups.includes(group.group)) {
+    throw new Error(`item already has an affix in group '${group.group}'`);
+  }
+  if (group.affix_type === "prefix" && existing.prefixes >= maxPrefixes) {
+    throw new Error(`item already has ${existing.prefixes}/${maxPrefixes} prefixes`);
+  }
+  if (group.affix_type === "suffix" && existing.suffixes >= maxSuffixes) {
+    throw new Error(`item already has ${existing.suffixes}/${maxSuffixes} suffixes`);
+  }
+}
+
+function removeReplacedMod(
+  build: BuildView,
+  itemId: number,
+  replaceIndex: number | null | undefined,
+): BuildView {
+  if (replaceIndex === undefined || replaceIndex === null) {
+    return build;
+  }
+  return updateMockItemCraft(build, itemId, { remove_mod_index: replaceIndex });
+}
+
+function validateItemAffixApply(build: BuildView, itemId: number, group: AffixGroupOption): void {
+  const updated = findItemOrThrow(build, itemId);
+  const existing = analyzeExistingMods(updated.craft_state.mods, AFFIX_GROUPS_BY_GAME[build.game]);
+  validateAffixSlotAndGroup(group, existing, slotLimitsForItem(updated));
+}
+
 /** Deterministic mock implementation of `apply_item_affix`. */
 function mockApplyItemAffix(
   build: BuildView,
@@ -252,10 +293,8 @@ function mockApplyItemAffix(
   const item = findItemOrThrow(build, itemId);
   const { group, tier } = findAffixTier(build.game, request.affix_id);
   const tag = resolveAffixTag(group.source, request.tag);
-  let next = promoteNormalItem(build, item);
-  if (request.replace_mod_index !== undefined && request.replace_mod_index !== null) {
-    next = updateMockItemCraft(next, itemId, { remove_mod_index: request.replace_mod_index });
-  }
+  let next = removeReplacedMod(promoteNormalItem(build, item), itemId, request.replace_mod_index);
+  validateItemAffixApply(next, itemId, group);
   for (const line of tier.lines) {
     next = updateMockItemCraft(next, itemId, { add_mod: { tag, text: line } });
   }

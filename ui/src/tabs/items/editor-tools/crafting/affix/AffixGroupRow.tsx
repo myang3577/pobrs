@@ -10,6 +10,7 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 interface AffixGroupRowProps {
+  readonly addDisabled?: boolean | undefined;
   readonly addLabelPrefix?: string | undefined;
   readonly disabled: boolean;
   readonly group: AffixGroupOption;
@@ -27,6 +28,7 @@ function resolveTierId(group: AffixGroupOption, selected: string): string {
 
 /** One affix group with metadata badges, tier selector, and Add button. */
 function AffixGroupRow({
+  addDisabled = false,
   addLabelPrefix = "Add",
   disabled,
   group,
@@ -68,7 +70,7 @@ function AffixGroupRow({
         <button
           type="button"
           className="picker-action"
-          disabled={disabled || effectiveTier === ""}
+          disabled={disabled || addDisabled || effectiveTier === ""}
           aria-label={`${addLabelPrefix} ${group.display_label}`}
           onClick={() => {
             if (effectiveTier !== "") {

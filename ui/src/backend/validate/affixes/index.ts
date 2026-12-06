@@ -1,4 +1,5 @@
-// Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+// Tauri IPC payloads use null for Option::None; integer bounds mirror Rust.
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import type {
   AffixGroupOption,
@@ -15,13 +16,62 @@ import type {
 import {
   expectArray,
   expectBoolean,
-  expectNullableNumber,
-  expectNumber,
   expectRecord,
   expectString,
   invalidResponse,
   parseStringArray,
 } from "../primitives";
+
+const MAX_U8 = 255;
+const MAX_U16 = 65_535;
+const MAX_U32 = 4_294_967_295;
+
+function expectBoundedInt(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  spec: { readonly command: string; readonly max: number },
+): number {
+  const val = obj[key];
+  if (typeof val !== "number" || !Number.isSafeInteger(val) || val < 0 || val > spec.max) {
+    throw invalidResponse(spec.command, `expected '${key}' to be an integer in 0..=${spec.max}`);
+  }
+  return val;
+}
+
+function expectNullableU16(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): number | null {
+  const val = obj[key];
+  if (val === null || val === undefined) {
+    return null;
+  }
+  if (typeof val !== "number" || !Number.isSafeInteger(val) || val < 0 || val > MAX_U16) {
+    throw invalidResponse(command, `expected '${key}' to be an integer in 0..=${MAX_U16} or null`);
+  }
+  return val;
+}
+
+function expectU8(obj: Readonly<Record<string, unknown>>, key: string, command: string): number {
+  return expectBoundedInt(obj, key, { command, max: MAX_U8 });
+}
+
+function expectU16(obj: Readonly<Record<string, unknown>>, key: string, command: string): number {
+  return expectBoundedInt(obj, key, { command, max: MAX_U16 });
+}
+
+function expectU32(obj: Readonly<Record<string, unknown>>, key: string, command: string): number {
+  return expectBoundedInt(obj, key, { command, max: MAX_U32 });
+}
+
+function expectSafeCount(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): number {
+  return expectBoundedInt(obj, key, { command, max: Number.MAX_SAFE_INTEGER });
+}
 
 const AFFIX_TYPES: ReadonlySet<string> = new Set<AffixType>([
   "corrupted",
@@ -78,9 +128,9 @@ function parseAffixTier(value: unknown, command: string, field: string): AffixTi
   return {
     affix_name: expectString(obj, "affix_name", command),
     id: expectString(obj, "id", command),
-    level: expectNumber(obj, "level", command),
+    level: expectU16(obj, "level", command),
     lines: parseStringArray(obj, "lines", command),
-    weight: expectNumber(obj, "weight", command),
+    weight: expectU32(obj, "weight", command),
   };
 }
 
@@ -107,13 +157,13 @@ function parseItemAffixPool(value: unknown, command: string): ItemAffixPool {
     groups: expectArray(obj, "groups", command).map((entry, idx) =>
       parseAffixGroup(entry, command, `groups[${idx}]`),
     ),
-    item_id: expectNumber(obj, "item_id", command),
-    item_level: expectNullableNumber(obj, "item_level", command),
-    max_prefixes: expectNumber(obj, "max_prefixes", command),
-    max_suffixes: expectNumber(obj, "max_suffixes", command),
-    prefix_count: expectNumber(obj, "prefix_count", command),
-    suffix_count: expectNumber(obj, "suffix_count", command),
-    total_groups: expectNumber(obj, "total_groups", command),
+    item_id: expectU32(obj, "item_id", command),
+    item_level: expectNullableU16(obj, "item_level", command),
+    max_prefixes: expectSafeCount(obj, "max_prefixes", command),
+    max_suffixes: expectSafeCount(obj, "max_suffixes", command),
+    prefix_count: expectSafeCount(obj, "prefix_count", command),
+    suffix_count: expectSafeCount(obj, "suffix_count", command),
+    total_groups: expectSafeCount(obj, "total_groups", command),
     truncated: expectBoolean(obj, "truncated", command),
   };
 }
@@ -133,10 +183,10 @@ function parseClusterJewelDef(value: unknown, command: string, field: string): C
   const obj = expectRecord(value, command, field);
   return {
     base_name: expectString(obj, "base_name", command),
-    max_nodes: expectNumber(obj, "max_nodes", command),
-    max_notables: expectNumber(obj, "max_notables", command),
-    max_sockets: expectNumber(obj, "max_sockets", command),
-    min_nodes: expectNumber(obj, "min_nodes", command),
+    max_nodes: expectU8(obj, "max_nodes", command),
+    max_notables: expectU8(obj, "max_notables", command),
+    max_sockets: expectU8(obj, "max_sockets", command),
+    min_nodes: expectU8(obj, "min_nodes", command),
     size: expectString(obj, "size", command),
     skills: expectArray(obj, "skills", command).map((entry, idx) =>
       parseClusterSkill(entry, command, `${field}.skills[${idx}]`),
@@ -163,10 +213,10 @@ function parseClusterNotable(
   return {
     affix_type: expectAffixType(obj, "affix_type", command),
     id: expectString(obj, "id", command),
-    level: expectNumber(obj, "level", command),
+    level: expectU16(obj, "level", command),
     mod_tags: parseStringArray(obj, "mod_tags", command),
     name: expectString(obj, "name", command),
-    weight: expectNumber(obj, "weight", command),
+    weight: expectU32(obj, "weight", command),
   };
 }
 

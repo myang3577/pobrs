@@ -41,6 +41,8 @@ function AddPoolItemForm({
 }: AddPoolItemFormProps): JSX.Element {
   const [rawText, setRawText] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [clusterOpen, setClusterOpen] = useState(false);
+  const showClusterTrigger = game === "poe1" && loaded && clusterCrafter !== undefined;
 
   async function handleSubmit(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
@@ -59,45 +61,61 @@ function AddPoolItemForm({
   }
 
   return (
-    <form
-      className="pool-add-form"
-      aria-label="Add item to pool"
-      onSubmit={(event) => {
-        void handleSubmit(event);
-      }}
-    >
-      <div className="form-row">
-        <button
-          type="button"
+    <>
+      <form
+        className="pool-add-form"
+        aria-label="Add item to pool"
+        onSubmit={(event) => {
+          void handleSubmit(event);
+        }}
+      >
+        <div className="form-row">
+          <button
+            type="button"
+            disabled={disabled || submitting}
+            onClick={() => {
+              setRawText(jewelTemplateForGame(game));
+            }}
+          >
+            New Jewel Template
+          </button>
+          <button type="submit" disabled={disabled || submitting || rawText.trim() === ""}>
+            Add to pool
+          </button>
+          {showClusterTrigger && (
+            <button
+              type="button"
+              disabled={disabled || submitting}
+              onClick={() => {
+                setClusterOpen(true);
+              }}
+            >
+              Craft Cluster Jewel
+            </button>
+          )}
+        </div>
+        <textarea
+          aria-label="Pool item text"
+          rows={TEXTAREA_ROWS}
+          value={rawText}
           disabled={disabled || submitting}
-          onClick={() => {
-            setRawText(jewelTemplateForGame(game));
+          placeholder="Paste unequipped item or tree jewel text..."
+          onChange={(event) => {
+            setRawText(event.target.value);
           }}
-        >
-          New Jewel Template
-        </button>
-        <button type="submit" disabled={disabled || submitting || rawText.trim() === ""}>
-          Add to pool
-        </button>
-        <ClusterJewelLauncher
-          clusterCrafter={clusterCrafter}
-          disabled={disabled || submitting}
-          game={game}
-          jewelSockets={jewelSockets}
-          loaded={loaded}
         />
-      </div>
-      <textarea
-        aria-label="Pool item text"
-        rows={TEXTAREA_ROWS}
-        value={rawText}
-        disabled={disabled || submitting}
-        placeholder="Paste unequipped item or tree jewel text..."
-        onChange={(event) => {
-          setRawText(event.target.value);
+      </form>
+      <ClusterJewelLauncher
+        clusterCrafter={clusterCrafter}
+        game={game}
+        jewelSockets={jewelSockets}
+        loaded={loaded}
+        open={clusterOpen}
+        onClose={() => {
+          setClusterOpen(false);
         }}
       />
-    </form>
+    </>
   );
 }
 

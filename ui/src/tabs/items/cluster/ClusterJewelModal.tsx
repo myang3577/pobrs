@@ -43,7 +43,7 @@ function ClusterJewelModal({
   onCraft,
   onClose,
 }: ClusterJewelModalProps): JSX.Element {
-  const crafter = useClusterCrafter({ clusterJewelAffixes, clusterJewelCatalog });
+  const crafter = useClusterCrafter({ clusterJewelAffixes, clusterJewelCatalog, jewelSockets });
   const [skillSearch, setSkillSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -72,6 +72,7 @@ function ClusterJewelModal({
 
   const activeError = submitError || crafter.error;
   const controlsDisabled = submitting || crafter.loadingCatalog;
+  const pickersDisabled = controlsDisabled || !crafter.poolReady;
 
   return (
     <Modal title="Craft Cluster Jewel" onClose={onClose}>
@@ -85,7 +86,7 @@ function ClusterJewelModal({
             onSkillSearchChange={setSkillSearch}
           />
           <ClusterNotablePicker
-            disabled={controlsDisabled}
+            disabled={pickersDisabled}
             loading={crafter.loadingAffixes}
             maxNotables={crafter.selectedJewel?.max_notables ?? 0}
             notables={crafter.affixPool?.notables ?? EMPTY_NOTABLES}
@@ -96,7 +97,7 @@ function ClusterJewelModal({
             onToggle={crafter.handleToggleNotable}
           />
           <ClusterExtraAffixPicker
-            disabled={controlsDisabled}
+            disabled={pickersDisabled}
             prefixCount={crafter.prefixCount}
             prefixes={crafter.affixPool?.prefixes ?? EMPTY_GROUPS}
             selected={crafter.selectedExtraAffixes}
@@ -108,7 +109,7 @@ function ClusterJewelModal({
           <ClusterDestinationFields
             crafter={crafter}
             disabled={controlsDisabled}
-            jewelSockets={jewelSockets}
+            jewelSockets={crafter.compatibleSockets}
           />
           {crafter.previewText !== "" && (
             <div className="cluster-preview-wrap">
@@ -128,7 +129,7 @@ function ClusterJewelModal({
         </button>
         <button
           type="button"
-          disabled={controlsDisabled || crafter.selectedSkill === undefined}
+          disabled={controlsDisabled || crafter.selectedSkill === undefined || !crafter.poolReady}
           onClick={() => {
             void handleSubmit();
           }}

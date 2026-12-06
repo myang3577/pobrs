@@ -1,5 +1,6 @@
 // Test fixtures mirror Rust Option<T> null payloads and synchronous mock IPC callbacks.
-/* oxlint-disable eslint/max-statements, typescript/require-await, unicorn/no-null */
+/* oxlint-disable eslint/max-statements, typescript/prefer-readonly-parameter-types */
+/* oxlint-disable typescript/require-await, unicorn/no-null, vitest/max-expects */
 
 import type {
   ClusterJewelAffixPool,
@@ -17,6 +18,8 @@ import { ClusterJewelModal } from "./ClusterJewelModal";
 
 const SOCKETS: readonly TreeJewelSocketView[] = [
   { item_id: null, item_title: null, node_id: 2491, node_name: "Outer Jewel Socket" },
+  { item_id: null, item_title: null, node_id: 10_532, node_name: "Medium Jewel Socket" },
+  { item_id: null, item_title: null, node_id: 2311, node_name: "Small Jewel Socket" },
   { item_id: 10, item_title: "Brood Eye", node_id: 36_634, node_name: "Marauder Jewel Socket" },
 ];
 
@@ -56,6 +59,10 @@ function renderClusterModal(craftError?: string): {
     onClose,
     onCraft,
   };
+}
+
+function socketOptionValues(select: Readonly<HTMLSelectElement>): readonly string[] {
+  return [...select.options].map((option) => option.value);
 }
 
 describe(ClusterJewelModal, () => {
@@ -160,5 +167,38 @@ describe(ClusterJewelModal, () => {
 
     expect(within(dialog).getByRole("alert").textContent).toContain("socket 2491 is not allocated");
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("filters destination sockets by cluster size and clears invalid selection on size change", async () => {
+    const { dialog, onCraft } = renderClusterModal();
+    const sizeSelect = await within(dialog).findByLabelText("Cluster jewel size");
+    await within(dialog).findByRole("list", { name: "Cluster jewel notables" });
+
+    const socketSelect = within(dialog).getByLabelText<HTMLSelectElement>("Socket into");
+
+    // Large only allows Large expansion sockets (excludes basic, Medium, and Small sockets).
+    expect(socketOptionValues(socketSelect)).toStrictEqual(["", "2491"]);
+
+    fireEvent.change(sizeSelect, { target: { value: "Medium Cluster Jewel" } });
+    await within(dialog).findByRole("list", { name: "Cluster jewel notables" });
+    expect(socketOptionValues(socketSelect)).toStrictEqual(["", "2491", "10532"]);
+
+    fireEvent.change(socketSelect, { target: { value: "10532" } });
+    expect(socketSelect.value).toBe("10532");
+
+    fireEvent.change(sizeSelect, { target: { value: "Small Cluster Jewel" } });
+    await within(dialog).findByRole("list", { name: "Cluster jewel notables" });
+    expect(socketOptionValues(socketSelect)).toStrictEqual(["", "2491", "10532", "2311"]);
+    expect(socketSelect.value).toBe("10532");
+
+    fireEvent.change(sizeSelect, { target: { value: "Large Cluster Jewel" } });
+    await within(dialog).findByRole("list", { name: "Cluster jewel notables" });
+    expect(socketSelect.value).toBe("");
+
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Craft Cluster Jewel" }));
+      await Promise.resolve();
+    });
+    expect(onCraft).toHaveBeenCalledWith(expect.objectContaining({ equip_socket_node_id: null }));
   });
 });

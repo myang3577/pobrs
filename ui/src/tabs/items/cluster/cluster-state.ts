@@ -8,6 +8,7 @@ import type {
   ClusterJewelDef,
   ClusterJewelNotableOption,
   ClusterJewelSkillDef,
+  TreeJewelSocketView,
 } from "../../../backend/types";
 import {
   DEFAULT_CLUSTER_ITEM_LEVEL,
@@ -16,6 +17,7 @@ import {
   hasSlotRoom,
 } from "./cluster-helpers";
 import type { SelectedExtraAffix } from "./cluster-helpers";
+import { isCompatibleClusterSocket } from "../../../tree/path/cluster-sockets";
 
 interface ClusterFormValues {
   readonly baseName: string;
@@ -41,10 +43,30 @@ const INITIAL_CLUSTER_VALUES: ClusterFormValues = {
   sockets: 2,
 };
 
-function valuesForJewel(prev: ClusterFormValues, jewel: ClusterJewelDef): ClusterFormValues {
+function validSocketForJewel(
+  prevNodeId: number | null,
+  jewel: ClusterJewelDef,
+  jewelSockets: readonly TreeJewelSocketView[],
+): number | null {
+  if (prevNodeId === null) {
+    return null;
+  }
+  const socket = jewelSockets.find((entry) => entry.node_id === prevNodeId);
+  if (socket === undefined || !isCompatibleClusterSocket(socket, jewel.size)) {
+    return null;
+  }
+  return prevNodeId;
+}
+
+function valuesForJewel(
+  prev: ClusterFormValues,
+  jewel: ClusterJewelDef,
+  jewelSockets: readonly TreeJewelSocketView[] = [],
+): ClusterFormValues {
   return {
     ...prev,
     baseName: jewel.base_name,
+    equipSocketNodeId: validSocketForJewel(prev.equipSocketNodeId, jewel, jewelSockets),
     extraAffixIds: [],
     notableIds: [],
     passiveCount: jewel.min_nodes,
@@ -62,19 +84,29 @@ function optionalTrimmed(text: string): string | null {
 }
 
 function createCraftSpec(input: {
+  readonly equipSocketNodeId: number | null;
   readonly jewel: ClusterJewelDef | undefined;
+  readonly poolReady: boolean;
   readonly selectedExtraAffixes: readonly SelectedExtraAffix[];
   readonly selectedNotables: readonly ClusterJewelNotableOption[];
   readonly skill: ClusterJewelSkillDef | undefined;
   readonly values: ClusterFormValues;
 }): ClusterJewelCraftSpec | undefined {
-  const { jewel, selectedExtraAffixes, selectedNotables, skill, values } = input;
-  if (jewel === undefined || skill === undefined) {
+  const {
+    equipSocketNodeId,
+    jewel,
+    poolReady,
+    selectedExtraAffixes,
+    selectedNotables,
+    skill,
+    values,
+  } = input;
+  if (!poolReady || jewel === undefined || skill === undefined) {
     return undefined;
   }
   return {
     base_name: jewel.base_name,
-    equip_socket_node_id: values.equipSocketNodeId,
+    equip_socket_node_id: equipSocketNodeId,
     extra_affix_ids: selectedExtraAffixes.map((entry) => entry.affixId),
     item_level: values.itemLevel,
     name: optionalTrimmed(values.name),
@@ -151,9 +183,10 @@ function buildCrafterActions(input: {
   readonly affixPool: ClusterJewelAffixPool | undefined;
   readonly catalog: ClusterJewelCatalog | undefined;
   readonly derived: DerivedClusterSelection;
+  readonly jewelSockets: readonly TreeJewelSocketView[];
   readonly setValues: (updater: (prev: ClusterFormValues) => ClusterFormValues) => void;
 }): ClusterCrafterActions {
-  const { affixPool, catalog, derived, setValues } = input;
+  const { affixPool, catalog, derived, jewelSockets, setValues } = input;
   return {
     handleAddExtraAffix: (tierId) => {
       setValues((prev) => ({
@@ -194,7 +227,7 @@ function buildCrafterActions(input: {
     selectBase: (nextBaseName) => {
       const next = catalog?.jewels.find((jewel) => jewel.base_name === nextBaseName);
       if (next !== undefined) {
-        setValues((prev) => valuesForJewel(prev, next));
+        setValues((prev) => valuesForJewel(prev, next, jewelSockets));
       }
     },
     selectSkill: (skillId) => {

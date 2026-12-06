@@ -9,6 +9,7 @@ import type { TimelessJewelTypeOption, TimelessModOption } from "../../types";
 interface MockTimelessJewel extends TimelessJewelTypeOption {
   readonly base: string;
   readonly faction: string;
+  readonly legacy_conquerors: readonly string[];
   readonly seed_text: readonly [string, string];
   readonly mods: readonly TimelessModOption[];
 }
@@ -19,13 +20,18 @@ function mod(id: string, name: string, stat: string, isReplacement = false): Tim
   return { id, is_replacement: isReplacement, name, stat_lines: [stat] };
 }
 
+function variantTextOf(name: string, keystone: string | null): string {
+  return keystone === null ? name : `${name} (${keystone})`;
+}
+
 function legion(
   info: Pick<MockTimelessJewel, "id" | "name" | "faction" | "seed_text" | "mods">,
   seeds: readonly [min: number, max: number, step: number],
   conquerors: readonly Conqueror[],
-  available = true,
+  options: { readonly available?: boolean; readonly legacy?: readonly string[] } = {},
 ): MockTimelessJewel {
   const [seed_min, seed_max, seed_step] = seeds;
+  const available = options.available ?? true;
   return {
     ...info,
     base: "Timeless Jewel",
@@ -33,9 +39,10 @@ function legion(
       keystone,
       lut_available: available,
       name,
-      variant_text: keystone === null ? name : `${name} (${keystone})`,
+      variant_text: variantTextOf(name, keystone),
     })),
     item_name: info.name,
+    legacy_conquerors: options.legacy ?? [],
     seed_max,
     seed_min,
     seed_step,
@@ -45,6 +52,7 @@ function legion(
 function abyss(
   info: { readonly id: number; readonly base: string; readonly item_name: string },
   conqueror: string,
+  keystone: string | null,
 ): MockTimelessJewel {
   const seed_text: MockTimelessJewel["seed_text"] =
     conqueror === "Zorath"
@@ -53,9 +61,15 @@ function abyss(
   return {
     ...info,
     conquerors: [
-      { keystone: null, lut_available: false, name: conqueror, variant_text: conqueror },
+      {
+        keystone,
+        lut_available: false,
+        name: conqueror,
+        variant_text: variantTextOf(conqueror, keystone),
+      },
     ],
     faction: "Abyssal",
+    legacy_conquerors: [],
     mods: [],
     name: `Abyss ${conqueror}`,
     seed_max: 8000,
@@ -79,12 +93,11 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
     },
     [100, 8000, 1],
     [
-      ["Xibaqua", "Divine Flesh"],
-      ["Zerphi", "Eternal Youth"],
       ["Doryani", "Corrupted Soul"],
-      ["Ahuana", "Immortal Ambition"],
+      ["Xibaqua", "Divine Flesh"],
       ["Mazcotl", "Immortal Ambition"],
     ],
+    { legacy: ["Zerphi", "Ahuana"] },
   ),
   legion(
     {
@@ -102,9 +115,9 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
     [
       ["Kaom", "Strength of Blood"],
       ["Rakiata", "Tempered by War"],
-      ["Kiloava", "Glancing Blows"],
       ["Akoya", "Chainbreaker"],
     ],
+    { legacy: ["Kiloava"] },
   ),
   legion(
     {
@@ -116,11 +129,11 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
     },
     [500, 8000, 1],
     [
-      ["Deshret", "Wind Dancer"],
       ["Asenath", "Dance with Death"],
       ["Nasima", "Second Sight"],
       ["Balbala", "The Traitor"],
     ],
+    { legacy: ["Deshret"] },
   ),
   legion(
     {
@@ -132,11 +145,11 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
     },
     [2000, 10_000, 1],
     [
-      ["Venarius", "The Agnostic"],
-      ["Dominus", "Inner Conviction"],
       ["Avarius", "Power of Purpose"],
+      ["Dominus", "Inner Conviction"],
       ["Maxarius", "Transcendence"],
     ],
+    { legacy: ["Venarius"] },
   ),
   legion(
     {
@@ -152,9 +165,9 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
     [
       ["Cadiro", "Supreme Decadence"],
       ["Victario", "Supreme Grandstanding"],
-      ["Chitus", "Supreme Ego"],
       ["Caspiro", "Supreme Ostentation"],
     ],
+    { legacy: ["Chitus"] },
   ),
   legion(
     {
@@ -172,13 +185,33 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
       ["Uhtred", "Celestial Mathematics"],
       ["Medved", "The Unbreaking Circle"],
     ],
-    false,
+    { available: false },
   ),
-  abyss({ base: "Murderous Eye Jewel", id: 7, item_name: "Festering Vengeance" }, "Tecrod"),
-  abyss({ base: "Searching Eye Jewel", id: 8, item_name: "Extinguishing Grasp" }, "Ulaman"),
-  abyss({ base: "Hypnotic Eye Jewel", id: 9, item_name: "Baleful Dominion" }, "Kurgal"),
-  abyss({ base: "Ghastly Eye Jewel", id: 10, item_name: "Destructive Aspiration" }, "Amanamu"),
-  abyss({ base: "Assembled Eye Jewel", id: 11, item_name: "Reclaimed Malevolence" }, "Zorath"),
+  abyss(
+    { base: "Murderous Eye Jewel", id: 7, item_name: "Festering Vengeance" },
+    "Tecrod",
+    "Overwhelming Hate",
+  ),
+  abyss(
+    { base: "Searching Eye Jewel", id: 8, item_name: "Extinguishing Grasp" },
+    "Ulaman",
+    "Weighted Exchange",
+  ),
+  abyss(
+    { base: "Hypnotic Eye Jewel", id: 9, item_name: "Baleful Dominion" },
+    "Kurgal",
+    "Reconstructed Essence",
+  ),
+  abyss(
+    { base: "Ghastly Eye Jewel", id: 10, item_name: "Destructive Aspiration" },
+    "Amanamu",
+    "The Loyal Few",
+  ),
+  abyss(
+    { base: "Assembled Eye Jewel", id: 11, item_name: "Reclaimed Malevolence" },
+    "Zorath",
+    null,
+  ),
 ];
 
 const FIXTURE_ROLLS: ReadonlyMap<number, number> = new Map([
@@ -215,13 +248,16 @@ function seedMod(
 }
 
 function requireConqueror(jewel: MockTimelessJewel, name: string): string {
-  const conqueror = jewel.conquerors.find(
-    (entry) => entry.name.toLowerCase() === name.trim().toLowerCase(),
-  );
-  if (conqueror === undefined) {
-    throw new Error(`${name} is not a conqueror of ${jewel.name}`);
+  const needle = name.trim().toLowerCase();
+  const conqueror = jewel.conquerors.find((entry) => entry.name.toLowerCase() === needle);
+  if (conqueror !== undefined) {
+    return conqueror.name;
   }
-  return conqueror.name;
+  const legacy = jewel.legacy_conquerors.find((entry) => entry.toLowerCase() === needle);
+  if (legacy !== undefined) {
+    return legacy;
+  }
+  throw new Error(`${name} is not a conqueror of ${jewel.name}`);
 }
 
 function validateSeed(jewel: MockTimelessJewel, seed: number): void {

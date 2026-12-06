@@ -256,4 +256,45 @@ describe(AffixPicker, () => {
     expect(screen.getByRole("status").textContent).toMatch(/Mirrored items/u);
     expect(availableItemAffixes).not.toHaveBeenCalled();
   });
+
+  it("disables Add for active groups and full slots while allowing Normal items to promote", async () => {
+    const fetchMock = vi
+      .fn<(itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>>()
+      .mockResolvedValueOnce(SAMPLE_POOL)
+      .mockResolvedValueOnce({ ...SAMPLE_POOL, prefix_count: 3 })
+      .mockResolvedValueOnce({
+        ...SAMPLE_POOL,
+        active_groups: [],
+        max_prefixes: 0,
+        max_suffixes: 0,
+        suffix_count: 0,
+      });
+    const { rerenderCraft } = renderPicker({ availableItemAffixes: fetchMock, open: true });
+    await screen.findByRole("list", { name: "Available affixes" });
+
+    const strBtn = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Add +(43-50) to Strength",
+    });
+    const lifeBtn = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Add +(100-109) to maximum Life",
+    });
+    expect([strBtn.disabled, lifeBtn.disabled]).toStrictEqual([true, false]);
+
+    fireEvent.change(screen.getByLabelText("Affix type"), { target: { value: "prefix" } });
+    await vi.waitFor(() => {
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Add +(100-109) to maximum Life" })
+          .disabled,
+      ).toBe(true);
+    });
+
+    rerenderCraft({ mods: [], rarity: "NORMAL" });
+    fireEvent.change(screen.getByLabelText("Affix type"), { target: { value: "" } });
+    await vi.waitFor(() => {
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Add +(100-109) to maximum Life" })
+          .disabled,
+      ).toBe(false);
+    });
+  });
 });

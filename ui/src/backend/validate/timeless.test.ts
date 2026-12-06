@@ -1,8 +1,8 @@
 // Test cases use full IPC payloads with numeric fixture ids and nulls.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, eslint/no-ternary */
-/* oxlint-disable vitest/max-expects */
+/* oxlint-disable unicorn/no-null, vitest/max-expects */
 
-import type { Game, IpcClient, TimelessSeedSearchRequest } from "../types";
+import type { Game, IpcClient, TimelessFinderCatalog, TimelessSeedSearchRequest } from "../types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./timeless";
 import type { Invoke } from "../ipc-commands";
@@ -32,6 +32,19 @@ async function loadedMock(game: Game = "poe1"): Promise<IpcClient> {
   await client.loadGameData(game, "/data");
   await client.importBuild(game === "poe1" ? "<PathOfBuilding/>" : "<PathOfBuilding2/>");
   return client;
+}
+
+function conquerorNamesOf(catalog: TimelessFinderCatalog, id: number): readonly string[] {
+  const jewel = catalog.jewel_types.find((entry) => entry.id === id);
+  return (jewel?.conquerors ?? []).map((entry) => entry.name);
+}
+
+function abyssVariantOf(
+  catalog: TimelessFinderCatalog,
+  id: number,
+): readonly [string | null | undefined, string | undefined] {
+  const conqueror = catalog.jewel_types.find((entry) => entry.id === id)?.conquerors[0];
+  return [conqueror?.keystone, conqueror?.variant_text];
 }
 
 afterEach(() => {
@@ -189,6 +202,30 @@ describe("timeless finder browser backend", () => {
     const catalog = await mock.timelessFinderCatalog(LETHAL_PRIDE);
     expect(catalog.sockets[0]?.current_jewel).toBe("Lethal Pride");
     await expect(mock.undoBuild()).resolves.toStrictEqual({ ...socketed, can_redo: true });
+  });
+
+  it("exposes 3 current conquerors in upstream order, Abyssal keystones, and accepts legacy names", async () => {
+    const mock = await loadedMock();
+    const catalog = await mock.timelessFinderCatalog(1);
+
+    expect(conquerorNamesOf(catalog, 1)).toStrictEqual(["Doryani", "Xibaqua", "Mazcotl"]);
+    expect(conquerorNamesOf(catalog, 2)).toStrictEqual(["Kaom", "Rakiata", "Akoya"]);
+    expect(conquerorNamesOf(catalog, 3)).toStrictEqual(["Asenath", "Nasima", "Balbala"]);
+    expect(conquerorNamesOf(catalog, 4)).toStrictEqual(["Avarius", "Dominus", "Maxarius"]);
+    expect(conquerorNamesOf(catalog, 5)).toStrictEqual(["Cadiro", "Victario", "Caspiro"]);
+    expect(conquerorNamesOf(catalog, 6)).toStrictEqual(["Vorana", "Uhtred", "Medved"]);
+
+    const abyssVariants = [7, 8, 9, 10, 11].map((id) => abyssVariantOf(catalog, id));
+    expect(abyssVariants).toStrictEqual([
+      ["Overwhelming Hate", "Tecrod (Overwhelming Hate)"],
+      ["Weighted Exchange", "Ulaman (Weighted Exchange)"],
+      ["Reconstructed Essence", "Kurgal (Reconstructed Essence)"],
+      ["The Loyal Few", "Amanamu (The Loyal Few)"],
+      [null, "Zorath"],
+    ]);
+
+    const legacySearch = await mock.findTimelessSeeds({ ...REQUEST, conqueror: "Kiloava" });
+    expect(legacySearch.results.length).toBeGreaterThan(0);
   });
 
   it("rejects all finder commands in PoE 2", async () => {

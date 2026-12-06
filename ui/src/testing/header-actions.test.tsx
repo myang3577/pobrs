@@ -151,12 +151,13 @@ describe("header export modal", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Export build" });
     const closeBtn = within(dialog).getByRole("button", { name: "Close" });
-    const buildXmlArea = within(dialog).getByLabelText("Build XML");
+    const buildXmlSummary = within(dialog).getByText("Build XML");
     expect(dialog.contains(document.activeElement)).toBe(true);
 
+    // With collapsed <details>, Shift+Tab wraps to <summary> and skips the hidden textarea.
     closeBtn.focus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(buildXmlArea);
+    expect(document.activeElement).toBe(buildXmlSummary);
 
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(closeBtn);

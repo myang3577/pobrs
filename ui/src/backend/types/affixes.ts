@@ -115,7 +115,7 @@ interface ClusterJewelCraftSpec {
   readonly skill_id: string;
   readonly notables?: readonly string[] | undefined;
   readonly extra_affix_ids?: readonly string[] | undefined;
-  readonly sockets?: number | undefined;
+  readonly sockets?: number | null | undefined;
   readonly item_level?: number | null | undefined;
   readonly name?: string | null | undefined;
   readonly equip_socket_node_id?: number | null | undefined;

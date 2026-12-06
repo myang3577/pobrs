@@ -147,7 +147,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
       </CardLayout>
       {actions.editingItem !== undefined && (
         <PoolItemEditor
-          key={`${actions.editingItem.id}:${actions.editingItem.raw}`}
+          key={actions.editingItem.id}
           affixOpen={affixOpen}
           availableItemAffixes={props.availableItemAffixes}
           buildRevision={props.buildRevision ?? INITIAL_REVISION}

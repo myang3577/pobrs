@@ -17,8 +17,16 @@ interface TimelessFiltersProps {
   readonly onChange: (filters: readonly FinderFilter[]) => void;
 }
 
-function filterValue(value: number): number | string {
-  return Number.isNaN(value) ? "" : value;
+function filterValue(value: number): string {
+  return Number.isNaN(value) ? "" : String(value);
+}
+
+function parseWeightDraft(raw: string): number {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return Number.NaN;
+  }
+  return Number(trimmed);
 }
 
 function FilterRow({
@@ -32,18 +40,33 @@ function FilterRow({
   readonly onEdit: (patch: Partial<FinderFilter>) => void;
   readonly onRemove: () => void;
 }): JSX.Element {
+  const [weightState, setWeightState] = useState({
+    draft: filterValue(filter.weight),
+    tracked: filter.weight,
+  });
+  let weightDraft = weightState.draft;
+  if (
+    !Object.is(weightState.tracked, filter.weight) &&
+    !Object.is(parseWeightDraft(weightDraft), filter.weight)
+  ) {
+    weightDraft = filterValue(filter.weight);
+    setWeightState({ draft: weightDraft, tracked: filter.weight });
+  }
   return (
     <li className="timeless-filter">
       <span>{mod.name}</span>
       <label>
         Weight
         <input
-          type="number"
-          min="0"
-          step="any"
-          value={filterValue(filter.weight)}
+          type="text"
+          inputMode="decimal"
+          aria-label={`Weight for ${mod.name}`}
+          value={weightDraft}
           onChange={(event) => {
-            onEdit({ weight: event.currentTarget.valueAsNumber });
+            const draft = event.currentTarget.value;
+            const parsed = parseWeightDraft(draft);
+            setWeightState({ draft, tracked: parsed });
+            onEdit({ weight: parsed });
           }}
         />
       </label>
@@ -51,6 +74,7 @@ function FilterRow({
         Min Count
         <input
           type="number"
+          aria-label={`Min Count for ${mod.name}`}
           min="0"
           step="1"
           value={filterValue(filter.min_count)}
@@ -75,6 +99,9 @@ function TimelessFilters({ filters, mods, onChange }: TimelessFiltersProps): JSX
       [mod.name, ...mod.stat_lines].some((line) => line.toLowerCase().includes(term)),
   );
   function addFilter(mod_id: string): void {
+    if (filters.some((filter) => filter.mod_id === mod_id)) {
+      return;
+    }
     onChange([...filters, { min_count: 1, mod_id, weight: 1 }]);
   }
   function editFilter(id: string, patch: Partial<FinderFilter>): void {

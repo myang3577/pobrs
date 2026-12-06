@@ -82,7 +82,7 @@ describe("timeless Jewel Seed Finder", () => {
     await act(async () => {
       first.resolve(await actions.timelessFinderCatalog(1));
     });
-    expect(screen.getByRole("option", { name: /Xibaqua/u })).toHaveProperty("selected", true);
+    expect(screen.getByRole("option", { name: /Doryani/u })).toHaveProperty("selected", true);
     expect(button(/Cult of Blood/u)).toBeDefined();
     expect(
       screen.getByRole("option", { name: /unallocated · 1\/1 notables allocated/u }),
@@ -112,11 +112,18 @@ describe("timeless Jewel Seed Finder", () => {
     change("Desired Stats / Notables", "chance to deal");
     expect(screen.queryByRole("button", { name: /\+20 to Strength/u })).toBeNull();
     fireEvent.click(button(DOUBLE_DAMAGE));
-    expect(screen.getByLabelText("Weight")).toHaveProperty("value", "1");
-    change("Weight", "-1");
+    const weightInput = screen.getByLabelText<HTMLInputElement>("Weight for Double Damage");
+    expect(weightInput.value).toBe("1");
+    fireEvent.change(weightInput, { target: { value: "." } });
+    expect(weightInput.value).toBe(".");
     expect(searchButton().disabled).toBe(true);
-    change("Weight", "2.5");
-    change("Min Count", "0");
+    fireEvent.change(weightInput, { target: { value: ".5" } });
+    expect(weightInput.value).toBe(".5");
+    expect(searchButton().disabled).toBe(false);
+    change("Weight for Double Damage", "-1");
+    expect(searchButton().disabled).toBe(true);
+    change("Weight for Double Damage", "2.5");
+    change("Min Count for Double Damage", "0");
     change("Conqueror", "Rakiata");
     fireEvent.click(screen.getByRole("checkbox", { name: "Only allocated nodes" }));
     fireEvent.click(searchButton());
@@ -203,6 +210,40 @@ describe("timeless Jewel Seed Finder", () => {
     });
     expect(screen.queryByRole("table")).toBeNull();
     await screen.findByRole("button", { name: /Cult of Blood/u });
+  });
+
+  it("discards an out-of-order catalog response when switching jewel types", async () => {
+    const actions = await finderActions();
+    const lethalCatalog = createDeferred<TimelessFinderCatalog>();
+    const brutalCatalog = createDeferred<TimelessFinderCatalog>();
+    const load = vi
+      .fn<IpcClient["timelessFinderCatalog"]>()
+      .mockResolvedValueOnce(await actions.timelessFinderCatalog(1))
+      .mockReturnValueOnce(lethalCatalog.promise)
+      .mockReturnValueOnce(brutalCatalog.promise);
+    openFinder({ ...actions, timelessFinderCatalog: load });
+
+    await screen.findByRole("option", { name: "Lethal Pride" });
+    change("Jewel Type", "2");
+    change("Jewel Type", "3");
+
+    await act(async () => {
+      brutalCatalog.resolve(await actions.timelessFinderCatalog(3));
+    });
+    expect(screen.getByRole("option", { name: "Asenath (Dance with Death)" })).toHaveProperty(
+      "selected",
+      true,
+    );
+    expect(button(/\+20 to Dexterity/u)).toBeDefined();
+
+    await act(async () => {
+      lethalCatalog.resolve(await actions.timelessFinderCatalog(2));
+    });
+    expect(screen.getByRole("option", { name: "Asenath (Dance with Death)" })).toHaveProperty(
+      "selected",
+      true,
+    );
+    expect(screen.queryByRole("button", { name: DOUBLE_DAMAGE })).toBeNull();
   });
 
   it("hides the finder in PoE 2", async () => {

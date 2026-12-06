@@ -31,6 +31,26 @@ function previewTextOf(draft: string | undefined, unchanged: boolean): string | 
   return draft;
 }
 
+function useOptionalRawDraft(
+  raw: string,
+): readonly [string | undefined, (next: string | undefined) => void] {
+  const [state, setState] = useState<{
+    readonly baseRaw: string;
+    readonly draft: string | undefined;
+  }>({ baseRaw: raw, draft: undefined });
+  let { draft } = state;
+  if (state.baseRaw !== raw) {
+    draft = undefined;
+    setState({ baseRaw: raw, draft: undefined });
+  }
+  return [
+    draft,
+    (next) => {
+      setState({ baseRaw: raw, draft: next });
+    },
+  ];
+}
+
 /** Raw item text and structured controls of an equipped slot, with live stat-diff badges. */
 function ItemEditor({
   buildRevision,
@@ -52,7 +72,7 @@ function ItemEditor({
   onSave,
   onPreview,
 }: ItemEditorProps): JSX.Element {
-  const [draft, setDraft] = useState<string>();
+  const [draft, setDraft] = useOptionalRawDraft(item.raw);
   const { runExclusive, saving } = useExclusiveEdit();
   const unchanged = draft !== undefined && draft.trim() === item.raw.trim();
   const diff = useItemDiffPreview(onPreview, {
