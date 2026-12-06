@@ -227,11 +227,54 @@ local function encode_recipe(node)
 	return ',"recipe":' .. array(items, str)
 end
 
+-- Encodes an optional non-empty string field on a JSON object.
+local function encode_opt_str_field(key, val)
+	if type(val) ~= "string" or val == "" then
+		return ""
+	end
+	return "," .. str(key) .. ":" .. str(val)
+end
+
+-- Encodes optional PoE 2 class or ascendancy background coordinates and image identifier.
+local function encode_ascendancy_background(bg)
+	if
+		type(bg) ~= "table"
+		or type(bg.image) ~= "string"
+		or bg.image == ""
+		or bg.x == nil
+		or bg.y == nil
+		or bg.width == nil
+		or bg.height == nil
+	then
+		return ""
+	end
+	return string.format(
+		',"background":{"x":%s,"y":%s,"width":%s,"height":%s,"image":%s}',
+		coord(bg.x),
+		coord(bg.y),
+		coord(bg.width),
+		coord(bg.height),
+		str(bg.image)
+	)
+end
+
+-- Encodes optional PoE 1 group background image metadata.
+local function encode_group_background(bg)
+	if type(bg) ~= "table" or type(bg.image) ~= "string" or bg.image == "" then
+		return ""
+	end
+	return string.format(
+		',"background":{"image":%s,"is_half_image":%s}',
+		str(bg.image),
+		bg.isHalfImage and "true" or "false"
+	)
+end
+
 local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -247,7 +290,11 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		array(mastery_effect_ids(node), num),
 		encode_multiple_choice(node),
 		encode_options(node),
-		encode_recipe(node)
+		encode_recipe(node),
+		encode_opt_str_field("icon", node.icon),
+		encode_opt_str_field("inactive_icon", node.inactiveIcon),
+		encode_opt_str_field("active_icon", node.activeIcon),
+		encode_opt_str_field("active_effect_image", node.activeEffectImage)
 	)
 end
 
@@ -282,17 +329,23 @@ local function encode_class(key, class, start_by_index, start_by_name)
 	local start = start_by_index[id] or start_by_name[class.name]
 	local ascendancies = {}
 	for i, asc in ipairs(class.ascendancies or {}) do
-		ascendancies[i] = string.format('{"id":%s,"name":%s}', str(asc.id or asc.name), str(asc.name))
+		ascendancies[i] = string.format(
+			'{"id":%s,"name":%s%s}',
+			str(asc.id or asc.name),
+			str(asc.name),
+			encode_ascendancy_background(asc.background)
+		)
 	end
 	return string.format(
-		'{"id":%s,"name":%s,"base_str":%s,"base_dex":%s,"base_int":%s,"start_node":%s,"ascendancies":[%s]}',
+		'{"id":%s,"name":%s,"base_str":%s,"base_dex":%s,"base_int":%s,"start_node":%s,"ascendancies":[%s]%s}',
 		num(id),
 		str(class.name),
 		num(class.base_str or 0),
 		num(class.base_dex or 0),
 		num(class.base_int or 0),
 		opt_num(start),
-		table.concat(ascendancies, ",")
+		table.concat(ascendancies, ","),
+		encode_ascendancy_background(class.background)
 	)
 end
 
@@ -329,12 +382,13 @@ local function encode_group(id, group, graph_nodes)
 		orbits[orbit] = true
 	end
 	return string.format(
-		'{"id":%s,"x":%s,"y":%s,"orbits":%s,"nodes":%s}',
+		'{"id":%s,"x":%s,"y":%s,"orbits":%s,"nodes":%s%s}',
 		num(id),
 		coord(group.x),
 		coord(group.y),
 		array(sorted_set(orbits), num),
-		array(members, num)
+		array(members, num),
+		encode_group_background(group.background)
 	)
 end
 

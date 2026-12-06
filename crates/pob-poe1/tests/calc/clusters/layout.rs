@@ -59,6 +59,7 @@ fn cluster_tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
             y: 0.0,
             orbits: vec![1, 2, 3],
             nodes: vec![proxy],
+            background: None,
         });
     }
     Ok(tree)

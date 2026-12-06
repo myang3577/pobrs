@@ -3,9 +3,12 @@
 use std::env;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use pob_core::Game;
+use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
+use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes, parse_uniques_dir};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
@@ -160,23 +163,6 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(&summary, out)
 }
 
-/// Replaces `path` atomically through a temporary file in the same directory so an existing
-/// read-only file owned by another user can still be replaced when the directory is writable.
-fn replace_file_atomic(path: &Path, text: &str) -> Result<(), String> {
-    let base = path
-        .file_name()
-        .ok_or_else(|| format!("target path {} has no file name", path.display()))?;
-    let mut temp_name = base.to_os_string();
-    temp_name.push(format!(".{}.tmp", std::process::id()));
-    let temp_path = path.with_file_name(temp_name);
-    let outcome = fs::write(&temp_path, text).and_then(|()| fs::rename(&temp_path, path));
-    if let Err(err) = outcome {
-        let _ = fs::remove_file(&temp_path);
-        return Err(format!("failed to write {}: {err}", path.display()));
-    }
-    Ok(())
-}
-
 /// Replaces one top-level table of a game data file, then validates the file.
 fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> Result<(), String> {
     let bytes = fs::read(data_path)
@@ -211,11 +197,45 @@ fn merge_uniques(data_path: &Path, uniques_dir: &Path) -> Result<usize, String> 
     Ok(uniques.len())
 }
 
+fn parse_game(value: &str) -> Result<Game, String> {
+    match value {
+        "poe1" => Ok(Game::Poe1),
+        "poe2" => Ok(Game::Poe2),
+        other => Err(format!("unknown game '{other}' (expected poe1 or poe2)")),
+    }
+}
+
+fn inspect_assets(path: &Path, out: &mut impl Write) -> Result<(), String> {
+    let manifest = GameAssetManifest::from_path(path)?;
+    let summary = serde_json::to_value(summarize_manifest(&manifest))
+        .map_err(|err| format!("failed to encode summary: {err}"))?;
+    write_json(&summary, out)
+}
+
+fn run_export_assets(
+    game_arg: &str,
+    pob_src: &str,
+    raw_json: &str,
+    out_dir: &str,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let summary = export_assets(&ExportAssetsConfig {
+        game: parse_game(game_arg)?,
+        pob_src: PathBuf::from(pob_src),
+        raw_json: PathBuf::from(raw_json),
+        out_dir: PathBuf::from(out_dir),
+    })?;
+    let val =
+        serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
+    write_json(&val, out)
+}
+
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
+        [cmd, path] if cmd == "inspect-assets" => inspect_assets(Path::new(path), out),
         [cmd, data, runes] if cmd == "merge-runes" => {
             merge_runes(Path::new(data), Path::new(runes))
         }
@@ -223,10 +243,15 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             let count = merge_uniques(Path::new(data), Path::new(dir))?;
             write_json(&json!({ "unique_count": count }), out)
         }
+        [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
+            run_export_assets(game, pob_src, raw_json, out_dir, out)
+        }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
-                  <game-data.json> | inspect-constants <constants.json> | merge-runes \
-                  <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> <uniques-dir>"
+                  <game-data.json> | inspect-constants <constants.json> | inspect-assets \
+                  <manifest.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-uniques \
+                  <game-data.json> <uniques-dir> | export-assets <poe1|poe2> <pob-src> \
+                  <raw-assets.json> <out-assets-dir>"
                 .to_owned(),
         ),
     }

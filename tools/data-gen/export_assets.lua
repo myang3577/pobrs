@@ -1,0 +1,201 @@
+-- Exports intermediate visual asset metadata JSON from upstream PoB 1 or PoB 2 Lua tables.
+-- Run inside the pobrs-lua-parity Docker image (see export_assets.sh):
+--   POB_GAME=poe1 TREE_VERSION=3_30 POB_COMMIT=<sha> POB_SRC=/pob/src \
+--     ASSETS_RAW_OUT=/out/raw-assets.json luajit /tools/export_assets.lua
+
+local game = assert(os.getenv("POB_GAME"), "POB_GAME must be set to poe1 or poe2")
+local tree_version = assert(os.getenv("TREE_VERSION"), "TREE_VERSION must be set")
+local upstream_commit = assert(os.getenv("POB_COMMIT"), "POB_COMMIT must be set")
+local pob_src = assert(os.getenv("POB_SRC"), "POB_SRC must be set")
+local out_path = assert(os.getenv("ASSETS_RAW_OUT"), "ASSETS_RAW_OUT must be set")
+assert(game == "poe1" or game == "poe2", "POB_GAME must be poe1 or poe2")
+
+local ESCAPES = {
+	["\\"] = "\\\\",
+	['"'] = '\\"',
+	["\b"] = "\\b",
+	["\f"] = "\\f",
+	["\n"] = "\\n",
+	["\r"] = "\\r",
+	["\t"] = "\\t",
+}
+
+local function str(val)
+	local escaped = val:gsub('[%c\\"]', function(ch)
+		return ESCAPES[ch] or string.format("\\u%04x", ch:byte())
+	end)
+	return '"' .. escaped .. '"'
+end
+
+local function int(val)
+	return string.format("%d", math.floor(val + 0.5))
+end
+
+local function coord(val)
+	return string.format("%.17g", val)
+end
+
+local function sorted_keys(tbl)
+	local keys = {}
+	for k in pairs(tbl or {}) do
+		if type(k) == "string" then
+			keys[#keys + 1] = k
+		end
+	end
+	table.sort(keys)
+	return keys
+end
+
+local function sorted_int_keys(tbl)
+	local keys = {}
+	for k in pairs(tbl or {}) do
+		if type(k) == "number" then
+			keys[#keys + 1] = k
+		end
+	end
+	table.sort(keys)
+	return keys
+end
+
+local function scalar_num(val)
+	if type(val) == "table" then
+		return val[#val]
+	end
+	return val
+end
+
+local function encode_poe1_sheet(sheet)
+	local resolved = sheet.filename and sheet or sheet[0.3835] or sheet[1] or sheet[#sheet]
+	local parts = {}
+	for _, name in ipairs(sorted_keys(resolved.coords)) do
+		local c = resolved.coords[name]
+		parts[#parts + 1] = string.format(
+			'%s:{"x":%s,"y":%s,"w":%s,"h":%s}',
+			str(name),
+			int(scalar_num(c.x)),
+			int(scalar_num(c.y)),
+			int(scalar_num(c.w)),
+			int(scalar_num(c.h))
+		)
+	end
+	return string.format(
+		'{"filename":%s,"w":%s,"h":%s,"coords":{%s}}',
+		str(resolved.filename or ""),
+		int(resolved.w or 0),
+		int(resolved.h or 0),
+		table.concat(parts, ",")
+	)
+end
+
+local function encode_poe1_extra_images(extra)
+	local items = {}
+	for _, k in ipairs(sorted_int_keys(extra)) do
+		local entry = extra[k]
+		if type(entry) == "table" and type(entry.image) == "string" and entry.image ~= "" then
+			items[#items + 1] = string.format(
+				'{"x":%s,"y":%s,"image":%s}',
+				coord(entry.x or 0),
+				coord(entry.y or 0),
+				str(entry.image)
+			)
+		end
+	end
+	return "[" .. table.concat(items, ",") .. "]"
+end
+
+local function encode_poe1_legion(legion)
+	local categories = {}
+	for _, cat in ipairs(sorted_keys(legion)) do
+		local entries = legion[cat]
+		local list = {}
+		if cat == "treeAssets" then
+			for _, sheet in ipairs(entries or {}) do
+				list[#list + 1] = encode_poe1_sheet(sheet)
+			end
+		elseif type(entries) == "table" and #entries > 0 then
+			list[#list + 1] = encode_poe1_sheet(entries[#entries])
+		end
+		categories[#categories + 1] = str(cat) .. ":[" .. table.concat(list, ",") .. "]"
+	end
+	return "{" .. table.concat(categories, ",") .. "}"
+end
+
+local function encode_dds_coords_map(dds_coords)
+	local file_parts = {}
+	for _, file_name in ipairs(sorted_keys(dds_coords)) do
+		local entries = dds_coords[file_name]
+		local entry_parts = {}
+		for _, name in ipairs(sorted_keys(entries)) do
+			local pos = entries[name]
+			if type(pos) == "number" then
+				entry_parts[#entry_parts + 1] = string.format('%s:{"slice":%s}', str(name), int(pos))
+			elseif type(pos) == "table" and pos[5] ~= nil then
+				entry_parts[#entry_parts + 1] = string.format(
+					'%s:{"slice":%s,"rect":[%s,%s,%s,%s]}',
+					str(name),
+					int(pos[5]),
+					int(pos[1] or 0),
+					int(pos[2] or 0),
+					int(pos[3] or 0),
+					int(pos[4] or 0)
+				)
+			end
+		end
+		file_parts[#file_parts + 1] = str(file_name) .. ":{" .. table.concat(entry_parts, ",") .. "}"
+	end
+	return "{" .. table.concat(file_parts, ",") .. "}"
+end
+
+local function encode_poe2_tree_assets(assets)
+	local parts = {}
+	for _, key in ipairs(sorted_keys(assets)) do
+		local val = assets[key]
+		local file_name = type(val) == "table" and val[1] or val
+		if type(file_name) == "string" and file_name ~= "" then
+			parts[#parts + 1] = str(key) .. ":" .. str(file_name)
+		end
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function load_optional(path)
+	local handle = io.open(path, "r")
+	if not handle then
+		return nil
+	end
+	handle:close()
+	return dofile(path)
+end
+
+local file = assert(io.open(out_path, "w"))
+file:write(
+	string.format(
+		'{"game":%s,"tree_version":%s,"upstream_commit":%s',
+		str(game),
+		str(tree_version),
+		str(upstream_commit)
+	)
+)
+
+if game == "poe1" then
+	local sprites_data = dofile(pob_src .. "/TreeData/" .. tree_version .. "/sprites.lua")
+	local legion_data = load_optional(pob_src .. "/TreeData/legion/tree-legion.lua") or {}
+	local sprite_parts = {}
+	for _, cat in ipairs(sorted_keys(sprites_data.sprites)) do
+		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sprites_data.sprites[cat])
+	end
+	file:write(',"sprites":{', table.concat(sprite_parts, ","), "}")
+	file:write(',"extra_images":', encode_poe1_extra_images(sprites_data.extraImages))
+	file:write(',"legion_sprites":', encode_poe1_legion(legion_data))
+else
+	local tree_data = dofile(pob_src .. "/TreeData/" .. tree_version .. "/tree.lua")
+	local skill_assets = load_optional(pob_src .. "/Data/Skills/SkillAssets.lua") or {}
+	local ui_assets = load_optional(pob_src .. "/Data/Assets.lua") or {}
+	file:write(',"tree_dds_coords":', encode_dds_coords_map(tree_data.ddsCoords))
+	file:write(',"tree_assets":', encode_poe2_tree_assets(tree_data.assets))
+	file:write(',"skill_dds_coords":', encode_dds_coords_map(skill_assets.ddsCoords))
+	file:write(',"ui_dds_coords":', encode_dds_coords_map(ui_assets.ddsCoords))
+end
+
+file:write("}\n")
+file:close()
