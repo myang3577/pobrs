@@ -210,11 +210,28 @@ local function encode_options(node)
 	return ',"options":{' .. table.concat(parts, ",") .. "}"
 end
 
+-- Blight oil (PoE 1) or Distilled Emotion (PoE 2) anoint recipe names, in upstream order.
+local function encode_recipe(node)
+	if type(node.recipe) ~= "table" or #node.recipe == 0 then
+		return ""
+	end
+	local items = {}
+	for _, entry in ipairs(node.recipe) do
+		if type(entry) == "string" and entry ~= "" then
+			items[#items + 1] = entry
+		end
+	end
+	if #items == 0 then
+		return ""
+	end
+	return ',"recipe":' .. array(items, str)
+end
+
 local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -229,7 +246,8 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		num(node.grantedPassivePoints or 0),
 		array(mastery_effect_ids(node), num),
 		encode_multiple_choice(node),
-		encode_options(node)
+		encode_options(node),
+		encode_recipe(node)
 	)
 end
 

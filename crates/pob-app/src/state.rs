@@ -44,11 +44,12 @@ pub use items::{
     item_controls_meta_batch, item_craft_state,
 };
 pub use jewels::is_jewel_text;
-use passive::NodePowerCache;
 pub use passive::{
-    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat,
-    node_power_workers,
+    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, NodePowerBatch,
+    NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat, anoint_ranking_workers,
+    node_power_workers, rank_anoints,
 };
+use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{SetKind, set_display_title};
 
 use crate::evaluate::active_spec;
@@ -108,6 +109,7 @@ pub struct AppState {
     /// an older revision is stale.
     revision: u64,
     node_power_cache: NodePowerCache,
+    anoint_ranking_cache: AnointRankingCache,
     support_ranking_cache: SupportRankingCache,
 }
 
@@ -188,6 +190,7 @@ impl AppState {
             build_generation: 0,
             revision: 0,
             node_power_cache: NodePowerCache::new(),
+            anoint_ranking_cache: AnointRankingCache::new(),
             support_ranking_cache: SupportRankingCache::new(),
         }
     }
@@ -353,6 +356,7 @@ impl AppState {
     fn invalidate_eval_caches(&mut self) {
         self.revision = self.revision.wrapping_add(1);
         self.node_power_cache.clear();
+        self.anoint_ranking_cache.clear();
         self.support_ranking_cache.clear();
     }
 

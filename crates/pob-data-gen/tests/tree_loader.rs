@@ -32,7 +32,8 @@ const FIXTURE: &str = r#"{
      "out_edges": [2], "in_edges": [], "stats": ["Does a thing"], "grant_passive_points": 0},
     {"id": 10, "name": "Island", "kind": "notable", "ascendancy_name": null,
      "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 1,
-     "out_edges": [11], "in_edges": [], "stats": [], "grant_passive_points": 1},
+     "out_edges": [11], "in_edges": [], "stats": [], "grant_passive_points": 1,
+     "recipe": ["AmberOil", "VerdantOil", "AzureOil"]},
     {"id": 11, "name": "Socket", "kind": "jewel_socket", "ascendancy_name": null,
      "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 3,
      "out_edges": [], "in_edges": [10], "stats": [], "grant_passive_points": 0}
@@ -80,6 +81,33 @@ fn multiple_choice_option_defaults_to_false_and_round_trips() {
     };
     assert_eq!(json[1]["multiple_choice_option"], true);
     assert!(json[2].get("multiple_choice_option").is_none());
+}
+
+#[test]
+fn recipe_defaults_to_empty_and_round_trips() -> Result<(), String> {
+    let tree = load(FIXTURE)?;
+    assert_eq!(
+        tree.node(10).map(|node| node.recipe.as_slice()),
+        Some(
+            &[
+                "AmberOil".to_owned(),
+                "VerdantOil".to_owned(),
+                "AzureOil".to_owned(),
+            ][..]
+        )
+    );
+    assert_eq!(
+        tree.node(3).map(|node| node.recipe.as_slice()),
+        Some(&[][..])
+    );
+
+    let json = serde_json::to_value(&tree.nodes).map_err(|err| err.to_string())?;
+    assert_eq!(
+        json[3]["recipe"],
+        serde_json::json!(["AmberOil", "VerdantOil", "AzureOil"])
+    );
+    assert!(json[2].get("recipe").is_none());
+    Ok(())
 }
 
 #[test]
