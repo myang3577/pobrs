@@ -79,6 +79,15 @@ fn group_count_zero_contributes_zero_full_dps() -> TestResult {
 }
 
 #[test]
+fn gem_count_zero_contributes_zero_full_dps() -> TestResult {
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" slot=\"\">\
+                 <Gem nameSpec=\"LightningDot\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"0\"/>\
+                 </Skill>";
+    assert_eq!(full_dps(group, &[], &[])?, 0.0);
+    Ok(())
+}
+
+#[test]
 fn full_dps_rounds_cached_and_runtime_more_multipliers_separately() -> TestResult {
     let (bundle, consts) = dot_bundle()?;
     let group = dot_group("", 1);

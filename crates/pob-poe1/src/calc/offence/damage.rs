@@ -1,6 +1,6 @@
 //! Hit damage of the main skill (`calcDamage` and the hit loop of `CalcOffence.lua`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType};
 
 use super::conversion::{ConversionTable, apply_damage_conversions};
 use super::crit::{self, Crit};
@@ -33,6 +33,7 @@ pub(super) fn prepare_hit(
     if skill.is_projectile() {
         skill_misc::calc_projectile(env, skill, db, cfg, out);
         tornado_shot_overlap(skill, db, cfg, out);
+        eye_of_winter_ramp(skill, db, cfg, out);
     }
     skill_misc::apply_pacts(env, skill, db, cfg, out);
     // Skill modifiers (e.g. Arc `PerStat("ChainRemaining")`) read chain stats before hit damage.
@@ -75,6 +76,31 @@ fn concoction_life_flask_damage(
                 Mod::number(stat, ModType::Base, added).with_source("Life Flask charges consumed"),
             );
         }
+    }
+}
+
+fn eye_of_winter_ramp(
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) {
+    if !matches!(
+        skill.skill.id.as_str(),
+        "EyeOfWinter" | "EyeOfWinterAltX" | "EyeOfWinterAltY"
+    ) {
+        return;
+    }
+    let ramp = db.sum(ModType::Base, &["EyeOfWinterRamp"], cfg);
+    if ramp != 0.0 {
+        let max_dist = 60.0 * out.stat("ProjectileSpeedMod");
+        db.add_mod(
+            Mod::number("Damage", ModType::More, ramp)
+                .with_source(&format!("Skill:{}", skill.skill.id))
+                .with_tag(ModTag::DistanceRamp {
+                    ramp: vec![(0.0, 0.0), (max_dist, 1.0)],
+                }),
+        );
     }
 }
 

@@ -260,3 +260,37 @@ fn concoction_adds_life_flask_chaos_damage_only_on_part_two_with_flask() -> Test
     assert!(part2.stat("PoisonDPS") > part1.stat("PoisonDPS"));
     Ok(())
 }
+
+#[test]
+fn concoction_excludes_hybrid_flask_life_recovery() -> TestResult {
+    let (mut bundle, consts) = concoction_bundle()?;
+    let mut hybrid = crate::base_json("Hallowed Hybrid Flask", "Flask", &json!(null), &json!(null));
+    hybrid["flask"] = json!({
+        "life": 1740.0,
+        "mana": 480.0,
+        "duration": 5.0,
+        "charges_used": 20.0,
+        "charges_max": 40.0,
+        "buff": []
+    });
+    bundle.bases.push(serde_json::from_value(hybrid)?);
+    let hybrid_gear = [crate::Gear {
+        slot: "Flask 1",
+        text: "Rarity: NORMAL\nHallowed Hybrid Flask\nQuality: 20\nImplicits: 0\n".to_owned(),
+    }];
+    let groups = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                  <Gem nameSpec=\"PoisonousConcoctionAltX\" skillId=\"PoisonousConcoctionAltX\" \
+                  level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" skillPart=\"2\"/>\
+                  </Skill>";
+    let doc = build_xml(&Spec {
+        gear: &hybrid_gear,
+        groups,
+        config: &[r#"<Input name="enemyChaosResist" number="0"/>"#],
+        ..Spec::default()
+    })?;
+    let out = calculate_build_with_constants(&doc, &tree(&[START_NODE])?, &bundle, Some(&consts))?;
+    assert_close(out.stat("ChaosMinBase"), 100.0);
+    assert_close(out.stat("ChaosMaxBase"), 200.0);
+    assert_eq!(out.stat("LifeFlaskRecovery"), 0.0);
+    Ok(())
+}

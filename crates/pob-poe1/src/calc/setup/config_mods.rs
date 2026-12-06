@@ -34,6 +34,10 @@ pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Confi
             config.text("warcryMode") == Some("MAX"),
             "Condition:WarcryMaxHit",
         ),
+        (
+            config.flag_or("targetBrandedEnemy", true),
+            "Condition:TargetingBrandedEnemy",
+        ),
     ] {
         if enabled {
             db.add_mod(Mod::flag(flag).with_source("Config"));

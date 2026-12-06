@@ -1,11 +1,17 @@
-//! Skill timing and area: `Repeats`, `Cooldown`, `StoredUses`, `Duration`, `DurationMod`,
-//! `AreaOfEffectMod`, `AreaOfEffectRadius`, and `AreaOfEffectRadiusMetres`.
+//! Skill timing, area, totems, and triggers: `Repeats`, `Cooldown`, `StoredUses`, `Duration`,
+//! `DurationMod`, `AreaOfEffect*`, `Totem*`, and `SkillTriggerRate`.
+
+mod area;
+pub(super) mod totems;
+mod triggers;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
+use self::area::{area_mod, calc_radius};
+pub(super) use self::triggers::trigger_rate;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
-use crate::calc::buffs::gems::GemEffect;
+use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -39,24 +45,6 @@ pub(super) fn dps_multiplier(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &Eva
     let base = skill_data_num(db, cfg, "dpsMultiplier").unwrap_or(1.0);
     let stages = hit_time_override(skill, db, cfg).map_or(1.0, |over| over.stages);
     base * stages * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
-}
-
-/// `calcAreaMod`: the area modifier in whole percent steps.
-fn area_mod(inc: f64, more: f64) -> f64 {
-    let base = (inc * 100.0).round();
-    let finished = (more.max(0.0) * 100.0).round();
-    let percent = base * finished / 100.0;
-    let percent = if percent >= 0.0 {
-        percent.floor()
-    } else {
-        percent.ceil()
-    };
-    percent.max(0.0) / 100.0
-}
-
-fn calc_radius(base_radius: f64, area_mod: f64, radius_mod: f64) -> f64 {
-    let radius_pct = ((100.0 * area_mod.sqrt()).floor() * radius_mod).floor();
-    (base_radius * radius_pct / 100.0).floor()
 }
 
 fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
@@ -98,27 +86,6 @@ fn calc_duration(
         "Duration",
         (dur * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE,
     );
-}
-
-fn calc_area(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let radius_base = skill_data_num(db, cfg, "radius");
-    // Aura mines need the area modifier for their aura radius (`CalcOffence.lua:1191`).
-    let aura_mine = skill.has_type("RemoteMined") && skill.has_type("Aura");
-    if !(skill.has_type("Area") || radius_base.is_some() || aura_mine) {
-        return;
-    }
-    let inc = 1.0 + db.sum(ModType::Inc, &["AreaOfEffect", "AreaOfEffectPrimary"], cfg) / 100.0;
-    let more = db.more(&["AreaOfEffect", "AreaOfEffectPrimary"], cfg);
-    let aoe_mod = area_mod(inc, more);
-    out.set("AreaOfEffectMod", aoe_mod);
-    if let Some(radius) = radius_base {
-        let extra = skill_data_num(db, cfg, "radiusExtra").unwrap_or(0.0);
-        let total_base = radius + extra + db.sum(ModType::Base, &["AreaOfEffect"], cfg);
-        let radius_mod = modifier(db, cfg, &["AreaOfEffectRadius"]);
-        let final_radius = calc_radius(total_base, aoe_mod, radius_mod);
-        out.set("AreaOfEffectRadius", final_radius);
-        out.set("AreaOfEffectRadiusMetres", final_radius / 10.0);
-    }
 }
 
 pub(super) fn raw_cooldown(
@@ -164,105 +131,9 @@ pub(super) fn calc_cooldown(
     Some(value)
 }
 
-/// Skills that trigger themselves and have no other trigger source (`calcs.triggers` handlers
-/// for "automation" and "tempest shield", `globalTrigger`).
-const SELF_TRIGGERED: [&str; 2] = ["Automation", "Tempest Shield"];
-
-/// The Automation skill itself skips the effective source rate, so it is never triggered
-/// (`CalcTriggers.lua:1260-1262,887-893`).
-const NEVER_TRIGGERED: &str = "Automation";
-
 /// Rounds a duration up to the next server tick.
 pub(super) fn tick_round(seconds: f64) -> f64 {
     (seconds * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
-}
-
-/// Trigger keys of a skill that has no other trigger source (`defaultTriggerHandler` with
-/// `source` as the skill itself). Self-triggered skills and the Automation support are handled.
-/// Triggers that need the rate of another skill are not calculated.
-///
-/// Returns the trigger rate when it replaces the speed of the skill (`CalcTriggers.lua:895-898`).
-pub(super) fn trigger_rate(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    cooldown: Option<f64>,
-    out: &mut Poe1CalcOutput,
-) -> Option<f64> {
-    if let Some(support) = skill.trigger_support() {
-        return (support.skill.name == "Automation")
-            .then(|| automation_trigger(env, skill, support, db, cfg, out))
-            .flatten();
-    }
-    let cooldown = cooldown.filter(|c| c.is_finite() && *c > 0.0)?;
-    if !SELF_TRIGGERED.contains(&skill.skill.name.as_str()) {
-        return None;
-    }
-    let cap = 1.0 / cooldown;
-    out.set("TriggerTime", cooldown);
-    out.set("TriggerRateCap", cap);
-    // Without a source skill, the effective source rate is the cap (`CalcTriggers.lua:716-722`).
-    let rate = if skill.skill.name == NEVER_TRIGGERED {
-        0.0
-    } else {
-        cap
-    };
-    out.set("EffectiveSourceRate", cap);
-    out.set("SkillTriggerRate", rate);
-    out.set("Speed", rate);
-    if rate > 0.0 {
-        out.set("Time", 1.0 / rate);
-    }
-    Some(rate)
-}
-
-/// The Automation support triggers the skill every cooldown of the trigger or of the skill,
-/// whichever is longer (`globalTrigger`). The cooldown of the trigger is the one of the
-/// Automation skill.
-fn automation_trigger(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    support: &GemEffect<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) -> Option<f64> {
-    let trigger = GemEffect {
-        skill: env.data.skill_by_id("Automation")?,
-        ..support.clone()
-    };
-    let trigger_cd = trigger.level_def()?.cooldown.unwrap_or(0.0);
-    let recovery = modifier(db, cfg, &["CooldownRecovery"]);
-    if recovery <= 0.0 {
-        return None;
-    }
-    let overridden = db
-        .override_val(&["CooldownRecovery"], cfg)
-        .and_then(|v| v.as_number());
-    let action = if let Some(value) = overridden {
-        tick_round(value)
-    } else {
-        let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
-        let own = skill.level.and_then(|l| l.cooldown).unwrap_or(0.0);
-        tick_round(trigger_cd / recovery).max(tick_round((own + added) / recovery))
-    };
-    if action <= 0.0 {
-        return None;
-    }
-    let rate = 1.0 / action;
-    for key in [
-        "TriggerRateCap",
-        "EffectiveSourceRate",
-        "SkillTriggerRate",
-        "Speed",
-    ] {
-        out.set(key, rate);
-    }
-    for key in ["TriggerTime", "Time"] {
-        out.set(key, action);
-    }
-    Some(rate)
 }
 
 fn repeat_damage_mod(src: &Mod, name: &str, value: f64) -> Mod {
@@ -426,7 +297,7 @@ pub(super) fn calculate(
         db.add_mod(Mod::number("DPS", ModType::More, (hits - 1.0) * 100.0));
         out.set("SkillDPSMultiplier", hits);
     }
-    calc_area(skill, db, cfg, out);
+    area::calculate(skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
     }
@@ -531,6 +402,56 @@ pub(super) fn mine_time(
         out.set("MineAuraRadiusMetre", aura / 10.0);
     }
     Some(laying_time / throw_count)
+}
+
+/// Frozen Sweep hits once per available Frozen Legion cooldown use.
+pub(super) fn frozen_sweep_timing(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let parent_id = match skill.skill.id.as_str() {
+        "FrozenSweep" => "FrozenLegion",
+        "FrozenSweepAltX" => "FrozenLegionAltX",
+        _ => return,
+    };
+    let Some(set) = gems::active_skill_set(env.doc) else {
+        return;
+    };
+    let use_second = gems::use_second_weapon_set(env.doc);
+    let Some((parent, _)) = set
+        .groups
+        .iter()
+        .filter(|group| {
+            gems::slot_in_active_set(group.slot.as_deref(), use_second)
+                && group.slot.as_deref().map(gems::effective_slot) == cfg.slot_name
+        })
+        .flat_map(|group| MainSkill::resolve_group_all(env, group))
+        .find(|(candidate, _)| candidate.skill.id == parent_id)
+    else {
+        return;
+    };
+    let parent_db = parent.mod_db(env);
+    let parent_cfg = parent.config();
+    if parent_db.flag(&["DisableSkill"], &parent_cfg)
+        && !parent_db.flag(&["EnableSkill"], &parent_cfg)
+    {
+        return;
+    }
+    let Some(cooldown) = raw_cooldown(&parent, &parent_db, &parent_cfg) else {
+        return;
+    };
+    let hit_time = tick_round(cooldown);
+    out.set("Cooldown", hit_time);
+    out.set("HitTime", hit_time);
+    out.set("HitSpeed", 1.0 / hit_time);
+    if cfg.skill_part == Some(2) {
+        out.set(
+            "AverageBurstHits",
+            super::skill_misc::stored_cooldown_uses(&parent, &parent_db, &parent_cfg),
+        );
+    }
 }
 
 #[cfg(test)]

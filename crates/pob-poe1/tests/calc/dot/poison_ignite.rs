@@ -370,3 +370,79 @@ fn ignite_dot_multi_weights_hit_and_crit_ignite_chances() -> TestResult {
     assert!((no_ignite_dmg.stat("IgniteDotMulti") - 1.0).abs() < 1e-6);
     Ok(())
 }
+
+#[test]
+fn poison_emits_source_ranges_dot_multi_and_flask_mana_on_kill() -> TestResult {
+    let mut bundle = data()?;
+    let consts = constants()?;
+    let mut silver = crate::base_json("Silver Flask", "Flask", &json!(null), &json!(null));
+    silver["flask"] = json!({
+        "life": 0.0,
+        "mana": 0.0,
+        "duration": 5.0,
+        "charges_used": 40.0,
+        "charges_max": 60.0,
+        "buff": []
+    });
+    bundle.bases.push(serde_json::from_value(silver)?);
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "ChaosKnife",
+            "spell_min_phys",
+            [200.0, 200.0],
+            "PhysicalMin",
+        ),
+    )?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "ChaosKnife")
+        .ok_or("missing ChaosKnife")?;
+    skill.base_mods = serde_json::from_value(json!([
+        {"name": "PhysicalMax", "mod_type": "BASE", "value": 300.0, "flags": 0, "keyword_flags": 0, "tags": []},
+        {"name": "ChaosMin", "mod_type": "BASE", "value": 50.0, "flags": 0, "keyword_flags": 0, "tags": []},
+        {"name": "ChaosMax", "mod_type": "BASE", "value": 100.0, "flags": 0, "keyword_flags": 0, "tags": []}
+    ]))?;
+    let node = Node(
+        2,
+        "PoisonFlask",
+        "notable",
+        &[
+            "+600 to maximum Mana",
+            "50% chance to Poison on Hit",
+            "+40% to Chaos Damage over Time Multiplier",
+        ],
+    );
+    let flask_gear = [Gear {
+        slot: "Flask 1",
+        text: "Rarity: UNIQUE\nCinderswallow Urn\nSilver Flask\nImplicits: 0\n\
+               Recover 3% of Mana when you Kill an Enemy during Effect\n"
+            .to_owned(),
+    }];
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                 <Gem nameSpec=\"ChaosKnife\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                 </Skill>";
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &flask_gear,
+            nodes: &[2],
+            groups: group,
+            config: &[r#"<Input name="enemyChaosResist" number="0"/>"#],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    assert_eq!(out.stat("PoisonPhysicalMin"), 200.0);
+    assert_eq!(out.stat("PoisonPhysicalMax"), 300.0);
+    assert_eq!(out.stat("PoisonChaosMin"), 50.0);
+    assert_eq!(out.stat("PoisonChaosMax"), 100.0);
+    assert!((out.stat("PoisonDotMulti") - 1.4).abs() < 1e-6);
+    assert!((out.stat("CritPoisonDotMulti") - 1.9).abs() < 1e-6);
+    // Upstream `PercentStat` rounds up with `ceil`.
+    let expected_mana_on_kill = (out.stat("Mana") * 0.03).ceil();
+    assert_eq!(out.stat("ManaOnKill"), expected_mana_on_kill);
+    Ok(())
+}

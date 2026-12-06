@@ -179,7 +179,7 @@ fn collect_flask(
     let quality = f64::from(parsed.quality.unwrap_or(0));
     let mods = gear::item_mods_for(&parsed, &source);
     if let Some(flask) = flask_def
-        && flask.life > 0.0
+        && kind == FlaskKind::Life
     {
         record_life_flask_stats(db, flask, quality, &mods);
     }

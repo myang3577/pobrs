@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::ehp_keys::{self, HitRecord, taken_flat_for, taken_mult_for};
 use super::max_hit::max_hit_for_type;
-use super::pool_drain::number_of_hits_to_die;
+use super::pool_drain::{EhpFactors, GainWhenHit, ehp_mitigation_factors, number_of_hits_to_die};
 use super::pools::{
     DAMAGE_TYPES, HitTypeInfo, PoolSpec, armour_reduction_f, build_pools, build_shift_table,
     enemy_damage_mult,
@@ -296,50 +296,17 @@ fn compute_incoming_hits(
     (total_enemy_in, taken_hits, info)
 }
 
-fn ehp_mitigation_factors(
-    cat: &str,
-    cannot_be_blocked: bool,
-    out: &Poe1CalcOutput,
-) -> (f64, f64, f64) {
-    let block_chance = if cannot_be_blocked {
-        0.0
-    } else {
-        match cat {
-            "Melee" | "Untyped" => out.stat("EffectiveBlockChance") / 100.0,
-            "Average" => out.stat("EffectiveAverageBlockChance") / 100.0,
-            _ => out.stat(&format!("Effective{cat}BlockChance")) / 100.0,
-        }
-    };
-    let block_effect = 1.0 - block_chance * (out.stat("BlockEffect") / 100.0);
-    let mut suppress_chance = match cat {
-        "Spell" | "SpellProjectile" | "Average" => {
-            out.stat("EffectiveSpellSuppressionChance") / 100.0
-        }
-        _ => 0.0,
-    };
-    let suppression_effect = if suppress_chance < 1.0 {
-        if cat == "Average" {
-            suppress_chance /= 2.0;
-        }
-        1.0 - suppress_chance * (out.stat("SpellSuppressionEffect") / 100.0)
-    } else {
-        1.0
-    };
-    let extra_avoid = match cat {
-        "Projectile" | "SpellProjectile" => out.stat("AvoidProjectilesChance"),
-        "Average" => out.stat("AvoidProjectilesChance") / 2.0,
-        _ => 0.0,
-    };
-    (block_effect, suppression_effect, extra_avoid)
-}
-
 fn apply_ehp_avoidance(
     env: &Env<'_>,
     out: &Poe1CalcOutput,
     taken_hits: [f64; 5],
-    factors: (f64, f64, f64),
+    factors: &EhpFactors,
 ) -> ([f64; 5], f64) {
-    let (block_effect, suppression_effect, extra_avoid) = factors;
+    let (block_effect, suppression_effect, extra_avoid) = (
+        factors.block_effect,
+        factors.suppression_effect,
+        factors.extra_avoid,
+    );
     let specific_avoid = DAMAGE_TYPES
         .iter()
         .any(|k| out.stat(&format!("Avoid{k}DamageChance")) > 0.0);
@@ -402,13 +369,15 @@ fn compute_ehp(
     }
     let track_recoup = out.stat("anyRecoup") > 0.0;
     let track_loss = spec.prevented_total > 0.0;
-    let num_damaging = number_of_hits_to_die(taken_hits, spec, track_loss).num_hits;
+    let num_damaging =
+        number_of_hits_to_die(taken_hits, spec, track_loss, GainWhenHit::default()).num_hits;
     let cannot_be_blocked = env.enemy_db.flag(&["CannotBeBlocked"], &cfg());
     let factors = ehp_mitigation_factors(cat, cannot_be_blocked, out);
-    let (mitigated, dmg_chance) = apply_ehp_avoidance(env, out, taken_hits, factors);
-    let limit_mit = track_recoup || track_loss;
+    let gain = GainWhenHit::from_env(env, out, cat, &factors, num_damaging);
+    let (mitigated, dmg_chance) = apply_ehp_avoidance(env, out, taken_hits, &factors);
+    let limit_mit = track_recoup || track_loss || gain.active;
     let mit_drain = ((dmg_chance - 100.0).abs() > f64::EPSILON || limit_mit)
-        .then(|| number_of_hits_to_die(mitigated, spec, limit_mit));
+        .then(|| number_of_hits_to_die(mitigated, spec, limit_mit, gain));
     let num_mitigated = mit_drain.as_ref().map_or(num_damaging, |d| d.num_hits);
     record_mitigated_drain(mit_drain.as_ref(), track_recoup, track_loss, out);
     let total_hits = if cfg_not_hit >= 100.0 {
