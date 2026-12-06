@@ -161,7 +161,7 @@ fn craft_cluster_jewel_sockets_expands_subgraph_grants_stats_and_undoes() -> Tes
             "AfflictionJewelSmallPassivesEffect2".to_owned(),
             "AfflictionJewelSmallPassivesGrantLife3".to_owned(),
         ],
-        sockets: 2,
+        sockets: Some(2),
         item_level: Some(84),
         name: Some("Bramble Glimmer".to_owned()),
         equip_socket_node_id: Some(2491),
@@ -244,7 +244,7 @@ fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult
         skill_id: "affliction_physical_damage".to_owned(),
         notables: Vec::new(),
         extra_affix_ids: Vec::new(),
-        sockets: 2,
+        sockets: Some(2),
         item_level: None,
         name: None,
         equip_socket_node_id: None,
@@ -263,7 +263,7 @@ fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult
         base_name: "Small Cluster Jewel".to_owned(),
         passive_count: 2,
         skill_id: "affliction_maximum_life".to_owned(),
-        sockets: 1,
+        sockets: Some(1),
         ..base_spec.clone()
     };
     assert!(matches!(
@@ -272,11 +272,73 @@ fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult
     ));
 
     // Unrollable notable on Large Physical cluster.
-    let mut bad_notable = base_spec;
+    let mut bad_notable = base_spec.clone();
     bad_notable.notables = vec!["Fettle".to_owned()];
     assert!(matches!(
         state.craft_cluster_jewel(&bad_notable),
         Err(AppError::InvalidInput(_))
     ));
+
+    // Notable affix ID passed via extra_affix_ids is rejected to prevent bypassing max_notables.
+    let mut notable_in_extra = base_spec.clone();
+    notable_in_extra.extra_affix_ids = vec!["AfflictionNotableGrimOath".to_owned()];
+    assert!(matches!(
+        state.craft_cluster_jewel(&notable_in_extra),
+        Err(AppError::InvalidInput(_))
+    ));
+
+    // Affix required level exceeding item_level is rejected for both notables and extra affixes.
+    let mut low_ilvl_notable = base_spec.clone();
+    low_ilvl_notable.item_level = Some(60);
+    low_ilvl_notable.notables = vec!["Grim Oath".to_owned()];
+    assert!(matches!(
+        state.craft_cluster_jewel(&low_ilvl_notable),
+        Err(AppError::InvalidInput(_))
+    ));
+
+    let mut low_ilvl_extra = base_spec;
+    low_ilvl_extra.item_level = Some(75);
+    low_ilvl_extra.extra_affix_ids = vec!["AfflictionJewelSmallPassivesGrantLife3".to_owned()];
+    assert!(matches!(
+        state.craft_cluster_jewel(&low_ilvl_extra),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn craft_cluster_jewel_defaults_sockets_to_canonical_max_sockets() -> TestResult {
+    let mut state = state_with_cluster_tree()?;
+    let small_spec: ClusterJewelCraftSpec = serde_json::from_value(json!({
+        "base_name": "Small Cluster Jewel",
+        "passive_count": 3,
+        "skill_id": "affliction_maximum_life"
+    }))?;
+    let medium_spec: ClusterJewelCraftSpec = serde_json::from_value(json!({
+        "base_name": "Medium Cluster Jewel",
+        "passive_count": 5,
+        "skill_id": "affliction_area_damage"
+    }))?;
+    let large_spec: ClusterJewelCraftSpec = serde_json::from_value(json!({
+        "base_name": "Large Cluster Jewel",
+        "passive_count": 8,
+        "skill_id": "affliction_physical_damage"
+    }))?;
+
+    let small_id = state.craft_cluster_jewel(&small_spec)?;
+    let medium_id = state.craft_cluster_jewel(&medium_spec)?;
+    let large_id = state.craft_cluster_jewel(&large_spec)?;
+
+    let doc = state.active_build().ok_or("missing build")?;
+    let text_of = |id: u32| -> Result<&str, &'static str> {
+        doc.items
+            .iter()
+            .find(|item| item.id == id)
+            .map(|item| item.text.as_str())
+            .ok_or("missing crafted cluster")
+    };
+    assert!(!text_of(small_id)?.contains("Jewel Socket"));
+    assert!(text_of(medium_id)?.contains("{enchant}1 Added Passive Skill is a Jewel Socket"));
+    assert!(text_of(large_id)?.contains("{enchant}2 Added Passive Skills are Jewel Sockets"));
     Ok(())
 }

@@ -32,6 +32,11 @@ local CLUSTER_LIMITS = {
 	Large = { max_notables = 3, max_sockets = 2 },
 }
 
+local RADIUS_NODE_PREFIXES = {
+	[1] = "Small Passive Skills in Radius also grant ",
+	[2] = "Notable Passive Skills in Radius also grant ",
+}
+
 local function sorted_string_keys(tbl, predicate)
 	local keys = {}
 	for key, value in pairs(tbl or {}) do
@@ -56,12 +61,36 @@ local function has_positive_weight(vals)
 	return false
 end
 
-local function extract_lines(mod)
+local function is_elevated_affix(mod)
+	return type(mod.affix) == "string" and mod.affix:find("Elevated", 1, true) ~= nil
+end
+
+local function is_delve_affix(mod)
+	return mod.affix == "Subterranean" or mod.affix == "of the Underground"
+end
+
+-- Mirrors PoE 2 `Modules/Data.lua`: Time-Lost jewel radius mods store only the granted stat and
+-- rely on load-time prefixing by `nodeType`.
+local function jewel_radius_prefix(game, source, key, mod)
+	if game ~= "poe2" or source ~= "jewel" or type(key) ~= "string" then
+		return nil
+	end
+	if not key:find("JewelRadius", 1, true) and not key:find("AbyssModRadiusJewel", 1, true) then
+		return nil
+	end
+	return RADIUS_NODE_PREFIXES[mod.nodeType]
+end
+
+local function extract_lines(game, source, key, mod)
 	local lines = {}
 	for i = 1, #mod do
 		if type(mod[i]) == "string" then
 			lines[#lines + 1] = mod[i]
 		end
+	end
+	local prefix = jewel_radius_prefix(game, source, key, mod)
+	if prefix and #lines > 0 then
+		lines[1] = prefix .. lines[1]
 	end
 	return lines
 end
@@ -76,19 +105,23 @@ local function encode_obj(fields, str)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
-local function encode_affix(id, source, mod, codec, array)
+local function encode_affix(game, source, key, id, mod, codec, array)
 	local affix_type = AFFIX_TYPES[mod.type]
 	if not affix_type then
 		return nil
 	end
-	local lines = extract_lines(mod)
+	if game == "poe1" and (source == "jewel" or source == "abyss_jewel") and is_delve_affix(mod) then
+		return nil
+	end
+	local lines = extract_lines(game, source, key, mod)
 	if #lines == 0 then
 		return nil
 	end
 	local allowed_types = sorted_string_keys(mod.types, is_true)
 	local weight_keys = mod.weightKey or {}
 	local weight_vals = mod.weightVal or {}
-	if #allowed_types == 0 and not has_positive_weight(weight_vals) then
+	local keep_elevated = game == "poe1" and source == "explicit" and is_elevated_affix(mod) and #weight_keys > 0
+	if #allowed_types == 0 and not has_positive_weight(weight_vals) and not keep_elevated then
 		return nil
 	end
 	local mult_keys = mod.weightMultiplierKey or {}
@@ -120,7 +153,7 @@ local function export_affixes(game, src, codec, array)
 		if spec.keyed then
 			for _, key in ipairs(sorted_string_keys(tbl)) do
 				local id = seen_ids[key] and (spec.source .. ":" .. key) or key
-				local entry = encode_affix(id, spec.source, tbl[key], codec, array)
+				local entry = encode_affix(game, spec.source, key, id, tbl[key], codec, array)
 				if entry then
 					seen_ids[id] = true
 					encoded[#encoded + 1] = entry
@@ -129,7 +162,7 @@ local function export_affixes(game, src, codec, array)
 		else
 			for index, mod in ipairs(tbl) do
 				local id = spec.source .. "_" .. tostring(index)
-				local entry = encode_affix(id, spec.source, mod, codec, array)
+				local entry = encode_affix(game, spec.source, nil, id, mod, codec, array)
 				if entry then
 					seen_ids[id] = true
 					encoded[#encoded + 1] = entry

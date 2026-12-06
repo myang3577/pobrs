@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{
 use serde::{Deserialize, Serialize};
 
 use super::super::{new_raw_item, next_item_id};
-use super::affix_pool::{AffixGroupOption, affix_spawn_weight, group_affixes};
+use super::affix_pool::{AffixGroupOption, EffectiveItemTags, affix_spawn_weight, group_affixes};
 use super::{checked_text, invalid};
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::state::jewels::validate_socket_node;
@@ -82,9 +82,13 @@ pub struct ClusterJewelCraftSpec {
     /// Additional prefix/suffix affix IDs from `ModJewelCluster.lua`.
     #[serde(default)]
     pub extra_affix_ids: Vec<String>,
-    /// Number of added jewel sockets (`0` for Small, `0..=1` for Medium, `0..=2` for Large).
+    /// Number of added jewel sockets (`0` for Small, `1` for Medium, `2` for Large).
+    ///
+    /// When omitted (`None`), defaults to the base jewel's canonical fixed `max_sockets`, matching
+    /// upstream `PoB` (`ItemsTab:CraftClusterJewel`). Passing `Some(n)` overrides the socket count
+    /// up to `max_sockets`.
     #[serde(default)]
-    pub sockets: u8,
+    pub sockets: Option<u8>,
     /// Item level written to the item header (defaults to 84).
     #[serde(default)]
     pub item_level: Option<u16>,
@@ -153,7 +157,7 @@ fn rollable_cluster_affixes<'a>(
     jewel: &ClusterJewelDef,
     skill: &ClusterJewelSkillDef,
 ) -> Vec<(&'a ItemAffixDef, u32)> {
-    let tags = cluster_tags(jewel, skill);
+    let tags = EffectiveItemTags::from_tags(cluster_tags(jewel, skill));
     data.item_affixes
         .iter()
         .filter(|affix| {
@@ -218,16 +222,32 @@ fn resolve_extra_affixes<'a>(
                     "cluster affix '{affix_id}' is not rollable on this cluster jewel"
                 ))
             })?;
+        if matched
+            .lines
+            .first()
+            .is_some_and(|line| line.starts_with(NOTABLE_PREFIX))
+        {
+            return Err(invalid(format!(
+                "notable affix '{}' must be passed in notables, not extra_affix_ids",
+                matched.id
+            )));
+        }
         chosen.push(matched);
     }
     Ok(chosen)
 }
 
-fn validate_affix_budget(affixes: &[&ItemAffixDef]) -> Result<(), AppError> {
+fn validate_affix_budget(affixes: &[&ItemAffixDef], item_level: u16) -> Result<(), AppError> {
     let mut groups = HashSet::new();
     let mut prefixes = 0usize;
     let mut suffixes = 0usize;
     for &affix in affixes {
+        if affix.level > item_level {
+            return Err(invalid(format!(
+                "cluster affix '{}' requires item level {} (got {item_level})",
+                affix.id, affix.level
+            )));
+        }
         let group = if affix.group.is_empty() {
             affix.id.as_str()
         } else {
@@ -255,14 +275,15 @@ fn build_cluster_item_text(
     jewel: &ClusterJewelDef,
     skill: &ClusterJewelSkillDef,
     affixes: &[&ItemAffixDef],
+    sockets: u8,
+    item_level: u16,
 ) -> Result<String, AppError> {
     let name = match spec.name.as_deref() {
         Some(raw) if !raw.trim().is_empty() => checked_text(raw)?,
         _ => DEFAULT_CLUSTER_NAME,
     };
-    let item_level = spec.item_level.unwrap_or(DEFAULT_CLUSTER_ITEM_LEVEL);
     let mut enchants = vec![format!("Adds {} Passive Skills", spec.passive_count)];
-    match spec.sockets {
+    match sockets {
         0 => {}
         1 => enchants.push("1 Added Passive Skill is a Jewel Socket".to_owned()),
         n => enchants.push(format!("{n} Added Passive Skills are Jewel Sockets")),
@@ -397,17 +418,19 @@ impl AppState {
                     jewel.base_name, jewel.min_nodes, jewel.max_nodes, spec.passive_count
                 )));
             }
-            if spec.sockets > jewel.max_sockets {
+            let sockets = spec.sockets.unwrap_or(jewel.max_sockets);
+            if sockets > jewel.max_sockets {
                 return Err(invalid(format!(
-                    "{} allows at most {} jewel sockets (got {})",
-                    jewel.base_name, jewel.max_sockets, spec.sockets
+                    "{} allows at most {} jewel sockets (got {sockets})",
+                    jewel.base_name, jewel.max_sockets
                 )));
             }
+            let item_level = spec.item_level.unwrap_or(DEFAULT_CLUSTER_ITEM_LEVEL);
             let rollable = rollable_cluster_affixes(data, jewel, skill);
             let mut affixes = resolve_notables(&spec.notables, &rollable, jewel.max_notables)?;
             affixes.extend(resolve_extra_affixes(&spec.extra_affix_ids, &rollable)?);
-            validate_affix_budget(&affixes)?;
-            let text = build_cluster_item_text(spec, jewel, skill, &affixes)?;
+            validate_affix_budget(&affixes, item_level)?;
+            let text = build_cluster_item_text(spec, jewel, skill, &affixes, sockets, item_level)?;
 
             let doc = state.active_build_mut()?;
             let item_id = next_item_id(doc);
