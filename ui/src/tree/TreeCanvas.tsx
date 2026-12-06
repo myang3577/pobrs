@@ -12,8 +12,14 @@ import type {
   TreeGraphView,
 } from "../backend/types";
 import type { JSX, RefObject } from "react";
+import {
+  MAIN_WEAPON_SET,
+  countUnallocatedNodes,
+  useMasterySelection,
+  useNodePath,
+  usePathPreview,
+} from "./path/use-tree-path";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useMasterySelection, useNodePath, usePathPreview } from "./path/use-tree-path";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
 import { useCanvasSize } from "./use-canvas-size";
@@ -23,7 +29,6 @@ import { useTreeSearch } from "./use-tree-search";
 import { useTreeView } from "./toolbar/use-tree-view";
 
 const DEFAULT_BUILD_REVISION = 0;
-const MAIN_ALLOC_MODE: AllocMode = 0;
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
 const NO_NODES: readonly number[] = [];
 const NO_JEWEL_RADII: ReadonlyMap<number, number> = new Map();
@@ -44,17 +49,17 @@ interface TreeCanvasProps {
   readonly buildGeneration?: number | undefined;
   readonly buildRevision?: number | undefined;
   /** Called with the id of a node that the user clicks. */
-  readonly onToggleNode: (nodeId: number, weaponSet?: AllocMode) => unknown;
+  readonly onToggleNode: (nodeId: number, weaponSet: AllocMode) => unknown;
   /** Called with the unallocated nodes of the path to an unallocated node, when it has several. */
   readonly onAllocatePath?:
-    | ((nodeIds: readonly number[], weaponSet?: AllocMode) => unknown)
+    | ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown)
     | undefined;
   readonly onSetMasteryEffect?: ((nodeId: number, effectId: number | null) => void) | undefined;
   readonly onPreviewNode?:
-    | ((nodeId: number, weaponSet?: AllocMode) => Promise<NodeDiffPreview>)
+    | ((nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
   readonly onPreviewPath?:
-    | ((nodeIds: readonly number[], weaponSet?: AllocMode) => Promise<NodeDiffPreview>)
+    | ((nodeIds: readonly number[], weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
 }
 
@@ -69,7 +74,7 @@ interface TreeInteraction {
     readonly handleZoomOut: () => void;
   };
   readonly mastery: ReturnType<typeof useMasterySelection>;
-  readonly path: readonly number[];
+  readonly pathLength: number;
   readonly pointer: ReturnType<typeof useTreePointer>;
   readonly preview: NodeDiffPreview | undefined;
   readonly search: ReturnType<typeof useTreeSearch>;
@@ -93,15 +98,15 @@ function useTreeInteraction(
     weaponSet2Nodes = NO_NODES,
   } = props;
   const { onToggleNode, onAllocatePath, onPreviewNode, onPreviewPath } = props;
-  const [selectedAllocMode, setSelectedAllocMode] = useState<AllocMode>(MAIN_ALLOC_MODE);
-  let allocMode: AllocMode = MAIN_ALLOC_MODE;
+  const [selectedAllocMode, setSelectedAllocMode] = useState<AllocMode>(MAIN_WEAPON_SET);
+  let allocMode: AllocMode = MAIN_WEAPON_SET;
   if (game === "poe2") {
     allocMode = selectedAllocMode;
   }
   const size = useCanvasSize(stageRef);
   const { fit, view, setView, ...controls } = useTreeView(tree.nodes, allocated, size);
   const search = useTreeSearch(tree.nodes);
-  const { handleNodeClick, pathTo } = useNodePath({
+  const { allocatedSet, handleNodeClick, pathTo } = useNodePath({
     allocMode,
     allocated,
     onAllocatePath,
@@ -115,7 +120,7 @@ function useTreeInteraction(
     buildGeneration,
     hasBuild,
     onPathNodeClick: handleNodeClick,
-    onToggleNode: (nodeId) => onToggleNode(nodeId, MAIN_ALLOC_MODE),
+    onToggleNode: (nodeId) => onToggleNode(nodeId, MAIN_WEAPON_SET),
     pathTo,
     tree,
   });
@@ -158,7 +163,7 @@ function useTreeInteraction(
     allocMode,
     controls,
     mastery,
-    path,
+    pathLength: countUnallocatedNodes(path, allocatedSet),
     pointer,
     preview,
     search,
@@ -176,7 +181,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
   const { tree, allocated, allocationCounts, masteryEffects = EMPTY_MASTERY_EFFECTS } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { allocMode, controls, mastery, path, pointer, preview, search, setAllocMode, size } =
+  const { allocMode, controls, mastery, pathLength, pointer, preview, search, setAllocMode, size } =
     useTreeInteraction(props, stageRef, canvasRef);
   const { handleNext } = search;
   const { handleCenterOn } = controls;
@@ -217,7 +222,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         <TreeOverlay
           hover={pointer.hover}
           containerSize={size}
-          pathLength={path.length}
+          pathLength={pathLength}
           preview={preview}
           masteryEffects={masteryEffects}
           selectedMastery={mastery.selectedMastery}

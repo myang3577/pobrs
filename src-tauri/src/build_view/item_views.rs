@@ -1,13 +1,29 @@
-//! All build items (equipped and unequipped) for the desktop UI item and jewel pool.
+//! Equipped and pool item views for the desktop UI, including variant, roll, and rune metadata.
 
-use pob_app::is_jewel_text;
+use pob_app::{ItemControlsMeta, is_jewel_text, item_controls_meta_batch};
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
 use serde::Serialize;
 
-use super::{active_by_id, item_title};
+use super::active_by_id;
+
+/// An item assigned to a slot of the active item set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ItemView {
+    /// Stable item ID in the build document.
+    pub id: u32,
+    /// Slot name, for example `Weapon 1`.
+    pub slot: String,
+    /// Name and base lines of the item, without the `Rarity:` line.
+    pub title: String,
+    /// Raw item text.
+    pub raw: String,
+    /// Whether the slot is marked active (for example, a flask slot).
+    pub active: bool,
+}
 
 /// Any item in the build document, whether equipped in an active slot or unequipped in the pool.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BuildItemView {
     /// Item ID in the build document.
     pub id: u32,
@@ -21,15 +37,52 @@ pub struct BuildItemView {
     pub used_in_sets: Vec<u32>,
     /// Whether the item is a jewel that can be socketed into a passive tree socket.
     pub is_jewel: bool,
+    /// Variant, rollable modifier, and `PoE` 2 rune socket metadata for this item.
+    pub controls: ItemControlsMeta,
+}
+
+/// Returns the item name lines, stripping `Item Class:`, `Rarity:`, and section separators.
+pub(super) fn item_title(raw: &str) -> String {
+    raw.lines()
+        .map(str::trim)
+        .filter(|line| {
+            !line.is_empty() && !line.starts_with("Item Class:") && !line.starts_with("Rarity:")
+        })
+        .take_while(|line| *line != "--------")
+        .take(2)
+        .collect::<Vec<_>>()
+        .join(" — ")
+}
+
+/// Returns equipped items of the active item set.
+pub(super) fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
+    let Some(set) = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id) else {
+        return Vec::new();
+    };
+    set.slots
+        .iter()
+        .filter_map(|slot| {
+            let item = doc.items.iter().find(|item| item.id == slot.item_id)?;
+            Some(ItemView {
+                id: item.id,
+                slot: slot.name.clone(),
+                title: item_title(&item.text),
+                raw: item.text.clone(),
+                active: slot.active,
+            })
+        })
+        .collect()
 }
 
 /// Returns all items in the build in file order, marking each item's equipped slot in the active
-/// item set (if any) and every item set that references it.
-pub(super) fn all_items(doc: &BuildDocument) -> Vec<BuildItemView> {
+/// item set (if any), every item set that references it, and its parsed control metadata.
+pub(super) fn all_items(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<BuildItemView> {
     let active_set = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id);
+    let controls_list = item_controls_meta_batch(doc.game, &doc.items, data);
     doc.items
         .iter()
-        .map(|item| {
+        .zip(controls_list)
+        .map(|(item, controls)| {
             let equipped_slot = active_set.and_then(|set| {
                 set.slots
                     .iter()
@@ -49,6 +102,7 @@ pub(super) fn all_items(doc: &BuildDocument) -> Vec<BuildItemView> {
                 equipped_slot,
                 used_in_sets,
                 is_jewel: is_jewel_text(&item.text),
+                controls,
             }
         })
         .collect()

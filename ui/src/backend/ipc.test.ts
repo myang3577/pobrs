@@ -393,7 +393,7 @@ describe("ipc client", () => {
     );
 
     invoke.mockResolvedValueOnce({ allocated: true, deltas: [], node_id: "bad" });
-    await expect(client.previewNodeToggle(1)).rejects.toThrow(
+    await expect(client.previewNodeToggle(1, 0)).rejects.toThrow(
       "Invalid IPC response for preview_node_toggle: expected 'node_id' to be a finite number",
     );
   });

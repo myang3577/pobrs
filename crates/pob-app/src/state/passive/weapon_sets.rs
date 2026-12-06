@@ -59,31 +59,67 @@ pub(super) fn remove_from_weapon_sets(spec: &mut TreeSpec, ids: &[u32]) {
     spec.weapon_sets.retain(|_, nodes| !nodes.is_empty());
 }
 
+/// Validates that any newly allocated `stays_main` node is reachable on the main tree when
+/// allocating in weapon-set mode (`PassiveSpec.lua` `CanPathThroughAllocMode`).
+fn validate_stays_main_reachable(
+    spec: &TreeSpec,
+    tree: Option<&PassiveTreeData>,
+    new_ids: &[u32],
+) -> Result<(), AppError> {
+    let Some(tree) = tree else {
+        return Ok(());
+    };
+    let main_new: Vec<u32> = new_ids
+        .iter()
+        .copied()
+        .filter(|&id| stays_main(Some(tree), id))
+        .collect();
+    if main_new.is_empty() {
+        return Ok(());
+    }
+    let roots = root_nodes(tree, spec);
+    if roots.is_empty() {
+        return Ok(());
+    }
+    let main_reachable = reachable_for_set(tree, &roots, spec, 0, |id| tree.neighbors(id));
+    for id in main_new {
+        if !main_reachable.contains(&id) {
+            return Err(AppError::InvalidInput(format!(
+                "passive node {id} must connect to the main passive tree"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Assigns eligible newly allocated nodes to weapon set `set` (`1` or `2`).
+///
+/// Rejects weapon-set allocations that would leave a main-only node (keystone, jewel socket, or
+/// ascendancy node) reachable only through weapon-set nodes.
 pub(super) fn assign_weapon_set(
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
     new_ids: &[u32],
     set: u32,
-) {
+) -> Result<(), AppError> {
     if set == 0 {
-        return;
+        return Ok(());
     }
     let eligible: Vec<u32> = new_ids
         .iter()
         .copied()
         .filter(|&id| !stays_main(tree, id))
         .collect();
-    if eligible.is_empty() {
-        return;
-    }
-    remove_from_weapon_sets(spec, &eligible);
-    let entry = spec.weapon_sets.entry(set).or_default();
-    for id in eligible {
-        if !entry.contains(&id) {
-            entry.push(id);
+    if !eligible.is_empty() {
+        remove_from_weapon_sets(spec, &eligible);
+        let entry = spec.weapon_sets.entry(set).or_default();
+        for id in eligible {
+            if !entry.contains(&id) {
+                entry.push(id);
+            }
         }
     }
+    validate_stays_main_reachable(spec, tree, new_ids)
 }
 
 fn trace_bridge(parent: &HashMap<u32, u32>, spec: &TreeSpec, target: u32, set_id: u32) -> Vec<u32> {
@@ -192,7 +228,8 @@ where
 }
 
 /// Allocated nodes reachable under their own weapon-set graph (`main` uses main only; set `m` uses
-/// main plus set `m`).
+/// main plus set `m`). Mode-0 nodes reached only through a set-`m` bridge (from imports) are also
+/// included so unallocating their bridge prunes them cleanly.
 pub(super) fn reachable_allocated_with<F, I>(
     tree: &PassiveTreeData,
     roots: &[u32],
@@ -209,7 +246,11 @@ where
     }
     for (&set_id, set_nodes) in &spec.weapon_sets {
         let reachable = reachable_for_set(tree, roots, spec, set_id, &neighbors);
-        keep.extend(reachable.into_iter().filter(|id| set_nodes.contains(id)));
+        keep.extend(
+            reachable
+                .into_iter()
+                .filter(|id| set_nodes.contains(id) || node_weapon_set(spec, *id) == 0),
+        );
     }
     keep.sort_unstable();
     keep.dedup();

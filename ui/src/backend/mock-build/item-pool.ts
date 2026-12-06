@@ -4,6 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { BuildItemView, BuildView, JewelItemView } from "../types";
+import { parseMockItemControls } from "./item-controls";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
 const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
@@ -110,6 +111,7 @@ function requireItemText(rawText: string): string {
 function addItem(build: BuildView, rawText: string): BuildView {
   const trimmed = requireItemText(rawText);
   const nextEntry: BuildItemView = {
+    controls: parseMockItemControls(build.game, trimmed),
     equipped_slot: null,
     id: nextItemId(build.all_items),
     is_jewel: isMockJewelText(trimmed),
@@ -147,7 +149,13 @@ function updateItemById(build: BuildView, itemId: number, rawText: string): Buil
   const isJewel = isMockJewelText(trimmed);
   const all_items = build.all_items.map((item) => {
     if (item.id === itemId) {
-      return { ...item, is_jewel: isJewel, raw: trimmed, title };
+      return {
+        ...item,
+        controls: parseMockItemControls(build.game, trimmed),
+        is_jewel: isJewel,
+        raw: trimmed,
+        title,
+      };
     }
     return item;
   });

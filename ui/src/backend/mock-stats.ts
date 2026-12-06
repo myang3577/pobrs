@@ -218,11 +218,14 @@ function diffBetween(
   };
 }
 
-/** What a preview needs besides the build: the base stats, tree, and optional weapon set. */
+/** What a preview needs besides the build: the base stats and tree. */
 interface PreviewContext {
   readonly baseStats: StatMap;
   readonly tree: TreeGraphView;
-  readonly weaponSet?: AllocMode | undefined;
+}
+
+interface PassivePreviewContext extends PreviewContext {
+  readonly weaponSet: AllocMode;
 }
 
 function previewItemDiff(
@@ -242,7 +245,7 @@ function previewItemDiff(
 function previewNodeDiff(
   build: BuildView,
   nodeId: number,
-  context: PreviewContext,
+  context: PassivePreviewContext,
 ): NodeDiffPreview {
   const toggled = toggleNode(build, nodeId, {
     tree: context.tree,
@@ -267,7 +270,7 @@ function previewNodeDiff(
 function previewNodesAllocation(
   build: BuildView,
   nodeIds: readonly number[],
-  context: PreviewContext,
+  context: PassivePreviewContext,
 ): NodeDiffPreview {
   const target = nodeIds.at(-1);
   if (target === undefined) {

@@ -10,11 +10,15 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { PaperDoll } from "./PaperDoll";
 
-function item(slot: string, rarity: string, title: string): ItemView {
+function item(slot: string, rarity: string, title: string): Omit<ItemView, "id"> {
   return { active: true, raw: `Rarity: ${rarity}\n${title}\nSteel Ring`, slot, title };
 }
 
-const POE1_ITEMS: readonly ItemView[] = [
+function withIds(items: readonly Omit<ItemView, "id">[]): readonly ItemView[] {
+  return items.map((entry, idx) => ({ ...entry, id: idx + 1 }));
+}
+
+const POE1_ITEMS = withIds([
   item("Weapon 1", "UNIQUE", "Death's Hand"),
   item("Helmet", "RARE", "Doom Crown"),
   item("Ring 1", "MAGIC", "Sapphire Ring of the Whale"),
@@ -22,15 +26,15 @@ const POE1_ITEMS: readonly ItemView[] = [
   item("Flask 1", "MAGIC", "Divine Life Flask"),
   item("Graft 1", "UNIQUE", "Uulgraft"),
   item("Weapon 1 Swap", "RARE", "Swap Axe"),
-];
+]);
 
-const POE2_ITEMS: readonly ItemView[] = [
+const POE2_ITEMS = withIds([
   item("Weapon 1", "UNIQUE", "Quarterstaff"),
   item("Ring 3", "RARE", "Third Band"),
   item("Flask 1", "MAGIC", "Ultimate Life Flask"),
   item("Charm 1", "MAGIC", "Thawing Charm"),
   item("Weapon 2 Swap", "RARE", "Swap Focus"),
-];
+]);
 
 function renderDoll(options: {
   readonly game?: Game;

@@ -20,15 +20,13 @@ import type {
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "./types";
+import { createItemCommands, createPassiveCommands, invokeDialog } from "./ipc-commands";
 import {
   parseAppStatus,
   parseBuildImportSummary,
   parseBuildView,
   parseExportedBuild,
-  parseItemDiffPreview,
-  parseNodeDiffPreview,
   parseOptionalBuildView,
-  parseOptionalPath,
   parseOptionalStatBreakdown,
   parseOptionalTreeGraphView,
   parseSavedBuildNames,
@@ -38,9 +36,9 @@ import {
   parseGemOptions,
   parseUniqueItemOptions,
 } from "./validate/primitives";
+import type { Invoke } from "./ipc-commands";
 import { createMockClient } from "./mock-backend";
-
-type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+import { parseRuneOptions } from "./validate/items";
 
 interface TauriGlobal {
   readonly __TAURI_INTERNALS__?: { readonly invoke: Invoke };
@@ -62,64 +60,13 @@ type EditCommands = Omit<
   | "isMock"
   | "listBaseItems"
   | "listGems"
+  | "listRunes"
   | "listUniques"
   | "loadGameData"
   | "switchGame"
 >;
 
 const MAIN_WEAPON_SET: AllocMode = 0;
-
-type PassiveCommands = Pick<
-  IpcClient,
-  "allocatePassiveNodes" | "previewNodeToggle" | "previewNodesAllocation" | "togglePassiveNode"
->;
-
-function createPassiveCommands(
-  invoke: Invoke,
-  edit: (command: string, args: Record<string, unknown>) => Promise<BuildView>,
-): PassiveCommands {
-  return {
-    allocatePassiveNodes: async (
-      nodeIds: readonly number[],
-      weaponSet: AllocMode = MAIN_WEAPON_SET,
-    ) => edit("allocate_passive_nodes", { nodeIds, weaponSet }),
-    previewNodeToggle: async (nodeId: number, weaponSet: AllocMode = MAIN_WEAPON_SET) =>
-      parseNodeDiffPreview(
-        await invoke("preview_node_toggle", { nodeId, weaponSet }),
-        "preview_node_toggle",
-      ),
-    previewNodesAllocation: async (
-      nodeIds: readonly number[],
-      weaponSet: AllocMode = MAIN_WEAPON_SET,
-    ) =>
-      parseNodeDiffPreview(
-        await invoke("preview_nodes_allocation", { nodeIds, weaponSet }),
-        "preview_nodes_allocation",
-      ),
-    togglePassiveNode: async (nodeId: number, weaponSet: AllocMode = MAIN_WEAPON_SET) =>
-      edit("toggle_passive_node", { nodeId, weaponSet }),
-  };
-}
-
-const XML_DIALOG_FILTERS = [{ extensions: ["xml"], name: "Path of Building XML" }];
-
-function openDialogOptions(request: PickRequest): Record<string, unknown> {
-  if (request.kind === "directory") {
-    return { directory: true, multiple: false, title: request.title };
-  }
-  return { directory: false, filters: XML_DIALOG_FILTERS, multiple: false, title: request.title };
-}
-
-async function invokeDialog(invoke: Invoke, request: PickRequest): Promise<string | undefined> {
-  if (request.kind === "save-xml") {
-    const raw = await invoke("plugin:dialog|save", {
-      options: { filters: XML_DIALOG_FILTERS, title: request.title },
-    });
-    return parseOptionalPath(raw, "plugin:dialog|save");
-  }
-  const raw = await invoke("plugin:dialog|open", { options: openDialogOptions(request) });
-  return parseOptionalPath(raw, "plugin:dialog|open");
-}
 
 /** The edit, preview, and export commands. Each edit returns the updated build view. */
 function createEditCommands(invoke: Invoke): EditCommands {
@@ -133,19 +80,16 @@ function createEditCommands(invoke: Invoke): EditCommands {
     return parseSavedBuildNames(await invoke(command, args), command);
   }
   return {
+    ...createItemCommands(invoke, edit),
     ...createPassiveCommands(invoke, edit),
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
-    addItem: async (rawText: string) => edit("add_item", { rawText }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
     createSet: async (kind: SetKind, title: string | null, activate: boolean) =>
       edit("create_set", { activate, kind, title }),
-    deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
     deleteSavedBuild: async (name: string) => savedNames("delete_saved_build", { name }),
     deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
-    equipCustomItem: async (slot: string, rawText: string) =>
-      edit("equip_custom_item", { rawText, slot }),
     evaluateSavedBuild: async (name: string) => edit("evaluate_saved_build", { name }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
     exportBuildFile: async (path: string) => {
@@ -158,16 +102,6 @@ function createEditCommands(invoke: Invoke): EditCommands {
     loadSavedBuild: async (name: string) => edit("load_saved_build", { name }),
     newBuild: async (game: Game) => edit("new_build", { game }),
     pickPath: async (request: PickRequest) => invokeDialog(invoke, request),
-    previewEquipItem: async (slot: string, rawText: string) =>
-      parseItemDiffPreview(
-        await invoke("preview_equip_item", { rawText, slot }),
-        "preview_equip_item",
-      ),
-    previewUpdateItemText: async (slot: string, rawText: string) =>
-      parseItemDiffPreview(
-        await invoke("preview_update_item_text", { rawText, slot }),
-        "preview_update_item_text",
-      ),
     redoBuild: async () => edit("redo_build", {}),
     removeConfigInput: async (name: string) => edit("remove_config_input", { name }),
     removeGem: async (groupIndex: number, gemIndex: number) =>
@@ -201,18 +135,12 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_tree_jewel", { itemId, nodeId }),
     setWeaponSwap: async (useSecondWeaponSet: boolean) =>
       edit("set_weapon_swap", { useSecondWeaponSet }),
-    toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>
       edit("toggle_gem", { gemIndex, groupIndex }),
     toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),
     undoBuild: async () => edit("undo_build", {}),
-    unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateGem: async ({ gemIndex, groupIndex, ...patch }: UpdateGemInput) =>
       edit("update_gem", { gemIndex, groupIndex, patch }),
-    updateItemById: async (itemId: number, rawText: string) =>
-      edit("update_item_by_id", { itemId, rawText }),
-    updateItemText: async (slot: string, rawText: string) =>
-      edit("update_item_text", { rawText, slot }),
     updateNotes: async (notes: string) => edit("update_notes", { notes }),
     updateSkillGroup: async ({ groupIndex, ...patch }: UpdateSkillGroupInput) =>
       edit("update_skill_group", { groupIndex, patch }),
@@ -242,6 +170,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseBaseItemOptions(await invoke("list_base_items", { game }), "list_base_items"),
     listGems: async (game: Game) =>
       parseGemOptions(await invoke("list_gems", { game }), "list_gems"),
+    listRunes: async (game: Game) =>
+      parseRuneOptions(await invoke("list_runes", { game }), "list_runes"),
     listUniques: async (game: Game) =>
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
@@ -269,4 +199,4 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
-export { createIpcClient, errorMessage };
+export { MAIN_WEAPON_SET, createIpcClient, errorMessage };

@@ -12,20 +12,22 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, ItemDiffPreview, NodeDiffPreview, StatDelta, UnifiedCalcOutput, active_spec,
-    active_spec_index, allocation_counts, evaluate_build, stat_breakdown,
-    supported_breakdown_stats,
+    AllocationCounts, GroupSpiritReservation, ItemDiffPreview, NodeDiffPreview, StatDelta,
+    UnifiedCalcOutput, active_spec, active_spec_index, allocation_counts, evaluate_build,
+    stat_breakdown, supported_breakdown_stats,
 };
 pub use import::{BuildSummary, import_build_input};
 pub use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
+pub use pob_core::item_variant::VariantOption;
 pub use pob_poe1::calc::{
     ClusterNode, ClusterSubgraphs, cluster_subgraphs, is_child_expansion_socket,
 };
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
-    AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, GemUpdate, PatchField,
-    SetKind, SkillGroupUpdate, UniqueItemOption, gem_is_support, gem_part_count,
-    group_active_skills, is_jewel_text, set_display_title,
+    AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, GemUpdate,
+    ItemControlsMeta, ItemRollableMod, PatchField, RuneOption, RuneSlotOption, SetKind,
+    SkillGroupUpdate, UniqueItemOption, gem_is_support, gem_part_count, group_active_skills,
+    is_jewel_text, item_controls_meta, item_controls_meta_batch, set_display_title,
 };
 
 #[cfg(test)]

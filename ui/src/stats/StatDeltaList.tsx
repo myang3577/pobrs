@@ -1,5 +1,3 @@
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
 import type { JSX } from "react";
 import type { StatDelta } from "../backend/types";
 import { statLabel } from "./stat-label";

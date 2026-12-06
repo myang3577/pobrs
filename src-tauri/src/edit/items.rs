@@ -41,6 +41,28 @@ impl DesktopState {
     pub(crate) fn delete_item(&self, item_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.delete_item(item_id))
     }
+
+    pub(crate) fn set_item_rune(
+        &self,
+        item_id: u32,
+        socket_index: usize,
+        rune_name: Option<String>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_item_rune(item_id, socket_index, rune_name))
+    }
+
+    pub(crate) fn set_item_variant(&self, item_id: u32, variant: u32) -> Result<BuildView, String> {
+        self.edit(|state| state.set_item_variant(item_id, variant))
+    }
+
+    pub(crate) fn set_item_mod_range(
+        &self,
+        item_id: u32,
+        line_id: usize,
+        value: f64,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_item_mod_range(item_id, line_id, value))
+    }
 }
 
 #[tauri::command]
@@ -93,4 +115,42 @@ pub(crate) async fn delete_item(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.delete_item(item_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn set_item_rune(
+    item_id: u32,
+    socket_index: usize,
+    rune_name: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_item_rune(item_id, socket_index, rune_name)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_item_variant(
+    item_id: u32,
+    variant: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_item_variant(item_id, variant)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_item_mod_range(
+    item_id: u32,
+    line_id: usize,
+    value: f64,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_item_mod_range(item_id, line_id, value)
+    })
+    .await
 }

@@ -1,0 +1,366 @@
+//! Item variant, mod-range roll, and `PoE` 2 rune socket metadata and edit commands.
+
+use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_core::item_variant::VariantOption;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe1::item::{ItemBases, ParseOptions, ParsedItem};
+use pob_poe2::calc::{compatible_runes, resolved_runes};
+use pob_poe2::item::Item as Poe2Item;
+use serde::{Deserialize, Serialize};
+
+use super::control_rewrite::{
+    apply_text_mod_range, rewrite_rune_lines, rewrite_selected_variant_lines,
+};
+use crate::AppError;
+use crate::state::AppState;
+use crate::state::edit::not_found;
+
+/// Effective roll of an active item modifier with a numeric range.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ItemRollableMod {
+    /// One-based ID in `<ModRange>` order, matching the game's item parser.
+    pub line_id: usize,
+    /// Parsed modifier text with numeric bounds intact.
+    pub text: String,
+    /// Effective roll position in `[0.0, 1.0]`.
+    pub range: f64,
+    /// Whether a legacy `<ModRange>` currently supplies the effective roll.
+    pub uses_legacy_mod_range: bool,
+    /// Whether the roll came from `value(min-max)` text (`PoE` 1).
+    pub range_from_value: bool,
+}
+
+/// Variant selections, rollable modifier lines, and `PoE` 2 rune socket state for one item.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ItemControlsMeta {
+    /// Available primary variant options (1-based IDs).
+    pub variant_options: Vec<VariantOption>,
+    /// Effective primary variant selection, if any.
+    pub selected_variant: Option<u32>,
+    /// Whether the item uses versioned or grouped variants (`Version:` or `{group:}`).
+    pub uses_variant_groups: bool,
+    /// Whether the item defines alternate variant slots (`Has Alt Variant*`).
+    pub has_alt_variants: bool,
+    /// Whether the item defines `PoE` 2 base variants (`Base Variant:`).
+    pub has_base_variants: bool,
+    /// Active rollable modifiers in parser saved ID order.
+    pub rollable_mods: Vec<ItemRollableMod>,
+    /// Number of rune sockets on the item (`PoE` 2 only; `0` for `PoE` 1).
+    pub rune_sockets: u32,
+    /// Resolved rune name per socket (`None` for an empty socket). Length equals `rune_sockets`.
+    pub runes: Vec<Option<String>>,
+    /// Catalog rune names compatible with this item's base type, sorted by name (`PoE` 2 only).
+    pub compatible_runes: Vec<String>,
+}
+
+fn finite_range(value: f64) -> f64 {
+    if value.is_finite() { value } else { 0.5 }
+}
+
+fn rollable_mod(
+    line_id: usize,
+    text: String,
+    range: f64,
+    uses_legacy_mod_range: bool,
+    range_from_value: bool,
+) -> ItemRollableMod {
+    ItemRollableMod {
+        line_id,
+        text,
+        range: finite_range(range),
+        uses_legacy_mod_range,
+        range_from_value,
+    }
+}
+
+fn poe1_parse_options(data: Option<&GameDataBundle>) -> ParseOptions {
+    ParseOptions {
+        bases: data.map_or_else(ItemBases::new, ItemBases::from_bundle),
+        ..ParseOptions::default()
+    }
+}
+
+pub(super) fn poe1_controls_meta(raw: &RawItem, options: &ParseOptions) -> ItemControlsMeta {
+    let parsed = ParsedItem::from_raw_item(raw, options);
+    let meta = parsed.control_meta();
+    let rollable_mods = meta
+        .rollable_mods
+        .into_iter()
+        .map(|l| {
+            rollable_mod(
+                l.line_id,
+                l.text,
+                l.range,
+                l.uses_legacy_mod_range,
+                l.range_from_value,
+            )
+        })
+        .collect();
+    ItemControlsMeta {
+        variant_options: meta.variant_options,
+        selected_variant: meta.selected_variant,
+        uses_variant_groups: meta.variant_selection.uses_variant_groups,
+        has_alt_variants: meta.has_alt_variant.into_iter().any(|enabled| enabled),
+        has_base_variants: false,
+        rollable_mods,
+        rune_sockets: 0,
+        runes: Vec::new(),
+        compatible_runes: Vec::new(),
+    }
+}
+
+fn explicit_runes(item: &Poe2Item) -> Vec<Option<String>> {
+    let sockets = usize::try_from(item.sockets).unwrap_or(0);
+    let mut runes: Vec<Option<String>> = item
+        .runes
+        .iter()
+        .take(sockets)
+        .map(|name| (name != "None").then(|| name.clone()))
+        .collect();
+    runes.resize(sockets, None);
+    runes
+}
+
+pub(super) fn poe2_controls_meta(raw: &RawItem, data: Option<&GameDataBundle>) -> ItemControlsMeta {
+    let parsed = Poe2Item::from_raw_item(raw);
+    let meta = parsed.control_meta();
+    let rollable_mods = meta
+        .rollable_mods
+        .into_iter()
+        .map(|l| rollable_mod(l.line_id, l.text, l.range, l.uses_legacy_mod_range, false))
+        .collect();
+    let runes = data.map_or_else(
+        || explicit_runes(&parsed),
+        |bundle| resolved_runes(&parsed, bundle),
+    );
+    let mut compatible: Vec<String> = data.map_or_default(|bundle| {
+        compatible_runes(&parsed, bundle)
+            .into_iter()
+            .map(|rune| rune.name.clone())
+            .collect()
+    });
+    compatible.sort();
+    compatible.dedup();
+    ItemControlsMeta {
+        variant_options: meta.variant_options,
+        selected_variant: meta.selected_variant,
+        uses_variant_groups: meta.variant_selection.uses_variant_groups,
+        has_alt_variants: meta.has_alt_variant.into_iter().any(|enabled| enabled),
+        has_base_variants: !meta.base_variant_options.is_empty(),
+        rollable_mods,
+        rune_sockets: parsed.sockets,
+        runes,
+        compatible_runes: compatible,
+    }
+}
+
+/// Computes unified control metadata for one build item.
+#[must_use]
+pub fn item_controls_meta(
+    game: Game,
+    raw: &RawItem,
+    data: Option<&GameDataBundle>,
+) -> ItemControlsMeta {
+    match game {
+        Game::Poe1 => poe1_controls_meta(raw, &poe1_parse_options(data)),
+        Game::Poe2 => poe2_controls_meta(raw, data),
+    }
+}
+
+/// Computes unified control metadata for a slice of build items, reusing the `PoE` 1 base table.
+#[must_use]
+pub fn item_controls_meta_batch(
+    game: Game,
+    items: &[RawItem],
+    data: Option<&GameDataBundle>,
+) -> Vec<ItemControlsMeta> {
+    match game {
+        Game::Poe1 => {
+            let options = poe1_parse_options(data);
+            items
+                .iter()
+                .map(|raw| poe1_controls_meta(raw, &options))
+                .collect()
+        }
+        Game::Poe2 => items
+            .iter()
+            .map(|raw| poe2_controls_meta(raw, data))
+            .collect(),
+    }
+}
+
+fn find_item_ref(doc: &BuildDocument, item_id: u32) -> Result<&RawItem, AppError> {
+    doc.items
+        .iter()
+        .find(|item| item.id == item_id)
+        .ok_or_else(|| not_found(format_args!("item {item_id}")))
+}
+
+fn find_item_mut(state: &mut AppState, item_id: u32) -> Result<&mut RawItem, AppError> {
+    state
+        .active_build_mut()?
+        .items
+        .iter_mut()
+        .find(|item| item.id == item_id)
+        .ok_or_else(|| not_found(format_args!("item {item_id}")))
+}
+
+impl AppState {
+    /// Sockets `rune_name` into `socket_index` of `item_id`, or clears the socket when `None`.
+    ///
+    /// Resolves any inferred runes before applying the edit and writes explicit `Rune: None` lines
+    /// so cleared sockets cannot be resurrected by inference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active, the build is not `PoE` 2, `item_id` is missing,
+    /// `socket_index` is out of range, game data is missing for a named rune, or the rune is
+    /// unknown or incompatible with the item.
+    pub fn set_item_rune(
+        &mut self,
+        item_id: u32,
+        socket_index: usize,
+        rune_name: Option<String>,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            if doc.game != Game::Poe2 {
+                return Err(AppError::InvalidInput(
+                    "runes are only supported for PoE 2".to_owned(),
+                ));
+            }
+            let raw = find_item_ref(doc, item_id)?;
+            let parsed = Poe2Item::from_raw_item(raw);
+            let sockets = usize::try_from(parsed.sockets).unwrap_or(0);
+            if socket_index >= sockets {
+                return Err(AppError::InvalidInput(format!(
+                    "rune socket {socket_index} is out of range for item with {sockets} sockets"
+                )));
+            }
+            let normalized = rune_name
+                .map(|name| name.trim().to_owned())
+                .filter(|name| !name.is_empty() && name != "None");
+            let data = state.bundle(Game::Poe2).map(|bundle| &bundle.data);
+            if let Some(name) = normalized.as_deref() {
+                let data = data.ok_or(AppError::BundleNotLoaded(Game::Poe2))?;
+                if !data.runes.iter().any(|rune| rune.name == name) {
+                    return Err(AppError::InvalidInput(format!("unknown rune '{name}'")));
+                }
+                if !compatible_runes(&parsed, data)
+                    .iter()
+                    .any(|rune| rune.name == name)
+                {
+                    return Err(AppError::InvalidInput(format!(
+                        "rune '{name}' is not compatible with this item"
+                    )));
+                }
+            }
+            let mut runes = data.map_or_else(
+                || explicit_runes(&parsed),
+                |bundle| resolved_runes(&parsed, bundle),
+            );
+            if let Some(slot) = runes.get_mut(socket_index) {
+                *slot = normalized;
+            }
+            let next_text = rewrite_rune_lines(&raw.text, &runes);
+            find_item_mut(state, item_id)?.text = next_text;
+            Ok(())
+        })
+    }
+
+    /// Sets the primary variant selection of `item_id` by 1-based variant ID.
+    ///
+    /// Updates both the XML `variant` attribute and any overriding `Selected Variant:` text line,
+    /// leaving alternate, base, and unrelated lines intact.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active, `item_id` is missing, the item uses grouped or
+    /// versioned variants, or `variant` is not a valid primary variant ID for the item.
+    pub fn set_item_variant(&mut self, item_id: u32, variant: u32) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            let game = doc.game;
+            let data = state.bundle(game).map(|bundle| &bundle.data);
+            let raw = find_item_ref(doc, item_id)?;
+            let meta = item_controls_meta(game, raw, data);
+            if meta.uses_variant_groups {
+                return Err(AppError::InvalidInput(
+                    "grouped or versioned item variants cannot be edited as a primary variant"
+                        .to_owned(),
+                ));
+            }
+            if !meta.variant_options.iter().any(|opt| opt.id == variant) {
+                return Err(AppError::InvalidInput(format!(
+                    "variant {variant} is not valid for item {item_id}"
+                )));
+            }
+            let next_text = rewrite_selected_variant_lines(&raw.text, variant);
+            let item = find_item_mut(state, item_id)?;
+            item.variant = Some(variant);
+            item.text = next_text;
+            Ok(())
+        })
+    }
+
+    /// Sets the roll value in `[0.0, 1.0]` for active rollable modifier `line_id` on `item_id`.
+    ///
+    /// Updates the legacy `<ModRange>` entry when it overrides the text roll, otherwise updates or
+    /// adds `{range:...}` on the modifier line while preserving unrelated `<ModRange>` entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active, `value` is not finite or outside `[0.0, 1.0]`,
+    /// `item_id` is missing, or `line_id` is not an active rollable modifier of the item.
+    pub fn set_item_mod_range(
+        &mut self,
+        item_id: u32,
+        line_id: usize,
+        value: f64,
+    ) -> Result<(), AppError> {
+        self.recorded(|state| {
+            if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+                return Err(AppError::InvalidInput(format!(
+                    "mod range {value} must be a finite number between 0.0 and 1.0"
+                )));
+            }
+            let doc = state.active_build_ref()?;
+            let game = doc.game;
+            let data = state.bundle(game).map(|bundle| &bundle.data);
+            let raw = find_item_ref(doc, item_id)?;
+            let options = (game == Game::Poe1).then(|| poe1_parse_options(data));
+            let meta = match game {
+                Game::Poe1 => {
+                    poe1_controls_meta(raw, options.as_ref().unwrap_or(&ParseOptions::default()))
+                }
+                Game::Poe2 => poe2_controls_meta(raw, data),
+            };
+            let rollable = meta
+                .rollable_mods
+                .iter()
+                .find(|line| line.line_id == line_id)
+                .cloned()
+                .ok_or_else(|| {
+                    AppError::InvalidInput(format!(
+                        "mod line {line_id} is not an active rollable modifier on item {item_id}"
+                    ))
+                })?;
+            let mut updated = raw.clone();
+            if rollable.uses_legacy_mod_range {
+                let target_id = u32::try_from(line_id).map_err(|_| {
+                    AppError::InvalidInput(format!("mod line {line_id} exceeds legacy ID range"))
+                })?;
+                for entry in &mut updated.mod_ranges {
+                    if entry.id == target_id {
+                        entry.range = value;
+                    }
+                }
+            } else {
+                apply_text_mod_range(game, &mut updated, &rollable, value, options.as_ref())?;
+            }
+            *find_item_mut(state, item_id)? = updated;
+            Ok(())
+        })
+    }
+}

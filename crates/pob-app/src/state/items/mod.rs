@@ -1,10 +1,18 @@
 //! Item slot, flask, preview, and item pool edits of the active build.
 
+mod control_rewrite;
+mod controls;
+#[cfg(test)]
+mod controls_tests;
 mod pool;
 #[cfg(test)]
 mod pool_tests;
 #[cfg(test)]
 mod tests;
+
+pub use controls::{
+    ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch,
+};
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};

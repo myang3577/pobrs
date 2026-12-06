@@ -14,7 +14,9 @@ import {
   syncJewelItems,
   updateItemById,
 } from "./item-pool";
+import { createItemControlMockCommands } from "./item-control-edits";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
+import { parseMockItemControls } from "./item-controls";
 import { socketedJewelTexts } from "./jewels";
 
 function upsertBy<TEntry>(
@@ -33,36 +35,47 @@ function upsertBy<TEntry>(
   return [...list, nextEntry];
 }
 
-function buildItemEntry(slot: string, rawText: string, active = true): BuildView["items"][number] {
-  const trimmedSlot = slot.trim();
-  const trimmedText = rawText.trim();
+function buildItemEntry(input: {
+  readonly active?: boolean;
+  readonly id: number;
+  readonly rawText: string;
+  readonly slot: string;
+}): BuildView["items"][number] {
+  const trimmedSlot = input.slot.trim();
+  const trimmedText = input.rawText.trim();
   if (trimmedSlot === "" || trimmedText === "") {
     throw new Error("item slot or text is empty");
   }
   return {
-    active,
+    active: input.active ?? true,
+    id: input.id,
     raw: trimmedText,
     slot: trimmedSlot,
     title: itemTitleFromRaw(trimmedText),
   };
 }
 
-function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
-  const nextItem = buildItemEntry(slot, rawText);
-  const id = nextItemId(build.all_items);
-  const unequippedPrev = build.all_items.map((item) => {
-    if (item.equipped_slot === nextItem.slot) {
-      return {
-        ...item,
-        equipped_slot: null,
-        used_in_sets: item.used_in_sets.filter((setId) => setId !== build.active_item_set),
-      };
-    }
+function unequipSlotEntry(item: BuildItemView, slot: string, activeSet: number): BuildItemView {
+  if (item.equipped_slot !== slot) {
     return item;
-  });
+  }
+  return {
+    ...item,
+    equipped_slot: null,
+    used_in_sets: item.used_in_sets.filter((setId) => setId !== activeSet),
+  };
+}
+
+function equipCustomItem(build: BuildView, slot: string, rawText: string): BuildView {
+  const id = nextItemId(build.all_items);
+  const nextItem = buildItemEntry({ id, rawText, slot });
+  const unequippedPrev = build.all_items.map((item) =>
+    unequipSlotEntry(item, nextItem.slot, build.active_item_set),
+  );
   const all_items: readonly BuildItemView[] = [
     ...unequippedPrev,
     {
+      controls: parseMockItemControls(build.game, nextItem.raw),
       equipped_slot: nextItem.slot,
       id,
       is_jewel: isMockJewelText(nextItem.raw),
@@ -82,20 +95,21 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
 function updateItemText(build: BuildView, slot: string, rawText: string): BuildView {
   const trimmedSlot = slot.trim();
   const existing = build.items.find((item) => item.slot === trimmedSlot);
-  const nextItem = buildItemEntry(slot, rawText, existing?.active ?? true);
   if (existing === undefined) {
-    throw new Error(`equipped item in slot ${nextItem.slot} not found in the active build`);
+    throw new Error(`equipped item in slot ${trimmedSlot} not found in the active build`);
   }
+  const nextItem = buildItemEntry({ active: existing.active, id: existing.id, rawText, slot });
   const all_items = build.all_items.map((item) => {
-    if (item.equipped_slot === nextItem.slot) {
-      return {
-        ...item,
-        is_jewel: isMockJewelText(nextItem.raw),
-        raw: nextItem.raw,
-        title: nextItem.title,
-      };
+    if (item.equipped_slot !== nextItem.slot) {
+      return item;
     }
-    return item;
+    return {
+      ...item,
+      controls: parseMockItemControls(build.game, nextItem.raw),
+      is_jewel: isMockJewelText(nextItem.raw),
+      raw: nextItem.raw,
+      title: nextItem.title,
+    };
   });
   return {
     ...build,
@@ -110,16 +124,9 @@ function unequipSlot(build: BuildView, slot: string): BuildView {
   if (!build.items.some((item) => item.slot === trimmedSlot)) {
     throw new Error(`item slot ${trimmedSlot} not found in the active build`);
   }
-  const all_items = build.all_items.map((item) => {
-    if (item.equipped_slot === trimmedSlot) {
-      return {
-        ...item,
-        equipped_slot: null,
-        used_in_sets: item.used_in_sets.filter((setId) => setId !== build.active_item_set),
-      };
-    }
-    return item;
-  });
+  const all_items = build.all_items.map((item) =>
+    unequipSlotEntry(item, trimmedSlot, build.active_item_set),
+  );
   return {
     ...build,
     all_items,
@@ -261,21 +268,23 @@ function extraModBonuses(build: BuildView, tree?: TreeGraphView): ExtraModBonuse
   };
 }
 
-type ItemMockCommands = Pick<
-  IpcClient,
-  | "addItem"
-  | "deleteItem"
-  | "equipCustomItem"
-  | "toggleFlask"
-  | "unequipSlot"
-  | "updateItemById"
-  | "updateItemText"
->;
+type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
+  Pick<
+    IpcClient,
+    | "addItem"
+    | "deleteItem"
+    | "equipCustomItem"
+    | "toggleFlask"
+    | "unequipSlot"
+    | "updateItemById"
+    | "updateItemText"
+  >;
 
 function createItemMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
 ): ItemMockCommands {
   return {
+    ...createItemControlMockCommands(edit),
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
     deleteItem: async (itemId) => edit((build) => deleteItem(build, itemId)),
     equipCustomItem: async (slot, rawText) =>

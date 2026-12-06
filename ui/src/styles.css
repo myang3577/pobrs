@@ -229,6 +229,29 @@ th button {
   font-weight: 600;
 }
 
+.tree-alloc-mode {
+  display: flex;
+}
+
+.tree-alloc-mode button {
+  border-radius: 0;
+}
+
+.tree-alloc-mode button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.tree-alloc-mode button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.tree-alloc-mode button[aria-pressed="true"] {
+  background: #252a36;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .header-actions {
   display: flex;
   gap: 0.5rem;
@@ -924,6 +947,91 @@ button.danger {
   align-items: center;
   gap: 0.25rem;
   padding: 0 0.25rem;
+}
+
+.item-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.item-control-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.item-control-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.item-control-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.item-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.item-control-row select {
+  flex: 1;
+  max-width: 24rem;
+}
+
+.item-control-hint {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.mod-range-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.mod-range-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.mod-range-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mod-range-control input[type="range"] {
+  flex: 1;
+}
+
+.mod-range-percent {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.spirit-badge {
+  margin-left: 0.35rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-flasks {

@@ -5,8 +5,8 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::cluster::neighbors_with_clusters;
-use super::root_nodes;
 use super::weapon_sets::{reachable_allocated_with, remove_from_weapon_sets};
+use super::{root_nodes, root_nodes_for};
 use crate::evaluate::active_spec;
 
 /// Previous class and ascendancy captured before header updates are applied.
@@ -75,9 +75,17 @@ fn ascendancy_start_node(tree: &PassiveTreeData, asc_name: &str) -> Option<u32> 
         .map(|node| node.id)
 }
 
+fn opt_eq_ignore_ascii_case(a: Option<&str>, b: Option<&str>) -> bool {
+    match (a, b) {
+        (Some(x), Some(y)) => x.eq_ignore_ascii_case(y),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 fn is_removed_asc_node(node: &TreeNode, old_asc: Option<&str>, new_asc: Option<&str>) -> bool {
     if node.kind == NodeKind::AscendancyStart {
-        return node.ascendancy_name.as_deref() != new_asc;
+        return !opt_eq_ignore_ascii_case(node.ascendancy_name.as_deref(), new_asc);
     }
     let Some(old_name) = old_asc else {
         return false;
@@ -114,9 +122,19 @@ pub(in crate::state) fn migrate_class_nodes(
         .as_deref()
         .and_then(|name| ascendancy_start_node(tree, name));
 
+    let old_roots = root_nodes_for(tree, spec, old.class_id);
+    let linked_before = (!old_roots.is_empty()).then(|| {
+        reachable_allocated_with(tree, &old_roots, spec, |id| {
+            neighbors_with_clusters(tree, subgraphs, id)
+        })
+    });
+
     let before_nodes = spec.nodes.clone();
     if class_changed {
         spec.nodes.retain(|&id| {
+            if Some(id) == new_class_start {
+                return true;
+            }
             Some(id) != old_class_start
                 && tree.node(id).is_none_or(|node| {
                     node.kind != NodeKind::ClassStart && node.ascendancy_name.is_none()
@@ -138,11 +156,12 @@ pub(in crate::state) fn migrate_class_nodes(
     push_unique(&mut spec.nodes, new_asc_start);
 
     let roots = root_nodes(tree, spec);
-    if !roots.is_empty() {
-        let reachable = reachable_allocated_with(tree, &roots, spec, |id| {
+    if let (false, Some(before)) = (roots.is_empty(), linked_before) {
+        let linked_after = reachable_allocated_with(tree, &roots, spec, |id| {
             neighbors_with_clusters(tree, subgraphs, id)
         });
-        spec.nodes.retain(|id| reachable.contains(id));
+        spec.nodes
+            .retain(|id| !before.contains(id) || linked_after.contains(id));
     }
 
     let removed: Vec<u32> = before_nodes

@@ -16,6 +16,7 @@ import type {
   TreeGraphView,
   TreeNodeKind,
 } from "./types";
+import { parseMockItemControls } from "./mock-build/item-controls";
 import { recalculate } from "./mock-stats";
 import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
 
@@ -144,17 +145,20 @@ function demoTree(game: Game): TreeGraphView {
   return { arcs, edges, nodes, version: TREE_VERSIONS[game] };
 }
 
-function demoAllItems(): BuildView["all_items"] {
+function demoAllItems(game: Game): BuildView["all_items"] {
+  const ringRaw = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
   return [
     {
+      controls: parseMockItemControls(game, ringRaw),
       equipped_slot: "Ring 1",
       id: 1,
       is_jewel: false,
-      raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
+      raw: ringRaw,
       title: "Doom Bite — Steel Ring",
       used_in_sets: [1],
     },
     ...DEMO_JEWELS.map((jewel) => ({
+      controls: parseMockItemControls(game, jewel.raw),
       equipped_slot: null,
       id: jewel.id,
       is_jewel: true,
@@ -191,9 +195,10 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     is_dirty: false,
     jewel_items: DEMO_JEWELS,
     jewel_sockets: [],
-    all_items: demoAllItems(),
+    all_items: demoAllItems(game),
     items: [
       {
+        id: 1,
         slot: "Ring 1",
         title: "Doom Bite — Steel Ring",
         raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
@@ -216,6 +221,9 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         main_active_skill: 1,
         slot: "Weapon 1",
         source: null,
+        spirit_reservation_active: game === "poe2" && evaluated ? true : null,
+        spirit_reserved_flat: game === "poe2" && evaluated ? 30 : null,
+        spirit_reserved_percent: game === "poe2" && evaluated ? 0 : null,
         label: "Main",
         gems: [
           {

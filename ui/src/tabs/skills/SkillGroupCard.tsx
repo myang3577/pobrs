@@ -29,6 +29,45 @@ function groupTitle(group: SkillGroupView): string {
   return group.label ?? group.gems[0]?.name_spec ?? "Skill group";
 }
 
+function formatSpiritNumber(value: number): string {
+  return Number(value.toFixed(1)).toString();
+}
+
+function formatSpiritCost(flat: number, percent: number): string {
+  const parts: string[] = [];
+  if (flat > 0) {
+    parts.push(formatSpiritNumber(flat));
+  }
+  if (percent > 0) {
+    parts.push(`${formatSpiritNumber(percent)}%`);
+  }
+  if (parts.length === 0) {
+    return "0";
+  }
+  return parts.join(" + ");
+}
+
+/** The `PoE` 2 Spirit cost badge of a group. `undefined` for `PoE` 1. */
+function spiritReservationBadge(
+  game: Game,
+  group: SkillGroupView,
+): { readonly className: string; readonly label: string } | undefined {
+  if (game !== "poe2") {
+    return undefined;
+  }
+  if (!group.enabled || group.spirit_reservation_active === false) {
+    return { className: "badge spirit-badge off", label: "Spirit: inactive" };
+  }
+  if (group.spirit_reserved_flat === null && group.spirit_reserved_percent === null) {
+    return { className: "badge spirit-badge muted", label: "Spirit: unavailable" };
+  }
+  const cost = formatSpiritCost(
+    group.spirit_reserved_flat ?? 0,
+    group.spirit_reserved_percent ?? 0,
+  );
+  return { className: "badge spirit-badge", label: `Spirit: ${cost}` };
+}
+
 interface SkillGroupCardProps {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
@@ -71,6 +110,7 @@ function SkillGroupCard({
 }: SkillGroupCardProps): JSX.Element {
   const badge = statusBadge(group.enabled, "Enabled", "Disabled");
   const title = groupTitle(group);
+  const spirit = spiritReservationBadge(game, group);
   return (
     <article className={`skill-group ${badge.className}`}>
       <div className="skill-group-header">
@@ -87,6 +127,7 @@ function SkillGroupCard({
             {title}
           </label>
           <span className={`badge ${badge.className}`}>{badge.label}</span>
+          {spirit !== undefined && <span className={spirit.className}>{spirit.label}</span>}
         </h3>
         <div className="skill-group-actions">
           <label className="check">

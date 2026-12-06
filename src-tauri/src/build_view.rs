@@ -2,12 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{
-    AllocationCounts, UnifiedCalcOutput, active_spec, gem_is_support, gem_part_count,
-    group_active_skills, supported_breakdown_stats,
-};
+use pob_app::{AllocationCounts, UnifiedCalcOutput, active_spec, supported_breakdown_stats};
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, TreeSpec};
+use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
@@ -17,10 +14,11 @@ use self::cluster_view::{ClusterGraphView, cluster_graph_view};
 pub(crate) use self::config_views::ConfigKind;
 pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
 use self::config_views::{active_config_text, config_view, custom_mod_blocks_view};
-use self::item_views::{BuildItemView, all_items};
+use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 pub use self::session_view::SessionView;
 use self::set_views::{SetViews, set_views};
+use self::skill_views::{SkillGroupView, skills_view};
 
 pub(crate) mod breakdown;
 #[cfg(test)]
@@ -31,73 +29,9 @@ pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod session_view;
 pub(crate) mod set_views;
+pub(crate) mod skill_views;
 #[cfg(test)]
 mod skill_views_tests;
-
-/// A gem in a skill group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct GemView {
-    /// Display name.
-    pub name_spec: String,
-    /// Gem level.
-    pub level: Option<u32>,
-    /// Gem quality.
-    pub quality: Option<u32>,
-    /// Whether the gem is enabled.
-    pub enabled: bool,
-    /// Gem count.
-    pub count: u32,
-    /// Selected 1-based skill part of a multi-part skill. `None` selects the first part.
-    pub skill_part: Option<u32>,
-    /// Number of parts of the skill that the gem grants. Zero when the skill has no parts or the
-    /// game data is not loaded.
-    pub part_count: u32,
-    /// Active mine count (`skillMineCount`).
-    pub skill_mine_count: Option<u32>,
-    /// Active stage count for multi-stage skills (`skillStageCount`).
-    pub skill_stage_count: Option<u32>,
-    /// Whether the gem is a support gem.
-    pub is_support: bool,
-}
-
-/// A skill group of the active skill set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct SkillGroupView {
-    /// Whether the group is enabled.
-    pub enabled: bool,
-    /// Whether the group counts toward Full DPS.
-    pub include_in_full_dps: bool,
-    /// Item slot name.
-    pub slot: Option<String>,
-    /// User label.
-    pub label: Option<String>,
-    /// Imbued support gem name (`PoE` 1).
-    pub imbued_support: Option<String>,
-    /// Source of a generated group, for example `Item:10:Name`. Item groups cannot have an imbued
-    /// support.
-    pub source: Option<String>,
-    /// Socket-group skill count override (`groupCount`).
-    pub group_count: Option<u32>,
-    /// 1-based index of the main active skill in the group.
-    pub main_active_skill: u32,
-    /// Ordered display names of enabled active skills in `main_active_skill` index order.
-    pub active_skills: Vec<String>,
-    /// Gems in file order.
-    pub gems: Vec<GemView>,
-}
-
-/// An item assigned to a slot of the active item set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ItemView {
-    /// Slot name, for example `Weapon 1`.
-    pub slot: String,
-    /// Name and base lines of the item, without the `Rarity:` line.
-    pub title: String,
-    /// Raw item text.
-    pub raw: String,
-    /// Whether the slot is marked active (for example, a flask slot).
-    pub active: bool,
-}
 
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -177,80 +111,6 @@ fn active_by_id<T>(entries: &[T], active: u32, id: impl Fn(&T) -> u32) -> Option
         .iter()
         .find(|entry| id(entry) == active)
         .or_else(|| entries.first())
-}
-
-fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
-    GemView {
-        name_spec: gem.name_spec.clone(),
-        level: gem.level,
-        quality: gem.quality,
-        enabled: gem.enabled,
-        count: gem.count,
-        skill_part: gem.skill_part,
-        part_count: data.map_or(0, |data| gem_part_count(data, gem)),
-        skill_mine_count: gem.skill_mine_count,
-        skill_stage_count: gem.skill_stage_count,
-        is_support: gem_is_support(data, gem),
-    }
-}
-
-fn skill_group_view(
-    game: Game,
-    group: &SkillGroup,
-    data: Option<&GameDataBundle>,
-) -> SkillGroupView {
-    SkillGroupView {
-        enabled: group.enabled,
-        include_in_full_dps: group.include_in_full_dps,
-        slot: group.slot.clone(),
-        label: group.label.clone(),
-        imbued_support: group.imbued_support.clone(),
-        source: group.source.clone(),
-        group_count: group.group_count,
-        main_active_skill: group.main_active_skill,
-        active_skills: group_active_skills(game, data, group),
-        gems: group.gems.iter().map(|gem| gem_view(gem, data)).collect(),
-    }
-}
-
-/// Returns the item name lines, stripping `Item Class:`, `Rarity:`, and section separators.
-fn item_title(raw: &str) -> String {
-    raw.lines()
-        .map(str::trim)
-        .filter(|line| {
-            !line.is_empty() && !line.starts_with("Item Class:") && !line.starts_with("Rarity:")
-        })
-        .take_while(|line| *line != "--------")
-        .take(2)
-        .collect::<Vec<_>>()
-        .join(" — ")
-}
-
-fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
-    let Some(set) = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id) else {
-        return Vec::new();
-    };
-    set.slots
-        .iter()
-        .filter_map(|slot| {
-            let item = doc.items.iter().find(|item| item.id == slot.item_id)?;
-            Some(ItemView {
-                slot: slot.name.clone(),
-                title: item_title(&item.text),
-                raw: item.text.clone(),
-                active: slot.active,
-            })
-        })
-        .collect()
-}
-
-fn skills_view(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<SkillGroupView> {
-    active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
-        set.groups
-            .iter()
-            .map(|group| skill_group_view(doc.game, group, data))
-            .collect()
-    })
 }
 
 fn active_tree_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
@@ -336,7 +196,7 @@ pub(crate) fn build_view(
     session: SessionView,
 ) -> BuildView {
     let evaluated = output.is_some();
-    let (stats, non_finite_stats, flags, strings, warnings) =
+    let (stats, non_finite_stats, flags, strings, warnings, group_spirit) =
         output.map_or_else(Default::default, |out| {
             let (stats, non_finite_stats) = split_stats(out.stats);
             (
@@ -345,6 +205,7 @@ pub(crate) fn build_view(
                 out.flags,
                 out.strings,
                 out.warnings,
+                out.group_spirit_reservations,
             )
         });
     BuildView {
@@ -378,9 +239,9 @@ pub(crate) fn build_view(
             .iter()
             .map(|&stat| stat.to_owned())
             .collect(),
-        skills: skills_view(doc, data),
+        skills: skills_view(doc, data, group_spirit.as_deref()),
         items: items_view(doc),
-        all_items: all_items(doc),
+        all_items: all_items(doc, data),
         config: config_view(doc),
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
@@ -419,6 +280,7 @@ mod tests {
             flags: BTreeMap::new(),
             strings: BTreeMap::new(),
             warnings: Vec::new(),
+            group_spirit_reservations: None,
         };
         let view = build_view(
             &doc,

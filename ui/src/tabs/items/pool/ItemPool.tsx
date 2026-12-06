@@ -4,8 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import type { BuildItemView, Game, RuneOption, TreeJewelSocketView } from "../../../backend/types";
 import { AddPoolItemForm } from "./AddPoolItemForm";
+import type { ItemControlHandlers } from "../ItemControls";
 import type { JSX } from "react";
 import { PoolItemEditor } from "./PoolItemEditor";
 import { PoolItemRow } from "./PoolItemRow";
@@ -23,6 +24,8 @@ interface ItemPoolProps {
   readonly game: Game;
   readonly allItems: readonly BuildItemView[];
   readonly jewelSockets: readonly TreeJewelSocketView[];
+  readonly runesCatalog?: readonly RuneOption[] | undefined;
+  readonly controlHandlers?: ItemControlHandlers | undefined;
   readonly canEdit: boolean;
   readonly onAddItem: (rawText: string) => Promise<boolean>;
   readonly onUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
@@ -130,6 +133,8 @@ function ItemPool({
   game,
   allItems,
   jewelSockets,
+  runesCatalog,
+  controlHandlers,
   canEdit,
   onAddItem,
   onUpdateItemById,
@@ -179,7 +184,10 @@ function ItemPool({
       {actions.editingItem !== undefined && (
         <PoolItemEditor
           key={`${actions.editingItem.id}:${actions.editingItem.raw}`}
+          game={game}
           item={actions.editingItem}
+          runesCatalog={runesCatalog}
+          controlHandlers={controlHandlers}
           onSave={onUpdateItemById}
           onClose={actions.handleCloseEditor}
         />

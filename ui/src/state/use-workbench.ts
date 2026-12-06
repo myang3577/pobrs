@@ -27,7 +27,7 @@ import { useSnapshot } from "./use-snapshot";
 
 type WorkbenchQueries = Pick<
   IpcClient,
-  "getStatBreakdown" | "listBaseItems" | "listGems" | "listUniques" | "pickPath"
+  "getStatBreakdown" | "listBaseItems" | "listGems" | "listRunes" | "listUniques" | "pickPath"
 >;
 
 interface Workbench extends WorkbenchQueries {
@@ -131,6 +131,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     getStatBreakdown: async (stat: string) => client.getStatBreakdown(stat),
     listBaseItems: async (target: Game) => client.listBaseItems(target),
     listGems: async (target: Game) => client.listGems(target),
+    listRunes: async (target: Game) => client.listRunes(target),
     listUniques: async (target: Game) => client.listUniques(target),
     pickPath: async (request: PickRequest) => client.pickPath(request),
   };

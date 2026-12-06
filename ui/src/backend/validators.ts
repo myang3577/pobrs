@@ -21,6 +21,7 @@ import type {
 import {
   expectArray,
   expectBoolean,
+  expectNullableBoolean,
   expectNullableNumber,
   expectNullableString,
   expectNumber,
@@ -133,6 +134,9 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     main_active_skill: expectNumber(obj, "main_active_skill", command),
     slot: expectNullableString(obj, "slot", command),
     source: expectNullableString(obj, "source", command),
+    spirit_reservation_active: expectNullableBoolean(obj, "spirit_reservation_active", command),
+    spirit_reserved_flat: expectNullableNumber(obj, "spirit_reserved_flat", command),
+    spirit_reserved_percent: expectNullableNumber(obj, "spirit_reserved_percent", command),
   };
 }
 
@@ -140,6 +144,7 @@ function parseItemView(value: unknown, command: string, index: number): ItemView
   const obj = expectRecord(value, command, `items[${index}]`);
   return {
     active: expectBoolean(obj, "active", command),
+    id: expectNumber(obj, "id", command),
     raw: expectString(obj, "raw", command),
     slot: expectString(obj, "slot", command),
     title: expectString(obj, "title", command),

@@ -7,7 +7,8 @@ use crate::{AppError, AppState, GameBundle};
 
 /// Graph layout for `PoE` 2 weapon-set tests:
 ///   1 (start) -- 2 (normal) -- 3 (normal) -- 4 (normal)
-///                 |                           |
+///                 |               |           |
+///                 |               +-- 12 (keystone)
 ///                 +-- 5 (normal) -- 6 (normal)+
 ///   1 -- 7 (keystone), 1 -- 8 (`jewel_socket`), 10 (`asc_start`) -- 11 (ascendancy)
 fn poe2_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
@@ -19,7 +20,7 @@ fn poe2_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
         &[
             test_node(1, "Start", "class_start", &[2, 7, 8], &[]),
             test_node(2, "Hub", "normal", &[3, 5], &["+5 to Intelligence"]),
-            test_node(3, "Top A", "normal", &[4], &["+5 to Intelligence"]),
+            test_node(3, "Top A", "normal", &[4, 12], &["+5 to Intelligence"]),
             test_node(4, "Top B", "normal", &[6], &["+5 to Intelligence"]),
             test_node(5, "Bot A", "normal", &[6], &["+5 to Intelligence"]),
             test_node(6, "Bot B", "normal", &[], &["+5 to Intelligence"]),
@@ -27,6 +28,7 @@ fn poe2_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             test_node(8, "Socket", "jewel_socket", &[], &[]),
             asc_node(10, "Stormweaver", "ascendancy_start", "Stormweaver", &[11]),
             asc_node(11, "Storm", "notable", "Stormweaver", &[]),
+            test_node(12, "Remote Keystone", "keystone", &[], &[]),
         ],
     )
 }
@@ -139,5 +141,67 @@ fn unallocating_prunes_per_set_without_crossing_other_weapon_set_and_undoes() ->
     assert!(restored.nodes.contains(&3));
     assert!(restored.nodes.contains(&4));
     assert_eq!(restored.weapon_sets.get(&1), Some(&vec![3, 4]));
+    Ok(())
+}
+
+#[test]
+fn set_mode_rejects_stays_main_node_behind_weapon_set_bridge() -> TestResult {
+    let mut state = poe2_state("1,2")?;
+
+    // Path [3, 12] in Set 1 assigns 3 to Set 1 and would leave keystone 12 without a main link.
+    assert!(matches!(
+        state.allocate_passive_nodes(&[3, 12], 1),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.preview_nodes_allocation(&[3, 12], 1),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert_eq!(
+        active_spec(state.active_build().ok_or("missing")?)
+            .ok_or("spec")?
+            .nodes,
+        vec![1, 2]
+    );
+
+    // Even with 3 already allocated in Set 1, toggling keystone 12 in Set 1 is rejected.
+    state.toggle_passive_node(3, 1)?;
+    assert!(matches!(
+        state.toggle_passive_node(12, 1),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(
+        !active_spec(state.active_build().ok_or("missing")?)
+            .ok_or("spec")?
+            .nodes
+            .contains(&12)
+    );
+
+    // Main mode promotes 3 to Main and allocates keystone 12 cleanly.
+    state.allocate_passive_nodes(&[3, 12], 0)?;
+    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert!(spec.nodes.contains(&12));
+    assert!(spec.weapon_sets.is_empty());
+    Ok(())
+}
+
+#[test]
+fn unallocating_weapon_set_bridge_prunes_imported_mode0_keystone_behind_it() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(poe2_bundle()?);
+    state.import_build(
+        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
+         ascendClassName=\"Stormweaver\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" nodes=\"1,2,3,12\">\
+         <WeaponSet1 nodes=\"3\"/></Spec></Tree></PathOfBuilding2>",
+    )?;
+
+    let preview = state.preview_node_toggle(3, 0)?;
+    assert_eq!(preview.removed_nodes, vec![3, 12]);
+
+    assert!(!state.toggle_passive_node(3, 0)?);
+    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert_eq!(spec.nodes, vec![1, 2]);
+    assert!(spec.weapon_sets.is_empty());
     Ok(())
 }

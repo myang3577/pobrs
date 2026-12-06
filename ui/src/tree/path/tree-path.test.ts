@@ -4,8 +4,9 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { AllocMode, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { describe, expect, it } from "vitest";
+import { countUnallocatedNodes } from "./use-tree-path";
 import { shortestPathToAllocated } from "./tree-path";
 
 function node(id: number, kind: TreeNodeKind = "normal"): TreeNodeView {
@@ -127,13 +128,53 @@ describe("weapon-set pathing", () => {
       }),
     ).toBeUndefined();
 
-    // Main mode promotes the Set 1 branch [2, 3] along with target 4.
-    expect(
-      shortestPathToAllocated(4, new Set([1, 2, 3]), NODES, EDGES, {
-        mode: 0,
-        set1: set1Only,
-        set2: empty,
-      }),
-    ).toStrictEqual([2, 3, 4]);
+    // Main mode promotes the Set 1 branch [2, 3] along with target 4, spending only 1 new point.
+    const promoted = shortestPathToAllocated(4, new Set([1, 2, 3]), NODES, EDGES, {
+      mode: 0,
+      set1: set1Only,
+      set2: empty,
+    });
+    expect(promoted).toStrictEqual([2, 3, 4]);
+    expect(countUnallocatedNodes([2, 3, 4], new Set([1, 2, 3]))).toBe(1);
+  });
+
+  // 1(main) - 2(normal) - 3(keystone) - 4(normal); 1(main) - 5(socket) - 6(normal)
+  const mainRuleNodes: readonly TreeNodeView[] = [
+    node(1),
+    node(2),
+    node(3, "keystone"),
+    node(4),
+    node(5, "socket"),
+    node(6),
+  ];
+  const mainRuleEdges: readonly (readonly [number, number])[] = [
+    [1, 2],
+    [2, 3],
+    [3, 4],
+    [1, 5],
+    [5, 6],
+  ];
+  function setPath(
+    target: number,
+    allocated: readonly number[],
+    sets: { readonly mode: AllocMode; readonly set1?: readonly number[] },
+  ): readonly number[] | undefined {
+    return shortestPathToAllocated(target, new Set(allocated), mainRuleNodes, mainRuleEdges, {
+      mode: sets.mode,
+      set1: new Set(sets.set1),
+      set2: new Set(),
+    });
+  }
+
+  it("blocks main-only nodes behind weapon-set bridges in set mode", () => {
+    expect(setPath(3, [1], { mode: 1 })).toBeUndefined();
+    expect(setPath(3, [1, 2], { mode: 1, set1: [2] })).toBeUndefined();
+    expect(setPath(4, [1], { mode: 1 })).toBeUndefined();
+    expect(setPath(3, [1, 2], { mode: 0, set1: [2] })).toStrictEqual([2, 3]);
+  });
+
+  it("allows main-only nodes directly on main and set branches beyond them", () => {
+    expect(setPath(5, [1], { mode: 1 })).toStrictEqual([5]);
+    expect(setPath(6, [1], { mode: 1 })).toStrictEqual([5, 6]);
   });
 });

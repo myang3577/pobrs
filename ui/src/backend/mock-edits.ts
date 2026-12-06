@@ -112,6 +112,26 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
   return { ...build, main_socket_group: mainSocketGroup };
 }
 
+function initialSpiritFields(
+  build: BuildView,
+): Pick<
+  SkillGroupView,
+  "spirit_reservation_active" | "spirit_reserved_flat" | "spirit_reserved_percent"
+> {
+  if (build.game === "poe2" && build.evaluated) {
+    return {
+      spirit_reservation_active: true,
+      spirit_reserved_flat: 0,
+      spirit_reserved_percent: 0,
+    };
+  }
+  return {
+    spirit_reservation_active: null,
+    spirit_reserved_flat: null,
+    spirit_reserved_percent: null,
+  };
+}
+
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const nextGroup: SkillGroupView = {
     active_skills: [],
@@ -124,6 +144,7 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     main_active_skill: 1,
     slot: normalizeOptional(slot),
     source: null,
+    ...initialSpiritFields(build),
   };
   return { ...build, skills: [...build.skills, nextGroup] };
 }

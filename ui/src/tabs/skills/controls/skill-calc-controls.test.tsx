@@ -53,6 +53,9 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
     main_active_skill: 1,
     slot: "Weapon 1",
     source: null,
+    spirit_reservation_active: null,
+    spirit_reserved_flat: null,
+    spirit_reserved_percent: null,
     ...overrides,
   };
 }

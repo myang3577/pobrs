@@ -28,6 +28,7 @@ import {
   parseNumberArray,
   parseStringArray,
 } from "./primitives";
+import { parseItemControlsMeta } from "./items";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -196,6 +197,7 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
   return expectArray(response, "all_items", command).map((entry, index) => {
     const obj = expectRecord(entry, command, `all_items[${index}]`);
     return {
+      controls: parseItemControlsMeta(obj["controls"], command, `all_items[${index}].controls`),
       equipped_slot: expectNullableString(obj, "equipped_slot", command),
       id: expectNumber(obj, "id", command),
       is_jewel: expectBoolean(obj, "is_jewel", command),
