@@ -9,9 +9,11 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { PaperDoll } from "./PaperDoll";
+import { parseMockItemCraftState } from "../../../backend/mock-build/item-controls";
 
 function item(slot: string, rarity: string, title: string): Omit<ItemView, "id"> {
-  return { active: true, raw: `Rarity: ${rarity}\n${title}\nSteel Ring`, slot, title };
+  const raw = `Rarity: ${rarity}\n${title}\nSteel Ring`;
+  return { active: true, craft_state: parseMockItemCraftState("poe1", raw), raw, slot, title };
 }
 
 function withIds(items: readonly Omit<ItemView, "id">[]): readonly ItemView[] {

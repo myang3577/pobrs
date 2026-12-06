@@ -1,7 +1,16 @@
 // Demo fixtures mirror the Rust commands, including null payloads and numeric literals.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/max-lines, eslint/no-magic-numbers, unicorn/no-null */
 
-import type { Game, ItemControlsMeta, ItemRollableMod, RuneOption, VariantOption } from "../types";
+import type {
+  AltVariantControl,
+  Game,
+  ItemControlsMeta,
+  ItemCraftState,
+  ItemRollableMod,
+  RuneOption,
+  TaggedModLine,
+  VariantOption,
+} from "../types";
 
 const DEFAULT_ROLL = 0.5;
 const RANGE_PATTERN = /\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)/u;
@@ -14,12 +23,43 @@ const NON_MOD_PREFIXES: readonly string[] = [
   "Variant:",
   "Selected ",
   "Has Alt ",
+  "Has Second Alt ",
   "Sockets:",
   "Rune:",
   "Implicits:",
   "Item Level:",
   "Version:",
   "Base Variant:",
+  "Quality:",
+  "Catalyst:",
+  "CatalystQuality:",
+  "Corrupted",
+  "Twice Corrupted",
+  "Mirrored",
+  "Synthesised Item",
+];
+
+const INFLUENCE_NAMES: readonly string[] = [
+  "Shaper",
+  "Elder",
+  "Crusader",
+  "Redeemer",
+  "Hunter",
+  "Warlord",
+  "Searing Exarch",
+  "Eater of Worlds",
+];
+
+const ALT_SLOT_HEADERS: readonly (readonly [number, readonly string[], readonly string[]])[] = [
+  [1, ["Has Alt Variant:"], ["Selected Alt Variant:"]],
+  [
+    2,
+    ["Has Second Alt Variant:", "Has Alt Variant Two:"],
+    ["Selected Second Alt Variant:", "Selected Alt Variant Two:"],
+  ],
+  [3, ["Has Alt Variant Three:"], ["Selected Alt Variant Three:"]],
+  [4, ["Has Alt Variant Four:"], ["Selected Alt Variant Four:"]],
+  [5, ["Has Alt Variant Five:"], ["Selected Alt Variant Five:"]],
 ];
 
 const POE2_RUNES: readonly RuneOption[] = [
@@ -75,8 +115,17 @@ function stripTags(line: string): string {
   return line.replaceAll(/\{[^}]+\}/gu, "").trim();
 }
 
+function isInfluenceLine(trimmed: string): boolean {
+  return INFLUENCE_NAMES.some((name) => trimmed === `${name} Item`);
+}
+
 function isModCandidate(trimmed: string): boolean {
-  if (trimmed === "" || trimmed === "--------" || trimmed.includes("{rune}")) {
+  if (
+    trimmed === "" ||
+    trimmed === "--------" ||
+    trimmed.includes("{rune}") ||
+    isInfluenceLine(trimmed)
+  ) {
     return false;
   }
   return !NON_MOD_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
@@ -128,6 +177,8 @@ function parseSocketsAndRunes(
 }
 
 interface ParsedVariants {
+  readonly altVariants: readonly AltVariantControl[];
+  readonly baseVariant: AltVariantControl | null;
   readonly hasAltVariants: boolean;
   readonly hasBaseVariants: boolean;
   readonly selectedVariant: number | null;
@@ -135,24 +186,83 @@ interface ParsedVariants {
   readonly variantOptions: readonly VariantOption[];
 }
 
+function parseIntHeader(lines: readonly string[], prefixes: readonly string[]): number | null {
+  const line = lines.findLast((entry) => prefixes.some((prefix) => entry.startsWith(prefix)));
+  if (line === undefined) {
+    return null;
+  }
+  const colonIdx = line.indexOf(":");
+  const parsed = Math.trunc(Number(line.slice(colonIdx + 1).trim()));
+  if (Number.isFinite(parsed)) {
+    return parsed;
+  }
+  return null;
+}
+
+function parseAltVariants(
+  lines: readonly string[],
+  variantOptions: readonly VariantOption[],
+): readonly AltVariantControl[] {
+  const result: AltVariantControl[] = [];
+  for (const [slot, enablePrefixes, selectPrefixes] of ALT_SLOT_HEADERS) {
+    const enabled = lines.some((line) =>
+      enablePrefixes.some(
+        (prefix) => line.startsWith(prefix) && line.toLowerCase().includes("true"),
+      ),
+    );
+    if (enabled) {
+      result.push({
+        options: variantOptions,
+        selected: parseIntHeader(lines, selectPrefixes),
+        slot,
+      });
+    }
+  }
+  return result;
+}
+
+function defaultSelected(
+  parsed: number | null,
+  fallback: number,
+  hasOptions: boolean,
+): number | null {
+  if (parsed !== null) {
+    return parsed;
+  }
+  if (hasOptions) {
+    return fallback;
+  }
+  return null;
+}
+
+function parseBaseVariant(lines: readonly string[]): AltVariantControl | null {
+  const options = lines
+    .filter((line) => line.startsWith("Base Variant:"))
+    .map((line, idx) => ({ id: idx + 1, label: line.slice("Base Variant:".length).trim() }));
+  const selected = parseIntHeader(lines, ["Selected Base Variant:"]);
+  if (options.length === 0 && selected === null) {
+    return null;
+  }
+  return { options, selected: defaultSelected(selected, 1, options.length > 0), slot: 0 };
+}
+
 function parseVariantHeader(lines: readonly string[]): ParsedVariants {
   const variantOptions = lines
     .filter((line) => line.startsWith("Variant:"))
     .map((line, idx) => ({ id: idx + 1, label: line.slice("Variant:".length).trim() }));
-  const selectedLine = lines.findLast((line) => line.startsWith("Selected Variant:"));
-  let selectedVariant: number | null = null;
-  if (selectedLine !== undefined) {
-    const parsed = Math.trunc(Number(selectedLine.slice("Selected Variant:".length).trim()));
-    if (Number.isFinite(parsed)) {
-      selectedVariant = parsed;
-    }
-  }
-  if (selectedVariant === null && variantOptions.length > 0) {
-    selectedVariant = variantOptions.length;
-  }
+  const selectedVariant = defaultSelected(
+    parseIntHeader(lines, ["Selected Variant:"]),
+    variantOptions.length,
+    variantOptions.length > 0,
+  );
+  const altVariants = parseAltVariants(lines, variantOptions);
+  const baseVariant = parseBaseVariant(lines);
   return {
-    hasAltVariants: lines.some((line) => line.startsWith("Has Alt Variant")),
-    hasBaseVariants: lines.some((line) => line.startsWith("Base Variant:")),
+    altVariants,
+    baseVariant,
+    hasAltVariants:
+      altVariants.length > 0 || lines.some((line) => line.startsWith("Has Alt Variant")),
+    hasBaseVariants: baseVariant !== null,
     selectedVariant,
     usesVariantGroups: lines.some(
       (line) => line.startsWith("Version:") || line.includes("{group:"),
@@ -209,6 +319,8 @@ function parseMockItemControls(game: Game, raw: string): ItemControlsMeta {
   const rollableMods = parseRollableMods(lines, variants.selectedVariant);
   const sockets = parseSocketsAndRunes(game, lines);
   return {
+    alt_variants: variants.altVariants,
+    base_variant: variants.baseVariant,
     compatible_runes: sockets.compatibleRunes,
     has_alt_variants: variants.hasAltVariants,
     has_base_variants: variants.hasBaseVariants,
@@ -221,4 +333,187 @@ function parseMockItemControls(game: Game, raw: string): ItemControlsMeta {
   };
 }
 
-export { RANGE_TAG_PATTERN, isModCandidate, mockRunes, parseMockItemControls };
+function readRarityLine(line: string | undefined): {
+  readonly consumed: boolean;
+  readonly rarity: string;
+} {
+  if (line !== undefined && line.startsWith("Rarity:")) {
+    const parsed = line.slice("Rarity:".length).trim().toUpperCase();
+    if (parsed !== "") {
+      return { consumed: true, rarity: parsed };
+    }
+    return { consumed: true, rarity: "NORMAL" };
+  }
+  return { consumed: false, rarity: "NORMAL" };
+}
+
+function isSeparateBaseLine(rarity: string, candidate: string | undefined): candidate is string {
+  const named = rarity === "RARE" || rarity === "UNIQUE" || rarity === "RELIC";
+  return (
+    named &&
+    candidate !== undefined &&
+    candidate !== "" &&
+    candidate !== "--------" &&
+    !NON_MOD_PREFIXES.some((prefix) => candidate.startsWith(prefix)) &&
+    !candidate.startsWith("+") &&
+    !candidate.startsWith("{")
+  );
+}
+
+function headerStartOf(lines: readonly string[]): {
+  readonly idx: number;
+  readonly rarity: string;
+} {
+  let idx = 0;
+  if (lines[idx]?.startsWith("Item Class:") === true) {
+    idx += 1;
+  }
+  const { consumed, rarity } = readRarityLine(lines[idx]);
+  if (consumed) {
+    idx += 1;
+  }
+  if (lines[idx] === "--------") {
+    idx += 1;
+  }
+  return { idx, rarity };
+}
+
+function parseHeaderIdentity(lines: readonly string[]): {
+  readonly baseName: string;
+  readonly bodyStart: number;
+  readonly name: string;
+  readonly rarity: string;
+} {
+  const { idx, rarity } = headerStartOf(lines);
+  const name = lines[idx] ?? "";
+  const candidateBase = lines[idx + 1];
+  if (isSeparateBaseLine(rarity, candidateBase)) {
+    return { baseName: candidateBase, bodyStart: idx + 2, name, rarity };
+  }
+  return { baseName: name, bodyStart: idx + 1, name, rarity };
+}
+
+function parseModTag(line: string, isImplicit: boolean): string {
+  if (line.includes("{enchant}")) {
+    return "enchant";
+  }
+  if (line.includes("{crafted}")) {
+    return "crafted";
+  }
+  if (line.includes("{fractured}")) {
+    return "fractured";
+  }
+  if (line.includes("{implicit}") || isImplicit) {
+    return "implicit";
+  }
+  return "explicit";
+}
+
+function parseMockMods(body: readonly string[]): readonly TaggedModLine[] {
+  let remainingImplicits = parseIntHeader(body, ["Implicits:"]) ?? 0;
+  const mods: TaggedModLine[] = [];
+  for (const line of body.filter((entry) => isModCandidate(entry))) {
+    const isImplicit = remainingImplicits > 0;
+    if (isImplicit) {
+      remainingImplicits -= 1;
+    }
+    const text = stripTags(line);
+    if (text !== "") {
+      mods.push({ tag: parseModTag(line, isImplicit), text });
+    }
+  }
+  return mods;
+}
+
+function parseQualityValue(lines: readonly string[]): number | null {
+  const line = lines.findLast((entry) => entry.startsWith("Quality:"));
+  if (line === undefined) {
+    return null;
+  }
+  const match = /\d+/u.exec(line.slice("Quality:".length));
+  if (match === null) {
+    return null;
+  }
+  return Number(match[0]);
+}
+
+function parseAnointFromMods(mods: readonly TaggedModLine[]): string | null {
+  for (const mod of mods) {
+    if (/^Allocates\s+/iu.test(mod.text) && !mod.text.toLowerCase().includes(" if ")) {
+      const target = mod.text.slice("Allocates ".length).trim();
+      if (target !== "") {
+        return target;
+      }
+    }
+  }
+  return null;
+}
+
+function parseCatalystFields(
+  body: readonly string[],
+): Pick<ItemCraftState, "catalyst" | "catalyst_quality"> {
+  const line = body.findLast((entry) => entry.startsWith("Catalyst:"));
+  if (line === undefined) {
+    return { catalyst: null, catalyst_quality: null };
+  }
+  const name = line.slice("Catalyst:".length).trim();
+  if (name === "") {
+    return { catalyst: null, catalyst_quality: null };
+  }
+  return { catalyst: name, catalyst_quality: parseIntHeader(body, ["CatalystQuality:"]) ?? 20 };
+}
+
+function parsePoe1CraftFields(
+  game: Game,
+  body: readonly string[],
+  baseName: string,
+): Pick<ItemCraftState, "catalyst" | "catalyst_quality" | "influences" | "synthesised"> {
+  if (game !== "poe1") {
+    return { catalyst: null, catalyst_quality: null, influences: [], synthesised: false };
+  }
+  return {
+    ...parseCatalystFields(body),
+    influences: INFLUENCE_NAMES.filter((inf) => body.includes(`${inf} Item`)),
+    synthesised: body.includes("Synthesised Item") || baseName.startsWith("Synthesised "),
+  };
+}
+
+function parseSocketsValue(body: readonly string[]): string {
+  const line = body.findLast((entry) => entry.startsWith("Sockets:"));
+  if (line === undefined) {
+    return "";
+  }
+  return line.slice("Sockets:".length).trim();
+}
+
+/** Lightweight mock parser for structured crafting state. */
+function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
+  const lines = raw.split("\n").map((line) => line.trim());
+  const { baseName, bodyStart, name, rarity } = parseHeaderIdentity(lines);
+  const body = lines.slice(bodyStart);
+  const mods = parseMockMods(body);
+  const twiceCorrupted = game === "poe2" && body.includes("Twice Corrupted");
+  return {
+    ...parsePoe1CraftFields(game, body, baseName),
+    anoint: parseAnointFromMods(mods),
+    base_name: baseName,
+    corrupted: twiceCorrupted || body.includes("Corrupted"),
+    mirrored: body.includes("Mirrored"),
+    mods,
+    name,
+    quality: parseQualityValue(body),
+    rarity,
+    sockets: parseSocketsValue(body),
+    twice_corrupted: twiceCorrupted,
+  };
+}
+
+export {
+  ALT_SLOT_HEADERS,
+  INFLUENCE_NAMES,
+  RANGE_TAG_PATTERN,
+  isModCandidate,
+  mockRunes,
+  parseMockItemControls,
+  parseMockItemCraftState,
+};

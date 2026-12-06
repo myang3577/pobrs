@@ -1,102 +1,171 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+// Inline handlers are idiomatic React; list caps and null payloads mirror IPC.
+/* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
 
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+// Props carry readonly unique option arrays.
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
-
-import { filterUniques, uniqueTypesOf } from "./unique-items";
+import type { Game, UniqueItemOption, UniqueRankEntry } from "../../../backend/types";
+import {
+  effectiveUniqueSlot,
+  filterUniques,
+  inferUniqueRankSlot,
+  uniqueTypesOf,
+} from "./unique-items";
 import { useMemo, useState } from "react";
 import { CardLayout } from "../card/CardLayout";
 import type { GameList } from "../../use-game-list";
 import type { JSX } from "react";
 import { PickerNotice } from "../PickerNotice";
-import { PreviewButton } from "../card/PreviewButton";
 import type { PreviewEquipFn } from "../pool/use-item-diff-preview";
-import { TypeSelect } from "../TypeSelect";
-import type { UniqueItemOption } from "../../../backend/types";
+import type { RankUniquesFn } from "./use-unique-ranking";
+import { UniqueFilterBar } from "./UniqueFilterBar";
+import type { UniqueFilterState } from "./UniqueFilterBar";
+import { UniquePickerRow } from "./UniquePickerRow";
+import type { UniqueRowData } from "./UniquePickerRow";
 import { useItemDiffPreview } from "../pool/use-item-diff-preview";
+import { useUniqueRanking } from "./use-unique-ranking";
 
 const MAX_SHOWN = 100;
 
-interface UniqueItemPickerProps {
-  readonly buildRevision: number;
-  readonly uniques: GameList<UniqueItemOption>;
-  /** Non-mutating stat-diff preview handler for hovering or focusing a unique. */
+interface UniquePickerActions {
   readonly onPreviewEquip: PreviewEquipFn | undefined;
-  /** Called with the item text and the default slot of the chosen unique. */
   readonly onPick: (rawText: string, slot: string | null) => void;
+  readonly onDirectEquip?: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
+  readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
+  readonly onRankUniques?: RankUniquesFn | undefined;
 }
 
+interface UniqueItemPickerProps extends UniquePickerActions {
+  readonly buildRevision: number;
+  readonly game: Game;
+  readonly uniques: GameList<UniqueItemOption>;
+}
+
+function toRankedRows(entries: readonly UniqueRankEntry[], slot: string): readonly UniqueRowData[] {
+  return entries.map((entry) => ({
+    base_name: entry.base_name,
+    default_slot: slot,
+    delta: entry.delta,
+    item_type: entry.item_type,
+    name: entry.name,
+    raw: entry.raw,
+    relative_delta: entry.relative_delta,
+  }));
+}
+
+function displayedRowsOf(
+  rankEnabled: boolean,
+  ranked: { readonly entries: readonly UniqueRankEntry[]; readonly slot: string } | undefined,
+  matches: readonly UniqueItemOption[],
+): readonly UniqueRowData[] {
+  if (rankEnabled && ranked !== undefined) {
+    return toRankedRows(ranked.entries, ranked.slot);
+  }
+  return matches;
+}
+
+function previewSlotOf(
+  game: Game,
+  targetSlot: string,
+  preview: UniqueRowData | undefined,
+): string | undefined {
+  if (preview === undefined) {
+    return undefined;
+  }
+  return effectiveUniqueSlot(game, targetSlot, preview.default_slot) ?? undefined;
+}
+
+const INITIAL_FILTER: UniqueFilterState = {
+  itemType: "",
+  query: "",
+  rankEnabled: false,
+  rankStat: "combined_dps",
+  targetSlot: "",
+};
+
 /**
- * Searchable list of unique items. Choosing one fills in its item text; hover previews stat diff
- * for uniques that have a default equipment slot.
+ * Searchable unique browser with target-slot override, direct Equip / + Pool actions,
+ * hover stat-diff preview, and opt-in stat-impact ranking.
  */
 function UniqueItemPicker({
   buildRevision,
+  game,
   uniques,
   onPreviewEquip,
   onPick,
+  onDirectEquip,
+  onAddToPool,
+  onRankUniques,
 }: UniqueItemPickerProps): JSX.Element {
-  const [query, setQuery] = useState("");
-  const [itemType, setItemType] = useState("");
-  const [preview, setPreview] = useState<UniqueItemOption>();
+  const [filter, setFilter] = useState<UniqueFilterState>(INITIAL_FILTER);
+  const [preview, setPreview] = useState<UniqueRowData>();
   const itemTypes = useMemo(() => uniqueTypesOf(uniques.items), [uniques]);
   const matches = useMemo(
-    () => filterUniques(uniques.items, query, itemType),
-    [uniques, query, itemType],
+    () =>
+      filterUniques(uniques.items, {
+        game,
+        itemType: filter.itemType,
+        query: filter.query,
+        slot: filter.targetSlot,
+      }),
+    [filter.itemType, filter.query, filter.targetSlot, game, uniques],
   );
-  const previewSlot = preview?.default_slot ?? undefined;
+  const rankSlot = inferUniqueRankSlot(game, filter.targetSlot, matches);
+  const ranking = useUniqueRanking(onRankUniques, {
+    buildRevision,
+    enabled: filter.rankEnabled,
+    itemType: filter.itemType,
+    query: filter.query,
+    slot: rankSlot,
+    stat: filter.rankStat,
+  });
+  const rows = displayedRowsOf(filter.rankEnabled, ranking.result, matches);
   const diff = useItemDiffPreview(onPreviewEquip, {
     rawText: preview?.raw,
     revision: buildRevision,
-    slot: previewSlot,
+    slot: previewSlotOf(game, filter.targetSlot, preview),
   });
+
   return (
     <div className="base-item-picker">
-      <div className="form-row">
-        <input
-          type="search"
-          aria-label="Search unique items"
-          placeholder="Search name, base, type, or mod..."
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-        />
-        <TypeSelect
-          label="Unique item type"
-          types={itemTypes}
-          value={itemType}
-          onChange={setItemType}
-        />
-      </div>
+      <UniqueFilterBar
+        game={game}
+        filter={filter}
+        itemTypes={itemTypes}
+        rankable={onRankUniques !== undefined}
+        hasRankSlot={rankSlot !== undefined}
+        rankingLoading={ranking.loading}
+        rankingError={ranking.error}
+        onFilterChange={setFilter}
+      />
       <PickerNotice list={uniques} noun="unique items" />
-      {uniques.items.length > 0 && matches.length === 0 && (
+      {uniques.items.length > 0 && rows.length === 0 && !ranking.loading && (
         <p className="muted">No matching uniques.</p>
       )}
       <CardLayout raw={preview?.raw} deltas={diff?.deltas} diffSlot={diff?.slot}>
         <ul className="base-item-list" aria-label="Unique items">
-          {matches.slice(0, MAX_SHOWN).map((unique) => (
-            <li key={unique.raw}>
-              <PreviewButton
-                label={`${unique.name} (${unique.base_name}, ${unique.item_type})`}
+          {rows.slice(0, MAX_SHOWN).map((row) => {
+            const equipSlot = effectiveUniqueSlot(game, filter.targetSlot, row.default_slot);
+            return (
+              <UniquePickerRow
+                key={row.raw}
+                row={row}
+                equipSlot={equipSlot}
                 onPick={() => {
-                  onPick(unique.raw, unique.default_slot);
+                  onPick(row.raw, equipSlot);
                 }}
                 onPreview={() => {
-                  setPreview(unique);
+                  setPreview(row);
                 }}
+                onDirectEquip={onDirectEquip}
+                onAddToPool={onAddToPool}
               />
-            </li>
-          ))}
+            );
+          })}
         </ul>
       </CardLayout>
-      {matches.length > MAX_SHOWN && (
+      {rows.length > MAX_SHOWN && (
         <p className="muted">
-          Showing {MAX_SHOWN} of {matches.length} uniques. Refine the search.
+          Showing {MAX_SHOWN} of {rows.length} uniques. Refine the search.
         </p>
       )}
     </div>
@@ -104,3 +173,4 @@ function UniqueItemPicker({
 }
 
 export { UniqueItemPicker };
+export type { UniquePickerActions };

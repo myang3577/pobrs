@@ -1,7 +1,21 @@
 // Demo fixtures mirror the JSON that the Rust commands return, including null and field order.
 /* oxlint-disable eslint/no-magic-numbers, eslint/sort-keys, unicorn/no-null */
 
-import type { BaseItemOption, Game, UniqueItemOption } from "../types";
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type {
+  BaseItemOption,
+  BuildView,
+  Game,
+  ItemRankStat,
+  RankUniquesInput,
+  StatMap,
+  UniqueItemOption,
+  UniqueRankEntry,
+  UniqueRankingResult,
+} from "../types";
+import { slotsForGame } from "../../header/game-metadata";
 
 /** Equipment slot of each item type. It mirrors the Rust mapping for the sample types. */
 const SLOT_OF_TYPE: Readonly<Record<string, string>> = {
@@ -172,4 +186,86 @@ function mockUniques(game: Game): readonly UniqueItemOption[] {
   );
 }
 
-export { mockBaseItems, mockUniques };
+const RANK_STAT_KEYS: Readonly<Record<ItemRankStat, readonly string[]>> = {
+  combined_dps: ["CombinedDPS", "TotalDPS"],
+  ehp: ["TotalEHP"],
+  es: ["EnergyShield"],
+  full_dps: ["FullDPS"],
+  life: ["Life"],
+};
+
+function slotMatchesUnique(slot: string, entry: UniqueItemOption): boolean {
+  const normalized = slot.replace(/ Swap$/u, "");
+  if (normalized.startsWith("Ring ")) {
+    return entry.item_type === "Ring";
+  }
+  if (normalized.startsWith("Flask ")) {
+    return entry.item_type === "Flask";
+  }
+  if (normalized.startsWith("Charm ")) {
+    return entry.item_type === "Charm";
+  }
+  if (normalized === "Weapon 1" || normalized === "Weapon 2") {
+    return entry.default_slot === "Weapon 1" || entry.default_slot === "Weapon 2";
+  }
+  return entry.item_type === normalized;
+}
+
+function readRankStat(stats: StatMap, stat: ItemRankStat): number {
+  for (const key of RANK_STAT_KEYS[stat]) {
+    const value = stats[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value;
+    }
+  }
+  return 0;
+}
+
+function relativeDeltaOf(delta: number, baseline: number): number {
+  if (baseline > 0) {
+    return delta / baseline;
+  }
+  return 0;
+}
+
+/** Deterministic mock unique ranking for `rankUniquesForSlot`. */
+function mockRankUniquesForSlot(
+  build: BuildView,
+  input: RankUniquesInput,
+  evaluateRaw: (slot: string, raw: string) => StatMap,
+): UniqueRankingResult {
+  const slot = input.slot.trim();
+  if (!slotsForGame(build.game).includes(slot)) {
+    throw new Error(`invalid ${build.game} item slot '${slot}'`);
+  }
+  const needle = (input.query ?? "").trim().toLowerCase();
+  const typeFilter = (input.itemType ?? "").trim();
+  const baseline = readRankStat(build.stats, input.stat);
+  const entries: UniqueRankEntry[] = mockUniques(build.game)
+    .filter(
+      (entry) =>
+        slotMatchesUnique(slot, entry) &&
+        (typeFilter === "" || entry.item_type === typeFilter) &&
+        (needle === "" ||
+          entry.name.toLowerCase().includes(needle) ||
+          entry.base_name.toLowerCase().includes(needle) ||
+          entry.item_type.toLowerCase().includes(needle) ||
+          entry.raw.toLowerCase().includes(needle)),
+    )
+    .map((entry) => {
+      const after = readRankStat(evaluateRaw(slot, entry.raw), input.stat);
+      const delta = after - baseline;
+      return {
+        base_name: entry.base_name,
+        delta,
+        item_type: entry.item_type,
+        name: entry.name,
+        raw: entry.raw,
+        relative_delta: relativeDeltaOf(delta, baseline),
+      };
+    })
+    .toSorted((left, right) => right.delta - left.delta || left.name.localeCompare(right.name));
+  return { baseline_value: baseline, entries, slot, stat: input.stat };
+}
+
+export { mockBaseItems, mockRankUniquesForSlot, mockUniques };

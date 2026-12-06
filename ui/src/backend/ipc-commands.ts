@@ -1,7 +1,15 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocMode, BuildView, IpcClient, PickRequest, PowerStat } from "./types";
+import type {
+  AllocMode,
+  BuildView,
+  IpcClient,
+  ItemCraftPatch,
+  PickRequest,
+  PowerStat,
+  VariantSlot,
+} from "./types";
 import {
   parseItemDiffPreview,
   parseNodeDiffPreview,
@@ -71,15 +79,19 @@ type ItemCommands = Pick<
   IpcClient,
   | "addItem"
   | "deleteItem"
+  | "duplicatePoolItem"
   | "equipCustomItem"
+  | "equipPoolItem"
   | "previewEquipItem"
   | "previewUpdateItemText"
   | "setItemModRange"
   | "setItemRune"
   | "setItemVariant"
+  | "setItemVariantSlot"
   | "toggleFlask"
   | "unequipSlot"
   | "updateItemById"
+  | "updateItemCraft"
   | "updateItemText"
 >;
 
@@ -87,8 +99,11 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
   return {
     addItem: async (rawText: string) => edit("add_item", { rawText }),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
+    duplicatePoolItem: async (itemId: number) => edit("duplicate_pool_item", { itemId }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),
+    equipPoolItem: async (itemId: number, slot: string) =>
+      edit("equip_pool_item", { itemId, slot }),
     previewEquipItem: async (slot: string, rawText: string) =>
       parseItemDiffPreview(
         await invoke("preview_equip_item", { rawText, slot }),
@@ -105,10 +120,14 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       edit("set_item_rune", { itemId, runeName, socketIndex }),
     setItemVariant: async (itemId: number, variant: number) =>
       edit("set_item_variant", { itemId, variant }),
+    setItemVariantSlot: async (itemId: number, slot: VariantSlot, variantId: number) =>
+      edit("set_item_variant_slot", { itemId, slot, variantId }),
     toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateItemById: async (itemId: number, rawText: string) =>
       edit("update_item_by_id", { itemId, rawText }),
+    updateItemCraft: async (itemId: number, patch: ItemCraftPatch) =>
+      edit("update_item_craft", { itemId, patch }),
     updateItemText: async (slot: string, rawText: string) =>
       edit("update_item_text", { rawText, slot }),
   };

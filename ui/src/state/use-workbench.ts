@@ -12,6 +12,7 @@ import type {
   PickRequest,
   PowerStat,
   RankSupportGemsInput,
+  RankUniquesInput,
   TreeGraphView,
 } from "../backend/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -37,6 +38,7 @@ type WorkbenchQueries = Pick<
   | "listUniques"
   | "pickPath"
   | "rankSupportGems"
+  | "rankUniquesForSlot"
 >;
 
 interface Workbench extends WorkbenchQueries {
@@ -148,6 +150,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listUniques: async (target: Game) => client.listUniques(target),
     pickPath: async (request: PickRequest) => client.pickPath(request),
     rankSupportGems: async (input: RankSupportGemsInput) => client.rankSupportGems(input),
+    rankUniquesForSlot: async (input: RankUniquesInput) => client.rankUniquesForSlot(input),
   };
 }
 

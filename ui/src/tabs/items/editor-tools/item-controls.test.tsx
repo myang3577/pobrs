@@ -45,6 +45,8 @@ const SAMPLE_RUNES: readonly RuneOption[] = [
 
 function makeControls(overrides: Partial<ItemControlsMeta> = {}): ItemControlsMeta {
   return {
+    alt_variants: [],
+    base_variant: null,
     compatible_runes: ["Desert Rune", "Storm Rune"],
     has_alt_variants: false,
     has_base_variants: false,
@@ -136,30 +138,6 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
 });
 
-function findItem(build: BuildView, itemId: number): BuildItemView {
-  const item = build.all_items.find((entry) => entry.id === itemId);
-  if (item === undefined) {
-    throw new Error(`item ${itemId} is missing`);
-  }
-  return item;
-}
-
-/** A mock `PoE` 2 client with one pool item that has rune sockets, variants, and a roll. */
-async function mockClientWithControlItem(): Promise<{
-  readonly client: ReturnType<typeof createMockClient>;
-  readonly itemId: number;
-}> {
-  const client = createMockClient();
-  await client.loadGameData("poe2", "/mock/poe2");
-  await client.importBuild("<PathOfBuilding2/>");
-  const added = await client.addItem(CONTROL_ITEM_TEXT);
-  const item = added.all_items.at(-1);
-  if (item === undefined) {
-    throw new Error("the added item is missing");
-  }
-  return { client, itemId: item.id };
-}
-
 async function mockPoe2BuildView(): Promise<BuildView> {
   const client = createMockClient();
   await client.loadGameData("poe2", "/mock/poe2");
@@ -227,18 +205,9 @@ describe(ItemControls, () => {
     expect(handleSetItemRune).toHaveBeenCalledWith(7, 1, "Storm Rune");
   });
 
-  it("switches the primary variant and notes preserved alternate variants", () => {
+  it("switches the primary variant", () => {
     const { handlers, handleSetItemVariant } = makeHandlers();
-    render(
-      <ItemControls
-        game="poe2"
-        itemId={7}
-        controls={makeControls({ has_alt_variants: true })}
-        runesCatalog={SAMPLE_RUNES}
-        handlers={handlers}
-      />,
-    );
-    expect(screen.getByText(/Alternate variant selections are preserved/u)).toBeDefined();
+    renderControls(handlers);
     fireEvent.change(screen.getByLabelText("Primary item variant"), { target: { value: "2" } });
     expect(handleSetItemVariant).toHaveBeenCalledWith(7, 2);
   });
@@ -336,6 +305,22 @@ describe(ItemControls, () => {
 
 const POOL_ITEM: BuildItemView = {
   controls: makeControls(),
+  craft_state: {
+    anoint: null,
+    base_name: "Expert Hexer's Robe",
+    catalyst: null,
+    catalyst_quality: null,
+    corrupted: false,
+    influences: [],
+    mirrored: false,
+    mods: [],
+    name: "Ember Mantle",
+    quality: null,
+    rarity: "UNIQUE",
+    sockets: "S S",
+    synthesised: false,
+    twice_corrupted: false,
+  },
   equipped_slot: null,
   id: 7,
   is_jewel: false,
@@ -434,31 +419,6 @@ describe(PoolItemEditor, () => {
     });
     expect(onSave).toHaveBeenCalledExactlyOnceWith(7, EDITED_TEXT);
     expect(onClose).toHaveBeenCalledExactlyOnceWith();
-  });
-});
-
-describe("mock backend item controls and undo", () => {
-  it("lists runes for PoE 2 only", async () => {
-    const { client } = await mockClientWithControlItem();
-    const runes = await client.listRunes("poe2");
-    expect(runes.map((rune) => rune.name)).toContain("Desert Rune");
-    await expect(client.listRunes("poe1")).resolves.toStrictEqual([]);
-  });
-
-  it("sockets a rune and updates a roll by item ID", async () => {
-    const { client, itemId } = await mockClientWithControlItem();
-    const socketed = await client.setItemRune(itemId, 0, "Desert Rune");
-    expect(findItem(socketed, itemId).controls.runes).toStrictEqual(["Desert Rune", null]);
-    const rolled = await client.setItemModRange(itemId, 1, 1);
-    expect(findItem(rolled, itemId).controls.rollable_mods[0]?.range).toBe(1);
-  });
-
-  it("switches the variant and undoes the switch", async () => {
-    const { client, itemId } = await mockClientWithControlItem();
-    const switched = await client.setItemVariant(itemId, 2);
-    expect(findItem(switched, itemId).controls.selected_variant).toBe(2);
-    const undone = await client.undoBuild();
-    expect(findItem(undone, itemId).controls.selected_variant).toBe(1);
   });
 });
 

@@ -23,18 +23,34 @@ interface ItemCardProps {
   readonly diffSlot?: string | undefined;
 }
 
-/** A PoB style item card: rarity colored header, stats, requirements, and mods by kind. */
+/** A PoB style item card: rarity colored header, influences, catalyst, stats, runes, and mods. */
 function ItemCard({ raw, label = "Item card", deltas, diffSlot }: ItemCardProps): JSX.Element {
   const item = useMemo(() => parseItemDisplay(raw), [raw]);
-  const hasStats = item.properties.length > 0 || item.requirements.length > 0;
+  const hasStats =
+    item.catalyst !== undefined || item.properties.length > 0 || item.requirements.length > 0;
   return (
     <article className={`item-card item-card-${item.rarity.toLowerCase()}`} aria-label={label}>
       <header className="item-card-header">
         <div className="item-card-name">{item.name}</div>
         {item.baseType !== undefined && <div className="item-card-base">{item.baseType}</div>}
+        {item.influences.length > 0 && (
+          <div className="item-card-influences" aria-label="Item influences">
+            {item.influences.map((influence) => (
+              <span key={influence} className="item-card-influence">
+                {influence}
+              </span>
+            ))}
+          </div>
+        )}
       </header>
       {hasStats && (
         <ul className="item-card-block" aria-label="Item stats">
+          {item.catalyst !== undefined && (
+            <li className="item-card-property item-card-catalyst">
+              <span className="muted">Catalyst: </span>
+              <span className="item-card-value">{item.catalyst}</span>
+            </li>
+          )}
           {withKeys(item.properties, (property) => property.label).map(
             ({ item: property, key }) => (
               <li key={key} className="item-card-property">
@@ -49,6 +65,15 @@ function ItemCard({ raw, label = "Item card", deltas, diffSlot }: ItemCardProps)
               {item.requirements.join(", ")}
             </li>
           )}
+        </ul>
+      )}
+      {item.runes.length > 0 && (
+        <ul className="item-card-block" aria-label="Socketed runes">
+          {withKeys(item.runes, (rune) => rune).map(({ item: rune, key }) => (
+            <li key={key} className="item-mod item-mod-rune">
+              Rune: {rune}
+            </li>
+          ))}
         </ul>
       )}
       <ModBlock mods={item.enchants} label="Enchants" />

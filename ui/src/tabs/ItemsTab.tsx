@@ -10,8 +10,11 @@ import type {
   BaseItemOption,
   BuildView,
   Game,
+  RankUniquesInput,
   RuneOption,
+  TreeGraphView,
   UniqueItemOption,
+  UniqueRankingResult,
 } from "../backend/types";
 import type { BuildEdits } from "../state/use-build-edits";
 import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
@@ -30,10 +33,14 @@ interface ItemsTabProps {
   readonly game: Game;
   /** Whether the game data of `game` is loaded. */
   readonly loaded: boolean;
+  readonly tree?: TreeGraphView | undefined;
   readonly edits: BuildEdits;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
+  readonly rankUniquesForSlot?:
+    | ((input: RankUniquesInput) => Promise<UniqueRankingResult>)
+    | undefined;
 }
 
 /** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
@@ -42,15 +49,18 @@ function ItemsTab({
   buildRevision,
   game,
   loaded,
+  tree,
   edits,
   listBaseItems,
   listRunes,
   listUniques,
+  rankUniquesForSlot,
 }: ItemsTabProps): JSX.Element {
   const activeGame = build?.game ?? game;
   const items = build?.items ?? [];
   const allItems = build?.all_items ?? [];
   const [slot, setSlot] = useState("");
+  const [craftOpen, setCraftOpen] = useState(false);
   const selected = items.find((item) => item.slot === slot) ?? items[0];
   const selectedBuildItem = allItems.find((entry) => entry.id === selected?.id);
   const runes = useGameList(listRunes, activeGame, {
@@ -68,8 +78,10 @@ function ItemsTab({
         listUniques={listUniques}
         canEdit={build !== undefined}
         onEquip={edits.handleEquipCustomItem}
+        onAddToPool={edits.handleAddItem}
         onEquipped={setSlot}
         onPreviewEquip={edits.handlePreviewEquipItem}
+        onRankUniques={rankUniquesForSlot}
       />
       {items.length === 0 && <p className="muted">No items equipped.</p>}
       <div className="items-panel">
@@ -95,25 +107,37 @@ function ItemsTab({
             key={`${selected.slot}:${selected.raw}`}
             buildRevision={buildRevision}
             game={activeGame}
+            loaded={loaded}
             item={selected}
             controls={selectedBuildItem?.controls}
+            tree={tree}
+            listBaseItems={listBaseItems}
             runesCatalog={runes.items}
             controlHandlers={edits}
+            craftOpen={craftOpen}
+            onCraftOpenChange={setCraftOpen}
             onSave={edits.handleUpdateItemText}
             onPreview={edits.handlePreviewUpdateItemText}
           />
         )}
       </div>
       <ItemPool
+        buildRevision={buildRevision}
         game={activeGame}
+        loaded={loaded}
         allItems={allItems}
         jewelSockets={build?.jewel_sockets ?? []}
+        tree={tree}
+        listBaseItems={listBaseItems}
         runesCatalog={runes.items}
         controlHandlers={edits}
         canEdit={build !== undefined}
         onAddItem={edits.handleAddItem}
         onUpdateItemById={edits.handleUpdateItemById}
         onDeleteItem={edits.handleDeleteItem}
+        onEquipPoolItem={edits.handleEquipPoolItem}
+        onDuplicatePoolItem={edits.handleDuplicatePoolItem}
+        onPreviewEquip={edits.handlePreviewEquipItem}
       />
     </section>
   );

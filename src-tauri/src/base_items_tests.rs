@@ -87,3 +87,45 @@ fn lists_sorted_uniques_of_the_requested_game() -> TestResult {
     assert_eq!(state.list_uniques(Game::Poe2)?, []);
     Ok(())
 }
+
+#[test]
+fn ranks_uniques_for_slot_by_stat_impact_with_filters() -> TestResult {
+    let state = test_state();
+    state.import_build(
+        "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
+    )?;
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    bundle.data.uniques = serde_json::from_value(json!([
+        {"name": "Small Life Belt", "base_name": "Leather Belt", "item_type": "Belt",
+         "raw": "Rarity: UNIQUE\nSmall Life Belt\nLeather Belt\nImplicits: 0\n+20 to maximum Life"},
+        {"name": "Big Life Belt", "base_name": "Leather Belt", "item_type": "Belt",
+         "raw": "Rarity: UNIQUE\nBig Life Belt\nLeather Belt\nImplicits: 0\n+100 to maximum Life"},
+        {"name": "Some Ring", "base_name": "Steel Ring", "item_type": "Ring",
+         "raw": "Rarity: UNIQUE\nSome Ring\nSteel Ring\nImplicits: 0\n+200 to maximum Life"}
+    ]))?;
+    state.lock()?.load_bundle(bundle);
+
+    let ranked = state.rank_uniques_for_slot("Belt", pob_app::ItemRankStat::Life, None, None)?;
+    assert_eq!(ranked.slot, "Belt");
+    assert_eq!(ranked.stat, pob_app::ItemRankStat::Life);
+    let names: Vec<_> = ranked.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Big Life Belt", "Small Life Belt"]);
+    assert!(ranked.entries[0].delta > ranked.entries[1].delta);
+
+    let filtered = state.rank_uniques_for_slot(
+        "Belt",
+        pob_app::ItemRankStat::Life,
+        Some("Belt"),
+        Some("small"),
+    )?;
+    assert_eq!(filtered.entries.len(), 1);
+    assert_eq!(filtered.entries[0].name, "Small Life Belt");
+
+    assert!(
+        state
+            .rank_uniques_for_slot("NotASlot", pob_app::ItemRankStat::Life, None, None)
+            .is_err()
+    );
+    Ok(())
+}

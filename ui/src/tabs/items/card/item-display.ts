@@ -1,7 +1,7 @@
 // Parses raw Path of Building item text into the sections of the item card.
 
 // Indexes, zero, one, and format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/max-lines, eslint/no-magic-numbers */
 
 // The draft is a mutable accumulator that only this file uses.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -26,6 +26,9 @@ interface ItemDisplay {
   readonly name: string;
   /** The base type line. Magic and Normal items have one name line only. */
   readonly baseType: string | undefined;
+  readonly influences: readonly string[];
+  readonly catalyst: string | undefined;
+  readonly runes: readonly string[];
   readonly properties: readonly ItemProperty[];
   readonly requirements: readonly string[];
   readonly enchants: readonly ItemMod[];
@@ -40,6 +43,10 @@ interface DraftMod extends ItemMod {
 }
 
 interface Draft {
+  influences: string[];
+  catalystName: string | undefined;
+  catalystQuality: string | undefined;
+  runes: string[];
   properties: ItemProperty[];
   requirements: string[];
   mods: DraftMod[];
@@ -55,10 +62,11 @@ const MOD_SUFFIX = /\s+\((?<kind>crafted|fractured|enchant|implicit)\)\s*$/iu;
 const KEY_VALUE = /^(?<key>[A-Za-z][A-Za-z ]*?):\s*(?<value>.*)$/u;
 const VARIANT_TAG = /\{variant:(?<list>[\d,]+)\}/u;
 const REQUIRES = /^Requires\s+(?<list>.+)$/u;
+const CATALYST_QUALITY_LINE = /^Quality\s+\((?<kind>[^)]+?)\s+Modifiers\):\s*(?<value>.+)$/u;
 // Standalone influence marker lines of PoB item text.
 const INFLUENCE_LINE =
-  /^(?:Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds) Item$/u;
-const FLAG_LINES = new Set(["Corrupted", "Mirrored", "Split", "Unidentified"]);
+  /^(?<name>Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds|Synthesised) Item$/u;
+const FLAG_LINES = new Set(["Corrupted", "Mirrored", "Split", "Twice Corrupted", "Unidentified"]);
 const PROPERTY_KEYS = new Set([
   "Armour",
   "Attacks per Second",
@@ -85,8 +93,6 @@ const PROPERTY_KEYS = new Set([
 const HIDDEN_KEYS = new Set([
   "ArmourBasePercentile",
   "Base Variant",
-  "Catalyst",
-  "CatalystQuality",
   "Cluster Jewel Node Count",
   "Cluster Jewel Skill",
   "Crafted",
@@ -99,7 +105,6 @@ const HIDDEN_KEYS = new Set([
   "League",
   "Memory Strands",
   "Prefix",
-  "Rune",
   "Selected Alt Variant",
   "Selected Alt Variant Five",
   "Selected Alt Variant Four",
@@ -171,8 +176,58 @@ function propertyValue(key: string, value: string): string {
   return value;
 }
 
+function formatCatalystQuality(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^\d+$/u.test(trimmed)) {
+    return `+${trimmed}%`;
+  }
+  return trimmed;
+}
+
+function formatCatalyst(name: string | undefined, quality: string | undefined): string | undefined {
+  if (name === undefined) {
+    return undefined;
+  }
+  if (quality === undefined || quality === "") {
+    return name;
+  }
+  return `${name} (${formatCatalystQuality(quality)})`;
+}
+
+function addCatalystKey(draft: Draft, key: string, value: string): boolean {
+  if (key === "Catalyst") {
+    const trimmed = value.trim();
+    if (trimmed !== "" && trimmed !== "None") {
+      draft.catalystName = trimmed;
+    }
+    return true;
+  }
+  if (key === "CatalystQuality") {
+    draft.catalystQuality = value.trim();
+    return true;
+  }
+  return false;
+}
+
+function addMetadataKey(draft: Draft, key: string, value: string): boolean {
+  if (addCatalystKey(draft, key, value)) {
+    return true;
+  }
+  if (key === "Rune") {
+    const trimmed = value.trim();
+    if (trimmed !== "" && trimmed !== "None") {
+      draft.runes.push(trimmed);
+    }
+    return true;
+  }
+  return false;
+}
+
 /** Handles a `Key: value` line. Returns false when the line is not an item header line. */
 function addKeyValue(draft: Draft, key: string, value: string): boolean {
+  if (addMetadataKey(draft, key, value)) {
+    return true;
+  }
   if (key === "Implicits") {
     draft.implicitCount = Number(value) || 0;
   } else if (key === "Variant") {
@@ -189,20 +244,50 @@ function addKeyValue(draft: Draft, key: string, value: string): boolean {
   return true;
 }
 
-function addLine(draft: Draft, raw: string): void {
-  const line = raw.trim();
-  const keyValue = KEY_VALUE.exec(line);
-  const requires = REQUIRES.exec(line);
-  if (line === "" || SEPARATOR.test(line) || INFLUENCE_LINE.test(line)) {
-    return;
+function addCatalystHeader(draft: Draft, line: string): boolean {
+  const catalystLine = CATALYST_QUALITY_LINE.exec(line);
+  if (catalystLine?.groups?.["kind"] === undefined) {
+    return false;
+  }
+  draft.catalystName = catalystLine.groups["kind"].trim();
+  draft.catalystQuality = catalystLine.groups["value"]?.trim();
+  return true;
+}
+
+function addInfluenceHeader(draft: Draft, line: string): boolean {
+  const influence = INFLUENCE_LINE.exec(line)?.groups?.["name"];
+  if (influence === undefined) {
+    return false;
+  }
+  if (!draft.influences.includes(influence)) {
+    draft.influences.push(influence);
+  }
+  return true;
+}
+
+function addStandaloneHeader(draft: Draft, line: string): boolean {
+  if (addInfluenceHeader(draft, line) || addCatalystHeader(draft, line)) {
+    return true;
   }
   if (FLAG_LINES.has(line)) {
     draft.flags.push(line);
-  } else if (requires?.groups?.["list"] !== undefined) {
+    return true;
+  }
+  return false;
+}
+
+function addLine(draft: Draft, raw: string): void {
+  const line = raw.trim();
+  if (line === "" || SEPARATOR.test(line) || addStandaloneHeader(draft, line)) {
+    return;
+  }
+  const requires = REQUIRES.exec(line);
+  if (requires?.groups?.["list"] !== undefined) {
     draft.requirements.push(...requires.groups["list"].split(",").map((part) => part.trim()));
-  } else if (
-    !addKeyValue(draft, keyValue?.groups?.["key"] ?? "", keyValue?.groups?.["value"] ?? "")
-  ) {
+    return;
+  }
+  const keyValue = KEY_VALUE.exec(line);
+  if (!addKeyValue(draft, keyValue?.groups?.["key"] ?? "", keyValue?.groups?.["value"] ?? "")) {
     addMod(draft, line);
   }
 }
@@ -251,11 +336,15 @@ function parseHeader(raw: string): Header {
 function parseItemDisplay(raw: string): ItemDisplay {
   const { rarity, name, baseType, body } = parseHeader(raw);
   const draft: Draft = {
+    catalystName: undefined,
+    catalystQuality: undefined,
     flags: [],
     implicitCount: 0,
+    influences: [],
     mods: [],
     properties: [],
     requirements: [],
+    runes: [],
     selectedVariant: undefined,
     variantCount: 0,
   };
@@ -265,14 +354,17 @@ function parseItemDisplay(raw: string): ItemDisplay {
   const mods = draft.mods.filter((mod) => inSelectedVariant(mod, draft));
   return {
     baseType,
+    catalyst: formatCatalyst(draft.catalystName, draft.catalystQuality),
     enchants: mods.filter((mod) => mod.kind === "enchant"),
     explicits: mods.filter((mod) => mod.kind !== "enchant" && mod.kind !== "implicit"),
     flags: draft.flags,
     implicits: mods.filter((mod) => mod.kind === "implicit"),
+    influences: draft.influences,
     name,
     properties: draft.properties,
     rarity,
     requirements: draft.requirements,
+    runes: draft.runes,
   };
 }
 

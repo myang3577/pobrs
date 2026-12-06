@@ -4,7 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { BuildItemView, BuildView, JewelItemView } from "../types";
-import { parseMockItemControls } from "./item-controls";
+import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
+import { slotsForGame } from "../../header/game-metadata";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
 const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
@@ -112,6 +113,7 @@ function addItem(build: BuildView, rawText: string): BuildView {
   const trimmed = requireItemText(rawText);
   const nextEntry: BuildItemView = {
     controls: parseMockItemControls(build.game, trimmed),
+    craft_state: parseMockItemCraftState(build.game, trimmed),
     equipped_slot: null,
     id: nextItemId(build.all_items),
     is_jewel: isMockJewelText(trimmed),
@@ -120,6 +122,66 @@ function addItem(build: BuildView, rawText: string): BuildView {
     used_in_sets: [],
   };
   const all_items = [...build.all_items, nextEntry];
+  return { ...build, all_items, jewel_items: syncJewelItems(all_items) };
+}
+
+function withActiveSet(sets: readonly number[], activeSet: number): readonly number[] {
+  if (sets.includes(activeSet)) {
+    return sets;
+  }
+  return [...sets, activeSet];
+}
+
+function equipPoolItem(build: BuildView, itemId: number, slot: string): BuildView {
+  const trimmedSlot = slot.trim();
+  if (!slotsForGame(build.game).includes(trimmedSlot)) {
+    throw new Error(`invalid ${build.game} item slot '${trimmedSlot}'`);
+  }
+  const target = build.all_items.find((item) => item.id === itemId);
+  if (target === undefined) {
+    throw new Error(`item ${itemId} not found in the active build`);
+  }
+  const all_items = build.all_items.map((item) => {
+    if (item.id === itemId) {
+      return {
+        ...item,
+        equipped_slot: trimmedSlot,
+        used_in_sets: withActiveSet(item.used_in_sets, build.active_item_set),
+      };
+    }
+    if (item.equipped_slot === trimmedSlot) {
+      return {
+        ...item,
+        equipped_slot: null,
+        used_in_sets: item.used_in_sets.filter((setId) => setId !== build.active_item_set),
+      };
+    }
+    return item;
+  });
+  const nextEquipped = {
+    active: true,
+    craft_state: target.craft_state,
+    id: target.id,
+    raw: target.raw,
+    slot: trimmedSlot,
+    title: target.title,
+  };
+  const withoutPrev = build.items.filter((item) => item.slot !== trimmedSlot && item.id !== itemId);
+  return { ...build, all_items, items: [...withoutPrev, nextEquipped] };
+}
+
+function duplicatePoolItem(build: BuildView, itemId: number): BuildView {
+  const source = build.all_items.find((item) => item.id === itemId);
+  if (source === undefined) {
+    throw new Error(`item ${itemId} not found in the active build`);
+  }
+  const copy: BuildItemView = {
+    ...source,
+    equipped_slot: null,
+    id: nextItemId(build.all_items),
+    used_in_sets: [],
+  };
+  const all_items = [...build.all_items, copy];
   return { ...build, all_items, jewel_items: syncJewelItems(all_items) };
 }
 
@@ -147,11 +209,13 @@ function updateItemById(build: BuildView, itemId: number, rawText: string): Buil
   }
   const title = itemTitleFromRaw(trimmed);
   const isJewel = isMockJewelText(trimmed);
+  const craft_state = parseMockItemCraftState(build.game, trimmed);
   const all_items = build.all_items.map((item) => {
     if (item.id === itemId) {
       return {
         ...item,
         controls: parseMockItemControls(build.game, trimmed),
+        craft_state,
         is_jewel: isJewel,
         raw: trimmed,
         title,
@@ -159,14 +223,18 @@ function updateItemById(build: BuildView, itemId: number, rawText: string): Buil
     }
     return item;
   });
-  const items = build.items.map((item) => {
-    if (item.slot === existing.equipped_slot) {
-      return { ...item, raw: trimmed, title };
-    }
-    return item;
-  });
-  const jewel_sockets = updateSocketsForItem(build.jewel_sockets, itemId, { isJewel, title });
-  return { ...build, all_items, items, jewel_items: syncJewelItems(all_items), jewel_sockets };
+  return {
+    ...build,
+    all_items,
+    items: build.items.map((item) => {
+      if (item.slot === existing.equipped_slot) {
+        return { ...item, craft_state, raw: trimmed, title };
+      }
+      return item;
+    }),
+    jewel_items: syncJewelItems(all_items),
+    jewel_sockets: updateSocketsForItem(build.jewel_sockets, itemId, { isJewel, title }),
+  };
 }
 
 function deleteItem(build: BuildView, itemId: number): BuildView {
@@ -186,6 +254,8 @@ function deleteItem(build: BuildView, itemId: number): BuildView {
 export {
   addItem,
   deleteItem,
+  duplicatePoolItem,
+  equipPoolItem,
   isMockJewelText,
   itemTitleFromRaw,
   nextItemId,

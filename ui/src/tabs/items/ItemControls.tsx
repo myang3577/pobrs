@@ -1,6 +1,16 @@
-// Props carry readonly control metadata and rune catalogs.
+// Props carry readonly control metadata, craft state, and rune catalogs.
 
-import type { Game, ItemControlsMeta, RuneOption } from "../../backend/types";
+import type {
+  BaseItemOption,
+  Game,
+  ItemControlsMeta,
+  ItemCraftPatch,
+  ItemCraftState,
+  RuneOption,
+  TreeGraphView,
+  VariantSlot,
+} from "../../backend/types";
+import { ItemCraftWorkbench } from "./editor-tools/crafting/ItemCraftWorkbench";
 import type { JSX } from "react";
 import { ModRangeControls } from "./editor-tools/ModRangeControls";
 import { RuneSocketControls } from "./editor-tools/RuneSocketControls";
@@ -13,57 +23,112 @@ interface ItemControlHandlers {
     runeName: string | null,
   ) => Promise<boolean>;
   readonly handleSetItemVariant: (itemId: number, variant: number) => Promise<boolean>;
+  readonly handleSetItemVariantSlot?:
+    | ((itemId: number, slot: VariantSlot, variantId: number) => Promise<boolean>)
+    | undefined;
   readonly handleSetItemModRange: (
     itemId: number,
     lineId: number,
     value: number,
   ) => Promise<boolean>;
+  readonly handleUpdateItemCraft?:
+    | ((itemId: number, patch: ItemCraftPatch) => Promise<boolean>)
+    | undefined;
+}
+
+/** Shared crafting catalog and control props forwarded to equipped and pool item editors. */
+interface ItemEditContext {
+  readonly loaded?: boolean | undefined;
+  readonly tree?: TreeGraphView | undefined;
+  readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
+  readonly runesCatalog?: readonly RuneOption[] | undefined;
+  readonly controlHandlers?: ItemControlHandlers | undefined;
+  readonly craftOpen?: boolean | undefined;
+  readonly onCraftOpenChange?: ((open: boolean) => void) | undefined;
 }
 
 interface ItemControlsProps {
   readonly game: Game;
+  readonly loaded?: boolean | undefined;
   readonly itemId: number;
   readonly controls: ItemControlsMeta;
+  readonly craftState?: ItemCraftState | undefined;
+  readonly tree?: TreeGraphView | undefined;
+  readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
   readonly runesCatalog: readonly RuneOption[];
   readonly disabled?: boolean | undefined;
   /** Why the controls are disabled. It shows above them and disables them. */
   readonly lockedReason?: string | undefined;
+  readonly craftOpen?: boolean | undefined;
+  readonly onCraftOpenChange?: ((open: boolean) => void) | undefined;
   readonly handlers: ItemControlHandlers;
 }
 
 const EMPTY_COUNT = 0;
 
-function hasAnyControls(game: Game, controls: ItemControlsMeta): boolean {
+function hasAnyControls(game: Game, controls: ItemControlsMeta, hasCraft: boolean): boolean {
+  if (hasCraft) {
+    return true;
+  }
   const hasRunes = game === "poe2" && controls.rune_sockets > EMPTY_COUNT;
   const hasVariants =
     controls.variant_options.length > EMPTY_COUNT ||
+    controls.alt_variants.length > EMPTY_COUNT ||
+    controls.base_variant !== null ||
     controls.uses_variant_groups ||
     controls.has_base_variants;
   const hasMods = controls.rollable_mods.length > EMPTY_COUNT;
   return hasRunes || hasVariants || hasMods;
 }
 
-/** Shared item variant, mod-range roll, and `PoE` 2 rune socket controls by stable item ID. */
+/** Shared item crafting workbench, variant, mod-range roll, and `PoE` 2 rune socket controls. */
 function ItemControls({
   game,
+  loaded = false,
   itemId,
   controls,
+  craftState,
+  tree,
+  listBaseItems,
   runesCatalog,
   disabled: disabledProp = false,
   lockedReason,
+  craftOpen,
+  onCraftOpenChange,
   handlers,
 }: ItemControlsProps): JSX.Element | undefined {
-  if (!hasAnyControls(game, controls)) {
+  const {
+    handleSetItemModRange,
+    handleSetItemRune,
+    handleSetItemVariant,
+    handleSetItemVariantSlot,
+    handleUpdateItemCraft,
+  } = handlers;
+  const canCraft = craftState !== undefined && handleUpdateItemCraft !== undefined;
+  if (!hasAnyControls(game, controls, canCraft)) {
     return undefined;
   }
   const disabled = disabledProp || lockedReason !== undefined;
-  const { handleSetItemModRange, handleSetItemRune, handleSetItemVariant } = handlers;
   return (
     <section className="item-controls" aria-label="Item controls">
       {lockedReason !== undefined && (
         <p className="muted item-controls-locked" role="status">
           {lockedReason}
         </p>
+      )}
+      {canCraft && (
+        <ItemCraftWorkbench
+          game={game}
+          loaded={loaded}
+          itemId={itemId}
+          craftState={craftState}
+          tree={tree}
+          listBaseItems={listBaseItems}
+          disabled={disabled}
+          open={craftOpen}
+          onOpenChange={onCraftOpenChange}
+          onUpdateCraft={handleUpdateItemCraft}
+        />
       )}
       {game === "poe2" && (
         <RuneSocketControls
@@ -80,6 +145,7 @@ function ItemControls({
         controls={controls}
         disabled={disabled}
         onSetVariant={handleSetItemVariant}
+        onSetVariantSlot={handleSetItemVariantSlot}
       />
       <ModRangeControls
         itemId={itemId}
@@ -92,4 +158,4 @@ function ItemControls({
 }
 
 export { ItemControls };
-export type { ItemControlHandlers };
+export type { ItemControlHandlers, ItemEditContext };

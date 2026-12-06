@@ -12,6 +12,7 @@ import type { JSX, SyntheticEvent } from "react";
 import { BaseItemPicker } from "./BaseItemPicker";
 import { ItemDiffBadges } from "./pool/ItemDiffBadges";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
+import type { RankUniquesFn } from "./uniques/use-unique-ranking";
 import { SlotSelect } from "./SlotSelect";
 import { UniqueBrowser } from "./uniques/UniqueBrowser";
 import { slotsForGame } from "../../header/game-metadata";
@@ -27,8 +28,10 @@ interface EquipCustomItemFormProps {
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   readonly canEdit: boolean;
   readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
+  readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
   readonly onEquipped: (slot: string) => void;
   readonly onPreviewEquip: PreviewEquipFn | undefined;
+  readonly onRankUniques?: RankUniquesFn | undefined;
 }
 
 function resolveSlot(slots: readonly string[], current: string): string {
@@ -38,14 +41,11 @@ function resolveSlot(slots: readonly string[], current: string): string {
   return slots[0] ?? "Weapon 1";
 }
 
-function previewWhenEditable(
-  canEdit: boolean,
-  onPreviewEquip: PreviewEquipFn | undefined,
-): PreviewEquipFn | undefined {
+function whenEditable<TValue>(canEdit: boolean, value: TValue | undefined): TValue | undefined {
   if (!canEdit) {
     return undefined;
   }
-  return onPreviewEquip;
+  return value;
 }
 
 function pickNotice(slots: readonly string[], defaultSlot: string | null): string | undefined {
@@ -61,6 +61,7 @@ interface EquipFormState {
   readonly rawText: string;
   readonly slots: readonly string[];
   readonly setRawText: (text: string) => void;
+  readonly handleDirectEquip: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleSlotChange: (slot: string) => void;
   readonly handlePick: (text: string, defaultSlot: string | null) => void;
   readonly handleSubmit: (event: SyntheticEvent) => Promise<void>;
@@ -84,6 +85,17 @@ function useEquipFormState(
     }
   }
 
+  async function handleDirectEquip(targetSlot: string, text: string): Promise<boolean> {
+    if (!canEdit) {
+      return false;
+    }
+    const ok = await onEquip(targetSlot, text);
+    if (ok) {
+      onEquipped(targetSlot);
+    }
+    return ok;
+  }
+
   async function handleSubmit(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
     if (canEdit && rawText.trim() !== "" && (await onEquip(effectiveSlot, rawText))) {
@@ -95,6 +107,7 @@ function useEquipFormState(
 
   return {
     effectiveSlot,
+    handleDirectEquip,
     handlePick,
     handleSlotChange: setSlot,
     handleSubmit,
@@ -114,13 +127,17 @@ function EquipCustomItemForm({
   listUniques,
   canEdit,
   onEquip,
+  onAddToPool,
   onEquipped,
   onPreviewEquip,
+  onRankUniques,
 }: EquipCustomItemFormProps): JSX.Element {
   const form = useEquipFormState({ canEdit, game, onEquip, onEquipped });
   const [creating, setCreating] = useState(false);
   const bases = useGameList(listBaseItems, game, { enabled: creating, loaded });
-  const activePreview = previewWhenEditable(canEdit, onPreviewEquip);
+  const activePreview = whenEditable(canEdit, onPreviewEquip);
+  const activeDirectEquip = whenEditable(canEdit, form.handleDirectEquip);
+  const activeAddToPool = whenEditable(canEdit, onAddToPool);
   const formDiff = useItemDiffPreview(activePreview, {
     rawText: form.rawText,
     revision: buildRevision,
@@ -161,7 +178,14 @@ function EquipCustomItemForm({
       >
         Create from Base
       </button>
-      {creating && <BaseItemPicker bases={bases} onPick={form.handlePick} />}
+      {creating && (
+        <BaseItemPicker
+          bases={bases}
+          onPick={form.handlePick}
+          onDirectEquip={activeDirectEquip}
+          onAddToPool={activeAddToPool}
+        />
+      )}
       <UniqueBrowser
         buildRevision={buildRevision}
         game={game}
@@ -170,6 +194,9 @@ function EquipCustomItemForm({
         disabled={!canEdit}
         onPreviewEquip={activePreview}
         onPick={form.handlePick}
+        onDirectEquip={activeDirectEquip}
+        onAddToPool={activeAddToPool}
+        onRankUniques={whenEditable(canEdit, onRankUniques)}
       />
       <label>
         Paste item text

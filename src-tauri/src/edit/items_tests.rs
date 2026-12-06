@@ -199,3 +199,99 @@ fn desktop_item_controls_expose_metadata_and_apply_variant_roll_and_rune_edits()
     assert!((undone.all_items[0].controls.rollable_mods[0].range - 0.5).abs() < 1e-6);
     Ok(())
 }
+
+#[test]
+fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(ITEM_POOL_XML)?;
+
+    let initial = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(initial.items[0].craft_state.rarity, "RARE");
+    assert_eq!(initial.items[0].craft_state.base_name, "Steel Ring");
+    assert_eq!(
+        initial.all_items[0].craft_state,
+        initial.items[0].craft_state
+    );
+
+    let crafted = state.update_item_craft(
+        1,
+        pob_app::ItemCraftPatch {
+            quality: Some(20),
+            corrupted: Some(true),
+            anoint: Some(Some("Brute".to_owned())),
+            catalyst: Some(Some("Fertile".to_owned())),
+            catalyst_quality: Some(20),
+            influences: Some(vec!["Shaper".to_owned()]),
+            add_mod: Some(pob_app::TaggedModLine {
+                tag: "crafted".to_owned(),
+                text: "+40 to maximum Life".to_owned(),
+            }),
+            ..pob_app::ItemCraftPatch::default()
+        },
+    )?;
+    let craft = &crafted.items[0].craft_state;
+    assert_eq!(craft.quality, Some(20));
+    assert!(craft.corrupted);
+    assert_eq!(craft.anoint.as_deref(), Some("Brute"));
+    assert_eq!(craft.catalyst.as_deref(), Some("Fertile"));
+    assert_eq!(craft.catalyst_quality, Some(20));
+    assert_eq!(craft.influences, vec!["Shaper"]);
+    assert!(
+        craft
+            .mods
+            .iter()
+            .any(|m| m.tag == "crafted" && m.text == "+40 to maximum Life")
+    );
+
+    let undone = state.undo_build()?;
+    assert!(!undone.items[0].craft_state.corrupted);
+    assert_eq!(undone.items[0].craft_state.anoint, None);
+    Ok(())
+}
+
+#[test]
+fn desktop_set_item_variant_slot_and_pool_equip_duplicate_work() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(
+        "<PathOfBuilding><Build level=\"55\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"7\" variant=\"1\" variantAlt=\"2\">Rarity: UNIQUE\n\
+         Test Ring\nSteel Ring\nVariant: Fire\nVariant: Cold\nVariant: Lightning\n\
+         Has Alt Variant: true\nSelected Variant: 1\nSelected Alt Variant: 2\n\
+         Implicits: 0\n{variant:1}+10% to Fire Resistance\n\
+         {variant:2}+10% to Cold Resistance\n{variant:3}+10% to Lightning Resistance</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"7\"/></ItemSet></Items></PathOfBuilding>",
+    )?;
+
+    let initial = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(initial.all_items[0].controls.alt_variants.len(), 1);
+    assert_eq!(
+        initial.all_items[0].controls.alt_variants[0].selected,
+        Some(2)
+    );
+
+    let switched = state.set_item_variant_slot(7, pob_app::VariantSlot::Alt(1), 3)?;
+    assert_eq!(
+        switched.all_items[0].controls.alt_variants[0].selected,
+        Some(3)
+    );
+
+    let duplicated = state.duplicate_pool_item(7)?;
+    assert_eq!(duplicated.all_items.len(), 2);
+    let copy_id = duplicated.all_items[1].id;
+    assert_eq!(duplicated.all_items[1].equipped_slot, None);
+
+    let equipped = state.equip_pool_item(copy_id, "Ring 2")?;
+    assert!(
+        equipped
+            .items
+            .iter()
+            .any(|item| item.id == copy_id && item.slot == "Ring 2")
+    );
+    assert_eq!(
+        equipped.all_items[1].equipped_slot.as_deref(),
+        Some("Ring 2")
+    );
+    assert!(state.equip_pool_item(copy_id, "Invalid Slot").is_err());
+    Ok(())
+}

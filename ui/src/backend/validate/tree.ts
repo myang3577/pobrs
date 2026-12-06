@@ -29,6 +29,7 @@ import {
   parseStringArray,
 } from "./primitives";
 import { parseItemControlsMeta } from "./items";
+import { parseItemCraftState } from "./item-craft";
 import { parseTreeAnnotations } from "./tree-annotations";
 
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -199,6 +200,11 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
     const obj = expectRecord(entry, command, `all_items[${index}]`);
     return {
       controls: parseItemControlsMeta(obj["controls"], command, `all_items[${index}].controls`),
+      craft_state: parseItemCraftState(
+        obj["craft_state"],
+        command,
+        `all_items[${index}].craft_state`,
+      ),
       equipped_slot: expectNullableString(obj, "equipped_slot", command),
       id: expectNumber(obj, "id", command),
       is_jewel: expectBoolean(obj, "is_jewel", command),

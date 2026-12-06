@@ -1,11 +1,26 @@
 // Mock edits mirror Rust validation and Option<T> null payloads.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/max-lines, eslint/no-magic-numbers, unicorn/no-null */
 
 // The mock implements the async IpcClient interface without waiting.
 /* oxlint-disable typescript/require-await */
 
-import type { BuildItemView, BuildView, IpcClient } from "../types";
-import { RANGE_TAG_PATTERN, isModCandidate, parseMockItemControls } from "./item-controls";
+import {
+  ALT_SLOT_HEADERS,
+  INFLUENCE_NAMES,
+  RANGE_TAG_PATTERN,
+  isModCandidate,
+  parseMockItemControls,
+  parseMockItemCraftState,
+} from "./item-controls";
+import type {
+  BuildItemView,
+  BuildView,
+  Game,
+  IpcClient,
+  ItemCraftPatch,
+  VariantSlot,
+} from "../types";
+import { itemTitleFromRaw } from "./item-pool";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
   const item = build.all_items.find((entry) => entry.id === itemId);
@@ -18,15 +33,17 @@ function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
 function updateRawById(build: BuildView, itemId: number, nextRaw: string): BuildView {
   findItemOrThrow(build, itemId);
   const controls = parseMockItemControls(build.game, nextRaw);
+  const craftState = parseMockItemCraftState(build.game, nextRaw);
+  const title = itemTitleFromRaw(nextRaw);
   const all_items = build.all_items.map((item) => {
     if (item.id === itemId) {
-      return { ...item, controls, raw: nextRaw };
+      return { ...item, controls, craft_state: craftState, raw: nextRaw, title };
     }
     return item;
   });
   const items = build.items.map((item) => {
     if (item.id === itemId) {
-      return { ...item, raw: nextRaw };
+      return { ...item, craft_state: craftState, raw: nextRaw, title };
     }
     return item;
   });
@@ -167,9 +184,268 @@ function setMockItemModRange(
   return updateRawById(build, input.itemId, rewriteModLineRange(item.raw, input.lineId, tag));
 }
 
+interface LineRewrite {
+  readonly afterPrefix: string;
+  readonly nextLine: string;
+  readonly prefixes: readonly string[];
+}
+
+function rewritePrefixedLine(raw: string, rewrite: LineRewrite): string {
+  const lines = raw.split("\n");
+  const existingIdx = lines.findIndex((line) =>
+    rewrite.prefixes.some((prefix) => line.trim().startsWith(prefix)),
+  );
+  if (existingIdx !== -1) {
+    return lines
+      .map((line, idx) => {
+        if (idx === existingIdx) {
+          return rewrite.nextLine;
+        }
+        return line;
+      })
+      .join("\n");
+  }
+  lines.splice(insertIndexAfter(lines, rewrite.afterPrefix), 0, rewrite.nextLine);
+  return lines.join("\n");
+}
+
+function setBaseVariant(build: BuildView, item: BuildItemView, variantId: number): BuildView {
+  const base = item.controls.base_variant;
+  if (base === null || !base.options.some((opt) => opt.id === variantId)) {
+    throw new Error(`base variant ${variantId} is unavailable on item ${item.id}`);
+  }
+  const nextRaw = rewritePrefixedLine(item.raw, {
+    afterPrefix: "Base Variant:",
+    nextLine: `Selected Base Variant: ${variantId}`,
+    prefixes: ["Selected Base Variant:"],
+  });
+  return updateRawById(build, item.id, nextRaw);
+}
+
+function setAltVariant(
+  build: BuildView,
+  item: BuildItemView,
+  input: { readonly altSlot: number; readonly variantId: number },
+): BuildView {
+  const alt = item.controls.alt_variants.find((entry) => entry.slot === input.altSlot);
+  if (alt === undefined || !alt.options.some((opt) => opt.id === input.variantId)) {
+    throw new Error(`alt variant ${input.variantId} is unavailable for slot ${input.altSlot}`);
+  }
+  const header = ALT_SLOT_HEADERS.find(([num]) => num === input.altSlot);
+  const prefixes = header?.[2] ?? ["Selected Alt Variant:"];
+  const label = prefixes[0] ?? "Selected Alt Variant:";
+  const nextRaw = rewritePrefixedLine(item.raw, {
+    afterPrefix: "Variant:",
+    nextLine: `${label} ${input.variantId}`,
+    prefixes,
+  });
+  return updateRawById(build, item.id, nextRaw);
+}
+
+function setMockItemVariantSlot(
+  build: BuildView,
+  input: { readonly itemId: number; readonly slot: VariantSlot; readonly variantId: number },
+): BuildView {
+  if (input.slot === "primary") {
+    return setMockItemVariant(build, input.itemId, input.variantId);
+  }
+  const item = findItemOrThrow(build, input.itemId);
+  if (input.slot === "base") {
+    return setBaseVariant(build, item, input.variantId);
+  }
+  return setAltVariant(build, item, { altSlot: input.slot.alt, variantId: input.variantId });
+}
+
+function formatTaggedMod(tag: string, text: string): string {
+  const lower = tag.trim().toLowerCase();
+  if (lower === "explicit") {
+    return text.trim();
+  }
+  return `{${lower}}${text.trim()}`;
+}
+
+function formatHeaderLines(state: BuildItemView["craft_state"]): string[] {
+  const lines = [`Rarity: ${state.rarity}`];
+  const named = state.rarity === "RARE" || state.rarity === "UNIQUE" || state.rarity === "RELIC";
+  if (named) {
+    lines.push(state.name || "Crafted Item", state.base_name);
+  } else {
+    lines.push(state.base_name || state.name);
+  }
+  if (state.quality !== null) {
+    lines.push(`Quality: +${state.quality}%`);
+  }
+  if (state.sockets !== "") {
+    lines.push(`Sockets: ${state.sockets}`);
+  }
+  return lines;
+}
+
+function formatPoe1PropertyLines(game: Game, state: BuildItemView["craft_state"]): string[] {
+  if (game !== "poe1") {
+    return [];
+  }
+  const lines = state.influences.map((influence) => `${influence} Item`);
+  if (state.synthesised) {
+    lines.push("Synthesised Item");
+  }
+  if (state.catalyst !== null) {
+    lines.push(`Catalyst: ${state.catalyst}`);
+    if (state.catalyst_quality !== null) {
+      lines.push(`CatalystQuality: ${state.catalyst_quality}`);
+    }
+  }
+  return lines;
+}
+
+function formatModAndFlagLines(state: BuildItemView["craft_state"]): string[] {
+  const implicits = state.mods.filter((mod) => mod.tag === "implicit" || mod.tag === "enchant");
+  const explicits = state.mods.filter((mod) => mod.tag !== "implicit" && mod.tag !== "enchant");
+  const lines = [
+    `Implicits: ${implicits.length}`,
+    ...[...implicits, ...explicits].map((mod) => formatTaggedMod(mod.tag, mod.text)),
+  ];
+  if (state.twice_corrupted) {
+    lines.push("Twice Corrupted");
+  } else if (state.corrupted) {
+    lines.push("Corrupted");
+  }
+  if (state.mirrored) {
+    lines.push("Mirrored");
+  }
+  return lines;
+}
+
+function buildCraftedRaw(game: Game, state: BuildItemView["craft_state"]): string {
+  return [
+    ...formatHeaderLines(state),
+    ...formatPoe1PropertyLines(game, state),
+    ...formatModAndFlagLines(state),
+  ].join("\n");
+}
+
+function applyAnointPatch(
+  game: Game,
+  mods: BuildItemView["craft_state"]["mods"],
+  anoint: string | null | undefined,
+): BuildItemView["craft_state"]["mods"] {
+  if (anoint === undefined) {
+    return mods;
+  }
+  const filtered = mods.filter((mod) => !/^Allocates\s+/iu.test(mod.text));
+  if (anoint === null || anoint.trim() === "") {
+    return filtered;
+  }
+  let tag = "enchant";
+  if (game === "poe1") {
+    tag = "crafted";
+  }
+  return [{ tag, text: `Allocates ${anoint.trim()}` }, ...filtered];
+}
+
+function nextCraftMods(
+  game: Game,
+  mods: BuildItemView["craft_state"]["mods"],
+  patch: ItemCraftPatch,
+): BuildItemView["craft_state"]["mods"] {
+  let next = [...mods];
+  if (patch.remove_mod_index !== undefined) {
+    if (patch.remove_mod_index < 0 || patch.remove_mod_index >= next.length) {
+      throw new Error(`modifier index ${patch.remove_mod_index} is out of range`);
+    }
+    next.splice(patch.remove_mod_index, 1);
+  }
+  next = [...applyAnointPatch(game, next, patch.anoint)];
+  if (patch.add_mod !== undefined && patch.add_mod.text.trim() !== "") {
+    next.push({ tag: patch.add_mod.tag, text: patch.add_mod.text.trim() });
+  }
+  return next;
+}
+
+function validateMockCraftPatch(game: Game, patch: ItemCraftPatch): void {
+  if (game === "poe1" && patch.twice_corrupted !== undefined) {
+    throw new Error("twice corrupted requires PoE 2");
+  }
+  if (
+    game === "poe2" &&
+    (patch.influences !== undefined ||
+      patch.synthesised !== undefined ||
+      patch.catalyst !== undefined ||
+      patch.catalyst_quality !== undefined)
+  ) {
+    throw new Error("influences, synthesis, and catalysts require PoE 1");
+  }
+  if (patch.influences !== undefined && patch.influences.length > 2) {
+    throw new Error("select at most two influences");
+  }
+  if (patch.influences !== undefined) {
+    for (const inf of patch.influences) {
+      if (!INFLUENCE_NAMES.includes(inf)) {
+        throw new Error(`unknown influence '${inf}'`);
+      }
+    }
+  }
+}
+
+function resolveNullableField(
+  patchValue: string | null | undefined,
+  prevValue: string | null,
+): string | null {
+  if (patchValue === undefined) {
+    return prevValue;
+  }
+  return patchValue;
+}
+
+function resolveTwiceCorrupted(prev: boolean, patch: ItemCraftPatch): boolean {
+  if (patch.corrupted === false) {
+    return false;
+  }
+  return patch.twice_corrupted ?? prev;
+}
+
+function resolveCatalystQuality(
+  catalyst: string | null,
+  prevQuality: number | null,
+  patchQuality: number | undefined,
+): number | null {
+  if (catalyst === null) {
+    return null;
+  }
+  return patchQuality ?? prevQuality ?? 20;
+}
+
+function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftPatch): BuildView {
+  validateMockCraftPatch(build.game, patch);
+  const prev = findItemOrThrow(build, itemId).craft_state;
+  const twiceCorrupted = resolveTwiceCorrupted(prev.twice_corrupted, patch);
+  const catalyst = resolveNullableField(patch.catalyst, prev.catalyst);
+  const nextState: BuildItemView["craft_state"] = {
+    anoint: resolveNullableField(patch.anoint, prev.anoint),
+    base_name: patch.base_name ?? prev.base_name,
+    catalyst,
+    catalyst_quality: resolveCatalystQuality(
+      catalyst,
+      prev.catalyst_quality,
+      patch.catalyst_quality,
+    ),
+    corrupted: twiceCorrupted || (patch.corrupted ?? prev.corrupted),
+    influences: patch.influences ?? prev.influences,
+    mirrored: patch.mirrored ?? prev.mirrored,
+    mods: nextCraftMods(build.game, prev.mods, patch),
+    name: patch.name ?? prev.name,
+    quality: patch.quality ?? prev.quality,
+    rarity: (patch.rarity ?? prev.rarity).toUpperCase(),
+    sockets: patch.sockets ?? prev.sockets,
+    synthesised: patch.synthesised ?? prev.synthesised,
+    twice_corrupted: twiceCorrupted,
+  };
+  return updateRawById(build, itemId, buildCraftedRaw(build.game, nextState));
+}
+
 type ItemControlMockCommands = Pick<
   IpcClient,
-  "setItemModRange" | "setItemRune" | "setItemVariant"
+  "setItemModRange" | "setItemRune" | "setItemVariant" | "setItemVariantSlot" | "updateItemCraft"
 >;
 
 function createItemControlMockCommands(
@@ -182,6 +458,10 @@ function createItemControlMockCommands(
       edit((build) => setMockItemRune(build, { itemId, runeName, socketIndex })),
     setItemVariant: async (itemId, variant) =>
       edit((build) => setMockItemVariant(build, itemId, variant)),
+    setItemVariantSlot: async (itemId, slot, variantId) =>
+      edit((build) => setMockItemVariantSlot(build, { itemId, slot, variantId })),
+    updateItemCraft: async (itemId, patch) =>
+      edit((build) => updateMockItemCraft(build, itemId, patch)),
   };
 }
 

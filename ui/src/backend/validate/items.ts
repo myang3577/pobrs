@@ -2,11 +2,11 @@
 /* oxlint-disable unicorn/no-null */
 
 import type {
+  AltVariantControl,
   ItemControlsMeta,
   ItemRollableMod,
   RuneOption,
   RuneSlotOption,
-  VariantOption,
 } from "../types";
 import {
   expectArray,
@@ -18,6 +18,7 @@ import {
   invalidResponse,
   parseStringArray,
 } from "./primitives";
+import { parseAltVariantControl, parseVariantOption } from "./item-craft";
 
 function parseRuneSlot(value: unknown, command: string, field: string): RuneSlotOption {
   const obj = expectRecord(value, command, field);
@@ -43,14 +44,6 @@ function parseRuneOptions(value: unknown, command: string): readonly RuneOption[
       ),
     };
   });
-}
-
-function parseVariantOption(value: unknown, command: string, field: string): VariantOption {
-  const obj = expectRecord(value, command, field);
-  return {
-    id: expectNumber(obj, "id", command),
-    label: expectString(obj, "label", command),
-  };
 }
 
 function parseRollableMod(value: unknown, command: string, field: string): ItemRollableMod {
@@ -80,10 +73,37 @@ function parseNullableStringArray(
   });
 }
 
+function parseAltVariantsField(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+  field: string,
+): readonly AltVariantControl[] {
+  if (obj["alt_variants"] === undefined) {
+    return [];
+  }
+  return expectArray(obj, "alt_variants", command).map((entry, idx) =>
+    parseAltVariantControl(entry, command, `${field}.alt_variants[${idx}]`),
+  );
+}
+
+function parseBaseVariantField(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+  field: string,
+): AltVariantControl | null {
+  const raw = obj["base_variant"];
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  return parseAltVariantControl(raw, command, `${field}.base_variant`);
+}
+
 /** Validates `BuildItemView.controls` metadata at the IPC boundary. */
 function parseItemControlsMeta(value: unknown, command: string, field: string): ItemControlsMeta {
   const obj = expectRecord(value, command, field);
   return {
+    alt_variants: parseAltVariantsField(obj, command, field),
+    base_variant: parseBaseVariantField(obj, command, field),
     compatible_runes: parseStringArray(obj, "compatible_runes", command),
     has_alt_variants: expectBoolean(obj, "has_alt_variants", command),
     has_base_variants: expectBoolean(obj, "has_base_variants", command),

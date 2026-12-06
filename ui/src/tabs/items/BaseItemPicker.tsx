@@ -14,13 +14,15 @@ import { CardLayout } from "./card/CardLayout";
 import type { GameList } from "../use-game-list";
 import type { JSX } from "react";
 import { PickerNotice } from "./PickerNotice";
+import { PickerRowActions } from "./card/PickerRowActions";
+import type { PickerRowActionsProps } from "./card/PickerRowActions";
 import { PreviewButton } from "./card/PreviewButton";
 import type { Rarity } from "./base-items";
 import { TypeSelect } from "./TypeSelect";
 
 const MAX_SHOWN = 100;
 
-interface BaseItemPickerProps {
+interface BaseItemPickerProps extends Pick<PickerRowActionsProps, "onAddToPool" | "onDirectEquip"> {
   readonly bases: GameList<BaseItemOption>;
   /** Called with the item text and the default slot of the chosen base. */
   readonly onPick: (rawText: string, slot: string | null) => void;
@@ -32,7 +34,12 @@ function describe(base: BaseItemOption): string {
 }
 
 /** Searchable list of base items. Choosing one creates the item text of a new item. */
-function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
+function BaseItemPicker({
+  bases,
+  onPick,
+  onDirectEquip,
+  onAddToPool,
+}: BaseItemPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
   const [itemType, setItemType] = useState("");
   const [previewed, setPreviewed] = useState<BaseItemOption>();
@@ -80,19 +87,28 @@ function BaseItemPicker({ bases, onPick }: BaseItemPickerProps): JSX.Element {
       )}
       <CardLayout raw={previewed && itemTemplate(previewed, rarity)}>
         <ul className="base-item-list" aria-label="Base items">
-          {matches.slice(0, MAX_SHOWN).map((base) => (
-            <li key={base.name}>
-              <PreviewButton
-                label={describe(base)}
-                onPick={() => {
-                  onPick(itemTemplate(base, rarity), base.default_slot);
-                }}
-                onPreview={() => {
-                  setPreviewed(base);
-                }}
-              />
-            </li>
-          ))}
+          {matches.slice(0, MAX_SHOWN).map((base) => {
+            const template = itemTemplate(base, rarity);
+            return (
+              <li key={base.name} className="picker-row">
+                <PreviewButton
+                  label={describe(base)}
+                  onPick={() => {
+                    onPick(template, base.default_slot);
+                  }}
+                  onPreview={() => {
+                    setPreviewed(base);
+                  }}
+                />
+                <PickerRowActions
+                  equipSlot={base.default_slot}
+                  rawText={template}
+                  onDirectEquip={onDirectEquip}
+                  onAddToPool={onAddToPool}
+                />
+              </li>
+            );
+          })}
         </ul>
       </CardLayout>
       {matches.length > MAX_SHOWN && (

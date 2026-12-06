@@ -61,7 +61,7 @@ describe(ItemCard, () => {
     expect(screen.getByText("Fiery Ruby of the Fox").className).toBe("item-card-name");
   });
 
-  it("hides PoB metadata lines of an exported Rare armour item", () => {
+  it("hides percentile metadata while rendering influence badges, catalyst header, and runes", () => {
     render(
       <ItemCard
         raw={[
@@ -69,6 +69,10 @@ describe(ItemCard, () => {
           "Doom Plate",
           "Astral Plate",
           "Shaper Item",
+          "Elder Item",
+          "Catalyst: Fertile",
+          "CatalystQuality: 20",
+          "Rune: Iron Rune",
           "ArmourBasePercentile: 0.85",
           "Armour: 800",
           "Implicits: 0",
@@ -76,7 +80,10 @@ describe(ItemCard, () => {
         ].join("\n")}
       />,
     );
-    expect(screen.queryByText(/Percentile|Shaper Item/u)).toBeNull();
+    expect(screen.queryByText(/Percentile/u)).toBeNull();
+    expect(screen.getByLabelText("Item influences").textContent).toBe("ShaperElder");
+    expect(screen.getByLabelText("Item stats").textContent).toContain("Catalyst: Fertile (+20%)");
+    expect(screen.getByLabelText("Socketed runes").textContent).toContain("Rune: Iron Rune");
     expect(screen.getByLabelText("Modifiers").children).toHaveLength(1);
   });
 });

@@ -1,6 +1,6 @@
 //! Tauri commands that list base items, unique items, and `PoE` 2 runes.
 
-use pob_app::{BaseItemOption, RuneOption, UniqueItemOption};
+use pob_app::{BaseItemOption, ItemRankStat, RuneOption, UniqueItemOption, UniqueRankingResult};
 use pob_core::Game;
 use tauri::State;
 
@@ -20,6 +20,21 @@ impl DesktopState {
     /// Lists the `PoE` 2 runes and soul cores. Empty for `PoE` 1 or when no data is loaded.
     pub(crate) fn list_runes(&self, game: Game) -> Result<Vec<RuneOption>, String> {
         Ok(self.lock()?.list_runes(game))
+    }
+
+    /// Ranks catalog uniques for `slot` outside the session lock.
+    pub(crate) fn rank_uniques_for_slot(
+        &self,
+        slot: &str,
+        stat: ItemRankStat,
+        item_type: Option<&str>,
+        query: Option<&str>,
+    ) -> Result<UniqueRankingResult, String> {
+        let snapshot = self
+            .lock()?
+            .unique_ranking_snapshot(slot, item_type, query)
+            .map_err(|err| err.to_string())?;
+        snapshot.compute(stat).map_err(|err| err.to_string())
     }
 }
 
@@ -45,4 +60,18 @@ pub(crate) async fn list_runes(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<RuneOption>, String> {
     run_blocking(state, move |desktop| desktop.list_runes(game)).await
+}
+
+#[tauri::command]
+pub(crate) async fn rank_uniques_for_slot(
+    slot: String,
+    stat: ItemRankStat,
+    item_type: Option<String>,
+    query: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<UniqueRankingResult, String> {
+    run_blocking(state, move |desktop| {
+        desktop.rank_uniques_for_slot(&slot, stat, item_type.as_deref(), query.as_deref())
+    })
+    .await
 }

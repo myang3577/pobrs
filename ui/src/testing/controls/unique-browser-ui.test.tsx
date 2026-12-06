@@ -24,8 +24,8 @@ function uniques(): HTMLElement {
 
 function uniqueButtons(): string[] {
   return within(uniques())
-    .queryAllByRole("button")
-    .map((button) => button.textContent ?? "");
+    .queryAllByRole("listitem")
+    .map((item) => within(item).getAllByRole("button")[0]?.textContent ?? "");
 }
 
 /** The picker list with the item card beside it. */
@@ -50,6 +50,14 @@ async function openBrowser(): Promise<IpcClient> {
   fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
   await within(await screen.findByRole("list", { name: "Unique items" })).findByText(/Headhunter/u);
   return client;
+}
+
+function firstElement(elements: readonly HTMLElement[]): HTMLElement {
+  const [first] = elements;
+  if (first === undefined) {
+    throw new Error("expected at least one matching element");
+  }
+  return first;
 }
 
 describe("unique item browser", () => {
@@ -134,5 +142,35 @@ describe("unique item browser", () => {
     fireEvent.focus(within(uniques()).getByRole("button", { name: /Astramentis/u }));
     const next = within(pickerLayout()).getByLabelText("Item card");
     expect(within(next).getByText("Astramentis")).toBeDefined();
+  });
+
+  it("overrides target slot and adds a unique directly to the pool", async () => {
+    const client = await openBrowser();
+    fireEvent.change(screen.getByLabelText("Unique target slot"), { target: { value: "Ring 2" } });
+    expect(uniqueButtons()).toStrictEqual(["Kalandra's Touch (Ring, Ring)"]);
+
+    fireEvent.click(within(uniques()).getByRole("button", { name: "Add to item pool" }));
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.all_items.some((entry) => entry.title.includes("Kalandra's Touch"))).toBe(true);
+    });
+  });
+
+  it("ranks uniques by impact for a target slot and supports direct Equip", async () => {
+    const client = await openBrowser();
+    fireEvent.change(screen.getByLabelText("Unique target slot"), { target: { value: "Belt" } });
+    fireEvent.click(screen.getByLabelText("Rank uniques by impact"));
+    fireEvent.change(screen.getByLabelText("Unique rank stat"), { target: { value: "life" } });
+    const deltas = await within(uniques()).findAllByLabelText("Unique impact delta");
+    expect(deltas.length).toBeGreaterThan(0);
+
+    const firstEquip = firstElement(
+      within(uniques()).getAllByRole("button", { name: "Direct equip to Belt" }),
+    );
+    expect(firstEquip).toBeInstanceOf(HTMLButtonElement);
+    fireEvent.click(firstEquip);
+    await vi.waitFor(async () => {
+      await expect(equippedText(client, "Belt")).resolves.toMatch(/^Rarity: UNIQUE/u);
+    });
   });
 });

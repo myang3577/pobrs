@@ -1600,3 +1600,139 @@ button.danger {
 .breakdown-badge[data-mod-type="OVERRIDE"] {
   color: #fca5a5;
 }
+
+.craft-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.craft-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.craft-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.craft-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.craft-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.craft-current {
+  font-weight: 600;
+}
+
+.craft-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.craft-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.craft-chip {
+  padding: 0.15rem 0.45rem;
+  font-size: 0.78rem;
+}
+
+.craft-chip-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.craft-picker-list,
+.craft-mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.craft-picker-option {
+  width: 100%;
+  text-align: left;
+}
+
+.craft-mod-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.craft-mod-text {
+  flex: 1;
+}
+
+.craft-tag {
+  padding: 0.05rem 0.35rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.picker-row > :first-child {
+  flex: 1;
+}
+
+.picker-row-actions {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.picker-action {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.78rem;
+}
+
+.item-card-influences {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.item-card-influence {
+  padding: 0.05rem 0.4rem;
+  font-size: 0.72rem;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+.item-mod-rune {
+  color: #93c5fd;
+}

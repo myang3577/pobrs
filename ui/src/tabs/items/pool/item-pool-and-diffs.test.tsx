@@ -56,6 +56,14 @@ async function openUniqueList(): Promise<HTMLElement> {
   return screen.findByRole("list", { name: "Unique items" });
 }
 
+function firstMatching(elements: readonly HTMLElement[]): HTMLElement {
+  const [first] = elements;
+  if (first === undefined) {
+    throw new Error("expected matching element");
+  }
+  return first;
+}
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -236,6 +244,44 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
 
     await vi.waitFor(() => {
       expect(within(poolSection).queryByLabelText("Edit pool item text")).toBeNull();
+    });
+  });
+
+  it("supports Duplicate, Equip to slot, and hover stat-diff preview on pool items", async () => {
+    const client = await openItemsTab("PoE 1");
+    const poolSection = screen.getByRole("region", { name: "Item and jewel pool" });
+
+    fireEvent.change(within(poolSection).getByLabelText("Pool item text"), {
+      target: { value: "Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life" },
+    });
+    fireEvent.click(within(poolSection).getByRole("button", { name: "Add to pool" }));
+
+    const beltPreviewBtn = await within(poolSection).findByRole("button", {
+      name: "Titan Cord — Leather Belt",
+    });
+    fireEvent.mouseEnter(beltPreviewBtn);
+    const diffBox = await within(poolSection).findByLabelText("Item stat diff preview");
+    expect(diffBox.textContent).toContain("Equip in Belt");
+    expect(diffBox.textContent).toContain("+60 Life");
+
+    fireEvent.click(
+      within(poolSection).getByRole("button", { name: "Duplicate Titan Cord — Leather Belt" }),
+    );
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(
+        build.all_items.filter((entry) => entry.title === "Titan Cord — Leather Belt"),
+      ).toHaveLength(2);
+    });
+
+    const firstEquipSelect = firstMatching(
+      within(poolSection).getAllByLabelText("Equip Titan Cord — Leather Belt to slot"),
+    );
+    expect(firstEquipSelect).toBeInstanceOf(HTMLSelectElement);
+    fireEvent.change(firstEquipSelect, { target: { value: "Belt" } });
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.items.some((entry) => entry.slot === "Belt")).toBe(true);
     });
   });
 });

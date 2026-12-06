@@ -118,7 +118,7 @@ describe(parseItemDisplay, () => {
     expect([item.rarity, item.name]).toStrictEqual(["NORMAL", "Mystery"]);
   });
 
-  it("hides PoB metadata lines and keeps Spirit, Charm Slots, and Limited to as properties", () => {
+  it("surfaces influences, catalyst, and runes while hiding internal PoB metadata", () => {
     const item = parseItemDisplay(
       [
         "Rarity: RARE",
@@ -127,6 +127,9 @@ describe(parseItemDisplay, () => {
         "Shaper Item",
         "Elder Item",
         "Searing Exarch Item",
+        "Synthesised Item",
+        "Catalyst: Fertile",
+        "CatalystQuality: 20",
         "ArmourBasePercentile: 0.85",
         "EvasionBasePercentile: 0",
         "EnergyShieldBasePercentile: 0",
@@ -137,6 +140,8 @@ describe(parseItemDisplay, () => {
         "Intangibility: 1",
         "Version: 3.30",
         "Rune: Iron Rune",
+        "Rune: None",
+        "Rune: Desert Rune",
         "Selected Version: 1",
         "Base Variant: 1",
         "Selected Base Variant: 1",
@@ -150,15 +155,21 @@ describe(parseItemDisplay, () => {
         "Limited to: 1",
         "Implicits: 0",
         "+50 to maximum Life",
+        "Twice Corrupted",
       ].join("\n"),
     );
+    expect(item.influences).toStrictEqual(["Shaper", "Elder", "Searing Exarch", "Synthesised"]);
+    expect(item.catalyst).toBe("Fertile (+20%)");
+    expect(item.runes).toStrictEqual(["Iron Rune", "Desert Rune"]);
     expect(item.properties).toStrictEqual([
       { label: "Spirit", value: "100" },
       { label: "Charm Slots", value: "2" },
       { label: "Limited to", value: "1" },
     ]);
-    expect(texts(item.explicits)).toStrictEqual(["+50 to maximum Life"]);
-    expect(item.flags).toStrictEqual([]);
+    expect({ explicits: texts(item.explicits), flags: item.flags }).toStrictEqual({
+      explicits: ["+50 to maximum Life"],
+      flags: ["Twice Corrupted"],
+    });
   });
 
   it("has no base type for a Magic item", () => {
