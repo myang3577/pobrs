@@ -423,53 +423,6 @@ impl AppState {
         })
     }
 
-    /// Updates the level and/or quality of a gem of a skill group in the active skill set.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, both `level` and `quality` are `None`, `level`
-    /// is not in `1..=40`, `quality` is not in `0..=100`, or the group or gem does not exist.
-    pub fn update_gem(
-        &mut self,
-        group_index: usize,
-        gem_index: usize,
-        level: Option<u32>,
-        quality: Option<u32>,
-    ) -> Result<(), AppError> {
-        self.recorded(|state| {
-            if level.is_none() && quality.is_none() {
-                return Err(AppError::InvalidInput(
-                    "gem update requires level or quality".to_owned(),
-                ));
-            }
-            if let Some(level) = level
-                && !(1..=40).contains(&level)
-            {
-                return Err(AppError::InvalidInput(format!(
-                    "gem level {level} is not in 1..=40"
-                )));
-            }
-            if let Some(quality) = quality
-                && quality > 100
-            {
-                return Err(AppError::InvalidInput(format!(
-                    "gem quality {quality} is not in 0..=100"
-                )));
-            }
-            let gem = skill_group_mut(state.active_build_mut()?, group_index)?
-                .gems
-                .get_mut(gem_index)
-                .ok_or_else(|| not_found(format_args!("gem {gem_index}")))?;
-            if let Some(level) = level {
-                gem.level = Some(level);
-            }
-            if let Some(quality) = quality {
-                gem.quality = Some(quality);
-            }
-            Ok(())
-        })
-    }
-
     /// Sets whether a skill group is included in Full DPS.
     ///
     /// # Errors

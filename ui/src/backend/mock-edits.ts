@@ -8,14 +8,13 @@ import type {
   BuildView,
   ConfigValue,
   ExportedBuild,
-  GemView,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SkillGroupView,
-  UpdateGemInput,
 } from "./types";
 import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
 import type { ChoiceOption } from "../header/game-metadata";
+import { updateGemAt } from "./mock-build/gem-edits";
 import { updateGroup } from "./mock-build/skill-groups";
 import { upsertBy } from "./mock-build/items";
 
@@ -118,9 +117,11 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
   const nextGroup: SkillGroupView = {
     enabled: true,
     gems: [],
+    group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
     label: normalizeOptional(label),
+    main_active_skill: 1,
     slot: normalizeOptional(slot),
     source: null,
   };
@@ -158,7 +159,9 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         name_spec: trimmed,
         part_count: 0,
         quality: Math.min(100, Math.max(0, Math.round(input.quality))),
+        skill_mine_count: null,
         skill_part: null,
+        skill_stage_count: null,
       },
     ],
   }));
@@ -179,25 +182,6 @@ function toggleGroup(build: BuildView, groupIndex: number): BuildView {
   return updateGroup(build, groupIndex, (group) => ({ ...group, enabled: !group.enabled }));
 }
 
-function updateGemAt(
-  build: BuildView,
-  [groupIndex, gemIndex]: readonly [number, number],
-  update: (gem: GemView) => GemView,
-): BuildView {
-  return updateGroup(build, groupIndex, (group) => {
-    if (group.gems[gemIndex] === undefined) {
-      throw new Error(`gem ${gemIndex} not found in the skill group`);
-    }
-    const gems = group.gems.map((gem, index) => {
-      if (index === gemIndex) {
-        return update(gem);
-      }
-      return gem;
-    });
-    return { ...group, gems };
-  });
-}
-
 function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): BuildView {
   return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({ ...gem, enabled: !gem.enabled }));
 }
@@ -212,24 +196,6 @@ function removeGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
       gems: group.gems.filter((_gem, index) => index !== gemIndex),
     };
   });
-}
-
-function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
-  const { gemIndex, groupIndex, level, quality } = input;
-  if (level === undefined && quality === undefined) {
-    throw new Error("gem update requires level or quality");
-  }
-  if (level !== undefined && (!Number.isInteger(level) || level < 1 || level > 40)) {
-    throw new Error(`gem level ${level} is not in 1..=40`);
-  }
-  if (quality !== undefined && (!Number.isInteger(quality) || quality < 0 || quality > 100)) {
-    throw new Error(`gem quality ${quality} is not in 0..=100`);
-  }
-  return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({
-    ...gem,
-    level: level ?? gem.level,
-    quality: quality ?? gem.quality,
-  }));
 }
 
 /** Mirrors the desktop rules: parts are 1-based and limited to the part count when it is known. */
@@ -287,6 +253,6 @@ export {
   setSkillGroupFullDps,
   toggleGem,
   toggleGroup,
-  updateGem,
 };
-export { setImbuedSupport } from "./mock-build/skill-groups";
+export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";
+export { updateGem } from "./mock-build/gem-edits";

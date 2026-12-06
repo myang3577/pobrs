@@ -22,6 +22,9 @@ pub(crate) mod sets;
 mod sets_tests;
 #[cfg(test)]
 mod skill_part_tests;
+pub(crate) mod skills;
+#[cfg(test)]
+mod skills_tests;
 
 /// A config value sent by the UI.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -175,16 +178,6 @@ impl DesktopState {
         gem_index: usize,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.remove_gem(group_index, gem_index))
-    }
-
-    pub(crate) fn update_gem(
-        &self,
-        group_index: usize,
-        gem_index: usize,
-        level: Option<u32>,
-        quality: Option<u32>,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| state.update_gem(group_index, gem_index, level, quality))
     }
 
     pub(crate) fn set_gem_skill_part(
@@ -448,20 +441,6 @@ pub(crate) async fn remove_gem(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.remove_gem(group_index, gem_index)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn update_gem(
-    group_index: usize,
-    gem_index: usize,
-    level: Option<u32>,
-    quality: Option<u32>,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.update_gem(group_index, gem_index, level, quality)
     })
     .await
 }

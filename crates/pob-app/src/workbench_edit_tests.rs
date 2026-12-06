@@ -175,14 +175,19 @@ fn update_gem_sets_level_and_quality_validates_and_undoes() -> TestResult {
 <Gem nameSpec="Cleave" enabled="true"/>
 </Skill></SkillSet></Skills></PathOfBuilding>"#;
     let mut state = state_with(xml)?;
+    let patch = |level, quality| GemUpdate {
+        level,
+        quality,
+        ..GemUpdate::default()
+    };
     // Editing only quality on a gem with omitted level preserves `level: None`.
-    state.update_gem(0, 0, None, Some(20))?;
+    state.update_gem(0, 0, patch(None, Some(20)))?;
     let gem = &doc(&state)?.skill_sets[0].groups[0].gems[0];
     assert_eq!((gem.level, gem.quality), (None, Some(20)));
 
     // Back-to-back level then quality edits preserve both values.
-    state.update_gem(0, 0, Some(21), None)?;
-    state.update_gem(0, 0, None, Some(15))?;
+    state.update_gem(0, 0, patch(Some(21), None))?;
+    state.update_gem(0, 0, patch(None, Some(15)))?;
     let gem = &doc(&state)?.skill_sets[0].groups[0].gems[0];
     assert_eq!((gem.level, gem.quality), (Some(21), Some(15)));
 
@@ -193,16 +198,16 @@ fn update_gem_sets_level_and_quality_validates_and_undoes() -> TestResult {
         (0, 0, None, Some(101)),
     ] {
         assert!(matches!(
-            state.update_gem(group, gem, level, quality),
+            state.update_gem(group, gem, patch(level, quality)),
             Err(AppError::InvalidInput(_))
         ));
     }
     assert!(matches!(
-        state.update_gem(0, 3, Some(20), None),
+        state.update_gem(0, 3, patch(Some(20), None)),
         Err(AppError::NotFound(_))
     ));
     assert!(matches!(
-        state.update_gem(9, 0, Some(20), None),
+        state.update_gem(9, 0, patch(Some(20), None)),
         Err(AppError::NotFound(_))
     ));
 

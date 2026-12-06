@@ -4,8 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { JSX, RefObject } from "react";
 import { useRef, useState } from "react";
-import type { JSX } from "react";
 
 interface ConfigNumberInputProps {
   readonly name: string;
@@ -14,7 +14,10 @@ interface ConfigNumberInputProps {
   readonly min?: number;
   readonly max?: number;
   readonly integer?: boolean;
+  readonly placeholder?: string;
   readonly onCommit: (value: number) => Promise<boolean>;
+  /** When set, committing a blank field calls `onClear` instead of reverting to `value`. */
+  readonly onClear?: () => Promise<boolean>;
 }
 
 function clampBound(value: number, min: number | undefined, max: number | undefined): number {
@@ -46,6 +49,28 @@ function parseDraftNumber(draft: string, { integer, max, min }: DraftBounds): nu
   return clampBound(normalized, min, max);
 }
 
+type PendingKey = number | "clear";
+
+interface PendingAction {
+  readonly key: PendingKey;
+  readonly action: () => Promise<boolean>;
+  readonly revert: () => void;
+}
+
+async function runPendingAction(
+  pendingRef: RefObject<PendingKey | undefined>,
+  { action, key, revert }: PendingAction,
+): Promise<void> {
+  pendingRef.current = key;
+  const ok = await action();
+  if (pendingRef.current === key) {
+    pendingRef.current = undefined;
+  }
+  if (!ok) {
+    revert();
+  }
+}
+
 /**
  * Number field that sends the committed value on blur or Enter, not on each key press.
  * The parent sets a new `key` when the saved value changes, which resets the draft.
@@ -57,26 +82,21 @@ function ConfigNumberInput({
   min,
   max,
   integer = false,
+  placeholder,
   onCommit,
+  onClear,
 }: ConfigNumberInputProps): JSX.Element {
   const [draft, setDraft] = useState(value);
-  const pendingRef = useRef<number | undefined>(undefined);
+  const pendingRef = useRef<PendingKey | undefined>(undefined);
 
-  async function sendCommit(next: number): Promise<void> {
-    pendingRef.current = next;
-    const ok = await onCommit(next);
-    if (pendingRef.current === next) {
-      pendingRef.current = undefined;
-    }
-    if (!ok) {
-      setDraft(value);
-    }
+  function revert(): void {
+    setDraft(value);
   }
 
-  async function commit(): Promise<void> {
+  async function commitNumber(): Promise<void> {
     const next = parseDraftNumber(draft, { integer, max, min });
     if (next === undefined) {
-      setDraft(value);
+      revert();
       return;
     }
     const nextStr = String(next);
@@ -84,7 +104,22 @@ function ConfigNumberInput({
     if (nextStr === value || pendingRef.current === next) {
       return;
     }
-    await sendCommit(next);
+    await runPendingAction(pendingRef, {
+      action: async () => onCommit(next),
+      key: next,
+      revert,
+    });
+  }
+
+  async function commit(): Promise<void> {
+    if (draft.trim() === "" && onClear !== undefined) {
+      setDraft("");
+      if (value !== "" && pendingRef.current !== "clear") {
+        await runPendingAction(pendingRef, { action: onClear, key: "clear", revert });
+      }
+      return;
+    }
+    await commitNumber();
   }
 
   return (
@@ -94,6 +129,7 @@ function ConfigNumberInput({
       className={className}
       min={min}
       max={max}
+      placeholder={placeholder}
       value={draft}
       onChange={(event) => {
         setDraft(event.target.value);

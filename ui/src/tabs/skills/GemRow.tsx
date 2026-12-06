@@ -5,10 +5,10 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { GemView, UpdateGemInput } from "../../backend/types";
 import { ConfigNumberInput } from "../config/ConfigNumberInput";
+import { GemCalcFields } from "./controls/GemCalcFields";
 import type { JSX } from "react";
 import { statusBadge } from "../../status-badge";
 
@@ -34,7 +34,7 @@ interface GemRowProps {
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
 }
 
-/** One gem with an enable toggle, level/quality fields, and a Remove button. */
+/** One gem with enable toggle, level/quality/count/mine/stage/part controls, and Remove button. */
 function GemRow({
   gem,
   groupIndex,
@@ -47,9 +47,6 @@ function GemRow({
   const level = gem.level ?? GEM_LEVEL_MIN;
   const quality = gem.quality ?? GEM_QUALITY_MIN;
   const base = { gemIndex, groupIndex };
-  // An imported part can be out of range. The calculation clamps it, so the select does too.
-  const part = Math.min(Math.max(gem.skill_part ?? 1, 1), gem.part_count);
-  const parts = Array.from({ length: gem.part_count }, (_unused, index) => index + 1);
   return (
     <li className={statusBadge(gem.enabled, "", "").className}>
       <label className="check">
@@ -84,24 +81,13 @@ function GemRow({
           integer
           onCommit={async (next) => onUpdateGem({ ...base, quality: next })}
         />
-        {gem.part_count > 1 && (
-          <label className="gem-part">
-            Part{" "}
-            <select
-              aria-label={`Part of ${gem.name_spec}`}
-              value={part}
-              onChange={(event) => {
-                void onSetGemSkillPart(groupIndex, gemIndex, Number(event.target.value));
-              }}
-            >
-              {parts.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <GemCalcFields
+          gem={gem}
+          groupIndex={groupIndex}
+          gemIndex={gemIndex}
+          onUpdateGem={onUpdateGem}
+          onSetGemSkillPart={onSetGemSkillPart}
+        />
       </span>
       {gem.count > 1 && <span className="muted"> ×{gem.count}</span>}
       {!gem.enabled && <span className="muted"> (disabled)</span>}{" "}

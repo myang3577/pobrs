@@ -257,18 +257,23 @@ fn build_view_config_exposes_imported_custom_modifier_blocks_before_any_edit() -
 
 #[test]
 fn desktop_update_gem_edits_level_and_quality() -> TestResult {
+    let patch = |level, quality| pob_app::GemUpdate {
+        level,
+        quality,
+        ..pob_app::GemUpdate::default()
+    };
     let state = loaded_state()?;
-    let view = state.update_gem(0, 0, Some(21), None)?;
+    let view = state.update_gem(0, 0, patch(Some(21), None))?;
     assert_eq!(view.skills[0].gems[0].level, Some(21));
     assert_eq!(view.skills[0].gems[0].quality, Some(5));
 
-    let view = state.update_gem(0, 0, None, Some(15))?;
+    let view = state.update_gem(0, 0, patch(None, Some(15)))?;
     assert_eq!(view.skills[0].gems[0].level, Some(21));
     assert_eq!(view.skills[0].gems[0].quality, Some(15));
 
-    assert!(state.update_gem(0, 0, None, None).is_err());
-    assert!(state.update_gem(0, 0, Some(0), None).is_err());
-    assert!(state.update_gem(0, 5, Some(20), None).is_err());
+    assert!(state.update_gem(0, 0, patch(None, None)).is_err());
+    assert!(state.update_gem(0, 0, patch(Some(0), None)).is_err());
+    assert!(state.update_gem(0, 5, patch(Some(20), None)).is_err());
 
     // Omitted gem.level in XML stays None when editing quality only.
     state.import_build(
@@ -278,7 +283,7 @@ fn desktop_update_gem_edits_level_and_quality() -> TestResult {
 <Gem nameSpec="Cleave" enabled="true"/>
 </Skill></SkillSet></Skills></PathOfBuilding>"#,
     )?;
-    let view = state.update_gem(0, 0, None, Some(20))?;
+    let view = state.update_gem(0, 0, patch(None, Some(20)))?;
     assert_eq!(view.skills[0].gems[0].level, None);
     assert_eq!(view.skills[0].gems[0].quality, Some(20));
     Ok(())

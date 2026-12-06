@@ -57,6 +57,10 @@ interface GemView {
   readonly skill_part: number | null;
   /** Number of parts of the granted skill. Zero without parts or without loaded game data. */
   readonly part_count: number;
+  /** Active mine count (`skillMineCount`). `null` when unset. */
+  readonly skill_mine_count: number | null;
+  /** Active stage count for multi-stage skills (`skillStageCount`). `null` uses max stages. */
+  readonly skill_stage_count: number | null;
 }
 
 interface SkillGroupView {
@@ -68,6 +72,10 @@ interface SkillGroupView {
   readonly imbued_support: string | null;
   /** Source of a generated group, for example `Item:10:Name`. Null for user groups. */
   readonly source: string | null;
+  /** Socket-group skill count override (`groupCount`). `null` uses per-gem count. */
+  readonly group_count: number | null;
+  /** 1-based index of the main active skill in the group. */
+  readonly main_active_skill: number;
   readonly gems: readonly GemView[];
 }
 
@@ -306,12 +314,24 @@ interface AddGemInput {
   readonly quality: number;
 }
 
-/** Parameters for `updateGem`. At least one of `level` or `quality` must be provided. */
+/** Parameters for `updateGem`. At least one editable field must be provided. */
 interface UpdateGemInput {
   readonly groupIndex: number;
   readonly gemIndex: number;
   readonly level?: number;
   readonly quality?: number;
+  readonly count?: number;
+  readonly skillMineCount?: number | null;
+  readonly skillStageCount?: number | null;
+}
+
+/** Parameters for `updateSkillGroup`. At least one editable field must be provided. */
+interface UpdateSkillGroupInput {
+  readonly groupIndex: number;
+  readonly label?: string | null;
+  readonly slot?: string | null;
+  readonly groupCount?: number | null;
+  readonly mainActiveSkill?: number;
 }
 
 /** Typed client for the Tauri commands. */
@@ -362,6 +382,7 @@ interface IpcClient {
   addGem: (input: AddGemInput) => Promise<BuildView>;
   removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
+  updateSkillGroup: (input: UpdateSkillGroupInput) => Promise<BuildView>;
   /** Selects the 1-based skill part of a multi-part skill gem. */
   setGemSkillPart: (groupIndex: number, gemIndex: number, skillPart: number) => Promise<BuildView>;
   setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
@@ -424,4 +445,5 @@ export type {
   TreeNodeView,
   UniqueItemOption,
   UpdateGemInput,
+  UpdateSkillGroupInput,
 };

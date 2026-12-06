@@ -13,6 +13,7 @@ import type {
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   UpdateGemInput,
+  UpdateSkillGroupInput,
 } from "./types";
 import {
   parseAppStatus,
@@ -83,6 +84,7 @@ type EditCommands = Pick<
   | "updateGem"
   | "updateItemText"
   | "updateNotes"
+  | "updateSkillGroup"
 >;
 
 /** The edit, preview, and export commands. Each edit returns the updated build view. */
@@ -152,10 +154,13 @@ function createEditCommands(invoke: Invoke): EditCommands {
     toggleSkillGroup: async (groupIndex: number) => edit("toggle_skill_group", { groupIndex }),
     undoBuild: async () => edit("undo_build", {}),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
-    updateGem: async (input: UpdateGemInput) => edit("update_gem", { ...input }),
+    updateGem: async ({ gemIndex, groupIndex, ...patch }: UpdateGemInput) =>
+      edit("update_gem", { gemIndex, groupIndex, patch }),
     updateItemText: async (slot: string, rawText: string) =>
       edit("update_item_text", { rawText, slot }),
     updateNotes: async (notes: string) => edit("update_notes", { notes }),
+    updateSkillGroup: async ({ groupIndex, ...patch }: UpdateSkillGroupInput) =>
+      edit("update_skill_group", { groupIndex, patch }),
   };
 }
 

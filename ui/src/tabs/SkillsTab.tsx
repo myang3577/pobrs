@@ -57,6 +57,7 @@ function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JS
           onSetImbuedSupport={edits.handleSetImbuedSupport}
           game={game}
           onRemoveGroup={edits.handleRemoveSkillGroup}
+          onUpdateGroup={edits.handleUpdateSkillGroup}
           onAddGem={edits.handleAddGem}
           onRemoveGem={edits.handleRemoveGem}
           onUpdateGem={edits.handleUpdateGem}

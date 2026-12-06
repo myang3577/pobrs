@@ -1,0 +1,221 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
+
+// Mock backend and IPC payloads use null for Rust Option::None.
+/* oxlint-disable unicorn/no-null */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type {
+  GemOption,
+  GemView,
+  SkillGroupView,
+  UpdateGemInput,
+  UpdateSkillGroupInput,
+} from "../../../backend/types";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { GemRow } from "../GemRow";
+import { SkillGroupCard } from "../SkillGroupCard";
+import { socketableSlotsForGame } from "../../../header/game-metadata";
+
+function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
+  return {
+    count: 1,
+    enabled: true,
+    level: 20,
+    name_spec: name,
+    part_count: 0,
+    quality: 0,
+    skill_mine_count: null,
+    skill_part: null,
+    skill_stage_count: null,
+    ...overrides,
+  };
+}
+
+function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
+  return {
+    enabled: true,
+    gems: [makeGem("Fireball"), makeGem("Arc"), makeGem("Added Fire Damage Support")],
+    group_count: null,
+    imbued_support: null,
+    include_in_full_dps: false,
+    label: "Main",
+    main_active_skill: 1,
+    slot: "Weapon 1",
+    source: null,
+    ...overrides,
+  };
+}
+
+const SAMPLE_CATALOG: readonly GemOption[] = [
+  {
+    color: "int",
+    default_level: 20,
+    gem_id: "Gems/Fireball",
+    is_support: false,
+    name: "Fireball",
+    skill_id: "Fireball",
+    tags: ["spell"],
+  },
+  {
+    color: "int",
+    default_level: 20,
+    gem_id: "Gems/Arc",
+    is_support: false,
+    name: "Arc",
+    skill_id: "Arc",
+    tags: ["spell"],
+  },
+  {
+    color: "int",
+    default_level: 5,
+    gem_id: "Gems/AddedFireSupport",
+    is_support: true,
+    name: "Added Fire Damage Support",
+    skill_id: "AddedFireSupport",
+    tags: ["support"],
+  },
+];
+
+const READY_CATALOG = { error: undefined, items: SAMPLE_CATALOG, status: "ready" } as const;
+
+function renderGroupCard(
+  group: SkillGroupView,
+  onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>,
+): void {
+  const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+  render(
+    <SkillGroupCard
+      group={group}
+      groupIndex={0}
+      game="poe1"
+      gems={READY_CATALOG}
+      slotImbuedElsewhere={false}
+      onToggleGroup={noop}
+      onToggleGem={noop}
+      onSetFullDps={noop}
+      onSetImbuedSupport={noop}
+      onRemoveGroup={noop}
+      onUpdateGroup={onUpdateGroup}
+      onAddGem={noop}
+      onRemoveGem={noop}
+      onUpdateGem={noop}
+      onSetGemSkillPart={noop}
+    />,
+  );
+}
+
+const NON_SOCKETABLE_SLOT = /^(?:Flask|Charm|Graft)/u;
+
+describe(socketableSlotsForGame, () => {
+  it("lists socketable PoE 1 slots including weapon swaps", () => {
+    const poe1 = socketableSlotsForGame("poe1");
+    expect(poe1).toStrictEqual(expect.arrayContaining(["Weapon 1 Swap", "Weapon 2 Swap", "Belt"]));
+    expect(poe1.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
+    expect(poe1).not.toContain("Ring 3");
+  });
+
+  it("lists socketable PoE 2 slots including Ring 3 and excluding charms/flasks", () => {
+    const poe2 = socketableSlotsForGame("poe2");
+    expect(poe2).toStrictEqual(
+      expect.arrayContaining(["Weapon 1 Swap", "Weapon 2 Swap", "Ring 3"]),
+    );
+    expect(poe2.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
+  });
+});
+
+describe("gemRow calc controls", () => {
+  it("edits count, mine count, and stage count and clears optional fields to null", async () => {
+    const onUpdateGem = vi
+      .fn<(input: UpdateGemInput) => Promise<boolean>>()
+      .mockResolvedValue(true);
+    const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    render(
+      <ul>
+        <GemRow
+          gem={makeGem("Pyroclast Mine", { count: 2, skill_mine_count: 5, skill_stage_count: 4 })}
+          groupIndex={1}
+          gemIndex={0}
+          onToggleGem={noop}
+          onUpdateGem={onUpdateGem}
+          onSetGemSkillPart={noop}
+          onRemoveGem={noop}
+        />
+      </ul>,
+    );
+
+    const count = screen.getByLabelText<HTMLInputElement>("Count of Pyroclast Mine");
+    const mines = screen.getByLabelText<HTMLInputElement>("Mines of Pyroclast Mine");
+    const stages = screen.getByLabelText<HTMLInputElement>("Stages of Pyroclast Mine");
+    expect([count.value, mines.value, stages.value]).toStrictEqual(["2", "5", "4"]);
+
+    fireEvent.change(count, { target: { value: "0" } });
+    fireEvent.blur(count);
+    fireEvent.change(mines, { target: { value: "" } });
+    fireEvent.blur(mines);
+    fireEvent.change(stages, { target: { value: "7" } });
+    fireEvent.keyDown(stages, { key: "Enter" });
+
+    await vi.waitFor(() => {
+      expect(onUpdateGem.mock.calls).toStrictEqual([
+        [{ count: 0, gemIndex: 0, groupIndex: 1 }],
+        [{ gemIndex: 0, groupIndex: 1, skillMineCount: null }],
+        [{ gemIndex: 0, groupIndex: 1, skillStageCount: 7 }],
+      ]);
+    });
+  });
+});
+
+describe("skillGroupCard calc controls", () => {
+  it("edits label, slot, group count, and main active skill", async () => {
+    const onUpdateGroup = vi
+      .fn<(input: UpdateSkillGroupInput) => Promise<boolean>>()
+      .mockResolvedValue(true);
+    renderGroupCard(makeGroup({ group_count: 3 }), onUpdateGroup);
+
+    const label = screen.getByLabelText<HTMLInputElement>("Label of Main");
+    fireEvent.change(label, { target: { value: "Bossing" } });
+    fireEvent.blur(label);
+
+    const slot = screen.getByLabelText<HTMLSelectElement>("Slot of Main");
+    expect(screen.queryByRole("option", { name: "Flask 1" })).toBeNull();
+    fireEvent.change(slot, { target: { value: "Weapon 1 Swap" } });
+
+    const groupCount = screen.getByLabelText<HTMLInputElement>("Group count of Main");
+    fireEvent.change(groupCount, { target: { value: "" } });
+    fireEvent.blur(groupCount);
+
+    const mainActive = screen.getByLabelText<HTMLSelectElement>("Main active skill of Main");
+    expect([...mainActive.options].map((option) => option.textContent)).toStrictEqual([
+      "1: Fireball",
+      "2: Arc",
+    ]);
+    fireEvent.change(mainActive, { target: { value: "2" } });
+
+    await vi.waitFor(() => {
+      expect(onUpdateGroup.mock.calls).toStrictEqual([
+        [{ groupIndex: 0, label: "Bossing" }],
+        [{ groupIndex: 0, slot: "Weapon 1 Swap" }],
+        [{ groupCount: null, groupIndex: 0 }],
+        [{ groupIndex: 0, mainActiveSkill: 2 }],
+      ]);
+    });
+  });
+
+  it("hides main active selector for single-active groups and disables slot on item groups", () => {
+    const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    renderGroupCard(
+      makeGroup({
+        gems: [makeGem("Fireball"), makeGem("Added Fire Damage Support")],
+        source: "Item:3:Wand",
+      }),
+      noop,
+    );
+
+    expect(screen.queryByLabelText("Main active skill of Main")).toBeNull();
+    expect(screen.getByLabelText<HTMLSelectElement>("Slot of Main").disabled).toBe(true);
+  });
+});

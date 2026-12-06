@@ -11,6 +11,7 @@ import type {
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   UpdateGemInput,
+  UpdateSkillGroupInput,
 } from "../backend/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
@@ -56,6 +57,7 @@ interface BuildEdits {
   readonly handleToggleGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
+  readonly handleUpdateSkillGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
   readonly handleUpdateItemText: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
@@ -94,8 +96,14 @@ function currentExport(
   return undefined;
 }
 
-/** Runs the edit commands of the backend and shows their result or error. */
-function useBuildEdits(context: BuildEditsContext): BuildEdits {
+interface EditRunnerState {
+  readonly edit: (action: () => Promise<BuildView>) => Promise<boolean>;
+  readonly exportBuild: () => Promise<ExportedBuild | undefined>;
+  readonly exported: ExportedBuild | undefined;
+}
+
+/** Serializes build edits and exports through the mutation queue and reports errors. */
+function useEditRunner(context: BuildEditsContext): EditRunnerState {
   const { client, build, queue, setBuild, setError, setNotice } = context;
   const [entry, setEntry] = useState<ExportEntry>();
   const latestBuildRef = useRef(build);
@@ -124,8 +132,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
     [setError, setNotice],
   );
 
-  return useMemo(() => {
-    async function edit(action: () => Promise<BuildView>): Promise<boolean> {
+  const edit = useCallback(
+    async (action: () => Promise<BuildView>): Promise<boolean> => {
       const done = await run(async () =>
         queue.enqueue(async () => {
           const next = await action();
@@ -136,20 +144,35 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         }),
       );
       return done === true;
-    }
-    async function exportBuild(): Promise<ExportedBuild | undefined> {
-      return run(async () =>
+    },
+    [queue, run, setBuild, setNotice],
+  );
+
+  const exportBuild = useCallback(
+    async (): Promise<ExportedBuild | undefined> =>
+      run(async () =>
         queue.enqueue(async () => {
           const exported = await client.exportBuild();
           setEntry({ build: latestBuildRef.current, exported });
           setNotice("Exported the active build.");
           return exported;
         }),
-      );
-    }
-    return {
+      ),
+    [client, queue, run, setNotice],
+  );
+
+  return { edit, exportBuild, exported: currentExport(entry, build) };
+}
+
+/** Runs the edit commands of the backend and shows their result or error. */
+function useBuildEdits(context: BuildEditsContext): BuildEdits {
+  const { client } = context;
+  const { edit, exportBuild, exported } = useEditRunner(context);
+
+  return useMemo(
+    () => ({
       exportBuild,
-      exported: currentExport(entry, build),
+      exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
       handleAddSkillGroup: async (label, slot) =>
         edit(async () => client.addSkillGroup(label, slot)),
@@ -198,8 +221,10 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
       handleUpdateItemText: async (slot, rawText) =>
         edit(async () => client.updateItemText(slot, rawText)),
-    };
-  }, [build, client, entry, queue, run, setBuild, setNotice]);
+      handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),
+    }),
+    [client, edit, exportBuild, exported],
+  );
 }
 
 export { useBuildEdits };

@@ -6,8 +6,8 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
-// Test mocks require async signatures without await.
-/* oxlint-disable typescript/require-await */
+// Test mocks require async signatures without await; DOM nodes are mutable types.
+/* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -45,11 +45,11 @@ describe("add skill group form", () => {
     );
 
     const slotSelect = screen.getByLabelText<HTMLSelectElement>("New group slot");
-    expect(screen.queryByRole("option", { name: "Flask 3" })).toBeNull();
-    expect(screen.getByRole("option", { name: "Ring 3" })).toBeInstanceOf(HTMLOptionElement);
-    expect(screen.getByRole("option", { name: "Charm 1" })).toBeInstanceOf(HTMLOptionElement);
-    fireEvent.change(slotSelect, { target: { value: "Charm 1" } });
-    expect(slotSelect.value).toBe("Charm 1");
+    const poe2Options = [...slotSelect.options].map((option) => option.value);
+    expect(poe2Options).toContain("Weapon 1 Swap");
+    expect(poe2Options).toContain("Ring 3");
+    expect(poe2Options).not.toContain("Charm 1");
+    fireEvent.change(slotSelect, { target: { value: "Ring 3" } });
 
     // Switching game prop while mounted resets incompatible PoE 2 slot to None.
     rerender(createElement(AddSkillGroupForm, { canEdit: true, game: "poe1", onAddGroup }));

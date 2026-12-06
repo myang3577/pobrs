@@ -35,6 +35,7 @@ import {
   toggleGem,
   toggleGroup,
   updateGem,
+  updateSkillGroup,
 } from "./mock-edits";
 import {
   allocateNodes,
@@ -163,6 +164,48 @@ function loadInto(state: MockState, game: Game, dir: string): AppStatus {
   return statusOf(state);
 }
 
+type SkillMockCommands = Pick<
+  IpcClient,
+  | "addGem"
+  | "addSkillGroup"
+  | "removeGem"
+  | "removeSkillGroup"
+  | "setGemSkillPart"
+  | "setImbuedSupport"
+  | "setMainSocketGroup"
+  | "setSkillGroupFullDps"
+  | "toggleGem"
+  | "toggleSkillGroup"
+  | "updateGem"
+  | "updateSkillGroup"
+>;
+
+function createSkillMockCommands(state: MockState): SkillMockCommands {
+  return {
+    addGem: async (input) => applyEdit(state, (build) => addGem(build, input)),
+    addSkillGroup: async (label, slot) =>
+      applyEdit(state, (build) => addSkillGroup(build, label, slot)),
+    removeGem: async (groupIndex, gemIndex) =>
+      applyEdit(state, (build) => removeGem(build, groupIndex, gemIndex)),
+    removeSkillGroup: async (groupIndex) =>
+      applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
+    setGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
+      applyEdit(state, (build) => setGemSkillPart(build, [groupIndex, gemIndex], skillPart)),
+    setImbuedSupport: async (groupIndex, imbuedSupport) =>
+      applyEdit(state, (build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
+    setMainSocketGroup: async (mainSocketGroup) =>
+      applyEdit(state, (build) => setMainSocketGroup(build, mainSocketGroup)),
+    setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
+      applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
+    toggleGem: async (groupIndex, gemIndex) =>
+      applyEdit(state, (build) => toggleGem(build, groupIndex, gemIndex)),
+    toggleSkillGroup: async (groupIndex) =>
+      applyEdit(state, (build) => toggleGroup(build, groupIndex)),
+    updateGem: async (input) => applyEdit(state, (build) => updateGem(build, input)),
+    updateSkillGroup: async (input) => applyEdit(state, (build) => updateSkillGroup(build, input)),
+  };
+}
+
 /**
  * In-memory backend for a plain browser and for tests. It returns demo data and does not parse
  * builds: input that starts with `<PathOfBuilding2` selects PoE 2, any other valid input PoE 1.
@@ -177,7 +220,7 @@ function createMockClient(): IpcClient {
   };
   return {
     isMock: true,
-    addGem: async (input) => applyEdit(state, (build) => addGem(build, input)),
+    ...createSkillMockCommands(state),
     allocatePassiveNodes: async (nodeIds) =>
       applyEdit(state, (build) => allocateNodes(build, nodeIds)),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
@@ -188,8 +231,6 @@ function createMockClient(): IpcClient {
       }
       return previewNodesAllocation(build, nodeIds, { ...BASE_STATS, ...GAME_STATS[build.game] });
     },
-    addSkillGroup: async (label, slot) =>
-      applyEdit(state, (build) => addSkillGroup(build, label, slot)),
     equipCustomItem: async (slot, rawText) =>
       applyEdit(state, (build) => equipCustomItem(build, slot, rawText)),
     getAppStatus: async () => statusOf(state),
@@ -210,10 +251,6 @@ function createMockClient(): IpcClient {
         tree: demoTree(build.game),
       });
     },
-    removeGem: async (groupIndex, gemIndex) =>
-      applyEdit(state, (build) => removeGem(build, groupIndex, gemIndex)),
-    removeSkillGroup: async (groupIndex) =>
-      applyEdit(state, (build) => removeSkillGroup(build, groupIndex)),
     setActiveConfigSet: async (setId) =>
       applyEdit(state, (build) => setActiveConfigSet(build, setId)),
     setActiveItemSet: async (setId) => applyEdit(state, (build) => setActiveItemSet(build, setId)),
@@ -228,28 +265,15 @@ function createMockClient(): IpcClient {
       applyEdit(state, (build) => setCharacterChoices(build, input)),
     setConfigInput: async (name, value) =>
       applyEdit(state, (build) => setConfig(build, name, value)),
-    setMainSocketGroup: async (mainSocketGroup) =>
-      applyEdit(state, (build) => setMainSocketGroup(build, mainSocketGroup)),
     setMasteryEffect: async (nodeId, effectId) =>
       applyEdit(state, (build) =>
         setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game)),
       ),
     setTreeJewel: async (nodeId, itemId) =>
       applyEdit(state, (build) => setTreeJewel(build, nodeId, itemId)),
-    setGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
-      applyEdit(state, (build) => setGemSkillPart(build, [groupIndex, gemIndex], skillPart)),
-    setImbuedSupport: async (groupIndex, imbuedSupport) =>
-      applyEdit(state, (build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
-    setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
-      applyEdit(state, (build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleFlask: async (slot) => applyEdit(state, (build) => toggleFlask(build, slot)),
-    toggleGem: async (groupIndex, gemIndex) =>
-      applyEdit(state, (build) => toggleGem(build, groupIndex, gemIndex)),
     togglePassiveNode: async (nodeId) =>
       applyEdit(state, (build) => toggleNode(build, nodeId, demoTree(build.game))),
-    toggleSkillGroup: async (groupIndex) =>
-      applyEdit(state, (build) => toggleGroup(build, groupIndex)),
-    updateGem: async (input) => applyEdit(state, (build) => updateGem(build, input)),
     updateItemText: async (slot, rawText) =>
       applyEdit(state, (build) => updateItemText(build, slot, rawText)),
     unequipSlot: async (slot) => applyEdit(state, (build) => unequipSlot(build, slot)),

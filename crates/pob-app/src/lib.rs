@@ -18,8 +18,8 @@ pub use evaluate::{
 pub use import::{BuildSummary, import_build_input};
 pub use saved_builds::SavedBuildsStore;
 pub use state::{
-    AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, UniqueItemOption,
-    gem_part_count, is_jewel_text,
+    AppState, AppStatus, BaseItemOption, BuildImport, GemOption, GemPick, GemUpdate, PatchField,
+    SkillGroupUpdate, UniqueItemOption, gem_part_count, is_jewel_text,
 };
 
 #[cfg(test)]
