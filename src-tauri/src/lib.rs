@@ -154,15 +154,19 @@ fn bundled_data_dirs(resource_dir: Option<PathBuf>) -> Vec<PathBuf> {
 fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .register_uri_scheme_protocol("pobrs-asset", |ctx, request| {
+        .register_asynchronous_uri_scheme_protocol("pobrs-asset", |ctx, request, responder| {
             let uri = request.uri().to_string();
-            let response = ctx
+            let state = ctx
                 .app_handle()
                 .try_state::<DesktopState>()
-                .map_or_else(assets::AssetResponse::not_found, |state| {
+                .map(|state| state.inner().clone());
+            // Sprite sheets are several MB; read them off the WebView thread.
+            tauri::async_runtime::spawn_blocking(move || {
+                let response = state.map_or_else(assets::AssetResponse::not_found, |state| {
                     assets::handle_asset_request(&state, &uri)
                 });
-            response.into_http_response()
+                responder.respond(response.into_http_response());
+            });
         })
         .manage(close_guard::CloseGuard::default())
         .on_window_event(close_guard::handle_window_event)

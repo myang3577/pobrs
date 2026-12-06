@@ -6,7 +6,7 @@ mod tests;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
-use pob_app::is_child_expansion_socket;
+use pob_app::{expansion_socket_max_size, is_child_expansion_socket};
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
@@ -113,6 +113,9 @@ pub struct TreeNodeView {
     /// Background effect art drawn behind an allocated mastery or cluster.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_effect_image: Option<String>,
+    /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_expansion_socket: bool,
 }
 
 /// Decorative background art drawn behind a passive tree group (`PoE` 1).
@@ -324,6 +327,8 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 inactive_icon: node.inactive_icon.clone(),
                 active_icon: node.active_icon.clone(),
                 active_effect_image: node.active_effect_image.clone(),
+                is_expansion_socket: tree.game == Game::Poe1
+                    && expansion_socket_max_size(node.id).is_some(),
             })
         })
         .collect();

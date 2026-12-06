@@ -32,6 +32,9 @@ struct RawPoe2Assets {
     skill_dds_coords: BTreeMap<String, BTreeMap<String, RawDdsCoord>>,
     #[serde(default)]
     ui_dds_coords: BTreeMap<String, BTreeMap<String, RawDdsCoord>>,
+    /// Granted effect id to upstream skill icon path (`skills[id].icon`).
+    #[serde(default)]
+    skill_icons: BTreeMap<String, String>,
 }
 
 /// Maps an upstream `PoE 2` tree `.dds.zst` filename to its normalized manifest category.
@@ -158,10 +161,14 @@ fn transcode_dds_atlas(
             )
         })?;
         let sheet_rel = sheet_paths[placement.sheet_index].clone();
-        target.insert(
-            name.clone(),
-            remap_dds_rect(placement, orig_dims, coord.rect, factor, sheet_rel),
-        );
+        let rect = remap_dds_rect(placement, orig_dims, coord.rect, factor, sheet_rel);
+        // Several atlases merge into one category map; a repeated key would silently pick one.
+        if let Some(existing) = target.insert(name.clone(), rect) {
+            return Err(format!(
+                "{file_name}: sprite '{name}' collides with an entry on sheet '{}'",
+                existing.sheet
+            ));
+        }
     }
     Ok(processed)
 }
@@ -239,13 +246,33 @@ fn export_poe2_orbit_connectors(
         if !src.is_file() {
             return Err(format!("missing PoE 2 orbit connector {}", src.display()));
         }
-        let dst = dst_orbits.join(file_name);
-        if !dst.is_file() {
-            copy_file(&src, &dst)?;
-        }
+        copy_file(&src, &dst_orbits.join(file_name))?;
         ui_icons.insert(key.clone(), format!("tree/orbits/{file_name}"));
     }
     Ok(())
+}
+
+/// Maps each granted effect id to its exact `gem_icons` key. Matches the icon path exactly, then
+/// ASCII case-insensitively. Skills whose icon is not in any gem icon atlas are dropped.
+fn resolve_skill_icons(
+    skill_icons: &BTreeMap<String, String>,
+    gem_icons: &BTreeMap<String, SpriteRect>,
+) -> BTreeMap<String, String> {
+    let by_lowercase: BTreeMap<String, &String> = gem_icons
+        .keys()
+        .map(|key| (key.to_ascii_lowercase(), key))
+        .collect();
+    skill_icons
+        .iter()
+        .filter_map(|(skill_id, icon)| {
+            let key = if gem_icons.contains_key(icon) {
+                icon
+            } else {
+                by_lowercase.get(&icon.to_ascii_lowercase()).copied()?
+            };
+            Some((skill_id.clone(), key.clone()))
+        })
+        .collect()
 }
 
 /// Exports all `PoE 2` visual assets and builds the [`GameAssetManifest`].
@@ -296,6 +323,7 @@ pub(crate) fn export_poe2_assets(
         transcode_dds_atlas(&dds_path, file_name, coords, out_dir, "gems", target)?;
     }
 
+    let skill_icons = resolve_skill_icons(&raw.skill_icons, &gem_icons);
     Ok(GameAssetManifest {
         game: Game::Poe2,
         tree_version: raw.tree_version,
@@ -306,5 +334,6 @@ pub(crate) fn export_poe2_assets(
         ascendancy_portraits,
         gem_icons,
         gem_backgrounds,
+        skill_icons,
     })
 }

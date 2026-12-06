@@ -193,7 +193,15 @@ impl AssetStore {
             .join("manifest.json");
         let loaded = match std::fs::metadata(&manifest_path) {
             Ok(meta) if meta.is_file() => {
-                Some(Arc::new(GameAssetManifest::from_path(&manifest_path)?))
+                let manifest = GameAssetManifest::from_path(&manifest_path)?;
+                if manifest.game != game {
+                    return Err(format!(
+                        "{} belongs to {}, expected {game}",
+                        manifest_path.display(),
+                        manifest.game
+                    ));
+                }
+                Some(Arc::new(manifest))
             }
             Ok(_) => None,
             Err(err) if err.kind() == ErrorKind::NotFound => None,

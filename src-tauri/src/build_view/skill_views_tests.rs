@@ -381,3 +381,34 @@ fn poe1_vaal_auras_and_blasphemy_are_persistent_buffs_but_mine_supports_are_not(
     assert!(!unloaded.skills[0].is_persistent_buff);
     Ok(())
 }
+
+#[test]
+fn gem_skill_id_resolves_from_loaded_game_data_only() -> TestResult {
+    let xml = "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
+         <Gem nameSpec=\"Arc\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Added Fire Damage Support\" gemId=\"Gems/AddedFire\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Unknown Gem\" enabled=\"true\"/>\
+         </Skill></SkillSet></Skills></PathOfBuilding>";
+    let loaded = view_for_xml(xml, &poe1_vaal_data()?)?;
+    let ids: Vec<Option<&str>> = loaded.skills[0]
+        .gems
+        .iter()
+        .map(|gem| gem.skill_id.as_deref())
+        .collect();
+    assert_eq!(ids, vec![Some("Arc"), Some("SupportAddedFire"), None]);
+
+    let unloaded = build_view(
+        &BuildDocument::parse(xml)?,
+        None,
+        None,
+        None,
+        AllocationCounts::default(),
+        SessionView::default(),
+    );
+    let gems = &unloaded.skills[0].gems;
+    assert!(gems.iter().all(|gem| gem.skill_id.is_none()));
+    let json = serde_json::to_value(&gems[0])?;
+    assert!(json.get("skill_id").is_none());
+    Ok(())
+}

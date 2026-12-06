@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
@@ -45,27 +46,90 @@ pub struct ExportSummary {
     pub gem_background_count: usize,
 }
 
-/// Exports visual assets for `PoE 1` or `PoE 2` and writes `manifest.json` atomically.
+/// Exports visual assets for `PoE 1` or `PoE 2` into a sibling staging directory, then swaps it
+/// into `out_dir` after `manifest.json` is written and reloads cleanly.
+///
+/// The swap replaces the whole directory, so files from an earlier export (stale multi-page
+/// sheets or renamed upstream images) never remain next to the new manifest.
 ///
 /// # Errors
 ///
-/// Returns an error if reading the intermediate JSON, decoding or copying assets, or writing
-/// `manifest.json` fails.
+/// Returns an error if reading the intermediate JSON, decoding or copying assets, writing
+/// `manifest.json`, or swapping the staging directory into `out_dir` fails.
 pub fn export_assets(config: &ExportAssetsConfig) -> Result<ExportSummary, String> {
-    fs::create_dir_all(&config.out_dir)
-        .map_err(|err| format!("failed to create {}: {err}", config.out_dir.display()))?;
     let raw_text = fs::read_to_string(&config.raw_json)
         .map_err(|err| format!("failed to read {}: {err}", config.raw_json.display()))?;
+    let staging = sibling_dir(&config.out_dir, config.game, "tmp")?;
+    remove_dir_if_present(&staging)?;
+    fs::create_dir_all(&staging)
+        .map_err(|err| format!("failed to create {}: {err}", staging.display()))?;
+    let outcome = export_into(config, &raw_text, &staging).and_then(|summary| {
+        swap_into_place(&staging, &config.out_dir, config.game).map(|()| summary)
+    });
+    if outcome.is_err() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    outcome
+}
+
+fn export_into(
+    config: &ExportAssetsConfig,
+    raw_text: &str,
+    staging: &Path,
+) -> Result<ExportSummary, String> {
     let manifest = match config.game {
-        Game::Poe1 => export_poe1_assets(&raw_text, &config.pob_src, &config.out_dir)?,
-        Game::Poe2 => export_poe2_assets(&raw_text, &config.pob_src, &config.out_dir)?,
+        Game::Poe1 => export_poe1_assets(raw_text, &config.pob_src, staging)?,
+        Game::Poe2 => export_poe2_assets(raw_text, &config.pob_src, staging)?,
     };
-    let manifest_path = config.out_dir.join("manifest.json");
+    let manifest_path = staging.join("manifest.json");
     let json_text = serde_json::to_string_pretty(&manifest)
         .map_err(|err| format!("failed to serialize asset manifest: {err}"))?;
-    replace_file_atomic(&manifest_path, &format!("{json_text}\n"))?;
+    fs::write(&manifest_path, format!("{json_text}\n"))
+        .map_err(|err| format!("failed to write {}: {err}", manifest_path.display()))?;
     let reloaded = GameAssetManifest::from_path(&manifest_path)?;
     Ok(summarize_manifest(&reloaded))
+}
+
+/// Returns `<parent of out_dir>/.assets-<game>-<label>-<pid>`.
+fn sibling_dir(out_dir: &Path, game: Game, label: &str) -> Result<PathBuf, String> {
+    let parent = out_dir
+        .parent()
+        .ok_or_else(|| format!("output directory {} has no parent", out_dir.display()))?;
+    Ok(parent.join(format!(".assets-{game}-{label}-{}", std::process::id())))
+}
+
+fn remove_dir_if_present(dir: &Path) -> Result<(), String> {
+    match fs::remove_dir_all(dir) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(format!("failed to remove {}: {err}", dir.display())),
+    }
+}
+
+/// Moves `staging` to `out_dir`, replacing any previous export. Restores the previous export if
+/// the final rename fails.
+fn swap_into_place(staging: &Path, out_dir: &Path, game: Game) -> Result<(), String> {
+    let backup = sibling_dir(out_dir, game, "old")?;
+    remove_dir_if_present(&backup)?;
+    let had_previous = out_dir.exists();
+    if had_previous {
+        fs::rename(out_dir, &backup)
+            .map_err(|err| format!("failed to move aside {}: {err}", out_dir.display()))?;
+    }
+    if let Err(err) = fs::rename(staging, out_dir) {
+        if had_previous {
+            let _ = fs::rename(&backup, out_dir);
+        }
+        return Err(format!(
+            "failed to move {} to {}: {err}",
+            staging.display(),
+            out_dir.display()
+        ));
+    }
+    if had_previous {
+        remove_dir_if_present(&backup)?;
+    }
+    Ok(())
 }
 
 /// Summarizes counts from a [`GameAssetManifest`].

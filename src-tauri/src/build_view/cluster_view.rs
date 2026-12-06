@@ -83,6 +83,7 @@ pub(crate) fn cluster_graph_view(
                 inactive_icon: None,
                 active_icon: None,
                 active_effect_image: None,
+                is_expansion_socket: false,
             })
         })
         .collect();

@@ -100,10 +100,10 @@ impl GemOption {
     }
 }
 
-/// The number of parts of the skill that a gem grants. Zero when the skill has no parts or the
-/// skill is not in the game data.
+/// The skill (granted effect) that a gem grants. Resolves by `skill_id`, then by the gem
+/// definition from `gem_id` or `name_spec`. `None` when the skill is not in the game data.
 #[must_use]
-pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
+pub fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a SkillDef> {
     gem.skill_id
         .as_deref()
         .and_then(|id| data.skill_by_id(id))
@@ -115,7 +115,13 @@ pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
                 .or_else(|| data.gem_by_name(&gem.name_spec))?;
             data.skill_for_gem(gem_def)
         })
-        .map_or(0, |skill| skill.part_count)
+}
+
+/// The number of parts of the skill that a gem grants. Zero when the skill has no parts or the
+/// skill is not in the game data.
+#[must_use]
+pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
+    gem_skill(data, gem).map_or(0, |skill| skill.part_count)
 }
 
 /// Whether `gem` is a support gem. Resolves through `data` when loaded (by `skill_id`, `gem_id`,

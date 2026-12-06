@@ -43,15 +43,19 @@ impl DxgiFormat {
         }
     }
 
-    /// Byte size of one 2D mip level of dimensions `(width, height)`.
+    /// Byte size of one 2D mip level of dimensions `(width, height)`, or `None` on overflow.
     #[must_use]
-    pub const fn mip_byte_size(self, width: u32, height: u32) -> usize {
+    pub const fn mip_byte_size(self, width: u32, height: u32) -> Option<usize> {
         let w = width as usize;
         let h = height as usize;
-        match self {
-            Self::Bc1 => w.div_ceil(4) * h.div_ceil(4) * 8,
-            Self::Bc7 => w.div_ceil(4) * h.div_ceil(4) * 16,
-            Self::Rgba8 | Self::Bgra8 => w * h * 4,
+        let (units, unit_bytes) = match self {
+            Self::Bc1 => (w.div_ceil(4).checked_mul(h.div_ceil(4)), 8),
+            Self::Bc7 => (w.div_ceil(4).checked_mul(h.div_ceil(4)), 16),
+            Self::Rgba8 | Self::Bgra8 => (w.checked_mul(h), 4),
+        };
+        match units {
+            Some(units) => units.checked_mul(unit_bytes),
+            None => None,
         }
     }
 }
@@ -156,6 +160,12 @@ pub fn parse_dds_header(data: &[u8]) -> Result<DdsHeader, String> {
         return Err(format!("invalid DDS dimensions {width}x{height}"));
     }
     let mipmap_count = read_u32_le(data, 28)?.max(1);
+    let max_mips = max_mip_count(width, height);
+    if mipmap_count > max_mips {
+        return Err(format!(
+            "invalid DDS mipmap count {mipmap_count} for {width}x{height} (max {max_mips})"
+        ));
+    }
     let fourcc = &data[84..88];
     if fourcc != DX10_FOURCC {
         return Err(format!("expected DX10 FourCC, got {fourcc:?}"));
@@ -172,18 +182,35 @@ pub fn parse_dds_header(data: &[u8]) -> Result<DdsHeader, String> {
     })
 }
 
-/// Total byte stride of one array slice across all mip levels.
+/// Number of mip levels in a full chain for a `width` x `height` texture (at most 32).
 #[must_use]
-pub fn slice_byte_stride(header: DdsHeader) -> usize {
+pub const fn max_mip_count(width: u32, height: u32) -> u32 {
+    let largest = if width > height { width } else { height };
+    largest.bit_width()
+}
+
+/// Total byte stride of one array slice across all mip levels.
+///
+/// # Errors
+///
+/// Returns an error if the stride overflows `usize`.
+pub fn slice_byte_stride(header: DdsHeader) -> Result<usize, String> {
+    let overflow = || {
+        format!(
+            "DDS slice size overflow for {}x{}",
+            header.width, header.height
+        )
+    };
     let mut total = 0usize;
     let mut mw = header.width;
     let mut mh = header.height;
     for _ in 0..header.mipmap_count {
-        total += header.format.mip_byte_size(mw, mh);
+        let mip = header.format.mip_byte_size(mw, mh).ok_or_else(overflow)?;
+        total = total.checked_add(mip).ok_or_else(overflow)?;
         mw = (mw / 2).max(1);
         mh = (mh / 2).max(1);
     }
-    total
+    Ok(total)
 }
 
 fn decode_mip0_slice(header: DdsHeader, mip0: &[u8]) -> Result<RgbaImage, String> {
@@ -239,11 +266,15 @@ fn decode_mip0_slice(header: DdsHeader, mip0: &[u8]) -> Result<RgbaImage, String
 /// Returns an error if the header is invalid, the buffer is truncated, or block decoding fails.
 pub fn decode_dds_array(data: &[u8]) -> Result<Vec<RgbaImage>, String> {
     let header = parse_dds_header(data)?;
-    let mip0_len = header.format.mip_byte_size(header.width, header.height);
-    let stride = slice_byte_stride(header);
+    let mip0_len = header
+        .format
+        .mip_byte_size(header.width, header.height)
+        .ok_or("DDS size overflow")?;
+    let stride = slice_byte_stride(header)?;
     let array_len = header.array_size as usize;
-    let required = TOTAL_DX10_HEADER_LEN
-        .checked_add(stride.checked_mul(array_len).ok_or("DDS size overflow")?)
+    let required = stride
+        .checked_mul(array_len)
+        .and_then(|body| body.checked_add(TOTAL_DX10_HEADER_LEN))
         .ok_or("DDS size overflow")?;
     if data.len() < required {
         return Err(format!(
@@ -254,8 +285,12 @@ pub fn decode_dds_array(data: &[u8]) -> Result<Vec<RgbaImage>, String> {
     }
     let mut slices = Vec::with_capacity(array_len);
     for slice_idx in 0..array_len {
-        let start = TOTAL_DX10_HEADER_LEN + slice_idx * stride;
-        let mip0 = &data[start..start + mip0_len];
+        let mip0 = slice_idx
+            .checked_mul(stride)
+            .and_then(|offset| offset.checked_add(TOTAL_DX10_HEADER_LEN))
+            .and_then(|start| Some(start..start.checked_add(mip0_len)?))
+            .and_then(|range| data.get(range))
+            .ok_or("DDS slice offset out of bounds")?;
         slices.push(decode_mip0_slice(header, mip0)?);
     }
     Ok(slices)

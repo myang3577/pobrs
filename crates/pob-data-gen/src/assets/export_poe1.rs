@@ -81,29 +81,42 @@ fn read_png_dimensions(path: &Path) -> Option<(u32, u32)> {
     Some((w, h))
 }
 
+/// Parses a plain `<major>_<minor>` tree version directory name. Variant trees such as
+/// `3_25_ruthless` or `3_25_alternate` return `None`.
+fn parse_tree_version(name: &str) -> Option<(u32, u32)> {
+    let (major, minor) = name.split_once('_')?;
+    Some((major.parse().ok()?, minor.parse().ok()?))
+}
+
+/// Lists `<version>/<basename>` files in plain sibling version directories, newest first.
 fn collect_sibling_sheets(tree_root: &Path, tree_version: &str, basename: &str) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(tree_root) else {
         return Vec::new();
     };
-    let mut siblings: Vec<PathBuf> = entries
+    let mut siblings: Vec<((u32, u32), PathBuf)> = entries
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| {
-            path.is_dir() && path.file_name().and_then(|n| n.to_str()) != Some(tree_version)
+        .filter(|path| path.is_dir())
+        .filter_map(|dir| {
+            let name = dir.file_name()?.to_str()?;
+            if name == tree_version {
+                return None;
+            }
+            let version = parse_tree_version(name)?;
+            let candidate = dir.join(basename);
+            candidate.is_file().then_some((version, candidate))
         })
-        .map(|dir| dir.join(basename))
-        .filter(|candidate| candidate.is_file())
         .collect();
-    siblings.sort();
-    siblings.reverse();
-    siblings
+    siblings.sort_by_key(|(version, _)| std::cmp::Reverse(*version));
+    siblings.into_iter().map(|(_, path)| path).collect()
 }
 
 /// Resolves a `PoE 1` sprite sheet file inside `TreeData/<ver>/`, `TreeData/`, or sibling versions.
 ///
 /// Upstream `3_30/sprites.lua` references `jewel-3.png` and `jewel-radius.png`, which are stored
-/// in `TreeData/3_29/` rather than `TreeData/3_30/`. Scanning sibling version directories in
-/// descending order (preferring exact `(w, h)` matches) resolves them cleanly offline.
+/// in `TreeData/3_29/` rather than `TreeData/3_30/`. The fallback takes the newest plain sibling
+/// version whose sheet has the exact expected `(w, h)`, so a resized or variant sheet never
+/// silently replaces it.
 fn resolve_poe1_sheet(
     pob_src: &Path,
     tree_version: &str,
@@ -120,22 +133,15 @@ fn resolve_poe1_sheet(
     if root_candidate.is_file() {
         return Ok(root_candidate);
     }
-
-    let siblings = collect_sibling_sheets(&tree_root, tree_version, basename);
-    if expected_w > 0
-        && expected_h > 0
-        && let Some(matched) = siblings
-            .iter()
-            .find(|candidate| read_png_dimensions(candidate) == Some((expected_w, expected_h)))
-    {
-        return Ok(matched.clone());
-    }
-    siblings.into_iter().next().ok_or_else(|| {
-        format!(
-            "missing PoE 1 sprite sheet '{basename}' under {}",
-            tree_root.display()
-        )
-    })
+    collect_sibling_sheets(&tree_root, tree_version, basename)
+        .into_iter()
+        .find(|candidate| read_png_dimensions(candidate) == Some((expected_w, expected_h)))
+        .ok_or_else(|| {
+            format!(
+                "missing PoE 1 sprite sheet '{basename}' ({expected_w}x{expected_h}) under {}",
+                tree_root.display()
+            )
+        })
 }
 
 fn insert_sheet_coords(
@@ -298,5 +304,6 @@ pub(crate) fn export_poe1_assets(
         ascendancy_portraits,
         gem_icons: BTreeMap::new(),
         gem_backgrounds: BTreeMap::new(),
+        skill_icons: BTreeMap::new(),
     })
 }
