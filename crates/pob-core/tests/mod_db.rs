@@ -1,5 +1,7 @@
 //! Behavior tests for the modifier engine, mirroring `PoB` `ModStore` semantics.
 
+#[path = "mod_db/breakdown.rs"]
+mod breakdown;
 #[path = "mod_db/context.rs"]
 mod context;
 #[path = "mod_db/flags.rs"]

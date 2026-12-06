@@ -20,17 +20,30 @@ mod skill;
 mod stat_map;
 mod tree;
 
+use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
+pub use defence::breakdown::stat_breakdown;
 pub use output::{CalcOutput, CalcResult};
 pub(crate) use skill::skill_type_id;
 
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;
+
+/// Data for the active `PoE` 2 passive tree and calculation.
+#[derive(Debug, Clone, Copy)]
+pub struct Poe2GameData<'a> {
+    /// Passive tree selected for the build's active spec.
+    pub tree: &'a PassiveTreeData,
+    /// Item, gem, and skill definitions.
+    pub data: &'a GameDataBundle,
+    /// Game constants. Required for outputs such as `DeflectChance`.
+    pub constants: Option<&'a GameConstantsBundle>,
+}
 
 /// Calculates the `mainOutput` stats of the active setup of `doc`.
 ///
@@ -63,6 +76,16 @@ fn calculate(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
 ) -> CalcResult {
+    calculate_with::<false>(doc, tree, data, constants, None)
+}
+
+fn calculate_with<const BREAKDOWN: bool>(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: Option<&GameConstantsBundle>,
+    mut breakdown: Option<&mut StatBreakdown>,
+) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let adopted = skill::with_adopted_legacy_groups(doc, data);
     let doc = adopted.as_ref().unwrap_or(doc);
@@ -94,7 +117,14 @@ fn calculate(
     offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     env.warcries = offence::warcries(&env, doc, data, constants);
     config::calculate_charges(&mut env, &mut out, false);
-    defence::calculate(&mut env, doc, data, constants, &mut out);
+    defence::calculate::<BREAKDOWN>(
+        &mut env,
+        doc,
+        data,
+        constants,
+        &mut out,
+        breakdown.as_deref_mut(),
+    );
     config::calculate_charges(&mut env, &mut out, true);
     skill::minions::add_companion_life(&mut env, doc, data, constants);
     ehp::calculate_recovery(&env, &mut out);
@@ -103,8 +133,11 @@ fn calculate(
     ehp::emit_misc_defence(&env, &mut out);
     if let Some(constants) = constants {
         ehp::calculate(&env, constants, &mut out);
+        if BREAKDOWN && let Some(breakdown) = breakdown.as_deref_mut() {
+            defence::breakdown::capture_deflection(breakdown, &env);
+        }
     }
-    offence::calculate(&env, doc, data, constants, &mut out);
+    offence::calculate::<BREAKDOWN>(&env, doc, data, constants, &mut out, breakdown);
     CalcResult {
         output: out,
         warnings: env.warnings,

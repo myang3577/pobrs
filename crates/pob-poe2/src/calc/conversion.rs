@@ -75,6 +75,10 @@ fn index(name: &str) -> Option<usize> {
     SPECS.iter().position(|spec| spec.name == name)
 }
 
+pub(super) fn mod_names(name: &str) -> &'static [&'static str] {
+    index(name).map_or(&[], |i| SPECS[i].mods)
+}
+
 /// Returns the converted bases of `name` (`Armour`, `Evasion`, or `EnergyShield`).
 pub(super) fn find<'a>(list: &'a [Resource], name: &str) -> Option<&'a Resource> {
     list.get(index(name)?)

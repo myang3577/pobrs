@@ -7,6 +7,8 @@
 //! and the iterative `TotalEHP` pools (only life, energy
 //! shield, and mind over matter are modelled).
 
+#[path = "cluster/breakdown.rs"]
+mod breakdown;
 mod buffs;
 mod cluster;
 mod config;
@@ -22,6 +24,7 @@ mod setup;
 mod shrines;
 mod weapon;
 
+pub use breakdown::stat_breakdown;
 pub use error::{CalcError, CalcResult};
 pub use output::Poe1CalcOutput;
 
@@ -29,6 +32,17 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
+
+/// Data for the active `PoE` 1 passive tree and calculation.
+#[derive(Debug, Clone, Copy)]
+pub struct Poe1GameData<'a> {
+    /// Passive tree selected for the build's active spec.
+    pub tree: &'a PassiveTreeData,
+    /// Item, gem, and skill definitions.
+    pub data: &'a GameDataBundle,
+    /// Optional game constants used by the calculation.
+    pub constants: Option<&'a GameConstantsBundle>,
+}
 
 /// Calculates the `mainOutput` stats of the active build configuration.
 ///

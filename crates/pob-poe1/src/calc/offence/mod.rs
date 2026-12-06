@@ -21,209 +21,13 @@ mod weapon_types;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
-use self::crit::{Crit, crit};
 use self::skill::{MainSkill, SkillActor};
+use self::skill_misc::breakdown::{SkillStage, capture_skill};
+use self::skill_misc::hit_pass::{SERVER_TICK_RATE, hit_pass, speed};
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
-use super::modlib::{self, hit_chance, modifier, round};
+use super::modlib;
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
-
-const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
-
-fn speed(
-    db: &dyn ModStore,
-    skill: &MainSkill<'_>,
-    env: &Env<'_>,
-    cfg: &EvalConfig,
-    action: f64,
-    totem_action: Option<f64>,
-    timing: &timing::Timing,
-) -> (f64, f64, f64) {
-    let (cooldown, repeats) = (timing.cooldown, timing.repeats);
-    let inc = db.sum(ModType::Inc, &["Speed"], cfg);
-    let more = db.more(&["Speed"], cfg);
-    let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
-    let base_time = skill.base_time(env);
-    if base_time <= 0.0 {
-        return (0.0, 0.0, 0.0);
-    }
-    let raw_rate = 1.0
-        / (base_time / rate + db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg));
-    // Totems apply `TotemActionSpeed`; traps, mines, and triggers ignore player action speed.
-    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
-    let cast_rate = if self_cast {
-        raw_rate * action
-    } else if let Some(totem) = totem_action {
-        raw_rate * totem
-    } else {
-        raw_rate
-    };
-    let mut final_speed = cast_rate;
-    if let Some(cd) = cooldown.filter(|c| *c > 0.0) {
-        final_speed = final_speed.min(repeats / cd);
-    }
-    final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
-    let time = if final_speed == 0.0 {
-        0.0
-    } else {
-        1.0 / final_speed
-    };
-    (final_speed, time, cast_rate)
-}
-
-/// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.
-fn hit(
-    db: &dyn ModStore,
-    skill: &MainSkill<'_>,
-    env: &Env<'_>,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) -> f64 {
-    let accuracy = |names: &[&str]| {
-        let base = db.sum(ModType::Base, names, cfg);
-        let inc = db.sum(ModType::Inc, names, cfg);
-        (base * (1.0 + inc / 100.0) * db.more(names, cfg))
-            .floor()
-            .max(0.0)
-    };
-    // Upstream reports `Accuracy` for spells and wielded weapons (not unarmed attacks).
-    if !skill.is_attack()
-        || env
-            .item("Weapon 1")
-            .is_some_and(|item| item.weapon.is_some())
-    {
-        out.set("Accuracy", accuracy(&["Accuracy"]));
-    }
-    let versus = accuracy(&["Accuracy", "AccuracyVsEnemy"]);
-    let accuracy_chance = if !skill.is_attack() || db.flag(&["CannotBeEvaded"], cfg) {
-        100.0
-    } else {
-        let evasion = round(env.enemy.evasion).max(0.0);
-        hit_chance(evasion, versus) * modifier(db, cfg, &["HitChance"])
-    };
-    let enemy_block =
-        (env.enemy.block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0);
-    if !skill.is_attack() {
-        out.set("enemyBlockChance", enemy_block);
-    }
-    out.set("AccuracyHitChance", accuracy_chance);
-    out.set("HitChance", accuracy_chance * (1.0 - enemy_block / 100.0));
-    accuracy_chance
-}
-
-/// Computes critical strike chance/multiplier and writes the crit outputs for one pass.
-fn record_crit(
-    db: &dyn ModStore,
-    skill: &MainSkill<'_>,
-    env: &Env<'_>,
-    cfg: &EvalConfig,
-    accuracy_chance: f64,
-    out: &mut Poe1CalcOutput,
-) -> Crit {
-    let crit = crit(db, skill, env, cfg, accuracy_chance).unwrap_or(Crit {
-        pre_effective: 0.0,
-        pre_bifurcate: 0.0,
-        chance: 0.0,
-        multiplier: 0.0,
-        bifurcates: None,
-    });
-    if !skill.is_attack() {
-        out.set("PreBifurcateCritChance", crit.pre_bifurcate);
-        if let Some(bifurcates) = crit.bifurcates {
-            out.set("CritBifurcates", bifurcates);
-        }
-    }
-    out.set("PreEffectiveCritChance", crit.pre_effective);
-    out.set("CritChance", crit.chance);
-    out.set("CritMultiplier", crit.multiplier);
-    crit
-}
-
-/// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
-fn hit_pass(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &mut ModDB<'_>,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) -> timing::Timing {
-    let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
-    let timing = timing::calculate(env, skill, db, cfg, out);
-    let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
-    let (skill_speed, time, cast_rate) =
-        speed(db, skill, env, cfg, action_speed, totem_action, &timing);
-    let (skill_speed, time) = timing::mine_time(skill, db, cfg, action_speed, timing.cooldown, out)
-        .map_or((skill_speed, time), |laid| {
-            let time = timing.cooldown.map_or(laid, |cooldown| laid.max(cooldown));
-            (1.0 / time, time)
-        });
-    out.set("Speed", skill_speed);
-    out.set("Time", time);
-    timing::totems::apply_fire_once(skill, db, cfg, cast_rate, out);
-    costs::calculate(skill, db, cfg, out);
-    // Cost-based added damage (`PercentStat` on `LifeCost`) and Manaforged Arrows (`ManaCost`)
-    // read these from the skill store.
-    let life_cost = out.stat("LifeCost");
-    db.state.stats.insert("LifeCost".to_owned(), life_cost);
-    db.state
-        .stats
-        .insert("ManaCost".to_owned(), out.stat("ManaCost"));
-    db.state.stats.insert(
-        "LifeUnreservedAfterCost".to_owned(),
-        out.stat("LifeUnreserved") - life_cost,
-    );
-    let shield_protects = env
-        .db
-        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
-    out.set(
-        "ManaCostPayablePool",
-        out.stat("ManaUnreserved")
-            + if shield_protects {
-                out.stat("EnergyShield")
-            } else {
-                0.0
-            },
-    );
-    let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
-    let skill_speed = trigger.unwrap_or(skill_speed);
-    if !skill.is_attack() {
-        out.set("CastRate", cast_rate);
-    }
-    let accuracy_chance = hit(db, skill, env, cfg, out);
-    if skill.is_attack() {
-        let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);
-        let life = env.db.state.stats.get("Life").copied().unwrap_or(0.0);
-        let cond = if skill.is_off_hand() {
-            "OffHandAccRatingHigherThanMaxLife"
-        } else {
-            "MainHandAccRatingHigherThanMaxLife"
-        };
-        db.state.set_condition(cond, acc > life);
-    }
-    let crit = record_crit(db, skill, env, cfg, accuracy_chance, out);
-    let crit_chance = crit.chance;
-    let crit_mult = crit.multiplier;
-    damage::prepare_hit(env, skill, db, cfg, &crit, out);
-    // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).
-    if crit_chance != 0.0 {
-        db.state.set_condition("CritInPast8Sec", true);
-    }
-    let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);
-    let average = average_hit * out.stat("HitChance") / 100.0;
-    out.set("AverageHit", average_hit);
-    out.set("AverageDamage", average);
-    if let Some(over) = timing::hit_time_override(skill, db, cfg) {
-        out.set("HitTime", over.hit_time);
-        out.set("HitSpeed", 1.0 / over.hit_time);
-    }
-    timing::frozen_sweep_timing(env, skill, cfg, out);
-    let hit_speed = out.stats.get("HitSpeed").copied().unwrap_or(skill_speed);
-    out.set(
-        "TotalDPS",
-        average * hit_speed * timing::dps_multiplier(skill, db, cfg),
-    );
-    timing
-}
 
 /// Combines the off hand pass into the main hand stats (`combineStat` in `CalcOffence`): hit and
 /// critical stats average, speed is the harmonic mean, and damage alternates between the hands
@@ -328,6 +132,7 @@ fn off_hand_hit_pass<'a>(
     off_base: &'a ModDB<'a>,
     main_db: &ModDB<'_>,
     out: &Poe1CalcOutput,
+    capture: &mut impl FnMut(SkillStage, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> (Poe1CalcOutput, ModDB<'a>, EvalConfig) {
     let mut off = Poe1CalcOutput::default();
     // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
@@ -349,7 +154,7 @@ fn off_hand_hit_pass<'a>(
     }
     let mut off_cfg = off_skill.config();
     off_cfg.distance = off_skill.skill_distance(env);
-    hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off);
+    hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off, capture);
     (off, off_db, off_cfg)
 }
 
@@ -402,6 +207,30 @@ fn calculate_skill_with_mods(
     AilmentSummary,
     Option<skill_misc::mirage::MirageSummary>,
 ) {
+    calculate_skill_with(
+        env,
+        player_db,
+        skill,
+        extra_mods,
+        is_mirage,
+        out,
+        |_, _, _, _| {},
+    )
+}
+
+fn calculate_skill_with(
+    env: &Env<'_>,
+    player_db: &dyn ModStore,
+    skill: &MainSkill<'_>,
+    extra_mods: &[Mod],
+    is_mirage: bool,
+    out: &mut Poe1CalcOutput,
+    mut capture: impl FnMut(SkillStage, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
+) -> (
+    f64,
+    AilmentSummary,
+    Option<skill_misc::mirage::MirageSummary>,
+) {
     if !skill.is_default_attack {
         let (level, quality) = skill.gem_level_and_quality();
         out.set_flag("GemHasLevel", true);
@@ -435,7 +264,7 @@ fn calculate_skill_with_mods(
     if skill.is_attack() && db.flag(&["PreciseTechnique"], &cfg) {
         out.set_flag("PreciseTechnique", true);
     }
-    let timing = hit_pass(env, skill, &mut db, &cfg, out);
+    let timing = hit_pass(env, skill, &mut db, &cfg, out, &mut capture);
     let off_hand = skill.off_hand_pass(env);
     let off_base_db = off_hand
         .as_ref()
@@ -445,7 +274,8 @@ fn calculate_skill_with_mods(
     let double_hits = modlib::skill_data_flag(&db, &cfg, "doubleHitsWhenDualWielding");
     if let (Some(off_skill), Some(off_base)) = (&off_hand, &off_base_db) {
         main_hit = Some(out.clone());
-        let (off, off_db, off_cfg) = off_hand_hit_pass(env, off_skill, off_base, &db, out);
+        let (off, off_db, off_cfg) =
+            off_hand_hit_pass(env, off_skill, off_base, &db, out, &mut capture);
         combine_hands(
             out,
             &off,
@@ -488,6 +318,26 @@ fn calculate_skill_with_mods(
         skill_misc::mirage::apply(mirage_sum, total_dps, &mut summary, show_avg, out);
     }
     (total_dps, summary, mirage)
+}
+
+pub(super) fn breakdown(
+    env: &Env<'_>,
+    out: &mut Poe1CalcOutput,
+    breakdown: &mut pob_core::breakdown::StatBreakdown,
+) {
+    if let Some(skill) = MainSkill::resolve(env) {
+        calculate_skill_with(
+            env,
+            &env.db,
+            &skill,
+            &[],
+            false,
+            out,
+            |stage, skill, db, cfg| {
+                capture_skill(breakdown, stage, env, skill, db, cfg);
+            },
+        );
+    }
 }
 
 /// Returns true when the support gem with `support_id` supports the main skill

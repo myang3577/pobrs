@@ -3,6 +3,7 @@
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, Tabulated};
 
 use super::{cfg, flag};
+use crate::calc::breakdown::DefenceStage;
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -202,7 +203,11 @@ fn names_of(element: &str, suffix: &str) -> Vec<String> {
 }
 
 /// Sets `<Element>Resist`, `ResistTotal`, `ResistOverCap`, `ResistOver75`, and the maximum.
-pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn resistances(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    capture: &mut impl FnMut(DefenceStage<'_>, &Env<'_>),
+) {
     convert_resistances(env);
     let cfg = cfg();
     out.set("PhysicalResist", 0.0);
@@ -211,6 +216,7 @@ pub(super) fn resistances(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         let resist: Vec<&str> = resist.iter().map(String::as_str).collect();
         let max_names = names_of(element, "ResistMax");
         let max_names: Vec<&str> = max_names.iter().map(String::as_str).collect();
+        capture(DefenceStage::Resistance(&resist, &max_names), env);
         let max = env
             .db
             .override_val(&[&format!("{element}ResistMax")], &cfg)

@@ -1,5 +1,6 @@
 //! Energy shield, armour, evasion, and ward (`CalcDefence` primary defences).
 
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::super::gear::ItemDefences;
@@ -7,6 +8,7 @@ use super::super::modlib::{modifier, round};
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::{cfg, flag};
+use crate::calc::breakdown::{DefenceStage, item_source};
 
 const ARMOUR_SLOTS: [&str; 6] = [
     "Helmet",
@@ -38,6 +40,16 @@ struct Rules {
     iron_reflexes: bool,
     es_to_ward: bool,
     armour_es_to_life: bool,
+}
+
+impl Rules {
+    fn read(env: &Env<'_>) -> Self {
+        Self {
+            iron_reflexes: flag(env, "IronReflexes"),
+            es_to_ward: flag(env, "EnergyShieldToWard"),
+            armour_es_to_life: flag(env, "ConvertArmourESToLife"),
+        }
+    }
 }
 
 fn slot_cfg(slot: &str) -> EvalConfig {
@@ -289,13 +301,14 @@ fn slot_outputs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 }
 
 /// Sets `EnergyShield`, `Armour`, `Evasion`, and `Ward`.
-pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    let rules = Rules {
-        iron_reflexes: flag(env, "IronReflexes"),
-        es_to_ward: flag(env, "EnergyShieldToWard"),
-        armour_es_to_life: flag(env, "ConvertArmourESToLife"),
-    };
+pub(super) fn calculate(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    capture: &mut impl FnMut(DefenceStage<'_>, &Env<'_>),
+) {
+    let rules = Rules::read(env);
     slot_outputs(env, out);
+    capture(DefenceStage::Primary, env);
     let mut totals = Totals::default();
     gear_defences(env, rules, &mut totals);
     global_defences(env, rules, &mut totals);
@@ -337,4 +350,96 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     env.db.state.set_stat("EnergyShield", es);
     env.db.state.set_stat("Armour", armour);
     env.db.state.set_stat("Evasion", evasion);
+}
+
+pub(in crate::calc) fn primary_breakdown(b: &mut StatBreakdown, env: &Env<'_>, key: &str) {
+    let rules = Rules::read(env);
+    let cfg = cfg();
+    let db = &env.db;
+    let base: &[&str] = match key {
+        "Armour" if rules.iron_reflexes => &["Armour", "Evasion", "ArmourAndEvasion"],
+        "Armour" | "Evasion" => &[key, "ArmourAndEvasion"],
+        _ => &[key],
+    };
+    let mut more = base.to_vec();
+    more.push("Defences");
+    let mut inc = more.clone();
+    if key == "Ward" && rules.es_to_ward {
+        inc.push("EnergyShield");
+    }
+    b.add_query(db, ModType::Base, base, &cfg);
+    if key != "EnergyShield" || !rules.es_to_ward {
+        b.add_query(db, ModType::Inc, &inc, &cfg);
+    }
+    b.add_query(db, ModType::More, &more, &cfg);
+    if matches!(key, "Armour" | "EnergyShield") {
+        b.add_query(db, ModType::Override, &[key], &cfg);
+    }
+    capture_gear(b, env, key, rules, &inc, &more);
+    let conversion: &[&str] = match key {
+        "Armour" => &[
+            "ManaConvertToArmour",
+            "LifeGainAsArmour",
+            "EvasionGainAsArmour",
+        ],
+        "EnergyShield" => &[
+            "ManaGainAsEnergyShield",
+            "LifeConvertToEnergyShield",
+            "LifeGainAsEnergyShield",
+        ],
+        "Ward" => &["BodyArmourArmourEvasionToWardPercent"],
+        _ => &[],
+    };
+    b.add_entries(db, ModType::Base, conversion, &cfg);
+}
+
+fn capture_gear(
+    b: &mut StatBreakdown,
+    env: &Env<'_>,
+    key: &str,
+    rules: Rules,
+    inc: &[&str],
+    more: &[&str],
+) {
+    for slot in ARMOUR_SLOTS {
+        let Some(d) = env.item(slot).and_then(|item| item.defences) else {
+            continue;
+        };
+        let d = slot_bases(env, slot, &d, rules);
+        let value = gear_base(d, key, rules);
+        if value != 0.0 {
+            b.add_base(key, value, &item_source(env, slot));
+            capture_slot_scale(b, env, slot, key, inc, more);
+        }
+    }
+}
+
+fn gear_base(d: ItemDefences, key: &str, rules: Rules) -> f64 {
+    match key {
+        "Armour" if rules.iron_reflexes => d.armour + d.evasion,
+        "Armour" => d.armour,
+        "Evasion" if !rules.iron_reflexes => d.evasion,
+        "EnergyShield" if rules.es_to_ward || !rules.armour_es_to_life => d.energy_shield,
+        "Ward" => d.ward,
+        _ => 0.0,
+    }
+}
+
+fn capture_slot_scale(
+    b: &mut StatBreakdown,
+    env: &Env<'_>,
+    slot: &str,
+    key: &str,
+    inc: &[&str],
+    more: &[&str],
+) {
+    let cfg = slot_cfg(slot);
+    let slot_mod = format!("{slot}ESAndArmour");
+    for (kind, names) in [(ModType::Inc, inc), (ModType::More, more)] {
+        let mut names = names.to_vec();
+        if matches!(key, "Armour" | "EnergyShield") {
+            names.push(&slot_mod);
+        }
+        b.add_entries(&env.db, kind, &names, &cfg);
+    }
 }

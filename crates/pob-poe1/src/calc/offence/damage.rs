@@ -151,7 +151,7 @@ fn secondary_projectile_more(
 }
 
 /// Spell base damage from the skill stats (`spell_minimum_base_*_damage`).
-fn spell_base(skill: &MainSkill<'_>, env: &Env<'_>, kind: &str) -> (f64, f64) {
+pub(super) fn spell_base(skill: &MainSkill<'_>, env: &Env<'_>, kind: &str) -> (f64, f64) {
     let stats = skill.stats(env);
     let value = |prefix: &str| {
         let key = format!("{prefix}_{}_damage", kind.to_lowercase());
@@ -203,7 +203,7 @@ pub(super) struct DamageCalc<'a> {
 
 impl DamageCalc<'_> {
     /// Names of the damage modifiers that apply along a conversion path.
-    fn mod_names(flags: u8) -> Vec<String> {
+    pub(super) fn mod_names(flags: u8) -> Vec<String> {
         let mut names = vec!["Damage".to_owned()];
         for (kind, flag) in DAMAGE_TYPES.iter().zip(TYPE_FLAGS) {
             if flags & flag != 0 {

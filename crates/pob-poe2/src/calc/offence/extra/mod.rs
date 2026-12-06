@@ -3,7 +3,9 @@
 
 mod ailment_chances;
 mod area;
+pub(super) mod breakdown;
 mod buildup;
+pub(super) mod evaluate;
 mod hit_time;
 mod minion;
 mod projectiles;

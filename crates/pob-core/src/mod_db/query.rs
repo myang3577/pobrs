@@ -169,20 +169,23 @@ pub(crate) fn override_val(
     names: &[&str],
     cfg: &EvalConfig,
 ) -> Option<ModValue> {
-    override_level(level, level, names, cfg)
+    first_override(level, level, names, cfg, |value, _| value)
 }
 
-fn override_level(
+fn first_override<T>(
     ctx: &dyn ModStore,
     level: &dyn ModStore,
     names: &[&str],
     cfg: &EvalConfig,
-) -> Option<ModValue> {
+    result: impl Fn(ModValue, &Mod) -> T + Copy,
+) -> Option<T> {
     let mut found = None;
     for name in names {
         visit(level, name, Some(ModType::Override), cfg, &mut |m| {
-            if found.is_none() {
-                found = value_of(ctx, m, cfg, None).filter(ModValue::is_truthy);
+            if found.is_none()
+                && let Some(value) = value_of(ctx, m, cfg, None).filter(ModValue::is_truthy)
+            {
+                found = Some(result(value, m));
             }
         });
         if found.is_some() {
@@ -192,7 +195,38 @@ fn override_level(
     level
         .state()
         .parent
-        .and_then(|p| override_level(ctx, p, names, cfg))
+        .and_then(|p| first_override(ctx, p, names, cfg, result))
+}
+
+/// Reads the contributors using the aggregation semantics for one numeric modifier type.
+pub(crate) fn tabulate_numeric(
+    level: &dyn ModStore,
+    mod_type: ModType,
+    names: &[&str],
+    cfg: &EvalConfig,
+) -> Vec<Tabulated> {
+    if mod_type == ModType::Override {
+        return first_override(level, level, names, cfg, |value, m| Tabulated {
+            value,
+            source_mod: m.clone(),
+        })
+        .filter(|entry| entry.value.as_number().is_some())
+        .into_iter()
+        .collect();
+    }
+    if matches!(mod_type, ModType::Flag | ModType::List) {
+        return Vec::new();
+    }
+    tabulate(level, Some(mod_type), names, cfg)
+        .into_iter()
+        .filter_map(|mut entry| {
+            if matches!(mod_type, ModType::Min | ModType::Max) {
+                entry.value = eval_mod(level, &entry.source_mod, cfg, None)?;
+            }
+            let value = entry.value.as_number()?;
+            (mod_type != ModType::Max || value > 0.0).then_some(entry)
+        })
+        .collect()
 }
 
 /// Collects `List` values (`PoB` `ListInternal`).

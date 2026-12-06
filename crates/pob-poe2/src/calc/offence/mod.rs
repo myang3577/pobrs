@@ -18,21 +18,22 @@ mod outputs;
 mod skill_cfg;
 mod skill_stats;
 
+use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
 use crate::mod_parser::with_gem_types;
 
-use self::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier};
+use self::extra::evaluate::{evaluate_skill, evaluate_skill_with};
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_channel_hit_time, apply_corrupted_cry_mods,
     apply_projectile_speed_to_bow_damage, apply_stage_modifiers,
 };
 use self::full_dps::compute_full_dps;
-use self::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
+use self::hands::{CombinedHandStats, HandResult, PassContext};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
 use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
 use super::items::Weapon;
@@ -180,115 +181,6 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && !setup.types.contains("MainHandOnly")
         && !setup.skill_flags.contains("forceMainHand")
         && !is_ranged_weapon(&main_weapon.kind)
-}
-
-fn evaluate_skill(
-    env: &Env,
-    main: &MainSkill<'_>,
-    group_slot: Option<&str>,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
-    action_speed: f64,
-    mut out: Option<&mut CalcOutput>,
-) -> (SkillSummary, u32) {
-    let unarmed = unarmed_weapon(env, constants);
-    let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    let (mut base_db, setup, level) =
-        prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
-    let level_def = skill::level_def(main.skill, level);
-    let enemy = build_enemy(env, constants);
-
-    let mh_cfg = skill_cfg(
-        env,
-        main.skill,
-        &setup,
-        Some(main_weapon),
-        Some("MainHandAttack"),
-        group_slot.map(str::to_owned),
-    );
-    let is_totem = skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
-    costs::publish_life_cost(&mut base_db, &mh_cfg, level_def.map(|l| &l.cost));
-    let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
-    let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
-    let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
-    // Only skills that a minion uses are exempt (`activeSkill.summonSkill`), and `pobrs` only
-    // calculates player skills.
-    if requires_shield && !env.gear.has_shield {
-        if let Some(o) = out.as_deref_mut() {
-            o.set("CombinedDPS", 0.0);
-        }
-        return (SkillSummary::default(), level);
-    }
-    let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
-
-    let pass_ctx = PassContext {
-        env,
-        db: &base_db,
-        main,
-        setup: &setup,
-        level_def,
-        group_slot,
-        enemy: &enemy,
-        action_speed,
-        tick_rate: env.misc("ServerTickRate", SERVER_TICK_RATE),
-        is_trap_or_mine: is_trap_or_mine(&setup),
-    };
-    let passes = build_hand_passes(&pass_ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    let (combines_hits, show_average) = average_flags(&setup, &passes[0]);
-    let comb = hands::combine_hand_passes(&passes, combines_hits, &setup);
-    let hit_rate =
-        comb.hit_chance / 100.0 * comb.hit_speed.unwrap_or(comb.speed) * comb.dps_multiplier;
-    let (cull_percent, cull_mult) = cull_multiplier(
-        env,
-        &base_db,
-        &passes[0].cfg,
-        comb.crit_chance,
-        hit_rate,
-        constants,
-    );
-
-    // The totem placement speed sets the cost per second of totem skills.
-    if let Some(o) = out.as_deref_mut().filter(|_| is_totem) {
-        skill::totems::record(o, env, &base_db, &passes[0].cfg, &setup, constants);
-    }
-
-    if let Some(o) = out.as_deref_mut() {
-        outputs::record(
-            &outputs::SkillOutputs {
-                env,
-                db: &base_db,
-                main,
-                setup: &setup,
-                enemy: &enemy,
-                constants,
-                level_def,
-                level,
-                passes: &passes,
-                comb: &comb,
-                is_attack,
-                combines_hits,
-                show_average,
-            },
-            o,
-        );
-    }
-
-    let dot_inputs = DotPassInputs {
-        env,
-        db: &base_db,
-        cfg: &passes[0].cfg,
-        setup: &setup,
-        enemy: &enemy,
-        constants,
-        passes: &passes,
-        combines_hits,
-        show_average,
-        average_damage: comb.average_damage,
-        total_dps: comb.total_dps,
-        cull_mult,
-        cull_percent,
-    };
-    (calculate_ailments_and_dots(&dot_inputs, out), level)
 }
 
 /// Calculates main skill offence and `FullDPS` across included skill groups.
@@ -478,22 +370,37 @@ fn publish_totems_summoned(
     enemy.set_multiplier("TotemsSummoned", summoned.max(current));
 }
 
-pub(super) fn calculate(
+pub(super) fn calculate<const BREAKDOWN: bool>(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     out: &mut CalcOutput,
+    breakdown: Option<&mut StatBreakdown>,
 ) {
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let slot = main_group_slot(doc, &main);
-        evaluate_skill(env, &main, slot, data, constants, action_speed, Some(out));
+        if BREAKDOWN {
+            evaluate_skill_with::<true>(
+                env,
+                &main,
+                slot,
+                data,
+                constants,
+                action_speed,
+                (Some(out), breakdown.map(|b| (doc, b))),
+            );
+        } else {
+            evaluate_skill(env, &main, slot, data, constants, action_speed, Some(out));
+        }
     }
 
-    let (full_dps, full_dot_dps) = compute_full_dps(env, doc, data, constants, action_speed);
-    out.set("FullDPS", full_dps);
-    out.set("FullDotDPS", full_dot_dps);
+    if !BREAKDOWN {
+        let (full_dps, full_dot_dps) = compute_full_dps(env, doc, data, constants, action_speed);
+        out.set("FullDPS", full_dps);
+        out.set("FullDotDPS", full_dot_dps);
+    }
 }
 
 #[cfg(test)]

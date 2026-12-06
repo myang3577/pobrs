@@ -174,6 +174,19 @@ pub trait ModStore: fmt::Debug {
         query::tabulate(self.as_dyn(), mod_type, names, cfg)
     }
 
+    /// Returns evaluated numeric contributors of one type, in query order.
+    ///
+    /// Each type has its own global limits. `Override` returns only the selected value,
+    /// including zero. `Min` and `Max` use the values compared by their respective queries.
+    fn tabulate_numeric(
+        &self,
+        mod_type: ModType,
+        names: &[&str],
+        cfg: &EvalConfig,
+    ) -> Vec<Tabulated> {
+        query::tabulate_numeric(self.as_dyn(), mod_type, names, cfg)
+    }
+
     /// Returns `true` when a modifier of `mod_type` matches, ignoring tags.
     fn has_mod(&self, mod_type: ModType, names: &[&str], cfg: &EvalConfig) -> bool {
         query::has_mod(self.as_dyn(), mod_type, names, cfg)

@@ -1,5 +1,6 @@
 //! Shared domain-neutral primitives for Path of Exile 1 and Path of Exile 2.
 
+pub mod breakdown;
 pub mod build_xml;
 pub mod codec;
 pub mod item_variant;

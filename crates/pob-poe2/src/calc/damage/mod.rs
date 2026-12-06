@@ -321,7 +321,7 @@ pub(super) struct HitPass {
 }
 
 /// Modifier names of a damage type: `Damage`, `<Type>Damage`, and `ElementalDamage`.
-fn damage_names(index: usize) -> Vec<String> {
+pub(super) fn damage_names(index: usize) -> Vec<String> {
     let mut names = vec!["Damage".to_owned(), format!("{}Damage", TYPES[index])];
     if is_elemental(index) {
         names.push("ElementalDamage".to_owned());

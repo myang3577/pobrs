@@ -70,13 +70,13 @@ pub(super) struct PassContext<'a> {
 
 impl PassContext<'_> {
     /// Base crit chance of the skill: the stat set level row, else the skill level row.
-    fn skill_crit_chance(&self) -> Option<f64> {
+    pub(super) fn skill_crit_chance(&self) -> Option<f64> {
         let level_def = self.level_def?;
         skill::base_crit_chance(self.main.skill, self.setup.stat_set_index, level_def.level)
     }
 
     /// Base damage multiplier of the skill: the stat set level row, else the skill level row.
-    fn skill_base_multiplier(&self) -> Option<f64> {
+    pub(super) fn skill_base_multiplier(&self) -> Option<f64> {
         let level_def = self.level_def?;
         skill::base_multiplier(self.main.skill, self.setup.stat_set_index, level_def.level)
     }
@@ -212,10 +212,7 @@ fn evaluate_hit_damage(
     crit_multiplier: f64,
 ) -> (Damage, Damage, HitPass) {
     let skill_base = base_damage(ctx.db, cfg, ctx.setup, ctx.skill_base_multiplier(), weapon);
-    let mut dmg_db = ModDB::with_parent(ctx.db);
-    for m in exerted.mods() {
-        dmg_db.add_mod(m);
-    }
+    let dmg_db = damage_store(ctx.db, exerted);
     let physical_mode = ctx.env.config.text("physMode").unwrap_or("AVERAGE");
     let tables = damage::tables(&dmg_db, cfg, physical_mode);
     let summed = damage::summed(&skill_base, &tables);
@@ -229,6 +226,28 @@ fn evaluate_hit_damage(
         ctx.is_trap_or_mine,
     );
     (skill_base, summed, hits)
+}
+
+pub(super) fn damage_store<'a>(db: &'a dyn ModStore, exerted: &ExertedAttacks) -> ModDB<'a> {
+    let mut damage = ModDB::with_parent(db);
+    for modifier in exerted.mods() {
+        damage.add_mod(modifier);
+    }
+    damage
+}
+
+pub(super) fn crit_store(db: &dyn ModStore, uncapped: Option<f64>) -> ModDB<'_> {
+    let mut hand_db = ModDB::with_parent(db);
+    if let Some(uncapped) = uncapped
+        && uncapped > 100.0
+    {
+        hand_db.add_mod(Mod::number(
+            "Multiplier:ExcessHitChance",
+            ModType::Base,
+            round_to(uncapped - 100.0, 2),
+        ));
+    }
+    hand_db
 }
 
 pub(super) fn eval_hand_pass(
@@ -262,16 +281,7 @@ pub(super) fn eval_hand_pass(
             uncapped_acc_hit: None,
         }
     };
-    let mut hand_db = ModDB::with_parent(ctx.db);
-    if let Some(uncapped) = hit_res.uncapped_acc_hit
-        && uncapped > 100.0
-    {
-        hand_db.add_mod(Mod::number(
-            "Multiplier:ExcessHitChance",
-            ModType::Base,
-            round_to(uncapped - 100.0, 2),
-        ));
-    }
+    let hand_db = crit_store(ctx.db, hit_res.uncapped_acc_hit);
     // The crit chance of the skill level replaces the weapon crit chance
     // (`CalcOffence.lua:2540-2542`).
     let base_crit = if is_attack {

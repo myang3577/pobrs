@@ -1,7 +1,10 @@
 //! Equipped items (`CalcSetup.lua` item loop and `Item.lua` `BuildModList` upstream).
 
+mod breakdown;
 mod consumables;
 mod gear;
+
+pub(super) use breakdown::breakdown_item_source;
 mod local_mods;
 mod rune_infer;
 mod runes;
