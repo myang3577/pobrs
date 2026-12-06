@@ -181,6 +181,16 @@ fn affix_query_filters_by_level_source_search_and_limit() -> TestResult {
     Ok(())
 }
 
+fn apply_id(state: &mut AppState, affix_id: &str) -> Result<(), AppError> {
+    state.apply_item_affix(
+        1,
+        &ApplyAffixRequest {
+            affix_id: affix_id.to_owned(),
+            ..ApplyAffixRequest::default()
+        },
+    )
+}
+
 fn poe1_craft_state(state: &AppState) -> Result<crate::ItemCraftState, Box<dyn std::error::Error>> {
     let data = &state.bundle(Game::Poe1).ok_or("missing bundle")?.data;
     Ok(item_craft_state_with_data(
@@ -197,14 +207,7 @@ fn apply_affix_promotes_normal_handles_multiline_master_replace_and_undo() -> Te
     let base_life = life(&state)?;
 
     // Applying a multi-line explicit affix promotes NORMAL -> RARE and adds all lines cleanly.
-    state.apply_item_affix(
-        1,
-        &ApplyAffixRequest {
-            affix_id: "HybridLifeMana".to_owned(),
-            tag: None,
-            replace_mod_index: None,
-        },
-    )?;
+    apply_id(&mut state, "HybridLifeMana")?;
     let craft = poe1_craft_state(&state)?;
     assert_eq!(craft.rarity, "RARE");
     assert_eq!(craft.mods.len(), 2);
@@ -235,13 +238,7 @@ fn apply_affix_promotes_normal_handles_multiline_master_replace_and_undo() -> Te
 
     // Rejects unknown affix or mismatched source (flask mod on ring).
     assert!(matches!(
-        state.apply_item_affix(
-            1,
-            &ApplyAffixRequest {
-                affix_id: "FlaskExtraCharges1".to_owned(),
-                ..ApplyAffixRequest::default()
-            }
-        ),
+        apply_id(&mut state, "FlaskExtraCharges1"),
         Err(AppError::InvalidInput(_))
     ));
     Ok(())
@@ -254,13 +251,7 @@ fn apply_affix_promotes_normal_flask_to_magic_and_supports_poe2_charms() -> Test
         "Rarity: NORMAL\nDivine Life Flask\nImplicits: 0",
     )?;
     load_affix_data(&mut poe1, Game::Poe1, poe1_bases(), poe1_affixes())?;
-    poe1.apply_item_affix(
-        1,
-        &ApplyAffixRequest {
-            affix_id: "FlaskExtraCharges1".to_owned(),
-            ..ApplyAffixRequest::default()
-        },
-    )?;
+    apply_id(&mut poe1, "FlaskExtraCharges1")?;
     assert!(raw(&poe1)?.text.contains("Rarity: MAGIC"));
 
     let mut poe2 = craft_build(Game::Poe2, "Rarity: NORMAL\nRuby Charm\nImplicits: 0")?;
@@ -303,5 +294,227 @@ fn apply_affix_promotes_normal_flask_to_magic_and_supports_poe2_charms() -> Test
     let text = &raw(&poe2)?.text;
     assert!(text.contains("Rarity: MAGIC"));
     assert!(text.contains("{fractured}(23-30)% increased Charges gained"));
+    Ok(())
+}
+
+#[test]
+fn affix_pool_supports_elevated_maven_mods_and_poe1_flask_master_crafts() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nDoom Loop\nDiamond Ring\nItem Level: 86\nImplicits: 0",
+    )?;
+    let mut affixes = poe1_affixes();
+    let list = affixes.as_array_mut().ok_or("affixes array")?;
+    list.push(json!({
+        "id": "ElevatedShaperPrefix", "affix_type": "prefix", "source": "explicit",
+        "affix_name": "Elevated Shaper's",
+        "lines": ["+1 to Level of Socketed Skill Gems"], "level": 90,
+        "group": "ElevatedSkillGem", "mod_tags": ["influence_mod", "gem"],
+        "weight_keys": ["ring_shaper", "default"], "weight_vals": [0, 0]
+    }));
+    list.push(json!({
+        "id": "ElevatedShaperSuffix", "affix_type": "suffix", "source": "explicit",
+        "affix_name": "of Elevated Shaping",
+        "lines": ["+(1.6-2)% to Spell Critical Strike Chance"], "level": 94,
+        "group": "ElevatedSpellCrit", "mod_tags": ["influence_mod", "critical"],
+        "weight_keys": ["ring_shaper", "default"], "weight_vals": [0, 0]
+    }));
+    list.push(json!({
+        "id": "master_flask_1", "affix_type": "suffix", "source": "master",
+        "affix_name": "of Crafting", "lines": ["(15-20)% increased Charge Recovery"], "level": 20,
+        "group": "FlaskChargeRecovery", "mod_tags": ["flask"],
+        "weight_keys": [], "weight_vals": [], "allowed_types": ["Flask"]
+    }));
+    load_affix_data(&mut state, Game::Poe1, poe1_bases(), affixes.clone())?;
+
+    // Elevated Shaper mods are absent without Shaper influence or with Elder influence.
+    let uninfluenced = state.available_item_affixes(1, &AffixQuery::default())?;
+    assert!(
+        uninfluenced
+            .groups
+            .iter()
+            .all(|g| !g.group.starts_with("Elevated"))
+    );
+    state.update_item_craft(
+        1,
+        ItemCraftPatch {
+            influences: Some(vec!["Elder".to_owned()]),
+            ..ItemCraftPatch::default()
+        },
+    )?;
+    let elder = state.available_item_affixes(1, &AffixQuery::default())?;
+    assert!(
+        elder
+            .groups
+            .iter()
+            .all(|g| !g.group.starts_with("Elevated"))
+    );
+
+    // Adding Shaper influence grants weight 1000 to both Elevated prefix and Elevated suffix.
+    state.update_item_craft(
+        1,
+        ItemCraftPatch {
+            influences: Some(vec!["Shaper".to_owned()]),
+            ..ItemCraftPatch::default()
+        },
+    )?;
+    let shaper = state.available_item_affixes(1, &AffixQuery::default())?;
+    for id in ["ElevatedShaperPrefix", "ElevatedShaperSuffix"] {
+        let tier = shaper
+            .groups
+            .iter()
+            .flat_map(|g| &g.tiers)
+            .find(|t| t.id == id)
+            .ok_or("missing elevated tier on Shaper item")?;
+        assert_eq!(tier.weight, 1000);
+    }
+    apply_id(&mut state, "ElevatedShaperSuffix")?;
+
+    // PoE 1 Flask exposes and applies Master bench crafts matching allowed_types ["Flask"].
+    let mut flask = craft_build(Game::Poe1, "Rarity: MAGIC\nDivine Life Flask\nImplicits: 0")?;
+    load_affix_data(&mut flask, Game::Poe1, poe1_bases(), affixes)?;
+    let flask_pool = flask.available_item_affixes(
+        1,
+        &AffixQuery {
+            source: Some(AffixSource::Master),
+            ..AffixQuery::default()
+        },
+    )?;
+    assert_eq!(flask_pool.groups.len(), 1);
+    assert_eq!(flask_pool.groups[0].tiers[0].id, "master_flask_1");
+    apply_id(&mut flask, "master_flask_1")?;
+    assert!(
+        raw(&flask)?
+            .text
+            .contains("{crafted}(15-20)% increased Charge Recovery")
+    );
+    Ok(())
+}
+
+#[test]
+fn analyze_existing_mods_matches_hybrid_only_when_all_lines_are_present() -> TestResult {
+    let bases = json!([
+        {"name": "Saintly Chainmail", "base_id": null, "item_type": "Body Armour",
+         "sub_type": "Armour/Energy Shield", "socket_limit": 6,
+         "tags": ["str_int_armour", "body_armour", "armour", "default"],
+         "implicit": null, "req_level": 70, "req_str": 99, "req_dex": 0, "req_int": 115,
+         "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,
+         "tincture": null}
+    ]);
+    // Place the 2-line hybrid BEFORE the single-line ES affix in data order.
+    let affixes = json!([
+        {"id": "LocalBaseArmourAndEnergyShield1", "affix_type": "prefix", "source": "explicit",
+         "affix_name": "Banded",
+         "lines": ["+(10-20) to Armour", "+(10-20) to maximum Energy Shield"], "level": 1,
+         "group": "LocalBaseArmourAndEnergyShield", "mod_tags": ["defences"],
+         "weight_keys": ["str_int_armour", "default"], "weight_vals": [1000, 0]},
+        {"id": "LocalEnergyShield1", "affix_type": "prefix", "source": "explicit",
+         "affix_name": "Shining", "lines": ["+(25-35) to maximum Energy Shield"], "level": 1,
+         "group": "LocalEnergyShield", "mod_tags": ["defences", "energy_shield"],
+         "weight_keys": ["str_int_armour", "default"], "weight_vals": [1000, 0]}
+    ]);
+
+    // Single ES line must resolve to LocalEnergyShield, not the earlier hybrid group.
+    let mut single_es = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nTest Vest\nSaintly Chainmail\nImplicits: 0\n+30 to maximum Energy Shield",
+    )?;
+    load_affix_data(&mut single_es, Game::Poe1, bases.clone(), affixes.clone())?;
+    let pool = single_es.available_item_affixes(1, &AffixQuery::default())?;
+    assert_eq!(pool.prefix_count, 1);
+    assert_eq!(pool.active_groups, vec!["LocalEnergyShield".to_owned()]);
+
+    // Actual 2-line hybrid + separate single ES line resolves to both groups (2 prefixes).
+    let mut hybrid_and_es = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nTest Vest\nSaintly Chainmail\nImplicits: 0\n\
+         +15 to Armour\n+18 to maximum Energy Shield\n+30 to maximum Energy Shield",
+    )?;
+    load_affix_data(&mut hybrid_and_es, Game::Poe1, bases, affixes)?;
+    let pool = hybrid_and_es.available_item_affixes(1, &AffixQuery::default())?;
+    assert_eq!(pool.prefix_count, 2);
+    assert_eq!(
+        pool.active_groups,
+        vec![
+            "LocalBaseArmourAndEnergyShield".to_owned(),
+            "LocalEnergyShield".to_owned()
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn apply_affix_rejects_unknown_base_duplicate_groups_and_full_slots() -> TestResult {
+    // Unknown base item is rejected rather than bypassing spawn validation.
+    let mut unknown = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nMystery\nNonexistent Base\nImplicits: 0",
+    )?;
+    load_affix_data(&mut unknown, Game::Poe1, poe1_bases(), poe1_affixes())?;
+    assert!(matches!(
+        apply_id(&mut unknown, "IncreasedLife1"),
+        Err(AppError::InvalidInput(_))
+    ));
+
+    // Duplicate group is rejected on Rare, but allowed when replacing the existing tier.
+    let mut rare = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nLoop\nDiamond Ring\nImplicits: 0\n+15 to maximum Life",
+    )?;
+    load_affix_data(&mut rare, Game::Poe1, poe1_bases(), poe1_affixes())?;
+    assert!(matches!(
+        apply_id(&mut rare, "IncreasedLife8"),
+        Err(AppError::InvalidInput(_))
+    ));
+    rare.apply_item_affix(
+        1,
+        &ApplyAffixRequest {
+            affix_id: "IncreasedLife8".to_owned(),
+            replace_mod_index: Some(0),
+            ..ApplyAffixRequest::default()
+        },
+    )?;
+
+    // Second prefix on a MAGIC item is rejected by the 1P/1S slot limit.
+    let mut magic = craft_build(
+        Game::Poe1,
+        "Rarity: MAGIC\nHale Diamond Ring\nImplicits: 0\n+15 to maximum Life",
+    )?;
+    load_affix_data(&mut magic, Game::Poe1, poe1_bases(), poe1_affixes())?;
+    assert!(matches!(
+        apply_id(&mut magic, "HybridLifeMana"),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn apply_affix_writes_poe2_timelost_radius_prefix() -> TestResult {
+    let mut poe2 = craft_build(Game::Poe2, "Rarity: MAGIC\nTime-Lost Ruby\nImplicits: 0")?;
+    load_affix_data(
+        &mut poe2,
+        Game::Poe2,
+        json!([
+            {"name": "Time-Lost Ruby", "base_id": null, "item_type": "Jewel", "sub_type": null,
+             "socket_limit": null, "tags": ["default", "jewel", "str_radius_jewel", "radius_jewel"],
+             "implicit": null, "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
+             "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,
+             "tincture": null}
+        ]),
+        json!([
+            {"id": "JewelRadiusArmour", "affix_type": "prefix", "source": "jewel",
+             "affix_name": "Armoured",
+             "lines": ["Small Passive Skills in Radius also grant (2-3)% increased Armour"],
+             "level": 1, "group": "GlobalPhysicalDamageReductionRatingPercent",
+             "mod_tags": ["defences", "armour"],
+             "weight_keys": ["str_radius_jewel", "jewel"], "weight_vals": [1, 0]}
+        ]),
+    )?;
+    apply_id(&mut poe2, "JewelRadiusArmour")?;
+    assert!(
+        raw(&poe2)?
+            .text
+            .contains("Small Passive Skills in Radius also grant (2-3)% increased Armour")
+    );
     Ok(())
 }

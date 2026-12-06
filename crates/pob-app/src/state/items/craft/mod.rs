@@ -1,6 +1,7 @@
 //! Structured edits and metadata for the active build's item text.
 
 mod affix_apply;
+mod affix_match;
 mod affix_pool;
 #[cfg(test)]
 mod affix_tests;

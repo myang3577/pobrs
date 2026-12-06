@@ -327,7 +327,7 @@ fn older_bundles_default_the_new_fields() {
 }
 
 #[test]
-fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() {
+fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() -> Result<(), String> {
     let json = r#"{
       "game": "poe1",
       "upstream_commit": "abc123",
@@ -356,9 +356,7 @@ fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() {
          ]}
       ]
     }"#;
-    let Ok(data) = load(json) else {
-        return;
-    };
+    let data = load(json)?;
     let strength = data.affix_by_id("Strength1");
     assert_eq!(strength.map(|a| a.affix_type), Some(AffixType::Suffix));
     assert_eq!(strength.map(|a| a.source), Some(AffixSource::Explicit));
@@ -385,4 +383,48 @@ fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() {
       ]
     }"#;
     assert!(load_err(dup_json).contains("duplicate affix id"));
+    Ok(())
+}
+
+#[test]
+fn loads_poe2_timelost_jewel_radius_affixes() -> Result<(), String> {
+    let json = r#"{
+      "game": "poe2",
+      "upstream_commit": "def456",
+      "bases": [],
+      "gems": [],
+      "skills": [],
+      "item_affixes": [
+        {"id": "JewelRadiusAccuracy", "affix_type": "prefix", "source": "jewel",
+         "affix_name": "Accurate",
+         "lines": ["Small Passive Skills in Radius also grant (1-2)% increased Accuracy Rating"],
+         "level": 1, "group": "IncreasedAccuracyPercent", "mod_tags": ["attack"],
+         "weight_keys": ["dex_radius_jewel", "jewel"], "weight_vals": [1, 0]},
+        {"id": "JewelRadiusAilmentChance", "affix_type": "suffix", "source": "jewel",
+         "affix_name": "of Ailing",
+         "lines": ["Notable Passive Skills in Radius also grant (3-7)% increased chance to inflict Ailments"],
+         "level": 1, "group": "AilmentChance", "mod_tags": ["ailment"],
+         "weight_keys": ["dex_radius_jewel", "int_radius_jewel", "jewel"],
+         "weight_vals": [1, 1, 0]}
+      ]
+    }"#;
+    let data = load(json)?;
+    let small = data
+        .affix_by_id("JewelRadiusAccuracy")
+        .ok_or_else(|| "missing JewelRadiusAccuracy".to_owned())?;
+    assert_eq!(small.source, AffixSource::Jewel);
+    assert_eq!(
+        small.lines,
+        vec!["Small Passive Skills in Radius also grant (1-2)% increased Accuracy Rating"]
+    );
+    let notable = data
+        .affix_by_id("JewelRadiusAilmentChance")
+        .ok_or_else(|| "missing JewelRadiusAilmentChance".to_owned())?;
+    assert_eq!(
+        notable.lines,
+        vec![
+            "Notable Passive Skills in Radius also grant (3-7)% increased chance to inflict Ailments"
+        ]
+    );
+    Ok(())
 }
