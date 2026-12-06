@@ -89,21 +89,28 @@ impl TreeGeometry {
         Self { positions }
     }
 
+    /// Whether a socket has a radius: it has a position and is not inside a cluster jewel
+    /// (upstream builds no node list for sockets inside a cluster jewel).
+    pub(super) fn has_radius(&self, socket: u32) -> bool {
+        self.positions.contains_key(&socket) && !is_child_expansion_socket(socket)
+    }
+
     /// Ids of the nodes inside a radius ring (see [`jewel_ring`]) of a socket. The socket
-    /// itself, masteries, and nodes without a position are never inside a radius. Sockets inside
-    /// a cluster jewel have no radius (upstream builds no node list for them).
+    /// itself, masteries, and nodes without a position are never inside a radius. A socket
+    /// without a radius (see [`Self::has_radius`]) has no nodes.
     pub(super) fn nodes_in_radius(
         &self,
         tree: &PassiveTreeData,
         socket: u32,
         (inner, outer): (f64, f64),
     ) -> HashSet<u32> {
-        let Some(&(sx, sy)) = self.positions.get(&socket) else {
+        let Some(&(sx, sy)) = self
+            .positions
+            .get(&socket)
+            .filter(|_| self.has_radius(socket))
+        else {
             return HashSet::new();
         };
-        if is_child_expansion_socket(socket) {
-            return HashSet::new();
-        }
         tree.nodes
             .iter()
             .filter(|node| node.id != socket && node.kind != NodeKind::Mastery)

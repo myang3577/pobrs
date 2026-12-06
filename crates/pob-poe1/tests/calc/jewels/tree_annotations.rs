@@ -1,6 +1,8 @@
 //! Passive tree annotations: anointed nodes, jewel radii, and timeless jewel changes.
 
-use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, TimelessNodeAnnotation};
+use pob_core::tree_annotations::{
+    AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
+};
 use pob_poe1::calc::passive_tree_annotations;
 
 use crate::{Gear, Spec, TestResult, build_xml, data};
@@ -109,5 +111,147 @@ fn timeless_jewel_lists_replaced_and_added_stats() -> TestResult {
     // Ascendancy nodes and nodes outside the radius are not conquered.
     assert!(by_id(22).is_none());
     assert!(by_id(14).is_none());
+    Ok(())
+}
+
+/// Anointed nodes of a build with jewels in sockets 10 and 19, each `(name, lines)`.
+fn jewel_anoints(
+    amulet: &str,
+    jewels: [(&str, &str); 2],
+) -> Result<Vec<AnointedNode>, Box<dyn std::error::Error>> {
+    let jewel =
+        |(name, lines): (&str, &str)| format!("Rarity: RARE\n{name}\nCobalt Jewel\n{lines}");
+    let gear = [
+        Gear {
+            slot: "Amulet",
+            text: format!("Rarity: RARE\nTest Choker\nGold Amulet\n{amulet}"),
+        },
+        Gear {
+            slot: "Jewel 10",
+            text: jewel(jewels[0]),
+        },
+        Gear {
+            slot: "Jewel 19",
+            text: jewel(jewels[1]),
+        },
+    ];
+    let spec = Spec {
+        nodes: &[1, 10, 19],
+        gear: &gear,
+        tree_xml: r#"<Sockets><Socket nodeId="10" itemId="2"/><Socket nodeId="19" itemId="3"/></Sockets>"#,
+        ..Spec::default()
+    };
+    Ok(passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?).anointed_nodes)
+}
+
+const FLESH_LINE: &str =
+    "Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flesh";
+const FLAME_LINE: &str =
+    "Allocates Ngamahu, Flame's Advance if you have the matching modifier on Forbidden Flame";
+
+#[test]
+fn forbidden_pair_of_the_class_names_both_jewels() -> TestResult {
+    let flesh = format!("Requires Class Marauder\nImplicits: 0\n{FLESH_LINE}");
+    let flame = format!("Requires Class Marauder\nImplicits: 0\n{FLAME_LINE}");
+    // The jewel with the Flesh line comes first, whatever its socket.
+    let found = jewel_anoints("", [("Flame Jewel", &flame), ("Flesh Jewel", &flesh)])?;
+    let expected = AnointedNode {
+        node_id: 25,
+        name: "Ngamahu, Flame's Advance".to_owned(),
+        source: "Flesh Jewel + Flame Jewel".to_owned(),
+    };
+    assert_eq!(found, [expected]);
+    let witch = format!("Requires Class Witch\nImplicits: 0\n{FLAME_LINE}");
+    let found = jewel_anoints("", [("Flesh Jewel", &flesh), ("Flame Jewel", &witch)])?;
+    assert_eq!(found, []);
+    Ok(())
+}
+
+#[test]
+fn node_that_two_items_allocate_is_listed_once() -> TestResult {
+    let line = "Implicits: 0\nAllocates Node 15";
+    let found = jewel_anoints(
+        "Allocates Node 15",
+        [("First Jewel", line), ("Second Jewel", line)],
+    )?;
+    let expected = AnointedNode {
+        node_id: 15,
+        name: "Node 15".to_owned(),
+        source: "Test Choker".to_owned(),
+    };
+    assert_eq!(found, [expected]);
+    Ok(())
+}
+
+#[test]
+fn sockets_inside_cluster_jewels_have_no_highlight() -> TestResult {
+    let doc = Scenario {
+        radius: "Small",
+        lines: "+5 to maximum Life",
+        copies: &[6910],
+        nodes: &[1, 10, 6910],
+        ..Scenario::default()
+    }
+    .doc()?;
+    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?);
+    let sockets: Vec<u32> = annotations
+        .jewel_radii
+        .iter()
+        .map(|j| j.socket_id)
+        .collect();
+    assert_eq!(sockets, [10]);
+    Ok(())
+}
+
+/// Annotations of a build with a timeless jewel scenario.
+fn timeless_annotations(
+    scenario: &Scenario<'_>,
+) -> Result<PassiveTreeAnnotations, Box<dyn std::error::Error>> {
+    Ok(passive_tree_annotations(
+        &scenario.doc()?,
+        &tree()?,
+        &timeless_data(None)?,
+    ))
+}
+
+#[test]
+fn tattooed_node_in_a_timeless_radius_gets_the_attribute_change() -> TestResult {
+    let annotations = timeless_annotations(&Scenario {
+        lines: LETHAL_PRIDE,
+        nodes: &[1, 10, 11],
+        spec_xml: r#"<Overrides><Override nodeId="11" dn="Tattoo">+30 to Strength</Override></Overrides>"#,
+        ..Scenario::default()
+    })?;
+    let node = annotations
+        .timeless_nodes
+        .iter()
+        .find(|node| node.node_id == 11)
+        .ok_or("node 11 is not conquered")?;
+    // An untattooed small node gets +4 Strength.
+    assert_eq!(node.stats, ["+2 to Strength"]);
+    assert!(!node.replaced);
+    Ok(())
+}
+
+#[test]
+fn second_limited_timeless_jewel_is_skipped_unless_limits_are_ignored() -> TestResult {
+    let sockets = |config: &[&str]| -> Result<Vec<u32>, Box<dyn std::error::Error>> {
+        let annotations = timeless_annotations(&Scenario {
+            lines: LETHAL_PRIDE,
+            header: "Limited to: 1",
+            copies: &[19],
+            nodes: &[1, 10, 11, 19],
+            config,
+            ..Scenario::default()
+        })?;
+        Ok(annotations
+            .jewel_radii
+            .iter()
+            .map(|j| j.socket_id)
+            .collect())
+    };
+    assert_eq!(sockets(&[])?, [10]);
+    let ignored = [r#"<Input name="ignoreJewelLimits" boolean="true"/>"#];
+    assert_eq!(sockets(&ignored)?, [10, 19]);
     Ok(())
 }

@@ -204,7 +204,7 @@ pub(super) struct RadiusJewel {
     lines: Vec<RadiusLine>,
 }
 
-/// Returns the jewels in active sockets that have a radius, in socket order.
+/// Returns the jewels in active, positioned sockets that have a radius, in socket order.
 pub(super) fn socketed_radii(
     doc: &BuildDocument,
     spec: &TreeSpec,
@@ -229,6 +229,10 @@ pub(super) fn socketed_radii(
             continue;
         };
         let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+        // A socket without a position has no radius.
+        if !geometry.has_position(socket) {
+            continue;
+        }
         jewels.push(RadiusJewel {
             socket,
             item_id,
