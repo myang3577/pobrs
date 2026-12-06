@@ -1,5 +1,8 @@
 //! Bleed and impale damage: enemy physical reduction, movement, and crush.
 
+use std::fmt::Write;
+
+use pob_core::mod_db::ModFlags;
 use serde_json::json;
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_main};
@@ -277,5 +280,74 @@ fn dual_wielding_combines_impale_stored_hit_avg_across_both_hands() -> TestResul
         "expected {expected}, got {}",
         both.stat("impaleStoredHitAvg")
     );
+    Ok(())
+}
+
+#[test]
+fn impale_dps_scales_with_enemy_hit_damage_taken_modifiers() -> TestResult {
+    let gear = bleed_sword();
+    let run_impale = |debuff_names: &[&'static str]| {
+        let mut bundle = data()?;
+        let mut groups = String::new();
+        for (i, name) in debuff_names.iter().enumerate() {
+            let id = format!("ImpaleDebuff{i}");
+            add_skill(
+                &mut bundle,
+                &SkillSpec {
+                    types: &["Spell"],
+                    mod_type: "INC",
+                    tags: json!([{"type": "GlobalEffect", "effectType": "Debuff"}]),
+                    ..SkillSpec::spell(&id, &format!("impale_debuff_{i}"), [20.0, 20.0], name)
+                },
+            )?;
+            let skill = bundle
+                .skills
+                .iter_mut()
+                .find(|s| s.id == id)
+                .ok_or("missing debuff")?;
+            let hit_flag = u32::try_from(ModFlags::HIT.bits())?;
+            skill.stat_sets[0].stat_map.values_mut().for_each(|entry| {
+                for m in &mut entry.mods {
+                    m.flags = hit_flag;
+                }
+            });
+            write!(
+                groups,
+                "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"{id}\" skillId=\"{id}\" \
+                 level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" \
+                 enableGlobal1=\"true\"/></Skill>"
+            )?;
+        }
+        let nodes = [
+            START_NODE,
+            Node(
+                2,
+                "Impale",
+                "notable",
+                &[
+                    "Hits can't be Evaded",
+                    "Never deal Critical Strikes",
+                    "100% chance to Impale Enemies on Hit",
+                ],
+            ),
+        ];
+        eval_main(
+            &bundle,
+            &constants()?,
+            &Spec {
+                gear: &gear,
+                skill: true,
+                groups: &groups,
+                nodes: &[2],
+                config: &[r#"<Input name="enemyArmour" number="0"/>"#],
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let base = run_impale(&[])?;
+    let hit_taken = run_impale(&["DamageTaken", "PhysicalDamageTaken", "ReflectedDamageTaken"])?;
+    // Each of the three HIT-flagged enemy damage taken mods adds +20% -> +60% total (1.6x).
+    assert!((hit_taken.stat("ImpaleDPS") / base.stat("ImpaleDPS") - 1.6).abs() < 1e-6);
     Ok(())
 }

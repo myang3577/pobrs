@@ -68,6 +68,7 @@ impl<'a> MainSkill<'a> {
         copy.effect.level = self.own_level_quality.0 + support_lvl;
         copy.effect.quality = self.own_level_quality.1 + support_qual;
         copy.level = copy.effect.level_def();
+        copy.skill_types.insert("OtherThingUsesSkill".to_owned());
         copy
     }
 }

@@ -3,6 +3,8 @@
 //! main skill (`CalcPerform.lua:1062-1135, 1193-1268, 2028-2036, 2429-2588, 3920-3923`,
 //! `CalcActiveSkill.lua:741-830`).
 
+use std::collections::BTreeMap;
+
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, StoreState};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::MinionDef;
@@ -10,12 +12,12 @@ use pob_data_gen::game_data::MinionDef;
 use super::super::ailments::AilmentSummary;
 use super::super::calculate_skill;
 use super::super::skill::MainSkill;
-use crate::calc::buffs::decode_aura_entry;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
 use crate::calc::buffs::flasks::PendingFlaskRecoveries;
 use crate::calc::buffs::gems::ally_life::{collect_minion_modifiers, minion_level};
 use crate::calc::buffs::gems::minion_buffs::{MINION_AURA_EFFECT, MINION_BUFF_EFFECT};
 use crate::calc::buffs::stat_map::convert_static_mods;
+use crate::calc::buffs::{decode_aura_entry, merge_mods};
 use crate::calc::constants::moving_enemy_bleed_damage;
 use crate::calc::modlib::{self, round, scale_mod_with};
 use crate::calc::output::Poe1CalcOutput;
@@ -83,6 +85,8 @@ pub(in super::super) fn calculate(
     let level_req = summon.level.map_or(1, |l| l.level_requirement);
     let level = minion_level(env, &summon_db, &cfg, level_req, &summon.stats(env));
     let mut db = ModDB::new();
+    db.state.actors.insert("parent".to_owned(), &env.db);
+    db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     init_minion_db(&mut db, env, minion, level, constants);
     for m in modlib::extra_skill_mods(&summon_db, &cfg) {
         db.add_mod(m);
@@ -90,17 +94,16 @@ pub(in super::super) fn calculate(
     for m in collect_minion_modifiers(env, &summon_db, &cfg, minion_id) {
         db.add_mod(m);
     }
+    apply_minion_attributes(&mut db);
     apply_minion_buffs(env, &mut db);
     apply_charges(&mut db);
     apply_onslaught(&mut db);
     let weapon = minion_weapon(env, (&summon_db, &cfg), &db, minion, level, constants);
     let skill = summon.minion_skill(env, skill_def, level, weapon);
     let minion_env = actor_env(env, db);
-    let mut actor = ModDB::with_parent(&minion_env.db);
-    actor.state.actors.insert("parent".to_owned(), &env.db);
     let mut out = Poe1CalcOutput::default();
     out.set("ActionSpeedMod", action_speed(&minion_env.db));
-    let (total_dps, summary, _) = calculate_skill(&minion_env, &actor, &skill, &mut out);
+    let (total_dps, summary, _) = calculate_skill(&minion_env, &minion_env.db, &skill, &mut out);
     Some((total_dps, summary))
 }
 
@@ -176,17 +179,55 @@ fn init_minion_db(
 fn add_accuracy(db: &mut ModDB<'_>, env: &Env<'_>) {
     let global = EvalConfig::default();
     if env.db.flag(&["MinionAccuracyEqualsAccuracy"], &global) {
-        let dex = env.db.state.stats.get("Dex").copied().unwrap_or(0.0);
+        // Upstream runs `initMinionModDB` before `doActorAttribsConditions` adds the `Dexterity`
+        // base accuracy mod (`CalcPerform.lua:1215, 2016`), so exclude it before scaling.
+        let base: f64 = env
+            .db
+            .tabulate(Some(ModType::Base), &["Accuracy"], &global)
+            .iter()
+            .filter(|tab| tab.source_mod.source.as_deref() != Some("Dexterity"))
+            .filter_map(|tab| tab.value.as_number())
+            .sum();
+        let pre_attrib = if base == 0.0 {
+            0.0
+        } else {
+            base * modlib::modifier(&env.db, &global, &["Accuracy"])
+        };
+        let dex = modlib::value(&env.db, &global, "Dex");
         let per_dex = env
             .db
             .override_val(&["DexAccBonusOverride"], &global)
             .and_then(|v| v.as_number())
             .unwrap_or(2.0);
-        let accuracy = modlib::value(&env.db, &global, "Accuracy") + dex * per_dex;
+        let accuracy = pre_attrib + dex * per_dex;
         db.add_mod(Mod::number("Accuracy", ModType::Base, accuracy).with_source("Player"));
     } else {
         db.add_mod(Mod::flag("CannotBeEvaded").with_source("Minion Attacks always hit"));
     }
+}
+
+/// Resolves minion Strength and adds its inherent Life and melee physical damage bonuses
+/// (`doActorAttribsConditions`, `CalcPerform.lua:427-432, 531-543, 2036`).
+fn apply_minion_attributes(db: &mut ModDB<'_>) {
+    let global = EvalConfig::default();
+    let str = round(modlib::value(db, &global, "Str")).max(0.0);
+    db.state.set_stat("Str", str);
+    if db.flag(
+        &["NoAttributeBonuses", "NoStrengthAttributeBonuses"],
+        &global,
+    ) {
+        return;
+    }
+    if !db.flag(&["NoStrBonusToLife"], &global) {
+        db.add_mod(Mod::number("Life", ModType::Base, (str / 2.0).floor()).with_source("Strength"));
+    }
+    let melee = (str / 5.0).floor();
+    db.state.set_stat("StrDmgBonus", melee);
+    db.add_mod(
+        Mod::number("PhysicalDamage", ModType::Inc, melee)
+            .with_source("Strength")
+            .with_flags(ModFlags::MELEE),
+    );
 }
 
 /// Monster constant modifiers of player minions (`CalcPerform.lua:1219-1233`).
@@ -273,17 +314,23 @@ fn apply_minion_buffs(env: &Env<'_>, db: &mut ModDB<'_>) {
     };
     let aura_side = side(&MINION_AURA_EFFECT);
     let buff_side = side(&MINION_BUFF_EFFECT);
+    let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     for buff in &env.minion_buffs {
-        let (inc, more) = if buff.aura { aura_side } else { buff_side };
-        let scale = (1.0 + (buff.inc + inc) / 100.0) * buff.more * more;
         let mut m = buff.m.clone();
-        scale_mod_with(&mut m, scale, &env.db.state);
-        db.add_mod(m);
+        if !buff.unscalable {
+            let (inc, more) = if buff.aura { aura_side } else { buff_side };
+            let scale = (1.0 + (buff.inc + inc) / 100.0) * buff.more * more;
+            scale_mod_with(&mut m, scale, &env.db.state);
+        }
+        merge_mods(&mut merged, buff.name.clone(), vec![m]);
         let name = buff.name.replace(' ', "");
         db.state.set_condition(&format!("AffectedBy{name}"), true);
         if buff.aura {
             db.state.set_condition("AffectedByAura", true);
         }
+    }
+    for m in merged.into_values().flatten() {
+        db.add_mod(m);
     }
     // Auras of the player's modifiers reach minions too (`CalcPerform.lua:3523-3535`).
     if env.db.flag(&["SelfAurasCannotAffectAllies"], &global) {
@@ -400,7 +447,7 @@ fn minion_weapon(
 
 /// An environment where the minion is the actor: its store replaces the player store, and the
 /// enemy and configuration stay the same.
-fn actor_env<'a>(env: &Env<'a>, db: ModDB<'static>) -> Env<'a> {
+fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>) -> Env<'e> {
     let mut enemy_db = ModDB::new();
     enemy_db.add_db(&env.enemy_db);
     let state = &env.enemy_db.state;

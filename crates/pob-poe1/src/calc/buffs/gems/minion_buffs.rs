@@ -22,6 +22,8 @@ pub(in crate::calc) struct MinionBuff {
     pub(in crate::calc) name: String,
     /// True for an aura, false for a skill buff.
     pub(in crate::calc) aura: bool,
+    /// True when the modifier ignores aura and buff effect scaling (`unscalable = true`).
+    pub(in crate::calc) unscalable: bool,
     pub(in crate::calc) m: Mod,
     /// `INC` effect from the skill.
     pub(in crate::calc) inc: f64,
@@ -85,6 +87,7 @@ impl MinionBuffs {
         self.entries.push(MinionBuff {
             name: name.to_owned(),
             aura,
+            unscalable: meta.unscalable,
             m: m.clone(),
             inc: store.sum(ModType::Inc, names, &store_cfg),
             more: store.more(names, &store_cfg),

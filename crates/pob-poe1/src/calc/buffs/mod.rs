@@ -33,7 +33,11 @@ pub(in crate::calc) fn same_mod_params(a: &Mod, b: &Mod) -> bool {
 
 /// Merges a buff's modifier list into `table` under `key`, keeping the highest numeric value for
 /// matching modifiers (`mergeBuff`).
-pub(super) fn merge_mods(table: &mut BTreeMap<String, Vec<Mod>>, key: String, mods: Vec<Mod>) {
+pub(in crate::calc) fn merge_mods(
+    table: &mut BTreeMap<String, Vec<Mod>>,
+    key: String,
+    mods: Vec<Mod>,
+) {
     let dest = table.entry(key).or_default();
     for m in mods {
         if m.mod_type != ModType::List

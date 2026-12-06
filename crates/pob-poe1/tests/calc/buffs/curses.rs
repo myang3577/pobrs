@@ -308,3 +308,107 @@ fn life_thresholds_follow_the_resource_lines() -> TestResult {
     assert_eq!(out.stat("FullLifePercentage"), 90.0);
     Ok(())
 }
+
+#[test]
+fn force_enable_curse_application_keeps_item_curse_enabled_under_disabled_spells() -> TestResult {
+    let mut bundle = bundle_with_hex_stats(&[("TestCurse", "FireResist", -25.0)])?;
+    let curse = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "TestCurse")
+        .ok_or("missing TestCurse")?;
+    curse.skill_types.push("Spell".to_owned());
+    let disable_spells = Node(
+        2,
+        "Gruthkul",
+        "notable",
+        &[
+            "Your Spells are disabled",
+            "Hits can't be Evaded",
+            "Never deal Critical Strikes",
+        ],
+    );
+    let nodes = [START_NODE, disable_spells];
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0"]),
+    }];
+    let socketed = hex_group("TestCurse", "");
+    let from_item = "<Skill enabled=\"true\" slot=\"Ring 1\" source=\"Item:1:Ring\">\
+        <Gem nameSpec=\"TestCurse\" skillId=\"TestCurse\" level=\"1\" quality=\"0\" \
+        enabled=\"true\" count=\"1\"/></Skill>";
+    let config = [
+        r#"<Input name="enemyIsBoss" string="None"/>"#,
+        r#"<Input name="enemyFireResist" number="50"/>"#,
+    ];
+    let run_curse = |groups: &str| {
+        eval_bundle(
+            &Spec {
+                gear: &gear,
+                skill: true,
+                gems: r#"<Gem nameSpec="Added Fire" level="1" quality="0" enabled="true" count="1"/>"#,
+                nodes: &[2],
+                groups,
+                config: &config,
+                ..Spec::default()
+            },
+            &nodes,
+            &bundle,
+            true,
+        )
+    };
+    // Added Fire grants 10-20 (15 avg) fire hit damage.
+    // Socketed curse spell is disabled by Gruthkul's Pelt -> enemy 50% res -> 7.5 fire hit.
+    assert_close(run_curse(&socketed)?.stat("FireHitAverage"), 7.5);
+    // Item-granted curse stays enabled under `ForceEnableCurseApplication` -> 25% res -> 11.25.
+    assert_close(run_curse(from_item)?.stat("FireHitAverage"), 11.25);
+    Ok(())
+}
+
+#[test]
+fn disabled_herald_clears_affected_by_herald_and_herald_multiplier() -> TestResult {
+    let mut bundle = crate::data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            types: &["Spell", "Herald", "Buff"],
+            ..SkillSpec::spell("TestHerald", "herald_stat", [1.0, 1.0], "Armour")
+        },
+    )?;
+    let herald = hex_group("TestHerald", "");
+    let check_node = Node(
+        2,
+        "HeraldCheck",
+        "notable",
+        &[
+            "+100 to Armour while affected by a Herald",
+            "+50 to Armour for each Herald affecting you",
+        ],
+    );
+    let disable_node = Node(3, "NoSpells", "notable", &["Your Spells are disabled"]);
+    let nodes = [START_NODE, check_node, disable_node];
+    let active = eval_bundle(
+        &Spec {
+            nodes: &[2],
+            groups: &herald,
+            ..Spec::default()
+        },
+        &nodes,
+        &bundle,
+        true,
+    )?;
+    assert_eq!(active.stat("Armour"), 150.0);
+
+    let disabled = eval_bundle(
+        &Spec {
+            nodes: &[2, 3],
+            groups: &herald,
+            ..Spec::default()
+        },
+        &nodes,
+        &bundle,
+        true,
+    )?;
+    assert_eq!(disabled.stat("Armour"), 0.0);
+    Ok(())
+}

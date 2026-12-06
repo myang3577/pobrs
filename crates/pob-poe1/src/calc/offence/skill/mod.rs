@@ -6,6 +6,7 @@ use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore};
 use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 
+use super::super::buffs::auras;
 use super::super::buffs::gems::{self, GemEffect};
 use super::super::buffs::socket_quality;
 use super::super::modlib;
@@ -56,7 +57,7 @@ pub(in super::super) struct MainSkill<'a> {
     pub(super) is_default_attack: bool,
     /// The actor that uses the skill.
     pub(super) actor: SkillActor,
-    /// False when the main skill's required weapon/shield is missing (`skillFlags.disable`).
+    /// False when the skill is disabled by weapon rules or `DisableSkill` (`skillFlags.disable`).
     pub(super) enabled: bool,
     /// True for the off hand pass of a dual wielded attack (`OffHandAttack`).
     off_hand: bool,
@@ -143,7 +144,8 @@ fn build_active_skill<'a>(
     main.effect.level += support_lvl;
     main.effect.quality += support_qual;
     main.level = main.effect.level_def();
-    main.enabled = !main.is_attack() || main.weapons_usable(env);
+    let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
+    main.enabled = !disabled && (!main.is_attack() || main.weapons_usable(env));
     main
 }
 

@@ -281,7 +281,7 @@ fn apply_global_skill_effects(
 
 /// True when `DisableSkill` disables the skill (`CalcActiveSkill.lua:540-544`). Curses that an
 /// item grants stay enabled under `ForceEnableCurseApplication`.
-fn skill_disabled(
+pub(in crate::calc) fn skill_disabled(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     from_item: bool,

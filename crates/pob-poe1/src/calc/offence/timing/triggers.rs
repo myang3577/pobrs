@@ -105,8 +105,8 @@ fn calc_multi_spell_rotation(
     1.0 / (sim_time / count + (trigger_increment / chance * 100.0) - trigger_increment)
 }
 
-/// Trigger keys of a skill (`CalcTriggers.lua`). Handles self-triggered skills, Automation, and
-/// Arcanist Brand.
+/// Trigger keys of a skill (`CalcTriggers.lua`). Handles self-triggered skills, Automation,
+/// Cast when Damage Taken, Arcanist Brand, and Manaforged Arrows.
 ///
 /// Returns the trigger rate when it replaces the speed of the skill (`CalcTriggers.lua:895-898`).
 pub(in super::super) fn trigger_rate(
@@ -377,12 +377,15 @@ fn arcanist_brand_trigger(
 }
 
 /// True when another trigger, a totem, or a disabled skill uses the skill, so it cannot trigger
-/// Manaforged Arrows (`isTriggered`, `CalcTriggers.lua:97, 425`).
+/// Manaforged Arrows (`isTriggered`, `CalcTriggers.lua:41-43, 97, 425`).
 fn is_excluded_source(cand: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
     !cand.enabled
         || cand.trigger_support().is_some()
+        || cand.has_type("Triggered")
+        || cand.has_type("InbuiltTrigger")
         || skill_data_flag(db, cfg, "triggered")
         || skill_data_flag(db, cfg, "triggeredByManaforged")
+        || skill_data_flag(db, cfg, "triggeredByUnique")
         || cand.has_type("SummonsTotem")
         || cand.has_type("OtherThingUsesSkill")
 }
