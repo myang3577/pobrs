@@ -167,7 +167,6 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("LowestOfMaximumLifeAndMaximumMana", life.min(mana));
     out.set("MaximumLifeManaDifference", (life - mana).abs());
     out.set("EnemyCurseLimit", curses::curse_limit(db, out));
-    out.set("Devotion", sum("Devotion"));
     out.set("ExtraPoints", sum("ExtraPoints"));
     out.set("TinctureLimit", 1.0 + sum("TinctureLimit"));
     for kind in ["Attack", "Spell"] {

@@ -43,6 +43,10 @@ pub(super) fn recent_conditions(skill: &MainSkill<'_>) -> Vec<&'static str> {
         (used && attack, "AttackedRecently"),
         (used && !attack && spell, "CastSpellRecently"),
         (used && has("Movement"), "UsedMovementSkillRecently"),
+        (
+            used && skill.has_base_flag("minion") && !skill.has_base_flag("permanentMinion"),
+            "UsedMinionSkillRecently",
+        ),
         (used && has("Vaal"), "UsedVaalSkillRecently"),
         (used && has("Channel"), "Channelling"),
         (hit && !ground, "HitRecently"),

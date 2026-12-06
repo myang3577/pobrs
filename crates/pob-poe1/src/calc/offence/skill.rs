@@ -317,6 +317,14 @@ impl<'a> MainSkill<'a> {
         self.skill_types.contains(name)
     }
 
+    /// True when the skill's first stat set has the base flag (`baseFlags`).
+    pub(super) fn has_base_flag(&self, name: &str) -> bool {
+        self.skill
+            .stat_sets
+            .first()
+            .is_some_and(|set| set.base_flags.iter().any(|flag| flag == name))
+    }
+
     /// True for traps, mines, and totems (`skillFlags.trap`, `mine`, and `totem`).
     pub(super) fn is_ground_skill(&self) -> bool {
         ["Trapped", "RemoteMined", "SummonsTotem"]

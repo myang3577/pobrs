@@ -276,9 +276,15 @@ pub(super) fn record_socketed_gems(
                 .flat_map(|g| &g.sockets)
                 .filter(|&&c| c == color)
                 .count();
-            db.state.set_multiplier(
-                &format!("{name}SocketIn{slot}"),
-                f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
+            // Upstream adds these as item modifiers (`Item.lua:2287`), so queries that filter
+            // by source, such as the passive tree sums, do not see them.
+            db.add_mod(
+                Mod::number(
+                    &format!("Multiplier:{name}SocketIn{slot}"),
+                    ModType::Base,
+                    f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
+                )
+                .with_source("Item Sockets"),
             );
         }
         let gems: usize = set
