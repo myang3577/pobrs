@@ -40,6 +40,7 @@ import type {
 import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
 import type { GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
+import type { TimelessCommands } from "./timeless";
 
 /** Supported Path of Exile game variants. */
 type Game = "poe1" | "poe2";
@@ -367,7 +368,7 @@ interface PickRequest {
 }
 
 /** Typed client for the Tauri commands. */
-interface IpcClient {
+interface IpcClient extends TimelessCommands {
   /** `true` for the in-memory demo backend, which does not run the Rust engine. */
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
@@ -635,3 +636,16 @@ export type {
   ClusterJewelSkillDef,
   ItemAffixPool,
 } from "./affixes";
+export type {
+  ApplyTimelessSeedRequest,
+  TimelessConquerorOption,
+  TimelessFinderCatalog,
+  TimelessJewelTypeOption,
+  TimelessMatchedNode,
+  TimelessModFilter,
+  TimelessModOption,
+  TimelessSeedMatch,
+  TimelessSeedSearchRequest,
+  TimelessSeedSearchResult,
+  TimelessSocketOption,
+} from "./timeless";

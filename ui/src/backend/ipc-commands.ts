@@ -25,6 +25,7 @@ import {
   parseNodeDiffPreview,
   parseOptionalPath,
 } from "./validate/build-view";
+import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
 import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -35,13 +36,16 @@ type EditCommand = (command: string, args: Record<string, unknown>) => Promise<B
 type PassiveCommands = Pick<
   IpcClient,
   | "allocatePassiveNodes"
+  | "applyTimelessSeed"
   | "compareTreeSpecs"
   | "computeNodePower"
   | "exportActiveTreeUrl"
+  | "findTimelessSeeds"
   | "importTreeUrl"
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "rankAnoints"
+  | "timelessFinderCatalog"
   | "togglePassiveNode"
 >;
 
@@ -49,6 +53,7 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
   return {
     allocatePassiveNodes: async (nodeIds: readonly number[], weaponSet: AllocMode) =>
       edit("allocate_passive_nodes", { nodeIds, weaponSet }),
+    applyTimelessSeed: async (request) => edit("apply_timeless_seed", { request }),
     compareTreeSpecs: async (baseSpecIndex: number, targetSpecIndex: number) =>
       parseTreeSpecDiff(
         await invoke("compare_tree_specs", { baseSpecIndex, targetSpecIndex }),
@@ -61,6 +66,11 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
       ),
     exportActiveTreeUrl: async () =>
       parseTreeUrl(await invoke("export_active_tree_url"), "export_active_tree_url"),
+    findTimelessSeeds: async (request) =>
+      parseTimelessSeedSearchResult(
+        await invoke("find_timeless_seeds", { request }),
+        "find_timeless_seeds",
+      ),
     importTreeUrl: async (url: string) => edit("import_tree_url", { url }),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
@@ -76,6 +86,11 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
       parseAnointRankResult(
         await invoke("rank_anoints", { query: query ?? null, stat }),
         "rank_anoints",
+      ),
+    timelessFinderCatalog: async (jewelType) =>
+      parseTimelessFinderCatalog(
+        await invoke("timeless_finder_catalog", { jewelType }),
+        "timeless_finder_catalog",
       ),
     togglePassiveNode: async (nodeId: number, weaponSet: AllocMode) =>
       edit("toggle_passive_node", { nodeId, weaponSet }),

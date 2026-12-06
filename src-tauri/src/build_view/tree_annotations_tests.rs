@@ -18,7 +18,7 @@ const ANNOTATED_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Mar
 
 /// The test bundle with each node in its own group: the socket at the origin, `Brute` inside the
 /// small radius, and the start far outside it.
-fn positioned_bundle() -> Result<pob_app::GameBundle, Box<dyn std::error::Error>> {
+pub(crate) fn positioned_bundle() -> Result<pob_app::GameBundle, Box<dyn std::error::Error>> {
     let mut bundle = test_bundle_internal(Game::Poe1)?;
     let mut tree = serde_json::to_value(&bundle.tree)?;
     tree["groups"] = json!([

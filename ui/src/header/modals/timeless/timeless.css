@@ -1,0 +1,77 @@
+.timeless-form {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.timeless-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.timeless-selects label,
+.timeless-filters > label,
+.timeless-filter label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.timeless-selects label:last-child {
+  grid-column: 1 / -1;
+}
+
+.timeless-filters ul,
+.timeless-passives {
+  padding: 0;
+  margin: 0.35rem 0;
+  list-style: none;
+}
+
+.timeless-mods {
+  display: grid;
+  gap: 0.2rem;
+  max-height: 9rem;
+  overflow: auto;
+}
+
+.timeless-mods button {
+  width: 100%;
+  text-align: left;
+}
+
+.timeless-filter {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.25rem;
+}
+
+.timeless-filter span {
+  flex: 1 1 10rem;
+}
+
+.timeless-filter input {
+  width: 5.5rem;
+}
+
+.timeless-results {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.timeless-results th,
+.timeless-results td {
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.timeless-passives li + li {
+  margin-top: 0.5rem;
+}

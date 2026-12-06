@@ -2,7 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import { describe, expect, it } from "vitest";
-import type { PassiveTreeAnnotations } from "../tree-annotations";
+import type { PassiveTreeAnnotations } from "../../tree-annotations";
 import { parseTreeAnnotations } from "./tree-annotations";
 
 const COMMAND = "get_build_view";

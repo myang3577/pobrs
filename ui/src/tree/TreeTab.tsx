@@ -1,5 +1,5 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
+/* oxlint-disable typescript/prefer-readonly-parameter-types, eslint/no-ternary */
 
 import type {
   ClusterGraphView,
@@ -8,6 +8,7 @@ import type {
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
+import type { TreeSpecBarProps, TreeSpecHandlers } from "./overlay/tools/TreeSpecBar";
 import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
 import type { CompareTreeSpecsFn } from "./overlay/tools/use-spec-compare";
 import type { JSX } from "react";
@@ -16,7 +17,6 @@ import type { PassiveTreeAnnotations } from "../backend/tree-annotations";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
 import { TreeSpecBar } from "./overlay/tools/TreeSpecBar";
-import type { TreeSpecHandlers } from "./overlay/tools/TreeSpecBar";
 import { indexAnnotations } from "./draw/annotations";
 import { socketRadii } from "./draw/jewel-radius";
 import { useMemo } from "react";
@@ -49,6 +49,7 @@ interface TreeTabProps extends Omit<
   readonly exportActiveTreeUrl?: (() => Promise<string>) | undefined;
   readonly onImportTreeUrl?: ((url: string) => Promise<string | undefined>) | undefined;
   readonly compareTreeSpecs?: CompareTreeSpecsFn | undefined;
+  readonly timelessFinder?: TreeSpecBarProps["timelessFinder"];
 }
 
 function compareWhenSupported(
@@ -101,6 +102,9 @@ function TreeTab(props: TreeTabProps): JSX.Element {
         compare={compareWhenSupported(compareTreeSpecs, specCompare)}
         exportActiveTreeUrl={props.exportActiveTreeUrl}
         onImportTreeUrl={props.onImportTreeUrl}
+        finderGame={game}
+        finderScope={`${props.buildGeneration}:${props.buildRevision}`}
+        timelessFinder={tree === undefined ? undefined : props.timelessFinder}
       />
       {hasBuild && onSetTreeJewel !== undefined && (
         <JewelSockets sockets={jewelSockets} items={jewelItems} onSetJewel={onSetTreeJewel} />

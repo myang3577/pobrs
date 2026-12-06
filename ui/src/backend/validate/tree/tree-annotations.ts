@@ -5,7 +5,7 @@ import type {
   JewelRadiusHighlight,
   PassiveTreeAnnotations,
   TimelessNodeAnnotation,
-} from "../tree-annotations";
+} from "../../tree-annotations";
 import {
   expectArray,
   expectBoolean,
@@ -15,7 +15,7 @@ import {
   invalidResponse,
   parseNumberArray,
   parseStringArray,
-} from "./primitives";
+} from "../primitives";
 
 function parseAnointedNode(value: unknown, command: string, field: string): AnointedNode {
   const obj = expectRecord(value, command, field);

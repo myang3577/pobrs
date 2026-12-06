@@ -15,7 +15,7 @@ import type {
   TreeJewelSocketView,
   TreeNodeKind,
   TreeNodeView,
-} from "../types";
+} from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -27,9 +27,9 @@ import {
   invalidResponse,
   parseNumberArray,
   parseStringArray,
-} from "./primitives";
-import { parseItemControlsMeta } from "./items";
-import { parseItemCraftState } from "./item-craft";
+} from "../primitives";
+import { parseItemControlsMeta } from "../items";
+import { parseItemCraftState } from "../item-craft";
 import { parseTreeAnnotations } from "./tree-annotations";
 
 type JsonObject = Readonly<Record<string, unknown>>;

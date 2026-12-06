@@ -1,11 +1,14 @@
 // Props carry readonly tree spec sets and handlers.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Game } from "../../../backend/types";
 import type { JSX } from "react";
 import { SetSelector } from "../../../tabs/sets/SetSelector";
 import type { SetSelectorProps } from "../../../tabs/sets/SetSelector";
 import { SpecCompareControl } from "./SpecCompareControl";
 import type { SpecCompareState } from "./use-spec-compare";
+import type { TimelessFinderActions } from "../../../header/modals/timeless/TimelessFinderButton";
+import { TimelessFinderButton } from "../../../header/modals/timeless/TimelessFinderButton";
 import { TreeUrlPopover } from "./TreeUrlPopover";
 
 type TreeSpecHandlers = Pick<SetSelectorProps, "active" | "sets"> & {
@@ -18,6 +21,9 @@ type TreeSpecHandlers = Pick<SetSelectorProps, "active" | "sets"> & {
 
 interface TreeSpecBarProps {
   readonly specs?: TreeSpecHandlers | undefined;
+  readonly finderGame: Game;
+  readonly finderScope: string;
+  readonly timelessFinder?: TimelessFinderActions | undefined;
   readonly hasBuild: boolean;
   readonly buildRevision: number;
   readonly compare?: SpecCompareState | undefined;
@@ -28,6 +34,9 @@ interface TreeSpecBarProps {
 /** Top bar combining Tree Spec CRUD, spec comparison selector, and Tree URL import/export. */
 function TreeSpecBar({
   specs,
+  finderGame,
+  finderScope,
+  timelessFinder,
   hasBuild,
   buildRevision,
   compare,
@@ -36,7 +45,8 @@ function TreeSpecBar({
 }: TreeSpecBarProps): JSX.Element | undefined {
   const showUrlTool =
     hasBuild && exportActiveTreeUrl !== undefined && onImportTreeUrl !== undefined;
-  if (specs === undefined && !showUrlTool) {
+  const showFinder = hasBuild && timelessFinder !== undefined && finderGame === "poe1";
+  if (specs === undefined && !showUrlTool && !showFinder) {
     return undefined;
   }
   return (
@@ -64,9 +74,12 @@ function TreeSpecBar({
           onImportUrl={onImportTreeUrl}
         />
       )}
+      {showFinder && (
+        <TimelessFinderButton actions={timelessFinder} buildScope={finderScope} game={finderGame} />
+      )}
     </div>
   );
 }
 
 export { TreeSpecBar };
-export type { TreeSpecHandlers };
+export type { TreeSpecBarProps, TreeSpecHandlers };
