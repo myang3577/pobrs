@@ -13,6 +13,7 @@ use std::time::SystemTime;
 use flate2::read::ZlibDecoder;
 
 use super::timeless::TimelessIndex;
+use super::timeless_abyss::{AbyssModifications, AbyssTable, ZORATH, abyss_table_name};
 
 /// Glorious Vanity: the only table with data for every passive and variable entry sizes.
 const GLORIOUS_VANITY: u8 = 1;
@@ -31,14 +32,35 @@ fn table_info(jewel_type: u8) -> Option<(&'static str, u32, u32)> {
     })
 }
 
-/// Inflated tables by jewel type. A table that failed to load stays `None`.
-type Tables = Arc<Mutex<HashMap<u8, Option<Arc<Vec<u8>>>>>>;
+/// Item seed range of a Legion jewel type: the table range, with the step of 20 of Elegant
+/// Hubris.
+fn legion_seed_range(jewel_type: u8) -> Option<(u32, u32, u32)> {
+    let (_, min, max) = table_info(jewel_type)?;
+    let step = if jewel_type == 5 { 20 } else { 1 };
+    Some((min * step, max * step, step))
+}
+
+/// Tables by jewel type, loaded on first use. A table that failed to load stays `None`.
+type Cache<T> = Arc<Mutex<HashMap<u8, Option<Arc<T>>>>>;
+
+fn cached<T>(cache: &Cache<T>, jewel_type: u8, load: impl FnOnce() -> Option<T>) -> Option<Arc<T>> {
+    let mut tables = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    tables
+        .entry(jewel_type)
+        .or_insert_with(|| load().map(Arc::new))
+        .clone()
+}
 
 /// Lazy reader of the lookup tables in one directory.
 #[derive(Debug, Clone, Default)]
 pub struct TimelessLuts {
     dir: Option<PathBuf>,
-    tables: Tables,
+    /// Inflated tables.
+    tables: Cache<Vec<u8>>,
+    /// Parsed Abyss tables.
+    abyss: Cache<AbyssTable>,
 }
 
 impl PartialEq for TimelessLuts {
@@ -98,6 +120,7 @@ impl TimelessLuts {
         Self {
             dir: Some(dir),
             tables: Arc::default(),
+            abyss: Arc::default(),
         }
     }
 
@@ -109,14 +132,53 @@ impl TimelessLuts {
 
     fn table(&self, jewel_type: u8, name: &str) -> Option<Arc<Vec<u8>>> {
         let dir = self.dir.as_deref()?;
-        let mut tables = self
-            .tables
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        tables
-            .entry(jewel_type)
-            .or_insert_with(|| read_table(dir, name).map(Arc::new))
-            .clone()
+        cached(&self.tables, jewel_type, || read_table(dir, name))
+    }
+
+    fn abyss_table(&self, jewel_type: u8) -> Option<Arc<AbyssTable>> {
+        let name = abyss_table_name(jewel_type)?;
+        cached(&self.abyss, jewel_type, || {
+            AbyssTable::parse(jewel_type, &self.table(jewel_type, name)?)
+        })
+    }
+
+    /// Returns the item seed range of a jewel type as `(min, max, step)`. Elegant Hubris has
+    /// a step of 20. The Abyss jewel types read their range from the table header, so they have
+    /// no range when the table is not available.
+    #[must_use]
+    pub fn seed_range(&self, jewel_type: u8) -> Option<(u32, u32, u32)> {
+        legion_seed_range(jewel_type).or_else(|| Some(self.abyss_table(jewel_type)?.seed_range()))
+    }
+
+    /// Returns the passives that an Abyss jewel (types 7 to 11) in `socket` modifies
+    /// (`readAbyssJewelLUT`). Zorath reads the passives of `path`, the allocated path from the
+    /// socket to the class start, and the passive it selects in every ascendancy. The result is
+    /// empty for another jewel type, a seed outside the table, or a missing table.
+    #[must_use]
+    pub fn abyss_lookup(
+        &self,
+        index: &TimelessIndex,
+        jewel_type: u8,
+        seed: u32,
+        socket: u32,
+        path: &[u32],
+    ) -> AbyssModifications {
+        let Some(table) = self.abyss_table(jewel_type) else {
+            return AbyssModifications::new();
+        };
+        let global = |local| index.global_id(jewel_type, local);
+        if jewel_type != ZORATH {
+            return table.socket(seed, socket, &global).unwrap_or_default();
+        }
+        let mut result: AbyssModifications = path
+            .iter()
+            .map(|&node| (node, table.passive(seed, node, &global)))
+            .filter(|(_, parts)| !parts.is_empty())
+            .collect();
+        for node in table.ascendancy_passives(seed) {
+            result.insert(node, table.passive(seed, node, &global));
+        }
+        result
     }
 
     /// Returns the raw table entry of a passive, or an empty list when the seed or passive is

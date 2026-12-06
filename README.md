@@ -16,7 +16,8 @@ Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 a
   creator. Browsers list base items, unique items, and gems.
 - Skills, Calcs (with stat breakdowns), Config, and Notes tabs, with item, skill, and config sets.
 - PoE 2 runes, Spirit reservation, and weapon sets.
-- Legion timeless jewel lookup table (LUT) loader for PoE 1.
+- Timeless jewel lookup table (LUT) loaders for the PoE 1 Legion and Abyss jewels, and PoE 2
+  `Heroic Tragedy` and `Undying Hate` conquests.
 - Calculation engines for PoE 1 and PoE 2, checked against upstream PoB output. See
   [Parity Verification](docs/parity.md) for the current numbers and known gaps.
 

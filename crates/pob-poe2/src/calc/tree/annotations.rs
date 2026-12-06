@@ -1,4 +1,5 @@
-//! Annotations of the active passive tree: instilled notables and jewel radii.
+//! Annotations of the active passive tree: instilled notables, timeless jewel conquests, and
+//! jewel radii.
 
 use std::collections::BTreeSet;
 
@@ -9,35 +10,35 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::geometry::ring;
 use super::radius::socketed_radii;
-use super::{active_spec, allocated_node, inactive_weapon_set_nodes};
+use super::timeless::timeless_annotations;
+use super::{active_sockets, active_spec, allocated_node, inactive_weapon_set_nodes};
+use crate::calc::config::ConfigView;
 use crate::calc::items::{allocated_name, enabled_lines, item_socketed_jewel, slot_in_use};
-use crate::calc::setup::active_item_set;
+use crate::calc::setup::{active_config, active_item_set};
 use crate::item::Item;
 
 /// Returns the annotations of the active passive tree of a `PoE` 2 build.
 ///
 /// Anointed nodes come from the gear of the active weapon set and the jewels in active tree
-/// sockets, like in the calculation. Timeless jewel changes are not listed yet. A build without
-/// a tree spec has no annotations.
+/// sockets, like in the calculation. Jewels over their `Limited to` count have no effect. A build
+/// without a tree spec has no annotations.
 #[must_use]
 pub fn passive_tree_annotations(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
-    _data: &GameDataBundle,
+    bundle: &GameDataBundle,
 ) -> PassiveTreeAnnotations {
     let Some(spec) = active_spec(doc) else {
         return PassiveTreeAnnotations::default();
     };
     let skipped = inactive_weapon_set_nodes(doc, spec);
-    let active: BTreeSet<u32> = spec
-        .nodes
-        .iter()
-        .filter(|id| !skipped.contains(id))
-        .copied()
-        .collect();
+    let ignore_limits = ConfigView::new(active_config(doc))
+        .flag("ignoreJewelLimits")
+        .unwrap_or(false);
+    let active = active_sockets(doc, spec, &skipped, ignore_limits);
     PassiveTreeAnnotations {
         anointed_nodes: anointed_nodes(doc, spec, tree, &active),
-        timeless_nodes: Vec::new(),
+        timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
         jewel_radii: jewel_radii(doc, spec, tree, &active),
     }
 }

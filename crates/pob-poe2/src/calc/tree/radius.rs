@@ -3,62 +3,14 @@
 use std::collections::{BTreeSet, HashSet};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::ANY_ATTRIBUTE;
 use super::geometry::{TreeGeometry, fixed_radius_index};
+use super::timeless::{Conquered, Conqueror, conquered};
 use crate::calc::items::{enabled_lines, jewel_radius_label};
 
-/// Stat that conquered attribute nodes grant (`PassiveSpec.lua:1781`).
-const ABYSS_ATTRIBUTE_LINE: &str = "+3 to Tribute";
-/// Stat that replaces the stats of a conquered small node (`abyss_small_tribute`).
-const ABYSS_SMALL_LINE: &str = "+5 to Tribute";
-/// Node names that count as attribute nodes for conquest (`PassiveSpec.lua:1478`).
-const CONQUEST_ATTRIBUTE_NAMES: [&str; 4] = ["Dexterity", "Intelligence", "Strength", "Attribute"];
-/// Stats of `abyss_keystone_1` to `abyss_keystone_5` (`LegionPassives.lua:10279-10438`).
-const ABYSS_KEYSTONES: [&[&str]; 5] = [
-    &[
-        "When taking damage from Hits, 20% of Life Loss is prevented, then 150% of Life Loss prevented this way is Lost over 4 seconds",
-    ],
-    &[
-        "You deal 1% more Damage per 2 total Power of your Undead Minions",
-        "Undead Minions have 25% less maximum Life",
-    ],
-    &[
-        "Mana Recovery from Regeneration Overflows maximum Mana",
-        "50% less Mana Regeneration Rate",
-    ],
-    &[
-        "Regenerate 1 Life per second per 16 Life spent in the past 4 seconds",
-        "20% more Life Cost of Skills",
-    ],
-    &[
-        "Projectiles do one of the following at random:",
-        "Fork an additional time",
-        "Chain an additional time",
-        "Chain from Terrain an additional time",
-        "Cannot collide with targets",
-    ],
-];
-/// Stats of `kalguur_keystone_1` to `kalguur_keystone_3` (`LegionPassives.lua:8365-8480`).
-const KALGUUR_KEYSTONES: [&[&str]; 3] = [
-    &[
-        "Gain no inherent bonus from Strength",
-        "1% increased Energy Shield per 2 Strength",
-    ],
-    &[
-        "Gain no inherent bonus from Dexterity",
-        "1% increased Armour per 2 Dexterity",
-    ],
-    &[
-        "Gain no inherent bonus from Intelligence",
-        "1% increased Evasion Rating per 2 Intelligence",
-    ],
-];
-/// Conquerors of the Kalguur, in the order of their ids (`conquerorList` in `ModParser.lua`).
-const KALGUUR_CONQUERORS: [&str; 3] = ["vorana", "medved", "olroth"];
-/// Conquerors of the abyss and their ids (`conquerorList` in `ModParser.lua`).
-const ABYSS_CONQUERORS: [&str; 5] = ["amanamu", "kulemak", "kurgal", "tecrod", "ulaman"];
 /// Names of the variable rings, from index 4 of the jewel radii (`ModParser.lua:5603-5620`).
 const RING_NAMES: [&str; 8] = [
     "very small",
@@ -105,12 +57,9 @@ pub(in crate::calc) enum RadiusLine {
     Grant(NodeClass, String),
     /// `#% increased Effect of <class> Passive Skills in Radius`.
     Effect(NodeClass, f64),
-    /// `Glorifying the defilement of N souls in tribute to <conqueror>`, with the 1-based abyss
-    /// conqueror id.
-    Conquered(usize),
-    /// `Remembrancing N songworthy deeds by the line of <conqueror>`, with the 1-based Kalguur
-    /// conqueror id. Only the keystones change (`PassiveSpec.lua:1706-1713`).
-    KalguurConquered(usize),
+    /// `Glorifying the defilement of N souls in tribute to <conqueror>` (Abyss) or
+    /// `Remembrancing N songworthy deeds by the line of <conqueror>` (Kalguur).
+    Conquered(Conqueror),
     /// `Upgrades Radius to Medium/Large/Very Large`, with the index of the radius.
     UpgradeRadius(usize),
     /// `Only affects Passives in <name> Ring`, with the index of the radius.
@@ -151,13 +100,8 @@ impl RadiusLine {
                 .position(|&n| n == name)
                 .map(|i| Self::Ring(i + 4));
         }
-        if let Some((_, name)) = lower.split_once(" songworthy deeds by the line of ") {
-            let id = KALGUUR_CONQUERORS.iter().position(|&n| n == name)?;
-            return Some(Self::KalguurConquered(id + 1));
-        }
-        if let Some((_, name)) = lower.split_once(" souls in tribute to ") {
-            let id = ABYSS_CONQUERORS.iter().position(|&n| n == name)?;
-            return Some(Self::Conquered(id + 1));
+        if let Some(conqueror) = Conqueror::parse(&lower) {
+            return Some(Self::Conquered(conqueror));
         }
         if let Some((name, rest)) = lower.split_once(" passive skills in radius also grant ") {
             return Some(Self::Grant(class(name)?, rest.to_owned()));
@@ -169,6 +113,14 @@ impl RadiusLine {
         let (percent, rest) = lower.split_once("% increased effect of ")?;
         let name = rest.strip_suffix(" passive skills in radius")?;
         Some(Self::Effect(class(name)?, percent.parse().ok()?))
+    }
+
+    /// Returns the conqueror of a timeless jewel line.
+    pub(super) fn conqueror(&self) -> Option<Conqueror> {
+        match self {
+            Self::Conquered(conqueror) => Some(*conqueror),
+            _ => None,
+        }
     }
 }
 
@@ -201,7 +153,7 @@ pub(super) struct RadiusJewel {
     /// Index of the radius, see [`super::geometry::ring`].
     pub(super) radius: usize,
     pub(super) nodes: HashSet<u32>,
-    lines: Vec<RadiusLine>,
+    pub(super) lines: Vec<RadiusLine>,
 }
 
 /// Returns the jewels in active, positioned sockets that have a radius, in socket order.
@@ -252,7 +204,7 @@ pub(super) struct NodeEffects {
     /// Scale of all stats of the node.
     pub(super) scale: f64,
     /// Replacement for the stats of the node. The node's own lines are dropped.
-    pub(super) replacement: Option<&'static [&'static str]>,
+    pub(super) replacement: Option<Vec<String>>,
 }
 
 /// Radius jewels of the allocated sockets.
@@ -273,7 +225,12 @@ impl RadiusJewels {
 
     /// Returns the effects of all jewels that have `node` in their radius. `small_percent` is the
     /// tree-wide `SmallPassiveSkillEffect` of the allocated nodes.
-    pub(super) fn effects_for(&self, node: &TreeNode, small_percent: f64) -> NodeEffects {
+    pub(super) fn effects_for(
+        &self,
+        node: &TreeNode,
+        small_percent: f64,
+        data: &GameDataBundle,
+    ) -> NodeEffects {
         let mut effects = NodeEffects {
             scale: 1.0,
             ..NodeEffects::default()
@@ -291,14 +248,15 @@ impl RadiusJewels {
                     }
                     // The last jewel wins, as in upstream.
                     RadiusLine::Effect(c, value) if *c == class => percent = *value,
-                    RadiusLine::Conquered(id) if node.ascendancy_name.is_none() => {
-                        conquer(node, class, *id, &mut effects, &source);
-                    }
-                    RadiusLine::KalguurConquered(id)
-                        if class == NodeClass::Keystone && node.ascendancy_name.is_none() =>
-                    {
-                        effects.replacement = KALGUUR_KEYSTONES.get(id - 1).copied();
-                    }
+                    RadiusLine::Conquered(conqueror) => match conquered(*conqueror, node, data) {
+                        Some(Conquered::Replace(def)) => {
+                            effects.replacement = Some(def.stat_lines.clone());
+                        }
+                        Some(Conquered::Add(line)) => {
+                            effects.lines.push((line.to_owned(), source.clone()));
+                        }
+                        None => {}
+                    },
                     _ => {}
                 }
             }
@@ -310,25 +268,5 @@ impl RadiusJewels {
             effects.scale = 1.0 + percent / 100.0;
         }
         effects
-    }
-}
-
-/// Changes a node that an abyss jewel conquers (`PassiveSpec.lua:1733-1782`).
-fn conquer(node: &TreeNode, class: NodeClass, id: usize, effects: &mut NodeEffects, source: &str) {
-    match class {
-        NodeClass::Keystone => {
-            effects.replacement = ABYSS_KEYSTONES.get(id - 1).copied();
-        }
-        NodeClass::Notable => {}
-        NodeClass::Small | NodeClass::Attribute
-            if CONQUEST_ATTRIBUTE_NAMES.contains(&node.name.as_str()) =>
-        {
-            effects
-                .lines
-                .push((ABYSS_ATTRIBUTE_LINE.to_owned(), source.to_owned()));
-        }
-        NodeClass::Small | NodeClass::Attribute => {
-            effects.replacement = Some(&[ABYSS_SMALL_LINE]);
-        }
     }
 }

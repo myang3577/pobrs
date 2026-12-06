@@ -1,5 +1,6 @@
--- Encodes the Legion (timeless jewel) passive tables of PoB 1 as JSON fragments for the game data
--- bundle. Returns a function `(src, codec, array) -> legion_json, index_json`.
+-- Encodes the Legion (timeless jewel) passive tables as JSON fragments for the game data bundle.
+-- Returns a function `(src, codec, array) -> legion_json, index_json`. The node index is `nil`
+-- when the game has no lookup tables (PoE 2).
 
 local function encode_stat(key, stat, codec)
 	return string.format(
@@ -63,8 +64,8 @@ local function encode_index(mapping, codec)
 		)
 	end
 	local local_to_global = {}
-	-- Only the jewel types 1 to 6 have a lookup table that uses local ids.
-	for jewel_type = 1, 6 do
+	-- The Legion jewel types 1 to 6 and the Abyss jewel types 7 to 11 use local ids.
+	for jewel_type = 1, 11 do
 		local map = mapping.localIdToGlobalId[jewel_type] or {}
 		local pairs_json = {}
 		for _, local_id in ipairs(sorted_numeric_keys(map)) do
@@ -81,16 +82,40 @@ local function encode_index(mapping, codec)
 	)
 end
 
-return function(src, codec, array)
-	local legion = dofile(src .. "/Data/TimelessJewelData/LegionPassives.lua")
-	local mapping = dofile(src .. "/Data/TimelessJewelData/NodeIndexMapping.lua")
+-- Display names of the Abyss notables by stat id, or an empty object without the file.
+local function encode_abyss_names(path, codec)
+	local file = io.open(path, "r")
+	if not file then
+		return "{}"
+	end
+	file:close()
+	local names = dofile(path)
+	local keys = {}
+	for key in pairs(names) do
+		keys[#keys + 1] = key
+	end
+	table.sort(keys)
+	local parts = {}
+	for i, key in ipairs(keys) do
+		parts[i] = codec.str(key) .. ":" .. codec.str(names[key])
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+return function(src, codec, array, with_index)
+	local dir = src .. "/Data/TimelessJewelData/"
+	local legion = dofile(dir .. "LegionPassives.lua")
 	local encode = function(node)
 		return encode_legion_node(node, codec)
 	end
 	local legion_json = string.format(
-		'{"nodes":%s,"additions":%s}',
+		'{"nodes":%s,"additions":%s,"abyss_notable_names":%s}',
 		array(legion.nodes, encode),
-		array(legion.additions, encode)
+		array(legion.additions, encode),
+		encode_abyss_names(dir .. "AbyssNotableNames.lua", codec)
 	)
-	return legion_json, encode_index(mapping, codec)
+	if not with_index then
+		return legion_json, nil
+	end
+	return legion_json, encode_index(dofile(dir .. "NodeIndexMapping.lua"), codec)
 end

@@ -21,7 +21,7 @@ use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 pub(super) use self::anoints::{granted_nodes, granted_with_sources};
 use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 pub use self::graph::SubgraphLinks;
-pub(super) use self::graph::{subgraph_links, subgraph_neighbors};
+pub(super) use self::graph::{class_start_id, path_to_class_start, subgraph_links};
 pub use self::layout::{ClusterNode, ClusterSubgraphs, cluster_subgraphs};
 pub use self::sockets::is_child_expansion_socket;
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};

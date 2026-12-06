@@ -512,6 +512,9 @@ pub(super) static REAL_SPECIALS: &[(&str, Build)] = &[
     ("split", |_| Vec::new()),
     ("historic", |_| Vec::new()),
     ("passives in radius are conquered by the *", |_| Vec::new()),
+    ("passives affected are conquered by the abyssal", |_| {
+        Vec::new()
+    }),
     ("all sockets are white", |_| Vec::new()),
     ("this item can be anointed by cassia", |_| Vec::new()),
     ("can have a second enchantment modifier", |_| Vec::new()),

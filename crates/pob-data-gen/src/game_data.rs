@@ -10,6 +10,7 @@ mod minions;
 mod runes;
 mod skills;
 mod timeless;
+mod timeless_abyss;
 mod timeless_lut;
 mod uniques;
 
@@ -29,6 +30,7 @@ pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
+pub use timeless_abyss::{AbyssComponent, AbyssModifications, TIMELESS_ADDITIONS, ZORATH};
 pub use timeless_lut::TimelessLuts;
 pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
 
@@ -181,7 +183,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             uniques: raw.uniques,
             item_affixes: raw.item_affixes,
             cluster_jewels: raw.cluster_jewels,
-            legion: raw.legion,
+            legion: raw.legion.with_abyss_notable_names(),
             timeless_index: raw.timeless_index,
             timeless: TimelessLuts::default(),
             base_index,
@@ -239,6 +241,20 @@ impl GameDataBundle {
             *value = self.timeless_index.global_id(jewel_type, *value);
         }
         values
+    }
+
+    /// Returns the passives that an Abyss timeless jewel in `socket` modifies, see
+    /// [`TimelessLuts::abyss_lookup`].
+    #[must_use]
+    pub fn abyss_lookup(
+        &self,
+        jewel_type: u8,
+        seed: u32,
+        socket: u32,
+        path: &[u32],
+    ) -> AbyssModifications {
+        self.timeless
+            .abyss_lookup(&self.timeless_index, jewel_type, seed, socket, path)
     }
 
     /// Returns the base item with the given name.

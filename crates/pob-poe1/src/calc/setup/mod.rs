@@ -499,7 +499,13 @@ pub(super) fn build_env<'a>(
     );
     let jewels = gear::jewels_from_entries(&item_entries);
     let radius = RadiusJewels::collect(&jewels, spec, tree, &granted);
-    let conquests = Conquests::collect(&jewels, tree);
+    let conquests = Conquests::collect(
+        &jewels,
+        tree,
+        data,
+        spec,
+        cluster::class_start_id(tree, class),
+    );
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
     add_granted_keystones(&mut db, &config, tree, spec, &conquests, data);
     add_masteries(&mut db, tree, spec);

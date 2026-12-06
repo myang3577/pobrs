@@ -5,22 +5,22 @@ use std::collections::HashMap;
 use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::Mod;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
-use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef, LegionStat};
+use pob_data_gen::game_data::{
+    AbyssComponent, GameDataBundle, LegionNodeDef, LegionStat, TIMELESS_ADDITIONS,
+};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::radius_geometry::{TreeGeometry, jewel_ring};
+use super::timeless_abyss::{abyss_change, abyss_conquests};
 use crate::calc::gear;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_keystone, parse_stats_strings};
 
-/// Lookup table ids from this value on substitute a passive. Lower ids add stats
-/// (`data.timelessJewelAdditions`).
-const ADDITIONS: u32 = 337;
 /// Names of the attribute passives. They change less than other small passives.
 const ATTRIBUTES: [&str; 3] = ["Dexterity", "Intelligence", "Strength"];
 
 /// Item line text before the seed, and between the seed and the conqueror name.
-const SEED_LINES: [(&str, &str); 6] = [
+const SEED_LINES: [(&str, &str); 8] = [
     ("bathed in the blood of ", " sacrificed in the name of "),
     (
         "carved to glorify ",
@@ -30,10 +30,12 @@ const SEED_LINES: [(&str, &str); 6] = [
     ("commissioned ", " coins to commemorate "),
     ("denoted service of ", " dekhara in the akhara of "),
     ("remembrancing ", " songworthy deeds by the line of "),
+    ("subjugating ", " souls in the thrall of "),
+    ("binding ", " souls to phylacteries to sustain "),
 ];
 
 /// Conqueror names with their kind and id (`conquerorList` in `ModParser.lua`).
-const CONQUERORS: [(&str, &str, &str); 24] = [
+const CONQUERORS: [(&str, &str, &str); 29] = [
     ("xibaqua", "vaal", "1"),
     ("zerphi", "vaal", "2"),
     ("doryani", "vaal", "3"),
@@ -58,16 +60,25 @@ const CONQUERORS: [(&str, &str, &str); 24] = [
     ("vorana", "kalguur", "1"),
     ("uhtred", "kalguur", "2"),
     ("medved", "kalguur", "3"),
+    ("tecrod", "abyss_murderous", "1"),
+    ("ulaman", "abyss_searching", "1"),
+    ("kurgal", "abyss_hypnotic", "1"),
+    ("amanamu", "abyss_ghastly", "1"),
+    ("zorath", "abyss_special", "1"),
 ];
+
+/// Lowest jewel type of the Abyss jewels, which have no radius.
+const FIRST_ABYSS_TYPE: u8 = 7;
 
 /// A timeless jewel that conquers the nodes in its radius.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Conquest {
-    /// Kind of conqueror: `vaal`, `karui`, `maraketh`, `templar`, `eternal`, or `kalguur`.
+    /// Kind of conqueror: `vaal`, `karui`, `maraketh`, `templar`, `eternal`, `kalguur`, or an
+    /// `abyss_` kind.
     kind: &'static str,
     /// Conqueror id, used in the id of the conquered keystone.
     id: &'static str,
-    seed: u32,
+    pub(super) seed: u32,
 }
 
 impl Conquest {
@@ -93,20 +104,31 @@ impl Conquest {
     }
 
     /// Number of the lookup table of the jewel (`timelessJewelTypeByConqueror`).
-    fn jewel_type(&self) -> u8 {
+    pub(super) fn jewel_type(&self) -> u8 {
         match self.kind {
             "vaal" => 1,
             "karui" => 2,
             "maraketh" => 3,
             "templar" => 4,
-            "eternal" => 5,
-            _ => 6,
+            "kalguur" => 6,
+            "abyss_murderous" => 7,
+            "abyss_searching" => 8,
+            "abyss_hypnotic" => 9,
+            "abyss_ghastly" => 10,
+            "abyss_special" => 11,
+            _ => 5,
         }
+    }
+
+    /// True for the Abyss jewels, which change the passives of a lookup table instead of a
+    /// radius.
+    pub(super) fn is_abyss(&self) -> bool {
+        self.jewel_type() >= FIRST_ABYSS_TYPE
     }
 }
 
 /// How a conquered node changes.
-enum Change {
+pub(super) enum Change {
     /// The node takes the stats of a substitute passive.
     Replace(String, Vec<String>),
     /// The node keeps its stats and gets more.
@@ -120,16 +142,43 @@ pub(in crate::calc::setup) struct Conquests {
     by_node: HashMap<u32, usize>,
     /// Conquest and item name of each timeless jewel.
     jewels: Vec<(Conquest, String)>,
+    /// Lookup table changes of the nodes that Abyss jewels conquer.
+    abyss: HashMap<u32, Vec<AbyssComponent>>,
 }
 
 impl Conquests {
-    /// Finds the nodes in the radius of the timeless jewels in allocated sockets. A node in
-    /// the radius of several jewels takes the last one.
+    /// Finds the nodes that the timeless jewels in allocated sockets conquer
+    /// (`BuildAllDependsAndPaths`). Abyss jewels conquer the nodes of their lookup table first.
+    /// The radius jewels then conquer the nodes in their radius. A node in the radius of several
+    /// jewels takes the last one.
     pub(in crate::calc::setup) fn collect(
         jewels: &[(u32, &ParsedItem)],
         tree: &PassiveTreeData,
+        data: &GameDataBundle,
+        spec: &TreeSpec,
+        class_start: Option<u32>,
     ) -> Self {
         let mut conquests = Self::default();
+        for &(socket, parsed) in jewels {
+            let Some(conquest) = Conquest::from_lines(&gear::active_item_lines(parsed)) else {
+                continue;
+            };
+            if !conquest.is_abyss() {
+                continue;
+            }
+            let changes = abyss_conquests(&conquest, socket, tree, data, spec, class_start);
+            let index = conquests.jewels.len();
+            conquests.jewels.push((conquest, parsed.name.clone()));
+            for (node, parts) in changes {
+                conquests.by_node.insert(node, index);
+                conquests.abyss.insert(node, parts);
+            }
+        }
+        conquests.collect_radius(jewels, tree);
+        conquests
+    }
+
+    fn collect_radius(&mut self, jewels: &[(u32, &ParsedItem)], tree: &PassiveTreeData) {
         let mut geometry = None;
         for &(socket, parsed) in jewels {
             let lines = gear::active_item_lines(parsed);
@@ -137,11 +186,12 @@ impl Conquests {
                 .jewel_radius_label
                 .as_deref()
                 .and_then(|label| jewel_ring(label, &lines));
-            let Some((conquest, ring)) = Conquest::from_lines(&lines).zip(ring) else {
+            let conquest = Conquest::from_lines(&lines).filter(|conquest| !conquest.is_abyss());
+            let Some((conquest, ring)) = conquest.zip(ring) else {
                 continue;
             };
-            let index = conquests.jewels.len();
-            conquests.jewels.push((conquest, parsed.name.clone()));
+            let index = self.jewels.len();
+            self.jewels.push((conquest, parsed.name.clone()));
             let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
             for id in geometry.nodes_in_radius(tree, socket, ring) {
                 // Upstream skips ascendancy nodes, jewel sockets, and class starts
@@ -153,10 +203,9 @@ impl Conquests {
                 }) {
                     continue;
                 }
-                conquests.by_node.insert(id, index);
+                self.by_node.insert(id, index);
             }
         }
-        conquests
     }
 
     /// Conquest and jewel name of the timeless jewel that conquers a node.
@@ -175,10 +224,12 @@ impl Conquests {
         node: &TreeNode,
     ) -> String {
         self.jewel_of(node.id)
-            .and_then(|(conquest, _)| match change(conquest, data, node, false) {
-                Some(Change::Replace(name, _)) => Some(name),
-                _ => None,
-            })
+            .and_then(
+                |(conquest, _)| match self.change(conquest, data, node, false) {
+                    Some(Change::Replace(name, _)) => Some(name),
+                    _ => None,
+                },
+            )
             .unwrap_or_else(|| node.name.clone())
     }
 
@@ -191,7 +242,25 @@ impl Conquests {
     ) -> Option<(Change, &str)> {
         let (conquest, jewel) = self.jewel_of(node.id)?;
         let attribute = is_tattoo || ATTRIBUTES.contains(&node.name.as_str());
-        Some((change(conquest, data, node, attribute)?, jewel))
+        Some((self.change(conquest, data, node, attribute)?, jewel))
+    }
+
+    /// How a conquest changes a node. Abyss jewels change every kind of node but masteries and
+    /// sockets (`PassiveSpec.lua:1278`).
+    fn change(
+        &self,
+        conquest: &Conquest,
+        data: &GameDataBundle,
+        node: &TreeNode,
+        attribute: bool,
+    ) -> Option<Change> {
+        if !conquest.is_abyss() {
+            return change(conquest, data, node, attribute);
+        }
+        if matches!(node.kind, NodeKind::Mastery | NodeKind::JewelSocket) {
+            return None;
+        }
+        abyss_change(self.abyss.get(&node.id)?, data)
     }
 
     /// Changes the modifiers of one node when a timeless jewel conquers it. The node can be
@@ -280,7 +349,7 @@ fn notable_change(conquest: &Conquest, data: &GameDataBundle, node: &TreeNode) -
     let entry = data.timeless_lookup(jewel_type, conquest.seed, node.id);
     if jewel_type != 1 {
         let id = *entry.first()?;
-        return match id.checked_sub(ADDITIONS) {
+        return match id.checked_sub(TIMELESS_ADDITIONS) {
             Some(index) => Some(plain_replacement(data.legion.nodes.get(index as usize)?)),
             None => Some(Change::Add(
                 data.legion.additions.get(id as usize)?.stat_lines.clone(),
@@ -331,7 +400,9 @@ fn normal_change(
 }
 
 fn substitute(data: &GameDataBundle, id: u32) -> Option<&LegionNodeDef> {
-    data.legion.nodes.get(id.checked_sub(ADDITIONS)? as usize)
+    data.legion
+        .nodes
+        .get(id.checked_sub(TIMELESS_ADDITIONS)? as usize)
 }
 
 /// Might or Legacy of the Vaal: a fixed passive plus the additions of the entry, whose ids
@@ -387,7 +458,7 @@ fn number_text(value: f64) -> String {
 }
 
 /// Puts a roll into a stat line (`replaceHelperFunc` in `PassiveSpec.lua`).
-fn roll_line(line: &str, key: &str, stat: &LegionStat, roll: f64) -> String {
+pub(super) fn roll_line(line: &str, key: &str, stat: &LegionStat, roll: f64) -> String {
     let mut value = roll;
     if stat.fmt == "g" {
         if key.contains("per_minute") {

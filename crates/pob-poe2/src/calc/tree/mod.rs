@@ -3,17 +3,20 @@
 mod annotations;
 mod geometry;
 mod radius;
+mod timeless;
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use annotations::passive_tree_annotations;
 use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
+use timeless::over_limit_sockets;
 
 use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
@@ -28,16 +31,43 @@ pub(super) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
     doc.specs.get(index).or_else(|| doc.specs.first())
 }
 
+/// Allocated sockets of the active weapon set whose jewels are not over their `Limited to`
+/// count. With `ignore_limits`, every allocated socket of the weapon set.
+fn active_sockets(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+    ignore_limits: bool,
+) -> BTreeSet<u32> {
+    let mut active: BTreeSet<u32> = spec
+        .nodes
+        .iter()
+        .filter(|id| !skipped.contains(id))
+        .copied()
+        .collect();
+    if !ignore_limits {
+        for socket in over_limit_sockets(doc, spec, &active) {
+            active.remove(&socket);
+        }
+    }
+    active
+}
+
 /// Adds the mods of the allocated nodes and the jewels in allocated sockets.
-pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeData) {
+pub(super) fn apply_tree(
+    env: &mut Env,
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+) {
     let Some(spec) = active_spec(doc) else {
         env.warnings
             .push("build has no passive tree spec".to_owned());
         return;
     };
     let skipped = inactive_weapon_set_nodes(doc, spec);
-    let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
-    let active_sockets: BTreeSet<u32> = allocated.difference(&skipped).copied().collect();
+    let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
+    let active_sockets = active_sockets(doc, spec, &skipped, ignore_limits);
     let jewels = RadiusJewels::collect(doc, spec, tree, &active_sockets);
     let small_percent = small_passive_effect(tree, doc, spec, &skipped);
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
@@ -47,7 +77,7 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, tree: &PassiveTreeD
             continue;
         };
         if env.allocated_nodes.insert(*id) {
-            apply_node(env, spec, &node, &jewels, small_percent);
+            apply_node(env, spec, &node, (&jewels, data), small_percent);
         }
     }
     for (socket, item_id) in &spec.sockets {
@@ -127,16 +157,22 @@ fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
     );
 }
 
-fn apply_node(env: &mut Env, spec: &TreeSpec, node: &TreeNode, jewels: &RadiusJewels, small: f64) {
+fn apply_node(
+    env: &mut Env,
+    spec: &TreeSpec,
+    node: &TreeNode,
+    (jewels, data): (&RadiusJewels, &GameDataBundle),
+    small: f64,
+) {
     let source = format!("Tree:{}", node.name);
-    let effects = jewels.effects_for(node, small);
+    let effects = jewels.effects_for(node, small, data);
     if node.kind == NodeKind::Keystone && effects.replacement.is_none() {
         add_keystone_mods(env, &node.name, &source);
     }
     let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
     let lines = replaced.map_or(&node.stats, |o| &o.lines);
     let effective: Vec<String> = match effects.replacement {
-        Some(lines) => lines.iter().map(|&line| line.to_owned()).collect(),
+        Some(lines) => lines,
         None => lines
             .iter()
             .filter_map(|line| match attribute_line(spec, node.id, line) {

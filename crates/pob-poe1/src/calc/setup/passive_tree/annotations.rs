@@ -11,6 +11,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use super::super::{active_spec, find_class, usable_items};
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
+use crate::calc::cluster::class_start_id;
 use crate::calc::config::Config;
 use crate::calc::{cluster, gear};
 use crate::item::{ParseOptions, ParsedItem};
@@ -34,7 +35,8 @@ pub fn passive_tree_annotations(
     };
     let ignore_jewel_limits = Config::from_document(doc).flag("ignoreJewelLimits");
     let items = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
-    let anointed_nodes = find_class(tree, spec, doc).map_or_default(|class| {
+    let class = find_class(tree, spec, doc).ok();
+    let anointed_nodes = class.map_or_default(|class| {
         let parsed = items.iter().map(|(_, parsed, _)| parsed);
         let mut seen = BTreeSet::new();
         // Like the calculation, a node that more than one line grants counts once.
@@ -49,7 +51,8 @@ pub fn passive_tree_annotations(
             .collect()
     });
     let jewels = gear::jewels_from_entries(&items);
-    let conquests = Conquests::collect(&jewels, tree);
+    let class_start = class.and_then(|class| class_start_id(tree, class));
+    let conquests = Conquests::collect(&jewels, tree, data, spec, class_start);
     PassiveTreeAnnotations {
         anointed_nodes,
         timeless_nodes: conquests.annotations(data, tree, spec),
