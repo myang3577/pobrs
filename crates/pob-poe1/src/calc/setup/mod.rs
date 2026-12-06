@@ -372,6 +372,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     }
     // Calculations run in combat mode (`CalcSetup.lua:133`).
     db.state.set_condition("Combat", true);
+    enemy_db.state.set_condition("Combat", true);
     // The default buff mode is effective DPS (`CalcSetup.lua:131`).
     db.state.set_condition("Effective", true);
     enemy_db.state.set_condition("Effective", true);

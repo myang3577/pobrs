@@ -104,6 +104,9 @@ fn apply_nearby_multiplier(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, name: &
 /// Sets the `multiplier*` config inputs (`ConfigOptions.lua`).
 pub(super) fn apply_multipliers(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.multipliers() {
+        if matches!(name, "WitheredStackCount" | "ImpalesOnEnemy") {
+            continue;
+        }
         // Summoned-minion config inputs override computed counts when non-zero
         // (`ConfigOptions.lua:1162-1170`).
         if matches!(

@@ -2,7 +2,8 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants, group_active_skill_names};
+use serde_json::json;
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill};
 use crate::{TestResult, data, item, tree};
@@ -11,14 +12,7 @@ use crate::{TestResult, data, item, tree};
 const BODY_ARMOUR_IN_SECOND_SET: &str =
     "<ItemSet id=\"1\"/><ItemSet id=\"2\"><Slot name=\"Body Armour\" itemId=\"1\"/></ItemSet>";
 
-/// Marauder with an Animate Guardian gem and the item `sets`. Item 1 is a body armour with
-/// `lines`. The player wears the item set `active_set`.
-fn run_guardian_in_sets(
-    gem_attrs: &str,
-    lines: &[&str],
-    active_set: u32,
-    sets: &str,
-) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+fn guardian_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     add_skill(
         &mut bundle,
@@ -35,23 +29,43 @@ fn run_guardian_in_sets(
             mod_type: "BASE",
             mod_val: serde_json::Value::Null,
             kw_flags: 0,
-            tags: serde_json::json!([]),
+            tags: json!([]),
         },
     )?;
-    // The skill lookup index is built when the bundle is deserialised.
-    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    Ok(bundle)
+}
+
+fn guardian_build(
+    group: &str,
+    lines: &[&str],
+    active_set: u32,
+    sets: &str,
+) -> Result<BuildDocument, Box<dyn std::error::Error>> {
     let xml = format!(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
-         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" slot=\"\">\
-         <Gem nameSpec=\"AnimateGuardian\" skillId=\"AnimateGuardian\" level=\"1\" quality=\"0\" \
-         {gem_attrs} count=\"1\"/></Skill></SkillSet></Skills>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{group}</SkillSet></Skills>\
          <Items activeItemSet=\"{active_set}\"><Item id=\"1\">{}</Item>\
          {sets}</Items><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding>",
         item("Plate Vest", lines),
     );
+    Ok(BuildDocument::parse(&xml)?)
+}
+
+/// The player wears `active_set`. Item 1 is a body armour with `lines`.
+fn run_guardian_in_sets(
+    gem_attrs: &str,
+    lines: &[&str],
+    active_set: u32,
+    sets: &str,
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let group = format!(
+        r#"<Skill enabled="true"><Gem nameSpec="AnimateGuardian" skillId="AnimateGuardian"
+            level="1" quality="0" count="1" {gem_attrs}/></Skill>"#
+    );
+    let bundle = serde_json::from_value(serde_json::to_value(guardian_data()?)?)?;
     Ok(calculate_build_with_constants(
-        &BuildDocument::parse(&xml)?,
+        &guardian_build(&group, lines, active_set, sets)?,
         &tree(&[START_NODE])?,
         &bundle,
         None,
@@ -66,6 +80,40 @@ fn run_guardian(
 }
 
 const AURA: &[&str] = &["You and Nearby Allies have +25 to Maximum Life"];
+
+#[test]
+fn guardian_uses_the_active_skill_index_after_a_disabled_vaal_effect() -> TestResult {
+    let mut bundle = guardian_data()?;
+    let mut vaal = SkillSpec::spell("VaalTest", "test_buff", [1.0, 1.0], "TestBuff");
+    vaal.types = &["Spell", "Vaal"];
+    vaal.tags = json!([{"type": "GlobalEffect", "effectType": "Buff"}]);
+    add_skill(&mut bundle, &vaal)?;
+    let normal = SkillSpec::spell("TestSpell", "test_fire", [1.0, 1.0], "FireMin");
+    add_skill(&mut bundle, &normal)?;
+    let gem = bundle
+        .gems
+        .iter_mut()
+        .find(|gem| gem.granted_effect_id == vaal.id)
+        .ok_or("missing Vaal gem")?;
+    gem.secondary_granted_effect_id = Some(normal.id.to_owned());
+    let bundle = serde_json::from_value(serde_json::to_value(bundle)?)?;
+    let group = r#"<Skill enabled="true" mainActiveSkill="3">
+        <Gem nameSpec="VaalTest" enabled="true" enableGlobal1="false"/>
+        <Gem nameSpec="AnimateGuardian" enabled="true" skillMinionItemSet="1"/>
+        <Gem nameSpec="AnimateGuardian" enabled="true" skillMinionItemSet="2"/>
+    </Skill>"#;
+    let doc = guardian_build(group, AURA, 1, BODY_ARMOUR_IN_SECOND_SET)?;
+    assert_eq!(
+        group_active_skill_names(&bundle, &doc.skill_sets[0].groups[0]),
+        ["TestSpell", "AnimateGuardian", "AnimateGuardian"]
+    );
+    let tree = tree(&[START_NODE])?;
+    let out = calculate_build_with_constants(&doc, &tree, &bundle, None)?;
+    let baseline = guardian_build(group, &[], 1, BODY_ARMOUR_IN_SECOND_SET)?;
+    let baseline = calculate_build_with_constants(&baseline, &tree, &bundle, None)?;
+    assert_eq!(out.stat("Life") - baseline.stat("Life"), 25.0);
+    Ok(())
+}
 
 fn life(gem_attrs: &str, lines: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
     Ok(run_guardian(gem_attrs, lines)?.stat("Life"))

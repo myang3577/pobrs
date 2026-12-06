@@ -32,6 +32,7 @@ mod active_list;
 mod copies;
 
 pub use active_list::group_active_skill_names;
+pub(in crate::calc) use active_list::group_active_skills;
 
 /// The actor that uses a skill.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -77,7 +78,7 @@ fn group_parts<'a>(
     env: &Env<'a>,
     group: &'a SkillGroup,
 ) -> (Vec<(&'a GemSpec, &'a SkillDef)>, Vec<GemEffect<'a>>) {
-    let actives = active_list::group_active_skills(env.data, group);
+    let actives = group_active_skills(env.data, group);
     let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
     (actives, candidates)
 }

@@ -145,6 +145,66 @@ fn set_skill(doc: &mut BuildDocument, id: &str, global: bool) -> TestResult {
 }
 
 #[test]
+fn life_total_is_added_after_pool_scaling() -> TestResult {
+    let tree = tree()?;
+    let data = data_with_skill(global_mod_skill(
+        "LifeBuff",
+        &["Spell"],
+        ("flat_life", 1.0),
+        ("LifeTotal", "BASE", Some(40.0)),
+        ("Buff", "Life Buff"),
+    ))?;
+    let config = r#"<Input name="customMods" string="100% increased maximum Life"/>"#;
+    let mut doc = build(1, "1", "", "", config)?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let base = required_breakdown(&doc, &input, "Life")?;
+    set_skill(&mut doc, "LifeBuff", true)?;
+    let life = required_breakdown(&doc, &input, "Life")?;
+    assert_eq!(life.base_total, base.base_total);
+    assert_eq!(life.inc_total, base.inc_total);
+    assert!(life.inc_total >= 100.0);
+    assert_eq!(life.post_scaling_total, 40.0);
+    assert_eq!(life.final_value, base.final_value + 40.0);
+    assert!(life.entries.iter().any(|row| row.mod_name == "LifeTotal"
+        && row.mod_type == ModType::Base
+        && Some(row.value) == Some(40.0)
+        && !row.primary));
+    Ok(())
+}
+
+#[test]
+fn chaos_inoculation_overrides_life_breakdown() -> TestResult {
+    let tree = tree()?;
+    let data = data()?;
+    let config = r#"<Input name="customMods" string="100% increased maximum Life&#10;Maximum Life becomes 1, Immune to Chaos Damage"/>"#;
+    let doc = build(1, "1", "", "", config)?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    let life = required_breakdown(&doc, &input, "Life")?;
+    assert_eq!(life.final_value, 1.0);
+    assert_eq!(life.override_value, Some(1.0));
+    assert_eq!(life.base_total, 0.0);
+    assert_eq!(life.inc_total, 0.0);
+    assert_eq!(life.more_mult, 1.0);
+    assert_eq!(life.post_scaling_total, 0.0);
+    assert_eq!(life.entries.len(), 1);
+    let row = &life.entries[0];
+    assert_eq!(row.mod_name, "Life");
+    assert_eq!(row.mod_type, ModType::Override);
+    assert_eq!(row.value, 1.0);
+    assert_eq!(row.source, "Chaos Inoculation");
+    assert!(row.primary);
+    Ok(())
+}
+
+#[test]
 fn rating_separates_per_slot_bases_and_post_scaling_modifiers() -> TestResult {
     let tree = tree()?;
     let skill = global_mod_skill(

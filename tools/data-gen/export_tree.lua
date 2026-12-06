@@ -96,7 +96,7 @@ local function build_edges(nodes)
 		out_edges[id], in_edges[id] = {}, {}
 	end
 	local function link(from, to)
-		if from ~= to and out_edges[from] and out_edges[to] then
+		if from ~= to and nodes[from] and nodes[to] and not nodes[from].isProxy and not nodes[to].isProxy then
 			out_edges[from][to] = true
 			in_edges[to][from] = true
 		end
@@ -207,7 +207,7 @@ local function encode_node(id, node, out_ids, in_ids)
 		str(node_kind(node)),
 		opt_str(node.ascendancyName),
 		opt_num(node.classStartIndex),
-		opt_num(node.group),
+		opt_num(not node.isProxy and node.group or nil),
 		opt_num(node.orbit),
 		opt_num(node.orbitIndex),
 		array(sorted_set(out_ids), num),

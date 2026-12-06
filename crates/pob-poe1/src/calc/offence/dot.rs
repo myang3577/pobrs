@@ -124,9 +124,10 @@ pub(super) fn calc_impale(
     let impale_prob = (input.on_hit / 100.0 * (1.0 - cc) + input.on_crit / 100.0 * cc).min(1.0);
     let max_stacks = db.sum(ModType::Base, &["ImpaleStacksMax"], cfg)
         * (1.0 + db.sum(ModType::Base, &["ImpaleAdditionalDurationChance"], cfg) / 100.0);
-    let cfg_stacks = db.sum(ModType::Base, &["Multiplier:ImpaleStacks"], cfg);
-    let stacks = if cfg_stacks > 0.0 {
-        cfg_stacks.min(max_stacks)
+    let impale_stacks = &["Multiplier:ImpaleStacks"];
+    let stacks = if env.enemy_db.has_mod(ModType::Base, impale_stacks, cfg) {
+        let configured = env.enemy_db.sum(ModType::Base, impale_stacks, cfg);
+        configured.min(max_stacks)
     } else {
         max_stacks
     };

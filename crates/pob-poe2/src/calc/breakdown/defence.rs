@@ -10,11 +10,17 @@ use crate::calc::setup::Env;
 
 pub(in crate::calc) fn capture_pool(b: &mut StatBreakdown, env: &Env, key: &str, cfg: &EvalConfig) {
     let db = &env.db;
+    if key == "Life" && db.flag(&["ChaosInoculation"], cfg) {
+        b.set_override("Life", 1.0, "Chaos Inoculation");
+        return;
+    }
     b.add_scaled(db, &[key], cfg);
     b.add_query(db, ModType::Override, &[key], cfg);
-    for name in [format!("Extra{key}"), format!("{key}Total")] {
-        b.add_query(db, ModType::Base, &[&name], cfg);
-    }
+    b.add_query(db, ModType::Base, &[&format!("Extra{key}")], cfg);
+    let total_name = format!("{key}Total");
+    let total = &[total_name.as_str()];
+    b.add_entries(db, ModType::Base, total, cfg);
+    b.post_scaling_total = db.sum(ModType::Base, total, cfg);
     b.add_entries(
         db,
         ModType::Base,

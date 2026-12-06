@@ -6,7 +6,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use super::super::super::buffs::gems;
 
 /// Returns the enabled active skills of `group` in `main_active_skill` index order.
-pub(super) fn group_active_skills<'a>(
+pub(in crate::calc) fn group_active_skills<'a>(
     data: &'a GameDataBundle,
     group: &'a SkillGroup,
 ) -> Vec<(&'a GemSpec, &'a SkillDef)> {

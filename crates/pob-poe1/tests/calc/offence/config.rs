@@ -236,15 +236,14 @@ fn withered_stacks_increase_chaos_damage_taken_for_skills_that_wither() -> TestR
     );
     support.mod_val = json!(true);
     let bundle = with_skills(&[support])?;
-    let hit = |gem_name: &str, stacks: u32| -> Result<f64, Box<dyn std::error::Error>> {
+    let hit = |gem_name: &str, stacks: &str| -> Result<f64, Box<dyn std::error::Error>> {
         let custom =
             r#"<Input name="customMods" string="Adds 100 to 100 Chaos Damage to Attacks"/>"#;
-        let withered = format!(r#"<Input name="multiplierWitheredStackCount" number="{stacks}"/>"#);
         let config = [
             custom,
             r#"<Input name="enemyIsBoss" string="None"/>"#,
             r#"<Input name="enemyChaosResist" number="0"/>"#,
-            withered.as_str(),
+            stacks,
         ];
         let gear = [Gear {
             slot: "Weapon 1",
@@ -260,12 +259,16 @@ fn withered_stacks_increase_chaos_damage_taken_for_skills_that_wither() -> TestR
         };
         Ok(eval_bundle(&spec, &[START_NODE], &bundle, false)?.stat("AverageHit"))
     };
-    let plain = hit("WitherSupport", 0)?;
+    let ten_stacks = r#"<Input name="multiplierWitheredStackCount" number="10"/>"#;
+    let twenty_stacks = r#"<Input name="multiplierWitheredStackCount" number="20"/>"#;
+    let zero_with_placeholder = r#"<Input name="multiplierWitheredStackCount" number="0"/><Placeholder name="multiplierWitheredStackCount" number="10"/>"#;
+    let plain = hit("WitherSupport", "")?;
     // Each stack adds 6 percent increased chaos damage taken, up to 15 stacks.
-    let ten = hit("WitherSupport", 10)?;
-    let capped = hit("WitherSupport", 20)?;
+    let ten = hit("WitherSupport", ten_stacks)?;
+    let capped = hit("WitherSupport", twenty_stacks)?;
     assert!(ten > plain);
     assert_close((capped - plain) / (ten - plain), 1.5);
+    assert_close(hit("WitherSupport", zero_with_placeholder)?, ten);
     Ok(())
 }
 

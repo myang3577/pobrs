@@ -358,6 +358,21 @@ fn cluster_neighbors_keep_subgraph_links_and_drop_base_edges_at_child_sockets() 
 }
 
 #[test]
+fn cluster_layout_uses_group_membership_for_unpositioned_proxies() -> TestResult {
+    let mut tree = cluster_tree()?;
+    let doc = cluster_build(&[OUTER, MEDIUM_SOCKET, SMALL_SOCKET])?;
+    let expected = cluster_subgraphs(&doc, &tree);
+    assert!(expected.links.contains_key(&OUTER));
+    for node in &mut tree.nodes {
+        if node.name == "Position Proxy" {
+            node.group_id = None;
+        }
+    }
+    assert_eq!(cluster_subgraphs(&doc, &tree), expected);
+    Ok(())
+}
+
+#[test]
 fn oversized_cluster_has_no_layout_or_allocated_passive_stats() -> TestResult {
     let tree = cluster_tree()?;
     // A Large jewel in the first Medium socket would reuse the outer Large subgraph id.

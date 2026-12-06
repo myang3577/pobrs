@@ -83,6 +83,18 @@ impl Config {
             .or_else(|| self.placeholders.get(name).copied())
     }
 
+    /// Reads an upstream `count` input, where zero falls back to the placeholder.
+    pub(super) fn count(&self, name: &str) -> Option<f64> {
+        self.input_number(name)
+            .filter(|&value| value != 0.0)
+            .or_else(|| {
+                self.placeholders
+                    .get(name)
+                    .copied()
+                    .filter(|&value| value != 0.0)
+            })
+    }
+
     /// Returns a number that the user entered, ignoring placeholders.
     pub(super) fn input_number(&self, name: &str) -> Option<f64> {
         self.numbers
