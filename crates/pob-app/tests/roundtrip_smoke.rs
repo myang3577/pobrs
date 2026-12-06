@@ -1,0 +1,166 @@
+//! Integration tests verifying `export_build_share_code` -> `import_build` -> `evaluate_build`
+//! parity for both Path of Exile 1 and Path of Exile 2.
+
+use std::collections::BTreeMap;
+
+use pob_app::{AppError, AppState, GameBundle, evaluate_build};
+use pob_core::Game;
+use pob_data_gen::tree::PassiveTreeData;
+use serde_json::json;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn node_entry(
+    id: u32,
+    name: &str,
+    kind: &str,
+    edges: (&[u32], &[u32]),
+    stats: &[&str],
+) -> serde_json::Value {
+    json!({
+        "id": id,
+        "name": name,
+        "kind": kind,
+        "ascendancy_name": null,
+        "class_start_index": null,
+        "group_id": null,
+        "orbit": null,
+        "orbit_index": null,
+        "out_edges": edges.0,
+        "in_edges": edges.1,
+        "stats": stats,
+        "grant_passive_points": 0
+    })
+}
+
+fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let (version, class_name, ascendancy_name, bonus_stat) = match game {
+        Game::Poe1 => ("3_30", "Marauder", "Juggernaut", "+20 to Strength"),
+        Game::Poe2 => ("0_5", "Sorceress", "Stormweaver", "+20 to Intelligence"),
+    };
+    let tree_json = json!({
+        "game": game,
+        "tree_version": version,
+        "upstream_commit": "test",
+        "classes": [{
+            "id": 1,
+            "name": class_name,
+            "base_str": 20,
+            "base_dex": 14,
+            "base_int": 14,
+            "start_node": 1,
+            "ascendancies": [{ "id": ascendancy_name, "name": ascendancy_name }]
+        }],
+        "groups": [],
+        "nodes": [
+            node_entry(1, "Start", "normal", (&[2], &[]), &[]),
+            node_entry(2, "Notable Bonus", "notable", (&[], &[1]), &["+40 to maximum Life", bonus_stat]),
+        ]
+    });
+    let tree: PassiveTreeData = serde_json::from_value(tree_json)?;
+    Ok(GameBundle {
+        trees: BTreeMap::from([(version.to_owned(), tree.clone())]),
+        data: serde_json::from_value(json!({
+            "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
+        }))?,
+        constants: None,
+        game,
+        tree,
+    })
+}
+
+fn starter_xml(game: Game) -> &'static str {
+    match game {
+        Game::Poe1 => {
+            "<PathOfBuilding><Build level=\"80\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>"
+        }
+        Game::Poe2 => {
+            "<PathOfBuilding2><Build level=\"80\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>"
+        }
+    }
+}
+
+fn verify_game_roundtrip(game: Game) -> TestResult {
+    let bundle = minimal_bundle(game)?;
+    let (class_name, ascendancy_name, bandit) = match game {
+        Game::Poe1 => ("Marauder", "Juggernaut", Some("Oak".to_owned())),
+        Game::Poe2 => ("Sorceress", "Stormweaver", None),
+    };
+
+    let mut original = AppState::new();
+    original.load_bundle(bundle.clone());
+    original.import_build(starter_xml(game))?;
+    original.set_build_header(92, class_name, Some(ascendancy_name.to_owned()), bandit)?;
+    original.toggle_passive_node(2, 0)?;
+    original.add_skill_group(Some("Utility".to_owned()), Some("Gloves".to_owned()))?;
+    original.equip_custom_item(
+        "Ring 1",
+        "Rarity: RARE\nRoundtrip Band\nIron Ring\n+30 to maximum Life",
+    )?;
+    original.set_config_number("enemyLevel".to_owned(), 84.0)?;
+    original.update_notes("Codec round-trip notes".to_owned())?;
+
+    let original_doc = original
+        .active_build()
+        .ok_or("missing active build before export")?
+        .clone();
+    let original_eval = evaluate_build(&original_doc, &bundle)?;
+    let share_code = original.export_build_share_code()?;
+
+    let mut reimported = AppState::new();
+    reimported.load_bundle(bundle.clone());
+    let imported = reimported.import_build(&share_code)?;
+    let reimported_doc = reimported
+        .active_build()
+        .ok_or("missing active build after import")?;
+    let reimported_eval = evaluate_build(reimported_doc, &bundle)?;
+
+    assert_eq!(imported.summary.game, game);
+    assert!(
+        reimported_doc.meta.player_stats.contains_key("Life"),
+        "expected exported share code to include refreshed PlayerStat entries"
+    );
+    assert!(
+        reimported_doc
+            .specs
+            .first()
+            .and_then(|spec| spec.url.as_ref())
+            .is_some(),
+        "expected exported share code to include refreshed passive tree URL"
+    );
+    let mut normalized = reimported_doc.clone();
+    normalized.meta.player_stats.clear();
+    for spec in &mut normalized.specs {
+        spec.url = None;
+    }
+    assert_eq!(normalized, original_doc);
+    assert_eq!(reimported_eval.game, game);
+    assert_eq!(reimported_eval.stats, original_eval.stats);
+    assert!(
+        reimported_eval.stat("Life").is_some_and(|life| life > 0.0),
+        "expected positive calculated Life after round-trip"
+    );
+    Ok(())
+}
+
+#[test]
+fn share_code_roundtrip_preserves_document_and_evaluation_for_both_games() -> TestResult {
+    verify_game_roundtrip(Game::Poe1)?;
+    verify_game_roundtrip(Game::Poe2)?;
+    Ok(())
+}
+
+#[test]
+fn invalid_share_code_and_xml_return_clear_errors() {
+    let mut state = AppState::new();
+    assert!(matches!(
+        state.import_build("not-a-valid-share-code"),
+        Err(AppError::ShareCode(_))
+    ));
+    assert!(matches!(
+        state.import_build("<UnknownRoot/>"),
+        Err(AppError::BuildXml(_))
+    ));
+}

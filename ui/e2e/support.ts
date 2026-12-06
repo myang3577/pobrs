@@ -8,16 +8,65 @@ import { expect } from "@playwright/test";
 const SAMPLE_POE1_XML =
   '<PathOfBuilding><Build level="90" className="Marauder" ascendClassName="Juggernaut"/></PathOfBuilding>';
 
+const SAMPLE_POE2_XML =
+  '<PathOfBuilding2><Build level="90" className="Sorceress" ascendClassName="Stormweaver"/></PathOfBuilding2>';
+
+const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
+
+type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
+
+/** Opens a workspace tab and confirms it is selected. */
+async function openTab(page: Page, tab: WorkspaceTab): Promise<void> {
+  const tabButton = page.getByRole("tab", { name: tab });
+  await tabButton.click();
+  await expect(tabButton).toHaveAttribute("aria-selected", "true");
+}
+
+/** Switches the active game toggle in the header. */
+async function switchGame(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> {
+  const button = page.getByRole("button", { exact: true, name: game });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+}
+
+/** Loads mock game data for `game` from the Import tab. */
+async function loadGameData(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> {
+  let slug = "poe1";
+  if (game === "PoE 2") {
+    slug = "poe2";
+  }
+  await page.getByRole("textbox", { name: `${game} data directory` }).fill(`/mock/${slug}-data`);
+  await page.getByRole("button", { name: `Load ${game} data` }).click();
+  await expect(page.getByText("Game data: Loaded")).toBeVisible();
+}
+
+/** Imports build XML or a share code on the Import tab. */
+async function submitImportText(page: Page, input: string): Promise<void> {
+  await page.getByLabel("Build share code or XML").fill(input);
+  await page.getByRole("button", { exact: true, name: "Import" }).click();
+}
+
 /** Loads PoE 1 mock game data and imports a sample PoE 1 build. */
 async function openLoadedBuild(page: Page): Promise<void> {
   await page.goto("/");
-  await page.getByRole("textbox", { name: "PoE 1 data directory" }).fill("/mock/poe1-data");
-  await page.getByRole("button", { name: "Load PoE 1 data" }).click();
-  await expect(page.getByText("Game data: Loaded")).toBeVisible();
-
-  await page.getByLabel("Build share code or XML").fill(SAMPLE_POE1_XML);
-  await page.getByRole("button", { exact: true, name: "Import" }).click();
+  await loadGameData(page, "PoE 1");
+  await submitImportText(page, SAMPLE_POE1_XML);
   await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
+}
+
+/** Switches to PoE 2, loads PoE 2 mock game data, and imports a sample PoE 2 build. */
+async function openLoadedPoe2Build(page: Page): Promise<void> {
+  await page.goto("/");
+  await switchGame(page, "PoE 2");
+  await loadGameData(page, "PoE 2");
+  await submitImportText(page, SAMPLE_POE2_XML);
+  await expect(page.getByText("Sorceress / Stormweaver · Lv 90")).toBeVisible();
+}
+
+/** Boots a loaded PoE 1 build and navigates directly to `tab`. */
+async function openBuildOnTab(page: Page, tab: WorkspaceTab): Promise<void> {
+  await openLoadedBuild(page);
+  await openTab(page, tab);
 }
 
 /** Saves the active build under `name` through the Saved builds modal and closes it. */
@@ -28,6 +77,20 @@ async function saveBuildAs(page: Page, name: string): Promise<void> {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByText("(active)")).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
+}
+
+/** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
+async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
+  await openTab(page, "Config");
+  await page.getByLabel("Bandit quest").selectOption(bandit);
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+}
+
+/** Equips custom item text into `slot` via the Items tab form. */
+async function equipCustomItem(page: Page, slot: string, rawText: string): Promise<void> {
+  await page.getByLabel("Item slot").selectOption(slot);
+  await page.getByLabel("Custom item text").fill(rawText);
+  await page.getByRole("button", { exact: true, name: "Equip" }).click();
 }
 
 /** Checks that a Canvas 2D element has non-zero size and at least one painted pixel. */
@@ -65,9 +128,89 @@ async function clickCenteredNode(canvas: Locator, name: string): Promise<void> {
   await canvas.click({ position });
 }
 
+/** Searches for a tree node, focuses the first match, and clicks it on the canvas. */
+async function searchAndClickTreeNode(
+  page: Page,
+  query: string,
+  tooltipName: string,
+): Promise<void> {
+  const canvas = page.getByLabel("Passive tree");
+  await expect(canvas).toBeVisible();
+  await page.getByPlaceholder("Search nodes by name or stat...").fill(query);
+  await page.getByRole("button", { name: "Next" }).click();
+  await clickCenteredNode(canvas, tooltipName);
+}
+
+/** `text` with its regex metacharacters escaped, so names match literally. */
+function escapeRegExp(text: string): string {
+  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
+}
+
+/** Confirms discarding unsaved changes via New Build and asserts the blank Lv 1 build loads. */
+async function discardToNewBuild(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "New Build" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByText("Marauder · Lv 1")).toBeVisible();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+}
+
+async function renameActiveSet(page: Page, label: string, renameTo: string): Promise<void> {
+  await page.getByRole("button", { name: `Rename ${label}` }).click();
+  await page.getByLabel(`New title for ${label}`).fill(renameTo);
+  await page.getByRole("button", { exact: true, name: "Save" }).click();
+}
+
+async function createNewSet(page: Page, label: string, sets: Locator): Promise<void> {
+  await page.getByRole("button", { name: `New ${label}` }).click();
+  await expect(sets.locator("option")).toHaveCount(3);
+  await expect(sets).toHaveValue("3");
+}
+
+/** Exercises Create -> Rename -> Delete set CRUD for a set selector (`label`). */
+async function exerciseSetCrud(page: Page, label: string, renameTo: string): Promise<void> {
+  const sets = page.getByRole("combobox", { name: new RegExp(`^${escapeRegExp(label)}`, "u") });
+  const options = sets.locator("option");
+  await expect(options).toHaveCount(2);
+  await createNewSet(page, label, sets);
+
+  await renameActiveSet(page, label, renameTo);
+  await expect(options.last()).toHaveText(renameTo);
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+
+  await page.getByRole("button", { name: `Delete ${label}` }).click();
+  await expect(options).toHaveCount(2);
+  await expect(sets).not.toContainText(renameTo);
+}
+
+/** Returns the sidebar stat row containing `label`. */
+function sidebarStatRow(page: Page, label: string): Locator {
+  const sidebar = page.getByRole("complementary", { name: "Build stats" });
+  return sidebar.locator(".stat-row", { hasText: label }).first();
+}
+
 /** Reads non-null text content of a locator. */
 async function readText(locator: Locator): Promise<string> {
   return (await locator.textContent()) ?? "";
 }
 
-export { clickCenteredNode, isCanvasPainted, openLoadedBuild, readText, saveBuildAs };
+export {
+  SAMPLE_POE2_XML,
+  WORKSPACE_TABS,
+  discardToNewBuild,
+  equipCustomItem,
+  escapeRegExp,
+  exerciseSetCrud,
+  isCanvasPainted,
+  loadGameData,
+  makeDirtyViaBandit,
+  openBuildOnTab,
+  openLoadedBuild,
+  openLoadedPoe2Build,
+  openTab,
+  readText,
+  saveBuildAs,
+  searchAndClickTreeNode,
+  sidebarStatRow,
+  submitImportText,
+  switchGame,
+};

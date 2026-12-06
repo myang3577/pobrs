@@ -1,0 +1,137 @@
+// E2E tests use Playwright's test/expect API with mutable page handles.
+/* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
+
+// Playwright page fixtures are mutable browser handles.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import {
+  discardToNewBuild,
+  equipCustomItem,
+  openLoadedBuild,
+  openTab,
+  sidebarStatRow,
+  submitImportText,
+} from "./support";
+import { expect, test } from "@playwright/test";
+
+const MIN_SHARE_CODE_LENGTH = 20;
+
+test("opens Export modal with share code, collapsible XML, and copy buttons", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openLoadedBuild(page);
+
+  await page.getByRole("button", { name: "Export" }).click();
+  const dialog = page.getByRole("dialog", { name: "Export build" });
+  await expect(dialog).toBeVisible();
+
+  const shareCode = await dialog.getByLabel("Share code", { exact: true }).inputValue();
+  expect(shareCode.length).toBeGreaterThan(MIN_SHARE_CODE_LENGTH);
+
+  await dialog.getByRole("button", { name: "Copy share code" }).click();
+  await expect(dialog.getByRole("button", { name: /Copied|Copy share code/u })).toBeVisible();
+
+  await dialog.getByText("Build XML").click();
+  const xml = await dialog.getByRole("textbox", { name: "Build XML" }).inputValue();
+  expect(xml).toContain("<PathOfBuilding>");
+  await dialog.getByRole("button", { name: "Copy build XML" }).click();
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("round-trips edited build state through share code export and re-import", async ({ page }) => {
+  await openLoadedBuild(page);
+
+  // Edit header, config, items, skills, and notes before exporting.
+  const level = page.getByLabel("Character level");
+  await level.fill("96");
+  await level.press("Enter");
+  await page.getByLabel("Bandit").selectOption("Oak");
+
+  await openTab(page, "Items");
+  await equipCustomItem(
+    page,
+    "Amulet",
+    "Rarity: RARE\nRoundtrip Charm\nJade Amulet\n+50 to maximum Life",
+  );
+
+  await openTab(page, "Skills");
+  await page.getByLabel("New group label").fill("Roundtrip Aura");
+  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+
+  await openTab(page, "Notes");
+  await page.getByLabel("Build notes").fill("Persisted round-trip notes");
+  await page.getByRole("button", { name: "Save notes" }).click();
+
+  await openTab(page, "Import");
+  await page.getByRole("button", { name: "Generate Share Code" }).click();
+  const shareCode = await page
+    .getByRole("textbox", { exact: true, name: "Share code" })
+    .inputValue();
+
+  // Replace with a blank build, then re-import the exported share code.
+  await discardToNewBuild(page);
+
+  await submitImportText(page, shareCode);
+  await expect(page.getByText("Marauder / Juggernaut · Lv 96")).toBeVisible();
+  await expect(sidebarStatRow(page, "Life")).toContainText("4,372");
+
+  await openTab(page, "Config");
+  await expect(page.getByLabel("Bandit quest")).toHaveValue("Oak");
+
+  await openTab(page, "Skills");
+  await expect(page.getByLabel("Enable skill group Roundtrip Aura")).toBeVisible();
+
+  await openTab(page, "Items");
+  await expect(
+    page.getByRole("button", { name: "Amulet: Roundtrip Charm — Jade Amulet" }),
+  ).toBeVisible();
+
+  await openTab(page, "Notes");
+  await expect(page.getByLabel("Build notes")).toHaveValue("Persisted round-trip notes");
+});
+
+test("shows clear error banners on invalid share code and malformed XML", async ({ page }) => {
+  await openLoadedBuild(page);
+  await openTab(page, "Import");
+
+  await submitImportText(page, "short");
+  await expect(page.getByRole("alert")).toContainText("not build XML or a share code");
+
+  await submitImportText(page, "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=");
+  await expect(page.getByRole("alert")).toContainText("invalid share code");
+
+  await submitImportText(page, "<UnknownRoot/>");
+  await expect(page.getByRole("alert")).toContainText("invalid build XML");
+
+  // Active build remains intact after failed imports.
+  await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
+});
+
+test("edits Notes, saves them, persists across tabs, and supports Undo/Redo", async ({ page }) => {
+  await openLoadedBuild(page);
+  await openTab(page, "Notes");
+
+  const notes = page.getByLabel("Build notes");
+  const saveButton = page.getByRole("button", { name: "Save notes" });
+  const originalNotes = await notes.inputValue();
+  await expect(saveButton).toBeDisabled();
+
+  await notes.fill("Bossing checklist:\n- Swap to Ruby Flask\n- Enable Vaal Grace");
+  await expect(saveButton).toBeEnabled();
+  await saveButton.click();
+  await expect(saveButton).toBeDisabled();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+
+  await openTab(page, "Config");
+  await openTab(page, "Notes");
+  await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask\n- Enable Vaal Grace");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(notes).toHaveValue(originalNotes);
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask\n- Enable Vaal Grace");
+});

@@ -66,17 +66,14 @@ function mainSkillMultiplier(build: BuildView): number {
   return 0.7 + 0.3 * enabledGems;
 }
 
+const BANDIT_BONUS: Readonly<Record<string, { life: number; resist: number; speed: number }>> = {
+  Alira: { life: 0, resist: 15, speed: 0 },
+  Kraityn: { life: 0, resist: 0, speed: 0.08 },
+  Oak: { life: 40, resist: 0, speed: 0 },
+};
+
 function banditBonuses(bandit: string | null): { life: number; resist: number; speed: number } {
-  if (bandit === "Oak") {
-    return { life: 40, resist: 0, speed: 0 };
-  }
-  if (bandit === "Alira") {
-    return { life: 0, resist: 15, speed: 0 };
-  }
-  if (bandit === "Kraityn") {
-    return { life: 0, resist: 0, speed: 0.08 };
-  }
-  return { life: 0, resist: 0, speed: 0 };
+  return BANDIT_BONUS[bandit ?? ""] ?? { life: 0, resist: 0, speed: 0 };
 }
 
 function computeCounts(
@@ -98,6 +95,16 @@ function updatedStrings(build: BuildView): Readonly<Record<string, string>> {
   return { ...build.strings, MainSkillName: resolved };
 }
 
+function spiritStatsOf(game: BuildView["game"], baseStats: StatMap, spirit: number): StatMap {
+  if (game !== "poe2") {
+    return {};
+  }
+  return {
+    Spirit: (baseStats["Spirit"] ?? 0) + spirit,
+    SpiritUnreserved: (baseStats["SpiritUnreserved"] ?? 0) + spirit,
+  };
+}
+
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
 function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
   const build = syncJewelSockets(source, tree);
@@ -115,13 +122,13 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
     mods.life +
     bandit.life;
   const fullDpsSkills = mockFullDpsSkills(build, dps);
-
   return {
     ...build,
     allocation_counts: counts,
     full_dps_skills: fullDpsSkills,
     stats: {
       ...build.stats,
+      ...spiritStatsOf(build.game, baseStats, mods.spirit),
       Armour: (baseStats["Armour"] ?? 0) + mods.armour,
       ColdResist: (baseStats["ColdResist"] ?? 0) + bandit.resist + mods.coldResist,
       CombinedDPS: dps + (build.stats["TotalDotDPS"] ?? 0),

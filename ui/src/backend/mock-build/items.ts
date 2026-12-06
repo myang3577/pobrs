@@ -16,7 +16,7 @@ import {
   syncJewelItems,
   updateItemById,
 } from "./item-pool";
-import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
+import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { createItemControlMockCommands } from "./item-control-edits";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
 import { mockRankUniquesForSlot } from "./base-items";
@@ -212,15 +212,45 @@ function customModLines(build: BuildView): readonly string[] {
   return [build.config.find((input) => input.name === "customMods")?.value ?? ""];
 }
 
+function linesForRuneLine(rawLine: string, runeSlot: string): readonly string[] {
+  const trimmed = rawLine.trim();
+  if (!trimmed.startsWith("Rune:")) {
+    return [];
+  }
+  const name = trimmed.slice("Rune:".length).trim();
+  const entry = mockRunes("poe2").find((rune) => rune.name === name);
+  const slotEntry = entry?.slots.find((item) => item.slot === runeSlot) ?? entry?.slots[ZERO];
+  return slotEntry?.lines ?? [];
+}
+
+function runeModLines(game: Game, slot: string, raw: string): string[] {
+  if (game !== "poe2") {
+    return [];
+  }
+  let runeSlot = "armour";
+  if (slot.startsWith("Weapon ")) {
+    runeSlot = "weapon";
+  }
+  return raw.split("\n").flatMap((line) => linesForRuneLine(line, runeSlot));
+}
+
 function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   const custom = customModLines(build);
   const masteryLines = masteryModLines(build, tree);
-  const activeItemRaw = build.items
-    .filter((item) => isSlotActiveForCalc(build, item.slot, item.active))
-    .map((item) => item.raw);
-  return [...activeItemRaw, ...socketedJewelTexts(build), ...custom, ...masteryLines].flatMap(
-    (text) => text.split("\n"),
+  const activeItems = build.items.filter((item) =>
+    isSlotActiveForCalc(build, item.slot, item.active),
   );
+  const activeItemRaw = activeItems.map((item) => item.raw);
+  const activeRuneLines = activeItems.flatMap((item) =>
+    runeModLines(build.game, item.slot, item.raw),
+  );
+  return [
+    ...activeItemRaw,
+    ...activeRuneLines,
+    ...socketedJewelTexts(build),
+    ...custom,
+    ...masteryLines,
+  ].flatMap((text) => text.split("\n"));
 }
 
 function parseModAmount(line: string, pattern: RegExp): number {
@@ -252,6 +282,7 @@ interface ExtraModBonuses {
   readonly fireResist: number;
   readonly life: number;
   readonly lightningResist: number;
+  readonly spirit: number;
   readonly str: number;
 }
 
@@ -277,6 +308,7 @@ function extraModBonuses(build: BuildView, tree?: TreeGraphView): ExtraModBonuse
       new RegExp(`^\\+${VALUE_OR_RANGE}%\\s+to Lightning Resistance`, "u"),
       tree,
     ),
+    spirit: sumModStat(build, new RegExp(`^\\+${VALUE_OR_RANGE}\\s+to Spirit`, "u"), tree),
     str: sumModStat(build, new RegExp(`^\\+${VALUE_OR_RANGE}\\s+to Strength`, "u"), tree),
   };
 }
