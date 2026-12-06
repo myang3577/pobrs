@@ -74,15 +74,15 @@ fn disabled_group_has_no_effect() -> TestResult {
 
 #[test]
 fn aura_skills_other_than_the_named_one_are_disabled() -> TestResult {
-    let run_line = |line: &'static str| {
-        let node = Node(2, "Sublime", "notable", Vec::leak(vec![line]));
+    let run_line = |lines: &'static [&'static str]| {
+        let node = Node(2, "Sublime", "notable", lines);
         run(&aura_spec(DETERMINATION, &[2]), &[START_NODE, node])
     };
     // A disabled aura neither grants its buff nor reserves mana (`CalcActiveSkill.lua:541`).
-    let disabled = run_line("Aura Skills other than Purity of Fire are Disabled")?;
+    let disabled = run_line(&["Aura Skills other than Purity of Fire are Disabled"])?;
     assert_eq!(disabled.stat("Armour"), 0.0);
     assert_eq!(disabled.stat("ManaUnreserved"), 47.0);
-    let enabled = run_line("Aura Skills other than Determination are Disabled")?;
+    let enabled = run_line(&["Aura Skills other than Determination are Disabled"])?;
     assert_eq!(enabled.stat("Armour"), 100.0);
     Ok(())
 }

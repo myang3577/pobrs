@@ -13,6 +13,7 @@ use super::gems::buff_effect::{
     skill_cfg, warcry_scale,
 };
 use super::gems::guardian::Guardian;
+use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
@@ -49,6 +50,7 @@ struct BuffPass {
     aura_cannot_affect_self: bool,
     active_mine_count: f64,
     totem_auras: TotemAuras,
+    minion_buffs: MinionBuffs,
 }
 
 impl BuffPass {
@@ -71,6 +73,7 @@ impl BuffPass {
             aura_cannot_affect_self: false,
             active_mine_count: 0.0,
             totem_auras: TotemAuras::new(env),
+            minion_buffs: MinionBuffs::new(env),
         }
     }
 
@@ -182,6 +185,8 @@ impl BuffPass {
             self.debuffs.add(buff_name, m, meta, skill_db, cfg);
             return;
         }
+        self.minion_buffs
+            .add((player_db, skill_db), cfg, (&m, meta, buff_name), &source);
         if Self::blocked_for_player(meta, &m, &source, player_db, skill_db, cfg) {
             return;
         }
@@ -274,6 +279,20 @@ fn apply_global_skill_effects(
     }
 }
 
+/// True when `DisableSkill` disables the skill (`CalcActiveSkill.lua:540-544`). Curses that an
+/// item grants stay enabled under `ForceEnableCurseApplication`.
+fn skill_disabled(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    from_item: bool,
+    types: &BTreeSet<String>,
+) -> bool {
+    let curse_application = from_item
+        && types.contains("AppliesCurse")
+        && db.flag(&["ForceEnableCurseApplication"], &EvalConfig::default());
+    db.flag(&["DisableSkill"], cfg) && !(db.flag(&["EnableSkill"], cfg) || curse_application)
+}
+
 /// Buff modifiers and reservation of one active skill.
 fn skill_effects(
     env: &Env<'_>,
@@ -287,8 +306,7 @@ fn skill_effects(
     let cfg = skill_cfg(active, &effective_types, slot);
     let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
     // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
-    if setup.skill_db.flag(&["DisableSkill"], &cfg) && !setup.skill_db.flag(&["EnableSkill"], &cfg)
-    {
+    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &effective_types) {
         return [Reserved::default(); 2];
     }
     if let Some(mines) = setup.active_mine_count {
@@ -376,9 +394,13 @@ pub(in crate::calc) fn apply(
     let mut pass = BuffPass::new(env);
     let active_heralds: BTreeSet<&str> = groups
         .iter()
-        .flat_map(|g| g.actives.iter().map(|a| (a, &g.supports)))
-        .filter(|(a, supports)| gems::link_supports(supports, a.skill).1.contains("Herald"))
-        .map(|(a, _)| a.skill.name.as_str())
+        .flat_map(|g| g.actives.iter().map(move |a| (a, g)))
+        .filter_map(|(a, group)| {
+            let types = gems::link_supports(&group.supports, a.skill).1;
+            let cfg = skill_cfg(a, &types, group.slot.as_deref());
+            (types.contains("Herald") && !skill_disabled(&env.db, &cfg, group.from_source, &types))
+                .then_some(a.skill.name.as_str())
+        })
         .collect();
     if !active_heralds.is_empty() {
         env.db.state.set_condition("AffectedByHerald", true);
@@ -450,6 +472,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     curses::apply(env, pass.curses, out);
     pass.debuffs.apply(env);
     pass.totem_auras.apply(&mut env.db);
+    pass.minion_buffs.commit(env);
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
     // (`CalcPerform.lua:3445`).
     let buff_count = pass

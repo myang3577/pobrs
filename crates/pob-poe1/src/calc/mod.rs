@@ -10,7 +10,7 @@
 mod buffs;
 mod cluster;
 mod config;
-mod constants;
+pub(crate) mod constants;
 mod defence;
 mod enemy;
 mod error;

@@ -153,8 +153,8 @@ pub(super) fn calc_impale(
             + armour_dr)
             .clamp(0.0, cap)
     };
-    let impale_mult =
-        1.0 + hit_mod * (1.0 - resist / 100.0) * impale_prob * env.enemy.damage_taken_mult;
+    let taken = mitigation::impale_damage_taken(env);
+    let impale_mult = 1.0 + hit_mod * (1.0 - resist / 100.0) * impale_prob * taken;
     let dps = input.stored_hit_avg * (impale_mult - 1.0) * input.hit_chance / 100.0 * input.speed;
     out.set("ImpaleStacksMax", max_stacks);
     out.set("ImpaleStacks", stacks);

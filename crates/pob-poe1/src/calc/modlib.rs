@@ -2,9 +2,16 @@
 
 use std::collections::BTreeMap;
 
+use crate::mod_parser::wrap_aura_mod;
+
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, SkillNameTag, StoreState,
 };
+
+/// Wraps `inner` in a `MinionModifier` list entry for the player's minions.
+pub(super) fn minion_modifier(inner: Mod, source: &str) -> Mod {
+    wrap_aura_mod(inner, "MinionModifier", false, Vec::new()).with_source(source)
+}
 
 /// `calcLib.mod`: `(1 + INC / 100) * MORE`.
 pub(super) fn modifier(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
@@ -135,7 +142,20 @@ pub(super) fn hit_chance(evasion: f64, accuracy: f64) -> f64 {
 /// Adds the `ExtraSkillMod` entries that match the skill to its own modifier store
 /// (`CalcActiveSkill.lua` "Add extra modifiers from other sources").
 pub(super) fn add_extra_skill_mods(skill_db: &mut ModDB<'_>, cfg: &EvalConfig) {
-    let extra: Vec<Mod> = skill_db
+    // Upstream moves `Global` effects to a buff list that only minions read
+    // (`CalcActiveSkill.lua:840-880`, `CalcPerform.lua:1237-1239`).
+    for m in extra_skill_mods(skill_db, cfg) {
+        if !m.tags.iter().any(
+            |tag| matches!(tag, ModTag::GlobalEffect { effect_type, .. } if effect_type == "Global"),
+        ) {
+            skill_db.add_mod(m);
+        }
+    }
+}
+
+/// The modifiers of the `ExtraSkillMod` lists that apply to a skill (`extraSkillModList`).
+pub(super) fn extra_skill_mods(skill_db: &dyn ModStore, cfg: &EvalConfig) -> Vec<Mod> {
+    skill_db
         .list(&["ExtraSkillMod"], cfg)
         .iter()
         .filter_map(|value| match value {
@@ -145,10 +165,7 @@ pub(super) fn add_extra_skill_mods(skill_db: &mut ModDB<'_>, cfg: &EvalConfig) {
             },
             _ => None,
         })
-        .collect();
-    for m in extra {
-        skill_db.add_mod(m);
-    }
+        .collect()
 }
 
 /// `ExtraSkillMod` that gives `Aspect of the Spider` its web stacks (`ConfigOptions.lua`).

@@ -286,7 +286,7 @@ fn apply_name(parts: &mut Parts, line: &mut String) -> Option<()> {
     Some(())
 }
 
-pub(super) fn wrap_aura_mod(
+pub(crate) fn wrap_aura_mod(
     inner: Mod,
     name: &str,
     only_allies: bool,

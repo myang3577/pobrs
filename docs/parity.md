@@ -76,21 +76,14 @@ the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity
 | `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched)          |
 | `poe2-synthetic`     |     16 | 100.0% (10,581 exact, 350 in tolerance, 0 mismatched)          |
 | `poe2` (real builds) |     20 | 99.6% (15,016 exact, 424 in tolerance, 55 mismatched)          |
-| `poe1` (real builds) |     19 | 94.7% (99.96% over the 18 builds that have a non-empty golden) |
+| `poe1` (real builds) |     19 | 94.7% (100.0% over the 18 builds that have a non-empty golden) |
 
 One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
-not a calculation gap. The 99.96% value excludes that build. PoE 1 has 12,736 exact keys, 331 keys
-in tolerance, 5 mismatched keys, and 0 unimplemented keys; all 18 non-empty real PoE 1 builds
-reach 99.4% or more, and 16 reach 100.0% (0 mismatched, 0 unimplemented). PoE 2 has 15,016 exact
-keys, 424 keys in tolerance, 55 mismatched keys, and 3 unimplemented keys; all 20 real PoE 2 builds
-reach 95.5% or more, and 16 reach 100.0% (0 mismatched, 0 unimplemented).
-
-`pobbin_GlAR21JdjdSZ` keeps 4 mismatched keys: `MirageDPS` is 1.9% higher than upstream, and
-`CombinedDPS`, `CullingDPS`, and `FullDPS` include it. The `pobrs` copy deals 31% less damage at
-60% less attack speed (`0.69 * round(2.23 * 0.40, 2) / 2.23 = 0.2754` of `TotalDPS`, against
-`0.2702` upstream). The cause of the difference is not known.
-Upstream calculates the copied skill in a separate `calcs.perform` run (`CalcMirages.lua:39-56`),
-which is the likely source.
+not a calculation gap. The 100.0% value excludes that build. PoE 1 has 12,740 exact keys, 332 keys
+in tolerance, 0 mismatched keys, and 0 unimplemented keys; all 18 non-empty real PoE 1 builds
+reach 100.0% (0 mismatched, 0 unimplemented). PoE 2 has 15,016 exact keys, 424 keys in tolerance,
+55 mismatched keys, and 3 unimplemented keys; all 20 real PoE 2 builds reach 95.5% or more, and 16
+reach 100.0% (0 mismatched, 0 unimplemented).
 
 ## Benchmark
 

@@ -13,6 +13,7 @@ mod name_tables;
 mod names;
 mod normalize;
 mod pipeline;
+pub(crate) use pipeline::wrap_aura_mod;
 mod real_mods;
 mod scan;
 pub(crate) mod spec;

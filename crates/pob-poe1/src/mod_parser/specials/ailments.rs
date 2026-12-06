@@ -288,6 +288,21 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
         "#% chance to inflict an additional poison on the same target when you inflict poison",
         |c| vec![Mod::number("AdditionalPoisonChance", ModType::Base, num(c))],
     ),
+    (
+        "minions have #% chance to deal double damage while they are on full life",
+        |c| {
+            let inner = Mod::number("DoubleDamageChance", ModType::Base, num(c))
+                .with_tag(ModTag::condition("FullLife"));
+            vec![wrap_aura_mod(inner, "MinionModifier", false, Vec::new())]
+        },
+    ),
+    (
+        "minions have a #% chance to impale on hit with attacks",
+        |c| {
+            let inner = Mod::number("ImpaleChance", ModType::Base, num(c));
+            vec![wrap_aura_mod(inner, "MinionModifier", false, Vec::new())]
+        },
+    ),
     ("attacks with this weapon deal double damage", |_| {
         weapon_double_damage(false)
     }),

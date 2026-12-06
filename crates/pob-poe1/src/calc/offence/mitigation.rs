@@ -212,3 +212,16 @@ pub(super) fn multiplier(
     };
     (1.0 - effective / 100.0) * env.enemy.damage_taken_mult * damage_taken(env, cfg, kind)
 }
+
+/// Enemy damage taken multiplier of impales: the hit damage taken modifiers
+/// (`CalcOffence.lua:5670-5673`).
+pub(super) fn impale_damage_taken(env: &Env<'_>) -> f64 {
+    let names = ["DamageTaken", "PhysicalDamageTaken", "ReflectedDamageTaken"];
+    let cfg = EvalConfig {
+        flags: ModFlags::HIT,
+        ..EvalConfig::default()
+    };
+    (1.0 + env.enemy_db.sum(ModType::Inc, &names, &cfg) / 100.0)
+        * env.enemy_db.more(&names, &cfg)
+        * env.enemy.damage_taken_mult
+}

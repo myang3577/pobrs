@@ -50,7 +50,7 @@ pub(super) fn merge_mods(table: &mut BTreeMap<String, Vec<Mod>>, key: String, mo
     }
 }
 
-fn decode_aura_entry(val: &ModValue) -> Option<(Mod, bool, bool)> {
+pub(in crate::calc) fn decode_aura_entry(val: &ModValue) -> Option<(Mod, bool, bool)> {
     let ModValue::ListEntry(map) = val else {
         return None;
     };

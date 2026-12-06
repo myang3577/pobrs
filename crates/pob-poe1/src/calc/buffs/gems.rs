@@ -11,6 +11,7 @@ pub(in crate::calc) mod ally_life;
 pub(in crate::calc) mod ally_pools;
 pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
+pub(in crate::calc) mod minion_buffs;
 mod properties;
 
 pub(in crate::calc) use properties::{gem_level, quality_bonus, support_gem_bonus};
