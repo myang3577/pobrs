@@ -5,6 +5,7 @@
 
 import type { Game, ItemView } from "../../backend/types";
 import type { JSX } from "react";
+import { SlotIcon } from "../../assets/ui-art/SlotIcon";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
 
 interface ItemListProps {
@@ -46,7 +47,10 @@ function ItemList({
                 onSelect(item.slot);
               }}
             >
-              <strong>{item.slot}</strong>
+              <span className="item-select-header">
+                <SlotIcon slot={item.slot} item={item} />
+                <strong>{item.slot}</strong>
+              </span>
               <span className="muted">{item.title}</span>
             </button>
             {isToggleable && (

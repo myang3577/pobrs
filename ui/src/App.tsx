@@ -4,26 +4,30 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
-import type { BuildView, Game, IpcClient } from "./backend/types";
 import { TABS, Workspace } from "./Workspace";
 import { useCallback, useMemo, useState } from "react";
+import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
 import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
+import type { Workbench } from "./state/use-workbench";
 import { createIpcClient } from "./backend/ipc";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useWorkbench } from "./state/use-workbench";
 
+type AppGame = NonNullable<Workbench["status"]>["active_game"];
+type AppClient = ReturnType<typeof createIpcClient>;
+
 interface AppProps {
   /** Backend client. Defaults to the Tauri backend, or the in-memory mock outside Tauri. */
-  readonly client?: IpcClient;
+  readonly client?: AppClient;
 }
 
 /** The build of the active game. `undefined` when the imported build is of the other game. */
-function buildOfGame(build: BuildView | undefined, game: Game): BuildView | undefined {
+function buildOfGame(build: Workbench["build"], game: AppGame): Workbench["build"] {
   if (build?.game === game) {
     return build;
   }
@@ -70,6 +74,26 @@ function useWorkspaceTab(): {
   return { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab };
 }
 
+function renderTabBar(activeTab: Tab, onSelect: (next: Tab) => void): JSX.Element {
+  return (
+    <div role="tablist" aria-label="Workspace tabs" className="tabs">
+      {TABS.map((name) => (
+        <button
+          key={name}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === name}
+          onClick={() => {
+            onSelect(name);
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Root desktop workbench for PoE 1 and PoE 2. */
 function App({ client }: AppProps): JSX.Element {
   const backend = useMemo(() => client ?? createIpcClient(), [client]);
@@ -82,94 +106,82 @@ function App({ client }: AppProps): JSX.Element {
     useWorkspaceTab();
 
   return (
-    <div className="app-shell">
-      <Header
-        status={workbench.status}
-        isMock={backend.isMock}
-        build={build}
-        edits={workbench.edits}
-        savedBuilds={workbench.savedBuilds}
-        comparison={comparison}
-        onSwitchGame={(next) => {
-          void workbench.handleSwitchGame(next);
-        }}
-        onOpenImport={() => {
-          setTab("Import");
-        }}
-        onNewBuild={() => {
-          guard.request(() => {
-            void workbench.handleNewBuild(game);
-          });
-        }}
-        onGuardedLoad={(name) => {
-          guard.request(() => {
-            void workbench.savedBuilds.loadWithBanner(name);
-          });
-        }}
-      />
-      <div className="app-body">
-        <Sidebar
-          game={game}
+    <AssetManifestProvider game={game} manifest={workbench.assetManifest}>
+      <div className="app-shell">
+        <Header
+          status={workbench.status}
+          isMock={backend.isMock}
           build={build}
-          baseline={comparison.baseline?.stats}
-          toggles={workbench.edits}
-          onInspectStat={inspectStat}
-          inspectedStat={sidebarStat}
+          edits={workbench.edits}
+          savedBuilds={workbench.savedBuilds}
+          comparison={comparison}
+          onSwitchGame={(next) => {
+            void workbench.handleSwitchGame(next);
+          }}
+          onOpenImport={() => {
+            setTab("Import");
+          }}
+          onNewBuild={() => {
+            guard.request(() => {
+              void workbench.handleNewBuild(game);
+            });
+          }}
+          onGuardedLoad={(name) => {
+            guard.request(() => {
+              void workbench.savedBuilds.loadWithBanner(name);
+            });
+          }}
         />
-        <main className="workspace">
-          <div role="tablist" aria-label="Workspace tabs" className="tabs">
-            {TABS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                aria-selected={tab === name}
-                onClick={() => {
-                  setTab(name);
-                }}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          {tab !== "Import" && workbench.error !== "" && (
-            <p role="alert" className="banner error">
-              {workbench.error}
-            </p>
-          )}
-          <Workspace
-            tab={tab}
+        <div className="app-body">
+          <Sidebar
+            game={game}
             build={build}
             baseline={comparison.baseline?.stats}
-            workbench={workbench}
-            calcsStat={calcsStat}
-            calcsTargetReset={calcsTargetReset}
-            onCalcsStatChange={selectCalcsStat}
-            onImport={(input) => {
-              guard.request(() => {
-                void workbench.handleImport(input);
-              });
+            toggles={workbench.edits}
+            onInspectStat={inspectStat}
+            inspectedStat={sidebarStat}
+          />
+          <main className="workspace">
+            {renderTabBar(tab, setTab)}
+            {tab !== "Import" && workbench.error !== "" && (
+              <p role="alert" className="banner error">
+                {workbench.error}
+              </p>
+            )}
+            <Workspace
+              tab={tab}
+              build={build}
+              baseline={comparison.baseline?.stats}
+              workbench={workbench}
+              calcsStat={calcsStat}
+              calcsTargetReset={calcsTargetReset}
+              onCalcsStatChange={selectCalcsStat}
+              onImport={(input) => {
+                guard.request(() => {
+                  void workbench.handleImport(input);
+                });
+              }}
+              onImportFile={(path) => {
+                guard.request(() => {
+                  void workbench.handleImportFile(path);
+                });
+              }}
+            />
+          </main>
+        </div>
+        {guard.pending !== undefined && (
+          <DiscardChangesModal
+            activeBuildName={workbench.build?.active_build_name ?? null}
+            onConfirm={() => {
+              guard.confirm();
             }}
-            onImportFile={(path) => {
-              guard.request(() => {
-                void workbench.handleImportFile(path);
-              });
+            onCancel={() => {
+              guard.cancel();
             }}
           />
-        </main>
+        )}
       </div>
-      {guard.pending !== undefined && (
-        <DiscardChangesModal
-          activeBuildName={workbench.build?.active_build_name ?? null}
-          onConfirm={() => {
-            guard.confirm();
-          }}
-          onCancel={() => {
-            guard.cancel();
-          }}
-        />
-      )}
-    </div>
+    </AssetManifestProvider>
   );
 }
 

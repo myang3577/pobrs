@@ -38,17 +38,6 @@ interface CompletedAnointRank {
   readonly error: string;
 }
 
-function formatRecipeLabel(recipe: readonly string[]): string {
-  return recipe
-    .map((raw) =>
-      raw
-        .replace(/Oil$/u, "")
-        .replace(/^Distilled\s*/u, "")
-        .trim(),
-    )
-    .join(" • ");
-}
-
 function formatDeltaText(entry: AnointRankEntry): {
   readonly direction: "negative" | "neutral" | "positive";
   readonly text: string;
@@ -148,11 +137,5 @@ function useAnointRanking(
   return resolveRankState({ active, pending, stat }, completed);
 }
 
-export {
-  ANOINT_RANK_STATS,
-  MAX_ANOINT_RESULTS,
-  formatDeltaText,
-  formatRecipeLabel,
-  useAnointRanking,
-};
+export { ANOINT_RANK_STATS, MAX_ANOINT_RESULTS, formatDeltaText, useAnointRanking };
 export type { AnointRankState, RankAnointsFn };

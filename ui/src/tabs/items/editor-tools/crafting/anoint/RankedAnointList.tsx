@@ -3,9 +3,10 @@
 
 // Props carry readonly ranking entry lists.
 
-import { MAX_ANOINT_RESULTS, formatDeltaText, formatRecipeLabel } from "./use-anoint-ranking";
+import { MAX_ANOINT_RESULTS, formatDeltaText } from "./use-anoint-ranking";
 import type { AnointRankEntry } from "../../../../../backend/types";
 import type { JSX } from "react";
+import { OilRecipeChips } from "../../../../../assets/ui-art/OilRecipeChips";
 
 interface RankedAnointListProps {
   readonly entries: readonly AnointRankEntry[];
@@ -41,7 +42,7 @@ function RankedAnointList({ entries, disabled, onSelect }: RankedAnointListProps
               </span>
               {entry.recipe.length > 0 && (
                 <span className="anoint-recipe" aria-label="Anoint recipe">
-                  {formatRecipeLabel(entry.recipe)}
+                  <OilRecipeChips recipe={entry.recipe} />
                 </span>
               )}
               {entry.stats.length > 0 && (

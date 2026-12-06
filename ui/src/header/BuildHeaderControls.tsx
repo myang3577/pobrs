@@ -12,6 +12,7 @@
 import { POE1_BANDITS, ascendanciesForClass, classesForGame } from "./game-metadata";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { BuildView } from "../backend/types";
+import { ClassPortrait } from "../assets/ui-art/ClassPortrait";
 import { ConfigNumberInput } from "../tabs/config/ConfigNumberInput";
 import { HeaderSelect } from "./HeaderSelect";
 import type { JSX } from "react";
@@ -96,6 +97,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
 
   return (
     <div className="header-editors" role="group" aria-label="Build header controls">
+      <ClassPortrait ascendClassName={build.ascend_class_name} className={currentClass} />
       <div className="header-field">
         <span className="muted">Lv</span>
         <ConfigNumberInput

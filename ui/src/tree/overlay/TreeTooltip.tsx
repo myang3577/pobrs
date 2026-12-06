@@ -7,6 +7,8 @@ import type { Hover } from "../use-tree-pointer";
 import type { JSX } from "react";
 import type { NodeDiffPreview } from "../../backend/types";
 import type { NodePowerDetail } from "./PowerDetails";
+import { OilRecipeChips } from "../../assets/ui-art/OilRecipeChips";
+import { PassiveTooltipHeader } from "../../assets/ui-art/PassiveTooltipHeader";
 import { PowerDetails } from "./PowerDetails";
 import type { Size } from "../tree-geometry";
 import { StatDeltaList } from "../../stats/StatDeltaList";
@@ -44,6 +46,43 @@ function actionLabel(allocated: boolean): string {
   return "Unallocate";
 }
 
+function renderRecipeSection(recipe: readonly string[] | undefined): JSX.Element | undefined {
+  if (recipe === undefined || recipe.length === 0) {
+    return undefined;
+  }
+  return (
+    <div className="tree-tooltip-recipe" aria-label="Anoint recipe">
+      <OilRecipeChips recipe={recipe} />
+    </div>
+  );
+}
+
+function renderMasterySection(stats: readonly string[] | undefined): JSX.Element | undefined {
+  if (stats === undefined || stats.length === 0) {
+    return undefined;
+  }
+  return (
+    <div className="tree-diff">
+      <div className="muted">Active mastery:</div>
+      {stats.map((line) => (
+        <div key={line}>{line}</div>
+      ))}
+    </div>
+  );
+}
+
+function renderPreviewSection(preview: NodeDiffPreview | undefined): JSX.Element | undefined {
+  if (preview === undefined || preview.deltas.length === 0) {
+    return undefined;
+  }
+  return (
+    <div className="tree-diff">
+      <div className="muted">{actionLabel(preview.allocated)}:</div>
+      <StatDeltaList deltas={preview.deltas} />
+    </div>
+  );
+}
+
 /** Name, stat lines, path length, and debounced allocation stat diff of the hovered node. */
 function TreeTooltip({
   hover,
@@ -72,34 +111,25 @@ function TreeTooltip({
   }, [hover.node.id, pathLength, preview, anointed, timeless, power]);
 
   const pos = clampTooltipPosition(hover.point, tipSize, containerSize);
+  const allocatedMastery = masteryEffectStats !== undefined && masteryEffectStats.length > 0;
 
   return (
     <div ref={tipRef} className="tree-tooltip" role="tooltip" style={pos}>
-      <strong>{hover.node.name}</strong>
-      <span className="muted"> {hover.node.kind}</span>
-      {hover.node.stats.map((line) => (
-        <div key={line}>{line}</div>
-      ))}
-      {anointed !== undefined && (
-        <div className="tree-annotation-source">Granted by: {anointed.source}</div>
-      )}
-      {timeless !== undefined && <TimelessDetails change={timeless} />}
-      {masteryEffectStats !== undefined && masteryEffectStats.length > 0 && (
-        <div className="tree-diff">
-          <div className="muted">Active mastery:</div>
-          {masteryEffectStats.map((line) => (
-            <div key={line}>{line}</div>
-          ))}
-        </div>
-      )}
-      {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
-      {power !== undefined && <PowerDetails power={power} />}
-      {preview !== undefined && preview.deltas.length > 0 && (
-        <div className="tree-diff">
-          <div className="muted">{actionLabel(preview.allocated)}:</div>
-          <StatDeltaList deltas={preview.deltas} />
-        </div>
-      )}
+      <PassiveTooltipHeader node={hover.node} allocatedMastery={allocatedMastery} />
+      <div className="tree-tooltip-body">
+        {hover.node.stats.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+        {renderRecipeSection(hover.node.recipe)}
+        {anointed !== undefined && (
+          <div className="tree-annotation-source">Granted by: {anointed.source}</div>
+        )}
+        {timeless !== undefined && <TimelessDetails change={timeless} />}
+        {renderMasterySection(masteryEffectStats)}
+        {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
+        {power !== undefined && <PowerDetails power={power} />}
+        {renderPreviewSection(preview)}
+      </div>
     </div>
   );
 }

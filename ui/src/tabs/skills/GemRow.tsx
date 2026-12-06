@@ -4,8 +4,11 @@
 import type { Game, GemView, UpdateGemInput } from "../../backend/types";
 import { ConfigNumberInput } from "../config/ConfigNumberInput";
 import { GemCalcFields } from "./controls/GemCalcFields";
+import { GemHoverPreview } from "../../assets/ui-art/GemHoverPreview";
+import { GemIcon } from "../../assets/ui-art/GemIcon";
 import type { JSX } from "react";
 import { statusBadge } from "../../shared/status-badge";
+import { useState } from "react";
 
 const GEM_LEVEL_MIN = 1;
 const GEM_LEVEL_MAX = 40;
@@ -41,6 +44,7 @@ function GemRow({
   onSetGemSkillPart,
   onRemoveGem,
 }: GemRowProps): JSX.Element {
+  const [hovered, setHovered] = useState(false);
   const level = gem.level ?? GEM_LEVEL_MIN;
   const quality = gem.quality ?? GEM_QUALITY_MIN;
   const base = { gemIndex, groupIndex };
@@ -54,7 +58,14 @@ function GemRow({
           onChange={() => {
             void onToggleGem(groupIndex, gemIndex);
           }}
+          onFocus={() => {
+            setHovered(true);
+          }}
+          onBlur={() => {
+            setHovered(false);
+          }}
         />{" "}
+        <GemIcon nameSpec={gem.name_spec} />
         <span>{gem.name_spec}</span>
       </label>{" "}
       <span className="gem-fields">
@@ -98,6 +109,7 @@ function GemRow({
       >
         Remove
       </button>
+      {hovered && <GemHoverPreview nameSpec={gem.name_spec} />}
     </li>
   );
 }

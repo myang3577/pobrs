@@ -5,7 +5,7 @@
 
 import type { AnointOption } from "./tree-notables";
 import type { JSX } from "react";
-import { formatRecipeLabel } from "./use-anoint-ranking";
+import { OilRecipeChips } from "../../../../../assets/ui-art/OilRecipeChips";
 
 const EMPTY_LENGTH = 0;
 
@@ -33,7 +33,7 @@ function ManualAnointList({ matches, disabled, onSelect }: ManualAnointListProps
             {node.recipe !== undefined && node.recipe.length > EMPTY_LENGTH && (
               <span className="anoint-recipe" aria-label="Anoint recipe">
                 {" "}
-                {formatRecipeLabel(node.recipe)}
+                <OilRecipeChips recipe={node.recipe} />
               </span>
             )}
             {node.stats.length > EMPTY_LENGTH && (
