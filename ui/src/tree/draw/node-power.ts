@@ -5,7 +5,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
-import type { NodePowerEntry, NodePowerResult, TreeNodeView } from "../../backend/types";
+import type {
+  NodePowerEntry,
+  NodePowerResult,
+  TreeNodeKind,
+  TreeNodeView,
+} from "../../backend/types";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 
 type Rgb = readonly [number, number, number];
@@ -93,6 +98,8 @@ function powerColors(
 }
 
 interface PowerDrawState {
+  /** Ring radii by node kind, in tree units. `NODE_RADIUS` when absent; larger for sprites. */
+  readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
   /** The ring color of each candidate node. */
@@ -111,7 +118,8 @@ function drawPowerRing(
   const { node, color } = ring;
   const center = project(state.view, node);
   const radius =
-    Math.max(MIN_DRAW_RADIUS, NODE_RADIUS[node.kind] * state.view.scale) + POWER_RING_GAP;
+    Math.max(MIN_DRAW_RADIUS, (state.nodeRadii ?? NODE_RADIUS)[node.kind] * state.view.scale) +
+    POWER_RING_GAP;
   if (!isOffscreen(center, radius, state.size)) {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -147,7 +155,7 @@ function focusRing(
   const center = project(state.view, node);
   const radius = Math.max(
     MIN_FOCUS_RING_RADIUS,
-    NODE_RADIUS[node.kind] * state.view.scale + FOCUS_RING_GAP,
+    (state.nodeRadii ?? NODE_RADIUS)[node.kind] * state.view.scale + FOCUS_RING_GAP,
   );
   if (isOffscreen(center, radius, state.size)) {
     return undefined;

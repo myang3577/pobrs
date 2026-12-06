@@ -1,0 +1,202 @@
+// Canvas helpers take the context, the art, and the geometry.
+/* oxlint-disable eslint/max-params */
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { Game, GameAssetManifest, SpriteRect } from "../../backend/types";
+import type { Point, Size, ViewTransform } from "../../tree/tree-geometry";
+import { project } from "../../tree/tree-geometry";
+
+/** The asset manifest of the active game and the loaded images of its sheets. */
+interface TreeSprites {
+  readonly game: Game;
+  readonly manifest: GameAssetManifest;
+  /** The loaded image at a path under `assets/{game}/`. Undefined while it loads or failed. */
+  readonly image: (path: string) => HTMLImageElement | undefined;
+}
+
+/** A sprite that is ready to draw. */
+interface Art {
+  readonly image: HTMLImageElement;
+  readonly rect: SpriteRect;
+}
+
+/** A sprite to draw: its manifest category and key. `radius` overrides its size, in tree units. */
+interface SpriteRef {
+  readonly category: string;
+  readonly key: string;
+  readonly radius?: number | undefined;
+}
+
+/**
+ * Tree units per sprite pixel. Upstream `PoE` 1 draws the `-3` sheets at `1.33` times their pixel
+ * size around the center, so 2.66 across. Upstream `PoE` 2 draws full-size art twice its size.
+ */
+const ART_SCALE: Readonly<Record<Game, number>> = { poe1: 2.66, poe2: 2 };
+
+const TAU = Math.PI * 2;
+
+/** Below this scale the nodes are a few pixels wide, so the tree draws plain dots. */
+const SPRITE_MIN_SCALE = 0.055;
+
+function rectOf(sprites: TreeSprites, ref: SpriteRef): SpriteRect | undefined {
+  return sprites.manifest.tree_sprites[ref.category]?.[ref.key];
+}
+
+/** The sprite, when the manifest has it and its sheet has loaded. */
+function spriteArt(sprites: TreeSprites, ref: SpriteRef | undefined): Art | undefined {
+  if (ref === undefined) {
+    return undefined;
+  }
+  const rect = rectOf(sprites, ref);
+  if (rect === undefined) {
+    return undefined;
+  }
+  const image = sprites.image(rect.sheet);
+  if (image === undefined) {
+    return undefined;
+  }
+  return { image, rect };
+}
+
+/** The standalone `ui_icons` image, when the manifest has it and it has loaded. */
+function uiImage(sprites: TreeSprites, key: string): HTMLImageElement | undefined {
+  const path = sprites.manifest.ui_icons[key];
+  if (path === undefined) {
+    return undefined;
+  }
+  return sprites.image(path);
+}
+
+/** The size of the art in tree units, before any downscale of its sheet. */
+function artSize(game: Game, rect: SpriteRect, radius?: number): Size {
+  if (radius !== undefined) {
+    return { height: radius * 2, width: radius * 2 };
+  }
+  return {
+    height: (rect.orig_h ?? rect.h) * ART_SCALE[game],
+    width: (rect.orig_w ?? rect.w) * ART_SCALE[game],
+  };
+}
+
+/** Draws the art centered on `center`, `size` in pixels. */
+function drawArt(ctx: CanvasRenderingContext2D, art: Art, center: Point, size: Size): void {
+  const { rect } = art;
+  ctx.drawImage(
+    art.image,
+    rect.x,
+    rect.y,
+    rect.w,
+    rect.h,
+    center.x - size.width / 2,
+    center.y - size.height / 2,
+    size.width,
+    size.height,
+  );
+}
+
+/** Draws the art clipped to the circle of `radius` pixels, as a round skill icon. */
+function drawArtInCircle(
+  ctx: CanvasRenderingContext2D,
+  art: Art,
+  center: Point,
+  radius: number,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius, 0, TAU);
+  ctx.clip();
+  drawArt(ctx, art, center, { height: radius * 2, width: radius * 2 });
+  ctx.restore();
+}
+
+/**
+ * Draws half-image art, as upstream `PassiveTreeView.lua`: the art above `center`, then the art
+ * flipped vertically below it. `size` is the size of one half, in pixels.
+ */
+function drawHalfArt(ctx: CanvasRenderingContext2D, art: Art, center: Point, size: Size): void {
+  const { rect } = art;
+  const left = center.x - size.width / 2;
+  ctx.drawImage(
+    art.image,
+    rect.x,
+    rect.y,
+    rect.w,
+    rect.h,
+    left,
+    center.y - size.height,
+    size.width,
+    size.height,
+  );
+  ctx.save();
+  ctx.translate(0, center.y);
+  ctx.scale(1, -1);
+  ctx.drawImage(
+    art.image,
+    rect.x,
+    rect.y,
+    rect.w,
+    rect.h,
+    left,
+    -size.height,
+    size.width,
+    size.height,
+  );
+  ctx.restore();
+}
+
+/** Whether a box of `size` pixels centered on `center` misses the canvas. */
+function isBoxOffscreen(center: Point, size: Size, canvas: Size): boolean {
+  const halfWidth = size.width / 2;
+  const halfHeight = size.height / 2;
+  return (
+    center.x + halfWidth < 0 ||
+    center.y + halfHeight < 0 ||
+    center.x - halfWidth > canvas.width ||
+    center.y - halfHeight > canvas.height
+  );
+}
+
+function scaleSize(size: Size, scale: number): Size {
+  return { height: size.height * scale, width: size.width * scale };
+}
+
+/** The canvas that art draws on: its view transform and size. */
+interface Canvas {
+  readonly view: ViewTransform;
+  readonly size: Size;
+}
+
+/** Draws the art centered on the tree point `at`, `worldSize` in tree units, unless offscreen. */
+function drawArtAt(
+  ctx: CanvasRenderingContext2D,
+  art: Art,
+  at: Point,
+  worldSize: Size,
+  canvas: Canvas,
+): void {
+  const center = project(canvas.view, at);
+  const size = scaleSize(worldSize, canvas.view.scale);
+  if (!isBoxOffscreen(center, size, canvas.size)) {
+    drawArt(ctx, art, center, size);
+  }
+}
+
+export {
+  SPRITE_MIN_SCALE,
+  drawArtAt,
+  TAU,
+  artSize,
+  drawArt,
+  drawArtInCircle,
+  drawHalfArt,
+  isBoxOffscreen,
+  scaleSize,
+  spriteArt,
+  uiImage,
+};
+export type { Art, Canvas, SpriteRef, TreeSprites };

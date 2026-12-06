@@ -9,7 +9,7 @@ import type {
   PassiveTreeAnnotations,
   TimelessNodeAnnotation,
 } from "../../backend/tree-annotations";
-import type { Game, TreeNodeView } from "../../backend/types";
+import type { Game, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 
@@ -70,6 +70,8 @@ function allocatedByItemColor(game: Game): string {
 }
 
 interface AnnotationDrawState {
+  /** Ring radii by node kind, in tree units. `NODE_RADIUS` when absent; larger for sprites. */
+  readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
   readonly game: Game;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly hoverId: number | undefined;
@@ -90,7 +92,8 @@ function haloOf(state: AnnotationDrawState, nodeId: number, gap: number): Halo |
     return undefined;
   }
   const center = project(state.view, node);
-  const radius = Math.max(MIN_DRAW_RADIUS, NODE_RADIUS[node.kind] * state.view.scale) + gap;
+  const radius =
+    Math.max(MIN_DRAW_RADIUS, (state.nodeRadii ?? NODE_RADIUS)[node.kind] * state.view.scale) + gap;
   if (isOffscreen(center, radius, state.size)) {
     return undefined;
   }

@@ -4,14 +4,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, TreeGraphView } from "../backend/types";
+import type { Game, GameAssetManifest, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
-import { useEffect, useMemo } from "react";
+import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
 import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
+import { TreeArtContext } from "../assets/tree-sprites/tree-art";
+import type { TreeSprites } from "../assets/tree-sprites/sprite-art";
 import { drawTree } from "./draw/tree-draw";
+import { spriteSheets } from "../assets/sprite-sheets";
 
 interface TreeDrawing {
   readonly tree: TreeGraphView;
@@ -40,6 +43,24 @@ interface TreeDrawing {
   readonly size: Size;
 }
 
+/**
+ * The sprites of the game, and a version that changes when a sheet finishes loading, so the tree
+ * redraws with the new art.
+ */
+function useTreeSprites(
+  game: Game,
+  manifest: GameAssetManifest | undefined,
+): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
+  const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
+  const sprites = useMemo((): TreeSprites | undefined => {
+    if (manifest?.game !== game) {
+      return undefined;
+    }
+    return { game, image: (path) => spriteSheets.get(game, path), manifest };
+  }, [game, manifest]);
+  return { sheetVersion, sprites };
+}
+
 /** Redraws the canvas when the tree, view, hover, or search result changes. */
 function useTreeDrawing(
   canvasRef: RefObject<HTMLCanvasElement | null>,
@@ -57,6 +78,8 @@ function useTreeDrawing(
     focusedId,
     specCompare,
   } = drawing;
+  const { manifest, socketJewels } = useContext(TreeArtContext);
+  const { sprites, sheetVersion } = useTreeSprites(game, manifest);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const pathSet = useMemo(() => new Set(path), [path]);
@@ -92,7 +115,9 @@ function useTreeDrawing(
       power,
       refund: refundSet,
       size,
+      socketJewels,
       specCompare,
+      sprites,
       view,
       weaponSets,
     });
@@ -117,6 +142,10 @@ function useTreeDrawing(
     weaponSets,
     view,
     size,
+    // A loaded sheet changes the version, so the tree redraws with its art.
+    sheetVersion,
+    socketJewels,
+    sprites,
   ]);
 }
 
