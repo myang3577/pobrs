@@ -1,4 +1,4 @@
-import type { TreeGraphView, TreeNodeView } from "../../../../backend/types";
+import type { TreeGraphView, TreeNodeView } from "../../../../../backend/types";
 
 interface AnointOption {
   readonly id: number;

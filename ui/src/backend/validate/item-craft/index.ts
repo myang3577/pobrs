@@ -8,7 +8,7 @@ import type {
   UniqueRankEntry,
   UniqueRankingResult,
   VariantOption,
-} from "../types";
+} from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -19,7 +19,7 @@ import {
   expectString,
   invalidResponse,
   parseStringArray,
-} from "./primitives";
+} from "../primitives";
 
 const ITEM_RANK_STATS: ReadonlySet<string> = new Set<ItemRankStat>([
   "combined_dps",

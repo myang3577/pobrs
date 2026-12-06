@@ -105,6 +105,9 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       loaded={isGameLoaded(workbench)}
       tree={workbench.tree}
       edits={workbench.edits}
+      availableItemAffixes={workbench.availableItemAffixes}
+      clusterJewelCatalog={workbench.clusterJewelCatalog}
+      clusterJewelAffixes={workbench.clusterJewelAffixes}
       listBaseItems={workbench.listBaseItems}
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}

@@ -1,0 +1,168 @@
+// Props carry readonly pool item lists and delete callbacks.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import {
+  collectOccupiedSlots,
+  collectSocketedIds,
+  inferPoolPreviewSlot,
+  isItemInUse,
+  matchesPoolFilter,
+  poolSlotsForGame,
+} from "./pool-slot";
+import type { PreviewEquipFn } from "./use-item-diff-preview";
+import { useItemDiffPreview } from "./use-item-diff-preview";
+import { useState } from "react";
+
+type PoolFilterKind = "all" | "jewels" | "unequipped";
+
+const INITIAL_REVISION = 0;
+
+interface PoolActions {
+  readonly confirmDeleteId: number | undefined;
+  readonly editingItem: BuildItemView | undefined;
+  readonly hoveredItem: BuildItemView | undefined;
+  readonly handleCancelDelete: () => void;
+  readonly handleCloseEditor: () => void;
+  readonly handleConfirmDelete: (itemId: number) => void;
+  readonly handleEdit: (itemId: number) => void;
+  readonly handleHover: (item: BuildItemView) => void;
+  readonly handleHoverEnd: () => void;
+  readonly handleRequestDelete: (item: BuildItemView) => void;
+}
+
+function resolveIfPresent(
+  allItems: readonly BuildItemView[],
+  id: number | undefined,
+): number | undefined {
+  if (id === undefined || !allItems.some((item) => item.id === id)) {
+    return undefined;
+  }
+  return id;
+}
+
+interface PoolSelectionState {
+  readonly confirmDeleteId: number | undefined;
+  readonly editingId: number | undefined;
+  readonly hoveredId: number | undefined;
+  readonly items: readonly BuildItemView[];
+}
+
+function pruneSelection(
+  prev: PoolSelectionState,
+  allItems: readonly BuildItemView[],
+): PoolSelectionState {
+  return {
+    confirmDeleteId: resolveIfPresent(allItems, prev.confirmDeleteId),
+    editingId: resolveIfPresent(allItems, prev.editingId),
+    hoveredId: resolveIfPresent(allItems, prev.hoveredId),
+    items: allItems,
+  };
+}
+
+function usePoolActions(
+  allItems: readonly BuildItemView[],
+  socketedIds: ReadonlySet<number>,
+  onDeleteItem: (itemId: number) => Promise<boolean>,
+): PoolActions {
+  const [state, setState] = useState<PoolSelectionState>({
+    confirmDeleteId: undefined,
+    editingId: undefined,
+    hoveredId: undefined,
+    items: allItems,
+  });
+  if (state.items !== allItems) {
+    setState(pruneSelection(state, allItems));
+  }
+
+  function performDelete(itemId: number): void {
+    let nextEdit = state.editingId;
+    if (nextEdit === itemId) {
+      nextEdit = undefined;
+    }
+    setState({ ...state, confirmDeleteId: undefined, editingId: nextEdit });
+    void onDeleteItem(itemId);
+  }
+
+  function handleRequestDelete(item: BuildItemView): void {
+    if (isItemInUse(item, socketedIds)) {
+      setState({ ...state, confirmDeleteId: item.id });
+      return;
+    }
+    performDelete(item.id);
+  }
+
+  return {
+    confirmDeleteId: state.confirmDeleteId,
+    editingItem: allItems.find((item) => item.id === state.editingId),
+    handleCancelDelete: () => {
+      setState({ ...state, confirmDeleteId: undefined });
+    },
+    handleCloseEditor: () => {
+      setState({ ...state, editingId: undefined });
+    },
+    handleConfirmDelete: performDelete,
+    handleEdit: (editingId) => {
+      setState({ ...state, editingId });
+    },
+    handleHover: (item) => {
+      setState({ ...state, hoveredId: item.id });
+    },
+    handleHoverEnd: () => {
+      setState({ ...state, hoveredId: undefined });
+    },
+    handleRequestDelete,
+    hoveredItem: allItems.find((item) => item.id === state.hoveredId),
+  };
+}
+
+function previewHandlerWhenEditable(
+  canEdit: boolean,
+  onPreviewEquip: PreviewEquipFn | undefined,
+): PreviewEquipFn | undefined {
+  if (!canEdit) {
+    return undefined;
+  }
+  return onPreviewEquip;
+}
+
+interface PoolViewInput {
+  readonly allItems: readonly BuildItemView[];
+  readonly buildRevision?: number | undefined;
+  readonly canEdit: boolean;
+  readonly game: Game;
+  readonly jewelSockets: readonly TreeJewelSocketView[];
+  readonly onDeleteItem: (itemId: number) => Promise<boolean>;
+  readonly onPreviewEquip?: PreviewEquipFn | undefined;
+}
+
+/** Derives filtered pool items, selection actions, and hover stat-diff previews for `ItemPool`. */
+function usePoolView(
+  props: PoolViewInput,
+  filter: PoolFilterKind,
+): {
+  readonly actions: PoolActions;
+  readonly hoverDiff: ReturnType<typeof useItemDiffPreview>;
+  readonly slots: readonly string[];
+  readonly socketedIds: ReadonlySet<number>;
+  readonly visible: readonly BuildItemView[];
+} {
+  const { allItems, canEdit, game, jewelSockets, onDeleteItem, onPreviewEquip } = props;
+  const slots = poolSlotsForGame(game);
+  const socketedIds = collectSocketedIds(jewelSockets);
+  const visible = allItems.filter((item) => matchesPoolFilter(item, filter, socketedIds));
+  const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
+  const hoverDiff = useItemDiffPreview(previewHandlerWhenEditable(canEdit, onPreviewEquip), {
+    rawText: actions.hoveredItem?.raw,
+    revision: props.buildRevision ?? INITIAL_REVISION,
+    slot: inferPoolPreviewSlot(actions.hoveredItem, {
+      game,
+      occupiedSlots: collectOccupiedSlots(allItems),
+      slots,
+    }),
+  });
+  return { actions, hoverDiff, slots, socketedIds, visible };
+}
+
+export { usePoolView };
+export type { PoolFilter } from "./pool-slot";

@@ -9,7 +9,7 @@
 
 import type { BaseItemOption, Game, UniqueItemOption } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
-import { BaseItemPicker } from "./BaseItemPicker";
+import { BaseItemPicker } from "./base-picker/BaseItemPicker";
 import { ItemDiffBadges } from "./pool/ItemDiffBadges";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import type { RankUniquesFn } from "./uniques/use-unique-ranking";

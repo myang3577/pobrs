@@ -1885,3 +1885,82 @@ button.danger {
 .compare-removed {
   color: #f97316;
 }
+
+.affix-picker-body,
+.cluster-crafter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.affix-pool-summary {
+  font-size: 0.85rem;
+}
+
+.affix-slot-counter {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.affix-filter-bar {
+  align-items: center;
+}
+
+.affix-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.affix-group-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.affix-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.affix-group-label {
+  font-weight: 600;
+}
+
+.affix-group-tags {
+  font-size: 0.75rem;
+}
+
+.affix-on-item {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.affix-group-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.affix-group-controls select {
+  flex: 1;
+  min-width: 0;
+}
+
+.cluster-preview-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.25rem;
+}

@@ -2,7 +2,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
+  ApplyAffixRequest,
   BuildView,
+  ClusterJewelCraftSpec,
   IpcClient,
   ItemCraftPatch,
   ItemDiffPreview,
@@ -10,9 +12,12 @@ import type {
 } from "../backend/types";
 
 type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
+type EditWithErrorFn = (action: () => Promise<BuildView>) => Promise<string | undefined>;
 
 interface ItemEdits {
   readonly handleAddItem: (rawText: string) => Promise<boolean>;
+  readonly handleApplyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
+  readonly handleCraftClusterJewel: (spec: ClusterJewelCraftSpec) => Promise<string | undefined>;
   readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
   readonly handleDuplicatePoolItem: (itemId: number) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
@@ -43,9 +48,17 @@ interface ItemEdits {
 }
 
 /** Item equip, pool, preview, variant, roll, rune, and crafting edit handlers. */
-function createItemEdits(client: IpcClient, edit: EditFn): ItemEdits {
+function createItemEdits(
+  client: IpcClient,
+  edit: EditFn,
+  editWithError: EditWithErrorFn,
+): ItemEdits {
   return {
     handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
+    handleApplyItemAffix: async (itemId, request) =>
+      edit(async () => client.applyItemAffix(itemId, request)),
+    handleCraftClusterJewel: async (spec) =>
+      editWithError(async () => client.craftClusterJewel(spec)),
     handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
     handleDuplicatePoolItem: async (itemId) => edit(async () => client.duplicatePoolItem(itemId)),
     handleEquipCustomItem: async (slot, rawText) =>

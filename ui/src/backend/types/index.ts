@@ -1,7 +1,23 @@
 // The types of the IPC contract, shared by the client and its mock.
 /* oxlint-disable eslint/max-lines */
 
-import type { AnointRankResult, RankAnointsInput } from "./tree";
+import type {
+  AffixQuery,
+  ApplyAffixRequest,
+  ClusterJewelAffixPool,
+  ClusterJewelCatalog,
+  ClusterJewelCraftSpec,
+  ItemAffixPool,
+} from "./affixes";
+import type {
+  AllocMode,
+  AnointRankResult,
+  ClusterGraphView,
+  NodePowerResult,
+  PowerStat,
+  RankAnointsInput,
+  TreeGraphView,
+} from "./tree";
 import type {
   BaseItemOption,
   BuildItemView,
@@ -267,61 +283,6 @@ interface BuildImportSummary {
   readonly warnings: readonly string[];
 }
 
-type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
-
-/** A mastery effect offered by a mastery passive node. */
-interface MasteryEffectView {
-  readonly id: number;
-  readonly stats: readonly string[];
-}
-
-interface TreeNodeView {
-  readonly id: number;
-  readonly name: string;
-  readonly x: number;
-  readonly y: number;
-  readonly kind: TreeNodeKind;
-  /** Whether the node belongs to an ascendancy. */
-  readonly ascendancy: boolean;
-  /** Name of the ascendancy of the node. Null for nodes of the main tree. */
-  readonly ascendancy_name: string | null;
-  readonly stats: readonly string[];
-  readonly mastery_effects: readonly MasteryEffectView[];
-  /** Oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or instilling. */
-  readonly recipe?: readonly string[] | undefined;
-}
-
-/**
- * An edge that draws as an arc of the orbit circle around the group centre, as in upstream, and
- * not as a straight line. `from` is the lower node id of the edge.
- */
-interface TreeArcView {
-  readonly from: number;
-  readonly to: number;
-  readonly x: number;
-  readonly y: number;
-  readonly radius: number;
-}
-
-/** Passive tree allocation mode: `0` = main tree, `1` = weapon set 1, `2` = weapon set 2. */
-// oxlint-disable-next-line eslint/no-magic-numbers
-type AllocMode = 0 | 1 | 2;
-
-/** Positioned cluster jewel subgraph nodes and straight edges for the active `PoE` 1 build. */
-interface ClusterGraphView {
-  readonly nodes: readonly TreeNodeView[];
-  readonly edges: readonly (readonly [number, number])[];
-}
-
-/** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
-interface TreeGraphView {
-  readonly version: string;
-  readonly nodes: readonly TreeNodeView[];
-  readonly edges: readonly (readonly [number, number])[];
-  /** The edges that draw as orbit arcs. Absent when no edge does. */
-  readonly arcs?: readonly TreeArcView[];
-}
-
 /** Stat delta for one headline stat when previewing a passive node toggle. */
 interface StatDelta {
   readonly stat: string;
@@ -336,27 +297,6 @@ interface NodeDiffPreview {
   readonly allocated: boolean;
   readonly deltas: readonly StatDelta[];
   readonly removed_nodes: readonly number[];
-}
-
-/** Stat that the passive tree power heatmap compares. */
-type PowerStat = "dps" | "combined_dps" | "full_dps" | "life" | "es" | "ehp";
-
-/** Stat change of allocating one candidate node and the path to it. */
-interface NodePowerEntry {
-  readonly node_id: number;
-  /** Finite change of the stat when the complete path is allocated. */
-  readonly delta: number;
-  /** Passive points that the path needs, including the candidate. */
-  readonly points: number;
-}
-
-/** Power of every reachable notable and keystone. Nodes without a finite delta are absent. */
-interface NodePowerResult {
-  readonly stat: PowerStat;
-  /** Finite stat of the build before any allocation, or `0` when it is missing. */
-  readonly baseline_value: number;
-  readonly entries: readonly NodePowerEntry[];
-  readonly max_abs_delta: number;
 }
 
 /** Non-mutating stat preview for equipping an item into a slot. */
@@ -521,6 +461,16 @@ interface IpcClient {
   setItemModRange: (itemId: number, lineId: number, value: number) => Promise<BuildView>;
   /** Applies a structured crafting patch to an equipped or pool item by ID. */
   updateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<BuildView>;
+  /** Lists rollable and bench-craftable affix groups and occupancy counts for an item. */
+  availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
+  /** Applies a structured affix tier from the game data pool to an item in one undo step. */
+  applyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<BuildView>;
+  /** Returns the `PoE` 1 cluster jewel sizes, node ranges, and enchantment skills catalog. */
+  clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
+  /** Returns rollable notables and small-passive prefix/suffix groups for a cluster jewel skill. */
+  clusterJewelAffixes: (baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>;
+  /** Crafts a `PoE` 1 cluster jewel into the item pool and optionally sockets it into the tree. */
+  craftClusterJewel: (spec: ClusterJewelCraftSpec) => Promise<BuildView>;
   /** Equips an existing pool item into `slot` of the active item set. */
   equipPoolItem: (itemId: number, slot: string) => Promise<BuildView>;
   /** Duplicates an item in the build as a new unequipped pool item. */
@@ -570,7 +520,6 @@ interface IpcClient {
 
 export type {
   AddGemInput,
-  AllocMode,
   AllocationCounts,
   AppStatus,
   BreakdownEntry,
@@ -578,7 +527,6 @@ export type {
   BuildImportSummary,
   BuildSummary,
   BuildView,
-  ClusterGraphView,
   ConfigKind,
   ConfigValue,
   ConfigView,
@@ -590,14 +538,10 @@ export type {
   GemView,
   IpcClient,
   ItemDiffPreview,
-  MasteryEffectView,
   NamedSetSummary,
   NodeDiffPreview,
-  NodePowerEntry,
-  NodePowerResult,
   NonFiniteKind,
   PickRequest,
-  PowerStat,
   RestoreError,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
@@ -606,10 +550,6 @@ export type {
   StatBreakdown,
   StatDelta,
   StatMap,
-  TreeArcView,
-  TreeGraphView,
-  TreeNodeKind,
-  TreeNodeView,
   UpdateGemInput,
   UpdateSkillGroupInput,
 };
@@ -665,4 +605,33 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
-export type { AnointRankEntry, AnointRankResult, RankAnointsInput } from "./tree";
+export type {
+  AllocMode,
+  AnointRankEntry,
+  AnointRankResult,
+  ClusterGraphView,
+  MasteryEffectView,
+  NodePowerEntry,
+  NodePowerResult,
+  PowerStat,
+  RankAnointsInput,
+  TreeArcView,
+  TreeGraphView,
+  TreeNodeKind,
+  TreeNodeView,
+} from "./tree";
+export type {
+  AffixGroupOption,
+  AffixQuery,
+  AffixSource,
+  AffixTierOption,
+  AffixType,
+  ApplyAffixRequest,
+  ClusterJewelAffixPool,
+  ClusterJewelCatalog,
+  ClusterJewelCraftSpec,
+  ClusterJewelDef,
+  ClusterJewelNotableOption,
+  ClusterJewelSkillDef,
+  ItemAffixPool,
+} from "./affixes";

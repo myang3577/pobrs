@@ -216,6 +216,8 @@ function createMockClient(): IpcClient {
   return {
     isMock: true,
     ...createItemMockCommands(edit, {
+      activeGame: () => state.build?.game ?? state.activeGame,
+      loaded: state.loaded,
       loadedContext: () => loadedPreviewContext(state),
       recalculate,
     }),

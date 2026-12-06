@@ -4,13 +4,13 @@
 import type { AnointRankResult, Game, RankAnointsInput } from "../../../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AnointOption } from "../tree-notables";
-import { AnointPicker } from "../AnointPicker";
-import type { AnointRanking } from "../anoint/anoint-rank-settings";
+import type { AnointOption } from "./tree-notables";
+import { AnointPicker } from "./AnointPicker";
+import type { AnointRanking } from "./anoint-rank-settings";
 import type { JSX } from "react";
-import type { RankAnointsFn } from "../anoint/use-anoint-ranking";
+import type { RankAnointsFn } from "./use-anoint-ranking";
 import { createDeferred } from "../../../../../testing/test-support";
-import { useAnointRankSettings } from "../anoint/anoint-rank-settings";
+import { useAnointRankSettings } from "./anoint-rank-settings";
 import { useMemo } from "react";
 
 const NOTABLES: readonly AnointOption[] = [

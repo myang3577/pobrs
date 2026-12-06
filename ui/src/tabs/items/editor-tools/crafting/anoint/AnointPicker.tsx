@@ -5,16 +5,16 @@
 // Props carry readonly tree notable arrays and ranking entries.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AnointRankEntry, Game } from "../../../../backend/types";
-import { MAX_ANOINT_RESULTS, useAnointRanking } from "./anoint/use-anoint-ranking";
+import type { AnointRankEntry, Game } from "../../../../../backend/types";
+import { MAX_ANOINT_RESULTS, useAnointRanking } from "./use-anoint-ranking";
 import { useMemo, useState } from "react";
 import type { AnointOption } from "./tree-notables";
-import { AnointRankControls } from "./anoint/AnointRankControls";
-import type { AnointRanking } from "./anoint/anoint-rank-settings";
-import { DEFAULT_ANOINT_RANK_SETTINGS } from "./anoint/anoint-rank-settings";
+import { AnointRankControls } from "./AnointRankControls";
+import type { AnointRanking } from "./anoint-rank-settings";
+import { DEFAULT_ANOINT_RANK_SETTINGS } from "./anoint-rank-settings";
 import type { JSX } from "react";
-import { ManualAnointList } from "./anoint/ManualAnointList";
-import { RankedAnointList } from "./anoint/RankedAnointList";
+import { ManualAnointList } from "./ManualAnointList";
+import { RankedAnointList } from "./RankedAnointList";
 
 const NO_RANKED_ENTRIES: readonly AnointRankEntry[] = [];
 

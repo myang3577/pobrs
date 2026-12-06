@@ -38,12 +38,15 @@ function PoolItemEditor({
   item,
   tree,
   listBaseItems,
+  availableItemAffixes,
   rankAnoints,
   anointRankSettings,
   runesCatalog = NO_RUNES,
   controlHandlers,
   craftOpen,
   onCraftOpenChange,
+  affixOpen,
+  onAffixOpenChange,
   onSave,
   onClose,
 }: PoolItemEditorProps): JSX.Element {
@@ -79,12 +82,15 @@ function PoolItemEditor({
             craftState={item.craft_state}
             tree={tree}
             listBaseItems={listBaseItems}
+            availableItemAffixes={availableItemAffixes}
             anointRanking={anointRankingFor(item.equipped_slot, rankAnoints, anointRankSettings)}
             runesCatalog={runesCatalog}
             disabled={saving}
             lockedReason={lockedReasonOf(unchanged)}
             craftOpen={craftOpen}
             onCraftOpenChange={onCraftOpenChange}
+            affixOpen={affixOpen}
+            onAffixOpenChange={onAffixOpenChange}
             handlers={guardControlHandlers(controlHandlers, runStructured)}
           />
         )}

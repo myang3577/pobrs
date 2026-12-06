@@ -13,7 +13,7 @@ import type {
 } from "../../../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { AnointOption } from "./tree-notables";
+import type { AnointOption } from "./anoint/tree-notables";
 import type { ItemControlHandlers } from "../../ItemControls";
 import { ItemCraftWorkbench } from "./ItemCraftWorkbench";
 import { ItemEditor } from "../../ItemEditor";

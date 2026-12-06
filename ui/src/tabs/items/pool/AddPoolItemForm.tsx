@@ -4,14 +4,19 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Game, TreeJewelSocketView } from "../../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
-import type { Game } from "../../../backend/types";
+import type { ClusterCrafterHandlers } from "../cluster/ClusterJewelLauncher";
+import { ClusterJewelLauncher } from "../cluster/ClusterJewelLauncher";
 import { useState } from "react";
 
 const TEXTAREA_ROWS = 4;
 
 interface AddPoolItemFormProps {
+  readonly clusterCrafter?: ClusterCrafterHandlers | undefined;
   readonly game: Game;
+  readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
+  readonly loaded?: boolean | undefined;
   readonly disabled: boolean;
   readonly onAddItem: (rawText: string) => Promise<boolean>;
 }
@@ -23,8 +28,17 @@ function jewelTemplateForGame(game: Game): string {
   return "Rarity: RARE\nNew Jewel\nCobalt Jewel\n+10 to Strength";
 }
 
+const EMPTY_SOCKETS: readonly TreeJewelSocketView[] = [];
+
 /** Form for adding an unequipped item or tree jewel to the build item pool. */
-function AddPoolItemForm({ game, disabled, onAddItem }: AddPoolItemFormProps): JSX.Element {
+function AddPoolItemForm({
+  clusterCrafter,
+  game,
+  jewelSockets = EMPTY_SOCKETS,
+  loaded = false,
+  disabled,
+  onAddItem,
+}: AddPoolItemFormProps): JSX.Element {
   const [rawText, setRawText] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -65,6 +79,13 @@ function AddPoolItemForm({ game, disabled, onAddItem }: AddPoolItemFormProps): J
         <button type="submit" disabled={disabled || submitting || rawText.trim() === ""}>
           Add to pool
         </button>
+        <ClusterJewelLauncher
+          clusterCrafter={clusterCrafter}
+          disabled={disabled || submitting}
+          game={game}
+          jewelSockets={jewelSockets}
+          loaded={loaded}
+        />
       </div>
       <textarea
         aria-label="Pool item text"

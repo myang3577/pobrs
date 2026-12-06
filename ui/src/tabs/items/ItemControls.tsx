@@ -1,9 +1,12 @@
 // Props carry readonly control metadata, craft state, and rune catalogs.
 
 import type {
+  AffixQuery,
   AnointRankResult,
+  ApplyAffixRequest,
   BaseItemOption,
   Game,
+  ItemAffixPool,
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,
@@ -40,6 +43,9 @@ interface ItemControlHandlers {
   readonly handleUpdateItemCraft?:
     | ((itemId: number, patch: ItemCraftPatch) => Promise<boolean>)
     | undefined;
+  readonly handleApplyItemAffix?:
+    | ((itemId: number, request: ApplyAffixRequest) => Promise<boolean>)
+    | undefined;
 }
 
 /** Shared crafting catalog and control props forwarded to equipped and pool item editors. */
@@ -48,6 +54,9 @@ interface ItemEditContext {
   readonly loaded?: boolean | undefined;
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
+  readonly availableItemAffixes?:
+    | ((itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>)
+    | undefined;
   readonly rankAnoints?: ((input: RankAnointsInput) => Promise<AnointRankResult>) | undefined;
   /**
    * Anoint ranking settings, owned above the editors because applying an anoint changes the item
@@ -58,25 +67,34 @@ interface ItemEditContext {
   readonly controlHandlers?: ItemControlHandlers | undefined;
   readonly craftOpen?: boolean | undefined;
   readonly onCraftOpenChange?: ((open: boolean) => void) | undefined;
+  readonly affixOpen?: boolean | undefined;
+  readonly onAffixOpenChange?: ((open: boolean) => void) | undefined;
 }
 
-interface ItemControlsProps {
+type SharedControlProps = Pick<
+  ItemEditContext,
+  | "affixOpen"
+  | "availableItemAffixes"
+  | "buildRevision"
+  | "craftOpen"
+  | "listBaseItems"
+  | "loaded"
+  | "onAffixOpenChange"
+  | "onCraftOpenChange"
+  | "tree"
+>;
+
+interface ItemControlsProps extends SharedControlProps {
   readonly game: Game;
-  readonly buildRevision?: number | undefined;
-  readonly loaded?: boolean | undefined;
   readonly itemId: number;
   readonly controls: ItemControlsMeta;
   readonly craftState?: ItemCraftState | undefined;
-  readonly tree?: TreeGraphView | undefined;
-  readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
   /** Anoint impact ranking. Set only for an item that the backend can rank. */
   readonly anointRanking?: AnointRanking | undefined;
   readonly runesCatalog: readonly RuneOption[];
   readonly disabled?: boolean | undefined;
   /** Why the controls are disabled. It shows above them and disables them. */
   readonly lockedReason?: string | undefined;
-  readonly craftOpen?: boolean | undefined;
-  readonly onCraftOpenChange?: ((open: boolean) => void) | undefined;
   readonly handlers: ItemControlHandlers;
 }
 
@@ -107,15 +125,19 @@ function ItemControls({
   craftState,
   tree,
   listBaseItems,
+  availableItemAffixes,
   anointRanking,
   runesCatalog,
   disabled: disabledProp = false,
   lockedReason,
   craftOpen,
   onCraftOpenChange,
+  affixOpen,
+  onAffixOpenChange,
   handlers,
 }: ItemControlsProps): JSX.Element | undefined {
   const {
+    handleApplyItemAffix,
     handleSetItemModRange,
     handleSetItemRune,
     handleSetItemVariant,
@@ -147,6 +169,10 @@ function ItemControls({
           disabled={disabled}
           open={craftOpen}
           onOpenChange={onCraftOpenChange}
+          affixOpen={affixOpen}
+          onAffixOpenChange={onAffixOpenChange}
+          availableItemAffixes={availableItemAffixes}
+          onApplyAffix={handleApplyItemAffix}
           onUpdateCraft={handleUpdateItemCraft}
         />
       )}

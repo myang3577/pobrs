@@ -11,7 +11,7 @@ import {
   isModCandidate,
   parseMockItemControls,
   parseMockItemCraftState,
-} from "./item-controls";
+} from "../item-controls";
 import type {
   BuildItemView,
   BuildView,
@@ -19,9 +19,9 @@ import type {
   IpcClient,
   ItemCraftPatch,
   VariantSlot,
-} from "../types";
-import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../header/item-slots";
-import { itemTitleFromRaw } from "./item-pool";
+} from "../../types";
+import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../../header/item-slots";
+import { itemTitleFromRaw } from "../item-pool";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
   const item = build.all_items.find((entry) => entry.id === itemId);
@@ -498,4 +498,4 @@ function createItemControlMockCommands(
   };
 }
 
-export { createItemControlMockCommands };
+export { createItemControlMockCommands, findItemOrThrow, updateMockItemCraft };

@@ -1,0 +1,104 @@
+//! Tauri commands for structured item affix pool queries, affix crafting, and `PoE` 1 Cluster
+//! Jewel crafting.
+
+use pob_app::{
+    AffixQuery, ApplyAffixRequest, ClusterJewelAffixPool, ClusterJewelCatalog,
+    ClusterJewelCraftSpec, ItemAffixPool,
+};
+use tauri::State;
+
+use crate::{BuildView, DesktopState, run_blocking};
+
+impl DesktopState {
+    pub(crate) fn available_item_affixes(
+        &self,
+        item_id: u32,
+        query: &AffixQuery,
+    ) -> Result<ItemAffixPool, String> {
+        self.lock()?
+            .available_item_affixes(item_id, query)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn apply_item_affix(
+        &self,
+        item_id: u32,
+        request: &ApplyAffixRequest,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.apply_item_affix(item_id, request))
+    }
+
+    pub(crate) fn cluster_jewel_catalog(&self) -> Result<ClusterJewelCatalog, String> {
+        self.lock()?
+            .cluster_jewel_catalog()
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn cluster_jewel_affixes(
+        &self,
+        base_name: &str,
+        skill_id: &str,
+    ) -> Result<ClusterJewelAffixPool, String> {
+        self.lock()?
+            .cluster_jewel_affixes(base_name, skill_id)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn craft_cluster_jewel(
+        &self,
+        spec: &ClusterJewelCraftSpec,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.craft_cluster_jewel(spec))
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn available_item_affixes(
+    item_id: u32,
+    query: AffixQuery,
+    state: State<'_, DesktopState>,
+) -> Result<ItemAffixPool, String> {
+    run_blocking(state, move |desktop| {
+        desktop.available_item_affixes(item_id, &query)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn apply_item_affix(
+    item_id: u32,
+    request: ApplyAffixRequest,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.apply_item_affix(item_id, &request)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn cluster_jewel_catalog(
+    state: State<'_, DesktopState>,
+) -> Result<ClusterJewelCatalog, String> {
+    run_blocking(state, DesktopState::cluster_jewel_catalog).await
+}
+
+#[tauri::command]
+pub(crate) async fn cluster_jewel_affixes(
+    base_name: String,
+    skill_id: String,
+    state: State<'_, DesktopState>,
+) -> Result<ClusterJewelAffixPool, String> {
+    run_blocking(state, move |desktop| {
+        desktop.cluster_jewel_affixes(&base_name, &skill_id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn craft_cluster_jewel(
+    spec: ClusterJewelCraftSpec,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.craft_cluster_jewel(&spec)).await
+}

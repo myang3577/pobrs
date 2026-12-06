@@ -12,9 +12,9 @@ import type {
 } from "../../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { AnointOption } from "./tree-notables";
+import type { AnointOption } from "./anoint/tree-notables";
 import { ItemCraftWorkbench } from "./ItemCraftWorkbench";
-import { treeNotablesOf } from "./tree-notables";
+import { treeNotablesOf } from "./anoint/tree-notables";
 
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {

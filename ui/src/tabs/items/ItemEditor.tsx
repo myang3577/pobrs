@@ -40,12 +40,15 @@ function ItemEditor({
   controls,
   tree,
   listBaseItems,
+  availableItemAffixes,
   rankAnoints,
   anointRankSettings,
   runesCatalog = NO_RUNES,
   controlHandlers,
   craftOpen,
   onCraftOpenChange,
+  affixOpen,
+  onAffixOpenChange,
   onSave,
   onPreview,
 }: ItemEditorProps): JSX.Element {
@@ -72,11 +75,14 @@ function ItemEditor({
               craftState={item.craft_state}
               tree={tree}
               listBaseItems={listBaseItems}
+              availableItemAffixes={availableItemAffixes}
               anointRanking={anointRankingFor(item.slot, rankAnoints, anointRankSettings)}
               runesCatalog={runesCatalog}
               disabled={saving}
               craftOpen={craftOpen}
               onCraftOpenChange={onCraftOpenChange}
+              affixOpen={affixOpen}
+              onAffixOpenChange={onAffixOpenChange}
               handlers={guardControlHandlers(controlHandlers, runExclusive)}
             />
           )}

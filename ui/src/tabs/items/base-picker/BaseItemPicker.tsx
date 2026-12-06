@@ -9,16 +9,16 @@
 
 import { RARITIES, filterBases, itemTemplate, itemTypesOf } from "./base-items";
 import { useMemo, useState } from "react";
-import type { BaseItemOption } from "../../backend/types";
-import { CardLayout } from "./card/CardLayout";
-import type { GameList } from "../use-game-list";
+import type { BaseItemOption } from "../../../backend/types";
+import { CardLayout } from "../card/CardLayout";
+import type { GameList } from "../../use-game-list";
 import type { JSX } from "react";
-import { PickerNotice } from "./PickerNotice";
-import { PickerRowActions } from "./card/PickerRowActions";
-import type { PickerRowActionsProps } from "./card/PickerRowActions";
-import { PreviewButton } from "./card/PreviewButton";
+import { PickerNotice } from "../PickerNotice";
+import { PickerRowActions } from "../card/PickerRowActions";
+import type { PickerRowActionsProps } from "../card/PickerRowActions";
+import { PreviewButton } from "../card/PreviewButton";
 import type { Rarity } from "./base-items";
-import { TypeSelect } from "./TypeSelect";
+import { TypeSelect } from "../TypeSelect";
 
 const MAX_SHOWN = 100;
 

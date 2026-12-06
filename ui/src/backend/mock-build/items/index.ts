@@ -4,7 +4,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView, BuildView, Game, IpcClient, StatMap, TreeGraphView } from "../types";
+import type {
+  BuildItemView,
+  BuildView,
+  Game,
+  IpcClient,
+  StatMap,
+  TreeGraphView,
+} from "../../types";
 import {
   addItem,
   deleteItem,
@@ -15,14 +22,21 @@ import {
   nextItemId,
   syncJewelItems,
   updateItemById,
-} from "./item-pool";
-import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "./item-controls";
-import { compatibleSlotsForItem } from "../../header/item-slots";
-import { createItemControlMockCommands } from "./item-control-edits";
-import { forgetPoolItem } from "./sets";
-import { isToggleableConsumableSlot } from "../../header/game-metadata";
-import { mockRankUniquesForSlot } from "./base-items";
-import { socketedJewelTexts } from "./jewels";
+} from "../item-pool";
+import {
+  mockApplyItemAffix,
+  mockAvailableItemAffixes,
+  mockClusterJewelAffixes,
+  mockClusterJewelCatalog,
+  mockCraftClusterJewel,
+} from "./affixes";
+import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "../item-controls";
+import { compatibleSlotsForItem } from "../../../header/item-slots";
+import { createItemControlMockCommands } from "./control-edits";
+import { forgetPoolItem } from "../sets";
+import { isToggleableConsumableSlot } from "../../../header/game-metadata";
+import { mockRankUniquesForSlot } from "../base-items";
+import { socketedJewelTexts } from "../jewels";
 
 function upsertBy<TEntry>(
   list: readonly TEntry[],
@@ -330,6 +344,8 @@ function extraModBonuses(build: BuildView, tree?: TreeGraphView): ExtraModBonuse
 }
 
 interface ItemRankContext {
+  readonly activeGame: () => Game;
+  readonly loaded: ReadonlySet<Game>;
   readonly loadedContext: () => {
     readonly baseStats: StatMap;
     readonly build: BuildView;
@@ -342,6 +358,11 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
   Pick<
     IpcClient,
     | "addItem"
+    | "applyItemAffix"
+    | "availableItemAffixes"
+    | "clusterJewelAffixes"
+    | "clusterJewelCatalog"
+    | "craftClusterJewel"
     | "deleteItem"
     | "duplicatePoolItem"
     | "equipCustomItem"
@@ -353,6 +374,17 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "updateItemText"
   >;
 
+function requirePoe1Loaded(ranking: ItemRankContext): Game {
+  const game = ranking.activeGame();
+  if (game !== "poe1") {
+    throw new Error("cluster jewels require Path of Exile 1");
+  }
+  if (!ranking.loaded.has("poe1")) {
+    throw new Error("no game data loaded for poe1");
+  }
+  return game;
+}
+
 function createItemMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
   ranking: ItemRankContext,
@@ -360,6 +392,21 @@ function createItemMockCommands(
   return {
     ...createItemControlMockCommands(edit),
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
+    applyItemAffix: async (itemId, request) => {
+      ranking.loadedContext();
+      return edit((build) => mockApplyItemAffix(build, itemId, request));
+    },
+    availableItemAffixes: async (itemId, query = {}) => {
+      const { build } = ranking.loadedContext();
+      return mockAvailableItemAffixes(build, itemId, query);
+    },
+    clusterJewelAffixes: async (baseName, skillId) =>
+      mockClusterJewelAffixes(requirePoe1Loaded(ranking), baseName, skillId),
+    clusterJewelCatalog: async () => mockClusterJewelCatalog(requirePoe1Loaded(ranking)),
+    craftClusterJewel: async (spec) => {
+      requirePoe1Loaded(ranking);
+      return edit((build) => mockCraftClusterJewel(build, spec));
+    },
     deleteItem: async (itemId) =>
       edit((build) => forgetPoolItem(build, deleteItem(build, itemId), itemId)),
     duplicatePoolItem: async (itemId) => edit((build) => duplicatePoolItem(build, itemId)),

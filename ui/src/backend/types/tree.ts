@@ -1,6 +1,80 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
-import type { PowerStat } from "./index";
+type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
+
+/** A mastery effect offered by a mastery passive node. */
+interface MasteryEffectView {
+  readonly id: number;
+  readonly stats: readonly string[];
+}
+
+interface TreeNodeView {
+  readonly id: number;
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly kind: TreeNodeKind;
+  /** Whether the node belongs to an ascendancy. */
+  readonly ascendancy: boolean;
+  /** Name of the ascendancy of the node. Null for nodes of the main tree. */
+  readonly ascendancy_name: string | null;
+  readonly stats: readonly string[];
+  readonly mastery_effects: readonly MasteryEffectView[];
+  /** Oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or instilling. */
+  readonly recipe?: readonly string[] | undefined;
+}
+
+/**
+ * An edge that draws as an arc of the orbit circle around the group centre, as in upstream, and
+ * not as a straight line. `from` is the lower node id of the edge.
+ */
+interface TreeArcView {
+  readonly from: number;
+  readonly to: number;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
+/** Passive tree allocation mode: `0` = main tree, `1` = weapon set 1, `2` = weapon set 2. */
+// oxlint-disable-next-line eslint/no-magic-numbers
+type AllocMode = 0 | 1 | 2;
+
+/** Positioned cluster jewel subgraph nodes and straight edges for the active `PoE` 1 build. */
+interface ClusterGraphView {
+  readonly nodes: readonly TreeNodeView[];
+  readonly edges: readonly (readonly [number, number])[];
+}
+
+/** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
+interface TreeGraphView {
+  readonly version: string;
+  readonly nodes: readonly TreeNodeView[];
+  readonly edges: readonly (readonly [number, number])[];
+  /** The edges that draw as orbit arcs. Absent when no edge does. */
+  readonly arcs?: readonly TreeArcView[];
+}
+
+/** Stat that the passive tree power heatmap compares. */
+type PowerStat = "dps" | "combined_dps" | "full_dps" | "life" | "es" | "ehp";
+
+/** Stat change of allocating one candidate node and the path to it. */
+interface NodePowerEntry {
+  readonly node_id: number;
+  /** Finite change of the stat when the complete path is allocated. */
+  readonly delta: number;
+  /** Passive points that the path needs, including the candidate. */
+  readonly points: number;
+}
+
+/** Power of every reachable notable and keystone. Nodes without a finite delta are absent. */
+interface NodePowerResult {
+  readonly stat: PowerStat;
+  /** Finite stat of the build before any allocation, or `0` when it is missing. */
+  readonly baseline_value: number;
+  readonly entries: readonly NodePowerEntry[];
+  readonly max_abs_delta: number;
+}
 
 /** Stat change from anointing or instilling one passive tree notable. */
 interface AnointRankEntry {
@@ -27,4 +101,18 @@ interface RankAnointsInput {
   readonly query?: string | null | undefined;
 }
 
-export type { AnointRankEntry, AnointRankResult, RankAnointsInput };
+export type {
+  AllocMode,
+  AnointRankEntry,
+  AnointRankResult,
+  ClusterGraphView,
+  MasteryEffectView,
+  NodePowerEntry,
+  NodePowerResult,
+  PowerStat,
+  RankAnointsInput,
+  TreeArcView,
+  TreeGraphView,
+  TreeNodeKind,
+  TreeNodeView,
+};
