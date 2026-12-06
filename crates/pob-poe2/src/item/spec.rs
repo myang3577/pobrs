@@ -6,6 +6,16 @@
 /// `("Requires Level", "5")`.
 #[must_use]
 pub fn parse_spec(line: &str) -> Option<(&str, &str)> {
+    if let Some((name, value)) = line.split_once(':')
+        && ["Alt Variant", "Selected Alt Variant"]
+            .iter()
+            .any(|prefix| {
+                name.strip_prefix(prefix)
+                    .is_some_and(|suffix| matches!(suffix, "" | " 2" | " 3" | " 4" | " 5"))
+            })
+    {
+        return Some((name, value.trim()));
+    }
     let is_name_char = |c: char| c.is_ascii_alphabetic() || matches!(c, ' ' | '(' | ')');
     if let Some((name, value)) = line.split_once(": ")
         && !name.is_empty()

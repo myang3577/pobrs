@@ -1,5 +1,7 @@
 //! Line-by-line item parser.
 
+use std::ops::Range;
+
 use pob_core::item_variant::parse_group_selection;
 
 use crate::mod_parser::parse_shared;
@@ -48,6 +50,14 @@ pub fn parse_item(raw: &str) -> Item {
 
 /// Parses item text into `seed`, which holds selections from outside the text.
 pub(super) fn parse_item_seeded(raw: &str, seed: Item) -> Item {
+    parse_with_sources(raw, seed, None)
+}
+
+pub(super) fn parse_with_sources(
+    raw: &str,
+    seed: Item,
+    sources: Option<&mut Vec<ModSource>>,
+) -> Item {
     let lines: Vec<&str> = raw
         .lines()
         .map(str::trim)
@@ -62,6 +72,7 @@ pub(super) fn parse_item_seeded(raw: &str, seed: Item) -> Item {
         item_level_seen: false,
         implicit_count: None,
         skipped_runes: 0,
+        sources,
     };
     parser.parse_header();
     parser.parse_body();
@@ -69,7 +80,7 @@ pub(super) fn parse_item_seeded(raw: &str, seed: Item) -> Item {
 }
 
 /// Parser state.
-struct Parser<'a> {
+struct Parser<'a, 's> {
     lines: &'a [&'a str],
     pos: usize,
     item: Item,
@@ -80,9 +91,10 @@ struct Parser<'a> {
     /// Count from the implicit count spec.
     implicit_count: Option<usize>,
     skipped_runes: usize,
+    sources: Option<&'s mut Vec<ModSource>>,
 }
 
-impl<'a> Parser<'a> {
+impl<'a> Parser<'a, '_> {
     fn peek(&self) -> Option<&'a str> {
         self.lines.get(self.pos).copied()
     }
@@ -297,10 +309,23 @@ impl<'a> Parser<'a> {
     fn apply_alt_variant_spec(item: &mut Item, name: &str, value: &str) -> bool {
         let alt_index = |prefix: &str| {
             let suffix = name.strip_prefix(prefix)?;
-            ALT_VARIANT_SUFFIXES.iter().position(|s| *s == suffix)
+            ALT_VARIANT_SUFFIXES
+                .iter()
+                .position(|s| *s == suffix)
+                .or_else(|| {
+                    suffix
+                        .trim()
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| (2..=5).contains(n))
+                        .map(|n| n - 1)
+                })
         };
         if let Some(i) = alt_index("Has Alt Variant") {
             item.has_alt_variant[i] = true;
+        } else if let Some(i) = alt_index("Alt Variant") {
+            item.has_alt_variant[i] = true;
+            item.selected_variant_alt[i] = spec_number(value).map(to_u32);
         } else if let Some(i) = alt_index("Selected Alt Variant") {
             item.selected_variant_alt[i] = spec_number(value).map(to_u32);
         } else {
@@ -319,6 +344,7 @@ impl<'a> Parser<'a> {
         if line.line.is_empty() || (line.flags.is_empty() && !self.can_be_mod_line()) {
             return;
         }
+        let start = self.pos - 1;
         self.join_wrapped(&mut line);
         if !self.stage_keeps(&line) {
             return;
@@ -332,13 +358,27 @@ impl<'a> Parser<'a> {
                 self.item.states.insert(state);
             }
         }
+        let section = self.section_for(&line);
+        if let Some(sources) = self.sources.as_mut() {
+            sources.push(ModSource {
+                lines: start..self.pos,
+                section,
+            });
+        }
         let is_bonded = line.line.starts_with("Bonded:") && !line.has(LineFlag::Disabled);
         if line.has(LineFlag::Rune) && is_bonded {
             self.skipped_runes += 1;
             self.item.bonded_lines.push(line);
             return;
         }
-        self.list_for(&line).push(line);
+        let item = &mut self.item;
+        match section {
+            ModSection::Enchant => &mut item.enchant_lines,
+            ModSection::Implicit => &mut item.implicit_lines,
+            ModSection::Explicit => &mut item.explicit_lines,
+            ModSection::Rune => &mut item.rune_lines,
+        }
+        .push(line);
     }
 
     /// Joins a line that does not parse alone with the next line when the pair parses fully
@@ -360,21 +400,20 @@ impl<'a> Parser<'a> {
     }
 
     /// Picks the list for a line. The implicit count includes enchant and rune lines.
-    fn list_for(&mut self, line: &ModLine) -> &mut Vec<ModLine> {
+    fn section_for(&self, line: &ModLine) -> ModSection {
         let item = &self.item;
         let placed = item.rune_lines.len()
             + self.skipped_runes
             + item.enchant_lines.len()
             + item.implicit_lines.len();
-        let item = &mut self.item;
         if line.has(LineFlag::Rune) {
-            &mut item.rune_lines
+            ModSection::Rune
         } else if line.has(LineFlag::Enchant) {
-            &mut item.enchant_lines
+            ModSection::Enchant
         } else if line.has(LineFlag::Implicit) || self.implicit_count.is_some_and(|n| placed < n) {
-            &mut item.implicit_lines
+            ModSection::Implicit
         } else {
-            &mut item.explicit_lines
+            ModSection::Explicit
         }
     }
 
@@ -401,6 +440,19 @@ impl<'a> Parser<'a> {
         self.item.resolve_variant_selection();
         self.item
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum ModSection {
+    Enchant,
+    Implicit,
+    Explicit,
+    Rune,
+}
+
+pub(super) struct ModSource {
+    pub(super) lines: Range<usize>,
+    pub(super) section: ModSection,
 }
 
 /// Truncates a spec number to `u32`. Negative and huge values become 0 or `u32::MAX`.

@@ -159,7 +159,7 @@ fn class_of(line: &ItemModLine) -> Option<String> {
 }
 
 /// Sort group for advanced copy explicit lines: fractured, normal, crafted.
-fn craft_group(line: &ItemModLine) -> u8 {
+pub(super) fn craft_group(line: &ItemModLine) -> u8 {
     if line.tags.crafted || line.tags.custom {
         3
     } else if line.tags.fractured {

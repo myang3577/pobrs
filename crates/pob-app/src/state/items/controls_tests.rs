@@ -432,3 +432,114 @@ fn setting_a_named_rune_without_game_data_is_rejected() -> TestResult {
     assert_eq!(state.active_build().ok_or("missing")?.items[0].text, before);
     Ok(())
 }
+
+#[test]
+fn alternate_slots_round_trip_xml_and_text_for_both_games() -> TestResult {
+    let selectors = "Alt Variant: 1\nSelected Alt Variant Two: 1\nAlt Variant 3: 1\n\
+        Selected Alt Variant 4: 1\nHas Alt Variant Five: true";
+    let text = format!(
+        "Rarity: UNIQUE\nTest Amulet\nJade Amulet\nVariant: First\nVariant: Second\n\
+         Selected Variant: 1\n{selectors}\nImplicits: 0\n{mod_line}",
+        mod_line = "{variant:2}+(10-20) to maximum Life"
+    );
+    for (game, root) in [
+        (Game::Poe1, "PathOfBuilding"),
+        (Game::Poe2, "PathOfBuilding2"),
+    ] {
+        let xml = format!(
+            "<{root}><Build/><Items><Item id=\"1\" variantAlt2=\"1\" variantAlt4=\"1\">\
+             {text}</Item></Items></{root}>"
+        );
+        let mut state = crate::edit_tests::state_with(&xml)?;
+        let original = crate::edit_tests::doc(&state)?.items[0].clone();
+        assert_eq!(
+            item_controls_meta(game, &original, None).alt_variants.len(),
+            5
+        );
+        assert!(state.set_item_alt_variant(1, 0, 1).is_err());
+        assert!(state.set_item_alt_variant(1, 5, 3).is_err());
+        assert!(!state.can_undo());
+        for slot in 1..=5 {
+            state.set_item_alt_variant(1, slot, 2)?;
+        }
+        let updated = &crate::edit_tests::doc(&state)?.items[0];
+        let metadata = item_controls_meta(game, updated, None);
+        assert_eq!(metadata.selected_variant, Some(1));
+        assert!(
+            metadata
+                .alt_variants
+                .iter()
+                .all(|control| control.selected == Some(2))
+        );
+        assert_eq!(metadata.rollable_mods.len(), 1);
+        assert!(updated.text.contains("Alt Variant 3: 2"));
+        assert!(updated.text.contains("Selected Alt Variant Five: 2"));
+        assert_eq!(
+            [
+                updated.variant_alt,
+                updated.variant_alt2,
+                updated.variant_alt3,
+                updated.variant_alt4,
+                updated.variant_alt5
+            ],
+            [Some(2); 5]
+        );
+        let exported = crate::import_build_input(&state.export_build_xml()?)?;
+        assert_eq!(exported.items[0], *updated);
+        state.undo()?;
+        assert_eq!(crate::edit_tests::doc(&state)?.items[0].variant_alt5, None);
+        state.redo()?;
+        assert_eq!(
+            crate::edit_tests::doc(&state)?.items[0].variant_alt5,
+            Some(2)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn poe2_base_variant_is_independent_of_primary_and_group_selections() -> TestResult {
+    use crate::VariantSlot;
+    let text = "Rarity: UNIQUE\nTest Amulet\nJade Amulet\nBase Variant: Jade Amulet\n\
+        Base Variant: Gold Amulet\nVariant: First\nVariant: Second\nVariant: Third\nVariant: Fourth\n\
+        Version: Current\nVersion: Old\nSelected Version: 1\nSelected Variant Group: 1 = 1\n\
+        Selected Variant Group: 2 = 4\nImplicits: 0\n\
+        {variant:1}{group:1}{base:1}+(10-20) to maximum Life\n\
+        {variant:2}{group:1}{base:2}+(30-40) to maximum Life\n\
+        {version:2}{variant:3}{group:1}+(50-60) to maximum Life\n\
+        {variant:4}{group:2}+15 to Strength";
+    let xml = format!(
+        "<PathOfBuilding2><Build/><Items><Item id=\"1\" variant=\"1\">{text}</Item></Items></PathOfBuilding2>"
+    );
+    let mut state = crate::edit_tests::state_with(&xml)?;
+    let original = crate::edit_tests::doc(&state)?.items[0].clone();
+    let initial = item_controls_meta(Game::Poe2, &original, None);
+    assert_eq!(
+        initial.base_variant.ok_or("missing base choices")?.selected,
+        Some(1)
+    );
+    assert!(state.set_item_alt_variant(1, 1, 3).is_err());
+    assert!(
+        state
+            .set_item_variant_slot(1, VariantSlot::Base, 3)
+            .is_err()
+    );
+    state.set_item_variant_slot(1, VariantSlot::Base, 2)?;
+    state.set_item_alt_variant(1, 1, 2)?;
+    let item = &crate::edit_tests::doc(&state)?.items[0];
+    assert_eq!(item.variant, Some(1));
+    assert_eq!(item.variant_alt, Some(2));
+    assert!(item.text.contains("Selected Base Variant: 2"));
+    assert!(item.text.contains("Selected Variant Group: 2 = 4"));
+    let meta = item_controls_meta(Game::Poe2, item, None);
+    assert_eq!(
+        meta.base_variant.ok_or("missing base choices")?.selected,
+        Some(2)
+    );
+    assert_eq!(meta.alt_variants[0].selected, Some(2));
+    assert_eq!(meta.rollable_mods[0].text, "+(30-40) to maximum Life");
+    state.undo()?;
+    state.undo()?;
+    assert_eq!(crate::edit_tests::doc(&state)?.items[0], original);
+    Ok(())
+}

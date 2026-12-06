@@ -7,7 +7,7 @@ use super::text::{spec_to_number, spec_to_u32};
 use super::types::{ItemAffix, ItemSocketGroup, SocketColor};
 
 /// Catalyst names in upstream order. The index plus one is the catalyst id.
-const CATALYST_LIST: [&str; 12] = [
+pub(super) const CATALYST_LIST: [&str; 12] = [
     "Abrasive",
     "Accelerating",
     "Dextral",
@@ -108,6 +108,11 @@ impl Parser<'_> {
 
     fn spec_variant(&mut self, name: &str, value: &str) -> bool {
         let item = &mut self.item;
+        if let Some(slot) = alt_variant_slot(name, "Alt Variant") {
+            item.has_alt_variant[slot] = true;
+            item.selected_variant_alt[slot] = spec_to_u32(value);
+            return true;
+        }
         match name {
             "Version" => {
                 item.version_list.push(value.to_owned());
@@ -140,7 +145,12 @@ impl Parser<'_> {
             "Allow Duplicate Variants" => item.allow_duplicate_variants = value == "true",
             // Old Watcher's Eye builds wrote a second line that must be skipped.
             "Has Variants" | "Selected Variants" => self.pos += 1,
-            _ => return false,
+            _ => {
+                let Some(slot) = alt_variant_slot(name, "Selected Alt Variant") else {
+                    return false;
+                };
+                item.selected_variant_alt[slot] = spec_to_u32(value);
+            }
         }
         true
     }
@@ -334,5 +344,16 @@ fn parse_affix(value: &str) -> ItemAffix {
         mod_id: mod_id.to_owned(),
         range,
         fractured,
+    }
+}
+
+pub(super) fn alt_variant_slot(name: &str, prefix: &str) -> Option<usize> {
+    match name.strip_prefix(prefix)? {
+        "" => Some(0),
+        " 2" => Some(1),
+        " 3" => Some(2),
+        " 4" => Some(3),
+        " 5" => Some(4),
+        _ => None,
     }
 }

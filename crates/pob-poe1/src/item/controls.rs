@@ -1,10 +1,14 @@
 //! Variant and mod roll metadata in the parser's saved item order.
 
-use pob_core::build_xml::ModRange;
+use pob_core::build_xml::{ModRange, RawItem};
 use pob_core::item_variant::{VariantOption, VariantSelection};
 use serde::{Deserialize, Serialize};
 
+use super::parse::{ParseOptions, Parser};
 use super::scan::has_range_pair;
+use super::spec::CATALYST_LIST;
+use super::store::Target;
+use super::text::{non_blank_lines, sanitise_text};
 use super::{DEFAULT_ITEM_AFFIX_QUALITY, ParsedItem};
 
 /// Effective roll of an item modifier with a numeric range.
@@ -115,5 +119,55 @@ impl ParsedItem {
             variant_selection: self.variant_selection.clone(),
             rollable_mods,
         }
+    }
+}
+
+impl ParsedItem {
+    /// The names of the supported catalysts in saved ID order.
+    pub const CATALYST_NAMES: &'static [&'static str] = &CATALYST_LIST;
+
+    /// Parses the item and locates saved modifier lines for text editing.
+    ///
+    /// Each source contains the zero-based text line, whether it is counted by the
+    /// implicit header, and its one-based legacy roll ID.
+    #[must_use]
+    pub fn craft_sources(raw: &RawItem, options: &ParseOptions) -> (Self, Vec<(usize, bool, u32)>) {
+        let mut parser = Parser::from_raw_item(raw, options);
+        parser.mod_sources = Some(Vec::new());
+        parser.run();
+        let mut sources = parser.mod_sources.take().unwrap_or_default();
+        let indexed: Vec<_> = raw
+            .text
+            .lines()
+            .enumerate()
+            .filter_map(|(index, line)| {
+                (!non_blank_lines(&sanitise_text(line)).is_empty()).then_some(index)
+            })
+            .collect();
+        sources.retain(|source| source.target != Target::Class);
+        let advanced_copy = parser.has_headers;
+        sources.sort_by_key(|source| {
+            (
+                source.target,
+                if advanced_copy && source.target == Target::Explicit {
+                    source.craft_group
+                } else {
+                    0
+                },
+            )
+        });
+        let first_id = u32::try_from(parser.item.buff_mods.len()).unwrap_or(0) + 1;
+        let sources = sources
+            .into_iter()
+            .zip(first_id..)
+            .filter_map(|(source, id)| {
+                let implicit = matches!(
+                    source.target,
+                    Target::Enchant | Target::Implicit | Target::Scourge
+                );
+                Some((*indexed.get(source.line)?, implicit, id))
+            })
+            .collect();
+        (parser.finish(), sources)
     }
 }

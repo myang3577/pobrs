@@ -55,6 +55,13 @@ impl Parser<'_> {
             text,
             tags,
         };
+        if let Some(sources) = &mut self.mod_sources {
+            sources.push(ModSource {
+                line: self.pos,
+                target,
+                craft_group: super::finish::craft_group(&modline),
+            });
+        }
         match target {
             Target::Enchant => self.item.enchants.push(modline),
             Target::Scourge => self.item.scourge_mods.push(modline),
@@ -106,11 +113,19 @@ impl Parser<'_> {
 }
 
 /// The list a mod line goes to.
-enum Target {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Target {
     Enchant,
     Scourge,
-    Class,
     Implicit,
-    Crucible,
     Explicit,
+    Crucible,
+    Class,
+}
+
+/// A saved modifier and its position in the parser's text.
+pub(super) struct ModSource {
+    pub(super) line: usize,
+    pub(super) target: Target,
+    pub(super) craft_group: u8,
 }
