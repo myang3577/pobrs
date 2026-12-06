@@ -34,6 +34,10 @@ import { parseTreeAnnotations } from "./tree-annotations";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
+const EDGE_TUPLE_LEN = 2;
+const EDGE_FROM_INDEX = 0;
+const EDGE_TO_INDEX = 1;
+
 function parseTreeNodeKind(value: unknown, command: string, index: number): TreeNodeKind {
   if (
     value === "normal" ||
@@ -86,33 +90,21 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
   };
 }
 
-const PAIR_LEN = 2;
-const PAIR_FIRST = 0;
-const PAIR_SECOND = 1;
-
-function parseNumberPair(
-  value: unknown,
-  command: string,
-  field: string,
-): readonly [number, number] {
-  if (!Array.isArray(value) || value.length !== PAIR_LEN) {
-    throw invalidResponse(command, `expected '${field}' to be a 2-element tuple`);
-  }
-  const first: unknown = value[PAIR_FIRST];
-  const second: unknown = value[PAIR_SECOND];
-  if (
-    typeof first !== "number" ||
-    !Number.isFinite(first) ||
-    typeof second !== "number" ||
-    !Number.isFinite(second)
-  ) {
-    throw invalidResponse(command, `expected '${field}' elements to be finite numbers`);
-  }
-  return [first, second];
-}
-
 function parseEdge(value: unknown, command: string, index: number): readonly [number, number] {
-  return parseNumberPair(value, command, `edges[${index}]`);
+  if (!Array.isArray(value) || value.length !== EDGE_TUPLE_LEN) {
+    throw invalidResponse(command, `expected 'edges[${index}]' to be a 2-element tuple`);
+  }
+  const from: unknown = value[EDGE_FROM_INDEX];
+  const to: unknown = value[EDGE_TO_INDEX];
+  if (
+    typeof from !== "number" ||
+    !Number.isFinite(from) ||
+    typeof to !== "number" ||
+    !Number.isFinite(to)
+  ) {
+    throw invalidResponse(command, `expected 'edges[${index}]' elements to be finite numbers`);
+  }
+  return [from, to];
 }
 
 function parseTreeArc(value: unknown, command: string, index: number): TreeArcView {

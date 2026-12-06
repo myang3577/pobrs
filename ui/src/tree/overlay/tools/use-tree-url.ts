@@ -2,12 +2,29 @@ import { useEffect, useState } from "react";
 import { errorMessage } from "../../../backend/ipc";
 
 interface ExportedTreeUrlState {
+  /** URL of the current build revision, or `""` while it loads. */
   readonly url: string;
   readonly error: string;
   readonly copied: boolean;
+  /** Message of a failed clipboard write, or `""`. */
+  readonly copyError: string;
   readonly handleCopy: () => Promise<void>;
   readonly resetCopied: () => void;
 }
+
+/** Export result and copy outcome. Each belongs to the build revision it was made for. */
+interface ExportedUrl {
+  readonly revision: number;
+  readonly url: string;
+  readonly error: string;
+}
+
+interface CopyOutcome {
+  readonly revision: number;
+  readonly ok: boolean;
+}
+
+const COPY_FAILED = "Copy failed — select the URL and copy it manually.";
 
 interface TreeUrlImportState {
   readonly input: string;
@@ -33,31 +50,52 @@ async function copyText(text: string): Promise<boolean> {
 
 async function fetchTreeUrl(
   onExportUrl: () => Promise<string>,
-): Promise<{ readonly url: string; readonly error: string }> {
+  revision: number,
+): Promise<ExportedUrl> {
   try {
-    return { error: "", url: await onExportUrl() };
+    return { error: "", revision, url: await onExportUrl() };
   } catch (error) {
-    return { error: errorMessage(error), url: "" };
+    return { error: errorMessage(error), revision, url: "" };
   }
 }
 
-/** Loads and copies the exported official passive tree URL while the popover is open. */
+function forRevision<TValue extends { readonly revision: number }>(
+  value: TValue | undefined,
+  revision: number,
+): TValue | undefined {
+  if (value?.revision !== revision) {
+    return undefined;
+  }
+  return value;
+}
+
+function copyErrorOf(copy: CopyOutcome | undefined): string {
+  if (copy === undefined || copy.ok) {
+    return "";
+  }
+  return COPY_FAILED;
+}
+
+/**
+ * Loads and copies the exported official passive tree URL while the popover is open. A URL or copy
+ * outcome of an older build revision is never shown or copied.
+ */
 function useExportedTreeUrl(
   open: boolean,
   buildRevision: number,
   onExportUrl: () => Promise<string>,
 ): ExportedTreeUrlState {
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [exported, setExported] = useState<ExportedUrl>();
+  const [copy, setCopy] = useState<CopyOutcome>();
+  const current = forRevision(exported, buildRevision);
+  const currentCopy = forRevision(copy, buildRevision);
 
   useEffect(() => {
     let live = true;
     async function load(): Promise<void> {
-      const next = await fetchTreeUrl(onExportUrl);
+      const next = await fetchTreeUrl(onExportUrl, buildRevision);
       if (live) {
-        setUrl(next.url);
-        setError(next.error);
+        setExported(next);
       }
     }
     if (open) {
@@ -69,27 +107,26 @@ function useExportedTreeUrl(
   }, [buildRevision, onExportUrl, open]);
 
   async function handleCopy(): Promise<void> {
-    let current = url;
-    if (current === "") {
-      const next = await fetchTreeUrl(onExportUrl);
-      setUrl(next.url);
-      setError(next.error);
-      current = next.url;
+    let url = current?.url ?? "";
+    if (url === "") {
+      const next = await fetchTreeUrl(onExportUrl, buildRevision);
+      setExported(next);
+      ({ url } = next);
     }
-    if (current !== "") {
-      await copyText(current);
-      setCopied(true);
+    if (url !== "") {
+      setCopy({ ok: await copyText(url), revision: buildRevision });
     }
   }
 
   return {
-    copied,
-    error,
+    copied: currentCopy?.ok ?? false,
+    copyError: copyErrorOf(currentCopy),
+    error: current?.error ?? "",
     handleCopy,
     resetCopied: () => {
-      setCopied(false);
+      setCopy(undefined);
     },
-    url,
+    url: current?.url ?? "",
   };
 }
 

@@ -13,12 +13,12 @@ import type {
 import { useMemo, useState } from "react";
 import type { AnointOption } from "./tree-notables";
 import { AnointPicker } from "./AnointPicker";
+import type { AnointRanking } from "./anoint/anoint-rank-settings";
 import { BaseSwapPicker } from "./BaseSwapPicker";
 import { CatalystInfluenceControls } from "./CatalystInfluenceControls";
 import { CustomModBuilder } from "./CustomModBuilder";
 import { IdentityFlagsSection } from "./IdentityFlagsSection";
 import type { JSX } from "react";
-import type { RankAnointsFn } from "./anoint/use-anoint-ranking";
 import { treeNotablesOf } from "./tree-notables";
 
 interface ItemCraftWorkbenchProps {
@@ -30,21 +30,21 @@ interface ItemCraftWorkbenchProps {
   readonly notables?: readonly AnointOption[] | undefined;
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
-  readonly rankAnoints?: RankAnointsFn | undefined;
+  readonly anointRanking?: AnointRanking | undefined;
   readonly disabled: boolean;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
   readonly onUpdateCraft: (itemId: number, patch: ItemCraftPatch) => Promise<boolean>;
 }
 
-function rankAnointsWhenLoaded(
+function anointRankingWhenLoaded(
   loaded: boolean,
-  rankAnoints: RankAnointsFn | undefined,
-): RankAnointsFn | undefined {
+  anointRanking: AnointRanking | undefined,
+): AnointRanking | undefined {
   if (!loaded) {
     return undefined;
   }
-  return rankAnoints;
+  return anointRanking;
 }
 
 /** Collapsible structured crafting workbench for equipped and pool items. */
@@ -57,7 +57,7 @@ function ItemCraftWorkbench({
   notables,
   tree,
   listBaseItems,
-  rankAnoints,
+  anointRanking,
   disabled,
   open: controlledOpen,
   onOpenChange,
@@ -105,10 +105,11 @@ function ItemCraftWorkbench({
           )}
           {craftState.can_anoint && (
             <AnointPicker
+              game={game}
               anoint={craftState.anoint}
               notables={resolvedNotables}
               buildRevision={buildRevision}
-              rankAnoints={rankAnointsWhenLoaded(loaded, rankAnoints)}
+              anointRanking={anointRankingWhenLoaded(loaded, anointRanking)}
               disabled={disabled}
               onChange={async (notable) => applyPatch({ anoint: notable })}
             />

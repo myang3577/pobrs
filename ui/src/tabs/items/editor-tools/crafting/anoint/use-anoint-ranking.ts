@@ -25,15 +25,6 @@ type RankAnointsFn = (input: RankAnointsInput) => Promise<AnointRankResult>;
 
 const ANOINT_RANK_STATS: readonly PowerStat[] = ["combined_dps", "full_dps", "life", "es", "ehp"];
 
-const ANOINT_STAT_LABELS: Readonly<Record<PowerStat, string>> = {
-  combined_dps: "Combined DPS",
-  dps: "Total DPS",
-  ehp: "EHP",
-  es: "ES",
-  full_dps: "Full DPS",
-  life: "Life",
-};
-
 interface AnointRankState {
   readonly result: AnointRankResult | undefined;
   readonly loading: boolean;
@@ -42,6 +33,7 @@ interface AnointRankState {
 
 interface CompletedAnointRank {
   readonly key: string;
+  readonly stat: PowerStat;
   readonly result: AnointRankResult | undefined;
   readonly error: string;
 }
@@ -81,23 +73,37 @@ async function fetchAnointRank(
   input: RankAnointsInput,
   key: string,
 ): Promise<CompletedAnointRank> {
+  const { stat } = input;
   try {
-    return { error: "", key, result: await rankAnoints(input) };
+    return { error: "", key, result: await rankAnoints(input), stat };
   } catch (error) {
-    return { error: errorMessage(error), key, result: undefined };
+    return { error: errorMessage(error), key, result: undefined, stat };
   }
 }
 
+function sameStatResult(
+  completed: CompletedAnointRank | undefined,
+  stat: PowerStat,
+): AnointRankResult | undefined {
+  if (completed?.stat !== stat) {
+    return undefined;
+  }
+  return completed.result;
+}
+
+/**
+ * While a request is pending, keeps the last result of the same stat so the list does not flash
+ * away on each keystroke or build edit.
+ */
 function resolveRankState(
-  active: boolean,
-  pending: boolean,
+  request: { readonly active: boolean; readonly pending: boolean; readonly stat: PowerStat },
   completed: CompletedAnointRank | undefined,
 ): AnointRankState {
-  if (!active) {
+  if (!request.active) {
     return { error: "", loading: false, result: undefined };
   }
-  if (pending || completed === undefined) {
-    return { error: "", loading: true, result: undefined };
+  if (request.pending || completed === undefined) {
+    return { error: "", loading: true, result: sameStatResult(completed, request.stat) };
   }
   return { error: completed.error, loading: false, result: completed.result };
 }
@@ -138,12 +144,12 @@ function useAnointRanking(
     };
   }, [active, key, rankAnoints, stat, trimmed]);
 
-  return resolveRankState(active, query !== debounced || completed?.key !== key, completed);
+  const pending = query !== debounced || completed?.key !== key;
+  return resolveRankState({ active, pending, stat }, completed);
 }
 
 export {
   ANOINT_RANK_STATS,
-  ANOINT_STAT_LABELS,
   MAX_ANOINT_RESULTS,
   formatDeltaText,
   formatRecipeLabel,

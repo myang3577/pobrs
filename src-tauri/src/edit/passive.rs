@@ -8,28 +8,6 @@ use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking, view_with_output};
 
-fn filter_anoint_result(mut result: AnointRankResult, query: Option<&str>) -> AnointRankResult {
-    let Some(needle) = query
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_lowercase)
-    else {
-        return result;
-    };
-    result.entries.retain(|entry| {
-        entry.name.to_lowercase().contains(&needle)
-            || entry
-                .stats
-                .iter()
-                .any(|stat| stat.to_lowercase().contains(&needle))
-            || entry
-                .recipe
-                .iter()
-                .any(|oil| oil.to_lowercase().contains(&needle))
-    });
-    result
-}
-
 impl DesktopState {
     pub(crate) fn toggle_passive_node(
         &self,
@@ -122,7 +100,7 @@ impl DesktopState {
             .compute_batch(stat)
             .map_err(|err| err.to_string())?;
         self.lock()?.store_anoint_ranking(&batch);
-        Ok(filter_anoint_result(batch.into_result(stat), query))
+        Ok(batch.into_result(stat).filtered(query))
     }
 
     pub(crate) fn export_active_tree_url(&self) -> Result<String, String> {

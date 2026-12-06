@@ -1,12 +1,17 @@
 // Test fixtures mirror Rust Option<T> null payloads and IPC numbers.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
-import type { AnointRankResult, RankAnointsInput } from "../../../../../backend/types";
+import type { AnointRankResult, Game, RankAnointsInput } from "../../../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnointOption } from "../tree-notables";
 import { AnointPicker } from "../AnointPicker";
+import type { AnointRanking } from "../anoint/anoint-rank-settings";
+import type { JSX } from "react";
+import type { RankAnointsFn } from "../anoint/use-anoint-ranking";
 import { createDeferred } from "../../../../../testing/test-support";
+import { useAnointRankSettings } from "../anoint/anoint-rank-settings";
+import { useMemo } from "react";
 
 const NOTABLES: readonly AnointOption[] = [
   {
@@ -51,20 +56,39 @@ function makeResult(overrides: Partial<AnointRankResult> = {}): AnointRankResult
   };
 }
 
-function renderPicker(rankAnoints: (input: RankAnointsInput) => Promise<AnointRankResult>): {
-  readonly onChange: ReturnType<typeof vi.fn<(notable: string | null) => Promise<boolean>>>;
-} {
-  const onChange = vi.fn<(notable: string | null) => Promise<boolean>>().mockResolvedValue(true);
-  render(
+type OnChange = (notable: string | null) => Promise<boolean>;
+
+function RankedPicker(props: {
+  readonly game: Game;
+  readonly rank: RankAnointsFn;
+  readonly onChange: OnChange;
+}): JSX.Element {
+  const [settings, setSettings] = useAnointRankSettings();
+  const anointRanking = useMemo(
+    (): AnointRanking => ({ onSettingsChange: setSettings, rank: props.rank, settings }),
+    [props.rank, setSettings, settings],
+  );
+  return (
     <AnointPicker
+      game={props.game}
       anoint={null}
       notables={NOTABLES}
       buildRevision={1}
-      rankAnoints={rankAnoints}
+      anointRanking={anointRanking}
       disabled={false}
-      onChange={onChange}
-    />,
+      onChange={props.onChange}
+    />
   );
+}
+
+function renderPicker(
+  rankAnoints: RankAnointsFn,
+  game: Game = "poe1",
+): {
+  readonly onChange: ReturnType<typeof vi.fn<OnChange>>;
+} {
+  const onChange = vi.fn<OnChange>().mockResolvedValue(true);
+  render(<RankedPicker game={game} rank={rankAnoints} onChange={onChange} />);
   return { onChange };
 }
 
@@ -179,5 +203,43 @@ describe(AnointPicker, () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("no passive tree spec");
+  });
+
+  it("keeps the last ranked list of the same stat while a new query loads", async () => {
+    vi.useFakeTimers();
+    const second = createDeferred<AnointRankResult>();
+    const rankAnoints = vi
+      .fn<(input: RankAnointsInput) => Promise<AnointRankResult>>()
+      .mockResolvedValueOnce(makeResult())
+      .mockReturnValueOnce(second.promise);
+    renderPicker(rankAnoints);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Savagery")).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText("Search anoint notable"), { target: { value: "be" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(screen.getByRole("status").textContent).toContain("Ranking anoints");
+    expect(screen.getByText("Savagery")).toBeDefined();
+
+    await act(async () => {
+      second.resolve(makeResult({ entries: makeResult().entries.slice(1) }));
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("Savagery")).toBeNull();
+    expect(screen.getByText("Beef")).toBeDefined();
+  });
+
+  it("names the game's recipe ingredient in the search placeholder", () => {
+    const rankAnoints = vi.fn<RankAnointsFn>();
+    renderPicker(rankAnoints, "poe2");
+    expect(screen.getByLabelText("Search anoint notable").getAttribute("placeholder")).toBe(
+      "Filter by name, stat, or emotion…",
+    );
   });
 });

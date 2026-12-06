@@ -12,10 +12,9 @@ import type {
   IpcClient,
   PowerStat,
   RankAnointsInput,
-  StatMap,
   TreeGraphView,
 } from "../../types";
-import { POWER_STAT_KEYS } from "../passive";
+import { POWER_STAT_KEYS, resolveStat } from "../passive";
 import { mockCompareTreeSpecs } from "./compare";
 
 interface MockAnointCandidate {
@@ -82,18 +81,6 @@ const MOCK_ANOINTS: Readonly<Record<Game, readonly MockAnointCandidate[]>> = {
   ],
 };
 
-function resolveBaselineValue(stats: StatMap, stat: PowerStat): number | undefined {
-  const key = POWER_STAT_KEYS[stat].find((each) => Object.hasOwn(stats, each));
-  if (key === undefined) {
-    return undefined;
-  }
-  const value = stats[key];
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return undefined;
-  }
-  return value + 0;
-}
-
 function matchesAnointQuery(candidate: MockAnointCandidate, needle: string): boolean {
   if (needle === "") {
     return true;
@@ -116,7 +103,7 @@ function relativeDeltaOf(delta: number, baseline: number): number | null {
 function mockRankAnoints(build: BuildView, input: RankAnointsInput): AnointRankResult {
   const current_anoint =
     build.items.find((item) => item.slot === "Amulet")?.craft_state.anoint ?? null;
-  const baseline = resolveBaselineValue(build.stats, input.stat);
+  const baseline = resolveStat(build.stats, POWER_STAT_KEYS[input.stat])?.before;
   if (baseline === undefined) {
     return {
       baseline_value: 0,

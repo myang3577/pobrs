@@ -12,6 +12,10 @@ import type {
   TreeGraphView,
   VariantSlot,
 } from "../../backend/types";
+import type {
+  AnointRankSettingsState,
+  AnointRanking,
+} from "./editor-tools/crafting/anoint/anoint-rank-settings";
 import { ItemCraftWorkbench } from "./editor-tools/crafting/ItemCraftWorkbench";
 import type { JSX } from "react";
 import { ModRangeControls } from "./editor-tools/ModRangeControls";
@@ -45,6 +49,11 @@ interface ItemEditContext {
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
   readonly rankAnoints?: ((input: RankAnointsInput) => Promise<AnointRankResult>) | undefined;
+  /**
+   * Anoint ranking settings, owned above the editors because applying an anoint changes the item
+   * text and remounts them.
+   */
+  readonly anointRankSettings?: AnointRankSettingsState | undefined;
   readonly runesCatalog?: readonly RuneOption[] | undefined;
   readonly controlHandlers?: ItemControlHandlers | undefined;
   readonly craftOpen?: boolean | undefined;
@@ -60,7 +69,8 @@ interface ItemControlsProps {
   readonly craftState?: ItemCraftState | undefined;
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
-  readonly rankAnoints?: ((input: RankAnointsInput) => Promise<AnointRankResult>) | undefined;
+  /** Anoint impact ranking. Set only for an item that the backend can rank. */
+  readonly anointRanking?: AnointRanking | undefined;
   readonly runesCatalog: readonly RuneOption[];
   readonly disabled?: boolean | undefined;
   /** Why the controls are disabled. It shows above them and disables them. */
@@ -97,7 +107,7 @@ function ItemControls({
   craftState,
   tree,
   listBaseItems,
-  rankAnoints,
+  anointRanking,
   runesCatalog,
   disabled: disabledProp = false,
   lockedReason,
@@ -133,7 +143,7 @@ function ItemControls({
           craftState={craftState}
           tree={tree}
           listBaseItems={listBaseItems}
-          rankAnoints={rankAnoints}
+          anointRanking={anointRanking}
           disabled={disabled}
           open={craftOpen}
           onOpenChange={onCraftOpenChange}

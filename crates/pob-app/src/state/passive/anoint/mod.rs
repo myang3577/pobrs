@@ -19,9 +19,7 @@ use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use types::{AnointRankEntry, AnointRankResult, AnointRankingBatch};
-use types::{
-    AnointRankSlots, anoint_deltas, filter_result, matches_query, normalized_query, sort_entries,
-};
+use types::{AnointRankSlots, anoint_deltas, matches_query, normalized_query, sort_entries};
 pub(in crate::state) use types::{AnointRankingCache, AnointRankingCacheKey};
 
 use super::node_power_types::{
@@ -128,7 +126,7 @@ impl AppState {
         Ok(self
             .anoint_ranking_cache
             .get(&key, stat.index())
-            .map(|result| filter_result(result, query)))
+            .map(|result| result.filtered(query)))
     }
 
     /// Caches `batch`. A batch of an older build state is ignored.

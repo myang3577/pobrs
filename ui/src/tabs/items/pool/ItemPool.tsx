@@ -273,6 +273,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
           onCraftOpenChange={setCraftOpen}
           onSave={props.onUpdateItemById}
           rankAnoints={props.rankAnoints}
+          anointRankSettings={props.anointRankSettings}
           runesCatalog={props.runesCatalog}
           tree={props.tree}
         />

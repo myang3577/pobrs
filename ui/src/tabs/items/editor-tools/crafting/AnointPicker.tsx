@@ -5,23 +5,32 @@
 // Props carry readonly tree notable arrays and ranking entries.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AnointRankEntry, PowerStat } from "../../../../backend/types";
+import type { AnointRankEntry, Game } from "../../../../backend/types";
 import { MAX_ANOINT_RESULTS, useAnointRanking } from "./anoint/use-anoint-ranking";
 import { useMemo, useState } from "react";
 import type { AnointOption } from "./tree-notables";
 import { AnointRankControls } from "./anoint/AnointRankControls";
+import type { AnointRanking } from "./anoint/anoint-rank-settings";
+import { DEFAULT_ANOINT_RANK_SETTINGS } from "./anoint/anoint-rank-settings";
 import type { JSX } from "react";
 import { ManualAnointList } from "./anoint/ManualAnointList";
-import type { RankAnointsFn } from "./anoint/use-anoint-ranking";
 import { RankedAnointList } from "./anoint/RankedAnointList";
 
 const NO_RANKED_ENTRIES: readonly AnointRankEntry[] = [];
 
+/** `PoE` 1 anoints use Blight oils; `PoE` 2 instills use Distilled Emotions. */
+const SEARCH_PLACEHOLDERS: Readonly<Record<Game, string>> = {
+  poe1: "Filter by name, stat, or oil…",
+  poe2: "Filter by name, stat, or emotion…",
+};
+
 interface AnointPickerProps {
+  readonly game: Game;
   readonly anoint: string | null;
   readonly notables: readonly AnointOption[];
   readonly buildRevision?: number | undefined;
-  readonly rankAnoints?: RankAnointsFn | undefined;
+  /** Impact ranking. `undefined` when the backend cannot rank this item. */
+  readonly anointRanking?: AnointRanking | undefined;
   readonly disabled: boolean;
   readonly onChange: (notable: string | null) => Promise<boolean>;
 }
@@ -61,21 +70,21 @@ function hasNoMatchingNotables(options: {
 
 /** Searchable notable picker for item Anoint / Instill (`Allocates <Notable>`). */
 function AnointPicker({
+  game,
   anoint,
   notables,
   buildRevision = 0,
-  rankAnoints,
+  anointRanking,
   disabled,
   onChange,
 }: AnointPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
-  const [rankEnabled, setRankEnabled] = useState(false);
-  const [stat, setStat] = useState<PowerStat>("combined_dps");
-  const ranking = useAnointRanking(rankAnoints, {
+  const settings = anointRanking?.settings ?? DEFAULT_ANOINT_RANK_SETTINGS;
+  const ranking = useAnointRanking(anointRanking?.rank, {
     buildRevision,
-    enabled: rankEnabled,
+    enabled: settings.enabled,
     query,
-    stat,
+    stat: settings.stat,
   });
   const matches = useMemo(() => filterManualNotables(notables, query), [notables, query]);
 
@@ -85,14 +94,14 @@ function AnointPicker({
     }
   }
 
-  const canBrowse = notables.length > 0 || rankAnoints !== undefined;
+  const canBrowse = notables.length > 0 || anointRanking !== undefined;
   const rankedEntries = ranking.result?.entries ?? NO_RANKED_ENTRIES;
   const showNoMatches = hasNoMatchingNotables({
     error: ranking.error,
     loading: ranking.loading,
     manualCount: matches.length,
     query,
-    rankEnabled,
+    rankEnabled: settings.enabled,
     rankedCount: rankedEntries.length,
   });
 
@@ -119,20 +128,20 @@ function AnointPicker({
       )}
       {canBrowse && (
         <>
-          {rankAnoints !== undefined && (
+          {anointRanking !== undefined && (
             <AnointRankControls
-              enabled={rankEnabled}
-              stat={stat}
+              settings={settings}
               disabled={disabled}
               ranking={ranking}
-              onToggle={setRankEnabled}
-              onStatChange={setStat}
+              onChange={(next) => {
+                anointRanking.onSettingsChange(next);
+              }}
             />
           )}
           <input
             type="search"
             aria-label="Search anoint notable"
-            placeholder="Search notable by name, stat, or oil..."
+            placeholder={SEARCH_PLACEHOLDERS[game]}
             value={query}
             disabled={disabled}
             onChange={(event) => {
@@ -140,7 +149,7 @@ function AnointPicker({
             }}
           />
           {showNoMatches && <p className="muted item-control-hint">No matching notables.</p>}
-          {rankEnabled && rankedEntries.length > 0 && (
+          {settings.enabled && rankedEntries.length > 0 && (
             <RankedAnointList
               entries={rankedEntries}
               disabled={disabled}
@@ -149,7 +158,7 @@ function AnointPicker({
               }}
             />
           )}
-          {!rankEnabled && matches.length > 0 && (
+          {!settings.enabled && matches.length > 0 && (
             <ManualAnointList
               matches={matches}
               disabled={disabled}
