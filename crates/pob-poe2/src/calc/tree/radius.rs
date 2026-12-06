@@ -64,8 +64,8 @@ pub(in crate::calc) enum RadiusLine {
     UpgradeRadius(usize),
     /// `Only affects Passives in <name> Ring`, with the index of the radius.
     Ring(usize),
-    /// `Passives in radius are Conquered by the Abyssals`. It has no effect of its own.
-    AbyssMarker,
+    /// `Passives in radius are Conquered by ...` or `Historic`. Has no effect of its own.
+    TimelessMarker,
 }
 
 impl RadiusLine {
@@ -78,8 +78,8 @@ impl RadiusLine {
             "attribute" => Some(NodeClass::Attribute),
             _ => None,
         };
-        if lower == "passives in radius are conquered by the abyssals" {
-            return Some(Self::AbyssMarker);
+        if lower == "historic" || lower.starts_with("passives in radius are conquered by the ") {
+            return Some(Self::TimelessMarker);
         }
         if let Some(name) = lower.strip_prefix("upgrades radius to ") {
             let index = match name {
@@ -239,6 +239,7 @@ impl RadiusJewels {
             return effects;
         };
         let mut percent = 0.0;
+        let mut conquest = None;
         for jewel in self.0.iter().filter(|j| j.nodes.contains(&node.id)) {
             let source = format!("Tree:{}", jewel.socket);
             for line in &jewel.lines {
@@ -248,17 +249,22 @@ impl RadiusJewels {
                     }
                     // The last jewel wins, as in upstream.
                     RadiusLine::Effect(c, value) if *c == class => percent = *value,
-                    RadiusLine::Conquered(conqueror) => match conquered(*conqueror, node, data) {
-                        Some(Conquered::Replace(def)) => {
-                            effects.replacement = Some(def.stat_lines.clone());
-                        }
-                        Some(Conquered::Add(line)) => {
-                            effects.lines.push((line.to_owned(), source.clone()));
-                        }
-                        None => {}
-                    },
+                    RadiusLine::Conquered(conqueror) => {
+                        conquest = Some((*conqueror, source.clone()));
+                    }
                     _ => {}
                 }
+            }
+        }
+        if let Some((conqueror, source)) = conquest {
+            match conquered(conqueror, node, data) {
+                Some(Conquered::Replace(def)) => {
+                    effects.replacement = Some(def.stat_lines.clone());
+                }
+                Some(Conquered::Add(line)) => {
+                    effects.lines.push((line.to_owned(), source));
+                }
+                None => {}
             }
         }
         if class == NodeClass::Small {

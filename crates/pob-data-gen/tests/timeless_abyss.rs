@@ -206,3 +206,14 @@ fn abyss_notables_take_the_names_of_their_first_stat() -> TestResult {
     assert_eq!(names, ["Mana Cost", "+5 to Strength", "Notable 3"]);
     Ok(())
 }
+
+#[test]
+fn truncated_13_byte_abys_header_is_rejected() -> TestResult {
+    let (bundle, dir) = load("short-abys")?;
+    let mut table = header(*b"ABYS", 7, [100, 100, 1]);
+    // 13 bytes total: socket_count = 0, missing byte 13 (`abyssSize`).
+    table.push(0);
+    fs::write(dir.join("AbyssTecrod.bin"), table)?;
+    assert_eq!(bundle.timeless.seed_range(7), None);
+    Ok(())
+}

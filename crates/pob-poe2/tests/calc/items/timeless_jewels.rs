@@ -155,6 +155,25 @@ fn only_one_historic_jewel_has_an_effect() -> Result<(), String> {
     // Without limits both apply. The later Undying Hate wins the keystone.
     let ignore = r#"<Input name="ignoreJewelLimits" boolean="true"/>"#;
     assert_eq!(stats(&jewels, ignore, true)?, [37.0, 8.0]);
+    // Reversed order: later Heroic Tragedy wins every node, clearing Undying Hate's small-node
+    // Tribute override as well as its keystone.
+    let reversed = [(2, UNDYING_HATE), (9, HEROIC_TRAGEDY)];
+    assert_eq!(stats(&reversed, ignore, true)?, [47.0, 7.0]);
+    // Two overlapping Undying Hate jewels apply the winning conquest once, not twice.
+    let doubled = [(2, UNDYING_HATE), (9, UNDYING_HATE)];
+    assert_eq!(stats(&doubled, ignore, true)?, [37.0, 8.0]);
+    // Timeless flavor lines (`Passives in radius are Conquered by ...` and `Historic`) must not
+    // produce unparsed modifier warnings.
+    let tree = tree().map_err(|e| e.to_string())?;
+    let bundle = data(true).map_err(|e| e.to_string())?;
+    let out = calculate_build(&doc(&[(2, HEROIC_TRAGEDY)], "")?, &tree, &bundle);
+    assert!(
+        !out.warnings
+            .iter()
+            .any(|warning| warning.contains("Conquered") || warning.contains("Historic")),
+        "unexpected timeless warning: {:?}",
+        out.warnings
+    );
     Ok(())
 }
 

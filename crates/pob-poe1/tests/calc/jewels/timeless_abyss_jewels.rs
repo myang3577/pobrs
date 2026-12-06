@@ -1,5 +1,5 @@
-//! Abyss timeless jewel conquests (`Undying Hate`, `PassiveSpec.lua:1133-1294`), with tiny lookup
-//! tables written to a temporary directory.
+//! `PoE` 1 Abyss timeless jewel conquests (`PassiveSpec.lua:1133-1294`), with tiny lookup tables
+//! written to a temporary directory.
 
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_data_gen::game_data::GameDataBundle;

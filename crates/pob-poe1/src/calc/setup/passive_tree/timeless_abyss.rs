@@ -1,5 +1,6 @@
-//! Abyss timeless jewels (`Undying Hate`): the passives that their lookup tables change
-//! (`PassiveSpec.lua:1133-1150` and `PassiveSpec.lua:1278-1294`).
+//! `PoE` 1 Abyss timeless jewels (`Glinting Despair`, `Extinguishing Grasp`, `Baleful Dominion`,
+//! `Destructive Aspiration`, `Reclaimed Malevolence`): the passives that their lookup tables
+//! change (`PassiveSpec.lua:1133-1150` and `PassiveSpec.lua:1278-1294`).
 
 use std::collections::HashSet;
 
