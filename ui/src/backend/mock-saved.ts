@@ -4,6 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { copySetSnapshots, getSetSnapshots } from "./mock-build/sets";
 import type { BuildView } from "./types";
 
 const HISTORY_LIMIT = 50;
@@ -30,7 +31,7 @@ function buildContentKey(build: BuildView): string {
     is_dirty: _dirty,
     ...content
   } = build;
-  return JSON.stringify(content);
+  return JSON.stringify({ content, sets: getSetSnapshots(build) });
 }
 
 /** Undo and redo stacks, dirty checkpoint, active saved name, and the saved builds. */
@@ -59,13 +60,13 @@ function markClean(history: MockHistory, build: BuildView, name: string | null):
 
 /** The build with the undo, redo, dirty, and active saved name flags of the history. */
 function withFlags(history: MockHistory, build: BuildView): BuildView {
-  return {
+  return copySetSnapshots(build, {
     ...build,
     active_build_name: history.activeName,
     can_redo: history.redo.length > 0,
     can_undo: history.undo.length > 0,
     is_dirty: buildContentKey(build) !== history.cleanKey,
-  };
+  });
 }
 
 function pushBounded(stack: BuildView[], build: BuildView): void {

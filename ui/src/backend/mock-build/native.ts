@@ -1,26 +1,176 @@
-// Mock implementations of native picker, build-file, and saved-build compare commands.
-/* oxlint-disable eslint/no-ternary, unicorn/no-null */
+// Mock implementations of native picker, build-file, codec, and saved-build compare commands.
+/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
-import { BASE_STATS, GAME_STATS, demoTree } from "../mock-demo";
+import { BASE_STATS, GAME_STATS, demoBuild, demoTree } from "../mock-demo";
 import type {
   BuildImportSummary,
   BuildView,
+  ExportedBuild,
   Game,
   IpcClient,
   PickRequest,
   RankSupportGemsInput,
   SupportRankingResult,
 } from "../types";
+import { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./sets";
 import { mockBaseItems, mockUniques } from "./base-items";
 import { mockGems, mockSupportRanking } from "./gems";
 import { GAME_LABELS } from "../../game-labels";
 import type { MockHistory } from "../mock-saved";
+import type { SetSnapshots } from "./sets";
 import { mockRunes } from "./item-controls";
+import { parseBuildView } from "../validate/build-view";
 import { recalculate } from "../mock-stats";
 import { savedBuild } from "../mock-saved";
+
+const MOCK_PAYLOAD_PREFIX = "<!--pobrs-mock:";
+const MOCK_PAYLOAD_PATTERN = /<!--pobrs-mock:(?<data>[A-Za-z0-9+/=]+)-->/u;
+const MINIMUM_SHARE_CODE_LENGTH = 16;
+const VALID_BASE64URL = /^[A-Za-z0-9+/_=-]+$/u;
+const ROOT_TAG_PATTERN = /^<PathOfBuilding2?(?:\s|\/?>)/u;
+const NON_ASCII = /[^\u0020-\u007E\t\n\r]/gu;
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
+
+interface MockExportPayload {
+  readonly build: BuildView;
+  readonly sets: SetSnapshots;
+}
+
+function encodeUtf8Base64(text: string): string {
+  let binary = "";
+  for (const byte of utf8Encoder.encode(text)) {
+    binary += String.fromCodePoint(byte);
+  }
+  return btoa(binary);
+}
+
+function decodeUtf8Base64(encoded: string): string {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.codePointAt(index) ?? 0;
+  }
+  return utf8Decoder.decode(bytes);
+}
+
+function escapeXml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll(NON_ASCII, (char) => `&#x${(char.codePointAt(0) ?? 0).toString(16)};`);
+}
+
+function isSetSnapshots(value: unknown): value is SetSnapshots {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    "tree_spec" in value && "item_set" in value && "skill_set" in value && "config_set" in value
+  );
+}
+
+/**
+ * Stand-in for the XML and share code that the desktop backend writes, embedding the edited
+ * mock build and inactive set snapshots so re-importing preserves edits.
+ */
+function exportOf(build: BuildView): ExportedBuild {
+  const root = build.game === "poe2" ? "PathOfBuilding2" : "PathOfBuilding";
+  const payload: MockExportPayload = {
+    build: { ...build, active_build_name: null, can_redo: false, can_undo: false, is_dirty: false },
+    sets: getSetSnapshots(build),
+  };
+  const encodedPayload = encodeUtf8Base64(JSON.stringify(payload));
+  const banditAttr = build.bandit === null ? "" : ` bandit="${escapeXml(build.bandit)}"`;
+  const xml =
+    `<${root}><Build level="${build.level}" className="${escapeXml(build.class_name ?? "")}"${banditAttr}/>` +
+    `<Tree activeSpec="${build.active_spec}"><Spec nodes="${build.allocated_nodes.join(",")}"/></Tree>` +
+    `<Notes>${escapeXml(build.notes)}</Notes>` +
+    `${MOCK_PAYLOAD_PREFIX}${encodedPayload}--></${root}>`;
+  return { share_code: btoa(xml).replaceAll("+", "-").replaceAll("/", "_"), xml };
+}
+
+function decodeShareCodeXml(text: string): string {
+  if (text.length < MINIMUM_SHARE_CODE_LENGTH || !VALID_BASE64URL.test(text)) {
+    throw new Error("input is not build XML or a share code");
+  }
+  try {
+    const decoded = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
+    if (!ROOT_TAG_PATTERN.test(decoded)) {
+      throw new Error("invalid share code");
+    }
+    return decoded;
+  } catch {
+    throw new Error("invalid share code");
+  }
+}
+
+function parsePayloadJson(encoded: string): MockExportPayload {
+  const parsed: unknown = JSON.parse(decodeUtf8Base64(encoded));
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("build" in parsed) ||
+    !("sets" in parsed) ||
+    !isSetSnapshots(parsed.sets)
+  ) {
+    throw new Error("invalid build XML payload");
+  }
+  return { build: parseBuildView(parsed.build, "import_build"), sets: parsed.sets };
+}
+
+function parseEmbeddedPayload(xml: string): MockExportPayload | undefined {
+  if (!xml.includes(MOCK_PAYLOAD_PREFIX)) {
+    return undefined;
+  }
+  const encoded = MOCK_PAYLOAD_PATTERN.exec(xml)?.groups?.["data"];
+  if (encoded === undefined) {
+    throw new Error("invalid build XML payload");
+  }
+  try {
+    return parsePayloadJson(encoded);
+  } catch {
+    throw new Error("invalid build XML payload");
+  }
+}
+
+function restorePayload(payload: MockExportPayload, evaluated: boolean): BuildView {
+  const { game } = payload.build;
+  const restored = attachSetSnapshots(
+    {
+      ...payload.build,
+      evaluated,
+      flags: evaluated ? payload.build.flags : {},
+      non_finite_stats: evaluated ? payload.build.non_finite_stats : {},
+      stats: evaluated ? payload.build.stats : {},
+      strings: evaluated ? payload.build.strings : {},
+    },
+    payload.sets,
+  );
+  if (!evaluated) {
+    return restored;
+  }
+  const baseStats = { ...BASE_STATS, ...GAME_STATS[game] };
+  return copySetSnapshots(restored, recalculate(restored, baseStats, demoTree(game)));
+}
+
+/** Parses build XML or a mock share code into its restored build view. */
+function importMockBuild(input: string, loaded: ReadonlySet<Game>): BuildView {
+  const text = input.trim();
+  const xml = text.startsWith("<") ? text : decodeShareCodeXml(text);
+  if (!ROOT_TAG_PATTERN.test(xml) || !xml.endsWith(">")) {
+    throw new Error("invalid build XML");
+  }
+  const payload = parseEmbeddedPayload(xml);
+  const game: Game = payload?.build.game ?? (xml.startsWith("<PathOfBuilding2") ? "poe2" : "poe1");
+  const evaluated = loaded.has(game);
+  return payload === undefined ? demoBuild(game, evaluated) : restorePayload(payload, evaluated);
+}
 
 type NativeMockCommands = Pick<
   IpcClient,
@@ -114,4 +264,4 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
   };
 }
 
-export { createNativeMockCommands };
+export { createNativeMockCommands, exportOf, importMockBuild };

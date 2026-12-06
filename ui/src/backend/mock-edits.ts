@@ -6,7 +6,6 @@
 import type {
   AddGemInput,
   BuildView,
-  ExportedBuild,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SkillGroupView,
@@ -189,6 +188,10 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
     throw new Error("gem name is empty");
   }
   const isSupport = isMockSupport(build.game, input, trimmed);
+  let partCount = 0;
+  if (trimmed === "Spectral Throw") {
+    partCount = 2;
+  }
   return updateGroup(build, input.groupIndex, (group) => {
     const gems = [
       ...group.gems,
@@ -198,7 +201,7 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         is_support: isSupport,
         level: Math.min(40, Math.max(1, Math.round(input.level))),
         name_spec: trimmed,
-        part_count: 0,
+        part_count: partCount,
         quality: Math.min(100, Math.max(0, Math.round(input.quality))),
         skill_mine_count: null,
         skill_part: null,
@@ -259,29 +262,9 @@ function setGemSkillPart(
   });
 }
 
-function escapeXml(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-/** A small stand-in for the XML and share code that the backend writes. */
-function exportOf(build: BuildView): ExportedBuild {
-  let root = "PathOfBuilding";
-  if (build.game === "poe2") {
-    root = "PathOfBuilding2";
-  }
-  const nodes = build.allocated_nodes.join(",");
-  const xml =
-    `<${root}><Build level="${build.level}"/>` +
-    `<Tree activeSpec="1"><Spec nodes="${nodes}"/></Tree>` +
-    `<Notes>${escapeXml(build.notes)}</Notes></${root}>`;
-  const share_code = btoa(xml).replaceAll("+", "-").replaceAll("/", "_");
-  return { share_code, xml };
-}
-
 export {
   addGem,
   addSkillGroup,
-  exportOf,
   removeGem,
   removeSkillGroup,
   setCharacterChoices,

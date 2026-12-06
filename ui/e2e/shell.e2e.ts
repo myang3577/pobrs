@@ -5,19 +5,18 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
-  clickCenteredNode,
-  isCanvasPainted,
+  SAMPLE_POE2_XML,
+  WORKSPACE_TABS,
+  discardToNewBuild,
+  loadGameData,
+  makeDirtyViaBandit,
   openLoadedBuild,
-  readText,
+  openTab,
   saveBuildAs,
+  submitImportText,
+  switchGame,
 } from "./support";
 import { expect, test } from "@playwright/test";
-
-const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
-
-/** Item sets of the sample build, and the count after one more set. */
-const SAMPLE_ITEM_SETS = 2;
-const ITEM_SETS_WITH_NEW = 3;
 
 test("boots with mock shell, tabs, and Browse picker fills data dir", async ({ page }) => {
   await page.goto("/");
@@ -38,9 +37,7 @@ test("tracks dirty badge across Config edit and clears it on Save", async ({ pag
   await expect(page.getByText("Untitled")).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 
-  await page.getByRole("tab", { name: "Config" }).click();
-  await page.getByLabel("Bandit quest").selectOption("Oak");
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await makeDirtyViaBandit(page, "Oak");
 
   await saveBuildAs(page, "e2e-build");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
@@ -49,9 +46,7 @@ test("tracks dirty badge across Config edit and clears it on Save", async ({ pag
 
 test("guards New Build when dirty with Cancel and Discard changes", async ({ page }) => {
   await openLoadedBuild(page);
-  await page.getByRole("tab", { name: "Config" }).click();
-  await page.getByLabel("Bandit quest").selectOption("Oak");
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await makeDirtyViaBandit(page, "Oak");
 
   await page.getByRole("button", { name: "New Build" }).click();
   const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
@@ -60,19 +55,74 @@ test("guards New Build when dirty with Cancel and Discard changes", async ({ pag
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
 
-  await page.getByRole("button", { name: "New Build" }).click();
-  await page.getByRole("button", { name: "Discard changes" }).click();
-  await expect(page.getByText("Marauder · Lv 1")).toBeVisible();
+  await discardToNewBuild(page);
+});
+
+test("guards Import and Saved Build Load when dirty with Cancel and Discard", async ({ page }) => {
+  await openLoadedBuild(page);
+  await saveBuildAs(page, "saved-clean");
+  await makeDirtyViaBandit(page, "Alira");
+
+  await openTab(page, "Import");
+  await submitImportText(page, SAMPLE_POE2_XML);
+  const discardDialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await expect(discardDialog).toBeVisible();
+  await discardDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(discardDialog).toBeHidden();
+  await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
+
+  await page.getByRole("button", { name: "Builds" }).click();
+  const buildsDialog = page.getByRole("dialog", { name: "Saved builds" });
+  await buildsDialog.getByRole("button", { name: "Load saved-clean" }).click();
+  await expect(discardDialog).toBeVisible();
+  await discardDialog.getByRole("button", { name: "Discard changes" }).click();
+
+  await expect(discardDialog).toBeHidden();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await openTab(page, "Config");
+  await expect(page.getByLabel("Bandit quest")).toHaveValue("None");
+});
+
+test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ page }) => {
+  await openLoadedBuild(page);
+  await openTab(page, "Notes");
+  await page.getByLabel("Build notes").fill("Saved PoE 1 notes");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await saveBuildAs(page, "jugg-base");
+
+  await switchGame(page, "PoE 2");
+  await openTab(page, "Import");
+  await loadGameData(page, "PoE 2");
+  await submitImportText(page, SAMPLE_POE2_XML);
+  await expect(page.getByText("Sorceress / Stormweaver · Lv 90")).toBeVisible();
+  await saveBuildAs(page, "sorc-base");
+
+  const picker = page.getByLabel("Compare against saved build");
+  await picker.selectOption("jugg-base");
+  await expect(page.getByRole("alert")).toContainText(
+    "jugg-base is a PoE 1 build. Switch game to compare.",
+  );
+
+  await page.getByRole("button", { name: "Builds" }).click();
+  const dialog = page.getByRole("dialog", { name: "Saved builds" });
+  await dialog.getByRole("button", { name: "Load jugg-base" }).click();
+  await expect(page.getByRole("button", { exact: true, name: "PoE 1" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await openTab(page, "Notes");
+  await expect(page.getByLabel("Build notes")).toHaveValue("Saved PoE 1 notes");
+
+  await page.getByRole("button", { name: "Builds" }).click();
+  await dialog.getByRole("button", { name: "Delete sorc-base" }).click();
+  await expect(dialog.getByText("sorc-base")).toBeHidden();
+  await dialog.getByRole("button", { name: "Close" }).click();
 });
 
 test("compares against a saved build and shows stat deltas", async ({ page }) => {
   await openLoadedBuild(page);
   await saveBuildAs(page, "e2e-build");
-
-  await page.getByRole("tab", { name: "Config" }).click();
-  await page.getByLabel("Bandit quest").selectOption("Oak");
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await makeDirtyViaBandit(page, "Oak");
 
   const picker = page.getByLabel("Compare against saved build");
   await picker.selectOption("e2e-build");
@@ -83,120 +133,41 @@ test("compares against a saved build and shows stat deltas", async ({ page }) =>
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 });
 
-test("renders Canvas 2D passive tree, allocates via search, undoes/redoes, and opens Calcs breakdown", async ({
+test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shortcuts modal", async ({
   page,
 }) => {
   await openLoadedBuild(page);
-  await page.getByRole("tab", { name: "Tree" }).click();
+  await openTab(page, "Notes");
+  const notes = page.getByLabel("Build notes");
+  const initialNotes = await notes.inputValue();
 
-  const canvas = page.getByLabel("Passive tree");
-  await expect(canvas).toBeVisible();
-  await expect(isCanvasPainted(canvas)).resolves.toBe(true);
+  await notes.fill("Edited for shortcut test");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
-  const pointsBefore = await readText(page.locator(".tree-points"));
-  await page.getByPlaceholder("Search nodes by name or stat...").fill("keystone");
-  await page.getByRole("button", { name: "Next" }).click();
-  await clickCenteredNode(canvas, "keystone 6");
+  // Inside a textarea, Ctrl+Z must not trigger build undo.
+  await notes.focus();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
-  await expect(page.locator(".tree-points")).not.toHaveText(pointsBefore);
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  // Outside inputs, Ctrl+Z undoes and Ctrl+Shift+Z redoes.
+  await page.locator("header h1").click();
+  await page.keyboard.press("Control+z");
+  await expect(notes).toHaveValue(initialNotes);
+  await expect(page.getByRole("button", { name: "Redo" })).toBeEnabled();
 
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".tree-points")).toHaveText(pointsBefore);
-  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(notes).toHaveValue("Edited for shortcut test");
+  await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
 
-  await page.getByRole("button", { name: "Redo" }).click();
-  await expect(page.locator(".tree-points")).not.toHaveText(pointsBefore);
-
-  await page.getByRole("tab", { name: "Calcs" }).click();
-  const defence = page.getByRole("region", { name: "Defence and Mitigation card" });
-  await defence.getByRole("button", { name: "Life" }).click();
-  const panel = page.getByRole("region", { name: "Stat Breakdown" });
-  await expect(panel).toBeVisible();
-  await expect(panel).toContainText("Tree:Heart of the Warrior");
-});
-
-test("switches the power heatmap and navigates the tree with the keyboard", async ({ page }) => {
-  await openLoadedBuild(page);
-  await page.getByRole("tab", { name: "Tree" }).click();
-  const canvas = page.getByLabel("Passive tree");
-  await expect(canvas).toBeVisible();
-
-  // A select inside its label also takes the option texts in its accessible name.
-  const power = page.getByRole("combobox", { name: /^Power/u });
-  const legend = page.getByRole("list", { name: "Power legend" });
-  await power.selectOption("DPS");
-  await expect(legend).toBeVisible();
-  await expect(page.getByText("Calculating power…")).toBeHidden();
-  await expect(page.getByText(/Power failed/u)).toBeHidden();
-  await power.selectOption("Life");
-  await page.getByLabel("Per point").check();
-  await page.getByRole("button", { name: "Power Report" }).click();
-  const report = page.getByRole("complementary", { name: "Power report" });
-  await report.getByRole("row").getByRole("button").first().click();
-  await expect(report.locator("tr[aria-current='true']")).toBeVisible();
-  await report.getByRole("button", { name: "Close power report" }).click();
-  await expect(report).toBeHidden();
-  await power.selectOption("Off");
-  await expect(legend).toBeHidden();
-
-  const search = page.getByLabel("Search nodes");
-  await canvas.focus();
-  await page.keyboard.press("/");
-  await expect(search).toBeFocused();
-  await page.keyboard.type("is:keystone -is:allocated");
-  await expect(page.getByText(/· [1-9]\d* matches/u)).toBeVisible();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Shift+Enter");
-  await expect(search).toHaveValue("is:keystone -is:allocated");
-  await canvas.focus();
+  // `?` toggles the keyboard shortcuts dialog and Escape closes it.
+  await page.keyboard.press("?");
+  const modal = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText("Ctrl/Cmd+Z");
   await page.keyboard.press("Escape");
-  await expect(search).toHaveValue("");
-  await expect(canvas).toBeFocused();
-});
+  await expect(modal).toBeHidden();
 
-test("creates, renames, and deletes an item set", async ({ page }) => {
-  await openLoadedBuild(page);
-  await page.getByRole("tab", { name: "Items" }).click();
-  const sets = page.getByRole("combobox", { name: /^Item Set/u });
-  const options = sets.locator("option");
-  await expect(options).toHaveCount(SAMPLE_ITEM_SETS);
-
-  await page.getByRole("button", { name: "New Item Set" }).click();
-  await expect(options).toHaveCount(ITEM_SETS_WITH_NEW);
-  await expect(sets).toHaveValue(String(ITEM_SETS_WITH_NEW));
-
-  await page.getByRole("button", { name: "Rename Item Set" }).click();
-  await page.getByLabel("New title for Item Set").fill("Endgame");
-  await page.getByRole("button", { exact: true, name: "Save" }).click();
-  await expect(options.last()).toHaveText("Endgame");
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
-
-  await page.getByRole("button", { name: "Delete Item Set" }).click();
-  await expect(options).toHaveCount(SAMPLE_ITEM_SETS);
-  await expect(sets).not.toContainText("Endgame");
-});
-
-/** `text` with its regex metacharacters escaped, so a gem name matches literally. */
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
-}
-
-test("ranks supports by impact and adds the top support to the group", async ({ page }) => {
-  await openLoadedBuild(page);
-  await page.getByRole("tab", { name: "Skills" }).click();
-  await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  await page.getByRole("checkbox", { name: "Rank supports for Main" }).check();
-  await page.getByLabel("Rank metric for Main").selectOption("Hit DPS");
-  await expect(page.getByText(/^Baseline Hit DPS: /u)).toBeVisible();
-
-  const list = page.getByRole("list", { name: "Ranked supports for Main" });
-  const top = list.getByRole("button").first();
-  await expect(top).toContainText(/[+-]\d+\.\d%/u);
-  const text = await readText(top);
-  const [name = ""] = text.split(" Lv ");
-  await top.click();
-  await expect(page.getByLabel(`Enable gem ${name}`, { exact: true })).toBeVisible();
-  const added = new RegExp(`^${escapeRegExp(name)} Lv `, "u");
-  await expect(list.getByRole("button", { name: added })).toBeHidden();
+  await openTab(page, "Import");
+  await expect(page.getByLabel("Build share code or XML")).toBeVisible();
 });

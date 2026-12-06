@@ -21,7 +21,6 @@ import {
 import type { Direction, MockHistory } from "./mock-saved";
 import {
   allocateNodes,
-  exportOf,
   mockNodePower,
   removeConfig,
   setCharacterChoices,
@@ -46,6 +45,8 @@ import {
   withFlags,
 } from "./mock-saved";
 import { buildForTarget, createSkillMockCommands, mockInspectCalcs } from "./mock-build/skills";
+import { copySetSnapshots, createSetMockCommands } from "./mock-build/sets";
+import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
 import {
   previewItemDiff,
   previewNodeDiff,
@@ -54,8 +55,6 @@ import {
   setMasteryEffect,
 } from "./mock-stats";
 import { createItemMockCommands } from "./mock-build/items";
-import { createNativeMockCommands } from "./mock-build/native";
-import { createSetMockCommands } from "./mock-build/sets";
 import { demoStatBreakdown } from "./mock-build/breakdown";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
@@ -82,8 +81,13 @@ function requireBuild(state: MockState): BuildView {
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
 function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): BuildView {
   const current = requireBuild(state);
+  const edited = edit(current);
+  const withInherited = copySetSnapshots(current, edited);
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
-  const next = recalculate(edit(current), baseStats, demoTree(current.game));
+  const next = copySetSnapshots(
+    withInherited,
+    recalculate(withInherited, baseStats, demoTree(current.game)),
+  );
   if (buildContentKey(next) === buildContentKey(current)) {
     // An edit that changes nothing is not an undo step.
     return current;
@@ -131,14 +135,8 @@ function statusOf(state: MockState): AppStatus {
 }
 
 function importInto(state: MockState, input: string): BuildImportSummary {
-  const text = input.trim();
-  const minimumShareCodeLength = 16;
-  if (!text.startsWith("<") && text.length < minimumShareCodeLength) {
-    throw new Error("input is not build XML or a share code");
-  }
-  const game: Game = text.startsWith("<PathOfBuilding2") ? "poe2" : "poe1";
-  const build = startBuild(state, demoBuild(game, state.loaded.has(game)));
-  const { class_name, ascend_class_name, level, evaluated, stats, warnings } = build;
+  const build = startBuild(state, importMockBuild(input, state.loaded));
+  const { class_name, ascend_class_name, level, evaluated, game, stats, warnings } = build;
   return { ascend_class_name, class_name, evaluated, game, level, stats, warnings };
 }
 

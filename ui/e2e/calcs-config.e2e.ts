@@ -1,0 +1,180 @@
+// E2E tests use Playwright's test/expect API with mutable page handles.
+/* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
+
+// Playwright page fixtures are mutable browser handles.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import {
+  exerciseSetCrud,
+  makeDirtyViaBandit,
+  openBuildOnTab,
+  openLoadedBuild,
+  openTab,
+  saveBuildAs,
+  sidebarStatRow,
+} from "./support";
+import { expect, test } from "@playwright/test";
+
+test("filters, sorts, and toggles Changed only in StatInspector", async ({ page }) => {
+  await openLoadedBuild(page);
+  await saveBuildAs(page, "calcs-base");
+  await makeDirtyViaBandit(page, "Oak");
+  await page.getByLabel("Compare against saved build").selectOption("calcs-base");
+
+  await openTab(page, "Calcs");
+  const inspector = page.getByRole("region", { name: "All Calculated Stats" });
+
+  await inspector.getByLabel("Search stats").fill("overcap");
+  await expect(inspector.getByText("FireResistOverCap")).toBeVisible();
+  await expect(inspector.getByText("1 rows")).toBeVisible();
+
+  await inspector.getByLabel("Search stats").fill("");
+  await inspector.getByRole("button", { name: /^Name/u }).click();
+  await inspector.getByRole("button", { name: /^Value/u }).click();
+
+  const changedOnly = inspector.getByLabel("Changed only");
+  await changedOnly.check();
+  await expect(changedOnly).toBeChecked();
+  await expect(inspector.getByRole("button", { name: "Life" })).toBeVisible();
+  await expect(inspector.getByText("FireResistOverCap")).toBeHidden();
+});
+
+test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigation", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Skills");
+  await page.getByLabel("Include Main in Full DPS").check();
+
+  // Click a Sidebar stat to jump straight to Calcs and open its breakdown.
+  const sidebar = page.getByRole("complementary", { name: "Build stats" });
+  await sidebar.getByRole("button", { name: "Total EHP" }).click();
+
+  await expect(page.getByRole("tab", { name: "Calcs" })).toHaveAttribute("aria-selected", "true");
+  const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
+  await expect(breakdown).toBeVisible();
+  await expect(breakdown).toContainText("Total EHP");
+
+  const survCard = page.getByRole("region", { name: "Survivability and EHP card" });
+  await survCard.getByRole("button", { name: "Physical Max Hit" }).click();
+  await expect(breakdown).toContainText("PhysicalMaximumHitTaken");
+
+  const offenceCard = page.getByRole("region", { name: "Skill Offence card" });
+  await offenceCard.getByRole("button", { name: "Full DPS" }).click();
+  await expect(breakdown).toContainText("FullDPS");
+
+  await offenceCard.getByRole("button", { exact: true, name: "Hit Chance" }).click();
+  await expect(breakdown).toContainText("HitChance");
+});
+
+test("shows Full DPS per-skill table and inspects skills in Calcs without dirtying build", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Skills");
+  await page.getByLabel("Include Main in Full DPS").check();
+  await page.getByLabel("New group label").fill("Secondary");
+  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByLabel("Gem name for Secondary").fill("Arc");
+  await page.getByRole("button", { name: "+ Add Gem" }).last().click();
+  await page.getByLabel("Gem name for Secondary").fill("Fireball");
+  await page.getByRole("button", { name: "+ Add Gem" }).last().click();
+  await page.getByLabel("Include Secondary in Full DPS").check();
+
+  await saveBuildAs(page, "full-dps-clean");
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+
+  await openTab(page, "Calcs");
+  const fullDpsTable = page.getByRole("table", { name: "Full DPS Skills" });
+  await expect(fullDpsTable).toBeVisible();
+  await expect(fullDpsTable).toContainText("1: Main");
+  await expect(fullDpsTable).toContainText("2: Secondary");
+  await expect(fullDpsTable).toContainText("Cleave");
+  await expect(fullDpsTable).toContainText("Arc");
+
+  // Switch independent Calcs skill picker without dirtying the build.
+  const skillPicker = page.getByLabel("Calcs skill group");
+  await skillPicker.selectOption("1");
+  await expect(page.getByLabel("Calcs active skill")).toBeVisible();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+});
+
+test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page }) => {
+  await openBuildOnTab(page, "Config");
+
+  const bossTier = page.getByLabel("Enemy boss tier");
+  await expect(bossTier).toHaveValue("Pinnacle");
+  await bossTier.selectOption("Uber");
+  await expect(bossTier).toHaveValue("Uber");
+
+  const enemyLevel = page.getByLabel("Enemy level");
+  await enemyLevel.fill("85");
+  await enemyLevel.press("Enter");
+  await expect(enemyLevel).toHaveValue("85");
+
+  await page.getByLabel("Bandit quest").selectOption("Alira");
+  await page.getByLabel("Major God").selectOption({ label: "Soul of the Brine King" });
+  await page.getByLabel("Minor God").selectOption({ label: "Soul of Abberath" });
+  await expect(sidebarStatRow(page, "Fire Resistance")).toContainText("90%");
+
+  const powerCharges = page.getByLabel("Use power charges");
+  await expect(powerCharges).toBeChecked();
+  await powerCharges.uncheck();
+  await expect(powerCharges).not.toBeChecked();
+
+  const frenzyCharges = page.getByLabel("Use frenzy charges");
+  await frenzyCharges.check();
+  await expect(frenzyCharges).toBeChecked();
+
+  await page.getByLabel("Onslaught").check();
+  const rage = page.getByLabel("Rage");
+  await rage.fill("25");
+  await rage.press("Enter");
+  await expect(rage).toHaveValue("25");
+});
+
+test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and remove", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Config");
+
+  await page.getByLabel("Block 1 title").fill("Core Buffs");
+  await page.getByLabel("Custom modifier lines").fill("+50 to maximum Life");
+  await page.getByRole("button", { name: "Add block" }).click();
+
+  const secondBlock = page.getByTestId("custom-mod-block-1");
+  await secondBlock.getByLabel("Block 2 title").fill("Optional Buffs");
+  await secondBlock.getByLabel("Custom modifier lines").fill("+100 to maximum Life");
+  await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).uncheck();
+
+  await page.getByRole("button", { name: "Apply modifiers" }).click();
+  await expect(sidebarStatRow(page, "Life")).toContainText("4,260");
+
+  // Enable the second block and re-apply to confirm both blocks sum.
+  await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).check();
+  await page.getByRole("button", { name: "Apply modifiers" }).click();
+  await expect(sidebarStatRow(page, "Life")).toContainText("4,360");
+
+  // Remove the second block and apply.
+  await secondBlock.getByRole("button", { name: "Remove Optional Buffs" }).click();
+  await page.getByRole("button", { name: "Apply modifiers" }).click();
+  await expect(sidebarStatRow(page, "Life")).toContainText("4,260");
+});
+
+test("manages Config Set CRUD with independent per-set config values", async ({ page }) => {
+  await openBuildOnTab(page, "Config");
+
+  const sets = page.getByRole("combobox", { name: /^Config Set/u });
+  await sets.selectOption("2");
+  const enemyLevel = page.getByLabel("Enemy level");
+  await expect(enemyLevel).toHaveValue("");
+
+  await enemyLevel.fill("92");
+  await enemyLevel.press("Enter");
+  await expect(enemyLevel).toHaveValue("92");
+
+  await sets.selectOption("1");
+  await expect(enemyLevel).toHaveValue("84");
+  await sets.selectOption("2");
+  await expect(enemyLevel).toHaveValue("92");
+
+  await exerciseSetCrud(page, "Config Set", "Uber Boss");
+});
