@@ -391,6 +391,7 @@ pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
             let (caps, used) = match_template(line, template)?;
             (used == line.len()).then(|| build(&caps))
         })
+        .or_else(|| super::specials::lookup_trigger(line))
 }
 
 /// Stat lines of the core keystones, as in the `PoE 1` `3_30` passive tree.

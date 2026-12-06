@@ -1,6 +1,6 @@
 //! Enemy mitigation of hits: resistances, penetration, and physical damage reduction.
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
 use crate::calc::setup::Env;
 
@@ -75,7 +75,7 @@ fn penetration(db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
     }
 }
 
-/// Enemy `DamageTaken` modifiers of a hit (`CalcOffence.lua:3538-3539`), such as Shock.
+/// Enemy `DamageTaken` modifiers of a hit (`CalcOffence.lua:3538-3539, 3620-3628`), such as Shock.
 fn damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     let names = ["DamageTaken", &format!("{kind}DamageTaken")];
     let mut inc = env.enemy_db.sum(ModType::Inc, &names, cfg);
@@ -83,6 +83,25 @@ fn damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
         inc += env
             .enemy_db
             .sum(ModType::Inc, &["ElementalDamageTaken"], cfg);
+    }
+    let global = EvalConfig::default();
+    if cfg.flags.contains(ModFlags::PROJECTILE) {
+        inc += env
+            .enemy_db
+            .sum(ModType::Inc, &["ProjectileDamageTaken"], &global);
+        if cfg.flags.contains(ModFlags::ATTACK) {
+            inc += env
+                .enemy_db
+                .sum(ModType::Inc, &["ProjectileAttackDamageTaken"], &global);
+        }
+    }
+    if cfg
+        .keyword_flags
+        .intersects(KeywordFlags::TRAP | KeywordFlags::MINE)
+    {
+        inc += env
+            .enemy_db
+            .sum(ModType::Inc, &["TrapMineDamageTaken"], &global);
     }
     (1.0 + inc / 100.0) * env.enemy_db.more(&names, cfg)
 }

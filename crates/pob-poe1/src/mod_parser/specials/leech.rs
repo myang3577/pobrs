@@ -1,6 +1,6 @@
 //! Whole-line specials for leech effects that persist at a full pool.
 
-use pob_core::mod_db::Mod;
+use pob_core::mod_db::{Mod, ModTag, ModType};
 
 use super::super::scan::Captures;
 use super::super::special::Build;
@@ -13,7 +13,22 @@ fn energy_shield_leech_at_full_energy_shield(_: &Captures) -> Vec<Mod> {
     vec![Mod::flag("CanLeechEnergyShieldOnFullEnergyShield")]
 }
 
+fn doubled_es_leech_instance(_: &Captures) -> Vec<Mod> {
+    vec![
+        Mod::number("MaxEnergyShieldLeechInstance", ModType::More, 100.0).with_tag(
+            ModTag::GlobalLimit {
+                limit: 100.0,
+                key: "MaxEnergyShieldLeechInstanceDoubledLimit".to_owned(),
+            },
+        ),
+    ]
+}
+
 pub(in crate::mod_parser) const LEECH_SPECIALS: &[(&str, Build)] = &[
+    (
+        "maximum recovery per energy shield leech is doubled",
+        doubled_es_leech_instance,
+    ),
     (
         "life leech effects are not removed at full life",
         life_leech_at_full_life,

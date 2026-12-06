@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use super::super::SERVER_TICK_RATE;
 use super::super::skill::MainSkill;
 use super::super::timing;
-use super::{chain_max, enabled_skills, is_chaining, stored_cooldown_uses};
+use super::{enabled_skills, is_chaining, stored_cooldown_uses};
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -54,6 +54,9 @@ fn apply_pact(
 ) {
     let pact_db = pact.mod_db(env);
     let cfg = pact.config();
+    if pact_db.flag(&["DisableSkill"], &cfg) && !pact_db.flag(&["EnableSkill"], &cfg) {
+        return;
+    }
     let Some(cooldown) = timing::calc_cooldown(pact, &pact_db, &cfg) else {
         return;
     };
@@ -107,7 +110,6 @@ struct BeidatCoverage {
 }
 
 /// Adds the Pact of Beidat projectiles, beam chains, and cascades (`CalcOffence.lua:2971`).
-/// `calc_chaining` adds `BeidatAdditionalBeamChains` to `ChainMax`.
 fn apply_beidat_coverage(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
@@ -122,11 +124,13 @@ fn apply_beidat_coverage(
             out.stat("ProjectileCount") + coverage.projectiles,
         );
     }
-    if !skill.is_projectile() && chain_max(skill, db, cfg).is_some() {
-        out.set(
-            "BeidatAdditionalBeamChains",
-            coverage.beam_chains * db.more(&["ChainCountMax"], cfg),
-        );
+    if !skill.is_projectile() && out.stats.contains_key("ChainMax") {
+        let extra = coverage.beam_chains * db.more(&["ChainCountMax"], cfg);
+        let chain_max = out.stat("ChainMax") + extra;
+        out.set("BeidatAdditionalBeamChains", extra);
+        out.set("ChainMax", chain_max);
+        out.set("ChainMaxString", chain_max);
+        out.set("ChainRemaining", (chain_max - out.stat("Chain")).max(0.0));
     }
     if skill.has_type("Cascadable") {
         out.set("BeidatAdditionalCascades", coverage.cascades);

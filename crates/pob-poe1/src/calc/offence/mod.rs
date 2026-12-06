@@ -208,13 +208,6 @@ fn hit_pass(
     if crit_chance != 0.0 {
         db.state.set_condition("CritInPast8Sec", true);
     }
-    // Skill modifiers can scale with the chain count (`PerStat` of `ChainMax`).
-    if let Some(chain_max) = skill_misc::chain_max(skill, db, cfg) {
-        let beidat = out.stat("BeidatAdditionalBeamChains");
-        db.state
-            .stats
-            .insert("ChainMax".to_owned(), chain_max + beidat);
-    }
     let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);
     let average = average_hit * out.stat("HitChance") / 100.0;
     out.set("AverageHit", average_hit);
@@ -385,7 +378,13 @@ fn calculate_skill(
         });
     }
     leech::calculate(env, &hands, double_hits, out);
-    skill_misc::calculate(env, skill, &db, &cfg, out);
+    // Upstream sets `AverageBurstDamage` inside each hit pass, so dual-wielding keeps the last
+    // pass's `AverageDamage` (`CalcOffence.lua:3846-3849`).
+    let last_average = off_pass.as_ref().map_or_else(
+        || out.stat("AverageDamage"),
+        |(off, _, _)| off.stat("AverageDamage"),
+    );
+    skill_misc::calculate(env, skill, &db, &cfg, last_average, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     if off_hand.is_some() {
         zero_unset_combined_stats(out, ailments::show_average(skill, &db, &cfg));
@@ -462,6 +461,20 @@ pub(super) fn main_skill_is_totem(env: &Env<'_>) -> bool {
 /// Conditions that the main skill implies in combat, such as `AttackedRecently`.
 pub(super) fn main_skill_conditions(env: &Env<'_>) -> Vec<&'static str> {
     MainSkill::resolve(env).map_or_default(|skill| skill_misc::recent_conditions(&skill))
+}
+
+/// `FortifyDuration` increase and override from the main skill's modifier store
+/// (`CalcPerform.lua:681, 687`), falling back to `env.db` when there is no main skill.
+pub(super) fn main_skill_fortify_duration(env: &Env<'_>) -> (f64, Option<f64>) {
+    let cfg = EvalConfig::default();
+    let read = |store: &dyn ModStore| {
+        let inc = store.sum(ModType::Inc, &["FortifyDuration"], &cfg);
+        let over = store
+            .override_val(&["FortifyDuration"], &cfg)
+            .and_then(|v| v.as_number());
+        (inc, over)
+    };
+    MainSkill::resolve(env).map_or_else(|| read(&env.db), |main| read(&main.mod_db(env)))
 }
 
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,

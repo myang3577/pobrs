@@ -81,6 +81,39 @@ fn curse_raises_damage_taken_by_the_enemy() -> TestResult {
 }
 
 #[test]
+fn snipers_mark_increases_projectile_hit_damage() -> TestResult {
+    let mut bundle = bundle_with_hexes(&[])?;
+    let mut mark = SkillSpec::spell(
+        "SnipersMark",
+        "projectile_damage_taken_+%",
+        [29.0, 29.0],
+        "ProjectileDamageTaken",
+    );
+    mark.types = &["Mark", "AppliesCurse", "Spell"];
+    mark.mod_type = "INC";
+    mark.tags = json!([{"type": "GlobalEffect", "effectType": "Curse"}]);
+    add_skill(&mut bundle, &mark)?;
+    let marked = format!("{SPELL}{}", hex_group("SnipersMark", "Gloves"));
+    for (projectile, ratio) in [(false, 1.0), (true, 1.29)] {
+        if projectile {
+            let spell = bundle
+                .skills
+                .iter_mut()
+                .find(|s| s.id == "PlainSpell")
+                .ok_or("missing spell")?;
+            spell.skill_types.push("Projectile".to_owned());
+        }
+        let plain = eval_groups(SPELL, &bundle, true)?;
+        let with_mark = eval_groups(&marked, &bundle, true)?;
+        crate::calc::fixtures::assert_close(
+            with_mark.stat("AverageHit") / plain.stat("AverageHit"),
+            ratio,
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn curses_add_the_enemy_self_ailment_chances_to_ailment_chances() -> TestResult {
     let hexes = [
         ("HexIgnite", "SelfIgniteChance", 25.0),

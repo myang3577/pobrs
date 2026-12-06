@@ -5,7 +5,120 @@ use serde_json::json;
 
 use crate::{Gear, Spec, TestResult, build_xml, constants, data, item, run, tree};
 
-use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, check_near, test_attack_skill};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, assert_close, bundle_with_types, check_near, eval_bundle,
+    test_attack_skill,
+};
+
+#[test]
+fn dual_wield_burst_damage_uses_the_off_hand_average() -> TestResult {
+    let sword = |slot, damage: &str| Gear {
+        slot,
+        text: item("Rusted Sword", &["Quality: 0", damage]),
+    };
+    let nodes = [
+        START_NODE,
+        crate::Node(
+            2,
+            "Hits",
+            "notable",
+            &["Hits can't be Evaded", "Never deal Critical Strikes"],
+        ),
+    ];
+    let average = |gear: &[Gear]| {
+        run(
+            &Spec {
+                gear,
+                skill: true,
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let off_damage = "Adds 100 to 100 Physical Damage";
+    let single = average(&[sword("Weapon 1", off_damage)])?;
+    let dual = average(&[
+        sword("Weapon 1", "Quality: 0"),
+        sword("Weapon 2", off_damage),
+    ])?;
+    assert_eq!(dual.stat("AverageBurstHits"), 1.0);
+    assert_eq!(
+        dual.stat("AverageBurstDamage"),
+        single.stat("AverageDamage")
+    );
+    assert!(dual.stat("AverageDamage") < dual.stat("AverageBurstDamage"));
+    Ok(())
+}
+
+#[test]
+fn bow_mastery_converts_projectile_speed_to_bow_hit_damage() -> TestResult {
+    let mut bundle = bundle_with_types(&["Projectile", "RangedAttack"])?;
+    let shot = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "TestStrike")
+        .ok_or("missing attack")?;
+    shot.skill_types.retain(|kind| kind != "Melee");
+    let mut bow = bundle
+        .bases
+        .iter()
+        .find(|b| b.name == "Rusted Sword")
+        .cloned()
+        .ok_or("missing weapon base")?;
+    "Short Bow".clone_into(&mut bow.name);
+    "Bow".clone_into(&mut bow.item_type);
+    bundle.bases.push(bow);
+    let run_with = |weapon, enabled| {
+        let nodes = [
+            START_NODE,
+            crate::Node(
+                2,
+                "Projectiles",
+                "notable",
+                &[
+                    "50% increased Projectile Speed",
+                    "Skills fire 2 additional Projectiles",
+                    "Skills Chain +1 times",
+                    "Projectile Attack Skills have 50% increased Critical Strike Chance",
+                ],
+            ),
+            crate::Node(
+                3,
+                "Bow Mastery",
+                "notable",
+                &["Increases and Reductions to Projectile Speed also apply to Damage with Bows"],
+            ),
+        ];
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item(weapon, &["Quality: 0"]),
+        }];
+        eval_bundle(
+            &Spec {
+                gear: &gear,
+                skill: true,
+                nodes: if enabled { &[2, 3] } else { &[2] },
+                ..Spec::default()
+            },
+            &nodes,
+            &bundle,
+            true,
+        )
+    };
+    let plain = run_with("Short Bow", false)?;
+    let bow = run_with("Short Bow", true)?;
+    assert_eq!(bow.stat("ProjectileCount"), 3.0);
+    assert_eq!(bow.stat("ChainMax"), 1.0);
+    assert_close(bow.stat("CritChance"), 7.5);
+    assert_close(bow.stat("AverageHit") / plain.stat("AverageHit"), 1.5);
+    let sword = run_with("Rusted Sword", true)?;
+    assert_eq!(
+        sword.stat("AverageHit"),
+        run_with("Rusted Sword", false)?.stat("AverageHit")
+    );
+    Ok(())
+}
 
 #[test]
 fn base_armour_movement_penalty_lowers_movement_speed() -> TestResult {

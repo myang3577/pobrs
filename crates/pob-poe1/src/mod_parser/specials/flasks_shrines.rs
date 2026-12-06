@@ -60,6 +60,19 @@ fn charges_per_empty_slot(c: &Captures) -> Vec<Mod> {
 }
 
 pub(in crate::mod_parser) static FLASK_CHARGE_SPECIALS: &[(&str, Build)] = &[
+    ("you can have an additional tincture active", |_| {
+        vec![Mod::number("TinctureLimit", ModType::Base, 1.0)]
+    }),
+    ("you can have # additional tinctures active", |c| {
+        vec![Mod::number("TinctureLimit", ModType::Base, num(c))]
+    }),
+    (
+        "tinctures inflict weeping wounds instead of mana burn",
+        |_| vec![Mod::flag("Condition:WeepingWoundsInsteadOfManaBurn")],
+    ),
+    ("tincture effects also apply to ranged weapons", |_| {
+        vec![Mod::flag("TinctureRangedWeapons")]
+    }),
     (
         "magic utility flasks applied to you have #% increased effect",
         |c| {

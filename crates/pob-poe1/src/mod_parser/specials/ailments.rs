@@ -1,6 +1,6 @@
 //! Whole-line specials for damaging ailment stacking, base duration, and fire-only damage.
 
-use pob_core::mod_db::{Mod, ModTag, ModType, StatThresholdTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType, StatThresholdTag};
 
 use super::super::pipeline::wrap_aura_mod;
 use super::super::scan::Captures;
@@ -310,4 +310,38 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
     ("immunity to curses during effect", |_| {
         flask_immune(&["Curse"])
     }),
+    (
+        "#% increased elemental damage with hits and ailments for each type of elemental ailment on enemy",
+        |c| {
+            [
+                "Frozen", "Chilled", "Ignited", "Shocked", "Scorched", "Brittle", "Sapped",
+            ]
+            .into_iter()
+            .map(|ailment| {
+                Mod::number("ElementalDamage", ModType::Inc, num(c))
+                    .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
+                    .with_tag(ModTag::ActorCondition {
+                        actor: Some("enemy".to_owned()),
+                        var: Some(ailment.to_owned()),
+                        neg: false,
+                    })
+            })
+            .collect()
+        },
+    ),
+    (
+        "all damage from critical strikes can apply lightning ailments during effect",
+        |_| {
+            ["Physical", "Cold", "Fire", "Chaos"]
+                .into_iter()
+                .flat_map(|kind| {
+                    ["Shock", "Sap"].into_iter().map(move |ailment| {
+                        Mod::flag(&format!("{kind}Can{ailment}"))
+                            .with_tag(ModTag::condition("UsingFlask"))
+                            .with_tag(ModTag::not_condition("NeverCrit"))
+                    })
+                })
+                .collect()
+        },
+    ),
 ];

@@ -26,7 +26,7 @@ pub(super) use flasks_shrines::{FLASK_CHARGE_SPECIALS, FLASK_IMMUNITY_SPECIALS, 
 pub(super) use kill_recovery::KILL_RECOVERY_SPECIALS;
 pub(super) use leech::LEECH_SPECIALS;
 pub(super) use projectiles::PROJECTILE_SPECIALS;
-pub(super) use supports::SUPPORT_SPECIALS;
+pub(super) use supports::{SUPPORT_SPECIALS, lookup_trigger};
 pub(super) use tag_phrases::{CONDITION_TAGS, MULTIPLIER_TAGS};
 pub(super) use utility::UTILITY_SPECIALS;
 

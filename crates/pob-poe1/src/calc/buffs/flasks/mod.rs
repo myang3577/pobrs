@@ -8,8 +8,10 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
 mod recovery;
+mod tincture;
 
 use self::recovery::{FlaskRecovery, flask_recovery};
+use self::tincture::PendingTinctures;
 use super::merge_mods;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
@@ -33,12 +35,14 @@ pub(in crate::calc) struct ActiveFlaskRecovery {
     recovery: FlaskRecovery,
 }
 
-/// Pre-buff flask globals and active recovery flasks (`CalcPerform.lua:1642, 1650-1651, 3219`).
+/// Pre-buff flask globals, active recovery flasks, and active tinctures
+/// (`CalcPerform.lua:1642, 1650-1651, 1910-1912, 3219`).
 pub(in crate::calc) struct PendingFlaskRecoveries {
     player_inc: f64,
     duration_inc: f64,
     total_rate_inc: f64,
     flasks: Vec<ActiveFlaskRecovery>,
+    tinctures: PendingTinctures,
 }
 
 struct PendingFlask {
@@ -51,6 +55,7 @@ struct PendingFlask {
     global: Vec<Mod>,
     buff_mods: Vec<Mod>,
     item_inc: f64,
+    quality: f64,
     recovery: FlaskRecovery,
 }
 
@@ -118,10 +123,14 @@ fn is_flask_local(m: &Mod) -> bool {
         ("FlaskChargesUsed", ModType::Inc),
         ("FlaskChargeRecovery", ModType::Inc),
     ];
+    is_local_mod(m, &LOCAL)
+}
+
+fn is_local_mod(m: &Mod, stats: &[(&str, ModType)]) -> bool {
     m.tags.is_empty()
         && m.flags.is_empty()
         && m.keyword_flags.is_empty()
-        && LOCAL.contains(&(m.name.as_str(), m.mod_type))
+        && stats.contains(&(m.name.as_str(), m.mod_type))
 }
 
 fn collect_flask(
@@ -138,17 +147,7 @@ fn collect_flask(
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let clean_base = base_name.replace(' ', "");
-    if !clean_base.is_empty() {
-        db.state.set_condition(&format!("Have{clean_base}"), true);
-    }
-    let source = format!("Flask:{}", parsed.name);
-    let mods = gear::item_mods_for(&parsed, &source);
     let flask_def = base.and_then(|def| def.flask.as_ref());
-    if let Some(flask) = flask_def
-        && flask.life > 0.0
-    {
-        record_life_flask_stats(db, flask, f64::from(parsed.quality.unwrap_or(0)), &mods);
-    }
     let kind = match (
         flask_def.is_some_and(|f| f.life > 0.0),
         flask_def.is_some_and(|f| f.mana > 0.0),
@@ -159,14 +158,43 @@ fn collect_flask(
         (false, false) if base.is_some_and(|def| def.tincture.is_some()) => FlaskKind::Tincture,
         (false, false) => FlaskKind::Utility,
     };
+    if kind != FlaskKind::Tincture && !clean_base.is_empty() {
+        db.state.set_condition(&format!("Have{clean_base}"), true);
+    }
+    let source = if kind == FlaskKind::Tincture {
+        format!("Tincture:{}", parsed.name)
+    } else {
+        format!("Flask:{}", parsed.name)
+    };
+    let quality = f64::from(parsed.quality.unwrap_or(0));
+    let mods = gear::item_mods_for(&parsed, &source);
+    if let Some(flask) = flask_def
+        && flask.life > 0.0
+    {
+        record_life_flask_stats(db, flask, quality, &mods);
+    }
     let recovery = flask_def.map_or_else(FlaskRecovery::default, |flask| {
-        flask_recovery(flask, f64::from(parsed.quality.unwrap_or(0)), &mods)
+        flask_recovery(flask, quality, &mods)
     });
+    let effect_name = if kind == FlaskKind::Tincture {
+        "TinctureEffect"
+    } else {
+        "FlaskEffect"
+    };
     let (local, global) = mods.into_iter().partition::<Vec<Mod>, _>(|m| {
-        matches!(m.name.as_str(), "FlaskEffect" | "LocalEffect") && m.tags.is_empty()
+        (m.name == effect_name || m.name == "LocalEffect") && m.tags.is_empty()
     });
-    // `calcLocal` removes the modifiers it reads from the flask item (`Item.lua:2227`).
-    let global: Vec<Mod> = global.into_iter().filter(|m| !is_flask_local(m)).collect();
+    // `calcLocal` removes the modifiers it reads from the flask/tincture item (`Item.lua:2227`).
+    let global: Vec<Mod> = global
+        .into_iter()
+        .filter(|m| {
+            if kind == FlaskKind::Tincture {
+                !tincture::is_tincture_local(m)
+            } else {
+                !is_flask_local(m)
+            }
+        })
+        .collect();
     let item_inc: f64 = local
         .iter()
         .filter(|m| m.mod_type == ModType::Inc)
@@ -188,6 +216,7 @@ fn collect_flask(
         global,
         buff_mods,
         item_inc,
+        quality,
         recovery,
     }
 }
@@ -325,13 +354,17 @@ pub(in crate::calc) fn apply(
     data: &GameDataBundle,
     options: &ParseOptions,
 ) -> PendingFlaskRecoveries {
-    let all_flasks: Vec<PendingFlask> = gear::flasks(doc)
-        .into_iter()
-        .map(|(raw, active)| collect_flask(db, raw, active, data, options))
-        // Upstream routes tinctures to `env.tinctures` (`CalcSetup.lua:1078-1080`). No tincture
-        // pass exists yet, so they must not apply as flasks.
-        .filter(|flask| flask.kind != FlaskKind::Tincture)
-        .collect();
+    let mut active_tinctures = Vec::new();
+    let mut all_flasks = Vec::new();
+    for (raw, slot) in gear::flasks(doc) {
+        let flask = collect_flask(db, raw, slot.active, data, options);
+        if flask.kind != FlaskKind::Tincture {
+            all_flasks.push(flask);
+        } else if slot.active {
+            active_tinctures.push((&slot.name, flask));
+        }
+    }
+    active_tinctures.sort_by_key(|(slot, _)| *slot);
     let flags = resolve_active_flasks(db, &all_flasks);
     let pending: Vec<PendingFlask> = all_flasks
         .into_iter()
@@ -368,12 +401,28 @@ pub(in crate::calc) fn apply(
             db.add_mod(m);
         }
     }
+    let tinctures = PendingTinctures {
+        effect_inc: db.sum(ModType::Inc, &["TinctureEffect"], &player_cfg),
+        magic_effect_inc: db.sum(ModType::Inc, &["MagicTinctureEffect"], &player_cfg),
+        limit: 1.0 + db.sum(ModType::Base, &["TinctureLimit"], &default_cfg),
+        items: active_tinctures.into_iter().map(|(_, item)| item).collect(),
+    };
     PendingFlaskRecoveries {
         player_inc,
         duration_inc,
         total_rate_inc,
         flasks,
+        tinctures,
     }
+}
+
+/// Applies active tinctures after mana reservation (`CalcPerform.lua:2187`).
+pub(in crate::calc) fn apply_tinctures(
+    db: &mut ModDB<'_>,
+    pending: &PendingFlaskRecoveries,
+    mana_unreserved: f64,
+) {
+    tincture::apply(db, &pending.tinctures, mana_unreserved);
 }
 
 /// Applies active life and mana flask recovery after buffs and auras (`CalcPerform.lua:3219`).

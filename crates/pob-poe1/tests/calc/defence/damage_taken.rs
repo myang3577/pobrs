@@ -13,6 +13,100 @@ use crate::calc::fixtures::{
 const WARD: Node = Node(2, "Ward", "notable", &["+100 to Ward"]);
 
 #[test]
+fn penetration_immunity_only_changes_the_named_hit_multipliers() -> TestResult {
+    let config = [
+        r#"<Input name="enemyFirePen" number="20"/>"#,
+        r#"<Input name="enemyColdPen" number="20"/>"#,
+        r#"<Input name="enemyLightningPen" number="20"/>"#,
+    ];
+    for (lines, expected) in [
+        (&["Fire Resistance cannot be Penetrated"], [1.6, 1.8, 1.8]),
+        (&["Elemental Resistances cannot be Penetrated"], [1.6; 3]),
+    ] {
+        let out = run_with_constants(
+            &Spec {
+                config: &config,
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[
+                START_NODE,
+                Node(2, "Penetration Immunity", "notable", lines),
+            ],
+        )?;
+        for (kind, expected) in ["Fire", "Cold", "Lightning"].into_iter().zip(expected) {
+            assert_close(out.stat(&format!("{kind}ResistTakenHitMulti")), expected);
+            assert_eq!(out.stat(&format!("{kind}EnemyPen")), 20.0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn fortify_duration_uses_the_main_skills_linked_modifiers() -> TestResult {
+    use crate::calc::fixtures::{SkillSpec, add_skill, group, mapping_entry};
+
+    let mut bundle = data()?;
+    let support = SkillSpec::support(
+        "FortifySupport",
+        &["Attack"],
+        "fortify_duration_+%",
+        [30.0, 30.0],
+        "FortifyDuration",
+        "INC",
+    );
+    add_skill(&mut bundle, &support)?;
+    let config = [r#"<Input name="buffFortification" boolean="true"/>"#];
+    let measure = |bundle: &_, gems: &[&str]| {
+        eval_bundle(
+            &Spec {
+                groups: &group(gems),
+                config: &config,
+                ..Spec::default()
+            },
+            &[START_NODE],
+            bundle,
+            true,
+        )
+        .map(|out| out.stat("FortifyDuration"))
+    };
+    let linked = ["TestStrike", "FortifySupport"];
+    assert_close(measure(&bundle, &["TestStrike"])?, 6.0);
+    assert_close(measure(&bundle, &linked)?, 7.8);
+    let stat = bundle
+        .skills
+        .last_mut()
+        .and_then(|s| s.stat_sets[0].stat_map.get_mut(support.stat_key))
+        .ok_or("missing Fortify duration stat")?;
+    stat.mods
+        .extend(mapping_entry("FortifyDuration", "OVERRIDE", &json!(10), 0, &json!([]))?.mods);
+    assert_close(measure(&bundle, &linked)?, 13.0);
+    Ok(())
+}
+
+#[test]
+fn doubled_energy_shield_leech_does_not_stack() -> TestResult {
+    const DOUBLED: &str = "Maximum Recovery per Energy Shield Leech is Doubled";
+    let nodes = [
+        START_NODE,
+        crate::calc::fixtures::ENERGY_SHIELD,
+        Node(3, "Leech", "notable", &[DOUBLED, DOUBLED]),
+    ];
+    let out = run_with_constants(
+        &Spec {
+            nodes: &[2, 3],
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    assert_close(
+        out.stat("MaxEnergyShieldLeechInstance"),
+        out.stat("EnergyShield") * 0.2,
+    );
+    Ok(())
+}
+
+#[test]
 fn full_life_loss_prevention_keeps_the_pools_out_of_the_output() -> TestResult {
     let out = with_mods(&[("LifeLossPrevented", "BASE", json!(100.0))], &[])?;
     assert!(!out.stats.contains_key("LifeHitPool"));

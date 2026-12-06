@@ -115,14 +115,14 @@ fn within_jewel_limit(
     true
 }
 
-/// Flasks in the active item set. The flag tells whether the flask is switched on.
-pub(super) fn flasks(doc: &BuildDocument) -> Vec<(&RawItem, bool)> {
+/// Flasks and tinctures in the active item set, with their slot assignments.
+pub(super) fn flasks(doc: &BuildDocument) -> Vec<(&RawItem, &SlotAssignment)> {
     active_slots(doc)
         .iter()
         .filter(|slot| slot.name.starts_with("Flask"))
         .filter_map(|slot| {
             let item = doc.items.iter().find(|item| item.id == slot.item_id)?;
-            Some((item, slot.active))
+            Some((item, slot))
         })
         .collect()
 }

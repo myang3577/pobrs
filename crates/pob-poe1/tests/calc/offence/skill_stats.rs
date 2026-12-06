@@ -32,6 +32,47 @@ fn attack_skill_speed_crit_and_damage() -> TestResult {
 }
 
 #[test]
+fn lightning_luck_only_changes_non_critical_damage_rolls() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "Adds 30 to 90 Lightning Damage"],
+        ),
+    }];
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Lightning Luck",
+            "notable",
+            &["Lightning Damage with Non-Critical Strikes is Lucky"],
+        ),
+    ];
+    let calc = |selected: &[u32]| {
+        run(
+            &Spec {
+                gear: &gear,
+                skill: true,
+                nodes: selected,
+                config: &[r#"<Input name="enemyLightningResist" number="0"/>"#],
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let plain = calc(&[])?;
+    let lucky = calc(&[2])?;
+    assert_eq!(plain.stat("LightningHitAverage"), 60.0);
+    assert_eq!(lucky.stat("LightningHitAverage"), 70.0);
+    assert_eq!(
+        plain.stat("LightningCritAverage"),
+        lucky.stat("LightningCritAverage")
+    );
+    Ok(())
+}
+
+#[test]
 fn build_without_skill_has_no_offence_stats() -> TestResult {
     let out = run(&Spec::default(), &[START_NODE])?;
     assert!(!out.stats.contains_key("TotalDPS"));

@@ -144,6 +144,40 @@ fn beidat_adds_beam_chains_to_non_projectile_chaining_spells() -> TestResult {
 }
 
 #[test]
+fn arc_uses_beidat_beam_chains_to_scale_hit_damage() -> TestResult {
+    let mut bundle = beidat_bundle(beidat_spell("Arc", &["Spell", "Damage", "Chains"]))?;
+    let stat = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "Arc")
+        .and_then(|s| s.stat_sets[0].stat_map.get_mut("spell_damage"))
+        .ok_or("missing Arc damage stat")?;
+    for (name, kind, value, tags) in [
+        ("FireMin", "BASE", json!(100), json!([])),
+        ("ChainCountMax", "BASE", json!(3), json!([])),
+        ("ChainCount", "BASE", json!(1), json!([])),
+        (
+            "Damage",
+            "MORE",
+            json!(15),
+            json!([{"type": "PerStat", "stat": "ChainRemaining"}]),
+        ),
+    ] {
+        stat.mods
+            .extend(mapping_entry(name, kind, &value, 0, &tags)?.mods);
+    }
+    let [normal, _, maximum] = pact_outputs(&bundle, "Arc", "PactOfBeidat")?;
+    assert_eq!(normal.stat("ChainRemaining"), 2.0);
+    assert_eq!(maximum.stat("Chain"), 1.0);
+    assert_eq!(maximum.stat("ChainRemaining"), 4.0);
+    assert_close(
+        maximum.stat("AverageHit") / normal.stat("AverageHit"),
+        1.6 / 1.3,
+    );
+    Ok(())
+}
+
+#[test]
 fn beidat_adds_cascades_to_cascadable_spells() -> TestResult {
     let bundle = beidat_bundle(beidat_spell(
         "Tremor",

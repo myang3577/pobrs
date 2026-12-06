@@ -99,8 +99,6 @@ pub(super) static TAGS: &[F] = &[
     F::flag("per summoned totem").tags(&[T::PerStat("TotemsSummoned")]),
     F::flag("for each summoned totem").tags(&[T::PerStat("TotemsSummoned")]),
     F::flag("against unique enemies").tags(&[T::EnemyCond("RareOrUnique")]),
-    F::flag("against rare monsters").tags(&[T::EnemyCond("RareOrUnique")]),
-    F::flag("with hits against rare monsters").tags(&[T::EnemyCond("RareOrUnique")]),
     F::flag(" on critical strike").tags(&[T::Cond("CriticalStrike")]),
     F::flag("from critical strikes").tags(&[T::Cond("CriticalStrike")]),
     F::flag("with critical strikes").tags(&[T::Cond("CriticalStrike")]),
@@ -377,6 +375,9 @@ static DYNAMIC: &[(&str, Builder)] = &[
         per_stat_div_actor("Life", "player", c)
     }),
     ("per # devotion", |c| per_stat_div("Devotion", c)),
+    ("per #% of maximum mana they reserve", |c| {
+        per_stat_div("ManaReservedPercent", c)
+    }),
     ("per #% chance to block attack damage", |c| {
         per_stat_div("BlockChance", c)
     }),

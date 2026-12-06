@@ -70,4 +70,8 @@ pub(in crate::mod_parser) const BLOCK_LUCK_SPECIALS: &[(&str, Build)] = &[
         "chance to block attack or spell damage is lucky if you've blocked recently",
         lucky_if_blocked_recently,
     ),
+    (
+        "lightning damage with non-critical strikes is lucky",
+        |_| vec![Mod::flag("LightningNoCritLucky")],
+    ),
 ];

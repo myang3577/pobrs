@@ -45,6 +45,10 @@ fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
     )?;
     // 70.0 * 3.0 (moving +200% MORE) = 210.0.
     assert!((moving_out.stat("BleedDPS") - 210.0).abs() < 1e-6);
+    let stacks = moving_out.stat("Speed") * moving_out.stat("BleedDuration");
+    assert!((moving_out.stat("BleedStacks") - stacks).abs() < 1e-9);
+    assert!((moving_out.stat("BleedStackPotential") - stacks).abs() < 1e-9);
+    assert!((moving_out.stat("BleedRollAverage") - stacks / (stacks + 1.0) * 100.0).abs() < 1e-9);
 
     let pdr_out = run_with_constants(
         &Spec {
