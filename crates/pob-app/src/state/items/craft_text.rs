@@ -14,6 +14,9 @@ use super::craft_properties::{ParsedProperties, is_property};
 use crate::AppError;
 
 const IMPLICIT_HEADER: &str = concat!("Implicit", "s:");
+/// An advanced copy header that sets no modifier flags or tags in the item parsers.
+const NEUTRAL_HEADER: &str = "{ Modifier }";
+const SEPARATOR: &str = "--------";
 
 #[derive(Clone)]
 struct Source {
@@ -195,12 +198,33 @@ impl CraftText {
             line.original_index
                 .is_none_or(|index| !range.contains(&index))
         });
-        if let Some(mut index) = first {
+        // Headers above the removed lines stay while other lines of their group remain.
+        if let Some(mut index) = first.filter(|&index| !self.is_source_line(index)) {
             while index > self.identity.body && self.text_at(index - 1).starts_with("{ ") {
                 index -= 1;
                 self.lines.remove(index);
             }
         }
+    }
+
+    fn is_source_line(&self, index: usize) -> bool {
+        self.lines
+            .get(index)
+            .and_then(|line| line.original_index)
+            .is_some_and(|line| {
+                self.sources
+                    .iter()
+                    .any(|source| source.lines.contains(&line))
+            })
+    }
+
+    /// True when the `PoE` 1 parser applies an advanced copy header to a line at `position`.
+    fn under_header(&self, position: usize) -> bool {
+        (self.identity.body..position)
+            .rev()
+            .map(|index| self.text_at(index))
+            .find(|text| text.starts_with("{ ") || *text == SEPARATOR)
+            .is_some_and(|text| text != SEPARATOR)
     }
 
     fn replace_anoint(&mut self, game: Game, notable: Option<&str>) -> bool {
@@ -228,7 +252,12 @@ impl CraftText {
     }
 
     fn insert_mod(&mut self, text: String, implicit: bool) {
-        let position = self.mod_position(implicit);
+        let mut position = self.mod_position(implicit);
+        if self.under_header(position) {
+            // The header resets the flags and tags of the previous group.
+            self.insert(position, NEUTRAL_HEADER.to_owned());
+            position += 1;
+        }
         let index = self.next_source_index;
         self.next_source_index += 1;
         self.lines.insert(
@@ -277,7 +306,7 @@ impl CraftText {
     fn update_implicit_header(&mut self, count: usize) {
         let mut position = self
             .before_advanced_header(self.first_mod().unwrap_or_else(|| self.mod_position(true)));
-        while position > self.identity.body && matches!(self.text_at(position - 1), "" | "--------")
+        while position > self.identity.body && matches!(self.text_at(position - 1), "" | SEPARATOR)
         {
             position -= 1;
         }
