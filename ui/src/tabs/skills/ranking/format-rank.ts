@@ -75,11 +75,15 @@ const SPECIAL_TAGS: Readonly<Record<Game, readonly SpecialTag[]>> = {
 const MAX_RANK_LEVEL = 40;
 const MAX_RANK_QUALITY = 30;
 
+/** Suffixes from the smallest unit. */
 const COMPACT_UNITS: readonly (readonly [number, string])[] = [
-  [1e9, "B"],
-  [1e6, "M"],
   [1e3, "k"],
+  [1e6, "M"],
+  [1e9, "B"],
 ];
+
+/** The text of a value that is not finite. */
+const NOT_FINITE = "—";
 
 /** A whole number in `[min, max]`, or `null` (the default) when `raw` is not a number. */
 function parseOverride(raw: string, min: number, max: number): number | null {
@@ -100,31 +104,71 @@ function rankInput(groupIndex: number, options: RankOptions): RankSupportGemsInp
   };
 }
 
-function signOf(value: number): string {
-  if (value < 0) {
+/** `value` rounded to one decimal. */
+function roundTenth(value: number): number {
+  return Number(value.toFixed(1));
+}
+
+/** A finite, non-negative magnitude with one decimal and a k, M, or B suffix. */
+function compactMagnitude(magnitude: number): string {
+  let scaled = roundTenth(magnitude);
+  let suffix = "";
+  // Rounding can reach 1000 of a unit (`999.96`), which shows as 1.0 of the next unit.
+  for (const [size, unit] of COMPACT_UNITS) {
+    if (scaled < 1000) {
+      break;
+    }
+    scaled = roundTenth(magnitude / size);
+    suffix = unit;
+  }
+  if (suffix === "") {
+    return scaled.toString();
+  }
+  return `${scaled.toFixed(1)}${suffix}`;
+}
+
+/** Whether `value` shows as `shown` with a minus. A value that shows as zero has none. */
+function showsNegative(value: number, shown: string): boolean {
+  // A text with a suffix is never zero, and `Number` reads it as `NaN`.
+  return value < 0 && Number(shown) !== 0;
+}
+
+function signOf(value: number, shown: string): string {
+  if (showsNegative(value, shown)) {
     return "-";
   }
   return "+";
 }
 
-/** A non-negative value with one decimal and a k, M, or B suffix: `142.3k`, `12.5`, `0`. */
+/** A value with one decimal and a k, M, or B suffix: `142.3k`, `-1.5k`, `12.5`, `0`. */
 function formatCompact(value: number): string {
-  const unit = COMPACT_UNITS.find(([size]) => value >= size);
-  if (unit === undefined) {
-    return Number(value.toFixed(1)).toString();
+  if (!Number.isFinite(value)) {
+    return NOT_FINITE;
   }
-  const [size, suffix] = unit;
-  return `${(value / size).toFixed(1)}${suffix}`;
+  const text = compactMagnitude(Math.abs(value));
+  if (showsNegative(value, text)) {
+    return `-${text}`;
+  }
+  return text;
 }
 
 /** The signed absolute change: `+142.3k`, `-1.2k`, `+0`. */
 function formatSignedDelta(delta: number): string {
-  return `${signOf(delta)}${formatCompact(Math.abs(delta))}`;
+  if (!Number.isFinite(delta)) {
+    return NOT_FINITE;
+  }
+  const text = compactMagnitude(Math.abs(delta));
+  return `${signOf(delta, text)}${text}`;
 }
 
-/** The signed relative change in percent with one decimal: `+12.5%`, `-3.0%`. */
+/** The signed relative change in percent with one decimal: `+12.5%`, `-3.0%`, `+0.0%`. */
 function formatRelativeDelta(relative: number): string {
-  return `${signOf(relative)}${Math.abs(relative * 100).toFixed(1)}%`;
+  const percent = relative * 100;
+  if (!Number.isFinite(percent)) {
+    return NOT_FINITE;
+  }
+  const text = Math.abs(percent).toFixed(1);
+  return `${signOf(percent, text)}${text}%`;
 }
 
 /** Badge direction of a change, as in the stat delta badges. */
@@ -138,15 +182,19 @@ function deltaDirection(delta: number): "negative" | "neutral" | "positive" {
   return "neutral";
 }
 
-/** The entries that match the search box, the color, and the quick filter chip. */
+/**
+ * The entries that match the search box, the color, and the quick filter chip. A chip of the
+ * other game does not filter.
+ */
 function filterRanked(
   entries: readonly SupportRankEntry[],
   filter: GemFilter,
-  special: SpecialTag | undefined,
+  chip: { readonly game: Game; readonly special: SpecialTag | undefined },
 ): readonly SupportRankEntry[] {
+  const { game, special } = chip;
+  const tag = SPECIAL_TAGS[game].find((each) => each === special);
   return entries.filter(
-    (entry) =>
-      matchesSearch(entry, filter) && (special === undefined || entry.tags.includes(special)),
+    (entry) => matchesSearch(entry, filter) && (tag === undefined || entry.tags.includes(tag)),
   );
 }
 

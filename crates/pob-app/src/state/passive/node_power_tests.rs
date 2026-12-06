@@ -5,6 +5,7 @@ use super::cluster_tests::{CLUSTER_XML, cluster_bundle};
 use super::node_power::{
     MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS, finite_stat,
 };
+use super::node_power_types::read_resolved;
 use super::tests::{TestResult, test_bundle, test_class, test_node};
 use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput, evaluate_build};
 
@@ -109,16 +110,20 @@ fn missing_and_non_finite_stats_have_no_value() {
         ("Life", f64::INFINITY),
         ("TotalDPS", 12.5),
     ]);
-    assert_eq!(finite_stat(&output, PowerStat::Ehp.output_key()), None);
-    assert_eq!(finite_stat(&output, PowerStat::Life.output_key()), None);
-    assert_eq!(finite_stat(&output, PowerStat::Es.output_key()), None);
+    assert_eq!(finite_stat(&output, "TotalEHP"), None);
+    assert_eq!(finite_stat(&output, "Life"), None);
+    assert_eq!(finite_stat(&output, "EnergyShield"), None);
+    assert_eq!(finite_stat(&output, "TotalDPS"), Some(12.5));
     assert_eq!(
-        finite_stat(&output, PowerStat::Dps.output_key()),
-        Some(12.5)
-    );
-    assert_eq!(
-        PowerStat::values(&output),
-        [Some(12.5), Some(12.5), None, None, None, None],
+        PowerStat::resolve_all(&output),
+        [
+            Some(("TotalDPS", 12.5)),
+            Some(("TotalDPS", 12.5)),
+            None,
+            None,
+            None,
+            None
+        ],
         "combined DPS falls back to total DPS"
     );
 }
@@ -130,8 +135,46 @@ fn combined_dps_prefers_its_own_output() {
         ("CombinedDPS", 20.0),
         ("FullDPS", 30.0),
     ]);
-    assert_eq!(PowerStat::CombinedDps.value(&output), Some(20.0));
-    assert_eq!(PowerStat::FullDps.value(&output), Some(30.0));
+    assert_eq!(
+        PowerStat::CombinedDps.resolve(&output),
+        Some(("CombinedDPS", 20.0))
+    );
+    assert_eq!(PowerStat::FullDps.resolve(&output), Some(("FullDPS", 30.0)));
+}
+
+#[test]
+fn non_finite_combined_dps_does_not_fall_back_and_zero_is_positive() {
+    let output = UnifiedCalcOutput::poe1_stats([
+        ("CombinedDPS", f64::NAN),
+        ("TotalDPS", 12.5),
+        ("Life", -0.0),
+    ]);
+    assert_eq!(PowerStat::CombinedDps.resolve(&output), None);
+    let life = PowerStat::Life.resolve(&output).ok_or("life is missing");
+    assert_eq!(life.map(|(_, value)| value.is_sign_positive()), Ok(true));
+}
+
+#[test]
+fn candidates_read_the_key_that_the_baseline_resolved() {
+    let fallback = PowerStat::resolve_all(&UnifiedCalcOutput::poe1_stats([("TotalDPS", 10.0)]));
+    let primary = PowerStat::resolve_all(&UnifiedCalcOutput::poe1_stats([
+        ("CombinedDPS", 20.0),
+        ("TotalDPS", 10.0),
+    ]));
+    let combined = PowerStat::CombinedDps.index();
+
+    let gains_primary = UnifiedCalcOutput::poe1_stats([("CombinedDPS", 50.0), ("TotalDPS", 11.0)]);
+    assert_eq!(
+        read_resolved(&gains_primary, &fallback)[combined],
+        Some(11.0),
+        "a fallback baseline keeps reading total DPS"
+    );
+    let drops_primary = UnifiedCalcOutput::poe1_stats([("TotalDPS", 11.0)]);
+    assert_eq!(
+        read_resolved(&drops_primary, &primary)[combined],
+        None,
+        "a primary baseline never reads the fallback"
+    );
 }
 
 /// `PoE` 2 state with a Sorceress start at node 1, `tree` nodes, and allocated `nodes`.
@@ -346,13 +389,16 @@ fn missing_baseline_calculates_only_the_requested_stat() -> TestResult {
         batch.result(PowerStat::Dps).map(|r| r.entries.len()),
         Some(0)
     );
-    assert!(batch.result(PowerStat::Life).is_none());
 
     let dps = state.compute_node_power(PowerStat::Dps, 0)?;
     assert_eq!(dps.entries, Vec::new());
     assert!(dps.baseline_value.abs() < f64::EPSILON);
     assert_eq!(state.cached_node_power(PowerStat::Dps, 0)?, Some(dps));
-    for stat in [PowerStat::Life, PowerStat::Es, PowerStat::Ehp] {
+    for stat in PowerStat::ALL
+        .into_iter()
+        .filter(|&stat| stat != PowerStat::Dps)
+    {
+        assert!(batch.result(stat).is_none(), "{stat:?} is not calculated");
         assert_eq!(state.cached_node_power(stat, 0)?, None, "{stat:?}");
     }
     Ok(())

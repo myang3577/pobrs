@@ -14,8 +14,8 @@ import {
 } from "./format-rank";
 import type { RankOptions, SpecialTag } from "./format-rank";
 import type { Game } from "../../../backend/types";
-import { GemNumberField } from "../GemNumberField";
 import type { JSX } from "react";
+import { RankOverrideField } from "./RankOverrideField";
 
 interface RankSettingsProps {
   readonly game: Game;
@@ -64,25 +64,27 @@ function RankSettings({ game, groupTitle, options, onChange }: RankSettingsProps
           </button>
         ))}
       </span>
-      <GemNumberField
+      <RankOverrideField
+        key={`level:${options.level}`}
         caption="Lv"
         label={`Ranked gem level for ${groupTitle}`}
         min={1}
         max={MAX_RANK_LEVEL}
         placeholder="max"
         value={options.level}
-        onChange={(level) => {
+        onCommit={(level) => {
           onChange({ ...options, level });
         }}
       />
-      <GemNumberField
+      <RankOverrideField
+        key={`quality:${options.quality}`}
         caption="Q"
         label={`Ranked gem quality for ${groupTitle}`}
         min={0}
         max={MAX_RANK_QUALITY}
         placeholder="0"
         value={options.quality}
-        onChange={(quality) => {
+        onCommit={(quality) => {
           onChange({ ...options, quality });
         }}
       />

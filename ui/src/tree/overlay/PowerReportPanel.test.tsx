@@ -16,7 +16,7 @@ import type { NodePowerResult, TreeNodeView } from "../../backend/types";
 import type { PowerReportSort, PowerReportState } from "./power-report";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { formatGain, powerReportRows } from "./power-report";
+import { formatGain, formatSignedDelta, powerReportRows, relativeGain } from "./power-report";
 import { openTab, renderLoadedPoe1 } from "../../testing/test-support";
 import { PowerReportPanel } from "./PowerReportPanel";
 
@@ -63,13 +63,16 @@ function order(sort: PowerReportSort): number[] {
 /** A report of `RESULT` with mock actions. */
 function reportState(overrides: Partial<PowerReportState>): PowerReportState {
   return {
+    error: "",
     focusedId: undefined,
+    loading: false,
     nodeById: NODE_BY_ID,
     onClose: vi.fn<() => void>(),
     onHover: vi.fn<(nodeId: number) => void>(),
     onHoverEnd: vi.fn<() => void>(),
     onSelect: vi.fn<(node: TreeNodeView) => void>(),
     result: RESULT,
+    stat: "life",
     ...overrides,
   };
 }
@@ -102,6 +105,8 @@ describe("power report rows", () => {
     ]);
     expect(noBaseline?.relative).toBeUndefined();
     expect(formatGain(noBaseline?.relative)).toBe("—");
+    expect(relativeGain(1e10, 1e-320)).toBeUndefined();
+    expect([formatGain(-0.0004), formatSignedDelta(-0.04)]).toStrictEqual(["+0.0%", "+0"]);
   });
 });
 
@@ -144,13 +149,22 @@ describe(PowerReportPanel, () => {
     ]).toStrictEqual([[[1]], 1, [[FAR]], 1]);
   });
 
-  it("explains a report without a result or without a gain", () => {
-    const { rerender } = render(<PowerReportPanel report={reportState({ result: undefined })} />);
-    const idle = screen.getByText("Select a power stat to rank the candidates.");
+  it("explains a report without a stat, while it loads, after it failed, or without a gain", () => {
+    const idle = { result: undefined, stat: undefined };
+    const { rerender } = render(<PowerReportPanel report={reportState(idle)} />);
+    const texts = [screen.getByRole("complementary").textContent];
+    rerender(<PowerReportPanel report={reportState({ loading: true, result: undefined })} />);
+    texts.push(screen.getByRole("status").textContent);
+    rerender(<PowerReportPanel report={reportState({ error: "boom", result: undefined })} />);
+    texts.push(screen.getByRole("alert").textContent);
     const losses = { ...RESULT, entries: [{ delta: -1, node_id: 4, points: 1 }] };
     rerender(<PowerReportPanel report={reportState({ result: losses })} />);
 
-    expect(idle).toBeInstanceOf(HTMLElement);
+    expect(texts).toStrictEqual([
+      expect.stringContaining("Select a power stat to rank the candidates."),
+      "Ranking candidates…",
+      "Power report failed: boom",
+    ]);
     expect(screen.getByText("No reachable candidate raises this stat.")).toBeInstanceOf(
       HTMLElement,
     );

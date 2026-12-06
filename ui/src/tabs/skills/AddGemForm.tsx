@@ -59,6 +59,33 @@ function rankedInput(groupIndex: number, entry: SupportRankEntry): AddGemInput {
 }
 
 /**
+ * Adds a ranked support at once. While it is added, `adding` is true and the ranked rows are
+ * disabled, so a double click adds it only once.
+ */
+function useRankedAdd(
+  groupIndex: number,
+  onAddGem: AddGemFormProps["onAddGem"],
+): { readonly adding: boolean; readonly handleAdd: (entry: SupportRankEntry) => void } {
+  const [adding, setAdding] = useState(false);
+  async function addRanked(entry: SupportRankEntry): Promise<void> {
+    setAdding(true);
+    try {
+      await onAddGem(rankedInput(groupIndex, entry));
+    } finally {
+      setAdding(false);
+    }
+  }
+  return {
+    adding,
+    handleAdd: (entry) => {
+      if (!adding) {
+        void addRanked(entry);
+      }
+    },
+  };
+}
+
+/**
  * Inline form to add a gem with level and quality to a skill group. Browse Gems opens a list of
  * the gems of the game. Choosing a gem fills the name and level. Choosing a ranked support adds
  * it at once.
@@ -76,6 +103,7 @@ function AddGemForm({
   const [level, setLevel] = useState("20");
   const [quality, setQuality] = useState("0");
   const [browsing, setBrowsing] = useState(false);
+  const ranked = useRankedAdd(groupIndex, onAddGem);
 
   async function handleSubmit(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
@@ -155,9 +183,8 @@ function AddGemForm({
             setPicked(gem);
             setLevel(String(gem.default_level));
           }}
-          onAddRanked={(entry) => {
-            void onAddGem(rankedInput(groupIndex, entry));
-          }}
+          addingRanked={ranked.adding}
+          onAddRanked={ranked.handleAdd}
         />
       )}
     </>

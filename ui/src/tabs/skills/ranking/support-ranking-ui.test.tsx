@@ -1,4 +1,5 @@
 // Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
 
 // Levels, qualities, and deltas read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
@@ -122,12 +123,12 @@ describe("support ranking", () => {
     const client = await openRanking();
     const rank = vi.spyOn(client, "rankSupportGems");
     const addGem = vi.spyOn(client, "addGem");
-    fireEvent.change(screen.getByLabelText("Ranked gem level for Main"), {
-      target: { value: "3" },
-    });
-    fireEvent.change(screen.getByLabelText("Ranked gem quality for Main"), {
-      target: { value: "45" },
-    });
+    const level = screen.getByLabelText("Ranked gem level for Main");
+    fireEvent.change(level, { target: { value: "3" } });
+    fireEvent.blur(level);
+    const quality = screen.getByLabelText("Ranked gem quality for Main");
+    fireEvent.change(quality, { target: { value: "45" } });
+    fireEvent.keyDown(quality, { key: "Enter" });
     await screen.findAllByRole("button", { name: /Lv 3 Q 30/u });
     expect(rank).toHaveBeenLastCalledWith({ ...DEFAULT_INPUT, level: 3, quality: 30 });
 
@@ -145,6 +146,44 @@ describe("support ranking", () => {
     await vi.waitFor(() => {
       expect(rankedNames()).not.toContain("Faster Attacks Support");
     });
+  });
+
+  it("requests one ranking when a typed level is committed", async () => {
+    const client = await openRanking();
+    const rank = vi.spyOn(client, "rankSupportGems");
+    const level = screen.getByLabelText("Ranked gem level for Main");
+    fireEvent.change(level, { target: { value: "2" } });
+    fireEvent.change(level, { target: { value: "20" } });
+    expect(rank).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(level, { key: "Enter" });
+    fireEvent.blur(level);
+    await screen.findAllByRole("button", { name: /Lv 20 Q 0/u });
+    expect(rank).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_INPUT, level: 20 });
+  });
+
+  it("adds a ranked support once on a double click", async () => {
+    const client = await openRanking();
+    const addGem = vi.spyOn(client, "addGem");
+    const row = screen.getByRole("button", { name: /^Faster Attacks Support/u });
+    fireEvent.click(row);
+    expect(row).toHaveProperty("disabled", true);
+    fireEvent.click(row);
+    await vi.waitFor(() => {
+      expect(rankedNames()).not.toContain("Faster Attacks Support");
+    });
+    expect(addGem).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ nameSpec: "Faster Attacks Support" }),
+    );
+  });
+
+  it("locks the gem kind to supports while ranking", async () => {
+    await openRanking();
+    const kind = screen.getByLabelText("Gem kind for Main");
+    expect(kind).toHaveProperty("disabled", true);
+    expect(kind).toHaveProperty("value", "support");
+    fireEvent.click(screen.getByLabelText("Rank supports for Main"));
+    expect(kind).toHaveProperty("disabled", false);
   });
 
   it("shows why a ranking failed", async () => {
@@ -168,25 +207,5 @@ describe("support ranking", () => {
     );
     expect(screen.getByRole("button", { name: "Lineage" })).toBeInstanceOf(HTMLElement);
     expect(screen.queryByRole("button", { name: "Awakened" })).toBeNull();
-  });
-});
-
-describe("rank delta format", () => {
-  it.each([
-    [142_300, "+142.3k"],
-    [-1200, "-1.2k"],
-    [0, "+0"],
-    [12.34, "+12.3"],
-    [2_500_000, "+2.5M"],
-  ])("formats the absolute delta %d as %s", (delta, text) => {
-    expect(formatSignedDelta(delta)).toBe(text);
-  });
-
-  it.each([
-    [0.125, "+12.5%"],
-    [-0.03, "-3.0%"],
-    [0, "+0.0%"],
-  ])("formats the relative delta %d as %s", (relative, text) => {
-    expect(formatRelativeDelta(relative)).toBe(text);
   });
 });

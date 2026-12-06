@@ -119,8 +119,9 @@ function allocateNodes(
 }
 
 /**
- * The calculation output keys of each power stat, as in the desktop backend. The first finite
- * key wins: combined DPS falls back to total DPS.
+ * The calculation output keys of each power stat, as in the desktop backend. The first present
+ * key of the baseline wins, and candidates read only that key: combined DPS falls back to total
+ * DPS.
  */
 const POWER_STAT_KEYS: Readonly<Record<PowerStat, readonly string[]>> = {
   combined_dps: ["CombinedDPS", "TotalDPS"],
@@ -138,39 +139,65 @@ interface NodePowerContext {
   readonly evaluate: (path: readonly number[]) => StatMap;
 }
 
-/** The first finite stat of `keys`, or `undefined` when none is finite. */
-function finiteStat(stats: StatMap, keys: readonly string[]): number | undefined {
-  for (const key of keys) {
-    const value = stats[key];
-    if (typeof value === "number" && Number.isFinite(value)) {
-      return value;
-    }
+/** The baseline output key and its finite value. */
+interface ResolvedStat {
+  readonly key: string;
+  readonly before: number;
+}
+
+/** Normalizes `-0` to `+0`, like the desktop backend. */
+function normalizeZero(value: number): number {
+  // `-0 + 0` is `+0`; every other value stays the same.
+  return value + 0;
+}
+
+/** The finite value of `key`, or `undefined`. */
+function finiteStat(stats: StatMap, key: string): number | undefined {
+  const value = stats[key];
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
   }
   return undefined;
+}
+
+/** The first present key of `keys` and its value, or `undefined` when missing or not finite. */
+function resolveStat(stats: StatMap, keys: readonly string[]): ResolvedStat | undefined {
+  const key = keys.find((each) => Object.hasOwn(stats, each));
+  if (key === undefined) {
+    return undefined;
+  }
+  const before = finiteStat(stats, key);
+  if (before === undefined) {
+    return undefined;
+  }
+  return { before: normalizeZero(before), key };
 }
 
 /** The stat change of allocating `path`. It is empty when the stat is not finite after it. */
 function powerEntry(
   context: NodePowerContext,
-  baseline: { readonly before: number; readonly keys: readonly string[] },
+  baseline: ResolvedStat,
   path: readonly number[],
 ): NodePowerEntry[] {
-  const after = finiteStat(context.evaluate(path), baseline.keys);
+  const after = finiteStat(context.evaluate(path), baseline.key);
   const nodeId = path.at(-1);
   if (after === undefined || nodeId === undefined) {
     return [];
   }
-  return [{ delta: after - baseline.before, node_id: nodeId, points: path.length }];
+  const delta = normalizeZero(after - baseline.before);
+  if (!Number.isFinite(delta)) {
+    return [];
+  }
+  return [{ delta, node_id: nodeId, points: path.length }];
 }
 
 /** Entries sorted by node ID. Without a finite baseline stat there are none. */
 function powerEntries(
   build: BuildView,
-  baseline: { readonly before: number | undefined; readonly keys: readonly string[] },
+  baseline: ResolvedStat | undefined,
   context: NodePowerContext,
 ): readonly NodePowerEntry[] {
-  const { before, keys } = baseline;
-  if (before === undefined) {
+  if (baseline === undefined) {
     return [];
   }
   const request = {
@@ -181,7 +208,7 @@ function powerEntries(
     weaponSet: context.weaponSet,
   };
   return powerCandidatePaths(request)
-    .flatMap((path) => powerEntry(context, { before, keys }, path))
+    .flatMap((path) => powerEntry(context, baseline, path))
     .toSorted((left, right) => left.node_id - right.node_id);
 }
 
@@ -193,11 +220,10 @@ function mockNodePower(
 ): NodePowerResult {
   // Like the desktop backend, an invalid weapon set fails even without candidates.
   validateWeaponSet(build.game, context.weaponSet);
-  const keys = POWER_STAT_KEYS[stat];
-  const before = finiteStat(build.stats, keys);
-  const entries = powerEntries(build, { before, keys }, context);
+  const baseline = resolveStat(build.stats, POWER_STAT_KEYS[stat]);
+  const entries = powerEntries(build, baseline, context);
   const max_abs_delta = Math.max(0, ...entries.map((entry) => Math.abs(entry.delta)));
-  return { baseline_value: before ?? 0, entries, max_abs_delta, stat };
+  return { baseline_value: baseline?.before ?? 0, entries, max_abs_delta, stat };
 }
 
 export { allocateNodes, mockNodePower, toggleNode };

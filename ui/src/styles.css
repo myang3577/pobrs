@@ -1251,6 +1251,23 @@ button.danger {
   margin-top: 0.5rem;
 }
 
+.support-rank-controls {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rank-chips {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.rank-chips button[aria-pressed="true"] {
+  background: #252a36;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .gem-list {
   display: grid;
   gap: 0.25rem;

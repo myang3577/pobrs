@@ -1,7 +1,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { TreeGraphView, TreeNodeView } from "../../backend/types";
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import type { NodePowerResult, TreeGraphView, TreeNodeView } from "../../backend/types";
 import { useCallback, useMemo, useState } from "react";
 import type { NodePowerRequest } from "../toolbar/use-node-power";
 import type { PowerReportState } from "./power-report";
@@ -13,6 +16,10 @@ const NO_ROW_PATH: readonly number[] | undefined = undefined;
 
 interface PowerReportOptions {
   readonly tree: TreeGraphView;
+  /** Allocated node IDs. An allocated node has no focus ring. */
+  readonly allocated: ReadonlySet<number>;
+  /** Changes when another build loads. A new build drops the focus and the hovered row. */
+  readonly buildGeneration: number | undefined;
   /** The path to a node. `undefined` when no valid path exists. */
   readonly pathTo: (nodeId: number) => readonly number[] | undefined;
   readonly onCenter: (node: { readonly x: number; readonly y: number }) => void;
@@ -28,41 +35,92 @@ interface PowerReport {
   readonly panel: PowerReportState | undefined;
 }
 
-/** The path to the hovered row of an open drawer. `undefined` without one. */
+/** Whether `nodeId` is a row of the report: a candidate of `result` with a positive delta. */
+function isReportRow(result: NodePowerResult | undefined, nodeId: number): boolean {
+  return result?.entries.some((entry) => entry.node_id === nodeId && entry.delta > 0) ?? false;
+}
+
+/**
+ * The path to the hovered row of an open drawer. `undefined` without one, when the row is not in
+ * the current result, or when the path is empty, so the canvas hover preview stays in use.
+ */
 function rowPath(
-  open: boolean,
+  power: Pick<NodePower, "reportOpen" | "result">,
   hoverId: number | undefined,
   pathTo: PowerReportOptions["pathTo"],
 ): readonly number[] | undefined {
-  if (open && hoverId !== undefined) {
-    return pathTo(hoverId);
+  if (!power.reportOpen || hoverId === undefined || !isReportRow(power.result, hoverId)) {
+    return NO_ROW_PATH;
   }
-  return NO_ROW_PATH;
+  const path = pathTo(hoverId);
+  if (path === undefined || path.length === 0) {
+    return NO_ROW_PATH;
+  }
+  return path;
+}
+
+/** `nodeId`, or `undefined` when the node is allocated. */
+function unallocated(
+  nodeId: number | undefined,
+  allocated: ReadonlySet<number>,
+): number | undefined {
+  if (nodeId === undefined || allocated.has(nodeId)) {
+    return undefined;
+  }
+  return nodeId;
+}
+
+/**
+ * The focused node and the hovered row. Both clear when the build, the stat, or the drawer state
+ * changes, because the row that set them is gone.
+ */
+function useReportSelection(
+  power: Pick<NodePower, "reportOpen" | "stat">,
+  buildGeneration: number | undefined,
+): {
+  readonly focusedId: number | undefined;
+  readonly setFocusedId: (nodeId: number | undefined) => void;
+  readonly hoverId: number | undefined;
+  readonly setHoverId: (nodeId: number | undefined) => void;
+} {
+  const scope = `${buildGeneration ?? "none"}:${power.stat ?? "off"}:${String(power.reportOpen)}`;
+  const [selectionScope, setSelectionScope] = useState(scope);
+  const [focusedId, setFocusedId] = useState<number>();
+  const [hoverId, setHoverId] = useState<number>();
+  if (selectionScope !== scope) {
+    // React renders again before it paints, so a stale focus or hover never shows.
+    setSelectionScope(scope);
+    setFocusedId(undefined);
+    setHoverId(undefined);
+  }
+  return { focusedId, hoverId, setFocusedId, setHoverId };
 }
 
 /** The power report drawer, its focused node, and the path preview of its hovered row. */
 function usePowerReport(power: NodePower, options: PowerReportOptions): PowerReport {
-  const { tree, pathTo, onCenter } = options;
-  const { reportOpen, result, setReportOpen } = power;
-  const [focusedId, setFocusedId] = useState<number>();
-  const [hoverId, setHoverId] = useState<number>();
+  const { tree, allocated, buildGeneration, pathTo, onCenter } = options;
+  const { reportOpen, result, setReportOpen, stat, loading, error } = power;
+  const selection = useReportSelection(power, buildGeneration);
+  const { hoverId, setFocusedId, setHoverId } = selection;
+  const focusedId = unallocated(selection.focusedId, allocated);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const previewPath = useMemo(
-    () => rowPath(reportOpen, hoverId, pathTo),
-    [hoverId, pathTo, reportOpen],
+    () => rowPath({ reportOpen, result }, hoverId, pathTo),
+    [hoverId, pathTo, reportOpen, result],
   );
   const clearFocus = useCallback(() => {
     setFocusedId(undefined);
-  }, []);
+  }, [setFocusedId]);
   const panel = useMemo((): PowerReportState | undefined => {
     if (!reportOpen) {
       return undefined;
     }
     return {
+      error,
       focusedId,
+      loading,
       nodeById,
       onClose: () => {
-        setHoverId(undefined);
         setReportOpen(false);
       },
       onHover: setHoverId,
@@ -74,8 +132,21 @@ function usePowerReport(power: NodePower, options: PowerReportOptions): PowerRep
         setFocusedId(node.id);
       },
       result,
+      stat,
     };
-  }, [focusedId, nodeById, onCenter, reportOpen, result, setReportOpen]);
+  }, [
+    error,
+    focusedId,
+    loading,
+    nodeById,
+    onCenter,
+    reportOpen,
+    result,
+    setFocusedId,
+    setHoverId,
+    setReportOpen,
+    stat,
+  ]);
   return { clearFocus, focusedId, panel, previewPath };
 }
 

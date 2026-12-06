@@ -13,7 +13,13 @@ type PowerReportSort = "per_point" | "points" | "total";
 
 /** The power report drawer: its heatmap result and the actions of its rows. */
 interface PowerReportState {
-  /** The heatmap result. `undefined` while it loads or when the heatmap is off. */
+  /** The compared stat. `undefined` when the heatmap is off. */
+  readonly stat: PowerStat | undefined;
+  /** Whether the heatmap of `stat` is calculating. */
+  readonly loading: boolean;
+  /** Message of the failed calculation. Empty when none failed. */
+  readonly error: string;
+  /** The heatmap result. `undefined` while it loads, after it failed, or when it is off. */
   readonly result: NodePowerResult | undefined;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   /** The node that a row click focused last. */
@@ -60,10 +66,14 @@ const COMPARE: Readonly<Record<PowerReportSort, Compare>> = {
   total: (left, right) => right.delta - left.delta || right.perPoint - left.perPoint,
 };
 
-/** The change relative to `baseline`, or `undefined` when the baseline is not positive. */
+/**
+ * The change relative to `baseline`, or `undefined` when the baseline is not positive or the
+ * ratio is not finite (a large delta on a subnormal baseline).
+ */
 function relativeGain(delta: number, baseline: number): number | undefined {
-  if (baseline > 0) {
-    return delta / baseline;
+  const relative = delta / baseline;
+  if (baseline > 0 && Number.isFinite(relative)) {
+    return relative;
   }
   return undefined;
 }

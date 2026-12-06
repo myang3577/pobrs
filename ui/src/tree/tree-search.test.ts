@@ -146,6 +146,17 @@ const TIMELESS = new Map([
       stats: ["+20 to Strength"],
     },
   ],
+  [
+    1,
+    {
+      display_name: "Heart of Oak",
+      jewel_name: "Militant Faith",
+      node_id: 1,
+      original_name: "Heart of Oak",
+      replaced: false,
+      stats: ["+5 to Dexterity"],
+    },
+  ],
 ]);
 
 function typedIds(query: string): number[] {
@@ -173,13 +184,32 @@ describe("structured tree node search", () => {
     ["stat:/^converts/", [3]],
     ["NAME:heart -stat:armour", [1]],
     ["name: fire", [2]],
+    ["/heart/i", [1]],
+    ["/HEART/gi, /walker/m", [1, 2]],
+    ["name:/fire/i", [2]],
+    ["-/life/i", [2, 3]],
+    ["/heart/k", []],
+    [String.raw`/\d+\%/`, [1, 2]],
+    [`/${"o".repeat(129)}/`, []],
   ])("matches %j by negation, regex, and field", (query, expected) => {
     expect(ids(query)).toStrictEqual(expected);
   });
 
-  it("matches an invalid regex as text", () => {
-    const odd = [node(4, "Odd [ Name", [])];
+  it("matches an invalid regex or a word with text after its closing slash as text", () => {
+    const odd = [node(4, "Odd [ Name", []), node(5, "Path /a/b", []), node(6, "Path a", [])];
     expect(findMatchingNodes(odd, "/[/").map((match) => match.id)).toStrictEqual([4]);
+    expect(findMatchingNodes(odd, "/a/b").map((match) => match.id)).toStrictEqual([5]);
+  });
+
+  it("matches mounted cluster child sockets with static tree IDs as cluster nodes", () => {
+    const sockets = [
+      { ...node(10_532, "Socket", []), kind: "socket" },
+      { ...node(5, "Socket", []), kind: "socket" },
+    ] as const satisfies readonly TreeNodeView[];
+    const context = { clusterSockets: new Set([10_532]) };
+    const found = findMatchingNodes(sockets, "is:cluster is:socket", context);
+    expect(found.map((match) => match.id)).toStrictEqual([10_532]);
+    expect(findMatchingNodes(sockets, "is:cluster")).toStrictEqual([]);
   });
 
   it.each([
@@ -202,6 +232,9 @@ describe("structured tree node search", () => {
     ["stat:strength", [3]],
     ["name:ritual", [3]],
     ["name:reflexes", [3]],
+    ["evasion", []],
+    ["stat:dexterity", [1]],
+    ["stat:dexterity stat:maximum", [1]],
   ])("matches %j by allocation state and timeless jewel changes", (query, expected) => {
     expect(contextIds(query)).toStrictEqual(expected);
   });

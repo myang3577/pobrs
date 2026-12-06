@@ -14,12 +14,16 @@ interface SearchContext {
   readonly allocated?: ReadonlySet<number> | undefined;
   /** Timeless jewel changes by node ID. Their names and stats are searchable. */
   readonly timeless?: ReadonlyMap<number, TimelessNodeAnnotation> | undefined;
+  /** Mounted cluster jewel child sockets with static tree IDs, for `is:cluster`. */
+  readonly clusterSockets?: ReadonlySet<number> | undefined;
 }
 
 /** The searchable lines of one node, in lower case. */
 interface Subject {
   readonly node: TreeNodeView;
   readonly allocated: boolean;
+  /** Whether the node is a cluster jewel node or a mounted cluster child socket. */
+  readonly cluster: boolean;
   readonly names: readonly string[];
   readonly stats: readonly string[];
 }
@@ -33,16 +37,22 @@ interface Term {
   readonly test: SubjectTest;
 }
 
-/** Commas, then regex words that can hold spaces and commas, then plain words. */
-const TOKEN = /,|[-!]?(?:[a-z]+:)?\/(?:\\.|[^\\/])+\/|[^\s,]+/giu;
-const REGEX_LITERAL = /^\/(?<pattern>.+)\/$/su;
+/**
+ * Commas, then regex words that can hold spaces and commas, then plain words. A regex word ends
+ * at its closing `/` and optional flags, before a space, a comma, or the end, so `/a/b` stays one
+ * plain word.
+ */
+const TOKEN = /,|[-!]?(?:[a-z]+:)?\/(?:\\.|[^\\/])+\/[gimsu]*(?=$|[\s,])|[^\s,]+/giu;
+const REGEX_LITERAL = /^\/(?<pattern>.+)\/(?<flags>[gimsu]*)$/isu;
+/** Longest regex pattern. A longer one matches as text, which limits slow backtracking. */
+const MAX_PATTERN_LENGTH = 128;
 const FIELD_PREFIX = /^(?<field>is|name|stat):(?<value>.*)$/isu;
 /** A leading `-` or `!` negates a word that has more after it. */
 const NEGATION = /^[-!](?=.)/su;
 
 const FLAGS: ReadonlyMap<string, SubjectTest> = new Map<string, SubjectTest>([
   ["allocated", (subject) => subject.allocated],
-  ["cluster", (subject) => subject.node.id >= CLUSTER_NODE_ID_MIN],
+  ["cluster", (subject) => subject.cluster],
   ["keystone", (subject) => subject.node.kind === "keystone"],
   ["mastery", (subject) => subject.node.kind === "mastery"],
   ["notable", (subject) => subject.node.kind === "notable"],
@@ -56,18 +66,37 @@ function literalTest(text: string): LineTest {
   return (line) => line.includes(needle);
 }
 
-/** A `/pattern/` regex that ignores case, or a literal match of the pattern when it is invalid. */
+/**
+ * The compiled user regex, or `undefined` when it is not valid. Search always ignores case, and
+ * `g` is dropped because it makes `test` stateful. A pattern that Unicode rules reject, such as
+ * `\d+\%`, compiles without them.
+ */
+function compileRegex(pattern: string, flags: string): RegExp | undefined {
+  const extra = [...new Set(flags)].filter((flag) => flag === "m" || flag === "s").join("");
+  for (const unicode of ["u", ""]) {
+    try {
+      return new RegExp(pattern, `i${extra}${unicode}`);
+    } catch {
+      // Try the next flag set.
+    }
+  }
+  return undefined;
+}
+
+/** A `/pattern/flags` regex that ignores case, or a literal match when it is invalid or long. */
 function lineTest(value: string): LineTest {
-  const { pattern } = REGEX_LITERAL.exec(value)?.groups ?? {};
+  const { pattern, flags = "" } = REGEX_LITERAL.exec(value)?.groups ?? {};
   if (pattern === undefined) {
     return literalTest(value);
   }
-  try {
-    const regex = new RegExp(pattern, "iu");
-    return (line) => regex.test(line);
-  } catch {
+  if (pattern.length > MAX_PATTERN_LENGTH) {
     return literalTest(pattern);
   }
+  const regex = compileRegex(pattern, flags);
+  if (regex === undefined) {
+    return literalTest(pattern);
+  }
+  return (line) => regex.test(line);
 }
 
 /** A test that any name or stat line passes. */
@@ -130,6 +159,17 @@ function lower(lines: readonly string[]): string[] {
   return lines.map((line) => line.toLowerCase());
 }
 
+/** The tree data stats of a node. Stats that a timeless jewel replaced no longer exist. */
+function treeStats(
+  node: TreeNodeView,
+  timeless: TimelessNodeAnnotation | undefined,
+): readonly string[] {
+  if (timeless?.replaced === true) {
+    return [];
+  }
+  return node.stats;
+}
+
 function subjectOf(node: TreeNodeView, context: SearchContext): Subject {
   const timeless = context.timeless?.get(node.id);
   const names = [node.name];
@@ -139,19 +179,20 @@ function subjectOf(node: TreeNodeView, context: SearchContext): Subject {
   const masteryStats = node.mastery_effects.flatMap((effect) => effect.stats);
   return {
     allocated: context.allocated?.has(node.id) ?? false,
+    cluster: node.id >= CLUSTER_NODE_ID_MIN || (context.clusterSockets?.has(node.id) ?? false),
     names: lower(names),
     node,
-    stats: lower([...node.stats, ...masteryStats, ...(timeless?.stats ?? [])]),
+    stats: lower([...treeStats(node, timeless), ...masteryStats, ...(timeless?.stats ?? [])]),
   };
 }
 
 /**
  * The nodes that match every term of at least one comma-separated alternative, in node order.
  * Text matching ignores case. A term is a word that the name, stat, mastery effect, or timeless
- * jewel lines contain; a `/pattern/` regex (invalid ones match as text); `name:word` or
- * `stat:word` for one field; `is:notable`, `is:keystone`, `is:mastery`, `is:socket`, `is:small`,
- * `is:cluster`, `is:allocated`, or `is:unallocated`; or any of these after `-` or `!`, which
- * matches the nodes that the term rejects.
+ * jewel lines contain; a `/pattern/` regex with optional flags (invalid ones match as text);
+ * `name:word` or `stat:word` for one field; `is:notable`, `is:keystone`, `is:mastery`,
+ * `is:socket`, `is:small`, `is:cluster`, `is:allocated`, or `is:unallocated`; or any of these
+ * after `-` or `!`, which matches the nodes that the term rejects.
  */
 function findMatchingNodes(
   nodes: readonly TreeNodeView[],

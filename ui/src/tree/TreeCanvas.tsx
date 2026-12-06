@@ -95,14 +95,15 @@ interface TreeInteraction {
   readonly size: { readonly width: number; readonly height: number };
 }
 
-/** Search of the tree nodes, their allocation, and their timeless jewel changes. */
+/** Search of the tree nodes, their allocation, timeless jewel changes, and cluster sockets. */
 function useNodeSearch(
   props: TreeCanvasProps,
   allocated: ReadonlySet<number>,
   onSelect: TreeInteraction["controls"]["handleCenterOn"],
 ): ReturnType<typeof useTreeSearch> {
   const timeless = props.annotations?.timeless;
-  return useTreeSearch(props.tree.nodes, { allocated, onSelect, timeless });
+  const { clusterSockets } = props;
+  return useTreeSearch(props.tree.nodes, { allocated, clusterSockets, onSelect, timeless });
 }
 
 function useTreeInteraction(
@@ -158,7 +159,7 @@ function useTreeInteraction(
   const revision = `${buildRevision}:${allocatedKey}:${allocMode}`;
   const { power, report } = usePowerWithReport(
     { allocMode, compute: props.computeNodePower, enabled: hasBuild, revision },
-    { onCenter: controls.handleCenterOn, pathTo, tree },
+    { allocated: allocatedSet, buildGeneration, onCenter: controls.handleCenterOn, pathTo, tree },
   );
   const { path, preview, refund } = usePathPreview({
     allocMode,

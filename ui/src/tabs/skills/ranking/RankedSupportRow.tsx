@@ -9,17 +9,27 @@ import type { SupportRankEntry } from "../../../backend/types";
 
 interface RankedSupportRowProps {
   readonly entry: SupportRankEntry;
+  /** Whether the relative badge shows. A baseline that is not positive has no relative change. */
+  readonly showRelative: boolean;
+  /** Whether an add is in progress. The row is disabled so a double click adds only once. */
+  readonly adding: boolean;
   /** Adds the support to the group at the level and quality of its evaluation. */
   readonly onAdd: (entry: SupportRankEntry) => void;
 }
 
 /** One ranked support with its relative and absolute delta badges. A click adds it. */
-function RankedSupportRow({ entry, onAdd }: RankedSupportRowProps): JSX.Element {
+function RankedSupportRow({
+  entry,
+  showRelative,
+  adding,
+  onAdd,
+}: RankedSupportRowProps): JSX.Element {
   const direction = deltaDirection(entry.delta);
   return (
     <li>
       <button
         type="button"
+        disabled={adding}
         onClick={() => {
           onAdd(entry);
         }}
@@ -29,9 +39,13 @@ function RankedSupportRow({ entry, onAdd }: RankedSupportRowProps): JSX.Element 
         <span className="muted">
           Lv {entry.level} Q {entry.quality}
         </span>{" "}
-        <span className="badge stat-delta" data-direction={direction}>
-          {formatRelativeDelta(entry.relative_delta)}
-        </span>{" "}
+        {showRelative && (
+          <>
+            <span className="badge stat-delta" data-direction={direction}>
+              {formatRelativeDelta(entry.relative_delta)}
+            </span>{" "}
+          </>
+        )}
         <span className="badge stat-delta" data-direction={direction}>
           {formatSignedDelta(entry.delta)}
         </span>
