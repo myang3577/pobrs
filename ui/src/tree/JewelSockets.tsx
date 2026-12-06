@@ -12,6 +12,7 @@
 
 import type { JewelItemView, TreeJewelSocketView } from "../backend/types";
 import type { JSX } from "react";
+import { SlotIcon } from "../assets/ui-art/SlotIcon";
 
 const EMPTY_VALUE = "";
 
@@ -63,8 +64,11 @@ function JewelSockets({ sockets, items, onSetJewel }: JewelSocketsProps): JSX.El
       <h2>Jewel Sockets</h2>
       {sockets.map((socket) => (
         <label key={socket.node_id} className="jewel-socket">
-          <span>
-            {socket.node_name} <small className="muted">#{socket.node_id}</small>
+          <span className="item-select-header">
+            <SlotIcon slot="Jewel" />
+            <span>
+              {socket.node_name} <small className="muted">#{socket.node_id}</small>
+            </span>
           </span>
           <select
             aria-label={`Jewel in ${socket.node_name} #${socket.node_id}`}

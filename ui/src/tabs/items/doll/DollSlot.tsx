@@ -6,6 +6,7 @@
 
 import type { CSSProperties, JSX } from "react";
 import type { ItemView } from "../../../backend/types";
+import { SlotIcon } from "../../../assets/ui-art/SlotIcon";
 import { itemRarity } from "../card/item-display";
 
 interface DollSlotProps {
@@ -42,7 +43,10 @@ function DollSlot({
           onSelect(slot);
         }}
       >
-        <span className="doll-slot-name">{slot}</span>
+        <span className="doll-slot-header">
+          <SlotIcon slot={slot} />
+          <span className="doll-slot-name">{slot}</span>
+        </span>
       </button>
     );
   }
@@ -67,7 +71,10 @@ function DollSlot({
       }}
       onBlur={onPreviewEnd}
     >
-      <span className="doll-slot-name">{slot}</span>
+      <span className="doll-slot-header">
+        <SlotIcon slot={slot} item={item} />
+        <span className="doll-slot-name">{slot}</span>
+      </span>
       <span className="doll-slot-title">{item.title}</span>
     </button>
   );

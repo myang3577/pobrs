@@ -2,6 +2,7 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 import { deltaDirection, formatRelativeDelta, formatSignedDelta } from "./format-rank";
+import { GemIcon } from "../../../assets/ui-art/GemIcon";
 import type { JSX } from "react";
 import type { SupportRankEntry } from "../../../backend/types";
 
@@ -34,6 +35,7 @@ function RankedSupportRow({
         }}
       >
         <span className={`gem-dot gem-dot-${entry.color}`} aria-hidden="true" />
+        <GemIcon nameSpec={entry.name} skillId={entry.skill_id} />
         {entry.name}{" "}
         <span className="muted">
           Lv {entry.level} Q {entry.quality}

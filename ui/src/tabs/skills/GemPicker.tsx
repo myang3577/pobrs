@@ -13,6 +13,8 @@ import { useMemo, useState } from "react";
 import type { GameList } from "../use-game-list";
 import type { GemFilter } from "./gem-filters";
 import { GemFilterControls } from "./GemFilterControls";
+import { GemHoverPreview } from "../../assets/ui-art/GemHoverPreview";
+import { GemIcon } from "../../assets/ui-art/GemIcon";
 import { INITIAL_RANK_OPTIONS } from "./ranking/format-rank";
 import type { JSX } from "react";
 import { RankedSupportList } from "./ranking/RankedSupportList";
@@ -57,6 +59,7 @@ function GemPicker({
 }: GemPickerProps): JSX.Element {
   const [filter, setFilter] = useState(INITIAL_FILTER);
   const [rankOptions, setRankOptions] = useState(INITIAL_RANK_OPTIONS);
+  const [hoveredGem, setHoveredGem] = useState<GemOption>();
   const matches = useMemo(() => filterGems(gems.items, filter), [gems, filter]);
   const notice = gameListNotice(gems, "gems");
   const listed = !rankOptions.enabled;
@@ -102,14 +105,30 @@ function GemPicker({
                 onClick={() => {
                   onPick(gem);
                 }}
+                onMouseEnter={() => {
+                  setHoveredGem(gem);
+                }}
+                onMouseLeave={() => {
+                  setHoveredGem(undefined);
+                }}
+                onFocus={() => {
+                  setHoveredGem(gem);
+                }}
+                onBlur={() => {
+                  setHoveredGem(undefined);
+                }}
               >
                 <span className={`gem-dot gem-dot-${gem.color}`} aria-hidden="true" />
+                <GemIcon nameSpec={gem.name} skillId={gem.skill_id} />
                 {gem.name} <span className="badge">{kindLabel(gem)}</span>{" "}
                 <span className="muted">{filterLabel(gem.color)}</span>
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {listed && hoveredGem !== undefined && (
+        <GemHoverPreview nameSpec={hoveredGem.name} skillId={hoveredGem.skill_id} />
       )}
       {listed && matches.length > MAX_SHOWN && (
         <p className="muted">

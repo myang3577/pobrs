@@ -8,6 +8,8 @@
 
 type ItemRarity = "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
 
+type ItemArtRarity = "FOIL" | "GEM" | "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
+
 type ModKind = "crafted" | "enchant" | "explicit" | "fractured" | "implicit";
 
 interface ItemMod {
@@ -23,6 +25,12 @@ interface ItemProperty {
 /** The sections of an item card, in display order. */
 interface ItemDisplay {
   readonly rarity: ItemRarity;
+  /** Visual header rarity tier (distinguishes Foil/Relic and Gem from Normal/Unique). */
+  readonly artRarity: ItemArtRarity;
+  /** True when the item carries Runic/Expedition markers for PoE 2 runic header art. */
+  readonly isRunic: boolean;
+  /** Ordered influence and special badge markers (Shaper, Fractured, Veiled, Vaal, etc.). */
+  readonly badgeMarkers: readonly string[];
   readonly name: string;
   /** The base type line. Magic and Normal items have one name line only. */
   readonly baseType: string | undefined;
@@ -44,6 +52,9 @@ interface DraftMod extends ItemMod {
 
 interface Draft {
   influences: string[];
+  specialBadges: string[];
+  isFoil: boolean;
+  isRunic: boolean;
   catalystName: string | undefined;
   catalystQuality: string | undefined;
   runes: string[];
@@ -80,6 +91,10 @@ const CATALYST_BY_DESCRIPTOR: Readonly<Record<string, string>> = {
 // Standalone influence marker lines of PoB item text.
 const INFLUENCE_LINE =
   /^(?<name>Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds|Synthesised) Item$/u;
+const SPECIAL_BADGE_LINE =
+  /^(?<name>Fractured|Veiled|Desecrated|Foulborn|Breach|Experimented|Vestigial|Mutated)(?: Item)?$/iu;
+const RUNIC_LINE = /^Runic(?: Item)?$/iu;
+const FOIL_LINE = /^Foil(?: Unique)?$/iu;
 const FLAG_LINES = new Set(["Corrupted", "Mirrored", "Split", "Twice Corrupted", "Unidentified"]);
 const PROPERTY_KEYS = new Set([
   "Armour",
@@ -138,11 +153,17 @@ const HIDDEN_KEYS = new Set([
 ]);
 const KIND_TAGS: readonly ModKind[] = ["crafted", "fractured", "enchant", "implicit"];
 
-function parseRarity(line: string | undefined): ItemRarity | undefined {
+function parseArtRarity(line: string | undefined): ItemArtRarity | undefined {
   const match = /^Rarity:\s*(?<rarity>\w+)/u.exec(line ?? "");
   switch (match?.groups?.["rarity"]?.toUpperCase()) {
-    case "UNIQUE":
-    case "RELIC": {
+    case "RELIC":
+    case "FOIL": {
+      return "FOIL";
+    }
+    case "GEM": {
+      return "GEM";
+    }
+    case "UNIQUE": {
       return "UNIQUE";
     }
     case "RARE": {
@@ -160,6 +181,16 @@ function parseRarity(line: string | undefined): ItemRarity | undefined {
   }
 }
 
+function toItemRarity(artRarity: ItemArtRarity): ItemRarity {
+  if (artRarity === "FOIL") {
+    return "UNIQUE";
+  }
+  if (artRarity === "GEM") {
+    return "NORMAL";
+  }
+  return artRarity;
+}
+
 function modKind(line: string, tags: string, implicit: boolean): ModKind {
   const suffix = MOD_SUFFIX.exec(line)?.groups?.["kind"]?.toLowerCase();
   const found = KIND_TAGS.find((kind) => kind === suffix || tags.includes(`{${kind}}`));
@@ -172,11 +203,20 @@ function modKind(line: string, tags: string, implicit: boolean): ModKind {
   return "explicit";
 }
 
+function addSpecialBadge(draft: Draft, badge: string): void {
+  if (!draft.specialBadges.includes(badge)) {
+    draft.specialBadges.push(badge);
+  }
+}
+
 function addMod(draft: Draft, line: string): void {
   const tags = TAGS.exec(line)?.[0] ?? "";
   const variants = VARIANT_TAG.exec(tags)?.groups?.["list"]?.split(",").map(Number);
   const implicit = draft.implicitCount > 0;
   draft.implicitCount = Math.max(0, draft.implicitCount - 1);
+  if (tags.includes("{veiled}") || /\(veiled\)\s*$/iu.test(line)) {
+    addSpecialBadge(draft, "Veiled");
+  }
   const text = line.slice(tags.length).replace(MOD_SUFFIX, "").trim();
   if (text !== "") {
     draft.mods.push({ kind: modKind(line, tags, implicit), text, variants });
@@ -223,16 +263,24 @@ function addCatalystKey(draft: Draft, key: string, value: string): boolean {
   return false;
 }
 
+function addRuneKey(draft: Draft, value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed !== "" && trimmed !== "None") {
+    draft.runes.push(trimmed);
+  }
+  return true;
+}
+
 function addMetadataKey(draft: Draft, key: string, value: string): boolean {
   if (addCatalystKey(draft, key, value)) {
     return true;
   }
-  if (key === "Rune") {
-    const trimmed = value.trim();
-    if (trimmed !== "" && trimmed !== "None") {
-      draft.runes.push(trimmed);
-    }
+  if (key === "Memory Strands" && value.trim() !== "" && value.trim() !== "0") {
+    addSpecialBadge(draft, "Memory");
     return true;
+  }
+  if (key === "Rune") {
+    return addRuneKey(draft, value);
   }
   return false;
 }
@@ -282,8 +330,32 @@ function addInfluenceHeader(draft: Draft, line: string): boolean {
   return true;
 }
 
+function addHeaderModeLine(draft: Draft, line: string): boolean {
+  if (RUNIC_LINE.test(line)) {
+    draft.isRunic = true;
+    return true;
+  }
+  if (FOIL_LINE.test(line)) {
+    draft.isFoil = true;
+    return true;
+  }
+  return false;
+}
+
+function addSpecialMarkerLine(draft: Draft, line: string): boolean {
+  const special = SPECIAL_BADGE_LINE.exec(line)?.groups?.["name"];
+  if (special !== undefined) {
+    addSpecialBadge(draft, special);
+    return true;
+  }
+  return addHeaderModeLine(draft, line);
+}
+
 function addStandaloneHeader(draft: Draft, line: string): boolean {
   if (addInfluenceHeader(draft, line) || addCatalystHeader(draft, line)) {
+    return true;
+  }
+  if (addSpecialMarkerLine(draft, line)) {
     return true;
   }
   if (FLAG_LINES.has(line)) {
@@ -318,6 +390,7 @@ function inSelectedVariant(mod: DraftMod, draft: Draft): boolean {
 }
 
 interface Header {
+  readonly artRarity: ItemArtRarity;
   readonly rarity: ItemRarity;
   readonly name: string;
   readonly baseType: string | undefined;
@@ -328,8 +401,9 @@ interface Header {
 /** Splits the rarity line and the name lines from the rest of the text. */
 function parseHeader(raw: string): Header {
   const lines = raw.split(/\r?\n/u);
-  const rarityIndex = lines.findIndex((line) => parseRarity(line) !== undefined);
-  const rarity = parseRarity(lines[rarityIndex]) ?? "NORMAL";
+  const rarityIndex = lines.findIndex((line) => parseArtRarity(line) !== undefined);
+  const artRarity = parseArtRarity(lines[rarityIndex]) ?? "NORMAL";
+  const rarity = toItemRarity(artRarity);
   let nameCount = 2;
   if (rarity === "MAGIC" || rarity === "NORMAL") {
     nameCount = 1;
@@ -338,11 +412,32 @@ function parseHeader(raw: string): Header {
   const afterRarity = lines.slice(rarityIndex + 1);
   const [name = "", baseType = ""] = afterRarity.slice(0, nameCount).map((line) => line.trim());
   return {
+    artRarity,
     baseType: baseType || undefined,
     body: afterRarity.slice(nameCount),
     name,
     rarity,
   };
+}
+
+function collectBadgeMarkers(draft: Draft, mods: readonly DraftMod[]): readonly string[] {
+  const markers: string[] = [...draft.influences, ...draft.specialBadges];
+  if (mods.some((mod) => mod.kind === "fractured") && !markers.includes("Fractured")) {
+    markers.push("Fractured");
+  }
+  for (const flag of draft.flags) {
+    if ((flag === "Corrupted" || flag === "Twice Corrupted") && !markers.includes(flag)) {
+      markers.push(flag);
+    }
+  }
+  return markers;
+}
+
+function resolvedArtRarity(artRarity: ItemArtRarity, isFoil: boolean): ItemArtRarity {
+  if (isFoil) {
+    return "FOIL";
+  }
+  return artRarity;
 }
 
 /**
@@ -351,18 +446,21 @@ function parseHeader(raw: string): Header {
  * `{crafted}` style tags.
  */
 function parseItemDisplay(raw: string): ItemDisplay {
-  const { rarity, name, baseType, body } = parseHeader(raw);
+  const { artRarity, rarity, name, baseType, body } = parseHeader(raw);
   const draft: Draft = {
     catalystName: undefined,
     catalystQuality: undefined,
     flags: [],
     implicitCount: 0,
     influences: [],
+    isFoil: false,
+    isRunic: false,
     mods: [],
     properties: [],
     requirements: [],
     runes: [],
     selectedVariant: undefined,
+    specialBadges: [],
     variantCount: 0,
   };
   for (const line of body) {
@@ -370,6 +468,8 @@ function parseItemDisplay(raw: string): ItemDisplay {
   }
   const mods = draft.mods.filter((mod) => inSelectedVariant(mod, draft));
   return {
+    artRarity: resolvedArtRarity(artRarity, draft.isFoil),
+    badgeMarkers: collectBadgeMarkers(draft, mods),
     baseType,
     catalyst: formatCatalyst(draft.catalystName, draft.catalystQuality),
     enchants: mods.filter((mod) => mod.kind === "enchant"),
@@ -377,6 +477,7 @@ function parseItemDisplay(raw: string): ItemDisplay {
     flags: draft.flags,
     implicits: mods.filter((mod) => mod.kind === "implicit"),
     influences: draft.influences,
+    isRunic: draft.isRunic,
     name,
     properties: draft.properties,
     rarity,
