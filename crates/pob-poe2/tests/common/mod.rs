@@ -62,7 +62,7 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::GameConsta
         "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
         "game_constants": { "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0, "BaseShockMagnitude": 20.0 },
         "misc_constants": { "NegArmourDmgBonusCap": 100.0, "ServerTickRate": 30.303_030_303_030_3, "ehpCalcMaxDamage": 100_000_000.0, "ehpCalcMaxIterationsToCalc": 50.0, "ehpCalcSpeedUp": 8.0 },
-        "monster_tables": { "monsterAccuracyTable": [100.0, 100.0], "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
+        "monster_tables": { "monsterAccuracyTable": [100.0, 100.0], "monsterAllyLifeTable": [100.0, 200.0], "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
         "skill_stat_map": Value::Object(map)
     });
     serde_json::from_value(bundle).map_err(|e| e.to_string())
@@ -75,13 +75,25 @@ pub(crate) fn eval_build(
     skill_block: &str,
     config_block: &str,
 ) -> Result<pob_poe2::calc::CalcOutput, String> {
+    eval_build_with_gems(skills, &json!([]), bases, items, skill_block, config_block)
+}
+
+/// Calculates a build whose game data has gem definitions, such as supports that grant skills.
+pub(crate) fn eval_build_with_gems(
+    skills: &Value,
+    gems: &Value,
+    bases: &Value,
+    items: &str,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
     let tree_json = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
     let mut data_map = Map::new();
     data_map.insert("game".into(), json!("poe2"));
     data_map.insert("upstream_commit".into(), json!("t"));
-    data_map.insert("gems".into(), json!([]));
+    data_map.insert("gems".into(), gems.clone());
     data_map.insert("bases".into(), bases.clone());
     data_map.insert("skills".into(), skills.clone());
     let data: pob_data_gen::game_data::GameDataBundle =

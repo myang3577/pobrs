@@ -33,10 +33,9 @@ fn hit_time_override_sets_hit_speed_and_total_dps() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn channelled_hit_time_scales_the_interval_without_changing_action_speed() -> Result<(), String> {
-    let skill = skill_with_stat_map(
-        "ChannelledTest",
+fn channelled_skill(id: &str) -> serde_json::Value {
+    skill_with_stat_map(
+        id,
         Some(1.0),
         &["Channel", "Spell", "Damage"],
         &["spell", "hit"],
@@ -48,10 +47,38 @@ fn channelled_hit_time_scales_the_interval_without_changing_action_speed() -> Re
         &json!({ "channel_multiplier": crate::common::map_entry(
             "SkillData", "LIST", Some("channelPercentOfAttackTime"), 0
         ) }),
-    );
-    let out = crate::common::eval_simple(&json!([skill]), &gem_slot("ChannelledTest", false), "")?;
-    assert_eq!(num(&out, "Speed")?, 1.0);
-    assert_eq!(num(&out, "HitTime")?, 1.33);
-    assert!((num(&out, "TotalDPS")? * 1.33 - num(&out, "AverageDamage")?).abs() < 1e-9);
+    )
+}
+
+#[test]
+fn channel_release_skills_use_the_channel_percent_as_hit_time_multiplier() -> Result<(), String> {
+    for id in ["SnipePlayer", "GatheringStormPlayer", "PerfectStrikePlayer"] {
+        let out =
+            crate::common::eval_simple(&json!([channelled_skill(id)]), &gem_slot(id, false), "")?;
+        assert_eq!(num(&out, "Speed")?, 1.0, "{id}");
+        assert_eq!(num(&out, "HitTime")?, 1.33, "{id}");
+        assert_eq!(num(&out, "ChannelTime")?, 1.33, "{id}");
+        let dps = num(&out, "TotalDPS")?;
+        assert!(
+            (dps * 1.33 - num(&out, "AverageDamage")?).abs() < 1e-9,
+            "{id}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn other_skills_with_a_channel_percent_keep_speed_based_dps() -> Result<(), String> {
+    for id in ["PlasmaBlastPlayer", "OilBarragePlayer"] {
+        let out =
+            crate::common::eval_simple(&json!([channelled_skill(id)]), &gem_slot(id, false), "")?;
+        assert!(out.number("HitTime").is_none(), "{id}");
+        assert!(out.number("HitSpeed").is_none(), "{id}");
+        let dps = num(&out, "TotalDPS")?;
+        assert!(
+            (dps - num(&out, "AverageDamage")? * num(&out, "Speed")?).abs() < 1e-9,
+            "{id}"
+        );
+    }
     Ok(())
 }

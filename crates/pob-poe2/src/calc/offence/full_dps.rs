@@ -1,7 +1,6 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -84,6 +83,10 @@ pub(super) fn compute_full_dps(
     (full_dps, full_dot)
 }
 
+/// Corrupted Cry skills that the Corrupting Cry supports of a warcry trigger. They inherit the
+/// level of the warcry, which includes its corruption, gem level, and support level modifiers
+/// (`CalcActiveSkill.lua:439-460`). Only the Corrupting Blood of these skills counts. Other
+/// active skills that supports grant are not in Full DPS yet.
 fn corrupted_cries<'a>(
     main: &MainSkill<'a>,
     level: u32,
@@ -109,31 +112,4 @@ fn corrupted_cries<'a>(
             default_level: level,
         })
     })
-}
-
-pub(super) fn apply_corrupted_cry_mods(env: &Env, db: &mut ModDB<'_>, cfg: &EvalConfig) {
-    if !db.flag(&["WarcryDamageAppliesToSkill"], cfg) {
-        return;
-    }
-    let stacks = env
-        .config
-        .number("conditionCorruptingCryStages")
-        .unwrap_or(10.0);
-    db.state
-        .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
-    let warcry_cfg = EvalConfig {
-        keyword_flags: KeywordFlags::WARCRY,
-        ..EvalConfig::default()
-    };
-    for kind in [ModType::Inc, ModType::More] {
-        for entry in db.tabulate(Some(kind), &["Damage"], &warcry_cfg) {
-            let mut modifier = entry.source_mod;
-            if modifier.keyword_flags.contains(KeywordFlags::WARCRY) {
-                modifier.keyword_flags = KeywordFlags::from_bits(
-                    modifier.keyword_flags.bits() & !KeywordFlags::WARCRY.bits(),
-                );
-                db.add_mod(modifier);
-            }
-        }
-    }
 }

@@ -6,12 +6,10 @@ use std::collections::BTreeSet;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
 use pob_data_gen::game_data::SkillDef;
 
+use super::super::config::DEFAULT_ENEMY_DISTANCE;
 use super::super::items::Weapon;
 use super::super::setup::Env;
 use super::super::skill::{self, SkillSetup};
-
-/// Distance to the enemy in game units without a config value (`ConfigOptions.lua:1639`).
-const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
 
 pub(super) fn is_ranged_weapon(kind: &str) -> bool {
     matches!(kind, "Bow" | "Crossbow" | "Wand")

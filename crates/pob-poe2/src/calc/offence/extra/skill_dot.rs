@@ -19,6 +19,9 @@ fn eval_dot_type(
         return None;
     }
     let key = format!("{kind}Dot");
+    // Upstream reads only `skillData`. Item lines that set the `DoT` of a granted skill, such as
+    // Bloodbarrier, give `<kind>Dot` BASE modifiers with a `SkillId` tag instead, so only that
+    // skill sums them. Do not parse other lines to untagged `<kind>Dot` modifiers.
     let base_val = inputs.setup.data.get(&key).copied().unwrap_or(0.0)
         + inputs.db.sum(ModType::Base, &[&key], inputs.cfg);
     if base_val <= 0.0 {

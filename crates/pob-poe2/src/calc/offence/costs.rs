@@ -417,10 +417,33 @@ pub(super) fn calculate(input: &CostInput, out: &mut CalcOutput) {
         0.0
     };
     out.set("ManaCostPayablePool", unreserved + shield);
+    record_cost_warnings(out);
+}
+
+/// Sets `RageCostWarning` and `WardCostWarning` when the cost of the main skill is more than its
+/// pool. A missing pool counts as 0 (`Calcs.lua:545-560`).
+fn record_cost_warnings(out: &mut CalcOutput) {
     for resource in ["Rage", "Ward"] {
         let cost = out.number(&format!("{resource}Cost")).unwrap_or(0.0);
-        if cost > out.number(resource).unwrap_or(0.0) && out.number(resource).is_some() {
+        if out.number(resource).unwrap_or(0.0) < cost {
             out.set_flag(&format!("{resource}CostWarning"), true);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::record_cost_warnings;
+    use crate::calc::output::CalcOutput;
+
+    #[test]
+    fn cost_more_than_the_pool_warns_also_without_the_pool_output() {
+        let mut out = CalcOutput::default();
+        out.set("RageCost", 10.0);
+        out.set("WardCost", 10.0);
+        out.set("Ward", 10.0);
+        record_cost_warnings(&mut out);
+        assert_eq!(out.flag("RageCostWarning"), Some(true));
+        assert_eq!(out.flag("WardCostWarning"), None);
     }
 }

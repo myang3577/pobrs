@@ -6,6 +6,9 @@ use pob_data_gen::constants::GameConstantsBundle;
 
 use super::super::setup::Env;
 
+/// Distance to the enemy in tenths of a metre without a config value (`ConfigOptions.lua:1639`).
+pub(in crate::calc) const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
+
 pub(super) fn apply_enemy_config(env: &mut Env, constants: Option<&GameConstantsBundle>) {
     let boss = env
         .config
@@ -170,7 +173,13 @@ fn apply_enemy_scalars(env: &mut Env) {
         env.enemy_db
             .add_mod(Mod::number("BlockChance", ModType::Base, val).with_source("Config"));
     }
-    let distance = env.config.number("enemyDistance").unwrap_or(20.0);
+    // `enemyDistance` is a `count` input, so 0 also uses the placeholder
+    // (`ConfigTab.lua:1184-1188`).
+    let distance = env
+        .config
+        .number("enemyDistance")
+        .filter(|distance| *distance != 0.0)
+        .unwrap_or(DEFAULT_ENEMY_DISTANCE);
     env.db.state.set_multiplier("enemyDistance", distance);
     for name in ["ShockStacks", "ChillStacks"] {
         if let Some(stacks) = env.config.number(name) {

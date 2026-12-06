@@ -1,4 +1,5 @@
-//! Warcries exert melee attacks only. Infernal Cry adds fire damage and no other skill gains it.
+//! Warcry speed and exerted attacks. Warcries exert melee attacks only. Infernal Cry adds fire
+//! damage and no other skill gains it.
 
 use serde_json::{Value, json};
 
@@ -215,5 +216,40 @@ fn skills_that_no_warcry_exerts_gain_no_fire_damage() -> Result<(), String> {
         );
         assert!(num(&out, "AverageHit")? < exerted_hit, "{kind}");
     }
+    Ok(())
+}
+
+fn warcry_speed(base_mods: &[Value]) -> Result<f64, String> {
+    let mut cry = skill_with_stat_map(
+        "TestCry",
+        Some(0.8),
+        &["Warcry"],
+        &["warcry"],
+        &json!([]),
+        &json!({}),
+    );
+    cry["stat_sets"][0]["base_mods"] = json!(base_mods);
+    let config = r#"<Input name="customMods" string="20% increased Action Speed"/>"#;
+    let out = crate::common::eval_simple(
+        &json!([cry]),
+        &crate::common::gem_slot("TestCry", false),
+        config,
+    )?;
+    num(&out, "Speed")
+}
+
+#[test]
+fn self_cast_warcry_speed_applies_action_speed_twice() -> Result<(), String> {
+    let speed = warcry_speed(&[])?;
+    assert!((speed - 1.2 * 1.2 / 0.8).abs() < 1e-9, "{speed}");
+    let faster = warcry_speed(&[mod_json("WarcrySpeed", "INC", &json!(50.0), &json!([]))])?;
+    assert!((faster - 1.5 * 1.2 * 1.2 / 0.8).abs() < 1e-9, "{faster}");
+    Ok(())
+}
+
+#[test]
+fn instant_warcry_speed_is_limited_by_the_server_tick_rate() -> Result<(), String> {
+    let speed = warcry_speed(&[mod_json("InstantWarcry", "FLAG", &json!(true), &json!([]))])?;
+    assert!((speed - 30.303_030_303_030_3).abs() < 1e-6, "{speed}");
     Ok(())
 }

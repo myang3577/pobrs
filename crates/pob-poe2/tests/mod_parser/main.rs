@@ -10,6 +10,7 @@ mod flask_charge_wordings;
 mod gem_level_and_totem_wordings;
 mod leech_wordings;
 mod reservation_wordings;
+mod warcry_and_distance_wordings;
 
 use pob_core::mod_db::{
     EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue,

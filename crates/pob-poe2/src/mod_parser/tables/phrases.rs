@@ -24,7 +24,13 @@ pub(in crate::mod_parser) static PER_STAT: &[(&str, &str)] = &[
     ("intelligence", "Int"),
     ("evasion rating", "Evasion"),
     ("armour", "Armour"),
+    // Longer block phrases come first because the first matching prefix wins
+    // (`ModParser.lua:1621-1625`).
+    ("chance to block attack damage", "BlockChance"),
+    ("chance to block spell damage", "SpellBlockChance"),
+    ("chance to block on equipped shield", "ShieldBlockChance"),
     ("chance to block", "BlockChance"),
+    ("block chance", "BlockChance"),
     ("summoned totem in your presence", "TotemsSummoned"),
     ("summoned totem", "TotemsSummoned"),
     ("totem", "TotemsSummoned"),

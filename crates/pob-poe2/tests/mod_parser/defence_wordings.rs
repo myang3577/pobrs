@@ -158,3 +158,61 @@ fn per_shield_defence_wording_sums_armour_and_evasion_and_requires_a_shield() {
         vec![ModTag::PerStat(expected), ModTag::condition("UsingShield")]
     );
 }
+
+#[test]
+fn per_block_chance_wordings_read_the_block_stat_of_the_whole_phrase() {
+    let cases = [
+        (
+            "1% increased Cold Damage per 1% Chance to Block Attack Damage",
+            "BlockChance",
+        ),
+        (
+            "1% increased Cold Damage per 1% Chance to Block Spell Damage",
+            "SpellBlockChance",
+        ),
+        (
+            "1% increased Cold Damage per 1% Chance to Block on Equipped Shield",
+            "ShieldBlockChance",
+        ),
+        (
+            "1% increased Cold Damage per 1% Chance to Block",
+            "BlockChance",
+        ),
+        (
+            "1% increased Cold Damage per 1% Block Chance",
+            "BlockChance",
+        ),
+    ];
+    for (line, stat) in cases {
+        let result = parse_mod(line);
+        assert_eq!(result.unparsed_remainder, None, "line: {line}");
+        assert_eq!(result.mods.len(), 1, "line: {line}");
+        let expected = PerStatTag {
+            stat: stat.to_owned(),
+            div: Some(1.0),
+            ..PerStatTag::default()
+        };
+        assert_eq!(
+            result.mods[0].tags,
+            [ModTag::PerStat(expected)],
+            "line: {line}"
+        );
+    }
+}
+
+#[test]
+fn bloodbarrier_wording_grants_the_skill_and_sets_its_duration_and_damage() -> Result<(), String> {
+    let line = "Inflict Corrupted Blood for 5 seconds on Block, dealing 50% of your maximum Life as \
+                Physical damage per second";
+    crate::assert_names(line, &["ExtraSkill", "PrimaryDuration", "PhysicalDot"]);
+    let grant = &parse_mod(line).mods[0];
+    let ModValue::ListEntry(entry) = &grant.value else {
+        return Err(format!("ExtraSkill holds no list entry: {:?}", grant.value));
+    };
+    assert_eq!(
+        entry.get("skillId"),
+        Some(&ModValue::Text("BloodbarrierPlayer".to_owned()))
+    );
+    assert_eq!(grant.mod_type, ModType::List);
+    Ok(())
+}

@@ -5,7 +5,9 @@ use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
 use super::burst;
-use super::extra::{ExertedAttacks, WARCRY_CAST_TIME, exerted_attacks};
+use super::extra::{
+    ExertedAttacks, HitTimingInput, exerted_attacks, hit_rate, hit_timing, warcry_cast_time,
+};
 use super::mechanics::{
     ReloadStats, SpeedInput, base_damage, compute_cooldown, crossbow_reload, eval_crit,
     is_self_cast, round_to, speed,
@@ -110,8 +112,12 @@ fn eval_hand_speed(
         cfg,
     );
     if cfg.base_flags.contains("warcry") {
-        let modifiers = super::ailments::mod_mult(ctx.db, cfg, &["WarcrySpeed"]);
-        spd = (modifiers * ctx.action_speed / WARCRY_CAST_TIME).min(ctx.tick_rate);
+        // Upstream applies the action speed in `calcWarcryCastTime` and again to self-cast
+        // skills (`CalcOffence.lua:2977-2986`).
+        spd = 1.0 / warcry_cast_time(ctx.db, cfg, ctx.setup, ctx.action_speed, ctx.tick_rate);
+        if is_self_cast(ctx.setup) {
+            spd *= ctx.action_speed;
+        }
     }
     let cooldown = compute_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate);
     if let Some(cd) = cooldown
@@ -165,31 +171,6 @@ fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
         round_to(dps_more * extra_more, 2)
     };
     ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0) * dps_more
-}
-
-/// The fixed time between hits of a skill with `hitTimeOverride`. A skill with a
-/// `maxHitRatePerEnemy` hits at most that often (`CalcOffence.lua:3133-3141`).
-fn hit_time_override(setup: &SkillSetup) -> Option<f64> {
-    if setup.data.contains_key("triggeredOnDeath") {
-        return None;
-    }
-    let time = setup.data.get("hitTimeOverride").copied();
-    let max_rate = setup.data.get("maxHitRatePerEnemy").copied();
-    match (time, max_rate) {
-        (Some(time), Some(max_rate)) => Some(time.max(max_rate)),
-        (time, max_rate) => time.or(max_rate),
-    }
-    .filter(|time| *time > 0.0)
-}
-
-fn hit_interval(setup: &SkillSetup, time: f64) -> Option<f64> {
-    hit_time_override(setup).or_else(|| {
-        let multiplier = setup
-            .data
-            .get("hitTimeMultiplier")
-            .or_else(|| setup.data.get("channelPercentOfAttackTime"))?;
-        (!setup.data.contains_key("triggeredOnDeath") && time > 0.0).then_some(time * multiplier)
-    })
 }
 
 /// Base, summed, and mitigated hit damage of a pass. The exerted attacks add their modifiers.
@@ -275,8 +256,19 @@ pub(super) fn eval_hand_pass(
         + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
     let average_damage = average_hit * hit_chance / 100.0;
     let dps_multiplier = dps_multiplier(ctx, &cfg);
-    let hit_time_override = hit_interval(ctx.setup, time);
-    let total_dps = average_damage * hit_time_override.map_or(spd, f64::recip) * dps_multiplier;
+    let channel_release = ctx.setup.skill_flags.contains("channelRelease")
+        || is_attack && ctx.db.flag(&["TriggeredBySnipe"], &cfg);
+    let timing = hit_timing(
+        ctx.setup,
+        &HitTimingInput {
+            time,
+            cooldown,
+            is_attack,
+            channel_release,
+            tick_rate: ctx.tick_rate,
+        },
+    );
+    let total_dps = average_damage * timing.map_or(spd, |t| t.speed) * dps_multiplier;
 
     HandResult {
         cfg,
@@ -287,8 +279,8 @@ pub(super) fn eval_hand_pass(
         speed: spd,
         cast_rate: spd,
         hit_time: time,
-        hit_speed: hit_time_override.map(f64::recip),
-        hit_time_override,
+        hit_speed: timing.map(|t| t.speed),
+        hit_time_override: timing.map(|t| t.time),
         cooldown,
         crit_chance,
         crit_multiplier,
@@ -457,42 +449,11 @@ pub(super) fn build_hand_passes(
     passes
 }
 
-/// Hits per second for ailment stack potential (`CalcOffence.lua:5257-5261`). A cooldown caps the
-/// rate by `HitTime` (or `Time`); otherwise `HitSpeed` (or `Speed`) applies.
+/// Hits per second for ailment stack potential (`CalcOffence.lua:5257-5261`).
 pub(super) fn ailment_hit_rate(hand: &HandResult) -> f64 {
     hit_rate(
         hand.cooldown,
         (hand.speed, hand.hit_speed),
         (hand.hit_time, hand.hit_time_override),
     )
-}
-
-fn hit_rate(cooldown: Option<f64>, speed: (f64, Option<f64>), time: (f64, Option<f64>)) -> f64 {
-    cooldown.map_or(speed.1.unwrap_or(speed.0), |cd| {
-        1.0 / cd.max(time.1.unwrap_or(time.0))
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::hit_rate;
-
-    #[test]
-    fn hit_rate_prefers_hit_speed_over_speed() {
-        assert_eq!(hit_rate(None, (2.0, Some(4.0)), (0.5, Some(0.25))), 4.0);
-        assert_eq!(hit_rate(None, (2.0, None), (0.5, None)), 2.0);
-    }
-
-    #[test]
-    fn hit_rate_with_cooldown_uses_hit_time_over_time() {
-        assert_eq!(
-            hit_rate(Some(0.1), (2.0, Some(4.0)), (0.5, Some(0.25))),
-            4.0
-        );
-        assert_eq!(hit_rate(Some(0.1), (2.0, None), (0.5, None)), 2.0);
-        assert_eq!(
-            hit_rate(Some(1.0), (2.0, Some(4.0)), (0.5, Some(0.25))),
-            1.0
-        );
-    }
 }

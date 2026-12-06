@@ -531,6 +531,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
             char_const("max_endurance_charges", 3.0),
         ),
         base("MaximumRage", max_rage),
+        base("WarcryCastTime", 0.8),
         base("MaxLifeLeechRate", 20.0),
         base("MaxManaLeechRate", 20.0),
         base("MaxEnergyShieldLeechRate", 10.0),

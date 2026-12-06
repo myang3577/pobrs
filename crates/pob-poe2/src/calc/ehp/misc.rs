@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{ModStore, ModType};
 
+use super::super::config::DEFAULT_ENEMY_DISTANCE;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::{TYPE_NAMES, cfg, is_ele, number};
@@ -12,8 +13,6 @@ const AVOID_CHANCE_CAP: f64 = 75.0;
 const DAMAGE_REDUCTION_CAP: f64 = 90.0;
 /// Default `data.misc.ServerTickRate`.
 const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
-/// Default `enemyDistance` placeholder (`ConfigOptions.lua:1639`).
-const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
 
 fn sum(env: &Env, names: &[&str]) -> f64 {
     env.db.sum(ModType::Base, names, &cfg())
