@@ -367,7 +367,7 @@ fn desktop_timeless_rejects_invalid_requests_and_poe2_builds() -> TestResult {
     assert!(
         desktop
             .find_timeless_seeds(&request)
-            .is_err_and(|err| err.contains("not a jewel socket"))
+            .is_err_and(|err| err.contains("not a base-tree jewel socket"))
     );
     let mut apply = timeless_apply();
     apply.seed = 9999;

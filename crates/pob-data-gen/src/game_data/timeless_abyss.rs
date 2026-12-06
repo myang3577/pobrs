@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use super::timeless::{LegionData, LegionNodeDef, LegionStat};
+use super::timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex};
 
 /// Jewel type of Zorath, the only Abyss table that groups its data by passive.
 pub const ZORATH: u8 = 11;
@@ -157,8 +157,8 @@ pub(super) struct AbyssTable {
     seed_count: usize,
     /// Byte offset of each seed record for each socket or passive (indexed by seed offset).
     blocks: HashMap<u32, Vec<u32>>,
-    /// Byte offset of each seed record for each ascendancy (Zorath only).
-    ascendancies: Vec<Vec<u32>>,
+    /// Byte offset of each seed record by ascendancy name (Zorath only).
+    ascendancies: HashMap<String, Vec<u32>>,
 }
 
 impl AbyssTable {
@@ -182,7 +182,7 @@ impl AbyssTable {
             seed_step,
             seed_count: ((seed_max - seed_min) / seed_step + 1) as usize,
             blocks: HashMap::new(),
-            ascendancies: Vec::new(),
+            ascendancies: HashMap::new(),
             data: Arc::clone(data),
         };
         match format {
@@ -230,10 +230,13 @@ impl AbyssTable {
         let count = u16_at(data, offset + 4)?;
         let mut offset = offset + 6;
         for _ in 0..count {
-            // The ascendancy name comes first. A lookup reads every ascendancy.
-            offset += byte(data, offset)? + 1;
-            let (offsets, next) = self.index_seeds(data, offset, skip_ascendancy_record)?;
-            self.ascendancies.push(offsets);
+            let name_len = byte(data, offset)?;
+            let name_end = offset.checked_add(1)?.checked_add(name_len)?;
+            let name = std::str::from_utf8(data.get(offset + 1..name_end)?)
+                .ok()?
+                .to_owned();
+            let (offsets, next) = self.index_seeds(data, name_end, skip_ascendancy_record)?;
+            self.ascendancies.insert(name, offsets);
             offset = next;
         }
         Some(())
@@ -307,19 +310,113 @@ impl AbyssTable {
         read().unwrap_or_default()
     }
 
+    fn read_ascendancy_offsets(&self, offsets: &[u32], seed_index: usize) -> Vec<u32> {
+        let Some(offset) = offsets.get(seed_index).map(|&offset| offset as usize) else {
+            return Vec::new();
+        };
+        let data = self.data.as_slice();
+        let count = byte(data, offset).unwrap_or_default();
+        (0..count)
+            .filter_map(|position| u16_at(data, offset + 1 + position * 2))
+            .collect()
+    }
+
     /// The passives that a Zorath seed selects in every ascendancy.
     pub(super) fn ascendancy_passives(&self, seed: u32) -> Vec<u32> {
         let Some(seed_index) = self.seed_index(seed).filter(|_| self.by_passive) else {
             return Vec::new();
         };
-        let data = self.data.as_slice();
         self.ascendancies
-            .iter()
-            .filter_map(|offsets| offsets.get(seed_index).map(|&offset| offset as usize))
-            .flat_map(|offset| {
-                let count = byte(data, offset).unwrap_or_default();
-                (0..count).filter_map(move |position| u16_at(data, offset + 1 + position * 2))
-            })
+            .values()
+            .flat_map(|offsets| self.read_ascendancy_offsets(offsets, seed_index))
             .collect()
+    }
+
+    /// The passives that a Zorath seed selects in one named ascendancy.
+    pub(super) fn ascendancy_passives_for(&self, seed: u32, ascendancy: &str) -> Vec<u32> {
+        let Some(seed_index) = self.seed_index(seed).filter(|_| self.by_passive) else {
+            return Vec::new();
+        };
+        self.ascendancies
+            .get(ascendancy)
+            .map_or_else(Vec::new, |offsets| {
+                self.read_ascendancy_offsets(offsets, seed_index)
+            })
+    }
+}
+
+/// Read-only handle to one parsed Abyss lookup table. Sharing it across worker threads avoids
+/// locking the table cache on every seed.
+#[derive(Debug, Clone)]
+pub struct AbyssLut {
+    jewel_type: u8,
+    table: Arc<AbyssTable>,
+}
+
+impl AbyssLut {
+    pub(super) fn new(jewel_type: u8, table: Arc<AbyssTable>) -> Self {
+        Self { jewel_type, table }
+    }
+
+    /// Lowest seed, highest seed, and the step between seeds.
+    #[must_use]
+    pub fn seed_range(&self) -> (u32, u32, u32) {
+        self.table.seed_range()
+    }
+
+    /// Returns the passives that a seed modifies, including every ascendancy passive for Zorath
+    /// (`readAbyssJewelLUT` without an ascendancy filter).
+    #[must_use]
+    pub fn lookup(
+        &self,
+        index: &TimelessIndex,
+        seed: u32,
+        socket: u32,
+        path: &[u32],
+    ) -> AbyssModifications {
+        self.lookup_with(index, seed, socket, path, || {
+            self.table.ascendancy_passives(seed)
+        })
+    }
+
+    /// Returns the passives that a seed modifies, limiting Zorath ascendancy passives to
+    /// `ascendancy` (or none when `ascendancy` is `None`).
+    #[must_use]
+    pub fn lookup_for_ascendancy(
+        &self,
+        index: &TimelessIndex,
+        seed: u32,
+        socket: u32,
+        path: &[u32],
+        ascendancy: Option<&str>,
+    ) -> AbyssModifications {
+        self.lookup_with(index, seed, socket, path, || {
+            ascendancy.map_or_else(Vec::new, |name| {
+                self.table.ascendancy_passives_for(seed, name)
+            })
+        })
+    }
+
+    fn lookup_with(
+        &self,
+        index: &TimelessIndex,
+        seed: u32,
+        socket: u32,
+        path: &[u32],
+        asc_nodes: impl FnOnce() -> Vec<u32>,
+    ) -> AbyssModifications {
+        let global = |local| index.global_id(self.jewel_type, local);
+        if self.jewel_type != ZORATH {
+            return self.table.socket(seed, socket, &global).unwrap_or_default();
+        }
+        let mut result: AbyssModifications = path
+            .iter()
+            .map(|&node| (node, self.table.passive(seed, node, &global)))
+            .filter(|(_, parts)| !parts.is_empty())
+            .collect();
+        for node in asc_nodes() {
+            result.insert(node, self.table.passive(seed, node, &global));
+        }
+        result
     }
 }

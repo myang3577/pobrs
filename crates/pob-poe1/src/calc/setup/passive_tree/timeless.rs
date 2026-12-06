@@ -43,12 +43,10 @@ impl Conquest {
             let (before, between) = jewel.seed_text;
             let rest = lower.strip_prefix(&before.to_lowercase())?;
             let (seed, name) = rest.split_once(&between.to_lowercase())?;
-            let (_, kind, id) = CONQUERORS
-                .iter()
-                .find(|(known, ..)| *known == name.trim())?;
+            let conqueror = CONQUERORS.iter().find(|entry| entry.name == name.trim())?;
             Some(Self {
-                kind,
-                id,
+                kind: conqueror.kind,
+                id: conqueror.id,
                 seed: seed.parse().ok()?,
             })
         })

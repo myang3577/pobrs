@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 pub struct TimelessConquerorOption {
     /// Conqueror name as the item shows it, for example `Doryani`.
     pub name: String,
-    /// Keystone that the conqueror gives. The Abyss jewels give none.
+    /// Keystone that the conqueror gives. Only Abyss Zorath gives none.
     pub keystone: Option<String>,
     /// Variant label: the name, then the keystone in parentheses when there is one.
     pub variant_text: String,
@@ -39,7 +39,7 @@ pub struct TimelessJewelTypeOption {
 pub struct TimelessSocketOption {
     /// Socket node id.
     pub node_id: u32,
-    /// Display label: the socket id, and the keystone in the Large radius when there is one.
+    /// Display label: the socket id, and the nearest keystone or area name when known.
     pub label: String,
     /// True when the active spec allocates the socket.
     pub allocated: bool,

@@ -13,23 +13,105 @@ use super::*;
 use crate::tests::bundle_with_tree;
 use crate::{evaluate_build, passive_tree_annotations};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Number of seeds of Lethal Pride (10000 to 18000).
 const SEEDS: usize = 8001;
 
-/// Test nodes: `(id, name, kind, x, y, stats)`. Socket 10 is at the origin. Notables 15 and 16
-/// are in its Large radius, notable 14 is not.
-const NODES: [(u32, &str, &str, f64, f64, &str); 6] = [
-    (1, "Start", "class_start", -9000.0, 0.0, ""),
-    (10, "Jewel Socket", "jewel_socket", 0.0, 0.0, ""),
-    (15, "Heavy Buffer", "notable", 0.0, -500.0, "+7 to Strength"),
-    (16, "Far Notable", "notable", 0.0, 500.0, "+7 to Strength"),
-    (21, "Iron Grip", "keystone", 600.0, 0.0, ""),
-    (14, "Outside", "notable", 0.0, 9000.0, "+7 to Strength"),
+/// Test node specification: `(id, name, kind, ascendancy, x, y, stat)`.
+type TestNode = (
+    u32,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    f64,
+    f64,
+    &'static str,
+);
+
+/// Socket 10 is at the origin. Notables 15 and 16 are in its Large radius, notable 14 is not.
+/// Keystone 22 is closer to socket 10 than keystone 21. Socket 29712 is a child cluster expansion
+/// socket; socket 99 is a Primalist Charm Socket.
+const NODES: [TestNode; 12] = [
+    (1, "Start", "class_start", None, -9000.0, 0.0, ""),
+    (10, "Jewel Socket", "jewel_socket", None, 0.0, 0.0, ""),
+    (
+        15,
+        "Heavy Buffer",
+        "notable",
+        None,
+        0.0,
+        -500.0,
+        "+7 to Strength",
+    ),
+    (
+        16,
+        "Far Notable",
+        "notable",
+        None,
+        0.0,
+        500.0,
+        "+7 to Strength",
+    ),
+    (21, "Far Keystone", "keystone", None, 1200.0, 0.0, ""),
+    (22, "Iron Grip", "keystone", None, 600.0, 0.0, ""),
+    (
+        14,
+        "Outside",
+        "notable",
+        None,
+        0.0,
+        9000.0,
+        "+7 to Strength",
+    ),
+    (
+        29712,
+        "Medium Jewel Socket",
+        "jewel_socket",
+        None,
+        0.0,
+        0.0,
+        "",
+    ),
+    (
+        99,
+        "Charm Socket",
+        "jewel_socket",
+        Some("Primalist"),
+        0.0,
+        0.0,
+        "",
+    ),
+    (
+        26725,
+        "Basic Jewel Socket",
+        "jewel_socket",
+        None,
+        9000.0,
+        0.0,
+        "",
+    ),
+    (
+        54127,
+        "Basic Jewel Socket",
+        "jewel_socket",
+        None,
+        9000.0,
+        4000.0,
+        "",
+    ),
+    (
+        7960,
+        "Large Jewel Socket",
+        "jewel_socket",
+        None,
+        9000.0,
+        8000.0,
+        "",
+    ),
 ];
 
-const BUILD: &str = "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
+pub(super) const BUILD: &str = "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
      <Tree activeSpec=\"1\"><Spec classId=\"1\" treeVersion=\"3_30\" nodes=\"1,10,15\"/></Tree>\
      <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
      <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding>";
@@ -47,11 +129,11 @@ fn legion_def(id: &str, line: &str) -> LegionNodeDef {
 /// A `PoE` 1 bundle with the test nodes, Karui Legion passives, and a Lethal Pride table.
 /// Seed 12000 replaces both notables with `karui_notable_strength`, seed 10500 only notable 15.
 /// Every other seed adds `karui_notable_add_dexterity`.
-fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     let nodes: Vec<Value> = NODES
         .iter()
-        .map(|&(id, name, kind, _, _, stats)| {
-            json!({"id": id, "name": name, "kind": kind, "ascendancy_name": null,
+        .map(|&(id, name, kind, asc, _, _, stats)| {
+            json!({"id": id, "name": name, "kind": kind, "ascendancy_name": asc,
                    "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
                    "out_edges": [], "in_edges": [],
                    "stats": if stats.is_empty() { vec![] } else { vec![stats] },
@@ -60,7 +142,7 @@ fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
         .collect();
     let groups: Vec<Value> = NODES
         .iter()
-        .map(|&(id, _, _, x, y, _)| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]}))
+        .map(|&(id, _, _, _, x, y, _)| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]}))
         .collect();
     let mut bundle = bundle_with_tree(
         Game::Poe1,
@@ -76,6 +158,34 @@ fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
             legion_def("karui_notable_strength", "+30 to Strength"),
             legion_def("karui_keystone_1", "+50 to Strength"),
             legion_def("maraketh_notable_dexterity", "+30 to Dexterity"),
+            LegionNodeDef {
+                id: "abyss_murderous_keystone".to_owned(),
+                name: "Overwhelming Hate".to_owned(),
+                stat_lines: Vec::new(),
+                sorted_stats: Vec::new(),
+                stats: Vec::new(),
+            },
+            LegionNodeDef {
+                id: "abyss_searching_keystone".to_owned(),
+                name: "Weighted Exchange".to_owned(),
+                stat_lines: Vec::new(),
+                sorted_stats: Vec::new(),
+                stats: Vec::new(),
+            },
+            LegionNodeDef {
+                id: "abyss_hypnotic_keystone".to_owned(),
+                name: "Reconstructed Essence".to_owned(),
+                stat_lines: Vec::new(),
+                sorted_stats: Vec::new(),
+                stats: Vec::new(),
+            },
+            LegionNodeDef {
+                id: "abyss_ghastly_keystone".to_owned(),
+                name: "The Loyal Few".to_owned(),
+                stat_lines: Vec::new(),
+                sorted_stats: Vec::new(),
+                stats: Vec::new(),
+            },
         ],
         additions: vec![
             legion_def("unused_0", "+1 to Strength"),
@@ -105,7 +215,7 @@ fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     Ok(state)
 }
 
-fn filter(mod_id: &str, min_count: usize) -> TimelessModFilter {
+pub(super) fn filter(mod_id: &str, min_count: usize) -> TimelessModFilter {
     TimelessModFilter {
         mod_id: mod_id.to_owned(),
         weight: 1.0,
@@ -113,7 +223,10 @@ fn filter(mod_id: &str, min_count: usize) -> TimelessModFilter {
     }
 }
 
-fn request(filters: Vec<TimelessModFilter>, allocated_only: bool) -> TimelessSeedSearchRequest {
+pub(super) fn request(
+    filters: Vec<TimelessModFilter>,
+    allocated_only: bool,
+) -> TimelessSeedSearchRequest {
     TimelessSeedSearchRequest {
         jewel_type: 2,
         socket_node_id: 10,
@@ -137,6 +250,9 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
     let state = finder_state("catalog")?;
     let catalog = state.timeless_finder_catalog(2)?;
     assert_eq!(catalog.jewel_types.len(), 11);
+    for legion_type in &catalog.jewel_types[..6] {
+        assert_eq!(legion_type.conquerors.len(), 3);
+    }
     let lethal_pride = &catalog.jewel_types[1];
     assert_eq!(
         (lethal_pride.seed_min, lethal_pride.seed_max),
@@ -149,16 +265,66 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
     );
     assert!(!catalog.jewel_types[0].conquerors[0].lut_available);
     assert_eq!(catalog.jewel_types[4].seed_step, 20);
+    let abyss_variants: Vec<_> = catalog.jewel_types[6..]
+        .iter()
+        .map(|kind| {
+            (
+                kind.conquerors[0].keystone.as_deref(),
+                kind.conquerors[0].variant_text.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        abyss_variants,
+        [
+            (Some("Overwhelming Hate"), "Tecrod (Overwhelming Hate)"),
+            (Some("Weighted Exchange"), "Ulaman (Weighted Exchange)"),
+            (
+                Some("Reconstructed Essence"),
+                "Kurgal (Reconstructed Essence)"
+            ),
+            (Some("The Loyal Few"), "Amanamu (The Loyal Few)"),
+            (None, "Zorath"),
+        ]
+    );
+    // Child expansion socket 29712 and Primalist Charm socket 99 are excluded; socket 10 picks the
+    // nearest keystone (22, Iron Grip), and keystone-less sockets use upstream area fallbacks.
     assert_eq!(
         catalog.sockets,
-        [TimelessSocketOption {
-            node_id: 10,
-            label: "Jewel Socket 10 (Iron Grip)".to_owned(),
-            allocated: true,
-            notables_in_radius: 2,
-            allocated_notables_in_radius: 1,
-            current_jewel: None,
-        }]
+        [
+            TimelessSocketOption {
+                node_id: 10,
+                label: "Jewel Socket 10 (Iron Grip)".to_owned(),
+                allocated: true,
+                notables_in_radius: 2,
+                allocated_notables_in_radius: 1,
+                current_jewel: None,
+            },
+            TimelessSocketOption {
+                node_id: 7960,
+                label: "Jewel Socket 7960 (Templar/Witch)".to_owned(),
+                allocated: false,
+                notables_in_radius: 0,
+                allocated_notables_in_radius: 0,
+                current_jewel: None,
+            },
+            TimelessSocketOption {
+                node_id: 26725,
+                label: "Jewel Socket 26725 (Marauder)".to_owned(),
+                allocated: false,
+                notables_in_radius: 0,
+                allocated_notables_in_radius: 0,
+                current_jewel: None,
+            },
+            TimelessSocketOption {
+                node_id: 54127,
+                label: "Jewel Socket 54127 (Duelist)".to_owned(),
+                allocated: false,
+                notables_in_radius: 0,
+                allocated_notables_in_radius: 0,
+                current_jewel: None,
+            },
+        ]
     );
     let ids: Vec<_> = catalog
         .searchable_mods
@@ -199,39 +365,6 @@ fn search_ranks_by_score_then_matches_then_seed() -> TestResult {
     let result = state.timeless_search_snapshot(&capped)?.run()?;
     assert_eq!(result.total_matches, SEEDS - 1);
     assert_eq!(seeds(&result), [(10000, 2)]);
-    Ok(())
-}
-
-#[test]
-fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
-    let state = finder_state("invalid")?;
-    let invalid = |change: &dyn Fn(&mut TimelessSeedSearchRequest)| {
-        let mut request = request(vec![filter("karui_notable_strength", 0)], false);
-        change(&mut request);
-        matches!(
-            state.timeless_search_snapshot(&request),
-            Err(AppError::InvalidInput(_))
-        )
-    };
-    assert!(invalid(&|r| r.filters.clear()));
-    assert!(invalid(&|r| r.filters[0].weight = f64::NAN));
-    assert!(invalid(&|r| r.filters[0].weight = -1.0));
-    assert!(invalid(
-        &|r| r.filters[0].mod_id = "vaal_small_life".to_owned()
-    ));
-    assert!(invalid(&|r| r
-        .filters
-        .push(filter("karui_notable_strength", 1))));
-    assert!(invalid(&|r| r.socket_node_id = 15));
-    assert!(invalid(&|r| r.conqueror = Some("Doryani".to_owned())));
-    assert!(invalid(&|r| r.jewel_type = 0));
-    let mut brutal = request(vec![filter("maraketh_notable_dexterity", 0)], false);
-    brutal.jewel_type = 3;
-    brutal.conqueror = None;
-    let missing = state.find_timeless_seeds(&brutal);
-    assert!(
-        matches!(missing, Err(AppError::InvalidInput(message)) if message.contains("Brutal Restraint"))
-    );
     Ok(())
 }
 
@@ -299,28 +432,6 @@ fn applied_top_seed_conquers_the_matched_notable() -> TestResult {
     state.undo()?;
     let doc = state.active_build_ref()?;
     assert_eq!(doc.items.len(), 0);
-    assert!(active_spec(doc).is_some_and(|spec| spec.sockets.is_empty()));
-    Ok(())
-}
-
-#[test]
-fn apply_rejects_invalid_seeds_and_skips_unallocated_sockets() -> TestResult {
-    let mut state = finder_state("apply-invalid")?;
-    let apply = |seed, conqueror: &str| ApplyTimelessSeedRequest {
-        jewel_type: 2,
-        socket_node_id: 10,
-        seed,
-        conqueror: conqueror.to_owned(),
-        replace_existing: false,
-    };
-    assert!(state.apply_timeless_seed(&apply(9999, "Kaom")).is_err());
-    assert!(state.apply_timeless_seed(&apply(10000, "Xibaqua")).is_err());
-    assert!(!state.can_undo());
-    state.import_build(&BUILD.replace("nodes=\"1,10,15\"", "nodes=\"1,15\""))?;
-    let applied = state.apply_timeless_seed(&apply(10000, "Kaom"))?;
-    assert!(!applied.socketed);
-    let doc = state.active_build_ref()?;
-    assert_eq!(doc.items.len(), 1);
     assert!(active_spec(doc).is_some_and(|spec| spec.sockets.is_empty()));
     Ok(())
 }

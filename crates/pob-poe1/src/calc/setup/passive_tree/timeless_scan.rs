@@ -6,14 +6,14 @@ use std::collections::HashSet;
 use std::fmt;
 
 use pob_core::build_xml::TreeSpec;
-use pob_data_gen::game_data::{AbyssComponent, GameDataBundle, TIMELESS_ADDITIONS};
+use pob_data_gen::game_data::{AbyssComponent, AbyssLut, GameDataBundle, TIMELESS_ADDITIONS};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::{Change, entry_notable_change, substitute, vaal_base, vaal_small_change};
 use super::timeless_abyss::{abyss_change, abyss_path};
 use super::timeless_catalog::{TimelessJewelKind, TimelessModRef, timeless_jewel_kind};
-use crate::calc::cluster::class_start_id;
+use crate::calc::cluster::{class_start_id, is_child_expansion_socket};
 
 /// Jewel type of Glorious Vanity, the only Legion jewel whose seed changes small passives.
 const GLORIOUS_VANITY: u8 = 1;
@@ -76,9 +76,11 @@ enum Source<'a> {
     Radius(Vec<RadiusNode<'a>>),
     /// Abyss jewels: the passives of the lookup table of the socket, and of the path for Zorath.
     Abyss {
+        lut: AbyssLut,
         socket: u32,
         path: Option<Vec<u32>>,
         allowed: Option<HashSet<u32>>,
+        ascendancy: Option<&'a str>,
     },
 }
 
@@ -109,32 +111,41 @@ impl<'a> TimelessSeedScan<'a> {
     ) -> Result<Self, TimelessScanError> {
         let kind = timeless_jewel_kind(jewel_type)
             .ok_or(TimelessScanError::UnknownJewelType(jewel_type))?;
-        if tree
-            .node(socket)
-            .is_none_or(|node| node.kind != NodeKind::JewelSocket)
-        {
+        if tree.node(socket).is_none_or(|node| {
+            node.kind != NodeKind::JewelSocket
+                || node.ascendancy_name.is_some()
+                || is_child_expansion_socket(socket)
+        }) {
             return Err(TimelessScanError::NotASocket(socket));
         }
-        let seed_range = data
-            .timeless
-            .seed_range(jewel_type)
-            .filter(|_| data.timeless.load(jewel_type))
-            .ok_or(TimelessScanError::MissingTable(kind.name))?;
         let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
-        let source = if kind.has_radius() {
-            Source::Radius(radius_nodes(data, tree, jewel_type, socket, |id| {
+        let (seed_range, source) = if kind.has_radius() {
+            let seed_range = data
+                .timeless
+                .seed_range(jewel_type)
+                .filter(|_| data.timeless.load(jewel_type))
+                .ok_or(TimelessScanError::MissingTable(kind.name))?;
+            let source = Source::Radius(radius_nodes(data, tree, jewel_type, socket, |id| {
                 !allocated_only || allocated.contains(&id)
-            }))
+            }));
+            (seed_range, source)
         } else {
+            let lut = data
+                .abyss_lut(jewel_type)
+                .ok_or(TimelessScanError::MissingTable(kind.name))?;
+            let seed_range = lut.seed_range();
             let class_start = spec
                 .class_id
                 .and_then(|id| tree.classes.iter().find(|class| class.id == id))
                 .and_then(|class| class_start_id(tree, class));
-            Source::Abyss {
+            let source = Source::Abyss {
+                lut,
                 socket,
                 path: abyss_path(jewel_type, socket, tree, spec, class_start),
                 allowed: allocated_only.then_some(allocated),
-            }
+                ascendancy: active_ascendancy(tree, spec),
+            };
+            (seed_range, source)
         };
         Ok(Self {
             data,
@@ -252,39 +263,67 @@ impl<'a> TimelessSeedScan<'a> {
         usize::try_from((seed - min) / step).ok()
     }
 
-    /// The Abyss modifications of `seed` on the allowed passives. Masteries and sockets never
-    /// change (`PassiveSpec.lua:1278`).
+    /// The Abyss modifications of `seed` on the allowed passives. Masteries, sockets, and
+    /// ascendancy passives outside the active ascendancy never count (`PassiveSpec.lua:1278`,
+    /// `TreeTab.lua:2590`).
     fn abyss_nodes(&self, seed: u32) -> Vec<(u32, Vec<AbyssComponent>)> {
         let Source::Abyss {
+            lut,
             socket,
             path: Some(path),
             allowed,
+            ascendancy,
         } = &self.source
         else {
             return Vec::new();
         };
-        self.data
-            .abyss_lookup(self.kind.id, seed, *socket, path)
+        lut.lookup_for_ascendancy(&self.data.timeless_index, seed, *socket, path, *ascendancy)
             .into_iter()
             .filter(|(id, _)| allowed.as_ref().is_none_or(|allowed| allowed.contains(id)))
             .filter(|(id, _)| {
                 self.tree.node(*id).is_some_and(|node| {
                     !matches!(node.kind, NodeKind::Mastery | NodeKind::JewelSocket)
+                        && node
+                            .ascendancy_name
+                            .as_deref()
+                            .is_none_or(|name| Some(name) == *ascendancy)
                 })
             })
             .collect()
     }
 }
 
+/// Upstream ascendancy id of `spec` (matching `TreeNode::ascendancy_name` and the `ASCS` table in
+/// `AbyssZorath`), or `None` when no ascendancy is selected.
+fn active_ascendancy<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
+    let class_id = spec.class_id?;
+    let index = usize::try_from(spec.ascend_class_id?.checked_sub(1)?).ok()?;
+    let asc = tree
+        .classes
+        .iter()
+        .find(|class| class.id == class_id)?
+        .ascendancies
+        .get(index)?;
+    Some(if asc.id.is_empty() {
+        asc.name.as_str()
+    } else {
+        asc.id.as_str()
+    })
+}
+
 /// Ids of the passives in the Large radius of `socket` that a Legion jewel conquers, in id
-/// order. Ascendancy passives, sockets, and class starts are never conquered
-/// (`PassiveSpec.lua:1194`).
+/// order, using a precomputed `geometry`. Ascendancy passives, sockets, and class starts are
+/// never conquered (`PassiveSpec.lua:1194`).
 #[must_use]
-pub fn timeless_radius_nodes(tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
+pub fn timeless_radius_nodes_with(
+    geometry: &TreeGeometry,
+    tree: &PassiveTreeData,
+    socket: u32,
+) -> Vec<u32> {
     let Some(ring) = jewel_ring("Large", &[]) else {
         return Vec::new();
     };
-    let mut ids: Vec<u32> = TreeGeometry::new(tree)
+    let mut ids: Vec<u32> = geometry
         .nodes_in_radius(tree, socket, ring)
         .into_iter()
         .filter(|&id| {
@@ -296,6 +335,14 @@ pub fn timeless_radius_nodes(tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
         .collect();
     ids.sort_unstable();
     ids
+}
+
+/// Ids of the passives in the Large radius of `socket` that a Legion jewel conquers, in id
+/// order. Ascendancy passives, sockets, and class starts are never conquered
+/// (`PassiveSpec.lua:1194`).
+#[must_use]
+pub fn timeless_radius_nodes(tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
+    timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, socket)
 }
 
 /// The passives in the Large radius of `socket` whose change depends on the seed: notables, and

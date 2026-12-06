@@ -5,37 +5,62 @@ use std::collections::BTreeMap;
 
 use pob_data_gen::game_data::{LegionData, LegionNodeDef, TimelessLuts};
 
+/// One timeless conqueror entry (`conquerorList` in `ModParser.lua`).
+pub(super) struct ConquerorDef {
+    pub(super) name: &'static str,
+    pub(super) kind: &'static str,
+    pub(super) id: &'static str,
+    /// True for current conquerors listed in the seed finder; false for pre-3.11 or renamed
+    /// aliases kept for parsing legacy items.
+    pub(super) current: bool,
+}
+
+const fn conqueror(
+    name: &'static str,
+    kind: &'static str,
+    id: &'static str,
+    current: bool,
+) -> ConquerorDef {
+    ConquerorDef {
+        name,
+        kind,
+        id,
+        current,
+    }
+}
+
 /// Conqueror names with their kind and id (`conquerorList` in `ModParser.lua`).
-pub(super) const CONQUERORS: [(&str, &str, &str); 29] = [
-    ("xibaqua", "vaal", "1"),
-    ("zerphi", "vaal", "2"),
-    ("doryani", "vaal", "3"),
-    ("ahuana", "vaal", "2_v2"),
-    ("mazcotl", "vaal", "2_v2"),
-    ("deshret", "maraketh", "1"),
-    ("asenath", "maraketh", "2"),
-    ("nasima", "maraketh", "3"),
-    ("balbala", "maraketh", "1_v2"),
-    ("cadiro", "eternal", "1"),
-    ("victario", "eternal", "2"),
-    ("chitus", "eternal", "3"),
-    ("caspiro", "eternal", "3_v2"),
-    ("kaom", "karui", "1"),
-    ("rakiata", "karui", "2"),
-    ("kiloava", "karui", "3"),
-    ("akoya", "karui", "3_v2"),
-    ("venarius", "templar", "1"),
-    ("dominus", "templar", "2"),
-    ("avarius", "templar", "3"),
-    ("maxarius", "templar", "1_v2"),
-    ("vorana", "kalguur", "1"),
-    ("uhtred", "kalguur", "2"),
-    ("medved", "kalguur", "3"),
-    ("tecrod", "abyss_murderous", "1"),
-    ("ulaman", "abyss_searching", "1"),
-    ("kurgal", "abyss_hypnotic", "1"),
-    ("amanamu", "abyss_ghastly", "1"),
-    ("zorath", "abyss_special", "1"),
+/// Current conquerors appear in `TreeTab.lua` order; legacy entries stay for item parsing.
+pub(super) const CONQUERORS: [ConquerorDef; 29] = [
+    conqueror("doryani", "vaal", "3", true),
+    conqueror("xibaqua", "vaal", "1", true),
+    conqueror("mazcotl", "vaal", "2_v2", true),
+    conqueror("zerphi", "vaal", "2", false),
+    conqueror("ahuana", "vaal", "2_v2", false),
+    conqueror("kaom", "karui", "1", true),
+    conqueror("rakiata", "karui", "2", true),
+    conqueror("akoya", "karui", "3_v2", true),
+    conqueror("kiloava", "karui", "3", false),
+    conqueror("asenath", "maraketh", "2", true),
+    conqueror("nasima", "maraketh", "3", true),
+    conqueror("balbala", "maraketh", "1_v2", true),
+    conqueror("deshret", "maraketh", "1", false),
+    conqueror("avarius", "templar", "3", true),
+    conqueror("dominus", "templar", "2", true),
+    conqueror("maxarius", "templar", "1_v2", true),
+    conqueror("venarius", "templar", "1", false),
+    conqueror("cadiro", "eternal", "1", true),
+    conqueror("victario", "eternal", "2", true),
+    conqueror("caspiro", "eternal", "3_v2", true),
+    conqueror("chitus", "eternal", "3", false),
+    conqueror("vorana", "kalguur", "1", true),
+    conqueror("uhtred", "kalguur", "2", true),
+    conqueror("medved", "kalguur", "3", true),
+    conqueror("tecrod", "abyss_murderous", "1", true),
+    conqueror("ulaman", "abyss_searching", "1", true),
+    conqueror("kurgal", "abyss_hypnotic", "1", true),
+    conqueror("amanamu", "abyss_ghastly", "1", true),
+    conqueror("zorath", "abyss_special", "1", true),
 ];
 
 /// Lowest jewel type of the Abyss jewels, which have no radius.
@@ -220,7 +245,10 @@ pub struct TimelessModRef<'a> {
 fn capitalized(name: &str) -> String {
     let mut chars = name.chars();
     chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
+        first
+            .to_uppercase()
+            .chain(chars.flat_map(char::to_lowercase))
+            .collect()
     })
 }
 
@@ -244,16 +272,18 @@ impl TimelessJewelKind {
         }
     }
 
-    /// The conquerors of the kind, in `conquerorList` order.
+    /// The current conquerors of the kind for the seed finder (`TreeTab.lua`). Legacy pre-3.11
+    /// conquerors and renamed aliases stay recognized by [`Self::has_conqueror`].
     #[must_use]
     pub fn conquerors(&self, legion: &LegionData) -> Vec<TimelessConqueror> {
         CONQUERORS
             .iter()
-            .filter(|(_, kind, _)| *kind == self.kind)
-            .map(|(name, kind, id)| TimelessConqueror {
-                name: capitalized(name),
+            .filter(|entry| entry.kind == self.kind && entry.current)
+            .map(|entry| TimelessConqueror {
+                name: capitalized(entry.name),
                 keystone: legion
-                    .node_by_id(&format!("{kind}_keystone_{id}"))
+                    .node_by_id(&format!("{}_keystone_{}", entry.kind, entry.id))
+                    .or_else(|| legion.node_by_id(&format!("{}_keystone", entry.kind)))
                     .map(|def| def.name.clone()),
             })
             .collect()
@@ -265,7 +295,7 @@ impl TimelessJewelKind {
         let name = name.trim().to_lowercase();
         CONQUERORS
             .iter()
-            .any(|(known, kind, _)| *kind == self.kind && *known == name)
+            .any(|entry| entry.kind == self.kind && entry.name == name)
     }
 
     /// The seed line of the item, for example
