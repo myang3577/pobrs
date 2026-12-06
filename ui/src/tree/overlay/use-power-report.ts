@@ -70,12 +70,54 @@ function unallocated(
   return nodeId;
 }
 
+interface HoverRow {
+  readonly nodeId: number;
+  readonly result: NodePowerResult;
+}
+
+function activeHoverId(
+  hover: HoverRow | undefined,
+  result: NodePowerResult | undefined,
+): number | undefined {
+  if (hover !== undefined && hover.result === result) {
+    return hover.nodeId;
+  }
+  return undefined;
+}
+
+/** Hover state scoped to the active `NodePowerResult` identity so recalculations clear it. */
+function useHoverRow(
+  result: NodePowerResult | undefined,
+  reset: boolean,
+): {
+  readonly hoverId: number | undefined;
+  readonly setHoverId: (nodeId: number | undefined) => void;
+} {
+  const [hover, setHover] = useState<HoverRow>();
+  if (hover !== undefined && (reset || hover.result !== result)) {
+    setHover(undefined);
+  }
+  const setHoverId = useCallback(
+    (nodeId: number | undefined) => {
+      if (nodeId === undefined || result === undefined) {
+        setHover(undefined);
+        return;
+      }
+      setHover({ nodeId, result });
+    },
+    [result],
+  );
+  return { hoverId: activeHoverId(hover, result), setHoverId };
+}
+
 /**
  * The focused node and the hovered row. Both clear when the build, the stat, or the drawer state
- * changes, because the row that set them is gone.
+ * changes; the focus clears when the node is allocated, and the hover clears when the power result
+ * changes.
  */
 function useReportSelection(
-  power: Pick<NodePower, "reportOpen" | "stat">,
+  power: Pick<NodePower, "reportOpen" | "result" | "stat">,
+  allocated: ReadonlySet<number>,
   buildGeneration: number | undefined,
 ): {
   readonly focusedId: number | undefined;
@@ -86,23 +128,28 @@ function useReportSelection(
   const scope = `${buildGeneration ?? "none"}:${power.stat ?? "off"}:${String(power.reportOpen)}`;
   const [selectionScope, setSelectionScope] = useState(scope);
   const [focusedId, setFocusedId] = useState<number>();
-  const [hoverId, setHoverId] = useState<number>();
-  if (selectionScope !== scope) {
+  const reset = selectionScope !== scope;
+  if (reset) {
     // React renders again before it paints, so a stale focus or hover never shows.
     setSelectionScope(scope);
-    setFocusedId(undefined);
-    setHoverId(undefined);
   }
-  return { focusedId, hoverId, setFocusedId, setHoverId };
+  if (focusedId !== undefined && (reset || allocated.has(focusedId))) {
+    // Clearing on scope change or allocation prevents Undo from restoring an old focus ring.
+    setFocusedId(undefined);
+  }
+  const hover = useHoverRow(power.result, reset);
+  return { focusedId: unallocated(focusedId, allocated), ...hover, setFocusedId };
 }
 
 /** The power report drawer, its focused node, and the path preview of its hovered row. */
 function usePowerReport(power: NodePower, options: PowerReportOptions): PowerReport {
   const { tree, allocated, buildGeneration, pathTo, onCenter } = options;
   const { reportOpen, result, setReportOpen, stat, loading, error } = power;
-  const selection = useReportSelection(power, buildGeneration);
-  const { hoverId, setFocusedId, setHoverId } = selection;
-  const focusedId = unallocated(selection.focusedId, allocated);
+  const { focusedId, hoverId, setFocusedId, setHoverId } = useReportSelection(
+    power,
+    allocated,
+    buildGeneration,
+  );
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const previewPath = useMemo(
     () => rowPath({ reportOpen, result }, hoverId, pathTo),

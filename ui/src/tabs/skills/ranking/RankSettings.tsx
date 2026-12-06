@@ -65,7 +65,6 @@ function RankSettings({ game, groupTitle, options, onChange }: RankSettingsProps
         ))}
       </span>
       <RankOverrideField
-        key={`level:${options.level}`}
         caption="Lv"
         label={`Ranked gem level for ${groupTitle}`}
         min={1}
@@ -77,7 +76,6 @@ function RankSettings({ game, groupTitle, options, onChange }: RankSettingsProps
         }}
       />
       <RankOverrideField
-        key={`quality:${options.quality}`}
         caption="Q"
         label={`Ranked gem quality for ${groupTitle}`}
         min={0}

@@ -1,8 +1,6 @@
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
 /* oxlint-disable unicorn/no-null */
 
-// Test bodies read as one sequence of user steps.
-
 // Node IDs, deltas, and generations read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -49,12 +47,13 @@ interface Props {
 const INITIAL: Props = { allocated: new Set(), buildGeneration: 1, path: [6, 7], revision: "a" };
 
 /** Renders the hook with the life heatmap on and the drawer open. */
-async function renderOpenReport(): Promise<
-  ReturnType<typeof renderHook<ReturnType<typeof usePowerWithReport>, Props>>
-> {
+async function renderOpenReport(
+  nextResult: NodePowerResult = RESULT,
+): Promise<ReturnType<typeof renderHook<ReturnType<typeof usePowerWithReport>, Props>>> {
   const compute = vi
     .fn<(stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>>()
-    .mockResolvedValue(RESULT);
+    .mockResolvedValueOnce(RESULT)
+    .mockResolvedValue(nextResult);
   const onCenter = vi.fn<(node: { readonly x: number; readonly y: number }) => void>();
   const hook = renderHook(
     ({ allocated, buildGeneration, path, revision }: Props) =>
@@ -121,11 +120,29 @@ describe(usePowerWithReport, () => {
     expect(selection(hook)).toStrictEqual([undefined, undefined]);
   });
 
-  it("hides the focus of an allocated node and ignores a row of an older result", async () => {
+  it("does not resurrect the hovered preview path after a revision recomputes", async () => {
+    const recomputed: NodePowerResult = { ...RESULT };
+    const hook = await renderOpenReport(recomputed);
+    hoverAndFocus(hook);
+    expect(selection(hook)).toStrictEqual([7, [6, 7]]);
+
+    hook.rerender({ ...INITIAL, revision: "b" });
+    expect(selection(hook)).toStrictEqual([7, undefined]);
+
+    await vi.waitFor(() => {
+      expect(hook.result.current.power.result).toBe(recomputed);
+    });
+    expect(selection(hook)).toStrictEqual([7, undefined]);
+  });
+
+  it("clears the focus on allocation so undoing does not restore it", async () => {
     const hook = await renderOpenReport();
     hoverAndFocus(hook);
-    hook.rerender({ ...INITIAL, allocated: new Set([7]), revision: "b" });
-    expect(selection(hook)).toStrictEqual([undefined, undefined]);
+    hook.rerender({ ...INITIAL, allocated: new Set([7]) });
+    expect(hook.result.current.report.focusedId).toBeUndefined();
+
+    hook.rerender({ ...INITIAL, allocated: new Set() });
+    expect(hook.result.current.report.focusedId).toBeUndefined();
   });
 
   it("keeps the canvas preview when the row path is empty", async () => {

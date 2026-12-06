@@ -9,11 +9,11 @@
 
 import type { AddGemInput, GemOption, SupportRankEntry } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
+import { useRef, useState } from "react";
 import type { GameList } from "../use-game-list";
 import { GemNumberField } from "./GemNumberField";
 import { GemPicker } from "./GemPicker";
 import type { SupportRanker } from "./ranking/format-rank";
-import { useState } from "react";
 
 interface AddGemFormProps {
   readonly groupIndex: number;
@@ -67,18 +67,21 @@ function useRankedAdd(
   onAddGem: AddGemFormProps["onAddGem"],
 ): { readonly adding: boolean; readonly handleAdd: (entry: SupportRankEntry) => void } {
   const [adding, setAdding] = useState(false);
+  const inFlight = useRef(false);
   async function addRanked(entry: SupportRankEntry): Promise<void> {
+    inFlight.current = true;
     setAdding(true);
     try {
       await onAddGem(rankedInput(groupIndex, entry));
     } finally {
+      inFlight.current = false;
       setAdding(false);
     }
   }
   return {
     adding,
     handleAdd: (entry) => {
-      if (!adding) {
+      if (!inFlight.current) {
         void addRanked(entry);
       }
     },

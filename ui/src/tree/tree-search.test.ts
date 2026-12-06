@@ -201,6 +201,41 @@ describe("structured tree node search", () => {
     expect(findMatchingNodes(odd, "/a/b").map((match) => match.id)).toStrictEqual([5]);
   });
 
+  it("handles uppercase M and S regex flags identically to lowercase", () => {
+    const multiline = [node(1, "Alpha\nBeta", [])];
+    const queries = [
+      "/^beta/",
+      "/^beta/m",
+      "/^beta/M",
+      "/alpha.beta/",
+      "/alpha.beta/s",
+      "/alpha.beta/S",
+    ];
+    expect(
+      queries.map((query) => findMatchingNodes(multiline, query).map((match) => match.id)),
+    ).toStrictEqual([[], [1], [1], [], [1], [1]]);
+  });
+
+  it("rejects nested-quantifier regexes as literal text while keeping safe repeated groups", () => {
+    const sample = [
+      node(1, "Repeated", ["+20 to maximum life and +15% to fire!"]),
+      node(2, "Literal (a+)+", []),
+      node(3, "FireFire", []),
+    ];
+    const queries = [
+      "/([a-z ]+)+$/",
+      "/(a+)+/",
+      "/(a*)+/",
+      "/(a+){2,}/",
+      "/((a+))+/",
+      "/(?:fire)+/",
+      "/(fire){2}/",
+    ];
+    expect(
+      queries.map((query) => findMatchingNodes(sample, query).map((match) => match.id)),
+    ).toStrictEqual([[], [2], [], [], [], [1, 3], [3]]);
+  });
+
   it("matches mounted cluster child sockets with static tree IDs as cluster nodes", () => {
     const sockets = [
       { ...node(10_532, "Socket", []), kind: "socket" },

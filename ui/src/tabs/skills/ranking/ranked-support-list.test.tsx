@@ -1,8 +1,6 @@
 // Ranks, deltas, and counts read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
 // Each test renders once, so inline prop objects cost nothing.
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
@@ -47,6 +45,14 @@ async function renderList(result: SupportRankingResult): Promise<void> {
   await screen.findByText(/^Baseline /u);
 }
 
+function badgeSpecs(prefix: string): (readonly [string | undefined, string])[] {
+  const row = screen.getByRole("button", { name: new RegExp(`^${prefix}`, "u") });
+  return [...row.querySelectorAll<HTMLElement>(".stat-delta")].map((badge) => [
+    badge.dataset["direction"],
+    badge.textContent,
+  ]);
+}
+
 describe("ranked support list", () => {
   it("omits the relative badge without a positive baseline", async () => {
     const entry = { ...rankEntry(0), delta: 1200 };
@@ -64,6 +70,27 @@ describe("ranked support list", () => {
     expect(screen.getByText("Showing 100 of 120 supports. Refine the search.")).toBeInstanceOf(
       HTMLElement,
     );
+  });
+
+  it("renders neutral badges when tiny negative deltas round to zero", async () => {
+    const entries = [
+      { ...rankEntry(0), delta: -100, relative_delta: -0.0001 },
+      { ...rankEntry(1), delta: -0.04, relative_delta: -0.0001 },
+    ];
+    await renderList({
+      baseline_value: 1_000_000,
+      entries,
+      group_index: 0,
+      stat: "combined_dps",
+    });
+    expect(badgeSpecs("Support 0")).toStrictEqual([
+      ["neutral", "0.0%"],
+      ["negative", "-100"],
+    ]);
+    expect(badgeSpecs("Support 1")).toStrictEqual([
+      ["neutral", "0.0%"],
+      ["neutral", "0"],
+    ]);
   });
 
   it("ignores a quick filter chip of the other game", () => {

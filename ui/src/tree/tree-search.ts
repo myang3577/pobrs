@@ -46,6 +46,9 @@ const TOKEN = /,|[-!]?(?:[a-z]+:)?\/(?:\\.|[^\\/])+\/[gimsu]*(?=$|[\s,])|[^\s,]+
 const REGEX_LITERAL = /^\/(?<pattern>.+)\/(?<flags>[gimsu]*)$/isu;
 /** Longest regex pattern. A longer one matches as text, which limits slow backtracking. */
 const MAX_PATTERN_LENGTH = 128;
+/** Regex syntax tokens for detecting nested quantifiers without backtracking. */
+const PATTERN_TOKEN =
+  /\\.|\[(?:\\.|[^\\\]])*\]|\(\??|\)(?<after>[+*?]|\{\d+(?:,\d*)?\})?|[+*?]|\{\d+(?:,\d*)?\}/gu;
 const FIELD_PREFIX = /^(?<field>is|name|stat):(?<value>.*)$/isu;
 /** A leading `-` or `!` negates a word that has more after it. */
 const NEGATION = /^[-!](?=.)/su;
@@ -66,13 +69,73 @@ function literalTest(text: string): LineTest {
   return (line) => line.includes(needle);
 }
 
+function isRepeatingQuantifier(quantifier: string | undefined): boolean {
+  if (quantifier === undefined || quantifier === "?") {
+    return false;
+  }
+  if (quantifier === "+" || quantifier === "*") {
+    return true;
+  }
+  const [min, max] = quantifier.slice(1, -1).split(",");
+  if (max === undefined) {
+    return Number(min) > 1;
+  }
+  return max === "" || Number(max) > 1;
+}
+
+function markGroupQuantified(stack: boolean[]): void {
+  if (stack.length > 0) {
+    stack[stack.length - 1] = true;
+  }
+}
+
+function closeGroup(stack: boolean[], after: string | undefined): boolean {
+  const inner = stack.pop() ?? false;
+  if (inner && isRepeatingQuantifier(after)) {
+    return true;
+  }
+  if (inner || after !== undefined) {
+    markGroupQuantified(stack);
+  }
+  return false;
+}
+
+function stepPatternToken(stack: boolean[], token: string, after: string | undefined): boolean {
+  if (token.startsWith("\\") || token.startsWith("[")) {
+    return false;
+  }
+  if (token.startsWith("(")) {
+    stack.push(false);
+    return false;
+  }
+  if (token.startsWith(")")) {
+    return closeGroup(stack, after);
+  }
+  markGroupQuantified(stack);
+  return false;
+}
+
+/** Whether `pattern` repeats a group that already has a quantifier, risking ReDoS backtracking. */
+function hasNestedQuantifier(pattern: string): boolean {
+  const stack: boolean[] = [];
+  for (const match of pattern.matchAll(PATTERN_TOKEN)) {
+    const { after } = match.groups ?? {};
+    if (stepPatternToken(stack, match[0], after)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * The compiled user regex, or `undefined` when it is not valid. Search always ignores case, and
  * `g` is dropped because it makes `test` stateful. A pattern that Unicode rules reject, such as
  * `\d+\%`, compiles without them.
  */
 function compileRegex(pattern: string, flags: string): RegExp | undefined {
-  const extra = [...new Set(flags)].filter((flag) => flag === "m" || flag === "s").join("");
+  const extra = [...new Set(flags.toLowerCase())]
+    .filter((flag) => flag === "m" || flag === "s")
+    .join("");
   for (const unicode of ["u", ""]) {
     try {
       return new RegExp(pattern, `i${extra}${unicode}`);
@@ -83,13 +146,13 @@ function compileRegex(pattern: string, flags: string): RegExp | undefined {
   return undefined;
 }
 
-/** A `/pattern/flags` regex that ignores case, or a literal match when it is invalid or long. */
+/** A `/pattern/flags` regex that ignores case, or a literal match when invalid, long, or unsafe. */
 function lineTest(value: string): LineTest {
   const { pattern, flags = "" } = REGEX_LITERAL.exec(value)?.groups ?? {};
   if (pattern === undefined) {
     return literalTest(value);
   }
-  if (pattern.length > MAX_PATTERN_LENGTH) {
+  if (pattern.length > MAX_PATTERN_LENGTH || hasNestedQuantifier(pattern)) {
     return literalTest(pattern);
   }
   const regex = compileRegex(pattern, flags);
