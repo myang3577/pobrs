@@ -1,7 +1,8 @@
 //! Equipped and pool item views for the desktop UI, including variant, roll, and rune metadata.
 
 use pob_app::{
-    ItemControlsMeta, ItemCraftState, is_jewel_text, item_controls_meta_batch, item_craft_state,
+    ItemControlsMeta, ItemCraftState, compatible_item_slots, is_jewel_text,
+    item_controls_meta_batch, item_craft_state_with_data,
 };
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
@@ -41,6 +42,8 @@ pub struct BuildItemView {
     pub used_in_sets: Vec<u32>,
     /// Whether the item is a jewel that can be socketed into a passive tree socket.
     pub is_jewel: bool,
+    /// Equipment slots that can accept this item in the active game. Empty for jewels.
+    pub compatible_slots: Vec<String>,
     /// Variant, rollable modifier, and `PoE` 2 rune socket metadata for this item.
     pub controls: ItemControlsMeta,
     /// Structured crafting state parsed from the item text.
@@ -61,7 +64,7 @@ pub(super) fn item_title(raw: &str) -> String {
 }
 
 /// Returns equipped items of the active item set.
-pub(super) fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
+pub(super) fn items_view(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<ItemView> {
     let Some(set) = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id) else {
         return Vec::new();
     };
@@ -75,7 +78,7 @@ pub(super) fn items_view(doc: &BuildDocument) -> Vec<ItemView> {
                 title: item_title(&item.text),
                 raw: item.text.clone(),
                 active: slot.active,
-                craft_state: item_craft_state(doc.game, item),
+                craft_state: item_craft_state_with_data(doc.game, item, data),
             })
         })
         .collect()
@@ -109,8 +112,9 @@ pub(super) fn all_items(doc: &BuildDocument, data: Option<&GameDataBundle>) -> V
                 equipped_slot,
                 used_in_sets,
                 is_jewel: is_jewel_text(&item.text),
+                compatible_slots: compatible_item_slots(doc.game, item, data),
                 controls,
-                craft_state: item_craft_state(doc.game, item),
+                craft_state: item_craft_state_with_data(doc.game, item, data),
             }
         })
         .collect()

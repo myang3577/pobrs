@@ -68,6 +68,7 @@ function UniquePickerRow({
         </span>
       )}
       <PickerRowActions
+        itemName={row.name}
         equipSlot={equipSlot}
         rawText={row.raw}
         onDirectEquip={onDirectEquip}

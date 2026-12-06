@@ -11,7 +11,7 @@ async function equipHeadhunter(): Promise<void> {
   openTab("Items");
   fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
   const list = await screen.findByRole("list", { name: "Unique items" });
-  fireEvent.click(await within(list).findByRole("button", { name: /Headhunter/u }));
+  fireEvent.click(await within(list).findByRole("button", { name: /^Headhunter/u }));
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
   await screen.findByRole("button", { name: "Unequip Belt" });
 }

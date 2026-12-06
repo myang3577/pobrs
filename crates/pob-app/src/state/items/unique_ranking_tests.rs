@@ -61,6 +61,8 @@ Gold Ring
             .map(|entry| entry.name.as_str())
             .collect();
         assert_eq!(names, ["High Band", "Low Band"]);
+        assert_eq!(ranking.total_candidates, 2);
+        assert!(!ranking.truncated);
 
         for entry in &ranking.entries {
             state.equip_custom_item("Ring 2", &entry.raw)?;
@@ -93,6 +95,8 @@ fn ranking_caps_candidates_by_name_before_evaluating_tied_deltas() -> TestResult
     state.load_bundle(bundle);
     let result = state.rank_uniques_for_slot("Belt", None, None, ItemRankStat::Life)?;
     assert_eq!(result.entries.len(), MAX_UNIQUE_RANK_CANDIDATES);
+    assert_eq!(result.total_candidates, 130);
+    assert!(result.truncated);
     assert_eq!(
         result.entries.first().ok_or("missing entries")?.name,
         "Belt 000"

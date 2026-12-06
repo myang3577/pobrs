@@ -101,6 +101,7 @@ function BaseItemPicker({
                   }}
                 />
                 <PickerRowActions
+                  itemName={base.name}
                   equipSlot={base.default_slot}
                   rawText={template}
                   onDirectEquip={onDirectEquip}

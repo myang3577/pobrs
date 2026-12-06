@@ -88,12 +88,14 @@ function ItemCraftWorkbench({
               onSelectBase={async (baseName) => applyPatch({ base_name: baseName })}
             />
           )}
-          <AnointPicker
-            anoint={craftState.anoint}
-            notables={resolvedNotables}
-            disabled={disabled}
-            onChange={async (notable) => applyPatch({ anoint: notable })}
-          />
+          {craftState.can_anoint && (
+            <AnointPicker
+              anoint={craftState.anoint}
+              notables={resolvedNotables}
+              disabled={disabled}
+              onChange={async (notable) => applyPatch({ anoint: notable })}
+            />
+          )}
           <CatalystInfluenceControls
             game={game}
             craftState={craftState}

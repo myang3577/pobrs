@@ -55,7 +55,7 @@ describe("base item creator", () => {
   it("fills the item text and slot from a base", async () => {
     await openCreator();
     fireEvent.change(screen.getByLabelText("New item rarity"), { target: { value: "Magic" } });
-    fireEvent.click(within(bases()).getByRole("button", { name: /Steel Ring/u }));
+    fireEvent.click(within(bases()).getByRole("button", { name: /^Steel Ring/u }));
 
     expect(screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value).toBe(
       "Rarity: MAGIC\nSteel Ring\nQuality: 20",
@@ -66,11 +66,11 @@ describe("base item creator", () => {
   it("keeps the slot and shows a notice for a base without a default slot", async () => {
     await openCreator();
     fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Belt" } });
-    fireEvent.click(within(bases()).getByRole("button", { name: /Cobalt Jewel/u }));
+    fireEvent.click(within(bases()).getByRole("button", { name: /^Cobalt Jewel/u }));
 
     expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Belt");
     expect(screen.getByRole("status").textContent).toContain("no default slot");
-    fireEvent.click(within(bases()).getByRole("button", { name: /Steel Ring/u }));
+    fireEvent.click(within(bases()).getByRole("button", { name: /^Steel Ring/u }));
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -85,7 +85,7 @@ describe("base item creator", () => {
   it("equips the created item into the default slot", async () => {
     const client = await openCreator();
     fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "Astral" } });
-    fireEvent.click(within(bases()).getByRole("button", { name: /Astral Plate/u }));
+    fireEvent.click(within(bases()).getByRole("button", { name: /^Astral Plate/u }));
     fireEvent.click(screen.getByRole("button", { name: "Equip" }));
 
     await vi.waitFor(async () => {
@@ -106,13 +106,13 @@ describe("base item creator", () => {
     fireEvent.change(screen.getByLabelText("Search base items"), {
       target: { value: "Opal Ring" },
     });
-    fireEvent.click(within(bases()).getByRole("button", { name: "Add to item pool" }));
+    fireEvent.click(within(bases()).getByRole("button", { name: "Add Opal Ring to item pool" }));
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build.all_items.some((entry) => entry.title.includes("Opal Ring"))).toBe(true);
     });
 
-    fireEvent.click(within(bases()).getByRole("button", { name: "Direct equip to Ring 1" }));
+    fireEvent.click(within(bases()).getByRole("button", { name: "Equip Opal Ring to Ring 1" }));
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build.items.find((entry) => entry.slot === "Ring 1")?.raw).toContain("Opal Ring");

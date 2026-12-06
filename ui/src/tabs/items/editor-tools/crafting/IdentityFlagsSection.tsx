@@ -49,10 +49,13 @@ function IdentityFlagsSection({
     setNameDraft(craftState.name);
   }
 
-  function commitName(): void {
+  async function commitName(): Promise<void> {
     const trimmed = nameDraft.trim();
     if (trimmed !== "" && trimmed !== craftState.name) {
-      void onPatch({ name: trimmed });
+      const ok = await onPatch({ name: trimmed });
+      if (!ok) {
+        setNameDraft(craftState.name);
+      }
       return;
     }
     setNameDraft(craftState.name);
@@ -89,11 +92,13 @@ function IdentityFlagsSection({
               onChange={(event) => {
                 setNameDraft(event.target.value);
               }}
-              onBlur={commitName}
+              onBlur={() => {
+                void commitName();
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
-                  commitName();
+                  void commitName();
                 }
               }}
             />
@@ -106,9 +111,7 @@ function IdentityFlagsSection({
           fallback={0}
           max={30}
           disabled={disabled}
-          onCommit={(quality) => {
-            void onPatch({ quality });
-          }}
+          onCommit={async (quality) => onPatch({ quality })}
         />
         <button
           type="button"

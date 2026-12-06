@@ -26,6 +26,9 @@ interface UniqueFilterBarProps {
   readonly hasRankSlot: boolean;
   readonly rankingLoading: boolean;
   readonly rankingError: string;
+  readonly rankingTruncated: boolean;
+  readonly rankingEvaluated: number;
+  readonly rankingTotalCandidates: number;
   readonly onFilterChange: (filter: UniqueFilterState) => void;
 }
 
@@ -38,6 +41,9 @@ function UniqueFilterBar({
   hasRankSlot,
   rankingLoading,
   rankingError,
+  rankingTruncated,
+  rankingEvaluated,
+  rankingTotalCandidates,
   onFilterChange,
 }: UniqueFilterBarProps): JSX.Element {
   const slots = slotsForGame(game);
@@ -84,6 +90,9 @@ function UniqueFilterBar({
           hasRankSlot={hasRankSlot}
           loading={rankingLoading}
           error={rankingError}
+          truncated={rankingTruncated}
+          evaluatedCount={rankingEvaluated}
+          totalCandidates={rankingTotalCandidates}
           onToggle={(rankEnabled) => {
             onFilterChange({ ...filter, rankEnabled });
           }}

@@ -279,6 +279,8 @@ interface TreeNodeView {
   readonly ascendancy_name: string | null;
   readonly stats: readonly string[];
   readonly mastery_effects: readonly MasteryEffectView[];
+  /** Oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or instilling. */
+  readonly recipe?: readonly string[] | undefined;
 }
 
 /**

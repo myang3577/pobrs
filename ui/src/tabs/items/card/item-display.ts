@@ -63,6 +63,20 @@ const KEY_VALUE = /^(?<key>[A-Za-z][A-Za-z ]*?):\s*(?<value>.*)$/u;
 const VARIANT_TAG = /\{variant:(?<list>[\d,]+)\}/u;
 const REQUIRES = /^Requires\s+(?<list>.+)$/u;
 const CATALYST_QUALITY_LINE = /^Quality\s+\((?<kind>[^)]+?)\s+Modifiers\):\s*(?<value>.+)$/u;
+const CATALYST_BY_DESCRIPTOR: Readonly<Record<string, string>> = {
+  attack: "Abrasive",
+  attribute: "Intrinsic",
+  caster: "Imbued",
+  critical: "Unstable",
+  defence: "Tempering",
+  elemental: "Turbulent",
+  "life and mana": "Fertile",
+  "physical and chaos": "Noxious",
+  prefix: "Sinistral",
+  resistance: "Prismatic",
+  speed: "Accelerating",
+  suffix: "Dextral",
+};
 // Standalone influence marker lines of PoB item text.
 const INFLUENCE_LINE =
   /^(?<name>Shaper|Elder|Crusader|Redeemer|Hunter|Warlord|Searing Exarch|Eater of Worlds|Synthesised) Item$/u;
@@ -249,8 +263,11 @@ function addCatalystHeader(draft: Draft, line: string): boolean {
   if (catalystLine?.groups?.["kind"] === undefined) {
     return false;
   }
-  draft.catalystName = catalystLine.groups["kind"].trim();
-  draft.catalystQuality = catalystLine.groups["value"]?.trim();
+  const descriptor = catalystLine.groups["kind"].trim();
+  draft.catalystName = CATALYST_BY_DESCRIPTOR[descriptor.toLowerCase()] ?? descriptor;
+  draft.catalystQuality = catalystLine.groups["value"]
+    ?.replace(/\s*\(augmented\)\s*$/iu, "")
+    .trim();
   return true;
 }
 

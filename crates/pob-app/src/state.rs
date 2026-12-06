@@ -40,8 +40,8 @@ use history::History;
 pub use items::{
     AltVariantControl, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankStat,
     ItemRollableMod, MAX_UNIQUE_RANK_CANDIDATES, TaggedModLine, UniqueRankEntry,
-    UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, item_controls_meta,
-    item_controls_meta_batch, item_craft_state,
+    UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, compatible_item_slots,
+    item_controls_meta, item_controls_meta_batch, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::is_jewel_text;
 pub(crate) use passive::is_start_node;

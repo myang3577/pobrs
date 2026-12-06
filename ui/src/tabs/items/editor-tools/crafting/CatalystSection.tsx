@@ -72,9 +72,7 @@ function CatalystSection({ craftState, disabled, onPatch }: CatalystSectionProps
             fallback={20}
             max={20}
             disabled={disabled}
-            onCommit={(quality) => {
-              void onPatch({ catalyst_quality: quality });
-            }}
+            onCommit={async (quality) => onPatch({ catalyst_quality: quality })}
           />
         )}
       </div>

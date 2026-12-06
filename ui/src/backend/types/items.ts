@@ -93,6 +93,10 @@ interface ItemCraftState {
   readonly influences: readonly string[];
   readonly synthesised: boolean;
   readonly sockets: string;
+  readonly can_anoint: boolean;
+  readonly can_catalyst: boolean;
+  readonly can_influence: boolean;
+  readonly can_socket: boolean;
   readonly mods: readonly TaggedModLine[];
 }
 
@@ -136,6 +140,8 @@ interface BuildItemView {
   readonly used_in_sets: readonly number[];
   /** Whether the item is a jewel that can be socketed into a passive tree socket. */
   readonly is_jewel: boolean;
+  /** Equipment slots that can accept this item in the active game. Empty for jewels. */
+  readonly compatible_slots: readonly string[];
   /** Variant, mod roll, and `PoE` 2 rune socket metadata for this item. */
   readonly controls: ItemControlsMeta;
   /** Structured crafting properties and removable modifiers parsed from item text. */
@@ -178,6 +184,8 @@ interface UniqueRankingResult {
   readonly slot: string;
   readonly stat: ItemRankStat;
   readonly baseline_value: number;
+  readonly total_candidates: number;
+  readonly truncated: boolean;
   readonly entries: readonly UniqueRankEntry[];
 }
 

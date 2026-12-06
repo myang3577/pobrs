@@ -15,6 +15,7 @@ const EMPTY_LENGTH = 0;
 interface PoolItemRowProps extends PoolRowActionsProps {
   readonly socketedIds: ReadonlySet<number>;
   readonly onHover?: ((item: BuildItemView) => void) | undefined;
+  readonly onHoverEnd?: (() => void) | undefined;
 }
 
 function statusLabelOf(item: BuildItemView, socketedIds: ReadonlySet<number>): string {
@@ -45,6 +46,7 @@ function PoolItemRow({
   confirming,
   socketedIds,
   onHover,
+  onHoverEnd,
   onEdit,
   onEquipToSlot,
   onDuplicate,
@@ -59,11 +61,14 @@ function PoolItemRow({
         <PreviewButton
           label={item.title}
           onPick={() => {
-            onEdit(item.id);
+            if (canEdit) {
+              onEdit(item.id);
+            }
           }}
           onPreview={() => {
             onHover?.(item);
           }}
+          onPreviewEnd={onHoverEnd}
         />
         <span className="item-pool-badge">{statusLabelOf(item, socketedIds)}</span>
         {setsBadge !== undefined && <span className="item-pool-badge">{setsBadge}</span>}

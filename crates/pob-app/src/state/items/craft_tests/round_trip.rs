@@ -269,3 +269,113 @@ fn craft_removal_indexes_match_metadata_with_loaded_flask_bases() -> TestResult 
     assert!(!text.contains("+5 to Strength"));
     Ok(())
 }
+
+fn assert_anoint_rejected(game: Game, items: &[&str]) -> TestResult {
+    for text in items {
+        let mut state = craft_build(game, text)?;
+        assert!(!item_craft_state(game, raw(&state)?).can_anoint);
+        assert!(matches!(
+            apply(&mut state, |p| {
+                p.anoint = Some(Some("Heavy Buffer".into()));
+            }),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResult {
+    // Non-anointable PoE 1 items reject setting an anoint, while clearing an existing one works.
+    assert_anoint_rejected(
+        Game::Poe1,
+        &[
+            "Rarity: RARE\nDoom Bite\nSteel Ring\nImplicits: 0\n+20 to maximum Life",
+            "Rarity: RARE\nIron Shell\nAstral Plate\nImplicits: 0\n+60 to maximum Life",
+            "Rarity: RARE\nReaver\nVaal Axe\nImplicits: 0\n+20 to Strength",
+            "Rarity: RARE\nWolf Fang\nChieftain Talisman\nTalisman Tier: 2\nImplicits: 0\n+20 to maximum Life",
+        ],
+    )?;
+
+    let mut imported_ring = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nLegacy Band\nSteel Ring\nImplicits: 1\n{crafted}Allocates Heavy Buffer",
+    )?;
+    assert!(!item_craft_state(Game::Poe1, raw(&imported_ring)?).can_anoint);
+    apply(&mut imported_ring, |p| p.anoint = Some(None))?;
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&imported_ring)?).anoint,
+        None
+    );
+
+    // Blight unique body armour with "This item can be anointed by Cassia" allows anointing.
+    let mut blight_body = craft_build(
+        Game::Poe1,
+        "Rarity: UNIQUE\nSporeguard\nSaint's Hauberk\nImplicits: 0\nThis item can be anointed by Cassia",
+    )?;
+    assert!(item_craft_state(Game::Poe1, raw(&blight_body)?).can_anoint);
+    apply(&mut blight_body, |p| {
+        p.anoint = Some(Some("Heavy Buffer".into()));
+    })?;
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&blight_body)?)
+            .anoint
+            .as_deref(),
+        Some("Heavy Buffer")
+    );
+
+    // PoE 2: Amulets and Raven-Touched items allow instilling; Rings and Talisman weapons reject.
+    assert_anoint_rejected(
+        Game::Poe2,
+        &[
+            "Rarity: RARE\nIron Band\nIron Ring\nImplicits: 0\n+10 to Strength",
+            "Rarity: RARE\nWild Fang\nFeral Talisman\nImplicits: 0\n+10 to Strength",
+        ],
+    )?;
+    let mut raven = craft_build(
+        Game::Poe2,
+        "Rarity: UNIQUE\nRaven Crown\nGreathelm\nImplicits: 0\nRaven-Touched",
+    )?;
+    assert!(item_craft_state(Game::Poe2, raw(&raven)?).can_anoint);
+    apply(&mut raven, |p| p.anoint = Some(Some("Heavy Buffer".into())))?;
+    assert_eq!(
+        item_craft_state(Game::Poe2, raw(&raven)?).anoint.as_deref(),
+        Some("Heavy Buffer")
+    );
+
+    // Capability flags for jewel, ring, and body armour.
+    let jewel = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nEye\nCobalt Jewel\n+10 to Intelligence",
+    )?;
+    let jewel_state = item_craft_state(Game::Poe1, raw(&jewel)?);
+    assert!(
+        !jewel_state.can_anoint
+            && !jewel_state.can_catalyst
+            && !jewel_state.can_influence
+            && !jewel_state.can_socket
+    );
+    let ring = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nBand\nSteel Ring\n+10 to Strength",
+    )?;
+    let ring_state = item_craft_state(Game::Poe1, raw(&ring)?);
+    assert!(
+        !ring_state.can_anoint
+            && ring_state.can_catalyst
+            && ring_state.can_influence
+            && !ring_state.can_socket
+    );
+    let body = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nShell\nAstral Plate\n+50 to maximum Life",
+    )?;
+    let body_state = item_craft_state(Game::Poe1, raw(&body)?);
+    assert!(
+        !body_state.can_anoint
+            && !body_state.can_catalyst
+            && body_state.can_influence
+            && body_state.can_socket
+    );
+    Ok(())
+}

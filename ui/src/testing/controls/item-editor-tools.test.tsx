@@ -25,6 +25,10 @@ const RING: ItemView = {
   craft_state: {
     anoint: null,
     base_name: "Steel Ring",
+    can_anoint: false,
+    can_catalyst: true,
+    can_influence: true,
+    can_socket: false,
     catalyst: null,
     catalyst_quality: null,
     corrupted: false,

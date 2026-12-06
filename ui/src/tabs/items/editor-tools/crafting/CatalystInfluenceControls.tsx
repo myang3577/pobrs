@@ -6,24 +6,6 @@ import { InfluenceSection } from "./InfluenceSection";
 import type { JSX } from "react";
 import { SocketSection } from "./SocketSection";
 
-const JEWELLERY_WORDS = new Set([
-  "amulet",
-  "belt",
-  "hoop",
-  "obi",
-  "ring",
-  "sash",
-  "talisman",
-  "vise",
-]);
-
-function isJewelleryBase(baseName: string): boolean {
-  return baseName
-    .toLowerCase()
-    .split(/[^a-z]+/u)
-    .some((word) => JEWELLERY_WORDS.has(word));
-}
-
 interface CatalystInfluenceControlsProps {
   readonly game: Game;
   readonly craftState: ItemCraftState;
@@ -38,16 +20,17 @@ function CatalystInfluenceControls({
   disabled,
   onPatch,
 }: CatalystInfluenceControlsProps): JSX.Element {
-  const jewellery = game === "poe1" && isJewelleryBase(craftState.base_name);
   return (
     <>
-      {jewellery && (
+      {game === "poe1" && craftState.can_catalyst && (
         <CatalystSection craftState={craftState} disabled={disabled} onPatch={onPatch} />
       )}
-      {game === "poe1" && (
+      {game === "poe1" && craftState.can_influence && (
         <InfluenceSection craftState={craftState} disabled={disabled} onPatch={onPatch} />
       )}
-      <SocketSection game={game} craftState={craftState} disabled={disabled} onPatch={onPatch} />
+      {craftState.can_socket && (
+        <SocketSection game={game} craftState={craftState} disabled={disabled} onPatch={onPatch} />
+      )}
     </>
   );
 }

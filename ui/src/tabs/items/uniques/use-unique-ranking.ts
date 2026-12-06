@@ -5,6 +5,8 @@ import type { ItemRankStat, RankUniquesInput, UniqueRankingResult } from "../../
 import { useEffect, useState } from "react";
 import { errorMessage } from "../../../backend/ipc";
 
+const QUERY_DEBOUNCE_MS = 200;
+
 type RankUniquesFn = (input: RankUniquesInput) => Promise<UniqueRankingResult>;
 
 interface UniqueRankingRequest {
@@ -59,15 +61,43 @@ async function fetchRanking(
   }
 }
 
-/** Opt-in unique ranking hook with stale-response cancellation. */
+function useDebouncedValue(value: string, delayMs: number): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebounced(value);
+    }, delayMs);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [delayMs, value]);
+  return debounced;
+}
+
+function rankingStateOf(
+  activeSlot: string | undefined,
+  stale: boolean,
+  finished: FinishedRank | undefined,
+): UniqueRankingState {
+  if (activeSlot === undefined) {
+    return { error: "", loading: false, result: undefined };
+  }
+  if (stale || finished === undefined) {
+    return { error: "", loading: true, result: undefined };
+  }
+  return { error: finished.error, loading: false, result: finished.result };
+}
+
+/** Opt-in unique ranking hook with query debouncing and stale-response cancellation. */
 function useUniqueRanking(
   rank: RankUniquesFn | undefined,
   request: UniqueRankingRequest,
 ): UniqueRankingState {
   const { buildRevision, enabled, itemType, query, slot, stat } = request;
   const activeSlot = activeSlotOf(rank, enabled, slot);
-  const key = JSON.stringify([activeSlot ?? "", stat, itemType, query, buildRevision]);
+  const debouncedQuery = useDebouncedValue(query, QUERY_DEBOUNCE_MS);
   const [finished, setFinished] = useState<FinishedRank>();
+  const key = JSON.stringify([activeSlot ?? "", stat, itemType, debouncedQuery, buildRevision]);
 
   useEffect(() => {
     let live = true;
@@ -79,7 +109,7 @@ function useUniqueRanking(
         rank,
         {
           itemType: nullableTrimmed(itemType),
-          query: nullableTrimmed(query),
+          query: nullableTrimmed(debouncedQuery),
           slot: activeSlot,
           stat,
         },
@@ -95,15 +125,9 @@ function useUniqueRanking(
     return (): void => {
       live = false;
     };
-  }, [activeSlot, itemType, key, query, rank, stat]);
+  }, [activeSlot, debouncedQuery, itemType, key, rank, stat]);
 
-  if (activeSlot === undefined) {
-    return { error: "", loading: false, result: undefined };
-  }
-  if (finished?.key !== key) {
-    return { error: "", loading: true, result: undefined };
-  }
-  return { error: finished.error, loading: false, result: finished.result };
+  return rankingStateOf(activeSlot, query !== debouncedQuery || finished?.key !== key, finished);
 }
 
 export { useUniqueRanking };

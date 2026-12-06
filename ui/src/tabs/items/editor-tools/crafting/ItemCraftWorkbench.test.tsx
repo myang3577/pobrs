@@ -20,6 +20,10 @@ function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState
   return {
     anoint: null,
     base_name: "Steel Ring",
+    can_anoint: false,
+    can_catalyst: true,
+    can_influence: true,
+    can_socket: true,
     catalyst: null,
     catalyst_quality: null,
     corrupted: false,
@@ -115,7 +119,7 @@ describe(ItemCraftWorkbench, () => {
       .fn<(game: Game) => Promise<readonly BaseItemOption[]>>()
       .mockResolvedValue(SAMPLE_BASES);
     const onUpdateCraft = renderWorkbench({
-      craft: { anoint: "Beef" },
+      craft: { anoint: "Beef", base_name: "Onyx Amulet", can_anoint: true },
       listBaseItems,
       open: true,
     });
@@ -252,5 +256,39 @@ describe(ItemCraftWorkbench, () => {
       version: "3_30",
     });
     expect(notables.map((node) => node.name)).toStrictEqual(["Beef", "Zephyr"]);
+  });
+
+  it("prefers notables with oil/emotion recipes when the tree exposes recipe metadata", () => {
+    const notables = treeNotablesOf({
+      edges: [],
+      nodes: [
+        {
+          ascendancy: false,
+          ascendancy_name: null,
+          id: 1,
+          kind: "notable",
+          mastery_effects: [],
+          name: "Anointable Notable",
+          recipe: ["ClearOil", "ClearOil", "ClearOil"],
+          stats: ["+10 to Strength"],
+          x: 0,
+          y: 0,
+        },
+        {
+          ascendancy: false,
+          ascendancy_name: null,
+          id: 2,
+          kind: "notable",
+          mastery_effects: [],
+          name: "Cluster Only Notable",
+          recipe: [],
+          stats: ["+20 to Strength"],
+          x: 0,
+          y: 0,
+        },
+      ],
+      version: "3_30",
+    });
+    expect(notables.map((node) => node.name)).toStrictEqual(["Anointable Notable"]);
   });
 });

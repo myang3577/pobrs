@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use crate::edit_tests::{doc, state_with};
-use crate::{AppError, AppState};
+use crate::{AppError, AppState, compatible_item_slots};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -395,5 +395,74 @@ fn duplicate_and_equip_pool_item_preserve_id_selection_and_history() -> TestResu
     state.redo()?;
     state.redo()?;
     assert_eq!(doc(&state)?, &equipped);
+    Ok(())
+}
+
+#[test]
+fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> TestResult {
+    let mut state = state_with(POOL_BUILD_XML)?;
+    let body_id = state.add_item("Rarity: RARE\nIron Shell\nAstral Plate\n+60 to maximum Life")?;
+    let flask_id = state.add_item("Rarity: MAGIC\nGranite Flask\n+1500 to Armour")?;
+    let jewel_id = state.add_item("Rarity: RARE\nEye\nCobalt Jewel\n+12 to Intelligence")?;
+
+    let items = &doc(&state)?.items;
+    assert_eq!(
+        compatible_item_slots(Game::Poe1, &items[1], None),
+        ["Body Armour"]
+    );
+    assert_eq!(
+        compatible_item_slots(Game::Poe1, &items[2], None),
+        ["Flask 1", "Flask 2", "Flask 3", "Flask 4", "Flask 5"]
+    );
+    assert_eq!(
+        compatible_item_slots(Game::Poe1, &items[3], None),
+        [] as [String; 0]
+    );
+
+    assert!(matches!(
+        state.equip_pool_item(body_id, "Ring 1"),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.equip_pool_item(flask_id, "Weapon 1"),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.equip_pool_item(jewel_id, "Ring 2"),
+        Err(AppError::InvalidInput(_))
+    ));
+    state.equip_pool_item(body_id, "Body Armour")?;
+    state.equip_pool_item(flask_id, "Flask 1")?;
+
+    let mut poe2 = state_with(
+        "<PathOfBuilding2><Build level=\"40\" className=\"Sorceress\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
+    )?;
+    let sceptre_id = poe2.add_item("Rarity: RARE\nRattling Sceptre\n+20 to Spirit")?;
+    let qstaff_id = poe2.add_item("Rarity: RARE\nLong Quarterstaff\n+20 to Strength")?;
+    let talisman_id = poe2.add_item("Rarity: RARE\nFeral Talisman\n+20 to Strength")?;
+    let poe2_items = &doc(&poe2)?.items;
+    assert_eq!(
+        compatible_item_slots(Game::Poe2, &poe2_items[0], None),
+        ["Weapon 2", "Weapon 2 Swap"]
+    );
+    assert_eq!(
+        compatible_item_slots(Game::Poe2, &poe2_items[1], None),
+        ["Weapon 1", "Weapon 1 Swap"]
+    );
+    assert_eq!(
+        compatible_item_slots(Game::Poe2, &poe2_items[2], None),
+        ["Weapon 1", "Weapon 1 Swap"]
+    );
+    assert!(matches!(
+        poe2.equip_pool_item(sceptre_id, "Weapon 1"),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        poe2.equip_pool_item(talisman_id, "Amulet"),
+        Err(AppError::InvalidInput(_))
+    ));
+    poe2.equip_pool_item(sceptre_id, "Weapon 2")?;
+    poe2.equip_pool_item(qstaff_id, "Weapon 1")?;
     Ok(())
 }

@@ -7,6 +7,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::controls::{find_item_mut, find_item_ref};
+use super::craft_identity::{item_class_from_text, resolve_base, resolve_item_type};
 use super::craft_text::CraftText;
 use crate::{AppError, AppState, is_jewel_text};
 
@@ -99,14 +100,163 @@ pub struct ItemCraftState {
     pub synthesised: bool,
     /// Socket layout in item text syntax.
     pub sockets: String,
+    /// Whether this item can receive an anoint (`PoE` 1) or instill (`PoE` 2).
+    pub can_anoint: bool,
+    /// Whether this item can receive a `PoE` 1 jewellery catalyst.
+    pub can_catalyst: bool,
+    /// Whether this item can receive `PoE` 1 influences or synthesis.
+    pub can_influence: bool,
+    /// Whether this item can have sockets edited.
+    pub can_socket: bool,
     /// Removable modifiers in item text order.
     pub mods: Vec<TaggedModLine>,
+}
+
+/// Capabilities derived from an item's base, class, and modifier lines.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent item capabilities"
+)]
+pub(super) struct CraftCapabilities {
+    pub(super) can_anoint: bool,
+    pub(super) can_catalyst: bool,
+    pub(super) can_influence: bool,
+    pub(super) can_socket: bool,
+}
+
+fn contains_word(text: &str, target: &str) -> bool {
+    text.to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .any(|word| word == target)
+}
+
+fn has_anoint_mod_line(game: Game, line: &str) -> bool {
+    let lower = line.trim().to_ascii_lowercase();
+    if lower.contains("can be anointed") {
+        return true;
+    }
+    game == Game::Poe2 && lower == "raven-touched"
+}
+
+fn is_talisman_poe1(
+    base_name: &str,
+    base: Option<&pob_data_gen::game_data::BaseItemDef>,
+    has_talisman_tier: bool,
+) -> bool {
+    if let Some(base) = base {
+        return base.sub_type.as_deref() == Some("Talisman")
+            || base.tags.iter().any(|tag| tag == "talisman");
+    }
+    has_talisman_tier || contains_word(base_name, "talisman")
+}
+
+pub(super) fn item_can_anoint(
+    game: Game,
+    base_name: &str,
+    item_class: Option<&str>,
+    raw_text: &str,
+    mods: &[TaggedModLine],
+    data: Option<&GameDataBundle>,
+    base_changed: bool,
+) -> bool {
+    let base = data.and_then(|bundle| resolve_base(base_name, bundle));
+    let has_talisman_tier = !base_changed
+        && raw_text
+            .lines()
+            .any(|line| line.trim().starts_with("Talisman Tier:"));
+    if game == Game::Poe1 && is_talisman_poe1(base_name, base, has_talisman_tier) {
+        return false;
+    }
+    let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
+    if item_type.as_deref() == Some("Amulet") {
+        return true;
+    }
+    if game == Game::Poe1 && base.is_some_and(|def| def.sub_type.as_deref() == Some("Blightcore")) {
+        return true;
+    }
+    let implicit_grants = base
+        .and_then(|def| def.implicit.as_deref())
+        .is_some_and(|text| text.lines().any(|line| has_anoint_mod_line(game, line)));
+    implicit_grants
+        || mods
+            .iter()
+            .any(|line| has_anoint_mod_line(game, &line.text))
+        || raw_text.lines().any(|line| has_anoint_mod_line(game, line))
+}
+
+fn has_socket_grant_mod(mods: &[TaggedModLine]) -> bool {
+    mods.iter().any(|line| {
+        let lower = line.text.to_ascii_lowercase();
+        lower.contains("abyssal socket")
+            || lower.contains("has 1 socket")
+            || lower.contains("has 2 sockets")
+            || lower.contains("as though it was")
+    })
+}
+
+fn item_can_socket(
+    base_name: &str,
+    sockets: &str,
+    item_type: Option<&str>,
+    base: Option<&pob_data_gen::game_data::BaseItemDef>,
+    mods: &[TaggedModLine],
+) -> bool {
+    if !sockets.trim().is_empty() || has_socket_grant_mod(mods) {
+        return true;
+    }
+    if let Some(def) = base {
+        return def.socket_limit.is_some_and(|limit| limit > 0);
+    }
+    match item_type {
+        Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft" | "Amulet" | "Quiver") => false,
+        Some("Ring") => contains_word(base_name, "unset"),
+        Some("Belt") => contains_word(base_name, "stygian") || contains_word(base_name, "vise"),
+        _ => true,
+    }
+}
+
+pub(super) fn compute_capabilities(
+    game: Game,
+    base_name: &str,
+    raw_text: &str,
+    sockets: &str,
+    mods: &[TaggedModLine],
+    data: Option<&GameDataBundle>,
+) -> CraftCapabilities {
+    let item_class = item_class_from_text(raw_text);
+    let base = data.and_then(|bundle| resolve_base(base_name, bundle));
+    let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
+    let can_anoint = item_can_anoint(game, base_name, item_class, raw_text, mods, data, false);
+    let can_catalyst =
+        game == Game::Poe1 && matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt"));
+    let can_influence = game == Game::Poe1
+        && !matches!(
+            item_type.as_deref(),
+            Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft")
+        );
+    let can_socket = item_can_socket(base_name, sockets, item_type.as_deref(), base, mods);
+    CraftCapabilities {
+        can_anoint,
+        can_catalyst,
+        can_influence,
+        can_socket,
+    }
 }
 
 /// Reads the crafting properties of an item without requiring a game data bundle.
 #[must_use]
 pub fn item_craft_state(game: Game, raw: &RawItem) -> ItemCraftState {
-    CraftText::new(game, raw, None).properties
+    item_craft_state_with_data(game, raw, None)
+}
+
+/// Reads the crafting properties of an item, resolving base capabilities from `data` when loaded.
+#[must_use]
+pub fn item_craft_state_with_data(
+    game: Game,
+    raw: &RawItem,
+    data: Option<&GameDataBundle>,
+) -> ItemCraftState {
+    CraftText::new(game, raw, data).properties
 }
 
 /// Rewrites or clears the `Allocates <Notable>` anoint line on `raw` using the crafting editor.
@@ -187,7 +337,30 @@ fn apply_patch(
         .map(|value| {
             value
                 .as_deref()
-                .map(|name| resolve_anoint(name, tree))
+                .map(|name| {
+                    let base_name = patch
+                        .base_name
+                        .as_deref()
+                        .unwrap_or(&editor.properties.base_name);
+                    let item_class = patch
+                        .base_name
+                        .is_none()
+                        .then(|| editor.item_class())
+                        .flatten();
+                    let raw_text = editor.current_text();
+                    if !item_can_anoint(
+                        game,
+                        base_name,
+                        item_class,
+                        &raw_text,
+                        &editor.properties.mods,
+                        data,
+                        patch.base_name.is_some(),
+                    ) {
+                        return Err(invalid("this item cannot be anointed"));
+                    }
+                    resolve_anoint(name, tree)
+                })
                 .transpose()
         })
         .transpose()?;

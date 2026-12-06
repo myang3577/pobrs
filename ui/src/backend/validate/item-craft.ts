@@ -68,6 +68,10 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
   return {
     anoint: expectNullableString(obj, "anoint", command),
     base_name: expectString(obj, "base_name", command),
+    can_anoint: expectBoolean(obj, "can_anoint", command),
+    can_catalyst: expectBoolean(obj, "can_catalyst", command),
+    can_influence: expectBoolean(obj, "can_influence", command),
+    can_socket: expectBoolean(obj, "can_socket", command),
     catalyst: expectNullableString(obj, "catalyst", command),
     catalyst_quality: expectNullableNumber(obj, "catalyst_quality", command),
     corrupted: expectBoolean(obj, "corrupted", command),
@@ -111,6 +115,8 @@ function parseUniqueRankingResult(value: unknown, command: string): UniqueRankin
     ),
     slot: expectString(obj, "slot", command),
     stat,
+    total_candidates: expectNumber(obj, "total_candidates", command),
+    truncated: expectBoolean(obj, "truncated", command),
   };
 }
 

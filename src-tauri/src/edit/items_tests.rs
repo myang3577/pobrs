@@ -208,14 +208,27 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
     let initial = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(initial.items[0].craft_state.rarity, "RARE");
     assert_eq!(initial.items[0].craft_state.base_name, "Steel Ring");
+    assert!(!initial.items[0].craft_state.can_anoint);
     assert_eq!(
         initial.all_items[0].craft_state,
         initial.items[0].craft_state
+    );
+    assert!(
+        state
+            .update_item_craft(
+                1,
+                pob_app::ItemCraftPatch {
+                    anoint: Some(Some("Brute".to_owned())),
+                    ..pob_app::ItemCraftPatch::default()
+                },
+            )
+            .is_err()
     );
 
     let crafted = state.update_item_craft(
         1,
         pob_app::ItemCraftPatch {
+            base_name: Some("Onyx Amulet".to_owned()),
             quality: Some(20),
             corrupted: Some(true),
             anoint: Some(Some("Brute".to_owned())),
@@ -230,6 +243,7 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
         },
     )?;
     let craft = &crafted.items[0].craft_state;
+    assert!(craft.can_anoint);
     assert_eq!(craft.quality, Some(20));
     assert!(craft.corrupted);
     assert_eq!(craft.anoint.as_deref(), Some("Brute"));
@@ -292,6 +306,7 @@ fn desktop_set_item_variant_slot_and_pool_equip_duplicate_work() -> TestResult {
         equipped.all_items[1].equipped_slot.as_deref(),
         Some("Ring 2")
     );
+    assert!(state.equip_pool_item(copy_id, "Body Armour").is_err());
     assert!(state.equip_pool_item(copy_id, "Invalid Slot").is_err());
     Ok(())
 }

@@ -1,13 +1,14 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 import type { BuildItemView, Game, RuneOption } from "../../../backend/types";
-import { useRef, useState } from "react";
+import { guardControlHandlers, useExclusiveEdit } from "../editor-tools/item-edit-lock";
 import { CardLayout } from "../card/CardLayout";
 import { ItemControls } from "../ItemControls";
 import type { ItemEditContext } from "../ItemControls";
 import type { JSX } from "react";
 import { RawItemEditForm } from "../editor-tools/RawItemEditForm";
+import { useState } from "react";
 
 const NO_RUNES: readonly RuneOption[] = [];
 
@@ -43,48 +44,22 @@ function PoolItemEditor({
   onClose,
 }: PoolItemEditorProps): JSX.Element {
   const [draft, setDraft] = useState(item.raw);
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
+  /** Runs one edit at a time. The raw text and the structured controls wait while it runs. */
+  const { runExclusive, saving } = useExclusiveEdit();
   const unchanged = draft.trim() === item.raw.trim();
 
-  async function exclusive(edit: () => Promise<boolean>): Promise<boolean> {
-    if (savingRef.current) {
-      return false;
-    }
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      return await edit();
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-  }
-
   async function save(text: string): Promise<void> {
-    if (await exclusive(async () => onSave(item.id, text))) {
+    if (await runExclusive(async () => onSave(item.id, text))) {
       onClose();
     }
   }
 
-  function structured<Args extends readonly unknown[]>(
-    edit: (...args: Args) => Promise<boolean>,
-  ): (...args: Args) => Promise<boolean> {
-    return async (...args) => {
-      if (!unchanged) {
-        return false;
-      }
-      return exclusive(async () => edit(...args));
-    };
-  }
-
-  function optionalStructured<Args extends readonly unknown[]>(
-    edit: ((...args: Args) => Promise<boolean>) | undefined,
-  ): ((...args: Args) => Promise<boolean>) | undefined {
-    if (edit === undefined) {
-      return undefined;
+  // A structured edit refreshes the item text, which would discard raw text typed meanwhile.
+  async function runStructured(edit: () => Promise<boolean>): Promise<boolean> {
+    if (!unchanged) {
+      return false;
     }
-    return structured(edit);
+    return runExclusive(edit);
   }
 
   return (
@@ -104,15 +79,7 @@ function PoolItemEditor({
             lockedReason={lockedReasonOf(unchanged)}
             craftOpen={craftOpen}
             onCraftOpenChange={onCraftOpenChange}
-            handlers={{
-              handleSetItemModRange: structured(controlHandlers.handleSetItemModRange),
-              handleSetItemRune: structured(controlHandlers.handleSetItemRune),
-              handleSetItemVariant: structured(controlHandlers.handleSetItemVariant),
-              handleSetItemVariantSlot: optionalStructured(
-                controlHandlers.handleSetItemVariantSlot,
-              ),
-              handleUpdateItemCraft: optionalStructured(controlHandlers.handleUpdateItemCraft),
-            }}
+            handlers={guardControlHandlers(controlHandlers, runStructured)}
           />
         )}
         <RawItemEditForm

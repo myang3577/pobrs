@@ -34,6 +34,9 @@ interface InfluenceSectionProps {
 /** `PoE` 1 influences (up to 2) and Synthesised toggle. */
 function InfluenceSection({ craftState, disabled, onPatch }: InfluenceSectionProps): JSX.Element {
   function toggleInfluence(name: string): void {
+    if (disabled) {
+      return;
+    }
     if (craftState.influences.includes(name)) {
       void onPatch({ influences: craftState.influences.filter((entry) => entry !== name) });
       return;
