@@ -43,6 +43,8 @@ describe("skill and gem calc IPC validators and mock backend", () => {
         skills: [
           {
             ...baseGroup,
+            active_skill_gems: [0, 0],
+            active_skill_part_counts: [0, 0],
             active_skills: ["Vaal Fireball", "Fireball"],
             gems: [
               {

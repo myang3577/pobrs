@@ -5,27 +5,38 @@ import type { BuildView, Game, GemView, SkillGroupView, UpdateSkillGroupInput } 
 
 const VAAL_PREFIX = "Vaal ";
 
+interface ActiveGemEntry {
+  readonly gemIndex: number;
+  readonly name: string;
+  readonly partCount: number;
+}
+
+function activeEntriesForGem(gem: GemView, index: number): readonly ActiveGemEntry[] {
+  if (!gem.enabled || gem.is_support) {
+    return [];
+  }
+  if (gem.name_spec.startsWith(VAAL_PREFIX)) {
+    return [
+      { gemIndex: index, name: gem.name_spec, partCount: gem.part_count },
+      { gemIndex: index, name: gem.name_spec.slice(VAAL_PREFIX.length), partCount: gem.part_count },
+    ];
+  }
+  return [{ gemIndex: index, name: gem.name_spec, partCount: gem.part_count }];
+}
+
 /**
  * Computes ordered enabled active skill names for the mock backend (including Vaal pair), and
  * the index of the gem that grants each one.
  */
 function mockActiveSkills(
   gems: readonly GemView[],
-): Pick<SkillGroupView, "active_skill_gems" | "active_skills"> {
-  const names: string[] = [];
-  const gemIndexes: number[] = [];
-  for (const [index, gem] of gems.entries()) {
-    if (gem.enabled && !gem.is_support) {
-      if (gem.name_spec.startsWith(VAAL_PREFIX)) {
-        names.push(gem.name_spec, gem.name_spec.slice(VAAL_PREFIX.length));
-        gemIndexes.push(index, index);
-      } else {
-        names.push(gem.name_spec);
-        gemIndexes.push(index);
-      }
-    }
-  }
-  return { active_skill_gems: gemIndexes, active_skills: names };
+): Pick<SkillGroupView, "active_skill_gems" | "active_skill_part_counts" | "active_skills"> {
+  const entries = gems.flatMap((gem, index) => activeEntriesForGem(gem, index));
+  return {
+    active_skill_gems: entries.map((entry) => entry.gemIndex),
+    active_skill_part_counts: entries.map((entry) => entry.partCount),
+    active_skills: entries.map((entry) => entry.name),
+  };
 }
 
 function demoGem(nameSpec: string, isSupport: boolean, quality: number): GemView {

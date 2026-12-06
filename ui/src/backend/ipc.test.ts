@@ -45,6 +45,7 @@ const VALID_IMPORT = {
 
 const VALID_SKILL_GROUP = {
   active_skill_gems: [],
+  active_skill_part_counts: [],
   active_skills: [],
   enabled: true,
   gems: [],

@@ -4,6 +4,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
 import { createIpcClient } from "../ipc";
+import { demoBuild } from "../mock-demo";
+import { parseBuildView } from "./build-view";
 
 const BREAKDOWN = {
   base_total: 0,
@@ -127,5 +129,21 @@ describe("breakdown and Calcs inspection validators", () => {
         "inspect_calcs",
       ).full_dps_skills[0]?.group_index,
     ).toBe(0);
+  });
+
+  it("validates active_skill_part_counts as required non-negative integers matching active_skills", () => {
+    const base = demoBuild("poe1", true);
+    const [group] = base.skills;
+    function withCounts(counts: unknown): unknown {
+      return { ...base, skills: [{ ...group, active_skill_part_counts: counts }] };
+    }
+    expect(
+      parseBuildView(withCounts([2]), "get_build_view").skills[0]?.active_skill_part_counts,
+    ).toStrictEqual([2]);
+    for (const bad of [undefined, [-1], [1.5], [Number.POSITIVE_INFINITY], [0, 2], []]) {
+      expect(() => parseBuildView(withCounts(bad), "get_build_view")).toThrow(
+        "active_skill_part_counts",
+      );
+    }
   });
 });

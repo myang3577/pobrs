@@ -1,7 +1,7 @@
 //! Adoption of socket groups that predate item-granted skill groups (`CalcSetup.lua:1880-1960`).
 
 use pob_core::FullDpsSkillRow;
-use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
 
 use crate::calc::output::GroupSpiritReservation;
@@ -46,7 +46,13 @@ impl AdoptedLegacyGroups {
         *reservations = aligned;
     }
 
-    fn merge_groups(&mut self, set_index: usize, granted_index: usize, legacy_index: usize) {
+    fn merge_groups(
+        &mut self,
+        set_index: usize,
+        granted_index: usize,
+        legacy_index: usize,
+        data: &GameDataBundle,
+    ) {
         let remap = |index| {
             let index = if index == granted_index {
                 legacy_index
@@ -55,17 +61,26 @@ impl AdoptedLegacyGroups {
             };
             index - usize::from(index > granted_index)
         };
+        let main = usize::try_from(self.doc.meta.main_socket_group)
+            .ok()
+            .and_then(|main| main.checked_sub(1));
+        let granted_is_main = main == Some(granted_index);
         let groups = &mut self.doc.skill_sets[set_index].groups;
         let granted = groups.remove(granted_index);
-        merge_granted_group(&mut groups[remap(legacy_index)], &granted);
+        let selected_gem = granted_is_main
+            .then(|| selected_active_gem_index(&granted, data))
+            .flatten();
+        merge_granted_group(
+            &mut groups[remap(legacy_index)],
+            &granted,
+            selected_gem,
+            data,
+        );
         self.original_indices.remove(granted_index);
         for index in &mut self.group_indices {
             *index = remap(*index);
         }
-        if let Some(main) = usize::try_from(self.doc.meta.main_socket_group)
-            .ok()
-            .and_then(|main| main.checked_sub(1))
-        {
+        if let Some(main) = main {
             self.doc.meta.main_socket_group = u32::try_from(remap(main) + 1).unwrap_or(1);
         }
     }
@@ -147,18 +162,99 @@ pub(in crate::calc) fn with_adopted_legacy_groups(
             original_indices: (0..original_group_count).collect(),
             group_indices: (0..original_group_count).collect(),
         });
-        target.merge_groups(set_index, granted_index, legacy_index);
+        target.merge_groups(set_index, granted_index, legacy_index, data);
     }
     result
 }
 
+fn same_granted_gem(left: &GemSpec, right: &GemSpec) -> bool {
+    match (&left.skill_id, &right.skill_id) {
+        (Some(a), Some(b)) => a == b,
+        (None, None) => left.gem_id == right.gem_id && left.name_spec == right.name_spec,
+        _ => false,
+    }
+}
+
+fn is_enabled_active_gem(gem: &GemSpec, data: &GameDataBundle) -> bool {
+    gem.enabled && super::gem_skill(data, gem).is_some_and(|skill| !skill.is_support)
+}
+
+/// Gem index selected by `group.main_active_skill`, matching `find_main_skill` clamping.
+fn selected_active_gem_index(group: &SkillGroup, data: &GameDataBundle) -> Option<usize> {
+    let active_indices: Vec<usize> = group
+        .gems
+        .iter()
+        .enumerate()
+        .filter_map(|(index, gem)| is_enabled_active_gem(gem, data).then_some(index))
+        .collect();
+    if active_indices.is_empty() {
+        return None;
+    }
+    let pick = usize::try_from(group.main_active_skill)
+        .ok()
+        .unwrap_or(1)
+        .saturating_sub(1)
+        .min(active_indices.len() - 1);
+    Some(active_indices[pick])
+}
+
+/// 1-based active-skill position of `gem_index` in `group`.
+fn active_skill_position(
+    group: &SkillGroup,
+    gem_index: usize,
+    data: &GameDataBundle,
+) -> Option<u32> {
+    let position = group
+        .gems
+        .iter()
+        .enumerate()
+        .filter(|(_, gem)| is_enabled_active_gem(gem, data))
+        .position(|(index, _)| index == gem_index)?;
+    u32::try_from(position + 1).ok()
+}
+
+fn preserve_granted_selection(
+    legacy: &mut SkillGroup,
+    granted: &SkillGroup,
+    selected_index: usize,
+    data: &GameDataBundle,
+) {
+    let Some(source_gem) = granted.gems.get(selected_index) else {
+        return;
+    };
+    let dest_index = if selected_index == 0 {
+        (!legacy.gems.is_empty()).then_some(0)
+    } else {
+        legacy
+            .gems
+            .iter()
+            .position(|gem| same_granted_gem(gem, source_gem))
+    };
+    let Some(dest_index) = dest_index else {
+        return;
+    };
+    legacy.gems[dest_index].enabled = true;
+    if source_gem.skill_part.is_some() {
+        legacy.gems[dest_index].skill_part = source_gem.skill_part;
+    }
+    if let Some(position) = active_skill_position(legacy, dest_index, data) {
+        legacy.main_active_skill = position;
+    }
+}
+
 /// Gives the plain group the item slot, the extra gems, and the active gem settings of the
-/// granted group.
-fn merge_granted_group(legacy: &mut SkillGroup, granted: &SkillGroup) {
+/// granted group. When `selected_gem` is set, preserves the granted group's selected active skill
+/// and explicit skill part on the adopted group.
+fn merge_granted_group(
+    legacy: &mut SkillGroup,
+    granted: &SkillGroup,
+    selected_gem: Option<usize>,
+    data: &GameDataBundle,
+) {
     legacy.source.clone_from(&granted.source);
     legacy.slot.clone_from(&granted.slot);
     for extra in granted.gems.iter().skip(1) {
-        if !legacy.gems.iter().any(|gem| gem.skill_id == extra.skill_id) {
+        if !legacy.gems.iter().any(|gem| same_granted_gem(gem, extra)) {
             legacy.gems.push(extra.clone());
         }
     }
@@ -171,6 +267,9 @@ fn merge_granted_group(legacy: &mut SkillGroup, granted: &SkillGroup) {
         first.corrupt_level = 0;
         first.enable_global1 = true;
         first.enable_global2 = true;
+    }
+    if let Some(selected_index) = selected_gem {
+        preserve_granted_selection(legacy, granted, selected_index, data);
     }
 }
 
@@ -191,29 +290,33 @@ mod tests {
           <Skill enabled="true"><Gem skillId="Other" nameSpec="Other" level="14"/></Skill>
         </SkillSet></Skills></PathOfBuilding2>"#;
 
-    /// Game data with one skill that defines levels 1 to `highest`.
-    fn data(highest: u32) -> Result<GameDataBundle, String> {
+    fn skill_entry(id: &str, name: &str, highest: u32) -> serde_json::Value {
         let levels: Vec<_> = (1..=highest)
             .map(|level| {
                 serde_json::json!({ "level": level, "level_requirement": 1,
                     "cost": {}, "reservation": {} })
             })
             .collect();
+        serde_json::json!({
+            "id": id, "name": name, "is_support": false,
+            "cast_time": null, "base_effectiveness": null,
+            "incremental_effectiveness": null, "damage_effectiveness": null,
+            "skill_types": [], "require_skill_types": [], "add_skill_types": [],
+            "exclude_skill_types": [], "levels": levels,
+            "stat_sets": [{
+                "levels": [{ "level": 1, "actor_level": 1.0, "values": [],
+                    "stat_interpolation": [] }],
+                "stat_map": {}, "constant_stats": [], "stat_keys": [], "base_flags": [],
+                "label": null
+            }]
+        })
+    }
+
+    /// Game data with one skill that defines levels 1 to `highest`.
+    fn data(highest: u32) -> Result<GameDataBundle, String> {
         serde_json::from_value(serde_json::json!({
             "game": "poe2", "upstream_commit": "t", "gems": [], "bases": [],
-            "skills": [{
-                "id": "SigilOfPowerPlayer", "name": "Sigil", "is_support": false,
-                "cast_time": null, "base_effectiveness": null,
-                "incremental_effectiveness": null, "damage_effectiveness": null,
-                "skill_types": [], "require_skill_types": [], "add_skill_types": [],
-                "exclude_skill_types": [], "levels": levels,
-                "stat_sets": [{
-                    "levels": [{ "level": 1, "actor_level": 1.0, "values": [],
-                        "stat_interpolation": [] }],
-                    "stat_map": {}, "constant_stats": [], "stat_keys": [], "base_flags": [],
-                    "label": null
-                }]
-            }]
+            "skills": [skill_entry("SigilOfPowerPlayer", "Sigil", highest)]
         }))
         .map_err(|e| e.to_string())
     }
@@ -316,6 +419,66 @@ mod tests {
         );
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
         assert!(with_adopted_legacy_groups(&doc, &data(20)?).is_none());
+        Ok(())
+    }
+
+    fn multi_skill_data() -> Result<GameDataBundle, String> {
+        serde_json::from_value(serde_json::json!({
+            "game": "poe2", "upstream_commit": "t", "gems": [], "bases": [],
+            "skills": [
+                skill_entry("SigilOfPowerPlayer", "Sigil", 20),
+                skill_entry("LegacyExtra", "Legacy Extra", 20),
+                skill_entry("GrantedExtra", "Granted Extra", 20),
+            ]
+        }))
+        .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn explicit_active_skill_and_part_on_adopted_granted_group_survive_adoption()
+    -> Result<(), String> {
+        let bundle = multi_skill_data()?;
+        let xml = r#"<PathOfBuilding2><Build level="80" mainSocketGroup="2"/>
+          <Skills activeSkillSet="1"><SkillSet id="1">
+            <Skill enabled="true" mainActiveSkill="2">
+              <Gem skillId="SigilOfPowerPlayer" nameSpec="Sigil" level="14" skillPart="1"/>
+              <Gem skillId="LegacyExtra" nameSpec="Legacy Extra" level="14"/>
+            </Skill>
+            <Skill enabled="true" mainActiveSkill="2" slot="Weapon 1 Swap" source="Item:10:Skull Call">
+              <Gem skillId="SigilOfPowerPlayer" nameSpec="Sigil" level="14" skillPart="3"/>
+              <Gem skillId="GrantedExtra" nameSpec="Granted Extra" level="14" skillPart="2"/>
+            </Skill>
+          </SkillSet></Skills></PathOfBuilding2>"#;
+        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        let adopted = with_adopted_legacy_groups(&doc, &bundle).ok_or("no group adopted")?;
+        let group = &adopted.doc.skill_sets[0].groups[0];
+        // GrantedExtra appended after LegacyExtra shifts from active index 2 to 3.
+        assert_eq!(adopted.doc.meta.main_socket_group, 1);
+        assert_eq!(group.main_active_skill, 3);
+        assert_eq!(group.gems[2].skill_id.as_deref(), Some("GrantedExtra"));
+        assert_eq!(group.gems[2].skill_part, Some(2));
+
+        // Selecting active skill 1 on the granted group keeps its explicit skill part over legacy.
+        let xml_first = xml.replacen(
+            "mainActiveSkill=\"2\" slot",
+            "mainActiveSkill=\"1\" slot",
+            1,
+        );
+        let doc_first = BuildDocument::parse(&xml_first).map_err(|e| e.to_string())?;
+        let adopted_first =
+            with_adopted_legacy_groups(&doc_first, &bundle).ok_or("no group adopted")?;
+        let first_group = &adopted_first.doc.skill_sets[0].groups[0];
+        assert_eq!(first_group.main_active_skill, 1);
+        assert_eq!(first_group.gems[0].skill_part, Some(3));
+
+        // When the legacy group is already the main group, its own selection stays intact.
+        let xml_legacy = xml.replacen("mainSocketGroup=\"2\"", "mainSocketGroup=\"1\"", 1);
+        let doc_legacy = BuildDocument::parse(&xml_legacy).map_err(|e| e.to_string())?;
+        let adopted_legacy =
+            with_adopted_legacy_groups(&doc_legacy, &bundle).ok_or("no group adopted")?;
+        let legacy_group = &adopted_legacy.doc.skill_sets[0].groups[0];
+        assert_eq!(legacy_group.main_active_skill, 2);
+        assert_eq!(legacy_group.gems[0].skill_part, Some(1));
         Ok(())
     }
 }

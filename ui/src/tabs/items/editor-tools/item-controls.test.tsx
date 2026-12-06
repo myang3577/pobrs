@@ -99,6 +99,7 @@ function makeHandlers(): {
 function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
   return {
     active_skill_gems: [0],
+    active_skill_part_counts: [0],
     active_skills: ["Blasphemy"],
     enabled: true,
     gems: [],

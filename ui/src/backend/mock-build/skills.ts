@@ -1,5 +1,10 @@
 // The mock implements the async IpcClient interface without waiting.
-/* oxlint-disable typescript/require-await, eslint/no-magic-numbers */
+/* oxlint-disable typescript/require-await */
+
+// Mock DPS values and 1-based skill indexes read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// BuildView objects and mock callbacks are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
@@ -70,7 +75,12 @@ function createSkillMockCommands(
   };
 }
 
-const INSPECTED_OFFENCE_STATS = ["AverageDamage", "AverageHit", "CombinedDPS", "TotalDPS"] as const;
+const INSPECTED_OFFENCE_STATS: readonly string[] = [
+  "AverageDamage",
+  "AverageHit",
+  "CombinedDPS",
+  "TotalDPS",
+];
 
 interface ResolvedTarget {
   readonly groupIndex: number;
@@ -108,8 +118,11 @@ function clampedActiveSkill(group: SkillGroupView | undefined): number | undefin
   return Math.min(Math.max(group.main_active_skill, 1), group.active_skills.length);
 }
 
-function activeSkillName(group: SkillGroupView, active: number | undefined): string | undefined {
-  if (active === undefined) {
+function activeSkillName(
+  group: SkillGroupView | undefined,
+  active: number | undefined,
+): string | undefined {
+  if (group === undefined || active === undefined) {
     return undefined;
   }
   return group.active_skills[active - 1];
@@ -126,10 +139,10 @@ function resolvePart(
   if (target.skill_part === undefined) {
     return { part: savedPart, savedPart };
   }
-  if (active === undefined || gem === undefined) {
+  const partCount = group.active_skill_part_counts[index];
+  if (active === undefined || gem === undefined || partCount === undefined) {
     throw new Error("the skill group has no active skill");
   }
-  const partCount = group.active_skill_part_counts?.[index] ?? gem.part_count;
   requireInRange(target.skill_part, Math.max(partCount, 1), "skill part");
   return { part: target.skill_part, savedPart };
 }
@@ -152,20 +165,15 @@ function resolveTarget(build: BuildView, target: CalcsSkillTarget): ResolvedTarg
 
 function targetScale(build: BuildView, resolved: ResolvedTarget): number {
   const mainGroupIndex = resolveMainGroupIndex(build);
-  const mainActive = clampedActiveSkill(build.skills[mainGroupIndex]);
+  const { active, groupIndex, part, savedPart } = resolved;
   if (
-    resolved.groupIndex === mainGroupIndex &&
-    resolved.active === mainActive &&
-    resolved.part === resolved.savedPart
+    groupIndex === mainGroupIndex &&
+    active === clampedActiveSkill(build.skills[mainGroupIndex]) &&
+    part === savedPart
   ) {
     return 1;
   }
-  return (
-    0.5 +
-    resolved.groupIndex * 0.1 +
-    ((resolved.active ?? 1) - 1) * 0.1 +
-    (resolved.part - 1) * 0.05
-  );
+  return 0.5 + groupIndex * 0.1 + ((active ?? 1) - 1) * 0.1 + (part - 1) * 0.05;
 }
 
 function scaledStats(stats: StatMap, scale: number): StatMap {
@@ -179,11 +187,8 @@ function scaledStats(stats: StatMap, scale: number): StatMap {
   return scaled;
 }
 
-/** Full DPS total from the included skill rows, falling back to main DPS when none are included. */
-function fullDpsTotal(rows: readonly FullDpsSkillRow[], fallbackDps: number): number {
-  if (rows.length === 0) {
-    return fallbackDps;
-  }
+/** Full DPS total from the included skill rows (`0` when no groups count toward Full DPS). */
+function fullDpsTotal(rows: readonly FullDpsSkillRow[]): number {
   return rows.reduce((sum, row) => sum + row.combined_dps, 0);
 }
 
@@ -250,7 +255,7 @@ function inspectResolved(build: BuildView, resolved: ResolvedTarget): CalcsInspe
   return {
     ...inspectViewOf(build),
     full_dps_skills: fullDpsSkills,
-    stats: { ...stats, FullDPS: fullDpsTotal(fullDpsSkills, mainDps) },
+    stats: { ...stats, FullDPS: fullDpsTotal(fullDpsSkills) },
     strings,
   };
 }
@@ -267,11 +272,7 @@ function mockInspectCalcs(
   if (!loaded.has(build.game)) {
     throw new Error(`game data for ${build.game} is not loaded`);
   }
-  if (
-    target.group_index === undefined &&
-    target.active_skill === undefined &&
-    target.skill_part === undefined
-  ) {
+  if (Object.values(target).every((value) => value === undefined)) {
     return inspectViewOf(build);
   }
   return inspectResolved(build, resolveTarget(build, target));

@@ -118,15 +118,29 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
   };
 }
 
-function optionalNumberArray(
+const MIN_PART_COUNT = 0;
+
+function parseActiveSkillPartCounts(
   obj: Readonly<Record<string, unknown>>,
-  key: string,
+  activeCount: number,
   command: string,
-): { readonly active_skill_part_counts?: readonly number[] } {
-  if (obj[key] === undefined) {
-    return {};
+): readonly number[] {
+  const counts = expectArray(obj, "active_skill_part_counts", command).map((entry, idx) => {
+    if (typeof entry !== "number" || !Number.isSafeInteger(entry) || entry < MIN_PART_COUNT) {
+      throw invalidResponse(
+        command,
+        `expected 'active_skill_part_counts[${idx}]' to be a non-negative integer`,
+      );
+    }
+    return entry;
+  });
+  if (counts.length !== activeCount) {
+    throw invalidResponse(
+      command,
+      `expected 'active_skill_part_counts' length (${counts.length}) to match 'active_skills' length (${activeCount})`,
+    );
   }
-  return { active_skill_part_counts: parseNumberArray(obj, key, command) };
+  return counts;
 }
 
 function parseSkillGroupView(value: unknown, command: string, index: number): SkillGroupView {
@@ -134,10 +148,12 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
   const gems = expectArray(obj, "gems", command).map((gem, gemIndex) =>
     parseGemView(gem, command, gemIndex),
   );
+  const activeSkills = parseStringArray(obj, "active_skills", command);
+  const activeSkillPartCounts = parseActiveSkillPartCounts(obj, activeSkills.length, command);
   return {
     active_skill_gems: parseNumberArray(obj, "active_skill_gems", command),
-    ...optionalNumberArray(obj, "active_skill_part_counts", command),
-    active_skills: parseStringArray(obj, "active_skills", command),
+    active_skill_part_counts: activeSkillPartCounts,
+    active_skills: activeSkills,
     enabled: expectBoolean(obj, "enabled", command),
     gems,
     group_count: expectNullableNumber(obj, "group_count", command),

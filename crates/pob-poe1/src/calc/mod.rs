@@ -30,7 +30,7 @@ pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, is_child_expansion_socket,
 };
 pub use error::{CalcError, CalcResult};
-pub use offence::skill::group_active_skill_names;
+pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
 pub use output::Poe1CalcOutput;
 pub use setup::passive_tree_annotations;
 

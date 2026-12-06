@@ -19,7 +19,7 @@ pub(super) use support_ranking_cache::SupportRankingCache;
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -175,131 +175,13 @@ pub struct ActiveSkillOption {
     pub part_count: u32,
 }
 
-fn gem_grants_effect(def: &GemDef, effect_id: &str) -> bool {
-    def.granted_effect_id.eq_ignore_ascii_case(effect_id)
-        || def
-            .secondary_granted_effect_id
-            .as_deref()
-            .is_some_and(|sec| sec.eq_ignore_ascii_case(effect_id))
-}
-
-fn resolve_gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
-    let hints: Vec<&str> = [gem.variant_id.as_deref(), gem.skill_id.as_deref()]
-        .into_iter()
-        .flatten()
-        .collect();
-    let matches_hints =
-        |def: &GemDef| hints.is_empty() || hints.iter().any(|hint| gem_grants_effect(def, hint));
-    let by_id = gem.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
-    let by_name = data.gem_by_name(&gem.name_spec);
-    if let Some(def) = by_id.filter(|d| matches_hints(d)) {
-        return Some(def);
-    }
-    if let Some(def) = by_name.filter(|d| matches_hints(d)) {
-        return Some(def);
-    }
-    hints
-        .into_iter()
-        .find_map(|hint| {
-            data.gems
-                .iter()
-                .filter(|def| gem_grants_effect(def, hint))
-                .min_by_key(|def| {
-                    (
-                        !def.granted_effect_id.eq_ignore_ascii_case(hint),
-                        !def.name.eq_ignore_ascii_case(&gem.name_spec),
-                    )
-                })
-        })
-        .or(by_id)
-        .or(by_name)
-}
-
-fn skill_display_name<'a>(gem: &'a GemSpec, skill: &'a SkillDef) -> &'a str {
-    if skill.name.is_empty() {
-        &gem.name_spec
-    } else {
-        &skill.name
-    }
-}
-
-fn match_candidate_part_count(
-    gem: &GemSpec,
-    candidates: &[(&SkillDef, bool)],
-    name: &str,
-    fallback: u32,
-) -> u32 {
-    let matching: Vec<_> = candidates
-        .iter()
-        .copied()
-        .filter(|&(skill, _)| skill_display_name(gem, skill) == name)
-        .collect();
-    if let Some((skill, _)) = matching.iter().copied().find(|&(_, enabled)| enabled) {
-        return skill.part_count;
-    }
-    matching
-        .first()
-        .map_or(fallback, |(skill, _)| skill.part_count)
-}
-
-fn single_gem_part_counts(
-    game: Game,
-    data: &GameDataBundle,
-    gem: &GemSpec,
-    names: &[String],
-) -> Vec<u32> {
-    if game != Game::Poe1 {
-        return vec![gem_part_count(data, gem); names.len()];
-    }
-    let gem_def = resolve_gem_def(data, gem);
-    let fallback = gem
-        .skill_id
-        .as_deref()
-        .and_then(|id| data.skill_by_id(id))
-        .or_else(|| gem_def.and_then(|def| data.skill_for_gem(def)))
-        .map_or(0, |skill| skill.part_count);
-    let Some(sec_id) = gem_def.and_then(|def| def.secondary_granted_effect_id.as_deref()) else {
-        return vec![fallback; names.len()];
-    };
-    let primary_id = gem_def.map_or("", |def| def.granted_effect_id.as_str());
-    let candidates: Vec<(&SkillDef, bool)> = [
-        (data.skill_by_id(primary_id), gem.enable_global1),
-        (data.skill_by_id(sec_id), gem.enable_global2),
-    ]
-    .into_iter()
-    .filter_map(|(skill, enabled)| skill.filter(|s| !s.is_support).map(|s| (s, enabled)))
-    .collect();
-    if candidates.len() == names.len() {
-        return candidates.into_iter().map(|(s, _)| s.part_count).collect();
-    }
-    names
-        .iter()
-        .map(|name| match_candidate_part_count(gem, &candidates, name, fallback))
-        .collect()
-}
-
-/// Returns the enabled active skills of `group` with their granting gem index and own part count,
-/// in `group.main_active_skill` index order.
-#[must_use]
-pub fn group_active_skill_options(
-    game: Game,
-    data: Option<&GameDataBundle>,
-    group: &SkillGroup,
-) -> Vec<ActiveSkillOption> {
-    // A gem can grant more than one active skill, so inspect each gem alone in socket order.
+fn poe2_active_skill_options(data: &GameDataBundle, group: &SkillGroup) -> Vec<ActiveSkillOption> {
     let mut single = group.clone();
     let mut options = Vec::new();
     for (gem_index, gem) in group.gems.iter().enumerate() {
         single.gems = vec![gem.clone()];
-        let names = group_active_skills(game, data, &single);
-        if names.is_empty() {
-            continue;
-        }
-        let parts = data.map_or_else(
-            || vec![0; names.len()],
-            |bundle| single_gem_part_counts(game, bundle, gem, &names),
-        );
-        for (name, part_count) in names.into_iter().zip(parts) {
+        let part_count = gem_part_count(data, gem);
+        for name in pob_poe2::calc::group_active_skill_names(data, &single) {
             options.push(ActiveSkillOption {
                 name,
                 gem_index,
@@ -310,18 +192,36 @@ pub fn group_active_skill_options(
     options
 }
 
-/// Returns the index in `group.gems` of the gem that grants each entry of
-/// [`group_active_skills`], in the same order.
+/// Returns the enabled active skills of `group` with their granting gem index and own part count,
+/// in `group.main_active_skill` index order.
 #[must_use]
-pub fn group_active_skill_gems(
+pub fn group_active_skill_options(
     game: Game,
     data: Option<&GameDataBundle>,
     group: &SkillGroup,
-) -> Vec<usize> {
-    group_active_skill_options(game, data, group)
-        .into_iter()
-        .map(|option| option.gem_index)
-        .collect()
+) -> Vec<ActiveSkillOption> {
+    match (game, data) {
+        (Game::Poe1, Some(data)) => pob_poe1::calc::group_active_skill_entries(data, group)
+            .into_iter()
+            .map(|(gem_index, name, part_count)| ActiveSkillOption {
+                name,
+                gem_index,
+                part_count,
+            })
+            .collect(),
+        (Game::Poe2, Some(data)) => poe2_active_skill_options(data, group),
+        (_, None) => group
+            .gems
+            .iter()
+            .enumerate()
+            .filter(|(_, gem)| gem.enabled && !gem.name_spec.ends_with(" Support"))
+            .map(|(gem_index, gem)| ActiveSkillOption {
+                name: gem.name_spec.clone(),
+                gem_index,
+                part_count: 0,
+            })
+            .collect(),
+    }
 }
 
 impl AppState {

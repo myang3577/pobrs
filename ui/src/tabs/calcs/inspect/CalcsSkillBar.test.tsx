@@ -39,6 +39,7 @@ async function twoGroupBuild(): Promise<BuildView> {
   const second: SkillGroupView = {
     ...main,
     active_skill_gems: [0, 0],
+    active_skill_part_counts: [3, 3],
     active_skills: ["Vaal Fireball", "Fireball"],
     gems: [{ ...gem, name_spec: "Vaal Fireball", part_count: 3 }],
     label: "Spells",
