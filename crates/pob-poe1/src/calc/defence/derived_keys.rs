@@ -8,6 +8,8 @@ use super::super::gear;
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
+use super::pools::{DAMAGE_TYPES, enemy_converted_damage_mult, enemy_damage_mult};
+use crate::calc::enemy;
 
 /// Default enemy attack or cast time in milliseconds (`enemySpeed`).
 const DEFAULT_ENEMY_SPEED: f64 = 700.0;
@@ -192,5 +194,161 @@ mod tests {
         assert_eq!(out.stat("enemySkillTime"), 0.0);
         assert_eq!(out.stat("EHPSurvivalTime"), 0.0);
         Ok(())
+    }
+}
+
+/// `EnemyCritChance` (`CalcDefence.lua:1763`).
+fn enemy_crit_chance(env: &Env<'_>, cfg_evade: f64) -> f64 {
+    let cfg = EvalConfig::default();
+    if env.enemy_db.flag(&["NeverCrit"], &cfg) {
+        return 0.0;
+    }
+    if env.enemy_db.flag(&["AlwaysCrit"], &cfg) {
+        return 100.0;
+    }
+    let inc = env.db.sum(ModType::Inc, &["EnemyCritChance"], &cfg)
+        + env.enemy_db.sum(ModType::Inc, &["CritChance"], &cfg);
+    (env.enemy.crit_chance * (1.0 + inc / 100.0) * (1.0 - cfg_evade / 100.0)).clamp(0.0, 100.0)
+}
+
+fn physical_conversion(db: &dyn ModStore, skill_bonus: f64) -> (f64, [f64; 5]) {
+    let cfg = EvalConfig::default();
+    let mut skill = [0.0; 5];
+    let mut other = [0.0; 5];
+    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
+        skill[i] = db
+            .sum(
+                ModType::Base,
+                &[&format!("PhysicalDamageSkillConvertTo{kind}")],
+                &cfg,
+            )
+            .max(0.0);
+        other[i] = db
+            .sum(
+                ModType::Base,
+                &[&format!("PhysicalDamageConvertTo{kind}")],
+                &cfg,
+            )
+            .max(0.0);
+    }
+    let skill_total: f64 = skill.iter().sum();
+    let other_total: f64 = other.iter().sum();
+    let skill_scale = if skill_total > 100.0 {
+        100.0 / skill_total
+    } else {
+        1.0
+    };
+    let other_scale = if other_total > 0.0 {
+        ((100.0 - skill_total.min(100.0)) / other_total).min(1.0)
+    } else {
+        0.0
+    };
+    let total = skill_total * skill_scale + other_total * other_scale;
+    let mut converted = [0.0; 5];
+    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
+        let gain = db.sum(
+            ModType::Base,
+            &[&format!("PhysicalDamageGainAs{kind}")],
+            &cfg,
+        );
+        let bonus = if *kind == "Chaos" { 1.0 } else { skill_bonus };
+        converted[i] = (other[i] * other_scale + skill[i] * skill_scale * bonus + gain) / 100.0;
+    }
+    (total / 100.0, converted)
+}
+
+pub(super) fn record_enemy_damage(
+    env: &Env<'_>,
+    out: &mut Poe1CalcOutput,
+    cfg_evade: f64,
+) -> (f64, [f64; 5]) {
+    out.set("totalEnemyDamageIn", 0.0);
+    out.set("totalEnemyDamage", 0.0);
+    if env.enemy.damage_type == "DamageOverTime" {
+        // Damage over time is not a hit: the enemy deals no hit damage and cannot crit.
+        for kind in DAMAGE_TYPES {
+            out.set(&format!("{kind}EnemyDamage"), 0.0);
+        }
+        return (0.0, [0.0; 5]);
+    }
+    let crit_chance = enemy_crit_chance(env, cfg_evade);
+    let crit_red = out.stat("CritExtraDamageReduction");
+    let crit_effect =
+        1.0 + crit_chance / 100.0 * (env.enemy.crit_damage / 100.0) * (1.0 - crit_red / 100.0);
+    out.set("EnemyCritChance", crit_chance);
+    out.set("EnemyCritEffect", crit_effect);
+
+    let mut enemy_dmg = [0.0; 5];
+    let mut total_enemy_in = 0.0;
+    let cfg = EvalConfig::default();
+    let phys_raw = env.enemy.damage("Physical").unwrap_or(0.0)
+        + (env
+            .enemy_db
+            .sum(ModType::Base, &["PhysicalMin", "PhysicalMax"], &cfg)
+            / 2.0);
+    let skill_bonus = 1.0
+        + enemy::table_value(
+            env.constants,
+            "monsterPhysConversionMultiTable",
+            env.enemy_level,
+        )
+        .unwrap_or(0.0)
+            / 100.0;
+    let (converted_total, converted) = physical_conversion(&env.enemy_db, skill_bonus);
+    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
+        let raw = env.enemy.damage(kind).unwrap_or(0.0)
+            + env.enemy_db.sum(
+                ModType::Base,
+                &[&format!("{kind}Min"), &format!("{kind}Max")],
+                &cfg,
+            ) / 2.0;
+        total_enemy_in += raw;
+        let remaining = if *kind == "Physical" {
+            1.0 - converted_total
+        } else {
+            1.0
+        };
+        let scaled = (raw * remaining * enemy_damage_mult(&env.enemy_db, kind)
+            + phys_raw
+                * converted[i]
+                * enemy_converted_damage_mult(&env.enemy_db, kind, "Physical"))
+            * crit_effect;
+        enemy_dmg[i] = scaled;
+        out.set(&format!("{kind}EnemyDamage"), scaled);
+    }
+    out.set("totalEnemyDamageIn", total_enemy_in);
+    out.set("totalEnemyDamage", enemy_dmg.iter().sum());
+    (total_enemy_in, enemy_dmg)
+}
+
+#[cfg(test)]
+mod conversion_tests {
+    use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
+
+    use super::physical_conversion;
+
+    #[test]
+    fn skill_conversion_has_priority_and_gain_is_not_capped() {
+        let mut db = ModDB::new();
+        db.add_mod(Mod::number(
+            "PhysicalDamageSkillConvertToCold",
+            ModType::Base,
+            60.0,
+        ));
+        db.add_mod(Mod::number(
+            "PhysicalDamageConvertToFire",
+            ModType::Base,
+            80.0,
+        ));
+        db.add_mod(Mod::number(
+            "PhysicalDamageGainAsChaos",
+            ModType::Base,
+            20.0,
+        ));
+        let (total, converted) = physical_conversion(&db, 1.5);
+        assert!((total - 1.0).abs() < 1e-9);
+        assert!((converted[2] - 0.9).abs() < 1e-9);
+        assert!((converted[3] - 0.4).abs() < 1e-9);
+        assert!((converted[4] - 0.2).abs() < 1e-9);
     }
 }
