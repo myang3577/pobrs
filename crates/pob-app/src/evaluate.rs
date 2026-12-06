@@ -506,6 +506,9 @@ fn targeted_doc<'a>(
     apply_group_target(copy.game, bundle, group, target)?;
     copy.meta.main_socket_group = u32::try_from(group_index + 1)
         .map_err(|_| invalid(format!("skill group {group_index} is too large")))?;
+    if copy.game == Game::Poe2 {
+        pob_poe2::calc::apply_adopted_group_target(&mut copy, &bundle.data);
+    }
     Ok(Cow::Owned(copy))
 }
 

@@ -1,6 +1,6 @@
 //! Application state: loaded game bundles, active game, and active build.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::{Game, GameInfo};
@@ -15,6 +15,8 @@ mod character_choices;
 mod character_choices_tests;
 mod config;
 mod edit;
+#[cfg(test)]
+mod export_tests;
 mod gems;
 mod header;
 mod history;
@@ -42,6 +44,7 @@ pub use items::{
     item_controls_meta_batch, item_craft_state,
 };
 pub use jewels::is_jewel_text;
+pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, NodePowerBatch,
     NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat, anoint_ranking_workers,
@@ -109,6 +112,17 @@ pub struct AppState {
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
     support_ranking_cache: SupportRankingCache,
+    /// Last calculation of the active build. Exports reuse it, so that they do not calculate the
+    /// build again while the caller holds the state lock.
+    active_output: Mutex<Option<CachedOutput>>,
+}
+
+/// Calculation of the active build at one build generation and revision.
+#[derive(Debug)]
+struct CachedOutput {
+    build_generation: u64,
+    revision: u64,
+    output: UnifiedCalcOutput,
 }
 
 /// Most buckets of an evaluation cache. One bucket holds the results of one key.
@@ -190,6 +204,7 @@ impl AppState {
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
             support_ranking_cache: SupportRankingCache::new(),
+            active_output: Mutex::new(None),
         }
     }
 
@@ -334,6 +349,9 @@ impl AppState {
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
         self.replace_build(doc, summary.clone());
+        if let Some(output) = &output {
+            self.store_active_output(output);
+        }
         Ok(BuildImport { summary, output })
     }
 
@@ -356,6 +374,50 @@ impl AppState {
         self.node_power_cache.clear();
         self.anoint_ranking_cache.clear();
         self.support_ranking_cache.clear();
+        *self
+            .active_output
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// Records `output` as the calculation of the active build in its current state.
+    fn store_active_output(&self, output: &UnifiedCalcOutput) {
+        *self
+            .active_output
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(CachedOutput {
+            build_generation: self.build_generation,
+            revision: self.revision,
+            output: output.clone(),
+        });
+    }
+
+    /// Calculates the active build. Returns the stored calculation when the build did not change
+    /// after it. `None` when the game data of the build is not loaded.
+    ///
+    /// Do not call it inside an edit: the revision changes only after the edit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or the calculation fails.
+    pub fn evaluate_active_build(&self) -> Result<Option<UnifiedCalcOutput>, AppError> {
+        let doc = self.active_build_ref()?;
+        let Some(bundle) = self.bundle(doc.game) else {
+            return Ok(None);
+        };
+        let cached = self
+            .active_output
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .filter(|cached| self.is_current(cached.build_generation, cached.revision))
+            .map(|cached| cached.output.clone());
+        if let Some(output) = cached {
+            return Ok(Some(output));
+        }
+        let output = evaluate_build(doc, bundle)?;
+        self.store_active_output(&output);
+        Ok(Some(output))
     }
 
     /// Whether a result of `build_generation` and `revision` belongs to the current build state.

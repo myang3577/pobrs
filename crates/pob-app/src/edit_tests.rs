@@ -79,6 +79,7 @@ pub(super) fn expected_export(state: &AppState) -> Result<BuildDocument, AppErro
     Ok(export::prepared_export_document(
         active,
         state.bundle(active.game),
+        state.evaluate_active_build(),
     ))
 }
 

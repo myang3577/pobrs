@@ -1,5 +1,5 @@
 use pob_core::Game;
-use pob_poe1::calc::cluster_subgraphs;
+use pob_poe1::calc::{ClusterSubgraphs, cluster_subgraphs};
 use serde_json::{Value, json};
 
 use super::tests::{TestResult, test_bundle, test_class, test_node};
@@ -59,12 +59,10 @@ Adds 8 Passive Skills\n\
 Added Small Passive Skills grant: +10 to Maximum Life\n\
 </Item><ItemSet id=\"1\"/></Items></PathOfBuilding>";
 
-#[test]
-fn cluster_nodes_can_be_allocated_and_prune_with_outer_socket() -> TestResult {
-    let mut state = AppState::new();
-    state.load_bundle(cluster_bundle()?);
-    state.import_build(CLUSTER_XML)?;
-
+/// Returns the cluster subgraphs of the active build and the cluster node linked to socket 2491.
+pub(super) fn mounted_entrance(
+    state: &AppState,
+) -> Result<(ClusterSubgraphs, u32), Box<dyn std::error::Error>> {
     let doc = state.active_build().ok_or("missing build")?;
     let tree = state.active_tree().ok_or("missing tree")?;
     let subgraphs = cluster_subgraphs(doc, tree);
@@ -73,6 +71,16 @@ fn cluster_nodes_can_be_allocated_and_prune_with_outer_socket() -> TestResult {
         .get(&2491)
         .and_then(|neighbors| neighbors.iter().find(|&&id| id >= 65_536))
         .ok_or("missing cluster entrance node")?;
+    Ok((subgraphs, entrance))
+}
+
+#[test]
+fn cluster_nodes_can_be_allocated_and_prune_with_outer_socket() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(cluster_bundle()?);
+    state.import_build(CLUSTER_XML)?;
+
+    let (subgraphs, entrance) = mounted_entrance(&state)?;
     let second = *subgraphs
         .links
         .get(&entrance)

@@ -186,3 +186,17 @@ crafting editor write in-game text that reads back the same way.
 - **Advanced copy headers**: The editor writes `{ Modifier }` before a new modifier that would
   otherwise follow a `{ ... }` group. This header sets no flags or tags, so the new line does not
   get the crafted, fractured, implicit, or tag values of the group above it.
+
+## Passive Tree URL Divergences
+
+The passive tree URL codec (`pob-core` `tree_url`) differs from upstream `PassiveSpec.lua` in
+this way:
+
+- **Secondary ascendancy width**: The decoder reads the secondary ascendancy (bloodline) ID from
+  the upper 6 bits of header byte 6 (`b >> 2`). Upstream `DecodeURL` reads 2 bits
+  (`rshift(band(b, 12), 2)`), but upstream `EncodeURL` writes `secondary << 2` without a mask.
+  The `3_30` tree has more than 3 bloodlines, so upstream cannot read back its own IDs above 3.
+  `pobrs` reads them back.
+
+Legacy version 0 to 4 URLs with an odd trailing byte decode like upstream
+`AllocateDecodedNodes`: the last byte is ignored.

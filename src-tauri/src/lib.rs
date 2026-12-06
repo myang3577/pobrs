@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use persist::settings::{DesktopStatus, SettingsStore};
 use persist::{build_files, close_guard, saved_builds};
-use pob_app::{AppState, SavedBuildsStore, UnifiedCalcOutput, evaluate_build};
+use pob_app::{AppState, SavedBuildsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
 
@@ -56,13 +56,11 @@ fn view_with_output(state: &AppState, output: Option<UnifiedCalcOutput>) -> Opti
 
 /// Calculates the active build, if the game data is loaded, and builds its UI view.
 fn view_of(state: &AppState) -> Result<Option<BuildView>, String> {
-    let Some(doc) = state.active_build() else {
+    if state.active_build().is_none() {
         return Ok(None);
-    };
+    }
     let output = state
-        .bundle(doc.game)
-        .map(|bundle| evaluate_build(doc, bundle))
-        .transpose()
+        .evaluate_active_build()
         .map_err(|err| err.to_string())?;
     Ok(view_with_output(state, output))
 }

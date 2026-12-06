@@ -3,6 +3,8 @@
 
 mod forms;
 mod legacy_groups;
+#[cfg(test)]
+mod legacy_groups_tests;
 pub(super) mod minions;
 pub(super) mod presence;
 mod scalar;
@@ -25,6 +27,7 @@ use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
 pub(super) use forms::apply_form;
+pub use legacy_groups::apply_adopted_group_target;
 pub(super) use legacy_groups::with_adopted_legacy_groups;
 pub(super) use stats::instance_stats;
 pub use supports::compatible_support_skill_ids;

@@ -1,16 +1,24 @@
+use std::collections::BTreeMap;
+
 use pob_core::Game;
+use pob_core::build_xml::TreeSpec;
+use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url};
+use pob_data_gen::tree::TreeAlternateAscendancy;
+use pob_poe1::calc::cluster_subgraphs;
 use serde_json::json;
 
+use super::cluster_tests::{CLUSTER_XML, cluster_bundle, mounted_entrance};
 use super::tests::{TestResult, asc_node, test_bundle_with_masteries, test_class, test_node};
 use crate::evaluate::active_spec;
-use crate::{AppState, GameBundle};
+use crate::{AppError, AppState, GameBundle};
 
 /// Two classes: Marauder (start 1 -> 2 -> 3[mastery], ascendancies Juggernaut 10->11 and
-/// Berserker 12->13) and Witch (start 20 -> 21, ascendancy Necromancer 30).
+/// Berserker 12->13) and Witch (start 20 -> 21, ascendancy Necromancer 30), and bloodline 5
+/// (Oshabi 40 -> 41).
 fn migration_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let mut mastery = test_node(3, "Life Mastery", "mastery", &[], &[]);
     mastery["mastery_effect_ids"] = json!([500]);
-    test_bundle_with_masteries(
+    let mut bundle = test_bundle_with_masteries(
         Game::Poe1,
         "test",
         &[
@@ -29,9 +37,22 @@ fn migration_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             test_node(20, "Witch Start", "class_start", &[21], &[]),
             test_node(21, "Witch Path", "normal", &[], &["+10 to Intelligence"]),
             asc_node(30, "Necromancer", "ascendancy_start", "Necromancer", &[]),
+            asc_node(40, "Oshabi Bloodline", "ascendancy_start", "Oshabi", &[41]),
+            asc_node(41, "Oshabi Notable", "notable", "Oshabi", &[]),
         ],
         &json!({"500": ["+50 to maximum Life"]}),
-    )
+    )?;
+    let bloodline = TreeAlternateAscendancy {
+        id: 5,
+        upstream_id: "Oshabi".to_owned(),
+        name: "Oshabi Bloodline".to_owned(),
+        start_node: Some(40),
+    };
+    bundle.tree.alternate_ascendancies = vec![bloodline.clone()];
+    for tree in bundle.trees.values_mut() {
+        tree.alternate_ascendancies = vec![bloodline.clone()];
+    }
+    Ok(bundle)
 }
 
 const MARAUDER_JUGG_XML: &str = "\
@@ -206,7 +227,7 @@ fn class_switch_prunes_mounted_cluster_nodes_while_ascendancy_switch_keeps_them(
          <ItemSet id=\"1\"/></Items></PathOfBuilding>",
     )?;
 
-    let entrance = *pob_poe1::calc::cluster_subgraphs(
+    let entrance = *cluster_subgraphs(
         state.active_build().ok_or("missing")?,
         state.active_tree().ok_or("missing")?,
     )
@@ -225,5 +246,169 @@ fn class_switch_prunes_mounted_cluster_nodes_while_ascendancy_switch_keeps_them(
     state.set_build_header(40, "Witch", Some("Necromancer".to_owned()), None)?;
     let after_class = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(after_class.nodes, vec![20, 30]);
+    Ok(())
+}
+
+fn sorted_spec_nodes(state: &AppState) -> Result<Vec<u32>, Box<dyn std::error::Error>> {
+    let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("spec")?;
+    let mut nodes = spec.nodes.clone();
+    nodes.sort_unstable();
+    Ok(nodes)
+}
+
+/// Imports a Marauder (class 1) tree URL with `nodes` and `mastery_effects` and returns the spec.
+fn import_marauder_url(
+    state: &mut AppState,
+    nodes: Vec<u32>,
+    mastery_effects: Vec<(u32, u32)>,
+) -> Result<TreeSpec, Box<dyn std::error::Error>> {
+    let spec = TreeSpec {
+        class_id: Some(1),
+        nodes,
+        mastery_effects,
+        ..TreeSpec::default()
+    };
+    state.import_tree_url(&encode_tree_url(Game::Poe1, &spec, None)?)?;
+    Ok(active_spec(state.active_build().ok_or("missing build")?)
+        .ok_or("spec")?
+        .clone())
+}
+
+#[test]
+fn tree_url_round_trip_keeps_bloodline_start_and_nodes() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(migration_bundle()?);
+    state.import_build(
+        "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" \
+         ascendClassName=\"Juggernaut\"/><Tree activeSpec=\"1\"><Spec classId=\"1\" \
+         ascendClassId=\"1\" secondaryAscendClassId=\"5\" nodes=\"1,2,3,10,11,40,41\" \
+         masteryEffects=\"{3,500}\"/></Tree></PathOfBuilding>",
+    )?;
+    let original = sorted_spec_nodes(&state)?;
+
+    let url = state.export_active_tree_url()?;
+    let decoded = decode_tree_url(Game::Poe1, &url)?;
+    // Like upstream `EncodeURL`, the URL has no start nodes (1, 10, and bloodline start 40).
+    assert_eq!(decoded.nodes, vec![2, 3, 11, 41]);
+    assert_eq!(decoded.secondary_ascend_class_id, 5);
+
+    // Import into a Witch build: like `SelectSecondaryAscendClass`, the bloodline start returns.
+    state.set_build_header(50, "Witch", None, None)?;
+    state.import_tree_url(&url)?;
+    assert_eq!(sorted_spec_nodes(&state)?, original);
+    let doc = state.active_build().ok_or("missing build")?;
+    assert_eq!(doc.meta.class_name.as_deref(), Some("Marauder"));
+    let spec = active_spec(doc).ok_or("spec")?;
+    assert_eq!(spec.secondary_ascend_class_id, 5);
+    assert_eq!(spec.mastery_effects, vec![(3, 500)]);
+    assert_eq!(state.export_active_tree_url()?, url);
+    Ok(())
+}
+
+#[test]
+fn tree_url_import_drops_unknown_nodes_and_invalid_mastery_effects() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(migration_bundle()?);
+    state.import_build(MARAUDER_JUGG_XML)?;
+    let spec = import_marauder_url(&mut state, vec![2, 3, 999, 65_540], vec![(3, 777)])?;
+    // Node 999 is not in the tree, and no cluster jewel generates node 65540.
+    assert_eq!(spec.nodes, vec![1, 2, 3]);
+    assert_eq!(spec.mastery_effects, Vec::<(u32, u32)>::new());
+    Ok(())
+}
+
+#[test]
+fn tree_url_import_keeps_only_mounted_cluster_nodes() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(cluster_bundle()?);
+    state.import_build(CLUSTER_XML)?;
+    let (_, entrance) = mounted_entrance(&state)?;
+    let phantom = 65_536 + 0xFFFF;
+    let spec = import_marauder_url(&mut state, vec![2, 2491, entrance, phantom], Vec::new())?;
+    assert_eq!(spec.nodes, vec![1, 2, 2491, entrance]);
+    Ok(())
+}
+
+#[test]
+fn tree_url_import_updates_class_clears_weapon_sets_undoes_and_evaluates() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(migration_bundle()?);
+    let initial = state.import_build(
+        "<PathOfBuilding><Build level=\"50\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\">\
+         <WeaponSet1 nodes=\"2\"/></Spec></Tree></PathOfBuilding>",
+    )?;
+    let initial_int = initial.output.and_then(|out| out.stat("Int"));
+    let url = encode_tree_url(
+        Game::Poe1,
+        &TreeSpec {
+            class_id: Some(3),
+            ascend_class_id: Some(1),
+            nodes: vec![21],
+            ..TreeSpec::default()
+        },
+        None,
+    )?;
+
+    let output = state.import_tree_url(&url)?;
+    assert!(state.is_dirty());
+    let doc = state.active_build().ok_or("missing build")?;
+    assert_eq!(doc.meta.class_name.as_deref(), Some("Witch"));
+    assert_eq!(doc.meta.ascend_class_name.as_deref(), Some("Necromancer"));
+    let spec = active_spec(doc).ok_or("spec")?;
+    assert_eq!(spec.nodes, vec![20, 30, 21]);
+    assert_eq!(spec.weapon_sets, BTreeMap::new());
+    assert_eq!(initial_int, Some(15.0));
+    assert_eq!(output.stat("Int"), Some(25.0));
+
+    state.undo()?;
+    assert!(!state.is_dirty());
+    let undone = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert_eq!(undone.nodes, vec![1, 2]);
+    assert_eq!(undone.weapon_sets.get(&1), Some(&vec![2]));
+    state.redo()?;
+    assert_eq!(sorted_spec_nodes(&state)?, vec![20, 21, 30]);
+    Ok(())
+}
+
+#[test]
+fn tree_url_import_rejects_invalid_input_and_missing_game_data() -> TestResult {
+    let mut no_data = AppState::new();
+    assert!(matches!(
+        no_data.import_tree_url("AAAABgEAAAAA"),
+        Err(AppError::NoActiveBuild)
+    ));
+    no_data.import_build(MARAUDER_JUGG_XML)?;
+    let before = no_data.active_build().cloned();
+    assert!(matches!(
+        no_data.import_tree_url("AAAABgMAAAAA"),
+        Err(AppError::BundleNotLoaded(Game::Poe1))
+    ));
+    assert_eq!(no_data.active_build().cloned(), before);
+    assert!(!no_data.can_undo());
+
+    let mut state = AppState::new();
+    state.load_bundle(migration_bundle()?);
+    state.import_build(MARAUDER_JUGG_XML)?;
+    let before = state.active_build().cloned();
+    assert!(matches!(
+        state.import_tree_url("not!valid!url"),
+        Err(AppError::TreeUrl(TreeUrlError::InvalidBase64(_)))
+    ));
+    let invalid_specs = [(99, 0, 0), (3, 2, 0), (1, 0, 9)];
+    for (class_id, ascend_class_id, secondary_ascend_class_id) in invalid_specs {
+        let spec = TreeSpec {
+            class_id: Some(class_id),
+            ascend_class_id: Some(ascend_class_id),
+            secondary_ascend_class_id,
+            ..TreeSpec::default()
+        };
+        assert!(matches!(
+            state.import_tree_url(&encode_tree_url(Game::Poe1, &spec, None)?),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    assert_eq!(state.active_build().cloned(), before);
+    assert!(!state.can_undo());
     Ok(())
 }

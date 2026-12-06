@@ -34,6 +34,7 @@ pub use anoint::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
     anoint_ranking_workers, rank_anoints,
 };
+pub(crate) use class_switch::is_start_node;
 pub(super) use class_switch::{OldClassState, migrate_class_nodes};
 use class_switch::{apply_decoded_spec_update, resolve_decoded_tree_url};
 pub(super) use cluster::cluster_subgraphs_for;
@@ -71,7 +72,7 @@ pub(super) fn root_nodes_for(
         .nodes
         .iter()
         .copied()
-        .filter(|&id| crate::export::is_start_node(tree, id));
+        .filter(|&id| is_start_node(tree, id));
     class_start.into_iter().chain(allocated_starts).collect()
 }
 
@@ -446,42 +447,40 @@ impl AppState {
 
     /// Replaces the active passive tree spec's class, ascendancy, allocated nodes, masteries, and
     /// weapon sets from an official passive skill tree URL, records an undo snapshot, and
-    /// re-evaluates the build when game data is loaded.
+    /// re-evaluates the build.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, the build has no passive spec, the URL cannot be
-    /// decoded, the class or ascendancy ID is invalid for the loaded tree, or evaluation fails.
-    pub fn import_tree_url(&mut self, url: &str) -> Result<Option<UnifiedCalcOutput>, AppError> {
-        self.recorded(|state| {
+    /// Returns an error if no build is imported, the game data of the build is not loaded, the
+    /// build has no passive spec, the URL cannot be decoded, the class, ascendancy, or secondary
+    /// ascendancy ID is invalid for the loaded tree, or evaluation fails.
+    pub fn import_tree_url(&mut self, url: &str) -> Result<UnifiedCalcOutput, AppError> {
+        let output = self.recorded(|state| {
             let doc_ref = state.active_build_ref()?;
             let game = doc_ref.game;
+            let bundle = state
+                .bundle_shared(game)
+                .ok_or(AppError::BundleNotLoaded(game))?;
             let spec_version = active_spec(doc_ref)
                 .ok_or_else(|| not_found("passive tree spec"))?
                 .tree_version
                 .clone();
             let decoded = decode_tree_url(game, url)?;
-            let bundle = state.bundle_shared(game);
-            let tree = bundle
-                .as_deref()
-                .map(|b| b.tree_for_version(spec_version.as_deref()));
-            let update = resolve_decoded_tree_url(&decoded, tree)?;
+            let tree = bundle.tree_for_version(spec_version.as_deref());
+            let subgraphs = cluster_subgraphs_for(doc_ref, tree);
+            let update = resolve_decoded_tree_url(&decoded, tree, subgraphs.as_ref())?;
 
             let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
-            if let Some(class_name) = update.class_name.clone() {
-                doc.meta.class_name = Some(class_name);
-                doc.meta
-                    .ascend_class_name
-                    .clone_from(&update.ascend_class_name);
-            }
+            doc.meta.class_name = Some(update.class_name.clone());
+            doc.meta
+                .ascend_class_name
+                .clone_from(&update.ascend_class_name);
             let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
             apply_decoded_spec_update(game, spec, &decoded, update, tree);
             *summary = BuildSummary::from_document(doc);
-
-            bundle
-                .as_deref()
-                .map(|b| evaluate_build(state.active_build_ref()?, b))
-                .transpose()
-        })
+            evaluate_build(state.active_build_ref()?, &bundle)
+        })?;
+        self.store_active_output(&output);
+        Ok(output)
     }
 }

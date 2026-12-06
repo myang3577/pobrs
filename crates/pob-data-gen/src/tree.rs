@@ -57,6 +57,19 @@ pub struct TreeClass {
     pub ascendancies: Vec<TreeAscendancy>,
 }
 
+/// A secondary ascendancy (`PoE 1` bloodline) that any class can select.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeAlternateAscendancy {
+    /// Secondary ascendancy ID used by `secondaryAscendClassId` and tree URLs.
+    pub id: u32,
+    /// Upstream identifier. Nodes of the ascendancy use it as [`TreeNode::ascendancy_name`].
+    pub upstream_id: String,
+    /// Display name.
+    pub name: String,
+    /// Start node id.
+    pub start_node: Option<u32>,
+}
+
 /// A positioned group of nodes that share orbits.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TreeGroup {
@@ -133,6 +146,8 @@ struct RawPassiveTreeData {
     tree_version: String,
     upstream_commit: String,
     classes: Vec<TreeClass>,
+    #[serde(default)]
+    alternate_ascendancies: Vec<TreeAlternateAscendancy>,
     groups: Vec<TreeGroup>,
     nodes: Vec<TreeNode>,
     #[serde(default)]
@@ -151,6 +166,10 @@ pub struct PassiveTreeData {
     pub upstream_commit: String,
     /// Base classes.
     pub classes: Vec<TreeClass>,
+    /// Secondary ascendancies by ID. Empty for `PoE 2`, for trees without bloodlines, and for
+    /// older bundles.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternate_ascendancies: Vec<TreeAlternateAscendancy>,
     /// Node groups.
     pub groups: Vec<TreeGroup>,
     /// All nodes.
@@ -199,6 +218,7 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
             tree_version: raw.tree_version,
             upstream_commit: raw.upstream_commit,
             classes: raw.classes,
+            alternate_ascendancies: raw.alternate_ascendancies,
             groups: raw.groups,
             nodes: raw.nodes,
             mastery_effects: raw.mastery_effects,
@@ -227,6 +247,12 @@ impl PassiveTreeData {
         self.index
             .get(&id)
             .and_then(|&position| self.nodes.get(position))
+    }
+
+    /// Returns the secondary ascendancy with the given ID.
+    #[must_use]
+    pub fn alternate_ascendancy(&self, id: u32) -> Option<&TreeAlternateAscendancy> {
+        self.alternate_ascendancies.iter().find(|asc| asc.id == id)
     }
 
     /// Returns the stat lines of the mastery effect with the given id.

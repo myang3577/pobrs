@@ -31,7 +31,9 @@ pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use items::{compatible_runes, resolved_runes};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub(crate) use skill::skill_type_id;
-pub use skill::{compatible_support_skill_ids, group_active_skill_names};
+pub use skill::{
+    apply_adopted_group_target, compatible_support_skill_ids, group_active_skill_names,
+};
 pub use tree::passive_tree_annotations;
 
 /// Highest character level `PoB` calculates.
