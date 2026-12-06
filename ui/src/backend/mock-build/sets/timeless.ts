@@ -98,7 +98,14 @@ function catalog(context: FinderContext, id: number): TimelessFinderCatalog {
   const selected = requireJewel(id);
   return {
     jewel_types: TIMELESS_JEWELS.map(
-      ({ base: _base, faction: _faction, seed_text: _seed, mods: _mods, ...jewel }) => jewel,
+      ({
+        base: _base,
+        faction: _faction,
+        legacy_conquerors: _legacy,
+        seed_text: _seed,
+        mods: _mods,
+        ...jewel
+      }) => jewel,
     ),
     searchable_mods: selected.mods.toSorted((left, right) => left.name.localeCompare(right.name)),
     sockets: socketOptions(context),

@@ -22,8 +22,10 @@ function MatchedPassives({ result }: { readonly result: TimelessSeedMatch }): JS
               {match.original_name} → {match.mod_name}
             </div>
             <div className="muted">{match.allocated ? "Allocated" : "Unallocated"}</div>
-            {match.stat_lines.map((line) => (
-              <div key={line}>{line}</div>
+            {match.stat_lines.map((line, index) => (
+              // Identical stat lines on one passive need positional disambiguation.
+              // oxlint-disable-next-line react/no-array-index-key
+              <div key={`${index}:${line}`}>{line}</div>
             ))}
           </li>
         ))}

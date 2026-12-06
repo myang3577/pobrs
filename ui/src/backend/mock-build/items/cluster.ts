@@ -1,5 +1,5 @@
 // Mock cluster jewel crafter mirrors Rust validation and canonical item text generation.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/max-lines, eslint/no-magic-numbers */
 
 import type {
   AffixGroupOption,
@@ -20,11 +20,22 @@ import {
   CLUSTER_SUFFIXES,
 } from "./cluster-catalog";
 import { addItem } from "../item-pool";
+import { isCompatibleClusterSocket } from "../../../tree/path/cluster-sockets";
 
 const DEFAULT_CLUSTER_ITEM_LEVEL = 84;
 const DEFAULT_CLUSTER_NAME = "Crafted Cluster Jewel";
 const MAX_CLUSTER_PREFIXES = 2;
 const MAX_CLUSTER_SUFFIXES = 2;
+const MAX_U8 = 255;
+const MAX_U16 = 65_535;
+const MAX_U32 = 4_294_967_295;
+
+function requireUnsignedInt(value: number, field: string, max: number): number {
+  if (!Number.isSafeInteger(value) || value < 0 || value > max) {
+    throw new Error(`${field} must be an integer in 0..=${max} (got ${value})`);
+  }
+  return value;
+}
 
 function requirePoe1(game: Game): void {
   if (game !== "poe1") {
@@ -78,6 +89,8 @@ function mockClusterJewelAffixes(
 interface ResolvedClusterAffix {
   readonly affixType: "prefix" | "suffix";
   readonly group: string;
+  readonly id: string;
+  readonly level: number;
   readonly lines: readonly string[];
 }
 
@@ -112,6 +125,8 @@ function resolveNotables(
     return {
       affixType: slotKindOf(matched.affix_type),
       group: matched.id,
+      id: matched.id,
+      level: matched.level,
       lines: [`1 Added Passive Skill is ${matched.name}`],
     };
   });
@@ -139,17 +154,32 @@ function resolveExtraAffixes(requested: readonly string[]): readonly ResolvedClu
     return {
       affixType: slotKindOf(found.group.affix_type),
       group: found.group.group,
+      id: found.tier.id,
+      level: found.tier.level,
       lines: found.tier.lines,
     };
   });
 }
 
-function validateBudget(affixes: readonly ResolvedClusterAffix[]): void {
+function checkAffixRequirements(
+  affix: ResolvedClusterAffix,
+  itemLevel: number,
+  isDuplicate: boolean,
+): void {
+  if (affix.level > itemLevel) {
+    throw new Error(
+      `cluster affix '${affix.id}' requires item level ${affix.level} (got ${itemLevel})`,
+    );
+  }
+  if (isDuplicate) {
+    throw new Error(`duplicate cluster affix group '${affix.group}'`);
+  }
+}
+
+function validateBudget(affixes: readonly ResolvedClusterAffix[], itemLevel: number): void {
   const groups = new Set<string>();
   for (const affix of affixes) {
-    if (groups.has(affix.group)) {
-      throw new Error(`duplicate cluster affix group '${affix.group}'`);
-    }
+    checkAffixRequirements(affix, itemLevel, groups.has(affix.group));
     groups.add(affix.group);
   }
   const prefixes = affixes.filter((affix) => affix.affixType === "prefix").length;
@@ -181,38 +211,61 @@ function resolvedTitle(name: string | null | undefined): string {
 
 function buildClusterRawText(input: {
   readonly affixes: readonly ResolvedClusterAffix[];
+  readonly itemLevel: number;
   readonly jewel: ClusterJewelDef;
   readonly skill: ClusterJewelSkillDef;
+  readonly sockets: number;
   readonly spec: ClusterJewelCraftSpec;
 }): string {
-  const { affixes, jewel, skill, spec } = input;
+  const { affixes, itemLevel, jewel, skill, sockets, spec } = input;
   const enchants = [
     `Adds ${spec.passive_count} Passive Skills`,
-    ...formatSocketEnchant(spec.sockets ?? 0),
+    ...formatSocketEnchant(sockets),
     ...skill.enchant,
   ];
   return [
     "Rarity: RARE",
     resolvedTitle(spec.name),
     jewel.base_name,
-    `Item Level: ${spec.item_level ?? DEFAULT_CLUSTER_ITEM_LEVEL}`,
+    `Item Level: ${itemLevel}`,
     `Implicits: ${enchants.length}`,
     ...enchants.map((line) => `{enchant}${line}`),
     ...affixes.flatMap((affix) => affix.lines),
   ].join("\n");
 }
 
-function validateClusterCounts(jewel: ClusterJewelDef, spec: ClusterJewelCraftSpec): void {
-  if (spec.passive_count < jewel.min_nodes || spec.passive_count > jewel.max_nodes) {
+function validateClusterCounts(
+  jewel: ClusterJewelDef,
+  spec: ClusterJewelCraftSpec,
+): { readonly itemLevel: number; readonly sockets: number } {
+  const passiveCount = requireUnsignedInt(spec.passive_count, "passive_count", MAX_U8);
+  if (passiveCount < jewel.min_nodes || passiveCount > jewel.max_nodes) {
     throw new Error(
-      `${jewel.base_name} requires ${jewel.min_nodes}..=${jewel.max_nodes} passive skills (got ${spec.passive_count})`,
+      `${jewel.base_name} requires ${jewel.min_nodes}..=${jewel.max_nodes} passive skills (got ${passiveCount})`,
     );
   }
-  const sockets = spec.sockets ?? 0;
-  if (sockets < 0 || sockets > jewel.max_sockets) {
+  const sockets = requireUnsignedInt(spec.sockets ?? jewel.max_sockets, "sockets", MAX_U8);
+  if (sockets > jewel.max_sockets) {
     throw new Error(
       `${jewel.base_name} allows at most ${jewel.max_sockets} jewel sockets (got ${sockets})`,
     );
+  }
+  const itemLevel = requireUnsignedInt(
+    spec.item_level ?? DEFAULT_CLUSTER_ITEM_LEVEL,
+    "item_level",
+    MAX_U16,
+  );
+  return { itemLevel, sockets };
+}
+
+function validateDestinationSocket(build: BuildView, jewel: ClusterJewelDef, nodeId: number): void {
+  const validNodeId = requireUnsignedInt(nodeId, "equip_socket_node_id", MAX_U32);
+  const socket = build.jewel_sockets.find((entry) => entry.node_id === validNodeId);
+  if (socket === undefined) {
+    throw new Error(`node ${validNodeId} is not an allocated jewel socket`);
+  }
+  if (!isCompatibleClusterSocket(socket, jewel.size)) {
+    throw new Error(`socket ${validNodeId} cannot hold a ${jewel.base_name}`);
   }
 }
 
@@ -221,9 +274,6 @@ function socketClusterJewel(
   nodeId: number,
   item: { readonly id: number; readonly title: string },
 ): BuildView {
-  if (!build.jewel_sockets.some((socket) => socket.node_id === nodeId)) {
-    throw new Error(`node ${nodeId} is not an allocated jewel socket`);
-  }
   return {
     ...build,
     jewel_sockets: build.jewel_sockets.map((socket) => {
@@ -235,36 +285,41 @@ function socketClusterJewel(
   };
 }
 
-function resolveAllClusterAffixes(
-  jewel: ClusterJewelDef,
-  skill: ClusterJewelSkillDef,
-  spec: ClusterJewelCraftSpec,
-): readonly ResolvedClusterAffix[] {
+function resolveAllClusterAffixes(input: {
+  readonly itemLevel: number;
+  readonly jewel: ClusterJewelDef;
+  readonly skill: ClusterJewelSkillDef;
+  readonly spec: ClusterJewelCraftSpec;
+}): readonly ResolvedClusterAffix[] {
+  const { itemLevel, jewel, skill, spec } = input;
   const pool = mockClusterJewelAffixes("poe1", jewel.base_name, skill.id);
   const affixes = [
     ...resolveNotables(spec.notables ?? [], pool.notables, jewel.max_notables),
     ...resolveExtraAffixes(spec.extra_affix_ids ?? []),
   ];
-  validateBudget(affixes);
+  validateBudget(affixes, itemLevel);
   return affixes;
+}
+
+function maybeSocketCraftedJewel(build: BuildView, nodeId: number | null | undefined): BuildView {
+  const created = build.all_items.at(-1);
+  if (nodeId === undefined || nodeId === null || created === undefined) {
+    return build;
+  }
+  return socketClusterJewel(build, nodeId, created);
 }
 
 /** Deterministic mock implementation of `craft_cluster_jewel`. */
 function mockCraftClusterJewel(build: BuildView, spec: ClusterJewelCraftSpec): BuildView {
   requirePoe1(build.game);
   const { jewel, skill } = resolveClusterAndSkill(spec.base_name, spec.skill_id);
-  validateClusterCounts(jewel, spec);
-  const affixes = resolveAllClusterAffixes(jewel, skill, spec);
-  const added = addItem(build, buildClusterRawText({ affixes, jewel, skill, spec }));
-  const created = added.all_items.at(-1);
-  if (
-    spec.equip_socket_node_id !== undefined &&
-    spec.equip_socket_node_id !== null &&
-    created !== undefined
-  ) {
-    return socketClusterJewel(added, spec.equip_socket_node_id, created);
+  if (spec.equip_socket_node_id !== undefined && spec.equip_socket_node_id !== null) {
+    validateDestinationSocket(build, jewel, spec.equip_socket_node_id);
   }
-  return added;
+  const { itemLevel, sockets } = validateClusterCounts(jewel, spec);
+  const affixes = resolveAllClusterAffixes({ itemLevel, jewel, skill, spec });
+  const raw = buildClusterRawText({ affixes, itemLevel, jewel, skill, sockets, spec });
+  return maybeSocketCraftedJewel(addItem(build, raw), spec.equip_socket_node_id);
 }
 
 export { mockClusterJewelAffixes, mockClusterJewelCatalog, mockCraftClusterJewel };

@@ -1,4 +1,5 @@
 // Rust IPC payloads use null for unset socket targets.
+/* oxlint-disable unicorn/no-null */
 
 import type {
   ClusterCrafterActions,
@@ -12,6 +13,7 @@ import type {
   ClusterJewelDef,
   ClusterJewelNotableOption,
   ClusterJewelSkillDef,
+  TreeJewelSocketView,
 } from "../../../backend/types";
 import {
   INITIAL_CLUSTER_VALUES,
@@ -28,11 +30,13 @@ import {
 import { useClusterAffixPool, useClusterCatalog } from "./use-cluster-loaders";
 import { useMemo, useState } from "react";
 import type { SelectedExtraAffix } from "./cluster-helpers";
+import { compatibleClusterSockets } from "../../../tree/path/cluster-sockets";
 
 interface ClusterCrafterState extends ClusterCrafterActions {
   readonly affixPool: ClusterJewelAffixPool | undefined;
   readonly baseName: string;
   readonly catalog: ClusterJewelCatalog | undefined;
+  readonly compatibleSockets: readonly TreeJewelSocketView[];
   readonly equipSocketNodeId: number | null;
   readonly error: string;
   readonly itemLevel: number;
@@ -40,6 +44,7 @@ interface ClusterCrafterState extends ClusterCrafterActions {
   readonly loadingCatalog: boolean;
   readonly name: string;
   readonly passiveCount: number;
+  readonly poolReady: boolean;
   readonly prefixCount: number;
   readonly previewText: string;
   readonly selectedExtraAffixes: readonly SelectedExtraAffix[];
@@ -107,23 +112,42 @@ interface UseClusterCrafterOptions {
     skillId: string,
   ) => Promise<ClusterJewelAffixPool>;
   readonly clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
+  readonly jewelSockets: readonly TreeJewelSocketView[];
+}
+
+function activeSocketNodeId(
+  selectedNodeId: number | null,
+  sockets: readonly TreeJewelSocketView[],
+): number | null {
+  if (selectedNodeId === null || !sockets.some((socket) => socket.node_id === selectedNodeId)) {
+    return null;
+  }
+  return selectedNodeId;
 }
 
 /** Loads the `PoE` 1 cluster jewel catalog and skill affix pools while enforcing 2P/2S budgets. */
 function useClusterCrafter({
   clusterJewelAffixes,
   clusterJewelCatalog,
+  jewelSockets,
 }: UseClusterCrafterOptions): ClusterCrafterState {
   const [values, setValues] = useState<ClusterFormValues>(INITIAL_CLUSTER_VALUES);
   const catalogState = useClusterCatalog(clusterJewelCatalog, (initial) => {
-    setValues((prev) => valuesForJewel(prev, initial));
+    setValues((prev) => valuesForJewel(prev, initial, jewelSockets));
   });
   const poolState = useClusterAffixPool(clusterJewelAffixes, values.baseName, values.skillId);
   const derived = useClusterDerived(catalogState.catalog, poolState.affixPool, values);
+  const compatibleSockets = useMemo(
+    () => compatibleClusterSockets(jewelSockets, derived.selectedJewel?.size),
+    [derived.selectedJewel?.size, jewelSockets],
+  );
+  const equipSocketNodeId = activeSocketNodeId(values.equipSocketNodeId, compatibleSockets);
+  const poolReady = !poolState.loading && poolState.affixPool !== undefined;
   const actions = buildCrafterActions({
     affixPool: poolState.affixPool,
     catalog: catalogState.catalog,
     derived,
+    jewelSockets,
     setValues,
   });
 
@@ -133,20 +157,24 @@ function useClusterCrafter({
     baseName: values.baseName,
     buildSpec: () =>
       createCraftSpec({
+        equipSocketNodeId,
         jewel: derived.selectedJewel,
+        poolReady,
         selectedExtraAffixes: derived.selectedExtraAffixes,
         selectedNotables: derived.selectedNotables,
         skill: derived.selectedSkill,
         values,
       }),
     catalog: catalogState.catalog,
-    equipSocketNodeId: values.equipSocketNodeId,
+    compatibleSockets,
+    equipSocketNodeId,
     error: catalogState.error || poolState.error,
     itemLevel: values.itemLevel,
     loadingAffixes: poolState.loading,
     loadingCatalog: catalogState.loading,
     name: values.name,
     passiveCount: values.passiveCount,
+    poolReady,
     prefixCount: derived.counts.prefixes,
     previewText: derived.previewText,
     selectedExtraAffixes: derived.selectedExtraAffixes,

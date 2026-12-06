@@ -1,3 +1,6 @@
+// Monotonic request counter starts at zero and increments by one.
+/* oxlint-disable eslint/no-magic-numbers */
+
 import type {
   ApplyTimelessSeedRequest,
   TimelessSeedSearchRequest,
@@ -25,32 +28,43 @@ function useTimelessSearch(
   const [result, setResult] = useState<TimelessSeedSearchResult>();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState<Operation>();
-  const active = useRef(false);
-  useEffect(() => {
-    active.current = true;
-    return (): void => {
-      active.current = false;
-    };
-  }, []);
+  const requestIdRef = useRef(0);
+  useEffect(
+    () => (): void => {
+      requestIdRef.current += 1;
+    },
+    [],
+  );
+
+  function isCurrent(id: number): boolean {
+    return requestIdRef.current === id;
+  }
+
+  function beginRequest(operation: Operation): number {
+    const currentId = requestIdRef.current + 1;
+    requestIdRef.current = currentId;
+    setPending(operation);
+    setError(undefined);
+    return currentId;
+  }
 
   async function run<Outcome>(
     operation: Operation,
     action: () => Promise<Outcome>,
     update: (outcome: Outcome) => void,
   ): Promise<void> {
-    setPending(operation);
-    setError(undefined);
+    const currentId = beginRequest(operation);
     try {
       const outcome = await action();
-      if (active.current) {
+      if (isCurrent(currentId)) {
         update(outcome);
       }
     } catch (error_) {
-      if (active.current) {
+      if (isCurrent(currentId)) {
         setError(errorMessage(error_));
       }
     } finally {
-      if (active.current) {
+      if (isCurrent(currentId)) {
         setPending(undefined);
       }
     }
@@ -70,6 +84,8 @@ function useTimelessSearch(
       );
     },
     clear: () => {
+      requestIdRef.current += 1;
+      setPending(undefined);
       setResult(undefined);
       setError(undefined);
     },

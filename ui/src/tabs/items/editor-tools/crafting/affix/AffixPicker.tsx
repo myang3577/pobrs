@@ -6,17 +6,18 @@
 import type {
   AffixQuery,
   AffixSource,
+  AffixType,
   ApplyAffixRequest,
   Game,
   ItemAffixPool,
   ItemCraftState,
 } from "../../../../../backend/types";
 import { affixCraftLockReason, useAffixPool } from "./use-affix-pool";
-import { useMemo, useState } from "react";
 import { AffixFilterBar } from "./AffixFilterBar";
 import { AffixGroupRow } from "./AffixGroupRow";
 import { AffixPoolSummary } from "./AffixPoolSummary";
 import type { JSX } from "react";
+import { useState } from "react";
 
 interface AffixPickerProps {
   readonly game: Game;
@@ -30,6 +31,19 @@ interface AffixPickerProps {
   readonly availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   readonly onApplyAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
   readonly debounceMs?: number | undefined;
+}
+
+function isAffixSlotFull(affixType: AffixType, pool: ItemAffixPool, rarity: string): boolean {
+  if (rarity.toUpperCase() === "NORMAL") {
+    return false;
+  }
+  if (affixType === "prefix") {
+    return pool.prefix_count >= pool.max_prefixes;
+  }
+  if (affixType === "suffix") {
+    return pool.suffix_count >= pool.max_suffixes;
+  }
+  return false;
 }
 
 function buildApplyRequest(
@@ -49,6 +63,36 @@ function useOpenToggle(
 ): readonly [boolean, (open: boolean) => void] {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   return [controlledOpen ?? uncontrolledOpen, onOpenChange ?? setUncontrolledOpen];
+}
+
+function renderAffixGroupList(input: {
+  readonly disabled: boolean;
+  readonly onAdd: (tierId: string, source: AffixSource) => void;
+  readonly pool: ItemAffixPool;
+  readonly rarity: string;
+}): JSX.Element {
+  const { disabled, onAdd, pool, rarity } = input;
+  if (pool.groups.length === 0) {
+    return <p className="muted">No matching affixes.</p>;
+  }
+  const activeGroups = new Set(pool.active_groups);
+  return (
+    <ul className="affix-group-list" aria-label="Available affixes">
+      {pool.groups.map((group) => {
+        const isActive = activeGroups.has(group.group);
+        return (
+          <AffixGroupRow
+            key={`${group.affix_type}:${group.source}:${group.group}`}
+            group={group}
+            isActive={isActive}
+            addDisabled={isActive || isAffixSlotFull(group.affix_type, pool, rarity)}
+            disabled={disabled}
+            onAdd={onAdd}
+          />
+        );
+      })}
+    </ul>
+  );
 }
 
 /** Structured Prefix, Suffix, and Crafting Bench affix pool picker inside `ItemCraftWorkbench`. */
@@ -76,7 +120,6 @@ function AffixPicker({
     game,
     itemId,
   });
-  const activeGroups = useMemo(() => new Set(poolState.pool?.active_groups), [poolState.pool]);
 
   async function handleAdd(tierId: string, source: AffixSource): Promise<void> {
     if (await onApplyAffix(itemId, buildApplyRequest(tierId, source, fractured))) {
@@ -128,24 +171,15 @@ function AffixPicker({
               {poolState.error}
             </p>
           )}
-          {poolState.pool !== undefined && poolState.pool.groups.length === 0 && (
-            <p className="muted">No matching affixes.</p>
-          )}
-          {poolState.pool !== undefined && poolState.pool.groups.length > 0 && (
-            <ul className="affix-group-list" aria-label="Available affixes">
-              {poolState.pool.groups.map((group) => (
-                <AffixGroupRow
-                  key={`${group.affix_type}:${group.source}:${group.group}`}
-                  group={group}
-                  isActive={activeGroups.has(group.group)}
-                  disabled={disabled}
-                  onAdd={(tierId, source) => {
-                    void handleAdd(tierId, source);
-                  }}
-                />
-              ))}
-            </ul>
-          )}
+          {poolState.pool !== undefined &&
+            renderAffixGroupList({
+              disabled,
+              onAdd: (tierId, source) => {
+                void handleAdd(tierId, source);
+              },
+              pool: poolState.pool,
+              rarity: craftState.rarity,
+            })}
         </div>
       )}
     </div>

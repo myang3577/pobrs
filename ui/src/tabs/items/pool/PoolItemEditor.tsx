@@ -30,6 +30,21 @@ interface PoolItemEditorProps extends ItemEditContext {
   readonly onClose: () => void;
 }
 
+function useSyncedRawDraft(raw: string): readonly [string, (next: string) => void] {
+  const [state, setState] = useState({ baseRaw: raw, draft: raw });
+  let { draft } = state;
+  if (state.baseRaw !== raw) {
+    draft = raw;
+    setState({ baseRaw: raw, draft: raw });
+  }
+  return [
+    draft,
+    (next) => {
+      setState({ baseRaw: raw, draft: next });
+    },
+  ];
+}
+
 /** Inline editor for a build item or tree jewel by ID, with crafting and variant controls. */
 function PoolItemEditor({
   buildRevision,
@@ -50,7 +65,7 @@ function PoolItemEditor({
   onSave,
   onClose,
 }: PoolItemEditorProps): JSX.Element {
-  const [draft, setDraft] = useState(item.raw);
+  const [draft, setDraft] = useSyncedRawDraft(item.raw);
   /** Runs one edit at a time. The raw text and the structured controls wait while it runs. */
   const { runExclusive, saving } = useExclusiveEdit();
   const unchanged = draft.trim() === item.raw.trim();

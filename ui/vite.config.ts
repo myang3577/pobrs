@@ -9,22 +9,15 @@ export default defineConfig({
           groups: [
             {
               name: "react-vendor",
+              priority: 20,
               test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/u,
             },
             {
               name: "mock-backend",
-              test: /src[\\/]backend[\\/]mock-build[\\/]/u,
-            },
-            {
-              name: "tree",
-              test: /src[\\/]tree[\\/]/u,
-            },
-            {
-              name: "items",
-              test: /src[\\/]tabs[\\/]items[\\/]/u,
+              priority: 10,
+              test: /src[\\/]backend[\\/]mock-/u,
             },
           ],
-          includeDependenciesRecursively: false,
         },
       },
     },

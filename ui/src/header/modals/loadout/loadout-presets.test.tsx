@@ -28,6 +28,19 @@ function seedPresets(key: string, entries: readonly unknown[]): void {
   localStorage.setItem(key, JSON.stringify(entries));
 }
 
+function renderLoadout(build: BuildView): {
+  readonly rerenderBuild: (next: BuildView) => void;
+} {
+  const onApply = vi.fn<Apply>().mockResolvedValue(true);
+  const onClose = vi.fn<() => void>();
+  const view = render(<LoadoutModal build={build} onApply={onApply} onClose={onClose} />);
+  return {
+    rerenderBuild: (next) => {
+      view.rerender(<LoadoutModal build={next} onApply={onApply} onClose={onClose} />);
+    },
+  };
+}
+
 afterEach(() => {
   localStorage.clear();
 });
@@ -47,11 +60,7 @@ describe("loadout preset legacy migration", () => {
       { config_set: 1, item_set: 2, name: "LegacyUntitled", skill_set: 1, tree_spec: 1 },
     ]);
 
-    const onApply = vi.fn<Apply>().mockResolvedValue(true);
-    const onClose = vi.fn<() => void>();
-    const { rerender } = render(
-      <LoadoutModal build={withBuildName(base, "Mapping")} onApply={onApply} onClose={onClose} />,
-    );
+    const { rerenderBuild } = renderLoadout(withBuildName(base, "Mapping"));
     expect({
       legacyRemoved: localStorage.getItem(legacyNamedKey),
       migratedStored: parseStored(newNamedKey),
@@ -63,11 +72,9 @@ describe("loadout preset legacy migration", () => {
     });
 
     // Legacy Untitled stays isolated from both saved "Untitled" and unsaved builds.
-    rerender(
-      <LoadoutModal build={withBuildName(base, "Untitled")} onApply={onApply} onClose={onClose} />,
-    );
+    rerenderBuild(withBuildName(base, "Untitled"));
     const shownOnSavedUntitled = screen.queryByText("LegacyUntitled") !== null;
-    rerender(<LoadoutModal build={base} onApply={onApply} onClose={onClose} />);
+    rerenderBuild(base);
     expect({
       legacyUntitledKept: localStorage.getItem(legacyUntitledKey) !== null,
       shownOnSavedUntitled,
@@ -97,5 +104,37 @@ describe("loadout preset legacy migration", () => {
       />,
     );
     expect(screen.queryByText("Old")).toBeNull();
+  });
+
+  it("skips legacy migration for build names that overlap the current namespace", async () => {
+    const base = await evaluatedBuild(POE1_XML);
+    const unsavedKey = "pobrs.loadoutPresets.poe1.unsaved";
+    const savedMappingKey = "pobrs.loadoutPresets.poe1.saved.Mapping";
+    const unsavedPresets = [
+      { config_set: 1, item_set: 1, name: "UnsavedPreset", skill_set: 1, tree_spec: 1 },
+    ];
+    const mappingPresets = [
+      { config_set: 2, item_set: 1, name: "MappingPreset", skill_set: 1, tree_spec: 1 },
+    ];
+    seedPresets(unsavedKey, unsavedPresets);
+    seedPresets(savedMappingKey, mappingPresets);
+
+    const { rerenderBuild } = renderLoadout(withBuildName(base, "unsaved"));
+    expect({
+      stolenUnsaved: screen.queryByText("UnsavedPreset") !== null,
+      unsavedKeyPreserved: parseStored(unsavedKey),
+    }).toStrictEqual({
+      stolenUnsaved: false,
+      unsavedKeyPreserved: unsavedPresets,
+    });
+
+    rerenderBuild(withBuildName(base, "saved.Mapping"));
+    expect({
+      savedMappingPreserved: parseStored(savedMappingKey),
+      stolenMapping: screen.queryByText("MappingPreset") !== null,
+    }).toStrictEqual({
+      savedMappingPreserved: mappingPresets,
+      stolenMapping: false,
+    });
   });
 });

@@ -177,7 +177,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
         />
         {view.selected !== undefined && (
           <ItemEditor
-            key={`${view.selected.slot}:${view.selected.raw}`}
+            key={`${view.selected.slot}:${view.selected.id}`}
             buildRevision={buildRevision}
             game={view.activeGame}
             loaded={loaded}

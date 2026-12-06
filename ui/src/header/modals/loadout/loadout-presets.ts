@@ -24,21 +24,29 @@ const LOADOUT_KEYS: readonly LoadoutKey[] = ["tree_spec", "item_set", "skill_set
 const MIN_SET_ID = 1;
 const STORAGE_PREFIX = "pobrs.loadoutPresets";
 const LEGACY_UNNAMED_KEY = "Untitled";
+const UNSAVED_SEGMENT = "unsaved";
+const SAVED_PREFIX = "saved.";
 
 /** Storage key of the presets of a build, separating saved names from unsaved builds. */
 function presetStorageKey(build: BuildView): string {
   if (build.active_build_name === null) {
-    return `${STORAGE_PREFIX}.${build.game}.unsaved`;
+    return `${STORAGE_PREFIX}.${build.game}.${UNSAVED_SEGMENT}`;
   }
-  return `${STORAGE_PREFIX}.${build.game}.saved.${build.active_build_name}`;
+  return `${STORAGE_PREFIX}.${build.game}.${SAVED_PREFIX}${build.active_build_name}`;
 }
 
 /** Legacy storage key for a named saved build before saved and unsaved namespaces split. */
 function legacyPresetStorageKey(build: BuildView): string | null {
-  if (build.active_build_name === null || build.active_build_name === LEGACY_UNNAMED_KEY) {
+  const name = build.active_build_name;
+  if (
+    name === null ||
+    name === LEGACY_UNNAMED_KEY ||
+    name === UNSAVED_SEGMENT ||
+    name.startsWith(SAVED_PREFIX)
+  ) {
     return null;
   }
-  return `${STORAGE_PREFIX}.${build.game}.${build.active_build_name}`;
+  return `${STORAGE_PREFIX}.${build.game}.${name}`;
 }
 
 function activeSets(build: BuildView): LoadoutSets {

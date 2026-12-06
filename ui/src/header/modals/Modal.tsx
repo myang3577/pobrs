@@ -23,9 +23,41 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 
+function isFirstDirectSummary(details: HTMLElement, child: HTMLElement): boolean {
+  if (child.tagName !== "SUMMARY") {
+    return false;
+  }
+  for (const node of details.children) {
+    if (node.tagName === "SUMMARY") {
+      return node === child;
+    }
+  }
+  return false;
+}
+
+function isInsideClosedDetails(element: HTMLElement): boolean {
+  let child: HTMLElement = element;
+  let ancestor = element.parentElement;
+  while (ancestor !== null) {
+    if (
+      ancestor.tagName === "DETAILS" &&
+      !ancestor.hasAttribute("open") &&
+      !isFirstDirectSummary(ancestor, child)
+    ) {
+      return true;
+    }
+    child = ancestor;
+    ancestor = ancestor.parentElement;
+  }
+  return false;
+}
+
 function focusablesIn(container: HTMLElement): readonly HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
-    (element) => element.tabIndex >= 0 && element.closest("[hidden]") === null,
+    (element) =>
+      element.tabIndex >= 0 &&
+      element.closest("[hidden]") === null &&
+      !isInsideClosedDetails(element),
   );
 }
 

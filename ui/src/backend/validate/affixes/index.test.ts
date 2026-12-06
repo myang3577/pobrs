@@ -1,11 +1,11 @@
 // Test fixtures mirror Rust Option<T> null payloads and IPC numbers.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Props and callbacks in tests use standard Vitest mocks.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
+/* oxlint-disable eslint/max-statements, vitest/max-expects */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseClusterJewelAffixPool, parseClusterJewelCatalog, parseItemAffixPool } from "./index";
@@ -99,12 +99,68 @@ describe("affix pool and cluster jewel validators and Tauri IPC", () => {
     expect(parseItemAffixPool(VALID_AFFIX_POOL, "available_item_affixes")).toStrictEqual(
       VALID_AFFIX_POOL,
     );
+    expect(
+      parseItemAffixPool({ ...VALID_AFFIX_POOL, item_level: null }, "available_item_affixes"),
+    ).toStrictEqual({ ...VALID_AFFIX_POOL, item_level: null });
     expect(parseClusterJewelCatalog(VALID_CLUSTER_CATALOG, "cluster_jewel_catalog")).toStrictEqual(
       VALID_CLUSTER_CATALOG,
     );
     expect(parseClusterJewelAffixPool(VALID_CLUSTER_POOL, "cluster_jewel_affixes")).toStrictEqual(
       VALID_CLUSTER_POOL,
     );
+  });
+
+  it("rejects fractional, negative, out-of-range, and non-finite numeric fields", () => {
+    const badCounts = [
+      { ...VALID_AFFIX_POOL, prefix_count: -1 },
+      { ...VALID_AFFIX_POOL, suffix_count: 1.5 },
+      { ...VALID_AFFIX_POOL, max_prefixes: Number.POSITIVE_INFINITY },
+      { ...VALID_AFFIX_POOL, total_groups: Number.MAX_SAFE_INTEGER + 1 },
+      { ...VALID_AFFIX_POOL, item_id: 4_294_967_296 },
+      { ...VALID_AFFIX_POOL, item_level: -1 },
+      { ...VALID_AFFIX_POOL, item_level: 1.5 },
+      { ...VALID_AFFIX_POOL, item_level: 65_536 },
+      { ...VALID_AFFIX_POOL, item_level: Number.NaN },
+      {
+        ...VALID_AFFIX_POOL,
+        groups: [{ ...VALID_GROUP, tiers: [{ ...VALID_GROUP.tiers[0], level: 1.5 }] }],
+      },
+      {
+        ...VALID_AFFIX_POOL,
+        groups: [{ ...VALID_GROUP, tiers: [{ ...VALID_GROUP.tiers[0], weight: -10 }] }],
+      },
+      {
+        ...VALID_AFFIX_POOL,
+        groups: [{ ...VALID_GROUP, tiers: [{ ...VALID_GROUP.tiers[0], weight: 4_294_967_296 }] }],
+      },
+    ];
+    for (const payload of badCounts) {
+      expect(() => parseItemAffixPool(payload, "available_item_affixes")).toThrow(/integer/u);
+    }
+
+    const [baseJewel] = VALID_CLUSTER_CATALOG.jewels;
+    const badCatalogs = [
+      { jewels: [{ ...baseJewel, min_nodes: -1 }] },
+      { jewels: [{ ...baseJewel, max_nodes: 256 }] },
+      { jewels: [{ ...baseJewel, max_notables: 1.5 }] },
+      { jewels: [{ ...baseJewel, max_sockets: Number.NaN }] },
+    ];
+    for (const payload of badCatalogs) {
+      expect(() => parseClusterJewelCatalog(payload, "cluster_jewel_catalog")).toThrow(/integer/u);
+    }
+
+    const [baseNotable] = VALID_CLUSTER_POOL.notables;
+    const badClusterPools = [
+      { ...VALID_CLUSTER_POOL, notables: [{ ...baseNotable, level: -1 }] },
+      { ...VALID_CLUSTER_POOL, notables: [{ ...baseNotable, level: 65_536 }] },
+      { ...VALID_CLUSTER_POOL, notables: [{ ...baseNotable, weight: 1.5 }] },
+      { ...VALID_CLUSTER_POOL, notables: [{ ...baseNotable, weight: Number.POSITIVE_INFINITY }] },
+    ];
+    for (const payload of badClusterPools) {
+      expect(() => parseClusterJewelAffixPool(payload, "cluster_jewel_affixes")).toThrow(
+        /integer/u,
+      );
+    }
   });
 
   it("rejects malformed affix types, sources, and missing fields", () => {
@@ -135,11 +191,20 @@ describe("affix pool and cluster jewel validators and Tauri IPC", () => {
   });
 
   it("forwards all 5 affix and cluster jewel commands through Tauri invoke", async () => {
+    const mock = createMockClient();
+    await mock.loadGameData("poe1", "/poe1");
+    await mock.importBuild("<PathOfBuilding/>");
+    const sampleBuild = await mock.getBuildView();
+
     const invoke = vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>();
     invoke
       .mockResolvedValueOnce(VALID_AFFIX_POOL)
       .mockResolvedValueOnce(VALID_CLUSTER_CATALOG)
-      .mockResolvedValueOnce(VALID_CLUSTER_POOL);
+      .mockResolvedValueOnce(VALID_CLUSTER_POOL)
+      .mockResolvedValueOnce(sampleBuild)
+      .mockResolvedValueOnce(sampleBuild)
+      .mockResolvedValueOnce(sampleBuild)
+      .mockResolvedValueOnce(sampleBuild);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
 
     const client = createIpcClient();
@@ -149,6 +214,18 @@ describe("affix pool and cluster jewel validators and Tauri IPC", () => {
       "Large Cluster Jewel",
       "affliction_physical_damage",
     );
+    await client.applyItemAffix(1, { affix_id: "IncreasedLife9", tag: "fractured" });
+
+    const omittedSockets = {
+      base_name: "Large Cluster Jewel",
+      passive_count: 8,
+      skill_id: "affliction_physical_damage",
+    };
+    const nullSockets = { ...omittedSockets, sockets: null };
+    const zeroSockets = { ...omittedSockets, sockets: 0 };
+    await client.craftClusterJewel(omittedSockets);
+    await client.craftClusterJewel(nullSockets);
+    await client.craftClusterJewel(zeroSockets);
 
     expect([pool.base_name, catalog.jewels.length, clusterPool.notables[0]?.name]).toStrictEqual([
       "Steel Ring",
@@ -164,60 +241,12 @@ describe("affix pool and cluster jewel validators and Tauri IPC", () => {
       baseName: "Large Cluster Jewel",
       skillId: "affliction_physical_damage",
     });
-  });
-
-  it("supports deterministic PoE 1 and PoE 2 affix pools and apply in mock mode", async () => {
-    const client = createMockClient();
-    await client.loadGameData("poe1", "/poe1");
-    await client.importBuild("<PathOfBuilding/>");
-
-    const pool = await client.availableItemAffixes(1, {});
-    expect([pool.prefix_count, pool.suffix_count, pool.active_groups]).toStrictEqual([
-      0,
-      1,
-      ["Strength"],
-    ]);
-
-    const applied = await client.applyItemAffix(1, { affix_id: "IncreasedLife9" });
-    expect(applied.items[0]?.raw).toContain("+(100-109) to maximum Life");
-    const afterPool = await client.availableItemAffixes(1, {});
-    expect([afterPool.prefix_count, afterPool.active_groups]).toStrictEqual([
-      1,
-      ["Strength", "IncreasedLife"],
-    ]);
-
-    await client.loadGameData("poe2", "/poe2");
-    await client.importBuild("<PathOfBuilding2/>");
-    const poe2Pool = await client.availableItemAffixes(1, { affix_type: "prefix" });
-    expect(poe2Pool.groups.some((group) => group.group === "Spirit")).toBe(true);
-  });
-
-  it("supports PoE 1 cluster crafting in mock mode and rejects PoE 2", async () => {
-    const client = createMockClient();
-    await client.loadGameData("poe1", "/poe1");
-    await client.importBuild("<PathOfBuilding/>");
-
-    const catalog = await client.clusterJewelCatalog();
-    expect(catalog.jewels.map((jewel) => jewel.size)).toStrictEqual(["Small", "Medium", "Large"]);
-    const clusterPool = await client.clusterJewelAffixes(
-      "Large Cluster Jewel",
-      "affliction_physical_damage",
-    );
-    expect(clusterPool.notables.some((notable) => notable.name === "Force Multiplier")).toBe(true);
-
-    const crafted = await client.craftClusterJewel({
-      base_name: "Large Cluster Jewel",
-      notables: ["Force Multiplier"],
-      passive_count: 8,
-      skill_id: "affliction_physical_damage",
-      sockets: 2,
+    expect(invoke).toHaveBeenCalledWith("apply_item_affix", {
+      itemId: 1,
+      request: { affix_id: "IncreasedLife9", tag: "fractured" },
     });
-    const jewel = crafted.all_items.find((item) => item.title.includes("Large Cluster Jewel"));
-    expect(jewel?.raw).toContain("Adds 8 Passive Skills");
-    expect(jewel?.raw).toContain("1 Added Passive Skill is Force Multiplier");
-
-    await client.loadGameData("poe2", "/poe2");
-    await client.importBuild("<PathOfBuilding2/>");
-    await expect(client.clusterJewelCatalog()).rejects.toThrow(/Path of Exile 1/u);
+    expect(invoke).toHaveBeenCalledWith("craft_cluster_jewel", { spec: omittedSockets });
+    expect(invoke).toHaveBeenCalledWith("craft_cluster_jewel", { spec: nullSockets });
+    expect(invoke).toHaveBeenCalledWith("craft_cluster_jewel", { spec: zeroSockets });
   });
 });

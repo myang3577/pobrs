@@ -1,5 +1,4 @@
 // Inline handlers are idiomatic React.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props carry readonly socket lists and async callbacks.
 
@@ -12,7 +11,6 @@ import type {
 } from "../../../backend/types";
 import { ClusterJewelModal } from "./ClusterJewelModal";
 import type { JSX } from "react";
-import { useState } from "react";
 
 interface ClusterCrafterHandlers {
   readonly clusterJewelAffixes: (
@@ -25,47 +23,33 @@ interface ClusterCrafterHandlers {
 
 interface ClusterJewelLauncherProps {
   readonly clusterCrafter?: ClusterCrafterHandlers | undefined;
-  readonly disabled: boolean;
   readonly game: Game;
   readonly jewelSockets: readonly TreeJewelSocketView[];
   readonly loaded: boolean;
+  readonly open: boolean;
+  readonly onClose: () => void;
 }
 
-/** Button and modal launcher for the `PoE` 1 Cluster Jewel Crafter. */
+/** Modal host for the `PoE` 1 Cluster Jewel Crafter, rendered outside sibling forms. */
 function ClusterJewelLauncher({
   clusterCrafter,
-  disabled,
   game,
   jewelSockets,
   loaded,
+  open,
+  onClose,
 }: ClusterJewelLauncherProps): JSX.Element | undefined {
-  const [open, setOpen] = useState(false);
-  if (game !== "poe1" || !loaded || clusterCrafter === undefined) {
+  if (!open || game !== "poe1" || !loaded || clusterCrafter === undefined) {
     return undefined;
   }
   return (
-    <>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        Craft Cluster Jewel
-      </button>
-      {open && (
-        <ClusterJewelModal
-          clusterJewelCatalog={clusterCrafter.clusterJewelCatalog}
-          clusterJewelAffixes={clusterCrafter.clusterJewelAffixes}
-          jewelSockets={jewelSockets}
-          onCraft={clusterCrafter.handleCraftClusterJewel}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
+    <ClusterJewelModal
+      clusterJewelCatalog={clusterCrafter.clusterJewelCatalog}
+      clusterJewelAffixes={clusterCrafter.clusterJewelAffixes}
+      jewelSockets={jewelSockets}
+      onCraft={clusterCrafter.handleCraftClusterJewel}
+      onClose={onClose}
+    />
   );
 }
 
