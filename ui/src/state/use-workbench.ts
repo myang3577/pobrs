@@ -1,22 +1,21 @@
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
+  AllocMode,
   AppStatus,
   BuildImportSummary,
   BuildView,
   Game,
   IpcClient,
   PickRequest,
+  PowerStat,
   TreeGraphView,
 } from "../backend/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Banners } from "./use-banners";
 import type { BuildEdits } from "./use-build-edits";
 import { GAME_LABELS } from "../game-labels";
-import type { MutationQueue } from "./mutation-queue";
 import type { SavedBuilds } from "./use-saved-builds";
 import { createMutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
@@ -27,7 +26,13 @@ import { useSnapshot } from "./use-snapshot";
 
 type WorkbenchQueries = Pick<
   IpcClient,
-  "getStatBreakdown" | "listBaseItems" | "listGems" | "listRunes" | "listUniques" | "pickPath"
+  | "computeNodePower"
+  | "getStatBreakdown"
+  | "listBaseItems"
+  | "listGems"
+  | "listRunes"
+  | "listUniques"
+  | "pickPath"
 >;
 
 interface Workbench extends WorkbenchQueries {
@@ -128,6 +133,8 @@ function importOutcome(summary: BuildImportSummary): {
 
 function createQueries(client: IpcClient): WorkbenchQueries {
   return {
+    computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
+      client.computeNodePower(stat, weaponSet),
     getStatBreakdown: async (stat: string) => client.getStatBreakdown(stat),
     listBaseItems: async (target: Game) => client.listBaseItems(target),
     listGems: async (target: Game) => client.listGems(target),
@@ -144,10 +151,9 @@ type WorkbenchActions = Omit<
 
 function useActions(
   client: IpcClient,
-  queue: MutationQueue,
   banners: Pick<Banners, "run" | "runOrThrow">,
 ): WorkbenchActions {
-  const { run, runOrThrow } = banners;
+  const { run } = banners;
   const handleSwitchGame = useCallback(
     async (game: Game) => {
       await run(async () => {
@@ -202,7 +208,7 @@ function useActions(
     [client, run],
   );
   const queries = useMemo(() => createQueries(client), [client]);
-  const savedBuilds = useSavedBuilds(client, queue, runOrThrow);
+  const savedBuilds = useSavedBuilds(client, banners);
   return {
     ...queries,
     handleExportFile,
@@ -227,7 +233,7 @@ function useWorkbench(client: IpcClient): Workbench {
     { client, game, loaded, revision: treeRevision, treeVersion: build?.tree_version ?? undefined },
     setError,
   );
-  const actions = useActions(client, queue, banners);
+  const actions = useActions(client, banners);
   const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
   return {
     ...actions,

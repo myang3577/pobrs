@@ -1,8 +1,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocMode, BuildView, IpcClient, PickRequest } from "./types";
-import { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalPath } from "./validators";
+import type { AllocMode, BuildView, IpcClient, PickRequest, PowerStat } from "./types";
+import {
+  parseItemDiffPreview,
+  parseNodeDiffPreview,
+  parseNodePowerResult,
+  parseOptionalPath,
+} from "./validators";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -11,13 +16,22 @@ type EditCommand = (command: string, args: Record<string, unknown>) => Promise<B
 
 type PassiveCommands = Pick<
   IpcClient,
-  "allocatePassiveNodes" | "previewNodeToggle" | "previewNodesAllocation" | "togglePassiveNode"
+  | "allocatePassiveNodes"
+  | "computeNodePower"
+  | "previewNodeToggle"
+  | "previewNodesAllocation"
+  | "togglePassiveNode"
 >;
 
 function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveCommands {
   return {
     allocatePassiveNodes: async (nodeIds: readonly number[], weaponSet: AllocMode) =>
       edit("allocate_passive_nodes", { nodeIds, weaponSet }),
+    computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
+      parseNodePowerResult(
+        await invoke("compute_node_power", { stat, weaponSet }),
+        "compute_node_power",
+      ),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
         await invoke("preview_node_toggle", { nodeId, weaponSet }),

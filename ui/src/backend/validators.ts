@@ -293,3 +293,4 @@ export {
   parseNodeDiffPreview,
   parseOptionalTreeGraphView,
 } from "./validate/tree";
+export { parseNodePowerResult } from "./validate/node-power";

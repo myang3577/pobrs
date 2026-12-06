@@ -26,7 +26,8 @@ async function expectChecked(label: string, checked: boolean): Promise<void> {
 }
 
 function lifeText(): string | null | undefined {
-  return screen.getByText("Life").parentElement?.textContent;
+  // The tree Power selector also has a Life option.
+  return screen.getByText("Life", { ignore: "option" }).parentElement?.textContent;
 }
 
 describe("interactive editing", () => {

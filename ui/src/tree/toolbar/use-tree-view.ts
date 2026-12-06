@@ -25,6 +25,24 @@ interface TreeView {
   readonly handleFitAllocated: () => void;
   /** Pans so that the point is at the center of the canvas. The zoom stays. */
   readonly handleCenterOn: (target: Point) => void;
+  /** Moves the tree by a distance in canvas pixels. The zoom stays. */
+  readonly handlePan: (dx: number, dy: number) => void;
+}
+
+/** Moves the custom view, or the fit when there is none, by a distance in canvas pixels. */
+function usePan(
+  fit: ViewTransform,
+  setCustom: Dispatch<SetStateAction<ViewTransform | undefined>>,
+): (dx: number, dy: number) => void {
+  return useCallback(
+    (dx: number, dy: number) => {
+      setCustom((prev) => {
+        const base = prev ?? fit;
+        return { ...base, offsetX: base.offsetX + dx, offsetY: base.offsetY + dy };
+      });
+    },
+    [fit, setCustom],
+  );
 }
 
 /** The view of the tree canvas, with the zoom buttons about the canvas center. */
@@ -66,6 +84,7 @@ function useTreeView(
     fit,
     handleCenterOn,
     handleFitAllocated,
+    handlePan: usePan(fit, setCustom),
     handleReset,
     handleZoomIn,
     handleZoomOut,
@@ -75,3 +94,4 @@ function useTreeView(
 }
 
 export { useTreeView };
+export { TREE_KEY_HELP, handleTreeKey } from "./tree-keys";

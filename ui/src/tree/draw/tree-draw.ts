@@ -23,6 +23,7 @@ import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./as
 import { drawJewelRings, jewelRings } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { WeaponSetNodes } from "./weapon-sets";
+import { drawPowerRings } from "./node-power";
 import { drawRefundNodes } from "./refund";
 import { isEdgeVisible } from "./edge-cull";
 
@@ -69,6 +70,8 @@ interface DrawState {
   readonly pathStart: number | undefined;
   /** Allocated nodes that will be refunded if the hovered node is unallocated. */
   readonly refund?: ReadonlySet<number> | undefined;
+  /** The power heatmap ring color of each candidate node. */
+  readonly power?: ReadonlyMap<number, string> | undefined;
   /** The nodes of weapon set 1 and 2. Their allocated edges and nodes draw in set colors. */
   readonly weaponSets?: WeaponSetNodes | undefined;
   readonly view: ViewTransform;
@@ -289,6 +292,7 @@ function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
   }
+  drawPowerRings(ctx, state);
   drawRefundNodes(ctx, state);
   drawMatches(ctx, state);
 }

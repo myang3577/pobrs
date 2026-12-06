@@ -34,6 +34,10 @@ impl History {
         self.clean = Some(doc.clone());
     }
 
+    pub(super) fn clear_clean(&mut self) {
+        self.clean = None;
+    }
+
     pub(super) fn is_clean(&self, doc: &BuildDocument) -> bool {
         self.clean.as_ref() == Some(doc)
     }

@@ -140,9 +140,15 @@ function savedBuild(history: MockHistory, name: string): BuildView {
   return build;
 }
 
+/** Deletes a saved build. The active build loses a deleted saved name and becomes unsaved. */
 function deleteSavedBuild(history: MockHistory, name: string): readonly string[] {
   savedBuild(history, name);
-  history.saved.delete(validSavedName(name));
+  const trimmed = validSavedName(name);
+  history.saved.delete(trimmed);
+  if (history.activeName === trimmed) {
+    history.activeName = null;
+    history.cleanKey = "";
+  }
   return savedNames(history);
 }
 

@@ -143,9 +143,14 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
 ///
 /// Returns an error if Tauri fails to initialize or run the application window.
 pub fn run() -> Result<(), tauri::Error> {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(close_guard::CloseGuard::default())
         .on_window_event(close_guard::handle_window_event)
+        .on_menu_event(|app, event| close_guard::handle_menu_event(app, &event));
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(close_guard::guarded_menu);
+    builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
@@ -171,6 +176,7 @@ pub fn run() -> Result<(), tauri::Error> {
             edit::passive::set_mastery_effect,
             edit::jewels::set_tree_jewel,
             edit::passive::preview_nodes_allocation,
+            edit::passive::compute_node_power,
             edit::new_build,
             edit::set_build_header,
             edit::set_character_choices,
@@ -222,7 +228,9 @@ pub fn run() -> Result<(), tauri::Error> {
             build_files::import_build_file,
             build_files::export_build_file
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(|app, event| close_guard::handle_run_event(app, &event));
+    Ok(())
 }
 
 #[cfg(test)]

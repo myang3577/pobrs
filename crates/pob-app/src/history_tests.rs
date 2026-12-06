@@ -508,3 +508,32 @@ fn tracks_dirty_state_and_active_build_name_across_edits_saves_and_resets() -> T
     assert_eq!(state.active_build_name(), None);
     Ok(())
 }
+
+#[test]
+fn saved_snapshot_keeps_later_edits_dirty() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    let snapshot = state.active_build().cloned().ok_or("missing build")?;
+    state.toggle_passive_node(2, 0)?;
+
+    state.mark_saved_snapshot("snap", &snapshot);
+    assert!(state.is_dirty(), "an edit after the snapshot stays unsaved");
+    assert_eq!(state.active_build_name(), Some("snap"));
+    state.undo()?;
+    assert!(!state.is_dirty());
+    Ok(())
+}
+
+#[test]
+fn forgetting_the_active_saved_name_makes_the_build_unsaved() -> TestResult {
+    let mut state = state_with(BUILD)?;
+    state.mark_saved("alpha");
+
+    state.forget_saved_name("other");
+    assert_eq!(state.active_build_name(), Some("alpha"));
+    assert!(!state.is_dirty());
+
+    state.forget_saved_name("alpha");
+    assert_eq!(state.active_build_name(), None);
+    assert!(state.is_dirty());
+    Ok(())
+}
