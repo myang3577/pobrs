@@ -2,8 +2,10 @@
 
 use serde_json::{Value, json};
 
-use crate::calc::fixtures::{START_NODE, assert_close, run_with_mods, set_skill_data};
-use crate::{Gear, Spec, TestResult, data, item};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, assert_close, run_with_mods, set_skill_data,
+};
+use crate::{Gear, Node, Spec, TestResult, data, item};
 
 const GROUP: &str = "<Skill enabled=\"true\" includeInFullDPS=\"true\" mainActiveSkill=\"1\" \
      slot=\"Weapon 1\"><Gem nameSpec=\"TestStrike\" level=\"1\" quality=\"0\" enabled=\"true\" \
@@ -86,5 +88,118 @@ fn mirage_archers_add_single_stack_poison_dps() -> TestResult {
         out.stat("CombinedDPS") - plain.stat("CombinedDPS"),
         out.stat("TotalDPS") * 0.5 + mirage_poison,
     );
+    assert!(!out.stats.contains_key("MirageBurningGroundDPS"));
+    Ok(())
+}
+
+fn mirage_gem_bonus_bundle()
+-> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    set_skill_data(
+        &mut bundle,
+        "TestStrike",
+        "triggeredByMirageArcher",
+        &json!(true),
+    )?;
+    let strike = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "TestStrike")
+        .ok_or("missing TestStrike")?;
+    strike.levels = serde_json::from_value(json!([
+        {"level": 1, "level_requirement": 1, "base_multiplier": 1.0, "cost": {}, "reservation": {}},
+        {"level": 2, "level_requirement": 2, "base_multiplier": 2.0, "cost": {}, "reservation": {}},
+        {"level": 3, "level_requirement": 3, "base_multiplier": 3.0, "cost": {}, "reservation": {}}
+    ]))?;
+    strike.quality_stats = serde_json::from_value(json!([
+        {"stat": "mirage_test_qual_dmg", "per_quality": 1.0}
+    ]))?;
+    strike.stat_sets[0].stat_map.insert(
+        "mirage_test_qual_dmg".to_owned(),
+        serde_json::from_value(json!({
+            "mods": [{"name": "Damage", "mod_type": "INC", "value": null,
+                      "flags": 0, "keyword_flags": 0, "tags": []}],
+            "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+        }))?,
+    );
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            mod_val: json!({"key": "level", "keyword": "grants_active_skill", "value": 1.0}),
+            ..SkillSpec::support(
+                "SupportMirageGemBonus",
+                &["Attack"],
+                "sup_lvl",
+                [1.0, 1.0],
+                "SupportedGemProperty",
+                "LIST",
+            )
+        },
+    )?;
+    let sup = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "SupportMirageGemBonus")
+        .ok_or("missing support")?;
+    sup.base_mods.push(serde_json::from_value(json!({
+        "name": "SupportedGemProperty", "mod_type": "LIST", "flags": 0, "keyword_flags": 0,
+        "tags": [], "value": {"key": "quality", "keyword": "grants_active_skill", "value": 10.0}
+    }))?);
+    Ok(bundle)
+}
+
+#[test]
+fn mirage_copy_drops_item_gem_bonuses_and_keeps_support_gem_bonuses() -> TestResult {
+    let bundle = mirage_gem_bonus_bundle()?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &[
+                "Quality: 0",
+                "Adds 90 to 80 Physical Damage",
+                "+1 to Level of Socketed Gems",
+                "+10% to Quality of Socketed Gems",
+            ],
+        ),
+    }];
+    let group = "<Skill enabled=\"true\" includeInFullDPS=\"true\" mainActiveSkill=\"1\" \
+         slot=\"Weapon 1\"><Gem nameSpec=\"TestStrike\" level=\"1\" quality=\"0\" \
+         enabled=\"true\" count=\"1\"/><Gem nameSpec=\"SupportMirageGemBonus\" \
+         skillId=\"SupportMirageGemBonus\" level=\"1\" quality=\"0\" enabled=\"true\" \
+         count=\"1\"/></Skill>";
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "RT",
+            "keystone",
+            &["Hits can't be Evaded", "Never deal Critical Strikes"],
+        ),
+    ];
+    let mods = [
+        ("MirageArcherLessDamage", "BASE", json!(0.0)),
+        ("MirageArcherLessAttackSpeed", "BASE", json!(0.0)),
+        ("MirageArcherMaxCount", "BASE", json!(1.0)),
+    ];
+    let out = run_with_mods(
+        bundle,
+        &mods,
+        &Spec {
+            gear: &gear,
+            nodes: &[2],
+            groups: group,
+            config: &[r#"<Input name="enemyArmour" number="0"/>"#],
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    // Main skill gets level 3 (1 + 1 item + 1 support) and quality 20 (10 item + 10 support).
+    assert_eq!(out.stat("GemLevel"), 3.0);
+    assert_eq!(out.stat("GemQuality"), 20.0);
+    // Mirage copy drops item bonuses -> level 2 (2.0 mult) and quality 10 (+10% inc).
+    // Marauder base Str 32 adds +6% melee phys inc -> main: 3.0 * 1.26, mirage: 2.0 * 1.16.
+    let expected_ratio = (2.0 * 1.16) / (3.0 * 1.26);
+    assert_close(out.stat("MirageDPS") / out.stat("TotalDPS"), expected_ratio);
     Ok(())
 }

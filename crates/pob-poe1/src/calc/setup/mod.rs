@@ -47,7 +47,7 @@ pub(super) use full_dps_store::FullDpsPlayerStore;
 
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
-    pub(super) db: ModDB<'static>,
+    pub(super) db: ModDB<'a>,
     /// Setup-cached player modifiers (`CalcSetup.lua:602-699`), kept with empty state so the Full
     /// DPS pass can layer runtime modifiers on top of it as a separate `MORE` rounding boundary.
     pub(super) cached_db: ModDB<'static>,

@@ -122,6 +122,8 @@ fn manaforged_output(main: &str, trigger_cooldown: f64) -> CalcResult {
         ("SourceShot", &[][..], 10.0, 0.0),
         ("TotemShot", &["SummonsTotem"][..], 10.0, 200.0),
         ("TriggeredShot", &[][..], 10.0, 200.0),
+        ("InbuiltTriggeredShot", &["InbuiltTrigger"][..], 10.0, 200.0),
+        ("UniqueTriggeredShot", &[][..], 10.0, 200.0),
     ] {
         add_bow_attack(&mut value, id, types, cost, speed);
     }
@@ -142,6 +144,12 @@ fn manaforged_output(main: &str, trigger_cooldown: f64) -> CalcResult {
         &json!(1.0),
     )?;
     set_skill_data(&mut bundle, "TriggeredShot", "triggered", &json!(true))?;
+    set_skill_data(
+        &mut bundle,
+        "UniqueTriggeredShot",
+        "triggeredByUnique",
+        &json!(true),
+    )?;
     add_trigger_support(
         &mut bundle,
         "SupportForgedTrigger",
@@ -154,6 +162,8 @@ fn manaforged_output(main: &str, trigger_cooldown: f64) -> CalcResult {
         group("", &["SourceShot"]),
         group("", &["TotemShot"]),
         group("", &["TriggeredShot"]),
+        group("", &["InbuiltTriggeredShot"]),
+        group("", &["UniqueTriggeredShot"]),
     ]
     .concat();
     let gear = [Gear {

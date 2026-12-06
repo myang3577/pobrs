@@ -43,6 +43,7 @@ mod calc {
         mod damage;
         mod life_cost;
         mod mines;
+        mod minions;
         mod mirage;
         mod pipeline;
         mod recent_conditions;

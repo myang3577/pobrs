@@ -86,7 +86,9 @@ pub(in super::super) fn apply(
     let count = mirage.count;
     let mut mirage_dps = mirage.total_dps * count;
     let mut combined_add = mirage.total_dps * count;
-    out.set("MirageBurningGroundDPS", mirage.burning_ground_dps);
+    if mirage.burning_ground_dps > 0.0 {
+        out.set("MirageBurningGroundDPS", mirage.burning_ground_dps);
+    }
 
     if mirage.summary.ignite_dps > summary.ignite_dps {
         mirage_dps += mirage.summary.ignite_dps;

@@ -249,3 +249,96 @@ fn flameblast_saved_stage_count_clamps_and_defaults_to_max() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn disable_skill_and_enable_skill_gate_main_skill_full_dps_and_minion_full_dps() -> TestResult {
+    let (mut bundle, mut consts) = keyword_test_bundle_and_constants()?;
+    // Add two travel spells and a summoning spell with a friendly minion.
+    for id in ["Dash", "FlameDash"] {
+        let mut skill = make_spell_skill(id, "Fire");
+        skill["skill_types"] = json!(["Spell", "Damage", "Fire", "Travel"]);
+        bundle
+            .gems
+            .push(serde_json::from_value(make_gem_def(id, false))?);
+        bundle.skills.push(serde_json::from_value(skill)?);
+    }
+    let mut summon_skill = make_spell_skill("SummonGate", "Fire");
+    summon_skill["skill_types"] = json!(["Spell", "Minion", "CreatesMinion"]);
+    summon_skill["minion_list"] = json!(["GateMinion"]);
+    summon_skill["stat_sets"] = json!([{"stat_keys": [], "constant_stats": [], "levels": []}]);
+    bundle
+        .gems
+        .push(serde_json::from_value(make_gem_def("SummonGate", false))?);
+    bundle.skills.push(serde_json::from_value(summon_skill)?);
+    let mut val = serde_json::to_value(&bundle)?;
+    val["minions"] = json!({
+        "GateMinion": {
+            "name": "Gate Minion", "life": 1.0, "damage": 1.0, "damage_spread": 0.0,
+            "attack_time": 1.0, "skill_list": ["TestStrike"], "mod_list": []
+        }
+    });
+    bundle = serde_json::from_value(val)?;
+    let mut cval = serde_json::to_value(&consts)?;
+    cval["monster_tables"]["monsterAllyDamageTable"] = json!(vec![100.0; 100]);
+    cval["monster_tables"]["monsterAllyLifeTable"] = json!(vec![100.0; 100]);
+    consts = serde_json::from_value(cval)?;
+
+    let nodes = [
+        START_NODE,
+        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
+        Node(
+            3,
+            "OnlyDash",
+            "notable",
+            &["Travel Skills other than Dash are Disabled"],
+        ),
+    ];
+    let run_group = |groups: &str,
+                     alloc: &[u32]|
+     -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes: alloc,
+            groups,
+            config: &[
+                r#"<Input name="enemyFireResist" number="0"/>"#,
+                r#"<Input name="enemyArmour" number="0"/>"#,
+            ],
+            ..Spec::default()
+        };
+        Ok(calculate_build_with_constants(
+            &build_xml(&spec)?,
+            &tree(&nodes)?,
+            &bundle,
+            Some(&consts),
+        )?)
+    };
+
+    // Active spell disabled by `DisableSkill`: keeps GemLevel metadata, emits zero DPS.
+    let spell = "<Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" slot=\"\">\
+        <Gem nameSpec=\"FireBolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+    assert!(run_group(spell, &[])?.stat("TotalDPS") > 0.0);
+    let disabled_spell = run_group(spell, &[2])?;
+    assert_eq!(disabled_spell.stat("GemLevel"), 1.0);
+    assert_eq!(disabled_spell.stat("TotalDPS"), 0.0);
+    assert_eq!(disabled_spell.stat("CombinedDPS"), 0.0);
+    assert_eq!(disabled_spell.stat("FullDPS"), 0.0);
+
+    // `EnableSkill` overrides `DisableSkill` for Dash, while FlameDash stays disabled.
+    let dash = "<Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" slot=\"\">\
+        <Gem nameSpec=\"Dash\" skillId=\"Dash\" level=\"1\" quality=\"0\" enabled=\"true\" \
+        count=\"1\"/></Skill>";
+    let flame_dash = "<Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" \
+        slot=\"\"><Gem nameSpec=\"FlameDash\" skillId=\"FlameDash\" level=\"1\" quality=\"0\" \
+        enabled=\"true\" count=\"1\"/></Skill>";
+    assert!(run_group(dash, &[3])?.stat("TotalDPS") > 0.0);
+    assert_eq!(run_group(flame_dash, &[3])?.stat("TotalDPS"), 0.0);
+    assert_eq!(run_group(flame_dash, &[3])?.stat("FullDPS"), 0.0);
+
+    // Disabled summoning spell does not emit minion Full DPS.
+    let summon = "<Skill enabled=\"true\" mainActiveSkill=\"1\" includeInFullDPS=\"true\" \
+        slot=\"\"><Gem nameSpec=\"SummonGate\" skillId=\"SummonGate\" level=\"1\" quality=\"0\" \
+        enabled=\"true\" count=\"1\"/></Skill>";
+    assert!(run_group(summon, &[])?.stat("FullDPS") > 0.0);
+    assert_eq!(run_group(summon, &[2])?.stat("FullDPS"), 0.0);
+    Ok(())
+}

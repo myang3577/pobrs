@@ -10,14 +10,14 @@ use pob_core::mod_db::{Mod, ModDB, ModStore, StoreState};
 /// Two-layer view over the player's modifiers: runtime tree/item/buff mods with `cached` as parent.
 #[derive(Debug)]
 pub(in crate::calc) struct FullDpsPlayerStore<'a> {
-    db: &'a ModDB<'static>,
+    db: &'a ModDB<'a>,
     cached: &'a ModDB<'static>,
     state: StoreState<'a>,
 }
 
 impl<'a> FullDpsPlayerStore<'a> {
     /// Builds the split view from the full player store `db` and its pre-cache prefix `cached`.
-    pub(super) fn new(db: &'a ModDB<'static>, cached: &'a ModDB<'static>) -> Self {
+    pub(super) fn new(db: &'a ModDB<'a>, cached: &'a ModDB<'static>) -> Self {
         let state = StoreState {
             parent: Some(cached),
             conditions: db.state.conditions.clone(),

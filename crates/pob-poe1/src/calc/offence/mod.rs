@@ -381,6 +381,10 @@ fn offence_db<'b>(
             .multipliers
             .clone_from(&base_db.state.multipliers);
         single
+            .state
+            .conditions
+            .clone_from(&base_db.state.conditions);
+        single
     } else {
         ModDB::with_parent(base_db)
     }
