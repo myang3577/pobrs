@@ -62,7 +62,7 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::GameConsta
         "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
         "game_constants": { "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0, "BaseShockMagnitude": 20.0 },
         "misc_constants": { "NegArmourDmgBonusCap": 100.0, "ServerTickRate": 30.303_030_303_030_3, "ehpCalcMaxDamage": 100_000_000.0, "ehpCalcMaxIterationsToCalc": 50.0, "ehpCalcSpeedUp": 8.0 },
-        "monster_tables": { "minionLevelTable": [1.0, 2.0], "monsterAccuracyTable": [100.0, 100.0], "monsterAllyLifeTable": [100.0, 200.0], "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
+        "monster_tables": { "minionLevelTable": [1.0, 2.0], "monsterAccuracyTable": [100.0, 100.0], "monsterAllyLifeTable": [100.0, 200.0], "monsterAllyDamageTable": [10.0, 20.0], "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
         "skill_stat_map": Value::Object(map)
     });
     serde_json::from_value(bundle).map_err(|e| e.to_string())
@@ -87,15 +87,40 @@ pub(crate) fn eval_build_with_gems(
     skill_block: &str,
     config_block: &str,
 ) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let data = json!({ "gems": gems, "bases": bases, "skills": skills });
+    eval_build_with_data(&data, items, skill_block, config_block)
+}
+
+/// `MinionModifier` stat map entry: the stat value becomes the value of the inner modifier.
+pub(crate) fn minion_entry(name: &str, mod_type: &str) -> Value {
+    let mut entry = map_entry("MinionModifier", "LIST", None, 0);
+    entry["mods"][0]["value"] = json!({ "mod": {
+        "name": name, "mod_type": mod_type, "value": null,
+        "flags": 0, "keyword_flags": 0, "tags": []
+    } });
+    entry
+}
+
+/// Calculates a build whose game data has the `gems`, `bases`, `skills`, and `minions` of `data`.
+pub(crate) fn eval_build_with_data(
+    data: &Value,
+    items: &str,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
     let tree_json = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
     let mut data_map = Map::new();
     data_map.insert("game".into(), json!("poe2"));
     data_map.insert("upstream_commit".into(), json!("t"));
-    data_map.insert("gems".into(), gems.clone());
-    data_map.insert("bases".into(), bases.clone());
-    data_map.insert("skills".into(), skills.clone());
+    for key in ["gems", "bases", "skills"] {
+        let value = data.get(key).cloned().unwrap_or_else(|| json!([]));
+        data_map.insert(key.into(), value);
+    }
+    if let Some(minions) = data.get("minions") {
+        data_map.insert("minions".into(), minions.clone());
+    }
     let data: pob_data_gen::game_data::GameDataBundle =
         serde_json::from_value(Value::Object(data_map)).map_err(|e| e.to_string())?;
     let xml = format!(

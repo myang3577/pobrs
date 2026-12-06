@@ -7,7 +7,7 @@ use pob_core::build_xml::{ConfigInput, ConfigSet};
 use super::normalize_boss_tier;
 
 /// Typed lookup of the inputs of one config set.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(in crate::calc) struct ConfigView {
     pub(super) numbers: HashMap<String, f64>,
     pub(super) bools: HashMap<String, bool>,

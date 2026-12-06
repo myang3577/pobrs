@@ -1,6 +1,7 @@
 //! Tests of the defence outputs of the calculation.
 
 pub(crate) mod ailments_and_max_hit;
+pub(crate) mod companion_life;
 pub(crate) mod ehp_and_costs;
 pub(crate) mod enemy_self_slow;
 pub(crate) mod evasion_block_and_crit;

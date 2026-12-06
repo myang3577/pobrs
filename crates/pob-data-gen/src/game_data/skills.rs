@@ -199,6 +199,9 @@ pub struct SkillDef {
     /// has no `parts` table.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub part_count: u32,
+    /// Upstream `minionList`: ids of the minion types that the skill summons.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minion_list: Vec<String>,
 }
 
 #[expect(

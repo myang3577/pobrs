@@ -371,12 +371,13 @@ impl Sink<'_> {
         if !self.allow_global(stat_key, global.is_some()) {
             return;
         }
-        if template.name == "SkillData" && template.mod_type == "LIST" {
-            self.add_skill_data(template, value);
-            return;
-        }
-        if template.name == "SupportedGemProperty" && template.mod_type == "LIST" {
-            return;
+        if template.mod_type == "LIST" {
+            match template.name.as_str() {
+                "SkillData" => return self.add_skill_data(template, value),
+                "SupportedGemProperty" => return,
+                "MinionModifier" => return self.add_minion_template(template, value),
+                _ => {}
+            }
         }
         let kind = if template.mod_type == "CHANCE" {
             ModType::Base
@@ -426,6 +427,27 @@ impl Sink<'_> {
         self.setup.mods.push(m);
     }
 
+    /// Converts the inner modifier of a `MinionModifier` list entry, which applies to the minions
+    /// of the skill (`CalcPerform.lua` `addMinionModifiers`).
+    fn add_minion_template(&mut self, template: &StatModTemplate, value: f64) {
+        let inner = template
+            .value
+            .get("mod")
+            .cloned()
+            .map(serde_json::from_value::<StatModTemplate>);
+        let Some(Ok(inner)) = inner else {
+            return;
+        };
+        let kind = ModType::from_pob_name(&inner.mod_type).filter(|&k| k != ModType::List);
+        let mod_val = kind.and_then(|kind| Self::convert_mod_val(kind, &inner.value, value));
+        if let (Some(kind), Some(mod_val), Some(tags)) =
+            (kind, mod_val, self.build_tags(&inner, false))
+        {
+            let m = make_mod(&inner.name, kind, mod_val, self.source, &inner, tags);
+            self.setup.minion_mods.push(m);
+        }
+    }
+
     fn build_tags(&self, template: &StatModTemplate, is_global: bool) -> Option<Vec<ModTag>> {
         let mut tags = Vec::new();
         for tag in &template.tags {
@@ -448,6 +470,16 @@ impl Sink<'_> {
                 Some(v) => v.as_f64(),
                 None => None,
             };
+            let multiplier = template
+                .tags
+                .iter()
+                .filter(|tag| tag.tag_type == "Multiplier")
+                .find_map(|tag| text(tag, "var"));
+            if let Some(var) = multiplier {
+                self.setup
+                    .scaled_data
+                    .push((key.to_owned(), var.to_owned()));
+            }
             self.setup
                 .data
                 .insert(key.to_owned(), fixed.unwrap_or(value));

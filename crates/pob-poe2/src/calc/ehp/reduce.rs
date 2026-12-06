@@ -10,6 +10,8 @@ pub(super) struct HitState {
     pub mana: f64,
     pub life: f64,
     pub ward: f64,
+    /// Remaining life of the companions that take damage before the player.
+    pub companion: f64,
     pub life_loss: LifeLoss,
 }
 
@@ -20,6 +22,7 @@ impl HitState {
             mana: pools.mana,
             life: pools.life,
             ward: pools.ward,
+            companion: pools.companion.life,
             life_loss: LifeLoss::default(),
         }
     }
@@ -143,6 +146,23 @@ fn absorb_one_type(
     absorb_life(state, rem, es_rule.life_loss)
 }
 
+/// Companions take their share of each damage type, in type order, before the player
+/// (`CalcDefence.lua:539-551`).
+fn take_from_companion(
+    state: &mut HitState,
+    percent: f64,
+    taken: &[f64; TYPE_COUNT],
+) -> [f64; TYPE_COUNT] {
+    taken.map(|damage| {
+        if damage <= 0.0 || state.companion <= 0.0 {
+            return damage;
+        }
+        let ally_damage = (damage * percent).min(state.companion);
+        state.companion -= ally_damage;
+        damage - ally_damage
+    })
+}
+
 /// Simulates one hit reducing ES (Chaos -> Phys), `MoM` Mana, and Life (`reducePoolsByDamage`).
 pub(super) fn reduce_pools_one_hit(
     state: &mut HitState,
@@ -153,6 +173,7 @@ pub(super) fn reduce_pools_one_hit(
 ) -> HitOutcome {
     let mut overkill = 0.0;
     let mut left = PoolRemainders::default();
+    let taken = take_from_companion(state, pools.companion.percent, taken);
     for idx in (0..TYPE_COUNT).rev() {
         let rem = taken[idx];
         if rem <= 0.0 {

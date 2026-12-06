@@ -1,6 +1,6 @@
 //! `scalar` stat map values: charge effect multipliers (`CalcActiveSkill.lua:52-67`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
 use super::SkillSetup;
 
@@ -29,6 +29,18 @@ impl SkillSetup {
         for (global, scale) in self.global_mods.iter_mut().zip(scales) {
             if let Some(scale) = scale {
                 scale_mod(&mut global.modifier, scale);
+            }
+        }
+        // `SkillData` list values with a `Multiplier` tag (`CalcActiveSkill.lua:916-921`).
+        for (key, name) in std::mem::take(&mut self.scaled_data) {
+            let mut probe = ModDB::with_parent(db);
+            probe.add_mod(
+                Mod::number("SkillDataScale", ModType::Base, 1.0)
+                    .with_tag(ModTag::multiplier(&name)),
+            );
+            let multiplier = probe.sum(ModType::Base, &["SkillDataScale"], &EvalConfig::default());
+            if let Some(value) = self.data.get_mut(&key) {
+                *value *= multiplier;
             }
         }
     }

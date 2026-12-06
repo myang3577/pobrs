@@ -442,6 +442,7 @@ local function encode_skill(id, skill)
 		{ "base_mods", base_mods_json(skill) },
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
 		{ "part_count", skill.parts and tostring(#skill.parts) or nil },
+		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
 	})
 end
 
@@ -457,7 +458,47 @@ local function load_skills()
 	return skills
 end
 
+-- Minions ----------------------------------------------------------------------------------
+
+local function encode_minion(minion)
+	local mod_list = codec.encode_mod_list(minion.modList)
+	return obj({
+		{ "name", str(minion.name) },
+		{ "life", num(minion.life or 1) },
+		{ "energy_shield", opt(minion.energyShield, num) },
+		{ "armour", opt(minion.armour, num) },
+		{ "evasion", opt(minion.evasion, num) },
+		{ "fire_resist", num(minion.fireResist or 0) },
+		{ "cold_resist", num(minion.coldResist or 0) },
+		{ "lightning_resist", num(minion.lightningResist or 0) },
+		{ "chaos_resist", num(minion.chaosResist or 0) },
+		{ "damage", num(minion.damage or 1) },
+		{ "damage_spread", num(minion.damageSpread or 0) },
+		{ "attack_time", num(minion.attackTime or 1) },
+		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
+		{ "crit_chance", opt(minion.critChance, num) },
+		{ "hostile", minion.hostile and "true" or "false" },
+		{ "skill_list", array(minion.skillList or {}, str) },
+		{ "mod_list", mod_list },
+	})
+end
+
+local function load_minions()
+	return dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
+end
+
 -- Output -----------------------------------------------------------------------------------
+
+-- Writes a JSON object keyed by id, for tables that the bundle stores as maps.
+local function write_map_section(file, name, tbl, encode)
+	local keys = sorted_keys(tbl, is_string_key)
+	file:write('"', name, '":{')
+	for i, key in ipairs(keys) do
+		file:write(i > 1 and ",\n" or "\n", str(key), ":", encode(tbl[key]))
+	end
+	file:write("\n}")
+	return #keys
+end
 
 local function write_section(file, name, tbl, encode)
 	local keys = sorted_keys(tbl, is_string_key)
@@ -472,6 +513,7 @@ end
 local bases = load_bases()
 local gems = dofile(src .. "/Data/Gems.lua")
 local skills = load_skills()
+local minions = load_minions()
 
 local file = assert(io.open(out_path, "w"))
 file:write(string.format('{"game":%s,"upstream_commit":%s,\n', str(game), str(upstream_commit)))
@@ -480,6 +522,8 @@ file:write(",\n")
 local gem_count = write_section(file, "gems", gems, encode_gem)
 file:write(",\n")
 local skill_count = write_section(file, "skills", skills, encode_skill)
+file:write(",\n")
+local minion_count = write_map_section(file, "minions", minions, encode_minion)
 if game == "poe1" then
 	local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array)
 	file:write(',\n"legion":', legion_json, ',\n"timeless_index":', index_json)
@@ -488,11 +532,12 @@ file:write("\n}\n")
 file:close()
 
 io.stderr:write(string.format(
-	"bases=%d gems=%d skills=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
+	"bases=%d gems=%d skills=%d minions=%d stat_sets_with_stat_map=%d stat_map_entries=%d "
 		.. "skills_with_base_mods=%d base_mods=%d level_rows_padded=%d level_rows_truncated=%d typeless_mods_skipped=%d\n",
 	base_count,
 	gem_count,
 	skill_count,
+	minion_count,
 	stat_map_skills,
 	stat_map_stats,
 	base_mod_skills,

@@ -6,7 +6,8 @@ use pob_data_gen::game_data::SkillLevelDef;
 use super::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
 use super::burst;
 use super::extra::{
-    ExertedAttacks, HitTimingInput, exerted_attacks, hit_rate, hit_timing, warcry_cast_time,
+    ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
+    warcry_cast_time,
 };
 use super::mechanics::{
     ReloadStats, SpeedInput, base_damage, compute_cooldown, crossbow_reload, eval_crit,
@@ -32,6 +33,8 @@ pub(super) struct HandResult {
     /// Rate of hits of a skill with a fixed hit time (`output.HitSpeed`).
     pub hit_speed: Option<f64>,
     pub hit_time_override: Option<f64>,
+    /// What the hit timing depends on, to time the combined hands again.
+    pub timing_input: HitTimingInput,
     pub cooldown: Option<f64>,
     pub crit_chance: f64,
     pub crit_multiplier: f64,
@@ -111,6 +114,10 @@ fn eval_hand_speed(
         ctx.db,
         cfg,
     );
+    if let Some(time) = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0) {
+        // A fixed time replaces the attack or cast time (`CalcOffence.lua:2851-2853`).
+        spd = 1.0 / time;
+    }
     if cfg.base_flags.contains("warcry") {
         // Upstream applies the action speed in `calcWarcryCastTime` and again to self-cast
         // skills (`CalcOffence.lua:2977-2986`).
@@ -239,8 +246,11 @@ pub(super) fn eval_hand_pass(
             round_to(uncapped - 100.0, 2),
         ));
     }
+    // The crit chance of the skill level replaces the weapon crit chance
+    // (`CalcOffence.lua:2540-2542`).
     let base_crit = if is_attack {
-        weapon.map_or(0.0, |w| w.crit_chance)
+        ctx.skill_crit_chance()
+            .unwrap_or_else(|| weapon.map_or(0.0, |w| w.crit_chance))
     } else {
         ctx.skill_crit_chance().unwrap_or(0.0)
     };
@@ -258,16 +268,14 @@ pub(super) fn eval_hand_pass(
     let dps_multiplier = dps_multiplier(ctx, &cfg);
     let channel_release = ctx.setup.skill_flags.contains("channelRelease")
         || is_attack && ctx.db.flag(&["TriggeredBySnipe"], &cfg);
-    let timing = hit_timing(
-        ctx.setup,
-        &HitTimingInput {
-            time,
-            cooldown,
-            is_attack,
-            channel_release,
-            tick_rate: ctx.tick_rate,
-        },
-    );
+    let timing_input = HitTimingInput {
+        time,
+        cooldown,
+        is_attack,
+        channel_release,
+        tick_rate: ctx.tick_rate,
+    };
+    let timing = hit_timing(ctx.setup, &timing_input);
     let total_dps = average_damage * timing.map_or(spd, |t| t.speed) * dps_multiplier;
 
     HandResult {
@@ -281,6 +289,7 @@ pub(super) fn eval_hand_pass(
         hit_time: time,
         hit_speed: timing.map(|t| t.speed),
         hit_time_override: timing.map(|t| t.time),
+        timing_input,
         cooldown,
         crit_chance,
         crit_multiplier,
@@ -308,10 +317,28 @@ fn combined_speed(a: f64, b: f64) -> f64 {
     }
 }
 
-pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) -> CombinedHandStats {
+/// Hit timing of both hands, from the time of the combined speed (`CalcOffence.lua:3179-3186`
+/// and `:3252-3264`).
+fn combined_hit_timing(setup: &SkillSetup, input: HitTimingInput, speed: f64) -> Option<HitTiming> {
+    let time = if speed == 0.0 { 0.0 } else { 1.0 / speed };
+    hit_timing(setup, &HitTimingInput { time, ..input })
+}
+
+pub(super) fn combine_hand_passes(
+    passes: &[HandResult],
+    combines_hits: bool,
+    setup: &SkillSetup,
+) -> CombinedHandStats {
     if passes.len() == 2 {
         let (a, b) = (&passes[0], &passes[1]);
         let spd = combined_speed(a.speed, b.speed);
+        let timing = combined_hit_timing(setup, a.timing_input, spd);
+        // Each hand uses the combined hit rate (`CalcOffence.lua:4576`).
+        let hand_dps = |h: &HandResult| {
+            timing.map_or(h.total_dps, |t| {
+                h.average_damage * t.speed * h.dps_multiplier
+            })
+        };
         let crit = if combines_hits {
             a.crit_chance + b.crit_chance - a.crit_chance * b.crit_chance / 100.0
         } else {
@@ -322,14 +349,14 @@ pub(super) fn combine_hand_passes(passes: &[HandResult], combines_hits: bool) ->
             hit_chance: f64::midpoint(a.hit_chance, b.hit_chance),
             acc_hit_chance: f64::midpoint(a.acc_hit_chance, b.acc_hit_chance),
             speed: spd,
-            hit_speed: a.hit_speed.or(b.hit_speed),
-            hit_time: a.hit_time_override.or(b.hit_time_override),
+            hit_speed: timing.map(|t| t.speed),
+            hit_time: timing.map(|t| t.time),
             cast_rate: spd,
             crit_chance: crit,
             crit_multiplier: f64::midpoint(a.crit_multiplier, b.crit_multiplier),
             average_hit: (a.average_hit + b.average_hit) / dps_div,
             average_damage: (a.average_damage + b.average_damage) / dps_div,
-            total_dps: (a.total_dps + b.total_dps) / dps_div,
+            total_dps: (hand_dps(a) + hand_dps(b)) / dps_div,
             dps_multiplier: (a.dps_multiplier + b.dps_multiplier) / dps_div,
         };
     }
@@ -456,4 +483,30 @@ pub(super) fn ailment_hit_rate(hand: &HandResult) -> f64 {
         (hand.speed, hand.hit_speed),
         (hand.hit_time, hand.hit_time_override),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HitTimingInput, combined_hit_timing, combined_speed};
+    use crate::calc::skill::SkillSetup;
+
+    #[test]
+    fn dual_wield_hit_timing_uses_the_combined_attack_time() {
+        let mut setup = SkillSetup::default();
+        setup.data.insert("hitTimeMultiplier".to_owned(), 2.0);
+        let input = HitTimingInput {
+            time: 0.5,
+            cooldown: None,
+            is_attack: true,
+            channel_release: false,
+            tick_rate: 30.0,
+        };
+        // A main hand with 2 attacks per second and an off hand with 1 attack per second.
+        let speed = combined_speed(2.0, 1.0);
+        let timing = combined_hit_timing(&setup, input, speed);
+        let time = timing.map_or_default(|t| t.time);
+        let hit_speed = timing.map_or_default(|t| t.speed);
+        assert!((time - 1.5).abs() < 1e-9, "{time}");
+        assert!((hit_speed - 1.0 / 1.5).abs() < 1e-9, "{hit_speed}");
+    }
 }
