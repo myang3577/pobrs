@@ -3,12 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
+mod properties;
+
+pub(in crate::calc) use properties::{gem_level, quality_bonus, support_gem_bonus};
 
 use super::skill_types::skill_type_id;
 use super::socket_quality;
@@ -30,6 +33,8 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) quality: u32,
     pub(in crate::calc) enable_global: bool,
     pub(in crate::calc) skill_part: Option<u32>,
+    pub(in crate::calc) skill_mine_count: Option<u32>,
+    pub(in crate::calc) skill_stage_count: Option<u32>,
 }
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
@@ -37,8 +42,29 @@ pub(in crate::calc) fn gem_skill_part(skill: &SkillDef, spec: &GemSpec) -> Optio
     (skill.part_count > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count))
 }
 
-/// `PoB` uses the maximum stage count when there is no manual stage count.
-pub(in crate::calc) fn add_stage_modifiers(db: &mut ModDB<'_>, skill: &SkillDef, cfg: &EvalConfig) {
+/// Adds `Multiplier:ActiveMineCount` when a mine skill has a positive active mine count
+/// (`CalcActiveSkill.lua:659-664`). Returns the applied count.
+pub(in crate::calc) fn add_mine_modifiers(
+    db: &mut ModDB<'_>,
+    types: &BTreeSet<String>,
+    mine_count: Option<u32>,
+) -> Option<f64> {
+    if !types.contains("RemoteMined") {
+        return None;
+    }
+    let count = f64::from(mine_count.filter(|&n| n > 0)?);
+    db.add_mod(Mod::number("Multiplier:ActiveMineCount", ModType::Base, count).with_source("Base"));
+    Some(count)
+}
+
+/// Applies stage multipliers (`CalcActiveSkill.lua:682-691`), defaulting to `max_stages` when
+/// no manual stage count is saved.
+pub(in crate::calc) fn add_stage_modifiers(
+    db: &mut ModDB<'_>,
+    skill: &SkillDef,
+    cfg: &EvalConfig,
+    stage_count: Option<u32>,
+) {
     let name = skill.name.replace(' ', "");
     let max_stages = if cfg.skill_part == Some(2)
         && matches!(skill.id.as_str(), "ScorchingRay" | "ScorchingRayAltX")
@@ -52,11 +78,21 @@ pub(in crate::calc) fn add_stage_modifiers(db: &mut ModDB<'_>, skill: &SkillDef,
         )
     };
     if max_stages > 0.0 {
-        db.state.set_multiplier(&format!("{name}Stage"), max_stages);
-        db.state.set_multiplier(
-            &format!("{name}StageAfterFirst"),
-            (max_stages - 1.0).max(0.0),
-        );
+        let min_stages = 1.0
+            + db.sum(
+                ModType::Base,
+                &[&format!("Multiplier:{name}MinimumStage")],
+                cfg,
+            );
+        let raw_stage = stage_count.map_or(max_stages, f64::from).max(min_stages);
+        if raw_stage > 0.0 {
+            let stage = raw_stage.min(max_stages);
+            db.state.set_multiplier(&format!("{name}Stage"), stage);
+            db.state.set_multiplier(
+                &format!("{name}StageAfterFirst"),
+                (raw_stage - 1.0).min(max_stages - 1.0).max(0.0),
+            );
+        }
     }
 }
 
@@ -234,6 +270,8 @@ fn collect_group<'a>(
                     + socket_quality,
                 enable_global: global_enabled,
                 skill_part: gem_skill_part(skill, spec),
+                skill_mine_count: spec.skill_mine_count,
+                skill_stage_count: spec.skill_stage_count,
             });
         }
     }
@@ -422,125 +460,6 @@ pub(in crate::calc) fn level_stats(
         *stats.entry(constant.key.clone()).or_insert(0.0) += constant.value;
     }
     stats
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "gem property shifts are small signed values"
-)]
-fn gem_property(
-    db: &dyn ModStore,
-    skill: &SkillDef,
-    tags: &[String],
-    slot: Option<&str>,
-    key: &str,
-) -> i32 {
-    let has_type = |word: &str| {
-        skill
-            .skill_types
-            .iter()
-            .any(|t| t.eq_ignore_ascii_case(word))
-    };
-    let has_tag = |word: &str| tags.iter().any(|tag| tag.eq_ignore_ascii_case(word));
-    let word_matches = |word: &str| match word {
-        "skill" => !skill.is_support,
-        "support" => skill.is_support,
-        "aoe" => has_tag("area") || has_type("Area"),
-        "elemental" => ["Fire", "Cold", "Lightning"].iter().any(|t| has_type(t)),
-        _ => has_type(word) || has_tag(word),
-    };
-    let name = skill.name.to_lowercase();
-    let plain_name = name.strip_prefix("vaal ").unwrap_or(&name);
-    // Transfigured gems have an `Alt<letter>` id suffix. The base gem id usually names the base
-    // gem, but not always (`SweepAltX` is "Holy Sweep of Hammerfalls"), so the display name
-    // "<base gem> of <suffix>" is also matched.
-    let base_id = skill
-        .id
-        .strip_suffix(|c: char| c.is_ascii_uppercase())
-        .and_then(|id| id.strip_suffix("Alt"))
-        .map(str::to_ascii_lowercase);
-    let is_base_name = |keyword: &str| {
-        base_id.as_deref().is_some_and(|id| {
-            let squashed: String = keyword
-                .chars()
-                .filter(char::is_ascii_alphanumeric)
-                .collect();
-            squashed == id
-                || name
-                    .strip_prefix(keyword)
-                    .is_some_and(|rest| rest.starts_with(" of "))
-        })
-    };
-    // A multi-word keyword such as "lightning spell" needs every word to match. The name tests
-    // match `calcLib.gemIsType`: the gem name, the name without "vaal ", or the base gem.
-    let matches = |keyword: &str| {
-        keyword == "all"
-            || keyword == name
-            || keyword == plain_name
-            || is_base_name(keyword)
-            || keyword.split_whitespace().all(word_matches)
-    };
-    let cfg = EvalConfig {
-        slot_name: slot.map(str::to_owned),
-        ..EvalConfig::default()
-    };
-    let total: f64 = db
-        .list(&["GemProperty"], &cfg)
-        .iter()
-        .filter_map(|value| match value {
-            ModValue::ListEntry(entry) => Some(entry),
-            _ => None,
-        })
-        .filter(|entry| matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key))
-        .filter(|entry| matches!(entry.get("keyword"), Some(ModValue::Text(k)) if matches(k)))
-        .filter_map(|entry| entry.get("value")?.as_number())
-        .sum();
-    total.round() as i32
-}
-
-/// Gem level after applying `GemProperty` modifiers such as "+1 to Level of all Spell Skill Gems".
-pub(in crate::calc) fn gem_level(
-    db: &dyn ModStore,
-    skill: &SkillDef,
-    tags: &[String],
-    slot: Option<&str>,
-    base: u32,
-) -> u32 {
-    base.saturating_add_signed(gem_property(db, skill, tags, slot, "level"))
-        .max(1)
-}
-
-/// Extra gem quality from `GemProperty` modifiers.
-pub(in crate::calc) fn quality_bonus(
-    db: &dyn ModStore,
-    skill: &SkillDef,
-    tags: &[String],
-    slot: Option<&str>,
-) -> u32 {
-    u32::try_from(gem_property(db, skill, tags, slot, "quality")).unwrap_or(0)
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "support level/quality bonuses are small non-negative integers"
-)]
-/// Extra active gem level or quality from linked support `SupportedGemProperty` modifiers.
-pub(in crate::calc) fn support_gem_bonus(db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> u32 {
-    let total: f64 = db
-        .list(&["SupportedGemProperty"], cfg)
-        .iter()
-        .filter_map(|v| match v {
-            ModValue::ListEntry(entry) => Some(entry),
-            _ => None,
-        })
-        .filter(|e| matches!(e.get("key"), Some(ModValue::Text(k)) if k == key))
-        .filter(
-            |e| matches!(e.get("keyword"), Some(ModValue::Text(k)) if k == "grants_active_skill"),
-        )
-        .filter_map(|e| e.get("value")?.as_number())
-        .sum();
-    total.max(0.0).round() as u32
 }
 
 #[cfg(test)]

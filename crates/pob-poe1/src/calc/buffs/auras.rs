@@ -8,7 +8,9 @@ use pob_data_gen::constants::GameConstantsBundle;
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
 use super::debuffs::DebuffPass;
-use super::gems::buff_effect::{TotemAuras, aura_scale, buff_scale, is_synthetic_buff, skill_cfg};
+use super::gems::buff_effect::{
+    TotemAuras, aura_scale, buff_scale, build_skill_buff_setup, is_synthetic_buff, skill_cfg,
+};
 use super::gems::guardian::Guardian;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
@@ -16,20 +18,6 @@ use super::reservation::{Reserved, compute_skill_reservation, output_reservation
 use crate::calc::modlib::{self, scale_mod_in_place, scale_value, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-
-fn insert_skill_entries(
-    skill_db: &mut ModDB<'_>,
-    entries: Vec<(Mod, Option<GlobalEffectMeta>)>,
-    globals: &mut Vec<(Mod, GlobalEffectMeta)>,
-) {
-    for (m, meta) in entries {
-        if let Some(meta) = meta {
-            globals.push((m, meta));
-        } else {
-            skill_db.add_mod(m);
-        }
-    }
-}
 
 /// True without a condition, or when the skill sets `Condition:<name>`.
 fn condition_holds(skill_db: &ModDB<'_>, cfg: &EvalConfig, cond: Option<&str>) -> bool {
@@ -60,6 +48,7 @@ struct BuffPass {
     debuffs: DebuffPass,
     /// `auraCannotAffectSelf` of the skill being processed.
     aura_cannot_affect_self: bool,
+    active_mine_count: f64,
     totem_auras: TotemAuras,
 }
 
@@ -83,6 +72,7 @@ impl BuffPass {
             curses: CursePass::default(),
             debuffs: DebuffPass::new(auras_affect_enemies),
             aura_cannot_affect_self: false,
+            active_mine_count: 0.0,
             totem_auras: TotemAuras::new(env),
         }
     }
@@ -274,45 +264,34 @@ fn skill_effects(
 ) -> [Reserved; 2] {
     let (supports, slot) = (&group.supports, group.slot.as_deref());
     let (linked, effective_types) = gems::link_supports(supports, active.skill);
-    let mut active = active.clone();
-    let cfg = skill_cfg(&active, &effective_types, slot);
-    let mut skill_db = ModDB::with_parent(&env.db);
-    let mut support_globals = Vec::new();
-    for support in &linked {
-        let stats = gems::level_stats(support, constants);
-        let source = format!("Skill:{}", support.skill.name);
-        let entries = gems::stat_map_entries(support.skill, &stats, constants, &source);
-        insert_skill_entries(&mut skill_db, entries, &mut support_globals);
+    let cfg = skill_cfg(active, &effective_types, slot);
+    let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
+    if let Some(mines) = setup.active_mine_count {
+        pass.active_mine_count = pass.active_mine_count.max(mines);
     }
-    active.level += gems::support_gem_bonus(&skill_db, &cfg, "level");
-    active.quality += gems::support_gem_bonus(&skill_db, &cfg, "quality");
-    let stats = gems::level_stats(&active, constants);
-    let active_source = format!("Skill:{}", active.skill.name);
-    let active_entries = gems::stat_map_entries(active.skill, &stats, constants, &active_source);
-    let mut active_globals = Vec::new();
-    insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
-    modlib::add_extra_skill_mods(&mut skill_db, &cfg);
-    gems::add_stage_modifiers(&mut skill_db, active.skill, &cfg);
+    let active = setup.active;
+    let skill_db = &mut setup.skill_db;
+    let stats = &setup.stats;
     pass.debuffs
-        .collect_combustion(&effective_types, &linked, &skill_db, &cfg);
-    let cannot_affect_self = skill_data_flag(&skill_db, &cfg, "auraCannotAffectSelf");
+        .collect_combustion(&effective_types, &linked, skill_db, &cfg);
+    let cannot_affect_self = skill_data_flag(skill_db, &cfg, "auraCannotAffectSelf");
     pass.aura_cannot_affect_self = cannot_affect_self;
     let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
     let skill_reserved = compute_skill_reservation(
-        &mut skill_db,
+        skill_db,
         &active,
         &effective_types,
         &linked,
         &cfg,
-        &stats,
+        stats,
         max_pools,
     );
-    record_active_skill_meta(&env.db, &effective_types, &skill_db, &cfg, pass);
+    record_active_skill_meta(&env.db, &effective_types, skill_db, &cfg, pass);
     ailment_sources::collect(
         &mut pass.ailment_sources,
         &active,
         &effective_types,
-        &skill_db,
+        skill_db,
         &env.db,
         &cfg,
     );
@@ -322,9 +301,10 @@ fn skill_effects(
         cannot_affect_self,
         pass,
     );
-    pass.support_buffs = support_globals
+    pass.support_buffs = setup
+        .support_globals
         .iter()
-        .filter(|(_, meta)| condition_holds(&skill_db, &cfg, meta.mod_cond.as_deref()))
+        .filter(|(_, meta)| condition_holds(skill_db, &cfg, meta.mod_cond.as_deref()))
         .map(|(_, meta)| {
             let name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
             format!("{}:{name}", meta.effect_type)
@@ -342,21 +322,21 @@ fn skill_effects(
             &env.db,
             &active,
             &effective_types,
-            &skill_db,
+            skill_db,
             &cfg,
-            &stats,
+            stats,
             cannot_affect_self,
-            active_globals,
+            setup.active_globals,
             extra_effects,
             pass,
         );
     }
-    for (m, meta) in support_globals {
-        pass.push_entry(&active, &env.db, &skill_db, &cfg, m, &meta);
+    for (m, meta) in setup.support_globals {
+        pass.push_entry(&active, &env.db, skill_db, &cfg, m, &meta);
     }
     let source = CurseSource {
         types: &effective_types,
-        skill_db: &skill_db,
+        skill_db,
         cfg: &cfg,
         slot,
         gem_names: &group.gem_names,
@@ -420,11 +400,24 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     for cond in pass.conditions {
         env.db.state.set_condition(&cond, true);
     }
+    if pass.active_mine_count > 0.0 {
+        let prev = env
+            .enemy_db
+            .state
+            .multipliers
+            .get("ActiveMineCount")
+            .copied()
+            .unwrap_or(0.0);
+        env.enemy_db
+            .state
+            .set_multiplier("ActiveMineCount", prev.max(pass.active_mine_count));
+    }
     if let Some(limit) = pass.hex_doom_limit {
         out.set("HexDoomLimit", limit);
     }
     for (key, limit) in pass.minion_limits {
         out.set(key, limit);
+        env.db.state.set_stat(key, limit);
     }
     if pass.has_bonechill {
         out.set_flag("HasBonechill", true);
@@ -492,8 +485,7 @@ fn record_active_skill_meta(
                 .override_val(&[key], cfg)
                 .and_then(|v| v.as_number())
                 .unwrap_or_else(|| {
-                    skill_db.sum(ModType::Base, &[key], cfg)
-                        * skill_db.more(&["ActiveMinionLimit"], cfg)
+                    modlib::value(skill_db, cfg, key) * skill_db.more(&["ActiveMinionLimit"], cfg)
                 })
                 .floor();
             pass.minion_limits

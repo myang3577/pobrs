@@ -18,6 +18,7 @@ mod calc {
         mod named_buffs;
         mod self_buffs;
         mod shrines;
+        pub(super) mod tinctures;
     }
     mod defence {
         mod block;

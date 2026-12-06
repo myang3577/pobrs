@@ -141,6 +141,7 @@ fn group_element(group: &SkillGroup) -> Element {
         .attr_opt("imbuedSupport", group.imbued_support.as_ref())
         .attr("mainActiveSkill", group.main_active_skill)
         .attr("includeInFullDPS", group.include_in_full_dps)
+        .attr_opt("groupCount", group.group_count.as_ref())
         .children(group.gems.iter().map(gem_element))
 }
 
@@ -164,6 +165,8 @@ fn gem_element(gem: &GemSpec) -> Element {
         .attr("enableGlobal2", gem.enable_global2)
         .attr_opt("skillPart", gem.skill_part.as_ref())
         .attr_opt("skillMinionItemSet", gem.skill_minion_item_set.as_ref())
+        .attr_opt("skillMineCount", gem.skill_mine_count.as_ref())
+        .attr_opt("skillStageCount", gem.skill_stage_count.as_ref())
         .children(gem.stat_set_indexes.iter().map(|(ge, idx)| {
             Element::new("StatSetIndex")
                 .attr("grantedEffect", ge)
@@ -238,5 +241,41 @@ fn input_element(tag: &str, input: &ConfigInput) -> Element {
         ConfigInput::Bool { value, .. } => element.attr("boolean", value),
         ConfigInput::Number { value, .. } => element.attr("number", value),
         ConfigInput::Text { value, .. } => element.attr_raw_newlines("string", value),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::BuildDocument;
+
+    use super::build_to_xml;
+
+    #[test]
+    fn exported_xml_round_trips_mine_stage_and_group_counts()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let xml = r#"<PathOfBuilding><Build level="1" className="Marauder"/>
+            <Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true" groupCount="3" includeInFullDPS="true">
+                    <Gem nameSpec="Exsanguinate" level="20" skillMineCount="5" skillStageCount="4"/>
+                    <Gem nameSpec="Frost" level="17"/>
+                </Skill>
+                <Skill enabled="true">
+                    <Gem nameSpec="Arc" level="15"/>
+                </Skill>
+            </SkillSet></Skills></PathOfBuilding>"#;
+        let doc = BuildDocument::parse(xml)?;
+        let exported = build_to_xml(&doc);
+        let parsed = BuildDocument::parse(&exported)?;
+        let groups = &parsed.skill_sets[0].groups;
+        assert_eq!(groups[0].group_count, Some(3), "{exported}");
+        assert_eq!(groups[1].group_count, None, "{exported}");
+        assert_eq!(groups[0].gems[0].skill_mine_count, Some(5), "{exported}");
+        assert_eq!(groups[0].gems[0].skill_stage_count, Some(4), "{exported}");
+        assert_eq!(groups[0].gems[1].skill_mine_count, None, "{exported}");
+        assert_eq!(groups[0].gems[1].skill_stage_count, None, "{exported}");
+        assert_eq!(exported.matches("groupCount").count(), 1, "{exported}");
+        assert_eq!(exported.matches("skillMineCount").count(), 1, "{exported}");
+        assert_eq!(exported.matches("skillStageCount").count(), 1, "{exported}");
+        Ok(())
     }
 }

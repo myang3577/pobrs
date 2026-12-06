@@ -4,7 +4,6 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use super::super::gear;
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
@@ -96,10 +95,7 @@ fn loot(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
     let base = |name: &str| sum(env, ModType::Base, &[name], &cfg);
-    let used = gear::flasks(env.doc)
-        .into_iter()
-        .filter(|(_, slot)| slot.active)
-        .count();
+    let used = env.flask_recoveries.active_flask_count;
     let empty = 5_usize.saturating_sub(used);
     let per_empty =
         base("FlaskChargesGeneratedPerEmptyFlask") * f64::from(u32::try_from(empty).unwrap_or(5));

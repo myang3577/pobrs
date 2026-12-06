@@ -357,6 +357,8 @@ fn gem_entry(skill_id: &str, quality: u32) -> GemSpec {
         enable_global2: true,
         skill_part: None,
         skill_minion_item_set: None,
+        skill_mine_count: None,
+        skill_stage_count: None,
         stat_set_indexes: BTreeMap::new(),
     }
 }
@@ -370,6 +372,7 @@ fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
         imbued_support: None,
         main_active_skill: 1,
         include_in_full_dps: false,
+        group_count: None,
         gems: vec![gem_entry(skill_id, quality)],
     }
 }

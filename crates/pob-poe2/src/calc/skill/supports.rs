@@ -364,6 +364,8 @@ mod tests {
             enable_global2: true,
             skill_part: None,
             skill_minion_item_set: None,
+            skill_mine_count: None,
+            skill_stage_count: None,
             stat_set_indexes: BTreeMap::new(),
         }
     }

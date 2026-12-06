@@ -185,20 +185,67 @@ fn tornado_hit_time_override_sets_hit_rate_and_scales_dps_by_stage_count() -> Te
     let group = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
         <Gem nameSpec="TornadoAltY" skillId="TornadoAltY" level="1" quality="0" enabled="true" count="1"/>
         </Skill>"#;
-    let spec = Spec {
-        groups: group,
-        config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
-        ..Spec::default()
-    };
-    let out = calculate_build_with_constants(
-        &build_xml(&spec)?,
-        &tree(&[START_NODE])?,
-        &bundle,
-        Some(&constants()?),
-    )?;
+    let out = eval_fire_spell_group(&bundle, group)?;
     // The damage interval of 0.25 seconds replaces the cast rate, and three tornados hit.
     assert_eq!(out.stat("HitTime"), 0.25);
     assert_eq!(out.stat("HitSpeed"), 4.0);
     assert!((out.stat("TotalDPS") - out.stat("AverageDamage") * 4.0 * 3.0).abs() < 1e-9);
+    Ok(())
+}
+
+fn eval_fire_spell_group(
+    bundle: &GameDataBundle,
+    groups: &str,
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let spec = Spec {
+        groups,
+        config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
+        ..Spec::default()
+    };
+    Ok(calculate_build_with_constants(
+        &build_xml(&spec)?,
+        &tree(&[START_NODE])?,
+        bundle,
+        Some(&constants()?),
+    )?)
+}
+
+#[test]
+fn flameblast_saved_stage_count_clamps_and_defaults_to_max() -> TestResult {
+    let mut bundle = data()?;
+    let mut skill = make_spell_skill("Flameblast", "Fire");
+    skill["base_mods"] = json!([
+        {"name": "Multiplier:FlameblastMaxStages", "mod_type": "BASE", "value": 10.0, "flags": 0, "keyword_flags": 0, "tags": []},
+        {"name": "Damage", "mod_type": "MORE", "value": 110.0, "flags": 0, "keyword_flags": 0,
+         "tags": [{"type": "Multiplier", "var": "FlameblastStageAfterFirst"}]}
+    ]);
+    bundle.skills.push(serde_json::from_value(skill)?);
+    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+
+    let run = |stage_attr: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let group = format!(
+            r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+                <Gem nameSpec="Flameblast" skillId="Flameblast" level="1" quality="0" enabled="true" count="1"{stage_attr}/>
+            </Skill>"#
+        );
+        Ok(eval_fire_spell_group(&bundle, &group)?.stat("FireHitAverage"))
+    };
+
+    let one = run(r#" skillStageCount="1""#)?;
+    let zero = run(r#" skillStageCount="0""#)?;
+    let two = run(r#" skillStageCount="2""#)?;
+    let default_max = run("")?;
+    let over_max = run(r#" skillStageCount="20""#)?;
+
+    assert!((zero - one).abs() < 1e-6, "zero={zero}, one={one}");
+    assert!((two - one * 2.1).abs() < 1e-6, "two={two}, one={one}");
+    assert!(
+        (default_max - one * 10.9).abs() < 1e-6,
+        "default_max={default_max}, one={one}"
+    );
+    assert!(
+        (over_max - default_max).abs() < 1e-6,
+        "over_max={over_max}, default_max={default_max}"
+    );
     Ok(())
 }

@@ -104,17 +104,27 @@ fn cooldownless_mine_clears_show_average_while_cooldown_mine_keeps_it() -> TestR
     Ok(())
 }
 
-#[test]
-fn mine_life_per_second_cost_uses_mine_laying_speed() -> TestResult {
-    let mut bundle = bundle_with_types(&["RemoteMined"])?;
+fn set_test_strike_costs<'a>(
+    bundle: &'a mut GameDataBundle,
+    costs: &[(&str, f64)],
+) -> Result<&'a mut pob_data_gen::game_data::SkillDef, Box<dyn std::error::Error>> {
     let skill = bundle
         .skills
         .iter_mut()
         .find(|s| s.id == "TestStrike")
         .ok_or("missing TestStrike")?;
     for level in &mut skill.levels {
-        level.cost.insert("Life".to_owned(), 100.0);
+        for &(resource, value) in costs {
+            level.cost.insert(resource.to_owned(), value);
+        }
     }
+    Ok(skill)
+}
+
+#[test]
+fn mine_life_per_second_cost_uses_mine_laying_speed() -> TestResult {
+    let mut bundle = bundle_with_types(&["RemoteMined"])?;
+    let skill = set_test_strike_costs(&mut bundle, &[("Life", 100.0)])?;
     skill.base_mods.push(serde_json::from_value(json!({
         "name": "MineThrowCount",
         "mod_type": "BASE",
@@ -133,5 +143,82 @@ fn mine_life_per_second_cost_uses_mine_laying_speed() -> TestResult {
         out.stat("LifePerSecondCost"),
         100.0 * out.stat("MineLayingSpeed"),
     );
+    Ok(())
+}
+
+#[test]
+fn active_mine_count_reserves_cost_and_applies_mine_debuffs() -> TestResult {
+    let mut bundle = bundle_with_types(&["RemoteMined", "HasReservation", "Aura"])?;
+    let skill = set_test_strike_costs(&mut bundle, &[("Life", 223.0), ("Mana", 40.0)])?;
+    for m in [
+        json!({
+            "name": "LifeCostGainAsReservation", "mod_type": "FLAG", "value": true,
+            "flags": 0, "keyword_flags": 0, "tags": []
+        }),
+        json!({
+            "name": "ManaCostGainAsReservation", "mod_type": "FLAG", "value": true,
+            "flags": 0, "keyword_flags": 0, "tags": []
+        }),
+        json!({
+            "name": "ManaCostBase", "mod_type": "BASE", "value": 10.0,
+            "flags": 0, "keyword_flags": 0, "tags": []
+        }),
+        json!({
+            "name": "SelfDoubleDamageChance", "mod_type": "BASE", "value": 2.0,
+            "flags": 0, "keyword_flags": 0,
+            "tags": [
+                {"type": "Limit", "limit": 100.0},
+                {"type": "GlobalEffect", "effectType": "AuraDebuff",
+                 "effectName": "High-Impact Mine", "effectStackVar": "ActiveMineCount"}
+            ]
+        }),
+    ] {
+        skill.base_mods.push(serde_json::from_value(m)?);
+    }
+
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 100"]),
+    }];
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Mine Mastery",
+            "notable",
+            &[
+                "+2000 to maximum Life",
+                "+500 to maximum Mana",
+                "20% increased Life Reservation Efficiency of Skills",
+                "Each Mine applies 2% increased Damage taken to Enemies near it, up to 10%",
+            ],
+        ),
+    ];
+    let eval = |mine_attr: &str| -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+        let group = format!(
+            r#"<Skill enabled="true" mainActiveSkill="1" slot="">
+                <Gem nameSpec="TestStrike" skillId="TestStrike" level="1" quality="0" enabled="true" count="1"{mine_attr}/>
+            </Skill>"#
+        );
+        let spec = Spec {
+            gear: &gear,
+            groups: &group,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        eval_bundle(&spec, &nodes, &bundle, false)
+    };
+
+    let five = eval(r#" skillMineCount="5""#)?;
+    let zero = eval(r#" skillMineCount="0""#)?;
+    // round(223 / 1.2) = 186 per mine -> 930 for 5 mines; (40 + 10) * 5 = 250 mana.
+    assert_close(five.stat("LifeReserved"), 930.0);
+    assert_close(five.stat("ManaReserved"), 250.0);
+    assert_close(five.stat("DoubleDamageChance"), 10.0);
+    assert_close(zero.stat("LifeReserved"), 0.0);
+    assert_close(zero.stat("ManaReserved"), 0.0);
+    assert_close(zero.stat("DoubleDamageChance"), 0.0);
+    // 5 mines apply 10% increased enemy damage taken and 10% double damage (1.1 * 1.1 = 1.21x).
+    assert_close(five.stat("AverageHit"), zero.stat("AverageHit") * 1.1 * 1.1);
     Ok(())
 }

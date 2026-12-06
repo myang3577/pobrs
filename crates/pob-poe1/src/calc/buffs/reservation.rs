@@ -81,21 +81,39 @@ pub(super) fn reservation(
         percent: get("manaReservationPercent"),
         ..Reserved::default()
     };
+    if skill_db.flag(&["ManaCostGainAsReservation"], cfg) && !level.cost.is_empty() {
+        mana.flat = skill_db.sum(ModType::Base, &["ManaCostBase"], cfg)
+            + level.cost.get("Mana").copied().unwrap_or(0.0);
+    }
     let mut life = Reserved {
         flat: get("lifeReservationFlat"),
         percent: get("lifeReservationPercent"),
         ..Reserved::default()
     };
+    if skill_db.flag(&["LifeCostGainAsReservation"], cfg) && !level.cost.is_empty() {
+        life.flat = skill_db.sum(ModType::Base, &["LifeCostBase"], cfg)
+            + level.cost.get("Life").copied().unwrap_or(0.0);
+    }
     if blood_magic {
         life.flat += mana.flat;
         life.percent += mana.percent;
         mana = Reserved::default();
     }
+    let mine_mult = types
+        .contains("RemoteMined")
+        .then_some(gem.skill_mine_count)
+        .flatten()
+        .map(f64::from);
     let uncancellable = skill_db.flag(&["HasUncancellableReservation"], cfg);
     let calc = |r: Reserved, pool: &str| {
-        let percent = reserve_one(r.percent * 100.0, multiplier, skill_db, cfg, pool) / 100.0;
+        let mut flat = reserve_one(r.flat, multiplier, skill_db, cfg, pool);
+        let mut percent = reserve_one(r.percent * 100.0, multiplier, skill_db, cfg, pool) / 100.0;
+        if let Some(mines) = mine_mult {
+            flat *= mines;
+            percent *= mines;
+        }
         Reserved {
-            flat: reserve_one(r.flat, multiplier, skill_db, cfg, pool),
+            flat,
             percent,
             uncancellable_percent: if uncancellable { percent } else { 0.0 },
         }

@@ -5,15 +5,19 @@ use serde_json::json;
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_main};
 use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run_with_constants};
 
-#[test]
-fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
-    let gear = [Gear {
+fn bleed_sword() -> [Gear; 1] {
+    [Gear {
         slot: "Weapon 1",
         text: item(
             "Rusted Sword",
             &["Quality: 0", "Adds 90 to 80 Physical Damage"],
         ),
-    }];
+    }]
+}
+
+#[test]
+fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
+    let gear = bleed_sword();
     let mk_nodes = || {
         [
             Node(START, "Marauder", "class_start", &[]),
@@ -72,14 +76,59 @@ fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
 }
 
 #[test]
+fn bleed_stack_potential_override_keeps_bleed_stacks_and_emits_when_zero_dps() -> TestResult {
+    let sword = bleed_sword();
+    let eval_bleed = |stats: &'static [&'static str], config: &[&str]| {
+        let nodes = [
+            Node(START, "Marauder", "class_start", &[]),
+            Node(2, "Bleed", "notable", stats),
+        ];
+        run_with_constants(
+            &Spec {
+                gear: &sword,
+                skill: true,
+                nodes: &[2],
+                config,
+                ..Spec::default()
+            },
+            &nodes,
+        )
+    };
+    let overridden = eval_bleed(
+        &[
+            "Hits can't be Evaded",
+            "Never deal Critical Strikes",
+            "100% chance to cause Bleeding on Hit",
+        ],
+        &[
+            r#"<Input name="overrideBleedStackPotential" number="10"/>"#,
+            r#"<Input name="enemyArmour" number="0"/>"#,
+        ],
+    )?;
+    let natural_stacks = overridden.stat("Speed") * overridden.stat("BleedDuration");
+    assert_eq!(overridden.stat("BleedStackPotential"), 10.0);
+    assert!((overridden.stat("BleedStacks") - natural_stacks).abs() < 1e-9);
+
+    // Even when physical base damage is converted away so `base_dps == 0`, upstream emits
+    // `BleedStackPotential` and `BleedRollAverage` before the `baseBleedDps > 0` guard.
+    let zero_dps = eval_bleed(
+        &[
+            "Hits can't be Evaded",
+            "Never deal Critical Strikes",
+            "100% chance to cause Bleeding on Hit",
+            "100% of Physical Damage Converted to Fire Damage",
+        ],
+        &[r#"<Input name="enemyArmour" number="0"/>"#],
+    )?;
+    assert!(!zero_dps.stats.contains_key("BleedDPS"));
+    assert!(zero_dps.stats.contains_key("BleedStackPotential"));
+    assert!(zero_dps.stats.contains_key("BleedRollAverage"));
+    Ok(())
+}
+
+#[test]
 fn enemy_crushed_increases_bleed_and_impale_damage() -> TestResult {
-    let gear = [Gear {
-        slot: "Weapon 1",
-        text: item(
-            "Rusted Sword",
-            &["Quality: 0", "Adds 90 to 80 Physical Damage"],
-        ),
-    }];
+    let gear = bleed_sword();
     let nodes = [
         Node(START, "Marauder", "class_start", &[]),
         Node(

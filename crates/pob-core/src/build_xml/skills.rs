@@ -50,6 +50,7 @@ fn read_group(node: Node<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
         imbued_support: text(node, "imbuedSupport").filter(|s| !s.is_empty()),
         main_active_skill: parse_or(node, "mainActiveSkill", 1)?,
         include_in_full_dps: flag(node, "includeInFullDPS", false),
+        group_count: parse(node, "groupCount")?,
         gems: elements(node)
             .filter(|n| n.has_tag_name("Gem"))
             .map(read_gem)
@@ -88,6 +89,8 @@ fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         enable_global2: flag(node, "enableGlobal2", false),
         skill_part: parse(node, "skillPart")?,
         skill_minion_item_set: parse(node, "skillMinionItemSet")?,
+        skill_mine_count: parse(node, "skillMineCount")?,
+        skill_stage_count: parse(node, "skillStageCount")?,
         stat_set_indexes: read_stat_set_indexes(node)?,
     })
 }
@@ -195,6 +198,39 @@ mod tests {
         assert_eq!(groups[0].imbued_support.as_deref(), Some("Arrogance"));
         assert_eq!(groups[1].imbued_support, None);
         assert_eq!(groups[2].imbued_support, None);
+        Ok(())
+    }
+
+    #[test]
+    fn parses_and_serializes_mine_stage_and_group_counts() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build level="1"/><Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true" groupCount="3" includeInFullDPS="true">
+                  <Gem nameSpec="Exsanguinate" skillMineCount="5" skillStageCount="4"/>
+                  <Gem nameSpec="Frost"/>
+                </Skill>
+                <Skill enabled="true"/>
+            </SkillSet></Skills></PathOfBuilding>"#,
+        )?;
+        let groups = &doc.skill_sets[0].groups;
+        assert_eq!(groups[0].group_count, Some(3));
+        assert_eq!(groups[1].group_count, None);
+        assert_eq!(groups[0].gems[0].skill_mine_count, Some(5));
+        assert_eq!(groups[0].gems[0].skill_stage_count, Some(4));
+        assert_eq!(groups[0].gems[1].skill_mine_count, None);
+        assert_eq!(groups[0].gems[1].skill_stage_count, None);
+
+        let group_json = serde_json::to_string(&groups[0])?;
+        assert_eq!(
+            serde_json::from_str::<crate::build_xml::SkillGroup>(&group_json)?,
+            groups[0]
+        );
+        let empty_group_json = serde_json::to_string(&groups[1])?;
+        assert!(!empty_group_json.contains("group_count"));
+        let empty_gem_json = serde_json::to_string(&groups[0].gems[1])?;
+        assert!(!empty_gem_json.contains("skill_mine_count"));
+        assert!(!empty_gem_json.contains("skill_stage_count"));
         Ok(())
     }
 }

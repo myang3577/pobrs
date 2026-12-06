@@ -319,6 +319,7 @@ impl AppState {
                 imbued_support: None,
                 main_active_skill: 1,
                 include_in_full_dps: false,
+                group_count: None,
                 gems: Vec::new(),
             });
             Ok(())
