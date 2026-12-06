@@ -139,6 +139,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Tree: ({ build, workbench }) => (
     <TreeTab
       tree={workbench.tree}
+      assetManifest={workbench.assetManifest}
       clusterGraph={build?.cluster_graph}
       game={workbench.status?.active_game ?? "poe1"}
       specs={{

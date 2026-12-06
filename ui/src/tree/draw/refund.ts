@@ -6,7 +6,7 @@
 
 import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
 import type { Size, ViewTransform } from "../tree-geometry";
-import type { TreeGraphView, TreeNodeView } from "../../backend/types";
+import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 
 /** Pre-indexed sets of added and removed node IDs drawn on the passive tree canvas. */
 interface SpecCompareOverlay {
@@ -31,6 +31,8 @@ const COMPARE_ADDED_DASH: readonly number[] = [5, 3];
 const COMPARE_REMOVED_DASH: readonly number[] = [];
 
 interface RefundDrawState {
+  /** Ring radii by node kind, in tree units. `NODE_RADIUS` when absent; larger for sprites. */
+  readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
   readonly graph: TreeGraphView;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
@@ -99,7 +101,10 @@ function drawRefundRing(
   node: TreeNodeView,
 ): void {
   const center = project(state.view, node);
-  const radius = Math.max(MIN_DRAW_RADIUS, NODE_RADIUS[node.kind] * state.view.scale);
+  const radius = Math.max(
+    MIN_DRAW_RADIUS,
+    (state.nodeRadii ?? NODE_RADIUS)[node.kind] * state.view.scale,
+  );
   if (!isOffscreen(center, radius + REFUND_RING_GAP, state.size)) {
     ctx.beginPath();
     ctx.arc(center.x, center.y, radius + REFUND_RING_GAP, 0, Math.PI * 2);
@@ -141,7 +146,7 @@ interface CompareRingGroup {
 
 function drawCompareNode(
   ctx: CanvasRenderingContext2D,
-  state: Pick<RefundDrawState, "nodeById" | "size" | "view">,
+  state: Pick<RefundDrawState, "nodeById" | "nodeRadii" | "size" | "view">,
   id: number,
 ): void {
   const node = state.nodeById.get(id);
@@ -151,7 +156,7 @@ function drawCompareNode(
   const center = project(state.view, node);
   const radius = Math.max(
     COMPARE_MIN_RADIUS,
-    NODE_RADIUS[node.kind] * state.view.scale + COMPARE_RING_GAP,
+    (state.nodeRadii ?? NODE_RADIUS)[node.kind] * state.view.scale + COMPARE_RING_GAP,
   );
   if (!isOffscreen(center, radius, state.size)) {
     ctx.beginPath();
@@ -162,7 +167,7 @@ function drawCompareNode(
 
 function drawCompareGroup(
   ctx: CanvasRenderingContext2D,
-  state: Pick<RefundDrawState, "nodeById" | "size" | "view">,
+  state: Pick<RefundDrawState, "nodeById" | "nodeRadii" | "size" | "view">,
   group: CompareRingGroup,
 ): void {
   if (group.ids.size === 0) {
@@ -181,7 +186,7 @@ function drawCompareGroup(
 /** Highlights nodes differing between the active spec and a compared spec. */
 function drawSpecCompare(
   ctx: CanvasRenderingContext2D,
-  state: Pick<RefundDrawState, "nodeById" | "size" | "specCompare" | "view">,
+  state: Pick<RefundDrawState, "nodeById" | "nodeRadii" | "size" | "specCompare" | "view">,
 ): void {
   const { specCompare } = state;
   if (specCompare === undefined) {

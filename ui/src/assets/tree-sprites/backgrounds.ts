@@ -1,0 +1,115 @@
+// Canvas helpers take the context, the sprites, the art, and the state.
+/* oxlint-disable eslint/max-params */
+
+// A ternary picks one of two sizes or painters more clearly than a branch.
+/* oxlint-disable eslint/no-ternary */
+
+// Zero, one, and matrix entries read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { Art, TreeSprites } from "./sprite-art";
+import { artSize, drawArt, drawHalfArt, isBoxOffscreen, scaleSize, spriteArt } from "./sprite-art";
+import { drawPoe1ClassArt, drawPoe2ClassArt } from "./class-art";
+import type { BackgroundState } from "./class-art";
+import type { TreeGroupBackgroundView } from "../../backend/types";
+import { project } from "../../tree/tree-geometry";
+
+/** Upstream `PoE` 1 draws the tile at `width * 1.33 * 2.5` tree units. */
+const TILE_SCALE = 3.325;
+/** A smaller tile is noise, so the plain background color shows instead. */
+const MIN_TILE_PX = 6;
+
+function tileArt(sprites: TreeSprites): Art | undefined {
+  return (
+    spriteArt(sprites, { category: "background", key: "Background2" }) ??
+    spriteArt(sprites, { category: "background", key: "Background1" })
+  );
+}
+
+/** Scales the pattern by `ratio` and pins it to the tree origin, so it pans with the tree. */
+function alignPattern(
+  pattern: CanvasPattern | undefined,
+  ratio: number,
+  state: BackgroundState,
+): void {
+  if (pattern !== undefined && typeof DOMMatrix === "function") {
+    const { offsetX, offsetY } = state.view;
+    pattern.setTransform(new DOMMatrix([ratio, 0, 0, ratio, offsetX, offsetY]));
+  }
+}
+
+/** The repeating pattern of the tile. A pattern repeats the whole image: the sheet is the tile. */
+function tilePattern(
+  ctx: CanvasRenderingContext2D,
+  art: Art,
+  state: BackgroundState,
+): CanvasPattern | undefined {
+  const { rect, image } = art;
+  const tile = rect.w * TILE_SCALE * state.view.scale;
+  const whole = rect.x === 0 && rect.y === 0 && image.naturalWidth === rect.w;
+  if (tile < MIN_TILE_PX || !whole) {
+    return undefined;
+  }
+  const pattern = ctx.createPattern(image, "repeat") ?? undefined;
+  alignPattern(pattern, tile / rect.w, state);
+  return pattern;
+}
+
+/** Fills the canvas with the repeating upstream background tile. */
+function drawTile(
+  ctx: CanvasRenderingContext2D,
+  sprites: TreeSprites,
+  state: BackgroundState,
+): void {
+  const art = tileArt(sprites);
+  const pattern = art === undefined ? undefined : tilePattern(ctx, art, state);
+  if (pattern !== undefined) {
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, state.size.width, state.size.height);
+  }
+}
+
+/** The art behind a group. Half images draw mirrored below the group center, as upstream. */
+function drawGroupBackground(
+  ctx: CanvasRenderingContext2D,
+  sprites: TreeSprites,
+  group: TreeGroupBackgroundView,
+  state: BackgroundState,
+): void {
+  const art = spriteArt(sprites, { category: "groupBackground", key: group.image });
+  if (art === undefined) {
+    return;
+  }
+  const center = project(state.view, group);
+  const size = scaleSize(artSize(sprites.game, art.rect), state.view.scale);
+  const box = group.is_half_image ? { height: size.height * 2, width: size.width } : size;
+  if (isBoxOffscreen(center, box, state.size)) {
+    return;
+  }
+  const draw = group.is_half_image ? drawHalfArt : drawArt;
+  draw(ctx, art, center, size);
+}
+
+/**
+ * Draws the art under the edges: the background tile, the class and ascendancy art, and the group
+ * backgrounds. Art that is missing or still loads is left out.
+ */
+function drawTreeBackground(
+  ctx: CanvasRenderingContext2D,
+  sprites: TreeSprites,
+  state: BackgroundState,
+): void {
+  ctx.save();
+  drawTile(ctx, sprites, state);
+  const drawClassArt = sprites.game === "poe1" ? drawPoe1ClassArt : drawPoe2ClassArt;
+  drawClassArt(ctx, sprites, state);
+  for (const group of state.graph.group_backgrounds ?? []) {
+    drawGroupBackground(ctx, sprites, group, state);
+  }
+  ctx.restore();
+}
+
+export { drawTreeBackground };

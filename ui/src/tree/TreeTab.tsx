@@ -3,11 +3,13 @@
 
 import type {
   ClusterGraphView,
+  GameAssetManifest,
   JewelItemView,
   NamedSetSummary,
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
+import { TreeArtContext, useJewelRadii, useTreeArt } from "../assets/tree-sprites/tree-art";
 import type { TreeSpecBarProps, TreeSpecHandlers } from "./overlay/tools/TreeSpecBar";
 import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
 import type { CompareTreeSpecsFn } from "./overlay/tools/use-spec-compare";
@@ -18,7 +20,6 @@ import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
 import { TreeSpecBar } from "./overlay/tools/TreeSpecBar";
 import { indexAnnotations } from "./draw/annotations";
-import { socketRadii } from "./draw/jewel-radius";
 import { useMemo } from "react";
 import { useSpecCompare } from "./overlay/tools/use-spec-compare";
 
@@ -50,6 +51,8 @@ interface TreeTabProps extends Omit<
   readonly onImportTreeUrl?: ((url: string) => Promise<string | undefined>) | undefined;
   readonly compareTreeSpecs?: CompareTreeSpecsFn | undefined;
   readonly timelessFinder?: TreeSpecBarProps["timelessFinder"];
+  /** The visual assets of the game. Nodes draw as sprites with it, as plain shapes without. */
+  readonly assetManifest?: GameAssetManifest | undefined;
 }
 
 function compareWhenSupported(
@@ -64,21 +67,26 @@ function compareWhenSupported(
 
 /** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
 function TreeTab(props: TreeTabProps): JSX.Element {
-  const { clusterGraph, compareTreeSpecs, game, hasBuild, onSetTreeJewel, specs, tree } = props;
-  const { treeAnnotations } = props;
+  const {
+    clusterGraph,
+    compareTreeSpecs,
+    game,
+    hasBuild,
+    onSetTreeJewel,
+    specs,
+    tree,
+    treeAnnotations,
+  } = props;
   const jewelSockets = props.jewelSockets ?? NO_SOCKETS;
   const jewelItems = props.jewelItems ?? NO_JEWELS;
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
-  const jewelRadii = useMemo(
-    () =>
-      socketRadii(
-        game,
-        { clusterSockets, items: jewelItems, sockets: jewelSockets },
-        treeAnnotations?.jewel_radii,
-      ),
-    [game, clusterSockets, jewelSockets, jewelItems, treeAnnotations],
+  const jewelRadii = useJewelRadii(
+    game,
+    { clusterSockets, items: jewelItems, sockets: jewelSockets },
+    treeAnnotations?.jewel_radii,
   );
   const annotations = useMemo(() => indexAnnotations(treeAnnotations), [treeAnnotations]);
+  const art = useTreeArt(props.assetManifest, jewelSockets, jewelItems);
   const mergedTree = useMemo((): TreeGraphView | undefined => {
     if (tree === undefined) {
       return undefined;
@@ -115,29 +123,31 @@ function TreeTab(props: TreeTabProps): JSX.Element {
         </p>
       )}
       {tree !== undefined && mergedTree !== undefined && (
-        <TreeCanvas
-          key={`${tree.version}:${tree.nodes.length}`}
-          tree={mergedTree}
-          allocated={props.allocated}
-          allocationCounts={props.allocationCounts}
-          masteryEffects={props.masteryEffects}
-          game={game}
-          jewelRadii={jewelRadii}
-          clusterSockets={clusterSockets}
-          annotations={annotations}
-          weaponSet1Nodes={props.weaponSet1Nodes}
-          weaponSet2Nodes={props.weaponSet2Nodes}
-          hasBuild={hasBuild}
-          buildGeneration={props.buildGeneration}
-          buildRevision={props.buildRevision}
-          onToggleNode={props.onToggleNode}
-          onAllocatePath={props.onAllocatePath}
-          onSetMasteryEffect={props.onSetMasteryEffect}
-          onPreviewNode={props.onPreviewNode}
-          onPreviewPath={props.onPreviewPath}
-          computeNodePower={props.computeNodePower}
-          specCompare={specCompare.overlay}
-        />
+        <TreeArtContext value={art}>
+          <TreeCanvas
+            key={`${tree.version}:${tree.nodes.length}`}
+            tree={mergedTree}
+            allocated={props.allocated}
+            allocationCounts={props.allocationCounts}
+            masteryEffects={props.masteryEffects}
+            game={game}
+            jewelRadii={jewelRadii}
+            clusterSockets={clusterSockets}
+            annotations={annotations}
+            weaponSet1Nodes={props.weaponSet1Nodes}
+            weaponSet2Nodes={props.weaponSet2Nodes}
+            hasBuild={hasBuild}
+            buildGeneration={props.buildGeneration}
+            buildRevision={props.buildRevision}
+            onToggleNode={props.onToggleNode}
+            onAllocatePath={props.onAllocatePath}
+            onSetMasteryEffect={props.onSetMasteryEffect}
+            onPreviewNode={props.onPreviewNode}
+            onPreviewPath={props.onPreviewPath}
+            computeNodePower={props.computeNodePower}
+            specCompare={specCompare.overlay}
+          />
+        </TreeArtContext>
       )}
     </section>
   );

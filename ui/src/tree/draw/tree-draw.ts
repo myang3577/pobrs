@@ -12,16 +12,19 @@ import {
   weaponSetStyle,
 } from "./weapon-sets";
 import type { Point, ViewTransform } from "../tree-geometry";
-import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { TreeArcView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
-import { drawJewelRings, jewelRings } from "./jewel-radius";
+import {
+  beginTreeFrame,
+  drawJewelLayer,
+  drawSpriteNodeOf,
+} from "../../assets/tree-sprites/sprite-pass";
 import { drawPowerFocus, drawPowerRings } from "./node-power";
 import { drawRefundNodes, drawSpecCompare } from "./refund";
 import type { AnnotationDrawState } from "./annotations";
-import type { JewelRingState } from "./jewel-radius";
 import type { NodeStyle } from "./node-frames";
 import type { SpecCompareOverlay } from "./refund";
-import type { WeaponSetNodes } from "./weapon-sets";
+import type { SpritePassState } from "../../assets/tree-sprites/sprite-pass";
 import { drawAnnotations } from "./annotations";
 import { isEdgeVisible } from "./edge-cull";
 
@@ -52,13 +55,9 @@ const MIN_MATCH_RING_RADIUS = 7;
 const MATCH_RING_GAP = 4;
 const MATCH_GLOW = 10;
 
-interface DrawState extends AnnotationDrawState, JewelRingState {
-  readonly graph: TreeGraphView;
-  readonly allocated: ReadonlySet<number>;
+interface DrawState extends AnnotationDrawState, SpritePassState {
   readonly matches: ReadonlySet<number>;
   readonly currentMatchId?: number | undefined;
-  /** The unallocated nodes of the previewed path. */
-  readonly path: ReadonlySet<number>;
   /** The first node of the path. It is next to an allocated node. */
   readonly pathStart: number | undefined;
   /** Allocated nodes that will be refunded if the hovered node is unallocated. */
@@ -69,8 +68,6 @@ interface DrawState extends AnnotationDrawState, JewelRingState {
   readonly power?: ReadonlyMap<number, string> | undefined;
   /** The node that a power report row focused. */
   readonly focusedId?: number | undefined;
-  /** The nodes of weapon set 1 and 2. Their allocated edges and nodes draw in set colors. */
-  readonly weaponSets?: WeaponSetNodes | undefined;
 }
 
 /** Adds the edge as a straight line, or as an arc of the orbit when `arc` is set. */
@@ -230,7 +227,7 @@ function drawMatchRing(ctx: CanvasRenderingContext2D, state: DrawState, node: Tr
   const center = project(state.view, node);
   const radius = Math.max(
     MIN_MATCH_RING_RADIUS,
-    NODE_RADIUS[node.kind] * state.view.scale + MATCH_RING_GAP,
+    (state.nodeRadii ?? NODE_RADIUS)[node.kind] * state.view.scale + MATCH_RING_GAP,
   );
   if (isOffscreen(center, radius, state.size)) {
     return;
@@ -256,6 +253,9 @@ function drawMatches(ctx: CanvasRenderingContext2D, state: DrawState): void {
 }
 
 function drawNode(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNodeView): void {
+  if (drawSpriteNodeOf(ctx, state, node, COLORS)) {
+    return;
+  }
   const center = project(state.view, node);
   const radius = Math.max(MIN_DRAW_RADIUS, NODE_RADIUS[node.kind] * state.view.scale);
   if (!isOffscreen(center, radius, state.size)) {
@@ -273,7 +273,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   strokePath(ctx, edges.preview, COLORS.path, 3);
   const active = activeAscendancies(state.allocated, state.nodeById);
   drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes, active), state.view, state.size);
-  drawJewelRings(ctx, jewelRings(state), state.nodeById, state.view, state.size);
+  drawJewelLayer(ctx, state);
 }
 
 function drawOverlays(ctx: CanvasRenderingContext2D, state: DrawState): void {
@@ -286,9 +286,8 @@ function drawOverlays(ctx: CanvasRenderingContext2D, state: DrawState): void {
 }
 
 /** Draws the tree. The context origin is the top-left corner of the canvas, in CSS pixels. */
-function drawTree(ctx: CanvasRenderingContext2D, state: DrawState): void {
-  ctx.fillStyle = COLORS.background;
-  ctx.fillRect(0, 0, state.size.width, state.size.height);
+function drawTree(ctx: CanvasRenderingContext2D, drawn: DrawState): void {
+  const state = beginTreeFrame(ctx, drawn, COLORS.background);
   drawBackdrop(ctx, state);
   for (const node of state.graph.nodes) {
     drawNode(ctx, state, node);
