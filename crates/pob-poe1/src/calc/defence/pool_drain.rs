@@ -25,7 +25,7 @@ struct PoolState {
     guard_typed: [f64; 5],
     ward: f64,
     ward_active_chance: f64,
-    frost_shield: f64,
+    ally_remaining: Vec<f64>,
     es: f64,
     mana: f64,
     life: f64,
@@ -46,7 +46,7 @@ impl PoolState {
             guard_typed: spec.typed_guard,
             ward: spec.ward,
             ward_active_chance: if spec.ward > 0.0 { 1.0 } else { 0.0 },
-            frost_shield: spec.frost_shield_life,
+            ally_remaining: spec.ally_pools.iter().map(|a| a.life).collect(),
             es: spec.es_cap,
             mana: spec.mana_unreserved,
             life: spec.life_recoverable,
@@ -342,10 +342,14 @@ fn reduce_pools_by_damage(
     state.clamp_non_negative();
     let mut ctx = init_mom_es_remaining(spec, &state, damages);
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-        if let Some(rem) = ctx.damages[i] {
-            let redirected = (rem * spec.frost_shield_mitigation / 100.0).min(state.frost_shield);
-            state.frost_shield = (state.frost_shield - redirected).floor();
-            let rem = rem - redirected;
+        if let Some(mut rem) = ctx.damages[i] {
+            for (remaining, ally) in state.ally_remaining.iter_mut().zip(&spec.ally_pools) {
+                if *remaining > 0.0 {
+                    let redirected = (rem * ally.percent).min(*remaining);
+                    *remaining = (*remaining - redirected).floor();
+                    rem -= redirected;
+                }
+            }
             state.recoupable[i] += rem;
             drain_type_damage(i, kind, rem, spec, &mut state, &mut ctx);
         }

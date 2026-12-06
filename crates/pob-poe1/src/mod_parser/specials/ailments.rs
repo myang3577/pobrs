@@ -257,6 +257,9 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
         "attacks with this weapon deal double damage to chilled enemies",
         |_| weapon_double_damage(true),
     ),
+    ("your elemental damage can shock", |_| {
+        vec![Mod::flag("ColdCanShock"), Mod::flag("FireCanShock")]
+    }),
     ("your @ damage can @", |c| damage_can_ailment(c, "Can")),
     ("your @ damage cannot @", |c| {
         damage_can_ailment(c, "Cannot")

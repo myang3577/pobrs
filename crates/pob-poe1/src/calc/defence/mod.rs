@@ -203,6 +203,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     attributes(env, out);
     life_and_mana(env, out);
     let groups = gems::enabled_groups(env.doc, env.data, &env.db);
+    gems::ally_life::count_summoned_minions(env, &groups, out);
     let reserved = auras::apply(env, &groups, env.constants, out);
     super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
     resistances::resistances(env, out);
@@ -223,6 +224,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     recovery::calculate(env, out);
     secondary::misc(env, out);
     avoidance::calculate(env, out);
+    gems::ally_life::apply_ally_life_pools(env, &groups, out);
     hit::calculate(env, out);
     player_misc::calculate(env, out);
     derived_keys::calculate(env, out);

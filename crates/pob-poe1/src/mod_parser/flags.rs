@@ -41,6 +41,7 @@ const KW_TRAP: u64 = KeywordFlags::TRAP.bits();
 const KW_WARCRY: u64 = KeywordFlags::WARCRY.bits();
 
 const AURA_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::AURA)];
+const GOLEM_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::GOLEM)];
 const HERALD_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::HERALD)];
 const MELEE_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::MELEE)];
 const RANGED_ATTACK_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::RANGED_ATTACK)];
@@ -129,7 +130,7 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("for ailments").flags(AILMENT),
     F::flag("for poison").keywords(KeywordFlags::POISON.bits() | KeywordFlags::MATCH_ALL.bits()),
     F::flag("warcry").keywords(KW_WARCRY),
-    F::flag("against you").aura(AuraWrap::EnemyModifier),
+    F::flag("against you").aura(AuraWrap::EnemyModifierActorEnemy),
     F::flag("area").flags(AREA),
     F::flag("projectile").flags(PROJECTILE),
 ];
@@ -184,6 +185,22 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("nearby allies have ").aura(AuraWrap::OnlyAllies),
     F::flag("nearby allies gain ").aura(AuraWrap::OnlyAllies),
     F::flag("nearby allies deal ").aura(AuraWrap::OnlyAllies),
+    F::flag("minions have ").aura(AuraWrap::MinionModifier),
+    F::flag("minions deal ").aura(AuraWrap::MinionModifier),
+    F::flag("minions gain ").aura(AuraWrap::MinionModifier),
+    F::flag("minions ").aura(AuraWrap::MinionModifier),
+    F::flag("golems have ")
+        .aura(AuraWrap::MinionModifier)
+        .tags(GOLEM_SKILL),
+    F::flag("golems deal ")
+        .aura(AuraWrap::MinionModifier)
+        .tags(GOLEM_SKILL),
+    F::flag("summoned golems have ")
+        .aura(AuraWrap::MinionModifier)
+        .tags(GOLEM_SKILL),
+    F::flag("summoned golems deal ")
+        .aura(AuraWrap::MinionModifier)
+        .tags(GOLEM_SKILL),
     F::flag("skills that have dealt a critical strike in the past 8 seconds deal ")
         .tags(&[TagSpec::Cond("CritInPast8Sec")]),
     F::flag("projectile attack skills have ").tags(RANGED_ATTACK_SKILL),

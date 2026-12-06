@@ -59,6 +59,22 @@ pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Confi
             db.add_mod(Mod::number(name, ModType::Override, potential).with_source("Config"));
         }
     }
+    for name in [
+        "TotalMinionLife",
+        "TotalSpectreLife",
+        "TotalTotemLife",
+        "TotalRadianceSentinelLife",
+        "TotalVoidSpawnLife",
+        "TotalStoneGolemLife",
+        "TotalVaalRejuvenationTotemLife",
+    ] {
+        if let Some(life) = config.input_number(name) {
+            db.add_mod(Mod::number(name, ModType::Override, life).with_source("Config"));
+        }
+    }
+    if let Some(life) = config.input_number("minionPactLife") {
+        db.add_mod(Mod::number("Multiplier:MinionLife", ModType::Base, life).with_source("Config"));
+    }
     add_spider_web(db, config);
 }
 

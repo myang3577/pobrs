@@ -5,6 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::ehp_keys::{self, MomPools};
 use super::{cfg, flag};
 use crate::calc::{
+    buffs::gems::ally_pools::{AllyPool, active_ally_pools},
     modlib::{modifier, round},
     output::Poe1CalcOutput,
     setup::Env,
@@ -62,8 +63,7 @@ pub(super) struct PoolSpec {
     pub(super) shared_guard_rate: f64,
     pub(super) typed_guard: [f64; 5],
     pub(super) typed_guard_rate: [f64; 5],
-    pub(super) frost_shield_life: f64,
-    pub(super) frost_shield_mitigation: f64,
+    pub(super) ally_pools: Vec<AllyPool>,
 }
 
 pub(super) fn build_shift_table(env: &Env<'_>) -> [[f64; 5]; 5] {
@@ -328,11 +328,12 @@ fn total_pool_for_type(i: usize, kind: &str, mom_pool: f64, spec: &PoolSpec) -> 
         0.0
     };
     pool += spec.typed_aegis[i].max(spec.shared_aegis).max(ele_aegis);
-    apply_bypass_buffer(
-        apply_guard_pool(pool, i, spec),
-        spec.frost_shield_life,
-        100.0 - spec.frost_shield_mitigation,
-    )
+    let mut pool = apply_guard_pool(pool, i, spec);
+    // Undo ally pool drains in reverse order to recover the incoming hit (`CalcDefence.lua:3221`).
+    for ally in spec.ally_pools.iter().rev() {
+        pool = apply_bypass_buffer(pool, ally.life, (1.0 - ally.percent) * 100.0);
+    }
+    pool
 }
 
 /// Life that damage can take before the player dies (`LifeRecoverable`).
@@ -435,8 +436,7 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         shared_guard_rate,
         typed_guard,
         typed_guard_rate,
-        frost_shield_life: out.stat("FrostShieldLife").max(0.0),
-        frost_shield_mitigation: out.stat("FrostShieldDamageMitigation").clamp(0.0, 100.0),
+        ally_pools: active_ally_pools(out),
     };
     let mut total_hit_pools = [0.0; 5];
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {

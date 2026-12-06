@@ -259,52 +259,7 @@ fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutp
 
 /// Allies and effects that take damage before the player.
 pub(super) fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let category = env.enemy.damage_type.as_str();
-    for (name, redirect, melee_only) in [
-        ("Minion", "takenFromMinionBeforeYou", false),
-        (
-            "RadianceSentinel",
-            "takenFromRadianceSentinelBeforeYou",
-            false,
-        ),
-        ("Spectre", "takenFromSpectresBeforeYou", false),
-        ("Totem", "takenFromTotemsBeforeYou", false),
-        (
-            "VaalRejuvenationTotem",
-            "takenFromVaalRejuvenationTotemsBeforeYou",
-            false,
-        ),
-        ("VoidSpawn", "takenFromVoidSpawnBeforeYou", false),
-        ("StoneGolem", "takenFromStoneGolemBeforeYou", true),
-    ] {
-        let mut mitigation = base_sum(env, &[redirect]);
-        if melee_only {
-            mitigation = match category {
-                "Melee" => mitigation,
-                "Average" => mitigation / 4.0,
-                _ => 0.0,
-            };
-        }
-        out.set(&format!("{name}AllyDamageMitigation"), mitigation);
-    }
-    out.set("FrostShieldLife", base_sum(env, &["FrostGlobeHealth"]));
-    out.set(
-        "FrostShieldDamageMitigation",
-        base_sum(env, &["FrostGlobeDamageMitigation"]),
-    );
-    let mut soul_link = base_sum(env, &["TakenFromParentESBeforeYou"]);
-    if soul_link == 0.0 {
-        soul_link = base_sum(env, &["TakenFromPartyMemberESBeforeYou"]);
-    }
-    out.set("SoulLinkMitigation", soul_link);
-    out.set(
-        "VaalArcticArmourLife",
-        base_sum(env, &["VaalArcticArmourMaxHits"]),
-    );
-    let arctic = env
-        .db
-        .sum(ModType::More, &["VaalArcticArmourMitigation"], &cfg());
-    out.set("VaalArcticArmourMitigation", (-arctic / 100.0).min(1.0));
+    crate::calc::buffs::gems::ally_pools::record_allies(env, out);
 }
 
 /// Sets Mind over Matter, bypass, guard, aegis, ally, and `<Type>TotalPool` stats.
