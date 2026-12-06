@@ -177,3 +177,18 @@ describe(parseItemDisplay, () => {
     expect(item.baseType).toBeUndefined();
   });
 });
+
+describe("catalyst descriptor mapping", () => {
+  it("maps Quality (X Modifiers) descriptor lines to actual Catalyst names", () => {
+    const cases: readonly (readonly [string, string])[] = [
+      ["Quality (Attack Modifiers): +20% (augmented)", "Abrasive (+20%)"],
+      ["Quality (Life and Mana Modifiers): +15% (augmented)", "Fertile (+15%)"],
+      ["Quality (Resistance Modifiers): +20% (augmented)", "Prismatic (+20%)"],
+      ["Quality (Elemental Modifiers): +10%", "Turbulent (+10%)"],
+    ];
+    for (const [line, expected] of cases) {
+      const item = parseItemDisplay(`Rarity: RARE\nDoom Bite\nSteel Ring\n${line}`);
+      expect(item.catalyst).toBe(expected);
+    }
+  });
+});

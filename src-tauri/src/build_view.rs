@@ -252,7 +252,7 @@ pub(crate) fn build_view(
             .collect(),
         full_dps_skills,
         skills: skills_view(doc, data, group_spirit.as_deref()),
-        items: items_view(doc),
+        items: items_view(doc, data),
         all_items: all_items(doc, data),
         config: config_view(doc),
         custom_mod_blocks: custom_mod_blocks_view(doc),

@@ -93,6 +93,10 @@ pub struct TreeNodeView {
     pub stats: Vec<String>,
     /// Mastery effects offered by this node. Empty for non-mastery nodes and `PoE` 2.
     pub mastery_effects: Vec<MasteryEffectView>,
+    /// Blight oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or
+    /// instilling this node. Empty when the node has no recipe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recipe: Vec<String>,
 }
 
 /// A circular arc that draws an edge between two nodes of the same group and orbit. The arc
@@ -226,6 +230,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 ascendancy_name: node.ascendancy_name.clone(),
                 stats: node.stats.clone(),
                 mastery_effects,
+                recipe: node.recipe.clone(),
             })
         })
         .collect();

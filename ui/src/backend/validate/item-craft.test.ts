@@ -21,6 +21,10 @@ describe("item craft and unique ranking validators and Tauri IPC", () => {
     const craft = {
       anoint: "Beef",
       base_name: "Steel Ring",
+      can_anoint: false,
+      can_catalyst: true,
+      can_influence: true,
+      can_socket: false,
       catalyst: "Fertile",
       catalyst_quality: 20,
       corrupted: true,
@@ -53,6 +57,8 @@ describe("item craft and unique ranking validators and Tauri IPC", () => {
       ],
       slot: "Belt",
       stat: "life",
+      total_candidates: 150,
+      truncated: true,
     };
     expect(parseUniqueRankingResult(ranking, "rank_uniques_for_slot")).toStrictEqual(ranking);
     expect(() =>

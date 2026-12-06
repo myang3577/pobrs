@@ -66,7 +66,7 @@ impl CraftText {
             .iter()
             .find_map(|line| anointed_node(&line.text))
             .map(str::to_owned);
-        let properties = parsed.state(game, &identity, &raw.text, mods, anoint);
+        let properties = parsed.state(game, &identity, &raw.text, mods, anoint, data);
         let next_source_index = lines.len();
         Self {
             lines,
@@ -79,6 +79,14 @@ impl CraftText {
 
     pub(super) fn text_at(&self, index: usize) -> &str {
         self.lines.get(index).map_or("", |line| line.text.trim())
+    }
+
+    pub(super) fn current_text(&self) -> String {
+        self.lines
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     pub(super) fn item_class(&self) -> Option<&str> {

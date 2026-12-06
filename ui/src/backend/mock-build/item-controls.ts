@@ -11,6 +11,7 @@ import type {
   TaggedModLine,
   VariantOption,
 } from "../types";
+import { itemCapabilitiesOf } from "../../header/item-slots";
 
 const DEFAULT_ROLL = 0.5;
 const RANGE_PATTERN = /\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)/u;
@@ -493,8 +494,10 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
   const body = lines.slice(bodyStart);
   const mods = parseMockMods(body);
   const twiceCorrupted = game === "poe2" && body.includes("Twice Corrupted");
+  const sockets = parseSocketsValue(body);
   return {
     ...parsePoe1CraftFields(game, body, baseName),
+    ...itemCapabilitiesOf({ baseName, game, raw, sockets }),
     anoint: parseAnointFromMods(mods),
     base_name: baseName,
     corrupted: twiceCorrupted || body.includes("Corrupted"),
@@ -503,7 +506,7 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
     name,
     quality: parseQualityValue(body),
     rarity,
-    sockets: parseSocketsValue(body),
+    sockets,
     twice_corrupted: twiceCorrupted,
   };
 }

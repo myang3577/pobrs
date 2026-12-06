@@ -72,7 +72,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
   it("shows stat-diff preview badges when hovering a unique in UniqueBrowser", async () => {
     await openItemsTab("PoE 1");
     const list = await openUniqueList();
-    const headhunter = await within(list).findByRole("button", { name: /Headhunter/u });
+    const headhunter = await within(list).findByRole("button", { name: /^Headhunter/u });
 
     fireEvent.mouseEnter(headhunter);
     const diffBox = await screen.findByLabelText("Item stat diff preview");
@@ -85,8 +85,8 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     const client = await openItemsTab("PoE 1");
     const previewSpy = vi.spyOn(client, "previewEquipItem");
     const list = await openUniqueList();
-    const headhunter = await within(list).findByRole("button", { name: /Headhunter/u });
-    const jewel = await within(list).findByRole("button", { name: /Brutal Restraint/u });
+    const headhunter = await within(list).findByRole("button", { name: /^Headhunter/u });
+    const jewel = await within(list).findByRole("button", { name: /^Brutal Restraint/u });
 
     fireEvent.mouseEnter(headhunter);
     await screen.findByLabelText("Item stat diff preview");

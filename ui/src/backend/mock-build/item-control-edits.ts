@@ -20,6 +20,7 @@ import type {
   ItemCraftPatch,
   VariantSlot,
 } from "../types";
+import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../header/item-slots";
 import { itemTitleFromRaw } from "./item-pool";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
@@ -37,7 +38,19 @@ function updateRawById(build: BuildView, itemId: number, nextRaw: string): Build
   const title = itemTitleFromRaw(nextRaw);
   const all_items = build.all_items.map((item) => {
     if (item.id === itemId) {
-      return { ...item, controls, craft_state: craftState, raw: nextRaw, title };
+      return {
+        ...item,
+        compatible_slots: compatibleSlotsForItem({
+          baseName: craftState.base_name,
+          game: build.game,
+          isJewel: item.is_jewel,
+          raw: nextRaw,
+        }),
+        controls,
+        craft_state: craftState,
+        raw: nextRaw,
+        title,
+      };
     }
     return item;
   });
@@ -415,12 +428,32 @@ function resolveCatalystQuality(
   return patchQuality ?? prevQuality ?? 20;
 }
 
+function resolveCraftCaps(
+  game: Game,
+  existing: BuildItemView,
+  patch: ItemCraftPatch,
+): ReturnType<typeof itemCapabilitiesOf> {
+  const caps = itemCapabilitiesOf({
+    baseName: patch.base_name ?? existing.craft_state.base_name,
+    game,
+    raw: existing.raw,
+    sockets: patch.sockets ?? existing.craft_state.sockets,
+  });
+  if (patch.anoint !== undefined && patch.anoint !== null && !caps.can_anoint) {
+    throw new Error("this item cannot be anointed");
+  }
+  return caps;
+}
+
 function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftPatch): BuildView {
   validateMockCraftPatch(build.game, patch);
-  const prev = findItemOrThrow(build, itemId).craft_state;
+  const existing = findItemOrThrow(build, itemId);
+  const prev = existing.craft_state;
+  const nextCaps = resolveCraftCaps(build.game, existing, patch);
   const twiceCorrupted = resolveTwiceCorrupted(prev.twice_corrupted, patch);
   const catalyst = resolveNullableField(patch.catalyst, prev.catalyst);
   const nextState: BuildItemView["craft_state"] = {
+    ...nextCaps,
     anoint: resolveNullableField(patch.anoint, prev.anoint),
     base_name: patch.base_name ?? prev.base_name,
     catalyst,

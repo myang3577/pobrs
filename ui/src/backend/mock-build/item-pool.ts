@@ -5,6 +5,7 @@
 
 import type { BuildItemView, BuildView, JewelItemView } from "../types";
 import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
+import { compatibleSlotsForItem } from "../../header/item-slots";
 import { slotsForGame } from "../../header/game-metadata";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
@@ -111,12 +112,20 @@ function requireItemText(rawText: string): string {
 
 function addItem(build: BuildView, rawText: string): BuildView {
   const trimmed = requireItemText(rawText);
+  const craft_state = parseMockItemCraftState(build.game, trimmed);
+  const is_jewel = isMockJewelText(trimmed);
   const nextEntry: BuildItemView = {
+    compatible_slots: compatibleSlotsForItem({
+      baseName: craft_state.base_name,
+      game: build.game,
+      isJewel: is_jewel,
+      raw: trimmed,
+    }),
     controls: parseMockItemControls(build.game, trimmed),
-    craft_state: parseMockItemCraftState(build.game, trimmed),
+    craft_state,
     equipped_slot: null,
     id: nextItemId(build.all_items),
-    is_jewel: isMockJewelText(trimmed),
+    is_jewel,
     raw: trimmed,
     title: itemTitleFromRaw(trimmed),
     used_in_sets: [],
@@ -132,8 +141,11 @@ function withActiveSet(sets: readonly number[], activeSet: number): readonly num
   return [...sets, activeSet];
 }
 
-function equipPoolItem(build: BuildView, itemId: number, slot: string): BuildView {
-  const trimmedSlot = slot.trim();
+function requireCompatiblePoolItem(
+  build: BuildView,
+  itemId: number,
+  trimmedSlot: string,
+): BuildItemView {
   if (!slotsForGame(build.game).includes(trimmedSlot)) {
     throw new Error(`invalid ${build.game} item slot '${trimmedSlot}'`);
   }
@@ -141,6 +153,15 @@ function equipPoolItem(build: BuildView, itemId: number, slot: string): BuildVie
   if (target === undefined) {
     throw new Error(`item ${itemId} not found in the active build`);
   }
+  if (!target.compatible_slots.includes(trimmedSlot)) {
+    throw new Error(`cannot equip ${target.title} into slot '${trimmedSlot}'`);
+  }
+  return target;
+}
+
+function equipPoolItem(build: BuildView, itemId: number, slot: string): BuildView {
+  const trimmedSlot = slot.trim();
+  const target = requireCompatiblePoolItem(build, itemId, trimmedSlot);
   const all_items = build.all_items.map((item) => {
     if (item.id === itemId) {
       return {
@@ -214,6 +235,12 @@ function updateItemById(build: BuildView, itemId: number, rawText: string): Buil
     if (item.id === itemId) {
       return {
         ...item,
+        compatible_slots: compatibleSlotsForItem({
+          baseName: craft_state.base_name,
+          game: build.game,
+          isJewel,
+          raw: trimmed,
+        }),
         controls: parseMockItemControls(build.game, trimmed),
         craft_state,
         is_jewel: isJewel,

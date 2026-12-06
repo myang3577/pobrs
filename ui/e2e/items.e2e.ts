@@ -58,9 +58,9 @@ test("filters BaseItemPicker, adds to pool, and equips a created base item", asy
   await page.getByLabel("Search base items").fill("Opal");
 
   const list = page.getByRole("list", { name: "Base items" });
-  await expect(list.getByRole("button", { name: /Opal Ring/u })).toBeVisible();
-  await list.getByRole("button", { name: "Add to item pool" }).click();
-  await list.getByRole("button", { name: "Direct equip to Ring 1" }).click();
+  await expect(list.getByRole("button", { name: /^Opal Ring\b/u })).toBeVisible();
+  await list.getByRole("button", { name: "Add Opal Ring to item pool" }).click();
+  await list.getByRole("button", { name: "Equip Opal Ring to Ring 1" }).click();
 
   await expect(page.getByRole("button", { name: /Ring 1: .*Opal Ring/u })).toBeVisible();
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
@@ -74,10 +74,10 @@ test("filters UniqueBrowser, previews target-slot hover diff, ranks, and equips 
 
   await page.getByRole("button", { name: "Browse Uniques" }).click();
   const list = page.getByRole("list", { name: "Unique items" });
-  await expect(list.getByRole("button", { name: /Headhunter/u })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Headhunter \(/u })).toBeVisible();
 
   await page.getByLabel("Unique item type").selectOption("Belt");
-  await list.getByRole("button", { name: /Headhunter/u }).hover();
+  await list.getByRole("button", { name: /^Headhunter \(/u }).hover();
   const diff = page.getByLabel("Item stat diff preview");
   await expect(diff).toBeVisible();
   await expect(diff).toContainText("Equip in Belt");
@@ -85,8 +85,8 @@ test("filters UniqueBrowser, previews target-slot hover diff, ranks, and equips 
 
   await page.getByLabel("Unique item type").selectOption("");
   await page.getByLabel("Unique target slot").selectOption("Ring 2");
-  await expect(list.getByRole("button", { name: /Kalandra's Touch/u })).toBeVisible();
-  await list.getByRole("button", { name: "Add to item pool" }).click();
+  await expect(list.getByRole("button", { name: /^Kalandra's Touch \(/u })).toBeVisible();
+  await list.getByRole("button", { name: "Add Kalandra's Touch to item pool" }).click();
   await expect(page.getByRole("region", { name: "Item and jewel pool" })).toContainText(
     "Kalandra's Touch",
   );
@@ -95,7 +95,10 @@ test("filters UniqueBrowser, previews target-slot hover diff, ranks, and equips 
   await page.getByLabel("Rank uniques by impact").check();
   await page.getByLabel("Unique rank stat").selectOption("life");
   await expect(list.getByLabel("Unique impact delta").first()).toBeVisible();
-  await list.getByRole("button", { name: "Direct equip to Belt" }).first().click();
+  await list
+    .getByRole("button", { name: /^Equip .* to Belt$/u })
+    .first()
+    .click();
 
   await expect(page.getByRole("button", { name: /^Belt: (?!empty)/u })).toBeVisible();
 });
@@ -121,10 +124,7 @@ test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint
 
   await workbench.getByLabel("Item catalyst").selectOption("Fertile");
   await expect(workbench.getByLabel("Item catalyst")).toHaveValue("Fertile");
-
-  await workbench.getByLabel("Search anoint notable").fill("notable 4");
-  await workbench.getByRole("button", { name: /notable 4/u }).click();
-  await expect(workbench.getByRole("button", { name: "Clear anoint" })).toBeVisible();
+  await expect(workbench.getByLabel("Search anoint notable")).toBeHidden();
 
   await workbench.getByRole("button", { name: "Swap base" }).click();
   await workbench.getByRole("button", { name: /Opal Ring/u }).click();
@@ -139,6 +139,18 @@ test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint
 
   await workbench.getByRole("button", { name: "Remove modifier +35 to maximum Life" }).click();
   await expectSidebarStat(page, "Life", "4,210");
+
+  await equipCustomItem(
+    page,
+    "Amulet",
+    "Rarity: RARE\nAmber Charm\nCitrine Amulet\n+20 to Strength",
+  );
+  await expect(
+    page.getByRole("button", { name: "Amulet: Amber Charm — Citrine Amulet" }),
+  ).toBeVisible();
+  await workbench.getByLabel("Search anoint notable").fill("notable 4");
+  await workbench.getByRole("button", { name: /notable 4/u }).click();
+  await expect(workbench.getByRole("button", { name: "Clear anoint" })).toBeVisible();
 });
 
 test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Variant", async ({

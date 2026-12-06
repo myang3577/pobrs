@@ -74,6 +74,7 @@ pub(crate) fn cluster_graph_view(
                 ascendancy_name: None,
                 stats: cn.stats.clone(),
                 mastery_effects: Vec::new(),
+                recipe: Vec::new(),
             })
         })
         .collect();

@@ -5,19 +5,25 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import {
+  collectOccupiedSlots,
+  collectSocketedIds,
+  inferPoolPreviewSlot,
+  isItemInUse,
+  matchesPoolFilter,
+  poolSlotsForGame,
+} from "./pool-slot";
 import { AddPoolItemForm } from "./AddPoolItemForm";
 import { CardLayout } from "../card/CardLayout";
 import type { ItemEditContext } from "../ItemControls";
 import type { JSX } from "react";
+import type { PoolFilter } from "./pool-slot";
 import { PoolItemEditor } from "./PoolItemEditor";
 import { PoolItemRow } from "./PoolItemRow";
 import type { PreviewEquipFn } from "./use-item-diff-preview";
-import { inferPoolPreviewSlot } from "./pool-slot";
-import { slotsForGame } from "../../../header/game-metadata";
+import { useExclusiveEdit } from "../editor-tools/item-edit-lock";
 import { useItemDiffPreview } from "./use-item-diff-preview";
 import { useState } from "react";
-
-type PoolFilter = "all" | "jewels" | "unequipped";
 
 const FILTER_OPTIONS: readonly { readonly id: PoolFilter; readonly label: string }[] = [
   { id: "unequipped", label: "Unequipped" },
@@ -42,34 +48,6 @@ interface ItemPoolProps extends Omit<ItemEditContext, "craftOpen" | "onCraftOpen
   readonly onPreviewEquip?: PreviewEquipFn | undefined;
 }
 
-function isItemInUse(item: BuildItemView, socketedIds: ReadonlySet<number>): boolean {
-  return item.used_in_sets.length > EMPTY_LENGTH || socketedIds.has(item.id);
-}
-
-function matchesFilter(
-  item: BuildItemView,
-  filter: PoolFilter,
-  socketedIds: ReadonlySet<number>,
-): boolean {
-  if (filter === "jewels") {
-    return item.is_jewel;
-  }
-  if (filter === "unequipped") {
-    return !isItemInUse(item, socketedIds);
-  }
-  return true;
-}
-
-function collectSocketedIds(jewelSockets: readonly TreeJewelSocketView[]): ReadonlySet<number> {
-  const ids = new Set<number>();
-  for (const socket of jewelSockets) {
-    if (socket.item_id !== null) {
-      ids.add(socket.item_id);
-    }
-  }
-  return ids;
-}
-
 interface PoolActions {
   readonly confirmDeleteId: number | undefined;
   readonly editingItem: BuildItemView | undefined;
@@ -79,6 +57,7 @@ interface PoolActions {
   readonly handleConfirmDelete: (itemId: number) => void;
   readonly handleEdit: (itemId: number) => void;
   readonly handleHover: (item: BuildItemView) => void;
+  readonly handleHoverEnd: () => void;
   readonly handleRequestDelete: (item: BuildItemView) => void;
 }
 
@@ -159,6 +138,9 @@ function usePoolActions(
     handleHover: (item) => {
       setState({ ...state, hoveredId: item.id });
     },
+    handleHoverEnd: () => {
+      setState({ ...state, hoveredId: undefined });
+    },
     handleRequestDelete,
     hoveredItem: allItems.find((item) => item.id === state.hoveredId),
   };
@@ -184,14 +166,15 @@ function previewHandlerWhenEditable(
   return onPreviewEquip;
 }
 
-function voidAction<Args extends readonly unknown[]>(
+function wrapRowAction<Args extends readonly unknown[]>(
   fn: ((...args: Args) => Promise<boolean>) | undefined,
+  runExclusive: (edit: () => Promise<boolean>) => Promise<boolean>,
 ): ((...args: Args) => void) | undefined {
   if (fn === undefined) {
     return undefined;
   }
   return (...args) => {
-    void fn(...args);
+    void runExclusive(async () => fn(...args));
   };
 }
 
@@ -216,17 +199,20 @@ function ItemPool({
 }: ItemPoolProps): JSX.Element {
   const [filter, setFilter] = useState<PoolFilter>("unequipped");
   const [craftOpen, setCraftOpen] = useState(false);
-  const slots = slotsForGame(game);
+  const { runExclusive, saving: busy } = useExclusiveEdit();
+  const slots = poolSlotsForGame(game);
   const socketedIds = collectSocketedIds(jewelSockets);
-  const visible = allItems.filter((item) => matchesFilter(item, filter, socketedIds));
+  const visible = allItems.filter((item) => matchesPoolFilter(item, filter, socketedIds));
   const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
   const hoverDiff = useItemDiffPreview(previewHandlerWhenEditable(canEdit, onPreviewEquip), {
     rawText: actions.hoveredItem?.raw,
     revision: buildRevision,
-    slot: inferPoolPreviewSlot(actions.hoveredItem, slots),
+    slot: inferPoolPreviewSlot(actions.hoveredItem, {
+      game,
+      occupiedSlots: collectOccupiedSlots(allItems),
+      slots,
+    }),
   });
-  const onEquipRow = voidAction(onEquipPoolItem);
-  const onDuplicateRow = voidAction(onDuplicatePoolItem);
 
   return (
     <section aria-label="Item and jewel pool" className="item-pool">
@@ -260,13 +246,14 @@ function ItemPool({
               key={item.id}
               item={item}
               slots={slots}
-              canEdit={canEdit}
+              canEdit={canEdit && !busy}
               confirming={actions.confirmDeleteId === item.id}
               socketedIds={socketedIds}
               onHover={actions.handleHover}
+              onHoverEnd={actions.handleHoverEnd}
               onEdit={actions.handleEdit}
-              onEquipToSlot={onEquipRow}
-              onDuplicate={onDuplicateRow}
+              onEquipToSlot={wrapRowAction(onEquipPoolItem, runExclusive)}
+              onDuplicate={wrapRowAction(onDuplicatePoolItem, runExclusive)}
               onRequestDelete={actions.handleRequestDelete}
               onConfirmDelete={actions.handleConfirmDelete}
               onCancelDelete={actions.handleCancelDelete}

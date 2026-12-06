@@ -71,6 +71,11 @@ pub struct UniqueRankingResult {
     pub stat: ItemRankStat,
     /// Value before equipping a candidate, or zero if no finite baseline exists.
     pub baseline_value: f64,
+    /// Number of catalog uniques matching the slot and filters before the candidate cap.
+    pub total_candidates: usize,
+    /// True when more than `MAX_UNIQUE_RANK_CANDIDATES` uniques matched and only the cap were
+    /// ranked.
+    pub truncated: bool,
     /// Entries sorted by descending delta. Entries without a finite delta are omitted.
     pub entries: Vec<UniqueRankEntry>,
 }
@@ -137,7 +142,7 @@ impl AppState {
 }
 
 impl UniqueRankingSnapshot {
-    fn candidates(&self) -> Vec<&UniqueItemDef> {
+    fn candidates(&self) -> (Vec<&UniqueItemDef>, usize) {
         let mut candidates: Vec<_> = self
             .bundle
             .data
@@ -161,6 +166,7 @@ impl UniqueRankingSnapshot {
                     })
             })
             .collect();
+        let total_candidates = candidates.len();
         candidates.sort_by_key(|unique| {
             (
                 &unique.name,
@@ -170,7 +176,7 @@ impl UniqueRankingSnapshot {
             )
         });
         candidates.truncate(MAX_UNIQUE_RANK_CANDIDATES);
-        candidates
+        (candidates, total_candidates)
     }
 
     /// Calculates the baseline once and compares each candidate using the same stat key.
@@ -180,10 +186,13 @@ impl UniqueRankingSnapshot {
     /// Returns an error if the baseline calculation fails or the build has no next item ID.
     pub fn compute(&self, stat: ItemRankStat) -> Result<UniqueRankingResult, AppError> {
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
+        let (candidates, total_candidates) = self.candidates();
         let mut result = UniqueRankingResult {
             slot: self.slot.clone(),
             stat,
             baseline_value: 0.0,
+            total_candidates,
+            truncated: total_candidates > MAX_UNIQUE_RANK_CANDIDATES,
             entries: Vec::new(),
         };
         let Some((key, before)) = stat.keys().iter().find_map(|&key| {
@@ -201,12 +210,18 @@ impl UniqueRankingSnapshot {
             ));
         }
         result.baseline_value = normalize_zero(before);
-        result.entries = self.evaluate_candidates(id, key, before);
+        result.entries = self.evaluate_candidates(&candidates, id, key, before);
         Ok(result)
     }
 
-    fn evaluate_candidates(&self, id: u32, key: &str, before: f64) -> Vec<UniqueRankEntry> {
-        let candidates: Vec<_> = self.candidates().into_iter().enumerate().collect();
+    fn evaluate_candidates(
+        &self,
+        candidates: &[&UniqueItemDef],
+        id: u32,
+        key: &str,
+        before: f64,
+    ) -> Vec<UniqueRankEntry> {
+        let candidates: Vec<_> = candidates.iter().copied().enumerate().collect();
         let mut entries = evaluate_parallel(
             &candidates,
             available_workers(MAX_UNIQUE_WORKERS),

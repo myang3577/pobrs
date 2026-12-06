@@ -4,6 +4,7 @@
 import type { JSX } from "react";
 
 interface PickerRowActionsProps {
+  readonly itemName: string;
   readonly equipSlot: string | null;
   readonly rawText: string;
   readonly onDirectEquip?: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
@@ -12,6 +13,7 @@ interface PickerRowActionsProps {
 
 /** Direct one-click `Equip` and `+ Pool` action buttons for unique and base item picker rows. */
 function PickerRowActions({
+  itemName,
   equipSlot,
   rawText,
   onDirectEquip,
@@ -23,7 +25,7 @@ function PickerRowActions({
         <button
           type="button"
           className="picker-action"
-          aria-label={`Direct equip to ${equipSlot}`}
+          aria-label={`Equip ${itemName} to ${equipSlot}`}
           onClick={() => {
             void onDirectEquip(equipSlot, rawText);
           }}
@@ -35,7 +37,7 @@ function PickerRowActions({
         <button
           type="button"
           className="picker-action"
-          aria-label="Add to item pool"
+          aria-label={`Add ${itemName} to item pool`}
           onClick={() => {
             void onAddToPool(rawText);
           }}

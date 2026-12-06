@@ -2,7 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { JSX } from "react";
+import type { JSX, KeyboardEvent } from "react";
 import { useState } from "react";
 
 interface QualityInputProps {
@@ -12,7 +12,7 @@ interface QualityInputProps {
   readonly fallback: number;
   readonly max: number;
   readonly disabled: boolean;
-  readonly onCommit: (value: number) => void;
+  readonly onCommit: (value: number) => Promise<boolean>;
 }
 
 function clampQuality(raw: string, max: number): number | undefined {
@@ -40,13 +40,23 @@ function QualityInput({
     setDraft(String(value ?? fallback));
   }
 
-  function commit(): void {
+  async function commit(): Promise<void> {
     const parsed = clampQuality(draft, max);
     if (parsed !== undefined && parsed !== value) {
-      onCommit(parsed);
+      const ok = await onCommit(parsed);
+      if (!ok) {
+        setDraft(String(value ?? fallback));
+      }
       return;
     }
     setDraft(String(value ?? fallback));
+  }
+
+  function handleEnter(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void commit();
+    }
   }
 
   return (
@@ -62,13 +72,10 @@ function QualityInput({
         onChange={(event) => {
           setDraft(event.target.value);
         }}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          }
+        onBlur={() => {
+          void commit();
         }}
+        onKeyDown={handleEnter}
       />
     </label>
   );

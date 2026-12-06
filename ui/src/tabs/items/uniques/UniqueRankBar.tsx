@@ -12,17 +12,25 @@ interface UniqueRankBarProps {
   readonly hasRankSlot: boolean;
   readonly loading: boolean;
   readonly error: string;
+  readonly truncated: boolean;
+  readonly evaluatedCount: number;
+  readonly totalCandidates: number;
   readonly onToggle: (enabled: boolean) => void;
   readonly onStatChange: (stat: ItemRankStat) => void;
 }
 
-/** Opt-in impact ranking toggle, metric selector, and loading/error status for uniques. */
+/**
+ * Opt-in impact ranking toggle, metric selector, and loading/error/truncation status for uniques.
+ */
 function UniqueRankBar({
   enabled,
   stat,
   hasRankSlot,
   loading,
   error,
+  truncated,
+  evaluatedCount,
+  totalCandidates,
   onToggle,
   onStatChange,
 }: UniqueRankBarProps): JSX.Element {
@@ -70,6 +78,12 @@ function UniqueRankBar({
       {enabled && error !== "" && (
         <span className="error" role="alert">
           {error}
+        </span>
+      )}
+      {enabled && !loading && error === "" && truncated && (
+        <span className="muted" role="status">
+          Ranked top {evaluatedCount} of {totalCandidates} matching uniques. Refine search to rank
+          others.
         </span>
       )}
     </div>

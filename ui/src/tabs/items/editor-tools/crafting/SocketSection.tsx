@@ -36,10 +36,23 @@ function SocketSection({ game, craftState, disabled, onPatch }: SocketSectionPro
     setSocketsDraft(craftState.sockets);
   }
 
-  function commitSockets(): void {
+  async function commitSockets(): Promise<void> {
     const trimmed = socketsDraft.trim();
     if (trimmed !== craftState.sockets) {
-      void onPatch({ sockets: trimmed });
+      const ok = await onPatch({ sockets: trimmed });
+      if (!ok) {
+        setSocketsDraft(craftState.sockets);
+      }
+      return;
+    }
+    setSocketsDraft(craftState.sockets);
+  }
+
+  async function applyPreset(sockets: string): Promise<void> {
+    setSocketsDraft(sockets);
+    const ok = await onPatch({ sockets });
+    if (!ok) {
+      setSocketsDraft(craftState.sockets);
     }
   }
 
@@ -84,11 +97,13 @@ function SocketSection({ game, craftState, disabled, onPatch }: SocketSectionPro
             onChange={(event) => {
               setSocketsDraft(event.target.value);
             }}
-            onBlur={commitSockets}
+            onBlur={() => {
+              void commitSockets();
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                commitSockets();
+                void commitSockets();
               }
             }}
           />
@@ -100,8 +115,7 @@ function SocketSection({ game, craftState, disabled, onPatch }: SocketSectionPro
             disabled={disabled}
             aria-label={`Set sockets ${preset.label}`}
             onClick={() => {
-              setSocketsDraft(preset.sockets);
-              void onPatch({ sockets: preset.sockets });
+              void applyPreset(preset.sockets);
             }}
           >
             {preset.label}

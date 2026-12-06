@@ -135,6 +135,9 @@ function UniqueItemPicker({
         hasRankSlot={rankSlot !== undefined}
         rankingLoading={ranking.loading}
         rankingError={ranking.error}
+        rankingTruncated={ranking.result?.truncated ?? false}
+        rankingEvaluated={ranking.result?.entries.length ?? 0}
+        rankingTotalCandidates={ranking.result?.total_candidates ?? 0}
         onFilterChange={setFilter}
       />
       <PickerNotice list={uniques} noun="unique items" />

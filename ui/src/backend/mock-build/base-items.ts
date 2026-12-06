@@ -241,17 +241,19 @@ function mockRankUniquesForSlot(
   const needle = (input.query ?? "").trim().toLowerCase();
   const typeFilter = (input.itemType ?? "").trim();
   const baseline = readRankStat(build.stats, input.stat);
-  const entries: UniqueRankEntry[] = mockUniques(build.game)
-    .filter(
-      (entry) =>
-        slotMatchesUnique(slot, entry) &&
-        (typeFilter === "" || entry.item_type === typeFilter) &&
-        (needle === "" ||
-          entry.name.toLowerCase().includes(needle) ||
-          entry.base_name.toLowerCase().includes(needle) ||
-          entry.item_type.toLowerCase().includes(needle) ||
-          entry.raw.toLowerCase().includes(needle)),
-    )
+  const matched = mockUniques(build.game).filter(
+    (entry) =>
+      slotMatchesUnique(slot, entry) &&
+      (typeFilter === "" || entry.item_type === typeFilter) &&
+      (needle === "" ||
+        entry.name.toLowerCase().includes(needle) ||
+        entry.base_name.toLowerCase().includes(needle) ||
+        entry.item_type.toLowerCase().includes(needle) ||
+        entry.raw.toLowerCase().includes(needle)),
+  );
+  const totalCandidates = matched.length;
+  const entries: UniqueRankEntry[] = matched
+    .slice(0, 128)
     .map((entry) => {
       const after = readRankStat(evaluateRaw(slot, entry.raw), input.stat);
       const delta = after - baseline;
@@ -265,7 +267,14 @@ function mockRankUniquesForSlot(
       };
     })
     .toSorted((left, right) => right.delta - left.delta || left.name.localeCompare(right.name));
-  return { baseline_value: baseline, entries, slot, stat: input.stat };
+  return {
+    baseline_value: baseline,
+    entries,
+    slot,
+    stat: input.stat,
+    total_candidates: totalCandidates,
+    truncated: totalCandidates > 128,
+  };
 }
 
 export { mockBaseItems, mockRankUniquesForSlot, mockUniques };

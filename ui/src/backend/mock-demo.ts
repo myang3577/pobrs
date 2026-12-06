@@ -17,6 +17,7 @@ import type {
   TreeNodeKind,
 } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
+import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
 import { recalculate } from "./mock-stats";
 import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
@@ -148,10 +149,17 @@ function demoTree(game: Game): TreeGraphView {
 
 function demoAllItems(game: Game): BuildView["all_items"] {
   const ringRaw = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
+  const ringCraft = parseMockItemCraftState(game, ringRaw);
   return [
     {
+      compatible_slots: compatibleSlotsForItem({
+        baseName: ringCraft.base_name,
+        game,
+        isJewel: false,
+        raw: ringRaw,
+      }),
       controls: parseMockItemControls(game, ringRaw),
-      craft_state: parseMockItemCraftState(game, ringRaw),
+      craft_state: ringCraft,
       equipped_slot: "Ring 1",
       id: 1,
       is_jewel: false,
@@ -160,6 +168,7 @@ function demoAllItems(game: Game): BuildView["all_items"] {
       used_in_sets: [1],
     },
     ...DEMO_JEWELS.map((jewel) => ({
+      compatible_slots: [],
       controls: parseMockItemControls(game, jewel.raw),
       craft_state: parseMockItemCraftState(game, jewel.raw),
       equipped_slot: null,

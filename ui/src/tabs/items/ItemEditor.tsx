@@ -2,7 +2,7 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 import type { Game, ItemControlsMeta, ItemView, RuneOption } from "../../backend/types";
-import { useRef, useState } from "react";
+import { guardControlHandlers, useExclusiveEdit } from "./editor-tools/item-edit-lock";
 import { CardLayout } from "./card/CardLayout";
 import { ItemControls } from "./ItemControls";
 import type { ItemEditContext } from "./ItemControls";
@@ -10,6 +10,7 @@ import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import { RawItemEditForm } from "./editor-tools/RawItemEditForm";
 import { useItemDiffPreview } from "./pool/use-item-diff-preview";
+import { useState } from "react";
 
 interface ItemEditorProps extends ItemEditContext {
   readonly buildRevision: number;
@@ -46,8 +47,7 @@ function ItemEditor({
   onPreview,
 }: ItemEditorProps): JSX.Element {
   const [draft, setDraft] = useState<string>();
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
+  const { runExclusive, saving } = useExclusiveEdit();
   const unchanged = draft !== undefined && draft.trim() === item.raw.trim();
   const diff = useItemDiffPreview(onPreview, {
     rawText: previewTextOf(draft, unchanged),
@@ -69,14 +69,16 @@ function ItemEditor({
               tree={tree}
               listBaseItems={listBaseItems}
               runesCatalog={runesCatalog}
+              disabled={saving}
               craftOpen={craftOpen}
               onCraftOpenChange={onCraftOpenChange}
-              handlers={controlHandlers}
+              handlers={guardControlHandlers(controlHandlers, runExclusive)}
             />
           )}
           <pre aria-label="Item text">{item.raw}</pre>
           <button
             type="button"
+            disabled={saving}
             onClick={() => {
               setDraft(item.raw);
             }}
@@ -88,18 +90,8 @@ function ItemEditor({
     );
   }
   async function save(text: string): Promise<void> {
-    if (savingRef.current) {
-      return;
-    }
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      if (await onSave(item.slot, text)) {
-        setDraft(undefined);
-      }
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
+    if (await runExclusive(async () => onSave(item.slot, text))) {
+      setDraft(undefined);
     }
   }
   return (

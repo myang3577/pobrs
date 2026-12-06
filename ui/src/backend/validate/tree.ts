@@ -60,8 +60,20 @@ function parseMasteryEffectView(value: unknown, command: string, field: string):
   };
 }
 
+function parseOptionalStringArray(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): readonly string[] | undefined {
+  if (obj[key] === undefined) {
+    return undefined;
+  }
+  return parseStringArray(obj, key, command);
+}
+
 function parseTreeNodeView(value: unknown, command: string, index: number): TreeNodeView {
   const obj = expectRecord(value, command, `nodes[${index}]`);
+  const recipe = parseOptionalStringArray(obj, "recipe", command);
   return {
     ascendancy: expectBoolean(obj, "ascendancy", command),
     ascendancy_name: expectNullableString(obj, "ascendancy_name", command),
@@ -71,6 +83,7 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
       parseMasteryEffectView(effect, command, `nodes[${index}].mastery_effects[${effectIdx}]`),
     ),
     name: expectString(obj, "name", command),
+    ...(recipe !== undefined && { recipe }),
     stats: parseStringArray(obj, "stats", command),
     x: expectNumber(obj, "x", command),
     y: expectNumber(obj, "y", command),
@@ -199,6 +212,7 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
   return expectArray(response, "all_items", command).map((entry, index) => {
     const obj = expectRecord(entry, command, `all_items[${index}]`);
     return {
+      compatible_slots: parseStringArray(obj, "compatible_slots", command),
       controls: parseItemControlsMeta(obj["controls"], command, `all_items[${index}].controls`),
       craft_state: parseItemCraftState(
         obj["craft_state"],

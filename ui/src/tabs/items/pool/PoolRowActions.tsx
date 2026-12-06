@@ -7,6 +7,8 @@
 import type { BuildItemView } from "../../../backend/types";
 import type { JSX } from "react";
 
+const EMPTY_LENGTH = 0;
+
 interface PoolRowActionsProps {
   readonly item: BuildItemView;
   readonly slots: readonly string[];
@@ -33,9 +35,10 @@ function PoolRowActions({
   onConfirmDelete,
   onCancelDelete,
 }: PoolRowActionsProps): JSX.Element {
+  const validSlots = item.compatible_slots.filter((slot) => slots.includes(slot));
   return (
     <div className="form-row">
-      {onEquipToSlot !== undefined && !item.is_jewel && (
+      {onEquipToSlot !== undefined && !item.is_jewel && validSlots.length > EMPTY_LENGTH && (
         <select
           aria-label={`Equip ${item.title} to slot`}
           value=""
@@ -47,7 +50,7 @@ function PoolRowActions({
           }}
         >
           <option value="">Equip to…</option>
-          {slots.map((slot) => (
+          {validSlots.map((slot) => (
             <option key={slot} value={slot}>
               {slot}
             </option>

@@ -17,6 +17,7 @@ import {
   updateItemById,
 } from "./item-pool";
 import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "./item-controls";
+import { compatibleSlotsForItem } from "../../header/item-slots";
 import { createItemControlMockCommands } from "./item-control-edits";
 import { forgetPoolItem } from "./sets";
 import { isToggleableConsumableSlot } from "../../header/game-metadata";
@@ -78,14 +79,21 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
   const unequippedPrev = build.all_items.map((item) =>
     unequipSlotEntry(item, nextItem.slot, build.active_item_set),
   );
+  const isJewel = isMockJewelText(nextItem.raw);
   const all_items: readonly BuildItemView[] = [
     ...unequippedPrev,
     {
+      compatible_slots: compatibleSlotsForItem({
+        baseName: nextItem.craft_state.base_name,
+        game: build.game,
+        isJewel,
+        raw: nextItem.raw,
+      }),
       controls: parseMockItemControls(build.game, nextItem.raw),
       craft_state: nextItem.craft_state,
       equipped_slot: nextItem.slot,
       id,
-      is_jewel: isMockJewelText(nextItem.raw),
+      is_jewel: isJewel,
       raw: nextItem.raw,
       title: nextItem.title,
       used_in_sets: [build.active_item_set],
@@ -116,11 +124,18 @@ function updateItemText(build: BuildView, slot: string, rawText: string): BuildV
     if (item.equipped_slot !== nextItem.slot) {
       return item;
     }
+    const isJewel = isMockJewelText(nextItem.raw);
     return {
       ...item,
+      compatible_slots: compatibleSlotsForItem({
+        baseName: nextItem.craft_state.base_name,
+        game: build.game,
+        isJewel,
+        raw: nextItem.raw,
+      }),
       controls: parseMockItemControls(build.game, nextItem.raw),
       craft_state: nextItem.craft_state,
-      is_jewel: isMockJewelText(nextItem.raw),
+      is_jewel: isJewel,
       raw: nextItem.raw,
       title: nextItem.title,
     };

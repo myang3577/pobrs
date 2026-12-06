@@ -43,10 +43,10 @@ pub use state::{
     NodePowerSnapshot, PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind,
     SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, TaggedModLine, UniqueItemOption, UniqueRankEntry, UniqueRankingResult,
-    UniqueRankingSnapshot, VariantSlot, anoint_ranking_workers, gem_is_support, gem_part_count,
-    group_active_skill_options, group_active_skills, is_jewel_text, item_controls_meta,
-    item_controls_meta_batch, item_craft_state, node_power_workers, rank_anoints,
-    set_display_title, support_ranking_workers,
+    UniqueRankingSnapshot, VariantSlot, anoint_ranking_workers, compatible_item_slots,
+    gem_is_support, gem_part_count, group_active_skill_options, group_active_skills, is_jewel_text,
+    item_controls_meta, item_controls_meta_batch, item_craft_state, item_craft_state_with_data,
+    node_power_workers, rank_anoints, set_display_title, support_ranking_workers,
 };
 
 #[cfg(test)]

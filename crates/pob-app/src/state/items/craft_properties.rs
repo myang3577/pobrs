@@ -1,12 +1,12 @@
 //! Item identity, properties, and validation for structured crafting.
 
 use pob_core::Game;
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemInfluence, ParsedItem};
 use pob_poe2::item::{Item, ItemState};
 
-use super::craft::{ItemCraftPatch, ItemCraftState, TaggedModLine, invalid};
-use super::craft_identity::Identity;
+use super::craft::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
+use super::craft_identity::{Identity, resolve_base};
 use super::craft_text::CraftText;
 use super::is_variant_line;
 use crate::AppError;
@@ -111,6 +111,7 @@ impl ParsedProperties {
         text: &str,
         mods: Vec<TaggedModLine>,
         anoint: Option<String>,
+        data: Option<&GameDataBundle>,
     ) -> ItemCraftState {
         let sockets = if game == Game::Poe1 {
             text.lines()
@@ -122,6 +123,7 @@ impl ParsedProperties {
         } else {
             format_socket_counts(self.rune_sockets, 0)
         };
+        let capabilities = compute_capabilities(game, &identity.base, text, &sockets, &mods, data);
         ItemCraftState {
             rarity: self.rarity,
             name: identity.name.clone(),
@@ -136,6 +138,10 @@ impl ParsedProperties {
             influences: self.influences,
             synthesised: game == Game::Poe1 && (self.synthesised || identity.synthesised_prefix),
             sockets,
+            can_anoint: capabilities.can_anoint,
+            can_catalyst: capabilities.can_catalyst,
+            can_influence: capabilities.can_influence,
+            can_socket: capabilities.can_socket,
             mods,
         }
     }
@@ -331,21 +337,6 @@ impl CraftText {
         );
         Ok(())
     }
-}
-
-fn resolve_base<'a>(base_name: &str, data: &'a GameDataBundle) -> Option<&'a BaseItemDef> {
-    let trimmed = base_name.trim();
-    let stripped = trimmed.strip_prefix("Synthesised ").unwrap_or(trimmed);
-    let stripped = stripped.strip_prefix("Superior ").unwrap_or(stripped);
-    data.bases
-        .iter()
-        .find(|base| base.name.eq_ignore_ascii_case(stripped))
-        .or_else(|| {
-            data.bases
-                .iter()
-                .filter(|base| stripped.contains(&base.name))
-                .max_by_key(|base| base.name.len())
-        })
 }
 
 fn is_jewellery_base(

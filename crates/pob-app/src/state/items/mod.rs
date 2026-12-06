@@ -27,7 +27,10 @@ pub use controls::{
 };
 
 pub(in crate::state) use craft::rewrite_item_anoint;
-pub use craft::{ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state};
+pub use craft::{
+    ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state, item_craft_state_with_data,
+};
+pub use pool::compatible_item_slots;
 pub use unique_ranking::{
     ItemRankStat, MAX_UNIQUE_RANK_CANDIDATES, UniqueRankEntry, UniqueRankingResult,
     UniqueRankingSnapshot,
