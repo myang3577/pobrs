@@ -44,7 +44,13 @@ function useSavedList(savedBuilds: SavedBuilds): {
     versionRef.current += 1;
     setNames(next);
   }, []);
+  // Blocks a second action before the re-render that disables the buttons.
+  const busyRef = useRef(false);
   const attempt = useCallback(async (action: () => Promise<void>): Promise<void> => {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
     setError("");
     setBusy(true);
     try {
@@ -52,6 +58,7 @@ function useSavedList(savedBuilds: SavedBuilds): {
     } catch (error_) {
       setError(errorMessage(error_));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }, []);
@@ -95,6 +102,7 @@ function BuildsModal({
   const trimmed = name.trim();
 
   function handleSave(): void {
+    setConfirming(undefined);
     void attempt(async () => {
       setNames(await savedBuilds.save(trimmed));
       setName(trimmed);
@@ -102,6 +110,7 @@ function BuildsModal({
   }
 
   function handleLoad(saved: string): void {
+    setConfirming(undefined);
     if (isDirty) {
       onClose();
       onGuardedLoad(saved);

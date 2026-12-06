@@ -52,6 +52,7 @@ const VALID_SKILL_GROUP = {
   group_count: null,
   imbued_support: null,
   include_in_full_dps: false,
+  is_persistent_buff: false,
   label: null,
   main_active_skill: 1,
   slot: null,

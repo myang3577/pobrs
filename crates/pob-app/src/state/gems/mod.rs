@@ -19,7 +19,7 @@ pub(super) use support_ranking_cache::SupportRankingCache;
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_data_gen::game_data::{GameDataBundle, GemDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -139,6 +139,55 @@ pub fn gem_is_support(data: Option<&GameDataBundle>, gem: &GemSpec) -> bool {
         || gem_def.map_or_else(|| gem.name_spec.ends_with(" Support"), |def| def.is_support),
         |skill| skill.is_support,
     )
+}
+
+/// Skill types of active skills that keep a buff, aura, or reservation up while enabled: auras,
+/// heralds, banners, stances, guards, reserving skills, and `PoE` 2 persistent (Spirit) skills.
+const PERSISTENT_BUFF_SKILL_TYPES: [&str; 7] = [
+    "Aura",
+    "Banner",
+    "Guard",
+    "HasReservation",
+    "Herald",
+    "Persistent",
+    "Stance",
+];
+
+/// Whether a skill grants a persistent buff. An active skill qualifies by its own types. A
+/// support qualifies when it makes the supported skill reserve, as `Blasphemy` does, except for
+/// mine supports.
+fn skill_is_persistent_buff(skill: &SkillDef) -> bool {
+    let has = |types: &[String], name: &str| types.iter().any(|kind| kind == name);
+    if skill.is_support {
+        return has(&skill.add_skill_types, "HasReservation")
+            && !has(&skill.add_skill_types, "RemoteMined");
+    }
+    PERSISTENT_BUFF_SKILL_TYPES
+        .iter()
+        .any(|kind| has(&skill.skill_types, kind))
+}
+
+/// Whether `gem` grants a persistent buff skill (see [`PERSISTENT_BUFF_SKILL_TYPES`]) of either
+/// game. Checks the skill of `skill_id` and every skill that the gem definition grants, for
+/// example the base aura of a Vaal aura. `false` when the gem is not in `data`.
+#[must_use]
+pub fn gem_is_persistent_buff(data: &GameDataBundle, gem: &GemSpec) -> bool {
+    let gem_def = gem
+        .gem_id
+        .as_deref()
+        .and_then(|id| data.gem_by_id(id))
+        .or_else(|| data.gem_by_name(&gem.name_spec));
+    let by_skill_id = gem.skill_id.as_deref().and_then(|id| data.skill_by_id(id));
+    let granted = gem_def.into_iter().flat_map(|def| {
+        std::iter::once(&def.granted_effect_id)
+            .chain(def.secondary_granted_effect_id.as_ref())
+            .chain(&def.additional_granted_effect_ids)
+            .filter_map(|id| data.skill_by_id(id))
+    });
+    by_skill_id
+        .into_iter()
+        .chain(granted)
+        .any(skill_is_persistent_buff)
 }
 
 /// Returns the display names of the enabled active skills in `group`, in the exact order that the

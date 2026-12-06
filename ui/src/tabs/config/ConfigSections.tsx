@@ -63,11 +63,11 @@ function ConfigSections({
         onChange={edits.handleSetConfig}
         onRemove={edits.handleRemoveConfig}
       />
-      {matches.customMods && (
+      {/* Without a build of the active game, the draft of the other game's build stays kept. */}
+      {matches.customMods && build !== undefined && (
         <CustomModifiers
           key={savedBlocks}
           saved={customModBlocks}
-          disabled={disabled}
           draftSlot={customModsDraft}
           draftScope={`${buildGeneration}|${savedBlocks}`}
           onApply={edits.handleSetCustomModBlocks}

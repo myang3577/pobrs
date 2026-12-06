@@ -15,7 +15,6 @@ import { useKeptDraft } from "../../state/use-tab-drafts";
 interface CustomModifiersProps {
   /** Saved custom modifier blocks of the build. The parent sets a new `key` when they change. */
   readonly saved: readonly CustomModBlockView[];
-  readonly disabled: boolean;
   /** Keeps the unsaved blocks when a tab switch unmounts the editor. */
   readonly draftSlot: TabDrafts["customMods"];
   /** Build generation, config set, and saved blocks. A draft of another scope is stale. */
@@ -82,7 +81,6 @@ function blockLabelOf(block: DraftBlock, index: number): string {
 /** Multi-block custom modifier editor that preserves untouched block titles, flags, and order. */
 function CustomModifiers({
   saved,
-  disabled,
   draftSlot,
   draftScope,
   onApply,
@@ -106,7 +104,7 @@ function CustomModifiers({
   }
 
   return (
-    <fieldset className="config-group custom-mods" disabled={disabled}>
+    <fieldset className="config-group custom-mods">
       <legend>Custom modifiers</legend>
       {draft.map((block, index) => {
         const label = blockLabelOf(block, index);

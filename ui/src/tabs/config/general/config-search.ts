@@ -24,8 +24,17 @@ const ENEMY_TERMS = [
   BOSS_INPUT,
   ENEMY_LEVEL_INPUT,
 ];
-const CHARACTER_TERMS = ["Bandit quest", "Pantheon", "Major God", "Minor God"];
+const CHARACTER_TERMS = [
+  "Bandit quest",
+  "Pantheon",
+  "Major God",
+  "Minor God",
+  "pantheonMajorGod",
+  "pantheonMinorGod",
+];
 const CUSTOM_MOD_TERMS = ["Custom modifiers", "customMods"];
+/** The legend of the PoE 2 quest section. A match shows all quests. */
+const QUESTS_LEGEND = "Campaign quests";
 
 interface OptionGroup {
   readonly title: string;
@@ -59,12 +68,13 @@ function visibleGroups(game: Game, query: string): readonly OptionGroup[] {
 
 /** The PoE 2 quests that match the search query. */
 function visibleQuests(query: string): VisibleQuests {
+  const all = matchesConfigQuery(query, QUESTS_LEGEND);
   return {
-    choices: POE2_QUEST_CHOICES.filter((quest) =>
-      matchesConfigQuery(query, quest.label, quest.name, ...quest.choices),
+    choices: POE2_QUEST_CHOICES.filter(
+      (quest) => all || matchesConfigQuery(query, quest.label, quest.name, ...quest.choices),
     ),
-    rewards: POE2_QUEST_OPTIONS.filter((quest) =>
-      matchesConfigQuery(query, quest.label, quest.name),
+    rewards: POE2_QUEST_OPTIONS.filter(
+      (quest) => all || matchesConfigQuery(query, quest.label, quest.name),
     ),
   };
 }

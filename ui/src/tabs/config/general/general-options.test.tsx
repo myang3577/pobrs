@@ -1,9 +1,17 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import {
+  createDeferred,
+  currentBuild,
+  openTab,
+  renderLoadedPoe1,
+} from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import type { IpcClient } from "../../../backend/types";
 
 async function openLoadedConfig(): Promise<IpcClient> {
@@ -55,6 +63,16 @@ describe("config search", () => {
   });
 });
 
+describe("config search of section titles and keys", () => {
+  it("shows the Pantheon choices for the raw input keys", async () => {
+    await openLoadedConfig();
+    for (const key of ["pantheonMajorGod", "pantheonminorgod"]) {
+      search(key);
+      expect(screen.getByLabelText("Major God")).toBeInstanceOf(HTMLSelectElement);
+    }
+  });
+});
+
 describe("add config option form", () => {
   it("rejects an empty key and a value that is not a number", async () => {
     const client = await openLoadedConfig();
@@ -98,5 +116,59 @@ describe("add config option form", () => {
     await expect(screen.findByRole("button", { name: "Remove note" })).resolves.toBeInstanceOf(
       HTMLButtonElement,
     );
+  });
+
+  it("rejects NaN, Infinity, and an empty number, and clears the error on an edit", async () => {
+    const client = await openLoadedConfig();
+    const setSpy = vi.spyOn(client, "setConfigInput");
+
+    for (const raw of ["NaN", "Infinity", "-Infinity", "", "  "]) {
+      fillAddForm("multiplierNearbyEnemies", "number", raw);
+      expect(within(addForm()).getByRole("alert").textContent).toBe("Enter a number.");
+    }
+    fireEvent.change(within(addForm()).getByLabelText("Initial value"), {
+      target: { value: "2" },
+    });
+    expect(within(addForm()).queryByRole("alert")).toBeNull();
+    expect(setSpy).not.toHaveBeenCalled();
+  });
+
+  it("overwrites an input of the same key, also with another type", async () => {
+    const client = await openLoadedConfig();
+    fillAddForm("note", "text", "hi");
+    await screen.findByRole("button", { name: "Remove note" });
+    fillAddForm("note", "number", "3");
+
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.config.filter((input) => input.name === "note")).toStrictEqual([
+        expect.objectContaining({ name: "note", value: "3" }),
+      ]);
+    });
+    expect(screen.getAllByRole("button", { name: "Remove note" })).toHaveLength(1);
+  });
+
+  it("locks the form while an add runs and ignores a second submit", async () => {
+    const client = await openLoadedConfig();
+    const gate = createDeferred<boolean>();
+    const set = client.setConfigInput.bind(client);
+    const setSpy = vi.spyOn(client, "setConfigInput").mockImplementation(async (name, value) => {
+      await gate.promise;
+      return set(name, value);
+    });
+    fillAddForm("multiplierNearbyEnemies", "number", "4");
+    fireEvent.submit(addForm());
+
+    await vi.waitFor(() => {
+      expect(within(addForm()).getByLabelText<HTMLSelectElement>("Type").disabled).toBe(true);
+    });
+    expect(setSpy.mock.calls).toStrictEqual([
+      ["multiplierNearbyEnemies", { type: "number", value: 4 }],
+    ]);
+    gate.resolve(true);
+    await vi.waitFor(() => {
+      expect(within(addForm()).getByLabelText<HTMLInputElement>("Initial value").value).toBe("");
+    });
+    expect(within(addForm()).getByLabelText<HTMLSelectElement>("Type").disabled).toBe(false);
   });
 });
