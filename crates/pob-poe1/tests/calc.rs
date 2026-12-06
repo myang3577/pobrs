@@ -45,6 +45,7 @@ mod calc {
         mod pipeline;
         mod recent_conditions;
         mod skill_stats;
+        mod totems;
         mod weapons;
     }
     mod skills {

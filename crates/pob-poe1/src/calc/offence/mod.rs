@@ -38,9 +38,10 @@ fn speed(
     env: &Env<'_>,
     cfg: &EvalConfig,
     action: f64,
-    cooldown: Option<f64>,
-    repeats: f64,
+    totem_action: Option<f64>,
+    timing: &timing::Timing,
 ) -> (f64, f64, f64) {
+    let (cooldown, repeats) = (timing.cooldown, timing.repeats);
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
@@ -50,10 +51,12 @@ fn speed(
     }
     let raw_rate = 1.0
         / (base_time / rate + db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg));
-    // Totems, traps, mines, and triggered skills ignore the action speed of the player.
+    // Totems apply `TotemActionSpeed`; traps, mines, and triggers ignore player action speed.
     let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
     let cast_rate = if self_cast {
         raw_rate * action
+    } else if let Some(totem) = totem_action {
+        raw_rate * totem
     } else {
         raw_rate
     };
@@ -148,15 +151,9 @@ fn hit_pass(
 ) -> timing::Timing {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
     let timing = timing::calculate(env, skill, db, cfg, out);
-    let (skill_speed, time, cast_rate) = speed(
-        db,
-        skill,
-        env,
-        cfg,
-        action_speed,
-        timing.cooldown,
-        timing.repeats,
-    );
+    let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
+    let (skill_speed, time, cast_rate) =
+        speed(db, skill, env, cfg, action_speed, totem_action, &timing);
     let (skill_speed, time) = timing::mine_time(skill, db, cfg, action_speed, timing.cooldown, out)
         .map_or((skill_speed, time), |laid| {
             let time = timing.cooldown.map_or(laid, |cooldown| laid.max(cooldown));
@@ -164,6 +161,7 @@ fn hit_pass(
         });
     out.set("Speed", skill_speed);
     out.set("Time", time);
+    timing::totems::apply_fire_once(skill, db, cfg, skill_speed, out);
     let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
     let skill_speed = trigger.unwrap_or(skill_speed);
     if !skill.is_attack() {
@@ -216,7 +214,7 @@ fn hit_pass(
         out.set("HitTime", over.hit_time);
         out.set("HitSpeed", 1.0 / over.hit_time);
     }
-    skill::frozen_sweep_timing(env, skill, cfg, out);
+    timing::frozen_sweep_timing(env, skill, cfg, out);
     let hit_speed = out.stats.get("HitSpeed").copied().unwrap_or(skill_speed);
     out.set(
         "TotalDPS",
@@ -318,7 +316,8 @@ fn calculate_skill(
         return (0.0, AilmentSummary::default());
     }
     let mut db = skill.mod_db_with_parent(env, player_db);
-    let cfg = skill.config();
+    let mut cfg = skill.config();
+    cfg.distance = skill.skill_distance(env);
     // Upstream copies the keystone state for attacks only (`CalcOffence.lua:2029`).
     if skill.is_attack() && db.flag(&["PreciseTechnique"], &cfg) {
         out.set_flag("PreciseTechnique", true);
@@ -351,7 +350,8 @@ fn calculate_skill(
         {
             off_db.state.set_condition("CritInPast8Sec", true);
         }
-        let off_cfg = off_skill.config();
+        let mut off_cfg = off_skill.config();
+        off_cfg.distance = off_skill.skill_distance(env);
         hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off);
         combine_hands(
             out,
@@ -386,7 +386,7 @@ fn calculate_skill(
         |(off, _, _)| off.stat("AverageDamage"),
     );
     skill_misc::calculate(env, skill, &db, &cfg, last_average, out);
-    let summary = ailments::calculate(env, skill, &db, &cfg, out);
+    let summary = ailments::calculate(env, skill, &db, &cfg, off_hand.is_none(), out);
     if off_hand.is_some() {
         zero_unset_combined_stats(out, ailments::show_average(skill, &db, &cfg, out));
     }

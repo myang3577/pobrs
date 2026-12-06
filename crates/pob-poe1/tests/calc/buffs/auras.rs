@@ -352,3 +352,89 @@ fn warcry_global_effect_scales_by_power_buff_effect_and_uptime() -> TestResult {
     assert_close(max_hit.stat("LifeRegenPercent"), 13.0);
     Ok(())
 }
+
+#[test]
+fn forced_mana_reservation_ignores_efficiency_and_blood_magic() -> TestResult {
+    use serde_json::{Value, json};
+
+    use crate::calc::fixtures::{SkillSpec, add_skill, eval_bundle, spell_group};
+
+    let mut bundle = crate::data()?;
+    let skill_spec = SkillSpec {
+        id: "ForcedReserve",
+        is_support: false,
+        types: &["Buff", "HasReservation", "Spell"],
+        req: &[],
+        add: &[],
+        excl: &[],
+        stat_key: "forced_reserve_pct",
+        vals: [30.0, 30.0],
+        mod_name: "SkillData",
+        mod_type: "LIST",
+        mod_val: json!({"key": "ManaReservationPercentForced"}),
+        kw_flags: 0,
+        tags: Value::Array(Vec::new()),
+    };
+    add_skill(&mut bundle, &skill_spec)?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "ForcedReserve")
+        .ok_or("missing skill")?;
+    skill.levels[0]
+        .reservation
+        .insert("manaReservationPercent".to_owned(), 30.0);
+    skill.base_mods = serde_json::from_value(json!([{
+        "name": "SkillData", "mod_type": "LIST",
+        "value": {"key": "requiresManaReservation", "value": true},
+        "flags": 0, "keyword_flags": 0, "tags": []
+    }]))?;
+
+    let eff = Node(
+        2,
+        "Efficiency",
+        "notable",
+        &[
+            "+1000 to maximum Mana",
+            "100% increased Mana Reservation Efficiency of Skills",
+            "Removes all mana. Spend Life instead of Mana for Skills",
+        ],
+    );
+    let groups = spell_group("ForcedReserve", 1);
+    let out = eval_bundle(
+        &Spec {
+            nodes: &[2],
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE, eff],
+        &bundle,
+        true,
+    )?;
+    // Blood Magic removes mana, so check the forced reservation without Blood Magic too.
+    assert_eq!(out.stat("LifeReserved"), 0.0);
+
+    let eff_only = Node(
+        2,
+        "EfficiencyOnly",
+        "notable",
+        &[
+            "+1000 to maximum Mana",
+            "100% increased Mana Reservation Efficiency of Skills",
+        ],
+    );
+    let out = eval_bundle(
+        &Spec {
+            nodes: &[2],
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE, eff_only],
+        &bundle,
+        true,
+    )?;
+    let mana = out.stat("Mana");
+    assert_eq!(out.stat("ManaReserved"), (mana * 0.30).ceil());
+    assert_eq!(out.stat("ManaUnreserved"), mana - (mana * 0.30).ceil());
+    Ok(())
+}

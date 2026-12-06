@@ -46,6 +46,7 @@ const HERALD_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::HERALD)];
 const MELEE_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::MELEE)];
 const RANGED_ATTACK_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::RANGED_ATTACK)];
 const TRIGGERED_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::TRIGGERED)];
+const BRAND_SKILL: &[TagSpec] = &[TagSpec::Skill(skill_type::BRAND)];
 
 /// Phrases that restrict a modifier to a damage mode or weapon (`modFlagList`).
 pub(super) static MOD_FLAGS: &[F] = &[
@@ -110,6 +111,7 @@ pub(super) static MOD_FLAGS: &[F] = &[
     F::flag("with mines").keywords(KW_MINE),
     F::flag("with traps").keywords(KW_TRAP),
     F::flag("with totems").keywords(KW_TOTEM),
+    F::flag("with brand skills").tags(BRAND_SKILL),
     F::flag("brand").keywords(KW_BRAND),
     F::flag("with elemental skills").keywords(KW_FIRE | KW_COLD | KW_LIGHTNING),
     F::flag("with cold skills").keywords(KW_COLD),
@@ -166,6 +168,8 @@ pub(super) static PRE_FLAGS: &[F] = &[
     F::flag("attacks used by totems have ")
         .flags(ATTACK)
         .keywords(KW_TOTEM),
+    F::flag("brand skills have ").tags(BRAND_SKILL),
+    F::flag("brand skills deal ").tags(BRAND_SKILL),
     F::flag("melee weapon damage").flags(WEAPON_MELEE),
     F::flag("deal "),
     F::flag("auras from your skills grant ").aura(AuraWrap::ExtraAuraEffect),

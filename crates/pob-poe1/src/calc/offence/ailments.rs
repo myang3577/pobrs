@@ -244,16 +244,26 @@ fn poison_source_sum(
     cfg: &EvalConfig,
     state: &HitState<'_>,
     non_chaos_mult: f64,
+    emit: Option<&mut Poe1CalcOutput>,
 ) -> (f64, f64) {
+    let mut emit = emit;
     let mut total_min = 0.0;
     let mut total_max = 0.0;
     if !db.flag(&["DealNoChaos", "DealNoDamage"], cfg) {
         let (min, max) = source_range(db, dot_cfg, state, 4, 0);
+        if let Some(out) = emit.as_deref_mut() {
+            out.set("PoisonChaosMin", min);
+            out.set("PoisonChaosMax", max);
+        }
         total_min += min;
         total_max += max;
     }
     if !db.flag(&["DealNoPhysical", "DealNoDamage"], cfg) {
         let (min, max) = source_range(db, dot_cfg, state, 0, TYPE_FLAGS[4]);
+        if let Some(out) = emit.as_deref_mut() {
+            out.set("PoisonPhysicalMin", min);
+            out.set("PoisonPhysicalMax", max);
+        }
         total_min += min * non_chaos_mult;
         total_max += max * non_chaos_mult;
     }
@@ -262,13 +272,15 @@ fn poison_source_sum(
         (2usize, "ColdCanPoison"),
         (3usize, "FireCanPoison"),
     ] {
+        let kind = DAMAGE_TYPES[idx];
         if db.flag(&[flag_name, "AllDamageCanPoison"], cfg)
-            && !db.flag(
-                &[&format!("DealNo{}", DAMAGE_TYPES[idx]), "DealNoDamage"],
-                cfg,
-            )
+            && !db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg)
         {
             let (min, max) = source_range(db, dot_cfg, state, idx, TYPE_FLAGS[4]);
+            if let Some(out) = emit.as_deref_mut() {
+                out.set(&format!("Poison{kind}Min"), min);
+                out.set(&format!("Poison{kind}Max"), max);
+            }
             total_min += min * non_chaos_mult;
             total_max += max * non_chaos_mult;
         }
@@ -283,9 +295,11 @@ fn poison_side_avg(
     state: &HitState<'_>,
     non_chaos_mult: f64,
     force_non_crit: bool,
-) -> f64 {
-    let (min, max) = poison_source_sum(db, dot_cfg, cfg, state, non_chaos_mult);
-    f64::midpoint(min, max) * dot_multiplier(db, dot_cfg, "ChaosDotMultiplier", force_non_crit)
+    emit: Option<&mut Poe1CalcOutput>,
+) -> (f64, f64) {
+    let (min, max) = poison_source_sum(db, dot_cfg, cfg, state, non_chaos_mult, emit);
+    let multi = dot_multiplier(db, dot_cfg, "ChaosDotMultiplier", force_non_crit);
+    (f64::midpoint(min, max) * multi, multi)
 }
 
 fn calc_poison(
@@ -294,6 +308,7 @@ fn calc_poison(
     cfg: &EvalConfig,
     chances: Chances,
     state: &HitState<'_>,
+    emit_parts: bool,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
     if (chances.poison_hit + chances.poison_crit + chances.chaos_poison) <= 0.0
@@ -355,8 +370,20 @@ fn calc_poison(
         1.0
     };
 
-    let hit_avg = poison_side_avg(db, &hit_dot_cfg, cfg, state, hit_mult, true);
-    let crit_avg = poison_side_avg(db, &crit_dot_cfg, cfg, state, crit_mult, never_crit);
+    let (hit_avg, hit_multi) = poison_side_avg(db, &hit_dot_cfg, cfg, state, hit_mult, true, None);
+    let (crit_avg, crit_multi) = poison_side_avg(
+        db,
+        &crit_dot_cfg,
+        cfg,
+        state,
+        crit_mult,
+        never_crit,
+        emit_parts.then_some(&mut *out),
+    );
+    if emit_parts {
+        out.set("PoisonDotMulti", hit_multi);
+        out.set("CritPoisonDotMulti", crit_multi);
+    }
     let (chance_out, base_avg) =
         weight_ailment(state.crit_chance, on_hit, on_crit, hit_avg, crit_avg);
     out.set("PoisonChance", chance_out);
@@ -403,6 +430,7 @@ pub(super) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    emit_poison_parts: bool,
     out: &mut Poe1CalcOutput,
 ) -> AilmentSummary {
     let total_dps = out.stat("TotalDPS");
@@ -426,7 +454,7 @@ pub(super) fn calculate(
 
     let chances = read_chances(env, skill, db, cfg, crit_chance, out);
     let bleed_dps = calc_bleed(env, db, cfg, chances, &state, out);
-    let total_poison_dps = calc_poison(env, db, cfg, chances, &state, out);
+    let total_poison_dps = calc_poison(env, db, cfg, chances, &state, emit_poison_parts, out);
     let ignite_dps = calc_ignite(env, skill.is_attack(), db, cfg, chances, &state, out);
     let impale_dps = calc_impale(
         env,

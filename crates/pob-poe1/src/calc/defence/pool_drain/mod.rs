@@ -1,71 +1,18 @@
 //! Iterative pool-drain simulation (`numberOfHitsToDie` and `reducePoolsByDamage` in
 //! `CalcDefence.lua`).
 
+mod gain;
+mod state;
+
+pub(super) use self::gain::{EhpFactors, GainWhenHit, ehp_mitigation_factors};
+pub(super) use self::state::DrainResult;
+use self::state::PoolState;
 use super::pools::{DAMAGE_TYPES, PoolSpec, calc_life_hit_pool, is_elemental};
 
 const MAX_EHP_DAMAGE: f64 = 100_000_000.0;
 const MAX_EHP_ITERATIONS: u32 = 50;
 const EHP_SPEED_UP: f64 = 8.0;
 const EHP_LIMITED_SPEED_UP: f64 = 4.0;
-
-/// Tracking options and outputs for EHP pool drain simulation.
-pub(super) struct DrainResult {
-    pub(super) num_hits: f64,
-    pub(super) recoupable: [f64; 5],
-    pub(super) life_loss_over_time: f64,
-    pub(super) life_below_half_loss_over_time: f64,
-}
-
-#[derive(Clone)]
-struct PoolState {
-    aegis_shared: f64,
-    aegis_ele: f64,
-    aegis_typed: [f64; 5],
-    guard_shared: f64,
-    guard_typed: [f64; 5],
-    ward: f64,
-    ward_active_chance: f64,
-    ally_remaining: Vec<f64>,
-    es: f64,
-    mana: f64,
-    life: f64,
-    overkill: f64,
-    hit_pool_remaining: f64,
-    recoupable: [f64; 5],
-    life_loss_over_time: f64,
-    life_below_half_loss_over_time: f64,
-}
-
-impl PoolState {
-    fn from_spec(spec: &PoolSpec) -> Self {
-        Self {
-            aegis_shared: spec.shared_aegis,
-            aegis_ele: spec.shared_ele_aegis,
-            aegis_typed: spec.typed_aegis,
-            guard_shared: spec.shared_guard,
-            guard_typed: spec.typed_guard,
-            ward: spec.ward,
-            ward_active_chance: if spec.ward > 0.0 { 1.0 } else { 0.0 },
-            ally_remaining: spec.ally_pools.iter().map(|a| a.life).collect(),
-            es: spec.es_cap,
-            mana: spec.mana_unreserved,
-            life: spec.life_recoverable,
-            overkill: 0.0,
-            hit_pool_remaining: 0.0,
-            recoupable: [0.0; 5],
-            life_loss_over_time: 0.0,
-            life_below_half_loss_over_time: 0.0,
-        }
-    }
-
-    fn clamp_non_negative(&mut self) {
-        self.ward = self.ward.max(0.0);
-        self.es = self.es.max(0.0);
-        self.mana = self.mana.max(0.0);
-        self.life = self.life.max(0.0);
-        self.overkill = 0.0;
-    }
-}
 
 struct DrainContext {
     mom_rem: [f64; 5],
@@ -374,6 +321,7 @@ struct SpeedupCtx<'a> {
     spec_run: &'a PoolSpec,
     cycles: f64,
     limit_speedup: bool,
+    gain: GainWhenHit,
 }
 
 fn speedup_mult(
@@ -397,6 +345,7 @@ fn speedup_mult(
         ctx.spec,
         ctx.cycles * factor,
         ctx.limit_speedup,
+        ctx.gain.for_speedup(),
         iterations,
     );
     if sub.num_hits.is_infinite() {
@@ -432,6 +381,7 @@ fn hits_to_die_inner(
     spec: &PoolSpec,
     cycles: f64,
     limit_speedup: bool,
+    gain: GainWhenHit,
     iterations: &mut u32,
 ) -> DrainResult {
     let inf = || DrainResult {
@@ -459,16 +409,19 @@ fn hits_to_die_inner(
         *iterations += 1;
         let (dmg, total) = scaled_step_damage(damage_in, mult);
         damage_total = total;
+        gain.apply_pre_hit(&mut pool, &spec_run, mult, cycles);
         pool = reduce_pools_by_damage(Some(pool), dmg, &spec_run);
         if pool.life > 0.0 && damage_total >= MAX_EHP_DAMAGE {
             return inf();
         }
+        gain.apply_post_hit(&mut pool, &spec_run);
         let speedup = SpeedupCtx {
             damage_in,
             spec,
             spec_run: &spec_run,
             cycles,
             limit_speedup,
+            gain,
         };
         let Some(next_mult) = speedup_mult(&speedup, &pool, &mut cycles_ran, iterations) else {
             return inf();
@@ -489,9 +442,10 @@ pub(super) fn number_of_hits_to_die(
     damage_in: [f64; 5],
     spec: &PoolSpec,
     limit_speedup: bool,
+    gain: GainWhenHit,
 ) -> DrainResult {
     let mut iterations = 0;
-    hits_to_die_inner(damage_in, spec, 1.0, limit_speedup, &mut iterations)
+    hits_to_die_inner(damage_in, spec, 1.0, limit_speedup, gain, &mut iterations)
 }
 
 /// Returns `(overkill - hit_pool_remaining)` for max-hit conversion smoothing.
@@ -518,7 +472,12 @@ mod tests {
         output.set("FrostShieldDamageMitigation", 50.0);
         let (spec, pools) = build_pools(&env, &mut output);
         assert_eq!(pools, [150.0; 5]);
-        let hits = number_of_hits_to_die([20.0, 0.0, 0.0, 0.0, 30.0], &spec, true);
+        let hits = number_of_hits_to_die(
+            [20.0, 0.0, 0.0, 0.0, 30.0],
+            &spec,
+            true,
+            GainWhenHit::default(),
+        );
         assert_eq!(hits.num_hits, 3.0);
         assert_eq!(hits.recoupable, [40.0, 0.0, 0.0, 0.0, 60.0]);
         Ok(())

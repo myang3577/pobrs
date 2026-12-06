@@ -12,6 +12,8 @@ enum Extra {
     MasteryTypes,
     /// While a tincture is active.
     Tincture,
+    /// While any flask is active (`Condition:UsingFlask`).
+    UsingFlask,
 }
 
 /// A percentage of `stat` recovered (`sign` 1) or lost (`sign` -1) on kill.
@@ -26,6 +28,7 @@ fn on_kill(name: &str, stat: &str, sign: f64, extra: &Extra, caps: &Captures) ->
         Extra::None => kill,
         Extra::MasteryTypes => kill.with_tag(ModTag::multiplier("AllocatedMasteryType")),
         Extra::Tincture => kill.with_tag(ModTag::condition("UsingTincture")),
+        Extra::UsingFlask => kill.with_tag(ModTag::condition("UsingFlask")),
     }]
 }
 
@@ -70,4 +73,44 @@ pub(in crate::mod_parser) const KILL_RECOVERY_SPECIALS: &[(&str, Build)] = &[
     ("lose #% of life on kill", |c| {
         on_kill("LifeOnKill", "Life", -1.0, &Extra::None, c)
     }),
+    (
+        "recover #% of life when you kill an enemy during effect",
+        |c| on_kill("LifeOnKill", "Life", 1.0, &Extra::UsingFlask, c),
+    ),
+    (
+        "recover #% of life when you kill an enemy during flask effect",
+        |c| on_kill("LifeOnKill", "Life", 1.0, &Extra::UsingFlask, c),
+    ),
+    (
+        "recover #% of mana when you kill an enemy during effect",
+        |c| on_kill("ManaOnKill", "Mana", 1.0, &Extra::UsingFlask, c),
+    ),
+    (
+        "recover #% of mana when you kill an enemy during flask effect",
+        |c| on_kill("ManaOnKill", "Mana", 1.0, &Extra::UsingFlask, c),
+    ),
+    (
+        "recover #% of energy shield when you kill an enemy during effect",
+        |c| {
+            on_kill(
+                "EnergyShieldOnKill",
+                "EnergyShield",
+                1.0,
+                &Extra::UsingFlask,
+                c,
+            )
+        },
+    ),
+    (
+        "recover #% of energy shield when you kill an enemy during flask effect",
+        |c| {
+            on_kill(
+                "EnergyShieldOnKill",
+                "EnergyShield",
+                1.0,
+                &Extra::UsingFlask,
+                c,
+            )
+        },
+    ),
 ];

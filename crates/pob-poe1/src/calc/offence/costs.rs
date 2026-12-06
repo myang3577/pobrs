@@ -281,6 +281,17 @@ fn per_second_speed(
             return throw_speed;
         }
     }
+    if skill.has_type("SummonsTotem") {
+        if repeats <= 0.0 {
+            return 0.0;
+        }
+        let placement = out.stat("TotemPlacementSpeed");
+        let rate = match cooldown {
+            Some(c) if c > 0.0 && placement <= 0.0 => 1.0 / c,
+            _ => placement,
+        };
+        return rate / repeats;
+    }
     if repeats <= 0.0 {
         return 0.0;
     }

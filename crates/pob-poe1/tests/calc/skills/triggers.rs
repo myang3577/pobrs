@@ -181,3 +181,191 @@ fn automation_trigger_cooldown_applies_when_the_spell_has_none() -> TestResult {
     assert!(out.stat("TotalDPS") > 0.0);
     Ok(())
 }
+
+fn add_brand_stat_maps(consts: &mut pob_data_gen::constants::GameConstantsBundle) -> TestResult {
+    for (stat, mapping) in [
+        (
+            "base_sigil_repeat_frequency_ms",
+            json!({
+                "skill_flag": null, "base": null, "value": null, "mult": null, "div": 1000.0,
+                "groups": [],
+                "mods": [{
+                    "name": "SkillData", "mod_type": "LIST",
+                    "value": {"key": "repeatFrequency"},
+                    "flags": 0, "keyword_flags": 0, "tags": []
+                }]
+            }),
+        ),
+        (
+            "base_number_of_sigils_allowed_per_target",
+            json!({
+                "skill_flag": null, "base": null, "value": null, "mult": null, "div": null,
+                "groups": [],
+                "mods": [{
+                    "name": "BrandsAttachedLimit", "mod_type": "BASE", "value": null,
+                    "flags": 0, "keyword_flags": 0, "tags": []
+                }]
+            }),
+        ),
+        (
+            "freezing_pulse_damage_+%_final_at_long_range",
+            json!({
+                "skill_flag": null, "base": null, "value": null, "mult": null, "div": null,
+                "groups": [],
+                "mods": [{
+                    "name": "EyeOfWinterRamp", "mod_type": "BASE", "value": null,
+                    "flags": 0, "keyword_flags": 0, "tags": []
+                }]
+            }),
+        ),
+    ] {
+        consts
+            .skill_stat_map
+            .insert(stat.to_owned(), serde_json::from_value(mapping)?);
+    }
+    Ok(())
+}
+
+fn arcanist_brand_bundle() -> Result<
+    (
+        pob_data_gen::game_data::GameDataBundle,
+        pob_data_gen::constants::GameConstantsBundle,
+    ),
+    Box<dyn std::error::Error>,
+> {
+    let mut bundle = data()?;
+    let mut consts = crate::constants()?;
+    add_brand_stat_maps(&mut consts)?;
+
+    let brand_active = SkillSpec {
+        types: &["Spell", "Brand", "Duration"],
+        ..SkillSpec::spell("BrandSupport", "brand_dummy", [0.0, 0.0], "Dummy")
+    };
+    add_skill(&mut bundle, &brand_active)?;
+    let brand_skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "BrandSupport")
+        .ok_or("missing BrandSupport")?;
+    "Arcanist Brand".clone_into(&mut brand_skill.name);
+    brand_skill.stat_sets[0].constant_stats = serde_json::from_value(json!([
+        {"key": "base_sigil_repeat_frequency_ms", "value": 1000.0},
+        {"key": "base_number_of_sigils_allowed_per_target", "value": 1.0}
+    ]))?;
+    brand_skill.stat_sets[0].stat_map.clear();
+
+    let brand_sup = SkillSpec {
+        add: &["Triggered"],
+        ..SkillSpec::support(
+            "SupportBrandSupport",
+            &["Triggerable", "Spell", "AND"],
+            "support_brand_damage_+%_final",
+            [-50.0, -50.0],
+            "TriggeredDamage",
+            "MORE",
+        )
+    };
+    add_skill(&mut bundle, &brand_sup)?;
+    let sup_skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "SupportBrandSupport")
+        .ok_or("missing SupportBrandSupport")?;
+    "Arcanist Brand".clone_into(&mut sup_skill.name);
+    set_skill_data(
+        &mut bundle,
+        "SupportBrandSupport",
+        "triggeredByBrand",
+        &json!(true),
+    )?;
+    let brand_gem = bundle
+        .gems
+        .iter_mut()
+        .find(|g| g.granted_effect_id == "BrandSupport")
+        .ok_or("missing BrandSupport gem")?;
+    brand_gem.secondary_granted_effect_id = Some("SupportBrandSupport".to_owned());
+
+    let eow = SkillSpec {
+        types: &["Spell", "Damage", "Projectile", "Cold", "Triggerable"],
+        ..SkillSpec::spell("EyeOfWinter", "spell_min_cold", [100.0, 100.0], "ColdMin")
+    };
+    add_skill(&mut bundle, &eow)?;
+    let eow_skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "EyeOfWinter")
+        .ok_or("missing EyeOfWinter")?;
+    eow_skill.stat_sets[0].constant_stats = serde_json::from_value(json!([
+        {"key": "freezing_pulse_damage_+%_final_at_long_range", "value": 200.0}
+    ]))?;
+    eow_skill.base_mods = serde_json::from_value(json!([
+        {"name": "ColdMax", "mod_type": "BASE", "value": 100.0, "flags": 0, "keyword_flags": 0, "tags": []}
+    ]))?;
+    Ok((bundle, consts))
+}
+
+#[test]
+fn arcanist_brand_triggers_with_triggerbots_brand_speed_and_eye_of_winter_ramp() -> TestResult {
+    use crate::calc::fixtures::{START_NODE, eval_main};
+    use crate::{Node, Spec};
+
+    let (bundle, consts) = arcanist_brand_bundle()?;
+    let group = r#"<Skill enabled="true" mainActiveSkill="2" slot="Body Armour"><Gem nameSpec="Arcanist Brand" skillId="BrandSupport" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="EyeOfWinter" skillId="EyeOfWinter" level="1" quality="0" enabled="true" count="1"/></Skill>"#;
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "BrandSpeed",
+            "notable",
+            &[
+                "50% increased Cast Speed with Brand Skills",
+                "100% increased Brand Damage",
+            ],
+        ),
+        Node(
+            3,
+            "Triggerbots",
+            "notable",
+            &["Triggers Level 20 Summon Triggerbots when Allocated"],
+        ),
+    ];
+    let cfg = &[
+        r#"<Input name="enemyColdResist" number="0"/>"#,
+        r#"<Input name="projectileDistance" number="30"/>"#,
+    ];
+
+    let no_bots = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            groups: group,
+            config: cfg,
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    // 1.0/s * 1.5 (brand cast speed) = 1.5/s source rate; the 1000-step rotation sim fires 1001
+    // times at 1/1.5s step -> 1.5 * 1001 / 1000 = 1.5015/s.
+    assert_close(no_bots.stat("EffectiveSourceRate"), 1.5);
+    assert_close(no_bots.stat("SkillTriggerRate"), 1.5 * 1.001);
+    // Non-crit: 100 * 2.0 (Brand Damage) * 0.5 (-50% TriggeredDamage) * 2.0 (ramp) = 200.
+    // With 6% spell crit at 1.5x mult: 200 * (1 + 0.06 * 0.5) = 206.
+    assert_close(no_bots.stat("AverageHit"), 206.0);
+
+    let with_bots = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2, 3],
+            groups: group,
+            config: cfg,
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    // Triggerbots double the spell trigger rate.
+    assert_close(with_bots.stat("SkillTriggerRate"), 3.0 * 1.001);
+    assert_close(with_bots.stat("TotalDPS"), no_bots.stat("TotalDPS") * 2.0);
+    Ok(())
+}

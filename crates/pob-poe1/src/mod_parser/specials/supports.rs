@@ -117,6 +117,9 @@ fn chance_curse_on_hit_inc(caps: &Captures) -> Vec<Mod> {
 }
 
 pub(in crate::mod_parser) static SUPPORT_SPECIALS: &[(&str, Build)] = &[
+    ("triggers level # summon triggerbots when allocated", |_| {
+        vec![Mod::flag("HaveTriggerBots")]
+    }),
     (
         "skills socketed in your * are supported by level # *",
         skills_socketed_in_slot,

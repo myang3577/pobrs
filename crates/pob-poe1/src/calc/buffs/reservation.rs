@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::gems::GemEffect;
-use crate::calc::modlib::{round, skill_data_num, support_cost_multiplier};
+use crate::calc::modlib::{round, skill_data_flag, skill_data_num, support_cost_multiplier};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -69,12 +69,17 @@ pub(super) fn reservation(
             .or_else(|| level.reservation.get(key).copied())
             .unwrap_or(0.0)
     };
-    let blood_magic = skill_db.flag(&["BloodMagicReserved"], cfg);
+    let blood_magic = skill_db.flag(&["BloodMagicReserved"], cfg)
+        && !skill_data_flag(skill_db, cfg, "requiresManaReservation");
     let mut mana = Reserved {
         flat: get("manaReservationFlat"),
         percent: get("manaReservationPercent"),
         ..Reserved::default()
     };
+    let mut mana_forced = (
+        skill_data_num(skill_db, cfg, "ManaReservationFlatForced"),
+        skill_data_num(skill_db, cfg, "ManaReservationPercentForced"),
+    );
     if skill_db.flag(&["ManaCostGainAsReservation"], cfg) && !level.cost.is_empty() {
         mana.flat = skill_db.sum(ModType::Base, &["ManaCostBase"], cfg)
             + level.cost.get("Mana").copied().unwrap_or(0.0);
@@ -84,6 +89,10 @@ pub(super) fn reservation(
         percent: get("lifeReservationPercent"),
         ..Reserved::default()
     };
+    let mut life_forced = (
+        skill_data_num(skill_db, cfg, "LifeReservationFlatForced"),
+        skill_data_num(skill_db, cfg, "LifeReservationPercentForced"),
+    );
     if skill_db.flag(&["LifeCostGainAsReservation"], cfg) && !level.cost.is_empty() {
         life.flat = skill_db.sum(ModType::Base, &["LifeCostBase"], cfg)
             + level.cost.get("Life").copied().unwrap_or(0.0);
@@ -92,6 +101,8 @@ pub(super) fn reservation(
         life.flat += mana.flat;
         life.percent += mana.percent;
         mana = Reserved::default();
+        life_forced = mana_forced;
+        mana_forced = (None, None);
     }
     let mine_mult = types
         .contains("RemoteMined")
@@ -99,9 +110,13 @@ pub(super) fn reservation(
         .flatten()
         .map(f64::from);
     let uncancellable = skill_db.flag(&["HasUncancellableReservation"], cfg);
-    let calc = |r: Reserved, pool: &str| {
-        let mut flat = reserve_one(r.flat, multiplier, skill_db, cfg, pool);
-        let mut percent = reserve_one(r.percent * 100.0, multiplier, skill_db, cfg, pool) / 100.0;
+    let calc = |r: Reserved, forced: (Option<f64>, Option<f64>), pool: &str| {
+        let mut flat = forced
+            .0
+            .unwrap_or_else(|| reserve_one(r.flat, multiplier, skill_db, cfg, pool));
+        let mut percent = forced.1.unwrap_or_else(|| {
+            reserve_one(r.percent * 100.0, multiplier, skill_db, cfg, pool) / 100.0
+        });
         if let Some(mines) = mine_mult {
             flat *= mines;
             percent *= mines;
@@ -112,7 +127,10 @@ pub(super) fn reservation(
             uncancellable_percent: if uncancellable { percent } else { 0.0 },
         }
     };
-    [calc(mana, "Mana"), calc(life, "Life")]
+    [
+        calc(mana, mana_forced, "Mana"),
+        calc(life, life_forced, "Life"),
+    ]
 }
 
 pub(in crate::calc) fn compute_skill_reservation(

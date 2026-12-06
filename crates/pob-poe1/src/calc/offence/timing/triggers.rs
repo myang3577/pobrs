@@ -1,0 +1,338 @@
+//! Trigger rate calculations (`CalcTriggers.lua`): self-triggered skills, Automation,
+//! Arcanist Brand, multi-spell rotation simulation, Triggerbots, and `TriggeredDamage`.
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+
+use super::super::skill::MainSkill;
+use super::{raw_cooldown, tick_round};
+use crate::calc::buffs::gems::{self, GemEffect};
+use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
+use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
+
+const SERVER_TICK_TIME: f64 = 0.033;
+
+/// Skills that trigger themselves and have no other trigger source (`calcs.triggers` handlers
+/// for "automation" and "tempest shield", `globalTrigger`).
+const SELF_TRIGGERED: [&str; 2] = ["Automation", "Tempest Shield"];
+
+/// The Automation skill itself skips the effective source rate, so it is never triggered
+/// (`CalcTriggers.lua:1260-1262,887-893`).
+const NEVER_TRIGGERED: &str = "Automation";
+
+fn ceil_b(x: f64, base: f64) -> f64 {
+    base * (x / base).ceil()
+}
+
+fn floor_b(x: f64, base: f64) -> f64 {
+    base * (x / base).floor()
+}
+
+/// Converts `TriggeredDamage` INC/MORE modifiers into `Damage` modifiers
+/// (`CalcTriggers.lua:24-31`).
+fn add_trigger_damage_mods(db: &mut ModDB<'_>, source_cfg: &EvalConfig) {
+    let mut added = Vec::new();
+    for mod_type in [ModType::Inc, ModType::More] {
+        for entry in db.tabulate(Some(mod_type), &["TriggeredDamage"], source_cfg) {
+            if let Some(val) = entry.source_mod.value.as_number() {
+                let mut m = Mod::number("Damage", mod_type, val)
+                    .with_flags(entry.source_mod.flags)
+                    .with_keyword_flags(entry.source_mod.keyword_flags);
+                m.source.clone_from(&entry.source_mod.source);
+                m.tags.clone_from(&entry.source_mod.tags);
+                added.push(m);
+            }
+        }
+    }
+    for m in added {
+        db.add_mod(m);
+    }
+}
+
+struct RotationSkill {
+    cd: f64,
+    next_trig: f64,
+    count: u32,
+}
+
+/// Simulates 1000 trigger activations across a rotation of skills (`CalcTriggers.lua:105-148`).
+fn calc_multi_spell_rotation(
+    cooldowns: &[f64],
+    target_index: usize,
+    source_rate: f64,
+    chance: f64,
+) -> f64 {
+    if cooldowns.is_empty() || source_rate <= 0.0 || chance <= 0.0 {
+        return 0.0;
+    }
+    let mut skills: Vec<RotationSkill> = cooldowns
+        .iter()
+        .map(|&cd| RotationSkill {
+            cd,
+            next_trig: 0.0,
+            count: 0,
+        })
+        .collect();
+    let trigger_increment = 1.0 / source_rate;
+    let sim_time = trigger_increment * 1000.0;
+    let skill_count = skills.len();
+    let mut rotation_index = 0usize;
+    let mut next_trigger = 0.0;
+    while next_trigger < sim_time {
+        let mut current = rotation_index;
+        loop {
+            if skills[current].next_trig <= next_trigger {
+                skills[current].count += 1;
+                skills[current].next_trig = ceil_b(
+                    floor_b(next_trigger, SERVER_TICK_TIME) + skills[current].cd,
+                    SERVER_TICK_TIME,
+                );
+                break;
+            }
+            current = (current + 1) % skill_count;
+            if current == rotation_index {
+                break;
+            }
+        }
+        rotation_index = (rotation_index + 1) % skill_count;
+        next_trigger += trigger_increment;
+    }
+    let count = f64::from(skills[target_index].count);
+    if count <= 0.0 {
+        return 0.0;
+    }
+    1.0 / (sim_time / count + (trigger_increment / chance * 100.0) - trigger_increment)
+}
+
+/// Trigger keys of a skill (`CalcTriggers.lua`). Handles self-triggered skills, Automation, and
+/// Arcanist Brand.
+///
+/// Returns the trigger rate when it replaces the speed of the skill (`CalcTriggers.lua:895-898`).
+pub(in super::super) fn trigger_rate(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    cooldown: Option<f64>,
+    out: &mut Poe1CalcOutput,
+) -> Option<f64> {
+    if let Some(support) = skill.trigger_support() {
+        return match support.skill.name.as_str() {
+            "Automation" => automation_trigger(env, skill, support, db, cfg, out),
+            "Arcanist Brand" => arcanist_brand_trigger(env, skill, db, cfg, out),
+            _ => None,
+        };
+    }
+    let cooldown = cooldown.filter(|c| c.is_finite() && *c > 0.0)?;
+    if !SELF_TRIGGERED.contains(&skill.skill.name.as_str()) {
+        return None;
+    }
+    let cap = 1.0 / cooldown;
+    out.set("TriggerTime", cooldown);
+    out.set("TriggerRateCap", cap);
+    // Without a source skill, the effective source rate is the cap (`CalcTriggers.lua:716-722`).
+    let rate = if skill.skill.name == NEVER_TRIGGERED {
+        0.0
+    } else {
+        cap
+    };
+    out.set("EffectiveSourceRate", cap);
+    out.set("SkillTriggerRate", rate);
+    out.set("Speed", rate);
+    if rate > 0.0 {
+        out.set("Time", 1.0 / rate);
+    }
+    add_trigger_damage_mods(db, cfg);
+    Some(rate)
+}
+
+/// The Automation support triggers the skill every cooldown of the trigger or of the skill,
+/// whichever is longer (`globalTrigger`).
+fn automation_trigger(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    support: &GemEffect<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) -> Option<f64> {
+    let trigger = GemEffect {
+        skill: env.data.skill_by_id("Automation")?,
+        ..support.clone()
+    };
+    let trigger_cd = trigger.level_def()?.cooldown.unwrap_or(0.0);
+    let recovery = modifier(db, cfg, &["CooldownRecovery"]);
+    if recovery <= 0.0 {
+        return None;
+    }
+    let overridden = db
+        .override_val(&["CooldownRecovery"], cfg)
+        .and_then(|v| v.as_number());
+    let action = if let Some(value) = overridden {
+        tick_round(value)
+    } else {
+        let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
+        let own = skill.level.and_then(|l| l.cooldown).unwrap_or(0.0);
+        tick_round(trigger_cd / recovery).max(tick_round((own + added) / recovery))
+    };
+    if action <= 0.0 {
+        return None;
+    }
+    let rate = 1.0 / action;
+    for key in [
+        "TriggerRateCap",
+        "EffectiveSourceRate",
+        "SkillTriggerRate",
+        "Speed",
+    ] {
+        out.set(key, rate);
+    }
+    for key in ["TriggerTime", "Time"] {
+        out.set(key, action);
+    }
+    add_trigger_damage_mods(db, cfg);
+    Some(rate)
+}
+
+fn collect_brand_triggered<'a>(
+    env: &Env<'a>,
+    skills: Vec<MainSkill<'a>>,
+    out: &mut Vec<MainSkill<'a>>,
+) {
+    for candidate in skills {
+        let cand_db = candidate.mod_db(env);
+        let cand_cfg = candidate.config();
+        if skill_data_flag(&cand_db, &cand_cfg, "triggeredByBrand") {
+            out.push(candidate);
+        }
+    }
+}
+
+/// Finds the Arcanist Brand active skill and all brand-triggered skills in its socket group.
+fn arcanist_brand_group<'a>(
+    env: &Env<'a>,
+    skill: &MainSkill<'a>,
+) -> Option<(MainSkill<'a>, Vec<MainSkill<'a>>)> {
+    let set = gems::active_skill_set(env.doc)?;
+    let use_second = gems::use_second_weapon_set(env.doc);
+    let mut source = None;
+    let mut triggered = Vec::new();
+    for group in set
+        .groups
+        .iter()
+        .filter(|g| g.enabled && gems::slot_in_active_set(g.slot.as_deref(), use_second))
+    {
+        let group_skills: Vec<MainSkill<'a>> = MainSkill::resolve_group_all(env, group)
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        if source.is_none() {
+            source = group_skills
+                .iter()
+                .find(|s| s.skill.name == "Arcanist Brand")
+                .cloned();
+        }
+        if group.slot.as_deref().map(gems::effective_slot).as_deref() == skill.slot() {
+            collect_brand_triggered(env, group_skills, &mut triggered);
+        }
+    }
+    Some((source?, triggered))
+}
+
+fn brand_effective_rate(
+    env: &Env<'_>,
+    source_db: &ModDB<'_>,
+    source_cfg: &EvalConfig,
+) -> Option<(f64, f64)> {
+    let repeat_freq = skill_data_num(source_db, source_cfg, "repeatFrequency")?;
+    if repeat_freq <= 0.0 {
+        return None;
+    }
+    let act_inc = (100.0
+        + source_db.sum(
+            ModType::Inc,
+            &["Speed", "BrandActivationFrequency"],
+            source_cfg,
+        ))
+        / 100.0;
+    let act_more = source_db.more(&["BrandActivationFrequency"], source_cfg);
+    let attach_limit = source_db
+        .sum(ModType::Base, &["BrandsAttachedLimit"], source_cfg)
+        .min(source_db.sum(ModType::Base, &["ActiveBrandLimit"], source_cfg));
+    let configured = env
+        .config
+        .input_number("BrandsAttachedToEnemy")
+        .unwrap_or(0.0);
+    let attached = if configured > 0.0 {
+        configured.min(attach_limit)
+    } else {
+        attach_limit
+    };
+    let effective_rate = repeat_freq * act_inc * act_more * attached;
+    let trigger_cd_adj = repeat_freq / act_more / act_inc;
+    Some((effective_rate, trigger_cd_adj))
+}
+
+fn brand_rotation_cooldowns(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    skill_cd: f64,
+    triggered: &[MainSkill<'_>],
+) -> (Vec<f64>, usize) {
+    if triggered.is_empty() {
+        return (vec![skill_cd], 0);
+    }
+    let mut cooldowns = Vec::with_capacity(triggered.len());
+    let mut target_index = 0usize;
+    for (i, cand) in triggered.iter().enumerate() {
+        if cand.skill.id == skill.skill.id {
+            target_index = i;
+        }
+        let cand_db = cand.mod_db(env);
+        let cand_cfg = cand.config();
+        cooldowns.push(raw_cooldown(cand, &cand_db, &cand_cfg).unwrap_or(0.0));
+    }
+    (cooldowns, target_index)
+}
+
+/// Arcanist Brand trigger calculation (`CalcTriggers.lua:1349-1369, 585-605, 828-833, 898-899`).
+fn arcanist_brand_trigger(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) -> Option<f64> {
+    if skill.skill.name == "Arcanist Brand" {
+        return None;
+    }
+    let (source, triggered) = arcanist_brand_group(env, skill)?;
+    let source_db = source.mod_db(env);
+    let source_cfg = source.config();
+    let (effective_rate, trigger_cd_adj) = brand_effective_rate(env, &source_db, &source_cfg)?;
+
+    let skill_cd = raw_cooldown(skill, db, cfg).unwrap_or(0.0);
+    let skill_cd_rounded = if skill_cd > 0.0 {
+        tick_round(skill_cd)
+    } else {
+        0.0
+    };
+    let action_cd = trigger_cd_adj.max(skill_cd_rounded);
+    if action_cd > 0.0 {
+        out.set("TriggerRateCap", 1.0 / action_cd);
+    }
+    out.set("EffectiveSourceRate", effective_rate);
+
+    let (cooldowns, target_index) = brand_rotation_cooldowns(env, skill, skill_cd, &triggered);
+    let mut rate = calc_multi_spell_rotation(&cooldowns, target_index, effective_rate, 100.0);
+    if env.db.flag(&["HaveTriggerBots"], &EvalConfig::default()) && skill.has_type("Spell") {
+        rate *= 2.0;
+    }
+    out.set("SkillTriggerRate", rate);
+    out.set("Speed", rate);
+    if rate > 0.0 {
+        out.set("Time", 1.0 / rate);
+    }
+    add_trigger_damage_mods(db, &source_cfg);
+    Some(rate)
+}

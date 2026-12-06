@@ -180,3 +180,88 @@ fn spell_block_per_attack_block_survives_cannot_block_attacks() -> TestResult {
     assert_eq!(out.stat("SpellBlockChance"), 6.0);
     Ok(())
 }
+
+#[test]
+fn staff_spell_block_recovery_requires_staff_and_raises_ehp_hits() -> TestResult {
+    let mut bundle = data()?;
+    let staff = crate::base_json(
+        "Judgement Staff",
+        "Staff",
+        &json!(null),
+        &json!({
+            "phys_min": 50, "phys_max": 100, "fire_min": 0, "fire_max": 0,
+            "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0,
+            "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 6.0,
+            "attack_rate_base": 1.3, "range": 13, "reload_time_base": null
+        }),
+    );
+    bundle.bases.push(serde_json::from_value(staff)?);
+    let consts = constants()?;
+    let mastery = Node(
+        2,
+        "StaffMastery",
+        "notable",
+        &[
+            "+1000 to maximum Life",
+            "+82 to maximum Energy Shield",
+            "+50% Chance to Block Spell Damage",
+            "Recover 50 Energy Shield when you Block Spell Damage",
+            "Recover 2% of Energy Shield when you Block Spell Damage while wielding a Staff",
+        ],
+    );
+    let nodes = [START_NODE, mastery];
+    let spell_cfg = &[r#"<Input name="enemyDamageType" string="Spell"/>"#];
+    let unarmed = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            config: spell_cfg,
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    // Without a staff: flat 50 only.
+    assert_eq!(unarmed.stat("EnergyShieldOnSpellBlock"), 50.0);
+
+    let staff_gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Judgement Staff", &["Quality: 0"]),
+    }];
+    let with_staff = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &staff_gear,
+            nodes: &[2],
+            config: spell_cfg,
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    // With a staff and 82 ES: 50 + round(82 * 0.02) = 52.
+    assert_eq!(with_staff.stat("EnergyShieldOnSpellBlock"), 52.0);
+    assert!(
+        with_staff.stat("NumberOfMitigatedDamagingHits")
+            > unarmed.stat("NumberOfMitigatedDamagingHits")
+    );
+    let no_gain = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &staff_gear,
+            nodes: &[2],
+            config: &[
+                r#"<Input name="enemyDamageType" string="Spell"/>"#,
+                r#"<Input name="DisableEHPGainOnBlock" boolean="true"/>"#,
+            ],
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    assert!(
+        with_staff.stat("NumberOfMitigatedDamagingHits")
+            > no_gain.stat("NumberOfMitigatedDamagingHits")
+    );
+    Ok(())
+}

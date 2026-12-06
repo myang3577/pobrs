@@ -43,6 +43,7 @@ pub(super) struct HitTypeInfo {
 #[derive(Debug, Clone)]
 pub(super) struct PoolSpec {
     pub(super) life: f64,
+    pub(super) life_unreserved: f64,
     pub(super) life_recoverable: f64,
     pub(super) mana_unreserved: f64,
     pub(super) es_cap: f64,
@@ -416,6 +417,7 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
     let (shared_guard, shared_guard_rate, typed_guard, typed_guard_rate) = read_guard(env, &cfg);
     let spec = PoolSpec {
         life,
+        life_unreserved: out.stat("LifeUnreserved").max(0.0),
         life_recoverable: life_rec,
         mana_unreserved,
         es_cap,

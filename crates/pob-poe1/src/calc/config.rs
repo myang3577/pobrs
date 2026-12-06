@@ -93,7 +93,12 @@ impl Config {
 
     /// Returns a boolean.
     pub(super) fn flag(&self, name: &str) -> bool {
-        self.bools.get(name).copied().unwrap_or(false)
+        self.flag_or(name, false)
+    }
+
+    /// Returns a boolean input, or `default` when omitted.
+    pub(super) fn flag_or(&self, name: &str, default: bool) -> bool {
+        self.bools.get(name).copied().unwrap_or(default)
     }
 
     /// Returns a text value.
