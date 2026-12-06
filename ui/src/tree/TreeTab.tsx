@@ -3,8 +3,8 @@
 import type { JewelItemView, TreeGraphView, TreeJewelSocketView } from "../backend/types";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
-import { SetSelector } from "../tabs/SetSelector";
-import type { SetSelectorProps } from "../tabs/SetSelector";
+import { SetSelector } from "../tabs/sets/SetSelector";
+import type { SetSelectorProps } from "../tabs/sets/SetSelector";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
 import { socketRadii } from "./draw/jewel-radius";
@@ -20,8 +20,12 @@ interface TreeTabProps extends Omit<TreeCanvasProps, "tree" | "jewelRadii"> {
   readonly jewelItems?: readonly JewelItemView[] | undefined;
   readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
   /** Tree spec selector above the tree. Hidden when omitted. */
-  readonly specs?: Omit<SetSelectorProps, "label" | "onSelect"> & {
+  readonly specs?: Pick<SetSelectorProps, "active" | "sets"> & {
     readonly handleSelect: SetSelectorProps["onSelect"];
+    readonly handleCreate: SetSelectorProps["onCreate"];
+    readonly handleDuplicate: SetSelectorProps["onDuplicate"];
+    readonly handleRename: SetSelectorProps["onRename"];
+    readonly handleDelete: SetSelectorProps["onDelete"];
   };
 }
 
@@ -55,10 +59,15 @@ function TreeTab({
     <section aria-label="Tree" className="tab-panel">
       {specs !== undefined && (
         <SetSelector
+          kind="tree_spec"
           label="Tree Spec"
           sets={specs.sets}
           active={specs.active}
           onSelect={specs.handleSelect}
+          onCreate={specs.handleCreate}
+          onDuplicate={specs.handleDuplicate}
+          onRename={specs.handleRename}
+          onDelete={specs.handleDelete}
         />
       )}
       {hasBuild && onSetTreeJewel !== undefined && (

@@ -1,5 +1,7 @@
 //! Tests for the desktop commands that switch sets and weapon swap.
 
+use pob_app::SetKind;
+
 use crate::tests::loaded_state;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -77,5 +79,40 @@ fn unknown_set_ids_are_errors() -> TestResult {
     assert!(state.set_active_item_set(9).is_err());
     assert!(state.set_active_skill_set(9).is_err());
     assert!(state.set_active_config_set(9).is_err());
+    Ok(())
+}
+
+#[test]
+fn desktop_set_crud_creates_duplicates_renames_deletes_and_undoes() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(SETS_XML)?;
+
+    let created = state.create_set(SetKind::ItemSet, Some("Endgame".to_owned()), true)?;
+    assert_eq!(created.sets.item_sets.len(), 3);
+    assert_eq!(created.sets.active_item_set, 3);
+    assert_eq!(created.sets.item_sets[2].title, "Endgame");
+
+    let copied = state.duplicate_set(SetKind::SkillSet, 2, None, true)?;
+    assert_eq!(copied.sets.skill_sets.len(), 3);
+    assert_eq!(copied.sets.active_skill_set, 3);
+    assert_eq!(copied.sets.skill_sets[2].title, "Alt (Copy)");
+    assert_eq!(copied.skills.len(), 1);
+
+    let renamed = state.rename_set(SetKind::TreeSpec, 2, "Late Game".to_owned())?;
+    assert_eq!(renamed.sets.tree_specs[1].title, "Late Game");
+
+    let deleted = state.delete_set(SetKind::SkillSet, 3)?;
+    assert_eq!(deleted.sets.skill_sets.len(), 2);
+    assert_eq!(deleted.sets.active_skill_set, 1);
+
+    // Deleting down to one set succeeds; deleting the last remaining set fails.
+    let one_left = state.delete_set(SetKind::ConfigSet, 2)?;
+    assert_eq!(one_left.sets.config_sets.len(), 1);
+    assert!(state.delete_set(SetKind::ConfigSet, 1).is_err());
+
+    let undone = state.undo_build()?;
+    assert_eq!(undone.sets.config_sets.len(), 2);
+    let redone = state.redo_build()?;
+    assert_eq!(redone.sets.config_sets.len(), 1);
     Ok(())
 }

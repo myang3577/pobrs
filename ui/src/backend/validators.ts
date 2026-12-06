@@ -106,6 +106,7 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
   return {
     count: expectNumber(obj, "count", command),
     enabled: expectBoolean(obj, "enabled", command),
+    is_support: expectBoolean(obj, "is_support", command),
     level: expectNullableNumber(obj, "level", command),
     name_spec: expectString(obj, "name_spec", command),
     part_count: expectNumber(obj, "part_count", command),
@@ -122,6 +123,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     parseGemView(gem, command, gemIndex),
   );
   return {
+    active_skills: parseStringArray(obj, "active_skills", command),
     enabled: expectBoolean(obj, "enabled", command),
     gems,
     group_count: expectNullableNumber(obj, "group_count", command),

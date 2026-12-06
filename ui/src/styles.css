@@ -937,16 +937,26 @@ button.danger {
 }
 
 .set-controls,
-.weapon-swap {
+.weapon-swap,
+.set-selector-bar,
+.set-actions,
+.set-rename-form {
   align-items: center;
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .set-selector {
   align-items: center;
   display: inline-flex;
   gap: 0.5rem;
+}
+
+.set-actions button,
+.set-rename-form button {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.85rem;
 }
 
 .jewel-sockets {

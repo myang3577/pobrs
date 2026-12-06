@@ -13,9 +13,10 @@ import type {
   SkillGroupView,
 } from "./types";
 import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
+import { mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
+import { mockGems } from "./mock-build/gems";
 import { updateGemAt } from "./mock-build/gem-edits";
-import { updateGroup } from "./mock-build/skill-groups";
 import { upsertBy } from "./mock-build/items";
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
@@ -115,6 +116,7 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
 
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const nextGroup: SkillGroupView = {
+    active_skills: [],
     enabled: true,
     gems: [],
     group_count: null,
@@ -143,18 +145,36 @@ function removeSkillGroup(build: BuildView, groupIndex: number): BuildView {
   return { ...build, main_socket_group: nextMain, skills };
 }
 
+function isMockSupport(game: BuildView["game"], input: AddGemInput, name: string): boolean {
+  const catalog = mockGems(game);
+  const byId = catalog.find(
+    (entry) =>
+      (input.gemId !== undefined && entry.gem_id === input.gemId) ||
+      (input.skillId !== undefined && entry.skill_id === input.skillId),
+  );
+  if (byId !== undefined) {
+    return byId.is_support;
+  }
+  const byName = catalog.find((entry) => entry.name === name);
+  if (byName !== undefined) {
+    return byName.is_support;
+  }
+  return name.endsWith(" Support");
+}
+
 function addGem(build: BuildView, input: AddGemInput): BuildView {
   const trimmed = input.nameSpec.trim();
   if (trimmed === "") {
     throw new Error("gem name is empty");
   }
-  return updateGroup(build, input.groupIndex, (group) => ({
-    ...group,
-    gems: [
+  const isSupport = isMockSupport(build.game, input, trimmed);
+  return updateGroup(build, input.groupIndex, (group) => {
+    const gems = [
       ...group.gems,
       {
         count: 1,
         enabled: true,
+        is_support: isSupport,
         level: Math.min(40, Math.max(1, Math.round(input.level))),
         name_spec: trimmed,
         part_count: 0,
@@ -163,8 +183,9 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         skill_part: null,
         skill_stage_count: null,
       },
-    ],
-  }));
+    ];
+    return { ...group, active_skills: mockActiveSkills(gems), gems };
+  });
 }
 
 function setSkillGroupFullDps(
@@ -183,7 +204,14 @@ function toggleGroup(build: BuildView, groupIndex: number): BuildView {
 }
 
 function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): BuildView {
-  return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({ ...gem, enabled: !gem.enabled }));
+  const toggled = updateGemAt(build, [groupIndex, gemIndex], (gem) => ({
+    ...gem,
+    enabled: !gem.enabled,
+  }));
+  return updateGroup(toggled, groupIndex, (group) => ({
+    ...group,
+    active_skills: mockActiveSkills(group.gems),
+  }));
 }
 
 function removeGem(build: BuildView, groupIndex: number, gemIndex: number): BuildView {
@@ -191,10 +219,8 @@ function removeGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
     if (group.gems[gemIndex] === undefined) {
       throw new Error(`gem ${gemIndex} of skill group ${groupIndex} not found in the active build`);
     }
-    return {
-      ...group,
-      gems: group.gems.filter((_gem, index) => index !== gemIndex),
-    };
+    const gems = group.gems.filter((_gem, index) => index !== gemIndex);
+    return { ...group, active_skills: mockActiveSkills(gems), gems };
   });
 }
 

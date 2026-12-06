@@ -28,7 +28,10 @@ const ONE_HANDED_MELEE: [&str; 5] = [
     "One Handed Sword",
 ];
 
+mod active_list;
 mod copies;
+
+pub use active_list::group_active_skill_names;
 
 /// The actor that uses a skill.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -74,20 +77,7 @@ fn group_parts<'a>(
     env: &Env<'a>,
     group: &'a SkillGroup,
 ) -> (Vec<(&'a GemSpec, &'a SkillDef)>, Vec<GemEffect<'a>>) {
-    let actives = group
-        .gems
-        .iter()
-        .filter(|spec| spec.enabled)
-        .flat_map(|spec| {
-            // A gem can grant two active skills, such as Frozen Legion and Frozen Sweep.
-            gems::resolve_gem_skills(env.data, spec)
-                .into_iter()
-                .filter(|&(skill, global)| {
-                    !skill.is_support && (global || !gems::has_global_effect(skill))
-                })
-                .map(move |(skill, _)| (spec, skill))
-        })
-        .collect();
+    let actives = active_list::group_active_skills(env.data, group);
     let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
     (actives, candidates)
 }

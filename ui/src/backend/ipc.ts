@@ -8,10 +8,12 @@ import type {
   AddGemInput,
   BuildView,
   ConfigValue,
+  DuplicateSetInput,
   Game,
   IpcClient,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
+  SetKind,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "./types";
@@ -51,8 +53,11 @@ type EditCommands = Pick<
   | "addItem"
   | "addSkillGroup"
   | "allocatePassiveNodes"
+  | "createSet"
   | "deleteItem"
   | "deleteSavedBuild"
+  | "deleteSet"
+  | "duplicateSet"
   | "equipCustomItem"
   | "exportBuild"
   | "listSavedBuilds"
@@ -64,6 +69,7 @@ type EditCommands = Pick<
   | "redoBuild"
   | "removeGem"
   | "removeSkillGroup"
+  | "renameSet"
   | "saveBuild"
   | "setActiveConfigSet"
   | "setActiveItemSet"
@@ -110,8 +116,12 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("add_skill_group", { label, slot }),
     allocatePassiveNodes: async (nodeIds: readonly number[]) =>
       edit("allocate_passive_nodes", { nodeIds }),
+    createSet: async (kind: SetKind, title: string | null, activate: boolean) =>
+      edit("create_set", { activate, kind, title }),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
     deleteSavedBuild: async (name: string) => savedNames("delete_saved_build", { name }),
+    deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),
+    duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
@@ -135,6 +145,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
     removeGem: async (groupIndex: number, gemIndex: number) =>
       edit("remove_gem", { gemIndex, groupIndex }),
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
+    renameSet: async (kind: SetKind, setId: number, title: string) =>
+      edit("rename_set", { kind, setId, title }),
     saveBuild: async (name: string) => savedNames("save_build", { name }),
     setActiveConfigSet: async (setId: number) => edit("set_active_config_set", { setId }),
     setActiveItemSet: async (setId: number) => edit("set_active_item_set", { setId }),

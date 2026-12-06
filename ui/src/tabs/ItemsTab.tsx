@@ -14,7 +14,7 @@ import { ItemList } from "./items/ItemList";
 import { ItemPool } from "./items/pool/ItemPool";
 import type { JSX } from "react";
 import { PaperDoll } from "./items/doll/PaperDoll";
-import { SetSelector } from "./SetSelector";
+import { SetSelector } from "./sets/SetSelector";
 import { WeaponSwapToggle } from "./items/WeaponSwapToggle";
 import { useState } from "react";
 
@@ -45,10 +45,15 @@ function ItemsTab({
     <section aria-label="Items" className="tab-panel">
       <div className="set-controls">
         <SetSelector
+          kind="item_set"
           label="Item Set"
           sets={build?.item_sets ?? []}
           active={build?.active_item_set ?? 1}
           onSelect={edits.handleSetActiveItemSet}
+          onCreate={edits.handleCreateSet}
+          onDuplicate={edits.handleDuplicateSet}
+          onRename={edits.handleRenameSet}
+          onDelete={edits.handleDeleteSet}
         />
         {build !== undefined && (
           <WeaponSwapToggle

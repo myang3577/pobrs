@@ -5,12 +5,14 @@ import type {
   AddGemInput,
   BuildView,
   ConfigValue,
+  DuplicateSetInput,
   ExportedBuild,
   IpcClient,
   ItemDiffPreview,
   NodeDiffPreview,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
+  SetKind,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../backend/types";
@@ -27,12 +29,20 @@ interface BuildEdits {
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly handleAddItem: (rawText: string) => Promise<boolean>;
   readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<boolean>;
+  readonly handleCreateSet: (
+    kind: SetKind,
+    title: string | null,
+    activate: boolean,
+  ) => Promise<boolean>;
   readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
+  readonly handleDeleteSet: (kind: SetKind, setId: number) => Promise<boolean>;
+  readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handlePreviewNode: (nodeId: number) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
+  readonly handleRenameSet: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
   readonly handleSetActiveConfigSet: (setId: number) => Promise<boolean>;
   readonly handleSetActiveItemSet: (setId: number) => Promise<boolean>;
   readonly handleSetActiveSkillSet: (setId: number) => Promise<boolean>;
@@ -184,7 +194,11 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.addSkillGroup(label, slot)),
       handleAllocateNodes: async (nodeIds) =>
         edit(async () => client.allocatePassiveNodes(nodeIds)),
+      handleCreateSet: async (kind, title, activate) =>
+        edit(async () => client.createSet(kind, title, activate)),
       handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
+      handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
+      handleDuplicateSet: async (input) => edit(async () => client.duplicateSet(input)),
       handleEquipCustomItem: async (slot, rawText) =>
         edit(async () => client.equipCustomItem(slot, rawText)),
       handleExport: async () => (await exportBuild()) !== undefined,
@@ -196,6 +210,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.removeGem(groupIndex, gemIndex)),
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
+      handleRenameSet: async (kind, setId, title) =>
+        edit(async () => client.renameSet(kind, setId, title)),
       handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
       handleSetActiveConfigSet: async (setId) => edit(async () => client.setActiveConfigSet(setId)),
       handleSetActiveItemSet: async (setId) => edit(async () => client.setActiveItemSet(setId)),

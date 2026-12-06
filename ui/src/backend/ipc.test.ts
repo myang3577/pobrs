@@ -44,6 +44,7 @@ const VALID_IMPORT = {
 };
 
 const VALID_SKILL_GROUP = {
+  active_skills: [],
   enabled: true,
   gems: [],
   group_count: null,
@@ -507,6 +508,7 @@ describe("ipc client", () => {
     const gem = {
       count: 1,
       enabled: true,
+      is_support: false,
       level: 20,
       name_spec: "Tornado Shot",
       part_count: 3,

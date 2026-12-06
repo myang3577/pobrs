@@ -137,7 +137,8 @@ pub struct SkillGroupUpdate {
     /// New skill count override (`0..=999`). [`PatchField::Clear`] clears it.
     #[serde(default)]
     pub group_count: PatchField<u32>,
-    /// New 1-based main active skill index (must be at least 1).
+    /// New 1-based main active skill index (must be at least 1). The calculation clamps indexes
+    /// above the group's active skill count.
     pub main_active_skill: Option<u32>,
 }
 

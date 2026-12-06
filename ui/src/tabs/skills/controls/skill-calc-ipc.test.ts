@@ -43,7 +43,16 @@ describe("skill and gem calc IPC validators and mock backend", () => {
         skills: [
           {
             ...baseGroup,
-            gems: [{ ...baseGem, count: 4, skill_mine_count: 6, skill_stage_count: 5 }],
+            active_skills: ["Vaal Fireball", "Fireball"],
+            gems: [
+              {
+                ...baseGem,
+                count: 4,
+                is_support: false,
+                skill_mine_count: 6,
+                skill_stage_count: 5,
+              },
+            ],
             group_count: 2,
             main_active_skill: 2,
           },
@@ -53,13 +62,17 @@ describe("skill and gem calc IPC validators and mock backend", () => {
     );
     const [group] = parsed.skills;
     expect([
+      group?.active_skills,
       group?.group_count,
       group?.main_active_skill,
       group?.gems[0]?.count,
+      group?.gems[0]?.is_support,
       group?.gems[0]?.skill_mine_count,
       group?.gems[0]?.skill_stage_count,
-    ]).toStrictEqual([2, 2, 4, 6, 5]);
+    ]).toStrictEqual([["Vaal Fireball", "Fireball"], 2, 2, 4, false, 6, 5]);
 
+    const badActiveSkills = { ...base, skills: [{ ...baseGroup, active_skills: [1] }] };
+    expect(() => parseBuildView(badActiveSkills, "get_build_view")).toThrow("active_skills");
     const badGroup = { ...base, skills: [{ ...baseGroup, main_active_skill: "2" }] };
     expect(() => parseBuildView(badGroup, "get_build_view")).toThrow("main_active_skill");
     const badMine = {

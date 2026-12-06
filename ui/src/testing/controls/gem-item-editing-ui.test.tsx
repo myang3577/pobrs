@@ -32,6 +32,7 @@ const TIERS = ["None", "Boss", "Pinnacle", "Uber"];
 const UNSET_LEVEL_GEM: GemView = {
   count: 1,
   enabled: true,
+  is_support: false,
   level: null,
   name_spec: "Frostblink",
   part_count: 0,
@@ -169,6 +170,7 @@ describe("gem and item editing", () => {
     render(
       <ul>
         <GemRow
+          game="poe1"
           gem={UNSET_LEVEL_GEM}
           groupIndex={0}
           gemIndex={0}
@@ -194,6 +196,7 @@ describe("gem and item editing", () => {
       skills: [
         {
           ...base.skills[0],
+          active_skills: ["Frostblink"],
           enabled: true,
           gems: [UNSET_LEVEL_GEM],
           group_count: null,

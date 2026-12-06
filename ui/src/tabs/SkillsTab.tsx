@@ -11,7 +11,7 @@ import type { BuildView, Game, GemOption } from "../backend/types";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
-import { SetSelector } from "./SetSelector";
+import { SetSelector } from "./sets/SetSelector";
 import { SkillGroupCard } from "./skills/SkillGroupCard";
 import { hasImbuedElsewhere } from "./skills/imbued-slot";
 import { useGameList } from "./use-game-list";
@@ -33,10 +33,15 @@ function SkillsTab({ build, game, loaded, edits, listGems }: SkillsTabProps): JS
   return (
     <section aria-label="Skills" className="tab-panel">
       <SetSelector
+        kind="skill_set"
         label="Skill Set"
         sets={build?.skill_sets ?? []}
         active={build?.active_skill_set ?? 1}
         onSelect={edits.handleSetActiveSkillSet}
+        onCreate={edits.handleCreateSet}
+        onDuplicate={edits.handleDuplicateSet}
+        onRename={edits.handleRenameSet}
+        onDelete={edits.handleDeleteSet}
       />
       <AddSkillGroupForm
         game={game}

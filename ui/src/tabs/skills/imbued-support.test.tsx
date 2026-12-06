@@ -15,6 +15,7 @@ import { hasImbuedElsewhere } from "./imbued-slot";
 
 function group(slot: string | null, imbuedSupport: string | null): SkillGroupView {
   return {
+    active_skills: [],
     enabled: true,
     gems: [],
     group_count: null,

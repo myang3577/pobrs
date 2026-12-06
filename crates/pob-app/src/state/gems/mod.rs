@@ -9,7 +9,7 @@ mod tests;
 pub use edits::{GemUpdate, PatchField, SkillGroupUpdate};
 
 use pob_core::Game;
-use pob_core::build_xml::GemSpec;
+use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use serde::{Deserialize, Serialize};
 
@@ -107,6 +107,52 @@ pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
             data.skill_for_gem(gem_def)
         })
         .map_or(0, |skill| skill.part_count)
+}
+
+/// Whether `gem` is a support gem. Resolves through `data` when loaded (by `skill_id`, `gem_id`,
+/// then `name_spec`) and falls back to the `" Support"` suffix when unloaded.
+#[must_use]
+pub fn gem_is_support(data: Option<&GameDataBundle>, gem: &GemSpec) -> bool {
+    let Some(data) = data else {
+        return gem.name_spec.ends_with(" Support");
+    };
+    let gem_def = gem
+        .gem_id
+        .as_deref()
+        .and_then(|id| data.gem_by_id(id))
+        .or_else(|| data.gem_by_name(&gem.name_spec));
+    let skill = gem
+        .skill_id
+        .as_deref()
+        .and_then(|id| data.skill_by_id(id))
+        .or_else(|| gem_def.and_then(|def| data.skill_for_gem(def)));
+    skill.map_or_else(
+        || gem_def.map_or_else(|| gem.name_spec.ends_with(" Support"), |def| def.is_support),
+        |skill| skill.is_support,
+    )
+}
+
+/// Returns the display names of the enabled active skills in `group`, in the exact order that the
+/// `game` calculation indexes with `group.main_active_skill`.
+///
+/// When `data` is `None`, falls back to enabled gems whose `name_spec` does not end with
+/// `" Support"`.
+#[must_use]
+pub fn group_active_skills(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    group: &SkillGroup,
+) -> Vec<String> {
+    match (game, data) {
+        (Game::Poe1, Some(data)) => pob_poe1::calc::group_active_skill_names(data, group),
+        (Game::Poe2, Some(data)) => pob_poe2::calc::group_active_skill_names(data, group),
+        (_, None) => group
+            .gems
+            .iter()
+            .filter(|gem| gem.enabled && !gem.name_spec.ends_with(" Support"))
+            .map(|gem| gem.name_spec.clone())
+            .collect(),
+    }
 }
 
 impl AppState {

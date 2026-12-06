@@ -7,12 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  Game,
-  GemOption,
-  SkillGroupView,
-  UpdateSkillGroupInput,
-} from "../../../backend/types";
+import type { Game, SkillGroupView, UpdateSkillGroupInput } from "../../../backend/types";
 import { useRef, useState } from "react";
 import { ConfigNumberInput } from "../../config/ConfigNumberInput";
 import type { JSX } from "react";
@@ -28,7 +23,6 @@ interface SkillGroupControlsProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly game: Game;
-  readonly gemCatalog: readonly GemOption[];
   readonly onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
 }
 
@@ -61,14 +55,13 @@ function SkillGroupControls({
   groupIndex,
   groupTitle,
   game,
-  gemCatalog,
   onUpdateGroup,
 }: SkillGroupControlsProps): JSX.Element {
   const savedLabel = group.label ?? "";
   const [labelDraft, setLabelDraft] = useState(savedLabel);
   const pendingLabelRef = useRef<string | null | undefined>(undefined);
   const slots = slotOptionsForGroup(game, group.slot);
-  const activeOptions = activeSkillOptions(group, gemCatalog);
+  const activeOptions = activeSkillOptions(group);
   const groupCountText = formatGroupCount(group.group_count);
 
   async function commitLabel(): Promise<void> {

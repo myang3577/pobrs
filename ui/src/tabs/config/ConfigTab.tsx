@@ -20,7 +20,7 @@ import { ConfigValueEditor } from "./ConfigValueEditor";
 import { CustomModifiers } from "./CustomModifiers";
 import { EnemyPreset } from "./EnemyPreset";
 import type { JSX } from "react";
-import { SetSelector } from "../SetSelector";
+import { SetSelector } from "../sets/SetSelector";
 
 interface ConfigTabProps {
   readonly build: BuildView | undefined;
@@ -40,10 +40,15 @@ function ConfigTab({ build, edits }: ConfigTabProps): JSX.Element {
   return (
     <section aria-label="Config" className="tab-panel">
       <SetSelector
+        kind="config_set"
         label="Config Set"
         sets={build?.config_sets ?? []}
         active={build?.active_config_set ?? 1}
         onSelect={edits.handleSetActiveConfigSet}
+        onCreate={edits.handleCreateSet}
+        onDuplicate={edits.handleDuplicateSet}
+        onRename={edits.handleRenameSet}
+        onDelete={edits.handleDeleteSet}
       />
       <EnemyPreset
         boss={valueOf(config, BOSS_INPUT)}

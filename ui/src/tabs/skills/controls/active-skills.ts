@@ -1,42 +1,21 @@
-import type { GemOption, GemView, SkillGroupView } from "../../../backend/types";
+import type { SkillGroupView } from "../../../backend/types";
 
 interface ActiveSkillOption {
   readonly index: number;
   readonly label: string;
 }
 
-function isSupportGem(gem: GemView, catalog: readonly GemOption[]): boolean {
-  const exactActive = catalog.some((entry) => !entry.is_support && entry.name === gem.name_spec);
-  if (exactActive) {
-    return false;
-  }
-  const supportMatch = catalog.some(
-    (entry) =>
-      entry.is_support &&
-      (entry.name === gem.name_spec || entry.name === `${gem.name_spec} Support`),
-  );
-  if (supportMatch) {
-    return true;
-  }
-  return gem.name_spec.endsWith(" Support");
-}
-
 const FIRST_ACTIVE_INDEX = 1;
 
 /**
- * Returns the 1-based active skill choices for a skill group. Uses the gem catalog when loaded and
- * falls back to treating non-`" Support"` enabled gems as active when unloaded.
+ * Returns the 1-based active skill choices for a skill group from the backend-resolved
+ * `group.active_skills` list (which matches the calculation's `main_active_skill` indexes).
  */
-function activeSkillOptions(
-  group: SkillGroupView,
-  catalog: readonly GemOption[],
-): readonly ActiveSkillOption[] {
-  const options: ActiveSkillOption[] = [];
-  for (const gem of group.gems) {
-    if (gem.enabled && !isSupportGem(gem, catalog)) {
-      options.push({ index: options.length + FIRST_ACTIVE_INDEX, label: gem.name_spec });
-    }
-  }
+function activeSkillOptions(group: SkillGroupView): readonly ActiveSkillOption[] {
+  const options: ActiveSkillOption[] = group.active_skills.map((label, offset) => ({
+    index: offset + FIRST_ACTIVE_INDEX,
+    label,
+  }));
   if (group.main_active_skill > options.length && group.main_active_skill > FIRST_ACTIVE_INDEX) {
     options.push({
       index: group.main_active_skill,

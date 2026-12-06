@@ -1,5 +1,6 @@
-//! Tauri commands that switch the active tree spec, item set, skill set, and config set.
+//! Tauri commands that switch and manage tree specs, item sets, skill sets, and config sets.
 
+use pob_app::SetKind;
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -23,6 +24,38 @@ impl DesktopState {
 
     pub(crate) fn set_active_config_set(&self, set_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.set_active_config_set(set_id))
+    }
+
+    pub(crate) fn create_set(
+        &self,
+        kind: SetKind,
+        title: Option<String>,
+        activate: bool,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.create_set(kind, title, activate))
+    }
+
+    pub(crate) fn duplicate_set(
+        &self,
+        kind: SetKind,
+        set_id: u32,
+        title: Option<String>,
+        activate: bool,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.duplicate_set(kind, set_id, title, activate))
+    }
+
+    pub(crate) fn rename_set(
+        &self,
+        kind: SetKind,
+        set_id: u32,
+        title: String,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.rename_set(kind, set_id, title))
+    }
+
+    pub(crate) fn delete_set(&self, kind: SetKind, set_id: u32) -> Result<BuildView, String> {
+        self.edit(|state| state.delete_set(kind, set_id))
     }
 }
 
@@ -67,4 +100,53 @@ pub(crate) async fn set_active_config_set(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.set_active_config_set(set_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn create_set(
+    kind: SetKind,
+    title: Option<String>,
+    activate: bool,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.create_set(kind, title, activate)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn duplicate_set(
+    kind: SetKind,
+    set_id: u32,
+    title: Option<String>,
+    activate: bool,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.duplicate_set(kind, set_id, title, activate)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn rename_set(
+    kind: SetKind,
+    set_id: u32,
+    title: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.rename_set(kind, set_id, title)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn delete_set(
+    kind: SetKind,
+    set_id: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.delete_set(kind, set_id)).await
 }

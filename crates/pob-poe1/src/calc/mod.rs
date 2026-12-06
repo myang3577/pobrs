@@ -26,6 +26,7 @@ mod weapon;
 
 pub use breakdown::stat_breakdown;
 pub use error::{CalcError, CalcResult};
+pub use offence::skill::group_active_skill_names;
 pub use output::Poe1CalcOutput;
 
 use pob_core::build_xml::BuildDocument;

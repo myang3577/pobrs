@@ -1,9 +1,12 @@
-// Fixtures mirror the JSON that the Rust commands return.
-/* oxlint-disable eslint/sort-keys */
+// Fixtures mirror the JSON that the Rust commands return, including null for Option::None.
+/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary, eslint/sort-keys, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BuildView, NamedSetSummary } from "../types";
+// The mock implements the async IpcClient interface without waiting.
+/* oxlint-disable typescript/require-await */
+
+import type { BuildView, DuplicateSetInput, IpcClient, NamedSetSummary, SetKind } from "../types";
 
 type SetFields = Pick<
   BuildView,
@@ -42,42 +45,223 @@ const DEMO_SETS: SetFields = {
   config_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
 };
 
-function requireSet(kind: string, sets: readonly NamedSetSummary[], id: number): void {
-  if (!sets.some((set) => set.id === id)) {
+interface SetMeta {
+  readonly listKey: "config_sets" | "item_sets" | "skill_sets" | "tree_specs";
+  readonly activeKey: "active_config_set" | "active_item_set" | "active_skill_set" | "active_spec";
+  readonly label: string;
+  readonly prefix: string;
+  readonly positional: boolean;
+}
+
+const SET_META: Readonly<Record<SetKind, SetMeta>> = {
+  tree_spec: {
+    listKey: "tree_specs",
+    activeKey: "active_spec",
+    label: "tree spec",
+    prefix: "Tree",
+    positional: true,
+  },
+  item_set: {
+    listKey: "item_sets",
+    activeKey: "active_item_set",
+    label: "item set",
+    prefix: "Set",
+    positional: false,
+  },
+  skill_set: {
+    listKey: "skill_sets",
+    activeKey: "active_skill_set",
+    label: "skill set",
+    prefix: "Set",
+    positional: false,
+  },
+  config_set: {
+    listKey: "config_sets",
+    activeKey: "active_config_set",
+    label: "config set",
+    prefix: "Set",
+    positional: false,
+  },
+};
+
+function requireSet(kind: string, sets: readonly NamedSetSummary[], id: number): NamedSetSummary {
+  const found = sets.find((set) => set.id === id);
+  if (found === undefined) {
     throw new Error(`${kind} ${id} not found in the active build`);
   }
+  return found;
 }
 
-function setActiveSpec(build: BuildView, specIndex: number): BuildView {
-  requireSet("tree spec", build.tree_specs, specIndex);
-  return { ...build, active_spec: specIndex };
+function trimmedTitle(title: string | null): string | null {
+  const trimmed = title?.trim();
+  if (trimmed === undefined || trimmed === "") {
+    return null;
+  }
+  return trimmed;
 }
 
-function setActiveItemSet(build: BuildView, setId: number): BuildView {
-  requireSet("item set", build.item_sets, setId);
-  return { ...build, active_item_set: setId, use_second_weapon_set: false };
+function nextId(sets: readonly NamedSetSummary[], positional: boolean): number {
+  if (positional) {
+    return sets.length + 1;
+  }
+  let highest = 0;
+  for (const set of sets) {
+    if (set.id > highest) {
+      highest = set.id;
+    }
+  }
+  return highest + 1;
 }
 
-function setWeaponSwap(build: BuildView, useSecondWeaponSet: boolean): BuildView {
-  return { ...build, use_second_weapon_set: useSecondWeaponSet };
+function withUpdatedSet(
+  build: BuildView,
+  kind: SetKind,
+  update: { readonly nextSets: readonly NamedSetSummary[]; readonly nextActive: number },
+): BuildView {
+  const meta = SET_META[kind];
+  const updated: BuildView = {
+    ...build,
+    [meta.listKey]: update.nextSets,
+    [meta.activeKey]: update.nextActive,
+  };
+  if (kind === "item_set" && update.nextActive !== build.active_item_set) {
+    return { ...updated, use_second_weapon_set: false };
+  }
+  return updated;
 }
 
-function setActiveSkillSet(build: BuildView, setId: number): BuildView {
-  requireSet("skill set", build.skill_sets, setId);
-  return { ...build, active_skill_set: setId };
+function createSet(
+  build: BuildView,
+  args: { readonly kind: SetKind; readonly title: string | null; readonly activate: boolean },
+): BuildView {
+  const meta = SET_META[args.kind];
+  const sets = build[meta.listKey];
+  const id = nextId(sets, meta.positional);
+  const fallback = id === 1 ? "Default" : `${meta.prefix} ${id}`;
+  const title = trimmedTitle(args.title) ?? fallback;
+  const nextActive = args.activate ? id : build[meta.activeKey];
+  return withUpdatedSet(build, args.kind, { nextActive, nextSets: [...sets, { id, title }] });
 }
 
-function setActiveConfigSet(build: BuildView, setId: number): BuildView {
-  requireSet("config set", build.config_sets, setId);
-  return { ...build, active_config_set: setId };
+function duplicateSet(build: BuildView, input: DuplicateSetInput): BuildView {
+  const meta = SET_META[input.kind];
+  const sets = build[meta.listKey];
+  const existing = requireSet(meta.label, sets, input.setId);
+  const id = nextId(sets, meta.positional);
+  const title = trimmedTitle(input.title) ?? `${existing.title} (Copy)`;
+  const nextActive = input.activate ? id : build[meta.activeKey];
+  return withUpdatedSet(build, input.kind, { nextActive, nextSets: [...sets, { id, title }] });
 }
 
-export {
-  BLANK_SETS,
-  DEMO_SETS,
-  setActiveConfigSet,
-  setActiveItemSet,
-  setActiveSkillSet,
-  setActiveSpec,
-  setWeaponSwap,
-};
+function replaceTitle(
+  sets: readonly NamedSetSummary[],
+  setId: number,
+  title: string,
+): readonly NamedSetSummary[] {
+  const result: NamedSetSummary[] = [];
+  for (const set of sets) {
+    result.push(set.id === setId ? { id: set.id, title } : set);
+  }
+  return result;
+}
+
+function renameSet(
+  build: BuildView,
+  args: { readonly kind: SetKind; readonly setId: number; readonly title: string },
+): BuildView {
+  const trimmed = trimmedTitle(args.title);
+  if (trimmed === null) {
+    throw new Error("set title is empty");
+  }
+  const meta = SET_META[args.kind];
+  const sets = build[meta.listKey];
+  requireSet(meta.label, sets, args.setId);
+  return withUpdatedSet(build, args.kind, {
+    nextActive: build[meta.activeKey],
+    nextSets: replaceTitle(sets, args.setId, trimmed),
+  });
+}
+
+function reindexSpecs(filtered: readonly NamedSetSummary[]): readonly NamedSetSummary[] {
+  const reindexed: NamedSetSummary[] = [];
+  for (const [index, set] of filtered.entries()) {
+    reindexed.push({ id: index + 1, title: set.title });
+  }
+  return reindexed;
+}
+
+function resolvePostDelete(
+  meta: SetMeta,
+  filtered: readonly NamedSetSummary[],
+  ids: { readonly currentActive: number; readonly deletedId: number },
+): { readonly nextSets: readonly NamedSetSummary[]; readonly nextActive: number } {
+  if (meta.positional) {
+    let nextActive = ids.currentActive;
+    if (ids.currentActive === ids.deletedId) {
+      nextActive = 1;
+    } else if (ids.currentActive > ids.deletedId) {
+      nextActive = ids.currentActive - 1;
+    }
+    return { nextActive, nextSets: reindexSpecs(filtered) };
+  }
+  const nextActive =
+    ids.currentActive === ids.deletedId ? (filtered[0]?.id ?? 1) : ids.currentActive;
+  return { nextActive, nextSets: filtered };
+}
+
+function deleteSet(build: BuildView, kind: SetKind, setId: number): BuildView {
+  const meta = SET_META[kind];
+  const sets = build[meta.listKey];
+  requireSet(meta.label, sets, setId);
+  if (sets.length <= 1) {
+    throw new Error(`cannot delete the last ${meta.label}`);
+  }
+  const filtered = sets.filter((set) => set.id !== setId);
+  return withUpdatedSet(
+    build,
+    kind,
+    resolvePostDelete(meta, filtered, { currentActive: build[meta.activeKey], deletedId: setId }),
+  );
+}
+
+function setActiveByKind(build: BuildView, kind: SetKind, id: number): BuildView {
+  const meta = SET_META[kind];
+  requireSet(meta.label, build[meta.listKey], id);
+  return withUpdatedSet(build, kind, { nextActive: id, nextSets: build[meta.listKey] });
+}
+
+type SetMockCommands = Pick<
+  IpcClient,
+  | "createSet"
+  | "deleteSet"
+  | "duplicateSet"
+  | "renameSet"
+  | "setActiveConfigSet"
+  | "setActiveItemSet"
+  | "setActiveSkillSet"
+  | "setActiveSpec"
+  | "setWeaponSwap"
+>;
+
+function createSetMockCommands(
+  edit: (fn: (build: BuildView) => BuildView) => BuildView,
+): SetMockCommands {
+  return {
+    createSet: async (kind, title, activate) =>
+      edit((build) => createSet(build, { activate, kind, title })),
+    deleteSet: async (kind, setId) => edit((build) => deleteSet(build, kind, setId)),
+    duplicateSet: async (input) => edit((build) => duplicateSet(build, input)),
+    renameSet: async (kind, setId, title) =>
+      edit((build) => renameSet(build, { kind, setId, title })),
+    setActiveConfigSet: async (setId) =>
+      edit((build) => setActiveByKind(build, "config_set", setId)),
+    setActiveItemSet: async (setId) => edit((build) => setActiveByKind(build, "item_set", setId)),
+    setActiveSkillSet: async (setId) => edit((build) => setActiveByKind(build, "skill_set", setId)),
+    setActiveSpec: async (specIndex) =>
+      edit((build) => setActiveByKind(build, "tree_spec", specIndex)),
+    setWeaponSwap: async (useSecond) =>
+      edit((build) => ({ ...build, use_second_weapon_set: useSecond })),
+  };
+}
+
+export { BLANK_SETS, DEMO_SETS, createSetMockCommands };

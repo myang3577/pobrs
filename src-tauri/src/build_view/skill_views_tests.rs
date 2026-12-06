@@ -1,0 +1,159 @@
+//! Tests for backend-computed `SkillGroupView.active_skills` and `GemView.is_support`.
+
+use pob_app::{AllocationCounts, SkillGroupUpdate};
+use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::json;
+
+use super::{BuildView, build_view};
+use crate::tests::{test_bundle_internal, test_state};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn skill_entry(id: &str, name: &str, is_support: bool) -> serde_json::Value {
+    json!({
+        "id": id, "name": name, "is_support": is_support, "cast_time": 0.7,
+        "base_effectiveness": null, "incremental_effectiveness": null,
+        "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
+        "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [{"level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
+        "stat_sets": [{
+            "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [],
+            "stat_map": {}, "levels": []
+        }]
+    })
+}
+
+fn gem_entry(
+    id: &str,
+    name: &str,
+    granted: &str,
+    secondary: Option<&str>,
+    is_support: bool,
+) -> serde_json::Value {
+    json!({
+        "id": id, "name": name, "granted_effect_id": granted,
+        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [],
+        "is_support": is_support, "natural_max_level": 20,
+        "req_str": 0, "req_dex": 0, "req_int": 100, "tags": []
+    })
+}
+
+fn poe1_vaal_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    Ok(serde_json::from_value(json!({
+        "game": "poe1",
+        "upstream_commit": "test",
+        "bases": [],
+        "gems": [
+            gem_entry("Gems/VaalFireball", "Vaal Fireball", "VaalFireball", Some("Fireball"), false),
+            gem_entry("Gems/Arc", "Arc", "Arc", None, false),
+            gem_entry("Gems/AddedFire", "Added Fire Damage Support", "SupportAddedFire", None, true)
+        ],
+        "skills": [
+            skill_entry("VaalFireball", "Vaal Fireball", false),
+            skill_entry("Fireball", "Fireball", false),
+            skill_entry("Arc", "Arc", false),
+            skill_entry("SupportAddedFire", "Added Fire Damage", true)
+        ]
+    }))?)
+}
+
+fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn std::error::Error>> {
+    let doc = BuildDocument::parse(xml)?;
+    Ok(build_view(
+        &doc,
+        None,
+        Some(data),
+        None,
+        AllocationCounts::default(),
+        false,
+        false,
+    ))
+}
+
+#[test]
+fn vaal_gem_yields_two_active_skills_and_selects_index_two() -> TestResult {
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    bundle.data = poe1_vaal_data()?;
+    let xml = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+        <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
+        <Skill enabled=\"true\" mainActiveSkill=\"1\">\
+        <Gem nameSpec=\"Vaal Fireball\" gemId=\"Gems/VaalFireball\" skillId=\"VaalFireball\" enabled=\"true\"/>\
+        <Gem nameSpec=\"Arc\" gemId=\"Gems/Arc\" skillId=\"Arc\" enabled=\"true\"/>\
+        <Gem nameSpec=\"Added Fire Damage Support\" gemId=\"Gems/AddedFire\" skillId=\"SupportAddedFire\" enabled=\"true\"/>\
+        </Skill></SkillSet></Skills></PathOfBuilding>";
+    let state = test_state();
+    state.import_build(xml)?;
+    state.lock()?.load_bundle(bundle);
+
+    let initial = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(
+        initial.skills[0].active_skills,
+        vec!["Vaal Fireball", "Fireball", "Arc"]
+    );
+    assert!(!initial.skills[0].gems[0].is_support);
+    assert!(initial.skills[0].gems[2].is_support);
+
+    let selected = state.update_skill_group(
+        0,
+        SkillGroupUpdate {
+            main_active_skill: Some(2),
+            ..SkillGroupUpdate::default()
+        },
+    )?;
+    assert_eq!(selected.skills[0].main_active_skill, 2);
+    assert_eq!(
+        selected.skills[0].active_skills[1], "Fireball",
+        "index 2 picks the secondary Fireball active skill from the single Vaal gem"
+    );
+    Ok(())
+}
+
+#[test]
+fn single_vaal_gem_exposes_both_active_skills_for_selection() -> TestResult {
+    let data = poe1_vaal_data()?;
+    let view = view_for_xml(
+        "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" mainActiveSkill=\"2\">\
+         <Gem nameSpec=\"Vaal Fireball\" gemId=\"Gems/VaalFireball\" skillId=\"VaalFireball\" enabled=\"true\"/>\
+         </Skill></SkillSet></Skills></PathOfBuilding>",
+        &data,
+    )?;
+    assert_eq!(
+        view.skills[0].active_skills,
+        vec!["Vaal Fireball", "Fireball"]
+    );
+    assert_eq!(view.skills[0].main_active_skill, 2);
+    Ok(())
+}
+
+#[test]
+fn poe2_resolves_active_skills_and_marks_unsuffixed_supports() -> TestResult {
+    let data: GameDataBundle = serde_json::from_value(json!({
+        "game": "poe2",
+        "upstream_commit": "test",
+        "bases": [],
+        "gems": [
+            gem_entry("Gems/BallLightning", "Ball Lightning", "BallLightning", None, false),
+            gem_entry("Gems/ChainI", "Chain I", "SupportChain", None, true)
+        ],
+        "skills": [
+            skill_entry("BallLightning", "Ball Lightning", false),
+            skill_entry("SupportChain", "Chain I", true)
+        ]
+    }))?;
+    let view = view_for_xml(
+        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
+         <Gem nameSpec=\"Ball Lightning\" gemId=\"Gems/BallLightning\" skillId=\"BallLightning\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Chain I\" gemId=\"Gems/ChainI\" skillId=\"SupportChain\" enabled=\"true\"/>\
+         </Skill></SkillSet></Skills></PathOfBuilding2>",
+        &data,
+    )?;
+    assert_eq!(view.skills[0].active_skills, vec!["Ball Lightning"]);
+    assert!(!view.skills[0].gems[0].is_support);
+    assert!(view.skills[0].gems[1].is_support);
+    Ok(())
+}

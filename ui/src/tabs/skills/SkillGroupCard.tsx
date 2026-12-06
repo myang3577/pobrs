@@ -117,7 +117,6 @@ function SkillGroupCard({
         groupIndex={groupIndex}
         groupTitle={title}
         game={game}
-        gemCatalog={gems.items}
         onUpdateGroup={onUpdateGroup}
       />
       {game === "poe1" && group.slot !== null && group.source === null && (
@@ -134,6 +133,7 @@ function SkillGroupCard({
         {withKeys(group.gems, (gem) => gem.name_spec).map(({ key, item: gem }, gemIndex) => (
           <GemRow
             key={key}
+            game={game}
             gem={gem}
             groupIndex={groupIndex}
             gemIndex={gemIndex}
