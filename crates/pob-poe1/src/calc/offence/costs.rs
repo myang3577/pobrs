@@ -252,8 +252,35 @@ fn flag_of(out: &Poe1CalcOutput, name: &str) -> bool {
     out.flags.get(name).copied().unwrap_or(false)
 }
 
-/// Uses per second of the skill, per repeat.
-fn use_speed(speed: f64, cooldown: Option<f64>, repeats: f64) -> f64 {
+/// Uses per second of the skill for per-second cost (`CalcOffence.lua:5981-5996`).
+/// Traps and mines pay their cost per throw (`TrapThrowingSpeed` or `MineLayingSpeed`), not per
+/// thrown mine/trap (`Speed`), and ignore repeats.
+fn per_second_speed(
+    skill: &MainSkill<'_>,
+    speed: f64,
+    cooldown: Option<f64>,
+    repeats: f64,
+    out: &Poe1CalcOutput,
+) -> f64 {
+    if skill.has_type("Trapped") || skill.has_type("RemoteMined") {
+        let trap_or_mine_cd = out
+            .stats
+            .get("TrapCooldown")
+            .copied()
+            .or(cooldown)
+            .filter(|&c| c > 0.0);
+        if let Some(cd) = trap_or_mine_cd {
+            return 1.0 / cd;
+        }
+        if let Some(throw_speed) = out
+            .stats
+            .get("TrapThrowingSpeed")
+            .or_else(|| out.stats.get("MineLayingSpeed"))
+            .copied()
+        {
+            return throw_speed;
+        }
+    }
     if repeats <= 0.0 {
         return 0.0;
     }
@@ -274,6 +301,7 @@ fn refund_multiplier(db: &dyn ModStore, cfg: &EvalConfig, resource: &str) -> f64
 
 /// Sets the cost per second of upfront costs for skills without a per-second cost.
 pub(super) fn per_second(
+    skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     repeats: f64,
@@ -285,7 +313,7 @@ pub(super) fn per_second(
         return;
     }
     let shield_protects = db.flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
-    let use_speed = use_speed(speed, cooldown, repeats);
+    let use_speed = per_second_speed(skill, speed, cooldown, repeats, out);
     for r in ORDER.iter().filter(|r| r.upfront) {
         let cost = out.stat(&format!("{}Cost", r.key));
         let has_per_second = flag_of(out, &format!("{}PerSecondHasCost", r.key));

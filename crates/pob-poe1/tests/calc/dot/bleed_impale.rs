@@ -1,6 +1,9 @@
 //! Bleed and impale damage: enemy physical reduction, movement, and crush.
 
-use crate::{Gear, Node, START, Spec, TestResult, item, run_with_constants};
+use serde_json::json;
+
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_main};
+use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run_with_constants};
 
 #[test]
 fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
@@ -114,5 +117,57 @@ fn enemy_crushed_increases_bleed_and_impale_damage() -> TestResult {
     let ratio = 0.85 / 0.7;
     assert!((crushed.stat("BleedDPS") / plain.stat("BleedDPS") - ratio).abs() < 1e-9);
     assert!((crushed.stat("ImpaleDPS") / plain.stat("ImpaleDPS") - ratio).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn impale_duration_scales_with_enemy_debuff_expiration() -> TestResult {
+    let mut bundle = data()?;
+    let consts = constants()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            types: &["Spell", "Hex", "AppliesCurse"],
+            mod_type: "MORE",
+            tags: json!([{"type": "GlobalEffect", "effectType": "Curse"}]),
+            ..SkillSpec::spell(
+                "SlowCurse",
+                "debuff_time_passed_+%_on_enemy",
+                [-50.0, -50.0],
+                "BuffExpireFaster",
+            )
+        },
+    )?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0"]),
+    }];
+    let plain_group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                       <Gem nameSpec=\"TestStrike\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                       </Skill>";
+    let cursed_group = format!(
+        "{plain_group}<Skill enabled=\"true\" slot=\"\">\
+         <Gem nameSpec=\"SlowCurse\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+         </Skill>"
+    );
+    let run_groups = |groups: &str| {
+        eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                gear: &gear,
+                groups,
+                config: &[r#"<Input name="enemyIsBoss" string="None"/>"#],
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )
+    };
+    let plain = run_groups(plain_group)?;
+    let cursed = run_groups(&cursed_group)?;
+    let tick: f64 = 1.0 / 0.033;
+    // 50% slower expiration doubles the 8s base impale duration to 16s before tick rounding.
+    assert!((plain.stat("ImpaleDuration") - (8.0 * tick).ceil() / tick).abs() < 1e-6);
+    assert!((cursed.stat("ImpaleDuration") - (16.0 * tick).ceil() / tick).abs() < 1e-6);
     Ok(())
 }

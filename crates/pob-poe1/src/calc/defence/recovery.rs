@@ -13,24 +13,28 @@ const RECOUP_TYPES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
 const ES_RECHARGE_BASE: f64 = 2000.0 / 60.0 / 100.0;
 const RECHARGE_DELAY: f64 = 2.0;
 
-/// The player store with the enemy linked, so recovery can depend on the enemy, such as
-/// `while a Rare or Unique Enemy is Nearby`.
-fn player_with_enemy<'e>(env: &'e Env<'_>) -> ModDB<'e> {
+/// Runs `f` against the player store with the enemy linked, so recovery can depend on enemy
+/// conditions such as `while a Rare or Unique Enemy is Nearby`.
+fn with_enemy<R>(env: &Env<'_>, f: impl FnOnce(&ModDB<'_>) -> R) -> R {
     let mut db = ModDB::with_parent(&env.db);
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
-    db
+    f(&db)
 }
 
-fn base_sum(env: &Env<'_>, name: &str) -> f64 {
-    player_with_enemy(env).sum(ModType::Base, &[name], &cfg())
+fn store_flag(db: &dyn ModStore, name: &str) -> bool {
+    db.flag(&[name], &cfg())
 }
 
-fn inc_sum(env: &Env<'_>, name: &str) -> f64 {
-    player_with_enemy(env).sum(ModType::Inc, &[name], &cfg())
+fn base_sum(db: &dyn ModStore, name: &str) -> f64 {
+    db.sum(ModType::Base, &[name], &cfg())
 }
 
-fn more(env: &Env<'_>, name: &str) -> f64 {
-    player_with_enemy(env).more(&[name], &cfg())
+fn inc_sum(db: &dyn ModStore, name: &str) -> f64 {
+    db.sum(ModType::Inc, &[name], &cfg())
+}
+
+fn more(db: &dyn ModStore, name: &str) -> f64 {
+    db.more(&[name], &cfg())
 }
 
 fn misc_const(env: &Env<'_>, name: &str, default: f64) -> f64 {
@@ -132,31 +136,34 @@ fn missing_unreserved_life(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         .set_stat("MissingUnreservedLifePercent", missing);
 }
 
-fn recovery_rates(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let life = if flag(env, "CannotRecoverLifeOutsideLeech") {
+fn recovery_rates(db: &dyn ModStore, out: &mut Poe1CalcOutput) {
+    let eval = cfg();
+    let life = if store_flag(db, "CannotRecoverLifeOutsideLeech") {
         1.0
     } else {
-        modifier(&env.db, &cfg(), &["LifeRecoveryRate"])
+        modifier(db, &eval, &["LifeRecoveryRate"])
     };
     out.set("LifeRecoveryRateMod", life);
     for resource in ["Mana", "EnergyShield"] {
         let name = format!("{resource}RecoveryRate");
         out.set(
             &format!("{resource}RecoveryRateMod"),
-            modifier(&env.db, &cfg(), &[&name]),
+            modifier(db, &eval, &[&name]),
         );
     }
 }
 
-fn leech_caps(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+/// Sets leech instance and rate caps and returns `MaxLifeLeechRatePercent`.
+fn leech_caps(db: &dyn ModStore, out: &mut Poe1CalcOutput) -> f64 {
     let cfg = cfg();
+    let mut life_percent = 0.0;
     for (resource, pool) in [
         ("Life", out.stat("Life")),
         ("EnergyShield", out.stat("EnergyShield")),
         ("Mana", out.stat("Mana")),
     ] {
-        let instance = value(&env.db, &cfg, &format!("Max{resource}LeechInstance"));
-        let percent = value(&env.db, &cfg, &format!("Max{resource}LeechRate"));
+        let instance = value(db, &cfg, &format!("Max{resource}LeechInstance"));
+        let percent = value(db, &cfg, &format!("Max{resource}LeechRate"));
         out.set(
             &format!("Max{resource}LeechInstance"),
             pool * instance / 100.0,
@@ -164,32 +171,45 @@ fn leech_caps(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         out.set(&format!("Max{resource}LeechRate"), pool * percent / 100.0);
         if resource == "Life" {
             out.set("MaxLifeLeechRatePercent", percent);
-            env.db.state.set_stat("MaxLifeLeechRatePercent", percent);
+            life_percent = percent;
         }
     }
+    life_percent
 }
 
 /// Moves regeneration to another resource (Zealot's Oath, Life regeneration to energy shield,
 /// legacy chain breakers).
 fn redirect_regen(env: &mut Env<'_>, index: usize, inc: f64) -> f64 {
     let resource = RESOURCES[index];
-    let mut inc = inc;
-    if inc != 0.0 {
-        for other in &RESOURCES[index + 1..] {
-            if flag(env, &format!("{resource}RegenTo{other}Regen")) {
-                env.db.add_mod(
-                    Mod::number(&format!("{other}Regen"), ModType::Inc, inc)
-                        .with_source(&format!("{resource} instead applies to {other}")),
-                );
-                inc = 0.0;
-            }
-        }
+    let (targets, life_to_es) = with_enemy(env, |db| {
+        let targets: Vec<_> = if inc == 0.0 {
+            Vec::new()
+        } else {
+            RESOURCES[index + 1..]
+                .iter()
+                .copied()
+                .filter(|other| store_flag(db, &format!("{resource}RegenTo{other}Regen")))
+                .collect()
+        };
+        let to_es = base_sum(db, "LifeRegenAppliesToEnergyShield");
+        let conv = (resource == "Life" && to_es > 0.0).then(|| {
+            let rate = to_es.min(100.0) / 100.0;
+            (
+                floor_hundredths(base_sum(db, "LifeRegen") * rate),
+                floor_hundredths(base_sum(db, "LifeRegenPercent") * rate),
+            )
+        });
+        (targets, conv)
+    });
+    let mut remaining_inc = inc;
+    for other in targets {
+        env.db.add_mod(
+            Mod::number(&format!("{other}Regen"), ModType::Inc, remaining_inc)
+                .with_source(&format!("{resource} instead applies to {other}")),
+        );
+        remaining_inc = 0.0;
     }
-    let to_es = base_sum(env, "LifeRegenAppliesToEnergyShield");
-    if resource == "Life" && to_es > 0.0 {
-        let conversion = to_es.min(100.0) / 100.0;
-        let base = floor_hundredths(base_sum(env, "LifeRegen") * conversion);
-        let percent = floor_hundredths(base_sum(env, "LifeRegenPercent") * conversion);
+    if let Some((base, percent)) = life_to_es {
         add_base(env, "EnergyShieldRegen", base, "Life Regen to ES Regen");
         add_base(
             env,
@@ -198,43 +218,56 @@ fn redirect_regen(env: &mut Env<'_>, index: usize, inc: f64) -> f64 {
             "Life Regen to ES Regen",
         );
     }
-    inc
+    remaining_inc
 }
 
 /// Returns the regeneration per second, or `0` when the resource does not regenerate.
 fn regen_rate(env: &mut Env<'_>, out: &Poe1CalcOutput, index: usize) -> (f64, f64) {
     let resource = RESOURCES[index];
-    let inc = inc_sum(env, &format!("{resource}Regen"));
-    if flag(env, &format!("No{resource}Regen")) || flag(env, &format!("CannotGain{resource}")) {
+    let key = format!("{resource}Regen");
+    let (inc, blocked, zealot) = with_enemy(env, |db| {
+        let inc = inc_sum(db, &key);
+        let blocked = store_flag(db, &format!("No{resource}Regen"))
+            || store_flag(db, &format!("CannotGain{resource}"));
+        let zealot = (!blocked && resource == "Life" && store_flag(db, "ZealotsOath"))
+            .then(|| (base_sum(db, "LifeRegen"), base_sum(db, "LifeRegenPercent")));
+        (inc, blocked, zealot)
+    });
+    if blocked {
         return (0.0, inc);
     }
-    if resource == "Life" && flag(env, "ZealotsOath") {
-        let base = base_sum(env, "LifeRegen");
+    if let Some((base, percent)) = zealot {
         if base > 0.0 {
             add_base(env, "EnergyShieldRegen", base, "Zealot's Oath");
         }
-        let percent = base_sum(env, "LifeRegenPercent");
         if percent > 0.0 {
             add_base(env, "EnergyShieldRegenPercent", percent, "Zealot's Oath");
         }
         return (0.0, inc);
     }
     let inc = redirect_regen(env, index, inc);
-    let key = format!("{resource}Regen");
     let pool = out.stat(resource);
-    let base = base_sum(env, &key) + pool * base_sum(env, &format!("{key}Percent")) / 100.0;
-    let regen = base * (1.0 + inc / 100.0) * more(env, &key);
-    if regen != 0.0 {
-        for other in &RESOURCES[index + 1..] {
-            if flag(env, &format!("{resource}RegenerationRecovers{other}")) {
-                add_base(
-                    env,
-                    &format!("{other}Recovery"),
-                    regen,
-                    "Regeneration Recovers",
-                );
-            }
-        }
+    let (regen, recover_others) = with_enemy(env, |db| {
+        let base = base_sum(db, &key) + pool * base_sum(db, &format!("{key}Percent")) / 100.0;
+        let regen = base * (1.0 + inc / 100.0) * more(db, &key);
+        let others: Vec<_> = if regen == 0.0 {
+            Vec::new()
+        } else {
+            RESOURCES[index + 1..]
+                .iter()
+                .copied()
+                .filter(|other| store_flag(db, &format!("{resource}RegenerationRecovers{other}")))
+                .collect()
+        };
+        (regen, others)
+    });
+    for other in recover_others {
+        add_base(
+            env,
+            &format!("{other}Recovery"),
+            regen,
+            "Regeneration Recovers",
+        );
     }
     let rate_mod = out
         .stats
@@ -255,19 +288,26 @@ fn regeneration_of(env: &mut Env<'_>, out: &mut Poe1CalcOutput, index: usize) {
     out.set(&format!("{resource}Regen"), regen);
     out.set(&format!("{resource}RegenInc"), inc);
 
-    let mut base_degen = base_sum(env, &format!("{resource}Degen"))
-        + pool * base_sum(env, &format!("{resource}DegenPercent")) / 100.0;
-    let tincture = base_sum(env, &format!("{resource}DegenPercentTincture"));
-    base_degen += (pool * tincture / 100.0).max(tincture);
-    let degen = if base_degen > 0.0 {
-        base_degen * modifier(&env.db, &cfg(), &[&format!("{resource}Degen")])
-    } else {
-        0.0
-    };
+    let (degen, recovery, unaffected) = with_enemy(env, |db| {
+        let degen_key = format!("{resource}Degen");
+        let mut base_degen = base_sum(db, &degen_key)
+            + pool * base_sum(db, &format!("{resource}DegenPercent")) / 100.0;
+        let tincture = base_sum(db, &format!("{resource}DegenPercentTincture"));
+        base_degen += (pool * tincture / 100.0).max(tincture);
+        let degen = if base_degen > 0.0 {
+            base_degen * modifier(db, &cfg(), &[&degen_key])
+        } else {
+            0.0
+        };
+        let recovery = base_sum(db, &format!("{resource}Recovery")) * rate_mod;
+        (
+            degen,
+            recovery,
+            store_flag(db, &format!("UnaffectedBy{resource}Regen")),
+        )
+    });
     out.set(&format!("{resource}Degen"), degen);
-    let recovery = base_sum(env, &format!("{resource}Recovery")) * rate_mod;
     out.set(&format!("{resource}Recovery"), recovery);
-    let unaffected = flag(env, &format!("UnaffectedBy{resource}Regen"));
     let total = if unaffected { 0.0 } else { regen } - degen + recovery;
     out.set(&format!("{resource}RegenRecovery"), total);
     if total > 0.0 {
@@ -286,29 +326,29 @@ fn regeneration_of(env: &mut Env<'_>, out: &mut Poe1CalcOutput, index: usize) {
 
 /// Recharge delay shortened by the `faster` modifier. A modifier of -100% or less never ends the
 /// delay, which is infinite and so not set.
-fn recharge_delay(env: &Env<'_>, constant: &str, faster: &str) -> f64 {
-    let speed = 1.0 + inc_sum(env, faster) / 100.0;
+fn recharge_delay(env: &Env<'_>, db: &dyn ModStore, constant: &str, faster: &str) -> f64 {
+    let speed = 1.0 + inc_sum(db, faster) / 100.0;
     if speed <= 0.0 {
         return f64::INFINITY;
     }
     misc_const(env, constant, RECHARGE_DELAY) / speed
 }
 
-fn energy_shield_recharge(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let to_life = flag(env, "EnergyShieldRechargeAppliesToLife")
-        && !flag(env, "CannotRecoverLifeOutsideLeech");
-    let to_es =
-        !(flag(env, "NoEnergyShieldRecharge") || flag(env, "CannotGainEnergyShield") || to_life);
+fn energy_shield_recharge(env: &Env<'_>, db: &dyn ModStore, out: &mut Poe1CalcOutput) {
+    let to_life = store_flag(db, "EnergyShieldRechargeAppliesToLife")
+        && !store_flag(db, "CannotRecoverLifeOutsideLeech");
+    let to_es = !(store_flag(db, "NoEnergyShieldRecharge")
+        || store_flag(db, "CannotGainEnergyShield")
+        || to_life);
     out.set_flag("EnergyShieldRechargeAppliesToLife", to_life);
     out.set_flag("EnergyShieldRechargeAppliesToEnergyShield", to_es);
     if !(to_life || to_es) {
         out.set("EnergyShieldRecharge", 0.0);
         return;
     }
-    let inc = inc_sum(env, "EnergyShieldRecharge");
-    let more = more(env, "EnergyShieldRecharge");
-    let base = env
-        .db
+    let inc = inc_sum(db, "EnergyShieldRecharge");
+    let more = more(db, "EnergyShieldRecharge");
+    let base = db
         .override_val(&["EnergyShieldRecharge"], &cfg())
         .and_then(|v| v.as_number())
         .unwrap_or_else(|| misc_const(env, "EnergyShieldRechargeBase", ES_RECHARGE_BASE));
@@ -324,26 +364,29 @@ fn energy_shield_recharge(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     );
     let delay = recharge_delay(
         env,
+        db,
         "EnergyShieldRechargeDelay",
         "EnergyShieldRechargeFaster",
     );
     out.set("EnergyShieldRechargeDelay", delay);
 }
 
-/// Copies recoup between recoup types (`Add<A>RecoupTo<B>Recoup`).
-fn add_recoup_transfers(env: &mut Env<'_>, prefix: &str) {
-    for from in RECOUP_TYPES {
-        for to in RECOUP_TYPES {
-            if from != to && flag(env, &format!("Add{from}RecoupTo{to}Recoup")) {
-                let amount = base_sum(env, &format!("{prefix}{from}Recoup"));
-                add_base(
-                    env,
-                    &format!("{prefix}{to}Recoup"),
-                    amount,
-                    "Recoup transfer",
-                );
-            }
-        }
+/// Copies recoup from `from` to any target recoup types (`Add<A>RecoupTo<B>Recoup`).
+fn transfer_recoup(env: &mut Env<'_>, prefix: &str, from: &str) {
+    let transfers: Vec<_> = with_enemy(env, |db| {
+        RECOUP_TYPES
+            .iter()
+            .filter(|&&to| to != from && store_flag(db, &format!("Add{from}RecoupTo{to}Recoup")))
+            .map(|&to| {
+                (
+                    format!("{prefix}{to}Recoup"),
+                    base_sum(db, &format!("{prefix}{from}Recoup")),
+                )
+            })
+            .collect()
+    });
+    for (target, amount) in transfers {
+        add_base(env, &target, amount, "Recoup transfer");
     }
 }
 
@@ -361,12 +404,18 @@ fn recoup_value(
     kind: &str,
 ) -> f64 {
     let name = format!("{prefix}{kind}Recoup");
-    let base = base_sum(env, &name);
-    if kind == "Life" && flag(env, "CannotRecoupLife") {
+    let (base, cannot_recoup, to_es) = with_enemy(env, |db| {
+        (
+            base_sum(db, &name),
+            kind == "Life" && store_flag(db, "CannotRecoupLife"),
+            kind == "Life" && store_flag(db, "EnergyShieldRecoupInsteadOfLife"),
+        )
+    });
+    if cannot_recoup {
         out.set(&name, 0.0);
         return 0.0;
     }
-    if kind == "Life" && flag(env, "EnergyShieldRecoupInsteadOfLife") {
+    if to_es {
         out.set(&name, 0.0);
         add_base(
             env,
@@ -381,26 +430,28 @@ fn recoup_value(
     value
 }
 
-fn pseudo_recoup(env: &Env<'_>, out: &mut Poe1CalcOutput) -> f64 {
+fn pseudo_recoup(db: &dyn ModStore, out: &mut Poe1CalcOutput) -> f64 {
     let mut any = 0.0;
     for resource in RECOUP_TYPES {
-        if flag(env, &format!("No{resource}Regen")) || flag(env, &format!("CannotGain{resource}")) {
+        if store_flag(db, &format!("No{resource}Regen"))
+            || store_flag(db, &format!("CannotGain{resource}"))
+        {
             continue;
         }
         let key = format!("PhysicalDamageMitigated{resource}PseudoRecoup");
-        let base = base_sum(env, &key);
+        let base = base_sum(db, &key);
         if base <= 0.0 {
             continue;
         }
-        let mut duration = base_sum(env, &format!("{key}Duration"));
+        let mut duration = base_sum(db, &format!("{key}Duration"));
         if duration == 0.0 {
             duration = 4.0;
         }
         out.set(&format!("{key}Duration"), duration);
         let regen = format!("{resource}Regen");
         let amount = base
-            * (1.0 + inc_sum(env, &regen) / 100.0)
-            * more(env, &regen)
+            * (1.0 + inc_sum(db, &regen) / 100.0)
+            * more(db, &regen)
             * out.stat(&format!("{resource}RecoveryRateMod"));
         out.set(&key, amount);
         any += amount;
@@ -410,8 +461,12 @@ fn pseudo_recoup(env: &Env<'_>, out: &mut Poe1CalcOutput) -> f64 {
 
 /// Elemental energy shield recoup per absorption charge.
 fn add_absorption_recoup(env: &mut Env<'_>) {
-    if flag(env, "UsePowerCharges") && flag(env, "PowerChargesConvertToAbsorptionCharges") {
-        let amount = base_sum(env, "PerAbsorptionElementalEnergyShieldRecoup");
+    let amount = with_enemy(env, |db| {
+        (store_flag(db, "UsePowerCharges")
+            && store_flag(db, "PowerChargesConvertToAbsorptionCharges"))
+        .then(|| base_sum(db, "PerAbsorptionElementalEnergyShieldRecoup"))
+    });
+    if let Some(amount) = amount {
         for element in ["Cold", "Fire", "Lightning"] {
             env.db.add_mod(
                 Mod::number(
@@ -427,11 +482,13 @@ fn add_absorption_recoup(env: &mut Env<'_>) {
 }
 
 fn recoup(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    let scale = RecoupScale {
-        inc: 1.0 + inc_sum(env, "RecoupRecoveryAmount") / 100.0,
-        more: more(env, "RecoupRecoveryAmount"),
-    };
-    add_recoup_transfers(env, "");
+    let scale = with_enemy(env, |db| RecoupScale {
+        inc: 1.0 + inc_sum(db, "RecoupRecoveryAmount") / 100.0,
+        more: more(db, "RecoupRecoveryAmount"),
+    });
+    for kind in RECOUP_TYPES {
+        transfer_recoup(env, "", kind);
+    }
     let mut any = 0.0;
     for kind in RECOUP_TYPES {
         any += recoup_value(env, out, &scale, "", kind);
@@ -440,20 +497,10 @@ fn recoup(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     for kind in RECOUP_TYPES {
         for damage in DAMAGE_TYPES {
             any += recoup_value(env, out, &scale, damage, kind);
-            for to in RECOUP_TYPES {
-                if kind != to && flag(env, &format!("Add{kind}RecoupTo{to}Recoup")) {
-                    let amount = base_sum(env, &format!("{damage}{kind}Recoup"));
-                    add_base(
-                        env,
-                        &format!("{damage}{to}Recoup"),
-                        amount,
-                        "Recoup transfer",
-                    );
-                }
-            }
+            transfer_recoup(env, damage, kind);
         }
     }
-    any += pseudo_recoup(env, out);
+    any += with_enemy(env, |db| pseudo_recoup(db, out));
     out.set("anyRecoup", any);
 }
 
@@ -461,15 +508,22 @@ fn recoup(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     regeneration_conversions(env);
     missing_unreserved_life(env, out);
-    recovery_rates(env, out);
-    leech_caps(env, out);
+    let life_leech_percent = with_enemy(env, |db| {
+        recovery_rates(db, out);
+        leech_caps(db, out)
+    });
+    env.db
+        .state
+        .set_stat("MaxLifeLeechRatePercent", life_leech_percent);
     for index in 0..RESOURCES.len() {
         regeneration_of(env, out, index);
     }
-    energy_shield_recharge(env, out);
+    with_enemy(env, |db| {
+        energy_shield_recharge(env, db, out);
+        out.set(
+            "WardRechargeDelay",
+            recharge_delay(env, db, "WardRechargeDelay", "WardRechargeFaster"),
+        );
+    });
     recoup(env, out);
-    out.set(
-        "WardRechargeDelay",
-        recharge_delay(env, "WardRechargeDelay", "WardRechargeFaster"),
-    );
 }

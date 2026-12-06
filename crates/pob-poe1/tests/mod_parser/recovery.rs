@@ -354,7 +354,7 @@ fn energy_shield_regeneration_while_a_rare_or_unique_enemy_is_nearby() {
         m.tags,
         [ModTag::ActorCondition {
             actor: Some("enemy".to_owned()),
-            var: Some("RareOrUnique".to_owned()),
+            var: Some("NearbyRareOrUniqueEnemy".to_owned()),
             neg: false,
         }]
     );

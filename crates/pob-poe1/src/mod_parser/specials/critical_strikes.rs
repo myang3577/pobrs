@@ -70,4 +70,14 @@ pub(in crate::mod_parser) static CRITICAL_STRIKE_SPECIALS: &[(&str, Build)] = &[
     ("marked enemy cannot deal critical strikes", |_| {
         enemies_never_crit_when("Marked")
     }),
+    (
+        "critical strikes penetrate #% of enemy elemental resistances while affected by zealotry",
+        |c| {
+            vec![
+                Mod::number("ElementalPenetration", ModType::Base, num(c))
+                    .with_tag(ModTag::condition("CriticalStrike"))
+                    .with_tag(ModTag::condition("AffectedByZealotry")),
+            ]
+        },
+    ),
 ];

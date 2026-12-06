@@ -182,6 +182,18 @@ pub(in crate::mod_parser) const AILMENT_SPECIALS: &[(&str, Build)] = &[
         always_inflict("Sap", Some("Wrath"))
     }),
     (
+        "enemies ignited or chilled by you have -#% to elemental resistances",
+        |c| {
+            let inner = Mod::number("ElementalResist", ModType::Base, -num(c)).with_tag(
+                ModTag::ConditionList {
+                    var_list: vec!["Ignited".to_owned(), "Chilled".to_owned()],
+                    neg: false,
+                },
+            );
+            vec![wrap_aura_mod(inner, "EnemyModifier", false, Vec::new())]
+        },
+    ),
+    (
         "modifiers to chance to suppress spell damage also apply to chance to avoid elemental ailments at #% of their value",
         |c| {
             vec![

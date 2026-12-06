@@ -12,7 +12,7 @@ use super::dot::{
 use super::hit_misc::{Chances, read_chances};
 use super::skill::MainSkill;
 use super::timing;
-use crate::calc::modlib::modifier;
+use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
@@ -92,6 +92,27 @@ pub(super) fn weight_ailment(
         return (0.0, 0.0);
     }
     (sum, (hit_val * cfh + crit_val * cfc) / sum)
+}
+
+/// Weights non-crit and crit ignite `DoT` multipliers (`CalcOffence.lua:5346-5352`).
+pub(super) fn weighted_ignite_dot_multi(
+    hit_multi: f64,
+    crit_multi: f64,
+    ignite_hit: f64,
+    ignite_crit: f64,
+    crit_chance: f64,
+    ailment_crit: f64,
+) -> f64 {
+    if (crit_multi - hit_multi).abs() <= f64::EPSILON {
+        return hit_multi;
+    }
+    let from_hit = ignite_hit / 100.0 * (1.0 - crit_chance);
+    let from_crit = ignite_crit / 100.0 * ailment_crit;
+    let total = from_hit + from_crit;
+    if total <= 0.0 {
+        return hit_multi;
+    }
+    (hit_multi * from_hit + crit_multi * from_crit) / total
 }
 
 /// The base duration of an ailment, unless a modifier overrides it.
@@ -344,6 +365,18 @@ fn calc_poison(
     total_dps
 }
 
+/// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259-1263`).
+/// Cooldown-less traps and mines clear `showAverage` so `CombinedAvg` and `With*DPS` use DPS.
+pub(super) fn show_average(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
+    let has_cooldown = skill_data_num(db, cfg, "trapCooldown").is_some()
+        || skill.level.and_then(|l| l.cooldown).is_some()
+        || skill_data_num(db, cfg, "cooldown").is_some();
+    if (skill.has_type("Trapped") || skill.has_type("RemoteMined")) && !has_cooldown {
+        return false;
+    }
+    skill_data_flag(db, cfg, "showAverage")
+}
+
 /// Calculates damaging ailments, Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS`.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -389,7 +422,8 @@ pub(super) fn calculate(
         },
         out,
     );
-    let total_dot = calc_skill_dot(env, skill, db, cfg);
+    let total_dot = calc_skill_dot(env, skill, db, cfg, out);
+    let show_avg = show_average(skill, db, cfg);
     let cull = finalize_combined_dps(
         db,
         cfg,
@@ -400,6 +434,7 @@ pub(super) fn calculate(
         impale_dps,
         total_dot,
         speed,
+        show_avg,
         out,
     );
 

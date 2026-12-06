@@ -218,6 +218,20 @@ fn debuff_expiration_scales_durations() -> TestResult {
     Ok(())
 }
 
+fn eval_node_with_config(
+    node: Node,
+    config: &[&str],
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    run_with_constants(
+        &Spec {
+            nodes: &[node.0],
+            config,
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )
+}
+
 #[test]
 fn energy_shield_regeneration_can_depend_on_a_unique_enemy() -> TestResult {
     const NEARBY_REGEN: Node = Node(
@@ -231,15 +245,45 @@ fn energy_shield_regeneration_can_depend_on_a_unique_enemy() -> TestResult {
     );
     for (tier, regen) in [("Pinnacle", 150.0), ("None", 0.0)] {
         let config = format!(r#"<Input name="enemyIsBoss" string="{tier}"/>"#);
-        let out = run_with_constants(
-            &Spec {
-                nodes: &[2],
-                config: &[&config],
-                ..Spec::default()
-            },
-            &[START_NODE, NEARBY_REGEN],
-        )?;
-        assert_close(out.stat("EnergyShieldRegen"), regen);
+        assert_close(
+            eval_node_with_config(NEARBY_REGEN, &[&config])?.stat("EnergyShieldRegen"),
+            regen,
+        );
     }
+    // Setting `multiplierNearbyRareOrUniqueEnemies >= 1` activates the nearby condition even when
+    // `enemyIsBoss` is `"None"`.
+    let nearby_only = eval_node_with_config(
+        NEARBY_REGEN,
+        &[
+            r#"<Input name="enemyIsBoss" string="None"/>"#,
+            r#"<Input name="multiplierNearbyRareOrUniqueEnemies" number="1"/>"#,
+        ],
+    )?;
+    assert_close(nearby_only.stat("EnergyShieldRegen"), 150.0);
+    Ok(())
+}
+
+#[test]
+fn recovery_rates_see_enemy_conditions() -> TestResult {
+    const NEARBY_RATE: Node = Node(
+        2,
+        "Nearby Recovery Rate",
+        "notable",
+        &["20% increased Life Recovery rate while a Rare or Unique Enemy is Nearby"],
+    );
+    let inactive = eval_node_with_config(
+        NEARBY_RATE,
+        &[r#"<Input name="enemyIsBoss" string="None"/>"#],
+    )?;
+    assert_close(inactive.stat("LifeRecoveryRateMod"), 1.0);
+
+    let active = eval_node_with_config(
+        NEARBY_RATE,
+        &[
+            r#"<Input name="enemyIsBoss" string="None"/>"#,
+            r#"<Input name="multiplierNearbyRareOrUniqueEnemies" number="1"/>"#,
+        ],
+    )?;
+    assert_close(active.stat("LifeRecoveryRateMod"), 1.2);
     Ok(())
 }

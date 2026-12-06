@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
 use super::ailments::{
     HitState, ailment_roll_avg, dot_cfg_for, duration_base, source_range, stacks_with_override,
-    weight_ailment,
+    weight_ailment, weighted_ignite_dot_multi,
 };
 use super::{damage::TYPE_FLAGS, hit_misc::Chances, mitigation, skill::MainSkill};
 use crate::calc::{
@@ -193,6 +193,7 @@ pub(super) fn calc_skill_dot(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
 ) -> f64 {
     let stats = skill.stats(env);
     let base_kw = KeywordFlags::from_bits(cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());
@@ -252,7 +253,10 @@ pub(super) fn calc_skill_dot(
         let more = db.more(dmg_names, &dot_cfg);
         let dot_multi = dot_multiplier(db, &dot_cfg, multi_name, true);
         let effective = dot_effective_mult_with_taken_cfg(env, &dot_cfg, &taken_cfg, kind);
-        total += base_dps * inc * more * dot_multi * effective;
+        out.set(&format!("{kind}DotEffMult"), effective);
+        let kind_total = base_dps * inc * more * dot_multi * effective;
+        out.set(&format!("{kind}Dot"), kind_total);
+        total += kind_total;
     }
     total.min(DOT_DPS_CAP)
 }
@@ -309,7 +313,13 @@ fn ignite_side(
     (avg, multi, min, max, ranges)
 }
 
-fn ignite_duration(env: &Env<'_>, db: &dyn ModStore, dot_cfg: &EvalConfig, rate_mod: f64) -> f64 {
+fn ignite_duration(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    dot_cfg: &EvalConfig,
+    rate_mod: f64,
+) -> f64 {
     let dur_mod = modifier(
         db,
         dot_cfg,
@@ -334,7 +344,7 @@ fn ignite_duration(env: &Env<'_>, db: &dyn ModStore, dot_cfg: &EvalConfig, rate_
         )
         .max(0.0)
         / rate_mod
-        * super::timing::debuff_duration_mult(env, dot_cfg)
+        * super::timing::debuff_duration_mult(env, cfg)
 }
 
 fn record_ignite_burning_ground(
@@ -380,7 +390,7 @@ pub(super) fn calc_ignite(
     let rate_mod = (modifier(db, cfg, &["IgniteBurnFaster"])
         / modifier(db, cfg, &["IgniteBurnSlower"]).max(f64::EPSILON))
     .max(f64::EPSILON);
-    let duration = ignite_duration(env, db, &crit_dot_cfg, rate_mod);
+    let duration = ignite_duration(env, db, cfg, &crit_dot_cfg, rate_mod);
     let max_stacks = if db.flag(&["IgniteCanStack"], cfg) {
         db.override_val(&["IgniteStacks"], cfg)
             .and_then(|v| v.as_number())
@@ -429,6 +439,19 @@ pub(super) fn calc_ignite(
     if base_dps <= 0.0 {
         return 0.0;
     }
+    if !is_attack {
+        out.set(
+            "IgniteDotMulti",
+            weighted_ignite_dot_multi(
+                hit_multi,
+                crit_multi,
+                chances.ignite_hit,
+                chances.ignite_crit,
+                cc,
+                ailment_crit / 100.0,
+            ),
+        );
+    }
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, eff_kind);
@@ -460,6 +483,7 @@ pub(super) fn finalize_combined_dps(
     impale_dps: f64,
     total_dot: f64,
     hit_speed: f64,
+    show_avg: bool,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
     let total_dot_dps =
@@ -467,7 +491,6 @@ pub(super) fn finalize_combined_dps(
             .min(DOT_DPS_CAP);
     let cull = super::cull::multiplier(db, cfg, out, hit_speed);
     let plain_dps = total_dps + impale_dps + total_dot_dps;
-    let show_avg = skill_data_flag(db, cfg, "showAverage");
     let base_dps = if show_avg {
         out.stat("AverageDamage")
     } else {

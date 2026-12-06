@@ -220,9 +220,11 @@ pub(in crate::mod_parser) static CONDITION_TAGS: &[F] = &[
     F::flag("against marked enemy").tags(&[T::EnemyCond("Marked")]),
     F::flag("against rare and unique enemies").tags(&[T::EnemyCond("RareOrUnique")]),
     F::flag("against stunned enemies").tags(&[T::EnemyCond("Stunned")]),
-    // Upstream also accepts `NearbyRareOrUniqueEnemy`; `ActorCondition` holds one variable.
-    F::flag("while a rare or unique enemy is nearby").tags(&[T::EnemyCond("RareOrUnique")]),
-    F::flag("while there is a rare or unique enemy nearby").tags(&[T::EnemyCond("RareOrUnique")]),
+    // `setup` sets `NearbyRareOrUniqueEnemy` whenever `RareOrUnique` or the nearby count holds.
+    F::flag("while a rare or unique enemy is nearby")
+        .tags(&[T::EnemyCond("NearbyRareOrUniqueEnemy")]),
+    F::flag("while there is a rare or unique enemy nearby")
+        .tags(&[T::EnemyCond("NearbyRareOrUniqueEnemy")]),
     F::flag("against taunted enemies").tags(&[T::EnemyCond("Taunted")]),
     F::flag("at close range").tags(&[T::Cond("AtCloseRange")]),
     F::flag("during effect of any life flask").tags(&[T::Cond("UsingLifeFlask")]),
@@ -301,6 +303,8 @@ pub(in crate::mod_parser) static MULTIPLIER_TAGS: &[F] = &[
     F::flag("for each golem you have summoned").tags(&[T::PerStat("ActiveGolemLimit")]),
     F::flag("for each magic item equipped").tags(&[T::Mult("MagicItem")]),
     F::flag("for each magic item you have equipped").tags(&[T::Mult("MagicItem")]),
+    F::flag("for each mine detonated recently").tags(&[T::Mult("MineDetonatedRecently")]),
+    F::flag("per mine detonated recently").tags(&[T::Mult("MineDetonatedRecently")]),
     F::flag("for each normal item equipped").tags(&[T::Mult("NormalItem")]),
     F::flag("for each normal item you have equipped").tags(&[T::Mult("NormalItem")]),
     F::flag("for each poison on you").tags(&[T::Mult("PoisonStack")]),

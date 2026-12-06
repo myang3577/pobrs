@@ -18,6 +18,8 @@ pub(super) struct Crit {
     /// to 100%.
     pub(super) chance: f64,
     pub(super) multiplier: f64,
+    /// `1 + conditionalBifurcateChance` when `BifurcateCrit` is active (`CalcOffence.lua:3283`).
+    pub(super) bifurcates: Option<f64>,
 }
 
 /// Lightning Tendrils of Eccentricity averages normal pulses with guaranteed critical pulses.
@@ -206,21 +208,26 @@ pub(super) fn crit(
     } else {
         effective * accuracy_chance / 100.0
     };
-    let crit_mult = if db.flag(&["NoCritMultiplier"], cfg) {
-        1.0
+    let (crit_mult, bifurcates) = if db.flag(&["NoCritMultiplier"], cfg) {
+        (1.0, None)
     } else {
         let mut extra = extra_damage(db, &env.enemy_db, cfg);
         // A second roll adds the extra damage again (`CritBifurcates`, `CalcOffence.lua:3263`).
-        if db.flag(&["BifurcateCrit"], cfg) && !always_crit {
-            extra += bifurcate_share(pre_bifurcate, use_chance, effective_chance) * extra;
-        }
-        1.0 + extra.max(0.0)
+        let bifurcates = if db.flag(&["BifurcateCrit"], cfg) && !always_crit {
+            let share = bifurcate_share(pre_bifurcate, use_chance, effective_chance);
+            extra += share * extra;
+            Some(1.0 + share)
+        } else {
+            None
+        };
+        (1.0 + extra.max(0.0), bifurcates)
     };
     Some(Crit {
         pre_effective: chance,
         pre_bifurcate,
         chance: effective_chance,
         multiplier: crit_mult,
+        bifurcates,
     })
 }
 

@@ -1,8 +1,9 @@
 //! Support gems, damage conversion, enemy mitigation, hit chance, and `TotalEHP`.
 
-use crate::{Gear, Node, Spec, TestResult, item, run_with_constants};
+use serde_json::json;
 
-use crate::calc::fixtures::START_NODE;
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_main};
+use crate::{Gear, Node, Spec, TestResult, constants, data, item, run_with_constants};
 
 fn sword() -> [Gear; 1] {
     [Gear {
@@ -143,5 +144,87 @@ fn weapon_accuracy_only_applies_to_that_hand() -> TestResult {
     };
     let plain = run(&off)?.stat("Accuracy");
     assert_eq!(run(&main)?.stat("Accuracy"), plain + 100.0);
+    Ok(())
+}
+
+#[test]
+fn spell_with_bifurcate_crit_emits_crit_bifurcates() -> TestResult {
+    let mut bundle = data()?;
+    let consts = constants()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "CritSpell",
+            "spell_minimum_base_cold_damage",
+            [100.0, 100.0],
+            "ColdMin",
+        ),
+    )?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "CritSpell")
+        .ok_or("missing CritSpell")?;
+    skill.base_mods.push(serde_json::from_value(json!({
+        "name": "BifurcateCrit",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+    }))?);
+    skill.base_mods.push(serde_json::from_value(json!({
+        "name": "CritChance",
+        "mod_type": "OVERRIDE",
+        "value": 50.0,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+    }))?);
+    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
+                 <Gem nameSpec=\"CritSpell\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
+                 </Skill>";
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            groups: group,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    // 50% pre-bifurcate -> 75% effective crit, 25% double crit -> 1 + 25/75 = 4/3.
+    assert!((out.stat("PreBifurcateCritChance") - 50.0).abs() < 1e-6);
+    assert!((out.stat("CritChance") - 75.0).abs() < 1e-6);
+    assert!((out.stat("CritBifurcates") - (1.0 + 1.0 / 3.0)).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn energy_shield_protects_mana_flag_on_gemless_builds() -> TestResult {
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Eldritch Battery",
+            "keystone",
+            &[
+                "Spend Energy Shield before Mana for Skill Mana Costs",
+                "Energy Shield protects Mana instead of Life",
+                "50% less Energy Shield Recharge Rate",
+            ],
+        ),
+    ];
+    let without_eb = run_with_constants(&Spec::default(), &nodes)?;
+    assert!(!without_eb.flags.contains_key("EnergyShieldProtectsMana"));
+
+    let with_eb = run_with_constants(
+        &Spec {
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &nodes,
+    )?;
+    assert_eq!(with_eb.flags.get("EnergyShieldProtectsMana"), Some(&true));
     Ok(())
 }

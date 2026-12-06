@@ -110,6 +110,34 @@ fn hit(
     accuracy_chance
 }
 
+/// Computes critical strike chance/multiplier and writes the crit outputs for one pass.
+fn record_crit(
+    db: &dyn ModStore,
+    skill: &MainSkill<'_>,
+    env: &Env<'_>,
+    cfg: &EvalConfig,
+    accuracy_chance: f64,
+    out: &mut Poe1CalcOutput,
+) -> Crit {
+    let crit = crit(db, skill, env, cfg, accuracy_chance).unwrap_or(Crit {
+        pre_effective: 0.0,
+        pre_bifurcate: 0.0,
+        chance: 0.0,
+        multiplier: 0.0,
+        bifurcates: None,
+    });
+    if !skill.is_attack() {
+        out.set("PreBifurcateCritChance", crit.pre_bifurcate);
+        if let Some(bifurcates) = crit.bifurcates {
+            out.set("CritBifurcates", bifurcates);
+        }
+    }
+    out.set("PreEffectiveCritChance", crit.pre_effective);
+    out.set("CritChance", crit.chance);
+    out.set("CritMultiplier", crit.multiplier);
+    crit
+}
+
 /// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
 fn hit_pass(
     env: &Env<'_>,
@@ -172,20 +200,9 @@ fn hit_pass(
         };
         db.state.set_condition(cond, acc > life);
     }
-    let crit = crit(db, skill, env, cfg, accuracy_chance).unwrap_or(Crit {
-        pre_effective: 0.0,
-        pre_bifurcate: 0.0,
-        chance: 0.0,
-        multiplier: 0.0,
-    });
-    if !skill.is_attack() {
-        out.set("PreBifurcateCritChance", crit.pre_bifurcate);
-    }
-    out.set("PreEffectiveCritChance", crit.pre_effective);
+    let crit = record_crit(db, skill, env, cfg, accuracy_chance, out);
     let crit_chance = crit.chance;
     let crit_mult = crit.multiplier;
-    out.set("CritChance", crit_chance);
-    out.set("CritMultiplier", crit_mult);
     damage::prepare_hit(env, skill, db, cfg, &crit, out);
     // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).
     if crit_chance != 0.0 {
@@ -350,7 +367,7 @@ fn calculate_skill(
         );
         off_pass = Some((off, off_db, off_cfg));
     }
-    costs::per_second(&db, &cfg, timing.repeats, timing.cooldown, out);
+    costs::per_second(skill, &db, &cfg, timing.repeats, timing.cooldown, out);
     let total_dps = out.stat("TotalDPS");
     hit_misc::calculate(env, skill, &db, &cfg, out);
     let mut hands = vec![leech::Hand {
@@ -371,7 +388,7 @@ fn calculate_skill(
     skill_misc::calculate(env, skill, &db, &cfg, out);
     let summary = ailments::calculate(env, skill, &db, &cfg, out);
     if off_hand.is_some() {
-        zero_unset_combined_stats(out, modlib::skill_data_flag(&db, &cfg, "showAverage"));
+        zero_unset_combined_stats(out, ailments::show_average(skill, &db, &cfg));
     }
     (total_dps, summary)
 }
@@ -455,13 +472,14 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("FullDotDPS", 0.0);
     if let Some(skill) = MainSkill::resolve(env) {
         calculate_skill(env, &skill, out);
-        // Upstream sets it with the skill cost warnings (`Calcs.lua:425`); only `true` is kept.
-        if env
-            .db
-            .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default())
-        {
-            out.set_flag("EnergyShieldProtectsMana", true);
-        }
+    }
+    // Upstream sets it inside the `activeSkillList` loop (`Calcs.lua:419-425`), which always
+    // includes Default Attack even on gemless builds; only `true` is kept.
+    if env
+        .db
+        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default())
+    {
+        out.set_flag("EnergyShieldProtectsMana", true);
     }
     let (full, dot) = full_dps(env, out);
     out.set("FullDPS", full);

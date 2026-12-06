@@ -1,8 +1,8 @@
 //! Damage taken lines: armour and resistance of Lightning damage, and the `Nearby Enemies have`
 //! prefix.
 
-use pob_core::mod_db::ModType::{Base, List, More};
-use pob_core::mod_db::{Mod, ModTag, ModValue};
+use pob_core::mod_db::ModType::{Base, Inc, List, More};
+use pob_core::mod_db::{Mod, ModTag, ModValue, MultiplierTag};
 
 use crate::support::{assert_mod, parse_complete};
 
@@ -31,25 +31,31 @@ fn nearby_enemies_have_wraps_the_modifier_for_the_enemy() {
     assert_eq!(result.mods[0].mod_type, List);
 }
 
+fn parse_single_enemy_mod(line: &str) -> Result<Mod, Box<dyn std::error::Error>> {
+    let result = parse_complete(line);
+    let [outer] = result.mods.as_slice() else {
+        return Err(format!("expected one enemy modifier for {line}").into());
+    };
+    assert_eq!(
+        (outer.name.as_str(), outer.mod_type),
+        ("EnemyModifier", List)
+    );
+    assert_eq!(outer.tags, [] as [ModTag; 0]);
+    let ModValue::ListEntry(entry) = &outer.value else {
+        return Err("expected an enemy modifier entry".into());
+    };
+    let Some(ModValue::Text(inner)) = entry.get("mod") else {
+        return Err("expected a wrapped modifier".into());
+    };
+    Ok(serde_json::from_str(inner)?)
+}
+
 #[test]
 fn ailment_gates_enemy_physical_damage_conversion() -> Result<(), Box<dyn std::error::Error>> {
     for (condition, kind, amount) in [("Ignited", "Fire", 40.0), ("Shocked", "Lightning", 30.0)] {
-        let result = parse_complete(&format!(
+        let inner = parse_single_enemy_mod(&format!(
             "Enemies {condition} by you have {amount}% of Physical Damage they deal Converted to {kind}"
-        ));
-        let [outer] = result.mods.as_slice() else {
-            return Err("expected one enemy modifier".into());
-        };
-        assert_eq!(outer.name, "EnemyModifier");
-        assert_eq!(outer.mod_type, List);
-        assert_eq!(outer.tags, [] as [ModTag; 0]);
-        let ModValue::ListEntry(entry) = &outer.value else {
-            return Err("expected an enemy modifier entry".into());
-        };
-        let Some(ModValue::Text(inner)) = entry.get("mod") else {
-            return Err("expected a wrapped modifier".into());
-        };
-        let inner: Mod = serde_json::from_str(inner)?;
+        ))?;
         assert_eq!(inner.name, format!("PhysicalDamageConvertTo{kind}"));
         assert_eq!(inner.mod_type, Base);
         assert_eq!(inner.value.as_number(), Some(amount));
@@ -125,4 +131,130 @@ fn certain_non_damaging_ailment_lines() {
 #[test]
 fn maximum_effect_of_shock_adds_to_the_shock_limit() {
     assert_mod("+40% to Maximum Effect of Shock", "ShockMax", Base, 40.0);
+}
+
+#[test]
+fn mines_detonated_recently_multiplier_with_total_limit() {
+    for (line, name, mod_type, value, limit) in [
+        (
+            "10% increased Critical Strike Chance for each Mine Detonated Recently, up to 100%",
+            "CritChance",
+            Inc,
+            10.0,
+            100.0,
+        ),
+        (
+            "+4% to Critical Strike Multiplier for each Mine Detonated Recently, up to 40%",
+            "CritMultiplier",
+            Base,
+            4.0,
+            40.0,
+        ),
+        (
+            "10% increased Damage for each of your Mines Detonated Recently, up to 50%",
+            "Damage",
+            Inc,
+            10.0,
+            50.0,
+        ),
+        (
+            "Regenerate 2% of Life per second for each Mine Detonated Recently, up to 10% per second",
+            "LifeRegenPercent",
+            Base,
+            2.0,
+            10.0,
+        ),
+    ] {
+        let m = assert_mod(line, name, mod_type, value);
+        assert_eq!(
+            m.tags,
+            [ModTag::Multiplier(MultiplierTag {
+                var: "MineDetonatedRecently".to_owned(),
+                limit: Some(limit),
+                limit_total: true,
+                ..MultiplierTag::default()
+            })],
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn skill_specific_mana_reservation_efficiency() {
+    let inc = assert_mod(
+        "Hatred has 32% increased Mana Reservation Efficiency",
+        "ManaReservationEfficiency",
+        Inc,
+        32.0,
+    );
+    assert_eq!(inc.tags, [ModTag::skill_name(&["hatred"])]);
+
+    let red = assert_mod(
+        "Herald of Agony has 80% reduced Mana Reservation Efficiency",
+        "ManaReservationEfficiency",
+        Inc,
+        -80.0,
+    );
+    assert_eq!(red.tags, [ModTag::skill_name(&["herald of agony"])]);
+}
+
+#[test]
+fn zealotry_critical_strike_elemental_penetration() {
+    let m = assert_mod(
+        "Critical Strikes Penetrate 10% of Enemy Elemental Resistances while affected by Zealotry",
+        "ElementalPenetration",
+        Base,
+        10.0,
+    );
+    assert_eq!(
+        m.tags,
+        [
+            ModTag::condition("CriticalStrike"),
+            ModTag::condition("AffectedByZealotry"),
+        ]
+    );
+}
+
+#[test]
+fn enemies_ignited_or_chilled_have_reduced_elemental_resistances()
+-> Result<(), Box<dyn std::error::Error>> {
+    let inner = parse_single_enemy_mod(
+        "Enemies Ignited or Chilled by you have -5% to Elemental Resistances",
+    )?;
+    assert_eq!(
+        (inner.name.as_str(), inner.mod_type),
+        ("ElementalResist", Base)
+    );
+    assert_eq!(inner.value.as_number(), Some(-5.0));
+    assert_eq!(
+        inner.tags,
+        [ModTag::ConditionList {
+            var_list: vec!["Ignited".to_owned(), "Chilled".to_owned()],
+            neg: false,
+        }]
+    );
+    Ok(())
+}
+
+#[test]
+fn each_mine_applies_damage_taken_to_nearby_enemies() -> Result<(), Box<dyn std::error::Error>> {
+    for line in [
+        "Each Mine applies 2% increased Damage taken to Enemies near it, up to 10%",
+        "Each Mine applies 2% increased Damage taken to Enemies within 6 metres, up to 10%",
+    ] {
+        let inner = parse_single_enemy_mod(line)?;
+        assert_eq!((inner.name.as_str(), inner.mod_type), ("DamageTaken", Inc));
+        assert_eq!(inner.value.as_number(), Some(2.0));
+        assert_eq!(
+            inner.tags,
+            [ModTag::Multiplier(MultiplierTag {
+                var: "ActiveMineCount".to_owned(),
+                limit: Some(10.0),
+                limit_total: true,
+                ..MultiplierTag::default()
+            })],
+            "{line}"
+        );
+    }
+    Ok(())
 }
