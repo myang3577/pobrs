@@ -142,4 +142,20 @@ describe("tree canvas keyboard navigation", () => {
     expect(escaped).toBe(false);
     expect(search.value).toBe("");
   });
+
+  it("closes an open mastery selector with Escape on the focused canvas", async () => {
+    await renderLoadedPoe1();
+    openTab("Tree");
+    const canvas = await screen.findByLabelText("Passive tree");
+    const point = await nodePoint("mastery");
+    fireEvent.mouseDown(canvas, { ...point, button: 0 });
+    fireEvent.mouseUp(canvas, { ...point, button: 0 });
+    await screen.findByRole("complementary", { name: "Mastery effects for mastery 9" });
+
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+
+    expect(document.activeElement).toBe(canvas);
+    expect(screen.queryByRole("complementary", { name: /Mastery effects/u })).toBeNull();
+  });
 });

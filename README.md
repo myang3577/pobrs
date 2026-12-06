@@ -8,9 +8,14 @@ Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 a
 
 - Import and export of builds (share codes and XML), with undo and redo, saved builds, and
   baseline comparison against a second build.
-- Passive tree view with orbital arcs, PoE 2 weapon-set paths, jewel radius rings, and masteries.
+- Passive tree view with orbital arcs, PoE 2 weapon-set paths, PoE 1 cluster jewel subgraphs,
+  jewel radius rings, and masteries. A node power heatmap shows the DPS, Life, ES, or EHP change
+  of each reachable notable and keystone. Anoint and timeless jewel annotations show on the tree.
+  The keyboard pans, zooms, and searches the tree.
 - Items tab with an equipment grid colored by rarity, PoB style item cards, and a base item
   creator. Browsers list base items, unique items, and gems.
+- Skills, Calcs (with stat breakdowns), Config, and Notes tabs, with item, skill, and config sets.
+- PoE 2 runes, Spirit reservation, and weapon sets.
 - Legion timeless jewel lookup table (LUT) loader for PoE 1.
 - Calculation engines for PoE 1 and PoE 2, checked against upstream PoB output. See
   [Parity Verification](docs/parity.md) for the current numbers and known gaps.
@@ -64,7 +69,8 @@ From repo root:
 task install    # fetch Cargo dependencies and install the staged pre-commit hook
 task run        # run the binary (pass args after --)
 task build      # build the release binary
-task test       # run Rust tests
+task test       # run Rust and Vitest tests
+task test:e2e   # run Playwright end-to-end tests against the mock backend
 task lint       # repoctl checks
 task format     # repoctl fixes
 task update     # update Cargo.lock
@@ -74,8 +80,8 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Repoctl` runs `repoctl check`.
-  - `Rust` runs `task test` and `task build`.
+  - `Check and test` runs `repoctl check`, `task test`, and `task test:e2e`. It runs
+    `task build` on pushes to `main` and on manual runs.
 
 ## Repository checks
 

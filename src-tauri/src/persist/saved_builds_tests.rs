@@ -141,6 +141,23 @@ fn deleting_the_active_saved_build_makes_the_build_unsaved() -> TestResult {
 }
 
 #[test]
+fn saved_names_are_trimmed_for_the_active_build() -> TestResult {
+    let dir = TempDir::new("trimmed")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(BUILD_A)?;
+
+    assert_eq!(state.save_build(" Alpha ")?, vec!["Alpha".to_owned()]);
+    let saved = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(saved.session.active_build_name.as_deref(), Some("Alpha"));
+
+    assert_eq!(state.delete_saved_build("Alpha")?, Vec::<String>::new());
+    let view = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(view.session.active_build_name, None);
+    assert!(view.session.is_dirty);
+    Ok(())
+}
+
+#[test]
 fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult {
     let dir = TempDir::new("files")?;
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));

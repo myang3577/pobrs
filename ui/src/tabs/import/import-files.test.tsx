@@ -133,4 +133,24 @@ describe("import tab native file pickers", () => {
     });
     expect(screen.getByLabelText<HTMLInputElement>("PoE 1 data directory").value).toBe("");
   });
+
+  it("clears a file dialog error when a later import or data load runs", async () => {
+    const client = await renderApp();
+    vi.spyOn(client, "pickPath").mockRejectedValueOnce(new Error("dialog unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: "Browse PoE 1 data directory" }));
+    await screen.findByText("The file dialog failed: dialog unavailable");
+
+    await importBuild(POE1_XML);
+    expect(screen.queryByText("The file dialog failed: dialog unavailable")).toBeNull();
+
+    vi.spyOn(client, "pickPath").mockRejectedValueOnce(new Error("dialog unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: "Browse PoE 1 data directory" }));
+    await screen.findByText("The file dialog failed: dialog unavailable");
+    fireEvent.change(screen.getByLabelText("PoE 1 data directory"), {
+      target: { value: "/data" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Load PoE 1 data" }));
+    await screen.findByText("Loaded PoE 1 game data.");
+    expect(screen.queryByText("The file dialog failed: dialog unavailable")).toBeNull();
+  });
 });

@@ -12,7 +12,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
 use serde::{Deserialize, Serialize};
 
-use super::weapon_sets::{node_weapon_set, validate_weapon_set};
+use super::weapon_sets::{node_weapon_set, stays_main, validate_weapon_set};
 use super::{apply_nodes_allocation, cluster_subgraphs_for, neighbors_with_clusters, root_nodes};
 use crate::evaluate::active_spec;
 use crate::state::edit::{active_spec_mut, not_found};
@@ -22,7 +22,7 @@ use crate::{AppError, AppState, GameBundle, evaluate_build};
 pub(super) const MAX_POWER_PATH_POINTS: usize = 10;
 
 /// Most candidates that one request evaluates. The nearest candidates come first.
-const MAX_POWER_CANDIDATES: usize = 256;
+pub(super) const MAX_POWER_CANDIDATES: usize = 256;
 
 /// Stat that the node power heatmap compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +146,22 @@ fn anchors(graph: &PowerGraph<'_>, spec: &TreeSpec, weapon_set: u32) -> Vec<u32>
     anchors
 }
 
+/// Whether a path in `weapon_set` mode can step from a frontier node onto `next`, and whether
+/// the path stays on the main tree after the step.
+///
+/// In weapon-set mode, new travel nodes join the weapon set. Main-only nodes (keystones and jewel
+/// sockets) must connect to the main tree through main nodes, so a frontier that left the main
+/// tree cannot cross them.
+fn step_on_main(graph: &PowerGraph<'_>, weapon_set: u32, on_main: bool, next: u32) -> Option<bool> {
+    if weapon_set == 0 {
+        return Some(true);
+    }
+    if stays_main(Some(graph.tree), next) {
+        return on_main.then_some(true);
+    }
+    Some(false)
+}
+
 /// Shortest allocation paths to the nearest unallocated notables and keystones. Each path ends
 /// with its candidate.
 fn candidate_paths(graph: &PowerGraph<'_>, spec: &TreeSpec, weapon_set: u32) -> Vec<Vec<u32>> {
@@ -156,22 +172,27 @@ fn candidate_paths(graph: &PowerGraph<'_>, spec: &TreeSpec, weapon_set: u32) -> 
     let mut queue = VecDeque::new();
     for anchor in anchors(graph, spec, weapon_set) {
         seen.insert(anchor);
-        queue.push_back((anchor, 0));
+        queue.push_back((anchor, node_weapon_set(spec, anchor) == 0, 0));
     }
     let mut candidates = Vec::new();
-    while let Some((current, depth)) = queue.pop_front() {
+    while let Some((current, on_main, depth)) = queue.pop_front() {
         if depth == MAX_POWER_PATH_POINTS {
             continue;
         }
         for next in neighbors_with_clusters(graph.tree, graph.subgraphs, current) {
-            if allocated.contains(&next) || !seen.insert(next) {
+            if allocated.contains(&next) || seen.contains(&next) {
                 continue;
             }
             let Some(kind) = graph.crossable(next) else {
                 continue;
             };
+            // A main-only node stays unseen here, so a main frontier can still reach it later.
+            let Some(next_on_main) = step_on_main(graph, weapon_set, on_main, next) else {
+                continue;
+            };
+            seen.insert(next);
             parents.insert(next, current);
-            queue.push_back((next, depth + 1));
+            queue.push_back((next, next_on_main, depth + 1));
             if matches!(kind, NodeKind::Notable | NodeKind::Keystone) {
                 candidates.push(next);
             }

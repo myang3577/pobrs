@@ -1,5 +1,4 @@
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
 
 // Node IDs, deltas, and weapon sets read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
@@ -22,6 +21,36 @@ type Compute = (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResul
 interface HookProps {
   readonly revision: string;
   readonly allocMode: AllocMode;
+}
+
+interface PowerHook {
+  readonly current: ReturnType<typeof useNodePower>;
+}
+type Pending = readonly [ReturnType<typeof createDeferred<NodePowerResult>>, NodePowerResult];
+
+/** Resolves the stale request, then the current one. Returns the hook state between them. */
+async function resolveStaleThenCurrent(
+  power: PowerHook,
+  stale: Pending,
+  current: Pending,
+): Promise<readonly [boolean, number]> {
+  await act(async () => {
+    stale[0].resolve(stale[1]);
+    await stale[0].promise;
+  });
+  const between = [power.current.loading, power.current.colors.size] as const;
+  await act(async () => {
+    current[0].resolve(current[1]);
+    await current[0].promise;
+  });
+  return between;
+}
+
+/** Checks that the stale response changed nothing and only the current one colors nodes. */
+function expectOnlyCurrentApplied(power: PowerHook, staleState: readonly [boolean, number]): void {
+  expect(staleState).toStrictEqual([true, 0]);
+  expect(power.current.loading).toBe(false);
+  expect([...power.current.colors.keys()]).toStrictEqual([9]);
 }
 
 function result(nodeId: number, delta: number): NodePowerResult {
@@ -85,23 +114,46 @@ describe("node power requests", () => {
       power.current.setStat("life");
     });
     rerender({ allocMode: 1, revision: "r2" });
-    await act(async () => {
-      first.resolve(result(7, 5));
-      await first.promise;
-    });
-    const staleState = [power.current.loading, power.current.colors.size];
-    await act(async () => {
-      second.resolve(result(9, -2));
-      await second.promise;
-    });
+    const staleState = await resolveStaleThenCurrent(
+      power,
+      [first, result(7, 5)],
+      [second, result(9, -2)],
+    );
 
     expect(compute.mock.calls).toStrictEqual([
       ["life", 0],
       ["life", 1],
     ]);
-    expect(staleState).toStrictEqual([true, 0]);
-    expect(power.current.loading).toBe(false);
-    expect([...power.current.colors.keys()]).toStrictEqual([9]);
+    expectOnlyCurrentApplied(power, staleState);
+  });
+
+  it("drops a pending response when the stat changes", async () => {
+    const dps = createDeferred<NodePowerResult>();
+    const life = createDeferred<NodePowerResult>();
+    const compute = vi
+      .fn<Compute>()
+      .mockReturnValueOnce(dps.promise)
+      .mockReturnValueOnce(life.promise);
+    const { result: power } = renderHook(() =>
+      useNodePower({ allocMode: 0, compute, enabled: true, revision: "r1" }),
+    );
+    act(() => {
+      power.current.setStat("dps");
+    });
+    act(() => {
+      power.current.setStat("life");
+    });
+    const staleState = await resolveStaleThenCurrent(
+      power,
+      [dps, { ...result(7, 5), stat: "dps" }],
+      [life, result(9, -2)],
+    );
+
+    expect(compute.mock.calls).toStrictEqual([
+      ["dps", 0],
+      ["life", 0],
+    ]);
+    expectOnlyCurrentApplied(power, staleState);
   });
 
   it("reports a failure, clears it when turned off, and hides without a build", async () => {
@@ -141,5 +193,16 @@ describe("tree power heatmap in the app", () => {
     expect(compute.mock.calls).toStrictEqual([["life", 0]]);
     expect(screen.getByRole("list", { name: "Power legend" })).toBeInstanceOf(HTMLElement);
     expect(screen.queryByText(/Power failed/u)).toBeNull();
+  });
+
+  it("evaluates the nearest candidates with their full path in the mock backend", async () => {
+    const client = await renderLoadedPoe1();
+
+    // Nodes 1 to 4 are allocated. Keystone 6 is two points away; node 8 is a socket.
+    await expect(client.computeNodePower("life", 0)).resolves.toStrictEqual({
+      entries: [{ delta: 20, node_id: 6, points: 2 }],
+      max_abs_delta: 20,
+      stat: "life",
+    });
   });
 });

@@ -206,7 +206,8 @@ function createMockClient(): IpcClient {
     computeNodePower: async (stat, weaponSet) => {
       const { baseStats, build, tree } = loadedPreviewContext(state);
       return mockNodePower(build, stat, {
-        preview: (path) => previewNodesAllocation(build, path, { baseStats, tree, weaponSet }),
+        evaluate: (path) =>
+          recalculate(allocateNodes(build, path, { tree, weaponSet }), baseStats, tree).stats,
         tree,
         weaponSet,
       });

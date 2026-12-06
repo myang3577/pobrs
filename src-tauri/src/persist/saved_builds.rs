@@ -22,28 +22,24 @@ impl DesktopState {
     /// Saves the active build under `name`. Returns the names of all saved builds.
     ///
     /// The exported document becomes the clean state, so an edit made while the file is written
-    /// stays unsaved.
+    /// stays unsaved. A build that replaced the active build in that time keeps its own state.
+    /// The store trims `name`, so the active build uses the trimmed name too.
     pub(crate) fn save_build(&self, name: &str) -> Result<Vec<String>, String> {
-        let (doc, xml) = {
-            let state = self.lock()?;
-            let doc = state
-                .active_build()
-                .cloned()
-                .ok_or_else(|| pob_app::AppError::NoActiveBuild.to_string())?;
-            (
-                doc,
-                state.export_build_xml().map_err(|err| err.to_string())?,
-            )
-        };
-        self.builds
-            .save(name, &xml)
+        let name = name.trim();
+        let snapshot = self
+            .lock()?
+            .save_snapshot()
             .map_err(|err| err.to_string())?;
-        self.lock()?.mark_saved_snapshot(name, &doc);
+        self.builds
+            .save(name, &snapshot.xml)
+            .map_err(|err| err.to_string())?;
+        self.lock()?.mark_saved_snapshot(name, &snapshot);
         self.list_saved_builds()
     }
 
     /// Makes a saved build the active build. It clears the undo history.
     pub(crate) fn load_saved_build(&self, name: &str) -> Result<BuildView, String> {
+        let name = name.trim();
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let mut state = self.lock()?;
         let import = state.import_build(&xml).map_err(|err| err.to_string())?;
@@ -90,6 +86,7 @@ impl DesktopState {
     ///
     /// When it is the active build, the active build has no saved name and becomes unsaved.
     pub(crate) fn delete_saved_build(&self, name: &str) -> Result<Vec<String>, String> {
+        let name = name.trim();
         self.builds.delete(name).map_err(|err| err.to_string())?;
         self.lock()?.forget_saved_name(name);
         self.list_saved_builds()
