@@ -1,6 +1,9 @@
 //! `FullDPS` and `FullDotDPS` across the skills included in Full DPS, with the minions of
 //! summoning skills (`Calcs.lua:176-330`).
 
+use pob_core::FullDpsSkillRow;
+use pob_core::mod_db::ModStore;
+
 use super::super::ailments::AilmentSummary;
 use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
@@ -17,9 +20,8 @@ struct FullDpsSums {
     poison: f64,
     impale: f64,
     dot: f64,
-    max_bleed: f64,
-    max_ignite: f64,
-    max_burning_ground: f64,
+    best_dot: [(f64, usize); 3],
+    rows: Vec<FullDpsSkillRow>,
     max_cull: f64,
 }
 
@@ -31,6 +33,7 @@ impl FullDpsSums {
         summary: &AilmentSummary,
         burning_ground: f64,
         counts: [f64; 2],
+        row_index: usize,
     ) {
         let [count, dot_count] = counts;
         self.hit += hit_dps * count;
@@ -38,61 +41,101 @@ impl FullDpsSums {
         self.impale += summary.impale_dps * count;
         self.dot += summary.total_dot * dot_count;
         self.max_cull = self.max_cull.max(summary.cull_multiplier);
-        self.max_bleed = self.max_bleed.max(summary.bleed_dps);
-        self.max_ignite = self.max_ignite.max(summary.ignite_dps);
-        self.max_burning_ground = self.max_burning_ground.max(burning_ground);
+        let row = &mut self.rows[row_index];
+        row.hit_dps += (hit_dps + summary.impale_dps) * count;
+        row.dot_dps += summary.total_dot * dot_count + summary.total_poison_dps * count;
+        for (best, value) in
+            self.best_dot
+                .iter_mut()
+                .zip([summary.bleed_dps, summary.ignite_dps, burning_ground])
+        {
+            FullDpsSkillRow::track_best_dot(best, value, row_index);
+        }
     }
 
-    /// Returns `(FullDPS, FullDotDPS)`.
-    fn totals(&self) -> (f64, f64) {
-        let total_dot = (self.dot
-            + self.poison.min(DOT_DPS_CAP)
-            + self.max_bleed
-            + self.max_ignite
-            + self.max_burning_ground)
-            .min(DOT_DPS_CAP);
+    /// Records the aggregate and distributes non-stacking damage to its source.
+    fn finish(mut self, out: &mut Poe1CalcOutput) {
+        let [bleed, ignite, burning] = self.best_dot.map(|(dps, _)| dps);
+        let total_dot =
+            (self.dot + self.poison.min(DOT_DPS_CAP) + bleed + ignite + burning).min(DOT_DPS_CAP);
         let cull = self.max_cull.max(1.0);
-        ((self.hit + self.impale + total_dot) * cull, total_dot)
+        let full_dps = (self.hit + self.impale + total_dot) * cull;
+        FullDpsSkillRow::finish(&mut self.rows, &self.best_dot, total_dot, cull, full_dps);
+        out.set("FullDPS", full_dps);
+        out.set("FullDotDPS", total_dot);
+        out.full_dps_skills = self.rows;
     }
 }
 
-/// Returns `(FullDPS, FullDotDPS)` of the enabled groups that are included in Full DPS.
-pub(in super::super) fn calculate(env: &Env<'_>, out: &Poe1CalcOutput) -> (f64, f64) {
+/// Records Full DPS and its skill contributions from enabled groups included in Full DPS.
+pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let Some(set) = gems::active_skill_set(env.doc) else {
-        return (0.0, 0.0);
+        FullDpsSums::default().finish(out);
+        return;
     };
     let mut sums = FullDpsSums::default();
     let player_db = env.full_dps_player_store();
     let use_second = gems::use_second_weapon_set(env.doc);
-    for group in set.groups.iter().filter(|g| {
-        g.enabled
-            && g.include_in_full_dps
-            && gems::slot_in_active_set(g.slot.as_deref(), use_second)
+    for (index, group) in set.groups.iter().enumerate().filter(|(_, group)| {
+        group.enabled
+            && group.include_in_full_dps
+            && gems::slot_in_active_set(group.slot.as_deref(), use_second)
     }) {
-        for (skill, count) in MainSkill::resolve_group_all(env, group) {
-            let count = f64::from(count);
-            let mut scratch = Poe1CalcOutput::default();
-            seed_offence_pools(&mut scratch, out);
-            let (total_dps, summary, mirage) =
-                calculate_skill(env, &player_db, &skill, &mut scratch);
-            let dot_count = if summary.dot_can_stack { count } else { 1.0 };
-            let burning_ground = scratch.stat("BurningGroundDPS");
-            sums.add(total_dps, &summary, burning_ground, [count, dot_count]);
-            // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
-            if let Some((minion_dps, minion_summary)) = minion::calculate(env, &player_db, &skill) {
-                sums.add(minion_dps, &minion_summary, 0.0, [count, 1.0]);
-            }
-            if let Some(m) = mirage {
-                let m_count = m.count * count;
-                let m_dot = m.dot_count(&summary, m_count);
-                sums.add(
-                    m.total_dps,
-                    &m.summary,
-                    m.burning_ground_dps,
-                    [m_count, m_dot],
-                );
-            }
+        let skills = MainSkill::resolve_group_all(env, group);
+        let Some((first, _)) = skills.first() else {
+            continue;
+        };
+        let label = FullDpsSkillRow::group_label(group, &first.skill.name);
+        for (skill, count) in skills {
+            add_skill(
+                env,
+                &player_db,
+                &skill,
+                (index, label, f64::from(count)),
+                &mut sums,
+                out,
+            );
         }
     }
-    sums.totals()
+    sums.finish(out);
+}
+
+fn add_skill(
+    env: &Env<'_>,
+    player_db: &dyn ModStore,
+    skill: &MainSkill<'_>,
+    (index, label, count): (usize, &str, f64),
+    sums: &mut FullDpsSums,
+    out: &Poe1CalcOutput,
+) {
+    let row_index = sums.rows.len();
+    sums.rows
+        .push(FullDpsSkillRow::new(index, label, &skill.skill.name, count));
+    let mut scratch = Poe1CalcOutput::default();
+    seed_offence_pools(&mut scratch, out);
+    let (total_dps, summary, mirage) = calculate_skill(env, player_db, skill, &mut scratch);
+    let dot_count = if summary.dot_can_stack { count } else { 1.0 };
+    let burning_ground = scratch.stat("BurningGroundDPS");
+    sums.add(
+        total_dps,
+        &summary,
+        burning_ground,
+        [count, dot_count],
+        row_index,
+    );
+    // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
+    if let Some((minion_dps, minion_summary)) = minion::calculate(env, player_db, skill) {
+        sums.add(minion_dps, &minion_summary, 0.0, [count, 1.0], row_index);
+    }
+    if let Some(m) = mirage {
+        let m_count = m.count * count;
+        let m_dot = m.dot_count(&summary, m_count);
+        sums.add(
+            m.total_dps,
+            &m.summary,
+            m.burning_ground_dps,
+            [m_count, m_dot],
+            row_index,
+        );
+    }
 }

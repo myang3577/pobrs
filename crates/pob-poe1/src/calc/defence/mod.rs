@@ -17,7 +17,9 @@ mod secondary;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
-use super::breakdown::DefenceStage;
+use pob_core::breakdown::StatBreakdown;
+
+use super::breakdown::{DefenceStage, defence as breakdown};
 use super::buffs::{auras, enemy_ailments, gems, reservation};
 use super::modlib::{self, round};
 use super::output::Poe1CalcOutput;
@@ -190,14 +192,19 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// Runs the attribute, pool, defence, and regeneration stages.
 pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    calculate_with(env, out, |_, _| {});
+    calculate_with(env, out, None);
 }
 
 pub(super) fn calculate_with(
     env: &mut Env<'_>,
     out: &mut Poe1CalcOutput,
-    mut capture: impl FnMut(DefenceStage<'_>, &Env<'_>),
+    mut breakdown: Option<&mut StatBreakdown>,
 ) {
+    let mut capture = |stage: DefenceStage<'_>, env: &Env<'_>| {
+        if let Some(b) = breakdown.as_deref_mut() {
+            breakdown::capture_defence(b, stage, env);
+        }
+    };
     charges::add_config_mods(env);
     for condition in super::offence::main_skill_conditions(env) {
         env.db.state.set_condition(condition, true);
@@ -238,12 +245,17 @@ pub(super) fn calculate_with(
     primary::calculate(env, out, &mut capture);
     secondary::blocking(env, out, &mut capture);
     // The `CanGain` conditions and recovery stats must exist before the later stages read them.
-    recovery::calculate(env, out);
-    capture(DefenceStage::Movement, env);
+    recovery::calculate(env, out, breakdown.as_deref_mut());
+    if let Some(b) = breakdown.as_deref_mut() {
+        breakdown::capture_defence(b, DefenceStage::Movement, env);
+    }
     secondary::misc(env, out);
     avoidance::calculate(env, out);
     gems::ally_life::apply_ally_life_pools(env, &groups, out);
-    hit::calculate(env, out);
+    hit::calculate(env, out, breakdown.as_deref_mut());
+    if let Some(b) = breakdown {
+        breakdown::capture_output(b, out);
+    }
     player_misc::calculate(env, out);
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);

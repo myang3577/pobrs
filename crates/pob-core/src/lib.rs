@@ -7,6 +7,8 @@ pub mod item_variant;
 pub mod mod_db;
 pub mod tree_annotations;
 
+pub use breakdown::{BreakdownComponent, BreakdownUnit, FullDpsSkillRow};
+
 use std::fmt;
 use std::str::FromStr;
 

@@ -1,6 +1,8 @@
 //! Opt-in breakdowns for the main skill and player defences.
 
 pub(super) mod defence;
+pub(super) mod offence;
+pub(super) mod survivability;
 
 use std::fmt;
 
@@ -35,6 +37,31 @@ pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
     "Accuracy",
     "AverageDamage",
     "TotalDPS",
+    "HitChance",
+    "AccuracyHitChance",
+    "AverageHit",
+    "CombinedDPS",
+    "FullDPS",
+    "TotalDotDPS",
+    "IgniteDPS",
+    "BleedDPS",
+    "PoisonDPS",
+    "SpellBlockChance",
+    "SpellSuppressionChance",
+    "PhysicalDamageReduction",
+    "MeleeEvadeChance",
+    "EffectiveMovementSpeedMod",
+    "TotalEHP",
+    "PhysicalMaximumHitTaken",
+    "FireMaximumHitTaken",
+    "ColdMaximumHitTaken",
+    "LightningMaximumHitTaken",
+    "ChaosMaximumHitTaken",
+    "LifeRegen",
+    "ManaRegen",
+    "EnergyShieldRegen",
+    "LifeRecharge",
+    "EnergyShieldRecharge",
 ];
 
 /// Reason a build cannot be used for a stat breakdown.
@@ -86,6 +113,7 @@ pub fn stat_breakdown(
         data.constants,
         Some(&mut breakdown),
     );
+    offence::capture_output(&mut breakdown, &result.output);
     Ok(result.output.number(stat_key).map(|value| {
         breakdown.final_value = value;
         breakdown

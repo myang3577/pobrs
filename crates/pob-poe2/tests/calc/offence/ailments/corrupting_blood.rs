@@ -41,6 +41,19 @@ fn bloodbarrier_scales_with_life_and_full_dps_counts_only_the_stronger_source() 
     assert_eq!(num(&out, "TotalDot")?, 0.0);
     assert_eq!(num(&out, "FullDotDPS")?, 1000.0);
     assert_eq!(num(&out, "FullDPS")?, 1000.0);
+    let [weaker, stronger] = out.full_dps_skills.as_slice() else {
+        return Err("expected a row for each skill group".to_owned());
+    };
+    assert_eq!(weaker.group_index, 0);
+    assert_eq!(weaker.skill_name, "BloodbarrierPlayer");
+    assert_eq!(weaker.share_percent, 0.0);
+    assert_eq!(weaker.dot_dps, 0.0);
+    assert_eq!(stronger.group_index, 1);
+    assert_eq!(stronger.group_label, "CorruptedCryTest");
+    assert_eq!(stronger.count, 1.0);
+    assert_eq!(stronger.dot_dps, 1000.0);
+    assert_eq!(stronger.combined_dps, 1000.0);
+    assert_eq!(stronger.share_percent, 100.0);
     Ok(())
 }
 

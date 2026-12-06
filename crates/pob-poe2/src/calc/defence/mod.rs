@@ -116,10 +116,19 @@ pub(super) fn calculate(
     reservation::calculate(env, doc, data, constants, out);
     resistances(env, out, breakdown.as_deref_mut());
     energy_shield_armour_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
-    if let Some(b) = breakdown.as_deref_mut() {
+    if let Some(b) = breakdown
+        .as_deref_mut()
+        .filter(|b| b.stat_key == "BlockChance")
+    {
         breakdown::capture_block(b, env, doc);
     }
-    block::block(env, out);
+    block::block(
+        env,
+        out,
+        breakdown
+            .as_deref_mut()
+            .filter(|b| b.stat_key == "SpellBlockChance"),
+    );
     env.db
         .state
         .set_stat("BlockChance", out.number("BlockChance").unwrap_or(0.0));

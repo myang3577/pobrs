@@ -1,5 +1,6 @@
 //! Numeric modifier contributors to the main skill's hit outputs.
 
+use pob_core::BreakdownUnit::{Multiplier, Number, Percent};
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
@@ -15,13 +16,16 @@ pub(in crate::calc::offence) fn capture(
     ctx: &PassContext<'_>,
     passes: &[HandResult],
     main_weapon: &Weapon,
-    shield_attack: bool,
+    (shield_attack, combines_hits): (bool, bool),
 ) {
     if b.stat_key == "Accuracy" {
         let cfg = &passes[0].cfg;
         b.add_scaled(ctx.db, &["Accuracy"], cfg);
         b.add_query(ctx.db, ModType::Override, &["Accuracy"], cfg);
         return;
+    }
+    if b.stat_key == "AverageHit" {
+        capture_average_hit(b, passes, combines_hits);
     }
     let shield =
         shield_attack.then(|| shield_weapon(ctx.setup, ctx.level_def, ctx.skill_crit_chance()));
@@ -44,9 +48,77 @@ pub(in crate::calc::offence) fn capture(
         match b.stat_key.as_str() {
             "Speed" => capture_speed(b, ctx, pass, weapon, &source, first),
             "CritChance" | "CritMultiplier" => capture_crit(b, ctx, pass, weapon, &source, first),
-            "AverageDamage" | "TotalDPS" => capture_hit(b, ctx, pass, weapon, &source, first),
+            "HitChance" | "AccuracyHitChance" => capture_accuracy(b, ctx, pass, first),
+            "AverageDamage" | "AverageHit" | "TotalDPS" => {
+                capture_hit(b, ctx, pass, weapon, &source, first);
+            }
             _ => {}
         }
+    }
+}
+
+fn hand_label(label: &str, first: bool) -> String {
+    if first {
+        label.to_owned()
+    } else {
+        format!("Off hand: {label}")
+    }
+}
+
+fn capture_average_hit(b: &mut StatBreakdown, passes: &[HandResult], combines_hits: bool) {
+    for (index, pass) in passes.iter().enumerate() {
+        let hand = |label: &str| hand_label(label, index == 0);
+        b.add_components(&[
+            (
+                &hand("Non-critical hit"),
+                pass.hits.normal_mitigated,
+                Number,
+            ),
+            (&hand("Critical hit"), pass.hits.crit_mitigated, Number),
+            (&hand("Critical strike chance"), pass.crit_chance, Percent),
+        ]);
+    }
+    if passes.len() == 2 {
+        let divisor = if combines_hits { 1.0 } else { 2.0 };
+        b.add_components(&[("Divisor for the sum of both hands", divisor, Number)]);
+    }
+}
+
+fn capture_accuracy(b: &mut StatBreakdown, ctx: &PassContext<'_>, pass: &HandResult, first: bool) {
+    let hand = |label: &str| hand_label(label, first);
+    if let Some(inputs) = pass.accuracy {
+        b.add_components(&[
+            (&hand("Accuracy against enemy"), inputs.rating, Number),
+            (&hand("Enemy evasion"), inputs.enemy_evasion, Number),
+            (&hand("Hit chance multiplier"), inputs.hit_mod, Multiplier),
+        ]);
+        for kind in [ModType::Base, ModType::Inc, ModType::More] {
+            b.add_entries(ctx.db, kind, &["Accuracy", "AccuracyVsEnemy"], &pass.cfg);
+            b.add_entries(
+                &ctx.env.enemy_db,
+                kind,
+                &["Evasion"],
+                &EvalConfig::default(),
+            );
+        }
+        b.add_entries(
+            &ctx.env.enemy_db,
+            ModType::Override,
+            &["Evasion"],
+            &EvalConfig::default(),
+        );
+        b.add_scaling_entries(ctx.db, &["AccuracyPenalty", "HitChance"], &pass.cfg);
+    }
+    b.add_components(&[(&hand("Accuracy hit chance"), pass.acc_hit_chance, Percent)]);
+    if b.stat_key == "HitChance" {
+        b.add_components(&[(&hand("Enemy block chance"), pass.enemy_block, Percent)]);
+        b.add_entries(ctx.db, ModType::Base, &["reduceEnemyBlock"], &pass.cfg);
+        b.add_entries(
+            &ctx.env.enemy_db,
+            ModType::Base,
+            &["BlockChance"],
+            &pass.cfg,
+        );
     }
 }
 

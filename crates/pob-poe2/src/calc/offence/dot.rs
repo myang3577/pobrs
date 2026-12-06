@@ -1,8 +1,11 @@
 //! Generic skill `DoT`, culling, combined DPS, and ailment output aggregation (`CalcOffence.lua`).
 
+use pob_core::BreakdownUnit::PerSecond;
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::GameConstantsBundle;
 
+use super::super::breakdown::offence as breakdown;
 use super::super::damage::Enemy;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
@@ -299,6 +302,7 @@ fn record_combined_outputs(
     skill_dot: &SkillDot,
     dot_cap: f64,
     out: Option<&mut CalcOutput>,
+    breakdown: Option<&mut StatBreakdown>,
 ) -> SkillSummary {
     let bleed_dps = resolve_ailment_dps(acc.best_bleed.as_ref(), acc.sum_bleed_dps, dot_cap);
     let poison_dps = resolve_ailment_dps(acc.best_poison.as_ref(), acc.sum_poison_dps, dot_cap);
@@ -345,6 +349,18 @@ fn record_combined_outputs(
     let plain_dps = base_dps + dot_portion;
     let combined_dps = plain_dps * inputs.cull_mult * reservation_mult;
 
+    let summary = SkillSummary {
+        total_dps: inputs.total_dps,
+        bleed_dps,
+        ignite_dps,
+        burning_ground_dps,
+        poison_dps,
+        caustic_ground_dps,
+        corrupting_blood_dps: skill_dot.corrupting_blood,
+        total_dot: skill_dot.total,
+        dot_can_stack: skill_dot.can_stack,
+        cull_multiplier: inputs.cull_mult,
+    };
     if let Some(o) = out {
         let stats = CombinedStats {
             base_dps,
@@ -358,26 +374,19 @@ fn record_combined_outputs(
             show_average: inputs.show_average,
         };
         emit_combined_outputs(o, acc, [bleed_dps, poison_dps, ignite_dps], &stats);
+        if let Some(b) = breakdown {
+            capture_breakdown(b, inputs, &summary, &stats, acc, dot_cap);
+        }
     }
 
-    SkillSummary {
-        total_dps: inputs.total_dps,
-        bleed_dps,
-        ignite_dps,
-        burning_ground_dps,
-        poison_dps,
-        caustic_ground_dps,
-        corrupting_blood_dps: skill_dot.corrupting_blood,
-        total_dot: skill_dot.total,
-        dot_can_stack: skill_dot.can_stack,
-        cull_multiplier: inputs.cull_mult,
-    }
+    summary
 }
 
 /// Evaluates ailments, generic skill `DoTs`, `TotalDotDPS`, `CombinedAvg`, and `CombinedDPS`.
 pub(super) fn calculate_ailments_and_dots(
     inputs: &DotPassInputs<'_>,
     mut out: Option<&mut CalcOutput>,
+    breakdown: Option<&mut StatBreakdown>,
 ) -> SkillSummary {
     let dot_cap = inputs.env.misc("DotDpsCap", DOT_DPS_CAP);
     let debuff_dur_mult = 1.0
@@ -425,5 +434,60 @@ pub(super) fn calculate_ailments_and_dots(
     if let Some(o) = out.as_deref_mut() {
         non_dmg.emit(o, inputs.passes.len());
     }
-    record_combined_outputs(inputs, &acc, &total_dot, dot_cap, out)
+    record_combined_outputs(inputs, &acc, &total_dot, dot_cap, out, breakdown)
+}
+
+fn capture_breakdown(
+    b: &mut StatBreakdown,
+    inputs: &DotPassInputs<'_>,
+    summary: &SkillSummary,
+    stats: &CombinedStats,
+    ailments: &CollectedAilments,
+    cap: f64,
+) {
+    match b.stat_key.as_str() {
+        "CombinedDPS" => breakdown::capture_combined(
+            b,
+            (
+                stats.base_dps,
+                if stats.show_average {
+                    0.0
+                } else {
+                    stats.total_dot_dps
+                },
+                stats.cull_mult,
+                stats.reservation_mult,
+            ),
+            stats.show_average,
+        ),
+        "TotalDotDPS" => b.add_components(&[
+            ("Skill DoT", summary.total_dot, PerSecond),
+            ("Corrupting blood", summary.corrupting_blood_dps, PerSecond),
+            ("Bleed", summary.bleed_dps, PerSecond),
+            ("Poison", summary.poison_dps, PerSecond),
+            ("Ignite", summary.ignite_dps, PerSecond),
+            ("Burning ground", summary.burning_ground_dps, PerSecond),
+            ("Caustic ground", summary.caustic_ground_dps, PerSecond),
+            ("DoT cap", cap, PerSecond),
+        ]),
+        "IgniteDPS" | "BleedDPS" | "PoisonDPS" => {
+            let (best, stacked) = match b.stat_key.as_str() {
+                "IgniteDPS" => (&ailments.best_ignite, ailments.sum_ignite_dps),
+                "BleedDPS" => (&ailments.best_bleed, ailments.sum_bleed_dps),
+                _ => (&ailments.best_poison, ailments.sum_poison_dps),
+            };
+            if let Some(best) = best {
+                let pass_count = inputs.passes.len();
+                let weight = if inputs.combines_hits || pass_count <= 1 {
+                    1.0
+                } else {
+                    0.5
+                };
+                let other_passes = (best.can_stack && pass_count > 1)
+                    .then_some((weight, stacked - best.dps * weight));
+                breakdown::capture_ailment(b, inputs.db, inputs.cfg, best, other_passes, cap);
+            }
+        }
+        _ => {}
+    }
 }

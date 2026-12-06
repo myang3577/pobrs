@@ -1,8 +1,11 @@
 //! Evasion and deflection calculations (`CalcDefence.lua`).
 
+use pob_core::BreakdownUnit::Percent;
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 
+use super::super::breakdown::defence as breakdown;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::{cfg, modifier, number};
@@ -31,12 +34,24 @@ pub(super) fn apply_unlucky_worst_of(mut chance: f64, worst_of: f64) -> f64 {
 }
 
 /// Evade chance against unspecialized, melee, projectile, spell, and spell projectile hits.
-fn evade_chances(env: &Env, accuracy: f64, max_evade: f64, out: &CalcOutput) -> (f64, [f64; 4]) {
+fn evade_chances(
+    env: &Env,
+    accuracy: f64,
+    max_evade: f64,
+    out: &CalcOutput,
+    mut detail: Option<&mut StatBreakdown>,
+) -> (f64, [f64; 4]) {
     let c = cfg();
     if env.db.flag(&["CannotEvade"], &c) || env.enemy_db.flag(&["CannotBeEvaded"], &c) {
+        if let Some(b) = detail {
+            b.add_components(&[("Evasion disabled", 0.0, Percent)]);
+        }
         return (0.0, [0.0; 4]);
     }
     if env.db.flag(&["AlwaysEvade"], &c) {
+        if let Some(b) = detail {
+            b.add_components(&[("Always evade", 100.0, Percent)]);
+        }
         return (100.0, [100.0; 4]);
     }
     let flat = env.db.sum(ModType::Base, &["EvadeChance"], &c);
@@ -51,13 +66,24 @@ fn evade_chances(env: &Env, accuracy: f64, max_evade: f64, out: &CalcOutput) -> 
     if unlucky {
         base_evade = base_evade * base_evade / 100.0;
     }
-    let chance = |evasion_name: &str, extra: &[&str]| {
+    let mut chance = |evasion_name: &str, extra: &[&str]| {
         let evasion = (base * modifier(env, &[evasion_name])).round();
         let mut names = vec!["EvadeChance"];
         names.extend_from_slice(extra);
+        let factor = modifier(env, &names);
+        if evasion_name == "MeleeEvasion"
+            && let Some(b) = detail.as_deref_mut()
+        {
+            breakdown::capture_evasion(
+                b,
+                env,
+                (evasion, accuracy, flat, enemy_hit_mod, factor, max),
+                unlucky,
+            );
+        }
         let value = ((100.0 - (monster_hit_chance(evasion, accuracy) - flat) * enemy_hit_mod)
-            * modifier(env, &names))
-        .clamp(0.0, max);
+            * factor)
+            .clamp(0.0, max);
         if unlucky {
             value * value / 100.0
         } else {
@@ -95,9 +121,17 @@ pub(super) fn evasion(
     accuracy: f64,
     max_evade: f64,
     out: &mut CalcOutput,
+    mut detail: Option<&mut StatBreakdown>,
 ) -> (f64, f64) {
-    let (base_evade, [melee, projectile, spell, spell_projectile]) =
-        evade_chances(env, accuracy, max_evade, out);
+    let (base_evade, [melee, projectile, spell, spell_projectile]) = evade_chances(
+        env,
+        accuracy,
+        max_evade,
+        out,
+        detail
+            .as_deref_mut()
+            .filter(|b| b.stat_key == "MeleeEvadeChance"),
+    );
     let split = (melee - projectile).abs() > f64::EPSILON
         && (melee - spell).abs() > f64::EPSILON
         && (melee - spell_projectile).abs() > f64::EPSILON;
@@ -109,7 +143,11 @@ pub(super) fn evasion(
         out.set_flag("noSplitEvade", true);
     }
 
-    let (eff_atk_dodge, eff_spell_dodge, eff_supp) = dodge_and_suppression(env, out);
+    let (eff_atk_dodge, eff_spell_dodge, eff_supp) = dodge_and_suppression(
+        env,
+        out,
+        detail.filter(|b| b.stat_key == "SpellSuppressionChance"),
+    );
     let avoid_all = number(out, "AvoidAllDamageFromHitsChance");
     let avoid_proj = if out.flag("specificTypeAvoidance") == Some(true) {
         0.0
@@ -192,7 +230,11 @@ fn lucky_unlucky(env: &Env, mut chance: f64, prefix: &str) -> f64 {
     chance
 }
 
-fn dodge_and_suppression(env: &Env, out: &mut CalcOutput) -> (f64, f64, f64) {
+fn dodge_and_suppression(
+    env: &Env,
+    out: &mut CalcOutput,
+    detail: Option<&mut StatBreakdown>,
+) -> (f64, f64, f64) {
     let c = cfg();
     let supp_base = env.db.sum(ModType::Base, &["SpellSuppressionChance"], &c);
     let supp_total = match env.db.override_val(&["SpellSuppressionChance"], &c) {
@@ -201,6 +243,9 @@ fn dodge_and_suppression(env: &Env, out: &mut CalcOutput) -> (f64, f64, f64) {
     };
     let supp_cap = env.misc("SuppressionChanceCap", 100.0);
     let supp = supp_total.min(supp_cap);
+    if let Some(b) = detail {
+        breakdown::capture_suppression(b, env, supp_cap);
+    }
     let supp_eff = (env.misc("SuppressionEffect", 50.0)
         + env.db.sum(ModType::Base, &["SpellSuppressionEffect"], &c))
     .max(0.0);

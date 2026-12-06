@@ -1,74 +1,12 @@
-//! Opt-in breakdown of a player or main skill stat.
+//! Numeric modifier contributors to player defences.
 
+use pob_core::BreakdownUnit::{Number, Percent};
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use crate::calc::{CalcError, Poe1CalcOutput, Poe1GameData, defence, offence, setup};
+use crate::calc::{Poe1CalcOutput, defence, setup};
 
-/// Calculated stats for which the breakdown API can report modifiers.
-pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
-    "Str",
-    "Dex",
-    "Int",
-    "Life",
-    "Mana",
-    "EnergyShield",
-    "Armour",
-    "Evasion",
-    "Ward",
-    "FireResist",
-    "ColdResist",
-    "LightningResist",
-    "ChaosResist",
-    "BlockChance",
-    "SpellBlockChance",
-    "SpellSuppressionChance",
-    "MovementSpeedMod",
-    "Speed",
-    "CritChance",
-    "CritMultiplier",
-    "Accuracy",
-    "AverageDamage",
-    "TotalDPS",
-];
-
-/// Calculates the modifier breakdown for a supported `mainOutput` stat.
-///
-/// Returns `Ok(None)` for an unsupported stat or an absent numeric output.
-///
-/// # Errors
-///
-/// Returns the calculation setup error if a supported stat cannot be evaluated.
-pub fn stat_breakdown(
-    build: &BuildDocument,
-    data: &Poe1GameData<'_>,
-    stat_key: &str,
-) -> Result<Option<StatBreakdown>, CalcError> {
-    if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
-        return Ok(None);
-    }
-    let mut env = setup::build_env(build, data.tree, data.data, data.constants)?;
-    let mut out = Poe1CalcOutput::default();
-    let mut breakdown = StatBreakdown::new(stat_key);
-    if matches!(
-        stat_key,
-        "Speed" | "CritChance" | "CritMultiplier" | "Accuracy" | "AverageDamage" | "TotalDPS"
-    ) {
-        defence::calculate(&mut env, &mut out);
-        offence::breakdown(&env, &mut out, &mut breakdown);
-    } else {
-        defence::calculate_with(&mut env, &mut out, |stage, env| {
-            capture_defence(&mut breakdown, stat_key, stage, env);
-        });
-    }
-    Ok(out.stats.get(stat_key).map(|&value| {
-        breakdown.final_value = value;
-        breakdown
-    }))
-}
-
-pub(super) enum DefenceStage<'a> {
+pub(in crate::calc) enum DefenceStage<'a> {
     Attribute(&'a str),
     Pools,
     Resistance(&'a [&'a str], &'a [&'a str]),
@@ -82,12 +20,13 @@ pub(super) enum DefenceStage<'a> {
     Movement,
 }
 
-fn capture_defence(
+pub(in crate::calc) fn capture_defence(
     b: &mut StatBreakdown,
-    key: &str,
     stage: DefenceStage<'_>,
     env: &setup::Env<'_>,
 ) {
+    let key = b.stat_key.clone();
+    let key = key.as_str();
     let cfg = EvalConfig::default();
     let db = &env.db;
     match (key, stage) {
@@ -147,14 +86,27 @@ fn capture_defence(
             b.add_query(db, ModType::Base, &[key], &cfg);
             b.add_query(db, ModType::Override, &[key], &cfg);
         }
-        ("MovementSpeedMod", DefenceStage::Movement) => {
+        ("MovementSpeedMod" | "EffectiveMovementSpeedMod", DefenceStage::Movement) => {
             let names = &["MovementSpeed"];
             b.add_base(names[0], 1.0, "Base");
             b.add_query(db, ModType::Inc, names, &cfg);
             b.add_query(db, ModType::More, names, &cfg);
             b.add_query(db, ModType::Override, names, &cfg);
+            capture_action_speed(b, db, &cfg);
         }
         _ => {}
+    }
+}
+
+fn capture_action_speed(b: &mut StatBreakdown, db: &dyn ModStore, cfg: &EvalConfig) {
+    if b.stat_key == "EffectiveMovementSpeedMod" {
+        b.add_entries(
+            db,
+            ModType::Inc,
+            &["ActionSpeed", "TemporalChainsActionSpeed"],
+            cfg,
+        );
+        b.add_entries(db, ModType::Max, &["MinimumActionSpeed"], cfg);
     }
 }
 
@@ -182,7 +134,7 @@ fn add_block_scale(b: &mut StatBreakdown, db: &dyn ModStore, cfg: &EvalConfig) {
     }
 }
 
-pub(super) fn item_source(env: &setup::Env<'_>, slot: &str) -> String {
+pub(in crate::calc) fn item_source(env: &setup::Env<'_>, slot: &str) -> String {
     let name = env
         .db
         .state
@@ -190,4 +142,61 @@ pub(super) fn item_source(env: &setup::Env<'_>, slot: &str) -> String {
         .get(slot)
         .map_or(slot, |item| item.name.as_str());
     format!("Item:{name}")
+}
+
+pub(in crate::calc) fn capture_output(b: &mut StatBreakdown, out: &Poe1CalcOutput) {
+    let get = |key: &str| out.stats.get(key).copied();
+    match b.stat_key.as_str() {
+        "EffectiveMovementSpeedMod" => b.add_movement_components(get),
+        "TotalEHP" => b.add_ehp_components(get),
+        _ => {}
+    }
+}
+
+pub(in crate::calc) fn capture_physical_reduction(
+    b: &mut StatBreakdown,
+    env: &setup::Env<'_>,
+    out: &Poe1CalcOutput,
+    (armour, hit, armour_reduction, additional, overwhelm): (f64, f64, f64, f64, f64),
+) {
+    let cfg = EvalConfig::default();
+    let names = &["PhysicalDamageReduction"];
+    b.add_query(&env.db, ModType::Base, names, &cfg);
+    b.add_query(&env.db, ModType::Override, names, &cfg);
+    b.add_entries(
+        &env.db,
+        ModType::Base,
+        &[
+            "PhysicalDamageReductionWhenHit",
+            "ArmourAppliesToPhysicalDamageTaken",
+        ],
+        &cfg,
+    );
+    b.add_entries(&env.db, ModType::Max, &["ArmourDefense"], &cfg);
+    b.add_components(&[
+        ("Armour applied to the hit", armour, Number),
+        ("Physical hit before damage reduction", hit, Number),
+        ("Armour reduction", armour_reduction, Percent),
+        ("Additional physical reduction", additional, Percent),
+        ("Enemy overwhelm", overwhelm, Percent),
+        (
+            "Damage reduction cap",
+            out.stat("DamageReductionMax"),
+            Percent,
+        ),
+    ]);
+}
+
+pub(in crate::calc) fn capture_evasion(
+    b: &mut StatBreakdown,
+    env: &setup::Env<'_>,
+    inputs: (f64, f64, f64, f64, f64, f64),
+) {
+    let cfg = EvalConfig::default();
+    b.add_entries(&env.db, ModType::Base, &["EvadeChance"], &cfg);
+    b.add_scaling_entries(&env.db, &["MeleeEvasion"], &cfg);
+    b.add_scaling_entries(&env.db, &["EvadeChance", "MeleeEvadeChance"], &cfg);
+    b.add_entries(&env.enemy_db, ModType::Base, &["Accuracy"], &cfg);
+    b.add_scaling_entries(&env.enemy_db, &["Accuracy", "HitChance"], &cfg);
+    b.add_evasion_components(inputs);
 }

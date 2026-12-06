@@ -8,7 +8,7 @@ use crate::calc::setup::Env;
 
 /// Energy shield recharge per second, as a fraction of the maximum
 /// (`data.misc.EnergyShieldRechargeBase`).
-const ES_RECHARGE_BASE: f64 = 0.125;
+pub(in crate::calc) const ES_RECHARGE_BASE: f64 = 0.125;
 /// Resources with a regeneration block, in upstream order.
 const RESOURCES: [&str; 5] = ["Mana", "Life", "EnergyShield", "Rage", "Ward"];
 /// Resources that can have recoup, in upstream order.

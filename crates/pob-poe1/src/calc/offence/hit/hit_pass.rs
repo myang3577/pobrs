@@ -60,7 +60,7 @@ fn hit(
     env: &Env<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
-) -> f64 {
+) -> HitAccuracy {
     let accuracy = |names: &[&str]| {
         let base = db.sum(ModType::Base, names, cfg);
         let inc = db.sum(ModType::Inc, names, cfg);
@@ -77,12 +77,13 @@ fn hit(
         out.set("Accuracy", accuracy(&["Accuracy"]));
     }
     let versus = accuracy(&["Accuracy", "AccuracyVsEnemy"]);
-    let accuracy_chance = if !skill.is_attack() || db.flag(&["CannotBeEvaded"], cfg) {
-        100.0
+    let evasion = if !skill.is_attack() || db.flag(&["CannotBeEvaded"], cfg) {
+        None
     } else {
-        let evasion = round(env.enemy.evasion).max(0.0);
-        hit_chance(evasion, versus) * modifier(db, cfg, &["HitChance"])
+        Some(round(env.enemy.evasion).max(0.0))
     };
+    let hit_mod = evasion.map_or(1.0, |_| modifier(db, cfg, &["HitChance"]));
+    let accuracy_chance = evasion.map_or(100.0, |ev| hit_chance(ev, versus) * hit_mod);
     let enemy_block =
         (env.enemy.block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0);
     if !skill.is_attack() {
@@ -90,7 +91,21 @@ fn hit(
     }
     out.set("AccuracyHitChance", accuracy_chance);
     out.set("HitChance", accuracy_chance * (1.0 - enemy_block / 100.0));
-    accuracy_chance
+    HitAccuracy {
+        versus,
+        evasion,
+        hit_mod,
+        accuracy_chance,
+        enemy_block,
+    }
+}
+
+pub(in crate::calc::offence) struct HitAccuracy {
+    pub versus: f64,
+    pub evasion: Option<f64>,
+    pub hit_mod: f64,
+    pub accuracy_chance: f64,
+    pub enemy_block: f64,
 }
 
 /// Computes critical strike chance/multiplier and writes the crit outputs for one pass.
@@ -128,7 +143,7 @@ pub(in crate::calc::offence) fn hit_pass(
     db: &mut ModDB<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
-    capture: &mut impl FnMut(SkillStage, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
+    capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> timing::Timing {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
     let timing = timing::calculate(env, skill, db, cfg, out);
@@ -173,8 +188,8 @@ pub(in crate::calc::offence) fn hit_pass(
     if !skill.is_attack() {
         out.set("CastRate", cast_rate);
     }
-    capture(SkillStage::Accuracy, skill, db, cfg);
-    let accuracy_chance = hit(db, skill, env, cfg, out);
+    let accuracy = hit(db, skill, env, cfg, out);
+    capture(SkillStage::Accuracy(&accuracy), skill, db, cfg);
     if skill.is_attack() {
         let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);
         let life = env.db.state.stats.get("Life").copied().unwrap_or(0.0);
@@ -186,7 +201,7 @@ pub(in crate::calc::offence) fn hit_pass(
         db.state.set_condition(cond, acc > life);
     }
     capture(SkillStage::Critical, skill, db, cfg);
-    let crit = record_crit(db, skill, env, cfg, accuracy_chance, out);
+    let crit = record_crit(db, skill, env, cfg, accuracy.accuracy_chance, out);
     let crit_chance = crit.chance;
     let crit_mult = crit.multiplier;
     damage::prepare_hit(env, skill, db, cfg, &crit, out);
@@ -198,6 +213,7 @@ pub(in crate::calc::offence) fn hit_pass(
     let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);
     let average = average_hit * out.stat("HitChance") / 100.0;
     out.set("AverageHit", average_hit);
+    capture(SkillStage::AverageHit(out), skill, db, cfg);
     out.set("AverageDamage", average);
     if let Some(over) = timing::hit_time_override(skill, db, cfg) {
         out.set("HitTime", over.hit_time);

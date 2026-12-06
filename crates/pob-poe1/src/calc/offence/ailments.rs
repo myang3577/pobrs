@@ -1,6 +1,7 @@
 //! Damaging ailments (`Bleed`, `Poison`, `Ignite`), `Impale`, `TotalDot`, and `CombinedDPS`
 //! (`Modules/CalcOffence.lua`).
 
+use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
 use super::conversion::ConversionTable;
@@ -12,6 +13,7 @@ use super::dot::{
 use super::hit::misc::{Chances, read_chances};
 use super::skill::MainSkill;
 use super::timing;
+use crate::calc::breakdown::offence::AilmentOutput;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -43,7 +45,11 @@ pub(super) struct HitState<'a> {
     base: [(f64, f64); 5],
 }
 
-pub(super) fn dot_cfg_for(cfg: &EvalConfig, kw: KeywordFlags, is_crit: bool) -> EvalConfig {
+pub(in crate::calc) fn dot_cfg_for(
+    cfg: &EvalConfig,
+    kw: KeywordFlags,
+    is_crit: bool,
+) -> EvalConfig {
     let melee_hit = if cfg.flags.contains(ModFlags::MELEE) {
         ModFlags::MELEE_HIT
     } else {
@@ -163,7 +169,7 @@ fn calc_bleed(
     cfg: &EvalConfig,
     chances: Chances,
     state: &HitState<'_>,
-    out: &mut Poe1CalcOutput,
+    AilmentOutput { out, breakdown }: AilmentOutput<'_>,
 ) -> f64 {
     if (chances.bleed_hit + chances.bleed_crit) <= 0.0
         || db.flag(&["DealNoPhysical", "DealNoDamage"], cfg)
@@ -231,8 +237,14 @@ fn calc_bleed(
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
     out.set("BleedStacks", bleed_stacks);
     out.set("BleedEffMult", eff_mult);
-    let dps = (base_dps * effect_mod * rate_mod * bleed_stacks.min(max_stacks) * eff_mult)
-        .min(DOT_DPS_CAP);
+    let applied_stacks = bleed_stacks.min(max_stacks);
+    if let Some(b) = breakdown {
+        b.add_ailment_dps_components(
+            (base_dps, effect_mod, rate_mod, eff_mult, applied_stacks),
+            DOT_DPS_CAP,
+        );
+    }
+    let dps = (base_dps * effect_mod * rate_mod * applied_stacks * eff_mult).min(DOT_DPS_CAP);
     out.set("BleedDPS", dps);
     out.set("BleedDamage", dps * duration);
     dps
@@ -309,7 +321,7 @@ fn calc_poison(
     chances: Chances,
     state: &HitState<'_>,
     emit_parts: bool,
-    out: &mut Poe1CalcOutput,
+    AilmentOutput { out, breakdown }: AilmentOutput<'_>,
 ) -> f64 {
     if (chances.poison_hit + chances.poison_crit + chances.chaos_poison) <= 0.0
         || db.flag(&["DealNoChaos", "DealNoDamage"], cfg)
@@ -394,6 +406,9 @@ fn calc_poison(
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Chaos");
     out.set("PoisonEffMult", eff_mult);
+    if let Some(b) = breakdown {
+        b.add_ailment_dps_components((base_dps, effect_mod, rate_mod, eff_mult, 1.0), DOT_DPS_CAP);
+    }
     let single_dps = (base_dps * effect_mod * rate_mod * eff_mult).min(DOT_DPS_CAP);
     let total_dps = (single_dps * stacks).min(DOT_DPS_CAP);
     out.set("PoisonDPS", single_dps);
@@ -432,6 +447,7 @@ pub(super) fn calculate(
     cfg: &EvalConfig,
     emit_poison_parts: bool,
     out: &mut Poe1CalcOutput,
+    breakdown: Option<&mut StatBreakdown>,
 ) -> AilmentSummary {
     let total_dps = out.stat("TotalDPS");
     let hit_chance = out.stat("HitChance");
@@ -453,9 +469,27 @@ pub(super) fn calculate(
     };
 
     let chances = read_chances(env, skill, db, cfg, crit_chance, out);
-    let bleed_dps = calc_bleed(env, db, cfg, chances, &state, out);
-    let total_poison_dps = calc_poison(env, db, cfg, chances, &state, emit_poison_parts, out);
-    let ignite_dps = calc_ignite(env, skill.is_attack(), db, cfg, chances, &state, out);
+    let mut output = AilmentOutput { out, breakdown };
+    let bleed_dps = calc_bleed(env, db, cfg, chances, &state, output.for_stat("BleedDPS"));
+    let total_poison_dps = calc_poison(
+        env,
+        db,
+        cfg,
+        chances,
+        &state,
+        emit_poison_parts,
+        output.for_stat("PoisonDPS"),
+    );
+    let ignite_dps = calc_ignite(
+        env,
+        skill.is_attack(),
+        db,
+        cfg,
+        chances,
+        &state,
+        output.for_stat("IgniteDPS"),
+    );
+    let out = output.out;
     let impale_dps = calc_impale(
         env,
         db,

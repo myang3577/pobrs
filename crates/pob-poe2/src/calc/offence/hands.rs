@@ -3,7 +3,7 @@
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
-use super::accuracy::{HitChanceResult, attack_hit_chance, enemy_block_chance};
+use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
 use super::burst;
 use super::extra::{
     ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
@@ -27,6 +27,8 @@ pub(super) struct HandResult {
     pub acc_hit_chance: f64,
     pub hit_chance: f64,
     pub uncapped_acc_hit: Option<f64>,
+    pub accuracy: Option<AttackAccuracy>,
+    pub enemy_block: f64,
     pub speed: f64,
     pub cast_rate: f64,
     pub hit_time: f64,
@@ -279,6 +281,8 @@ pub(super) fn eval_hand_pass(
             acc_hit: 100.0,
             hit_chance: 100.0 * (1.0 - enemy_block / 100.0),
             uncapped_acc_hit: None,
+            accuracy: None,
+            enemy_block,
         }
     };
     let hand_db = crit_store(ctx.db, hit_res.uncapped_acc_hit);
@@ -320,6 +324,8 @@ pub(super) fn eval_hand_pass(
         acc_hit_chance,
         hit_chance,
         uncapped_acc_hit: hit_res.uncapped_acc_hit,
+        accuracy: hit_res.accuracy,
+        enemy_block: hit_res.enemy_block,
         speed: spd,
         cast_rate: spd,
         hit_time: time,

@@ -1,39 +1,59 @@
 //! Modifier queries used by a main skill hit pass.
 
+use pob_core::BreakdownUnit::{Multiplier, Number, Percent};
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType};
 
 use super::super::conversion::{self, ConversionTable};
 use super::super::damage::{self, DamageCalc, TYPE_FLAGS};
 use super::super::skill::MainSkill;
+use super::hit_pass::HitAccuracy;
 use crate::calc::breakdown::item_source;
+use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
 
 #[derive(Clone, Copy)]
-pub(in crate::calc::offence) enum SkillStage {
+pub(in crate::calc::offence) enum SkillStage<'a> {
     Speed,
-    Accuracy,
+    Accuracy(&'a HitAccuracy),
+    AverageHit(&'a Poe1CalcOutput),
     Critical,
     Damage,
 }
 
 pub(in crate::calc::offence) fn capture_skill(
     b: &mut StatBreakdown,
-    stage: SkillStage,
+    stage: SkillStage<'_>,
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &ModDB<'_>,
     cfg: &EvalConfig,
 ) {
     let key = b.stat_key.as_str();
-    let hit_damage = matches!(key, "AverageDamage" | "TotalDPS");
+    let hit_damage = matches!(key, "AverageDamage" | "AverageHit" | "TotalDPS");
     match stage {
         SkillStage::Speed if key == "Speed" || key == "TotalDPS" => speed(b, env, skill, db, cfg),
-        SkillStage::Accuracy if key == "Accuracy" && !skill.is_off_hand() => {
+        SkillStage::Accuracy(_) if key == "Accuracy" && !skill.is_off_hand() => {
             b.add_scaled(db, &["Accuracy"], cfg);
         }
-        SkillStage::Accuracy if hit_damage && skill.is_attack() => {
+        SkillStage::Accuracy(inputs) if matches!(key, "AccuracyHitChance" | "HitChance") => {
+            capture_accuracy(b, skill, db, cfg, inputs);
+        }
+        SkillStage::AverageHit(out) if key == "AverageHit" && !skill.is_off_hand() => {
+            let total = |suffix| {
+                DAMAGE_TYPES
+                    .iter()
+                    .map(|kind| out.stat(&format!("{kind}{suffix}")))
+                    .sum()
+            };
+            b.add_components(&[
+                ("Non-critical hit", total("HitAverage"), Number),
+                ("Critical hit", total("CritAverage"), Number),
+                ("Critical strike chance", out.stat("CritChance"), Percent),
+            ]);
+        }
+        SkillStage::Accuracy(_) if hit_damage && skill.is_attack() => {
             let names = &["Accuracy", "AccuracyVsEnemy"];
             b.add_entries(db, ModType::Base, names, cfg);
             b.add_scaling_entries(db, names, cfg);
@@ -45,6 +65,43 @@ pub(in crate::calc::offence) fn capture_skill(
             hit(b, env, skill, db, cfg);
         }
         _ => {}
+    }
+}
+
+fn capture_accuracy(
+    b: &mut StatBreakdown,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    inputs: &HitAccuracy,
+) {
+    let hand = |label: &str| {
+        if skill.is_off_hand() {
+            format!("Off hand: {label}")
+        } else {
+            label.to_owned()
+        }
+    };
+    if let Some(evasion) = inputs.evasion {
+        let names = &["Accuracy", "AccuracyVsEnemy"];
+        for kind in [ModType::Base, ModType::Inc, ModType::More] {
+            b.add_entries(db, kind, names, cfg);
+        }
+        b.add_scaling_entries(db, &["HitChance"], cfg);
+        b.add_components(&[
+            (&hand("Accuracy against enemy"), inputs.versus, Number),
+            (&hand("Enemy evasion"), evasion, Number),
+            (&hand("Hit chance multiplier"), inputs.hit_mod, Multiplier),
+        ]);
+    }
+    b.add_components(&[(
+        &hand("Accuracy hit chance"),
+        inputs.accuracy_chance,
+        Percent,
+    )]);
+    if b.stat_key == "HitChance" {
+        b.add_entries(db, ModType::Base, &["reduceEnemyBlock"], cfg);
+        b.add_components(&[(&hand("Enemy block chance"), inputs.enemy_block, Percent)]);
     }
 }
 

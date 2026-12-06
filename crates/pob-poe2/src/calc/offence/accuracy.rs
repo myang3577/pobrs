@@ -10,6 +10,15 @@ pub(super) struct HitChanceResult {
     pub acc_hit: f64,
     pub hit_chance: f64,
     pub uncapped_acc_hit: Option<f64>,
+    pub accuracy: Option<AttackAccuracy>,
+    pub enemy_block: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AttackAccuracy {
+    pub rating: f64,
+    pub enemy_evasion: f64,
+    pub hit_mod: f64,
 }
 
 fn raw_hit_chance(acc: f64, evasion: f64, capped: bool) -> f64 {
@@ -102,5 +111,11 @@ pub(super) fn attack_hit_chance(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) 
         acc_hit,
         hit_chance: acc_hit * (1.0 - enemy_block / 100.0),
         uncapped_acc_hit,
+        accuracy: (!cannot_be_evaded).then_some(AttackAccuracy {
+            rating: acc_vs,
+            enemy_evasion,
+            hit_mod,
+        }),
+        enemy_block,
     }
 }

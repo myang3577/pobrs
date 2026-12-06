@@ -1,5 +1,7 @@
 //! Block chances and block effect (`CalcDefence.lua`).
 
+use pob_core::breakdown::StatBreakdown;
+
 use pob_core::mod_db::{ModStore, ModType, ModValue};
 
 use super::{BLOCK_CHANCE_CAP, cfg, modifier, round};
@@ -118,7 +120,7 @@ fn record_effective(env: &Env, chances: &BlockChances, out: &mut CalcOutput) {
     }
 }
 
-pub(super) fn block(env: &Env, out: &mut CalcOutput) {
+pub(super) fn block(env: &Env, out: &mut CalcOutput, breakdown: Option<&mut StatBreakdown>) {
     let c = cfg();
     let cap = env.misc("BlockChanceCap", BLOCK_CHANCE_CAP);
     // The cap also limits an override.
@@ -144,7 +146,15 @@ pub(super) fn block(env: &Env, out: &mut CalcOutput) {
         block = 0.0;
         proj_block = 0.0;
     }
-    if env.db.flag(&["CannotBlockSpells"], &c) || cannot_be_blocked {
+    let spell_disabled = env.db.flag(&["CannotBlockSpells"], &c) || cannot_be_blocked;
+    if let Some(b) = breakdown {
+        crate::calc::breakdown::defence::capture_spell_block(
+            b,
+            env,
+            (attack.0, spell_max, spell_disabled),
+        );
+    }
+    if spell_disabled {
         spell_block = 0.0;
         spell_proj_block = 0.0;
     }

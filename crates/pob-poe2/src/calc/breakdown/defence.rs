@@ -1,11 +1,13 @@
 //! Numeric modifier contributors to player defences.
 
+use pob_core::BreakdownUnit::{Number, Percent};
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use crate::calc::conversion::{self, Resource};
 use crate::calc::items;
+use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
 pub(in crate::calc) fn capture_pool(b: &mut StatBreakdown, env: &Env, key: &str, cfg: &EvalConfig) {
@@ -121,9 +123,6 @@ pub(in crate::calc) fn capture_rating(
 }
 
 pub(in crate::calc) fn capture_block(b: &mut StatBreakdown, env: &Env, doc: &BuildDocument) {
-    if b.stat_key != "BlockChance" {
-        return;
-    }
     let cfg = EvalConfig::default();
     let db = &env.db;
     b.add_scaled(db, &["BlockChance"], &cfg);
@@ -148,10 +147,141 @@ pub(in crate::calc) fn capture_block(b: &mut StatBreakdown, env: &Env, doc: &Bui
 }
 
 pub(in crate::calc) fn capture_movement(b: &mut StatBreakdown, env: &Env) {
-    if b.stat_key == "MovementSpeedMod" {
+    if matches!(
+        b.stat_key.as_str(),
+        "MovementSpeedMod" | "EffectiveMovementSpeedMod"
+    ) {
         let cfg = EvalConfig::default();
         b.add_base("MovementSpeed", 1.0, "Base");
         b.add_scaled(&env.db, &["MovementSpeed"], &cfg);
         b.add_query(&env.db, ModType::Override, &["MovementSpeed"], &cfg);
+        if b.stat_key == "EffectiveMovementSpeedMod" {
+            b.add_entries(
+                &env.db,
+                ModType::Inc,
+                &["ActionSpeed", "TemporalChainsActionSpeed"],
+                &cfg,
+            );
+            b.add_entries(
+                &env.db,
+                ModType::Max,
+                &["MinimumActionSpeed", "MaximumActionSpeedReduction"],
+                &cfg,
+            );
+        }
+    }
+}
+
+pub(in crate::calc) fn capture_spell_block(
+    b: &mut StatBreakdown,
+    env: &Env,
+    (attack, cap, disabled): (f64, f64, bool),
+) {
+    let cfg = EvalConfig::default();
+    let db = &env.db;
+    if disabled {
+        b.add_components(&[("Spell block disabled", 0.0, Percent)]);
+        return;
+    }
+    if db.flag(&["MaxSpellBlockIfNotBlockedRecently"], &cfg) {
+        b.add_components(&[("Spell block set to its cap", cap, Percent)]);
+    } else if db.flag(&["SpellBlockChanceIsBlockChance"], &cfg) {
+        b.add_components(&[("Inherited attack block chance", attack, Percent)]);
+    } else {
+        b.add_query(db, ModType::Base, &["SpellBlockChance"], &cfg);
+        b.add_scale(db, &["BlockChance"], &cfg, true);
+        b.add_components(&[
+            ("Base spell block chance", b.base_total, Percent),
+            ("Increased block chance", b.inc_total, Percent),
+            (
+                "More block chance factor",
+                b.more_mult,
+                pob_core::BreakdownUnit::Multiplier,
+            ),
+        ]);
+    }
+    let caps = if db.flag(&["SpellBlockChanceMaxIsBlockChanceMax"], &cfg) {
+        ["BaseBlockChanceMax", "BlockChanceMax"]
+    } else {
+        ["BaseSpellBlockChanceMax", "SpellBlockChanceMax"]
+    };
+    b.add_entries(db, ModType::Base, &caps, &cfg);
+    b.add_entries(db, ModType::Override, &["BlockChanceMax"], &cfg);
+    b.add_components(&[("Spell block cap", cap, Percent)]);
+}
+
+pub(in crate::calc) fn capture_suppression(b: &mut StatBreakdown, env: &Env, cap: f64) {
+    let cfg = EvalConfig::default();
+    let names = &["SpellSuppressionChance"];
+    b.add_query(&env.db, ModType::Base, names, &cfg);
+    b.add_query(&env.db, ModType::Override, names, &cfg);
+    b.add_components(&[
+        (
+            "Uncapped chance",
+            b.override_value.unwrap_or(b.base_total),
+            Percent,
+        ),
+        ("Suppression cap", cap, Percent),
+    ]);
+}
+
+pub(in crate::calc) fn capture_physical_reduction(
+    b: &mut StatBreakdown,
+    env: &Env,
+    (armour, incoming, armour_dr, flat, overwhelm, cap): (f64, f64, f64, f64, f64, f64),
+) {
+    let cfg = EvalConfig::default();
+    b.add_query(&env.db, ModType::Base, &["PhysicalDamageReduction"], &cfg);
+    b.add_entries(
+        &env.db,
+        ModType::Base,
+        &["ArmourAppliesToPhysicalDamageTaken"],
+        &cfg,
+    );
+    b.add_entries(
+        &env.db,
+        ModType::Max,
+        &["PhysicalDamageReductionMax", "DamageReductionMax"],
+        &cfg,
+    );
+    b.add_components(&[
+        ("Armour applied", armour, Number),
+        ("Incoming physical hit", incoming, Number),
+        ("Armour reduction", armour_dr, Percent),
+        ("Additional reduction", flat, Percent),
+        ("Enemy overwhelm", overwhelm, Percent),
+        ("Damage reduction cap", cap, Percent),
+    ]);
+    if env
+        .db
+        .flag(&["SelfIgnoreBasePhysicalDamageReduction"], &cfg)
+    {
+        b.add_components(&[("Physical reduction disabled", 0.0, Percent)]);
+    }
+}
+
+pub(in crate::calc) fn capture_evasion(
+    b: &mut StatBreakdown,
+    env: &Env,
+    inputs: (f64, f64, f64, f64, f64, f64),
+    unlucky: bool,
+) {
+    let cfg = EvalConfig::default();
+    b.add_entries(&env.db, ModType::Base, &["EvadeChance"], &cfg);
+    b.add_entries(&env.db, ModType::Max, &["EvadeChanceMax"], &cfg);
+    b.add_scaling_entries(&env.db, &["MeleeEvasion"], &cfg);
+    b.add_scaling_entries(&env.db, &["EvadeChance", "MeleeEvadeChance"], &cfg);
+    b.add_scaling_entries(&env.enemy_db, &["HitChance"], &cfg);
+    b.add_evasion_components(inputs);
+    if unlucky {
+        b.add_components(&[("Unlucky evasion rolls", 2.0, Number)]);
+    }
+}
+
+pub(in crate::calc) fn capture_output(b: &mut StatBreakdown, out: &CalcOutput) {
+    match b.stat_key.as_str() {
+        "EffectiveMovementSpeedMod" => b.add_movement_components(|key| out.number(key)),
+        "TotalEHP" => b.add_ehp_components(|key| out.number(key)),
+        _ => {}
     }
 }

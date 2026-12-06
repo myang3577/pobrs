@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::FullDpsSkillRow;
+
 use serde::{Deserialize, Serialize};
 
 /// Spirit reserved by one skill group in the active skill set.
@@ -31,6 +33,8 @@ pub struct CalcOutput {
     pub strings: BTreeMap<String, String>,
     /// Spirit reservation by active-set skill group, in group order.
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
+    /// Contributions from skills included in Full DPS.
+    pub full_dps_skills: Vec<FullDpsSkillRow>,
 }
 
 impl CalcOutput {
