@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { ConfigValue, ConfigView } from "../../backend/types";
+import { useRef, useState } from "react";
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import type { JSX } from "react";
 
@@ -13,8 +14,26 @@ interface ConfigValueEditorProps {
   readonly onChange: (name: string, value: ConfigValue) => Promise<boolean>;
 }
 
-/** The editor of one config value. Text values are read-only. */
+/** The editor of one general config value: checkbox, number input, or editable text input. */
 function ConfigValueEditor({ input, onChange }: ConfigValueEditorProps): JSX.Element {
+  const [textDraft, setTextDraft] = useState(input.value);
+  const pendingTextRef = useRef<string | undefined>(undefined);
+
+  async function commitText(): Promise<void> {
+    if (textDraft === input.value || pendingTextRef.current === textDraft) {
+      return;
+    }
+    const submitted = textDraft;
+    pendingTextRef.current = submitted;
+    const saved = await onChange(input.name, { type: "text", value: submitted });
+    if (pendingTextRef.current === submitted) {
+      pendingTextRef.current = undefined;
+    }
+    if (!saved) {
+      setTextDraft(input.value);
+    }
+  }
+
   if (input.kind === "bool") {
     return (
       <input
@@ -37,7 +56,24 @@ function ConfigValueEditor({ input, onChange }: ConfigValueEditorProps): JSX.Ele
       />
     );
   }
-  return <span>{input.value}</span>;
+  return (
+    <input
+      type="text"
+      aria-label={input.name}
+      value={textDraft}
+      onBlur={() => {
+        void commitText();
+      }}
+      onChange={(event) => {
+        setTextDraft(event.target.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          void commitText();
+        }
+      }}
+    />
+  );
 }
 
 export { ConfigValueEditor };

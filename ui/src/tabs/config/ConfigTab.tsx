@@ -6,12 +6,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import {
-  BOSS_INPUT,
-  CUSTOM_MODS_INPUT,
-  DEDICATED_INPUTS,
-  ENEMY_LEVEL_INPUT,
-} from "./config-controls";
+import { BOSS_INPUT, ENEMY_LEVEL_INPUT, dedicatedInputsFor } from "./config-options";
 import type { BuildView, ConfigView } from "../../backend/types";
 import type { BuildEdits } from "../../state/use-build-edits";
 import { CharacterChoices } from "./CharacterChoices";
@@ -31,12 +26,14 @@ function valueOf(config: readonly ConfigView[], name: string): string | undefine
   return config.find((input) => input.name === name)?.value;
 }
 
-/** Enemy preset, combat toggles, custom modifiers, and the other config inputs of the build. */
+/** Enemy preset, combat options, quests, custom modifier blocks, and remaining config inputs. */
 function ConfigTab({ build, edits }: ConfigTabProps): JSX.Element {
+  const game = build?.game ?? "poe1";
   const config = build?.config ?? [];
-  const rows = config.filter((input) => !DEDICATED_INPUTS.has(input.name));
+  const dedicated = dedicatedInputsFor(game);
+  const rows = config.filter((input) => !dedicated.has(input.name));
   const disabled = build === undefined;
-  const customMods = valueOf(config, CUSTOM_MODS_INPUT) ?? "";
+  const customModBlocks = build?.custom_mod_blocks ?? [];
   return (
     <section aria-label="Config" className="tab-panel">
       <SetSelector
@@ -55,18 +52,23 @@ function ConfigTab({ build, edits }: ConfigTabProps): JSX.Element {
         level={valueOf(config, ENEMY_LEVEL_INPUT)}
         disabled={disabled}
         onChange={edits.handleSetConfig}
+        onRemove={edits.handleRemoveConfig}
       />
       {build?.game === "poe1" && (
         <CharacterChoices build={build} onChange={edits.handleSetCharacterChoices} />
       )}
-      <CombatToggles config={config} disabled={disabled} onChange={edits.handleSetConfig} />
-      <CustomModifiers
-        key={customMods}
-        saved={customMods}
+      <CombatToggles
+        game={game}
+        config={config}
         disabled={disabled}
-        onApply={async (text) =>
-          edits.handleSetConfig(CUSTOM_MODS_INPUT, { type: "text", value: text })
-        }
+        onChange={edits.handleSetConfig}
+        onRemove={edits.handleRemoveConfig}
+      />
+      <CustomModifiers
+        key={JSON.stringify(customModBlocks)}
+        saved={customModBlocks}
+        disabled={disabled}
+        onApply={edits.handleSetCustomModBlocks}
       />
       <h3>Other config options</h3>
       {rows.length === 0 && <p className="muted">No other config options set.</p>}
@@ -76,7 +78,23 @@ function ConfigTab({ build, edits }: ConfigTabProps): JSX.Element {
             <tr key={input.name}>
               <th scope="row">{input.name}</th>
               <td>
-                <ConfigValueEditor input={input} onChange={edits.handleSetConfig} />
+                <ConfigValueEditor
+                  key={`${input.name}:${input.value}`}
+                  input={input}
+                  onChange={edits.handleSetConfig}
+                />
+              </td>
+              <td>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={`Remove ${input.name}`}
+                  onClick={() => {
+                    void edits.handleRemoveConfig(input.name);
+                  }}
+                >
+                  Remove
+                </button>
               </td>
             </tr>
           ))}

@@ -49,6 +49,7 @@ function renderPreset(boss: string | undefined): HTMLSelectElement {
       level="84"
       disabled={false}
       onChange={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
+      onRemove={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
     />,
   );
   return screen.getByLabelText<HTMLSelectElement>("Enemy boss tier");

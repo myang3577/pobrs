@@ -6,9 +6,9 @@ use pob_core::Game;
 
 use pob_app::GemPick;
 
+use crate::ConfigValuePayload;
 use crate::build_view::ConfigKind;
 use crate::tests::{loaded_state, test_bundle_internal};
-use crate::{ConfigValuePayload, DesktopState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -164,9 +164,7 @@ fn desktop_set_config_input_sets_text_inputs() -> TestResult {
     let text = |value: &str| ConfigValuePayload::Text {
         value: value.to_owned(),
     };
-    state.set_config_input("enemyIsBoss".to_owned(), text("Uber"))?;
-    let mods = "+100 to maximum Life\n50% increased Fire Damage";
-    let view = state.set_config_input("customMods".to_owned(), text(mods))?;
+    let view = state.set_config_input("enemyIsBoss".to_owned(), text("Uber"))?;
     let value_of = |name: &str| {
         view.config
             .iter()
@@ -177,81 +175,8 @@ fn desktop_set_config_input_sets_text_inputs() -> TestResult {
         value_of("enemyIsBoss"),
         Some((ConfigKind::Text, "Uber".to_owned()))
     );
-    assert_eq!(
-        value_of("customMods"),
-        Some((ConfigKind::Text, mods.to_owned()))
-    );
     assert_eq!(view.level, 30);
     assert!(state.set_config_input(String::new(), text("x")).is_err());
-    Ok(())
-}
-
-fn loaded_state_with_config(config_set: &str) -> Result<DesktopState, Box<dyn std::error::Error>> {
-    let state = loaded_state()?;
-    state.import_build(&format!(
-        r#"<PathOfBuilding><Build level="30" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
-<Config activeConfigSet="1"><ConfigSet id="1">{config_set}</ConfigSet></Config></PathOfBuilding>"#
-    ))?;
-    Ok(state)
-}
-
-#[test]
-fn custom_mods_edit_overrides_imported_custom_modifier_block() -> TestResult {
-    let state = loaded_state_with_config(
-        r#"<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>"#,
-    )?;
-    let exported = state.export_build()?;
-    assert!(exported.xml.contains("+10 to Strength"));
-    let mods = "+100 to maximum Life";
-    let view = state.set_config_input(
-        "customMods".to_owned(),
-        ConfigValuePayload::Text {
-            value: mods.to_owned(),
-        },
-    )?;
-    let shown = view.config.iter().find(|input| input.name == "customMods");
-    assert_eq!(shown.map(|input| input.value.as_str()), Some(mods));
-    let xml = state.export_build()?.xml;
-    assert!(xml.contains("+100 to maximum Life"));
-    assert!(!xml.contains("+10 to Strength"));
-    Ok(())
-}
-
-fn custom_mods_text(view: &crate::build_view::BuildView) -> Option<&str> {
-    view.config
-        .iter()
-        .find(|input| input.name == "customMods")
-        .map(|input| input.value.as_str())
-}
-
-#[test]
-fn build_view_config_exposes_imported_custom_modifier_blocks_before_any_edit() -> TestResult {
-    let state = loaded_state_with_config(
-        r#"<Input name="customMods" string="legacy"/>
-<CustomModifierBlock title="A" enabled="true">+10 to Strength</CustomModifierBlock>
-<CustomModifierBlock title="B" enabled="true">+5 to Dexterity</CustomModifierBlock>
-<CustomModifierBlock title="Off" enabled="false">+99 to Intelligence</CustomModifierBlock>"#,
-    )?;
-    let view = state.build_view()?.ok_or("missing view")?;
-    let shown = "+10 to Strength\n+5 to Dexterity";
-    assert_eq!(custom_mods_text(&view), Some(shown));
-    let count = view
-        .config
-        .iter()
-        .filter(|c| c.name == "customMods")
-        .count();
-    assert_eq!(count, 1, "the legacy input is replaced, not duplicated");
-
-    // Applying the shown text back keeps it. The disabled block stays in the export.
-    let text = ConfigValuePayload::Text {
-        value: shown.to_owned(),
-    };
-    let edited = state.set_config_input("customMods".to_owned(), text)?;
-    assert_eq!(custom_mods_text(&edited), Some(shown));
-    let xml = state.export_build()?.xml;
-    assert!(xml.contains("+10 to Strength") && xml.contains("+5 to Dexterity"));
-    assert!(xml.contains("+99 to Intelligence"));
     Ok(())
 }
 

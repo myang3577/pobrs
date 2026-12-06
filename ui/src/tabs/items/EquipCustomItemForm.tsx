@@ -20,6 +20,7 @@ import { useItemDiffPreview } from "./pool/use-item-diff-preview";
 import { useState } from "react";
 
 interface EquipCustomItemFormProps {
+  readonly buildRevision: number;
   readonly game: Game;
   readonly loaded: boolean;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
@@ -27,7 +28,7 @@ interface EquipCustomItemFormProps {
   readonly canEdit: boolean;
   readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
   readonly onEquipped: (slot: string) => void;
-  readonly onPreviewEquip?: PreviewEquipFn | undefined;
+  readonly onPreviewEquip: PreviewEquipFn | undefined;
 }
 
 function resolveSlot(slots: readonly string[], current: string): string {
@@ -106,6 +107,7 @@ function useEquipFormState(
 
 /** Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. */
 function EquipCustomItemForm({
+  buildRevision,
   game,
   loaded,
   listBaseItems,
@@ -119,7 +121,11 @@ function EquipCustomItemForm({
   const [creating, setCreating] = useState(false);
   const bases = useGameList(listBaseItems, game, { enabled: creating, loaded });
   const activePreview = previewWhenEditable(canEdit, onPreviewEquip);
-  const formDiff = useItemDiffPreview(activePreview, form.effectiveSlot, form.rawText);
+  const formDiff = useItemDiffPreview(activePreview, {
+    rawText: form.rawText,
+    revision: buildRevision,
+    slot: form.effectiveSlot,
+  });
 
   return (
     <form
@@ -157,11 +163,11 @@ function EquipCustomItemForm({
       </button>
       {creating && <BaseItemPicker bases={bases} onPick={form.handlePick} />}
       <UniqueBrowser
+        buildRevision={buildRevision}
         game={game}
         loaded={loaded}
         listUniques={listUniques}
         disabled={!canEdit}
-        fallbackSlot={form.effectiveSlot}
         onPreviewEquip={activePreview}
         onPick={form.handlePick}
       />

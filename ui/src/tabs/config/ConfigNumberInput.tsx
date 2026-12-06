@@ -10,14 +10,14 @@ import { useRef, useState } from "react";
 interface ConfigNumberInputProps {
   readonly name: string;
   readonly value: string;
-  readonly className?: string;
-  readonly min?: number;
-  readonly max?: number;
-  readonly integer?: boolean;
-  readonly placeholder?: string;
+  readonly className?: string | undefined;
+  readonly min?: number | undefined;
+  readonly max?: number | undefined;
+  readonly integer?: boolean | undefined;
+  readonly placeholder?: string | undefined;
   readonly onCommit: (value: number) => Promise<boolean>;
   /** When set, committing a blank field calls `onClear` instead of reverting to `value`. */
-  readonly onClear?: () => Promise<boolean>;
+  readonly onClear?: (() => Promise<boolean>) | undefined;
 }
 
 function clampBound(value: number, min: number | undefined, max: number | undefined): number {

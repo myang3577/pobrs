@@ -19,6 +19,9 @@ Cobalt Jewel
     <ItemSet id="1">
       <Slot name="Ring 1" itemId="1" active="true"/>
     </ItemSet>
+    <ItemSet id="2">
+      <Slot name="Ring 2" itemId="1" active="true"/>
+    </ItemSet>
   </Items>
 </PathOfBuilding>"#;
 
@@ -34,19 +37,26 @@ fn build_view_exposes_equipped_and_unequipped_items_in_all_items() -> TestResult
     let ring = &view.all_items[0];
     assert_eq!(ring.id, 1);
     assert_eq!(ring.equipped_slot.as_deref(), Some("Ring 1"));
+    assert_eq!(ring.used_in_sets, vec![1, 2]);
     assert!(!ring.is_jewel);
 
     let jewel = &view.all_items[1];
     assert_eq!(jewel.id, 2);
     assert_eq!(jewel.equipped_slot, None);
+    assert_eq!(jewel.used_in_sets, [] as [u32; 0]);
     assert!(jewel.is_jewel);
 
     let json = serde_json::to_value(&view)?;
     assert_eq!(json["all_items"][0]["equipped_slot"], "Ring 1");
     assert_eq!(
+        json["all_items"][0]["used_in_sets"],
+        serde_json::json!([1, 2])
+    );
+    assert_eq!(
         json["all_items"][1]["equipped_slot"],
         serde_json::Value::Null
     );
+    assert_eq!(json["all_items"][1]["used_in_sets"], serde_json::json!([]));
     assert_eq!(json["all_items"][1]["is_jewel"], true);
     Ok(())
 }
@@ -120,5 +130,36 @@ fn desktop_item_pool_crud_supports_jewels_and_undo_redo() -> TestResult {
             .is_err()
     );
     assert!(state.delete_item(999).is_err());
+    Ok(())
+}
+
+#[test]
+fn desktop_preview_update_item_text_preserves_inactive_flask() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(
+        r#"<PathOfBuilding>
+  <Build level="55" className="Marauder" mainSocketGroup="1"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">Rarity: MAGIC
+Jade Flask
++1500 to Evasion Rating</Item>
+    <ItemSet id="1">
+      <Slot name="Flask 2" itemId="1" active="false"/>
+    </ItemSet>
+  </Items>
+</PathOfBuilding>"#,
+    )?;
+    let preview = state.preview_update_item_text(
+        "Flask 2",
+        "Rarity: MAGIC\nJade Flask\n+1500 to Evasion Rating\n+40% to Cold Resistance",
+    )?;
+    assert_eq!(preview.slot, "Flask 2");
+    assert_eq!(preview.deltas, [] as [pob_app::StatDelta; 0]);
+    assert!(
+        state
+            .preview_update_item_text("Belt", "Rarity: NORMAL\nLeather Belt")
+            .is_err()
+    );
     Ok(())
 }

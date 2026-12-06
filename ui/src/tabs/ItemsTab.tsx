@@ -20,6 +20,7 @@ import { useState } from "react";
 
 interface ItemsTabProps {
   readonly build: BuildView | undefined;
+  readonly buildRevision: number;
   readonly game: Game;
   /** Whether the game data of `game` is loaded. */
   readonly loaded: boolean;
@@ -31,6 +32,7 @@ interface ItemsTabProps {
 /** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
 function ItemsTab({
   build,
+  buildRevision,
   game,
   loaded,
   edits,
@@ -64,6 +66,7 @@ function ItemsTab({
         )}
       </div>
       <EquipCustomItemForm
+        buildRevision={buildRevision}
         game={activeGame}
         loaded={loaded}
         listBaseItems={listBaseItems}
@@ -95,9 +98,10 @@ function ItemsTab({
         {selected !== undefined && (
           <ItemEditor
             key={`${selected.slot}:${selected.raw}`}
+            buildRevision={buildRevision}
             item={selected}
             onSave={edits.handleUpdateItemText}
-            onPreview={edits.handlePreviewEquipItem}
+            onPreview={edits.handlePreviewUpdateItemText}
           />
         )}
       </div>

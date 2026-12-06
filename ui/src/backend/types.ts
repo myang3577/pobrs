@@ -129,6 +129,8 @@ interface BuildItemView {
   readonly raw: string;
   /** Equipped slot name in the active item set, or `null` when unequipped. */
   readonly equipped_slot: string | null;
+  /** IDs of all item sets that reference this item in any slot. */
+  readonly used_in_sets: readonly number[];
   /** Whether the item is a jewel that can be socketed into a passive tree socket. */
   readonly is_jewel: boolean;
 }
@@ -139,6 +141,13 @@ interface ConfigView {
   readonly name: string;
   readonly kind: ConfigKind;
   readonly value: string;
+}
+
+/** A custom modifier block of the active config set. */
+interface CustomModBlockView {
+  readonly title: string;
+  readonly enabled: boolean;
+  readonly text: string;
 }
 
 /** A config value sent to `set_config_input`. */
@@ -209,6 +218,7 @@ interface BuildView {
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
   readonly config: readonly ConfigView[];
+  readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
@@ -417,6 +427,8 @@ interface IpcClient {
   unequipSlot: (slot: string) => Promise<BuildView>;
   /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
   previewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
+  /** Non-mutating headline stat diff preview for updating the equipped item in `slot` in place. */
+  previewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   /** Adds an unequipped item or tree jewel to the build item pool. */
   addItem: (rawText: string) => Promise<BuildView>;
   /** Updates the raw text of any build item by ID in place. */
@@ -438,6 +450,8 @@ interface IpcClient {
   toggleGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   toggleFlask: (slot: string) => Promise<BuildView>;
   setConfigInput: (name: string, value: ConfigValue) => Promise<BuildView>;
+  removeConfigInput: (name: string) => Promise<BuildView>;
+  setCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<BuildView>;
   updateNotes: (notes: string) => Promise<BuildView>;
   exportBuild: () => Promise<ExportedBuild>;
   /** Restores the build from before the last edit. */
@@ -466,6 +480,7 @@ export type {
   ConfigKind,
   ConfigValue,
   ConfigView,
+  CustomModBlockView,
   DuplicateSetInput,
   GemColor,
   GemOption,

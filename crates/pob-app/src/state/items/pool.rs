@@ -1,8 +1,10 @@
 //! Non-mutating item equip preview and unequipped item/jewel pool CRUD.
 
+use pob_core::build_xml::BuildDocument;
+
 use super::{
-    apply_item_text_update, equip_item_in_doc, new_raw_item, next_item_id, validate_item_text,
-    validate_slot_and_text,
+    apply_item_text_update, equip_item_in_doc, new_raw_item, next_item_id,
+    update_equipped_item_in_doc, validate_item_text, validate_slot_and_text,
 };
 use crate::evaluate::diff_stat_deltas;
 use crate::state::AppState;
@@ -11,6 +13,27 @@ use crate::state::jewels::is_jewel_text;
 use crate::{AppError, ItemDiffPreview, evaluate_build};
 
 impl AppState {
+    fn preview_item_change(
+        &self,
+        slot: &str,
+        raw_text: &str,
+        apply: impl FnOnce(&mut BuildDocument, &str, &str) -> Result<(), AppError>,
+    ) -> Result<ItemDiffPreview, AppError> {
+        let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
+        let doc = self.active_build_ref()?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        let before = evaluate_build(doc, bundle)?;
+        let mut preview_doc = doc.clone();
+        apply(&mut preview_doc, trimmed_slot, trimmed_text)?;
+        let after = evaluate_build(&preview_doc, bundle)?;
+        Ok(ItemDiffPreview {
+            slot: trimmed_slot.to_owned(),
+            deltas: diff_stat_deltas(&before, &after),
+        })
+    }
+
     /// Computes non-mutating headline stat deltas for equipping `raw_text` into `slot`.
     ///
     /// Does not modify the active build document or record an undo step.
@@ -24,19 +47,26 @@ impl AppState {
         slot: &str,
         raw_text: &str,
     ) -> Result<ItemDiffPreview, AppError> {
-        let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let before = evaluate_build(doc, bundle)?;
-        let mut preview_doc = doc.clone();
-        equip_item_in_doc(&mut preview_doc, trimmed_slot, trimmed_text);
-        let after = evaluate_build(&preview_doc, bundle)?;
-        Ok(ItemDiffPreview {
-            slot: trimmed_slot.to_owned(),
-            deltas: diff_stat_deltas(&before, &after),
+        self.preview_item_change(slot, raw_text, |doc, trimmed_slot, trimmed_text| {
+            equip_item_in_doc(doc, trimmed_slot, trimmed_text);
+            Ok(())
         })
+    }
+
+    /// Computes non-mutating stat deltas for updating the equipped item in `slot` in place.
+    ///
+    /// Matches [`Self::update_item_text`]: keeps `mod_ranges`, `variant*`, and `slot.active`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, game data is not loaded, `slot` or `raw_text`
+    /// is empty, no item is equipped in `slot`, or evaluation fails.
+    pub fn preview_update_item_text(
+        &self,
+        slot: &str,
+        raw_text: &str,
+    ) -> Result<ItemDiffPreview, AppError> {
+        self.preview_item_change(slot, raw_text, update_equipped_item_in_doc)
     }
 
     /// Adds an unequipped item (for example a tree jewel or stash item) to the build's item pool.

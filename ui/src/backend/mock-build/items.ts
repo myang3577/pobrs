@@ -52,7 +52,11 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
   const id = nextItemId(build.all_items);
   const unequippedPrev = build.all_items.map((item) => {
     if (item.equipped_slot === nextItem.slot) {
-      return { ...item, equipped_slot: null };
+      return {
+        ...item,
+        equipped_slot: null,
+        used_in_sets: item.used_in_sets.filter((setId) => setId !== build.active_item_set),
+      };
     }
     return item;
   });
@@ -64,6 +68,7 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
       is_jewel: isMockJewelText(nextItem.raw),
       raw: nextItem.raw,
       title: nextItem.title,
+      used_in_sets: [build.active_item_set],
     },
   ];
   return {
@@ -107,7 +112,11 @@ function unequipSlot(build: BuildView, slot: string): BuildView {
   }
   const all_items = build.all_items.map((item) => {
     if (item.equipped_slot === trimmedSlot) {
-      return { ...item, equipped_slot: null };
+      return {
+        ...item,
+        equipped_slot: null,
+        used_in_sets: item.used_in_sets.filter((setId) => setId !== build.active_item_set),
+      };
     }
     return item;
   });
@@ -169,20 +178,30 @@ function isSlotActiveForCalc(build: BuildView, slot: string, active: boolean): b
   return true;
 }
 
-/** Modifier lines of the active equipped items, active mastery effects, and `customMods`. */
+const MIDPOINT_DIVISOR = 2;
+const ZERO = 0;
+
+/** Modifier lines of equipped items, mastery effects, and custom modifier blocks. */
+function customModLines(build: BuildView): readonly string[] {
+  const blockTexts = build.custom_mod_blocks
+    .filter((block) => block.enabled && block.text !== "")
+    .map((block) => block.text);
+  if (blockTexts.length > ZERO) {
+    return blockTexts;
+  }
+  return [build.config.find((input) => input.name === "customMods")?.value ?? ""];
+}
+
 function modLines(build: BuildView, tree?: TreeGraphView): string[] {
-  const custom = build.config.find((input) => input.name === "customMods")?.value ?? "";
+  const custom = customModLines(build);
   const masteryLines = masteryModLines(build, tree);
   const activeItemRaw = build.items
     .filter((item) => isSlotActiveForCalc(build, item.slot, item.active))
     .map((item) => item.raw);
-  return [...activeItemRaw, ...socketedJewelTexts(build), custom, ...masteryLines].flatMap((text) =>
-    text.split("\n"),
+  return [...activeItemRaw, ...socketedJewelTexts(build), ...custom, ...masteryLines].flatMap(
+    (text) => text.split("\n"),
   );
 }
-
-const MIDPOINT_DIVISOR = 2;
-const ZERO = 0;
 
 function parseModAmount(line: string, pattern: RegExp): number {
   const groups = pattern.exec(line.trim())?.groups;

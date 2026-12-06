@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 async function mockIpcResponse(cmd: string, validBuild: BuildView): Promise<unknown> {
-  if (cmd === "preview_equip_item") {
+  if (cmd === "preview_equip_item" || cmd === "preview_update_item_text") {
     return { deltas: [], slot: "Belt" };
   }
   return validBuild;
@@ -29,10 +29,12 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
   it("validates all_items in BuildView payloads", () => {
     const base = demoBuild("poe1", true);
     const parsed = parseBuildView(base, "get_build_view");
-    expect(parsed.all_items.map((item) => [item.equipped_slot, item.is_jewel])).toStrictEqual([
-      ["Ring 1", false],
-      [null, true],
-      [null, true],
+    expect(
+      parsed.all_items.map((item) => [item.equipped_slot, item.is_jewel, item.used_in_sets]),
+    ).toStrictEqual([
+      ["Ring 1", false, [1]],
+      [null, true, []],
+      [null, true, []],
     ]);
 
     const badAllItems = {
@@ -65,12 +67,14 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     const client = createIpcClient();
 
     await client.previewEquipItem("Belt", "Rarity: NORMAL\nLeather Belt");
+    await client.previewUpdateItemText("Ring 1", "Rarity: RARE\nRing\nSteel Ring");
     await client.addItem("Rarity: RARE\nEye\nCobalt Jewel");
     await client.updateItemById(10, "Rarity: RARE\nEye\nCobalt Jewel\n+20 to Strength");
     await client.deleteItem(10);
 
     expect(invoke.mock.calls).toStrictEqual([
       ["preview_equip_item", { rawText: "Rarity: NORMAL\nLeather Belt", slot: "Belt" }],
+      ["preview_update_item_text", { rawText: "Rarity: RARE\nRing\nSteel Ring", slot: "Ring 1" }],
       ["add_item", { rawText: "Rarity: RARE\nEye\nCobalt Jewel" }],
       [
         "update_item_by_id",
@@ -98,5 +102,20 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
 
     const after = await client.getBuildView();
     expect([after, after?.can_undo]).toStrictEqual([before, false]);
+  });
+
+  it("preserves inactive flask state in mock previewUpdateItemText", async () => {
+    const client = createMockClient();
+    await client.loadGameData("poe1", "/data");
+    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>");
+    await client.equipCustomItem("Flask 1", "Rarity: MAGIC\nGranite Flask\n+1500 to Armour");
+    await client.toggleFlask("Flask 1");
+
+    const updatedFlask = "Rarity: MAGIC\nGranite Flask\n+1500 to Armour\n+40% to Fire Resistance";
+    const updatePreview = await client.previewUpdateItemText("Flask 1", updatedFlask);
+    expect(updatePreview.deltas).toStrictEqual([]);
+
+    const equipPreview = await client.previewEquipItem("Flask 1", updatedFlask);
+    expect(equipPreview.deltas.map((entry) => entry.stat)).toContain("Armour");
   });
 });

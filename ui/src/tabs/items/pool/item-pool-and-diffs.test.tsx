@@ -45,11 +45,21 @@ function slotOptionValues(): readonly string[] {
   return [...select.options].map((option) => option.value);
 }
 
+function equipViaForm(slot: string, rawText: string): void {
+  fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: slot } });
+  fireEvent.change(screen.getByLabelText("Custom item text"), { target: { value: rawText } });
+  fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+}
+
+async function openUniqueList(): Promise<HTMLElement> {
+  fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
+  return screen.findByRole("list", { name: "Unique items" });
+}
+
 describe("item diff previews, swap slots, and jewel/item pool", () => {
   it("shows stat-diff preview badges when hovering a unique in UniqueBrowser", async () => {
     await openItemsTab("PoE 1");
-    fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
-    const list = await screen.findByRole("list", { name: "Unique items" });
+    const list = await openUniqueList();
     const headhunter = await within(list).findByRole("button", { name: /Headhunter/u });
 
     fireEvent.mouseEnter(headhunter);
@@ -57,6 +67,22 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     expect(diffBox.textContent).toContain("Equip in Belt");
     expect(diffBox.textContent).toContain("+48 Str");
     expect(diffBox.textContent).toContain("+33 Life");
+  });
+
+  it("skips weapon-slot diff preview when hovering a unique jewel", async () => {
+    const client = await openItemsTab("PoE 1");
+    const previewSpy = vi.spyOn(client, "previewEquipItem");
+    const list = await openUniqueList();
+    const headhunter = await within(list).findByRole("button", { name: /Headhunter/u });
+    const jewel = await within(list).findByRole("button", { name: /Brutal Restraint/u });
+
+    fireEvent.mouseEnter(headhunter);
+    await screen.findByLabelText("Item stat diff preview");
+    previewSpy.mockClear();
+
+    fireEvent.mouseEnter(jewel);
+    expect(screen.queryByLabelText("Item stat diff preview")).toBeNull();
+    expect(previewSpy).not.toHaveBeenCalled();
   });
 
   it("shows live stat-diff preview badges while editing an item in ItemEditor", async () => {
@@ -71,15 +97,43 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     expect(diffBox.textContent).toContain("+40 FireResist");
   });
 
+  it("shows no flask buff preview when editing an inactive Flask 1 in ItemEditor", async () => {
+    const client = await openItemsTab("PoE 1");
+    const previewUpdateSpy = vi.spyOn(client, "previewUpdateItemText");
+    const previewEquipSpy = vi.spyOn(client, "previewEquipItem");
+
+    equipViaForm("Flask 1", "Rarity: MAGIC\nGranite Flask\n+1500 to Armour");
+    const flaskToggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: "Active Flask 1",
+    });
+    fireEvent.click(flaskToggle);
+    await vi.waitFor(() => {
+      expect(flaskToggle.checked).toBe(false);
+    });
+    previewUpdateSpy.mockClear();
+    previewEquipSpy.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
+    fireEvent.change(screen.getByLabelText("Quick mod"), {
+      target: { value: "+40% to Fire Resistance" },
+    });
+    await vi.waitFor(() => {
+      expect(previewUpdateSpy).toHaveBeenCalledWith(
+        "Flask 1",
+        expect.stringContaining("+40% to Fire Resistance"),
+      );
+    });
+    expect(previewEquipSpy).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Item stat diff preview")).toBeNull();
+  });
+
   it("equips items into Weapon 1 Swap and activates swap stats on Weapon Set II", async () => {
     const client = await openItemsTab("PoE 1");
     expect(slotOptionValues()).toContain("Weapon 1 Swap");
     expect(slotOptionValues()).toContain("Weapon 2 Swap");
 
     const swapRaw = "Rarity: RARE\nSwap Cleaver\nVaal Axe\n+80 to maximum Life";
-    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Weapon 1 Swap" } });
-    fireEvent.change(screen.getByLabelText("Custom item text"), { target: { value: swapRaw } });
-    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+    equipViaForm("Weapon 1 Swap", swapRaw);
 
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
@@ -145,5 +199,35 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     expect(slots).toContain("Weapon 1 Swap");
     expect(slots).toContain("Weapon 2 Swap");
     expect(slots).toContain("Ring 3");
+  });
+
+  it("uses Unequipped filter label, confirms in-use deletes, and clears editing state", async () => {
+    await openItemsTab("PoE 1");
+    const poolSection = screen.getByRole("region", { name: "Item and jewel pool" });
+    expect(within(poolSection).getByRole("button", { name: "Unequipped" })).toBeInstanceOf(
+      HTMLButtonElement,
+    );
+
+    fireEvent.click(within(poolSection).getByRole("button", { name: "All Items" }));
+    expect(within(poolSection).getByText("Sets: 1")).toBeInstanceOf(HTMLElement);
+
+    fireEvent.click(
+      within(poolSection).getByRole("button", { name: "Edit Doom Bite — Steel Ring" }),
+    );
+    expect(within(poolSection).getByLabelText("Edit pool item text")).toBeInstanceOf(
+      HTMLTextAreaElement,
+    );
+
+    fireEvent.click(
+      within(poolSection).getByRole("button", { name: "Delete Doom Bite — Steel Ring" }),
+    );
+    const confirmButton = within(poolSection).getByRole("button", {
+      name: "Confirm delete Doom Bite — Steel Ring",
+    });
+    fireEvent.click(confirmButton);
+
+    await vi.waitFor(() => {
+      expect(within(poolSection).queryByLabelText("Edit pool item text")).toBeNull();
+    });
   });
 });

@@ -11,25 +11,24 @@ import { useGameList } from "../../use-game-list";
 import { useState } from "react";
 
 interface UniqueBrowserProps {
+  readonly buildRevision: number;
   readonly game: Game;
   readonly loaded: boolean;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   readonly disabled: boolean;
-  /** Currently selected slot, used as preview target when a unique has no default slot. */
-  readonly fallbackSlot?: string | undefined;
   /** Non-mutating stat-diff preview handler for hovering or focusing a unique. */
-  readonly onPreviewEquip?: PreviewEquipFn | undefined;
+  readonly onPreviewEquip: PreviewEquipFn | undefined;
   /** Called with the item text and the default slot of the chosen unique. */
   readonly onPick: (rawText: string, slot: string | null) => void;
 }
 
 /** Toggle button and unique item picker. The unique items load when the picker opens. */
 function UniqueBrowser({
+  buildRevision,
   game,
   loaded,
   listUniques,
   disabled,
-  fallbackSlot,
   onPreviewEquip,
   onPick,
 }: UniqueBrowserProps): JSX.Element {
@@ -49,8 +48,8 @@ function UniqueBrowser({
       </button>
       {open && (
         <UniqueItemPicker
+          buildRevision={buildRevision}
           uniques={uniques}
-          fallbackSlot={fallbackSlot}
           onPreviewEquip={onPreviewEquip}
           onPick={onPick}
         />

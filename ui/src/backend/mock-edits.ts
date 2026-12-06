@@ -6,7 +6,6 @@
 import type {
   AddGemInput,
   BuildView,
-  ConfigValue,
   ExportedBuild,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
@@ -17,7 +16,6 @@ import { mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
 import { mockGems } from "./mock-build/gems";
 import { updateGemAt } from "./mock-build/gem-edits";
-import { upsertBy } from "./mock-build/items";
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
   if (game !== "poe1" || bandit === null) {
@@ -238,14 +236,6 @@ function setGemSkillPart(
   });
 }
 
-function setConfig(build: BuildView, name: string, value: ConfigValue): BuildView {
-  if (value.type === "number" && !Number.isFinite(value.value)) {
-    throw new Error(`config value '${name}' must be a finite number`);
-  }
-  const entry = { kind: value.type, name, value: String(value.value) };
-  return { ...build, config: upsertBy(build.config, (item) => item.name === name, entry) };
-}
-
 function escapeXml(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
@@ -272,7 +262,6 @@ export {
   removeGem,
   removeSkillGroup,
   setCharacterChoices,
-  setConfig,
   setGemSkillPart,
   setHeader,
   setMainSocketGroup,
@@ -280,5 +269,6 @@ export {
   toggleGem,
   toggleGroup,
 };
+export { removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
 export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";
 export { updateGem } from "./mock-build/gem-edits";

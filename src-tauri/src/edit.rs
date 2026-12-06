@@ -4,11 +4,14 @@
 
 use pob_app::{AppError, AppState, GemPick, NodeDiffPreview};
 use pob_core::Game;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking, view_of};
 
+pub(crate) mod config;
+#[cfg(test)]
+mod config_tests;
 #[cfg(test)]
 mod history_tests;
 pub(crate) mod jewels;
@@ -29,26 +32,7 @@ pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
 
-/// A config value sent by the UI.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-pub enum ConfigValuePayload {
-    /// A boolean option.
-    Bool {
-        /// New value.
-        value: bool,
-    },
-    /// A number option.
-    Number {
-        /// New value.
-        value: f64,
-    },
-    /// A text option, such as the enemy boss tier or custom modifier lines.
-    Text {
-        /// New value.
-        value: String,
-    },
-}
+pub use config::ConfigValuePayload;
 
 /// The active build in both export formats.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -218,18 +202,6 @@ impl DesktopState {
         gem_index: usize,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.toggle_gem(group_index, gem_index))
-    }
-
-    pub(crate) fn set_config_input(
-        &self,
-        name: String,
-        value: ConfigValuePayload,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| match value {
-            ConfigValuePayload::Bool { value } => state.set_config_bool(name, value),
-            ConfigValuePayload::Number { value } => state.set_config_number(name, value),
-            ConfigValuePayload::Text { value } => state.set_config_text(&name, &value),
-        })
     }
 
     pub(crate) fn update_notes(&self, notes: String) -> Result<BuildView, String> {
@@ -506,15 +478,6 @@ pub(crate) async fn toggle_gem(
         desktop.toggle_gem(group_index, gem_index)
     })
     .await
-}
-
-#[tauri::command]
-pub(crate) async fn set_config_input(
-    name: String,
-    value: ConfigValuePayload,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| desktop.set_config_input(name, value)).await
 }
 
 #[tauri::command]

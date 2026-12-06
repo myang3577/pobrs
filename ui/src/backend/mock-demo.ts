@@ -143,6 +143,27 @@ function demoTree(game: Game): TreeGraphView {
   return { arcs, edges, nodes, version: TREE_VERSIONS[game] };
 }
 
+function demoAllItems(): BuildView["all_items"] {
+  return [
+    {
+      equipped_slot: "Ring 1",
+      id: 1,
+      is_jewel: false,
+      raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
+      title: "Doom Bite — Steel Ring",
+      used_in_sets: [1],
+    },
+    ...DEMO_JEWELS.map((jewel) => ({
+      equipped_slot: null,
+      id: jewel.id,
+      is_jewel: true,
+      raw: jewel.raw,
+      title: jewel.title,
+      used_in_sets: [],
+    })),
+  ];
+}
+
 function demoBuild(game: Game, evaluated: boolean): BuildView {
   const [className, ascendClassName] = CLASSES[game];
   const stats = { ...BASE_STATS, ...GAME_STATS[game] };
@@ -160,27 +181,13 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
       { kind: "bool", name: "usePowerCharges", value: "true" },
       { kind: "number", name: "enemyLevel", value: "84" },
     ],
+    custom_mod_blocks: [],
     evaluated,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
     game,
     jewel_items: DEMO_JEWELS,
     jewel_sockets: [],
-    all_items: [
-      {
-        equipped_slot: "Ring 1",
-        id: 1,
-        is_jewel: false,
-        raw: "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength",
-        title: "Doom Bite — Steel Ring",
-      },
-      ...DEMO_JEWELS.map((jewel) => ({
-        equipped_slot: null,
-        id: jewel.id,
-        is_jewel: true,
-        raw: jewel.raw,
-        title: jewel.title,
-      })),
-    ],
+    all_items: demoAllItems(),
     items: [
       {
         slot: "Ring 1",
@@ -254,6 +261,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     ascend_class_name: null,
     class_name: BLANK_CLASSES[game],
     config: [],
+    custom_mod_blocks: [],
     all_items: [],
     items: [],
     jewel_items: [],
