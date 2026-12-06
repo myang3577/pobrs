@@ -66,6 +66,12 @@ impl PassContext<'_> {
         let level_def = self.level_def?;
         skill::base_crit_chance(self.main.skill, self.setup.stat_set_index, level_def.level)
     }
+
+    /// Base damage multiplier of the skill: the stat set level row, else the skill level row.
+    fn skill_base_multiplier(&self) -> Option<f64> {
+        let level_def = self.level_def?;
+        skill::base_multiplier(self.main.skill, self.setup.stat_set_index, level_def.level)
+    }
 }
 
 pub(super) struct CombinedHandStats {
@@ -145,10 +151,16 @@ fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
     } else {
         1.0
     };
-    ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0)
-        * ctx.db.more(&["DPS"], cfg)
-        * seal_more
-        * grenade_more
+    // Upstream adds both as `DPS` more modifiers, and `ModDB:More` rounds the product of all
+    // the modifiers of a stat to two decimals.
+    let extra_more = seal_more * grenade_more;
+    let dps_more = ctx.db.more(&["DPS"], cfg);
+    let dps_more = if (extra_more - 1.0).abs() < f64::EPSILON {
+        dps_more
+    } else {
+        round_to(dps_more * extra_more, 2)
+    };
+    ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0) * dps_more
 }
 
 /// The fixed time between hits of a skill with `hitTimeOverride`. A skill with a
@@ -174,13 +186,7 @@ fn evaluate_hit_damage(
     exerted: Option<&ExertedAttacks>,
     crit_multiplier: f64,
 ) -> (Damage, Damage, HitPass) {
-    let skill_base = base_damage(
-        ctx.db,
-        cfg,
-        ctx.setup,
-        ctx.level_def.and_then(|l| l.base_multiplier),
-        weapon,
-    );
+    let skill_base = base_damage(ctx.db, cfg, ctx.setup, ctx.skill_base_multiplier(), weapon);
     let mut dmg_db = ModDB::with_parent(ctx.db);
     for m in exerted.into_iter().flat_map(ExertedAttacks::mods) {
         dmg_db.add_mod(m);

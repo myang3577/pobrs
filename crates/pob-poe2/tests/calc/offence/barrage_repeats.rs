@@ -54,3 +54,26 @@ fn skill_without_barrageable_type_or_sequential_projectiles_gets_none() -> Resul
     assert!((simultaneous - 1.0).abs() < 1e-9, "{simultaneous}");
     Ok(())
 }
+
+#[test]
+fn grenade_double_activation_rounds_like_a_more_modifier() -> Result<(), String> {
+    let mut skill = skill_with_stat_map(
+        "GrenadeTest",
+        Some(1.0),
+        &["Spell", "Damage", "Fire", "Grenade"],
+        &["spell", "hit"],
+        &json!([{ "key": "min_fire", "value": 100.0 }, { "key": "max_fire", "value": 100.0 }]),
+        &json!({}),
+    );
+    skill["stat_sets"][0]["base_mods"] = json!([base_mod("GrenadeActivateTwice", "BASE", 3.333)]);
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot("GrenadeTest", false),
+        "",
+    )?;
+    let multiplier = num(&out, "DpsMultiplier")?;
+    assert!((multiplier - 1.03).abs() < 1e-9, "{multiplier}");
+    Ok(())
+}

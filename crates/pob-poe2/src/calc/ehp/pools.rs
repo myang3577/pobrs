@@ -4,6 +4,8 @@ use pob_core::mod_db::ModStore;
 
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
+use super::life_loss::{HitTotals, LifeLossRule};
+use super::reduce::{HitState, reduce_pools_one_hit};
 use super::{ARMOUR_RATIO, Mitigation, TYPE_COUNT, TYPE_NAMES, cfg, number};
 
 /// Effective life, mana, and energy shield pools for hit survivability.
@@ -15,6 +17,8 @@ pub(super) struct PoolInfo {
     pub chaos_double: f64,
     /// `EternalLife`: the bypassed part of damage that Energy Shield absorbs is prevented.
     pub eternal_life: bool,
+    /// Life loss that is taken over time instead. `None` when the character prevents none.
+    pub life_loss: Option<LifeLossRule>,
 }
 
 pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
@@ -47,6 +51,7 @@ pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
         shield,
         chaos_double,
         eternal_life: env.db.flag(&["EternalLife"], &c),
+        life_loss: LifeLossRule::from_output(env, out),
     }
 }
 
@@ -128,11 +133,7 @@ fn smoothing_step(
             taken[dst] = (conv * ctx.mits[dst].mult_for_raw(conv)).round();
         }
     }
-    let mut state = HitState {
-        es: ctx.pools.shield,
-        mana: ctx.pools.mana,
-        life: ctx.pools.life,
-    };
+    let mut state = HitState::new(ctx.pools);
     let outcome = reduce_pools_one_hit(&mut state, ctx.pools, &taken, ctx.mom, ctx.bypass);
     let pass_overkill = outcome.overkill - outcome.hit_pool_remaining;
     let pass_ratio = ctx
@@ -235,113 +236,8 @@ pub(super) fn max_hit_for_type(
     final_hit.is_finite().then_some(final_hit)
 }
 
-struct HitState {
-    es: f64,
-    mana: f64,
-    life: f64,
-}
-
-struct HitOutcome {
-    overkill: f64,
-    hit_pool_remaining: f64,
-}
-
-/// Energy Shield multiplier and bypass share applying to one damage type.
-#[derive(Clone, Copy)]
-struct EsRule {
-    mult: f64,
-    bypass: f64,
-    eternal_life: bool,
-}
-
-fn absorb_one_type(
-    state: &mut HitState,
-    mut rem: f64,
-    es_rule: EsRule,
-    mom_eff: f64,
-    es_rem: &mut Option<f64>,
-    mom_rem: &mut Option<f64>,
-) -> f64 {
-    let EsRule {
-        mult: es_mult,
-        bypass: bp,
-        eternal_life,
-    } = es_rule;
-    let mom_pool = if mom_eff < 1.0 {
-        (state.life / (1.0 - mom_eff) - state.life).min(state.mana)
-    } else {
-        state.mana
-    };
-    if state.es > 0.0 && eternal_life {
-        let take = rem.min(state.es / (1.0 - bp) / es_mult);
-        state.es -= take * (1.0 - bp) * es_mult;
-        *es_rem = Some(es_rem.map_or(state.es, |v| v.min(state.es)));
-        rem -= take;
-    } else if state.es > 0.0 && bp < 1.0 {
-        let mom_eb = if bp > 0.0 {
-            ((mom_pool + state.life) / bp * es_mult - (mom_pool + state.life)).min(state.es)
-        } else {
-            state.es
-        };
-        let take = (rem * (1.0 - bp)).min(mom_eb / es_mult);
-        let left = mom_eb - take * es_mult;
-        *es_rem = Some(es_rem.map_or(left, |v| v.min(left)));
-        state.es -= take * es_mult;
-        rem -= take;
-    }
-    if mom_eff > 0.0 && state.mana > 0.0 {
-        let take = (rem * mom_eff).min(mom_pool);
-        let left = mom_pool - take;
-        *mom_rem = Some(mom_rem.map_or(left, |v| v.min(left)));
-        state.mana -= take;
-        rem -= take;
-    } else {
-        *mom_rem = Some(0.0);
-    }
-    if state.life > 0.0 {
-        let take = rem.min(state.life);
-        state.life -= take;
-        rem -= take;
-    }
-    rem
-}
-
-/// Simulates one hit reducing ES (Chaos -> Phys), `MoM` Mana, and Life (`reducePoolsByDamage`).
-fn reduce_pools_one_hit(
-    state: &mut HitState,
-    pools: PoolInfo,
-    taken: &[f64; TYPE_COUNT],
-    mom: &[f64; TYPE_COUNT],
-    bypass: &[f64; TYPE_COUNT],
-) -> HitOutcome {
-    let mut overkill = 0.0;
-    let mut es_rem = None;
-    let mut mom_rem = None;
-    for idx in (0..TYPE_COUNT).rev() {
-        let rem = taken[idx];
-        if rem <= 0.0 {
-            continue;
-        }
-        let es_mult = if idx == 4 { pools.chaos_double } else { 1.0 };
-        overkill += absorb_one_type(
-            state,
-            rem,
-            EsRule {
-                mult: es_mult,
-                bypass: bypass[idx],
-                eternal_life: pools.eternal_life,
-            },
-            mom[idx],
-            &mut es_rem,
-            &mut mom_rem,
-        );
-    }
-    let hit_pool_remaining = (state.life + es_rem.unwrap_or(0.0) + mom_rem.unwrap_or(0.0)).floor();
-    HitOutcome {
-        overkill,
-        hit_pool_remaining,
-    }
-}
+/// Life below this value is a rounding remainder of the pool depletion.
+const LIFE_ROUNDING_LIMIT: f64 = 1e-9;
 
 struct HitParams {
     pools: PoolInfo,
@@ -385,22 +281,26 @@ fn finalize_hits(
     }
 }
 
+/// Life that only rounding leaves behind is no survivor. The rounding differs from the upstream
+/// rounding by single units in the last place, which would decide the hit count.
+fn discard_rounding_remainder(state: &mut HitState) {
+    if state.life < LIFE_ROUNDING_LIMIT {
+        state.life = state.life.min(0.0);
+    }
+}
+
 fn hits_to_die_rec(
     params: &HitParams,
     taken: &[f64; TYPE_COUNT],
     cycles: f64,
     iterations: &mut usize,
-    mut recoupable: Option<&mut [f64; TYPE_COUNT]>,
+    mut totals: Option<&mut HitTotals>,
 ) -> f64 {
     let total_in: f64 = taken.iter().sum();
     if total_in <= 0.0 {
         return f64::INFINITY;
     }
-    let mut state = HitState {
-        es: params.pools.shield,
-        mana: params.pools.mana,
-        life: params.pools.life,
-    };
+    let mut state = HitState::new(params.pools);
     let mut num_hits = 0.0;
     let mut iter_mult = 1.0;
     let mut cycles_ran = false;
@@ -408,10 +308,8 @@ fn hits_to_die_rec(
     while state.life > 0.0 && *iterations < params.max_iterations {
         *iterations += 1;
         let hit_dmg = taken.map(|d| d * iter_mult);
-        if let Some(sums) = recoupable.as_deref_mut() {
-            for (sum, dmg) in sums.iter_mut().zip(hit_dmg) {
-                *sum += dmg;
-            }
+        if let Some(totals) = totals.as_deref_mut() {
+            totals.add_hit(&hit_dmg);
         }
         last_overkill = reduce_pools_one_hit(
             &mut state,
@@ -421,6 +319,7 @@ fn hits_to_die_rec(
             &params.bypass,
         )
         .overkill;
+        discard_rounding_remainder(&mut state);
         if state.life > 0.0 && total_in >= params.max_damage {
             return f64::INFINITY;
         }
@@ -433,6 +332,9 @@ fn hits_to_die_rec(
             cycles_ran = true;
         }
         num_hits += iter_mult;
+    }
+    if let Some(totals) = totals {
+        totals.add_life_loss(state.life_loss);
     }
     finalize_hits(
         state.life,
@@ -455,16 +357,17 @@ pub(super) fn number_of_hits_to_die(
     hits_to_die(env, out, pools, taken, None)
 }
 
-/// Like [`number_of_hits_to_die`], and adds the damage of every simulated hit to `recoupable`
-/// (`TrackRecoupable` upstream). Tracking limits the speed-up to 4.
+/// Like [`number_of_hits_to_die`], and adds the damage of every simulated hit to
+/// `totals.recoupable` (`TrackRecoupable` upstream) and the life loss over time to
+/// `totals.life_loss` (`TrackLifeLossOverTime`). Tracking limits the speed-up to 4.
 pub(super) fn number_of_hits_to_die_tracked(
     env: &Env,
     out: &CalcOutput,
     pools: PoolInfo,
     taken: &[f64; TYPE_COUNT],
-    recoupable: &mut [f64; TYPE_COUNT],
+    totals: &mut HitTotals,
 ) -> f64 {
-    hits_to_die(env, out, pools, taken, Some(recoupable))
+    hits_to_die(env, out, pools, taken, Some(totals))
 }
 
 fn hits_to_die(
@@ -472,7 +375,7 @@ fn hits_to_die(
     out: &CalcOutput,
     pools: PoolInfo,
     taken: &[f64; TYPE_COUNT],
-    recoupable: Option<&mut [f64; TYPE_COUNT]>,
+    totals: Option<&mut HitTotals>,
 ) -> f64 {
     let total_dmg: f64 = taken.iter().sum();
     if total_dmg <= 0.0 {
@@ -496,12 +399,12 @@ fn hits_to_die(
         bypass,
         max_damage: env.misc("ehpCalcMaxDamage", 1e8),
         max_iterations,
-        speed_up: if recoupable.is_some() {
+        speed_up: if totals.is_some() || pools.life_loss.is_some() {
             4.0
         } else {
             env.misc("ehpCalcSpeedUp", 8.0).max(1.0)
         },
     };
     let mut iterations = 0;
-    hits_to_die_rec(&params, taken, 1.0, &mut iterations, recoupable)
+    hits_to_die_rec(&params, taken, 1.0, &mut iterations, totals)
 }

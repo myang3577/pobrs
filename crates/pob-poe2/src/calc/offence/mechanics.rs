@@ -64,7 +64,7 @@ pub(super) fn apply_crossbow_ammo_mods(
     main: &MainSkill<'_>,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
-    level_bonus: f64,
+    (level_bonus, include_alt_quality): (f64, bool),
     db: &mut ModDB<'_>,
 ) {
     let Some(gem) = main.gem else {
@@ -92,7 +92,10 @@ pub(super) fn apply_crossbow_ammo_mods(
             data,
             constants,
             level_bonus,
-            false,
+            skill::BuildOptions {
+                collect_globals: false,
+                include_alt_quality,
+            },
         );
         for m in ammo_setup.mods {
             if matches!(m.name.as_str(), "CrossbowBoltCount" | "ReloadSpeed") {

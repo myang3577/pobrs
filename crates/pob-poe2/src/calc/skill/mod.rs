@@ -5,6 +5,7 @@ mod forms;
 mod legacy_groups;
 pub(super) mod presence;
 mod scalar;
+mod stats;
 mod supports;
 pub(super) mod totems;
 
@@ -22,10 +23,10 @@ use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
 pub(super) use forms::apply_form;
 pub(super) use legacy_groups::with_adopted_legacy_groups;
+pub(super) use stats::instance_stats;
 use supports::support_gem_bonuses;
 pub(super) use supports::{
-    gem_level, link_supports, with_alt_quality_stats, with_global_quality,
-    without_granted_corruption,
+    gem_level, link_supports, with_global_quality, without_granted_corruption,
 };
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
@@ -259,119 +260,44 @@ pub(super) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> 
         .or_else(|| skill.levels.first())
 }
 
-/// Base crit chance of `skill` at `level`. Upstream copies the stat set level row over the skill
-/// level row, so a stat set `crit_chance` replaces the skill one.
-pub(super) fn base_crit_chance(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
+/// Row value of `skill` at `level`. Upstream copies the stat set level row over the skill level
+/// row, so a value of the stat set row replaces the one of the skill row
+/// (`CalcActiveSkill.lua:816-821`).
+fn stat_set_row_value(
+    skill: &SkillDef,
+    stat_set_index: usize,
+    level: u32,
+    stat_set_value: impl Fn(&StatLevelDef) -> Option<f64>,
+    skill_value: impl Fn(&SkillLevelDef) -> Option<f64>,
+) -> Option<f64> {
     skill
         .stat_sets
         .get(stat_set_index)
         .and_then(|set| set.levels.iter().find(|l| l.level == level))
-        .and_then(|l| l.crit_chance)
-        .or_else(|| level_def(skill, level).and_then(|l| l.crit_chance))
+        .and_then(stat_set_value)
+        .or_else(|| level_def(skill, level).and_then(skill_value))
 }
 
-/// Returns the level definition that applies at `level`: the exact level, else the highest below.
-fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
-    level_def(skill, level).map_or(1.0, |l| f64::from(l.level_requirement))
+/// Base damage multiplier of `skill` at `level`.
+pub(super) fn base_multiplier(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
+    stat_set_row_value(
+        skill,
+        stat_set_index,
+        level,
+        |l| l.base_multiplier,
+        |l| l.base_multiplier,
+    )
 }
 
-/// Value of a stat with effectiveness interpolation (type 3).
-fn effectiveness_value(set: &StatSetDef, actor_level: f64, raw: f64, base: f64) -> f64 {
-    let incremental = set.incremental_effectiveness.unwrap_or(0.0);
-    let dmg_incremental = set.damage_incremental_effectiveness.unwrap_or(0.0);
-    let available = base
-        * set.base_effectiveness.unwrap_or(1.0)
-        * (1.0 + incremental * (actor_level - 1.0))
-        * (1.0 + dmg_incremental).powf(actor_level - 1.0);
-    (available * raw).round()
-}
-
-/// Value of a stat with linear interpolation between two levels (type 2).
-fn linear_value(skill: &SkillDef, set: &StatSetDef, index: usize, level: u32, actor: f64) -> f64 {
-    let mut ordered: Vec<_> = set.levels.iter().collect();
-    ordered.sort_by_key(|l| l.level);
-    let Some(current) = ordered.iter().position(|l| l.level == level) else {
-        return 1.0;
-    };
-    let value_of = |i: usize| ordered[i].values.get(index).copied().unwrap_or(1.0);
-    let next = (current + 1).min(ordered.len() - 1);
-    if next == current {
-        return value_of(current).round();
-    }
-    let next_req = level_requirement(skill, ordered[next].level);
-    let prev_req = level_requirement(skill, ordered[next - 1].level);
-    let (prev, last) = (value_of(next - 1), value_of(next));
-    if (next_req - prev_req).abs() < f64::EPSILON {
-        return prev.round();
-    }
-    (prev + (last - prev) * (actor - prev_req) / (next_req - prev_req)).round()
-}
-
-fn add_quality_stats(skill: &SkillDef, quality: u32, stats: &mut BTreeMap<String, f64>) {
-    if quality == 0 {
-        return;
-    }
-    for q in &skill.quality_stats {
-        let added = (q.per_quality * f64::from(quality)).trunc();
-        if added != 0.0 {
-            *stats.entry(q.stat.clone()).or_insert(0.0) += added;
-        }
-    }
-}
-
-fn interpolated_stat_value(
-    skill: &SkillDef,
-    set: &StatSetDef,
-    level_def: Option<&StatLevelDef>,
-    index: usize,
-    level: u32,
-    own_actor: f64,
-    effectiveness_base: f64,
-) -> f64 {
-    let raw = level_def
-        .and_then(|l| l.values.get(index).copied())
-        .unwrap_or(1.0);
-    let kind = level_def.and_then(|l| l.stat_interpolation.get(index).copied());
-    let actor = level_def.and_then(|l| l.actor_level).unwrap_or(own_actor);
-    match kind {
-        Some(3) => effectiveness_value(set, actor, raw, effectiveness_base),
-        Some(2) => linear_value(skill, set, index, level, actor),
-        _ => raw,
-    }
-}
-
-/// Stat values of a skill instance at `level` and `quality` (`calcLib.buildSkillInstanceStats`).
-pub(super) fn instance_stats(
-    skill: &SkillDef,
-    set: &StatSetDef,
-    level: u32,
-    quality: u32,
-    effectiveness_base: f64,
-) -> BTreeMap<String, f64> {
-    let mut stats = BTreeMap::new();
-    add_quality_stats(skill, quality, &mut stats);
-    let level_def = set
-        .levels
-        .iter()
-        .find(|l| l.level == level)
-        .or_else(|| set.levels.first());
-    let own_actor = level_requirement(skill, level);
-    for (index, key) in set.stat_keys.iter().enumerate() {
-        let value = interpolated_stat_value(
-            skill,
-            set,
-            level_def,
-            index,
-            level,
-            own_actor,
-            effectiveness_base,
-        );
-        *stats.entry(key.clone()).or_insert(0.0) += value;
-    }
-    for constant in &set.constant_stats {
-        *stats.entry(constant.key.clone()).or_insert(0.0) += constant.value;
-    }
-    stats
+/// Base crit chance of `skill` at `level`.
+pub(super) fn base_crit_chance(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
+    stat_set_row_value(
+        skill,
+        stat_set_index,
+        level,
+        |l| l.crit_chance,
+        |l| l.crit_chance,
+    )
 }
 
 /// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
@@ -389,7 +315,16 @@ struct EntryMergeCtx<'a> {
     base: f64,
     types: &'a BTreeSet<String>,
     constants: Option<&'a GameConstantsBundle>,
-    collect_globals: bool,
+    options: BuildOptions,
+}
+
+/// Switches of a skill build.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::calc) struct BuildOptions {
+    /// Collect the global stat mods of the entries.
+    pub collect_globals: bool,
+    /// Apply the alternate quality stats (`GemlingQuality`).
+    pub include_alt_quality: bool,
 }
 
 fn merge_entry_stat_sets(
@@ -407,7 +342,7 @@ fn merge_entry_stat_sets(
         owner_name: ctx.owner_name,
         source: &source,
         types: ctx.types,
-        collect_globals: ctx.collect_globals,
+        collect_globals: ctx.options.collect_globals,
         only_globals: false,
         is_active_skill,
         selected_globals: BTreeSet::new(),
@@ -415,7 +350,14 @@ fn merge_entry_stat_sets(
     };
     let mut merge_set = |set: &StatSetDef, only_globals: bool| {
         sink.only_globals = only_globals;
-        let stats = instance_stats(entry_skill, set, entry_level, entry_quality, ctx.base);
+        let stats = instance_stats(
+            entry_skill,
+            set,
+            entry_level,
+            entry_quality,
+            ctx.options.include_alt_quality,
+            ctx.base,
+        );
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
         stat_map::merge_base_mods(set, &mut sink);
     };
@@ -428,7 +370,7 @@ fn merge_entry_stat_sets(
     if let Some(set) = entry_skill.stat_sets.get(primary_idx) {
         merge_set(set, false);
     }
-    if !ctx.collect_globals {
+    if !ctx.options.collect_globals {
         return;
     }
     for (idx, set) in entry_skill.stat_sets.iter().enumerate() {
@@ -474,7 +416,7 @@ pub(super) fn build_skill(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     env_level_bonus: f64,
-    collect_globals: bool,
+    options: BuildOptions,
 ) -> SkillSetup {
     let active_set_idx = selected_stat_set_index(skill, gem);
     let mut setup = SkillSetup {
@@ -502,7 +444,15 @@ pub(super) fn build_skill(
     if setup.types.contains("UsedByTotem") {
         setup.skill_flags.insert("totem".to_owned());
     }
-    let (supp_lvl, supp_qual) = support_gem_bonuses(&linked, skill, gem, data, constants, base);
+    let (supp_lvl, supp_qual) = support_gem_bonuses(
+        &linked,
+        skill,
+        gem,
+        data,
+        constants,
+        options.include_alt_quality,
+        base,
+    );
     setup.support_level_bonus = supp_lvl;
     setup.support_quality_bonus = supp_qual;
     if let Some(gem) = gem {
@@ -531,7 +481,7 @@ pub(super) fn build_skill(
         base,
         types: &types,
         constants,
-        collect_globals,
+        options,
     };
     for (entry_skill, entry_gem, entry_level, entry_quality, is_active) in all {
         merge_entry_stat_sets(
@@ -553,6 +503,7 @@ pub(super) fn build(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     level_bonus: f64,
+    include_alt_quality: bool,
 ) -> SkillSetup {
     build_skill(
         main.skill,
@@ -561,7 +512,10 @@ pub(super) fn build(
         data,
         constants,
         level_bonus,
-        false,
+        BuildOptions {
+            collect_globals: false,
+            include_alt_quality,
+        },
     )
 }
 

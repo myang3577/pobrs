@@ -308,6 +308,7 @@ local function encode_stat_level(level, row, stat_count)
 		{ "level", num(level) },
 		{ "actor_level", opt(row.actorLevel, num) },
 		{ "crit_chance", opt(row.critChance, num) },
+		{ "base_multiplier", opt(row.baseMultiplier, num) },
 		{ "stat_interpolation", array(row.statInterpolation or {}, num) },
 		{ "values", array(values, num) },
 	})

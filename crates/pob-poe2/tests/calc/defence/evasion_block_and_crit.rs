@@ -305,6 +305,26 @@ fn config_ailment_stacks_set_enemy_multipliers_and_conditions() -> Result<(), St
 }
 
 #[test]
+fn pinned_enemy_cannot_evade() -> Result<(), String> {
+    let skill = || {
+        sk(
+            "Hit",
+            Some(1.0),
+            &["Attack", "Melee"],
+            &["attack", "melee", "hit"],
+            &[],
+        )
+    };
+    let evasive = r#"<Input name="enemyEvasion" number="5000"/><Input name="customMods" string="100% less Accuracy Rating"/>"#;
+    let free = run(&[skill()], &mg("Hit", false), evasive)?;
+    assert_eq!(free.number("AccuracyHitChance"), Some(5.0));
+    let pinned = format!(r#"{evasive}<Input name="conditionEnemyPinned" boolean="true"/>"#);
+    let out = run(&[skill()], &mg("Hit", false), &pinned)?;
+    assert_eq!(out.number("AccuracyHitChance"), Some(100.0));
+    Ok(())
+}
+
+#[test]
 fn crit_override_100_skips_accuracy_while_partial_override_scales() -> Result<(), String> {
     let s100 = sk(
         "Crit100",

@@ -69,7 +69,8 @@ pub(super) fn implied_conditions(name: &str) -> &'static [&'static str] {
 pub(super) fn enemy_implied_conditions(name: &str) -> &'static [&'static str] {
     match name {
         "Shocked" => &["ShockedConfig"],
-        "Electrocuted" | "Frozen" | "Pinned" => &["Immobilised"],
+        "Electrocuted" | "Frozen" => &["Immobilised"],
+        "Pinned" => &["Immobilised", "StunnedRecently"],
         "HeavyStunned" => &["Stunned", "Immobilised"],
         "OnShockedGround" => &["Shocked"],
         "Ignited" => &["Burning"],
@@ -101,7 +102,10 @@ mod tests {
             enemy_implied_conditions("HeavyStunned"),
             ["Stunned", "Immobilised"]
         );
-        assert_eq!(enemy_implied_conditions("Pinned"), ["Immobilised"]);
+        assert_eq!(
+            enemy_implied_conditions("Pinned"),
+            ["Immobilised", "StunnedRecently"]
+        );
         assert_eq!(enemy_implied_conditions("Frozen"), ["Immobilised"]);
     }
 }

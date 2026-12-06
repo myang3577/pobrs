@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
 use pob_core::mod_db::{
-    Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
+    EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
 };
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
@@ -100,6 +100,16 @@ impl Env {
         let mut db = ModDB::with_parent(&self.db);
         db.state.actors.insert("enemy".to_owned(), &self.enemy_db);
         db
+    }
+
+    /// Whether the alternate gem quality stats apply. Only allocated passives enable them
+    /// (`CalcSetup.lua:1142`).
+    pub(super) fn gemling_quality(&self) -> bool {
+        let tree_cfg = EvalConfig {
+            source: Some("Tree".to_owned()),
+            ..EvalConfig::default()
+        };
+        self.db.flag(&["GemlingQuality"], &tree_cfg)
     }
 
     /// Returns the `data.misc` constant `name`, or `default` when the constants lack it.

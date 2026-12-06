@@ -21,7 +21,9 @@ const SKILLS: &str = r#"{
      "stat_sets": [{
        "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
        "stat_keys": ["armour_stat", "flag_stat"], "constant_stats": [],
-       "levels": [{"level": 1, "actor_level": null, "values": [40, 1]}],
+       "levels": [{"level": 1, "actor_level": null, "base_multiplier": 1.5,
+                   "values": [40, 1]},
+                  {"level": 2, "actor_level": null, "values": [41, 1]}],
        "stat_map": {
          "armour_stat": {
            "mods": [{"name": "Armour", "mod_type": "MORE", "value": null, "flags": 0,
@@ -65,6 +67,20 @@ fn loads_quality_stats() {
     assert!((skill.quality_stats[0].per_quality - 2.5).abs() < f64::EPSILON);
     assert_eq!(skill.quality_stats[0].stat_set_indexes, [] as [u32; 0]);
     assert_eq!(skill.quality_stats[1].stat_set_indexes, vec![0, 1]);
+}
+
+#[test]
+fn loads_stat_level_base_multiplier_and_defaults_it_to_none() -> Result<(), String> {
+    let data = load(SKILLS)?;
+    let skill = data
+        .skills
+        .iter()
+        .find(|s| s.id == "Determination")
+        .ok_or("missing skill")?;
+    let levels = &skill.stat_sets[0].levels;
+    assert_eq!(levels[0].base_multiplier, Some(1.5));
+    assert_eq!(levels[1].base_multiplier, None);
+    Ok(())
 }
 
 #[test]

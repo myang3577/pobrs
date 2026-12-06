@@ -138,6 +138,7 @@ fn collect_support_bonuses(
     active_gem: Option<&GemDef>,
     active_skill: &SkillDef,
     constants: Option<&GameConstantsBundle>,
+    include_alt_quality: bool,
     base_eff: f64,
 ) -> (f64, f64) {
     let Some(set) = support.stat_sets.first() else {
@@ -145,7 +146,7 @@ fn collect_support_bonuses(
     };
     let level = gem_level(support, Some(spec), 0.0);
     let quality = spec.quality.unwrap_or(0);
-    let stats = instance_stats(support, set, level, quality, base_eff);
+    let stats = instance_stats(support, set, level, quality, include_alt_quality, base_eff);
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (stat, val) in stats {
@@ -183,14 +184,22 @@ pub(super) fn support_gem_bonuses(
     active_spec: Option<&GemSpec>,
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
+    include_alt_quality: bool,
     base_eff: f64,
 ) -> (f64, u32) {
     let active_gem = active_spec.and_then(|g| gem_def(data, g));
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (support, spec) in linked {
-        let (dl, dq) =
-            collect_support_bonuses(support, spec, active_gem, active_skill, constants, base_eff);
+        let (dl, dq) = collect_support_bonuses(
+            support,
+            spec,
+            active_gem,
+            active_skill,
+            constants,
+            include_alt_quality,
+            base_eff,
+        );
         level_bonus += dl;
         quality_bonus += dq;
     }
@@ -294,21 +303,6 @@ pub(in crate::calc) fn with_global_quality(
     Some(boosted)
 }
 
-/// Returns a copy of `data` where the alternate quality stats are part of the quality stats, for
-/// builds with `GemlingQuality` (`CalcSetup.lua:1142`, `CalcTools.lua:170`). `None` when no skill
-/// has alternate quality stats.
-pub(in crate::calc) fn with_alt_quality_stats(data: &GameDataBundle) -> Option<GameDataBundle> {
-    if data.skills.iter().all(|s| s.alt_quality_stats.is_empty()) {
-        return None;
-    }
-    let mut merged = data.clone();
-    for skill in &mut merged.skills {
-        let alt = std::mem::take(&mut skill.alt_quality_stats);
-        skill.quality_stats.extend(alt);
-    }
-    Some(merged)
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -316,9 +310,7 @@ mod tests {
     use pob_core::build_xml::{BuildDocument, GemSpec};
     use pob_core::mod_db::ModValue;
 
-    use super::{
-        SkillSetup, add_corruption_mods, with_alt_quality_stats, without_granted_corruption,
-    };
+    use super::{SkillSetup, add_corruption_mods, without_granted_corruption};
     use crate::calc::skill::instance_stats;
 
     fn gem(corrupted: bool, corrupt_level: i32) -> GemSpec {
@@ -397,16 +389,16 @@ mod tests {
                            "constant_stats":[],"levels":[]}]}]}"#,
         )
         .map_err(|e| e.to_string())?;
-        let stats = |data: &pob_data_gen::game_data::GameDataBundle| {
-            let skill = &data.skills[0];
-            instance_stats(skill, &skill.stat_sets[0], 1, 20, 1.0)
+        let skill = &data.skills[0];
+        let stats = |include_alt_quality: bool| {
+            instance_stats(skill, &skill.stat_sets[0], 1, 20, include_alt_quality, 1.0)
         };
-        assert_eq!(stats(&data).get("skill_detonation_time_+%"), None);
-        let merged = with_alt_quality_stats(&data).ok_or("expected a merged copy")?;
-        let merged_stats = stats(&merged);
-        assert_eq!(merged_stats.get("skill_detonation_time_+%"), Some(&-40.0));
-        assert_eq!(merged_stats.get("base_stat"), Some(&10.0));
-        assert!(with_alt_quality_stats(&merged).is_none());
+        let plain = stats(false);
+        assert_eq!(plain.get("skill_detonation_time_+%"), None);
+        assert_eq!(plain.get("base_stat"), Some(&10.0));
+        let gemling = stats(true);
+        assert_eq!(gemling.get("skill_detonation_time_+%"), Some(&-40.0));
+        assert_eq!(gemling.get("base_stat"), Some(&10.0));
         Ok(())
     }
 }

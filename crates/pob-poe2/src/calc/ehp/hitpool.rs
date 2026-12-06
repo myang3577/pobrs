@@ -43,7 +43,12 @@ pub(in crate::calc) fn reservations(env: &Env, out: &mut CalcOutput) {
 }
 
 /// `calcLifeHitPoolWithLossPrevention`, returning infinity when prevention reaches 100%.
-fn life_hit_pool(life: f64, max_life: f64, prevented: f64, below_half_prevented: f64) -> f64 {
+pub(super) fn life_hit_pool(
+    life: f64,
+    max_life: f64,
+    prevented: f64,
+    below_half_prevented: f64,
+) -> f64 {
     let denom = 1.0 - prevented / 100.0;
     if denom <= 0.0 {
         return f64::INFINITY;

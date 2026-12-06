@@ -4,10 +4,12 @@ mod avoidance;
 mod damage_chance;
 mod extra;
 mod hitpool;
+mod life_loss;
 mod misc;
 mod pools;
 mod recoup;
 mod recovery;
+mod reduce;
 mod taken;
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
@@ -17,6 +19,7 @@ use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
 pub(in crate::calc) use self::extra::emit_pre_defence_gear;
 pub(super) use self::hitpool::reservations as calculate_reservations;
+use self::life_loss::{HitTotals, record_life_loss, record_net_life};
 pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defence};
 use self::pools::{
     PoolInfo, max_hit_for_type, number_of_hits_to_die, number_of_hits_to_die_tracked, pools_info,
@@ -440,9 +443,9 @@ fn record_ehp(
     let mitigated_taken: [f64; TYPE_COUNT] =
         std::array::from_fn(|i| taken_hits[i] * dmg_info.per_type_mult[i]);
     let track_recoup = number(out, "anyRecoup") > 0.0;
-    let mut recoupable = [0.0; TYPE_COUNT];
-    let mitigated_hits = if track_recoup {
-        number_of_hits_to_die_tracked(env, out, pools, &mitigated_taken, &mut recoupable)
+    let mut totals = HitTotals::default();
+    let mitigated_hits = if track_recoup || pools.life_loss.is_some() {
+        number_of_hits_to_die_tracked(env, out, pools, &mitigated_taken, &mut totals)
     } else {
         number_of_hits_to_die(env, out, pools, &mitigated_taken)
     };
@@ -460,9 +463,13 @@ fn record_ehp(
             out.set("EHPSurvivalTime", survival);
         }
     }
-    if track_recoup {
-        recoup::record_recoup(env, out, &recoupable, (mitigated_hits, survival));
+    if pools.life_loss.is_some() {
+        record_life_loss(env, out, totals.life_loss, survival);
     }
+    if track_recoup {
+        recoup::record_recoup(env, out, &totals.recoupable, (mitigated_hits, survival));
+    }
+    record_net_life(out);
 }
 
 fn enemy_skill_time(env: &Env) -> f64 {
