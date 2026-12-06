@@ -77,13 +77,48 @@ impl SupportRankStat {
         }
     }
 
-    /// Value of the stat in `output`, or `None` when it is missing or not finite.
-    pub(super) fn value(self, output: &UnifiedCalcOutput) -> Option<f64> {
+    /// Key and finite value of the stat in `output`, or `None` when it is missing or not finite.
+    pub(super) fn resolve(self, output: &UnifiedCalcOutput) -> Option<(&'static str, f64)> {
         self.output_keys()
             .iter()
-            .find_map(|key| output.stat(key))
-            .filter(|value| value.is_finite())
+            .find_map(|&key| output.stat(key).map(|value| (key, value)))
+            .filter(|(_, value)| value.is_finite())
+            .map(|(key, value)| (key, normalize_zero(value)))
     }
+}
+
+/// Resolved output key and finite baseline value of each stat, in [`SupportRankStat::index`]
+/// order.
+pub(super) type ResolvedBaselines = [Option<(&'static str, f64)>; 5];
+
+/// Normalizes `-0.0` to `+0.0` so JSON output and `f64::total_cmp` treat zero consistently.
+fn normalize_zero(value: f64) -> f64 {
+    if value == 0.0 { 0.0 } else { value }
+}
+
+/// Reads each stat from `output` using the exact key resolved on the baseline.
+pub(super) fn read_resolved(
+    output: &UnifiedCalcOutput,
+    baselines: &ResolvedBaselines,
+) -> [Option<f64>; 5] {
+    baselines.map(|resolved| {
+        let (key, _) = resolved?;
+        output.stat(key).filter(|value| value.is_finite())
+    })
+}
+
+/// Computes `(delta, relative_delta)` from `before` and `after`, normalizing `-0.0` to `+0.0`
+/// and returning `None` when `delta` is not finite.
+pub(super) fn stat_deltas(before: f64, after: f64) -> Option<(f64, f64)> {
+    let delta = normalize_zero(after - before);
+    if !delta.is_finite() {
+        return None;
+    }
+    let relative_delta = (before > 0.0)
+        .then(|| delta / before)
+        .filter(|value| value.is_finite())
+        .map_or(0.0, normalize_zero);
+    Some((delta, relative_delta))
 }
 
 /// Stat change of adding one support gem to the group.
@@ -350,7 +385,7 @@ impl SupportRankingSnapshot {
     ) -> Result<SupportRankingBatch, AppError> {
         let key = self.key.clone();
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
-        let baselines = SupportRankStat::ALL.map(|each| each.value(&baseline));
+        let baselines = SupportRankStat::ALL.map(|each| each.resolve(&baseline));
         let mut results = SupportRankSlots::default();
         if baselines[stat.index()].is_none() {
             // The other stats are not evaluated, so they stay uncalculated.
@@ -362,12 +397,12 @@ impl SupportRankingSnapshot {
             &candidates,
             workers,
             || self.doc.clone(),
-            |doc, candidate| self.evaluate_candidate(doc, candidate),
+            |doc, candidate| self.evaluate_candidate(doc, candidate, &baselines),
         );
-        for (each, before) in SupportRankStat::ALL.into_iter().zip(baselines) {
-            results[each.index()] = Some(before.map_or_else(
+        for (each, resolved) in SupportRankStat::ALL.into_iter().zip(baselines) {
+            results[each.index()] = Some(resolved.map_or_else(
                 || SupportRankingResult::empty(key.group_index, each),
-                |before| self.ranking(each, before, &rows),
+                |(_, before)| self.ranking(each, before, &rows),
             ));
         }
         Ok(SupportRankingBatch { key, results })
@@ -378,6 +413,7 @@ impl SupportRankingSnapshot {
         &self,
         doc: &mut BuildDocument,
         candidate: &'c Candidate<'a>,
+        baselines: &ResolvedBaselines,
     ) -> Option<CandidateRow<'c, 'a>> {
         skill_group_mut(doc, self.key.group_index)
             .ok()?
@@ -390,7 +426,7 @@ impl SupportRankingSnapshot {
         let after = after.ok()?;
         Some(CandidateRow {
             candidate,
-            after: SupportRankStat::ALL.map(|stat| stat.value(&after)),
+            after: read_resolved(&after, baselines),
         })
     }
 
@@ -404,10 +440,8 @@ impl SupportRankingSnapshot {
         let mut entries: Vec<SupportRankEntry> = rows
             .iter()
             .filter_map(|row| {
-                let delta = row.after[stat.index()]? - before;
-                delta
-                    .is_finite()
-                    .then(|| entry(row.candidate, delta, before))
+                let (delta, relative_delta) = stat_deltas(before, row.after[stat.index()]?)?;
+                Some(entry(row.candidate, delta, relative_delta))
             })
             .collect();
         entries.sort_by(|a, b| {
@@ -425,7 +459,7 @@ impl SupportRankingSnapshot {
     }
 }
 
-fn entry(candidate: &Candidate<'_>, delta: f64, before: f64) -> SupportRankEntry {
+fn entry(candidate: &Candidate<'_>, delta: f64, relative_delta: f64) -> SupportRankEntry {
     let option = GemOption::from_def(candidate.gem);
     SupportRankEntry {
         gem_id: option.gem_id,
@@ -436,6 +470,6 @@ fn entry(candidate: &Candidate<'_>, delta: f64, before: f64) -> SupportRankEntry
         quality: candidate.spec.quality.unwrap_or(0),
         tags: option.tags,
         delta,
-        relative_delta: if before > 0.0 { delta / before } else { 0.0 },
+        relative_delta,
     }
 }

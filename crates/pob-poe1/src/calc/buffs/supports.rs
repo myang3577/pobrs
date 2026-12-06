@@ -116,15 +116,7 @@ fn imbued_supports<'a>(
             .find_map(|g| find_imbued_support(data, g.imbued_support.as_deref()?))
     });
     gem.into_iter()
-        .flat_map(|gem| {
-            [
-                Some(gem.granted_effect_id.as_str()),
-                gem.secondary_granted_effect_id.as_deref(),
-            ]
-        })
-        .flatten()
-        .filter_map(|id| data.skill_by_id(id))
-        .filter(|skill| skill.is_support)
+        .flat_map(|gem| gem_support_skills(data, gem))
         .map(|skill| granted_effect(skill, 1))
         .collect()
 }
@@ -296,18 +288,51 @@ pub fn compatible_support_skill_ids(
         .gems
         .iter()
         .filter(|gem| gem.is_support)
-        .filter_map(|gem| data.skill_for_gem(gem))
-        .filter(|skill| skill.is_support && !collides_with_any(skill, &socketed))
-        .filter(|skill| {
-            type_sets
-                .iter()
-                .any(|types| can_support_types(skill, types))
-        })
-        .map(|skill| skill.id.as_str())
+        .filter(|gem| is_compatible_support_gem(data, gem, &socketed, &type_sets))
+        .map(|gem| gem.granted_effect_id.as_str())
         .collect();
     ids.sort_unstable();
     ids.dedup();
     ids.into_iter().map(str::to_owned).collect()
+}
+
+/// Support skills granted by `gem`: its primary effect and any support `secondaryGrantedEffect`.
+fn gem_support_skills<'a>(
+    data: &'a GameDataBundle,
+    gem: &GemDef,
+) -> impl Iterator<Item = &'a SkillDef> {
+    [
+        data.skill_for_gem(gem),
+        gem.secondary_granted_effect_id
+            .as_deref()
+            .and_then(|id| data.skill_by_id(id)),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|skill| skill.is_support)
+}
+
+/// True when `gem` grants at least one support skill that fits `type_sets` and none of its
+/// support skills collides with `socketed`.
+fn is_compatible_support_gem(
+    data: &GameDataBundle,
+    gem: &GemDef,
+    socketed: &[&SkillDef],
+    type_sets: &[BTreeSet<String>],
+) -> bool {
+    let mut fits = false;
+    for skill in gem_support_skills(data, gem) {
+        if collides_with_any(skill, socketed) {
+            return false;
+        }
+        if type_sets
+            .iter()
+            .any(|types| can_support_types(skill, types))
+        {
+            fits = true;
+        }
+    }
+    fits
 }
 
 /// Enabled active skills of a group, as the calculation collects them.
