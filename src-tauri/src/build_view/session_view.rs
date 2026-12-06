@@ -1,0 +1,30 @@
+//! Active build session flags exposed flat on [`crate::BuildView`].
+
+use pob_app::AppState;
+use serde::Serialize;
+
+/// Undo/redo, unsaved-change, and saved-name state of the active build.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct SessionView {
+    /// Whether an edit can be undone.
+    pub can_undo: bool,
+    /// Whether an undone edit can be redone.
+    pub can_redo: bool,
+    /// Whether the active build differs from its last saved, loaded, or imported state.
+    pub is_dirty: bool,
+    /// Saved build name when loaded from or saved to the saved-builds store.
+    pub active_build_name: Option<String>,
+}
+
+impl SessionView {
+    /// Snapshots the active session state.
+    #[must_use]
+    pub(crate) fn of(state: &AppState) -> Self {
+        Self {
+            can_undo: state.can_undo(),
+            can_redo: state.can_redo(),
+            is_dirty: state.is_dirty(),
+            active_build_name: state.active_build_name().map(str::to_owned),
+        }
+    }
+}

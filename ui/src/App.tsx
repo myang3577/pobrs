@@ -2,17 +2,19 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
+/* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
 import type { BuildView, Game, IpcClient } from "./backend/types";
 import { TABS, Workspace } from "./Workspace";
 import { useMemo, useState } from "react";
+import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
 import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
 import { createIpcClient } from "./backend/ipc";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
+import { useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useWorkbench } from "./state/use-workbench";
 
 interface AppProps {
@@ -28,6 +30,18 @@ function buildOfGame(build: BuildView | undefined, game: Game): BuildView | unde
   return undefined;
 }
 
+/** Loads a saved build, letting `runOrThrow` surface failures in the workbench error banner. */
+async function loadSavedWithBanner(
+  load: (name: string) => Promise<void>,
+  name: string,
+): Promise<void> {
+  try {
+    await load(name);
+  } catch {
+    // Error message is already stored by `runOrThrow`.
+  }
+}
+
 /** Root desktop workbench for PoE 1 and PoE 2. */
 function App({ client }: AppProps): JSX.Element {
   const backend = useMemo(() => client ?? createIpcClient(), [client]);
@@ -36,6 +50,7 @@ function App({ client }: AppProps): JSX.Element {
   const game = workbench.status?.active_game ?? "poe1";
   const build = buildOfGame(workbench.build, game);
   const comparison = useBaselineComparison(game);
+  const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
 
   return (
     <div className="app-shell">
@@ -53,7 +68,14 @@ function App({ client }: AppProps): JSX.Element {
           setTab("Import");
         }}
         onNewBuild={() => {
-          void workbench.handleNewBuild(game);
+          guard.request(() => {
+            void workbench.handleNewBuild(game);
+          });
+        }}
+        onGuardedLoad={(name) => {
+          guard.request(() => {
+            void loadSavedWithBanner(workbench.savedBuilds.load, name);
+          });
         }}
       />
       <div className="app-body">
@@ -89,9 +111,30 @@ function App({ client }: AppProps): JSX.Element {
             build={build}
             baseline={comparison.baseline?.stats}
             workbench={workbench}
+            onImport={(input) => {
+              guard.request(() => {
+                void workbench.handleImport(input);
+              });
+            }}
+            onImportFile={(path) => {
+              guard.request(() => {
+                void workbench.handleImportFile(path);
+              });
+            }}
           />
         </main>
       </div>
+      {guard.pending !== undefined && (
+        <DiscardChangesModal
+          activeBuildName={workbench.build?.active_build_name ?? null}
+          onConfirm={() => {
+            guard.confirm();
+          }}
+          onCancel={() => {
+            guard.cancel();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,10 +1,6 @@
 // Zero check for post-scaling total reads clearer as a numeric literal.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Null represents Rust Option::None on StatBreakdown.override_value.
-
-// Props and callback signatures are readonly at the interface level.
-
 import {
   breakdownStatLabel,
   formatBreakdownFinal,
@@ -71,7 +67,7 @@ function renderSummary(statKey: string, breakdown: StatBreakdown): JSX.Element {
 }
 
 function renderBody(props: StatBreakdownPanelProps): JSX.Element {
-  if (props.status === "loading") {
+  if (props.status === "loading" && props.breakdown === undefined) {
     return <p className="muted">Loading modifier breakdown…</p>;
   }
   if (props.status === "error") {
@@ -103,6 +99,7 @@ function renderBody(props: StatBreakdownPanelProps): JSX.Element {
 function StatBreakdownPanel(props: StatBreakdownPanelProps): JSX.Element {
   const label = breakdownStatLabel(props.statKey);
   const showKey = label !== props.statKey;
+  const refreshing = props.status === "loading" && props.breakdown !== undefined;
   return (
     <section aria-label="Stat Breakdown" className="stat-breakdown-panel">
       <div className="breakdown-header">
@@ -111,6 +108,11 @@ function StatBreakdownPanel(props: StatBreakdownPanelProps): JSX.Element {
             {label}
             {showKey && <span className="breakdown-key"> ({props.statKey})</span>}
           </h3>
+          {refreshing && (
+            <span className="muted" role="status">
+              Updating…
+            </span>
+          )}
         </div>
         <button type="button" aria-label="Close stat breakdown" onClick={props.onClose}>
           Close

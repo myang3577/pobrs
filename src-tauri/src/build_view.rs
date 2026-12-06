@@ -19,6 +19,7 @@ pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
 use self::config_views::{active_config_text, config_view, custom_mod_blocks_view};
 use self::item_views::{BuildItemView, all_items};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
+pub use self::session_view::SessionView;
 use self::set_views::{SetViews, set_views};
 
 pub(crate) mod breakdown;
@@ -28,6 +29,7 @@ pub(crate) mod cluster_view;
 pub(crate) mod config_views;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
+pub(crate) mod session_view;
 pub(crate) mod set_views;
 #[cfg(test)]
 mod skill_views_tests;
@@ -164,10 +166,9 @@ pub struct BuildView {
     /// Tree specs, item sets, skill sets, config sets, and their active IDs.
     #[serde(flatten)]
     pub sets: SetViews,
-    /// Whether an edit can be undone.
-    pub can_undo: bool,
-    /// Whether an undone edit can be redone.
-    pub can_redo: bool,
+    /// Undo/redo, dirty state, and saved build name.
+    #[serde(flatten)]
+    pub session: SessionView,
 }
 
 /// Picks the entry with the active id. Falls back to the first entry, as upstream does.
@@ -332,8 +333,7 @@ pub(crate) fn build_view(
     data: Option<&GameDataBundle>,
     output: Option<UnifiedCalcOutput>,
     allocation_counts: AllocationCounts,
-    can_undo: bool,
-    can_redo: bool,
+    session: SessionView,
 ) -> BuildView {
     let evaluated = output.is_some();
     let (stats, non_finite_stats, flags, strings, warnings) =
@@ -394,8 +394,7 @@ pub(crate) fn build_view(
         jewel_items: jewel_items(doc),
         cluster_graph: cluster_graph_view(doc, tree),
         sets: set_views(doc),
-        can_undo,
-        can_redo,
+        session,
     }
 }
 
@@ -427,8 +426,7 @@ mod tests {
             None,
             Some(output),
             AllocationCounts::default(),
-            false,
-            false,
+            SessionView::default(),
         );
         assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
         assert_eq!(
@@ -472,8 +470,7 @@ mod tests {
                 None,
                 None,
                 AllocationCounts::default(),
-                false,
-                false,
+                SessionView::default(),
             )
             .tree_version
         };
@@ -488,8 +485,7 @@ mod tests {
             None,
             None,
             AllocationCounts::default(),
-            false,
-            false,
+            SessionView::default(),
         ))?;
         assert!(json["tree_version"].is_null());
         Ok(())
@@ -510,8 +506,7 @@ mod tests {
             None,
             None,
             AllocationCounts::default(),
-            false,
-            false,
+            SessionView::default(),
         );
         assert_eq!(view.weapon_set1_nodes, [2, 3]);
         assert_eq!(view.weapon_set2_nodes, [4]);
@@ -526,8 +521,7 @@ mod tests {
             None,
             None,
             AllocationCounts::default(),
-            false,
-            false,
+            SessionView::default(),
         );
         assert!(view.weapon_set1_nodes.is_empty() && view.weapon_set2_nodes.is_empty());
         Ok(())

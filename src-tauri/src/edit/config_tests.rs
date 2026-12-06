@@ -85,10 +85,10 @@ fn config_payload_deserializes_from_ui_json() -> TestResult {
 fn desktop_remove_config_input_clears_key_and_supports_undo() -> TestResult {
     let state = loaded_state()?;
     let noop = state.remove_config_input("missingKey")?;
-    assert!(!noop.can_undo);
+    assert!(!noop.session.can_undo);
 
     let removed = state.remove_config_input("usePowerCharges")?;
-    assert!(removed.can_undo);
+    assert!(removed.session.can_undo);
     assert!(
         !removed
             .config

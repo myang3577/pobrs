@@ -1,8 +1,11 @@
 // Demo breakdown fixtures mirror Rust StatBreakdown payloads, including null for Option::None.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BreakdownEntry, BuildView, Game, StatBreakdown } from "../types";
 
+// Keep these lists aligned with `SUPPORTED_BREAKDOWN_STATS` in
+// `crates/pob-poe1/src/calc/breakdown.rs` and `crates/pob-poe2/src/calc/breakdown.rs`.
 const SHARED_BREAKDOWN_STATS: readonly string[] = [
   "Str",
   "Dex",
@@ -209,4 +212,16 @@ function mockStatBreakdown(build: BuildView, stat: string): StatBreakdown | unde
   return genericBreakdown(build, stat, value);
 }
 
-export { mockStatBreakdown, supportedBreakdownStatsForGame };
+/** Returns a demo stat breakdown when the active build's game data is loaded. */
+function demoStatBreakdown(
+  build: BuildView | undefined,
+  loaded: ReadonlySet<Game>,
+  stat: string,
+): StatBreakdown | undefined {
+  if (build === undefined || !loaded.has(build.game)) {
+    return undefined;
+  }
+  return mockStatBreakdown(build, stat);
+}
+
+export { demoStatBreakdown, supportedBreakdownStatsForGame };

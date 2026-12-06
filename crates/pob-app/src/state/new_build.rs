@@ -107,7 +107,9 @@ impl AppState {
         let doc = blank_build(game, self.bundle(game));
         let summary = BuildSummary::from_document(&doc);
         self.active_game = game;
+        self.build_name = None;
         self.history.clear();
+        self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
         Ok(())
     }

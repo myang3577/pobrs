@@ -343,3 +343,51 @@ fn stat_breakdown_surfaces_tree_item_and_config_sources_for_both_games() -> Test
     ));
     Ok(())
 }
+
+#[test]
+fn sanitize_breakdown_drops_non_finite_totals_and_rows() -> TestResult {
+    use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
+    use pob_core::mod_db::ModType;
+
+    use crate::evaluate::sanitize_breakdown;
+
+    for non_finite in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let mut bad_final = StatBreakdown::new("TotalDPS");
+        bad_final.final_value = non_finite;
+        assert_eq!(sanitize_breakdown(bad_final), None);
+
+        let mut bad_base = StatBreakdown::new("TotalDPS");
+        bad_base.base_total = non_finite;
+        assert_eq!(sanitize_breakdown(bad_base), None);
+    }
+
+    let mut mixed = StatBreakdown::new("Life");
+    mixed.final_value = 120.0;
+    mixed.base_total = 100.0;
+    mixed.inc_total = 20.0;
+    mixed.override_value = Some(f64::INFINITY);
+    mixed.entries = vec![
+        BreakdownEntry {
+            mod_name: "Life".to_owned(),
+            mod_type: ModType::Base,
+            value: 50.0,
+            source: "Tree:Node".to_owned(),
+            primary: true,
+        },
+        BreakdownEntry {
+            mod_name: "Life".to_owned(),
+            mod_type: ModType::Inc,
+            value: f64::NAN,
+            source: "Broken".to_owned(),
+            primary: true,
+        },
+    ];
+    let clean = sanitize_breakdown(mixed).ok_or("expected finite breakdown")?;
+    assert_eq!(clean.override_value, None);
+    assert_eq!(clean.entries.len(), 1);
+    assert_eq!(clean.entries[0].value, 50.0);
+    let json = serde_json::to_value(&clean)?;
+    assert!(json["final_value"].is_number());
+    assert!(json["override_value"].is_null());
+    Ok(())
+}

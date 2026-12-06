@@ -303,9 +303,24 @@ pub const fn supported_breakdown_stats(game: Game) -> &'static [&'static str] {
     }
 }
 
+/// Drops non-finite breakdowns or rows so JSON IPC never emits `null` for `f64` fields.
+pub(crate) fn sanitize_breakdown(mut breakdown: StatBreakdown) -> Option<StatBreakdown> {
+    let summary_finite = breakdown.final_value.is_finite()
+        && breakdown.base_total.is_finite()
+        && breakdown.inc_total.is_finite()
+        && breakdown.more_mult.is_finite()
+        && breakdown.post_scaling_total.is_finite();
+    if !summary_finite {
+        return None;
+    }
+    breakdown.override_value = breakdown.override_value.filter(|v| v.is_finite());
+    breakdown.entries.retain(|entry| entry.value.is_finite());
+    Some(breakdown)
+}
+
 /// Calculates the modifier breakdown of one `mainOutput` stat for `doc`.
 ///
-/// Returns `Ok(None)` when `stat` is unsupported or absent from the calculation output.
+/// Returns `Ok(None)` when `stat` is unsupported, absent, or non-finite in the calculation output.
 ///
 /// # Errors
 ///
@@ -317,7 +332,7 @@ pub fn stat_breakdown(
     stat: &str,
 ) -> Result<Option<StatBreakdown>, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
-    match doc.game {
+    let breakdown = match doc.game {
         Game::Poe1 => {
             let data = pob_poe1::calc::Poe1GameData {
                 tree,
@@ -325,7 +340,7 @@ pub fn stat_breakdown(
                 constants: bundle.constants.as_ref(),
             };
             pob_poe1::calc::stat_breakdown(doc, &data, stat)
-                .map_err(|err| AppError::Calc(err.to_string()))
+                .map_err(|err| AppError::Calc(err.to_string()))?
         }
         Game::Poe2 => {
             let data = pob_poe2::calc::Poe2GameData {
@@ -334,7 +349,8 @@ pub fn stat_breakdown(
                 constants: bundle.constants.as_ref(),
             };
             pob_poe2::calc::stat_breakdown(doc, &data, stat)
-                .map_err(|err| AppError::Calc(err.to_string()))
+                .map_err(|err| AppError::Calc(err.to_string()))?
         }
-    }
+    };
+    Ok(breakdown.and_then(sanitize_breakdown))
 }

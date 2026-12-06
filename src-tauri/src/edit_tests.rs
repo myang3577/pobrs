@@ -127,7 +127,7 @@ fn desktop_character_choices_reject_unknown_values() -> TestResult {
     );
     let after = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(after, before);
-    assert!(!after.can_undo);
+    assert!(!after.session.can_undo);
     Ok(())
 }
 

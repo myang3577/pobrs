@@ -34,8 +34,8 @@ import {
   parseStatMap,
   parseStringArray,
   parseStringMap,
-} from "./validator-primitives";
-import { parseTreeFields } from "./tree-validators";
+} from "./validate/primitives";
+import { parseTreeFields } from "./validate/tree";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -213,6 +213,7 @@ function parseNonFiniteStats(
 function parseBuildView(value: unknown, command: string): BuildView {
   const obj = expectRecord(value, command, "response");
   return {
+    active_build_name: expectNullableString(obj, "active_build_name", command),
     active_config_set: expectNumber(obj, "active_config_set", command),
     active_item_set: expectNumber(obj, "active_item_set", command),
     active_skill_set: expectNumber(obj, "active_skill_set", command),
@@ -231,6 +232,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     evaluated: expectBoolean(obj, "evaluated", command),
     flags: parseBooleanMap(obj, "flags", command),
     game: parseGameValue(obj["game"], command, "game"),
+    is_dirty: expectBoolean(obj, "is_dirty", command),
     item_sets: parseSetSummaries(obj, "item_sets", command),
     items: expectArray(obj, "items", command).map((entry, idx) =>
       parseItemView(entry, command, idx),
@@ -248,6 +250,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     ),
     stats: parseStatMap(obj, "stats", command),
     strings: parseStringMap(obj, "strings", command),
+    supported_breakdown_stats: parseStringArray(obj, "supported_breakdown_stats", command),
     tree_specs: parseSetSummaries(obj, "tree_specs", command),
     tree_version: expectNullableString(obj, "tree_version", command),
     use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
@@ -261,17 +264,6 @@ function parseOptionalBuildView(value: unknown, command: string): BuildView | un
     return undefined;
   }
   return parseBuildView(value, command);
-}
-
-/** The names that a saved builds command returns. */
-function parseSavedBuildNames(value: unknown, command: string): readonly string[] {
-  if (
-    !Array.isArray(value) ||
-    !value.every((entry): entry is string => typeof entry === "string")
-  ) {
-    throw invalidResponse(command, "expected an array of build names");
-  }
-  return value;
 }
 
 function parseExportedBuild(value: unknown, command: string): ExportedBuild {
@@ -288,11 +280,11 @@ export {
   parseBuildView,
   parseExportedBuild,
   parseOptionalBuildView,
-  parseSavedBuildNames,
 };
+export { parseOptionalPath, parseSavedBuildNames } from "./validate/primitives";
+export { parseOptionalStatBreakdown } from "./validate/breakdown";
 export {
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalTreeGraphView,
-} from "./tree-validators";
-export { parseOptionalStatBreakdown } from "./validator-primitives";
+} from "./validate/tree";

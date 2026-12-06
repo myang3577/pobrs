@@ -1,5 +1,3 @@
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
 import type { BuildView, Game } from "../backend/types";
 import type { BaselineStats } from "../stats/stat-delta";
 import { mergedStats } from "../stats/merged-stats";
@@ -15,8 +13,10 @@ interface Baseline {
 interface BaselineComparison {
   /** The pinned baseline. `undefined` when none is pinned or it belongs to another game. */
   readonly baseline: Baseline | undefined;
-  /** Pins the calculated stats of the build, replacing any pinned baseline. */
+  /** Pins the calculated stats of the active build, replacing any pinned baseline. */
   readonly pin: (build: BuildView) => void;
+  /** Pins the calculated stats of any build with an optional custom label. */
+  readonly pinBuild: (build: BuildView, label?: string) => void;
   readonly clear: () => void;
 }
 
@@ -45,16 +45,24 @@ function useBaselineComparison(game: Game): BaselineComparison {
   if (pinned !== undefined && pinned.game !== game) {
     setPinned(undefined);
   }
+  function pinBuild(build: BuildView, label?: string): void {
+    setPinned({
+      game: build.game,
+      label: label ?? baselineLabel(build),
+      stats: snapshotStats(build),
+    });
+  }
   return {
     baseline: pinned,
     clear: () => {
       setPinned(undefined);
     },
     pin: (build) => {
-      setPinned({ game: build.game, label: baselineLabel(build), stats: snapshotStats(build) });
+      pinBuild(build);
     },
+    pinBuild,
   };
 }
 
-export { snapshotStats, useBaselineComparison };
+export { baselineLabel, snapshotStats, useBaselineComparison };
 export type { BaselineComparison };

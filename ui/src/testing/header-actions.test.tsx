@@ -1,15 +1,5 @@
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
-
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
-
-// Tauri payloads use null for Option::None.
-/* oxlint-disable unicorn/no-null */
-
-// Test mocks require async signatures without await.
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
 import {
   POE1_XML,
@@ -54,31 +44,43 @@ async function flushTimers(ms: number): Promise<void> {
 }
 
 describe("header new build", () => {
-  it("supports cancelling New Build when a build is active", async () => {
+  it("guards New Build with the discard modal when the build is dirty", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
+    openTab("Notes");
+    fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Unsaved edit" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
+    await screen.findByText("Unsaved changes");
     const newBuildSpy = vi.spyOn(client, "newBuild");
 
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    expect(newBuildSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(newBuildSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "New Build" })).toBeInstanceOf(HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect([newBuildSpy.mock.calls.length, screen.queryByRole("dialog")]).toStrictEqual([0, null]);
+
+    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Discard changes" }));
+    openTab("Import");
+    await screen.findByText("Started a new PoE 1 build.");
+    const build = await currentBuild(client);
+    expect([build.level, build.is_dirty]).toStrictEqual([1, false]);
   });
 
-  it("starts a clean build after confirming New Build", async () => {
+  it("starts a clean build immediately when there are no unsaved changes", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm new?" }));
     await screen.findByText("Started a new PoE 1 build.");
-
     const build = await currentBuild(client);
-    expect(build.level).toBe(1);
-    expect(build.class_name).toBe("Marauder");
-    expect(build.allocated_nodes).toStrictEqual([1]);
-    expect(build.skills).toStrictEqual([]);
-    expect(build.items).toStrictEqual([]);
+    expect([
+      screen.queryByRole("dialog"),
+      build.level,
+      build.class_name,
+      build.allocated_nodes,
+      build.skills,
+      build.items,
+    ]).toStrictEqual([null, 1, "Marauder", [1], [], []]);
   });
 
   it("starts a PoE 2 build after switching the game, without an imported build", async () => {

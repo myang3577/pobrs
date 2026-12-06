@@ -1,0 +1,148 @@
+//! Tests for saved-build dirty state, non-mutating comparison evaluation, and XML file I/O.
+
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use pob_core::Game;
+
+use crate::DesktopState;
+use crate::tests::test_bundle_internal;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const BUILD_A: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
+    mainSocketGroup=\"1\"/>\
+    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+    <Notes>Build A</Notes></PathOfBuilding>";
+
+const BUILD_B: &str = "<PathOfBuilding><Build level=\"45\" className=\"Marauder\" \
+    mainSocketGroup=\"1\"/>\
+    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+    <Notes>Build B</Notes></PathOfBuilding>";
+
+const POE2_BUILD: &str = "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
+    mainSocketGroup=\"1\"/>\
+    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>";
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(label: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+        Ok(Self(std::env::temp_dir().join(format!(
+            "pobrs_persist_{label}_{}_{nanos}",
+            std::process::id()
+        ))))
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
+    let dir = TempDir::new("dirty")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(BUILD_A)?;
+    let initial = state.build_view()?.ok_or("missing view")?;
+    assert!(!initial.session.is_dirty);
+    assert_eq!(initial.session.active_build_name, None);
+
+    let edited = state.update_notes("Edited".to_owned())?;
+    assert!(edited.session.is_dirty);
+    assert!(state.is_dirty());
+
+    state.save_build("Alpha")?;
+    let after_save = state.build_view()?.ok_or("missing view")?;
+    assert!(!after_save.session.is_dirty);
+    assert_eq!(
+        after_save.session.active_build_name.as_deref(),
+        Some("Alpha")
+    );
+
+    // Editing again makes it dirty while preserving the saved name.
+    let redirtied = state.update_notes("More edits".to_owned())?;
+    assert!(redirtied.session.is_dirty);
+    assert_eq!(
+        redirtied.session.active_build_name.as_deref(),
+        Some("Alpha")
+    );
+
+    let reloaded = state.load_saved_build("Alpha")?;
+    assert!(!reloaded.session.is_dirty);
+    assert_eq!(reloaded.session.active_build_name.as_deref(), Some("Alpha"));
+    assert_eq!(reloaded.notes, "Edited");
+    Ok(())
+}
+
+#[test]
+fn evaluate_saved_build_is_read_only_and_checks_bundle_and_name() -> TestResult {
+    let dir = TempDir::new("compare")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+
+    state.import_build(BUILD_B)?;
+    state.save_build("SavedB")?;
+    state.import_build(POE2_BUILD)?;
+    state.save_build("SavedPoe2")?;
+
+    // Active build is Build A with unsaved edits and saved name "Working".
+    state.import_build(BUILD_A)?;
+    state.save_build("Working")?;
+    state.update_notes("Unsaved edit".to_owned())?;
+    assert!(state.is_dirty());
+
+    let compared = state.evaluate_saved_build("SavedB")?;
+    assert_eq!(compared.level, 45);
+    assert!(compared.evaluated);
+    assert!(compared.stats.contains_key("Life"));
+    assert!(!compared.session.is_dirty);
+    assert_eq!(compared.session.active_build_name, None);
+
+    // Active build, its dirty state, and its saved name must remain untouched.
+    let active = state.build_view()?.ok_or("missing active view")?;
+    assert_eq!(active.level, 30);
+    assert_eq!(active.notes, "Unsaved edit");
+    assert!(active.session.is_dirty);
+    assert_eq!(active.session.active_build_name.as_deref(), Some("Working"));
+
+    assert!(state.evaluate_saved_build("missing").is_err());
+    let missing_bundle = state.evaluate_saved_build("SavedPoe2");
+    assert!(missing_bundle.is_err_and(|msg| msg.contains("PoE 2")));
+    Ok(())
+}
+
+#[test]
+fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult {
+    let dir = TempDir::new("files")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(BUILD_A)?;
+    state.save_build("SavedA")?;
+    state.update_notes("File export note".to_owned())?;
+    assert!(state.is_dirty());
+
+    let xml_path = dir.0.join("exports").join("build.xml");
+    state.export_build_file(&xml_path)?;
+    assert!(xml_path.exists());
+    // Exporting to a standalone file does not clear dirty state or change active_build_name.
+    let after_export = state.build_view()?.ok_or("missing view")?;
+    assert!(after_export.session.is_dirty);
+    assert_eq!(
+        after_export.session.active_build_name.as_deref(),
+        Some("SavedA")
+    );
+
+    let other = DesktopState::new(dir.0.join("builds2"), dir.0.join("settings2.json"));
+    let summary = other.import_build_file(&xml_path)?;
+    assert_eq!(summary.level, 30);
+    let imported = other.build_view()?.ok_or("missing imported view")?;
+    assert_eq!(imported.notes, "File export note");
+    assert!(!imported.session.is_dirty);
+    assert_eq!(imported.session.active_build_name, None);
+
+    assert!(other.import_build_file(&dir.0.join("missing.xml")).is_err());
+    Ok(())
+}

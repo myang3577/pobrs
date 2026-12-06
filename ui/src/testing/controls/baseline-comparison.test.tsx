@@ -7,6 +7,7 @@
 
 import {
   POE1_XML,
+  POE2_XML,
   currentBuild,
   importBuild,
   inspectorStatNames,
@@ -213,5 +214,55 @@ describe("baseline comparison", () => {
     expect(changed.map((row) => row.name)).toStrictEqual(["RemovedDps"]);
     expect(removed?.value).toBe("—");
     expect(removed?.delta).toStrictEqual({ direction: "negative", text: "-2,500 (-100%)" });
+  });
+});
+
+async function saveCurrentBuildAs(name: string): Promise<void> {
+  click("Builds");
+  const dialog = await screen.findByRole("dialog", { name: "Saved builds" });
+  fireEvent.change(within(dialog).getByLabelText("Build name"), { target: { value: name } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await within(dialog).findByText("(active)");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+}
+
+describe("baseline comparison against saved builds", () => {
+  it("compares against a saved build without altering the active build or dirty state", async () => {
+    const client = await renderApp();
+    await loadData("PoE 1");
+    await importBuild(POE1_XML);
+    await saveCurrentBuildAs("SavedBase");
+
+    // Edit active build (+40 Life via Oak) so it becomes dirty and diverges from SavedBase.
+    openTab("Config");
+    fireEvent.change(screen.getByLabelText("Bandit quest"), { target: { value: "Oak" } });
+    await screen.findByText("Unsaved changes");
+
+    const picker = screen.getByLabelText<HTMLSelectElement>("Compare against saved build");
+    await within(picker).findByRole("option", { name: "SavedBase" });
+    fireEvent.change(picker, { target: { value: "SavedBase" } });
+
+    await screen.findByText("Comparing vs Saved: SavedBase · Marauder / Juggernaut · Lv 90");
+    await within(sidebar()).findByText("+40 (+1%)");
+    expect(screen.getByText("Unsaved changes")).toBeInstanceOf(HTMLElement);
+    const active = await currentBuild(client);
+    expect([active.is_dirty, active.active_build_name]).toStrictEqual([true, "SavedBase"]);
+  });
+
+  it("shows an error when picking a saved build of the other game", async () => {
+    await renderApp();
+    await loadData("PoE 1");
+    await loadData("PoE 2");
+    await importBuild(POE2_XML);
+    await saveCurrentBuildAs("Sorc");
+
+    await importBuild(POE1_XML);
+    const picker = screen.getByLabelText<HTMLSelectElement>("Compare against saved build");
+    await within(picker).findByRole("option", { name: "Sorc" });
+    fireEvent.change(picker, { target: { value: "Sorc" } });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Sorc is a PoE 2 build. Switch game to compare.");
+    expect(screen.queryByText(/Comparing vs/u)).toBeNull();
   });
 });

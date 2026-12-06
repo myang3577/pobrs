@@ -51,7 +51,7 @@ fn imbued_support_is_set_cleared_and_undone() -> TestResult {
         set.skills[0].imbued_support.as_deref(),
         Some("Arrogance Support")
     );
-    assert!(set.can_undo);
+    assert!(set.session.can_undo);
 
     let cleared = state.set_imbued_support(0, None)?;
     assert_eq!(cleared.skills[0].imbued_support, None);

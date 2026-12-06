@@ -766,6 +766,18 @@ td {
   margin: 0;
 }
 
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .copy-row {
   display: flex;
   align-items: center;
@@ -994,6 +1006,17 @@ button.danger {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.baseline-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.baseline-error {
+  margin: 0;
+  padding: 0.15rem 0.5rem;
 }
 
 .gem-picker {

@@ -1,0 +1,119 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements, unicorn/no-null */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
+
+import {
+  POE1_XML,
+  currentBuild,
+  importBuild,
+  openTab,
+  renderApp,
+} from "../../testing/test-support";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { createIpcClient } from "../../backend/ipc";
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
+});
+
+const NATIVE_RESPONSES: Readonly<Record<string, unknown>> = {
+  export_build_file: null,
+  import_build_file: {
+    ascend_class_name: null,
+    class_name: "Marauder",
+    evaluated: false,
+    game: "poe1",
+    level: 1,
+    stats: {},
+    warnings: [],
+  },
+  "plugin:dialog|open": "/picked/dir",
+  "plugin:dialog|save": null,
+};
+
+async function cancelPick(): Promise<undefined> {
+  await Promise.resolve();
+}
+
+async function handleNativeInvoke(command: string): Promise<unknown> {
+  return NATIVE_RESPONSES[command] ?? null;
+}
+
+describe("import tab native file pickers", () => {
+  it("fills the data directory input on Browse without auto-loading and ignores cancel", async () => {
+    const client = await renderApp();
+    const loadSpy = vi.spyOn(client, "loadGameData");
+
+    fireEvent.click(screen.getByRole("button", { name: "Browse PoE 1 data directory" }));
+    const input = screen.getByLabelText<HTMLInputElement>("PoE 1 data directory");
+    await vi.waitFor(() => {
+      expect(input.value).toBe("/mock/poe1-data");
+    });
+    expect(loadSpy).not.toHaveBeenCalled();
+
+    vi.spyOn(client, "pickPath").mockImplementationOnce(cancelPick);
+    fireEvent.click(screen.getByRole("button", { name: "Browse PoE 1 data directory" }));
+    await Promise.resolve();
+    expect(input.value).toBe("/mock/poe1-data");
+  });
+
+  it("guards Open XML file when dirty and exports XML file without clearing dirty state", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Notes");
+    fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Dirty note" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
+    await screen.findByText("Unsaved changes");
+
+    openTab("Import");
+    const exportSpy = vi.spyOn(client, "exportBuildFile");
+    fireEvent.click(screen.getByRole("button", { name: "Save XML file…" }));
+    await screen.findByText('Exported build XML to "/mock/export.xml".');
+    expect(exportSpy).toHaveBeenCalledWith("/mock/export.xml");
+    expect(screen.getByText("Unsaved changes")).toBeInstanceOf(HTMLElement);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const afterCancel = await currentBuild(client);
+    expect(afterCancel.notes).toBe("Dirty note");
+
+    fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Discard changes" }));
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Unsaved changes")).toBeNull();
+    });
+  });
+
+  it("maps native picker and XML file IPC commands", async () => {
+    const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
+    invoke.mockImplementation(handleNativeInvoke);
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+
+    await client.importBuildFile("/tmp/in.xml");
+    await client.exportBuildFile("/tmp/out.xml");
+    await expect(client.pickPath({ kind: "directory", title: "Pick dir" })).resolves.toBe(
+      "/picked/dir",
+    );
+    await expect(client.pickPath({ kind: "save-xml", title: "Save XML" })).resolves.toBeUndefined();
+    expect(invoke.mock.calls).toStrictEqual([
+      ["import_build_file", { path: "/tmp/in.xml" }],
+      ["export_build_file", { path: "/tmp/out.xml" }],
+      ["plugin:dialog|open", { options: { directory: true, multiple: false, title: "Pick dir" } }],
+      [
+        "plugin:dialog|save",
+        {
+          options: {
+            filters: [{ extensions: ["xml"], name: "Path of Building XML" }],
+            title: "Save XML",
+          },
+        },
+      ],
+    ]);
+  });
+});

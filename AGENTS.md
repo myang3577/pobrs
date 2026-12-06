@@ -31,6 +31,7 @@ Run from repo root:
 - `task run -- <args>`
 - `task build`
 - `task test`
+- `task test:e2e`
 - `task lint`
 - `task format`
 - `task update`

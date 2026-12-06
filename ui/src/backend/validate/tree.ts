@@ -15,7 +15,7 @@ import type {
   TreeJewelSocketView,
   TreeNodeKind,
   TreeNodeView,
-} from "./types";
+} from "../types";
 import {
   expectArray,
   expectBoolean,
@@ -27,7 +27,7 @@ import {
   invalidResponse,
   parseNumberArray,
   parseStringArray,
-} from "./validator-primitives";
+} from "./primitives";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -233,18 +233,6 @@ function parseClusterGraph(
   };
 }
 
-/** A string array that older backends omit. An absent array is empty. */
-function parseOptionalStringArray(
-  obj: Readonly<Record<string, unknown>>,
-  key: string,
-  command: string,
-): readonly string[] {
-  if (obj[key] === undefined) {
-    return [];
-  }
-  return parseStringArray(obj, key, command);
-}
-
 /** The item pool, custom modifier blocks, jewel, and weapon set fields of a build view. */
 function parseTreeFields(
   obj: Readonly<Record<string, unknown>>,
@@ -256,7 +244,6 @@ function parseTreeFields(
   | "custom_mod_blocks"
   | "jewel_items"
   | "jewel_sockets"
-  | "supported_breakdown_stats"
   | "weapon_set1_nodes"
   | "weapon_set2_nodes"
 > {
@@ -266,7 +253,6 @@ function parseTreeFields(
     custom_mod_blocks: parseCustomModBlocks(obj, command),
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, command),
-    supported_breakdown_stats: parseOptionalStringArray(obj, "supported_breakdown_stats", command),
     weapon_set1_nodes: parseOptionalNumberArray(obj, "weapon_set1_nodes", command),
     weapon_set2_nodes: parseOptionalNumberArray(obj, "weapon_set2_nodes", command),
   };

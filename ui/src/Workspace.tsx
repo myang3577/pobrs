@@ -27,6 +27,10 @@ interface WorkspaceProps {
   /** Stats of the pinned comparison baseline. */
   readonly baseline?: CalcsTabProps["baseline"];
   readonly workbench: Workbench;
+  /** Guarded text/code build import handler. */
+  readonly onImport: (input: string) => void;
+  /** Guarded XML file build import handler. */
+  readonly onImportFile: (path: string) => void;
 }
 
 function isGameLoaded({ status }: Workbench): boolean {
@@ -36,6 +40,7 @@ function isGameLoaded({ status }: Workbench): boolean {
 const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Calcs: ({ build, baseline, workbench }) => (
     <CalcsTab
+      key={workbench.buildGeneration}
       build={build}
       baseline={baseline}
       buildRevision={workbench.buildRevision}
@@ -45,15 +50,20 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Config: ({ build, workbench }) => (
     <ConfigTab key={workbench.buildGeneration} build={build} edits={workbench.edits} />
   ),
-  Import: ({ build, workbench }) => (
+  Import: ({ build, workbench, onImport, onImportFile }) => (
     <ImportTab
       status={workbench.status}
       build={build}
       error={workbench.error}
       notice={workbench.notice}
       exported={workbench.edits.exported}
+      files={{
+        onExportFile: workbench.handleExportFile,
+        onImportFile,
+        onPickPath: workbench.pickPath,
+      }}
       onExport={workbench.edits.handleExport}
-      onImport={workbench.handleImport}
+      onImport={onImport}
       onLoadData={workbench.handleLoadData}
     />
   ),

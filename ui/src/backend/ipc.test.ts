@@ -57,6 +57,7 @@ const VALID_SKILL_GROUP = {
 };
 
 const VALID_BUILD_VIEW = {
+  active_build_name: null,
   active_config_set: 1,
   active_item_set: 1,
   active_skill_set: 1,
@@ -76,6 +77,7 @@ const VALID_BUILD_VIEW = {
   evaluated: true,
   flags: {},
   game: "poe1",
+  is_dirty: false,
   item_sets: [{ id: 1, title: "Default" }],
   items: [],
   jewel_items: [{ id: 3, raw: "Rarity: RARE\nBrood Eye\nCobalt Jewel", title: "Brood Eye" }],
@@ -90,6 +92,7 @@ const VALID_BUILD_VIEW = {
   skills: [],
   stats: { Life: 100 },
   strings: {},
+  supported_breakdown_stats: ["Life"],
   tree_specs: [{ id: 1, title: "Default" }],
   use_second_weapon_set: false,
   warnings: [],

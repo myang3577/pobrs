@@ -1,13 +1,14 @@
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
-// WKWebView blur events deliver `relatedTarget: null`.
+// Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CopyButton } from "./CopyButton";
-import { Modal } from "./Modal";
+import { DiscardChangesModal } from "./modals/DiscardChangesModal";
+import { Modal } from "./modals/Modal";
 import { NewBuildButton } from "./NewBuildButton";
 
 afterEach(() => {
@@ -16,60 +17,33 @@ afterEach(() => {
   Reflect.deleteProperty(document, "execCommand");
 });
 
-function renderNewBuild(): {
-  readonly onNewBuild: ReturnType<typeof vi.fn<() => void>>;
-  readonly outside: HTMLElement;
-} {
-  const onNewBuild = vi.fn<() => void>();
-  render(
-    <div>
-      <NewBuildButton needsConfirm onNewBuild={onNewBuild} />
-      <button type="button">Outside</button>
-    </div>,
-  );
-  return { onNewBuild, outside: screen.getByRole("button", { name: "Outside" }) };
-}
-
-describe("newBuildButton focus and dismissal", () => {
-  it("focuses Confirm new?, survives null-relatedTarget blur, and confirms", () => {
-    const { onNewBuild } = renderNewBuild();
-    const trigger = screen.getByRole("button", { name: "New Build" });
-    trigger.focus();
-    fireEvent.click(trigger);
-
-    const confirm = screen.getByRole("button", { name: "Confirm new?" });
-    const cancel = screen.getByRole("button", { name: "Cancel" });
-    expect(document.activeElement).toBe(confirm);
-
-    // Simulate WKWebView/Safari: Cancel is focused, user clicks Confirm new? with null blur.
-    cancel.focus();
-    fireEvent.pointerDown(confirm);
-    fireEvent.blur(cancel, { relatedTarget: null });
-    expect(screen.getByRole("button", { name: "Confirm new?" })).toBeInstanceOf(HTMLElement);
-
-    fireEvent.click(confirm);
-    expect(onNewBuild.mock.calls).toStrictEqual([[]]);
+describe("newBuildButton and discardChangesModal", () => {
+  it("invokes onNewBuild directly when clicked", () => {
+    const onNewBuild = vi.fn<() => void>();
+    render(<NewBuildButton onNewBuild={onNewBuild} />);
+    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    expect(onNewBuild).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it("restores focus on Cancel and Escape, and dismisses on outside pointerdown/focusin", () => {
-    const { onNewBuild, outside } = renderNewBuild();
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+  it("names the active build or Untitled and invokes confirm or cancel", () => {
+    const onConfirm = vi.fn<() => void>();
+    const onCancel = vi.fn<() => void>();
+    const { rerender } = render(
+      <DiscardChangesModal activeBuildName={null} onConfirm={onConfirm} onCancel={onCancel} />,
+    );
+    expect(screen.getByText(/Untitled/u)).toBeInstanceOf(HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New Build" }));
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith();
 
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    rerender(
+      <DiscardChangesModal activeBuildName="My Jugg" onConfirm={onConfirm} onCancel={onCancel} />,
+    );
+    expect(screen.getByText(/My Jugg/u)).toBeInstanceOf(HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith();
+
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New Build" }));
-
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    fireEvent.pointerDown(outside);
-    expect(screen.queryByRole("button", { name: "Confirm new?" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    outside.focus();
-    fireEvent.focusIn(outside);
-    expect(screen.queryByRole("button", { name: "Confirm new?" })).toBeNull();
-    expect(onNewBuild).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(2);
   });
 });
 

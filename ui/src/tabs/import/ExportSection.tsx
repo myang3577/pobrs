@@ -11,22 +11,39 @@ interface ExportSectionProps {
   readonly hasBuild: boolean;
   readonly exported: ExportedBuild | undefined;
   readonly onExport: () => Promise<boolean>;
+  readonly onSaveXmlFile: () => Promise<void>;
 }
 
 /** Export of the active build as a share code and as XML. */
-function ExportSection({ hasBuild, exported, onExport }: ExportSectionProps): JSX.Element {
+function ExportSection({
+  hasBuild,
+  exported,
+  onExport,
+  onSaveXmlFile,
+}: ExportSectionProps): JSX.Element {
   return (
     <>
       <h2>Export active build</h2>
-      <button
-        type="button"
-        disabled={!hasBuild}
-        onClick={() => {
-          void onExport();
-        }}
-      >
-        Generate Share Code
-      </button>
+      <div className="import-actions">
+        <button
+          type="button"
+          disabled={!hasBuild}
+          onClick={() => {
+            void onExport();
+          }}
+        >
+          Generate Share Code
+        </button>
+        <button
+          type="button"
+          disabled={!hasBuild}
+          onClick={() => {
+            void onSaveXmlFile();
+          }}
+        >
+          Save XML file…
+        </button>
+      </div>
       {exported !== undefined && (
         <>
           <label>

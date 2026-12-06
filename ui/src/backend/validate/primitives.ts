@@ -3,15 +3,12 @@
 
 import type {
   BaseItemOption,
-  BreakdownEntry,
-  BreakdownModType,
   Game,
   GemColor,
   GemOption,
-  StatBreakdown,
   StatMap,
   UniqueItemOption,
-} from "./types";
+} from "../types";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -221,53 +218,26 @@ function parseGemOptions(value: unknown, command: string): readonly GemOption[] 
   });
 }
 
-const BREAKDOWN_MOD_TYPES: ReadonlySet<unknown> = new Set([
-  "BASE",
-  "FLAG",
-  "INC",
-  "LIST",
-  "MAX",
-  "MIN",
-  "MORE",
-  "OVERRIDE",
-]);
-
-function isBreakdownModType(value: unknown): value is BreakdownModType {
-  return BREAKDOWN_MOD_TYPES.has(value);
-}
-
-function parseBreakdownEntry(value: unknown, command: string, index: number): BreakdownEntry {
-  const obj = expectRecord(value, command, `entries[${index}]`);
-  const modType = obj["mod_type"];
-  if (!isBreakdownModType(modType)) {
-    throw invalidResponse(command, `expected 'entries[${index}].mod_type' to be a valid mod type`);
-  }
-  return {
-    mod_name: expectString(obj, "mod_name", command),
-    mod_type: modType,
-    primary: expectBoolean(obj, "primary", command),
-    source: expectString(obj, "source", command),
-    value: expectNumber(obj, "value", command),
-  };
-}
-
-function parseOptionalStatBreakdown(value: unknown, command: string): StatBreakdown | undefined {
+/** Validates an optional file/directory path returned by a native dialog plugin command. */
+function parseOptionalPath(value: unknown, command: string): string | undefined {
   if (value === null || value === undefined) {
     return undefined;
   }
-  const obj = expectRecord(value, command, "response");
-  return {
-    base_total: expectNumber(obj, "base_total", command),
-    entries: expectArray(obj, "entries", command).map((entry, idx) =>
-      parseBreakdownEntry(entry, command, idx),
-    ),
-    final_value: expectNumber(obj, "final_value", command),
-    inc_total: expectNumber(obj, "inc_total", command),
-    more_mult: expectNumber(obj, "more_mult", command),
-    override_value: expectNullableNumber(obj, "override_value", command),
-    post_scaling_total: expectNumber(obj, "post_scaling_total", command),
-    stat_key: expectString(obj, "stat_key", command),
-  };
+  if (typeof value !== "string") {
+    throw invalidResponse(command, "expected a path string or null");
+  }
+  return value;
+}
+
+/** Validates an array of saved build names returned by saved-builds commands. */
+function parseSavedBuildNames(value: unknown, command: string): readonly string[] {
+  if (
+    !Array.isArray(value) ||
+    !value.every((entry): entry is string => typeof entry === "string")
+  ) {
+    throw invalidResponse(command, "expected an array of build names");
+  }
+  return value;
 }
 
 export {
@@ -285,7 +255,8 @@ export {
   parseGemOptions,
   parseNumberArray,
   parseNumberMap,
-  parseOptionalStatBreakdown,
+  parseOptionalPath,
+  parseSavedBuildNames,
   parseStatMap,
   parseStringArray,
   parseStringMap,

@@ -11,13 +11,13 @@ mod tree_view;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use persist::saved_builds;
 use persist::settings::{DesktopStatus, SettingsStore};
+use persist::{build_files, close_guard, saved_builds};
 use pob_app::{AppState, SavedBuildsStore, UnifiedCalcOutput, evaluate_build};
 use pob_core::Game;
 use tauri::{Manager, State};
 
-pub use build_view::BuildView;
+pub use build_view::{BuildView, SessionView};
 pub use edit::{ConfigValuePayload, ExportedBuild};
 pub use import_summary::BuildImportSummary;
 pub use tree_view::TreeGraphView;
@@ -50,8 +50,7 @@ fn view_with_output(state: &AppState, output: Option<UnifiedCalcOutput>) -> Opti
         state.bundle(doc.game).map(|bundle| &bundle.data),
         output,
         state.allocation_counts(),
-        state.can_undo(),
-        state.can_redo(),
+        SessionView::of(state),
     ))
 }
 
@@ -97,6 +96,10 @@ impl DesktopState {
     fn build_view(&self) -> Result<Option<BuildView>, String> {
         view_of(&*self.lock()?)
     }
+
+    pub(crate) fn is_dirty(&self) -> bool {
+        self.lock().is_ok_and(|state| state.is_dirty())
+    }
 }
 
 #[tauri::command]
@@ -141,6 +144,8 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
 /// Returns an error if Tauri fails to initialize or run the application window.
 pub fn run() -> Result<(), tauri::Error> {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .on_window_event(close_guard::handle_window_event)
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
@@ -208,7 +213,10 @@ pub fn run() -> Result<(), tauri::Error> {
             saved_builds::list_saved_builds,
             saved_builds::save_build,
             saved_builds::load_saved_build,
-            saved_builds::delete_saved_build
+            saved_builds::evaluate_saved_build,
+            saved_builds::delete_saved_build,
+            build_files::import_build_file,
+            build_files::export_build_file
         ])
         .run(tauri::generate_context!())
 }

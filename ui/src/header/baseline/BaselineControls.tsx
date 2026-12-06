@@ -1,19 +1,20 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
-import type { BaselineComparison } from "../state/use-baseline-comparison";
-import type { BuildView } from "../backend/types";
+import type { BaselineComparison } from "../../state/use-baseline-comparison";
+import type { BuildView } from "../../backend/types";
 import type { JSX } from "react";
+import { SavedBaselinePicker } from "./SavedBaselinePicker";
+import type { SavedBuilds } from "../../state/use-saved-builds";
 
 interface BaselineControlsProps {
   readonly build: BuildView;
   readonly comparison: BaselineComparison;
+  readonly savedBuilds: SavedBuilds;
 }
 
-/** The Pin Baseline button, or the status chip of the pinned baseline with Re-pin and Clear. */
-function BaselineControls({ build, comparison }: BaselineControlsProps): JSX.Element {
+/** Pin Baseline button when idle, or the status chip with Re-pin and Clear when active. */
+function renderBaselineControl(build: BuildView, comparison: BaselineComparison): JSX.Element {
   const { baseline, pin, clear } = comparison;
   if (baseline === undefined) {
     return (
@@ -44,6 +45,16 @@ function BaselineControls({ build, comparison }: BaselineControlsProps): JSX.Ele
         Clear
       </button>
     </span>
+  );
+}
+
+/** Pin Baseline button or active baseline chip, alongside the saved-build comparison picker. */
+function BaselineControls({ build, comparison, savedBuilds }: BaselineControlsProps): JSX.Element {
+  return (
+    <>
+      {renderBaselineControl(build, comparison)}
+      <SavedBaselinePicker game={build.game} savedBuilds={savedBuilds} comparison={comparison} />
+    </>
   );
 }
 

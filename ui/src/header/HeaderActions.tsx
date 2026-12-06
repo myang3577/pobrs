@@ -1,20 +1,17 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
 import type { BaselineComparison } from "../state/use-baseline-comparison";
-import { BaselineControls } from "./BaselineControls";
+import { BaselineControls } from "./baseline/BaselineControls";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { BuildView } from "../backend/types";
 import { HistoryButtons } from "./HistoryButtons";
 import type { JSX } from "react";
 import { NewBuildButton } from "./NewBuildButton";
+import type { SavedBuilds } from "../state/use-saved-builds";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 
 interface HeaderActionsProps {
-  readonly game: string;
   readonly build: BuildView | undefined;
   readonly edits: BuildEdits;
+  readonly savedBuilds: SavedBuilds;
   readonly comparison: BaselineComparison;
   readonly onNewBuild: () => void;
   readonly onOpenBuilds: () => void;
@@ -24,9 +21,9 @@ interface HeaderActionsProps {
 
 /** Action buttons on the right side of the header bar. */
 function HeaderActions({
-  game,
   build,
   edits,
+  savedBuilds,
   comparison,
   onNewBuild,
   onOpenBuilds,
@@ -35,12 +32,10 @@ function HeaderActions({
 }: HeaderActionsProps): JSX.Element {
   return (
     <div className="header-actions">
-      <NewBuildButton
-        key={`${game}:${String(build !== undefined)}`}
-        needsConfirm={build !== undefined}
-        onNewBuild={onNewBuild}
-      />
-      {build !== undefined && <BaselineControls build={build} comparison={comparison} />}
+      <NewBuildButton onNewBuild={onNewBuild} />
+      {build !== undefined && (
+        <BaselineControls build={build} comparison={comparison} savedBuilds={savedBuilds} />
+      )}
       <HistoryButtons build={build} edits={edits} />
       <button type="button" onClick={onOpenBuilds}>
         Builds
