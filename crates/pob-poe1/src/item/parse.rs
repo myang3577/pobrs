@@ -12,6 +12,7 @@ use super::modline::{
     strip_fixed_base_values, strip_flag_suffixes,
 };
 use super::scan::has_range_pair;
+use super::store::ModSource;
 use super::text::{non_blank_lines, sanitise_text};
 use super::tools::DEFAULT_ITEM_AFFIX_QUALITY;
 use super::types::{ItemInfluence, ItemModTags, ItemRarity, ParsedItem};
@@ -61,6 +62,7 @@ pub(super) struct Parser<'a> {
     pub(super) heuristic_base_done: bool,
     /// Flask buff lines of the base. The item text repeats each one once, and it is skipped.
     pub(super) pending_buff_lines: Vec<String>,
+    pub(super) mod_sources: Option<Vec<ModSource>>,
 }
 
 impl ParsedItem {
@@ -82,6 +84,16 @@ impl ParsedItem {
     /// values like `ItemsTab:Load`.
     #[must_use]
     pub fn from_raw_item(raw: &RawItem, options: &ParseOptions) -> Self {
+        let mut parser = Parser::from_raw_item(raw, options);
+        parser.run();
+        let mut item = parser.finish();
+        item.apply_mod_ranges(&raw.mod_ranges);
+        item
+    }
+}
+
+impl<'a> Parser<'a> {
+    pub(super) fn from_raw_item(raw: &RawItem, options: &'a ParseOptions) -> Self {
         let mut seed = ParsedItem {
             selected_variant: raw.variant,
             ..ParsedItem::default()
@@ -97,15 +109,9 @@ impl ParsedItem {
             seed.has_alt_variant[i] = alt.is_some();
             seed.selected_variant_alt[i] = *alt;
         }
-        let mut parser = Parser::new(&raw.text, options, seed);
-        parser.run();
-        let mut item = parser.finish();
-        item.apply_mod_ranges(&raw.mod_ranges);
-        item
+        Self::new(&raw.text, options, seed)
     }
-}
 
-impl<'a> Parser<'a> {
     fn new(raw: &str, options: &'a ParseOptions, mut item: ParsedItem) -> Self {
         item.rarity = options.rarity.unwrap_or(ItemRarity::Unique);
         let lines = non_blank_lines(&sanitise_text(raw));
@@ -127,10 +133,11 @@ impl<'a> Parser<'a> {
             base: None,
             heuristic_base_done: false,
             pending_buff_lines: Vec::new(),
+            mod_sources: None,
         }
     }
 
-    fn run(&mut self) {
+    pub(super) fn run(&mut self) {
         self.read_preamble();
         while self.pos < self.lines.len() {
             self.step();
@@ -377,6 +384,13 @@ fn has_named_modifier(header: &Header) -> bool {
 
 /// Splits `Name: value` property lines (`^([%a %(%)]+:?): (.+)$` or `^(Requires %a+) (.+)$`).
 pub(super) fn split_spec(line: &str) -> Option<(String, String)> {
+    if let Some((name, value)) = line.split_once(':')
+        && ["Alt Variant", "Selected Alt Variant"]
+            .into_iter()
+            .any(|prefix| super::spec::alt_variant_slot(name, prefix).is_some())
+    {
+        return Some((name.to_owned(), value.trim().to_owned()));
+    }
     let name_len = line
         .bytes()
         .take_while(|b| b.is_ascii_alphabetic() || matches!(b, b' ' | b'(' | b')'))

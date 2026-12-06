@@ -4,14 +4,30 @@ mod control_rewrite;
 mod controls;
 #[cfg(test)]
 mod controls_tests;
+mod craft;
+mod craft_identity;
+mod craft_properties;
+#[cfg(test)]
+mod craft_tests;
+mod craft_text;
 mod pool;
 #[cfg(test)]
 mod pool_tests;
 #[cfg(test)]
 mod tests;
+mod unique_ranking;
+#[cfg(test)]
+mod unique_ranking_tests;
 
 pub use controls::{
-    ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch,
+    AltVariantControl, ItemControlsMeta, ItemRollableMod, VariantSlot, item_controls_meta,
+    item_controls_meta_batch,
+};
+
+pub use craft::{ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state};
+pub use unique_ranking::{
+    ItemRankStat, MAX_UNIQUE_RANK_CANDIDATES, UniqueRankEntry, UniqueRankingResult,
+    UniqueRankingSnapshot,
 };
 
 use pob_core::Game;
@@ -74,6 +90,7 @@ fn is_variant_line(line: &str) -> bool {
         "Variant:",
         "Selected Variant:",
         "Has Alt Variant",
+        "Alt Variant",
         "Selected Alt Variant",
         "Base Variant:",
         "Selected Base Variant:",
@@ -178,18 +195,22 @@ pub(super) fn new_raw_item(id: u32, text: &str) -> RawItem {
 pub(super) fn equip_item_in_doc(doc: &mut BuildDocument, slot: &str, text: &str) -> u32 {
     let next_id = next_item_id(doc);
     doc.items.push(new_raw_item(next_id, text));
+    assign_item_slot(doc, slot, next_id);
+    next_id
+}
+
+fn assign_item_slot(doc: &mut BuildDocument, slot: &str, item_id: u32) {
     let set = ensure_active_item_set_mut(doc);
     if let Some(existing) = set.slots.iter_mut().find(|s| s.name == slot) {
-        existing.item_id = next_id;
+        existing.item_id = item_id;
         existing.active = true;
     } else {
         set.slots.push(SlotAssignment {
             name: slot.to_owned(),
-            item_id: next_id,
+            item_id,
             active: true,
         });
     }
-    next_id
 }
 
 pub(super) fn apply_item_text_update(item: &mut RawItem, trimmed_text: &str) {

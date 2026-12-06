@@ -351,3 +351,49 @@ fn preview_equip_into_inactive_weapon_swap_shows_no_change() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn duplicate_and_equip_pool_item_preserve_id_selection_and_history() -> TestResult {
+    let xml = POOL_BUILD_XML.replace(
+        "<Item id=\"1\">",
+        "<Item id=\"1\" variantAlt=\"2\"><ModRange id=\"1\" range=\"0.25\"/>",
+    );
+    let mut state = state_with(&xml)?;
+    let original = doc(&state)?.clone();
+    assert!(matches!(
+        state.equip_pool_item(1, "Charm 1"),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.equip_pool_item(9, "Ring 2"),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(
+        state.duplicate_pool_item(9),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(!state.can_undo());
+
+    let copy_id = state.duplicate_pool_item(1)?;
+    assert_eq!(copy_id, 2);
+    let mut expected = original.items[0].clone();
+    expected.id = copy_id;
+    assert_eq!(doc(&state)?.items[1], expected);
+
+    state.equip_pool_item(copy_id, " Ring 2 ")?;
+    let equipped = doc(&state)?.clone();
+    assert_eq!(equipped.items, [original.items[0].clone(), expected]);
+    let slot = &equipped.item_sets[0].slots[1];
+    assert_eq!(
+        (slot.name.as_str(), slot.item_id, slot.active),
+        ("Ring 2", copy_id, true)
+    );
+    state.undo()?;
+    assert_eq!(doc(&state)?.item_sets, original.item_sets);
+    state.undo()?;
+    assert_eq!(doc(&state)?, &original);
+    state.redo()?;
+    state.redo()?;
+    assert_eq!(doc(&state)?, &equipped);
+    Ok(())
+}

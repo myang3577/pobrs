@@ -2,10 +2,11 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{ModRange, RawItem};
+use pob_core::item_variant::parse_group_selection;
 use pob_poe1::item::{ParseOptions, ParsedItem};
 use pob_poe2::item::parse_mod_line;
 
-use super::controls::{ItemRollableMod, poe1_controls_meta, poe2_controls_meta};
+use super::controls::{ItemRollableMod, VariantSlot, poe1_controls_meta, poe2_controls_meta};
 use crate::AppError;
 
 /// Tolerance when confirming that a rewritten mod line resolves to the requested roll.
@@ -62,6 +63,82 @@ pub(super) fn rewrite_selected_variant_lines(text: &str, variant: u32) -> String
         lines.join("\n")
     } else {
         text.to_owned()
+    }
+}
+
+/// Updates one selector, inserting a selection next to the variant declarations if needed.
+pub(super) fn rewrite_alt_selection(item: &mut RawItem, slot: VariantSlot, id: u32, group: bool) {
+    let (key, declaration, number) = match slot {
+        VariantSlot::Base => ("Selected Base Variant", "Base Variant:", 0),
+        VariantSlot::Alt(number) => {
+            let selectors = [
+                ("Selected Alt Variant", &mut item.variant_alt),
+                ("Selected Alt Variant Two", &mut item.variant_alt2),
+                ("Selected Alt Variant Three", &mut item.variant_alt3),
+                ("Selected Alt Variant Four", &mut item.variant_alt4),
+                ("Selected Alt Variant Five", &mut item.variant_alt5),
+            ];
+            let Some((key, attr)) = selectors
+                .into_iter()
+                .nth(usize::from(number.saturating_sub(1)))
+            else {
+                return;
+            };
+            *attr = Some(id);
+            (key, "Variant:", number)
+        }
+        VariantSlot::Primary => return,
+    };
+    let (key, value) = if group {
+        ("Selected Variant Group", format!("{number} = {id}"))
+    } else {
+        (key, id.to_string())
+    };
+    let mut lines: Vec<String> = item.text.lines().map(str::to_owned).collect();
+    let mut replaced = false;
+    for line in &mut lines {
+        if let Some(name) = selector_key(line, key, number, group) {
+            *line = format!("{name}: {value}");
+            replaced = true;
+        }
+    }
+    if !replaced {
+        let position = lines
+            .iter()
+            .rposition(|line| line.trim().starts_with(declaration))
+            .map_or(lines.len(), |index| index + 1);
+        lines.insert(position, format!("{key}: {value}"));
+    }
+    let newline = if item.text.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let trailing_newline = item.text.ends_with('\n');
+    item.text = lines.join(newline);
+    if trailing_newline {
+        item.text.push_str(newline);
+    }
+}
+
+fn selector_key<'a>(line: &'a str, key: &str, number: u8, group: bool) -> Option<&'a str> {
+    let (name, value) = line.trim().split_once(':')?;
+    let matches = if group {
+        name == key
+            && parse_group_selection(value).is_some_and(|(slot, _)| slot == u32::from(number))
+    } else {
+        name == key || alt_alias(name, number)
+    };
+    matches.then_some(name)
+}
+
+fn alt_alias(name: &str, number: u8) -> bool {
+    match number {
+        0 => false,
+        1 => name == "Alt Variant",
+        _ => ["Alt Variant ", "Selected Alt Variant "]
+            .iter()
+            .any(|prefix| name.strip_prefix(prefix).and_then(|n| n.parse().ok()) == Some(number)),
     }
 }
 

@@ -36,7 +36,12 @@ pub use gems::{
     gem_part_count, group_active_skills, support_ranking_workers,
 };
 use history::History;
-pub use items::{ItemControlsMeta, ItemRollableMod, item_controls_meta, item_controls_meta_batch};
+pub use items::{
+    AltVariantControl, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankStat,
+    ItemRollableMod, MAX_UNIQUE_RANK_CANDIDATES, TaggedModLine, UniqueRankEntry,
+    UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, item_controls_meta,
+    item_controls_meta_batch, item_craft_state,
+};
 pub use jewels::is_jewel_text;
 use passive::NodePowerCache;
 pub use passive::{

@@ -1,16 +1,111 @@
 //! Non-mutating item equip preview and unequipped item/jewel pool CRUD.
 
+use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::UniqueItemDef;
 
+use super::controls::find_item_ref;
 use super::{
-    apply_item_text_update, equip_item_in_doc, new_raw_item, next_item_id,
-    update_equipped_item_in_doc, validate_item_text, validate_slot_and_text,
+    apply_item_text_update, assign_item_slot, equip_item_in_doc, is_toggleable_consumable_slot,
+    new_raw_item, next_item_id, update_equipped_item_in_doc, validate_item_text,
+    validate_slot_and_text,
 };
 use crate::evaluate::diff_stat_deltas;
 use crate::state::AppState;
 use crate::state::edit::not_found;
 use crate::state::jewels::is_jewel_text;
 use crate::{AppError, ItemDiffPreview, evaluate_build};
+
+fn socket_parent(game: Game, slot: &str) -> Option<&str> {
+    let marker = match game {
+        Game::Poe1 => " Abyssal Socket ",
+        Game::Poe2 => " Jewel Socket ",
+    };
+    let (parent, index) = slot.split_once(marker)?;
+    index.parse::<u32>().ok().filter(|&index| index > 0)?;
+    Some(parent)
+}
+
+fn gear_slot(game: Game, slot: &str) -> bool {
+    matches!(
+        slot,
+        "Weapon 1"
+            | "Weapon 2"
+            | "Weapon 1 Swap"
+            | "Weapon 2 Swap"
+            | "Helmet"
+            | "Body Armour"
+            | "Gloves"
+            | "Boots"
+            | "Belt"
+            | "Amulet"
+            | "Ring 1"
+            | "Ring 2"
+            | "Ring 3"
+    ) || match game {
+        Game::Poe1 => matches!(slot, "Graft 1" | "Graft 2"),
+        Game::Poe2 => matches!(slot, "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2"),
+    }
+}
+
+pub(super) fn checked_slot(game: Game, slot: &str) -> Result<&str, AppError> {
+    let slot = slot.trim();
+    if gear_slot(game, slot)
+        || is_toggleable_consumable_slot(game, slot)
+        || socket_parent(game, slot).is_some_and(|parent| gear_slot(game, parent))
+    {
+        return Ok(slot);
+    }
+    Err(AppError::InvalidInput(format!(
+        "invalid {game:?} item slot '{slot}'"
+    )))
+}
+
+pub(super) fn slot_accepts_unique(game: Game, slot: &str, item: &UniqueItemDef) -> bool {
+    let item_type = item.item_type.as_str();
+    if socket_parent(game, slot).is_some() {
+        return game == Game::Poe1 && item_type == "Jewel" && item.base_name.ends_with("Eye Jewel");
+    }
+    match slot.trim_end_matches(" Swap") {
+        "Weapon 1" => weapon_type(item_type) && !(game == Game::Poe2 && item_type == "Sceptre"),
+        "Weapon 2" => {
+            matches!(item_type, "Shield" | "Quiver" | "Focus")
+                || (weapon_type(item_type)
+                    && !two_handed(item_type)
+                    && !(game == Game::Poe2 && item_type == "Spear"))
+        }
+        "Ring 1" | "Ring 2" | "Ring 3" => item_type == "Ring",
+        "Graft 1" | "Graft 2" => item_type == "Graft",
+        "Flask 1" | "Flask 2" if game == Game::Poe2 => {
+            item_type == "Flask"
+                && item.base_name.ends_with(if slot == "Flask 1" {
+                    "Life Flask"
+                } else {
+                    "Mana Flask"
+                })
+        }
+        slot if slot.starts_with("Flask ") => matches!(item_type, "Flask" | "Tincture"),
+        slot if slot.starts_with("Charm ") => item_type == "Charm",
+        slot => item_type == slot,
+    }
+}
+
+fn weapon_type(item_type: &str) -> bool {
+    two_handed(item_type)
+        || item_type.starts_with("One Hand")
+        || matches!(
+            item_type,
+            "Claw" | "Dagger" | "Rune Dagger" | "Flail" | "Sceptre" | "Spear" | "Wand" | "TrapTool"
+        )
+}
+
+fn two_handed(item_type: &str) -> bool {
+    item_type.starts_with("Two Hand")
+        || matches!(
+            item_type,
+            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Fishing Rod" | "Talisman"
+        )
+}
 
 impl AppState {
     fn preview_item_change(
@@ -83,6 +178,44 @@ impl AppState {
             let next_id = next_item_id(doc);
             doc.items.push(new_raw_item(next_id, trimmed_text));
             Ok(next_id)
+        })
+    }
+
+    /// Equips an existing pool item in the active item set by stable item ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if there is no active build, the item is missing, or the slot is invalid.
+    pub fn equip_pool_item(&mut self, item_id: u32, slot: &str) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_mut()?;
+            let slot = checked_slot(doc.game, slot)?;
+            find_item_ref(doc, item_id)?;
+            assign_item_slot(doc, slot, item_id);
+            Ok(())
+        })
+    }
+
+    /// Copies a build item, including its variant selections and legacy roll values.
+    ///
+    /// Returns the ID of the unequipped copy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if there is no active build, the item is missing, or there are no IDs left.
+    pub fn duplicate_pool_item(&mut self, item_id: u32) -> Result<u32, AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_mut()?;
+            let mut copy = find_item_ref(doc, item_id)?.clone();
+            let id = next_item_id(doc);
+            if doc.items.iter().any(|item| item.id == id) {
+                return Err(AppError::InvalidInput(
+                    "no free item ID after the last item".to_owned(),
+                ));
+            }
+            copy.id = id;
+            doc.items.push(copy);
+            Ok(id)
         })
     }
 

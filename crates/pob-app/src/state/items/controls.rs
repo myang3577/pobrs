@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_core::item_variant::VariantOption;
+use pob_core::item_variant::{VariantOption, VariantSelection};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemBases, ParseOptions, ParsedItem};
 use pob_poe2::calc::{compatible_runes, resolved_runes};
@@ -10,7 +10,7 @@ use pob_poe2::item::Item as Poe2Item;
 use serde::{Deserialize, Serialize};
 
 use super::control_rewrite::{
-    apply_text_mod_range, rewrite_rune_lines, rewrite_selected_variant_lines,
+    apply_text_mod_range, rewrite_alt_selection, rewrite_rune_lines, rewrite_selected_variant_lines,
 };
 use crate::AppError;
 use crate::state::AppState;
@@ -31,6 +31,60 @@ pub struct ItemRollableMod {
     pub range_from_value: bool,
 }
 
+/// One alternate or base variant selector.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AltVariantControl {
+    /// Alternate slot (1 to 5), or 0 for the base selector.
+    pub slot: u8,
+    /// Effective variant ID.
+    pub selected: Option<u32>,
+    /// Variants available for this selector.
+    pub options: Vec<VariantOption>,
+}
+
+/// Item variant selector to edit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VariantSlot {
+    /// Primary variant.
+    Primary,
+    /// Alternate slot or variant group (1 to 5).
+    Alt(u8),
+    /// Independent `PoE` 2 base variant.
+    Base,
+}
+
+fn alternate_controls(
+    options: &[VariantOption],
+    enabled: [bool; 5],
+    selected: [Option<u32>; 5],
+    groups: &VariantSelection,
+) -> Vec<AltVariantControl> {
+    (1_u8..=5)
+        .zip(enabled.into_iter().zip(selected))
+        .filter_map(|(slot, (has_alt, selected))| {
+            let group = u32::from(slot);
+            if groups.groups.contains_key(&group) {
+                let ids = groups.group_options(group, true, options.len());
+                return Some(AltVariantControl {
+                    slot,
+                    selected: groups.group_selections.get(&group).copied(),
+                    options: options
+                        .iter()
+                        .filter(|opt| ids.contains(&opt.id))
+                        .cloned()
+                        .collect(),
+                });
+            }
+            has_alt.then(|| AltVariantControl {
+                slot,
+                selected,
+                options: options.to_vec(),
+            })
+        })
+        .collect()
+}
+
 /// Variant selections, rollable modifier lines, and `PoE` 2 rune socket state for one item.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ItemControlsMeta {
@@ -44,6 +98,12 @@ pub struct ItemControlsMeta {
     pub has_alt_variants: bool,
     /// Whether the item defines `PoE` 2 base variants (`Base Variant:`).
     pub has_base_variants: bool,
+    /// Available alternate selectors and variant groups.
+    #[serde(default)]
+    pub alt_variants: Vec<AltVariantControl>,
+    /// Independent base selector, when defined on a `PoE` 2 item.
+    #[serde(default)]
+    pub base_variant: Option<AltVariantControl>,
     /// Active rollable modifiers in parser saved ID order.
     pub rollable_mods: Vec<ItemRollableMod>,
     /// Number of rune sockets on the item (`PoE` 2 only; `0` for `PoE` 1).
@@ -98,11 +158,18 @@ pub(super) fn poe1_controls_meta(raw: &RawItem, options: &ParseOptions) -> ItemC
         })
         .collect();
     ItemControlsMeta {
+        alt_variants: alternate_controls(
+            &meta.variant_options,
+            meta.has_alt_variant,
+            meta.selected_variant_alt,
+            &meta.variant_selection,
+        ),
         variant_options: meta.variant_options,
         selected_variant: meta.selected_variant,
         uses_variant_groups: meta.variant_selection.uses_variant_groups,
         has_alt_variants: meta.has_alt_variant.into_iter().any(|enabled| enabled),
         has_base_variants: false,
+        base_variant: None,
         rollable_mods,
         rune_sockets: 0,
         runes: Vec::new(),
@@ -176,12 +243,26 @@ pub(super) fn poe2_controls_meta(raw: &RawItem, data: Option<&GameDataBundle>) -
     });
     compatible.sort();
     compatible.dedup();
+    let has_base_variants = !meta.base_variant_options.is_empty();
     ItemControlsMeta {
-        variant_options: meta.variant_options,
-        selected_variant: meta.selected_variant,
+        base_variant: (has_base_variants || meta.selected_base.is_some()).then_some(
+            AltVariantControl {
+                slot: 0,
+                selected: meta.selected_base,
+                options: meta.base_variant_options,
+            },
+        ),
+        alt_variants: alternate_controls(
+            &meta.variant_options,
+            meta.has_alt_variant,
+            meta.selected_variant_alt,
+            &meta.variant_selection,
+        ),
+        has_base_variants,
+        has_alt_variants: meta.has_alt_variant.contains(&true),
         uses_variant_groups: meta.variant_selection.uses_variant_groups,
-        has_alt_variants: meta.has_alt_variant.into_iter().any(|enabled| enabled),
-        has_base_variants: !meta.base_variant_options.is_empty(),
+        selected_variant: meta.selected_variant,
+        variant_options: meta.variant_options,
         rollable_mods,
         rune_sockets: parsed.sockets,
         runes,
@@ -224,14 +305,14 @@ pub fn item_controls_meta_batch(
     }
 }
 
-fn find_item_ref(doc: &BuildDocument, item_id: u32) -> Result<&RawItem, AppError> {
+pub(super) fn find_item_ref(doc: &BuildDocument, item_id: u32) -> Result<&RawItem, AppError> {
     doc.items
         .iter()
         .find(|item| item.id == item_id)
         .ok_or_else(|| not_found(format_args!("item {item_id}")))
 }
 
-fn find_item_mut(state: &mut AppState, item_id: u32) -> Result<&mut RawItem, AppError> {
+pub(super) fn find_item_mut(state: &mut AppState, item_id: u32) -> Result<&mut RawItem, AppError> {
     state
         .active_build_mut()?
         .items
@@ -320,6 +401,69 @@ impl AppState {
             let item = find_item_mut(state, item_id)?;
             item.variant = Some(variant);
             item.text = next_text;
+            Ok(())
+        })
+    }
+
+    /// Sets one alternate variant by its 1-based slot and variant ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the item, selector, or option is unavailable.
+    pub fn set_item_alt_variant(
+        &mut self,
+        item_id: u32,
+        alt_slot: u8,
+        variant_id: u32,
+    ) -> Result<(), AppError> {
+        self.set_item_variant_slot(item_id, VariantSlot::Alt(alt_slot), variant_id)
+    }
+
+    /// Sets a primary, alternate, or base variant and records the edit for undo.
+    ///
+    /// Alternate selections are saved in the XML variant attributes and item text.
+    /// The base selection is stored in the item text.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the item, selector, or option is unavailable.
+    pub fn set_item_variant_slot(
+        &mut self,
+        item_id: u32,
+        slot: VariantSlot,
+        variant_id: u32,
+    ) -> Result<(), AppError> {
+        if slot == VariantSlot::Primary {
+            return self.set_item_variant(item_id, variant_id);
+        }
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            let raw = find_item_ref(doc, item_id)?;
+            let meta = item_controls_meta(doc.game, raw, None);
+            let selector = match slot {
+                VariantSlot::Primary => None,
+                VariantSlot::Alt(slot) => meta.alt_variants.iter().find(|s| s.slot == slot),
+                VariantSlot::Base => meta.base_variant.as_ref(),
+            };
+            if !selector.is_some_and(|s| s.options.iter().any(|opt| opt.id == variant_id)) {
+                return Err(AppError::InvalidInput(format!(
+                    "variant {variant_id} is unavailable for {slot:?} on item {item_id}"
+                )));
+            }
+            let group = match slot {
+                VariantSlot::Alt(slot) if meta.uses_variant_groups => {
+                    let groups = match doc.game {
+                        Game::Poe1 => {
+                            ParsedItem::from_raw_item(raw, &ParseOptions::default())
+                                .variant_selection
+                        }
+                        Game::Poe2 => Poe2Item::from_raw_item(raw).variant_selection,
+                    };
+                    groups.groups.contains_key(&u32::from(slot))
+                }
+                _ => false,
+            };
+            rewrite_alt_selection(find_item_mut(state, item_id)?, slot, variant_id, group);
             Ok(())
         })
     }
