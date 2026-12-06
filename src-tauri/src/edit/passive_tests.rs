@@ -1,4 +1,5 @@
-//! Tests for desktop passive tree viewport, toggle, weapon-set, and refund preview commands.
+//! Tests for desktop passive tree viewport, toggle, weapon-set, refund preview, anoint ranking,
+//! tree URL, and spec compare commands.
 
 use pob_app::{AnointRankResult, NodePowerResult, PowerStat, SetKind};
 use pob_core::Game;

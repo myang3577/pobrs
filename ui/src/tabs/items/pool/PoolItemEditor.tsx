@@ -8,6 +8,7 @@ import { ItemControls } from "../ItemControls";
 import type { ItemEditContext } from "../ItemControls";
 import type { JSX } from "react";
 import { RawItemEditForm } from "../editor-tools/RawItemEditForm";
+import { anointRankingFor } from "../editor-tools/crafting/anoint/anoint-rank-settings";
 import { useState } from "react";
 
 const NO_RUNES: readonly RuneOption[] = [];
@@ -38,6 +39,7 @@ function PoolItemEditor({
   tree,
   listBaseItems,
   rankAnoints,
+  anointRankSettings,
   runesCatalog = NO_RUNES,
   controlHandlers,
   craftOpen,
@@ -77,7 +79,7 @@ function PoolItemEditor({
             craftState={item.craft_state}
             tree={tree}
             listBaseItems={listBaseItems}
-            rankAnoints={rankAnoints}
+            anointRanking={anointRankingFor(item.equipped_slot, rankAnoints, anointRankSettings)}
             runesCatalog={runesCatalog}
             disabled={saving}
             lockedReason={lockedReasonOf(unchanged)}

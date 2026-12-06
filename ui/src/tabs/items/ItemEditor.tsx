@@ -9,6 +9,7 @@ import type { ItemEditContext } from "./ItemControls";
 import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import { RawItemEditForm } from "./editor-tools/RawItemEditForm";
+import { anointRankingFor } from "./editor-tools/crafting/anoint/anoint-rank-settings";
 import { useItemDiffPreview } from "./pool/use-item-diff-preview";
 import { useState } from "react";
 
@@ -40,6 +41,7 @@ function ItemEditor({
   tree,
   listBaseItems,
   rankAnoints,
+  anointRankSettings,
   runesCatalog = NO_RUNES,
   controlHandlers,
   craftOpen,
@@ -70,7 +72,7 @@ function ItemEditor({
               craftState={item.craft_state}
               tree={tree}
               listBaseItems={listBaseItems}
-              rankAnoints={rankAnoints}
+              anointRanking={anointRankingFor(item.slot, rankAnoints, anointRankSettings)}
               runesCatalog={runesCatalog}
               disabled={saving}
               craftOpen={craftOpen}

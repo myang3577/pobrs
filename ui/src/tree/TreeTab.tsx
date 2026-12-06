@@ -90,6 +90,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
     buildRevision: props.buildRevision ?? INITIAL_VERSION,
     compareTreeSpecs,
     sets: specs?.sets ?? NO_SPECS,
+    tree: mergedTree,
   });
   return (
     <section aria-label="Tree" className="tab-panel">

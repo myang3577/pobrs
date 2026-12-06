@@ -71,6 +71,11 @@ function TreeUrlPopover({
               {exported.error}
             </p>
           )}
+          {exported.copyError !== "" && (
+            <p className="error" role="alert">
+              {exported.copyError}
+            </p>
+          )}
           <div className="tree-url-row">
             <label className="tree-url-field">
               Import URL

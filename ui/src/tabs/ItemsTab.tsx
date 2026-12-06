@@ -20,12 +20,12 @@ import type {
 } from "../backend/types";
 import type { BuildEdits } from "../state/use-build-edits";
 import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
+import { EquippedItemNavigator } from "./items/doll/EquippedItemNavigator";
 import { ItemEditor } from "./items/ItemEditor";
-import { ItemList } from "./items/ItemList";
 import { ItemPool } from "./items/pool/ItemPool";
 import { ItemSetControls } from "./sets/ItemSetControls";
 import type { JSX } from "react";
-import { PaperDoll } from "./items/doll/PaperDoll";
+import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
 import { useGameList } from "./use-game-list";
 import { useState } from "react";
 
@@ -79,6 +79,7 @@ function ItemsTab({
   const activeGame = build?.game ?? game;
   const [slot, setSlot] = useState("");
   const [craftOpen, setCraftOpen] = useState(false);
+  const anointRankSettings = useAnointRankSettings();
   const { allItems, items, selected, selectedBuildItem } = selectedSlotState(build, slot);
   const runes = useGameList(listRunes, activeGame, {
     enabled: build !== undefined && activeGame === "poe2",
@@ -102,23 +103,15 @@ function ItemsTab({
       />
       {items.length === 0 && <p className="muted">No items equipped.</p>}
       <div className="items-panel">
-        <div className="items-side">
-          <PaperDoll
-            game={activeGame}
-            items={items}
-            selected={selected}
-            useSecondWeaponSet={build?.use_second_weapon_set ?? false}
-            onSelect={setSlot}
-          />
-          <ItemList
-            game={activeGame}
-            items={items}
-            selected={selected}
-            onSelect={setSlot}
-            onToggleFlask={edits.handleToggleFlask}
-            onUnequip={edits.handleUnequipSlot}
-          />
-        </div>
+        <EquippedItemNavigator
+          game={activeGame}
+          items={items}
+          selected={selected}
+          useSecondWeaponSet={build?.use_second_weapon_set ?? false}
+          onSelect={setSlot}
+          onToggleFlask={edits.handleToggleFlask}
+          onUnequip={edits.handleUnequipSlot}
+        />
         {selected !== undefined && (
           <ItemEditor
             key={`${selected.slot}:${selected.raw}`}
@@ -130,6 +123,7 @@ function ItemsTab({
             tree={tree}
             listBaseItems={listBaseItems}
             rankAnoints={rankAnoints}
+            anointRankSettings={anointRankSettings}
             runesCatalog={runes.items}
             controlHandlers={edits}
             craftOpen={craftOpen}
@@ -148,6 +142,7 @@ function ItemsTab({
         tree={tree}
         listBaseItems={listBaseItems}
         rankAnoints={rankAnoints}
+        anointRankSettings={anointRankSettings}
         runesCatalog={runes.items}
         controlHandlers={edits}
         canEdit={build !== undefined}

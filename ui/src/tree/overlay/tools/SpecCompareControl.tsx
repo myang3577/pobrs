@@ -7,6 +7,7 @@
 import type { JSX } from "react";
 import type { NamedSetSummary } from "../../../backend/types";
 import type { SpecCompareState } from "./use-spec-compare";
+import { WeaponSetCompareSummary } from "./WeaponSetCompareSummary";
 
 interface SpecCompareControlProps {
   readonly activeSpec: number;
@@ -71,8 +72,10 @@ function SpecCompareControl({
           {" / "}
           <span className="compare-removed">-{state.diff.removed_nodes.length}</span>
           {" nodes"}
+          {state.offGraphAdded > 0 && ` (${state.offGraphAdded} not on active tree)`}
         </span>
       )}
+      {state.diff !== undefined && <WeaponSetCompareSummary diff={state.diff} />}
     </div>
   );
 }

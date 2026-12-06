@@ -216,7 +216,8 @@ test("manages Tree Spec CRUD with independent per-spec allocations", async ({ pa
   });
 });
 
-test("exports and re-imports a passive skill tree URL in TreeTab", async ({ page }) => {
+test("exports and re-imports a passive skill tree URL in TreeTab", async ({ context, page }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openBuildOnTab(page, "Tree");
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
 
@@ -228,6 +229,7 @@ test("exports and re-imports a passive skill tree URL in TreeTab", async ({ page
 
   await popover.getByRole("button", { name: "Copy Tree URL" }).click();
   await expect(popover.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(async () => navigator.clipboard.readText())).toBe(exportedUrl);
 
   await searchAndClickTreeNode(page, "keystone", "keystone 6");
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeHidden();

@@ -41,6 +41,18 @@ pub struct AnointRankResult {
 }
 
 impl AnointRankResult {
+    /// Keeps only entries that match `query` against the notable name, stat lines, or recipe
+    /// names (case-insensitive substring). Metadata and sort order are kept. An empty or
+    /// whitespace-only query keeps all entries.
+    #[must_use]
+    pub fn filtered(mut self, query: Option<&str>) -> Self {
+        if let Some(needle) = normalized_query(query) {
+            self.entries
+                .retain(|entry| matches_query(&entry.name, &entry.stats, &entry.recipe, &needle));
+        }
+        self
+    }
+
     pub(super) fn empty(
         stat: PowerStat,
         current_anoint: Option<String>,
@@ -141,14 +153,4 @@ pub(super) fn sort_entries(entries: &mut [AnointRankEntry]) {
             .then_with(|| a.name.cmp(&b.name))
             .then_with(|| a.node_id.cmp(&b.node_id))
     });
-}
-
-/// Filters `result` entries by an optional search query while keeping metadata and sort order.
-pub(super) fn filter_result(mut result: AnointRankResult, query: Option<&str>) -> AnointRankResult {
-    if let Some(needle) = normalized_query(query) {
-        result
-            .entries
-            .retain(|entry| matches_query(&entry.name, &entry.stats, &entry.recipe, &needle));
-    }
-    result
 }
